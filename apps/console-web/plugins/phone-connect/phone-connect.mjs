@@ -14,11 +14,12 @@
  *   axf phone voice say <text> | listen [--timeout 10]
  *   axf phone command <id> [--wait 20]       one command with its ack and result (an open says: opened, or only notified and why)
  *   axf phone settings [--on <feature>] [--off <feature>]
+ *   axf phone undelivered [retry [<id>]]     pushes that did not reach the phone; retry one or all
  * Add --json for the raw answer. Approve / deny is not here, and never will be: only Brett's tap on the phone decides.
  */
 import { pathToFileURL } from 'node:url';
 
-export const cliWords = ['status', 'pair', 'devices', 'revoke', 'open', 'notify', 'recorder', 'voice', 'command', 'commands', 'settings', 'state', 'help'];
+export const cliWords = ['status', 'pair', 'devices', 'revoke', 'open', 'notify', 'recorder', 'voice', 'command', 'commands', 'settings', 'state', 'undelivered', 'help'];
 
 const BASE = '/api/plugins/phone-connect';
 
@@ -68,6 +69,11 @@ export function request(argv) {
     }
     case 'command': if (!a1) throw new Error('axf phone command <id>'); return { method: 'GET', path: `/commands/${encodeURIComponent(a1)}${flags.wait ? `?wait=${Number(flags.wait)}` : ''}` };
     case 'commands': return { method: 'GET', path: '/commands' };
+    case 'undelivered': {
+      if (a1 === 'retry') return { method: 'POST', path: '/undelivered/retry', body: more[0] ? { id: more[0] } : {} };
+      if (!a1) return { method: 'GET', path: '/undelivered' };
+      throw new Error('axf phone undelivered [retry [<id>]]');
+    }
     case 'settings': {
       const features = {};
       for (const k of [].concat(flags.on ?? [])) if (typeof k === 'string') features[k] = true;
@@ -83,6 +89,10 @@ function say(r) {
   if (r.$axf === 'phone-connect-status@1') {
     const p = r.pairing ? `\npairing code ${r.pairing.code} (${r.pairing.secondsLeft} s left)` : '';
     return `${r.device ? r.device.name : 'no phone'}: ${r.presence}${p}\nfeatures: ${Object.entries(r.features).map(([k, v]) => `${k} ${v ? 'on' : 'off'}`).join(', ')}\nrecorder: ${r.recorder.running ? `running (${r.recorder.session || ''})` : 'stopped'}`;
+  }
+  if (Array.isArray(r.retried)) return `${r.message}\n${r.retried.map((x) => `${x.id}  ${x.ok ? 'sent' : '✗'}  ${x.message}`).join('\n')}`;
+  if (Array.isArray(r.items) && typeof r.count === 'number') {
+    return r.count ? `${r.count} push(es) not delivered since ${r.since} (${r.sinceAgo})\n${r.items.map((x) => `${x.id}  ${x.title}: ${x.message} (${x.count}x)`).join('\n')}` : 'every push reached the phone';
   }
   if (r.pairing) return `Pairing code ${r.pairing.code}: enter it in the Phone Connect app within ${Math.round(r.pairing.secondsLeft / 60)} min (your hub sign-in claims it).`;
   if (r.devices) return r.devices.length ? r.devices.map((d) => `${d.deviceId}  ${d.name}  ${d.state}  ${d.presence}`).join('\n') : 'no phones';

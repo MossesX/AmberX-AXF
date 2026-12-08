@@ -283,7 +283,8 @@ r = cap2.hub_tool("amberx.open_url", {"url": "https://intent.example/"}, wait_s=
 ok("amberx.open_url keeps the phone's url policy", r is not None and not r["ok"] and r["error"]["code"] == "denied")
 for d in S.paired():
     svc.revoke(d["deviceId"], {"kind": "person", "who": "brett"})
-check("no phone: the caller goes to axHub as before", cap2.hub_tool("amberx.open_url", {"url": "https://console.test/"}), None)
+r = cap2.hub_tool("amberx.open_url", {"url": "https://console.test/"})
+ok("no phone: not delivered, said plainly, never handed to another app (rule 47)", r is not None and r["ok"] is False and r["delivered"] is False and r["error"]["code"] == "unpaired")
 
 # ---- token rejection stops the retry loop (Fable audit F8): the console says "re-pair", once, machine-readable
 from axf_console_plugins.phone_connect import approvals as AP  # noqa: E402
@@ -489,3 +490,81 @@ plugin_services.withdraw("approvals-banner")
 check("no relay plugin: unavailable, said plainly", AP.tick()["code"], "unavailable")
 ok("the watcher stays off in the self-test", AP.start() is False)
 check("feed items map to prompt actions", (AP.arguments({"id": A1, "kind": "veto", "actions": []})["actions"], AP.arguments({"id": A1, "kind": "approval", "actions": ["decline"]})["actions"]), (["deny"], ["deny"]))
+
+
+# ---- rule 47: one phone app delivers every push; each send records delivered / failed (delivery.py)
+from axf_console_plugins.phone_connect import delivery as D  # noqa: E402
+
+resolved: list = []
+cx.set_context(raise_alert=lambda a: raised.append(a) or {}, resolve_alerts=lambda keys: resolved.extend(keys))
+for d in S.paired():
+    svc.revoke(d["deviceId"], {"kind": "person", "who": "brett"})
+S.save_undelivered({})
+cap = plugin_services.get("axf.phone@1")
+n0 = len(raised)
+r = cap.hub_tool("amberx.open_url", {"url": "https://console.amberxai.com/x"})
+ok("no phone: hub_tool answers not delivered instead of falling back", r is not None and r["ok"] is False and r["delivered"] is False and "Retry" in r["output"])
+check("a tool that is not a phone call keeps its own path", cap.hub_tool("amberx.recorder_start", {}), None)
+v = D.view()
+ok("the page that could not open is recorded as undelivered", v["count"] == 1 and v["items"][0]["command"] == "open_url")
+check("the first undelivered push raises one alert", [a["key"] for a in raised[n0:]], [D.ALERT_KEY])
+check("a notification with no phone paired is refused", cl.post(f"{P}/notify", json={"title": "Build landed"}, headers=SESSION).json()["error"]["code"], "unpaired")
+cl.post(f"{P}/notify", json={"title": "Build landed"}, headers=SESSION)
+u = cl.get(f"{P}/undelivered").json()
+it = next(x for x in u["items"] if x["command"] == "notify")
+ok("the same push tried twice is one item, counted twice, with its message and since when",
+   u["count"] == 2 and it["count"] == 2 and it["title"] == "Build landed" and "no phone is paired" in it["message"] and E.is_timestamp(it["firstAt"]) and u["since"])
+check("one alert while the list stays non-empty", sum(1 for a in raised[n0:] if a["key"] == D.ALERT_KEY), 1)
+cl.post(f"{P}/notify", json={"title": "x", "notifyId": D.NOTIFY_ID}, headers=SESSION)
+check("the undelivered alert's own push is never recorded (no loop through a missing phone)", D.view()["count"], 2)
+check("a push refused by a rule is not a failed delivery", D.record("notify", {"title": "y"}, {}, E.wire_error("denied", "off"), E.now_iso()), None)
+check("a command that is not a push is not tracked", D.record("voice", {"mode": "say"}, {}, E.wire_error("offline", "x"), E.now_iso()), None)
+
+regd.clear()
+svc._health_done = False
+svc.ensure_health()
+hi = regd[D.HEALTH_ID][0]
+hp = hi["run"]()
+ok("systems check: red with the message and since when", hp["status"] == "error" and "did not reach the phone since" in hp["summary"] and hp["since"] == u["since"]
+   and any("Build landed" in x for x in hp["details"]))
+check("its button is Retry, Brett's tap (not automatic)", (hi["autoFix"]["label"], hi["autoFix"]["mode"], hi["push"]), ("Retry", "ask", False))
+check("registered by this plugin", regd[D.HEALTH_ID][1], "phone-connect")
+ok("status and state carry the list for the panel", cl.get(f"{P}/status").json()["delivery"]["count"] == 2 and cl.get(f"{P}/state").json()["links"]["undelivered"] == "row:delivery/undelivered")
+r = cl.post(f"{P}/undelivered/retry", json={}, headers=SESSION).json()
+ok("Retry with no phone sends nothing and says why", r["ok"] and r["sent"] == 0 and len(r["retried"]) == 2 and all(not x["ok"] and x["message"] for x in r["retried"]))
+check("Retry of an unknown push", cl.post(f"{P}/undelivered/retry", json={"id": "nope"}, headers=SESSION).status_code, 404)
+
+DH = pair_again()
+r = cl.post(f"{P}/undelivered/retry", json={"id": it["id"]}, headers=SESSION).json()
+ok("Retry once the phone is back queues it again", r["sent"] == 1 and r["retried"][0]["ok"])
+rid = r["retried"][0]["commandId"]
+check("its command waits for delivery", S.command(rid)["delivery"], "pending")
+check("still listed until the phone takes it", D.view()["count"], 2)
+w = cl.get(f"{P}/device/next", headers=DH).json()
+check("the phone gets the retried push", w["id"], rid)
+cl.post(f"{P}/device/ack", json={"protocol": "axpp@1", "correlationId": rid, "status": "shown"}, headers=DH)
+c = S.command(rid)
+ok("the phone took it: delivered, with when", c["delivery"] == "delivered" and E.is_timestamp(c["deliveredAt"]))
+ok("and its undelivered item is gone", all(x["id"] != it["id"] for x in D.view()["items"]) and D.view()["count"] == 1)
+check("Retry from the systems check: the page goes out again", hi["autoFix"]["run"]()["state"], "started")
+oc = S.command(D.view()["items"][0]["retryId"])
+cl.get(f"{P}/device/next", headers=DH)
+cl.post(f"{P}/device/answer", json={"protocol": "axpp@1", "kind": "result", "correlationId": oc["id"], "payload": {"opened": True}}, headers=DH)
+ok("delivered: the list is empty, the check is green and the alert resolves", D.view()["count"] == 0 and hi["run"]()["status"] == "ok" and D.ALERT_KEY in resolved)
+
+r = cap.notify("fyi", "Lost on the way", notify_id="phone-connect.direct")
+cl.get(f"{P}/device/next", headers=DH)
+cl.post(f"{P}/device/answer", json={"protocol": "axpp@1", "kind": "error", "correlationId": r["id"], "error": {"code": "consent_required", "message": "notifications are blocked on the phone"}}, headers=DH)
+c = S.command(r["id"])
+ok("the phone answered it failed: failed, recorded with the phone's reason", c["delivery"] == "failed" and D.view()["count"] == 1 and "blocked" in D.view()["latest"]["message"])
+r = cap.notify("fyi", "Never collected", notify_id="phone-connect.direct")
+svc.sweep(E.iso(E.ms(E.now_iso()) + 3 * 86400_000))
+ok("a push the phone never collected times out as failed and is listed", S.command(r["id"])["delivery"] == "failed" and any(x["title"] == "Never collected" for x in D.view()["items"]))
+
+feed_aid = "55555555-5555-4555-8555-555555555555"
+S.save_approvals({"pushed": {feed_aid: {"at": E.now_iso(), "commandId": "x", "pushes": 1}}})
+ai = D.record("approval", {"approvalId": feed_aid, "kind": "approval", "summary": "vps.run"}, {}, E.wire_error("timeout", "no answer"), E.now_iso())
+r = D.retry(ai["id"])
+ok("Retry of an approval hands it back to the approvals watcher (pushed again only while it waits)",
+   r["retried"][0]["ok"] and not r["retried"][0]["sent"] and feed_aid not in S.approvals()["pushed"] and all(x["id"] != ai["id"] for x in D.view()["items"]))
+

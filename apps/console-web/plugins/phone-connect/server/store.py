@@ -6,6 +6,7 @@
     settings.json             per-feature switches (Settings → Plugins → Phone Connect)
     link.json                 the last device token the console refused (when, how often, why): "disconnected, re-pair"
     approvals.json            which waiting axHub approvals were already pushed to the phone (one prompt per approval)
+    undelivered.json          pushes that did not reach the phone (delivery.py): message, since when, how often
     log.jsonl                 one line per issue, claim, revoke, command, ack, result, error (never a token)
 """
 from __future__ import annotations
@@ -228,6 +229,18 @@ def approvals() -> dict[str, Any]:
 def save_approvals(v: dict[str, Any]) -> dict[str, Any]:
     with LOCK:
         _pd().write_json("approvals.json", v)
+    return v
+
+
+def undelivered() -> dict[str, Any]:
+    v = _pd().read_json("undelivered.json", {})
+    v = v if isinstance(v, dict) else {}
+    return {**v, "items": v.get("items") if isinstance(v.get("items"), dict) else {}}
+
+
+def save_undelivered(v: dict[str, Any]) -> dict[str, Any]:
+    with LOCK:
+        _pd().write_json("undelivered.json", v)
     return v
 
 

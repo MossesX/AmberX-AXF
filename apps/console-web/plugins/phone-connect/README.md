@@ -20,6 +20,15 @@ Also (build phone-connect-popups, Nov 21 2026):
 - **Follow Amber on the phone.** `axf.phone@1` `follow(address)`; the `follow` feature switch, on by default.
 - **`GET presence` (MCP `phone_status`).** Paired, online, last check-in, and whether the link needs a re-pair.
 
+Also (rule 47, Dec 2026: one phone app delivers every push):
+- **Phone Connect only.** Every push (notification, approval prompt, page to open) goes through Phone Connect; the
+  `hub_tool` path no longer hands a call to another app when no phone is online, it answers "not delivered".
+- **Delivered / failed.** Each push command carries `delivery`: pending → delivered (the phone acked or answered) |
+  failed. A failed push lands in `undelivered.json` (`server/delivery.py`) with its message, since when and how often.
+- **Never silent.** The systems check item `phone-connect-delivery` (health@1) goes red with the message, since when and
+  a Retry button; the panel lists the same pushes with Retry and Retry all; one alert (`phone-connect.undelivered`).
+  REST `GET undelivered`, `POST undelivered/retry {id?}`; CLI `axf phone undelivered [retry [<id>]]`.
+
 Rules:
 - A pairing code is claimed only with Brett's own hub sign-in (personOnly). A session may issue a code, never claim one.
 - An approval prompt on the phone is decided only by Brett's tap there; the decision goes through the approvals-banner
@@ -27,6 +36,6 @@ Rules:
 - `recorder.start` is confirm-policy and needs Android's own capture consent on the phone.
 
 Data: `.axf-console/plugins/phone-connect` → data-store@1 namespace `phone` (`devices/`, `pairings/`, `commands/`,
-`settings.json`, `link.json`, `approvals.json`, `log.jsonl`).
+`settings.json`, `link.json`, `approvals.json`, `undelivered.json`, `log.jsonl`).
 
 How each feature is reached (UI · REST · MCP · CLI · voice) is listed in `_claude/builds/reports/rebuild-fresh-main-phone-connect-small.md`.

@@ -22,6 +22,8 @@ Console routes (console token or the wall's signed-in admin; `person` = the wall
   GET    status                     presence, link, pairing, features, recorder, the approvals watcher
   GET    state                      status + devices + settings + recent commands + the console-control addresses
   GET    settings · POST settings {features: {open_url|notify|approval|recorder|voice: bool}}
+  GET    undelivered                pushes that did not reach the phone: message, since when, how often (delivery.py)
+  POST   undelivered/retry {id?}    send one again (or all of them); it clears once the phone takes it
 
 Device routes (device_router, /api/plugins/phone-connect/device/…, no console token: `Authorization: Bearer tok_…` and
 `X-AXPP: axpp@1` on every call):
@@ -49,6 +51,7 @@ from fastapi.responses import JSONResponse
 import plugin_services
 
 from . import approvals
+from . import delivery
 from . import engine as E
 from . import service as svc
 
@@ -251,6 +254,18 @@ def get_status() -> dict[str, Any]:
 @router.get("/state")
 def get_state() -> dict[str, Any]:
     return svc.state()
+
+
+@router.get("/undelivered")
+def get_undelivered() -> dict[str, Any]:
+    """Pushes that did not reach the phone (rule 47: Phone Connect is the only phone app, so nothing else carries them)."""
+    return {"ok": True, **delivery.view()}
+
+
+@router.post("/undelivered/retry")
+async def post_undelivered_retry(request: Request) -> Any:
+    b = await body(request)
+    return answer(delivery.retry, str(b.get("id") or ""), actor(request))
 
 
 @router.get("/settings")

@@ -7,6 +7,7 @@
  *   node apps/console-web/plugins/phone-connect/shots.mjs <out-dir>   (build the console first: npm run build)
  *   PC_SHOTS_PORT=7098 · PW_CHROMIUM=<chromium path> · PC_SHOTS_ONLY=tabs,stacked,split
  *   PC_SHOTS_STATE=disconnected   the phone's key was refused: the "Disconnected … Re-pair" state (files `state-disconnected--…`)
+ *   PC_SHOTS_STATE=undelivered    pushes Phone Connect could not deliver, with Retry (files `state-undelivered--…`)
  *   PC_SHOTS_TAB=Features         which tab the shot shows (default Phones)
  */
 import { spawn } from 'node:child_process';
@@ -43,16 +44,19 @@ const CATALOG = {
   follow: { label: 'Follow Amber on the phone', description: 'When Follow Amber is on and Amber shows a screen, the console also comes to the front on the phone at that screen.' },
 };
 const FEATURES = { open_url: true, notify: true, approval: true, recorder: true, voice: false, follow: true };
-const cmd = (id, command, status, min, from, error) => ({ id, command, status, at: at(min), from, result: status === 'done' ? { ok: true } : status === 'failed' ? { ok: false, error } : null });
+const PUSHES = ['notify', 'approval', 'open_url'];
+const cmd = (id, command, status, min, from, error) => ({ id, command, status, at: at(min), from, result: status === 'done' ? { ok: true } : status === 'failed' ? { ok: false, error } : null,
+  ...(PUSHES.includes(command) ? { delivery: status === 'done' ? 'delivered' : status === 'failed' ? 'failed' : 'pending' } : {}) });
 const COMMANDS = [
   cmd('c1', 'notify', 'done', 2, { kind: 'service', who: 'alerts', via: 'console' }),
   cmd('c2', 'open_url', 'done', 9, { kind: 'session', who: 'axf-build-gate', via: 'mcp' }),
   cmd('c3', 'recorder.start', 'done', 25, { kind: 'session', who: 'claude-session', via: 'hub' }), // axf-not-plugin:claude-session (who sent it)
+  cmd('c5', 'notify', 'failed', 30, { kind: 'service', who: 'alerts', via: 'console' }, { code: 'timeout', message: 'the phone did not collect notify within its ttl (300 s)' }),
   cmd('c4', 'voice', 'failed', 40, { kind: 'session', who: 'ai-assistant', via: 'console' }, { code: 'denied', message: 'Voice line is switched off in Settings → Plugins → Phone Connect' }), // axf-not-plugin:ai-assistant (who sent it)
 ];
 const STATUS = { ok: true, $axf: 'phone-connect-status@1', at: at(0), paired: true, device: DEVICE, presence: 'online', online: true, devices: 2,
   pairing: { code: 'R6HUG9C9', expiresAt: at(-8), secondsLeft: 480, state: 'pending', claimUrl: '', pairPage: '' }, features: FEATURES, recorder: DEVICE.capabilityState['recorder@1'], origin: 'https://console.amberxai.com' };
-const STATE = process.env.PC_SHOTS_STATE === 'disconnected' ? 'disconnected' : 'connected';
+const STATE = ['disconnected', 'undelivered'].includes(process.env.PC_SHOTS_STATE) ? process.env.PC_SHOTS_STATE : 'connected';
 const TAB = process.env.PC_SHOTS_TAB || 'Phones';
 if (STATE === 'disconnected') {
   // the console refused the phone's key 3 minutes ago; the phone was last seen 40 minutes ago
@@ -60,6 +64,16 @@ if (STATE === 'disconnected') {
   Object.assign(STATUS, { presence: DEVICE.presence, online: false, pairing: null,
     link: { state: 'disconnected', message: 'Disconnected: samsung SM-S948U used a key the console no longer accepts. Tap to re-pair.', repair: '', rejected: { at: at(3), first: at(38), count: 12, code: 'denied', prefix: 'tok_Q7xk' } },
     approvals: { ok: true, watching: false, message: 'No phone is online, so approvals wait in the console and on axHub.', at: at(0) } });
+} else if (STATE === 'undelivered') {
+  // the phone was offline for an hour: two pushes did not arrive; nothing else carries them (rule 47)
+  Object.assign(DEVICE, { lastSeenAt: at(62), online: false, presence: 'offline: last seen 1 h ago' });
+  const u = (id, command, title, min, count, code, message) => ({ id, command, title, firstAt: at(min), lastAt: at(min - 5), count, code, message, sinceAgo: `${min} min ago` });
+  const items = [u('9b1d0c2a44e1f7a3', 'notify', 'CI red on main', 58, 3, 'offline', 'samsung SM-S948U is offline: last seen 1 h ago. Open the app or switch the watch on.'),
+    u('4e7f22b8c09d1a65', 'open_url', 'Open https://console.amberxai.com/?axf-open=hub.review:812', 31, 1, 'offline', 'Not delivered: samsung SM-S948U is offline: last seen 31 min ago. Open Phone Connect on it, then Retry.')];
+  Object.assign(STATUS, { presence: DEVICE.presence, online: false, pairing: null,
+    link: { state: 'offline', message: 'samsung SM-S948U is offline: last seen 1 h ago.', repair: '', rejected: null },
+    approvals: { ok: true, watching: false, message: 'No phone is online, so approvals wait in the console and on axHub.', at: at(0) },
+    delivery: { count: 2, since: at(58), sinceAgo: '58 min ago', latest: items[1], items } });
 } else {
   Object.assign(STATUS, { link: { state: 'connected', message: 'samsung SM-S948U is connected.', repair: '', rejected: null }, approvals: { ok: true, watching: true, waiting: 0, pushed: [], message: '0 waiting on axHub, 0 new on the phone.', at: at(0) } });
 }
@@ -93,11 +107,13 @@ try {
         if (r.request().method() === 'GET' && u.pathname === '/api/events') return r.abort();
         return r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'offline (shots)' }) });
       });
-      await page.goto(`http://127.0.0.1:${PORT}/`);
+      // the console's own deep link (action phone.open) opens Settings → Plugins → Phone Connect like a tap on a notice
+      await page.goto(`http://127.0.0.1:${PORT}/?axf-open=phone.open`);
       await page.waitForFunction(() => typeof window.axfConsoleControl === 'function', null, { timeout: 30_000 });
       const run = (c) => Promise.race([page.evaluate((x) => window.axfConsoleControl(x), c), sleep(6000).then(() => ({ ok: false, error: 'timeout' }))]);
+      await page.waitForSelector('.axp-phone', { timeout: 8000 }).catch(() => undefined);
       // the plugin sub-tabs show at Administrator; open Settings → Plugins → Phone Connect like a tap does
-      await run({ verb: 'open', address: 'view:settings' }).catch(() => undefined);
+      if (!(await page.locator('.axp-phone').count())) await run({ verb: 'open', address: 'view:settings' }).catch(() => undefined);
       await page.locator('select[aria-label="Settings level"]').first().selectOption('administrator', { timeout: 5000 }).catch((e) => say(`level: ${e.message.split('\n')[0]}`));
       await sleep(300);
       const opened = await run({ verb: 'open', address: 'view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=phone-connect' }).catch((e) => ({ ok: false, error: String(e) }));
@@ -106,6 +122,23 @@ try {
         await page.getByText('Plugins', { exact: true }).last().click({ timeout: 5000 }).catch((e) => say(`plugins: ${e.message.split('\n')[0]}`));
         await sleep(400);
         await page.getByText('Phone Connect', { exact: true }).first().click({ timeout: 5000 }).catch((e) => say(`sub-tab: ${e.message.split('\n')[0]}`));
+      }
+      // Settings as a dialog: pick Plugins in its nav (once: it is a toggle), then open Phone Connect from the list
+      if (!(await page.locator('.axp-phone').count())) {
+        await sleep(800);
+        const title = await page.locator('[role="dialog"] .axf-settings__tabtitle').first().textContent({ timeout: 3000 }).catch(() => '');
+        if (title?.trim() !== 'Plugins') {
+          await page.locator('[role="dialog"] .axf-settings__navlabel', { hasText: /^Plugins$/ }).first().click({ timeout: 3000 }).catch((e) => say(`dialog plugins: ${e.message.split('\n')[0]}`));
+          await sleep(800);
+        }
+        const rows = page.locator('[role="dialog"]').getByText('Phone Connect', { exact: true });
+        for (let i = 0; i < 3 && !(await page.locator('.axp-phone').count()); i++) {
+          const n = await rows.count();
+          if (!n) break;
+          await rows.nth(Math.min(i, n - 1)).scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => undefined);
+          await rows.nth(Math.min(i, n - 1)).click({ timeout: 3000 }).catch((e) => say(`dialog row: ${e.message.split('\n')[0]}`));
+          await sleep(800);
+        }
       }
       await page.waitForSelector('.axp-phone', { timeout: 15_000 }).catch(async (e) => { await page.screenshot({ path: join(OUT, `debug-${layout}-${device}.png`) }); say(await page.evaluate(() => document.querySelector('main, #root')?.innerText?.slice(0, 600) ?? '')); throw e; });
       await page.locator('.axp-phone [role="tab"]', { hasText: new RegExp(`^${TAB}`) }).first().click({ timeout: 3000 }).catch(() => undefined);

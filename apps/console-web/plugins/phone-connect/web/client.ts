@@ -16,9 +16,12 @@ export interface Pairing { code: string; expiresAt: string; secondsLeft: number;
 export interface Link { state: 'connected' | 'offline' | 'disconnected' | 'not-paired'; message: string; repair: string; rejected: { at: string; count: number; code: string } | null }
 /** What the approvals watcher last did (it pushes new axHub approvals to the phone, console open or not). */
 export interface Watcher { ok: boolean; watching: boolean; message: string; at: string; code?: string }
+/** A push Phone Connect could not deliver (rule 47: it is the only phone app, so nothing else carries it). */
+export interface Undelivered { id: string; command: string; title: string; firstAt: string; lastAt: string; count: number; code: string; message: string; sinceAgo: string; retryAt?: string }
+export interface Delivery { count: number; since: string; sinceAgo: string; latest: Undelivered | null; items: Undelivered[] }
 export interface Status {
   ok: boolean; paired: boolean; presence: string; online: boolean; device: Device | null; devices: number; pairing: Pairing | null;
-  link?: Link; approvals?: Watcher; lastSeenAt?: string;
+  link?: Link; approvals?: Watcher; lastSeenAt?: string; delivery?: Delivery;
   features: Record<string, boolean>; recorder: { running?: boolean; session?: string; since?: string; parts?: number; mic?: boolean }; origin: string;
 }
 export interface Feature { label: string; description: string }

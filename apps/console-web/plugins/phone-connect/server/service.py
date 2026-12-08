@@ -11,6 +11,7 @@ import secrets
 import uuid
 from typing import Any
 
+from . import delivery as D
 from . import engine as E
 from . import store as S
 
@@ -192,6 +193,9 @@ def new_id() -> str:
 def _finish(c: dict, error: dict, at: str) -> dict:
     res = {"$axf": E.FRAMES["result"], "id": c["id"], "deviceId": c["deviceId"], "command": c["command"], "at": at, "stage": "done", "ok": False, "error": error}
     c = {**c, "status": "failed", "results": [*(c.get("results") or []), res], "updatedAt": at}
+    if c.get("delivery") != "delivered":
+        c["delivery"] = "failed"
+        D.record(c["command"], c.get("arguments"), c.get("from"), error, at, c["id"])
     S.save_command(c)
     return c
 
@@ -219,8 +223,18 @@ def default_device() -> dict | None:
 
 def send(command: str, arguments: dict | None, by: dict, device_id: str = "", approval_id: str = "", correlation_id: str = "",
          ttl: Any = None, at: str = "") -> dict[str, Any]:
-    """Queue one command for a phone after every dispatch check (PHONE-CONNECT.md → Dispatch). Never carries a decision."""
+    """Queue one command for a phone after every dispatch check (PHONE-CONNECT.md → Dispatch). Never carries a decision.
+    Phone Connect is the only way a push reaches the phone (rule 47): a push it cannot queue is recorded as undelivered
+    (delivery.py: the systems check and the panel show it with Retry), never handed to another app."""
     at = at or now()
+    try:
+        return _queue(command, arguments, by, device_id, approval_id, correlation_id, ttl, at)
+    except PhoneError as e:
+        D.record(command, arguments, by, e.err, at)
+        raise
+
+
+def _queue(command: str, arguments: dict | None, by: dict, device_id: str, approval_id: str, correlation_id: str, ttl: Any, at: str) -> dict[str, Any]:
     d = S.device(device_id) if device_id else default_device()
     if device_id and not d:
         fail("not_found", f"no device {device_id}")
@@ -243,7 +257,7 @@ def send(command: str, arguments: dict | None, by: dict, device_id: str = "", ap
     if e:
         S.log({"at": at, "op": "command", "ok": False, "command": c["command"], "deviceId": d["deviceId"], "code": e["code"], "from": by})
         raise PhoneError(e)
-    rec = {**c, "status": "queued", "results": [], "updatedAt": at, **({"deprecated": m["deprecated"]} if m["deprecated"] else {})}
+    rec = {**c, "status": "queued", "delivery": "pending", "results": [], "updatedAt": at, **({"deprecated": m["deprecated"]} if m["deprecated"] else {})}
     S.save_command(rec)
     S.log({"at": at, "op": "command", "ok": True, "id": c["id"], "command": c["command"], "deviceId": d["deviceId"], "from": by})
     return {"ok": True, "id": c["id"], "command": command_view(rec), **({"deprecated": m["deprecated"]} if m["deprecated"] else {})}
@@ -461,6 +475,13 @@ def take_reply(d: dict, msg: dict, at: str = "") -> dict[str, Any]:
         _merge_state(d, r.get("state"), at)
         if not r["ok"]:
             _alert("failed", c["id"], f"Phone: {c['command']} failed: {r['error']['message']}"[:160], "warning")
+    # delivered once the phone took it (ack or a good answer); failed when its answer says so
+    if r["ok"] and c.get("delivery") != "delivered":
+        c = {**c, "delivery": "delivered", "deliveredAt": at}
+        D.delivered(c["command"], c.get("arguments"), c["id"], at)
+    elif not r["ok"] and r["stage"] != "ack":
+        c = {**c, "delivery": "failed"}
+        D.record(c["command"], c.get("arguments"), c.get("from"), r.get("error") or {}, at, c["id"])
     S.save_command(c)
     S.log({"at": at, "op": r["stage"], "id": c["id"], "command": c["command"], "ok": r["ok"]})
     out: dict[str, Any] = {"ok": True, "status": c["status"]}
@@ -547,7 +568,7 @@ def status(at: str = "") -> dict[str, Any]:
             "presence": E.presence(d, at) if d else "not paired", "online": E.is_online(d, at) if d else False,
             "devices": len(S.devices()), "pairing": pairing_view(current_pairing(at), at), "features": S.settings()["features"],
             "link": link_state(d, at), "lastSeenAt": (d or {}).get("lastSeenAt", ""), "approvals": _approvals_last(),
-            "recorder": rec or {"running": False}, "origin": origin()}
+            "recorder": rec or {"running": False}, "origin": origin(), "delivery": D.view(at)}
 
 
 def _approvals_last() -> dict[str, Any]:
@@ -656,7 +677,7 @@ def state(at: str = "") -> dict[str, Any]:
     return {"ok": True, "$axf": "phone-connect-state@1", "status": status(at), "devices": devs, "settings": S.settings(),
             "commands": [command_view(c) for c in S.commands(limit=20)],
             "links": {"settings": SETTINGS_ADDRESS, "tabs": {t: f"tab:phone-connect.tabs={t}" for t in ("pair", "phones", "features", "activity")},  # axf-not-plugin:activity (a tab of this panel)
-                      "devices": {d["deviceId"]: f"row:device/{d['deviceId']}" for d in devs},
+                      "devices": {d["deviceId"]: f"row:device/{d['deviceId']}" for d in devs}, "undelivered": "row:delivery/undelivered",
                       "features": {k: f"setting:phone-connect.feature.{k}" for k in S.FEATURES},
                       "actions": {"open": "phone.open", "device": "phone.device:<deviceId>", "tab": "phone.tab:<pair|phones|features|activity>"}}}
 
@@ -734,11 +755,21 @@ class PhoneCapability:
                  "phone.recorder_stop": "recorder.stop", "amberx.recorder_status": "recorder.status", "phone.recorder_status": "recorder.status"}
 
     def hub_tool(self, tool: str, arguments: dict | None = None, *, by: dict | None = None, wait_s: float = 12) -> dict[str, Any] | None:
-        """An axHub `amberx.*` / `phone.*` call answered by the paired phone: None when no phone is online (the caller
-        goes on to axHub as before), else {ok, output (text, like the hub's), command}. Never raises."""
+        """An axHub `amberx.*` / `phone.*` call answered by Phone Connect: {ok, output (text, like the hub's), command}.
+        None only for a tool that is not a phone call here (the caller keeps its own path, e.g. recorder_start and its
+        hub approval). Phone Connect is the only phone app (rule 47): with no phone online the answer is ok: false and
+        says so, and a page that could not be opened is recorded as undelivered; it never falls back to another app.
+        Never raises."""
         cmd = self.HUB_TOOLS.get(tool)
-        if not cmd or not self.available():
+        if not cmd:
             return None
+        if not self.available():
+            d = default_device()
+            err = E.wire_error("offline" if d else "unpaired", f"Not delivered: {d['name']} is {E.presence(d, now())}. Open Phone Connect on it, then Retry."
+                               if d else "Not delivered: no phone is paired with Phone Connect. Pair it in Settings → Plugins → Phone Connect, then Retry.")
+            if cmd == "open_url":
+                D.record("open_url", {"url": str((arguments or {}).get("url") or "")}, by or {"kind": "service", "who": "hub-tool", "via": "hub"}, err, now())
+            return {"ok": False, "output": err["message"], "error": err, "delivered": False}
         args = dict(arguments or {})
         if cmd == "open_url":
             # a caller that names only a browser wants the page in that browser (chrome | default), in front; one that
@@ -840,7 +871,7 @@ def health_probe(at: str = "") -> dict[str, Any]:
 
 def health_fix(at: str = "") -> dict[str, Any]:
     """Re-send the pairing notice: a fresh code when nothing is paired, else a notice to open the app. Through the alert
-    hub (axf.notify@1 decides where it goes: web push / ntfy, AmberX while it exists)."""
+    hub (axf.notify@1 decides where it goes)."""
     at = at or now()
     paired = S.paired()
     if not paired or link_state(default_device(), at)["state"] == "disconnected":
@@ -865,6 +896,7 @@ def ensure_health() -> bool:
     if reg is None:
         return False
     try:
+        D.register(reg)
         reg.register({"id": HEALTH_ID, "label": "Phone Connect (phone paired and online)", "service": "phone", "order": 45, "severity": "error",  # an offline phone can be red (a check filed as warn is capped at amber)
                       "run": lambda: health_probe(),
                       "breaks": "Without a paired, online phone, notifications, approval prompts on the phone, open-a-page and the audio recorder can't reach you.",

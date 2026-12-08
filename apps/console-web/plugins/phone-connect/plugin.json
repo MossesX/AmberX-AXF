@@ -202,6 +202,20 @@
         "description": "Reads one command with its ack and result. With wait=<seconds> the call holds until the phone has finished it or the wait runs out. An open_url command also carries opened: {answered, opened, notified, how, why, message}: opened only when the phone says the page is on screen, notified when it only posted the tap-to-open notification."
       },
       {
+        "route": "GET /undelivered",
+        "id": "undelivered",
+        "readOnly": true,
+        "title": "Pushes that did not reach the phone: message, since when, how often (Phone Connect is the only phone app)",
+        "description": "Lists every notification, approval prompt or page that Phone Connect could not deliver to the phone, with the reason, since when and how often it was tried.",
+        "output": "{count, since, sinceAgo, latest, items: [{id, command, title, firstAt, lastAt, count, code, message}]}"
+      },
+      {
+        "route": "POST /undelivered/retry",
+        "id": "undelivered-retry",
+        "title": "Send an undelivered push again (id), or every one of them",
+        "description": "Sends one push that did not reach the phone again through Phone Connect, or all of them when no id is given. Each clears once the phone takes it; an approval goes back to the approvals watcher."
+      },
+      {
         "route": "GET /settings",
         "id": "settings",
         "title": "The per-feature switches (open_url, notify, approval, recorder, voice, follow)",

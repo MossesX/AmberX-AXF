@@ -8,7 +8,10 @@
       "app": "console",
       "source": "Phone Connect",
       "description": "A notification a session, the CLI, MCP or a voice command sent straight to the phone (phone.notify).",
-      "match": { "source": "phone-connect", "keyPrefix": "phone-connect:direct:" },
+      "match": {
+        "source": "phone-connect",
+        "keyPrefix": "phone-connect:direct:"
+      },
       "priority": "default"
     },
     {
@@ -18,7 +21,10 @@
       "app": "console",
       "source": "Phone Connect",
       "description": "A phone claimed a pairing code, or a paired phone was revoked or forgotten.",
-      "match": { "source": "phone-connect", "keyPrefix": "phone-connect:pair:" },
+      "match": {
+        "source": "phone-connect",
+        "keyPrefix": "phone-connect:pair:"
+      },
       "priority": "default"
     },
     {
@@ -28,7 +34,10 @@
       "app": "console",
       "source": "Phone Connect",
       "description": "The paired phone has not polled the console for a while, so pushes, approvals and the recorder cannot reach it.",
-      "match": { "source": "phone-connect", "keyPrefix": "phone-connect:offline:" },
+      "match": {
+        "source": "phone-connect",
+        "keyPrefix": "phone-connect:offline:"
+      },
       "priority": "default"
     },
     {
@@ -38,8 +47,24 @@
       "app": "console",
       "source": "Phone Connect",
       "description": "A command sent to the phone (open a page, notification, recorder, voice) failed or timed out.",
-      "match": { "source": "phone-connect", "keyPrefix": "phone-connect:failed:" },
+      "match": {
+        "source": "phone-connect",
+        "keyPrefix": "phone-connect:failed:"
+      },
       "priority": "default"
+    },
+    {
+      "id": "phone-connect.undelivered",
+      "label": "Phone push not delivered",
+      "group": "phone",
+      "app": "console",
+      "source": "Phone Connect",
+      "description": "A notification, approval prompt or page could not be delivered to the phone through Phone Connect (no phone paired, offline, timed out or refused on the phone). The systems check and Settings → Plugins → Phone Connect list it with Retry.",
+      "match": {
+        "source": "phone-connect",
+        "keyPrefix": "phone-connect:undelivered:"
+      },
+      "priority": "high"
     },
     {
       "id": "phone-connect.overlay-recording-started",
@@ -48,7 +73,10 @@
       "app": "console",
       "source": "Phone Connect",
       "description": "A recorder on the phone overlay menu (call record, background video or background audio) started recording. It runs behind a visible notification on the phone and keeps going with the screen off.",
-      "match": { "source": "phone-connect", "keyPrefix": "phone-connect:overlay:started:" },
+      "match": {
+        "source": "phone-connect",
+        "keyPrefix": "phone-connect:overlay:started:"
+      },
       "priority": "default"
     },
     {
@@ -58,7 +86,10 @@
       "app": "console",
       "source": "Phone Connect",
       "description": "A recorder on the phone overlay menu stopped; the notification names the file it kept.",
-      "match": { "source": "phone-connect", "keyPrefix": "phone-connect:overlay:stopped:" },
+      "match": {
+        "source": "phone-connect",
+        "keyPrefix": "phone-connect:overlay:stopped:"
+      },
       "priority": "default"
     },
     {
@@ -68,7 +99,10 @@
       "app": "console",
       "source": "Phone Connect",
       "description": "A recorder on the phone overlay menu could not start or stopped early, with the reason (no permission, needs a tap on the phone, capture prompt not answered, no call, microphone or camera busy, storage full, Android stopped the service).",
-      "match": { "source": "phone-connect", "keyPrefix": "phone-connect:overlay:failed:" },
+      "match": {
+        "source": "phone-connect",
+        "keyPrefix": "phone-connect:overlay:failed:"
+      },
       "priority": "default"
     }
   ]

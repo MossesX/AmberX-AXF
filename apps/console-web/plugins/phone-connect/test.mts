@@ -18,6 +18,9 @@ const cases: [string[], object][] = [
   [['voice', 'say', 'hello', 'Brett'], { method: 'POST', path: '/voice', body: { mode: 'say', text: 'hello Brett' } }],
   [['command', 'abc', '--wait', '10'], { method: 'GET', path: '/commands/abc?wait=10' }],
   [['settings', '--off', 'voice'], { method: 'POST', path: '/settings', body: { features: { voice: false } } }],
+  [['undelivered'], { method: 'GET', path: '/undelivered' }],
+  [['undelivered', 'retry'], { method: 'POST', path: '/undelivered/retry', body: {} }],
+  [['undelivered', 'retry', 'abc123'], { method: 'POST', path: '/undelivered/retry', body: { id: 'abc123' } }],
 ];
 for (const [argv, want] of cases) assert.deepEqual(request(argv), want, argv.join(' '));
 assert.throws(() => request(['open']));

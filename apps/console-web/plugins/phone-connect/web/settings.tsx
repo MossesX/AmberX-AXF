@@ -3,6 +3,7 @@
  * revoke / forget: the owner's taps), per-feature switches, and the recent commands. Every value comes from the server
  * (GET status / devices / settings / commands); every button calls the same route as MCP phone_connect_* and `axf phone`.
  * A phone whose key the console refused shows as "disconnected" with a Re-pair button (status.link, server/service.py).
+ * Pushes that did not reach the phone (status.delivery, server/delivery.py) are listed on top with Retry and Retry all.
  * Addresses (console-control@1): the tab row `tab-group:phone-connect.tabs`, rows `row:device/<id>` and `row:command/<id>`,
  * switches `setting:phone-connect.feature.<name>`; buttons register themselves through the framework Button.
  * The section 'Overlay menu' (the phone overlay's drop-down, overlay-menu@1) is its own panel: OverlayMenuSettings.tsx.
@@ -10,14 +11,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Chip, Container, Note, Section, SelectField, Switch, TabGroup, TextField } from '@console/axf/react';
 import { PluginLifecyclePanel } from '@console/pluginLifecycle';
-import { FOLDER, phone, type Device, type Feature, type Status } from './client';
+import { FOLDER, phone, type Delivery, type Device, type Feature, type Status } from './client';
 import { OverlayMenuSettingsPanel } from './OverlayMenuSettings';
 import './phone-connect.css';
 
 const P = 'axp-phone';
 const POLL_MS = 5000;
 type Tab = 'pair' | 'phones' | 'features' | 'activity'; // axf-not-plugin:activity (a tab of this panel)
-interface Cmd { id: string; command: string; status: string; at: string; from: { kind: string; who: string; via?: string }; result: { ok: boolean; error?: { code: string; message: string } } | null }
+interface Cmd { id: string; command: string; status: string; delivery?: 'pending' | 'delivered' | 'failed'; at: string; from: { kind: string; who: string; via?: string }; result: { ok: boolean; error?: { code: string; message: string } } | null }
 
 const when = (iso: string) => (iso ? new Date(iso).toLocaleString() : 'never');
 const tone = (d: Device): 'success' | 'warning' | 'danger' | undefined => (d.state === 'revoked' ? 'danger' : d.online ? 'success' : d.state === 'paired' ? 'warning' : undefined);
@@ -166,10 +167,43 @@ function ActivityPane() {
           <div className={`${P}__line`}>
             <b className={`${P}__name`}>{c.command}</b>
             <Chip tone={c.status === 'done' ? 'success' : c.status === 'failed' ? 'danger' : undefined}>{c.status}</Chip>
+            {c.delivery && <Chip tone={c.delivery === 'delivered' ? 'success' : c.delivery === 'failed' ? 'danger' : undefined}>{c.delivery === 'failed' ? 'not delivered' : c.delivery}</Chip>}
           </div>
           <div className={`${P}__meta`}>{when(c.at)} · from {c.from.who} ({c.from.via ?? c.from.kind}){c.result?.error ? ` · ${c.result.error.message}` : ''}</div>
         </div>
       ))}
+    </div>
+  );
+}
+
+/** Pushes that did not reach the phone: the message, since when, how often, and Retry (the systems check shows the same). */
+function UndeliveredBlock({ d, reload }: { d: Delivery; reload: () => Promise<void> }) {
+  const [busy, setBusy] = useState('');
+  const [msg, setMsg] = useState('');
+  const retry = async (id: string) => {
+    setBusy(id || '*');
+    const r = await phone<{ message?: string }>('undelivered/retry', id ? { id } : {});
+    setMsg(r.error ? r.error.message : r.message ?? '');
+    setBusy('');
+    await reload();
+  };
+  return (
+    <div className={P} data-axf-target="row:delivery/undelivered">
+      <Note tone="danger">{d.count} push{d.count === 1 ? '' : 'es'} did not reach the phone since {when(d.since)} ({d.sinceAgo}). Phone Connect is the only phone app, so nothing else delivers them.</Note>
+      {d.items.map((u) => (
+        <div key={u.id} className={`${P}__row`} data-axf-target={`row:undelivered/${u.id}`}>
+          <div className={`${P}__line`}>
+            <b className={`${P}__name`}>{u.title}</b>
+            <Chip tone="danger">not delivered</Chip>
+            <Button size="sm" icon="refresh" busy={busy === u.id} onClick={() => void retry(u.id)}>Retry</Button>
+          </div>
+          <div className={`${P}__meta`}>{u.message} · since {when(u.firstAt)} · tried {u.count}×{u.retryAt ? ` · sent again ${when(u.retryAt)}` : ''}</div>
+        </div>
+      ))}
+      <div className={`${P}__line`}>
+        {d.count > 1 && <Button tone="primary" icon="refresh" busy={busy === '*'} onClick={() => void retry('')}>Retry all</Button>}
+        {msg && <span className={`${P}__meta`}>{msg}</span>}
+      </div>
     </div>
   );
 }
@@ -223,6 +257,7 @@ export function PhoneConnectPanel() {
           </div>
         </div>
       )}
+      {st?.delivery && st.delivery.count > 0 && <UndeliveredBlock d={st.delivery} reload={reload} />}
       {err && <Note tone="warning">{err}</Note>}
       {layout === 'stacked' ? (
         TABS.map((t) => <Section key={t} title={PANES[t]}>{pane(t)}</Section>)
