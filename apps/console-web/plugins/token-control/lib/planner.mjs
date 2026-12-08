@@ -7,11 +7,15 @@
  * planner.builds builds@1 records through the orchestrator@1 provider (orchestrator.mjs act/load: the one builds store,
  *                every write journalled; Pending, the queue and the Build manager follow). `select.profile` /
  *                AXF_BUILD_PROFILE picks the profile view; removing a build goes through the orchestrator's own
- *                `remove`.
+ *                `remove`. archive / unarchive / hold / delete go straight to the orchestrator's build action
+ *                (pipeline.mjs buildAction, the whole builds store) with the id or number as given: no profile
+ *                pre-check, no profile narrowing, and a refusal answers with the command's own error.
  */
 import { CONTROL_TARGETS } from '../../../../../framework/core/engines/control-rules.mjs';
 import { ControlError } from './common.mjs';
-import { provider } from './providers.mjs';
+import { provider, providerDir } from './providers.mjs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const wrap = async (fn) => { try { return await fn(); } catch (e) { if (e instanceof ControlError) throw e; throw new ControlError(/^no (plan|build)\b/i.test(e.message) ? 'not_found' : 'validation', e.message); } };
 
@@ -88,6 +92,36 @@ async function runPlans(c) {
   }
 }
 
+/** The row actions that never look in a profile first (build archive-build-detail-reach-rows-tagged, Dec 8 2026). */
+export const ROW_ACTIONS = ['archive', 'unarchive', 'hold', 'delete'];
+
+let pipelineMod = null;
+async function pipeline() {
+  if (!pipelineMod) {
+    const dir = providerDir('orchestrator@1');
+    if (!dir) throw new ControlError('not_implemented', 'no installed plugin provides orchestrator@1');
+    pipelineMod = await import(pathToFileURL(join(dir, 'pipeline.mjs')).href);
+  }
+  return pipelineMod;
+}
+
+/** One row action on one build, by id or number, whatever its profile tag; the orchestrator's own refusal is the error. */
+export async function rowAction(action, ref, { by = 'token-control', why = '', run } = {}) {
+  const id = String(ref ?? '').trim();
+  if (!id) throw new ControlError('validation', 'no build id given');
+  const was = process.env.AXF_BUILD_PROFILE;
+  delete process.env.AXF_BUILD_PROFILE; // never narrowed: the action reads the whole store
+  let r;
+  try { r = (run ?? (await pipeline()).buildAction)(action, [id], { by, why: String(why ?? '') }); }
+  catch (e) { throw new ControlError(/^no build\b/i.test(e.message) ? 'not_found' : 'validation', e.message); }
+  finally { if (was !== undefined) process.env.AXF_BUILD_PROFILE = was; }
+  if (!r?.done?.length) {
+    const msg = (r?.refused ?? []).map((x) => x.error).join('; ') || `${action} ${id} failed`;
+    throw new ControlError(/\bno build\b/i.test(msg) ? 'not_found' : 'validation', msg);
+  }
+  return { changed: true, item: { id: r.done[0].id, status: r.done[0].status, tab: r.done[0].tab }, action, done: r.done };
+}
+
 const buildRow = (b) => {
   const steps = b.steps ?? [];
   return { id: b.id, title: b.title, status: b.status, category: b.category, hidden: !!b.hidden, branch: b.branch, pr: b.pr, steps: steps.length, stepsDone: steps.filter((s) => s.done).length, next: steps.find((s) => !s.done && !s.skip)?.id ?? null, updatedAt: b.updatedAt };
@@ -97,6 +131,11 @@ async function runBuilds(c) {
   const orch = await provider('orchestrator@1');
   const profile = c.select?.profile || c.input?.profile || (c.value && typeof c.value.profile === 'string' ? c.value.profile : '') || '';
   const by = c.by ?? 'token-control';
+  if (c.op === 'act' && ROW_ACTIONS.includes(c.action)) {
+    if (!(c.action in (CONTROL_TARGETS['planner.builds'].acts ?? {}))) throw new ControlError('invalid', `planner.builds has no action ${c.action}`);
+    const why = typeof c.reason === 'string' ? c.reason : c.reason?.title ?? '';
+    return rowAction(c.action, c.path, { by, why });
+  }
   return inProfile(profile, async () => {
     const state = () => orch.load();
     const need = () => { const b = state().builds.find((x) => x.id === c.path); if (!b) throw new ControlError('not_found', `no build ${c.path}${profile ? ` in profile ${profile}` : ''}`); return b; };
@@ -144,7 +183,7 @@ async function runBuilds(c) {
           'skip-step': { step: i.step, skip: true, ...(i.why ? { note: i.why } : {}) },
           'remove-step': { step: i.step },
           'move-step': {},
-          archive: {}, hide: {}, unhide: {},
+          hide: {}, unhide: {},
         };
         if (!(c.action in map) || !(c.action in (CONTROL_TARGETS['planner.builds'].acts ?? {}))) throw new ControlError('invalid', `planner.builds has no action ${c.action}`);
         if (c.action === 'move-step') { // the orchestrator moves one place at a time: walk to the index asked for

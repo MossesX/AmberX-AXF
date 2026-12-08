@@ -210,7 +210,7 @@ await t('voice: every spoken form parses to one command', () => {
 
 // ---------------------------------------------------------------- CLI + store on a scratch folder
 const dir = mkdtempSync(join(tmpdir(), 'ps2-'));
-const env = { ...process.env, AXF_PLAN_TREE_DIR: dir, AXF_BUILDS_STORE: join(dir, 'store.json'), AXF_BUILDS_LIVE: '0', AXF_BUILD_HOOKS: 'off', AXF_BUILDS_EXPORT: '0', AXF_PLAN_BUILDS_TTL: '0' };
+const env = { ...process.env, AXF_PLAN_TREE_DIR: dir, AXF_BUILDS_STORE: join(dir, 'store.json'), AXF_BUILDS_LIVE: '0', AXF_BUILD_HOOKS: 'off', AXF_BUILDS_EXPORT: '0', AXF_PLAN_BUILDS_TTL: '0', AXF_BUILD_STORE_PROFILE: 'fresh-dec-4' };
 const cli = (...a) => execFileSync('node', [join(here, 'tree.mjs'), ...a], { env, encoding: 'utf8' }).trim();
 const cliJson = (...a) => JSON.parse(cli(...a, '--json'));
 const cliFails = (...a) => { try { cli(...a); throw new Error('expected a refusal'); } catch (e) { if (!e.stdout) throw e; return JSON.parse(String(e.stdout).trim().split('\n').pop()); } };
@@ -239,6 +239,8 @@ await t('CLI: empty store, add / say / find / build / undo / export / clear; the
   assert.equal(sent.source, 'plan-studio-2'); assert.equal(sent.origin.said, 'ship it');
   assert.equal(sent.flow, 'pipeline-2'); assert.equal(sent.status, 'pending'); assert.ok(sent.statusAt && sent.statusBy, 'pipeline-2@1: at / by recorded');
   assert.equal(sent.steps.length, 0, 'one build, no build steps: the splitting stage designs them');
+  assert.deepEqual(sent.profiles, ['fresh-dec-4'], "tagged with the active build store profile, never the literal 'all' (Dec 8 2026)");
+  assert.equal(b.build.profile, 'fresh-dec-4');
   assert.deepEqual(sent.planning, [{ text: 'Deploy', model: 'Opus', minutes: 30 }], 'the plan steps are kept as planning context');
   assert.ok(cliJson('show', 'Launch').item.links.some((l) => l.type === 'build' && l.ref.endsWith(':launch')));
   // build-id@1: the plan's own id is the build ID (made by the one maker when the plan was added); it is never picked
@@ -278,6 +280,30 @@ await t('CLI: empty store, add / say / find / build / undo / export / clear; the
   assert.match(cli('tree'), /empty/);
   assert.deepEqual(JSON.parse(cli('api', JSON.stringify({ op: 'say', text: 'what is the weather' }))).understood, false);
   assert.ok(!existsSync(join(dir, 'plans')), 'no plan@1 files are ever made');
+});
+
+// ---------------------------------------------------------------- the profile tag of a new build (Dec 8 2026)
+await t("profile tag: the active build store profile, never 'all' unless a reason is stated (and recorded)", async () => {
+  Object.assign(process.env, env);
+  const tr = await import('./tree.mjs');
+  assert.deepEqual(tr.buildProfileTag({ env }), { profile: 'fresh-dec-4', reason: '', asked: '' }, 'no profile asked: the active one');
+  assert.equal(tr.buildProfileTag({ profile: 'all', env }).profile, 'fresh-dec-4', "'all' without a reason is replaced by the active profile");
+  assert.equal(tr.buildProfileTag({ profile: 'all', reason: '   ', env }).profile, 'fresh-dec-4', 'a blank reason is no reason');
+  assert.deepEqual(tr.buildProfileTag({ profile: 'all', reason: 'shared fix for every store', env }), { profile: 'all', reason: 'shared fix for every store', asked: 'all' });
+  assert.equal(tr.buildProfileTag({ profile: 'default', env }).profile, 'default', 'a named profile is kept');
+  // a CLI send on a scratch folder of its own (the later tests start from an empty tree)
+  const dir2 = mkdtempSync(join(tmpdir(), 'ps2-tag-'));
+  const env2 = { ...env, AXF_PLAN_TREE_DIR: dir2, AXF_BUILDS_STORE: join(dir2, 'store.json') };
+  const cli2 = (...a) => execFileSync('node', [join(here, 'tree.mjs'), ...a], { env: env2, encoding: 'utf8' }).trim();
+  try {
+    cli2('add', 'plan', 'Shared fix');
+    cli2('add', 'step', 'Patch it', '--in', 'Shared fix', '--model', 'Opus', '--minutes', '10');
+    const r = JSON.parse(cli2('build', 'Shared fix', '--profile', 'all', '--profile-reason', 'touches every store profile', '--json'));
+    assert.equal(r.build.profile, 'all'); assert.equal(r.build.profileReason, 'touches every store profile');
+    const rec = JSON.parse(readFileSync(join(dir2, 'store.json'), 'utf8')).builds.find((x) => x.id === r.build.id);
+    assert.deepEqual(rec.profiles, ['all']);
+    assert.ok(rec.notes.some((x) => /^Profile tag 'all' \(every profile\), asked by .+: touches every store profile$/.test(x.text)), 'the reason is recorded on the build');
+  } finally { rmSync(dir2, { recursive: true, force: true }); }
 });
 
 // ---------------------------------------------------------------- plans@1 over the tree (control@1 planner.plans, the orchestrator, the seed CLI)

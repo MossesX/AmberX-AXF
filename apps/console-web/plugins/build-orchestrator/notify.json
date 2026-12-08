@@ -321,6 +321,20 @@
       "priority": "high"
     },
     {
+      "id": "watchdog.build-reach",
+      "label": "A build you can see but can't open or archive",
+      "group": "builds",
+      "app": "console",
+      "source": "Pipeline watchdog (deploy/watchdog/watches/build-reach.mjs)",
+      "description": "build-reach@1: a build the pipeline summary shows that pipeline_build can't open by its ID, or that archive can't find (checked as a dry run, nothing is archived), or a summary activeCount that differs from the Active tab. Such a row is a ghost: it shows as active and nothing can clear it (B-3522, Dec 4-8 2026). Says which build and which check failed. One push per finding, kept in the watchdog_build_reach table: a repeat pass does not push again, and a finding that cleared pushes again if it comes back. The systems check item build-reach shows the open ones.",
+      "match": {
+        "source": "watchdog",
+        "keyPrefix": "watchdog:build-reach:"
+      },
+      "push": true,
+      "priority": "high"
+    },
+    {
       "id": "expected-state.watchdog",
       "label": "FYI: expected-state watchdog",
       "group": "builds",

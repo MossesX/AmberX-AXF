@@ -293,6 +293,7 @@ export async function run({ env = process.env, now = Date.now() } = {}) {
   }
   try { actions.push(...await (await import('../../framework/cli/watchdog-keep-landed.mjs')).pass({ env, api, now, dir: f.dir })); } catch (e) { actions.push({ action: 'keep-landed-failed', note: String(e?.message || e).slice(0, 300) }); } // rule: a build whose step branches are all in main is landed
   try { actions.push(...await (await import('./lander-stall.mjs')).pass({ env, api, now, dir: f.dir, nudge, sendAlert })); } catch (e) { actions.push({ action: 'lander-stall-failed', note: String(e?.message || e).slice(0, 300) }); } // rule: the lander repeating one line with nothing changed is a stall (lander-stall@1)
+  try { actions.push(...await (await import('./watches/build-reach.mjs')).pass({ env, now, dir: f.dir, sendAlert })); } catch (e) { actions.push({ action: 'build-reach-failed', note: String(e?.message || e).slice(0, 300) }); } // watch: every row the summary shows opens and archives by ID, activeCount = the Active tab (build-reach@1)
   for (const a of actions) logAction(env, a);
   writeJson(f.memory, C.nextMemory(memory, issues, decisions.map((x) => x.d), now));
   writeJson(f.heartbeat, { $axf: C.SCHEMA, at: new Date().toISOString(), started, ok: true, pid: process.pid, issues: issues.length, actions: actions.length });

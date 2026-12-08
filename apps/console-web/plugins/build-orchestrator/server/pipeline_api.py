@@ -20,6 +20,26 @@ from typing import Any, Callable
 from fastapi import APIRouter, HTTPException, Request
 
 
+def _from_store(build: str, failed: dict[str, Any]) -> dict[str, Any]:
+    """The answer for a build the snapshot reader said it could not find: the reader again under the row's stored id
+    (a number or alias was asked), else the detail from the row (build_lookup.detail). `failed` when no row has it."""
+    import build_lookup  # server/build_lookup.py: the one lookup (build-lookup@1)
+    import pipeline_status as PS
+    from datetime import datetime, timezone
+    try:
+        row = build_lookup.find_build(build, deleted=False)
+    except Exception:  # noqa: BLE001 - the store can't answer: the reader's own answer stands
+        return failed
+    if not isinstance(row, dict) or not row.get("id"):
+        return failed
+    rid = str(row["id"])
+    if rid != build:
+        again = PS.read_build(rid)
+        if again.get("ok"):
+            return again
+    return {"ok": True, "generatedAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"), "build": build_lookup.detail(row), "source": "builds-store"}
+
+
 def router_for(actor: Callable[[Request], str] | None = None) -> APIRouter:
     import pipeline_status as PS  # server/pipeline_status.py: the one reader
 
@@ -43,8 +63,12 @@ def router_for(actor: Callable[[Request], str] | None = None) -> APIRouter:
 
     @r.get("/pipeline-build/{build}")
     def pipeline_build(build: str) -> dict[str, Any]:
-        """One build in detail: status history, steps, notes, session, PR link and its log tail."""
+        """One build in detail: status history, steps, notes, session, PR link and its log tail. The build is found by
+        build_lookup.find_build (id or number, whole table, any profile tag: a row tagged 'all' opens); when the
+        snapshot reader cannot place a row the store has, the detail is made from the row itself (source builds-store)."""
         out = PS.read_build(build)
+        if not out.get("ok") and out.get("code") in ("not_found", "unavailable"):
+            out = _from_store(build, out)
         if not out.get("ok"):
             raise HTTPException({"not_found": 404, "invalid": 400}.get(str(out.get("code")), 503), out.get("why") or "the build could not be read")
         return out
