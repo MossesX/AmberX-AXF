@@ -4,7 +4,7 @@
 .axp-rule-decisions-grid__filters { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: end; gap: var(--fx-dens-gap-xl); }
 .axp-rule-decisions-grid__search { flex: 1 1 calc(var(--fx-space) * 60); min-width: 0; }
 .axp-rule-decisions-grid__grid { min-width: 0; }
-.axp-rule-decisions-grid__clip { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.axp-rule-decisions-grid__title { display: block; min-width: 0; overflow-wrap: anywhere; }
 .axp-rule-decisions-grid__who { display: inline-flex; min-width: 0; }
 .axp-rule-decisions-grid__detail { display: grid; gap: var(--fx-dens-gap-xl); padding-block: var(--fx-dens-gap-xl); min-width: 0; }
 .axp-rule-decisions-grid__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-md); }

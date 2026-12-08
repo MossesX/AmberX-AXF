@@ -179,17 +179,19 @@ export function RuleDecisionsGrid({ embedded, layout: fixed, rows: given }: Rule
   const types = useMemo(() => [...new Set(all.map((d) => d.type))].sort((a, z) => typeRank(a) - typeRank(z)), [all]);
   const by: GroupBy = groupBy || (option.data.groupBy as GroupBy);
 
+  // DataGrid rows are at least max-content wide: on a phone the title gets a fixed track and wraps, so every row's
+  // columns line up; on wider screens it takes the free space.
   const columns: GridColumn<RuleDecision>[] = useMemo(() => [
-    { id: 'number', label: '#', width: W(10), align: 'end', sortable: true, sortValue: (d) => d.number || 1e6,
+    { id: 'number', label: '#', width: W(8), sortable: true, sortValue: (d) => d.number || 1e6,
       render: (d) => <span className="fx-mono fx-small">{d.number || ''}</span> },
-    { id: 'title', label: 'Rule', fixed: true, width: `minmax(${W(40)}, 1fr)`, sortable: true, sortValue: (d) => d.title.toLowerCase(),
-      render: (d) => <span className="axp-rule-decisions-grid__clip" title={d.decision || d.title} data-axf-target={`rule:${d.id}`}>{d.title}</span> },
+    { id: 'title', label: 'Rule', fixed: true, width: phone ? W(44) : `minmax(${W(20)}, 1fr)`, sortable: true, sortValue: (d) => d.title.toLowerCase(),
+      render: (d) => <span className="axp-rule-decisions-grid__title" title={d.decision || d.title} data-axf-target={`rule:${d.id}`}>{d.title}</span> },
     { id: 'type', label: 'Decision', width: W(26), sortable: true, sortValue: (d) => typeRank(d.type), render: (d) => <TypeChip d={d} /> },
     { id: 'who', label: 'Decided by', width: W(26), sortable: true, sortValue: (d) => d.decidedBy, render: (d) => <DeciderChip who={d.decidedBy} /> },
-    { id: 'conflicts', label: 'Conflicts', width: W(18), align: 'end', sortable: true, sortValue: (d) => d.conflicts.length,
+    { id: 'conflicts', label: 'Conflicts', width: W(20), sortable: true, sortValue: (d) => d.conflicts.length,
       render: (d) => <span className="fx-small">{d.conflicts.length ? d.conflicts.map((c) => c.id).join(', ') : ''}</span> },
     { id: 'at', label: 'Decided', width: W(22), sortable: true, sortValue: (d) => d.decidedAt, render: (d) => <span className="fx-small fx-muted">{day(d.decidedAt)}</span> },
-  ], []);
+  ], [phone]);
 
   const shown = useMemo(() => {
     const hit = all.filter((d) => (!type || d.type === type) && (!who || d.decidedBy === who) && matches(d, q));
