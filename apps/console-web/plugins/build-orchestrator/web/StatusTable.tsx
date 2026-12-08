@@ -33,9 +33,14 @@ import { LoadMore, PAGE_SIZE, addPage, pageOf, pageQuery, readWindow, type Paged
 import './status-table.css';
 
 type Api = ReturnType<typeof pluginApi>;
-type TableRes = Paged & { ok: boolean; error?: string; unchanged?: boolean; rev?: number; updatedAt?: string; rows?: TableRow[] };
-export type Filters = { status: string; account: string; model: string; date: string; text: string; landed: boolean };
-export const NO_FILTERS: Filters = { status: '', account: '', model: '', date: '', text: '', landed: false };
+type TableRes = Paged & { ok: boolean; error?: string; unchanged?: boolean; rev?: number; updatedAt?: string; profile?: string; rows?: TableRow[] };
+/**
+ * `project` is the project / build store profile the list is cut to. It is the server's filter (GET /table?project=
+ * &profile=), never a client-side one: the store decides which rows belong to a profile, and a row tagged 'all' is in
+ * every profile. '' = no filter (the store's active profile, as the summary reads it).
+ */
+export type Filters = { status: string; account: string; model: string; date: string; text: string; landed: boolean; project: string };
+export const NO_FILTERS: Filters = { status: '', account: '', model: '', date: '', text: '', landed: false, project: '' };
 const POLL_MS = 5_000;
 /** The poll while the live channel is connected: only a safety net for a missed event. */
 const LIVE_POLL_MS = 30_000;
@@ -302,6 +307,9 @@ const PHONE_STEP_HIDDEN = ['id', 'uid', 'status', 'split', 'model', 'account', '
  * The rows from GET /table, one page at a time (landed ones only when a filter asks for them; `status` is the status
  * filter the server applies, one or a comma list): the pages already shown are re-read on every `builds.updated` of the
  * live channel, when the window gets the focus back, and on the poll while the page is visible. `more` adds the next page.
+ * `project` is the chosen project / profile filter, sent as ?project= and ?profile=: the rows are only ever what the
+ * status-table endpoint answers for it, and `total` is that answer's count (the Active tab's count = the summary's
+ * activeCount, both from the same query).
  */
 function useTableRows(api: Api, landed: boolean, status: string, project = '') {
   const key = `${landed ? 1 : 0}|${status}|${project}`;
@@ -314,7 +322,7 @@ function useTableRows(api: Api, landed: boolean, status: string, project = '') {
   const revRef = useRef<number | null>(null);
   const cur = useRef<{ key: string; rows: TableRow[]; total: number; busy: boolean; added: number }>({ key: '', rows: [], total: 0, busy: false, added: 0 });
   const read = async (limit: number, offset: number, since?: number) => {
-    const r = await api.call<TableRes>(pageQuery('table', { status, project, limit, offset }, { landed: landed ? 1 : 0, since }));
+    const r = await api.call<TableRes>(pageQuery('table', { status, project, limit, offset }, { landed: landed ? 1 : 0, since, profile: project || undefined }));
     if (!r.ok) throw new Error(r.error ?? 'the builds table did not load');
     return r;
   };
@@ -382,7 +390,8 @@ export function StatusTable({ api, mode = 'all' }: { api: Api; mode?: 'all' | 'q
   // the merge queue also lists a build that waits for its fix PR (fix-pr@1: it is `failed` at running CI until the fix is on main)
   // and a build whose merge after its fix was reverted (fix-merge-failed: its Fable fix build is on it)
   const asked = queue ? (f.status || T.QUEUE_VIEW.join(',')) : f.status;
-  const { rows, total, current, error, rev, busy: loadingMore, more, reload } = useTableRows(api, wantLanded, asked);
+  // the project / profile filter goes to the server as it is chosen; nothing here narrows rows to a profile
+  const { rows, total, current, error, rev, busy: loadingMore, more, reload } = useTableRows(api, wantLanded, asked, queue ? '' : (f.project ?? ''));
   const all = rows ?? [];
   const opts = useMemo(() => T.filterOptions(all), [rows]);
   // how many builds each status has: exact once the whole unfiltered list is on screen, and for the status asked for
@@ -397,6 +406,10 @@ export function StatusTable({ api, mode = 'all' }: { api: Api; mode?: 'all' | 'q
   }, [rows, total, current, f.status]);
   const countLabel = (s: string) => { const n = counts.counts[s]; return n === undefined ? '' : ` (${n}${counts.exact || s === f.status ? '' : '+'})`; };
   const shown = useMemo(() => T.filterRows(all, queue ? { ...f, status: f.status || [...T.QUEUE_VIEW], landed: false } : f).filter((r) => !queue || f.status || r.status !== 'failed' || !!r.fix?.state), [rows, f, queue]);
+  // the count a list shows is the status-table answer's own total (Active = status building: the summary's activeCount,
+  // same query); only a filter the server does not apply (account, model, date, words) makes it the rows on screen
+  const screenOnly = queue || !!(f.account || f.model || f.date || f.text);
+  const count = rows && current && !screenOnly ? total : shown.length;
 
   const [sort, setSort] = useState<GridSort>(null);
   const [hidden, setHidden] = useState<string[]>(() => consoleApi.readLocal<string[]>(`${storeKey}-hidden`, []));
@@ -429,7 +442,7 @@ export function StatusTable({ api, mode = 'all' }: { api: Api; mode?: 'all' | 'q
       canRaise: !!nextStep,
       canRelaunch: !!one && one.status === 'failed',
     },
-    statuses: statuses.length, statusFilter: f.status, statusFilterCount: f.status ? shown.length : 0,
+    statuses: statuses.length, statusFilter: f.status, statusFilterCount: f.status ? count : 0, projectFilter: f.project ?? '',
   });
   useToolbarHandlers(queue ? null : 'build-orchestrator', {
     'builds.queue-selected': () => { throw new Error('Pipeline 2.0 starts a ready build by itself: there is no queue to put it in.'); },
@@ -468,7 +481,7 @@ export function StatusTable({ api, mode = 'all' }: { api: Api; mode?: 'all' | 'q
     { id: 'timer', label: 'Timer', width: 'calc(var(--fx-font-size) * 8)', align: 'end', sortable: true, sortValue: (r) => -(Date.parse(r.at) || 0), render: (r) => <Timer row={r} /> },
     { id: 'pr', label: 'PR', width: 'calc(var(--fx-font-size) * 4)', align: 'end', sortable: true, sortValue: (r) => r.prNumber, render: (r) => <PrLink n={r.prNumber} href={r.pr} /> },
   ];
-  const groups: GridGroup<TableRow>[] = [{ id: 'all', title: queue ? `Merge queue (${shown.length})` : `Builds (${shown.length})`, icon: queue ? 'git-merge' : 'layers', rows: shown, groups: [], fixed: true }];
+  const groups: GridGroup<TableRow>[] = [{ id: 'all', title: queue ? `Merge queue (${shown.length})` : `Builds (${count})`, icon: queue ? 'git-merge' : 'layers', rows: shown, groups: [], fixed: true }];
   const gridHidden = phone ? [...new Set([...hidden, ...PHONE_HIDDEN])] : hidden;
 
   return (
