@@ -124,11 +124,46 @@ outside the `android` job).
 
 The store lives in one folder behind one function, `storeDir()` in the engine: `AXF_BUILD_RULES_DIR` when set, else
 `/projects/amberx-axf/_data/build-rules` where the hub is mounted, else `~/.axf/build-rules` (a checkout with no hub).
-When the console moves to axf-data the function changes, nothing else. Files: `store.json` (build-rules-store@1),
+Files: `store.json` (build-rules-store@1),
 `history.jsonl` (build-rule-history@1), `store.lock` (an exclusive create; stale after 30 s). `load()` returns the
 normalised store, or the seed `_claude/builds/build-rules/seed.json` when the store does not exist yet (and says so with
 `seeded: true`). `save(store, { by, reason, action, id, before })` validates, bumps `rev`, writes atomically under the
 lock and appends the history line; it refuses an invalid store with every error named.
+
+### The store on axf-data (data-store@1)
+
+Every read and write of the store goes through data-store@1 (`framework/core/data-files.mjs`), never straight to the
+file. The path map (`framework/schemas/data-store-paths.json`) maps the hub's `store.json` to the key
+`plugins/gate/build-rules/store.json`, kept by axf-data as one Postgres row per rule: <!-- axf-plugin:gate -->
+table `build_rules`, keyed by the rule id, in tab order; `rev`, `at`, `updatedBy` and `seededFrom` in `store_heads`.
+The file stays where it is, so every process (console, dispatcher, gate, a build session's worktree) keeps reading one
+store. The tab, REST, MCP, the CLI (`axf gate build-rules get …`), the dispatcher's brief and the gate follow the mode
+of that key (data-store-mode@1, namespace `plugins/gate`) with no change of their own: <!-- axf-plugin:gate -->
+
+| Mode | Reads | Writes |
+|---|---|---|
+| `local` | the file | the file |
+| `shadow` | the file | the file, then the same document on axf-data; a mirror that fails is a drift line, never an error |
+| `cutover` | axf-data (the local copy, read-only, when axf-data cannot be reached) | axf-data only; refused when it cannot be reached |
+
+A store folder the map does not name (`AXF_BUILD_RULES_DIR` in tests, the home folder of a checkout with no hub) is a
+plain local file in every mode. `history.jsonl`, `runs.jsonl` and `store.lock` are not mapped: they stay files beside
+the store (written through the same layer, so mapping the history later is a map entry, not a code change).
+
+The move is staged, and only `data-mode.mjs` changes a mode: <!-- axf-plugin:gate -->
+
+| Step | Command | What it does |
+|---|---|---|
+| look | `node apps/console-web/plugins/gate/build-rules-store.mjs status [--json]` | build-rules-store-status@1: the file, the key, the mode, the rules here and on axf-data and whether they are equal, the next step. Exit 1 when the copy is missing or differs <!-- axf-plugin:gate --> |
+| plan | `… build-rules-store.mjs plan` | `data-migrate plan plugins/gate`: the dry run, nothing written <!-- axf-plugin:gate --> |
+| copy + verify | `… build-rules-store.mjs copy`, `… verify` | `data-migrate apply plugins/gate` (backup, idempotent copy, M0 = M1 or it refuses) and `data-migrate verify plugins/gate` <!-- axf-plugin:gate --> |
+| mirror | `node framework/cli/data-mode.mjs shadow plugins/gate` | local → shadow (a namespace already in shadow mirrors from the first write) <!-- axf-plugin:gate --> |
+| cut over | `node framework/cli/data-mode.mjs cutover plugins/gate` | shadow → cutover, after data-mode's own checks (manifests equal, no drift for the window) <!-- axf-plugin:gate --> |
+
+Before the cutover every process that reads the rules needs a read grant on the key (and a write grant where it edits
+them). The host token (`svc:orchestrator`, `deploy/install-data.sh`) has no grant on the namespace today: its writes
+show as drift in shadow mode, and `status` run on the host says the token is refused. Add the grant and re-issue the
+token before cutting over.
 
 ## Migration (`framework/cli/build-rules-migrate.mjs`)
 
