@@ -619,8 +619,8 @@ export function normSnapshot(s) {
 /**
  * One merge outside the lander, on Brett's own order (Dec 7 2026, rule 7 of the watchdog rule support builds: "an
  * override for one merge through the API, only on Brett's own order; no session, agent or the VPS decides on its own
- * to merge outside the lander"). The console's `POST /api/plugins/gate/direct-merge` takes the order only from his own
- * signed-in browser and writes this record; the `merge-queue-only` rule then passes that one PR at that one head.
+ * to merge outside the lander"). The console's direct-merge endpoint takes the order only from his own signed-in
+ * browser and writes this record; the `merge-queue-only` rule then passes that one PR at that one head.
  *   { $axf, pr, head (the full sha it is pinned to), by (the signed-in person), why, at, state, mergeSha, error }
  * `state`: ordered (taken, not merged yet) | merged | failed. A record names one PR and one head: a new push needs a
  * new order.

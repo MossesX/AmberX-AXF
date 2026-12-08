@@ -10,15 +10,18 @@
  *                      CI skip gate reads): { enabled, holdOn }. No file or no rule = the default rule (on).
  *   worstState         several ui-review@1 answers (the PR, its branch, each step's branch) → the one that counts
  *   uiHoldVerdict      the rule and a state → { hold, state, why } through the gate's own evaluateRule
- *   makeUiHold         → { check({ b, pr, branch, steps }) }: asks the console's UI Review (GET
- *                      /api/plugins/ui-review/state) for the PR and every branch the build used. A state that cannot
+ *   reviewFolder       the console plugin that provides ui-review@1 (found by capability, never by folder name)
+ *   makeUiHold         → { check({ b, pr, branch, steps }) }: asks the console's UI Review (that plugin's
+ *                      `GET /state`) for the PR and every branch the build used. A state that cannot
  *                      be read is `unknown`, which holds while the rule says so (its default `holdOn` does).
  *
  * A hold is never a failure: the build keeps its place, no fix session starts, and it lands on the first pass after
  * the items are approved or the switch is turned off. Changes asked or rejected hold the same way (the build session
  * answers them with a new submission). Environment: AXF_LANDER_UI_HOLD=off (no hold, whatever the rule says).
  */
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import * as DF from '../../framework/core/data-files.mjs';
 import { DEFAULT_RULES, evaluateRule } from '../../framework/core/gate-rules.mjs';
 
@@ -30,6 +33,17 @@ const FETCH_TIMEOUT_MS = 15_000;
 const str = (v, n = 300) => (typeof v === 'string' ? v.slice(0, n) : v == null ? '' : String(v).slice(0, n));
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 const DEFAULT_RULE = DEFAULT_RULES.find((r) => r.id === RULE_ID);
+
+const PLUGINS_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../apps/console-web/plugins');
+const REVIEW_SERVICE = 'service:ui-review@1';
+
+/** The folder of the console plugin that provides ui-review@1: its folder names its routes. '' when none does. */
+export function reviewFolder(dir = PLUGINS_DIR) {
+  for (const f of existsSync(dir) ? readdirSync(dir).sort() : []) {
+    try { if (JSON.parse(readFileSync(join(dir, f, 'plugin.json'), 'utf8')).provides?.includes(REVIEW_SERVICE)) return f; } catch { /* not a plugin */ }
+  }
+  return '';
+}
 
 /** Where the gate plugin keeps its rule set (gate-store.mjs: <console root>/.axf-console/plugins/gate/rules.json). */ // axf-plugin:gate
 export const gateRulesFile = (s, env = process.env) => join(env.AXF_GATE_DIR || join(dirname(s.dataDir), 'plugins', 'gate'), 'rules.json');
@@ -76,15 +90,18 @@ export function queriesOf({ pr, branch, steps } = {}) {
  * The hold the lander calls before a merge. `consoleTarget()` → { base, token } (run.mjs consoleTarget).
  * check() → { hold, state, why, rule: { enabled, holdOn } }; it never throws.
  */
-export function makeUiHold({ s, consoleTarget, fetch: f = globalThis.fetch, env = process.env, readRule = () => readUiReviewRule(s, { env }) } = {}) {
+export function makeUiHold({ s, consoleTarget, fetch: f = globalThis.fetch, env = process.env, pluginsDir = PLUGINS_DIR, readRule = () => readUiReviewRule(s, { env }) } = {}) {
   if (env.AXF_LANDER_UI_HOLD === 'off') return null;
   let target = null;
+  let folder = null;
   const stateOf = async ({ branch, pr }) => {
     target ??= consoleTarget();
     if (!target?.base || !/^https?:\/\//.test(target.base)) return 'unknown';
+    folder ??= reviewFolder(pluginsDir);
+    if (!folder) return 'unknown'; // no plugin answers for ui-review@1 here: the state cannot be read
     try {
       const q = `branch=${encodeURIComponent(branch)}&pr=${pr ? encodeURIComponent(String(pr)) : ''}`;
-      const r = await f(`${target.base}/api/plugins/ui-review/state?${q}`, { redirect: 'error', headers: { 'User-Agent': 'axf-lander', ...(target.token ? { Authorization: `Bearer ${target.token}` } : {}) }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+      const r = await f(`${target.base}/api/plugins/${folder}/state?${q}`, { redirect: 'error', headers: { 'User-Agent': 'axf-lander', ...(target.token ? { Authorization: `Bearer ${target.token}` } : {}) }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
       if (!r.ok) return 'unknown';
       const j = await r.json();
       return STATE_ORDER.includes(j?.state) ? j.state : 'unknown';

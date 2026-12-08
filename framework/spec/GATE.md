@@ -237,7 +237,8 @@ whatever this rule says.
 
 The Pipeline 2.0 lander reads the switch (`deploy/lander/ui-hold.mjs`): after CI and the build rules pass on a head and
 before the merge, it reads the `ui-review` rule from `rules.json` (no file or no rule = on, the default `holdOn`) and
-asks the console's `GET /api/plugins/ui-review/state` for the PR, its branch and every step branch. The worst state
+asks the console's UI Review state route (`GET /state` of the plugin that provides `ui-review@1`) for the PR, its
+branch and every step branch. The worst state
 counts; one that cannot be read is `unknown`. A state the rule's `holdOn` names holds: the build keeps its place, is
 not failed, starts no fix session, records `landing.uiHold { pr, state, why, at }` once per state, and lands on the
 first pass after the approval or after the switch goes off. A fix build is never held. `AXF_LANDER_UI_HOLD=off` turns
