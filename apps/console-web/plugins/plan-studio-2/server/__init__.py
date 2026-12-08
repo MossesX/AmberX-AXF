@@ -232,7 +232,8 @@ async def import_items(request: Request) -> dict[str, Any]:
 
 @router.post("/build")
 async def build(request: Request) -> dict[str, Any]:
-    """Send an item to the build orchestrator: {id, profile, buildId, preview, said}. Its open steps become the build's."""
+    """Send an item to the build orchestrator: {id, profile, profileReason, buildId, preview, said}. Its open steps become the build's.
+    The build is tagged with the active build store profile; profile 'all' is kept only with a profileReason (recorded on the build)."""
     body = await _body(request)
     body.pop("emergency", None)  # an emergency build goes through POST /emergency (Brett's signed-in console only)
     return _write("build", request, body)

@@ -25,7 +25,9 @@
  *   … collapse [<item>|--all] · expand [<item>|--all]
  *   … export [<item>] [--json] [--out file] · import <file.json> [--in <item>]
  *   … validate <item>                                             plan-build@1: its build ID (the plan's own id) and every reason it may not be sent
- *   … build <item> [--profile p] [--preview]                      send to the build orchestrator: must pass plan-build@1; ONE Pipeline 2.0
+ *   … build <item> [--profile p [--profile-reason "…"]] [--preview]   send to the build orchestrator: must pass plan-build@1; ONE Pipeline 2.0
+ *                                                                 build tagged with the active build store profile (profile 'all' only
+ *                                                                 with --profile-reason, which is recorded on the build: buildProfileTag)
  *                                                                 build (flow pipeline-2, pending, its steps kept as planning) in the
  *                                                                 builds store; the orchestrator's splitting stage designs the build steps
  *   … build-status <item>                                         the build a plan was sent as, read from the builds store now: its number,
@@ -371,9 +373,33 @@ export function planOf(state, ref, { id = '', said = '' } = {}) {
  * builds in the emergency slots and lands first. Brett's signed-in console only: who is asking is read from `env`
  * (framework/cli/emergency-builds.mjs ownerFrom) and checked before anything is written, so a refused ask sends nothing.
  */
-export function sendToBuild(state, ref, { profile = '', id = '', preview = false, by = '', said = '', emergency = false, via = 'console', env = process.env } = {}) {
+/**
+ * The profile tag a new Plan Studio 2.0 build gets (Dec 8 2026, _claude/memory/decisions.md). The builds store is one
+ * table holding every build store profile; a build tagged `all` was invisible to every reader that looks in one named
+ * profile (build detail, archive, the Active tab, the status table), so a build is tagged with the ACTIVE build store
+ * profile (build-items.mjs activeProfile: AXF_BUILD_STORE_PROFILE, else the saved pick; `profiles.mjs store active`).
+ * Off the table (a scratch or local store) the build profile registry answers (persist.mjs activeProfile).
+ * A caller may still name a profile. `all` (every profile) is kept only when the caller states a reason, which is then
+ * recorded on the build; `all` without a reason is replaced by the active profile.
+ *   → { profile, reason, asked } (reason '' unless an `all` tag was kept on a stated reason)
+ */
+export function buildProfileTag({ profile = '', reason = '', env = process.env } = {}) {
+  const asked = String(profile ?? '').trim();
+  const why = (typeof reason === 'string' ? reason : '').trim().slice(0, 500);
+  if (asked && asked !== core.MERGED_PROFILE) return { profile: asked, reason: '', asked };
+  if (asked === core.MERGED_PROFILE && why) return { profile: core.MERGED_PROFILE, reason: why, asked };
+  return { profile: activeBuildProfile(env), reason: '', asked };
+}
+function activeBuildProfile(env = process.env) {
+  if (items.profileOk(env.AXF_BUILD_STORE_PROFILE)) return env.AXF_BUILD_STORE_PROFILE;
+  if (onTable()) { try { const p = items.activeProfile(env); if (p) return p; } catch { /* the table cannot be read: the registry answers */ } }
+  return activeProfile().id;
+}
+
+export function sendToBuild(state, ref, { profile = '', profileReason = '', id = '', preview = false, by = '', said = '', emergency = false, via = 'console', env = process.env } = {}) {
   if (emergency && !preview) { const o = ownerFrom(env); if (!o.ok) throw new tc.TreeError('forbidden', o.why); }
-  const prof = profile || activeProfile().id;
+  const tag = buildProfileTag({ profile, reason: profileReason, env });
+  const prof = tag.profile;
   const { item: it, plan, errors } = planOf(state, ref, { id, said });
   const change = tc.toBuild(state, it.id, { said });
   if (preview) return { ok: !errors.length, preview: true, build: { profile: prof, id: plan.id }, change, plan, errors, planning: plan.steps.length };
@@ -386,7 +412,8 @@ export function sendToBuild(state, ref, { profile = '', id = '', preview = false
     if (sent) throw new tc.TreeError('validation', `"${it.title}" is already sent as ${sent.id}: wait for it to land, or cancel it first`);
     const b = P2.transition({
       id: plan.id, title: plan.title, detail: plan.detail, source: FOLDER, profiles: [prof], createdAt: now, updatedAt: now, flow: P2.FLOW,
-      notes: [{ text: `Plan Studio 2.0 item: ${it.id} (${tc.pathOf(state, it.id)}). Passed plan-build@1; sent as one Pipeline 2.0 build with ${plan.steps.length} planning step${plan.steps.length === 1 ? '' : 's'}. The splitting stage designs its build steps; Plan Studio lists them from this store once they are filed.`, at: now }],
+      notes: [{ text: `Plan Studio 2.0 item: ${it.id} (${tc.pathOf(state, it.id)}). Passed plan-build@1; sent as one Pipeline 2.0 build with ${plan.steps.length} planning step${plan.steps.length === 1 ? '' : 's'}. The splitting stage designs its build steps; Plan Studio lists them from this store once they are filed.`, at: now },
+        ...(tag.reason ? [{ text: `Profile tag 'all' (every profile), asked by ${who}: ${tag.reason}`, at: now }] : [])],
       ...(said ? { origin: { said, at: now, source: 'console', by: by || 'Brett' } } : {}),
       planning: plan.steps,
       steps: [],
@@ -398,7 +425,7 @@ export function sendToBuild(state, ref, { profile = '', id = '', preview = false
   refreshBuilds(); // the new build locks the plan from the next read on
   const linked = tc.link(state, it.id, { type: 'build', ref: `${prof}:${plan.id}`, label: plan.title });
   // the one table: the build was written onto this plan's own row (its status moved plan → pending); nothing was copied
-  return { ok: true, state: linked.state, build: { profile: prof, id: plan.id }, planning: plan.steps.length, plan, emergency: !!emergency, ...(onTable() ? { row: { id: it.id, status: 'pending', moved: true } } : {}) };
+  return { ok: true, state: linked.state, build: { profile: prof, id: plan.id, ...(tag.reason ? { profileReason: tag.reason } : {}) }, planning: plan.steps.length, plan, emergency: !!emergency, ...(onTable() ? { row: { id: it.id, status: 'pending', moved: true } } : {}) };
 }
 
 /**
@@ -529,7 +556,7 @@ export function api(r, { by = '' } = {}) {
     case 'collapse': { const ids = r.all ? null : [tc.resolve(s, r.id)?.id].filter(Boolean); if (!r.all && !ids.length) throw new tc.TreeError('not_found', `no item "${r.id}"`); const res = tc.setCollapsed(s, ids, r.collapsed !== false); return done(res, `${r.collapsed === false ? 'Expanded' : 'Collapsed'} ${r.all ? 'everything' : 'it'}.`); }
     case 'import': { guard(r.parent ?? r.in); const res = tc.importItems(s, r.data, { parent: r.parent ?? r.in ?? null, by: who }); return done(res, `Imported ${res.imported} items.`); }
     case 'validate': { const { plan, errors } = planOf(s, r.id, { id: r.buildId, said: r.said }); return { ok: !errors.length, plan, errors, say: errors.length ? `Not ready to send: ${errors.map((e) => `${e.path} ${e.why}`).join('; ')}.` : `Ready to send as ${plan.id}.` }; }
-    case 'build': { const res = sendToBuild(s, r.id, { profile: r.profile, id: r.buildId, preview: !!r.preview, by: who, said: r.said, emergency: r.emergency === true, via: r.via }); if (res.preview) return res; const st = save(res.state); return { ok: true, rev: st.rev, build: res.build, planning: res.planning, emergency: res.emergency, say: res.emergency ? `Sent it as the emergency build ${res.build.id}. It skips the line, builds in the emergency slots and lands first.` : `Sent it to the build orchestrator as ${res.build.id}. Fable splits it into build steps.` }; }
+    case 'build': { const res = sendToBuild(s, r.id, { profile: r.profile, profileReason: r.profileReason, id: r.buildId, preview: !!r.preview, by: who, said: r.said, emergency: r.emergency === true, via: r.via }); if (res.preview) return res; const st = save(res.state); return { ok: true, rev: st.rev, build: res.build, planning: res.planning, emergency: res.emergency, say: res.emergency ? `Sent it as the emergency build ${res.build.id}. It skips the line, builds in the emergency slots and lands first.` : `Sent it to the build orchestrator as ${res.build.id}. Fable splits it into build steps.` }; }
     case 'say': {
       const cmd = tc.parseVoice(r.text ?? '');
       if (!cmd) return { ok: false, understood: false, say: "I didn't catch a plan command. Try: new plan Launch, add a step Deploy to Launch, rename it, delete it, undo." };
@@ -592,7 +619,7 @@ export async function main(argv = process.argv.slice(2)) {
       case 'export': { const r = api({ op: 'export', id: a[0], format: flags.json ? 'json' : 'md' }); const text = r.format === 'json' ? JSON.stringify(r.data, null, 1) : r.markdown; if (flags.out) { writeFileSync(flags.out, text); return console.log(`wrote ${flags.out}`); } return console.log(text); }
       case 'import': { const data = JSON.parse(readFileSync(a[0] === '-' ? 0 : a[0], 'utf8')); return out(api({ op: 'import', data, parent: flags.in }), 'imported'); }
       case 'validate': { const r = api({ op: 'validate', id: a[0], buildId: flags.id, said: flags.said }); if (!r.ok) process.exitCode = 1; return out(r, r.ok ? `ok: plan-build@1, build id ${r.plan.id}, ${r.plan.steps.length} planning steps` : `not valid (plan-build@1):\n${r.errors.map((e) => `  ${e.path}: ${e.why}`).join('\n')}`); }
-      case 'build': { const r = api({ op: 'build', id: a[0], profile: flags.profile, buildId: flags.id, preview: !!flags.preview, said: flags.said }); return out(r, r.preview ? `preview: build ${r.build.id} (${r.change.steps.length} steps, ${r.minutes} min)\n${r.change.steps.map((s) => `  - ${s.text} [${s.model}${s.estimate ? `, ${s.estimate}` : ''}]`).join('\n')}` : r.say); }
+      case 'build': { const r = api({ op: 'build', id: a[0], profile: flags.profile, profileReason: flags['profile-reason'], buildId: flags.id, preview: !!flags.preview, said: flags.said }); return out(r, r.preview ? `preview: build ${r.build.id} (${r.change.steps.length} steps, ${r.minutes} min)\n${r.change.steps.map((s) => `  - ${s.text} [${s.model}${s.estimate ? `, ${s.estimate}` : ''}]`).join('\n')}` : r.say); }
       case 'build-status': {
         const r = api({ op: 'plan-build', id: a[0] });
         if (!r.build) return out(r, r.say);
