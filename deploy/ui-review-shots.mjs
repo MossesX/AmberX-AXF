@@ -44,7 +44,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as P from '../framework/core/ui-predict.mjs';
 import * as D from '../framework/core/deploy-log.mjs';
@@ -386,7 +386,7 @@ export function defaultIo({ env = process.env, worktree = '' } = {}) {
       return pics;
     },
     submit: (args) => review(args),
-    async opens(src) { const r = await api(`/api/plugins/ui-review/shot?path=${encodeURIComponent(src)}`); try { await r.body?.cancel(); } catch { /* closed */ } return r.ok; },
+    async opens(src) { const r = await api(`/api/plugins/${basename(dirname(cli))}/shot?path=${encodeURIComponent(src)}`); try { await r.body?.cancel(); } catch { /* closed */ } return r.ok; },
     async alert(alert) { return (await api('/api/alerts', alert)).ok; },
     async resolveAlert(key) { return (await api('/api/alerts/resolve', { keys: [key] })).ok; },
   };
