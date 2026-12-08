@@ -409,3 +409,7 @@ class PlansService:
 
 
 plugin_services.provide("plans@1", PlansService(), FOLDER)
+
+from . import selection_routes  # noqa: E402  (POST selection/preview, selection/build: one build from a selection)
+
+selection_routes.register(router)
