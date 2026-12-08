@@ -4,8 +4,8 @@
  * (gate_settings, gate_settings_set), voice (`gate.setting:refreshSec:60`, "set the gate refresh to 60") and this panel
  * read and write the same values. console-control@1: `setting:gate.refreshSec | gate.historySize | gate.defaultTab |
  * gate.runOnMainAfterMerge`.
- * "Run CI on main after a merge" is the committed CI switch (framework/schemas/ci-scope.json on main, read by the
- * workflow through framework/cli/ci-scope.mjs): the server publishes it to main, nothing is kept in the plugin's data.
+ * "Run CI on main after a merge" is a VPS setting (.axf-console/ci-scope.json, never committed to main): the server
+ * copies it to the repo variable AXF_CI_RUN_ON_MAIN the workflow reads, nothing is kept in the plugin's data.
  */
 import { useEffect, useState } from 'react';
 import { Button, SelectField, Switch, TextField, useRuntime } from '@console/axf/react';

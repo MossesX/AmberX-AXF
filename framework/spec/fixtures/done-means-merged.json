@@ -422,7 +422,7 @@
    }
   },
   {
-   "name": "complete refused: landed but not verified",
+   "name": "complete refused: retired by rule 25 (landed, not verified)",
    "in": {
     "build": {
      "status": "landed",
@@ -438,11 +438,11 @@
    },
    "out": {
     "ok": false,
-    "why": "complete needs the feature verify passed (landed.verifiedAt, landed.verifyHow)"
+    "why": "complete is retired (rule 25): a finished build is built or landed; a passed verify is landed.verifiedAt"
    }
   },
   {
-   "name": "complete allowed: landed and verified",
+   "name": "complete refused: retired by rule 25 even landed and verified",
    "in": {
     "build": {
      "status": "landed",
@@ -459,12 +459,12 @@
     "to": "complete"
    },
    "out": {
-    "ok": true,
-    "why": ""
+    "ok": false,
+    "why": "complete is retired (rule 25): a finished build is built or landed; a passed verify is landed.verifiedAt"
    }
   },
   {
-   "name": "complete refused straight from landing even when merged and green: not verified",
+   "name": "complete refused straight from landing: retired by rule 25",
    "in": {
     "build": {
      "status": "landing",
@@ -480,7 +480,7 @@
    },
    "out": {
     "ok": false,
-    "why": "complete needs the feature verify passed (landed.verifiedAt, landed.verifyHow)"
+    "why": "complete is retired (rule 25): a finished build is built or landed; a passed verify is landed.verifiedAt"
    }
   },
   {
@@ -821,17 +821,13 @@
    "m-built-pr:built>landing",
    "m-built-branch:built>landing",
    "m-built-nothing:built>fixing",
-   "m-built-merged:built>landed",
-   "m-complete-pr:complete>landing",
-   "m-complete-branch:complete>landing"
+   "m-built-merged:built>landed"
   ],
-  "unprovable": [
-   "m-complete-nothing"
-  ],
+  "unprovable": [],
   "meta": {
    "at": "2026-11-17T01:00:00.000Z",
-   "moved": 6,
-   "unprovable": 1
+   "moved": 4,
+   "unprovable": 0
   }
  },
  "ladder": [

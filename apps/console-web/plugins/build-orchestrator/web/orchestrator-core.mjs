@@ -18,13 +18,14 @@ import { AUTO_UPGRADE_NOTE, normApproval, normRequest, phaseApproved, setUpgrade
 export const SCHEMA = 'orchestrator@1';
 export const MODELS = ['Fable', 'Opus'];
 /**
- * `built` = every step done but the build's PR is not merged yet; `complete` once it merged (or it has no PR).
+ * `built` = every step done but the build's PR is not merged yet; `landed` once it merged. Rule 25 (Dec 7 2026) retired
+ * `complete`: a record that still says it reads as landed.
  * `queued` (Nov 8 2026) = in the Queue: Brett moved it from Pending, the dispatcher starts it when a slot is free.
  */
-export const STATUSES = ['pending', 'queued', 'running', 'waiting', 'fixing', 'blocked', 'failed', 'built', 'landing', 'landed', 'complete', 'escalated', 'archived'];
-export const STATUS_LABEL = { pending: 'Pending', queued: 'Queued', running: 'Building', waiting: 'Needs approval', fixing: 'Fixing', blocked: 'Blocked', failed: 'Failed', built: 'Landed (legacy)', landing: 'Landing', landed: 'Landed · merged, CI green', complete: 'Complete · verified', escalated: 'Failed · every option used up', archived: 'Archived' };
+export const STATUSES = ['pending', 'queued', 'running', 'waiting', 'fixing', 'blocked', 'failed', 'built', 'landing', 'landed', 'escalated', 'archived'];
+export const STATUS_LABEL = { pending: 'Pending', queued: 'Queued', running: 'Building', waiting: 'Needs approval', fixing: 'Fixing', blocked: 'Blocked', failed: 'Failed', built: 'Landed (legacy)', landing: 'Landing', landed: 'Landed · merged, CI green', complete: 'Landed · merged, CI green', escalated: 'Failed · every option used up', archived: 'Archived' };
 /** Finished work: no steps left (landing waits only on its PR; done-means-merged@1). */
-export const isFinished = (status) => status === 'built' || status === 'landing' || status === 'landed' || status === 'complete';
+export const isFinished = (status) => status === 'built' || status === 'landing' || status === 'landed';
 export const SORTS = ['status', 'added', 'built', 'left', 'next', 'category', 'title'];
 export const SORT_LABEL = { status: 'Status', added: 'Date added', built: 'Date built', left: 'Time left', next: 'Next model', category: 'Category', title: 'Title' };
 export const UNCATEGORISED = 'Uncategorised';
@@ -134,7 +135,7 @@ function normBuild(b) {
     category: str(o.category, 60),
     detail: str(o.detail, 8000),
     // a Pipeline 2.0 build keeps its flow's status as it is (building, build-complete…): never read as builds@1
-    status: o.flow === 'pipeline-2' && /^[a-z-]{1,40}$/.test(str(o.status)) ? o.status : STATUSES.includes(o.status) ? o.status : 'pending',
+    status: o.status === 'complete' ? 'landed' : o.flow === 'pipeline-2' && /^[a-z-]{1,40}$/.test(str(o.status)) ? o.status : STATUSES.includes(o.status) ? o.status : 'pending', // complete: retired by rule 25, read as landed
     ...(o.flow === 'pipeline-2' ? { flow: 'pipeline-2' } : {}),
     hidden: o.hidden === true,
     source: str(o.source, 40) || 'console',
@@ -235,7 +236,7 @@ export function derivedStatus(build, rules) {
   // Pipeline 2.0 (pipeline-2@1): the flow owns the status (building, then build-complete when every step's session has
   // ended). A ticked step never derives a builds@1 status: `act step` tried `running` and the store refused it.
   if (build.flow === 'pipeline-2') return build.status;
-  if (['blocked', 'failed', 'archived', 'fixing', 'escalated', 'landed', 'complete'].includes(build.status)) return build.status; // done-means-merged@1: set with their records, never from the steps
+  if (['blocked', 'failed', 'archived', 'fixing', 'escalated', 'landed'].includes(build.status)) return build.status; // done-means-merged@1: set with their records, never from the steps
   if (!build.steps.length) return build.status; // nothing to derive from (e.g. a Pending item built before it had steps)
   if (isFinished(build.status) && !build.steps.some((s) => s.done)) return build.mergedAt ? 'landed' : 'landing'; // built without ticking its steps
   const n = nextUp(build, rules);

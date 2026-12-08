@@ -922,7 +922,7 @@ export function mergeStepBack(id, stepId, { env = process.env, by = 'dispatcher'
 export function assignAliases({ apply = true, all = false, only = '', by = process.env.AXF_ACTOR || 'pipeline' } = {}) {
   const builds = loadStore().builds;
   // by default only builds that may still run or land; `all` takes in finished, archived and deleted ones too
-  const want = (b) => (only ? b.id === only : b.kind !== 'epic' && (all || (!b.deleted && !['complete', 'archived'].includes(b.status))));
+  const want = (b) => (only ? b.id === only : b.kind !== 'epic' && (all || (!b.deleted && !['landed', 'archived'].includes(b.status))));
   const plan = planAliases(builds).filter((x) => want(builds.find((b) => b.id === x.id)));
   if (!apply || !plan.length) return plan;
   for (const { id, alias } of plan) updateBuild(id, (rec) => { if (rec && rec.id === id && !isBuildId(rec.alias ?? '')) rec.alias = alias; }, { by, action: 'pipeline:alias', note: `${id} → ${alias}` });

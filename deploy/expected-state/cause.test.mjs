@@ -59,7 +59,7 @@ test('record → block, fix build pinned to Fable, again = no second fix, repeat
 
   const fix = RC.fixBuild(b);
   // build-id@1: the fix build carries no id (the orchestrator asks the one maker); its title makes the id read watchdog-fix-…
-  assert.equal(fix.action, 'add'); assert.equal(fix.id, undefined); assert.ok(fix.ref.startsWith(RC.FIX_PREFIX)); assert.match(fix.title, /^Watchdog fix: /);
+  assert.equal(fix.action, 'add'); assert.equal(fix.id, undefined); assert.ok(fix.ref.startsWith(RC.FIX_PREFIX)); assert.match(fix.title, /^Watchdog fix: /); assert.equal(fix.under, 'Fixes > Watchdog fixes', 'the fix plan is filed under Fixes, in the watchdog subgroup');
   assert.deepEqual(fix.steps.map((s) => s.model), ['Fable']);
   assert.match(fix.steps[0].text, /Never fix it by hand/); assert.match(fix.steps[0].text, new RegExp(`watchdog.mjs clear ${b.id}`));
   assert.equal(RC.fixBuild(b).ref, fix.ref); // stable

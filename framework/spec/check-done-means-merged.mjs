@@ -55,6 +55,9 @@ for (const c of fixture.guard) {
   ok(got.ok || got.why.length > 10, `guard: ${c.name}: a refusal says why`);
 }
 ok(['landed', 'built', 'complete'].every((to) => !BP.guardStatus({ status: 'landing', pr: '#1', steps: [] }, to).ok), 'no proof: none of landed / built / complete is allowed');
+ok(/retired/.test(BP.guardStatus({ status: 'landed', pr: '#1', mergedAt: AT, landed: { sha: 'm', ci: 'success', verifiedAt: AT, verifyHow: 'check' }, steps: [] }, 'complete').why), 'rule 25: complete is refused even with every proof: it is retired');
+eq(core.normBuild({ id: 'c', title: 'c', status: 'complete', steps: [] }).status, 'landed', 'rule 25: a stored complete reads as landed');
+ok(!core.STATUSES.includes('complete'), 'rule 25: complete is no builds@1 status');
 ok(['pending', 'queued', 'running', 'fixing', 'escalated', 'archived'].every((to) => BP.guardStatus({ status: 'landing' }, to).ok), 'the other statuses need no proof');
 
 // ---------------- the migration
@@ -66,7 +69,7 @@ for (const c of fixture.migrate) {
   eq((r.build.steps ?? []).length, (c.in.steps ?? []).length, `migrate keeps the steps: ${c.name}`);
   if (r.change && r.change.from !== r.change.to) ok(got.noted, `migrate: ${c.name}: a moved record says why in a note`);
   // the live merge never undoes the migration (a deleted record is never shown, so its status is not settled)
-  if (!r.build.deleted) { const settled = core.normBuild(r.build); merge.settleStatus(settled, AT); eq(settled.status, r.build.status, `liveStatus keeps the migrated status: ${c.name}`); }
+  if (!r.build.deleted) { const settled = core.normBuild(r.build); merge.settleStatus(settled, AT); eq(settled.status, core.liveStatus(r.build.status), `liveStatus keeps the migrated status (complete reads as landed, rule 25): ${c.name}`); }
 }
 {
   const store = core.normalizeStore({ $axf: 'builds@1', rev: 3, builds: fixture.migrate.map((c) => ({ ...c.in, profiles: ['all'], order: { all: 0 } })) });

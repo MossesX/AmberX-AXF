@@ -49,6 +49,9 @@ Every route runs the plugin's one Node implementation (gate.mjs api <op>), so th
   GET  ci-skip/hold                     the hold on main after a skip: state, the skip, the red run, the fix-forward
   POST ci-skip/decide {id, decision: approve|deny}   personOnly: Brett's own signed-in click, never a token or a session
   GET  ci-skip/rules                    the rule set's ciSkip section: which rules are on and who decides
+  One merge outside the lander (gate-direct-merge@1; direct-merge.mjs):
+  GET  direct-merge [?pr]               every merge Brett ordered outside the lander, the rule's on/off, canOrder
+  POST direct-merge {pr, head, why}     personOnly: Brett's own signed-in console; merges that PR pinned to that head
 
 Writes take `by` and `reason` ({title, description} or text) from the body; `by` defaults to the signed-in user.
 """
@@ -82,6 +85,9 @@ _spec_mp.loader.exec_module(mp_health)  # type: ignore[union-attr]
 _spec_ad = importlib.util.spec_from_file_location("axf_gate_approval_default_health", Path(__file__).resolve().parent / "approval_default_health.py")
 ad_health = importlib.util.module_from_spec(_spec_ad)  # "is Brett's approval default applied": a read-only systems-check item (pure)
 _spec_ad.loader.exec_module(ad_health)  # type: ignore[union-attr]
+_spec_sw = importlib.util.spec_from_file_location("axf_gate_ci_switch_health", Path(__file__).resolve().parent / "ci_switch_health.py")
+sw_health = importlib.util.module_from_spec(_spec_sw)  # "does CI see the VPS setting Run CI on main after a merge": a read-only systems-check item (pure)
+_spec_sw.loader.exec_module(sw_health)  # type: ignore[union-attr]
 _spec_cs = importlib.util.spec_from_file_location("axf_gate_ci_skip", Path(__file__).resolve().parent / "ci_skip.py")
 ci_skip = importlib.util.module_from_spec(_spec_cs)  # the CI skip gate: its routes, two systems-check items and alerts
 _spec_cs.loader.exec_module(ci_skip)  # type: ignore[union-attr]
@@ -249,7 +255,8 @@ def ensure_health() -> None:
         main = mp_health.ensure(plugin_services, bp_show)
         approvals = ad_health.ensure(plugin_services, lambda: _node(PLUGIN_DIR / "approval-rules.mjs", ["status"]))
         skips = ci_skip.ensure(plugin_services)
-        _health_on["done"] = lander and server and main and approvals and skips
+        switch = sw_health.ensure(plugin_services, lambda: _node(ROOT / "framework" / "cli" / "ci-scope.mjs", ["flag", "get", "--mirror"]))
+        _health_on["done"] = lander and server and main and approvals and skips and switch
 
 
 async def _read(op: str, data: dict[str, Any]) -> JSONResponse:
@@ -349,6 +356,50 @@ async def lander_pause(request: Request) -> JSONResponse:
 async def lander_resume(request: Request) -> JSONResponse:
     """Resume the auto-lander in its current mode."""
     return await _write_body("lander_resume", request)
+
+
+# ---------------------------------------------------------------------- one merge outside the lander (gate-direct-merge@1)
+
+DM_CLI = PLUGIN_DIR / "direct-merge.mjs"
+
+
+def dm_run(cmd: str, data: dict[str, Any] | None = None, timeout: int = 90) -> dict[str, Any]:
+    """direct-merge.mjs <cmd> with JSON on stdin: { ok, … } or { ok: false, code, message }."""
+    try:
+        p = subprocess.run(["node", str(DM_CLI), cmd], cwd=ROOT, capture_output=True, text=True, timeout=timeout, input=json.dumps(data or {}))
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return {"ok": False, "code": "unavailable", "message": f"the direct merge could not run: {str(e)[:200]}"}
+    lines = p.stdout.strip().splitlines()
+    try:
+        return json.loads(lines[-1]) if lines else {"ok": False, "code": "failed", "message": p.stderr.strip()[-400:] or "no output"}
+    except json.JSONDecodeError:
+        return {"ok": False, "code": "failed", "message": (p.stderr or p.stdout).strip()[-400:]}
+
+
+@router.get("/direct-merge")
+async def direct_merges(request: Request, pr: int = 0) -> JSONResponse:
+    """Every merge Brett ordered outside the lander, newest first, the rule's on/off and whether this caller may order one."""
+    r = await run_in_threadpool(dm_run, "list")
+    if not r.get("ok"):
+        return answer(r)
+    rule = (await run_in_threadpool(run, "rules_get", {"id": "merge-queue-only"})).get("rule") or {}
+    recs = [x for x in r.get("records", []) if not pr or x.get("pr") == pr]
+    return JSONResponse({"ok": True, "records": recs, "rule": {"id": "merge-queue-only", "enabled": rule.get("enabled", True)}, "canOrder": bool(ci_skip.person(request))})
+
+
+@router.post("/direct-merge")
+async def direct_merge(request: Request) -> JSONResponse:
+    """personOnly. Merge one PR outside the lander on Brett's own order: {pr, head (full sha), why}."""
+    who = ci_skip.person(request)
+    if not who:
+        return JSONResponse({"ok": False, "code": "forbidden", "personOnly": True, "requires": "person",
+                             "message": "Only Brett orders a merge outside the lander, from his own signed-in console. "
+                                        "Sessions, agents, MCP, the CLI, voice and the VPS never merge outside the lander on their own."}, status_code=403)
+    body = await _body(request)
+    reason = body.get("reason")
+    why = body.get("why") or (reason.get("description") or reason.get("title") if isinstance(reason, dict) else reason) or ""
+    r = await run_in_threadpool(dm_run, "order", {"pr": body.get("pr"), "head": body.get("head"), "why": why, "by": who})
+    return answer(r)
 
 
 # ---------------------------------------------------------------------- the plugin's settings
@@ -687,13 +738,13 @@ async def approval_rules_stage(request: Request) -> JSONResponse:
 
 @router.get("/settings")
 async def settings_get() -> JSONResponse:
-    """The plugin's settings: refreshSec, historySize, defaultTab, and runOnMainAfterMerge (run CI on main after a merge; the committed switch framework/schemas/ci-scope.json on main)."""
+    """The plugin's settings: refreshSec, historySize, defaultTab, and runOnMainAfterMerge (run CI on main after a merge; a VPS setting, .axf-console/ci-scope.json, that CI reads through the repo variable AXF_CI_RUN_ON_MAIN)."""
     return await _read("settings_get", {})
 
 
 @router.put("/settings")
 async def settings_set(request: Request) -> JSONResponse:
-    """Change the plugin's settings (refreshSec 5-600, historySize 50-20000, defaultTab rules|build-rules|auto-lander|build-cap|model-triage|approvals|passes|history, runOnMainAfterMerge true|false: published to main as framework/schemas/ci-scope.json, which the CI workflow reads)."""
+    """Change the plugin's settings (refreshSec 5-600, historySize 50-20000, defaultTab rules|build-rules|auto-lander|build-cap|model-triage|approvals|passes|history, runOnMainAfterMerge true|false: saved on the VPS and copied to the repo variable AXF_CI_RUN_ON_MAIN, which the CI workflow reads; nothing is committed)."""
     return await _write_body("settings_set", request)
 
 

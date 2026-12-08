@@ -186,11 +186,13 @@ const BUILD_ID_VIAS = ['button', 'console', 'cli', 'claude', 'mcp', 'voice'];
 export function act(change, by = process.env.AXF_ACTOR || 'orchestrator') {
   change = withApprover(change);
   // build-id@1: a new build with no id gets a plan in Plan Studio and that plan's build ID from the one maker on the VPS
-  // (never from its title here); the core refuses an add without one
+  // (never from its title here); the core refuses an add without one. `under` ('Fixes > Watchdog fixes') names the
+  // Plan Studio group the plan is filed in; it is the plan's place, not part of the build
   if (change?.action === 'add' && !change.id && String(change.title ?? '').trim()) {
-    const made = requestBuildIdSync({ title: String(change.title), body: String(change.detail ?? '').slice(0, 20000), via: BUILD_ID_VIAS.includes(change.via) ? change.via : 'cli', by });
+    const made = requestBuildIdSync({ title: String(change.title), body: String(change.detail ?? '').slice(0, 20000), via: BUILD_ID_VIAS.includes(change.via) ? change.via : 'cli', by, under: typeof change.under === 'string' ? change.under.slice(0, 300) : '' });
     change = { ...change, id: made.id };
   }
+  if (change && 'under' in change) { const { under: _under, ...rest } = change; change = rest; }
   if (!legacy() && change?.id && change.action !== 'add') change = { ...change, id: resolveId(loadStore(), change.id) };
   if (change.approver) by = `${change.approver.by} (${change.approver.via})`;
   if (legacy()) { const r = core.apply(load(), change); save(r.state); return r; }
@@ -365,7 +367,7 @@ async function main(argv) {
     return out({ ok: true, state: st, upgradePolicy: upgradePolicy() }, st.builds.filter((b) => !b.hidden && (b.status !== 'archived' || want.includes('archived'))).map((b) => `${line(b, s.rules)}${b.status === FIX_MERGE_FAILED && b.fixMergeFailure ? ` · reverted ${short(b.fixMergeFailure.revertSha)} · failed: ${b.fixMergeFailure.failed.join(', ') || '?'} · fix build ${b.fixMergeFailure.fixBuild || 'not filed'}` : ''}`).join('\n') || 'No builds.');
   }
   if (cmd === 'next') {
-    const b = rest[0] ? s.builds.find((x) => x.id === rest[0]) : s.builds.find((x) => !x.hidden && !['built', 'complete', 'archived', FIX_MERGE_FAILED].includes(x.status)); // a fix-merge-failed build waits for its fix build: nothing of it is next
+    const b = rest[0] ? s.builds.find((x) => x.id === rest[0]) : s.builds.find((x) => !x.hidden && !['built', 'landed', 'archived', FIX_MERGE_FAILED].includes(x.status)); // a fix-merge-failed build waits for its fix build: nothing of it is next
     if (!b) return out({ ok: true, next: null }, 'Nothing left to build.');
     const n = core.nextUp(b, s.rules);
     return out({ ok: true, id: b.id, ...n }, `${b.title} (${b.id})\n${n.done ? 'complete' : n.needsApproval ? `Needs Brett's approval: model UPGRADE ${n.phase.from} → ${n.phase.model} (phase ${n.phase.index + 1}). Stop here: request-upgrade ${b.id} ${n.phase.index}` : `Next: ${n.step.id} on ${n.step.model} — ${n.step.text}`}`);

@@ -63,7 +63,7 @@ try {
     const s = profiles.state();
     const a = s.profiles.find((p) => p.id === 'pm-alpha').stats;
     assert.equal(a.builds, 7);
-    assert.deepEqual(a.byStatus, { running: 1, pending: 1, complete: 1, archived: 3, failed: 1 });
+    assert.deepEqual(a.byStatus, { running: 1, pending: 1, landed: 1, archived: 3, failed: 1 }); // rule 25: a complete record reads as landed
     assert.deepEqual([a.running, a.pending, a.complete, a.archived, a.attention], [1, 1, 1, 3, 1]);
     assert.equal(a.pendingItems, 3, 'running + pending + failed are still on the Pending list');
     assert.equal(a.queueSteps, 0);
@@ -199,7 +199,7 @@ try {
     const r = profiles.cleanup();
     const by = Object.fromEntries(r.findings.map((f) => [f.id, f]));
     assert.deepEqual(Object.keys(by).sort(), ['a-arch-merged', 'a-arch-steps', 'ghost']);
-    assert.deepEqual([by['a-arch-merged'].kind, by['a-arch-merged'].evidence, by['a-arch-merged'].fixable, by['a-arch-merged'].to], ['archived-complete', 'merged', true, 'complete']);
+    assert.deepEqual([by['a-arch-merged'].kind, by['a-arch-merged'].evidence, by['a-arch-merged'].fixable, by['a-arch-merged'].to], ['archived-complete', 'merged', true, 'landed']); // rule 25: finished means landed
     assert.deepEqual([by['a-arch-steps'].evidence, by['a-arch-steps'].fixable], ['steps-done', false]);
     assert.match(by['a-arch-steps'].why, /merged PR/, 'done means merged: no proof, no fix');
     assert.deepEqual([by.ghost.kind, by.ghost.evidence, by.ghost.to], ['orphan-profile', 'pm-gone', 'all']);
@@ -211,8 +211,8 @@ try {
     assert.deepEqual(r1.report.fixed, [{ kind: 'orphan-profile', id: 'ghost', to: 'all' }]);
     assert.deepEqual(one('ghost').profiles, ['all']); assert.equal(one('ghost').fromProfile, 'pm-gone');
     const r2 = act({ action: 'cleanup-fix' });
-    assert.deepEqual(r2.report.fixed, [{ kind: 'archived-complete', id: 'a-arch-merged', to: 'complete' }]);
-    assert.equal(one('a-arch-merged').status, 'complete');
+    assert.deepEqual(r2.report.fixed, [{ kind: 'archived-complete', id: 'a-arch-merged', to: 'landed' }]);
+    assert.equal(one('a-arch-merged').status, 'landed');
     assert.match(one('a-arch-merged').notes.at(-1).text, /^Cleanup: it was archived but it is finished/);
     assert.equal(one('a-arch-steps').status, 'archived');
     assert.deepEqual(profiles.cleanup().findings.map((f) => f.id), ['a-arch-steps']);

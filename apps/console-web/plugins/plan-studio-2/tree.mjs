@@ -293,12 +293,33 @@ export function addItem(state, args = {}, { via = 'console', by = '' } = {}) {
   try { made = BID.createBuildIdSync({ title: args.title, via: viaOf(via), by, plan: 'self', env: idEnv() }); } catch (e) { throw makerError(e); }
   return { ...tc.add(state, { ...args, kind: 'plan', id: made.id }), record: made.record };
 }
+/** The titles of a group path: 'A > B' or ['A', 'B'] → ['A', 'B'] (blank parts dropped). */
+export const groupPath = (under) => (Array.isArray(under) ? under : String(under ?? '').split('>')).map((p) => String(p ?? '').trim().slice(0, 200)).filter(Boolean);
+const sameTitle = (a, b) => String(a ?? '').trim().replace(/\s+/g, ' ').toLowerCase() === String(b ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+/**
+ * The group a new plan is filed in: each title of `under` is a plan found among the children of the one before it
+ * (the first at the top level; title match, case and spacing aside), made as a plan (with its build ID) when missing.
+ * No path = the top level. → { state, parent }
+ */
+export function groupFor(state, under, { via = 'console', by = '' } = {}) {
+  let s = state; let parent = null;
+  for (const title of groupPath(under)) {
+    const hit = tc.children(s, parent).find((i) => i.kind === 'plan' && sameTitle(i.title, title));
+    if (hit) { parent = hit.id; continue; }
+    const r = addItem(s, { kind: 'plan', parent, title, by }, { via, by });
+    s = r.state; parent = r.item.id;
+  }
+  return { state: s, parent };
+}
 /**
  * A new plan and its build ID in one go: what POST /api/build-id, the MCP tool, the CLI and voice run
- * (framework/cli/build-id.mjs createPlanAndId). → { id, record, item }
+ * (framework/cli/build-id.mjs createPlanAndId). `under` files it in a group ('Fixes > Watchdog fixes': the lander and
+ * the watchdog file their fix plans under Fixes, in their own subgroup); without it the plan goes at the top level.
+ * → { id, record, item }
  */
-export function createPlan({ title = '', body = '', via = 'console', by = '' } = {}) {
-  const res = addItem(load(), { kind: 'plan', title, body, by }, { via, by });
+export function createPlan({ title = '', body = '', via = 'console', by = '', under = '' } = {}) {
+  const g = groupFor(load(), under, { via, by });
+  const res = addItem(g.state, { kind: 'plan', parent: g.parent, title, body, by }, { via, by });
   const st = save(res.state);
   return { id: res.item.id, record: res.record, item: { id: res.item.id, title: res.item.title, kind: 'plan', path: tc.pathOf(st, res.item.id) } };
 }

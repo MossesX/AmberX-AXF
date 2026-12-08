@@ -10,6 +10,12 @@ code clash with main, and "only the lander merges". The switch turns a rule on o
 the rule's settings under its row. **Reset to defaults** puts every rule back (it asks first). **Check a PR** answers
 "can this PR land?" from what the lander knows, rule by rule, without changing anything.
 
+**Only the lander merges** has its own switch on its row like every rule: off, the gate no longer refuses a direct
+merge, until you switch it back on. One merge outside the lander, while the rule is on, is yours alone to order:
+`POST /api/plugins/gate/direct-merge {pr, head, why}` from your own signed-in console merges that PR pinned to that head
+and logs it in History. Sessions, agents, MCP, the CLI, voice and the VPS are refused; a draft, a fork or a head that
+moved since the order is refused too. `GET /api/plugins/gate/direct-merge` lists every one.
+
 ## Auto-lander
 **Merge queue** is the one switch: on, ready PRs go through the stacked merge queue and the one-at-a-time lander is
 off; off (the default), the auto-lander lands each finished build one at a time: main merged in first, clashes fixed,
@@ -31,4 +37,4 @@ Every rule change and lander action: who, when, what it was before and after, an
 ## Settings
 Settings → Plugins → VPS Configuration: how often the open tab refreshes, how many History entries are kept, which tab it opens on, and **Run CI on main after a merge**.
 
-**Run CI on main after a merge** is off by default: a build is tested once, on its branch with the latest main pulled in, and lands one at a time, so main does not run CI a second time. Switch it on and every merge runs the checks of the parts it touched again on main. The switch is the committed file `framework/schemas/ci-scope.json` on main (the CI workflow reads it); saving publishes it there with one commit and History logs it. Also `axf gate settings set runOnMainAfterMerge on|off`, MCP `gate_settings_set`, voice `gate.setting:runOnMainAfterMerge:on`.
+**Run CI on main after a merge** is off by default: a build is tested once, on its branch with the latest main pulled in, and lands one at a time, so main does not run CI a second time. Switch it on and every merge runs the checks of the parts it touched again on main. The switch is a VPS setting (`.axf-console/ci-scope.json`), never committed to main; saving copies it to the repo variable `AXF_CI_RUN_ON_MAIN`, which the CI workflow reads, and History logs it. If GitHub refuses the copy, nothing changes and the systems check says which permission to grant. Also `axf gate settings set runOnMainAfterMerge on|off`, MCP `gate_settings_set`, voice `gate.setting:runOnMainAfterMerge:on`.

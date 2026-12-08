@@ -205,15 +205,15 @@ function ConfirmDialog({ title, text, yes, onYes, onClose }: { title: string; te
 /* ---------------- the page ---------------- */
 
 type View = 'builds' | 'steps';
-type Filter = 'open' | 'all' | 'complete' | 'archived' | 'queue';
+type Filter = 'open' | 'all' | 'finished' | 'archived' | 'queue';
 const FILTERS: { value: Filter; label: string; title: string }[] = [
   { value: 'open', label: 'Open', title: 'Pending, running, waiting, blocked, failed' },
   { value: 'queue', label: 'Queue', title: 'Plan epics in queue order' },
-  { value: 'complete', label: 'Done', title: 'Complete' },
+  { value: 'finished', label: 'Done', title: 'Built (every step done, not merged) or landed (merged)' },
   { value: 'archived', label: 'Archived', title: 'Archived (merged into another build, recovered from history)' },
   { value: 'all', label: 'All', title: 'Every build of the profile' },
 ];
-const keep = (f: Filter) => (b: BuildV) => f === 'all' ? true : f === 'complete' ? (b.status === 'complete' || b.status === 'built') : f === 'archived' ? b.status === 'archived' : f === 'queue' ? b.kind === 'epic' || !!b.planRef : !['complete', 'archived'].includes(b.status);
+const keep = (f: Filter) => (b: BuildV) => f === 'all' ? true : f === 'finished' ? (b.status === 'landed' || b.status === 'built') : f === 'archived' ? b.status === 'archived' : f === 'queue' ? b.kind === 'epic' || !!b.planRef : !['built', 'landed', 'archived'].includes(b.status);
 
 export function BuildsPage() {
   const rt = useRuntime();
@@ -304,7 +304,7 @@ function BuildsView({ state, builds }: { state: StateV; builds: BuildV[] }) {
     <DataGrid<BuildV> id="builds.builds" label="Builds" groups={groups} columns={columns} rowId={(b) => b.id} rowLabel={(b) => b.title} hidden={[]}
       // a tap anywhere on the row opens it: the expand chevron sits past the right edge on a phone
       expanded={expanded} onToggleExpand={toggleOpen} onRowClick={(b, e) => { if (e.detail <= 1) toggleOpen(b.id); }}
-      rowTone={(b) => (b.status === 'complete' || b.status === 'built' ? 'success' : b.status === 'running' ? 'accent' : b.status === 'failed' ? 'danger' : ['blocked', 'waiting'].includes(b.status) ? 'warning' : 'muted')}
+      rowTone={(b) => (b.status === 'landed' || b.status === 'built' ? 'success' : b.status === 'running' ? 'accent' : b.status === 'failed' ? 'danger' : ['blocked', 'waiting'].includes(b.status) ? 'warning' : 'muted')}
       rowRef={(b) => ({ kind: 'build', id: b.id })}
       onMove={(item, target, pos) => {
         if (item.kind !== 'row' || target.kind !== 'row' || item.id === target.id) return;

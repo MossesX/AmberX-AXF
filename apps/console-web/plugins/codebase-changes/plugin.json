@@ -6,7 +6,7 @@
   "kind": "module",
   "apiLevel": 1,
   "author": "Brett",
-  "description": "Every time Claude is asked to build, edit, remove or fix something, an entry is opened (by a Claude Code hook) with what was asked, broken into steps that Claude fills in as it works, and the result when it's done (branch, commits, files, tests, links). A Codebase changes banner on every console load lists the entries you haven't closed; closing one clears it on every device. The permanent log lives on axHub (/projects/amberx-axf/_data/changes) and is browsable under Builds → Codebase changes.",
+  "description": "Lists every build that has started, read from the builds store (rule 40 switched off Dec 7 2026: no separate change log), with its steps and how it ended. A Codebase changes banner on every console load lists the entries you haven't closed; closing one clears it on every device (a close mark beside the hub's data, never a write to the builds store). Builds finished before the switch show as closed history. Browsable under Builds → Codebase changes. The older change-log@1 folder (/projects/amberx-axf/_data/changes) stays for callers of axf.changes@1 but is not listed.",
   "targets": [
     "axf-console"
   ],
@@ -37,7 +37,8 @@
     "env": [
       "AXF_CHANGES_DIR",
       "AXF_CHANGES_HOME",
-      "AXF_CHANGES_REPO"
+      "AXF_CHANGES_REPO",
+      "AXF_CHANGES_CLOSED"
     ],
     "mentions": [
       "CLAUDE.md", "_claude/memory/STATUS.md",
@@ -50,7 +51,8 @@
       "install_steps.md"
     ],
     "keeps": [
-      "changes/ in the shared data folder (/projects/amberx-axf/_data/changes on axHub, and the repo's changes/ snapshot): Brett's permanent record, never deleted by uninstall"
+      "changes/ in the shared data folder (/projects/amberx-axf/_data/changes on axHub, and the repo's changes/ snapshot): Brett's permanent record, never deleted by uninstall",
+      "codebase-changes/closed.json in the shared data folder: Brett's closes of build entries, never deleted by uninstall"
     ]
   },
   "opens": "main"

@@ -278,14 +278,16 @@ export function defaultFixEnd(s, { env = process.env } = {}) {
  * A fix build's ID (build-id@1, framework/spec/BUILD-ID.md): the lander asks the one maker on the VPS, like every
  * other creator (`requestBuildIdSync`: the maker's own CLI in a child process), with the words fix-pr.mjs gives it
  * (`Fix <build> <n>`). The answer is usually `fix-<build>-<n>`; whatever it is, it is the fix build's id, its
- * session's name and (after `fix/`) its branch. The fix build gets its plan in Plan Studio with it, as every build does.
+ * session's name and (after `fix/`) its branch. The fix build gets its plan in Plan Studio with it, as every build does,
+ * filed under Fixes in the lander's subgroup (FIX_UNDER), never at the top level.
  * → async ({ title, body }) => id; it throws when no id was made (the lander tries again on its next tick).
  */
+export const FIX_UNDER = 'Fixes > Lander fixes';
 export function defaultFixId(s, { env = process.env } = {}) {
   let ask = null;
   return async ({ title, body = '' }) => {
     ask ??= (await import(new URL(`file://${join(s.repo, 'framework', 'cli', 'build-id.mjs')}`).href)).requestBuildIdSync;
-    return ask({ title, body: str(body, 8000), via: 'cli', by: 'lander', env }).id;
+    return ask({ title, body: str(body, 8000), via: 'cli', by: 'lander', under: FIX_UNDER, env }).id;
   };
 }
 

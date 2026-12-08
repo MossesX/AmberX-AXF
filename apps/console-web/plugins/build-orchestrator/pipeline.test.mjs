@@ -239,7 +239,7 @@ t('needsSplit: no steps, a step over the limit or without an estimate; never a f
   assert.equal(P.needsSplit(build('x', 'pending', [{ ...step('s1', 'Opus'), estimate: '40 min', createdAt: '2026-11-01T00:00:00.000Z' }])), true);
   assert.equal(P.needsSplit(build('x', 'pending', [{ ...step('s1', 'Opus'), estimate: '2 h' }])), true);
   assert.equal(P.needsSplit(build('x', 'pending', [{ ...step('s1', 'Opus'), estimate: '' }])), true);
-  assert.equal(P.needsSplit(build('x', 'complete', [])), false);
+  assert.equal(P.needsSplit(build('x', 'landed', [])), false);
 });
 t('self-check: each account gets a state; blocked ones are the alert; a new problem or a fix notifies, the same one does not', () => {
   const s = P.normSettings({});
@@ -360,7 +360,7 @@ t('tabs: pending / queue / active / incomplete / complete / errors', () => {
   assert.equal(tab('pending'), 'pending'); assert.equal(tab('queued'), 'queue'); assert.equal(tab('running'), 'active'); assert.equal(tab('waiting'), 'active');
   assert.equal(tab('pending', {}, [step('s1', 'Opus', true), step('s2', 'Opus')]), 'incomplete', 'started, stopped with steps left');
   assert.equal(tab('pending', { pipeline: { runs: 1 } }), 'incomplete'); assert.equal(tab('blocked'), 'incomplete');
-  assert.equal(tab('built'), 'complete'); assert.equal(tab('complete'), 'archive', 'merged builds go to the Archive'); assert.equal(tab('failed'), 'errors');
+  assert.equal(tab('built'), 'complete'); assert.equal(tab('landed'), 'archive', 'merged builds go to the Archive'); assert.equal(BP.TAB_LABEL.complete, 'Built', 'rule 25: the tab of built builds says Built'); assert.equal(tab('failed'), 'errors');
   assert.equal(tab('queued', { pipeline: { note: 'launch failed: launcher exit 1' } }), 'errors');
   assert.equal(tab('archived'), 'archive'); assert.equal(tab('pending', { hidden: true }), '');
   assert.equal(tab('queued', { deleted: true }), 'deleted'); assert.equal(tab('archived', { deleted: true, hidden: true }), 'deleted');
@@ -548,23 +548,23 @@ t('dispatch gate: Queued, Running and Fixing (the retry ladder\'s relaunch) take
     assert.match(a.title, /^Build failed, every option used up: Sim/);
   });
 
-  t('done-means-merged sim: the merged + green + verified path is the only way to complete', () => {
+  t('done-means-merged sim: merged + green is the only way to landed; complete is retired (rule 25)', () => {
     const at = iso(0);
     const base = { id: 'ok', title: 'Ok', status: 'landing', branch: 'claude/ok', pr: '#9', profiles: ['all'], order: { all: 0 }, steps: [{ id: 's1', text: 'Run `node framework/spec/check-done-means-merged.mjs`', done: true }] };
     const store = (b) => SC.normalizeStore({ $axf: 'builds@1', rev: 1, builds: [b] });
     const step = (before, patch) => { const after = store({ ...before.builds[0], ...patch }); return SC.enforceDoneGuard(before, after, { at, by: 'sim' }); };
     let s = store(base);
     let r = step(s, { status: 'complete' });
-    assert.equal(r.store.builds[0].status, 'landing', 'complete straight from landing is refused'); assert.equal(r.refused[0].to, 'complete');
+    assert.equal(r.store.builds[0].status, 'landing', 'complete (read as landed) straight from landing is refused'); assert.equal(r.refused[0].to, 'landed');
     r = step(s, { status: 'landed', mergedAt: at });
     assert.equal(r.store.builds[0].status, 'landing', 'merged but no CI on the merge commit: refused');
     r = step(s, { status: 'landed', mergedAt: at, landed: { pr: 9, sha: 'm1', mergedAt: at, ci: 'success', ciAt: at } });
     assert.equal(r.store.builds[0].status, 'landed', 'merged + CI green on the merge commit = landed'); s = r.store;
     r = step(s, { status: 'complete' });
-    assert.equal(r.store.builds[0].status, 'landed', 'landed is not complete without the verify');
+    assert.equal(r.store.builds[0].status, 'landed', 'a write of complete is read as landed');
     assert.deepEqual(verifyPlan(s.builds[0]).commands, ['node framework/spec/check-done-means-merged.mjs'], 'the verify comes from the step');
-    r = step(s, { status: 'complete', landed: { ...s.builds[0].landed, verifiedAt: at, verifyHow: 'check', verifyLog: 'ok' } });
-    assert.equal(r.store.builds[0].status, 'complete', 'merged + green + verified = complete'); assert.deepEqual(r.refused, []);
+    r = step(s, { landed: { ...s.builds[0].landed, verifiedAt: at, verifyHow: 'check', verifyLog: 'ok' } });
+    assert.equal(r.store.builds[0].status, 'landed', 'merged + green + verified stays landed: the verify is evidence, not a status'); assert.deepEqual(r.refused, []);
   });
 }
 

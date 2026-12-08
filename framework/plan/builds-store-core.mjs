@@ -85,14 +85,14 @@ export { DEMO_PREFIX, demoViolations, isDemo, isDemoId };
 export const SCHEMA = 'builds@1';
 export const MODELS = ['Fable', 'Opus'];
 /**
- * `built` = every step done, its PR not merged yet (Nov 3 2026, orch-live-sync); `complete` once the PR merged.
+ * `built` = every step done, its PR not merged yet (Nov 3 2026, orch-live-sync); `landed` once the PR merged.
  * `queued` (Nov 8 2026, pipeline rebuild) = Brett moved it from Pending to the Queue: the dispatcher starts it when a slot
  * is free; `running` is the pipeline's Building (framework/core/build-pipeline.mjs).
  */
 /*
  * done-means-merged@1 (Nov 17 2026, framework/spec/DONE-MEANS-MERGED.md): `fixing` (a failure is being worked on),
  * `landing` (every step done, the auto-lander lands it: what `built` used to say), `landed` (merged to main, CI green on
- * the merge commit), `complete` (landed + the feature verify passed), `escalated` (the retry ladder ran out: banner +
+ * the merge commit; a passed feature verify is landed.verifiedAt, rule 25 retired `complete`), `escalated` (the retry ladder ran out: banner +
  * push). `built` stays as a legacy word read as landed; the pipeline never writes it again.
  */
 /*
@@ -105,11 +105,18 @@ export const MODELS = ['Fable', 'Opus'];
  * fix PR, the smoke test on main failed and the merge was reverted. It carries `fixMergeFailure` ({ at, mergeSha,
  * revertSha, failed, fixBuild }) and waits for its Fable fix build; never finished, never dispatched from the Queue.
  */
-export const LEGACY_STATUSES = ['pending', 'queued', 'running', 'waiting', 'fixing', 'blocked', 'failed', 'built', 'landing', 'landed', 'complete', 'escalated', FIX_MERGE_FAILED, 'archived', REJECTED_STATUS];
+export const LEGACY_STATUSES = ['pending', 'queued', 'running', 'waiting', 'fixing', 'blocked', 'failed', 'built', 'landing', 'landed', 'escalated', FIX_MERGE_FAILED, 'archived', REJECTED_STATUS];
 /** pipeline-2@1 (framework/spec/PIPELINE-2.md, Nov 19 2026): a `flow: 'pipeline-2'` build uses P2.BUILD_STATUSES, forward-only (enforceFlow). */
 export const STATUSES = [...LEGACY_STATUSES, ...P2.P2_ONLY];
 /** Statuses that count as finished work (progress, Pending list): every step done, whatever the PR is doing. */
-export const FINISHED = ['built', 'landing', 'landed', 'complete'];
+export const FINISHED = ['built', 'landing', 'landed'];
+/**
+ * Rule 25 (Dec 7 2026): a finished build is `built` (every step done, not merged) or `landed` (merged). `complete` is
+ * retired: a record that still says it (an older store, an old export, a session on older code) reads as `landed`, and
+ * the verify that passed after landing is landed.verifiedAt, never a status of its own.
+ */
+export const RETIRED_STATUS = Object.freeze({ complete: 'landed' });
+export const liveStatus = (st) => RETIRED_STATUS[st] ?? st;
 export const DEFAULT_RULES = { sameSession: true, subAgents: false, approveModelSwitch: true, maxStepMinutes: P2.STEP_MAX_MINUTES }; // the one step cap (pipeline-2@1 STEP_MAX_MINUTES)
 /**
  * One work profile (Brett, Nov 7 2026: merge every build profile into one). The profiles below were folded into
@@ -284,7 +291,7 @@ export function normBuild(b, ctx = {}) {
     title: str(o.title, 300) || 'Untitled build',
     category: str(o.category, 60),
     detail: str(o.detail, 8000),
-    status: STATUSES.includes(o.status) ? o.status : 'pending',
+    status: STATUSES.includes(liveStatus(o.status)) ? liveStatus(o.status) : 'pending',
     hidden: o.hidden === true,
     ...(demoTag(id) ? { demo: true } : {}), // demo-build@1: the sandbox tag, derived from the id (never from the record)
     source: str(o.source, 40) || 'console',
@@ -579,7 +586,7 @@ export function purgeProfile(store, profile, { now = nowIso(), by = '' } = {}) {
 /** Where a cleanup fix can take an archived build that is really finished, with the proof it has ('' = nowhere). */
 function finishedTarget(b) {
   if (P2.isP2(b)) return P2.archivedFromOf(b) === 'landed' ? 'landed' : '';
-  for (const to of ['complete', 'landed']) if (guardStatus({ ...b, status: 'landing' }, to).ok) return to;
+  for (const to of ['landed']) if (guardStatus({ ...b, status: 'landing' }, to).ok) return to;
   return '';
 }
 /**
@@ -929,9 +936,9 @@ export function pendingStatusOf(b) {
   return 'pending';
 }
 export function orchStatusOfPending(st) {
-  return { complete: 'complete', failed: 'failed', broken: 'blocked', unsafe: 'blocked' }[st] ?? null;
+  return { complete: 'landed', failed: 'failed', broken: 'blocked', unsafe: 'blocked' }[st] ?? null;
 }
-const PLAN_TO_STATUS = { built: 'complete', 'in-progress': 'running', partial: 'running', planned: 'pending', placeholder: 'pending', blocked: 'blocked', dropped: 'archived' };
+const PLAN_TO_STATUS = { built: 'landed', 'in-progress': 'running', partial: 'running', planned: 'pending', placeholder: 'pending', blocked: 'blocked', dropped: 'archived' };
 export const statusOfPlan = (s) => PLAN_TO_STATUS[s] ?? 'pending';
 
 // ------------------------------------------------------------------ progress (live progress bars)
@@ -969,7 +976,7 @@ export function storeSummary(store, profile) {
   const byStatus = {}; for (const b of live) byStatus[b.status] = (byStatus[b.status] ?? 0) + 1;
   const profiles = [...new Set(live.flatMap((b) => b.profiles ?? []))].sort();
   const row = (b) => { const p = buildProgress(b); return { id: b.id, title: b.title, status: b.status, profiles: b.profiles ?? [], stepsDone: p.done, steps: p.total, branch: b.branch || '', pr: b.pr || '' }; };
-  const left = buildsOf({ builds: live }, profile).filter((b) => !['complete', 'archived'].includes(b.status));
+  const left = buildsOf({ builds: live }, profile).filter((b) => !['landed', 'archived'].includes(b.status));
   return {
     profile, total: live.length, byStatus,
     byProfile: Object.fromEntries(profiles.map((id) => [id, profileProgress({ builds: live }, id)])),
@@ -1141,8 +1148,8 @@ export function absorbPending(store, profile, pending, change = null, { now = no
     { const og = mergeOrigin(it.origin, b.origin); if (og) b.origin = og; }
     if (it.status !== shownItem.status && ownsStatus(b)) { // only a real status change on the Pending side moves the build
       const st = orchStatusOfPending(it.status);
-      if (st) { if (st !== b.status) { b.status = st; b.builtAt = st === 'complete' ? it.builtAt || now : ''; } }
-      else if (['built', 'landing', 'landed', 'complete', 'failed', 'escalated', 'blocked', 'archived'].includes(b.status) && it.status === 'pending') { b.status = b.steps.some((x) => x.done) ? 'running' : 'pending'; b.builtAt = ''; }
+      if (st) { if (st !== b.status) { b.status = st; b.builtAt = st === 'landed' ? it.builtAt || now : ''; } }
+      else if (['built', 'landing', 'landed', 'failed', 'escalated', 'blocked', 'archived'].includes(b.status) && it.status === 'pending') { b.status = b.steps.some((x) => x.done) ? 'running' : 'pending'; b.builtAt = ''; }
     }
     const incoming = (it.subPrompts ?? []).map((p, k) => {
       const t = prefix ? plain(p.text) : str(p.text);
@@ -1193,7 +1200,7 @@ export function buildFromEpic(f, profile, { now = nowIso(), order = 0, rec = nul
     profiles: [profile], order: { [profile]: order }, createdAt: now, updatedAt: now,
     steps: (rec?.steps ?? []).map((x, k) => ({ id: `s${k + 1}`, text: x.text, estimate: x.estimate, done: x.done, doneAt: x.doneAt, skip: x.skip, fm: x.fm, model: f.model === 'fable' || f.model === 'Fable' ? 'Fable' : 'Opus' })),
   }, { now, seed: seed ? `${seed}/queue` : '' });
-  if (b.status === 'complete') b.builtAt = rec?.completedAt && !rec.completedAt.startsWith('1970') ? rec.completedAt : '';
+  if (b.status === 'landed') b.builtAt = rec?.completedAt && !rec.completedAt.startsWith('1970') ? rec.completedAt : '';
   b.queue = rec ? (({ steps, ...r }) => r)(rec) : {};
   if (file) b.legacy.push({ file, profile, id: f.id });
   return b;
@@ -1224,7 +1231,7 @@ export function absorbQueue(store, profile, q, features = [], { now = nowIso() }
     const incoming = (small ?? []).map((x, k) => ({ ...(b.steps[k] ?? {}), id: b.steps[k]?.id ?? `s${k + 1}`, text: str(x.text), estimate: str(x.estimate), done: x.done === true, doneAt: x.done ? x.doneAt || now : '', skip: x.skip === true, fm: x.fm }));
     if (JSON.stringify(incoming.map((x) => [x.text, x.estimate, x.done, x.skip])) !== JSON.stringify(b.steps.map((x) => [x.text, x.estimate, x.done, x.skip]))) { mergeSteps(b, incoming, now, 'build-queue', 'removed in the build queue'); followDefault(b, now); }
     const f = fById.get(key);
-    if (f && b.kind === 'epic' && b.status !== 'archived' && ownsStatus(b)) { const st = statusOfPlan(f.status); if (st !== b.status) { b.status = st; b.builtAt = st === 'complete' ? (r.completedAt && !r.completedAt.startsWith('1970') ? r.completedAt : now) : ''; } }
+    if (f && b.kind === 'epic' && b.status !== 'archived' && ownsStatus(b)) { const st = statusOfPlan(f.status); if (st !== b.status) { b.status = st; b.builtAt = st === 'landed' ? (r.completedAt && !r.completedAt.startsWith('1970') ? r.completedAt : now) : ''; } }
   }
   renumber(s, profile);
   s.updatedAt = now;
@@ -1327,7 +1334,7 @@ export function migrate(sources, { now = nowIso() } = {}) {
       const pst = orchStatusOfPending(it.status);
       if (b.status !== 'archived' && pst && pst !== b.status && str(it.updatedAt) > str(b.updatedAt)) {
         report.conflicts.push({ id: b.id, profile: P.id, what: `status: orchestrator ${b.status}, pending ${it.status} (newer) → ${pst}` });
-        b.status = pst; if (pst === 'complete') b.builtAt = it.builtAt || now;
+        b.status = pst; if (pst === 'landed') b.builtAt = it.builtAt || now;
       }
       for (const o of others) keepCopy(b, o.file, o.it);
     }
@@ -1388,7 +1395,7 @@ export function verifyNothingLost(sources, store) {
       out.push({ what: `${P.id} orchestrator ${ob.id}`, ok: !!r && has(ob.id, P.id) });
       if (r) for (const s of ob.steps ?? []) out.push({ what: `${P.id} orchestrator ${ob.id} step ${s.id}`, ok: allText(r).includes(JSON.stringify(plain(s.text)).slice(1, -1).slice(0, 120)) });
       if (r) for (const n of ob.notes ?? []) out.push({ what: `${P.id} orchestrator ${ob.id} note`, ok: allText(r).includes(JSON.stringify(n.text).slice(1, -1).slice(0, 120)) });
-      if (r && ob.status !== r.status) out.push({ what: `${P.id} orchestrator ${ob.id} status ${ob.status} kept (now ${r.status})`, ok: r.copies.length > 0 || r.status === 'complete' || r.legacy.length > 1 || r.notes.some((n) => n.text.includes(`"${ob.status}"`)) });
+      if (r && ob.status !== r.status) out.push({ what: `${P.id} orchestrator ${ob.id} status ${ob.status} kept (now ${r.status})`, ok: r.copies.length > 0 || r.status === 'landed' || r.legacy.length > 1 || r.notes.some((n) => n.text.includes(`"${ob.status}"`)) });
     }
     for (const src of P.pending ?? []) for (const it of src.state?.items ?? []) {
       const r = recOf(it.id);
@@ -1487,7 +1494,7 @@ function applyOps(s, profile, ops, { now = nowIso(), by = 'console', dry = false
       case 'step-done': {
         const b = get(op.build); const st = b.steps.find((x) => x.uid === op.uid); if (!st) throw new Error(`no step ${op.uid} in ${b.id}`);
         st.done = op.done !== false; st.doneAt = st.done ? now : ''; st.updatedAt = now; touched.add(b.id);
-        if (ownsStatus(b) && b.status !== 'complete' && b.steps.every((x) => x.skip || x.done)) b.builtAt = now; // the status itself follows below, like every op
+        if (ownsStatus(b) && b.status !== 'landed' && b.steps.every((x) => x.skip || x.done)) b.builtAt = now; // the status itself follows below, like every op
         log.push(`${b.id} ${st.id} ${st.done ? 'done' : 'not done'}`); break;
       }
       case 'reorder-steps': {
@@ -1571,8 +1578,8 @@ function applyOps(s, profile, ops, { now = nowIso(), by = 'console', dry = false
       default: throw new Error(`unknown op ${op.op}`);
     }
   }
-  // done-means-merged@1: every step done = landing (landed when merged; complete stays complete only while merged), never complete from the steps alone
-  for (const id of touched) { const b = s.builds.find((x) => x.id === id); if (!b) continue; if (!dry) b.updatedAt = now; if (ownsStatus(b) && !['archived', 'blocked', 'failed', 'fixing', 'escalated', FIX_MERGE_FAILED].includes(b.status) && b.steps.length) { const d = b.steps.filter((x) => !x.skip); const allDone = d.length && d.every((x) => x.done); b.status = allDone ? (str(b.mergedAt) ? (b.status === 'complete' ? 'complete' : 'landed') : 'landing') : d.some((x) => x.done) ? 'running' : FINISHED.includes(b.status) ? 'running' : b.status; } }
+  // done-means-merged@1: every step done = landing (landed when merged), never landed from the steps alone
+  for (const id of touched) { const b = s.builds.find((x) => x.id === id); if (!b) continue; if (!dry) b.updatedAt = now; if (ownsStatus(b) && !['archived', 'blocked', 'failed', 'fixing', 'escalated', FIX_MERGE_FAILED].includes(b.status) && b.steps.length) { const d = b.steps.filter((x) => !x.skip); const allDone = d.length && d.every((x) => x.done); b.status = allDone ? (str(b.mergedAt) ? 'landed' : 'landing') : d.some((x) => x.done) ? 'running' : FINISHED.includes(b.status) ? 'running' : b.status; } }
   renumber(s, profile);
   return { store: s, log, profileName };
 }
@@ -1608,14 +1615,15 @@ export function proposeSplit(steps, n) {
 // ------------------------------------------------------------------ done-means-merged@1 guard on every write
 
 /** Statuses only proof may set (DONE-MEANS-MERGED.md → When landed, built and complete are allowed). */
-export const GUARDED = Object.freeze(['landed', 'built', 'complete']);
+export const GUARDED = Object.freeze(['landed', 'built']);
 
 /**
  * Set one build's status through the guard, pure: { ok, why, build }. A refused landed / built / complete keeps the
  * status it had and records the refusal as a note (who asked, what was missing), so nobody reads a silent no.
  */
-export function guardedStatus(b, to, { at = nowIso(), by = 'store', from } = {}) {
-  const x = clone(b); const prev = from ?? x.status;
+export function guardedStatus(b, want, { at = nowIso(), by = 'store', from } = {}) {
+  const to = liveStatus(want); // rule 25: a caller still asking for complete gets landed, under the same proof
+  const x = clone(b); const prev = liveStatus(from ?? x.status);
   const g = guardStatus({ ...x, status: prev }, to);
   if (g.ok || !GUARDED.includes(to)) { x.status = to; return { ok: true, why: '', build: x }; }
   x.status = prev;
@@ -1642,7 +1650,7 @@ export function enforceDoneGuard(before, after, { at = nowIso(), by = 'store' } 
     const r = guardedStatus(b, b.status, { at, by, from: prev });
     if (r.ok) return b;
     refused.push({ id: b.id, from: prev, to: b.status, why: r.why });
-    return { ...r.build, builtAt: ['landing', 'landed', 'built', 'complete'].includes(prev) ? r.build.builtAt : '' };
+    return { ...r.build, builtAt: ['landing', 'landed', 'built'].includes(prev) ? r.build.builtAt : '' };
   });
   return { store: refused.length ? { ...after, builds } : after, refused };
 }

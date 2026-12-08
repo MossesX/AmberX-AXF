@@ -136,6 +136,7 @@ import * as FP from './fix-pr.mjs';
 import * as F from '../../framework/core/fix-pr.mjs';
 import { crewSay } from '../../framework/cli/crew-say.mjs';
 import { ASK_STATE, SKIP_STATE, defaultHold, fixedByVerdict, makeCiSkip } from './ci-skip.mjs';
+import { makeUiHold } from './ui-hold.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SELF_REPO = resolve(HERE, '../..');
@@ -517,7 +518,7 @@ export function defaultCodeRefresh(s) {
   };
 }
 
-export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.makeGitHub(s), store, cfg = readConfig(s), now = nowIso, fixSession = defaultFixSession(s), fixLimit = (session, since) => (FS.fixLimitState ? FS.fixLimitState(session, since) : { waiting: null, lastSwitchAt: '' }), fixPr = defaultFixPrSession(s), fixAlive = defaultFixAlive(s), fixEnd = defaultFixEnd(s), fixId = defaultFixId(s), buildRules = defaultBuildRules(s), say = (ev, text, ref) => sayLanding(s.repo, ev, text, ref), notify = defaultNotify(s), codeRefresh = defaultCodeRefresh(s), hold, ciSkip, fallback, afterFix, flow, expectLaunch = defaultExpectLaunch(s), fetchMain = verifiedFetchMain, dry = false, only = '', syncOnly = false, log = () => {} } = {}) {
+export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.makeGitHub(s), store, cfg = readConfig(s), now = nowIso, fixSession = defaultFixSession(s), fixLimit = (session, since) => (FS.fixLimitState ? FS.fixLimitState(session, since) : { waiting: null, lastSwitchAt: '' }), fixPr = defaultFixPrSession(s), fixAlive = defaultFixAlive(s), fixEnd = defaultFixEnd(s), fixId = defaultFixId(s), buildRules = defaultBuildRules(s), say = (ev, text, ref) => sayLanding(s.repo, ev, text, ref), notify = defaultNotify(s), codeRefresh = defaultCodeRefresh(s), hold, ciSkip, uiHold, fallback, afterFix, flow, expectLaunch = defaultExpectLaunch(s), fetchMain = verifiedFetchMain, dry = false, only = '', syncOnly = false, log = () => {} } = {}) {
   const at = now();
   const out = { $axf: 'lander-tick@1', at, build: '', status: '', actions: [], waiting: '', error: '', others: [], held: '', ciSkip: '', fallback: null };
   if (!cfg.enabled) { out.waiting = 'the lander is switched off (config enabled: false)'; return out; }
@@ -527,6 +528,8 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
   if (ctl.runRequested && !dry && !syncOnly) G.writeJson(files(s).control, { ...ctl, runRequested: '' });
   hold ??= defaultHold(s, { log });
   if (ciSkip === undefined) ciSkip = makeCiSkip({ s, log });
+  // the UI Review hold (gate rule `ui-review`, its switch in VPS Configuration): never loaded by itself inside a test run
+  if (uiHold === undefined) uiHold = UNDER_TEST ? null : makeUiHold({ s, consoleTarget: () => consoleTarget(s) });
   // the main hold's own tick, first thing in every run: main's CI is read (and a fix-forward started) before anything lands
   if (!dry && !syncOnly) { try { await hold.tick(); } catch (e) { log(`main hold: tick failed (${str(e.message, 200)})`); } }
   store ??= dry ? memoryStore((await makeStore()).read()) : await makeStore({ by: 'lander', repo: s.repo });
@@ -1577,6 +1580,21 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
         // a green head with the rules passed means the fix sessions so far got the PR through CI: a later problem (main
         // clashing on the merge) starts its own fix budget. The landing run's attempt ceiling still ends the ladder
         if (!dry && b.landing?.green?.head !== head && !write({ landing: { green: { head, at }, fixes: null } })) return 'stop';
+        // the UI Review hold (gate rule `ui-review`): on = a PR with UI waits for its approval, off = it lands without
+        // waiting. A hold is not a failure: the build keeps its place and lands on the first pass after the approval.
+        // A fix build carries no UI of its own and is never held here
+        if (uiHold && !L.isFixBuild(b)) {
+          let u = null;
+          try { u = await uiHold.check({ b, pr: g.inFlight.pr, branch, steps: g.inFlight.steps }); } catch (e) { u = { hold: true, state: 'unknown', why: `UI Review couldn't be read (${str(e.message, 160)}), so it waits.` }; }
+          const was = b.landing?.uiHold || null;
+          if (u?.hold) {
+            out.waiting = `UI Review: ${u.why}`;
+            if (!dry && (was?.state !== u.state || was?.pr !== g.inFlight.pr)) write({ landing: { uiHold: { pr: g.inFlight.pr, state: u.state, why: str(u.why, 300), at } }, note: `Lander: PR #${g.inFlight.pr} waits for UI Review (${u.state}): ${u.why} Turning the UI Review rule off in VPS Configuration lets it land without waiting.` });
+            log(L.say(b, out.waiting));
+            return 'stop';
+          }
+          if (was && !dry) write({ landing: { uiHold: null }, note: `Lander: UI Review no longer holds PR #${g.inFlight.pr} (${u?.state === 'none' || u?.state === 'approved' ? u.state : 'rule switched off'}).` });
+        }
         if (scoped) {
           // the rest of the run on the merged head is not waited for; what still runs is cancelled after the merge
           cancelAfterMerge = [...new Set(runs.filter((x) => x?.status && x.status !== 'completed').map((x) => L.runIdOf(x)).filter(Boolean))];

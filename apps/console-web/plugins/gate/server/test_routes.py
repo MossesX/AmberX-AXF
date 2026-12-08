@@ -52,6 +52,22 @@ def ok(cond: bool, what: str) -> None:
 try:
     r = c.get(f"{B}/rules")
     ok(r.status_code == 200 and len(r.json()["rules"]) == 10, "GET rules")
+    # one merge outside the lander (gate-direct-merge@1): Brett's own signed-in console only, never a token or a session
+    r = c.get(f"{B}/direct-merge")
+    ok(r.status_code == 200 and r.json()["records"] == [] and r.json()["rule"]["enabled"] is True and r.json()["canOrder"] is False, "GET direct-merge")
+    r = c.post(f"{B}/direct-merge", json={"pr": 708, "head": "a" * 40, "why": "a session says so"})
+    ok(r.status_code == 403 and r.json()["personOnly"] is True, "POST direct-merge refuses a caller that is not Brett's signed-in console")
+    r = c.post(f"{B}/direct-merge", json={"input": {"pr": 708, "head": "a" * 40}, "by": "Brett", "reason": "mcp"}, headers={"x-axf-session": "s1"})
+    ok(r.status_code == 403, "POST direct-merge refuses a session that names Brett")
+    seen: list = []
+    real_person, real_dm = routes.ci_skip.person, routes.dm_run
+    routes.ci_skip.person = lambda request: "Brett"
+    routes.dm_run = lambda cmd, data=None, timeout=90: (seen.append((cmd, data)), {"ok": True, "record": {"pr": 708, "state": "merged"}})[1]
+    try:
+        r = c.post(f"{B}/direct-merge", json={"pr": 708, "head": "a" * 40, "by": "someone-else", "reason": {"title": "hotfix", "description": "console login"}})
+    finally:
+        routes.ci_skip.person, routes.dm_run = real_person, real_dm
+    ok(r.status_code == 200 and seen == [("order", {"pr": 708, "head": "a" * 40, "why": "console login", "by": "Brett"})], "Brett's order runs as Brett, whatever the body says")
     ok(c.get(f"{B}/rules?enabled=false").json()["rules"] == [], "GET rules filters")
     ok(c.get(f"{B}/rules/clash").json()["default"]["id"] == "clash", "GET rules/<id>")
     ok(c.get(f"{B}/rules/nope").status_code == 404, "an unknown rule is 404")
@@ -154,6 +170,14 @@ try:
     held = hl.held_alerts([{"pr": 1, "rule": "clash", "reason": "code clash", "gate": {"pass": False, "held": False}}, {"pr": 2, "rule": "ci-green", "gate": {"pass": False, "held": True}}])
     ok([a["key"] for a in held] == ["gate:pr-held:1:clash"], "an alert only for a PR that needs a fix")
     ok(hl.paused_alert({"paused": True, "pause": {"by": "b", "why": "w"}})["key"] == "gate:lander-paused" and hl.paused_alert({"paused": False}) is None, "the paused alert")
+
+    sw = routes.sw_health  # the CI switch: the VPS setting and its copy CI reads (repo variable AXF_CI_RUN_ON_MAIN)
+    ok(sw.check({"ok": True, "runOnMainAfterMerge": False, "mirror": "", "inSync": True})["status"] == "ok", "VPS off, variable unset: in step")
+    ok(sw.check({"ok": True, "runOnMainAfterMerge": True, "mirror": "on", "inSync": True})["status"] == "ok", "VPS on, variable on: in step")
+    r = sw.check({"ok": True, "runOnMainAfterMerge": False, "mirror": None, "inSync": None})
+    ok(r["status"] == "warn" and any("Variables: read and write" in d for d in r["details"]), "GitHub hides the variable: amber, with the permission to grant")
+    ok(sw.check({"ok": True, "runOnMainAfterMerge": True, "mirror": "off", "inSync": False})["status"] == "warn", "VPS and CI disagree: amber")
+    ok(sw.check({"ok": False, "message": "x"})["status"] == "unknown", "no answer: unknown")
 finally:
     import shutil
     shutil.rmtree(TMP, ignore_errors=True)

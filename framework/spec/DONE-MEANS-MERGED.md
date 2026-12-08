@@ -13,6 +13,17 @@ deferred (PORTING.md). Reuses the auto-lander (`auto-lander@1`, AUTO-LANDER.md, 
 its attempt record, its escalation record and its policy shape; this contract is the build-wide ladder the lander's
 per-PR ladder sits inside.
 
+## Rule 25 (Dec 7 2026): the finished states are built and landed
+
+`complete` is retired. A finished build is `built` (every step done, not merged) or `landed` (merged). The feature
+verify that passes after landing is evidence on the record (`landed.verifiedAt`, `verifyHow`, `verifyLog`), never a
+status: the build stays `landed`. Every reader takes a stored `complete` as `landed` (builds-store-core `normBuild`,
+`liveStatus`), `guardStatus` refuses `complete` outright, and nothing writes it (verify.mjs, shipped.mjs, the plan
+and pending syncs). The orchestrator tab of every-step-done, not-merged builds is labelled Built; landed builds are in
+the Archive and the table's Landed filter. Build status belongs to the builds store, not to main; the Builds live
+snapshot commits (`[skip ci]`, builds-live.mjs) still copy build records to main, an open gap this change leaves alone.
+Where the text below still says `complete`, read `landed` with the verify evidence on it.
+
 ## What it is
 
 Until now a build was `built` the moment its last step was ticked and `complete` when something set `mergedAt`. Neither

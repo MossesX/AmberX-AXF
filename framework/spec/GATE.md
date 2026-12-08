@@ -164,6 +164,33 @@ PR in `fix-merge-failed` carries `fixMergeFailure: { at, mergeSha, revertSha, fa
 `post-merge-smoke`; a run (`auto-lander-run@1`) may end `result: reverted` with `reason: fix-merge-failed`, or wait
 with `reason: smoke-running`.
 
+## Only the lander merges — the rule's switch and Brett's one-merge override (`gate-direct-merge@1`)
+
+Dec 7 2026, rule 7 of the watchdog rule support builds: an on/off switch for "Only the lander merges", and "an override
+for one merge through the API, only on Brett's own order; no session, agent or the VPS decides on its own to merge
+outside the lander."
+
+- **The switch** is the `merge-queue-only` rule's own `enabled`, on its row in Builds → VPS Configuration → Rules (and
+  `POST rules/merge-queue-only/toggle`, `axf gate rules off merge-queue-only`). It stays as set until it is set again;
+  every flip is in History. Off, `evaluate` skips the rule: a direct merge is no longer refused by the gate.
+- **The override** is one merge of one PR pinned to one head, outside the lander, on Brett's own order:
+
+| Route | Policy | Input | Output |
+| --- | --- | --- | --- |
+| `GET direct-merge [?pr]` | read | `{}` | `{ records: [gate-direct-merge@1], rule: { id, enabled }, canOrder }`, newest first |
+| `POST direct-merge` | **personOnly** | `{ pr, head (full 40-char sha), why }` | `{ ok, record, rule }`; 403 `{ personOnly: true }` for anything but Brett's own signed-in console |
+
+  The person check is the CI skip decision's (`server/ci_skip.py` `person`): the console token, sessions, agents, MCP,
+  the CLI, voice and the VPS are refused, and `by` is always the signed-in name, never the body's. There is no `axf gate`
+  word and no gate op for it. `direct-merge.mjs` reads the PR on GitHub and refuses a draft, a fork, a closed or merged
+  PR, another base than main and a head that moved since the order (`directMergeCheck`); then it merges through the
+  lander's GitHub client with `sha` pinned to the head. The record (`ordered` → `merged` with the merge sha, or `failed`
+  with GitHub's words, e.g. a branch protection refusal) is kept in the plugin's `direct-merges.json`, and History gets a
+  `lander` entry with action `direct-merge`, who and why.
+- **In the verdict**: a snapshot may carry `override` (gate-direct-merge@1). `merge-queue-only` passes a direct merge
+  only when the override names the same PR and the same head and is not `failed` (`overrideCovers`); `check_pr` attaches
+  the newest record for the PR by itself. Anything else stays "only the lander merges: a direct merge is refused."
+
 ## lander.*  — the auto-lander
 
 | Tool | Policy | Input | Output |
@@ -200,4 +227,19 @@ conformance is `check-gate-rules.mjs`.
 - `landing-line@1` (`framework/core/landing-line.mjs`): the one-at-a-time lander that replaces the merge queue's stacks
   and batches. `lander-state@1.source` says which one a state came from; `waiting` and `landing` keep their shape.
 - `ui-review@1`: the UI Review hold the `ui-review` rule reads.
+
+## The UI Review hold (Dec 7 2026)
+
+Brett: an on/off switch for the UI Review rule, on its row in VPS Configuration → Rules. **On:** a PR with UI waits
+for his approval in UI Review. **Off:** it lands without waiting. **Either way** every UI change reaches his phone: the
+UI Review plugin raises its `ui-review.ready` alert on every submit (`notify.py`, its own switch `notify.uiReview`),
+whatever this rule says.
+
+The Pipeline 2.0 lander reads the switch (`deploy/lander/ui-hold.mjs`): after CI and the build rules pass on a head and
+before the merge, it reads the `ui-review` rule from `rules.json` (no file or no rule = on, the default `holdOn`) and
+asks the console's `GET /api/plugins/ui-review/state` for the PR, its branch and every step branch. The worst state
+counts; one that cannot be read is `unknown`. A state the rule's `holdOn` names holds: the build keeps its place, is
+not failed, starts no fix session, records `landing.uiHold { pr, state, why, at }` once per state, and lands on the
+first pass after the approval or after the switch goes off. A fix build is never held. `AXF_LANDER_UI_HOLD=off` turns
+the hold off on the lander's side.
 - `control@1` (CONTROL.md): the policy words (read / write / confirm) and the console deep-link grammar used above.

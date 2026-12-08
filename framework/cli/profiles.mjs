@@ -370,7 +370,7 @@ export function state() {
   const count = (f, pick) => { try { return pick(JSON.parse(readFileSync(f, 'utf8'))); } catch { return null; } };
   const effective = activeProfile().id;
   const openBuilds = (id) => {
-    try { return Object.entries(queryBuilds({ project: id, limit: 1 }).counts).reduce((n, [st, c]) => n + (['built', 'complete', 'archived'].includes(st) ? 0 : c), 0); } catch { return null; }
+    try { return Object.entries(queryBuilds({ project: id, limit: 1 }).counts).reduce((n, [st, c]) => n + (['built', 'landed', 'archived'].includes(st) ? 0 : c), 0); } catch { return null; }
   };
   return {
     ...reg,

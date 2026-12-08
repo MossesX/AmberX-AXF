@@ -438,7 +438,7 @@ export const DEFAULT_TESTS = Object.freeze([['node', 'apps/console-web/scripts/c
 export const DEFAULT_RULES = Object.freeze([
   // Brett (Nov 15 2026, 06:59): one switch "Merge queue on/off", off by default = the auto-lander lands one at a time. The
   // id stays (GATE.md fixes it); the default no longer forces the merge queue, only that nothing but the lander merges.
-  { id: 'merge-queue-only', kind: 'custom', enabled: true, severity: 'block', owner: 'console', title: 'Only the lander merges', description: 'A PR lands only through the lander: one at a time by default, or through the merge queue while its switch is on. No direct merge and no merge outside the lander; drafts and forks never land.', settings: { mode: 'serial', autoLand: false, directMerge: false, depth: 3, batchSize: 8 }, source: 'shared rule Nov 4 2026 (Merge queue switch Nov 15 2026); config.json autoLand, mergeQueue, queueMode, queueDepth, batchSize' },
+  { id: 'merge-queue-only', kind: 'custom', enabled: true, severity: 'block', owner: 'console', title: 'Only the lander merges', description: 'A PR lands only through the lander: one at a time by default, or through the merge queue while its switch is on. No direct merge and no merge outside the lander, except one PR at one head that Brett orders himself (POST direct-merge, his own signed-in console); drafts and forks never land. Off = the rule is switched off until it is switched back on.', settings: { mode: 'serial', autoLand: false, directMerge: false, depth: 3, batchSize: 8 }, source: 'shared rule Nov 4 2026 (Merge queue switch Nov 15 2026); config.json autoLand, mergeQueue, queueMode, queueDepth, batchSize' },
   { id: 'ci-green', kind: 'ci', enabled: true, severity: 'block', owner: 'console', title: 'CI green', description: 'Every check is green on the commit that lands (the PR head, or the queue commit built on main). Red = needs a code fix; running or not started = waits.', settings: { on: 'head', redJoins: false, noRunMin: 10 }, source: 'land-core.blockReason ci; merge-queue-core.notReady' },
   { id: 'tests', kind: 'tests', enabled: true, severity: 'block', owner: 'console', title: 'Tests after regeneration', description: 'The quick tests the generated-files manifest asks for pass after the lander resolved generated and additive files.', settings: { commands: DEFAULT_TESTS.map((t) => [...t]) }, source: 'land-core.landTests (framework/spec/generated-files.json)' },
   { id: 'theme', kind: 'theme', enabled: true, severity: 'block', owner: 'console', title: 'Theme tokens', description: 'Every colour, size, spacing, font, radius and border comes from asset tokens (check-theme).', settings: { check: 'framework/cli/check-theme.mjs' }, source: 'CI job check-theme' },
@@ -591,7 +591,7 @@ export const CHECK_RESULTS = Object.freeze(['pass', 'fail', 'none']);
  * What the lander knows about one PR (pr-snapshot@1), normalised:
  *   { number, title, build, branch, head, draft, fork, ci, failing: [check names], checks: { theme, controls, toolbars,
  *     tests: pass|fail|none }, ui, conflicts: [code files], dataConflicts: [files resolved by itself], tests, landHeld,
- *     removed, kicked, mergeVia: queue|direct|'', fixedBy: null | { pr, sha, head, afterFix, checks: [names that were
+ *     removed, kicked, mergeVia: queue|direct|'', override: null | gate-direct-merge@1 (Brett's one-merge order), fixedBy: null | { pr, sha, head, afterFix, checks: [names that were
  *     red], results: { name: pass|fail|none } }, smoke: null | { state: running|passed|failed, mergeSha, revertSha,
  *     failed: [check names], fixBuild } }
  * `fixedBy` is set by the lander for a build that lands on top of its fix PR: `sha` is the fix's merge commit ('' = not
@@ -610,8 +610,70 @@ export function normSnapshot(s) {
     ui: oneOf(UI_STATES, x.ui, ''), conflicts: (Array.isArray(x.conflicts) ? x.conflicts : []).map((f) => str(f, 200)).filter(Boolean).slice(0, 40),
     dataConflicts: (Array.isArray(x.dataConflicts) ? x.dataConflicts : []).map((f) => str(f, 200)).filter(Boolean).slice(0, 40),
     landHeld: str(x.landHeld, 200), removed: str(x.removed, 200), kicked: str(x.kicked, TEXT_MAX), mergeVia: oneOf(['queue', 'direct', ''], x.mergeVia, ''),
-    fixedBy: normFixedBy(x.fixedBy), smoke: normSmoke(x.smoke),
+    fixedBy: normFixedBy(x.fixedBy), smoke: normSmoke(x.smoke), override: normDirectMerge(x.override),
   };
+}
+
+// ------------------------------------------------------------------ Brett's one-merge override (gate-direct-merge@1)
+
+/**
+ * One merge outside the lander, on Brett's own order (Dec 7 2026, rule 7 of the watchdog rule support builds: "an
+ * override for one merge through the API, only on Brett's own order; no session, agent or the VPS decides on its own
+ * to merge outside the lander"). The console's `POST /api/plugins/gate/direct-merge` takes the order only from his own
+ * signed-in browser and writes this record; the `merge-queue-only` rule then passes that one PR at that one head.
+ *   { $axf, pr, head (the full sha it is pinned to), by (the signed-in person), why, at, state, mergeSha, error }
+ * `state`: ordered (taken, not merged yet) | merged | failed. A record names one PR and one head: a new push needs a
+ * new order.
+ */
+export const DIRECT_MERGE_FRAME = 'gate-direct-merge@1';
+export const DIRECT_MERGE_STATES = Object.freeze(['ordered', 'merged', 'failed']);
+export const DIRECT_MERGE_METHODS = Object.freeze(['merge', 'squash', 'rebase']);
+const SHA = /^[0-9a-f]{40}$/;
+
+/** A gate-direct-merge@1 record in shape, or null when it names no PR, no full head sha or nobody. */
+export function normDirectMerge(v) {
+  const x = obj(v); if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const head = str(x.head, 64).toLowerCase();
+  const o = { $axf: DIRECT_MERGE_FRAME, pr: pr(x.pr), head, by: str(x.by, 80), why: str(x.why, TEXT_MAX), at: iso(x.at), state: oneOf(DIRECT_MERGE_STATES, x.state, 'ordered'), mergeSha: str(x.mergeSha, 64), error: str(x.error, TEXT_MAX) };
+  return o.pr && SHA.test(head) && o.by ? o : null;
+}
+
+/** Errors in a direct merge order { pr, head, by, why } (empty = it can be carried out). */
+export function directMergeOrderErrors(order) {
+  const x = obj(order); const out = [];
+  if (!pr(typeof x.pr === 'string' ? Number(x.pr.replace(/^#/, '')) : x.pr)) out.push('pr is the PR number');
+  if (!SHA.test(str(x.head, 64).toLowerCase())) out.push('head is the full 40-character sha the merge is pinned to');
+  if (!str(x.by, 80)) out.push('by is the signed-in person who ordered it');
+  if (!str(x.why, TEXT_MAX)) out.push('why says why this PR goes around the lander');
+  return out;
+}
+
+/**
+ * Can this PR merge outside the lander on this order? PR state as GitHub gives it: { number, state, draft, merged,
+ * head: { sha, repo }, base: { ref, repo } }. → { ok, reasons }. A draft, a fork, a closed or merged PR, another base
+ * than main and a head that moved since the order are refused; nothing else is (the order is Brett's own decision).
+ */
+export function directMergeCheck(order, ghPr, { base = 'main' } = {}) {
+  const o = obj(order); const p = obj(ghPr); const reasons = [...directMergeOrderErrors(o)];
+  const head = obj(p.head); const b = obj(p.base);
+  if (!pr(p.number)) reasons.push('GitHub has no such PR');
+  else {
+    if (p.merged === true) reasons.push(`#${p.number} is already merged`);
+    else if (p.state !== 'open') reasons.push(`#${p.number} is closed`);
+    if (p.draft === true) reasons.push(`#${p.number} is a draft`);
+    if (str(b.ref, 200) !== base) reasons.push(`#${p.number} goes into ${str(b.ref, 200) || 'nothing'}, not ${base}`);
+    const fork = obj(head.repo).full_name && obj(b.repo).full_name && obj(head.repo).full_name !== obj(b.repo).full_name;
+    if (fork) reasons.push(`#${p.number} comes from a fork`);
+    if (str(head.sha, 64).toLowerCase() !== str(o.head, 64).toLowerCase()) reasons.push(`#${p.number}'s head is ${str(head.sha, 12) || 'unknown'} now, not ${str(o.head, 12)}: order it again for the new head`);
+  }
+  return { ok: !reasons.length, reasons };
+}
+
+/** Does this override cover this snapshot (same PR, same head)? */
+export function overrideCovers(override, snapshot) {
+  const o = normDirectMerge(override); const s = obj(snapshot);
+  const head = str(s.head, 64).toLowerCase();
+  return !!(o && o.state !== 'failed' && o.pr === pr(s.number) && head && o.head === head);
 }
 
 /** `smoke` of a snapshot in shape, or null (no smoke test on record, or a state nobody knows). */
@@ -731,7 +793,10 @@ export function evaluateRule(rule, snapshot) {
       if (r.id === 'merge-queue-only' || st.directMerge === false) {
         if (s.draft) return V('fail', 'it is a draft.');
         if (s.fork) return V('fail', 'it comes from a fork.');
-        if (s.mergeVia === 'direct') return V('fail', 'only the lander merges: a direct merge is refused.');
+        if (s.mergeVia === 'direct') {
+          if (overrideCovers(s.override, s)) return V('pass', `Brett's one-merge override: ${s.override.by} ordered this merge outside the lander${s.override.at ? ` (${s.override.at.slice(0, 16).replace('T', ' ')})` : ''}.`);
+          return V('fail', 'only the lander merges: a direct merge is refused.');
+        }
         return V('pass', 'It lands through the lander.');
       }
       return V('pass', `${r.title || r.id}: nothing to check here.`);

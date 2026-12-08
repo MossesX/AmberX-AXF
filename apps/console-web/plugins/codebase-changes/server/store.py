@@ -739,41 +739,46 @@ class Store:
         with self._lock:
             return f"{len(self._index)}:{max((v[0] for v in self._index.values()), default=0)}:{sum(v[1] for v in self._index.values())}"
 
-    def query(self, *, open_only: bool = False, closed_only: bool = False, kind: str = "", state: str = "", repo: str = "", q: str = "",
-              date_from: str = "", date_to: str = "", cursor: str = "", limit: int = 50) -> dict[str, Any]:
-        rows = sorted(self._scan(), key=lambda s: (s.get("createdAt") or "", s["id"]), reverse=True)
-        counts = {"total": len(rows), "open": sum(1 for s in rows if not s["closed"]),
-                  "byKind": {}, "byState": {}}
-        for s in rows:
-            counts["byKind"][s["kind"]] = counts["byKind"].get(s["kind"], 0) + 1
-            counts["byState"][s["state"]] = counts["byState"].get(s["state"], 0) + 1
-        needle = q.lower().strip()
+    def query(self, **kw: Any) -> dict[str, Any]:
+        return query_rows(self._scan(), **kw)
 
-        def keep(s: dict[str, Any]) -> bool:
-            if open_only and s["closed"]:
-                return False
-            if closed_only and not s["closed"]:
-                return False
-            if kind and s["kind"] != kind:
-                return False
-            if state and s["state"] != state:
-                return False
-            if repo and repo not in s["repos"]:
-                return False
-            day = (s.get("createdAt") or "")[:10]
-            if date_from and day < date_from:
-                return False
-            if date_to and day > date_to:
-                return False
-            if needle:
-                hay = " ".join([s["id"], s["title"] or "", s["asked"] or "", " ".join(s["repos"]), s["model"], (s["result"] or {}).get("summary", "")]).lower()
-                return needle in hay
-            return True
 
-        rows = [s for s in rows if keep(s)]
-        total = len(rows)
-        if cursor:
-            at = next((i for i, s in enumerate(rows) if s["id"] == cursor), None)
-            rows = rows[at + 1:] if at is not None else []
-        page = rows[:limit]
-        return {"items": page, "total": total, "nextCursor": page[-1]["id"] if len(rows) > limit else None, "counts": counts}
+def query_rows(rows: list[dict[str, Any]], *, open_only: bool = False, closed_only: bool = False, kind: str = "", state: str = "", repo: str = "",
+               q: str = "", date_from: str = "", date_to: str = "", cursor: str = "", limit: int = 50) -> dict[str, Any]:
+    """Filter, count and page summaries (newest first): the log folder and the builds store view both answer with this."""
+    rows = sorted(rows, key=lambda s: (s.get("createdAt") or "", s["id"]), reverse=True)
+    counts = {"total": len(rows), "open": sum(1 for s in rows if not s["closed"]),
+              "byKind": {}, "byState": {}}
+    for s in rows:
+        counts["byKind"][s["kind"]] = counts["byKind"].get(s["kind"], 0) + 1
+        counts["byState"][s["state"]] = counts["byState"].get(s["state"], 0) + 1
+    needle = q.lower().strip()
+
+    def keep(s: dict[str, Any]) -> bool:
+        if open_only and s["closed"]:
+            return False
+        if closed_only and not s["closed"]:
+            return False
+        if kind and s["kind"] != kind:
+            return False
+        if state and s["state"] != state:
+            return False
+        if repo and repo not in s["repos"]:
+            return False
+        day = (s.get("createdAt") or "")[:10]
+        if date_from and day < date_from:
+            return False
+        if date_to and day > date_to:
+            return False
+        if needle:
+            hay = " ".join([s["id"], s["title"] or "", s["asked"] or "", " ".join(s["repos"]), s["model"], (s["result"] or {}).get("summary", "")]).lower()
+            return needle in hay
+        return True
+
+    rows = [s for s in rows if keep(s)]
+    total = len(rows)
+    if cursor:
+        at = next((i for i, s in enumerate(rows) if s["id"] == cursor), None)
+        rows = rows[at + 1:] if at is not None else []
+    page = rows[:limit]
+    return {"items": page, "total": total, "nextCursor": page[-1]["id"] if len(rows) > limit else None, "counts": counts}

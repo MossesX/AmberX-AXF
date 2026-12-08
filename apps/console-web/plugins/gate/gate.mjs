@@ -24,6 +24,7 @@ import * as gate from '../../../../framework/core/gate-rules.mjs';
 import { createStore } from './gate-store.mjs';
 import { createLander } from './lander.mjs';
 import * as history from './history.mjs';
+import * as directMerge from './direct-merge.mjs';
 import { readRuns } from './build-rules-runner.mjs';
 import { BUILD_RULE_OPS, createBuildRulesOps } from './build-rules-api.mjs';
 
@@ -47,9 +48,9 @@ export const SETTINGS = Object.freeze({
   refreshSec: { type: 'integer', min: 5, max: 600, default: 30, title: 'Refresh every (seconds)' },
   historySize: { type: 'integer', min: 50, max: history.HISTORY_MAX, default: history.HISTORY_DEFAULT, title: 'History size (entries kept)' },
   defaultTab: { type: 'enum', values: ['rules', 'build-rules', 'auto-lander', 'build-cap', 'model-triage', 'approvals', 'passes', 'history'], default: 'rules', title: 'Tab it opens on' },
-  // One true source: the committed switch framework/schemas/ci-scope.json on main (the CI workflow reads it through
-  // framework/cli/ci-scope.mjs). Never stored in the plugin's data folder: the store reads main and publishes to it.
-  runOnMainAfterMerge: { type: 'boolean', default: false, title: 'Run CI on main after a merge', source: 'framework/schemas/ci-scope.json' },
+  // One true source: the VPS file .axf-console/ci-scope.json (framework/cli/ci-scope.mjs), never committed to main. The
+  // CI workflow reads its copy, the repo variable AXF_CI_RUN_ON_MAIN, which the store writes first. Not in settings.json.
+  runOnMainAfterMerge: { type: 'boolean', default: false, title: 'Run CI on main after a merge', source: '.axf-console/ci-scope.json' },
 });
 /** Settings kept outside the plugin's settings.json: key → how the store reads and writes them. */
 const EXTERNAL = Object.freeze({ runOnMainAfterMerge: { get: (store) => store.ciRunOnMain(), set: (store, v, who) => store.setCiRunOnMain(v, who) } });
@@ -143,6 +144,8 @@ export function createGate(opts = {}) {
         if (!n) return fail('invalid', 'send pr, branch or snapshot');
         snap = lander.snapshot(n) || { number: n };
       }
+      // Brett's one-merge override for this PR (gate-direct-merge@1), when he ordered one
+      if (snap && !snap.override && snap.number) { const o = directMerge.forPr(store, snap.number); if (o) snap = { ...snap, override: o }; }
       const known = !!(snap && (snap.title || snap.head || snap.ci && snap.ci !== 'none'));
       const v = gate.evaluate(store.readRules(), snap, { at: store.iso() });
       // build rules (phase gate): a failing one blocks like a block rule

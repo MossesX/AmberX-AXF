@@ -7,7 +7,8 @@
  *
  *   node framework/cli/ci-scope.mjs parts --event <e> --ref <r> [--before <sha>] [--base <sha>] [--head <sha>]   GitHub Actions outputs (key=value lines)
  *   node framework/cli/ci-scope.mjs parts --range <a>..<b> | parts <file>…          dry run: the parts of a range or of these paths (JSON)
- *   node framework/cli/ci-scope.mjs flag [get] | flag set <on|off> [--publish]      the committed switch runOnMainAfterMerge
+ *   node framework/cli/ci-scope.mjs flag [get] [--mirror] | flag set <on|off> [--no-mirror] | flag sync   the VPS switch runOnMainAfterMerge
+ *                                                                                   and its copy, the repo variable AXF_CI_RUN_ON_MAIN
  *   node framework/cli/ci-scope.mjs files <file>…                                   the light-check scope of these paths (JSON)
  *   node framework/cli/ci-scope.mjs light [--run]                                   the light checks for this change (or run them)
  *
@@ -21,7 +22,8 @@
  * Modes:
  *   full           a build's branch (workflow_dispatch) or a queue branch: the jobs of the parts the change touches;
  *   everything     a workflow_dispatch on main: every part, whatever changed;
- *   main-skip      a push to main while runOnMainAfterMerge is off (framework/schemas/ci-scope.json, the default) and
+ *   main-skip      a push to main while runOnMainAfterMerge is off (the VPS setting; CI reads the repo variable
+ *                  AXF_CI_RUN_ON_MAIN, its copy; off is the default) and
  *                  the merged code already has a green run of this workflow: nothing runs again;
  *   main-untested  a push to main while the switch is off, but no green run is on record for this code (a CI skip, a
  *                  push by hand): the jobs of the touched parts run, so main-hold@1 still gets a real answer;
@@ -35,8 +37,7 @@
  * or diff git cannot read counts as everything changed, so a shallow clone can never hide a check.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -169,7 +170,7 @@ export function partsFor(files) {
  * The outputs for the workflow: mode, cheap (the always-on cheap checks run), light (kept false: no pull_request
  * trigger), one true/false per part, and the two app builds.
  *   event: push | workflow_dispatch; ref: the branch; files: what the change touches (['*'] = no base: everything);
- *   runOnMain: the committed switch runOnMainAfterMerge; tested: (main pushes) this code already has a green run.
+ *   runOnMain: the switch runOnMainAfterMerge (CI: the repo variable AXF_CI_RUN_ON_MAIN); tested: (main pushes) this code already has a green run.
  */
 export function partsOutputs({ event, ref, files = [], runOnMain = false, tested = false }) {
   const everything = { ...Object.fromEntries(CODE_PARTS.map((k) => [k, true])), 'docs-only': false, molly: true, walkthrough: true };
@@ -185,90 +186,110 @@ export function partsOutputs({ event, ref, files = [], runOnMain = false, tested
   return { mode, cheap: mode !== 'main-skip', light: false, ...Object.fromEntries([...PARTS, ...Object.keys(WEB_APPS)].map((k) => [k, !!on[k]])) };
 }
 
-// ------------------------------------------------------------------ the committed switch (runOnMainAfterMerge)
+// ------------------------------------------------------------------ the switch runOnMainAfterMerge (a VPS setting)
 
-export const FLAG_REL = 'framework/schemas/ci-scope.json';
+/*
+ * Run CI on main after a merge. Changing it commits nothing to main (rule 46). The one source is the VPS settings
+ * store: <AXF_CONSOLE_ROOT | AXF_ROOT | /opt/axf | this repo>/.axf-console/ci-scope.json (AXF_CI_SCOPE_FILE: that file
+ * instead; tests, a scratch console). A runner on GitHub cannot read the VPS, so the store keeps one copy there: the
+ * repo's Actions variable AXF_CI_RUN_ON_MAIN (on | off), written before the VPS file changes, so the two never disagree.
+ * The workflow hands that variable to `parts` as the env AXF_CI_RUN_ON_MAIN; unset or anything but "on" is off (the default).
+ */
 export const FLAG_KEY = 'runOnMainAfterMerge';
+export const FLAG_VAR = 'AXF_CI_RUN_ON_MAIN';
+export const FLAG_REL = '.axf-console/ci-scope.json';
 const FLAG_DOC = Object.freeze({
   $axf: SCOPE_FRAME,
-  description: 'CI scope switches the workflow reads (framework/cli/ci-scope.mjs). runOnMainAfterMerge: run CI again on main after a merge. Off (the default): a build\'s branch is tested once with the latest main pulled in and lands one at a time, so main is not tested a second time. Changed from the console setting "Run CI on main after a merge" (the same over REST, MCP, the CLI and voice) or with `node framework/cli/ci-scope.mjs flag set on|off --publish`.',
+  description: `The VPS setting "Run CI on main after a merge" (runOnMainAfterMerge; framework/cli/ci-scope.mjs). Off (the default): a build's branch is tested once with the latest main pulled in and lands one at a time, so main is not tested a second time. CI reads its copy, the repo Actions variable ${FLAG_VAR}. Changed from the console setting (the same over REST, MCP, the CLI and voice) or with \`node framework/cli/ci-scope.mjs flag set on|off\`; never committed to main.`,
   [FLAG_KEY]: false,
 });
-const flagFile = (file) => file || process.env.AXF_CI_SCOPE_FILE || join(ROOT, FLAG_REL);
+/** Where the VPS keeps the switch. */
+export function flagFile(file, env = process.env) {
+  if (file) return file;
+  if (env.AXF_CI_SCOPE_FILE) return env.AXF_CI_SCOPE_FILE;
+  const root = env.AXF_CONSOLE_ROOT || env.AXF_ROOT || (existsSync('/opt/axf/.axf-console') ? '/opt/axf' : ROOT);
+  return join(root, FLAG_REL);
+}
 const flagFrom = (text) => { try { return JSON.parse(text)?.[FLAG_KEY] === true; } catch { return false; } };
 
-/** The switch as the file says: true only when the file holds runOnMainAfterMerge: true (missing or unreadable = off). */
+/** The switch as the VPS file says: true only when it holds runOnMainAfterMerge: true (missing or unreadable = off). */
 export function readFlag(file) {
   try { return flagFrom(readFileSync(flagFile(file), 'utf8')); } catch { return false; }
 }
 
-/** The file's text with the switch set (every other key kept). */
-export function flagText(value, current = '') {
-  let doc = null; try { doc = JSON.parse(current); } catch { /* a fresh file */ }
-  return `${JSON.stringify({ ...FLAG_DOC, ...(doc && typeof doc === 'object' && !Array.isArray(doc) ? doc : {}), [FLAG_KEY]: value === true }, null, 2)}\n`;
+/** The switch as CI sees it: the env AXF_CI_RUN_ON_MAIN (the repo variable) says "on". Anything else is off. */
+export const ciFlag = (env = process.env) => String(env[FLAG_VAR] ?? '').trim().toLowerCase() === 'on';
+
+/** The file text for a value; keeps any other keys of the current text. */
+export function flagText(value, current = '', extra = {}) {
+  let doc = {}; try { doc = JSON.parse(current); } catch { /* new */ }
+  return `${JSON.stringify({ ...FLAG_DOC, ...(doc && typeof doc === 'object' && !Array.isArray(doc) ? doc : {}), ...extra, description: FLAG_DOC.description, [FLAG_KEY]: value === true }, null, 2)}\n`;
 }
 
-/** Write the switch to the file (the working tree; tests and hand edits). */
-export function writeFlag(value, file) {
+/** Write the VPS file (no mirror); answers what it now reads. */
+export function writeFlag(value, file, extra = {}) {
   const f = flagFile(file); let cur = ''; try { cur = readFileSync(f, 'utf8'); } catch { /* new */ }
-  mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, flagText(value, cur));
+  mkdirSync(dirname(f), { recursive: true });
+  const tmp = `${f}.tmp-${process.pid}`; writeFileSync(tmp, flagText(value, cur, extra)); renameSync(tmp, f);
   return readFlag(f);
 }
 
-/**
- * The switch as main has it, from this checkout's copy of main (refs/remotes/<remote>/main; no fetch), else the file.
- * This is what the console shows: the workflow reads main, and publishFlag moves that ref with its own push.
- */
-export function readFlagLive({ root = ROOT, remote = 'origin', file } = {}) {
-  if (file || process.env.AXF_CI_SCOPE_FILE) return readFlag(file);
-  const r = spawnSync('git', ['show', `refs/remotes/${remote}/main:${FLAG_REL}`], { cwd: root, encoding: 'utf8' });
-  return r.status === 0 ? flagFrom(r.stdout) : readFlag(join(root, FLAG_REL));
+/** owner/name of the repo CI runs in: GITHUB_REPOSITORY, else the origin remote of `root`. */
+export async function flagRepo({ root = ROOT, env = process.env } = {}) {
+  const gh = await import('./github.mjs');
+  if (gh.validRepo(env.GITHUB_REPOSITORY || '')) return env.GITHUB_REPOSITORY;
+  const r = spawnSync('git', ['remote', 'get-url', 'origin'], { cwd: root, encoding: 'utf8' });
+  return r.status === 0 ? gh.parseRepo(r.stdout.trim()) : null;
 }
 
 /**
- * Put the switch on main: one commit that changes only framework/schemas/ci-scope.json, built on the latest main
- * without touching the working tree, pushed the way builds-live pushes status commits (its push target on a protected
- * main; never forced; main moved = fetch and try again). The commit says [skip ci]: flipping the switch starts no run.
+ * Put the value in the repo's Actions variable AXF_CI_RUN_ON_MAIN (update it, or create it when GitHub has none).
+ * The token is the GitHub App's (github.mjs githubToken); it needs "Variables: read and write" on the repo.
  */
-export async function publishFlag(value, { root = ROOT, remote = 'origin', by = 'console', attempts = 4 } = {}) {
+export async function mirrorFlag(value, { repo, root = ROOT, client } = {}) {
   const gh = await import('./github.mjs');
-  const run = (args, o = {}) => { const r = spawnSync('git', args, { cwd: root, encoding: 'utf8', timeout: 60000, ...o, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...(o.env || {}) } }); return { code: r.status ?? 1, out: (r.stdout || '').trim(), err: gh.scrub((r.stderr || '').trim() || (r.error ? String(r.error.message) : '')) }; };
-  const live = await import('./builds-live.mjs');
-  // this checkout pushes like builds-live does (its switch, its push target, the GitHub token for an https remote);
-  // another root (tests: a scratch repo) pushes plainly
-  const own = root === ROOT;
-  if (own && !live.liveOn()) return { ok: false, error: 'publishing to main is off here (builds-live is off: a test or scratch store, or AXF_BUILDS_LIVE=0)' };
-  const to = own ? live.pushTarget() : null;
-  let auth = {};
-  if (own && !run(['config', '--get', 'credential.helper']).out && /github\.com/.test(run(['remote', 'get-url', remote]).out)) {
-    try { auth = gh.gitAuthEnv(gh.githubToken()); } catch { /* no token: git answers */ }
+  const slug = repo || await flagRepo({ root });
+  if (!slug) return { ok: false, error: 'no GitHub repo (set GITHUB_REPOSITORY or an origin remote on github.com)' };
+  const api = client || gh.createGitHub({ userAgent: 'axf-ci-scope' });
+  const body = { name: FLAG_VAR, value: value === true ? 'on' : 'off' };
+  try {
+    const r = await api.call('PATCH', gh.repoPath(slug, ['actions', 'variables', FLAG_VAR]), body);
+    if (r.status === 404) await api.json('POST', gh.repoPath(slug, ['actions', 'variables']), body);
+    else if (r.status < 200 || r.status >= 300) throw new gh.GitHubError(r.status, `GitHub ${r.status}`);
+    return { ok: true, repo: slug, variable: FLAG_VAR, value: body.value };
+  } catch (e) {
+    const why = String(e?.message || e).slice(0, 200);
+    const perm = /\b(403|404)\b/.test(why) ? ': give the GitHub App "Variables: read and write" on the repo (GitHub → Settings → Developer settings → GitHub Apps → Permissions), accept the new permission on the install, then save the setting again' : '';
+    return { ok: false, error: `the repo variable ${FLAG_VAR} on ${slug} was not written (${why})${perm}` };
   }
-  const ref = `refs/remotes/${remote}/main`;
-  let last = '';
-  for (let i = 0; i < attempts; i++) {
-    const f = run(['fetch', '-q', remote, `+refs/heads/main:${ref}`], { env: auth });
-    if (f.code) return { ok: false, error: `fetch main: ${f.err.slice(-300)}` };
-    const base = run(['rev-parse', ref]).out;
-    const cur = run(['show', `${base}:${FLAG_REL}`]);
-    if (cur.code === 0 && flagFrom(cur.out) === (value === true)) return { ok: true, value: value === true, sha: '', unchanged: true };
-    const blob = run(['hash-object', '-w', '--stdin'], { input: flagText(value, cur.code === 0 ? cur.out : '') });
-    const index = join(tmpdir(), `axf-ci-scope-${process.pid}-${Date.now()}.index`);
-    const env = { GIT_INDEX_FILE: index, GIT_AUTHOR_NAME: 'axf ci-scope', GIT_AUTHOR_EMAIL: 'axf@localhost', GIT_COMMITTER_NAME: 'axf ci-scope', GIT_COMMITTER_EMAIL: 'axf@localhost' };
-    try {
-      const steps = [run(['read-tree', base], { env }), run(['update-index', '--add', '--cacheinfo', `100644,${blob.out},${FLAG_REL}`], { env })];
-      const tree = run(['write-tree'], { env });
-      const bad = [blob, ...steps, tree].find((x) => x.code);
-      if (bad) return { ok: false, error: `commit: ${bad.err.slice(-300)}` };
-      const msg = `CI scope: run CI on main after a merge ${value === true ? 'on' : 'off'} [skip ci]\n\nSet by ${String(by).slice(0, 80)} (runOnMainAfterMerge, framework/cli/ci-scope.mjs).`;
-      const commit = run(['commit-tree', tree.out, '-p', base, '-m', msg], { env });
-      if (commit.code) return { ok: false, error: `commit: ${commit.err.slice(-300)}` };
-      const p = run(['push', '-q', to?.url ?? remote, `${commit.out}:refs/heads/main`], { env: to?.key ? { GIT_SSH_COMMAND: `ssh -i "${to.key}" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new` } : auth });
-      if (p.code === 0) { run(['update-ref', ref, commit.out]); return { ok: true, value: value === true, sha: commit.out }; }
-      last = p.err;
-      if (!live.pushRetryable(p.err)) return { ok: false, error: `push to main refused: ${p.err.slice(-300)}` };
-    } finally { rmSync(index, { force: true }); }
+}
+
+/** The repo variable as GitHub has it now: 'on' | 'off' | '' (not set) | null (cannot read). */
+export async function mirroredFlag({ repo, root = ROOT, client } = {}) {
+  const gh = await import('./github.mjs');
+  const slug = repo || await flagRepo({ root });
+  if (!slug) return null;
+  const api = client || gh.createGitHub({ userAgent: 'axf-ci-scope' });
+  try {
+    const r = await api.call('GET', gh.repoPath(slug, ['actions', 'variables', FLAG_VAR]));
+    if (r.status === 404) return '';
+    if (r.status < 200 || r.status >= 300) return null;
+    return String(JSON.parse(r.body.toString('utf8'))?.value ?? '').trim().toLowerCase();
+  } catch { return null; }
+}
+
+/**
+ * Change the switch: the repo variable first, then the VPS file, so CI and the VPS never disagree (a refused mirror
+ * changes nothing). mirror: false writes the file only (tests, a scratch console). Nothing is committed anywhere.
+ */
+export async function setFlag(value, { file, by = 'console', mirror = true, repo, root = ROOT, client, now = () => new Date() } = {}) {
+  const v = value === true;
+  if (mirror) {
+    const m = await mirrorFlag(v, { repo, root, client });
+    if (!m.ok) return { ok: false, error: m.error };
   }
-  return { ok: false, error: `main kept moving: gave up after ${attempts} tries (${last.slice(-200)})` };
+  const read = writeFlag(v, file, { setBy: String(by).slice(0, 80), setAt: now().toISOString(), mirrored: mirror ? FLAG_VAR : false });
+  return { ok: true, value: read, mirrored: mirror };
 }
 
 /**
@@ -419,7 +440,7 @@ async function main(argv) {
       // no base to compare with (main itself, a brand-new history, a clone too shallow to read the diff): treat it as touching everything
       const files = changedFiles({ event, ref, before, base: opt('base'), head: opt('head'), say: (m) => console.error(`ci-scope: ${m}`) }) || ['*'];
       const onMain = event === 'push' && ref === 'main';
-      const runOnMain = readFlag();
+      const runOnMain = ciFlag();   // the repo variable AXF_CI_RUN_ON_MAIN, the copy of the VPS setting
       const tested = onMain && !runOnMain ? (await mergeTested({ before })).tested : false;
       const o = partsOutputs({ event, ref, files, runOnMain, tested });
       for (const [k, v] of Object.entries(o)) console.log(`${k}=${v}`);
@@ -439,11 +460,21 @@ async function main(argv) {
   }
   if (cmd === 'flag') {
     const [sub = 'get', v = ''] = rest;
-    if (sub === 'get') return console.log(JSON.stringify({ ok: true, [FLAG_KEY]: argv.includes('--file') ? readFlag() : readFlagLive(), file: FLAG_REL }));
+    if (sub === 'get') {
+      const out = { ok: true, [FLAG_KEY]: readFlag(), file: flagFile(), variable: FLAG_VAR };
+      if (argv.includes('--mirror')) { const m = await mirroredFlag(); out.mirror = m; out.inSync = m === null ? null : (m === 'on') === out[FLAG_KEY]; }
+      return console.log(JSON.stringify(out));
+    }
     const value = /^(on|true|1|yes)$/i.test(v) ? true : /^(off|false|0|no)$/i.test(v) ? false : null;
-    if (sub !== 'set' || value === null) { console.error('usage: ci-scope.mjs flag [get] [--file] | flag set <on|off> [--publish]'); process.exitCode = 2; return; }
-    const r = argv.includes('--publish') ? await publishFlag(value, { by: opt('by', 'cli') }) : { ok: true, value: writeFlag(value) };
-    console.log(JSON.stringify({ ...r, [FLAG_KEY]: r.ok ? r.value : undefined, file: FLAG_REL }));
+    if (sub === 'sync') {   // write the VPS value to the repo variable again (after the GitHub App got its permission)
+      const r = await mirrorFlag(readFlag());
+      console.log(JSON.stringify({ ...r, [FLAG_KEY]: readFlag(), file: flagFile() }));
+      if (!r.ok) process.exitCode = 1;
+      return;
+    }
+    if (sub !== 'set' || value === null) { console.error('usage: ci-scope.mjs flag [get] [--mirror] | flag set <on|off> [--no-mirror] [--by <who>] | flag sync'); process.exitCode = 2; return; }
+    const r = await setFlag(value, { by: opt('by', 'cli'), mirror: !argv.includes('--no-mirror') });
+    console.log(JSON.stringify({ ...r, [FLAG_KEY]: r.ok ? r.value : undefined, file: flagFile(), variable: FLAG_VAR }));
     if (!r.ok) process.exitCode = 1;
     return;
   }
@@ -458,7 +489,7 @@ async function main(argv) {
     }
     return;
   }
-  console.log('usage: ci-scope.mjs parts --event <e> --ref <r> [--before <sha>] [--base <sha>] [--head <sha>] | parts --range <a>..<b> | parts <file>… | flag [get] | flag set <on|off> [--publish] | files <file>… | light [--run]');
+  console.log('usage: ci-scope.mjs parts --event <e> --ref <r> [--before <sha>] [--base <sha>] [--head <sha>] | parts --range <a>..<b> | parts <file>… | flag [get] [--mirror] | flag set <on|off> [--no-mirror] | flag sync | files <file>… | light [--run]');
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -95,7 +95,7 @@ export function ChangesBanner() {
                   </span>
                   {(e.result?.summary || e.steps.running) && <span className="axp-codebase-changes-banner__sub"><RefText text={e.result?.summary || `Now: ${e.steps.running}`} /></span>}
                 </button>
-                {stuckWhy(e, now) && <button type="button" className="fx-iconbtn axp-codebase-changes__trash" aria-label={`Remove stuck "${e.title}"`} title="Stuck: mark it failed (stalled) and take it off the banners on every device; it stays in the log" disabled={s.busy === e.id} onClick={() => void abandonEntry(e.id)}><Icon name="trash" size={16} /></button>}
+                {stuckWhy(e, now) && <button type="button" className="fx-iconbtn axp-codebase-changes__trash" aria-label={`Remove stuck "${e.title}"`} title="Stuck: take it off the banners on every device (the build itself is left to the pipeline); it stays in the list" disabled={s.busy === e.id} onClick={() => void abandonEntry(e.id)}><Icon name="trash" size={16} /></button>}
                 <button type="button" className="fx-iconbtn" aria-label={`Close "${e.title}" everywhere`} title="Close (gone on every device; stays in the log)" disabled={s.busy === e.id} onClick={() => void closeEntry(e.id)}><Icon name="x" size={16} /></button>
                 {shown === e.id && (
                   <div className="axp-codebase-changes-banner__detail">
@@ -349,29 +349,20 @@ export function ChangesView() {
 
 /* ---------------- settings ---------------- */
 
-interface Where { where: 'hub' | 'repo' | 'env'; path: string; hubPath: string; exists: boolean; shared: boolean }
+interface Where { where: 'builds'; path: string; closedPath: string; exists: boolean; shared: boolean }
 
 export function SettingsSummary() {
   const s = useStore();
   const [w, setW] = useState<Where | null>(null);
   const [err, setErr] = useState('');
   useEffect(() => { void loadOpen(); api.call<Where>('where').then(setW, (e: Error) => setErr(e.message)); }, []);
-  const script = '/opt/axf/apps/console-web/plugins/codebase-changes/changes.mjs';
-  const here = w?.where === 'hub' ? 'on axHub (the shared data folder)' : w?.where === 'env' ? 'in the folder AXF_CHANGES_DIR names' : 'in this clone\'s changes/ folder (no hub volume here)';
   return (
     <div className="fx-stack">
-      <p className="fx-small axp-codebase-changes__p" title="Every time Claude is asked to build, edit, remove or fix something, an entry is opened with what was asked; Claude fills in its steps and the result. Open entries show in the Codebase changes banner on every load until you close them (closing clears them on every device). The full log stays under Builds → Codebase changes."><strong>{s.loaded ? `${s.openTotal} in the banner now.` : s.error ? `Couldn’t check: ${s.error}` : 'Checking…'}</strong> Every request to Claude to change code gets an entry; open ones show in the banner.</p>
-      <h4 className="axp-codebase-changes__h">Where the log lives</h4>
+      <p className="fx-small axp-codebase-changes__p" title="Every build in the builds store that has started is an entry, with its steps and how it ended. Open entries show in the Codebase changes banner on every load until you close them (closing clears them on every device). Everything stays under Builds → Codebase changes."><strong>{s.loaded ? `${s.openTotal} in the banner now.` : s.error ? `Couldn’t check: ${s.error}` : 'Checking…'}</strong> Every build that has started gets an entry; open ones show in the banner.</p>
+      <h4 className="axp-codebase-changes__h">Where the entries come from</h4>
       {err ? <p className="fx-small axp-codebase-changes__err">{err}</p> : !w ? <p className="fx-small fx-muted axp-codebase-changes__p">Checking…</p> : (
-        <p className="fx-small axp-codebase-changes__p">Kept {here}: <code>{w.path}</code>{w.where === 'hub' ? '' : <>; the main copy is <code>{w.hubPath}</code> on axHub</>}. One file per entry, never deleted by uninstalling the plugin.</p>
+        <p className="fx-small axp-codebase-changes__p">Read from the builds store: <code>{w.path}</code>{w.exists ? '' : ' (can’t be read right now)'}. There is no separate change log. Closes you make here are kept in <code>{w.closedPath}</code>; builds that finished before Dec 7 2026 show as closed history.</p>
       )}
-      <details className="axp-codebase-changes__how">
-      <summary className="axp-codebase-changes__h">Claude Code hook (once per machine)</summary>
-      <p className="fx-small axp-codebase-changes__p">Run this on the VPS (and any other machine where Claude Code works on these repos), so every request opens an entry by itself:</p>
-      <pre className="axp-codebase-changes__cmd">node {script} hooks install</pre>
-      <p className="fx-small fx-muted axp-codebase-changes__p">Check with <code>hooks status</code>, remove with <code>hooks remove</code>. On a machine without the hub folder, set <code>AXF_TOKEN</code> (the console token) so entries go through the console; otherwise they wait in <code>~/.axf-changes/queue</code> until <code>flush</code> can send them.</p>
-      <p className="fx-small fx-muted axp-codebase-changes__p">Recording by hand: <code>node {script} open "Title" --kind build --step "first step"</code>, then <code>step last "first step" --state done</code> and <code>result last --state done --summary "…" --commit &lt;sha&gt;</code>.</p>
-      </details>
     </div>
   );
 }

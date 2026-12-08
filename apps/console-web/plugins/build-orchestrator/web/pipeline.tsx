@@ -18,7 +18,7 @@ const ACCOUNTS_VIEW = 'claude-accounts'; // axf-plugin:claude-accounts
 
 /*
  * Nov 10 2026 (build retire-build-manager-the-orchestrator-is-the-onl): the orchestrator is the only place that browses
- * and manages builds. The build tabs are Pending, Queue, Active, Incomplete, Complete, Errors (tabOf() in
+ * and manages builds. The build tabs are Pending, Queue, Active, Incomplete, Built, Errors (tabOf() in
  * framework/core/build-pipeline.mjs), each one view of GET /pipeline; the Queue shows every build's steps with the
  * planned model + account, Active the account that took it. Accounts is the accounts tab: the 5-minute health sweep
  * (sign-in, credits, Fable), the self-check and each account's controls.
@@ -75,7 +75,7 @@ const ACTION: Record<BuildAction, { label: string; icon: string; tone: 'neutral'
   hold: { label: 'Hold', icon: 'pause', tone: 'neutral', done: 'on hold', title: 'Keep it in the Queue, in its place; the dispatcher skips it until you release it' },
   release: { label: 'Release', icon: 'play', tone: 'neutral', done: 'released', title: 'Take it off hold: the dispatcher may start it when its turn comes' },
   archive: { label: 'Archive', icon: 'package', tone: 'neutral', done: 'archived', title: 'Move it to the Archive (out of every working tab; Unarchive brings it back)' },
-  unarchive: { label: 'Unarchive', icon: 'undo', tone: 'neutral', done: 'back from the Archive', title: 'Bring it back: Pending, or Complete when every step is done' },
+  unarchive: { label: 'Unarchive', icon: 'undo', tone: 'neutral', done: 'back from the Archive', title: 'Bring it back: Pending, or Built when every step is done' },
   delete: { label: 'Delete', icon: 'trash', tone: 'danger', done: 'deleted (kept in Deleted)', title: 'Delete it: it moves to the Deleted tab and stays saved there for good; Restore brings it back' },
   restore: { label: 'Restore', icon: 'undo', tone: 'neutral', done: 'restored', title: 'Bring the deleted build back where it was' },
 };

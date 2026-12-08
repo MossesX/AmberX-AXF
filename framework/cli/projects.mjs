@@ -69,7 +69,7 @@ export async function state() {
     const store = loadStore();
     for (const p of reg.projects) {
       const list = store.builds.filter((b) => !b.deleted && (b.profiles ?? []).includes(p.profile));
-      counts[p.id] = { builds: list.length, open: list.filter((b) => !['complete', 'archived'].includes(b.status)).length };
+      counts[p.id] = { builds: list.length, open: list.filter((b) => !['landed', 'archived'].includes(b.status)).length };
     }
   } catch { counts = {}; }
   return {

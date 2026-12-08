@@ -2,7 +2,7 @@
   "$axf": "expected-state@1",
   "version": 1,
   "rev": 0,
-  "note": "No allowed lists (one build ID, Nov 30 2026): the watchdog reads what may run from the builds store (a build with an ID that is not complete). The Pipeline Autofixer and its own canary and fix runs are never touched: a hard guard in deploy/expected-state/watchdog-core.mjs, not an entry here. Only the store reference below is kept by hand.",
+  "note": "No allowed lists (one build ID, Nov 30 2026): the watchdog reads what may run from the builds store (a build with an ID that is not complete). The Pipeline Autofixer and its own canary and fix runs are never touched: a hard guard in deploy/expected-state/watchdog-core.mjs, not an entry here. Only the store reference below is kept by hand; its expected count follows the active build store (the watchdog re-takes it, with the store id in `profile`, when another build store is made active).",
   "sessions": [],
   "builds": [],
   "store": {

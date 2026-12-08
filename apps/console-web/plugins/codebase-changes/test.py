@@ -53,7 +53,7 @@ if "--console" in sys.argv:
     check(c.get(base + "/entries", headers={"authorization": "Bearer wrong"}).status_code == 401, "a wrong token is refused")
     r = c.post(base + "/entries", headers=H, json={"title": "Through the console", "kind": "build"})
     check(r.status_code == 200 and r.json()["id"].startswith("chg-"), "with the token an entry opens")
-    check(c.get(base + "/entries", headers=H).json()["total"] == 1, "and lists")
+    check(c.get(base + "/entries", headers=H).status_code == 200, "and the screen's list answers (from the builds store)")
     check(c.post("/api/plugins/codebase-changes/enabled", headers=H, json={"enabled": False}).status_code == 200, "switch the plugin off")
     check(c.get(base + "/entries", headers=H).status_code == 404, "off → its routes answer 404")
     check(c.post(base + "/entries", headers=H, json={"title": "x"}).status_code == 404, "off → writes answer 404 too")
@@ -209,9 +209,10 @@ for i, raw in enumerate([resume_good, good, {**build_good, "resume": {"pushed": 
     check(js.returncode == 0 and js.stdout == store_mod.resume_prompt(py), f"prompt {i + 1}: same text{'' if js.stdout == store_mod.resume_prompt(py) else ': ' + js.stderr[-300:]}")
 check("NOT pushed" in store_mod.resume_prompt(re_) and "hunter22" not in store_mod.resume_prompt(re_) and "no new repo, no fork" in store_mod.resume_prompt(re_), "the prompt calls out unpushed work, hides secrets and keeps the same repo")
 
-print("routes")
-w = c.get("/p/where").json()
-check(w["where"] == "hub" and w["path"] == str(DATA / "changes"), "the log lives in the shared data folder (the hub)")
+print("routes: writes still keep the change-log@1 folder (for callers that write it)")
+SVC = mod.Service()
+FOLDER_STORE = store_mod.Store(DATA / "changes")
+mod.store()  # first use seeds the hub folder from the repo's changes/
 check((DATA / "changes" / "2026" / "10" / f"{seed['id']}.json").exists(), "the repo's entries seeded the hub folder on first use")
 r = c.post("/p/entries", json={"title": "Build the plugin", "kind": "build", "asked": "make it", "repos": ["MossesX/AmberX-AXF"], "steps": ["plan", "write"]})
 check(r.status_code == 200, "POST entries opens one")
@@ -227,16 +228,6 @@ check(c.post("/p/entries", json={"title": "x", "evil": 1}).status_code == 400, "
 check(c.post("/p/entries", json={"title": "x", "id": "../../etc"}).status_code == 400, "a bad id is refused")
 check(c.post("/p/entries", content=b"[1,2]", headers={"content-type": "application/json"}).status_code == 400, "a non-object body is refused")
 check(c.post("/p/entries", content=b"{" + b" " * (130 * 1024) + b"}", headers={"content-type": "application/json"}).status_code == 413, "a body over 128 KB is refused")
-check(c.get("/p/entries/chg-20991231-0000000000").status_code == 404, "an unknown id is 404")
-rp = c.post("/p/entries", json={"title": "Resumable", "kind": "build", "resume": {"branch": "claude/y", "next": "finish it"}}).json()
-r = c.get(f"/p/entries/{rp['id']}/resume")
-check(r.status_code == 200 and r.json()["resume"]["branch"] == "claude/y" and "finish it" in r.json()["prompt"], "GET entries/{id}/resume gives the details and the prompt")
-r = c.patch(f"/p/entries/{rp['id']}", json={"resume": {"branch": "claude/y", "next": "almost"}})
-check(r.status_code == 200 and r.json()["resume"]["next"] == "almost", "PATCH updates the resume details")
-check(c.get("/p/entries/chg-20991231-0000000000/resume").status_code == 404, "resume of an unknown entry is 404")
-(DATA / "changes" / rp["createdAt"][:4] / rp["createdAt"][5:7] / f"{rp['id']}.json").unlink()  # keep the counts below as they were
-check(c.get("/p/entries/nope").status_code == 400, "a malformed id is 400")
-
 r = c.patch(f"/p/entries/{a['id']}", json={"step": {"text": "plan", "state": "running"}})
 check(r.status_code == 200 and r.json()["steps"][0]["state"] == "running" and "startedAt" in r.json()["steps"][0], "PATCH step upserts by text and stamps startedAt")
 r = c.patch(f"/p/entries/{a['id']}", json={"step": {"index": 0, "state": "done", "note": "planned"}})
@@ -252,43 +243,90 @@ check(r.json()["state"] == "partial", "PATCH result sets the state")
 r = c.patch(f"/p/entries/{a['id']}", json={"result": {"state": "done", "branch": "feat/x", "commits": ["abc1234"]}})
 check(r.json()["result"] == {"state": "done", "summary": "half", "branch": "feat/x", "commits": [{"sha": "abc1234"}], "tests": {}, "links": {}}, "PATCH result merges over the old result")
 check(c.patch("/p/entries/chg-20991231-0000000000", json={"title": "x"}).status_code == 404, "patching an unknown entry is 404")
+check(SVC.get(a["id"])["result"]["state"] == "done" and SVC.query(open_only=True)["total"] == 2, "the service reads the folder (the seeded one was closed)")
+check(SVC.close(a["id"], "plugin:test")["closed"]["by"] == "plugin:test" and FOLDER_STORE.get(a["id"])["closed"], "close through the service is kept in the folder")
+check(SVC.reopen(a["id"])["closed"] is None, "reopen through the service")
+st = SVC.open({"title": "Stuck build", "kind": "build", "steps": [{"text": "one", "state": "done"}, {"text": "two", "state": "running"}, {"text": "three", "state": "queued"}]}, "plugin:test")
+got = SVC.abandon(st["id"], "plugin:test")
+check(got["closed"] and got["result"]["state"] == "failed" and "Stalled" in got["result"]["summary"], "abandon through the service: finished as failed (stalled) and closed")
+check([x["state"] for x in got["steps"]] == ["done", "skipped", "skipped"] and got.get("status") == "failed", "abandon: unfinished steps skipped, build status failed")
+check(SVC.abandon(a["id"], "plugin:test")["result"]["state"] == "done", "abandon never overwrites a result it already has")
 
-print("close everywhere")
-check(c.get("/p/entries?open=1").json()["total"] == 2, "two entries in the banner (the seeded one was closed)")
-r = c.post(f"/p/entries/{a['id']}/close", json={})
-check(r.json()["closed"]["by"] == "console" and r.json()["closed"]["at"], "close stores {at, by} in the entry")
-check(a["id"] not in [x["id"] for x in c.get("/p/entries?open=1").json()["items"]], "a closed entry leaves the banner list")
-other_device = store_mod.Store(DATA / "changes")
-check(other_device.get(a["id"])["closed"] is not None and other_device.query(open_only=True)["total"] == 1, "a second reader of the same folder sees it closed (closed everywhere)")
-check(c.post(f"/p/entries/{a['id']}/close", json={}).json()["closed"]["at"] == r.json()["closed"]["at"], "closing twice keeps the first close")
-check(c.post(f"/p/entries/{a['id']}/reopen").json()["closed"] is None, "reopen puts it back in the banner")
+print("the screen reads the builds store (rule 40 off: no separate change log)")
+BUILDS = Path(tempfile.mkdtemp(prefix="axf-changes-builds-")) / "store.json"
+CLOSED = Path(tempfile.mkdtemp(prefix="axf-changes-closed-")) / "closed.json"
+os.environ["AXF_BUILDS_STORE"] = str(BUILDS)
+os.environ["AXF_CHANGES_CLOSED"] = str(CLOSED)
+
+
+def bld(bid: str, status: str, created: str, **kw: object) -> dict:
+    return {"id": bid, "title": kw.pop("title", f"Build {bid}"), "detail": f"Detail of {bid}", "status": status, "createdAt": created, "updatedAt": kw.pop("updatedAt", created),
+            "builtAt": "", "branch": "", "pr": "", "deleted": False, "kind": "build", "source": "chat", "steps": [], "pending": {"model": "Opus"}, **kw}
+
+
+builds = [
+    bld("live-one", "building", "2026-12-07T10:00:00.000Z", flow="pipeline-2", branch="claude/live-one",
+        steps=[{"id": "s1", "title": "First", "status": "completed", "done": True}, {"id": "s2", "text": "Second", "status": "building"}, {"id": "s3", "text": "Third", "status": "pending"}]),
+    bld("queued-one", "ready", "2026-12-07T09:00:00.000Z", flow="pipeline-2"),
+    bld("landed-new", "landed", "2026-12-07T08:00:00.000Z", updatedAt="2026-12-07T09:30:00.000Z", pr="1150", branch="lander/landed-new"),
+    bld("failed-new", "failed", "2026-12-07T07:00:00.000Z", updatedAt="2026-12-07T07:30:00.000Z", title="Broke the zebra"),
+    bld("landed-old", "complete", "2026-11-20T08:00:00.000Z", builtAt="2026-11-20T12:00:00.000Z"),
+    bld("archived-done", "archived", "2026-11-01T08:00:00.000Z", builtAt="2026-11-02T08:00:00.000Z"),
+    bld("archived-never", "archived", "2026-11-01T08:00:00.000Z"),
+    bld("plan-only", "pending", "2026-12-07T06:00:00.000Z"),
+    bld("gone", "landed", "2026-12-07T06:00:00.000Z", deleted=True),
+]
+BUILDS.write_text(json.dumps({"$axf": "builds@1", "rev": 1, "builds": builds}))
+__import__("builds_store").clear()
+fb = sys.modules["axf_console_plugins.codebase_changes_test.from_builds"]
+eid = {b["id"]: fb.entry_id(b) for b in builds}
+check(eid["live-one"].startswith("chg-20261207-") and fb.entry_id(builds[0]) == eid["live-one"], "each build has a stable chg- id (created day + hash of the build id)")
+pg = c.get("/p/entries").json()
+listed = {x["buildRef"]["id"] for x in pg["items"]}
+check(listed == {"live-one", "queued-one", "landed-new", "failed-new", "landed-old", "archived-done"}, "lists started builds; plans, deleted builds and never-finished archives stay off")
+check(pg["where"] == "builds" and a["id"] not in [x["id"] for x in pg["items"]], "nothing from the change-log folder is listed")
+live = c.get(f"/p/entries/{eid['live-one']}").json()
+check(live["state"] == "running" and live["model"] == "Opus" and live["buildRef"] == {"kind": "build", "id": "live-one"}, "a building build is a running entry naming its build")
+check([x["state"] for x in live["steps"]] == ["done", "running", "queued"] and live["steps"][0]["text"] == "First", "its steps come from the build's steps")
+check(c.get(f"/p/entries/{eid['queued-one']}").json()["status"] == "queued", "a ready build reads as queued")
+ln = c.get(f"/p/entries/{eid['landed-new']}").json()
+check(ln["result"]["state"] == "done" and ln["result"]["links"]["pr"].endswith("/pull/1150") and ln["result"]["branch"] == "lander/landed-new", "a landed build is done, with its PR and branch")
+check(c.get(f"/p/entries/{eid['failed-new']}").json()["result"]["state"] == "failed", "a failed build is a failed entry")
+check(c.get("/p/entries/chg-20991231-0000000000").status_code == 404 and c.get("/p/entries/nope").status_code == 400, "unknown id 404, malformed id 400")
+check(c.get(f"/p/entries/{eid['live-one']}/resume").status_code == 200, "the resume prompt is there for a build's entry")
+
+print("closing stays Brett's call")
+op = {x["buildRef"]["id"] for x in c.get("/p/entries?open=1").json()["items"]}
+check(op == {"live-one", "queued-one", "landed-new", "failed-new"}, "the banner: everything since the switch is open; builds finished before it are history")
+check(c.get(f"/p/entries/{eid['landed-old']}").json()["closed"]["by"] == "history", "an old finished build reads as closed by history")
+r = c.post(f"/p/entries/{eid['landed-new']}/close", json={})
+check(r.status_code == 200 and r.json()["closed"]["by"] == "console", "close from the screen stores {at, by}")
+check(json.loads(CLOSED.read_text())["landed-new"]["by"] == "console", "the close is a mark keyed by build id (closed everywhere)")
+check(json.loads(BUILDS.read_text()) == {"$axf": "builds@1", "rev": 1, "builds": builds}, "the builds store itself is never written")
+check(c.post(f"/p/entries/{eid['landed-new']}/close", json={}).json()["closed"]["at"] == r.json()["closed"]["at"], "closing twice keeps the first close")
+check(c.post(f"/p/entries/{eid['landed-new']}/reopen").json()["closed"] is None, "reopen puts it back")
+check(c.post(f"/p/entries/{eid['landed-old']}/reopen").json()["closed"] is None and c.get(f"/p/entries/{eid['landed-old']}").json()["closed"] is None, "a history entry can be reopened and stays open")
+r = c.post(f"/p/entries/{eid['live-one']}/abandon", json={})
+got = c.get(f"/p/entries/{eid['live-one']}").json()
+check(r.status_code == 200 and got["closed"] and got["result"] is None, "the trash can on a build only closes it here (how it ends is the pipeline's)")
+check(c.post("/p/entries/chg-20991231-0000000000/abandon", json={}).status_code == 404 and c.post("/p/entries/chg-20991231-0000000000/close", json={}).status_code == 404, "unknown entries are 404")
 check(c.post("/p/close-all", json={"ids": ["bad"]}).status_code == 400, "close-all checks its ids")
-check(c.post("/p/close-all", json={}).json()["closed"] == 2, "close-all closes every open entry")
+check(c.post("/p/close-all", json={}).json()["closed"] == 4, "close-all closes every open entry")
 check(c.get("/p/entries?open=1").json()["total"] == 0, "the banner list is empty")
-check(c.get(f"/p/entries/{a['id']}").json()["result"]["state"] == "done", "closing never touches the record itself")
-
 
 print("pagination + filters")
-for i in range(7):
-    c.post("/p/entries", json={"id": f"chg-202610{10 + i:02d}-{i:010x}", "createdAt": f"2026-10-{10 + i:02d}T08:00:00.000Z", "title": f"Item {i}",
-                               "kind": "remove" if i % 2 else "build", "repos": ["MossesX/axHub" if i == 3 else "MossesX/AmberX-AXF"],
-                               "result": {"state": "failed", "summary": "broke the zebra"} if i == 5 else None})
 p1 = c.get("/p/entries?limit=4").json()
-check(p1["total"] == 10 and len(p1["items"]) == 4 and p1["nextCursor"] == p1["items"][-1]["id"], "first page of 4 with a cursor")
+check(p1["total"] == 6 and len(p1["items"]) == 4 and p1["nextCursor"] == p1["items"][-1]["id"], "first page of 4 with a cursor")
 check([x["createdAt"] for x in p1["items"]] == sorted([x["createdAt"] for x in p1["items"]], reverse=True), "newest first")
 p2 = c.get(f"/p/entries?limit=4&cursor={p1['nextCursor']}").json()
-p3 = c.get(f"/p/entries?limit=4&cursor={p2['nextCursor']}").json()
-ids = [x["id"] for x in p1["items"] + p2["items"] + p3["items"]]
-check(len(ids) == 10 and len(set(ids)) == 10 and p3["nextCursor"] is None, "three pages cover all 10 once, then no cursor")
-check(c.get("/p/entries?kind=remove").json()["total"] == 3, "filter by kind")
+ids = [x["id"] for x in p1["items"] + p2["items"]]
+check(len(set(ids)) == 6 and p2["nextCursor"] is None, "two pages cover all 6 once, then no cursor")
 check(c.get("/p/entries?state=failed").json()["total"] == 1, "filter by state")
-check(c.get("/p/entries?q=ZEBRA").json()["total"] == 1, "search is case-insensitive over the result too")
-check(c.get("/p/entries?repo=MossesX/axHub").json()["total"] == 1, "filter by repo")
-check(c.get("/p/entries?from=2026-10-12&to=2026-10-14").json()["total"] == 3, "filter by date range")
-check(c.get("/p/entries?closed=1").json()["total"] == 3, "closed only")
+check(c.get("/p/entries?q=ZEBRA").json()["total"] == 1, "search is case-insensitive")
+check(c.get("/p/entries?from=2026-12-07&to=2026-12-07").json()["total"] == 4, "filter by date range")
 check(c.get("/p/entries?from=yesterday").status_code == 400 and c.get("/p/entries?kind=BAD!").status_code == 400 and c.get("/p/entries?cursor=x").status_code == 400, "bad filters are refused")
-counts = c.get("/p/entries").json()["counts"]
-check(counts["total"] == 10 and counts["byKind"]["remove"] == 3 and counts["open"] == 7, "counts by kind and open")
+w = c.get("/p/where").json()
+check(w["where"] == "builds" and w["path"] == str(BUILDS) and w["closedPath"] == str(CLOSED) and w["exists"], "where: the builds store, and where closes are kept")
 
 print("shared tree modes")
 shared = Path(tempfile.mkdtemp(prefix="axf-changes-shared-"))
@@ -305,22 +343,6 @@ import plugin_services  # noqa: E402
 
 svc = plugin_services.get("axf.changes@1")
 check(svc is not None, "provides axf.changes@1")
-e4 = svc.open({"title": "From another plugin", "kind": "other"}, "plugin:test")
-check(svc.update(e4["id"], {"step": {"text": "go", "state": "done"}})["steps"][0]["state"] == "done", "update through the service")
-check(svc.close(e4["id"], "plugin:test")["closed"]["by"] == "plugin:test", "close through the service")
-
-print("trash can on a stuck entry")
-st = c.post("/p/entries", json={"title": "Stuck build", "kind": "build", "steps": [{"text": "one", "state": "done"}, {"text": "two", "state": "running"}, {"text": "three", "state": "queued"}]}).json()
-r = c.post(f"/p/entries/{st['id']}/abandon", json={})
-got = c.get(f"/p/entries/{st['id']}").json()
-check(r.status_code == 200 and got["closed"] and got["result"]["state"] == "failed" and "Stalled" in got["result"]["summary"], "abandon: finished as failed (stalled) and closed everywhere")
-check([x["state"] for x in got["steps"]] == ["done", "skipped", "skipped"], "abandon: unfinished steps are skipped, done ones kept")
-check(got.get("status") == "failed", "abandon: build status failed (the Build manager's Live list drops it)")
-r = c.post(f"/p/entries/{a['id']}/abandon", json={})
-check(c.get(f"/p/entries/{a['id']}").json()["result"]["state"] == "done", "abandon never overwrites a result it already has")
-check(c.post("/p/entries/chg-20991231-0000000000/abandon", json={}).status_code == 404, "abandon: unknown entry is 404")
-e5 = svc.open({"title": "Stuck elsewhere", "kind": "build"}, "plugin:test")
-check(svc.abandon(e5["id"], "plugin:test")["result"]["state"] == "failed", "abandon through the service (the Build manager's trash can)")
 
 print("console app (child process)")
 r = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--console"], capture_output=True, text=True, timeout=180)

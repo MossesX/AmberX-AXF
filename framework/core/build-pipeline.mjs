@@ -7,7 +7,7 @@
  * accounts (which have Fable, how many may run in parallel) and the agent slots; when a slot is free it takes the next
  * Queue build and starts a headless session on an account that can run the next phase's model (**Building**).
  *
- *   status flow:  pending → queued → running (Building) ⇄ fixing → landing → landed → complete  (done-means-merged@1, below)
+ *   status flow:  pending → queued → running (Building) ⇄ fixing → landing → landed  (done-means-merged@1, below; rule 25 retired complete)
  *                 a session that ends with steps left: nextStatusOnExit(). Its phase done (any model, Fable → Opus or
  *                 Opus → Fable with the upgrade policy satisfied) = back to queued, same queue position, the next phase
  *                 starts by itself ('phase-done'). A crash = queued again ('crash') until maxRuns crashes, then pending
@@ -80,7 +80,8 @@
  *
  * done-means-merged@1 (Nov 17 2026, spec/DONE-MEANS-MERGED.md; Brett: "We asked you to build it. You should do whatever
  * you have to do to build it, period."): a build is `landed` only once its PR merged to main with CI green on the merge
- * commit, `complete` only once its feature verify passed on top. Every step done = `landing` (the auto-lander's), never
+ * commit; its feature verify passing on top is landed.verifiedAt (rule 25, Dec 7 2026: the finished states are built and
+ * landed, `complete` is retired and read as landed). Every step done = `landing` (the auto-lander's), never
  * `built` (legacy: read as landed). A failure (FAILURE_KINDS) puts it in `fixing` with an attempt@1 on `attempts[]`;
  * the ladder (retry-ladder.mjs) decides the next try; `escalated` only when the ladder ran out. Records on builds@1:
  *   attempts[]  attempt@1: n, kind, strategy, fixStrategy, model, account, session, step, head, pr, startedAt, endedAt,
@@ -145,8 +146,10 @@ export function normBounce(r) {
 
 /** The statuses this contract adds to builds@1 (builds-store-core STATUSES carries the full list). */
 export const DONE_STATUSES = Object.freeze(['fixing', 'landing', 'landed', 'escalated']);
-/** Statuses a build may only enter with proof (guardStatus): merged + CI green (landed, built), + verify (complete). */
-export const PROVEN_STATUSES = Object.freeze(['landed', 'built', 'complete']);
+/** Statuses a build may only enter with proof (guardStatus): merged + CI green (landed, built). */
+export const PROVEN_STATUSES = Object.freeze(['landed', 'built']);
+/** Rule 25 (Dec 7 2026): `complete` is no status any more; a record or a caller that still says it means landed. */
+export const RETIRED_COMPLETE = 'complete';
 /** What can go wrong on the way to merged and working (spec/DONE-MEANS-MERGED.md → Failure kinds). */
 export const FAILURE_KINDS = Object.freeze(['crash', 'ci-red', 'clash', 'push-fail', 'stalled', 'fell-to-pending']);
 /** An attempt's kind: a failure kind, or `land` for the auto-lander's merge tries kept in the same log. */
@@ -225,7 +228,7 @@ export const failedAttempts = (attempts, kind = '') => normAttempts(attempts).fi
  * status is never judged (grandfathered: the store runs this on a change of status only).
  *   landing          every step done or skipped, a branch, and a PR (no PR = a push-fail failure, status fixing)
  *   landed, built    a PR, mergedAt (or landed.mergedAt), landed.sha and landed.ci = success
- *   complete         the above plus landed.verifiedAt and a verifyHow
+ *   complete         refused: retired by rule 25 (a finished build is built or landed)
  */
 export function guardStatus(b, to) {
   const x = obj(b) ?? {};
@@ -241,12 +244,12 @@ export function guardStatus(b, to) {
     if (!pr) return { ok: false, why: 'no PR yet: that is a push-fail failure (fixing), not landing' };
     return { ok: true, why: '' };
   }
-  if (to === 'landed' || to === 'built' || to === 'complete') {
+  if (to === RETIRED_COMPLETE) return { ok: false, why: 'complete is retired (rule 25): a finished build is built or landed; a passed verify is landed.verifiedAt' };
+  if (to === 'landed' || to === 'built') {
     if (!pr) return { ok: false, why: `${to} needs a merged PR: there is no PR` };
     if (!mergedAt) return { ok: false, why: `${to} needs the PR merged to main: mergedAt is empty` };
     if (!L.sha) return { ok: false, why: `${to} needs the merge commit (landed.sha)` };
     if (L.ci !== 'success') return { ok: false, why: `${to} needs CI green on the merge commit: landed.ci is ${L.ci || 'none'}` };
-    if (to === 'complete' && !(L.verifiedAt && L.verifyHow)) return { ok: false, why: 'complete needs the feature verify passed (landed.verifiedAt, landed.verifyHow)' };
     return { ok: true, why: '' };
   }
   return { ok: true, why: '' };
@@ -617,7 +620,7 @@ export function storeProjection(items, name) {
 
 /** The orchestrator's tabs, in screen order. */
 export const TABS = ['pending', 'queue', 'active', 'incomplete', 'complete', 'errors', 'archive', 'deleted'];
-export const TAB_LABEL = Object.freeze({ pending: 'Pending', queue: 'Queue', active: 'Active', incomplete: 'Incomplete', complete: 'Complete', errors: 'Errors', archive: 'Archive', deleted: 'Deleted' });
+export const TAB_LABEL = Object.freeze({ pending: 'Pending', queue: 'Queue', active: 'Active', incomplete: 'Incomplete', complete: 'Built', errors: 'Errors', archive: 'Archive', deleted: 'Deleted' });
 
 /**
  * Which tab a build shows in ('' = none: archived, deleted or hidden).
@@ -665,7 +668,7 @@ export const canDelete = (b) => !!b && !b.deleted && !isLive(b);
 /** The status an archived build comes back with: landed / landing when every step is done (done-means-merged@1), else pending. */
 export function unarchivedStatus(b) {
   const left = openSteps(b).length;
-  if (!left && (b?.steps ?? []).length) return str(b?.mergedAt) ? (normLanded(b?.landed)?.verifiedAt ? 'complete' : 'landed') : 'landing';
+  if (!left && (b?.steps ?? []).length) return str(b?.mergedAt) ? 'landed' : 'landing';
   return 'pending';
 }
 /** The actions the Build orchestrator offers on a build (Queue: back to Pending, hold / release, archive, delete). */
