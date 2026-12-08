@@ -23,6 +23,7 @@ const KIND_LABEL: Record<string, string> = { ci: 'CI', tests: 'Tests', theme: 'T
  * What the UI Review rule's switch does, on its row (Brett, Dec 7 2026): on = UI PRs wait for his approval, off = they
  * land without waiting. The phone hears of every UI change either way (UI Review's own alert on every submit).
  */
+const UI_REVIEW_KIND = 'ui-review'; // the gate's rule kind, axf-not-plugin:ui-review
 const uiReviewLine = (on: boolean) => (on
   ? 'On: UI PRs wait for your approval in UI Review. Every UI change is sent to your phone.'
   : 'Off: UI PRs land without waiting. Every UI change is still sent to your phone.');
@@ -65,7 +66,7 @@ export function RulesTab({ refreshSec }: { refreshSec: number }) {
 
   const columns: GridColumn<GateRule>[] = [
     { id: 'title', label: 'Rule', width: 'calc(var(--fx-space) * 80)', fixed: true, sortable: true, sortValue: (r) => r.title, render: (r) => (
-      <span className="axp-gate__cell"><strong>{r.title || r.id}</strong>{r.kind === 'ui-review' ? <span className="axp-gate__sub">{uiReviewLine(r.enabled)}</span> : rows === 2 && <span className="axp-gate__sub">{r.description}</span>}</span>
+      <span className="axp-gate__cell"><strong>{r.title || r.id}</strong>{r.kind === UI_REVIEW_KIND ? <span className="axp-gate__sub">{uiReviewLine(r.enabled)}</span> : rows === 2 && <span className="axp-gate__sub">{r.description}</span>}</span>
     ) },
     { id: 'kind', label: 'Checks', width: 'calc(var(--fx-space) * 24)', sortable: true, sortValue: (r) => r.kind, render: (r) => <span>{KIND_LABEL[r.kind] ?? r.kind}</span> },
     { id: 'severity', label: 'Severity', width: 'calc(var(--fx-space) * 22)', sortable: true, sortValue: (r) => SEVERITIES.indexOf(r.severity), render: (r) => <Chip tone={sevTone(r.severity)}>{r.severity}</Chip> },

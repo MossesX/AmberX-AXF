@@ -65,7 +65,8 @@
       "deploy/watchdog/audits.mjs",
       "_claude/memory/docs/ci-skip-gate.md",
       "_claude/shared/rules/RULES.md",
-      "deploy/lander/ci-skip.mjs"
+      "deploy/lander/ci-skip.mjs",
+      "deploy/lander/ui-hold.mjs"
     ]
   },
   "commands": {
