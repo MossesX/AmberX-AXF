@@ -853,45 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-06 19:47 UTC · `tt-deploy-fix` → build-complete, note (all) · headless
-- 2026-12-06 19:51 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · watchdog
-- 2026-12-06 19:52 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 19:55 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · watchdog
-- 2026-12-06 19:58 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · watchdog
-- 2026-12-06 19:58 UTC · `tt-deploy-fix` note (all) · watchdog
-- 2026-12-06 19:58 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 19:59 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 20:01 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 20:02 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · watchdog
-- 2026-12-06 20:02 UTC · `tt-deploy-fix` note (all) · watchdog
-- 2026-12-06 20:05 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · watchdog
-- 2026-12-06 20:05 UTC · `tt-deploy-fix` note (all) · watchdog
-- 2026-12-06 20:05 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 20:09 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · watchdog
-- 2026-12-06 20:09 UTC · `tt-deploy-fix` note (all) · watchdog
-- 2026-12-06 20:12 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · watchdog
-- 2026-12-06 20:12 UTC · `tt-deploy-fix` note (all) · watchdog
-- 2026-12-06 20:14 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 20:15 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · watchdog
-- 2026-12-06 20:15 UTC · `tt-deploy-fix` note (all) · watchdog
-- 2026-12-06 20:15 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 20:18 UTC · `tt-deploy-fix` → merging-pr, note (all) · lander
-- 2026-12-06 20:18 UTC · `tt-deploy-fix` PR 1131 (all) · lander
-- 2026-12-06 20:18 UTC · `tt-deploy-fix` → pr-pulling-main (all) · lander
-- 2026-12-06 20:18 UTC · `tt-deploy-fix` → running-ci (all) · lander
-- 2026-12-06 20:18 UTC · `tt-deploy-fix` note (all) · watchdog
-- 2026-12-06 20:18 UTC · `tt-deploy-fix` note (all) · orchestrator
-- 2026-12-06 20:19 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · lander
-- 2026-12-06 20:19 UTC · `text-thread-viewer-johnny-amberxai-com` → failed, note (all) · lander
-- 2026-12-06 20:19 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · watchdog
-- 2026-12-06 20:25 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 20:25 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · dispatcher
-- 2026-12-06 20:25 UTC · `watchdog-fix-unknown-started-axf-14` → pulling-main (all) · orchestrator
-- 2026-12-06 20:25 UTC · `watchdog-fix-unknown-started-axf-14` branch lander/watchdog-fix-unknown-started-axf-14, PR 1132, note (all) · orchestrator
-- 2026-12-06 20:25 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · lander
-- 2026-12-06 20:25 UTC · `watchdog-fix-unknown-started-axf-14` → assigning-models (all) · orchestrator
-- 2026-12-06 20:25 UTC · `watchdog-fix-unknown-started-axf-14` → ready, note (all) · orchestrator
-- 2026-12-06 20:25 UTC · `watchdog-fix-unknown-started-axf-14` note (all) · orchestrator
 - 2026-12-06 20:25 UTC · `watchdog-fix-unknown-started-axf-14` → sending (all) · orchestrator
 - 2026-12-06 20:26 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
 - 2026-12-06 20:26 UTC · `watchdog-fix-unknown-started-axf-14` note (all) · orchestrator
@@ -1253,6 +1214,45 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-08 05:28 UTC · `fix-watchdog-support-opus-builds-1` → failed, note (all) · headless
 - 2026-12-08 05:37 UTC · `watchdog-support-opus-builds` note (all) · watchdog
 - 2026-12-08 05:50 UTC · `watchdog-support-opus-builds` note (all) · watchdog
+- 2026-12-08 05:51 UTC · `watchdog-support-opus-builds` note (all) · watchdog
+- 2026-12-08 05:57 UTC · `fix-watchdog-support-opus-builds-1` → building, note (all) · Landin' Lenny
+- 2026-12-08 05:58 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
+- 2026-12-08 05:58 UTC · `fix-watchdog-support-opus-builds-1` → failed, note (all) · headless
+- 2026-12-08 06:06 UTC · `watchdog-support-opus-builds` note (all) · watchdog
+- 2026-12-08 06:15 UTC · `watchdog-support-opus-builds` note (all) · watchdog
+- 2026-12-08 06:16 UTC · `watchdog-support-opus-builds` note (all) · watchdog
+- 2026-12-08 06:27 UTC · `watchdog-support-opus-builds` note (all) · watchdog
+- 2026-12-08 06:27 UTC · `fix-watchdog-support-opus-builds-1` → building, note (all) · Landin' Lenny
+- 2026-12-08 06:28 UTC · `watchdog-support-opus-builds` note (all) · watchdog
+- 2026-12-08 06:28 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
+- 2026-12-08 06:28 UTC · `fix-watchdog-support-opus-builds-1` → failed, note (all) · headless
+- 2026-12-08 06:29 UTC · `watchdog-support-opus-builds` note (all) · watchdog
+- 2026-12-08 06:37 UTC · `watchdog-support-opus-builds` note (all) · watchdog
+- 2026-12-08 06:46 UTC · `watchdog-support-opus-builds` note (all) · watchdog
+- 2026-12-08 06:47 UTC · `watchdog-support-opus-builds` note (all) · watchdog
+- 2026-12-08 06:59 UTC · `fix-watchdog-support-opus-builds-1` → building, note (all) · Landin' Lenny
+- 2026-12-08 06:59 UTC · `watchdog-support-opus-builds` note (all) · watchdog
+- 2026-12-08 06:59 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
+- 2026-12-08 06:59 UTC · `fix-watchdog-support-opus-builds-1` → failed, note (all) · headless
+- 2026-12-08 07:08 UTC · `watchdog-support-opus-builds` note (all) · watchdog
+- 2026-12-08 07:12 UTC · `fix-watchdog-support-opus-builds-1` → building, note (all) · console
+- 2026-12-08 07:14 UTC · `fix-watchdog-support-opus-builds-1` → failed, note (all) · lander
+- 2026-12-08 07:23 UTC · `watchdog-support-opus-builds` note (all) · watchdog
+- 2026-12-08 07:29 UTC · `fix-watchdog-support-opus-builds-1` → building, note (all) · Landin' Lenny
+- 2026-12-08 07:29 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
+- 2026-12-08 07:39 UTC · `watchdog-support-opus-builds` note (all) · watchdog
+- 2026-12-08 07:43 UTC · `fix-watchdog-support-opus-builds-1` PR 1149, note (all) · orchestrator
+- 2026-12-08 07:43 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
+- 2026-12-08 07:43 UTC · `fix-watchdog-support-opus-builds-1` s1 done (all) · headless
+- 2026-12-08 07:43 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
+- 2026-12-08 07:43 UTC · `fix-watchdog-support-opus-builds-1` → build-complete, note (all) · headless
+- 2026-12-08 07:43 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
+- 2026-12-08 07:44 UTC · `watchdog-support-opus-builds` note (all) · lander
+- 2026-12-08 07:45 UTC · `fix-watchdog-support-opus-builds-1` → merging-pr, note (all) · lander
+- 2026-12-08 07:45 UTC · `fix-watchdog-support-opus-builds-1` → pr-pulling-main (all) · lander
+- 2026-12-08 07:45 UTC · `fix-watchdog-support-opus-builds-1` → running-ci (all) · lander
+- 2026-12-08 08:09 UTC · `fix-watchdog-support-opus-builds-1` → merging-main (all) · lander
+- 2026-12-08 08:09 UTC · `fix-watchdog-support-opus-builds-1` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
