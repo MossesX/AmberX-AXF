@@ -8,9 +8,20 @@
     <!-- "Display over other apps", Brett's own switch in Android settings: with it a page the console opens comes to the
          front at once (Android's exemption from the background-start block); without it a one-tap notification does. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    <!-- Playback capture is filed under RECORD_AUDIO by Android; the recorder never opens the microphone itself. -->
+    <!-- Playback capture is filed under RECORD_AUDIO by Android. The microphone opens only from the overlay menu (overlay-menu@1):
+         call record (speaker plus mic), background video and background audio with "Record my mic too", each in a
+         foreground service with a visible notification. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- Background video (overlay-menu@1 bg-video): keeps recording with the screen off while its service runs. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Mic mute (setMicrophoneMute) and the speakerphone for call record. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <!-- The AXF Console app's floating overlay opens console pages first (console-overlay@1, ConsoleOverlay.kt). -->
     <queries>
         <package android:name="ai.amberx.consoleapp" />
@@ -73,15 +84,52 @@
                 android:value="Keeps the owner's paired link to their own Dev Console open so approvals, notifications and pages they send arrive at once" />
         </service>
         <!-- Audio output recorder (recorder@1): what the phone plays, in 30-minute parts to axHub. -->
+        <!-- Also the overlay menu's background audio (bg-audio): with "Record my mic too" it adds the microphone track. -->
         <service
             android:name=".recorder.RecordService"
             android:exported="false"
-            android:foregroundServiceType="mediaProjection" />
+            android:foregroundServiceType="mediaProjection|microphone" />
         <activity
             android:name=".recorder.RecordStartActivity"
             android:exported="false"
             android:excludeFromRecents="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- Overlay menu (overlay-menu@1): the bubble's drop-down and its link to the console. Every item is reached by an
+             explicit intent, action ai.amberx.phoneconnect.overlay.<ITEM>_<START|STOP|TOGGLE>, addressed by class name;
+             none is exported. Starts with the process so the watch's command registry carries the overlay.* commands. -->
+        <provider
+            android:name="ai.amberx.phoneconnect.connect.OverlayConnectInit"
+            android:authorities="${applicationId}.overlaymenu.init"
+            android:exported="false"
+            android:initOrder="10" />
+        <receiver
+            android:name="ai.amberx.phoneconnect.micmute.MicMuteReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="ai.amberx.phoneconnect.overlay.MIC_MUTE_TOGGLE" />
+                <action android:name="ai.amberx.phoneconnect.overlay.MIC_MUTE_START" />
+                <action android:name="ai.amberx.phoneconnect.overlay.MIC_MUTE_STOP" />
+            </intent-filter>
+        </receiver>
+        <!-- Call record: Brett's voice always; the other side only through the speaker (Android gives apps no call stream). -->
+        <service
+            android:name="ai.amberx.phoneconnect.callrecord.CallRecordService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+        <service
+            android:name="ai.amberx.axf.phoneconnect.bgvideo.BackgroundVideoService"
+            android:exported="false"
+            android:foregroundServiceType="camera|microphone" />
+        <receiver
+            android:name="ai.amberx.axf.phoneconnect.bgaudio.BgAudioReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="ai.amberx.phoneconnect.overlay.BG_AUDIO_TOGGLE" />
+                <action android:name="ai.amberx.phoneconnect.overlay.BG_AUDIO_START" />
+                <action android:name="ai.amberx.phoneconnect.overlay.BG_AUDIO_STOP" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

@@ -1,0 +1,227 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-overlay-drop-down-mic-mute-call-record",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-12-08T16:31:19Z",
+ "build": {
+  "id": "overlay-drop-down-mic-mute-call-record",
+  "title": "Overlay drop-down: mic mute, call record, background video and audio recorders",
+  "profile": "all",
+  "category": "",
+  "priority": "P2",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "I need a microphone mute button and a call recorder button on my overlay. When I press the overlay, it drops down with a mute button and a call record button and some other options, like a background video recorder and a background audio recorder that will record with the screen off.",
+  "verbatim": true,
+  "at": "2026-12-05T00:00:00Z",
+  "source": "",
+  "by": "overlay-drop-down-mic-mute-call-record--s11",
+  "addenda": []
+ },
+ "brief": "# Overlay drop-down: mic mute, call record, background video and audio recorders: step s8\n\nBuild overlay-drop-down-mic-mute-call-record (Pipeline 2.0), step s8 of 11. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/overlay-drop-down-mic-mute-call-record--s8 (already cut from main) · branch claude/overlay-drop-down-mic-mute-call-record--s8.\n\n## Your step\nConsole screen: Overlay menu view in the phone-connect plugin's web side, new files apps/console-web/plugins/phone-connect/web/OverlayMenuView.tsx and overlay-menu.css (axp-phone-connect naming, layout only). Shows the four items (mic mute, call record, background video, background audio) with live state from GET /api/plugins/phone-connect/overlay-menu, a start/stop or mute/unmute button each (POST …/command), last file and since, phone online state, and the plain call-record note from GET …/capabilities. Framework controls only (Button, Switch, Container, Chip, DataGrid if a list), tokens only, no var() fallbacks; the action row is role=\"toolbar\" with aria-label; every button and row registers a console-control target (data-axf-target, e.g. view:phone-connect/overlay-menu, button:overlay.mic.toggle). Register the view in the plugin's web entry (touch that one entry file only to add it). Build at least 3 look options as assets under apps/console-web/plugins/phone-connect/assets/ and write the choices file apps/console-web/plugins/phone-connect/assets/overlay-menu.choices.json for the UI Review submission (desktop + phone shots; headless group name '<build id> - <Mon D h:mm AM/PM>'), then submit with review.mjs submit --choices. Commit.\n\nFiles: apps/console-web/plugins/phone-connect/web/OverlayMenuView.tsx, apps/console-web/plugins/phone-connect/web/overlay-menu.css, apps/console-web/plugins/phone-connect/web/index.tsx, apps/console-web/plugins/phone-connect/assets/. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nPressing the phone overlay drops down a menu with:\n\n1. Mic mute button: mutes Brett's microphone only (see the item \"Mute button on the console overlay\"; build them as one).\n2. Call record button: records a phone call.\n3. Background video recorder: keeps recording with the screen off.\n4. Background audio recorder: keeps recording with the screen off, and records the microphone and the media (what the phone is playing) together.\n5. Room for other options later.\n\nBrett, voice, Dec 5 2026 7:07 PM ET: \"I need a microphone mute button and a call recorder button on my overlay. When I press the overlay, it drops down with a mute button and a call record button and some other options, like a background video recorder and a background audio recorder that will record with the screen off.\" \"I wanted to record the mic and the media.\" He tried the Samsung screen recorder with the mic on (S26 Ultra) and it did not record a phone call.\n\nTo settle in the design step, before code:\n- Call audio: Android does not hand the other side of a phone call to ordinary apps, and the screen recorder leaves call audio out. Work out what is really possible on the S26 Ultra (Samsung's own in-call recorder, opening it from the button, speaker plus mic capture, or an accessibility route) and tell Brett plainly what the button can and cannot record before building it.\n- Screen-off recording needs a foreground service with a visible notification; camera and mic stay available only while it runs.\n- Mic plus media together: the existing Audio Output Recorder already has the opt-in \"Record my mic too\" two-track mode; reuse it, do not build a second recorder.\n\nPhone app (AmberX Android) plus its settings in Phone Connect. Include the API and the console screen. Drivable by voice. No docs steps.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+ "models": [
+  "Fable",
+  "Opus"
+ ],
+ "accounts": [
+  "hulu0241"
+ ],
+ "runs": [
+  {
+   "session": "axf-overlay-drop-down-mic-mute-call-record--s8--paulie",
+   "account": "hulu0241",
+   "model": "Fable",
+   "startedAt": "2026-12-06T11:15:58.685Z",
+   "endedAt": "2026-12-06T11:26:24.792Z",
+   "exit": 0,
+   "costUsd": 7.2042
+  }
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "Contract overlay-menu@1 (design step, settles the open points before code). Write framework/spec/OVERLAY-MENU.md, framework/schemas/overlay-menu.json, framework/core/overlay-menu.mjs and framework/spec/check-overlay-menu.mjs with a fixture in framework/spec/fixtures/overlay-menu.json. Fix exactly these names so the parallel steps agree: an open item registry (room for later options) with ids mic-mute, call-record, bg-video, bg-audio; per-item state off|starting|on|error|unavailable plus since, file and reason; commands overlay.menu.open, overlay.mic.mute|unmute|toggle, overlay.call-record.start|stop, overlay.bg-video.start|stop, overlay.bg-audio.start|stop; settings keys phoneConnect.overlayMenu.items (order + shown), .callRecord.mode (speaker-mic | open-samsung-recorder), .bgVideo.camera (back|front), .bgVideo.quality, .bgAudio.micToo (default on); Android intent actions ai.amberx.phoneconnect.overlay.<ITEM>_<START|STOP|TOGGLE>. Record plainly in the spec what call-record can and cannot do on the S26 Ultra: Android gives ordinary apps neither side of the call stream and screen/media capture leaves call audio out, so the button offers (a) speaker plus mic capture, which gets Brett's voice and the other side only while on speakerphone, or (b) opening Samsung's own in-call recorder where the firmware has it; no accessibility route promised. Also record: screen-off recording requires a foreground service with a visible notification (camera/microphone types), and bg-audio reuses the existing Audio Output Recorder's 'Record my mic too' two-track mode, never a second recorder. Android twin of the validator is a deferred gap line for PORTING.md noted in the spec file only (do not edit PORTING.md). Commit.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-06T11:14:37.120Z",
+   "doneAt": "2026-12-06T11:15:17.902Z",
+   "actualMin": 1,
+   "done": true
+  },
+  {
+   "id": "s2",
+   "text": "- Phone app, overlay drop-down. In apps/phone-connect (app code only, never framework/android) find the existing overlay bubble/service and make a press drop down a menu drawn from an open item list (ids mic-mute, call-record, bg-video, bg-audio, order and shown flags from prefs key phoneConnect.overlayMenu.items, unknown ids ignored so later options slot in). Each row shows icon, label, live state (off|starting|on|error|unavailable) and fires an explicit in-app intent with action ai.amberx.phoneconnect.overlay.<ITEM>_TOGGLE (MIC_MUTE, CALL_RECORD, BG_VIDEO, BG_AUDIO) addressed by class-name str\n- Phone app, console link for the overlay menu. New package apps/phone-connect/.../overlaymenu/sync/: OverlayCommandReceiver + OverlayStateReporter. Using the app's existing Phone Connect channel to the console (the paired feed the app already polls or listens on; explore it, add no new transport), (1) take commands overlay.menu.open, overlay.mic.mute|unmute|toggle, overlay.call-record.start|stop, overlay.bg-video.start|stop, overlay.bg-audio.start|stop and turn each into the matching in-app intent ai.amberx.phoneconnect.overlay.<ITEM>_<START|STOP|TOGGLE>; (2) listen for local broadcast ai.amber",
+   "model": "Opus",
+   "estimate": "30 min",
+   "estimateMin": 30,
+   "startedAt": "2026-12-06T11:16:15.225Z",
+   "doneAt": "2026-12-06T11:17:57.573Z",
+   "actualMin": 2,
+   "done": true
+  },
+  {
+   "id": "s3",
+   "text": "Phone app, mic mute (this also delivers the plan item 'Mute button on the console overlay': one build, one button). New package apps/phone-connect/.../micmute/: MicMuteController (mutes Brett's microphone only: the uplink/capture mic via AudioManager.isMicrophoneMute / setMicrophoneMute and the app's own capture sessions; never touches media or call playback volume; restores on unmute and survives the screen turning off) and MicMuteReceiver handling ai.amberx.phoneconnect.overlay.MIC_MUTE_TOGGLE | _START (mute) | _STOP (unmute). After every change send local broadcast ai.amberx.phoneconnect.overlay.STATE with item=mic-mute, state on|off|error, reason. Report 'unavailable' with a plain reason when the device refuses. Add a small unit test for the controller's state logic under the app's test folder (micmute only). Do not edit AndroidManifest.xml or the overlay files. Commit.",
+   "model": "Opus",
+   "estimate": "12 min",
+   "estimateMin": 12,
+   "startedAt": "2026-12-06T11:15:58.685Z",
+   "doneAt": "2026-12-06T11:11:47.154Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s4",
+   "text": "Phone app, call record button. New package apps/phone-connect/.../callrecord/: CallRecordService (foreground service, type microphone, visible notification with Stop) handling ai.amberx.phoneconnect.overlay.CALL_RECORD_TOGGLE|_START|_STOP. Two modes from pref phoneConnect.callRecord.mode: 'speaker-mic' = turn speakerphone on if a call is active and record the mic (MediaRecorder, VOICE_RECOGNITION then MIC source fallback) to an m4a named 'Call - <yyyy-MM-dd HH-mm>' in the app's recordings folder, uploaded through the app's existing upload path if one exists; 'open-samsung-recorder' = try to bring up Samsung's in-call screen/recorder (in-call UI intent; if not resolvable report unavailable). Be plain in the strings and the state reason about what it records: Brett's voice always, the other side only through the speaker; the true call stream is not available to apps on Android. No accessibility service. Broadcast ai.amberx.phoneconnect.overlay.STATE (item=call-record, state, reason, file). Strings in a new res file values/strings_callrecord.xml. Do not edit AndroidManifest.xml. Commit.",
+   "model": "Opus",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-06T11:17:57.573Z",
+   "doneAt": "2026-12-06T11:19:21.467Z",
+   "actualMin": 1,
+   "done": true
+  },
+  {
+   "id": "s5",
+   "text": "Phone app, background video recorder. New package apps/phone-connect/.../bgvideo/: BackgroundVideoService, a foreground service (types camera|microphone) with a visible ongoing notification (elapsed time, Stop action) that keeps recording with the screen off using CameraX VideoCapture (or Camera2 + MediaRecorder if CameraX is not in the app; add the dependency in a new file-scoped way only if the app's build file must change, and then touch only apps/phone-connect/app/build.gradle.kts). Handles ai.amberx.phoneconnect.overlay.BG_VIDEO_TOGGLE|_START|_STOP; camera (back|front) and quality from prefs phoneConnect.bgVideo.camera / .quality; partial wake lock while recording; files 'Video - <yyyy-MM-dd HH-mm> - partN.mp4' in 30-minute parts in the app's recordings folder; must be started while the app/overlay is in the foreground (Android rule) and says so in the error reason when refused. Broadcast ai.amberx.phoneconnect.overlay.STATE (item=bg-video, state, reason, file). Strings in values/strings_bgvideo.xml. Do not edit AndroidManifest.xml. Commit.",
+   "model": "Opus",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-06T11:11:47.154Z",
+   "doneAt": "2026-12-06T11:14:37.120Z",
+   "actualMin": 3,
+   "done": true
+  },
+  {
+   "id": "s6",
+   "text": "Phone app, background audio recorder: reuse, do not rebuild. Find the existing Audio Output Recorder (media playback capture, 30-minute parts, opt-in 'Record my mic too' two-track mode) in apps/phone-connect (or wherever the phone app keeps it) and add a thin entry point in a new package .../bgaudio/: BgAudioReceiver handling ai.amberx.phoneconnect.overlay.BG_AUDIO_TOGGLE|_START|_STOP that starts/stops that same recorder with the two-track mic+media mode on when pref phoneConnect.bgAudio.micToo is true (default true), session name 'Background audio - <yyyy-MM-dd HH-mm>'. Make sure the recorder's foreground service keeps running with the screen off (microphone + mediaProjection types, visible notification) and fix only what stops it inside the recorder's own files. The MediaProjection consent still has to be given on the phone; when it is missing report state 'error' with that reason. Broadcast ai.amberx.phoneconnect.overlay.STATE (item=bg-audio, state, reason, file). Do not edit AndroidManifest.xml. Commit.",
+   "model": "Opus",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-06T11:15:17.902Z",
+   "doneAt": "2026-12-06T11:16:15.225Z",
+   "actualMin": 1,
+   "done": true
+  },
+  {
+   "id": "s7",
+   "text": "Console API for the overlay menu, in the phone-connect plugin's server: new module apps/console-web/plugins/phone-connect/server/overlay_menu.py mounted from the plugin's server entry (touch that entry file only to include the router). Routes under /api/plugins/phone-connect/overlay-menu: GET (items with live state), GET/PUT settings (item order + shown, callRecord.mode speaker-mic|open-samsung-recorder, bgVideo.camera, bgVideo.quality, bgAudio.micToo), POST state (from the phone, paired-phone auth), POST command {command} for overlay.menu.open, overlay.mic.mute|unmute|toggle, overlay.call-record.start|stop, overlay.bg-video.start|stop, overlay.bg-audio.start|stop (queued on the existing phone-connect channel to the paired phone; clear 'phone offline' error), GET capabilities (the plain call-record statement: records Brett's voice, the other side only on speaker). State and settings are rows in axf-data through server/data_store.py (data-store@1, no JSON files): add the table(s) in services/axf-data/tables.py and the path in framework/schemas/data-store-paths.json under the plugin's namespace. Keep route declarations static so plugin-commands can read them. Commit.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-06T11:21:12.159Z",
+   "doneAt": "2026-12-06T11:23:44.306Z",
+   "actualMin": 3,
+   "done": true
+  },
+  {
+   "id": "s8",
+   "text": "Console screen: Overlay menu view in the phone-connect plugin's web side, new files apps/console-web/plugins/phone-connect/web/OverlayMenuView.tsx and overlay-menu.css (axp-phone-connect naming, layout only). Shows the four items (mic mute, call record, background video, background audio) with live state from GET /api/plugins/phone-connect/overlay-menu, a start/stop or mute/unmute button each (POST …/command), last file and since, phone online state, and the plain call-record note from GET …/capabilities. Framework controls only (Button, Switch, Container, Chip, DataGrid if a list), tokens only, no var() fallbacks; the action row is role=\"toolbar\" with aria-label; every button and row registers a console-control target (data-axf-target, e.g. view:phone-connect/overlay-menu, button:overlay.mic.toggle). Register the view in the plugin's web entry (touch that one entry file only to add it). Build at least 3 look options as assets under apps/console-web/plugins/phone-connect/assets/ and write the choices file apps/console-web/plugins/phone-connect/assets/overlay-menu.choices.json for the UI Review submission (desktop + phone shots; headless group name '<build id> - <Mon D h:mm AM/PM>'), then submit with review.mjs submit --choices. Commit.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-06T11:24:26.837Z",
+   "doneAt": "2026-12-06T11:26:03.651Z",
+   "actualMin": 2,
+   "done": true
+  },
+  {
+   "id": "s9",
+   "text": "Phone Connect settings for the overlay menu: in the plugin's existing settings sub-tab (Settings → Plugins → Phone Connect; edit only the settings tab file, e.g. apps/console-web/plugins/phone-connect/web/SettingsTab.tsx, plus a new OverlayMenuSettings.tsx beside it) add a section 'Overlay menu': which items show and their order (list is open, unknown ids kept), call record mode (speaker plus mic / open Samsung's recorder) with the plain line on what it can and cannot record, background video camera and quality, background audio 'Record my mic too' (default on). Reads and saves through GET/PUT /api/plugins/phone-connect/overlay-menu/settings. Framework controls and tokens only; each setting carries a level (Simple/Basic/Developer/Administrator) for the level toolbar and a console-control address (setting:phoneConnect.overlayMenu.*, setting:phoneConnect.callRecord.mode, …). Commit.",
+   "model": "Fable",
+   "estimate": "12 min",
+   "estimateMin": 12,
+   "startedAt": "2026-12-06T11:21:05.293Z",
+   "doneAt": "2026-12-06T11:21:12.159Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s10",
+   "text": "Voice, MCP and CLI parity for the overlay menu. In apps/console-web/plugins/phone-connect/plugin.json (this step alone edits it) declare the commands with descriptions and voice phrases: overlay.menu.open, overlay.mic.mute, overlay.mic.unmute, overlay.mic.toggle, overlay.call-record.start|stop, overlay.bg-video.start|stop, overlay.bg-audio.start|stop, overlay.menu.status, each mapped to POST/GET /api/plugins/phone-connect/overlay-menu/command|'' so plugin-commands exposes them as console actions, MCP tools (phone-connect_overlay_*) and AmberX voice ('mute my mic', 'record this call', 'start the background video recorder', 'record audio in the background'). Add a small CLI apps/console-web/plugins/phone-connect/overlay-menu.mjs (status | mute | unmute | call-record start|stop | bg-video start|stop | bg-audio start|stop; header comment describes it) calling the same routes with the console token from the environment. If the recorders raise a notification (recording started/stopped/failed) declare its types in the plugin's notify.json. Keep lifecycle rules: nothing outside the plugin folder. Commit.",
+   "model": "Fable",
+   "estimate": "12 min",
+   "estimateMin": 12,
+   "startedAt": "2026-12-06T11:19:21.467Z",
+   "doneAt": "2026-12-06T11:21:05.293Z",
+   "actualMin": 2,
+   "done": true
+  },
+  {
+   "id": "s11",
+   "text": "Tests and report. Add apps/console-web/plugins/phone-connect/test_overlay_menu.py (routes: items, settings round trip with unknown item ids kept, state post, each command queued, phone-offline error, capabilities text present) and apps/console-web/plugins/phone-connect/overlay-menu.test.mjs (CLI argument mapping against a mocked server; command names match framework/core/overlay-menu.mjs when present, else the names listed in this build: overlay.menu.open, overlay.mic.mute|unmute|toggle, overlay.call-record.start|stop, overlay.bg-video.start|stop, overlay.bg-audio.start|stop). Write _claude/builds/reports/overlay-drop-down-mic-mute-call-record.md: what was built per item, that the plan item 'Mute button on the console overlay' was built here as the same button, the plain statement to Brett on call recording (apps cannot get the call stream on the S26 Ultra; the button records his voice plus the other side on speaker, or opens Samsung's recorder where present), screen-off recording via foreground service + notification, background audio reusing the Audio Output Recorder two-track mode, what CI must compile for Android (no local Gradle), the Kotlin validator twin as a deferred PORTING gap, checks to run (check-overlay-menu.mjs, check-theme.mjs, check-controls.mjs, check-toolbars.mjs, check-console-control.mjs, check-json-data-writes.mjs, plugin-lifecycle check phone-connect) and known gaps. Commit.",
+   "model": "Opus",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-06T11:23:44.306Z",
+   "doneAt": "2026-12-06T11:24:26.837Z",
+   "actualMin": 1,
+   "done": true
+  }
+ ],
+ "branch": "claude/overlay-drop-down-mic-mute-call-record--s8",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 1120,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/1120"
+ },
+ "landedCommit": "a45867ed892d4ee93a08deeabfa08c6a8c2948c8",
+ "commits": [
+  "95ed7f6341a157849a531fbf4c7a83f8fe3a11de"
+ ],
+ "mergedAt": "2026-12-08T16:21:06Z",
+ "landedAt": "2026-12-06T11:45:13Z",
+ "files": [
+  "apps/console-web/plugins/phone-connect/assets/container/overlay-menu-cards.json",
+  "apps/console-web/plugins/phone-connect/assets/container/overlay-menu-remote.json",
+  "apps/console-web/plugins/phone-connect/assets/container/overlay-menu-rows.json",
+  "apps/console-web/plugins/phone-connect/assets/overlay-menu.choices.json",
+  "apps/console-web/plugins/phone-connect/assets/toolbar/phone-connect-overlay-menu.json",
+  "apps/console-web/plugins/phone-connect/web/OverlayMenuView.tsx",
+  "apps/console-web/plugins/phone-connect/web/index.tsx",
+  "apps/console-web/plugins/phone-connect/web/overlay-menu.css"
+ ],
+ "areas": [
+  {
+   "kind": "plugin",
+   "id": "phone-connect",
+   "files": [
+    "apps/console-web/plugins/phone-connect/assets/container/overlay-menu-cards.json",
+    "apps/console-web/plugins/phone-connect/assets/container/overlay-menu-remote.json",
+    "apps/console-web/plugins/phone-connect/assets/container/overlay-menu-rows.json",
+    "apps/console-web/plugins/phone-connect/assets/overlay-menu.choices.json",
+    "apps/console-web/plugins/phone-connect/assets/toolbar/phone-connect-overlay-menu.json",
+    "apps/console-web/plugins/phone-connect/web/OverlayMenuView.tsx",
+    "apps/console-web/plugins/phone-connect/web/index.tsx",
+    "apps/console-web/plugins/phone-connect/web/overlay-menu.css"
+   ]
+  }
+ ],
+ "tests": [],
+ "uiReview": [
+  {
+   "id": "r-20261206-14d8db7d",
+   "name": "Phone Connect: Overlay menu screen",
+   "status": "waiting",
+   "group": "g-20261206-c674fede",
+   "url": "/review/r-20261206-14d8db7d"
+  }
+ ],
+ "cost": {
+  "usd": 7.2042,
+  "estimated": false,
+  "tokens": {
+   "input": 88,
+   "output": 1148,
+   "cacheRead": 3063787,
+   "cacheWrite": 112387
+  }
+ },
+ "report": "",
+ "open": []
+}

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Call record button (overlay menu item call-record). Plain about what it can and cannot record. -->
+<resources>
+    <string name="callrecord_label">Call record</string>
+    <string name="callrecord_channel">Call recording</string>
+    <string name="callrecord_note_title">Recording the call</string>
+    <string name="callrecord_note_text">Your voice is recorded. The other side is only heard through the speaker.</string>
+    <string name="callrecord_note_stop">Stop</string>
+
+    <!-- What the button can and cannot do (also used as the state reason). -->
+    <string name="callrecord_limits">Android does not give apps the call audio. This records the microphone: your voice always, the other side only through the speaker.</string>
+    <string name="callrecord_reason_on_call">Recording the mic with the speaker on: your voice, and the other side through the speaker.</string>
+    <string name="callrecord_reason_on_no_call">No call is active. Recording the mic only.</string>
+    <string name="callrecord_reason_speaker_refused">Recording the mic. The speaker did not turn on, so the other side may not be heard. Turn the speaker on in the call.</string>
+    <string name="callrecord_reason_silent">The mic is giving silence during the call. Android blocks the mic for apps during some calls. Use Samsung\'s record button on the call screen instead.</string>
+    <string name="callrecord_reason_saved_upload">Saved %1$s. It uploads to axHub when the phone is signed in.</string>
+    <string name="callrecord_reason_stopped">Stopped.</string>
+    <string name="callrecord_reason_empty">Stopped. Nothing was recorded.</string>
+    <string name="callrecord_reason_no_mic_permission">The microphone permission is off for Phone Connect. Turn it on in the app\'s settings.</string>
+    <string name="callrecord_reason_mic_busy">Android would not hand over the microphone (another app or the call may hold it).</string>
+    <string name="callrecord_reason_background">Android only lets the mic start while the app or the overlay is on screen. Press it from the overlay.</string>
+
+    <!-- open-samsung-recorder mode -->
+    <string name="callrecord_reason_samsung_opened">Opened the call screen. Press Record there: Samsung\'s recorder gets both sides of the call.</string>
+    <string name="callrecord_reason_samsung_no_call">No call is active. Samsung\'s record button is on the call screen during a call.</string>
+    <string name="callrecord_reason_samsung_unavailable">Could not open Samsung\'s call screen on this phone. Use the record button on the call screen, or switch the mode to speaker and mic.</string>
+</resources>

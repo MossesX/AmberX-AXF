@@ -60,7 +60,7 @@
  */
 
 import { fixNeedsLook, lastFixPr, normFixFor, normFixPrs } from '../../framework/core/fix-pr.mjs';
-import { isAside } from '../../framework/core/pipeline-status.mjs';
+import { besideLine, holdsPlace, isAside } from '../../framework/core/pipeline-status.mjs';
 
 export const SCHEMA = 'lander@1';
 
@@ -268,7 +268,8 @@ export const isHeld = (b) => b?.status === 'failed' && b.failure?.retry === 'hol
  * The one build the lander works on. Emergency builds go first (oldest tag first), ahead of a build already landing:
  * that one waits where it is and, once the emergency build is on main, pulls main and runs CI again before its own
  * merge. Then the build already in a landing phase (the one that holds the active place ahead of a failed build that
- * stepped aside from it), else the oldest at build-complete. A build that stopped for Brett
+ * stepped aside from it), then a finished build that holds the place and waits at build-complete (ahead of the builds
+ * that stepped aside: they cannot retry while it holds the place), else the oldest at build-complete. A build that stopped for Brett
  * goes to the back: it never holds the line. A build whose CI was red waits for its fix PR behind the ones that can
  * land, and its fix build goes ahead of every build that has not started landing (fix-pr@1). Returns { build, others } (others = the rest of the line, in order: the
  * runner reports them and never works on two at once).
@@ -302,7 +303,14 @@ export function lineOf(builds) {
   // the place: picked first, it is refused on every tick and the build that holds the place is never worked on.
   const inPlace = others.filter((b) => started(b) && !isAside(b));
   const steppedAside = others.filter((b) => started(b) && isAside(b));
-  return [...urgent, ...inPlace, ...steppedAside, ...fixes, ...others.filter((b) => !started(b)), ...waiting, ...held.sort((x, y) => age(x).localeCompare(age(y)))];
+  // The build that holds the place may not have started landing yet: it finished building and waits at build-complete
+  // (Dec 8 2026: two hand-merged builds that had stepped aside were picked first and refused on every tick, and the
+  // finished build that held the place was never landed). Such a holder goes ahead of the stepped-aside builds too.
+  const notStarted = others.filter((b) => !started(b));
+  const holds = (b) => holdsPlace(b) && !besideLine(b); // a hand build runs beside the line: it never holds the place
+  const holding = (xs) => xs.filter(holds);
+  const free = (xs) => xs.filter((b) => !holds(b));
+  return [...urgent, ...inPlace, ...holding(fixes), ...holding(notStarted), ...steppedAside, ...free(fixes), ...free(notStarted), ...waiting, ...held.sort((x, y) => age(x).localeCompare(age(y)))];
 }
 
 // ------------------------------------------------------------------ the merge line in the store, the landing state

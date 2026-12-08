@@ -62,6 +62,24 @@ test('a failed build that stepped aside never goes ahead of the build that holds
   assert.equal(L.pickBuild([stale, builds[2]]).build.id, 'failed-again', 'an aside mark older than the failure does not count: that build holds the place');
 });
 
+test('a finished build that holds the active place lands before the builds that stepped aside', () => {
+  // Dec 8 2026: B-0046 and B-0047 failed, stepped aside and were merged by hand. B-0095 took the place, finished
+  // building and waited at build-complete. The lander picked the stepped-aside B-0047 first on every tick, the store
+  // refused its move into the place B-0095 held, and B-0095 was never landed: nothing moved for over an hour.
+  const P2 = 'pipeline-2';
+  const aside = (id, at) => ({ id, flow: P2, status: 'failed', failedFrom: 'running-ci', statusAt: at, failure: { status: 'running-ci' }, aside: { at, by: 'watchdog', why: 'failed while active' }, completedAt: at });
+  const holder = { id: 'holder', flow: P2, status: 'build-complete', statusAt: '2026-12-08T16:41:00Z', completedAt: '2026-12-08T16:41:00Z' };
+  const builds = [aside('merged-by-hand', '2026-12-08T15:10:00Z'), aside('older-aside', '2026-12-08T14:00:00Z'), holder];
+  assert.deepEqual(L.lineOf(builds).map((b) => b.id), ['holder', 'older-aside', 'merged-by-hand']);
+  assert.equal(L.pickBuild(builds).build.id, 'holder', 'the build that holds the place is the one worked on');
+  // a hand build runs beside the line and never holds the place: it does not jump ahead
+  const hand = { ...holder, id: 'by-hand', hand: { at: '2026-12-08T16:00:00Z', by: 'brett' } };
+  assert.equal(L.pickBuild([builds[0], hand]).build.id, 'merged-by-hand', 'a hand build at build-complete is not a holder');
+  // a build on hold gave the place up: it is not a holder either
+  const held = { ...holder, id: 'on-hold', pipeline: { heldAt: '2026-12-08T16:50:00Z', heldBy: 'brett', heldWhy: 'stop' } };
+  assert.notEqual(L.pickBuild([builds[0], held]).build?.id, 'on-hold', 'a held build never goes first');
+});
+
 test('the merge line: emergency builds first (oldest tag first), ahead of a build already landing', () => {
   const tag = (at) => ({ at, by: 'Brett' });
   const builds = [

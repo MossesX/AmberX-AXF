@@ -40,6 +40,36 @@
       "description": "A command sent to the phone (open a page, notification, recorder, voice) failed or timed out.",
       "match": { "source": "phone-connect", "keyPrefix": "phone-connect:failed:" },
       "priority": "default"
+    },
+    {
+      "id": "phone-connect.overlay-recording-started",
+      "label": "Phone recording started",
+      "group": "phone",
+      "app": "console",
+      "source": "Phone Connect",
+      "description": "A recorder on the phone overlay menu (call record, background video or background audio) started recording. It runs behind a visible notification on the phone and keeps going with the screen off.",
+      "match": { "source": "phone-connect", "keyPrefix": "phone-connect:overlay:started:" },
+      "priority": "default"
+    },
+    {
+      "id": "phone-connect.overlay-recording-stopped",
+      "label": "Phone recording stopped",
+      "group": "phone",
+      "app": "console",
+      "source": "Phone Connect",
+      "description": "A recorder on the phone overlay menu stopped; the notification names the file it kept.",
+      "match": { "source": "phone-connect", "keyPrefix": "phone-connect:overlay:stopped:" },
+      "priority": "default"
+    },
+    {
+      "id": "phone-connect.overlay-recording-failed",
+      "label": "Phone recording failed",
+      "group": "phone",
+      "app": "console",
+      "source": "Phone Connect",
+      "description": "A recorder on the phone overlay menu could not start or stopped early, with the reason (no permission, needs a tap on the phone, capture prompt not answered, no call, microphone or camera busy, storage full, Android stopped the service).",
+      "match": { "source": "phone-connect", "keyPrefix": "phone-connect:overlay:failed:" },
+      "priority": "default"
     }
   ]
 }

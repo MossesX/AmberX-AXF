@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Background video recorder (bgvideo/BackgroundVideoService.kt). -->
+<resources>
+    <string name="bgvideo_channel">Background video recorder</string>
+    <string name="bgvideo_title">Recording video</string>
+    <string name="bgvideo_text_back">Back camera · part %1$d · keeps recording with the screen off</string>
+    <string name="bgvideo_text_front">Front camera · part %1$d · keeps recording with the screen off</string>
+    <string name="bgvideo_stop">Stop</string>
+    <string name="bgvideo_refused_foreground">Android only lets the background video recorder start while Phone Connect or its overlay is on screen. Open it (or tap the overlay) and press Start again.</string>
+    <string name="bgvideo_refused_camera">The camera permission is off for Phone Connect. Allow Camera in Android settings, then press Start again.</string>
+    <string name="bgvideo_no_camera">This phone has no %1$s camera Phone Connect can open.</string>
+    <string name="bgvideo_camera_busy">The camera is in use by another app or was taken away by Android. Recording stopped.</string>
+    <string name="bgvideo_failed">The video recorder stopped: %1$s</string>
+    <string name="bgvideo_no_mic">Recording without sound: the microphone permission is off for Phone Connect.</string>
+</resources>
