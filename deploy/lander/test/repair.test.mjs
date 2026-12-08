@@ -7,7 +7,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, utimesSync, writeFileSy
 import { join } from 'node:path';
 import { sh, repo, github, check, build, clock, onMain, statuses, base, one, byId, holds, pushMain } from './helpers.mjs';
 
-const { tick, status, takeLock, readRulesAnswer } = await import('../run.mjs');
+const { tick, status, takeLock, readRulesAnswer, FIX_STOPPED } = await import('../run.mjs');
 const G = await import('../git.mjs');
 const { memoryStore } = await import('../store.mjs');
 const L = await import('../lander-core.mjs');
@@ -187,50 +187,47 @@ test('L2-01: CI that never finishes on a hand merge is not waited for for ever',
 
 // ------------------------------------------------------------------ L2-02: the ladder has a top
 
-test('L2-02: failing rules → fix → timeout → fix with the log → timeout → stopped for Brett; no third fix session, ever', async () => {
+test('L2-02: failing rules → one fix session → timeout → stopped for Brett, the line held; no second fix session, ever', async () => {
   const r = repo({ 'claude/b-s1': { 'a.txt': 'a\n' } });
   const gh = github(r); const now = clock(); const store = memoryStore([build([['s1', 'claude/b-s1']])], { now });
-  const fixes = []; const said = [];
+  const fixes = []; const said = []; const pings = [];
   const opts = base(r, gh, store, now, {
     buildRules: () => ({ ok: false, failing: ['home-card'], fixed: [], detail: 'home-card: the build has no home card' }),
     fixSession: (job) => { fixes.push(job); return { exit: 0, session: `fixer-${job.n}` }; },
-    say: (ev, text) => said.push(text),
+    say: (ev, text) => said.push(text), ping: async (a) => { pings.push(a); return { sent: true }; },
   });
   await tick(opts);
   assert.equal(store.list[0].failure.kind, 'rules'); assert.equal(store.list[0].failure.retry, 'fix');
   now.add(3); await tick(opts);
-  assert.equal(fixes.length, 1);
+  assert.equal(fixes.length, 1); assert.equal(fixes[0].of, 1, 'the brief says it is the one fix session');
+  assert.equal(fixes[0].log, 'home-card: the build has no home card', 'the fix has the failing log attached');
   now.add(30); let out = await tick(opts);
   assert.match(out.waiting, /fix session 1 \(fixer-1\) works on lander\/b/); assert.equal(fixes.length, 1, 'one session at a time');
-  now.add(31); await tick(opts); // 61 minutes, nothing pushed
+  now.add(31); out = await tick(opts); // 61 minutes, nothing pushed: the one try is used
   let b = store.list[0];
-  assert.equal(b.failure.kind, 'fix-timeout'); assert.equal(b.failure.retry, 'fix'); assert.equal(b.landing.attempt, 2);
+  assert.equal(b.status, 'failed'); assert.equal(b.failure.kind, 'fix-timeout'); assert.equal(b.failure.retry, 'hold'); assert.equal(b.failure.needsBrett, true); assert.equal(b.landing.attempt, 2);
   assert.deepEqual(b.failure.of.failing, ['home-card'], 'what was being fixed is kept');
-  now.add(L.backoffMinutes(2) + 1); await tick(opts);
-  assert.equal(fixes.length, 2); assert.equal(fixes[1].n, 2);
-  assert.equal(fixes[1].log, 'home-card: the build has no home card', 'the second fix has the failing log attached');
-  assert.equal(fixes[1].f.kind, 'fix-timeout');
-  now.add(61); await tick(opts);
-  b = store.list[0];
-  assert.equal(b.status, 'failed'); assert.equal(b.failure.retry, 'hold'); assert.equal(b.failure.needsBrett, true);
-  assert.match(b.failure.stopped, /2 fix sessions did not get it through/);
-  assert.ok(said.some((t) => /stopped after attempt 3/.test(t) && /Needs Brett/.test(t)), 'the stop is posted');
+  assert.equal(b.failure.stopped, `${FIX_STOPPED}: 1 fix session did not get it through`);
+  assert.equal(out.fixStop.build, 'b');
+  assert.ok(said.some((t) => /^b: stopped, the fix failed \(one try\)\./.test(t) && /The line is held/.test(t)), 'the stop is posted');
+  assert.equal(pings.length, 1, 'and the phone is told, once'); assert.match(pings[0].body, /its fix session did not get it through/);
   for (let i = 0; i < 6; i++) { now.add(120); out = await tick(opts); }
-  assert.equal(fixes.length, 2, 'the same failed fix does not repeat for ever');
-  assert.equal(store.list[0].landing.attempt, 3);
-  assert.match(out.waiting, /stopped, needs Brett/); assert.match(out.waiting, /run\.mjs retry b/);
+  assert.equal(fixes.length, 1, 'no second fix session, however long it waits');
+  assert.equal(store.list[0].landing.attempt, 2); assert.equal(pings.length, 1);
+  assert.match(out.waiting, /the line is held: b stopped/); assert.match(out.waiting, /run\.mjs retry b/);
   // the systems check item: the exact failing check
   const st = await status(r.s, { store });
   assert.equal(st.escalations.length, 1);
   assert.equal(st.escalations[0].build, 'b'); assert.equal(st.escalations[0].pr, 1); assert.match(st.escalations[0].log, /Failing: home-card/);
   assert.deepEqual(st.failing, [], 'a stopped build is an escalation, not "retrying by itself"');
-  // Brett re-sends it: a new landing run, a new fix session
+  // Brett re-sends it: a new landing run, with its own one fix session
   store.write('b', L.releaseHold(store.list[0], { at: now(), by: 'Brett' }));
   assert.equal(store.list[0].status, 'running-ci'); assert.equal(store.list[0].landing.attempt, 0); assert.equal(store.list[0].statusLog.at(-1).reset, true);
-  now.add(1); await tick(opts); // the rules are read again: still failing, attempt 1 of the new run
+  now.add(1); out = await tick(opts); // the rules are read again: still failing, attempt 1 of the new run
+  assert.equal(out.lineHeld, undefined, 're-sent: the line is free');
   assert.equal(store.list[0].landing.attempt, 1); assert.equal(store.list[0].failure.retry, 'fix');
   now.add(3); await tick(opts);
-  assert.equal(fixes.length, 3); assert.equal(fixes[2].n, 1);
+  assert.equal(fixes.length, 2); assert.equal(fixes[1].n, 1);
 });
 
 test('L2-02: a fix session that does not start is retried on the next tick, and the status line says so', async () => {
