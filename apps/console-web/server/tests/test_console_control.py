@@ -221,6 +221,57 @@ def test_person_only_and_confirm() -> None:
     assert not any(s["verb"] == "press" and "approve" in s.get("address", "") for s in fake.sent), "a deciding press never reaches the console"
 
 
+def test_build_row_actions_skip_profiles() -> None:
+    """archive / unarchive / hold / delete on a build row go straight to the orchestrator command with the id or number
+    as given: no profile pre-check, no profile env, and the command's own error is the answer."""
+    reset()
+    assert cc.build_row_action("view:builds/tab:pipeline/grid:active/row:fix-forward-4ed51f192-1/button:archive") == ("fix-forward-4ed51f192-1", "archive")
+    assert cc.build_row_action("row:B-3522/function:build.unarchive") == ("B-3522", "unarchive")
+    assert cc.build_row_action("row:x/button:hold") == ("x", "hold") and cc.build_row_action("row:x/button:delete") == ("x", "delete")
+    assert cc.build_row_action("row:x/step:s3") is None and cc.build_row_action("button:archive") is None
+    calls: list[tuple[list[str], dict[str, str]]] = []
+
+    def ok_run(cmd: list[str], env: dict[str, str]) -> tuple[int, str, str]:
+        calls.append((cmd, env))
+        return 0, json.dumps({"ok": True, "action": cmd[2], "done": [{"id": "fix-forward-4ed51f192-1", "status": "archived", "tab": "archive"}], "refused": []}), ""
+
+    os.environ["AXF_BUILD_PROFILE"] = "fresh-dec-4"
+    try:
+        r = cc.press_build_row("row:B-3522/button:archive", by="tester", why="ghost", runner=ok_run)
+    finally:
+        del os.environ["AXF_BUILD_PROFILE"]
+    cmd, env = calls[-1]
+    assert cmd[2:5] == ["archive", "B-3522", "--by"] and "--why" in cmd and cmd[-1] == "--json", cmd
+    assert "AXF_BUILD_PROFILE" not in env, "never narrowed to a profile"
+    assert r["ok"] and r["build"] == "fix-forward-4ed51f192-1" and r["status"] == "archived" and r["action"] == "archive", r
+
+    def refuse(cmd: list[str], env: dict[str, str]) -> tuple[int, str, str]:
+        return 2, json.dumps({"ok": False, "error": "x is building: a build with a live session is not archived under it"}), ""
+
+    def missing(cmd: list[str], env: dict[str, str]) -> tuple[int, str, str]:
+        return 2, json.dumps({"ok": False, "error": 'no build "nope"'}), ""
+
+    for runner, code, words in ((refuse, "validation", "live session"), (missing, "not_found", "no build")):
+        try:
+            cc.press_build_row("row:x/button:archive", runner=runner)
+            raise AssertionError("a refusal is an error")
+        except cc.ControlError as e:
+            assert e.code == code and words in e.message, (e.code, e.message)
+    # through the REST path: delete still needs confirm, and a confirmed press runs server-side, never in the console
+    real = cc.run_build_action
+    cc.run_build_action = lambda action, ref, by="", why="", runner=None: real(action, ref, by=by, why=why, runner=ok_run)  # type: ignore[assignment]
+    try:
+        n = len(fake.sent)
+        r = client.post(f"{U}/do", json={"verb": "press", "address": "row:fix-forward-4ed51f192-1/button:delete"})
+        assert r.status_code == 409 and r.json()["code"] == "confirmation_required", r.json()
+        r = client.post(f"{U}/do", json={"verb": "press", "address": "row:fix-forward-4ed51f192-1/button:delete", "confirm": True})
+        assert r.status_code == 200 and r.json()["source"] == "server" and calls[-1][0][2] == "delete", r.json()
+        r = client.post(f"{U}/do", json={"verb": "press", "address": "row:fix-forward-4ed51f192-1/button:archive"})
+        assert r.status_code == 200 and r.json()["action"] == "archive" and len(fake.sent) == n, "never relayed to a console"
+    finally:
+        cc.run_build_action = real  # type: ignore[assignment]
+
+
 def test_rate_limit_and_audit() -> None:
     reset()
     codes = [client.post(f"{U}/do", json={"verb": "press", "address": "button:x"}).status_code for _ in range(api.RATE_MAX_WRITE + 2)]
