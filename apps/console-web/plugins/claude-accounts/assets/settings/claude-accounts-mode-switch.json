@@ -1,0 +1,21 @@
+{
+  "$axf": "asset@1",
+  "type": "settings",
+  "id": "claude-accounts-mode-switch",
+  "name": "Account mode: switch",
+  "version": "0.1.0",
+  "author": "Claude accounts plugin",
+  "description": "A One account switch; the account dropdown shows under it while it is on. The smallest, and the default in the build.",
+  "tags": [
+    "claude-accounts",
+    "account-mode",
+    "ui-choices:claude-accounts-mode",
+    "ui-choice",
+    "choice-set:claude-accounts-mode",
+    "choice-option:switch"
+  ],
+  "data": {
+    "view": "switch",
+    "builtFor": "plugin:claude-accounts"
+  }
+}

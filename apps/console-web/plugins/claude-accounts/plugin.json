@@ -2,11 +2,11 @@
   "$axf": "plugin@1",
   "id": "ai.amberx.axf.console.claude-accounts",
   "name": "Claude accounts",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "kind": "module",
   "apiLevel": 1,
   "author": "Brett",
-  "description": "Claude accounts on the VPS: lists the saved logins and API keys, switches the console's account, and routes headless jobs: every subscription login is a worker (the console's account takes jobs after them), 3 build and 5 wait per account, and API-key accounts take only the jobs a routing rule sends them, under daily and weekly spend caps with alerts. Job routing settings: rules on job type, model, size, priority, profile and a subscriptions-busy fallback, in order, each on or off, with a test-a-job preview. Never shows a credential. Every switch, save, sign-in or removal is one held axHub call.",
+  "description": "Claude accounts on the VPS: lists the saved logins and API keys, switches the console's account, holds the account mode (accounts.mode: one account Brett picks for the console and every build, or multi account) and routes headless jobs: every subscription login is a worker (the console's account takes jobs after them), 3 build and 5 wait per account, and API-key accounts take only the jobs a routing rule sends them, under daily and weekly spend caps with alerts. Job routing settings: rules on job type, model, size, priority, profile and a subscriptions-busy fallback, in order, each on or off, with a test-a-job preview. Never shows a credential. Every switch, save, sign-in or removal is one held axHub call.",
   "targets": [
     "axf-console"
   ],
@@ -20,6 +20,7 @@
     "settings-panel:claude-accounts.routing",
     "action:claude-accounts.routing",
     "action:claude-accounts.one-account",
+    "action:claude-accounts.mode",
     "settings-panel:claude-accounts.one-account",
     "service:axf.job-routing@1",
     "action:claude-accounts.overflow-on",
@@ -73,17 +74,50 @@
         }
       },
       {
+        "route": "GET /mode",
+        "id": "mode",
+        "title": "Show the Claude account mode",
+        "description": "The account mode (accounts.mode: one or multi; voice: 'is Claude on one account'), the account picked for one-account mode, whether the console is on it yet, and the subscription logins that can be picked. One-account mode: the console and every build use that account and nothing switches accounts.",
+        "readOnly": true
+      },
+      {
+        "route": "POST /mode",
+        "id": "set-mode",
+        "title": "Set the Claude account mode",
+        "description": "Set accounts.mode to one or multi and, for one, the account. Brett's own signed-in click in the console only: a session, MCP or voice call is refused (403) and is told so. Saved at once and used from the next build on; running builds keep theirs. When the console is on another account, the switch to the picked one is one held axHub call.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "one",
+                "multi"
+              ],
+              "description": "one = one account for the console and every build; multi = builds go to every worker"
+            },
+            "account": {
+              "type": "string",
+              "description": "one-account mode: the saved subscription login to use, 1 to 32 lower-case letters, digits or dashes (left out = the pick so far, else the console's account)"
+            }
+          },
+          "required": [
+            "mode"
+          ]
+        }
+      },
+      {
         "route": "GET /build-account",
         "id": "build-account",
         "title": "Show the one Claude account",
-        "description": "The single Claude account the console and every VPS build use (empty = off: builds go to every worker), whether the console is on it yet, and the subscription logins that can be picked.",
+        "description": "The older spelling of `mode`: the account every build is held to (buildAccount; empty = none, builds go to every worker), whether the console is on it yet, and the subscription logins that can be picked.",
         "readOnly": true
       },
       {
         "route": "POST /build-account",
         "id": "set-build-account",
         "title": "Pick the one Claude account",
-        "description": "Pick the single Claude account the console and every VPS build use (voice: 'use account 2 for everything'; 'off' goes back to every worker). Every other account, API keys too, is off for builds. Saved at once and used from the next build on; running builds keep theirs. When the console is on another account, the switch to it is one held axHub call Brett approves or denies.",
+        "description": "The older spelling of `set-mode`: a name = one-account mode on that account, 'off' = multi account. Brett's own signed-in click only: a session, MCP or voice call is refused (403).",
         "input": {
           "type": "object",
           "properties": {
