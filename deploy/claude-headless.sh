@@ -107,6 +107,35 @@
 # hold says the build owes that merge. A merge that stops on conflicts (exit 5) is left in the worktree and the brief
 # starts with "Resolve the merge of main first. …"; any other failure never stops the launch (the lander holds a build
 # that still owes the merge). AXF_MAIN_REPULL=off skips it.
+# Heavy lock for every session (heavy-lock@1, Brett, Dec 7 2026, the Tighten Up Watchdog review, rule 32): the launcher
+# is the one place a session gets its agent slot, and no session can skip the heavy line.
+#   - No slot, no session: a launch the slots engine gives no slot is refused (exit 3), and an inner run that carries no
+#     slot, or one the books no longer know, does not start claude ("Not started: …", exit 3). So a session started
+#     outside the launcher (a bare `--inner`, a made-up `--slot`) gets no slot and never runs. `--no-slot` (the Pipeline
+#     Autofixer) and AXF_SLOTS=off (tests) are the only launches without one.
+#   - The wrapper: every session (the autofixer and the no-tmux fallback included) gets a private folder first on its
+#     PATH with `axf-heavy` and a shim for each of npm, pnpm, yarn, npx, pnpx, vite, vitest, playwright and docker that
+#     is installed. A heavy call (an install, a build, a test run, `docker run` of a node:* or Playwright image) goes
+#     through `agent-slots.mjs heavy -- <the real command>` whatever the session typed; a light one (--version, config,
+#     ls, a dev server that would hold the lock for hours) runs straight. A command already under the lock (the
+#     wrapper's own mark, or an `agent-slots.mjs heavy` ancestor) is never locked twice. Exported for the session:
+#     AXF_HEAVY_WRAPPER (the `axf-heavy <command…>` script), AXF_HEAVY_SLOTS, AXF_HEAVY_SESSION (the lock's label).
+#     The folder goes with the run.
+# Own GitHub key (github-key@1, same review, rule 35): every session gets a GitHub App installation token of its own
+# from the broker (framework/cli/github-token.mjs installation --force: minted for this launch, never a PAT) as
+# GH_TOKEN and GITHUB_TOKEN (AXF_GITHUB_KEY_ENV names the variable), through the 0600 secrets file. Git over https to
+# github.com asks the broker again each time (the token lasts an hour), and so does `gh` through a shim in the wrapper
+# folder. The launcher never hands over a personal token: an inherited GH_TOKEN / GITHUB_TOKEN / GITHUB_TOKEN_PAT is
+# dropped, and with a key so are the forwarded github.com Authorization header in GIT_CONFIG_* and the host's own
+# credential helpers. A broker that gives no token (the GitHub App is not set up): the session starts without a key,
+# on the git auth the launch came with, with a warning in the log. AXF_GITHUB_KEY=off skips all of it (tests);
+# AXF_GITHUB_BROKER names a stand-in broker.
+# One brief (headless-brief@1, same review, rules 61 and 62): when deploy/headless-brief.mjs exists, the brief of a
+# launch that belongs to a build (AXF_BUILD_ID, or --name with --step) is built by it,
+# `node deploy/headless-brief.mjs <build> [--step sN]` (stdout = the whole brief, AXF_GITHUB_KEY_ENV in its
+# environment), and replaces the given brief file. No file, a failed run or an empty answer: the brief stays as it was
+# (a step still gets pipeline.mjs step-brief). A fix build keeps the lander's fix brief. AXF_HEADLESS_BRIEF=off keeps
+# the given brief; AXF_HEADLESS_BRIEF_JS names a stand-in (tests).
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ORIG_ARGS=("$@")
@@ -184,6 +213,137 @@ WATCH_NOTE='Watch live: Brett can watch the screen you are changing hot-render i
 SLOTS="$HERE/../framework/cli/agent-slots.mjs"
 slots_on() { [[ -z "$no_slot" && "${AXF_SLOTS:-on}" != off ]] && command -v node >/dev/null && [[ -f "$SLOTS" ]]; }
 HEAVY_NOTE="Agent cap: heavy steps (pnpm/npm/vite builds, docker node:22 test runs, Playwright) share a VPS-wide lock. Run each one as \`node $SLOTS heavy -- <command>\` so only a few run at once."
+HEAVY_FORCED_NOTE='The lock is enforced: npm, pnpm, yarn, npx, vite, vitest, playwright and docker test runs on your PATH already wait for it, and `axf-heavy <command>` puts anything else heavy under it.'
+# Heavy lock for every session (heavy-lock@1): the session's own wrapper folder, first on its PATH. Never stops the run.
+heavy_dir=""
+heavy_wrapper() {   # $1 = session name (the lock's label)
+  command -v node >/dev/null && [[ -f "$SLOTS" ]] || return 0
+  heavy_dir="$(mktemp -d "${TMPDIR:-/tmp}/axf-heavy-XXXXXX" 2>/dev/null)" || { heavy_dir=""; return 0; }
+  cat > "$heavy_dir/axf-heavy" <<'HEAVY_EOF'
+#!/usr/bin/env bash
+# axf heavy-lock wrapper (heavy-lock@1): written by deploy/claude-headless.sh for one session, first on its PATH.
+#   axf-heavy <command…>     run a command under the VPS-wide heavy lock (agent-slots.mjs heavy)
+#   npm | pnpm | yarn | npx | pnpx | vite | vitest | playwright | docker (links to this file): the real command, under
+#   the lock when the call is a heavy one; gh: the real gh with the session's GitHub key refreshed from the broker.
+# The next line makes deploy/build-limit/docker skip this file when it looks for the real docker (it skips its own copies):
+# docker shim for headless builds (build-limit@1) is the next docker on PATH; this wrapper only adds the lock.
+set -uo pipefail
+me="$(basename "$0")"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SLOTS="${AXF_HEAVY_SLOTS:-}"
+is_wrapper() { head -c 600 "$1" 2>/dev/null | grep -qa '^# axf heavy-lock wrapper (heavy-lock@1)'; }
+next_on_path() {   # the next <name> on PATH that is not this wrapper, nor another session's copy of it
+  local d dirs
+  IFS=: read -r -a dirs <<<"$PATH"
+  for d in "${dirs[@]}"; do
+    [[ -z "$d" || "$d" == "$HERE" ]] && continue
+    [[ -f "$d/$1" && -x "$d/$1" ]] && ! is_wrapper "$d/$1" && { printf '%s' "$d/$1"; return 0; }
+  done
+  return 1
+}
+held() {   # already under the lock: this wrapper's own mark, or an `agent-slots.mjs heavy` run above this process
+  [[ -n "${AXF_HEAVY_HELD:-}" ]] && return 0
+  local p="$PPID" n=0 line
+  while [[ "$p" =~ ^[0-9]+$ ]] && (( p > 1 && n < 64 )); do
+    line="$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null)" || return 1
+    [[ "$line" == *"agent-slots.mjs heavy "* ]] && return 0
+    p="$(sed -n 's/^PPid:[[:space:]]*//p' "/proc/$p/status" 2>/dev/null)"
+    n=$((n + 1))
+  done
+  return 1
+}
+lock_ready() { [[ -n "$SLOTS" && -f "$SLOTS" ]] && command -v node >/dev/null; }
+heavy_call() {   # is this call a heavy step? (anything not known to be light is)
+  local a first="" second="" help=""
+  for a in "$@"; do
+    case "$a" in --version|-v|-V|--help|-h) help=1 ;; esac
+    [[ "$a" == -* ]] && continue
+    if [[ -z "$first" ]]; then first="$a"; elif [[ -z "$second" ]]; then second="$a"; break; fi
+  done
+  case "$me" in
+    npm|pnpm|yarn)
+      case "$first" in
+        '') [[ "$me" == yarn && $# -eq 0 ]]; return ;;   # a bare `yarn` is an install
+        help|version|config|c|get|set|view|info|show|v|ls|list|ll|la|why|explain|root|bin|prefix|whoami|ping|search|outdated|pkg|owner|token|login|logout|cache|doctor|completion|store|init|link|unlink|pack|publish) return 1 ;;
+        start|dev|serve|preview|watch) return 1 ;;   # a server that stays up would hold the lock for hours
+        run|run-script) [[ "$second" =~ ^(dev|start|serve|preview|watch)(:|$) ]] && return 1; return 0 ;;
+      esac
+      return 0 ;;
+    npx|pnpx) [[ -n "$first" ]]; return ;;
+    vite) [[ "$first" == build ]]; return ;;
+    vitest) [[ -z "$help" && "$first" != watch && "$first" != dev ]]; return ;;
+    playwright) [[ "$first" == test ]]; return ;;
+    docker)
+      local run="" image=""
+      for a in "$@"; do
+        [[ "$a" == run || "$a" == create ]] && run=1
+        [[ "$a" =~ (^|/)node:|playwright ]] && image=1
+      done
+      [[ -n "$run" && -n "$image" ]]; return ;;
+  esac
+  return 1
+}
+label() { printf '%s' "${AXF_HEAVY_SESSION:+$AXF_HEAVY_SESSION: }$*" | tr -s '[:space:]' ' ' | cut -c1-80; }
+
+if [[ "$me" == axf-heavy ]]; then
+  (( $# > 0 )) || { echo 'usage: axf-heavy <command…>' >&2; exit 2; }
+  if held || ! lock_ready; then exec "$@"; fi
+  AXF_HEAVY_HELD=1 exec node "$SLOTS" heavy --label "$(label "$@")" -- "$@"
+fi
+real="$(next_on_path "$me")" || { echo "$me: command not found" >&2; exit 127; }
+if [[ "$me" == gh ]]; then   # the key lasts an hour: ask the broker for the current one (cached there) before every call
+  if [[ -n "${AXF_GITHUB_KEY_ENV:-}" && -f "${AXF_GITHUB_BROKER:-}" ]] && command -v node >/dev/null; then
+    t="$(timeout 40 node "$AXF_GITHUB_BROKER" installation 2>/dev/null | tail -1)"
+    [[ "$t" =~ ^ghs_[A-Za-z0-9_]{8,}$ ]] && export GH_TOKEN="$t" GITHUB_TOKEN="$t"
+  fi
+  exec "$real" "$@"
+fi
+if heavy_call "$@" && ! held && lock_ready; then
+  AXF_HEAVY_HELD=1 exec node "$SLOTS" heavy --label "$(label "$me" "$@")" -- "$real" "$@"
+fi
+exec "$real" "$@"
+HEAVY_EOF
+  chmod 755 "$heavy_dir/axf-heavy" 2>/dev/null || { rm -rf "$heavy_dir"; heavy_dir=""; return 0; }
+  local c
+  for c in npm pnpm yarn npx pnpx vite vitest playwright docker gh; do   # only what is installed: nothing new appears on PATH
+    command -v "$c" >/dev/null 2>&1 && ln -s axf-heavy "$heavy_dir/$c" 2>/dev/null
+  done
+  unset AXF_HEAVY_HELD   # this session starts outside the lock, whatever launched it
+  export AXF_HEAVY_SLOTS="$SLOTS" AXF_HEAVY_WRAPPER="$heavy_dir/axf-heavy" AXF_HEAVY_SESSION="${1:-}" AXF_HEAVY_DIR="$heavy_dir" PATH="$heavy_dir:$PATH"
+  return 0
+}
+# Own GitHub key (github-key@1): a GitHub App installation token for this launch, from the broker. Never a PAT.
+BROKER="${AXF_GITHUB_BROKER:-$HERE/../framework/cli/github-token.mjs}"
+KEY_RE='^ghs_[A-Za-z0-9_]{8,}$'
+github_key_on() { [[ "${AXF_GITHUB_KEY:-on}" != off ]]; }
+github_key_lines() {   # prints the `export …` lines of the session's key and git auth (a secrets file sources them)
+  github_key_on || return 0
+  local t="" i n=0 k v count="${GIT_CONFIG_COUNT:-0}" helper
+  if command -v node >/dev/null && [[ -f "$BROKER" ]]; then
+    t="$(timeout 60 node "$BROKER" installation --force 2>/dev/null | tail -1)"
+    [[ "$t" =~ $KEY_RE ]] || t="$(timeout 60 node "$BROKER" installation 2>/dev/null | tail -1)"   # no new one: the broker's current one
+  fi
+  # no key (the GitHub App is not set up, or GitHub did not answer): nothing is handed over, and the git auth the
+  # launch came with stays as it was, so the session can still push; the log says there is no key
+  [[ "$t" =~ $KEY_RE ]] || { printf 'export AXF_GITHUB_KEY_ENV=\n'; return 0; }
+  printf 'export GH_TOKEN=%q GITHUB_TOKEN=%q AXF_GITHUB_KEY_ENV=GH_TOKEN AXF_GITHUB_BROKER=%q\n' "$t" "$t" "$BROKER"
+  # git: the forwarded config without its github.com Authorization header (it may carry a personal token, and it would
+  # outlive the hour and win over the helper), then a credential helper that asks the broker each time (an empty
+  # helper first: the host's own helpers, which fall back to the old personal token, are not asked)
+  [[ "$count" =~ ^[0-9]+$ ]] || count=0
+  for (( i = 0; i < count; i++ )); do
+    k="GIT_CONFIG_KEY_$i" v="GIT_CONFIG_VALUE_$i"
+    [[ "${!k:-}" =~ ^http\..*github\.com.*\.extraheader$ ]] && continue
+    printf 'export GIT_CONFIG_KEY_%s=%q GIT_CONFIG_VALUE_%s=%q\n' "$n" "${!k:-}" "$n" "${!v:-}"; n=$((n + 1))
+  done
+  for (( i = n; i < count; i++ )); do printf 'unset GIT_CONFIG_KEY_%s GIT_CONFIG_VALUE_%s\n' "$i" "$i"; done
+  helper="!f() { [ \"\$1\" = get ] || exit 0; cat >/dev/null; t=\$(timeout 40 node '$BROKER' installation 2>/dev/null | tail -1); case \"\$t\" in ghs_*) echo username=x-access-token; echo \"password=\$t\";; esac; }; f"
+  printf 'export GIT_CONFIG_KEY_%s=%q GIT_CONFIG_VALUE_%s=%q\n' "$n" 'credential.https://github.com.helper' "$n" ''
+  printf 'export GIT_CONFIG_KEY_%s=%q GIT_CONFIG_VALUE_%s=%q\n' "$((n + 1))" 'credential.https://github.com.helper' "$((n + 1))" "$helper"
+  printf 'export GIT_CONFIG_COUNT=%s\n' "$((n + 2))"
+  return 0
+}
+github_key_drop() { github_key_on && unset GH_TOKEN GITHUB_TOKEN GITHUB_TOKEN_PAT GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN; return 0; }   # nothing inherited is this build's key
 start_watch_live() {   # $1 = session name; prints the watcher pid (empty when off or unavailable)
   [[ "${AXF_WATCH_LIVE:-on}" == off ]] && return 0
   command -v node >/dev/null && [[ -f "$WATCH_LIVE" ]] || return 0
@@ -363,7 +523,17 @@ if [[ -z "$inner" && -z "$queued" ]] && command -v node >/dev/null && [[ -f "$GA
 fi
 # A step launch carries only its step: the brief is rewritten from the store (the step, its dependsOn results, its files).
 PIPE_JS="$HERE/../apps/console-web/plugins/build-orchestrator/pipeline.mjs"  # axf-plugin:build-orchestrator
-if [[ -n "$step" && -z "$inner" && -z "$queued" && "${AXF_STEP_BRIEF:-on}" != off ]] && command -v node >/dev/null && [[ -f "$PIPE_JS" ]]; then
+# One brief (headless-brief@1): deploy/headless-brief.mjs, when it is there, writes the whole brief of a build's session.
+BRIEF_JS="${AXF_HEADLESS_BRIEF_JS:-$HERE/headless-brief.mjs}"
+brief_build="${AXF_BUILD_ID:-}"; [[ -z "$brief_build" && -n "$step" ]] && brief_build="$name"
+brief_made=""
+if [[ -z "$inner" && -z "$queued" && -n "$brief_build" && -z "${AXF_FIX_BUILD:-}" && "${AXF_HEADLESS_BRIEF:-on}" != off && ( -z "$step" || "${AXF_STEP_BRIEF:-on}" != off ) ]] && command -v node >/dev/null && [[ -f "$BRIEF_JS" ]]; then
+  hb_key=GH_TOKEN; github_key_on || hb_key=""
+  if hbrief="$(AXF_GITHUB_KEY_ENV="$hb_key" timeout 120 node "$BRIEF_JS" "$brief_build" ${step:+--step "$step"} 2>/dev/null)" && [[ -n "${hbrief//[[:space:]]/}" ]]; then
+    printf '%s\n' "$hbrief" > "$brief"; brief_made=1
+  else echo "claude-headless: headless-brief.mjs gave no brief for $brief_build${step:+ $step}; the given brief stays" >&2; fi
+fi
+if [[ -z "$brief_made" && -n "$step" && -z "$inner" && -z "$queued" && "${AXF_STEP_BRIEF:-on}" != off ]] && command -v node >/dev/null && [[ -f "$PIPE_JS" ]]; then
   sbrief="$(node "$PIPE_JS" step-brief "${AXF_BUILD_ID:-$name}" "$step" 2>/dev/null)" && [[ -n "$sbrief" ]] && printf '%s\n' "$sbrief" > "$brief"  # axf-plugin:build-orchestrator
 fi
 # One way to start builds (framework/cli/dispatch-gate.mjs, Brett, Nov 9 2026: "It has to be the orchestrator"): a launch
@@ -458,11 +628,15 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
     exec systemd-run --scope --quiet --collect --slice=axf-builds.slice --unit="axf-run-${name//[^A-Za-z0-9_.-]/-}-$$" -- bash "$HERE/claude-headless.sh" "${ORIG_ARGS[@]}"
   fi
   [[ -z "$no_slot" && -x "$HERE/build-limit/docker" && "${AXF_BUILD_SLICE:-on}" != off ]] && export PATH="$HERE/build-limit:$PATH"   # docker test runs get --cpus / --memory
+  github_key_drop   # the session's GitHub key is the one in the secrets file, or none
   if [[ -n "$envfile" && -f "$envfile" && -O "$envfile" ]]; then
     # shellcheck disable=SC1090
     source "$envfile"
     rm -f "$envfile"
   fi
+  # the heavy lock no session can skip: its wrapper folder goes first on PATH (after the docker limits shim above)
+  heavy_wrapper "$(tmux display-message -p '#S' 2>/dev/null || echo "axf-${name:-run}")"
+  trap '[[ -n "$heavy_dir" ]] && rm -rf "$heavy_dir"' EXIT
   ctx_plan "axf-${name:-run}"
   if [[ -n "$brief_only" ]]; then
     set -- "$@" "${ctx_args[@]}"
@@ -473,8 +647,15 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
     printf '{"mcpServers":{"axhub":{"type":"http","url":"%s/mcp","headers":{"Authorization":"Bearer ${AXHUB_TOKEN}","X-Axhub-Session":"${AXF_SESSION}"}}}}\n' "$hub" > "$mcp"
     set -- --mcp-config "$mcp" "$@"
   fi
-  if [[ -n "$slot" ]] && slots_on; then
-    node "$SLOTS" bind "$slot" --pid "$$" --session "$(tmux display-message -p '#S' 2>/dev/null || echo "axf-${name:-run}")" >/dev/null 2>&1 || true
+  # no slot, no session: the launcher hands out the slot, so an inner run without one (or with one the books do not
+  # know: bind exit 4) was started outside it and does not run claude
+  slot_missing="" key_line=""
+  if slots_on; then
+    if [[ -z "$slot" ]]; then slot_missing="this session holds no agent slot: it was started outside the launcher (bash deploy/claude-headless.sh --name … --brief … hands out the slot)"
+    else
+      node "$SLOTS" bind "$slot" --pid "$$" --session "$(tmux display-message -p '#S' 2>/dev/null || echo "axf-${name:-run}")" >/dev/null 2>&1
+      (( $? == 4 )) && slot_missing="agent slot $slot is not on the books: a session runs only on a slot the launcher took"
+    fi
   fi
   [[ -n "${AXF_AGENT:-}" ]] && agent_line="# agent ${AXF_AGENT} · ${AXF_AGENT_NAME:-${AXF_AGENT}}"  # axf-plugin:agent-swarm
   printf '\033[2m# headless Claude Code · %s · %s%s\033[0m\n\n' "$(pwd)" "$(date '+%Y-%m-%d %H:%M')" "${AXF_AGENT:+ · agent ${AXF_AGENT_NAME:-$AXF_AGENT}}"
@@ -523,6 +704,14 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
   [[ -n "$login_line" ]] && printf '\033[2m%s\033[0m\n' "$login_line"
   [[ -n "$ctx_line" ]] && printf '\033[2m%s\033[0m\n' "$ctx_line"
   for w in "${ctx_warn[@]}"; do printf '\033[33m# warning: %s\033[0m\n' "$w"; done
+  if github_key_on; then
+    if [[ -n "${AXF_GITHUB_KEY_ENV:-}" && "${GH_TOKEN:-}" =~ $KEY_RE ]]; then key_line="# github: this session has its own key (GitHub App installation token) in \$$AXF_GITHUB_KEY_ENV"; printf '\033[2m%s\033[0m\n' "$key_line"
+    else
+      unset GH_TOKEN GITHUB_TOKEN; export AXF_GITHUB_KEY_ENV=""
+      key_line="# warning: no GitHub key of its own: the GitHub App broker gave no installation token (node framework/cli/github-token.mjs status); git runs on the host's auth"; printf '\033[33m%s\033[0m\n' "$key_line"
+    fi
+  fi
+  [[ -n "$heavy_dir" ]] && printf '\033[2m# heavy lock: enforced on PATH (%s)\033[0m\n' "$(cd "$heavy_dir" && ls | grep -vx axf-heavy | grep -vx gh | tr '\n' ' ' | sed 's/ $//')"
   wl="$(start_watch_live "$(tmux display-message -p '#S' 2>/dev/null || echo "axf-${name:-run}")")"
   # worktree guard (tracking-paths@1): a build worktree never commits store/orchestrator/origins/journal/pending/queue files
   [[ -f "$HERE/../framework/cli/worktree-setup.mjs" ]] && command -v node >/dev/null && node "$HERE/../framework/cli/worktree-setup.mjs" guard --dir "$(pwd)" 2>&1 | sed 's/^/# /' || true
@@ -532,7 +721,8 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
   # brief only: the rules this job needs ride in the brief (rules brief + rule snippets by tag) when it has none yet
   [[ -n "$brief_only" && -n "$ctx_rules" && -f "$ctx_rules" ]] && prompt="$prompt"$'\n\n'"$(cat "$ctx_rules")"
   [[ -n "$wl" ]] && prompt="$prompt"$'\n\n'"$WATCH_NOTE"
-  [[ -n "$slot" ]] && slots_on && prompt="$prompt"$'\n\n'"$HEAVY_NOTE"
+  if [[ -n "$heavy_dir" ]]; then prompt="$prompt"$'\n\n'"$HEAVY_NOTE $HEAVY_FORCED_NOTE"
+  elif [[ -n "$slot" ]] && slots_on; then prompt="$prompt"$'\n\n'"$HEAVY_NOTE"; fi
   prompt="$prompt"$'\n\n'"${UPGRADE_NOTE:-}"
   if look_on; then   # look changes Brett asked for on the predicted look ride along; the look refreshes as the diff grows
     look_add="$(node "$LOOK" addenda --name "$name" --brief "$brief" 2>/dev/null)"
@@ -550,6 +740,7 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
   # (exit 3 = still full after a day: not started; any other failure is a broken gate: say so and start, the enforcer still counts)
   gate_ok=1 st=0
   if [[ -n "$no_account" ]]; then gate_ok="" st=75; printf 'Not started: %s.\n' "$no_account" | tee "$log"; build_note "Not started: $no_account"; fi
+  if [[ -n "$slot_missing" ]]; then gate_ok="" st=3; printf 'Not started: %s.\n' "$slot_missing" | tee "$log"; build_note "Not started: $slot_missing"; fi
   if [[ -z "$inner_skip_still" ]] && command -v node >/dev/null && [[ -f "$DISPATCH" ]]; then   # waited in a queue: is its build still Queued?
     # by name / brief only: a tmux server keeps the AXF_BUILD_ID of whichever launch started it in its global env
     still_line="$(env -u AXF_BUILD_ID node "$DISPATCH" still --name "$name" --brief "$brief" 2>&1)"
@@ -577,15 +768,15 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
   # The prompt reaches claude on stdin from a file, never as one argv string: Linux refuses a single argument over
   # 128 KB (MAX_ARG_STRLEN) with E2BIG, and a big brief crashed the launch before claude started (Nov 17 2026).
   prompt_file="$(mktemp "${TMPDIR:-/tmp}/axf-brief.XXXXXX")"
-  trap 'rm -f "$prompt_file"' EXIT
+  trap 'rm -f "$prompt_file"; [[ -n "$heavy_dir" ]] && rm -rf "$heavy_dir"' EXIT
   while [[ -n "$gate_ok" ]]; do
     printf '%s' "$prompt" > "$prompt_file"   # again each round: an account switch adds a line
     if command -v node >/dev/null; then
       ses="$(tmux display-message -p '#S' 2>/dev/null || echo "axf-${name:-run}")"; meter=()
       hdir_ready && meter=(--meter "$HDIR/$ses.meter.json" --chain "$HDIR/$ses.chain.json" --session "$ses" --name "$name" --agent "$agent" --model "$model" --build "${run_build:-}")
-      ( claude -p "$@" --output-format stream-json --verbose < "$prompt_file" 2>&1 | tee "$raw" | { [[ -n "$agent_line" ]] && printf '%s\n' "$agent_line"; [[ -n "$login_line" ]] && printf '%s\n' "$login_line"; [[ -n "$ctx_line" ]] && printf '%s\n' "$ctx_line"; node "$HERE/claude-stream.mjs" "${meter[@]}"; } | tee "$log"; exit "${PIPESTATUS[0]}" ) &
+      ( claude -p "$@" --output-format stream-json --verbose < "$prompt_file" 2>&1 | tee "$raw" | { [[ -n "$agent_line" ]] && printf '%s\n' "$agent_line"; [[ -n "$login_line" ]] && printf '%s\n' "$login_line"; [[ -n "$key_line" ]] && printf '%s\n' "$key_line"; [[ -n "$ctx_line" ]] && printf '%s\n' "$ctx_line"; node "$HERE/claude-stream.mjs" "${meter[@]}"; } | tee "$log"; exit "${PIPESTATUS[0]}" ) &
     else
-      ( claude -p "$@" < "$prompt_file" 2>&1 | { [[ -n "$agent_line" ]] && printf '%s\n' "$agent_line"; [[ -n "$login_line" ]] && printf '%s\n' "$login_line"; cat; } | tee "$log"; exit "${PIPESTATUS[0]}" ) &
+      ( claude -p "$@" < "$prompt_file" 2>&1 | { [[ -n "$agent_line" ]] && printf '%s\n' "$agent_line"; [[ -n "$login_line" ]] && printf '%s\n' "$login_line"; [[ -n "$key_line" ]] && printf '%s\n' "$key_line"; cat; } | tee "$log"; exit "${PIPESTATUS[0]}" ) &
     fi
     run_pid=$!
     wait "$run_pid"; st=$?   # claude's exit code (the subshell exits with it); a trapped HUP / TERM interrupts the wait
@@ -749,6 +940,7 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
     # stopped by hand: that exit call archives the build, so this session closes now, before the record says so
     [[ "$exit_kind" == stopped ]] && { close=0; printf 'Stopped by hand: its build is archived, so this session closes now.\n'; }
   fi
+  [[ -n "$slot_missing" ]] && close=0   # never started, and on no slot: nothing to keep open
   if (( close > 0 )); then
     # the hand build's record first hears how the run ended (it may close the build: nothing to land = archived)
     if [[ -n "${hexit_pid:-}" ]]; then for _ in $(seq 1 $(( ${AXF_HAND_EXIT_WAIT:-60} * 5 ))); do kill -0 "$hexit_pid" 2>/dev/null || break; sleep 0.2; done; fi
@@ -803,6 +995,10 @@ elif slots_on; then
     [[ -n "$limit_res" ]] && node "$LIMIT_JS" release "$limit_res" >/dev/null 2>&1
     echo "claude-headless: refused: this build is not Queued (only a Queued build takes a slot)" >&2; echo "refused: this build is not Queued (only a Queued build takes a slot)"; exit 3
   fi
+  if [[ -z "$slot_id" ]]; then   # no slot, no session: the slots engine gave no answer
+    [[ -n "$limit_res" ]] && node "$LIMIT_JS" release "$limit_res" >/dev/null 2>&1
+    echo "claude-headless: refused: no agent slot (agent-slots.mjs enqueue gave none); a session runs only on a slot" >&2; echo "refused: no agent slot (agent-slots.mjs enqueue gave none); a session runs only on a slot"; exit 3
+  fi
   if [[ -n "$slot_id" && "$slot_started" == 0 ]]; then
     ${SETSID:-$(command -v setsid)} nohup bash "$HERE/claude-headless.sh" --queued "$slot_id" --name "$name" --agent "$agent" ${account:+--account "$account"} ${step:+--step "$step"} --brief "$brief" --log "$log" -- "$@" > .axf-queue.log 2>&1 &
     why=""; [[ "$slot_reason" == memory ]] && why=", waiting for free memory"
@@ -814,6 +1010,8 @@ elif slots_on; then
 fi
 if ! command -v tmux >/dev/null; then
   login_session="$session"; own_login "${account:-active}"
+  github_key_drop; eval "$(github_key_lines)"   # nothing here shows on a command line: the lines are sourced in this shell
+  heavy_wrapper "$session"
   ctx_plan "$session"; [[ -n "$brief_only" ]] && set -- "$@" "${ctx_args[@]}"
   repull_main
   fb_prompt="$(cat "$brief")"; [[ -n "$brief_only" && -n "$ctx_rules" && -f "$ctx_rules" ]] && fb_prompt="$fb_prompt"$'\n\n'"$(cat "$ctx_rules")"
@@ -821,7 +1019,7 @@ if ! command -v tmux >/dev/null; then
   # goes on stdin from a file (an argv string over 128 KB is E2BIG), removed when claude exits
   [[ -n "$repull_first" ]] && fb_prompt="$repull_first"$'\n\n'"$fb_prompt"
   fb_file="$(mktemp "${TMPDIR:-/tmp}/axf-brief.XXXXXX")"; printf '%s' "$fb_prompt" > "$fb_file"
-  nohup bash -c 'claude -p "${@:4}" < "$3" > "$2" 2>&1; st=$?; rm -f "$3"; [ -n "$1" ] && node "'"$LOGIN_JS"'" release --dir "$PWD" --session "'"$login_session"'" >/dev/null 2>&1; exit $st' _ "$login_dir" "$log" "$fb_file" "$@" &
+  nohup bash -c 'claude -p "${@:4}" < "$3" > "$2" 2>&1; st=$?; rm -f "$3"; [ -n "${AXF_HEAVY_DIR:-}" ] && rm -rf "$AXF_HEAVY_DIR"; [ -n "$1" ] && node "'"$LOGIN_JS"'" release --dir "$PWD" --session "'"$login_session"'" >/dev/null 2>&1; exit $st' _ "$login_dir" "$log" "$fb_file" "$@" &
   [[ -n "$slot" ]] && slots_on && node "$SLOTS" bind "$slot" --pid "$!" >/dev/null 2>&1
   echo "started pid $! in $(pwd) (tmux missing: the console can't show it)"
   exit 0
@@ -865,7 +1063,7 @@ refuse_no_build() {   # $1 = session
 if ! hand_on; then open_build_check "$session" || refuse_no_build "$session"; fi
 tmux has-session -t "=$session" 2>/dev/null && session="$session-$(date +%H%M%S)"
 envs=()   # tmux starts the command in its server's environment: pass what the run needs explicitly
-for v in PATH HOME AXF_BUILD_LIMIT AXF_BUILD_SLICE AXF_BUILD_LIMIT_ONLY AXF_BUILD_LIMIT_POLL AXF_SURFACE AXF_MODEL AXF_AGENT AXF_AGENT_NAME AXF_AGENT_BOOKED AXF_HEADLESS_DIR AXF_ADOPT_CHANGE AXF_CLAUDE_AUTH AXF_SESSION AXHUB_URL AXF_SLOTS AXF_SLOTS_DIR AXF_SLOTS_PREFIX AXF_SLOTS_HOST AXF_WATCH_LIVE AXF_CLAUDE_ACCOUNT AXF_OWN_LOGIN AXF_CLAUDE_ACCOUNTS AXF_CLAUDE_HOME AXF_CLAUDE_GLOBAL AXF_CLAUDE_SEEN AXF_LOGIN_NOTE AXF_WORKERS AXF_CLAUDE_WORKERS AXF_ACCOUNT_SWITCH_DIR AXF_ACCOUNT_SWITCH AXF_ACCOUNT_SWITCHES AXF_ACCOUNT_NOTIFY AXF_ACCOUNT_NOTIFY_CMD AXF_JOB_KIND AXF_SWITCH_BY AXF_SWITCH_BUILD AXF_AUTOFIX_RUN AXF_WORKER_POLL AXF_WORKERS_ALIVE AXF_BUILD_PROFILE AXF_JOB_TYPE AXF_BUILD_PHASE AXF_PIPELINE_EXIT AXF_PIPELINE_LOCK AXF_STEP_ID AXF_MAIN_REPULL AXF_FIX_BUILD AXF_FIX_BRANCH AXF_HAND_BUILDS AXF_HAND_JS AXF_HAND_EXIT_WAIT AXF_CLOSE_POLL AXF_EXPECTED_STATE_SHARED_SOCKET AXF_EXPECTED_STATE_BUILDS AXF_EXPECTED_STATE_DIR; do
+for v in PATH HOME AXF_BUILD_LIMIT AXF_BUILD_SLICE AXF_BUILD_LIMIT_ONLY AXF_BUILD_LIMIT_POLL AXF_SURFACE AXF_MODEL AXF_AGENT AXF_AGENT_NAME AXF_AGENT_BOOKED AXF_HEADLESS_DIR AXF_ADOPT_CHANGE AXF_CLAUDE_AUTH AXF_SESSION AXHUB_URL AXF_SLOTS AXF_SLOTS_DIR AXF_SLOTS_PREFIX AXF_SLOTS_HOST AXF_WATCH_LIVE AXF_CLAUDE_ACCOUNT AXF_OWN_LOGIN AXF_CLAUDE_ACCOUNTS AXF_CLAUDE_HOME AXF_CLAUDE_GLOBAL AXF_CLAUDE_SEEN AXF_LOGIN_NOTE AXF_WORKERS AXF_CLAUDE_WORKERS AXF_ACCOUNT_SWITCH_DIR AXF_ACCOUNT_SWITCH AXF_ACCOUNT_SWITCHES AXF_ACCOUNT_NOTIFY AXF_ACCOUNT_NOTIFY_CMD AXF_JOB_KIND AXF_SWITCH_BY AXF_SWITCH_BUILD AXF_AUTOFIX_RUN AXF_WORKER_POLL AXF_WORKERS_ALIVE AXF_BUILD_PROFILE AXF_JOB_TYPE AXF_BUILD_PHASE AXF_PIPELINE_EXIT AXF_PIPELINE_LOCK AXF_STEP_ID AXF_MAIN_REPULL AXF_FIX_BUILD AXF_FIX_BRANCH AXF_HAND_BUILDS AXF_HAND_JS AXF_HAND_EXIT_WAIT AXF_CLOSE_POLL AXF_EXPECTED_STATE_SHARED_SOCKET AXF_EXPECTED_STATE_BUILDS AXF_EXPECTED_STATE_DIR AXF_GITHUB_KEY AXF_GITHUB_BROKER AXF_GITHUB_APP_DIR AXF_ROOT; do
   [[ -n "${!v:-}" ]] && envs+=(-e "$v=${!v}")
 done
 envs+=(-e "AXF_BUILD_ID=${AXF_BUILD_ID:-}")   # always set: never the tmux server's stale value from an older launch
@@ -880,6 +1078,7 @@ secret="$(umask 077; mktemp "${TMPDIR:-/tmp}/axf-headless-env-XXXXXX")"
   tok="${AXHUB_TOKEN:-}"
   if [[ -z "$tok" && -r /opt/axf/.axf-console/env ]]; then tok="$(sed -n 's/^AXHUB_TOKEN=//p' /opt/axf/.axf-console/env | head -1 | tr -d '"'"'"'\r')"; fi
   [[ -n "$tok" ]] && printf 'export AXHUB_TOKEN=%q\n' "$tok"
+  github_key_lines   # after the forwarded git config: the session's own key, and git auth that asks the broker
 } > "$secret"
 tmux new-session -d -s "$session" -x 200 -y 50 -c "$(pwd)" "${envs[@]}" \
   bash "$HERE/claude-headless.sh" --inner --name "$slug" --agent "$agent" ${account:+--account "$account"} ${step:+--step "$step"} --envfile "$secret" --brief "$brief" --log "$log" ${slot:+--slot "$slot"} ${no_slot:+--no-slot} ${priority:+--priority "$priority"} -- "$@" \
