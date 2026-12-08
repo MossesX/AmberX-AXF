@@ -70,8 +70,8 @@ object OverlayMenu {
         register(Item(CALL_RECORD, "CALL_RECORD", "Record call", android.R.drawable.ic_menu_call,
             "ai.amberx.phoneconnect.callrecord.CallRecordService", Target.SERVICE))
         register(Item(BG_VIDEO, "BG_VIDEO", "Background video", android.R.drawable.ic_menu_camera,
-            "ai.amberx.phoneconnect.bgvideo.BackgroundVideoService", Target.SERVICE))
+            "ai.amberx.axf.phoneconnect.bgvideo.BackgroundVideoService", Target.SERVICE))
         register(Item(BG_AUDIO, "BG_AUDIO", "Background audio", android.R.drawable.ic_lock_silent_mode_off,
-            "ai.amberx.phoneconnect.bgaudio.BgAudioReceiver", Target.BROADCAST))
+            "ai.amberx.axf.phoneconnect.bgaudio.BgAudioReceiver", Target.BROADCAST))
     }
 }

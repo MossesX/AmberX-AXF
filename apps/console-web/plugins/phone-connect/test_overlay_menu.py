@@ -106,9 +106,8 @@ OM = f"{P}/overlay-menu"
 PERSON = {"x-test-person": "1", "origin": f"https://{HOST}"}
 SESSION = {"x-axf-session": "axf-build-test", "x-axf-via": "cli"}
 DEV = {"deviceId": "phone-0123456789abcdef", "name": "samsung SM-S948U", "app": "phone-connect-droid", "appVersion": "1.1.0",
-       "platform": "android", "capabilities": ["open-url@1", "notify@1", "approvals@1", "recorder@1", "voice@1"]}
-# overlay-menu@1 is not in phone-connect@1's closed capability list yet (a known gap in the build report), so the test
-# phone pairs with the capabilities phone-connect@1 accepts today, as the phone app does.
+       "platform": "android", "capabilities": ["open-url@1", "notify@1", "approvals@1", "recorder@1", "voice@1", "overlay-menu@1"]}
+# The server refuses overlay commands to a phone that does not report overlay-menu@1, so the test phone reports it.
 APPROVAL = "7a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d"
 
 
@@ -272,7 +271,8 @@ check("call-record reads on with its file", (item(j, "call-record").get("state")
 check("…and its caution", item(j, "call-record").get("reason"), "speaker-off")
 check("bg-video reads unavailable with why", (item(j, "bg-video").get("state"), item(j, "bg-video").get("reason")),
       ("unavailable", "no-permission"))
-ok("an item the console does not know is kept from the phone's report", item(j, "flashlight"))
+# an id this console does not know stays in the stored state and is not drawn (OVERLAY-MENU.md; server/test_overlay_menu.py)
+ok("an item the console does not know is not drawn from the phone's report", not item(j, "flashlight"))
 
 BAD = {**REPORT, "menu": {**STATE, "items": [{"id": "mic-mute", "state": "recording"}]}, "state": None, "item": None}
 BAD["state"] = BAD["menu"]
