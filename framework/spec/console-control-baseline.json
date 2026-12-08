@@ -1,14 +1,20 @@
 {
   "$axf": "console-control-baseline@1",
-  "note": "Things the console shows without a console-control address. Only goes down: node framework/cli/check-console-control.mjs --update",
+  "note": "Things the console shows without a console-control address a voice can reach. Only goes down: node framework/cli/check-console-control.mjs --update",
   "counts": {
     "views": 0,
     "nav": 0,
     "tabGroups": 0,
     "settings": 0,
     "plugins": 0,
+    "unspoken": 0,
     "toolbars": 0,
     "dataGrids": 0,
-    "rawButtons": 437
+    "rawButtons": 337,
+    "rawTabs": 2,
+    "dialogs": 19,
+    "rawRows": 43,
+    "fields": 1298,
+    "exemptions": 0
   }
 }

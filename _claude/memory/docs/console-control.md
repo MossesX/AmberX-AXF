@@ -28,7 +28,8 @@ Outermost first, `/`-joined: `view:settings`, `view:settings/tab:settings.tabs=p
 `button:console.settings`, `function:snapshots.delete`, `plugin:<id>`, `row:<build>`, `row:<build>/step:s3`. A short
 address resolves to the full one. Framework controls (TabGroup, DataGrid, SettingsRegistry, toolbars, plugins)
 register themselves; a hand-drawn element carries `data-axf-target="<kind>:<id>"`. A new view, tab row, toolbar,
-setting, plugin or DataGrid without an address fails `check-console-control` in CI.
+setting, plugin or DataGrid without an address fails `check-console-control` in CI. Since Dec 8 2026 the check also counts
+hand-drawn tabs, dialogs, data rows and fields: see **Coverage gaps** at the end.
 
 Chrome instances (build fix-banner-settings-interface-tab): every tab group, toolbar, banner, nav, menu bar and context
 menu's own settings are `setting:chrome.<type>.<id>.<field>` (+ `.asset`), derived in `ChromeContext.tsx`
@@ -159,3 +160,103 @@ something else first), **ambiguous** (its name lands on several), plus screens t
 Fixing a finding: give an unlabeled control an `aria-label` (or a wrapping `<label>`); for a name repeated per row, put the
 row in the label (`Move <step> up`, `<plugin> settings`), or `data-axf-target` when it is a real target. A full walk takes
 about 15 minutes; `--only view:settings` walks one part (never compared with the baseline).
+
+## Coverage gaps (Dec 8 2026, build watchdog-rule-support-builds, rule 20)
+
+Every screen and UI element is voice-controllable: every view, tab, dialog, button, grid row and setting needs a
+console-control address with a sayable label. `framework/cli/check-console-control.mjs` counts what has none and CI
+fails when a count goes over `framework/spec/console-control-baseline.json` (totals only, lowered with `--update`, never
+raised). Contract: `framework/spec/CONSOLE-CONTROL.md` → *Coverage*.
+
+- Clean today (baseline 0): views, nav, tab rows, registry settings, plugins, toolbars, DataGrids, unspoken labels,
+  exemptions without a reason.
+- Open today: 337 hand-drawn buttons, 2 hand-drawn tabs, 19 hand-drawn dialogs, 43 hand-drawn data rows and 1298 fields
+  outside the settings registry (1699 in all). These are still drivable by what they say through the UI driver; they
+  have no address, so they are not in search, `targets`, or the static inventory.
+- No exemption without a reason: `data-axf-control-exempt="<three words or more>"` on the element. None exist yet.
+- The big number is `fields`. Framework `Switch`, `Checkbox`, `TextField` and `SelectField` do not register themselves
+  the way `Button` does; teaching them to (`framework/react/components/Forms.tsx`, a `setting:` address from an id or
+  the label slug) clears most of it in one framework change, with no plugin edit. The check will then need to read
+  those four as addressed, the way it reads `Button`.
+- Fix order after that: dialogs (`data-axf-target="panel:<id>"` or the framework dialog host), data rows (a `DataGrid`
+  with an id, or `data-axf-target="row:<id>"`), then hand-drawn buttons (a framework `Button`, or `data-axf-target`).
+
+Refresh this table: `node framework/cli/check-console-control.mjs --gaps`. One owner's lines:
+`--where <count> --owner plugin:<folder>`.
+
+| Owner | rawButtons | rawTabs | dialogs | rawRows | fields | total |
+|---|---:|---:|---:|---:|---:|---:|
+| `console` | 73 | 0 | 0 | 8 | 124 | 205 |
+| `framework` | 61 | 0 | 4 | 5 | 74 | 144 |
+| `lib:settings` | 2 | 0 | 0 | 1 | 29 | 32 |
+| `lib:alerts` | 3 | 0 | 0 | 1 | 9 | 13 |
+| `lib:mcp` | 0 | 0 | 0 | 2 | 10 | 12 |
+| `lib:workspace` | 3 | 1 | 0 | 0 | 8 | 12 |
+| `lib:plugintheme` | 0 | 0 | 0 | 0 | 10 | 10 |
+| `lib:ashes` | 3 | 0 | 0 | 1 | 4 | 8 |
+| `lib:hubsync` | 0 | 0 | 0 | 0 | 6 | 6 |
+| `lib:approvals` | 4 | 0 | 1 | 0 | 0 | 5 |
+| `lib:tree` | 3 | 0 | 0 | 0 | 1 | 4 |
+| `lib:apiclient` | 0 | 0 | 0 | 0 | 1 | 1 |
+| `lib:datagrid` | 1 | 0 | 0 | 0 | 0 | 1 |
+| `lib:hubstatus` | 1 | 0 | 0 | 0 | 0 | 1 |
+| `lib:toolbars` | 0 | 0 | 0 | 0 | 1 | 1 |
+| `plugin:agent-manager` | 19 | 0 | 0 | 0 | 87 | 106 | <!-- axf-plugin:agent-manager -->
+| `plugin:console-terminal` | 53 | 1 | 5 | 0 | 42 | 101 | <!-- axf-plugin:console-terminal -->
+| `plugin:glossary-index` | 13 | 0 | 0 | 0 | 65 | 78 | <!-- axf-plugin:glossary-index -->
+| `plugin:ai-assistant` | 12 | 0 | 2 | 3 | 57 | 74 | <!-- axf-plugin:ai-assistant -->
+| `plugin:gate` | 0 | 0 | 1 | 2 | 65 | 68 | <!-- axf-plugin:gate -->
+| `plugin:build-orchestrator` | 0 | 0 | 0 | 0 | 63 | 63 | <!-- axf-plugin:build-orchestrator -->
+| `plugin:todo-manager` | 4 | 0 | 0 | 1 | 44 | 49 | <!-- axf-plugin:todo-manager -->
+| `plugin:agent-voice` | 3 | 0 | 0 | 0 | 45 | 48 | <!-- axf-plugin:agent-voice -->
+| `plugin:ui-review` | 9 | 0 | 2 | 1 | 32 | 44 | <!-- axf-plugin:ui-review -->
+| `plugin:agent-swarm` | 3 | 0 | 0 | 2 | 33 | 38 | <!-- axf-plugin:agent-swarm -->
+| `plugin:claude-handoff` | 6 | 0 | 0 | 0 | 32 | 38 | <!-- axf-plugin:claude-handoff -->
+| `plugin:claude-accounts` | 0 | 0 | 0 | 0 | 36 | 36 | <!-- axf-plugin:claude-accounts -->
+| `plugin:plan-studio-2` | 0 | 0 | 0 | 1 | 33 | 34 | <!-- axf-plugin:plan-studio-2 -->
+| `plugin:notify-control` | 0 | 0 | 0 | 0 | 32 | 32 | <!-- axf-plugin:notify-control -->
+| `plugin:voice-notes` | 1 | 0 | 0 | 0 | 31 | 32 | <!-- axf-plugin:voice-notes -->
+| `plugin:build-profiles` | 1 | 0 | 0 | 0 | 30 | 31 | <!-- axf-plugin:build-profiles -->
+| `plugin:chat-viewer` | 0 | 0 | 0 | 0 | 25 | 25 | <!-- axf-plugin:chat-viewer -->
+| `plugin:theme-manager` | 7 | 0 | 0 | 0 | 16 | 23 | <!-- axf-plugin:theme-manager -->
+| `plugin:plugin-manager` | 7 | 0 | 1 | 2 | 11 | 21 | <!-- axf-plugin:plugin-manager -->
+| `plugin:activity` | 6 | 0 | 0 | 0 | 13 | 19 | <!-- axf-plugin:activity -->
+| `plugin:systems-check` | 12 | 0 | 0 | 0 | 7 | 19 | <!-- axf-plugin:systems-check -->
+| `plugin:axhub-approvals` | 0 | 0 | 0 | 5 | 12 | 17 | <!-- axf-plugin:axhub-approvals -->
+| `plugin:ai-keys` | 1 | 0 | 0 | 0 | 15 | 16 | <!-- axf-plugin:ai-keys -->
+| `plugin:token-control` | 0 | 0 | 0 | 3 | 13 | 16 | <!-- axf-plugin:token-control -->
+| `plugin:codebase-changes` | 7 | 0 | 0 | 1 | 7 | 15 | <!-- axf-plugin:codebase-changes -->
+| `plugin:status-styles` | 0 | 0 | 0 | 0 | 14 | 14 | <!-- axf-plugin:status-styles -->
+| `plugin:axhub-users` | 0 | 0 | 0 | 0 | 12 | 12 | <!-- axf-plugin:axhub-users -->
+| `plugin:builds-page` | 1 | 0 | 1 | 0 | 10 | 12 | <!-- axf-plugin:builds-page -->
+| `plugin:claude-settings` | 0 | 0 | 0 | 0 | 12 | 12 | <!-- axf-plugin:claude-settings -->
+| `plugin:phone-connect` | 0 | 0 | 0 | 0 | 11 | 11 | <!-- axf-plugin:phone-connect -->
+| `plugin:wake-listener` | 0 | 0 | 0 | 1 | 10 | 11 | <!-- axf-plugin:wake-listener -->
+| `plugin:container-access` | 1 | 0 | 0 | 0 | 9 | 10 | <!-- axf-plugin:container-access -->
+| `plugin:snapshot-manager` | 2 | 0 | 0 | 0 | 8 | 10 | <!-- axf-plugin:snapshot-manager -->
+| `plugin:project-switcher` | 0 | 0 | 0 | 0 | 9 | 9 | <!-- axf-plugin:project-switcher -->
+| `plugin:shipped-features` | 2 | 0 | 0 | 0 | 7 | 9 | <!-- axf-plugin:shipped-features -->
+| `plugin:skin-gallery` | 0 | 0 | 0 | 0 | 8 | 8 | <!-- axf-plugin:skin-gallery -->
+| `plugin:approvals-banner` | 5 | 0 | 0 | 0 | 2 | 7 | <!-- axf-plugin:approvals-banner -->
+| `plugin:brand-library` | 0 | 0 | 0 | 0 | 7 | 7 | <!-- axf-plugin:brand-library -->
+| `plugin:claude-session` | 1 | 0 | 0 | 0 | 6 | 7 | <!-- axf-plugin:claude-session -->
+| `plugin:notes-browser` | 2 | 0 | 0 | 0 | 5 | 7 | <!-- axf-plugin:notes-browser -->
+| `plugin:axhub-account` | 0 | 0 | 0 | 1 | 5 | 6 | <!-- axf-plugin:axhub-account -->
+| `plugin:text-threads` | 0 | 0 | 0 | 0 | 6 | 6 | <!-- axf-plugin:text-threads -->
+| `plugin:amberx-listeners` | 0 | 0 | 0 | 0 | 5 | 5 | <!-- axf-plugin:amberx-listeners -->
+| `plugin:crew-live` | 3 | 0 | 0 | 0 | 1 | 4 | <!-- axf-plugin:crew-live -->
+| `plugin:pipeline-autofixer` | 1 | 0 | 0 | 0 | 3 | 4 | <!-- axf-plugin:pipeline-autofixer -->
+| `plugin:plugin-commands` | 0 | 0 | 0 | 0 | 4 | 4 | <!-- axf-plugin:plugin-commands -->
+| `plugin:agent-slots` | 0 | 0 | 0 | 0 | 3 | 3 | <!-- axf-plugin:agent-slots -->
+| `plugin:axhub-handoff` | 0 | 0 | 0 | 2 | 1 | 3 | <!-- axf-plugin:axhub-handoff -->
+| `plugin:console-commands` | 0 | 0 | 0 | 0 | 3 | 3 | <!-- axf-plugin:console-commands -->
+| `plugin:data-store` | 0 | 0 | 0 | 0 | 3 | 3 | <!-- axf-plugin:data-store -->
+| `plugin:fixer-watch` | 1 | 0 | 0 | 0 | 2 | 3 | <!-- axf-plugin:fixer-watch -->
+| `plugin:maintenance` | 0 | 0 | 0 | 0 | 2 | 2 | <!-- axf-plugin:maintenance -->
+| `plugin:molly-guide` | 0 | 0 | 0 | 0 | 2 | 2 | <!-- axf-plugin:molly-guide -->
+| `plugin:output-recorder` | 0 | 0 | 0 | 0 | 2 | 2 | <!-- axf-plugin:output-recorder -->
+| `plugin:plugin-switches` | 0 | 0 | 1 | 0 | 1 | 2 | <!-- axf-plugin:plugin-switches -->
+| `plugin:claude-badge` | 0 | 0 | 1 | 0 | 0 | 1 | <!-- axf-plugin:claude-badge -->
+| `plugin:github-app` | 0 | 0 | 0 | 0 | 1 | 1 | <!-- axf-plugin:github-app -->
+| `plugin:host-services` | 0 | 0 | 0 | 0 | 1 | 1 | <!-- axf-plugin:host-services -->
+| **all** | 337 | 2 | 19 | 43 | 1298 | 1699 |

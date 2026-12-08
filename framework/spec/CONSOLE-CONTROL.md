@@ -184,6 +184,59 @@ table; writes carry `audit { by, reason, at }`. Failure: `{ $axf, ok: false, cod
 Delivery, mailbox, `recent` / `all`, acks, wake through AmberX and the `status` field are console-commands' (CONTROL.md →
 Console). A console acks a console-control command with its answer envelope, so the caller gets the state it asked for.
 
+## Coverage — every screen and every element is voice-controllable
+
+Status: tightened Dec 8 2026 (build `watchdog-rule-support-builds`, rule 20). Check: `framework/cli/check-console-control.mjs`
+(CI, web job). Baseline: `framework/spec/console-control-baseline.json`.
+
+The rule: every view, tab, dialog, button, grid row and setting the console draws has a console-control address, and the
+address has a label a voice can say. Nothing is left out silently: an element that can never be a target says why, in the
+source, on the element.
+
+### What counts as addressed
+
+| Element | Addressed when |
+|---|---|
+| view, nav entry, settings tab, setting, plugin | it is in the inventory with an `address` (the registries give it one) |
+| tab row | a framework `TabGroup` with a static id; a hand-drawn `role="tab"` carries an address attribute |
+| grid, grid row | a `DataGrid` with an `id` (rows are `grid:<id>/row:<id>`); a hand-drawn data row (`<tr key>`, `role="row"` with a key, a clickable `<li>`) carries an address attribute |
+| button | a framework `Button` / `IconButton`; a hand-drawn `<button>` or `role="button"` carries an address attribute or hands its `ref` to `useControlTarget` |
+| dialog | a framework dialog (drawn by the dialog host, opened by its `function:`); a hand-drawn `role="dialog"`, `role="alertdialog"` or `<dialog>` carries `data-axf-target="panel:<id>"` |
+| field | a setting drawn by the settings registry; any other `Switch`, `Checkbox`, `TextField`, `SelectField`, `<input>`, `<select>`, `<textarea>` carries an address attribute (`type="hidden"` is not drawn and not counted) |
+| toolbar | `role="toolbar"` with an `aria-label` (its buttons are addressed by label under it) |
+
+Address attributes (`ADDRESS_ATTRS`): `data-axf-target` (the registry's DOM scanner), `data-axf-action` (a registered action's
+button), `data-axf-toolbar-button` (a page toolbar button), `data-axf-settings-nav` / `data-axf-settings-tab` (a settings tab) and
+`data-fx-dialog-surface` (the framework dialog host). Framework code that registers its rows or tabs in bulk with
+`useControlTargets` (DataGrid, TabGroup) is addressed without an attribute per element; a plugin never is.
+
+Reachable by voice: an address is only as good as its name, so an inventory entry (view, tab, settings tab, setting, button,
+function, plugin) whose `label` has no letter or digit counts as `unspoken`. What the label resolves to at run time (outranked,
+ambiguous, unlabeled on screen) is the reach walker's half (`check-console-reach.mjs`, below).
+
+### Exemptions carry a reason
+
+`data-axf-control-exempt="<why this can never be a target>"` on the element takes it out of its count. The reason is a plain
+string of at least three words, written in the source: no value, an expression, or one or two words counts under `exemptions`
+(baseline 0, so it fails CI) and the element still counts as a gap. There is no other way out: a props spread (`{...rest}`) no
+longer passes by itself. Reasoned exemptions are listed by `--gaps` and `--json` (`exempted: [{ kind, at, owner, reason }]`).
+
+### The ratchet
+
+`framework/spec/console-control-baseline.json` holds one number per count: `views`, `nav`, `tabGroups`, `settings`, `plugins`,
+`unspoken`, `toolbars`, `dataGrids`, `rawButtons`, `rawTabs`, `dialogs`, `rawRows`, `fields`, `exemptions`. A count above its
+baseline fails; a count missing from the baseline is held to 0. `--update` writes `min(today, baseline)` for every count, so
+it lowers the baseline and never raises it; the file is never edited upward by hand. The baseline holds totals only and names
+no plugin; per-owner numbers come from the check itself:
+
+| Command | Gives |
+|---|---|
+| `node framework/cli/check-console-control.mjs` | the check (CI) |
+| `… --update` | lock in lower counts after a fix |
+| `… --gaps` | today's gaps per owner (`console`, `framework`, `lib:<name>`, `plugin:<folder>`) as a markdown table |
+| `… --where <count> [--owner <owner>]` | `file:line` of every gap of one count |
+| `… --json` | `{ counts, baseline, errors, owners, exempted }` |
+
 ## The UI driver — ui-driver@1, anything visible is drivable by what it says
 
 Status: contract since Nov 30 2026 (build `whole-console-drivable-by-voice`, Fable). Reference: `framework/core/engines/ui-driver.ts`
