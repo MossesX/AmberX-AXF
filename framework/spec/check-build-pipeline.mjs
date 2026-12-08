@@ -5,8 +5,9 @@
  * crashes, then Pending ('crash-limit'); Pending otherwise only for a blocked upgrade, a session that needs Brett, or
  * a stop mid-phase. Golden cases live in fixtures/build-pipeline-exit.json: `transition` replays the pure
  * nextStatusOnExit(), `sessions` replays the dispatcher's endOutcome() on build records.
+ * queue-ask@1 (the queue action records who asked) replays fixtures/build-pipeline.json through queueAsk().
  *   node framework/spec/check-build-pipeline.mjs            compare the engine with the fixture
- *   node framework/spec/check-build-pipeline.mjs --write    regenerate the fixture's `out` blocks from the engine
+ *   node framework/spec/check-build-pipeline.mjs --write    regenerate the fixtures' `out` blocks from the engine
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -15,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '../..');
 const FIXTURE = join(HERE, 'fixtures/build-pipeline-exit.json');
+const QUEUE_FIXTURE = join(HERE, 'fixtures/build-pipeline.json');
 const WRITE = process.argv.includes('--write');
 
 const BP = await import('../core/build-pipeline.mjs');
@@ -160,6 +162,51 @@ eq(P.launchedPhase({ ...lp, pipeline: { ...lp.pipeline, phase: '', launchedAt: '
   ok(!BP.landedMove(wasLanded, { ...wasLanded, status: FM, fixMergeFailure: { ...rec, at: '2026-11-07T00:00:00.000Z' } }).ok, 'a revert older than the landing does not reopen it');
   const open = { ...wasLanded, status: FM, fixMergeFailure: rec, updatedAt: NOW };
   eq(BP.landedWins({ builds: [wasLanded] }, { builds: [open] }, { builds: [open] }).kept, [], 'a merge of copies keeps the reverted copy over the landed one');
+}
+
+// ------------------------------------------------------------------ queue-ask@1: the queue action records who asked
+{
+  const qf = JSON.parse(readFileSync(QUEUE_FIXTURE, 'utf8'));
+  eq(qf.$axf, 'build-pipeline-queue@1', 'queue fixture schema');
+  const at = Date.parse(qf.now);
+  for (const [who, kind] of Object.entries(qf.actors)) eq(BP.actorKind(who), kind, `actorKind(${JSON.stringify(who)})`);
+  const seen = new Set();
+  for (const c of qf.cases) {
+    const build = { id: c.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase(), status: 'pending', deleted: false, hidden: false, steps: [{ id: 's1', done: false }], ...c.build };
+    const r = BP.queueAsk(build, c.ask, { now: at });
+    const got = { ok: r.ok, code: r.code, kind: r.kind, patch: r.patch, ordered: BP.brettOrdered(build), filer: BP.filedBy(build).kind };
+    if (WRITE) c.out = got; else eq(got, c.out, `queue: ${c.name}`);
+    seen.add(r.code);
+    if (r.ok) {
+      ok(r.patch.queuedBy && r.patch.queuedSaid && r.patch.queuedAt, `queue: ${c.name}: an accepted ask stores queuedBy, queuedSaid and queuedAt`);
+      const rec = BP.normPipeline({ ...BP.emptyPipeline(), ...r.patch });
+      eq([rec.queuedBy, rec.queuedSaid, rec.queuedAt], [r.patch.queuedBy, r.patch.queuedSaid, r.patch.queuedAt], `queue: ${c.name}: the record keeps all three`);
+      ok(r.note.startsWith(`Queued by ${r.patch.queuedBy}: "`), `queue: ${c.name}: the history line names who asked and the words`);
+      if (r.kind === 'auto') ok(BP.brettOrdered(build) && r.patch.queuedSaid === build.origin.said.trim(), `queue: ${c.name}: the switch only queues a build Brett ordered, under his order`);
+    } else {
+      ok(BP.QUEUE_REFUSALS.includes(r.code) && r.why.length > 20 && r.why.includes(build.id) && r.patch === null, `queue: ${c.name}: a refusal has a code, a reason naming the build and no patch`);
+    }
+    if (c.why) ok(new RegExp(c.why).test(r.why), `queue: ${c.name}: reason "${r.why}" matches /${c.why}/`);
+  }
+  for (const code of BP.QUEUE_REFUSALS) ok(seen.has(code), `queue: the fixture covers the refusal ${code}`);
+  ok(seen.has(''), 'queue: the fixture covers an accepted ask');
+  // a build filed by the watchdog, the lander or a session never queues itself, whoever of the three asks and whatever words it brings
+  for (const filer of ['watchdog', 'lander', 'axf-some-build--agent']) for (const by of ['watchdog', 'auto-lander', 'axf-other--agent', BP.AUTO_QUEUE_BY]) {
+    const r = BP.queueAsk({ id: 'self', status: 'pending', origin: { said: '', by: filer, brief: 'x' } }, { by, said: 'Queue it.' }, { now: at });
+    ok(!r.ok && ['self-queue', 'not-ordered'].includes(r.code), `queue: filed by ${filer}, asked by ${by}: refused (${r.code})`);
+  }
+  // the switch: autoQueueable is queueAsk under the switch's name
+  const his = { id: 'his', status: 'pending', origin: { said: 'Build the thing.', verbatim: true, by: 'axf-session' } };
+  eq([BP.autoQueueable(his), BP.autoQueueable({ ...his, origin: { ...his.origin, verbatim: false } }).ok, BP.autoQueueable({ ...his, origin: { ...his.origin, by: 'lander' } }).ok, BP.autoQueueable({ ...his, origin: undefined }).ok, BP.autoQueueable({ ...his, filedBy: 'watchdog' }).ok], [{ ok: true, why: '' }, false, false, false, false], 'autoQueueable: only a build Brett ordered');
+  eq(BP.queueAsk(his, { by: BP.AUTO_QUEUE_BY, said: 'made up' }, { now: at }).patch.queuedSaid, 'Build the thing.', 'the switch never stores words of its own');
+  // the record: queuedSaid is optional, lives only while queued, and old records read as before
+  eq('queuedSaid' in BP.emptyPipeline(), false, 'emptyPipeline is unchanged (queuedSaid is optional)');
+  eq('queuedSaid' in BP.normPipeline({ queuedAt: QUEUED_AT, queuedBy: 'console' }), false, 'a record queued before the rule carries no queuedSaid');
+  eq(BP.normPipeline({ queuedAt: '', queuedBy: '', queuedSaid: 'Queue it.', runs: 1 }).queuedSaid, undefined, 'back in Pending: the words leave with queuedAt');
+  eq(BP.normPipeline({ queuedAt: '', queuedSaid: 'Queue it.' }), null, 'words alone are no record');
+  eq(BP.normPipeline({ queuedAt: QUEUED_AT, queuedSaid: '  Queue it.  ' }).queuedSaid, 'Queue it.', 'the words are kept trimmed');
+  eq(BP.queueAsk(his, { by: 'brett', said: 'Go.', at: 'nope' }, { now: at }).patch.queuedAt, qf.now, 'a bad time falls back to now');
+  if (WRITE) { writeFileSync(QUEUE_FIXTURE, `${JSON.stringify(qf, null, 2)}\n`); console.log(`build-pipeline: queue fixture written (${qf.cases.length} cases)`); }
 }
 
 if (WRITE) { writeFileSync(FIXTURE, `${JSON.stringify(fixture, null, 2)}\n`); console.log(`build-pipeline: fixture written (${fixture.transition.length} transition + ${fixture.sessions.length} session cases)`); }

@@ -17,7 +17,9 @@
  *
  * `pipeline` on a build (kept across orchestrator, Pending and queue writes; only the dispatcher and the queue
  * actions change it):
- *   queuedAt   ISO: when it entered the Queue ('' in Pending)        queuedBy  who queued it (brett | auto | console | …)
+ *   queuedAt   ISO: when it entered the Queue ('' in Pending)        queuedBy  who asked for it (brett | auto | console | …)
+ *   queuedSaid Brett's verbatim words that queued it (queue-ask@1, below; optional: only while queued, absent on
+ *              records queued before the rule)
  *   account    the Claude account the current / last run is on       session   its tmux session (axf-<id>--<agent>)
  *   slot       the agent-slots entry id of the current run           model     the model that run started on
  *   phase      the phase name that run was launched for ('' before the dispatcher recorded phases)
@@ -559,6 +561,7 @@ export function normPipeline(p) {
   const pl = p.planned && typeof p.planned === 'object' ? p.planned : null;
   const out = {
     queuedAt: iso(p.queuedAt), queuedBy: str(p.queuedBy, 80),
+    ...(iso(p.queuedAt) && str(p.queuedSaid, MAX_QUEUED_SAID).trim() ? { queuedSaid: str(p.queuedSaid, MAX_QUEUED_SAID).trim() } : {}), // optional: Brett's words that queued it; gone with queuedAt
     account: accountName(p.account), session: str(p.session, 120), slot: str(p.slot, 60), model: str(p.model, 20), phase: str(p.phase, 80),
     launchedAt: iso(p.launchedAt), runs: Number.isInteger(p.runs) && p.runs > 0 ? p.runs : 0, crashes: Number.isInteger(p.crashes) && p.crashes > 0 ? p.crashes : 0,
     lastRun: lr ? { at: iso(lr.at), exit: Number.isInteger(lr.exit) ? lr.exit : null, outcome: OUTCOMES.includes(lr.outcome) ? lr.outcome : 'finished', reason: EXIT_REASONS.includes(lr.reason) ? lr.reason : '', stepsLeft: Number.isInteger(lr.stepsLeft) ? lr.stepsLeft : 0, account: accountName(lr.account), session: str(lr.session, 120), phase: str(lr.phase, 80) } : null,
@@ -575,6 +578,101 @@ export function normPipeline(p) {
   };
   const empty = emptyPipeline();
   return JSON.stringify(out) === JSON.stringify(empty) ? null : out;
+}
+
+/*
+ * queue-ask@1: the queue action records who asked (rules 60 and 73; Brett, Dec 7 2026, the Tighten Up Watchdog review:
+ * nothing is a build in the Queue until he says so). Moving a build from Pending to the Queue takes an ask
+ *
+ *   { by, said, at }    by = who asked, said = Brett's verbatim words, at = when he said it (ISO; default now)
+ *
+ * and stores it on the pipeline record as queuedBy, queuedSaid and queuedAt. queueAsk() is the one rule; the callers
+ * (the orchestrator's queue action, the dispatcher's auto-queue) write its patch or surface its reason. Machine
+ * requeues of a build already past the Queue (phase-done, crash, parallel steps finished) are not a queue action:
+ * they keep the ask the build was queued with.
+ *
+ *   who asks (actorKind of `by`)        what it takes
+ *   brett | console                     Brett's words (`said`)
+ *   auto                                the Launch builds without asking switch: only a build Brett ordered
+ *                                       (brettOrdered: origin.said present, verbatim, not filed by the watchdog or the
+ *                                       lander); his order is the words stored
+ *   watchdog | lander | session         Brett's words, and never on a build they filed themselves: a build filed by
+ *                                       the watchdog, the lander or a session with no order from Brett never queues
+ *                                       itself. Brett queues it (by = brett, or the console).
+ *
+ * Refusals carry a code (QUEUE_REFUSALS) and a reason in plain words. Records queued before the rule carry no
+ * queuedSaid and are left as they are.
+ */
+export const QUEUE_ASK = 'queue-ask@1';
+export const MAX_QUEUED_SAID = 8000;
+export const ACTOR_KINDS = ['brett', 'console', 'auto', 'watchdog', 'lander', 'session'];
+/** The actors that never queue a build they filed themselves. */
+export const NEVER_SELF_QUEUE = Object.freeze(['watchdog', 'lander', 'session']);
+/** The name the Launch builds without asking switch queues under. */
+export const AUTO_QUEUE_BY = 'auto (Launch builds without asking)';
+export const QUEUE_REFUSALS = ['not-pending', 'no-asker', 'no-words', 'self-queue', 'not-ordered'];
+const ACTOR_LABEL = Object.freeze({ brett: 'Brett', console: 'the console', auto: 'the Launch builds without asking switch', watchdog: 'the watchdog', lander: 'the lander', session: 'a session' });
+
+/**
+ * What kind of actor a name is: '' for no name; brett; the watchdog and the lander by name (auto-lander is the
+ * lander); auto for the switch; console for the console's own button; every other name (a session id, an agent, the
+ * dispatcher, cli, headless) is a session.
+ */
+export function actorKind(who) {
+  const s = str(who, 200).trim().toLowerCase();
+  if (!s) return '';
+  if (/^brett\b/.test(s)) return 'brett';
+  if (s.includes('watchdog')) return 'watchdog';
+  if (s.includes('lander')) return 'lander';
+  if (/^auto\b/.test(s)) return 'auto';
+  if (/^console\b/.test(s)) return 'console';
+  return 'session';
+}
+/** Who filed a build: `filedBy` when the record carries it, else build-origin@1 `origin.by`. → { who, kind } ('' = unknown). */
+export function filedBy(b) {
+  const who = str(b?.filedBy, 120).trim() || str(b?.origin?.by, 120).trim();
+  return { who, kind: actorKind(who) };
+}
+/**
+ * Brett ordered this build: its origin carries his words, verbatim (not backfilled from older text), and it was not
+ * filed by the watchdog or the lander (their builds quote a standing rule, not an order for this build).
+ */
+export function brettOrdered(b) {
+  const o = b?.origin;
+  if (!o || typeof o !== 'object' || !str(o.said).trim() || o.verbatim === false) return false;
+  const k = filedBy(b).kind;
+  return k !== 'watchdog' && k !== 'lander';
+}
+/** May the Launch builds without asking switch queue this build? → { ok, why }. */
+export function autoQueueable(b) {
+  const r = queueAsk(b, { by: AUTO_QUEUE_BY });
+  return { ok: r.ok, why: r.why };
+}
+/**
+ * The queue action's rule. → { ok, code, why, kind, patch, note }:
+ *   ok     the build may enter the Queue; `patch` = { queuedAt, queuedBy, queuedSaid } for its pipeline record and
+ *          `note` the line for its history
+ *   !ok    `code` (one of QUEUE_REFUSALS) and `why` in plain words; no patch
+ */
+export function queueAsk(b, ask = {}, { now = Date.now() } = {}) {
+  const id = str(b?.id, 200) || 'the build';
+  const by = str(ask?.by, 80).trim();
+  const kind = actorKind(by);
+  const no = (code, why) => ({ ok: false, code, why, kind, patch: null, note: '' });
+  if (!canQueue(b)) return no('not-pending', `${id} is ${b ? `${b.deleted ? 'deleted' : str(b.status) || 'without a status'}${b.hidden ? ' (hidden)' : ''}` : 'not a build'}: only a Pending build can be queued`);
+  if (!by) return no('no-asker', `${id} is not queued: the queue action records who asked (queuedBy)`);
+  const filer = filedBy(b);
+  const ordered = brettOrdered(b);
+  let said = str(ask?.said, MAX_QUEUED_SAID).trim();
+  if (kind === 'auto') {
+    if (!ordered) return no('not-ordered', `${id} is not queued by itself: Launch builds without asking only queues builds Brett ordered, and this one ${NEVER_SELF_QUEUE.includes(filer.kind) && str(b?.origin?.said).trim() && b.origin.verbatim !== false ? `was filed by ${ACTOR_LABEL[filer.kind]}` : 'carries no verbatim words from him'}`);
+    said = str(b.origin.said, MAX_QUEUED_SAID).trim();
+  } else {
+    if (NEVER_SELF_QUEUE.includes(kind) && NEVER_SELF_QUEUE.includes(filer.kind) && !ordered) return no('self-queue', `${id} was filed by ${ACTOR_LABEL[filer.kind]} (${filer.who}) with no order from Brett: a build filed by the watchdog, the lander or a session never queues itself. Brett queues it.`);
+    if (!said) return no('no-words', `${id} is not queued: the queue action records Brett's verbatim words (queuedSaid)`);
+  }
+  const queuedAt = iso(ask?.at) || nowIso(now);
+  return { ok: true, code: '', why: '', kind, patch: { queuedAt, queuedBy: by, queuedSaid: said }, note: `Queued by ${by}: "${said.length > 200 ? `${said.slice(0, 199)}…` : said}"` };
 }
 
 /** Which table a build sits in ('' for builds the table does not show: built, complete, failed, blocked, archived). */
