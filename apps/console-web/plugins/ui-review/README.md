@@ -66,6 +66,40 @@ curl -H "Authorization: Bearer $AXF_TOKEN" -d '{"kind":"screen","name":"…","ap
 CLI writes this checkout's data folder (`AXF_UI_REVIEW_DIR` overrides). `rebuild-shots --submit` finds the submitter
 by capability (`service:ui-review@1` + `review.mjs`), never by folder name.
 
+## The one shots rule (build rule `ui-review-submit`, Dec 8 2026)
+
+Two build rules said the same job: *Every UI change goes to UI Review (desktop and phone shots) before the PR is
+ready* (`ui-review-submit`) and *UI Review items a build records are posted to the live console*
+(`ui-review-posted`). The Tighten Up Watchdog review (rules 41 and 67, Dec 7 2026) merged the second into the first.
+There is one rule now, and the VPS does it:
+
+> **Every UI change has its desktop and phone shots in the live UI Review.** Every build that changes UI has desktop
+> and phone shots of it in the live console's UI Review. The VPS does it (`deploy/ui-review-shots.mjs`): when a build
+> that changed UI has no shots there, it captures the missing ones and submits them through `review.mjs`, and after
+> the build is installed it checks that the submitted screens are really in the live console. A miss is a systems
+> check item. A build session that has its own shots still sends them the same way (`review.mjs submit … --console`,
+> desktop and phone).
+
+- **Row**: id `ui-review-submit`, doer vps, kind mechanical, phase after, check `gate:ui-review`, autofix
+  `ui-review-submit`, when ui. `ui-review-posted` stays in the store, switched off. The row's text lives in the job's
+  header and in its `RULE` export (`node deploy/ui-review-shots.mjs rule --json`).
+- **Send**: `node deploy/ui-review-shots.mjs run <build>` (or `sweep` for every recent build with a PR or a merge).
+  Changed UI = the files the build's branches or its merge touched (no files to read: the build's `ui` flag, else its
+  words). A viewport with no real picture in the build's live items (by build id, branch or PR; a predicted mockup or a
+  "before" does not count) is captured with `rebuild-shots.mjs` under the agent cap, from the build's worktree or, once
+  merged, the live checkout, and submitted as one item: kind `screen`, source `headless`, sender `build:<id>`, group
+  `<build id> - <Mon D h:mm AM/PM>`, a `--single-option` reason. Shots are sent whether the merge hold is on or off.
+- **Check**: once the build is installed (`landed.installOk` on its record, or a console deploy on the deploy log that
+  has its merge commit), every item the job submitted is in `GET items`, the build holds a desktop and a phone
+  picture, and every picture answers on `GET shot?path=`.
+- **A miss** (nothing reaches the screen, the capture or the submit failed, an item or a picture is not in the live
+  console after the install) is kept as a finding in the job's state
+  (`/opt/axf/.axf-console/ui-review-shots/state.json`, `findings`) and raised once per episode through the alert hub
+  with the systems check's key `system:ui-review-shots:<build>`, with the command that fixes it. The first clean pass
+  closes it. `node deploy/ui-review-shots.mjs findings` lists the open ones (exit 1 when there are any).
+- **Test**: `node deploy/test-ui-review-shots.mjs` (17 cases: the row, UI detection, coverage, capture plan, submit
+  arguments taken by the real `review.mjs`, the check after the install, misses raised once and closed).
+
 ## Screenshots tab (`ui-screenshot@1`, Nov 1 2026)
 
 Brett: UI Review only showed planned build screens waiting for a decision; there was no place for ad-hoc pictures.
