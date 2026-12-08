@@ -137,6 +137,7 @@ PIPELINE_ACTIVE_MAX = 10        # other active builds listed beside the first
 PIPELINE_BYTES_MAX = 32_000     # hard cap on the answer as JSON; rows are dropped from the end to fit
 # pipeline-2@1 (framework/core/pipeline-status.mjs): ACTIVE is pulling-main … merging-main, WAITING is split; the
 # statuses of builds from before pipeline 2.0 that mean the same are listed with them.
+# The tuple itself lives in build_lookup.ACTIVE (one list for the summary, the status table and the Active tab).
 PIPELINE_ACTIVE = ("pulling-main", "assigning-models", "ready", "sending", "building", "build-complete", "merging-pr", "pr-pulling-main",
                    "running-ci", "merging-main", "running", "landing", "fixing")
 PIPELINE_QUEUED = ("split", "queued")
@@ -147,42 +148,34 @@ def _text(v: Any, n: int) -> str:
     return s if len(s) <= n else s[: n - 1] + "…"
 
 
-def _in_project(b: dict[str, Any], project: str) -> bool:
-    profiles = b.get("profiles")
-    return b.get("project") == project or b.get("profile") == project or (isinstance(profiles, list) and project in profiles)
-
-
 def _status_set(status: Any) -> list[str]:
     vals = status.split(",") if isinstance(status, str) else list(status or [])
     return sorted({str(v).strip() for v in vals if str(v).strip()})
 
 
-def _builds_page(status: Any = None, project: str = "", limit: int = 0, offset: int = 0) -> dict[str, Any]:
-    """One page of the builds store, newest status change first: { ok, rev, total, counts, items }. `counts` is builds
-    per status for the project filter alone. data_store.builds_page (builds-page@1) answers when the data layer has
-    it; otherwise the same page is cut from the store as data_store reads it (builds_store: the axf-data tables after
-    the cut). Raises data_store.DataStoreError when axf-data can't be reached."""
+def _lookup() -> Any:
     here = str(Path(__file__).resolve().parent)
     if here not in sys.path:
         sys.path.insert(0, here)
-    import data_store
+    import build_lookup  # server/build_lookup.py: the one lookup and the one active query (build-lookup@1)
+    return build_lookup
+
+
+def _builds_page(status: Any = None, project: str = "", limit: int = 0, offset: int = 0) -> dict[str, Any]:
+    """One page of the builds store, newest status change first: { ok, rev, total, counts, items }. `counts` is builds
+    per status for the project filter alone. Read through build_lookup over the whole table: a project filter keeps
+    the rows tagged with that project and the rows tagged 'all' (they count as in every profile). The active set
+    (status == PIPELINE_ACTIVE) is build_lookup.active_rows, the same query the status table and the Active tab use,
+    so the summary's activeCount and the table cannot differ. Raises data_store.DataStoreError when axf-data can't be
+    reached."""
+    bl = _lookup()
     want = _status_set(status)
-    if callable(getattr(data_store, "builds_page", None)):
-        return data_store.builds_page(status=want or None, project=project or None, limit=limit, offset=offset)
-    import builds_store
-    doc = builds_store.read()
-    rows = [b for b in ((doc or {}).get("builds") or []) if isinstance(b, dict) and not b.get("deleted")]
-    if project:
-        rows = [b for b in rows if _in_project(b, project)]
-    counts: dict[str, int] = {}
-    for b in rows:
-        st = str(b.get("status") or "")
-        counts[st] = counts.get(st, 0) + 1
-    if want:
-        rows = [b for b in rows if str(b.get("status") or "") in want]
-    rows.sort(key=lambda b: str(b.get("statusAt") or b.get("updatedAt") or b.get("createdAt") or ""), reverse=True)
-    return {"ok": doc is not None, "rev": int(doc.get("rev") or 0) if doc is not None else -1, "total": len(rows),
-            "counts": dict(sorted(counts.items())), "items": rows[offset:offset + limit]}
+    if want and want == sorted(PIPELINE_ACTIVE):
+        act = bl.active_rows(project=project or None)
+        counts = bl.page(None, project or None, 0, 0).get("counts") or {}
+        return {"ok": act.get("ok", True), "rev": act.get("rev", -1), "total": int(act.get("total") or 0), "counts": counts,
+                "items": (act.get("items") or [])[offset:offset + limit]}
+    return bl.page(want or None, project or None, limit, offset)
 
 
 def _build_line(b: dict[str, Any]) -> dict[str, Any]:

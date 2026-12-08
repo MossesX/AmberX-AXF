@@ -48,7 +48,7 @@ def _build(i: int) -> dict[str, Any]:
     status = STATUSES[i % len(STATUSES)]
     return {
         "id": f"seed-{i:04d}", "number": f"B-{i:04d}", "title": f"Seeded build {i} " + "t" * 60, "status": status,
-        "profiles": ["all", "side"] if i % 5 == 0 else ["all"], "branch": f"claude/seed-{i:04d}", "pr": str(1000 + i),
+        "profiles": ["default", "side"] if i % 5 == 0 else ["default"], "branch": f"claude/seed-{i:04d}", "pr": str(1000 + i),
         "createdAt": f"2026-11-{1 + i % 25:02d}T08:00:00.000Z", "updatedAt": f"2026-11-{1 + i % 25:02d}T09:{i % 60:02d}:00.000Z",
         "statusAt": f"2026-11-{1 + i % 25:02d}T09:{i % 60:02d}:{i % 60:02d}.000Z",
         "detail": "d" * 6000,

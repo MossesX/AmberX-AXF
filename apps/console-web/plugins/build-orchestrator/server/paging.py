@@ -49,8 +49,9 @@ def _data_store() -> Any:
 
 
 def _in_project(b: dict[str, Any], project: str) -> bool:
-    profiles = b.get("profiles")
-    return b.get("project") == project or b.get("profile") == project or (isinstance(profiles, list) and project in profiles)
+    """build-lookup@1 membership: a row is in a project when it is tagged with it or tagged 'all' (every profile)."""
+    import build_lookup  # server/build_lookup.py, on sys.path wherever this plugin loads
+    return build_lookup.in_profile(b, project)
 
 
 def store_page(status: Any = None, project: str = "", limit: int = DEFAULT_LIMIT, offset: int = 0, *, deleted: bool = False) -> dict[str, Any]:
@@ -60,6 +61,9 @@ def store_page(status: Any = None, project: str = "", limit: int = DEFAULT_LIMIT
     ds = _data_store()
     want = statuses(status)
     limit, offset = max(0, min(int(limit), MAX_LIMIT)), max(0, int(offset))
+    if callable(getattr(ds, "builds_page", None)) and project and not deleted:
+        import build_lookup  # the profile's rows and the rows tagged 'all'
+        return {**build_lookup.page(want or None, project, limit, offset), "limit": limit, "offset": offset}
     if callable(getattr(ds, "builds_page", None)):
         return ds.builds_page(status=want or None, project=project or None, limit=limit, offset=offset, deleted=deleted)
     import builds_store
@@ -79,25 +83,17 @@ def store_page(status: Any = None, project: str = "", limit: int = DEFAULT_LIMIT
 
 
 def store_build(build_id: str) -> dict[str, Any] | None:
-    """One build's row by id (deleted ones too), or None. Never a status file."""
-    ds = _data_store()
-    if callable(getattr(ds, "build_row", None)):
-        return ds.build_row(build_id)
-    import builds_store
-    return next((b for b in builds_store.builds() if isinstance(b, dict) and b.get("id") == build_id), None)
+    """One build's row by id or number (deleted ones too), any profile tag ('all' included), or None. Never a status
+    file."""
+    _data_store()  # data_store on the path
+    import build_lookup  # by id, alias, pending id or number, whatever the row's profile tag
+    return build_lookup.find_build(build_id)
 
 
 def project_ids(project: str) -> set[str]:
-    """The ids of a project's builds, a page at a time from the store (ids only are kept)."""
-    out: set[str] = set()
-    offset = 0
-    while True:
-        page = store_page(project=project, limit=MAX_LIMIT, offset=offset, deleted=True)
-        items = page.get("items") or []
-        out.update(str(b.get("id")) for b in items if b.get("id"))
-        offset += len(items)
-        if not items or offset >= int(page.get("total") or 0):
-            return out
+    """The ids of a project's builds over the whole table, the rows tagged 'all' included (build_lookup)."""
+    import build_lookup
+    return build_lookup.profile_ids(project)
 
 
 class Filter:
