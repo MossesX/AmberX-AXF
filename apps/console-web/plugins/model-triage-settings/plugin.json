@@ -1,0 +1,133 @@
+{
+  "$axf": "plugin@1",
+  "id": "ai.amberx.axf.console.model-triage-settings",
+  "name": "Model triage",
+  "version": "0.1.0",
+  "kind": "module",
+  "apiLevel": 1,
+  "author": "Brett",
+  "description": "The model triage gate's settings and config screen (rule 36). Automatic / manual: automatic = the gate decides every step's model; manual = Brett's pick per step stands (written to the step as a pin, the gate's explicit override, so every lane gets it). Opus or Fable only. The config screen, Builds → Model triage: a tree on the left (open builds → their steps, and the gate's rules in groups) and a grid on the right (a build's steps with Brett's pick, the gate's model and rule, and what each runs on; or a group's rules with their switch and model). The mode and the picks are Brett's own signed-in click; the console token reads them and may edit rules. On REST /api/plugins/model-triage-settings (settings, tree, build/<id>, pick, rule), the MCP tools model_triage_settings_*, and `node apps/console-web/plugins/model-triage-settings/triage.mjs`.",
+  "targets": [
+    "axf-console"
+  ],
+  "provides": [
+    "view:model-triage-settings",
+    "settings-tab:model-triage-settings",
+    "action:model-triage-settings.open"
+  ],
+  "scopes": [
+    "ROUTES"
+  ],
+  "enabledByDefault": true,
+  "optional": [],
+  "banner": false,
+  "tabable": false,
+  "lifecycle": {
+    "$axf": "plugin-lifecycle@1",
+    "dataDir": ".axf-console/plugins/model-triage-settings",
+    "env": [
+      "AXF_MODEL_TRIAGE_SETTINGS_DIR"
+    ],
+    "mentions": []
+  },
+  "commands": {
+    "$axf": "plugin-commands@1",
+    "auto": true,
+    "items": [
+      {
+        "id": "mode",
+        "route": "GET /settings",
+        "title": "Model triage mode",
+        "tool": "model_triage_settings_mode",
+        "readOnly": true,
+        "description": "The model triage mode (automatic: the gate decides every step's model; manual: Brett's pick per step stands), how many steps Brett picked, the gate's rules in their groups, and whether this caller may change the mode.",
+        "output": "{ ok, mode: automatic | manual, picks, line, settings, gate: { enabled, defaults, rules, fields }, groups: [{ id, label, rules }], canChange }"
+      },
+      {
+        "id": "set-mode",
+        "route": "POST /settings",
+        "title": "Set the model triage mode",
+        "tool": "model_triage_settings_set_mode",
+        "description": "Set the mode to automatic or manual. Brett's own signed-in click in the console only: a session, MCP or voice call is refused (403). Manual pins every pick on its step at once; automatic takes back the pins this plugin set (picks are kept).",
+        "input": {
+          "type": "object",
+          "properties": {
+            "mode": { "type": "string", "enum": ["automatic", "manual"], "description": "automatic = the gate decides; manual = Brett's pick per step stands" }
+          },
+          "required": ["mode"]
+        }
+      },
+      {
+        "id": "tree",
+        "route": "GET /tree",
+        "title": "Model triage tree",
+        "tool": "model_triage_settings_tree",
+        "readOnly": true,
+        "description": "The config screen's tree: the open builds (newest change first, with their step counts and how many steps Brett picked) and the gate's rules in groups."
+      },
+      {
+        "id": "build",
+        "route": "GET /build/{build}",
+        "title": "A build's step models",
+        "tool": "model_triage_settings_build",
+        "readOnly": true,
+        "description": "One build's steps: Brett's pick, the gate's model, the rule that decided it and why, any pin on the step and what it runs on next.",
+        "input": {
+          "type": "object",
+          "properties": { "build": { "type": "string", "description": "the build id" } },
+          "required": ["build"]
+        }
+      },
+      {
+        "id": "pick",
+        "route": "POST /pick",
+        "title": "Pick a step's model",
+        "tool": "model_triage_settings_pick",
+        "description": "Brett's pick for one step: opus, fable or auto (take the pick back). His own signed-in click only (403 otherwise). In manual mode it is pinned on the step at once; in automatic mode it is kept until the mode is manual.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "build": { "type": "string", "description": "the build id" },
+            "step": { "type": "string", "description": "the step id (s3)" },
+            "model": { "type": "string", "enum": ["opus", "fable", "auto"], "description": "Opus or Fable only; auto = no pick, the gate decides" }
+          },
+          "required": ["build", "step", "model"]
+        }
+      },
+      {
+        "id": "rule",
+        "route": "POST /rule",
+        "title": "Edit a triage rule",
+        "tool": "model_triage_settings_rule",
+        "description": "One edit to a rule of the model triage gate: switch it on or off, or change the model it sends work to (opus or fable). Checked by the gate; logged in its history with who.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "string", "description": "the rule id (ci-fix, size, contracts, …)" },
+            "enabled": { "type": "boolean", "description": "on or off" },
+            "model": { "type": "string", "enum": ["opus", "fable"], "description": "the model the rule sends work to" }
+          },
+          "required": ["id"]
+        }
+      }
+    ]
+  },
+  "tokens": {
+    "$axf": "token-registry@1",
+    "uses": [
+      "--fx-dens-gap-2xs",
+      "--fx-dens-gap-lg",
+      "--fx-dens-gap-sm",
+      "--fx-dens-gap-xl",
+      "--fx-font-size",
+      "--fx-space"
+    ],
+    "defines": []
+  },
+  "builtWith": {
+    "model": "opus",
+    "builtAt": "2026-12-08"
+  },
+  "help": "help.json",
+  "opens": "main"
+}
