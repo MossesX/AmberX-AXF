@@ -1,0 +1,28 @@
+{
+ "$axf": "asset@1",
+ "type": "container",
+ "id": "overlay-menu-cards",
+ "name": "overlay-menu: Cards",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "One card per item in a grid (four across on a desktop): name and state chip on top, since / file / reason stacked under it, the button at the bottom of the card. The most room per item, and a later menu item is one more card. Phone: one card per row, so the four fill about a screen.",
+ "tags": [
+  "ui-choice",
+  "choice-set:overlay-menu",
+  "choice-option:cards"
+ ],
+ "data": {
+  "variant": "card",
+  "header": "plain",
+  "padding": "sm",
+  "elevation": 1,
+  "collapsible": false,
+  "overlayMenu": {
+   "look": "cards",
+   "settingKey": "phone-connect.overlayMenu.look",
+   "view": "view:phone-connect-overlay-menu",
+   "shows": "card grid: item, state chip, since, file, reason, button"
+  },
+  "builtFor": "plugin:phone-connect"
+ }
+}
