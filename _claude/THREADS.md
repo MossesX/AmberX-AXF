@@ -853,19 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-06 20:40 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 20:46 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 20:47 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 20:57 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 20:58 UTC · `watchdog-fix-unknown-started-axf-14` note (all) · watchdog
-- 2026-12-06 20:58 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 20:58 UTC · `watchdog-fix-unknown-started-axf-14` note (all) · orchestrator
-- 2026-12-06 21:06 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 21:06 UTC · `watchdog-fix-unknown-started-axf-14` note (all) · orchestrator
-- 2026-12-06 21:06 UTC · `watchdog-fix-unknown-started-axf-14` s1 done (all) · headless
-- 2026-12-06 21:06 UTC · `watchdog-fix-unknown-started-axf-14` note (all) · orchestrator
-- 2026-12-06 21:06 UTC · `watchdog-fix-unknown-started-axf-14` → build-complete (all) · headless
-- 2026-12-06 21:06 UTC · `watchdog-fix-unknown-started-axf-14` note (all) · orchestrator
 - 2026-12-06 21:12 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
 - 2026-12-06 21:13 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
 - 2026-12-06 21:17 UTC · `watchdog-fix-unknown-started-axf-14` → merging-pr, note (all) · lander
@@ -1253,6 +1240,19 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-08 08:11 UTC · `watchdog-support-opus-builds` → merging-main, note (all) · lander
 - 2026-12-08 08:11 UTC · `watchdog-support-opus-builds` note (all) · lander
 - 2026-12-08 08:11 UTC · `watchdog-support-opus-builds` → landed, merged, note (all) · lander
+- 2026-12-08 08:12 UTC · `watchdog-support-opus-builds` note (all) · orchestrator
+- 2026-12-08 08:38 UTC · `fix-forward-4d88fdd53-1` added (1 steps) (all) · Earl the Ear
+- 2026-12-08 08:39 UTC · `fix-forward-4d88fdd53-1` PR 1150, note (all) · orchestrator
+- 2026-12-08 08:43 UTC · `fix-forward-4d88fdd53-1` s1 done (all) · headless
+- 2026-12-08 08:43 UTC · `fix-forward-4d88fdd53-1` note (all) · orchestrator
+- 2026-12-08 08:43 UTC · `fix-forward-4d88fdd53-1` → build-complete, note (all) · headless
+- 2026-12-08 08:43 UTC · `fix-forward-4d88fdd53-1` note (all) · orchestrator
+- 2026-12-08 08:43 UTC · `fix-forward-4d88fdd53-1` note (all) · orchestrator
+- 2026-12-08 08:44 UTC · `fix-forward-4d88fdd53-1` → merging-pr, note (all) · lander
+- 2026-12-08 08:44 UTC · `fix-forward-4d88fdd53-1` → pr-pulling-main (all) · lander
+- 2026-12-08 08:44 UTC · `fix-forward-4d88fdd53-1` → running-ci (all) · lander
+- 2026-12-08 09:11 UTC · `fix-forward-4d88fdd53-1` → merging-main (all) · lander
+- 2026-12-08 09:11 UTC · `fix-forward-4d88fdd53-1` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
