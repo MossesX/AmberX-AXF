@@ -7,9 +7,10 @@
  *   node handoff.mjs build [--out <dir>] [--json]    write the kit (default _claude/handoff in this checkout)
  *   node handoff.mjs prompt                          print the handoff prompt
  *   node handoff.mjs plan                            what the kit is made of, by category (JSON, sizes only)
- *   node handoff.mjs session [--save] [--json]       what's still open (change log, pending builds, open PRs, notes) as a
- *                                                    summary for an existing Project on another account; --save keeps it
- *                                                    for the kit (_claude/handoff/ACTIVE-THREADS.md)
+ *   node handoff.mjs session [--save] [--json]       what's still open (change log, pending builds, open PRs, notes, the
+ *                                                    threads to recreate) as a summary for an existing Project on another
+ *                                                    account; --save keeps it for the kit (_claude/handoff/ACTIVE-THREADS.md);
+ *                                                    --threads-stdin reads the hand-written threads list as JSON on stdin
  *   node handoff.mjs publish [--json]                build on GitHub's current branch and push _claude/handoff (GITHUB_TOKEN)
  *   node handoff.mjs collect [--host <name>] [--out <file>] [--quiet] [--throttle <s>]
  *                                                    this machine's ~/.claude → the console (data folder, or the
@@ -21,11 +22,12 @@
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, hostname } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_CONTEXT, DEFAULT_SESSION_NOTES, HOST_RE, KIT_DIR, SESSION_FILE, buildKit, openChanges, openPending, projectFacts, sessionMd, sessionPrompt, sessionThreads, secretNames, collectUserScope, defaultClaudeAi, diffSources, fingerprint, machineError, repoSources,
 } from './handoff-core.mjs';
+import { THREADS_MAX, parseBranchRefs, parseStatus, parseWorktreeList, threadCounts } from './threads.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const SCRIPT = join(HERE, 'handoff.mjs');
@@ -205,25 +207,80 @@ export function sessionNotes(dir = DATA) {
   return typeof n === 'string' ? n : DEFAULT_SESSION_NOTES;
 }
 
-/** Build the summary (and keep it for the kit with save). */
 /** The hand-written open-threads list (one per line: `Title: where it stood`), recreated on the other account. */
 export function sessionThreadNotes(dir = DATA) {
   const t = readJson(join(dir, 'session.json'))?.threads;
   return typeof t === 'string' ? t : '';
 }
 
-export async function session({ root = ROOT, dir = DATA, save = false, now = new Date().toISOString() } = {}) {
+/** The saved hand-written threads list ([{id, title, firstMessage}]): this console's copy in the data folder. */
+export function loadHandwritten(dir = DATA) {
+  const doc = readJson(join(dir, 'handoff-threads.json'));
+  const rows = Array.isArray(doc) ? doc : doc?.entries;
+  return (Array.isArray(rows) ? rows : []).filter((e) => e && typeof e === 'object' && typeof e.title === 'string' && e.title.trim())
+    .map((e) => ({ id: String(e.id ?? ''), title: e.title, firstMessage: String(e.firstMessage ?? '') })).slice(0, THREADS_MAX.handwritten);
+}
+
+/** Files a headless session's runner leaves at a worktree's root (its brief, lock and logs): not unfinished work. */
+const runnerFile = (file, worktree) => !file.includes('/') && (file.startsWith('.axf-') || file === `${basename(worktree)}.jsonl` || file === `${basename(worktree)}.log`);
+
+/**
+ * Unfinished work in this checkout, for threads.mjs: every worktree with uncommitted files, and every local branch
+ * with commits that are not pushed (ahead of its upstream, or never pushed and ahead of the default branch). Work on
+ * the default branch itself is not a thread and is left out; so is a clean branch whose remote branch is gone (merged). Newest branches first; a machine with hundreds of
+ * worktrees is read until `budgetMs` is used up (the newest are the ones still open). Reads git only; a checkout git
+ * can't read gives an empty list.
+ */
+export function unfinishedWork(root = ROOT, defaultBranch = 'main', { host = hostname(), budgetMs = 15_000 } = {}) {
+  const started = Date.now();
+  const inTime = () => Date.now() - started < budgetMs;
+  const refs = parseBranchRefs(git(['for-each-ref', '--format=%(refname:short)%09%(upstream:short)%09%(upstream:track)%09%(committerdate:iso-strict)%09%(subject)', '--sort=-committerdate', 'refs/heads'], root))
+    .filter((r) => r.branch !== defaultBranch);
+  const rank = new Map(refs.map((r, i) => [r.branch, i]));
+  const base = git(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${defaultBranch}`], root) ? `origin/${defaultBranch}` : defaultBranch;
+  const trees = parseWorktreeList(git(['worktree', 'list', '--porcelain'], root)).filter((w) => w.branch !== defaultBranch && existsSync(w.path))
+    .sort((a, b) => (rank.get(a.branch) ?? refs.length) - (rank.get(b.branch) ?? refs.length));
+  const treeOf = new Map(trees.filter((w) => w.branch).map((w) => [w.branch, w]));
+  const out = [];
+  const facts = (r, w) => {
+    let unpushed = r?.unpushed ?? 0;
+    let neverPushed = false;
+    if (r && r.unpushed === null) { // never pushed: its commits that the default branch doesn't have
+      unpushed = Number(git(['rev-list', '--count', `${base}..refs/heads/${r.branch}`], root)) || 0;
+      neverPushed = unpushed > 0;
+    }
+    let st = { uncommitted: 0, files: [] };
+    if (w) {
+      const all = parseStatus(git(['status', '--porcelain', '--untracked-files=normal'], w.path), Infinity).files.filter((f) => !runnerFile(f, w.path));
+      st = { uncommitted: all.length, files: all.slice(0, 5) };
+    }
+    if (st.uncommitted || unpushed) out.push({ branch: r?.branch ?? '', path: w?.path ?? '', host, uncommitted: st.uncommitted, files: st.files, unpushed, neverPushed, lastCommit: r?.lastCommit ?? null });
+  };
+  for (const r of refs) { if (!inTime() || out.length >= THREADS_MAX.unfinished * 2) break; facts(r, treeOf.get(r.branch)); }
+  for (const w of trees.filter((t) => !t.branch)) { if (!inTime()) break; facts(null, w); } // worktrees with no branch
+  return out;
+}
+
+/**
+ * Build the summary (and keep it for the kit with save). `handwritten` = the saved threads list when the caller has
+ * it (the console passes it on stdin: `session --threads-stdin`); otherwise this console's copy is read.
+ */
+export async function session({ root = ROOT, dir = DATA, save = false, now = new Date().toISOString(), handwritten = null } = {}) {
   const manifest = readJson(join(root, 'project.manifest.json')) ?? {};
-  const P = projectFacts(manifest, git(['rev-parse', 'HEAD'], root), manifest.repo?.defaultBranch || 'main', now);
+  const defaultBranch = manifest.repo?.defaultBranch || 'main';
+  const P = projectFacts(manifest, git(['rev-parse', 'HEAD'], root), defaultBranch, now);
   const [changes, pending, pr] = await Promise.all([loadChanges(), loadPending(), loadPrs(P.repo)]);
-  const markdown = sessionMd({ P, now, changes, pending, prs: pr.prs, prsNote: pr.note, notes: sessionNotes(dir), threads: sessionThreadNotes(dir) });
+  const threadInfo = { changes, prs: pr.prs, threads: sessionThreadNotes(dir), handwritten: handwritten ?? loadHandwritten(dir), worktrees: unfinishedWork(root, defaultBranch), now };
+  const markdown = sessionMd({ P, pending, prsNote: pr.note, notes: sessionNotes(dir), ...threadInfo });
   if (save) {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     writeFileSync(join(dir, 'session.md'), markdown, { mode: 0o600 });
   }
+  const threads = sessionThreads(threadInfo);
   return {
     markdown, prompt: sessionPrompt(markdown), savedAt: save ? now : '',
-    counts: { changes: openChanges(changes).length, pending: openPending(pending).length, prs: pr.prs ? pr.prs.length : null, threads: sessionThreads({ changes, prs: pr.prs, threads: sessionThreadNotes(dir), now }).length },
+    counts: { changes: openChanges(changes).length, pending: openPending(pending).length, prs: pr.prs ? pr.prs.length : null, threads: threads.length, threadSources: threadCounts(threads) },
+    threads: threads.map(({ id, source, title, branch, pr: n }) => ({ id, source, title, ...(branch ? { branch } : {}), ...(n ? { pr: n } : {}) })),
   };
 }
 
@@ -326,7 +383,12 @@ async function main(argv) {
     case 'prompt': return console.log(build().prompt);
     case 'plan': return console.log(JSON.stringify(plan()));
     case 'session': {
-      const r = await session({ save: !!flags.save });
+      let handwritten = null;
+      if (flags['threads-stdin']) {
+        const doc = JSON.parse(readFileSync(0, 'utf8') || '{}');
+        handwritten = Array.isArray(doc) ? doc : Array.isArray(doc?.entries) ? doc.entries : [];
+      }
+      const r = await session({ save: !!flags.save, handwritten });
       return out(r, r.markdown);
     }
     case 'publish': {

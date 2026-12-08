@@ -1,0 +1,14 @@
+/* The hand-written threads editor (HandoffThreads.tsx): layout only. Every value is an asset token; controls keep their own look. */
+.axp-claude-handoff-threads { display: flex; flex-direction: column; gap: var(--fx-dens-gap-md); min-width: 0 }
+.axp-claude-handoff-threads__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-md) }
+.axp-claude-handoff-threads__meta { margin: 0; color: var(--fx-muted); font-size: var(--fx-type-root-sm) }
+.axp-claude-handoff-threads__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--fx-dens-gap-md) }
+.axp-claude-handoff-threads__entry { min-width: 0 }
+.axp-claude-handoff-threads__item { border: var(--fx-border-w) solid var(--fx-border); border-radius: var(--fx-radius-sm); padding: var(--fx-dens-gap-md) var(--fx-dens-gap-lg); min-width: 0 }
+.axp-claude-handoff-threads__item > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-md); min-width: 0 }
+.axp-claude-handoff-threads__item[open] > summary { margin-bottom: var(--fx-dens-gap-md) }
+.axp-claude-handoff-threads__n { color: var(--fx-muted); font-variant-numeric: tabular-nums }
+.axp-claude-handoff-threads__title { flex: 1; min-width: 0; overflow-wrap: anywhere }
+.axp-claude-handoff-threads__fields { display: flex; flex-direction: column; gap: var(--fx-dens-gap-md); min-width: 0 }
+.axp-claude-handoff-threads__fields > .fx-field { margin: 0; min-width: 0 }
+.axp-claude-handoff-threads__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-md); margin-top: var(--fx-dens-gap-md) }

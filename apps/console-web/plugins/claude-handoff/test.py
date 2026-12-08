@@ -36,6 +36,10 @@ def git(*args, cwd=None):
 print("claude-handoff self-test")
 r = subprocess.run(["node", str(HERE / "test.mjs")], capture_output=True, text=True)
 check(r.returncode == 0, f"core + CLI (test.mjs): {r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr[-300:]}")
+r = subprocess.run(["node", "--test", str(HERE / "threads.test.mjs"), str(HERE / "threads-prompt.test.mjs")], capture_output=True, text=True)
+check(r.returncode == 0, f"threads to recreate, collector + prompt block (threads.test.mjs, threads-prompt.test.mjs): {'passed' if r.returncode == 0 else r.stdout[-600:]}")
+r = subprocess.run([sys.executable, str(HERE / "server" / "test_handoff_threads.py")], capture_output=True, text=True)
+check(r.returncode == 0, f"hand-written threads list (server/test_handoff_threads.py): {r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr[-300:]}")
 
 # a scratch repo with a "GitHub" (bare repo) behind it
 ROOT = Path(tempfile.mkdtemp(prefix="axf-handoff-root-"))
@@ -59,6 +63,9 @@ git("push", "-q", str(BARE), "main", cwd=ROOT)
 git("remote", "add", "origin", "https://github.com/MossesX/test-handoff.git", cwd=ROOT)
 
 RESULTS = Path(tempfile.mkdtemp(prefix="axf-handoff-results-"))
+sys.path.insert(0, str(REPO / "apps/console-web/server"))
+import data_store  # noqa: E402,F401 — the console's data layer reads its registry from the real checkout, before AXF_ROOT moves
+
 os.environ.update({"AXF_HANDOFF_RESULTS": str(RESULTS), "AXF_WALL_HUB": "https://hub.example.com", "AXF_ROOT": str(ROOT), "AXF_HANDOFF_DATA": str(DATA), "AXF_HANDOFF_NO_THREAD": "1", "GITHUB_TOKEN": "test-token",
                    "AXF_LIFECYCLE_PUSH_URL": str(BARE), "AXF_LIFECYCLE_BRANCH": "main", "HOME": str(HOME)})
 sys.path.insert(0, str(REPO / "apps/console-web/server"))
@@ -252,8 +259,33 @@ check("Thread X waits on a card." in md and s1["prompt"].endswith(md) or md in s
 check(not s1["published"] and "GITHUB_TOKEN" in (s1.get("note") or ""), "without GITHUB_TOKEN the session isn't published and says why")
 check((DATA / "session.md").exists() and oct((DATA / "session.md").stat().st_mode & 0o777) == "0o600", "session.md saved owner-only")
 check(c.get("/p/session").json().get("notes") == "Thread X waits on a card.", "notes are kept for next time")
-check("### Thread" in md and "BanVue" in md and "recreate the open threads" in s1["prompt"], "the open-threads list becomes threads to recreate in the prompt")
-check(c.get("/p/session").json().get("threads") == "BanVue: waits on a model pick" and s1["counts"].get("threads", 0) >= 2, "the threads list is kept and counted")
+check("## Threads to recreate" in md and "### 1. " in md and "BanVue" in md and "recreate the open threads" in s1["prompt"], "the open-threads list becomes threads to recreate in the prompt")
+check("never several in one session" in md and "_claude/THREADS.md" in md, "the prompt tells the other account to start one thread per entry")
+g = c.get("/p/session").json()
+check(g.get("threads") == "" and [e["title"] for e in g.get("handwritten", [])] == ["BanVue"] and s1["counts"].get("threads", 0) >= 2, "the older one-per-line list moves into the saved list and is counted")
+
+# the hand-written threads list (stored through the data layer, in the plugin's data folder)
+t0 = c.get("/p/threads").json()
+check([e["title"] for e in t0["entries"]] == ["BanVue"] and t0["limits"]["entries"] == 100, "GET /threads lists the hand-written threads")
+t1 = c.post("/p/threads", json={"title": "Skin gallery", "firstMessage": "Pick up the skin gallery: the picker waits on a logo."}).json()
+sid = t1["entry"]["id"]
+check(len(t1["entries"]) == 2 and t1["entry"]["title"] == "Skin gallery", "POST /threads adds one")
+check(c.post("/p/threads", json={"title": "  "}).status_code == 400 and c.post("/p/threads", json={"title": "x" * 121}).status_code == 400, "a thread needs a title of at most 120 characters")
+t2 = c.put(f"/p/threads/{sid}", json={"title": "Skin gallery picker"}).json()
+check(t2["entry"]["title"] == "Skin gallery picker" and t2["entry"]["firstMessage"].startswith("Pick up the skin gallery"), "PUT /threads/{id} changes only what is sent")
+check(c.put("/p/threads/t-nope", json={"title": "x"}).status_code == 404 and c.delete("/p/threads/t-nope").status_code == 404, "an unknown thread is a 404")
+t3 = c.post("/p/threads/order", json={"ids": [sid]}).json()
+check([e["title"] for e in t3["entries"]] == ["Skin gallery picker", "BanVue"], "POST /threads/order reorders")
+check(c.post("/p/threads/order", json={"ids": ["t-nope"]}).status_code == 404, "an order naming an unknown thread is refused")
+s2 = c.post("/p/session", json={}).json()
+md2 = s2["markdown"]
+check("Skin gallery picker" in md2 and "the picker waits on a logo." in md2 and "Source: hand-written" in md2, "the saved list is in the prompt, each with its first message")
+check(md2.index("Skin gallery picker") < md2.index("### ", md2.index("Skin gallery picker")) and md2.index("Skin gallery picker") < md2.rindex("BanVue"), "in the saved order")
+check(s2["counts"]["threadSources"]["handwritten"] == 2 and any(t["source"] == "handwritten" for t in s2["threads"]), "the answer counts the threads by source")
+check((DATA / "handoff-threads.json").exists() and oct((DATA / "handoff-threads.json").stat().st_mode & 0o777) == "0o600", "the list is one owner-only document in the data folder")
+left = c.delete(f"/p/threads/{sid}").json()
+check([e["title"] for e in left["entries"]] == ["BanVue"], "DELETE /threads/{id} removes one")
+check("Skin gallery picker" not in c.post("/p/session", json={}).json()["markdown"], "a removed thread leaves the prompt")
 check(c.post("/p/session", json={"notes": "x" * 9000}).status_code == 422, "overlong notes are refused")
 os.environ.pop("AXF_DATA_DIR")
 

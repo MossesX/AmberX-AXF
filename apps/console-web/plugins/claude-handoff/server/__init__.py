@@ -5,7 +5,8 @@ The kit itself is built by handoff.mjs (same code as the CLI); this part runs it
 cleared when the kit is published or the reminder is dismissed.
 
 Every route needs the console token and answers 404 while the plugin is off (the console adds both). Never on MCP.
-Data only in .axf-console/plugins/claude-handoff/ (state, config, claude.ai list, machines, preview).
+Data only in .axf-console/plugins/claude-handoff/ (state, config, claude.ai list, machines, preview, the hand-written
+threads list: handoff_threads.py, through the console's data layer).
 """
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from . import handoff_threads
 from . import results as hub_results
 
 import console_context as cx
@@ -90,10 +92,10 @@ def _config() -> dict[str, Any]:
     return out
 
 
-def _node(*args: str, timeout: int = 60) -> dict[str, Any]:
+def _node(*args: str, timeout: int = 60, stdin: str | None = None) -> dict[str, Any]:
     env = {**os.environ, "AXF_ROOT": str(_root()), "AXF_HANDOFF_DATA": str(_data())}
     try:
-        r = subprocess.run(["node", str(SCRIPT), *args, "--json"], capture_output=True, text=True, timeout=timeout, env=env, cwd=str(_root()))
+        r = subprocess.run(["node", str(SCRIPT), *args, "--json"], capture_output=True, text=True, timeout=timeout, env=env, cwd=str(_root()), input=stdin)
     except subprocess.TimeoutExpired as e:
         raise HTTPException(504, f"handoff.mjs {args[0]} took too long") from e
     if r.returncode != 0:
@@ -363,6 +365,7 @@ def get_session() -> dict[str, Any]:
     md = _data() / "session.md"
     return {"notes": saved.get("notes") if isinstance(saved, dict) else None,
             "threads": (saved.get("threads") if isinstance(saved, dict) else "") or "",
+            "handwritten": _threads(handoff_threads.list_entries),
             "savedAt": (saved.get("savedAt") if isinstance(saved, dict) else "") or "",
             "markdown": md.read_text("utf-8") if md.is_file() else ""}
 
@@ -374,9 +377,11 @@ def post_session(req: SessionReq) -> dict[str, Any]:
     with _lock:
         if req.notes is not None:
             _write(_session_notes_path(), {**(_read(_session_notes_path(), {}) or {}), "notes": req.notes})
-        if req.threads is not None:
+        if req.threads is not None:  # the older one-per-line list: its lines join the saved list
             _write(_session_notes_path(), {**(_read(_session_notes_path(), {}) or {}), "threads": req.threads})
-        r = _node("session", "--save", timeout=90)
+        _threads(_import_old_threads)
+        handwritten = _threads(handoff_threads.list_entries)
+        r = _node("session", "--save", "--threads-stdin", timeout=90, stdin=json.dumps({"entries": handwritten}))
         _write(_session_notes_path(), {**(_read(_session_notes_path(), {}) or {}), "savedAt": r.get("savedAt", "")})
     published: dict[str, Any] | None = None
     note = ""
@@ -389,6 +394,84 @@ def post_session(req: SessionReq) -> dict[str, Any]:
         else:
             note = "Not published: this console has no GITHUB_TOKEN, so the kit on GitHub doesn't have this summary yet. Paste the copied text instead."
     return {**r, "published": published, "note": note}
+
+
+# ── the hand-written threads list (handoff_threads.py: stored through the console's data layer) ──────────────────────
+
+class ThreadReq(BaseModel):
+    title: str = Field(max_length=400)
+    firstMessage: str = Field(default="", max_length=20000)
+
+
+class ThreadEditReq(BaseModel):
+    title: str | None = Field(default=None, max_length=400)
+    firstMessage: str | None = Field(default=None, max_length=20000)
+
+
+class ThreadOrderReq(BaseModel):
+    ids: list[str] = Field(max_length=200)
+
+
+def _threads(fn: Any, *args: Any, **kw: Any) -> Any:
+    try:
+        return fn(*args, **kw)
+    except handoff_threads.ThreadsError as e:
+        raise HTTPException(e.status, str(e)) from e
+
+
+def _import_old_threads() -> None:
+    """The older one-per-line list (session.json → threads) moves into the saved list once, then is cleared."""
+    saved = _read(_session_notes_path(), {})
+    old = saved.get("threads") if isinstance(saved, dict) else ""
+    if isinstance(old, str) and old.strip():
+        handoff_threads.import_lines(old)
+        _write(_session_notes_path(), {**saved, "threads": ""})
+
+
+def _threads_view() -> dict[str, Any]:
+    return {"entries": handoff_threads.list_entries(), "limits": {"title": handoff_threads.TITLE_MAX, "firstMessage": handoff_threads.MESSAGE_MAX, "entries": handoff_threads.ENTRIES_MAX}}
+
+
+@router.get("/threads")
+def get_threads() -> dict[str, Any]:
+    """The hand-written threads the Handoff Session prompt lists under Threads to recreate, in their order."""
+    with _lock:
+        _threads(_import_old_threads)
+        return _threads(_threads_view)
+
+
+@router.post("/threads")
+def post_thread(req: ThreadReq) -> dict[str, Any]:
+    """Add a hand-written thread: a title and the first message a new thread on the other account starts with."""
+    with _lock:
+        _threads(_import_old_threads)
+        entry = _threads(handoff_threads.add, req.title, req.firstMessage)
+        return {"entry": entry, **_threads(_threads_view)}
+
+
+@router.post("/threads/order")
+def post_thread_order(req: ThreadOrderReq) -> dict[str, Any]:
+    """Put the hand-written threads in a new order (ids left out keep their order, after the named ones)."""
+    with _lock:
+        _threads(handoff_threads.reorder, req.ids)
+        return _threads(_threads_view)
+
+
+@router.put("/threads/{thread_id}")
+def put_thread(thread_id: str, req: ThreadEditReq) -> dict[str, Any]:
+    """Change a hand-written thread's title or first message (only what is sent changes)."""
+    with _lock:
+        entry = _threads(handoff_threads.edit, thread_id, req.title, req.firstMessage)
+        return {"entry": entry, **_threads(_threads_view)}
+
+
+@router.delete("/threads/{thread_id}")
+def delete_thread(thread_id: str) -> dict[str, Any]:
+    """Remove a hand-written thread from the list."""
+    with _lock:
+        if not _threads(handoff_threads.remove, thread_id):
+            raise HTTPException(404, "no such thread")
+        return _threads(_threads_view)
 
 
 @router.post("/preview")
