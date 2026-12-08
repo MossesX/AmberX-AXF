@@ -98,7 +98,10 @@
       "deploy/model-scoped-limits.test.mjs",
       "deploy/gate-drill/drill.mjs",
       "deploy/gate-drill/drill.test.mjs",
-      "deploy/pipeline-status/services.mjs"
+      "deploy/pipeline-status/services.mjs",
+      "deploy/watchdog/watches/build-reach.mjs",
+      "deploy/verify/build-reach-live.mjs",
+      "framework/spec/check-build-reach.mjs"
     ]
   },
   "commands": {
