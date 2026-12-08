@@ -37,6 +37,8 @@ ran. `cron.mjs recovery` says whether the pass is on (exit 1 when it is off).
 | A build not marked landed whose every step branch is already in `origin/main` (the squash merge of its PR, a merge the lander resolved, a deleted branch by its noted commits) | `landed`, with the merging PR and the merge commit: the rule "keep landed", `framework/cli/watchdog-keep-landed.mjs` (`scan` shows its verdicts). The store's guards still judge the write; a refusal is logged, never forced |
 | The lander saying the same line for a build 5 passes in a row with no change of head, PR or status (90 passes for a line that says work is under way: CI is running, a fix session works) | A stall (lander-stall@1, `lander-stall.mjs`; its `scan` shows what it sees): the row `lander/stalls/<build>.json` is written through the data store, one lander pass is run for the build (`run.mjs tick --only`), ONE alert goes to the phone (`watchdog.lander-stall`) and a note onto the build. The row follows the stall and is cleared when the lander moves on; a row cleared by hand re-arms the rule |
 
+| A build the pipeline summary shows that pipeline_build can't open by its ID or archive can't find (its own lookup, `pipeline.mjs show`, as a dry run: nothing is archived), or a summary activeCount that differs from the Active tab (read twice) | A finding (build-reach@1, `watches/build-reach.mjs`, every `buildReachEveryMin` = 10 min; `scan` shows it, `check` exits 1 on one): one row per finding in `console/watchdog/build-reach/<id>.json` (table `watchdog_build_reach`) through data-store@1, ONE alert to the phone (`watchdog.build-reach`) when it opens, the systems check item `build-reach` while it is open. It clears when a pass finds the row reachable or the build gone from the summary, and alerts again if it returns. An unreadable store stops nothing: the checks still land in the action log and one alert says so per outage. Found Dec 8 2026: B-3522, a row tagged profile 'all', showed as active for four days and nothing could open or archive it |
+
 Waiting is not stuck: a `split` build has no time budget at all while any build holds the active place, and a build
 that failed while active still holds it (the contract's `holdsActive`; Nov 21 2026: four builds were failed and given up
 on while they only waited behind a failed build). A `ready` step waits for a slot unless its build is the active one.
@@ -68,5 +70,6 @@ node deploy/watchdog/layer3.mjs check | run
 node deploy/watchdog/audits.mjs run [--force] | status | handoff
 node deploy/watchdog/cron.mjs install [--dir /opt/axf] | status | recovery | print | remove
 node deploy/watchdog/lander-stall.mjs scan [--json]
+node deploy/watchdog/watches/build-reach.mjs scan | check [--json]
 node --test deploy/watchdog/*.test.mjs
 ```

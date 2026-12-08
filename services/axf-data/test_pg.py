@@ -654,6 +654,28 @@ def test_lander_stalls_table():
         assert names['lander_stalls']['group'] == 'domain' and names['lander_stalls']['rows'] == 2 and 'lander-stall@1' in names['lander_stalls']['holds']
 
 
+def test_build_reach_table():
+    """console/watchdog/build-reach: one watchdog_build_reach row per finding; open findings are a query, a cleared one stays a row."""
+    with PgEnv() as c:
+        st = c.app.state.store
+        new = J(**{'if-none-match': '*'})
+        f = {'$axf': 'build-reach@1', 'id': 'detail--fix-forward-4ed51f192-1', 'kind': 'detail', 'build': 'fix-forward-4ed51f192-1', 'title': 'Fix forward: main is red',
+             'status': 'building', 'why': 'pipeline_build answers not found', 'state': 'open', 'firstSeenAt': '2026-12-08T12:00:00.000Z',
+             'lastSeenAt': '2026-12-08T12:10:00.000Z', 'passes': 2, 'alertedAt': '2026-12-08T12:00:01.000Z', 'clearedBy': None, 'clearedAt': None}
+        count = {**f, 'id': 'active-count', 'kind': 'active-count', 'build': '', 'title': '', 'status': '', 'why': 'activeCount 1, Active tab 0', 'passes': 'x'}
+        url = f"/v1/console/watchdog/build-reach/{f['id']}.json"
+        assert c.put(url, content=json.dumps(f), headers=new).status_code == 200
+        assert c.put('/v1/console/watchdog/build-reach/active-count.json', content=json.dumps(count), headers=new).status_code == 200
+        assert c.get(url, headers=H()).json() == json.loads(canonical(f))
+        assert st.fetchone("SELECT table_name FROM keys WHERE ns='console' AND path=%s", (f"watchdog/build-reach/{f['id']}.json",))['table_name'] == 'watchdog_build_reach'
+        assert st.fetchone('SELECT passes, extra FROM watchdog_build_reach WHERE id=%s', ('active-count',)) == {'passes': None, 'extra': {'passes': 'x', 'clearedBy': None, 'clearedAt': None}}
+        cleared = {**f, 'state': 'cleared', 'clearedBy': 'watchdog', 'clearedAt': '2026-12-08T12:20:00.000Z'}
+        assert c.put(url, content=json.dumps(cleared), headers=J(**{'if-match': c.get(url, headers=H()).headers['etag']})).status_code == 200
+        assert st.fetchall("SELECT id FROM watchdog_build_reach WHERE state='open'") == [{'id': 'active-count'}], 'open findings are a query'
+        assert c.put('/v1/console/watchdog/other.json', content='{"a":1}', headers=new).status_code == 200   # only build-reach/ keys are rows
+        assert st.fetchone("SELECT table_name FROM keys WHERE ns='console' AND path='watchdog/other.json'")['table_name'] == ''
+
+
 def test_xgallery_tables():
     """X Gallery (namespace xgallery) is rows from its first write: media, albums, posts, comments, likes, share links."""
     with PgEnv() as c:
