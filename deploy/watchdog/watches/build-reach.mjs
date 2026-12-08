@@ -35,7 +35,8 @@
  *   node deploy/watchdog/watches/build-reach.mjs check [--json]   the same, as a live test: exit 1 on any finding
  *                                                                  (3 when the console could not be read)
  *   node deploy/watchdog/watches/build-reach.mjs run [--dir d]    one run (what layer 2 starts in the background)
- *   scan and check look at every row (a few minutes with ~100 open builds); a run checks every active and queued row
+ *   scan and check look at every row (7+ min with ~100 open builds: one CLI run each; `--batch n` checks the active and
+ *   queued rows and n waiting ones, about a minute); a run checks every active and queued row
  *   and the next `buildReachBatch` (15) of the waiting ones (pending, failed), round the list run by run.
  *
  * Settings (the watchdog's settings.json, `layer2.mjs set`): buildReach (false = off), buildReachEveryMin (default 10),
@@ -401,9 +402,10 @@ async function main(argv = process.argv.slice(2)) {
     if (json) console.log(JSON.stringify(actions, null, 1)); else for (const a of actions) console.log(a.note);
     return;
   }
-  if (cmd !== 'scan' && cmd !== 'check') { console.error('usage: build-reach.mjs scan|check|run [--dir d] [--json]'); process.exitCode = 2; return; }
-  // a scan / check by hand looks at every row, not the next batch of the waiting ones
-  const r = await scan({ batch: MAX_ROWS });
+  if (cmd !== 'scan' && cmd !== 'check') { console.error('usage: build-reach.mjs scan|check [--batch n] | run [--dir d] [--json]'); process.exitCode = 2; return; }
+  // a scan / check by hand looks at every row (--batch n: the active and queued rows and n waiting ones, quicker)
+  const bi = argv.indexOf('--batch'); const batch = bi >= 0 ? int(argv[bi + 1], MAX_ROWS) : MAX_ROWS;
+  const r = await scan({ batch });
   // check: the live test (exit 1 on any finding, 3 when the live answers could not be read)
   if (cmd === 'check') process.exitCode = !r.live.ok ? 3 : r.findings.length ? 1 : 0;
   const view = { ok: r.live.ok, why: r.live.why, rows: r.live.rows?.length ?? 0, active: r.live.active ?? null, findings: r.findings, storeError: r.storeError, plan: r.plan.map((d) => ({ op: d.op, id: d.row.id })) };

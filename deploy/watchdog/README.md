@@ -70,6 +70,6 @@ node deploy/watchdog/layer3.mjs check | run
 node deploy/watchdog/audits.mjs run [--force] | status | handoff
 node deploy/watchdog/cron.mjs install [--dir /opt/axf] | status | recovery | print | remove
 node deploy/watchdog/lander-stall.mjs scan [--json]
-node deploy/watchdog/watches/build-reach.mjs scan | check [--json]
+node deploy/watchdog/watches/build-reach.mjs scan | check [--batch n] [--json]   (every row: 7+ min with ~100 open builds)
 node --test deploy/watchdog/*.test.mjs
 ```
