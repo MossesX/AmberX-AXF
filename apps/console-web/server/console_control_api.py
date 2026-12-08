@@ -250,7 +250,9 @@ def normalize(b: dict[str, Any]) -> dict[str, Any]:
 
 def server_side(cmd: dict[str, Any], by: str) -> dict[str, Any] | None:
     """Commands that need no browser: plugin toggles and server-run settings. Prechecks for the rest (refusals that
-    don't depend on the page: owner-only settings, deciding / destructive presses). None = send it to the console."""
+    don't depend on the page: owner-only settings, deciding / destructive presses). A build row's archive / unarchive /
+    hold / delete runs here too, on the orchestrator's command, whatever the row's profile tag. None = send it to the
+    console."""
     verb, address = cmd["verb"], cmd.get("address", "")
     if verb in ("plugin.enable", "plugin.disable"):
         return cc.toggle_plugin(address, verb == "plugin.enable", by=by, force=bool(cmd.get("value") == "force" or (cmd.get("options") or {}).get("force")))
@@ -272,6 +274,12 @@ def server_side(cmd: dict[str, Any], by: str) -> dict[str, Any] | None:
                 return cc.ok("state", p["address"], state=cc.plugin_state(p))
     if verb == "press":
         cc.check_press(cc.press_spec(address), address, cmd.get("confirm"))
+        # a build row's archive / unarchive / hold / delete: the orchestrator's own command, any profile tag
+        why = cmd.get("reason")
+        why = (why.get("title") or why.get("description") or "") if isinstance(why, dict) else why
+        done = cc.press_build_row(address, by=by, why=str(why or ""))
+        if done is not None:
+            return done
     return None
 
 
