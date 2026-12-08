@@ -165,7 +165,9 @@ export function RuleDecisionsGrid({ embedded, layout: fixed, rows: given }: Rule
   const phone = useIsPhone();
   const loaded = useRuleDecisions();
   const picked = useSyncExternalStore((fn) => rt.settings.subscribe(fn), () => String(rt.settings.get(GRID_LAYOUT_KEY) ?? ''), () => '');
-  const option: Option = GRID_OPTIONS.find((o) => (fixed ? o.data.view === fixed : o.id === picked)) ?? listOption;
+  // the pick is one of ./options or a UI Review choice asset of the same layout (…-list, …-by-type, …-by-who)
+  const option: Option = GRID_OPTIONS.find((o) => (fixed ? o.data.view === fixed : o.id === picked))
+    ?? GRID_OPTIONS.find((o) => !fixed && picked.endsWith(`-${o.data.view}`)) ?? listOption;
   const [groupBy, setGroupBy] = useState<GroupBy | ''>('');
   const [q, setQ] = useState('');
   const [type, setType] = useState('');
