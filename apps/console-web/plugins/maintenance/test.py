@@ -400,7 +400,9 @@ ok(all("about" not in i for p in dpv.json()["profiles"] for i in p["items"]), "b
 
 ap = c.post(f"{B}/profiles/apply", json={"run": pv["run"], "skip": []})
 ok(ap.status_code == 200 and any(e["id"] == "ticked" for e in ap.json()["applied"]), f"apply cleans up ({ap.text[:200]})")
-ok(json.loads((PCD / "store.json").read_text())["builds"][0]["status"] == "complete", "the store has it complete")
+# the engine's own done status: complete, or landed in a builds store that retired complete
+done_status = subprocess.run(["node", "--input-type=module", "-e", "const P = await import(process.argv[1]); console.log(P.DONE_STATUS);", (HERE / "engine" / "profiles.mjs").as_uri()], capture_output=True, text=True, timeout=60).stdout.strip()
+ok(done_status in ("complete", "landed") and json.loads((PCD / "store.json").read_text())["builds"][0]["status"] == done_status, f"the store has it done ({done_status})")
 ok(c.post(f"{B}/profiles/apply", json={"run": pv["run"]}).status_code == 409, "a preview applies once")
 ok(c.post(f"{B}/profiles/apply", json={"run": "../etc"}).status_code == 409, "bad run ids are refused")
 ud = c.post(f"{B}/profiles/undo", json={"run": pv["run"]})

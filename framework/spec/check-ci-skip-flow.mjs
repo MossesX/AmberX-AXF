@@ -92,6 +92,9 @@ Object.assign(process.env, {
   AXF_MAIN_REPULL_ORCH: 'off',
   // the lander: skip records and the gate's rule set in the scratch folder, no chat, no console
   AXF_CI_SKIP_DIR: skipsDir, AXF_GATE_DIR: gateDir, AXF_CREW_SAY: 'off', AXF_LANDER_NOTIFY: 'off',
+  // the UI Review hold asks the console for each PR's state; this story has no console, and a state that cannot be
+  // read holds every landing, the fix-forward build's too. It has its own tests (deploy/lander/test/ui-hold.test.mjs)
+  AXF_LANDER_UI_HOLD: 'off',
   // the dispatcher: a scratch builds store, no tmux, no console, one worker account
   AXF_BUILDS_STORE: join(tmp, 'store.json'), AXF_BUILDS_LIVE: '0', AXF_BUILD_HOOKS: 'off', AXF_BUILDS_EXPORT: '0', AXF_SHIPPED: 'off',
   AXF_PIPELINE_DIR: join(tmp, 'pipe'), AXF_DISPATCH_DIR: join(tmp, 'pipe'), AXF_SLOTS_DIR: join(tmp, 'slots'), AXF_SLOTS_TMUX: 'off', AXF_BUILD_LOCK_TMUX: 'off',

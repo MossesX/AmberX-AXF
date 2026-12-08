@@ -207,6 +207,7 @@ for (const { path, profile: base } of scans) {
     const lines = text.split('\n');
     if (f.endsWith('.css')) for (const [i] of surfaceFindings(text)) if (!/theme-ok/.test(lines[i])) found(f, i, lines[i], SURFACE_MSG);
     let okBlock = false;
+    const PR_REF = /\bpr:\s*(['"`])#\d+\1/g;
     lines.forEach((line, i) => {
       // theme-ok-begin … theme-ok-end: a whole block is a deliberate exception (a standalone exported document's baked stylesheet)
       if (/theme-ok-begin/.test(line)) { okBlock = true; return; }
@@ -224,7 +225,8 @@ for (const { path, profile: base } of scans) {
           for (const m of line.matchAll(/var\(\s*(--fx-[a-z0-9-]+)\s*,/g)) if (COLOUR_TOKENS.has(m[1])) report(`fallback on colour token ${m[1]}; drop it`);
           continue;
         }
-        if (r.re.test(line)) report(r.msg);
+        // a pull request number in a `pr` field (pr: '#708') is three or four digits after a #: a reference, not a colour
+        if (r.re.test(r.id === 'colour' ? line.replace(PR_REF, '') : line)) report(r.msg);
       }
       if (profile === 'definition') return;
       for (const m of line.matchAll(/var\(\s*(--fx-[a-z0-9-]*[a-z0-9])(?![a-z0-9-]|\$)/g)) {

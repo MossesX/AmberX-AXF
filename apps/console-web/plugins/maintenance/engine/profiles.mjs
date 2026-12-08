@@ -14,7 +14,7 @@
  * This file is Basic mode: exact matches only, no AI. Deep mode (the console server, with an AI model) starts from
  * this audit and only re-judges the `keep` items it is allowed to (see server/profiles.py).
  *
- * Apply writes ONE builds store write (journalled, live to main like every store write): done → complete (date +
+ * Apply writes ONE builds store write (journalled, live to main like every store write): done → the store's done status (DONE_STATUS: complete, or landed where complete is retired; date +
  * proof in a note; only with the done-means-merged@1 proof, else skipped and reported), not-needed / duplicate → archived (never deleted), merge → open steps folded into the target, then
  * archived. Copied trackers and plans are moved into the run's archive folder. Every run keeps an undo record with the
  * builds as they were; one undo per run puts them back (a build changed since is left alone and reported). Afterwards
@@ -35,13 +35,21 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BASE_PROFILE, REPO_ROOT, TRACKER_REL, emptyProfileFile, persistRoot, profileRel, readProfiles } from '../../../../../framework/cli/persist.mjs';
 import { loadStore, readStoreNow, withStore } from '../../../../../framework/cli/builds-store.mjs';
-import { compactBuild, normBuild, normStep } from '../../../../../framework/plan/builds-store-core.mjs';
+import * as SC from '../../../../../framework/plan/builds-store-core.mjs';
 import { guardStatus } from '../../../../../framework/core/build-pipeline.mjs';
 
 export const SCHEMA = 'profile-cleanup@1';
 export const VERDICTS = ['keep', 'done', 'not-needed', 'duplicate', 'merge'];
 const OPEN = ['pending', 'blocked', 'failed', 'built', 'waiting', 'running'];
 const LOCKED = ['running', 'waiting'];
+const { compactBuild, normBuild, normStep } = SC;
+/**
+ * The status a build that is done already gets: whatever the builds store reads `complete` as. A store that retired
+ * `complete` (RETIRED_STATUS: complete is read as landed) refuses it, so the clean-up writes that store's own status.
+ */
+export const DONE_STATUS = SC.RETIRED_STATUS?.complete ?? 'complete';
+/** A build that is over, as a twin of an open one. */
+const FINISHED = [...new Set(['complete', DONE_STATUS, 'built'])];
 const PLAN_REL = 'framework/plan/plan.json';
 const STATUS_REL = 'framework/catalog/status.json';
 const RETIRED = [
@@ -125,7 +133,7 @@ function judge(b, ev, ctx) {
   const twin = ctx.twinOf.get(b.id);
   if (twin) {
     const t = ctx.byId.get(twin);
-    if (['complete', 'built'].includes(t.status)) return { ...base, verdict: 'duplicate', into: t.id, reason: `Same build as "${t.title}" (${t.id}), already ${t.status}`, proof: { label: t.id, path: '_claude/builds/store.json' } };
+    if (FINISHED.includes(t.status)) return { ...base, verdict: 'duplicate', into: t.id, reason: `Same build as "${t.title}" (${t.id}), already ${t.status}`, proof: { label: t.id, path: '_claude/builds/store.json' } };
     if (LOCKED.includes(t.status)) return { ...base, verdict: 'keep', reason: `Same build as ${t.id}, which is running: merge it once that finishes`, proof: { label: t.id, path: '_claude/builds/store.json' } };
     return { ...base, verdict: 'merge', into: t.id, reason: `Same build as the older "${t.title}" (${t.id}): its open steps fold into that one`, proof: { label: t.id, path: '_claude/builds/store.json' } };
   }
@@ -142,8 +150,8 @@ function twins(builds) {
   const out = new Map();
   for (const g of groups.values()) {
     if (g.length < 2) continue;
-    const finished = g.filter((b) => ['complete', 'built'].includes(b.status)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    const open = g.filter((b) => !['complete', 'built'].includes(b.status)).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+    const finished = g.filter((b) => FINISHED.includes(b.status)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    const open = g.filter((b) => !FINISHED.includes(b.status)).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
     const keeper = finished[0] ?? open.find((b) => LOCKED.includes(b.status)) ?? open[0];
     for (const b of open) if (b !== keeper && !LOCKED.includes(b.status) && !out.has(b.id)) out.set(b.id, keeper.id);
   }
@@ -180,7 +188,7 @@ export function audit({ store = readStoreNow(), ev = mainEvidence(), at = now(),
   const prof = new Map(profiles.map((p) => [p.id, p]));
   for (const b of builds) {
     const home = prof.get(b.profiles.find((x) => known.has(x)) ?? BASE_PROFILE) ?? prof.get(BASE_PROFILE);
-    if (b.status === 'complete') { home.finished += 1; continue; }
+    if (b.status === 'complete' || b.status === DONE_STATUS) { home.finished += 1; continue; }
     if (b.status === 'archived') { home.archived += 1; continue; }
     if (!OPEN.includes(b.status)) continue;
     const it = judge(b, ev, ctx);
@@ -266,15 +274,16 @@ export function apply(run, { skip = [], by = 'console', at = now() } = {}) {
         const before = snap(b);
         const entry = { key: it.key, id: b.id, verdict: it.verdict, before };
         if (it.verdict === 'done') {
-          // done-means-merged@1: complete needs the merged PR, green CI on the merge commit and a passed verify; the
-          // store would refuse anything less, so a build without that proof is left as it is and reported
-          const g = guardStatus(b, 'complete');
+          // done-means-merged@1: the done status needs its proof (the merged PR, green CI on the merge commit; a passed
+          // verify where the store still has complete). The store would refuse anything less, so a build without that
+          // proof is left as it is and reported
+          const g = guardStatus(b, DONE_STATUS);
           if (!g.ok) { record.skipped.push({ key: it.key, why: `not completed: ${g.why}` }); continue; }
-          b.status = 'complete'; b.builtAt = b.builtAt || at;
+          b.status = DONE_STATUS; b.builtAt = b.builtAt || at;
           b.notes.push(note(`Maintenance clean-up ${date}: done already. ${it.reason}${proofText(it.proof)}. Run ${run}.`, at));
         } else if (it.verdict === 'merge') {
           const t = byId.get(it.into);
-          if (!t || t.deleted || LOCKED.includes(t.status) || ['complete', 'archived'].includes(t.status)) { record.skipped.push({ key: it.key, why: `merge target ${it.into} not open` }); continue; }
+          if (!t || t.deleted || LOCKED.includes(t.status) || ['complete', DONE_STATUS, 'archived'].includes(t.status)) { record.skipped.push({ key: it.key, why: `merge target ${it.into} not open` }); continue; }
           entry.into = t.id; entry.intoBefore = snap(t);
           const ids = new Set(t.steps.map((x) => x.id));
           const moved = b.steps.filter((x) => !x.done && !x.skip);
