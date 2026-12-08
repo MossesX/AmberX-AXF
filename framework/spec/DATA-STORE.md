@@ -72,6 +72,8 @@ plugin namespaces are open under one prefix so a new plugin needs no registry ch
 | `ci-skip` | the CI skip gate: `/projects/amberx-axf/_data/ci-skip/skips/<id>.json` (ci-skip@1, one skip decision) → `ci-skip/skips/<id>.json`; `main-hold.json` (main-hold@1, the hold on main after a skip) → `ci-skip/main-hold.json` | record |
 | `accounts` | the Claude account switch log: `/projects/amberx-axf/_data/accounts/switches/<id>.json` (account-switch@1, one job that moved accounts on a limit or waits for one; ACCOUNT-SWITCH.md) → `accounts/switches/<id>.json` | record |
 | `lander` | lander stalls: `/projects/amberx-axf/_data/lander/stalls/<id>.json` (lander-stall@1, a lander line repeated pass after pass with no change, the action the watchdog took and when it cleared; rows only, no file existed before the table) → `lander/stalls/<id>.json` | record |
+| `features` | the features table: `/projects/amberx-axf/_data/features/<id>.json` (features@1, one feature: its status, where it lives and the build that shipped it) → `features/<id>.json`, one `features` row each | record |
+| `settings-store` | the one settings store: `/projects/amberx-axf/_data/settings-store/<plugin>/<id>.json` (settings-store@1, one setting or switch a plugin registers, with its default, its value and the rule ids it is tied to) → `settings-store/<plugin>/<id>.json`, one `settings_store` row each | record |
 | `xgallery` | X Gallery (xgallery.amberxai.com): no file anywhere, rows from the first write. `media/<id>.json`, `albums/<id>.json`, `album-items/<albumId>/<mediaId>.json`, `posts/<id>.json`, `post-media/<postId>/<mediaId>.json`, `comments/<id>.json`, `likes/<targetType>/<targetId>/<visitorId>.json`, `shares/<id>.json` are one row each in the `xg_*` tables (DATA-INVENTORY.md → X Gallery tables); the photo and video bytes and their thumbnails are blobs under `files/` | record, blob |
 | `_meta` | the store's own state: `_meta/mode` (data-store-mode@1 per namespace), `_meta/manifests/<id>`, `_meta/tokens` (issued token ids, never the tokens) | record |
 
@@ -164,7 +166,7 @@ and notes). The document is never assembled.
 `<namespace>` names the table: a data namespace that holds one such table (`ui-review`, `settings`, `planner`,
 `changes`) or the table's own name (`ui_review_items`, `settings`, `planner_items`, `codebase_changes`, `build_items`,
 `builds`, and the ones that share `console`, `plugins` or `ci-skip`: `agent_slots`, `control_targets`, `projects`,
-`autofix_runs`, `ci_skips`, `account_switches`, `lander_stalls`, `xg_media`…). Anything else, including a namespace that exists but has no rows (`notes`), is
+`autofix_runs`, `ci_skips`, `account_switches`, `lander_stalls`, `features`, `settings_store`, `build_rules`, `rule_decisions`, `xg_media`…). Anything else, including a namespace that exists but has no rows (`notes`), is
 `404 not_found`.
 
 The builds (the one table, build-item@1): a plan or a build is one `build_items` row, the builds@1 record under its

@@ -676,6 +676,114 @@ def test_build_reach_table():
         assert st.fetchone("SELECT table_name FROM keys WHERE ns='console' AND path='watchdog/other.json'")['table_name'] == ''
 
 
+def test_rule_support_tables():
+    """features, settings-store, plugins/gate/build-rules, plugins/rule-decisions: one row per item in each of the five tables."""
+    with PgEnv() as c:
+        st = c.app.state.store
+        new = J(**{'if-none-match': '*'})
+
+        def put(url, doc, headers=None):
+            r = c.put(url, content=json.dumps(doc), headers=headers or new)
+            assert r.status_code == 200, (url, r.status_code, r.text)
+
+        def held(ns, path):
+            return st.fetchone('SELECT table_name FROM keys WHERE ns=%s AND path=%s', (ns, path))['table_name']
+
+        # features: the whole namespace is rows, one per feature
+        feat = {'$axf': 'features@1', 'id': 'f.pure', 'title': 'Pure kernel', 'status': 'built', 'wave': 1, 'module': 'axf-kernel', 'build': 'kernel-1', 'pr': 12,
+                'shippedAt': '2026-10-01T00:00:00.000Z', 'updatedAt': '2026-12-08T16:00:00.000Z', 'files': ['framework/core/kernel.mjs'], 'notes': 'from status.json'}
+        loose = {**feat, 'id': 'f.layers', 'title': 'Layers', 'status': 'planned', 'wave': 'later', 'pr': ''}
+        put('/v1/features/f.pure.json', feat)
+        put('/v1/features/f.layers.json', loose)
+        assert c.get('/v1/features/f.pure.json', headers=H()).json() == json.loads(canonical(feat))
+        assert c.get('/v1/features/f.layers.json', headers=H()).json() == json.loads(canonical(loose)), 'values that do not fit a column come back unchanged'
+        assert st.fetchall('SELECT schema, id, title, status, wave, module, build, pr, shipped_at, extra FROM features ORDER BY id') == [
+            {'schema': 'features@1', 'id': 'f.layers', 'title': 'Layers', 'status': 'planned', 'wave': None, 'module': 'axf-kernel', 'build': 'kernel-1', 'pr': None,
+             'shipped_at': '2026-10-01T00:00:00.000Z', 'extra': {'files': ['framework/core/kernel.mjs'], 'notes': 'from status.json', 'wave': 'later', 'pr': ''}},
+            {'schema': 'features@1', 'id': 'f.pure', 'title': 'Pure kernel', 'status': 'built', 'wave': 1, 'module': 'axf-kernel', 'build': 'kernel-1', 'pr': 12,
+             'shipped_at': '2026-10-01T00:00:00.000Z', 'extra': {'files': ['framework/core/kernel.mjs'], 'notes': 'from status.json'}}]
+        assert held('features', 'f.pure.json') == 'features'
+        url = '/v1/features/f.layers.json'
+        put(url, {**loose, 'status': 'built'}, J(**{'if-match': c.get(url, headers=H()).headers['etag']}))
+        assert st.fetchall("SELECT id FROM features WHERE status='built' ORDER BY id") == [{'id': 'f.layers'}, {'id': 'f.pure'}], 'a status change is the same row'
+        assert c.delete('/v1/features/f.layers.json', headers=H(**{'if-match': c.get(url, headers=H()).headers['etag']})).status_code in (200, 204)
+        assert st.fetchone('SELECT COUNT(*) AS n FROM features')['n'] == 1
+
+        # settings-store: one row per setting, last save wins per key; default, value and rules stay in extra whatever their type
+        retries = {'$axf': 'settings-store@1', 'id': 'pipeline.retries', 'plugin': 'claude-settings', 'label': 'Retries', 'type': 'int', 'ownerOnly': True, 'default': 3, 'value': 5,
+                   'rules': ['79', '84'], 'updatedAt': '2026-12-08T16:00:00.000Z', 'updatedBy': 'brett'}
+        alerts = {'$axf': 'settings-store@1', 'id': 'pipeline.alerts', 'plugin': 'claude-settings', 'type': 'object', 'ownerOnly': False, 'default': {'phone': True}, 'value': {'phone': False}}
+        put('/v1/settings-store/claude-settings/pipeline.retries.json', retries)
+        put('/v1/settings-store/claude-settings/pipeline.alerts.json', alerts)
+        url = '/v1/settings-store/claude-settings/pipeline.retries.json'
+        assert c.get(url, headers=H()).json() == json.loads(canonical(retries))
+        assert st.fetchall('SELECT schema, id, plugin, label, value_type, owner_only, updated_by, extra FROM settings_store ORDER BY id') == [
+            {'schema': 'settings-store@1', 'id': 'pipeline.alerts', 'plugin': 'claude-settings', 'label': None, 'value_type': 'object', 'owner_only': False, 'updated_by': None,
+             'extra': {'default': {'phone': True}, 'value': {'phone': False}}},
+            {'schema': 'settings-store@1', 'id': 'pipeline.retries', 'plugin': 'claude-settings', 'label': 'Retries', 'value_type': 'int', 'owner_only': True, 'updated_by': 'brett',
+             'extra': {'default': 3, 'value': 5, 'rules': ['79', '84']}}]
+        put(url, {**retries, 'value': 3}, J(**{'if-match': c.get(url, headers=H()).headers['etag']}))
+        assert st.fetchone("SELECT extra->'value' AS v FROM settings_store WHERE id='pipeline.retries'")['v'] == 3
+        assert st.fetchall("SELECT id FROM settings_store WHERE extra->'rules' ? '79'") == [{'id': 'pipeline.retries'}], 'the settings tied to a rule are a query'
+        assert held('settings-store', 'claude-settings/pipeline.retries.json') == 'settings_store'
+        assert st.fetchone("SELECT COUNT(*) AS n FROM settings WHERE ns='settings-store'")['n'] == 0, 'the settings documents table is a different table'
+
+        # plugins/gate/build-rules: the build-rules-store@1 document is one row per rule, in tab order
+        base = '/v1/plugins/gate/build-rules/'
+        rule = {'$axf': 'build-rule@1', 'id': 'home-card', 'title': 'Home card', 'text': 'Every build has a home card.', 'doer': 'vps', 'kind': 'mechanical', 'phase': 'after',
+                'enabled': True, 'check': 'store:home-card', 'autofix': 'home-card', 'briefBlock': 'rules', 'applies': 'builds', 'when': {'ui': True}, 'sources': [{'file': 'CLAUDE.md', 'line': 9}],
+                'rev': 2, 'createdAt': 't0', 'updatedAt': 't1', 'updatedBy': 'brett'}
+        small = {**rule, 'id': 'small-steps', 'title': 'Small steps', 'phase': 'before', 'check': '', 'autofix': '', 'rev': 1, 'when': {}}
+        store = {'$axf': 'build-rules-store@1', 'rev': 7, 'at': 't1', 'updatedBy': 'brett', 'rules': [rule, small], 'seededFrom': {'file': 'seed.json', 'count': 2}}
+        put(base + 'store.json', store)
+        assert c.get(base + 'store.json', headers=H()).json() == json.loads(canonical(store))
+        assert st.fetchall('SELECT rid, pos, schema, doer, phase, enabled, check_cmd, autofix, brief_block, rev, extra FROM build_rules ORDER BY pos') == [
+            {'rid': 'home-card', 'pos': 0, 'schema': 'build-rule@1', 'doer': 'vps', 'phase': 'after', 'enabled': True, 'check_cmd': 'store:home-card', 'autofix': 'home-card',
+             'brief_block': 'rules', 'rev': 2, 'extra': {'when': {'ui': True}, 'sources': [{'file': 'CLAUDE.md', 'line': 9}]}},
+            {'rid': 'small-steps', 'pos': 1, 'schema': 'build-rule@1', 'doer': 'vps', 'phase': 'before', 'enabled': True, 'check_cmd': '', 'autofix': '',
+             'brief_block': 'rules', 'rev': 1, 'extra': {'when': {}, 'sources': [{'file': 'CLAUDE.md', 'line': 9}]}}]
+        assert st.fetchone("SELECT head FROM store_heads WHERE ns='plugins' AND path='gate/build-rules/store.json'")['head'] == {
+            '$axf': 'build-rules-store@1', 'rev': 7, 'at': 't1', 'updatedBy': 'brett', 'seededFrom': {'file': 'seed.json', 'count': 2}}
+        r = c.post(base + 'store.json:patch', json={'lists': {'rules': [{'key': 'small-steps', 'item': {**small, 'enabled': False, 'rev': 2}}]}}, headers=H())
+        assert r.status_code == 200 and r.json()['applied'] == 1, 'data-patch@1: one rule switched off on its own'
+        assert st.fetchall('SELECT rid, enabled, rev FROM build_rules ORDER BY pos') == [{'rid': 'home-card', 'enabled': True, 'rev': 2}, {'rid': 'small-steps', 'enabled': False, 'rev': 2}]
+        assert held('plugins', 'gate/build-rules/store.json') == 'build_rules'
+        put('/v1/plugins/gate/settings.json', {'refreshSec': 30})
+        assert held('plugins', 'gate/settings.json') == '', 'the rest of the plugin folder is not a build_rules row'
+
+        # plugins/rule-decisions: one row per decision, one row per log entry
+        base = '/v1/plugins/rule-decisions/'
+        dec = {'$axf': 'rule-decision@1', 'id': 'rule-17', 'number': 17, 'title': 'CI skip gate', 'kept': True, 'decision': 'No rule skips CI by itself', 'decisionType': 'changed',
+               'decidedBy': 'Brett', 'decidedAt': '2026-12-07T00:00:00.000Z', 'whyKept': 'CI stays the rule', 'behind': ['PR 945'],
+               'conflicts': [{'rule': 'rule-16', 'explained': 'both decide when a build may land'}]}
+        added = {**dec, 'id': 'new-after-14', 'number': 'after 14', 'title': 'Fix rule', 'kept': True, 'decisionType': 'new', 'decidedBy': 'Amber', 'conflicts': []}
+        put(base + 'decisions/rule-17.json', dec)
+        put(base + 'decisions/new-after-14.json', added)
+        assert c.get(base + 'decisions/rule-17.json', headers=H()).json() == json.loads(canonical(dec))
+        assert c.get(base + 'decisions/new-after-14.json', headers=H()).json()['number'] == 'after 14'
+        assert st.fetchall('SELECT schema, id, number, title, kept, decision_type, decided_by, why_kept, extra FROM rule_decisions ORDER BY id') == [
+            {'schema': 'rule-decision@1', 'id': 'new-after-14', 'number': None, 'title': 'Fix rule', 'kept': True, 'decision_type': 'new', 'decided_by': 'Amber', 'why_kept': 'CI stays the rule',
+             'extra': {'number': 'after 14', 'behind': ['PR 945'], 'conflicts': []}},
+            {'schema': 'rule-decision@1', 'id': 'rule-17', 'number': 17, 'title': 'CI skip gate', 'kept': True, 'decision_type': 'changed', 'decided_by': 'Brett', 'why_kept': 'CI stays the rule',
+             'extra': {'behind': ['PR 945'], 'conflicts': [{'rule': 'rule-16', 'explained': 'both decide when a build may land'}]}}]
+        assert st.fetchall("SELECT id FROM rule_decisions WHERE decided_by='Brett'") == [{'id': 'rule-17'}], 'who decided is a query'
+        entry = {'$axf': 'rule-decision-log@1', 'id': '20261208T163100-rule-17', 'rule': 'rule-17', 'at': '2026-12-08T16:31:00.000Z', 'by': 'Brett', 'action': 'decide',
+                 'decision': 'No rule skips CI by itself', 'decisionType': 'changed', 'note': 'review', 'before': None, 'after': {'kept': True}}
+        put(base + 'log/20261208T163100-rule-17.json', entry)
+        put(base + 'log/20261208T170000-rule-17.json', {**entry, 'id': '20261208T170000-rule-17', 'at': '2026-12-08T17:00:00.000Z', 'action': 'edit'})
+        assert c.get(base + 'log/20261208T163100-rule-17.json', headers=H()).json() == json.loads(canonical(entry))
+        assert st.fetchall("SELECT id, action, by, decision_type, extra FROM rule_decision_log WHERE rule='rule-17' ORDER BY at") == [
+            {'id': '20261208T163100-rule-17', 'action': 'decide', 'by': 'Brett', 'decision_type': 'changed', 'extra': {'before': None, 'after': {'kept': True}}},
+            {'id': '20261208T170000-rule-17', 'action': 'edit', 'by': 'Brett', 'decision_type': 'changed', 'extra': {'before': None, 'after': {'kept': True}}}]
+        assert held('plugins', 'rule-decisions/decisions/rule-17.json') == 'rule_decisions' and held('plugins', 'rule-decisions/log/20261208T163100-rule-17.json') == 'rule_decision_log'
+        put(base + 'settings.json', {'defaultTab': 'grid'})
+        assert held('plugins', 'rule-decisions/settings.json') == '', 'only decisions/ and log/ keys are rows'
+
+        names = {t['name']: t for t in c.get('/v1/_meta/tables', headers=H()).json()['tables']}
+        assert {n: names[n]['rows'] for n in ('features', 'settings_store', 'build_rules', 'rule_decisions', 'rule_decision_log')} == {
+            'features': 1, 'settings_store': 2, 'build_rules': 2, 'rule_decisions': 2, 'rule_decision_log': 2}
+        assert all(names[n]['group'] == 'domain' and names[n]['holds'] for n in ('features', 'settings_store', 'build_rules', 'rule_decisions', 'rule_decision_log'))
+
 def test_xgallery_tables():
     """X Gallery (namespace xgallery) is rows from its first write: media, albums, posts, comments, likes, share links."""
     with PgEnv() as c:
