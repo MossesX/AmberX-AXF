@@ -35,7 +35,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
-const ORCH = join(ROOT, 'apps/console-web/plugins/build-orchestrator/orchestrator.mjs');
+const ORCH = join(ROOT, 'apps/console-web/plugins/build-orchestrator/orchestrator.mjs'); // axf-plugin:build-orchestrator
 const ALL = 'all';
 const PROFILES = ['default', 'fresh-dec-4'];
 let n = 0;
@@ -157,7 +157,7 @@ import json, os, sys
 from importlib import import_module
 from pathlib import Path
 root = Path(sys.argv[1])
-plugin = root / "apps/console-web/plugins/build-orchestrator"
+plugin = root / "apps/console-web/plugins/build-orchestrator"  # axf-plugin:build-orchestrator
 sys.path.insert(0, str(root / "apps/console-web/server"))
 sys.path.insert(0, str(plugin.parent))
 import build_lookup as BL

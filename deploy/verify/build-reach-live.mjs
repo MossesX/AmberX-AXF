@@ -29,9 +29,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
-const ORCH = join(ROOT, 'apps/console-web/plugins/build-orchestrator/orchestrator.mjs');
+const ORCH = join(ROOT, 'apps/console-web/plugins/build-orchestrator/orchestrator.mjs'); // axf-plugin:build-orchestrator
 const BUILD_ID = join(ROOT, 'framework/cli/build-id.mjs');
-const PLUGIN = '/api/plugins/build-orchestrator';
+const PLUGIN = '/api/plugins/build-orchestrator'; // axf-plugin:build-orchestrator
 const BUILD = 'archive-build-detail-reach-rows-tagged';
 const argv = process.argv.slice(2);
 const flag = (k) => argv.includes(k);

@@ -14,7 +14,7 @@
  *   2. each row by ID, GET /api/pipeline/build/<id> (what pipeline_build answers): 404 is a finding `detail`
  *   3. each row through the archive command's own lookup as a dry run, `pipeline.mjs show <id> --json` (the CLI that
  *      archive runs; nothing is archived): "no build" is a finding `archive`
- *   4. the Active tab, GET /api/plugins/build-orchestrator/pipeline/tab/active: a total that differs from the summary's
+ *   4. the Active tab, GET its own route (ACTIVE_TAB_PATH): a total that differs from the summary's
  *      activeCount (read twice, so a build moving between the two reads is not a finding) is a finding `active-count`
  *   An answer that is neither yes nor no (the console busy, a timeout) is unknown: no finding, and an open finding stays.
  *
@@ -26,7 +26,7 @@
  * watchdog.build-reach in the build orchestrator's notify.json); the next passes only move lastSeenAt. A finding gone
  * on a pass that could judge it is cleared (clearedBy: watchdog), so it alerts again if it comes back. An open row
  * whose alert could not be sent is sent again on the next pass. The systems check shows open rows as the health@1 item
- * `build-reach` (apps/console-web/plugins/systems-check/server/build_reach.py).
+ * `build-reach` (its server module build_reach.py).
  *
  * An unreadable store stops nothing: the checks still run and land in the watchdog's action log, and ONE alert says the
  * findings can't be kept (host-local marker <watchdog dir>/build-reach.json, re-armed once the store reads again).
@@ -57,7 +57,7 @@ export const NS = 'console';
 export const PREFIX = 'watchdog/build-reach/';
 export const TABLE = 'watchdog_build_reach';
 export const KINDS = Object.freeze(['detail', 'archive', 'active-count']);
-export const DEFAULTS = Object.freeze({ enabled: true, everyMin: 10, batch: 15 });
+export const DEFAULTS = Object.freeze({ buildReach: true, buildReachEveryMin: 10, buildReachBatch: 15 });
 /** A background run older than this is taken as dead and a new one may start. */
 const RUN_STALE_MIN = 30;
 /** Statuses the summary still counts as open work: every other one is checked. */
@@ -78,7 +78,7 @@ const int = (v, d) => { const x = Math.floor(Number(v)); return Number.isFinite(
 
 export function normSettings(raw = {}) {
   const r = raw && typeof raw === 'object' ? raw : {};
-  return { enabled: r.buildReach !== false, everyMin: int(r.buildReachEveryMin, DEFAULTS.everyMin), batch: int(r.buildReachBatch, DEFAULTS.batch) };
+  return { enabled: r.buildReach !== false, everyMin: int(r.buildReachEveryMin, DEFAULTS.buildReachEveryMin), batch: int(r.buildReachBatch, DEFAULTS.buildReachBatch) };
 }
 
 /** A finding's id: `<kind>--<build>` (a data-store path segment; a long build id is cut and keeps a short hash). */
@@ -178,7 +178,7 @@ export function alertFor(row) {
   const what = row.kind === 'active-count' ? 'The pipeline summary and the Active tab disagree'
     : row.kind === 'detail' ? `${row.build} can't be opened by its ID` : `${row.build} can't be archived`;
   const fix = row.kind === 'active-count'
-    ? 'Compare `pipeline_status` with the Active tab (`node apps/console-web/plugins/build-orchestrator/pipeline.mjs tab active`): a build counted in one and missing from the other is read with a different profile or status filter.'
+    ? `Compare \`pipeline_status\` with the Active tab (\`node ${ARCHIVE_CLI} tab active\`): a build counted in one and missing from the other is read with a different profile or status filter.`
     : `Read its row's profile tag (\`node framework/cli/builds-store.mjs\` or the build_items table): a row the summary sees but ${row.kind === 'detail' ? 'pipeline_build' : 'archive'} can't find is a reader narrowed to one profile.`;
   return {
     source: BY, key: `watchdog:build-reach:${row.id}:${row.firstSeenAt || ''}`, severity: 'error', title: what,
@@ -229,7 +229,7 @@ const qs = (o) => Object.entries(o).filter(([, v]) => v !== '' && v != null).map
  * a full sweep of ~100 waiting rows costs a CLI run each. → { check: rows, cursor: the id to start from next time }
  */
 export const ROTATE = Object.freeze(['pending', 'failed']);
-export function pickRows(rows, { cursor = '', batch = DEFAULTS.batch } = {}) {
+export function pickRows(rows, { cursor = '', batch = DEFAULTS.buildReachBatch } = {}) {
   const always = rows.filter((r) => !ROTATE.includes(r.status));
   const waiting = rows.filter((r) => ROTATE.includes(r.status)).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   if (waiting.length <= batch) return { check: [...always, ...waiting], cursor: '' };
@@ -243,7 +243,7 @@ export function pickRows(rows, { cursor = '', batch = DEFAULTS.batch } = {}) {
  * The live answers a pass judges. `io` = { gets(paths) → [{code, body}], archiveDry(id) → true|false|null }.
  * `cursor` / `batch` pick the waiting rows checked this pass (pickRows); every row shown is still `present`.
  */
-export function readLive(io, env = process.env, { cursor = '', batch = DEFAULTS.batch } = {}) {
+export function readLive(io, env = process.env, { cursor = '', batch = DEFAULTS.buildReachBatch } = {}) {
   const gets = io?.gets || ((p) => consoleGets(p, env));
   const dry = io?.archiveDry || ((b) => archiveDry(b, env));
   const [first, tab1] = gets([SUMMARY_PATH, `${ACTIVE_TAB_PATH}?limit=1`]);
@@ -305,7 +305,7 @@ export async function readRows(store) {
 export async function writeRow(store, row) { await store.update(keyOf(row.id), () => normRow(row, row.id), { create: true }); return row; }
 
 /** What the watch sees now: the live answers, the findings, the stored rows and the plan. Nothing is written. */
-export async function scan({ env = process.env, io, store, now = Date.now(), cursor = '', batch = DEFAULTS.batch } = {}) {
+export async function scan({ env = process.env, io, store, now = Date.now(), cursor = '', batch = DEFAULTS.buildReachBatch } = {}) {
   const live = readLive(io, env, { cursor, batch });
   const at = new Date(now).toISOString();
   if (!live.ok) return { live, findings: [], judged: new Set(), stored: null, storeError: null, plan: [] };
