@@ -12,7 +12,12 @@ mkdirSync(OUT, { recursive: true });
 cpSync(join(ROOT, 'framework/catalog/catalog.json'), join(OUT, 'catalog.json'));
 cpSync(dataPath('framework/catalog/libraries.json'), join(OUT, 'libraries.json'));
 cpSync(dataPath('framework/catalog/status.json'), join(OUT, 'status.json'));
-cpSync(dataPath('tracker.json'), join(OUT, 'tracker.json'));
+// the feature board (tracker@1 shape) is built on read from the catalog and the status map; no tracker.json is kept
+{
+  const { featureBoard } = await import('../../../framework/cli/feature-board.mjs');
+  const { missing: _missing, ...board } = featureBoard();
+  writeFileSync(join(OUT, 'tracker.json'), JSON.stringify(board, null, 2) + '\n');
+}
 cpSync(join(ROOT, 'framework/boilerplates/index.json'), join(OUT, 'boilerplates.json'));
 cpSync(join(ROOT, 'framework/catalog/plugins.json'), join(OUT, 'plugin-index.json'));
 const idx = JSON.parse(readFileSync(join(ROOT, 'framework/boilerplates/index.json'), 'utf8'));

@@ -282,7 +282,7 @@ export function filesOfCommit({ git, sha }) {
  *   union        both sides' lines (git merge-file --union): THREADS, STATUS, logs, PORTING.md
  *   union-json   both sides' keys (land-core mergeJson3, main wins a scalar clash): help packs, catalog status
  *   generated    main's side (`mainSide`), then every generator those files need runs once on the merged tree
- *                (control inventory, help bake, framework re-bake + lock, fixtures, tracker) and its outputs are staged
+ *                (control inventory, help bake, framework re-bake + lock, fixtures) and its outputs are staged
  *   code         a person's: nothing is touched and { conflicts } comes back
  * After regenerating, the generators' checks and the manifest's tests run; a red one comes back as { error } (the
  * merge is not committed). Returns { resolved: [paths], regenerated: [generator ids] } when every file is resolved.

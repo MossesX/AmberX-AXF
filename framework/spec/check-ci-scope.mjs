@@ -59,7 +59,7 @@ await t('a schema change, the shared framework, fixtures, CI itself and unknown 
 await t('framework tools, deploy scripts and services → the sweep and the console job, no Gradle; Kotlin and Gradle are Android wherever they live', () => {
   assert.deepEqual(on(partsFor(['framework/cli/ci-scope.mjs', 'framework/spec/check-ci-scope.mjs'])), ['console', 'framework']);
   assert.deepEqual(on(partsFor(['deploy/lander/run.mjs', 'services/axf-data/store.py'])), ['console', 'framework']);
-  assert.deepEqual(on(partsFor(['apps/demo/src/App.tsx', './tracker.json'])), ['framework']);
+  assert.deepEqual(on(partsFor(['apps/demo/src/App.tsx', './project.manifest.json'])), ['framework']);
   assert.deepEqual(on(partsFor(['framework/templates/android-compose/app/build.gradle.kts'])), ['android', 'console', 'framework']);
   assert.deepEqual(on(partsFor(['framework/boilerplates/x/Screen.kt'])), ['android', 'console', 'framework']);
 });
@@ -265,7 +265,7 @@ await t('light checks: validators always, console type-check, the touched plugin
   const files = ['apps/console-web/plugins/demo/land/land.mjs'];
   assert.deepEqual(touchedPlugins([...files, 'apps/console-web/plugins/_template/x']), ['demo']);
   const cmds = lightCommands(files, { exists: (p) => p.endsWith('demo/test.py'), list: () => ['land/land.test.mjs', 'plugin.json'] });
-  assert.ok(cmds.some((c) => c.includes('tracker.mjs --check')));
+  assert.ok(!cmds.some((c) => c.includes('tracker.mjs')), 'the feature tracker is gone: no tracker step');
   assert.ok(cmds.some((c) => c.includes('npx tsc --noEmit')));
   assert.ok(cmds.includes('python apps/console-web/plugins/demo/test.py'));
   assert.ok(cmds.includes('node apps/console-web/plugins/demo/land/land.test.mjs'));
@@ -312,11 +312,12 @@ await t('android.yml: every heavy job waits on ci-scope and runs only on its par
   for (const id of ['cheap', 'light', 'engine', 'console']) assert.doesNotMatch(job(id), /assembleDebug|publishToMavenLocal|gradle [a-z:]/i, `${id} runs no Gradle`);
   assert.match(job('android'), /assembleDebug/); assert.match(job('android'), /publishToMavenLocal/);
 });
-await t('android.yml: the always-on cheap checks stay light (Node only) and hold validate, tracker --check and this check', () => {
+await t('android.yml: the always-on cheap checks stay light (Node only) and hold validate and this check (the tracker step went with the tracker)', () => {
   const b = job('cheap');
-  for (const c of ['node framework/cli/axf.mjs validate --framework', 'node framework/cli/tracker.mjs --check', 'node framework/spec/check-ci-scope.mjs']) assert.ok(b.includes(`- run: ${c}`), c);
+  for (const c of ['node framework/cli/axf.mjs validate --framework', 'node framework/spec/check-ci-scope.mjs']) assert.ok(b.includes(`- run: ${c}`), c);
+  assert.doesNotMatch(y, /tracker\.mjs/);
   assert.doesNotMatch(b, /npm |pip |setup-python|gradle|playwright/);
-  assert.equal([...b.matchAll(/\n      - run: /g)].length, 3);
+  assert.equal([...b.matchAll(/\n      - run: /g)].length, 2);
 });
 await t('android.yml: no AmberX Capacitor APK job, step or artifact', () => {
   assert.doesNotMatch(y, /capacitor/i);

@@ -94,7 +94,7 @@ export function InstallWizardDialog({ libraryId, close }: { libraryId: string; c
   const [answers, setAnswers] = useState<Record<string, string>>(() => Object.fromEntries((lib?.params ?? []).map((p) => [p.key, api.paramDefaultText(p)])));
   const [step, setStep] = useState(0);
   const [log, setLog] = useState('');
-  if (!lib) return <p>No library.json for "{libraryId}" — run <code>node framework/cli/tracker.mjs</code> to refresh libraries.json.</p>;
+  if (!lib) return <p>No library.json for "{libraryId}" — libraries.json is refreshed whenever a feature status is set.</p>;
   const params = lib.params ?? [];
   const summary = step >= params.length;
   const cfg = Object.fromEntries(params.map((p) => [p.key, api.paramToJson(p, answers[p.key] ?? '') ?? p.default]));

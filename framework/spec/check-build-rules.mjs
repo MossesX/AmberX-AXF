@@ -169,7 +169,7 @@ t('migration: the text is the rule as the builder reads it: the orchestrator con
 t('the real inventory → the committed seed: every rule present, valid, and the seed is what the migration gives at its own time', () => {
   const inv = JSON.parse(rd(M.INVENTORY_REL)); const seed = JSON.parse(rd(B.SEED_REL));
   assert.deepEqual(M.missingFrom(inv, seed), []); assert.deepEqual(B.storeErrors(B.normStore(seed)), []);
-  assert.equal(seed.rules.length, inv.rules.length + 1 + M.VPS_RULES.length); assert.equal(seed.rules[0].id, 'home-card');
+  assert.equal(seed.rules.length, inv.rules.filter((e) => !M.RETIRED[e.id]).length + 1 + M.VPS_RULES.length); assert.ok(seed.rules.every((r) => !M.RETIRED[r.id]), 'a retired rule is not in the seed'); assert.equal(seed.rules[0].id, 'home-card');
   const again = M.migrate(inv, { at: seed.at }).store;
   assert.ok(same(again, seed), 'seed.json is stale: run node framework/cli/build-rules-migrate.mjs');
   const vps = seed.rules.filter((r) => r.doer === 'vps');

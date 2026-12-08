@@ -3,8 +3,8 @@
  * persist — where the framework's shared data lives.
  *
  * Shared data is what the repo's project manifest (project.manifest.json) lists under data.shared: the pending
- * build list, the plan + its media, the build queue, catalog status + libraries index, the project rules,
- * tracker.json. On the VPS it is read and written in the hub's projects tree, in the project's _data folder,
+ * build list, the plan + its media, the build queue, catalog status + libraries index, the project rules.
+ * On the VPS it is read and written in the hub's projects tree, in the project's _data folder,
  * at the same path as in the repo (axhub-projects@1):
  *
  *   /projects/<manifest name>/_data/<same path as in the repo>
@@ -51,7 +51,6 @@ const FALLBACK_DATA = [
   'framework/catalog/status.json',
   'framework/catalog/libraries.json',
   'framework/schemas/project-rules.json',
-  'tracker.json',
 ];
 
 function rootManifest() {
@@ -143,8 +142,8 @@ export const PROFILED = [
   'framework/catalog/status.json',
 ];
 /**
- * The framework feature tracker is one file for every profile (generated from the catalog by tracker.mjs). Profiles
- * reference it and never hold a copy of it (copies made by older versions are left alone here).
+ * The old generated feature tracker file (removed with rule 30: features are rows, `framework/cli/features.mjs`). The
+ * name stays so profile clean-up still recognises copies made by older versions; nothing writes it.
  */
 export const TRACKER_REL = 'tracker.json';
 /** The orchestrator tracker is a repo file (synced by claude-sync, committed), profiled the same way. */

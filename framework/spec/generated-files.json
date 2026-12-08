@@ -34,12 +34,6 @@
       "check": ["node", "framework/spec/check-project-fixtures.mjs"],
       "outputs": ["framework/spec/fixtures"],
       "timeoutMs": 300000
-    },
-    "tracker": {
-      "title": "Feature tracker (tracker.json) from the catalog and status map",
-      "run": ["node", "framework/cli/tracker.mjs"],
-      "check": ["node", "framework/cli/tracker.mjs", "--check"],
-      "outputs": ["tracker.json"]
     }
   },
   "files": [
@@ -49,10 +43,9 @@
     { "match": "^apps/([^/]+)/axf\\.lock\\.json$", "merge": "regen", "generator": "rebake", "app": 1 },
     { "match": "^framework/schemas/json/[^/]+\\.schema\\.json$", "merge": "regen", "generator": "schemas" },
     { "match": "^framework/spec/fixtures/[^/]+\\.json$", "merge": "regen", "generator": "fixtures" },
-    { "match": "^tracker\\.json$", "merge": "regen", "generator": "tracker" },
     { "match": "^framework/assets/help/[^/]+\\.json$", "merge": "union-json" },
     { "match": "^apps/[^/]+/plugins/[^/]+/help\\.json$", "merge": "union-json" },
-    { "match": "^framework/catalog/(status|libraries)\\.json$", "merge": "union-json", "then": "tracker" },
+    { "match": "^framework/catalog/(status|libraries)\\.json$", "merge": "union-json" },
     { "match": "^framework/spec/PORTING\\.md$", "merge": "union-lines" },
     { "match": "^framework/plan/(build-queue|pending|plan)\\.json$", "merge": "main" },
     { "match": "^framework/plan/profiles/.+\\.json$", "merge": "main" },

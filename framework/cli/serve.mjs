@@ -26,6 +26,7 @@ import { join, relative, resolve } from 'node:path';
 import { describeOptions } from './build-options.mjs';
 import { FRAMEWORK_DIR, appOptions, init, listBoilerplates, listModules, listTemplates, newAsset, newDemoApp, newModule, validateApp } from './build-engine.mjs';
 import { dataPath } from './persist.mjs';
+import { featureBoard } from './feature-board.mjs';
 import { readText } from '../core/clip.mjs';
 
 export function startBuildServer({ port = 7080, token = process.env.AXF_TOKEN ?? '', apps = 'apps', log = console.log } = {}) {
@@ -50,7 +51,7 @@ export function startBuildServer({ port = 7080, token = process.env.AXF_TOKEN ??
           case '/libraries': return json(res, { libraries: listLibraries() });
           case '/ported-kits': return json(res, { kits: listPortedKits() });
           case '/catalog': return json(res, JSON.parse(readFileSync(join(FRAMEWORK_DIR, 'catalog/catalog.json'), 'utf8')));
-          case '/tracker': return existsSync(dataPath('tracker.json')) ? json(res, JSON.parse(readFileSync(dataPath('tracker.json'), 'utf8'))) : json(res, { error: 'no tracker' }, 404);
+          case '/tracker': return json(res, featureBoard()); // read only, built in memory (feature-board.mjs)
         }
       }
       if (req.method === 'POST') {

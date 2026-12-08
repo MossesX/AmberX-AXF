@@ -64,7 +64,10 @@ export const SEED_DEFAULTS = Object.freeze({
   'cross-port-fixtures': { phase: 'gate', check: 'ci:conformance' },
   'change-framework-not-baked': { phase: 'gate', check: 'node framework/cli/rebake.mjs status' },
   'console-control-targets': { phase: 'gate', check: 'node framework/cli/check-console-control.mjs', ...UI },
-  'feature-status-tracker': { phase: 'gate', check: 'node framework/cli/tracker.mjs --check' },
+  'feature-status-tracker': {
+    phase: 'gate', check: 'node framework/cli/feature-board.mjs --check', title: 'Feature status and build queue updated',
+    text: 'Feature status: framework/catalog/status.json; read the features with `node framework/cli/features.mjs list` (the tracker is gone, nothing to regenerate). Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.',
+  },
   'plugin-lifecycle': { phase: 'gate', check: 'ci:plugin-lifecycle', ...PLUGIN },
   'plugin-settings-subtab': { ...PLUGIN },
   'shared-assets': { phase: 'gate', check: 'node framework/cli/shared-assets.mjs check', ...UI },
@@ -96,7 +99,7 @@ export const SEED_DEFAULTS = Object.freeze({
   'approve-deny-in-console': { phase: 'gate' }, 'deny-first-screen': { phase: 'gate' },
   // vps rules: after the session / PR
   'ui-review-submit': { phase: 'after', check: 'gate:ui-review', autofix: 'ui-review-submit', ...UI }, 'ui-review-item-schema': { phase: 'after' }, 'shots-group-name': { phase: 'after' },
-  'glossary-catalog': { phase: 'after', check: 'store:glossary-catalog', autofix: 'glossary-catalog' }, 'shipped-features': { phase: 'after', check: 'fixer:shipped-features', autofix: 'shipped-features' },
+  'glossary-catalog': { phase: 'after', check: 'store:glossary-catalog', autofix: 'glossary-catalog' },
   'builds-live': { phase: 'after', check: 'store:builds-live', autofix: 'pr-open-link' }, 'orchestrator-tracks': { phase: 'after', check: 'store:steps-ticked' },
   'threads-log': { phase: 'after', check: 'fixer:tracker-threads', autofix: 'tracker-threads' }, 'change-log': { phase: 'after' }, 'rebuild-shots': { phase: 'after' }, 'recurring-agents': { phase: 'after' },
   'plugin-built-with': { phase: 'after', check: 'node framework/cli/build-defaults.mjs check && node framework/cli/plugin-instances.mjs check', ...PLUGIN },
@@ -142,7 +145,7 @@ export function ruleFromInventory(e, defaults = SEED_DEFAULTS) {
   const d = defaults[e.id] || {};
   const doer = B.DOERS.includes(e.doer) ? e.doer : 'session';
   return {
-    id: e.id, title: String(e.title || e.id).slice(0, B.TITLE_MAX), text: textFor(e, d.text), doer, kind: B.KINDS.includes(e.kind) ? e.kind : 'judgement',
+    id: e.id, title: String(d.title || e.title || e.id).slice(0, B.TITLE_MAX), text: textFor(e, d.text), doer, kind: B.KINDS.includes(e.kind) ? e.kind : 'judgement',
     phase: d.phase || (doer === 'vps' ? 'after' : 'dispatch'), enabled: true, check: d.check || '', autofix: doer === 'vps' ? d.autofix || '' : '', briefBlock: d.briefBlock || 'rules',
     applies: B.APPLIES.includes(e.applies) ? e.applies : 'builds', when: d.when || {},
     sources: (e.sources || []).map((s) => ({ ...s, pass: s.pass || 1 })),
@@ -154,20 +157,28 @@ export function ruleFromInventory(e, defaults = SEED_DEFAULTS) {
  * The inventory → { store, entry, ids, missing }. Pure. Rule #1 first, then every inventoried rule in inventory order;
  * `missing` is every inventory id the store lacks (always empty here: a dropped rule is a bug).
  */
+/**
+ * Inventory rules that were retired by a later decision: kept in the inventory (the record of what was found), left
+ * out of the seed and never asked of a store. id → why.
+ */
+export const RETIRED = Object.freeze({
+  'shipped-features': 'Rule 30 (Tighten Up Watchdog review, Dec 2026): Shipped features and the feature tracker are removed; features are rows of the features table (framework/cli/features.mjs).',
+});
+
 export function migrate(inventory, { at = new Date().toISOString(), by = 'migration', defaults = SEED_DEFAULTS } = {}) {
   const inv = inventory && typeof inventory === 'object' ? inventory : {};
   const entries = Array.isArray(inv.rules) ? inv.rules : [];
   const own = new Set([HOME_CARD_RULE.id, ...VPS_RULES.map((r) => r.id)]);
-  const rules = [HOME_CARD_RULE, ...VPS_RULES, ...entries.filter((e) => e && e.id && !own.has(e.id)).map((e) => ruleFromInventory(e, defaults))];
+  const rules = [HOME_CARD_RULE, ...VPS_RULES, ...entries.filter((e) => e && e.id && !own.has(e.id) && !RETIRED[e.id]).map((e) => ruleFromInventory(e, defaults))];
   const { store, entry } = B.seedStore(rules, { at, by, from: INVENTORY_REL, pass: Number(inv.pass) || 0, action: 'migrate' });
   const ids = new Set(store.rules.map((r) => r.id));
-  return { store, entry, ids: [...ids], missing: entries.map((e) => e.id).filter((id) => !ids.has(id)) };
+  return { store, entry, ids: [...ids], missing: entries.map((e) => e.id).filter((id) => !RETIRED[id] && !ids.has(id)) };
 }
 
 /** Inventory ids a store lacks. */
 export function missingFrom(inventory, store) {
   const ids = new Set((store?.rules || []).map((r) => r.id));
-  return [...new Set([HOME_CARD_RULE.id, ...VPS_RULES.map((r) => r.id), ...((inventory?.rules || []).map((e) => e.id))])].filter((id) => !ids.has(id));
+  return [...new Set([HOME_CARD_RULE.id, ...VPS_RULES.map((r) => r.id), ...((inventory?.rules || []).map((e) => e.id))])].filter((id) => !RETIRED[id] && !ids.has(id));
 }
 
 // ------------------------------------------------------------------ CLI
