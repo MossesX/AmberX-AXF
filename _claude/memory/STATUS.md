@@ -3,6 +3,7 @@
 Moved out of CLAUDE.md on Oct 27 2026 so it no longer loads in every session. Read the parts you need (Grep, then read by line range); keep it updated whenever something meaningful changes.
 
 - **Nov 7 2026, approvals-in-place-r2 (PR pending):** Approve / Deny stay in the console through the approvals banner's relay; `console.refresh`; nightly console deploy; UI Review choices (ui-choices@1) with a three-option rule; Settings → Appearance → Choose from every asset. Report `_claude/builds/reports/approvals-in-place-r2.md`.
+- **Dec 8 2026, archive-build-detail-reach-rows-tagged (9 steps, Fable; PR by the lander):** one build lookup by id or B-number over the whole builds table (`framework/core/build-lookup.mjs`, `apps/console-web/server/build_lookup.py`) used by pipeline_build, archive / unarchive / hold / delete, control_act, the status table and the Active tab; the summary's activeCount and the Active tab are one query; Plan Studio 2.0 tags a build with the active build store profile. Ghost B-3522 archived. CI check `node framework/spec/check-build-reach.mjs`; after deploy run `node deploy/verify/build-reach-live.mjs` (waiting on deploy). Open: the retag of 12 open `all` rows was held (0 migrated), needs Brett's decision. Report `_claude/builds/reports/archive-build-detail-reach-rows-tagged.md`.
 
 ## Status (as of Oct 21 2026)
 

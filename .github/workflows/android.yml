@@ -569,6 +569,7 @@ jobs:
             python apps/console-web/server/test_pipeline_status.py         # GET /api/pipeline/status: live on the host, the VPS's last snapshot in the container (fresh or stale), the console's own before one is written, behind auth; GET /api/pipeline/events: the activity feed with its since cursor
             python apps/console-web/server/test_settings_sources.py        # settings-sources@1 resolver (Python twin): a write from a store that is not the key's owner is refused; same fixture as the JS resolver
             python apps/console-web/server/test_build_id.py                # build-id@1: POST/GET /api/build-id run the one maker in Node; Python makes no id
+            pip install --quiet -r services/axf-data/requirements.txt && node framework/spec/check-build-reach.mjs  # build-reach (build-lookup@1, B-3522): on temp stores with rows tagged default, fresh-dec-4 and 'all', fails when a row pipeline_status shows cannot be opened by the build lookup / pipeline_build or reached by archive, unarchive or hold, when the status-table filter returns rows outside its filter or drops 'all' rows, or when activeCount differs from the Active tab
             python apps/console-web/server/test_wall_users.py
             python apps/console-web/server/test_hub_pages.py
             python apps/console-web/server/test_plugin_catalog.py
