@@ -36,7 +36,8 @@
       "_claude/shared/rules/RULES.md",
       "_claude/memory/STATUS.md",
       "_claude/THREADS.md",
-      "apps/console-web/plugins/README.md"
+      "apps/console-web/plugins/README.md",
+      "framework/spec/SESSION-START.md"
     ]
   },
   "commands": {
@@ -44,7 +45,8 @@
     "auto": true,
     "items": [
       { "id": "agent", "route": "GET /agent", "readOnly": true, "title": "Who this Claude session is", "description": "Who this Claude session is: its agent (id, name, avatar, persona / voice notes, how to introduce itself, AXF_AGENT), and whether Brett's pick is still pending (asking). Pass input.session (from claude_session_start); none = the default agent." },
-      { "id": "start", "route": "POST /session-start", "title": "Start a Claude session as an agent", "description": "Every Claude session calls this first: input {client: voice|chat|code|headless, summary, agent? (a headless brief's named agent), session? (its own id)}. Answers the agent to work as now (the default until Brett picks): id, name, avatar, persona / voice notes, intro, env AXF_AGENT. With Ask me every session on, Brett gets the agent picker (console pop-up + axHub approval); check claude_session_agent for his answer and switch when it changes." },
+      { "id": "start", "route": "POST /session-start", "title": "Start a Claude session as an agent", "description": "Every Claude session calls this first: input {client: voice|chat|code|headless, summary, agent? (a headless brief's named agent), session? (its own id), build? (a headless brief's build id)}. Answers one bundle (session-start@1): agent (who to work as now, the default until Brett picks: id, name, avatar, persona / voice notes, intro, env AXF_AGENT), settings (the Claude settings in force), builds (the ones this session already started), rules (the files to load, with hashes), recording (started, or why not), banner (its in-progress entry) and checkIn (the check-in token: keep it in AXF_SESSION_CHECKIN). With Ask me every session on, Brett gets the agent picker (console pop-up + axHub approval); check claude_session_agent for his answer and switch when it changes." },
+      { "id": "check-in", "route": "GET /check-in", "readOnly": true, "title": "Did this Claude session check in", "description": "Did a Claude session check in (call claude_session_start)? input {session, token?}. Answers checkedIn, when, how many starts, whether it ended and, with a token, whether it is the session's own check-in token (valid). An unknown session is not checked in." },
       { "id": "answer", "route": "POST /answer", "title": "Brett's pick for a session", "description": "Brett's pick for a Claude session: input {session, agent, ticket}. Only his own click in the console or the axHub approval carrying the ask's ticket counts; a session calling it is refused." }
     ]
   },
