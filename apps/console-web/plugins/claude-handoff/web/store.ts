@@ -5,7 +5,7 @@ import { pluginApi } from '@console/plugins';
 
 export const FOLDER = 'claude-handoff';
 export const ID = 'ai.amberx.axf.console.claude-handoff';
-export const VERSION = '0.3.1';
+export const VERSION = '0.4.0';
 export const VIEW = 'claude-handoff';
 export const api = pluginApi(FOLDER, 'The Claude handoff plugin');
 
@@ -31,7 +31,7 @@ export interface LastAssembly { at: number; result: Assembled & { kit?: Status['
 /** Handoff Session: what's still open, summarised for a Project that already exists on the other account. */
 export interface Session {
   markdown: string; prompt: string; savedAt: string;
-  counts: { changes: number; pending: number; prs: number | null; threads?: number };
+  counts: { changes: number; pending: number; prs: number | null; threads?: number; threadSources?: { unfinished: number; pr: number; handwritten: number; total: number } };
   published: { pushed?: boolean; sha?: string } | null; note: string;
 }
 

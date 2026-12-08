@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button, Chip, Container, Icon, Markdown, Note, SelectField, Switch, TextField, useRuntime, BannerIcon } from '@console/axf/react';
 import { InstallerDialog } from './installer';
 import { MoreMenu } from './more';
+import { HandoffThreads } from '../ui/HandoffThreads';
 import {
   type ClaudeAi, type ClaudeItem, type Config, ago, api, dismissReminder, handoffSession, publish, refresh, set, until, useStore,
 } from './store';
@@ -83,10 +84,9 @@ function HandoffSession() {
   const s = useStore();
   const rt = useRuntime();
   const [notes, setNotes] = useState<string | null>(null);
-  const [threads, setThreads] = useState('');
   const [last, setLast] = useState<{ markdown: string; savedAt: string } | null>(null);
   useEffect(() => {
-    api.call<{ notes: string | null; threads?: string; savedAt: string; markdown: string }>('session').then((r) => { setNotes(r.notes); setThreads(r.threads ?? ''); setLast(r); }, () => undefined);
+    api.call<{ notes: string | null; savedAt: string; markdown: string }>('session').then((r) => { setNotes(r.notes); setLast(r); }, () => undefined);
   }, []);
   const out = s.session;
   const counts = out?.counts;
@@ -94,11 +94,11 @@ function HandoffSession() {
     <Container title="Handoff Session" icon="list">
       <div className="fx-stack">
         <div className="axp-claude-handoff__row">
-          <Button tone="primary" icon="list" disabled={!!s.busy} onClick={() => void handoffSession(notes, true, threads)}>{s.busy === 'session' ? 'Summarising…' : 'Handoff Session'}</Button>
+          <Button tone="primary" icon="list" disabled={!!s.busy} onClick={() => void handoffSession(notes, true)}>{s.busy === 'session' ? 'Summarising…' : 'Handoff Session'}</Button>
           {out && <Button icon="copy" onClick={() => copy(rt, out.prompt, 'Session summary')}>Copy again</Button>}
         </div>
         <details className="axp-claude-handoff__about"><summary className="axp-claude-handoff__meta">For a Project that already exists on the other account: open work, rules and notes, copied to paste there.</summary>
-        <p className="axp-claude-handoff__meta">When the Project already exists on the other account: summarises everything still open here (unfinished Codebase changes entries, pending builds, open pull requests) with the standing rules and the notes below, copies it to paste into that Project, and keeps it in the kit as <code>_claude/handoff/ACTIVE-THREADS.md</code> (published when this console can). The copied prompt also has a <b>Threads to recreate</b> part: one ready first message per open thread (each unfinished change, each open PR, and each line of the open-threads list below), and it tells the other account to start one thread per entry. claude.ai threads can't be read from here, so list the ones only a thread knows below.</p></details>
+        <p className="axp-claude-handoff__meta">When the Project already exists on the other account: summarises everything still open here (unfinished Codebase changes entries, pending builds, open pull requests) with the standing rules and the notes below, copies it to paste into that Project, and keeps it in the kit as <code>_claude/handoff/ACTIVE-THREADS.md</code> (published when this console can). The copied prompt also has a <b>Threads to recreate</b> part: one ready first message per open thread (each branch or worktree with uncommitted or unpushed work, each unfinished change, each open PR, and each thread in the list below), and it tells the other account to start one thread per entry: one chat per task, never several in one session. claude.ai threads can't be read from here, so list the ones only a thread knows below.</p></details>
         {!out && last?.savedAt && <p className="axp-claude-handoff__meta">Last summary made {ago(last.savedAt)}.</p>}
         {counts && <div className="axp-claude-handoff__row">
           <Chip tone={counts.changes ? 'warning' : 'success'}>{counts.changes} in progress</Chip>
@@ -109,8 +109,8 @@ function HandoffSession() {
         </div>}
         {out?.note && <Note tone="warning">{out.note}</Note>}
         <details className="axp-claude-handoff__item">
-          <summary>Open threads to recreate on the other account</summary>
-          <TextField label="Open threads" hint="One thread per line: Title: where it stood / what it waits on. Each becomes a thread to start, with its first message. Unfinished changes and open PRs are added by themselves." value={threads} placeholder="Voice notes: PR #51 ready, mic switch waits on a model pick" onChange={(v) => setThreads(v)} rows={4} />
+          <summary>Threads to recreate on the other account</summary>
+          <HandoffThreads />
         </details>
         <details className="axp-claude-handoff__item">
           <summary>Notes for the other account (known gaps, what open threads were waiting on)</summary>

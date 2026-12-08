@@ -176,9 +176,8 @@
       {
         "target": "action:claude-handoff.session",
         "title": "Handoff Session (open work summary)",
-        "text": "Shows “Handoff Session (open work summary)”. Part of Claude handoff banner.",
-        "kind": "menu-item",
-        "draft": true
+        "text": "Copies a summary of everything still open for a Project on another Claude account. It ends with Threads to recreate: one ready first message per open thread (unfinished changes, open pull requests and the threads you list by hand), and tells the other account to start one thread per entry.",
+        "kind": "menu-item"
       },
       {
         "target": "action:claude-handoff.last",
