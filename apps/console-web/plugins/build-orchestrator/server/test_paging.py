@@ -23,7 +23,7 @@ tmp = Path(tempfile.mkdtemp())
 STORE = tmp / "store.json"
 N = 130
 STATUSES = ("building", "pending", "archived", "failed")
-builds = [{"id": f"b{i:03d}", "title": f"Build {i}", "status": STATUSES[i % 4], "profiles": ["other" if i % 10 == 0 else "all"],
+builds = [{"id": f"b{i:03d}", "title": f"Build {i}", "status": STATUSES[i % 4], "profiles": ["other" if i % 10 == 0 else "default"],
            "updatedAt": f"2026-11-25T00:{i % 60:02d}:00Z", "steps": []} for i in range(N)]
 STORE.write_text(json.dumps({"$axf": "builds@1", "rev": 9, "builds": builds}))
 os.environ.update(AXF_BUILDS_STORE=str(STORE), AXF_DATA_DIR="off")
@@ -60,16 +60,18 @@ page, total = paging.cut(rows, 5, 0, paging.Filter("failed"))
 check(total == sum(1 for b in builds if b["status"] == "failed") and all(r["status"] == "failed" for r in page) and len(page) == 5, "status filters before paging")
 page, total = paging.cut(rows, 200, 0, paging.Filter("", "other"))
 check(total == 13 and {r["id"] for r in page} == {b["id"] for b in builds if b["profiles"] == ["other"]}, "project: rows that name no project are matched by id against the store's builds of that project")
-page, total = paging.cut([{"id": "x", "profiles": ["other"]}, {"id": "y", "profiles": ["all"]}], 10, 0, paging.Filter("", "other"))
+page, total = paging.cut([{"id": "x", "profiles": ["other"]}, {"id": "y", "profiles": ["default"]}], 10, 0, paging.Filter("", "other"))
 check(total == 1 and page[0]["id"] == "x", "project: a row that names its project is matched on it")
+page, total = paging.cut([{"id": "x", "profiles": ["other"]}, {"id": "y", "profiles": ["default"]}, {"id": "z", "profiles": ["all"]}], 10, 0, paging.Filter("", "other"))
+check(total == 2 and [r["id"] for r in page] == ["x", "z"], "project: a row tagged 'all' is in every project (build-lookup@1)")
 order = paging.live_first([{"id": 1, "status": "archived"}, {"id": 2, "status": "building"}, {"id": 3, "status": "pending", "hidden": True}, {"id": 4, "status": "failed"}])
 check([r["id"] for r in order] == [2, 4, 1, 3], "live builds lead a list, settled and hidden ones follow, order kept")
 
 # ---- the store reads behind the server: one page, one row
-p = paging.store_page(status="pending,failed", project="all", limit=7, offset=7)
-want = [b for b in builds if b["status"] in ("pending", "failed") and b["profiles"] == ["all"]]
+p = paging.store_page(status="pending,failed", project="default", limit=7, offset=7)
+want = [b for b in builds if b["status"] in ("pending", "failed") and b["profiles"] == ["default"]]
 check(p["ok"] and p["total"] == len(want) and len(p["items"]) == 7 and all(b["status"] in ("pending", "failed") for b in p["items"]), "store_page: by status and project, a page plus the total")
-check(sum(p["counts"].values()) == sum(1 for b in builds if b["profiles"] == ["all"]), "store_page: counts per status for the project")
+check(sum(p["counts"].values()) == sum(1 for b in builds if b["profiles"] == ["default"]), "store_page: counts per status for the project")
 check(paging.store_build("b042")["status"] == STATUSES[42 % 4] and paging.store_build("nope") is None, "store_build: one row, or None")
 check(len(paging.store_page(limit=99999)["items"]) <= paging.MAX_LIMIT, "store_page never answers more than the cap")
 
