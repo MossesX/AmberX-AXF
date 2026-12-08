@@ -1,12 +1,16 @@
 /**
  * job-type rules — job-type@1 (Brett, Nov 1 2026: "hire agents to run that kind of stuff instead of spinning up
  * anonymous one-off builds"). A job type is a recurring kind of work (walkthrough videos, site checks, screenshots,
- * landing builds, banner cleanup, listener QA, feature builds, ops fixes) kept as an asset in the asset@1 envelope. It
+ * banner cleanup, listener QA, feature builds, ops fixes) kept as an asset in the asset@1 envelope. It
  * names the skills a run needs (`skills`, agent skill ids in the swarm roster; any agent holding them all may take it,
  * Brett, Nov 3 2026: every agent is an all-rounder) and its home specialty (`specialty`, the skill page the brief
  * carries; older files name only this, and it then is the one required skill), the default model, the token budget per run, what triggers it
  * (on demand, a schedule, an event), the brief template the agent gets, and where its outputs go (report path, UI
  * Review group name).
+ *
+ * `changesCode` (rule 57, Dec 7 2026): true on a job type whose runs change code in the repo. Such a job is never
+ * launched directly: it goes into the builds store as a build and runs through the pipeline (framework/cli/agent-job.mjs).
+ * A read-only job changes nothing, so a type can not be both.
  *
  * ONE registry (JOB_ENUMS, JOB_DEFAULTS, JOB_BUILTINS) drives both validators (core/validate.ts and the build engine),
  * the normalizer, the brief renderer and the scheduler every driver uses (framework/cli/agent-job.mjs, the console).
@@ -36,6 +40,7 @@ export const JOB_DEFAULTS = {
   budget: { tokens: 200000, maxTurns: 30, usd: 0 },
   trigger: { kind: 'on-demand', every: '', at: '', event: '' },
   readOnly: false,
+  changesCode: false,
   tools: [],
   inputs: [],
   brief: '',
@@ -89,6 +94,8 @@ export function jobTypeErrors(type, raw) {
   for (const p of placeholders(raw.brief)) if (!ids.has(p) && !JOB_BUILTINS.includes(p)) e.push(`data.brief uses {{${p}}}, which is neither an input nor a built-in`);
   if (raw.tools !== undefined && (!Array.isArray(raw.tools) || raw.tools.length > JOB_LIMITS.tools || raw.tools.some((x) => typeof x !== 'string' || !x))) e.push(`data.tools must be up to ${JOB_LIMITS.tools} tool names`);
   if (raw.readOnly !== undefined && typeof raw.readOnly !== 'boolean') e.push('data.readOnly must be true or false');
+  if (raw.changesCode !== undefined && typeof raw.changesCode !== 'boolean') e.push('data.changesCode must be true or false');
+  else if (raw.changesCode === true && raw.readOnly === true) e.push('data.changesCode and data.readOnly cannot both be true (a read-only job changes nothing)');
   if (raw.command !== undefined && typeof raw.command !== 'string') e.push('data.command must be a string');
   const o = raw.outputs;
   if (o !== undefined) {
@@ -121,6 +128,7 @@ export function normalizeJobType(raw) {
     },
     trigger: { kind: JOB_ENUMS.trigger.includes(t.kind) ? t.kind : D.trigger.kind, every: EVERY.test(t.every ?? '') ? t.every : '', at: AT.test(t.at ?? '') ? t.at : '', event: str(t.event, 60) },
     readOnly: o.readOnly === true,
+    changesCode: o.changesCode === true && o.readOnly !== true, // a job that changes code goes through the pipeline, never straight to an agent
     tools: Array.isArray(o.tools) ? o.tools.filter((x) => typeof x === 'string' && x).slice(0, JOB_LIMITS.tools) : [],
     inputs: (Array.isArray(o.inputs) ? o.inputs : []).filter((i) => isObj(i) && /^[a-z][a-zA-Z0-9]{0,29}$/.test(i.id ?? '')).slice(0, JOB_LIMITS.inputs)
       .map((i) => ({ id: i.id, label: str(i.label, 80) || i.id, required: i.required === true, default: str(i.default, 400), about: str(i.about, 200) })),
@@ -205,6 +213,7 @@ export function jobTypeSchemaProperties() {
     budget: { type: 'object', required: ['tokens'], properties: { tokens: { type: 'integer', minimum: JOB_LIMITS.tokensMin, maximum: JOB_LIMITS.tokensMax }, maxTurns: { type: 'integer', minimum: 1, maximum: JOB_LIMITS.turnsMax }, usd: { type: 'number', minimum: 0 } } },
     trigger: { type: 'object', required: ['kind'], properties: { kind: { enum: JOB_ENUMS.trigger }, every: { type: 'string', pattern: EVERY.source }, at: { type: 'string', pattern: AT.source }, event: { type: 'string' } } },
     readOnly: { type: 'boolean' },
+    changesCode: { type: 'boolean', description: 'the job changes code: it runs through the pipeline queue as a build, never launched directly' },
     tools: { type: 'array', items: { type: 'string' }, maxItems: JOB_LIMITS.tools },
     inputs: { type: 'array', maxItems: JOB_LIMITS.inputs, items: { type: 'object', required: ['id'], properties: { id: { type: 'string' }, label: { type: 'string' }, required: { type: 'boolean' }, default: { type: 'string' }, about: { type: 'string' } } } },
     brief: { type: 'string', maxLength: JOB_LIMITS.brief },

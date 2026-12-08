@@ -9,6 +9,7 @@ export interface JobTypeData {
   budget: { tokens: number; maxTurns: number; usd: number };
   trigger: { kind: JobTriggerKind; every: string; at: string; event: string };
   readOnly: boolean;
+  changesCode: boolean;
   tools: string[];
   inputs: JobInput[];
   brief: string;

@@ -116,6 +116,10 @@
         "readOnly": {
           "type": "boolean"
         },
+        "changesCode": {
+          "type": "boolean",
+          "description": "the job changes code: it runs through the pipeline queue as a build, never launched directly"
+        },
         "tools": {
           "type": "array",
           "items": {

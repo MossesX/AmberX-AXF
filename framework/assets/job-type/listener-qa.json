@@ -3,7 +3,7 @@
   "type": "job-type",
   "id": "listener-qa",
   "name": "Voice listener QA",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Find and fix voice and listener regressions in the console: wake word, push-to-talk, command routing, the shared listener rules.",
   "author": "AmberX AXF",
   "tags": [
@@ -23,6 +23,7 @@
       "kind": "event",
       "event": "amberx.voice-regression"
     },
+    "changesCode": true,
     "inputs": [
       {
         "id": "symptom",

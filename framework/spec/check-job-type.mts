@@ -44,10 +44,13 @@ const cases: Record<string, [string, unknown]> = {
   'skills-only': ['job-type', { ...good, specialty: undefined, skills: ['site-checks', 'screenshots'] }],
   'bad-skills': ['job-type', { ...good, skills: ['Site Checks'] }],
   'no-skill-at-all': ['job-type', { ...good, specialty: undefined }],
+  'changes-code': ['job-type', { ...good, changesCode: true }],
+  'bad-changes-code': ['job-type', { ...good, changesCode: 'yes' }],
+  'changes-code-read-only': ['job-type', { ...good, changesCode: true, readOnly: true }],
 };
 const computed = {
   defaults: normalizeJobType(null),
-  normalized: { good: normalizeJobType(good), junk: normalizeJobType({ specialty: 'X', model: 'gpt', budget: { tokens: 1.5 }, trigger: { kind: 'schedule', every: 'often' }, extra: true }), blocked: normalizeJobType({ ...good, model: 'sonnet' }), skills: normalizeJobType({ ...good, specialty: undefined, skills: ['site-checks', 'screenshots', 'site-checks'] }) },
+  normalized: { good: normalizeJobType(good), junk: normalizeJobType({ specialty: 'X', model: 'gpt', budget: { tokens: 1.5 }, trigger: { kind: 'schedule', every: 'often' }, extra: true }), blocked: normalizeJobType({ ...good, model: 'sonnet' }), skills: normalizeJobType({ ...good, specialty: undefined, skills: ['site-checks', 'screenshots', 'site-checks'] }), changesCode: normalizeJobType({ ...good, changesCode: true }), changesCodeReadOnly: normalizeJobType({ ...good, changesCode: true, readOnly: true }) },
   errors: Object.fromEntries(Object.entries(cases).map(([k, [t, d]]) => [k, jobTypeErrors(t, d)])),
   inputs: { filled: jobInputs(normalizeJobType(good), { who: 'Brett', bogus: 'x' }), missing: jobInputs(normalizeJobType(good), {}) },
   time: timeWords(AT),
@@ -76,6 +79,10 @@ ok(fx.errors['no-skill-at-all'].some((e: string) => e.includes('data.specialty')
 eq(fx.normalized.skills.skills, ['site-checks', 'screenshots'], 'skills deduped, order kept');
 eq(fx.normalized.skills.specialty, 'site-checks', 'the home specialty defaults to the first skill');
 eq(fx.normalized.good.skills, ['site-checks'], 'an older file needs its specialty only');
+eq(fx.errors['changes-code'], [], 'a job type may say it changes code (rule 57)');
+ok(fx.errors['bad-changes-code'].length === 1 && /data\.changesCode must be true or false/.test(fx.errors['bad-changes-code'][0]), 'changesCode is a boolean');
+ok(fx.errors['changes-code-read-only'].length === 1 && /cannot both be true/.test(fx.errors['changes-code-read-only'][0]), 'a read-only job cannot change code');
+eq([fx.defaults.changesCode, fx.normalized.good.changesCode, fx.normalized.changesCode.changesCode, fx.normalized.changesCodeReadOnly.changesCode], [false, false, true, false], 'changesCode: off by default, kept when set, never on a read-only job');
 eq(fx.normalized.blocked.model, 'opus', 'a stored Sonnet job runs as Opus (coerced up, never down)');
 eq(fx.defaults.model, 'opus', 'the default model is the policy default');
 ok(JOB_ENUMS.model.every((m) => ['opus', 'fable'].includes(m)) && !JOB_ENUMS.model.includes('sonnet'), 'the model enum is the policy\'s allowed list');
@@ -108,9 +115,12 @@ for (const a of starters) {
 }
 eq(new Set(starters.map((a) => a.data.specialty)).size, starters.length, 'one home specialty per starter');
 for (const a of starters) ok(normalizeJobType(a.data).skills.includes(normalizeJobType(a.data).specialty), `${a.id}: needs its home skill`);
+// rule 57: the starters that change code say so (they run through the pipeline queue), and landing is not a job type
+eq(starters.filter((a) => normalizeJobType(a.data).changesCode).map((a) => a.id).sort(), ['ci-fix', 'feature-build', 'listener-qa', 'ops-fix'], 'the starters that change code');
+ok(!starters.some((a) => a.id === 'land-build' || a.data.specialty === 'landing'), 'landing is the lander\'s work, not a job type');
 
 /* ---- schema ---- */
 const schema = read('framework/schemas/json/job-type.schema.json');
-for (const k of ['specialty', 'skills', 'model', 'budget', 'trigger', 'brief', 'inputs', 'outputs']) ok(schema.properties.data.properties[k], `schema has ${k}`);
+for (const k of ['specialty', 'skills', 'model', 'budget', 'trigger', 'brief', 'inputs', 'outputs', 'readOnly', 'changesCode']) ok(schema.properties.data.properties[k], `schema has ${k}`);
 
 console.log(`job-type: ${n} checks passed`);

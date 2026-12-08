@@ -125,7 +125,7 @@ export function defaultFixSession(s, { env = process.env, launcher = env.AXF_LAN
     // AXF_MODEL_TRIAGED: the gate already answered for this launch, so the launcher does not ask it again
     // account-switch@1: a limit moves the session to another account with the same model (the launcher's switch path);
     // the switch record names it a lander-fix job of this build
-    const e = { ...env, HOME: env.HOME || homedir() || '/root', AXF_SURFACE: 'lander', AXF_MODEL: m.key, AXF_MODEL_TRIAGED: '1', AXF_AGENT_JOB: 'land-build', AXF_JOB_KIND: 'lander-fix', AXF_SWITCH_BY: 'lander', AXF_SWITCH_BUILD: b.id };
+    const e = { ...env, HOME: env.HOME || homedir() || '/root', AXF_SURFACE: 'lander', AXF_MODEL: m.key, AXF_MODEL_TRIAGED: '1', AXF_AGENT_JOB: 'feature-build', AXF_JOB_KIND: 'lander-fix', AXF_SWITCH_BY: 'lander', AXF_SWITCH_BUILD: b.id };
     for (const k of ['AXF_BUILD_ID', 'AXF_BUILD_STEP', 'AXF_DISPATCH_TOKEN', 'AXF_AGENT_BOOKED']) delete e[k];
     const r = spawnSync('bash', [launcher, ...args], { cwd: dir, encoding: 'utf8', timeout: 120e3, env: e });
     const text = `${r.stdout || ''}\n${r.stderr || ''}`;
@@ -224,7 +224,7 @@ export function defaultFixPrSession(s, { env = process.env, launcher = env.AXF_L
     // ends the record by the session's name). AXF_MODEL_TRIAGED: the gate already answered for this launch.
     // AXF_FIX_BUILD / AXF_FIX_BRANCH (fix-branch@1): the launcher checks the worktree is on the fix build's one branch
     // (the record's, the PR's head) and runs the hand-build hooks for it, so a clean end pushes there and nowhere else
-    const e = { ...env, HOME: env.HOME || homedir() || '/root', AXF_SURFACE: 'lander', AXF_MODEL: m.key, AXF_MODEL_TRIAGED: '1', AXF_AGENT_JOB: 'land-build', AXF_ACTOR: 'lander', AXF_FIX_BUILD: fixId, AXF_FIX_BRANCH: branch };
+    const e = { ...env, HOME: env.HOME || homedir() || '/root', AXF_SURFACE: 'lander', AXF_MODEL: m.key, AXF_MODEL_TRIAGED: '1', AXF_AGENT_JOB: 'feature-build', AXF_ACTOR: 'lander', AXF_FIX_BUILD: fixId, AXF_FIX_BRANCH: branch };
     for (const k of ['AXF_BUILD_ID', 'AXF_BUILD_STEP', 'AXF_DISPATCH_TOKEN', 'AXF_AGENT_BOOKED', 'AXF_SESSION']) delete e[k];
     const r = spawnSync('bash', [launcher, ...args], { cwd: dir, encoding: 'utf8', timeout: 180e3, env: e });
     const out = `${r.stdout || ''}\n${r.stderr || ''}`;

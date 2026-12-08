@@ -3,7 +3,7 @@
   "type": "job-type",
   "id": "feature-build",
   "name": "Feature build",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Any feature or fix build launched headless (axHub vps.build_start, the console's Build manager, the orchestrator, deploy/claude-headless.sh). The launcher books it on a named agent before it starts; the build's own brief says what to build.",
   "author": "AmberX AXF",
   "tags": [
@@ -25,6 +25,7 @@
       "kind": "event",
       "event": "build.started"
     },
+    "changesCode": true,
     "tools": [
       "Read",
       "Edit",

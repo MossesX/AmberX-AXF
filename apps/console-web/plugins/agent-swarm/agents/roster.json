@@ -122,7 +122,7 @@
    "bio": "Never sends a shot without a group name. Gets twitchy around unlabeled PNGs."
   },
   {
-   "$axf": "agent@1", "id": "lenny", "name": "Landin' Lenny", "role": "Lander", "skill": "landing", "jobsOnly": true, "skills": ["*"], "home": "land-build",
+   "$axf": "agent@1", "id": "lenny", "name": "Landin' Lenny", "role": "Lander", "skill": "landing", "jobsOnly": true, "skills": ["*"],
    "specialty": "Fixes pull requests so they can land: merge conflicts with main, red CI, failing build rules; pushes to the PR branch only, never to main",
    "keywords": [], "paths": [],
    "models": ["opus", "fable"], "tools": ["Read", "Edit", "Grep", "Glob", "Bash(git:*)", "Bash(node:*)"],

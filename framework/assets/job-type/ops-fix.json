@@ -3,7 +3,7 @@
   "type": "job-type",
   "id": "ops-fix",
   "name": "Ops fix",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Fix something broken on the VPS or in CI the tools at hand can fix (a dead key, a stuck or crashed build, a failed launch, CI red, a restarting container, missing config), the shared rule 'Fix it yourself'.",
   "author": "AmberX AXF",
   "tags": [
@@ -25,6 +25,7 @@
       "kind": "event",
       "event": "health.red"
     },
+    "changesCode": true,
     "tools": [
       "Read",
       "Edit",

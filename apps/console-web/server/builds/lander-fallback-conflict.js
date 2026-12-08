@@ -84,7 +84,7 @@ export function launchSession({ buildId, worktree, branch, stepBranch, files, n 
   writeFileSync(brief, `${conflictBrief({ buildId, worktree, branch, stepBranch, files })}\n`);
   const m = fixModel({ name, build: buildId, title: `Resolve the merge of ${stepBranch} into ${branch}`, kind: 'clash', text: `conflicts in ${files.join(', ')}` }, { env });
   const args = ['--name', name, '--brief', brief, '--log', join(notes, `${name}.log`), '--', '--model', MODEL_IDS[m.key], ...CLAUDE_ARGS];
-  const e = { ...env, HOME: env.HOME || homedir() || '/root', AXF_SURFACE: 'lander', AXF_MODEL: m.key, AXF_MODEL_TRIAGED: '1', AXF_AGENT_JOB: 'land-build' };
+  const e = { ...env, HOME: env.HOME || homedir() || '/root', AXF_SURFACE: 'lander', AXF_MODEL: m.key, AXF_MODEL_TRIAGED: '1', AXF_AGENT_JOB: 'feature-build' };
   for (const k of ['AXF_BUILD_ID', 'AXF_BUILD_STEP', 'AXF_DISPATCH_TOKEN', 'AXF_AGENT_BOOKED', 'AXF_SESSION']) delete e[k];
   const r = spawnSync('bash', [launcher, ...args], { cwd: worktree, encoding: 'utf8', timeout: 180e3, env: e });
   const text = `${r.stdout || ''}\n${r.stderr || ''}`;

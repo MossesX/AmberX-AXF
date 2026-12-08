@@ -294,7 +294,7 @@ test('L2-03: the fix session starts through the headless launcher on Fable, in a
   assert.equal(job.exit, 0); assert.equal(job.session, 'axf-lander-fix-pr5-1--gina'); assert.equal(job.model, 'fable');
   const out = readFileSync(seen, 'utf8');
   assert.match(out, new RegExp(`cwd=.*${join('trees', 'lander-fix-b')}`)); assert.match(out, /--name lander-fix-pr5-1 /); assert.match(out, /--model claude-fable-5-2/);
-  assert.match(out, /build=none/, 'no build id on the launch: it is not a build'); assert.match(out, /model=fable/); assert.match(out, /job=land-build/);
+  assert.match(out, /build=none/, 'no build id on the launch: it is not a build'); assert.match(out, /model=fable/); assert.match(out, /job=feature-build/, 'booked as a headless fix build: landing is not a job type');
   assert.match(out, new RegExp(`head=${sh(r.work, 'rev-parse', 'origin/lander/b')}`), 'the worktree is at the PR branch\'s head');
   const brief = readFileSync(join(r.s.dataDir, 'fix', 'lander-fix-pr5-1.md'), 'utf8');
   assert.match(brief, /Push to this branch only/); assert.match(brief, /boom/);
@@ -312,13 +312,11 @@ test('L2-03: the fix session starts through the headless launcher on Fable, in a
   assert.equal(start({ git, b: { id: 'b' }, f: {}, branch: 'lander/nope', pr: 6 }).why, 'lander/nope is not on GitHub');
 });
 
-test('L2-03: the land-build job type is Fable and never pushes to main', () => {
-  const j = JSON.parse(readFileSync(new URL('../../../framework/assets/job-type/land-build.json', import.meta.url), 'utf8'));
-  assert.equal(j.data.model, 'fable');
-  const text = `${j.description}\n${j.data.brief}`;
-  assert.ok(!/HEAD:main/.test(text), 'no push to main in the brief');
-  assert.match(text, /[Nn]ever push to main/); assert.match(j.data.brief, /HEAD:\{\{branch\}\}/);
-  assert.notEqual(j.data.trigger?.event, 'build.finished', 'a finished build is the lander\'s, not an agent\'s to push');
+test('L2-03: landing is not an agent job type (rule 57): the lander owns its fixes and their brief never pushes to main', () => {
+  assert.ok(!existsSync(new URL('../../../framework/assets/job-type/land-build.json', import.meta.url)), 'no land-build job type');
+  const src = readFileSync(new URL('../fix-session.mjs', import.meta.url), 'utf8');
+  assert.ok(!src.includes('land-build'), 'the fix session names no landing job type');
+  assert.ok(!/HEAD:main/.test(src), 'no push to main in the fix brief');
 });
 
 // ------------------------------------------------------------------ L2-04: never an untested head; a green PR merges as it is
