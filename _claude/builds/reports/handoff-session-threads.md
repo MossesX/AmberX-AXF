@@ -53,6 +53,7 @@ All under `apps/console-web/plugins/claude-handoff/`. Plugin version 0.3.1 → 0
 - A real run on the VPS gave 60 threads (30 unfinished, 30 PRs) in about 20 seconds.
 
 ## Open
-- UI Review: the editor is waiting there (desktop and phone, list and empty).
+- UI Review: the editor is waiting there as `r-20261208-c3e715d0` (desktop and phone, list and empty; sent as a single
+  option: a small list editor made only of framework controls has no layout or asset choice to offer).
 - Known look: a long first message shows on one line in the multi-line field until it is edited. That is how the
   framework's multi-line TextField draws in the preview build; the plugin does not restyle controls.
