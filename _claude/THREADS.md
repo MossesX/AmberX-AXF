@@ -853,11 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-06 20:25 UTC · `watchdog-fix-unknown-started-axf-14` → sending (all) · orchestrator
-- 2026-12-06 20:26 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 20:26 UTC · `watchdog-fix-unknown-started-axf-14` note (all) · orchestrator
-- 2026-12-06 20:26 UTC · `watchdog-fix-unknown-started-axf-14` → building (all) · orchestrator
-- 2026-12-06 20:39 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
 - 2026-12-06 20:40 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
 - 2026-12-06 20:46 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
 - 2026-12-06 20:47 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
@@ -1253,6 +1248,11 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-08 07:45 UTC · `fix-watchdog-support-opus-builds-1` → running-ci (all) · lander
 - 2026-12-08 08:09 UTC · `fix-watchdog-support-opus-builds-1` → merging-main (all) · lander
 - 2026-12-08 08:09 UTC · `fix-watchdog-support-opus-builds-1` → landed, merged, note (all) · lander
+- 2026-12-08 08:09 UTC · `watchdog-support-opus-builds` note (all) · lander
+- 2026-12-08 08:10 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
+- 2026-12-08 08:11 UTC · `watchdog-support-opus-builds` → merging-main, note (all) · lander
+- 2026-12-08 08:11 UTC · `watchdog-support-opus-builds` note (all) · lander
+- 2026-12-08 08:11 UTC · `watchdog-support-opus-builds` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
