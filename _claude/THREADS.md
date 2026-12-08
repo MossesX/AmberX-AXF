@@ -853,99 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-08 12:02 UTC · `fix-x-gallery-mockup-publish-workflow` added (2 steps) (all) · foreign-write
-- 2026-12-08 12:02 UTC · `watchdog-fix-dispatcher-pipeline2-mjs-3` added (1 steps) (all) · foreign-write
-- 2026-12-08 12:02 UTC · `archive-build-detail-reach-rows-tagged` note (all) · orchestrator
-- 2026-12-08 12:02 UTC · `watchdog-fix-dispatcher-pipeline2-mjs-3` → pulling-main (all) · orchestrator
-- 2026-12-08 12:03 UTC · `archive-build-detail-reach-rows-tagged` note (all) · orchestrator
-- 2026-12-08 12:03 UTC · `x-gallery-mockup-at-demo-amberxai-com` note (all) · watchdog
-- 2026-12-08 12:03 UTC · `watchdog-fix-dispatcher-pipeline2-mjs-3` branch lander/watchdog-fix-dispatcher-pipeline2-mjs-3, PR 1152, note (all) · orchestrator
-- 2026-12-08 12:04 UTC · `watchdog-fix-dispatcher-pipeline2-mjs-3` → assigning-models (all) · orchestrator
-- 2026-12-08 12:04 UTC · `watchdog-fix-dispatcher-pipeline2-mjs-3` → ready, note (all) · orchestrator
-- 2026-12-08 12:04 UTC · `watchdog-fix-dispatcher-pipeline2-mjs-3` note (all) · orchestrator
-- 2026-12-08 12:05 UTC · `archive-build-detail-reach-rows-tagged` note (all) · orchestrator
-- 2026-12-08 12:05 UTC · `watchdog-fix-dispatcher-pipeline2-mjs-3` → sending (all) · orchestrator
-- 2026-12-08 12:05 UTC · `archive-build-detail-reach-rows-tagged` note (all) · orchestrator
-- 2026-12-08 12:11 UTC · `lander-no-store-write-when-nothing` → splitting (all) · orchestrator
-- 2026-12-08 12:11 UTC · `archive-build-detail-reach-rows-tagged` note (all) · orchestrator
-- 2026-12-08 12:14 UTC · `archive-build-detail-reach-rows-tagged` note (all) · orchestrator
-- 2026-12-08 12:14 UTC · `archive-build-detail-reach-rows-tagged` note (all) · orchestrator
-- 2026-12-08 12:18 UTC · `archive-build-detail-reach-rows-tagged` note (all) · orchestrator
-- 2026-12-08 12:18 UTC · `archive-build-detail-reach-rows-tagged` note (all) · orchestrator
-- 2026-12-08 12:18 UTC · `archive-build-detail-reach-rows-tagged` s9 done (all) · headless
-- 2026-12-08 12:19 UTC · `archive-build-detail-reach-rows-tagged` note (all) · orchestrator
-- 2026-12-08 12:19 UTC · `archive-build-detail-reach-rows-tagged` note (all) · orchestrator
-- 2026-12-08 12:21 UTC · `lander-no-store-write-when-nothing` → split, note (all) · orchestrator
-- 2026-12-08 12:37 UTC · `archive-build-detail-reach-rows-tagged` note (all) · orchestrator
-- 2026-12-08 12:37 UTC · `archive-build-detail-reach-rows-tagged` note (all) · orchestrator
-- 2026-12-08 12:37 UTC · `archive-build-detail-reach-rows-tagged` s7 done (all) · headless
-- 2026-12-08 12:37 UTC · `archive-build-detail-reach-rows-tagged` → build-complete (all) · headless
-- 2026-12-08 12:37 UTC · `archive-build-detail-reach-rows-tagged` note (all) · orchestrator
-- 2026-12-08 12:38 UTC · `archive-build-detail-reach-rows-tagged` note (all) · watchdog
-- 2026-12-08 12:39 UTC · `archive-build-detail-reach-rows-tagged` → merging-pr, note (all) · lander
-- 2026-12-08 12:39 UTC · `archive-build-detail-reach-rows-tagged` → pr-pulling-main (all) · lander
-- 2026-12-08 12:39 UTC · `archive-build-detail-reach-rows-tagged` → running-ci (all) · lander
-- 2026-12-08 13:09 UTC · `archive-build-detail-reach-rows-tagged` → failed, note (all) · lander
-- 2026-12-08 13:10 UTC · `fix-archive-build-detail-reach-rows` added (1 steps) (all) · lander
-- 2026-12-08 13:10 UTC · `archive-build-detail-reach-rows-tagged` note (all) · lander
-- 2026-12-08 13:10 UTC · `fix-archive-build-detail-reach-rows` note (all) · orchestrator
-- 2026-12-08 13:10 UTC · `archive-build-detail-reach-rows-tagged` note (all) · lander
-- 2026-12-08 13:14 UTC · `fix-archive-build-detail-reach-rows` note (all) · orchestrator
-- 2026-12-08 13:14 UTC · `fix-archive-build-detail-reach-rows` s1 done (all) · headless
-- 2026-12-08 13:14 UTC · `fix-archive-build-detail-reach-rows` note (all) · orchestrator
-- 2026-12-08 13:14 UTC · `fix-archive-build-detail-reach-rows` → build-complete, note (all) · headless
-- 2026-12-08 13:15 UTC · `archive-build-detail-reach-rows-tagged` note (all) · dispatcher
-- 2026-12-08 13:15 UTC · `land-overlay-mic-build-merge-main-pr` → pulling-main (all) · orchestrator
-- 2026-12-08 13:15 UTC · `archive-build-detail-reach-rows-tagged` note (all) · lander
-- 2026-12-08 13:15 UTC · `land-overlay-mic-build-merge-main-pr` branch lander/land-overlay-mic-build-merge-main-pr, PR 1153, note (all) · orchestrator
-- 2026-12-08 13:16 UTC · `land-overlay-mic-build-merge-main-pr` → assigning-models (all) · orchestrator
-- 2026-12-08 13:16 UTC · `land-overlay-mic-build-merge-main-pr` → ready, note (all) · orchestrator
-- 2026-12-08 13:16 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · orchestrator
-- 2026-12-08 13:16 UTC · `land-overlay-mic-build-merge-main-pr` → sending (all) · orchestrator
-- 2026-12-08 13:16 UTC · `fix-archive-build-detail-reach-rows` → merging-pr, note (all) · lander
-- 2026-12-08 13:16 UTC · `fix-archive-build-detail-reach-rows` PR 1154 (all) · lander
-- 2026-12-08 13:16 UTC · `fix-archive-build-detail-reach-rows` → pr-pulling-main (all) · lander
-- 2026-12-08 13:17 UTC · `fix-archive-build-detail-reach-rows` → running-ci (all) · lander
-- 2026-12-08 13:17 UTC · `land-overlay-mic-build-merge-main-pr` → building (all) · orchestrator
-- 2026-12-08 13:17 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · orchestrator
-- 2026-12-08 13:17 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · orchestrator
-- 2026-12-08 13:17 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · orchestrator
-- 2026-12-08 13:18 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · orchestrator
-- 2026-12-08 13:18 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · watchdog
-- 2026-12-08 13:18 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · orchestrator
-- 2026-12-08 13:21 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · orchestrator
-- 2026-12-08 13:22 UTC · `land-overlay-mic-build-merge-main-pr` s4 done (all) · headless
-- 2026-12-08 13:22 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · orchestrator
-- 2026-12-08 13:43 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · watchdog
-- 2026-12-08 13:43 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · orchestrator
-- 2026-12-08 13:45 UTC · `fix-archive-build-detail-reach-rows` → failed, note (all) · lander
-- 2026-12-08 13:45 UTC · `fix-archive-build-detail-reach-rows` → archived (all) · lander
-- 2026-12-08 13:45 UTC · `archive-build-detail-reach-rows-tagged` note (all) · lander
-- 2026-12-08 13:46 UTC · `merge-profiles-one` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `terminal-vps-host` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `window-resize-fix` added (3 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `terminal-sessions-nav` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `profile-manager` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `build-prompt-origin` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `plugin-settings-placement` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `banner-ref-links` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `molly-console-commands` added (7 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `git-status-board` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `urgent-main-ci-green` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `whats-new-open-fix` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `terminal-drag-chain-tree` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `molly-nav-submenus` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `terminal-tabs-left` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `molly-banners` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `gizmo-companion` added (19 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `plugin-lazy-load` added (3 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `lenny-land-all` added (7 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `browser-automation` added (16 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `profile-switcher-widget` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `main-area-tabs` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `app-style-override` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `land-round-2` added (9 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `terminal-no-focus` added (3 steps) (all) · foreign-write
 - 2026-12-08 13:46 UTC · `expenses-port` added (6 steps) (all) · foreign-write
 - 2026-12-08 13:46 UTC · `hotfix-build-manager` added (4 steps) (all) · foreign-write
 - 2026-12-08 13:46 UTC · `urgent-land-lazy-loader` added (4 steps) (all) · foreign-write
@@ -1253,6 +1160,99 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-08 13:46 UTC · `skins` added (11 steps) (all) · foreign-write
 - 2026-12-08 13:46 UTC · `postgres-console` added (7 steps) (all) · foreign-write
 - 2026-12-08 13:46 UTC · `profiles-all-finish` added (6 steps) (all) · foreign-write
+- 2026-12-08 13:48 UTC · `planner-select-items-and-build-them` → splitting (all) · orchestrator
+- 2026-12-08 13:48 UTC · `partial-land-ship-completed-steps-of-a-build` → splitting (all) · orchestrator
+- 2026-12-08 13:48 UTC · `auto-switch-claude-account-when-the-active-one-r` → splitting (all) · orchestrator
+- 2026-12-08 13:48 UTC · `memory-restructure-chunked-claude-md-store-memor` → splitting (all) · orchestrator
+- 2026-12-08 13:49 UTC · `planner-select-items-and-build-them` → split, note (all) · orchestrator
+- 2026-12-08 13:49 UTC · `handoff-session-threads` → splitting (all) · orchestrator
+- 2026-12-08 13:49 UTC · `partial-land-ship-completed-steps-of-a-build` → split, note (all) · orchestrator
+- 2026-12-08 13:49 UTC · `auto-switch-claude-account-when-the-active-one-r` → split, note (all) · orchestrator
+- 2026-12-08 13:49 UTC · `handoff-session-threads` → split, note (all) · orchestrator
+- 2026-12-08 13:50 UTC · `fix-archive-build-detail-reach-rows-2` added (1 steps) (all) · lander
+- 2026-12-08 13:50 UTC · `archive-build-detail-reach-rows-tagged` note (all) · lander
+- 2026-12-08 13:51 UTC · `memory-restructure-chunked-claude-md-store-memor` → split, note (all) · orchestrator
+- 2026-12-08 13:51 UTC · `banner-widgets` branch claude/banner-widgets-one-plugin, PR #833, note (all) · reconciler
+- 2026-12-08 13:51 UTC · `home-cards` branch claude/home-cards-follow-plugin-off-home-always, note (all) · reconciler
+- 2026-12-08 13:51 UTC · `plan-studio` branch claude/plan-studio-collapse-all-expand-all, PR #934, note (all) · reconciler
+- 2026-12-08 13:51 UTC · `build-orchestrator` branch claude/build-orchestrator-collapsible--s1, note (all) · reconciler
+- 2026-12-08 13:51 UTC · `readme-rule-every-build` branch claude/readme-rule-every-build, PR #1009, note (all) · reconciler
+- 2026-12-08 13:51 UTC · `skins` branch claude/skins-restyle-everything-badges-banner-and-every-visual-element, PR #938, note (all) · reconciler
+- 2026-12-08 14:03 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · overrun-check
+- 2026-12-08 14:08 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · overrun-check
+- 2026-12-08 14:16 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · orchestrator
+- 2026-12-08 14:16 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · orchestrator
+- 2026-12-08 14:25 UTC · `fix-archive-build-detail-reach-rows-2` note (all) · orchestrator
+- 2026-12-08 14:35 UTC · `fix-archive-build-detail-reach-rows-2` note (all) · orchestrator
+- 2026-12-08 14:35 UTC · `fix-archive-build-detail-reach-rows-2` note (all) · orchestrator
+- 2026-12-08 14:35 UTC · `fix-archive-build-detail-reach-rows-2` s1 done (all) · headless
+- 2026-12-08 14:36 UTC · `fix-archive-build-detail-reach-rows-2` → build-complete, note (all) · headless
+- 2026-12-08 14:36 UTC · `archive-build-detail-reach-rows-tagged` note (all) · lander
+- 2026-12-08 14:38 UTC · `fix-archive-build-detail-reach-rows-2` → merging-pr, note (all) · lander
+- 2026-12-08 14:38 UTC · `fix-archive-build-detail-reach-rows-2` PR 1155 (all) · lander
+- 2026-12-08 14:38 UTC · `fix-archive-build-detail-reach-rows-2` → pr-pulling-main (all) · lander
+- 2026-12-08 14:38 UTC · `fix-archive-build-detail-reach-rows-2` → running-ci (all) · lander
+- 2026-12-08 14:43 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · orchestrator
+- 2026-12-08 14:43 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · orchestrator
+- 2026-12-08 14:44 UTC · `land-overlay-mic-build-merge-main-pr` s2 done (all) · headless
+- 2026-12-08 14:49 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · orchestrator
+- 2026-12-08 14:49 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · orchestrator
+- 2026-12-08 14:51 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · orchestrator
+- 2026-12-08 14:51 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · orchestrator
+- 2026-12-08 14:51 UTC · `land-overlay-mic-build-merge-main-pr` → build-complete (all) · headless
+- 2026-12-08 14:52 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · orchestrator
+- 2026-12-08 15:07 UTC · `fix-archive-build-detail-reach-rows-2` → failed, note (all) · lander
+- 2026-12-08 15:07 UTC · `fix-archive-build-detail-reach-rows-2` → archived (all) · lander
+- 2026-12-08 15:07 UTC · `archive-build-detail-reach-rows-tagged` note (all) · lander
+- 2026-12-08 15:10 UTC · `land-overlay-mic-build-merge-main-pr` → merging-pr, note (all) · lander
+- 2026-12-08 15:10 UTC · `land-overlay-mic-build-merge-main-pr` → pr-pulling-main (all) · lander
+- 2026-12-08 15:10 UTC · `land-overlay-mic-build-merge-main-pr` → running-ci (all) · lander
+- 2026-12-08 15:13 UTC · `fix-archive-build-detail-reach-rows-3` added (1 steps) (all) · lander
+- 2026-12-08 15:13 UTC · `archive-build-detail-reach-rows-tagged` note (all) · lander
+- 2026-12-08 15:14 UTC · `archive-build-detail-reach-rows-tagged` note (all) · lander
+- 2026-12-08 15:14 UTC · `fix-archive-build-detail-reach-rows-3` note (all) · orchestrator
+- 2026-12-08 15:20 UTC · `archive-build-detail-reach-rows-tagged` note (all) · Amber for Brett
+- 2026-12-08 15:23 UTC · `fix-archive-build-detail-reach-rows-3` note (all) · orchestrator
+- 2026-12-08 15:23 UTC · `fix-archive-build-detail-reach-rows-3` note (all) · orchestrator
+- 2026-12-08 15:23 UTC · `fix-archive-build-detail-reach-rows-3` s1 done (all) · headless
+- 2026-12-08 15:23 UTC · `fix-archive-build-detail-reach-rows-3` → build-complete, note (all) · headless
+- 2026-12-08 15:24 UTC · `archive-build-detail-reach-rows-tagged` note (all) · lander
+- 2026-12-08 15:30 UTC · `fix-archive-build-detail-reach-rows-3` PR #1156, note (all) · reconciler
+- 2026-12-08 15:54 UTC · `archive-build-detail-reach-rows-tagged` note (all) · Amber for Brett
+- 2026-12-08 16:02 UTC · `archive-build-detail-reach-rows-tagged` note (all) · Amber for Brett
+- 2026-12-08 16:03 UTC · `archive-build-detail-reach-rows-tagged` note (all) · lander
+- 2026-12-08 16:09 UTC · `land-overlay-mic-build-merge-main-pr` → merging-main (all) · lander
+- 2026-12-08 16:09 UTC · `land-overlay-mic-build-merge-main-pr` → failed, note (all) · lander
+- 2026-12-08 16:10 UTC · `archive-build-detail-reach-rows-tagged` merged, note (all) · reconciler
+- 2026-12-08 16:11 UTC · `archive-build-detail-reach-rows-tagged` note (all) · orchestrator
+- 2026-12-08 16:12 UTC · `land-overlay-mic-build-merge-main-pr` → pr-pulling-main, note (all) · lander
+- 2026-12-08 16:12 UTC · `land-overlay-mic-build-merge-main-pr` → failed, note (all) · lander
+- 2026-12-08 16:16 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · Amber for Brett
+- 2026-12-08 16:17 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · lander
+- 2026-12-08 16:18 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · dispatcher
+- 2026-12-08 16:18 UTC · `handoff-session-threads` → pulling-main (all) · orchestrator
+- 2026-12-08 16:18 UTC · `handoff-session-threads` branch lander/handoff-session-threads, PR 1157, note (all) · orchestrator
+- 2026-12-08 16:19 UTC · `handoff-session-threads` → assigning-models (all) · orchestrator
+- 2026-12-08 16:19 UTC · `handoff-session-threads` → ready, note (all) · orchestrator
+- 2026-12-08 16:19 UTC · `handoff-session-threads` note (all) · orchestrator
+- 2026-12-08 16:19 UTC · `handoff-session-threads` → sending (all) · orchestrator
+- 2026-12-08 16:19 UTC · `handoff-session-threads` → building (all) · orchestrator
+- 2026-12-08 16:20 UTC · `handoff-session-threads` note (all) · orchestrator
+- 2026-12-08 16:21 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · Amber for Brett
+- 2026-12-08 16:23 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · lander
+- 2026-12-08 16:27 UTC · `watchdog-rule-support-builds` added (0 steps) (fresh-dec-4) · console-token
+- 2026-12-08 16:28 UTC · `watchdog-rule-support-builds` → splitting (fresh-dec-4) · orchestrator
+- 2026-12-08 16:30 UTC · `overlay-drop-down-mic-mute-call-record` merged, note (all) · reconciler
+- 2026-12-08 16:30 UTC · `land-overlay-mic-build-merge-main-pr` merged, note (all) · reconciler
+- 2026-12-08 16:31 UTC · `watchdog-rule-support-builds` → split, note (fresh-dec-4) · orchestrator
+- 2026-12-08 16:31 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · orchestrator
+- 2026-12-08 16:31 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · orchestrator
+- 2026-12-08 16:41 UTC · `handoff-session-threads` note (all) · orchestrator
+- 2026-12-08 16:41 UTC · `handoff-session-threads` note (all) · orchestrator
+- 2026-12-08 16:41 UTC · `handoff-session-threads` → build-complete (all) · headless
+- 2026-12-08 17:59 UTC · `fix-archive-build-detail-reach-rows-3` → archived, note (all) · console
+- 2026-12-08 18:11 UTC · `fix-archive-build-detail-reach-rows-4` added (1 steps) (all) · lander
+- 2026-12-08 18:12 UTC · `fix-archive-build-detail-reach-rows-4` note (all) · orchestrator
 
 ## Token passes (log)
 

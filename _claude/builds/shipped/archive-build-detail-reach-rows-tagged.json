@@ -1,0 +1,210 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-archive-build-detail-reach-rows-tagged",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-12-08T16:11:29Z",
+ "build": {
+  "id": "archive-build-detail-reach-rows-tagged",
+  "title": "Archive and build detail reach rows tagged all; clear ghost B-3522",
+  "profile": "all",
+  "category": "",
+  "priority": "",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "Found Dec 8 2026. The builds store is one table holding every build store profile (default, fresh-dec-4); each row carries a profile tag. Rows sent from Plan Studio 2.0 get profile 'all' (plan-studio-2/build answers build.profile = 'all'). pipeline_status (pipeline-status-summary@1, apps/console-web/server/mcp_server.py _builds_page) reads the whole table, so it shows 'all' rows. But pipeline_build (build detail), control_act archive, the orchestrator Active tab and build-orchestrator/status-table look only in a named profile, so a row tagged 'all' is invisible to them. Result: B-3522 fix-forward-4ed51f192-1 'Fix forward: main is red' (PR 1094) has shown as active 'building' since Dec 4 10:56 UTC; the Active tab is empty, pipeline_build says not_found, archive says it does not exist in default or fresh-dec-4, and the build ID gate has no record of it.\n\nDo NOT retire, move or delete the builds table: it is the live store.\n\nSteps:\n1. One lookup for a build by id or number used by every reader and command (pipeline_build, archive/unarchive/hold/delete, Active tab, status-table, control_act): it finds the row whatever its profile tag is, including 'all'. Rows tagged 'all' count as in every profile.\n2. The status-table project/profile filter really filters (today it answers profile 'all' and no rows for any filter with status building); the Active tab and the summary's activeCount come from the same query.\n3. Decide and write down what profile tag a Plan Studio 2.0 build gets: the active profile, not 'all', unless there is a stated reason. Migrate existing 'all' rows that are not landed/archived to the active profile, with a journal note each.\n4. Clear the ghost: archive fix-forward-4ed51f192-1 (B-3522) with a journal note saying why. List any other row that is building/split/pending with no live session and no reachable detail; do not archive those, report them.\n5. Real check so it cannot come back: a watchdog watch plus a test that fails when any row the summary shows cannot be opened by pipeline_build or acted on by archive, or when the summary's activeCount differs from the Active tab. It alerts Brett's phone once per finding, not every pass.\n6. Verify live after deploy: pipeline_status shows no B-3522; pipeline_build opens a row tagged 'all'; archive works on a row tagged 'all' (use a test row); activeCount equals the Active tab.",
+  "verbatim": false,
+  "at": "",
+  "source": "",
+  "by": "",
+  "addenda": []
+ },
+ "brief": "# Archive and build detail reach rows tagged all; clear ghost B-3522: step s1\n\nBuild archive-build-detail-reach-rows-tagged (Pipeline 2.0), step s1 of 9. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/archive-build-detail-reach-rows-tagged--s1 (already cut from main) · branch claude/archive-build-detail-reach-rows-tagged--s1.\n\n## Your step\nNode side of the one lookup. Add framework/core/build-lookup.mjs (new): findBuild(idOrNumber) reads the whole builds table and finds the row by build ID or B-number whatever its profile tag is, and inProfile(row, profile) treats a row tagged 'all' as in every profile. Use it in framework/cli/builds-store.mjs (history, restore, by-id reads) and in the archive, unarchive, hold and delete commands of apps/console-web/plugins/build-orchestrator/orchestrator.mjs, replacing their per-profile lookups, so 'does not exist in default or fresh-dec-4' can no longer happen for a row that is in the table. Do not retire, move or delete the builds table, and do not make build IDs. Commit.\n\nFiles: framework/core/build-lookup.mjs, framework/cli/builds-store.mjs, apps/console-web/plugins/build-orchestrator/orchestrator.mjs. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nFound Dec 8 2026. The builds store is one table holding every build store profile (default, fresh-dec-4); each row carries a profile tag. Rows sent from Plan Studio 2.0 get profile 'all' (plan-studio-2/build answers build.profile = 'all'). pipeline_status (pipeline-status-summary@1, apps/console-web/server/mcp_server.py _builds_page) reads the whole table, so it shows 'all' rows. But pipeline_build (build detail), control_act archive, the orchestrator Active tab and build-orchestrator/status-table look only in a named profile, so a row tagged 'all' is invisible to them. Result: B-3522 fix-forward-4ed51f192-1 'Fix forward: main is red' (PR 1094) has shown as active 'building' since Dec 4 10:56 UTC; the Active tab is empty, pipeline_build says not_found, archive says it does not exist in default or fresh-dec-4, and the build ID gate has no record of it.\n\nDo NOT retire, move or delete the builds table: it is the live store.\n\nSteps:\n1. One lookup for a build by id or number used by every reader and command (pipeline_build, archive/unarchive/hold/delete, Active tab, status-table, control_act): it finds the row whatever its profile tag is, including 'all'. Rows tagged 'all' count as in every profile.\n2. The status-table project/profile filter really filters (today it answers profile 'all' and no rows for any filter with status building); the Active tab and the summary's activeCount come from the same query.\n3. Decide and write down what profile tag a Plan Studio 2.0 build gets: the active profile, not 'all', unless there is a stated reason. Migrate existing 'all' rows that are not landed/archived to the active profile, with a journal note each.\n4. Clear the ghost: archive fix-forward-4ed51f192-1 (B-3522) with a journal note saying why. List any other row that is building/split/pending with no live session and no reachable detail; do not archive those, report them.\n5. Real check so it cannot come back: a watchdog watch plus a test that fails when any row the summary shows cannot be opened by pipeline_build or acted on by archive, or when the summary's activeCount differs from the Active tab. It alerts Brett's phone once per finding, not every pass.\n6. Verify live after deploy: pipeline_status shows no B-3522; pipeline_build opens a row tagged 'all'; archive works on a row tagged 'all' (use a test row); activeCount equals the Active tab.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+ "models": [
+  "Fable",
+  "Opus"
+ ],
+ "accounts": [],
+ "runs": [],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "Node side of the one lookup. Add framework/core/build-lookup.mjs (new): findBuild(idOrNumber) reads the whole builds table and finds the row by build ID or B-number whatever its profile tag is, and inProfile(row, profile) treats a row tagged 'all' as in every profile. Use it in framework/cli/builds-store.mjs (history, restore, by-id reads) and in the archive, unarchive, hold and delete commands of apps/console-web/plugins/build-orchestrator/orchestrator.mjs, replacing their per-profile lookups, so 'does not exist in default or fresh-dec-4' can no longer happen for a row that is in the table. Do not retire, move or delete the builds table, and do not make build IDs. Commit.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-08T12:01:57.863Z",
+   "doneAt": "2026-12-08T12:14:15.093Z",
+   "actualMin": 12,
+   "done": true
+  },
+  {
+   "id": "s2",
+   "text": "Python side of the one lookup and the one active query. Add apps/console-web/server/build_lookup.py (new) with find_build(id_or_number) (whole table, any profile tag, 'all' counts as every profile) and active_rows(profile=None, project=None, status=None), which really applies its filters. Use find_build in pipeline_build in apps/console-web/server/mcp_server.py so a row tagged 'all' opens instead of not_found. Make _builds_page's activeCount and the build-orchestrator status-table server route both call active_rows, so the project/profile filter truly filters (today it answers profile 'all' and no rows for status building) and the summary count and the table cannot differ. Touch only these files; do not touch the console control files or the plugin's web folder. Commit.",
+   "model": "Opus",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-08T11:59:39.343Z",
+   "doneAt": "2026-12-08T12:01:57.863Z",
+   "actualMin": 2,
+   "done": true
+  },
+  {
+   "id": "s3",
+   "text": "control_act archive path. In the console control server code (apps/console-web/server/console_control*.py and the console-control command definitions for build rows), remove the per-profile existence pre-check for archive, unarchive, hold and delete on a build row. Pass the build ID or number straight to the orchestrator command with no profile narrowing, and return the command's own error if it fails. Keep destructive presses behind confirm and deciding actions personOnly. Do not edit mcp_server.py, orchestrator.mjs or build_lookup.py (other steps own them). Commit.",
+   "model": "Opus",
+   "estimate": "12 min",
+   "estimateMin": 12,
+   "startedAt": "2026-12-08T11:53:51.232Z",
+   "doneAt": "2026-12-08T11:54:11.892Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s4",
+   "text": "Orchestrator Active tab (web only). In apps/console-web/plugins/build-orchestrator/web/ (the Active tab view and its data hook), take rows only from the status-table endpoint, pass the chosen project/profile filter through as query parameters, drop any client-side narrowing to a named profile that hides rows tagged 'all', and show the count from the same response so it equals the summary's activeCount. Framework controls and tokens only; no layout or look change, so no UI Review submission (say so in the commit message). Touch only the plugin's web folder. Commit.",
+   "model": "Opus",
+   "estimate": "10 min",
+   "estimateMin": 10,
+   "startedAt": "",
+   "doneAt": "2026-12-08T11:52:22.726Z",
+   "actualMin": 0,
+   "done": true
+  },
+  {
+   "id": "s5",
+   "text": "Profile tag for Plan Studio 2.0 builds. In apps/console-web/plugins/plan-studio-2/build (where build.profile = 'all' is answered), tag a new build with the active build profile (the value profiles.mjs current resolves) instead of the literal 'all', unless a caller states a reason, which is then recorded on the build. Write the decision in _claude/memory/decisions.md (Dec 8 2026: what tag a Plan Studio 2.0 build gets and why; 'all' on old rows means every profile) and in the plugin's README. Update the plugin's own test for the new tag. Commit.",
+   "model": "Opus",
+   "estimate": "10 min",
+   "estimateMin": 10,
+   "startedAt": "2026-12-08T11:52:22.726Z",
+   "doneAt": "2026-12-08T11:53:51.232Z",
+   "actualMin": 1,
+   "done": true
+  },
+  {
+   "id": "s6",
+   "text": "Migration of existing 'all' rows. Add framework/cli/migrate-all-profile-rows.mjs (new, self-contained, reads and writes only through the builds store / data-store@1 under the store lock): list every row tagged 'all' whose status is not landed, complete or archived; with --apply retag each to the active profile and add a journal note per row (old tag, new tag, why, this build's id). Dry run is the default; it is idempotent and never deletes or moves a row or the table. Add a fixture test framework/spec/check-migrate-all-profile-rows.mjs on a temp store copy. Run the dry run against the live store, then --apply, and save both outputs to _claude/builds/reports/archive-build-detail-reach-rows-tagged-migration.md. Commit.",
+   "model": "Fable",
+   "estimate": "13 min",
+   "estimateMin": 13,
+   "startedAt": "2026-12-08T11:54:11.892Z",
+   "doneAt": "2026-12-08T11:59:39.343Z",
+   "actualMin": 5,
+   "done": true
+  },
+  {
+   "id": "s7",
+   "text": "Clear the ghost and list the others. Add deploy/expected-state/clear-ghost-build.mjs (new, self-contained): archive one build by ID through the builds store write path, looking the row up across the whole table, with a journal note. Run it for fix-forward-4ed51f192-1 (B-3522) with the note: shown as building since Dec 4 2026 10:56 UTC, PR 1094, tagged 'all', so unreachable by detail and archive; no live session. Update expected state first if the tool needs it (expected-state.mjs finish with the reason). Then list, without changing them, every other row that is building, split or pending with no live tmux session or claude -p process and no reachable detail. Write both results to _claude/builds/reports/archive-build-detail-reach-rows-tagged-ghosts.md. Commit.",
+   "model": "Fable",
+   "estimate": "12 min",
+   "estimateMin": 12,
+   "startedAt": "2026-12-08T12:18:36.511Z",
+   "doneAt": "2026-12-08T12:37:45.670Z",
+   "actualMin": 19,
+   "done": true
+  },
+  {
+   "id": "s8",
+   "text": "Watchdog watch so it cannot come back. Add a new watch file in the watchdog's folder (deploy/watchdog/, e.g. watches/build-reach.mjs, plus its one-line registration): each pass it reads the rows the pipeline summary shows from the whole table and reports a finding for any row that cannot be opened by ID or cannot be acted on by archive (checked as a dry run, never archiving), and when the summary's activeCount differs from the Active tab's row count. It decides reachability by calling the live console endpoints and CLI, not by importing code from other steps. Send one phone alert per finding through the console's alert hub (axf.notify@1, declared in the registry), keyed by finding id in a Postgres table through data-store@1 so a repeat pass does not alert again and a cleared finding can alert if it returns. An unreadable store stops nothing and raises one alert. Add a health@1 banner item for open findings. Commit.",
+   "model": "Opus",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-08T12:14:15.093Z",
+   "doneAt": "2026-12-08T12:17:36.175Z",
+   "actualMin": 3,
+   "done": true
+  },
+  {
+   "id": "s9",
+   "text": "Tests, live check and report. Add framework/spec/check-build-reach.mjs (new) and wire it into CI (.github/workflows/android.yml): on a temp store with rows tagged default, fresh-dec-4 and 'all', it fails when any row the summary shows cannot be opened by the build detail lookup or acted on by archive/unarchive/hold, when the status-table filter returns rows outside its filter or drops 'all' rows, or when activeCount differs from the Active tab query. Add deploy/verify/build-reach-live.mjs (new) for after deploy: pipeline_status shows no B-3522; pipeline_build opens a row tagged 'all'; archive then unarchive works on a test row tagged 'all' (ID asked of build-id.mjs, test row cleaned up by archiving); activeCount equals the Active tab. Run the repo checks (builds-store.mjs verify, check-builds-store.mjs, check-json-data-writes.mjs, check-build-id-makers.mjs, check-console-control.mjs). Write _claude/builds/reports/archive-build-detail-reach-rows-tagged.md (what was wrong, what changed, the tag decision, migration and ghost results linked, how to run the live check and its result or that it is waiting on deploy) and add a short entry to _claude/memory/STATUS.md. Commit.",
+   "model": "Fable",
+   "estimate": "15 min",
+   "estimateMin": 15,
+   "startedAt": "2026-12-08T12:17:36.175Z",
+   "doneAt": "2026-12-08T12:18:36.511Z",
+   "actualMin": 1,
+   "done": true
+  }
+ ],
+ "branch": "lander/archive-build-detail-reach-rows-tagged",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 1151,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/1151"
+ },
+ "landedCommit": "3953110246c2594a103685f0110ebebe865a7473",
+ "commits": [
+  "a7d9aa6259e363eb7b43057a3c8412b55c6ae82e",
+  "e2519497a9de41c7b9adf081985074d1977266e8"
+ ],
+ "mergedAt": "2026-12-08T16:02:36Z",
+ "landedAt": "2026-12-08T16:02:36Z",
+ "files": [
+  "apps/console-web/plugins/build-orchestrator/orchestrator.mjs",
+  "apps/console-web/plugins/build-orchestrator/plugin.json",
+  "deploy/verify/build-reach-live.mjs",
+  "deploy/watchdog/watches/build-reach.mjs",
+  "framework/cli/builds-store.mjs",
+  "framework/core/build-lookup.mjs",
+  "framework/spec/check-build-items.mjs",
+  "framework/spec/check-build-reach.mjs"
+ ],
+ "areas": [
+  {
+   "kind": "plugin",
+   "id": "build-orchestrator",
+   "files": [
+    "apps/console-web/plugins/build-orchestrator/orchestrator.mjs",
+    "apps/console-web/plugins/build-orchestrator/plugin.json"
+   ]
+  },
+  {
+   "kind": "framework",
+   "id": "spec",
+   "files": [
+    "framework/spec/check-build-items.mjs",
+    "framework/spec/check-build-reach.mjs"
+   ]
+  },
+  {
+   "kind": "deploy",
+   "id": "deploy",
+   "files": [
+    "deploy/verify/build-reach-live.mjs",
+    "deploy/watchdog/watches/build-reach.mjs"
+   ]
+  },
+  {
+   "kind": "framework",
+   "id": "cli",
+   "files": [
+    "framework/cli/builds-store.mjs"
+   ]
+  },
+  {
+   "kind": "framework",
+   "id": "core",
+   "files": [
+    "framework/core/build-lookup.mjs"
+   ]
+  }
+ ],
+ "tests": [],
+ "uiReview": [],
+ "cost": {
+  "usd": 0,
+  "estimated": false,
+  "tokens": {
+   "input": 0,
+   "output": 0,
+   "cacheRead": 0,
+   "cacheWrite": 0
+  }
+ },
+ "report": "_claude/builds/reports/archive-build-detail-reach-rows-tagged.md",
+ "open": []
+}

@@ -1,0 +1,149 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-land-overlay-mic-build-merge-main-pr",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-12-08T16:31:25Z",
+ "build": {
+  "id": "land-overlay-mic-build-merge-main-pr",
+  "title": "Land the overlay mic build: merge main into PR 1120 and fix the clashes",
+  "profile": "all",
+  "category": "",
+  "priority": "",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "B-0015 (overlay drop-down: mic mute, call record, background video and audio recorders) is built but stuck: PR 1120 clashes with main. Merge main in, fix the conflicts, get CI green and land it.\n\nState checked live Dec 8 2026, 6:55 AM ET.\n\nBuild overlay-drop-down-mic-mute-call-record (B-0015): all 11 steps done, status failed attempt 1 at Running CI since Dec 6 (CI red on ed7d20f4e: Web Dev Console (React/TS) + Python API, Build engine sweep (Node)). Fix attempt 2 (PR #1125, fix/overlay-drop-down-mic-mute-call-2) landed on main Dec 6. The build was stopped and held by pipeline-doctor-1 on Dec 6 7:23 PM ET on Brett's order 'stop everything and fix the pipeline'; only a release or an archive moves it.\n\nPR #1120 (head lander/overlay-drop-down-mic-mute-call-record, 21 commits, 53 files, +11052 / -44) is open and GitHub says mergeable_state = dirty: it conflicts with main. Step branch claude/overlay-drop-down-mic-mute-call-record--s8 is 162 commits behind main.\n\nSteps:\n1. Merge origin/main into lander/overlay-drop-down-mic-mute-call-record and resolve every conflict. Keep the build's own work (apps/phone-connect overlay menu, micmute, callrecord, bgvideo, audio recorder reuse; apps/console-web/plugins/phone-connect server, web, settings, plugin.json commands; framework/spec/OVERLAY-MENU.md and schemas). Where main changed the same file, keep main's change and re-apply the build's on top. Never force-push; never drop a step's commit.\n2. Make sure the fix from PR #1125 (already on main) is not undone by the merge.\n3. Run the checks that were red, locally before pushing: Web Dev Console (React/TS) + Python API, and Build engine sweep (Node). Fix what the merge broke.\n4. Push, let CI run once on PR #1120, and land it through the lander (release B-0015 from its hold so the lander takes it). If the lander cannot take a held failed build, say so and say what is needed; do not merge by hand.\n5. Verify after landing: PR #1120 is merged, B-0015 shows landed, the phone-connect overlay menu commands answer, and the Android CI run produces a new Phone Connect APK. Report the APK's run link so Brett can download the new app.\n6. Report: which files clashed, how each was resolved, and anything from the build that had to be dropped or redone.",
+  "verbatim": false,
+  "at": "",
+  "source": "",
+  "by": "",
+  "addenda": []
+ },
+ "brief": "# Land the overlay mic build: merge main into PR 1120 and fix the clashes: step s1\n\nBuild land-overlay-mic-build-merge-main-pr (Pipeline 2.0), step s1 of 5. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/land-overlay-mic-build-merge-main-pr--s1 (already cut from main) · branch claude/land-overlay-mic-build-merge-main-pr--s1.\n\n## Your step\n- Merge main into PR 1120 without losing a commit. In the worktree (cut from main) run `git fetch origin` and `git merge --no-ff origin/lander/overlay-drop-down-mic-mute-call-record`: the merge commit has main and the lander head as parents, so it is the same tree as 'main merged into the PR branch' and keeps all 21 commits. Resolve every conflict: where main changed the same file keep main's change and re-apply the build's on top (apps/phone-connect overlay menu, micmute, callrecord, bgvideo, audio recorder reuse; apps/console-web/plugins/phone-connect server, web, settings, plugin.json command\n- Make the 'Web Dev Console (React/TS) + Python API' check green on the merged PR branch before CI runs. Fetch origin, wait for the merge commit on origin/lander/overlay-drop-down-mic-mute-call-record and check it out in the worktree (fast-forward from main). Read what was red on ed7d20f4e (the 'CI build errors' issue and the PR 1120 check logs). In apps/console-web: re-bake the framework (rm -rf src/axf; copy core react ui schemas libs from framework/), npm install, typecheck and build (wrap heavy commands in `node framework/cli/agent-slots.mjs heavy -- …`), then the server tests for the phone-\n- Make the 'Build engine sweep (Node)' check green on the merged PR branch before CI runs. Fetch origin, wait for the merge commit on origin/lander/overlay-drop-down-mic-mute-call-record and check it out in the worktree. Run the sweep as CI does (AXF_DATA_DIR=off AXF_BUILD_PROFILE=main-framework; read .github/workflows for the exact list): axf.mjs validate --framework, tracker.mjs --check, project.mjs validate --all, check-theme, check-controls, check-toolbars, check-chrome-assets, check-console-control, check-json-data-writes, check-skin-coverage, check-build-id-makers, plugin-lifecycle check p\n\nFiles: apps/phone-connect/, apps/console-web/plugins/phone-connect/, framework/spec/OVERLAY-MENU.md, framework/schemas/, framework/spec/, framework/catalog/, tracker.json, apps/console-web/src/, apps/console-web/server/, framework/cli/. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nB-0015 (overlay drop-down: mic mute, call record, background video and audio recorders) is built but stuck: PR 1120 clashes with main. Merge main in, fix the conflicts, get CI green and land it.\n\nState checked live Dec 8 2026, 6:55 AM ET.\n\nBuild overlay-drop-down-mic-mute-call-record (B-0015): all 11 steps done, status failed attempt 1 at Running CI since Dec 6 (CI red on ed7d20f4e: Web Dev Console (React/TS) + Python API, Build engine sweep (Node)). Fix attempt 2 (PR #1125, fix/overlay-drop-down-mic-mute-call-2) landed on main Dec 6. The build was stopped and held by pipeline-doctor-1 on Dec 6 7:23 PM ET on Brett's order 'stop everything and fix the pipeline'; only a release or an archive moves it.\n\nPR #1120 (head lander/overlay-drop-down-mic-mute-call-record, 21 commits, 53 files, +11052 / -44) is open and GitHub says mergeable_state = dirty: it conflicts with main. Step branch claude/overlay-drop-down-mic-mute-call-record--s8 is 162 commits behind main.\n\nSteps:\n1. Merge origin/main into lander/overlay-drop-down-mic-mute-call-record and resolve every conflict. Keep the build's own work (apps/phone-connect overlay menu, micmute, callrecord, bgvideo, audio recorder reuse; apps/console-web/plugins/phone-connect server, web, settings, plugin.json commands; framework/spec/OVERLAY-MENU.md and schemas). Where main changed the same file, keep main's change and re-apply the build's on top. Never force-push; never drop a step's commit.\n2. Make sure the fix from PR #1125 (already on main) is not undone by the merge.\n3. Run the checks that were red, locally before pushing: Web Dev Console (React/TS) + Python API, and Build engine sweep (Node). Fix what the merge broke.\n4. Push, let CI run once on PR #1120, and land it through the lander (release B-0015 from its hold so the lander takes it). If the lander cannot take a held failed build, say so and say what is needed; do not merge by hand.\n5. Verify after landing: PR #1120 is merged, B-0015 shows landed, the phone-connect overlay menu commands answer, and the Android CI run produces a new Phone Connect APK. Report the APK's run link so Brett can download the new app.\n6. Report: which files clashed, how each was resolved, and anything from the build that had to be dropped or redone.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+ "models": [
+  "Fable",
+  "Opus"
+ ],
+ "accounts": [
+  "hulu0241"
+ ],
+ "runs": [
+  {
+   "session": "axf-land-overlay-mic-build-merge-main-pr--s1--earl",
+   "account": "hulu0241",
+   "model": "Fable",
+   "startedAt": "2026-12-08T13:17:21.382Z",
+   "endedAt": "2026-12-08T14:51:14.427Z",
+   "exit": 0,
+   "costUsd": 10.5944
+  }
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "- Merge main into PR 1120 without losing a commit. In the worktree (cut from main) run `git fetch origin` and `git merge --no-ff origin/lander/overlay-drop-down-mic-mute-call-record`: the merge commit has main and the lander head as parents, so it is the same tree as 'main merged into the PR branch' and keeps all 21 commits. Resolve every conflict: where main changed the same file keep main's change and re-apply the build's on top (apps/phone-connect overlay menu, micmute, callrecord, bgvideo, audio recorder reuse; apps/console-web/plugins/phone-connect server, web, settings, plugin.json command\n- Make the 'Web Dev Console (React/TS) + Python API' check green on the merged PR branch before CI runs. Fetch origin, wait for the merge commit on origin/lander/overlay-drop-down-mic-mute-call-record and check it out in the worktree (fast-forward from main). Read what was red on ed7d20f4e (the 'CI build errors' issue and the PR 1120 check logs). In apps/console-web: re-bake the framework (rm -rf src/axf; copy core react ui schemas libs from framework/), npm install, typecheck and build (wrap heavy commands in `node framework/cli/agent-slots.mjs heavy -- …`), then the server tests for the phone-\n- Make the 'Build engine sweep (Node)' check green on the merged PR branch before CI runs. Fetch origin, wait for the merge commit on origin/lander/overlay-drop-down-mic-mute-call-record and check it out in the worktree. Run the sweep as CI does (AXF_DATA_DIR=off AXF_BUILD_PROFILE=main-framework; read .github/workflows for the exact list): axf.mjs validate --framework, tracker.mjs --check, project.mjs validate --all, check-theme, check-controls, check-toolbars, check-chrome-assets, check-console-control, check-json-data-writes, check-skin-coverage, check-build-id-makers, plugin-lifecycle check p",
+   "model": "Fable",
+   "estimate": "45 min",
+   "estimateMin": 45,
+   "startedAt": "2026-12-08T14:15:57.451Z",
+   "doneAt": "2026-12-08T14:43:01.292Z",
+   "actualMin": 27,
+   "done": true
+  },
+  {
+   "id": "s2",
+   "text": "Check that the fix from PR #1125 (fix/overlay-drop-down-mic-mute-call-2, already on main) survived the merge. Fetch origin and wait for the merge commit on origin/lander/overlay-drop-down-mic-mute-call-record (it must contain origin/main; do not redo the merge). List the files PR #1125 changed (`gh pr view 1125 --json files`, `gh pr diff 1125`) and compare each with the merged lander head: every hunk of the fix must still be there. If any hunk was undone, restore main's version of that hunk with the build's change kept on top, commit only those files and push fast-forward to the lander branch (fetch + rebase your one commit if the branch moved; never force). Write the list of checked files and the result to _claude/builds/reports/parts/land-overlay-mic-build-merge-main-pr-fix1125.md in this worktree and commit it.",
+   "model": "Opus",
+   "estimate": "8 min",
+   "estimateMin": 8,
+   "startedAt": "2026-12-08T14:43:01.292Z",
+   "doneAt": "2026-12-08T14:44:07.092Z",
+   "actualMin": 1,
+   "done": true
+  },
+  {
+   "id": "s3",
+   "text": "Hand B-0015 back to the lander; never merge by hand. Once the lander branch holds the merge and the two fix-up steps' pushes, confirm PR 1120 is no longer dirty (`gh pr view 1120 --json mergeable,mergeStateStatus,headRefOid`) and that one CI run started on the new head (if the broker-token push started no pull_request run, dispatch the workflow once on the branch; never re-run it after that). Check `node framework/cli/main-hold.mjs status`. Record the reason in expected state first (`node deploy/expected-state/expected-state.mjs launch overlay-drop-down-mic-mute-call-record --why \"merged main into PR 1120, releasing for landing\"`), then release build overlay-drop-down-mic-mute-call-record from pipeline-doctor-1's hold with the pipeline's own release command (find it: apps/console-web/plugins/build-orchestrator/pipeline.mjs, orchestrator.mjs, deploy/lander/, the pipeline doctor's CLI) so the lander takes it at Running CI with the new head. If release is owner-only, or the lander cannot take a held failed build at attempt 1, do not work around it: write exactly what refused, the command and its output, and what is needed (who clicks what) to _claude/builds/reports/parts/land-overlay-mic-build-merge-main-pr-release.md, and raise it as a systems check banner item. Commit that file in this worktree either way with the release result and `node framework/cli/landing-line.mjs status` output.",
+   "model": "Opus",
+   "estimate": "10 min",
+   "estimateMin": 10,
+   "startedAt": "2026-12-08T14:44:07.092Z",
+   "doneAt": "2026-12-08T14:48:43.955Z",
+   "actualMin": 5,
+   "done": true
+  },
+  {
+   "id": "s4",
+   "text": "Verify the landing and find the new app. Read once, do not loop: `gh pr view 1120 --json state,mergedAt,mergeCommit`, `node framework/cli/builds-store.mjs history overlay-drop-down-mic-mute-call-record` and `node framework/cli/landing-line.mjs status` (B-0015 should show landed / complete), `node deploy/lander/fix-pr.mjs status overlay-drop-down-mic-mute-call-record`. Check the phone-connect overlay menu commands answer on the console (the plugin's command list through /api/plugins/phone-connect and its overlay-menu routes; use docker exec into axf-console where a token is needed) and note each command with its answer. Find the Android workflow run on main for the merge commit (`gh run list --workflow android.yml --branch main`) and the Phone Connect APK artifact; record the run link and artifact name. If the PR has not merged yet or the run is still going, record the exact state and links as they are instead of waiting. Write it all to _claude/builds/reports/parts/land-overlay-mic-build-merge-main-pr-verify.md and commit it.",
+   "model": "Opus",
+   "estimate": "12 min",
+   "estimateMin": 12,
+   "startedAt": "2026-12-08T13:17:21.382Z",
+   "doneAt": "2026-12-08T13:22:01.845Z",
+   "actualMin": 5,
+   "done": true
+  },
+  {
+   "id": "s5",
+   "text": "Tests and report. Fetch origin/lander/overlay-drop-down-mic-mute-call-record and re-run the two checks that were red on the final head as a last proof (console-web typecheck + build + phone-connect server tests; the Node sweep with AXF_DATA_DIR=off AXF_BUILD_PROFILE=main-framework), plus `node framework/cli/builds-store.mjs verify`; record pass/fail with output for each, fixing nothing here (a failure is reported, with the failing check named). Write _claude/builds/reports/land-overlay-mic-build-merge-main-pr.md: every file that clashed with main and how each was resolved (from the merge commit message and `git show --cc` on it), proof the PR #1125 fix is intact, what the merge broke and how it was fixed per check, anything from B-0015 that had to be dropped or redone (say 'nothing' if so), the release result or what blocked it and what is needed, the PR 1120 state, B-0015's status, the overlay menu command answers, and the Android run link with the Phone Connect APK so Brett can download the new app. Fold in the notes from _claude/builds/reports/parts/ when they are on origin; state plainly what was still open at writing time. Commit the report.",
+   "model": "Fable",
+   "estimate": "12 min",
+   "estimateMin": 12,
+   "startedAt": "2026-12-08T13:22:01.845Z",
+   "doneAt": "2026-12-08T14:15:57.451Z",
+   "actualMin": 54,
+   "done": true
+  }
+ ],
+ "branch": "claude/land-overlay-mic-build-merge-main-pr--s1",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 1153,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/1153"
+ },
+ "landedCommit": "cc0e29eaae14e9efb0599531e3384733eeb01496",
+ "commits": [
+  "849b272411b0afc0f18812d49b65dbc3bef799f0"
+ ],
+ "mergedAt": "2026-12-08T16:21:04Z",
+ "landedAt": "2026-12-08T15:10:35Z",
+ "files": [
+  "apps/console-web/plugins/phone-connect/test_overlay_menu.py",
+  "apps/phone-connect/app/src/main/AndroidManifest.xml",
+  "apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlaymenu/OverlayMenu.kt"
+ ],
+ "areas": [
+  {
+   "kind": "app",
+   "id": "phone-connect",
+   "files": [
+    "apps/phone-connect/app/src/main/AndroidManifest.xml",
+    "apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlaymenu/OverlayMenu.kt"
+   ]
+  },
+  {
+   "kind": "plugin",
+   "id": "phone-connect",
+   "files": [
+    "apps/console-web/plugins/phone-connect/test_overlay_menu.py"
+   ]
+  }
+ ],
+ "tests": [],
+ "uiReview": [],
+ "cost": {
+  "usd": 10.5944,
+  "estimated": false,
+  "tokens": {
+   "input": 212,
+   "output": 1908,
+   "cacheRead": 7793701,
+   "cacheWrite": 122784
+  }
+ },
+ "report": "",
+ "open": []
+}
