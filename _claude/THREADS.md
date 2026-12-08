@@ -853,39 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-08 13:46 UTC · `settings-placement-everywhere` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `molly-multi-instance-tabs` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `live-sessions-plugin` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `molly-banner-match` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `model-thinking-audit` added (8 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `build-todo-sync` added (7 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `handoff-2` added (11 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `fable-packager` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `grid-column-hiding` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `drag-to-tab` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `build-optimizer` added (9 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `changes-chat-log` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `notes-views` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `fable-review-shipped-features-build-hook-contrac` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `claude-account-switcher` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `banner-widgets` added (7 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `priority-tags` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `handoff-2-addenda-r2` added (8 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `assistant-chat-mode` added (8 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `build-own-login` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `ai-keys-new-format` added (3 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `console-account-picker` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `ai-keys-console-store` added (3 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `amberx-slim-down-voice-queue` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `planner-select-items-and-build-them` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `partial-land-ship-completed-steps-of-a-build` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `auto-switch-claude-account-when-the-active-one-r` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `console-approvals-in-place` added (22 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `running-builds-follow-the-active-claude-account-fail-over-when-it-dies` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `owner-only-settings-brett-s-admin-console-login-counts-as-owner` added (2 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `token-usage-log-accounts-plan-studio-control` added (31 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `headless-progress-file-lean-claude-md-chain` added (8 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `approvals-no-window-spam-on-approve-veto-only-for-vps-writes-and-account-switc` added (3 steps) (all) · foreign-write
 - 2026-12-08 13:46 UTC · `token-usage-log-accounts-plan-studio-control-small-steps` added (55 steps) (all) · foreign-write
 - 2026-12-08 13:46 UTC · `headless-session-efficiency-shared-chain-control` added (16 steps) (all) · foreign-write
 - 2026-12-08 13:46 UTC · `memory-restructure-chunked-claude-md-store-memor` added (0 steps) (all) · foreign-write
@@ -1253,6 +1220,39 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-08 19:38 UTC · `land-overlay-mic-build-merge-main-pr` → archived (all) · lander
 - 2026-12-08 21:17 UTC · `handoff-session-threads` → merging-main (all) · lander
 - 2026-12-08 21:17 UTC · `handoff-session-threads` → landed, merged, note (all) · lander
+- 2026-12-08 21:17 UTC · `planner-select-items-and-build-them` → pulling-main (all) · orchestrator
+- 2026-12-08 21:17 UTC · `planner-select-items-and-build-them` branch lander/planner-select-items-and-build-them, PR 1161, note (all) · orchestrator
+- 2026-12-08 21:19 UTC · `planner-select-items-and-build-them` → assigning-models (all) · orchestrator
+- 2026-12-08 21:19 UTC · `planner-select-items-and-build-them` → ready, note (all) · orchestrator
+- 2026-12-08 21:19 UTC · `planner-select-items-and-build-them` → sending (all) · orchestrator
+- 2026-12-08 21:20 UTC · `planner-select-items-and-build-them` note (all) · orchestrator
+- 2026-12-08 21:20 UTC · `planner-select-items-and-build-them` note (all) · orchestrator
+- 2026-12-08 21:20 UTC · `planner-select-items-and-build-them` → building (all) · orchestrator
+- 2026-12-08 21:21 UTC · `planner-select-items-and-build-them` note (all) · orchestrator
+- 2026-12-08 21:21 UTC · `handoff-session-threads` note (all) · verify
+- 2026-12-08 21:21 UTC · `planner-select-items-and-build-them` note (all) · orchestrator
+- 2026-12-08 21:21 UTC · `handoff-session-threads` note (all) · orchestrator
+- 2026-12-08 21:22 UTC · `planner-select-items-and-build-them` note (all) · orchestrator
+- 2026-12-08 21:22 UTC · `planner-select-items-and-build-them` note (all) · orchestrator
+- 2026-12-08 21:23 UTC · `planner-select-items-and-build-them` note (all) · orchestrator
+- 2026-12-08 21:23 UTC · `planner-select-items-and-build-them` note (all) · orchestrator
+- 2026-12-08 21:23 UTC · `planner-select-items-and-build-them` note (all) · orchestrator
+- 2026-12-08 21:24 UTC · `planner-select-items-and-build-them` note (all) · orchestrator
+- 2026-12-08 21:24 UTC · `planner-select-items-and-build-them` note (all) · orchestrator
+- 2026-12-08 21:24 UTC · `planner-select-items-and-build-them` note (all) · console
+- 2026-12-08 21:24 UTC · `planner-select-items-and-build-them` s2 done (all) · headless
+- 2026-12-08 21:25 UTC · `partial-land-ship-completed-steps-of-a-build` note (all) · dispatcher
+- 2026-12-08 21:25 UTC · `planner-select-items-and-build-them` → archived, note (all) · admin
+- 2026-12-08 21:29 UTC · `partial-land-ship-completed-steps-of-a-build` note (all) · console
+- 2026-12-08 21:29 UTC · `auto-switch-claude-account-when-the-active-one-r` note (all) · dispatcher
+- 2026-12-08 21:39 UTC · `auto-switch-claude-account-when-the-active-one-r` note (all) · console
+- 2026-12-08 21:39 UTC · `memory-restructure-chunked-claude-md-store-memor` note (all) · dispatcher
+- 2026-12-08 21:41 UTC · `memory-restructure-chunked-claude-md-store-memor` note (all) · console
+- 2026-12-08 21:41 UTC · `lander-no-store-write-when-nothing` note (all) · dispatcher
+- 2026-12-08 21:44 UTC · `lander-no-store-write-when-nothing` note (all) · console
+- 2026-12-08 21:44 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · dispatcher
+- 2026-12-08 21:45 UTC · `watchdog-rule-support-builds` → pulling-main (fresh-dec-4) · orchestrator
+- 2026-12-08 21:45 UTC · `watchdog-rule-support-builds` branch lander/watchdog-rule-support-builds, PR 1162, note (fresh-dec-4) · orchestrator
 
 ## Token passes (log)
 
