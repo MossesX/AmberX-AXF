@@ -853,406 +853,406 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-06 22:42 UTC · `watchdog-fix-unknown-started-axf-15` note (all) · orchestrator
-- 2026-12-06 22:43 UTC · `watchdog-fix-unknown-started-axf-14` note (all) · orchestrator
-- 2026-12-06 22:43 UTC · `watchdog-fix-unknown-started-axf-15` note (all) · watchdog
-- 2026-12-06 22:48 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 22:51 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · lander
-- 2026-12-06 22:52 UTC · `watchdog-fix-unknown-started-axf-15` note (all) · orchestrator
-- 2026-12-06 22:53 UTC · `watchdog-fix-unknown-started-axf-15` note (all) · orchestrator
-- 2026-12-06 22:53 UTC · `watchdog-fix-unknown-started-axf-15` → build-complete (all) · headless
-- 2026-12-06 22:53 UTC · `watchdog-fix-unknown-started-axf-15` note (all) · orchestrator
-- 2026-12-06 22:58 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 23:00 UTC · `text-thread-viewer-johnny-amberxai-com` merged, note (all) · reconciler
-- 2026-12-06 23:00 UTC · `text-thread-viewer-johnny-amberxai-com` note (all) · orchestrator
-- 2026-12-06 23:04 UTC · `watchdog-fix-unknown-started-axf-15` note (all) · watchdog
-- 2026-12-06 23:04 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 23:08 UTC · `watchdog-fix-unknown-started-axf-15` note (all) · watchdog
-- 2026-12-06 23:11 UTC · `watchdog-fix-unknown-started-axf-15` note (all) · watchdog
-- 2026-12-06 23:11 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 23:12 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 23:15 UTC · `watchdog-fix-unknown-started-axf-15` → merging-pr, note (all) · lander
-- 2026-12-06 23:15 UTC · `watchdog-fix-unknown-started-axf-15` → pr-pulling-main (all) · lander
-- 2026-12-06 23:15 UTC · `watchdog-fix-unknown-started-axf-15` → running-ci (all) · lander
-- 2026-12-06 23:15 UTC · `watchdog-fix-unknown-started-axf-15` note (all) · watchdog
-- 2026-12-06 23:21 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 23:22 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 23:26 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 23:30 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 23:42 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 23:48 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 23:49 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 23:57 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-07 00:03 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-07 00:10 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-07 00:14 UTC · `lander-fix-pr1129-1--amber` → failed, note (all) · orchestrator
-- 2026-12-07 00:15 UTC · `pipeline-doctor-1` added (1 steps) (all) · Greenlight Gina
-- 2026-12-07 00:16 UTC · `watchdog-fix-unknown-started-axf-15` note (all) · watchdog
-- 2026-12-07 00:16 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-07 00:16 UTC · `pipeline-doctor-1` PR 1136, note (all) · orchestrator
-- 2026-12-07 00:17 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-07 00:19 UTC · `watchdog-fix-unknown-started-axf-15` note (all) · watchdog
-- 2026-12-07 00:22 UTC · `watchdog-fix-unknown-started-axf-15` note (all) · watchdog
-- 2026-12-07 00:22 UTC · `tt-viewer-part3-land` added (1 steps) (all) · Reel Rhonda
-- 2026-12-07 00:22 UTC · `axhub-raise-per-project-memory-file-cap` note (fresh-dec-4) · pipeline-doctor-1
-- 2026-12-07 00:22 UTC · `fix-x-gallery-mockup-build-put-live-demo` note (fresh-dec-4) · pipeline-doctor-1
-- 2026-12-07 00:22 UTC · `orchestrator-table-leaves-out-builds-x` note (all) · pipeline-doctor-1
-- 2026-12-07 00:22 UTC · `orchestrator-rows-one-short-line-each` note (all) · pipeline-doctor-1
-- 2026-12-07 00:22 UTC · `tt-viewer-part3-land` PR 1137, note (all) · orchestrator
-- 2026-12-07 00:22 UTC · `plan-studio-rows-one-short-line-each` note (all) · pipeline-doctor-1
-- 2026-12-07 00:22 UTC · `notes-field-word-wrap-when-plan-item` note (all) · pipeline-doctor-1
-- 2026-12-07 00:22 UTC · `setting-open-plan-item-expanded-row` note (all) · pipeline-doctor-1
-- 2026-12-07 00:22 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · pipeline-doctor-1
-- 2026-12-07 00:22 UTC · `rules-first-every-build-step-knows-runs` note (all) · pipeline-doctor-1
-- 2026-12-07 00:22 UTC · `why-jam-went-unseen-watchdog-blind` note (all) · pipeline-doctor-1
-- 2026-12-07 00:23 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · pipeline-doctor-1
-- 2026-12-07 00:23 UTC · `why-jam-went-unseen-watchdog-blind` → pr-pulling-main, note (all) · lander
-- 2026-12-07 00:24 UTC · `why-jam-went-unseen-watchdog-blind` → failed, note (all) · lander
-- 2026-12-07 00:25 UTC · `watchdog-fix-unknown-started-axf-15` note (all) · watchdog
-- 2026-12-07 00:26 UTC · `watchdog-fix-unknown-started-axf-15` → merging-main (all) · lander
-- 2026-12-07 00:26 UTC · `watchdog-fix-unknown-started-axf-15` → landed, merged, note (all) · lander
-- 2026-12-07 00:27 UTC · `text-thread-viewer-johnny-amberxai-com` → landed, merged, note (all) · watchdog
-- 2026-12-07 00:27 UTC · `watchdog-fix-unknown-started-axf-15` note (all) · orchestrator
-- 2026-12-07 00:34 UTC · `tt-viewer-part3-land` note (all) · orchestrator
-- 2026-12-07 00:34 UTC · `tt-viewer-part3-land` → archived, note (all) · headless
-- 2026-12-07 00:35 UTC · `watchdog-fix-shell-login-shell-started` added (1 steps) (all) · orchestrator
-- 2026-12-07 00:35 UTC · `watchdog-fix-shell-login-shell-started` note (all) · orchestrator
-- 2026-12-07 00:35 UTC · `watchdog-fix-shell-login-shell-started` → splitting (all) · orchestrator
-- 2026-12-07 00:35 UTC · `watchdog-fix-shell-login-shell-started` → split (all) · orchestrator
-- 2026-12-07 00:35 UTC · `watchdog-fix-shell-login-shell-started` → pulling-main (all) · orchestrator
-- 2026-12-07 00:35 UTC · `watchdog-fix-shell-login-shell-started` branch lander/watchdog-fix-shell-login-shell-started, PR 1139, note (all) · orchestrator
-- 2026-12-07 00:35 UTC · `watchdog-fix-shell-login-shell-started` → assigning-models (all) · orchestrator
-- 2026-12-07 00:35 UTC · `watchdog-fix-shell-login-shell-started` → ready, note (all) · orchestrator
-- 2026-12-07 00:35 UTC · `watchdog-fix-shell-login-shell-started` note (all) · orchestrator
-- 2026-12-07 00:36 UTC · `watchdog-fix-shell-login-shell-started` → sending (all) · orchestrator
-- 2026-12-07 00:36 UTC · `watchdog-fix-shell-login-shell-started` → building (all) · orchestrator
-- 2026-12-07 00:36 UTC · `watchdog-fix-shell-login-shell-started` note (all) · orchestrator
-- 2026-12-07 00:40 UTC · `tt-viewer-signin-fix` added (1 steps) (all) · Snap Sully
-- 2026-12-07 00:41 UTC · `tt-viewer-signin-fix` PR 1142, note (all) · orchestrator
-- 2026-12-07 00:52 UTC · `pipeline-proof-build-dec-6-one-small` added (0 steps) (all) · plan-studio-2
-- 2026-12-07 00:52 UTC · `pipeline-proof-build-dec-6-one-small` → splitting (all) · orchestrator
-- 2026-12-07 00:53 UTC · `pipeline-proof-build-dec-6-one-small` → split, note (all) · orchestrator
-- 2026-12-07 00:54 UTC · `watchdog-fix-shell-login-shell-started` note (all) · orchestrator
-- 2026-12-07 00:55 UTC · `watchdog-fix-shell-login-shell-started` note (all) · orchestrator
-- 2026-12-07 00:55 UTC · `watchdog-fix-shell-login-shell-started` → build-complete (all) · headless
-- 2026-12-07 00:56 UTC · `watchdog-fix-shell-login-shell-started` → merging-pr, note (all) · lander
-- 2026-12-07 00:56 UTC · `watchdog-fix-shell-login-shell-started` PR 1139 (all) · lander
-- 2026-12-07 00:57 UTC · `watchdog-fix-shell-login-shell-started` → pr-pulling-main (all) · lander
-- 2026-12-07 00:57 UTC · `watchdog-fix-shell-login-shell-started` → running-ci (all) · lander
-- 2026-12-07 00:57 UTC · `watchdog-fix-shell-login-shell-started` note (all) · orchestrator
-- 2026-12-07 01:30 UTC · `watchdog-fix-shell-login-shell-started` → merging-main (all) · lander
-- 2026-12-07 01:30 UTC · `watchdog-fix-shell-login-shell-started` → landed, merged, note (all) · lander
-- 2026-12-07 01:31 UTC · `pipeline-proof-build-dec-6-one-small` → pulling-main (all) · orchestrator
-- 2026-12-07 01:31 UTC · `pipeline-proof-build-dec-6-one-small` branch lander/pipeline-proof-build-dec-6-one-small, PR 1145, note (all) · orchestrator
-- 2026-12-07 01:31 UTC · `pipeline-proof-build-dec-6-one-small` → assigning-models (all) · orchestrator
-- 2026-12-07 01:31 UTC · `pipeline-proof-build-dec-6-one-small` → ready, note (all) · orchestrator
-- 2026-12-07 01:31 UTC · `pipeline-proof-build-dec-6-one-small` note (all) · orchestrator
-- 2026-12-07 01:31 UTC · `pipeline-proof-build-dec-6-one-small` → sending (all) · orchestrator
-- 2026-12-07 01:32 UTC · `pipeline-proof-build-dec-6-one-small` → building (all) · orchestrator
-- 2026-12-07 01:32 UTC · `pipeline-proof-build-dec-6-one-small` note (all) · orchestrator
-- 2026-12-07 01:32 UTC · `watchdog-fix-shell-login-shell-started` note (all) · orchestrator
-- 2026-12-07 01:33 UTC · `pipeline-proof-build-dec-6-one-small` note (all) · orchestrator
-- 2026-12-07 01:33 UTC · `pipeline-proof-build-dec-6-one-small` note (all) · orchestrator
-- 2026-12-07 01:33 UTC · `pipeline-proof-build-dec-6-one-small` note (all) · watchdog
-- 2026-12-07 01:33 UTC · `pipeline-proof-build-dec-6-one-small` → build-complete (all) · headless
-- 2026-12-07 01:33 UTC · `pipeline-proof-build-dec-6-one-small` note (all) · orchestrator
-- 2026-12-07 01:34 UTC · `tt-viewer-signin-fix` → landed, PR 1143, merged, note (all) · watchdog
-- 2026-12-07 01:34 UTC · `tt-viewer-signin-fix` note (all) · orchestrator
-- 2026-12-07 01:35 UTC · `pipeline-proof-build-dec-6-one-small` → merging-pr, note (all) · lander
-- 2026-12-07 01:35 UTC · `pipeline-proof-build-dec-6-one-small` → pr-pulling-main (all) · lander
-- 2026-12-07 01:35 UTC · `pipeline-proof-build-dec-6-one-small` → running-ci (all) · lander
-- 2026-12-07 02:03 UTC · `pipeline-proof-build-dec-6-one-small` → merging-main (all) · lander
-- 2026-12-07 02:04 UTC · `pipeline-proof-build-dec-6-one-small` → landed, merged, note (all) · watchdog
-- 2026-12-07 02:04 UTC · `pipeline-proof-build-dec-6-one-small` merged, note (all) · lander
-- 2026-12-07 02:04 UTC · `pipeline-proof-build-dec-6-one-small` note (all) · orchestrator
-- 2026-12-07 02:41 UTC · `pipeline-doctor-1` note (all) · pipeline-doctor-1
-- 2026-12-07 03:09 UTC · `pipeline-doctor-1` note (all) · orchestrator
-- 2026-12-07 03:09 UTC · `pipeline-doctor-1` → archived, note (all) · headless
-- 2026-12-07 17:07 UTC · `apply-tighten-up-watchdog-rule-decisions` added (0 steps) (all) · admin
-- 2026-12-07 17:07 UTC · `apply-tighten-up-watchdog-rule-decisions` note (all) · admin
-- 2026-12-07 17:07 UTC · `apply-tighten-up-watchdog-rule-decisions` → splitting (all) · orchestrator
-- 2026-12-07 17:07 UTC · `apply-tighten-up-watchdog-rule-decisions` → split, note (all) · orchestrator
-- 2026-12-07 17:07 UTC · `apply-tighten-up-watchdog-rule-decisions` → pulling-main (all) · orchestrator
-- 2026-12-07 17:07 UTC · `apply-tighten-up-watchdog-rule-decisions` branch lander/apply-tighten-up-watchdog-rule-decisions, PR 1147, note (all) · orchestrator
-- 2026-12-07 17:08 UTC · `apply-tighten-up-watchdog-rule-decisions` → assigning-models (all) · orchestrator
-- 2026-12-07 17:08 UTC · `apply-tighten-up-watchdog-rule-decisions` → ready, note (all) · orchestrator
-- 2026-12-07 17:08 UTC · `apply-tighten-up-watchdog-rule-decisions` note (all) · orchestrator
-- 2026-12-07 17:08 UTC · `apply-tighten-up-watchdog-rule-decisions` note (all) · orchestrator
-- 2026-12-07 17:14 UTC · `apply-tighten-up-watchdog-rule-decisions` note (all) · watchdog
-- 2026-12-07 17:18 UTC · `apply-tighten-up-watchdog-rule-decisions` note (all) · watchdog
-- 2026-12-07 17:19 UTC · `apply-tighten-up-watchdog-rule-decisions` → failed, note (all) · watchdog
-- 2026-12-07 17:20 UTC · `apply-tighten-up-watchdog-rule-decisions` → ready, note (all) · watchdog
-- 2026-12-07 17:23 UTC · `apply-tighten-up-watchdog-rule-decisions` → sending (all) · orchestrator
-- 2026-12-07 17:24 UTC · `apply-tighten-up-watchdog-rule-decisions` note (all) · orchestrator
-- 2026-12-07 17:24 UTC · `apply-tighten-up-watchdog-rule-decisions` → building (all) · orchestrator
-- 2026-12-07 17:32 UTC · `apply-tighten-up-watchdog-rule-decisions` note (all) · orchestrator
-- 2026-12-07 17:32 UTC · `apply-tighten-up-watchdog-rule-decisions` note (all) · orchestrator
-- 2026-12-07 17:33 UTC · `apply-tighten-up-watchdog-rule-decisions` → build-complete (all) · headless
-- 2026-12-07 17:33 UTC · `apply-tighten-up-watchdog-rule-decisions` note (all) · orchestrator
-- 2026-12-07 17:34 UTC · `apply-tighten-up-watchdog-rule-decisions` → merging-pr, note (all) · lander
-- 2026-12-07 17:35 UTC · `apply-tighten-up-watchdog-rule-decisions` → pr-pulling-main (all) · lander
-- 2026-12-07 17:35 UTC · `apply-tighten-up-watchdog-rule-decisions` → running-ci (all) · lander
-- 2026-12-07 18:03 UTC · `apply-tighten-up-watchdog-rule-decisions` → merging-main (all) · lander
-- 2026-12-07 18:03 UTC · `apply-tighten-up-watchdog-rule-decisions` → landed, merged, note (all) · lander
-- 2026-12-07 18:04 UTC · `apply-tighten-up-watchdog-rule-decisions` note (all) · orchestrator
-- 2026-12-07 21:11 UTC · `watchdog-support-opus-builds` added (0 steps) (all) · console-token
-- 2026-12-07 21:11 UTC · `watchdog-support-opus-builds` → splitting (all) · orchestrator
-- 2026-12-07 21:11 UTC · `watchdog-support-opus-builds` → split, note (all) · orchestrator
-- 2026-12-07 21:11 UTC · `watchdog-support-opus-builds` → pulling-main (all) · orchestrator
-- 2026-12-07 21:11 UTC · `watchdog-support-opus-builds` branch lander/watchdog-support-opus-builds, PR 1148, note (all) · orchestrator
-- 2026-12-07 21:13 UTC · `watchdog-support-opus-builds` → assigning-models (all) · orchestrator
-- 2026-12-07 21:13 UTC · `watchdog-support-opus-builds` → ready, note (all) · orchestrator
-- 2026-12-07 21:14 UTC · `watchdog-support-opus-builds` → sending (all) · orchestrator
-- 2026-12-07 21:15 UTC · `watchdog-support-opus-builds` note (all) · orchestrator
-- 2026-12-07 21:15 UTC · `watchdog-support-opus-builds` → building (all) · orchestrator
-- 2026-12-07 21:16 UTC · `watchdog-support-opus-builds` note (all) · orchestrator
-- 2026-12-07 21:16 UTC · `watchdog-support-opus-builds` note (all) · orchestrator
-- 2026-12-07 21:17 UTC · `watchdog-support-opus-builds` note (all) · orchestrator
-- 2026-12-07 21:17 UTC · `watchdog-support-opus-builds` note (all) · orchestrator
-- 2026-12-07 21:20 UTC · `watchdog-support-opus-builds` note (all) · orchestrator
-- 2026-12-07 21:20 UTC · `watchdog-support-opus-builds` note (all) · orchestrator
-- 2026-12-07 21:23 UTC · `watchdog-support-opus-builds` note (all) · orchestrator
-- 2026-12-07 21:23 UTC · `watchdog-support-opus-builds` note (all) · orchestrator
-- 2026-12-07 21:24 UTC · `watchdog-support-opus-builds` note (all) · orchestrator
-- 2026-12-07 21:24 UTC · `watchdog-support-opus-builds` note (all) · orchestrator
-- 2026-12-07 21:25 UTC · `watchdog-support-opus-builds` note (all) · orchestrator
-- 2026-12-07 21:25 UTC · `watchdog-support-opus-builds` note (all) · orchestrator
-- 2026-12-07 21:36 UTC · `watchdog-support-opus-builds` note (all) · orchestrator
-- 2026-12-07 21:36 UTC · `watchdog-support-opus-builds` note (all) · orchestrator
-- 2026-12-07 21:38 UTC · `watchdog-support-opus-builds` note (all) · console
-- 2026-12-07 21:38 UTC · `watchdog-support-opus-builds` note (all) · orchestrator
-- 2026-12-07 21:39 UTC · `watchdog-support-opus-builds` note (all) · orchestrator
-- 2026-12-07 21:40 UTC · `watchdog-support-opus-builds` note (all) · orchestrator
-- 2026-12-07 21:45 UTC · `watchdog-support-opus-builds` note (all) · orchestrator
-- 2026-12-07 21:45 UTC · `watchdog-support-opus-builds` note (all) · orchestrator
-- 2026-12-07 21:45 UTC · `watchdog-support-opus-builds` note (all) · orchestrator
-- 2026-12-07 21:45 UTC · `watchdog-support-opus-builds` note (all) · orchestrator
-- 2026-12-07 21:46 UTC · `watchdog-support-opus-builds` note (all) · orchestrator
-- 2026-12-07 21:46 UTC · `watchdog-support-opus-builds` note (all) · orchestrator
-- 2026-12-07 21:47 UTC · `watchdog-support-opus-builds` → build-complete (all) · headless
-- 2026-12-07 21:47 UTC · `watchdog-support-opus-builds` note (all) · orchestrator
-- 2026-12-07 21:47 UTC · `watchdog-support-opus-builds` → merging-pr, note (all) · lander
-- 2026-12-07 21:48 UTC · `watchdog-support-opus-builds` → pr-pulling-main (all) · lander
-- 2026-12-07 21:48 UTC · `watchdog-support-opus-builds` → running-ci (all) · lander
-- 2026-12-07 22:09 UTC · `watchdog-support-opus-builds` → failed, note (all) · lander
-- 2026-12-07 22:09 UTC · `fix-watchdog-support-opus-builds-1` added (1 steps) (all) · lander
-- 2026-12-07 22:09 UTC · `watchdog-support-opus-builds` note (all) · lander
-- 2026-12-07 22:09 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-07 22:09 UTC · `watchdog-support-opus-builds` note (all) · lander
-- 2026-12-07 22:09 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-07 22:10 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-07 22:10 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-07 22:10 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-07 22:10 UTC · `fix-watchdog-support-opus-builds-1` → failed, note (all) · headless
-- 2026-12-07 22:14 UTC · `fix-watchdog-support-opus-builds-1` → building, note (all) · Landin' Lenny
-- 2026-12-07 22:14 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-07 22:14 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-07 22:14 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-07 22:14 UTC · `fix-watchdog-support-opus-builds-1` → failed, note (all) · headless
-- 2026-12-07 22:15 UTC · `watchdog-support-opus-builds` note (all) · dispatcher
-- 2026-12-07 22:19 UTC · `fix-watchdog-support-opus-builds-1` → building, note (all) · Landin' Lenny
-- 2026-12-07 22:19 UTC · `fix-watchdog-support-opus-builds-1` → failed, note (all) · headless
-- 2026-12-07 22:28 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-07 22:28 UTC · `fix-watchdog-support-opus-builds-1` → building, note (all) · Landin' Lenny
-- 2026-12-07 22:28 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-07 22:29 UTC · `fix-watchdog-support-opus-builds-1` → failed, note (all) · headless
-- 2026-12-07 22:30 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-07 22:37 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-07 22:42 UTC · `fix-watchdog-support-opus-builds-1` → building, note (all) · console
-- 2026-12-07 22:44 UTC · `fix-watchdog-support-opus-builds-1` → failed, note (all) · lander
-- 2026-12-07 22:44 UTC · `fix-watchdog-support-opus-builds-1` → building, note (all) · Landin' Lenny
-- 2026-12-07 22:45 UTC · `fix-watchdog-support-opus-builds-1` → failed, note (all) · headless
-- 2026-12-07 22:45 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-07 22:54 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-07 23:08 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-07 23:09 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-07 23:15 UTC · `fix-watchdog-support-opus-builds-1` → building, note (all) · Landin' Lenny
-- 2026-12-07 23:16 UTC · `fix-watchdog-support-opus-builds-1` → failed, note (all) · headless
-- 2026-12-07 23:16 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-07 23:25 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-07 23:36 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-07 23:37 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-07 23:45 UTC · `fix-watchdog-support-opus-builds-1` → building, note (all) · Landin' Lenny
-- 2026-12-07 23:46 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-07 23:46 UTC · `fix-watchdog-support-opus-builds-1` → failed, note (all) · headless
-- 2026-12-07 23:54 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 00:05 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 00:14 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 00:15 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 00:17 UTC · `fix-watchdog-support-opus-builds-1` → building, note (all) · Landin' Lenny
-- 2026-12-08 00:18 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-08 00:18 UTC · `fix-watchdog-support-opus-builds-1` → failed, note (all) · headless
-- 2026-12-08 00:26 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 00:39 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 00:40 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 00:48 UTC · `fix-watchdog-support-opus-builds-1` → building, note (all) · Landin' Lenny
-- 2026-12-08 00:49 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-08 00:49 UTC · `fix-watchdog-support-opus-builds-1` → failed, note (all) · headless
-- 2026-12-08 00:57 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 01:06 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 01:07 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 01:19 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 01:19 UTC · `fix-watchdog-support-opus-builds-1` → building, note (all) · Landin' Lenny
-- 2026-12-08 01:20 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 01:20 UTC · `fix-watchdog-support-opus-builds-1` → failed, note (all) · headless
-- 2026-12-08 01:20 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-08 01:30 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 01:41 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 01:42 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 01:50 UTC · `fix-watchdog-support-opus-builds-1` → building, note (all) · Landin' Lenny
-- 2026-12-08 01:50 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-08 01:50 UTC · `fix-watchdog-support-opus-builds-1` → failed, note (all) · headless
-- 2026-12-08 01:59 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 02:10 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 02:11 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 02:21 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 02:21 UTC · `fix-watchdog-support-opus-builds-1` → building, note (all) · Landin' Lenny
-- 2026-12-08 02:22 UTC · `fix-watchdog-support-opus-builds-1` → failed, note (all) · headless
-- 2026-12-08 02:22 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-08 02:22 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 02:23 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 02:31 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 02:44 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 02:45 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 02:51 UTC · `fix-watchdog-support-opus-builds-1` → building, note (all) · Landin' Lenny
-- 2026-12-08 02:52 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-08 02:52 UTC · `fix-watchdog-support-opus-builds-1` → failed, note (all) · headless
-- 2026-12-08 03:00 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 03:15 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 03:16 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 03:22 UTC · `fix-watchdog-support-opus-builds-1` → building, note (all) · Landin' Lenny
-- 2026-12-08 03:23 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-08 03:23 UTC · `fix-watchdog-support-opus-builds-1` → failed, note (all) · headless
-- 2026-12-08 03:32 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 03:45 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 03:46 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 03:53 UTC · `fix-watchdog-support-opus-builds-1` → building, note (all) · Landin' Lenny
-- 2026-12-08 03:54 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-08 03:54 UTC · `fix-watchdog-support-opus-builds-1` → failed, note (all) · headless
-- 2026-12-08 04:02 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 04:13 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 04:22 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 04:23 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 04:25 UTC · `fix-watchdog-support-opus-builds-1` → building, note (all) · Landin' Lenny
-- 2026-12-08 04:25 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-08 04:26 UTC · `fix-watchdog-support-opus-builds-1` → failed, note (all) · headless
-- 2026-12-08 04:27 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 04:34 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 04:45 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 04:46 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 04:56 UTC · `fix-watchdog-support-opus-builds-1` → building, note (all) · Landin' Lenny
-- 2026-12-08 04:56 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-08 04:56 UTC · `fix-watchdog-support-opus-builds-1` → failed, note (all) · headless
-- 2026-12-08 05:05 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 05:16 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 05:17 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 05:27 UTC · `fix-watchdog-support-opus-builds-1` → building, note (all) · Landin' Lenny
-- 2026-12-08 05:28 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-08 05:28 UTC · `fix-watchdog-support-opus-builds-1` → failed, note (all) · headless
-- 2026-12-08 05:37 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 05:50 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 05:51 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 05:57 UTC · `fix-watchdog-support-opus-builds-1` → building, note (all) · Landin' Lenny
-- 2026-12-08 05:58 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-08 05:58 UTC · `fix-watchdog-support-opus-builds-1` → failed, note (all) · headless
-- 2026-12-08 06:06 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 06:15 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 06:16 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 06:27 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 06:27 UTC · `fix-watchdog-support-opus-builds-1` → building, note (all) · Landin' Lenny
-- 2026-12-08 06:28 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 06:28 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-08 06:28 UTC · `fix-watchdog-support-opus-builds-1` → failed, note (all) · headless
-- 2026-12-08 06:29 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 06:37 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 06:46 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 06:47 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 06:59 UTC · `fix-watchdog-support-opus-builds-1` → building, note (all) · Landin' Lenny
-- 2026-12-08 06:59 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 06:59 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-08 06:59 UTC · `fix-watchdog-support-opus-builds-1` → failed, note (all) · headless
-- 2026-12-08 07:08 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 07:12 UTC · `fix-watchdog-support-opus-builds-1` → building, note (all) · console
-- 2026-12-08 07:14 UTC · `fix-watchdog-support-opus-builds-1` → failed, note (all) · lander
-- 2026-12-08 07:23 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 07:29 UTC · `fix-watchdog-support-opus-builds-1` → building, note (all) · Landin' Lenny
-- 2026-12-08 07:29 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-08 07:39 UTC · `watchdog-support-opus-builds` note (all) · watchdog
-- 2026-12-08 07:43 UTC · `fix-watchdog-support-opus-builds-1` PR 1149, note (all) · orchestrator
-- 2026-12-08 07:43 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-08 07:43 UTC · `fix-watchdog-support-opus-builds-1` s1 done (all) · headless
-- 2026-12-08 07:43 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-08 07:43 UTC · `fix-watchdog-support-opus-builds-1` → build-complete, note (all) · headless
-- 2026-12-08 07:43 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-08 07:44 UTC · `watchdog-support-opus-builds` note (all) · lander
-- 2026-12-08 07:45 UTC · `fix-watchdog-support-opus-builds-1` → merging-pr, note (all) · lander
-- 2026-12-08 07:45 UTC · `fix-watchdog-support-opus-builds-1` → pr-pulling-main (all) · lander
-- 2026-12-08 07:45 UTC · `fix-watchdog-support-opus-builds-1` → running-ci (all) · lander
-- 2026-12-08 08:09 UTC · `fix-watchdog-support-opus-builds-1` → merging-main (all) · lander
-- 2026-12-08 08:09 UTC · `fix-watchdog-support-opus-builds-1` → landed, merged, note (all) · lander
-- 2026-12-08 08:09 UTC · `watchdog-support-opus-builds` note (all) · lander
-- 2026-12-08 08:10 UTC · `fix-watchdog-support-opus-builds-1` note (all) · orchestrator
-- 2026-12-08 08:11 UTC · `watchdog-support-opus-builds` → merging-main, note (all) · lander
-- 2026-12-08 08:11 UTC · `watchdog-support-opus-builds` note (all) · lander
-- 2026-12-08 08:11 UTC · `watchdog-support-opus-builds` → landed, merged, note (all) · lander
-- 2026-12-08 08:12 UTC · `watchdog-support-opus-builds` note (all) · orchestrator
-- 2026-12-08 08:38 UTC · `fix-forward-4d88fdd53-1` added (1 steps) (all) · Earl the Ear
-- 2026-12-08 08:39 UTC · `fix-forward-4d88fdd53-1` PR 1150, note (all) · orchestrator
-- 2026-12-08 08:43 UTC · `fix-forward-4d88fdd53-1` s1 done (all) · headless
-- 2026-12-08 08:43 UTC · `fix-forward-4d88fdd53-1` note (all) · orchestrator
-- 2026-12-08 08:43 UTC · `fix-forward-4d88fdd53-1` → build-complete, note (all) · headless
-- 2026-12-08 08:43 UTC · `fix-forward-4d88fdd53-1` note (all) · orchestrator
-- 2026-12-08 08:43 UTC · `fix-forward-4d88fdd53-1` note (all) · orchestrator
-- 2026-12-08 08:44 UTC · `fix-forward-4d88fdd53-1` → merging-pr, note (all) · lander
-- 2026-12-08 08:44 UTC · `fix-forward-4d88fdd53-1` → pr-pulling-main (all) · lander
-- 2026-12-08 08:44 UTC · `fix-forward-4d88fdd53-1` → running-ci (all) · lander
-- 2026-12-08 09:11 UTC · `fix-forward-4d88fdd53-1` → merging-main (all) · lander
-- 2026-12-08 09:11 UTC · `fix-forward-4d88fdd53-1` → landed, merged, note (all) · lander
-- 2026-12-08 12:01 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` added (21 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `lander-no-store-write-when-nothing` added (0 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `land-overlay-mic-build-merge-main-pr` added (5 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `archive-build-detail-reach-rows-tagged` added (9 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `pipeline-summary-reads-profile-store` added (0 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `fix-forward-4d88fdd53-1` added (1 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `fix-watchdog-support-opus-builds-1` added (1 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `watchdog-support-opus-builds` added (8 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `apply-tighten-up-watchdog-rule-decisions` added (1 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `tt-viewer-signin-fix` added (1 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `pipeline-proof-build-dec-6-one-small` added (1 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `pipeline-doctor-1` added (1 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `tt-viewer-part3-land` added (1 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `lander-fix-pr1129-1--amber` added (1 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `tt-deploy-fix` added (1 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `lander-deadlock-fix` added (1 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `text-thread-viewer-johnny-amberxai-com` added (27 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `fix-overlay-drop-down-mic-mute-call-2` added (1 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `lander-build-s-second-pr-never-gets-ci` added (6 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `fix-overlay-drop-down-mic-mute-call` added (1 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `fix-why-jam-went-unseen-watchdog-blind-2` added (1 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `fix-why-jam-went-unseen-watchdog-blind-1` added (1 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `fix-rules-first-every-build-step-knows` added (1 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `rules-first-every-build-step-knows-runs` added (15 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `no-more-approval-taps-every-console-tool` added (8 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `fix-watchdog-rule-nothing-dead-may-hold` added (1 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `x-gallery-bring-back-steps-21-22-server` added (5 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `lander-loops-main-not-merged-build-yet` added (8 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `orchestrator-table-leaves-out-builds-x` added (5 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `orchestrator-rows-one-short-line-each` added (6 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `plan-studio-rows-one-short-line-each` added (8 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `notes-field-word-wrap-when-plan-item` added (3 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `setting-open-plan-item-expanded-row` added (3 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `overlay-drop-down-mic-mute-call-record` added (11 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `watchdog-rule-nothing-dead-may-hold-line` added (14 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `why-jam-went-unseen-watchdog-blind` added (8 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `fix-x-gallery-photo-video-gallery-app-2` added (1 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `fix-forward-4ed51f192-2` added (1 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `watchdog-fix-unknown-started-axf-11` added (1 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `watchdog-fix-unknown-started-axf-12` added (1 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `watchdog-fix-unknown-started-axf-13` added (1 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `watchdog-fix-unknown-started-axf-14` added (1 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `watchdog-fix-unknown-started-axf-15` added (1 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `watchdog-fix-shell-login-shell-started` added (1 steps) (all) · foreign-write
-- 2026-12-08 12:01 UTC · `fix-forward-4ed51f192-1` → archived, note (all) · archive-build-detail-reach-rows-tagged--s7
+- 2026-12-08 12:02 UTC · `rebuild-gizmo-from-scratch-full-claude-style-cha` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `resolve-conflicts-and-land-pr-449-account-order` added (7 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `bug-asset-settings-nav-menu-tab-bar-toolbar-chan` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `asset-overrides-changed-asset-settings-override` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `overrides-summary-highlight-colour-setting-asset` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `molly-gap-axhub-cors` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `molly-gap-expenses-cors` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `correction-to-overrides-list-expanded-asset-show` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `molly-gap-console-token-handoff` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `orchestrator-checks-each-build-against-main-righ` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `molly-gap-remote-actions` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `employee-hooks-everywhere-any-mention-of-an-agen` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `background-token-for-every-ui-background-designe` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `resolve-conflicts-and-land-460-456-457-459-342` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `employee-hooks-plain-tap-on-an-employee-name-ope` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `finish-and-land-the-git-status-board-every-ready` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `background-is-its-own-asset-type-with-asset-sett` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `no-veto-timer-on-navigation-follow-amber-open-x` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `ai-assistant-in-molly-console-drives-by-api-open` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `merge-review-one-by-one-every-built-but-unmerged` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `console-commands-reliable` added (4 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `skins-in-the-asset-store-skin-browser-skin-edito` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `make-hulu-actually-take-builds-dispatcher-counts` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fix-axhub-36-pull-main-in-failed` added (22 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `api-accounts-need-no-approval-builds-route-there` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `molly-gap-expenses-delete` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `vps-server-gate-no-build-starts-without-an-orchestrator-issued-id` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `orchestrator-merge-first-switch-separate-merger` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `main-gate-nothing-reaches-main-without-passing` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `build-plan-1-skins-one-row-build-tables-backgrounds-asset-overrides` added (7 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `gizmo-opens-by-voice-link-amberx-web-app-android` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `console-axhub-retry-failed-calls` added (5 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `molly-gap-expenses-token-handoff` added (2 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `molly-gap-console-warm-token` added (2 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `one-source-truth-console-shows-only-what` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `server-gate-one-session-per-build-no` added (5 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `all-banners-hide-when-empty` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `molly-gap-axhub-cors-live` added (2 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `merge-all-ready-buttons-server-side` added (5 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `ai-assistant-gizmo-moved-to-the-console-remove-t` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `account-order-hulu-moses-x-api-account` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `focus-every-screen-console-open-console` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `show-commits-behind-main-every-build` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `amberx-approval-pop-up-not-showing-only-the-android-notification` added (2 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `remove-console-s-own-notes-manager` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `pending-tab-one-collapsed-row-per-build` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `unlink-plan-studio-builds-delete-all` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `stall-watchdog-detect-when-nothing-is-building-a` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fix-step-splitter-claude-exit-1-input` added (4 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `session-summaries-amberx-axf-project-history-readiness-audit` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `auto-requeue-builds-whose-session-stops-early-go` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `new-project-start-fresh-with-its-own-builds-notes-to-dos-and-plans` added (6 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `plugin-review-map-what-each-plugin-does` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `per-agent-api-control-switch-in-each-employee-s` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `add-a-tap-to-confirm-option-to-every-settings-in` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `collapse-auto-collapse-buttons-every-tab` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `move-amberx-web-app-console-amberx-andr` added (15 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `new-project-wizard-name-linked-repo` added (10 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `github-client-plugin-see-control-every` added (9 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `tap-to-confirm-follows-label-visibility` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `one-account-picker-choose-the-single-claude-account-the-console-and-vps-builds` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `one-to-do-notes-and-tasks-plugin-in-the-console-take-it-out-of-amberx` added (5 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `server-every-failed-merge-alerts-brett` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `remove-no-new-android-kotlin-work-rule` added (2 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fix-conflicts-and-land-build-plan-1-skins-one-row-tables-backgrounds-asset-o` added (2 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `vps-badge-shows-shell-commands-work` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `banners-page-focus-scroll-to-highlight` added (2 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `badge-shape-picker-banners-screen-pill` added (4 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `stop-the-molly-guide-from-popping-up-and-talking-every-time-the-console-loads-n` added (4 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `demonstration-designer-demos-must-actually-show-things-when-a-demo-plays-the-c` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `agent-swarm-group-chat-read-aloud-add-a-setting-off-by-default-with-quick-on` added (4 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `claude-badge-can-claude-build-green-when` added (4 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `professional-skins-rebuild-whole-app` added (17 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `change-to-move-amberx-web-app-console` added (5 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `change-to-one-to-do-notes-and-tasks-plugin-pr-527-brett-notes-tasks-and-to` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `skins-plugin-own-removable-console` added (20 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `full-voice-and-ai-control-of-everything-in-the-console-before-the-android-app` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `skin-configuration-panel-before-ai-makes` added (9 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `one-to-do-list-amberx-and-console-read-the-same-source` added (6 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `merges-are-only-merged-once-github` added (13 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `remove-ui-review-gate-no-screenshots` added (12 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `everything-on-tokens-before-skins-fix-the-27-open-check-theme-problems-and-the` added (2 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `always-fill-every-slot-when-slots-are` added (29 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `full-api-and-voice-control-of-the-entire-console-every-tab-screen-setting-bu` added (31 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fix-build-whose-session-finishes-phase-e` added (12 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `projects-own-everything-per-project` added (5 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `10-minute-steps-the-splitter-cuts-every-build-into-steps-of-10-minutes-or-less` added (4 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `every-skin-ships-light-dark-colour-theme` added (2 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fix-merge-conflicts-pr-557-professional` added (2 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `android-approval-overlay-a-small-always-on-float` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `drag-anything-by-api-and-voice-follow-up-to-full` added (21 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `drag-anything-api-voice-after-pr-556` added (20 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `overlay-opens-pages-the-floating-toolbar-expands` added (4 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `auto-recover-stuck-builds` added (15 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `server-watchdog-orchestrator-auto-recovers-stuck` added (22 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `combine-merge-queue-into-one-pr` added (22 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `ui-review-gate-switch-default-off` added (14 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fix-toolbar-settings-doing-nothing` added (6 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `assets-menu-hide-any-asset-visible` added (7 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fix-the-step-splitter-crash` added (5 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `splitter-crash-fix` added (5 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `rename-every-crew-agent-agent-swarm-agent-manager-agent-cards-sessions-grou` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fix-step-splitter-claude-exit-1` added (2 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `full-voice-api-control-type-fields-press` added (8 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `chrome-settings-actually-apply-toolbars` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `per-instance-settings-window-picker` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `tab-groups-choose-how-many-rows-tabs` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `restore-asset-designer-plugin-merged-nov` added (7 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `vps-builds-get-console-token-ui-review` added (9 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `remove-molly-completely-delete-the-molly-add-on-bundle-from-agent-manager-the` added (10 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `decision-dialog-ui-review-other` added (9 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `prompting-engine-control-panel-to-create` added (8 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `prompting-engine-control-panel-events` added (9 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `ui-manager-floating-window-to-select-any` added (14 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `toolbar-widgets-attach-any-banner-style` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `every-skin-ships-a-light-and-a-dark-colour-theme-studio-pro-executive-field` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `transparency-token-works-every-dialog` added (4 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `console-android-app-thin-webview-wrapper` added (10 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `console-app-part-2-native-floating` added (7 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `console-app-part-3-native-bridge-mic` added (7 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `console-app-part-4-console-side-safe` added (7 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `console-app-part-2-native-floating-2` added (7 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `console-app-wake-word-voice-listener` added (11 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `orchestrator-custom-groups-custom-tabs` added (10 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `skin-axhub-override-switch-greyed-out` added (8 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · [demo] `demo-pipelines-guided-walkthrough-live` added (9 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `land-project-duplicate-boilerplate` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `land-drive-live-console-first-resolve` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `land-rename-long-builds-resolve-clash` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `axhub-raise-per-project-memory-file-cap-from-500-to-750` added (4 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `land-overlay-preview-ui-review-resolve` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `per-instance-settings-picker-merge-main` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `skin-config-panel-merge-main-and-land` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `quick-settings-pinned-collapsible-pane` added (9 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `skins-plugin-merge-main-and-land` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `orchestrator-settings-collapsible-split` added (10 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `new-asset-type-animated-expanding-row` added (11 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `skin-animations-swatches-skin-switch` added (8 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `full-voice-control-merge-main-and-land` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `icon-map-icon-packs-every-icon-badge-app` added (9 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `grids-get-their-own-full-token-set` added (10 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `own-token-sets-for-grids-and-tab-groups` added (6 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `token-registry-skin-editor-live-sandbox` added (10 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `per-toolbar-settings-fix-failing-chrome` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `dispatcher-gate-never-launch-build` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `context-menu-plugin-ai-generated-slim` added (9 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `auto-land-every-finished-build-lands` added (10 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `per-instance-settings-small-live-preview` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `full-voice-control-resolve-inventory` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `landing-auto-resolves-generated-files-no` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `lander-regenerates-generated-files-clash` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `hotfix-desktop-console-draws-app-menu` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `main-ci-red-test-sandbox-profile-export` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `auto-land-merge-main-land-land-mjs-clash` added (9 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `land-batch-merge-main-each-finished` added (19 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `console-app-land-parts-1-4-build-apk` added (18 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `voice-listener-use-claude-when-connected` added (14 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `land-per-instance-settings-picker` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `amberx-walkthrough-2-hour-indexed` added (27 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `hotfix-get-main-ci-green-theme-swap` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `banner-widget-shapes-more-than-circle` added (28 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `ui-directory-plugin-self-updating-data` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `launch-landing-page-waitlist-referral` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · [demo] `demo-video-series-three-minute-browser` added (24 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `orchestrator-checks-shipped-features-2` added (0 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `builds-share-one-claude-login-write` added (6 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `console-look-becomes-default-axhub-skin` added (20 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `ui-review-filter-and-search-by-pr` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `hotfix-toolbar-settings-still-change` added (5 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `themed-native-controls-plugin` added (31 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `land-all-skin-builds` added (25 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `replace-merge-queue-one-time-landing` added (24 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `land-finish-auto-land-live-clear-backlog` added (28 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `merge-main-land-move-amberx-web-app` added (10 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `merge-main-land-change-to-move-amberx` added (9 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `orchestrator-stale-row-watchdog-vps` added (24 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `merge-main-land-server-gate-one-session` added (9 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `merge-main-land-console-app-part-2` added (10 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `merge-main-land-voice-listener-use` added (10 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `merge-main-land-console-axhub-retry` added (9 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `auto-lander-controls-in-the-gate-plugin` added (16 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `move-build-orchestrator-to-axhub` added (37 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `pending-tab-one-collapsed-row-per-2` added (14 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `every-grid-1-2-rows-per-item-set-skin` added (23 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `gate-rules-plugin-in-the-console` added (23 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `shipped-features-organized-sortable` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `vps-sends-shipped-features-every-merge` added (17 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `axf-molly-container-orchestrator-gate` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `home-cards-follow-plugin-off-home-always` added (16 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `build-rules-tab-gate-rules-vps-owns` added (25 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `phone-connect-small-android-companion` added (35 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `shipped-features-open-button-views-each` added (15 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `duplicate-gate-vps-checks-shipped` added (20 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `axf-data-postgres-real-tables-own` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `voice-designer-plugin-built-each` added (30 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `merge-main-land-console-app-part-3` added (10 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `remove-old-molly-app-project-keep-axf` added (16 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `merge-main-land-console-app-part-4` added (10 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fix-red-ci-blocked-builds-they-land` added (24 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `re-sync-stuck-branches-lander-can-push` added (10 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fix-console-deep-links-open-page-lands` added (5 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `merge-main-land-one-source-truth-console` added (9 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `orchestrator-on-hold-status-and-tab` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `axhub-veto-countdown-setting-read-only` added (12 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `every-plugin-screen-gets-a-settings-gear` added (21 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `settings-interface-gear-every-plugin` added (28 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `hotfix-orchestrator-grid-columns-don-t` added (11 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `amberx-open-url-must-open-page-even-when` added (15 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `reset-all-button-every-asset-override` added (11 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `alert-every-time-build-falls-back-to` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `auto-lander-grid-one-row-per-build` added (5 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `every-settings-interface-gets` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `assets-menu-hide-any-asset-hidden-list` added (4 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `hide-any-ui-asset-global-context-menu` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `to-do-manager-fully-voice-mcp-controlled` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fable-rebuild-to-do-manager-unlimited` added (23 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `rebuild-ui-manager-floating-window-to` added (0 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `own-look-per-grid-and-tab-group` added (16 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `server-auto-lander-fixes-lands` added (25 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `orchestrator-runs-long-builds-across` added (22 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `stop-auto-lander-committing-tracking` added (15 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `land-project-create-mcp-resolve-clash` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `skin-animations-animated-colour-swatches` added (8 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `server-rule-done-means-merged-working` added (17 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `maintenance-plugin-clear-docker-cache` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `grid-token-set-colours-hover-selected` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `move-server-side-console-parts-onto-vps` added (26 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `toolbar-widgets-in-any-banner-style` added (20 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `toolbars-moved-to-side-become-vertical` added (4 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `pending-banner-list-every-pending-build` added (4 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `every-grid-select-highlight-all-rows` added (15 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `picker-dialog-plugin-replaces-all` added (22 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `build-grids-full-column-set-date-time` added (18 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `plan-studio-collapse-all-expand-all` added (4 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `context-menu-containers-show-hide-list` added (22 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fix-pop-up-windows-don-t-close-x-only` added (0 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fix-column-alignment-every-grid-table` added (0 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `icon-packs-with-drag-drop-pack-designer` added (31 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `rebuild-fresh-main-phone-connect-small` added (28 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `banner-widget-shapes-plus-change-icon` added (5 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `auto-lander-status-tab-rest-mcp-settings` added (13 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `gate-auto-lander-tab-and-controls` added (18 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `shrink-git-history-drop-old-builds` added (15 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `builds-keep-their-slot-across-phases` added (15 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `rebuild-every-toolbar-page-specific` added (28 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `settings-opened-banners-nav-menu` added (12 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `edit-ui-mode-inline-edit-anything-active` added (21 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `auto-lander-drag-rows-to-set-merge-order` added (15 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `live-hot-refresh-every-grid-list-re` added (20 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `grids-layout-control-voice-controlled` added (33 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `rebuild-fresh-main-hide-any-asset` added (16 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `change-asset-only-assets-built-screen` added (20 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `rebuild-fresh-main-collapsible-sections` added (17 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `nothing-saved-browser-all-console` added (18 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `merge-queue-view-every-build-s-fully` added (15 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `grid-filter-plugin-one-filter-search` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `ci-run-only-what-changed-no-second-run` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `guided-live-demo-test-watch-orchestrator` added (24 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `pending-optimizer-ai-finds-pending` added (20 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `separate-settings-per-plugin-reset` added (18 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `notify-phone-when-queue-starts-building` added (10 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `rebuild-every-context-menu-toolbar-nav` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `live-build-status-real-time-grids-15` added (22 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `right-click-running-build-open-headless` added (15 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `right-click-running-build-pop-open` added (14 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `auto-lander-settings-log-placeholder` added (9 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `remove-amberx-app-code-once-phone` added (7 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `toolbars-2-5-plan-studio-ui-review` added (4 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `toolbars-3-5-settings-appearance-systems` added (4 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `toolbars-4-5-chat-viewer-codebase` added (4 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `toolbars-2-5-plan-studio-ui-review-2` added (4 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `toolbars-5-5-claude-accounts-glossary` added (4 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `terminal-main-tab-streaming-console-s` added (15 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fix-banner-settings-interface-tab` added (13 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fix-launcher-crash-duplicate-steps-brief` added (16 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `land-pr-730-reset-all-button-far-right` added (5 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `flagship-professional-skin-covering` added (27 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `settings-fix-part-2-blank-toolbars` added (21 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `dispatcher-split-builds-evenly-across` added (13 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `vps-sets-every-build-status-manifest` added (15 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `api-fully-drives-every-field-type-forms` added (18 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `active-tab-add-stop-button-per-running` added (13 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `active-tab-stop-button-grid-alignment` added (12 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fix-ci-red-main-watchdog-test-vs-done` added (12 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `icon-picker-every-banner-settings-widget` added (10 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `axhub-routes-for-console-hub` added (18 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `vps-never-gives-up-fix-land-every-build` added (4 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `every-app-gets-own-locked-default` added (7 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `vps-frees-stale-build-slots-every-minute` added (14 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `vps-frees-stale-build-slots-every-2` added (15 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `watchdog-plugin-owns-every-vps` added (15 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `one-landing-line-pull-main-merge-one` added (20 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `land-watchdogs-pr-832-fix-two-red-ci` added (4 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `server-gate-reject-any-build-without` added (5 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `out-credits-account-failover-flag-dead` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `plan-studio-2-open-button-working-deep` added (16 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `orchestrator-master-pause-switch-stop` added (2 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `host-phone-connect-apk-axhub-browser` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `postgres-part-c-console-state-settings` added (4 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `console-app-text-way-too-big-system-font` added (6 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `postgres-part-b-plan-plan-studio-catalog` added (4 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `every-plugin-gets-own-default-toolbar` added (8 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `urgent-all-data-to-postgres-builds-store` added (5 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `rename-gate-rules-to-vps-configuration` added (4 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `deep-links-to-plugin-s-settings-don-t` added (5 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fable-rebuild-1-2-vps-host-services-move` added (4 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `stop-push-storm-builds-live-pushes-build` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fable-rebuild-2-2-both-watchdogs-one` added (4 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `rip-out-plan-studio-1-keep-only-plan` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `approval-pass-covers-every-call` added (12 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `approval-rules-vps-configuration-veto` added (4 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `phone-connect-open-straight-phone-no-tap` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `one-true-source-get-redundant-settings` added (5 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `approval-rules-save-apply-default-don-t` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `queue-stall-detector-vps-spots-queued` added (10 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `load-spike-alarm-vps-detects-cpu-load` added (10 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `server-safe-mode-one-emergency-button` added (11 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `clash-fix-console-app-tabs-2` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `pipeline-test-5-four-docs-edits-planted` added (5 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fable-check-can-plugins-marked-removal` added (2 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fable-fix-land-refresh-build-fix` added (11 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `drop-failed-part-remove-feature-whose` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `always-show-build-s-parts-even-while` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `watchdog-catches-lander-prs-stuck-ci` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `vps-writes-every-status-change-to-build` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `lander-marks-each-part-merged-when-pr` added (11 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `lander-updates-every-part-s-status-store` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `find-fix-why-ci-stalls-lander-one-part` added (2 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `tabs-console-app-more-than-one-console` added (6 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `run-more-than-one-build-time-when-they` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `clashes-never-block-pull-main-fix` added (0 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fast-stale-check-page-load-build-store` added (8 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `project-manager-plugin-list-create` added (19 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `landing-gate-only-one-build-may-start` added (0 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `project-manager-plugin-lean-create` added (5 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `project-manager-plugin-lean-fable-create` added (5 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `one-store-plans-builds-one-table-build` added (2 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `one-store-plans-builds-one-table-build-2` added (5 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `start-build-hand-dispatcher-off-right` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `autonomous-fixer-watch-page-live-console` added (6 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `plugin-removal-part-1-safe-plugins-no` added (6 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fix-main-ci-red-plugin-lifecycle-stale` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fix-lander-fallback-ci-plugin-lifecycle` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `emergency-finish-ripping-out-7-mb-status` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fix-fixer-watch-ci-plugin-lifecycle` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fix-7-mb-redo-ci-plugin-lifecycle-plugin` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `step-rule-run-plugin-lifecycle-check` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `autofixer-merges-own-fixes-no-lander` added (2 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fix-untrack-store-json-ci-check-builds` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fix-autofixer-self-merge-ci-plugin` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fix-store-json-off-main-ci-check-data` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `land-plugin-removal-part-1-now-steps-2-6` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `autofixer-runs-outside-the-build-slots` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `host-services-restart-new-code-after` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `ui-api-parity-newer-plugins` added (18 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `expected-state-watchdog-vps-only-what` added (6 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `pipeline-autofixer-keeps-brett-updated` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `expected-state-watchdog-vps-only-what-2` added (27 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fix-passing-account-health-check-clears` added (9 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `autofix-canary-20261130-072537` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `lander-no-ci-rerun-real-failures` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `autofix-canary-20261130-115556` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `one-build-id-made-on-the-vps` added (17 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `lander-ci-fail-fix-goes-out-own-pr` added (17 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `whole-console-drivable-by-voice` added (21 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `autofix-canary-drill-20261130-171330` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `watchdog-switches-accounts-when-credits` added (18 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fix-ci-pr-1052-own-branch-claude` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fix-builds-open-their-draft-pr-their-own` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `re-bake-console-framework-copy-console` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fix-ci-pr-1052-own-branch-lander-test` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `console-clear-stale-approval-dialog-flag` added (2 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `build-orchestrator-collapsible` added (4 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `console-shows-approval-box-after` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `share-search-library-grid-toolbar-word` added (19 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `close-side-doors-stopped-builds-go-to` added (2 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `watchdog-fix-systemd-claude-loop-service` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `watchdog-fix-unknown-started-claude-p` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `pipeline-control-room-live-visual-map` added (28 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `pipeline-tighten-up-all-in-one-build` added (39 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `watchdog-fix-unknown-started-axf` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `watchdog-fix-unknown-started-axf-2` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `watchdog-fix-unknown-started-axf-3` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `watchdog-fix-unknown-started-axf-4` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `watchdog-fix-unknown-started-axf-5` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `watchdog-fix-unknown-started-axf-6` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `watchdog-fix-systemd-claude-loop-2` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `watchdog-fix-unknown-started-claude-p-2` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fix-sessions-push-to-their-pr-s-own` added (7 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `axhub-pass-pick-length-in-hours-1-to-24` added (8 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `watchdog-fix-unknown-started-axf-7` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `watchdog-fix-unknown-started-axf-8` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `watchdog-fix-unknown-started-axf-9` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `watchdog-fix-dispatcher-pipeline2-mjs` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `watchdog-fix-unknown-started-axf-10` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `watchdog-fix-dispatcher-orchestrator-mjs` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `watchdog-fix-dispatcher-pipeline2-mjs-2` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `fix-x-gallery-mockup-publish-workflow` added (2 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `watchdog-fix-dispatcher-pipeline2-mjs-3` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:02 UTC · `archive-build-detail-reach-rows-tagged` note (all) · orchestrator
 
 ## Token passes (log)
 

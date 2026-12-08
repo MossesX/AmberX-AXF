@@ -1,0 +1,82 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-fix-forward-4d88fdd53-1",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-12-08T09:12:23Z",
+ "build": {
+  "id": "fix-forward-4d88fdd53-1",
+  "title": "Fix forward: main is red",
+  "profile": "all",
+  "category": "",
+  "priority": "",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "# Fix forward: main is red\n\nFix-forward session 1 of 3, on Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/fix-forward-4d88fdd53-1 · branch `claude/fix-forward-4d88fdd53-1`, cut from main.\n\n## What is red\nCI on main failed: run 48017232498 (https://github.com/MossesX/AmberX-AXF/actions/runs/48017232498), commit 4d88fdd53d3f.\nFailing jobs: Build engine sweep (Node).\nRead the log: `gh run view 48017232498 --repo MossesX/AmberX-AXF --log-failed` (token: `node framework/cli/github-token.mjs token`).\n\n## The skipped PR\nNo CI skip is on record for this red main.\n\n## What to do\nFix forward, do not revert. Find what broke CI on main, reproduce the failing check locally, and fix the code so the same check passes. Do not revert the skipped PR or any other merge, and do not disable, skip or delete the failing check.\n\n## Rules\n- Commit on this branch only and push it: `git push -u origin HEAD`. Never push to main. Never force-push. Never open, merge or close a PR.\n- The lander lands this branch as build `fix-forward-4d88fdd53-1`: it is the one build let through while main is held. Nothing else builds or lands until main is green, so stay on the failure: no refactors, no unrelated changes.\n- One session, no sub-agents. Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- If it cannot be fixed, push nothing and end the session; say why in your last message. The next attempt, or a hand, takes over.\n",
+  "verbatim": false,
+  "at": "",
+  "source": "",
+  "by": "",
+  "addenda": []
+ },
+ "brief": "",
+ "models": [
+  "Fable"
+ ],
+ "accounts": [
+  "hulu0241"
+ ],
+ "runs": [
+  {
+   "session": "axf-fix-forward-4d88fdd53-1--earl",
+   "account": "hulu0241",
+   "model": "Fable",
+   "startedAt": "2026-12-08T08:38:29.986Z",
+   "endedAt": "2026-12-08T08:43:14.802Z",
+   "exit": 0,
+   "costUsd": 0.9716
+  }
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "Fix forward: main is red",
+   "model": "Fable",
+   "estimate": "",
+   "estimateMin": 0,
+   "startedAt": "2026-12-08T08:38:29.986Z",
+   "doneAt": "2026-12-08T08:43:17.289Z",
+   "actualMin": 5,
+   "done": true
+  }
+ ],
+ "branch": "claude/fix-forward-4d88fdd53-1",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 1150,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/1150"
+ },
+ "landedCommit": "",
+ "commits": [],
+ "mergedAt": "2026-12-08T09:09:57.882Z",
+ "landedAt": "2026-12-08T09:09:57.882Z",
+ "files": [],
+ "areas": [],
+ "tests": [],
+ "uiReview": [],
+ "cost": {
+  "usd": 0.9716,
+  "estimated": false,
+  "tokens": {
+   "input": 24,
+   "output": 557,
+   "cacheRead": 332685,
+   "cacheWrite": 36670
+  }
+ },
+ "report": "",
+ "open": []
+}
