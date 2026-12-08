@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import * as C from './expected-state-core.mjs';
 import * as W from './watchdog-core.mjs';
 import * as S from './expected-state.mjs';
+import * as WD from './watchdog.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CLI = join(HERE, 'watchdog.mjs');
@@ -21,15 +22,20 @@ const AT = '2026-11-30T12:00:00.000Z';
 const OLD = '2026-11-30T11:00:00.000Z';
 const seeded = () => C.apply({}, { op: 'seed', seed: S.seedDoc(), why: 'first document', by: 'seed', source: 'seed' }, { at: OLD }).state;
 const kinds = (r) => r.actions.map((a) => `${a.kind} ${a.target}`);
+// Reality, not labels: a session is stopped only after its agent slot and its log were read. DEAD = read, and no life.
+const DEAD = { checked: true, slot: null, claude: false, lastSeenAt: '' };
+const dead = (sessions) => sessions.map((x) => ({ life: DEAD, ...x }));
+// pipeline.alerts 0 = every FYI at once (the batch has its own test)
+const claudeSettings = (dir, values = { 'pipeline.alerts': 0 }) => { const f = join(dir, 'claude-settings.json'); writeFileSync(f, JSON.stringify({ values })); return f; };
 
 // One build ID (Brett, Nov 30 2026; framework/spec/BUILD-ID.md): no hand-kept allowed list. A session may run when it
 // belongs to a build that has an id and is not complete; everything else that is axf-* or `claude -p` is stopped.
 test('only what belongs to an open build survives: sessions of finished, parked or unknown builds are stopped; no build is parked', () => {
   const r = W.decide(seeded(), {
     at: AT,
-    sessions: [{ name: 'axf-mine--gina', createdAt: OLD }, { name: 'axf-mine-s3--amy', createdAt: OLD }, { name: 'axf-waiting--amy', createdAt: OLD }, { name: 'axf-done-one--amy', createdAt: OLD }, { name: 'axf-refused--x', createdAt: OLD },
+    sessions: dead([{ name: 'axf-mine--gina', createdAt: OLD }, { name: 'axf-mine-s3--amy', createdAt: OLD }, { name: 'axf-waiting--amy', createdAt: OLD }, { name: 'axf-done-one--amy', createdAt: OLD }, { name: 'axf-refused--x', createdAt: OLD },
       { name: 'axf-shelved--x', createdAt: OLD }, { name: 'axf-never-a-build--z', createdAt: OLD }, { name: 'axf-lander-fix-pr912-2--lenny', createdAt: OLD }, { name: 'axf-lander-fix-pr5-1--lenny', createdAt: OLD },
-      { name: 'axf-recorded--q', createdAt: OLD }, { name: 'axf-short--b', createdAt: OLD }, { name: 'main', createdAt: OLD }],
+      { name: 'axf-recorded--q', createdAt: OLD }, { name: 'axf-short--b', createdAt: OLD }, { name: 'main', createdAt: OLD }]),
     processes: [],
     builds: [{ id: 'mine', status: 'running' }, { id: 'waiting', status: 'pending' }, { id: 'done-one', status: 'landed' }, { id: 'refused', status: 'rejected' }, { id: 'shelved', status: 'archived' },
       { id: 'p2', status: 'running-ci', flow: 'pipeline-2', pr: '#912' }, { id: 'old-landed', status: 'complete', pr: '5' }, { id: 'other', status: 'building', sessions: ['axf-recorded--q'] },
@@ -57,7 +63,7 @@ test('ownerOf: the id, the alias, a step session, a session the record names, th
 test('what a pass saw running, each with its verdict (the console page reads it from the last pass)', () => {
   const observed = {
     at: AT,
-    sessions: [{ name: 'axf-mine--gina', createdAt: OLD }, { name: 'axf-old-build--amy', createdAt: OLD, launcher: 'lander' }, { name: 'axf-new--x', createdAt: AT }, { name: 'axf-pipeline-autofixer-1', createdAt: OLD }, { name: 'main', createdAt: OLD }],
+    sessions: dead([{ name: 'axf-mine--gina', createdAt: OLD }, { name: 'axf-old-build--amy', createdAt: OLD, launcher: 'lander' }, { name: 'axf-new--x', createdAt: AT }, { name: 'axf-pipeline-autofixer-1', createdAt: OLD }, { name: 'main', createdAt: OLD }]),
     processes: [{ pid: 42, session: 'axf-mine--gina' }, { pid: 43, session: '', container: true }],
     builds: [{ id: 'mine', status: 'running' }, { id: 'old-build', status: 'landed' }, { id: 'done-one', status: 'landed' }],
     storeCount: 1086,
@@ -86,7 +92,7 @@ test('the Pipeline Autofixer is never touched: a hard guard in the code, with no
 test('grace for a session that just started (the launcher is a moment ahead of the record); stopped on the next pass if still no open build owns it', () => {
   const r = W.decide(seeded(), { at: AT, sessions: [{ name: 'axf-new--x', createdAt: '2026-11-30T11:59:30.000Z' }], processes: [], builds: [], storeCount: 1086 });
   assert.deepEqual(kinds(r), ['grace session axf-new--x']);
-  const later = W.decide(seeded(), { at: '2026-11-30T12:05:00.000Z', sessions: [{ name: 'axf-new--x', createdAt: '2026-11-30T11:59:30.000Z' }], processes: [], builds: [], storeCount: 1086 });
+  const later = W.decide(seeded(), { at: '2026-11-30T12:05:00.000Z', sessions: dead([{ name: 'axf-new--x', createdAt: '2026-11-30T11:59:30.000Z' }]), processes: [], builds: [], storeCount: 1086 });
   assert.deepEqual(kinds(later), ['kill-session session axf-new--x']);
   const owned = W.decide(seeded(), { at: AT, sessions: [{ name: 'axf-new--x', createdAt: '2026-11-30T11:59:30.000Z' }], processes: [], builds: [{ id: 'new', status: 'pending' }], storeCount: 1086 });
   assert.deepEqual(kinds(owned), []);
@@ -197,12 +203,12 @@ test('the FYI: one alert per pass, its words, dry run said so', () => {
 
 function scratch({ dryRun }) {
   const dir = mkdtempSync(join(tmpdir(), 'axf-es-wd-'));
-  const env = { ...process.env, AXF_EXPECTED_STATE_DIR: dir, AXF_EXPECTED_STATE_NOW: AT, AXF_EXPECTED_STATE_OBSERVED: join(dir, 'observed.json'), AXF_EXPECTED_STATE_ACT_LOG: join(dir, 'acts.jsonl'), AXF_EXPECTED_STATE_BUILDS: join(dir, 'store.json'), AXF_WATCHDOG_NOTIFY_LOG: join(dir, 'fyi.jsonl'), AXF_WATCHDOG_HANDOFF_LOG: join(dir, 'handoff.jsonl'), AXF_SESSION: 'test' };
+  const env = { ...process.env, AXF_EXPECTED_STATE_DIR: dir, AXF_EXPECTED_STATE_NOW: AT, AXF_EXPECTED_STATE_OBSERVED: join(dir, 'observed.json'), AXF_EXPECTED_STATE_ACT_LOG: join(dir, 'acts.jsonl'), AXF_EXPECTED_STATE_BUILDS: join(dir, 'store.json'), AXF_WATCHDOG_NOTIFY_LOG: join(dir, 'fyi.jsonl'), AXF_WATCHDOG_HANDOFF_LOG: join(dir, 'handoff.jsonl'), AXF_WATCHDOG_SLOTS_LOG: join(dir, 'slots.jsonl'), AXF_CLAUDE_SETTINGS_FILE: claudeSettings(dir), AXF_SESSION: 'test' };
   writeFileSync(join(dir, 'state.json'), JSON.stringify(seeded()));
   writeFileSync(join(dir, 'watchdog-settings.json'), JSON.stringify({ dryRun }));
   const builds = [{ id: 'mine', status: 'running' }, { id: 'stale', status: 'landed', notes: [] }, { id: 'p2', status: 'running-ci', flow: 'pipeline-2', attempt: 1, statusLog: [] }, { id: 'parked-before', status: 'archived', archivedFrom: 'landing', notes: [] }];
   writeFileSync(env.AXF_EXPECTED_STATE_BUILDS, JSON.stringify({ builds }));
-  writeFileSync(env.AXF_EXPECTED_STATE_OBSERVED, JSON.stringify({ sessions: [{ name: 'axf-mine--a', createdAt: OLD }, { name: 'axf-stale--b', createdAt: OLD }, { name: 'axf-pipeline-autofixer-run--c', createdAt: OLD }], processes: [{ pid: 999999, args: 'claude -p z', session: '', startedAt: OLD }], builds, storeCount: 1086 }));
+  writeFileSync(env.AXF_EXPECTED_STATE_OBSERVED, JSON.stringify({ sessions: dead([{ name: 'axf-mine--a', createdAt: OLD }, { name: 'axf-stale--b', createdAt: OLD }, { name: 'axf-pipeline-autofixer-run--c', createdAt: OLD }]), processes: [{ pid: 999999, args: 'claude -p z', session: '', startedAt: OLD }], builds, storeCount: 1086 }));
   const run = (...a) => spawnSync(process.execPath, [CLI, ...a], { env, encoding: 'utf8' });
   const lines = (f) => (existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
   return { dir, env, run, lines };
@@ -210,13 +216,13 @@ function scratch({ dryRun }) {
 
 test('every alert the watchdog sends has flat meta (the console refuses anything else with 422)', async () => {
   const RC = await import('./cause-core.mjs');
-  const run = { at: AT, trigger: 'timer', dryRun: true, actions: [{ kind: 'park-build', target: 'build x', build: 'x', from: 'landing', why: 'w', cause: { key: 'lander', kind: 'lander' }, block: 'b1', handoff: 'blocked (b1), handed to Fable fix build watchdog-fix-1' }, { kind: 'store-jump', target: 'store s', why: '+150' }] };
+  const run = { at: AT, trigger: 'timer', dryRun: true, actions: [{ kind: 'park-build', target: 'build x', build: 'x', from: 'landing', why: 'w', cause: { key: 'lander', kind: 'lander' }, block: 'b1', handoff: 'blocked launcher started it again (2×); repeat offender: filed fix build watchdog-fix-1 in Pending' }, { kind: 'store-jump', target: 'store s', why: '+150' }] };
   const block = { id: 'lander-1', launcher: { key: 'lander', kind: 'lander' }, thing: 'build:x', count: 2, fix: { build: 'watchdog-fix-1', at: AT }, firstAt: AT, lastAt: AT };
   for (const a of [W.alertOf(run), RC.escalationOf(block, { at: AT })]) {
     for (const [k, v] of Object.entries(a.meta)) assert.ok(['string', 'number', 'boolean'].includes(typeof v), `${a.key} meta.${k} is flat`);
     assert.match(a.link, /^(view:|settings:|https?:\/\/)/, 'the console takes view:, settings: or http(s) links only');
   }
-  assert.match(W.alertOf(run).title, /blocked 1 launcher, opened 1 fix session/);
+  assert.match(W.alertOf(run).title, /blocked 1 launcher, filed 1 fix build in Pending/);
 });
 
 test('a real pass in dry run: decides, logs, sends the FYI, stops nothing', () => {
@@ -320,7 +326,7 @@ test('expected infrastructure: present or unchecked is quiet; missing is flagged
 });
 
 test('expected infrastructure: a session named like the keepalive is never killed, even inside the judged prefix list', () => {
-  const r = W.decide(seeded(), { at: AT, sessions: [{ name: 'keepalive', createdAt: '2026-11-01T00:00:00.000Z' }, { name: 'axf-ghost--x', createdAt: '2026-11-01T00:00:00.000Z' }], processes: [{ pid: 5, args: 'claude -p x', session: 'keepalive', startedAt: '2026-11-01T00:00:00.000Z' }], builds: [], storeCount: 1086 });
+  const r = W.decide(seeded(), { at: AT, sessions: dead([{ name: 'keepalive', createdAt: '2026-11-01T00:00:00.000Z' }, { name: 'axf-ghost--x', createdAt: '2026-11-01T00:00:00.000Z' }]), processes: [{ pid: 5, args: 'claude -p x', session: 'keepalive', startedAt: '2026-11-01T00:00:00.000Z' }], builds: [], storeCount: 1086 });
   assert.deepEqual(r.actions.map((a) => [a.kind, a.target]), [['kill-session', 'session axf-ghost--x']]);
 });
 
@@ -364,7 +370,215 @@ test('the overnight check-in is expected: its session belongs to no build and is
   for (const n of ['axf-claude-loop-fix--joey', 'axf-claude-loopx--joey', 'axf-claude--joey', 'claude-loop']) assert.ok(!W.isExpectedSession(n), n);
   const old = '2026-11-30T09:00:00.000Z';
   const r = W.decide(seeded(), { at: AT, storeCount: 1086, builds: [],
-    sessions: [{ name: 'axf-claude-loop--joey', createdAt: old }, { name: 'axf-claude-loop-fix--joey', createdAt: old }],
+    sessions: dead([{ name: 'axf-claude-loop--joey', createdAt: old }, { name: 'axf-claude-loop-fix--joey', createdAt: old }]),
     processes: [{ pid: 11, args: 'claude -p --model claude-opus-5-5', session: 'axf-claude-loop--joey', startedAt: old }, { pid: 12, args: 'claude -p x', session: 'axf-claude-loop-fix--joey', startedAt: old }] });
   assert.deepEqual(r.actions.map((a) => [a.kind, a.target]), [['kill-session', 'session axf-claude-loop-fix--joey']], 'only the look-alike is judged; the check-in and its claude process are left alone');
+});
+
+// ---------------------------------------------------------------- the Tighten Up Watchdog review (Brett, Dec 7 2026)
+
+test('reality, not labels: a session of no open build is stopped only when its slot and its log show no life', () => {
+  const fresh = '2026-11-30T11:58:00.000Z'; // 2 minutes before AT
+  const stale = '2026-11-30T11:00:00.000Z';
+  const s = (name, life) => ({ name, createdAt: OLD, ...(life ? { life } : {}) });
+  const r = W.decide(seeded(), { at: AT, storeCount: 1086, builds: [{ id: 'done-one', status: 'landed' }],
+    sessions: [
+      s('axf-working--a', { checked: true, slot: { id: 'hl-1', state: 'running' }, claude: true, lastSeenAt: stale }),   // holds a slot, claude in it
+      s('axf-writing--b', { checked: true, slot: null, claude: false, lastSeenAt: fresh }),                             // no slot, but its log moves
+      s('axf-done-one--c', { checked: true, slot: { id: 'hl-2', state: 'running' }, claude: false, lastSeenAt: stale }), // books a slot, nothing in it, quiet
+      s('axf-finished--d', { checked: true, slot: { id: 'hl-3', state: 'finished' }, claude: true, lastSeenAt: stale }), // only waits to close
+      s('axf-nolog--e', DEAD),
+      s('axf-away--f', { checked: false, error: 'the slots store is rolling back' }),                                   // evidence could not be read
+      s('axf-unread--g'),                                                                                               // never read at all
+    ],
+    processes: [{ pid: 7, args: 'claude -p x', session: 'axf-working--a', startedAt: OLD }, { pid: 8, args: 'claude -p y', session: 'axf-away--f', startedAt: OLD }] });
+  assert.deepEqual(kinds(r), ['alive session axf-working--a', 'alive session axf-writing--b', 'kill-session session axf-done-one--c', 'kill-session session axf-finished--d', 'kill-session session axf-nolog--e', 'unchecked session axf-away--f', 'unchecked session axf-unread--g'],
+    'alive and unchecked sessions are left running, and so is the claude process inside them');
+  assert.match(r.actions[0].why, /no build has the ID "working".*but it is alive \(slot hl-1 is running, its log was last written 3600 s ago\): not stopped/);
+  assert.match(r.actions[1].why, /it holds no agent slot, its log was last written 120 s ago/);
+  assert.match(r.actions[2].why, /its build done-one is landed; no life \(slot hl-2 is running with no claude left in it/);
+  assert.match(r.actions[4].why, /no life \(it holds no agent slot, it has no log\)/);
+  assert.match(r.actions[5].why, /could not be read \(the slots store is rolling back\): not stopped/);
+  assert.equal(r.actions[0].unknown, true); assert.equal(r.actions[2].unknown, false);
+  assert.deepEqual(W.acting(r.actions).map((a) => a.session), ['axf-done-one--c', 'axf-finished--d', 'axf-nolog--e']);
+  // how long a quiet log still counts is the quietSec setting
+  const patient = W.decide(seeded(), { at: AT, storeCount: 1086, builds: [], sessions: [s('axf-slow--h', { checked: true, slot: null, claude: null, lastSeenAt: stale })], processes: [] }, { settings: { quietSec: 7200 } });
+  assert.deepEqual(kinds(patient), ['alive session axf-slow--h']);
+  // a live session nobody knows needs Brett: the alert is a warning (it goes at once), and it is not counted as a stop
+  const alert = W.alertOf({ at: AT, trigger: 'timer', dryRun: false, actions: r.actions });
+  assert.equal(alert.severity, 'warning'); assert.ok(W.needsBrett(alert));
+  assert.match(alert.title, /stopped 3 things.*2 sessions of no open build are alive and were not stopped \(axf-working--a, axf-writing--b\).*could not check 2 sessions for life/);
+  assert.equal(W.needsBrett(W.alertOf({ at: AT, dryRun: false, actions: [r.actions[4]] })), false, 'a dead session stopped is an FYI');
+  const seen = W.seenOf(seeded(), { sessions: [s('axf-working--a')], builds: [] }, r.actions);
+  assert.equal(seen.sessions[0].verdict, 'alive');
+});
+
+test('life is read from the agent slots and the session\'s own log, and nothing is concluded when the slots are away', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'axf-es-life-'));
+  const wt = join(dir, 'worktree'); const hdir = join(dir, 'headless');
+  for (const d of [wt, hdir]) mkdirSync(d);
+  writeFileSync(join(wt, 'build.log'), 'x'); writeFileSync(join(hdir, 'axf-b--x.meter.json'), '{}');
+  const env = { AXF_HEADLESS_DIR: hdir };
+  const sessions = () => [{ name: 'axf-a--x', path: '' }, { name: 'axf-b--x', path: '' }, { name: 'axf-c--x', path: wt }, { name: 'main' }];
+  const got = WD.withLife(sessions(), [{ pid: 5, session: 'axf-a--x' }], [{ id: 'hl-1', state: 'running', session: 'axf-a--x', cwd: wt }], { env });
+  assert.deepEqual(got[0].life.slot, { id: 'hl-1', state: 'running', exit: null }); assert.equal(got[0].life.claude, true);
+  assert.ok(Date.parse(got[0].life.lastSeenAt) > 0, 'the log in its slot\'s folder');
+  assert.equal(got[1].life.slot, null); assert.equal(got[1].life.claude, false); assert.ok(Date.parse(got[1].life.lastSeenAt) > 0, 'its meter');
+  assert.ok(Date.parse(got[2].life.lastSeenAt) > 0, 'the log in the folder its tmux session started in');
+  assert.equal(got[3].life, undefined, 'only axf-* sessions are judged');
+  assert.equal(WD.withLife(sessions(), [], [], { env })[0].life.claude, null, 'no claude -p seen anywhere: the process list says nothing');
+  const away = WD.withLife(sessions(), [], null, { env, error: 'store away' });
+  assert.deepEqual(away[0].life, { checked: false, error: 'store away' });
+  assert.equal(W.lifeOf(away[0].life, AT).checked, false);
+});
+
+test('what the watchdog follows: switch account from accounts.mode, retries from pipeline.retries, alerts from pipeline.alerts', () => {
+  assert.deepEqual(W.policyOf({}), { accountsMode: 'multi', switchAccount: true, retries: 3, alerts: { fyi: 'batched', batchMin: 30 } });
+  assert.deepEqual(W.policyOf({ 'accounts.mode': 'one', 'pipeline.retries': 5, 'pipeline.alerts': 10 }), { accountsMode: 'one', switchAccount: false, retries: 5, alerts: { fyi: 'batched', batchMin: 10 } });
+  assert.equal(W.policyOf({ 'accounts.mode': 'Multi' }).switchAccount, true);
+  assert.equal(W.policyOf({ 'accounts.mode': 'three' }).accountsMode, 'multi', 'anything else is the default');
+  for (const bad of [-1, 2.5, 'many', true, '', null]) assert.equal(W.policyOf({ 'pipeline.retries': bad }).retries, 3);
+  assert.equal(W.policyOf({ 'pipeline.retries': 0 }).retries, 0); assert.equal(W.policyOf({ 'pipeline.retries': 99 }).retries, 20);
+  assert.deepEqual(W.normAlerts('each'), { fyi: 'each', batchMin: 0 }); assert.deepEqual(W.normAlerts(0), { fyi: 'each', batchMin: 0 });
+  assert.deepEqual(W.normAlerts({ fyi: 'batched', batchMin: 5 }), { fyi: 'batched', batchMin: 5 });
+  for (const off of ['off', false, null, undefined]) assert.deepEqual(W.normAlerts(off), { fyi: 'batched', batchMin: 30 }, 'there is no off');
+  // none of them is set on the watchdog: each is refused with where it lives; alerts cannot be switched off
+  const d = W.normSettings({ switchAccount: true, notify: false });
+  assert.equal(d.switchAccount, undefined); assert.equal(d.notify, true);
+  assert.throws(() => W.changeSettings(d, { switchAccount: false }), /follows accounts\.mode/);
+  assert.throws(() => W.changeSettings(d, { retries: 9 }), /follows pipeline\.retries/);
+  assert.throws(() => W.changeSettings(d, { alerts: 'off' }), /follows pipeline\.alerts/);
+  assert.throws(() => W.changeSettings(d, { notify: 'off' }), /alerts have no off/);
+  assert.equal(W.changeSettings(d, { quietSec: 900 }).quietSec, 900);
+
+  const t = scratch({ dryRun: true });
+  const multi = JSON.parse(t.run('status', '--json').stdout);
+  assert.equal(multi.settings.switchAccount, true); assert.equal(multi.policy.accountsMode, 'multi'); assert.equal(multi.policy.retries, 3);
+  claudeSettings(t.dir, { 'accounts.mode': 'one', 'pipeline.retries': 1 });
+  const one = JSON.parse(t.run('status', '--json').stdout);
+  assert.equal(one.settings.switchAccount, false, 'one-account mode: nothing switches accounts');
+  assert.deepEqual(JSON.parse(t.run('policy', '--json').stdout).policy, { accountsMode: 'one', switchAccount: false, retries: 1, alerts: { fyi: 'batched', batchMin: 30 } });
+  assert.match(t.run('policy').stdout, /accounts: one account · switch account off · retries 1 · FYIs batched every 30 min/);
+  const refused = t.run('settings', '--switch-account', 'on', '--why', 'try to set it here');
+  assert.equal(refused.status, 2); assert.match(refused.stderr, /follows accounts\.mode/);
+  assert.equal(t.run('settings', '--notify', 'off', '--why', 'quiet please').status, 2);
+  assert.equal(JSON.parse(readFileSync(join(t.dir, 'watchdog-settings.json'), 'utf8')).switchAccount, undefined, 'never stored');
+});
+
+test('a real pass leaves a live unknown session running and tells Brett at once; the stale slots are cleared by the watchdog', () => {
+  const t = scratch({ dryRun: false });
+  claudeSettings(t.dir, {}); // the default: FYIs batched
+  const seen = JSON.parse(readFileSync(t.env.AXF_EXPECTED_STATE_OBSERVED, 'utf8'));
+  writeFileSync(t.env.AXF_EXPECTED_STATE_OBSERVED, JSON.stringify({ ...seen, processes: [], sessions: [...seen.sessions, { name: 'axf-who-knows--z', createdAt: OLD, life: { checked: true, slot: { id: 'hl-9', state: 'running' }, claude: true, lastSeenAt: AT } }] }));
+  const out = JSON.parse(t.run('run', '--json').stdout);
+  assert.deepEqual(t.lines(join(t.dir, 'acts.jsonl')), [{ kill: 'session', name: 'axf-stale--b' }], 'the live one is not stopped');
+  assert.ok(out.actions.some((a) => a.kind === 'alive' && a.session === 'axf-who-knows--z'));
+  const fyi = t.lines(join(t.dir, 'fyi.jsonl'));
+  assert.equal(fyi.length, 1, 'it needs Brett: sent at once, batch or no batch'); assert.equal(fyi[0].severity, 'warning');
+  assert.match(fyi[0].title, /1 session of no open build is alive and was not stopped \(axf-who-knows--z\)/);
+  assert.deepEqual(t.lines(join(t.dir, 'slots.jsonl')), [{ clear: 'stale-slots', by: 'watchdog', dry: false }], 'every pass ends by clearing stale slot holders, as the watchdog');
+  assert.deepEqual(t.lines(join(t.dir, 'handoff.jsonl')), [], 'no fix build for a first stop');
+  assert.deepEqual(out.policy, { accountsMode: 'multi', switchAccount: true, retries: 3, alerts: { fyi: 'batched', batchMin: 30 } });
+});
+
+test('FYIs are batched: held until the window has passed, then sent as one; what needs Brett takes them along', () => {
+  const t = scratch({ dryRun: false });
+  claudeSettings(t.dir, { 'pipeline.alerts': 30 });
+  const seen = JSON.parse(readFileSync(t.env.AXF_EXPECTED_STATE_OBSERVED, 'utf8'));
+  const see = (sessions) => writeFileSync(t.env.AXF_EXPECTED_STATE_OBSERVED, JSON.stringify({ ...seen, processes: [], sessions: dead(sessions) }));
+  const at = (iso) => ({ env: { ...t.env, AXF_EXPECTED_STATE_NOW: iso }, encoding: 'utf8' });
+  const run = (iso) => JSON.parse(spawnSync(process.execPath, [CLI, 'run', '--json'], at(iso)).stdout);
+  see([{ name: 'axf-stale--b', createdAt: OLD, launcher: 'cron:one' }]); // three launchers, three things: no repeat offender in this test
+  const first = run(AT);
+  assert.equal(first.fyi.sent, false); assert.equal(first.fyi.held, 1);
+  assert.deepEqual(t.lines(join(t.dir, 'fyi.jsonl')), [], 'a dead session stopped is an FYI: held');
+  see([{ name: 'axf-parked-before--c', createdAt: OLD, launcher: 'cron:two' }]);
+  assert.equal(run('2026-11-30T12:10:00.000Z').fyi.held, 2);
+  see([]);
+  const due = run('2026-11-30T12:31:00.000Z'); // nothing found on this pass: the batch still goes out when it is due
+  assert.equal(due.fyi.sent, true); assert.equal(due.fyi.batched, 2);
+  const sent = t.lines(join(t.dir, 'fyi.jsonl'));
+  assert.equal(sent.length, 1); assert.match(sent[0].title, /Watchdog: 2 FYIs since 2026-11-30 12:00 UTC/); assert.equal(sent[0].severity, 'info');
+  assert.match(sent[0].body, /axf-stale--b[\s\S]*axf-parked-before--c/);
+  for (const v of Object.values(sent[0].meta)) assert.ok(['string', 'number', 'boolean'].includes(typeof v), 'flat meta');
+  assert.equal(readFileSync(join(t.dir, 'watchdog-batch.jsonl'), 'utf8'), '');
+  // an FYI is held again, then something that needs Brett happens: both go, at once
+  see([{ name: 'axf-nobody--d', createdAt: OLD, launcher: 'cron:three' }]);
+  assert.equal(run('2026-11-30T12:40:00.000Z').fyi.held, 1);
+  writeFileSync(t.env.AXF_EXPECTED_STATE_OBSERVED, JSON.stringify({ ...seen, processes: [], sessions: [{ name: 'axf-alive--e', createdAt: OLD, life: { checked: true, slot: null, claude: null, lastSeenAt: '2026-11-30T12:40:30.000Z' } }] }));
+  const urgent = run('2026-11-30T12:41:00.000Z');
+  assert.equal(urgent.fyi.sent, true); assert.equal(urgent.fyi.batched, 1);
+  assert.deepEqual(t.lines(join(t.dir, 'fyi.jsonl')).map((a) => a.severity), ['info', 'warning', 'info']);
+  // pure: one FYI rides alone, not due before its window
+  assert.deepEqual(W.batchOf([{ at: AT, alert: { title: 'x' } }], '2026-11-30T12:29:00.000Z', { batchMin: 30 }), { due: false, alert: null });
+  assert.equal(W.batchOf([{ at: AT, alert: { title: 'x' } }], '2026-11-30T12:30:00.000Z', { batchMin: 30 }).alert.title, 'x');
+});
+
+test('a stop that fails is tried again pipeline.retries times, then the watchdog gives up and tells Brett once', () => {
+  const t = scratch({ dryRun: false });
+  claudeSettings(t.dir, { 'pipeline.retries': 1, 'pipeline.alerts': 30 });
+  const seen = JSON.parse(readFileSync(t.env.AXF_EXPECTED_STATE_OBSERVED, 'utf8'));
+  writeFileSync(t.env.AXF_EXPECTED_STATE_OBSERVED, JSON.stringify({ ...seen, processes: [], sessions: dead([{ name: 'axf-stale--b', createdAt: OLD }]) }));
+  const run = () => JSON.parse(spawnSync(process.execPath, [CLI, 'run', '--json'], { env: { ...t.env, AXF_EXPECTED_STATE_ACT_FAIL: '1' }, encoding: 'utf8' }).stdout);
+  const kills = () => t.lines(join(t.dir, 'acts.jsonl')).length;
+  const a1 = W.acting(run().actions)[0];
+  assert.equal(a1.ok, false); assert.equal(a1.tries, 1); assert.equal(a1.gaveUp, undefined); assert.equal(kills(), 1);
+  assert.equal(t.lines(join(t.dir, 'fyi.jsonl')).length, 1, 'a failed stop needs Brett: told at once');
+  const a2 = W.acting(run().actions)[0];
+  assert.equal(a2.tries, 2); assert.equal(a2.gaveUp, true); assert.equal(kills(), 2, 'the one retry');
+  const told = t.lines(join(t.dir, 'fyi.jsonl'));
+  assert.equal(told.length, 2); assert.match(told[1].title, /gave up stopping 1 thing/); assert.match(told[1].body, /GAVE UP after 2 tries/);
+  const a3 = W.acting(run().actions)[0];
+  assert.equal(a3.gaveUp, true); assert.match(a3.error, /not tried again: it failed 2 times \(pipeline\.retries 1\)/);
+  assert.equal(kills(), 2, 'not tried a third time'); assert.equal(t.lines(join(t.dir, 'fyi.jsonl')).length, 2, 'and not told again');
+  assert.deepEqual(JSON.parse(readFileSync(join(t.dir, 'watchdog-last.json'), 'utf8')).failures, { 'session axf-stale--b': 2 });
+  // it works again: the count is forgotten
+  assert.equal(W.acting(JSON.parse(t.run('run', '--json').stdout).actions)[0].gaveUp, true, 'still given up while nothing changed');
+  writeFileSync(join(t.dir, 'watchdog-last.json'), JSON.stringify({ ...JSON.parse(readFileSync(join(t.dir, 'watchdog-last.json'), 'utf8')), failures: { 'session axf-stale--b': 1 } }));
+  assert.equal(W.acting(JSON.parse(t.run('run', '--json').stdout).actions)[0].ok, true);
+  assert.deepEqual(JSON.parse(readFileSync(join(t.dir, 'watchdog-last.json'), 'utf8')).failures, {});
+  assert.deepEqual(W.tryOf({ x: 3 }, 'x', 3), { had: 3, may: true }); assert.equal(W.tryOf({ x: 4 }, 'x', 3).may, false);
+});
+
+test('stale slot holders: agent-slots clear-stale is the watchdog\'s alone, and live prints what really runs', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'axf-es-slots-'));
+  const SLOTS = join(HERE, '../../framework/cli/agent-slots.mjs');
+  const env = { ...process.env, AXF_SLOTS_DIR: dir, AXF_SLOTS_TMUX: 'off', AXF_SLOTS_HOST: 'test-host', AXF_BUILD_LIMIT: 'off', AXF_SLOTS_BUILD_CHECK: 'off' };
+  const slots = (...a) => spawnSync(process.execPath, [SLOTS, ...a], { env, encoding: 'utf8' });
+  const long = new Date(Date.now() - 3600e3).toISOString();
+  const entry = (id, o) => ({ id, name: id, kind: 'headless', priority: 'normal', host: 'test-host', session: '', cwd: '', enqueuedAt: long, startedAt: long, ...o });
+  const state = () => ({ $axf: 'agent-slots@1', seq: 9,
+    running: [entry('hl-live', { state: 'running', pid: process.pid, build: 'mine' }), entry('hl-ghost', { state: 'running', pid: 999999, build: 'gone-build', session: 'axf-gone-build--a' }),
+      entry('hl-done', { state: 'finished', pid: 999998, finishedAt: long }), entry('hl-elsewhere', { state: 'running', pid: 999997, host: 'another-host' }),
+      entry('hl-young', { state: 'starting', pid: 999996, startedAt: new Date().toISOString() })],
+    queue: [entry('hl-waiter', { state: 'waiting', pid: 999995, seq: 1 })],
+    heavy: [{ id: 'hv-dead', label: 'vite build', pid: 999994, host: 'test-host', startedAt: long }, { id: 'hv-live', label: 'tests', pid: process.pid, host: 'test-host', startedAt: long }],
+    done: [], guard: { trips: [] }, swap: { since: null, mb: 0 }, updatedAt: '' });
+  const write = () => writeFileSync(join(dir, 'state.json'), JSON.stringify(state()));
+  const read = () => JSON.parse(readFileSync(join(dir, 'state.json'), 'utf8'));
+  write();
+  // one doer: nobody but the watchdog
+  for (const who of [[], ['--by', 'dispatcher'], ['--by', 'lander'], ['--by']]) {
+    const r = slots('clear-stale', ...who, '--json');
+    assert.equal(r.status, 3, `refused for ${who.join(' ') || 'nobody'}`); assert.match(r.stderr, /one doer clears stale slot holders, the watchdog/);
+  }
+  assert.equal(read().running.length, 5, 'a refused caller changed nothing');
+  // the live running count: three hold a slot here
+  assert.equal(slots('live').stdout.trim(), '4');
+  // a dry run lists, changes nothing
+  const dry = JSON.parse(slots('clear-stale', '--by', 'watchdog', '--dry-run', '--json').stdout);
+  assert.deepEqual(dry.cleared.map((c) => c.id), ['hl-ghost', 'hl-done', 'hl-waiter', 'hv-dead']); assert.equal(dry.dryRun, true);
+  assert.equal(read().running.length, 5);
+  const r = slots('clear-stale', '--by', 'watchdog', '--json');
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.deepEqual(out.cleared.map((c) => [c.id, c.kind, c.why]), [['hl-ghost', 'slot', 'process gone'], ['hl-done', 'slot', 'finished and its session is closed'], ['hl-waiter', 'queue', 'its waiter is gone'], ['hv-dead', 'heavy', 'its process is gone (vite build)']]);
+  assert.equal(out.by, 'watchdog'); assert.equal(out.live, 3);
+  const after = read();
+  assert.deepEqual(after.running.map((x) => x.id), ['hl-live', 'hl-elsewhere', 'hl-young'], 'live, another host\'s and just-started entries stay');
+  assert.deepEqual(after.heavy.map((x) => x.id), ['hv-live']); assert.deepEqual(after.queue, []);
+  assert.deepEqual(after.done.map((x) => [x.id, x.state, x.clearedBy]), [['hl-ghost', 'cleared', 'watchdog'], ['hl-done', 'closed', 'watchdog']]);
+  const live = JSON.parse(slots('live', '--json').stdout);
+  assert.equal(live.live, 3); assert.equal(live.source, 'slots'); assert.equal(live.booked, 3);
+  assert.equal(W.SLOTS_BY, 'watchdog');
 });
