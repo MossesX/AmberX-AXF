@@ -853,22 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-08 13:46 UTC · `expenses-port` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `hotfix-build-manager` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `urgent-land-lazy-loader` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `requests-ledger` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `bugs-board` added (7 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `follow-amber-switch` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `crew-profiles` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `urgent-land-gizmo-chat` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `console-wake-finish` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `profile-lists-home-card` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `gizmo-voice` added (3 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `gizmo-terminal` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `merge-queue` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `profile-filter-tables` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `fable-no-approval` added (3 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `fable-review-nov3` added (7 steps) (all) · foreign-write
 - 2026-12-08 13:46 UTC · `app-voice-commands` added (6 steps) (all) · foreign-write
 - 2026-12-08 13:46 UTC · `apps-control-surface` added (5 steps) (all) · foreign-write
 - 2026-12-08 13:46 UTC · `tab-group-assets` added (6 steps) (all) · foreign-write
@@ -1253,6 +1237,22 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-08 17:59 UTC · `fix-archive-build-detail-reach-rows-3` → archived, note (all) · console
 - 2026-12-08 18:11 UTC · `fix-archive-build-detail-reach-rows-4` added (1 steps) (all) · lander
 - 2026-12-08 18:12 UTC · `fix-archive-build-detail-reach-rows-4` note (all) · orchestrator
+- 2026-12-08 18:15 UTC · `fix-archive-build-detail-reach-rows-4` → archived, note (all) · headless
+- 2026-12-08 18:15 UTC · `fix-archive-build-detail-reach-rows-4` → failed, note (all) · lander
+- 2026-12-08 18:17 UTC · `fix-archive-build-detail-reach-rows-4` → archived, note (all) · headless
+- 2026-12-08 18:41 UTC · `fix-archive-build-detail-reach-rows-5` added (1 steps) (all) · lander
+- 2026-12-08 18:41 UTC · `fix-archive-build-detail-reach-rows-5` note (all) · orchestrator
+- 2026-12-08 18:42 UTC · `fix-archive-build-detail-reach-rows-5` → archived, note (all) · headless
+- 2026-12-08 18:45 UTC · `handoff-session-threads` → merging-pr, note (all) · lander
+- 2026-12-08 18:45 UTC · `handoff-session-threads` PR 1157 (all) · lander
+- 2026-12-08 18:45 UTC · `handoff-session-threads` → pr-pulling-main (all) · lander
+- 2026-12-08 18:45 UTC · `handoff-session-threads` note (all) · orchestrator
+- 2026-12-08 18:45 UTC · `handoff-session-threads` → running-ci (all) · lander
+- 2026-12-08 19:15 UTC · `fix-archive-build-detail-reach-rows-6` added (1 steps) (all) · lander
+- 2026-12-08 19:16 UTC · `fix-archive-build-detail-reach-rows-6` note (all) · orchestrator
+- 2026-12-08 19:17 UTC · `handoff-session-threads` note (all) · lander
+- 2026-12-08 19:17 UTC · `fix-archive-build-detail-reach-rows-6` → archived, note (all) · headless
+- 2026-12-08 19:38 UTC · `archive-build-detail-reach-rows-tagged` → landed, note (all) · lander
 
 ## Token passes (log)
 
