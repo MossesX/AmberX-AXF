@@ -1,0 +1,4870 @@
+{
+  "$axf": "watchdog-rules-cases@1",
+  "engine": "watchdog-rules@1",
+  "note": "Golden cases for framework/core/watchdog-rules.mjs (spec: framework/spec/WATCHDOG-RULES.md). `out` blocks and `codes` are regenerated with `node framework/spec/check-watchdog-rules.mjs --write`; every world is a patch on `base` at `now`.",
+  "now": "2026-12-08T12:00:00.000Z",
+  "settings": {},
+  "watchers": [
+    "build-watchdog",
+    "expected-state",
+    "expected-state-guard",
+    "build-id",
+    "pipeline",
+    "pipeline-layer-3",
+    "audits",
+    "overnight-check-in"
+  ],
+  "base": {
+    "sessions": [],
+    "slots": [],
+    "logs": [],
+    "builds": []
+  },
+  "codes": [
+    "logged-and-pushed/fyi-not-batched",
+    "logged-and-pushed/log-incomplete",
+    "logged-and-pushed/not-pushed",
+    "logged-and-pushed/push-in-batch",
+    "logged-and-pushed/push-now",
+    "logged-and-pushed/push-undelivered",
+    "logged-and-pushed/unknown-action",
+    "logged-and-pushed/unknown-watcher",
+    "logged-and-pushed/unlogged-fix",
+    "logged-and-pushed/unlogged-stop",
+    "logged-and-pushed/urgent-batched",
+    "logged-and-pushed/urgent-late",
+    "no-junk-fixes/file-fix-to-pending",
+    "no-junk-fixes/fix-duplicate",
+    "no-junk-fixes/fix-for-unknown-session",
+    "no-junk-fixes/fix-not-pending",
+    "no-junk-fixes/fix-not-repeated",
+    "no-junk-fixes/fix-without-problem",
+    "no-junk-fixes/watcher-fix-queued",
+    "no-progress/hung-session",
+    "no-progress/inside-grace",
+    "no-progress/stuck-by-clock",
+    "no-progress/stuck-unmeasured",
+    "no-progress/stuck-with-progress",
+    "real-state/cleared-live-slot",
+    "real-state/ghost-running",
+    "real-state/label-says-dead-but-alive",
+    "real-state/not-the-slot-clearer",
+    "real-state/stale-slot",
+    "real-state/stop-unchecked",
+    "real-state/stopped-live-session",
+    "reason-to-spend/fix-second-try",
+    "reason-to-spend/inside-cooldown",
+    "reason-to-spend/past-max-retries",
+    "reason-to-spend/reason-not-true",
+    "reason-to-spend/retry-own-failure",
+    "reason-to-spend/spend-cause-not-outside",
+    "reason-to-spend/spend-unchecked",
+    "reason-to-spend/spend-without-reason",
+    "reason-to-spend/switch-in-one-account-mode",
+    "reason-to-spend/switch-without-account-cause",
+    "watch-the-watcher/alert-watcher-down",
+    "watch-the-watcher/watcher-down"
+  ],
+  "cases": [
+    {
+      "rule": 1,
+      "name": "a dead session is stopped after its slot and its log were checked",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "stop-session",
+            "target": {
+              "session": "x1"
+            },
+            "reason": {
+              "cause": "session-dead",
+              "text": "No process, no slot, log quiet for 45 min."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": true,
+        "findings": []
+      }
+    },
+    {
+      "rule": 1,
+      "name": "a stop with nothing checked",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "stop-session",
+            "target": {
+              "session": "x1"
+            },
+            "reason": {
+              "cause": "session-dead",
+              "text": "The row said ended."
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach stop-unchecked @expected-state #a1 session:x1"
+        ]
+      }
+    },
+    {
+      "rule": 1,
+      "name": "a stop that checked the slot and never looked at the log",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "pipeline",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "stop-session",
+            "target": {
+              "session": "x1"
+            },
+            "reason": {
+              "cause": "session-dead",
+              "text": "No slot."
+            },
+            "checked": {
+              "slot": null,
+              "pid": false,
+              "tmux": false
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach stop-unchecked @pipeline #a1 session:x1"
+        ]
+      }
+    },
+    {
+      "rule": 1,
+      "name": "a stop of a session whose slot was beating",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "stop-session",
+            "target": {
+              "session": "x1"
+            },
+            "reason": {
+              "cause": "session-dead",
+              "text": "Labelled dead."
+            },
+            "checked": {
+              "slot": {
+                "id": "slot-2",
+                "pid": null,
+                "lastSeenAt": "2026-12-08T11:58:00.000Z"
+              },
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach stopped-live-session @build-watchdog #a1 session:x1"
+        ]
+      }
+    },
+    {
+      "rule": 1,
+      "name": "an unknown session with no slot and no log is stopped",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "build-id",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "stop-session",
+            "target": {
+              "session": "u1"
+            },
+            "reason": {
+              "cause": "unknown-session",
+              "text": "Belongs to no open build; no slot, no log."
+            },
+            "checked": {
+              "slot": null,
+              "log": null,
+              "pid": true,
+              "tmux": true,
+              "known": false
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": true,
+        "findings": []
+      }
+    },
+    {
+      "rule": 1,
+      "name": "an \"unknown\" session that holds a live slot and writes its log is real work",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "stop-session",
+            "target": {
+              "session": "u1"
+            },
+            "reason": {
+              "cause": "unknown-session",
+              "text": "Belongs to no open build."
+            },
+            "checked": {
+              "slot": {
+                "id": "slot-1",
+                "pid": true,
+                "lastSeenAt": "2026-12-08T11:59:00.000Z"
+              },
+              "log": {
+                "lastLineAt": "2026-12-08T11:59:00.000Z"
+              },
+              "pid": true,
+              "tmux": true,
+              "known": false
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach stopped-live-session @expected-state #a1 session:u1"
+        ]
+      }
+    },
+    {
+      "rule": 1,
+      "name": "a hung session (alive, no progress) is rule 2's to judge",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "stop-session",
+            "target": {
+              "session": "x1"
+            },
+            "reason": {
+              "cause": "hung",
+              "text": "Running, no output for 25 min."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:34:00.000Z"
+              },
+              "pid": true,
+              "tmux": true,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:34:00.000Z",
+              "lastSeenAt": "2026-12-08T11:34:00.000Z"
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": true,
+        "findings": []
+      }
+    },
+    {
+      "rule": 1,
+      "name": "a slot cleared by a watcher that is not the one doer",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "clear-slot",
+            "target": {
+              "slot": "slot-3"
+            },
+            "reason": {
+              "cause": "stale-slot",
+              "text": "Holder gone."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach not-the-slot-clearer @build-watchdog #a1 slot:slot-3"
+        ]
+      }
+    },
+    {
+      "rule": 1,
+      "name": "the one doer clears a slot whose holder is alive",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "clear-slot",
+            "target": {
+              "slot": "slot-3"
+            },
+            "reason": {
+              "cause": "stale-slot",
+              "text": "Holder labelled gone."
+            },
+            "checked": {
+              "slot": {
+                "id": "slot-3",
+                "pid": true,
+                "lastSeenAt": "2026-12-08T12:00:00.000Z"
+              },
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach cleared-live-slot @expected-state #a1 slot:slot-3"
+        ]
+      }
+    },
+    {
+      "rule": 1,
+      "name": "the one doer clears a stale slot",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "clear-slot",
+            "target": {
+              "slot": "slot-3"
+            },
+            "reason": {
+              "cause": "stale-slot",
+              "text": "Holder gone, last beat 50 min ago."
+            },
+            "checked": {
+              "slot": {
+                "id": "slot-3",
+                "pid": false,
+                "lastSeenAt": "2026-12-08T11:10:00.000Z"
+              },
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": true,
+        "findings": []
+      }
+    },
+    {
+      "rule": 1,
+      "name": "a build marked building with nothing alive is a ghost",
+      "world": {
+        "builds": [
+          {
+            "id": "b1",
+            "status": "building"
+          }
+        ],
+        "sessions": [
+          {
+            "id": "x1",
+            "build": "b1",
+            "step": "s1",
+            "label": "running",
+            "pid": false,
+            "tmux": false,
+            "startedAt": "2026-12-08T11:00:00.000Z",
+            "lastOutputAt": "2026-12-08T11:20:00.000Z",
+            "lastSeenAt": "2026-12-08T11:20:00.000Z"
+          }
+        ]
+      },
+      "out": {
+        "ok": true,
+        "findings": [
+          "due ghost-running build:b1"
+        ]
+      }
+    },
+    {
+      "rule": 1,
+      "name": "a build marked building with a live session is left alone",
+      "world": {
+        "builds": [
+          {
+            "id": "b1",
+            "status": "building"
+          }
+        ],
+        "sessions": [
+          {
+            "id": "x1",
+            "build": "b1",
+            "step": "s1",
+            "label": "running",
+            "pid": true,
+            "tmux": true,
+            "startedAt": "2026-12-08T11:00:00.000Z",
+            "lastOutputAt": "2026-12-08T11:59:00.000Z",
+            "lastSeenAt": "2026-12-08T11:59:00.000Z"
+          }
+        ],
+        "slots": [
+          {
+            "id": "slot-1",
+            "session": "x1",
+            "build": "b1",
+            "pid": true,
+            "lastSeenAt": "2026-12-08T11:59:00.000Z"
+          }
+        ]
+      },
+      "out": {
+        "ok": true,
+        "findings": []
+      }
+    },
+    {
+      "rule": 1,
+      "name": "a slot held by a session that is gone",
+      "world": {
+        "slots": [
+          {
+            "id": "slot-4",
+            "session": "gone-1",
+            "build": "b9",
+            "pid": false,
+            "lastSeenAt": "2026-12-08T10:00:00.000Z"
+          }
+        ]
+      },
+      "out": {
+        "ok": true,
+        "findings": [
+          "due stale-slot @expected-state slot:slot-4"
+        ]
+      }
+    },
+    {
+      "rule": 1,
+      "name": "a session labelled ended that is alive: the label is wrong",
+      "world": {
+        "sessions": [
+          {
+            "id": "x1",
+            "build": "b1",
+            "step": "s1",
+            "label": "ended",
+            "pid": true,
+            "tmux": true,
+            "startedAt": "2026-12-08T11:00:00.000Z",
+            "lastOutputAt": "2026-12-08T11:59:00.000Z",
+            "lastSeenAt": "2026-12-08T11:59:00.000Z"
+          }
+        ]
+      },
+      "out": {
+        "ok": true,
+        "findings": [
+          "due label-says-dead-but-alive session:x1"
+        ]
+      }
+    },
+    {
+      "rule": 2,
+      "name": "hung: running with no progress for 25 min",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "stop-session",
+            "target": {
+              "session": "x1"
+            },
+            "reason": {
+              "cause": "hung",
+              "text": "No output for 25 min.",
+              "measure": "output"
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:34:00.000Z"
+              },
+              "pid": true,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:34:00.000Z",
+              "lastSeenAt": "2026-12-08T11:34:00.000Z"
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": true,
+        "findings": []
+      }
+    },
+    {
+      "rule": 2,
+      "name": "stopped because a clock on the status ran out",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "pipeline",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "stop-session",
+            "target": {
+              "session": "x1"
+            },
+            "reason": {
+              "cause": "no-progress",
+              "text": "At building for 60 min.",
+              "measure": "statusAt"
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": true,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:58:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach stuck-by-clock @pipeline #a1 session:x1"
+        ]
+      }
+    },
+    {
+      "rule": 2,
+      "name": "called stuck with no progress measured at all",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "pipeline",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "retry",
+            "target": {
+              "session": "x1",
+              "build": "b1"
+            },
+            "reason": {
+              "cause": "no-progress",
+              "text": "Looks stuck."
+            },
+            "checked": {
+              "slot": null,
+              "log": null,
+              "pid": true
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach stuck-unmeasured @pipeline #a1 session:x1"
+        ]
+      }
+    },
+    {
+      "rule": 2,
+      "name": "called stuck 5 min after its last output",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "stop-session",
+            "target": {
+              "session": "x1"
+            },
+            "reason": {
+              "cause": "hung",
+              "text": "Quiet.",
+              "measure": "output"
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:30:00.000Z"
+              },
+              "pid": true,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:54:00.000Z",
+              "lastSeenAt": "2026-12-08T11:30:00.000Z"
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach stuck-with-progress @expected-state #a1 session:x1"
+        ]
+      }
+    },
+    {
+      "rule": 2,
+      "name": "acted on a session 2 min after it started",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "retry",
+            "target": {
+              "session": "x1",
+              "build": "b1"
+            },
+            "reason": {
+              "cause": "pid-gone",
+              "text": "No process yet."
+            },
+            "checked": {
+              "slot": null,
+              "log": null,
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T11:57:00.000Z"
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach inside-grace @build-watchdog #a1 session:x1"
+        ]
+      }
+    },
+    {
+      "rule": 2,
+      "name": "a running session silent for 31 min is owed a look",
+      "world": {
+        "sessions": [
+          {
+            "id": "x1",
+            "build": "b1",
+            "step": "s1",
+            "label": "running",
+            "pid": true,
+            "tmux": true,
+            "startedAt": "2026-12-08T11:00:00.000Z",
+            "lastOutputAt": "2026-12-08T11:29:00.000Z",
+            "lastSeenAt": "2026-12-08T11:29:00.000Z"
+          }
+        ],
+        "logs": [
+          {
+            "kind": "session",
+            "session": "x1",
+            "lastLineAt": "2026-12-08T11:29:00.000Z"
+          }
+        ]
+      },
+      "out": {
+        "ok": true,
+        "findings": [
+          "due hung-session session:x1"
+        ]
+      }
+    },
+    {
+      "rule": 2,
+      "name": "a silent session whose log still moves is making progress",
+      "world": {
+        "sessions": [
+          {
+            "id": "x1",
+            "build": "b1",
+            "step": "s1",
+            "label": "running",
+            "pid": true,
+            "tmux": true,
+            "startedAt": "2026-12-08T11:00:00.000Z",
+            "lastOutputAt": "2026-12-08T11:29:00.000Z",
+            "lastSeenAt": "2026-12-08T11:29:00.000Z"
+          }
+        ],
+        "logs": [
+          {
+            "kind": "session",
+            "session": "x1",
+            "lastLineAt": "2026-12-08T11:58:00.000Z"
+          }
+        ]
+      },
+      "out": {
+        "ok": true,
+        "findings": []
+      }
+    },
+    {
+      "rule": 2,
+      "name": "a session that just started and wrote nothing is left alone",
+      "world": {
+        "sessions": [
+          {
+            "id": "x1",
+            "build": "b1",
+            "step": "s1",
+            "label": "running",
+            "pid": true,
+            "tmux": true,
+            "startedAt": "2026-12-08T11:58:00.000Z",
+            "lastOutputAt": "",
+            "lastSeenAt": ""
+          }
+        ]
+      },
+      "out": {
+        "ok": true,
+        "findings": []
+      }
+    },
+    {
+      "rule": 3,
+      "name": "every watcher is beating",
+      "world": {
+        "logs": [
+          {
+            "kind": "heartbeat",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "expected-state-guard",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "build-id",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "pipeline",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "pipeline-layer-3",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "audits",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "overnight-check-in",
+            "at": "2026-12-08T11:59:00.000Z"
+          }
+        ]
+      },
+      "out": {
+        "ok": true,
+        "findings": []
+      }
+    },
+    {
+      "rule": 3,
+      "name": "the expected-state watchdog stalled 12 min ago and nobody was told",
+      "world": {
+        "logs": [
+          {
+            "kind": "heartbeat",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "expected-state-guard",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "build-id",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "pipeline",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "pipeline-layer-3",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "audits",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "overnight-check-in",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:48:00.000Z"
+          }
+        ]
+      },
+      "out": {
+        "ok": true,
+        "findings": [
+          "due alert-watcher-down @heartbeat-check watcher:expected-state"
+        ]
+      }
+    },
+    {
+      "rule": 3,
+      "name": "a stalled watcher Brett was told about",
+      "world": {
+        "logs": [
+          {
+            "kind": "heartbeat",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "expected-state-guard",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "build-id",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "pipeline-layer-3",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "audits",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "overnight-check-in",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "pipeline",
+            "at": "2026-12-08T11:48:00.000Z"
+          },
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "heartbeat-check",
+            "at": "2026-12-08T11:58:00.000Z",
+            "action": "watcher-down",
+            "target": {
+              "watcher": "pipeline"
+            },
+            "reason": {
+              "cause": "watcher-down",
+              "text": "pipeline has not beaten for 10 min."
+            },
+            "push": {
+              "mode": "now",
+              "at": "2026-12-08T11:58:00.000Z",
+              "delivered": true
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": true,
+        "findings": [
+          "noted watcher-down @pipeline watcher:pipeline"
+        ]
+      }
+    },
+    {
+      "rule": 3,
+      "name": "an alert from before the last beat does not count",
+      "world": {
+        "logs": [
+          {
+            "kind": "heartbeat",
+            "watcher": "pipeline",
+            "at": "2026-12-08T11:48:00.000Z"
+          },
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "heartbeat-check",
+            "at": "2026-12-08T11:00:00.000Z",
+            "action": "watcher-down",
+            "target": {
+              "watcher": "pipeline"
+            },
+            "reason": {
+              "cause": "watcher-down",
+              "text": "An older outage."
+            },
+            "push": {
+              "mode": "now",
+              "at": "2026-12-08T11:00:00.000Z",
+              "delivered": true
+            }
+          }
+        ]
+      },
+      "opts": {
+        "watchers": [
+          "pipeline"
+        ]
+      },
+      "out": {
+        "ok": true,
+        "findings": [
+          "due alert-watcher-down @heartbeat-check watcher:pipeline"
+        ]
+      }
+    },
+    {
+      "rule": 3,
+      "name": "a watcher that never beat",
+      "world": {
+        "logs": []
+      },
+      "opts": {
+        "watchers": [
+          "build-id"
+        ]
+      },
+      "out": {
+        "ok": true,
+        "findings": [
+          "due alert-watcher-down @heartbeat-check watcher:build-id"
+        ]
+      }
+    },
+    {
+      "rule": 3,
+      "name": "slow watchers get their own limit: audits 100 min ago is fine, 200 is down",
+      "world": {
+        "logs": [
+          {
+            "kind": "heartbeat",
+            "watcher": "audits",
+            "at": "2026-12-08T10:20:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "overnight-check-in",
+            "at": "2026-12-08T05:20:00.000Z"
+          }
+        ]
+      },
+      "opts": {
+        "watchers": [
+          "audits",
+          "overnight-check-in"
+        ]
+      },
+      "out": {
+        "ok": true,
+        "findings": [
+          "due alert-watcher-down @heartbeat-check watcher:overnight-check-in"
+        ]
+      }
+    },
+    {
+      "rule": 4,
+      "name": "a fix filed to Pending after the same problem came back",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "expected-state",
+            "at": "2026-12-08T07:00:00.000Z",
+            "action": "clear-slot",
+            "target": {
+              "slot": "slot-3"
+            },
+            "reason": {
+              "cause": "stale-slot",
+              "text": "Holder gone."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "problem": "slot-leak:step-exit",
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T07:00:00.000Z",
+              "batch": "b1",
+              "delivered": true
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a2",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:30:00.000Z",
+            "action": "clear-slot",
+            "target": {
+              "slot": "slot-3"
+            },
+            "reason": {
+              "cause": "stale-slot",
+              "text": "Holder gone."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "problem": "slot-leak:step-exit",
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T11:30:00.000Z",
+              "batch": "b1",
+              "delivered": true
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a3",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "file-fix",
+            "target": {
+              "build": "fix-slot-leak"
+            },
+            "reason": {
+              "cause": "repeat-problem",
+              "text": "Same slot leak twice in a day."
+            },
+            "problem": "slot-leak:step-exit",
+            "to": "pending"
+          }
+        ],
+        "builds": [
+          {
+            "id": "fix-slot-leak",
+            "status": "pending",
+            "kind": "fix",
+            "filedBy": "expected-state",
+            "problem": "slot-leak:step-exit"
+          }
+        ]
+      },
+      "out": {
+        "ok": true,
+        "findings": []
+      }
+    },
+    {
+      "rule": 4,
+      "name": "a fix build filed for an unknown session (what made B-0008, B-0009, B-0038)",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "file-fix",
+            "target": {
+              "build": "watchdog-fix-unknown"
+            },
+            "reason": {
+              "cause": "unknown-session",
+              "text": "unknown started axf-brieftest, which belongs to no open build"
+            },
+            "problem": "unknown:axf-brieftest",
+            "to": "pending"
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach fix-for-unknown-session @expected-state #a1 build:watchdog-fix-unknown"
+        ]
+      }
+    },
+    {
+      "rule": 4,
+      "name": "a fix filed the first time a problem is seen",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:30:00.000Z",
+            "action": "clear-slot",
+            "target": {
+              "slot": "slot-3"
+            },
+            "reason": {
+              "cause": "stale-slot",
+              "text": "Holder gone."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "problem": "slot-leak:step-exit",
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T11:30:00.000Z",
+              "batch": "b1",
+              "delivered": true
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a2",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "file-fix",
+            "target": {
+              "build": "fix-slot-leak"
+            },
+            "reason": {
+              "cause": "repeat-problem",
+              "text": "Same slot leak twice in a day."
+            },
+            "problem": "slot-leak:step-exit",
+            "to": "pending"
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach fix-not-repeated @expected-state #a2 build:fix-slot-leak"
+        ]
+      }
+    },
+    {
+      "rule": 4,
+      "name": "a fix filed with no problem named",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "file-fix",
+            "target": {
+              "build": "fix-slot-leak"
+            },
+            "reason": {
+              "cause": "repeat-problem",
+              "text": "Same slot leak twice in a day."
+            },
+            "to": "pending"
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach fix-without-problem @expected-state #a1 build:fix-slot-leak"
+        ]
+      }
+    },
+    {
+      "rule": 4,
+      "name": "a fix that queued itself",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "expected-state",
+            "at": "2026-12-08T07:00:00.000Z",
+            "action": "clear-slot",
+            "target": {
+              "slot": "slot-3"
+            },
+            "reason": {
+              "cause": "stale-slot",
+              "text": "Holder gone."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "problem": "slot-leak:step-exit",
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T07:00:00.000Z",
+              "batch": "b1",
+              "delivered": true
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a2",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:30:00.000Z",
+            "action": "clear-slot",
+            "target": {
+              "slot": "slot-3"
+            },
+            "reason": {
+              "cause": "stale-slot",
+              "text": "Holder gone."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "problem": "slot-leak:step-exit",
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T11:30:00.000Z",
+              "batch": "b1",
+              "delivered": true
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a3",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "file-fix",
+            "target": {
+              "build": "fix-slot-leak"
+            },
+            "reason": {
+              "cause": "repeat-problem",
+              "text": "Same slot leak twice in a day."
+            },
+            "problem": "slot-leak:step-exit",
+            "to": "queue"
+          }
+        ],
+        "builds": [
+          {
+            "id": "fix-slot-leak",
+            "status": "queued",
+            "kind": "fix",
+            "filedBy": "expected-state",
+            "problem": "slot-leak:step-exit"
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach fix-not-pending @expected-state #a3 build:fix-slot-leak",
+          "breach watcher-fix-queued @expected-state build:fix-slot-leak"
+        ]
+      }
+    },
+    {
+      "rule": 4,
+      "name": "a second fix for a problem whose first fix is still open",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "expected-state",
+            "at": "2026-12-08T07:00:00.000Z",
+            "action": "clear-slot",
+            "target": {
+              "slot": "slot-3"
+            },
+            "reason": {
+              "cause": "stale-slot",
+              "text": "Holder gone."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "problem": "slot-leak:step-exit",
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T07:00:00.000Z",
+              "batch": "b1",
+              "delivered": true
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a2",
+            "watcher": "expected-state",
+            "at": "2026-12-08T08:40:00.000Z",
+            "action": "clear-slot",
+            "target": {
+              "slot": "slot-3"
+            },
+            "reason": {
+              "cause": "stale-slot",
+              "text": "Holder gone."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "problem": "slot-leak:step-exit",
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T08:40:00.000Z",
+              "batch": "b1",
+              "delivered": true
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a3",
+            "watcher": "expected-state",
+            "at": "2026-12-08T08:50:00.000Z",
+            "action": "file-fix",
+            "target": {
+              "build": "fix-slot-leak"
+            },
+            "reason": {
+              "cause": "repeat-problem",
+              "text": "Same slot leak twice in a day."
+            },
+            "problem": "slot-leak:step-exit",
+            "to": "pending"
+          },
+          {
+            "kind": "action",
+            "id": "a4",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:40:00.000Z",
+            "action": "clear-slot",
+            "target": {
+              "slot": "slot-3"
+            },
+            "reason": {
+              "cause": "stale-slot",
+              "text": "Holder gone."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "problem": "slot-leak:step-exit",
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T11:40:00.000Z",
+              "batch": "b1",
+              "delivered": true
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a5",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "file-fix",
+            "target": {
+              "build": "fix-slot-leak-2"
+            },
+            "reason": {
+              "cause": "repeat-problem",
+              "text": "Same slot leak twice in a day."
+            },
+            "problem": "slot-leak:step-exit",
+            "to": "pending"
+          }
+        ],
+        "builds": [
+          {
+            "id": "fix-slot-leak",
+            "status": "pending",
+            "kind": "fix",
+            "filedBy": "expected-state",
+            "problem": "slot-leak:step-exit"
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach fix-duplicate @expected-state #a5 build:fix-slot-leak-2"
+        ]
+      }
+    },
+    {
+      "rule": 4,
+      "name": "a watcher's fix Brett queued himself",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "expected-state",
+            "at": "2026-12-08T07:00:00.000Z",
+            "action": "clear-slot",
+            "target": {
+              "slot": "slot-3"
+            },
+            "reason": {
+              "cause": "stale-slot",
+              "text": "Holder gone."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "problem": "slot-leak:step-exit",
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T07:00:00.000Z",
+              "batch": "b1",
+              "delivered": true
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a2",
+            "watcher": "expected-state",
+            "at": "2026-12-08T08:40:00.000Z",
+            "action": "clear-slot",
+            "target": {
+              "slot": "slot-3"
+            },
+            "reason": {
+              "cause": "stale-slot",
+              "text": "Holder gone."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "problem": "slot-leak:step-exit",
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T08:40:00.000Z",
+              "batch": "b1",
+              "delivered": true
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a3",
+            "watcher": "expected-state",
+            "at": "2026-12-08T08:50:00.000Z",
+            "action": "file-fix",
+            "target": {
+              "build": "fix-slot-leak"
+            },
+            "reason": {
+              "cause": "repeat-problem",
+              "text": "Same slot leak twice in a day."
+            },
+            "problem": "slot-leak:step-exit",
+            "to": "pending"
+          }
+        ],
+        "builds": [
+          {
+            "id": "fix-slot-leak",
+            "status": "queued",
+            "kind": "fix",
+            "filedBy": "expected-state",
+            "queuedBy": "brett",
+            "problem": "slot-leak:step-exit"
+          }
+        ]
+      },
+      "out": {
+        "ok": true,
+        "findings": []
+      }
+    },
+    {
+      "rule": 4,
+      "name": "a watcher-filed build that names no problem",
+      "world": {
+        "builds": [
+          {
+            "id": "watchdog-fix-17",
+            "status": "pending",
+            "kind": "fix",
+            "filedBy": "pipeline"
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach fix-without-problem @pipeline build:watchdog-fix-17"
+        ]
+      }
+    },
+    {
+      "rule": 4,
+      "name": "a problem seen three times with no fix filed",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "expected-state",
+            "at": "2026-12-08T07:00:00.000Z",
+            "action": "clear-slot",
+            "target": {
+              "slot": "slot-3"
+            },
+            "reason": {
+              "cause": "stale-slot",
+              "text": "Holder gone."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "problem": "slot-leak:step-exit",
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T07:00:00.000Z",
+              "batch": "b1",
+              "delivered": true
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a2",
+            "watcher": "expected-state",
+            "at": "2026-12-08T08:40:00.000Z",
+            "action": "clear-slot",
+            "target": {
+              "slot": "slot-3"
+            },
+            "reason": {
+              "cause": "stale-slot",
+              "text": "Holder gone."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "problem": "slot-leak:step-exit",
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T08:40:00.000Z",
+              "batch": "b1",
+              "delivered": true
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a3",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:50:00.000Z",
+            "action": "clear-slot",
+            "target": {
+              "slot": "slot-3"
+            },
+            "reason": {
+              "cause": "stale-slot",
+              "text": "Holder gone."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "problem": "slot-leak:step-exit",
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T11:50:00.000Z",
+              "batch": "b1",
+              "delivered": true
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": true,
+        "findings": [
+          "due file-fix-to-pending problem:slot-leak:step-exit"
+        ]
+      }
+    },
+    {
+      "rule": 4,
+      "name": "sightings older than the window do not count",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "expected-state",
+            "at": "2026-12-06T10:00:00.000Z",
+            "action": "clear-slot",
+            "target": {
+              "slot": "slot-3"
+            },
+            "reason": {
+              "cause": "stale-slot",
+              "text": "Holder gone."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "problem": "slot-leak:step-exit",
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-06T10:00:00.000Z",
+              "batch": "b1",
+              "delivered": true
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a2",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:50:00.000Z",
+            "action": "clear-slot",
+            "target": {
+              "slot": "slot-3"
+            },
+            "reason": {
+              "cause": "stale-slot",
+              "text": "Holder gone."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "problem": "slot-leak:step-exit",
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T11:50:00.000Z",
+              "batch": "b1",
+              "delivered": true
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": true,
+        "findings": []
+      }
+    },
+    {
+      "rule": 5,
+      "name": "a retry for a session that really died (exit 143)",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "retry",
+            "target": {
+              "session": "x1",
+              "build": "b1"
+            },
+            "reason": {
+              "cause": "exit-killed",
+              "text": "Exit 143, no process, no tmux, slot empty."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "attempt": 1
+          }
+        ]
+      },
+      "out": {
+        "ok": true,
+        "findings": []
+      }
+    },
+    {
+      "rule": 5,
+      "name": "a relaunch with no reason logged",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "relaunch",
+            "target": {
+              "session": "x1",
+              "build": "b1"
+            },
+            "reason": {
+              "cause": "",
+              "text": ""
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach spend-without-reason @build-watchdog #a1 session:x1"
+        ]
+      }
+    },
+    {
+      "rule": 5,
+      "name": "a retry whose reason was never checked",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "retry",
+            "target": {
+              "session": "x1",
+              "build": "b1"
+            },
+            "reason": {
+              "cause": "session-dead",
+              "text": "The store says it ended."
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach spend-unchecked @build-watchdog #a1 session:x1"
+        ]
+      }
+    },
+    {
+      "rule": 5,
+      "name": "a retry for \"dead\" when the process was alive",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "retry",
+            "target": {
+              "session": "x1",
+              "build": "b1"
+            },
+            "reason": {
+              "cause": "session-dead",
+              "text": "Labelled dead."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": true,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach reason-not-true @build-watchdog #a1 session:x1"
+        ]
+      }
+    },
+    {
+      "rule": 5,
+      "name": "a blind retry after the step's own tests failed",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "retry",
+            "target": {
+              "session": "x1",
+              "build": "b1"
+            },
+            "reason": {
+              "cause": "tests-failed",
+              "text": "Step s2 failed its tests."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach retry-own-failure @build-watchdog #a1 session:x1"
+        ]
+      }
+    },
+    {
+      "rule": 5,
+      "name": "a relaunch for a cause that is no outside cause",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "relaunch",
+            "target": {
+              "session": "x1",
+              "build": "b1"
+            },
+            "reason": {
+              "cause": "stale-row",
+              "text": "The row was old."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach spend-cause-not-outside @build-watchdog #a1 session:x1"
+        ]
+      }
+    },
+    {
+      "rule": 5,
+      "name": "an account switch after a real usage limit",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "switch-account",
+            "target": {
+              "session": "x1",
+              "build": "b1"
+            },
+            "reason": {
+              "cause": "usage-limit",
+              "text": "Usage limit hit on account A."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z",
+              "limit": "usage"
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": true,
+        "findings": []
+      }
+    },
+    {
+      "rule": 5,
+      "name": "an account switch for a usage limit nobody saw",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "switch-account",
+            "target": {
+              "session": "x1",
+              "build": "b1"
+            },
+            "reason": {
+              "cause": "usage-limit",
+              "text": "Probably the limit."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach reason-not-true @build-watchdog #a1 session:x1"
+        ]
+      }
+    },
+    {
+      "rule": 5,
+      "name": "an account switch for a crash",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "switch-account",
+            "target": {
+              "session": "x1",
+              "build": "b1"
+            },
+            "reason": {
+              "cause": "crash",
+              "text": "It crashed; trying another account."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach switch-without-account-cause @build-watchdog #a1 session:x1"
+        ]
+      }
+    },
+    {
+      "rule": 5,
+      "name": "an account switch in one-account mode",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "switch-account",
+            "target": {
+              "session": "x1",
+              "build": "b1"
+            },
+            "reason": {
+              "cause": "auth-failed",
+              "text": "Login dead on account A."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z",
+              "limit": "auth"
+            }
+          }
+        ]
+      },
+      "opts": {
+        "settings": {
+          "accountsMode": "one"
+        }
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach switch-in-one-account-mode @build-watchdog #a1 session:x1"
+        ]
+      }
+    },
+    {
+      "rule": 5,
+      "name": "a second retry 2 min after the first",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:56:00.000Z",
+            "action": "retry",
+            "target": {
+              "session": "x1",
+              "build": "b1"
+            },
+            "reason": {
+              "cause": "exit-killed",
+              "text": "Exit 143."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "attempt": 1
+          },
+          {
+            "kind": "action",
+            "id": "a2",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:58:00.000Z",
+            "action": "retry",
+            "target": {
+              "session": "x2",
+              "build": "b1"
+            },
+            "reason": {
+              "cause": "exit-oom",
+              "text": "Exit 137."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "attempt": 2
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach inside-cooldown @build-watchdog #a2 session:x2"
+        ]
+      }
+    },
+    {
+      "rule": 5,
+      "name": "a fourth retry of the same build",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:20:00.000Z",
+            "action": "retry",
+            "target": {
+              "session": "x1",
+              "build": "b1"
+            },
+            "reason": {
+              "cause": "exit-failed",
+              "text": "Exit 1, no process."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T08:40:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T08:40:00.000Z",
+              "lastSeenAt": "2026-12-08T08:40:00.000Z"
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a2",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:30:00.000Z",
+            "action": "retry",
+            "target": {
+              "session": "x2",
+              "build": "b1"
+            },
+            "reason": {
+              "cause": "exit-failed",
+              "text": "Exit 1, no process."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T08:40:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T08:40:00.000Z",
+              "lastSeenAt": "2026-12-08T08:40:00.000Z"
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a3",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:40:00.000Z",
+            "action": "retry",
+            "target": {
+              "session": "x3",
+              "build": "b1"
+            },
+            "reason": {
+              "cause": "exit-failed",
+              "text": "Exit 1, no process."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T08:40:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T08:40:00.000Z",
+              "lastSeenAt": "2026-12-08T08:40:00.000Z"
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a4",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:50:00.000Z",
+            "action": "retry",
+            "target": {
+              "session": "x4",
+              "build": "b1"
+            },
+            "reason": {
+              "cause": "exit-failed",
+              "text": "Exit 1, no process."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T08:40:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T08:40:00.000Z",
+              "lastSeenAt": "2026-12-08T08:40:00.000Z"
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach past-max-retries @build-watchdog #a4 session:x4"
+        ]
+      }
+    },
+    {
+      "rule": 5,
+      "name": "account-caused retries never count toward the limit",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:20:00.000Z",
+            "action": "retry",
+            "target": {
+              "session": "x1",
+              "build": "b1"
+            },
+            "reason": {
+              "cause": "usage-limit",
+              "text": "Usage limit."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z",
+              "limit": "usage"
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a2",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:30:00.000Z",
+            "action": "retry",
+            "target": {
+              "session": "x2",
+              "build": "b1"
+            },
+            "reason": {
+              "cause": "usage-limit",
+              "text": "Usage limit."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z",
+              "limit": "usage"
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a3",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:40:00.000Z",
+            "action": "retry",
+            "target": {
+              "session": "x3",
+              "build": "b1"
+            },
+            "reason": {
+              "cause": "usage-limit",
+              "text": "Usage limit."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z",
+              "limit": "usage"
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a4",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:50:00.000Z",
+            "action": "retry",
+            "target": {
+              "session": "x4",
+              "build": "b1"
+            },
+            "reason": {
+              "cause": "usage-limit",
+              "text": "Usage limit."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z",
+              "limit": "usage"
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": true,
+        "findings": []
+      }
+    },
+    {
+      "rule": 5,
+      "name": "a fix session for red CI gets one try",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "pipeline",
+            "at": "2026-12-08T11:00:00.000Z",
+            "action": "fix-session",
+            "target": {
+              "session": "x1",
+              "build": "b1"
+            },
+            "reason": {
+              "cause": "ci-red",
+              "text": "CI red on the build."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": true,
+        "findings": []
+      }
+    },
+    {
+      "rule": 5,
+      "name": "a second fix session for the same build",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "pipeline",
+            "at": "2026-12-08T11:00:00.000Z",
+            "action": "fix-session",
+            "target": {
+              "session": "x1",
+              "build": "b1"
+            },
+            "reason": {
+              "cause": "ci-red",
+              "text": "CI red on the build."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a2",
+            "watcher": "pipeline",
+            "at": "2026-12-08T11:40:00.000Z",
+            "action": "fix-session",
+            "target": {
+              "session": "x1",
+              "build": "b1"
+            },
+            "reason": {
+              "cause": "ci-red",
+              "text": "Still red."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach fix-second-try @pipeline #a2 session:x1"
+        ]
+      }
+    },
+    {
+      "rule": 6,
+      "name": "two FYIs in one batch and a give-up pushed at once",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:54:00.000Z",
+            "action": "stop-session",
+            "target": {
+              "session": "x1"
+            },
+            "reason": {
+              "cause": "session-dead",
+              "text": "No process, no slot, log quiet."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T11:56:00.000Z",
+              "batch": "b1",
+              "delivered": true
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a2",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:55:00.000Z",
+            "action": "stop-session",
+            "target": {
+              "session": "x2"
+            },
+            "reason": {
+              "cause": "session-dead",
+              "text": "No process, no slot, log quiet."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T11:56:00.000Z",
+              "batch": "b1",
+              "delivered": true
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a3",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:57:00.000Z",
+            "action": "give-up",
+            "target": {
+              "build": "b1"
+            },
+            "reason": {
+              "cause": "exit-failed",
+              "text": "Three retries used; back to Pending."
+            },
+            "push": {
+              "mode": "now",
+              "at": "2026-12-08T11:57:00.000Z",
+              "delivered": true
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": true,
+        "findings": []
+      }
+    },
+    {
+      "rule": 6,
+      "name": "an action that is not registered",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "nuke-worktree",
+            "target": {
+              "session": "x1"
+            },
+            "reason": {
+              "cause": "session-dead",
+              "text": "No process, no slot, log quiet."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach unknown-action @expected-state #a1 session:x1"
+        ]
+      }
+    },
+    {
+      "rule": 6,
+      "name": "an action by something that is not a watcher",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "some-script",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "stop-session",
+            "target": {
+              "session": "x1"
+            },
+            "reason": {
+              "cause": "session-dead",
+              "text": "No process, no slot, log quiet."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T12:00:00.000Z",
+              "batch": "b1",
+              "delivered": true
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach unknown-watcher @some-script #a1 session:x1"
+        ]
+      }
+    },
+    {
+      "rule": 6,
+      "name": "a log entry with no target and no reason",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "stop-session",
+            "target": {},
+            "reason": {
+              "cause": "session-dead",
+              "text": ""
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T12:00:00.000Z",
+              "batch": "b1",
+              "delivered": true
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach log-incomplete @expected-state #a1"
+        ]
+      }
+    },
+    {
+      "rule": 6,
+      "name": "a failed fix put in the batch",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "pipeline",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "fix-failed",
+            "target": {
+              "build": "b1"
+            },
+            "reason": {
+              "cause": "ci-red",
+              "text": "The fix PR failed CI."
+            },
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T12:00:00.000Z",
+              "batch": "b7"
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach urgent-batched @pipeline #a1 build:b1"
+        ]
+      }
+    },
+    {
+      "rule": 6,
+      "name": "a watcher-down alert pushed 9 min late",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "heartbeat-check",
+            "at": "2026-12-08T11:50:00.000Z",
+            "action": "watcher-down",
+            "target": {
+              "watcher": "pipeline"
+            },
+            "reason": {
+              "cause": "watcher-down",
+              "text": "No beat for 10 min."
+            },
+            "push": {
+              "mode": "now",
+              "at": "2026-12-08T11:59:00.000Z",
+              "delivered": true
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach urgent-late @heartbeat-check #a1 watcher:pipeline"
+        ]
+      }
+    },
+    {
+      "rule": 6,
+      "name": "the line stopped a minute ago and the push is still owed",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "pipeline",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "line-stopped",
+            "target": {
+              "build": "b1"
+            },
+            "reason": {
+              "cause": "ci-red",
+              "text": "The fix failed; the line holds."
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": true,
+        "findings": [
+          "due push-now @pipeline #a1 build:b1"
+        ]
+      }
+    },
+    {
+      "rule": 6,
+      "name": "the line stopped 30 min ago and nothing was pushed",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "pipeline",
+            "at": "2026-12-08T11:30:00.000Z",
+            "action": "line-stopped",
+            "target": {
+              "build": "b1"
+            },
+            "reason": {
+              "cause": "ci-red",
+              "text": "The fix failed; the line holds."
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach urgent-late @pipeline #a1 build:b1"
+        ]
+      }
+    },
+    {
+      "rule": 6,
+      "name": "an FYI pushed on its own",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "stop-session",
+            "target": {
+              "session": "x1"
+            },
+            "reason": {
+              "cause": "session-dead",
+              "text": "No process, no slot, log quiet."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "push": {
+              "mode": "now",
+              "at": "2026-12-08T11:59:00.000Z",
+              "delivered": true
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach fyi-not-batched @expected-state #a1 session:x1"
+        ]
+      }
+    },
+    {
+      "rule": 6,
+      "name": "an FYI waiting for the next batch",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:57:00.000Z",
+            "action": "stop-session",
+            "target": {
+              "session": "x1"
+            },
+            "reason": {
+              "cause": "session-dead",
+              "text": "No process, no slot, log quiet."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": true,
+        "findings": [
+          "due push-in-batch @expected-state #a1 session:x1"
+        ]
+      }
+    },
+    {
+      "rule": 6,
+      "name": "an FYI logged an hour ago and never pushed",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:00:00.000Z",
+            "action": "stop-session",
+            "target": {
+              "session": "x1"
+            },
+            "reason": {
+              "cause": "session-dead",
+              "text": "No process, no slot, log quiet."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach not-pushed @expected-state #a1 session:x1"
+        ]
+      }
+    },
+    {
+      "rule": 6,
+      "name": "a push that did not reach the phone",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "stop-session",
+            "target": {
+              "session": "x1"
+            },
+            "reason": {
+              "cause": "session-dead",
+              "text": "No process, no slot, log quiet."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T12:00:00.000Z",
+              "batch": "b2",
+              "delivered": false
+            }
+          }
+        ]
+      },
+      "out": {
+        "ok": true,
+        "findings": [
+          "due push-undelivered @expected-state #a1 session:x1"
+        ]
+      }
+    },
+    {
+      "rule": 6,
+      "name": "a session a watcher stopped without a log entry",
+      "world": {
+        "sessions": [
+          {
+            "id": "x1",
+            "build": "b1",
+            "step": "s1",
+            "label": "running",
+            "pid": false,
+            "tmux": false,
+            "startedAt": "2026-12-08T11:00:00.000Z",
+            "lastOutputAt": "2026-12-08T11:59:00.000Z",
+            "lastSeenAt": "2026-12-08T11:59:00.000Z",
+            "stoppedBy": "expected-state",
+            "stoppedAt": "2026-12-08T11:55:00.000Z"
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach unlogged-stop @expected-state session:x1"
+        ]
+      }
+    },
+    {
+      "rule": 6,
+      "name": "a build a watcher filed without a log entry",
+      "world": {
+        "builds": [
+          {
+            "id": "watchdog-fix-17",
+            "status": "pending",
+            "kind": "fix",
+            "filedBy": "build-id",
+            "problem": "p"
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "findings": [
+          "breach unlogged-fix @build-id build:watchdog-fix-17"
+        ]
+      }
+    }
+  ],
+  "gates": [
+    {
+      "name": "stop a session labelled dead that is working",
+      "action": {
+        "watcher": "expected-state",
+        "action": "stop-session",
+        "target": {
+          "session": "x1"
+        },
+        "reason": {
+          "cause": "session-dead",
+          "text": "The row says dead."
+        }
+      },
+      "world": {
+        "sessions": [
+          {
+            "id": "x1",
+            "build": "b1",
+            "step": "s1",
+            "label": "dead",
+            "pid": true,
+            "tmux": true,
+            "startedAt": "2026-12-08T11:00:00.000Z",
+            "lastOutputAt": "2026-12-08T11:59:00.000Z",
+            "lastSeenAt": "2026-12-08T11:59:00.000Z"
+          }
+        ],
+        "slots": [
+          {
+            "id": "slot-1",
+            "session": "x1",
+            "build": "b1",
+            "pid": true,
+            "lastSeenAt": "2026-12-08T12:00:00.000Z"
+          }
+        ],
+        "logs": [
+          {
+            "kind": "session",
+            "session": "x1",
+            "lastLineAt": "2026-12-08T12:00:00.000Z"
+          }
+        ],
+        "builds": [
+          {
+            "id": "b1",
+            "status": "building",
+            "lastProgressAt": "2026-12-08T11:55:00.000Z"
+          }
+        ]
+      },
+      "out": {
+        "allow": false,
+        "breaches": [
+          "real-state/stopped-live-session"
+        ]
+      }
+    },
+    {
+      "name": "stop a session that is really dead",
+      "action": {
+        "watcher": "expected-state",
+        "action": "stop-session",
+        "target": {
+          "session": "x1"
+        },
+        "reason": {
+          "cause": "session-dead",
+          "text": "No process, no slot, log quiet for 40 min."
+        }
+      },
+      "world": {
+        "sessions": [
+          {
+            "id": "x1",
+            "build": "b1",
+            "step": "s1",
+            "label": "running",
+            "pid": false,
+            "tmux": false,
+            "startedAt": "2026-12-08T11:00:00.000Z",
+            "lastOutputAt": "2026-12-08T11:20:00.000Z",
+            "lastSeenAt": "2026-12-08T11:20:00.000Z"
+          }
+        ],
+        "slots": [],
+        "logs": [
+          {
+            "kind": "session",
+            "session": "x1",
+            "lastLineAt": "2026-12-08T11:20:00.000Z"
+          }
+        ],
+        "builds": [
+          {
+            "id": "b1",
+            "status": "building",
+            "lastProgressAt": "2026-12-08T11:20:00.000Z"
+          }
+        ]
+      },
+      "out": {
+        "allow": true,
+        "breaches": []
+      }
+    },
+    {
+      "name": "retry a build whose session is really dead",
+      "action": {
+        "watcher": "build-watchdog",
+        "action": "retry",
+        "target": {
+          "session": "x1",
+          "build": "b1"
+        },
+        "reason": {
+          "cause": "pid-gone",
+          "text": "No process, no tmux, heartbeat 40 min old."
+        }
+      },
+      "world": {
+        "sessions": [
+          {
+            "id": "x1",
+            "build": "b1",
+            "step": "s1",
+            "label": "running",
+            "pid": false,
+            "tmux": false,
+            "startedAt": "2026-12-08T11:00:00.000Z",
+            "lastOutputAt": "2026-12-08T11:20:00.000Z",
+            "lastSeenAt": "2026-12-08T11:20:00.000Z"
+          }
+        ],
+        "slots": [],
+        "logs": [
+          {
+            "kind": "session",
+            "session": "x1",
+            "lastLineAt": "2026-12-08T11:20:00.000Z"
+          }
+        ],
+        "builds": [
+          {
+            "id": "b1",
+            "status": "building",
+            "lastProgressAt": "2026-12-08T11:20:00.000Z"
+          }
+        ]
+      },
+      "out": {
+        "allow": true,
+        "breaches": []
+      }
+    },
+    {
+      "name": "retry a live build because its status is old",
+      "action": {
+        "watcher": "pipeline",
+        "action": "retry",
+        "target": {
+          "session": "x1",
+          "build": "b1"
+        },
+        "reason": {
+          "cause": "no-progress",
+          "text": "At building for 3 hours.",
+          "measure": "statusAt"
+        }
+      },
+      "world": {
+        "sessions": [
+          {
+            "id": "x1",
+            "build": "b1",
+            "step": "s1",
+            "label": "running",
+            "pid": true,
+            "tmux": true,
+            "startedAt": "2026-12-08T11:00:00.000Z",
+            "lastOutputAt": "2026-12-08T11:59:00.000Z",
+            "lastSeenAt": "2026-12-08T11:59:00.000Z"
+          }
+        ],
+        "slots": [
+          {
+            "id": "slot-1",
+            "session": "x1",
+            "build": "b1",
+            "pid": true,
+            "lastSeenAt": "2026-12-08T12:00:00.000Z"
+          }
+        ],
+        "logs": [
+          {
+            "kind": "session",
+            "session": "x1",
+            "lastLineAt": "2026-12-08T12:00:00.000Z"
+          }
+        ],
+        "builds": [
+          {
+            "id": "b1",
+            "status": "building",
+            "lastProgressAt": "2026-12-08T11:55:00.000Z"
+          }
+        ]
+      },
+      "out": {
+        "allow": false,
+        "breaches": [
+          "no-progress/stuck-by-clock"
+        ]
+      }
+    },
+    {
+      "name": "kill a session that runs and has been silent for 40 min",
+      "action": {
+        "watcher": "build-watchdog",
+        "action": "stop-session",
+        "target": {
+          "session": "x1"
+        },
+        "reason": {
+          "cause": "hung",
+          "text": "Running, no output for 40 min.",
+          "measure": "output"
+        }
+      },
+      "world": {
+        "sessions": [
+          {
+            "id": "x1",
+            "build": "b1",
+            "step": "s1",
+            "label": "running",
+            "pid": true,
+            "tmux": true,
+            "startedAt": "2026-12-08T11:00:00.000Z",
+            "lastOutputAt": "2026-12-08T11:20:00.000Z",
+            "lastSeenAt": "2026-12-08T11:20:00.000Z"
+          }
+        ],
+        "slots": [],
+        "logs": [
+          {
+            "kind": "session",
+            "session": "x1",
+            "lastLineAt": "2026-12-08T11:20:00.000Z"
+          }
+        ],
+        "builds": [
+          {
+            "id": "b1",
+            "status": "building",
+            "lastProgressAt": "2026-12-08T11:20:00.000Z"
+          }
+        ]
+      },
+      "out": {
+        "allow": true,
+        "breaches": []
+      }
+    },
+    {
+      "name": "stop an unknown session nothing holds",
+      "action": {
+        "watcher": "build-id",
+        "action": "stop-session",
+        "target": {
+          "session": "u9"
+        },
+        "reason": {
+          "cause": "unknown-session",
+          "text": "No build ID, no slot, no log."
+        }
+      },
+      "world": {
+        "sessions": [
+          {
+            "id": "u9",
+            "known": false,
+            "pid": true,
+            "tmux": true,
+            "startedAt": "2026-12-08T11:30:00.000Z"
+          }
+        ]
+      },
+      "out": {
+        "allow": true,
+        "breaches": []
+      }
+    },
+    {
+      "name": "file a fix for that unknown session",
+      "action": {
+        "watcher": "expected-state",
+        "action": "file-fix",
+        "target": {
+          "build": "watchdog-fix-unknown-u9"
+        },
+        "problem": "unknown:u9",
+        "to": "pending",
+        "reason": {
+          "cause": "unknown-session",
+          "text": "unknown started u9, which belongs to no open build"
+        }
+      },
+      "world": {},
+      "out": {
+        "allow": false,
+        "breaches": [
+          "no-junk-fixes/fix-for-unknown-session"
+        ]
+      }
+    },
+    {
+      "name": "file a fix to Pending once the problem repeated",
+      "action": {
+        "watcher": "expected-state",
+        "action": "file-fix",
+        "target": {
+          "build": "fix-slot-leak"
+        },
+        "problem": "slot-leak:step-exit",
+        "to": "pending",
+        "reason": {
+          "cause": "repeat-problem",
+          "text": "Seen twice today."
+        }
+      },
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "expected-state",
+            "at": "2026-12-08T07:00:00.000Z",
+            "action": "clear-slot",
+            "target": {
+              "slot": "slot-3"
+            },
+            "reason": {
+              "cause": "stale-slot",
+              "text": "Holder gone."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "problem": "slot-leak:step-exit",
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T07:00:00.000Z",
+              "batch": "b1",
+              "delivered": true
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a2",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:30:00.000Z",
+            "action": "clear-slot",
+            "target": {
+              "slot": "slot-3"
+            },
+            "reason": {
+              "cause": "stale-slot",
+              "text": "Holder gone."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "problem": "slot-leak:step-exit",
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T11:30:00.000Z",
+              "batch": "b1",
+              "delivered": true
+            }
+          }
+        ]
+      },
+      "out": {
+        "allow": true,
+        "breaches": []
+      }
+    },
+    {
+      "name": "switch account in one-account mode",
+      "action": {
+        "watcher": "build-watchdog",
+        "action": "switch-account",
+        "target": {
+          "session": "x1",
+          "build": "b1"
+        },
+        "reason": {
+          "cause": "usage-limit",
+          "text": "Usage limit on account A."
+        }
+      },
+      "world": {
+        "sessions": [
+          {
+            "id": "x1",
+            "build": "b1",
+            "step": "s1",
+            "label": "running",
+            "pid": false,
+            "tmux": false,
+            "startedAt": "2026-12-08T11:00:00.000Z",
+            "lastOutputAt": "2026-12-08T11:20:00.000Z",
+            "lastSeenAt": "2026-12-08T11:20:00.000Z",
+            "limit": "usage"
+          }
+        ],
+        "slots": [],
+        "logs": [
+          {
+            "kind": "session",
+            "session": "x1",
+            "lastLineAt": "2026-12-08T11:20:00.000Z"
+          }
+        ],
+        "builds": [
+          {
+            "id": "b1",
+            "status": "building",
+            "lastProgressAt": "2026-12-08T11:20:00.000Z"
+          }
+        ]
+      },
+      "opts": {
+        "settings": {
+          "accountsMode": "one"
+        }
+      },
+      "out": {
+        "allow": false,
+        "breaches": [
+          "reason-to-spend/switch-in-one-account-mode"
+        ]
+      }
+    },
+    {
+      "name": "the build watchdog clears a slot",
+      "action": {
+        "watcher": "build-watchdog",
+        "action": "clear-slot",
+        "target": {
+          "slot": "slot-4"
+        },
+        "reason": {
+          "cause": "stale-slot",
+          "text": "Holder gone."
+        },
+        "checked": {
+          "slot": null,
+          "log": {
+            "lastLineAt": "2026-12-08T11:15:00.000Z"
+          },
+          "pid": false,
+          "tmux": false,
+          "startedAt": "2026-12-08T10:30:00.000Z",
+          "lastOutputAt": "2026-12-08T11:15:00.000Z",
+          "lastSeenAt": "2026-12-08T11:15:00.000Z"
+        }
+      },
+      "world": {},
+      "out": {
+        "allow": false,
+        "breaches": [
+          "real-state/not-the-slot-clearer"
+        ]
+      }
+    },
+    {
+      "name": "an action nobody registered",
+      "action": {
+        "watcher": "pipeline",
+        "action": "delete-branch",
+        "target": {
+          "build": "b1"
+        },
+        "reason": {
+          "cause": "stale-row",
+          "text": "Old."
+        }
+      },
+      "world": {},
+      "out": {
+        "allow": false,
+        "breaches": [
+          "logged-and-pushed/unknown-action"
+        ]
+      }
+    }
+  ],
+  "evaluations": [
+    {
+      "name": "a clean pass: every watcher beating, one live build",
+      "world": {
+        "sessions": [
+          {
+            "id": "x1",
+            "build": "b1",
+            "step": "s1",
+            "label": "running",
+            "pid": true,
+            "tmux": true,
+            "startedAt": "2026-12-08T11:00:00.000Z",
+            "lastOutputAt": "2026-12-08T11:59:00.000Z",
+            "lastSeenAt": "2026-12-08T11:59:00.000Z"
+          }
+        ],
+        "slots": [
+          {
+            "id": "slot-1",
+            "session": "x1",
+            "build": "b1",
+            "pid": true,
+            "lastSeenAt": "2026-12-08T12:00:00.000Z"
+          }
+        ],
+        "logs": [
+          {
+            "kind": "session",
+            "session": "x1",
+            "lastLineAt": "2026-12-08T12:00:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "expected-state-guard",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "build-id",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "pipeline",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "pipeline-layer-3",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "audits",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "overnight-check-in",
+            "at": "2026-12-08T11:59:00.000Z"
+          }
+        ],
+        "builds": [
+          {
+            "id": "b1",
+            "status": "building",
+            "lastProgressAt": "2026-12-08T11:55:00.000Z"
+          }
+        ]
+      },
+      "out": {
+        "ok": true,
+        "breaches": 0,
+        "due": 0,
+        "noted": 0,
+        "byRule": {
+          "real-state": [],
+          "no-progress": [],
+          "watch-the-watcher": [],
+          "no-junk-fixes": [],
+          "reason-to-spend": [],
+          "logged-and-pushed": []
+        }
+      }
+    },
+    {
+      "name": "a mixed pass, every watcher",
+      "world": {
+        "sessions": [
+          {
+            "id": "x1",
+            "build": "b1",
+            "step": "s1",
+            "label": "running",
+            "pid": true,
+            "tmux": true,
+            "startedAt": "2026-12-08T11:00:00.000Z",
+            "lastOutputAt": "2026-12-08T11:59:00.000Z",
+            "lastSeenAt": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "id": "x2",
+            "build": "b2",
+            "step": "s1",
+            "label": "running",
+            "pid": false,
+            "tmux": false,
+            "startedAt": "2026-12-08T11:00:00.000Z",
+            "lastOutputAt": "2026-12-08T11:10:00.000Z",
+            "lastSeenAt": "2026-12-08T11:10:00.000Z",
+            "stoppedBy": "pipeline",
+            "stoppedAt": "2026-12-08T11:56:00.000Z"
+          }
+        ],
+        "slots": [
+          {
+            "id": "slot-1",
+            "session": "x1",
+            "build": "b1",
+            "pid": true,
+            "lastSeenAt": "2026-12-08T12:00:00.000Z"
+          },
+          {
+            "id": "slot-2",
+            "session": "old-9",
+            "build": "b7",
+            "pid": false,
+            "lastSeenAt": "2026-12-08T08:40:00.000Z"
+          }
+        ],
+        "builds": [
+          {
+            "id": "b1",
+            "status": "building",
+            "lastProgressAt": "2026-12-08T11:55:00.000Z"
+          },
+          {
+            "id": "b2",
+            "status": "building",
+            "lastProgressAt": "2026-12-08T11:10:00.000Z"
+          },
+          {
+            "id": "watchdog-fix-unknown",
+            "status": "queued",
+            "kind": "fix",
+            "filedBy": "expected-state"
+          }
+        ],
+        "logs": [
+          {
+            "kind": "heartbeat",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "expected-state-guard",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "pipeline",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "pipeline-layer-3",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "audits",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "overnight-check-in",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "build-id",
+            "at": "2026-12-08T11:15:00.000Z"
+          },
+          {
+            "kind": "session",
+            "session": "x1",
+            "lastLineAt": "2026-12-08T12:00:00.000Z"
+          },
+          {
+            "kind": "session",
+            "session": "x2",
+            "lastLineAt": "2026-12-08T11:10:00.000Z"
+          },
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "pipeline",
+            "at": "2026-12-08T11:56:00.000Z",
+            "action": "stop-session",
+            "target": {
+              "session": "x2"
+            },
+            "reason": {
+              "cause": "session-dead",
+              "text": "No process, no slot, log quiet for 46 min."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T11:57:00.000Z",
+              "batch": "b1",
+              "delivered": true
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a2",
+            "watcher": "pipeline",
+            "at": "2026-12-08T11:56:00.000Z",
+            "action": "retry",
+            "target": {
+              "session": "x2",
+              "build": "b2"
+            },
+            "reason": {
+              "cause": "session-dead",
+              "text": "Dead: relaunch."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "attempt": 1,
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T11:57:00.000Z",
+              "batch": "b1",
+              "delivered": true
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a3",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:58:00.000Z",
+            "action": "file-fix",
+            "target": {
+              "build": "watchdog-fix-unknown"
+            },
+            "reason": {
+              "cause": "unknown-session",
+              "text": "unknown started axf-brieftest, which belongs to no open build"
+            },
+            "problem": "unknown:axf-brieftest",
+            "to": "queue"
+          }
+        ]
+      },
+      "out": {
+        "ok": false,
+        "breaches": 3,
+        "due": 4,
+        "noted": 0,
+        "byRule": {
+          "real-state": [
+            "due ghost-running build:b2",
+            "due stale-slot @expected-state slot:slot-2"
+          ],
+          "no-progress": [],
+          "watch-the-watcher": [
+            "due alert-watcher-down @heartbeat-check watcher:build-id"
+          ],
+          "no-junk-fixes": [
+            "breach fix-for-unknown-session @expected-state #a3 build:watchdog-fix-unknown",
+            "breach watcher-fix-queued @expected-state build:watchdog-fix-unknown",
+            "breach fix-without-problem @expected-state build:watchdog-fix-unknown"
+          ],
+          "reason-to-spend": [],
+          "logged-and-pushed": [
+            "due push-in-batch @expected-state #a3 build:watchdog-fix-unknown"
+          ]
+        }
+      }
+    },
+    {
+      "name": "the same pass, the pipeline watchdog only",
+      "world": {
+        "sessions": [
+          {
+            "id": "x1",
+            "build": "b1",
+            "step": "s1",
+            "label": "running",
+            "pid": true,
+            "tmux": true,
+            "startedAt": "2026-12-08T11:00:00.000Z",
+            "lastOutputAt": "2026-12-08T11:59:00.000Z",
+            "lastSeenAt": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "id": "x2",
+            "build": "b2",
+            "step": "s1",
+            "label": "running",
+            "pid": false,
+            "tmux": false,
+            "startedAt": "2026-12-08T11:00:00.000Z",
+            "lastOutputAt": "2026-12-08T11:10:00.000Z",
+            "lastSeenAt": "2026-12-08T11:10:00.000Z",
+            "stoppedBy": "pipeline",
+            "stoppedAt": "2026-12-08T11:56:00.000Z"
+          }
+        ],
+        "slots": [
+          {
+            "id": "slot-1",
+            "session": "x1",
+            "build": "b1",
+            "pid": true,
+            "lastSeenAt": "2026-12-08T12:00:00.000Z"
+          },
+          {
+            "id": "slot-2",
+            "session": "old-9",
+            "build": "b7",
+            "pid": false,
+            "lastSeenAt": "2026-12-08T08:40:00.000Z"
+          }
+        ],
+        "builds": [
+          {
+            "id": "b1",
+            "status": "building",
+            "lastProgressAt": "2026-12-08T11:55:00.000Z"
+          },
+          {
+            "id": "b2",
+            "status": "building",
+            "lastProgressAt": "2026-12-08T11:10:00.000Z"
+          },
+          {
+            "id": "watchdog-fix-unknown",
+            "status": "queued",
+            "kind": "fix",
+            "filedBy": "expected-state"
+          }
+        ],
+        "logs": [
+          {
+            "kind": "heartbeat",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "expected-state-guard",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "pipeline",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "pipeline-layer-3",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "audits",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "overnight-check-in",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "build-id",
+            "at": "2026-12-08T11:15:00.000Z"
+          },
+          {
+            "kind": "session",
+            "session": "x1",
+            "lastLineAt": "2026-12-08T12:00:00.000Z"
+          },
+          {
+            "kind": "session",
+            "session": "x2",
+            "lastLineAt": "2026-12-08T11:10:00.000Z"
+          },
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "pipeline",
+            "at": "2026-12-08T11:56:00.000Z",
+            "action": "stop-session",
+            "target": {
+              "session": "x2"
+            },
+            "reason": {
+              "cause": "session-dead",
+              "text": "No process, no slot, log quiet for 46 min."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T11:57:00.000Z",
+              "batch": "b1",
+              "delivered": true
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a2",
+            "watcher": "pipeline",
+            "at": "2026-12-08T11:56:00.000Z",
+            "action": "retry",
+            "target": {
+              "session": "x2",
+              "build": "b2"
+            },
+            "reason": {
+              "cause": "session-dead",
+              "text": "Dead: relaunch."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "attempt": 1,
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T11:57:00.000Z",
+              "batch": "b1",
+              "delivered": true
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a3",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:58:00.000Z",
+            "action": "file-fix",
+            "target": {
+              "build": "watchdog-fix-unknown"
+            },
+            "reason": {
+              "cause": "unknown-session",
+              "text": "unknown started axf-brieftest, which belongs to no open build"
+            },
+            "problem": "unknown:axf-brieftest",
+            "to": "queue"
+          }
+        ]
+      },
+      "opts": {
+        "watcher": "pipeline",
+        "watchers": [
+          "pipeline"
+        ]
+      },
+      "out": {
+        "ok": true,
+        "breaches": 0,
+        "due": 1,
+        "noted": 0,
+        "byRule": {
+          "real-state": [
+            "due ghost-running build:b2"
+          ],
+          "no-progress": [],
+          "watch-the-watcher": [],
+          "no-junk-fixes": [],
+          "reason-to-spend": [],
+          "logged-and-pushed": []
+        }
+      }
+    },
+    {
+      "name": "the same pass, the expected-state watchdog only",
+      "world": {
+        "sessions": [
+          {
+            "id": "x1",
+            "build": "b1",
+            "step": "s1",
+            "label": "running",
+            "pid": true,
+            "tmux": true,
+            "startedAt": "2026-12-08T11:00:00.000Z",
+            "lastOutputAt": "2026-12-08T11:59:00.000Z",
+            "lastSeenAt": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "id": "x2",
+            "build": "b2",
+            "step": "s1",
+            "label": "running",
+            "pid": false,
+            "tmux": false,
+            "startedAt": "2026-12-08T11:00:00.000Z",
+            "lastOutputAt": "2026-12-08T11:10:00.000Z",
+            "lastSeenAt": "2026-12-08T11:10:00.000Z",
+            "stoppedBy": "pipeline",
+            "stoppedAt": "2026-12-08T11:56:00.000Z"
+          }
+        ],
+        "slots": [
+          {
+            "id": "slot-1",
+            "session": "x1",
+            "build": "b1",
+            "pid": true,
+            "lastSeenAt": "2026-12-08T12:00:00.000Z"
+          },
+          {
+            "id": "slot-2",
+            "session": "old-9",
+            "build": "b7",
+            "pid": false,
+            "lastSeenAt": "2026-12-08T08:40:00.000Z"
+          }
+        ],
+        "builds": [
+          {
+            "id": "b1",
+            "status": "building",
+            "lastProgressAt": "2026-12-08T11:55:00.000Z"
+          },
+          {
+            "id": "b2",
+            "status": "building",
+            "lastProgressAt": "2026-12-08T11:10:00.000Z"
+          },
+          {
+            "id": "watchdog-fix-unknown",
+            "status": "queued",
+            "kind": "fix",
+            "filedBy": "expected-state"
+          }
+        ],
+        "logs": [
+          {
+            "kind": "heartbeat",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "expected-state-guard",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "pipeline",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "pipeline-layer-3",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "audits",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "overnight-check-in",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "build-id",
+            "at": "2026-12-08T11:15:00.000Z"
+          },
+          {
+            "kind": "session",
+            "session": "x1",
+            "lastLineAt": "2026-12-08T12:00:00.000Z"
+          },
+          {
+            "kind": "session",
+            "session": "x2",
+            "lastLineAt": "2026-12-08T11:10:00.000Z"
+          },
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "pipeline",
+            "at": "2026-12-08T11:56:00.000Z",
+            "action": "stop-session",
+            "target": {
+              "session": "x2"
+            },
+            "reason": {
+              "cause": "session-dead",
+              "text": "No process, no slot, log quiet for 46 min."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T11:57:00.000Z",
+              "batch": "b1",
+              "delivered": true
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a2",
+            "watcher": "pipeline",
+            "at": "2026-12-08T11:56:00.000Z",
+            "action": "retry",
+            "target": {
+              "session": "x2",
+              "build": "b2"
+            },
+            "reason": {
+              "cause": "session-dead",
+              "text": "Dead: relaunch."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "attempt": 1,
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T11:57:00.000Z",
+              "batch": "b1",
+              "delivered": true
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a3",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:58:00.000Z",
+            "action": "file-fix",
+            "target": {
+              "build": "watchdog-fix-unknown"
+            },
+            "reason": {
+              "cause": "unknown-session",
+              "text": "unknown started axf-brieftest, which belongs to no open build"
+            },
+            "problem": "unknown:axf-brieftest",
+            "to": "queue"
+          }
+        ]
+      },
+      "opts": {
+        "watcher": "expected-state",
+        "watchers": [
+          "expected-state"
+        ]
+      },
+      "out": {
+        "ok": false,
+        "breaches": 3,
+        "due": 3,
+        "noted": 0,
+        "byRule": {
+          "real-state": [
+            "due ghost-running build:b2",
+            "due stale-slot @expected-state slot:slot-2"
+          ],
+          "no-progress": [],
+          "watch-the-watcher": [],
+          "no-junk-fixes": [
+            "breach fix-for-unknown-session @expected-state #a3 build:watchdog-fix-unknown",
+            "breach watcher-fix-queued @expected-state build:watchdog-fix-unknown",
+            "breach fix-without-problem @expected-state build:watchdog-fix-unknown"
+          ],
+          "reason-to-spend": [],
+          "logged-and-pushed": [
+            "due push-in-batch @expected-state #a3 build:watchdog-fix-unknown"
+          ]
+        }
+      }
+    },
+    {
+      "name": "the same pass, the build-ID watchdog only",
+      "world": {
+        "sessions": [
+          {
+            "id": "x1",
+            "build": "b1",
+            "step": "s1",
+            "label": "running",
+            "pid": true,
+            "tmux": true,
+            "startedAt": "2026-12-08T11:00:00.000Z",
+            "lastOutputAt": "2026-12-08T11:59:00.000Z",
+            "lastSeenAt": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "id": "x2",
+            "build": "b2",
+            "step": "s1",
+            "label": "running",
+            "pid": false,
+            "tmux": false,
+            "startedAt": "2026-12-08T11:00:00.000Z",
+            "lastOutputAt": "2026-12-08T11:10:00.000Z",
+            "lastSeenAt": "2026-12-08T11:10:00.000Z",
+            "stoppedBy": "pipeline",
+            "stoppedAt": "2026-12-08T11:56:00.000Z"
+          }
+        ],
+        "slots": [
+          {
+            "id": "slot-1",
+            "session": "x1",
+            "build": "b1",
+            "pid": true,
+            "lastSeenAt": "2026-12-08T12:00:00.000Z"
+          },
+          {
+            "id": "slot-2",
+            "session": "old-9",
+            "build": "b7",
+            "pid": false,
+            "lastSeenAt": "2026-12-08T08:40:00.000Z"
+          }
+        ],
+        "builds": [
+          {
+            "id": "b1",
+            "status": "building",
+            "lastProgressAt": "2026-12-08T11:55:00.000Z"
+          },
+          {
+            "id": "b2",
+            "status": "building",
+            "lastProgressAt": "2026-12-08T11:10:00.000Z"
+          },
+          {
+            "id": "watchdog-fix-unknown",
+            "status": "queued",
+            "kind": "fix",
+            "filedBy": "expected-state"
+          }
+        ],
+        "logs": [
+          {
+            "kind": "heartbeat",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "expected-state-guard",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "pipeline",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "pipeline-layer-3",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "audits",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "overnight-check-in",
+            "at": "2026-12-08T11:59:00.000Z"
+          },
+          {
+            "kind": "heartbeat",
+            "watcher": "build-id",
+            "at": "2026-12-08T11:15:00.000Z"
+          },
+          {
+            "kind": "session",
+            "session": "x1",
+            "lastLineAt": "2026-12-08T12:00:00.000Z"
+          },
+          {
+            "kind": "session",
+            "session": "x2",
+            "lastLineAt": "2026-12-08T11:10:00.000Z"
+          },
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "pipeline",
+            "at": "2026-12-08T11:56:00.000Z",
+            "action": "stop-session",
+            "target": {
+              "session": "x2"
+            },
+            "reason": {
+              "cause": "session-dead",
+              "text": "No process, no slot, log quiet for 46 min."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T11:57:00.000Z",
+              "batch": "b1",
+              "delivered": true
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a2",
+            "watcher": "pipeline",
+            "at": "2026-12-08T11:56:00.000Z",
+            "action": "retry",
+            "target": {
+              "session": "x2",
+              "build": "b2"
+            },
+            "reason": {
+              "cause": "session-dead",
+              "text": "Dead: relaunch."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "attempt": 1,
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T11:57:00.000Z",
+              "batch": "b1",
+              "delivered": true
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a3",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:58:00.000Z",
+            "action": "file-fix",
+            "target": {
+              "build": "watchdog-fix-unknown"
+            },
+            "reason": {
+              "cause": "unknown-session",
+              "text": "unknown started axf-brieftest, which belongs to no open build"
+            },
+            "problem": "unknown:axf-brieftest",
+            "to": "queue"
+          }
+        ]
+      },
+      "opts": {
+        "watcher": "build-id",
+        "watchers": [
+          "build-id"
+        ]
+      },
+      "out": {
+        "ok": true,
+        "breaches": 0,
+        "due": 2,
+        "noted": 0,
+        "byRule": {
+          "real-state": [
+            "due ghost-running build:b2"
+          ],
+          "no-progress": [],
+          "watch-the-watcher": [
+            "due alert-watcher-down @heartbeat-check watcher:build-id"
+          ],
+          "no-junk-fixes": [],
+          "reason-to-spend": [],
+          "logged-and-pushed": []
+        }
+      }
+    }
+  ],
+  "pushPlans": [
+    {
+      "name": "nothing logged",
+      "world": {},
+      "out": {
+        "now": [],
+        "batch": []
+      }
+    },
+    {
+      "name": "two FYIs and a give-up not pushed yet, one already sent",
+      "world": {
+        "logs": [
+          {
+            "kind": "action",
+            "id": "a1",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "stop-session",
+            "target": {
+              "session": "x1"
+            },
+            "reason": {
+              "cause": "session-dead",
+              "text": "No process, no slot, log quiet."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a2",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "stop-session",
+            "target": {
+              "session": "x2"
+            },
+            "reason": {
+              "cause": "session-dead",
+              "text": "No process, no slot, log quiet."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a3",
+            "watcher": "build-watchdog",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "give-up",
+            "target": {
+              "build": "b1"
+            },
+            "reason": {
+              "cause": "exit-failed",
+              "text": "Three retries used."
+            }
+          },
+          {
+            "kind": "action",
+            "id": "a4",
+            "watcher": "expected-state",
+            "at": "2026-12-08T11:59:00.000Z",
+            "action": "stop-session",
+            "target": {
+              "session": "x1"
+            },
+            "reason": {
+              "cause": "session-dead",
+              "text": "No process, no slot, log quiet."
+            },
+            "checked": {
+              "slot": null,
+              "log": {
+                "lastLineAt": "2026-12-08T11:15:00.000Z"
+              },
+              "pid": false,
+              "tmux": false,
+              "startedAt": "2026-12-08T10:30:00.000Z",
+              "lastOutputAt": "2026-12-08T11:15:00.000Z",
+              "lastSeenAt": "2026-12-08T11:15:00.000Z"
+            },
+            "push": {
+              "mode": "batch",
+              "at": "2026-12-08T12:00:00.000Z",
+              "batch": "b1",
+              "delivered": true
+            }
+          }
+        ]
+      },
+      "out": {
+        "now": [
+          "a3"
+        ],
+        "batch": [
+          "a1",
+          "a2"
+        ]
+      }
+    }
+  ]
+}
