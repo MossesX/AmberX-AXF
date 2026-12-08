@@ -30,7 +30,8 @@ writeFileSync(join(A, 'w3', '.claude.json'), JSON.stringify({ oauthAccount: { em
 writeFileSync(join(A, '.active'), 'console\n');
 writeFileSync(join(SH, '.credentials.json'), creds('console'));
 writeFileSync(join(SH, 'settings.json'), '{}');
-const ENV = { AXF_CLAUDE_ACCOUNTS: A, AXF_CLAUDE_HOME: SH, AXF_CLAUDE_GLOBAL: join(tmp, 'g.json'), AXF_CLAUDE_SEEN: join(W, 'seen.json'), AXF_CLAUDE_WORKERS: W, AXF_HEADLESS_DIR: HD };
+const ENV = { AXF_CLAUDE_ACCOUNTS: A, AXF_CLAUDE_HOME: SH, AXF_CLAUDE_GLOBAL: join(tmp, 'g.json'), AXF_CLAUDE_SEEN: join(W, 'seen.json'), AXF_CLAUDE_WORKERS: W, AXF_HEADLESS_DIR: HD,
+  AXF_CLAUDE_SETTINGS_FILE: join(tmp, 'claude-settings.json') }; // the account mode never comes from the host's own settings
 Object.assign(process.env, ENV);
 const X = await import('./claude-workers.mjs');
 const env = { ...process.env };
@@ -193,6 +194,104 @@ ok(X.noteFor('s1', env) === 'Worker accounts: w1: 1 run, $2.00; w2: 1 run, $1.50
 const s1 = X.status(env, now).accounts.find((a) => a.name === 'w1');
 ok(s1.costToday === 2 && s1.runsToday === 1 && s1.recent[0].name === 'b1', 'cost and runs per account');
 ok(X.status(env, now).accounts.find((a) => a.name === 'w3').email === 'w3@example.com', 'email from the account\'s own folder');
+
+console.log('account mode (one / multi), the named account first, the 30-minute recheck');
+{
+  // a clean slate for this block; everything it touches is put back at the end
+  const keep = ['workers.json', 'worker-state.json'].map((f) => [join(W, f), read(join(W, f))]);
+  const keepEvents = read(join(HD, 'events.jsonl'));
+  const SF = join(tmp, 'claude-settings.json');
+  const envM = { ...env, AXF_CLAUDE_SETTINGS_FILE: SF, AXF_WORKERS_ALIVE: 'm1,m2,m3' };
+  const settings = (values) => writeFileSync(SF, JSON.stringify({ values }));
+  const clear = () => writeFileSync(join(W, 'worker-state.json'), JSON.stringify({ limits: {}, claims: {}, usage: {} }));
+  const MIN = 60e3; const HOURS = 3600e3;
+  writeFileSync(join(HD, 'events.jsonl'), ''); setWorkers(['w1', 'w2', 'w3']); clear();
+
+  // no settings document, or a value it does not know: multi, routed as before
+  ok(X.accountsPolicy(envM).mode === 'multi' && X.accountsPolicy(envM).account === '', 'no settings = multi mode, no account');
+  settings({ 'accounts.mode': 'several', 'accounts.account': '../evil' });
+  ok(X.accountsPolicy(envM).mode === 'multi' && X.accountsPolicy(envM).account === '', 'an unknown mode or a bad name = multi, no account');
+  const sM = X.status(envM, now);
+  ok(sM.mode === 'multi' && sM.oneAccount === '' && sM.nextRecheck === null && sM.recheckMinutes === 30, 'status: multi mode, nothing to recheck');
+  ok(X.route({}, envM, now) === 'w1', 'multi mode routes as before');
+  ok(/^mode\s+multi account · no account is out \(every 30 min\)$/.test(X.statusLines(sM)[0]), 'the status lines start with the mode');
+
+  // one-account mode: the account Brett picked takes every job, and no other account takes over
+  settings({ 'accounts.mode': 'one', 'accounts.account': 'w2' });
+  const sO = X.status(envM, now);
+  ok(sO.mode === 'one' && sO.oneAccount === 'w2' && sO.buildAccount === 'w2' && sO.accounts.every((a) => a.buildPick === 'w2'), 'status: one-account mode and the pick');
+  ok(/^mode\s+one account: w2 /.test(X.statusLines(sO)[0]), 'the mode line names the pick');
+  ok(X.route({}, envM, now) === 'w2', 'one-account mode: the picked account');
+  ok(X.route({ prefer: 'w3' }, envM, now) === 'w2', 'one-account mode: another named account does not win');
+  ok(X.preview({}, {}, envM, now).mode === 'one', 'the decision carries the mode');
+  X.markLimit('w2', { kind: 'usage', until: now + 5 * HOURS }, envM, now);
+  ok(X.route({}, envM, now + MIN) === '', 'one-account mode: the pick is out = no account, never another one');
+  clear();
+  // no pick in the settings: the one build account, else the console's own account
+  settings({ 'accounts.mode': 'one' });
+  ok(X.status(envM, now).oneAccount === 'console' && X.route({}, envM, now) === 'console', 'one-account mode, no pick: the console\'s account');
+  X.setBuildAccount('w3', envM);
+  ok(X.status(envM, now).oneAccount === 'w3' && X.route({}, envM, now) === 'w3', 'one-account mode, no pick: the one build account');
+  X.setBuildAccount('off', envM);
+
+  // multi mode: the account Brett names goes first, when it can start the job now
+  settings({ 'accounts.mode': 'multi', 'accounts.account': 'w2' });
+  ok(X.status(envM, now).named === 'w2' && X.route({}, envM, now) === 'w2', 'multi mode: the account named in the settings goes first');
+  ok(X.route({ prefer: 'w3' }, envM, now) === 'w3', 'the account named for this job goes before that');
+  const dN = X.preview({}, { prefer: 'w3' }, envM, now);
+  ok(dN.named === 'w3' && /account Brett named/.test(dN.why) && dN.mode === 'multi', 'the decision says it was named');
+  ok(X.route({ exclude: ['w2'] }, envM, now) === 'w1', 'a named account that is excluded: the normal routing');
+  X.markLimit('w2', { kind: 'usage', until: now + 5 * HOURS }, envM, now);
+  const dOut = X.preview({}, {}, envM, now + MIN);
+  ok(dOut.account === 'w1' && /w2 was tried first/.test(dOut.why), 'a named account that is out: tried first, then the normal routing');
+  clear(); settings({ 'accounts.mode': 'multi' });
+
+  // an account that is out is rechecked every 30 minutes
+  X.markLimit('w1', { kind: 'usage', until: now + 5 * HOURS }, envM, now);
+  const sR = X.status(envM, now + 10 * MIN);
+  ok(sR.nextRecheck?.account === 'w1' && sR.nextRecheck.at === new Date(now + 30 * MIN).toISOString() && sR.nextRecheck.due === false, 'status: the next recheck, 30 minutes after it went out');
+  ok(/next recheck w1 /.test(X.statusLines(sR)[0]) && X.statusLines(sR).some((l) => /w1.* · out until .* · recheck /.test(l)), 'the status lines show the recheck');
+  ok(X.route({}, envM, now + 10 * MIN) === 'w2', 'before the recheck: the account stays out');
+  ok(X.status(envM, now + 31 * MIN).nextRecheck.due === true, 'status: the recheck is due');
+  const dR = X.preview({}, {}, envM, now + 31 * MIN);
+  ok(dR.account === 'w1' && dR.recheck === true && /30-minute recheck/.test(dR.why), 'recheck due: one job tries the account again');
+  ok(X.claim('m1', {}, {}, envM, now + 31 * MIN).account === 'w1', 'a claim takes the recheck');
+  ok(X.claim('m2', {}, {}, envM, now + 32 * MIN).account === 'w2', 'only one job per recheck: the next one goes elsewhere');
+  ok(X.status(envM, now + 32 * MIN).nextRecheck.at === new Date(now + 61 * MIN).toISOString(), 'the next recheck is 30 minutes after that try');
+  X.release('m1', envM); X.release('m2', envM);
+  ok(X.route({}, envM, now + 62 * MIN) === 'w1', 'still out half an hour later: rechecked again');
+  // the recheck run hit the limit again: out afresh, the clock starts over
+  X.markLimit('w1', { kind: 'usage', until: now + 5 * HOURS }, envM, now + 62 * MIN);
+  ok(X.route({}, envM, now + 70 * MIN) === 'w2' && X.status(envM, now + 70 * MIN).nextRecheck.at === new Date(now + 92 * MIN).toISOString(), 'a recheck that hits the limit again: out afresh');
+  // the recheck run ended with usage left: the limit goes
+  ok(X.claim('m3', {}, {}, envM, now + 93 * MIN).account === 'w1', 'the next recheck');
+  X.recordUsage('w1', { utilization: 0.4, window: 'five_hour', resetsAt: now + 4 * HOURS, status: 'allowed' }, envM, now + 95 * MIN);
+  X.release('m3', envM);
+  const sBack = X.status(envM, now + 96 * MIN);
+  ok(!sBack.accounts.find((a) => a.name === 'w1').limited && sBack.nextRecheck === null && X.route({}, envM, now + 96 * MIN) === 'w1', 'a recheck that ran with usage left: the account is back');
+  // a recheck never runs past the limit's own end
+  X.markLimit('w1', { kind: 'usage', until: now + 10 * MIN }, envM, now);
+  ok(X.status(envM, now + MIN).nextRecheck.at === new Date(now + 10 * MIN).toISOString(), 'a limit that ends sooner: the recheck is its end');
+  clear();
+  // one-account mode rechecks its pick the same way
+  settings({ 'accounts.mode': 'one', 'accounts.account': 'w2' });
+  X.markLimit('w2', { kind: 'usage', until: now + 5 * HOURS }, envM, now);
+  ok(X.route({}, envM, now + 29 * MIN) === '' && X.route({}, envM, now + 30 * MIN) === 'w2', 'one-account mode: the pick is rechecked after 30 minutes');
+
+  // the CLI: route --account, status and mode
+  const cliM = (...a) => spawnSync(process.execPath, [join(HERE, 'claude-workers.mjs'), ...a], { env: envM, encoding: 'utf8' });
+  clear(); settings({ 'accounts.mode': 'multi' });
+  ok(cliM('route', '--account', 'w3').stdout.trim() === 'w3' && cliM('route').stdout.trim() === 'w1', 'CLI: route --account tries that account first');
+  settings({ 'accounts.mode': 'one', 'accounts.account': 'w2' });
+  ok(cliM('route', '--account', 'w3').stdout.trim() === 'w2', 'CLI: one-account mode routes to the pick');
+  ok(/^mode\s+one account: w2 · no account is out/.test(cliM('status').stdout), 'CLI: status shows the mode and the recheck');
+  const mJ = JSON.parse(cliM('mode', '--json').stdout);
+  ok(mJ.mode === 'one' && mJ.oneAccount === 'w2' && mJ.nextRecheck === null && mJ.recheckMinutes === 30, 'CLI: mode --json');
+  ok(JSON.parse(cliM('status', '--json').stdout).mode === 'one', 'CLI: status --json carries the mode');
+
+  for (const [f, text] of keep) { if (text) writeFileSync(f, text); else rmSync(f, { force: true }); }
+  writeFileSync(join(HD, 'events.jsonl'), keepEvents);
+}
 
 console.log('remove');
 ok(/is the console's account/.test((() => { try { X.remove('console', env, now); } catch (e) { return e.message; } return ''; })()), 'never the console\'s account');
