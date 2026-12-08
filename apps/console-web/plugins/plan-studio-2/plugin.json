@@ -53,6 +53,7 @@
       "framework/spec/check-build-items.mjs",
       "framework/cli/store-profile-reset.mjs",
       "framework/cli/build-id.mjs",
+      "_claude/memory/decisions.md",
       "framework/spec/check-build-id-makers.mjs",
       "apps/console-web/scripts/fix-pr-shots.mjs",
       "framework/spec/LANDING-LINE.md",
