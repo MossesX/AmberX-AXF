@@ -552,6 +552,18 @@
         "title": "Open the fix PR in the orchestrator",
         "text": "Shown when this plan's build waits on a fix PR (its CI went red, so the lander opened a fix build off main). Opens the orchestrator on the latest fix attempt's row, where its PR, CI and status are. The chip beside it names the fix PR, the attempt and where it stands.",
         "kind": "button"
+      },
+      {
+        "target": "create-build",
+        "title": "Create build",
+        "kind": "button",
+        "text": "Makes one build from the items selected in the tree: single steps, features at any depth (everything under them comes along) or the whole plan. A preview shows what it covers and anything already sent or done before you confirm. The build lands in Pending and the orchestrator splits it into steps."
+      },
+      {
+        "target": "selection",
+        "title": "Selected items",
+        "kind": "field",
+        "text": "Ctrl/Cmd-click adds or removes an item, Shift-click takes a range. Select the plan itself to build the whole plan. Create build turns the selection into one build. Also from the CLI (selection-build.mjs preview|create) and the commands selection-preview and selection-build."
       }
     ],
     "intros": [

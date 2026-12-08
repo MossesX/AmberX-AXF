@@ -25,3 +25,36 @@ Decision: `_claude/memory/decisions.md` → "The profile tag of a Plan Studio 2.
 ```
 node apps/console-web/plugins/plan-studio-2/tree.mjs build "<plan>" [--profile p [--profile-reason "…"]] [--preview]
 ```
+
+## Select items and build them
+
+Any part of a plan becomes one build: single steps, features at any depth, or the whole plan.
+
+**In the console** (Plan Studio 2.0): multi-select items in the tree (Ctrl/Cmd-click adds or removes one, Shift-click
+takes a range; a selected feature brings everything under it), or select the plan itself for the whole plan. Click
+**Create build**: a preview shows the title, the items it covers and anything already sent or done; confirm to make the
+build.
+
+**CLI**
+
+```
+node apps/console-web/plugins/plan-studio-2/selection-build.mjs preview --plan <id> --items a,b
+node apps/console-web/plugins/plan-studio-2/selection-build.mjs create  --plan <id> --items a,b --said "…"
+node apps/console-web/plugins/plan-studio-2/selection-build.mjs create  --plan <id> --whole --said "…"
+```
+
+**Routes** (also the plugin commands `selection-preview` and `selection-build`, so MCP, `axf console …` and voice get
+them through plugin-commands):
+
+- `POST /api/plugins/plan-studio-2/selection/preview`: read only, writes nothing.
+- `POST /api/plugins/plan-studio-2/selection/build`: makes the build.
+
+Body: `{ planId, itemIds[], whole?, title?, said, force? }`. `itemIds` or `whole: true` picks the items; `title`
+overrides the plan's title; `force` sends items that are already sent or done again. `said` is Brett's exact words
+asking for the build, never a summary.
+
+Rules:
+
+- One selection, one build. The build ID comes from the one build ID maker, never made up here.
+- The build lands in **Pending**. The orchestrator's splitting stage designs its steps; the selected items go along as
+  planning notes, as with Send to build.

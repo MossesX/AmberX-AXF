@@ -199,6 +199,19 @@
         "description": "The item becomes one pending Pipeline 2.0 build (its open steps kept as planning notes; the orchestrator's splitting stage designs the build steps); `preview: true` shows it without writing it."
       },
       {
+        "route": "POST /selection/preview",
+        "id": "selection-preview",
+        "title": "Preview a build from selected items",
+        "description": "Shows the one build that Create build would make from a selection, without writing anything: `planId` (the plan), `itemIds` (the selected steps or features, any depth) or `whole: true` (the whole plan), optional `title`, `said` (Brett's words) and `force`. Answers with the title, the items it covers (a selected feature brings everything under it), what is already sent or done, and why it would be refused.",
+        "readOnly": true
+      },
+      {
+        "route": "POST /selection/build",
+        "id": "selection-build",
+        "title": "Create one build from selected items",
+        "description": "Makes one pending Pipeline 2.0 build from a selection in a plan: `planId`, `itemIds` (steps or features at any depth) or `whole: true`, optional `title` and `force` (send items that are already sent or done again), and `said`, which must be Brett's exact words asking for the build, never a summary. The build ID comes from the one build ID maker; the build lands in Pending and the orchestrator's splitting stage designs its steps."
+      },
+      {
         "route": "POST /emergency",
         "id": "emergency",
         "title": "Send as an emergency build",
