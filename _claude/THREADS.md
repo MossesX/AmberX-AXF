@@ -853,10 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-08 12:02 UTC · `rebuild-gizmo-from-scratch-full-claude-style-cha` added (3 steps) (all) · foreign-write
-- 2026-12-08 12:02 UTC · `resolve-conflicts-and-land-pr-449-account-order` added (7 steps) (all) · foreign-write
-- 2026-12-08 12:02 UTC · `bug-asset-settings-nav-menu-tab-bar-toolbar-chan` added (3 steps) (all) · foreign-write
-- 2026-12-08 12:02 UTC · `asset-overrides-changed-asset-settings-override` added (3 steps) (all) · foreign-write
 - 2026-12-08 12:02 UTC · `overrides-summary-highlight-colour-setting-asset` added (3 steps) (all) · foreign-write
 - 2026-12-08 12:02 UTC · `molly-gap-axhub-cors` added (3 steps) (all) · foreign-write
 - 2026-12-08 12:02 UTC · `molly-gap-expenses-cors` added (3 steps) (all) · foreign-write
@@ -1253,6 +1249,10 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-08 12:02 UTC · `fix-x-gallery-mockup-publish-workflow` added (2 steps) (all) · foreign-write
 - 2026-12-08 12:02 UTC · `watchdog-fix-dispatcher-pipeline2-mjs-3` added (1 steps) (all) · foreign-write
 - 2026-12-08 12:02 UTC · `archive-build-detail-reach-rows-tagged` note (all) · orchestrator
+- 2026-12-08 12:02 UTC · `watchdog-fix-dispatcher-pipeline2-mjs-3` → pulling-main (all) · orchestrator
+- 2026-12-08 12:03 UTC · `archive-build-detail-reach-rows-tagged` note (all) · orchestrator
+- 2026-12-08 12:03 UTC · `x-gallery-mockup-at-demo-amberxai-com` note (all) · watchdog
+- 2026-12-08 12:03 UTC · `watchdog-fix-dispatcher-pipeline2-mjs-3` branch lander/watchdog-fix-dispatcher-pipeline2-mjs-3, PR 1152, note (all) · orchestrator
 
 ## Token passes (log)
 
