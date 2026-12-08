@@ -853,10 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-08 13:46 UTC · `app-voice-commands` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `apps-control-surface` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `tab-group-assets` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `jump-menu-asset` added (5 steps) (all) · foreign-write
 - 2026-12-08 13:46 UTC · `settings-placement-everywhere` added (6 steps) (all) · foreign-write
 - 2026-12-08 13:46 UTC · `molly-multi-instance-tabs` added (4 steps) (all) · foreign-write
 - 2026-12-08 13:46 UTC · `live-sessions-plugin` added (6 steps) (all) · foreign-write
@@ -1253,6 +1249,10 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-08 19:17 UTC · `handoff-session-threads` note (all) · lander
 - 2026-12-08 19:17 UTC · `fix-archive-build-detail-reach-rows-6` → archived, note (all) · headless
 - 2026-12-08 19:38 UTC · `archive-build-detail-reach-rows-tagged` → landed, note (all) · lander
+- 2026-12-08 19:38 UTC · `archive-build-detail-reach-rows-tagged` note (all) · verify
+- 2026-12-08 19:38 UTC · `land-overlay-mic-build-merge-main-pr` → archived (all) · lander
+- 2026-12-08 21:17 UTC · `handoff-session-threads` → merging-main (all) · lander
+- 2026-12-08 21:17 UTC · `handoff-session-threads` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
