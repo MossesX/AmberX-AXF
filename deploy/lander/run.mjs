@@ -1214,6 +1214,21 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
         const own = L.failedIn(b) === 'merging-main' && !!head && b.landing?.green?.head === head;
         const ci = own ? 'success' : await handCi(head, sha);
         const lastMerge = { pr: n, sha, head, at: str(pr.merged_at, 40) || at, ...(own ? {} : { byHand: true, ci, by: str(pr.merged_by?.login, 80) }) };
+        // Another build holds the active place and this one would have to take it to enter a landing phase: the store
+        // refuses that on every tick (Dec 8 2026: B-0046 and B-0047, merged by hand, read failed for hours while their
+        // code was on main, and the fix chain of B-0046 kept going). A merged PR touches main no more, so the merge is
+        // recorded where the build stands; when it was the build's last PR the build lands from there (failed → landed
+        // is a retry forward and landed is no active status: the place is never asked for).
+        const holder = dry ? null : L.placeHolder(store.read(), b);
+        if (holder) {
+          if (!write({ landing: { merged: [...new Set([...L.landingOf(b).merged, n])], lastMerge, ...NEW_HEAD, mainPull: null, fixes: null }, note: `Lander: PR #${n} ${own ? 'is merged' : `was merged by hand${lastMerge.by ? ` by ${lastMerge.by}` : ''}`} (${sha.slice(0, 9)}${own ? '' : `, CI ${ci}`}): recorded without the active place (${holder.id} holds it).` })) return 'stop';
+          act(`PR #${n} ${own ? 'is merged' : `was merged by hand (${sha.slice(0, 9)}, CI ${ci})`}: recorded beside ${holder.id}, which holds the active place`);
+          const left = L.groupState(b);
+          if (left.inFlight || left.waiting.length) { out.waiting = `PR #${n} is merged; the rest of ${b.id} waits for the active place (${holder.id} holds it)`; return 'stop'; }
+          const goneRef = str(pr.head?.ref, 250) || branchFor(b, openedCount(b));
+          if (goneRef && goneRef !== s.base) git(['push', '-q', s.remote, '--delete', goneRef]);
+          return land();
+        }
         if (!write({ status: 'merging-pr', group: true, failure: null, landing: { merged: [...new Set([...L.landingOf(b).merged, n])], lastMerge, ...NEW_HEAD, mainPull: null, fixes: null }, note: own ? `Lander: PR #${n} is merged (${sha.slice(0, 9)}).` : `Lander: PR #${n} was merged by hand${lastMerge.by ? ` by ${lastMerge.by}` : ''} (${sha.slice(0, 9)}, CI ${ci}): recorded, the build goes on.` })) return 'stop';
         act(own ? `PR #${n} is merged` : `PR #${n} was merged by hand (${sha.slice(0, 9)}, CI ${ci}): recorded`);
         const gone = str(pr.head?.ref, 250) || branchFor(b, openedCount(b));

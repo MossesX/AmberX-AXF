@@ -279,6 +279,16 @@ export function pickBuild(builds) {
   return { build: all[0] || null, others: all.slice(1).map((b) => b.id) };
 }
 
+/**
+ * The other build that holds the one active place while `b` does not: the build `b` would have to take the place from
+ * to enter a landing phase (the builds store refuses that move). null when the place is free, when `b` holds it
+ * itself, or when `b` runs beside the line (an emergency or a hand build never needs the place).
+ */
+export function placeHolder(builds, b) {
+  if (!b || besideLine(b) || holdsPlace(b)) return null;
+  return (Array.isArray(builds) ? builds : []).find((x) => x && x.id !== b.id && !x.deleted && holdsPlace(x) && !besideLine(x)) || null;
+}
+
 /** The whole merge line, in the order the lander works it: emergency builds, the ones already landing, the oldest finished, then the stopped ones. */
 export function lineOf(builds) {
   const landing = (Array.isArray(builds) ? builds : []).filter(isLanding);
