@@ -594,6 +594,33 @@ Kotlin reader is needed (a Host services card in AmberX), it ports `serviceState
 the `states`, `calls`, `healthItems` and `adopted` blocks of the fixture (adopted schedules: `adopted`, `cron`,
 `health.freshness`).
 
+## Deferred: the watchdog rule support cores (Dec 8 2026)
+
+Build watchdog-rule-support-builds (40 steps, web / Node only; the builds behind the Tighten Up Watchdog rule decisions,
+report `_claude/builds/reports/watchdog-rule-support-builds.md`) adds or changes these reference engines. **Every Kotlin
+twin is deferred** (no new Android work): all of them are decided on the VPS (the watchdogs, the dispatcher, the lander,
+the console server), and Android only reads the results (a build's status, a setting's value, a feature row). A Kotlin
+host that takes one of these decisions itself ports the engine first and replays the fixture named here.
+
+| Contract | Reference engine | Fixture / check | What a Kotlin twin would port |
+|---|---|---|---|
+| watchdog-rules@1 (the six review rules every watcher is judged by) | `core/watchdog-rules.mjs` (`RULES`, `gate`, `evaluate`, `pushPlan`, `evidence`, `isAlive`) | `spec/fixtures/watchdog-rules.json`, `spec/check-watchdog-rules.mjs` | `WatchdogRules`: the verdict functions over `{ sessions, slots, logs, builds }`, replaying the fixture |
+| queue-ask@1 (the queue action records who asked) | `core/build-pipeline.mjs` (`queueAsk`; `queuedBy`, `queuedSaid`, `queuedAt`) | `spec/fixtures/build-pipeline.json`, `spec/check-build-pipeline.mjs` | `queueAsk` beside the deferred build-pipeline@1 twin (section above); `build-pipeline.d.mts` still needs the new exports |
+| pipeline-policy@1 (one retry setting, one alert setting) | `core/pipeline-policy.mjs` (`retries`, `alerts`, `mayRetry`, `alertRoute`, `migrate`) | `spec/check-pipeline-policy.mjs` (no fixture file: the cases are in the check) | `PipelinePolicy`: the two readers and their defaults (`pipeline.retries` 3, `pipeline.alerts` batched) |
+| emergency-builds@1 (kind `emergency`, 2 slots, holds the line, a failed one stops) | `core/emergency-builds.mjs` (`isEmergency`, `slotPlan`, `lineHold`, `onFailure`, `verdict`) | `spec/fixtures/emergency-builds.json`, `spec/check-emergency-builds.mjs` | `EmergencyBuilds`: the pure rule, replaying the fixture |
+| step-groups@1 (a PR with unmerged step groups is held) | `core/step-groups.mjs` (`stepGroups`, `groupState`, `holdVerdict`, `slotLine`) | `spec/check-lander-hooks.mjs` (scratch git repos, no fixture file) | `StepGroups`: grouping and the hold verdict; a fixture has to be cut from the check's cases first |
+| completely-landed@1 (landed = merged and installed) | `core/completely-landed.mjs` (`completelyLanded`, `landedState`, `installVerdict`, `installPatch`) | `spec/check-completely-landed.mjs` (no fixture file) | `CompletelyLanded`: reading `landed.mergedAt` / `landed.installedAt` / `landed.installOk`; a fixture has to be cut first |
+| features@1 (one row per feature) | `core/features.mjs` (`norm`, `applySet`, `filterRows`, `planImport`, `verifyImport`) | `spec/check-features.mjs` (runs the import over the real catalog) | `Features`: the row shape and the filters for a reader; the import stays on the VPS |
+| settings-store@1 (every plugin's settings in one store) | `core/settings-store.mjs` (`normDef`, `checkWrite`, `resolve`, `planMigration`, `createSettingsStore`); Python twin `apps/console-web/server/settings_store.py` | `spec/fixtures/settings-store.json`, `spec/check-settings-store.mjs` | `SettingsStore`: `resolve` and `checkWrite` (owner-only keys refused from sessions), replaying the fixture as the Python twin does |
+| ci-skip@1, changed: no rule skips by itself | `core/ci-skip.mjs` (`decide` is always `ask`; `skipRequest`, `requestAllows`, `personName`) | `spec/fixtures/ci-skip.json` (regenerated), `spec/check-ci-skip.mjs` | the request rule: a skip counts only when a person signed it for exactly that head |
+| builds@1, changed: the rule 25 fields | `framework/plan/builds-store-core.mjs` (`BUILD_KINDS`, `normLandedRecord`, `normRebuild`, `normCost`, `isCompletelyLanded`, `migrateBuildFields`; store version 3) | `spec/check-builds-store.mjs` | a Kotlin reader of build records must keep the new optional fields (`kind`, `jobType`, `queuedBy`, `queuedSaid`, `queuedAt`, `landed.*`, `rebuild`, `cost`) and must not write a version 3 store back as version 2 |
+
+Recorded by their own steps, not repeated here: job-type@1 `changesCode` and the removed `land-build` type (the job
+types entry under Port status), and the Android console's `tracker.json` asset copy left behind when the feature tracker
+was removed. Host-only parts with no engine to port: session-start@1 (`spec/SESSION-START.md`, the console's
+claude-session plugin), headless-brief@1 (`deploy/headless-brief.mjs`), hooks@1 (`deploy/lander/hooks/`), fix-rule@1
+(`deploy/lander/fix-pr.mjs`, `run.mjs`), install-check@1 and ui-review-shots@1.
+
 ## Deferred: autofix@1, the Pipeline Autofixer's records (Nov 28 2026)
 
 Build pipeline-autofixer s1 (Fable, web only) adds `framework/core/pipeline-autofix.mjs`: the run (`normRun`,
