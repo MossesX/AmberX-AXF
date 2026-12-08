@@ -1,0 +1,57 @@
+{
+ "$axf": "asset@1",
+ "type": "toolbar",
+ "id": "features-viewer-toolbar-dense",
+ "name": "features-viewer-toolbar: Dense icons",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "Icons only on one short bar; names in the tooltips. Best on the phone.",
+ "tags": [
+  "ui-choice",
+  "choice-set:features-viewer-toolbar",
+  "choice-option:dense"
+ ],
+ "data": {
+  "scope": "view:features-viewer",
+  "variant": "icons",
+  "align": "start",
+  "showSearch": false,
+  "overflow": {
+   "when": "auto",
+   "keep": 0,
+   "label": "More"
+  },
+  "groups": [
+   {
+    "id": "list",
+    "label": "List",
+    "items": [
+     {
+      "id": "refresh",
+      "icon": "refresh",
+      "label": "Refresh",
+      "action": "handler:features-viewer.refresh",
+      "badge": "state:count",
+      "priority": 300,
+      "overflow": "never"
+     },
+     {
+      "id": "clear",
+      "icon": "x",
+      "label": "Clear filters",
+      "action": "handler:features-viewer.clear",
+      "enabledWhen": "filtered",
+      "priority": 250
+     },
+     {
+      "id": "expand",
+      "icon": "list",
+      "label": "Open all",
+      "action": "handler:features-viewer.expand",
+      "priority": 200
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,68 @@
+{
+  "$axf": "asset@1",
+  "type": "help",
+  "id": "features-viewer-help",
+  "name": "Features viewer help",
+  "version": "0.1.0",
+  "description": "Help mode entries (help@1) for the Features viewer plugin.",
+  "author": "Brett",
+  "tags": [
+    "help"
+  ],
+  "data": {
+    "scope": "plugin:features-viewer",
+    "entries": [
+      {
+        "target": "view:features-viewer",
+        "title": "Features",
+        "text": "Every feature of the framework in one list, read from the features table: its status, where it lives and the build that shipped it.",
+        "kind": "screen"
+      },
+      {
+        "target": "search",
+        "title": "Search",
+        "text": "Finds features by any word in their title, area, module, plugin, app, build, branch or notes. Type #397 to find the feature a PR shipped."
+      },
+      {
+        "target": "status",
+        "title": "Status",
+        "text": "Shows only the features in one status: built, partial, placeholder, planned or shipped. The number beside each is how many match your search."
+      },
+      {
+        "target": "grid:features-viewer",
+        "title": "Features grid",
+        "text": "One row per feature. Tap a column name to sort by it, tap a row's arrow to see its notes and every field."
+      },
+      {
+        "target": "refresh",
+        "title": "Refresh",
+        "text": "Reads the features table again now, instead of the copy kept for a few seconds."
+      },
+      {
+        "target": "clear",
+        "title": "Clear filters",
+        "text": "Empties the search and shows every status again."
+      },
+      {
+        "target": "expand",
+        "title": "Open all",
+        "text": "Opens every row to show its details, or closes them all when they are open."
+      },
+      {
+        "target": "features-viewer",
+        "title": "Features viewer settings",
+        "text": "The Features viewer under Settings → Plugins: install or uninstall it. Uninstalling never touches the features table itself."
+      }
+    ],
+    "intros": [
+      {
+        "screen": "features-viewer",
+        "title": "Features",
+        "steps": [
+          { "say": "This is every feature of the framework, one row each, straight from the features table.", "target": "" },
+          { "say": "Type in Search or pick a Status to narrow it down, and tap a row to see its details.", "target": "" }
+        ]
+      }
+    ]
+  }
+}

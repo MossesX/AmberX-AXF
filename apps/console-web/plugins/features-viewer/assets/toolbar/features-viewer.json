@@ -1,0 +1,56 @@
+{
+  "$axf": "asset@1",
+  "type": "toolbar",
+  "version": "1.0.0",
+  "author": "AmberX AXF",
+  "id": "features-viewer",
+  "name": "Features",
+  "description": "The Features viewer toolbar: refresh the table, clear the search and status filter, open every row.",
+  "tags": [
+    "page",
+    "features-viewer"
+  ],
+  "data": {
+    "scope": "view:features-viewer",
+    "variant": "icons-labels",
+    "align": "start",
+    "showSearch": false,
+    "overflow": {
+      "when": "auto",
+      "keep": 1,
+      "label": "More"
+    },
+    "groups": [
+      {
+        "id": "list",
+        "label": "List",
+        "items": [
+          {
+            "id": "refresh",
+            "icon": "refresh",
+            "label": "Refresh",
+            "action": "handler:features-viewer.refresh",
+            "badge": "state:count",
+            "priority": 300,
+            "overflow": "never"
+          },
+          {
+            "id": "clear",
+            "icon": "x",
+            "label": "Clear filters",
+            "action": "handler:features-viewer.clear",
+            "enabledWhen": "filtered",
+            "priority": 250
+          },
+          {
+            "id": "expand",
+            "icon": "list",
+            "label": "Open all",
+            "action": "handler:features-viewer.expand",
+            "priority": 200
+          }
+        ]
+      }
+    ]
+  }
+}
