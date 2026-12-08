@@ -1,0 +1,3260 @@
+{
+ "$axf": "rule-decisions@1",
+ "rev": 1,
+ "review": {
+  "title": "Tighten Up Watchdog",
+  "plan": "tighten-up-watchdog",
+  "clashCheckPlan": "tighten-up-watchdog-clash-check",
+  "applyBuild": "apply-tighten-up-watchdog-rule-decisions",
+  "supportPlan": "watchdog-rule-support-builds",
+  "held": "2026-12-07",
+  "said": "Brett, Dec 7 2026 (voice): go through every watchdog rule one at a time, explain it, keep, change or remove, one item each.\n\nBrett's words (voice, Dec 7 2026, 7:49 AM): \"We're gonna make a new plan in Plan Studio called Tighten Up Watchdog, and we're going to go through all those rules one at a time and decide what to do with them. You're going to give me suggestions on keep or change or remove, explain what they do, and any possible concerns. Each one will get an item in Plan Studio.\"\n\nRelated: plan watchdog-checks-reality-not-labels-slots (made 7:47 AM, not sent) is item 1 here.",
+  "split": "Brett decided rules 1 to 39 and the new items; he handed rules 40 to 84 to Amber (voice, Dec 7 2026) and kept 65 himself.",
+  "numbering": "1-6 watchdog rules, 7-17 lander and gate rules, 18-75 the VPS build rules in store order (ruleId), 76-84 the nine watchdog settings (setting)."
+ },
+ "seededAt": "2026-12-08T00:00:00Z",
+ "seededFrom": "Plan Studio plan tighten-up-watchdog (export 2026-12-08)",
+ "entries": [
+  {
+   "id": "rule-1",
+   "number": 1,
+   "kind": "rule",
+   "area": "watchdog",
+   "ruleId": null,
+   "setting": null,
+   "rule": "Watchdog checks what is really running (slots and live sessions), not labels",
+   "decision": "KEEP",
+   "decisionType": "keep",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [
+    "rule-71"
+   ],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): keep.",
+   "conflicts": [
+    {
+     "with": "rule-71",
+     "explained": "Rule 71 has the dispatcher clear ghost and dead slot holders; rule 1 has the watchdog do the same job. Two doers can both grab the same slot.",
+     "settled": "One doer: the watchdog clears (rule 1 kept); 71 merges into 1 and the dispatcher only asks the live count."
+    },
+    {
+     "with": "rule-63",
+     "explained": "Rule 63 already counts what is really running before any launch.",
+     "settled": "Rule 1 uses 63's live count instead of building a second one."
+    }
+   ],
+   "whyKept": "Brett: keep. It is what rule 71's job merges into (one doer).",
+   "notes": [],
+   "applied": {
+    "state": "in-force",
+    "note": "Kept as it is."
+   },
+   "planItem": "rule-1-watchdog-checks-what-is-r-ttud"
+  },
+  {
+   "id": "rule-2",
+   "number": 2,
+   "kind": "rule",
+   "area": "watchdog",
+   "ruleId": null,
+   "setting": null,
+   "rule": "Stuck means no progress, not a clock running out",
+   "decision": "KEEP",
+   "decisionType": "keep",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): keep.",
+   "conflicts": [
+    {
+     "with": "rule-77",
+     "explained": "staleMin (20 minutes) was first read as a clock running out, which rule 2 forbids.",
+     "settled": "Corrected: the setting measures minutes with no output, which is no progress. 77 is rule 2's measure, never last-changed."
+    }
+   ],
+   "whyKept": "Brett: keep.",
+   "notes": [],
+   "applied": {
+    "state": "in-force",
+    "note": "Kept as it is."
+   },
+   "planItem": "rule-2-stuck-means-no-progress-n-thfc"
+  },
+  {
+   "id": "rule-3",
+   "number": 3,
+   "kind": "rule",
+   "area": "watchdog",
+   "ruleId": null,
+   "setting": null,
+   "rule": "Something watches the watchdog (heartbeat check, alert if it dies or stalls)",
+   "decision": "KEEP",
+   "decisionType": "keep",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): keep. A small separate check (cron) sees when the watchdog's heartbeat stops updating and alerts Brett, since a dead or frozen watchdog can't notice itself.",
+   "conflicts": [
+    {
+     "with": "rule-80",
+     "explained": "Rule 3's heartbeat check keys off the watchdog's one-minute beat.",
+     "settled": "No clash: both kept."
+    }
+   ],
+   "whyKept": "Brett: keep. A dead or frozen watchdog can't notice itself.",
+   "notes": [],
+   "applied": {
+    "state": "in-force",
+    "note": "Kept as it is."
+   },
+   "planItem": "rule-3-something-watches-the-wat-9vs2"
+  },
+  {
+   "id": "rule-4",
+   "number": 4,
+   "kind": "rule",
+   "area": "watchdog",
+   "ruleId": null,
+   "setting": null,
+   "rule": "No junk fix builds (log and alert instead; file a fix to Pending only when the same problem repeats)",
+   "decision": "KEEP",
+   "decisionType": "keep",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): keep. Instead of filing a fix build for every session it stops (what made B-0008, B-0009, B-0038), the watchdog logs what it stopped and alerts Brett's phone. It files a fix, into Pending for Brett, only when the same problem keeps coming back.",
+   "conflicts": [
+    {
+     "with": "rule-84",
+     "explained": "This morning's 'drop 84' was really the watchdog filing fix builds for unknown sessions (B-0008, B-0009, B-0038).",
+     "settled": "That behaviour is dropped under rule 4; 84 is decided on its own."
+    },
+    {
+     "with": "rule-73",
+     "explained": "Fix builds the watchdog files could queue themselves through the 'launch builds without asking' switch.",
+     "settled": "Brett confirmed (Dec 7, 11:18 AM ET): anything the watchdog files waits in Pending for his tap."
+    }
+   ],
+   "whyKept": "Brett: keep. Stops junk fix builds like B-0008, B-0009, B-0038.",
+   "notes": [],
+   "applied": {
+    "state": "in-force",
+    "note": "Kept as it is."
+   },
+   "planItem": "rule-4-no-junk-fix-builds-log-an-6xm5"
+  },
+  {
+   "id": "rule-5",
+   "number": 5,
+   "kind": "rule",
+   "area": "watchdog",
+   "ruleId": null,
+   "setting": null,
+   "rule": "No spending without a reason (every retry, relaunch, account switch or fix session needs a checked reason, logged)",
+   "decision": "KEEP",
+   "decisionType": "keep",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): keep. Before the watchdog spends Claude usage (a retry, relaunch, account switch or fix session), it must have a real, checked reason (e.g. the session is really dead, not just labeled dead) and write that reason in its log. No reason, no spend.",
+   "conflicts": [
+    {
+     "with": "rule-79",
+     "explained": "Retries happen under the maxRetries setting.",
+     "settled": "A retry needs an outside cause and a checked reason logged first (5); 79 reads it."
+    },
+    {
+     "with": "rule-81",
+     "explained": "Retrying the same build in a burst spends usage with no new reason.",
+     "settled": "The cooldown fits rule 5; both kept."
+    }
+   ],
+   "whyKept": "Brett: keep. No reason, no spend.",
+   "notes": [],
+   "applied": {
+    "state": "in-force",
+    "note": "Kept as it is."
+   },
+   "planItem": "rule-5-no-spending-without-a-rea-b3ab"
+  },
+  {
+   "id": "rule-6",
+   "number": 6,
+   "kind": "rule",
+   "area": "watchdog",
+   "ruleId": null,
+   "setting": null,
+   "rule": "Every watchdog action is logged and pushed to the phone (batched)",
+   "decision": "KEEP",
+   "decisionType": "keep",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): keep. Every action the watchdog takes is logged and pushed to Brett's phone, with the pings batched so the phone is not flooded. Note: Phone Connect has been offline since Nov 27, so alerts don't reach him yet; Brett will deal with it after the review.",
+   "conflicts": [
+    {
+     "with": "rule-83",
+     "explained": "Two alert settings for the same thing (the watchdog's fyi and the global alerts), and fyi has an 'off'.",
+     "settled": "One alert setting: FYIs batched per rule 6, anything that needs Brett goes at once; 'off' dropped because rule 6 says every action is pushed."
+    },
+    {
+     "with": "rule-47",
+     "explained": "Phone Connect has been offline since Nov 27, so pushes do not reach Brett.",
+     "settled": "Rule 47 names the one app that delivers pushes and an undelivered push shows in the console banner."
+    }
+   ],
+   "whyKept": "Brett: keep.",
+   "notes": [],
+   "applied": {
+    "state": "in-force",
+    "note": "Kept as it is."
+   },
+   "planItem": "rule-6-every-watchdog-action-is--v7vu"
+  },
+  {
+   "id": "rule-7",
+   "number": 7,
+   "kind": "rule",
+   "area": "lander",
+   "ruleId": null,
+   "setting": null,
+   "rule": "Only the lander merges",
+   "decision": "CHANGE (on/off switch in landing settings + Brett-only API override)",
+   "decisionType": "change",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): change. The lander still merges by default. Add an on/off switch for this rule on the VPS Configuration screen, on the rule's own row in the gate rules (\"Only the lander merges\"), that turns the rule on or off permanently. Brett can also override it for one merge through the API, e.g. by telling Claude to do it, but only on Brett's own order: no session, agent or the VPS may decide on its own to merge outside the lander.\n\nReminder (Brett asked): rule 45 (merge-queue-only) says the same thing. Remind Brett when the review reaches 45, in this pass and in the clash-check plan.",
+   "conflicts": [
+    {
+     "with": "rule-45",
+     "explained": "Rule 45 (merge-queue-only) says the same thing as rule 7.",
+     "settled": "Rule 7 kept: Brett changed it (on/off switch, his own one-merge override). 45 has no switch, so two copies would fight; 45 deleted, its check stays under 7."
+    },
+    {
+     "with": "rule-46",
+     "explained": "Rule 46 repeats 'never merge'.",
+     "settled": "The line is stripped from 46; rule 7 owns it."
+    },
+    {
+     "with": "rule-57",
+     "explained": "Rule 57 lists landing a finished build as a recurring agent job.",
+     "settled": "Landing is removed as an agent job type; only the lander merges."
+    }
+   ],
+   "whyKept": "Brett: change. The lander still merges by default; the rule gets a switch and his own one-merge override.",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-7-only-the-lander-merges-de-sj96"
+  },
+  {
+   "id": "rule-8",
+   "number": 8,
+   "kind": "rule",
+   "area": "lander",
+   "ruleId": null,
+   "setting": null,
+   "rule": "CI green on the exact commit that lands, or no merge",
+   "decision": "KEEP",
+   "decisionType": "keep",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): keep. The lander only merges a PR when every CI check passed on the exact code going in. A failed check blocks it until the code is fixed; checks still running make it wait. Without this, CI only reports and nothing stops a red PR from merging.",
+   "conflicts": [
+    {
+     "with": "rule-21",
+     "explained": "Rule 21 has the VPS run the same check scripts CI already runs.",
+     "settled": "Rule 8 only lets a PR land on green CI on the exact commit, so 21 cannot catch anything CI missed; 21 deleted."
+    }
+   ],
+   "whyKept": "Brett: keep. Without it CI only reports and nothing stops a red PR from merging.",
+   "notes": [],
+   "applied": {
+    "state": "in-force",
+    "note": "Kept as it is."
+   },
+   "planItem": "rule-8-ci-green-on-the-exact-com-9g9k"
+  },
+  {
+   "id": "rule-9",
+   "number": 9,
+   "kind": "rule",
+   "area": "lander",
+   "ruleId": null,
+   "setting": null,
+   "rule": "Tests after the lander remakes generated files",
+   "decision": "KEEP (Brett has a note for later)",
+   "decisionType": "keep",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): keep. He has something to say about it later. What it does: some files are made by scripts, not by hand. When the lander merges, it remakes them fresh, after CI already ran, so CI never tested them. The lander runs two quick tests on them (control inventory check, project fixtures check), and if they fail, the PR does not land.",
+   "conflicts": [
+    {
+     "with": "rule-59",
+     "explained": "The catalog must not write to main on build events.",
+     "settled": "The catalog is remade at landing like the other generated files rule 9 tests."
+    }
+   ],
+   "whyKept": "Brett: keep. CI never tested the files the lander remakes.",
+   "notes": [],
+   "applied": {
+    "state": "in-force",
+    "note": "Kept as it is."
+   },
+   "planItem": "rule-9-tests-after-the-lander-re-6duu"
+  },
+  {
+   "id": "rule-10",
+   "number": 10,
+   "kind": "rule",
+   "area": "lander",
+   "ruleId": null,
+   "setting": null,
+   "rule": "Theme tokens only, no hard-coded styling (check-theme)",
+   "decision": "KEEP",
+   "decisionType": "keep",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): keep. Every color, size, spacing, font, radius and border comes from the theme tokens; the check-theme check blocks any PR that hard-codes a raw value.",
+   "conflicts": [],
+   "whyKept": "Brett: keep.",
+   "notes": [],
+   "applied": {
+    "state": "in-force",
+    "note": "Kept as it is."
+   },
+   "planItem": "rule-10-theme-tokens-only-no-har-idww"
+  },
+  {
+   "id": "rule-11",
+   "number": 11,
+   "kind": "rule",
+   "area": "lander",
+   "ruleId": null,
+   "setting": null,
+   "rule": "Framework controls only, never raw ones (check-controls)",
+   "decision": "KEEP",
+   "decisionType": "keep",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): keep. Every screen uses the framework's own controls (framework assets: buttons, sliders, inputs and so on), never raw hand-made HTML ones, so the theme can swap their look. The check-controls check blocks any PR that uses a raw control.",
+   "conflicts": [],
+   "whyKept": "Brett: keep. The theme can swap the look of framework controls.",
+   "notes": [],
+   "applied": {
+    "state": "in-force",
+    "note": "Kept as it is."
+   },
+   "planItem": "rule-11-framework-controls-only--6if3"
+  },
+  {
+   "id": "rule-12",
+   "number": 12,
+   "kind": "rule",
+   "area": "lander",
+   "ruleId": null,
+   "setting": null,
+   "rule": "Toolbars marked and named; every tab bar is a framework asset (check-toolbars)",
+   "decision": "KEEP",
+   "decisionType": "keep",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): keep. Every toolbar is marked as a toolbar (role=\"toolbar\") and has a name tag (aria-label), so voice control and other tools can find it. Every tab bar is a framework asset (AmberX AXF's TabGroup), never one built by hand. The check-toolbars check blocks the PR otherwise.",
+   "conflicts": [],
+   "whyKept": "Brett: keep. Voice control and other tools can find toolbars.",
+   "notes": [],
+   "applied": {
+    "state": "in-force",
+    "note": "Kept as it is."
+   },
+   "planItem": "rule-12-toolbars-marked-and-name-7u3z"
+  },
+  {
+   "id": "rule-13",
+   "number": 13,
+   "kind": "rule",
+   "area": "lander",
+   "ruleId": null,
+   "setting": null,
+   "rule": "UI Review holds UI PRs",
+   "decision": "CHANGE (on/off switch; phone notification on every UI change, on or off)",
+   "decisionType": "change",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): change. Add an on/off switch for this rule (on the VPS Configuration screen, on the rule's own row in the gate rules, same as rule 7). When on: a PR that changes how a screen looks does not land until Brett approves its screenshots in UI Review (waiting, changes asked, rejected or unreadable all block it). When off: UI PRs land without waiting. Either way, on or off, every UI change sends Brett a notification on his phone.",
+   "conflicts": [
+    {
+     "with": "rule-41",
+     "explained": "UI Review shots and the PR hold are two rules about the same UI change.",
+     "settled": "Not a duplicate: 41 sends the shots whether 13's hold is on or off, so the phone ping on every UI change has something to show."
+    },
+    {
+     "with": "rule-67",
+     "explained": "Rule 67's text says both 'blocks the landing' and 'lands with a flag'.",
+     "settled": "Settled with 13's switch: hold on = a missing item blocks; hold off = the PR lands, flagged, and the phone is pinged."
+    }
+   ],
+   "whyKept": "Brett: change. A switch for the hold, and a phone ping on every UI change either way.",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-13-ui-review-holds-ui-prs-d-ctcu"
+  },
+  {
+   "id": "rule-14",
+   "number": 14,
+   "kind": "rule",
+   "area": "lander",
+   "ruleId": null,
+   "setting": null,
+   "rule": "No code clash with main (lander sorts easy ones; a real clash adds a merge-main step to the same build)",
+   "decision": "KEEP",
+   "decisionType": "keep",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): keep. Right before the build's one CI run, the lander pulls the latest main into the build branch. Easy clashes (builds files, union files, generated files) it sorts out itself. A real code clash does not make a new build: the build gets one extra step on its own branch (merge main and fix the clash) and goes back to the Queue; then the lander tries again. Checked against the CI workflow (Dec 7 2026): CI runs once per build, in the lander's pre-merge pass with main pulled in; steps and pushes start no CI; only the changed parts run; no second run on main after a merge by default.",
+   "conflicts": [
+    {
+     "with": "rule-66",
+     "explained": "Rule 66 pulls main in before every step and right before landing.",
+     "settled": "66 never ran, and with one build at a time main only moves under a build through a fix or an emergency; 14's pull before the one CI run covers it. 66 deleted."
+    },
+    {
+     "with": "rule-15",
+     "explained": "Rule 15 also pulls main in and gets the clash fixed.",
+     "settled": "Same job; 15 keeps it as the safety net and follows 14."
+    },
+    {
+     "with": "rule-45",
+     "explained": "Rule 45's line about not updating a PR from main outside the queue.",
+     "settled": "Covered by 14."
+    }
+   ],
+   "whyKept": "Brett: keep. A real clash adds a step to the same build instead of a new build.",
+   "notes": [],
+   "applied": {
+    "state": "in-force",
+    "note": "Kept as it is."
+   },
+   "planItem": "rule-14-no-code-clash-with-main--5zqj"
+  },
+  {
+   "id": "new-one-build-at-a-time",
+   "number": null,
+   "kind": "new-rule",
+   "area": "lander",
+   "ruleId": null,
+   "setting": null,
+   "rule": "A queued build can't start until the previous build has completely landed",
+   "decision": "NEW RULE",
+   "decisionType": "new",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett (voice, Dec 7 2026): new rule. A queued build cannot begin until the previous build has completely landed. One build at a time, start to land; the line stays straight and organized. Split out on Brett's say-so from the fix rule that follows it (that rule builds on this one).",
+   "conflicts": [
+    {
+     "with": "rule-28",
+     "explained": "Priority tags order the queue.",
+     "settled": "With one build at a time and only Brett queueing, the queue's order is the priority; 28 deleted."
+    },
+    {
+     "with": "rule-60",
+     "explained": "The dispatcher started any queued build when a slot and an account were free.",
+     "settled": "60 changed: the dispatcher starts the next build only after the one before has completely landed."
+    },
+    {
+     "with": "rule-66",
+     "explained": "Pulling main before every step existed because main moved under a build.",
+     "settled": "With one build at a time that reason is gone; 66 deleted."
+    },
+    {
+     "with": "rule-70",
+     "explained": "'Completely landed' was not defined.",
+     "settled": "Merged and installed (70), so the next build waits for the install."
+    },
+    {
+     "with": "rule-32",
+     "explained": "Brett asked whether the heavy lock is still needed with one build at a time.",
+     "settled": "Yes: one build still runs up to 4 steps at once, and an emergency can run beside it; 32 kept."
+    },
+    {
+     "with": "rule-84",
+     "explained": "Idle slots with work queued is normal while a build lands.",
+     "settled": "fillSlots deleted."
+    }
+   ],
+   "whyKept": "Brett: one build at a time keeps the line straight and organized.",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not built yet; its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "new-rule-after-14-a-queued-build-xfhm"
+  },
+  {
+   "id": "new-fix-lands-first",
+   "number": null,
+   "kind": "new-rule",
+   "area": "lander",
+   "ruleId": null,
+   "setting": null,
+   "rule": "A fix starts right away and lands before its build lands; the line holds; a failed fix stops at once and pings Brett",
+   "decision": "NEW RULE",
+   "decisionType": "new",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett (voice, Dec 7 2026): new rule, on top of the one-build-at-a-time rule just before it. A fix has to land before its build can land. When a build's CI goes red and a fix is spawned (its own PR off main), the fix starts right away, ahead of any other build, and the whole line holds: nothing else lands or starts until the fix lands; then the original build lands on top of it; only then does the line move again. Why: main must not move underneath the fix; if other builds keep landing under it, the fix never passes. Brett thinks this has caused a lot of his problems.\n\nCap (Brett decided): if the fix PR fails even once, it stops trying and pings Brett's phone right away; Brett decides what happens next. No retries of a failed fix on its own.\n\nFound Dec 7 2026: today it works the other way for fixes. The landing-line test in the CI workflow (check-landing-line.mjs) says \"red files a fix and the line moves on\". The Pipeline 2.0 tests (p2-flow) already describe one active build at a time, with up to 4 of its steps in parallel.",
+   "conflicts": [
+    {
+     "with": "rule-15",
+     "explained": "Rule 15 gave up after 3 tries with backoff and a banner note.",
+     "settled": "15 changed to match: one fail, stop and ping Brett's phone."
+    },
+    {
+     "with": "rule-16",
+     "explained": "Rule 16 merged the build on its fix with no CI and smoke-tested main after.",
+     "settled": "16 changed: CI runs before landing on the build with its fix underneath; red = stop and ping."
+    },
+    {
+     "with": "rule-17",
+     "explained": "Rule 17's fix-forward when main goes red was pinned to Fable with its own handling.",
+     "settled": "17's fix-forward follows this rule (one try, stop and ping) and its model comes from triage (36)."
+    },
+    {
+     "with": "rule-73",
+     "explained": "Only Brett queues builds.",
+     "settled": "A fix for the build that is landing starting by itself is written into 73 as one of Brett's own exceptions."
+    },
+    {
+     "with": "rule-79",
+     "explained": "maxRetries allows 3 retries.",
+     "settled": "A fix gets one try; 79's retries are only for sessions that died for an outside reason."
+    }
+   ],
+   "whyKept": "Brett: main must not move under the fix; he thinks this caused a lot of his problems.",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not built yet; its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "new-rule-after-14-hold-the-landi-b6cw"
+  },
+  {
+   "id": "rule-15",
+   "number": 15,
+   "kind": "rule",
+   "area": "lander",
+   "ruleId": null,
+   "setting": null,
+   "rule": "Auto-lander fixes and lands",
+   "decision": "CHANGE (follow the new fix rule; one fail, stop and ping Brett's phone, not 3 tries and a banner note)",
+   "decisionType": "change",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): change. What it does: the server lands every PR on its own. (1) Green CI: the PR lands with no tap from Brett. Keep. (2) Clash with main, found after the build is done when the lander pulls main in for the final CI run: it pulls main in and gets the clash fixed. Keep as a safety net (with one build at a time, main only moves under a build through an emergency build, a merge Brett orders, or the system's status commits). Same as rule 14. (3) Red CI: it starts a fix. Keep, but it must follow the new fix rule after 14 (fix starts right away, line holds, fix lands before its build). (4) Giving up: change from 3 tries (maxAttempts 3, with backoff) and a banner note to: one fail, stop and ping Brett's phone, to match the new fix rule. Without this change rule 15 and the new fix rule conflict.",
+   "conflicts": [
+    {
+     "with": "new-fix-lands-first",
+     "explained": "Rule 15 tried 3 times with backoff and left a banner note; the new fix rule stops after one fail.",
+     "settled": "Without the change 15 and the fix rule conflict; 15 changed to one fail, stop and ping."
+    },
+    {
+     "with": "rule-14",
+     "explained": "Both pull main in and handle a clash.",
+     "settled": "Same as 14; kept as a safety net."
+    }
+   ],
+   "whyKept": "Brett: change, to match the new fix rule.",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-15-auto-lander-fixes-and-la-mca8"
+  },
+  {
+   "id": "rule-16",
+   "number": 16,
+   "kind": "rule",
+   "area": "lander",
+   "ruleId": null,
+   "setting": null,
+   "rule": "Smoke test after a fix merge",
+   "decision": "CHANGE (run CI before landing on the build + its fix, instead of a smoke test after; red = stop and ping)",
+   "decisionType": "change",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): change. Today: after a build's fix lands, the original build merges on top of it with no CI run, and a quick smoke test (lander, pipeline, account-switch tests, console health, 15 min) runs on main after the merge; a fail reverts the merge on main, marks the build fix-merge-failed, hands it to a Fable fix build and alerts the phone. Problem: the fix and the build were each tested, but never together. Change: replace the after-merge smoke test with a CI run BEFORE landing, on the build with its fix underneath (only the parts that changed, as CI always does). Green: it lands. Red: per the new fix rule after 14 and rule 15, it stops and pings Brett's phone; no automatic Fable fix build. Nothing lands on main untested, so no revert on main is needed.",
+   "conflicts": [
+    {
+     "with": "new-fix-lands-first",
+     "explained": "The fix and the build were each tested, never together, and a red smoke test started an automatic Fable fix build.",
+     "settled": "CI runs before landing on the build plus its fix; red follows the fix rule (stop and ping); no revert on main needed."
+    }
+   ],
+   "whyKept": "Brett: change. The fix and the build were never tested together.",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-16-smoke-test-after-a-fix-m-9w6q"
+  },
+  {
+   "id": "rule-17",
+   "number": 17,
+   "kind": "rule",
+   "area": "lander",
+   "ruleId": null,
+   "setting": null,
+   "rule": "CI skip",
+   "decision": "CHANGE (no automatic skips; only Brett skips, via API or a right-click 'Skip CI' in the orchestrator; hold main till green; fix-forward under the new fix rule, model by triage)",
+   "decisionType": "change",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): change. Today: some builds can land without CI (docs-only changes and last-step-only failures, each set to ask); after a skip, nothing builds or lands until main is green; if main goes red, one fix-forward starts on Fable; open builds re-pull the patched main.\n\nChange: (1) No automatic or suggested CI skips at all (drop the docs-only and last-step-only skip rules). CI is skipped only when Brett orders it: through the API (e.g. by voice), or from a new 'Skip CI' option when he right-clicks a build in the build orchestrator (its commands/options menu). Only Brett can use either. (2) Keep: after a skip, nothing else builds or lands until main is green. (3) Keep the fix-forward when main goes red, but under the new fix rule after 14 (the fix starts right away, one try; if it fails, stop and ping Brett's phone), and not pinned to Fable: model triage picks its model like every other step.",
+   "conflicts": [
+    {
+     "with": "new-fix-lands-first",
+     "explained": "The fix-forward on red main was its own retry path.",
+     "settled": "Kept, under the new fix rule: one try, then stop and ping."
+    },
+    {
+     "with": "rule-36",
+     "explained": "The fix-forward was pinned to Fable.",
+     "settled": "Model triage (36) picks its model like every other step."
+    }
+   ],
+   "whyKept": "Brett: change. Only Brett skips CI.",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-17-ci-skip-decision-change--v7xw"
+  },
+  {
+   "id": "rule-18",
+   "number": 18,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "home-card",
+   "setting": null,
+   "rule": "One home card per plugin, made by the VPS",
+   "decision": "KEEP (as it is)",
+   "decisionType": "keep",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): keep as it is: one home card per plugin, made by the VPS after the build from the plugin's manifest and data (fixer home-card); a build session never designs one. (He first wanted the VPS to add cards for other screens or pieces, then decided on one per plugin, as it is now.)",
+   "conflicts": [],
+   "whyKept": "Brett: keep as it is.",
+   "notes": [],
+   "applied": {
+    "state": "in-force",
+    "note": "Kept as it is."
+   },
+   "planItem": "rule-18-home-cards-made-by-the-v-rntr"
+  },
+  {
+   "id": "rule-19",
+   "number": 19,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "plugin-help-stub",
+   "setting": null,
+   "rule": "Every plugin has a help entry for its screen; the VPS writes a missing one",
+   "decision": "KEEP",
+   "decisionType": "keep",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): keep. Every plugin ships a help entry for its screen (the text that shows in Help mode, e.g. on 'What is this?'). If one is missing, the VPS writes it after the build from the plugin's name and description (fixer help-stub).",
+   "conflicts": [],
+   "whyKept": "Brett: keep.",
+   "notes": [],
+   "applied": {
+    "state": "in-force",
+    "note": "Kept as it is."
+   },
+   "planItem": "rule-19-every-plugin-has-a-help--ae9g"
+  },
+  {
+   "id": "rule-20",
+   "number": 20,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "api-parity-scaffold",
+   "setting": null,
+   "rule": "Every plugin action on REST, MCP, CLI and voice",
+   "decision": "KEEP + TIGHTEN (every screen and UI element voice-controllable: select, operate, type, Enter, Space)",
+   "decisionType": "keep-add",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): keep, and tighten.\n\nKeep: every real plugin action (e.g. queue a build, approve a plan) is reachable through REST, MCP, the CLI and voice; the VPS checks it at the gate and builds the missing parts (fixer api-parity). Not every screen gesture needs its own API command: things like 'select the second row' go through the general screen driver.\n\nTighten: every screen and every UI element built, no matter what it is (screens, dialogs, pop-ups, menus, assets, fields, text areas, text boxes, checkboxes, everything) must be controllable by voice through the screen driver: select it, and depending on what it is, operate it, change it, add to it, type into it, and press keys like Enter and Spacebar. Every element needs a name and an address the driver can reach.\n\nNote (Dec 7 2026): CI today has ratchets (console-control addresses for views, tab rows, settings, plugins, toolbars, grids and buttons; console reach for unreachable or unlabeled elements) that only make old gaps go down. This rule means new builds may add no gaps at all, and covers every element, not only buttons.",
+   "conflicts": [],
+   "whyKept": "Brett: keep and tighten.",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-20-every-plugin-action-on-r-28yw"
+  },
+  {
+   "id": "rule-21",
+   "number": 21,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "ci-checks",
+   "setting": null,
+   "rule": "The VPS runs the rule check commands before landing",
+   "decision": "DELETE (CI already runs the same scripts)",
+   "decisionType": "delete",
+   "kept": false,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): delete. What it does: before a PR lands, the VPS runs the rule check commands itself (check-theme, check-controls, check-toolbars) under the heavy lock (fixer run-ci-checks). Why delete: CI already runs the same three scripts from the repo on the same code (the 'Build engine sweep' job in the CI workflow, checked Dec 7 2026), and rule 8 only lets a PR land when CI is green on the exact commit that lands, so this is the same work done twice and cannot catch anything CI missed. Rules 10, 11 and 12 (the checks themselves) stay.",
+   "conflicts": [
+    {
+     "with": "rule-8",
+     "explained": "CI already runs check-theme, check-controls and check-toolbars (the Build engine sweep job) on the same code.",
+     "settled": "The same work done twice; 21 deleted. Rules 10, 11 and 12 (the checks themselves) stay."
+    }
+   ],
+   "whyKept": "Not kept. CI already runs the same three check scripts on the same code, and rule 8 only lands a PR on green CI on the exact commit: the same work done twice. Rules 10, 11 and 12 stay.",
+   "notes": [],
+   "applied": {
+    "state": "switched-off",
+    "note": "Switched off in the build rules store, Dec 7 2026, 11:27 AM ET; copies removed from the rules files by build apply-tighten-up-watchdog-rule-decisions."
+   },
+   "planItem": "rule-21-the-vps-runs-the-rule-ch-pkvt"
+  },
+  {
+   "id": "rule-22",
+   "number": 22,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "claude-settings-first",
+   "setting": null,
+   "rule": "Read Claude settings first and follow them",
+   "decision": "CHANGE (enforced by the system: in the brief for builds, axHub blocks writes until loaded, owner-only by Brett's click)",
+   "decisionType": "change",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): change. Today: every session (headless builds and interactive ones like chat and voice) is supposed to read Brett's Claude settings (Settings, Plugins, Claude) at its start and follow them; owner-only settings (No wait, Include irreversible, launch without asking, default model, UI Review gate, raising caps) change only with Brett's own click. Nothing checks it (the rule has no check): it is the honor system, and the settings live on the VPS, not in the Claude app. Brett: if you can't enforce it, what's the point.\n\nChange: the system forces it instead of trusting sessions to read. (1) Headless builds: the launcher puts Brett's settings into the brief, so the build has them before it does anything. (2) Sessions through axHub: the hub blocks every call that changes something until that session has loaded the settings, and tells it to load them first. (3) Owner-only settings: the server only takes changes from Brett's own signed-in click.\n\nNote: rule 61 (headless runs get no MCP) means a headless build can't read the settings through MCP; putting them in the brief removes that clash.",
+   "conflicts": [
+    {
+     "with": "rule-61",
+     "explained": "Headless runs get no MCP, so a headless build cannot read the settings through MCP.",
+     "settled": "The launcher puts Brett's settings into the brief, which removes the clash."
+    },
+    {
+     "with": "rule-31",
+     "explained": "Another 'do this when a session starts' rule.",
+     "settled": "One enforced session start (22, 23, 31, 39, 44, 49)."
+    }
+   ],
+   "whyKept": "Brett: if you can't enforce it, what's the point.",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-22-read-claude-settings-fir-dfum"
+  },
+  {
+   "id": "rule-23",
+   "number": 23,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "threads-log",
+   "setting": null,
+   "rule": "Threads log",
+   "decision": "CHANGE (THREADS file removed entirely; sessions get started, unlanded builds straight from the builds store at start, enforced through axHub)",
+   "decisionType": "change",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): change. The THREADS file is removed entirely. No file in the repo, no file on axHub, no table of its own. What it was for (knowing what is going on) is answered straight from the builds store in Postgres (rule 25): any build that has started and has not landed.\n\nThe rule now:\n- A session Brett starts (chat, voice, Claude Code) always gets, when it starts, every build in the builds store that is started and incomplete, so it knows where things are at. Enforced, not the honor system, the same way as rule 22: axHub hands it to the session together with Brett's settings when the session loads, and blocks calls that change something until then.\n- A headless build never reads a threads file: the VPS puts its own build's information in its brief, from the builds store.\n- Only started builds count: not queued, not pending. A build drops off by itself when it lands; nothing has to be deleted and nothing grows.\n- Nothing is written to main for this (rule 29 deleted; status lives only in the builds store).\n- No separate 'To carry on' block: the build's record in the store is that information (rule 56 is a duplicate; delete it when the review reaches it).\n\nHow we got here (Dec 7 2026): first one rule for the THREADS file, updated on every change, started builds only; then, since status must not be committed to main, Brett moved it to the database; then, since the started builds already sit in the builds store's table, Brett dropped THREADS altogether.\n\nWhen the review reaches rules 39, 52, 56 and 62, remind Brett: their mentions of THREADS.md are dead and get removed there. The rules that touched the file are listed in the note under this step.",
+   "conflicts": [
+    {
+     "with": "rule-29",
+     "explained": "Rule 29 added a line to THREADS.md's Live build log on every builds store write.",
+     "settled": "THREADS removed; 29 deleted."
+    },
+    {
+     "with": "rule-39",
+     "explained": "Rule 39 loads THREADS.md from axHub first.",
+     "settled": "The THREADS part of 39 is dropped."
+    },
+    {
+     "with": "rule-52",
+     "explained": "Rule 52 reads the tracker together with THREADS.md.",
+     "settled": "52 deleted."
+    },
+    {
+     "with": "rule-56",
+     "explained": "Rule 56 keeps a 'To carry on' block in THREADS.md.",
+     "settled": "The build's record in the store is that information; 56 deleted as a duplicate."
+    },
+    {
+     "with": "rule-62",
+     "explained": "Rule 62 tells headless runs not to read THREADS.md whole.",
+     "settled": "Dead mention; 62 merges into 61."
+    }
+   ],
+   "whyKept": "Brett: what THREADS was for is answered straight from the builds store.",
+   "notes": [
+    {
+     "id": "every-rule-that-touches-the-thre-ricx",
+     "title": "Every rule that touches the THREADS file: 23, 29, 39, 52, 56, 62",
+     "text": "Brett asked for this note (voice, Dec 7 2026). Of the 84 rules in this review, six touch the THREADS file (_claude/THREADS.md). Checked by reading the text of all 84.\n\n- Rule 23 (threads-log): the file itself; the VPS brings it up to date after a build.\n- Rule 29 (builds-live): adds a line to the file's Live build log on every build store write (step, status, note, branch, PR).\n- Rule 39 (load-rules-go-pass): every session loads the threads log from axHub first, and reads it from the repo under a go pass.\n- Rule 52 (orchestrator-tracks): read the orchestrator tracker on load together with THREADS.md.\n- Rule 56 (carry-on-block): every unfinished thread has a 'To carry on' block in THREADS.md, written at the start and updated at every step.\n- Rule 62 (rules-brief-only): headless runs must NOT read THREADS.md whole.\n\nBrett: go through these one at a time now and finish this step now, not later. His decision on each one is written here as it is made.\n\nNot checked: the 78 session-doer build rules, which are outside this review's 84 and may also mention the file.",
+     "by": "Amber"
+    }
+   ],
+   "applied": {
+    "state": "left-on",
+    "note": "Left ON and unchanged (threads-log) until its support build lands (plan watchdog-rule-support-builds)."
+   },
+   "planItem": "rule-23-threads-log-in-the-repo--x2mt"
+  },
+  {
+   "id": "rule-24",
+   "number": 24,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "project-manifest",
+   "setting": null,
+   "rule": "Every project has a validated manifest; nothing loads without one",
+   "decision": "KEEP",
+   "decisionType": "keep",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): keep. Every project in the repo (each app, like the console, X Gallery, Voice Vault, Phone Connect) has a manifest file, its ID card, with its name and repo. Nothing loads or compiles a project whose manifest is missing or fails validation (check: node framework/cli/project.mjs validate --all).\n\nOverlap noted: CI runs the same check in its one run at the end. This one runs before a build starts, so a build does not spend time on a broken project; not a pure duplicate.",
+   "conflicts": [],
+   "whyKept": "Brett: keep. Runs before a build starts, so not a pure duplicate of CI.",
+   "notes": [],
+   "applied": {
+    "state": "in-force",
+    "note": "Kept as it is."
+   },
+   "planItem": "rule-24-every-project-has-a-vali-xt4m"
+  },
+  {
+   "id": "rule-25",
+   "number": 25,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "one-builds-store",
+   "setting": null,
+   "rule": "One builds store, every write versioned",
+   "decision": "KEEP (status lives only here; finished states are built and landed, not complete)",
+   "decisionType": "keep",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): keep. There is one builds store: every build is one record in it (profiles are a field, Pending a status, the queue an order). Every write is versioned, so a build's history can be seen and a build restored. The old orchestrator, pending and build-queue files are read-only exports. This is the rule that made the old tracker file obsolete.\n\nStatus words (Brett, Dec 7 2026, carried over from deleted rule 29): a finished build has two states only: built (all steps done, not merged yet) and landed (merged). Not built and complete: 'complete' is dropped as a status word, since it means the same as landed. Follow-on: places that say complete today (for example the orchestrator's Complete tab and the complete status in the store) use landed instead.\n\nBuild status lives only here, in the builds store (the database), never committed to main (rule 29 deleted).\n\nNOTE (Brett asked for this to be noted): rule 52 (orchestrator tracks every build) still tells sessions to read and tick steps in the old tracker file (_claude/builds/orchestrator.json), which this rule says is only a read-only export, so rule 52 points at an obsolete file. Amber's call for rule 52: delete it. Remind Brett when the review reaches 52; his decision there is still to be made.\n\nNote (not checked beyond the CI workflow's test names): the rule text names the file _claude/builds/store.json, while the CI tests describe the store on database tables (axf-data); the wording may need to stop naming the file.",
+   "conflicts": [
+    {
+     "with": "rule-29",
+     "explained": "Rule 29 committed build status to main.",
+     "settled": "Status lives only in the builds store; 29 deleted. Its status words carried over: built and landed, 'complete' dropped."
+    },
+    {
+     "with": "rule-52",
+     "explained": "Rule 52 tells sessions to tick steps in _claude/builds/orchestrator.json, which rule 25 makes a read-only export.",
+     "settled": "52 deleted; its steps-ticked check moves under 25."
+    },
+    {
+     "with": "rule-40",
+     "explained": "The Codebase changes log keeps a second record of what the builds store holds.",
+     "settled": "40 deleted; the Codebase changes screen reads the builds store."
+    }
+   ],
+   "whyKept": "Brett: keep. The rule that made the old tracker file obsolete.",
+   "notes": [],
+   "applied": {
+    "state": "in-force",
+    "note": "Kept as it is."
+   },
+   "planItem": "rule-25-one-builds-store-every-w-hx48"
+  },
+  {
+   "id": "new-builds-store-fields",
+   "number": null,
+   "kind": "new-item",
+   "area": "builds-store",
+   "ruleId": null,
+   "setting": null,
+   "rule": "New fields in the builds store table (added, last changed, started/finished, last seen alive, waiting on, changed by, tries, predicted and actual cost, fix of, PRs)",
+   "decision": "NEW ITEM",
+   "decisionType": "new",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett (voice, Dec 7 2026): new fields for the builds store table (Postgres). Came up while settling rules 23, 25 and 29. Add only what is missing: the table itself was not looked at, and some of these may already exist (the orchestrator already shows each step's planned model and the account that took it, the branch and the PR).\n\nOn the build and on each step:\n1. Added: the date and time the row was added to the builds store.\n2. Last changed: the date and time of the last change to the row. Any change bumps it, status updates included. It shows the last time the build or step actually moved. Information only: not something a gate or the watchdog acts on.\n3. Started at and finished at, so the real time taken shows.\n4. Changed by: who made the last change (Brett, the lander, the watchdog, a session).\n\nOn each step:\n5. Last seen alive: bumped every minute by the running session. This is the one the watchdog can use (rules 1 and 2), since 'last changed' sits still while a session works inside a step.\n6. Tries, and the reason the last one failed.\n7. Account and model that ran it (already there, per the orchestrator's reads).\n8. Predicted cost and actual cost. Predicted: the splitter writes it on each step when it splits the build (today it gives a time estimate and a model; no cost was seen). Actual: the launcher writes it the moment the step's session ends; retries add on.\n\nOn the build:\n9. Waiting on: what the build is waiting for, such as a question for Brett.\n10. Final cost: the store adds up the steps' actual cost when the build lands; predicted cost shown next to it.\n11. Fix of: on a fix build, which build it fixes.\n12. PRs: which PR the build belongs to, and for a fix, its own PR and the PR it fixes.",
+   "conflicts": [
+    {
+     "with": "rule-2",
+     "explained": "'Last changed' sits still while a session works inside a step.",
+     "settled": "A separate 'last seen alive' stamp for the watchdog (rules 1 and 2); 'last changed' is information only."
+    },
+    {
+     "with": "rule-56",
+     "explained": "The carry-on block held what a build waits on.",
+     "settled": "A 'waiting on' field on the build replaces it."
+    }
+   ],
+   "whyKept": "Brett: add only what is missing from the builds store table.",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not built yet; its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "new-with-rule-25-new-fields-in-t-ecbw"
+  },
+  {
+   "id": "rule-26",
+   "number": 26,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "build-origin-verbatim",
+   "setting": null,
+   "rule": "Every build carries Brett's exact words",
+   "decision": "KEEP",
+   "decisionType": "keep",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): keep. Every build record carries Brett's exact words (what he said, when, where: voice, chat, console or code, who launched it, the brief and later additions). A paraphrase never replaces them, and merges never lose them, so what he really asked for can always be checked.\n\nChecked against the text of the other rules: no duplicate or conflict seen. Rule 30 (Shipped features) uses these words; it does not repeat the job.",
+   "conflicts": [],
+   "whyKept": "Brett: keep. What he really asked for can always be checked.",
+   "notes": [],
+   "applied": {
+    "state": "in-force",
+    "note": "Kept as it is."
+   },
+   "planItem": "rule-26-every-build-carries-bret-6nv2"
+  },
+  {
+   "id": "rule-27",
+   "number": 27,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "approve-deny-in-console",
+   "setting": null,
+   "rule": "Approve and Deny stay with Brett; no session decides",
+   "decision": "CHANGE (tap or Brett's own voice, only through his own signed-in session; sessions refused)",
+   "decisionType": "change",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): change. Today: Approve and Deny are a tap in the console; the tap goes through the approvals relay with the browser's own signed-in hub session; the console token can't use it, so no session can approve its own call.\n\nChange: Approve and Deny can be given two ways, both allowed: a tap, or Brett's own voice. Either way it has to come through the API from Brett's own signed-in session, one he is actually using (his phone or console app that heard him or got his tap). A session (Claude chat or voice, a build, an agent) never approves or denies: its key, the console token, is refused, and a session never passes along 'he said yes'.\n\nRaised and settled: a microphone can't tell who is talking (someone else, a TV, a voice assistant speaking aloud near the phone). Brett: not worried about that; no extra lock. A spoken passcode ('approve 1234') was considered and dropped by Brett: it would have to be stored, and anything on a call with him hears it.\n\nRelated, not a duplicate: rule 48 (Deny is on the first screen of every notice).",
+   "conflicts": [
+    {
+     "with": "rule-48",
+     "explained": "Both are about approval notices.",
+     "settled": "Related, not a duplicate: 27 is who may decide, 48 is where the buttons sit."
+    }
+   ],
+   "whyKept": "Brett: change. A tap or his own voice, only through his own signed-in session.",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-27-approve-and-deny-stay-wi-jbnc"
+  },
+  {
+   "id": "rule-28",
+   "number": 28,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "build-priority-tag",
+   "setting": null,
+   "rule": "Every build has a priority tag",
+   "decision": "DELETE (the queue's order is the priority; one build at a time)",
+   "decisionType": "delete",
+   "kept": false,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): delete. What it does today: every build has a priority tag (Urgent, High, Normal, Low; no tag = Normal) that orders the agent-slots queue and the merge queue; manual moves still win.\n\nWhy delete (Brett): with one build at a time (new rule after 14) and only Brett queueing (rule 72), the order of the queue is the priority; rearranging the queue does the same thing as setting a priority, so the tag only makes things complicated. All there is: the active build, the queue in Brett's order, and emergency (rule 73) as the one way to jump the line.\n\nFollow-on: anything that sorts by priority today (the agent-slots queue, the merge queue, the priority tag on build views, build-priority CLI) goes by queue order instead.\n\nNote: Amber first said keep; that call had not been checked against the one-build-at-a-time rule made earlier today. From here each rule is checked against today's decisions first.",
+   "conflicts": [
+    {
+     "with": "new-one-build-at-a-time",
+     "explained": "Priority tags order the queue while only one build runs at a time.",
+     "settled": "The queue's order is the priority; 28 deleted. Amber first said keep, before checking it against the one-build-at-a-time rule."
+    },
+    {
+     "with": "rule-74",
+     "explained": "Something has to jump the line.",
+     "settled": "Emergency (74) is the one way to jump the line."
+    }
+   ],
+   "whyKept": "Not kept. with one build at a time (new rule after 14) and only Brett queueing (rule 72), the order of the queue is the priority; rearranging the queue does the same thing as setting a priority, so the tag only makes things complicated. All there is: the active build, the queue in Brett's order, and emergency (rule 73) as the one way to jump the line.",
+   "notes": [],
+   "applied": {
+    "state": "switched-off",
+    "note": "Switched off in the build rules store, Dec 7 2026, 11:27 AM ET; copies removed from the rules files by build apply-tighten-up-watchdog-rule-decisions."
+   },
+   "planItem": "rule-28-every-build-has-a-priori-4nss"
+  },
+  {
+   "id": "rule-29",
+   "number": 29,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "builds-live",
+   "setting": null,
+   "rule": "Every step reaches main at once (builds-live)",
+   "decision": "DELETE (status lives only in the builds store, never committed to main)",
+   "decisionType": "delete",
+   "kept": false,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): delete. What it says today: every build store write (step, status, note, branch, PR) is pushed to main at once as a status-only commit that skips CI, with a line in THREADS.md's Live build log; sessions start by syncing from it.\n\nWhy delete (Brett): build status does not belong on main; it only has to live in the database (the builds store in Postgres, rule 25). The commits to main are a leftover from when the builds store was a file inside the repo and committing it was the only way every session could see fresh status. Each of those commits also moves main while a build is running, which goes against the new rules after 14 (nothing moves under a build or its fix).\n\nIts THREADS part: settled on rule 23, where Brett then removed the THREADS file entirely (sessions read started, unlanded builds straight from the builds store).\n\nCarried over to rule 25: the finished states are built (all steps done, not merged) and landed (merged); 'complete' is dropped.\n\nBrett says the builds store is already on Postgres. Not checked: whether anything still commits status to main today.",
+   "conflicts": [
+    {
+     "with": "rule-25",
+     "explained": "Build status committed to main next to the builds store.",
+     "settled": "Status lives only in the builds store (Postgres); 29 deleted."
+    },
+    {
+     "with": "new-one-build-at-a-time",
+     "explained": "Each status commit moves main while a build is running.",
+     "settled": "The new rules after 14 say nothing moves under a build or its fix."
+    },
+    {
+     "with": "rule-23",
+     "explained": "Its THREADS live log.",
+     "settled": "Settled on 23: THREADS removed."
+    }
+   ],
+   "whyKept": "Not kept. build status does not belong on main; it only has to live in the database (the builds store in Postgres, rule 25). The commits to main are a leftover from when the builds store was a file inside the repo and committing it was the only way every session could see fresh status. Each of those commits also moves main while a build is running, which goes against the new rules after 14 (nothing moves under a build or its fix).",
+   "notes": [],
+   "applied": {
+    "state": "left-on",
+    "note": "Left ON and unchanged (builds-live (its fixer links PRs to builds)) until its support build lands (plan watchdog-rule-support-builds)."
+   },
+   "planItem": "rule-29-every-step-reaches-main--pixg"
+  },
+  {
+   "id": "rule-30",
+   "number": 30,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "shipped-features",
+   "setting": null,
+   "rule": "Shipped features ledger",
+   "decision": "CHANGE (drop Shipped features and the feature tracker; one features table in Postgres listing the builds that touched each feature; a viewer plugin later)",
+   "decisionType": "change",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): change. Today: every feature, from planned to live, is one row in the Shipped features ledger, a separate SQLite store owned by the shipped-features plugin. Builds need nothing extra: every builds store write fires a hook that files a build's steps as features (or edits of existing ones) with Brett's words, and deploy scripts log what went live.\n\nChange:\n1. Get rid of Shipped features (the ledger and its plugin).\n2. Get rid of the feature tracker too.\n3. Features go in Postgres with the builds store: a features table, one row per feature with where it stands (planned through live), that lists every build that touched it (a feature can be built in one build and edited in another). Filing stays automatic from the builds store, so builds still do nothing extra.\n4. Later: build a plugin to look at that information (a viewer on the features table). Not now.\n\nSize warning (Amber): the feature tracker is wired into a lot today: CI checks it on every run (tracker.mjs --check), the plan tools read it (plan search, plan feature, set status; 448+ features), the build queue syncs from it, and the catalog status feeds it. Removing it is a real build that touches CI and those tools, not only a rule change.\n\nStill to settle at rule 59 (remind Brett): the glossary, index and catalog are another list of what exists, rebuilt from the same build hook and the feature tracker; with the tracker gone, rule 59 has to change or go.",
+   "conflicts": [
+    {
+     "with": "rule-59",
+     "explained": "The glossary, index and catalog are rebuilt from the same build hook and the feature tracker.",
+     "settled": "With the tracker gone, 59 changed to read the features table."
+    }
+   ],
+   "whyKept": "Brett: change. One features table in Postgres next to the builds store instead of two separate stores.",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-30-shipped-features-ledger--seau"
+  },
+  {
+   "id": "rule-31",
+   "number": 31,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "assigned-agent",
+   "setting": null,
+   "rule": "Every session works as the agent Brett assigns",
+   "decision": "CHANGE (folded into the one enforced session start with rules 22 and 23)",
+   "decisionType": "change",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): change. Today: every Claude session is supposed to call claude_session_start first and work as the agent Brett assigns (name, persona and voice), booking its work on that agent's card; Brett picks in the console pop-up or approves the default on axHub. It has no check and its record shows it has never run: the honor system.\n\nChange: fold it into the one enforced session start already decided on rules 22 and 23. The session's check-in is the door: that is where the agent is assigned, and where axHub hands over Brett's settings and the started, unlanded builds; axHub blocks calls that change something until the session has checked in. One rule for what happens when a session starts, not several.\n\nOther 'do this when a session starts' rules to fold into the same door when the review reaches them (remind Brett): 39 (load the rules first), 44 (record every session), 49 (every active session shows as in progress).",
+   "conflicts": [
+    {
+     "with": "rule-22",
+     "explained": "Several 'do this when a session starts' rules (22, 23, 39, 44, 49).",
+     "settled": "One enforced session start: the check-in is the door."
+    }
+   ],
+   "whyKept": "Brett: change. Honor system that never ran.",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-31-every-session-works-as-t-95x5"
+  },
+  {
+   "id": "rule-32",
+   "number": 32,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "agent-cap",
+   "setting": null,
+   "rule": "Heavy steps take turns (agent cap, heavy lock)",
+   "decision": "KEEP + ENFORCE (the launcher forces the lock)",
+   "decisionType": "keep-enforce",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): keep, and enforce it. What it does: heavy jobs (pnpm, npm and vite builds, docker test runs, Playwright) share one VPS-wide lock so only a few run at once and the server does not choke.\n\nBrett asked whether it is still needed with one build at a time. It is: one build still runs up to 4 steps at the same time, each step can start its own heavy compile or test run, and an emergency build can run next to it.\n\nEnforce: today a session has to remember to run each heavy command through the lock (node $SLOTS heavy -- <command>): the honor system. Change so the launcher forces it and no session can skip the line.\n\nOverlap to settle at rule 63 (remind Brett): rule 63 (hard build limit) is also a cap on how much runs at once, counting sessions; this one is about heavy commands.",
+   "conflicts": [
+    {
+     "with": "rule-63",
+     "explained": "Rule 63 is also a cap on how much runs at once.",
+     "settled": "Different layer: 63 counts sessions, 32 is about heavy commands; both kept."
+    }
+   ],
+   "whyKept": "Brett: keep and enforce. Still needed with one build at a time.",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-32-heavy-steps-take-turns-a-umbc"
+  },
+  {
+   "id": "rule-33",
+   "number": 33,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "worker-accounts",
+   "setting": null,
+   "rule": "Console on one Claude account, worker accounts run the builds",
+   "decision": "CHANGE (keep + a switch: one account or multi account)",
+   "decisionType": "change",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [
+    "rule-72"
+   ],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): keep, and add an override switch.\n\nWhat it does today: the console stays signed in on one Claude account; the other accounts (workers) only run background builds; a build goes to the least busy worker and moves to the next one when that worker hits its limit.\n\nChange: one simple switch with two settings.\n- Multi account: works the way it works now.\n- One account: Brett selects which account, and builds, the console and everything else all run on that one account.\n\nOverlap to settle later (remind Brett): rules 60, 68 and 72 also deal with which Claude account runs a build.",
+   "conflicts": [
+    {
+     "with": "rule-72",
+     "explained": "Rule 72 (try a named account, recheck a limited one) is the same accounts job.",
+     "settled": "72 merges into 33, the accounts rule."
+    },
+    {
+     "with": "rule-82",
+     "explained": "retryOtherAccount moves runs between accounts.",
+     "settled": "82 follows 33's account mode."
+    },
+    {
+     "with": "rule-60",
+     "explained": "60 also picked accounts.",
+     "settled": "Accounts leave 60 for 33."
+    }
+   ],
+   "whyKept": "Brett: keep, plus a one-account switch.",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-33-console-on-one-claude-ac-4jaa"
+  },
+  {
+   "id": "rule-34",
+   "number": 34,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "model-per-step",
+   "setting": null,
+   "rule": "The orchestrator pins each step to Fable or Opus (upgrades need Brett)",
+   "decision": "DELETE (no approval for Fable)",
+   "decisionType": "delete",
+   "kept": false,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): delete. \"We don't need that.\" Moving a step up from Opus to Fable needs no approval from him.\n\nWhat it did: the orchestrator pins each step to Fable or Opus; downgrades pass by themselves, upgrades need Brett's approval.\n\nTo settle when the review reaches them (remind Brett): rule 37 (upgrades need Brett's approval) says the same thing as this rule, so it goes the same way; rules 36 (Opus or Fable only), 38 (Claude decides when to use Fable) and 58 (a step that needs Fable is set to Fable, no approval) all handle model choice: one rule should do that job.",
+   "conflicts": [
+    {
+     "with": "rule-37",
+     "explained": "Rule 37 says the same thing (upgrades need Brett).",
+     "settled": "Both deleted: no approval for Fable."
+    },
+    {
+     "with": "rule-36",
+     "explained": "Rules 36, 38 and 58 all handle model choice.",
+     "settled": "One rule does the job: 36."
+    }
+   ],
+   "whyKept": "Not kept. Brett: 'We don't need that.' Moving a step up from Opus to Fable needs no approval.",
+   "notes": [],
+   "applied": {
+    "state": "switched-off",
+    "note": "Switched off in the build rules store, Dec 7 2026, 11:27 AM ET; copies removed from the rules files by build apply-tighten-up-watchdog-rule-decisions."
+   },
+   "planItem": "rule-34-the-orchestrator-pins-ea-8xp7"
+  },
+  {
+   "id": "rule-35",
+   "number": 35,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "github-app-tokens",
+   "setting": null,
+   "rule": "GitHub tokens come from the GitHub App broker",
+   "decision": "KEEP + ENFORCE (the launcher hands every build its key)",
+   "decisionType": "keep-enforce",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): keep, and enforce it.\n\nWhat it does: every GitHub key (token) a build or the console uses comes from Brett's GitHub App broker (framework/cli/github-token.mjs), which hands out short-lived keys; nobody makes a new personal token; the old personal token is only the backup.\n\nEnforce: today nothing checks it (honor system). Change so the launcher hands every build its GitHub key, and no session ever gets one on its own.\n\nDuplicate: rule 46 (pr-only) repeats the token line; cut that line from 46 when the review reaches it (remind Brett).",
+   "conflicts": [
+    {
+     "with": "rule-46",
+     "explained": "Rule 46 repeats the token line.",
+     "settled": "The line is cut from 46; 35 owns it."
+    },
+    {
+     "with": "rule-61",
+     "explained": "Headless runs start with the brief only.",
+     "settled": "The launcher hands every build its GitHub key with the brief."
+    }
+   ],
+   "whyKept": "Brett: keep and enforce.",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-35-github-tokens-come-from--2bv7"
+  },
+  {
+   "id": "rule-36",
+   "number": 36,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "models-opus-fable-only",
+   "setting": null,
+   "rule": "Opus or Fable only",
+   "decision": "CHANGE (automatic or manual triage, any model, Fable locked on in automatic; merge 37, 38, 58 in)",
+   "decisionType": "change",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [
+    "rule-37",
+    "rule-38",
+    "rule-58"
+   ],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): change. Rule 36 becomes the one model rule; rules 37, 38 and 58 (also model choice) merge into it (Brett said yes to the merge; 37 and 38 deleted, confirm 58 when the review reaches it).\n\nWhat it did: builds run only on Opus or Fable, never Sonnet or Haiku; checked by framework/spec/check-model-policy.mjs.\n\nNew rule:\n- A switch: automatic triage, or Brett's own (manual) triage.\n- Automatic triage: a model picker for which models it may use (not just Fable and Opus). Fable is always on (locked) in automatic triage, because many rules break without it.\n- Manual triage: a list of triage rules Brett turns on and off, edits, and adds his own; for each he picks which model it sends to, from every model available. The rules are not a script: AI still reads them, the same way automatic triage does.\n- \"Opus or Fable only\" is removed everywhere (rules list, rules files, briefs, the check script check-model-policy.mjs, anything else), and enabling Sonnet or any other model must not break anything now or down the road.\n- From rule 38 (deleted): a step is built on the right model the first time, never on a weaker model with a redo parked for later (quality: a later redo patches around what was built on the weaker version).\n\nConfig screen for this rule (design in the support plan): tree on the left, grid on the right.",
+   "conflicts": [
+    {
+     "with": "rule-34",
+     "explained": "Model choice spread over 34, 36, 37, 38 and 58.",
+     "settled": "36 becomes the one model rule; 34 and 37 deleted, 38 and 58 merged in."
+    },
+    {
+     "with": "rule-58",
+     "explained": "Rule 58 (no Fable approvals, a step that needs Fable runs on Fable).",
+     "settled": "Merged in: its list becomes automatic triage's starting list, its model-gate check moves under 36."
+    },
+    {
+     "with": "rule-38",
+     "explained": "Rule 38's no-redo line.",
+     "settled": "Moved into 36: a step is built on the right model the first time."
+    }
+   ],
+   "whyKept": "Brett: change. 36 becomes the one model rule.",
+   "notes": [],
+   "applied": {
+    "state": "partly",
+    "note": "Took in 38's no-redo line and 58's model-gate check (build apply-tighten-up-watchdog-rule-decisions); triage switch and screen wait for their own builds."
+   },
+   "planItem": "rule-36-opus-or-fable-only-decis-f83y"
+  },
+  {
+   "id": "rule-37",
+   "number": 37,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "model-upgrade-approval",
+   "setting": null,
+   "rule": "Model upgrades need Brett; downgrades run",
+   "decision": "DELETE (same as 34; model choice lives in rule 36)",
+   "decisionType": "delete",
+   "kept": false,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): delete, \"for sure\".\n\nWhat it did: a model upgrade (Opus to Fable) needs Brett's approval; the session stops and files an axHub approval (orchestrator.mjs request-upgrade); downgrades pass by themselves. Checked by watchdog:model-gate.\n\nWhy: same as rule 34 (deleted: no approval for Fable), and it clashed with rule 58. Model choice now lives in rule 36 (automatic or manual triage). The watchdog:model-gate check and the request-upgrade approval path go with it.",
+   "conflicts": [
+    {
+     "with": "rule-34",
+     "explained": "Same as rule 34.",
+     "settled": "Deleted with 34."
+    },
+    {
+     "with": "rule-58",
+     "explained": "37 asks Brett's approval for an upgrade; 58 says a step that needs Fable runs on Fable with no approval.",
+     "settled": "Model choice lives in 36; 37's model-gate approval path goes."
+    }
+   ],
+   "whyKept": "Not kept. same as rule 34 (deleted: no approval for Fable), and it clashed with rule 58. Model choice now lives in rule 36 (automatic or manual triage). The watchdog:model-gate check and the request-upgrade approval path go with it.",
+   "notes": [],
+   "applied": {
+    "state": "switched-off",
+    "note": "Switched off in the build rules store, Dec 7 2026, 11:27 AM ET; copies removed from the rules files by build apply-tighten-up-watchdog-rule-decisions."
+   },
+   "planItem": "rule-37-model-upgrades-need-bret-m2qr"
+  },
+  {
+   "id": "rule-38",
+   "number": 38,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "no-fable-rebuilds",
+   "setting": null,
+   "rule": "Claude decides when a step runs on Fable; no parked Fable rebuilds",
+   "decision": "DELETE (no-redo line moves into rule 36)",
+   "decisionType": "delete",
+   "kept": false,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): delete; its one useful line moves into rule 36.\n\nWhat it did: Claude decides when a step runs on Fable; Fable work is built on Fable, not on Opus with a parked Fable rebuild; no Fable rebuild items on any list.\n\nWhy: rule 36's triage now decides the model. The line kept (now in rule 36): a step is built on the right model the first time, never on a weaker model with a redo parked for later. Brett's reason is quality: by the time a later redo runs, other code is built on the weaker version and the redo patches around it instead of building it right.",
+   "conflicts": [
+    {
+     "with": "rule-36",
+     "explained": "36's triage now decides the model.",
+     "settled": "38 deleted; its one useful line (no weaker build with a parked redo) moves into 36."
+    }
+   ],
+   "whyKept": "Not kept. rule 36's triage now decides the model. The line kept (now in rule 36): a step is built on the right model the first time, never on a weaker model with a redo parked for later. Brett's reason is quality: by the time a later redo runs, other code is built on the weaker version and the redo patches around it instead of building it right.",
+   "notes": [],
+   "applied": {
+    "state": "merged",
+    "note": "Text or check moved into rule 36, then switched off (not deleted), by build apply-tighten-up-watchdog-rule-decisions."
+   },
+   "planItem": "rule-38-claude-decides-when-a-st-st6c"
+  },
+  {
+   "id": "rule-39",
+   "number": 39,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "load-rules-go-pass",
+   "setting": null,
+   "rule": "Load the rules from axHub first, or stop (go pass)",
+   "decision": "CHANGE (fold into the one enforced session start; THREADS dropped; go pass stays)",
+   "decisionType": "change",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Brett's decision (voice, Dec 7 2026): change, \"do it\".\n\nWhat it did: before anything else, every session loads the rules (CLAUDE.md and the rules files) and THREADS.md from axHub; if it can't reach axHub it does nothing but tell Brett and wait for his go pass; it works only while the go pass says go and has not expired, re-checks before each step, and stops when it ends.\n\nChange:\n- The \"load the rules first\" part folds into the one enforced session start (with rules 22, 23 and 31), enforced by the system, not the honor system.\n- The THREADS.md part is dropped (THREADS file removed under rule 23).\n- The go pass stays as it is.\n\nNote: rule 62 (headless runs load no CLAUDE.md chain) is settled by the brief carrying the settings and rules (rule 22).",
+   "conflicts": [
+    {
+     "with": "rule-23",
+     "explained": "39 loads THREADS.md first.",
+     "settled": "THREADS part dropped."
+    },
+    {
+     "with": "rule-62",
+     "explained": "Headless runs load no CLAUDE.md chain.",
+     "settled": "Settled by the brief carrying the settings and rules (22)."
+    },
+    {
+     "with": "rule-31",
+     "explained": "Another session-start rule.",
+     "settled": "The 'load the rules first' part folds into the one enforced session start; the go pass stays."
+    }
+   ],
+   "whyKept": "Brett: change, 'do it'. The go pass stays.",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-39-load-the-rules-from-axhu-ax47"
+  },
+  {
+   "id": "rule-40",
+   "number": 40,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "change-log",
+   "setting": null,
+   "rule": "Every build and change is logged in the Codebase changes log",
+   "decision": "DELETE (same record as the builds store, rule 25; nothing checks it)",
+   "decisionType": "delete",
+   "kept": false,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: every build, edit, removal or fix gets its own entry in the Codebase changes log, with steps and a result.\nWhy: a second record of what the builds store (25) already holds, and it is honor system: no check.\nClashes: 25 (same record twice), 52.\nWhy not keep a fed copy: a copy is still two lists that drift.\nBuild: the Codebase changes screen reads the builds store; closing an entry stays Brett's call.",
+   "conflicts": [
+    {
+     "with": "rule-25",
+     "explained": "The same record as the builds store, twice.",
+     "settled": "Deleted; a fed copy is still two lists that drift."
+    },
+    {
+     "with": "rule-52",
+     "explained": "Another record of builds.",
+     "settled": "Deleted with 52."
+    }
+   ],
+   "whyKept": "Not kept. Amber: A second record of what the builds store (25) already holds, and it is honor system: no check.",
+   "notes": [],
+   "applied": {
+    "state": "switched-off",
+    "note": "Switched off in the build rules store, Dec 7 2026, 11:27 AM ET; copies removed from the rules files by build apply-tighten-up-watchdog-rule-decisions."
+   },
+   "planItem": "rule-40-every-build-and-change-i-aim3"
+  },
+  {
+   "id": "rule-41",
+   "number": 41,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "ui-review-submit",
+   "setting": null,
+   "rule": "Every UI change goes to UI Review with desktop and phone shots",
+   "decision": "KEEP (rule 67 merges into it)",
+   "decisionType": "keep",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [
+    "rule-67"
+   ],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: a UI change's desktop and phone shots go to UI Review before the PR is called ready; the VPS submits them if the build did not.\nWhy: it is what puts a UI change in front of Brett, and it has a real check and a fixer.\nClashes: 67 is the same job (make sure the shots really are in the live console) and merges in; 13 holds the PR.\nShots are sent whether 13's hold is on or off, so the phone ping on every UI change has something to show.",
+   "conflicts": [
+    {
+     "with": "rule-67",
+     "explained": "Rule 67 is the same job (the shots really are in the live console).",
+     "settled": "67 merges into 41: 41 has the real check and the fixer."
+    },
+    {
+     "with": "rule-13",
+     "explained": "13 holds the PR.",
+     "settled": "Shots are sent whether 13's hold is on or off."
+    }
+   ],
+   "whyKept": "Amber: It is what puts a UI change in front of Brett, and it has a real check and a fixer.",
+   "notes": [],
+   "applied": {
+    "state": "in-force",
+    "note": "Kept as it is."
+   },
+   "planItem": "rule-41-every-ui-change-goes-to--3h3d"
+  },
+  {
+   "id": "rule-42",
+   "number": 42,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "shots-group-name",
+   "setting": null,
+   "rule": "Screenshots go in a named group",
+   "decision": "MERGE into 43 (43 already requires the group)",
+   "decisionType": "merge",
+   "kept": false,
+   "mergedInto": "rule-43",
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: every screenshot goes in one named, dated group; Claude asks Brett for the name; headless builds name it after the build.\nWhy: 43 already requires a group on every item and repeats the ask. Two rules, one job.\nNothing is lost: all of it lives in 43, Brett's Nov 1 words included.",
+   "conflicts": [
+    {
+     "with": "rule-43",
+     "explained": "43 already requires a group on every item and repeats the ask.",
+     "settled": "42 merges into 43; Brett's Nov 1 words move with it."
+    }
+   ],
+   "whyKept": "Rule 43 kept instead. Amber: 43 already requires a group on every item and repeats the ask. Two rules, one job.",
+   "notes": [],
+   "applied": {
+    "state": "switched-off",
+    "note": "Switched off in the build rules store, Dec 7 2026, 11:27 AM ET; copies removed from the rules files by build apply-tighten-up-watchdog-rule-decisions."
+   },
+   "planItem": "rule-42-screenshots-go-in-a-name-facd"
+  },
+  {
+   "id": "rule-43",
+   "number": 43,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "ui-review-item-schema",
+   "setting": null,
+   "rule": "Everything in UI Review is one kind of item (name, group, time, one shape)",
+   "decision": "KEEP (takes 42 in)",
+   "decisionType": "keep",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [
+    "rule-42"
+   ],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: every UI Review item has a name, a group, a time and one shape; every way in refuses an item with a field missing.\nWhy: the system enforces it at the door.\nClashes: 42 (same job, merged in).",
+   "conflicts": [
+    {
+     "with": "rule-42",
+     "explained": "Same job.",
+     "settled": "42 merged in; 43 kept because the system enforces it at the door."
+    }
+   ],
+   "whyKept": "Amber: The system enforces it at the door.",
+   "notes": [],
+   "applied": {
+    "state": "in-force",
+    "note": "Kept as it is."
+   },
+   "planItem": "rule-43-everything-in-ui-review--5v8w"
+  },
+  {
+   "id": "rule-44",
+   "number": 44,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "record-every-session",
+   "setting": null,
+   "rule": "Every session is recorded",
+   "decision": "CHANGE (joins the one enforced session start)",
+   "decisionType": "change",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: every Claude session is recorded and transcribed; a session that checks in gets it by itself, any other has to call the recorder.\nWhy: honor system; this session never called it. Checking in starts the recording by itself.\nClashes: 22, 23, 31, 39, 49 (all session-start jobs: one enforced start).\nWhy not delete: Brett asked for every session recorded (Nov 1 and Nov 6).\nTied to 47: the recorder runs through the AmberX phone app.",
+   "conflicts": [
+    {
+     "with": "rule-31",
+     "explained": "All session-start jobs (22, 23, 31, 39, 49).",
+     "settled": "Joins the one enforced start: checking in starts the recording."
+    },
+    {
+     "with": "rule-47",
+     "explained": "The recorder runs through the phone app.",
+     "settled": "Tied to 47."
+    }
+   ],
+   "whyKept": "Amber: Honor system; this session never called it. Checking in starts the recording by itself.",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-44-every-session-is-recorde-59hd"
+  },
+  {
+   "id": "rule-45",
+   "number": 45,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "merge-queue-only",
+   "setting": null,
+   "rule": "Only the merge queue (the lander) merges",
+   "decision": "DELETE (duplicate of rule 7; Brett asked to be reminded here)",
+   "decisionType": "delete",
+   "kept": false,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026). REMINDER Brett asked for: this is the same rule as 7.\nDoes: PRs land only through the lander's merge queue.\nWhy: 7 says it, and Brett changed 7 (on/off switch, his own one-merge override). This copy has no switch, so two copies would fight.\nClashes: 7 (duplicate), 46 (repeats it too).\nIts check (merge-queue-only) stays, under 7. Its line about not updating a PR from main outside the queue is covered by 14.",
+   "conflicts": [
+    {
+     "with": "rule-7",
+     "explained": "Duplicate of rule 7.",
+     "settled": "7 kept (Brett's switch and override); 45 deleted, its check stays under 7."
+    },
+    {
+     "with": "rule-46",
+     "explained": "46 repeats it too.",
+     "settled": "Stripped from 46."
+    },
+    {
+     "with": "rule-14",
+     "explained": "Its line about not updating a PR from main outside the queue.",
+     "settled": "Covered by 14."
+    }
+   ],
+   "whyKept": "Not kept. Amber: 7 says it, and Brett changed 7 (on/off switch, his own one-merge override). This copy has no switch, so two copies would fight.",
+   "notes": [],
+   "applied": {
+    "state": "switched-off",
+    "note": "Switched off in the build rules store, Dec 7 2026, 11:27 AM ET; copies removed from the rules files by build apply-tighten-up-watchdog-rule-decisions."
+   },
+   "planItem": "rule-45-only-the-merge-queue-the-jc62"
+  },
+  {
+   "id": "rule-46",
+   "number": 46,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "pr-only",
+   "setting": null,
+   "rule": "Every change reaches main through a PR",
+   "decision": "CHANGE (keep 'own branch only' and 'no secrets'; strip what 7 and 35 already say)",
+   "decisionType": "change",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: sessions commit on their own branch only; never push to main, merge, update a PR from main or re-run CI; GitHub tokens from the broker; no secrets in the repo, logs or chat.\nWhy: keep the two lines nobody else owns: nothing reaches main except a PR the lander lands, and no secrets. Strip the token line (35 owns it) and 'never merge' (7 owns it).\nClashes: 35 and 7 (repeats). With 29 gone, PRs are the only way onto main. Brett's one-merge override stays on 7.\nSuggestion, not decided by Brett: protect main on GitHub so only the lander can merge, and scan for secrets in CI, so neither line is honor system.",
+   "conflicts": [
+    {
+     "with": "rule-35",
+     "explained": "Repeats 35's token line.",
+     "settled": "Stripped; 35 owns it."
+    },
+    {
+     "with": "rule-7",
+     "explained": "Repeats 'never merge'.",
+     "settled": "Stripped; 7 owns it, with Brett's one-merge override."
+    },
+    {
+     "with": "rule-65",
+     "explained": "The CI skip setting is published by a commit straight to main.",
+     "settled": "Keep the setting on the VPS."
+    }
+   ],
+   "whyKept": "Amber: Keep the two lines nobody else owns: nothing reaches main except a PR the lander lands, and no secrets. Strip the token line (35 owns it) and 'never merge' (7 owns it).",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-46-every-change-reaches-mai-g4k6"
+  },
+  {
+   "id": "rule-47",
+   "number": 47,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "push-via-amberx",
+   "setting": null,
+   "rule": "Push notifications come from the AmberX Android app",
+   "decision": "CHANGE (name the phone app that really delivers them; an undelivered push shows in the console) - needs Brett to confirm the app",
+   "decisionType": "change",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": "Brett",
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: every push (approvals, alerts) is delivered by the AmberX Android app.\nWhy: rule 65's own text says AmberX is being retired for Phone Connect, and the phone has been offline since Nov 27. Rules 6, 13, 15 and the fix rule all ping a phone that hears nothing.\nNew wording: one rule names the one app that delivers pushes; a push that cannot be delivered shows in the console banner, never dropped quietly.\nNEEDS BRETT: confirm Phone Connect is that app.",
+   "conflicts": [
+    {
+     "with": "rule-6",
+     "explained": "Rules 6, 13, 15 and the fix rule all ping a phone that hears nothing.",
+     "settled": "One rule names the one app that delivers pushes (Phone Connect, Brett confirmed); an undelivered push shows in the console banner."
+    },
+    {
+     "with": "rule-65",
+     "explained": "Rule 65's own text says AmberX is being retired for Phone Connect.",
+     "settled": "Reworded to Phone Connect."
+    }
+   ],
+   "whyKept": "Amber: Rule 65's own text says AmberX is being retired for Phone Connect, and the phone has been offline since Nov 27. Rules 6, 13, 15 and the fix rule all ping a phone that hears nothing.",
+   "notes": [],
+   "applied": {
+    "state": "reworded",
+    "note": "Reworded: pushes come from the Phone Connect app (Brett confirmed). Applied by build apply-tighten-up-watchdog-rule-decisions."
+   },
+   "planItem": "rule-47-push-notifications-come--rupr"
+  },
+  {
+   "id": "rule-48",
+   "number": 48,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "deny-first-screen",
+   "setting": null,
+   "rule": "Deny is on the first screen of every notice",
+   "decision": "KEEP",
+   "decisionType": "keep",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: every notice shows the countdown, Deny, Approve and Shelve right under the title.\nWhy: no clash. 27 is who may decide; this is where the buttons sit. axHub already caps the title at 120 characters.",
+   "conflicts": [
+    {
+     "with": "rule-27",
+     "explained": "27 is who may decide.",
+     "settled": "No clash: 48 is where the buttons sit."
+    }
+   ],
+   "whyKept": "Amber: No clash. 27 is who may decide; this is where the buttons sit. axHub already caps the title at 120 characters.",
+   "notes": [],
+   "applied": {
+    "state": "in-force",
+    "note": "Kept as it is."
+   },
+   "planItem": "rule-48-deny-is-on-the-first-scr-8zuz"
+  },
+  {
+   "id": "rule-49",
+   "number": 49,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "session-in-progress",
+   "setting": null,
+   "rule": "Every active session shows as in progress",
+   "decision": "CHANGE (joins the one enforced session start)",
+   "decisionType": "change",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: any working Claude session has an in-progress entry in the banner.\nWhy: honor system; this session has none. Checking in is what puts a session in the banner.\nClashes: 31 (same check-in), 22, 23, 39, 44.",
+   "conflicts": [
+    {
+     "with": "rule-31",
+     "explained": "Same check-in (22, 23, 39, 44 too).",
+     "settled": "Joins the one enforced start: checking in puts a session in the banner."
+    }
+   ],
+   "whyKept": "Amber: Honor system; this session has none. Checking in is what puts a session in the banner.",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-49-every-active-session-sho-28qv"
+  },
+  {
+   "id": "rule-50",
+   "number": 50,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "app-defaults",
+   "setting": null,
+   "rule": "Every app gets a landing screen and a settings interface",
+   "decision": "KEEP + ENFORCE (add a check)",
+   "decisionType": "keep-enforce",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: every app the build engine compiles ships a landing/loading screen and the settings interface.\nWhy: no clash. The log library's per-log settings should sit on this same settings interface.\nNo check today: add one in the build engine.",
+   "conflicts": [],
+   "whyKept": "Amber: No clash. The log library's per-log settings should sit on this same settings interface.",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-50-every-app-gets-a-landing-zmxw"
+  },
+  {
+   "id": "rule-51",
+   "number": 51,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "rebuild-shots",
+   "setting": null,
+   "rule": "Every rebuild gets a log entry with before/after screenshots",
+   "decision": "CHANGE (shots go to UI Review; the system keeps the rebuild log)",
+   "decisionType": "change",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: every rebuild is written into a LOG.md in the repo, with before and after shots saved in the repo.\nWhy: shots already have one home, UI Review (41, 43). A hand-written log file in the repo is not a log on the log library, and a written report is a docs step (69).\nKept: Brett's ask to see what changed against the version it replaced, with before and after.\nNew wording: the shots go to UI Review in the build's group; the system keeps the rebuild log from the builds store.\nClashes: 41, 43, 23, 29, 69.",
+   "conflicts": [
+    {
+     "with": "rule-41",
+     "explained": "Shots already have one home, UI Review (41, 43).",
+     "settled": "Shots go to UI Review in the build's group."
+    },
+    {
+     "with": "rule-69",
+     "explained": "A written report is a docs step.",
+     "settled": "The system keeps the rebuild log from the builds store."
+    },
+    {
+     "with": "rule-29",
+     "explained": "A hand-written LOG.md in the repo.",
+     "settled": "Nothing is written to the repo for it."
+    }
+   ],
+   "whyKept": "Amber: Shots already have one home, UI Review (41, 43). A hand-written log file in the repo is not a log on the log library, and a written report is a docs step (69).",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-51-every-rebuild-gets-a-log-kw95"
+  },
+  {
+   "id": "rule-52",
+   "number": 52,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "orchestrator-tracks",
+   "setting": null,
+   "rule": "The Build orchestrator tracks every build (tracker file, read with THREADS, committed)",
+   "decision": "DELETE (every part of it is already gone; Brett asked to be reminded here)",
+   "decisionType": "delete",
+   "kept": false,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026). REMINDER Brett asked for: this is the rule that still points at the old tracker file and at THREADS.\nDoes: builds are tracked in orchestrator.json; sessions read it with THREADS, tick steps and commit the tracker.\nWhy: the file is a read-only export (25), THREADS is removed (23), nothing status goes into the repo (29), and Fable/Opus steps belong to 36. Ticking steps as they finish is the builds store's job (25).\nIts check (steps ticked) moves under 25.",
+   "conflicts": [
+    {
+     "with": "rule-25",
+     "explained": "The tracker file is a read-only export.",
+     "settled": "Deleted; ticking steps is the builds store's job."
+    },
+    {
+     "with": "rule-23",
+     "explained": "Reads THREADS.",
+     "settled": "THREADS removed."
+    },
+    {
+     "with": "rule-29",
+     "explained": "Commits the tracker.",
+     "settled": "Nothing status goes into the repo."
+    },
+    {
+     "with": "rule-36",
+     "explained": "Fable/Opus steps.",
+     "settled": "Belong to 36."
+    }
+   ],
+   "whyKept": "Not kept. Amber: The file is a read-only export (25), THREADS is removed (23), nothing status goes into the repo (29), and Fable/Opus steps belong to 36. Ticking steps as they finish is the builds store's job (25).",
+   "notes": [],
+   "applied": {
+    "state": "left-on",
+    "note": "Left ON and unchanged (orchestrator-tracks) until its support build lands (plan watchdog-rule-support-builds)."
+   },
+   "planItem": "rule-52-the-build-orchestrator-t-p94s"
+  },
+  {
+   "id": "rule-53",
+   "number": 53,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "build-profiles",
+   "setting": null,
+   "rule": "Builds belong to the active build profile",
+   "decision": "CHANGE (reworded to what is true now: one active build store, only Brett switches it)",
+   "decisionType": "change",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: says there is one profile (all) and tells sessions to check which is in force.\nWhy: stale. Read at 10:42 AM ET: the old build-profiles plugin is switched off. What exists now is build stores: 'default' (everything before) and the active one, 'Fresh Dec 4', a clean start made Dec 4.\nNew wording: one build store is active; every read and write goes to it by itself; only Brett switches it; nothing is copied between stores unless he asks.\nFound on the way: the expected-state watchdog still expects 1,086 builds and the active store has 39, so it flags a store jump on every pass.",
+   "conflicts": [],
+   "whyKept": "Amber: Stale. Read at 10:42 AM ET: the old build-profiles plugin is switched off. What exists now is build stores: 'default' (everything before) and the active one, 'Fresh Dec 4', a clean start made Dec 4.",
+   "notes": [],
+   "applied": {
+    "state": "reworded",
+    "note": "Reworded: build stores 'default' and the active 'Fresh Dec 4'; only Brett switches; nothing copied between them. Applied by build apply-tighten-up-watchdog-rule-decisions."
+   },
+   "planItem": "rule-53-builds-belong-to-the-act-7c3t"
+  },
+  {
+   "id": "rule-54",
+   "number": 54,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "small-steps",
+   "setting": null,
+   "rule": "Big builds are split into small steps (30 minutes or less)",
+   "decision": "KEEP (the one step-size rule)",
+   "decisionType": "keep",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: any build over 30 minutes is split into steps of 30 minutes or less, each with an estimate.\nWhy: it has a real check and it passes.\nClashes: 60 and 64 repeat the step size; they point here instead.\nThe orchestrator's splitter does the split and also writes each step's predicted cost (new builds store field).",
+   "conflicts": [
+    {
+     "with": "rule-60",
+     "explained": "60 and 64 repeat the step size.",
+     "settled": "54 is the one step-size rule; they point here."
+    }
+   ],
+   "whyKept": "Amber: It has a real check and it passes.",
+   "notes": [],
+   "applied": {
+    "state": "in-force",
+    "note": "Kept as it is."
+   },
+   "planItem": "rule-54-big-builds-are-split-int-fw2h"
+  },
+  {
+   "id": "rule-55",
+   "number": 55,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "plugin-built-with",
+   "setting": null,
+   "rule": "One instance per plugin, with the model that built it recorded",
+   "decision": "KEEP + ENFORCE (give it a check)",
+   "decisionType": "keep-enforce",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: every plugin records which model built it and when; the same plugin is never installed twice; a rebuild replaces the old one through the confirmed swap.\nWhy: no clash. With 36 any model can be recorded.\nNo check on the rule itself: wire the validators it already has (build-defaults, plugin-instances) in as its check.",
+   "conflicts": [
+    {
+     "with": "rule-36",
+     "explained": "With 36 any model can be built with.",
+     "settled": "No clash: any model can be recorded."
+    }
+   ],
+   "whyKept": "Amber: No clash. With 36 any model can be recorded.",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-55-one-instance-per-plugin--vkqu"
+  },
+  {
+   "id": "rule-56",
+   "number": 56,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "carry-on-block",
+   "setting": null,
+   "rule": "Unfinished work can be carried on from another account (carry-on block)",
+   "decision": "DELETE (duplicate, settled on rule 23; Brett asked to be reminded here)",
+   "decisionType": "delete",
+   "kept": false,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026). REMINDER Brett asked for: settled on rule 23.\nDoes: a 'To carry on' block in THREADS for every unfinished thread.\nWhy: THREADS is gone (23). The build's own record in the store holds what was asked, the branch, the steps left and what it waits on (new field). Same thing twice.",
+   "conflicts": [
+    {
+     "with": "rule-23",
+     "explained": "THREADS is gone.",
+     "settled": "The build's own record in the store holds what was asked, the branch, the steps left and what it waits on."
+    }
+   ],
+   "whyKept": "Not kept. Amber: THREADS is gone (23). The build's own record in the store holds what was asked, the branch, the steps left and what it waits on (new field). Same thing twice.",
+   "notes": [],
+   "applied": {
+    "state": "switched-off",
+    "note": "Switched off in the build rules store, Dec 7 2026, 11:27 AM ET; copies removed from the rules files by build apply-tighten-up-watchdog-rule-decisions."
+   },
+   "planItem": "rule-56-unfinished-work-can-be-c-72js"
+  },
+  {
+   "id": "rule-57",
+   "number": 57,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "recurring-agents",
+   "setting": null,
+   "rule": "Recurring work goes to hired agents",
+   "decision": "CHANGE (agent jobs go through the same front door as builds)",
+   "decisionType": "change",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: recurring jobs (site checks, screenshots, QA, landing a finished build) are handed to the agent who owns them and launched as their own headless sessions.\nWhy: those sessions start outside the pipeline. The watchdog sees a session that belongs to no build and kills it; the limits may not count it; and 'landing a finished build' breaks 7.\nNew wording: every agent job is a record in the builds store (known, counted, costed). A job that changes code is a build and waits for Brett to queue it (73). A job that only looks or reports may run on its own but holds a slot (32, 63). Landing is removed as a job type. The honor-system line about sessions handing work off is dropped.\nClashes: 1, 4, 7, 31, 32, 63, 73.",
+   "conflicts": [
+    {
+     "with": "rule-1",
+     "explained": "Agent sessions start outside the pipeline: the watchdog sees a session that belongs to no build and kills it.",
+     "settled": "Every agent job is a record in the builds store."
+    },
+    {
+     "with": "rule-73",
+     "explained": "A job that changes code is a build.",
+     "settled": "It waits for Brett to queue it."
+    },
+    {
+     "with": "rule-63",
+     "explained": "The limits may not count agent sessions.",
+     "settled": "A look-only job holds a slot (32, 63)."
+    },
+    {
+     "with": "rule-7",
+     "explained": "'Landing a finished build' as an agent job.",
+     "settled": "Removed as a job type."
+    }
+   ],
+   "whyKept": "Amber: Those sessions start outside the pipeline. The watchdog sees a session that belongs to no build and kills it; the limits may not count it; and 'landing a finished build' breaks 7.",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-57-recurring-work-goes-to-h-msyn"
+  },
+  {
+   "id": "rule-58",
+   "number": 58,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "fable-auto-upgrade",
+   "setting": null,
+   "rule": "No Fable approvals; a step that needs Fable runs on Fable",
+   "decision": "MERGE into 36 (Brett agreed on rule 36)",
+   "decisionType": "merge",
+   "kept": false,
+   "mergedInto": "rule-36",
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": "Brett",
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call, following what Brett agreed on rule 36 (merge 37, 38 and 58 into it).\nDoes: a step that needs Fable is set to Fable and runs there with no approval; the switch is recorded; never launch above the pinned model.\nIts list (schemas, asset types, contracts, engines, kernel, cross-app protocols) becomes automatic triage's starting list in 36.\nIts check (model-gate) moves under 36 and stops asking for approvals.",
+   "conflicts": [
+    {
+     "with": "rule-36",
+     "explained": "Model choice.",
+     "settled": "Merged into 36 (Brett agreed on rule 36)."
+    },
+    {
+     "with": "rule-37",
+     "explained": "37 asked for approval; 58 said none.",
+     "settled": "37 deleted; 58's check stops asking for approvals."
+    }
+   ],
+   "whyKept": "Rule 36 kept instead. Brett agreed on rule 36 to merge 37, 38 and 58 into it; 58's Fable list becomes automatic triage's starting list and its model-gate check moves under 36.",
+   "notes": [],
+   "applied": {
+    "state": "merged",
+    "note": "Text or check moved into rule 36, then switched off (not deleted), by build apply-tighten-up-watchdog-rule-decisions."
+   },
+   "planItem": "rule-58-no-fable-approvals-a-ste-ydjs"
+  },
+  {
+   "id": "rule-59",
+   "number": 59,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "glossary-catalog",
+   "setting": null,
+   "rule": "The glossary, index and catalog are updated on every build",
+   "decision": "CHANGE (read the features table, never write to main on build events)",
+   "decisionType": "change",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: the catalog of everything that exists (plugins, commands, assets, tools, demos) is rebuilt on every build event; CI fails if something has no entry or description.\nWhy: it reads the feature tracker, which 30 removes: it reads the features table instead. And it must not write to main on build events (29): it keeps its own store, or is remade at landing like other generated files (9).\nNot the same list as the features table: this is what exists; that is which builds touched a feature. The CI check stays.",
+   "conflicts": [
+    {
+     "with": "rule-30",
+     "explained": "It reads the feature tracker, which 30 removes.",
+     "settled": "It reads the features table instead."
+    },
+    {
+     "with": "rule-29",
+     "explained": "It writes to main on build events.",
+     "settled": "It keeps its own store, or is remade at landing like other generated files (9)."
+    }
+   ],
+   "whyKept": "Amber: It reads the feature tracker, which 30 removes: it reads the features table instead. And it must not write to main on build events (29): it keeps its own store, or is remade at landing like other generated files (9).",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-59-the-glossary-index-and-c-hf6h"
+  },
+  {
+   "id": "rule-60",
+   "number": 60,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "build-pipeline",
+   "setting": null,
+   "rule": "The build pipeline: Pending, Queue, Building, started only by the dispatcher",
+   "decision": "CHANGE (trimmed to the stages; fitted to one build at a time)",
+   "decisionType": "change",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": "Brett",
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: the stages; the orchestrator splits a build; only Brett queues; only the dispatcher starts a queued build, when a slot and an account are free; a crashed session gets 3 runs; an idle queue alerts the phone.\nWhy: it repeats or fights five other rules.\nStays: the stages, 'only the dispatcher starts a build', the idle alert.\nLeaves: who queues (73), step size (54), models (36), accounts (33), retries (5 and the one retry setting, 79).\nAdded: the dispatcher starts the next build only after the one before has completely landed, and a fix goes first (the two new rules after 14). Build IDs come from Plan Studio.\nIts 'launch builds without asking' switch may only queue builds Brett himself ordered, never ones the watchdog, the lander or a session filed (73, 4).",
+   "conflicts": [
+    {
+     "with": "rule-73",
+     "explained": "Who queues.",
+     "settled": "Leaves 60 for 73; the launch switch only queues builds Brett ordered."
+    },
+    {
+     "with": "rule-54",
+     "explained": "Step size.",
+     "settled": "Leaves 60 for 54."
+    },
+    {
+     "with": "rule-36",
+     "explained": "Models.",
+     "settled": "Leave 60 for 36."
+    },
+    {
+     "with": "rule-33",
+     "explained": "Accounts.",
+     "settled": "Leave 60 for 33."
+    },
+    {
+     "with": "rule-79",
+     "explained": "60's own '3 runs' for a crashed session.",
+     "settled": "79 is the one retry number; 60 reads it."
+    },
+    {
+     "with": "new-one-build-at-a-time",
+     "explained": "The dispatcher started builds whenever a slot was free.",
+     "settled": "It starts the next build only after the one before has completely landed, and a fix goes first."
+    }
+   ],
+   "whyKept": "Amber: It repeats or fights five other rules.",
+   "notes": [
+    {
+     "id": "brett-confirmed-voice-dec-7-2026-gsca",
+     "title": "Brett confirmed, voice, Dec 7 2026, 11:18 AM ET: the 'launch builds without asking' switch only auto-queues builds he ordered; fix builds and anything else the watchdog, the lander or a session files wait in Pending for his tap. He answered \"Yeah\".",
+     "text": "Also on rule 73.",
+     "by": "Brett"
+    }
+   ],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-60-the-build-pipeline-pendi-ep9r"
+  },
+  {
+   "id": "rule-61",
+   "number": 61,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "headless-context",
+   "setting": null,
+   "rule": "Headless runs start with no MCP and the built-in tools only",
+   "decision": "KEEP (takes 62 in: a headless run gets its brief and nothing else)",
+   "decisionType": "keep",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [
+    "rule-62"
+   ],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: a headless build starts with no MCP and only built-in tools.\nWhy: it saves tokens and the launcher enforces it.\nWith 62 merged in, one rule: a headless run gets its brief and nothing else. The brief carries the settings (22), the rules (39), its own build's info (23) and its GitHub key (35).\nThat settles the clash flagged this morning: 61/62 against 22/39.",
+   "conflicts": [
+    {
+     "with": "rule-62",
+     "explained": "Same job (what a headless run starts with).",
+     "settled": "62 merges into 61: a headless run gets its brief and nothing else."
+    },
+    {
+     "with": "rule-22",
+     "explained": "61/62 against 22/39: a headless run could not load settings or rules.",
+     "settled": "The brief carries the settings (22), the rules (39), its own build's info (23) and its GitHub key (35)."
+    }
+   ],
+   "whyKept": "Amber: It saves tokens and the launcher enforces it.",
+   "notes": [],
+   "applied": {
+    "state": "in-force",
+    "note": "Kept as it is."
+   },
+   "planItem": "rule-61-headless-runs-start-with-yzvd"
+  },
+  {
+   "id": "rule-62",
+   "number": 62,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "rules-brief-only",
+   "setting": null,
+   "rule": "Headless runs load no CLAUDE.md chain; the brief is all the rules they get",
+   "decision": "MERGE into 61 (Brett asked to be reminded here: its THREADS part was settled on 23)",
+   "decisionType": "merge",
+   "kept": false,
+   "mergedInto": "rule-61",
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026). REMINDER Brett asked for: the THREADS part was settled on rule 23.\nDoes: a headless run does not load CLAUDE.md or the rules files; the task brief and the rules brief are all it gets.\nWhy: same job as 61 (what a headless run starts with). One rule. Its mentions of THREADS and STATUS are dead.",
+   "conflicts": [
+    {
+     "with": "rule-61",
+     "explained": "Same job.",
+     "settled": "Merged into 61."
+    },
+    {
+     "with": "rule-23",
+     "explained": "Its THREADS and STATUS mentions.",
+     "settled": "Dead; settled on 23."
+    }
+   ],
+   "whyKept": "Rule 61 kept instead. Amber: Same job as 61 (what a headless run starts with). One rule. Its mentions of THREADS and STATUS are dead.",
+   "notes": [],
+   "applied": {
+    "state": "merged",
+    "note": "Text or check moved into rule 61, then switched off (not deleted), by build apply-tighten-up-watchdog-rule-decisions."
+   },
+   "planItem": "rule-62-headless-runs-load-no-cl-zr2u"
+  },
+  {
+   "id": "rule-63",
+   "number": 63,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "hard-build-limit",
+   "setting": null,
+   "rule": "A hard VPS build limit: no launch past it, whoever asks",
+   "decision": "KEEP",
+   "decisionType": "keep",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: before any launch the VPS counts what is really running; at the limit (8) the launch is refused, whoever asked.\nWhy: the system enforces it and it is checked.\nClashes: 32 is a different layer (heavy jobs take turns); this is the backstop. Rule 1 uses this same live count instead of building a second one. Agent jobs (57) and emergency builds (74) count too.\nNote: the rule's text came back cut off at the end when it was read.",
+   "conflicts": [
+    {
+     "with": "rule-32",
+     "explained": "Both cap how much runs.",
+     "settled": "Different layers: 32 heavy jobs take turns; 63 is the backstop."
+    },
+    {
+     "with": "rule-74",
+     "explained": "Emergency builds and agent jobs (57).",
+     "settled": "They count too."
+    }
+   ],
+   "whyKept": "Amber: The system enforces it and it is checked.",
+   "notes": [],
+   "applied": {
+    "state": "in-force",
+    "note": "Kept as it is."
+   },
+   "planItem": "rule-63-a-hard-vps-build-limit-n-3npm"
+  },
+  {
+   "id": "rule-64",
+   "number": 64,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "parallel-groups",
+   "setting": null,
+   "rule": "Long builds run as step groups that merge back before landing",
+   "decision": "KEEP + ENFORCE (its gate check is not built; takes the splitter half of 74)",
+   "decisionType": "keep-enforce",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: a build over 30 minutes runs groups of steps side by side in separate slots; the orchestrator merges them back before the build lands as one PR.\nWhy: still one build and one PR, so it fits one build at a time.\nNot enforced today: its gate check answers 'no fixer module yet'. Build it.\nClashes: 74's line about the splitter using free slots is this same job and moves here. 54 sets the step size; 32 and 63 cap how much runs.",
+   "conflicts": [
+    {
+     "with": "rule-74",
+     "explained": "74's line about the splitter using free slots is this same job.",
+     "settled": "It moves here."
+    },
+    {
+     "with": "rule-54",
+     "explained": "Step size.",
+     "settled": "54 sets it."
+    }
+   ],
+   "whyKept": "Amber: Still one build and one PR, so it fits one build at a time.",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-64-long-builds-run-as-step--vuzg"
+  },
+  {
+   "id": "rule-65",
+   "number": 65,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "ci-only-what-changed",
+   "setting": null,
+   "rule": "CI runs only the checks for what a PR changed, and never tests the same code twice",
+   "decision": "KEEP + phone alert if main moved under a PR (Brett)",
+   "decisionType": "keep-add",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Brett",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Kept by Brett, voice, Dec 7 2026, 11:10 AM ET, with one addition.\n\nDoes: CI runs only the jobs for the parts a PR touched. Main skips its own run after a merge only when the PR's CI already tested exactly that code on top of the current main. If main moved in between, main runs CI as usual.\n\nBrett added (verbatim): \"And if it has moved, I need an alert on my phone and I need to know exactly what moved, what changed. why it changed, what build or process or person changed it, because it's not supposed to, main is not supposed to move under a PR.\"\n\nSo: when the check finds main moved under a PR, Brett's phone gets an alert at once (not batched) with the commits that landed in between, what they changed, why (the commit or PR message), and which build, process or person pushed them.\n\nFlag carried over: the skip setting is published by a commit straight to main, which rule 46 rules out. Keep the setting on the VPS.",
+   "conflicts": [
+    {
+     "with": "rule-46",
+     "explained": "The skip setting is published by a commit straight to main, which 46 rules out.",
+     "settled": "Keep the setting on the VPS."
+    }
+   ],
+   "whyKept": "Brett: keep, with an alert at once when main moved under a PR (main is not supposed to move under a PR).",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-65-ci-runs-only-the-checks--jj8s"
+  },
+  {
+   "id": "rule-66",
+   "number": 66,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "pull-main-every-step",
+   "setting": null,
+   "rule": "Pull main in before every step and right before landing",
+   "decision": "DELETE (it has never run; rule 14 covers the pull before landing)",
+   "decisionType": "delete",
+   "kept": false,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: before each step the VPS merges the newest main into the build's branch.\nWhy: it has no check and no last result: it has never run. Its reason, main moving under a build, is gone with one build at a time. Main now moves under a build only when a fix or an emergency lands, and 14 already pulls main in right before the one CI run and handles a clash.\nCorrection: on the call this was called rule 52 and described as running. It is 66 and it has not run.",
+   "conflicts": [
+    {
+     "with": "rule-14",
+     "explained": "14 already pulls main in right before the one CI run.",
+     "settled": "66 deleted: it never ran."
+    },
+    {
+     "with": "new-one-build-at-a-time",
+     "explained": "Its reason, main moving under a build.",
+     "settled": "Gone with one build at a time."
+    }
+   ],
+   "whyKept": "Not kept. Amber: It has no check and no last result: it has never run. Its reason, main moving under a build, is gone with one build at a time. Main now moves under a build only when a fix or an emergency lands, and 14 already pulls main in right before the one CI run and handles a clash.",
+   "notes": [],
+   "applied": {
+    "state": "switched-off",
+    "note": "Switched off in the build rules store, Dec 7 2026, 11:27 AM ET; copies removed from the rules files by build apply-tighten-up-watchdog-rule-decisions."
+   },
+   "planItem": "rule-66-pull-main-in-before-ever-dh6j"
+  },
+  {
+   "id": "rule-67",
+   "number": 67,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "ui-review-posted",
+   "setting": null,
+   "rule": "UI Review items a build records are posted to the live console",
+   "decision": "MERGE into 41",
+   "decisionType": "merge",
+   "kept": false,
+   "mergedInto": "rule-41",
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: every UI Review item a build recorded must be in the live console; a missing one is posted by the VPS or blocks the landing.\nWhy: same job as 41.\nTwo problems carried over: its fixer does not exist yet ('no fixer module yet'), and its text says both 'blocks the landing' and 'lands with a flag'.\nSettled with 13's switch: hold on = a missing item blocks; hold off = the PR lands, flagged, and Brett's phone is pinged.",
+   "conflicts": [
+    {
+     "with": "rule-41",
+     "explained": "Same job as 41.",
+     "settled": "Merged into 41."
+    },
+    {
+     "with": "rule-13",
+     "explained": "'Blocks the landing' vs 'lands with a flag'.",
+     "settled": "Settled with 13's switch."
+    }
+   ],
+   "whyKept": "Rule 41 kept instead. Amber: Same job as 41.",
+   "notes": [],
+   "applied": {
+    "state": "merged",
+    "note": "Text or check moved into rule 41, then switched off (not deleted), by build apply-tighten-up-watchdog-rule-decisions."
+   },
+   "planItem": "rule-67-ui-review-items-a-build--9zqk"
+  },
+  {
+   "id": "rule-68",
+   "number": 68,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "account-switch-install",
+   "setting": null,
+   "rule": "Account switch is installed when it lands",
+   "decision": "MERGE into 70 (one feature's install check, not a rule of its own)",
+   "decisionType": "merge",
+   "kept": false,
+   "mergedInto": "rule-70",
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: checks that the account-switch feature's parts are in place after its build lands.\nWhy: 70 is the install rule. This is one feature's install check dressed as a rule. Its check command becomes one of 70's install checks.",
+   "conflicts": [
+    {
+     "with": "rule-70",
+     "explained": "One feature's install check dressed as a rule.",
+     "settled": "Merged into 70: its check command becomes one of 70's install checks."
+    }
+   ],
+   "whyKept": "Rule 70 kept instead. Amber: 70 is the install rule. This is one feature's install check dressed as a rule. Its check command becomes one of 70's install checks.",
+   "notes": [],
+   "applied": {
+    "state": "merged",
+    "note": "Text or check moved into rule 70, then switched off (not deleted), by build apply-tighten-up-watchdog-rule-decisions."
+   },
+   "planItem": "rule-68-account-switch-is-instal-htmj"
+  },
+  {
+   "id": "rule-69",
+   "number": 69,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "no-docs-steps",
+   "setting": null,
+   "rule": "No docs steps in builds for now",
+   "decision": "KEEP",
+   "decisionType": "keep",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: no documentation steps in builds for now; docs come later in their own build.\nWhy: Brett's own rule from Dec 5; no clash. Help entries (19) and catalog descriptions (59) are made by the VPS, not as build steps. 51's written report was a docs step and is changed there.\nThe splitter is what enforces it.",
+   "conflicts": [
+    {
+     "with": "rule-51",
+     "explained": "51's written report was a docs step.",
+     "settled": "Changed on 51."
+    },
+    {
+     "with": "rule-19",
+     "explained": "Help entries and catalog descriptions (59).",
+     "settled": "Made by the VPS, not as build steps."
+    }
+   ],
+   "whyKept": "Amber: Brett's own rule from Dec 5; no clash. Help entries (19) and catalog descriptions (59) are made by the VPS, not as build steps. 51's written report was a docs step and is changed there.",
+   "notes": [],
+   "applied": {
+    "state": "in-force",
+    "note": "Kept as it is."
+   },
+   "planItem": "rule-69-no-docs-steps-in-builds--j4x2"
+  },
+  {
+   "id": "rule-70",
+   "number": 70,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "install-after-landing",
+   "setting": null,
+   "rule": "Install what a landed build needs",
+   "decision": "KEEP + ENFORCE (install checks; 'completely landed' means merged and installed; takes 68 in)",
+   "decisionType": "keep-enforce",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [
+    "rule-68"
+   ],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: when a build lands the VPS installs and starts what it needs; a landed build that is not installed is not done.\nWhy: Brett's Dec 5 rule. It has no check and has never run.\nEnforce: a build that needs installing has an install check (68's is the first). 'Completely landed' in the one-build-at-a-time rule means merged and installed, so the next build waits for it. A failed install is handled under the fix rule.\nFits 25: built, then landed; landed counts once installed.",
+   "conflicts": [
+    {
+     "with": "rule-68",
+     "explained": "68 is one install check.",
+     "settled": "Taken in as 70's first install check."
+    },
+    {
+     "with": "new-one-build-at-a-time",
+     "explained": "'Completely landed'.",
+     "settled": "Means merged and installed; the next build waits for it."
+    },
+    {
+     "with": "rule-25",
+     "explained": "Built, then landed.",
+     "settled": "Landed counts once installed."
+    }
+   ],
+   "whyKept": "Amber: Brett's Dec 5 rule. It has no check and has never run.",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-70-install-what-a-landed-bu-egz5"
+  },
+  {
+   "id": "rule-71",
+   "number": 71,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "clear-stale-slots",
+   "setting": null,
+   "rule": "Clear stale slot holders before launching",
+   "decision": "MERGE into 1 (same job, two doers)",
+   "decisionType": "merge",
+   "kept": false,
+   "mergedInto": "rule-1",
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026). Same call as this morning's check of rule 1.\nDoes: the dispatcher clears ghost and dead slot holders before it launches.\nWhy: rule 1 has the watchdog do the same job; two doers can both grab the same slot.\nOne doer: the watchdog clears. The dispatcher asks the same live count (63) before it launches.",
+   "conflicts": [
+    {
+     "with": "rule-1",
+     "explained": "Same job, two doers.",
+     "settled": "Merged into 1: the watchdog clears; the dispatcher asks the live count (63)."
+    }
+   ],
+   "whyKept": "Rule 1 kept instead. Amber: Rule 1 has the watchdog do the same job; two doers can both grab the same slot.",
+   "notes": [],
+   "applied": {
+    "state": "left-on",
+    "note": "Left ON and unchanged (clear-stale-slots) until its support build lands (plan watchdog-rule-support-builds)."
+   },
+   "planItem": "rule-71-clear-stale-slot-holders-wj3h"
+  },
+  {
+   "id": "rule-72",
+   "number": 72,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "try-named-account",
+   "setting": null,
+   "rule": "Always try an account Brett names; recheck a limited account every 30 minutes",
+   "decision": "MERGE into 33 (the accounts rule)",
+   "decisionType": "merge",
+   "kept": false,
+   "mergedInto": "rule-33",
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: an account Brett names is always tried, whatever its stored limit says; an account marked out is rechecked every 30 minutes.\nWhy: 33 is the accounts rule (Brett added the one-account switch there); this is the same job.\nIn one-account mode the recheck is how a limited account comes back, with no switching. Each try is logged with its reason (5).",
+   "conflicts": [
+    {
+     "with": "rule-33",
+     "explained": "33 is the accounts rule.",
+     "settled": "Merged into 33; in one-account mode the recheck is how a limited account comes back."
+    },
+    {
+     "with": "rule-5",
+     "explained": "Each try spends usage.",
+     "settled": "Each try is logged with its reason."
+    }
+   ],
+   "whyKept": "Rule 33 kept instead. Amber: 33 is the accounts rule (Brett added the one-account switch there); this is the same job.",
+   "notes": [],
+   "applied": {
+    "state": "merged",
+    "note": "Text or check moved into rule 33, then switched off (not deleted), by build apply-tighten-up-watchdog-rule-decisions."
+   },
+   "planItem": "rule-72-always-try-an-account-br-mhz4"
+  },
+  {
+   "id": "rule-73",
+   "number": 73,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "only-brett-queues",
+   "setting": null,
+   "rule": "Only Brett queues builds",
+   "decision": "KEEP + ENFORCE (the one queue rule; nothing the system filed queues itself)",
+   "decisionType": "keep-enforce",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": "Brett",
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: only Brett moves a build into the queue; his voice or chat order counts; sessions and the VPS may file into Pending only.\nWhy: Brett's Dec 5 rule. 60's copy of it is removed.\nTwo exceptions written in, both his own: a fix for the build that is landing starts by itself (fix rule), and an emergency (74), which only his signed-in session can send.\nEnforce: the queue action records who asked and his words (26); builds filed by the watchdog, the lander or a session never queue themselves, whatever the launch switch says.\nNumber fix: on the call 73 was called the emergency rule. Emergency is 74.",
+   "conflicts": [
+    {
+     "with": "rule-60",
+     "explained": "60 had its own copy of who queues.",
+     "settled": "Removed from 60; 73 is the one queue rule."
+    },
+    {
+     "with": "new-fix-lands-first",
+     "explained": "A fix must start right away.",
+     "settled": "Written in as Brett's own exception."
+    },
+    {
+     "with": "rule-74",
+     "explained": "An emergency jumps the line.",
+     "settled": "The second exception: only Brett's signed-in session can send one."
+    },
+    {
+     "with": "rule-4",
+     "explained": "The watchdog, the lander or a session filing builds.",
+     "settled": "They never queue themselves, whatever the launch switch says."
+    }
+   ],
+   "whyKept": "Amber: Brett's Dec 5 rule. 60's copy of it is removed.",
+   "notes": [
+    {
+     "id": "brett-confirmed-voice-dec-7-2026-g6uz",
+     "title": "Brett confirmed, voice, Dec 7 2026, 11:18 AM ET: the 'launch builds without asking' switch only auto-queues builds he ordered; anything the system filed waits in Pending for his tap. He answered \"Yeah\".",
+     "text": "Also on rule 60.",
+     "by": "Brett"
+    }
+   ],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-73-only-brett-queues-builds-2ev2"
+  },
+  {
+   "id": "rule-74",
+   "number": 74,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "emergency-takes-free-slots",
+   "setting": null,
+   "rule": "Emergency builds and the splitter use every free slot",
+   "decision": "CHANGE (emergency is the one way to jump the line, fitted to the new rules; the splitter half moves to 64)",
+   "decisionType": "change",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: an emergency build takes every free slot; the splitter spreads a build across free slots.\nWhy: with priority tags deleted (28) an emergency is the only way to jump the line, so the rule has to say how it fits one build at a time and the fix rule.\nNew wording: only Brett sends one; it runs beside the active build and lands first; the active build and any fix wait, then pull main (14).\nThe splitter half is 64's job and moves there.\nMismatch for the build to settle: this rule says every free slot; the emergency command says 2 emergency slots.",
+   "conflicts": [
+    {
+     "with": "rule-28",
+     "explained": "With priority tags deleted an emergency is the only way to jump the line.",
+     "settled": "Reworded: only Brett sends one; it runs beside the active build and lands first; the active build and any fix wait, then pull main (14)."
+    },
+    {
+     "with": "rule-64",
+     "explained": "The splitter half.",
+     "settled": "Moves to 64."
+    },
+    {
+     "with": "new-one-build-at-a-time",
+     "explained": "One build at a time.",
+     "settled": "An emergency is the one exception."
+    }
+   ],
+   "whyKept": "Amber: With priority tags deleted (28) an emergency is the only way to jump the line, so the rule has to say how it fits one build at a time and the fix rule.",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-74-emergency-builds-and-the-ca8v"
+  },
+  {
+   "id": "rule-75",
+   "number": 75,
+   "kind": "rule",
+   "area": "build-rules",
+   "ruleId": "fixes-under-fixes",
+   "setting": null,
+   "rule": "Fixes go under Fixes in Plan Studio",
+   "decision": "KEEP + ENFORCE (the lander and the watchdog file their own fix plans there)",
+   "decisionType": "keep-enforce",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: every fix plan sits under Fixes, in its plugin's subgroup.\nWhy: Brett's Dec 5 rule; no clash.\nNot followed today: the fix plans the lander and the watchdog file sit at the top level (seen in the plans list at 10:15 AM ET).\nEnforce: the lander and the watchdog file their fix plans under Fixes by themselves.",
+   "conflicts": [],
+   "whyKept": "Amber: Brett's Dec 5 rule; no clash.",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-75-fixes-go-under-fixes-in--vez6"
+  },
+  {
+   "id": "rule-76",
+   "number": 76,
+   "kind": "watchdog-setting",
+   "area": "watchdog-settings",
+   "ruleId": null,
+   "setting": "enabled",
+   "rule": "Watchdog setting 'enabled' (the build watchdog watches build sessions): on",
+   "decision": "KEEP",
+   "decisionType": "keep",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nNumbering: 76 to 84 are the nine watchdog settings in the order the settings read gives them. The first session's list for 76 to 84 was lost with its import, so this list is rebuilt from the live settings (read 10:42 AM ET).\nDoes: the build watchdog's session watch is on.\nWhy: rules 1 to 6 all need it running; 3 watches it.\nFound: there are several watchers by name: the build watchdog (sessions, stuck statuses, left-over rows), the expected-state watchdog and its guard, a layer 2 watchdog, audits, the overnight check-in. Rules 1 to 6 have to cover all of them.\nThe left-over-rows watch is switched OFF right now.",
+   "conflicts": [
+    {
+     "with": "rule-1",
+     "explained": "Rules 1 to 6 need it running.",
+     "settled": "Kept; rule 3 watches it."
+    }
+   ],
+   "whyKept": "Amber: Rules 1 to 6 all need it running; 3 watches it.",
+   "notes": [],
+   "applied": {
+    "state": "in-force",
+    "note": "Kept as it is."
+   },
+   "planItem": "rule-76-watchdog-setting-enabled-uvqi"
+  },
+  {
+   "id": "rule-77",
+   "number": 77,
+   "kind": "watchdog-setting",
+   "area": "watchdog-settings",
+   "ruleId": null,
+   "setting": "staleMin",
+   "rule": "Watchdog setting 'staleMin' = 20: a session with no output for 20 minutes is hung",
+   "decision": "KEEP (this is rule 2's measure)",
+   "decisionType": "keep",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: a session with no output for 20 minutes counts as hung.\nWhy: it counts minutes with no output, which is no progress (rule 2), not a clock on a label.\nCorrection: this morning it was called a clock that fights rule 2. The setting's own description says it measures output.\nIt goes by output and the new last-seen-alive stamp, never by last-changed (Brett: that one is info only).",
+   "conflicts": [
+    {
+     "with": "rule-2",
+     "explained": "Called a clock that fights rule 2 this morning.",
+     "settled": "Corrected: it measures output; kept as rule 2's measure."
+    }
+   ],
+   "whyKept": "Amber: It counts minutes with no output, which is no progress (rule 2), not a clock on a label.",
+   "notes": [],
+   "applied": {
+    "state": "in-force",
+    "note": "Kept as it is."
+   },
+   "planItem": "rule-77-watchdog-setting-stalemi-jwkz"
+  },
+  {
+   "id": "rule-78",
+   "number": 78,
+   "kind": "watchdog-setting",
+   "area": "watchdog-settings",
+   "ruleId": null,
+   "setting": "graceMin",
+   "rule": "Watchdog setting 'graceMin' = 3: leave a session that just started alone for 3 minutes",
+   "decision": "KEEP",
+   "decisionType": "keep",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026). Same call as this morning's check of rule 1.\nWhy: a session still setting up is not stuck; without the grace the watchdog would judge it too early. No clash.",
+   "conflicts": [],
+   "whyKept": "Amber: A session still setting up is not stuck; without the grace the watchdog would judge it too early. No clash.",
+   "notes": [],
+   "applied": {
+    "state": "in-force",
+    "note": "Kept as it is."
+   },
+   "planItem": "rule-78-watchdog-setting-gracemi-4nzq"
+  },
+  {
+   "id": "rule-79",
+   "number": 79,
+   "kind": "watchdog-setting",
+   "area": "watchdog-settings",
+   "ruleId": null,
+   "setting": "maxRetries",
+   "rule": "Watchdog setting 'maxRetries' = 3: retries before the build goes to Pending",
+   "decision": "CHANGE (the one retry number for the whole system; a retry needs an outside cause and a logged reason)",
+   "decisionType": "change",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: a build the watchdog recovers is retried up to 3 times, then goes to Pending.\nWhy: 60 has its own '3 runs'; two retry numbers drift. This becomes the one number, and 60 reads it.\nA retry is only for a session that died for an outside reason (crash, usage limit, dead login), with the checked reason logged first (5). A step whose own work failed is not retried blind: it stops and pings. A fix gets one try (fix rule, 15).\nThe value stays 3.",
+   "conflicts": [
+    {
+     "with": "rule-60",
+     "explained": "Two retry numbers drift.",
+     "settled": "79 becomes the one number; value stays 3."
+    },
+    {
+     "with": "new-fix-lands-first",
+     "explained": "A fix gets one try.",
+     "settled": "79's retries are only for outside causes."
+    },
+    {
+     "with": "rule-5",
+     "explained": "A retry spends usage.",
+     "settled": "Needs an outside cause and a logged reason."
+    }
+   ],
+   "whyKept": "Amber: 60 has its own '3 runs'; two retry numbers drift. This becomes the one number, and 60 reads it.",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-79-watchdog-setting-maxretr-gxaq"
+  },
+  {
+   "id": "rule-80",
+   "number": 80,
+   "kind": "watchdog-setting",
+   "area": "watchdog-settings",
+   "ruleId": null,
+   "setting": "intervalMin",
+   "rule": "Watchdog setting 'intervalMin' = 1: check every minute",
+   "decision": "KEEP",
+   "decisionType": "keep",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nWhy: a dead session is seen within a minute or so, and rule 3's check keys off this beat. No clash.",
+   "conflicts": [
+    {
+     "with": "rule-3",
+     "explained": "Rule 3's check keys off this beat.",
+     "settled": "No clash."
+    }
+   ],
+   "whyKept": "Amber: A dead session is seen within a minute or so, and rule 3's check keys off this beat. No clash.",
+   "notes": [],
+   "applied": {
+    "state": "in-force",
+    "note": "Kept as it is."
+   },
+   "planItem": "rule-80-watchdog-setting-interva-k262"
+  },
+  {
+   "id": "rule-81",
+   "number": 81,
+   "kind": "watchdog-setting",
+   "area": "watchdog-settings",
+   "ruleId": null,
+   "setting": "cooldownMin",
+   "rule": "Watchdog setting 'cooldownMin' = 5: leave a recovered build alone for 5 minutes",
+   "decision": "KEEP",
+   "decisionType": "keep",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nWhy: it stops the watchdog from retrying the same build over and over in a burst, which fits rule 5 (no spending without a reason). No clash.",
+   "conflicts": [
+    {
+     "with": "rule-5",
+     "explained": "Retry bursts.",
+     "settled": "Fits rule 5; kept."
+    }
+   ],
+   "whyKept": "Amber: It stops the watchdog from retrying the same build over and over in a burst, which fits rule 5 (no spending without a reason). No clash.",
+   "notes": [],
+   "applied": {
+    "state": "in-force",
+    "note": "Kept as it is."
+   },
+   "planItem": "rule-81-watchdog-setting-cooldow-rehy"
+  },
+  {
+   "id": "rule-82",
+   "number": 82,
+   "kind": "watchdog-setting",
+   "area": "watchdog-settings",
+   "ruleId": null,
+   "setting": "retryOtherAccount",
+   "rule": "Watchdog setting 'retryOtherAccount' = on: retry on another account after a usage limit or dead login",
+   "decision": "CHANGE (follows the account mode in rule 33)",
+   "decisionType": "change",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nWhy: Brett added a switch on 33: multi account, or one account for everything.\nMulti account: the watchdog may move the run to another account, with the reason logged (5).\nOne account: it never switches. It waits and rechecks (72, now part of 33).",
+   "conflicts": [
+    {
+     "with": "rule-33",
+     "explained": "Brett added a one-account switch on 33.",
+     "settled": "Multi account: may move the run, reason logged; one account: never switches, waits and rechecks (72, now part of 33)."
+    }
+   ],
+   "whyKept": "Amber: Brett added a switch on 33: multi account, or one account for everything.",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-82-watchdog-setting-retryot-2fev"
+  },
+  {
+   "id": "rule-83",
+   "number": 83,
+   "kind": "watchdog-setting",
+   "area": "watchdog-settings",
+   "ruleId": null,
+   "setting": "fyi",
+   "rule": "Watchdog setting 'fyi' = batch: one phone FYI per pass or one per fix",
+   "decision": "CHANGE (one alert setting; FYIs batched, anything that needs Brett goes at once)",
+   "decisionType": "change",
+   "kept": true,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nWhy: there are two settings for the same thing: this one per watch, and a global 'alerts' (batch, each, off). Keep one.\nFYIs are batched (rule 6). Anything that needs Brett goes at once: a give-up, a failed fix, the line stopped, a watchdog down.\nDrop 'off': rule 6 says every action is pushed.\nNOT this morning's 'change 83'. That was the watchdog stopping a session, which now sits under rule 1: stop a session only after its slot and its log are checked.",
+   "conflicts": [
+    {
+     "with": "rule-6",
+     "explained": "Two settings for the same thing (fyi and the global alerts).",
+     "settled": "One setting; FYIs batched, anything that needs Brett at once; 'off' dropped."
+    }
+   ],
+   "whyKept": "Amber: There are two settings for the same thing: this one per watch, and a global 'alerts' (batch, each, off). Keep one.",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-83-watchdog-setting-fyi-bat-pyj5"
+  },
+  {
+   "id": "rule-84",
+   "number": 84,
+   "kind": "watchdog-setting",
+   "area": "watchdog-settings",
+   "ruleId": null,
+   "setting": "fillSlots",
+   "rule": "Watchdog setting 'fillSlots' = off: tick the dispatcher when slots sit idle with work queued",
+   "decision": "DELETE (the dispatcher already ticks every minute; one doer)",
+   "decisionType": "delete",
+   "kept": false,
+   "mergedInto": null,
+   "takesIn": [],
+   "decidedBy": "Amber",
+   "confirmedBy": null,
+   "decidedAt": "2026-12-07",
+   "via": "voice",
+   "behind": "Amber's call (Brett handed rules 40 to 84 to Amber, voice, Dec 7 2026).\nDoes: when on, the watchdog nudges the dispatcher if slots sit idle with work queued. It is off today.\nWhy: the dispatcher is the only starter (60) and already runs every minute. With one build at a time, idle slots with work queued is normal while a build lands. A second nudge is two doers for one job.\nNOT this morning's 'drop 84'. That was the watchdog filing fix builds for unknown sessions (junk builds B-0008, B-0009, B-0038), which is dropped under rule 4.",
+   "conflicts": [
+    {
+     "with": "rule-60",
+     "explained": "The dispatcher is the only starter and already ticks every minute.",
+     "settled": "Deleted: two doers for one job."
+    },
+    {
+     "with": "rule-4",
+     "explained": "This morning's 'drop 84' was the junk fix builds.",
+     "settled": "Those are dropped under rule 4."
+    }
+   ],
+   "whyKept": "Not kept. Amber: The dispatcher is the only starter (60) and already runs every minute. With one build at a time, idle slots with work queued is normal while a build lands. A second nudge is two doers for one job.",
+   "notes": [],
+   "applied": {
+    "state": "support-build",
+    "note": "Not applied by build apply-tighten-up-watchdog-rule-decisions (it only applied what is true today); its support build is in plan watchdog-rule-support-builds."
+   },
+   "planItem": "rule-84-watchdog-setting-fillslo-vvka"
+  }
+ ]
+}
