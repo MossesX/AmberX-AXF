@@ -3,11 +3,14 @@
  * landing-line@1 conformance: one line, one entry at a time, cancelled runs are never a verdict, red CI is fixed by its
  * own PR off main (never a re-run or a fix on the branch) and the line moves on, the original merges right after its green fix
  * with no second CI run (a clash check only when main moved), a smoke test on main decides and a failed one is reverted
- * (fix-merge-failed), hands can pause / skip / move, and the merge queue migrates in its old order.
+ * (fix-merge-failed), hands can pause / skip / move, and the merge queue migrates in its old order. The fix rule of
+ * Dec 7 2026 (rule 15) is checked on the fix maker, deploy/lander/fix-pr.mjs: a fix starts right away, lands before its
+ * build while the line holds and gets one attempt; a failed fix stops, marks the build failed and pings once.
  *   node framework/spec/check-landing-line.mjs           check
  *   node framework/spec/check-landing-line.mjs --write   regenerate the expected output of fixtures/landing-line-migrate.json
- *                                                        fixtures/landing-line-fix-pr.json and
- *                                                        fixtures/landing-line-merge-after-fix.json
+ *                                                        fixtures/landing-line-fix-pr.json,
+ *                                                        fixtures/landing-line-merge-after-fix.json and
+ *                                                        fixtures/landing-line.json (the fix rule)
  */
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -16,12 +19,14 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as L from '../core/landing-line.mjs';
 import { fixBranchName, isFixBranch, FIX_BRANCH_PREFIX } from '../core/fix-pr.mjs';
+import * as FP from '../../deploy/lander/fix-pr.mjs'; // the fix maker: the lander's side of the fix rule (rule 15)
 import { clashBounceStep } from '../../apps/console-web/plugins/build-orchestrator/pipeline-core.mjs'; // land-clash bounce: the dispatcher's side of a conflict (axf-plugin:build-orchestrator)
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const FIX = join(ROOT, 'framework/spec/fixtures/landing-line-migrate.json');
 const FIX_PR = join(ROOT, 'framework/spec/fixtures/landing-line-fix-pr.json');
 const AFTER_FIX = join(ROOT, 'framework/spec/fixtures/landing-line-merge-after-fix.json');
+const FIX_RULE = join(ROOT, 'framework/spec/fixtures/landing-line.json');
 const SCHEMA = JSON.parse(readFileSync(join(ROOT, 'framework/schemas/landing-line.json'), 'utf8'));
 const WRITE = process.argv.includes('--write');
 let n = 0; const t = (name, fn) => { try { fn(); n += 1; } catch (e) { console.error(`✗ ${name}`); throw e; } };
@@ -776,6 +781,106 @@ t('commands: every hand action the line offers is declared once, with a REST pat
   const ids = L.LINE_COMMANDS.map((c) => c.id);
   assert.deepEqual(ids, ['landing-list', 'landing-add', 'landing-pause', 'landing-resume', 'landing-skip', 'landing-move', 'landing-move-up', 'landing-on']);
   for (const c of L.LINE_COMMANDS) { assert.ok(c.path.startsWith('/landing') && c.cli && c.title && c.description && ['read', 'write'].includes(c.effect), c.id); }
+});
+
+// ------------------------------------------------------------------ rule 15: a fix starts now, lands before its build, gets one attempt
+
+// The builds store of the fix rule's scenarios (fixtures/landing-line.json): `skins` has a fix on its way, `notes` has
+// one in the line, `voice` had its one fix and it was red, `dock` landed on its fix, `help` never had one.
+const RH = { skins: sha('a', 21), notes: sha('b', 22), voice: sha('c', 23), dock: sha('d', 24) };
+const RAT = '2026-12-07T18:00:00.000Z';
+const redOrig = (id, links, more = {}) => ({ id, title: `Build ${id}`, status: 'failed', failedFrom: 'running-ci', branch: `claude/${id}`, failure: { kind: 'ci-red', status: 'running-ci', why: 'CI was red: tests', at: '2026-12-07T17:00:00.000Z', retry: 'fix-pr', head: RH[id], failing: ['tests'], pr: 900, notBefore: '2026-12-07T17:00:00.000Z' }, fixPrs: links, ...more });
+const fixOf = (id, n, more = {}) => ({ id: `fix-${id}-${n}`, title: `Fix CI: Build ${id} (attempt ${n})`, status: 'building', branch: fixBranchName(id, n), fixFor: { build: id, attempt: n, failedHead: RH[id], failedChecks: ['tests'] }, ...more });
+const linkOf = (id, n, state, pr = 0) => ({ build: `fix-${id}-${n}`, pr, branch: fixBranchName(id, n), attempt: n, state, at: '2026-12-07T17:05:00.000Z' });
+const RULE_BUILDS = [
+  redOrig('skins', [linkOf('skins', 1, 'fix-pending')]), fixOf('skins', 1),
+  redOrig('notes', [linkOf('notes', 1, 'fix-open', 911)]), fixOf('notes', 1, { status: 'running-ci', pr: '#911' }),
+  redOrig('voice', [linkOf('voice', 1, 'ci-red', 912)]), fixOf('voice', 1, { status: 'failed', pr: '#912', failure: { kind: 'ci-red', status: 'running-ci', why: 'CI was red: tests (expected 1, got 2)', retry: 'closed' } }),
+  { id: 'dock', title: 'Build dock', status: 'landed', branch: 'claude/dock', fixPrs: [linkOf('dock', 1, 'fix-landed', 913)] }, fixOf('dock', 1, { status: 'landed', pr: '#913' }),
+  { id: 'help', title: 'Build help', status: 'build-complete', branch: 'claude/help' },
+];
+const RULE_IN = { rule: 15, at: RAT, builds: RULE_BUILDS, newHead: sha('e', 25) };
+const ruleBy = (id) => RULE_BUILDS.find((b) => b.id === id);
+/** An in-memory builds store, as the fix maker sees one: read(), write(id, change). */
+const ruleStore = (builds) => {
+  const all = JSON.parse(JSON.stringify(builds)); const writes = [];
+  return { all, writes, read: () => all, write: (id, ch) => { const i = all.findIndex((b) => b.id === id); if (i < 0) return { ok: false, why: `no build ${id}` }; const { note: _n, ...rest } = ch; all[i] = { ...all[i], ...JSON.parse(JSON.stringify(rest)) }; writes.push({ id, ch }); return { ok: true, build: all[i] }; } };
+};
+const voiceStop = FP.stopChange(ruleBy('voice'), { builds: RULE_BUILDS, at: RAT });
+const ruleActual = {
+  rule: FP.FIX_RULE,
+  // per build: the failed fix that used the one attempt (null: a fix may be opened, or one is on its way)
+  spent: Object.fromEntries(RULE_BUILDS.filter((b) => !b.fixFor).map((b) => [b.id, FP.spentFix(b, { builds: RULE_BUILDS, head: b.failure?.head || '' })])),
+  // the same build, red on a new head after it was sent again: that head gets its one fix
+  spentOnNewHead: FP.spentFix(ruleBy('voice'), { builds: RULE_BUILDS, head: RULE_IN.newHead }),
+  holdsLine: FP.holdsLine(RULE_BUILDS),
+  landsBefore: Object.fromEntries(RULE_BUILDS.filter((b) => b.fixFor).map((b) => [b.id, FP.landsBefore(b)])),
+  stop: { reason: voiceStop.reason, change: voiceStop.change },
+  alert: FP.fixFailedAlert({ build: ruleBy('voice'), link: voiceStop.link, reason: voiceStop.reason, failing: ['tests'] }),
+};
+if (WRITE) { writeFileSync(FIX_RULE, `${JSON.stringify({ $axf: 'landing-line-fix-rule@1', note: 'Generated by framework/spec/check-landing-line.mjs --write. The fix rule of Dec 7 2026 (rule 15): a fix starts right away, lands before its build while the line holds and gets one attempt; a failed fix stops, marks the build failed with the reason and pings once. Every port answers `out` for the builds store `in.builds`: framework/spec/LANDING-LINE.md ("One attempt").', in: RULE_IN, out: ruleActual }, null, 1)}\n`); console.log(`wrote ${FIX_RULE}`); }
+const fxRule = JSON.parse(readFileSync(FIX_RULE, 'utf8'));
+t('fix rule fixture: inputs are the ones in this file', () => assert.ok(same(fxRule.in, RULE_IN), 'inputs drifted: run with --write'));
+t('fix rule fixture replay: the rule, the used attempts, the line holds, the stop and the alert', () => assert.deepEqual(JSON.parse(JSON.stringify(ruleActual)), fxRule.out));
+t('rule 15: one attempt, started right away, landing before its build while the line holds', () => {
+  assert.equal(FP.FIX_RULE.rule, 15); assert.equal(FP.FIX_ATTEMPTS, 1); assert.equal(FP.FIX_RULE.start, 'now'); assert.equal(FP.FIX_RULE.lands, 'before-build'); assert.equal(FP.FIX_RULE.line, 'holds');
+  assert.deepEqual(FP.FIX_RULE.onFail, ['stop', 'mark-failed', 'alert-once']);
+  // the line holds for a build whose fix is on its way or in the line, and for no other
+  assert.deepEqual(FP.holdsLine(RULE_BUILDS).map((h) => `${h.build}<${h.fix}:${h.state}`), ['skins<fix-skins-1:fix-pending', 'notes<fix-notes-1:fix-open']);
+  assert.equal(FP.landsBefore(ruleBy('fix-skins-1')), 'skins'); assert.equal(FP.landsBefore(ruleBy('skins')), '');
+  // a first fix is opened with no wait
+  const st = ruleStore([{ id: 'fresh', title: 'Build fresh', status: 'failed', failure: { kind: 'ci-red', retry: 'fix-pr', head: sha('f', 26), failing: ['tests'] } }]);
+  const o = FP.open({ store: st, build: 'fresh', id: 'fix-fresh-1', head: sha('f', 26), failing: ['tests'], dry: true, at: RAT });
+  assert.equal(o.ok, true); assert.equal(o.startNow, true); assert.equal(o.attempt, 1); assert.equal(o.branch, fixBranchName('fresh', 1)); assert.equal(st.writes.length, 0);
+});
+t('rule 15: a failed fix is never followed by attempt n + 1: open stops the build instead', () => {
+  const st = ruleStore(RULE_BUILDS); const sent = [];
+  const o = FP.open({ store: st, git: () => { throw new Error('no branch is cut for a second attempt'); }, build: 'voice', id: 'fix-voice-2', head: RH.voice, failing: ['tests'], at: RAT, send: (a) => { sent.push(a); return true; } });
+  assert.equal(o.ok, false); assert.equal(o.spent, true); assert.equal(o.stopped, true); assert.equal(o.attempt, 1); assert.equal(o.build, 'fix-voice-1');
+  assert.ok(!st.all.some((b) => b.id === 'fix-voice-2'), 'no second fix build');
+  const v = st.all.find((b) => b.id === 'voice');
+  assert.deepEqual(v.fixPrs.map((l) => `${l.attempt}:${l.state}`), ['1:ci-red'], 'no link for an attempt 2');
+  assert.equal(v.status, 'failed'); assert.equal(v.failure.retry, 'hold'); assert.equal(v.failure.needsBrett, true); assert.equal(v.failure.notBefore, '');
+  assert.match(v.failure.stopped, /^fix fix-voice-1 \(PR #912\) failed: CI was red: tests \(expected 1, got 2\)\. A fix gets one attempt/);
+  assert.deepEqual(v.failure.fixFailed, { at: RAT, attempt: 1, build: 'fix-voice-1', pr: 912, why: v.failure.stopped, alert: { at: RAT } });
+  assert.equal(v.failure.kind, 'ci-red'); assert.deepEqual(v.failure.failing, ['tests'], 'the red verdict stays to read');
+  // one ping, through the alert hub's sender, with what broke and what was done
+  assert.equal(sent.length, 1); assert.equal(sent[0].key, `${FP.FIX_FAILED_KEY_PREFIX}voice:1`); assert.equal(sent[0].source, 'pipeline'); assert.equal(sent[0].meta.kind, FP.FIX_FAILED_NOTIFY_TYPE);
+  assert.match(sent[0].body, /What broke: fix fix-voice-1/); assert.match(sent[0].body, /What was done: voice is marked failed and stops\. No second fix is started\./); assert.match(sent[0].body, /lander retry voice/);
+  // once: a second ask, and a direct stop, change nothing and send nothing
+  const again = FP.open({ store: st, build: 'voice', head: RH.voice, at: T(1), send: (a) => { sent.push(a); return true; } });
+  assert.equal(again.spent, true); assert.equal(again.stopped, false);
+  assert.equal(FP.stopFailedFix({ store: st, build: 'voice', at: T(2), send: (a) => { sent.push(a); return true; } }).stopped, false);
+  assert.equal(sent.length, 1); assert.equal(st.writes.length, 1);
+});
+t('rule 15: only a failed fix stops a build; a fix on its way, a landed one and a new red head do not', () => {
+  for (const id of ['skins', 'notes', 'dock', 'help']) { const st = ruleStore(RULE_BUILDS); const r = FP.stopFailedFix({ store: st, build: id, at: RAT, send: () => { throw new Error('nothing is sent'); } }); assert.equal(r.ok, false, id); assert.equal(r.stopped, false, id); assert.equal(st.writes.length, 0, id); }
+  assert.equal(FP.stopChange(ruleBy('skins'), { builds: RULE_BUILDS }), null);
+  assert.equal(FP.spentFix(ruleBy('voice'), { builds: RULE_BUILDS, head: RULE_IN.newHead }), null, 'sent again and red on a new head: that head gets its one fix');
+  assert.equal(FP.spentFix(ruleBy('voice'), { builds: RULE_BUILDS }).attempt, 1, 'a head that is not known counts as the same one');
+  // a fix that was archived with nothing to land has failed too
+  assert.match(FP.fixFailReason(linkOf('voice', 1, 'ci-red'), { id: 'fix-voice-1', status: 'archived' }), /failed: it was archived with nothing to land\./);
+  // notify off: the build still stops, nothing is sent
+  const st = ruleStore(RULE_BUILDS);
+  const r = FP.stopFailedFix({ store: st, build: 'voice', at: RAT, env: { AXF_LANDER_NOTIFY: 'off' } });
+  assert.equal(r.stopped, true); assert.equal(st.all.find((b) => b.id === 'voice').failure.retry, 'hold');
+});
+{
+  const st = ruleStore(RULE_BUILDS);
+  const off = await FP.failFix({ store: st, build: 'voice', at: RAT, env: { AXF_LANDER_NOTIFY: 'off' } });
+  const st2 = ruleStore(RULE_BUILDS);
+  const down = await FP.failFix({ store: st2, build: 'voice', at: RAT, send: () => { throw new Error('console down'); } });
+  t('rule 15: the alert never stops the lander (notify off, a console that does not answer)', () => {
+    assert.equal(off.stopped, true); assert.deepEqual(off.alerted, { sent: false, key: `${FP.FIX_FAILED_KEY_PREFIX}voice:1`, why: 'notify is off' });
+    assert.equal(down.stopped, true); assert.equal(down.alerted.sent, false); assert.equal(down.alerted.why, 'console down');
+  });
+}
+t('rule 15: the fix brief and the contract say one attempt, and no brief promises a next one', () => {
+  const brief = readFileSync(join(ROOT, 'deploy/lander/fix-brief.md'), 'utf8');
+  assert.match(brief, /ONE attempt/); assert.match(brief, /marked `failed` with the reason/); assert.match(brief, /pinged once|one phone alert/);
+  assert.doesNotMatch(brief, /opens the next attempt|starts the attempt again/);
+  const doc = readFileSync(join(ROOT, 'framework/spec/LANDING-LINE.md'), 'utf8');
+  assert.match(doc, /### One attempt \(rule 15, Dec 7 2026\)/); assert.match(doc, /fixtures\/landing-line\.json/);
 });
 
 // ------------------------------------------------------------------ fix-branch@1: one maker of a fix build's branch

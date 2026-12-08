@@ -6,6 +6,14 @@
  * the original build lands on top without another full rerun of the failing cycle. A fix PR that fails gets another fix
  * session, same way, until it works; never a hand fix, never a skip."
  *
+ * Rule 15 (Dec 7 2026, the Tighten Up Watchdog review) replaces the last sentence of that rule (`FIX_RULE`):
+ *   - a fix starts right away: no backoff before its session, `open` answers `startNow`;
+ *   - it lands before its build while the line holds: the original keeps its place and the fix goes in right ahead of
+ *     it (`holdsLine`, `landsBefore`);
+ *   - it gets ONE attempt. A failed fix stops: no attempt n + 1 is opened, the build is marked `failed` with the
+ *     reason (`failure.retry: hold`, `failure.stopped`, `failure.fixFailed`) and Brett's phone is pinged once through
+ *     the console's alert hub (`stopFailedFix`, `failFix`). `lander retry <build>` is the way on.
+ *
  * This file is the lander's side of it (run.mjs calls it; nothing here merges anything):
  *   open     from a red CI verdict on a build: the fix build's record in the builds store (`fixFor` set, priority Urgent,
  *            `said` = Brett's rule, a hand build so the dispatcher never starts it and the lander lands it), the branch
@@ -13,7 +21,11 @@
  *            build's ID is never made here (build-id@1): `id` is the one the lander asked the maker on the VPS for,
  *            with the words `fixBuildTitle` (usually fix-<build>-<n>). Once per
  *            attempt: a second call for the same attempt changes nothing. The session is started by `launch` (the
- *            fix brief, deploy/lander/fix-brief.md, through deploy/claude-headless.sh).
+ *            fix brief, deploy/lander/fix-brief.md, through deploy/claude-headless.sh). A build whose fix failed gets
+ *            no second one (rule 15): `open` stops it instead (`spent: true`) and opens nothing.
+ *   stop     `stopFailedFix` / `failFix`: the one stop of a build whose fix failed. Marks it `failed` with the reason
+ *            and sends the one phone alert (type `lander.fix-failed`). Once per failed fix: a second call changes
+ *            nothing and sends nothing.
  *   sync     the links follow their fix builds: fix-pending → fix-open (the fix build finished: its PR) → fix-landed,
  *            or ci-red (its one CI run was red). Pure over the store's builds; the lander writes what changed.
  *   status   one build's fix PRs (fix-prs@1: the same record REST, MCP, the CLI and voice answer with)
@@ -35,6 +47,7 @@ import { fileURLToPath } from 'node:url';
 import * as F from '../../framework/core/fix-pr.mjs';
 import * as P2 from '../../framework/core/pipeline-status.mjs';
 import * as L from './lander-core.mjs';
+import { defaultSend } from './fix-merge-alert.mjs';
 
 export const SCHEMA = 'fix-pr@1';
 /** The fix build's one step (a hand build's step: hand-build@1). */
@@ -44,6 +57,19 @@ export const FIX_STEP_MODEL = 'Fable';
 const str = (v, n = 300) => (typeof v === 'string' ? v.slice(0, n) : v == null ? '' : String(v).slice(0, n));
 const nowIso = () => new Date().toISOString();
 const REPO_URL = (slug) => (slug ? `https://github.com/${slug}` : '');
+const line1 = (v, n = 300) => str(v, 4000).replace(/\s+/g, ' ').trim().slice(0, n);
+
+/**
+ * Rule 15 (Dec 7 2026), as data: a fix starts right away, lands before its build while the line holds, and gets one
+ * attempt; a failed fix stops, marks the build `failed` and pings the phone once. Every part of this file reads it.
+ */
+export const FIX_RULE = Object.freeze({ rule: 15, at: '2026-12-07', attempts: 1, start: 'now', lands: 'before-build', line: 'holds', onFail: Object.freeze(['stop', 'mark-failed', 'alert-once']) });
+/** How many fix attempts one red CI verdict gets. */
+export const FIX_ATTEMPTS = FIX_RULE.attempts;
+/** The phone alert of a failed fix (notify-types@1: source `pipeline`, key prefix `lander:fix-failed:`). */
+export const FIX_FAILED_NOTIFY_TYPE = 'lander.fix-failed';
+export const FIX_FAILED_KEY_PREFIX = 'lander:fix-failed:';
+export const FIX_FAILED_SOURCE = 'pipeline';
 
 /**
  * The branch of a fix build (fix-branch@1): the one maker, `framework/core/fix-pr.mjs`, exported here for the lander
@@ -89,6 +115,7 @@ export function fixBuildRecord(orig, { id, branch = fixBranchName(id), n, head =
     `Fix build for \`${orig.id}\`${pr ? ` (PR #${pr})` : ''}, attempt ${n}. Its one CI run was red on ${str(head, 9) || 'its head'}${fixFor.failedChecks.length ? `: ${fixFor.failedChecks.join(', ')}` : ''}.`,
     str(why, 600),
     `The fix goes out as its own PR: branch \`${branch}\`, cut from main, only the fix. The lander lands it with one CI run, then lands \`${orig.id}\` on top.`,
+    `It starts right away, lands before \`${orig.id}\` while the line holds, and gets one attempt: a failed fix stops, \`${orig.id}\` is marked failed with the reason and Brett is pinged once.`,
   ].filter(Boolean).join('\n');
   const step = P2.transition({ id: STEP, text: title, title: `Fix the red checks of ${orig.id}`, phase: 1, model: FIX_STEP_MODEL, branch }, 'building', { at, by, kind: 'step', why: `fix attempt ${n} for ${orig.id}` }).rec;
   return P2.transition({
@@ -125,17 +152,26 @@ export function cutFixBranch({ git, remote = 'origin', base = 'main', branch }) 
  * is answered as it is, and a fix build that already stands for the attempt (an earlier tick got that far) is taken.
  * `id` = the build ID for a new fix build, asked of the one maker by the caller (`needsId` in the answer says one is
  * needed: call again with it). No id is ever made here.
+ * Rule 15: a fix gets one attempt. When the fix for this red head has failed, nothing is opened: the build is stopped
+ * (`stopFailedFix`) and the answer is { ok: false, spent: true, stopped, reason, alert, alerted (a promise: the one
+ * phone alert) }. A fix that is opened answers `startNow: true`: its session starts with no backoff.
+ *   send    overrides the alert hub call of that stop (tests); env AXF_LANDER_NOTIFY=off sends nothing
  *   store   the lander's seam: read(), write(id, change), create(record)
  *   git     the lander's git runner; `dry` cuts no branch and writes nothing
  */
-export function open({ store, git, s = { remote: 'origin', base: 'main' }, build, id: givenId = '', head = '', failing = [], why = '', pr = 0, at = nowIso(), by = 'lander', dry = false, log = () => {} } = {}) {
+export function open({ store, git, s = { remote: 'origin', base: 'main' }, build, id: givenId = '', head = '', failing = [], why = '', pr = 0, at = nowIso(), by = 'lander', dry = false, log = () => {}, send, env = process.env } = {}) {
   const all = store.read();
   const orig = all.find((b) => b.id === (typeof build === 'string' ? build : build?.id));
   if (!orig) return { ok: false, why: `no build ${typeof build === 'string' ? build : build?.id || '<build>'}` };
-  if (isFixBuild(orig)) return { ok: false, why: `${orig.id} is a fix build: the next attempt is opened for ${originalId(orig)}` };
+  if (isFixBuild(orig)) return { ok: false, why: `${orig.id} is a fix build: a fix is opened for ${originalId(orig)}, never for a fix` };
   const last = F.lastFixPr(orig);
   // an attempt that is on its way is the answer: one fix at a time per build
   const live = last && ['fix-pending', 'fix-open'].includes(last.state) ? last : null;
+  // rule 15: the one attempt is used. No attempt n + 1: the build stops, marked failed, one phone alert
+  if (!live && spentFix(orig, { builds: all, head })) {
+    const st = stopFailedFix({ store, build: orig.id, at, by, dry, log, send, env });
+    return { ok: false, spent: true, stopped: st.stopped, build: st.fix, attempt: st.attempt, reason: st.reason, alert: st.alert, alerted: st.alerted, why: st.reason || st.why };
+  }
   const n = live ? live.attempt : F.nextFixAttempt(orig);
   const checks = F.normFixFor({ build: orig.id, attempt: n, failedHead: head, failedChecks: failing }).failedChecks;
   // the fix build of this attempt, when it is there already: the link's, else an open record that names this attempt
@@ -146,7 +182,7 @@ export function open({ store, git, s = { remote: 'origin', base: 'main' }, build
   const id = standing?.id || str(givenId, 80);
   if (!id) return { ok: false, needsId: true, title: F.fixBuildTitle(orig.id, n), attempt: n, why: `fix attempt ${n} needs a build ID from the maker (build-id@1)` };
   const branch = str(standing?.branch, 200) || live?.branch || fixBranchName(id);
-  if (dry) return { ok: true, build: id, branch, attempt: n, created: !live, link: live || F.normFixPr({ build: id, pr: 0, branch, attempt: n, state: 'fix-pending', at }), dry: true };
+  if (dry) return { ok: true, build: id, branch, attempt: n, created: !live, link: live || F.normFixPr({ build: id, pr: 0, branch, attempt: n, state: 'fix-pending', at }), startNow: true, dry: true };
   const cut = cutFixBranch({ git, remote: s.remote, base: s.base, branch });
   if (!cut.ok) return { ok: false, build: id, branch, attempt: n, why: cut.why };
   let record = standing;
@@ -164,8 +200,137 @@ export function open({ store, git, s = { remote: 'origin', base: 'main' }, build
     if (!w.ok) return { ok: false, build: id, branch, attempt: n, created, record, why: `the link was not written: ${str(w.why, 300)}` };
     if (!F.lastFixPr(w.build)) return { ok: false, build: id, branch, attempt: n, created, record, why: 'the builds store does not keep `fixPrs` (its builds@1 contract does not name it): update the checkout' };
   }
-  return { ok: true, build: id, branch, attempt: n, created, link, record, sha: cut.sha, needsLook: n >= F.FIX_BANNER_AFTER, why: '' };
+  return { ok: true, build: id, branch, attempt: n, created, link, record, sha: cut.sha, startNow: true, needsLook: n >= F.FIX_BANNER_AFTER, why: '' };
 }
+
+// ------------------------------------------------------------------ rule 15: one attempt, then the build stops
+
+/**
+ * The failed fix of a build, when its one attempt is used: the newest link, closed as `ci-red` (its CI run was red, it
+ * could not land, or it was archived with nothing to land). null while a fix is on its way, once one has landed, and
+ * for a build that never had one. `head` (the red head a new fix is asked for): a fix that failed for another head
+ * does not count, so a build Brett re-sent gets its one attempt on a new red head. A head that is not known counts
+ * as the same one. Pure.
+ */
+export function spentFix(orig, { builds = [], head = '' } = {}) {
+  const last = F.lastFixPr(orig);
+  if (!last || last.state !== 'ci-red') return null;
+  const fix = (Array.isArray(builds) ? builds : []).find((b) => b?.id === last.build) || null;
+  const was = F.normFixFor(fix?.fixFor)?.failedHead || '';
+  const now = /^[0-9a-f]{7,64}$/i.test(String(head || '')) ? String(head).toLowerCase() : '';
+  if (was && now && was !== now) return null;
+  return last;
+}
+
+/** Why a fix failed, in one line: what the lander wrote on the fix build when it closed it, else the red run. Pure. */
+export function fixFailReason(link, fix = null, why = '') {
+  const pr = Number(link?.pr) || Number(String(fix?.pr || '').replace(/^#/, '')) || 0;
+  const f = fix?.failure && typeof fix.failure === 'object' ? fix.failure : {};
+  const said = line1(why, 300) || line1(f.why, 300) || line1(f.stopped, 300)
+    || (fix && (fix.status === 'archived' || fix.archived === true) ? 'it was archived with nothing to land' : 'its one CI run was red');
+  return `fix ${str(link?.build, 80) || 'build'}${pr ? ` (PR #${pr})` : ''} failed: ${said.replace(/[.\s]+$/, '')}. A fix gets one attempt: no second one is started.`;
+}
+
+/**
+ * The store change that stops a build whose fix failed (pure): `failed`, held for Brett with the reason
+ * (`failure.retry: hold`, `needsBrett`, `stopped`), and `failure.fixFailed` = { at, attempt, build, pr, why, alert: { at } }
+ * (the alert's once-marker is written with the stop, before anything is sent, so one failed fix is one alert at most).
+ * → { change, link, fix, reason } | null when the build has no failed fix, or is stopped for this one already.
+ */
+export function stopChange(orig, { builds = [], why = '', at = nowIso() } = {}) {
+  const link = F.lastFixPr(orig);
+  if (!link || link.state !== 'ci-red') return null;
+  const f = orig?.failure && typeof orig.failure === 'object' ? orig.failure : {};
+  if (orig.status === 'failed' && f.retry === 'hold' && Number(f.fixFailed?.attempt) === link.attempt) return null;
+  const fix = (Array.isArray(builds) ? builds : []).find((b) => b?.id === link.build) || null;
+  const reason = fixFailReason(link, fix, why);
+  const pr = Number(link.pr) || 0;
+  const { notBefore: _due, ...rest } = f;
+  return {
+    link, fix, reason,
+    change: {
+      status: 'failed',
+      failure: { ...rest, kind: str(f.kind, 40) || 'ci-red', status: str(f.status, 40) || str(orig.status === 'failed' ? orig.failedFrom : orig.status, 40), at: str(f.at, 40) || at, retry: 'hold', needsBrett: true, stopped: reason, resume: 'same', notBefore: '', fixFailed: { at, attempt: link.attempt, build: link.build, pr, why: reason, alert: { at } } },
+      note: `Lander: ${reason} This build is failed and stops here; Brett is told once. \`lander retry ${orig.id}\` sends it again.`,
+    },
+  };
+}
+
+/** The phone alert of a failed fix (pure): what broke and what was done, in plain lines. `build` = the original. */
+export function fixFailedAlert({ build, link, reason = '', failing = [] } = {}) {
+  const id = str(typeof build === 'object' && build ? build.id : build, 80);
+  const title = line1(typeof build === 'object' && build ? build.title : '', 120) || id;
+  const checks = [...new Set((Array.isArray(failing) ? failing : []).map((c) => line1(c, 80)).filter(Boolean))].slice(0, 6);
+  const target = `row:${id}`;
+  const n = Number(link?.attempt) || 1;
+  return {
+    source: FIX_FAILED_SOURCE, key: `${FIX_FAILED_KEY_PREFIX}${id}:${n}`, severity: 'error', link: target,
+    title: `Fix failed, build stopped: ${title}`.slice(0, 200),
+    body: [
+      `What broke: ${line1(reason, 600) || 'the fix for its red CI run failed.'}`,
+      checks.length ? `Red checks of the build: ${checks.join(', ')}.` : '',
+      `What was done: ${id} is marked failed and stops. No second fix is started.`,
+      `To send it again: lander retry ${id}`,
+    ].filter(Boolean).join('\n').slice(0, 1500),
+    meta: { kind: FIX_FAILED_NOTIFY_TYPE, build: id, target, status: 'failed', attempt: n, ...(link?.build ? { fixBuild: str(link.build, 80) } : {}), ...(Number(link?.pr) ? { pr: Number(link.pr) } : {}) },
+  };
+}
+
+/** Send one alert through the console's alert hub. Never throws. → { sent, key, why? } */
+export async function sendFixFailedAlert(alert, { send, env = process.env } = {}) {
+  if (!alert?.meta?.build) return { sent: false, key: '', why: 'no build id' };
+  if (!send && env.AXF_LANDER_NOTIFY === 'off') return { sent: false, key: alert.key, why: 'notify is off' };
+  try {
+    const ok = await (send ?? defaultSend(env))(alert);
+    return ok ? { sent: true, key: alert.key } : { sent: false, key: alert.key, why: 'the console did not take it' };
+  } catch (e) {
+    return { sent: false, key: alert.key, why: str(e?.message || e, 200) || 'send failed' };
+  }
+}
+
+/**
+ * Stop a build whose fix failed (rule 15). The store write is done when this returns: the build is `failed` with the
+ * reason and no fix is on its way. The one phone alert is on its way: `alerted` resolves to { sent, key, why? } and
+ * never rejects. A build that is stopped for this fix already is left as it is and nothing is sent (`stopped: false`).
+ * → { ok, stopped, build, fix, attempt, reason, alert, alerted, why }
+ */
+export function stopFailedFix({ store, build, why = '', at = nowIso(), by = 'lander', dry = false, log = () => {}, send, env = process.env } = {}) {
+  const none = (w, more = {}) => ({ ok: false, stopped: false, build: str(typeof build === 'string' ? build : build?.id, 80), fix: '', attempt: 0, reason: '', alert: null, alerted: Promise.resolve({ sent: false, key: '', why: w }), why: w, ...more });
+  let all = []; try { all = store.read(); } catch (e) { return none(`the builds store was not read: ${str(e?.message || e, 200)}`); }
+  const orig = all.find((b) => b.id === (typeof build === 'string' ? build : build?.id));
+  if (!orig) return none(`no build ${typeof build === 'string' ? build : build?.id || '<build>'}`);
+  const link = F.lastFixPr(orig);
+  if (!link || link.state !== 'ci-red') return none(`${orig.id} has no failed fix`);
+  const c = stopChange(orig, { builds: all, why, at });
+  const base = { ok: true, build: orig.id, fix: link.build, attempt: link.attempt };
+  if (!c) return { ...base, stopped: false, reason: str(orig.failure?.stopped, 600), alert: null, alerted: Promise.resolve({ sent: false, key: '', why: 'already stopped for this fix: the alert went out once' }), why: '' };
+  const alert = fixFailedAlert({ build: orig, link: c.link, reason: c.reason, failing: orig.failure?.failing || F.normFixFor(c.fix?.fixFor)?.failedChecks || [] });
+  if (dry) return { ...base, stopped: true, dry: true, reason: c.reason, alert, alerted: Promise.resolve({ sent: false, key: alert.key, why: 'dry run' }), why: '' };
+  const w = store.write(orig.id, c.change);
+  if (!w?.ok) return { ...base, ok: false, stopped: false, reason: c.reason, alert, alerted: Promise.resolve({ sent: false, key: alert.key, why: 'the stop was not written' }), why: `the stop was not written: ${str(w?.why, 300) || 'the store refused it'}` };
+  log(`${orig.id}: ${c.reason} Marked failed; one phone alert (${by}).`);
+  const alerted = sendFixFailedAlert(alert, { send, env }).then((a) => { log(`${orig.id}: phone alert ${a.sent ? 'sent' : `not sent (${a.why || 'no answer'})`}`); return a; });
+  return { ...base, stopped: true, reason: c.reason, alert, alerted, why: '' };
+}
+
+/** `stopFailedFix`, with the alert awaited. → the same answer, `alerted` = { sent, key, why? }. Never throws. */
+export async function failFix(opts = {}) {
+  const r = stopFailedFix(opts);
+  return { ...r, alerted: await r.alerted };
+}
+
+/**
+ * The builds the line holds for (rule 15): an original whose fix is on its way keeps its place, and its fix lands
+ * right ahead of it. → [{ build, fix, attempt, state, branch }], in the order given. Pure.
+ */
+export function holdsLine(builds) {
+  return (Array.isArray(builds) ? builds : []).filter((b) => b?.id && !isFixBuild(b) && !['landed', 'archived'].includes(b.status) && b.archived !== true).map((b) => {
+    const l = F.lastFixPr(b);
+    return l && ['fix-pending', 'fix-open'].includes(l.state) ? { build: b.id, fix: l.build, attempt: l.attempt, state: l.state, branch: l.branch } : null;
+  }).filter(Boolean);
+}
+/** The build a fix build lands before (its original), '' for any other build. Pure. */
+export const landsBefore = (b) => (isFixBuild(b) ? originalId(b) : '');
 
 /**
  * Where a fix build stands, as its link says it: fix-pending (its session works), fix-open (finished: in the line, its
@@ -174,7 +339,7 @@ export function open({ store, git, s = { remote: 'origin', base: 'main' }, build
 export function linkStateOf(fix) {
   if (!fix) return 'fix-pending';
   if (fix.status === 'landed') return 'fix-landed';
-  // closed by the lander (its one CI run was red, or it could not land): the next attempt is another build
+  // closed by the lander (its one CI run was red, or it could not land): its one attempt is used (rule 15)
   if (fix.failure?.retry === 'closed') return 'ci-red';
   if (L.isLanding(fix)) return 'fix-open';
   return 'fix-pending';
