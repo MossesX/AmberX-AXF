@@ -853,51 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-06 21:12 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 21:13 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 21:17 UTC · `watchdog-fix-unknown-started-axf-14` → merging-pr, note (all) · lander
-- 2026-12-06 21:17 UTC · `watchdog-fix-unknown-started-axf-14` → pr-pulling-main (all) · lander
-- 2026-12-06 21:17 UTC · `watchdog-fix-unknown-started-axf-14` → running-ci (all) · lander
-- 2026-12-06 21:17 UTC · `watchdog-fix-unknown-started-axf-14` note (all) · watchdog
-- 2026-12-06 21:19 UTC · `tt-deploy-fix` → merging-main (all) · lander
-- 2026-12-06 21:19 UTC · `tt-deploy-fix` → landed, merged, note (all) · lander
-- 2026-12-06 21:19 UTC · `tt-deploy-fix` note (all) · watchdog
-- 2026-12-06 21:20 UTC · `tt-deploy-fix` note (all) · orchestrator
-- 2026-12-06 21:26 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 21:37 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 21:43 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 21:44 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 21:52 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 21:53 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 21:53 UTC · `lander-fix-pr1129-1--amber` added (1 steps) (all) · Greenlight Gina
-- 2026-12-06 21:54 UTC · `lander-fix-pr1129-1--amber` PR 1133, note (all) · orchestrator
-- 2026-12-06 22:00 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 22:01 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 22:07 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 22:08 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 22:15 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 22:16 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 22:18 UTC · `watchdog-fix-unknown-started-axf-14` note (all) · watchdog
-- 2026-12-06 22:22 UTC · `watchdog-fix-unknown-started-axf-14` note (all) · watchdog
-- 2026-12-06 22:24 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 22:26 UTC · `watchdog-fix-unknown-started-axf-14` note (all) · watchdog
-- 2026-12-06 22:30 UTC · `watchdog-fix-unknown-started-axf-14` note (all) · watchdog
-- 2026-12-06 22:31 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 22:32 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 22:34 UTC · `watchdog-fix-unknown-started-axf-14` note (all) · watchdog
-- 2026-12-06 22:38 UTC · `watchdog-fix-unknown-started-axf-14` note (all) · watchdog
-- 2026-12-06 22:39 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · watchdog
-- 2026-12-06 22:41 UTC · `watchdog-fix-unknown-started-axf-14` → merging-main (all) · lander
-- 2026-12-06 22:41 UTC · `watchdog-fix-unknown-started-axf-14` → landed, merged, note (all) · lander
-- 2026-12-06 22:41 UTC · `watchdog-fix-unknown-started-axf-14` note (all) · watchdog
-- 2026-12-06 22:41 UTC · `watchdog-fix-unknown-started-axf-15` → pulling-main (all) · orchestrator
-- 2026-12-06 22:42 UTC · `watchdog-fix-unknown-started-axf-15` branch lander/watchdog-fix-unknown-started-axf-15, PR 1134, note (all) · orchestrator
-- 2026-12-06 22:42 UTC · `watchdog-fix-unknown-started-axf-15` → assigning-models (all) · orchestrator
-- 2026-12-06 22:42 UTC · `watchdog-fix-unknown-started-axf-15` → ready, note (all) · orchestrator
-- 2026-12-06 22:42 UTC · `watchdog-fix-unknown-started-axf-15` note (all) · orchestrator
-- 2026-12-06 22:42 UTC · `watchdog-fix-unknown-started-axf-15` → sending (all) · orchestrator
-- 2026-12-06 22:42 UTC · `watchdog-fix-unknown-started-axf-15` → building (all) · orchestrator
-- 2026-12-06 22:42 UTC · `watchdog-rule-nothing-dead-may-hold-line` note (all) · lander
 - 2026-12-06 22:42 UTC · `watchdog-fix-unknown-started-axf-15` note (all) · orchestrator
 - 2026-12-06 22:43 UTC · `watchdog-fix-unknown-started-axf-14` note (all) · orchestrator
 - 2026-12-06 22:43 UTC · `watchdog-fix-unknown-started-axf-15` note (all) · watchdog
@@ -1253,6 +1208,51 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-08 08:44 UTC · `fix-forward-4d88fdd53-1` → running-ci (all) · lander
 - 2026-12-08 09:11 UTC · `fix-forward-4d88fdd53-1` → merging-main (all) · lander
 - 2026-12-08 09:11 UTC · `fix-forward-4d88fdd53-1` → landed, merged, note (all) · lander
+- 2026-12-08 12:01 UTC · `vps-fixes-the-pipeline-end-to-end-dec-4` added (21 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `lander-no-store-write-when-nothing` added (0 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `land-overlay-mic-build-merge-main-pr` added (5 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `archive-build-detail-reach-rows-tagged` added (9 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `pipeline-summary-reads-profile-store` added (0 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `fix-forward-4d88fdd53-1` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `fix-watchdog-support-opus-builds-1` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `watchdog-support-opus-builds` added (8 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `apply-tighten-up-watchdog-rule-decisions` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `tt-viewer-signin-fix` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `pipeline-proof-build-dec-6-one-small` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `pipeline-doctor-1` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `tt-viewer-part3-land` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `lander-fix-pr1129-1--amber` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `tt-deploy-fix` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `lander-deadlock-fix` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `text-thread-viewer-johnny-amberxai-com` added (27 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `fix-overlay-drop-down-mic-mute-call-2` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `lander-build-s-second-pr-never-gets-ci` added (6 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `fix-overlay-drop-down-mic-mute-call` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `fix-why-jam-went-unseen-watchdog-blind-2` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `fix-why-jam-went-unseen-watchdog-blind-1` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `fix-rules-first-every-build-step-knows` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `rules-first-every-build-step-knows-runs` added (15 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `no-more-approval-taps-every-console-tool` added (8 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `fix-watchdog-rule-nothing-dead-may-hold` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `x-gallery-bring-back-steps-21-22-server` added (5 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `lander-loops-main-not-merged-build-yet` added (8 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `orchestrator-table-leaves-out-builds-x` added (5 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `orchestrator-rows-one-short-line-each` added (6 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `plan-studio-rows-one-short-line-each` added (8 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `notes-field-word-wrap-when-plan-item` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `setting-open-plan-item-expanded-row` added (3 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `overlay-drop-down-mic-mute-call-record` added (11 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `watchdog-rule-nothing-dead-may-hold-line` added (14 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `why-jam-went-unseen-watchdog-blind` added (8 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `fix-x-gallery-photo-video-gallery-app-2` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `fix-forward-4ed51f192-2` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `watchdog-fix-unknown-started-axf-11` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `watchdog-fix-unknown-started-axf-12` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `watchdog-fix-unknown-started-axf-13` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `watchdog-fix-unknown-started-axf-14` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `watchdog-fix-unknown-started-axf-15` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `watchdog-fix-shell-login-shell-started` added (1 steps) (all) · foreign-write
+- 2026-12-08 12:01 UTC · `fix-forward-4ed51f192-1` → archived, note (all) · archive-build-detail-reach-rows-tagged--s7
 
 ## Token passes (log)
 
