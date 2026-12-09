@@ -12,14 +12,19 @@
  * Brett's signed-in console session (never from a request body, an MCP call, a CLI flag or the environment);
  * `owner: "raise"` numbers may be lowered by anyone and raised only by the owner (a toggle: anyone switches it off, only
  * the owner switches it on); `locked` settings change for nobody.
+ * Retired keys (pipeline-policy@1, Dec 7 2026): the old per-watcher retry and alert keys and builds.fillSlots are no
+ * longer settings. A stored one is folded into pipeline.retries / pipeline.alerts when the document is read
+ * (framework/core/pipeline-policy.mjs `migrate`), and leaves the document on its next write or with `migrate`. A caller
+ * that still sets one is answered, not failed: the key is listed under `ignored` with what replaced it.
  * The No wait switch itself does nothing here: the console server turns it into a standing all-scope veto pass
  * (control-pass@1, token-control) with the same owner approval, and revokes it when the switch goes off.
  */
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { nonHumanSource } from '../../../../framework/core/model-switch.mjs';
 import * as files from '../../../../framework/core/data-files.mjs';
+import { isLegacyKey, migrate, replacedBy } from '../../../../framework/core/pipeline-policy.mjs';
 import { VIEW_FRAME, deviceOk, normView, viewProblem } from './web/view-core.mjs';
 
 export const FRAME = 'claude-settings@1';
@@ -121,14 +126,40 @@ export function coerce(spec, v) {
 }
 
 export function emptyDoc() { return { $axf: FRAME, updatedAt: '', values: {}, changed: {} }; }
+/**
+ * The settings document as it is in force: retired keys folded into the settings that replaced them. `retired` lists
+ * what the stored copy still carries ({ moved, dropped }), or is absent when it carries none; it is never written.
+ */
 export function readDoc() {
   const { file } = storeFile();
   const d = readJson(file);
-  return isObj(d) && d.$axf === FRAME && isObj(d.values) ? { ...emptyDoc(), ...d, changed: isObj(d.changed) ? d.changed : {} } : emptyDoc();
+  if (!(isObj(d) && d.$axf === FRAME && isObj(d.values))) return emptyDoc();
+  const m = migrate(d.values);
+  const changed = Object.fromEntries(Object.entries(isObj(d.changed) ? d.changed : {}).filter(([k]) => !m.dropped.includes(k)));
+  return { ...emptyDoc(), ...d, values: m.values, changed, ...(m.changed ? { retired: { moved: m.moved, dropped: m.dropped } } : {}) };
 }
-function writeDoc(d) {
+function writeDoc({ retired, ...d }) {
   const { file } = storeFile();
   files.writeJsonSync(file, d, 1);
+}
+/** What a retired key was replaced by, in plain words. */
+export function retiredNote(key) {
+  const to = replacedBy(key);
+  return to ? `${key} is no longer a setting: ${to} replaced it` : `${key} was removed: nothing replaced it`;
+}
+/**
+ * Write the stored document without its retired keys (their values already folded into pipeline.retries /
+ * pipeline.alerts). Nothing in force changes: the view reads the same before and after. → { moved, dropped }
+ */
+export function migrateStore({ by = 'system', now = new Date() } = {}) {
+  const doc = readDoc();
+  if (!doc.retired) return { moved: [], dropped: [] };
+  const at = now.toISOString();
+  const changed = { ...doc.changed };
+  for (const m of doc.retired.moved) changed[m.to] = { at, by: String(by).slice(0, 80), via: 'migration', why: `from ${m.from}` };
+  writeDoc({ ...doc, updatedAt: at, changed });
+  audit({ action: 'migrate', by, ...doc.retired });
+  return doc.retired;
 }
 function audit(entry) {
   try { files.appendJsonlSync(join(DATA_DIR, 'audit.jsonl'), { at: new Date().toISOString(), ...entry }); } catch { /* audit is best effort */ }
@@ -178,8 +209,10 @@ export function setSettings(patch, { owner = null, by = 'unknown', registry = lo
   const doc = readDoc();
   const next = { ...doc.values };
   const changed = [];
+  const ignored = [];
   for (const [key, raw] of Object.entries(patch)) {
     const spec = registry.settings.find((s) => s.key === key);
+    if (!spec && isLegacyKey(key)) { ignored.push({ key, why: retiredNote(key) }); continue; }
     if (!spec) throw new SettingsError('not_found', `no Claude setting ${key}`);
     const v = coerce(spec, raw);
     if (!valid(spec, v)) throw new SettingsError('invalid', `${key}: ${JSON.stringify(raw)} is not a valid ${spec.kind}${spec.options ? ` (${spec.options.map((o) => o.value).join(', ')})` : ''}${spec.min !== undefined ? ` (${spec.min}-${spec.max})` : ''}`);
@@ -191,14 +224,14 @@ export function setSettings(patch, { owner = null, by = 'unknown', registry = lo
     if (spec.owner === 'raise' && !isOwner && spec.kind === 'toggle' && v === true && before !== true) throw new SettingsError('denied', `${key} can only be switched on by Brett (console); switching it off is fine`);
     if (v !== before) { next[key] = v; changed.push({ key, from: before, to: v }); }
   }
-  if (!changed.length) return { changed: [], view: view({ doc, registry }) };
+  if (!changed.length) return { changed: [], ...(ignored.length ? { ignored } : {}), view: view({ doc, registry }) };
   const at = now.toISOString();
   const who = isOwner ? { by: owner.name || 'brett', via: owner.via } : { by: String(by || 'unknown').slice(0, 80), via: 'session' };
   const out = { ...doc, updatedAt: at, values: next, changed: { ...doc.changed } };
   for (const c of changed) out.changed[c.key] = { at, ...who };
   writeDoc(out);
-  audit({ action: 'set', ...who, changed });
-  return { changed, view: view({ doc: out, registry }) };
+  audit({ action: 'set', ...who, changed, ...(doc.retired ? { retired: doc.retired } : {}) });
+  return { changed, ...(ignored.length ? { ignored } : {}), view: view({ doc: out, registry }) };
 }
 
 /**

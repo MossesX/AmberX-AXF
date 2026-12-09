@@ -1,10 +1,11 @@
 {
   "$axf": "claude-settings-registry@1",
-  "readme": "Open registry of Claude settings (Brett, Nov 3 2026). A new setting is a new entry here, or in registry.d/*.json, or in the hub's claude/registry.json: no code change. owner: true = only Brett's signed-in console click changes it; owner: \"raise\" = anyone may lower it, only Brett raises it; locked: true = nobody changes it. tabs = the tabbed view (a group no tab lists shows under Other). level = the lowest settings level it shows at (simple, basic, developer, administrator).",
+  "readme": "Open registry of Claude settings (Brett, Nov 3 2026). A new setting is a new entry here, or in registry.d/*.json, or in the hub's claude/registry.json: no code change. owner: true = only Brett's signed-in console click changes it; owner: \"raise\" = anyone may lower it, only Brett raises it; locked: true = nobody changes it. retired keys (the old per-watcher retry and alert keys, builds.fillSlots) are listed in framework/core/pipeline-policy.mjs LEGACY: a stored one is folded into pipeline.retries / pipeline.alerts and dropped. tabs = the tabbed view (a group no tab lists shows under Other). level = the lowest settings level it shows at (simple, basic, developer, administrator).",
   "groups": [
     { "id": "no-wait", "label": "No wait", "icon": "zap", "order": 10, "description": "Let Amber's held calls run at once instead of waiting on the 90 s veto. Only Brett's own click turns it on." },
     { "id": "follow", "label": "Follow Amber", "icon": "eye", "order": 20, "description": "Shared with the Follow Amber switch: one setting, read by both." },
     { "id": "builds", "label": "Builds", "icon": "layers", "order": 30, "description": "How Claude starts and pays for builds." },
+    { "id": "pipeline", "label": "Pipeline and watchdog", "icon": "refresh", "order": 32, "description": "One retry setting and one alert setting for the dispatcher, the lander and every watchdog (pipeline-policy@1). No doer keeps a retry count or an alert switch of its own." },
     { "id": "verification", "label": "Verification", "icon": "shield", "order": 40, "description": "How much Claude trusts the live builds store." },
     { "id": "talking", "label": "Talking", "icon": "mic", "order": 50, "description": "How Amber talks to Brett (voice and chat)." },
     { "id": "notifications", "label": "Notifications", "icon": "bell", "order": 60, "description": "What gets pushed to the phone, and when it stays quiet." },
@@ -15,7 +16,7 @@
   ],
   "tabs": [
     { "id": "approvals", "label": "Approvals & veto", "icon": "shield", "order": 10, "always": true, "groups": ["no-wait"], "description": "What Amber may run at once, what waits on a veto and what needs Brett." },
-    { "id": "builds", "label": "Builds", "icon": "layers", "order": 20, "groups": ["builds", "headless", "verification", "deploy"], "description": "How Claude starts, pays for and checks builds." },
+    { "id": "builds", "label": "Builds", "icon": "layers", "order": 20, "groups": ["builds", "pipeline", "headless", "verification", "deploy"], "description": "How Claude starts, pays for and checks builds." },
     { "id": "talking", "label": "Talking", "icon": "mic", "order": 30, "groups": ["talking"], "description": "How Amber talks to Brett." },
     { "id": "notifications", "label": "Notifications", "icon": "bell", "order": 40, "groups": ["notifications"], "description": "What gets pushed, and when it stays quiet." },
     { "id": "session", "label": "Follow & memory", "icon": "eye", "order": 50, "groups": ["follow", "recording", "memory"], "description": "Following Amber around the console, and what sessions write down." }
@@ -51,10 +52,8 @@
       "description": "Off (Brett, Nov 4 2026: \"No more approvals. If it needs Fable, set it to be Fable.\"): a phase or step that needs Fable runs on Fable by itself and the switch is logged on the build. On: every Opus → Fable upgrade waits for your console click or axHub approval." },
     { "key": "builds.launchWithoutAsking", "group": "builds", "label": "Launch builds without asking", "kind": "toggle", "default": false, "owner": true, "level": "basic",
       "description": "On: Claude starts a build as soon as it is in the orchestrator, without a card asking first." },
-    { "key": "builds.fillSlots", "group": "builds", "label": "Fill every slot", "kind": "toggle", "default": true, "owner": "raise", "level": "basic",
-      "description": "On: when agent slots are free, the dispatcher runs the independent steps of running builds (steps whose dependsOn are done and whose files clash with nothing running) in parallel, each in its own step worktree, and merges them back. Off: every build runs one step at a time in its own session. Anyone may switch it off; only Brett switches it on." },
     { "key": "builds.maxParallelPerBuild", "group": "builds", "label": "Max parallel steps per build", "kind": "number", "default": 3, "min": 1, "max": 12, "step": 1, "owner": "raise", "level": "developer",
-      "description": "How many step sessions one build may run beside its own session when Fill every slot is on (a build's own pipeline.maxParallel overrides it). Anyone may lower it; only Brett raises it." },
+      "description": "How many step sessions one build may run beside its own session: the dispatcher fills free agent slots with a build's independent steps up to this number (a build's own pipeline.maxParallel overrides it). Anyone may lower it; only Brett raises it." },
     { "key": "builds.autoQueuePending", "group": "builds", "label": "Auto-queue pending builds", "kind": "toggle", "default": false, "owner": true, "level": "basic",
       "description": "On: when slots are still free after every ready step and every Queue build has one, split Pending builds that clash with nothing running move to the Queue in priority order (build note 'auto-queued: slots free', one alert). Off: they wait for you. Owner-only: only your own click in the console changes it." },
     { "key": "builds.briefMaxBytes", "group": "builds", "label": "Max launch brief size (bytes)", "kind": "number", "default": 122880, "min": 16384, "max": 1048576, "step": 1024, "level": "developer",
@@ -67,6 +66,12 @@
       "description": "Every build is booked on a named agent's card. Locked on." },
     { "key": "builds.uiReviewGate", "group": "builds", "label": "UI Review gate", "kind": "toggle", "default": true, "owner": true, "level": "developer",
       "description": "A PR with UI waits for Brett's UI Review approval before it is called ready." },
+
+    { "key": "pipeline.retries", "group": "pipeline", "label": "Retries", "kind": "number", "default": 3, "min": 0, "max": 10, "step": 1, "owner": "raise", "level": "basic",
+      "description": "How many times a step, session or build is retried before it stops and you are told. One number for the dispatcher, the lander and every watchdog. A retry also needs an outside cause (a crash, a usage limit, a dead login, an outage) and a logged reason. 0 = never retry. Anyone may lower it; only Brett raises it." },
+    { "key": "pipeline.alerts", "group": "pipeline", "label": "Alerts", "kind": "choice", "default": "batched", "level": "basic",
+      "options": [{ "value": "batched", "label": "FYIs batched (one push per pass)" }, { "value": "each", "label": "Every FYI on its own" }],
+      "description": "How the pipeline and the watchdogs push FYIs to the phone: batched into one push per pass, or each on its own. Anything that needs you goes at once either way. There is no off." },
 
     { "key": "verification.mode", "group": "verification", "label": "Verify builds", "kind": "choice", "default": "on-conflict", "level": "developer",
       "options": [{ "value": "on-conflict", "label": "Trust the live store, verify on conflict" }, { "value": "always", "label": "Always verify" }],
