@@ -14,6 +14,11 @@ public data class ValidationResult(val ok: Boolean, val errors: List<String>) {
  * build engine line for line, so an asset that passes here passes `axf validate` and vice versa.
  */
 public class AssetValidator(private val types: AssetTypeRegistry) {
+    private companion object {
+        /** DEFAULT_ID_RULE of core/engines/id-rules.mjs: three or more dotted lowercase segments, 96 characters at most. */
+        val NAMESPACED_ID = Regex("^(?=.{5,96}$)[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*){2,}$")
+    }
+
     public fun validate(raw: JsonObject): ValidationResult {
         val errors = mutableListOf<String>()
         for (k in types.requiredEnvelopeFields()) if (k !in raw) errors += "Missing envelope field \"$k\""
@@ -23,7 +28,8 @@ public class AssetValidator(private val types: AssetTypeRegistry) {
         val ts = types.get(type)
         if (ts == null) { errors += "Unknown asset type \"$type\""; return ValidationResult(false, errors) }
         val id = raw.strOrNull("id")
-        if (id == null || !types.idPattern.matches(id)) errors += "\"id\" must match ${types.idPattern.pattern}"
+        // named-asset@1: a bare id or a namespaced one (<ns>.<type>.<name>); same rule as core/engines/id-rules.mjs
+        if (id == null || !(types.idPattern.matches(id) || NAMESPACED_ID.matches(id))) errors += "\"id\" must match ${types.idPattern.pattern}"
         if (raw.strOrNull("name").isNullOrBlank()) errors += "\"name\" must be a non-empty string"
         val data = raw.obj("data")
         if (data == null) { errors += "\"data\" must be an object"; return ValidationResult(false, errors) }

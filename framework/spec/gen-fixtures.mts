@@ -36,7 +36,7 @@ import { buildPluginInventory, pluginGraph, pluginRecord, PLUGIN_HEALTHS, DEPEND
 import { ASSET_TYPES } from '../core/types';
 import { ASSET_ORIGIN, CHECKED_KINDS, DEFAULT_MENU, MENU_DEFAULT_ORDER, MENU_ITEM_FIELDS, MENU_MAX_DEPTH, PROVIDER_MAX, appMenuSearchEntries, buildAppMenu, chromeToggleItems, chromeToggleTypes, compileAppMenu, compileProviderItems, mergeAppMenu, parseChecked, resolveChecked, titleFromId, truthy, validateMenuItems, type AppMenuContribution, type AppMenuEnv } from '../core/engines/appmenu';
 import { LIBRARY_PARAM_TYPES, PARAM_TRUE_WORDS, paramBool, paramDefaultText, paramDefaults, paramError, paramToJson, type LibraryParam } from '../core/library';
-import { validateAsset } from '../core/validate';
+import { assetTier, validateAsset } from '../core/validate';
 import * as cs from '../core/engines/chrome-settings-rules.mjs';
 import * as ct from '../core/engines/component-tokens.mjs';
 import { DEFAULT_PROJECT_RULES, validateProjectManifest } from '../core/project';
@@ -823,6 +823,7 @@ write('menu-filter.json', Object.fromEntries(menus.map((m) => [m.id, Object.from
   return [r.id, m.data.menus.map((menu: { id: string; items: unknown[] }) => ({ id: menu.id, items: filterMenu(menu.items as never, (req) => gateFor(standard, granted, req)).map((i: { id: string }) => i.id) }))];
 }))])));
 write('actions.json', ['file.save', 'swap:color-theme:next', 'nav:home', 'dialog:import-asset', 'toast:success:Saved:ok', 'asset.json:{payload}', ''].map((spec) => ({ spec, parsed: ActionBus.parse(spec) })));
+const buttonData = { shape: 'rounded', fill: 'solid', weight: 600, uppercase: false, size: 'md', elevation: false };
 write('validation.json', [
   { case: 'missing-data', raw: { $axf: 'asset@1', type: 'button', id: 'x', name: 'X', version: '1' } },
   { case: 'bad-id', raw: { $axf: 'asset@1', type: 'button', id: 'Bad_Id', name: 'X', version: '1', data: {} } },
@@ -841,7 +842,13 @@ write('validation.json', [
   { case: 'repeat-ok', raw: { $axf: 'asset@1', type: 'layout', id: 'x', name: 'X', version: '1', data: { ...base, repeat: [{ id: 'projects', dataSet: 'projects', style: 'cards', columns: 3, max: 6, region: 'main', fallback: { type: 'container', id: 'empty', label: 'No projects yet' } }, { id: 'tabs', dataSet: 'docs', style: 'tabs' }] } } },
   { case: 'repeat-not-list', raw: { $axf: 'asset@1', type: 'layout', id: 'x', name: 'X', version: '1', data: { ...base, repeat: { id: 'a' } } } },
   { case: 'repeat-bad', raw: { $axf: 'asset@1', type: 'layout', id: 'x', name: 'X', version: '1', data: { ...base, repeat: [{ id: 'a', dataSet: 'x' }, { id: 'a', dataSet: '', region: 'sidebar', style: 'carousel', columns: 13, max: -1, fallback: { type: 'ribbon', id: 3, label: true } }, 'x', { dataSet: 'y', columns: 2.5, fallback: 'none' }] } } },
-].map((c) => ({ ...c, result: validateAsset(c.raw) })));
+  // Named assets (named-asset@1, core/engines/id-rules.mjs): a namespaced id is valid and quiet, a bare id is valid
+  // with a warning (an error once the switch flips), and every case carries its type's tier (element / parent / null).
+  { case: 'id-namespaced', raw: { $axf: 'asset@1', type: 'button', id: 'axf.button.save', name: 'Save', version: '1', data: buttonData } },
+  { case: 'id-bare', raw: { $axf: 'asset@1', type: 'button', id: 'save', name: 'Save', version: '1', data: buttonData } },
+  { case: 'tier-element', raw: { $axf: 'asset@1', type: 'slider', id: 'axf.slider.volume', name: 'Volume', version: '1', data: load('slider')[0].data } },
+  { case: 'tier-parent', raw: { $axf: 'asset@1', type: 'toolbar', id: 'axf.toolbar.editor', name: 'Editor', version: '1', data: { variant: 'icons', align: 'start', groups: [], showSearch: false } } },
+].map((c) => ({ ...c, result: validateAsset(c.raw), tier: assetTier((c.raw as { type: string }).type) })));
 // Randomize rolls: which slots a roll touches and which assets it may pick (context menus are opt-in).
 const rollCases: Record<string, { slots?: Record<string, boolean>; assets?: Record<string, boolean> }> = {
   default: {},

@@ -21,10 +21,13 @@ import { dockLayoutErrors } from './engines/dock';
 import { xlayoutErrors } from './engines/xlayout';
 import { navStyleErrors } from './engines/navstyle-rules.mjs';
 import { builtForErrors } from './engines/settings-iface-rules.mjs';
+import { idErrors, idWarnings, tierOf, type AssetTier } from './engines/id-rules.mjs';
 
 export interface ValidationResult {
   ok: boolean;
   errors: string[];
+  /** Things that are still valid but will not stay so (named-asset@1: an id that is not namespaced). Absent when there are none. */
+  warnings?: string[];
 }
 
 interface TypeSpec {
@@ -47,6 +50,14 @@ export function attachable(t: string): boolean {
 /** Collection types (help): every asset of the type is in force at once, so there is no active pick to show in Appearance or roll. */
 export function collectionType(t: string): boolean {
   return (spec.types as unknown as Record<string, { collection?: boolean }>)[t]?.collection === true;
+}
+
+/**
+ * The tier of an asset type (named-asset@1, core/engines/id-rules.mjs): `element` for a single control, `parent` for
+ * an asset that holds others in slots, null for a type outside the two-tier rule (themes, layouts, packages) or unknown.
+ */
+export function assetTier(t: string): AssetTier | null {
+  return tierOf(spec, t);
 }
 
 export function isAssetType(t: unknown): t is AssetType {
@@ -73,13 +84,15 @@ export function validateAsset(raw: unknown): ValidationResult {
     errors.push(`Unknown asset type "${String(raw.type)}"`);
     return { ok: false, errors };
   }
-  if (typeof raw.id !== 'string' || !new RegExp(spec.envelope.idPattern).test(raw.id)) {
-    errors.push(`"id" must match ${spec.envelope.idPattern}`);
-  }
+  // named-asset@1: a bare id or a namespaced one (<ns>.<type>.<name>); ONE rule shared with the build engine
+  // (core/engines/id-rules.mjs). A bare id is a warning until the switch flips.
+  errors.push(...idErrors(spec, raw.id));
+  const warnings = idWarnings(spec, raw.id);
+  const done = (): ValidationResult => ({ ok: errors.length === 0, errors, ...(warnings.length ? { warnings } : {}) });
   if (typeof raw.name !== 'string' || !raw.name.trim()) errors.push('"name" must be a non-empty string');
   if (!isObj(raw.data)) {
     errors.push('"data" must be an object');
-    return { ok: false, errors };
+    return done();
   }
 
   const ts = assetTypeSpecs[raw.type];
@@ -150,7 +163,7 @@ export function validateAsset(raw: unknown): ValidationResult {
     const ids = (data.roles as { id: string }[]).map((r) => r.id);
     if (!ids.includes(data.defaultRole as string)) errors.push('data.defaultRole must reference a role id');
   }
-  return { ok: errors.length === 0, errors };
+  return done();
 }
 
 /**

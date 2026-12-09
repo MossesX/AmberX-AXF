@@ -276,7 +276,10 @@
       "errors": [],
       "valid": {
         "ok": true,
-        "errors": []
+        "errors": [],
+        "warnings": [
+          "\"id\" should be a namespaced id (<ns>.<type>.<name>, e.g. axf.button.save): ^(?=.{5,96}$)[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*){2,}$"
+        ]
       },
       "output": {
         "vars": {
@@ -374,7 +377,10 @@
       "errors": [],
       "valid": {
         "ok": true,
-        "errors": []
+        "errors": [],
+        "warnings": [
+          "\"id\" should be a namespaced id (<ns>.<type>.<name>, e.g. axf.button.save): ^(?=.{5,96}$)[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*){2,}$"
+        ]
       },
       "output": {
         "vars": {
@@ -478,7 +484,10 @@
       "errors": [],
       "valid": {
         "ok": true,
-        "errors": []
+        "errors": [],
+        "warnings": [
+          "\"id\" should be a namespaced id (<ns>.<type>.<name>, e.g. axf.button.save): ^(?=.{5,96}$)[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*){2,}$"
+        ]
       },
       "output": {
         "vars": {
@@ -580,7 +589,10 @@
       "errors": [],
       "valid": {
         "ok": true,
-        "errors": []
+        "errors": [],
+        "warnings": [
+          "\"id\" should be a namespaced id (<ns>.<type>.<name>, e.g. axf.button.save): ^(?=.{5,96}$)[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*){2,}$"
+        ]
       },
       "output": {
         "vars": {
@@ -678,7 +690,10 @@
       "errors": [],
       "valid": {
         "ok": true,
-        "errors": []
+        "errors": [],
+        "warnings": [
+          "\"id\" should be a namespaced id (<ns>.<type>.<name>, e.g. axf.button.save): ^(?=.{5,96}$)[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*){2,}$"
+        ]
       },
       "output": {
         "vars": {
@@ -772,7 +787,10 @@
       "errors": [],
       "valid": {
         "ok": true,
-        "errors": []
+        "errors": [],
+        "warnings": [
+          "\"id\" should be a namespaced id (<ns>.<type>.<name>, e.g. axf.button.save): ^(?=.{5,96}$)[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*){2,}$"
+        ]
       },
       "output": {
         "vars": {

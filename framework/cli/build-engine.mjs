@@ -8,6 +8,7 @@ import { brandAssetErrors } from '../core/engines/brand-rules.mjs';
 import { isScaleType, scaleErrors, scaleSchemaProperties } from '../core/engines/scale-rules.mjs';
 import { isLayoutType, layoutErrors, layoutSchemaProperties } from '../core/engines/layout-rules.mjs';
 import { helpErrors } from '../core/engines/help-rules.mjs';
+import { idErrors, idWarnings } from '../core/engines/id-rules.mjs';
 import { navStyleErrors, navStyleSchemaProperties } from '../core/engines/navstyle-rules.mjs';
 import { AGENT_CARD_TYPE, agentCardErrors, agentCardSchemaProperties } from '../core/engines/agent-card-rules.mjs';
 import { JOB_TYPE, jobTypeErrors, jobTypeSchemaProperties } from '../core/engines/job-type-rules.mjs';
@@ -110,9 +111,12 @@ export function validateAsset(raw) {
   if (raw.$axf !== spec.envelope.frame) errors.push(`"$axf" must be "${spec.envelope.frame}"`);
   const ts = spec.types[raw.type];
   if (!ts) return { ok: false, errors: [...errors, `Unknown asset type "${raw.type}"`] };
-  if (typeof raw.id !== 'string' || !new RegExp(spec.envelope.idPattern).test(raw.id)) errors.push(`"id" must match ${spec.envelope.idPattern}`);
+  // named-asset@1: a bare id or a namespaced one; a bare id is a warning until the switch flips (core/engines/id-rules.mjs)
+  errors.push(...idErrors(spec, raw.id));
+  const idWarns = idWarnings(spec, raw.id);
+  const done = () => ({ ok: errors.length === 0, errors, ...(idWarns.length ? { warnings: idWarns } : {}) });
   if (typeof raw.name !== 'string' || !raw.name.trim()) errors.push('"name" must be a non-empty string');
-  if (!isObj(raw.data)) return { ok: false, errors: [...errors, '"data" must be an object'] };
+  if (!isObj(raw.data)) { errors.push('"data" must be an object'); return done(); }
   for (const k of ts.required) if (!(k in raw.data)) errors.push(`data.${k} is required for ${raw.type}`);
   for (const [k, allowed] of Object.entries(ts.enums ?? {})) {
     if (k in raw.data && !allowed.includes(raw.data[k])) errors.push(`data.${k} must be one of: ${allowed.join(', ')}`);
@@ -215,7 +219,7 @@ export function validateAsset(raw) {
   if (raw.type === 'uac-policy' && Array.isArray(raw.data.roles) && !raw.data.roles.some((r) => r.id === raw.data.defaultRole)) {
     errors.push('data.defaultRole must reference a role id');
   }
-  return { ok: errors.length === 0, errors };
+  return done();
 }
 
 /* skin@1 — mirrors core/engines/skin.ts (check-skin.mts keeps the messages equal). */
