@@ -1,0 +1,544 @@
+{
+  "$axf": "build-pipeline-queue@1",
+  "about": "queue-ask@1 golden cases (framework/core/build-pipeline.mjs queueAsk): the queue action requires and stores queuedBy, queuedSaid and queuedAt; a build filed by the watchdog, the lander or a session never queues itself; the Launch builds without asking switch only queues builds Brett ordered. Each case's build is a Pending build with one open step plus the fields given. Regenerate `out` with: node framework/spec/check-build-pipeline.mjs --write",
+  "now": "2026-12-08T12:00:00.000Z",
+  "actors": {
+    "": "",
+    "brett": "brett",
+    "Brett": "brett",
+    "Brett (console)": "brett",
+    "console": "console",
+    "auto": "auto",
+    "auto (Launch builds without asking)": "auto",
+    "watchdog": "watchdog",
+    "expected-state-watchdog": "watchdog",
+    "lander": "lander",
+    "auto-lander": "lander",
+    "dispatcher": "session",
+    "headless": "session",
+    "cli": "session",
+    "axf-some-build--amber": "session",
+    "Landin' Lenny": "session",
+    "brettish": "session"
+  },
+  "cases": [
+    {
+      "name": "Brett asks with his words",
+      "build": {
+        "origin": {
+          "said": "Builds that are needed to support the rule decisions.",
+          "at": "2026-12-07T18:00:00.000Z",
+          "source": "voice",
+          "verbatim": true,
+          "by": "axf-session-1"
+        }
+      },
+      "ask": {
+        "by": "brett",
+        "said": "Queue the watchdog rule builds.",
+        "at": "2026-12-08T09:00:00.000Z"
+      },
+      "out": {
+        "ok": true,
+        "code": "",
+        "kind": "brett",
+        "patch": {
+          "queuedAt": "2026-12-08T09:00:00.000Z",
+          "queuedBy": "brett",
+          "queuedSaid": "Queue the watchdog rule builds."
+        },
+        "ordered": true,
+        "filer": "session"
+      }
+    },
+    {
+      "name": "the console button with his words, no time given",
+      "build": {},
+      "ask": {
+        "by": "console",
+        "said": "Queue the watchdog rule builds."
+      },
+      "out": {
+        "ok": true,
+        "code": "",
+        "kind": "console",
+        "patch": {
+          "queuedAt": "2026-12-08T12:00:00.000Z",
+          "queuedBy": "console",
+          "queuedSaid": "Queue the watchdog rule builds."
+        },
+        "ordered": false,
+        "filer": ""
+      }
+    },
+    {
+      "name": "a session relays his words on a build he ordered",
+      "build": {
+        "origin": {
+          "said": "Builds that are needed to support the rule decisions.",
+          "at": "2026-12-07T18:00:00.000Z",
+          "source": "voice",
+          "verbatim": true,
+          "by": "axf-session-1"
+        }
+      },
+      "ask": {
+        "by": "axf-session-2--amber",
+        "said": "Queue the watchdog rule builds."
+      },
+      "out": {
+        "ok": true,
+        "code": "",
+        "kind": "session",
+        "patch": {
+          "queuedAt": "2026-12-08T12:00:00.000Z",
+          "queuedBy": "axf-session-2--amber",
+          "queuedSaid": "Queue the watchdog rule builds."
+        },
+        "ordered": true,
+        "filer": "session"
+      }
+    },
+    {
+      "name": "Brett queues a build the watchdog filed",
+      "build": {
+        "origin": {
+          "said": "",
+          "by": "watchdog",
+          "brief": "Heal the stale row."
+        }
+      },
+      "ask": {
+        "by": "Brett",
+        "said": "Queue the watchdog rule builds."
+      },
+      "out": {
+        "ok": true,
+        "code": "",
+        "kind": "brett",
+        "patch": {
+          "queuedAt": "2026-12-08T12:00:00.000Z",
+          "queuedBy": "Brett",
+          "queuedSaid": "Queue the watchdog rule builds."
+        },
+        "ordered": false,
+        "filer": "watchdog"
+      }
+    },
+    {
+      "name": "the console queues a build a session filed",
+      "build": {
+        "origin": {
+          "said": "",
+          "by": "axf-session-1",
+          "brief": "Follow-up."
+        }
+      },
+      "ask": {
+        "by": "console",
+        "said": "Queue the watchdog rule builds."
+      },
+      "out": {
+        "ok": true,
+        "code": "",
+        "kind": "console",
+        "patch": {
+          "queuedAt": "2026-12-08T12:00:00.000Z",
+          "queuedBy": "console",
+          "queuedSaid": "Queue the watchdog rule builds."
+        },
+        "ordered": false,
+        "filer": "session"
+      }
+    },
+    {
+      "name": "no asker",
+      "build": {
+        "origin": {
+          "said": "Builds that are needed to support the rule decisions.",
+          "at": "2026-12-07T18:00:00.000Z",
+          "source": "voice",
+          "verbatim": true,
+          "by": "brett"
+        }
+      },
+      "ask": {
+        "said": "Queue the watchdog rule builds."
+      },
+      "why": "who asked",
+      "out": {
+        "ok": false,
+        "code": "no-asker",
+        "kind": "",
+        "patch": null,
+        "ordered": true,
+        "filer": "brett"
+      }
+    },
+    {
+      "name": "no words",
+      "build": {
+        "origin": {
+          "said": "Builds that are needed to support the rule decisions.",
+          "at": "2026-12-07T18:00:00.000Z",
+          "source": "voice",
+          "verbatim": true,
+          "by": "brett"
+        }
+      },
+      "ask": {
+        "by": "brett",
+        "said": "   "
+      },
+      "why": "verbatim words",
+      "out": {
+        "ok": false,
+        "code": "no-words",
+        "kind": "brett",
+        "patch": null,
+        "ordered": true,
+        "filer": "brett"
+      }
+    },
+    {
+      "name": "a session asks without his words",
+      "build": {
+        "origin": {
+          "said": "Builds that are needed to support the rule decisions.",
+          "at": "2026-12-07T18:00:00.000Z",
+          "source": "voice",
+          "verbatim": true,
+          "by": "axf-session-1"
+        }
+      },
+      "ask": {
+        "by": "axf-session-1"
+      },
+      "why": "verbatim words",
+      "out": {
+        "ok": false,
+        "code": "no-words",
+        "kind": "session",
+        "patch": null,
+        "ordered": true,
+        "filer": "session"
+      }
+    },
+    {
+      "name": "the watchdog queues its own build",
+      "build": {
+        "origin": {
+          "said": "",
+          "by": "watchdog",
+          "brief": "Heal the stale row."
+        }
+      },
+      "ask": {
+        "by": "watchdog",
+        "said": "Queue it."
+      },
+      "why": "filed by the watchdog .* never queues itself",
+      "out": {
+        "ok": false,
+        "code": "self-queue",
+        "kind": "watchdog",
+        "patch": null,
+        "ordered": false,
+        "filer": "watchdog"
+      }
+    },
+    {
+      "name": "the lander queues its fix build (a standing rule quote is no order)",
+      "build": {
+        "origin": {
+          "said": "When a fix PR merges green, merge the original PR right away.",
+          "source": "voice",
+          "by": "lander",
+          "verbatim": true
+        }
+      },
+      "ask": {
+        "by": "lander",
+        "said": "Queue it."
+      },
+      "why": "filed by the lander .* never queues itself",
+      "out": {
+        "ok": false,
+        "code": "self-queue",
+        "kind": "lander",
+        "patch": null,
+        "ordered": false,
+        "filer": "lander"
+      }
+    },
+    {
+      "name": "a session queues the build it filed itself",
+      "build": {
+        "origin": {
+          "said": "",
+          "by": "axf-session-1",
+          "brief": "Follow-up."
+        }
+      },
+      "ask": {
+        "by": "axf-session-1",
+        "said": "Queue it."
+      },
+      "why": "filed by a session .* never queues itself",
+      "out": {
+        "ok": false,
+        "code": "self-queue",
+        "kind": "session",
+        "patch": null,
+        "ordered": false,
+        "filer": "session"
+      }
+    },
+    {
+      "name": "a session queues a build the watchdog filed",
+      "build": {
+        "filedBy": "expected-state-watchdog"
+      },
+      "ask": {
+        "by": "axf-session-1",
+        "said": "Queue it."
+      },
+      "why": "never queues itself",
+      "out": {
+        "ok": false,
+        "code": "self-queue",
+        "kind": "session",
+        "patch": null,
+        "ordered": false,
+        "filer": "watchdog"
+      }
+    },
+    {
+      "name": "a session queues a backfilled build (words not verbatim)",
+      "build": {
+        "origin": {
+          "said": "Builds that are needed to support the rule decisions.",
+          "at": "2026-12-07T18:00:00.000Z",
+          "source": "voice",
+          "verbatim": false,
+          "by": "backfill",
+          "from": "brief"
+        }
+      },
+      "ask": {
+        "by": "axf-session-1",
+        "said": "Queue it."
+      },
+      "why": "never queues itself",
+      "out": {
+        "ok": false,
+        "code": "self-queue",
+        "kind": "session",
+        "patch": null,
+        "ordered": false,
+        "filer": "session"
+      }
+    },
+    {
+      "name": "the switch queues a build Brett ordered",
+      "build": {
+        "origin": {
+          "said": "Builds that are needed to support the rule decisions.",
+          "at": "2026-12-07T18:00:00.000Z",
+          "source": "voice",
+          "verbatim": true,
+          "by": "axf-session-1"
+        }
+      },
+      "ask": {
+        "by": "auto (Launch builds without asking)"
+      },
+      "out": {
+        "ok": true,
+        "code": "",
+        "kind": "auto",
+        "patch": {
+          "queuedAt": "2026-12-08T12:00:00.000Z",
+          "queuedBy": "auto (Launch builds without asking)",
+          "queuedSaid": "Builds that are needed to support the rule decisions."
+        },
+        "ordered": true,
+        "filer": "session"
+      }
+    },
+    {
+      "name": "the switch on a build with no words from him",
+      "build": {
+        "origin": {
+          "said": "",
+          "by": "axf-session-1",
+          "brief": "Follow-up."
+        }
+      },
+      "ask": {
+        "by": "auto (Launch builds without asking)"
+      },
+      "why": "only queues builds Brett ordered.*no verbatim words",
+      "out": {
+        "ok": false,
+        "code": "not-ordered",
+        "kind": "auto",
+        "patch": null,
+        "ordered": false,
+        "filer": "session"
+      }
+    },
+    {
+      "name": "the switch on a build with no origin",
+      "build": {},
+      "ask": {
+        "by": "auto"
+      },
+      "why": "only queues builds Brett ordered",
+      "out": {
+        "ok": false,
+        "code": "not-ordered",
+        "kind": "auto",
+        "patch": null,
+        "ordered": false,
+        "filer": ""
+      }
+    },
+    {
+      "name": "the switch on backfilled words",
+      "build": {
+        "origin": {
+          "said": "Builds that are needed to support the rule decisions.",
+          "at": "2026-12-07T18:00:00.000Z",
+          "source": "voice",
+          "verbatim": false,
+          "by": "backfill",
+          "from": "detail"
+        }
+      },
+      "ask": {
+        "by": "auto"
+      },
+      "why": "no verbatim words",
+      "out": {
+        "ok": false,
+        "code": "not-ordered",
+        "kind": "auto",
+        "patch": null,
+        "ordered": false,
+        "filer": "session"
+      }
+    },
+    {
+      "name": "the switch on a build the lander filed",
+      "build": {
+        "origin": {
+          "said": "When a fix PR merges green, merge the original PR right away.",
+          "by": "lander",
+          "verbatim": true
+        }
+      },
+      "ask": {
+        "by": "auto"
+      },
+      "why": "filed by the lander",
+      "out": {
+        "ok": false,
+        "code": "not-ordered",
+        "kind": "auto",
+        "patch": null,
+        "ordered": false,
+        "filer": "lander"
+      }
+    },
+    {
+      "name": "the switch on a build the watchdog filed",
+      "build": {
+        "filedBy": "watchdog",
+        "origin": {
+          "said": "Builds that are needed to support the rule decisions.",
+          "at": "2026-12-07T18:00:00.000Z",
+          "source": "voice",
+          "verbatim": true,
+          "by": "axf-session-1"
+        }
+      },
+      "ask": {
+        "by": "auto"
+      },
+      "why": "filed by the watchdog",
+      "out": {
+        "ok": false,
+        "code": "not-ordered",
+        "kind": "auto",
+        "patch": null,
+        "ordered": false,
+        "filer": "watchdog"
+      }
+    },
+    {
+      "name": "a queued build is not queued again",
+      "build": {
+        "status": "queued",
+        "origin": {
+          "said": "Builds that are needed to support the rule decisions.",
+          "at": "2026-12-07T18:00:00.000Z",
+          "source": "voice",
+          "verbatim": true,
+          "by": "brett"
+        }
+      },
+      "ask": {
+        "by": "brett",
+        "said": "Queue the watchdog rule builds."
+      },
+      "why": "only a Pending build",
+      "out": {
+        "ok": false,
+        "code": "not-pending",
+        "kind": "brett",
+        "patch": null,
+        "ordered": true,
+        "filer": "brett"
+      }
+    },
+    {
+      "name": "a hidden build",
+      "build": {
+        "hidden": true
+      },
+      "ask": {
+        "by": "brett",
+        "said": "Queue the watchdog rule builds."
+      },
+      "why": "hidden",
+      "out": {
+        "ok": false,
+        "code": "not-pending",
+        "kind": "brett",
+        "patch": null,
+        "ordered": false,
+        "filer": ""
+      }
+    },
+    {
+      "name": "a deleted build",
+      "build": {
+        "deleted": true
+      },
+      "ask": {
+        "by": "brett",
+        "said": "Queue the watchdog rule builds."
+      },
+      "why": "deleted",
+      "out": {
+        "ok": false,
+        "code": "not-pending",
+        "kind": "brett",
+        "patch": null,
+        "ordered": false,
+        "filer": ""
+      }
+    }
+  ]
+}
