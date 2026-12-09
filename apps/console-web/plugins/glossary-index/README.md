@@ -22,7 +22,7 @@ registers:
 | Demonstration, Book, Clip, Documentation | `framework/assets/{demonstration,book,clip,docs}/` (starters) and every one made in the console (this plugin's data folder, `<type>/<id>.json`) |
 | CLI tool | the header comment of every `framework/cli/*.mjs` |
 | Build option | `framework/schemas/build-options.json` |
-| Feature | the feature tracker, `framework/catalog/catalog.json` |
+| Feature | the features table (features@1, namespace `features`, via `framework/core/features.mjs`); `framework/catalog/catalog.json` + `status.json` while the table is empty |
 | UI element | `apps/<app>/src/assets/ui-registry/*.json` when an app ships the UI registry |
 
 Every entry has an id (`<kind>:<scope>:<key>`), term, kind, category path (`Plugins › Build manager › Controls`), a
@@ -100,7 +100,11 @@ flow. **Record clip…** on a demonstration (or `clip from-demo`) registers what
   (build-hook@1 listener, plugin.json `buildHooks`) rebuilds it on created, steps-added, step-done, status, pr-opened,
   pr-merged, addendum and restored events with the build's id, so `changes.json` says which build added, changed or
   removed what.
+- Rule 59: a build event never writes a tracked file, runs git or commits to main. The rebuilt index is the plugin's data
+  record (through `framework/core/data-files.mjs`, so rows on axf-data once `plugins/glossary-index` is cut over) and a
+  generated read-only export (`readOnly: true`); `writeCatalog` refuses a data folder git would commit.
 - CI runs `test.mts` and `catalog.mjs --check`: every plugin and asset type must have an entry, every entry a summary,
+  every feature row (table, or catalog files while it is empty) an entry, the export folder must be outside git,
   and the number of items whose source has no description of its own (their summary is generated) may only go down
   (`coverage.json`; lower it with `node catalog.mjs --update-ratchet` after describing things).
 - New kind of thing in the system? Add a source function in `catalog.mjs` and a kind in `KINDS`.

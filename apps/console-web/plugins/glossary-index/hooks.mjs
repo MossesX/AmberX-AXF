@@ -4,8 +4,8 @@ import { join } from 'node:path';
 
 export async function onInstall(ctx) {
   process.env.AXF_GLOSSARY_DIR = ctx.dataDir;
-  const { writeCatalog } = await import('./catalog.mjs');
-  const r = writeCatalog({ reason: 'install' });
+  const { rebuildCatalog } = await import('./catalog.mjs');
+  const r = await rebuildCatalog({ reason: 'install' });
   ctx.log(`glossary built: ${r.catalog.total} entries in ${ctx.dataDir}`);
 }
 export async function onUninstall(ctx) { ctx.log('removing the built glossary and its change log'); }

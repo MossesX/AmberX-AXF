@@ -13,13 +13,20 @@
  *                      starters and every one made in the console (this plugin's data folder, <type>/<id>.json)
  *   - CLI tools        framework/cli/*.mjs (first line of the header comment)
  *   - build options    framework/schemas/build-options.json
- *   - features         framework/catalog/catalog.json (the feature tracker)
+ *   - features         the features table (features@1, one row per feature in data-store namespace `features`, read
+ *                      through framework/core/features.mjs); while that table is empty or not reachable, the
+ *                      catalog files framework/catalog/catalog.json + status.json (rule 59)
  *   - UI registry      apps/<app>/src/assets/ui-registry/*.json when an app ships one (ui-registry@1)
+ *
+ * Read-only export (rule 59): the built index is a record of this plugin's data namespace (plugins/glossary-index,
+ * through data-files: rows on axf-data once the namespace is cut over) and a generated read-only export in its
+ * lifecycle dataDir. Nothing here writes a tracked file, runs git or commits: a build event only rebuilds that export.
  *
  *   node apps/console-web/plugins/glossary-index/catalog.mjs build        rebuild the catalog in the plugin's data folder
  *                                                                   (.axf-console/plugins/glossary, not in git) + change log
  *   node apps/console-web/plugins/glossary-index/catalog.mjs --check      CI: every registered item has an entry with a summary;
- *                                                                   items without a description of their own never grow
+ *                                                                   items without a description of their own never grow;
+ *                                                                   every feature row has an entry; the export is outside git
  *   node apps/console-web/plugins/glossary-index/catalog.mjs --update-ratchet   lower that allowance after describing things
  *   node apps/console-web/plugins/glossary-index/catalog.mjs changes      what each rebuild added, changed and removed
  *   node apps/console-web/plugins/glossary-index/catalog.mjs stats        counts per kind and category
@@ -30,9 +37,11 @@
  * No model, no network, no tokens. The orchestrator's post-build hook runs `build` so the catalog follows every build.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { readJsonSync as readDataJson, writeJsonSync as writeDataJson } from '../../../../framework/core/data-files.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const ROOT = process.env.AXF_REPO_ROOT || join(HERE, '../../../..');
@@ -358,22 +367,77 @@ function buildOptionEntries() {
   });
 }
 
-function featureEntries() {
-  const f = join(ROOT, 'framework/catalog/catalog.json');
-  if (!existsSync(f)) return [];
+/* ---------------- features: the features table first, the catalog files while it is empty ---------------- */
+
+/** Where features come from (rule 59): the `features` namespace, read through the features@1 module. */
+export const FEATURES_NAMESPACE = 'features';
+export const FEATURES_MODULE = join(ROOT, 'framework/core/features.mjs');
+export const FEATURE_FILES = { catalog: join(ROOT, 'framework/catalog/catalog.json'), status: join(ROOT, 'framework/catalog/status.json') };
+
+/** One features@1 row, in whatever field names the table uses, as { id, title, note, area, group, status }. */
+export function normFeatureRow(r) {
+  if (!r || typeof r !== 'object') return null;
+  const d = r.data && typeof r.data === 'object' && !Array.isArray(r.data) ? { ...r.data, ...r } : r;
+  const id = String(d.id ?? d.key ?? '').replace(/^features\//, '').trim();
+  if (!id) return null;
+  return {
+    id,
+    title: clean(d.title ?? d.name ?? d.term ?? '', 160),
+    note: clean(d.note ?? d.description ?? d.summary ?? '', 1600),
+    area: clean(d.tab ?? d.area ?? d.section ?? '', 60),
+    group: clean(d.group ?? d.category ?? d.module ?? '', 60),
+    status: clean(d.status ?? '', 30),
+  };
+}
+
+/**
+ * Feature rows from the table: framework/core/features.mjs (features@1) lists namespace `features`. Missing module,
+ * unreachable store or no rows → `null`, and the caller falls back to the catalog files. `list` may be sync or async
+ * and may answer an array or { items | rows | features }.
+ */
+export async function loadFeatureRows({ module = FEATURES_MODULE } = {}) {
+  if (!existsSync(module)) return null;
+  try {
+    const m = await import(pathToFileURL(module).href);
+    const list = m.listFeatures ?? m.list ?? m.default?.list;
+    if (typeof list !== 'function') return null;
+    const got = await list();
+    const raw = Array.isArray(got) ? got : got?.items ?? got?.rows ?? got?.features ?? [];
+    const rows = (Array.isArray(raw) ? raw : Object.values(raw)).map(normFeatureRow).filter(Boolean);
+    return rows.length ? rows : null;
+  } catch { return null; }
+}
+
+/** The catalog files' features (the fallback): catalog.json items, with their status from status.json. */
+export function featureFileRows() {
+  if (!existsSync(FEATURE_FILES.catalog)) return [];
+  let status = {};
+  try { status = existsSync(FEATURE_FILES.status) ? readJson(FEATURE_FILES.status) : {}; } catch { status = {}; }
   const out = [];
-  for (const tab of readJson(f).tabs ?? []) {
+  for (const tab of readJson(FEATURE_FILES.catalog).tabs ?? []) {
     for (const g of tab.groups ?? []) {
       for (const it of g.items ?? []) {
         if (!it?.id) continue;
-        out.push(entry({
-          id: `feature:${it.id}`, term: it.title, kind: 'feature', category: `Features › ${tab.label} › ${clean(g.label, 60)}`,
-          summary: it.note || it.title, generic: !it.note, detail: it.note, source: rel(f), tags: [it.id],
-        }));
+        out.push({ id: it.id, title: clean(it.title, 160), note: clean(it.note, 1600), area: clean(tab.label, 60), group: clean(g.label, 60), status: clean(status[it.id]?.status, 30) });
       }
     }
   }
   return out;
+}
+
+/** { source: 'table' | 'files', rows }: the table's rows when it has any, else the catalog files. */
+export async function resolveFeatures(opts = {}) {
+  const rows = await loadFeatureRows(opts);
+  return rows ? { source: 'table', rows } : { source: 'files', rows: featureFileRows() };
+}
+
+function featureEntries(features) {
+  const src = features?.source === 'table' ? `data:${FEATURES_NAMESPACE}` : rel(FEATURE_FILES.catalog);
+  return (features?.rows ?? []).map((it) => entry({
+    id: `feature:${it.id}`, term: it.title || titleCase(it.id), kind: 'feature',
+    category: ['Features', it.area || 'Other', ...(it.group ? [it.group] : [])].join(' › '),
+    summary: it.note || it.title || titleCase(it.id), generic: !it.note, detail: it.note, source: src, tags: [it.id, it.status ?? ''],
+  }));
 }
 
 function uiRegistryEntries() {
@@ -396,9 +460,12 @@ function uiRegistryEntries() {
   return out;
 }
 
-/** Every source, deduped by id (first wins: concepts before generated entries). */
-export function collect() {
-  const all = [...concepts(), ...pluginEntries(), ...featureEntries(), ...helpEntries(), ...assetEntries(), ...demoStoreEntries(), ...cliEntries(), ...buildOptionEntries(), ...uiRegistryEntries()];
+/**
+ * Every source, deduped by id (first wins: concepts before generated entries). `features` is what resolveFeatures()
+ * answered; a sync caller that has none gets the catalog files.
+ */
+export function collect({ features } = {}) {
+  const all = [...concepts(), ...pluginEntries(), ...featureEntries(features ?? { source: 'files', rows: featureFileRows() }), ...helpEntries(), ...assetEntries(), ...demoStoreEntries(), ...cliEntries(), ...buildOptionEntries(), ...uiRegistryEntries()];
   const seen = new Map();
   for (const e of all) if (!seen.has(e.id)) seen.set(e.id, e);
   const entries = [...seen.values()];
@@ -418,13 +485,22 @@ export function collect() {
 /** Content hash of the entries (generatedAt aside), so a rebuild with nothing new writes nothing. */
 export const hashOf = (entries) => createHash('sha256').update(JSON.stringify(entries)).digest('hex').slice(0, 16);
 
-export function buildCatalog() {
-  const entries = collect();
+export function buildCatalog({ features } = {}) {
+  const feats = features ?? { source: 'files', rows: featureFileRows() };
+  const entries = collect({ features: feats });
   const counts = {};
   for (const e of entries) counts[e.kind] = (counts[e.kind] ?? 0) + 1;
   const generic = entries.filter((e) => e.generic).length;
-  return { $axf: FRAME, generatedAt: new Date().toISOString(), hash: hashOf(entries), kinds: KINDS, counts, total: entries.length, generic, entries };
+  return {
+    $axf: FRAME, generatedAt: new Date().toISOString(), hash: hashOf(entries), kinds: KINDS, counts, total: entries.length, generic,
+    features: { source: feats.source, namespace: FEATURES_NAMESPACE, rows: feats.rows.length },
+    readOnly: true, export: 'Generated by apps/console-web/plugins/glossary-index/catalog.mjs from the registries; read-only, never committed.',
+    entries,
+  };
 }
+
+/** The same catalog, with features read from the features table first (CLI, build hook, install). */
+export async function buildCatalogAsync(opts = {}) { return buildCatalog({ features: await resolveFeatures(opts) }); }
 
 /** What changed between two catalogs: ids added, removed, and entries whose text or links moved. */
 export function diffCatalogs(prev, next) {
@@ -439,11 +515,29 @@ export function diffCatalogs(prev, next) {
 export function readRatchet() { return existsSync(RATCHET_FILE) ? readJson(RATCHET_FILE) : { generic: Infinity }; }
 
 /**
+ * Is `p` safe for a generated export: outside this checkout, or inside it but git-ignored (never a tracked or
+ * committable file). The built index is never written into git, so a build event can never put it on main.
+ */
+export function exportOutsideGit(p = DATA_DIR) {
+  const abs = resolve(p);
+  const r = relative(resolve(ROOT), abs);
+  if (r.startsWith('..') || isAbsolute(r)) return { ok: true, why: 'outside the checkout' };
+  try {
+    execFileSync('git', ['check-ignore', '-q', r || '.'], { cwd: ROOT, stdio: 'ignore' });
+    return { ok: true, why: 'git-ignored' };
+  } catch (e) {
+    if (e.status === 1) return { ok: false, why: `${r} is inside the checkout and not git-ignored` };
+    return { ok: true, why: 'not a git checkout' };
+  }
+}
+
+/**
  * Completeness (CI): built fresh from the registries, every registered item must yield an entry with a real
  * summary. Items that only get a generated fallback ("A toolbar asset that ships with the framework.") are counted,
- * and that count may never rise above the committed ratchet (coverage.json; --update-ratchet lowers it).
+ * and that count may never rise above the committed ratchet (coverage.json; --update-ratchet lowers it). Every
+ * feature row (table or catalog files) has its entry, and the export folder is never a place git would commit.
  */
-export function checkCatalog(fresh = buildCatalog(), ratchet = readRatchet()) {
+export function checkCatalog(fresh = buildCatalog(), ratchet = readRatchet(), { features = null, dataDir = DATA_DIR } = {}) {
   const errors = [];
   const empty = fresh.entries.filter((e) => !e.summary);
   if (empty.length) errors.push(`${empty.length} registered item(s) have no summary at all, e.g. ${empty.slice(0, 5).map((e) => e.id).join(', ')}`);
@@ -461,25 +555,43 @@ export function checkCatalog(fresh = buildCatalog(), ratchet = readRatchet()) {
       if (existsSync(join(pluginsDir, f, 'plugin.json')) && !ids.has(`plugin:${f}`)) errors.push(`plugin ${f} has no glossary entry (is its plugin.json valid JSON?)`);
     }
   }
-  return { ok: !errors.length, errors, total: fresh.total, generic: generic.length, allowed: ratchet.generic };
+  // every feature (from the features table, or the catalog files while it is empty) has its entry
+  const feats = features ?? { source: fresh.features?.source ?? 'files', rows: featureFileRows() };
+  const missing = feats.rows.filter((r) => !ids.has(`feature:${r.id}`)).map((r) => r.id);
+  if (missing.length) errors.push(`${missing.length} feature(s) from the ${feats.source === 'table' ? 'features table' : 'catalog files'} have no glossary entry, e.g. ${missing.slice(0, 5).join(', ')}`);
+  if (fresh.features && fresh.features.rows !== feats.rows.length) errors.push(`the catalog counted ${fresh.features.rows} feature(s) but the ${feats.source} source has ${feats.rows.length}`);
+  // the built index is an export, never a committed file (rule 59)
+  const out = exportOutsideGit(dataDir);
+  if (!out.ok) errors.push(`the glossary export folder would be committed: ${out.why} (set AXF_GLOSSARY_DIR or git-ignore it)`);
+  return { ok: !errors.length, errors, total: fresh.total, generic: generic.length, allowed: ratchet.generic, features: { source: feats.source, rows: feats.rows.length } };
 }
 
-export function loadCatalog() { try { return existsSync(CATALOG_FILE) ? readJson(CATALOG_FILE) : null; } catch { return null; } }
+/** The saved export (through data-files: the plugins/glossary-index record when that namespace is on axf-data). */
+export function loadCatalog() { try { return readDataJson(CATALOG_FILE, null); } catch { return null; } }
 
-/** Build and save the catalog when anything moved; the change list is kept for "what's new in the glossary". */
-export function writeCatalog({ reason = 'manual', build = '' } = {}) {
-  const c = buildCatalog();
+/**
+ * Build and save the catalog when anything moved; the change list is kept for "what's new in the glossary". Writes
+ * only the plugin's data (the export and its change log, never a tracked file, never git): it refuses a data folder
+ * git would commit.
+ */
+export function writeCatalog({ reason = 'manual', build = '', features } = {}) {
+  const c = buildCatalog({ features });
   const prev = loadCatalog();
   if (prev?.hash === c.hash) return { wrote: false, catalog: prev, diff: { added: [], removed: [], changed: [] } };
-  mkdirSync(DATA_DIR, { recursive: true });
-  writeFileSync(CATALOG_FILE, `${JSON.stringify(c)}\n`);
+  const out = exportOutsideGit(DATA_DIR);
+  if (!out.ok) throw new Error(`glossary: refusing to write the export into git (${out.why})`);
+  writeDataJson(CATALOG_FILE, c, 0);
   const diff = diffCatalogs(prev, c);
   let log = [];
-  try { log = existsSync(CHANGES_FILE) ? readJson(CHANGES_FILE) : []; } catch { log = []; }
-  log.unshift({ at: c.generatedAt, reason, build, total: c.total, added: diff.added.slice(0, 200), removed: diff.removed.slice(0, 200), changed: diff.changed.slice(0, 200), counts: { added: diff.added.length, removed: diff.removed.length, changed: diff.changed.length } });
-  writeFileSync(CHANGES_FILE, `${JSON.stringify(log.slice(0, 50), null, 1)}\n`);
+  try { log = readDataJson(CHANGES_FILE, []) ?? []; } catch { log = []; }
+  if (!Array.isArray(log)) log = [];
+  log.unshift({ at: c.generatedAt, reason, build, total: c.total, features: c.features.source, added: diff.added.slice(0, 200), removed: diff.removed.slice(0, 200), changed: diff.changed.slice(0, 200), counts: { added: diff.added.length, removed: diff.removed.length, changed: diff.changed.length } });
+  writeDataJson(CHANGES_FILE, log.slice(0, 50), 1);
   return { wrote: true, catalog: c, diff };
 }
+
+/** writeCatalog with features read from the features table first (the build hook, the CLI, install). */
+export async function rebuildCatalog(opts = {}) { return writeCatalog({ ...opts, features: await resolveFeatures() }); }
 
 /** The catalog to read: the saved one, rebuilt first when it is missing. */
 export function currentCatalog() { return loadCatalog() ?? writeCatalog({ reason: 'first read' }).catalog; }
@@ -511,20 +623,21 @@ async function main(argv) {
   const [cmd = 'stats', ...rest] = argv;
   const flag = (name) => { const i = rest.indexOf(name); return i >= 0 ? rest[i + 1] ?? '' : ''; };
   if (cmd === 'build') {
-    const r = writeCatalog({ reason: flag('--reason') || 'manual', build: flag('--build') });
+    const r = await rebuildCatalog({ reason: flag('--reason') || 'manual', build: flag('--build') });
     if (rest.includes('--json')) { process.stdout.write(`${JSON.stringify({ wrote: r.wrote, total: r.catalog.total, counts: r.catalog.counts, diff: { added: r.diff.added.length, removed: r.diff.removed.length, changed: r.diff.changed.length } })}\n`); return 0; }
     if (!r.wrote) { console.log(`glossary: up to date (${r.catalog.total} entries)`); return 0; }
     console.log(`glossary: wrote ${rel(CATALOG_FILE)} — ${r.catalog.total} entries (+${r.diff.added.length} new, ${r.diff.changed.length} changed, -${r.diff.removed.length} gone)`);
     return 0;
   }
   if (cmd === '--check' || cmd === 'check') {
-    const r = checkCatalog();
-    if (r.ok) { console.log(`glossary: complete — ${r.total} entries, every registered item has one; ${r.generic} without a description of their own (ratchet ${r.allowed})`); return 0; }
+    const features = await resolveFeatures();
+    const r = checkCatalog(buildCatalog({ features }), readRatchet(), { features });
+    if (r.ok) { console.log(`glossary: complete — ${r.total} entries, every registered item has one; ${r.generic} without a description of their own (ratchet ${r.allowed}); features from the ${r.features.source === 'table' ? 'features table' : 'catalog files'} (${r.features.rows})`); return 0; }
     for (const e of r.errors) console.error(`glossary: ${e}`);
     return 1;
   }
   if (cmd === '--update-ratchet') {
-    const c = buildCatalog();
+    const c = await buildCatalogAsync();
     const old = readRatchet();
     const generic = Math.min(c.generic, Number.isFinite(old.generic) ? old.generic : c.generic);
     writeFileSync(RATCHET_FILE, `${JSON.stringify({ $axf: 'glossary-coverage@1', description: 'How many glossary entries may still fall back to a generated summary (their source has no description). Only goes down: node catalog.mjs --update-ratchet.', generic }, null, 2)}\n`);
