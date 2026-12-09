@@ -1,7 +1,7 @@
 {
  "$axf": "json-data-writes-baseline@1",
  "note": "Direct JSON/JSONL data writes that existed when no-json-data@1 began (Nov 19 2026). Counts may only go down: framework/spec/check-json-data-writes.mjs.",
- "total": 209,
+ "total": 206,
  "files": {
   "apps/console-web/plugins/activity/activity.mjs": 3,
   "apps/console-web/plugins/activity/server/complete.py": 1,
@@ -109,7 +109,6 @@
   "framework/cli/toolbar-inventory.mjs": 1,
   "framework/cli/ui-port.mjs": 2,
   "framework/cli/ui-predict.mjs": 2,
-  "framework/cli/watch-live.mjs": 1,
-  "framework/core/build-rules.mjs": 3
+  "framework/cli/watch-live.mjs": 1
  }
 }

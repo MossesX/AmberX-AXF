@@ -10,12 +10,15 @@
  * vps rule never reaches a brief, so nothing is done twice. Contract: framework/spec/BUILD-RULES.md.
  *
  * Records: build-rule@1, build-rules-store@1, build-rule-history@1 (append-only JSONL), brief-blocks@1.
- * Pure parts take their clock as an argument; the store functions (storeDir, load, save, commit) are the only IO.
+ * Pure parts take their clock as an argument; the store functions (storeDir, load, save, commit) are the only IO, and
+ * every read and write of the store goes through data-store@1 (./data-files.mjs): where framework/schemas/data-store-paths.json
+ * maps the store file to a key, the document lives on axf-data in the mode of that key (local, shadow, cutover).
  */
-import { appendFileSync, chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, mkdirSync, openSync, rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import * as files from './data-files.mjs';
 
 export const SCHEMA = 'build-rules@1';
 export const RULE_FRAME = 'build-rule@1';
@@ -397,15 +400,20 @@ function lock(f, waitMs = 20000) {
     }
   }
 }
-const readJson = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
-/** Write through a temp file; a rewrite keeps the file's mode (the shared store folder is group-written). */
+/** Read one JSON document through data-store@1: the file in local and shadow mode, axf-data once its key is cut over. */
+const readJson = (f) => files.readJsonSync(f, null);
+/**
+ * Write one JSON document through data-store@1 (the file, its mirror in shadow mode, axf-data alone after the cutover).
+ * A rewrite keeps the file's mode (the shared store folder is group-written).
+ */
 function writeJson(f, v) {
-  mkdirSync(dirname(f), { recursive: true });
-  const tmp = `${f}.${process.pid}.tmp`;
-  writeFileSync(tmp, `${JSON.stringify(v, null, 2)}\n`);
-  try { chmodSync(tmp, statSync(f).mode & 0o777); } catch { /* a new file: the umask decides */ }
-  renameSync(tmp, f);
+  let mode = null;
+  try { mode = statSync(f).mode & 0o777; } catch { /* a new file: the umask decides */ }
+  files.writeJsonSync(f, v);
+  if (mode !== null) { try { chmodSync(f, mode); } catch { /* cut over: no local file */ } }
 }
+/** Append history lines through data-store@1, in order. */
+const appendHistory = (f, lines) => { for (const e of lines) files.appendJsonlSync(f, e); };
 
 /**
  * The store: store.json when it exists, else the seed (`seeded: true`), else empty (`empty: true`).
@@ -431,7 +439,7 @@ export function save(store, entries = [], { dir = storeDir() } = {}) {
     writeJson(f.store, s);
     const lines = (Array.isArray(entries) ? entries : [entries]).filter(Boolean).map(normHistory);
     for (const e of lines) { const he = historyErrors(e); if (he.length) throw new Error(`history line is invalid: ${he.join('; ')}`); }
-    if (lines.length) appendFileSync(f.history, lines.map((e) => `${JSON.stringify(e)}\n`).join(''));
+    appendHistory(f.history, lines);
   } finally { unlock(); }
   return { store: s, path: f.store };
 }
@@ -448,8 +456,8 @@ export function commit(change, { dir = storeDir(), seed = seedPath(), at = new D
     if (errs.length) throw new Error(`build rules store is invalid: ${errs.join('; ')}`);
     writeJson(f.store, r.store);
     // a first write on top of the seed records the seed line too, so History starts at the beginning
-    const lines = [...(cur.seeded && !existsSync(f.history) ? [seedStore(cur.store.rules, { at: cur.store.at, by: cur.store.updatedBy || 'migration', from: SEED_REL, pass: cur.store.seededFrom?.pass || 0 }).entry] : []), r.entry];
-    appendFileSync(f.history, lines.map((e) => `${JSON.stringify(e)}\n`).join(''));
+    const lines = [...(cur.seeded && !files.existsAnySync(f.history) ? [seedStore(cur.store.rules, { at: cur.store.at, by: cur.store.updatedBy || 'migration', from: SEED_REL, pass: cur.store.seededFrom?.pass || 0 }).entry] : []), r.entry];
+    appendHistory(f.history, lines);
     return { store: r.store, entry: r.entry, path: f.store };
   } finally { unlock(); }
 }
@@ -458,6 +466,6 @@ export function commit(change, { dir = storeDir(), seed = seedPath(), at = new D
 export function history({ dir = storeDir(), id = '', action = '', since = '', limit = 200 } = {}) {
   const f = storeFiles(dir);
   let lines = [];
-  try { lines = readFileSync(f.history, 'utf8').split('\n').filter(Boolean).map((l) => { try { return normHistory(JSON.parse(l)); } catch { return null; } }).filter(Boolean); } catch { /* none yet */ }
+  try { lines = String(files.readTextSync(f.history, '') || '').split('\n').filter(Boolean).map((l) => { try { return normHistory(JSON.parse(l)); } catch { return null; } }).filter(Boolean); } catch { /* none yet */ }
   return lines.filter((e) => (!id || e.id === id) && (!action || e.action === action) && (!since || e.at >= since)).reverse().slice(0, Math.max(1, int(limit, 200)));
 }
