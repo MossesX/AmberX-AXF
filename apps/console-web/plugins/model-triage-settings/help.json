@@ -1,0 +1,63 @@
+{
+  "$axf": "asset@1",
+  "type": "help",
+  "id": "model-triage-settings-help",
+  "name": "Model triage help",
+  "version": "0.1.0",
+  "description": "Help mode entries for the Model triage page (help@1).",
+  "author": "Brett",
+  "tags": [
+    "help"
+  ],
+  "data": {
+    "scope": "plugin:model-triage-settings",
+    "entries": [
+      {
+        "target": "view:model-triage-settings",
+        "title": "Model triage",
+        "text": "Which model each build step runs on. Automatic lets the triage gate decide; Manual makes your pick per step stand. Opus or Fable only.",
+        "kind": "screen"
+      },
+      {
+        "target": "setting:model-triage-settings.mode",
+        "title": "Who picks the model",
+        "text": "Automatic: the gate decides every step's model from its rules. Manual: your pick on a step is pinned on it and the gate keeps it; steps you didn't pick are still decided by the gate. Only you, signed in, can change it."
+      },
+      {
+        "target": "panel:model-triage-settings.tree",
+        "title": "Builds and rules",
+        "text": "Open builds and their steps, then the gate's rules in groups. Tap a build to see its steps in the grid, or a group to see its rules."
+      },
+      {
+        "target": "grid:model-triage-settings.steps",
+        "title": "Steps and picks",
+        "text": "Each step of the build: the gate's model and the rule that decided it, your pick, and what it runs on next. Open a row to read why."
+      },
+      {
+        "target": "grid:model-triage-settings.rules",
+        "title": "Triage rules",
+        "text": "The gate's rules in this group: switch one off, or change the model it sends work to. The first rule that matches decides."
+      },
+      {
+        "target": "refresh",
+        "title": "Refresh",
+        "text": "Reads the mode, the builds and the gate's rules again now."
+      },
+      {
+        "target": "model-triage-settings",
+        "title": "Model triage settings",
+        "text": "How the Model triage page lays out its tree and grid, and install or uninstall the plugin."
+      }
+    ],
+    "intros": [
+      {
+        "screen": "model-triage-settings",
+        "title": "Model triage",
+        "steps": [
+          { "say": "Pick Automatic to let the gate decide, or Manual to make your own pick per step stand.", "target": "setting:model-triage-settings.mode" },
+          { "say": "Pick a build on the left to see its steps, or a rule group to see its rules.", "target": "panel:model-triage-settings.tree" }
+        ]
+      }
+    ]
+  }
+}

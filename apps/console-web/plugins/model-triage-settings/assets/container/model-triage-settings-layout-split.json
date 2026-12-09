@@ -1,0 +1,24 @@
+{
+ "$axf": "asset@1",
+ "type": "container",
+ "id": "model-triage-settings-layout-split",
+ "name": "model-triage-settings-layout: Tree beside the grid",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "As built (the default). The tree (Builds → steps, Rule groups → rules) on the left, the grid of picks or rules on the right. Everything in one view on a desktop; on a phone the tree sits above the grid.",
+ "tags": [
+  "ui-choice",
+  "choice-set:model-triage-settings-layout",
+  "choice-option:split"
+ ],
+ "data": {
+  "variant": "panel",
+  "header": "none",
+  "padding": "none",
+  "elevation": 0,
+  "collapsible": false,
+  "modelTriage": {
+   "layout": "split"
+  }
+ }
+}
