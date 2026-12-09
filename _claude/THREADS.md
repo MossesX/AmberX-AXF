@@ -853,7 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-08 13:46 UTC · `appearance-asset-tokens-fable` added (5 steps) (all) · foreign-write
 - 2026-12-08 13:46 UTC · `patches-app-plugins-grid` added (2 steps) (all) · foreign-write
 - 2026-12-08 13:46 UTC · `patches-app-plugins-pilot-axhub` added (3 steps) (all) · foreign-write
 - 2026-12-08 13:46 UTC · `patches-banners-console-only` added (0 steps) (all) · foreign-write
@@ -1253,6 +1252,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-09 04:21 UTC · `fix-watchdog-rule-support-builds-2` → running-ci (all) · lander
 - 2026-12-09 04:50 UTC · `fix-watchdog-rule-support-builds-2` → merging-main (all) · lander
 - 2026-12-09 04:50 UTC · `fix-watchdog-rule-support-builds-2` → landed, merged, note (all) · lander
+- 2026-12-09 04:50 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
 
 ## Token passes (log)
 
