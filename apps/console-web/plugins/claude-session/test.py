@@ -22,6 +22,14 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[3]
 os.environ.update(AXF_CLAUDE_DIR=tempfile.mkdtemp(prefix="axf-claude-test-"), AXF_SWARM_DIR=tempfile.mkdtemp(prefix="axf-claude-swarm-"),
                   AXF_SWARM_CHATS_DIR="off", AXHUB_TOKEN="test-token")
+# a scratch builds store (builds@1): the session-start bundle reads the builds a session already started from it
+BUILDS = Path(tempfile.mkdtemp(prefix="axf-claude-builds-")) / "store.json"
+BUILDS.write_text(json.dumps({"$axf": "builds@1", "rev": 1, "builds": [
+    {"id": "wake-word-fix", "title": "Wake word fix", "status": "building", "origin": {"said": "fix it", "session": "bundle-code-1", "by": ""}, "steps": [{"id": "s1", "text": "a", "done": True}, {"id": "s2", "text": "b"}]},
+    {"id": "launched-here", "title": "Launched here", "status": "pending", "origin": {"said": "and this", "session": "", "by": "bundle-code-1"}, "steps": []},
+    {"id": "someone-elses", "title": "Someone else's", "status": "pending", "origin": {"said": "no", "session": "other-9", "by": ""}, "steps": []},
+    {"id": "brief-build", "title": "The brief's build", "status": "building", "origin": {"said": "build", "session": "", "by": ""}, "steps": []}]}))
+os.environ["AXF_BUILDS_STORE"] = str(BUILDS)
 sys.path.insert(0, str(HERE.parent.parent / "server"))
 import plugin_services  # noqa: E402
 
@@ -216,7 +224,7 @@ import subprocess  # noqa: E402
 CMDS = REPO / "apps/console-web/plugins" / "plugin-commands" / "commands.mjs"  # the control@1 plugins domain, when installed
 if CMDS.exists():
     out = subprocess.run(["node", str(CMDS), "tools", "--json"], capture_output=True, text=True, cwd=REPO).stdout
-    for t in ("claude_session_start", "claude_session_agent", "claude_session_answer", "claude_session_book", "claude_session_assign"):
+    for t in ("claude_session_start", "claude_session_agent", "claude_session_answer", "claude_session_book", "claude_session_assign", "claude_session_check_in"):
         ok(f'"{t}"' in out, f"MCP tool {t}")
 
 # ---- every session recorded (build ui-review-notify-session-audio)
@@ -264,6 +272,111 @@ phone_calls.clear()
 c.post(f"{B}/session-start", json={"client": "voice", "session": "rec-off-6"})
 time.sleep(0.2)
 ok(not phone_calls, "setting off: the phone is never asked")
+
+# ---- one enforced session start (session-start@1): one bundle, a check-in token, checkedIn per session
+import hashlib  # noqa: E402
+
+plugin_services.provide("axf.claude-settings@1", types.SimpleNamespace(get=lambda: {"rev": 7, "settings": [{"key": "recording.autoStart", "value": False}, {"key": "headless.briefOnly", "value": True}]}), "claude-settings")
+c.put(f"{B}/agent-settings", json={"askEverySession": False, "askHeadless": False})
+phone_calls.clear()
+st = c.post(f"{B}/session-start", json={"client": "code", "summary": "Bundle check", "session": "bundle-code-1"}).json()
+ok(st["$axf"] == "session-start@1" and all(k in st for k in ("agent", "settings", "builds", "rules", "recording", "banner", "checkIn")), f"session-start answers one bundle ({sorted(st)})")
+ok(st["agent"]["id"] == "sully" and st["agent"]["env"] == {"AXF_AGENT": "sully"} and st["session"] == "bundle-code-1", "bundle: the assigned agent, as before")
+ok(st["settings"] == {"available": True, "values": {"recording.autoStart": False, "headless.briefOnly": True}, "rev": 7}, f"bundle: the Claude settings in force ({st['settings']})")
+got_builds = {b["id"]: b for b in st["builds"]["items"]}
+ok(st["builds"]["available"] and set(got_builds) == {"wake-word-fix", "launched-here"}, f"bundle: the builds this session already started, nobody else's ({sorted(got_builds)})")
+ok(got_builds["wake-word-fix"]["why"] == "origin" and got_builds["wake-word-fix"]["steps"] == 2 and got_builds["wake-word-fix"]["stepsDone"] == 1 and got_builds["launched-here"]["why"] == "launched", "bundle: each build says why it is the session's, with its steps")
+paths = {x["path"]: x for x in st["rules"]["files"]}
+ok(st["rules"]["source"] == "files" and list(paths) == ["CLAUDE.md", "_claude/shared/rules/RULES.md", "_claude/rules/RULES.md", "_claude/THREADS.md"], f"bundle: the rules to load, in order ({list(paths)})")
+ok(paths["CLAUDE.md"]["exists"] and paths["CLAUDE.md"]["sha256"] == hashlib.sha256((REPO / "CLAUDE.md").read_bytes()).hexdigest() and paths["CLAUDE.md"]["bytes"] > 0, "bundle: each rules file carries its size and hash")
+ok(st["rules"]["goPass"]["changed"] is False, "bundle: the go pass stays as it is")
+ok(st["recording"]["state"] == "off" and "switched off" in st["recording"]["message"] and not phone_calls, f"bundle: recording off says why ({st['recording']})")
+ok(st["banner"] == {"id": "claude:bundle-code-1", "state": "running", "title": "Snap Sully: Bundle check", "shown": False, "reason": st["banner"].get("reason")} and st["banner"]["reason"], f"bundle: the in-progress banner entry ({st['banner']})")
+plugin_services.provide("axf.activity@1", types.SimpleNamespace(report=lambda *a, **k: {}), "activity")
+ok(c.post(f"{B}/session-start", json={"client": "code", "session": "bundle-code-1"}).json()["banner"]["shown"] is True, "bundle: with a banner feed installed the entry is shown")
+
+# the check-in token and checkedIn
+tok = st["checkIn"]["token"]
+ok(len(tok) >= 24 and st["checkIn"]["env"] == {"AXF_SESSION_CHECKIN": tok} and st["checkIn"]["$axf"] == "session-checkin@1" and st["checkIn"]["count"] == 1, "session-start returns a check-in token and the env to carry it in")
+ok(st["checkedIn"] is True and st["checkedInAt"] == st["checkIn"]["at"] != "", "the session is recorded as checked in")
+marker = Path(st["checkIn"]["marker"])
+m = json.loads(marker.read_text())
+ok(marker.parent == Path(os.environ["AXF_CLAUDE_DIR"]) / "checkins" and m["session"] == "bundle-code-1" and m["tokenSha256"] == hashlib.sha256(tok.encode()).hexdigest() and tok not in marker.read_text(),
+   "the check-in marker is in the plugin's data folder with the token's hash, never the token")
+ok(oct(marker.stat().st_mode & 0o777) == "0o600", "the marker is private (0600)")
+stored = next(x for x in mod.read()["sessions"] if x["id"] == "bundle-code-1")
+ok(stored["checkedIn"]["count"] == 2 and stored["checkedIn"]["at"] == st["checkIn"]["at"], f"checkedIn is recorded per session: first time kept, every start counted ({stored['checkedIn']})")
+again = c.post(f"{B}/session-start", json={"client": "code", "session": "bundle-code-1"}).json()
+ok(again["checkIn"]["token"] == tok and again["checkIn"]["count"] == 3 and again["checkIn"]["at"] == st["checkIn"]["at"], "a session starting again keeps its token")
+ci = c.get(f"{B}/check-in", params={"session": "bundle-code-1"}).json()
+ok(ci["checkedIn"] is True and ci["at"] == st["checkIn"]["at"] and "valid" not in ci and "token" not in ci, f"check-in: checked in, no token shown ({ci})")
+ok(c.get(f"{B}/check-in", params={"session": "bundle-code-1", "token": tok}).json()["valid"] is True, "check-in: the session's own token is valid")
+ok(c.get(f"{B}/check-in", params={"session": "bundle-code-1", "token": "guess"}).json()["valid"] is False, "check-in: a wrong token is not")
+never = c.get(f"{B}/check-in", params={"session": "never-started-1", "token": tok}).json()
+ok(never["checkedIn"] is False and never["valid"] is False, "check-in: a session that never started is not checked in")
+ok(c.get(f"{B}/check-in").status_code == 400, "check-in needs a session id")
+ok(c.get(f"{B}/agent", params={"session": "bundle-code-1"}).json()["checkedIn"] is True, "agent-get shows checkedIn")
+for out in (c.get(f"{B}/agent", params={"session": "bundle-code-1"}).text, c.get(f"{B}/picker").text, c.get(f"{B}/asks", headers=BRETT).text):
+    ok(tok not in out, "the check-in token is only ever in the session's own start answer")
+svc = plugin_services.get("axf.claude-sessions@1")
+ok(svc is not None and svc.checked_in("bundle-code-1", tok)["valid"] is True and svc.checked_in("never-started-1")["checkedIn"] is False, "capability axf.claude-sessions@1 answers checked_in")
+
+# the other shapes of the bundle
+hl = c.post(f"{B}/session-start", json={"client": "headless", "summary": "A step", "session": "bundle-headless-2", "agent": "joey", "build": "brief-build"}).json()
+ok(hl["rules"]["source"] == "brief" and hl["rules"]["files"] == [], "headless: the rules are the brief's")
+ok([(b["id"], b["why"]) for b in hl["builds"]["items"]] == [("brief-build", "named")], f"headless: the brief's build is in the bundle ({hl['builds']})")
+ok(hl["recording"]["state"] == "off" and "headless" in hl["recording"]["message"], "headless: never recorded, and it says so")
+ok(hl["banner"]["id"] == "claude:bundle-headless-2" and hl["checkIn"]["token"] != tok, "headless: its own banner entry and its own token")
+noid = c.post(f"{B}/session-start", json={"client": "chat", "summary": "No id"}).json()
+ok(noid["builds"] == {"available": True, "items": []} and noid["checkIn"]["token"], "a new session with no id of its own has no builds yet")
+dotted = c.post(f"{B}/session-start", json={"client": "chat", "session": "chat.thread_7"}).json()
+ok(dotted["banner"]["id"] == "claude-session:chat.thread_7", "a session id the banner can't fold gets its own entry id")
+plugin_services.provide("axf.claude-settings@1", types.SimpleNamespace(get=lambda: {"settings": []}), "claude-settings")
+phone_state.update(online=True, running=False)
+rec._last_ask.update(at=0.0, session="")
+on = c.post(f"{B}/session-start", json={"client": "voice", "summary": "Recorded", "session": "bundle-voice-3"}).json()
+ok(on["recording"]["state"] == "starting" and on["recording"]["group"] == "bundle-voice-3", f"recording on: the bundle says it is starting ({on['recording']})")
+ok(recording_of("bundle-voice-3").get("state") == "asked", "and the recorder is asked off the request, as before")
+ok(c.post(f"{B}/session-start", json={"client": "voice", "session": "bundle-voice-3"}).json()["recording"]["state"] == "asked", "a later start shows the recorder's answer")
+
+# a part that can't be read says so and never fails the start
+def broken():
+    raise RuntimeError("settings store down")
+
+
+plugin_services.provide("axf.claude-settings@1", types.SimpleNamespace(get=broken), "claude-settings")
+r = c.post(f"{B}/session-start", json={"client": "chat", "session": "bundle-broken-4"})
+ok(r.status_code == 200 and r.json()["settings"]["available"] is False and "settings store down" in r.json()["settings"]["reason"] and r.json()["checkIn"]["token"], "settings unreadable: the start still answers, and says so")
+plugin_services.withdraw("claude-settings")
+r = c.post(f"{B}/session-start", json={"client": "chat", "session": "bundle-broken-4"}).json()
+ok(r["settings"]["available"] is False and "off or not installed" in r["settings"]["reason"], "no Claude settings plugin: says so")
+mod.bundle.BUILDS_CLI = BUILDS.parent / "no-such.mjs"
+r = c.post(f"{B}/session-start", json={"client": "chat", "session": "bundle-broken-4"})
+ok(r.status_code == 200 and r.json()["builds"]["available"] is False and r.json()["builds"]["reason"], f"builds unreadable: the start still answers, and says so ({r.json()['builds']})")
+
+# the in-progress banner entry lives from the start until the session ends (the open activity() shape)
+rows = {x["id"]: x for x in svc.activity()}
+row = rows.get("claude:bundle-code-1") or {}
+ok(row.get("state") == "running" and row.get("kind") == "session" and row.get("title") == "Snap Sully: Bundle check" and row.get("by") == "Snap Sully" and row.get("startedAt"), f"activity(): the session is in progress ({row})")
+ok(rows["claude:bundle-headless-2"]["title"] == f"{crew['joey']['name']}: A step" and "claude-session:chat.thread_7" in rows, "activity(): every live session, each under its agent")
+ok(all("checkIn" not in json.dumps(x) and tok not in json.dumps(x) for x in rows.values()), "activity() never carries a token")
+with mod.store() as d:
+    for x in d["sessions"]:
+        if x["id"] == "bundle-headless-2":
+            x["lastSeen"] = "2026-01-01T00:00:00.000Z"
+ok({x["id"]: x for x in svc.activity()}["claude:bundle-headless-2"]["state"] == "stale", "a session not heard from goes stale on the banner")
+b = c.post(f"{B}/book", json={"session": "bundle-code-1", "usd": 0.1, "final": True}).json()
+ok(b["checkedIn"] is True and c.post(f"{B}/book", json={"session": "hl-2", "agent": "joey", "usd": 0.1}).json()["checkedIn"] is False, "a booking says whether its session checked in")
+done = {x["id"]: x for x in svc.activity()}["claude:bundle-code-1"]
+ok(done["state"] == "done" and done.get("finishedAt"), f"the final booking ends the banner entry ({done['state']})")
+ok(not marker.exists(), "and removes the check-in marker")
+ci = c.get(f"{B}/check-in", params={"session": "bundle-code-1", "token": tok}).json()
+ok(ci["ended"] is True and ci["checkedIn"] is True, "check-in says the session ended")
+with mod.store() as d:
+    for x in d["sessions"]:
+        if x["id"] == "bundle-code-1":
+            x["lastSeen"] = "2026-01-01T00:00:00.000Z"
+ok("claude:bundle-code-1" not in {x["id"] for x in svc.activity()}, "an ended session leaves the banner after a while")
 
 print(f"claude-session plugin: {n - failed}/{n} passed")
 sys.exit(1 if failed else 0)
