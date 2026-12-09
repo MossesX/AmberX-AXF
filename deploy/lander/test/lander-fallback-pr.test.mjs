@@ -104,18 +104,21 @@ test('CI skipped: a hold that does not start is tried twice and said in the resu
   assert.ok(out.actions.some((a) => /main-hold\.mjs skip b1 --pr 1 --sha /.test(a)));
 });
 
-test('the gate itself (ci-skip.mjs) is what is asked: its engine verdict decides, its record is written and closed', async () => {
+test('the gate itself (ci-skip.mjs) is what is asked: only a person\'s request for the head skips CI, its record is kept and closed', async () => {
   const r = repo(STEPS); const wt = combined(r); const gh = fakeHub(r); const hold = holdOf();
   const dir = mkdtempSync(join(tmpdir(), 'lander-fallback-skips-'));
   let seen = null;
-  const ciSkip = makeCiSkip({ s: r.s, env: {}, dir, settings: { enabled: true, rules: {} }, evaluate: (input) => { seen = input; return { verdict: 'skip', rule: 'docs-only', reasons: ['all docs'] }; } });
+  const ciSkip = makeCiSkip({ s: r.s, env: {}, dir, settings: { enabled: true, rules: {} }, evaluate: (input) => { seen = input; return { verdict: 'ask', rule: 'docs-only', reasons: ['all docs'] }; } });
+  // Brett's Skip CI for the head the fallback brings (the record the console's person-only route writes)
+  const decide = ciSkip.decide;
+  ciSkip.decide = (a) => { writeFileSync(join(dir, `ci-skip-${a.b.id}-${a.head.slice(0, 12)}.json`), JSON.stringify({ $axf: 'ci-skip-record@1', build: a.b.id, rule: 'by-request', verdict: 'skip', decidedBy: 'Brett', at: '2026-12-08T10:00:00.000Z', headSha: a.head, state: 'ci-skip-requested' })); return decide(a); };
   const out = await run(r, wt, { gh, ciSkip, hold, build: { id: 'b1', steps: [{ id: 's1', branch: 'claude/b1--s1' }, { id: 's2', branch: 'claude/b1--s2' }] } });
   assert.deepEqual({ ok: out.ok, ci: out.ci, merged: out.merged }, { ok: true, ci: 'skipped', merged: true });
   assert.deepEqual([...seen.changedFiles].sort(), ['a.txt', 'docs/b.md'], 'the gate reads what the land branch changes against main');
   assert.deepEqual(seen.stepFiles, { s1: ['a.txt'], s2: ['docs/b.md'] });
   assert.equal(seen.build.pr, 1); assert.equal(seen.build.headSha, out.head);
   const rec = JSON.parse(readFileSync(join(dir, `${out.skipRecord}.json`), 'utf8'));
-  assert.deepEqual({ state: rec.state, mergeSha: rec.mergeSha, headSha: rec.headSha }, { state: 'landed', mergeSha: out.mergeSha, headSha: out.head });
+  assert.deepEqual({ state: rec.state, mergeSha: rec.mergeSha, headSha: rec.headSha, decidedBy: rec.decidedBy, rule: rec.rule }, { state: 'landed', mergeSha: out.mergeSha, headSha: out.head, decidedBy: 'Brett', rule: 'docs-only' });
 });
 
 test('CI failed: no merge, no re-run, the PR stays open', async () => {

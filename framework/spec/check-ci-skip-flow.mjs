@@ -11,10 +11,13 @@
  * launcher script that only writes down what it was asked to start). AXF_DATA_DIR=off: nothing on the hub, no network,
  * no model.
  *
- *   1. docs-only skip        a docs build lands without waiting for CI (the rule set to decide by itself); the hold starts
+ *   1. docs-only skip        a docs build does not skip by itself, whatever its rule is set to (rule 17, Brett, Dec 7
+ *                            2026: no automatic CI skips); Brett asks for its head and it lands without waiting for
+ *                            CI; the hold starts
  *   2. the hold blocks       the dispatcher starts nothing, the lander lands nothing; main green → clear, both go on
- *   3. the PR 945 shape      CI red only on the last step's files → 'ask': the build waits for a decision, nothing is
- *                            merged, re-run or fixed; an approval for that head lands it and the hold starts again
+ *   3. the PR 945 shape      nobody is asked and nothing is written for a build that qualifies; a request for
+ *                            another head, or one a rule signed, lands nothing; Brett's request for the head lands it
+ *                            with CI red only on the last step's files, and the hold starts again
  *   4. main red              ONE fix-forward session on Fable, however often the hold is ticked; only its build gets
  *                            through the dispatcher and the lander
  *   5. main green            → patched: every open build re-pulls (the lander's, a session's worktree), a build that
@@ -116,7 +119,7 @@ const recordOf = (build) => records().find((x) => x.build === build);
 
 try {
   // ---------------------------------------------------------------- A. the rules alone (ci-skip@1)
-  await section('rules: docs-only, last-step-only failure, ask by default, whatever cannot be read counts against the skip', ['engine'], async () => {
+  await section('rules: docs-only, last-step-only failure, never a skip by itself, whatever cannot be read counts against the skip', ['engine'], async () => {
     const E = await load(PARTS.engine.file);
     eq(E.SCHEMA, 'ci-skip@1', 'the contract is ci-skip@1');
     eq(E.CI_SKIP_RULES.map((x) => [x.id, x.decide, x.on]), [['docs-only', 'ask', true], ['last-step-only-failure', 'ask', true]], 'two starting rules, both on, both decided case by case');
@@ -124,7 +127,7 @@ try {
     let v = E.evaluateCiSkip(docs);
     eq([v.verdict, v.rule], ['ask', 'docs-only'], 'docs only: the build qualifies and a person decides');
     v = E.evaluateCiSkip({ ...docs, settings: { rules: { 'docs-only': { decide: 'auto' } } } });
-    eq([v.verdict, v.rule], ['skip', 'docs-only'], 'docs only with the rule set to decide by itself: skip');
+    eq([v.verdict, v.rule], ['ask', 'docs-only'], 'a rule set to auto (as before Dec 7 2026) still only qualifies: nothing skips by itself');
     for (const f of ['framework/core/x.mjs', '.github/workflows/android.yml', 'framework/schemas/x.json', 'framework/assets/a/b.json']) {
       eq(E.evaluateCiSkip({ ...docs, changedFiles: [...docs.changedFiles, f] }).verdict, 'no', `one ${E.classifyFile(f)} file among the docs (${f}): CI decides`);
     }
@@ -153,6 +156,10 @@ try {
     const rec = E.skipRecordOf(v, { build: p945().build, mainSha: 'a'.repeat(40), at: '2026-11-28T18:00:00Z' });
     eq([rec.verdict, rec.decidedBy, E.recordAllows(rec, head)], ['ask', '', false], 'an open question allows nothing');
     ok(E.recordAllows({ ...rec, verdict: 'skip', decidedBy: 'Brett' }, head) && !E.recordAllows({ ...rec, verdict: 'skip', decidedBy: 'Brett' }, '8'.repeat(40)), 'an approval holds for exactly one head');
+    ok(!E.requestAllows({ ...rec, verdict: 'skip', decidedBy: 'rule' }, head) && !E.requestAllows({ ...rec, verdict: 'skip', decidedBy: '' }, head), 'a skip no person signed allows nothing');
+    const asked = E.skipRequest({ build: p945().build, by: 'Brett', at: '2026-12-08T10:00:00Z', result: v });
+    eq([asked.verdict, asked.decidedBy, asked.rule, E.requestAllows(asked, head)], ['skip', 'Brett', 'last-step-only-failure', true], 'a person\'s request for one head is the one thing that allows a skip');
+    eq([E.skipRequest({ build: 'p945', headSha: head, by: 'rule' }), E.skipRequest({ build: 'p945', headSha: head.slice(0, 9), by: 'Brett' })], [null, null], 'no person, or no full head: not a request');
   });
 
   // ---------------------------------------------------------------- B. the hold alone (main-hold@1)
@@ -214,6 +221,9 @@ try {
     const land = async () => { now.add(1); const out = await tick(opts()); assert.equal(out.error, '', `lander tick: ${out.error}`); return out; };
     const until = async (cond, what, max = 8) => { let out; for (let i = 0; i < max && !cond(); i += 1) out = await land(); assert.ok(cond(), `${what} (after ${max} lander ticks)`); n += 1; return out; };
     const merges = () => gh.calls.filter((c) => c.startsWith('PUT')).length;
+    const headOfPr = (pr) => { T.sh(r.work, 'fetch', '-q', 'origin'); return T.sh(r.work, 'rev-parse', `origin/${gh.prs.get(pr).head.ref}`); };
+    // Brett's Skip CI on one head: the record the gate plugin's person-only route writes (`POST …/gate/ci-skip/<build>`)
+    const brettAsks = (build, head, over = {}) => { mkdirSync(skipsDir, { recursive: true }); writeFileSync(C.skipFile(skipsDir, build, head), JSON.stringify({ $axf: C.RECORD_FRAME, ...E.skipRequest({ build, headSha: head, by: 'Brett', at: '2026-11-28T18:00:00Z' }), state: 'ci-skip-requested', ...over })); };
 
     // the dispatcher (optional part): its own scratch store, the real main-hold CLI behind its check
     let D = null;
@@ -241,27 +251,31 @@ try {
     };
 
     // -------- 1. docs-only skip
-    await section('1. docs-only skip: the build lands without waiting for CI and the hold starts', [], async () => {
+    await section('1. docs-only skip: nothing skips by itself; Brett asks for the head, the build lands without waiting for CI and the hold starts', [], async () => {
       mkdirSync(gateDir, { recursive: true });
-      // the gate rule set's ciSkip section: docs-only decides by itself (the default is 'ask')
+      // a rule set saved before Dec 7 2026 with docs-only set to decide by itself: it reads as 'ask'
       writeFileSync(join(gateDir, 'rules.json'), JSON.stringify({ ciSkip: { enabled: true, rules: { 'docs-only': { on: true, decide: 'auto' } } } }));
-      eq(C.readCiSkipSettings(r.s).rules, { 'docs-only': { on: true, decide: 'auto' }, 'last-step-only-failure': { on: true, decide: 'ask' } }, 'the settings come from the gate rule set');
+      eq(C.readCiSkipSettings(r.s).rules, { 'docs-only': { on: true, decide: 'ask' }, 'last-step-only-failure': { on: true, decide: 'ask' } }, 'the settings come from the gate rule set; no setting lets a rule skip by itself');
       eq(holdNow().state, 'clear', 'main starts green: no hold');
-      await until(() => T.byId(store, 'docs').status === 'landed', 'the docs build lands while CI is still running');
+      await until(() => gh.prs.size === 1, 'the docs build gets its PR');
+      const out = await land();
+      eq([T.byId(store, 'docs').status === 'landed', out.ciSkip, merges(), records(), judged.length], [false, '', 0, [], 0], 'a docs-only build with CI running: nothing lands, nobody is asked, nothing is written, the rules are not tried');
+      brettAsks('docs', headOfPr(1));
+      await until(() => T.byId(store, 'docs').status === 'landed', 'Brett asked for this head: the docs build lands while CI is still running');
       const b = T.byId(store, 'docs');
       ok(T.onMain(r, 'docs/guide.md') && T.onMain(r, 'README.md'), 'its files are on main');
       eq([b.landing.lastMerge.ciSkipped, b.landing.lastMerge.ciSkipRule, b.landing.ciSkip.state, b.landing.ciSkip.holdStarted], [true, 'docs-only', 'landed', true], 'the merge is marked as a CI skip by the docs-only rule');
       ok(!gh.calls.some((c) => /rerun-failed-jobs|dispatches/.test(c)), 'CI was neither waited for nor re-run');
       eq(judged[0].changedFiles.slice().sort(), ['README.md', 'docs/guide.md'], 'the engine was given what the PR changes');
       const rec = recordOf('docs');
-      eq([rec.$axf, rec.rule, rec.verdict, rec.decidedBy, rec.state, rec.mergeSha], ['ci-skip-record@1', 'docs-only', 'skip', 'rule', 'landed', b.landing.lastMerge.sha], 'the skip record: decided by the rule, closed with the merge');
+      eq([rec.$axf, rec.rule, rec.verdict, rec.decidedBy, rec.state, rec.mergeSha, b.landing.ciSkip.by], ['ci-skip-record@1', 'docs-only', 'skip', 'Brett', 'landed', b.landing.lastMerge.sha, 'Brett'], 'the skip record: asked for by Brett, the rule it matched beside it, closed with the merge');
       const h = holdNow();
       eq([h.state, h.holding, h.skip.build, h.skip.mergeSha, h.fix.attempts], ['watching', true, 'docs', b.landing.lastMerge.sha, 0], 'the hold is on: main is watched for this merge, no fix is wanted yet');
     });
 
     // -------- 2. the hold blocks the dispatcher and the lander; main green ends it
     await section('2. hold after a skip: the dispatcher starts nothing, the lander lands nothing; main green → clear', [], async () => {
-      rmSync(join(gateDir, 'rules.json')); // back to the defaults: every rule asks
+      rmSync(join(gateDir, 'rules.json')); // back to the defaults
       add({ id: 'p945', title: 'Build p945', status: 'build-complete', steps: [{ id: 's1', status: 'completed', branch: 'claude/p945-s1', title: 's1' }, { id: 's2', status: 'completed', branch: 'claude/p945-s2', title: 's2' }] });
       ciMode = 'failure'; gh.logs[7] = 'FAIL src/b.mjs: expected 1, got 2';
       const before = merges();
@@ -285,35 +299,35 @@ try {
       }
     });
 
-    // -------- 3. the PR 945 shape: ask, wait, approval
+    // -------- 3. the PR 945 shape: nobody is asked; only Brett's request for the head lands it
     let p945Head = '';
-    await section('3. last-step-only failure (the PR 945 shape): asked, waits for a decision, an approval for that head lands it', [], async () => {
-      const before = merges();
-      await until(() => T.byId(store, 'p945').landing?.ciSkip?.state === C.ASK_STATE, 'the red build is asked about, not failed');
+    await section('3. last-step-only failure (the PR 945 shape): nobody is asked, a request for another head or by a rule lands nothing, Brett\'s request for the head lands it', [], async () => {
+      const before = merges(); const tried = judged.length; const asks = said.filter(([ev]) => ev === 'waiting').length;
+      ciMode = 'running';
+      await until(() => gh.prs.size === 2, 'the build gets its PR');
+      let out = await land();
       let b = T.byId(store, 'p945');
-      eq([b.status, b.landing.ciSkip.rule, b.landing.ciSkip.verdict], ['running-ci', 'last-step-only-failure', 'ask'], 'CI red only on the last step: the build waits in ci-skip-ask');
+      eq([b.status === 'landed', out.ciSkip, b.landing?.ciSkip || null, recordOf('p945') || null, merges() - before, judged.length - tried, said.filter(([ev]) => ev === 'waiting').length - asks], [false, '', null, null, 0, 0, 0], 'both rules on and nobody asked: no question, no record, no merge; CI goes on');
+      eq([holdNow().state, fixLaunches().length], ['clear', 0], 'no skip: no hold');
+      p945Head = headOfPr(2);
+      brettAsks('p945', p945Head, { headSha: 'f'.repeat(40) });
+      await land();
+      eq([T.byId(store, 'p945').status === 'landed', merges() - before], [false, 0], 'a request is for one head only');
+      brettAsks('p945', p945Head, { decidedBy: 'rule' });
+      await land();
+      eq([T.byId(store, 'p945').status === 'landed', merges() - before], [false, 0], 'a rule signs no skip');
+      // CI turns red on the last step's files, and Brett asks for this head
+      ciMode = 'failure';
+      brettAsks('p945', p945Head);
+      await until(() => T.byId(store, 'p945').status === 'landed', 'the build Brett asked for lands without CI');
+      ok(!gh.calls.some((c) => /rerun-failed-jobs/.test(c)), 'no re-run and no fix session');
       const input = judged[judged.length - 1];
       eq([input.build.steps.map((s) => s.id), input.stepFiles, input.ciRuns.filter((x) => x.attributed).map((x) => [x.step, x.conclusion])], [['s1', 's2'], { s1: ['src/a.mjs'], s2: ['src/b.mjs'] }, [['s1', 'success'], ['s2', 'failure']]], 'the engine was given the steps, their files and the failure traced to the last step');
-      let rec = recordOf('p945'); p945Head = rec.headSha;
-      eq([rec.verdict, rec.decidedBy, rec.state, rec.ci], ['ask', '', C.ASK_STATE, 'failure'], 'the record is an open question');
-      const asked = judged.length; const asks = said.filter(([ev]) => ev === 'waiting').length;
-      const out = await land(); await land();
-      eq([T.byId(store, 'p945').status, out.ciSkip, merges() - before, judged.length - asked, said.filter(([ev]) => ev === 'waiting').length - asks], ['running-ci', C.ASK_STATE, 0, 0, 0], 'no answer: it keeps waiting; nothing merged, judged or asked twice');
-      ok(!gh.calls.some((c) => /rerun-failed-jobs/.test(c)), 'no re-run and no fix session while the question is open');
-      eq([holdNow().state, fixLaunches().length], ['clear', 0], 'a question is not a skip: no hold');
-      // an approval for another head is not an answer
-      const file = C.skipFile(skipsDir, 'p945', p945Head);
-      const signed = { decision: { decision: 'approved', by: 'Brett', at: now() }, decidedBy: 'Brett', decidedAt: now(), verdict: 'ask', state: 'ci-skip-approved' };
-      writeFileSync(file, JSON.stringify({ ...rec, ...signed, headSha: 'f'.repeat(40) }));
-      await land();
-      eq([T.byId(store, 'p945').status, merges() - before], ['running-ci', 0], 'an approval is for one head only');
-      // Brett approves this head (the gate plugin's `ci-skip/decide` writes exactly this)
-      writeFileSync(file, JSON.stringify({ ...rec, ...signed }));
-      await until(() => T.byId(store, 'p945').status === 'landed', 'the approved build lands without CI');
+      let rec;
       b = T.byId(store, 'p945'); rec = recordOf('p945');
       ok(T.onMain(r, 'src/a.mjs') && T.onMain(r, 'src/b.mjs'), 'both steps are on main');
-      eq([b.landing.lastMerge.ciSkipped, b.landing.lastMerge.ciSkipRule, b.landing.lastMerge.head], [true, 'last-step-only-failure', p945Head], 'merged pinned to the approved head, marked as a CI skip');
-      eq([rec.verdict, rec.decidedBy, rec.state, rec.mergeSha], ['skip', 'Brett', 'landed', b.landing.lastMerge.sha], 'the record: skipped, signed by the person who decided');
+      eq([b.landing.lastMerge.ciSkipped, b.landing.lastMerge.ciSkipRule, b.landing.lastMerge.head], [true, 'last-step-only-failure', p945Head], 'merged pinned to the head Brett asked for, marked as a CI skip');
+      eq([rec.verdict, rec.decidedBy, rec.state, rec.mergeSha], ['skip', 'Brett', 'landed', b.landing.lastMerge.sha], 'the record: skipped, signed by the person who asked; the rule it matched beside it');
       const h = holdNow();
       eq([h.state, h.skip.build, h.skip.pr, h.skip.mergeSha], ['watching', 'p945', String(b.landing.lastMerge.pr), b.landing.lastMerge.sha], 'the hold starts again with this merge');
     });

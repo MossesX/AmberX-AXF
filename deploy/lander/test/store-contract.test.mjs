@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sh, repo, github, check, clock, onMain, statuses, base, pushMain, holds, fixSessionFake } from './helpers.mjs';
 
-const { tick } = await import('../run.mjs');
+const { tick, isFixStop } = await import('../run.mjs');
 const { applyChange, lost, keepsMergeLine, memoryStore } = await import('../store.mjs');
 const L = await import('../lander-core.mjs');
 const core = await import('../../../framework/plan/builds-store-core.mjs');
@@ -81,22 +81,19 @@ test('the store keeps what ends the ladder: the lander\'s own attempt, the fix c
   now.add(61); await run(opts);
   b = store.list[0];
   assert.equal(b.failure.kind, 'fix-timeout'); assert.equal(b.failure.of.kind, 'rules'); assert.equal(b.failure.of.log, 'FAIL a.test: expected 1');
-  now.add(9); await run(opts);
-  assert.equal(fixes.length, 2); assert.equal(fixes[1].log, 'FAIL a.test: expected 1');
-  now.add(61); await run(opts);
-  b = store.list[0];
+  // fix-rule@1: the one fix session did not get it through: the build stops, and the store keeps the stop
   assert.equal(b.status, 'failed'); assert.equal(b.failure.retry, 'hold'); assert.equal(b.failure.needsBrett, true);
-  assert.match(b.failure.stopped, /2 fix sessions/); assert.equal(b.failure.resume, 'fix'); assert.equal(b.landing.attempt, 3);
-  assert.ok(L.isHeld(b), 'read back from the store, the build is still stopped');
-  for (let i = 0; i < 4; i++) { now.add(90); await run(opts); }
-  assert.equal(fixes.length, 2, 'stopped stays stopped across ticks'); assert.equal(store.list[0].landing.attempt, 3);
+  assert.equal(b.failure.stopped, 'the fix failed (one try): 1 fix session did not get it through'); assert.equal(b.failure.resume, 'fix'); assert.equal(b.landing.attempt, 2);
+  assert.ok(L.isHeld(b), 'read back from the store, the build is still stopped'); assert.ok(isFixStop(b), 'and it is the stop that holds the line');
+  for (let i = 0; i < 4; i++) { now.add(90); const out = await run(opts); assert.equal(out.lineHeld.build, 'b'); }
+  assert.equal(fixes.length, 1, 'stopped stays stopped across ticks: no second fix session'); assert.equal(store.list[0].landing.attempt, 2);
   const re = store.write('b', L.releaseHold(store.list[0], { at: now(), by: 'Brett' }));
   assert.ok(re.ok, re.why);
   b = store.list[0];
   assert.equal(b.status, 'running-ci'); assert.equal(b.failure, undefined); assert.equal(b.landing?.attempt ?? 0, 0); assert.equal(b.landing?.fixes, undefined);
   assert.equal(b.statusLog.at(-1).reset, true, 'the re-send is a marked reset, with its reason'); assert.match(b.statusLog.at(-1).why, /re-sent by Brett/);
   now.add(1); await run(opts); now.add(3); await run(opts); // failing again: attempt 1, fix session 1
-  assert.equal(fixes.length, 3); assert.equal(fixes[2].n, 1);
+  assert.equal(fixes.length, 2); assert.equal(fixes[1].n, 1); assert.equal(fixes[1].log, 'FAIL a.test: expected 1');
 });
 
 test('at the store\'s attempt ceiling a stopped build still gets out: by a re-send, and by a hand merge', async () => {
@@ -205,7 +202,7 @@ test('the merge line and the store\'s contract: a store that does not name `merg
   assert.ok(memoryStore([]).keeps === undefined, 'the memory store keeps everything: nothing to ask');
 });
 
-test('fix-pr@1 through the store\'s own rules: the fix build, the link, the on-fix record and the verdict are kept; red fix, green fix, the original on top', async () => {
+test('fix-pr@1 through the store\'s own rules: the fix build, the link, the on-fix record and the verdict are kept; red fix and the stop, re-sent, green fix, the original on top', async () => {
   const r = repo({ 'claude/b-s1': { 'a.txt': 'a\n' } });
   const show = (head) => { try { return sh(r.work, 'show', `${head}:fix.txt`); } catch { return ''; } };
   const first = sh(r.work, 'rev-parse', 'origin/claude/b-s1');
@@ -224,19 +221,26 @@ test('fix-pr@1 through the store\'s own rules: the fix build, the link, the on-f
   assert.deepEqual(f1.fixFor, { build: 'b', attempt: 1, failedHead: first, failedChecks: ['tests'] }, 'the store keeps fixFor');
   assert.equal(f1.flow, P2.FLOW); assert.ok(P2.isHand(f1), 'a hand build: the dispatcher never starts it'); assert.equal(f1.priority, 'P0'); assert.equal(f1.status, 'build-complete');
   assert.deepEqual(core.validateStore(core.normalizeStore({ builds: store.read() })).errors, []);
-  // the red fix: closed and archived, attempt 2 after the backoff, green, landed; then the original on top
+  // the red fix: closed and archived, and the original stops (fix-rule@1). The store keeps the stop the line hold reads
+  for (let i = 0; i < 10 && !L.isHeld(by('b')); i++) { now.add(3); await run(opts); }
+  assert.ok(isFixStop(by('b')), 'read back from the store, it is the stop that holds the line');
+  assert.equal(by('b').failure.stopped, 'the fix failed (one try): fix attempt 1 (fix-b-1, PR #2) did not land'); assert.equal(by('b').failure.resume, 'fix-pr');
+  now.add(30); assert.equal((await run(opts)).lineHeld.build, 'b'); assert.equal(by('fix-b-2'), undefined, 'no second fix goes out');
+  // Brett re-sends it: a marked reset; the new landing run gets its own try: attempt 2, green, landed; then the original on top
+  const re = store.write('b', L.releaseHold(by('b'), { at: now(), by: 'Brett' }));
+  assert.ok(re.ok, re.why);
   for (let i = 0; i < 30 && by('b').status !== 'landed'; i++) {
     now.add(3); await run(opts);
     const cur = by('b');
     if (cur.status === 'running-ci' && cur.landing?.onFix) {
-      assert.equal(cur.landing.onFix.attempt, 2); assert.equal(cur.landing.onFix.failedHead, first); assert.deepEqual(cur.landing.onFix.checks, ['tests']); assert.match(cur.landing.onFix.sha, /^[0-9a-f]{40}$/);
+      assert.equal(cur.landing.onFix.attempt, 2); assert.equal(cur.landing.onFix.failedHead, first); assert.deepEqual(cur.landing.onFix.checks, [], 'every check is read on the merged head'); assert.match(cur.landing.onFix.sha, /^[0-9a-f]{40}$/);
     }
   }
   b = by('b'); f1 = by('fix-b-1'); const f2 = by('fix-b-2');
   assert.equal(b.status, 'landed'); assert.equal(f2.status, 'landed');
   assert.equal(f1.status, 'archived'); assert.equal(f1.failure.retry, 'closed'); assert.equal(f1.failure.kind, 'ci-red');
   assert.deepEqual(b.fixPrs.map((l) => [l.attempt, l.state]), [[1, 'ci-red'], [2, 'fix-landed']]);
-  assert.equal(b.landing.lastMerge.verdict, 'fixed-by-pr'); assert.equal(b.landing.lastMerge.fixPr, b.fixPrs[1].pr); assert.deepEqual(b.landing.lastMerge.checks, ['tests']);
+  assert.equal(b.landing.lastMerge.verdict, 'fixed-by-pr'); assert.equal(b.landing.lastMerge.fixPr, b.fixPrs[1].pr); assert.deepEqual(b.landing.lastMerge.checks, []);
   assert.equal(b.landing.onFix, undefined, 'cleared with the merge');
   assert.equal(b.landed.ci, 'success'); assert.equal(b.landed.pr, 1);
   assert.ok(b.statusLog.some((l) => l.reset === true && /fix PR #\d+ \(fix-b-2, attempt 2\) is on main/.test(l.why)), 'leaving failed for the landing on top is a marked reset with its reason');
