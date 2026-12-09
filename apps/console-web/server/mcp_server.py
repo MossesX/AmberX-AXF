@@ -653,13 +653,13 @@ def build_server(call: Call, *, terminal: Callable[[int], list[dict[str, Any]]] 
 
     @mcp.tool(annotations=READ)
     async def tracker_summary() -> dict[str, Any]:
-        """The catalog tracker (tracker.json) summary: built / partial / placeholder / planned per catalog tab."""
+        """The feature board summary (read only, built from the catalog and the status map): built / partial / placeholder / planned per catalog tab."""
         t = await run("tracker")
         return {"generatedAt": t.get("generatedAt"), "summary": t.get("summary")}
 
     @mcp.tool(annotations=WRITE)
     async def catalog_set_status(id: str, status: Literal["built", "partial", "placeholder", "planned"], module: str = "", notes: str = "") -> dict[str, Any]:
-        """Set a catalog feature's status (catalog/status.json); regenerates tracker.json and the plan, then syncs the build queue."""
+        """Set a catalog feature's status (catalog/status.json); refreshes the libraries index and the plan, then syncs the build queue."""
         args: dict[str, Any] = {"id": id, "status": status}
         if module:
             args["module"] = module

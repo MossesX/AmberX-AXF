@@ -183,10 +183,12 @@ t('a build with every step done that landed with no merge time (build_land fast-
   const r = S.ship('g', { now: NOW }); const g = BS.loadStore().builds.find((x) => x.id === 'g');
   assert.equal(g.status, 'landed'); assert.equal(g.mergedAt, r.manifest.landedAt); assert.ok(g.mergedAt);
 });
-t('the tick ships newly landed builds a few at a time, and none when AXF_SHIPPED=off', () => {
+t('the tick writes no manifest any more (rule 30); asked for with AXF_SHIPPED=on it ships newly landed builds a few at a time', () => {
   BS.withStore((s) => { s.builds.push({ id: 'e', title: 'Build E', status: 'complete', branch: 'claude/a', mergedAt: new Date().toISOString(), origin: { said: 'Make E.', verbatim: true }, profiles: ['all'] }); return s; }, { by: 'test' });
   assert.deepEqual(S.shipLanded({ env: { ...process.env, AXF_SHIPPED: 'off' } }), { off: true, shipped: [] });
-  assert.deepEqual(S.shipLanded().shipped.map((x) => x.id), ['e']); assert.deepEqual(S.shipLanded().shipped, []);
+  assert.deepEqual(S.shipLanded(), { off: true, shipped: [] });
+  const on = { ...process.env, AXF_SHIPPED: 'on' };
+  assert.deepEqual(S.shipLanded({ env: on }).shipped.map((x) => x.id), ['e']); assert.deepEqual(S.shipLanded({ env: on }).shipped, []);
 });
 t('adoptStore: builds changed in another checkout fire their events here', () => {
   const before = H.readOutbox().length;

@@ -115,5 +115,5 @@ node framework/cli/axf.mjs new-module media --label "Media" --capabilities andro
 node framework/cli/axf.mjs new-demo media
 node framework/cli/axf.mjs dev apps/console          # live-reload assets to the device
 node framework/cli/axf.mjs serve --token secret      # HTTP build engine for the Dev Console (VPS)
-node framework/cli/tracker.mjs                       # regenerate tracker.json from the catalog + status
+node framework/cli/features.mjs list                 # read the features table (the tracker and tracker.json are gone)
 ```

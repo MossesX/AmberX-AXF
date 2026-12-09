@@ -6,12 +6,7 @@
  *   node framework/cli/data-fixes.mjs          apply (prints what changed)
  *   node framework/cli/data-fixes.mjs --check  show what would change
  */
-import { execFileSync } from 'node:child_process';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { loadPlan, upsertFeature } from './plan.mjs';
-
-const FRAMEWORK_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
+import { buildPlan, loadPlan, upsertFeature } from './plan.mjs';
 
 const CHECK = process.argv.includes('--check');
 
@@ -34,7 +29,7 @@ for (const [id, title] of Object.entries(RENAMES)) {
   changed += 1;
 }
 if (changed && !CHECK) {
-  // tracker.json is shared data built from the catalog: regenerate it so its titles match.
-  try { execFileSync(process.execPath, [join(FRAMEWORK_DIR, 'cli/tracker.mjs')], { stdio: 'pipe' }); console.log('tracker.json regenerated'); } catch (e) { console.log(`tracker regeneration failed: ${e.message}`); }
+  // the plan is rebuilt from the catalog so its titles match (the feature board is built on read, nothing to regenerate)
+  try { buildPlan(); console.log('plan refreshed'); } catch (e) { console.log(`plan refresh failed: ${e.message}`); }
 }
 if (!changed) console.log('data fixes: nothing to change');

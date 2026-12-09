@@ -88,7 +88,7 @@ it: the auto-land runner and the merge queue (the push banner plugin's `land/lan
 
 | Merge rule | Files | What happens on a clash |
 | --- | --- | --- |
-| `regen` | `apps/console-web/src/control/inventory.json`, `apps/*/src/assets/help/*.json`, `apps/*/src/axf/**`, `apps/*/axf.lock.json`, `framework/spec/fixtures/*.json`, `tracker.json` | main's copy is taken, then the generator runs once on the merged tree (control inventory, `help-coverage.mjs --sync`, `rebake.mjs apply apps/<app>`, `gen-fixtures.mts`, `tracker.mjs`) and its outputs join the merge commit. `rebake` is optional: an app with edited baked files keeps main's copy. |
+| `regen` | `apps/console-web/src/control/inventory.json`, `apps/*/src/assets/help/*.json`, `apps/*/src/axf/**`, `apps/*/axf.lock.json`, `framework/spec/fixtures/*.json` | main's copy is taken, then the generator runs once on the merged tree (control inventory, `help-coverage.mjs --sync`, `rebake.mjs apply apps/<app>`, `gen-fixtures.mts`) and its outputs join the merge commit. `rebake` is optional: an app with edited baked files keeps main's copy. |
 | `union-json` | `framework/assets/help/*.json`, `framework/catalog/{status,libraries}.json` | both sides' keys kept (3-way by key; main wins a scalar clash) |
 | `union-lines` | `framework/spec/PORTING.md` (THREADS, STATUS, decisions and logs were already unioned) | both sides' lines |
 | `main` | `framework/plan/*.json`, `changes/`, `sessions/` copies | main's copy |

@@ -37,8 +37,8 @@ framework/
                 axf-assets, axf-nav, axf-data, axf-network, axf-devtools,
                 axf-testing, lib-* (settings, logging real; admin,
                 accounts, profile, billing placeholders; browser)
-  cli/          axf.mjs (CLI), build-engine.mjs, tracker.mjs, engine-rpc.mjs
-  catalog/      catalog.json, status.json, libraries.json (feature tracker)
+  cli/          axf.mjs (CLI), build-engine.mjs, features.mjs, engine-rpc.mjs
+  catalog/      catalog.json, status.json, libraries.json (feature catalog)
   plan/         plan.json, build-queue.json (build order + completion)
   templates/    react-ts, next-ts, android-compose, web-fastapi-wall, android-module
   deploy/       axf-deploy.sh: shared VPS installer helpers (Coolify, axHub wall, auto-update) + test.sh
@@ -54,7 +54,6 @@ services/
 deploy/         install.sh (demo), install-console.sh, install-data.sh (axf-data) (both source framework/deploy/axf-deploy.sh), dryrun/ (before/after harness, console-down drill), axhub/ (downstream docs), panel/ (/panel UI)
 _claude/        Claude files (rules/, instructions/, memory/, shared/), synced with /projects/amberx-axf/_claude
 project.manifest.json   this repo's project manifest (apps/* have their own)
-tracker.json    generated from catalog + status
 .mcp.json       registers the axf MCP server (local stdio + console.amberxai.com)
 ```
 
@@ -66,8 +65,8 @@ Build engine (Node 22, no install needed):
 ```bash
 node framework/cli/axf.mjs validate --framework     # framework assets
 node framework/cli/axf.mjs validate apps/demo
-node framework/cli/tracker.mjs --check              # tracker.json in sync
-node framework/cli/tracker.mjs                      # regenerate it
+node framework/cli/features.mjs list                # the features table (read; get <id>, summary)
+node framework/cli/feature-board.mjs --check        # every catalog feature has a status (read only)
 node framework/cli/axf.mjs schemas                  # regenerate JSON Schemas
 node framework/cli/persist.mjs                      # where shared data is read from (/projects or repo); push | pull
 node framework/cli/project.mjs validate --all       # every project manifest (also: list, rules, init, schema)
@@ -129,7 +128,7 @@ Deploy: pushing to `main` runs `deploy.yml`, which builds `apps/demo` and force-
 - **Approve and Deny stay in the console (Nov 7 2026):** the tap goes through the approvals banner's relay (`POST /api/plugins/approvals-banner/decide`) with the browser's own hub session; the console token can't use it and deciding actions are `personOnly`, so no session can approve its own call. Report `_claude/builds/reports/approvals-in-place-r2.md`. <!-- axf-plugin:approvals-banner -->
 - **UI Review choices (Nov 7 2026):** a build ships at least 3 options (ui-choices@1, `framework/core/ui-choices.mjs`), each a predicted look and an asset in `plugins/<owner>/assets/<type>/`, picked or not; Brett picks in the item's Choices tab, several in priority order where the type holds several views. Nightly console deploy: `deploy/console-nightly.mjs` (Claude settings `nightly.*`). `console.refresh`: `axf console refresh [--hard]`. <!-- axf-plugin:ui-review -->
 - **Builds reach main once per landing (Nov 21 2026, replaces the Nov 3 push per write):** the store is the live copy; store writes (step, status, note, branch, PR) queue in an outbox and go to main as ONE status-only `[skip ci]` commit when a build lands, once a day, or on `builds-live.mjs flush` (`framework/cli/builds-live.mjs`, newer-wins merge per build and step), with their lines in THREADS.md's Live build log; code still goes through PRs. Sessions start with `builds-live.mjs sync` + `builds-reconcile.mjs --apply` (SessionStart hook) and never trust an export alone. `built` = all steps done, PR not merged; `complete` once merged. Details: `_claude/builds/README.md` → Live on main.
-- Feature status lives in `framework/catalog/status.json`. Build order and completion live in `framework/plan/build-queue.json`, which the MCP tools `build_next` and `build_step` drive. Update both, then run `tracker.mjs`, whenever something lands.
+- Feature status lives in `framework/catalog/status.json`. Build order and completion live in `framework/plan/build-queue.json`, which the MCP tools `build_next` and `build_step` drive. Update both whenever something lands; features are read with `node framework/cli/features.mjs list` (the tracker and tracker.json are gone).
 - **Build rules are the VPS's (Nov 15 2026, Brett: "Remove everything for all the builders from Claude so it don't happen twice and put them all in that plugin"):** what the VPS does for every build (home card, help stub, Shipped features manifest, API-parity scaffolding, tracker and THREADS rows, PR open + link, landing) and what a build session is told are one store, edited in Builds → VPS Configuration → Build rules (build-rules@1, `framework/spec/BUILD-RULES.md`). A session never does a VPS rule. <!-- axf-plugin:gate -->
 - **CI skip gate, main hold, re-pull (Nov 28 2026, Brett: "Main has to pass CI before anything else gets built or merged. After a CI skip, nothing new builds or lands until main is green again." "Once main is patched, every open build and branch re-pulls (merges) main before it continues building or lands."):** a build lands without CI only through the gate (`docs-only`, `last-step-only-failure`; Brett decides each skip, case by case); after a skip nothing builds or lands until main is green (`node framework/cli/main-hold.mjs status|tick`), a red main is fixed forward by a Fable session, and every open build merges the patched main first (`node framework/cli/main-repull.mjs check|apply <build>`). Specs `framework/spec/CI-SKIP.md`, `MAIN-HOLD.md`; flow `_claude/memory/docs/ci-skip-gate.md`. <!-- axf-plugin:gate -->
 - **One build ID, made on the VPS (Nov 30 2026, Brett: "ONE id, called the build ID."):** never invent a build ID or derive one from a title. Ask for it: `node framework/cli/build-id.mjs create "<title>"` (MCP `build_id_create`, `POST /api/build-id`) makes the plan in Plan Studio and its id on the VPS; the plan and its build share it. A build whose id has no Plan Studio record, a bad id, or a repeat of a built id is Rejected at intake (parked, phone alert, only Brett un-rejects). The watchdog keeps no allowed list: a session may run only for a build with an id that is not complete (every 20 minutes; the Autofixer is never touched). CI: `node framework/spec/check-build-id-makers.mjs`. Spec `framework/spec/BUILD-ID.md`; rule in `_claude/rules/RULES.md`.

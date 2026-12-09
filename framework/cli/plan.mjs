@@ -15,8 +15,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execFileSync } from 'node:child_process';
 import { activeProfile, dataPath } from './persist.mjs';
+import { writeLibrariesIndex } from './libraries.mjs';
 
 const FRAMEWORK_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PLAN_DIR = join(FRAMEWORK_DIR, 'plan');
@@ -83,6 +83,11 @@ function fromCatalog() {
   return out;
 }
 
+/** After a catalog status edit: the libraries index and the plan follow the status map (best effort). */
+function refreshDerived() {
+  try { writeLibrariesIndex(); buildPlan(); } catch { /* derived files are best effort */ }
+}
+
 /** Rebuild plan.json: seed epics + catalog features, keeping every console edit and user-added feature. */
 export function buildPlan() {
   const prev = readJson(PLAN, { features: [] });
@@ -115,7 +120,7 @@ export function buildPlan() {
 
 export function loadPlan() { return existsSync(PLAN) ? readJson(PLAN) : buildPlan(); }
 
-/** Insert or replace one feature (from the console); catalog status edits also update status.json + tracker.json. */
+/** Insert or replace one feature (from the console); catalog status edits also update status.json, the libraries index and the plan. */
 export function upsertFeature(feature, note) {
   if (!feature?.id || !feature?.title) throw new Error('feature needs id and title');
   const plan = loadPlan();
@@ -134,13 +139,13 @@ export function upsertFeature(feature, note) {
     const s = readJson(sf, {});
     s[f.id] = { ...(s[f.id] ?? {}), status: f.status };
     writeFileSync(sf, JSON.stringify(s, null, 2) + '\n');
-    try { execFileSync(process.execPath, [join(FRAMEWORK_DIR, 'cli/tracker.mjs')], { stdio: 'pipe' }); } catch { /* tracker is best effort */ }
+    refreshDerived();
   }
   return f;
 }
 
 /**
- * Set many statuses at once (the build queue's sync): one plan write, one status.json write, one tracker regeneration.
+ * Set many statuses at once (the build queue's sync): one plan write, one status.json write, one refresh of the libraries index and the plan.
  * changes: [{ id, status, note }]
  */
 export function setStatuses(changes) {
@@ -165,7 +170,7 @@ export function setStatuses(changes) {
     const s = readJson(sf, {});
     for (const [id, st] of Object.entries(catalog)) s[id] = { ...(s[id] ?? {}), status: st };
     writeFileSync(sf, JSON.stringify(s, null, 2) + '\n');
-    try { execFileSync(process.execPath, [join(FRAMEWORK_DIR, 'cli/tracker.mjs')], { stdio: 'pipe' }); } catch { /* tracker is best effort */ }
+    refreshDerived();
   }
   return done;
 }

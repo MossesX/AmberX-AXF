@@ -33,7 +33,7 @@ const UNION = [/^_claude\/THREADS\.md$/, /^_claude\/memory\/STATUS\.md$/, /^_cla
  * Generated and additive files (generated-files@1, framework/spec/generated-files.json: the one manifest this runner,
  * the merge queue and the vps.build_land resolver share). A clash in one of these never needs a person:
  *   regen        main's copy is taken, then the named generator runs on the merged tree (control inventory, help bake,
- *                framework re-bake + lock, fixtures, tracker) and its outputs are committed with the merge
+ *                framework re-bake + lock, fixtures) and its outputs are committed with the merge
  *   union-json   both sides' keys kept (3-way merge by key; main wins a scalar clash): help packs, catalog status
  *   union-lines  both sides' lines kept (git merge-file --union): PORTING.md
  *   main         main's copy is enough (plan exports, hub data copies)
@@ -77,7 +77,7 @@ export function regenFor(path) {
 
 /**
  * The generators a set of resolved files needs, each once, in manifest order: a regen file's own generator, and the
- * `then` generator of a file merged by union (catalog status → tracker, so tracker.json never lags a unioned status).
+ * `then` generator of a file merged by union (a generated file that must never lag the file it is built from).
  */
 export function regenPlan(paths) {
   const out = new Map();

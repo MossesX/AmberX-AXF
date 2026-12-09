@@ -107,7 +107,6 @@
   "framework/cli/stale-facts.mjs": 1,
   "framework/cli/token-registry.mjs": 3,
   "framework/cli/toolbar-inventory.mjs": 1,
-  "framework/cli/tracker.mjs": 1,
   "framework/cli/ui-port.mjs": 2,
   "framework/cli/ui-predict.mjs": 2,
   "framework/cli/watch-live.mjs": 1,
