@@ -10,11 +10,12 @@ import type { AxfWebLibrary } from '@console/axf/react/library';
 import { PluginLifecyclePanel } from '@console/pluginLifecycle';
 import { useRuntime, Button } from '@console/axf/react';
 import { appMenu } from './menu';
+import { contextMenu, registerContextMenu } from './contextMenu';
 import { BuildDialog, ItemDialog, LinkDialog, MoveDialog, PlanStudio2Page } from './ui';
 import { HistoryDialog, ORCH_MARKS, StateLooksPanel, openInOrchestrator, runOrchAction, sentOf } from './live';
 import * as live from './live-core.mjs';
 import type { OrchAction } from './live-core.mjs';
-import { CTX_TARGET, DIALOGS, FOLDER, setCollapsed, ID, KEYS, POLL_SECONDS, VIEW, deleteItem, download, duplicateItem, editItem, exportText, indentItem, nudgeItem, outdentItem, reload, fixPrsOf, requestFocus, select, selectedId, treeState, undoDelete } from './api';
+import { DIALOGS, FOLDER, setCollapsed, ID, KEYS, POLL_SECONDS, VIEW, deleteItem, download, duplicateItem, editItem, exportText, indentItem, nudgeItem, outdentItem, reload, fixPrsOf, requestFocus, select, selectedId, treeState, undoDelete } from './api';
 import * as tc from './tree-core.mjs';
 import * as lc from './layout-core.mjs';
 import { readDock, setLayout, showSection, writeDock } from './layout';
@@ -101,43 +102,10 @@ export const plugin: AxfWebLibrary = {
     rt.actions.register('plan-studio-2.collapse-all', () => { setCollapsed(null, true); rt.toast('Collapsed everything.', 'info', T); }, { label: 'Plan Studio 2.0: collapse all' });
     rt.actions.register('plan-studio-2.expand-all', () => { setCollapsed(null, false); rt.toast('Expanded everything.', 'info', T); }, { label: 'Plan Studio 2.0: expand all' });
     rt.actions.register('plan-studio-2.reload', () => void reload(), { label: 'Reload Plan Studio 2.0' });
+    // the rows' menu (contextMenu.ts): only what fits the plan or item that was right-clicked
+    registerContextMenu(rt);
   },
-  contextMenu: [
-    {
-      id: 'plan-studio-2.ctx.item', target: CTX_TARGET, order: 1, items: [
-        { id: 'plan-studio-2.new-inside', label: 'New inside…', icon: 'plus', action: 'plan-studio-2.new-inside' },
-        { id: 'plan-studio-2.rename', label: 'Rename / edit…', icon: 'edit', action: 'plan-studio-2.rename' },
-        { id: 'plan-studio-2.toggle-done', label: 'Done / not done', icon: 'check', action: 'plan-studio-2.toggle-done' },
-        { id: 'plan-studio-2.duplicate', label: 'Duplicate', icon: 'copy', action: 'plan-studio-2.duplicate' },
-        { id: 'plan-studio-2.sep1', separator: true },
-        { id: 'plan-studio-2.up', label: 'Move up', icon: 'chevron-up', action: 'plan-studio-2.up' },
-        { id: 'plan-studio-2.down', label: 'Move down', icon: 'chevron-down', action: 'plan-studio-2.down' },
-        { id: 'plan-studio-2.indent', label: 'Indent', icon: 'chevron-right', action: 'plan-studio-2.indent' },
-        { id: 'plan-studio-2.outdent', label: 'Outdent', icon: 'chevron-left', action: 'plan-studio-2.outdent' },
-        { id: 'plan-studio-2.move', label: 'Move to…', icon: 'move', action: 'plan-studio-2.move' },
-        { id: 'plan-studio-2.sep2', separator: true },
-        { id: 'plan-studio-2.link', label: 'Link to…', icon: 'external', action: 'plan-studio-2.link' },
-        { id: 'plan-studio-2.export', label: 'Export as Markdown', icon: 'download', action: 'plan-studio-2.export' },
-        { id: 'plan-studio-2.orch', label: 'Orchestrator', icon: 'layers', items: [
-          { id: 'plan-studio-2.build', label: 'Send to build orchestrator…', icon: 'rocket', action: 'plan-studio-2.build' },
-          { id: 'plan-studio-2.orch.queue', label: 'Queue', icon: 'list', action: 'plan-studio-2.orch:queue' },
-          { id: 'plan-studio-2.orch.hold', label: 'Hold', icon: 'pause', action: 'plan-studio-2.orch:hold' },
-          { id: 'plan-studio-2.orch.release', label: 'Release', icon: 'play', action: 'plan-studio-2.orch:release' },
-          { id: 'plan-studio-2.orch.retry', label: 'Retry', icon: 'refresh', action: 'plan-studio-2.orch:retry' },
-          { id: 'plan-studio-2.orch.rebuild', label: 'Rebuild', icon: 'hammer', action: 'plan-studio-2.orch:rebuild' },
-          { id: 'plan-studio-2.orch.run-ci', label: 'Run CI', icon: 'shield', action: 'plan-studio-2.orch:run-ci' },
-          { id: 'plan-studio-2.orch.land', label: 'Land', icon: 'check', action: 'plan-studio-2.orch:land' },
-          { id: 'plan-studio-2.orch.cancel', label: 'Cancel the build', icon: 'x', action: 'plan-studio-2.orch:cancel' },
-          { id: 'plan-studio-2.orch.sep', separator: true },
-          { id: 'plan-studio-2.orch.open', label: 'Open in orchestrator', icon: 'external', action: 'plan-studio-2.orch-open' },
-          { id: 'plan-studio-2.orch.history', label: 'Replaced planning steps…', icon: 'clock', action: 'plan-studio-2.history' },
-        ] },
-        { id: 'plan-studio-2.sep3', separator: true },
-        { id: 'plan-studio-2.delete', label: 'Delete (undo on the toolbar)', icon: 'trash', action: 'plan-studio-2.delete' },
-      ],
-    },
-    { id: 'plan-studio-2.ctx.default', target: 'default', order: 41, items: [{ id: 'plan-studio-2.ctx.open', label: 'Plan Studio 2.0', icon: 'branch', action: 'nav:plan-studio-2' }] },
-  ],
+  contextMenu,
   slots: { 'builds.toolbar': [{ id: 'plan-studio-2', order: 13, render: () => <OpenButton /> }] },
   dialogs: {
     [DIALOGS.item]: { title: 'Plan item', icon: 'edit', searchable: false, render: (props, close) => <ItemDialog props={props} close={close} /> },

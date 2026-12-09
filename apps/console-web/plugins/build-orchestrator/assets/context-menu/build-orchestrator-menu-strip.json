@@ -1,0 +1,616 @@
+{
+ "$axf": "asset@1",
+ "type": "context-menu",
+ "id": "build-orchestrator-menu-strip",
+ "name": "build-orchestrator-menu: Icon strip on top",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "The actions used most are icons in the strip on top (a build: Open, Queue, Hold, Release, Retry, Open the PR, Copy id; a step: Rebuild, Retry, the PR, Copy id; the table: Fill the slots, Merge together, Merge queue, Pipeline map, Settings). The list under it is only the submenus: Retry, Move to, Orchestrator, Emergency. Fastest with a mouse; each icon carries its name as a tooltip. Phone: the strip wraps, every icon a full-size tap target.",
+ "tags": [
+  "ui-choice",
+  "choice-set:build-orchestrator-menu",
+  "choice-option:strip"
+ ],
+ "data": {
+  "variant": "compact",
+  "showIcons": true,
+  "showShortcuts": false,
+  "targets": {
+   "default": [],
+   "axf-orchestrator-build": [
+    {
+     "id": "bo.open",
+     "label": "Open",
+     "icon": "layers",
+     "action": "build-orchestrator.open:{build}",
+     "place": "toolbar"
+    },
+    {
+     "id": "bo.queue",
+     "label": "Queue",
+     "icon": "list",
+     "action": "build-orchestrator.act:queue:{build}",
+     "when": "p2 pending|split",
+     "place": "toolbar"
+    },
+    {
+     "id": "bo.start",
+     "label": "Queue",
+     "icon": "list",
+     "action": "build-orchestrator.start:{build}",
+     "when": "!p2 pending",
+     "place": "toolbar"
+    },
+    {
+     "id": "bo.hold",
+     "label": "Hold",
+     "icon": "pause",
+     "action": "build-orchestrator.act:hold:{build}",
+     "when": "p2 waiting",
+     "place": "toolbar"
+    },
+    {
+     "id": "bo.hold-queue",
+     "label": "Hold",
+     "icon": "pause",
+     "action": "build-orchestrator.hold:{build}",
+     "when": "!p2 waiting",
+     "place": "toolbar"
+    },
+    {
+     "id": "bo.release",
+     "label": "Release",
+     "icon": "play",
+     "action": "build-orchestrator.act:release:{build}",
+     "when": "p2 waiting|started",
+     "place": "toolbar"
+    },
+    {
+     "id": "bo.release-queue",
+     "label": "Release",
+     "icon": "play",
+     "action": "build-orchestrator.release:{build}",
+     "when": "!p2 waiting",
+     "place": "toolbar"
+    },
+    {
+     "id": "bo.retry",
+     "label": "Retry",
+     "icon": "refresh",
+     "action": "build-orchestrator.retry:{build}",
+     "when": "failed",
+     "place": "toolbar"
+    },
+    {
+     "id": "bo.open-pr",
+     "label": "Open the PR",
+     "icon": "external",
+     "action": "build-orchestrator.open-pr:{build}",
+     "when": "pr",
+     "place": "toolbar"
+    },
+    {
+     "id": "bo.copy-id",
+     "label": "Copy build id",
+     "icon": "code",
+     "action": "build-orchestrator.copy-id:{build}",
+     "place": "toolbar"
+    },
+    {
+     "id": "bo.retry-how",
+     "label": "Retry",
+     "icon": "refresh",
+     "when": "failed",
+     "items": [
+      {
+       "id": "bo.retry-fresh",
+       "label": "Retry in a fresh session",
+       "icon": "play",
+       "action": "build-orchestrator.retry:{build}%7Cfresh-session",
+       "when": "failed"
+      },
+      {
+       "id": "bo.retry-fix",
+       "label": "Retry with a targeted fix",
+       "icon": "hammer",
+       "action": "build-orchestrator.retry:{build}%7Cfix%3Atargeted",
+       "when": "failed"
+      },
+      {
+       "id": "bo.retry-model",
+       "label": "Retry on another model",
+       "icon": "refresh",
+       "action": "build-orchestrator.retry:{build}%7Cswitch-model",
+       "when": "failed"
+      },
+      {
+       "id": "bo.retry-account",
+       "label": "Retry on another account",
+       "icon": "refresh",
+       "action": "build-orchestrator.retry:{build}%7Cswitch-account",
+       "when": "failed"
+      }
+     ]
+    },
+    {
+     "id": "bo.move",
+     "label": "Move to",
+     "icon": "move",
+     "items": [
+      {
+       "id": "bo.to-pending",
+       "label": "Pending",
+       "icon": "arrow-left",
+       "action": "build-orchestrator.unqueue:{build}",
+       "when": "ready"
+      },
+      {
+       "id": "bo.to-queue",
+       "label": "Queue",
+       "icon": "list",
+       "action": "build-orchestrator.act:queue:{build}",
+       "when": "p2 pending|split"
+      },
+      {
+       "id": "bo.to-archive",
+       "label": "Archive",
+       "icon": "package",
+       "action": "build-orchestrator.archive:{build}",
+       "when": "known"
+      },
+      {
+       "id": "bo.to-deleted",
+       "label": "Deleted (kept)",
+       "icon": "trash",
+       "action": "build-orchestrator.delete:{build}",
+       "when": "known"
+      },
+      {
+       "id": "bo.unarchive",
+       "label": "Back from the Archive",
+       "icon": "undo",
+       "action": "build-orchestrator.unarchive:{build}",
+       "when": "unknown"
+      },
+      {
+       "id": "bo.restore",
+       "label": "Back from Deleted",
+       "icon": "undo",
+       "action": "build-orchestrator.restore:{build}",
+       "when": "unknown"
+      },
+      {
+       "id": "bo.move.sep",
+       "separator": true
+      },
+      {
+       "id": "bo.groups",
+       "label": "A group…",
+       "icon": "layers",
+       "action": "build-orchestrator.groups"
+      }
+     ]
+    },
+    {
+     "id": "bo.orch",
+     "label": "Orchestrator",
+     "icon": "layers",
+     "items": [
+      {
+       "id": "bo.stop",
+       "label": "Stop…",
+       "icon": "lock",
+       "action": "build-orchestrator.act:stop:{build}",
+       "when": "p2 started"
+      },
+      {
+       "id": "bo.rebuild",
+       "label": "Rebuild",
+       "icon": "hammer",
+       "action": "build-orchestrator.act:rebuild:{build}",
+       "when": "p2 failed"
+      },
+      {
+       "id": "bo.run-ci",
+       "label": "Run CI",
+       "icon": "shield",
+       "action": "build-orchestrator.act:run-ci:{build}",
+       "when": "p2 failed|merge"
+      },
+      {
+       "id": "bo.land",
+       "label": "Land now",
+       "icon": "check",
+       "action": "build-orchestrator.act:land:{build}",
+       "when": "p2 build-complete|merge"
+      },
+      {
+       "id": "bo.merge-together",
+       "label": "Merge the waiting builds together",
+       "icon": "branch",
+       "action": "build-orchestrator.merge-together",
+       "when": "merge"
+      },
+      {
+       "id": "bo.clash-run-all",
+       "label": "Clash: run every step",
+       "icon": "play",
+       "action": "build-orchestrator.clash:run-all:{build}",
+       "when": "clash"
+      },
+      {
+       "id": "bo.clash-defer",
+       "label": "Clash: wait for the other build",
+       "icon": "pause",
+       "action": "build-orchestrator.clash:defer:{build}",
+       "when": "clash"
+      },
+      {
+       "id": "bo.slots",
+       "label": "What runs in the slots",
+       "icon": "layers",
+       "action": "build-orchestrator.pipeline-fill-status:{build}",
+       "when": "started"
+      },
+      {
+       "id": "bo.orch.sep",
+       "separator": true
+      },
+      {
+       "id": "bo.attempts",
+       "label": "Attempts",
+       "icon": "clock",
+       "action": "build-orchestrator.attempts:{build}",
+       "when": "known"
+      },
+      {
+       "id": "bo.fix-prs",
+       "label": "Fix PRs",
+       "icon": "branch",
+       "action": "build-orchestrator.fix-prs:{build}",
+       "when": "fix"
+      },
+      {
+       "id": "bo.detail",
+       "label": "Pipeline detail",
+       "icon": "layout",
+       "action": "pipeline.detail:{build}"
+      },
+      {
+       "id": "bo.orch.sep2",
+       "separator": true
+      },
+      {
+       "id": "bo.cancel",
+       "label": "Cancel the build…",
+       "icon": "x",
+       "action": "build-orchestrator.act:cancel:{build}",
+       "when": "p2 open"
+      }
+     ]
+    },
+    {
+     "id": "bo.emergency",
+     "label": "Emergency",
+     "icon": "zap",
+     "items": [
+      {
+       "id": "bo.emergency-send",
+       "label": "Send to emergency…",
+       "icon": "zap",
+       "action": "build-orchestrator.emergency:send:{build}",
+       "when": "can-emergency"
+      },
+      {
+       "id": "bo.emergency-clear",
+       "label": "Back to an ordinary build",
+       "icon": "undo",
+       "action": "build-orchestrator.emergency:clear:{build}",
+       "when": "emergency"
+      },
+      {
+       "id": "bo.emergency.sep",
+       "separator": true
+      },
+      {
+       "id": "bo.skip-ci",
+       "label": "Skip CI for this head…",
+       "icon": "shield",
+       "action": "gate.ci-skip:{build}",
+       "when": "p2 pr open"
+      }
+     ]
+    }
+   ],
+   "axf-orchestrator-step": [
+    {
+     "id": "bo.step.rebuild",
+     "label": "Rebuild this step",
+     "icon": "hammer",
+     "action": "build-orchestrator.act:rebuild:{build}:{step}",
+     "when": "p2 step-failed",
+     "place": "toolbar"
+    },
+    {
+     "id": "bo.step.retry",
+     "label": "Retry this step",
+     "icon": "refresh",
+     "action": "build-orchestrator.act:retry:{build}:{step}",
+     "when": "p2 step-failed",
+     "place": "toolbar"
+    },
+    {
+     "id": "bo.step.done",
+     "label": "Mark done",
+     "icon": "check",
+     "action": "build-orchestrator.step-done:{build}:{step}:1",
+     "when": "!p2 !step-done",
+     "place": "toolbar"
+    },
+    {
+     "id": "bo.step.undone",
+     "label": "Mark not done",
+     "icon": "undo",
+     "action": "build-orchestrator.step-done:{build}:{step}:0",
+     "when": "!p2 step-done",
+     "place": "toolbar"
+    },
+    {
+     "id": "bo.step.open-pr",
+     "label": "Open the step’s PR",
+     "icon": "external",
+     "action": "build-orchestrator.open-pr:{build}:{step}",
+     "when": "step-pr",
+     "place": "toolbar"
+    },
+    {
+     "id": "bo.step.copy-id",
+     "label": "Copy step id",
+     "icon": "code",
+     "action": "build-orchestrator.copy-id:{build}:{step}",
+     "place": "toolbar"
+    },
+    {
+     "id": "bo.step.model",
+     "label": "Model",
+     "icon": "zap",
+     "when": "step-waiting",
+     "items": [
+      {
+       "id": "bo.step.model-fable",
+       "label": "Fable",
+       "icon": "zap",
+       "action": "build-orchestrator.step-model:{build}:{step}:Fable",
+       "when": "!step-fable"
+      },
+      {
+       "id": "bo.step.model-opus",
+       "label": "Opus",
+       "icon": "layers",
+       "action": "build-orchestrator.step-model:{build}:{step}:Opus",
+       "when": "!step-opus"
+      }
+     ]
+    },
+    {
+     "id": "bo.step.deps",
+     "label": "Waits for",
+     "icon": "branch",
+     "when": "step-waiting",
+     "items": [
+      {
+       "id": "bo.step.deps-sequential",
+       "label": "After the step before it",
+       "icon": "chevron-down",
+       "action": "build-orchestrator.pipeline-step-deps:{build}%2F{step}%2Fsequential"
+      },
+      {
+       "id": "bo.step.deps-none",
+       "label": "Nothing: it can start now",
+       "icon": "play",
+       "action": "build-orchestrator.pipeline-step-deps:{build}%2F{step}%2Fnone"
+      }
+     ]
+    },
+    {
+     "id": "bo.step.orch",
+     "label": "Orchestrator",
+     "icon": "layers",
+     "items": [
+      {
+       "id": "bo.step.open",
+       "label": "Open the build",
+       "icon": "layers",
+       "action": "build-orchestrator.open:{build}"
+      },
+      {
+       "id": "bo.step.attempts",
+       "label": "Attempts of the build",
+       "icon": "clock",
+       "action": "build-orchestrator.attempts:{build}"
+      },
+      {
+       "id": "bo.step.detail",
+       "label": "Pipeline detail",
+       "icon": "layout",
+       "action": "pipeline.detail:{build}"
+      },
+      {
+       "id": "bo.step.slots",
+       "label": "What runs in the slots",
+       "icon": "layers",
+       "action": "build-orchestrator.pipeline-fill-status:{build}",
+       "when": "step-running"
+      }
+     ]
+    }
+   ],
+   "axf-orchestrator-queue": [
+    {
+     "id": "bo.queue.fill",
+     "label": "Fill the slots now",
+     "icon": "play",
+     "action": "build-orchestrator.pipeline-fill-run",
+     "place": "toolbar"
+    },
+    {
+     "id": "bo.queue.merge-together",
+     "label": "Merge the waiting builds together",
+     "icon": "branch",
+     "action": "build-orchestrator.merge-together",
+     "when": "can-merge-together",
+     "place": "toolbar"
+    },
+    {
+     "id": "bo.queue.merge-queue",
+     "label": "Merge queue",
+     "icon": "branch",
+     "action": "build-orchestrator.merge-queue",
+     "when": "!merge-queue",
+     "place": "toolbar"
+    },
+    {
+     "id": "bo.queue.table",
+     "label": "All builds",
+     "icon": "layers",
+     "action": "build-orchestrator.open",
+     "when": "merge-queue",
+     "place": "toolbar"
+    },
+    {
+     "id": "bo.queue.pipeline",
+     "label": "Pipeline map",
+     "icon": "layout",
+     "action": "nav:pipeline",
+     "place": "toolbar"
+    },
+    {
+     "id": "bo.queue.settings",
+     "label": "Orchestrator settings",
+     "icon": "settings",
+     "action": "build-orchestrator.settings",
+     "place": "toolbar"
+    },
+    {
+     "id": "bo.queue.show",
+     "label": "Show",
+     "icon": "list",
+     "when": "!merge-queue",
+     "items": [
+      {
+       "id": "bo.queue.show-pending",
+       "label": "Pending",
+       "icon": "clock",
+       "action": "build-orchestrator.open:pending"
+      },
+      {
+       "id": "bo.queue.show-ready",
+       "label": "Queue",
+       "icon": "list",
+       "action": "build-orchestrator.open:ready"
+      },
+      {
+       "id": "bo.queue.show-building",
+       "label": "Building",
+       "icon": "hammer",
+       "action": "build-orchestrator.open:building"
+      },
+      {
+       "id": "bo.queue.show-running-ci",
+       "label": "Running CI",
+       "icon": "shield",
+       "action": "build-orchestrator.open:running-ci"
+      },
+      {
+       "id": "bo.queue.show-failed",
+       "label": "Failed",
+       "icon": "x",
+       "action": "build-orchestrator.open:failed"
+      },
+      {
+       "id": "bo.queue.show-landed",
+       "label": "Landed",
+       "icon": "check",
+       "action": "build-orchestrator.open:landed"
+      }
+     ]
+    },
+    {
+     "id": "bo.queue.orch",
+     "label": "Orchestrator",
+     "icon": "layers",
+     "items": [
+      {
+       "id": "bo.queue.slots",
+       "label": "What runs in the slots",
+       "icon": "layers",
+       "action": "build-orchestrator.pipeline-fill-status"
+      },
+      {
+       "id": "bo.queue.requeue",
+       "label": "Find builds parked after a finished phase",
+       "icon": "refresh",
+       "action": "build-orchestrator.requeue-stuck"
+      },
+      {
+       "id": "bo.queue.requeue-apply",
+       "label": "Requeue the parked builds",
+       "icon": "list",
+       "action": "build-orchestrator.requeue-stuck:apply"
+      },
+      {
+       "id": "bo.queue.watchdogs-run",
+       "label": "Run the watchdogs now",
+       "icon": "shield",
+       "action": "watchdogs.run"
+      },
+      {
+       "id": "bo.queue.fill-settings",
+       "label": "Fill every slot settings",
+       "icon": "settings",
+       "action": "build-orchestrator.settings:fill"
+      }
+     ]
+    },
+    {
+     "id": "bo.queue.emergency",
+     "label": "Emergency",
+     "icon": "zap",
+     "items": [
+      {
+       "id": "bo.queue.emergency-list",
+       "label": "Emergency builds",
+       "icon": "zap",
+       "action": "build-orchestrator.emergency:list"
+      }
+     ]
+    },
+    {
+     "id": "bo.queue.go",
+     "label": "Go to",
+     "icon": "external",
+     "items": [
+      {
+       "id": "bo.queue.watchdog",
+       "label": "VPS watchdog",
+       "icon": "shield",
+       "action": "nav:expected-state"
+      },
+      {
+       "id": "bo.queue.store",
+       "label": "Build store profiles",
+       "icon": "package",
+       "action": "build-orchestrator.store-profiles"
+      },
+      {
+       "id": "bo.queue.groups",
+       "label": "Groups board",
+       "icon": "layers",
+       "action": "build-orchestrator.groups"
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

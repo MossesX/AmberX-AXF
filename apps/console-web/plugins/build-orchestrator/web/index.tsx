@@ -2,6 +2,7 @@ import type { AxfWebLibrary } from '@console/axf/react/library';
 import type { SettingSpec } from '@console/axf/core';
 import { PluginLifecyclePanel } from '@console/pluginLifecycle';
 import { appMenu } from './menu';
+import { contextMenu, registerContextMenu } from './contextMenu';
 import { flashWhenReady, setPriorityHost, type PriorityHost } from '@console/axf/react';
 import { pluginApi } from '@console/plugins';
 import * as consoleApi from '@console/api';
@@ -338,7 +339,7 @@ export const plugin: AxfWebLibrary = {
       }));
     });
     rt.contextExtras.set('*:build-orchestrator', (target, payload) => {
-      if (!payload || !['axf-build-item', 'axf-plan-feature', 'axf-orchestrator-build'].includes(target ?? '')) return [];
+      if (!payload || !['axf-build-item', 'axf-plan-feature'].includes(target ?? '')) return [];
       const id = String(payload).replace(/^pending:/, '');
       const out = [{ id: 'build-orchestrator.open', label: 'Open in Build orchestrator', icon: 'layers', action: `build-orchestrator.open:${encodeURIComponent(id)}` }];
       const b = rows.find((x) => x.id === id);
@@ -346,6 +347,8 @@ export const plugin: AxfWebLibrary = {
       for (const a of ['hold', 'archive', 'delete'] as BuildAction[]) out.push({ id: `build-orchestrator.${a}`, label: ACTION_LABEL[a], icon: ACTION_ICON[a], action: `build-orchestrator.${a}:${encodeURIComponent(id)}` });
       return out;
     });
+    // the menus of a build, a step and the table itself (contextMenu.ts): they read the rows loaded here
+    registerContextMenu(rt, { api: pipeApi, rows: () => { if (Date.now() - loadedAt > 30_000) void loadRows().catch(() => undefined); return rows; }, reload: () => void loadRows(true).catch(() => undefined) });
   },
   views: {
     'build-orchestrator': { title: 'Build orchestrator', icon: 'layers', keywords: ['orchestrator', 'builds', 'build manager', 'status', 'pending', 'splitting', 'pulling main', 'assigning models', 'ready', 'sending', 'building', 'build complete', 'merging', 'running ci', 'landed', 'failed', 'fix merge failed', 'smoke test', 'reverted', 'attempt', 'timer', 'account', 'slot', 'fable', 'opus', 'steps'], render: () => <OrchestratorPage /> },
@@ -361,8 +364,7 @@ export const plugin: AxfWebLibrary = {
     // the Builds page (its own plugin) shows other plugins' panels in `builds.top`: the build store panel, closed until
     // its deep link view:builds/tab:store-profiles is opened
     'builds.top': [{ id: 'build-orchestrator.store-profiles', order: 5, render: () => <StoreProfilesSlot /> }] },
-  contextMenu: [{ id: 'build-orchestrator.pending', target: 'axf-pending-item', items: [{ id: 'build-orchestrator.open', label: 'Open in Build orchestrator', icon: 'layers', action: 'build-orchestrator.open' }] },
-    { id: 'build-orchestrator.default', target: 'default', order: 91, items: [{ id: 'build-orchestrator', label: 'Build orchestrator', icon: 'layers', action: 'nav:build-orchestrator' }] }],
+  contextMenu,
   settingsTabs: [{ id: 'build-orchestrator', label: 'Build orchestrator', icon: 'layers', order: 90, parent: 'plugins' }],
   // The lander's settings live on the lander card of the Pipeline screen (Services view). These rows make them findable
   // from the Settings search ('lander', 'size cap'): each one opens that card. The values themselves have one true

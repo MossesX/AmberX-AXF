@@ -1,0 +1,607 @@
+{
+ "$axf": "asset@1",
+ "type": "context-menu",
+ "id": "plan-studio-2-menu-strip",
+ "name": "plan-studio-2-menu: Icon strip on top",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "The actions used most are icons in the strip on top (New inside, Rename / edit, Mark done, Duplicate, Up, Down, Send to build, Delete); the list under it is only the submenus: Status or Model, Move to, Orchestrator, Emergency, More. Fastest with a mouse; each icon carries its name as a tooltip. Phone: the strip wraps, every icon a full-size tap target.",
+ "tags": [
+  "ui-choice",
+  "choice-set:plan-studio-2-menu",
+  "choice-option:strip"
+ ],
+ "data": {
+  "variant": "compact",
+  "showIcons": true,
+  "showShortcuts": false,
+  "targets": {
+   "default": [],
+   "axp-plan-studio-2-plan": [
+    {
+     "id": "ps.new-inside",
+     "label": "New inside…",
+     "icon": "plus",
+     "action": "plan-studio-2.new-inside",
+     "when": "!locked !orch",
+     "place": "toolbar"
+    },
+    {
+     "id": "ps.rename",
+     "label": "Rename / edit…",
+     "icon": "edit",
+     "action": "plan-studio-2.rename",
+     "when": "!locked !orch",
+     "place": "toolbar"
+    },
+    {
+     "id": "ps.duplicate",
+     "label": "Duplicate",
+     "icon": "copy",
+     "action": "plan-studio-2.duplicate",
+     "when": "!orch",
+     "place": "toolbar"
+    },
+    {
+     "id": "ps.up",
+     "label": "Up",
+     "icon": "chevron-up",
+     "action": "plan-studio-2.up",
+     "when": "!first !locked !orch",
+     "place": "toolbar"
+    },
+    {
+     "id": "ps.down",
+     "label": "Down",
+     "icon": "chevron-down",
+     "action": "plan-studio-2.down",
+     "when": "!last !locked !orch",
+     "place": "toolbar"
+    },
+    {
+     "id": "ps.send",
+     "label": "Send to build orchestrator…",
+     "icon": "rocket",
+     "action": "plan-studio-2.build",
+     "when": "!sent !orch",
+     "place": "toolbar"
+    },
+    {
+     "id": "ps.orch.open",
+     "label": "Open in orchestrator",
+     "icon": "external",
+     "action": "plan-studio-2.orch-open",
+     "when": "sent",
+     "place": "toolbar"
+    },
+    {
+     "id": "ps.delete",
+     "label": "Delete (undo on the toolbar)",
+     "icon": "trash",
+     "action": "plan-studio-2.delete",
+     "when": "!locked !orch",
+     "place": "toolbar"
+    },
+    {
+     "id": "ps.status",
+     "label": "Status",
+     "icon": "check",
+     "when": "!sent",
+     "items": [
+      {
+       "id": "ps.status.idea",
+       "label": "Idea",
+       "icon": "check",
+       "action": "plan-studio-2.set-status:idea",
+       "when": "!status-idea"
+      },
+      {
+       "id": "ps.status.draft",
+       "label": "Draft",
+       "icon": "check",
+       "action": "plan-studio-2.set-status:draft",
+       "when": "!status-draft"
+      },
+      {
+       "id": "ps.status.active",
+       "label": "Active",
+       "icon": "check",
+       "action": "plan-studio-2.set-status:active",
+       "when": "!status-active"
+      },
+      {
+       "id": "ps.status.parked",
+       "label": "Parked",
+       "icon": "check",
+       "action": "plan-studio-2.set-status:parked",
+       "when": "!status-parked"
+      },
+      {
+       "id": "ps.status.done",
+       "label": "Done",
+       "icon": "check",
+       "action": "plan-studio-2.set-status:done",
+       "when": "!status-done"
+      }
+     ]
+    },
+    {
+     "id": "ps.move",
+     "label": "Move to",
+     "icon": "move",
+     "when": "!locked !orch",
+     "items": [
+      {
+       "id": "ps.indent",
+       "label": "Into the item above",
+       "icon": "chevron-right",
+       "action": "plan-studio-2.indent",
+       "when": "!first !locked !orch"
+      },
+      {
+       "id": "ps.outdent",
+       "label": "Out one level",
+       "icon": "chevron-left",
+       "action": "plan-studio-2.outdent",
+       "when": "child !locked !orch"
+      },
+      {
+       "id": "ps.move.sep",
+       "separator": true
+      },
+      {
+       "id": "ps.top",
+       "label": "Top level",
+       "icon": "arrow-left",
+       "action": "plan-studio-2.move-top",
+       "when": "child !locked !orch"
+      },
+      {
+       "id": "ps.move-to",
+       "label": "Another item…",
+       "icon": "move",
+       "action": "plan-studio-2.move",
+       "when": "!locked !orch"
+      }
+     ]
+    },
+    {
+     "id": "ps.orch",
+     "label": "Orchestrator",
+     "icon": "layers",
+     "items": [
+      {
+       "id": "ps.orch.queue",
+       "label": "Queue",
+       "icon": "list",
+       "action": "plan-studio-2.orch:queue",
+       "when": "live-sent|live-waiting"
+      },
+      {
+       "id": "ps.orch.hold",
+       "label": "Hold",
+       "icon": "pause",
+       "action": "plan-studio-2.orch:hold",
+       "when": "sent !held !live-landed"
+      },
+      {
+       "id": "ps.orch.release",
+       "label": "Release",
+       "icon": "play",
+       "action": "plan-studio-2.orch:release",
+       "when": "held"
+      },
+      {
+       "id": "ps.orch.retry",
+       "label": "Retry",
+       "icon": "refresh",
+       "action": "plan-studio-2.orch:retry",
+       "when": "live-failed"
+      },
+      {
+       "id": "ps.orch.rebuild",
+       "label": "Rebuild",
+       "icon": "hammer",
+       "action": "plan-studio-2.orch:rebuild",
+       "when": "live-failed"
+      },
+      {
+       "id": "ps.orch.run-ci",
+       "label": "Run CI",
+       "icon": "shield",
+       "action": "plan-studio-2.orch:run-ci",
+       "when": "live-failed|live-ci|live-merging"
+      },
+      {
+       "id": "ps.orch.land",
+       "label": "Land now",
+       "icon": "check",
+       "action": "plan-studio-2.orch:land",
+       "when": "live-building|live-merging|live-ci|live-waiting"
+      },
+      {
+       "id": "ps.orch.sep",
+       "separator": true
+      },
+      {
+       "id": "ps.orch.open",
+       "label": "Open in orchestrator",
+       "icon": "external",
+       "action": "plan-studio-2.orch-open",
+       "when": "sent"
+      },
+      {
+       "id": "ps.orch.fix-prs",
+       "label": "Fix PRs",
+       "icon": "branch",
+       "action": "plan-studio-2.fix-prs",
+       "when": "sent"
+      },
+      {
+       "id": "ps.orch.history",
+       "label": "Replaced planning steps…",
+       "icon": "clock",
+       "action": "plan-studio-2.history",
+       "when": "sent !orch"
+      },
+      {
+       "id": "ps.orch.sep2",
+       "separator": true
+      },
+      {
+       "id": "ps.orch.cancel",
+       "label": "Cancel the build…",
+       "icon": "x",
+       "action": "plan-studio-2.orch:cancel",
+       "when": "sent !live-landed"
+      }
+     ]
+    },
+    {
+     "id": "ps.emergency",
+     "label": "Emergency",
+     "icon": "zap",
+     "when": "!live-landed",
+     "items": [
+      {
+       "id": "ps.emergency.send",
+       "label": "Send as an emergency build…",
+       "icon": "zap",
+       "action": "plan-studio-2.emergency",
+       "when": "!sent !orch"
+      },
+      {
+       "id": "ps.emergency.build",
+       "label": "Send its build to emergency…",
+       "icon": "zap",
+       "action": "build-orchestrator.emergency:send:{build}",
+       "when": "sent !emergency !live-landed"
+      },
+      {
+       "id": "ps.emergency.clear",
+       "label": "Back to an ordinary build",
+       "icon": "undo",
+       "action": "build-orchestrator.emergency:clear:{build}",
+       "when": "sent emergency"
+      },
+      {
+       "id": "ps.emergency.sep",
+       "separator": true
+      },
+      {
+       "id": "ps.emergency.skip-ci",
+       "label": "Skip CI for this head…",
+       "icon": "shield",
+       "action": "gate.ci-skip:{build}",
+       "when": "live-ci|live-merging|live-failed"
+      }
+     ]
+    },
+    {
+     "id": "ps.more",
+     "label": "More",
+     "icon": "chevron-right",
+     "items": [
+      {
+       "id": "ps.link",
+       "label": "Link to…",
+       "icon": "external",
+       "action": "plan-studio-2.link",
+       "when": "!orch"
+      },
+      {
+       "id": "ps.export",
+       "label": "Export as Markdown",
+       "icon": "download",
+       "action": "plan-studio-2.export",
+       "when": "!orch"
+      },
+      {
+       "id": "ps.collapse",
+       "label": "Collapse",
+       "icon": "chevron-up",
+       "action": "plan-studio-2.collapse-item:1",
+       "when": "parent !collapsed"
+      },
+      {
+       "id": "ps.expand",
+       "label": "Expand",
+       "icon": "chevron-down",
+       "action": "plan-studio-2.collapse-item:0",
+       "when": "parent collapsed"
+      }
+     ]
+    }
+   ],
+   "axp-plan-studio-2-item": [
+    {
+     "id": "ps.new-inside",
+     "label": "New inside…",
+     "icon": "plus",
+     "action": "plan-studio-2.new-inside",
+     "when": "!locked !orch",
+     "place": "toolbar"
+    },
+    {
+     "id": "ps.rename",
+     "label": "Rename / edit…",
+     "icon": "edit",
+     "action": "plan-studio-2.rename",
+     "when": "!locked !orch",
+     "place": "toolbar"
+    },
+    {
+     "id": "ps.done",
+     "label": "Mark done",
+     "icon": "check",
+     "action": "plan-studio-2.toggle-done",
+     "when": "checkable !done !locked !orch",
+     "place": "toolbar"
+    },
+    {
+     "id": "ps.undone",
+     "label": "Mark not done",
+     "icon": "undo",
+     "action": "plan-studio-2.toggle-done",
+     "when": "checkable done !locked !orch",
+     "place": "toolbar"
+    },
+    {
+     "id": "ps.duplicate",
+     "label": "Duplicate",
+     "icon": "copy",
+     "action": "plan-studio-2.duplicate",
+     "when": "!orch",
+     "place": "toolbar"
+    },
+    {
+     "id": "ps.up",
+     "label": "Up",
+     "icon": "chevron-up",
+     "action": "plan-studio-2.up",
+     "when": "!first !locked !orch",
+     "place": "toolbar"
+    },
+    {
+     "id": "ps.down",
+     "label": "Down",
+     "icon": "chevron-down",
+     "action": "plan-studio-2.down",
+     "when": "!last !locked !orch",
+     "place": "toolbar"
+    },
+    {
+     "id": "ps.delete",
+     "label": "Delete (undo on the toolbar)",
+     "icon": "trash",
+     "action": "plan-studio-2.delete",
+     "when": "!locked !orch",
+     "place": "toolbar"
+    },
+    {
+     "id": "ps.model",
+     "label": "Model",
+     "icon": "zap",
+     "when": "!locked !orch",
+     "items": [
+      {
+       "id": "ps.model.any",
+       "label": "Any",
+       "icon": "zap",
+       "action": "plan-studio-2.set-model:",
+       "when": "!model-any"
+      },
+      {
+       "id": "ps.model.Fable",
+       "label": "Fable",
+       "icon": "zap",
+       "action": "plan-studio-2.set-model:Fable",
+       "when": "!model-Fable"
+      },
+      {
+       "id": "ps.model.Opus",
+       "label": "Opus",
+       "icon": "zap",
+       "action": "plan-studio-2.set-model:Opus",
+       "when": "!model-Opus"
+      }
+     ]
+    },
+    {
+     "id": "ps.move",
+     "label": "Move to",
+     "icon": "move",
+     "when": "!locked !orch",
+     "items": [
+      {
+       "id": "ps.indent",
+       "label": "Into the item above",
+       "icon": "chevron-right",
+       "action": "plan-studio-2.indent",
+       "when": "!first !locked !orch"
+      },
+      {
+       "id": "ps.outdent",
+       "label": "Out one level",
+       "icon": "chevron-left",
+       "action": "plan-studio-2.outdent",
+       "when": "child !locked !orch"
+      },
+      {
+       "id": "ps.move.sep",
+       "separator": true
+      },
+      {
+       "id": "ps.top",
+       "label": "Top level",
+       "icon": "arrow-left",
+       "action": "plan-studio-2.move-top",
+       "when": "child !locked !orch"
+      },
+      {
+       "id": "ps.move-to",
+       "label": "Another item…",
+       "icon": "move",
+       "action": "plan-studio-2.move",
+       "when": "!locked !orch"
+      }
+     ]
+    },
+    {
+     "id": "ps.orch",
+     "label": "Orchestrator",
+     "icon": "layers",
+     "items": [
+      {
+       "id": "ps.send",
+       "label": "Send to build orchestrator…",
+       "icon": "rocket",
+       "action": "plan-studio-2.build",
+       "when": "!sent !orch"
+      },
+      {
+       "id": "ps.orch.queue",
+       "label": "Queue",
+       "icon": "list",
+       "action": "plan-studio-2.orch:queue",
+       "when": "live-sent|live-waiting"
+      },
+      {
+       "id": "ps.orch.hold",
+       "label": "Hold",
+       "icon": "pause",
+       "action": "plan-studio-2.orch:hold",
+       "when": "sent !held !live-landed"
+      },
+      {
+       "id": "ps.orch.release",
+       "label": "Release",
+       "icon": "play",
+       "action": "plan-studio-2.orch:release",
+       "when": "held"
+      },
+      {
+       "id": "ps.orch.retry",
+       "label": "Retry",
+       "icon": "refresh",
+       "action": "plan-studio-2.orch:retry",
+       "when": "live-failed"
+      },
+      {
+       "id": "ps.orch.rebuild",
+       "label": "Rebuild",
+       "icon": "hammer",
+       "action": "plan-studio-2.orch:rebuild",
+       "when": "live-failed"
+      },
+      {
+       "id": "ps.orch.run-ci",
+       "label": "Run CI",
+       "icon": "shield",
+       "action": "plan-studio-2.orch:run-ci",
+       "when": "live-failed|live-ci|live-merging"
+      },
+      {
+       "id": "ps.orch.land",
+       "label": "Land now",
+       "icon": "check",
+       "action": "plan-studio-2.orch:land",
+       "when": "live-building|live-merging|live-ci|live-waiting"
+      },
+      {
+       "id": "ps.orch.sep",
+       "separator": true
+      },
+      {
+       "id": "ps.orch.open",
+       "label": "Open in orchestrator",
+       "icon": "external",
+       "action": "plan-studio-2.orch-open",
+       "when": "sent"
+      },
+      {
+       "id": "ps.orch.fix-prs",
+       "label": "Fix PRs",
+       "icon": "branch",
+       "action": "plan-studio-2.fix-prs",
+       "when": "sent"
+      },
+      {
+       "id": "ps.orch.history",
+       "label": "Replaced planning steps…",
+       "icon": "clock",
+       "action": "plan-studio-2.history",
+       "when": "sent !orch"
+      },
+      {
+       "id": "ps.orch.sep2",
+       "separator": true
+      },
+      {
+       "id": "ps.orch.cancel",
+       "label": "Cancel the build…",
+       "icon": "x",
+       "action": "plan-studio-2.orch:cancel",
+       "when": "sent !live-landed"
+      }
+     ]
+    },
+    {
+     "id": "ps.more",
+     "label": "More",
+     "icon": "chevron-right",
+     "items": [
+      {
+       "id": "ps.link",
+       "label": "Link to…",
+       "icon": "external",
+       "action": "plan-studio-2.link",
+       "when": "!orch"
+      },
+      {
+       "id": "ps.export",
+       "label": "Export as Markdown",
+       "icon": "download",
+       "action": "plan-studio-2.export",
+       "when": "!orch"
+      },
+      {
+       "id": "ps.collapse",
+       "label": "Collapse",
+       "icon": "chevron-up",
+       "action": "plan-studio-2.collapse-item:1",
+       "when": "parent !collapsed"
+      },
+      {
+       "id": "ps.expand",
+       "label": "Expand",
+       "icon": "chevron-down",
+       "action": "plan-studio-2.collapse-item:0",
+       "when": "parent collapsed"
+      }
+     ]
+    }
+   ]
+  }
+ }
+}
