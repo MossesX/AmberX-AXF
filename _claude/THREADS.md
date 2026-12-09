@@ -853,51 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-08 23:21 UTC · `watchdog-rule-support-builds` s31 done (fresh-dec-4) · headless
-- 2026-12-08 23:23 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:23 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:23 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:23 UTC · `watchdog-rule-support-builds` s33 done (fresh-dec-4) · headless
-- 2026-12-08 23:24 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:24 UTC · `watchdog-rule-support-builds` s25 done (fresh-dec-4) · headless
-- 2026-12-08 23:26 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:26 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:27 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:28 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:28 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:28 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:29 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:31 UTC · `watchdog-rule-support-builds` s32 done (fresh-dec-4) · headless
-- 2026-12-08 23:31 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · watchdog
-- 2026-12-08 23:34 UTC · `watchdog-rule-support-builds` s37 done (fresh-dec-4) · headless
-- 2026-12-08 23:34 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:34 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:36 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:40 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:40 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:41 UTC · `watchdog-rule-support-builds` s35 done (fresh-dec-4) · headless
-- 2026-12-08 23:41 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · watchdog
-- 2026-12-08 23:43 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:43 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:43 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:45 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:48 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:48 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:51 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:51 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:52 UTC · `watchdog-rule-support-builds` s39 done (fresh-dec-4) · headless
-- 2026-12-08 23:52 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:52 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:58 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:58 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-09 00:03 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-09 00:03 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-09 00:04 UTC · `watchdog-rule-support-builds` → build-complete (fresh-dec-4) · headless
-- 2026-12-09 00:04 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-09 00:06 UTC · `watchdog-rule-support-builds` → merging-pr, note (fresh-dec-4) · lander
-- 2026-12-09 00:07 UTC · `watchdog-rule-support-builds` → pr-pulling-main (fresh-dec-4) · lander
-- 2026-12-09 00:07 UTC · `watchdog-rule-support-builds` → running-ci (fresh-dec-4) · lander
-- 2026-12-09 00:35 UTC · `watchdog-rule-support-builds` → failed, note (fresh-dec-4) · lander
 - 2026-12-09 00:36 UTC · `fix-watchdog-rule-support-builds-1` added (1 steps) (all) · lander
 - 2026-12-09 00:36 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
 - 2026-12-09 00:36 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
@@ -1253,6 +1208,51 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-09 12:11 UTC · `asset-designer` note (all) · orchestrator
 - 2026-12-09 12:11 UTC · `asset-designer` note (all) · orchestrator
 - 2026-12-09 12:11 UTC · `named-asset-rule` note (all) · orchestrator
+- 2026-12-09 12:12 UTC · `named-asset-rule` note (all) · orchestrator
+- 2026-12-09 12:12 UTC · `asset-browser` → pulling-main (all) · orchestrator
+- 2026-12-09 12:12 UTC · `asset-designer` → sending (all) · orchestrator
+- 2026-12-09 12:12 UTC · `asset-browser` branch lander/asset-browser, PR 1168, note (all) · orchestrator
+- 2026-12-09 12:13 UTC · `asset-designer` → building (all) · orchestrator
+- 2026-12-09 12:14 UTC · `named-asset-rule` note (all) · orchestrator
+- 2026-12-09 12:14 UTC · `named-asset-rule` note (all) · orchestrator
+- 2026-12-09 12:14 UTC · `asset-designer` note (all) · orchestrator
+- 2026-12-09 12:14 UTC · `asset-designer` note (all) · orchestrator
+- 2026-12-09 12:15 UTC · `named-asset-rule` note (all) · orchestrator
+- 2026-12-09 12:15 UTC · `named-asset-rule` note (all) · orchestrator
+- 2026-12-09 12:16 UTC · `named-asset-rule` note (all) · orchestrator
+- 2026-12-09 12:16 UTC · `named-asset-rule` note (all) · orchestrator
+- 2026-12-09 12:17 UTC · `named-asset-rule` note (all) · orchestrator
+- 2026-12-09 12:17 UTC · `asset-browser` note (all) · watchdog
+- 2026-12-09 12:17 UTC · `named-asset-rule` note (all) · orchestrator
+- 2026-12-09 12:19 UTC · `asset-browser` → assigning-models (all) · orchestrator
+- 2026-12-09 12:19 UTC · `asset-browser` → ready, note (all) · orchestrator
+- 2026-12-09 12:19 UTC · `asset-browser` note (all) · orchestrator
+- 2026-12-09 12:20 UTC · `asset-designer` note (all) · orchestrator
+- 2026-12-09 12:20 UTC · `asset-designer` note (all) · orchestrator
+- 2026-12-09 12:20 UTC · `named-asset-rule` note (all) · orchestrator
+- 2026-12-09 12:20 UTC · `named-asset-rule` note (all) · orchestrator
+- 2026-12-09 12:21 UTC · `asset-browser` → sending (all) · orchestrator
+- 2026-12-09 12:21 UTC · `asset-browser` → building (all) · orchestrator
+- 2026-12-09 12:22 UTC · `asset-browser` note (all) · orchestrator
+- 2026-12-09 12:22 UTC · `asset-browser` note (all) · orchestrator
+- 2026-12-09 12:23 UTC · `asset-browser` note (all) · watchdog
+- 2026-12-09 12:23 UTC · `asset-designer` note (all) · orchestrator
+- 2026-12-09 12:23 UTC · `asset-designer` note (all) · orchestrator
+- 2026-12-09 12:24 UTC · `named-asset-rule` note (all) · orchestrator
+- 2026-12-09 12:24 UTC · `named-asset-rule` note (all) · orchestrator
+- 2026-12-09 12:25 UTC · `asset-designer` note (all) · orchestrator
+- 2026-12-09 12:25 UTC · `asset-browser` note (all) · orchestrator
+- 2026-12-09 12:25 UTC · `asset-designer` note (all) · orchestrator
+- 2026-12-09 12:26 UTC · `asset-browser` note (all) · orchestrator
+- 2026-12-09 12:27 UTC · `asset-browser` note (all) · orchestrator
+- 2026-12-09 12:27 UTC · `asset-browser` note (all) · orchestrator
+- 2026-12-09 12:28 UTC · `asset-browser` note (all) · orchestrator
+- 2026-12-09 12:28 UTC · `asset-designer` note (all) · orchestrator
+- 2026-12-09 12:28 UTC · `asset-designer` note (all) · orchestrator
+- 2026-12-09 12:28 UTC · `asset-designer` note (all) · orchestrator
+- 2026-12-09 12:29 UTC · `asset-browser` note (all) · orchestrator
+- 2026-12-09 12:29 UTC · `asset-browser` note (all) · orchestrator
+- 2026-12-09 12:29 UTC · `asset-browser` note (all) · orchestrator
 
 ## Token passes (log)
 
