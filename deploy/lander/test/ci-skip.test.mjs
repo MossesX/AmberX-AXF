@@ -1,5 +1,6 @@
 // node --test deploy/lander/test/ci-skip.test.mjs — the CI skip gate and the main hold in the lander: real git (a bare
 // origin), a fake GitHub, an in-memory builds store, a fake hold and a fake engine. No network, no model, no console.
+// Rule 17 (Brett, Dec 7 2026): no rule skips by itself; only Brett's request for one head lands it without CI.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -22,10 +23,19 @@ function fakeHold(o = {}) {
     repulled: async (id) => { calls.push(`repulled ${id}`); o.onRepulled?.(id); return { ok: true }; },
   };
 }
-/** The gate with a fake engine: `answer(input)` → { verdict, rule, reasons }. Records are kept under the test's folder. */
-function gate(r, answer, more = {}) {
+/** Brett's Skip CI on one head: the record the console's person-only route writes (ci-skip-record@1). */
+function request(r, head, { build: id = 'b', by = 'Brett', ...more } = {}) {
+  const dir = join(r.dir, 'skips'); mkdirSync(dir, { recursive: true });
+  writeFileSync(C.skipFile(dir, id, head), JSON.stringify({ $axf: 'ci-skip-record@1', id: C.skipId(id, head), build: id, rule: 'by-request', verdict: 'skip', decidedBy: by, at: '2026-12-08T10:00:00.000Z', headSha: head, reasons: [`${by} asked for this head to land without CI.`], state: 'ci-skip-requested', ...more }));
+}
+/**
+ * The gate with a fake engine: `answer(input)` → { verdict, rule, reasons }. Records are kept under the test's folder.
+ * `asked` (a name, or the record's fields): the request is on the record for whatever head the lander brings.
+ */
+function gate(r, answer, { asked, ...more } = {}) {
   const seen = [];
   const g = C.makeCiSkip({ s: r.s, env: {}, dir: join(r.dir, 'skips'), settings: C.DEFAULT_SETTINGS, evaluate: (input) => { seen.push(input); return answer(input); }, ...more });
+  if (asked) { const decide = g.decide; g.decide = (a) => { request(r, a.head, { build: a.b.id, ...(typeof asked === 'string' ? { by: asked } : asked) }); return decide(a); }; }
   g.seen = seen;
   return g;
 }
@@ -75,10 +85,10 @@ test('main hold: a PR merged by hand is still recorded while main is held', asyn
 
 // ------------------------------------------------------------------ 2. the CI skip
 
-test('CI skip: CI red and the gate says skip: merged pinned to the head without CI, the record written, the hold started', async () => {
+test('CI skip: CI red and Brett asked for this head: merged pinned to the head without CI, the record kept, the hold started', async () => {
   const r = two(); const gh = github(r, () => 'failure'); gh.logs[7] = 'FAIL src/b.mjs: expected 1, got 2';
   const now = clock(); const store = memoryStore([build(steps2)], { now });
-  const hold = fakeHold(); const g = gate(r, () => ({ verdict: 'skip', rule: 'docs-only', reasons: ['Every changed file is docs.'] }));
+  const hold = fakeHold(); const g = gate(r, () => ({ verdict: 'ask', rule: 'docs-only', reasons: ['Every changed file is docs.'] }), { asked: 'Brett' });
   const out = await tick(base(r, gh, store, now, { hold, ciSkip: g }));
   assert.equal(out.error, '');
   const b = store.list[0];
@@ -90,7 +100,8 @@ test('CI skip: CI red and the gate says skip: merged pinned to the head without 
   assert.deepEqual(hold.calls.filter((c) => c.startsWith('skip')), [`skip b --pr 1 --sha ${b.landing.lastMerge.sha}`], 'main-hold skip <build> --pr --sha, once, after the merge');
   const [rec] = records(r);
   assert.equal(rec.$axf, 'ci-skip-record@1'); assert.equal(rec.build, 'b'); assert.equal(rec.pr, 1); assert.equal(rec.rule, 'docs-only');
-  assert.equal(rec.verdict, 'skip'); assert.equal(rec.decidedBy, 'rule'); assert.equal(rec.headSha, b.landing.lastMerge.head);
+  assert.equal(rec.verdict, 'skip'); assert.equal(rec.decidedBy, 'Brett'); assert.equal(rec.headSha, b.landing.lastMerge.head); assert.equal(b.landing.ciSkip.by, 'Brett');
+  assert.match(rec.reasons[0], /^Brett asked for [0-9a-f]{9} to land without CI\.$/); assert.equal(rec.reasons[1], 'Every changed file is docs.');
   assert.equal(rec.mergeSha, b.landing.lastMerge.sha); assert.equal(rec.state, 'landed'); assert.ok(rec.mainSha && rec.at && rec.landedAt);
   // what the engine was given
   const [input] = g.seen;
@@ -103,59 +114,63 @@ test('CI skip: CI red and the gate says skip: merged pinned to the head without 
   assert.deepEqual(input.ciRuns.filter((x) => x.attributed).map((x) => [x.step, x.conclusion]), [['s1', 'success'], ['s2', 'failure']], 'the one PR run, read per step');
 });
 
-test('CI skip: CI still pending and the gate says skip: merged without waiting', async () => {
+test('CI skip: CI still pending and Brett asked for this head: merged without waiting; no rule needs to match', async () => {
   const r = two(); const gh = github(r, () => 'running'); const now = clock(); const store = memoryStore([build(steps2)], { now });
   const hold = fakeHold();
-  await tick(base(r, gh, store, now, { hold, ciSkip: gate(r, () => ({ verdict: 'skip', rule: 'docs-only', reasons: ['docs'] })) }));
+  await tick(base(r, gh, store, now, { hold, ciSkip: gate(r, () => ({ verdict: 'no', rule: '', reasons: ['docs-only: 2 changed files are code.'] }), { asked: 'Brett' }) }));
   assert.equal(store.list[0].status, 'landed');
+  assert.equal(store.list[0].landing.lastMerge.ciSkipRule, 'by-request');
   assert.equal(hold.calls.filter((c) => c.startsWith('skip')).length, 1);
+  assert.deepEqual(records(r)[0].reasons.slice(1), ['No CI skip rule matched: it lands on the request alone.']);
 });
 
-test('CI skip: ask with no decision keeps a red build waiting in ci-skip-ask; an approval for that head lands it', async () => {
-  const r = two(); const gh = github(r, () => 'failure'); gh.logs[7] = 'FAIL src/b.mjs';
+test('CI skip: a matching rule lands nothing and asks nobody; only a person\'s request for exactly this head does', async () => {
+  const r = two(); const gh = github(r, () => 'running');
   const now = clock(); const store = memoryStore([build(steps2)], { now });
   const hold = fakeHold(); const said = [];
-  const g = gate(r, () => ({ verdict: 'ask', rule: 'last-step-only-failure', reasons: ['Every CI failure is on files the last step (s2) changed: src/b.mjs.'] }));
+  // the engine would say 'skip' (as a rule set to 'auto' did before Dec 7 2026): it changes nothing
+  const g = gate(r, () => ({ verdict: 'skip', rule: 'docs-only', reasons: ['docs'] }));
   const opts = base(r, gh, store, now, { hold, ciSkip: g, say: (ev, text) => said.push([ev, text]) });
   let out = await tick(opts);
-  let b = store.list[0];
-  assert.equal(b.status, 'running-ci', 'not failed: no re-run, no fix session while the question is open');
-  assert.equal(b.landing.ciSkip.state, 'ci-skip-ask'); assert.equal(b.landing.ciSkip.rule, 'last-step-only-failure');
-  assert.equal(out.ciSkip, 'ci-skip-ask'); assert.match(out.waiting, /^ci-skip-ask: CI is red/);
-  assert.ok(!gh.calls.some((c) => c.startsWith('PUT') || /rerun-failed-jobs/.test(c)));
-  assert.equal(said.filter(([ev]) => ev === 'waiting').length, 1, 'asked once in the crew chat');
-  let [rec] = records(r);
-  assert.equal(rec.verdict, 'ask'); assert.equal(rec.decidedBy, ''); assert.equal(rec.state, 'ci-skip-ask'); assert.equal(rec.ci, 'failure');
-  const head = rec.headSha;
+  assert.equal(out.waiting, 'CI is running'); assert.equal(out.ciSkip, '', 'no build waits for an answer: nobody is asked');
+  assert.ok(!store.list[0].landing?.ciSkip, 'nothing about a skip on the build');
+  assert.deepEqual(records(r), [], 'the lander writes no question'); assert.equal(g.seen.length, 0, 'without a request the rules are not even tried');
+  assert.equal(said.filter(([ev]) => ev === 'waiting').length, 0);
+  const head = headOf(r, gh.prs.get(1).head.ref);
+  const waits = async (why) => { now.add(1); await tick(opts); assert.notEqual(store.list[0].status, 'landed', why); assert.ok(!gh.calls.some((c) => c.startsWith('PUT')), why); };
 
-  now.add(5); out = await tick(opts); // still no answer: still waiting, nothing asked or written twice
-  assert.equal(store.list[0].status, 'running-ci'); assert.equal(out.actions.length, 0);
-  assert.equal(said.filter(([ev]) => ev === 'waiting').length, 1); assert.equal(g.seen.length, 1, 'the same head in the same CI state is judged once');
+  request(r, head, { headSha: 'f'.repeat(40) }); await waits('a request is for one head only');
+  request(r, head, { by: 'rule' }); await waits('a rule signs no skip');
+  request(r, head, { by: 'console-token' }); await waits('the console token is not a person');
+  request(r, head, { by: '', decidedBy: '', decision: 'approved' }); await waits('an approval nobody signed is no request');
+  request(r, head, { verdict: 'ask', decidedBy: '' }); await waits('an open question from before Dec 7 2026 is no request');
 
-  // an approval for another head does not count
-  const file = C.skipFile(join(r.dir, 'skips'), 'b', head);
-  writeFileSync(file, JSON.stringify({ ...rec, decision: { decision: 'approved', by: 'Brett' }, headSha: 'f'.repeat(40) }));
-  await tick(opts);
-  assert.equal(store.list[0].status, 'running-ci', 'an approval is for one head only');
-
-  writeFileSync(file, JSON.stringify({ ...rec, decision: { decision: 'approved', by: 'Brett', at: now() } }));
-  out = await tick(opts);
-  b = store.list[0];
+  request(r, head);
+  now.add(1); out = await tick(opts);
+  const b = store.list[0];
   assert.equal(b.status, 'landed'); assert.ok(onMain(r, 'src/b.mjs'));
-  assert.equal(b.landing.lastMerge.head, head, 'merged pinned to the head the approval is for');
+  assert.equal(b.landing.lastMerge.head, head, 'merged pinned to the head the request is for');
   assert.equal(b.landing.ciSkip.by, 'Brett');
   assert.deepEqual(hold.calls.filter((c) => c.startsWith('skip')), [`skip b --pr 1 --sha ${b.landing.lastMerge.sha}`]);
-  [rec] = records(r);
-  assert.equal(rec.verdict, 'skip'); assert.equal(rec.decidedBy, 'Brett'); assert.equal(rec.decision.decision, 'approved', 'the answer stays on the record');
+  const [rec] = records(r);
+  assert.equal(rec.verdict, 'skip'); assert.equal(rec.decidedBy, 'Brett'); assert.equal(rec.rule, 'docs-only', 'the rule it matched is written beside the request'); assert.equal(rec.state, 'landed');
 });
 
-test('CI skip: ask on a pending head leaves CI running; green CI lands it the usual way, with no hold', async () => {
+test('CI skip: an approval given through the console\'s decide route (decision: approved, by a person) counts as the request', async () => {
+  const r = two(); const gh = github(r, () => 'failure'); const now = clock(); const store = memoryStore([build(steps2)], { now });
+  const hold = fakeHold();
+  await tick(base(r, gh, store, now, { hold, ciSkip: gate(r, () => ({ verdict: 'ask', rule: 'last-step-only-failure', reasons: ['last step'] }), { asked: { verdict: 'ask', decidedBy: '', decision: { decision: 'approved', by: 'Brett' } } }) }));
+  assert.equal(store.list[0].status, 'landed'); assert.equal(store.list[0].landing.ciSkip.by, 'Brett');
+  assert.equal(records(r)[0].decision.decision, 'approved', 'the answer stays on the record');
+});
+
+test('CI skip: no request on a pending head leaves CI running; green CI lands it the usual way, with no hold', async () => {
   const r = two(); let ci = 'running'; const gh = github(r, () => ci); const now = clock(); const store = memoryStore([build(steps2)], { now });
   const hold = fakeHold();
   const opts = base(r, gh, store, now, { hold, ciSkip: gate(r, () => ({ verdict: 'ask', rule: 'docs-only', reasons: ['docs'] })) });
   const out = await tick(opts);
-  assert.equal(out.waiting, 'CI is running'); assert.equal(out.ciSkip, 'ci-skip-ask');
-  assert.equal(store.list[0].landing.ciSkip.state, 'ci-skip-ask'); assert.equal(records(r)[0].verdict, 'ask');
+  assert.equal(out.waiting, 'CI is running'); assert.equal(out.ciSkip, '');
+  assert.deepEqual(records(r), []);
   ci = 'success';
   await tick(opts);
   const b = store.list[0];
@@ -163,20 +178,14 @@ test('CI skip: ask on a pending head leaves CI running; green CI lands it the us
   assert.equal(hold.calls.filter((c) => c.startsWith('skip')).length, 0, 'CI passed: nothing was skipped, main is not held');
 });
 
-test('CI skip: a declined skip, and a gate that says no, go the usual way (CI red is a failure)', async () => {
-  for (const mode of ['declined', 'no']) {
+test('CI skip: a refused skip, and a red build nobody asked about, go the usual way (CI red is a failure)', async () => {
+  for (const mode of ['refused', 'not-asked']) {
     const r = two(); const gh = github(r, () => 'failure'); const now = clock(); const store = memoryStore([build(steps2)], { now });
     const hold = fakeHold();
-    const g = gate(r, () => (mode === 'no' ? { verdict: 'no', rule: '', reasons: ['docs-only: 2 changed files are code.'] } : { verdict: 'ask', rule: 'docs-only', reasons: ['docs'] }));
-    const opts = base(r, gh, store, now, { hold, ciSkip: g });
-    await tick(opts);
-    if (mode === 'declined') {
-      assert.equal(store.list[0].status, 'running-ci');
-      const [rec] = records(r);
-      writeFileSync(C.skipFile(join(r.dir, 'skips'), 'b', rec.headSha), JSON.stringify({ ...rec, decision: 'declined', decidedBy: 'Brett' }));
-      await tick(opts);
-      assert.equal(store.list[0].landing.ciSkip.state, 'declined');
-    } else assert.deepEqual(records(r), [], 'no record for a build the gate has no rule for');
+    const g = gate(r, () => ({ verdict: 'ask', rule: 'docs-only', reasons: ['docs'] }), mode === 'refused' ? { asked: { verdict: 'no', decision: 'declined' } } : {});
+    await tick(base(r, gh, store, now, { hold, ciSkip: g }));
+    if (mode === 'not-asked') assert.deepEqual(records(r), [], 'a rule that matches writes nothing and holds nothing');
+    else assert.equal(records(r)[0].verdict, 'no', 'the refusal stays as it was written');
     const b = store.list[0];
     assert.equal(b.status, 'failed', mode); assert.equal(b.failure.kind, 'ci-red'); assert.equal(b.failure.retry, 'fix-pr', 'a real red goes out as its own fix PR off main, never a re-run');
     assert.equal(hold.calls.filter((c) => c.startsWith('skip')).length, 0);
@@ -186,7 +195,7 @@ test('CI skip: a declined skip, and a gate that says no, go the usual way (CI re
 test('CI skip: a hold that does not start after the skip is tried twice and said out loud', async () => {
   const r = two(); const gh = github(r, () => 'failure'); const now = clock(); const store = memoryStore([build(steps2)], { now });
   const hold = fakeHold({ skip: () => ({ ok: false, why: 'exit 1' }) }); const said = [];
-  await tick(base(r, gh, store, now, { hold, ciSkip: gate(r, () => ({ verdict: 'skip', rule: 'docs-only', reasons: ['docs'] })), say: (ev, text) => said.push([ev, text]) }));
+  await tick(base(r, gh, store, now, { hold, ciSkip: gate(r, () => ({ verdict: 'ask', rule: 'docs-only', reasons: ['docs'] }), { asked: 'Brett' }), say: (ev, text) => said.push([ev, text]) }));
   const b = store.list[0];
   assert.equal(b.status, 'landed'); assert.equal(b.landing.ciSkip.holdStarted, false);
   assert.equal(hold.calls.filter((c) => c.startsWith('skip')).length, 2);
@@ -250,30 +259,33 @@ test('re-pull: nothing is pulled for a build that owes none', async () => {
 
 // ------------------------------------------------------------------ the seam's own pieces
 
-test('settings: the rule set\'s ciSkip section, read defensively (default: both rules on, decided case by case)', () => {
+test('settings: the rule set\'s ciSkip section, read defensively (default: both rules on; no setting lets a rule skip by itself)', () => {
   assert.deepEqual(C.ciSkipSettings(undefined), C.DEFAULT_SETTINGS);
   assert.deepEqual(C.ciSkipSettings({ rules: 'x', enabled: 'yes' }), C.DEFAULT_SETTINGS);
   assert.deepEqual(C.ciSkipSettings({ enabled: false, rules: { 'docs-only': { decide: 'auto' }, 'last-step-only-failure': { decide: 'never', on: false }, extra: {} } }), {
-    enabled: false, rules: { 'docs-only': { on: true, decide: 'auto' }, 'last-step-only-failure': { on: false, decide: 'ask' }, extra: { on: true, decide: 'ask' } },
+    enabled: false, rules: { 'docs-only': { on: true, decide: 'ask' }, 'last-step-only-failure': { on: false, decide: 'ask' }, extra: { on: true, decide: 'ask' } },
   });
   const r = repo({});
   assert.deepEqual(C.readCiSkipSettings(r.s, { env: {} }), C.DEFAULT_SETTINGS, 'no rule set file');
   const f = C.gateRulesFile(r.s, {}); mkdirSync(join(f, '..'), { recursive: true });
   writeFileSync(f, JSON.stringify({ $axf: 'gate-rule-set@1', rules: [], ciSkip: { enabled: true, rules: { 'docs-only': { decide: 'auto' } }, holdMainUntilGreen: true } }));
-  assert.equal(C.readCiSkipSettings(r.s, { env: {} }).rules['docs-only'].decide, 'auto');
+  assert.equal(C.readCiSkipSettings(r.s, { env: {} }).rules['docs-only'].decide, 'ask', 'an auto saved before Dec 7 2026 reads as ask');
   writeFileSync(f, '{ not json');
   assert.deepEqual(C.readCiSkipSettings(r.s, { env: {} }), C.DEFAULT_SETTINGS, 'a file that cannot be read');
 });
 
-test('decisions: only a person\'s answer for exactly this head counts', () => {
+test('decisions: only what a person signed, for exactly this head, counts', () => {
   const head = 'a'.repeat(40);
   assert.equal(C.decisionOf({ headSha: head, verdict: 'ask' }, head), '');
-  assert.equal(C.decisionOf({ headSha: head, verdict: 'ask', decision: 'approved' }, head), 'approved');
+  assert.equal(C.decisionOf({ headSha: head, verdict: 'ask', decision: 'approved' }, head), '', 'an approval nobody signed');
+  assert.equal(C.decisionOf({ headSha: head, verdict: 'ask', decision: { decision: 'approved', by: 'Brett' } }, head), 'approved');
+  assert.equal(C.decisionOf({ headSha: head, verdict: 'ask', decision: { decision: 'approved', by: 'console-token' } }, head), '', 'the console token is not a person');
   assert.equal(C.decisionOf({ headSha: head, verdict: 'ask', decision: { decision: 'declined', by: 'Brett' } }, head), 'declined');
-  assert.equal(C.decisionOf({ headSha: head, verdict: 'skip', decidedBy: 'Brett' }, head), 'approved');
-  assert.equal(C.decisionOf({ headSha: head, verdict: 'skip', decidedBy: 'rule' }, head), '', 'the rule\'s own verdict is not a person\'s approval');
-  assert.equal(C.decisionOf({ headSha: 'b'.repeat(40), decision: 'approved' }, head), '');
-  assert.equal(C.decisionOf(null, head), ''); assert.equal(C.decisionOf({ decision: 'approved' }, ''), '');
+  assert.equal(C.decisionOf({ headSha: head, verdict: 'skip', decidedBy: 'Brett' }, head), 'approved', 'a request: the record the Skip CI route writes');
+  assert.equal(C.decisionOf({ headSha: head, verdict: 'no', decidedBy: 'Brett' }, head), 'declined');
+  for (const by of ['rule', 'lander', 'Rule', 'session', 'agent', '']) assert.equal(C.decisionOf({ headSha: head, verdict: 'skip', decidedBy: by }, head), '', `"${by}" signs no skip`);
+  assert.equal(C.decisionOf({ headSha: 'b'.repeat(40), verdict: 'skip', decidedBy: 'Brett' }, head), '');
+  assert.equal(C.decisionOf(null, head), ''); assert.equal(C.decisionOf({ decision: 'approved', decidedBy: 'Brett' }, ''), '');
 });
 
 test('inputs: a failure no changed file can be tied to leaves the steps unread; renames give both paths', async () => {
@@ -297,14 +309,19 @@ test('inputs: a failure no changed file can be tied to leaves the steps unread; 
   assert.deepEqual(stored.stepFiles.s1, ['src']);
 });
 
-test('the real engine, when the checkout has it: docs-only asks, code does not', async (t) => {
+test('the real engine, when the checkout has it: a docs-only build never skips by itself; asked for, it lands and the record names the rule', async (t) => {
   const engine = await C.loadEngine(join(import.meta.dirname, '../../..'));
   if (!engine) return t.skip('framework/core/ci-skip.mjs lands with a parallel step');
-  const r = repo({ 'claude/d': { 'docs/guide.md': 'guide\n' } }); const gh = github(r, () => 'failure'); const now = clock();
-  const store = memoryStore([one('d', 'claude/d')], { now });
-  const g = C.makeCiSkip({ s: r.s, env: {}, dir: join(r.dir, 'skips'), settings: C.DEFAULT_SETTINGS, evaluate: engine.evaluateCiSkip });
-  const out = await tick(base(r, gh, store, now, { hold: fakeHold(), ciSkip: g }));
-  assert.equal(out.ciSkip, 'ci-skip-ask'); assert.equal(records(r)[0].rule, 'docs-only');
+  for (const asked of [false, true]) {
+    const r = repo({ 'claude/d': { 'docs/guide.md': 'guide\n' } }); const gh = github(r, () => 'failure'); const now = clock();
+    const store = memoryStore([one('d', 'claude/d')], { now });
+    const g = C.makeCiSkip({ s: r.s, env: {}, dir: join(r.dir, 'skips'), settings: C.DEFAULT_SETTINGS, evaluate: engine.evaluateCiSkip });
+    if (asked) { const decide = g.decide; g.decide = (a) => { request(r, a.head, { build: 'd' }); return decide(a); }; }
+    const out = await tick(base(r, gh, store, now, { hold: fakeHold(), ciSkip: g }));
+    assert.equal(out.ciSkip, asked ? 'ci-skip' : '');
+    if (asked) { assert.equal(store.list[0].status, 'landed'); assert.equal(records(r)[0].rule, 'docs-only'); assert.equal(records(r)[0].decidedBy, 'Brett'); }
+    else { assert.equal(store.list[0].status, 'failed'); assert.deepEqual(records(r), []); }
+  }
 });
 
 test('the hold\'s driver: exit codes and answers are read as the driver documents them', async () => {

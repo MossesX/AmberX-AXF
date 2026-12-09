@@ -6,7 +6,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sh, repo, github, check, build, clock, onMain, base, one, byId, fixSessionFake } from './helpers.mjs';
 
-const { tick, status } = await import('../run.mjs');
+const { tick, status, FIX_STOPPED } = await import('../run.mjs');
 const { memoryStore } = await import('../store.mjs');
 const L = await import('../lander-core.mjs');
 const FP = await import('../fix-pr.mjs');
@@ -92,13 +92,13 @@ test('while a build waits for its fix PR the line moves on: the next build lands
 
 // ------------------------------------------------------------------ a green fix lands the original on top
 
-test('a green fix lands by itself, ahead of the builds that have not started; then the original lands on top with only the red checks read (fixed-by-pr)', async () => {
+test('a green fix lands by itself, ahead of the builds that have not started; then the original lands on top once CI is green on the build merged with its fix (fixed-by-pr)', async () => {
   const x = scene();
-  // on the head main (with the fix) is merged into, `lint` is red and `slow` still runs: neither was red before, so
-  // neither is read. That head holds both the build's file and the fix's
+  // the head main (with the fix) is merged into holds both the build's file and the fix's: CI runs on it, and every
+  // check is read there before anything merges
   const has = (head, f) => sh(x.r.work, 'ls-tree', '-r', '--name-only', head).split('\n').includes(f);
   const onTop = (head) => has(head, 'b.txt') && has(head, 'fix.txt') && !has(head, 'c.txt');
-  const gh = github(x.r, (head) => (onTop(head) ? [check('tests', 'success', { id: 7 }), check('lint', 'failure', { id: 8 }), check('slow', null, { id: 9, details_url: 'https://github.com/o/r/actions/runs/77/job/9' })] : ciBy(x.red)(head)));
+  const gh = github(x.r, (head) => (onTop(head) ? [check('tests', 'success', { id: 7 }), check('lint', 'success', { id: 8 }), check('slow', 'success', { id: 9 })] : ciBy(x.red)(head)));
   gh.logs[7] = 'FAIL tests: expected 1, got 2';
   const opts = { ...x.opts, gh };
   const order = [];
@@ -110,26 +110,26 @@ test('a green fix lands by itself, ahead of the builds that have not started; th
   const b = byId(x.store, 'b'); const fix = byId(x.store, 'fix-b-1');
   assert.equal(b.status, 'landed'); assert.equal(fix.status, 'landed');
   assert.deepEqual(b.fixPrs.map((l) => [l.attempt, l.pr, l.state]), [[1, 2, 'fix-landed']]);
-  assert.equal(b.landing.lastMerge.verdict, 'fixed-by-pr'); assert.equal(b.landing.lastMerge.fixPr, 2); assert.deepEqual(b.landing.lastMerge.checks, ['tests']);
+  assert.equal(b.landing.lastMerge.verdict, 'fixed-by-pr'); assert.equal(b.landing.lastMerge.fixPr, 2); assert.deepEqual(b.landing.lastMerge.checks, [], 'no check is singled out: all of them were read');
   assert.equal(b.landing.onFix ?? null, null, 'the on-fix record is cleared with the merge');
   assert.ok(onTop(b.landing.lastMerge.head), 'merged at the head main was merged into');
   assert.ok(onMain(x.r, 'b.txt') && onMain(x.r, 'fix.txt') && onMain(x.r, 'c.txt'));
   assert.equal(gh.prs.size, 3, 'one PR for the build, one for the fix, one for the build behind');
   assert.equal(gh.prs.get(1).head.ref, 'lander/b'); assert.equal(gh.prs.get(2).head.ref, FP.fixBranchName('b', 1), 'the fix PR is on the branch its session pushes to, not a lander copy');
-  assert.ok(b.notes.some((n) => /merged on top of fix PR #2 \(fixed-by-pr: tests green on/.test(n.text)), 'the merge note says how it landed');
-  assert.ok(b.notes.some((n) => /Only the checks that were red are read \(tests\); the failing cycle is not run again in full/.test(n.text)));
+  assert.ok(b.notes.some((n) => /merged on top of fix PR #2 \(fixed-by-pr: CI green on [0-9a-f]{9}, the build merged with its fix\)/.test(n.text)), 'the merge note says how it landed');
+  assert.ok(b.notes.some((n) => /CI runs on the merged head before it lands \(red before: tests\)\. Every required check is read; nothing merges first\./.test(n.text)));
   assert.ok(!gh.calls.some((c) => /rerun-failed-jobs/.test(c)), 'no failed job was ever re-run');
-  assert.ok(gh.calls.includes('POST /actions/runs/77/cancel'), 'the part of the run nobody waits for is cancelled after the merge');
+  assert.ok(!gh.calls.some((c) => /\/cancel$/.test(c)), 'no part of the run is cancelled: all of it was waited for');
 });
 
-test('landing on top: main with the fix is merged into the build, the one CI run starts on the merged head, and the gate waits for the red checks only', async () => {
+test('landing on top: main with the fix is merged into the build, the one CI run starts on the merged head, and the gate waits for every required check', async () => {
   const r = repo({ 'claude/b': { 'b.txt': 'b\n' } });
   const red = new Set([headOf(r, 'claude/b')]);
   const seen = new Map(); // head → what CI says there
-  const gh = github(r, (head) => seen.get(head) || (red.has(head) ? [check('tests', 'failure', { id: 7 })] : [check('tests', 'success', { id: 7 })]));
+  const gh = github(r, (head) => seen.get(head) || [check('tests', red.has(head) ? 'failure' : 'success', { id: 7 }), check('lint', 'success', { id: 8 })]);
   gh.logs[7] = 'FAIL tests';
   const now = clock(); const store = memoryStore([one('b', 'claude/b')], { now });
-  const opts = base(r, gh, store, now, { fixPr: fixSessionFake(r, store) });
+  const opts = base(r, gh, store, now, { fixPr: fixSessionFake(r, store), cfg: L.normConfig({ requiredChecks: ['tests', 'lint'] }) });
   await run(opts, now, () => byId(store, 'fix-b-1')?.status === 'landed');
   assert.equal(byId(store, 'fix-b-1').status, 'landed');
   // the next tick merges main into lander/b: a head CI has never seen
@@ -143,7 +143,7 @@ test('landing on top: main with the fix is merged into the build, the one CI run
   }, realCi);
   let out = await tick({ ...opts, gh: ghNone }); now.add(1);
   let b = byId(store, 'b');
-  assert.equal(b.status, 'running-ci'); assert.equal(b.landing.onFix.attempt, 1); assert.equal(b.landing.onFix.pr, 2); assert.deepEqual(b.landing.onFix.checks, ['tests']);
+  assert.equal(b.status, 'running-ci'); assert.equal(b.landing.onFix.attempt, 1); assert.equal(b.landing.onFix.pr, 2); assert.deepEqual(b.landing.onFix.checks, [], 'no check is named: every one is read on the merged head');
   merged = headOf(r, 'lander/b');
   assert.equal(b.landing.onFix.head, merged); assert.notEqual(merged, failed, 'a new head: main with the fix merged in');
   assert.equal(b.landing.onFix.failedHead, failed);
@@ -159,12 +159,17 @@ test('landing on top: main with the fix is merged into the build, the one CI run
   seen.set(merged, [check('lint', 'success', { id: 8 })]);
   out = await tick(opts); now.add(1);
   assert.equal(byId(store, 'b').status, 'running-ci'); assert.match(out.waiting, /waiting for required checks: tests/);
+  // the check that was red is green, another still runs: nothing merges before all of CI is green
   seen.set(merged, [check('tests', 'success', { id: 7 }), check('lint', null, { id: 8 })]);
+  out = await tick(opts); now.add(1);
+  assert.equal(byId(store, 'b').status, 'running-ci', 'not merged on the red check alone'); assert.equal(out.waiting, 'CI is running');
+  seen.set(merged, [check('tests', 'success', { id: 7 }), check('lint', 'success', { id: 8 })]);
   out = await tick(opts);
   b = byId(store, 'b');
-  assert.equal(b.status, 'landed', 'the red check is green on the merged head: merged without waiting for the rest');
+  assert.equal(b.status, 'landed', 'CI is green on the build merged with its fix: merged');
   assert.equal(b.landing.lastMerge.head, merged); assert.equal(b.landing.lastMerge.verdict, 'fixed-by-pr');
-  assert.equal(gh.calls.filter((c) => /dispatches/.test(c)).length, 1, 'one run in all: the failing cycle was not run again');
+  assert.equal(gh.calls.filter((c) => /dispatches/.test(c)).length, 2, 'the run on the merged head, and the one kick every head gets when a required check has not reported');
+  assert.ok(!gh.calls.some((c) => /rerun-failed-jobs/.test(c)), 'nothing was re-run on the red head');
 });
 
 test('landing on top: a file both the fix PR and the build changed takes the fix\'s version; any other conflict is a conflict fix on the branch', async () => {
@@ -186,65 +191,62 @@ test('landing on top: a file both the fix PR and the build changed takes the fix
 
 // ------------------------------------------------------------------ a red fix chains the next attempt
 
-test('a red fix PR is closed and attempt 2 goes out off main, the same way; never a fix on the fix\'s branch; from attempt 3 it is on the systems check', async () => {
-  // the first three fix PRs are red on their own run; the fourth is green
-  const x = scene({ fixRed: (n) => n < 4 });
-  const said = [];
-  const opts = { ...x.opts, say: (ev, text) => said.push([ev, text]) };
-  for (let i = 0; i < 60 && byId(x.store, 'b').status !== 'landed'; i++) {
-    await tick(opts); x.now.add(3);
-    if (byId(x.store, 'b').fixPrs?.length === 2 && !said.mark2) {
-      said.mark2 = true;
-      const b = byId(x.store, 'b'); const f1 = byId(x.store, 'fix-b-1');
-      assert.deepEqual(b.fixPrs.map((l) => [l.attempt, l.build, l.state]), [[1, 'fix-b-1', 'ci-red'], [2, 'fix-b-2', b.fixPrs[1].state]]);
-      assert.equal(b.fixPrs[0].pr, 2, 'the red fix PR is on the link');
-      assert.equal(x.gh.prs.get(2).state, 'closed', 'the red fix PR is closed'); assert.ok(!x.gh.prs.get(2).merged);
-      assert.equal(f1.status, 'archived', 'the red fix build leaves the board'); assert.equal(f1.failure.retry, 'closed'); assert.equal(f1.failure.kind, 'ci-red');
-      assert.ok(!L.isLanding(f1), 'and the line');
-      assert.ok(b.notes.some((n) => /fix attempt 1 \(fix-b-1, PR #2\) did not land.*Attempt 2 goes out off main, the same way\. No fix by hand, no skip\./.test(n.text)));
-      const f2 = byId(x.store, 'fix-b-2');
-      assert.deepEqual(f2.fixFor, { build: 'b', attempt: 2, failedHead: b.failure.head, failedChecks: ['tests'] }, 'attempt 2 is for the original\'s red checks, not for the fix\'s');
-    }
+test('a red fix PR is closed and the original stops: no attempt 2, the line is held, the phone is told once; re-sent, the new run gets its own one try', async () => {
+  // fix attempt 1 is red on its own run; attempt 2 (only after Brett re-sends the build) is green
+  const x = scene({ fixRed: (n) => n < 2 });
+  const said = []; const pings = [];
+  const opts = { ...x.opts, say: (ev, text) => said.push([ev, text]), ping: async (a) => { pings.push(a); return { sent: true }; } };
+  const outs = await run(opts, x.now, () => L.isHeld(byId(x.store, 'b')), { step: 3 });
+  let b = byId(x.store, 'b'); const f1 = byId(x.store, 'fix-b-1');
+  assert.ok(L.isHeld(b), outs.map((o) => o.waiting).join(' | '));
+  assert.deepEqual(b.fixPrs.map((l) => [l.attempt, l.build, l.state]), [[1, 'fix-b-1', 'ci-red']]);
+  assert.equal(b.fixPrs[0].pr, 2, 'the red fix PR is on the link');
+  assert.equal(x.gh.prs.get(2).state, 'closed', 'the red fix PR is closed'); assert.ok(!x.gh.prs.get(2).merged);
+  assert.equal(f1.status, 'archived', 'the red fix build leaves the board'); assert.equal(f1.failure.retry, 'closed'); assert.equal(f1.failure.kind, 'ci-red');
+  assert.ok(!L.isLanding(f1), 'and the line');
+  assert.equal(b.failure.needsBrett, true); assert.equal(b.failure.resume, 'fix-pr'); assert.equal(b.failure.fix, undefined);
+  assert.equal(b.failure.stopped, `${FIX_STOPPED}: fix attempt 1 (fix-b-1, PR #2) did not land`);
+  assert.ok(b.notes.some((n) => /A fix gets one try: no second fix goes out\. Stopped: needs Brett, and the line is held until then\. Start it again: node deploy\/lander\/run\.mjs retry b/.test(n.text)));
+  assert.equal(outs.at(-1).fixStop.build, 'b'); assert.equal(outs.at(-1).fixStop.attempt, 1);
+  assert.equal(pings.length, 1, 'one phone alert'); assert.match(pings[0].title, /^Fix failed, the line is held: Build b$/); assert.match(pings[0].body, /fix attempt 1 \(fix-b-1, PR #2\) did not get it through/);
+  assert.equal(said.filter(([ev, t]) => ev === 'failed' && /^b: stopped, the fix failed \(one try\)\..*The line is held/.test(t)).length, 1, 'said once in the crew chat');
+  // tick after tick: no second fix, the build behind it does not land, nothing is said or sent again
+  for (let i = 0; i < 5; i++) {
+    x.now.add(10); const out = await tick(opts);
+    assert.equal(out.lineHeld.build, 'b'); assert.match(out.waiting, /^the line is held: b stopped, needs Brett \(the fix failed \(one try\)/); assert.match(out.held, /the line is held/);
   }
-  const b = byId(x.store, 'b');
-  assert.equal(b.status, 'landed', 'the chain went on until one was green');
-  assert.deepEqual(b.fixPrs.map((l) => [l.attempt, l.state]), [[1, 'ci-red'], [2, 'ci-red'], [3, 'ci-red'], [4, 'fix-landed']]);
-  assert.equal(x.fixPr.jobs.length, 4); assert.deepEqual(x.fixPr.jobs.map((j) => j.branch), ['fix/b-1', 'fix/b-2', 'fix/b-3', 'fix/b-4']);
-  assert.deepEqual(x.fixPr.jobs.map((j) => j.orig.fixPrs.filter((l) => l.state === 'ci-red').length), [0, 1, 2, 3], 'each session is told about the attempts before it');
+  assert.equal(byId(x.store, 'c').status, 'build-complete', 'the line is held: the build behind it waits');
+  assert.equal(x.fixPr.jobs.length, 1, 'no second fix went out'); assert.equal(byId(x.store, 'b').fixPrs.length, 1);
+  assert.equal(pings.length, 1); assert.equal(said.filter(([ev]) => ev === 'failed').length, 1);
   assert.equal(x.onBranch.length, 0, 'no fix session on any branch: not the build\'s, not a fix\'s');
-  for (const n of [1, 2, 3]) { assert.equal(byId(x.store, `fix-b-${n}`).status, 'archived'); assert.ok(sh(x.r.work, 'ls-remote', '--heads', 'origin', `fix/b-${n}`) === '', `fix/b-${n} is gone`); }
+  assert.ok(sh(x.r.work, 'ls-remote', '--heads', 'origin', 'fix/b-1') === '', 'fix/b-1 is gone');
   assert.deepEqual(kicks(x.gh), [], 'no CI run was ever started again on a red head');
-  assert.equal(said.filter(([ev, t]) => ev === 'failed' && /fix attempt 3 is going out/.test(t)).length, 1, 'said once when the third attempt goes out');
-  assert.equal(b.landing.lastMerge.verdict, 'fixed-by-pr'); assert.equal(b.landing.lastMerge.fixPr, b.fixPrs[3].pr);
+  // Brett re-sends it (`lander retry b`): a new landing run, with its own one try
+  x.store.write('b', L.releaseHold(byId(x.store, 'b'), { at: x.now(), by: 'brett' }));
+  const more = await run(opts, x.now, () => x.store.list.filter((q) => ['b', 'c'].includes(q.id)).every((q) => q.status === 'landed'), { max: 20, step: 3 });
+  b = byId(x.store, 'b');
+  assert.equal(b.status, 'landed', more.map((o) => o.error || o.waiting).join(' | '));
+  assert.deepEqual(b.fixPrs.map((l) => [l.attempt, l.state]), [[1, 'ci-red'], [2, 'fix-landed']]);
+  assert.deepEqual(x.fixPr.jobs.map((j) => j.branch), ['fix/b-1', 'fix/b-2']);
+  assert.equal(x.fixPr.jobs[1].orig.fixPrs.filter((l) => l.state === 'ci-red').length, 1, 'the new session is told about the attempt before it');
+  assert.equal(b.landing.lastMerge.verdict, 'fixed-by-pr'); assert.equal(b.landing.lastMerge.fixPr, b.fixPrs[1].pr);
+  assert.equal(byId(x.store, 'c').status, 'landed', 'the line moves again');
+  assert.equal(pings.length, 1, 'no alert for a build that went through');
 });
 
-test('the chain at its third attempt shows on the lander status (the systems check reads it); attempts wait the backoff, and `retry` makes the next one due now', async () => {
+test('a build that stopped on its failed fix shows on the lander status as stopped for Brett (the systems check reads it), not as a chain that goes on', async () => {
   const x = scene({ fixRed: () => true });
   const opts = x.opts;
   await tick(opts); x.now.add(1);
-  // attempts 1 and 2 go red on their own CI run
-  for (const n of [1, 2]) {
-    await tick(opts); // the fix build is picked: its PR, its one CI run, red: closed
-    assert.equal(byId(x.store, 'b').fixPrs[n - 1].state, 'ci-red', `attempt ${n} is red`);
-    // the next attempt waits its backoff: nothing goes out in the same minute
-    const waitMin = L.fixBackoffMinutes(n + 1);
-    assert.ok(waitMin > 0);
-    assert.equal(byId(x.store, 'b').fixPrs.length, n, `attempt ${n + 1} is not out yet (backoff ${waitMin} min)`);
-    if (n === 1) { x.now.add(waitMin + 1); await tick(opts); assert.equal(byId(x.store, 'b').fixPrs.length, 2, 'out after the backoff'); x.now.add(1); }
-  }
-  // `lander retry b` (the systems check's Fix): due now
-  const b0 = byId(x.store, 'b');
-  assert.ok(Date.parse(b0.failure.notBefore) > Date.parse(x.now()));
-  x.store.write('b', { failure: { ...b0.failure, notBefore: x.now() } });
-  await tick(opts);
+  await tick(opts); // the fix build is picked: its PR, its one CI run, red: closed, and the original stops
   const b = byId(x.store, 'b');
-  assert.deepEqual(b.fixPrs.map((l) => l.state), ['ci-red', 'ci-red', 'fix-pending']);
+  assert.equal(b.fixPrs[0].state, 'ci-red'); assert.ok(L.isHeld(b));
+  // no backoff runs towards a second attempt, however long it waits
+  x.now.add(L.fixBackoffMinutes(2) + L.backoffMinutes(5) + 1); await tick(opts);
+  assert.equal(byId(x.store, 'b').fixPrs.length, 1); assert.equal(x.fixPr.jobs.length, 1);
   const st = await status(x.r.s, { store: x.store });
-  assert.equal(st.fixChains.length, 1);
-  assert.deepEqual({ build: st.fixChains[0].build, attempts: st.fixChains[0].attempts, state: st.fixChains[0].state }, { build: 'b', attempts: 3, state: 'fix-pending' });
-  assert.match(st.fixChains[0].why, /2 fix PRs were red for b \(tests\)\. Fix attempt 3 is being built\./);
-  assert.deepEqual(st.escalations, [], 'a fix chain is not a build that stopped for Brett: it goes on by itself');
-  assert.ok(!L.isHeld(b));
+  assert.deepEqual(st.escalations.map((e) => e.build), ['b'], 'it is a build that stopped for Brett');
+  assert.match(st.escalations[0].why, /Stopped: the fix failed \(one try\): fix attempt 1 \(fix-b-1, PR #2\) did not land/);
 });
 
 test('a fix session that does not start is started again for the same attempt after the backoff: never a new attempt, never a stop', async () => {
@@ -277,40 +279,33 @@ test('a fix session that does not start is started again for the same attempt af
   assert.deepEqual(b.fixPrs.map((l) => [l.attempt, l.state]), [[1, 'fix-landed']]);
 });
 
-test('an archived fix build is never started again: its attempt closes and the next attempt goes out as a new build', async () => {
+test('an archived fix build is never started again: its attempt closes and the build stops, no second fix goes out', async () => {
   const r = repo({ 'claude/b': { 'b.txt': 'b\n' } });
   const gh = github(r, ciBy(new Set([headOf(r, 'claude/b')]))); gh.logs[7] = 'FAIL tests';
   const now = clock(); const store = memoryStore([one('b', 'claude/b')], { now });
-  const jobs = []; const ended = [];
-  const fake = fixSessionFake(r, store, { files: (job) => ({ 'fix.txt': `attempt ${job.n}\n` }) });
-  let archive = true;
+  const jobs = []; const ended = []; const pings = [];
   const fixPr = (job) => {
     jobs.push(job.fix.id);
     // the session ends with nothing to land (or Brett cancels it): the fix build is archived
-    if (archive) { const f = store.list.find((q) => q.id === job.fix.id); f.status = 'archived'; f.archivedFrom = 'building'; return { exit: 0, session: `axf-${job.fix.id}--joey` }; }
-    return fake(job);
+    const f = store.list.find((q) => q.id === job.fix.id); f.status = 'archived'; f.archivedFrom = 'building';
+    return { exit: 0, session: `axf-${job.fix.id}--joey` };
   };
-  const opts = base(r, gh, store, now, { fixPr, fixEnd: ({ id }) => { ended.push(id); return { ok: true }; } });
+  const opts = base(r, gh, store, now, { fixPr, fixEnd: ({ id }) => { ended.push(id); return { ok: true }; }, ping: async (a) => { pings.push(a); return { sent: true }; } });
   await tick(opts);
   assert.deepEqual(jobs, ['fix-b-1']); assert.equal(byId(store, 'fix-b-1').status, 'archived');
-  // pass after pass, backoff or not: the archived build is never given another session
   now.add(L.backoffMinutes(1) + 1);
   let out = await tick(opts);
-  let b = byId(store, 'b');
+  const b = byId(store, 'b');
   assert.deepEqual(jobs, ['fix-b-1'], 'no second session under the archived build\'s name');
   assert.deepEqual(b.fixPrs.map((l) => [l.build, l.attempt, l.state]), [['fix-b-1', 1, 'ci-red']], 'its attempt is closed on the link');
-  assert.equal(b.failure.fix, undefined); assert.equal(b.failure.retry, 'fix-pr', 'the build still waits for a fix: never a stop');
-  assert.match(out.waiting, /fix attempt 1 \(fix-b-1\) was archived: attempt 2 goes out at .* \(backoff\)/);
-  assert.ok(b.notes.some((n) => /was archived: it is not started again/.test(n.text))); assert.deepEqual(ended, ['fix-b-1'], 'its worktree goes');
-  now.add(1); await tick(opts);
-  assert.deepEqual(jobs, ['fix-b-1'], 'attempt 2 waits its backoff');
-  // attempt 2 is a new build with its own id and branch; the archived one stays archived
-  archive = false; now.add(L.fixBackoffMinutes(2) + 1);
-  const outs = await run(opts, now, () => byId(store, 'b').status === 'landed');
-  b = byId(store, 'b');
-  assert.equal(b.status, 'landed', outs.map((o) => o.waiting).join(' | '));
-  assert.deepEqual(jobs, ['fix-b-1', 'fix-b-2']); assert.equal(byId(store, 'fix-b-1').status, 'archived');
-  assert.deepEqual(b.fixPrs.map((l) => [l.build, l.state]), [['fix-b-1', 'ci-red'], ['fix-b-2', 'fix-landed']]);
+  assert.equal(b.failure.fix, undefined); assert.equal(b.failure.retry, 'hold', 'the fix had its one try: the build stops');
+  assert.equal(b.failure.stopped, `${FIX_STOPPED}: fix attempt 1 (fix-b-1) did not land`);
+  assert.match(out.waiting, /stopped, needs Brett \(the fix failed \(one try\): fix attempt 1 \(fix-b-1\) did not land\)/);
+  assert.ok(out.actions.some((a) => /was archived: it is not started again, and no second fix goes out/.test(a))); assert.deepEqual(ended, ['fix-b-1'], 'its worktree goes');
+  assert.equal(pings.length, 1, 'the phone is told');
+  // pass after pass, backoff or not: nothing more goes out
+  for (let i = 0; i < 4; i++) { now.add(L.fixBackoffMinutes(2) + 1); out = await tick(opts); }
+  assert.deepEqual(jobs, ['fix-b-1']); assert.equal(byId(store, 'b').fixPrs.length, 1); assert.equal(out.lineHeld.build, 'b'); assert.equal(pings.length, 1);
 });
 
 test('fix-pr.mjs open refuses an archived fix build: nothing is cut, created or linked for it', () => {
@@ -334,7 +329,7 @@ test('no skip: the CI skip gate is never asked for a fix build or for a build wi
   gate2.decide = async (q) => { asked2.push(q.b.id); return { verdict: 'skip', rule: 'docs-only', reasons: ['docs'], go: true, record: 'r' }; };
   for (let i = 0; i < 6; i++) { await tick(o2); r2.now.add(4); }
   assert.ok(!asked2.some((id) => /^fix-/.test(id)), 'a fix build is never put to the CI skip gate');
-  assert.ok(byId(r2.store, 'b').fixPrs.length >= 2, 'the chain went on meanwhile');
+  assert.equal(byId(r2.store, 'b').fixPrs.length, 1); assert.ok(L.isHeld(byId(r2.store, 'b')), 'the red fix stopped the build: no skip, and no second fix');
   assert.equal(asked2.filter((id) => id === 'b').length, 1, 'nor is its original again');
   assert.equal(byId(r2.store, 'fix-b-1').status, 'archived', 'the red fix was closed, not skipped through');
   assert.ok(!onMain(r2.r, 'fix.txt') && !onMain(r2.r, 'b.txt'), 'nothing red reached main');

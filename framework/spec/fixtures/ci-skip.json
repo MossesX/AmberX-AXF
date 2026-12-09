@@ -7,11 +7,29 @@
   "ask",
   "no"
  ],
- "decides": [
+ "resultVerdicts": [
   "ask",
-  "auto"
+  "no"
+ ],
+ "decides": [
+  "ask"
  ],
  "defaultDecide": "ask",
+ "byRequest": "by-request",
+ "notAPerson": [
+  "rule",
+  "lander",
+  "auto",
+  "system",
+  "console-token",
+  "token",
+  "session",
+  "agent",
+  "claude",
+  "cli",
+  "mcp",
+  "voice"
+ ],
  "fileKinds": [
   "docs",
   "code",
@@ -425,14 +443,10 @@
     "enabled": true,
     "rules": {
      "docs-only": {
-      "on": true,
-      "decide": "auto"
+      "on": true
      },
      "last-step-only-failure": {
       "on": false
-     },
-     "other": {
-      "decide": "ask"
      }
     }
    },
@@ -441,7 +455,7 @@
      "id": "docs-only",
      "title": "Docs only",
      "line": "Every changed file is docs (*.md, _claude/**, docs folders): no code, schema, asset or workflow.",
-     "decide": "auto",
+     "decide": "ask",
      "on": true
     },
     {
@@ -501,7 +515,7 @@
    }
   },
   {
-   "name": "docs only, rule set to auto: skips",
+   "name": "docs only, rule set to auto (a setting from before Dec 7 2026): still only asks",
    "input": {
     "build": {
      "id": "notes",
@@ -527,7 +541,7 @@
     {
      "rule": "docs-only",
      "on": true,
-     "decide": "auto",
+     "decide": "ask",
      "match": true,
      "reasons": [
       "Every changed file is docs (4 files): no code, schema, asset or workflow."
@@ -544,7 +558,7 @@
     }
    ],
    "result": {
-    "verdict": "skip",
+    "verdict": "ask",
     "rule": "docs-only",
     "reasons": [
      "Every changed file is docs (4 files): no code, schema, asset or workflow."
@@ -822,7 +836,7 @@
    }
   },
   {
-   "name": "only the last step fails, rule set to auto: skips",
+   "name": "only the last step fails, rule set to auto: still only asks",
    "input": {
     "build": {
      "id": "build-profiles",
@@ -909,7 +923,7 @@
     {
      "rule": "last-step-only-failure",
      "on": true,
-     "decide": "auto",
+     "decide": "ask",
      "match": true,
      "reasons": [
       "Every CI failure (2 failures in 1 run) is on files the last step (s3) changed: apps/console-web/plugins/profiles/view/manager.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
@@ -918,7 +932,7 @@
     }
    ],
    "result": {
-    "verdict": "skip",
+    "verdict": "ask",
     "rule": "last-step-only-failure",
     "reasons": [
      "Every CI failure (2 failures in 1 run) is on files the last step (s3) changed: apps/console-web/plugins/profiles/view/manager.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
@@ -2786,8 +2800,8 @@
     "build": "notes",
     "pr": 12,
     "rule": "docs-only",
-    "verdict": "skip",
-    "decidedBy": "rule",
+    "verdict": "no",
+    "decidedBy": "",
     "at": "2026-11-28T17:00:00.000Z",
     "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
     "mainSha": "f69c53b63",
@@ -2878,6 +2892,65 @@
     "mainSha": "",
     "reasons": []
    }
+  },
+  {
+   "given": {
+    "build": "by-rule",
+    "verdict": "skip",
+    "decidedBy": "Rule",
+    "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967"
+   },
+   "record": {
+    "id": "ci-skip-by-rule-dd9854b61845",
+    "build": "by-rule",
+    "pr": null,
+    "rule": "",
+    "verdict": "no",
+    "decidedBy": "",
+    "at": "",
+    "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+    "mainSha": "",
+    "reasons": []
+   }
+  },
+  {
+   "given": {
+    "build": "by-token",
+    "verdict": "skip",
+    "decidedBy": "console-token",
+    "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967"
+   },
+   "record": {
+    "id": "ci-skip-by-token-dd9854b61845",
+    "build": "by-token",
+    "pr": null,
+    "rule": "",
+    "verdict": "no",
+    "decidedBy": "",
+    "at": "",
+    "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+    "mainSha": "",
+    "reasons": []
+   }
+  },
+  {
+   "given": {
+    "build": "unsigned",
+    "verdict": "skip",
+    "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967"
+   },
+   "record": {
+    "id": "ci-skip-unsigned-dd9854b61845",
+    "build": "unsigned",
+    "pr": null,
+    "rule": "",
+    "verdict": "no",
+    "decidedBy": "",
+    "at": "",
+    "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+    "mainSha": "",
+    "reasons": []
+   }
   }
  ],
  "recordsOf": [
@@ -2900,14 +2973,14 @@
    }
   },
   {
-   "name": "only the last step fails, rule set to auto: skips",
+   "name": "only the last step fails, rule set to auto: still only asks",
    "record": {
     "id": "ci-skip-build-profiles-dd9854b61845",
     "build": "build-profiles",
     "pr": 945,
     "rule": "last-step-only-failure",
-    "verdict": "skip",
-    "decidedBy": "rule",
+    "verdict": "ask",
+    "decidedBy": "",
     "at": "2026-11-28T16:23:43.000Z",
     "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
     "mainSha": "f69c53b63aa0000000000000000000000000cafe",
@@ -2925,7 +2998,7 @@
     "pr": null,
     "rule": "",
     "verdict": "no",
-    "decidedBy": "rule",
+    "decidedBy": "",
     "at": "2026-11-28T16:23:43.000Z",
     "headSha": "",
     "mainSha": "f69c53b63aa0000000000000000000000000cafe",
@@ -2934,6 +3007,147 @@
      "last-step-only-failure: The build has fewer than two steps, so there is no \"last step\" apart from the whole build."
     ]
    }
+  }
+ ],
+ "requests": [
+  {
+   "given": {
+    "build": {
+     "id": "build-profiles",
+     "pr": 945,
+     "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+     "steps": [
+      "s1",
+      "s2",
+      "s3"
+     ]
+    },
+    "by": "Brett",
+    "at": "2026-12-08T10:00:00Z",
+    "mainSha": "f69c53b63aa0000000000000000000000000cafe",
+    "why": "The red check is the last step's own test; fix forward.",
+    "case": 6
+   },
+   "record": {
+    "id": "ci-skip-build-profiles-dd9854b61845",
+    "build": "build-profiles",
+    "pr": 945,
+    "rule": "last-step-only-failure",
+    "verdict": "skip",
+    "decidedBy": "Brett",
+    "at": "2026-12-08T10:00:00.000Z",
+    "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+    "mainSha": "f69c53b63aa0000000000000000000000000cafe",
+    "reasons": [
+     "The red check is the last step's own test; fix forward.",
+     "Brett asked for this head to land without CI.",
+     "Every CI failure (2 failures in 1 run) is on files the last step (s3) changed: apps/console-web/plugins/profiles/view/manager.mjs, apps/console-web/plugins/profiles/dialogs.mjs.",
+     "Every earlier step's checks passed (s1, s2)."
+    ]
+   },
+   "allows": true,
+   "allowsAnotherHead": false
+  },
+  {
+   "given": {
+    "build": "notes",
+    "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+    "pr": 12,
+    "by": "Brett",
+    "at": "2026-12-08T10:05:00Z",
+    "case": 2
+   },
+   "record": {
+    "id": "ci-skip-notes-dd9854b61845",
+    "build": "notes",
+    "pr": 12,
+    "rule": "by-request",
+    "verdict": "skip",
+    "decidedBy": "Brett",
+    "at": "2026-12-08T10:05:00.000Z",
+    "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+    "mainSha": "",
+    "reasons": [
+     "Brett asked for this head to land without CI.",
+     "No CI skip rule matched: it lands on the request alone."
+    ]
+   },
+   "allows": true,
+   "allowsAnotherHead": false
+  },
+  {
+   "given": {
+    "build": "notes",
+    "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+    "by": "Brett"
+   },
+   "record": {
+    "id": "ci-skip-notes-dd9854b61845",
+    "build": "notes",
+    "pr": null,
+    "rule": "by-request",
+    "verdict": "skip",
+    "decidedBy": "Brett",
+    "at": "",
+    "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+    "mainSha": "",
+    "reasons": [
+     "Brett asked for this head to land without CI.",
+     "No CI skip rule matched: it lands on the request alone."
+    ]
+   },
+   "allows": true,
+   "allowsAnotherHead": false
+  },
+  {
+   "given": {
+    "build": "notes",
+    "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+    "by": "rule"
+   },
+   "record": null,
+   "allows": false,
+   "allowsAnotherHead": false
+  },
+  {
+   "given": {
+    "build": "notes",
+    "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+    "by": "console-token"
+   },
+   "record": null,
+   "allows": false,
+   "allowsAnotherHead": false
+  },
+  {
+   "given": {
+    "build": "notes",
+    "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+    "by": ""
+   },
+   "record": null,
+   "allows": false,
+   "allowsAnotherHead": false
+  },
+  {
+   "given": {
+    "build": "notes",
+    "headSha": "dd9854b61845",
+    "by": "Brett"
+   },
+   "record": null,
+   "allows": false,
+   "allowsAnotherHead": false
+  },
+  {
+   "given": {
+    "build": "",
+    "headSha": "dd9854b618458f8dda5df31b28d55c014a8cf967",
+    "by": "Brett"
+   },
+   "record": null,
+   "allows": false,
+   "allowsAnotherHead": false
   }
  ]
 }

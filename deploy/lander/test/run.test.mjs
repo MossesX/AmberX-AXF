@@ -473,14 +473,14 @@ test('landing fallback: a fallback that throws never crashes the tick', async ()
   assert.equal(out.fallback, null); assert.equal(byId(store3, 'a').status, 'landed');
 });
 
-test('fix sessions that got CI green do not use up the budget of a later clash with main: the clash gets its own fix session', async () => {
-  // the planted-ci drill of Nov 30 2026: two fix sessions on the PR branch, the second got it green, the merge was
-  // refused, main's pull conflicted, and the lander stopped with "2 fix sessions did not get it through". (Since
-  // fix-pr@1 a red CI goes out as its own fix PR; the fix sessions on the PR branch are the rules gate's, as here.)
+test('a fix session that got CI green does not use up the budget of a later clash with main: the clash gets its own one fix session', async () => {
+  // the planted-ci drill of Nov 30 2026: the fix session on the PR branch got it green, the merge was refused, main's
+  // pull conflicted, and the lander stopped with "fix sessions did not get it through". (Since fix-pr@1 a red CI goes
+  // out as its own fix PR; the fix session on the PR branch is the rules gate's, as here. fix-rule@1: one try each.)
   const r = repo({ 'claude/b-s1': { 'shared.txt': 'one\nTWO from the build\nthree\n' } });
   const gh = github(r);
   const now = clock(); const store = memoryStore([build([['s1', 'claude/b-s1']])], { now });
-  const jobs = []; let bad = 2;
+  const jobs = []; let bad = 1;
   const opts = base(r, gh, store, now, { buildRules: () => (bad > 0 ? { ok: false, failing: ['theme'], fixed: [] } : { ok: true, failing: [], fixed: [] }), fixSession: (job) => { jobs.push(job); return { exit: 0, session: `fixer-${job.n}` }; } });
   const push = (file, text, msg) => {
     sh(r.work, 'fetch', '-q', 'origin'); sh(r.work, 'checkout', '-q', '--detach', 'origin/lander/b');
@@ -489,20 +489,17 @@ test('fix sessions that got CI green do not use up the budget of a later clash w
     return sh(r.work, 'rev-parse', 'HEAD');
   };
   const until = async (ok, n = 12) => { for (let i = 0; i < n && !ok(); i++) { now.add(L.backoffMinutes(5) + 1); await tick(opts); } };
-  // the build rules fail on the PR head; so they do on the first fix's head
+  // the build rules fail on the PR head
   await tick(opts);
   await until(() => jobs.length === 1);
-  assert.equal(jobs[0].f.kind, 'rules');
-  push('fix1.txt', 'x\n', 'fix 1'); bad = 1;
-  await until(() => jobs.length === 2);
-  assert.equal(jobs[1].f.kind, 'rules'); assert.equal(jobs[1].n, 2);
-  // main changes the same line before the second fix gets it green: the merge is refused and main's pull clashes
+  assert.equal(jobs[0].f.kind, 'rules'); assert.equal(jobs[0].n, 1);
+  // main changes the same line before the fix gets it green: the merge is refused and main's pull clashes
   pushMain(r, { 'shared.txt': 'one\nTWO from main\nthree\n' }, 'main changes the same line');
-  push('fix2.txt', 'y\n', 'fix 2'); bad = 0;
-  await until(() => jobs.length === 3 || L.isHeld(store.list[0]));
+  push('fix1.txt', 'x\n', 'fix 1'); bad = 0;
+  await until(() => jobs.length === 2 || L.isHeld(store.list[0]));
   let b = store.list[0];
   assert.ok(!L.isHeld(b), `not stopped: ${b.failure?.stopped || ''}`);
-  assert.equal(jobs.length, 3); assert.equal(jobs[2].f.kind, 'clash-main'); assert.equal(jobs[2].n, 1, 'the clash starts its own fix count');
+  assert.equal(jobs.length, 2); assert.equal(jobs[1].f.kind, 'clash-main'); assert.equal(jobs[1].n, 1, 'the clash starts its own fix count');
   // the clash fix resolves the conflict and the PR lands
   sh(r.work, 'fetch', '-q', 'origin'); sh(r.work, 'checkout', '-q', '--detach', 'origin/lander/b');
   spawnSync('git', ['merge', '-q', 'origin/main'], { cwd: r.work });

@@ -3,15 +3,23 @@
  * build may merge without CI", "after a CI skip, nothing new builds or lands until main is green again", "once main is
  * patched, every open build and branch re-pulls main before it continues building or lands").
  *
- * The lander never decides anything here. It gathers what a landing looks like, asks the engine, and keeps the record:
+ * Brett, Dec 7 2026 (Tighten Up Watchdog review, rule 17): no automatic CI skips. No rule ever skips by itself; a skip
+ * exists only when Brett asks for it for one head, with his own signed-in click in the console (Skip CI: the gate
+ * plugin's person-only route `POST …/gate/ci-skip/<build>`, which writes the skip record this file reads).
+ *
+ * The lander never decides anything here, and neither does a rule. It reads the record and gathers what goes on it:
+ *   makeCiSkip        → { decide, landed }: `decide` reads the skip record of the build's head (`ci-skip/skips`, one
+ *                     document per build and head, through framework/core/data-files.mjs). A person's request for
+ *                     exactly this head = land without waiting for CI; anything else = CI decides. With a request on
+ *                     the record it asks the engine (framework/core/ci-skip.mjs evaluateCiSkip) which rule the build
+ *                     matches and writes that beside the request, as what was known when it landed: the rule never
+ *                     decides, and a request needs no matching rule. `landed` closes the record once the PR is merged
  *   gatherInputs      what the engine reads: the build (its steps in order, the PR, the head), every file the PR
  *                     changes against main, the files of each step (the builds store's list, else git), the CI runs
  *                     on the head with each failure traced to the changed files its log names
  *   readCiSkipSettings  the gate rule set's `ciSkip` section (gate-rules@1, the gate plugin's rules.json), read
- *                     defensively: no file, no section or a bad value = both rules on, decided case by case ('ask')
- *   makeCiSkip        → { decide, landed }: `decide` calls evaluateCiSkip (framework/core/ci-skip.mjs) and writes the
- *                     skip record through framework/core/data-files.mjs to `ci-skip/skips` (one document per build
- *                     and head); `landed` closes the record once the PR is merged
+ *                     defensively: no file, no section or a bad value = the gate on, both rules on. A `decide: 'auto'`
+ *                     saved before Dec 7 2026 reads as 'ask': no setting makes a rule skip by itself
  *   fixedByVerdict    the verdict hook of fix-pr@1 (red CI is fixed by its own PR off main): for a build that lands on
  *                     top of its fix, the gate's own answer (gate-rules@1 `fixedByPr`) from the check runs on the
  *                     merged head. `fixed-by-pr` is the one verdict that lands such a build; it is never a skip, and a
@@ -19,10 +27,11 @@
  *   defaultHold       the main hold, through its driver (framework/cli/main-hold.mjs): tick, blocks landing,
  *                     skip <build> --pr --sha, repull-needed <build>, repulled <build>
  *
- * A decision holds for one head only. 'skip' (a rule set to decide by itself) lands at once; 'ask' lands only when a
- * person's approval for exactly this head is on the record, and waits (`ci-skip-ask`) until someone answers. Whatever
- * cannot be read counts against the skip: no engine, no changed files, a failure no file can be tied to = CI decides.
- * A checkout without the engine or the driver (they land with the same build) behaves as it did before: no skip, no hold.
+ * A request holds for one head only: a new head needs a new request. Nothing waits for an answer any more: the lander
+ * asks nobody and writes no question. Without a request a red head goes the usual way (the fix rule), a pending one
+ * waits for CI. Whatever cannot be read counts against the skip: no record, a record for another head, a record no
+ * person signed, a record that cannot be written back = CI decides. A checkout without the engine or the driver
+ * behaves as it did before the gate: no skip, no hold.
  *
  * Environment: AXF_LANDER_CI_SKIP=off (no gate), AXF_LANDER_MAIN_HOLD=off (no hold), AXF_CI_SKIP_DIR (where the skip
  * records are kept; default <projects>/amberx-axf/_data/ci-skip/skips, the path data-store-paths.json maps to
@@ -36,18 +45,22 @@ import * as DF from '../../framework/core/data-files.mjs';
 import * as L from './lander-core.mjs';
 import { CI_SKIP_DEFAULTS, FIXED_BY_PR, fixedByPr } from '../../framework/core/gate-rules.mjs';
 import { lastFixPr } from '../../framework/core/fix-pr.mjs';
+import { BY_REQUEST, personName } from '../../framework/core/ci-skip.mjs';
 
 export const RECORD_FRAME = 'ci-skip-record@1';
-/** The state a build waits in while a person decides. */
+/**
+ * The state builds waited in while a rule's question was open (before Dec 7 2026). The lander puts no build in it any
+ * more (`decide` never answers an open 'ask'); the tick still clears it from a build that carries it.
+ */
 export const ASK_STATE = 'ci-skip-ask';
 /** The state of a build whose landing skips CI. */
 export const SKIP_STATE = 'ci-skip';
 /**
- * The starting rules, as the gate rule set carries them: each on, each decided as the rule set's own defaults say.
+ * The starting rules, as the gate rule set carries them: each on, each 'ask' (a person decides; there is no other way).
  * Made from gate-rules@1 CI_SKIP_DEFAULTS (framework/core/gate-rules.mjs), the one list of them: the lander declares
- * no rule and no default of its own.
+ * no rule of its own.
  */
-const startingRules = (d) => Object.freeze({ enabled: d.enabled, rules: Object.freeze(Object.fromEntries(Object.entries(d.rules).map(([id, r]) => [id, Object.freeze({ on: true, decide: r.decide })]))) });
+const startingRules = (d) => Object.freeze({ enabled: d.enabled, rules: Object.freeze(Object.fromEntries(Object.keys(d.rules).map((id) => [id, Object.freeze({ on: true, decide: 'ask' })]))) });
 export const DEFAULT_SETTINGS = startingRules(CI_SKIP_DEFAULTS);
 
 const str = (v, n = 300) => (typeof v === 'string' ? v.slice(0, n) : v == null ? '' : String(v).slice(0, n));
@@ -60,14 +73,14 @@ const envOf = (e, k) => (e[k] === undefined || e[k] === '' ? '' : e[k]);
 
 /**
  * A `ciSkip` section → the engine's settings: { enabled, rules: { [ruleId]: { on, decide } } }. Every starting rule is
- * there; a rule the section adds is kept. Only an explicit `false` switches the gate or a rule off, only an explicit
- * 'auto' lets a rule decide by itself: anything else is the default (on, 'ask').
+ * there; a rule the section adds is kept. Only an explicit `false` switches the gate or a rule off. `decide` is 'ask'
+ * whatever the section says: nothing in a rule set lets a rule skip by itself.
  */
 export function ciSkipSettings(section) {
   const x = obj(section); const given = obj(x.rules); const rules = {};
   for (const id of [...Object.keys(DEFAULT_SETTINGS.rules), ...Object.keys(given).filter((k) => !(k in DEFAULT_SETTINGS.rules))]) {
     const e = obj(given[id]);
-    rules[str(id, 80)] = { on: e.on !== false && e.enabled !== false, decide: e.decide === 'auto' ? 'auto' : 'ask' };
+    rules[str(id, 80)] = { on: e.on !== false && e.enabled !== false, decide: 'ask' };
   }
   return { enabled: x.enabled !== false, rules };
 }
@@ -165,24 +178,24 @@ export function writeSkip(dir, rec) {
 
 const YES = ['approved', 'approve', 'yes', 'skip'];
 const NO = ['declined', 'denied', 'rejected', 'refused', 'no'];
+/** Who signed a record: the person on its `decision`, else its `decidedBy`. '' for a rule, the lander, a token, a session. */
+export const decidedBy = (rec) => personName(obj(obj(rec).decision).by) || personName(obj(rec).decidedBy);
 /**
- * What a person decided on a record, for one head: 'approved' | 'declined' | ''. Only a record of exactly this head
- * counts. Read from `decision` (a word, or { decision | verdict | state, by }), and from the record's own verdict when
- * a person signed it (`decidedBy` that is not the rule).
+ * What a person decided on a record, for one head: 'approved' (they asked for the skip) | 'declined' | ''. Only a
+ * record of exactly this head counts, and only one a person signed: a record signed by a rule, the lander, the console
+ * token or nobody is no request, whatever its verdict says. Read from `decision` (a word, or { decision | verdict |
+ * state, by }), else from the record's own verdict ('skip' = asked for, 'no' = refused).
  */
 export function decisionOf(rec, head) {
   const r = obj(rec);
   if (!shaOf(head) || shaOf(r.headSha) !== shaOf(head)) return '';
+  if (!decidedBy(r)) return '';
   const d = r.decision;
   const word = str(typeof d === 'string' ? d : obj(d).decision ?? obj(d).verdict ?? obj(d).state, 40).trim().toLowerCase();
   if (YES.includes(word)) return 'approved';
   if (NO.includes(word)) return 'declined';
-  const by = str(r.decidedBy, 80).trim();
-  if (by && by !== 'rule' && by !== 'lander') return r.verdict === 'skip' ? 'approved' : r.verdict === 'no' ? 'declined' : '';
-  return '';
+  return r.verdict === 'skip' ? 'approved' : r.verdict === 'no' ? 'declined' : '';
 }
-/** Who decided, for the note on the build. */
-export const decidedBy = (rec) => str(obj(obj(rec).decision).by || obj(rec).decidedBy, 80).trim();
 
 /** The engine (framework/core/ci-skip.mjs of the checkout the lander runs in), or null when it is not there. */
 export async function loadEngine(repo) {
@@ -193,12 +206,13 @@ export async function loadEngine(repo) {
 
 /**
  * The gate, for the lander's tick. Injectable for tests: `evaluate` (the engine's evaluateCiSkip), `settings`, `dir`.
- *   decide({ git, b, pr, branch, head, steps, runs, ci, logOf, at, known })
- *     → { verdict: 'skip' | 'ask' | 'no', rule, reasons, decision: 'approved' | 'declined' | '', by, go, record }
- *     `go` = land without waiting for CI: verdict 'skip', or 'ask' with an approval on the record for this head.
- *     `ci` is what CI says on the head (failure, running, none, missing); `known` is what the build carries from the
- *     last tick ({ head, ci, verdict, rule, reasons }): the same head in the same CI state is not judged again, only
- *     the record is read for an answer.
+ *   decide({ git, b, pr, branch, head, steps, runs, ci, logOf, at })
+ *     → { verdict: 'ask' | 'no', rule, reasons, decision: 'approved' | 'declined' | '', by, go, record }
+ *     `go` = land without waiting for CI. True in one case only: a person's request for exactly this head is on the
+ *     record (`decision: 'approved'`, `by` the person). It then answers verdict 'ask' with the rule the build matches
+ *     ('by-request' when it matches none): the words the tick already reads as "a person approved it". No request:
+ *     verdict 'no', whatever the rules say. The verdict is never 'skip': nothing is decided by a rule.
+ *     `ci` is what CI says on the head (failure, running, none, missing), kept on the record.
  *   landed({ b, head, mergeSha, at })   the record after the merge: verdict 'skip', the merge commit, when
  */
 export function makeCiSkip({ s, env = process.env, evaluate, settings, dir = skipsDir({ env }), log = () => {} } = {}) {
@@ -211,8 +225,11 @@ export function makeCiSkip({ s, env = process.env, evaluate, settings, dir = ski
   };
   return {
     dir,
-    async decide({ git, b, pr, branch, head, steps = [], runs = [], ci = '', logOf, at, known = null }) {
-      const no = (why) => ({ verdict: 'no', rule: '', reasons: [why], decision: '', by: '', go: false, record: '' });
+    async decide({ git, b, pr, branch, head, steps = [], runs = [], ci = '', logOf, at }) {
+      const old = readSkip(dir, b.id, head);
+      const decision = decisionOf(old, head);
+      const id = skipId(b.id, head);
+      const no = (why) => ({ verdict: 'no', rule: '', reasons: [why], decision, by: decidedBy(old), go: false, record: old ? id : '' });
       // fix-pr@1 (Brett, Nov 30 2026: "never a hand fix, never a skip"): a fix build, and a build whose red CI is being
       // fixed by its own PR, never land without CI
       if (L.isFixBuild(b)) return no('A fix build never skips CI: it lands on one green run, or the next fix attempt goes out.');
@@ -221,32 +238,29 @@ export function makeCiSkip({ s, env = process.env, evaluate, settings, dir = ski
       if (!ev) return no('The CI skip engine is not in this checkout.');
       const set = settings || readCiSkipSettings(s, { env });
       if (!set.enabled) return no('The CI skip gate is off.');
-      let res;
-      if (known && known.head === head && known.ci === ci && ['ask', 'skip'].includes(known.verdict)) res = { verdict: known.verdict, rule: str(known.rule, 80), reasons: list(known.reasons) };
-      else {
-        const input = await gatherInputs({ s, git, b, pr, branch, head, steps, runs, logOf });
-        try { res = ev({ ...input, settings: set }); } catch (e) { return no(`The CI skip engine could not judge the build: ${str(e?.message || e, 200)}.`); }
-      }
-      const verdict = ['skip', 'ask'].includes(res?.verdict) ? res.verdict : 'no';
-      const reasons = list(res?.reasons).map((x) => str(x, 400)).filter(Boolean).slice(0, 20);
-      const rule = str(res?.rule, 80);
-      const old = readSkip(dir, b.id, head);
-      const decision = decisionOf(old, head);
-      const id = skipId(b.id, head);
-      if (verdict === 'no') return { verdict, rule: '', reasons, decision, by: decidedBy(old), go: false, record: old ? id : '' };
-      // the record: written when the question is first asked (or the rule decides), never over a person's answer
-      if (!old || (!decision && (old.rule !== rule || old.verdict !== verdict || old.ci !== ci))) {
-        const rec = { $axf: RECORD_FRAME, ...obj(old), id, build: b.id, pr: Number(pr) || null, rule, verdict, decidedBy: verdict === 'skip' ? 'rule' : '', at, headSha: head, mainSha: git(['rev-parse', '-q', '--verify', `refs/remotes/${s.remote}/${s.base}`]).out, reasons, ci, branch, state: verdict === 'skip' ? SKIP_STATE : ASK_STATE };
-        const bad = writeSkip(dir, rec);
+      // rule 17: no rule skips by itself, and nobody is asked. Only a person's request for this head lands it
+      if (decision === 'declined') return no(`${decidedBy(old) || 'A person'} refused a CI skip on this head: CI decides.`);
+      if (decision !== 'approved') return no('Nobody asked for a CI skip on this head: CI decides.');
+      const by = decidedBy(old);
+      // which rule the build matches is written beside the request; it changes nothing about the request
+      let res = null;
+      try { res = ev({ ...(await gatherInputs({ s, git, b, pr, branch, head, steps, runs, logOf })), settings: set }); } catch (e) { log(`${b.id}: the CI skip rules could not be tried (${str(e?.message || e, 200)}): the request stands`); }
+      const matched = res?.verdict === 'ask' || res?.verdict === 'skip' ? str(res.rule, 80) : '';
+      const rule = matched || BY_REQUEST;
+      const reasons = [`${by} asked for ${shaOf(head).slice(0, 9)} to land without CI.`, ...(matched ? list(res.reasons) : ['No CI skip rule matched: it lands on the request alone.'])].map((x) => str(x, 400)).filter(Boolean).slice(0, 20);
+      if (old.state !== SKIP_STATE || old.rule !== rule || old.ci !== ci) {
+        const main = git(['rev-parse', '-q', '--verify', `refs/remotes/${s.remote}/${s.base}`]);
+        const bad = writeSkip(dir, { $axf: RECORD_FRAME, ...old, id, build: b.id, pr: Number(pr) || old.pr || null, rule, verdict: 'skip', decidedBy: by, at: old.at || at, headSha: head, mainSha: shaOf(old.mainSha) || shaOf(main?.out), reasons, ci, branch, state: SKIP_STATE });
         if (bad) { log(`${b.id}: the skip record could not be written (${bad}): CI decides`); return no(`The skip record could not be written: ${bad}.`); }
       }
-      const go = verdict === 'skip' || (verdict === 'ask' && decision === 'approved');
-      return { verdict, rule, reasons, decision, by: verdict === 'skip' ? 'rule' : decidedBy(old), go, record: id };
+      return { verdict: 'ask', rule, reasons, decision, by, go: true, record: id };
     },
     landed({ b, head, mergeSha = '', at }) {
       const old = readSkip(dir, b.id, head);
       if (!old) return '';
-      const bad = writeSkip(dir, { ...old, verdict: 'skip', decidedBy: decidedBy(old) || 'rule', state: 'landed', mergeSha: str(mergeSha, 64), landedAt: at });
+      const by = decidedBy(old);
+      if (!by) { log(`${b.id}: the skip record of ${shaOf(head).slice(0, 9)} carries no person's request: left as it is`); return ''; }
+      const bad = writeSkip(dir, { ...old, verdict: 'skip', decidedBy: by, state: 'landed', mergeSha: str(mergeSha, 64), landedAt: at });
       if (bad) log(`${b.id}: the skip record could not be closed (${bad})`);
       return bad;
     },
