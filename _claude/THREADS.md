@@ -853,34 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-08 13:46 UTC · `syscheck-live-keys-credits` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `credits-switch-ai-keys` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `walkthrough-studio` added (8 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `walkthrough-studio-fable` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `walkthrough-harvest` added (8 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `axhub-web-app-live-at-axhub-amberxai-com-banner-` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `axhub-web-rebuild` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `syscheck-rebake` added (3 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `walkthrough-studio-deploy` added (3 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `hubstore-voice-notes` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `hubstore-fable` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `patches-settings-banner-hide` added (7 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `patches-settings-banner-hide-fable` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `plugin-model-badges-update` added (10 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `plugins-menu` added (7 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `ashes-ui` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `build-list-estimates-usd` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `banner-group` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `banner-group-fable` added (3 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `axhub-web-console-look` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `voicevault-voice-notes` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `banner-working-icon` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `banner-working-icon-fable` added (2 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `settings-asset` added (3 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `settings-asset-fable` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `hubsync` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `hub-status-badge` added (3 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `appearance-asset-tokens` added (4 steps) (all) · foreign-write
 - 2026-12-08 13:46 UTC · `appearance-asset-tokens-fable` added (5 steps) (all) · foreign-write
 - 2026-12-08 13:46 UTC · `patches-app-plugins-grid` added (2 steps) (all) · foreign-write
 - 2026-12-08 13:46 UTC · `patches-app-plugins-pilot-axhub` added (3 steps) (all) · foreign-write
@@ -1253,6 +1225,34 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-09 02:17 UTC · `fix-watchdog-rule-support-builds-1` → merging-main (all) · lander
 - 2026-12-09 02:17 UTC · `fix-watchdog-rule-support-builds-1` → landed, merged, note (all) · lander
 - 2026-12-09 02:17 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
+- 2026-12-09 02:17 UTC · `fix-watchdog-rule-support-builds-1` note (all) · verify
+- 2026-12-09 02:17 UTC · `fix-watchdog-rule-support-builds-1` note (all) · orchestrator
+- 2026-12-09 02:19 UTC · `watchdog-rule-support-builds` → pr-pulling-main, note (fresh-dec-4) · lander
+- 2026-12-09 02:20 UTC · `watchdog-rule-support-builds` → running-ci (fresh-dec-4) · lander
+- 2026-12-09 02:28 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
+- 2026-12-09 02:28 UTC · `watchdog-rule-support-builds` → failed, note (fresh-dec-4) · lander
+- 2026-12-09 02:31 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
+- 2026-12-09 02:34 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · dispatcher
+- 2026-12-09 02:43 UTC · `watchdog-rule-support-builds` → running-ci, note (fresh-dec-4) · lander
+- 2026-12-09 02:43 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
+- 2026-12-09 03:12 UTC · `watchdog-rule-support-builds` → failed, note (fresh-dec-4) · lander
+- 2026-12-09 03:12 UTC · `fix-watchdog-rule-support-builds-2` added (1 steps) (all) · lander
+- 2026-12-09 03:12 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
+- 2026-12-09 03:12 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
+- 2026-12-09 03:12 UTC · `fix-watchdog-rule-support-builds-2` note (all) · orchestrator
+- 2026-12-09 03:18 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · dispatcher
+- 2026-12-09 04:09 UTC · `fix-watchdog-rule-support-builds-2` PR 1164, note (all) · orchestrator
+- 2026-12-09 04:18 UTC · `fix-watchdog-rule-support-builds-2` s1 done (all) · headless
+- 2026-12-09 04:18 UTC · `fix-watchdog-rule-support-builds-2` note (all) · orchestrator
+- 2026-12-09 04:18 UTC · `fix-watchdog-rule-support-builds-2` → build-complete, note (all) · headless
+- 2026-12-09 04:18 UTC · `fix-watchdog-rule-support-builds-2` note (all) · orchestrator
+- 2026-12-09 04:18 UTC · `fix-watchdog-rule-support-builds-2` note (all) · orchestrator
+- 2026-12-09 04:19 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
+- 2026-12-09 04:21 UTC · `fix-watchdog-rule-support-builds-2` → merging-pr, note (all) · lander
+- 2026-12-09 04:21 UTC · `fix-watchdog-rule-support-builds-2` → pr-pulling-main (all) · lander
+- 2026-12-09 04:21 UTC · `fix-watchdog-rule-support-builds-2` → running-ci (all) · lander
+- 2026-12-09 04:50 UTC · `fix-watchdog-rule-support-builds-2` → merging-main (all) · lander
+- 2026-12-09 04:50 UTC · `fix-watchdog-rule-support-builds-2` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 

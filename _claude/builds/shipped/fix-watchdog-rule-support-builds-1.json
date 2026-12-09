@@ -1,0 +1,124 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-fix-watchdog-rule-support-builds-1",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-12-09T02:17:31Z",
+ "build": {
+  "id": "fix-watchdog-rule-support-builds-1",
+  "title": "Fix CI: Watchdog rule support builds (attempt 1)",
+  "profile": "all",
+  "category": "",
+  "priority": "P0",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "a build runs CI once. If that CI fails, the lander does NOT push fixes onto the build own branch and rerun CI there. Instead a fix session makes the fix as its own small PR (its own branch off main, only the fix), runs CI once on that, and merges it by itself. Then the original build lands on top without another full rerun of the failing cycle. A fix PR that fails gets another fix session, same way, until it works; never a hand fix, never a skip.",
+  "verbatim": true,
+  "at": "2026-11-30T00:00:00Z",
+  "source": "voice",
+  "by": "fix-watchdog-rule-support-builds-1",
+  "addenda": []
+ },
+ "brief": "# Fix CI: Watchdog rule support builds (fix attempt 1)\n\nFix build `fix-watchdog-rule-support-builds-1` for build `watchdog-rule-support-builds` (PR #1162). You run headless on Fable; nobody is watching.\n\nBrett's rule (Nov 30 2026, verbatim): \"a build runs CI once. If that CI fails, the lander does NOT push fixes onto the build own branch and rerun CI there. Instead a fix session makes the fix as its own small PR (its own branch off main, only the fix), runs CI once on that, and merges it by itself. Then the original build lands on top without another full rerun of the failing cycle. A fix PR that fails gets another fix session, same way, until it works; never a hand fix, never a skip.\"\n\n## What failed\n\nBuild `watchdog-rule-support-builds` ran CI once and it was red on `1f4688d4aa0cf992a477041f03b0eb752f7b656b`.\n\nFailing checks:\n- Build engine sweep (Node)\n\nCI is red on 1f4688d4a (Build engine sweep (Node))\n\n## Where you work\n\n- Branch: `fix/watchdog-rule-support-builds-1`, cut from `main`. Worktree: `/root/axf-builds/fix-watchdog-rule-support-builds-1`. This is the fix's own branch and the head of its own small PR: the lander opens the PR on exactly this branch, so only what is pushed to `fix/watchdog-rule-support-builds-1` reaches CI and the merge.\n- Push only to `fix/watchdog-rule-support-builds-1`. Never create, rename or push another branch for the fix (no `lander/…`, no `claude/…`, no second `fix/…`). `node deploy/lander/fix-pr.mjs branch fix-watchdog-rule-support-builds-1` prints the branch if you need to check it.\n- Never commit to, push to or check out `claude/watchdog-rule-support-builds--s36`, `claude/watchdog-rule-support-builds--s1`, `claude/watchdog-rule-support-builds--s2`, `claude/watchdog-rule-support-builds--s3`, `claude/watchdog-rule-suppor` (the build's own branch). The lander pushes nothing onto it either.\n- The failed head is there to read, never to merge: `git fetch origin 1f4688d4aa0cf992a477041f03b0eb752f7b656b`, then `git diff origin/main...1f4688d4aa0cf992a477041f03b0eb752f7b656b --stat` shows what the build changes, and `git show 1f4688d4aa0cf992a477041f03b0eb752f7b656b:<path>` shows a file as the build has it.\n\n## What to do\n\n1. Reproduce the failing checks. Read the log below first; run the same check locally, against the failed head when the failure needs the build's code (a scratch worktree: `git worktree add --detach ../fix-watchdog-rule-support-builds-1-repro 1f4688d4aa0cf992a477041f03b0eb752f7b656b`, remove it when done).\n2. Fix only what makes those checks red. Commit the fix on `fix/watchdog-rule-support-builds-1`.\n   - Where the cause is in code `main` already has (a shared module, a check, a fixture, a generated file, a test that is wrong), fix it there.\n   - Where the cause is in a file only the build has, or that the build changed, take that file from the failed head (`git checkout 1f4688d4aa0cf992a477041f03b0eb752f7b656b -- <path>`), fix it, and commit it whole. When the build lands on top, the lander takes your version of every file this PR changed.\n3. Make sure the fix stands by itself: the checks that were red pass on `fix/watchdog-rule-support-builds-1` as it is, because this PR gets one CI run of its own and must be green on it. Run them, and the checks of every file you touched.\n4. Push: `git push origin HEAD:fix/watchdog-rule-support-builds-1` (that branch and no other). Then end the session: the launcher hands the build to the lander.\n\n## Rules\n\n- Only the fix. No feature work, no refactors, no unrelated changes, no version bumps, no new steps.\n- Only the failing checks above. Another check that is red on `main` is not yours: leave it and say so in your last message.\n- Never open, merge or close a PR. Never push to `main`. Never force-push. The lander opens this branch's PR, runs CI on it once and merges it; then it merges `main` into `watchdog-rule-support-builds` and lands it on top, reading only the checks above.\n- Never skip, disable, loosen or delete a failing check or test to get it green, unless the test itself is what is wrong; then say exactly why in the commit message.\n- If this attempt's CI run is red, the lander closes this PR and opens the next attempt from `main`. There is no fix by hand and no skip.\n- One session, no sub-agents. Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- If you cannot find a fix, push nothing and end the session; say what you found in your last message. The lander starts the attempt again.\n\n## The failing log (tail)\n\n```\nin 2 stores (deploy/expected-state, framework/core): one store owns a setting; register the owner in settings-sources and read it through the resolver\n2026-12-09T00:09:23.1574721Z   new-duplicate: retries is defined in 2 stores (deploy/expected-state, framework/core): one store owns a setting; register the owner in settings-sources and read it through the resolver\n2026-12-09T00:09:23.1575772Z   count: 3 setting keys are defined in two stores; the baseline allows 0 (it only goes down)\n2026-12-09T00:09:23.1576321Z FAIL no setting key is newly defined in two stores (3 today, baseline 0)\n2026-12-09T00:09:23.1576739Z FAIL a listed duplicate that gains a store fails\n2026-12-09T00:09:23.1577126Z FAIL fewer duplicates pass and may lower the baseline\n2026-12-09T00:09:23.1577575Z settings-sources: 139/144 checks passed\n2026-12-09T00:09:23.1636685Z ##[error]Process completed with exit code 1.\n2026-12-09T00:09:23.2107265Z Post job cleanup.\n2026-12-09T00:09:23.2734860Z [command]/usr/bin/git version\n2026-12-09T00:09:23.2765249Z git version 2.56.1\n2026-12-09T00:09:23.2789145Z Temporarily overriding HOME='/home/runner/work/_temp/a383b19e-fb8e-46a9-b8b8-f24e87b92bd1' before making global git config changes\n2026-12-09T00:09:23.2790177Z Adding repository directory to the temporary git global config as a safe directory\n2026-12-09T00:09:23.2794605Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/AmberX-AXF/AmberX-AXF\n2026-12-09T00:09:23.2820414Z [command]/usr/bin/git config --local --name-only --get-regexp core\\.sshCommand\n2026-12-09T00:09:23.2844174Z [command]/usr/bin/git submodule foreach --recursive sh -c \"git config --local --name-only --get-regexp 'core\\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\"\n2026-12-09T00:09:23.3025415Z [command]/usr/bin/git config --local --name-only --get-regexp http\\.https\\:\\/\\/github\\.com\\/\\.extraheader\n2026-12-09T00:09:23.3042766Z http.https://github.com/.extraheader\n2026-12-09T00:09:23.3050653Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader\n2026-12-09T00:09:23.3079055Z [command]/usr/bin/git submodule foreach --recursive sh -c \"git config --local --name-only --get-regexp 'http\\.https\\:\\/\\/github\\.com\\/\\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\"\n2026-12-09T00:09:23.3266659Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\\.gitdir:\n2026-12-09T00:09:23.3293585Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url\n2026-12-09T00:09:23.3599660Z Cleaning up orphan processes\n2026-12-09T00:09:23.3920015Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/\n```\n\n",
+ "models": [
+  "Fable"
+ ],
+ "accounts": [
+  "hulu0241"
+ ],
+ "runs": [
+  {
+   "session": "axf-fix-watchdog-rule-support-builds-1--lenny",
+   "account": "hulu0241",
+   "model": "Fable",
+   "startedAt": "2026-12-09T00:36:28.704Z",
+   "endedAt": "2026-12-09T01:38:21.067Z",
+   "exit": 0,
+   "costUsd": 10.6439
+  }
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "Fix the red checks of watchdog-rule-support-builds",
+   "model": "Fable",
+   "estimate": "",
+   "estimateMin": 0,
+   "startedAt": "2026-12-09T00:36:28.704Z",
+   "doneAt": "2026-12-09T01:38:25.553Z",
+   "actualMin": 62,
+   "done": true
+  }
+ ],
+ "branch": "fix/watchdog-rule-support-builds-1",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 1163,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/1163"
+ },
+ "landedCommit": "5d4603dfc726bbccea2a78d6ebefe6217e6d449c",
+ "commits": [
+  "15b3d7a59523e7768621c4c67b886be2d7640597"
+ ],
+ "mergedAt": "2026-12-09T02:15:16.073Z",
+ "landedAt": "2026-12-09T02:17:06Z",
+ "files": [
+  "deploy/expected-state/cause-core.mjs",
+  "deploy/expected-state/cause.test.mjs",
+  "deploy/expected-state/watchdog-core.mjs",
+  "deploy/expected-state/watchdog.mjs",
+  "deploy/expected-state/watchdog.test.mjs",
+  "deploy/gate-drill/drill.mjs",
+  "deploy/gate-drill/drill.test.mjs",
+  "framework/cli/agent-slots.mjs",
+  "framework/core/pipeline-policy.mjs",
+  "framework/core/watchdog-rules.mjs"
+ ],
+ "areas": [
+  {
+   "kind": "deploy",
+   "id": "deploy",
+   "files": [
+    "deploy/expected-state/cause-core.mjs",
+    "deploy/expected-state/cause.test.mjs",
+    "deploy/expected-state/watchdog-core.mjs",
+    "deploy/expected-state/watchdog.mjs",
+    "deploy/expected-state/watchdog.test.mjs",
+    "deploy/gate-drill/drill.mjs",
+    "deploy/gate-drill/drill.test.mjs"
+   ]
+  },
+  {
+   "kind": "framework",
+   "id": "core",
+   "files": [
+    "framework/core/pipeline-policy.mjs",
+    "framework/core/watchdog-rules.mjs"
+   ]
+  },
+  {
+   "kind": "framework",
+   "id": "cli",
+   "files": [
+    "framework/cli/agent-slots.mjs"
+   ]
+  }
+ ],
+ "tests": [],
+ "uiReview": [],
+ "cost": {
+  "usd": 10.6439,
+  "estimated": false,
+  "tokens": {
+   "input": 110,
+   "output": 1392,
+   "cacheRead": 3882382,
+   "cacheWrite": 109111
+  }
+ },
+ "report": "",
+ "open": []
+}
