@@ -5,7 +5,7 @@
  *
  *   node apps/console-web/plugins/claude-settings/test.mjs
  */
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -13,6 +13,7 @@ const dir = mkdtempSync(join(tmpdir(), 'axf-claude-settings-'));
 process.env.AXF_CLAUDE_SETTINGS_FILE = join(dir, 'settings.json');
 process.env.AXF_CLAUDE_SETTINGS_DATA = dir;
 const core = await import('./core.mjs');
+const PP = await import('../../../../framework/core/pipeline-policy.mjs');
 const { loadRegistry, setSettings, systemOff, view, noWaitTick, passChange, passFor, inWindow, valid } = core;
 
 let n = 0; let failed = 0;
@@ -28,7 +29,12 @@ ok(reg.settings.length >= 25 && reg.groups.length >= 7, 'registry has the groups
 for (const k of ['noWait.enabled', 'noWait.includeIrreversible', 'noWait.duration', 'builds.launchWithoutAsking', 'builds.uiReviewGate', 'builds.defaultModel']) ok(reg.settings.find((s) => s.key === k)?.owner === true, `${k} is owner-only`);
 ok(reg.settings.find((s) => s.key === 'builds.alwaysNamedAgent')?.locked === true, 'named agent is locked on');
 { const g = (k) => reg.settings.find((s) => s.key === k);
-  ok(g('builds.fillSlots')?.default === true && g('builds.fillSlots').owner === 'raise' && g('builds.fillSlots').kind === 'toggle', 'Fill every slot: default on; anyone switches it off, only Brett on');
+  ok(!g('builds.fillSlots'), 'Fill every slot is no longer a setting (rule 84)');
+  ok(g('pipeline.retries')?.kind === 'number' && g('pipeline.retries').default === 3 && g('pipeline.retries').min === 0 && g('pipeline.retries').max === 10 && g('pipeline.retries').owner === 'raise', 'pipeline.retries: 3, 0-10, only Brett raises');
+  ok(g('pipeline.alerts')?.kind === 'choice' && g('pipeline.alerts').default === 'batched' && g('pipeline.alerts').options.map((o) => o.value).join() === 'batched,each', 'pipeline.alerts: batched or each, never off');
+  ok(reg.groups.some((x) => x.id === 'pipeline') && reg.tabs.find((t) => t.id === 'builds')?.groups.includes('pipeline'), 'the pipeline group has its rows on the Builds tab');
+  ok(!reg.settings.some((x) => PP.isLegacyKey(x.key)), 'no retired key is still in the registry');
+  ok(reg.settings.filter((x) => /retr/i.test(x.key)).length === 1 && reg.settings.filter((x) => /alert/i.test(x.key)).length === 1, 'one retry setting and one alert setting');
   ok(g('builds.autoQueuePending')?.default === false && g('builds.autoQueuePending').owner === true, 'Auto-queue pending builds: owner-only, off by default');
   ok(g('builds.maxParallelPerBuild')?.default === 3 && g('builds.maxParallelPerBuild').owner === 'raise' && g('builds.maxParallelPerBuild').max === 12, 'Max parallel steps per build: 3, only Brett raises'); }
 { const f = reg.settings.find((s) => s.key === 'builds.fableUpgradeApproval'); ok(f?.owner === true && f.default === false && f.kind === 'toggle', 'Fable upgrades need my approval: owner-only toggle, off by default (Brett, Nov 4 2026)'); }
@@ -61,10 +67,9 @@ ok(throwsCode(() => setSettings({ 'builds.budgetDailyUsd': 500 }, { owner: null,
 ok(throwsCode(() => setSettings({ 'builds.budgetDailyUsd': 0 }, { owner: null, env: CLEAN }), 'denied'), 'nor remove it: 0 = no cap is the highest value');
 ok(throwsCode(() => setSettings({ 'builds.autoQueuePending': true }, { owner: null, env: CLEAN }), 'denied'), 'a session cannot switch on auto-queue');
 ok(throwsCode(() => setSettings({ 'builds.autoQueuePending': true }, { owner: BRETT, env: SESSION }), 'denied'), 'nor with an owner handed over inside a session');
-ok(setSettings({ 'builds.fillSlots': false, 'builds.maxParallelPerBuild': 2 }, { owner: null, env: CLEAN }).changed.length === 2, 'a session may switch Fill every slot off and lower the per-build cap');
-ok(throwsCode(() => setSettings({ 'builds.fillSlots': true }, { owner: null, env: CLEAN }), 'denied'), 'only Brett switches Fill every slot back on');
+ok(setSettings({ 'builds.maxParallelPerBuild': 2 }, { owner: null, env: CLEAN }).changed.length === 1, 'a session may lower the per-build cap');
 ok(throwsCode(() => setSettings({ 'builds.maxParallelPerBuild': 5 }, { owner: null, env: CLEAN }), 'denied'), 'only Brett raises the per-build cap');
-ok(setSettings({ 'builds.fillSlots': true, 'builds.maxParallelPerBuild': 3, 'builds.autoQueuePending': true }, { owner: BRETT, env: CLEAN }).changed.length === 3, "Brett's console click changes all three");
+ok(setSettings({ 'builds.maxParallelPerBuild': 3, 'builds.autoQueuePending': true }, { owner: BRETT, env: CLEAN }).changed.length === 2, "Brett's console click changes both");
 setSettings({ 'builds.autoQueuePending': false }, { owner: BRETT, env: CLEAN });
 ok(setSettings({ 'builds.budgetDailyUsd': 20 }, { owner: null, env: CLEAN }).changed.length === 1, 'a session may lower a budget cap');
 ok(setSettings({ 'builds.budgetDailyUsd': 80 }, { owner: BRETT, env: CLEAN }).changed[0].to === 80, 'Brett raises it');
@@ -194,6 +199,58 @@ ok(P.changesProblem([]) && P.changesProblem([{ service: 'a', tool: 'b', policy: 
   ok(!(await core.readPolicy({ env, fetch: async () => ({ status: 404, ok: false }) })).available, 'no route on the hub: not available, no stale copy');
   ok(!(await core.readPolicy({ env, fetch: async () => { throw new Error('down'); } })).available, 'hub down: not available');
   ok(!(await core.readPolicy({ env: { HOME: '/nonexistent' } })).available, 'no token: not available');
+}
+
+// pipeline-policy@1: one retry setting, one alert setting; the old keys migrate and are removed
+{
+  const file = process.env.AXF_CLAUDE_SETTINGS_FILE;
+  const stored = () => JSON.parse(readFileSync(file, 'utf8'));
+  const spec = (k) => reg.settings.find((s) => s.key === k);
+  ok(spec('pipeline.retries').default === PP.DEFAULTS.retries && spec('pipeline.alerts').default === PP.DEFAULTS.alerts, "the registry's defaults are the reader's defaults");
+  ok(spec('pipeline.retries').min === PP.RETRIES_RANGE[0] && spec('pipeline.retries').max === PP.RETRIES_RANGE[1], 'and the same range');
+  ok(spec('pipeline.alerts').options.map((o) => o.value).join() === PP.ALERT_MODES.join(), 'and the same alert modes');
+  ok(view().values['pipeline.retries'] === 3 && view().values['pipeline.alerts'] === 'batched', 'nothing saved: the defaults are in force');
+  ok(PP.retries() === 3 && PP.alerts() === 'batched', 'the reader answers the same from the same document');
+
+  ok(throwsCode(() => setSettings({ 'pipeline.retries': 4 }, { owner: null, env: CLEAN }), 'denied'), 'a session cannot raise the retries');
+  ok(setSettings({ 'pipeline.retries': 1 }, { owner: null, env: CLEAN }).changed.length === 1 && PP.retries() === 1, 'a session may lower them; the reader sees it');
+  ok(setSettings({ 'pipeline.retries': 0 }, { owner: null, env: CLEAN }).changed[0].to === 0 && PP.retries() === 0, '0 = never retry');
+  ok(setSettings({ 'pipeline.retries': 5 }, { owner: BRETT, env: CLEAN }).changed[0].to === 5, 'Brett raises them');
+  ok(throwsCode(() => setSettings({ 'pipeline.retries': 11 }, { owner: BRETT, env: CLEAN }), 'invalid'), 'never above 10');
+  ok(setSettings({ 'pipeline.alerts': 'each' }, { owner: null, env: CLEAN }).changed.length === 1 && PP.alerts() === 'each', 'a session may set the alert mode');
+  for (const v of ['off', 'none', false]) ok(throwsCode(() => setSettings({ 'pipeline.alerts': v }, { owner: BRETT, env: CLEAN }), 'invalid'), `alerts cannot be set to ${v}, even by Brett`);
+  setSettings({ 'pipeline.alerts': 'batched', 'pipeline.retries': 3 }, { owner: BRETT, env: CLEAN });
+
+  // a retired key from a caller that has not moved yet: answered, nothing changed
+  const r = setSettings({ 'builds.fillSlots': false }, { owner: null, env: CLEAN });
+  ok(r.changed.length === 0 && r.ignored?.[0]?.key === 'builds.fillSlots' && /removed/.test(r.ignored[0].why), 'setting builds.fillSlots is ignored and says it was removed');
+  const r2 = setSettings({ 'build-watchdog.maxRetries': 9, 'talking.tone': 2 }, { owner: null, env: CLEAN });
+  ok(r2.changed.length === 1 && r2.changed[0].key === 'talking.tone' && /pipeline\.retries replaced it/.test(r2.ignored[0].why) && view().values['pipeline.retries'] === 3, 'an old retry key is ignored (it cannot raise the retries) and the rest of the patch applies');
+  ok(throwsCode(() => setSettings({ 'nope.nothing': 1 }, { owner: null, env: CLEAN }), 'not_found'), 'an unknown key is still refused');
+  setSettings({ 'talking.tone': 4 }, { owner: null, env: CLEAN });
+
+  // a stored document that still carries the old keys
+  const before = stored();
+  writeFileSync(file, JSON.stringify({ ...before, values: { ...before.values, 'pipeline.retries': undefined, 'builds.fillSlots': false, 'build-watchdog.maxRetries': 2, 'recovery-watchdog.fyi': 'each' }, changed: { ...before.changed, 'builds.fillSlots': { at: 'x', by: 'brett', via: 'console' } } }));
+  const v = view();
+  ok(v.values['pipeline.retries'] === 2 && v.values['pipeline.alerts'] === 'batched', 'old retry key is in force as pipeline.retries; a saved pipeline.alerts wins over the old alert key');
+  ok(!('builds.fillSlots' in v.values) && !v.settings.some((s) => PP.isLegacyKey(s.key)), 'no retired key in the view');
+  ok(PP.retries() === 2, 'the reader gives the same answer before the document is rewritten');
+  ok('builds.fillSlots' in stored().values, 'reading does not write');
+  const m = core.migrateStore({ by: 'test' });
+  ok(m.dropped.length === 3 && m.moved.length === 1 && m.moved[0].to === 'pipeline.retries', 'migrate reports what moved and what was dropped');
+  const after = stored();
+  ok(after.values['pipeline.retries'] === 2 && !Object.keys(after.values).some(PP.isLegacyKey) && !('builds.fillSlots' in after.changed) && !('retired' in after), 'the stored document is clean, the value kept');
+  ok(after.changed['pipeline.retries']?.via === 'migration', 'and says where the value came from');
+  ok(after.values['followAmber.enabled'] === before.values['followAmber.enabled'] && after.values['talking.tone'] === before.values['talking.tone'], 'other settings untouched');
+  ok(core.migrateStore().dropped.length === 0, 'a second migrate has nothing to do');
+  ok(view().values['pipeline.retries'] === 2, 'nothing in force changed');
+
+  // the next ordinary write cleans the document too
+  writeFileSync(file, JSON.stringify({ ...after, values: { ...after.values, 'builds.fillSlots': true } }));
+  setSettings({ 'talking.tone': 3 }, { owner: null, env: CLEAN });
+  ok(!('builds.fillSlots' in stored().values) && stored().values['talking.tone'] === 3, 'an ordinary save drops the retired key');
+  setSettings({ 'talking.tone': 4, 'pipeline.retries': 3 }, { owner: BRETT, env: CLEAN });
 }
 
 console.log(failed ? `✗ claude-settings core — ${failed}/${n} failed` : `✓ claude-settings core — ${n} checks`);

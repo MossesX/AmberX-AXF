@@ -13,5 +13,7 @@ private_tmux() {
   mkdir -p "$TMUX_TMPDIR" && chmod 700 "$TMUX_TMPDIR"
   # the launch must never ask the real watchdog for a pass or a verdict either: nothing of the test is on the VPS's lists
   export AXF_EXPECTED_STATE_LAUNCH_PASS=off AXF_EXPECTED_STATE_GATE=off
+  # nor the GitHub App broker for a key: a test session gets none unless the test names a stand-in broker itself
+  export AXF_GITHUB_KEY=off
 }
 private_tmux_end() { [[ -n "${TMUX_TMPDIR:-}" ]] && tmux kill-server >/dev/null 2>&1; return 0; }

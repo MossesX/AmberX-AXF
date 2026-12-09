@@ -190,10 +190,10 @@ stays the one statement of what may run.
 
 | | |
 |---|---|
-| Decisions | `deploy/expected-state/watchdog-core.mjs` (pure: `decide()`, `alertOf()`, settings) |
-| Runner | `deploy/expected-state/watchdog.mjs` (`run`, `status`, `log`, `settings`, `restore`; also `expected-state watchdog …`) |
+| Decisions | `deploy/expected-state/watchdog-core.mjs` (pure: `decide()`, `lifeOf()`, `policyOf()`, `alertOf()`, `batchOf()`, settings) |
+| Runner | `deploy/expected-state/watchdog.mjs` (`run`, `status`, `log`, `settings`, `policy`, `restore`; also `expected-state watchdog …`) |
 | Units | `deploy/expected-state/systemd/`: `axf-expected-state-watchdog@.service` (one pass, `%i` = trigger), `.timer` (every 5 min), `.path` (the checkout's git refs); `deploy/expected-state/install.sh` |
-| Files | beside the expected-state file: `watchdog-settings.json`, `watchdog-last.json`, `watchdog.jsonl` (every pass that found something, settings changes, restores), `watchdog-parked.json` |
+| Files | beside the expected-state file: `watchdog-settings.json`, `watchdog-last.json`, `watchdog.jsonl` (every pass that found something, settings changes, restores), `watchdog-parked.json`, `watchdog-batch.jsonl` (FYIs held for the next batch) |
 
 Triggers: the timer every 5 minutes (setting `intervalMin` 5–20: a timer pass skips itself until that long since the
 last one), every change to `/opt/axf`'s git refs (pull, merge, checkout: the path unit), and every session launch
@@ -204,7 +204,7 @@ One pass compares, against the file:
 
 | Seen | Not allowed → |
 |---|---|
-| tmux sessions named `axf-*` (others are not its business) | `tmux kill-session`; a session younger than `graceSec` (90 s) gets one pass of grace |
+| tmux sessions named `axf-*` (others are not its business) | checked for life first (below); with no life: `tmux kill-session`; a session younger than `graceSec` (90 s) gets one pass of grace |
 | `claude -p` processes, by the tmux session they run in | SIGTERM; one in no tmux session after the grace too; one inside a container is only reported |
 | builds in an active status (`ACTIVE_STATUSES` + every Pipeline 2.0 status between pending and landed) | parked: archived with `archivedFrom` and a note; its sessions are stopped with it |
 | the store's build count | further than `tolerance` from `expectedBuilds`, or from the last pass on the same build store: flagged, never acted on. Another build store made active: the expected count follows it (`store-follow`) |
@@ -212,16 +212,66 @@ One pass compares, against the file:
 Never touched: anything a protected entry allows, and anything with `pipeline-autofixer` in its name or command line
 (a guard in the code, so a broken file still never stops the Pipeline Autofixer).
 
+### Reality, not labels (Dec 7 2026)
+
+Brett kept this rule in the Tighten Up Watchdog review: the watchdog checks what is really running (slots and live
+sessions), not labels. A session whose name matches no open build is only a candidate. Before anything is stopped the
+pass reads the session's **agent slot** and its **log** (`life` on each observed session; `lifeOf()` judges it):
+
+| Evidence | Read from | Says alive when |
+|---|---|---|
+| its agent slot | the running entries of `framework/cli/agent-slots.mjs` (`loadState()`), matched by session name | the entry is `running` or `starting` and claude is not known to be gone from the session |
+| its log | the newest write among `<AXF_HEADLESS_DIR>/<session>.meter.json` and the `*.log` / `*.jsonl` files in its worktree (the slot's `cwd`, else the folder its tmux session started in) | it was written in the last `quietSec` (setting, default 600 s) |
+
+| Verdict | What the pass does |
+|---|---|
+| no life (no holding slot, log quiet or missing) | `kill-session`, as before; the reason says what the slot and the log showed |
+| alive (either one) | `alive`: **not stopped**. Brett is told at once (a warning, never batched) with the command that stops it by hand |
+| evidence not read (the slots store away, or a session with no `life`) | `unchecked`: not stopped, told at once, checked again on the next pass |
+
+A `claude -p` process inside a session goes with its session's verdict. A `claude -p` process outside every tmux
+session has no slot and no session log to read and is judged as before (grace, then SIGTERM).
+
+### Stale slot holders: one doer (Dec 7 2026)
+
+The watchdog is the one doer that clears stale slot holders. Every pass ends with
+`node framework/cli/agent-slots.mjs clear-stale --by watchdog` (after the stops, so a session stopped on this pass gives
+its slot back at once); a dry-run pass adds `--dry-run` and only lists them. Each holder cleared is a `clear-stale`
+action in the pass (logged, and part of the FYI).
+
+| `agent-slots.mjs` | |
+|---|---|
+| `clear-stale --by watchdog [--dry-run] [--json]` | clears, for entries this host started and past the start grace: a running or starting entry whose process is gone (pid dead, no tmux session); a running entry whose tmux session has no claude left (the slot is freed, the session stays for its log); a finished entry whose session is closed, or still open past `closeFinishedAfterSec` (that session is closed); a waiting entry whose waiter is gone; a heavy-lock holder whose process is gone. → `agent-slots-clear-stale@1` `{ by, at, dryRun, cleared: [{ id, kind: slot \| queue \| heavy, build, session, state, why }], closed, live }`. **Refused (exit 3) for any caller that is not `--by watchdog`** |
+| `live [--json]` | prints the live running count: what really runs on the host (build-limit@1's count, the one the hard limit refuses on), or the booked slots when that count is not known. `--json`: `agent-slots-live@1` `{ live, source: host \| snapshot \| slots, booked, max, free, emergency, at }`. The dispatcher reads the same count as its hard limit |
+
+`reap` and `sweep` still answer for the callers that have not moved yet (the launcher's sweep before a start, the
+reaper cron); they are to be retired onto the watchdog's pass.
+
+### What the watchdog follows (Dec 7 2026)
+
+Three settings are not the watchdog's own. Each follows one key of the Claude settings document
+(`/projects/_shared/_data/claude/settings.json` → `values`; `AXF_CLAUDE_SETTINGS_FILE` in tests), read on every pass
+(`policyOf()`), so the watchdog, the dispatcher and the accounts router cannot disagree. `watchdog.mjs policy [--json]`
+and `status` show them; setting one on the watchdog is refused with where it lives.
+
+| Watchdog setting | Follows | |
+|---|---|---|
+| `switchAccount` | `accounts.mode`: `one` \| `multi`, default `multi` | on in multi-account mode, off in one-account mode: in one-account mode nothing switches accounts. Carried in `status` → `settings.switchAccount` and `policy`; never stored |
+| retries | `pipeline.retries`: a whole number 0–20, default 3 | a stop that failed is tried again on later passes this many times (`watchdog-last.json` → `failures`); then the watchdog gives up on that target, stops trying and tells Brett once (`gaveUp`). A retry of a failed stop is not counted against its launcher as a new offense |
+| alerts | `pipeline.alerts`: minutes between FYI batches (0 or `each` = every FYI at once), `batched`, or `{ fyi, batchMin }`; default batched every 30 min | an FYI (severity `info`) is held in `watchdog-batch.jsonl` and sent as one alert when the oldest has waited the window; anything that needs Brett (`warning` and up: a live session left running, evidence not read, a failed stop, a store jump, an unreadable store, missing infrastructure) goes at once and takes the held FYIs along. There is no off: `notify` stays `true` and `off` is refused |
+
 Reversible: `watchdog.mjs restore <build> --why "…"` puts a parked build back to the status it left and on the list
 (`launch`), so the next pass leaves it. A stopped session is relaunched by the dispatcher once its build is back.
 
-Settings (`watchdog.mjs settings --enabled on|off --dry-run on|off --interval 5-20 --grace <s> --notify on|off --why "…"`):
+Settings (`watchdog.mjs settings --enabled on|off --dry-run on|off --interval 5-20 --grace <s> --quiet <s> --why "…"`;
+`quietSec` 60–86400 is how long a quiet log still counts as life):
 on, **dry run on** by default. Dry run decides, logs and sends the FYI with "would have", and stops nothing; it stays on
 until every launcher (dispatcher, lander, hand builds) writes the file before it starts something, or the first
 enforcing pass would park every build the dispatcher holds.
 
-FYI: one alert per pass that found something, `POST /api/alerts` source `pipeline`, key `expected-state:watchdog:<at>`,
-notify type `expected-state.watchdog` (build orchestrator `notify.json`), pushed to AmberX at normal priority.
+Alerts: one per pass that found something new, `POST /api/alerts` source `pipeline`, key `expected-state:watchdog:<at>`,
+notify type `expected-state.watchdog` (build orchestrator `notify.json`), pushed to AmberX at normal priority; sent at
+once or batched as `pipeline.alerts` says (above).
 
 Reach it: CLI above · REST `GET /api/plugins/build-orchestrator/expected-state/watchdog`, `…/watchdog/log`, <!-- axf-plugin:build-orchestrator -->
 `PUT …/watchdog/settings`, `POST …/watchdog/restore` <!-- axf-plugin:build-orchestrator --> · MCP / voice: plugin
@@ -250,7 +300,8 @@ Both used to be hand patches on the VPS (Nov 30 2026). The deploy script install
 
 Stopping a thing is not enough: whatever started it would start it again. For every session, `claude -p` process and
 build the watchdog stops, it records what launched it, blocks that launcher from starting the same thing again, and
-hands the cause to a Fable fix build. Nothing is fixed by hand.
+alerts. It files no junk fix builds (Dec 7 2026): only the same problem repeating on a known build is handed to a Fable
+fix build, left in Pending. Nothing is fixed by hand.
 
 | | |
 |---|---|
@@ -284,19 +335,21 @@ store right before and right after each launch, and a Pipeline 2.0 build that is
 its steps are in their slots has those sessions stopped at once and again by every full pass on the host
 (`stopClosedSessions`). <!-- axf-plugin:build-orchestrator -->
 
-**The fix** (`fixBuild()`): every new block files one build `watchdog-fix-<launcher>-<hash>` in the orchestrator,
-queued, one step pinned to **Fable**, carrying the evidence and the order: fix the launcher in code so it writes the
-expected-state file first (`expected-state.mjs launch`) or does not start the thing; never by hand, never by widening
-the file; a test; clear the block when merged. The fix build is put on the expected-state list first (3 days), or the
-watchdog would park it. A block hit again adds a note to its fix build instead of filing a second one.
+**The fix** (`fixBuild()`; no junk fix builds, Dec 7 2026): a first stop files nothing: the launcher is blocked, the
+stop is logged and alerted. An unknown session (its name names no build in the store) and a stray `claude -p` process
+never get a fix build, however often they come back: they are alerted and, as repeat offenders, escalated. Only when
+the same launcher starts the same **known** build's session again (a repeat offender, below) does the watchdog file one
+build `watchdog-fix-<launcher>-<hash>` in the orchestrator, one step pinned to **Fable**, carrying the evidence and the
+order: fix the launcher in code so it does not start the thing; never by hand, never by widening the rule; a test;
+clear the block when merged. The fix build is left in **Pending**: nothing the watchdog files queues itself. A block
+that has a fix build and is hit again adds a note to it instead of filing a second one.
 
 **Repeat offenders**: a block hit `REPEAT_AT` (2) times, or a launcher with `LAUNCHER_REPEAT_AT` (3) stops over its open
 blocks, is escalated on AmberX: `POST /api/alerts` source `pipeline`, key `expected-state:repeat:<block>:<n>`, severity
 critical, notify type `expected-state.repeat` (pushed, high), at most once per block every 6 hours. A cleared block hit
 again starts with its old count, so it is a repeat offender at once.
 
-Dry run reports the launcher of every would-be stop ("would block it and hand it to a Fable fix build") and writes no
-block and files nothing.
+Dry run reports the launcher of every would-be stop ("would block it and alert") and writes no block and files nothing.
 
 Reach it: CLI `watchdog.mjs blocks [--all]`, `clear …`, `gate …` · REST `GET …/expected-state/watchdog/blocks`,
 `POST …/watchdog/clear` <!-- axf-plugin:build-orchestrator --> · MCP / voice: plugin commands

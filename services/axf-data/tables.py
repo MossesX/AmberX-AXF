@@ -974,15 +974,60 @@ XG_SHARES = RecordTable('xg_shares', _XG, XG_SHARE_COLS,
                         r'^shares/[^/]+\.json$')
 XG_TABLES = [XG_MEDIA, XG_ALBUMS, XG_ALBUM_ITEMS, XG_POSTS, XG_POST_MEDIA, XG_COMMENTS, XG_LIKES, XG_SHARES]
 
+# The tables behind the Tighten Up Watchdog rule decisions (build watchdog-rule-support-builds). One item is one row;
+# every namespace starts in `local` mode (the store default) and moves local → shadow → cutover through data-mode.
+#   features/<id>.json                               features           features@1: one row per feature (the catalog, the feature
+#                                                                       tracker and the Shipped features manifests become these rows)
+#   settings-store/<plugin>/<id>.json                settings_store     settings-store@1: one row per setting or switch a plugin
+#                                                                       registers; `default`, `value` and `rules` (rule ids) in extra
+#   plugins/gate/build-rules/store.json              build_rules        build-rules-store@1: one row per rule (list `rules`, keyed by  # axf-plugin:gate
+#                                                                       id, in tab order); rev, at, updatedBy, seededFrom in store_heads
+#   plugins/rule-decisions/decisions/<id>.json       rule_decisions     one row per rule the review decided on: kept or not, the      # axf-plugin:rule-decisions
+#                                                                       decision, its type, who decided; conflicts and reasons in extra
+#   plugins/rule-decisions/log/<id>.json             rule_decision_log  one row per entry of the rule decision log                    # axf-plugin:rule-decisions
+FEATURE_COLS = [Col('schema', '$axf'), Col('id'), Col('title'), Col('status'), Col('kind'), Col('area'), Col('category'), Col('module'), Col('plugin'), Col('app'),
+                Col('wave', type='int'), Col('build'), Col('branch'), Col('pr', type='int'), Col('source'), Col('shipped_at', 'shippedAt'),
+                Col('created_at', 'createdAt'), Col('updated_at', 'updatedAt'), Col('updated_by', 'updatedBy')]
+FEATURES = RecordTable('features', 'features', FEATURE_COLS,
+                       'features (features@1, features/<id>.json): one row per feature with its status, where it lives (area, module, plugin, app) and the build, '
+                       'branch and PR that shipped it; everything else a feature carries in extra')
+SETTINGS_STORE_COLS = [Col('schema', '$axf'), Col('id'), Col('plugin'), Col('label'), Col('value_type', 'type'), Col('owner_only', 'ownerOnly', 'bool'),
+                       Col('created_at', 'createdAt'), Col('updated_at', 'updatedAt'), Col('updated_by', 'updatedBy')]
+SETTINGS_STORE = RecordTable('settings_store', 'settings-store', SETTINGS_STORE_COLS,
+                             'the one settings store (settings-store@1, settings-store/<plugin>/<id>.json): one row per setting or switch a plugin registers '
+                             '(id, plugin, type, owner-only); its default, its value and the rule ids it is tied to in extra')
+_GATE = 'gate/'                                                                                                      # axf-plugin:gate
+BUILD_RULE_COLS = [Col('schema', '$axf'), Col('id'), Col('title'), Col('text'), Col('doer'), Col('kind'), Col('phase'), Col('enabled', type='bool'), Col('check_cmd', 'check'),
+                   Col('autofix'), Col('brief_block', 'briefBlock'), Col('applies'), Col('rev', type='int'), Col('created_at', 'createdAt'), Col('updated_at', 'updatedAt'),
+                   Col('updated_by', 'updatedBy'), Col('note')]
+BUILD_RULES = DocTable('build_rules', 'plugins', _GATE + 'build-rules/store.json', {'rules': ListSpec('build_rules', BUILD_RULE_COLS, 'rules', key='id')},
+                       'the build rules the VPS owns (build-rules-store@1, plugins/gate/build-rules/store.json): one row per rule keyed by its id, in tab order '  # axf-plugin:gate
+                       '(doer, kind, phase, enabled, check, autofix, brief block); when and sources in extra, the store rev and seededFrom in store_heads')
+RULE_DECISION_COLS = [Col('schema', '$axf'), Col('id'), Col('number', type='int'), Col('title'), Col('kept', type='bool'), Col('decision'),
+                      Col('decision_type', 'decisionType'), Col('decided_by', 'decidedBy'), Col('decided_at', 'decidedAt'), Col('why_kept', 'whyKept'),
+                      Col('updated_at', 'updatedAt')]
+RULE_DECISION_LOG_COLS = [Col('schema', '$axf'), Col('id'), Col('rule'), Col('at'), Col('by'), Col('action'), Col('decision'), Col('decision_type', 'decisionType'),
+                          Col('note')]
+RULE_DECISIONS = RecordTable('rule_decisions', 'plugins', RULE_DECISION_COLS,
+                             'rule decisions (plugins/rule-decisions/decisions/<id>.json): one row per rule or item the Tighten Up Watchdog review decided on '  # axf-plugin:rule-decisions
+                             '(kept or not, the decision, its type, who decided and when, why one was kept); what is behind it and the conflicting rules in extra',
+                             r'^rule-decisions/decisions/[^/]+\.json$')                                                 # axf-plugin:rule-decisions
+RULE_DECISION_LOG = RecordTable('rule_decision_log', 'plugins', RULE_DECISION_LOG_COLS,
+                                'the rule decision log (plugins/rule-decisions/log/<id>.json): one row per entry (the rule, when, who, the action, the decision '  # axf-plugin:rule-decisions
+                                'and its type, a note); before and after in extra',
+                                r'^rule-decisions/log/[^/]+\.json$')                                                    # axf-plugin:rule-decisions
+RULE_SUPPORT_TABLES = [FEATURES, SETTINGS_STORE, BUILD_RULES, RULE_DECISIONS, RULE_DECISION_LOG]
+
 TABLES: list = [BUILD_ITEMS, BUILD_IDS, BUILDS, UI_REVIEW, CONTROL, SETTINGS, PLANNER, NOTES, AGENT_SLOTS, CATALOG_FEATURES, CATALOG_LIBRARIES, PROJECT_RULES, SESSIONS, CODEBASE_CHANGES,
-                 CI_SKIPS, MAIN_HOLD, ACCOUNT_SWITCHES, LANDER_STALLS, BUILD_REACH,
+                 CI_SKIPS, MAIN_HOLD, ACCOUNT_SWITCHES, LANDER_STALLS, BUILD_REACH, *RULE_SUPPORT_TABLES,
                  PLAN_ITEMS, PLAN_PROFILES, PLAN_PROJECTS, PROJECTS, PLAN_MEDIA, PLANNER_HISTORY, PLANNER_CATEGORIES, PLANNER_LISTS, PLANNER_TREE,
                  *AUTOFIX_TABLES, FIXER_RUN_EVENTS, *PHONE_OVERLAY_TABLES, *XG_TABLES]
 _BY_NAME = {t.name: t for t in TABLES}
 # Tables a key already stored elsewhere (records, blobs) moves into on connect (PgStore._backfill): the ones added after
 # the first copy. A table joins this list the release it is added; the backfill is idempotent and checks every key.
 BACKFILL = {'build_items', 'build_ids', 'ci_skips', 'main_hold', 'account_switches', 'lander_stalls', 'watchdog_build_reach', 'agent_slots', 'sessions', 'codebase_changes', 'catalog_features', 'catalog_libraries', 'project_rules', 'plan_items', 'plan_profiles', 'plan_projects', 'projects', 'plan_media', 'planner_history', 'planner_categories', 'planner_lists', 'planner_tree',
-            *(t.name for t in AUTOFIX_TABLES), 'fixer_run_events', *(t.name for t in PHONE_OVERLAY_TABLES), *(t.name for t in XG_TABLES)}
+            *(t.name for t in AUTOFIX_TABLES), 'fixer_run_events', *(t.name for t in PHONE_OVERLAY_TABLES), *(t.name for t in XG_TABLES),
+            *(t.name for t in RULE_SUPPORT_TABLES)}
 
 HOLDS = {
     'keys': 'every key: kind, rev, etag, when, who, size, content type, tombstone, which table holds its body',

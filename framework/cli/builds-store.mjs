@@ -22,6 +22,9 @@
  *                                                           (plus step dependencies: missing ids and cycles)
  *   … migrate-deps [--dry]                                  step-dependency migration (build-pipeline@1): older builds get
  *                                                           no dependsOn; stamps meta.versions.stepDeps in one journal line
+ *   … migrate-fields [--dry]                                rule 25 fields migration: older records keep their defaults; a
+ *                                                           build with fixFor becomes kind fix, one sent to emergency kind
+ *                                                           emergency; stamps meta.versions.buildFields in one journal line
  *   … export                                                regenerate the pending and queue exports of the store
  *   … query [--status a,b] [--project p] [--limit n] [--offset n]   a page of build rows (no steps, no notes) with the
  *                                                           total and the counts per status
@@ -192,7 +195,10 @@ export class StoreConflict extends Error {}
  *                   store's is refused (StoreTooNew): pull main, then write. Raise it by one whenever a release
  *                   changes what a stored field means, so that older code must not write at all.
  */
-export const STORE_VERSION = 2;
+// 3 (Dec 8 2026, rule 25 fields): `kind` gained fix / emergency / agent-job and `landed` gained installedAt / installOk.
+// Both are fields older code knows and rewrites (kind back to build, landed without the install result), so keepStore
+// cannot carry them through an older checkout: it must not write.
+export const STORE_VERSION = 3;
 /** This checkout's builds-store code is older than the store it is asked to write (code 'stale_checkout'). */
 export class StoreTooNew extends Error { constructor(have, mine = STORE_VERSION) { super(`this checkout's builds store code is version ${mine}, the store is at version ${have}: update the checkout (pull main) before writing builds`); this.code = 'stale_checkout'; this.storeVersion = have; } }
 const versionOf = (store) => (Number.isInteger(store?.storeVersion) && store.storeVersion > 0 ? store.storeVersion : 1);
@@ -1550,6 +1556,15 @@ export function migrateStepDepsNow(by = 'migration') {
   return { report, rev: r.rev };
 }
 
+/** Run the rule 25 fields migration under the store lock (journalled once as `migrate-build-fields`). Idempotent: a second run writes nothing. */
+export function migrateBuildFieldsNow(by = 'migration', { dry = false } = {}) {
+  const preview = core.migrateBuildFields(loadStore(), { by }).report;
+  if (dry || (!preview.stamped && !preview.rekinded.length)) return { report: preview, dry, rev: readStore().rev };
+  let report;
+  const r = withStore((s) => { const m = core.migrateBuildFields(s, { by }); report = m.report; return m.store; }, { by, action: 'migrate-build-fields', note: `rule 25 fields v${core.BUILD_FIELDS_VERSION}: older records keep their defaults; ${preview.rekinded.length} build(s) get the kind their record says (fix / emergency)` });
+  return { report, dry: false, rev: r.rev };
+}
+
 /**
  * Run the one-id migration under the store lock (journalled once as `migrate-build-id`), then give every build that
  * exists a `legacy` provenance record. Idempotent: a second run stamps nothing and writes only what is missing.
@@ -1700,6 +1715,13 @@ async function main(argv) {
     const r = migrateBuildIdNow(process.env.AXF_ACTOR || 'cli', { dry: rest.includes('--dry') });
     const x = r.report;
     return out({ ok: true, ...r }, `${r.dry ? 'dry run: ' : ''}one build ID v${x.version}: ${x.stamped ? (r.dry ? 'would stamp the store' : 'stamped the store') : `already stamped (${x.since})`}; ${x.builds} builds, ${x.aliasKept} keep a planRef alias${r.dry ? '' : `; ${x.legacyWrote} legacy record(s) written, ${x.legacyKept} already there`}${x.badIds?.length ? `; ${x.badIds.length} id(s) that are not valid build IDs and have no alias` : ''}`);
+  }
+  if (cmd === 'migrate-fields') {
+    // rule 25 fields (Dec 7 2026): stamp the store once (journalled) and give older fix / emergency builds their kind
+    const r = migrateBuildFieldsNow(process.env.AXF_ACTOR || 'cli', { dry: rest.includes('--dry') });
+    const x = r.report;
+    const kinds = Object.entries(x.kinds).map(([k, v]) => `${v} ${k}`).join(', ');
+    return out({ ok: true, ...r }, `${r.dry ? 'dry run: ' : ''}rule 25 fields v${x.version}: ${x.stamped ? (r.dry ? 'would stamp the store' : `stamped the store (rev ${r.rev})`) : 'already stamped'}; ${x.builds} builds (${kinds || 'none'}); ${x.rekinded.length} ${r.dry ? 'would get' : 'got'} a kind from their record${x.rekinded.length ? ` (${x.rekinded.slice(0, 10).map((k) => `${k.id} → ${k.to}`).join(', ')}${x.rekinded.length > 10 ? ', …' : ''})` : ''}; ${x.landedUnchecked} landed build(s) carry no install result (none is made up)`);
   }
   if (cmd === 'export') { exportNow(); return out({ ok: true }, 'exports written'); }
   if (cmd === 'migrate-deps') {

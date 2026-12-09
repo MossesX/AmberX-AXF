@@ -7,6 +7,8 @@
  *   … get [key] [--json]                     one setting, or all of them
  *   … set key=value [key=value…] [--by who] [--json]   non-owner settings only (owner-only ones: Brett, in the console)
  *   … registry [--json]                      the open registry (groups + settings)
+ *   … migrate [--by who] [--json]            drop retired keys from the stored document (their values are already
+ *                                            in force under pipeline.retries / pipeline.alerts); changes nothing else
  *   … view [get] --device <id> | view set k=v… --device <id> | view devices   the view per device
  *   … policy [get] | policy plan             axHub's live tool policy; what the default would change
  *   … policy set                             always refused: only Brett's own hub session changes it
@@ -17,7 +19,7 @@
  * Exit codes: 0 ok · 1 failed · 2 usage · 4 denied.
  */
 import { readFileSync } from 'node:fs';
-import { SettingsError, getView, hubBase, loadRegistry, noWaitTick, passChange, passFor, readPolicy, readViews, setSettings, setView, systemOff, view } from './core.mjs';
+import { SettingsError, getView, hubBase, loadRegistry, migrateStore, noWaitTick, passChange, passFor, readPolicy, readViews, setSettings, setView, systemOff, view } from './core.mjs';
 import { counts, planDefaults } from './web/policy-core.mjs';
 
 const argv = process.argv.slice(2);
@@ -58,12 +60,16 @@ try {
     const patch = {};
     for (const a of args) { const i = a.indexOf('='); if (i < 1) { process.stderr.write(`usage: set key=value …\n`); process.exit(2); } patch[a.slice(0, i)] = a.slice(i + 1); }
     const r = setSettings(patch, { owner: null, by });
-    out({ ok: true, changed: r.changed }, r.changed.length ? r.changed.map((c) => `${c.key}: ${show(c.from)} → ${show(c.to)}`).join('\n') : 'nothing changed');
+    out({ ok: true, changed: r.changed, ...(r.ignored ? { ignored: r.ignored } : {}) }, [...(r.changed.length ? r.changed.map((c) => `${c.key}: ${show(c.from)} → ${show(c.to)}`) : ['nothing changed']), ...(r.ignored ?? []).map((i) => `ignored: ${i.why}`)].join('\n'));
   } else if (cmd === 'owner-set') {
     const { patch, owner, by } = stdin();
     const r = setSettings(patch, { owner: owner ?? null, by: by || 'console' });
     const values = r.view.values;
-    out({ ok: true, changed: r.changed, pass: passChange(r.changed, values), passInput: passFor(values), view: r.view });
+    out({ ok: true, changed: r.changed, ...(r.ignored ? { ignored: r.ignored } : {}), pass: passChange(r.changed, values), passInput: passFor(values), view: r.view });
+  } else if (cmd === 'migrate') {
+    // retired keys out of the stored document (their values are already in force under pipeline.retries / pipeline.alerts)
+    const r = migrateStore({ by: flag('--by') || process.env.AXF_SESSION || process.env.AXF_AGENT || 'cli' });
+    out({ ok: true, ...r }, r.dropped.length ? [...r.moved.map((m) => `${m.from} → ${m.to} = ${show(m.value)}`), `removed: ${r.dropped.join(', ')}`].join('\n') : 'nothing to migrate');
   } else if (cmd === 'view') {
     const device = flag('--device');
     const by = flag('--by') || process.env.AXF_SESSION || process.env.AXF_AGENT || 'cli';
@@ -98,7 +104,7 @@ try {
   } else if (cmd === 'system-off') {
     const [key, ...why] = args;
     out({ ok: true, ...systemOff(key, why.join(' ') || 'system') });
-  } else { process.stderr.write('usage: claude-settings.mjs [get [key] | set k=v… | registry] [--json]\n'); process.exit(2); }
+  } else { process.stderr.write('usage: claude-settings.mjs [get [key] | set k=v… | registry | migrate] [--json]\n'); process.exit(2); }
 } catch (e) {
   const code = e instanceof SettingsError ? e.code : 'unexpected';
   out({ ok: false, code, message: e?.message ?? String(e) }, `${code}: ${e?.message ?? e}`);

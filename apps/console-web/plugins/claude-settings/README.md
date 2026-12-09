@@ -16,10 +16,22 @@ Tabs are data: `tabs` in `registry.json` lists groups. A group no tab lists show
 | Tab | Holds |
 | --- | --- |
 | Approvals & veto | No wait, tool policy, longest pass |
-| Builds | Builds, Verification |
+| Builds | Builds, Pipeline and watchdog, Verification |
 | Talking | Talking |
 | Notifications | Notifications |
 | Follow & memory | Follow Amber, Memory and notes |
+
+## Pipeline and watchdog: one retry setting, one alert setting
+
+`pipeline.retries` (0-10, default 3; anyone lowers it, only Brett raises it) and `pipeline.alerts` (`batched` or `each`;
+there is no off, and anything that needs Brett goes at once in both) are the only retry and alert settings of the
+dispatcher, the lander and every watchdog (pipeline-policy@1; Tighten Up Watchdog rules 79, 83, 84). Doers read them
+with `framework/core/pipeline-policy.mjs` (`retries()`, `alerts()`, `mayRetry()`, `alertRoute()`; defaults when the
+document or a key is missing). Check: `node framework/spec/check-pipeline-policy.mjs`.
+
+Retired: the old per-watcher retry and alert keys and `builds.fillSlots` (the reader's `LEGACY` list). A stored one is
+folded into the two settings when the document is read and leaves it on the next save or with `claude-settings.mjs
+migrate`; a caller that still sets one gets it back under `ignored`, nothing changed.
 
 ## Approvals & veto
 

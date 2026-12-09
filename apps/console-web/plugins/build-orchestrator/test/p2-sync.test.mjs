@@ -39,7 +39,7 @@ const prCmd = `if [ "$AXF_PR_ACTION" = ready ]; then echo "ready $AXF_PR_NUMBER"
 Object.assign(process.env, {
   AXF_BUILDS_STORE: join(tmp, 'store.json'), AXF_BUILDS_LIVE: '0', AXF_BUILD_HOOKS: 'off', AXF_BUILDS_EXPORT: '0', AXF_DATA_DIR: 'off', AXF_SHIPPED: 'off',
   AXF_PIPELINE_DIR: join(tmp, 'pipe'), AXF_DISPATCH_DIR: join(tmp, 'pipe'), AXF_SLOTS_DIR: join(tmp, 'slots'), AXF_SLOTS_TMUX: 'off', AXF_BUILD_LOCK_TMUX: 'off',
-  AXF_PIPELINE_LAUNCHER: launcher, AXF_PIPELINE_SPLITTER: fable, AXF_PIPELINE_WORKTREES: wt, AXF_PIPELINE_WORKTREE_MODE: 'mkdir', AXF_PIPELINE_CONSOLE: 'off', AXF_CREW_SAY: 'off', AXF_BUILD_LIMIT: 'off',
+  AXF_PIPELINE_LAUNCHER: launcher, AXF_PIPELINE_SPLITTER: fable, AXF_PIPELINE_WORKTREES: wt, AXF_PIPELINE_WORKTREE_MODE: 'mkdir', AXF_PIPELINE_CONSOLE: 'off', AXF_CREW_SAY: 'off', AXF_BUILD_LIMIT: 'off', AXF_PIPELINE_LAND_GATE: 'off',
   AXF_P2_SLOTS: '4', AXF_P2_ALIVE: '', AXF_P2_UPDATES: updates, AXF_P2_DRAFT_PR_CMD: prCmd, AXF_P2_LANDER: 'off',
   AXF_P2_ACCOUNTS: JSON.stringify([{ name: 'a', usable: true, free: 6, running: 0, usageLeft: 0.9 }, { name: 'b', usable: true, free: 6, running: 0, usageLeft: 0.8 }]),
 });
