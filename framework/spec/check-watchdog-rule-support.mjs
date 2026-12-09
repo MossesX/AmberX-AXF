@@ -86,8 +86,6 @@ export const PARTS = [
   { step: 's32', label: 'UI Review shots job', file: 'deploy/ui-review-shots.mjs' },
   { step: 's36', label: 'Build orchestrator context menu', file: 'apps/console-web/plugins/build-orchestrator/web/contextMenu.ts' },
   { step: 's36', label: 'Plan Studio 2.0 context menu', file: 'apps/console-web/plugins/plan-studio-2/web/contextMenu.ts' },
-  { step: 's38', label: 'Secret scan workflow', file: '.github/workflows/secret-scan.yml' },
-  { step: 's38', label: 'Main protection plan (not applied)', file: 'deploy/github/protect-main.mjs' },
 ];
 
 const has = (rel, root) => existsSync(join(root, rel));
@@ -132,9 +130,6 @@ export const SEAMS = [
   { id: 'lander-notify-types', steps: ['s9', 's12'], label: 'The lander\'s new alert types are declared in a notify.json',
     needs: ['deploy/lander/hooks/main-moved.mjs'],
     closed: (root) => mentions('apps/console-web/plugins', /lander\.main-moved/, root, { ext: /notify\.json$/ }) },
-  { id: 'secret-scan-called', steps: ['s38'], label: 'CI calls the secret scan workflow',
-    needs: ['.github/workflows/secret-scan.yml'],
-    closed: (root) => mentions('.github/workflows', /secret-scan\.yml/, root, { skip: ['.github/workflows/secret-scan.yml'] }) || mentions('deploy/lander', /secret-scan/, root) },
   { id: 'ui-review-shots-scheduled', steps: ['s32'], label: 'Something on the VPS starts the UI Review shots job',
     needs: ['deploy/ui-review-shots.mjs'],
     closed: (root) => mentions('deploy', /ui-review-shots\.mjs/, root, { skip: ['deploy/ui-review-shots.mjs', 'deploy/test-ui-review-shots.mjs'], ext: /\.(mjs|sh|service|timer|json)$/ }) },

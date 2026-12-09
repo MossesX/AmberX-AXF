@@ -22,7 +22,7 @@ node framework/spec/check-watchdog-rule-support.mjs --json
 ```
 
 It runs the build's 15 checks one after the other and reports each as passed, failed or missing (the check or a file
-it needs is not in the checkout). Then it lists 17 parts that have no check of their own as present or missing, and 11
+it needs is not in the checkout). Then it lists 15 parts that have no check of their own as present or missing, and 10
 seams between steps as closed, open or not here yet. Exit 0 when every check that is present passes; `--strict` also
 fails on anything missing or open.
 
@@ -49,6 +49,9 @@ Result on a scratch merge of every pushed step branch (main at `51a343ede`, s1 t
 15 of 15 passed, 15 of 17 parts present (the two context menu files of s36 were missing), 11 seams open (listed under
 [Seams still open](#seams-still-open)). On this step's own branch, cut from main, only `check-ci-skip-flow.mjs` and
 `check-builds-store.mjs` are present; both pass and the other 13 report as missing.
+
+After that run, rule 46 (step s38) was taken out on Brett's word (Dec 8 2026). Its two parts and its one seam are no
+longer listed, so the script now lists 15 parts and 10 seams.
 
 The scratch merge was not clean: s21 edits `framework/assets/job-type/land-build.json` and s35 deletes it. The
 deletion is the right side (landing is no longer a job type). Every other branch merged without a conflict.
@@ -90,7 +93,7 @@ branches.
 | 25 | A regular log for now, default look, shaped for the log library | s30 | `web/log/LogPanel.tsx`; the guess at the library's shape is noted in the plugin README | |
 | 26 | Rules 41, 67: one UI Review shots rule | s32 | `deploy/ui-review-shots.mjs` (captures and submits missing shots, checks the submitted screens are in the live console), test `deploy/test-ui-review-shots.mjs` | Nothing on the VPS starts the job yet |
 | 27 | Rules 44, 49: recording and the banner entry join the session start | s16 | The session-start bundle starts the recording and creates the in-progress banner entry | |
-| 28 | Rule 46: protect main, scan for secrets | s38 | `.github/workflows/secret-scan.yml`, `.github/secret-scan-allow.txt`, `deploy/github/protect-main.mjs` | Protection is not applied (see [Main protection](#main-protection-not-decided)). No workflow calls the scan yet |
+| 28 | Rule 46: protect main, scan for secrets | s38 | None in this build | Left out on Brett's word (Dec 8 2026): rule 46 is not decided. The three files step s38 wrote were taken out before landing (see [Main protection](#main-protection-not-decided)) |
 | 29 | Rule 47: one phone app delivers every push | s34 | `apps/console-web/plugins/phone-connect/`: no fallback to another app, delivery recorded per push, `undelivered.json`, systems check item `phone-connect-delivery` with Retry, `axf phone undelivered` | The plan item still asks Brett to confirm Phone Connect is the app. UI Review pending |
 | 30 | Rule 51: rebuild shots to UI Review, rebuild log from the builds store | s33 | `framework/cli/rebuild-shots.mjs --rebuild <build>`, `framework/cli/rebuild-log.mjs` (`rows`, `write`, `check`, `print`) | |
 | 31 | Rule 57: agent jobs are builds store records | s35 | `framework/cli/agent-job.mjs` (`kind: agent-job`, `jobType`, agent, cost), job-type@1 `changesCode`, `land-build` deleted | |
@@ -174,7 +177,6 @@ them; each is one small edit.
 | `emergency-rule-dispatcher` | s8 | the dispatcher calls `emergency.mjs` `startHold` / `pass` | Emergency builds run on the older path (`framework/cli/emergency-builds.mjs`) |
 | `pipeline-policy-readers` | s7 | the watchdog and the dispatcher read through `pipeline-policy.mjs` | Works today (both read the same two keys); three readers to keep in step instead of one |
 | `lander-notify-types` | s9, s12 | `lander.fix-failed` and `lander.main-moved` in the orchestrator's notify.json | The alerts go through the alert hub without a declared type |
-| `secret-scan-called` | s38 | `android.yml` or the lander's CI dispatch calls `secret-scan.yml` | The scan runs on main and `queue/**` pushes and by hand, not as part of a PR's required checks |
 | `ui-review-shots-scheduled` | s32 | a timer or the lander's post-merge stage starts `deploy/ui-review-shots.mjs` | The job runs only by hand |
 | `checks-in-ci` | s40 | the CI workflow runs the new checks (only `check-agent-job.mjs` is listed) | Nine new checks and this script run only by hand. One line closes it: `node framework/spec/check-watchdog-rule-support.mjs` |
 
@@ -210,12 +212,10 @@ step did not call for a review item.
 
 ## Main protection: not decided
 
-Planning item 28 is Amber's suggestion; Brett has not decided it. `deploy/github/protect-main.mjs` prints the plan by
-default and changes nothing. With `--apply --yes` it applies the branch-protection ruleset plus restrict-updates, with
-the lander's GitHub App and the deploy keys as the only bypass, so builds-live status commits keep landing. It refuses
-without the app id or the builds-live deploy key. It has to fit rule 7's switch and Brett's one-merge override, which
-is why it waits for him. The steps are in the script's header. The secret scan workflow is separate and does not need
-the decision.
+Planning item 28 (rule 46) is Amber's suggestion; Brett has not decided it, and on Dec 8 2026 he said to skip it for
+now. Step s38 wrote a secret scan workflow, its allow list and a script that prints a main-protection plan. All three
+files were taken out of the build before it landed, and nothing was applied on GitHub. The step's commit stays in the
+git history if the work is wanted later.
 
 ## Known gaps
 
@@ -225,7 +225,8 @@ the decision.
   and builds@1. job-type@1 `changesCode` and the Android console's `tracker.json` asset copy are recorded by s35 and
   s21. step-groups@1, completely-landed@1, pipeline-policy@1 and features@1 have no fixture file to replay yet.
 - **Context menus (items 46, 47).** s36 was not pushed when this was written.
-- **Open seams.** The eleven above. The first three change behaviour: no install result is written, the settings
+- **Open seams.** The ten above (the eleventh, the secret scan seam, went out with rule 46). The first three change
+  behaviour: no install result is written, the settings
   store does not answer, and nobody can ask for a CI skip.
 - **Plan items built narrower than worded.** Item 1 (no automatic filing of features, Shipped features plugin not
   removed), item 2 (heartbeat check not running), item 6 (all required checks, not only the changed parts), item 7
