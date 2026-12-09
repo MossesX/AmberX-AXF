@@ -809,6 +809,22 @@
        "drift": 0,
        "lastDriftAt": ""
       },
+      "features": {
+       "mode": "shadow",
+       "since": "2026-11-15T06:00:00.000Z",
+       "cursor": 0,
+       "manifest": "",
+       "drift": 0,
+       "lastDriftAt": ""
+      },
+      "settings-store": {
+       "mode": "shadow",
+       "since": "2026-11-15T06:00:00.000Z",
+       "cursor": 0,
+       "manifest": "",
+       "drift": 0,
+       "lastDriftAt": ""
+      },
       "xgallery": {
        "mode": "shadow",
        "since": "2026-11-15T06:00:00.000Z",
@@ -917,6 +933,22 @@
       "by": "svc:cli"
      },
      {
+      "ns": "features",
+      "from": "local",
+      "to": "shadow",
+      "event": "start-shadow",
+      "at": "2026-11-15T06:00:00.000Z",
+      "by": "svc:cli"
+     },
+     {
+      "ns": "settings-store",
+      "from": "local",
+      "to": "shadow",
+      "event": "start-shadow",
+      "at": "2026-11-15T06:00:00.000Z",
+      "by": "svc:cli"
+     },
+     {
       "ns": "xgallery",
       "from": "local",
       "to": "shadow",
@@ -942,6 +974,8 @@
     "ci-skip: shadow since 2026-11-15T06:00:00.000Z",
     "accounts: shadow since 2026-11-15T06:00:00.000Z",
     "lander: shadow since 2026-11-15T06:00:00.000Z",
+    "features: shadow since 2026-11-15T06:00:00.000Z",
+    "settings-store: shadow since 2026-11-15T06:00:00.000Z",
     "xgallery: shadow since 2026-11-15T06:00:00.000Z"
    ]
   },
@@ -988,6 +1022,8 @@
     "ci-skip: local (store default)",
     "accounts: local (store default)",
     "lander: local (store default)",
+    "features: local (store default)",
+    "settings-store: local (store default)",
     "xgallery: local (store default)"
    ]
   },
