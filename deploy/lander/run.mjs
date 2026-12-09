@@ -873,7 +873,9 @@ export async function tick({ s = settings(), git = G.makeGit(s.repo), gh = G.mak
     const launches = Math.max(0, Number(started?.launches) || 0);
     if (!diedNow && fr.notBefore && Date.parse(at) < Date.parse(fr.notBefore)) return said(`fix attempt ${n} ${launches ? 'is started again' : 'goes out'} at ${fr.notBefore} (backoff)`);
     const text = fr.log || (fr.jobIds?.length ? await logOf(fr.jobIds) : '');
-    const ask = { store: fixStore, git, s, build: b.id, head: fr.head, failing: fr.failing || [], why: fr.why, pr: fr.pr, at, log };
+    // a build Brett re-sent after the stop for its failed fix: the fix maker is told, so the new landing run gets its one try
+    const resent = !live && link?.state === 'ci-red' && fixTryUsed(b.id, link.attempt);
+    const ask = { store: fixStore, git, s, build: b.id, head: fr.head, failing: fr.failing || [], why: fr.why, pr: fr.pr, at, log, resent };
     let o = FP.open(ask);
     if (o.needsId) {
       // build-id@1: a new fix build's ID comes from the one maker on the VPS; the lander only asks, with the words

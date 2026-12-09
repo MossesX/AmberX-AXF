@@ -171,12 +171,12 @@ const run = (payload, extra = {}, args = []) => spawnSync(process.execPath, [HOO
       calls.push({ method: req.method, url: req.url, body, auth: req.headers.authorization || '' });
       const send = (code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
       if (req.url.startsWith('/off/')) return send(404, { detail: 'Not Found' });
-      if (req.method === 'POST' && req.url === '/api/plugins/claude-session/session-start') {
+      if (req.method === 'POST' && req.url === H.apiPath('/session-start')) {
         const b = JSON.parse(body);
         if (!['voice', 'chat', 'code', 'headless'].includes(b.client)) return send(400, { detail: 'client is one of voice, chat, code, headless' });
         return send(200, { session: 'cs-test1', client: b.client, summary: b.summary, status: 'asking', asking: true, agent: { id: 'amber', name: 'Amber', intro: 'I am Amber.' } });
       }
-      if (req.method === 'GET' && req.url === '/api/plugins/claude-session/agent?session=cs-test1') return send(200, { session: 'cs-test1', status: 'set', agent: { id: 'amber', name: 'Amber' } });
+      if (req.method === 'GET' && req.url === H.apiPath('/agent?session=cs-test1')) return send(200, { session: 'cs-test1', status: 'set', agent: { id: 'amber', name: 'Amber' } });
       return send(404, { detail: 'no Claude session' });
     });
   });
@@ -191,7 +191,7 @@ const run = (payload, extra = {}, args = []) => spawnSync(process.execPath, [HOO
   eq(r.code, 0, 'start exits 0');
   ok(/Checked in as Amber/.test(r.out) && /cs-test1/.test(r.out) && /AXF_AGENT=amber/.test(r.out), 'start says who the session is');
   const sent = calls.at(-1);
-  eq([sent.method, sent.url, sent.auth], ['POST', '/api/plugins/claude-session/session-start', 'Bearer tok'], 'start calls claude_session_start with the token');
+  eq([sent.method, sent.url, sent.auth], ['POST', H.apiPath('/session-start'), 'Bearer tok'], 'start calls claude_session_start with the token');
   eq(JSON.parse(sent.body), { client: 'code', summary: 'check the hook' }, 'start sends client and summary');
   const marker = JSON.parse(readFileSync(join(state, 'sessions', 'cli-1', H.MARKER), 'utf8'));
   eq([marker.$axf, marker.from, marker.session, marker.agent], [H.SCHEMA, 'claude_session_start', 'cs-test1', 'amber'], 'the marker records the check-in');

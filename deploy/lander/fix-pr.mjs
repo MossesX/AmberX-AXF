@@ -155,11 +155,15 @@ export function cutFixBranch({ git, remote = 'origin', base = 'main', branch }) 
  * Rule 15: a fix gets one attempt. When the fix for this red head has failed, nothing is opened: the build is stopped
  * (`stopFailedFix`) and the answer is { ok: false, spent: true, stopped, reason, alert, alerted (a promise: the one
  * phone alert) }. A fix that is opened answers `startNow: true`: its session starts with no backoff.
+ *   resent  true: the build was stopped on its failed fix and Brett sent it again since (`lander retry <build>`). The
+ *           new landing run has its own one attempt, on the same red head too: CI is never run again on a red head,
+ *           so a re-sent build is red on the head its failed fix was for. The caller knows of the re-send (the
+ *           runner's note of the stop); the link alone does not show it.
  *   send    overrides the alert hub call of that stop (tests); env AXF_LANDER_NOTIFY=off sends nothing
  *   store   the lander's seam: read(), write(id, change), create(record)
  *   git     the lander's git runner; `dry` cuts no branch and writes nothing
  */
-export function open({ store, git, s = { remote: 'origin', base: 'main' }, build, id: givenId = '', head = '', failing = [], why = '', pr = 0, at = nowIso(), by = 'lander', dry = false, log = () => {}, send, env = process.env } = {}) {
+export function open({ store, git, s = { remote: 'origin', base: 'main' }, build, id: givenId = '', head = '', failing = [], why = '', pr = 0, at = nowIso(), by = 'lander', dry = false, resent = false, log = () => {}, send, env = process.env } = {}) {
   const all = store.read();
   const orig = all.find((b) => b.id === (typeof build === 'string' ? build : build?.id));
   if (!orig) return { ok: false, why: `no build ${typeof build === 'string' ? build : build?.id || '<build>'}` };
@@ -168,7 +172,7 @@ export function open({ store, git, s = { remote: 'origin', base: 'main' }, build
   // an attempt that is on its way is the answer: one fix at a time per build
   const live = last && ['fix-pending', 'fix-open'].includes(last.state) ? last : null;
   // rule 15: the one attempt is used. No attempt n + 1: the build stops, marked failed, one phone alert
-  if (!live && spentFix(orig, { builds: all, head })) {
+  if (!live && !resent && spentFix(orig, { builds: all, head })) {
     const st = stopFailedFix({ store, build: orig.id, at, by, dry, log, send, env });
     return { ok: false, spent: true, stopped: st.stopped, build: st.fix, attempt: st.attempt, reason: st.reason, alert: st.alert, alerted: st.alerted, why: st.reason || st.why };
   }

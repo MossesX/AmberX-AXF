@@ -19,7 +19,7 @@
  *
  * The same file is the check-in command (it is never blocked by the hook):
  *   node .claude/hooks/session-checkin.mjs start --client code --summary "<what this session is for>" [--agent <id>]
- *       calls the console's claude_session_start (POST /api/plugins/claude-session/session-start) and writes the marker
+ *       calls the console's claude_session_start (POST session-start on the plugin's API, `apiPath`) and writes the marker
  *   node .claude/hooks/session-checkin.mjs mark --session <console session id>
  *       for a session that called the MCP tool `claude_session_start` itself: confirms it with the console, writes the marker
  *   node .claude/hooks/session-checkin.mjs status
@@ -44,6 +44,8 @@ const OFF = new Set(['', '0', 'off', 'false', 'no']);
 
 const nowOf = (env) => { const t = Date.parse(env.AXF_SESSION_CHECKIN_NOW || ''); return Number.isFinite(t) ? t : Date.now(); };
 const consoleBase = (env) => (env.AXF_CONSOLE_URL || 'https://console.amberxai.com').replace(/\/+$/, '');
+/** A route of the Claude session plugin on the console: the one place this file names the plugin's API. */
+export const apiPath = (path = '') => `/api/plugins/claude-session${path}`;
 
 /** Every folder a check-in marker for this session may be in, most specific first. */
 export function stateDirs(env = process.env, sessionId = '') {
@@ -155,7 +157,7 @@ export async function consoleReachable(env = process.env, { fetch: f = globalThi
   if (pinned === 'up') return true;
   if (pinned === 'down') return false;
   try {
-    const r = await f(`${consoleBase(env)}/api/plugins/claude-session/agent`, { signal: AbortSignal.timeout(timeoutMs), headers: env.AXF_TOKEN ? { authorization: `Bearer ${env.AXF_TOKEN}` } : {} });
+    const r = await f(`${consoleBase(env)}${apiPath('/agent')}`, { signal: AbortSignal.timeout(timeoutMs), headers: env.AXF_TOKEN ? { authorization: `Bearer ${env.AXF_TOKEN}` } : {} });
     return ![502, 503, 504].includes(r.status);
   } catch { return false; }
 }
@@ -216,7 +218,7 @@ export function writeMarker(env, record) {
 }
 
 async function consoleCall(env, method, path, body, f = globalThis.fetch) {
-  const r = await f(`${consoleBase(env)}/api/plugins/claude-session${path}`, {
+  const r = await f(`${consoleBase(env)}${apiPath(path)}`, {
     method, signal: AbortSignal.timeout(15000),
     headers: { 'content-type': 'application/json', 'x-axf-by': 'cli', ...(env.AXF_TOKEN ? { authorization: `Bearer ${env.AXF_TOKEN}` } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),

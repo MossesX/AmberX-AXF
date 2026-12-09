@@ -40,6 +40,9 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 export const SCHEMA = 'install-check@1';
 /** The hook's place in the lander: it runs after a merge. */
 export const hook = Object.freeze({ id: 'install-check', stage: 'post-merge', rules: C.RULES, title: 'Install check after a merge' });
+/** hooks@1 (deploy/lander/run.mjs loadHooks): the lander loads a hook by its `id`, `stage` and `run` exports. */
+export const id = hook.id;
+export const stage = hook.stage;
 export const DEFAULT_TARGETS = Object.freeze(['console']);
 export const WAIT_MS = 10 * 60_000;
 export const POLL_MS = 20_000;
