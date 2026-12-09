@@ -305,10 +305,12 @@ def _selftest() -> int:
     r = c.post(f"{base}/b-one", json={"head": "b" * 40, "pr": 945}, headers=brett)
     ok(r.status_code == 200 and len(files()) == 2, "another head is another request, with its own record")
     # a refusal on the record is answered by the new request; a landed head is closed for good
+    # axf-data: not data (self-test fixture in a temp folder)
     (skips / "ci-skip-b-one-aaaaaaaaaaaa.json").write_text(json.dumps({**rec, "verdict": "no", "decision": {"decision": "declined", "by": "brett"}, "ci": "failure"}))
     r = c.post(f"{base}/b-one", json={"head": head}, headers=brett)
     again = json.loads((skips / "ci-skip-b-one-aaaaaaaaaaaa.json").read_text())
     ok(r.status_code == 200 and r.json()["already"] is False and again["verdict"] == "skip" and again["decision"]["decision"] == "approved" and again["ci"] == "failure", "asking again after a refusal is a new request; what the record carried stays")
+    # axf-data: not data (self-test fixture in a temp folder)
     (skips / "ci-skip-b-one-aaaaaaaaaaaa.json").write_text(json.dumps({**rec, "state": "landed"}))
     ok(c.post(f"{base}/b-one", json={"head": head}, headers=brett).status_code == 409, "a head that already landed: 409")
     # pure pieces

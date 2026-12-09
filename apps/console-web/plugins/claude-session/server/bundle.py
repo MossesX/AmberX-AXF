@@ -69,6 +69,7 @@ def write_marker(data_dir: Path, s: dict[str, Any]) -> str:
     try:
         f.parent.mkdir(parents=True, exist_ok=True)
         tmp = f.with_suffix(f".tmp-{os.getpid()}")
+        # axf-data: not data (the check-in marker of session-start@1: a local copy of the session record's check-in, for a guard that reads it without a network call)
         tmp.write_text(json.dumps({"$axf": CHECKIN_TAG, "session": s["id"], "client": s["client"], "agent": s.get("agent", ""),
                                    "at": (s.get("checkedIn") or {}).get("at", ""), "tokenSha256": token_hash(s.get("checkIn", ""))}, indent=1) + "\n")
         os.chmod(tmp, 0o600)
