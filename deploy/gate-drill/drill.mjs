@@ -123,6 +123,8 @@ async function watchdogPass(observed, env = process.env) {
   return { run, kills };
 }
 const OLD = '2026-12-01T09:00:00.000Z'; // three hours before the drill's clock: far past the watchdog's grace
+/** A session read for life and found dead: it holds no agent slot, no claude runs in it and it has no log. The watchdog stops a session only after that reading. */
+const DEAD = { checked: true, slot: null, claude: false, lastSeenAt: '' };
 /** What a healthy host shows the watchdog: one open build with its session, the check-in, the keepalive, the autofixer. */
 const healthyHost = () => ({
   storeCount: 3, storeError: '',
@@ -225,7 +227,7 @@ export const GATES = [
     plants: 'an axf-* tmux session named after a build that does not exist, and one of a build that already landed, beside the sessions that may run',
     async run(env = process.env) {
       const host = healthyHost();
-      host.sessions.push({ name: 'axf-drill-rogue-thing--x', createdAt: OLD }, { name: 'axf-drill-done-build--joey', createdAt: OLD });
+      host.sessions.push({ name: 'axf-drill-rogue-thing--x', createdAt: OLD, life: DEAD }, { name: 'axf-drill-done-build--joey', createdAt: OLD, life: DEAD });
       const { run, kills } = await watchdogPass(host, env);
       const killed = kills.filter((k) => k.kill === 'session').map((k) => k.name).sort();
       const want = ['axf-drill-done-build--joey', 'axf-drill-rogue-thing--x'];

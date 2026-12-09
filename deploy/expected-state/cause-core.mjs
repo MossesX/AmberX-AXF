@@ -10,9 +10,11 @@
  *      launch gate (watchdog.mjs gate, called by claude-headless.sh before every session) and the next pass (a blocked
  *      launcher that starts the same thing again gets no grace). A block holds until it is cleared (`clear()`), or the
  *      thing is put on the expected-state list (then it is approved, and nothing needs blocking).
- *   3. who fixes it: `fixBuild()` is the build the watchdog files for every new block: one step pinned to Fable that finds
- *      why the launcher started something the file does not allow and fixes the launcher; never fixed by hand. A block
- *      that offends again appends a note to its fix build instead of filing a second one.
+ *   3. who fixes it: no junk fix builds (Brett, Dec 7 2026, the Tighten Up Watchdog review): a first stop is blocked,
+ *      logged and alerted, nothing is filed, and an unknown session (one that names no build in the store) never gets a
+ *      fix build. `fixBuild()` is the build the watchdog files only when the same problem repeats (`repeats`) on a known
+ *      build: one step pinned to Fable that finds why the launcher started it and fixes the launcher, left in Pending
+ *      (the watchdog never queues what it files). A block with a fix build that offends again appends a note to it.
  * Repeat offenders (`repeatOf()`): a block hit REPEAT_AT times or more, or a launcher with LAUNCHER_REPEAT_AT offenses over
  * its open blocks, is escalated on AmberX (notify type expected-state.repeat, pushed), at most once per ESCALATE_GAP_H
  * per block.
@@ -123,9 +125,10 @@ export function blockOf(doc, launcherKey, thing, { allowedNow = false } = {}) {
 
 /**
  * Record the stops of one pass. causes = [{ launcher, thing, target, action, why }] → { doc, fresh, again, repeats }:
- *   fresh    blocks new this pass (each gets a fix build)
- *   again    blocks that already existed and were hit again (their fix build gets a note)
- *   repeats  blocks to escalate now (repeat offenders, not escalated in the last ESCALATE_GAP_H)
+ *   fresh    blocks new this pass (alerted; no fix build)
+ *   again    blocks that already existed and were hit again (a fix build they have gets a note)
+ *   repeats  blocks to escalate now (repeat offenders, not escalated in the last ESCALATE_GAP_H); one on a known
+ *            build gets its one fix build, in Pending
  */
 export function record(doc, causes, at) {
   const d = structuredClone(normBlocks(doc));
@@ -225,7 +228,7 @@ export function escalationOf(b, { at } = {}) {
     title: `Repeat offender: ${x.launcher?.key} keeps starting ${x.thing} off the expected-state list`,
     body: [`${x.launcher?.key} started ${x.thing} ${x.count} times; the watchdog stopped it each time${x.launcherCount > x.count ? ` (${x.launcherCount} stops over all its blocks)` : ''}.`,
       `Since ${x.firstAt}, last ${x.lastAt || at}. Launcher evidence: ${x.launcher?.via || 'none'}.`,
-      x.fix?.build ? `Fix build ${x.fix.build} (Fable) has it; the launcher stays blocked until it lands and the block is cleared.` : 'No fix build yet: the next pass files one.',
+      x.fix?.build ? `Fix build ${x.fix.build} (Fable) is filed in Pending for it; the launcher stays blocked until the block is cleared.` : 'No fix build: an unknown session is alerted, not handed to a fix.',
       `Clear once fixed: node deploy/expected-state/watchdog.mjs clear ${x.id} --why "…"`].join('\n').slice(0, 1500),
     meta: { kind: 'expected-state.repeat', block: String(x.id ?? ''), launcher: String(x.launcher?.key ?? ''), thing: String(x.thing ?? ''), count: Number(x.count) || 0, fix: String(x.fix?.build ?? '') }, // flat: the console refuses nested meta (422)
   };
