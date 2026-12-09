@@ -1,7 +1,7 @@
 # Named assets: every UI element is a named asset
 
 Design note for build `named-asset-rule` (step s1, Dec 9 2026). No code yet: this note is what steps s3–s15 build from.
-Two decisions are Brett's (step s2); they are at the end with a recommendation each.
+Two decisions are Brett's (step s2); they are at the end with a recommendation each and the answers recorded in s2.
 
 ## The rule in one paragraph
 
@@ -309,7 +309,43 @@ Page content in the console and the other apps keeps using the framework control
 `check-named-assets` baseline counts what is left and only comes down, the way `chrome-baseline.json` does. Requiring
 it for every control on day one means rewriting every page of five apps in one build.
 
-Answers (filled in at s2):
+Answers (step s2, Dec 9 2026). Brett left no words on this step and the session ran headless, so both were decided
+from his standing rules. They are the build's working answers; either can be overturned, and what that costs is said
+with each.
 
-- (a) …
-- (b) …
+- **(a) Aliased, by rule. Old ids keep resolving.** Every asset file gets its namespaced id in one scripted pass
+  (s11); nothing is renamed without an alias.
+  - A bare id with a known type is read as `<ns>.<type>.<id>`: the app's namespace first, then `axf`. This is a read
+    alias that never expires and is never written back: anything saved from now on (a pick, a binding, a look
+    document, a manifest written by `axf init`) carries the full id.
+  - `framework/assets/aliases.json` lists only real renames (the four above, later folds). An alias entry is never
+    removed or pointed at a different asset, the way wire error codes never change meaning.
+  - A bare id that fits two assets of the same type (the app's and the framework's) takes the app's; validation
+    names the pair so it is never silent.
+  - Why: the hub's appearance and per-app look documents, device settings and apps on an older baked framework
+    cannot be rewritten in the commit that renames the files. Renaming in place would drop every app's saved look
+    when it landed. Same pattern as `planRef` (Nov 30 2026: read alias only, the migration rewrites nothing).
+  - To overturn (rename in place): delete the bare-id branch of the resolver and migrate the hub documents in a
+    step of their own first. Nothing else in the build depends on the alias.
+
+- **(b) Required for every control, in every app. No per-app switch. Phased in by a ratchet.**
+  - The rule is the same for all apps on the framework: a control is a named element asset. There is no opt-in or
+    opt-out setting (Oct 30 2026: "Everything in the UI is an asset", every new UI follows it; Nov 1 2026: no
+    opt-out switch for the look). An app-level switch would be one more thing that lets two apps drift.
+  - From this build on, **new UI is held to it**: a control added to a framework app, plugin or library is a named
+    element bound to a slot. `check-named-assets.mjs` fails CI on a new one that is not.
+  - **Chrome moves in this build** (toolbars, menus, banners, nav, dialogs' button rows): the engines own it.
+  - **Existing page content is counted, not rewritten here.** `check-named-assets.mjs` keeps a baseline
+    (`framework/spec/named-assets-baseline.json`) of controls still drawn directly, per app; it only comes down
+    (`--write-baseline` after a real migration), like `chrome-baseline.json`. Each app's pages move in their own
+    follow-up builds; the rule is done for an app when its count is 0.
+  - The validator side follows the plan as written: an id that misses `idRule` warns until s14, then is an error for
+    apps on the new `frameworkVersion`; apps on an older baked framework keep warnings.
+  - Why not required on day one for everything: that is every page of five apps rewritten in one build. Why not
+    opt-in per app: it would never finish, and it contradicts the two rules above.
+  - To overturn (opt-in per app): drop the new-UI rule from the check and keep only the baseline count. No schema or
+    engine change either way, so this can be changed after the build lands.
+
+What the later steps take from this: s3 widens `envelope.idPattern` to accept both shapes; s4 / s5 treat a bare id as
+valid-with-warning; s11 writes `aliases.json` with the four renames and the rule-based resolver; s14 flips errors by
+`frameworkVersion`; the new check ships with its baseline in the step that adds `check-named-assets.mjs`.
