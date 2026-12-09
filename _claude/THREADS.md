@@ -853,24 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-08 13:46 UTC · `build-pilot-agents` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `axhub-agent-host` added (20 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `console-android-app-tabs` added (19 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `console-android-native-tabs` added (39 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `patches-wrapper` added (9 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `build-manager-history` added (15 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `axhub-web-hub-rules` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `patches-plugins` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `patches-plugins-fable` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `todo-manager-tabs` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `session-close-race` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `syscheck-autofix-jobs` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `syscheck-claude-on-fail` added (3 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `push-banner-pull-all` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `push-banner-claude-fix` added (2 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `autofix-through-mosses` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `vps-run-terminal-output` added (2 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `push-banner-branches-that-can-merge-cleanly` added (0 steps) (all) · foreign-write
 - 2026-12-08 13:46 UTC · `ai-keys` added (0 steps) (all) · foreign-write
 - 2026-12-08 13:46 UTC · `syscheck-live-keys-credits` added (0 steps) (all) · foreign-write
 - 2026-12-08 13:46 UTC · `credits-switch-ai-keys` added (0 steps) (all) · foreign-write
@@ -1253,6 +1235,24 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-09 00:06 UTC · `watchdog-rule-support-builds` → merging-pr, note (fresh-dec-4) · lander
 - 2026-12-09 00:07 UTC · `watchdog-rule-support-builds` → pr-pulling-main (fresh-dec-4) · lander
 - 2026-12-09 00:07 UTC · `watchdog-rule-support-builds` → running-ci (fresh-dec-4) · lander
+- 2026-12-09 00:35 UTC · `watchdog-rule-support-builds` → failed, note (fresh-dec-4) · lander
+- 2026-12-09 00:36 UTC · `fix-watchdog-rule-support-builds-1` added (1 steps) (all) · lander
+- 2026-12-09 00:36 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
+- 2026-12-09 00:36 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
+- 2026-12-09 00:36 UTC · `fix-watchdog-rule-support-builds-1` note (all) · orchestrator
+- 2026-12-09 00:41 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · dispatcher
+- 2026-12-09 01:38 UTC · `fix-watchdog-rule-support-builds-1` s1 done (all) · headless
+- 2026-12-09 01:38 UTC · `fix-watchdog-rule-support-builds-1` PR 1163, note (all) · orchestrator
+- 2026-12-09 01:38 UTC · `fix-watchdog-rule-support-builds-1` → build-complete, note (all) · headless
+- 2026-12-09 01:38 UTC · `fix-watchdog-rule-support-builds-1` note (all) · orchestrator
+- 2026-12-09 01:38 UTC · `fix-watchdog-rule-support-builds-1` note (all) · orchestrator
+- 2026-12-09 01:38 UTC · `fix-watchdog-rule-support-builds-1` note (all) · orchestrator
+- 2026-12-09 01:39 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
+- 2026-12-09 01:41 UTC · `fix-watchdog-rule-support-builds-1` → merging-pr, note (all) · lander
+- 2026-12-09 01:41 UTC · `fix-watchdog-rule-support-builds-1` → pr-pulling-main (all) · lander
+- 2026-12-09 01:41 UTC · `fix-watchdog-rule-support-builds-1` → running-ci (all) · lander
+- 2026-12-09 02:17 UTC · `fix-watchdog-rule-support-builds-1` → merging-main (all) · lander
+- 2026-12-09 02:17 UTC · `fix-watchdog-rule-support-builds-1` → landed, merged, note (all) · lander
 
 ## Token passes (log)
 
