@@ -853,193 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-08 13:46 UTC · `token-usage-log-accounts-plan-studio-control-small-steps` added (55 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `headless-session-efficiency-shared-chain-control` added (16 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `memory-restructure-chunked-claude-md-store-memor` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `first-refresh-token-saved-every-time-it-s-used-v` added (1 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `notes-tasks-sync` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `ui-review-notify-session-audio` added (8 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `claude-badge-vps` added (9 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `notifications-control-panel` added (11 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `gizmo-rebuild-fable` added (39 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `ui-registry-shortcuts` added (13 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `badges-notify-followup` added (14 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `settings-sections-everywhere` added (7 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `claude-settings-tabs-veto` added (12 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `plan-studio-backfill-12h` added (12 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `amberx-open-any-url-apk` added (2 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `claude-accounts-edit` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `amberx-open-any-url` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `axhub-google` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `notes-tasks-calendar` added (15 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `ui-asset-designer` added (40 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `icon-browser-manager` added (10 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `dataset-bar` added (8 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `library-harvest` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `skins-asset-types` added (8 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `glossary-index-demos` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `multi-account-headless-workers` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `follow-amber-stay-connected` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `orchestrator-gate` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `voice-ui-edit-library` added (8 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `merge-conflict-alerts` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `molly-ri-court-records` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `new-app-wizard` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `urgent-builds` added (12 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `dock-engine` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `md-studio` added (14 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `theme-editor` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `token-control` added (14 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `model-upgrade-approval` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `theme-veto-pass` added (7 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `plugin-commands-auto` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `console-commands` added (8 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `pass-all` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `orch-live-sync` added (7 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `headless-tabs` added (7 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `whats-new-banner` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `notes-vault` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `kill-patches-pilot` added (8 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `console-wake` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `land-everything` added (11 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `builds-one-page-done` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `menu-scroll` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `auto-land` added (8 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `crew-live` added (7 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `toolbar-tap-confirm` added (21 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `claude-settings` added (7 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `follow-amber` added (7 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `agent-pick` added (9 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `ui-review-shots` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `home-cards-live` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `smart-menus` added (7 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `ui-review-predicted` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `urgent-console-perf` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `land-merge-queue-first` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `amberx-approvals-fix` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `home-cards` added (18 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `settings-compact` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `plugin-floatable` added (2 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `app-compact` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `screens-compact` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `ui-all-assets` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `batch-manager` added (8 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `element-inspector` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `context-menu-editor` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `layout-repeating-slots` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `approval-row-buttons` added (2 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `session-history` added (7 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `grid-sort-filter` added (12 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `plugin-cleanup` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `audio-output-recorder` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `audio-mic-filters` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `transcription-engine` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `live-key-checks` added (12 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `ui-review` added (9 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `plan-studio` added (12 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `audio-extract` added (7 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `amberx-live-audio` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `ui-review-alarm` added (10 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `build-docs-walkthroughs` added (8 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `three-layouts-per-screen` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `follow-amber-flash` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `shipped-features-r2` added (22 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `molly-opus` added (10 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `walkthrough-chapters` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `xlayout` added (12 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `agent-swarm` added (19 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `agent-swarm-fable-rebuild` added (7 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `agent-cap` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `agent-jobs` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `crew-retrain` added (8 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `design-package` added (9 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `arch-foundation` added (12 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `enterprise-branding` added (46 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `interface-roller` added (15 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `pending-grid-view` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `style-package-fable` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `builds-one-page` added (16 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `trim-asset` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `apply-all-levels-fable` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `tools-plugin` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `amberx-handsfree` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `amberx-notes` added (15 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `fix-interface-scope-settings` added (1 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `amberx-voice-fix` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `fix-hubsync-look-source` added (1 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `fix-banner-snap` added (1 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `banner-fix-fallback` added (3 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `amberx-push` added (3 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `amberx-voice-center` added (14 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `share-search` added (8 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `axhub-github-write` added (3 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `approval-costs` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `amberx-assistant-agents` added (1 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `amberx-claude-tokens` added (1 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `basic-filter` added (7 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `windows-terminal` added (12 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `postponed-gestures` added (1 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `feature-matrix` added (8 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `veto-window` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `hub-runs-approved` added (3 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `refactor-all` added (89 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `mosses-build-tools` added (3 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `assistant-no-subagents` added (1 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `shared-look-fix` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `veto-everywhere` added (9 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `agent-voice` added (9 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `pr-only-merge` added (3 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `apply-all-levels` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `amberx-empty-shell` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `fresh-look` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `design-packages-10` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `build-orchestrator` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `build-profiles` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `amberx-appearance-lock` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `amberx-web-host` added (3 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `orch-pending-sync` added (3 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `watch-live` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `amberx-walkthrough` added (7 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `chat-viewer` added (8 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `github-app` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `stack-walkthrough` added (29 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `orch-step-click` added (3 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `walkthrough-random-look` added (2 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `named-asset-rule` added (15 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `asset-designer` added (16 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `asset-browser` added (10 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `plugin-manager` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `asset-templates` added (14 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `pending-list-manager` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `lib-mcp` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `claude-pick-api-key` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `app-port-engine` added (16 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `lib-clone` added (12 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `ai-assistant-plugin` added (1 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `agent-manager-plugin` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `plugin-conflicts` added (13 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `banner-assets` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `widget-assets` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `build-pilot-contract` added (9 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `build-pilot-agents` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `axhub-agent-host` added (20 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `console-android-app-tabs` added (19 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `console-android-native-tabs` added (39 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `patches-wrapper` added (9 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `build-manager-history` added (15 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `axhub-web-hub-rules` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `patches-plugins` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `patches-plugins-fable` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `todo-manager-tabs` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `session-close-race` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `syscheck-autofix-jobs` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `syscheck-claude-on-fail` added (3 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `push-banner-pull-all` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `push-banner-claude-fix` added (2 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `autofix-through-mosses` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `vps-run-terminal-output` added (2 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `push-banner-branches-that-can-merge-cleanly` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `ai-keys` added (0 steps) (all) · foreign-write
 - 2026-12-08 13:46 UTC · `syscheck-live-keys-credits` added (0 steps) (all) · foreign-write
 - 2026-12-08 13:46 UTC · `credits-switch-ai-keys` added (0 steps) (all) · foreign-write
 - 2026-12-08 13:46 UTC · `walkthrough-studio` added (8 steps) (all) · foreign-write
@@ -1253,6 +1066,193 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-08 21:44 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · dispatcher
 - 2026-12-08 21:45 UTC · `watchdog-rule-support-builds` → pulling-main (fresh-dec-4) · orchestrator
 - 2026-12-08 21:45 UTC · `watchdog-rule-support-builds` branch lander/watchdog-rule-support-builds, PR 1162, note (fresh-dec-4) · orchestrator
+- 2026-12-08 21:53 UTC · `watchdog-rule-support-builds` → assigning-models (fresh-dec-4) · orchestrator
+- 2026-12-08 21:53 UTC · `watchdog-rule-support-builds` → ready, note (fresh-dec-4) · orchestrator
+- 2026-12-08 21:54 UTC · `watchdog-rule-support-builds` → sending (fresh-dec-4) · orchestrator
+- 2026-12-08 21:54 UTC · `watchdog-rule-support-builds` → building (fresh-dec-4) · orchestrator
+- 2026-12-08 21:54 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 21:55 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 21:55 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 21:56 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 21:56 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 21:56 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:00 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · watchdog
+- 2026-12-08 22:02 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:02 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:02 UTC · `watchdog-rule-support-builds` s6 done (fresh-dec-4) · headless
+- 2026-12-08 22:04 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:04 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:04 UTC · `watchdog-rule-support-builds` s2 done (fresh-dec-4) · headless
+- 2026-12-08 22:05 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:05 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:06 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:06 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:07 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:07 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:07 UTC · `watchdog-rule-support-builds` s3 done (fresh-dec-4) · headless
+- 2026-12-08 22:08 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:11 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · watchdog
+- 2026-12-08 22:11 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:11 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:12 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:12 UTC · `watchdog-rule-support-builds` s1 done (fresh-dec-4) · headless
+- 2026-12-08 22:12 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:12 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:12 UTC · `watchdog-rule-support-builds` s4 done (fresh-dec-4) · headless
+- 2026-12-08 22:13 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:13 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:14 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:14 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:15 UTC · `watchdog-rule-support-builds` s8 done (fresh-dec-4) · headless
+- 2026-12-08 22:15 UTC · `watchdog-rule-support-builds` s7 done (fresh-dec-4) · headless
+- 2026-12-08 22:16 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · watchdog
+- 2026-12-08 22:17 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:17 UTC · `watchdog-rule-support-builds` s9 done (fresh-dec-4) · headless
+- 2026-12-08 22:17 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:17 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:18 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:23 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:23 UTC · `watchdog-rule-support-builds` s13 done (fresh-dec-4) · headless
+- 2026-12-08 22:23 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:24 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:26 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · watchdog
+- 2026-12-08 22:27 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:27 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:27 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:27 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:27 UTC · `watchdog-rule-support-builds` s15 done (fresh-dec-4) · headless
+- 2026-12-08 22:28 UTC · `watchdog-rule-support-builds` s12 done (fresh-dec-4) · headless
+- 2026-12-08 22:29 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:29 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:29 UTC · `watchdog-rule-support-builds` s11 done (fresh-dec-4) · headless
+- 2026-12-08 22:29 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:30 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:30 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:31 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · watchdog
+- 2026-12-08 22:33 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:33 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:33 UTC · `watchdog-rule-support-builds` s18 done (fresh-dec-4) · headless
+- 2026-12-08 22:34 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:35 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:35 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:36 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · watchdog
+- 2026-12-08 22:37 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:37 UTC · `watchdog-rule-support-builds` s16 done (fresh-dec-4) · headless
+- 2026-12-08 22:39 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:39 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:39 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:40 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:41 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:41 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:42 UTC · `watchdog-rule-support-builds` s19 done (fresh-dec-4) · headless
+- 2026-12-08 22:43 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:44 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:45 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:46 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:48 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:49 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:49 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:49 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:50 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:53 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:53 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:53 UTC · `watchdog-rule-support-builds` s21 done (fresh-dec-4) · headless
+- 2026-12-08 22:55 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:55 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:55 UTC · `watchdog-rule-support-builds` s23 done (fresh-dec-4) · headless
+- 2026-12-08 22:58 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 22:58 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:03 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:03 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:04 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:05 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:06 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:06 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:06 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:06 UTC · `watchdog-rule-support-builds` s26 done (fresh-dec-4) · headless
+- 2026-12-08 23:07 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:08 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:08 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:08 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:09 UTC · `watchdog-rule-support-builds` s14 done (fresh-dec-4) · headless
+- 2026-12-08 23:11 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:11 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:12 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:12 UTC · `watchdog-rule-support-builds` s27 done (fresh-dec-4) · headless
+- 2026-12-08 23:15 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:15 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:15 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:15 UTC · `watchdog-rule-support-builds` s30 done (fresh-dec-4) · headless
+- 2026-12-08 23:15 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:17 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:17 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:18 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:21 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:21 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:21 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · watchdog
+- 2026-12-08 23:21 UTC · `watchdog-rule-support-builds` s31 done (fresh-dec-4) · headless
+- 2026-12-08 23:23 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:23 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:23 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:23 UTC · `watchdog-rule-support-builds` s33 done (fresh-dec-4) · headless
+- 2026-12-08 23:24 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:24 UTC · `watchdog-rule-support-builds` s25 done (fresh-dec-4) · headless
+- 2026-12-08 23:26 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:26 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:27 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:28 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:28 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:28 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:29 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:31 UTC · `watchdog-rule-support-builds` s32 done (fresh-dec-4) · headless
+- 2026-12-08 23:31 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · watchdog
+- 2026-12-08 23:34 UTC · `watchdog-rule-support-builds` s37 done (fresh-dec-4) · headless
+- 2026-12-08 23:34 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:34 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:36 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:40 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:40 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:41 UTC · `watchdog-rule-support-builds` s35 done (fresh-dec-4) · headless
+- 2026-12-08 23:41 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · watchdog
+- 2026-12-08 23:43 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:43 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:43 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:45 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:48 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:48 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:51 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:51 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:52 UTC · `watchdog-rule-support-builds` s39 done (fresh-dec-4) · headless
+- 2026-12-08 23:52 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:52 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:58 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-08 23:58 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-09 00:03 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-09 00:03 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-09 00:04 UTC · `watchdog-rule-support-builds` → build-complete (fresh-dec-4) · headless
+- 2026-12-09 00:04 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
+- 2026-12-09 00:06 UTC · `watchdog-rule-support-builds` → merging-pr, note (fresh-dec-4) · lander
+- 2026-12-09 00:07 UTC · `watchdog-rule-support-builds` → pr-pulling-main (fresh-dec-4) · lander
+- 2026-12-09 00:07 UTC · `watchdog-rule-support-builds` → running-ci (fresh-dec-4) · lander
+- 2026-12-09 00:35 UTC · `watchdog-rule-support-builds` → failed, note (fresh-dec-4) · lander
+- 2026-12-09 00:36 UTC · `fix-watchdog-rule-support-builds-1` added (1 steps) (all) · lander
+- 2026-12-09 00:36 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
+- 2026-12-09 00:36 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
+- 2026-12-09 00:36 UTC · `fix-watchdog-rule-support-builds-1` note (all) · orchestrator
+- 2026-12-09 00:41 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · dispatcher
+- 2026-12-09 01:38 UTC · `fix-watchdog-rule-support-builds-1` s1 done (all) · headless
+- 2026-12-09 01:38 UTC · `fix-watchdog-rule-support-builds-1` PR 1163, note (all) · orchestrator
+- 2026-12-09 01:38 UTC · `fix-watchdog-rule-support-builds-1` → build-complete, note (all) · headless
+- 2026-12-09 01:38 UTC · `fix-watchdog-rule-support-builds-1` note (all) · orchestrator
+- 2026-12-09 01:38 UTC · `fix-watchdog-rule-support-builds-1` note (all) · orchestrator
+- 2026-12-09 01:38 UTC · `fix-watchdog-rule-support-builds-1` note (all) · orchestrator
+- 2026-12-09 01:39 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
+- 2026-12-09 01:41 UTC · `fix-watchdog-rule-support-builds-1` → merging-pr, note (all) · lander
+- 2026-12-09 01:41 UTC · `fix-watchdog-rule-support-builds-1` → pr-pulling-main (all) · lander
+- 2026-12-09 01:41 UTC · `fix-watchdog-rule-support-builds-1` → running-ci (all) · lander
+- 2026-12-09 02:17 UTC · `fix-watchdog-rule-support-builds-1` → merging-main (all) · lander
+- 2026-12-09 02:17 UTC · `fix-watchdog-rule-support-builds-1` → landed, merged, note (all) · lander
+- 2026-12-09 02:17 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
 
 ## Token passes (log)
 

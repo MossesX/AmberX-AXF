@@ -56,6 +56,8 @@
  */
 import * as C from './expected-state-core.mjs';
 import * as RC from './cause-core.mjs';
+import { DEFAULTS as PIPELINE } from '../../framework/core/pipeline-policy.mjs';
+import { DEFAULTS as RULES } from '../../framework/core/watchdog-rules.mjs';
 
 export const SCHEMA = 'expected-state-watchdog@1';
 export const RUN_FRAME = 'expected-state-watchdog-run@1';
@@ -82,7 +84,12 @@ export const FOLLOWS = Object.freeze({
   alerts: 'pipeline.alerts',
 });
 export const ACCOUNT_MODES = Object.freeze(['one', 'multi']);
-export const POLICY_DEFAULTS = Object.freeze({ accountsMode: 'multi', retries: 3, alerts: Object.freeze({ fyi: 'batched', batchMin: 30 }) });
+/**
+ * No defaults of its own for the shared settings (settings-sources@1: one store owns a setting). When the settings
+ * document has no valid value the watchdog follows the owner's: pipeline-policy@1 for `pipeline.retries` and
+ * `pipeline.alerts`, watchdog-rules@1 for `accounts.mode`. Only the length of an FYI batch is the watchdog's.
+ */
+export const FYI_BATCH_MIN = 30;
 export const RETRIES_MAX = 20;
 export const BATCH_MAX_MIN = 720;
 const AT_ONCE = /^(each|now|at-?once|immediate(ly)?|instant|live)$/i;
@@ -93,15 +100,15 @@ const AT_ONCE = /^(each|now|at-?once|immediate(ly)?|instant|live)$/i;
  * read as the default). Taken as: a number of minutes (0 = every FYI at once), 'batched', 'each', or { fyi, batchMin }.
  */
 export function normAlerts(v) {
-  const d = POLICY_DEFAULTS.alerts;
   const mins = (x) => { const n = Number(x); return x !== '' && x !== null && typeof x !== 'boolean' && Number.isFinite(n) && n >= 0 ? Math.min(BATCH_MAX_MIN, Math.round(n)) : null; };
-  const of = (fyi, batchMin) => (fyi === 'each' || batchMin === 0 ? { fyi: 'each', batchMin: 0 } : { fyi: 'batched', batchMin: batchMin ?? d.batchMin });
+  const of = (fyi, batchMin) => (fyi === 'each' || batchMin === 0 ? { fyi: 'each', batchMin: 0 } : { fyi: 'batched', batchMin: batchMin ?? FYI_BATCH_MIN });
   if (v && typeof v === 'object' && !Array.isArray(v)) {
     const word = String(v.fyi ?? v.mode ?? '');
     return of(AT_ONCE.test(word) ? 'each' : 'batched', mins(v.batchMin ?? v.minutes));
   }
   if (typeof v === 'string' && AT_ONCE.test(v.trim())) return of('each', 0);
-  return of('batched', typeof v === 'number' || (typeof v === 'string' && /^\d+$/.test(v.trim())) ? mins(v) : null);
+  const n = typeof v === 'number' || (typeof v === 'string' && /^\d+$/.test(v.trim())) ? mins(v) : null;
+  return of(n === null ? PIPELINE.alerts : 'batched', n);
 }
 
 /**
@@ -114,9 +121,9 @@ export function normAlerts(v) {
  */
 export function policyOf(values) {
   const v = obj(values);
-  const accountsMode = ACCOUNT_MODES.includes(String(v['accounts.mode'] ?? '').trim().toLowerCase()) ? String(v['accounts.mode']).trim().toLowerCase() : POLICY_DEFAULTS.accountsMode;
+  const accountsMode = ACCOUNT_MODES.includes(String(v['accounts.mode'] ?? '').trim().toLowerCase()) ? String(v['accounts.mode']).trim().toLowerCase() : RULES.accountsMode;
   const r = v['pipeline.retries'];
-  const retries = r !== undefined && r !== null && r !== '' && typeof r !== 'boolean' && Number.isInteger(Number(r)) && Number(r) >= 0 ? Math.min(RETRIES_MAX, Number(r)) : POLICY_DEFAULTS.retries;
+  const retries = r !== undefined && r !== null && r !== '' && typeof r !== 'boolean' && Number.isInteger(Number(r)) && Number(r) >= 0 ? Math.min(RETRIES_MAX, Number(r)) : PIPELINE.retries;
   return { accountsMode, switchAccount: accountsMode === 'multi', retries, alerts: normAlerts(v['pipeline.alerts']) };
 }
 /** Session names the watchdog judges. Every other tmux session (Brett's own shells) is not its business. */
@@ -442,7 +449,7 @@ export const needsBrett = (alert) => !!alert && String(alert.severity ?? 'info')
  * has waited `batchMin` (or `force`: an at-once alert is going out anyway, so the FYIs ride along); `alert` = the one
  * alert that carries them all (the single FYI itself when there is only one).
  */
-export function batchOf(rows, at, { batchMin = POLICY_DEFAULTS.alerts.batchMin, force = false } = {}) {
+export function batchOf(rows, at, { batchMin = FYI_BATCH_MIN, force = false } = {}) {
   const list = (Array.isArray(rows) ? rows : []).filter((x) => x?.alert?.title);
   if (!list.length) return { due: false, alert: null };
   const oldest = list.map((x) => String(x.at || '')).sort()[0];
@@ -465,8 +472,8 @@ export function batchOf(rows, at, { batchMin = POLICY_DEFAULTS.alerts.batchMin, 
  *   failed(a, had, retries)           marks a stop that just failed: a.tries, and a.gaveUp + a.gaveUpNow on its last try;
  *   failuresAfter(actions)            → the next pass's document: one entry per stop that is still failing.
  */
-export function tryOf(failures, target, retries = POLICY_DEFAULTS.retries) { const had = Number(obj(failures)[target]) || 0; return { had, may: had <= retries }; }
-export function failed(a, had, retries = POLICY_DEFAULTS.retries) {
+export function tryOf(failures, target, retries = PIPELINE.retries) { const had = Number(obj(failures)[target]) || 0; return { had, may: had <= retries }; }
+export function failed(a, had, retries = PIPELINE.retries) {
   a.ok = false; a.tries = had + 1;
   if (a.tries > retries) { a.gaveUp = true; a.gaveUpNow = true; }
   return a;
