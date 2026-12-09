@@ -6,7 +6,8 @@ origin. So the tap comes here and this route posts it to the hub with the hub se
 sent, and the answer goes back to the tap. The hub records it as Brett's (`web:<him>`), as if he tapped on its page.
 
   GET  relay                    {ok, relay}: can this browser decide through the relay right now?
-  POST decide {id, action, rev?}   action: approve | decline | deny | approve-now | shelve
+  POST decide {id, action, rev?, via?, heard?}   action: approve | decline | deny | approve-now | shelve
+                                                via: "voice" with `heard` (the words he said), rule 27
 
 What keeps it Brett's own tap, never a session's:
   - only a browser the wall signed in as a hub admin: the console token (every Claude session, MCP, CLI, AmberX's server
@@ -24,6 +25,13 @@ browser may trigger it (optionally narrowed to `AXF_HUB_RELAY_OWNERS`, comma-sep
 own pages, as JSON. The console token and every Claude session are still refused, so no session can approve its own
 call. The hub records the decision as that account (`web:<relay user>`); `relay.jsonl` records who tapped, `via:
 "owner"`, the action and the outcome. The session is kept in memory only and signed in again once when the hub drops it.
+
+Brett's own voice (rule 27, Dec 7 2026: Approve and Deny by tap or by his own voice): a decision marked `via: "voice"`
+with the words heard (`heard`) is taken only when it arrives through his own signed-in hub session: the browser's
+`axhub_session` cookie, from the wall's signed-in hub admin browser on the console's own pages. It never falls back to
+the owner sign-in (a voice decision with no hub session, or one the hub no longer takes, decides nothing), and the
+console token, Claude sessions and agents stay refused exactly as for a tap. The actions stay `personOnly`. The result
+says `via: "voice"`; `relay.jsonl` records the heard words (control characters stripped, capped) with who and what.
 """
 from __future__ import annotations
 
@@ -55,6 +63,11 @@ VETO_ROUTES = ("deny", "approve-now", "shelve")
 PLAIN = ("approve", "decline")
 TIMEOUT_S = 12.0
 MESSAGE_MAX = 300
+# Rule 27: how a decision was made. A tap is the default (no mark); voice carries the words heard.
+VIA_VOICE = "voice"
+HEARD_MAX = 200
+NO_VOICE_SESSION = ("Nothing was decided: a decision by voice is taken only through your own signed-in axHub session, "
+                    "and this browser's session didn't reach the console. Sign in to axHub in this browser, or tap it instead.")
 HEALTH_CAP = "axf.health@1"
 HEALTH_ID = "approvals-relay"
 COOKIE_RE = re.compile(rf"(?:^|,\s*){COOKIE}=([^;,\s]+)")
@@ -221,6 +234,22 @@ def get_relay(request: Request) -> dict[str, Any]:
     return {"ok": True, **relay_state(wall.wall_caller(request.headers), bool(request.cookies.get(COOKIE)))}
 
 
+def voice_mark(b: dict[str, Any]) -> str | None:
+    """→ the heard words for a `via: "voice"` decision, None for a tap; 400 for any other mark or no words."""
+    via = b.get("via")
+    if via is None or via == "tap":
+        if "heard" in b:
+            raise HTTPException(400, "heard goes only with via: voice")
+        return None
+    if via != VIA_VOICE:
+        raise HTTPException(400, "via must be voice (or left out for a tap)")
+    heard = b.get("heard")
+    words = _CTRL_RE.sub(" ", heard).strip()[:HEARD_MAX] if isinstance(heard, str) else ""
+    if not words:
+        raise HTTPException(400, "A voice decision carries the words heard")
+    return words
+
+
 @router.post("/decide")
 async def post_decide(request: Request) -> dict[str, Any]:
     c = _admin_browser(request)
@@ -238,10 +267,13 @@ async def post_decide(request: Request) -> dict[str, Any]:
         raise HTTPException(400, "Not a request id")
     if action not in (*VETO_ROUTES, *PLAIN):
         raise HTTPException(400, "action must be approve, decline, deny, approve-now or shelve")
+    heard = voice_mark(b)
     hub = hub_base()
     if not hub:
         raise HTTPException(503, "The console has no https hub address (AXF_WALL_HUB)")
     cookie = request.cookies.get(COOKIE) or ""
+    if heard is not None:
+        return await voice_decide(c, hub, cookie, aid, action, rev, heard)
     cred = owner_credential() if owner_may(c) else None
     if not cookie and not cred:
         r = {"ok": False, "code": "no_credential", "message": relay_state(c, False)["reason"]}
@@ -264,6 +296,25 @@ async def post_decide(request: Request) -> dict[str, Any]:
         r = {"ok": False, "code": "unreachable", "via": "", "message": f"Couldn't reach axHub ({type(e).__name__}). Nothing was decided."}
     _log({"by": c.name, "id": aid, "action": action, "ok": r["ok"], "via": r.get("via", ""), "status": r.get("status"), "code": r.get("code", "")})
     return r
+
+
+async def voice_decide(c: wall.Caller, hub: str, cookie: str, aid: str, action: str, rev: Any, heard: str) -> dict[str, Any]:
+    """Rule 27: a voice decision only through his own hub session (the browser cookie), never the owner sign-in."""
+    if not cookie:
+        r: dict[str, Any] = {"ok": False, "code": "voice_needs_session", "via": VIA_VOICE, "message": NO_VOICE_SESSION}
+    else:
+        def send() -> dict[str, Any]:
+            with httpx.Client(timeout=TIMEOUT_S, follow_redirects=False) as client:
+                return relay_decision(hub, cookie, aid, action, rev, client)
+
+        try:
+            r = {**await run_in_threadpool(send), "via": VIA_VOICE}
+        except httpx.HTTPError as e:
+            r = {"ok": False, "code": "unreachable", "via": VIA_VOICE, "message": f"Couldn't reach axHub ({type(e).__name__}). Nothing was decided."}
+        if r.get("code") == "no_session":
+            r = {**r, "code": "voice_needs_session", "message": NO_VOICE_SESSION}
+    _log({"by": c.name, "id": aid, "action": action, "ok": r["ok"], "via": VIA_VOICE, "heard": heard, "status": r.get("status"), "code": r.get("code", "")})
+    return {**r, "heard": heard}
 
 
 # ---- systems check: can the console decide in place?

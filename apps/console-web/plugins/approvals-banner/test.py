@@ -240,6 +240,40 @@ ok(r["ok"] is True and r["via"] == "owner", f"stale browser cookie → owner {r}
 r = tap({"id": ID, "action": "approve"}).json()
 ok(r["ok"] is True and r["via"] == "browser" and seen[-1].headers["cookie"] == "axhub_session=good", "browser session first")
 
+# ==== rule 27: Approve and Deny by Brett's own voice, only through his own signed-in hub session
+VOICE = {"via": "voice", "heard": "Amber, approve the merge\u0007"}
+r = tap({"id": ID, "action": "approve", **VOICE}).json()
+ok(r["ok"] is True and r["via"] == "voice" and r["heard"] == "Amber, approve the merge", f"voice approve through his hub session {r}")
+ok(seen[-1].headers["cookie"] == "axhub_session=good" and json.loads(seen[-1].content) == {"action": "approve"}, "voice decided with his own session; the hub gets the plain decision")
+r = tap({"id": ID, "action": "deny", "via": "voice", "heard": "deny it"}).json()
+ok(r["ok"] is False and r["via"] == "voice" and r["code"] == "too_late", f"voice deny: the hub's answer in place {r}")
+# never the owner sign-in: no cookie, or one the hub no longer takes, decides nothing
+n = len(seen)
+r = tap({"id": ID, "action": "approve", **VOICE}, None).json()
+ok(r["ok"] is False and r["code"] == "voice_needs_session" and r["via"] == "voice" and len(seen) == n, f"voice without his hub session: no call {r}")
+r = tap({"id": ID, "action": "approve", **VOICE}, {"axhub_session": "stale"}).json()
+ok(r["ok"] is False and r["code"] == "voice_needs_session", f"voice with a dead session: no owner fallback {r}")
+ok(not any(q.url.path == "/auth/login" or q.method == "POST" for q in seen[n:]), "no owner sign-in, no decision posted")
+n = len(seen)
+# the console token, a hub user, another origin: refused as for a tap
+who[0] = None
+ok(tap({"id": ID, "action": "approve", **VOICE}).status_code == 403, "voice from the console token (sessions, agents) refused")
+who[0] = user
+ok(tap({"id": ID, "action": "approve", **VOICE}).status_code == 403, "voice from a hub user refused")
+who[0] = admin
+ok(tap({"id": ID, "action": "approve", **VOICE}, headers={"origin": "https://evil.example.test"}).status_code == 403, "voice from another origin refused")
+# the mark must be exact and carry words
+ok(tap({"id": ID, "action": "approve", "via": "voice"}).status_code == 400, "voice without heard words refused")
+ok(tap({"id": ID, "action": "approve", "via": "voice", "heard": " \n "}).status_code == 400, "voice with blank words refused")
+ok(tap({"id": ID, "action": "approve", "via": "agent", "heard": "approve"}).status_code == 400, "any other via refused")
+ok(tap({"id": ID, "action": "approve", "heard": "approve"}).status_code == 400, "heard without via: voice refused")
+ok(len(seen) == n, "none of the refused voice calls reached the hub")
+long = tap({"id": ID, "action": "approve", "via": "voice", "heard": "a" * 900}).json()
+ok(len(long["heard"]) == srv.HEARD_MAX, "the heard words are capped")
+vlog = [json.loads(x) for x in (Path(DATA) / "relay.jsonl").read_text().splitlines() if '"voice"' in x]
+ok(vlog and all(e["via"] == "voice" and e["heard"] for e in vlog), "voice decisions are logged with the words heard")
+ok(not any("good" in json.dumps(e) for e in vlog), "never the session in the voice log")
+
 # wrong password / must pick a new one / busy: exact reason, nothing decided
 srv.OWNER.cookie = ""
 os.environ["AXF_HUB_RELAY_PASSWORD"] = "wrong"

@@ -1,7 +1,7 @@
 // @ts-nocheck: a Node test, not part of the console's build
 /** Approvals (veto) banner self-test: the alarm model. node --experimental-strip-types apps/console-web/plugins/approvals-banner/test.mts */
 import assert from 'node:assert/strict';
-import { relayAction, relayDecide, relayHosts } from './web/relay.ts';
+import { HEARD_MAX, relayAction, relayDecide, relayHosts, relayVoiceDecide, viaLabel } from './web/relay.ts';
 import { nextPopup, vetoGone } from './web/popup.ts';
 import { migrateOverlay, OVERLAY_DEFAULTS, OVERLAY_KEYS as O, overlayBridge, overlayConfig, overlayItems, overlayUrlAllowed, overlayVerbUrl, parseOverlayChange, parseOverlayVerb, readsFeed, RETIRED_KEYS as R, viewTarget } from './web/overlay.ts';
 import { ALARM_DEFAULTS, ALARM_KEYS as K, NOTICE_DEFAULTS, noticeConfig, alarmConfig, alarmDue, alarmLength, nativeAlarmConfig, ringingAt, soundAllowed, startSeconds, START_AT, TONES, tonesOf, VIBRATIONS, volumeAt } from './web/alarm.ts';
@@ -207,6 +207,33 @@ await at('owner sign-in, expired, already decided, no credential, relay down: th
   assert.deepEqual([v.ok, v.error], [false, 'That request expired.']);
   const d = await h.approvals.decide!({ id: ID, kind: 'held', title: 'T', revision: 2 } as never, 'approve');
   assert.deepEqual([d.ok, d.message], [false, 'That request expired.']);
+});
+
+/* ---- rule 27: Approve and Deny by Brett's own voice, marked via: voice with the words heard */
+await at('a voice decision carries via: voice and the heard words, and the result says so', async () => {
+  const r = await relayVoiceDecide(post(200, { ok: true, via: 'voice', heard: 'approve the merge', state: 'approved', message: 'Approved.' }), ID, 'approve', 'approve the merge\u0007', 3);
+  assert.deepEqual(posted.at(-1), { id: ID, action: 'approve', rev: 3, via: 'voice', heard: 'approve the merge' });
+  assert.deepEqual([r.ok, r.via, r.heard, r.state], [true, 'voice', 'approve the merge', 'approved']);
+  assert.equal(viaLabel(r), 'by voice');
+  assert.equal(viaLabel({ via: 'browser' }), '');
+});
+await at('no words, no call; long words are capped', async () => {
+  const before = posted.length;
+  const r = await relayVoiceDecide(post(200, { ok: true }), ID, 'deny', '  \n ');
+  assert.deepEqual([r.ok, r.code, r.via, posted.length], [false, 'no_words', 'voice', before]);
+  await relayVoiceDecide(post(200, { ok: true, via: 'voice' }), ID, 'deny', 'x'.repeat(900));
+  assert.equal((posted.at(-1) as { heard: string }).heard.length, HEARD_MAX);
+});
+await at('voice without his hub session, a refused caller, a dead relay: never ok, still via voice', async () => {
+  const none = await relayVoiceDecide(post(200, { ok: false, code: 'voice_needs_session', via: 'voice', message: 'Nothing was decided: … your own signed-in axHub session …' }), ID, 'approve', 'approve');
+  assert.deepEqual([none.ok, none.code, none.via], [false, 'voice_needs_session', 'voice']);
+  const token = await relayVoiceDecide(post(403, { detail: 'Only your own signed-in browser can decide' }), ID, 'approve', 'approve');
+  assert.deepEqual([token.ok, token.via], [false, 'voice']);
+  assert.match(token.message!, /signed-in browser/);
+  const down = await relayVoiceDecide(async () => { throw new Error('offline'); }, ID, 'deny', 'deny');
+  assert.deepEqual([down.ok, down.code, down.via], [false, 'unreachable', 'voice']);
+  const fake = await relayDecide(post(200, { ok: true, via: 'agent' }), ID, 'approve', null, true);
+  assert.equal(fake.via, undefined, 'only known via values come through');
 });
 
 t('every held call pops up: a call decided on the phone no longer blocks the next one', () => {
