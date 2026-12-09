@@ -1,0 +1,21 @@
+{
+  "$axf": "asset@1",
+  "type": "settings",
+  "id": "claude-accounts-mode-cards",
+  "name": "Account mode: cards",
+  "version": "0.1.0",
+  "author": "Claude accounts plugin",
+  "description": "Two cards that say what each mode does, and the accounts as cards to tap in one-account mode. The roomiest on a phone, the tallest on a desktop.",
+  "tags": [
+    "claude-accounts",
+    "account-mode",
+    "ui-choices:claude-accounts-mode",
+    "ui-choice",
+    "choice-set:claude-accounts-mode",
+    "choice-option:cards"
+  ],
+  "data": {
+    "view": "cards",
+    "builtFor": "plugin:claude-accounts"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "$axf": "asset@1",
+  "type": "settings",
+  "id": "claude-accounts-mode-segmented",
+  "name": "Account mode: two-way choice",
+  "version": "0.1.0",
+  "author": "Claude accounts plugin",
+  "description": "One account and Multi account side by side as one choice, so both modes are named on screen; the account dropdown under it in one-account mode.",
+  "tags": [
+    "claude-accounts",
+    "account-mode",
+    "ui-choices:claude-accounts-mode",
+    "ui-choice",
+    "choice-set:claude-accounts-mode",
+    "choice-option:segmented"
+  ],
+  "data": {
+    "view": "segmented",
+    "builtFor": "plugin:claude-accounts"
+  }
+}

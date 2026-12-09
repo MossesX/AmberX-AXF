@@ -20,6 +20,16 @@ takes effect for the next build (running ones keep theirs). Every other account,
   POST build-account     { name }: '' = off (the normal routing). Saved at once; when the console is on another account
                          the held switch to it is asked too (the console follows once Brett's approval clears it).
 
+Account mode (rule 33, Dec 7 2026): `accounts.mode` is one | multi (default multi). One-account mode: every build and
+the console run on the account Brett picked, and nothing switches accounts. Multi mode: the routing below. The mode and
+the pick (`accounts.account`) are values of the Claude settings document, where the launcher's router and the watchdog
+read them on every call; the pick is mirrored to claude-workers@1 `buildAccount` for the dispatcher. Changing either is
+Brett's own signed-in click: the console token (sessions, MCP, voice) reads them and is refused a change.
+  GET  mode              { mode, account, effective, pinned, canChange, buildAccount, active, consoleMatches, pending, options }
+  POST mode              { mode: one | multi, account? }: one needs a saved subscription login (the given one, else the
+                         pick so far, else the console's account); multi clears the pick. Owner only.
+GET / POST build-account stay as the older spelling of the same thing (a name = one-account mode on it, off = multi).
+
 Job routing (build workers-api-routing, Nov 8 2026): every subscription login is a worker unless stopped, the console's
 account takes jobs after them (setting), 3 build and 5 wait per account, and API-key accounts take only the jobs a rule
 sends them, under daily / weekly spend caps. The rules engine is deploy/worker-routing.mjs (run here with node, fixed
@@ -75,6 +85,12 @@ NOTE = "Running builds keep their account. New jobs go to the least busy worker,
 ROUTER = ROOT / "deploy" / "worker-routing.mjs"
 ROLE_NAMES = ("interactive", "worker", "saved", "api-worker", "api-off")
 
+MODE_KEY, ACCOUNT_KEY = "accounts.mode", "accounts.account"   # values of the Claude settings document
+MODES = ("one", "multi")
+SETTINGS_FRAME = "claude-settings@1"
+NOTE_ONE = "One-account mode: every build runs on {name}, and no other account takes over when it hits its limit. Running builds keep their account."
+OWNER_ONLY = "The account mode and its account are Brett's own click in the console (Builds → Claude accounts), signed in as himself."
+
 _lock = threading.RLock()
 _cache: dict[str, Any] = {"at": 0.0, "value": None}
 _pending: dict[str, Any] | None = None
@@ -106,6 +122,71 @@ def _raw_config() -> dict[str, Any]:
         return v if isinstance(v, dict) else {}
     except (OSError, ValueError):
         return {}
+
+
+def _settings_file() -> Path:
+    """The Claude settings document: the one place the launcher's router and the watchdog read the account mode from."""
+    return Path(os.environ.get("AXF_CLAUDE_SETTINGS_FILE") or (Path(os.environ.get("AXHUB_PROJECTS_DIR") or "/projects") / "_shared" / "_data" / "claude" / "settings.json"))
+
+
+def _settings_values() -> dict[str, Any]:
+    try:
+        d = json.loads(_settings_file().read_text())
+    except (OSError, ValueError):
+        return {}
+    v = d.get("values") if isinstance(d, dict) else None
+    return v if isinstance(v, dict) else {}
+
+
+def account_mode() -> dict[str, Any]:
+    """{ mode, account, pinned, stored }. mode: what the settings document says (anything else = multi, the default).
+    account: the one-account pick ('' = none yet: builds use the console's account). pinned: multi mode with an older
+    `buildAccount` still set, which keeps every build on that account until it is cleared."""
+    vals = _settings_values()
+    raw = str(vals.get(MODE_KEY) or "").strip().lower()
+    acct = str(vals.get(ACCOUNT_KEY) or "").strip()
+    pin = str(_raw_config().get("buildAccount") or "")
+    pin = pin if NAME.fullmatch(pin) else ""
+    if raw == "one":
+        return {"mode": "one", "account": (acct if NAME.fullmatch(acct) else "") or pin, "pinned": "", "stored": True}
+    return {"mode": "multi", "account": "", "pinned": pin, "stored": raw == "multi"}
+
+
+def _write_settings(values: dict[str, Any], by: str, request: Any) -> str:
+    """Save values in the Claude settings document. Through its own service (axf.claude-settings@1), which derives the
+    owner from the request; while the service doesn't list these keys, the same document is written here (merged, one
+    atomic replace). → who wrote it."""
+    svc = plugin_services.get("axf.claude-settings@1")
+    if svc is not None and hasattr(svc, "set_for") and request is not None:
+        r = svc.set_for(request, values)
+        if isinstance(r, dict) and r.get("ok"):
+            return "claude-settings"
+        code = str((r or {}).get("code") or "") if isinstance(r, dict) else ""
+        if code == "denied":
+            raise HTTPException(403, str(r.get("message") or OWNER_ONLY)[:300])
+        if code != "not_found":
+            raise HTTPException(503, f"The Claude settings didn't take it: {str((r or {}).get('message') or code or 'no answer')[:200]}")
+    f = _settings_file()
+    if not (f.parent.is_dir() or f.parent.parent.is_dir()):
+        raise HTTPException(503, f"The Claude settings document isn't on this machine ({f}): the account mode is kept there.")
+    with _lock:
+        doc: Any = {}
+        if f.exists():
+            try:
+                doc = json.loads(f.read_text())
+            except (OSError, ValueError):
+                doc = None
+            if not isinstance(doc, dict) or not isinstance(doc.get("values", {}), dict):
+                raise HTTPException(503, "The Claude settings document can't be read, so nothing was changed.")
+        at = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime()) + ".000Z"
+        marks = doc.get("changed") if isinstance(doc.get("changed"), dict) else {}
+        out = {"$axf": SETTINGS_FRAME, **doc, "updatedAt": at, "values": {**doc.get("values", {}), **values},
+               "changed": {**marks, **{k: {"at": at, "by": str(by)[:80], "via": "console"} for k in values}}}
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_name(f"{f.name}.{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(out, indent=1))
+        tmp.replace(f)
+    return "document"
 
 
 def route(op: str, payload: dict[str, Any]) -> Any:
@@ -283,8 +364,10 @@ def view() -> dict[str, Any]:
 
     names = names + [n for n in v["host"] if n not in names]   # API worker slots whose key isn't saved yet
     rows = [row(n) for n in names]
-    return {"ok": True, "ready": v["ready"], "why": v["why"], "accounts": rows, "active": active, "login": login, "loginChanged": changed, "pending": pending, "note": NOTE,
-            "checked": v["checked"], "expiresAt": v["expiresAt"]}
+    m = account_mode()
+    note = NOTE_ONE.format(name=m["account"] or active or "the console's account") if m["mode"] == "one" else NOTE
+    return {"ok": True, "ready": v["ready"], "why": v["why"], "accounts": rows, "active": active, "login": login, "loginChanged": changed, "pending": pending, "note": note,
+            "checked": v["checked"], "expiresAt": v["expiresAt"], "mode": m["mode"]}
 
 
 def _who(request: Request) -> str:
@@ -316,8 +399,9 @@ def outcome(r: dict[str, Any]) -> dict[str, Any]:
     return {"state": "waiting"}
 
 
-def ask(op: str, name: str, by: str) -> dict[str, Any]:
-    """One held call: `claude-account <op> <name>`, the name already checked. A repeat of the same ask sends nothing."""
+def ask(op: str, name: str, by: str, request: Any = None) -> dict[str, Any]:
+    """One held call: `claude-account <op> <name>`, the name already checked. A repeat of the same ask sends nothing.
+    `request` = the console request behind it, when there is one: it is what makes a caller the owner."""
     global _pending
     v = view()
     if v["ready"] and op == "use" and name not in [a["name"] for a in v["accounts"]]:
@@ -332,8 +416,16 @@ def ask(op: str, name: str, by: str) -> dict[str, Any]:
             raise HTTPException(409, f"{name} is the console's account: switch to another one first.")
         if row["running"]:
             raise HTTPException(409, f"{name} is running {len(row['running'])} job(s): wait for them to finish.")
-    if op == "use" and name != v["active"] and _raw_config().get("buildAccount") and row and row["kind"] == "subscription":
-        # one account: switching the console moves the build account with it, so the two never part
+    m = account_mode()
+    if op == "use" and name != v["active"] and m["mode"] == "one":
+        # one-account mode: nothing switches accounts but Brett. His own switch moves the pick with it, so the two never part
+        if request is None or not _owner(request):
+            raise HTTPException(403, f"One-account mode: nothing switches accounts. {OWNER_ONLY}")
+        if row and row["kind"] == "subscription" and name != m["account"]:
+            _write_settings({MODE_KEY: "one", ACCOUNT_KEY: name}, by, request)
+            _save_config({**_raw_config(), "buildAccount": name}, by, True)
+    elif op == "use" and name != v["active"] and m["pinned"] and row and row["kind"] == "subscription":
+        # the older one build account (no mode saved): switching the console moves it too
         _save_config({**_raw_config(), "buildAccount": name}, by, True)
     if op == "use" and name == v["active"]:
         return {"ok": True, "state": "done", "name": name, "message": f"{name} is already the active account.", "note": NOTE}
@@ -383,7 +475,7 @@ def who(request: Request) -> dict[str, Any]:
 async def use(request: Request) -> dict[str, Any]:
     by = _who(request)
     name = await _name(request)
-    return await run_in_threadpool(ask, "use", name, by)
+    return await run_in_threadpool(ask, "use", name, by, request)
 
 
 @router.post("/save")
@@ -424,42 +516,83 @@ async def role(request: Request) -> dict[str, Any]:
     return {"ok": True, "name": name, "role": want, "message": f"{name} takes headless jobs." if want == "worker" else f"{name} no longer takes headless jobs."}
 
 
-def build_account_view() -> dict[str, Any]:
-    """The one build account and what can be picked: saved subscription logins (an API key bills per token)."""
+def mode_view(request: Any = None) -> dict[str, Any]:
+    """The account mode, the one-account pick and what can be picked: saved subscription logins (an API key bills per
+    token). `buildAccount` is the account every build is held to right now ('' = none): the pick in one-account mode,
+    an older pin in multi mode."""
     v = view()
-    pick = str(config().get("buildAccount") or "")
+    m = account_mode()
+    pick = m["account"] if m["mode"] == "one" else m["pinned"]
     opts = [{"name": a["name"], "label": a.get("label") or "", "email": a.get("email") or "", "plan": a.get("plan") or "", "active": a["active"],
              "limited": a.get("limited")} for a in v["accounts"] if a["kind"] == "subscription"]
-    return {"ok": True, "ready": v["ready"], "buildAccount": pick, "active": v["active"], "consoleMatches": not pick or pick == v["active"],
+    return {"ok": True, "ready": v["ready"], "mode": m["mode"], MODE_KEY: m["mode"], "account": m["account"], "effective": (m["account"] or v["active"]) if m["mode"] == "one" else "",
+            "pinned": m["pinned"], "stored": m["stored"], "canChange": bool(request is not None and _owner(request)),
+            "buildAccount": pick, "active": v["active"], "consoleMatches": not pick or pick == v["active"],
             "known": not pick or any(o["name"] == pick for o in opts) or not v["ready"], "pending": v["pending"], "options": opts}
 
 
-def set_build_account(name: str, by: str) -> dict[str, Any]:
-    """Pick the one account ('' = off). Saved now; the console's switch to it is the usual held call."""
+def build_account_view() -> dict[str, Any]:
+    return mode_view()
+
+
+def set_mode(mode: str, name: str, by: str, request: Any) -> dict[str, Any]:
+    """Set the account mode, with the account for one-account mode. Brett's own signed-in click only. Saved at once and
+    read for every new job; the console's switch to the picked account is the usual held call."""
+    if request is None or not _owner(request):
+        raise HTTPException(403, OWNER_ONLY)
+    if mode not in MODES:
+        raise HTTPException(422, "mode is one or multi.")
     v = view()
-    if name:
-        row = next((a for a in v["accounts"] if a["name"] == name), None)
-        if v["ready"] and not row:
-            raise HTTPException(404, f"No saved account called {name}.")
-        if row and row["kind"] == "api":
-            raise HTTPException(409, f"{name} is an API key (billed per token): the one account is a subscription login.")
-    _save_config({**_raw_config(), "buildAccount": name}, by, True)
+    m = account_mode()
+    if mode == "multi":
+        _write_settings({MODE_KEY: "multi", ACCOUNT_KEY: ""}, by, request)
+        if _raw_config().get("buildAccount"):
+            _save_config({**_raw_config(), "buildAccount": ""}, by, True)
+        _forget_read()
+        return {"ok": True, "state": "done", "mode": "multi", "account": "", "buildAccount": "",
+                "message": "Multi-account mode: builds go to every worker again, from the next one on."}
+    subs = [a for a in v["accounts"] if a["kind"] == "subscription"]
+    name = name or m["account"] or m["pinned"] or next((a["name"] for a in subs if a["active"]), "")
     if not name:
-        return {"ok": True, "state": "done", "buildAccount": "", "message": "One account is off: builds go to every worker again, from the next one on."}
-    msg = f"{name} runs every build from the next one on; every other account is off for builds."
+        raise HTTPException(409, "One-account mode needs an account: pick a saved subscription login.")
+    row = next((a for a in v["accounts"] if a["name"] == name), None)
+    if v["ready"] and not row:
+        raise HTTPException(404, f"No saved account called {name}.")
+    if row and row["kind"] == "api":
+        raise HTTPException(409, f"{name} is an API key (billed per token): the one account is a subscription login.")
+    _write_settings({MODE_KEY: "one", ACCOUNT_KEY: name}, by, request)
+    _save_config({**_raw_config(), "buildAccount": name}, by, True)
+    out = {"ok": True, "mode": "one", "account": name, "buildAccount": name}
+    msg = f"One-account mode: {name} runs every build from the next one on, and nothing switches accounts."
     if name == v["active"]:
-        return {"ok": True, "state": "done", "buildAccount": name, "message": f"{msg} The console is on it already."}
+        return {**out, "state": "done", "message": f"{msg} The console is on it already."}
     try:
-        r = ask("use", name, by)
+        r = ask("use", name, by, request)
     except HTTPException as e:
-        return {"ok": True, "state": "console-not-switched", "buildAccount": name, "message": f"{msg} The console is still on {v['active']}: {e.detail}"}
-    return {"ok": True, "state": r.get("state", "waiting"), "buildAccount": name, "message": f"{msg} Console: {r.get('message', '')}"}
+        return {**out, "state": "console-not-switched", "message": f"{msg} The console is still on {v['active']}: {e.detail}"}
+    return {**out, "state": r.get("state", "waiting"), "message": f"{msg} Console: {r.get('message', '')}"}
+
+
+@router.get("/mode")
+def get_mode(request: Request) -> dict[str, Any]:
+    _who(request)
+    return mode_view(request)
+
+
+@router.post("/mode")
+async def post_mode(request: Request) -> dict[str, Any]:
+    by = _who(request)
+    b = await _body(request)
+    mode = str(b.get("mode") or b.get(MODE_KEY) or "").strip().lower()
+    mode = {"one-account": "one", "single": "one", "multi-account": "multi"}.get(mode, mode)
+    raw = str(b.get("account") or b.get("name") or "").strip()
+    return await run_in_threadpool(set_mode, mode, clean_name(raw) if raw else "", by, request)
 
 
 @router.get("/build-account")
 def get_build_account(request: Request) -> dict[str, Any]:
     _who(request)
-    return build_account_view()
+    return mode_view(request)
 
 
 @router.post("/build-account")
@@ -467,8 +600,8 @@ async def post_build_account(request: Request) -> dict[str, Any]:
     by = _who(request)
     b = await _body(request)
     raw = str(b.get("name") or "").strip().lower()
-    name = "" if raw in ("", "off", "auto", "none") else clean_name(raw)
-    return await run_in_threadpool(set_build_account, name, by)
+    off = raw in ("", "off", "auto", "none")
+    return await run_in_threadpool(set_mode, "multi" if off else "one", "" if off else clean_name(raw), by, request)
 
 
 def _body_dict(b: Any) -> dict[str, Any]:
@@ -817,12 +950,18 @@ class AccountsService:
     def use(self, name: str, by: str) -> dict[str, Any]:
         return ask("use", clean_name(name), by)
 
+    def mode(self) -> dict[str, Any]:
+        """The account mode (one | multi), the one-account pick and what can be picked. Read-only: the mode and the pick
+        change only by Brett's own click (POST mode)."""
+        return mode_view()
+
     def build_account(self) -> dict[str, Any]:
-        """The one account the console and every build use ('' = the normal routing), and what can be picked."""
-        return build_account_view()
+        """The same view under its older name: `buildAccount` = the account every build is held to ('' = none)."""
+        return mode_view()
 
     def set_build_account(self, name: str, by: str) -> dict[str, Any]:
-        return set_build_account(clean_name(name) if name and name not in ("off", "auto", "none") else "", by)
+        """Refused: another plugin can't pick the account. It is Brett's own click."""
+        raise HTTPException(403, OWNER_ONLY)
 
     def routing(self) -> dict[str, Any]:
         """Job routing for other plugins (the Build orchestrator's settings): API accounts with their caps, alert level and

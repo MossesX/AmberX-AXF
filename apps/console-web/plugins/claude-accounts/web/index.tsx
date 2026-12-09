@@ -5,12 +5,13 @@
  * only runs headless jobs: the console stays on the active account.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Chip, Container, Icon, Note, PageToolbar, SelectField, TabGroup, TextField, useRuntime, useToolbarHandlers } from '@console/axf/react';
+import { Button, Chip, Container, Icon, Note, PageToolbar, TabGroup, TextField, useRuntime, useToolbarHandlers } from '@console/axf/react';
 import type { AxfRuntime } from '@console/axf/core';
 import type { AxfWebLibrary } from '@console/axf/react/library';
 import { pluginFetch } from '@console/plugins';
 import { PluginLifecyclePanel } from '@console/pluginLifecycle';
 import { appMenu } from './menu';
+import { AccountMode, MODE_ASSETS, type Mode, type ModeLayout, type ModeView } from './mode';
 import { JobRouting, ROUTING_ASSETS, loadRouting, useApiAccounts } from './routing';
 import { SWITCHES_ASSETS, Switches } from './switches';
 import './claude-accounts.css';
@@ -36,9 +37,8 @@ interface Account {
   spend: { day: number; week: number; dayCap: number; weekCap: number; state: 'ok' | 'warn' | 'capped'; why: string } | null;
 }
 interface Pending { op: Op; name: string; by: string }
-interface OneOption { name: string; label: string; email: string; plan: string; active: boolean; limited: Account['limited'] }
-/** GET build-account: the one account the console and every build use ('' = off). */
-interface One { buildAccount: string; active: string; consoleMatches: boolean; known: boolean; pending: Pending | null; options: OneOption[] }
+/** GET mode: the account mode (one | multi), the one-account pick and what can be picked. */
+type One = ModeView;
 interface View {
   ok: boolean; ready: boolean; why: string; accounts: Account[]; active: string; login: { email?: string; plan?: string };
   loginChanged: boolean; pending: Pending | null; note: string; one?: One | null;
@@ -51,7 +51,7 @@ const listeners = new Set<(v: View | null) => void>();
 function publish(v: View | null) { shared = v; for (const l of listeners) l(v); }
 
 async function loadOne(): Promise<One | null> {
-  const r = await pluginFetch(FOLDER, 'build-account');
+  const r = await pluginFetch(FOLDER, 'mode');
   return r.ok ? ((await r.json()) as One) : null;
 }
 
@@ -62,8 +62,9 @@ async function load(): Promise<void> {
   publish({ ...j, one });
 }
 
-async function pickOne(name: string): Promise<string> {
-  const r = await pluginFetch(FOLDER, 'build-account', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
+/** POST mode: the account mode and, for one, its account. The server takes it only from Brett's own signed-in session. */
+async function setMode(mode: Mode, account = ''): Promise<string> {
+  const r = await pluginFetch(FOLDER, 'mode', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(account ? { mode, account } : { mode }) });
   const j = (await r.json().catch(() => ({}))) as { ok?: boolean; message?: string; detail?: string };
   await load().catch(() => undefined);
   if (!r.ok || !j.ok) throw new Error(j.detail || j.message || `HTTP ${r.status}`);
@@ -93,31 +94,20 @@ function useAccounts() {
   return { view, error, refresh };
 }
 
-/* ---------------- one account: the dropdown (banner dialog, Settings, page) ---------------- */
+/* ---------------- account mode: the one / multi switch and the one-account picker (banner dialog, Settings, page) ---------------- */
 
-const optionLabel = (o: OneOption) => [o.label || o.name, o.label ? o.name : '', o.email, o.plan, o.active ? 'console now' : '', o.limited ? 'out now' : ''].filter(Boolean).join(' · ');
-
-function OneAccount() {
+function OneAccount({ layout, chooser }: { layout?: ModeLayout; chooser?: boolean }) {
   const { view, error } = useAccounts();
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ text: string; bad: boolean } | null>(null);
   const one = view?.one;
   if (error) return <Note tone="danger">Claude accounts unavailable: {error}</Note>;
   if (!one) return <p className="axp-ca-help">Reading the accounts on the VPS…</p>;
-  const pick = (name: string) => {
+  const set = (mode: Mode, account?: string) => {
     setBusy(true); setSaid(null);
-    pickOne(name).then((text) => setSaid({ text, bad: false }), (e: Error) => setSaid({ text: e.message, bad: true })).finally(() => setBusy(false));
+    setMode(mode, account).then((text) => setSaid({ text, bad: false }), (e: Error) => setSaid({ text: e.message, bad: true })).finally(() => setBusy(false));
   };
-  return (
-    <div className="fx-stack axp-ca-one" data-build-account={one.buildAccount || 'off'}>
-      <SelectField label="One Claude account" value={one.buildAccount} empty="Off: every worker takes builds" disabled={busy}
-        options={one.options.map((o) => ({ value: o.name, label: optionLabel(o) }))} onChange={pick}
-        hint="The console and every VPS build use this account; every other account is off for builds. Used from the next build on; running builds keep theirs." />
-      {one.buildAccount && !one.known && <Note tone="warning">{one.buildAccount} isn't saved on the VPS any more: builds wait until you pick another account.</Note>}
-      {one.buildAccount && !one.consoleMatches && <Note tone="warning">The console is still on {one.active}{one.pending?.op === 'use' && one.pending.name === one.buildAccount ? `: the switch to ${one.buildAccount} is waiting for your approval.` : `. Pick ${one.buildAccount} again to ask for the switch.`}</Note>}
-      {said && <Note tone={said.bad ? 'danger' : 'info'}>{said.text}</Note>}
-    </div>
-  );
+  return <AccountMode view={one} busy={busy} said={said} onSet={set} layout={layout} chooser={chooser} />;
 }
 
 /* ---------------- the list and the save form ---------------- */
@@ -321,7 +311,7 @@ function Page() {
         {tab === 'switches'
           ? <Container title="Account switches" icon="shuffle" className="axp-claude-accounts__switches-box"><Switches /></Container>
           : <div className="fx-stack fx-stack--lg">
-            <Container title="One account" icon="check"><OneAccount /></Container>
+            <Container title="Account mode" icon="check" className="axp-claude-accounts__mode"><OneAccount chooser /></Container>
             <Container title="Accounts" icon="key"><Accounts manage /></Container>
             <Container title="Job routing" icon="shuffle" className="axp-claude-accounts__routing"><JobRouting /></Container>
             <Container title="Add a worker account" icon="user" className="axp-claude-accounts__workers"><Workers /></Container>
@@ -336,11 +326,11 @@ function Page() {
 /** The banner chip: a framework status widget naming the active account; tap = the switch dialog. */
 function paint(rt: AxfRuntime, v: View | null) {
   if (!v?.active) { rt.setBadge(COUNTER, 0); rt.detachFromBanner(`status:${ASSET_ID}`); return; }
-  const only = v.one?.buildAccount ?? '';
+  const only = v.one?.mode === 'one' ? v.one.effective : v.one?.buildAccount ?? '';
   const label = `Claude: ${only || v.active}${only ? ' · only' : ''}${v.pending || (only && only !== v.active) ? ' · waiting' : ''}`;
   rt.registry.register({
     $axf: 'asset@1', type: 'status', id: ASSET_ID, name: 'Claude account', version: '0.1.0', author: 'Claude accounts plugin',
-    description: 'The Claude account on the VPS (· only: the one account the console and every build use). Tap to pick it.', tags: ['claude', 'status'],
+    description: 'The Claude account on the VPS (· only: one-account mode, the one account the console and every build use). Tap to see it.', tags: ['claude', 'status'],
     data: { counter: COUNTER, onLabel: label, offLabel: label, onTone: v.pending || (only && only !== v.active) ? 'warning' : 'accent', offTone: 'muted', dot: true, link: 'claude-accounts.switch' },
   }, 'app', ID);
   rt.setBadge(COUNTER, 1);
@@ -361,13 +351,15 @@ export const plugin: AxfWebLibrary = {
     rt.actions.register('claude-accounts.switch', () => rt.openDialog(DIALOG, {}), { label: 'Switch Claude account' });
     rt.actions.register('claude-accounts.routing', () => rt.dispatch(`settings.open:${VIEW}`), { label: 'Claude job routing settings' });
     rt.actions.register('claude-accounts.one-account', () => rt.openDialog(DIALOG, {}), { label: 'Pick the one Claude account' });
+    // rule 33: opens the page on the account mode. Setting it is Brett's own click on the control, never an action.
+    rt.actions.register('claude-accounts.mode', () => { showTab(rt, 'accounts'); setTimeout(() => document.querySelector('.axp-claude-accounts__mode')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0); }, { label: 'Claude account mode (one or multi account)' });
     // account-switch@1: API overflow (claudeAccounts.apiOverflow), the same POST settings the REST API, MCP and voice use
     const overflow = (on: boolean) => () => { void pluginFetch(FOLDER, 'settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ apiOverflow: on }) }); };
     rt.actions.register('claude-accounts.overflow-on', overflow(true), { label: 'Turn Claude API overflow on' });
     rt.actions.register('claude-accounts.overflow-off', overflow(false), { label: 'Turn Claude API overflow off' });
     rt.actions.register('claude-accounts.switches', () => showTab(rt, 'switches'), { label: 'Claude account switches' });
     // the Job routing layouts are settings assets (the UI Review options): in the registry, so the asset library lists them
-    for (const a of [...ROUTING_ASSETS, ...SWITCHES_ASSETS]) rt.registry.register(a as Parameters<typeof rt.registry.register>[0], 'app', ID);
+    for (const a of [...ROUTING_ASSETS, ...SWITCHES_ASSETS, ...MODE_ASSETS]) rt.registry.register(a as Parameters<typeof rt.registry.register>[0], 'app', ID);
     void loadRouting().catch(() => undefined);
     listeners.add((v) => paint(rt, v));
     const tick = () => { if (document.visibilityState === 'visible') void load().catch(() => undefined); };
@@ -377,9 +369,9 @@ export const plugin: AxfWebLibrary = {
   views: { 'claude-accounts': { title: 'Claude accounts', icon: 'key', render: () => <Page /> } },
   nav: { label: 'AI & agents', items: [{ id: VIEW, label: 'Claude accounts', icon: 'key', view: VIEW }] },
   dialogs: { [DIALOG]: { title: 'Claude account', icon: 'key', searchable: false, render: () => <div className="fx-stack"><OneAccount /><Accounts /></div> } },
-  settingsTabs: [{ id: VIEW, label: 'Claude accounts', icon: 'key', order: 13, parent: 'plugins', description: 'One Claude account for the console, the rest headless workers; API accounts and job routing rules with spend caps; usage per account.' }],
+  settingsTabs: [{ id: VIEW, label: 'Claude accounts', icon: 'key', order: 13, parent: 'plugins', description: 'One account or multi account: one account you pick for the console and every build, or the console on one and the rest headless workers; API accounts and job routing rules with spend caps; usage per account.' }],
   settingsPanels: [
-    { id: 'claude-accounts.one-account', tab: VIEW, title: 'One account', icon: 'check', order: 0, render: () => <OneAccount /> },
+    { id: 'claude-accounts.one-account', tab: VIEW, title: 'Account mode', icon: 'check', order: 0, render: () => <OneAccount /> },
     { id: 'claude-accounts.list', tab: VIEW, title: 'Accounts', icon: 'key', order: 1, render: () => <Accounts manage /> },
     { id: 'claude-accounts.switches', tab: VIEW, title: 'Account switches', icon: 'shuffle', order: 2, render: () => <Switches layout="compact" /> },
     { id: 'claude-accounts.routing', tab: VIEW, title: 'Job routing', icon: 'shuffle', order: 2, render: () => <JobRouting /> },

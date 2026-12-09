@@ -281,9 +281,21 @@
         "draft": true
       },
       {
-        "target": "one-claude-account",
-        "title": "One Claude account",
-        "text": "Pick one account and the console and every VPS build use only it; every other account is off for builds. Off means every worker takes builds. It applies from the next build on; running builds keep their account.",
+        "target": "one-account",
+        "title": "One account",
+        "text": "The account mode. On (one account): the console and every build use the one account you pick, every other account is off for builds and nothing switches accounts. Off (multi account): builds go to every worker and a job moves on when its account hits a limit. Only you change it, signed in as yourself. It applies from the next build on; running builds keep their account.",
+        "kind": "toggle"
+      },
+      {
+        "target": "let-every-worker-take-builds",
+        "title": "Let every worker take builds",
+        "text": "Shows in multi-account mode while an older one-account pick still holds every build on one account. Clears that pick, so builds go to every worker again from the next one on. Only you can press it, signed in as yourself.",
+        "kind": "button"
+      },
+      {
+        "target": "account",
+        "title": "Account",
+        "text": "One-account mode: the saved subscription login the console and every build use. Only you pick it, signed in as yourself. When the console is on another account, the switch to it waits for your approval.",
         "kind": "field"
       },
       {
