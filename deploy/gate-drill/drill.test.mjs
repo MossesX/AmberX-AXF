@@ -95,9 +95,10 @@ test('the remaining gates use fakes only: a real watchdog pass over a faked host
 test('the watchdog gates really judge: a watchdog that stops the wrong thing, or nothing, is a miss', async () => {
   // the same faked host, with the stray session's build now open: nothing may be stopped, so the gate's "exactly these
   // two" check is what tells caught from missed (proved here against the pure decision the pass uses)
+  // the stray session was read for life and found dead: the watchdog stops a session only after that reading
   const W = await import('../expected-state/watchdog-core.mjs');
   const at = '2026-12-01T12:00:00.000Z'; const old = '2026-12-01T09:00:00.000Z';
-  const seen = { at, storeCount: 2, builds: [{ id: 'drill-open-build', status: 'building' }], sessions: [{ name: 'axf-drill-open-build--joey', createdAt: old }, { name: 'axf-drill-rogue-thing--x', createdAt: old }], processes: [] };
+  const seen = { at, storeCount: 2, builds: [{ id: 'drill-open-build', status: 'building' }], sessions: [{ name: 'axf-drill-open-build--joey', createdAt: old }, { name: 'axf-drill-rogue-thing--x', createdAt: old, life: { checked: true, slot: null, claude: false, lastSeenAt: '' } }], processes: [] };
   assert.deepEqual(W.decide({}, seen).actions.filter((a) => a.kind === 'kill-session').map((a) => a.session), ['axf-drill-rogue-thing--x']);
   assert.deepEqual(W.decide({}, { ...seen, builds: [...seen.builds, { id: 'drill-rogue-thing', status: 'building' }] }).actions.filter((a) => a.kind === 'kill-session'), [], 'once the build exists its session may run');
   assert.deepEqual(W.decide({}, { ...seen, storeCount: null, storeError: 'x' }).actions.map((a) => a.kind), ['store-unreadable']);
