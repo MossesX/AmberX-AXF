@@ -853,9 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-09 00:36 UTC · `fix-watchdog-rule-support-builds-1` added (1 steps) (all) · lander
-- 2026-12-09 00:36 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
-- 2026-12-09 00:36 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
 - 2026-12-09 00:36 UTC · `fix-watchdog-rule-support-builds-1` note (all) · orchestrator
 - 2026-12-09 00:41 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · dispatcher
 - 2026-12-09 01:38 UTC · `fix-watchdog-rule-support-builds-1` s1 done (all) · headless
@@ -1253,6 +1250,9 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-09 12:29 UTC · `asset-browser` note (all) · orchestrator
 - 2026-12-09 12:29 UTC · `asset-browser` note (all) · orchestrator
 - 2026-12-09 12:29 UTC · `asset-browser` note (all) · orchestrator
+- 2026-12-09 18:40 UTC · `runpod-mcp-bridge-for-axhub` added (0 steps) (fresh-dec-4) · console-token
+- 2026-12-09 18:42 UTC · `runpod-mcp-bridge-for-axhub` → splitting (fresh-dec-4) · orchestrator
+- 2026-12-09 18:42 UTC · `runpod-mcp-bridge-for-axhub` → split, note (fresh-dec-4) · orchestrator
 
 ## Token passes (log)
 
