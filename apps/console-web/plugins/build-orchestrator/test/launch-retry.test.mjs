@@ -1,7 +1,7 @@
 // Launch-crash retry tests: node apps/console-web/plugins/build-orchestrator/test/launch-retry.test.mjs
 // A run that died at launch (E2BIG, an empty stream) goes back to the Queue with a backoff, not counted as a run; the
 // plan skips it until the backoff ends, then the next launch picks it up; a run that gets going clears the record; a
-// crash loop stops after LAUNCH_RETRY_MAX with a banner alert and ends the normal way.
+// crash loop stops after `pipeline.retries` (default 3) with a banner alert and ends the normal way.
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -13,7 +13,6 @@ Object.assign(process.env, {
   AXF_PIPELINE_DIR: join(tmp, 'pipeline'), AXF_PIPELINE_CONSOLE: 'off', AXF_BUILD_PROFILE: 'all', AXF_PIPELINE_WORKTREES: join(tmp, 'wt'), AXF_PIPELINE_RULES: 'off',
 });
 const core = await import('../../../../../framework/plan/builds-store-core.mjs');
-const BP = await import('../../../../../framework/core/build-pipeline.mjs');
 const S = await import('../../../../../framework/cli/builds-store.mjs');
 const PC = await import('../pipeline-core.mjs');
 const PL = await import('../pipeline.mjs');
@@ -70,7 +69,7 @@ await t('a run that gets going clears the record', () => {
 await t('a crash loop stops after the retry cap with a banner alert and ends the normal way', () => {
   PL.setPipeline(ID, {}, { status: 'queued' });
   const alerts = [];
-  for (let i = 1; i <= BP.LAUNCH_RETRY_MAX; i += 1) {
+  for (let i = 1; i <= PL.retriesMax(); i += 1) {
     launched(); ran('', '');
     const r = PL.endRun(find(), { exit: 1, alert: (k, d) => alerts.push([k, d]) });
     assert.equal(r.reason, 'launch-crash'); assert.equal(find().pipeline.launchRetry.count, i);
@@ -80,11 +79,27 @@ await t('a crash loop stops after the retry cap with a banner alert and ends the
   const r = PL.endRun(find(), { exit: 1, alert: (k, d) => alerts.push([k, d]) });
   assert.notEqual(r.reason, 'launch-crash', 'past the cap: the normal crash path');
   const b = find();
-  assert.equal(b.pipeline.launchRetry.gaveUp, true); assert.equal(b.pipeline.launchRetry.count, BP.LAUNCH_RETRY_MAX);
+  assert.equal(b.pipeline.launchRetry.gaveUp, true); assert.equal(b.pipeline.launchRetry.count, PL.retriesMax());
   const lc = alerts.find(([k]) => k === 'launch-crash');
   assert.ok(lc, `a launch-crash alert: ${JSON.stringify(alerts.map(([k]) => k))}`);
   const a = PC.alertFor('launch-crash', lc[1]);
   assert.equal(a.severity, 'error'); assert.match(a.title, /Keeps crashing at launch/); assert.match(a.body, /3 times in a row/);
+});
+
+await t('the cap is pipeline.retries: with 1, the second crash in a row is the last', () => {
+  process.env.AXF_PIPELINE_SETTINGS = JSON.stringify({ retries: 1 });
+  try {
+    assert.equal(PL.retriesMax(), 1);
+    PL.requeueLaunch(ID, { by: 'test' });
+    const alerts = [];
+    launched(); ran('', '');
+    assert.equal(PL.endRun(find(), { exit: 1, alert: (k, d) => alerts.push([k, d]) }).reason, 'launch-crash');
+    assert.match(find().notes.at(-1).text, /retry 1 of 1 in 1 min/);
+    launched(); ran('', '');
+    assert.notEqual(PL.endRun(find(), { exit: 1, alert: (k, d) => alerts.push([k, d]) }).reason, 'launch-crash');
+    assert.equal(find().pipeline.launchRetry.gaveUp, true); assert.equal(find().pipeline.launchRetry.count, 1);
+    assert.deepEqual(alerts.map(([k]) => k).filter((k) => k === 'launch-crash'), ['launch-crash']);
+  } finally { delete process.env.AXF_PIPELINE_SETTINGS; }
 });
 
 console.log(`launch-retry: ${n} passed`);

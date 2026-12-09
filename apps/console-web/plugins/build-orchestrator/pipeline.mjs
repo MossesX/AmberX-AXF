@@ -18,7 +18,7 @@
  *   … split <id> [--request] [--provider claude|rules]   split a build now (or ask the next tick to)
  *   … fill status [build] | fill run | fill deps <build> <step> <s1,s2|none|sequential> | fill set k=v…
  *                                  fill every slot: slots, ready steps, the next round (dry run); one round now; a step's
- *                                  dependsOn; the fill settings (fillSlots, maxParallelPerBuild, autoQueuePending: owner)
+ *                                  dependsOn; the fill settings (maxParallelPerBuild, autoQueuePending: owner)
  *   … step-brief <build> <step>    the brief of a step-scoped launch (claude-headless.sh --step)
  *   … intake [--json]              split every build with no steps (and every split the console asked for); auto-queue when the Claude setting says so
  *   … tick [--json]                one dispatcher round: intake, session ends, launches, idle alert, state file. While
@@ -102,6 +102,11 @@
  * overflow rule (apiOverflow, off by default), only with a key, under its caps (pipeline-core.mjs routeFor()).
  * Watchdog hook: afterTick(fn) registers fn({ state, plan, launched, ended, failed }) to run at the end of every tick
  * (build running-builds-watchdog plugs in here; a hook that throws is logged and never stops the tick).
+ * The land gate: the next build in line takes the active place only when the build before it has completely landed
+ * (`landed.mergedAt` and `landed.installOk` on its store record; landGate). Fix builds and emergency builds pass. The
+ * slot numbers are agent-slots' live count when the hard limit is known (hardSlots), and the dispatcher's own retries
+ * stop at the setting `pipeline.retries` (retriesMax, default 3).
+ *
  * Shipped manifests: the first hook ships every newly landed build's shipped-manifest@1 to Shipped features.
  * Group chat (crew-sections@1, framework/cli/crew-say.mjs): each section's key events are posted as the employee who owns
  * it: orchestrator (splits, auto-queue), dispatcher (launches, session ends, launch failures, idle), watchdog (self-check),
@@ -176,6 +181,21 @@ const files = () => { const d = pipeDir(); return { dir: d, settings: join(d, 's
 
 /** The Claude settings document's values (owner-only ones included), {} when unreadable. */
 export function claudeSettings(env = process.env) { return readJson(claudeSettingsFile(env))?.values ?? {}; }
+
+/** Retries when `pipeline.retries` is not set. */
+export const RETRIES_DEFAULT = 3;
+/**
+ * How many times the dispatcher retries by itself (a crashed launch, a failure on the retry ladder) before it stops and
+ * says so: the setting `pipeline.retries` (the Claude settings value, else the `retries` key of the pipeline's own
+ * settings, AXF_PIPELINE_SETTINGS in tests), a whole number from 0 to 20. Default 3.
+ */
+export function retriesMax(env = process.env) {
+  const ok = (v) => v !== undefined && v !== null && v !== '' && typeof v !== 'boolean' && Number.isInteger(Number(v)) && Number(v) >= 0;
+  let patch = {}; try { patch = env.AXF_PIPELINE_SETTINGS ? JSON.parse(env.AXF_PIPELINE_SETTINGS) : {}; } catch { patch = {}; }
+  const own = patch?.retries !== undefined ? patch.retries : readJson(files().settings, {})?.retries;
+  for (const v of [claudeSettings(env)['pipeline.retries'], own]) if (ok(v)) return Math.min(20, Number(v));
+  return RETRIES_DEFAULT;
+}
 
 const mtimeMs = (f) => { try { return statSync(f).mtimeMs; } catch { return 0; } };
 /** claude-workers@1 as saved (null when there is no config file): tells a saved cap from the built-in default. */
@@ -343,10 +363,23 @@ export function projectScope() {
 export const runnable = (store, scope = projectScope()) => legacyLive(store).filter((b) => b.status !== BP.FIX_MERGE_FAILED).filter((b) => !(b.profiles ?? []).length || (b.profiles ?? []).some((p) => !scope.archived.has(p) && (scope.known.has(p) || p === scope.profile)));
 const rulesOf = (store) => storeCore.projectOrchestrator(store, profile()).rules;
 
+/**
+ * The slot view the dispatcher plans with: agent-slots' status, its numbers replaced by the hard limit's live count when
+ * that count is known (`hard` { max, live, free }). Without one (no build limit on this host, or the count failed) the
+ * slot store's own numbers stand. Pure.
+ */
+export function hardSlots(sum) {
+  const h = sum?.hard; const num = (v) => Number.isFinite(Number(v)) && v !== null && v !== '';
+  if (!h || !num(h.max) || !num(h.live)) return sum;
+  const max = Math.max(0, Number(h.max)); const live = Math.max(0, Number(h.live));
+  const free = num(h.free) ? Math.max(0, Number(h.free)) : Math.max(0, max - live);
+  return { ...sum, soft: { used: sum.used, cap: sum.cap, free: sum.free }, used: live, cap: max, free };
+}
 /** Agent slots as agent-slots.mjs status shows them (finished sessions pruned), or a quiet default without a store. */
 export function slotsNow() {
-  // free = the smaller of the soft cap and the VPS's hard build limit (build-limit@1: what really runs on the host)
-  try { const s = slots.loadSettings(); const sum = slots.withState((st) => { const mem = slots.prune(st, s); return slots.summary(st, s, mem); }); return slots.withHard ? slots.withHard(sum) : sum; }
+  // the hard limit is agent-slots' live count (what really runs on the host, build-limit@1): when it is known, used /
+  // cap / free are that count, never the slot store's own books (`soft` keeps those for the status views)
+  try { return hardSlots(slots.status()); }
   catch { return { used: 0, cap: 1, free: 1, running: [], queue: [], unavailable: true }; }
 }
 
@@ -1125,13 +1158,13 @@ export function launchCrashFor(b, { exit, kind = '', log = '', env = process.env
 
 /**
  * A launch crash goes back to the Queue by itself after a backoff (1, 4, 16 min), outside the maxRuns cap, the reason
- * on the build. After LAUNCH_RETRY_MAX in a row it stops retrying: the record says gaveUp, a banner alert says why, and
+ * on the build. After `pipeline.retries` (retriesMax, default 3) in a row it stops retrying: the record says gaveUp, a banner alert says why, and
  * the run is ended the normal way (returns null). Returns the endRun result when requeued.
  */
 export function requeueLaunchCrash(b, why, { alert = () => {}, env = process.env, now = Date.now() } = {}) {
   const count = (b.pipeline?.launchRetry?.count ?? 0) + 1;
-  const at = new Date(now).toISOString();
-  if (count > BP.LAUNCH_RETRY_MAX) {
+  const at = new Date(now).toISOString(); const max = retriesMax(env);
+  if (count > max) {
     setPipeline(b.id, { launchRetry: { count: count - 1, lastError: why, at, retryAt: '', gaveUp: true } }, { note: `Launch crashed again (${why}): ${count - 1} launch retries used, no more by itself. Retry by hand once the launcher error is fixed.`, action: 'pipeline:launch-retry' });
     alert('launch-crash', { id: b.id, title: b.title, count: count - 1, why, account: b.pipeline?.account });
     logLine({ event: 'launch-crash', build: b.id, count: count - 1, why, gaveUp: true });
@@ -1140,8 +1173,8 @@ export function requeueLaunchCrash(b, why, { alert = () => {}, env = process.env
   const mins = P.launchBackoffMin(count);
   const retryAt = new Date(now + mins * 60e3).toISOString();
   const runs = Math.max(0, (b.pipeline?.runs ?? 1) - 1); // a launch crash is not a run: it never counts towards maxRuns
-  setPipeline(b.id, { session: '', slot: '', runs, launchRetry: { count, lastError: why, at, retryAt, gaveUp: false }, note: `launch crashed: retry ${count}/${BP.LAUNCH_RETRY_MAX} at ${retryAt}` },
-    { status: 'queued', note: `Launch crashed (${why}). Back in the Queue: retry ${count} of ${BP.LAUNCH_RETRY_MAX} in ${mins} min (not counted as a run).`, action: 'pipeline:launch-retry' });
+  setPipeline(b.id, { session: '', slot: '', runs, launchRetry: { count, lastError: why, at, retryAt, gaveUp: false }, note: `launch crashed: retry ${count}/${max} at ${retryAt}` },
+    { status: 'queued', note: `Launch crashed (${why}). Back in the Queue: retry ${count} of ${max} in ${mins} min (not counted as a run).`, action: 'pipeline:launch-retry' });
   lock.release(b.id, { dir: worktreeOf(b.id, env) });
   logLine({ event: 'launch-crash', build: b.id, count, why, retryAt });
   return { id: b.id, outcome: 'requeued', status: 'queued', reason: 'launch-crash', exit: null, phase: b.pipeline?.phase ?? '', next: BP.nextModel(b), launchRetry: { count, why, retryAt } };
@@ -1244,13 +1277,14 @@ export function checkEnds({ alert = () => {}, env = process.env } = {}) {
 // ------------------------------------------------------------------ fill every slot: parallel step sessions (BUILD-PARALLEL)
 
 /**
- * The Claude settings the fill round follows (claude-settings registry, owner flags there): fillSlots (default on),
- * autoQueuePending (default off, Brett's click only), maxParallelPerBuild (default 3). Missing keys = defaults.
+ * The Claude settings the fill round follows (claude-settings registry, owner flags there): autoQueuePending (default
+ * off, Brett's click only), maxParallelPerBuild (default 3). Missing keys = defaults. The round itself has no switch:
+ * the hard limit (agent-slots' live count) is what stops a launch.
  */
 export function fillSettings(env = process.env) {
   const v = claudeSettings(env);
   const n = Number(v['builds.maxParallelPerBuild']);
-  return { fillSlots: v['builds.fillSlots'] !== false, autoQueuePending: v['builds.autoQueuePending'] === true, maxParallelPerBuild: Number.isInteger(n) && n >= 1 ? Math.min(12, n) : BP.FILL_DEFAULTS.maxParallelPerBuild };
+  return { autoQueuePending: v['builds.autoQueuePending'] === true, maxParallelPerBuild: Number.isInteger(n) && n >= 1 ? Math.min(12, n) : BP.FILL_DEFAULTS.maxParallelPerBuild };
 }
 
 /**
@@ -1335,7 +1369,7 @@ export function setStepDeps(id, stepId, deps, { by = process.env.AXF_ACTOR || 'c
 
 /** One line per slot and per planned launch, for the CLI and agent-slots' `fill` view. */
 export function fillLines(f) {
-  const L = [`slots ${f.slots.used}/${f.slots.cap} · ${f.slots.free} free · fill every slot ${f.settings.fillSlots ? 'on' : 'off'} · max ${f.settings.maxParallelPerBuild} parallel steps per build · auto-queue pending ${f.settings.autoQueuePending ? 'on' : 'off'}`];
+  const L = [`slots ${f.slots.used}/${f.slots.cap} · ${f.slots.free} free · max ${f.settings.maxParallelPerBuild} parallel steps per build · auto-queue pending ${f.settings.autoQueuePending ? 'on' : 'off'}`];
   for (const r of f.slots.rows) L.push(`  slot ${r.n}: ${r.state === 'free' ? 'free' : `${r.build || r.name}${r.step ? ` ${r.step}` : ''} (${r.state})`}`);
   L.push(f.plan.launches.length ? 'next (dry run):' : `next (dry run): nothing${f.plan.blocked ? ` (${f.plan.blocked})` : ''}`);
   for (const l of f.plan.launches) L.push(`  ${l.kind} ${l.id}${l.step ? ` ${l.step}` : ''} on ${l.account} (${l.model}): ${l.why}`);
@@ -1703,13 +1737,12 @@ export function retryBuild(id, { strategy = '', by = process.env.AXF_ACTOR || 'c
 
 /**
  * One fill round (every tick, after the build launches): planFill over the running builds, then every `step` launch it
- * returns is started until the slots or accounts run out. Off (builds.fillSlots false) = only ends are watched.
+ * returns is started until the slots or accounts run out.
  * → { launched, failed, plan, ended, settings }
  */
 export function fillRound({ state, env = process.env, alert = () => {}, rules, launchedNow = 0, now = Date.now() } = {}) {
   const fill = fillSettings(env);
   const ended = checkStepEnds({ state, env, alert, now });
-  if (!fill.fillSlots) return { launched: [], failed: [], plan: null, ended, settings: fill };
   const store = rowsByStatus(OPEN_STATUSES);
   const inputs = fillInputs({ store, state, env, fill, launchedNow, now });
   const plan = BP.planFill(inputs);
@@ -2354,6 +2387,80 @@ export function mainHold(build = '', { env = process.env, what = 'building', sha
 /** A held start's wait: the fixed line, then what the hold says about itself. */
 export const mainHoldWhy = (reason = '') => (reason && reason !== MAIN_HOLD_LINE ? `${MAIN_HOLD_LINE} (${str(reason, 300)})` : MAIN_HOLD_LINE);
 
+// ------------------------------------------------------------------ the previous build has completely landed
+
+/** The line a start carries while the build before it is merged but not installed. */
+export const LAND_GATE_LINE = 'waits: the previous build has not completely landed';
+/** Is the land gate on? AXF_PIPELINE_LAND_GATE=off switches it off (tests of other parts of the flow). */
+export const landGateOn = (env = process.env) => str(env.AXF_PIPELINE_LAND_GATE, 20).trim() !== 'off';
+/** A build has completely landed when its store record says it is merged and installed: `landed.mergedAt` and `landed.installOk`. */
+export const completelyLanded = (b) => !!str(b?.landed?.mergedAt, 40) && b?.landed?.installOk === true;
+const mergedAtOf = (b) => str(b?.landed?.mergedAt, 40) || str(b?.mergedAt, 40) || str(b?.landedAt, 40) || str(b?.statusAt, 40);
+/**
+ * The build that went through the line last: the Pipeline 2.0 build merged most recently (status `landed`), other than
+ * `forId`. Emergency and hand builds run beside the line and are never it; a build still on its way to main holds the
+ * active place and keeps the next one out by that rule already. Pure → the build, or null.
+ */
+export function previousBuild(builds = [], forId = '') {
+  return (builds || []).filter((b) => b && b.flow === P2.FLOW && !b.deleted && b.status === 'landed' && b.id !== forId && !P2.isEmergency(b) && !P2.isHand?.(b))
+    .sort((a, b) => mergedAtOf(b).localeCompare(mergedAtOf(a)) || str(b.id).localeCompare(str(a.id)))[0] ?? null;
+}
+/**
+ * May the queued build `b` start? Only when the previous build has completely landed (completelyLanded). A fix build
+ * and an emergency build pass: they are what repairs a landing that went wrong. A previous build merged before the
+ * gate existed on this host (`since`) with no `installOk` on record passes too: nothing ever wrote one for it, and
+ * the line would wait on it for ever. Pure → { held, reason, previous }.
+ */
+export function landGate(b, builds = [], { since = '' } = {}) {
+  const free = { held: false, reason: '', previous: '' };
+  if (!b || P2.isEmergency(b) || P2F.isFixBuild(b)) return free;
+  const prev = previousBuild(builds, b.id);
+  if (!prev || completelyLanded(prev)) return { ...free, previous: prev?.id ?? '' };
+  const merged = str(prev.landed?.mergedAt, 40);
+  if (prev.landed?.installOk === undefined && since && mergedAtOf(prev) < since) return { ...free, previous: prev.id };
+  const why = !merged ? 'its merge is not on record' : prev.landed?.installOk === false ? 'its install failed' : 'its install is not confirmed yet';
+  return { held: true, reason: `${LAND_GATE_LINE}: ${prev.id} (${why})`, previous: prev.id };
+}
+/** When the gate was first seen on this host (the pipeline's state file); stamped on first use. */
+export function landGateSince(now = Date.now()) {
+  const st = loadState();
+  if (str(st.landGate?.since, 40)) return str(st.landGate.since, 40);
+  const since = new Date(now).toISOString();
+  try { saveState({ ...st, landGate: { since } }); } catch (e) { logLine({ event: 'land-gate-stamp-failed', error: str(e.message, 300) }); }
+  return since;
+}
+/**
+ * Does the builds store keep `landed.installOk` on a record? A store that drops the field can never show a build as
+ * installed, so the gate has nothing to read there and lets every start through instead of stopping the line
+ * for good.
+ */
+export const storeRecordsInstall = () => { try { return BP.normLanded({ mergedAt: '2026-01-01T00:00:00.000Z', installOk: true })?.installOk === true; } catch { return false; } };
+/**
+ * The gate for one queued build id. → { held, reason, previous }. `builds` = the records to read (default: the store,
+ * and then only when the store keeps `landed.installOk`).
+ */
+export function landGateFor(id, { env = process.env, builds = null, since = '' } = {}) {
+  const free = { held: false, reason: '', previous: '' };
+  if (!landGateOn(env)) return free;
+  if (!builds && !storeRecordsInstall()) return free;
+  const rows = builds ?? loadStore().builds; const b = rows.find((x) => x.id === id);
+  return landGate(b, rows, { since: since || landGateSince() });
+}
+const isLandGate = (reason) => str(reason, 400).startsWith(LAND_GATE_LINE);
+/**
+ * The check the Pipeline 2.0 pass asks before the next build in line takes the active place: the hold on main first,
+ * then the land gate. Pulling main for a build that already started (`what: 'pulling'`) is the hold on main alone.
+ */
+export function startHold(build = '', opts = {}) {
+  const h = mainHold(build, opts);
+  if (h.held || opts.what === 'pulling' || !build) return h;
+  try { const g = landGateFor(build, { env: opts.env ?? process.env }); if (g.held) return { held: true, reason: g.reason }; }
+  catch (e) { logLine({ event: 'land-gate-failed', build: str(build, 200), error: str(e.message, 300) }); }
+  return h;
+}
+/** The wait line of a held start: the land gate's own line, else the hold on main's. */
+export const startHoldWhy = (reason = '') => (isLandGate(reason) ? str(reason, 400) : mainHoldWhy(reason));
+
 export function tick({ env = process.env } = {}) {
   // step exits spooled while their record could not be written come first, before anything is read or decided: the
   // pass below then sees them. Every caller of tick() gets this (the cron's `orchestrator.mjs tick`, `pipeline.mjs
@@ -2366,6 +2473,7 @@ export function tick({ env = process.env } = {}) {
   if (reaped?.ran && reaped.actions?.length) logLine({ event: 'reaped-ghosts', by: 'dispatcher', title: reaped.summary?.title ?? '', actions: reaped.actions.map((a) => `${a.type} ${a.what}: ${a.why}`).slice(0, 40) });
   loadUpgradePolicy();
   const consoleApi = makeConsole(env);
+  if (landGateOn(env)) landGateSince(); // stamped before the state is read: the tick's own save below keeps it
   const state = loadState();
   const sent = [];
   const alert = (kind, d) => { const a = P.alertFor(kind, d); consoleApi('POST', '/api/alerts', a); sent.push({ key: a.key, kind, at: nowIso(), title: a.title }); };
@@ -2432,7 +2540,10 @@ export function tick({ env = process.env } = {}) {
   // main-hold@1: while main is red after a CI skip no Queue build starts (the fix-forward build is let through by the
   // check itself). Builds already running carry on. The Pipeline 2.0 pass above asked the same check before its start.
   const heldIds = []; let holdReason = '';
-  for (const w of p2?.held ?? []) { heldIds.push(w.id); holdReason ||= w.reason; }
+  // a start the land gate keeps out (the previous build is merged, not installed) is a wait of its own, not a hold on main
+  const landWaits = (p2?.held ?? []).filter((w) => isLandGate(w.reason));
+  for (const w of landWaits) { plan.waits.push({ id: w.id, why: w.reason, landGate: true }); logLine({ event: 'land-gate', build: w.id, reason: w.reason }); }
+  for (const w of (p2?.held ?? []).filter((w) => !isLandGate(w.reason))) { heldIds.push(w.id); holdReason ||= w.reason; }
   if (plan.launches.length) {
     const free = [];
     for (const l of plan.launches) {
@@ -2483,7 +2594,7 @@ export function tick({ env = process.env } = {}) {
     state.alerts = state.alerts.filter((a) => a.key !== 'pipeline:idle');
   }
   const alerts = [...state.alerts.filter((a) => a.key !== 'pipeline:idle' || idle), ...sent.filter((a) => a.kind === 'idle')].filter((a, i, arr) => arr.findIndex((x) => x.key === a.key) === i);
-  const next = { ...state, at: nowIso(), plan: { launches: plan.launches, waits: plan.waits, queue: plan.queue, running: plan.running, pending: plan.pending }, fill: fill.plan ? { at: nowIso(), launches: fill.plan.launches, waits: fill.plan.waits, free: fill.plan.free, blocked: fill.plan.blocked, launched: fill.launched.map((l) => ({ id: l.id, step: l.step, account: l.account, session: l.session })), ended: fill.ended } : { at: nowIso(), off: !fill.settings?.fillSlots, ended: fill.ended }, slots: { used: sl.used, cap: sl.cap, free: sl.free, ...(sl.hard?.max ? { hard: { max: sl.hard.max, live: sl.hard.live, free: sl.hard.free } } : {}) }, accounts: accounts.map((a) => ({ name: a.name, fable: a.fable, parallel: a.parallel, running: a.running, usable: a.usable, why: a.why })), idle, alerts, mainHold: hold ? { since: hold.since, reason: hold.reason, builds: hold.builds, noted: hold.noted } : null,
+  const next = { ...state, at: nowIso(), plan: { launches: plan.launches, waits: plan.waits, queue: plan.queue, running: plan.running, pending: plan.pending }, fill: fill.plan ? { at: nowIso(), launches: fill.plan.launches, waits: fill.plan.waits, free: fill.plan.free, blocked: fill.plan.blocked, launched: fill.launched.map((l) => ({ id: l.id, step: l.step, account: l.account, session: l.session })), ended: fill.ended } : { at: nowIso(), ended: fill.ended }, slots: { used: sl.used, cap: sl.cap, free: sl.free, ...(sl.hard?.max ? { hard: { max: sl.hard.max, live: sl.hard.live, free: sl.hard.free } } : {}) }, accounts: accounts.map((a) => ({ name: a.name, fable: a.fable, parallel: a.parallel, running: a.running, usable: a.usable, why: a.why })), idle, alerts, mainHold: hold ? { since: hold.since, reason: hold.reason, builds: hold.builds, noted: hold.noted } : null,
     recent: [...state.recent, ...launched.map((l) => ({ at: nowIso(), event: 'launched', id: l.id, account: l.account, model: l.model })), ...ended.map((e) => ({ at: nowIso(), event: e.outcome, id: e.id })), ...failed.map((f) => ({ at: nowIso(), event: 'launch-failed', id: f.id, error: f.error })), ...aside.map((a) => ({ at: nowIso(), event: 'stepped-aside', id: a.id, why: a.line }))].slice(-50) };
   saveState(next);
   // self-check: asked for (console load, voice, API), or queued work waits and this tick started nothing
@@ -2720,7 +2831,7 @@ export function health({ env = process.env, by = 'dispatcher' } = {}) {
 // ------------------------------------------------------------------ CLI
 
 // pipeline2.mjs uses these (bound here: it is imported by this file, so it can't import them at load time)
-P2F.bindPipeline({ pipeDir, slotsNow, accountsRead, loadSettings, ensureWorktree, pipelineLock, seesAccounts, askSplitter, mainHold, mainHoldWhy });
+P2F.bindPipeline({ pipeDir, slotsNow, accountsRead, loadSettings, ensureWorktree, pipelineLock, seesAccounts, askSplitter, mainHold: startHold, mainHoldWhy: startHoldWhy });
 
 async function main(argv) {
   const json = argv.includes('--json'); const args = argv.filter((a) => a !== '--json' && a !== '--expect-fail');
@@ -2760,9 +2871,9 @@ async function main(argv) {
   if (cmd === 'fill' && (rest[0] ?? 'status') === 'status') { const f = fillStatus({ build: rest[1] ?? '' }); return out(f, fillLines(f)); }
   if (cmd === 'fill' && rest[0] === 'run') { const r = fillRun({ by }); return out(r, r.ran ? `ran a round: ${r.launched.length} build(s), ${r.fill.launched.length} parallel step(s) started${r.fill.autoQueued.length ? `, auto-queued ${r.fill.autoQueued.join(', ')}` : ''}` : r.note); }
   if (cmd === 'fill' && rest[0] === 'set') {
-    // fill set fillSlots=false maxParallelPerBuild=2: through the console's route, which owns the owner rules
+    // fill set maxParallelPerBuild=2 autoQueuePending=true: through the console's route, which owns the owner rules
     const body = Object.fromEntries(rest.slice(1).filter((a) => a.includes('=')).map((a) => { const [k, v] = a.split('='); return [k, v === 'true' ? true : v === 'false' ? false : /^\d+$/.test(v) ? Number(v) : v]; }));
-    if (!Object.keys(body).length) throw Object.assign(new Error('usage: fill set fillSlots=true|false maxParallelPerBuild=<1-12> autoQueuePending=true|false'), { code: 2 });
+    if (!Object.keys(body).length) throw Object.assign(new Error('usage: fill set maxParallelPerBuild=<1-12> autoQueuePending=true|false'), { code: 2 });
     const r = makeConsole()('POST', '/api/plugins/build-orchestrator/pipeline/fill/settings', body); // axf-plugin:build-orchestrator
     if (!r) throw new Error('the console did not answer (the fill settings change through its API: Settings → Plugins → Build orchestrator)');
     if (r.ok === false || r.detail) throw Object.assign(new Error(str(r.detail || r.error || 'refused', 300)), { code: 2 });
