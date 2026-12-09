@@ -853,314 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-08 13:46 UTC · `patches-app-plugins-grid` added (2 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `patches-app-plugins-pilot-axhub` added (3 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `patches-banners-console-only` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `codebase-changes-resume` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `vinny-offline-commands` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `vinny-app-tokens` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `handoff-session-button` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `handoff-session-threads` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `changes-grid` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `amberx-droid` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `context-menu-designer` added (3 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `shared-settings-interface` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `android-framework-update` added (16 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `activity-hold-continue` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `banner-details-reveal` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `voice-notes-tab` added (3 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `voicevault-mic-actions` added (3 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `widget-arrange` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `widget-arrange-fable` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `build-manager-sessions` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `axhub-pages-console-style` added (10 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `rebake-console` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `axhub-oauth` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `approval-reasons-go-pass` added (5 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `no-login-questions-headless-terminal` added (4 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `axhub-oauth-config-soft` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `banner-one-line` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `banner-one-line-fable` added (2 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `amberx-router-clash` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `banner-apply-all-keys` added (0 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `banner-apply-all-fable` added (2 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `design-package-fable` added (8 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `help-mode` added (7 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `readme-rule-every-build` added (3 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `amberx-voice-echo-fix` added (3 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `skins` added (11 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `postgres-console` added (7 steps) (all) · foreign-write
-- 2026-12-08 13:46 UTC · `profiles-all-finish` added (6 steps) (all) · foreign-write
-- 2026-12-08 13:48 UTC · `planner-select-items-and-build-them` → splitting (all) · orchestrator
-- 2026-12-08 13:48 UTC · `partial-land-ship-completed-steps-of-a-build` → splitting (all) · orchestrator
-- 2026-12-08 13:48 UTC · `auto-switch-claude-account-when-the-active-one-r` → splitting (all) · orchestrator
-- 2026-12-08 13:48 UTC · `memory-restructure-chunked-claude-md-store-memor` → splitting (all) · orchestrator
-- 2026-12-08 13:49 UTC · `planner-select-items-and-build-them` → split, note (all) · orchestrator
-- 2026-12-08 13:49 UTC · `handoff-session-threads` → splitting (all) · orchestrator
-- 2026-12-08 13:49 UTC · `partial-land-ship-completed-steps-of-a-build` → split, note (all) · orchestrator
-- 2026-12-08 13:49 UTC · `auto-switch-claude-account-when-the-active-one-r` → split, note (all) · orchestrator
-- 2026-12-08 13:49 UTC · `handoff-session-threads` → split, note (all) · orchestrator
-- 2026-12-08 13:50 UTC · `fix-archive-build-detail-reach-rows-2` added (1 steps) (all) · lander
-- 2026-12-08 13:50 UTC · `archive-build-detail-reach-rows-tagged` note (all) · lander
-- 2026-12-08 13:51 UTC · `memory-restructure-chunked-claude-md-store-memor` → split, note (all) · orchestrator
-- 2026-12-08 13:51 UTC · `banner-widgets` branch claude/banner-widgets-one-plugin, PR #833, note (all) · reconciler
-- 2026-12-08 13:51 UTC · `home-cards` branch claude/home-cards-follow-plugin-off-home-always, note (all) · reconciler
-- 2026-12-08 13:51 UTC · `plan-studio` branch claude/plan-studio-collapse-all-expand-all, PR #934, note (all) · reconciler
-- 2026-12-08 13:51 UTC · `build-orchestrator` branch claude/build-orchestrator-collapsible--s1, note (all) · reconciler
-- 2026-12-08 13:51 UTC · `readme-rule-every-build` branch claude/readme-rule-every-build, PR #1009, note (all) · reconciler
-- 2026-12-08 13:51 UTC · `skins` branch claude/skins-restyle-everything-badges-banner-and-every-visual-element, PR #938, note (all) · reconciler
-- 2026-12-08 14:03 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · overrun-check
-- 2026-12-08 14:08 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · overrun-check
-- 2026-12-08 14:16 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · orchestrator
-- 2026-12-08 14:16 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · orchestrator
-- 2026-12-08 14:25 UTC · `fix-archive-build-detail-reach-rows-2` note (all) · orchestrator
-- 2026-12-08 14:35 UTC · `fix-archive-build-detail-reach-rows-2` note (all) · orchestrator
-- 2026-12-08 14:35 UTC · `fix-archive-build-detail-reach-rows-2` note (all) · orchestrator
-- 2026-12-08 14:35 UTC · `fix-archive-build-detail-reach-rows-2` s1 done (all) · headless
-- 2026-12-08 14:36 UTC · `fix-archive-build-detail-reach-rows-2` → build-complete, note (all) · headless
-- 2026-12-08 14:36 UTC · `archive-build-detail-reach-rows-tagged` note (all) · lander
-- 2026-12-08 14:38 UTC · `fix-archive-build-detail-reach-rows-2` → merging-pr, note (all) · lander
-- 2026-12-08 14:38 UTC · `fix-archive-build-detail-reach-rows-2` PR 1155 (all) · lander
-- 2026-12-08 14:38 UTC · `fix-archive-build-detail-reach-rows-2` → pr-pulling-main (all) · lander
-- 2026-12-08 14:38 UTC · `fix-archive-build-detail-reach-rows-2` → running-ci (all) · lander
-- 2026-12-08 14:43 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · orchestrator
-- 2026-12-08 14:43 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · orchestrator
-- 2026-12-08 14:44 UTC · `land-overlay-mic-build-merge-main-pr` s2 done (all) · headless
-- 2026-12-08 14:49 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · orchestrator
-- 2026-12-08 14:49 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · orchestrator
-- 2026-12-08 14:51 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · orchestrator
-- 2026-12-08 14:51 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · orchestrator
-- 2026-12-08 14:51 UTC · `land-overlay-mic-build-merge-main-pr` → build-complete (all) · headless
-- 2026-12-08 14:52 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · orchestrator
-- 2026-12-08 15:07 UTC · `fix-archive-build-detail-reach-rows-2` → failed, note (all) · lander
-- 2026-12-08 15:07 UTC · `fix-archive-build-detail-reach-rows-2` → archived (all) · lander
-- 2026-12-08 15:07 UTC · `archive-build-detail-reach-rows-tagged` note (all) · lander
-- 2026-12-08 15:10 UTC · `land-overlay-mic-build-merge-main-pr` → merging-pr, note (all) · lander
-- 2026-12-08 15:10 UTC · `land-overlay-mic-build-merge-main-pr` → pr-pulling-main (all) · lander
-- 2026-12-08 15:10 UTC · `land-overlay-mic-build-merge-main-pr` → running-ci (all) · lander
-- 2026-12-08 15:13 UTC · `fix-archive-build-detail-reach-rows-3` added (1 steps) (all) · lander
-- 2026-12-08 15:13 UTC · `archive-build-detail-reach-rows-tagged` note (all) · lander
-- 2026-12-08 15:14 UTC · `archive-build-detail-reach-rows-tagged` note (all) · lander
-- 2026-12-08 15:14 UTC · `fix-archive-build-detail-reach-rows-3` note (all) · orchestrator
-- 2026-12-08 15:20 UTC · `archive-build-detail-reach-rows-tagged` note (all) · Amber for Brett
-- 2026-12-08 15:23 UTC · `fix-archive-build-detail-reach-rows-3` note (all) · orchestrator
-- 2026-12-08 15:23 UTC · `fix-archive-build-detail-reach-rows-3` note (all) · orchestrator
-- 2026-12-08 15:23 UTC · `fix-archive-build-detail-reach-rows-3` s1 done (all) · headless
-- 2026-12-08 15:23 UTC · `fix-archive-build-detail-reach-rows-3` → build-complete, note (all) · headless
-- 2026-12-08 15:24 UTC · `archive-build-detail-reach-rows-tagged` note (all) · lander
-- 2026-12-08 15:30 UTC · `fix-archive-build-detail-reach-rows-3` PR #1156, note (all) · reconciler
-- 2026-12-08 15:54 UTC · `archive-build-detail-reach-rows-tagged` note (all) · Amber for Brett
-- 2026-12-08 16:02 UTC · `archive-build-detail-reach-rows-tagged` note (all) · Amber for Brett
-- 2026-12-08 16:03 UTC · `archive-build-detail-reach-rows-tagged` note (all) · lander
-- 2026-12-08 16:09 UTC · `land-overlay-mic-build-merge-main-pr` → merging-main (all) · lander
-- 2026-12-08 16:09 UTC · `land-overlay-mic-build-merge-main-pr` → failed, note (all) · lander
-- 2026-12-08 16:10 UTC · `archive-build-detail-reach-rows-tagged` merged, note (all) · reconciler
-- 2026-12-08 16:11 UTC · `archive-build-detail-reach-rows-tagged` note (all) · orchestrator
-- 2026-12-08 16:12 UTC · `land-overlay-mic-build-merge-main-pr` → pr-pulling-main, note (all) · lander
-- 2026-12-08 16:12 UTC · `land-overlay-mic-build-merge-main-pr` → failed, note (all) · lander
-- 2026-12-08 16:16 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · Amber for Brett
-- 2026-12-08 16:17 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · lander
-- 2026-12-08 16:18 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · dispatcher
-- 2026-12-08 16:18 UTC · `handoff-session-threads` → pulling-main (all) · orchestrator
-- 2026-12-08 16:18 UTC · `handoff-session-threads` branch lander/handoff-session-threads, PR 1157, note (all) · orchestrator
-- 2026-12-08 16:19 UTC · `handoff-session-threads` → assigning-models (all) · orchestrator
-- 2026-12-08 16:19 UTC · `handoff-session-threads` → ready, note (all) · orchestrator
-- 2026-12-08 16:19 UTC · `handoff-session-threads` note (all) · orchestrator
-- 2026-12-08 16:19 UTC · `handoff-session-threads` → sending (all) · orchestrator
-- 2026-12-08 16:19 UTC · `handoff-session-threads` → building (all) · orchestrator
-- 2026-12-08 16:20 UTC · `handoff-session-threads` note (all) · orchestrator
-- 2026-12-08 16:21 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · Amber for Brett
-- 2026-12-08 16:23 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · lander
-- 2026-12-08 16:27 UTC · `watchdog-rule-support-builds` added (0 steps) (fresh-dec-4) · console-token
-- 2026-12-08 16:28 UTC · `watchdog-rule-support-builds` → splitting (fresh-dec-4) · orchestrator
-- 2026-12-08 16:30 UTC · `overlay-drop-down-mic-mute-call-record` merged, note (all) · reconciler
-- 2026-12-08 16:30 UTC · `land-overlay-mic-build-merge-main-pr` merged, note (all) · reconciler
-- 2026-12-08 16:31 UTC · `watchdog-rule-support-builds` → split, note (fresh-dec-4) · orchestrator
-- 2026-12-08 16:31 UTC · `overlay-drop-down-mic-mute-call-record` note (all) · orchestrator
-- 2026-12-08 16:31 UTC · `land-overlay-mic-build-merge-main-pr` note (all) · orchestrator
-- 2026-12-08 16:41 UTC · `handoff-session-threads` note (all) · orchestrator
-- 2026-12-08 16:41 UTC · `handoff-session-threads` note (all) · orchestrator
-- 2026-12-08 16:41 UTC · `handoff-session-threads` → build-complete (all) · headless
-- 2026-12-08 17:59 UTC · `fix-archive-build-detail-reach-rows-3` → archived, note (all) · console
-- 2026-12-08 18:11 UTC · `fix-archive-build-detail-reach-rows-4` added (1 steps) (all) · lander
-- 2026-12-08 18:12 UTC · `fix-archive-build-detail-reach-rows-4` note (all) · orchestrator
-- 2026-12-08 18:15 UTC · `fix-archive-build-detail-reach-rows-4` → archived, note (all) · headless
-- 2026-12-08 18:15 UTC · `fix-archive-build-detail-reach-rows-4` → failed, note (all) · lander
-- 2026-12-08 18:17 UTC · `fix-archive-build-detail-reach-rows-4` → archived, note (all) · headless
-- 2026-12-08 18:41 UTC · `fix-archive-build-detail-reach-rows-5` added (1 steps) (all) · lander
-- 2026-12-08 18:41 UTC · `fix-archive-build-detail-reach-rows-5` note (all) · orchestrator
-- 2026-12-08 18:42 UTC · `fix-archive-build-detail-reach-rows-5` → archived, note (all) · headless
-- 2026-12-08 18:45 UTC · `handoff-session-threads` → merging-pr, note (all) · lander
-- 2026-12-08 18:45 UTC · `handoff-session-threads` PR 1157 (all) · lander
-- 2026-12-08 18:45 UTC · `handoff-session-threads` → pr-pulling-main (all) · lander
-- 2026-12-08 18:45 UTC · `handoff-session-threads` note (all) · orchestrator
-- 2026-12-08 18:45 UTC · `handoff-session-threads` → running-ci (all) · lander
-- 2026-12-08 19:15 UTC · `fix-archive-build-detail-reach-rows-6` added (1 steps) (all) · lander
-- 2026-12-08 19:16 UTC · `fix-archive-build-detail-reach-rows-6` note (all) · orchestrator
-- 2026-12-08 19:17 UTC · `handoff-session-threads` note (all) · lander
-- 2026-12-08 19:17 UTC · `fix-archive-build-detail-reach-rows-6` → archived, note (all) · headless
-- 2026-12-08 19:38 UTC · `archive-build-detail-reach-rows-tagged` → landed, note (all) · lander
-- 2026-12-08 19:38 UTC · `archive-build-detail-reach-rows-tagged` note (all) · verify
-- 2026-12-08 19:38 UTC · `land-overlay-mic-build-merge-main-pr` → archived (all) · lander
-- 2026-12-08 21:17 UTC · `handoff-session-threads` → merging-main (all) · lander
-- 2026-12-08 21:17 UTC · `handoff-session-threads` → landed, merged, note (all) · lander
-- 2026-12-08 21:17 UTC · `planner-select-items-and-build-them` → pulling-main (all) · orchestrator
-- 2026-12-08 21:17 UTC · `planner-select-items-and-build-them` branch lander/planner-select-items-and-build-them, PR 1161, note (all) · orchestrator
-- 2026-12-08 21:19 UTC · `planner-select-items-and-build-them` → assigning-models (all) · orchestrator
-- 2026-12-08 21:19 UTC · `planner-select-items-and-build-them` → ready, note (all) · orchestrator
-- 2026-12-08 21:19 UTC · `planner-select-items-and-build-them` → sending (all) · orchestrator
-- 2026-12-08 21:20 UTC · `planner-select-items-and-build-them` note (all) · orchestrator
-- 2026-12-08 21:20 UTC · `planner-select-items-and-build-them` note (all) · orchestrator
-- 2026-12-08 21:20 UTC · `planner-select-items-and-build-them` → building (all) · orchestrator
-- 2026-12-08 21:21 UTC · `planner-select-items-and-build-them` note (all) · orchestrator
-- 2026-12-08 21:21 UTC · `handoff-session-threads` note (all) · verify
-- 2026-12-08 21:21 UTC · `planner-select-items-and-build-them` note (all) · orchestrator
-- 2026-12-08 21:21 UTC · `handoff-session-threads` note (all) · orchestrator
-- 2026-12-08 21:22 UTC · `planner-select-items-and-build-them` note (all) · orchestrator
-- 2026-12-08 21:22 UTC · `planner-select-items-and-build-them` note (all) · orchestrator
-- 2026-12-08 21:23 UTC · `planner-select-items-and-build-them` note (all) · orchestrator
-- 2026-12-08 21:23 UTC · `planner-select-items-and-build-them` note (all) · orchestrator
-- 2026-12-08 21:23 UTC · `planner-select-items-and-build-them` note (all) · orchestrator
-- 2026-12-08 21:24 UTC · `planner-select-items-and-build-them` note (all) · orchestrator
-- 2026-12-08 21:24 UTC · `planner-select-items-and-build-them` note (all) · orchestrator
-- 2026-12-08 21:24 UTC · `planner-select-items-and-build-them` note (all) · console
-- 2026-12-08 21:24 UTC · `planner-select-items-and-build-them` s2 done (all) · headless
-- 2026-12-08 21:25 UTC · `partial-land-ship-completed-steps-of-a-build` note (all) · dispatcher
-- 2026-12-08 21:25 UTC · `planner-select-items-and-build-them` → archived, note (all) · admin
-- 2026-12-08 21:29 UTC · `partial-land-ship-completed-steps-of-a-build` note (all) · console
-- 2026-12-08 21:29 UTC · `auto-switch-claude-account-when-the-active-one-r` note (all) · dispatcher
-- 2026-12-08 21:39 UTC · `auto-switch-claude-account-when-the-active-one-r` note (all) · console
-- 2026-12-08 21:39 UTC · `memory-restructure-chunked-claude-md-store-memor` note (all) · dispatcher
-- 2026-12-08 21:41 UTC · `memory-restructure-chunked-claude-md-store-memor` note (all) · console
-- 2026-12-08 21:41 UTC · `lander-no-store-write-when-nothing` note (all) · dispatcher
-- 2026-12-08 21:44 UTC · `lander-no-store-write-when-nothing` note (all) · console
-- 2026-12-08 21:44 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · dispatcher
-- 2026-12-08 21:45 UTC · `watchdog-rule-support-builds` → pulling-main (fresh-dec-4) · orchestrator
-- 2026-12-08 21:45 UTC · `watchdog-rule-support-builds` branch lander/watchdog-rule-support-builds, PR 1162, note (fresh-dec-4) · orchestrator
-- 2026-12-08 21:53 UTC · `watchdog-rule-support-builds` → assigning-models (fresh-dec-4) · orchestrator
-- 2026-12-08 21:53 UTC · `watchdog-rule-support-builds` → ready, note (fresh-dec-4) · orchestrator
-- 2026-12-08 21:54 UTC · `watchdog-rule-support-builds` → sending (fresh-dec-4) · orchestrator
-- 2026-12-08 21:54 UTC · `watchdog-rule-support-builds` → building (fresh-dec-4) · orchestrator
-- 2026-12-08 21:54 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 21:55 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 21:55 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 21:56 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 21:56 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 21:56 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:00 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · watchdog
-- 2026-12-08 22:02 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:02 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:02 UTC · `watchdog-rule-support-builds` s6 done (fresh-dec-4) · headless
-- 2026-12-08 22:04 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:04 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:04 UTC · `watchdog-rule-support-builds` s2 done (fresh-dec-4) · headless
-- 2026-12-08 22:05 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:05 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:06 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:06 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:07 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:07 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:07 UTC · `watchdog-rule-support-builds` s3 done (fresh-dec-4) · headless
-- 2026-12-08 22:08 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:11 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · watchdog
-- 2026-12-08 22:11 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:11 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:12 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:12 UTC · `watchdog-rule-support-builds` s1 done (fresh-dec-4) · headless
-- 2026-12-08 22:12 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:12 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:12 UTC · `watchdog-rule-support-builds` s4 done (fresh-dec-4) · headless
-- 2026-12-08 22:13 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:13 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:14 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:14 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:15 UTC · `watchdog-rule-support-builds` s8 done (fresh-dec-4) · headless
-- 2026-12-08 22:15 UTC · `watchdog-rule-support-builds` s7 done (fresh-dec-4) · headless
-- 2026-12-08 22:16 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · watchdog
-- 2026-12-08 22:17 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:17 UTC · `watchdog-rule-support-builds` s9 done (fresh-dec-4) · headless
-- 2026-12-08 22:17 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:17 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:18 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:23 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:23 UTC · `watchdog-rule-support-builds` s13 done (fresh-dec-4) · headless
-- 2026-12-08 22:23 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:24 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:26 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · watchdog
-- 2026-12-08 22:27 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:27 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:27 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:27 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:27 UTC · `watchdog-rule-support-builds` s15 done (fresh-dec-4) · headless
-- 2026-12-08 22:28 UTC · `watchdog-rule-support-builds` s12 done (fresh-dec-4) · headless
-- 2026-12-08 22:29 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:29 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:29 UTC · `watchdog-rule-support-builds` s11 done (fresh-dec-4) · headless
-- 2026-12-08 22:29 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:30 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:30 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:31 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · watchdog
-- 2026-12-08 22:33 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:33 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:33 UTC · `watchdog-rule-support-builds` s18 done (fresh-dec-4) · headless
-- 2026-12-08 22:34 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:35 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:35 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:36 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · watchdog
-- 2026-12-08 22:37 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:37 UTC · `watchdog-rule-support-builds` s16 done (fresh-dec-4) · headless
-- 2026-12-08 22:39 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:39 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:39 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:40 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:41 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:41 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:42 UTC · `watchdog-rule-support-builds` s19 done (fresh-dec-4) · headless
-- 2026-12-08 22:43 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:44 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:45 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:46 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:48 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:49 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:49 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:49 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:50 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:53 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:53 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:53 UTC · `watchdog-rule-support-builds` s21 done (fresh-dec-4) · headless
-- 2026-12-08 22:55 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:55 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:55 UTC · `watchdog-rule-support-builds` s23 done (fresh-dec-4) · headless
-- 2026-12-08 22:58 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 22:58 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:03 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:03 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:04 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:05 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:06 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:06 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:06 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:06 UTC · `watchdog-rule-support-builds` s26 done (fresh-dec-4) · headless
-- 2026-12-08 23:07 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:08 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:08 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:08 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:09 UTC · `watchdog-rule-support-builds` s14 done (fresh-dec-4) · headless
-- 2026-12-08 23:11 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:11 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:12 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:12 UTC · `watchdog-rule-support-builds` s27 done (fresh-dec-4) · headless
-- 2026-12-08 23:15 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:15 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:15 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:15 UTC · `watchdog-rule-support-builds` s30 done (fresh-dec-4) · headless
-- 2026-12-08 23:15 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:17 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:17 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:18 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:21 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:21 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
-- 2026-12-08 23:21 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · watchdog
 - 2026-12-08 23:21 UTC · `watchdog-rule-support-builds` s31 done (fresh-dec-4) · headless
 - 2026-12-08 23:23 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
 - 2026-12-08 23:23 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · orchestrator
@@ -1253,6 +945,314 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-09 04:50 UTC · `fix-watchdog-rule-support-builds-2` → merging-main (all) · lander
 - 2026-12-09 04:50 UTC · `fix-watchdog-rule-support-builds-2` → landed, merged, note (all) · lander
 - 2026-12-09 04:50 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
+- 2026-12-09 04:51 UTC · `fix-watchdog-rule-support-builds-2` note (all) · verify
+- 2026-12-09 04:51 UTC · `fix-watchdog-rule-support-builds-2` note (all) · orchestrator
+- 2026-12-09 04:53 UTC · `watchdog-rule-support-builds` → pr-pulling-main, note (fresh-dec-4) · lander
+- 2026-12-09 04:53 UTC · `watchdog-rule-support-builds` → running-ci (fresh-dec-4) · lander
+- 2026-12-09 05:15 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
+- 2026-12-09 05:59 UTC · `fix-x-gallery-mockup-build-put-live-demo` → archived, note (fresh-dec-4) · console
+- 2026-12-09 11:27 UTC · `watchdog-rule-support-builds` → merging-main (fresh-dec-4) · lander
+- 2026-12-09 11:27 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
+- 2026-12-09 11:27 UTC · `watchdog-rule-support-builds` → merging-pr, note (fresh-dec-4) · lander
+- 2026-12-09 11:27 UTC · `watchdog-rule-support-builds` PR 1165 (fresh-dec-4) · lander
+- 2026-12-09 11:28 UTC · `watchdog-rule-support-builds` → pr-pulling-main (fresh-dec-4) · lander
+- 2026-12-09 11:28 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
+- 2026-12-09 11:28 UTC · `watchdog-rule-support-builds` → running-ci (fresh-dec-4) · lander
+- 2026-12-09 11:30 UTC · `named-asset-rule` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:30 UTC · `named-asset-rule` note (all) · dispatcher
+- 2026-12-09 11:31 UTC · `asset-designer` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:31 UTC · `asset-designer` note (all) · dispatcher
+- 2026-12-09 11:31 UTC · `asset-browser` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:31 UTC · `asset-browser` note (all) · dispatcher
+- 2026-12-09 11:31 UTC · `asset-templates` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:31 UTC · `asset-templates` note (all) · dispatcher
+- 2026-12-09 11:31 UTC · `app-port-engine` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:31 UTC · `app-port-engine` note (all) · dispatcher
+- 2026-12-09 11:32 UTC · `named-asset-rule` → pending, note (all) · dispatcher
+- 2026-12-09 11:32 UTC · `asset-designer` → pending, note (all) · dispatcher
+- 2026-12-09 11:32 UTC · `asset-browser` → pending, note (all) · dispatcher
+- 2026-12-09 11:32 UTC · `asset-templates` → pending, note (all) · dispatcher
+- 2026-12-09 11:32 UTC · `app-port-engine` → pending, note (all) · dispatcher
+- 2026-12-09 11:32 UTC · `named-asset-rule` → splitting (all) · orchestrator
+- 2026-12-09 11:32 UTC · `asset-designer` → splitting (all) · orchestrator
+- 2026-12-09 11:32 UTC · `named-asset-rule` → split (all) · orchestrator
+- 2026-12-09 11:32 UTC · `asset-designer` → split (all) · orchestrator
+- 2026-12-09 11:32 UTC · `asset-browser` → splitting (all) · orchestrator
+- 2026-12-09 11:33 UTC · `asset-browser` → split (all) · orchestrator
+- 2026-12-09 11:33 UTC · `asset-templates` → splitting (all) · orchestrator
+- 2026-12-09 11:33 UTC · `app-port-engine` → splitting (all) · orchestrator
+- 2026-12-09 11:33 UTC · `asset-templates` → split (all) · orchestrator
+- 2026-12-09 11:33 UTC · `app-port-engine` → split (all) · orchestrator
+- 2026-12-09 11:34 UTC · `lib-clone` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:34 UTC · `lib-clone` note (all) · dispatcher
+- 2026-12-09 11:34 UTC · `build-pilot-contract` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:34 UTC · `build-pilot-contract` note (all) · dispatcher
+- 2026-12-09 11:34 UTC · `axhub-agent-host` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:34 UTC · `axhub-agent-host` note (all) · dispatcher
+- 2026-12-09 11:34 UTC · `console-android-app-tabs` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:34 UTC · `console-android-app-tabs` note (all) · dispatcher
+- 2026-12-09 11:34 UTC · `console-android-native-tabs` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:34 UTC · `console-android-native-tabs` note (all) · dispatcher
+- 2026-12-09 11:36 UTC · `lib-clone` → pending, note (all) · dispatcher
+- 2026-12-09 11:36 UTC · `build-pilot-contract` → pending, note (all) · dispatcher
+- 2026-12-09 11:36 UTC · `axhub-agent-host` → pending, note (all) · dispatcher
+- 2026-12-09 11:36 UTC · `console-android-app-tabs` → pending, note (all) · dispatcher
+- 2026-12-09 11:36 UTC · `console-android-native-tabs` → pending, note (all) · dispatcher
+- 2026-12-09 11:36 UTC · `lib-clone` → splitting (all) · orchestrator
+- 2026-12-09 11:36 UTC · `build-pilot-contract` → splitting (all) · orchestrator
+- 2026-12-09 11:36 UTC · `lib-clone` → split (all) · orchestrator
+- 2026-12-09 11:36 UTC · `axhub-agent-host` → splitting (all) · orchestrator
+- 2026-12-09 11:36 UTC · `build-pilot-contract` → split (all) · orchestrator
+- 2026-12-09 11:36 UTC · `axhub-agent-host` → split (all) · orchestrator
+- 2026-12-09 11:36 UTC · `console-android-app-tabs` → splitting (all) · orchestrator
+- 2026-12-09 11:36 UTC · `console-android-native-tabs` → splitting (all) · orchestrator
+- 2026-12-09 11:36 UTC · `console-android-app-tabs` → split (all) · orchestrator
+- 2026-12-09 11:37 UTC · `console-android-native-tabs` → split (all) · orchestrator
+- 2026-12-09 11:37 UTC · `axhub-web-hub-rules` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:37 UTC · `axhub-web-hub-rules` note (all) · dispatcher
+- 2026-12-09 11:37 UTC · `tools-plugin` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:37 UTC · `tools-plugin` note (all) · dispatcher
+- 2026-12-09 11:37 UTC · `patches-plugins-fable` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:37 UTC · `patches-plugins-fable` note (all) · dispatcher
+- 2026-12-09 11:37 UTC · `walkthrough-studio-fable` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:37 UTC · `walkthrough-studio-fable` note (all) · dispatcher
+- 2026-12-09 11:37 UTC · `walkthrough-studio-deploy` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:37 UTC · `walkthrough-studio-deploy` note (all) · dispatcher
+- 2026-12-09 11:39 UTC · `tools-plugin` → pending, note (all) · dispatcher
+- 2026-12-09 11:39 UTC · `axhub-web-hub-rules` → pending, note (all) · dispatcher
+- 2026-12-09 11:39 UTC · `patches-plugins-fable` → pending, note (all) · dispatcher
+- 2026-12-09 11:39 UTC · `walkthrough-studio-fable` → pending, note (all) · dispatcher
+- 2026-12-09 11:39 UTC · `walkthrough-studio-deploy` → pending, note (all) · dispatcher
+- 2026-12-09 11:39 UTC · `tools-plugin` → splitting (all) · orchestrator
+- 2026-12-09 11:39 UTC · `axhub-web-hub-rules` → splitting (all) · orchestrator
+- 2026-12-09 11:39 UTC · `tools-plugin` → split (all) · orchestrator
+- 2026-12-09 11:39 UTC · `axhub-web-hub-rules` → split (all) · orchestrator
+- 2026-12-09 11:39 UTC · `patches-plugins-fable` → splitting (all) · orchestrator
+- 2026-12-09 11:39 UTC · `walkthrough-studio-fable` → splitting (all) · orchestrator
+- 2026-12-09 11:39 UTC · `patches-plugins-fable` → split (all) · orchestrator
+- 2026-12-09 11:40 UTC · `walkthrough-studio-deploy` → splitting (all) · orchestrator
+- 2026-12-09 11:40 UTC · `walkthrough-studio-deploy` → split (all) · orchestrator
+- 2026-12-09 11:40 UTC · `walkthrough-studio-fable` → split (all) · orchestrator
+- 2026-12-09 11:40 UTC · `hubstore-fable` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:40 UTC · `hubstore-fable` note (all) · dispatcher
+- 2026-12-09 11:40 UTC · `patches-settings-banner-hide-fable` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:40 UTC · `patches-settings-banner-hide-fable` note (all) · dispatcher
+- 2026-12-09 11:41 UTC · `banner-group-fable` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:41 UTC · `banner-group-fable` note (all) · dispatcher
+- 2026-12-09 11:41 UTC · `banner-working-icon-fable` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:41 UTC · `banner-working-icon-fable` note (all) · dispatcher
+- 2026-12-09 11:41 UTC · `settings-asset-fable` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:41 UTC · `settings-asset-fable` note (all) · dispatcher
+- 2026-12-09 11:42 UTC · `hubstore-fable` → pending, note (all) · dispatcher
+- 2026-12-09 11:42 UTC · `patches-settings-banner-hide-fable` → pending, note (all) · dispatcher
+- 2026-12-09 11:42 UTC · `banner-group-fable` → pending, note (all) · dispatcher
+- 2026-12-09 11:42 UTC · `banner-working-icon-fable` → pending, note (all) · dispatcher
+- 2026-12-09 11:42 UTC · `settings-asset-fable` → pending, note (all) · dispatcher
+- 2026-12-09 11:42 UTC · `hubstore-fable` → splitting (all) · orchestrator
+- 2026-12-09 11:42 UTC · `patches-settings-banner-hide-fable` → splitting (all) · orchestrator
+- 2026-12-09 11:42 UTC · `hubstore-fable` → split (all) · orchestrator
+- 2026-12-09 11:42 UTC · `patches-settings-banner-hide-fable` → split (all) · orchestrator
+- 2026-12-09 11:42 UTC · `banner-group-fable` → splitting (all) · orchestrator
+- 2026-12-09 11:42 UTC · `banner-group-fable` → split (all) · orchestrator
+- 2026-12-09 11:42 UTC · `banner-working-icon-fable` → splitting (all) · orchestrator
+- 2026-12-09 11:43 UTC · `banner-working-icon-fable` → split (all) · orchestrator
+- 2026-12-09 11:43 UTC · `settings-asset-fable` → splitting (all) · orchestrator
+- 2026-12-09 11:43 UTC · `settings-asset-fable` → split (all) · orchestrator
+- 2026-12-09 11:43 UTC · `appearance-asset-tokens-fable` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:43 UTC · `appearance-asset-tokens-fable` note (all) · dispatcher
+- 2026-12-09 11:43 UTC · `android-framework-update` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:43 UTC · `android-framework-update` note (all) · dispatcher
+- 2026-12-09 11:43 UTC · `widget-arrange-fable` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:44 UTC · `widget-arrange-fable` note (all) · dispatcher
+- 2026-12-09 11:44 UTC · `banner-apply-all-fable` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:44 UTC · `banner-apply-all-fable` note (all) · dispatcher
+- 2026-12-09 11:44 UTC · `banner-one-line-fable` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:44 UTC · `banner-one-line-fable` note (all) · dispatcher
+- 2026-12-09 11:45 UTC · `appearance-asset-tokens-fable` → pending, note (all) · dispatcher
+- 2026-12-09 11:45 UTC · `android-framework-update` → pending, note (all) · dispatcher
+- 2026-12-09 11:45 UTC · `widget-arrange-fable` → pending, note (all) · dispatcher
+- 2026-12-09 11:45 UTC · `banner-one-line-fable` → pending, note (all) · dispatcher
+- 2026-12-09 11:45 UTC · `banner-apply-all-fable` → pending, note (all) · dispatcher
+- 2026-12-09 11:45 UTC · `appearance-asset-tokens-fable` → splitting (all) · orchestrator
+- 2026-12-09 11:45 UTC · `android-framework-update` → splitting (all) · orchestrator
+- 2026-12-09 11:45 UTC · `appearance-asset-tokens-fable` → split (all) · orchestrator
+- 2026-12-09 11:45 UTC · `widget-arrange-fable` → splitting (all) · orchestrator
+- 2026-12-09 11:45 UTC · `android-framework-update` → split (all) · orchestrator
+- 2026-12-09 11:45 UTC · `banner-one-line-fable` → splitting (all) · orchestrator
+- 2026-12-09 11:45 UTC · `widget-arrange-fable` → split (all) · orchestrator
+- 2026-12-09 11:45 UTC · `banner-apply-all-fable` → splitting (all) · orchestrator
+- 2026-12-09 11:46 UTC · `banner-one-line-fable` → split (all) · orchestrator
+- 2026-12-09 11:46 UTC · `banner-apply-all-fable` → split (all) · orchestrator
+- 2026-12-09 11:46 UTC · `arch-foundation` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:46 UTC · `arch-foundation` note (all) · dispatcher
+- 2026-12-09 11:46 UTC · `pending-grid-view` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:46 UTC · `pending-grid-view` note (all) · dispatcher
+- 2026-12-09 11:46 UTC · `design-package-fable` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:46 UTC · `design-package-fable` note (all) · dispatcher
+- 2026-12-09 11:46 UTC · `interface-roller` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:47 UTC · `interface-roller` note (all) · dispatcher
+- 2026-12-09 11:47 UTC · `trim-asset` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:47 UTC · `trim-asset` note (all) · dispatcher
+- 2026-12-09 11:48 UTC · `arch-foundation` → pending, note (all) · dispatcher
+- 2026-12-09 11:48 UTC · `interface-roller` → pending, note (all) · dispatcher
+- 2026-12-09 11:48 UTC · `pending-grid-view` → pending, note (all) · dispatcher
+- 2026-12-09 11:48 UTC · `trim-asset` → pending, note (all) · dispatcher
+- 2026-12-09 11:48 UTC · `design-package-fable` → pending, note (all) · dispatcher
+- 2026-12-09 11:48 UTC · `arch-foundation` → splitting (all) · orchestrator
+- 2026-12-09 11:48 UTC · `interface-roller` → splitting (all) · orchestrator
+- 2026-12-09 11:48 UTC · `arch-foundation` → split (all) · orchestrator
+- 2026-12-09 11:48 UTC · `pending-grid-view` → splitting (all) · orchestrator
+- 2026-12-09 11:48 UTC · `interface-roller` note (all) · orchestrator
+- 2026-12-09 11:48 UTC · `trim-asset` → splitting (all) · orchestrator
+- 2026-12-09 11:48 UTC · `pending-grid-view` → split (all) · orchestrator
+- 2026-12-09 11:48 UTC · `design-package-fable` → splitting (all) · orchestrator
+- 2026-12-09 11:48 UTC · `trim-asset` → split (all) · orchestrator
+- 2026-12-09 11:49 UTC · `design-package-fable` → split (all) · orchestrator
+- 2026-12-09 11:49 UTC · `style-package-fable` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:49 UTC · `style-package-fable` note (all) · dispatcher
+- 2026-12-09 11:49 UTC · `apply-all-levels-fable` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:49 UTC · `apply-all-levels-fable` note (all) · dispatcher
+- 2026-12-09 11:49 UTC · `home-cards` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:49 UTC · `home-cards` note (all) · dispatcher
+- 2026-12-09 11:49 UTC · `plugin-floatable` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:49 UTC · `plugin-floatable` note (all) · dispatcher
+- 2026-12-09 11:49 UTC · `github-app` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:50 UTC · `github-app` note (all) · dispatcher
+- 2026-12-09 11:51 UTC · `home-cards` → pending, note (all) · dispatcher
+- 2026-12-09 11:51 UTC · `plugin-floatable` → pending, note (all) · dispatcher
+- 2026-12-09 11:51 UTC · `style-package-fable` → pending, note (all) · dispatcher
+- 2026-12-09 11:51 UTC · `apply-all-levels-fable` → pending, note (all) · dispatcher
+- 2026-12-09 11:51 UTC · `github-app` → pending, note (all) · dispatcher
+- 2026-12-09 11:51 UTC · `home-cards` → splitting (all) · orchestrator
+- 2026-12-09 11:51 UTC · `plugin-floatable` → splitting (all) · orchestrator
+- 2026-12-09 11:51 UTC · `home-cards` → split (all) · orchestrator
+- 2026-12-09 11:51 UTC · `plugin-floatable` → split (all) · orchestrator
+- 2026-12-09 11:51 UTC · `style-package-fable` → splitting (all) · orchestrator
+- 2026-12-09 11:51 UTC · `apply-all-levels-fable` → splitting (all) · orchestrator
+- 2026-12-09 11:51 UTC · `style-package-fable` → split (all) · orchestrator
+- 2026-12-09 11:52 UTC · `github-app` → splitting (all) · orchestrator
+- 2026-12-09 11:52 UTC · `apply-all-levels-fable` → split (all) · orchestrator
+- 2026-12-09 11:52 UTC · `github-app` → split (all) · orchestrator
+- 2026-12-09 11:52 UTC · `orch-step-click` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:52 UTC · `orch-step-click` note (all) · dispatcher
+- 2026-12-09 11:52 UTC · `git-status-board` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:52 UTC · `git-status-board` note (all) · dispatcher
+- 2026-12-09 11:52 UTC · `terminal-tabs-left` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:52 UTC · `terminal-tabs-left` note (all) · dispatcher
+- 2026-12-09 11:52 UTC · `browser-automation` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:53 UTC · `browser-automation` note (all) · dispatcher
+- 2026-12-09 11:53 UTC · `profile-switcher-widget` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:53 UTC · `profile-switcher-widget` note (all) · dispatcher
+- 2026-12-09 11:54 UTC · `git-status-board` → pending, note (all) · dispatcher
+- 2026-12-09 11:54 UTC · `terminal-tabs-left` → pending, note (all) · dispatcher
+- 2026-12-09 11:54 UTC · `browser-automation` → pending, note (all) · dispatcher
+- 2026-12-09 11:54 UTC · `profile-switcher-widget` → pending, note (all) · dispatcher
+- 2026-12-09 11:54 UTC · `orch-step-click` → pending, note (all) · dispatcher
+- 2026-12-09 11:54 UTC · `git-status-board` → splitting (all) · orchestrator
+- 2026-12-09 11:54 UTC · `terminal-tabs-left` → splitting (all) · orchestrator
+- 2026-12-09 11:54 UTC · `git-status-board` note (all) · orchestrator
+- 2026-12-09 11:54 UTC · `browser-automation` → splitting (all) · orchestrator
+- 2026-12-09 11:54 UTC · `terminal-tabs-left` note (all) · orchestrator
+- 2026-12-09 11:54 UTC · `browser-automation` note (all) · orchestrator
+- 2026-12-09 11:54 UTC · `profile-switcher-widget` → splitting (all) · orchestrator
+- 2026-12-09 11:54 UTC · `orch-step-click` → splitting (all) · orchestrator
+- 2026-12-09 11:54 UTC · `profile-switcher-widget` note (all) · orchestrator
+- 2026-12-09 11:55 UTC · `orch-step-click` note (all) · orchestrator
+- 2026-12-09 11:55 UTC · `main-area-tabs` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:55 UTC · `main-area-tabs` note (all) · dispatcher
+- 2026-12-09 11:55 UTC · `app-style-override` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:55 UTC · `app-style-override` note (all) · dispatcher
+- 2026-12-09 11:55 UTC · `land-round-2` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:55 UTC · `land-round-2` note (all) · dispatcher
+- 2026-12-09 11:55 UTC · `gizmo-voice` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:55 UTC · `gizmo-voice` note (all) · dispatcher
+- 2026-12-09 11:55 UTC · `gizmo-terminal` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:56 UTC · `gizmo-terminal` note (all) · dispatcher
+- 2026-12-09 11:57 UTC · `main-area-tabs` → pending, note (all) · dispatcher
+- 2026-12-09 11:57 UTC · `app-style-override` → pending, note (all) · dispatcher
+- 2026-12-09 11:57 UTC · `land-round-2` → pending, note (all) · dispatcher
+- 2026-12-09 11:57 UTC · `gizmo-voice` → pending, note (all) · dispatcher
+- 2026-12-09 11:57 UTC · `gizmo-terminal` → pending, note (all) · dispatcher
+- 2026-12-09 11:57 UTC · `main-area-tabs` → splitting (all) · orchestrator
+- 2026-12-09 11:57 UTC · `watchdog-rule-support-builds` → failed, note (fresh-dec-4) · lander
+- 2026-12-09 11:57 UTC · `main-area-tabs` → split (all) · orchestrator
+- 2026-12-09 11:57 UTC · `app-style-override` → splitting (all) · orchestrator
+- 2026-12-09 11:57 UTC · `land-round-2` → splitting (all) · orchestrator
+- 2026-12-09 11:57 UTC · `app-style-override` note (all) · orchestrator
+- 2026-12-09 11:57 UTC · `land-round-2` note (all) · orchestrator
+- 2026-12-09 11:57 UTC · `gizmo-voice` → splitting (all) · orchestrator
+- 2026-12-09 11:57 UTC · `gizmo-voice` note (all) · orchestrator
+- 2026-12-09 11:57 UTC · `gizmo-terminal` → splitting (all) · orchestrator
+- 2026-12-09 11:58 UTC · `gizmo-terminal` → split (all) · orchestrator
+- 2026-12-09 11:58 UTC · `profile-filter-tables` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:58 UTC · `profile-filter-tables` note (all) · dispatcher
+- 2026-12-09 11:58 UTC · `fable-review-nov3` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:58 UTC · `fable-review-nov3` note (all) · dispatcher
+- 2026-12-09 11:58 UTC · `build-todo-sync` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:58 UTC · `build-todo-sync` note (all) · dispatcher
+- 2026-12-09 11:58 UTC · `amberx-voice-echo-fix` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:58 UTC · `amberx-voice-echo-fix` note (all) · dispatcher
+- 2026-12-09 11:59 UTC · `amberx-approvals-fix` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 11:59 UTC · `amberx-approvals-fix` note (all) · dispatcher
+- 2026-12-09 12:00 UTC · `profile-filter-tables` → pending, note (all) · dispatcher
+- 2026-12-09 12:00 UTC · `fable-review-nov3` → pending, note (all) · dispatcher
+- 2026-12-09 12:00 UTC · `build-todo-sync` → pending, note (all) · dispatcher
+- 2026-12-09 12:00 UTC · `amberx-approvals-fix` → pending, note (all) · dispatcher
+- 2026-12-09 12:00 UTC · `amberx-voice-echo-fix` → pending, note (all) · dispatcher
+- 2026-12-09 12:00 UTC · `profile-filter-tables` → splitting (all) · orchestrator
+- 2026-12-09 12:00 UTC · `fable-review-nov3` → splitting (all) · orchestrator
+- 2026-12-09 12:00 UTC · `profile-filter-tables` → split (all) · orchestrator
+- 2026-12-09 12:00 UTC · `build-todo-sync` → splitting (all) · orchestrator
+- 2026-12-09 12:00 UTC · `fable-review-nov3` → split (all) · orchestrator
+- 2026-12-09 12:01 UTC · `build-todo-sync` note (all) · orchestrator
+- 2026-12-09 12:01 UTC · `amberx-approvals-fix` → splitting (all) · orchestrator
+- 2026-12-09 12:01 UTC · `amberx-approvals-fix` note (all) · orchestrator
+- 2026-12-09 12:01 UTC · `amberx-voice-echo-fix` → splitting (all) · orchestrator
+- 2026-12-09 12:01 UTC · `amberx-voice-echo-fix` → split (all) · orchestrator
+- 2026-12-09 12:01 UTC · `handoff-2-addenda-r2` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 12:01 UTC · `handoff-2-addenda-r2` note (all) · dispatcher
+- 2026-12-09 12:01 UTC · `amberx-slim-down-voice-queue` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 12:02 UTC · `amberx-slim-down-voice-queue` note (all) · dispatcher
+- 2026-12-09 12:02 UTC · `token-usage-log-accounts-plan-studio-control-small-steps` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 12:02 UTC · `token-usage-log-accounts-plan-studio-control-small-steps` note (all) · dispatcher
+- 2026-12-09 12:02 UTC · `headless-progress-file-lean-claude-md-chain` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 12:02 UTC · `headless-progress-file-lean-claude-md-chain` note (all) · dispatcher
+- 2026-12-09 12:02 UTC · `icon-browser-manager` → queued, note (all) · auto-queue (slots free)
+- 2026-12-09 12:02 UTC · `icon-browser-manager` note (all) · dispatcher
+- 2026-12-09 12:03 UTC · `handoff-2-addenda-r2` → pending, note (all) · dispatcher
+- 2026-12-09 12:03 UTC · `amberx-slim-down-voice-queue` → pending, note (all) · dispatcher
+- 2026-12-09 12:03 UTC · `headless-progress-file-lean-claude-md-chain` → pending, note (all) · dispatcher
+- 2026-12-09 12:03 UTC · `token-usage-log-accounts-plan-studio-control-small-steps` → pending, note (all) · dispatcher
+- 2026-12-09 12:03 UTC · `icon-browser-manager` → pending, note (all) · dispatcher
+- 2026-12-09 12:03 UTC · `handoff-2-addenda-r2` → splitting (all) · orchestrator
+- 2026-12-09 12:03 UTC · `handoff-2-addenda-r2` note (all) · orchestrator
+- 2026-12-09 12:03 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · dispatcher
+- 2026-12-09 12:03 UTC · `amberx-slim-down-voice-queue` → splitting (all) · orchestrator
+- 2026-12-09 12:03 UTC · `headless-progress-file-lean-claude-md-chain` → splitting (all) · orchestrator
+- 2026-12-09 12:03 UTC · `amberx-slim-down-voice-queue` note (all) · orchestrator
+- 2026-12-09 12:04 UTC · `headless-progress-file-lean-claude-md-chain` note (all) · orchestrator
+- 2026-12-09 12:04 UTC · `token-usage-log-accounts-plan-studio-control-small-steps` → splitting (all) · orchestrator
+- 2026-12-09 12:04 UTC · `token-usage-log-accounts-plan-studio-control-small-steps` note (all) · orchestrator
+- 2026-12-09 12:04 UTC · `icon-browser-manager` → splitting (all) · orchestrator
+- 2026-12-09 12:04 UTC · `icon-browser-manager` note (all) · orchestrator
+- 2026-12-09 12:04 UTC · `named-asset-rule` → pulling-main (all) · orchestrator
+- 2026-12-09 12:04 UTC · `asset-designer` note (all) · orchestrator
+- 2026-12-09 12:04 UTC · `named-asset-rule` branch lander/named-asset-rule, PR 1166, note (all) · orchestrator
+- 2026-12-09 12:04 UTC · `named-asset-rule` note (all) · console
+- 2026-12-09 12:05 UTC · `asset-designer` → pulling-main (all) · orchestrator
+- 2026-12-09 12:05 UTC · `asset-designer` branch lander/asset-designer, PR 1167, note (all) · orchestrator
+- 2026-12-09 12:07 UTC · `asset-designer` note (all) · console
+- 2026-12-09 12:09 UTC · `named-asset-rule` → assigning-models (all) · orchestrator
+- 2026-12-09 12:09 UTC · `named-asset-rule` → ready, note (all) · orchestrator
+- 2026-12-09 12:09 UTC · `named-asset-rule` note (all) · orchestrator
+- 2026-12-09 12:10 UTC · `named-asset-rule` note (all) · orchestrator
+- 2026-12-09 12:10 UTC · `named-asset-rule` → sending (all) · orchestrator
+- 2026-12-09 12:10 UTC · `asset-designer` → assigning-models (all) · orchestrator
+- 2026-12-09 12:11 UTC · `asset-designer` → ready, note (all) · orchestrator
+- 2026-12-09 12:11 UTC · `named-asset-rule` → building (all) · orchestrator
+- 2026-12-09 12:11 UTC · `asset-designer` note (all) · orchestrator
+- 2026-12-09 12:11 UTC · `asset-designer` note (all) · orchestrator
+- 2026-12-09 12:11 UTC · `named-asset-rule` note (all) · orchestrator
 
 ## Token passes (log)
 
