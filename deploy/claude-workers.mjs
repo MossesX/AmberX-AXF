@@ -14,7 +14,7 @@
  *   node deploy/claude-workers.mjs claim --session s [--name n] [--brief f] [--model m] [--priority p] [--exclude a,b]
  *                                       → "run <account> <kind>" | "queue <account> <position>" | "none <why>"
  *   node deploy/claude-workers.mjs release --session s           the job ended (or moved): its claim goes
- *   node deploy/claude-workers.mjs route [--exclude a,b]         the account a new job would run on now ('' = none)
+ *   node deploy/claude-workers.mjs route [--exclude a,b] [--account n]   the account a new job would run on now ('' = none)
  *   node deploy/claude-workers.mjs test [--job '{json}' | --name n --model m --priority p --steps n --type t --profile p]
  *   node deploy/claude-workers.mjs limit <name> --kind usage|auth [--log <file>]   take an account out until it can work again
  *   node deploy/claude-workers.mjs limit <name> --kind usage [--raw <run.jsonl>] [--until <iso|epoch>]   the real reset: the
@@ -27,7 +27,9 @@
  *   node deploy/claude-workers.mjs overflow on|off|get [--json]   API overflow (account-switch@1; default off)
  *   node deploy/claude-workers.mjs retry-waiting [--dry] [--json]   the retry pass: resume waiting jobs whose account is back
  *   node deploy/claude-workers.mjs classify --exit <n> [--raw <run.jsonl>] [--log <file>] [--json]   credits | usage-limit | none
- *   node deploy/claude-workers.mjs status [--json]              every account: role, kind, limit, running/queued, cost, caps
+ *   node deploy/claude-workers.mjs status [--json]              the account mode and next recheck, then every account: role,
+ *                                       kind, limit, running/queued, cost, caps
+ *   node deploy/claude-workers.mjs mode [--json]                one | multi, the account Brett picked or named, next recheck
  *   node deploy/claude-workers.mjs alerts [--json]              API accounts near/over a cap or without a key
  *   node deploy/claude-workers.mjs config [--json]              the routing config (defaults filled in)
  *   node deploy/claude-workers.mjs set <key> <value>            interactiveTakesJobs on|off · building N · queue N
@@ -47,11 +49,20 @@
  *                                       account only with overflow on) and writes the switch record. Prints the new
  *                                       account; exit 6 + "wait <reason> <retryAt|-> <why>" when the job must wait.
  *
+ * Account mode (rules 33, 72, 82; Brett, Dec 7 2026): `accounts.mode` in the Claude settings document is `one` or
+ * `multi` (default multi; read on every call, never stored here). One-account mode: every job runs on the account Brett
+ * picked (`accounts.account` there, else workers.json buildAccount, else the console's own account) and no other account
+ * takes over. Multi mode routes as before. In both, the account Brett names (claim / route / test --account, else
+ * `accounts.account`) is tried first. An account that is out is rechecked every 30 minutes: once a recheck is due the
+ * router lets one job try it again (claim stamps `checkedAt`, so one job per half hour); a run that hits the limit
+ * again marks it out afresh, a run that ends with usage left clears the limit. AXF_CLAUDE_SETTINGS_FILE points at
+ * another settings document (tests).
+ *
  * A session may lower a spend cap but never raise or remove one: that is Brett's own click in the console (Settings →
  * Plugins → Claude accounts → Job routing), which writes workers.json itself.
  *
  * claude-workers@1 (workers.json, next to the plugin's seen.json; worker-routing.mjs documents every field).
- * worker-state.json (written here, under worker-state.lock): { limits: { name: { at, until, kind, reason } },
+ * worker-state.json (written here, under worker-state.lock): { limits: { name: { at, until, kind, reason, checkedAt? } },
  * claims: { session: { account, state: run|queue, at } } }. A limit ends by itself at `until`; a claim goes with its
  * session (release, or the tmux session is gone). Neither file holds a credential, and nothing here prints one.
  * Paths: AXF_CLAUDE_WORKERS (folder of the files), AXF_HEADLESS_DIR (events.jsonl and meters), and claude-login.mjs's
@@ -75,7 +86,24 @@ const COOLDOWN = { usage: 5 * HOUR, auth: 10 * 60e3 };
 const LIMIT_RE = /hit your (?:weekly |daily |session |5-hour )?limit|usage limit reached|out of credits|credit balance is too low/i;
 const AUTH_RE = /invalid api key|please run \/login|oauth token (?:has )?expired|authentication_error|not logged in/i;
 
+/** An account that is out gets another try this often (rule 82). */
+export const RECHECK_MS = 30 * 60e3;
+export const ACCOUNT_MODES = ['one', 'multi'];
+
 const readJson = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
+
+/**
+ * What Brett set for accounts in the Claude settings document: { mode: one | multi, account }. `account` is the one he
+ * picked (one-account mode) or names to go first (multi mode); '' = none. Anything unreadable = multi, no account.
+ */
+export function accountsPolicy(env = process.env) {
+  const f = env.AXF_CLAUDE_SETTINGS_FILE || join(env.AXHUB_PROJECTS_DIR || '/projects', '_shared', '_data', 'claude', 'settings.json');
+  const v = readJson(f)?.values;
+  const val = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  const mode = String(val['accounts.mode'] ?? '').trim().toLowerCase();
+  const account = String(val['accounts.account'] ?? '').trim();
+  return { mode: ACCOUNT_MODES.includes(mode) ? mode : 'multi', account: NAME_RE.test(account) ? account : '' };
+}
 
 export function paths(env = process.env) {
   const login = loginPaths(env);
@@ -161,7 +189,14 @@ export function recordUsage(name, info, env = process.env, now = Date.now()) {
   if (!NAME_RE.test(name)) throw Object.assign(new Error(`not an account name: ${name}`), { code: 2 });
   if (!info) return null;
   const rec = { utilization: info.utilization, window: info.window, resetsAt: info.resetsAt ? new Date(info.resetsAt).toISOString() : '', status: info.status, at: new Date(now).toISOString() };
-  withLock(env, () => { const state = loadState(env); state.usage = { ...(state.usage ?? {}), [name]: rec }; saveState(state, env); });
+  withLock(env, () => {
+    const state = loadState(env); state.usage = { ...(state.usage ?? {}), [name]: rec };
+    // a run that ends with usage left after a recheck was due: the account works again, its limit goes (a limit for
+    // one model only stays: this run may have been on another model)
+    const l = limitOf(state, name, now);
+    if (l && l.kind === 'usage' && !l.models?.length && info.status !== 'rejected' && (Number(info.utilization) || 0) < 1 && (l.checkedAt || now >= recheckAtOf(l, now))) delete state.limits[name];
+    saveState(state, env);
+  });
   // a rejected window benches the account until its reset: for the model the window names (seven_day_fable → Fable
   // only, the account's other models keep running), else for every model
   if (info.status === 'rejected') { const only = limitModelOf(info.window); markLimit(name, { kind: 'usage', until: info.resetsAt, text: info.window, models: only ? [only] : [] }, env, now); }
@@ -175,6 +210,13 @@ export function usageLeftOf(rec, now = Date.now()) {
 }
 
 const limitOf = (state, name, now) => { const l = state.limits[name]; return l && Date.parse(l.until) > now ? l : null; };
+/** When an out record ({ at, checkedAt?, until | resetsAt }) is next rechecked: 30 minutes after it was marked or last tried, never past its end. */
+function recheckAtOf(rec, now) {
+  const base = Date.parse(rec?.checkedAt || rec?.at || '');
+  const next = Number.isFinite(base) ? base + RECHECK_MS : now;
+  const end = Date.parse(rec?.until || rec?.resetsAt || '');
+  return Number.isFinite(end) && end > now ? Math.min(next, end) : next;
+}
 
 /** Every line of events.jsonl, oldest first. */
 function readEvents(env) {
@@ -250,7 +292,11 @@ export function reap(env = process.env, now = Date.now()) {
   });
 }
 
-/** Every saved account with its role, kind, limit, jobs, cost and spend caps. No credential. */
+/**
+ * Every saved account with its role, kind, limit, jobs, cost and spend caps, plus the account mode (`mode`, `oneAccount`,
+ * `named`) and the rechecks (`nextRecheck`: the soonest; each row that is out: `recheckAt`, `recheckDue`). In
+ * one-account mode `buildAccount` and every row's `buildPick` are the account Brett picked. No credential.
+ */
 export function status(env = process.env, now = Date.now(), { forSession = '' } = {}) {
   const p = paths(env);
   const cfg = loadConfig(env);
@@ -273,17 +319,31 @@ export function status(env = process.env, now = Date.now(), { forSession = '' } 
       limited: limitOf(state, a.name, now), usage: state.usage?.[a.name] ?? null, usageLeft: usageLeftOf(state.usage?.[a.name], now), running, ahead, queued: queue.length, runsToday: l.runs.filter((r) => now - Date.parse(r.at) < DAY).length,
       costToday: sum(l.runs, DAY), costWeek: sum(l.runs, 7 * DAY), recent: l.runs.slice(-5).reverse(),
     };
+  }).map((a) => {
+    // out = a limit on record, or a subscription whose usage window is full; rechecked every 30 minutes until it ends
+    const rec = a.limited || (a.kind === 'subscription' && a.usageLeft <= 0 ? a.usage : null);
+    const at = rec ? recheckAtOf(rec, now) : 0;
+    return { ...a, recheckAt: rec ? new Date(at).toISOString() : '', recheckDue: !!rec && now >= at };
   });
   // API worker slots set up before their key is saved still show (no key yet)
-  for (const n of Object.keys(cfg.api)) if (!base.some((a) => a.name === n)) base.push({ name: n, kind: 'api', active: false, hasKey: false, email: '', plan: '', limited: null, usage: null, usageLeft: 1, running: [], ahead: 0, queued: 0, runsToday: 0, costToday: 0, costWeek: 0, recent: [] });
-  const ro = roster(cfg, base);
+  for (const n of Object.keys(cfg.api)) if (!base.some((a) => a.name === n)) base.push({ name: n, kind: 'api', active: false, hasKey: false, email: '', plan: '', limited: null, usage: null, usageLeft: 1, running: [], ahead: 0, queued: 0, runsToday: 0, costToday: 0, costWeek: 0, recent: [], recheckAt: '', recheckDue: false });
+  // one-account mode: the account Brett picked takes everything (his pick in the settings, else the one build account,
+  // else the console's own); multi mode: the one build account as before ('' = the normal routing)
+  const pol = accountsPolicy(env);
+  const subs = base.filter((a) => a.kind === 'subscription');
+  const oneAccount = pol.mode === 'one' ? (pol.account || cfg.buildAccount || subs.find((a) => a.active)?.name || '') : '';
+  const pick = pol.mode === 'one' ? oneAccount : cfg.buildAccount;
+  const ro = roster({ ...cfg, buildAccount: pick }, base);
   // buildPick on every row: the dispatcher reads the rows (or the host's snapshot of them), never workers.json itself
   // buildingSet: the cap was saved (not the built-in default), so it is the one "sessions per account" value (settings-sources@1)
   const rawCfg = readJson(paths(env).config) ?? {};
   const buildingSet = (n) => rawCfg?.limits?.building !== undefined || rawCfg?.perAccount?.[n]?.building !== undefined;
-  const rows = base.map((a, i) => ({ ...a, label: ro[i].label, role: ro[i].role, building: ro[i].building, buildingSet: buildingSet(a.name), queue: ro[i].queue, spend: ro[i].spend, takesJobs: ro[i].takesJobs, canRun: ro[i].canRun, why: ro[i].why, buildAccount: ro[i].buildAccount, buildPick: cfg.buildAccount }));
+  const rows = base.map((a, i) => ({ ...a, label: ro[i].label, role: ro[i].role, building: ro[i].building, buildingSet: buildingSet(a.name), queue: ro[i].queue, spend: ro[i].spend, takesJobs: ro[i].takesJobs, canRun: ro[i].canRun, why: ro[i].why, buildAccount: ro[i].buildAccount, buildPick: pick }));
   const free = ro.filter((r) => r.kind === 'subscription' && r.takesJobs && !r.limited).length;
-  return { $axf: SCHEMA, workers: rows.filter((r) => r.role === 'worker').map((r) => r.name), free, buildAccount: cfg.buildAccount, config: cfg, accounts: rows, alerts: routingAlerts(cfg, base), at: new Date(now).toISOString() };
+  const next = rows.filter((r) => r.recheckAt && r.takesJobs).sort((a, b) => Date.parse(a.recheckAt) - Date.parse(b.recheckAt))[0];
+  return { $axf: SCHEMA, workers: rows.filter((r) => r.role === 'worker').map((r) => r.name), free, mode: pol.mode, oneAccount, named: pol.mode === 'multi' ? pol.account : '',
+    recheckMinutes: RECHECK_MS / 60e3, nextRecheck: next ? { account: next.name, at: next.recheckAt, due: next.recheckDue } : null,
+    buildAccount: pick, config: cfg, accounts: rows, alerts: routingAlerts(cfg, base), at: new Date(now).toISOString() };
 }
 
 /**
@@ -301,31 +361,57 @@ export function setBuildAccount(name, env = process.env) {
   return editConfig((x) => { x.buildAccount = n; }, env).buildAccount;
 }
 
-/** Rows as the router sees them for one job: queued-ahead jobs count as running. */
-const routingRows = (s, model = '') => s.accounts.map((a) => ({ ...a, running: a.running.length + (a.ahead || 0),
+/**
+ * Rows as the router sees them for one job: queued-ahead jobs count as running. An account that is out and due its
+ * 30-minute recheck is let through once more (`recheck`: what it was out for).
+ */
+const routingRows = (s, model = '') => outRows(s, model).map((a) => (a.limited && a.recheckDue ? { ...a, limited: null, recheck: a.limited } : a));
+const outRows = (s, model = '') => s.accounts.map((a) => ({ ...a, running: a.running.length + (a.ahead || 0),
   // usage checked before routing: a subscription with no usage left is out until its window resets, whatever the limit list says
   // (a limit for one model only does not hold back a job on another model)
   // a full window that is one model's own (seven_day_fable) is that model's limit only
   limited: (a.limited && !(model && a.limited.models?.length && !a.limited.models.includes(model)) ? a.limited : null) || (a.kind === 'subscription' && a.usageLeft <= 0 && !(model && limitModelOf(a.usage?.window) && limitModelOf(a.usage?.window) !== model) ? { until: a.usage?.resetsAt || '', kind: 'usage', reason: `no usage left (${a.usage?.window || 'window'})`, ...(limitModelOf(a.usage?.window) ? { models: [limitModelOf(a.usage?.window)] } : {}) } : null) }));
 
-/** Where a job would go right now (nothing recorded). */
-export function preview(job = {}, { exclude = [], forSession = '' } = {}, env = process.env, now = Date.now()) {
+/**
+ * Where a job would go right now (nothing recorded). One-account mode: the account Brett picked, or nothing. Multi
+ * mode: the account he names (`prefer`, else the settings' `accounts.account`) when it can start the job now, else
+ * the normal routing. `recheck` on the answer = the account was out and this job is its 30-minute recheck.
+ */
+export function preview(job = {}, { exclude = [], forSession = '', prefer = '' } = {}, env = process.env, now = Date.now()) {
   const s = status(env, now, { forSession });
-  return decide(s.config, routingRows(s, normJob(job).model).filter((a) => !exclude.includes(a.name)), job);
+  const j = normJob(job);
+  const rows = routingRows(s, j.model).filter((a) => !exclude.includes(a.name));
+  const cfg = { ...s.config, buildAccount: s.buildAccount };
+  let d; let tried = '';
+  if (s.mode === 'one' && !s.oneAccount) d = { account: '', label: '', kind: '', state: 'none', rule: '', ruleName: '', position: 0, why: 'one-account mode and no account is picked', job: j, considered: [] };
+  else if (!cfg.buildAccount) {
+    for (const n of [...new Set([prefer, s.named])].filter((x) => NAME_RE.test(x || ''))) {
+      const t = decide({ ...cfg, buildAccount: n }, rows, job);
+      if (t.state === 'run') { const { buildAccount: _one, ...rest } = t; d = { ...rest, named: n, why: `${n} is the account Brett named: tried first` }; break; }
+      tried += `${n} was tried first (${t.why}); `;
+    }
+  }
+  d ??= decide(cfg, rows, job);
+  if (tried) d = { ...d, why: `${tried}${d.why}` };
+  const was = d.state === 'run' ? rows.find((a) => a.name === d.account)?.recheck : null;
+  if (was) d = { ...d, recheck: true, why: `${d.why} (30-minute recheck: it was out until ${was.until || 'its reset'})` };
+  return { ...d, mode: s.mode };
 }
 
-/** The account a new job would run on now, or '' (none free). Kept for older callers. */
-export function route({ exclude = [] } = {}, env = process.env, now = Date.now()) {
-  const d = preview({}, { exclude }, env, now);
+/** The account a new job would run on now, or '' (none free). `prefer`: the account Brett named for this job. */
+export function route({ exclude = [], prefer = '' } = {}, env = process.env, now = Date.now()) {
+  const d = preview({}, { exclude, prefer }, env, now);
   return d.state === 'run' ? d.account : '';
 }
 
 /** Decide and record it: the job holds a slot (run) or a place in line (queue) on that account until release. */
-export function claim(session, job = {}, { exclude = [] } = {}, env = process.env, now = Date.now()) {
+export function claim(session, job = {}, { exclude = [], prefer = '' } = {}, env = process.env, now = Date.now()) {
   if (!session) throw Object.assign(new Error('--session is required'), { code: 2 });
   return withLock(env, () => {
-    const d = preview(job, { exclude, forSession: session }, env, now);
+    const d = preview(job, { exclude, forSession: session, prefer }, env, now);
     const state = loadState(env);
+    // this job is the account's recheck: the next one is 30 minutes from now
+    if (d.recheck) for (const rec of [state.limits[d.account], state.usage[d.account]]) if (rec && typeof rec === 'object') rec.checkedAt = new Date(now).toISOString();
     const alive = aliveSet(env);
     state.claims = Object.fromEntries(liveClaims(state, alive, now).filter(([s]) => s !== session));
     if (d.state !== 'none') {
@@ -428,14 +514,24 @@ const ruleIdx = (c, id) => { const i = c.rules.findIndex((r) => r.id === id); if
 const parseJson = (t, what) => { try { return JSON.parse(t); } catch { throw Object.assign(new Error(`${what} is not JSON`), { code: 2 }); } };
 const usd = (n) => `$${Number(n || 0).toFixed(2)}`;
 
-/** One line per account, for people. */
+/** The account mode and the next recheck, in one line. */
+export function modeLine(s) {
+  const who = s.mode === 'one' ? `one account: ${s.oneAccount || 'none picked'}` : `multi account${s.buildAccount ? ` · ${s.buildAccount} takes every build` : s.named ? ` · ${s.named} first` : ''}`;
+  const n = s.nextRecheck;
+  return `mode        ${who} · ${n ? `next recheck ${n.account} ${n.due ? 'due now' : n.at}` : 'no account is out'} (every ${s.recheckMinutes} min)`;
+}
+
+/** The mode line, then one line per account, for people. */
 export function statusLines(s) {
+  return [modeLine(s), ...accountLines(s)];
+}
+const accountLines = (s) => {
   return s.accounts.map((a) => {
-    const lim = a.limited ? ` · out until ${a.limited.until}` : '';
+    const lim = a.limited ? ` · out until ${a.limited.until}${a.recheckAt ? ` · recheck ${a.recheckDue ? 'due now' : a.recheckAt}` : ''}` : a.recheckAt ? ` · no usage left · recheck ${a.recheckDue ? 'due now' : a.recheckAt}` : '';
     const cap = a.spend ? ` · caps ${a.spend.dayCap ? usd(a.spend.dayCap) : 'none'}/day ${a.spend.weekCap ? usd(a.spend.weekCap) : 'none'}/week${a.spend.state !== 'ok' ? ` (${a.spend.state})` : ''}` : '';
     return `${a.role.padEnd(11)} ${a.name}${a.label ? ` "${a.label}"` : ''}${a.email ? ` (${a.email})` : ''}${lim} · ${a.running.length}/${a.building} running · ${a.queued}/${a.queue} queued · ${usd(a.costToday)} today · ${usd(a.costWeek)} week${cap}${a.why && !a.limited ? ` · ${a.why}` : ''}`;
   });
-}
+};
 
 const decisionLine = (d) => `${d.state === 'run' ? `→ ${d.account}${d.label ? ` "${d.label}"` : ''} (${d.kind})` : d.state === 'queue' ? `→ waits for ${d.account} (position ${d.position})` : '→ no account'}: ${d.why}`;
 
@@ -453,15 +549,16 @@ const main = async () => {
     return j;
   };
   const exclude = flag('exclude').split(',').filter(Boolean);
+  const prefer = NAME_RE.test(flag('account')) ? flag('account') : '';
   try {
-    if (cmd === 'route') console.log(route({ exclude }));
+    if (cmd === 'route') console.log(route({ exclude, prefer }));
     else if (cmd === 'claim') {
-      const d = claim(flag('session'), await jobArgs(), { exclude });
+      const d = claim(flag('session'), await jobArgs(), { exclude, prefer });
       console.log(d.state === 'run' ? `run ${d.account} ${d.kind}` : d.state === 'queue' ? `queue ${d.account} ${d.position}` : `none ${d.why}`);
       if (has('why')) console.error(decisionLine(d));
     } else if (cmd === 'release') out({ released: release(flag('session')) }, 'released');
     else if (cmd === 'test' || cmd === 'preview') {
-      const d = preview(await jobArgs(), { exclude });
+      const d = preview(await jobArgs(), { exclude, prefer });
       if (rest.includes('--json')) console.log(JSON.stringify(d));
       else { console.log(decisionLine(d)); for (const c of d.considered) console.log(`  ${c.match ? '✓' : '·'} ${c.name}: ${c.why}`); }
     } else if (cmd === 'hit') console.log(hitOf(tail(flag('log')), Number(flag('exit', '0'))));
@@ -488,10 +585,12 @@ const main = async () => {
       // is this account marked out (limit, or no usage left)? exit 0 + "out until …" when it is, 1 when it may run
       // --model m: out for THAT model? (a limit for another model only does not count: the account is never benched as a whole)
       const forModel = modelList([flag('model', '')])[0] || '';
+      // an account due its 30-minute recheck may run: that run is the recheck
       const row = routingRows(status(), forModel).find((a) => a.name === rest[0]);
       if (row?.limited && !(forModel === '' && row.limited.models?.length)) console.log(`out until ${row.limited.until || 'its reset'} (${row.limited.reason || 'limited'})`); else process.exitCode = 1;
     }
     else if (cmd === 'status') { const s = status(); out(s, statusLines(s).join('\n')); }
+    else if (cmd === 'mode') { const s = status(); out({ mode: s.mode, oneAccount: s.oneAccount, named: s.named, buildAccount: s.buildAccount, recheckMinutes: s.recheckMinutes, nextRecheck: s.nextRecheck }, modeLine(s)); }
     else if (cmd === 'alerts') { const a = status().alerts; out(a, a.map((x) => `${x.level} ${x.text}`).join('\n') || 'no alerts'); }
     else if (cmd === 'config' || cmd === 'rules') {
       const c = loadConfig();
@@ -512,7 +611,8 @@ const main = async () => {
       editConfig((x) => { x.excluded = on ? x.excluded.filter((y) => y !== n) : [...x.excluded, n]; if (on && !x.workers.includes(n)) x.workers.push(n); });
       out({ name: n, worker: on }, on ? `${n} takes headless jobs` : `${n} no longer takes headless jobs`);
     } else if (cmd === 'build-account' || cmd === 'only') {
-      const n = rest[0] === undefined ? loadConfig().buildAccount : setBuildAccount(rest[0]);
+      // read: the account that takes every build now (one-account mode: Brett's pick there); write: workers.json buildAccount
+      const n = rest[0] === undefined ? status().buildAccount : setBuildAccount(rest[0]);
       out({ buildAccount: n }, rest[0] === undefined ? (n || 'off') : n ? `${n} takes every build from the next one on; every other account is off for builds` : 'one build account off: builds go to every worker again');
     } else if (cmd === 'label') {
       const n = nameOk(rest[0]); const label = rest.slice(1).join(' ').trim();
@@ -576,7 +676,7 @@ const main = async () => {
       out({ resumed: r }, r.length ? r.map((x) => x.note).join('\n') : 'nothing to resume: no waiting job has an account with its model back yet');
     }
     else if (cmd === 'note') console.log(noteFor(rest[0]));
-    else { console.error('usage: claude-workers.mjs claim|release|route|test|status|alerts|config|rules|set|worker|build-account|label|api|rule|limit|hit|signin|remove|note|switch|switches|waiting|retry-waiting|overflow (see the header)'); process.exit(2); }
+    else { console.error('usage: claude-workers.mjs claim|release|route|test|status|mode|alerts|config|rules|set|worker|build-account|label|api|rule|limit|hit|signin|remove|note|switch|switches|waiting|retry-waiting|overflow (see the header)'); process.exit(2); }
   } catch (e) { console.error(`claude-workers: ${e.message}`); process.exit(2); }
 };
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
