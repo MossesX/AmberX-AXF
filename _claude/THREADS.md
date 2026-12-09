@@ -853,7 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-08 13:46 UTC · `ai-keys` added (0 steps) (all) · foreign-write
 - 2026-12-08 13:46 UTC · `syscheck-live-keys-credits` added (0 steps) (all) · foreign-write
 - 2026-12-08 13:46 UTC · `credits-switch-ai-keys` added (0 steps) (all) · foreign-write
 - 2026-12-08 13:46 UTC · `walkthrough-studio` added (8 steps) (all) · foreign-write
@@ -1253,6 +1252,7 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-09 01:41 UTC · `fix-watchdog-rule-support-builds-1` → running-ci (all) · lander
 - 2026-12-09 02:17 UTC · `fix-watchdog-rule-support-builds-1` → merging-main (all) · lander
 - 2026-12-09 02:17 UTC · `fix-watchdog-rule-support-builds-1` → landed, merged, note (all) · lander
+- 2026-12-09 02:17 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
 
 ## Token passes (log)
 
