@@ -846,6 +846,9 @@ write('validation.json', [
   // with a warning (an error once the switch flips), and every case carries its type's tier (element / parent / null).
   { case: 'id-namespaced', raw: { $axf: 'asset@1', type: 'button', id: 'axf.button.save', name: 'Save', version: '1', data: buttonData } },
   { case: 'id-bare', raw: { $axf: 'asset@1', type: 'button', id: 'save', name: 'Save', version: '1', data: buttonData } },
+  { case: 'id-type-mismatch', raw: { $axf: 'asset@1', type: 'button', id: 'axf.slider.save', name: 'Save', version: '1', data: buttonData } },
+  { case: 'id-dotted-namespace', raw: { $axf: 'asset@1', type: 'button', id: 'axp-notes.editor.button.save', name: 'Save', version: '1', data: buttonData } },
+  { case: 'id-two-segments', raw: { $axf: 'asset@1', type: 'button', id: 'button.save', name: 'Save', version: '1', data: buttonData } },
   { case: 'tier-element', raw: { $axf: 'asset@1', type: 'slider', id: 'axf.slider.volume', name: 'Volume', version: '1', data: load('slider')[0].data } },
   { case: 'tier-parent', raw: { $axf: 'asset@1', type: 'toolbar', id: 'axf.toolbar.editor', name: 'Editor', version: '1', data: { variant: 'icons', align: 'start', groups: [], showSearch: false } } },
 ].map((c) => ({ ...c, result: validateAsset(c.raw), tier: assetTier((c.raw as { type: string }).type) })));

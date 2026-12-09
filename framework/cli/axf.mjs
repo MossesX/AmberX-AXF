@@ -78,7 +78,7 @@ import { importUiLibrary, listPortedKits } from './ui-port.mjs';
 import { compileLibrary, listLibraryTemplates, newLibrary, portLibrary, removeLibrary } from './library-templates.mjs';
 import { installLibrary, installScript, libraryInfo, listLibraries, wizard } from './libraries.mjs';
 import { OPTIONS, describeOptions, pickOptions } from './build-options.mjs';
-import { FRAMEWORK_DIR, FRAMEWORK_VERSION, appOptions, init, listBoilerplates, listModules, listTemplates, loadAssets, newAsset, newDemoApp, newModule, spec, validateApp, writeSchemas } from './build-engine.mjs';
+import { FRAMEWORK_DIR, FRAMEWORK_VERSION, appOptions, assetIdWarnings, init, listBoilerplates, listModules, listTemplates, loadAssets, newAsset, newDemoApp, newModule, spec, validateApp, writeSchemas } from './build-engine.mjs';
 import { checkProject } from './project.mjs';
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -311,7 +311,7 @@ try {
         // The framework is a project too (the repo root's project.manifest.json).
         const project = checkProject(join(FRAMEWORK_DIR, '..'));
         errors.push(...project.validation.errors.map((e) => `project.manifest.json: ${e.message} [${e.rule}]`));
-        const warnings = project.validation.warnings.map((w) => `project.manifest.json: ${w.message} [${w.rule}]`);
+        const warnings = [...project.validation.warnings.map((w) => `project.manifest.json: ${w.message} [${w.rule}]`), ...assetIdWarnings(list)];
         printReport({ ok: !errors.length, errors, warnings, assets: list.length });
         process.exitCode = errors.length ? 1 : 0;
       } else {

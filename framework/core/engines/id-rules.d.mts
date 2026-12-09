@@ -14,5 +14,8 @@ export function idRuleOf(spec: IdRuleSpecLike): string;
 export function isNamespacedId(spec: IdRuleSpecLike, id: unknown): boolean;
 export function isBareId(spec: IdRuleSpecLike, id: unknown): boolean;
 export function idErrors(spec: IdRuleSpecLike, id: unknown): string[];
+export function idParts(spec: IdRuleSpecLike, id: unknown): { ns: string; type: string; name: string } | null;
+export function idName(spec: IdRuleSpecLike, id: unknown): string;
+export function idTypeErrors(spec: IdRuleSpecLike, type: unknown, id: unknown): string[];
 export function idWarnings(spec: IdRuleSpecLike, id: unknown): string[];
 export function tierOf(spec: IdRuleSpecLike, type: unknown): AssetTier | null;

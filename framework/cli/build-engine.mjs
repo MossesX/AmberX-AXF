@@ -8,7 +8,7 @@ import { brandAssetErrors } from '../core/engines/brand-rules.mjs';
 import { isScaleType, scaleErrors, scaleSchemaProperties } from '../core/engines/scale-rules.mjs';
 import { isLayoutType, layoutErrors, layoutSchemaProperties } from '../core/engines/layout-rules.mjs';
 import { helpErrors } from '../core/engines/help-rules.mjs';
-import { idErrors, idWarnings } from '../core/engines/id-rules.mjs';
+import { idErrors, idName, idTypeErrors, idWarnings } from '../core/engines/id-rules.mjs';
 import { navStyleErrors, navStyleSchemaProperties } from '../core/engines/navstyle-rules.mjs';
 import { AGENT_CARD_TYPE, agentCardErrors, agentCardSchemaProperties } from '../core/engines/agent-card-rules.mjs';
 import { JOB_TYPE, jobTypeErrors, jobTypeSchemaProperties } from '../core/engines/job-type-rules.mjs';
@@ -112,7 +112,7 @@ export function validateAsset(raw) {
   const ts = spec.types[raw.type];
   if (!ts) return { ok: false, errors: [...errors, `Unknown asset type "${raw.type}"`] };
   // named-asset@1: a bare id or a namespaced one; a bare id is a warning until the switch flips (core/engines/id-rules.mjs)
-  errors.push(...idErrors(spec, raw.id));
+  errors.push(...idErrors(spec, raw.id), ...idTypeErrors(spec, raw.type, raw.id));
   const idWarns = idWarnings(spec, raw.id);
   const done = () => ({ ok: errors.length === 0, errors, ...(idWarns.length ? { warnings: idWarns } : {}) });
   if (typeof raw.name !== 'string' || !raw.name.trim()) errors.push('"name" must be a non-empty string');
@@ -473,7 +473,8 @@ export function loadAssets(dir) {
       }
       const result = validateAsset(raw);
       if (result.ok && raw.type !== type) result.errors.push(`File is in "${type}/" but declares type "${raw.type}"`);
-      if (result.ok && raw.id !== basename(f, '.json')) result.errors.push(`File name should be "${raw.id}.json"`);
+      // named-asset@1: the folder is the type and the file is the name segment (axf.button.save lives in button/save.json)
+      if (result.ok && idName(spec, raw.id) !== basename(f, '.json')) result.errors.push(`File name should be "${idName(spec, raw.id)}.json"`);
       result.ok = result.errors.length === 0;
       out.push({ file, raw, result });
     }
@@ -548,7 +549,7 @@ export function checkDesignedAssets(assets) {
     const key = `${raw.type}/${raw.id}`;
     if (seen.has(key)) throw new Error(`assets[${i}]: ${key} is listed twice`);
     seen.add(key);
-    if (existsSync(join(FRAMEWORK_DIR, 'assets', raw.type, `${raw.id}.json`))) throw new Error(`assets[${i}]: ${key} is a framework starter; give the designed asset its own id`);
+    if (existsSync(join(FRAMEWORK_DIR, 'assets', raw.type, `${idName(spec, raw.id)}.json`))) throw new Error(`assets[${i}]: ${key} is a framework starter; give the designed asset its own id`);
     if (JSON.stringify(raw).length > 200_000) throw new Error(`assets[${i}]: ${key} is over 200 KB`);
     return raw;
   });
@@ -622,7 +623,7 @@ export function init({ dir, name = 'AXF App', id, template = 'react-ts', targets
     for (const a of designed) {
       const d = join(dest, tpl.assetsDir, a.type);
       mkdirSync(d, { recursive: true });
-      writeFileSync(join(d, `${a.id}.json`), JSON.stringify(a, null, 2) + '\n');
+      writeFileSync(join(d, `${idName(spec, a.id)}.json`), JSON.stringify(a, null, 2) + '\n');
     }
   }
 
@@ -793,6 +794,17 @@ export function appTemplate(root) {
   try { return templateInfo(id ?? 'react-ts'); } catch { return templateInfo('react-ts'); }
 }
 
+/**
+ * named-asset@1: the id warnings of a list of loaded assets as ONE line (a count and the first few), so a tree where
+ * every id is still bare reads as one warning, not one per file. Empty when every id is namespaced.
+ */
+export function assetIdWarnings(assets, sample = 3) {
+  const bare = assets.filter((a) => a.result.ok && a.result.warnings?.length);
+  if (!bare.length) return [];
+  const names = bare.slice(0, sample).map((a) => `${a.raw.type}/${a.raw.id}`).join(', ');
+  return [`${bare.length} asset id(s) are not namespaced yet (<ns>.<type>.<name>, e.g. axf.button.save): ${names}${bare.length > sample ? ', …' : ''} [named-asset]`];
+}
+
 /** Every folder an app registers assets from: the baked shared set, its own, its overrides (those that exist). */
 export function appAssetDirs(root, tpl = appTemplate(root)) {
   const base = dirname(tpl.assetsDir);
@@ -818,6 +830,7 @@ export function validateApp(dir) {
   // src/assets and the shared ids it tunes in src/assets-overrides: together they are what it registers.
   const assets = appAssetDirs(root, tpl).flatMap((d) => loadAssets(d));
   for (const a of assets) if (!a.result.ok) errors.push(`${relative(root, a.file)}: ${a.result.errors.join('; ')}`);
+  warnings.push(...assetIdWarnings(assets));
   const byType = {};
   for (const a of assets) if (a.result.ok) (byType[a.raw.type] ??= new Set()).add(a.raw.id);
   for (const [t, ts] of Object.entries(spec.types)) if (!ts.optional && !byType[t]?.size) errors.push(`slot "${t}" has no assets`);
@@ -911,10 +924,10 @@ export function newAsset({ dir, type, id, from, name }) {
   const source = from ? join(assetsDir, type, `${from}.json`) : null;
   const base = source && existsSync(source) ? readJson(source) : loadAssets(assetsDir).find((a) => a.raw?.type === type)?.raw;
   if (!base) throw new Error(`No ${type} asset to start from.`);
-  const asset = { ...base, id, name: name ?? id.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()), version: '0.1.0', author: undefined };
+  const asset = { ...base, id, name: name ?? idName(spec, id).replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()), version: '0.1.0', author: undefined };
   const r = validateAsset(asset);
   if (!r.ok) throw new Error(r.errors.join('; '));
-  const target = join(assetsDir, type, `${id}.json`);
+  const target = join(assetsDir, type, `${idName(spec, id)}.json`);
   if (existsSync(target)) throw new Error(`${relative(process.cwd(), target)} already exists`);
   writeFileSync(target, JSON.stringify(asset, null, 2) + '\n');
   return target;

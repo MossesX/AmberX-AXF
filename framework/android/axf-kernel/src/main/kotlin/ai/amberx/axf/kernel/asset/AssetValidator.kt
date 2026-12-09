@@ -30,6 +30,11 @@ public class AssetValidator(private val types: AssetTypeRegistry) {
         val id = raw.strOrNull("id")
         // named-asset@1: a bare id or a namespaced one (<ns>.<type>.<name>); same rule as core/engines/id-rules.mjs
         if (id == null || !(types.idPattern.matches(id) || NAMESPACED_ID.matches(id))) errors += "\"id\" must match ${types.idPattern.pattern}"
+        // the type segment of a namespaced id (the one before the name) is the asset's own type: idTypeErrors of id-rules.mjs
+        if (id != null && NAMESPACED_ID.matches(id)) {
+            val idType = id.split(".").let { it[it.size - 2] }
+            if (idType != type) errors += "\"id\" names type \"$idType\" but the asset is a \"$type\" (<ns>.<type>.<name>)"
+        }
         if (raw.strOrNull("name").isNullOrBlank()) errors += "\"name\" must be a non-empty string"
         val data = raw.obj("data")
         if (data == null) { errors += "\"data\" must be an object"; return ValidationResult(false, errors) }

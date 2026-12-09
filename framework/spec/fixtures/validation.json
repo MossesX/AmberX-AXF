@@ -580,6 +580,79 @@
     "tier": "element"
   },
   {
+    "case": "id-type-mismatch",
+    "raw": {
+      "$axf": "asset@1",
+      "type": "button",
+      "id": "axf.slider.save",
+      "name": "Save",
+      "version": "1",
+      "data": {
+        "shape": "rounded",
+        "fill": "solid",
+        "weight": 600,
+        "uppercase": false,
+        "size": "md",
+        "elevation": false
+      }
+    },
+    "result": {
+      "ok": false,
+      "errors": [
+        "\"id\" names type \"slider\" but the asset is a \"button\" (<ns>.<type>.<name>)"
+      ]
+    },
+    "tier": "element"
+  },
+  {
+    "case": "id-dotted-namespace",
+    "raw": {
+      "$axf": "asset@1",
+      "type": "button",
+      "id": "axp-notes.editor.button.save",
+      "name": "Save",
+      "version": "1",
+      "data": {
+        "shape": "rounded",
+        "fill": "solid",
+        "weight": 600,
+        "uppercase": false,
+        "size": "md",
+        "elevation": false
+      }
+    },
+    "result": {
+      "ok": true,
+      "errors": []
+    },
+    "tier": "element"
+  },
+  {
+    "case": "id-two-segments",
+    "raw": {
+      "$axf": "asset@1",
+      "type": "button",
+      "id": "button.save",
+      "name": "Save",
+      "version": "1",
+      "data": {
+        "shape": "rounded",
+        "fill": "solid",
+        "weight": 600,
+        "uppercase": false,
+        "size": "md",
+        "elevation": false
+      }
+    },
+    "result": {
+      "ok": false,
+      "errors": [
+        "\"id\" must match ^[a-z0-9][a-z0-9-]{1,47}$"
+      ]
+    },
+    "tier": "element"
+  },
+  {
     "case": "tier-element",
     "raw": {
       "$axf": "asset@1",

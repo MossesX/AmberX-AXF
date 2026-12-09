@@ -8,7 +8,8 @@
  *   or as `{ pattern }`; a registry without one uses DEFAULT_ID_RULE. An id is VALID when it matches the envelope's
  *   `idPattern` (the bare ids every asset had before the rule) OR the id rule. A valid id that is not namespaced is a
  *   WARNING, not an error, until the switch flips (the build's "flip the switch" step turns it into an error for apps
- *   on the new framework version; `idWarnings` is the one place that changes).
+ *   on the new framework version; `idWarnings` is the one place that changes). The type segment of a namespaced id
+ *   must be the asset's own type: a mismatch is an error from day one, it is never right.
  *
  *   The tier. `element` assets are single controls (button, slider, toggle, input, icon, label); `parent` assets hold
  *   other assets in slots (toolbar, menus, dialog, container, window). A type's registry entry says which with
@@ -17,7 +18,7 @@
  *   later declares its own tier and nothing here lists it.
  *
  * Pure: no DOM, no runtime, no file access (the caller passes the registry). The reference engine for
- * core/validate.ts and cli/build-engine.mjs. The Kotlin validator accepts namespaced ids; its warnings and
+ * core/validate.ts and cli/build-engine.mjs. The Kotlin validator accepts namespaced ids and checks the type segment; its warnings and
  * `assetTier` twin are deferred (framework/spec/PORTING.md).
  * Golden outputs: framework/spec/fixtures/validation.json (cases `id-*` and `tier-*`).
  */
@@ -66,6 +67,28 @@ export function isBareId(spec, id) {
 export function idErrors(spec, id) {
   if (isBareId(spec, id) || isNamespacedId(spec, id)) return [];
   return [`"id" must match ${spec.envelope.idPattern}`];
+}
+
+/**
+ * The parts of a namespaced id, or null for anything else (a bare id has no parts). The name is the last segment, the
+ * type the one before it, and the namespace everything in front (so a namespace may itself be dotted).
+ */
+export function idParts(spec, id) {
+  if (!isNamespacedId(spec, id)) return null;
+  const segments = id.split('.');
+  return { ns: segments.slice(0, -2).join('.'), type: segments[segments.length - 2], name: segments[segments.length - 1] };
+}
+
+/** The name segment of an id: the last segment of a namespaced id, the id itself when it is bare. An asset's file is `<name>.json`. */
+export function idName(spec, id) {
+  return idParts(spec, id)?.name ?? (typeof id === 'string' ? id : '');
+}
+
+/** Errors for a namespaced id whose type segment is not the asset's type (axf.slider.save on a button). A bare id has none. */
+export function idTypeErrors(spec, type, id) {
+  const parts = idParts(spec, id);
+  if (!parts || typeof type !== 'string' || parts.type === type) return [];
+  return [`"id" names type "${parts.type}" but the asset is a "${type}" (<ns>.<type>.<name>)`];
 }
 
 /** Warnings for an asset id: valid, but not namespaced yet. An invalid id is an error and gets no warning. */

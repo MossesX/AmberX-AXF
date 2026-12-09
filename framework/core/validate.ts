@@ -21,7 +21,7 @@ import { dockLayoutErrors } from './engines/dock';
 import { xlayoutErrors } from './engines/xlayout';
 import { navStyleErrors } from './engines/navstyle-rules.mjs';
 import { builtForErrors } from './engines/settings-iface-rules.mjs';
-import { idErrors, idWarnings, tierOf, type AssetTier } from './engines/id-rules.mjs';
+import { idErrors, idTypeErrors, idWarnings, tierOf, type AssetTier } from './engines/id-rules.mjs';
 
 export interface ValidationResult {
   ok: boolean;
@@ -86,7 +86,7 @@ export function validateAsset(raw: unknown): ValidationResult {
   }
   // named-asset@1: a bare id or a namespaced one (<ns>.<type>.<name>); ONE rule shared with the build engine
   // (core/engines/id-rules.mjs). A bare id is a warning until the switch flips.
-  errors.push(...idErrors(spec, raw.id));
+  errors.push(...idErrors(spec, raw.id), ...idTypeErrors(spec, raw.type, raw.id));
   const warnings = idWarnings(spec, raw.id);
   const done = (): ValidationResult => ({ ok: errors.length === 0, errors, ...(warnings.length ? { warnings } : {}) });
   if (typeof raw.name !== 'string' || !raw.name.trim()) errors.push('"name" must be a non-empty string');
