@@ -6,7 +6,8 @@ merge tier and start landing them one at a time"). The fix-PR flow was added Nov
 were added Dec 2 2026 (build `lander-merge-the-original-right--6tgq`). Reference engine:
 `framework/core/landing-line.mjs` (pure: no IO, no git, no model). Registry: `framework/schemas/landing-line.json`.
 Fixtures: `framework/spec/fixtures/landing-line-migrate.json`, `fixtures/landing-line-fix-pr.json` and
-`fixtures/landing-line-merge-after-fix.json` (`spec/check-landing-line.mjs`). Runner on the VPS: `deploy/lander/run.mjs`
+`fixtures/landing-line-merge-after-fix.json` (`spec/check-landing-line.mjs`); the one-attempt fix rule (rule 15, Dec 7
+2026) has `fixtures/landing-line.json`. Runner on the VPS: `deploy/lander/run.mjs`
 (lander@1), which keeps the same rules on the builds store. Kotlin twin deferred (PORTING.md).
 
 ## The line
@@ -34,6 +35,10 @@ fix), runs CI once on that, and merges it by itself. Then the original build lan
 of the failing cycle. A fix PR that fails gets another fix session, same way, until it works; never a hand fix, never
 a skip."
 
+**Rule 15 (Dec 7 2026) replaces the last sentence of that rule:** a fix starts right away, lands before its build
+while the line holds, and gets ONE attempt. A fix that fails is not followed by another: the build is marked `failed`
+with the reason and Brett's phone is pinged once. See "One attempt (rule 15)" below.
+
 **The one exception (Dec 1 2026): branch-only files.** When every file the failing log names exists only on the
 build's branch and not on main, a fix PR off main cannot touch them. The fix then goes on the build's own branch (a fix
 session there, under the fix budget `maxFixes`), and the build records why: `fixOnBranch { at, reason, files, head }`.
@@ -45,8 +50,9 @@ ended and started again once, at once (a second death waits for the backoff); it
 with a live session never gets a second one (`defaultFixAlive`, tests `deploy/lander/test/fix-alive.test.mjs`).
 
 **An archived fix build is never started again (Dec 1 2026).** Archived means over (cancelled by hand, or its
-session ended with nothing to land). Its attempt closes on the original's link (`ci-red`), its worktree goes, and the
-next attempt goes out as a new build off main after the backoff. `fix-pr.mjs open` refuses an archived fix build.
+session ended with nothing to land). Its attempt closes on the original's link (`ci-red`) and its worktree goes. Under
+rule 15 that is a failed fix: no other build goes out for it, the original stops. `fix-pr.mjs open` refuses an archived
+fix build.
 
 **A PR fetch that fails is transient (Dec 1 2026).** When the PR head cannot be fetched right before the merge,
 nothing merges blind, no failure is recorded and no landing attempt is used: the build stays at `merging-main` and
@@ -74,9 +80,10 @@ The rules, in order:
    No other file builds a fix branch string; `check-landing-line.mjs` fails on one. End to end:
    `deploy/lander/test/fix-branch.test.mjs` (CI runs it with the lander's tests, `node --test 'deploy/lander/test/*.test.mjs'`).
 3. The fix build lands by itself, ahead of its original in the line: one CI run, merged with its head pinned.
-4. A fix whose CI run is red is closed and the next fix attempt (`n + 1`) is opened the same way, again off main.
-   The chain has no cap: it goes on until one is green. After 3 attempts a systems check banner item says so; the
-   chain still goes on. There is no skip and no hand fix: nothing but a landed fix moves the original on.
+4. A fix whose CI run is red is closed, and that is the end of it (rule 15, "One attempt" below; until Dec 7 2026
+   attempt `n + 1` was opened the same way, with no cap). The original is marked `failed` with the reason and Brett's
+   phone is pinged once. There is no skip and no hand fix: nothing but a landed fix, or Brett sending the build again
+   (`lander retry <build>`), moves the original on.
 5. Once a fix PR has merged green, the original PR is merged right away, on top of it, with **no second CI run**
    (Dec 2 2026, see "Merged right after its fix" below; it replaces the scoped re-run of the red checks). The green
    fix PR is the verdict; the landing carries the gate verdict `fixed-by-pr` (GATE.md). Only when something else
@@ -88,6 +95,33 @@ The rules, in order:
 7. Right after that merge a quick smoke test runs on main. Passed: the build is landed and goes on to install as
    usual. Failed: the merge is reverted on main, the build is `fix-merge-failed`, a Fable fix gets it and Brett gets
    a phone alert that says what broke and what was done.
+
+### One attempt (rule 15, Dec 7 2026)
+
+Decided in the Tighten Up Watchdog review. Held by the fix maker, `deploy/lander/fix-pr.mjs` (`FIX_RULE`), and said to
+the fix session in `deploy/lander/fix-brief.md`. Fixture: `fixtures/landing-line.json` (`landing-line-fix-rule@1`),
+replayed by `check-landing-line.mjs`.
+
+| Part | What holds it |
+| --- | --- |
+| A fix starts right away | `open` answers `startNow: true`: the fix build is filed, its branch is cut and its session starts in the same pass, with no backoff before it (a red CI is the one failure whose retry is due at once). |
+| It lands before its build while the line holds | The original keeps its place and its fix goes in right ahead of it: `holdsLine(builds)` lists the originals the line holds for (newest link `fix-pending` or `fix-open`), `landsBefore(fixBuild)` names the build a fix lands before. |
+| ONE attempt | `FIX_ATTEMPTS` is 1. `spentFix(build, { builds, head })` is the failed fix (newest link `ci-red`) once it is used; `open` then opens nothing and answers `{ ok: false, spent: true }`. No attempt `n + 1` is ever chained. |
+| A failed fix stops | `stopFailedFix` (`failFix` awaits the alert) writes one change, `stopChange`: the build is `failed`, `failure.retry: hold`, `failure.needsBrett`, `failure.stopped` = the reason in one line (which fix, its PR, why it failed), `failure.fixFailed { at, attempt, build, pr, why, alert: { at } }`. `open` does it by itself when it meets a used attempt, so a caller that only asks for a fix still stops the build. |
+| One ping | `fixFailedAlert`: one alert through the console's alert hub (`POST /api/alerts`, the sender of `fix-merge-alert.mjs`), notify type `lander.fix-failed`, source `pipeline`, key `lander:fix-failed:<build>:<attempt>`, with what broke and what was done. The once-marker (`fixFailed.alert`) is written with the stop, before anything is sent; a second call changes nothing and sends nothing. `AXF_LANDER_NOTIFY=off` sends nothing. |
+
+What counts as a failed fix: its one CI run was red, it could not land, or it ended (was archived) with nothing to
+land. A session that died is not a failed fix: the same attempt is started again.
+
+The way on is Brett's: `lander retry <build>` releases the stop like any other. One attempt is per red head: a build
+that was sent again and goes red on a new head gets its one fix for that head (`spentFix` compares the head the failed
+fix was for); a head that is not known counts as the same one.
+
+Not yet on rule 15: the reference engine `framework/core/landing-line.mjs` still answers a red fix entry with link
+`n + 1` and a new request on the original (the transitions below, and `landing-line-fix-pr.json`, describe that), and
+`run.mjs` still frees the slot while a fix is on its way. A host on rule 15 files no second request: the fix maker
+refuses it and stops the build. The engine and the runner follow in their own steps of build
+`watchdog-rule-support-builds`; `lander.fix-failed` also has to be declared in the build orchestrator's `notify.json`.
 
 A code conflict while merging main is not this flow: it has no red check to fix off main. It stays `fix-filed` and is
 resolved on the branch.
@@ -219,7 +253,7 @@ Builds store (builds@1), written by the lander:
 | --- | --- |
 | `fix-pending` | original: `failed` in `running-ci`, `failure.kind: ci-red`, `failure.retry: fix-pr`, newest `fixPrs[]` link `fix-pending`; the fix build is `building`, a hand build whose session is named after it (`axf-<fix build id>--<agent>`: the VPS watchdog reads the builds store, so the session belongs to the fix build's open record and needs no entry anywhere) |
 | `fix-open` | the fix build is at `build-complete` or in a landing phase; the merge line puts it right ahead of its original |
-| `ci-red` (a fix) | the fix build is closed (`failed`, stopped, `failure.stopped: fix attempt n was red`), its PR closed; attempt `n + 1` is opened |
+| `ci-red` (a fix) | the fix build is closed (`failed`, stopped, `failure.stopped: fix attempt n was red`), its PR closed; no other attempt is opened (rule 15): the original is `failed`, `failure.retry: hold`, `failure.stopped` and `failure.fixFailed` carry the reason, one phone alert |
 | `fix-landed` | the fix build is `landed`; the original's link says `fix-landed` |
 | `landing-on-fix` | original: its PR is merged right after the fix build lands, with no CI dispatch; a clash check (main merged in, `main-repull.mjs apply`) only when main is no longer the fix's merge commit |
 | `merged-after-fix`, `smoke-running`, `smoke-passed` | original: merged on main with the verdict `fixed-by-pr`, the smoke test running or passed; then `landed` and install as usual |

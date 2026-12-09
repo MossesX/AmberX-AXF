@@ -26,6 +26,11 @@
  *                                  pid (a claude process in its worktree / with its AXF_BUILD_ID), tmux (axf-<build>*), the
  *                                  heartbeat (newest of its log, its meter, its build lock), the exit recorded since --since
  *   … reap [--json]                free orphan slots: entries whose process is gone (no pid, no tmux, or a pane with no claude)
+ *   … clear-stale --by watchdog [--dry-run] [--json]   clear every stale slot holder (ghost processes, dead or finished
+ *                                  sessions, dead waiters, dead heavy-lock holders). One doer: the expected-state watchdog
+ *                                  (deploy/expected-state/watchdog.mjs, every pass). Any other caller is refused (exit 3)
+ *   … live [--json]                the live running count: what really runs on the host (the hard limit's count), the
+ *                                  booked slots when that count is not known. Prints the number
  *   … cancel <id> · up <id>        queue actions (the console's Builds page)
  *   … data status|cutover|local [--apply] [--json]   the state on axf-data's agent_slots table (data-store@1 key mode)
  *   … reprioritise <build> <level> a build's priority changed: its waiting entries follow it (Move up still wins)
@@ -633,6 +638,83 @@ export function reap(facts = {}) {
   return { reaped };
 }
 
+/**
+ * The one doer that clears stale slot holders (Brett, Dec 7 2026, the Tighten Up Watchdog review: one doer, the
+ * watchdog; the dispatcher only reads the live count). `clear-stale` is refused for every other caller.
+ */
+export const STALE_DOER = 'watchdog';
+export class SlotsRefused extends Error { constructor(message) { super(message); this.code = 'refused'; } }
+
+/**
+ * Clear every stale slot holder this host started, past the start grace:
+ *   - a running or starting entry whose process is gone (pid dead and no tmux session): a ghost;
+ *   - a running entry whose tmux session has no claude left in it (crashed, never finished): the slot is freed, the
+ *     session stays for its log;
+ *   - a finished entry whose session is closed, or still open past `closeFinishedAfterSec` (that session is closed);
+ *   - a waiting entry whose waiter is gone, and a heavy-lock holder whose process is gone.
+ * Refused unless `by` is the watchdog. `dryRun` lists what it would clear and changes nothing.
+ * → { $axf, by, at, dryRun, cleared: [{ id, kind: 'slot' | 'queue' | 'heavy', build, session, state, why }], closed: [session], live }
+ */
+export function clearStale({ by = '', dryRun = false, facts = {} } = {}) {
+  if (String(by ?? '').trim().toLowerCase() !== STALE_DOER) throw new SlotsRefused(`clear-stale is refused for ${String(by ?? '').trim() ? `"${clip(by, 40)}"` : 'a caller that does not say who it is'}: one doer clears stale slot holders, the watchdog (--by ${STALE_DOER})`);
+  const settings = loadSettings();
+  const now = facts.now ?? Date.now();
+  const iso = new Date(now).toISOString();
+  const tm = facts.tmux !== undefined ? facts.tmux : tmuxSessions();
+  const hasClaude = facts.hasClaude ?? paneHasClaude;
+  const isAlive = facts.pidAlive ?? pidAlive;
+  const kill = facts.kill ?? tmuxKill;
+  const host = HOST();
+  const mine = (e) => (e.host ?? host) === host;
+  const past = (e) => now - Date.parse(e.startedAt || e.enqueuedAt || 0) >= GRACE_MS;
+  const cleared = []; const closed = [];
+  const work = (st) => {
+    st.running = st.running.filter((r) => {
+      if (!mine(r) || !past(r)) return true;
+      const inTmux = !!(r.session && tm && tm.has(r.session));
+      let why = '';
+      if (!inTmux && !isAlive(r.pid)) why = r.state === 'finished' ? 'finished and its session is closed' : 'process gone';
+      else if (inTmux && r.state === 'finished' && now - Date.parse(r.finishedAt || 0) >= settings.closeFinishedAfterSec * 1000) { why = 'finished: its session only waited to close'; closed.push(r.session); }
+      else if (inTmux && r.state === 'running' && !hasClaude(tm.get(r.session).pid)) why = 'no claude left in its session';
+      if (!why) return true;
+      cleared.push({ id: r.id, kind: 'slot', build: r.build ?? '', session: r.session ?? '', state: r.state, why });
+      st.done = [...st.done, { ...r, state: r.state === 'finished' ? 'closed' : 'cleared', why, clearedBy: STALE_DOER, closedAt: iso }].slice(-KEEP_DONE);
+      return false;
+    });
+    st.queue = st.queue.filter((q) => {
+      if (q.state === 'waiting' && (!mine(q) || !past(q) || isAlive(q.pid))) return true;
+      cleared.push({ id: q.id, kind: 'queue', build: q.build ?? '', session: '', state: q.state, why: q.state === 'waiting' ? 'its waiter is gone' : `left in the queue as ${q.state}` });
+      return false;
+    });
+    st.heavy = st.heavy.filter((h) => {
+      if (!mine(h) || !past(h) || isAlive(h.pid)) return true;
+      cleared.push({ id: h.id, kind: 'heavy', build: '', session: '', state: 'heavy', why: `its process is gone (${clip(h.label, 60)})` });
+      return false;
+    });
+  };
+  if (dryRun) work(loadState()); else { withState(work); for (const name of closed) kill(name); }
+  let count = null; try { count = live(facts).live; } catch { /* the count is extra: the clearing stands */ }
+  return { $axf: 'agent-slots-clear-stale@1', by: STALE_DOER, at: iso, dryRun: !!dryRun, cleared, closed, live: count };
+}
+
+/**
+ * The live running count: what really runs on the host (build-limit@1's count, the same one the hard limit refuses
+ * on), or the booked slots when that count is not known here (no limit engine, AXF_BUILD_LIMIT=off).
+ * → { $axf, live, source: 'host' | 'snapshot' | 'slots', booked, max, free, emergency, at }
+ */
+export function live(facts = {}) {
+  const settings = loadSettings();
+  const st = loadState();
+  const booked = holding(st, settings).length;
+  let h = null;
+  if (facts.hard !== false && process.env.AXF_BUILD_LIMIT !== 'off') { try { h = facts.hard ?? hardUsage(); } catch { h = null; } }
+  const known = !!h && h.live != null && Number.isFinite(Number(h.live));
+  const count = known ? Number(h.live) : booked;
+  const max = known && Number.isFinite(Number(h.max)) ? Number(h.max) : settings.maxAgents;
+  return { $axf: 'agent-slots-live@1', live: count, source: known ? (h.source || 'host') : 'slots', booked, max, free: Math.max(0, max - count),
+    emergency: known && h.emergency ? h.emergency : { live: holding(st, settings, 'emergency').length, max: poolCap(settings, 'emergency') }, at: new Date(facts.now ?? Date.now()).toISOString() };
+}
+
 export const cancel = (id, by = '') => withState((st) => {
   const q = st.queue.find((x) => x.id === id && x.state === 'waiting');
   if (!q) throw new Error(`${id} isn't waiting in the queue`);
@@ -809,6 +891,16 @@ async function cli(argv) {
       return json(a);
     }
     case 'reap': return json(reap());
+    case 'clear-stale': {
+      let r;
+      try { r = clearStale({ by: typeof f.by === 'string' ? f.by : '', dryRun: !!f['dry-run'] }); }
+      catch (e) { if (!(e instanceof SlotsRefused)) throw e; console.error(`agent-slots: ${e.message}`); process.exitCode = 3; return; }
+      if (f.json) return json(r);
+      console.log(`${r.dryRun ? 'would clear' : 'cleared'} ${r.cleared.length} stale slot holder${r.cleared.length === 1 ? '' : 's'}${r.closed.length ? ` · ${r.dryRun ? 'would close' : 'closed'} ${r.closed.join(', ')}` : ''}${r.live != null ? ` · ${r.live} running live` : ''}`);
+      for (const c of r.cleared) console.log(`  ${c.kind} ${c.id}${c.session ? ` (${c.session})` : ''}${c.build ? ` of ${c.build}` : ''}: ${c.why}`);
+      return;
+    }
+    case 'live': { const l = live(); return f.json ? json(l) : console.log(String(l.live)); }
     case 'cancel': cancel(f._[0], f.by); return console.log(`cancelled ${f._[0]}`);
     case 'up': return console.log(up(f._[0]) ? `moved ${f._[0]} up` : `${f._[0]} is already first`);
     case 'reprioritise': return console.log(`${reprioritise(f._[0], f._[1])} waiting entr(ies) of ${f._[0]} now ${f._[1]}`);
@@ -836,7 +928,7 @@ async function cli(argv) {
       process.exitCode = code; return;
     }
     case 'sweep': return json(sweep());
-    default: throw new Error(`unknown command ${cmd} (status, enqueue, wait, claim, bind, finish, release, run-end, alive, reap, cancel, up, reprioritise, settings, set, get, heavy, sweep)`);
+    default: throw new Error(`unknown command ${cmd} (status, enqueue, wait, claim, bind, finish, release, run-end, alive, reap, clear-stale, live, cancel, up, reprioritise, settings, set, get, heavy, sweep)`);
   }
 }
 

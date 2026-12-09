@@ -29,6 +29,19 @@ Needs tools: none
      settings headless.briefBudgetChars (default 24000 characters, brief and rules together). -->
 <!-- Build rules tab: Builds → VPS Configuration → Build rules. --> <!-- axf-plugin:gate -->
 
+<!-- One headless rule, one brief (headless-brief@1, Dec 8 2026): a build session's whole brief is written by
+     `node deploy/headless-brief.mjs <build> [--step sN] [--out <file>] [--json]`, from the stores, in this order:
+       1. the build's own info (id, title, step, model, branch, worktree, PR)
+       2. `## Brett said (verbatim)` and every `## Addendum N`, from the build's origin
+       3. `## Your step` (that step only: text, files, checks) and `## The build` (the build's detail)
+       4. `## Claude settings in force` (Claude settings → Headless sessions: brief only, tools, MCP, hooks, budget)
+       5. `## Rules for this job`, once: the build rules for the step, then the shared and project rules; a rule
+          both carry is written once
+       6. `## GitHub key`: where the key is, by the NAME of its environment variable (GH_TOKEN, GITHUB_TOKEN,
+          GITHUB_TOKEN_PAT) or the broker command `node framework/cli/github-token.mjs token`. Never the value: a
+          token value found anywhere in the text is replaced with `[redacted]`.
+     Sections 4 to 6 are generated: don't hand-write them in a brief. Test: `node deploy/test-headless-brief.mjs`. -->
+
 ## Addendum 1 (Brett, Nov 4 2026 (voice))
 > A later change he asked for, verbatim. Each one is its own block, numbered, oldest first. Also:
 > node framework/cli/build-origin.mjs addendum <build-id> --said "…" --source voice

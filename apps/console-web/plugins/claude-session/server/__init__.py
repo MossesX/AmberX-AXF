@@ -1,4 +1,4 @@
-"""Server part of the Claude plugin (agent-pick@1). Mounted at /api/plugins/claude-session/.
+"""Server part of the Claude plugin (agent-pick@1, session-start@1). Mounted at /api/plugins/claude-session/.
 
 Every Claude session (voice / chat Amber, Claude Code, headless) works AS a crew agent Brett assigns (Brett, Nov 3
 2026). A session calls `claude_session_start` first; with "Ask me every session" on, the console pops the agent
@@ -11,9 +11,15 @@ these routes into REST, MCP (`claude_session_<command>`) and CLI (`axf claude-se
 his own signed-in click in the console (an admin wall session with no X-Axhub-Session naming a session or agent), or
 the axHub approval that carries the ask's ticket. Tickets are never shown to a session (only `asks` shows them, and
 only to Brett's click). Nothing here calls a model.
+
+One enforced session start (session-start@1, framework/spec/SESSION-START.md): `claude_session_start` answers one
+bundle (agent, Claude settings, the builds the session already started, the rules to load, session recording, its
+in-progress banner entry) with a check-in token, and the session is recorded as `checkedIn`. `check-in` tells anything
+that guards a session's writes whether it checked in; capability `axf.claude-sessions@1` does the same for plugins.
 """
 from __future__ import annotations
 
+import asyncio
 import fcntl
 import json
 import os
@@ -31,13 +37,15 @@ from fastapi import APIRouter, HTTPException, Request
 import console_context as cx
 import plugin_services
 
-from . import hub, recording
+from . import bundle, hub, recording
 
 router = APIRouter()
 FOLDER = Path(__file__).resolve().parents[1].name
 TAG = "agent-pick@1"
 CREW = "axf.crew@1"
 SLOTS = "axf.agent-slots@1"
+SELF = "axf.claude-sessions@1"
+BANNER = "axf.activity@1"
 CLIENTS = ("voice", "chat", "code", "headless")
 ID = re.compile(r"^[A-Za-z0-9._-]{1,80}$")
 SHA = re.compile(r"^[0-9a-f]{7,40}$")
@@ -170,7 +178,8 @@ def _public(s: dict[str, Any], d: dict[str, Any], roster: list[dict[str, Any]]) 
     """A session as the session itself may see it (never the ticket)."""
     return {"session": s["id"], "client": s["client"], "summary": s.get("summary", ""), "status": s["status"], "source": s.get("source", ""),
             "startedAt": s["startedAt"], "answeredAt": s.get("answeredAt", ""), "answeredBy": s.get("answeredBy", ""),
-            "asking": s["status"] == "asking", "agent": agent_card(s["agent"], d, roster), **({"recording": s["recording"]} if s.get("recording") else {})}
+            "asking": s["status"] == "asking", "agent": agent_card(s["agent"], d, roster), **({"recording": s["recording"]} if s.get("recording") else {}),
+            "checkedIn": bool(s.get("checkedIn")), "checkedInAt": (s.get("checkedIn") or {}).get("at", "")}
 
 
 def _session(d: dict[str, Any], sid: str) -> dict[str, Any]:
@@ -350,49 +359,101 @@ def ask_recorder(s: dict[str, Any]) -> None:
     recording.in_background(go)
 
 
+def hub_connected() -> bool:
+    return bool(os.environ.get("AXHUB_TOKEN")) or hub.transport is not hub._http
+
+
+def check_in(s: dict[str, Any]) -> None:
+    """Record the session as checked in (under the store lock). Its token is made once and kept for the session's life."""
+    if not s.get("checkIn"):
+        s["checkIn"] = bundle.new_token()
+    c = s.get("checkedIn") if isinstance(s.get("checkedIn"), dict) else {}
+    s["checkedIn"] = {"at": c.get("at") or now_iso(), "lastAt": now_iso(), "count": int(c.get("count") or 0) + 1}
+
+
+def start_bundle(s: dict[str, Any], public: dict[str, Any], named: list[str], known: bool) -> dict[str, Any]:
+    """session-start@1: the whole answer of a start. `s` is a copy of the stored session, `public` what the session may
+    see of itself; `known` = the session gave its own id (only then can a build already name it)."""
+    marker = bundle.write_marker(data_dir(), s)
+    return {
+        "$axf": bundle.TAG, **public,
+        "settings": bundle.settings(),
+        "builds": bundle.builds(Path(cx.ROOT), s["id"] if known else "", named),
+        "rules": bundle.rules(Path(cx.ROOT), s["client"]),
+        "recording": bundle.recording_now(s, hub_connected()),
+        "banner": bundle.banner_of(s, public["agent"]["name"], plugin_services.get(BANNER) is not None),
+        "checkIn": bundle.checkin_of(s, marker),
+    }
+
+
 @router.post("/session-start")
 async def session_start(request: Request) -> dict[str, Any]:
-    """Every Claude session calls this first: {client: voice|chat|code|headless, summary, agent? (a headless brief's named agent), session? (its own id)}.
-    Answers the agent to work as now (the default until Brett picks), its persona / voice notes, avatar and how to introduce itself.
+    """Every Claude session calls this first: {client: voice|chat|code|headless, summary, agent? (a headless brief's named agent), session? (its own id), build? (a headless brief's build id)}.
+    Answers one bundle (session-start@1): the agent to work as now (the default until Brett picks) with its persona / voice notes, avatar and intro; settings (the Claude settings in force);
+    builds (the ones this session already started); rules (the files to load, with hashes); recording (started, or why not); banner (its in-progress entry); checkIn (the check-in token: keep it in AXF_SESSION_CHECKIN).
     With Ask me every session on, Brett gets the picker as a console pop-up (and an axHub approval as the fallback); poll claude_session_agent for his answer."""
     body = await _body(request)
     client = str(body.get("client") or "")
     if client not in CLIENTS:
         raise HTTPException(400, f"client is one of {', '.join(CLIENTS)}")
+    known = bool(body.get("session"))
     sid = str(body.get("session") or "") or f"cs-{int(time.time() * 1000):x}{secrets.token_hex(3)}"
     if not ID.match(sid):
         raise HTTPException(400, "session is letters, digits, dots, dashes and underscores (at most 80)")
+    named = [str(b) for b in (body.get("builds") if isinstance(body.get("builds"), list) else [body.get("build")]) if isinstance(b, str) and b][:5]
     roster = crew()
+    fresh = False
     with store() as d:
-        old = next((x for x in d["sessions"] if x["id"] == sid), None)
-        if old:  # a session that calls again (a resume) keeps what it has
-            old["lastSeen"] = now_iso()
-            return _public(old, d, roster)
-        brief = find_agent(str(body.get("agent") or ""), roster) if body.get("agent") else None
-        if body.get("agent") and roster and not brief:
-            raise HTTPException(400, f"no agent {body.get('agent')!r} on the crew")
-        agent, source = (brief["id"], "brief") if brief else default_agent(d, roster)
-        ask = should_ask(d["settings"], client) and not (client == "headless" and brief and not d["settings"]["askHeadless"])
-        s = {"id": sid, "client": client, "summary": str(body.get("summary") or "")[:300], "agent": agent, "source": source,
-             "status": "asking" if ask and roster else "set", "startedAt": now_iso(), "lastSeen": now_iso(), "ticket": secrets.token_urlsafe(18)}
-        d["sessions"].append(s)
-        name = agent_card(agent, d, roster)["name"]
-        if s["status"] == "asking":
-            raise_ask(s, name)
-        answer_now = _public(s, d, roster)
-    ask_recorder(s)
-    return answer_now
+        s = next((x for x in d["sessions"] if x["id"] == sid), None)
+        if s:  # a session that calls again (a resume) keeps what it has, its check-in token included
+            s["lastSeen"] = now_iso()
+        else:
+            brief = find_agent(str(body.get("agent") or ""), roster) if body.get("agent") else None
+            if body.get("agent") and roster and not brief:
+                raise HTTPException(400, f"no agent {body.get('agent')!r} on the crew")
+            agent, source = (brief["id"], "brief") if brief else default_agent(d, roster)
+            ask = should_ask(d["settings"], client) and not (client == "headless" and brief and not d["settings"]["askHeadless"])
+            s = {"id": sid, "client": client, "summary": str(body.get("summary") or "")[:300], "agent": agent, "source": source,
+                 "status": "asking" if ask and roster else "set", "startedAt": now_iso(), "lastSeen": now_iso(), "ticket": secrets.token_urlsafe(18)}
+            d["sessions"].append(s)
+            fresh = True
+        check_in(s)
+        if fresh and s["status"] == "asking":
+            raise_ask(s, agent_card(s["agent"], d, roster)["name"])
+        public, snap = _public(s, d, roster), dict(s)
+    if fresh:
+        ask_recorder(snap)
+    return await asyncio.to_thread(start_bundle, snap, public, named, known)
+
+
+@router.get("/check-in")
+def check_in_get(session: str = "", token: str = "") -> dict[str, Any]:
+    """Did this Claude session check in (call claude_session_start)? input {session, token?}. Answers checkedIn, when, and
+    with a token whether it is the session's own check-in token (valid). An unknown session is simply not checked in."""
+    if not ID.match(session):
+        raise HTTPException(400, "a session id is needed")
+    s = next((x for x in read()["sessions"] if x["id"] == session), None)
+    c = (s or {}).get("checkedIn") or {}
+    out = {"$axf": bundle.CHECKIN_TAG, "session": session, "checkedIn": bool(c), "at": c.get("at", ""), "lastAt": c.get("lastAt", ""),
+           "count": c.get("count", 0), "ended": bool(s) and s.get("status") == "ended"}
+    if token:
+        out["valid"] = bool(s) and bundle.token_ok(s, token)
+    return out
 
 
 @router.get("/agent")
 def agent_get(session: str = "", agent: str = "") -> dict[str, Any]:
     """Who this Claude session is: its agent (id, name, avatar, persona / voice notes, intro), whether Brett's pick is still pending. No session = the default agent."""
     roster = crew()
-    d = read()
     if session:
         if not ID.match(session):
             raise HTTPException(400, "bad session id")
-        return _public(_session(d, session), d, roster)
+        with store() as d:
+            s = _session(d, session)
+            if s["status"] != "ended":
+                s["lastSeen"] = now_iso()  # a session that still asks who it is is still working (its banner entry stays live)
+            return _public(s, d, roster)
+    d = read()
     aid = (find_agent(agent, roster) or {}).get("id") or agent or default_agent(d, roster)[0]
     return {"session": "", "status": "default", "asking": False, "agent": agent_card(aid, d, roster)}
 
@@ -454,6 +515,8 @@ async def book(request: Request) -> dict[str, Any]:
             s["lastSeen"] = now_iso()
             if body.get("final") is True:
                 s["status"] = "ended" if s["status"] != "asking" else s["status"]
+                s["endedAt"] = now_iso()
+                bundle.drop_marker(data_dir(), sid)
                 ending, everyone = dict(s), [dict(x) for x in d["sessions"]]
                 recording.in_background(lambda: recording.stop(ending, everyone))
     commits = [c for c in (body.get("commits") or []) if isinstance(c, str) and SHA.match(c)][:40]
@@ -470,4 +533,29 @@ async def book(request: Request) -> dict[str, Any]:
     except ValueError as e:
         raise HTTPException(400, str(e)[:300]) from None
     _crew_cache["value"] = None
-    return {"booked": run.get("jobId"), "agent": agent, "status": run.get("status"), "usd": run.get("reportedCost")}
+    return {"booked": run.get("jobId"), "agent": agent, "status": run.get("status"), "usd": run.get("reportedCost"), "checkedIn": bool((s or {}).get("checkedIn"))}
+
+
+# ---------------------------------------------------------------- capability axf.claude-sessions@1
+
+class ClaudeSessions:
+    """axf.claude-sessions@1 for other plugins: checked_in(session, token='') → the same answer as GET check-in;
+    activity() → every live session as an in-progress entry (the open shape any banner feed reads, so each session
+    shows as in progress from its start until it ends, with no plugin named)."""
+    version = 1
+
+    def checked_in(self, session: str, token: str = "") -> dict[str, Any]:
+        return check_in_get(session, token)
+
+    def activity(self) -> list[dict[str, Any]]:
+        d = read()
+        names = {a.get("id"): a.get("name") or a.get("id") for a in crew()}
+        out = []
+        for s in reversed(d["sessions"]):
+            it = bundle.banner_item(s, str(names.get(s["agent"]) or s["agent"]), _age_s(s.get("lastSeen") or s["startedAt"]), ACTIVE_S)
+            if it:
+                out.append(it)
+        return out[:50]
+
+
+plugin_services.provide(SELF, ClaudeSessions(), FOLDER)

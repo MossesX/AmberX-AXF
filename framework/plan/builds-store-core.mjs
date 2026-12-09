@@ -21,7 +21,10 @@
  *     branch, pr, createdAt, updatedAt, builtAt, notes, approvals, steps) plus
  *     profiles: [profileId…]      the profiles it belongs to (a field, never a copy; one record shown in each)
  *     order: { <profile>: n }     its place in that profile's list (the build queue = this order for plan epics)
- *     kind: 'build' | 'epic'      epic = a plan epic from the build queue
+ *     kind                         'build' | 'epic' | 'fix' | 'emergency' | 'agent-job' (BUILD_KINDS). epic = a plan epic from
+ *                                  the build queue; fix = a build that fixes another (it carries fixFor); emergency = sent
+ *                                  to emergency by Brett; agent-job = a hired agent's job (it carries jobType). A record
+ *                                  without a kind reads as fix / emergency when it carries that record, else as build.
  *     planRef                      build-id@1: a READ ALIAS on records made before Nov 30 2026 (the Plan Studio item or
  *                                  plan feature the build was sent from). A plan and its build share one id now, so
  *                                  no new record gets one and an existing one never changes (enforceBuildId);
@@ -53,9 +56,32 @@
  *                                  Optional: absent until the first recovery, so older records load unchanged (no
  *                                  migration). Each such write is journalled with the action `watchdog-recover`.
  *
+ *     Rule 25 fields (Dec 7 2026, Tighten Up Watchdog review; all optional and absent until written, so every older
+ *     record loads unchanged; migrateBuildFields stamps meta.versions.buildFields and sets the kind of older fix and
+ *     emergency builds):
+ *     jobType                      the job type of an agent-job (job-type@1 id)
+ *     queuedBy, queuedSaid,        who moved the build to the Queue, their verbatim words and when (nothing is queued
+ *       queuedAt                   but by Brett)
+ *     landed.installedAt,          beside the merge evidence: when the install check ran after the merge and whether what
+ *       landed.installOk           the build needs is installed (a boolean; absent = not checked yet). Completely landed
+ *                                  = mergedAt and installOk (isCompletelyLanded).
+ *     rebuild                      { of, shots }: the build this one rebuilds and the before / after shots sent to UI Review
+ *     startedAt, finishedAt        when work on the build started and ended, so the real time taken shows
+ *     changedBy                    who made the last change (Brett, the lander, the watchdog, a session). Added and last
+ *                                  changed are createdAt and updatedAt; fix of is fixFor; the PRs are pr and fixPrs.
+ *     waitingOn                    what the build is waiting for (a question for Brett …)
+ *     cost                         { predictedUsd, actualUsd }: the steps' predicted cost and the final cost (the steps'
+ *                                  actual cost added up when the build lands: stepCostTotals)
+ *
  *   StepRecord = orchestrator@1 step fields (id, text, model, why, phase, group, estimate, files, checks, session,
  *     agent, skip, done, doneAt, note) plus uid (never changes, also across a harvest), title (rename; shown instead
  *     of the text when set), rev, createdAt, updatedAt, origin ({ build, step } it was harvested or divided from).
+ *
+ *     Rule 25 fields on a step, all optional: startedAt, finishedAt, changedBy (as on the build), lastSeenAt (bumped
+ *     every minute by the running session: the watchdog's liveness signal, since updatedAt sits still inside a step),
+ *     tries (how many times it was launched), lastFailure (why the last try failed), cost { predictedUsd (the splitter),
+ *     actualUsd (the launcher, when the session ends; retries add on) }. The account and the model that ran it are the
+ *     pipeline-2@1 `account` and the step's `model`.
  *
  * Ids never change: renaming changes title only, so links, PRs and history keep pointing at the same record.
  */
@@ -117,6 +143,67 @@ export const FINISHED = ['built', 'landing', 'landed'];
  */
 export const RETIRED_STATUS = Object.freeze({ complete: 'landed' });
 export const liveStatus = (st) => RETIRED_STATUS[st] ?? st;
+/**
+ * Rule 25 fields (Dec 7 2026, Tighten Up Watchdog review). The kinds of a build record: `epic` is a plan epic from the
+ * build queue, `fix` fixes another build (fixFor), `emergency` was sent to emergency by Brett, `agent-job` is a hired
+ * agent's job (jobType). Everything else is a `build`.
+ */
+export const BUILD_KINDS = Object.freeze(['build', 'epic', 'fix', 'emergency', 'agent-job']);
+/** The kind a record without a (known) kind reads as: what it carries says it, else build. */
+export const defaultKind = (o) => (normFixFor(o?.fixFor) ? 'fix' : P2.isP2(o) && P2.normEmergency(o?.emergency) ? 'emergency' : 'build');
+const isoStr = (v) => (typeof v === 'string' && ISO.test(v.trim()) && Number.isFinite(Date.parse(v.trim())) ? v.trim() : ''); // a full ISO timestamp, else ''
+const usd = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v * 1e6) / 1e6 : null);
+/** { predictedUsd, actualUsd } with only the amounts that are set (a number ≥ 0), or null. */
+export function normCost(c) {
+  if (!c || typeof c !== 'object' || Array.isArray(c)) return null;
+  const out = {};
+  for (const k of ['predictedUsd', 'actualUsd']) { const n = usd(c[k]); if (n !== null) out[k] = n; }
+  return Object.keys(out).length ? out : null;
+}
+export const REBUILD_SHOTS_MAX = 200;
+/** { of, shots }: the build this one rebuilds and its before / after shots (paths or UI Review ids), or null. */
+export function normRebuild(r) {
+  if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
+  const of = str(r.of, 80).trim();
+  const shots = [...new Set((Array.isArray(r.shots) ? r.shots : []).map((x) => (typeof x === 'string' ? x.slice(0, 300).trim() : '')).filter(Boolean))].slice(0, REBUILD_SHOTS_MAX);
+  return of || shots.length ? { of, shots } : null;
+}
+const NO_MERGE = Object.freeze({ pr: 0, sha: '', mergedAt: '', ci: 'none', ciAt: '', ciRun: '', verifiedAt: '', verifyHow: '', verifyLog: '' });
+/**
+ * `landed`: the merge evidence (build-pipeline.mjs normLanded) plus the install check's result: installedAt (when the
+ * check ran after the merge) and installOk (a boolean, absent until it ran). An install result recorded before the
+ * merge evidence is kept on its own. null when the record says nothing.
+ */
+export function normLandedRecord(l) {
+  const base = normLanded(l);
+  const x = l && typeof l === 'object' && !Array.isArray(l) ? l : null;
+  const installedAt = isoStr(x?.installedAt);
+  const checked = typeof x?.installOk === 'boolean';
+  if (!installedAt && !checked) return base;
+  return { ...(base ?? NO_MERGE), ...(installedAt ? { installedAt } : {}), ...(checked ? { installOk: x.installOk } : {}) };
+}
+/** Completely landed (rules 25 and 70): merged, and the install check passed. Merged alone is landed, not done. */
+export const isCompletelyLanded = (b) => { const l = normLandedRecord(b?.landed); return !!l && !!(l.mergedAt || str(b?.mergedAt)) && l.installOk === true; };
+/** The rule 25 fields a build and a step share: only the ones that are set. */
+function normTracking(o) {
+  const cost = normCost(o.cost);
+  return {
+    ...(isoStr(o.startedAt) ? { startedAt: isoStr(o.startedAt) } : {}),
+    ...(isoStr(o.finishedAt) ? { finishedAt: isoStr(o.finishedAt) } : {}),
+    ...(str(o.changedBy).trim() ? { changedBy: str(o.changedBy, 80).trim() } : {}),
+    ...(cost ? { cost } : {}),
+  };
+}
+/** The steps' costs added up: { predictedUsd, actualUsd, steps, costed } (costed = steps with an actual cost). */
+export function stepCostTotals(b) {
+  const out = { predictedUsd: 0, actualUsd: 0, steps: 0, costed: 0 };
+  for (const s of Array.isArray(b?.steps) ? b.steps : []) {
+    const c = normCost(s?.cost); out.steps += 1; if (!c) continue;
+    out.predictedUsd += c.predictedUsd ?? 0; if (c.actualUsd !== undefined) { out.actualUsd += c.actualUsd; out.costed += 1; }
+  }
+  out.predictedUsd = usd(out.predictedUsd); out.actualUsd = usd(out.actualUsd);
+  return out;
+}
 export const DEFAULT_RULES = { sameSession: true, subAgents: false, approveModelSwitch: true, maxStepMinutes: P2.STEP_MAX_MINUTES }; // the one step cap (pipeline-2@1 STEP_MAX_MINUTES)
 /**
  * One work profile (Brett, Nov 7 2026: merge every build profile into one). The profiles below were folded into
@@ -202,6 +289,11 @@ export function normStep(s, i = 0, ctx = {}) {
     createdAt: str(o.createdAt, 40) || at,
     updatedAt: str(o.updatedAt, 40) || at,
     ...(o.origin && typeof o.origin === 'object' ? { origin: { build: str(o.origin.build, 80), step: str(o.origin.step, 60), how: str(o.origin.how, 20) } } : {}),
+    // rule 25 fields: started / finished, who changed it last, cost, the session's heartbeat, the tries and the last failure
+    ...normTracking(o),
+    ...(isoStr(o.lastSeenAt) ? { lastSeenAt: isoStr(o.lastSeenAt) } : {}),
+    ...(Number.isInteger(o.tries) && o.tries > 0 ? { tries: o.tries } : {}),
+    ...(str(o.lastFailure).trim() ? { lastFailure: str(o.lastFailure, 600).trim() } : {}),
     ...P2.normFields(o, 'step'), // pipeline-2@1: status, statusAt, statusBy, attempt, account, slot, prNumber, worktree… (only when set)
   };
 }
@@ -320,7 +412,7 @@ export function normBuild(b, ctx = {}) {
     ...(P2.isP2(o) && P2.normAside(o.aside) ? { aside: P2.normAside(o.aside) } : {}), // pipeline-2@1: failed while active and stepped aside (keeps failed, gives the active place up)
     ...(P2.normBudgetStop(o.budgetStop) ? { budgetStop: P2.normBudgetStop(o.budgetStop) } : {}), // build-budget@1: stopped at its cap, or at the day's
     ...(P2.isP2(o) && P2.normPlanning(o.planning).length ? { planning: P2.normPlanning(o.planning) } : {}), // pipeline-2@1: Plan Studio's steps, planning context for the split (never build steps)
-    ...(normLanded(o.landed) ? { landed: normLanded(o.landed) } : {}),
+    ...(normLandedRecord(o.landed) ? { landed: normLandedRecord(o.landed) } : {}), // the merge evidence plus the install check (installedAt, installOk)
     ...(normEscalation(o.escalation) ? { escalation: normEscalation(o.escalation) } : {}),
     ...(normFixMergeFailure(o.fixMergeFailure) ? { fixMergeFailure: normFixMergeFailure(o.fixMergeFailure) } : {}), // fix-merge-failed: the reverted merge, the failed smoke checks, the fix build
     ...(normShippedRef(o.shipped) ? { shipped: normShippedRef(o.shipped) } : {}), // shipped-manifest@1 ref: the manifest the orchestrator sent when it landed (sidecar _claude/builds/shipped/<id>.json)
@@ -332,7 +424,15 @@ export function normBuild(b, ctx = {}) {
     profiles,
     order,
     ...(fromProfile ? { fromProfile } : {}), // the profile it lived in before the Nov 7 2026 merge into `all`
-    kind: o.kind === 'epic' ? 'epic' : 'build',
+    kind: BUILD_KINDS.includes(o.kind) ? o.kind : defaultKind(o),
+    // rule 25 fields (all optional): the agent job's type, who queued it with which words, what it rebuilds, the times, the last writer, what it waits on, the cost
+    ...(str(o.jobType).trim() ? { jobType: str(o.jobType, 60).trim() } : {}),
+    ...(str(o.queuedBy).trim() ? { queuedBy: str(o.queuedBy, 80).trim() } : {}),
+    ...(str(o.queuedSaid).trim() ? { queuedSaid: str(o.queuedSaid, 4000) } : {}),
+    ...(isoStr(o.queuedAt) ? { queuedAt: isoStr(o.queuedAt) } : {}),
+    ...(normRebuild(o.rebuild) ? { rebuild: normRebuild(o.rebuild) } : {}),
+    ...normTracking(o),
+    ...(str(o.waitingOn).trim() ? { waitingOn: str(o.waitingOn, 600).trim() } : {}),
     planRef: str(o.planRef, 80), // build-id@1: read alias of records made before the rule; never written again
     ...(normRejection(o.rejection) ? { rejection: normRejection(o.rejection) } : {}), // build-id@1: why the intake gate refused it
     rev: Number.isInteger(o.rev) && o.rev > 0 ? o.rev : 1,
@@ -658,6 +758,7 @@ export function cleanupFix(store, { ids = null, kinds = null, profile = '', know
 
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:\d{2})$/;
 const BUILD_ID = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,79}$/;
+const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 /**
  * Is this a builds@1 store? `normalizeStore` coerces anything into shape and never says what was wrong; this names it,
  * so a corrupt or hand-edited store is caught (builds-store.mjs verify, check-builds-store, CI) instead of silently
@@ -683,7 +784,20 @@ export function validateStore(store) {
     if (!STATUSES.includes(b.status)) err(`${at}.status`, `"${b.status}" is not one of ${STATUSES.join(', ')}`);
     if (!Array.isArray(b.profiles) || !b.profiles.length || b.profiles.some((p) => typeof p !== 'string' || !p)) err(`${at}.profiles`, 'needs at least one profile id');
     else for (const p of b.profiles) if (!Number.isFinite(b.order?.[p])) err(`${at}.order.${p}`, 'is missing: a build has an order in every profile it belongs to');
-    if (b.kind !== 'build' && b.kind !== 'epic') err(`${at}.kind`, 'must be build or epic');
+    if (!BUILD_KINDS.includes(b.kind)) err(`${at}.kind`, `must be one of ${BUILD_KINDS.join(', ')}`);
+    // rule 25 fields: all optional; when present they are what the normaliser writes
+    if (b.kind === 'agent-job' && (typeof b.jobType !== 'string' || !b.jobType.trim())) err(`${at}.jobType`, 'an agent-job names its job type');
+    for (const k of ['jobType', 'queuedBy', 'queuedSaid', 'changedBy', 'waitingOn']) if (b[k] !== undefined && (typeof b[k] !== 'string' || !b[k].trim())) err(`${at}.${k}`, 'is a non-empty string or absent');
+    for (const k of ['queuedAt', 'startedAt', 'finishedAt']) if (b[k] !== undefined && !isoStr(b[k])) err(`${at}.${k}`, 'is a timestamp or absent');
+    if (b.cost !== undefined && !sameJson(normCost(b.cost), b.cost)) err(`${at}.cost`, 'is { predictedUsd, actualUsd } (amounts from 0) or absent');
+    if (b.rebuild !== undefined) {
+      if (!sameJson(normRebuild(b.rebuild), b.rebuild)) err(`${at}.rebuild`, 'is { of, shots } (a build id, a list of shots) or absent');
+      else if (b.rebuild.of === b.id) err(`${at}.rebuild.of`, 'a build never rebuilds itself');
+    }
+    if (b.landed !== undefined && b.landed !== null && typeof b.landed === 'object') {
+      if (b.landed.installOk !== undefined && typeof b.landed.installOk !== 'boolean') err(`${at}.landed.installOk`, 'is true or false once the install check ran, and absent before');
+      if (b.landed.installedAt !== undefined && !isoStr(b.landed.installedAt)) err(`${at}.landed.installedAt`, 'is a timestamp or absent');
+    }
     if (!Number.isInteger(b.rev) || b.rev < 1) err(`${at}.rev`, 'must be a whole number from 1');
     for (const k of ['createdAt', 'updatedAt']) if (typeof b[k] !== 'string' || !ISO.test(b[k])) err(`${at}.${k}`, 'is not an ISO timestamp');
     if (b.deleted === true && !ISO.test(b.deletedAt ?? '')) err(`${at}.deletedAt`, 'a deleted build says when');
@@ -718,6 +832,10 @@ export function validateStore(store) {
       if (!MODELS.includes(s.model)) err(`${sa}.model`, `"${s.model}" is not one of ${MODELS.join(', ')} (model policy: Opus or Fable, never Sonnet)`);
       if (typeof s.text !== 'string' || !s.text.trim()) err(`${sa}.text`, 'is missing');
       if (!Number.isInteger(s.rev) || s.rev < 1) err(`${sa}.rev`, 'must be a whole number from 1');
+      for (const k of ['startedAt', 'finishedAt', 'lastSeenAt']) if (s[k] !== undefined && !isoStr(s[k])) err(`${sa}.${k}`, 'is a timestamp or absent');
+      for (const k of ['changedBy', 'lastFailure']) if (s[k] !== undefined && (typeof s[k] !== 'string' || !s[k].trim())) err(`${sa}.${k}`, 'is a non-empty string or absent');
+      if (s.tries !== undefined && (!Number.isInteger(s.tries) || s.tries < 1)) err(`${sa}.tries`, 'is a whole number from 1 or absent');
+      if (s.cost !== undefined && !sameJson(normCost(s.cost), s.cost)) err(`${sa}.cost`, 'is { predictedUsd, actualUsd } (amounts from 0) or absent');
       if (s.after !== undefined) {
         if (!Array.isArray(s.after) || s.after.some((x) => typeof x !== 'string' || !x)) err(`${sa}.after`, 'must be a list of step ids');
         else for (const x of s.after) { if (x === s.id) err(`${sa}.after`, 'a step never waits on itself'); else if (!b.steps.some((o) => o?.id === x)) err(`${sa}.after`, `"${x}" is not a step of this build`); }
@@ -857,6 +975,33 @@ export function stepDepsReport(store) {
     for (const cycle of dependencyCycles(b)) out.cycles.push({ build: b.id, cycle });
   }
   return out;
+}
+
+/** Rule 25 fields: the data version the build-fields migration stamps. */
+export const BUILD_FIELDS_VERSION = 1;
+
+/**
+ * The rule 25 fields migration (Dec 7 2026). Every new field is optional, so an older record reads with its defaults
+ * and nothing is filled in that nobody recorded: no install result is made up for a build that landed before the
+ * install check existed (`landedUnchecked` counts them). The one rewrite is the kind: an older record says `build`
+ * whatever it was, so a build that carries fixFor becomes `fix` and one sent to emergency becomes `emergency`. Stamps
+ * meta.versions.buildFields once, which makes the write a journalled change. Idempotent.
+ * → { store, report: { builds, kinds, rekinded: [{ id, from, to }], landedUnchecked, stamped, version } }
+ */
+export function migrateBuildFields(store, { now = nowIso(), by = 'migration' } = {}) {
+  const s = normalizeStore(store);
+  const rekinded = [];
+  for (const b of s.builds) {
+    if (b.kind !== 'build') continue;
+    const to = defaultKind(b);
+    if (to !== 'build') { rekinded.push({ id: b.id, from: b.kind, to }); b.kind = to; }
+  }
+  const prev = s.meta.versions?.buildFields?.version ?? 0;
+  const stamped = prev < BUILD_FIELDS_VERSION;
+  if (stamped) s.meta.versions = { ...(s.meta.versions ?? {}), buildFields: { version: BUILD_FIELDS_VERSION, at: now, by: str(by, 60) } };
+  const kinds = {}; for (const b of s.builds) kinds[b.kind] = (kinds[b.kind] ?? 0) + 1;
+  const landedUnchecked = s.builds.filter((b) => !b.deleted && b.status === 'landed' && typeof b.landed?.installOk !== 'boolean').length;
+  return { store: s, report: { builds: s.builds.length, kinds, rekinded, landedUnchecked, stamped, version: BUILD_FIELDS_VERSION } };
 }
 
 /** The form written to disk: the default breakdown is left out while it equals the steps (not rearranged). */

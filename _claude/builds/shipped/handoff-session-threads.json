@@ -1,0 +1,147 @@
+{
+ "$axf": "shipped-manifest@1",
+ "version": 1,
+ "id": "sm-handoff-session-threads",
+ "rev": 1,
+ "source": "orchestrator",
+ "by": "orchestrator",
+ "shippedAt": "2026-12-08T21:21:16Z",
+ "build": {
+  "id": "handoff-session-threads",
+  "title": "Claude handoff: Handoff Session prompt recreates the open threads",
+  "profile": "all",
+  "category": "",
+  "priority": "",
+  "repo": "amberx-axf"
+ },
+ "said": {
+  "text": "The copied Handoff Session prompt gets a Threads to recreate part: one first message per open thread (unfinished changes, open PRs, a hand-written list), and tells the other account to start one thread per entry.",
+  "verbatim": false,
+  "at": "",
+  "source": "",
+  "by": "",
+  "addenda": []
+ },
+ "brief": "# Claude handoff: Handoff Session prompt recreates the open threads: step s1\n\nBuild handoff-session-threads (Pipeline 2.0), step s1 of 1. Model Fable. You run headless; nobody is watching.\nWorktree: /root/axf-builds/handoff-session-threads--s1 (already cut from main) · branch claude/handoff-session-threads--s1.\n\n## Your step\n- Add a pure thread-collection core for the Handoff Session prompt in the Claude handoff plugin: a new module apps/console-web/plugins/claude-handoff/threads.mjs that gathers the open threads to recreate from three sources (unfinished changes: uncommitted or unpushed work per branch/worktree; open PRs; a hand-written list of entries) and returns a normalised, de-duplicated list of entries {id, source, title, branch?, pr?, firstMessage}, where firstMessage is a ready-to-paste first message for a new thread (what the thread is, branch/PR, where it stopped, what to do next, and to read the rules an\n- Add the 'Threads to recreate' renderer for the Handoff Session prompt as its own new module apps/console-web/plugins/claude-handoff/threads-prompt.mjs: given a list of entries shaped {id, source, title, branch?, pr?, firstMessage}, return the markdown block for the prompt: a '## Threads to recreate' heading, one plain instruction telling the other account to start one thread per entry (one chat per task, each with its own row in _claude/THREADS.md, never several in one session), then one numbered entry per thread with its title, source (unfinished changes / open PR / hand-written), branch and \n- Add storage and editing for the hand-written thread list of the Claude handoff plugin: a new server module apps/console-web/plugins/claude-handoff/server/handoff_threads.py with functions to list, add, edit, remove and reorder hand-written entries {id, title, firstMessage}, stored through data-store@1 (server/data_store.py, namespace plugins/claude-handoff; no direct JSON file writes, no-json-data@1) so uninstall --all leaves nothing behind. Write it as a standalone module with its own test apps/console-web/plugins/claude-handoff/server/test_handoff_threads.py; do not register routes or touch \n- Add the hand-written threads editor as a new self-contained React component apps/console-web/plugins/claude-handoff/ui/HandoffThreads.tsx (plus its layout-only stylesheet apps/console-web/p\n\nFiles: apps/console-web/plugins/claude-handoff/threads.mjs, apps/console-web/plugins/claude-handoff/threads.test.mjs, apps/console-web/plugins/claude-handoff/threads-prompt.mjs, apps/console-web/plugins/claude-handoff/threads-prompt.test.mjs, apps/console-web/plugins/claude-handoff/server/handoff_threads.py, apps/console-web/plugins/claude-handoff/server/test_handoff_threads.py, apps/console-web/plugins/claude-handoff/ui/HandoffThreads.tsx, apps/console-web/plugins/claude-handoff/ui/handoff-threads.css, apps/console-web/plugins/claude-handoff/docs/threads-to-recreate.md, apps/console-web/plugins/claude-handoff/docs/threads-to-recreate.help.md, apps/console-web/plugins/claude-handoff/, _claude/builds/reports/handoff-session-threads.md. Other steps of this build work on other files at the same time: stay inside yours.\n\n## The build\nThe copied Handoff Session prompt gets a Threads to recreate part: one first message per open thread (unfinished changes, open PRs, a hand-written list), and tells the other account to start one thread per entry.\n\n## Rules\n- One session, no sub-agents. Commit on this branch only and push it (`git push -u origin HEAD`). Never push to main, never open or merge a PR: the lander merges every step of this build into one PR.\n- Opus or Fable only. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.\n- When the step is done and pushed, end the session. The orchestrator marks the step completed when the session exits cleanly.\n",
+ "models": [
+  "Fable"
+ ],
+ "accounts": [
+  "hulu0241"
+ ],
+ "runs": [
+  {
+   "session": "axf-handoff-session-threads--s1--earl",
+   "account": "hulu0241",
+   "model": "Fable",
+   "startedAt": "2026-12-08T16:19:54.304Z",
+   "endedAt": "2026-12-08T16:41:30.711Z",
+   "exit": 0,
+   "costUsd": 7.6671
+  }
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "text": "- Add a pure thread-collection core for the Handoff Session prompt in the Claude handoff plugin: a new module apps/console-web/plugins/claude-handoff/threads.mjs that gathers the open threads to recreate from three sources (unfinished changes: uncommitted or unpushed work per branch/worktree; open PRs; a hand-written list of entries) and returns a normalised, de-duplicated list of entries {id, source, title, branch?, pr?, firstMessage}, where firstMessage is a ready-to-paste first message for a new thread (what the thread is, branch/PR, where it stopped, what to do next, and to read the rules an\n- Add the 'Threads to recreate' renderer for the Handoff Session prompt as its own new module apps/console-web/plugins/claude-handoff/threads-prompt.mjs: given a list of entries shaped {id, source, title, branch?, pr?, firstMessage}, return the markdown block for the prompt: a '## Threads to recreate' heading, one plain instruction telling the other account to start one thread per entry (one chat per task, each with its own row in _claude/THREADS.md, never several in one session), then one numbered entry per thread with its title, source (unfinished changes / open PR / hand-written), branch and \n- Add storage and editing for the hand-written thread list of the Claude handoff plugin: a new server module apps/console-web/plugins/claude-handoff/server/handoff_threads.py with functions to list, add, edit, remove and reorder hand-written entries {id, title, firstMessage}, stored through data-store@1 (server/data_store.py, namespace plugins/claude-handoff; no direct JSON file writes, no-json-data@1) so uninstall --all leaves nothing behind. Write it as a standalone module with its own test apps/console-web/plugins/claude-handoff/server/test_handoff_threads.py; do not register routes or touch \n- Add the hand-written threads editor as a new self-contained React component apps/console-web/plugins/claude-handoff/ui/HandoffThreads.tsx (plus its layout-only stylesheet apps/console-web/p",
+   "model": "Fable",
+   "estimate": "77 min",
+   "estimateMin": 77,
+   "startedAt": "2026-12-08T16:19:54.304Z",
+   "doneAt": "2026-12-08T16:41:04.292Z",
+   "actualMin": 21,
+   "done": true
+  }
+ ],
+ "branch": "claude/handoff-session-threads--s1",
+ "pr": {
+  "repo": "amberx-axf",
+  "number": 1157,
+  "url": "https://github.com/MossesX/AmberX-AXF/pull/1157"
+ },
+ "landedCommit": "8c0dcf54d846e1866e29d4b5fb778e66c6e1df10",
+ "commits": [
+  "9bd951d7b150f619d78b00c5e435032979998ae0",
+  "a1658f4dc7b8a49de1f1da5bbc6f2ff83847a174"
+ ],
+ "mergedAt": "2026-12-08T21:15:48.167Z",
+ "landedAt": "2026-12-08T21:17:11Z",
+ "files": [
+  "_claude/builds/reports/handoff-session-threads.md",
+  "apps/console-web/plugins/claude-handoff/docs/threads-to-recreate.help.md",
+  "apps/console-web/plugins/claude-handoff/docs/threads-to-recreate.md",
+  "apps/console-web/plugins/claude-handoff/handoff-core.mjs",
+  "apps/console-web/plugins/claude-handoff/handoff.mjs",
+  "apps/console-web/plugins/claude-handoff/help.json",
+  "apps/console-web/plugins/claude-handoff/plugin.json",
+  "apps/console-web/plugins/claude-handoff/server/__init__.py",
+  "apps/console-web/plugins/claude-handoff/server/handoff_threads.py",
+  "apps/console-web/plugins/claude-handoff/server/test_handoff_threads.py",
+  "apps/console-web/plugins/claude-handoff/test.mjs",
+  "apps/console-web/plugins/claude-handoff/test.py",
+  "apps/console-web/plugins/claude-handoff/threads-prompt.mjs",
+  "apps/console-web/plugins/claude-handoff/threads-prompt.test.mjs",
+  "apps/console-web/plugins/claude-handoff/threads.mjs",
+  "apps/console-web/plugins/claude-handoff/threads.test.mjs",
+  "apps/console-web/plugins/claude-handoff/ui/HandoffThreads.tsx",
+  "apps/console-web/plugins/claude-handoff/ui/handoff-threads.css",
+  "apps/console-web/plugins/claude-handoff/web/store.ts",
+  "apps/console-web/plugins/claude-handoff/web/ui.tsx"
+ ],
+ "areas": [
+  {
+   "kind": "plugin",
+   "id": "claude-handoff",
+   "files": [
+    "apps/console-web/plugins/claude-handoff/docs/threads-to-recreate.help.md",
+    "apps/console-web/plugins/claude-handoff/docs/threads-to-recreate.md",
+    "apps/console-web/plugins/claude-handoff/handoff-core.mjs",
+    "apps/console-web/plugins/claude-handoff/handoff.mjs",
+    "apps/console-web/plugins/claude-handoff/help.json",
+    "apps/console-web/plugins/claude-handoff/plugin.json",
+    "apps/console-web/plugins/claude-handoff/server/__init__.py",
+    "apps/console-web/plugins/claude-handoff/server/handoff_threads.py",
+    "apps/console-web/plugins/claude-handoff/server/test_handoff_threads.py",
+    "apps/console-web/plugins/claude-handoff/test.mjs",
+    "apps/console-web/plugins/claude-handoff/test.py",
+    "apps/console-web/plugins/claude-handoff/threads-prompt.mjs",
+    "apps/console-web/plugins/claude-handoff/threads-prompt.test.mjs",
+    "apps/console-web/plugins/claude-handoff/threads.mjs",
+    "apps/console-web/plugins/claude-handoff/threads.test.mjs",
+    "apps/console-web/plugins/claude-handoff/ui/HandoffThreads.tsx",
+    "apps/console-web/plugins/claude-handoff/ui/handoff-threads.css",
+    "apps/console-web/plugins/claude-handoff/web/store.ts",
+    "apps/console-web/plugins/claude-handoff/web/ui.tsx"
+   ]
+  },
+  {
+   "kind": "builds",
+   "id": "builds",
+   "files": [
+    "_claude/builds/reports/handoff-session-threads.md"
+   ]
+  }
+ ],
+ "tests": [],
+ "uiReview": [
+  {
+   "id": "r-20261208-c3e715d0",
+   "name": "Claude handoff: hand-written threads editor (Threads to recreate)",
+   "status": "approved",
+   "group": "g-20261208-4ec0f10f",
+   "url": "/review/r-20261208-c3e715d0"
+  }
+ ],
+ "cost": {
+  "usd": 7.6671,
+  "estimated": false,
+  "tokens": {
+   "input": 140,
+   "output": 733,
+   "cacheRead": 8409930,
+   "cacheWrite": 184049
+  }
+ },
+ "report": "",
+ "open": []
+}

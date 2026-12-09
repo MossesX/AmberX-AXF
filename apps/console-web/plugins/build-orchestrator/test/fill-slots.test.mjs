@@ -200,11 +200,12 @@ echo "started $ses in $(pwd)"
     assert.equal(find('pend').status, 'queued'); assert.ok(find('pend').notes.some((x) => x.text === 'auto-queued: slots free'));
     assert.equal(find('pend-clash').status, 'pending', 'a.txt is open in the running DAG build');
   });
-  await t('e2e fill off: no step launches, even with ready steps and free slots', () => {
+  await t('e2e the round has no off switch: a leftover builds.fillSlots false is ignored', () => {
     writeFileSync(settingsFile, JSON.stringify({ values: { 'builds.fillSlots': false } }));
     storeIo((j) => { const b = j.builds.find((x) => x.id === 'dag'); b.steps[1].done = true; b.steps[1].doneAt = new Date().toISOString(); });
     const r = tick();
-    assert.equal(r.fill.launched.length, 0); assert.equal(r.fill.plan, null);
+    assert.ok(r.fill.plan, 'the round still plans');
+    assert.equal('fillSlots' in r.fill.settings, false);
   });
 }
 

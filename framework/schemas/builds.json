@@ -24,6 +24,13 @@
     "Fable",
     "Opus"
   ],
+  "kinds": [
+    "build",
+    "epic",
+    "fix",
+    "emergency",
+    "agent-job"
+  ],
   "buildFields": [
     "id",
     "title",
@@ -45,6 +52,7 @@
     "upgradeRequests",
     "origin",
     "pipeline",
+    "landed",
     "shipped",
     "fixFor",
     "fixPrs",
@@ -55,6 +63,16 @@
     "order",
     "fromProfile",
     "kind",
+    "jobType",
+    "queuedBy",
+    "queuedSaid",
+    "queuedAt",
+    "rebuild",
+    "startedAt",
+    "finishedAt",
+    "changedBy",
+    "cost",
+    "waitingOn",
     "planRef",
     "rev",
     "deleted",
@@ -91,10 +109,131 @@
     "createdAt",
     "updatedAt",
     "origin",
+    "startedAt",
+    "finishedAt",
+    "changedBy",
+    "cost",
+    "lastSeenAt",
+    "tries",
+    "lastFailure",
     "after",
     "parallel",
     "claim"
   ],
+  "rule25Fields": {
+    "since": "2026-12-08",
+    "version": 1,
+    "note": "Rule 25 fields (Tighten Up Watchdog review, Dec 7 2026; framework/plan/builds-store-core.mjs: BUILD_KINDS, normLandedRecord, normRebuild, normCost, migrateBuildFields). Every field but kind is optional and absent until written, so an older record loads unchanged. The migration (builds-store.mjs migrate-fields) stamps meta.versions.buildFields and gives an older build that carries fixFor the kind fix, and one sent to emergency the kind emergency; it makes up no install result. The store version is 3: a checkout on older code would write kind back to build and drop the install result, so it is refused until it pulls main.",
+    "build": {
+      "kind": {
+        "type": "build | epic | fix | emergency | agent-job",
+        "absent": "fix when the record carries fixFor, emergency when it was sent to emergency, else build",
+        "note": "epic = a plan epic from the build queue; fix = fixes another build (fixFor); emergency = sent to emergency by Brett; agent-job = a hired agent's job"
+      },
+      "jobType": {
+        "type": "string | absent",
+        "maxLength": 60,
+        "note": "the job type (job-type@1 id); required on an agent-job"
+      },
+      "queuedBy": {
+        "type": "string | absent",
+        "maxLength": 80,
+        "note": "who moved the build to the Queue"
+      },
+      "queuedSaid": {
+        "type": "string | absent",
+        "maxLength": 4000,
+        "note": "their verbatim words"
+      },
+      "queuedAt": {
+        "type": "ISO timestamp | absent"
+      },
+      "landed": {
+        "note": "the merge evidence (pr, sha, mergedAt, ci, ciAt, ciRun, verifiedAt, verifyHow, verifyLog) plus the install check; an install result recorded before the merge evidence is kept on its own",
+        "fields": {
+          "installedAt": "ISO timestamp | absent (when the install check ran after the merge)",
+          "installOk": "boolean | absent (absent = not checked yet)"
+        },
+        "completelyLanded": "mergedAt and installOk === true (isCompletelyLanded): merged alone is landed, not done"
+      },
+      "rebuild": {
+        "type": "object | absent",
+        "fields": {
+          "of": "string (the id of the build this one rebuilds, never its own; '' when only shots are recorded)",
+          "shots": "string[] (the before / after shots: paths or UI Review ids, at most 200, no repeats)"
+        }
+      },
+      "startedAt": {
+        "type": "ISO timestamp | absent",
+        "note": "when work on the build started"
+      },
+      "finishedAt": {
+        "type": "ISO timestamp | absent",
+        "note": "when it ended, so the real time taken shows"
+      },
+      "changedBy": {
+        "type": "string | absent",
+        "maxLength": 80,
+        "note": "who made the last change (Brett, the lander, the watchdog, a session)"
+      },
+      "waitingOn": {
+        "type": "string | absent",
+        "maxLength": 600,
+        "note": "what the build is waiting for, such as a question for Brett"
+      },
+      "cost": {
+        "type": "object | absent",
+        "fields": {
+          "predictedUsd": "number >= 0 | absent (the steps' predicted cost)",
+          "actualUsd": "number >= 0 | absent (the final cost: the steps' actual cost added up when the build lands, stepCostTotals)"
+        }
+      },
+      "alreadyThere": {
+        "added": "createdAt",
+        "lastChanged": "updatedAt (information only: no gate and no watchdog acts on it)",
+        "fixOf": "fixFor",
+        "prs": "pr, fixFor, fixPrs"
+      }
+    },
+    "step": {
+      "startedAt": {
+        "type": "ISO timestamp | absent"
+      },
+      "finishedAt": {
+        "type": "ISO timestamp | absent"
+      },
+      "changedBy": {
+        "type": "string | absent",
+        "maxLength": 80
+      },
+      "lastSeenAt": {
+        "type": "ISO timestamp | absent",
+        "note": "bumped every minute by the running session: the watchdog's liveness signal, since updatedAt sits still while a session works inside a step"
+      },
+      "tries": {
+        "type": "integer >= 1 | absent",
+        "note": "how many times the step was launched"
+      },
+      "lastFailure": {
+        "type": "string | absent",
+        "maxLength": 600,
+        "note": "why the last try failed"
+      },
+      "cost": {
+        "type": "object | absent",
+        "fields": {
+          "predictedUsd": "number >= 0 | absent (written by the splitter)",
+          "actualUsd": "number >= 0 | absent (written by the launcher when the session ends; retries add on)"
+        }
+      },
+      "alreadyThere": {
+        "added": "createdAt",
+        "lastChanged": "updatedAt",
+        "account": "account (pipeline-2@1)",
+        "model": "model"
+      }
+    }
+  },
   "fixPrs": {
     "since": "2026-11-30",
     "note": "fix-pr@1 (framework/core/fix-pr.mjs, framework/spec/LANDING-LINE.md): a build's one CI run was red, so the fix goes out as its own PR off main and the original lands on top. Both fields are optional and absent on every other build: older records load unchanged, no migration.",

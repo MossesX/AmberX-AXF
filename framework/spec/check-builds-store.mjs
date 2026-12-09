@@ -855,4 +855,148 @@ t('fix-merge-failed on a Pipeline 2.0 build: beside the flow, entered from the l
   assert.deepEqual(r.refused, []); assert.equal(get('fm-p2').status, 'build-complete');
 });
 
+// ------------------------------------------------------------------ rule 25 fields (Dec 7 2026, Tighten Up Watchdog review)
+const r25At = '2026-12-08T09:00:00.000Z';
+const r25 = (extra = {}) => ({ id: 'r25', title: 'Rule 25', profiles: ['all'], order: { all: 0 }, status: 'pending', steps: [step('s1', 'one'), step('s2', 'two')], ...extra });
+const r25Build = { queuedBy: 'Brett', queuedSaid: 'Queue it. Do the store fields first.', queuedAt: r25At, rebuild: { of: 'shared', shots: ['before/home.png', 'after/home.png'] }, startedAt: r25At, finishedAt: '2026-12-08T09:40:00.000Z', changedBy: 'lander', waitingOn: 'a question for Brett: which screen first?', cost: { predictedUsd: 4.5, actualUsd: 5.25 } };
+const r25Step = { startedAt: r25At, finishedAt: '2026-12-08T09:20:00.000Z', changedBy: 'session:axf-r25-s1', lastSeenAt: '2026-12-08T09:19:00.000Z', tries: 2, lastFailure: 'the session ran out of credits', cost: { predictedUsd: 1.5, actualUsd: 2.25 } };
+const r25Landed = { pr: 1170, sha: 'e'.repeat(40), mergedAt: '2026-12-08T10:00:00.000Z', ci: 'success', installedAt: '2026-12-08T10:03:00.000Z', installOk: true };
+const pick = (o, keys) => Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, o[k]]));
+t('rule 25 fields: an older record reads with its defaults and gains none of them', () => {
+  const b = c.normBuild(r25());
+  assert.equal(b.kind, 'build');
+  for (const k of ['jobType', 'queuedBy', 'queuedSaid', 'queuedAt', 'landed', 'rebuild', 'startedAt', 'finishedAt', 'changedBy', 'waitingOn', 'cost']) assert.ok(!(k in b), `${k} is absent until written`);
+  for (const k of ['startedAt', 'finishedAt', 'changedBy', 'lastSeenAt', 'tries', 'lastFailure', 'cost']) assert.ok(!(k in b.steps[0]), `step ${k} is absent until written`);
+  assert.ok(c.validateStore({ ...c.emptyStore(at), builds: [b] }).ok);
+  // an older landed record (merge evidence only) is unchanged and is not completely landed
+  const old = c.normBuild(r25({ status: 'landed', mergedAt: r25Landed.mergedAt, landed: pick(r25Landed, ['pr', 'sha', 'mergedAt', 'ci']) }));
+  assert.deepEqual(old.landed, BPL.normLanded(old.landed)); assert.ok(!('installOk' in old.landed) && !('installedAt' in old.landed));
+  assert.equal(c.isCompletelyLanded(old), false, 'merged alone is landed, not done');
+});
+t('rule 25 fields: the normaliser keeps every one, on the build and on a step, and a second pass changes nothing', () => {
+  const b = c.normBuild(r25({ ...r25Build, landed: r25Landed, steps: [step('s1', 'one', r25Step), step('s2', 'two')] }));
+  assert.deepEqual(pick(b, Object.keys(r25Build)), r25Build);
+  assert.deepEqual(pick(b.steps[0], Object.keys(r25Step)), r25Step);
+  assert.deepEqual(pick(b.landed, ['pr', 'sha', 'mergedAt', 'ci', 'installedAt', 'installOk']), r25Landed);
+  assert.equal(c.isCompletelyLanded(b), true);
+  assert.deepEqual(c.normBuild(b), b, 'idempotent');
+  assert.ok(c.validateStore({ ...c.emptyStore(at), builds: [b] }).ok);
+  assert.deepEqual(c.normalizeStore(JSON.parse(JSON.stringify({ ...c.emptyStore(at), builds: [b] }))).builds[0], b, 'survives the JSON round trip');
+  // the install result may arrive before the merge evidence, and a failed install is kept as false
+  const early = c.normBuild(r25({ landed: { installedAt: r25Landed.installedAt, installOk: false } }));
+  assert.equal(early.landed.installOk, false); assert.equal(early.landed.mergedAt, ''); assert.equal(c.isCompletelyLanded(early), false);
+  assert.equal(BPL.normLanded(early.landed), null, 'an install result alone is no merge evidence');
+  assert.equal(c.isCompletelyLanded(c.normBuild(r25({ landed: { ...r25Landed, installOk: false } }))), false, 'a failed install is not completely landed');
+  // junk is dropped, never stored
+  const junk = c.normBuild(r25({ jobType: '  ', queuedAt: 'soon', queuedSaid: '', rebuild: { of: '', shots: [] }, cost: { predictedUsd: -1, actualUsd: 'x' }, landed: { installOk: 'yes' }, startedAt: 12, steps: [step('s1', 'one', { tries: 0, lastSeenAt: 'never', cost: {}, lastFailure: ' ' })] }));
+  for (const k of ['jobType', 'queuedAt', 'queuedSaid', 'rebuild', 'cost', 'landed', 'startedAt']) assert.ok(!(k in junk), k);
+  for (const k of ['tries', 'lastSeenAt', 'cost', 'lastFailure']) assert.ok(!(k in junk.steps[0]), k);
+  assert.deepEqual(c.normRebuild({ of: 'x', shots: ['a.png', 'a.png', '', 7, 'b.png'] }), { of: 'x', shots: ['a.png', 'b.png'] });
+  assert.deepEqual(c.normCost({ predictedUsd: 0, actualUsd: 1.23456789 }), { predictedUsd: 0, actualUsd: 1.234568 });
+});
+t('rule 25 fields: kind is build, epic, fix, emergency or agent-job; a record without one reads from what it carries', () => {
+  assert.deepEqual([...c.BUILD_KINDS], ['build', 'epic', 'fix', 'emergency', 'agent-job']);
+  for (const kind of c.BUILD_KINDS) assert.equal(c.normBuild(r25({ kind, jobType: 'site-check' })).kind, kind);
+  assert.equal(c.normBuild(r25({ kind: 'bogus' })).kind, 'build');
+  assert.equal(c.normBuild(r25({ fixFor })).kind, 'fix');
+  assert.equal(c.normBuild(r25({ flow: PS.FLOW, emergency: { at: r25At, by: 'Brett' } })).kind, 'emergency');
+  assert.equal(c.normBuild(r25({ kind: 'bogus', fixFor, flow: PS.FLOW, emergency: { at: r25At, by: 'Brett' } })).kind, 'fix', 'a fix sent to emergency is still a fix');
+  assert.equal(c.normBuild(r25({ kind: 'build', fixFor })).kind, 'build', 'a stored kind is never second-guessed on read (the migration sets it once)');
+  const job = c.normBuild(r25({ kind: 'agent-job', jobType: 'site-check', cost: { actualUsd: 0.4 } }));
+  assert.equal(job.jobType, 'site-check'); assert.ok(c.validateStore({ ...c.emptyStore(at), builds: [job] }).ok);
+  // every kind but epic is on the Pending list and in the orchestrator, like a build
+  const s = { ...c.emptyStore(at), builds: [c.normBuild(r25({ id: 'k-fix', kind: 'fix', fixFor })), c.normBuild(r25({ id: 'k-job', kind: 'agent-job', jobType: 'land', order: { all: 1 } }))] };
+  assert.deepEqual(c.projectOrchestrator(s, 'all').builds.map((x) => x.id), ['k-fix', 'k-job']);
+  const back = c.absorbOrchestrator(s, 'all', c.projectOrchestrator(s, 'all'));
+  assert.deepEqual(back.builds.map((x) => [x.kind, x.jobType ?? '']), [['fix', ''], ['agent-job', 'land']], 'an orchestrator write keeps the kind and the job type');
+});
+t('rule 25 fields: the store check names a field that is not what the normaliser writes', () => {
+  const bad = (patch, stepPatch) => { const b = c.normBuild(r25({ kind: 'build' })); Object.assign(b, patch); if (stepPatch) Object.assign(b.steps[0], stepPatch); return c.validateStore({ ...c.emptyStore(at), builds: [b] }).errors.map((e) => e.path.replace(/^builds\[0\]\(r25\)\./, '')); };
+  assert.deepEqual(bad({}), []);
+  assert.deepEqual(bad({ kind: 'job' }), ['kind']);
+  assert.deepEqual(bad({ kind: 'agent-job' }), ['jobType'], 'an agent-job names its job type');
+  assert.deepEqual(bad({ queuedBy: '' }), ['queuedBy']); assert.deepEqual(bad({ queuedSaid: 3 }), ['queuedSaid']); assert.deepEqual(bad({ queuedAt: 'soon' }), ['queuedAt']);
+  assert.deepEqual(bad({ startedAt: 'x', finishedAt: 5 }), ['startedAt', 'finishedAt']); assert.deepEqual(bad({ waitingOn: ' ' }), ['waitingOn']); assert.deepEqual(bad({ changedBy: 1 }), ['changedBy']);
+  assert.deepEqual(bad({ cost: { predictedUsd: -2 } }), ['cost']); assert.deepEqual(bad({ cost: {} }), ['cost']);
+  assert.deepEqual(bad({ rebuild: { of: 'shared' } }), ['rebuild'], 'shots is a list, even when empty');
+  assert.deepEqual(bad({ rebuild: { of: 'r25', shots: [] } }), ['rebuild.of'], 'a build never rebuilds itself');
+  assert.deepEqual(bad({ landed: { ...BPL.normLanded({ pr: 1 }), installOk: 'yes', installedAt: 'x' } }), ['landed.installOk', 'landed.installedAt']);
+  assert.deepEqual(bad({}, { tries: 0 }), ['steps[0].tries']); assert.deepEqual(bad({}, { lastSeenAt: 'x' }), ['steps[0].lastSeenAt']);
+  assert.deepEqual(bad({}, { cost: { actualUsd: '1' } }), ['steps[0].cost']); assert.deepEqual(bad({}, { lastFailure: '' }), ['steps[0].lastFailure']);
+});
+t('rule 25 fields: the final cost is the steps\' actual cost added up', () => {
+  const b = c.normBuild(r25({ steps: [step('s1', 'one', { cost: { predictedUsd: 1.5, actualUsd: 2.25 } }), step('s2', 'two', { cost: { predictedUsd: 0.5 } }), step('s3', 'three')] }));
+  assert.deepEqual(c.stepCostTotals(b), { predictedUsd: 2, actualUsd: 2.25, steps: 3, costed: 1 });
+  assert.deepEqual(c.stepCostTotals({}), { predictedUsd: 0, actualUsd: 0, steps: 0, costed: 0 });
+});
+t('rule 25 fields: the migration stamps once, sets the kind of older fix and emergency builds and makes up no install result', () => {
+  const older = { ...c.emptyStore(at), builds: [
+    c.normBuild(r25({ id: 'm-plain' })), { ...c.normBuild(r25({ id: 'm-fix', fixFor })), kind: 'build' },
+    { ...c.normBuild(r25({ id: 'm-em', flow: PS.FLOW, emergency: { at: r25At, by: 'Brett' } })), kind: 'build' },
+    c.normBuild({ ...r25({ id: 'm-epic', kind: 'epic' }) }),
+    c.normBuild(r25({ id: 'm-landed', status: 'landed', mergedAt: r25Landed.mergedAt, landed: pick(r25Landed, ['pr', 'sha', 'mergedAt', 'ci']), steps: [step('s1', 'one', { done: true, doneAt: at })] })),
+  ] };
+  const before = JSON.stringify(older);
+  const { store, report } = c.migrateBuildFields(older, { now: r25At, by: 'test' });
+  assert.equal(JSON.stringify(older), before, 'pure');
+  assert.deepEqual(report.rekinded, [{ id: 'm-fix', from: 'build', to: 'fix' }, { id: 'm-em', from: 'build', to: 'emergency' }]);
+  assert.deepEqual(report.kinds, { build: 2, fix: 1, emergency: 1, epic: 1 }); assert.equal(report.landedUnchecked, 1); assert.equal(report.stamped, true);
+  assert.deepEqual(store.meta.versions.buildFields, { version: c.BUILD_FIELDS_VERSION, at: r25At, by: 'test' });
+  assert.ok(!('installOk' in store.builds.find((x) => x.id === 'm-landed').landed), 'nothing is filled in that nobody recorded');
+  const strip = (b) => { const { kind, ...rest } = b; return rest; };
+  assert.deepEqual(store.builds.map(strip), c.normalizeStore(older).builds.map(strip), 'only the kind changed');
+  const again = c.migrateBuildFields(store, { now: '2026-12-09T00:00:00.000Z' });
+  assert.equal(again.report.stamped, false); assert.deepEqual(again.report.rekinded, []); assert.deepEqual(again.store, store, 'idempotent');
+  assert.ok(c.validateStore(store).ok);
+});
+t('rule 25 fields: the schema registry names every field and the kinds', () => {
+  const reg = JSON.parse(readFileSync(new URL('../schemas/builds.json', import.meta.url), 'utf8'));
+  assert.deepEqual(reg.kinds, [...c.BUILD_KINDS]); assert.equal(reg.rule25Fields.version, c.BUILD_FIELDS_VERSION);
+  for (const k of ['kind', 'landed', ...Object.keys(r25Build)]) { assert.ok(reg.buildFields.includes(k), `buildFields: ${k}`); if (k !== 'kind') assert.ok(reg.rule25Fields.build[k], `rule25Fields.build: ${k}`); }
+  for (const k of ['jobType']) assert.ok(reg.buildFields.includes(k) && reg.rule25Fields.build[k]);
+  for (const k of Object.keys(r25Step)) assert.ok(reg.stepFields.includes(k) && reg.rule25Fields.step[k], `stepFields: ${k}`);
+  assert.ok(reg.rule25Fields.build.landed.fields.installedAt && reg.rule25Fields.build.landed.fields.installOk);
+  // every field the normaliser writes for a full record is a registered field
+  const full = c.normBuild(r25({ ...r25Build, kind: 'agent-job', jobType: 'land', landed: r25Landed, steps: [step('s1', 'one', r25Step)] }));
+  for (const k of Object.keys(r25Build)) assert.ok(k in full);
+  assert.deepEqual(Object.keys(full.steps[0]).filter((k) => !reg.stepFields.includes(k)), [], 'no unregistered step field');
+});
+t('rule 25 fields: a write through the store keeps them, older code may not write, and the migration is one journal line', () => {
+  assert.equal(io.STORE_VERSION, 3, 'kind and landed changed meaning: a checkout on older code is refused');
+  const get = (id) => io.loadStore().builds.find((x) => x.id === id);
+  io.withStore((s) => {
+    s.builds.push(c.normBuild(r25({ id: 'r25-full', ...r25Build, steps: [step('s1', 'one', r25Step), step('s2', 'two')] })));
+    s.builds.push({ ...c.normBuild(r25({ id: 'r25-fix', fixFor, steps: [step('s1', 'fix it')] })), kind: 'build' });
+    s.builds.push(c.normBuild(r25({ id: 'r25-job', kind: 'agent-job', jobType: 'site-check', steps: [step('s1', 'check the site')] })));
+    return s;
+  }, { by: 'test', action: 'test:rule-25-fields' });
+  assert.deepEqual(pick(get('r25-full'), Object.keys(r25Build)), r25Build);
+  assert.deepEqual(pick(get('r25-full').steps[0], Object.keys(r25Step)), r25Step);
+  assert.equal(get('r25-job').kind, 'agent-job'); assert.equal(get('r25-job').jobType, 'site-check');
+  // a later writer that knows nothing of the fields (the orchestrator view, the Pending list) leaves them in place
+  io.withStore((s) => c.absorbOrchestrator(s, 'all', c.projectOrchestrator(s, 'all')), { by: 'test', action: 'orchestrator:noop' });
+  pend.actPending({ action: 'note', id: 'r25-full', text: 'a pending note' });
+  io.withStore((s) => { const b = s.builds.find((x) => x.id === 'r25-full'); b.landed = { ...(b.landed ?? {}), installedAt: r25Landed.installedAt, installOk: false }; b.steps[1].lastSeenAt = r25At; return s; }, { by: 'install-check', action: 'test:install-check' });
+  assert.deepEqual(pick(get('r25-full'), Object.keys(r25Build)), r25Build);
+  assert.deepEqual(pick(get('r25-full').steps[0], Object.keys(r25Step)), r25Step);
+  assert.equal(get('r25-full').landed.installOk, false); assert.equal(get('r25-full').steps[1].lastSeenAt, r25At);
+  assert.equal(JSON.parse(readFileSync(process.env.AXF_BUILDS_STORE, 'utf8')).storeVersion, 3);
+  // the migration: a dry run writes nothing, the real run is one journalled write, a second run none
+  const rev0 = io.loadStore().rev;
+  const dry = io.migrateBuildFieldsNow('test', { dry: true });
+  assert.equal(dry.dry, true); assert.equal(dry.report.stamped, true); assert.ok(dry.report.rekinded.some((k) => k.id === 'r25-fix' && k.to === 'fix'));
+  assert.equal(io.loadStore().rev, rev0); assert.equal(get('r25-fix').kind, 'build');
+  const run = io.migrateBuildFieldsNow('test');
+  assert.equal(run.rev, rev0 + 1); assert.equal(get('r25-fix').kind, 'fix'); assert.equal(io.loadStore().meta.versions.buildFields.version, c.BUILD_FIELDS_VERSION);
+  const journalLines = () => readdirSync(io.journalDir()).flatMap((f) => readFileSync(join(io.journalDir(), f), 'utf8').trim().split('\n')).map((l) => JSON.parse(l)).filter((l) => l.action === 'migrate-build-fields');
+  assert.equal(journalLines().length, 1);
+  const twice = io.migrateBuildFieldsNow('test');
+  assert.equal(twice.report.stamped, false); assert.deepEqual(twice.report.rekinded, []); assert.equal(io.loadStore().rev, rev0 + 1, 'idempotent: nothing written');
+  assert.equal(journalLines().length, 1, 'the migration is one journal line');
+  assert.ok(c.validateStore(io.loadStore()).ok, JSON.stringify(c.validateStore(io.loadStore()).errors.slice(0, 3)));
+  const cli = spawnSync(process.execPath, [fileURLToPath(new URL('../cli/builds-store.mjs', import.meta.url)), 'migrate-fields', '--dry', '--json'], { env: process.env, encoding: 'utf8' });
+  assert.equal(cli.status, 0, cli.stderr); const o = JSON.parse(cli.stdout.trim().split('\n').pop());
+  assert.equal(o.ok, true); assert.equal(o.dry, true); assert.equal(o.report.stamped, false); assert.equal(o.report.version, c.BUILD_FIELDS_VERSION);
+});
+
 console.log(`builds-store: ${n} checks passed`);
