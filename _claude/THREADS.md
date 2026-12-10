@@ -853,20 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-09 00:36 UTC · `fix-watchdog-rule-support-builds-1` note (all) · orchestrator
-- 2026-12-09 00:41 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · dispatcher
-- 2026-12-09 01:38 UTC · `fix-watchdog-rule-support-builds-1` s1 done (all) · headless
-- 2026-12-09 01:38 UTC · `fix-watchdog-rule-support-builds-1` PR 1163, note (all) · orchestrator
-- 2026-12-09 01:38 UTC · `fix-watchdog-rule-support-builds-1` → build-complete, note (all) · headless
-- 2026-12-09 01:38 UTC · `fix-watchdog-rule-support-builds-1` note (all) · orchestrator
-- 2026-12-09 01:38 UTC · `fix-watchdog-rule-support-builds-1` note (all) · orchestrator
-- 2026-12-09 01:38 UTC · `fix-watchdog-rule-support-builds-1` note (all) · orchestrator
-- 2026-12-09 01:39 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
-- 2026-12-09 01:41 UTC · `fix-watchdog-rule-support-builds-1` → merging-pr, note (all) · lander
-- 2026-12-09 01:41 UTC · `fix-watchdog-rule-support-builds-1` → pr-pulling-main (all) · lander
-- 2026-12-09 01:41 UTC · `fix-watchdog-rule-support-builds-1` → running-ci (all) · lander
-- 2026-12-09 02:17 UTC · `fix-watchdog-rule-support-builds-1` → merging-main (all) · lander
-- 2026-12-09 02:17 UTC · `fix-watchdog-rule-support-builds-1` → landed, merged, note (all) · lander
 - 2026-12-09 02:17 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
 - 2026-12-09 02:17 UTC · `fix-watchdog-rule-support-builds-1` note (all) · verify
 - 2026-12-09 02:17 UTC · `fix-watchdog-rule-support-builds-1` note (all) · orchestrator
@@ -1253,6 +1239,20 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-09 18:40 UTC · `runpod-mcp-bridge-for-axhub` added (0 steps) (fresh-dec-4) · console-token
 - 2026-12-09 18:42 UTC · `runpod-mcp-bridge-for-axhub` → splitting (fresh-dec-4) · orchestrator
 - 2026-12-09 18:42 UTC · `runpod-mcp-bridge-for-axhub` → split, note (fresh-dec-4) · orchestrator
+- 2026-12-09 22:59 UTC · `runpod-mcp-bridge-for-axhub-opus` added (2 steps) (all) · Brett (voice)
+- 2026-12-09 23:00 UTC · `text-threads-johnny-appleseed-shows` added (1 steps) (all) · Brett (voice)
+- 2026-12-09 23:00 UTC · `runpod-mcp-bridge-for-axhub-opus` → splitting (all) · orchestrator
+- 2026-12-09 23:00 UTC · `runpod-mcp-bridge-for-axhub-opus` → split (all) · orchestrator
+- 2026-12-09 23:00 UTC · `text-threads-johnny-appleseed-shows` → splitting (all) · orchestrator
+- 2026-12-09 23:00 UTC · `text-threads-johnny-appleseed-shows` → split (all) · orchestrator
+- 2026-12-09 23:01 UTC · `runpod-mcp-bridge-for-axhub` → archived, note (fresh-dec-4) · console
+- 2026-12-09 23:02 UTC · `gizmo-voice` → archived, note (all) · console
+- 2026-12-09 23:02 UTC · `terminal-tabs-left` → archived, note (all) · console
+- 2026-12-09 23:02 UTC · `interface-roller` → archived, note (all) · console
+- 2026-12-09 23:03 UTC · `amberx-approvals-fix` → archived, note (all) · console
+- 2026-12-09 23:03 UTC · `icon-browser-manager` → archived, note (all) · console
+- 2026-12-09 23:03 UTC · `token-usage-log-accounts-plan-studio-control-small-steps` → archived, note (all) · console
+- 2026-12-09 23:03 UTC · `headless-progress-file-lean-claude-md-chain` → archived, note (all) · console
 
 ## Token passes (log)
 
