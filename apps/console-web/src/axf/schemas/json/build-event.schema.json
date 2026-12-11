@@ -76,6 +76,7 @@
             "landed",
             "complete",
             "escalated",
+            "fix-merge-failed",
             "archived",
             "splitting",
             "split",

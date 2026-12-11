@@ -92,11 +92,7 @@ ok(len(v["settings"]) >= 25 and all(s.get("description") for s in v["settings"])
 r = put({"noWait.enabled": True})
 ok(r.status_code == 403 and "owner-only" in r.json().get("message", ""), "console token → No wait refused (403)")
 ok(not all_pass(), "no pass after the refusal")
-ok(put({"builds.launchWithoutAsking": True}).status_code == 403, "launch without asking is owner-only")
-ok(put({"builds.budgetPerBuildUsd": 100}).status_code == 200, "setting a budget cap where there is none is a lowering")
-ok(put({"builds.budgetPerBuildUsd": 400}).status_code == 403, "raising a budget cap needs Brett")
-ok(put({"builds.budgetPerBuildUsd": 0}).status_code == 403, "so does removing it (0 = no cap)")
-ok(put({"builds.budgetPerBuildUsd": 5}).status_code == 200, "lowering it is fine")
+ok(put({"noWait.includeIrreversible": True}).status_code == 403, "include irreversible is owner-only")
 r = put({"talking.length": "detailed", "followAmber.enabled": True})
 ok(r.status_code == 200 and r.json()["values"]["talking.length"] == "detailed" and r.json()["values"]["followAmber.enabled"] is True, "non-owner settings change")
 
@@ -147,8 +143,8 @@ def wall_session(name: str = "admin", role: str = "admin", sig_ok: bool = True) 
 
 
 ADMIN = wall_session()
-OWNER_KEYS = {"builds.launchWithoutAsking": (True, False), "builds.fableUpgradeApproval": (True, False), "builds.uiReviewGate": None,
-              "builds.defaultModel": None, "noWait.includeIrreversible": (True, False), "noWait.autoOffAtNight": None}
+flip = lambda k: {k: not next(x["value"] for x in get()["settings"] if x["key"] == k)}  # noqa: E731 — a real change of an owner-only toggle
+OWNER_KEYS = {"noWait.includeIrreversible": (True, False), "noWait.autoOffAtNight": None}
 for spec in get()["settings"]:
     k = spec["key"]
     if spec["owner"] is not True or (k not in OWNER_KEYS and not k.startswith("noWait.")) or k == "noWait.enabled":
@@ -162,17 +158,15 @@ for spec in get()["settings"]:
         continue
     r1, r2 = put({k: a}, ADMIN), put({k: b}, ADMIN)
     ok(r1.status_code == 200 and r1.json()["values"][k] == a and r2.status_code == 200 and r2.json()["values"][k] == b, f"admin console login toggles owner-only {k} on and off")
-ok(next(s for s in get()["settings"] if s["key"] == "builds.launchWithoutAsking")["changed"]["via"] == "console", "recorded as Brett's console click")
+ok(next(s for s in get()["settings"] if s["key"] == "noWait.includeIrreversible")["changed"]["via"] == "console", "recorded as Brett's console click")
 r = put({"noWait.enabled": True, "noWait.duration": "1h"}, ADMIN)
 ok(r.status_code == 200 and all_pass().get("approvedVia") == "console", "admin login turns No wait on with a real pass")
 ok(put({"noWait.enabled": False}, ADMIN).status_code == 200 and not all_pass(), "and off again")
-ok(put({"builds.budgetPerBuildUsd": 40}, ADMIN).status_code == 200, "admin login raises the budget per build")
-ok(put({"builds.launchWithoutAsking": True}, wall_session(sig_ok=False)).status_code == 403, "a forged wall signature is still only the token: refused")
-ok(put({"builds.launchWithoutAsking": True}, wall_session("conrad", "user")).status_code == 403, "a non-admin wall user is refused")
-ok(put({"builds.launchWithoutAsking": True}, {k: v for k, v in ADMIN.items() if k != "origin"}).status_code == 403, "a cross-site (no origin) session write is refused")
-ok(put({"builds.budgetPerBuildUsd": 400}).status_code == 403, "the bare console token (Claude sessions, MCP) still can't raise")
+ok(put(flip("noWait.includeIrreversible"), wall_session(sig_ok=False)).status_code == 403, "a forged wall signature is still only the token: refused")
+ok(put(flip("noWait.includeIrreversible"), wall_session("conrad", "user")).status_code == 403, "a non-admin wall user is refused")
+ok(put(flip("noWait.includeIrreversible"), {k: v for k, v in ADMIN.items() if k != "origin"}).status_code == 403, "a cross-site (no origin) session write is refused")
 os.environ["CLAUDECODE"] = "1"
-ok(put({"builds.launchWithoutAsking": True}, ADMIN).status_code == 403, "inside a Claude session even the admin headers don't count")
+ok(put(flip("noWait.includeIrreversible"), ADMIN).status_code == 403, "inside a Claude session even the admin headers don't count")
 os.environ.pop("CLAUDECODE", None)
 
 # views: per device, over REST

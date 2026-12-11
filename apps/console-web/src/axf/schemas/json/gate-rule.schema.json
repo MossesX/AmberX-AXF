@@ -182,6 +182,36 @@
             "none"
           ],
           "description": "auto-lander: where maxAttempts reached is reported"
+        },
+        "sizeCapLines": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000000,
+          "default": 0,
+          "description": "auto-lander: lines one PR may carry before a build is split into 2, 3 or more PRs; 0 = no cap, one PR per build"
+        },
+        "sizeCapSetBy": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "auto-lander: who set sizeCapLines by hand; absent = it is a default"
+        },
+        "timeoutMin": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30,
+          "description": "post-merge-smoke: minutes the whole smoke test on main may take before it counts as failed"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "lander",
+              "pipeline",
+              "account-switch",
+              "console-health"
+            ]
+          },
+          "description": "post-merge-smoke: the checks the smoke test runs, by name"
         }
       },
       "additionalProperties": true

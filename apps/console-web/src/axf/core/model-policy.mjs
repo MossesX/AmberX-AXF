@@ -8,8 +8,8 @@
  * files, simple styling, docs, boilerplate). Unsure = Fable. `MODEL_POLICY.work` is the ONE word list for that;
  * `modelForWork` reads it and nothing else keeps a second list.
  *
- * ONE registry for every place that picks, checks, coerces or launches a model: job-type@1 (job-type-rules.mjs), the
- * agent swarm roster and planner (swarm-core.mjs), the plan's model picker (cli/plan.mjs), the builds store (Fable /
+ * ONE registry for every place that picks, checks, coerces or launches a model: the
+ * plan's model picker (cli/plan.mjs), the builds store (Fable /
  * Opus steps), the Pipeline 2.0 dispatcher and the headless launchers. Pure, no I/O. `axf schemas` writes it as
  * framework/schemas/model-policy.json for Python readers; framework/spec/check-model-policy.mjs keeps every reader in
  * step.

@@ -4,8 +4,6 @@
  * asset `default-console-web-appmenu` (src/assets/app-menu/default-console-web-appmenu.json, app-menus@1); plugins add their own entries from `plugins/<folder>/web/menu.ts`.
  *
  * Live lists the console registers (filled when their submenu opens, capped with "More…" opening the full view):
- *   console.pending       open pending builds            → Pending builds (row flashed)
- *   console.queue         build-queue steps not done     → Build queue (row flashed)
  *   console.features      plan features not built yet    → the feature in its own window
  *   console.libraries     installable libraries          → Libraries (row flashed)
  *   console.modules       framework modules              → Modules & packages (row flashed)
@@ -21,8 +19,6 @@ export const CONSOLE_MENU_ID = 'ai.amberx.axf.console.menu';
 export const CHROME_TOGGLES = ['toolbar', 'nav-menu', 'banner'] as const;
 
 export const CONSOLE_PROVIDERS = {
-  pending: { id: 'console.pending', max: 12, moreAction: 'nav:pending', moreLabel: 'All pending builds…' },
-  queue: { id: 'console.queue', max: 12, moreAction: 'nav:build', moreLabel: 'The whole build queue…' },
   features: { id: 'console.features', max: 12, moreAction: 'nav:plan', moreLabel: 'Every feature in the Plan…' },
   libraries: { id: 'console.libraries', max: 14, moreAction: 'nav:libraries', moreLabel: 'All libraries…' },
   modules: { id: 'console.modules', max: 14, moreAction: 'nav:modules', moreLabel: 'All modules…' },
@@ -32,8 +28,6 @@ export const CONSOLE_PROVIDERS = {
   amberPlugins: { id: 'amber.plugins', max: 80, moreAction: 'settings.open:plugins', moreLabel: 'Settings → Plugins…' },
 } as const;
 
-/** Runtime counter: pending builds not complete (badge on Builds → Pending builds). */
-export const PENDING_BADGE = 'pending.open';
 
 /** The console's own contributions (the chrome toggles come from the framework's `chromeToggleItems`). */
 export const consoleMenuContributions: Omit<AppMenuContribution, 'module'>[] = [

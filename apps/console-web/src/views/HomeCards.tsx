@@ -22,7 +22,6 @@ import { consoleTokens, readLocal, writeLocal, type Status } from '../api';
 import { pluginFetch } from '../plugins';
 import { useStore, type ConsoleStore } from '../store';
 import { PlanSummaryCard } from './Plan';
-import { BuildSummaryCard } from './BuildManager';
 
 /* ------------------------------------------------------------------ the console's own reads (source kind "console") */
 
@@ -33,7 +32,6 @@ interface ConsoleRead { title: string; read: (s: ConsoleStore) => unknown; panel
 /** Reads the console answers itself (open registry: add one here and every card picker offers it). */
 export const CONSOLE_READS: Record<string, ConsoleRead> = {
   'plan.summary': { title: 'Plan summary', read: () => ({ panel: true }), panel: () => <PlanSummaryCard />, open: 'plan' },
-  'builds.summary': { title: 'Build summary', read: () => ({ panel: true }), panel: () => <BuildSummaryCard />, open: 'builds' },
   'tracker.coverage': {
     title: 'Coverage per tracker tab', open: 'tracker',
     read: (s) => TABS.map(([id, label]) => { const c = s.coverage(id) as Record<Status, number>; const total = Math.max(1, Object.values(c).reduce((a, b) => a + b, 0)); return { id, label, ...c, total }; }),

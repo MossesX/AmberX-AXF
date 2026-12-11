@@ -145,40 +145,6 @@
         "order": 20,
         "items": [
           {
-            "id": "pending",
-            "label": "Pending builds",
-            "icon": "clock",
-            "action": "nav:pending",
-            "badge": "pending.open",
-            "order": 10
-          },
-          {
-            "id": "pending-open",
-            "label": "Open pending items",
-            "icon": "list",
-            "provider": "console.pending",
-            "order": 11
-          },
-          {
-            "id": "queue",
-            "label": "Build queue",
-            "icon": "play",
-            "action": "nav:build",
-            "order": 12
-          },
-          {
-            "id": "queue-left",
-            "label": "Queue steps left",
-            "icon": "list",
-            "provider": "console.queue",
-            "order": 13
-          },
-          {
-            "id": "s1",
-            "separator": true,
-            "order": 20
-          },
-          {
             "id": "plan",
             "label": "Plan",
             "icon": "layers",

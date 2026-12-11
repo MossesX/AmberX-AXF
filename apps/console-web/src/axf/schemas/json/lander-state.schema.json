@@ -127,7 +127,8 @@
               "landing",
               "idle",
               "skipped",
-              "error"
+              "error",
+              "reverted"
             ]
           },
           "mode": {
@@ -148,6 +149,8 @@
               "token-missing",
               "locked",
               "error",
+              "smoke-running",
+              "fix-merge-failed",
               ""
             ]
           },
@@ -252,7 +255,10 @@
               "fix-pending",
               "fix-open",
               "fix-landed",
-              "landing-on-fix"
+              "landing-on-fix",
+              "merged-after-fix",
+              "smoke-running",
+              "fix-merge-failed"
             ]
           },
           "rule": {
@@ -306,6 +312,35 @@
                 "at": {
                   "type": "string"
                 }
+              }
+            }
+          },
+          "fixMergeFailure": {
+            "type": "object",
+            "required": [
+              "mergeSha"
+            ],
+            "description": "fix-merge-failed: it merged right after its green fix PR, the smoke test on main failed and the merge was reverted",
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "mergeSha": {
+                "type": "string"
+              },
+              "revertSha": {
+                "type": "string"
+              },
+              "failed": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "the smoke checks that failed, by name"
+              },
+              "fixBuild": {
+                "type": "string",
+                "description": "the Fable fix build that has it"
               }
             }
           }

@@ -89,7 +89,7 @@ ok(C.classify(ts, "deploys", "deployed:r:w:b")["id"] == "deploy.done", "longest 
 ok(C.classify(ts, "deploys", "deploys:r:w:b")["id"] == "deploy.failed", "whole source")
 ok(C.classify(ts, "system", "system:claude-code-token")["id"] == "account.claude", "accounts split off health")
 ok(C.classify(ts, "nobody", "z") is None, "unknown source")
-ok(C.classify(ts, "ci", "z", "builds.done")["id"] == "builds.done", "forced type (test send)")
+ok(C.classify(ts, "ci", "z", "deploy.done")["id"] == "deploy.done", "forced type (test send)")
 for bad, why in (({"priority": "loud"}, "bad priority"), ({"channel": "fax"}, "bad channel"), ({}, "empty")):
     try:
         C.clean_patch(plain, bad)
@@ -131,7 +131,7 @@ hub = A.AlertHub(Path(tempfile.mkdtemp()))
 cx.set_context(raise_alert=lambda i: hub.raise_alert(i)[0], resolve_alerts=hub.resolve, alerts_changed=hub.touch)
 owner_flag = {"on": False}
 plugin_services.provide("control@1", types.SimpleNamespace(owner=lambda r: owner_flag["on"]), folder="fake-control")
-store: dict = {"notify.quietHours": False, "notify.quietStart": "22:00", "notify.quietEnd": "07:00", "notify.buildDone": True}
+store: dict = {"notify.quietHours": False, "notify.quietStart": "22:00", "notify.quietEnd": "07:00"}
 
 
 class FakeSettings:
@@ -186,19 +186,9 @@ c.post("/app", json={"app": "amberx", "on": False})
 ok(not phone(), "AmberX switched off as an app")
 c.post("/app", json={"app": "amberx", "on": True})
 
-hub.raise_alert({"source": "builds", "severity": "success", "title": "Built", "key": "built:a"})
-ok("built:a" in phone(), "build done reaches the phone though AmberX ignores success")
-ok(next(a for a in hub.snapshot(phone=True)["alerts"] if a["key"] == "built:a")["severity"] == "warning", "promoted for the phone")
 hub.raise_alert({"source": "maintenance", "severity": "info", "title": "Note", "key": "maintenance:jobs"})
 ok(next((a for a in hub.snapshot(phone=True)["alerts"] if a["key"] == "maintenance:jobs"), {}).get("severity") == "info", "others keep their severity")
-hub.resolve(["built:a"])
-ok(any(a["key"] == "built:a" and a["resolved"] for a in hub.snapshot(phone=True)["alerts"]), "resolved ones still reach the phone, so it clears them")
 
-store["notify.buildDone"] = False
-mod._refresh_settings()
-ok(c.get("/check", params={"type": "builds.done"}).json()["why"] == "Off in Claude settings", "the Claude setting counts")
-c.post("/set", json={"type": "builds.done", "enabled": True})
-ok(store["notify.buildDone"] is True, "the panel writes the same switch")
 
 hub.raise_alert({"source": "somebody-new", "severity": "error", "title": "New", "key": "n"})
 ids = [t["id"] for t in c.get("/types").json()["types"]]

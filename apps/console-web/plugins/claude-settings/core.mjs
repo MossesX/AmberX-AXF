@@ -12,22 +12,45 @@
  * Brett's signed-in console session (never from a request body, an MCP call, a CLI flag or the environment);
  * `owner: "raise"` numbers may be lowered by anyone and raised only by the owner (a toggle: anyone switches it off, only
  * the owner switches it on); `locked` settings change for nobody.
- * Retired keys (pipeline-policy@1, Dec 7 2026): the old per-watcher retry and alert keys and builds.fillSlots are no
- * longer settings. A stored one is folded into pipeline.retries / pipeline.alerts when the document is read
- * (framework/core/pipeline-policy.mjs `migrate`), and leaves the document on its next write or with `migrate`. A caller
- * that still sets one is answered, not failed: the key is listed under `ignored` with what replaced it.
+ * Retired keys (Dec 11 2026, the build pipeline was removed): every builds.*, pipeline.*, verification.* and headless.*
+ * key, and notify.buildDone / notify.blocked, are no longer settings. A stored one is left out when the document is
+ * read, and leaves the document on its next write or with `migrate`. A caller that still sets one is answered, not
+ * failed: the key is listed under `ignored`.
  * The No wait switch itself does nothing here: the console server turns it into a standing all-scope veto pass
  * (control-pass@1, token-control) with the same owner approval, and revokes it when the switch goes off.
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { nonHumanSource } from '../../../../framework/core/model-switch.mjs';
 import * as files from '../../../../framework/core/data-files.mjs';
-import { isLegacyKey, migrate, replacedBy } from '../../../../framework/core/pipeline-policy.mjs';
 import { VIEW_FRAME, deviceOk, normView, viewProblem } from './web/view-core.mjs';
 
 export const FRAME = 'claude-settings@1';
+
+/** Keys that are no longer settings (the build pipeline was removed, Dec 11 2026). */
+const RETIRED_PREFIX = /^(builds|pipeline|verification|headless|watchdog)\./;
+const RETIRED_KEYS = new Set(['notify.buildDone', 'notify.blocked']);
+const isLegacyKey = (key) => RETIRED_PREFIX.test(String(key)) || RETIRED_KEYS.has(String(key));
+/** The stored values without retired keys. → { values, moved: [], dropped, changed } */
+function migrate(values) {
+  const out = { ...(values ?? {}) };
+  const dropped = Object.keys(out).filter(isLegacyKey);
+  for (const k of dropped) delete out[k];
+  return { values: out, moved: [], dropped, changed: dropped.length > 0 };
+}
+const clip = (v, n) => String(v ?? '').slice(0, n);
+/** Why an owner approval does not count here: this process runs inside a Claude session, headless run or agent ('' = it may). */
+export function nonHumanSource(env = {}, headers = {}) {
+  const e = env ?? {}; const h = {};
+  for (const [k, v] of Object.entries(headers ?? {})) h[String(k).toLowerCase()] = String(v ?? '');
+  if (e.CLAUDECODE) return 'a Claude Code session (CLAUDECODE)';
+  if (e.CLAUDE_CODE_ENTRYPOINT) return `a Claude Code run (${clip(e.CLAUDE_CODE_ENTRYPOINT, 40)})`;
+  if (e.AI_AGENT) return `an AI agent (${clip(e.AI_AGENT, 60)})`;
+  if (['headless', 'agent'].includes(e.AXF_SURFACE)) return `a ${e.AXF_SURFACE} run (AXF_SURFACE)`;
+  if (e.AXF_SESSION) return `session ${clip(e.AXF_SESSION, 60)} (AXF_SESSION)`;
+  for (const k of ['x-axhub-session', 'x-axhub-source']) if (h[k] && h[k] !== 'console') return `${clip(h[k], 60)} (${k})`;
+  return '';
+}
 export const FOLDER = 'claude-settings';
 export const HERE = dirname(fileURLToPath(import.meta.url));
 export const ROOT = resolve(process.env.AXF_ROOT || join(HERE, '../../../..'));
@@ -144,12 +167,11 @@ function writeDoc({ retired, ...d }) {
 }
 /** What a retired key was replaced by, in plain words. */
 export function retiredNote(key) {
-  const to = replacedBy(key);
-  return to ? `${key} is no longer a setting: ${to} replaced it` : `${key} was removed: nothing replaced it`;
+  return `${key} was removed with the build pipeline: nothing replaced it`;
 }
 /**
- * Write the stored document without its retired keys (their values already folded into pipeline.retries /
- * pipeline.alerts). Nothing in force changes: the view reads the same before and after. → { moved, dropped }
+ * Write the stored document without its retired keys. Nothing in force changes: the view reads the same before and
+ * after. → { moved, dropped }
  */
 export function migrateStore({ by = 'system', now = new Date() } = {}) {
   const doc = readDoc();

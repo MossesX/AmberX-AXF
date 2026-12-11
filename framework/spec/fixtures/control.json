@@ -155,35 +155,16 @@
       "target": "amberx.lists",
       "path": "inbox"
     },
-    "act-build-step": {
+    "act-plan-step": {
       "op": "act",
-      "target": "planner.builds",
-      "path": "token-control",
+      "target": "planner.plans",
+      "path": "md-studio",
       "action": "step",
       "input": {
         "step": "s3",
         "done": true
       },
       "by": "claude"
-    },
-    "act-build-approve": {
-      "op": "act",
-      "target": "planner.builds",
-      "path": "token-control",
-      "action": "approve",
-      "input": {
-        "phase": 2
-      }
-    },
-    "act-plan-build": {
-      "op": "act",
-      "target": "planner.plans",
-      "path": "md-studio",
-      "action": "build",
-      "input": {
-        "profile": "urgent",
-        "buildId": "md-studio"
-      }
     },
     "add-plan": {
       "op": "add",
@@ -334,9 +315,6 @@
       "act": "write"
     },
     "actEffects": {
-      "planner.builds": {
-        "delete": "destructive"
-      },
       "console.screens": {
         "open": "navigate"
       },
@@ -419,7 +397,6 @@
       "amberx.items",
       "amberx.lists",
       "planner.plans",
-      "planner.builds",
       "console.screens",
       "console.dialogs",
       "console.settings",
@@ -507,14 +484,6 @@
         "act"
       ],
       "planner.plans": [
-        "list",
-        "get",
-        "set",
-        "add",
-        "remove",
-        "act"
-      ],
-      "planner.builds": [
         "list",
         "get",
         "set",
@@ -846,7 +815,6 @@
     "amberx.items": null,
     "amberx.lists": null,
     "planner.plans": null,
-    "planner.builds": null,
     "console.screens": null,
     "console.dialogs": null,
     "console.settings": null,
@@ -1084,38 +1052,17 @@
       "target": "amberx.lists",
       "path": "inbox"
     },
-    "act-build-step": {
+    "act-plan-step": {
       "$axf": "control@1",
       "op": "act",
-      "target": "planner.builds",
-      "path": "token-control",
+      "target": "planner.plans",
+      "path": "md-studio",
       "action": "step",
       "input": {
         "step": "s3",
         "done": true
       },
       "by": "claude"
-    },
-    "act-build-approve": {
-      "$axf": "control@1",
-      "op": "act",
-      "target": "planner.builds",
-      "path": "token-control",
-      "action": "approve",
-      "input": {
-        "phase": 2
-      }
-    },
-    "act-plan-build": {
-      "$axf": "control@1",
-      "op": "act",
-      "target": "planner.plans",
-      "path": "md-studio",
-      "action": "build",
-      "input": {
-        "profile": "urgent",
-        "buildId": "md-studio"
-      }
     },
     "add-plan": {
       "$axf": "control@1",
@@ -1315,16 +1262,14 @@
     "remove-system-list": [
       "inbox is a system list and can't be removed"
     ],
-    "act-build-step": [],
-    "act-build-approve": [],
-    "act-plan-build": [],
+    "act-plan-step": [],
     "add-plan": [],
     "remove-item": [],
     "wrong-op": [
       "op must be one of: list, get, set, reset, add, remove, act"
     ],
     "wrong-target": [
-      "target must be one of: tokens.theme, tokens.style, tokens.layout, tokens.typography, tokens.density, tokens.sizing, tokens.look, tokens.custom, tokens.slots, amberx.items, amberx.lists, planner.plans, planner.builds, console.screens, console.dialogs, console.settings, console.actions, console.nav, console.clients, pass.scopes, plugins.commands, plugins.reads, tokens.nav, console.control, tokens.instances, console.pluginsettings, console.toolbars"
+      "target must be one of: tokens.theme, tokens.style, tokens.layout, tokens.typography, tokens.density, tokens.sizing, tokens.look, tokens.custom, tokens.slots, amberx.items, amberx.lists, planner.plans, console.screens, console.dialogs, console.settings, console.actions, console.nav, console.clients, pass.scopes, plugins.commands, plugins.reads, tokens.nav, console.control, tokens.instances, console.pluginsettings, console.toolbars"
     ],
     "token-op-on-entity": [
       "amberx.items does not take reset (it takes list, get, set, add, remove, act)"
@@ -1340,7 +1285,7 @@
     ],
     "not-an-object": [
       "op must be one of: list, get, set, reset, add, remove, act",
-      "target must be one of: tokens.theme, tokens.style, tokens.layout, tokens.typography, tokens.density, tokens.sizing, tokens.look, tokens.custom, tokens.slots, amberx.items, amberx.lists, planner.plans, planner.builds, console.screens, console.dialogs, console.settings, console.actions, console.nav, console.clients, pass.scopes, plugins.commands, plugins.reads, tokens.nav, console.control, tokens.instances, console.pluginsettings, console.toolbars"
+      "target must be one of: tokens.theme, tokens.style, tokens.layout, tokens.typography, tokens.density, tokens.sizing, tokens.look, tokens.custom, tokens.slots, amberx.items, amberx.lists, planner.plans, console.screens, console.dialogs, console.settings, console.actions, console.nav, console.clients, pass.scopes, plugins.commands, plugins.reads, tokens.nav, console.control, tokens.instances, console.pluginsettings, console.toolbars"
     ],
     "console-open-screen": [],
     "console-open-settings": [],
@@ -1488,17 +1433,7 @@
         "requires": "control.amberx.delete",
         "confirm": null
       },
-      "act-build-step": {
-        "ok": true,
-        "effect": "write",
-        "requires": "control.planner.write"
-      },
-      "act-build-approve": {
-        "ok": true,
-        "effect": "write",
-        "requires": "control.planner.write"
-      },
-      "act-plan-build": {
+      "act-plan-step": {
         "ok": true,
         "effect": "write",
         "requires": "control.planner.write"
@@ -1745,17 +1680,7 @@
         "requires": "control.amberx.delete",
         "confirm": null
       },
-      "act-build-step": {
-        "ok": true,
-        "effect": "write",
-        "requires": "control.planner.write"
-      },
-      "act-build-approve": {
-        "ok": true,
-        "effect": "write",
-        "requires": "control.planner.write"
-      },
-      "act-plan-build": {
+      "act-plan-step": {
         "ok": true,
         "effect": "write",
         "requires": "control.planner.write"
@@ -2006,19 +1931,7 @@
         "requires": "control.amberx.delete",
         "confirm": null
       },
-      "act-build-step": {
-        "ok": false,
-        "code": "denied",
-        "requires": "control.planner.write",
-        "confirm": null
-      },
-      "act-build-approve": {
-        "ok": false,
-        "code": "denied",
-        "requires": "control.planner.write",
-        "confirm": null
-      },
-      "act-plan-build": {
+      "act-plan-step": {
         "ok": false,
         "code": "denied",
         "requires": "control.planner.write",
@@ -2286,19 +2199,7 @@
         "requires": "control.amberx.delete",
         "confirm": null
       },
-      "act-build-step": {
-        "ok": false,
-        "code": "denied",
-        "requires": "control.planner.write",
-        "confirm": null
-      },
-      "act-build-approve": {
-        "ok": false,
-        "code": "denied",
-        "requires": "control.planner.write",
-        "confirm": null
-      },
-      "act-plan-build": {
+      "act-plan-step": {
         "ok": false,
         "code": "denied",
         "requires": "control.planner.write",
@@ -2565,19 +2466,7 @@
         "requires": "control.amberx.delete",
         "confirm": null
       },
-      "act-build-step": {
-        "ok": false,
-        "code": "denied",
-        "requires": "control.planner.write",
-        "confirm": null
-      },
-      "act-build-approve": {
-        "ok": false,
-        "code": "denied",
-        "requires": "control.planner.write",
-        "confirm": null
-      },
-      "act-plan-build": {
+      "act-plan-step": {
         "ok": false,
         "code": "denied",
         "requires": "control.planner.write",
@@ -2849,19 +2738,7 @@
         "requires": "control.amberx.delete",
         "confirm": null
       },
-      "act-build-step": {
-        "ok": false,
-        "code": "denied",
-        "requires": "control.planner.write",
-        "confirm": null
-      },
-      "act-build-approve": {
-        "ok": false,
-        "code": "denied",
-        "requires": "control.planner.write",
-        "confirm": null
-      },
-      "act-plan-build": {
+      "act-plan-step": {
         "ok": false,
         "code": "denied",
         "requires": "control.planner.write",
@@ -3133,19 +3010,7 @@
         "requires": "control.amberx.delete",
         "confirm": null
       },
-      "act-build-step": {
-        "ok": false,
-        "code": "denied",
-        "requires": "control.planner.write",
-        "confirm": null
-      },
-      "act-build-approve": {
-        "ok": false,
-        "code": "denied",
-        "requires": "control.planner.write",
-        "confirm": null
-      },
-      "act-plan-build": {
+      "act-plan-step": {
         "ok": false,
         "code": "denied",
         "requires": "control.planner.write",
@@ -3412,19 +3277,7 @@
         "requires": "control.amberx.delete",
         "confirm": null
       },
-      "act-build-step": {
-        "ok": false,
-        "code": "denied",
-        "requires": "control.planner.write",
-        "confirm": null
-      },
-      "act-build-approve": {
-        "ok": false,
-        "code": "denied",
-        "requires": "control.planner.write",
-        "confirm": null
-      },
-      "act-plan-build": {
+      "act-plan-step": {
         "ok": false,
         "code": "denied",
         "requires": "control.planner.write",
@@ -3619,8 +3472,8 @@
       "$axf": "control@1",
       "ok": true,
       "op": "act",
-      "target": "planner.builds",
-      "path": "token-control",
+      "target": "planner.plans",
+      "path": "md-studio",
       "action": "step",
       "changed": [
         "steps.s3.done"

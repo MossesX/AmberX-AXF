@@ -1,8 +1,7 @@
 /**
  * Cross-plugin parts through capabilities, never folder names (plugin-lifecycle@1): the planner targets need a plugin
- * that provides `service:plans@1` (its Node module `plans.mjs`, the same one its server part runs) and one that
- * provides `service:orchestrator@1` (`orchestrator.mjs`: load + act over the one builds store). Missing = the target
- * answers not_implemented and names the capability.
+ * that provides `service:plans@1` (its Node module `plans.mjs`, the same one its server part runs). Missing = the
+ * target answers not_implemented and names the capability.
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,7 +10,7 @@ import { ROOT, ControlError } from './common.mjs';
 
 const PLUGINS = join(ROOT, 'apps', 'console-web', 'plugins');
 /** Capability → the Node module its provider exposes (the provider's own CLI module, which every transport shares). */
-export const NODE_MODULES = { 'plans@1': 'plans.mjs', 'orchestrator@1': 'orchestrator.mjs' };
+export const NODE_MODULES = { 'plans@1': 'plans.mjs' };
 
 export function providerDir(capability) {
   let dirs = [];

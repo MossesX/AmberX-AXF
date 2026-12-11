@@ -1,0 +1,692 @@
+{
+  "$id": "axf/overlay-menu",
+  "tag": "overlay-menu@1",
+  "capability": "overlay-menu@1",
+  "states": [
+    "off",
+    "starting",
+    "on",
+    "error",
+    "unavailable"
+  ],
+  "verbs": [
+    "start",
+    "stop",
+    "toggle"
+  ],
+  "kinds": [
+    "switch",
+    "recorder"
+  ],
+  "policies": [
+    "allow",
+    "confirm"
+  ],
+  "patterns": {
+    "item": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+    "reason": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+    "intent": "^ai\\.amberx\\.phoneconnect\\.overlay\\.[A-Z][A-Z0-9]*(_[A-Z0-9]+)*_(START|STOP|TOGGLE)$",
+    "iso": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,6})?)?(Z|[+-]\\d{2}:\\d{2})$"
+  },
+  "limits": {
+    "item": 40,
+    "reason": 40,
+    "file": 300,
+    "items": 32
+  },
+  "items": {
+    "mic-mute": {
+      "id": "mic-mute",
+      "label": "Mute mic",
+      "onLabel": "Mic muted",
+      "kind": "switch",
+      "command": "mic",
+      "icon": "mic-off",
+      "foreground": null,
+      "engine": "",
+      "excludes": [],
+      "settings": []
+    },
+    "call-record": {
+      "id": "call-record",
+      "label": "Record call",
+      "onLabel": "Recording call",
+      "kind": "recorder",
+      "command": "call-record",
+      "icon": "phone-recording",
+      "foreground": {
+        "serviceTypes": [
+          "microphone"
+        ],
+        "permissions": [
+          "RECORD_AUDIO",
+          "FOREGROUND_SERVICE_MICROPHONE",
+          "POST_NOTIFICATIONS"
+        ],
+        "notification": true
+      },
+      "engine": "call-record",
+      "excludes": [
+        "bg-audio"
+      ],
+      "settings": [
+        "callRecord.mode"
+      ]
+    },
+    "bg-video": {
+      "id": "bg-video",
+      "label": "Background video",
+      "onLabel": "Recording video",
+      "kind": "recorder",
+      "command": "bg-video",
+      "icon": "video",
+      "foreground": {
+        "serviceTypes": [
+          "camera",
+          "microphone"
+        ],
+        "permissions": [
+          "CAMERA",
+          "RECORD_AUDIO",
+          "FOREGROUND_SERVICE_CAMERA",
+          "FOREGROUND_SERVICE_MICROPHONE",
+          "POST_NOTIFICATIONS"
+        ],
+        "notification": true
+      },
+      "engine": "bg-video",
+      "excludes": [],
+      "settings": [
+        "bgVideo.camera",
+        "bgVideo.quality"
+      ]
+    },
+    "bg-audio": {
+      "id": "bg-audio",
+      "label": "Background audio",
+      "onLabel": "Recording audio",
+      "kind": "recorder",
+      "command": "bg-audio",
+      "icon": "waveform",
+      "foreground": {
+        "serviceTypes": [
+          "mediaProjection",
+          "microphone"
+        ],
+        "permissions": [
+          "RECORD_AUDIO",
+          "FOREGROUND_SERVICE_MEDIA_PROJECTION",
+          "FOREGROUND_SERVICE_MICROPHONE",
+          "POST_NOTIFICATIONS"
+        ],
+        "notification": true
+      },
+      "engine": "recorder@1",
+      "excludes": [
+        "call-record"
+      ],
+      "settings": [
+        "bgAudio.micToo"
+      ]
+    }
+  },
+  "reasons": {
+    "no-permission": {
+      "label": "Android permission not granted",
+      "caution": false
+    },
+    "needs-phone-tap": {
+      "label": "Android only lets this start from a tap on the phone",
+      "caution": false
+    },
+    "consent-required": {
+      "label": "Android's capture prompt needs a yes on the phone",
+      "caution": false
+    },
+    "no-call": {
+      "label": "No phone call is in progress",
+      "caution": false
+    },
+    "samsung-recorder-missing": {
+      "label": "This firmware has no Samsung in-call recorder",
+      "caution": false
+    },
+    "busy": {
+      "label": "Another recording holds the microphone",
+      "caution": false
+    },
+    "camera-busy": {
+      "label": "Another app holds the camera",
+      "caution": false
+    },
+    "storage-full": {
+      "label": "The phone is out of storage",
+      "caution": false
+    },
+    "service-killed": {
+      "label": "Android stopped the recording service",
+      "caution": false
+    },
+    "not-supported": {
+      "label": "This phone build cannot do this",
+      "caution": false
+    },
+    "failed": {
+      "label": "It failed",
+      "caution": false
+    },
+    "speaker-off": {
+      "label": "Speakerphone is off: only your own voice is being recorded",
+      "caution": true
+    },
+    "mic-muted": {
+      "label": "The mic is muted: the mic track is silent",
+      "caution": true
+    },
+    "media-only": {
+      "label": "Mic track is off: only what the phone plays is being recorded",
+      "caution": true
+    }
+  },
+  "commands": {
+    "overlay.menu.open": {
+      "label": "Open the overlay menu",
+      "item": "",
+      "verb": "",
+      "policy": "allow",
+      "intent": "ai.amberx.phoneconnect.overlay.MENU_OPEN",
+      "arguments": {}
+    },
+    "overlay.mic.mute": {
+      "label": "Mute the microphone",
+      "item": "mic-mute",
+      "verb": "start",
+      "policy": "allow",
+      "intent": "ai.amberx.phoneconnect.overlay.MIC_MUTE_START",
+      "arguments": {}
+    },
+    "overlay.mic.unmute": {
+      "label": "Unmute the microphone",
+      "item": "mic-mute",
+      "verb": "stop",
+      "policy": "allow",
+      "intent": "ai.amberx.phoneconnect.overlay.MIC_MUTE_STOP",
+      "arguments": {}
+    },
+    "overlay.mic.toggle": {
+      "label": "Mute or unmute the microphone",
+      "item": "mic-mute",
+      "verb": "toggle",
+      "policy": "allow",
+      "intent": "ai.amberx.phoneconnect.overlay.MIC_MUTE_TOGGLE",
+      "arguments": {}
+    },
+    "overlay.call-record.start": {
+      "label": "Start recording the call",
+      "item": "call-record",
+      "verb": "start",
+      "policy": "confirm",
+      "intent": "ai.amberx.phoneconnect.overlay.CALL_RECORD_START",
+      "arguments": {
+        "mode": {
+          "enum": [
+            "speaker-mic",
+            "open-samsung-recorder"
+          ],
+          "setting": "callRecord.mode"
+        }
+      }
+    },
+    "overlay.call-record.stop": {
+      "label": "Stop recording the call",
+      "item": "call-record",
+      "verb": "stop",
+      "policy": "allow",
+      "intent": "ai.amberx.phoneconnect.overlay.CALL_RECORD_STOP",
+      "arguments": {}
+    },
+    "overlay.bg-video.start": {
+      "label": "Start the background video recorder",
+      "item": "bg-video",
+      "verb": "start",
+      "policy": "confirm",
+      "intent": "ai.amberx.phoneconnect.overlay.BG_VIDEO_START",
+      "arguments": {
+        "camera": {
+          "enum": [
+            "back",
+            "front"
+          ],
+          "setting": "bgVideo.camera"
+        },
+        "quality": {
+          "enum": [
+            "720p",
+            "1080p",
+            "4k"
+          ],
+          "setting": "bgVideo.quality"
+        }
+      }
+    },
+    "overlay.bg-video.stop": {
+      "label": "Stop the background video recorder",
+      "item": "bg-video",
+      "verb": "stop",
+      "policy": "allow",
+      "intent": "ai.amberx.phoneconnect.overlay.BG_VIDEO_STOP",
+      "arguments": {}
+    },
+    "overlay.bg-audio.start": {
+      "label": "Start the background audio recorder",
+      "item": "bg-audio",
+      "verb": "start",
+      "policy": "confirm",
+      "intent": "ai.amberx.phoneconnect.overlay.BG_AUDIO_START",
+      "arguments": {}
+    },
+    "overlay.bg-audio.stop": {
+      "label": "Stop the background audio recorder",
+      "item": "bg-audio",
+      "verb": "stop",
+      "policy": "allow",
+      "intent": "ai.amberx.phoneconnect.overlay.BG_AUDIO_STOP",
+      "arguments": {}
+    }
+  },
+  "forbiddenArguments": [
+    "mic",
+    "micToo"
+  ],
+  "intentPrefix": "ai.amberx.phoneconnect.overlay.",
+  "menuOpenIntent": "ai.amberx.phoneconnect.overlay.MENU_OPEN",
+  "intents": [
+    "ai.amberx.phoneconnect.overlay.MENU_OPEN",
+    "ai.amberx.phoneconnect.overlay.MIC_MUTE_START",
+    "ai.amberx.phoneconnect.overlay.MIC_MUTE_STOP",
+    "ai.amberx.phoneconnect.overlay.MIC_MUTE_TOGGLE",
+    "ai.amberx.phoneconnect.overlay.CALL_RECORD_START",
+    "ai.amberx.phoneconnect.overlay.CALL_RECORD_STOP",
+    "ai.amberx.phoneconnect.overlay.CALL_RECORD_TOGGLE",
+    "ai.amberx.phoneconnect.overlay.BG_VIDEO_START",
+    "ai.amberx.phoneconnect.overlay.BG_VIDEO_STOP",
+    "ai.amberx.phoneconnect.overlay.BG_VIDEO_TOGGLE",
+    "ai.amberx.phoneconnect.overlay.BG_AUDIO_START",
+    "ai.amberx.phoneconnect.overlay.BG_AUDIO_STOP",
+    "ai.amberx.phoneconnect.overlay.BG_AUDIO_TOGGLE"
+  ],
+  "settingsPrefix": "phoneConnect.overlayMenu",
+  "settings": {
+    "phoneConnect.overlayMenu.items": {
+      "path": "items",
+      "type": "items",
+      "label": "Menu items",
+      "default": [
+        {
+          "id": "mic-mute",
+          "shown": true
+        },
+        {
+          "id": "call-record",
+          "shown": true
+        },
+        {
+          "id": "bg-video",
+          "shown": true
+        },
+        {
+          "id": "bg-audio",
+          "shown": true
+        }
+      ]
+    },
+    "phoneConnect.overlayMenu.callRecord.mode": {
+      "path": "callRecord.mode",
+      "type": "enum",
+      "values": [
+        "speaker-mic",
+        "open-samsung-recorder"
+      ],
+      "label": "Call record",
+      "default": "speaker-mic"
+    },
+    "phoneConnect.overlayMenu.bgVideo.camera": {
+      "path": "bgVideo.camera",
+      "type": "enum",
+      "values": [
+        "back",
+        "front"
+      ],
+      "label": "Background video camera",
+      "default": "back"
+    },
+    "phoneConnect.overlayMenu.bgVideo.quality": {
+      "path": "bgVideo.quality",
+      "type": "enum",
+      "values": [
+        "720p",
+        "1080p",
+        "4k"
+      ],
+      "label": "Background video quality",
+      "default": "1080p"
+    },
+    "phoneConnect.overlayMenu.bgAudio.micToo": {
+      "path": "bgAudio.micToo",
+      "type": "boolean",
+      "label": "Record my mic too",
+      "default": true
+    }
+  },
+  "callRecordModes": [
+    "speaker-mic",
+    "open-samsung-recorder"
+  ],
+  "cameras": [
+    "back",
+    "front"
+  ],
+  "qualities": [
+    "720p",
+    "1080p",
+    "4k"
+  ],
+  "callRecord": {
+    "modes": {
+      "speaker-mic": {
+        "label": "Speaker and mic",
+        "records": "Your voice, and the other person only while the call is on speakerphone (the mic hears the speaker).",
+        "cannot": "With speakerphone off, on the earpiece, a headset or Bluetooth, the other person is not recorded. The call stream itself is never recorded.",
+        "producesFile": true
+      },
+      "open-samsung-recorder": {
+        "label": "Samsung's call recorder",
+        "records": "Both sides, by Samsung's own recorder in the Phone app, where this firmware has it. You tap Record there.",
+        "cannot": "The button only brings the call screen forward. It cannot press Record, cannot tell whether Samsung is recording and never gets the file (it stays in Samsung's Recordings).",
+        "producesFile": false
+      }
+    },
+    "never": [
+      "Recording the call stream directly: Android reserves it for system apps.",
+      "Recording a call through screen or media capture: Android leaves call audio out of both.",
+      "An accessibility-service route: not built and not promised."
+    ]
+  },
+  "planActions": [
+    "open-menu",
+    "start",
+    "stop",
+    "open-samsung-recorder",
+    "none",
+    "refuse"
+  ],
+  "events": [
+    "start",
+    "started",
+    "stop",
+    "stopped",
+    "fail",
+    "unavailable",
+    "available",
+    "caution"
+  ],
+  "voice": {
+    "overlay.menu.open": [
+      "open the overlay menu",
+      "open overlay menu",
+      "overlay menu",
+      "drop down the overlay"
+    ],
+    "overlay.mic.mute": [
+      "mute my mic",
+      "mute the mic",
+      "mute my microphone",
+      "mute the microphone",
+      "mic off"
+    ],
+    "overlay.mic.unmute": [
+      "unmute my mic",
+      "unmute the mic",
+      "unmute my microphone",
+      "unmute the microphone",
+      "mic on"
+    ],
+    "overlay.mic.toggle": [
+      "toggle my mic",
+      "toggle the mic",
+      "toggle mute"
+    ],
+    "overlay.call-record.start": [
+      "record this call",
+      "record the call",
+      "start call recording",
+      "start recording the call"
+    ],
+    "overlay.call-record.stop": [
+      "stop recording the call",
+      "stop call recording",
+      "stop the call recording"
+    ],
+    "overlay.bg-video.start": [
+      "start background video",
+      "start the background video recorder",
+      "record video in the background",
+      "start recording video"
+    ],
+    "overlay.bg-video.stop": [
+      "stop background video",
+      "stop the background video recorder",
+      "stop recording video"
+    ],
+    "overlay.bg-audio.start": [
+      "start background audio",
+      "start the background audio recorder",
+      "record audio in the background",
+      "start recording audio"
+    ],
+    "overlay.bg-audio.stop": [
+      "stop background audio",
+      "stop the background audio recorder",
+      "stop recording audio"
+    ]
+  },
+  "schemas": {
+    "state": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://amberx.ai/axf/schemas/overlay-menu-state.json",
+      "title": "overlay-menu@1: the state of the phone overlay's drop-down menu",
+      "type": "object",
+      "required": [
+        "$axf",
+        "at",
+        "open",
+        "items"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "$axf": {
+          "const": "overlay-menu@1"
+        },
+        "at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,6})?)?(Z|[+-]\\d{2}:\\d{2})$"
+        },
+        "open": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "state",
+              "since",
+              "file",
+              "reason"
+            ],
+            "additionalProperties": true,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+                "maxLength": 40,
+                "examples": [
+                  "mic-mute",
+                  "call-record",
+                  "bg-video",
+                  "bg-audio"
+                ]
+              },
+              "state": {
+                "enum": [
+                  "off",
+                  "starting",
+                  "on",
+                  "error",
+                  "unavailable"
+                ]
+              },
+              "since": {
+                "anyOf": [
+                  {
+                    "const": ""
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,6})?)?(Z|[+-]\\d{2}:\\d{2})$"
+                  }
+                ],
+                "description": "When the item entered this state."
+              },
+              "file": {
+                "type": "string",
+                "maxLength": 300,
+                "description": "A recorder's file: being written while on, the last finished one while off."
+              },
+              "reason": {
+                "anyOf": [
+                  {
+                    "const": ""
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+                    "maxLength": 40
+                  }
+                ],
+                "examples": [
+                  "no-permission",
+                  "needs-phone-tap",
+                  "consent-required",
+                  "no-call",
+                  "samsung-recorder-missing",
+                  "busy",
+                  "camera-busy",
+                  "storage-full",
+                  "service-killed",
+                  "not-supported",
+                  "failed",
+                  "speaker-off",
+                  "mic-muted",
+                  "media-only"
+                ],
+                "description": "Required on error and unavailable; on `on` only a caution word."
+              }
+            }
+          }
+        }
+      }
+    },
+    "settings": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://amberx.ai/axf/schemas/overlay-menu-settings.json",
+      "title": "overlay-menu@1: the settings under phoneConnect.overlayMenu",
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "items": {
+          "type": "array",
+          "maxItems": 32,
+          "default": [
+            {
+              "id": "mic-mute",
+              "shown": true
+            },
+            {
+              "id": "call-record",
+              "shown": true
+            },
+            {
+              "id": "bg-video",
+              "shown": true
+            },
+            {
+              "id": "bg-audio",
+              "shown": true
+            }
+          ],
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "shown"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+                "maxLength": 40
+              },
+              "shown": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "callRecord": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "enum": [
+                "speaker-mic",
+                "open-samsung-recorder"
+              ],
+              "default": "speaker-mic"
+            }
+          }
+        },
+        "bgVideo": {
+          "type": "object",
+          "properties": {
+            "camera": {
+              "enum": [
+                "back",
+                "front"
+              ],
+              "default": "back"
+            },
+            "quality": {
+              "enum": [
+                "720p",
+                "1080p",
+                "4k"
+              ],
+              "default": "1080p"
+            }
+          }
+        },
+        "bgAudio": {
+          "type": "object",
+          "properties": {
+            "micToo": {
+              "type": "boolean",
+              "default": true
+            }
+          }
+        }
+      }
+    }
+  }
+}

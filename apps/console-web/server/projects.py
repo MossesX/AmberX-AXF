@@ -1,8 +1,7 @@
 """Projects (projects@1) on the console server: the Python mirror of the read side of framework/plan/projects-core.mjs.
 
-A project is one workspace with its own builds, notes, to-dos, tasks, lists and plans. Each project owns one build
-profile (build-profiles@1), and the active project is the project owning the active profile (one switch, nothing to
-drift). The Node side (framework/cli/projects.mjs) owns the registry and every change; this module answers "which
+A project is one workspace with its own notes, to-dos, tasks, lists and plans. The active project is the registry's
+`active` (one switch, saved for everyone). The Node side (framework/cli/projects.mjs) owns the registry and every change; this module answers "which
 project is in force, and where does it keep a plugin's data?" for the server and its plugins (console_context:
 cx.project(), cx.project_dir(path), cx.project_of_profile(id)).
 
@@ -78,55 +77,35 @@ def notes_folder(project: dict[str, Any] | None) -> str:
 
 
 class Projects:
-    def __init__(self, root: Path, persist_root: Callable[[], Path | None], active_profile: Callable[[], dict[str, Any]]):
+    def __init__(self, root: Path, persist_root: Callable[[], Path | None]):
         self.root = Path(root)
         self.persist_root = persist_root
-        self.active_profile = active_profile
 
     def _file(self) -> Path:
         pr = self.persist_root()
         hub = Path(pr) / PROJECTS_REL if pr else None
         return hub if hub and hub.exists() else self.root / PROJECTS_REL
 
-    def registry(self) -> dict[str, Any]:
+    def _raw(self) -> Any:
         try:
-            raw = json.loads(self._file().read_text("utf-8"))
+            return json.loads(self._file().read_text("utf-8"))
         except (OSError, ValueError):
-            raw = {}
-        return normalize_registry(raw)
+            return {}
+
+    def registry(self) -> dict[str, Any]:
+        return normalize_registry(self._raw())
 
     def of_profile(self, profile_id: str | None, reg: dict[str, Any] | None = None) -> dict[str, Any]:
         reg = reg or self.registry()
         return next((p for p in reg["projects"] if p["profile"] == profile_id), reg["projects"][0])
 
     def active(self) -> dict[str, Any]:
-        """The project in force: the one owning the active build profile (AXF_BUILD_PROFILE pins it per process)."""
-        try:
-            prof = self.active_profile().get("id")
-        except Exception:  # noqa: BLE001 — a damaged profile registry reads as the base project
-            prof = "all"
-        return {**self.of_profile(prof), "active": True}
+        """The project in force: the registry's `active` pick (the base project when none, or when it is archived or gone)."""
+        raw = self._raw()
+        reg = normalize_registry(raw)
+        want = raw.get("active") if isinstance(raw, dict) else None
+        hit = next((p for p in reg["projects"] if p["id"] == want and p.get("status") != "archived"), None)
+        return {**(hit or reg["projects"][0]), "active": True}
 
     def dir(self, base_dir: Path | str) -> Path:
         return project_dir(base_dir, self.active())
-
-    # ---- a build's project (the builds store, builds@1: a build's first profile), cached on the store's rev
-    _builds: tuple[int, dict[str, str]] = (-2, {})
-
-    def build_profiles(self) -> dict[str, str]:
-        # the builds store itself (builds_store.py: the axf-data tables once cut over; Pipeline 2.0, no store.json)
-        import builds_store
-        store = builds_store.read(self.root)
-        rev = int(store.get("rev") or 0) if store else -1
-        if rev != self._builds[0]:
-            try:
-                m = {str(b.get("id")): (b.get("profiles") or ["all"])[0] for b in (store or {}).get("builds", []) if isinstance(b, dict) and b.get("id")}
-            except (AttributeError, TypeError):
-                m = {}
-            self._builds = (rev, m)
-        return self._builds[1]
-
-    def of_build(self, build_id: str | None) -> dict[str, Any] | None:
-        """The project a build belongs to (None for no build / an unknown one)."""
-        prof = self.build_profiles().get(str(build_id or ""))
-        return self.of_profile(prof) if prof else None

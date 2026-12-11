@@ -7,8 +7,7 @@
  *   … get [key] [--json]                     one setting, or all of them
  *   … set key=value [key=value…] [--by who] [--json]   non-owner settings only (owner-only ones: Brett, in the console)
  *   … registry [--json]                      the open registry (groups + settings)
- *   … migrate [--by who] [--json]            drop retired keys from the stored document (their values are already
- *                                            in force under pipeline.retries / pipeline.alerts); changes nothing else
+ *   … migrate [--by who] [--json]            drop retired keys from the stored document; changes nothing else
  *   … view [get] --device <id> | view set k=v… --device <id> | view devices   the view per device
  *   … policy [get] | policy plan             axHub's live tool policy; what the default would change
  *   … policy set                             always refused: only Brett's own hub session changes it
@@ -67,7 +66,7 @@ try {
     const values = r.view.values;
     out({ ok: true, changed: r.changed, ...(r.ignored ? { ignored: r.ignored } : {}), pass: passChange(r.changed, values), passInput: passFor(values), view: r.view });
   } else if (cmd === 'migrate') {
-    // retired keys out of the stored document (their values are already in force under pipeline.retries / pipeline.alerts)
+    // retired keys out of the stored document
     const r = migrateStore({ by: flag('--by') || process.env.AXF_SESSION || process.env.AXF_AGENT || 'cli' });
     out({ ok: true, ...r }, r.dropped.length ? [...r.moved.map((m) => `${m.from} → ${m.to} = ${show(m.value)}`), `removed: ${r.dropped.join(', ')}`].join('\n') : 'nothing to migrate');
   } else if (cmd === 'view') {

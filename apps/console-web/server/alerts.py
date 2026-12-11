@@ -9,8 +9,7 @@
 - **Delivery:** the bell (the stored list, streamed to the console), ntfy (JSON publish to any ntfy server) and web
   push (pywebpush + a VAPID key made on first use). Delivery runs on a worker thread so raising never waits on a phone.
 - **Sources** (each can be switched off in Settings → Alerts): GitHub Actions on the watched repos (`ci`, and `deploys`
-  for workflows whose name or file says deploy), the systems check, the pending build list (an item failing, breaking
-  or completing), plugins that fail to load or share an id, API crashes (middleware) and unclean restarts. Conflicts
+  for workflows whose name or file says deploy), the systems check, plugins that fail to load or share an id, API crashes (middleware) and unclean restarts. Conflicts
   and page crashes come from the browser through POST /api/alerts.
 """
 from __future__ import annotations
@@ -180,7 +179,6 @@ SOURCES: list[dict[str, str]] = [
     {"id": "ci", "label": "CI failures", "description": "GitHub Actions runs on the watched repos: a failing workflow raises an error, the next green run resolves it."},
     {"id": "deploys", "label": "Deploys", "description": "Workflows named or filed as deploy: finished (success, bell only) or failed (error)."},
     {"id": "system", "label": "Systems check", "description": "Every problem the console's systems check finds; resolved when it passes again."},
-    {"id": "builds", "label": "Pending builds", "description": "An item on the pending build list goes to failed, broken or complete."},
     {"id": "plugins", "label": "Plugins", "description": "A plugin fails to load, or two plugins share an id."},
     {"id": "crashes", "label": "Crashes", "description": "Unhandled API errors, an unclean console restart, and errors in the page (from the browser)."},
     {"id": "conflicts", "label": "Conflicts", "description": "Two modules registering the same asset id, setting key or settings tab (from the browser)."},
@@ -257,7 +255,6 @@ class AlertHub:
                  github_token: Callable[[], str] = lambda: os.environ.get("GITHUB_TOKEN", ""),
                  default_repos: list[str] | None = None,
                  systems: Callable[[], list[dict[str, Any]]] | None = None,
-                 pending_file: Callable[[], Path | None] | None = None,
                  plugins: dict[str, dict[str, Any]] | None = None,
                  github_api: str | None = None) -> None:
         self.dir = data_dir
@@ -273,7 +270,6 @@ class AlertHub:
         # lib-github: token only to this API origin, redirects never followed, scrubbed errors
         self.gh = github.GitHubClient(lambda: self.github_token(), base_url=self.github_api, user_agent="axf-console-alerts", timeout=15)
         self.systems = systems
-        self.pending_file = pending_file
         self.plugins = plugins if plugins is not None else {}
         self.default_repos = [r for r in (default_repos or []) if github.valid_repo(r)]
         self.lock = threading.RLock()
@@ -290,7 +286,6 @@ class AlertHub:
         seen = _read_json(data_dir / "alerts-seen.json", None)
         # CI runs already looked at, kept across restarts so a dismissed failure doesn't push again after an update
         self._seen_runs: set[int] | None = {int(x) for x in seen if isinstance(x, int)} if isinstance(seen, list) else None
-        self._pending_seen: dict[str, str] | None = None
         self.delivery_log: list[dict[str, Any]] = []
 
     # ---- config
@@ -650,27 +645,6 @@ class AlertHub:
                 good.append(key)
         self.resolve(good)
 
-    def poll_pending(self) -> None:
-        if not self.pending_file or not self.source_on("builds"):
-            return
-        f = self.pending_file()
-        data = _read_json(f, None) if f else None
-        if not isinstance(data, dict):
-            return
-        now = {str(i.get("id")): str(i.get("status")) for i in data.get("items", []) if isinstance(i, dict)}
-        before, self._pending_seen = self._pending_seen, now
-        if before is None:
-            return  # first look: remember, don't alert on the existing list
-        for iid, st in now.items():
-            if before.get(iid) == st:
-                continue
-            title = next((str(i.get("title")) for i in data.get("items", []) if str(i.get("id")) == iid), iid)
-            if st in ("failed", "broken"):
-                self.raise_alert({"source": "builds", "severity": "error", "key": f"builds:{iid}", "title": f"Build {st}: {title}"[:200], "link": "view:pending", "meta": {"item": iid}})
-            elif st == "complete":
-                self.resolve([f"builds:{iid}"])
-                self.raise_alert({"source": "builds", "severity": "success", "key": f"built:{iid}", "title": f"Built: {title}"[:200], "link": "view:pending", "meta": {"item": iid}})
-
     def poll_plugins(self) -> None:
         if not self.source_on("plugins"):
             return
@@ -708,7 +682,7 @@ class AlertHub:
             pass
 
     def poll_all(self) -> None:
-        for fn in (self.poll_plugins, self.poll_pending, self.poll_systems, self.poll_github):
+        for fn in (self.poll_plugins, self.poll_systems, self.poll_github):
             try:
                 fn()
             except Exception as e:  # noqa: BLE001

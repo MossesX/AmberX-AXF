@@ -3,7 +3,6 @@
  * settings, actions, assets, windows, dialogs and words on the page; these add the console's own records:
  *   - plan features (Plan view, framework/plan/plan.json)      → opens the feature in a window
  *   - framework features in the tracker (catalog status)      → opens the Tracker
- *   - pending builds (framework/plan/pending.json)            → opens Pending builds
  *   - plugins (every bundled plugin, enabled or not)          → opens it in the Plugin Manager (or Settings → Plugins)
  * Data is fetched once and refreshed when it changes (plan/plugin events) or every few minutes; providers return
  * cached lists, so typing stays instant.
@@ -14,12 +13,11 @@ import { bundledPlugins, fetchPluginStatus, PLUGINS_CHANGED, type PluginStatus }
 
 const REFRESH_MS = 3 * 60_000;
 
-Object.assign(SEARCH_KIND_LABELS, { feature: 'Feature', 'framework-feature': 'Framework', pending: 'Pending build', plugin: 'Plugin' });
+Object.assign(SEARCH_KIND_LABELS, { feature: 'Feature', 'framework-feature': 'Framework', plugin: 'Plugin' });
 
 export function installConsoleSearch(rt: AxfRuntime): () => void {
   let plan: SearchEntry[] = [];
   let tracker: SearchEntry[] = [];
-  let pending: SearchEntry[] = [];
   let pluginStatus: PluginStatus[] | null = null;
 
   const loadPlanEntries = async () => {
@@ -43,18 +41,8 @@ export function installConsoleSearch(rt: AxfRuntime): () => void {
       }));
     } catch { /* keep */ }
   };
-  const loadPendingEntries = async () => {
-    try {
-      const s = await api.loadPending();
-      pending = (s?.items ?? []).map((i) => ({
-        id: `pending:${i.id}`, kind: 'pending', label: i.title, icon: 'clock',
-        detail: `Pending builds · ${i.model} · ${i.status}`, keywords: [i.id, i.model, i.status, ...String(i.detail ?? '').split(/\s+/).slice(0, 24)],
-        focus: { kind: 'view', view: 'pending' },
-      }));
-    } catch { /* keep */ }
-  };
   const loadPlugins = async () => { pluginStatus = await fetchPluginStatus().catch(() => null) ?? pluginStatus; };
-  const refresh = () => { void loadPlanEntries(); void loadTrackerEntries(); void loadPendingEntries(); void loadPlugins(); };
+  const refresh = () => { void loadPlanEntries(); void loadTrackerEntries(); void loadPlugins(); };
 
   const plugins = (): SearchEntry[] => bundledPlugins.map((p) => {
     const st = pluginStatus?.find((s) => s.folder === p.folder);
@@ -66,7 +54,7 @@ export function installConsoleSearch(rt: AxfRuntime): () => void {
     };
   });
 
-  // The plan, tracker and pending lists are read the first time something searches (then kept fresh while the tab is
+  // The plan and tracker lists are read the first time something searches (then kept fresh while the tab is
   // visible), not at start: a console nobody searches in never asks for them.
   let used = 0;
   const want = <T,>(list: () => T): T => {
@@ -76,7 +64,6 @@ export function installConsoleSearch(rt: AxfRuntime): () => void {
   const removers = [
     rt.search.add('console.plan', () => want(() => plan)),
     rt.search.add('console.tracker', () => want(() => tracker)),
-    rt.search.add('console.pending', () => want(() => pending)),
     rt.search.add('console.plugins', () => want(plugins)),
   ];
   // console.plan.open:<feature id> → the feature in its own window (same as the Plan view's "Open in window")
