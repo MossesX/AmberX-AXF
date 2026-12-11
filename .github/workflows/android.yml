@@ -318,7 +318,6 @@ jobs:
           npx playwright install --with-deps chromium
           node scripts/theme-swap.mjs
           node ../../framework/cli/check-console-reach.mjs --require   # reach walker ratchet: unreachable / unlabeled / ambiguous names and screens that do not open only go down (framework/spec/console-reach-baseline.json)
-          node scripts/autofixer-menu-shots.mjs /tmp/autofixer-shots   # Pipeline Autofixer is in the Builds menu, opens by its name through the UI driver and by its address
           npx tsx scripts/interface-scope-check.mts     # two <InterfaceScope>s read their own interfaces, the app keeps its own
           npx tsx scripts/window-handles-check.mts      # every floating window has its 8 resize handles, windows stay under dialogs, settings 'Opens in' dialog
           npx tsx scripts/fetch-share-check.mts         # one shared /api GET per source, hidden tab quiet, 5xx exponential backoff

@@ -344,20 +344,6 @@ check(r["hub"] == "sent" and r["alert"] == "raised" and c.get("/p/config").json(
 c.put("/p/config", json={"autoRemove": True, "keepFailed": False, "lingerS": 600, "push": "off", "onClose": "changes", "onAutoRemove": "delete",
                          "sources": {"github": True, "services": True, "assistant": True}})
 
-print("codebase changes entries as activity")
-sys.path.insert(0, str(HERE.parent / "codebase-changes" / "server"))
-cc_spec = importlib.util.spec_from_file_location("axf_console_plugins.cc_for_activity", HERE.parent / "codebase-changes" / "server" / "__init__.py", submodule_search_locations=[str(HERE.parent / "codebase-changes" / "server")])
-cc = importlib.util.module_from_spec(cc_spec)
-sys.modules[cc_spec.name] = cc
-cc_spec.loader.exec_module(cc)
-t0 = 1_800_000_000.0
-rows = [{"id": "chg-20270115-aaaaaa", "kind": "remove", "title": "Remove old plugin", "status": "running", "createdAt": "2027-01-15T08:00:00.000Z", "updatedAt": "2027-01-15T08:00:00.000Z", "steps": {"total": 4, "done": 1, "running": "Deleting files"}, "result": None},
-        {"id": "chg-20270115-bbbbbb", "kind": "build", "title": "Build it", "status": "done", "createdAt": "2027-01-15T07:00:00.000Z", "updatedAt": "2027-01-15T07:30:00.000Z", "steps": {}, "result": {"state": "partial", "summary": "Mostly"}},
-        {"id": "chg-20200101-cccccc", "kind": "edit", "title": "Old", "createdAt": "2020-01-01T00:00:00.000Z", "steps": {}, "result": None}]
-acts = cc.activity_items(rows, now=t0)
-check([a["kind"] for a in acts] == ["delete", "build"] and acts[0]["state"] == "running" and acts[1]["state"] == "done" and acts[0]["progress"] == 0.25, "open entries run, finished ones show their result, old ones are left out")
-check(all(feed_mod.norm(a, "changes", 0) for a in acts) and feed_mod.norm(acts[0], "changes", 0)["changeId"] == "chg-20270115-aaaaaa", "they pass the feed's checks and keep their change id")
-
 print("systems check: VPS Auto fix jobs as activity")
 sys.path.insert(0, str(HERE.parent / "systems-check" / "server"))
 hspec = importlib.util.spec_from_file_location("hostfix_for_activity_test", HERE.parent / "systems-check" / "server" / "hostfix.py")
@@ -408,7 +394,7 @@ rep = hf.report({"id": "rep-held", "title": "Parked script", "state": "held", "a
 check(rep["state"] == "held" and rep["actions"][0]["action"] == "app.settings", "a reported item can be held with its own buttons")
 check(hf.continue_item("rep-held")["action"] == "app.settings" and json.loads((hdir / "data" / "reports" / "rep-held.json").read_text())["state"] == "running", "Continue on a held report turns it running")
 shipped = json.loads((HERE / "holds.json").read_text())
-check(any(h["id"] == "hold:android-framework-update" and h["actions"][0]["label"] == "Continue" for h in shipped["holds"]), "the plugin ships the Android framework hold with Continue")
+check(shipped.get("$axf") == "activity-holds@1" and isinstance(shipped.get("holds"), list), "the plugin ships its holds file (empty: nothing parked)")
 check(all(feed_mod.clean_actions(h["actions"]) == h["actions"] for h in shipped["holds"]), "every shipped button passes the checks")
 check(c.post("/p/continue", json={"id": "hold:nope"}).status_code == 404, "POST continue: unknown id → 404")
 
@@ -453,26 +439,6 @@ check("changes:chg-20261101-aaaaaa" not in ids and row and row["changeId"] == "c
 check("changes:chg-20261101-bbbbbb" in ids, "an entry with no Claude Code row (claude.ai, scripts) keeps its own row")
 check(snap["active"] == 3, f"counts: session + its live push + the claude.ai entry = 3 (was 7 with ghosts and the double) — got {snap['active']}")
 check(gfeed.config()["childTtlS"] == 300 and gfeed.set_config({"childTtlS": 30})["childTtlS"] == 60, "command-line expiry is a setting (5 min, at least 1)")
-
-print("holds read the builds store")
-sdir = Path(tempfile.mkdtemp(prefix="axf-activity-store-"))
-store = {"$axf": "builds@1", "builds": [{"id": "android-framework-update", "pendingId": "android-framework-update", "status": "pending", "pending": {"status": "pending"}},
-                                        {"id": "done-one", "status": "complete", "pending": {"status": "complete"}},
-                                        {"id": "risky", "status": "pending", "pending": {"status": "unsafe"}},
-                                        {"id": "gone", "status": "pending", "deleted": True}]}
-(sdir / "store.json").write_text(json.dumps(store))
-os.environ["AXF_BUILDS_STORE"] = str(sdir / "store.json")
-check(mod.builds_store_file() == sdir / "store.json", "the store is found the way builds-store.mjs finds it")
-check([mod._pending_status(x) for x in ("android-framework-update", "done-one", "risky", "gone", "nope")] == ["pending", "complete", "unsafe", "missing", "missing"],
-      "a hold's pending build: status from the builds store (pending, complete, unsafe, deleted/absent = missing)")
-os.environ["AXF_BUILDS_STORE"] = str(sdir / "absent.json")
-__import__("builds_store").clear()
-check(mod._pending_status("android-framework-update") is None, "an unreadable store = unknown (the hold stays)")
-os.environ.pop("AXF_BUILDS_STORE")
-import builds_store  # noqa: E402
-builds_store.clear()
-real = mod._pending_status("android-framework-update")
-check(real in ("pending", "unsafe", "complete", "missing", None), f"the real builds store (the tables once cut over) answers for the shipped hold ({real})")
 
 print("hook health check")
 H = 3600_000

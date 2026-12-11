@@ -9,7 +9,7 @@
   POST   close                  {id} ✕ on a finished item: moved to the Codebase changes banner, or deleted (onClose)
   POST   continue               {id} Continue on a held item: returns {action} the browser runs next (a hold is
                                 marked continued on every device; a held report turns running)
-  POST   hold-back              {id} put a continued hold back on hold (the build didn't start after all)
+  POST   hold-back              {id} put a continued hold back on hold
   POST   notify/test            sends a test push through axHub (the hub inbox + a console alert)
   GET    config | PUT config    {sources: {github, update, assistant, services, reports}, repos, lingerS, reportTtlS,
                                  autoRemove, keepFailed, onClose, onAutoRemove, push, pushLevel, pushMinS, sound, toast,
@@ -27,7 +27,6 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
-import builds_store
 import console_context as cx
 import plugin_services
 
@@ -54,33 +53,9 @@ def _services() -> list[tuple[str, Any]]:
     return out
 
 
-def builds_store_file() -> Path:
-    """The builds store's local file (a test store, else the checkout's): read only before the Postgres cut."""
-    return builds_store.store_file()
-
-
-def build_status(store: Any, pid: str) -> str:
-    """A build's pending status in a builds@1 store: its `pending.status` (pending / unsafe / complete …), else its
-    status; "missing" when it isn't there or was deleted."""
-    for b in store.get("builds", []) if isinstance(store, dict) else []:
-        if isinstance(b, dict) and pid in (b.get("id"), b.get("pendingId")):
-            if b.get("deleted"):
-                return "missing"
-            pend = b.get("pending") if isinstance(b.get("pending"), dict) else {}
-            return str(pend.get("status") or b.get("status") or "pending")
-    return "missing"
-
-
-def _pending_status(pid: str) -> str | None:
-    """A pending build's status, read from the builds store (the axf-data tables once cut over; Pipeline 2.0: never a
-    store.json projection). None when the store can't be read."""
-    store = builds_store.read()
-    return None if store is None else build_status(store, pid)
-
-
 FEED = Feed(data_dir(), cx.ROOT, default_repos=[r for r in (cx.GITHUB_REPO or "MossesX/AmberX-AXF", "MossesX/axHub") if r],
             services=_services, live_sessions=lambda: plugin_services.get("axf.live-sessions@1"),
-            holds_file=Path(__file__).resolve().parents[1] / "holds.json", pending_status=_pending_status,
+            holds_file=Path(__file__).resolve().parents[1] / "holds.json",
             github_client=lambda: _github_client())
 
 

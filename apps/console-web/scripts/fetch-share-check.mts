@@ -39,7 +39,7 @@ function harness(status = 200) {
 
 await t('identical GETs in flight send one request; each caller reads its own copy', async () => {
   const h = harness(); h.hold();
-  const ps = Array.from({ length: 6 }, () => h.fs.fetch('/api/build-queue', { cache: 'no-store' }));
+  const ps = Array.from({ length: 6 }, () => h.fs.fetch('/api/plan', { cache: 'no-store' }));
   h.release();
   const bodies = await Promise.all(ps.map(async (p) => (await p).json()));
   assert.equal(h.calls.length, 1); assert.equal(bodies.length, 6); assert.ok(bodies.every((b) => b.ok));
@@ -65,7 +65,7 @@ await t('POST, other origins, non-/api paths, /api/events and x-axf-fetch: direc
 });
 await t('a hidden tab sends nothing until it is visible; pollers sharing a URL share the waiting request', async () => {
   const h = harness(); h.hide();
-  const ps = [h.fs.fetch('/api/pending'), h.fs.fetch('/api/pending'), h.fs.fetch('/api/pending')];
+  const ps = [h.fs.fetch('/api/tracker'), h.fs.fetch('/api/tracker'), h.fs.fetch('/api/tracker')];
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(h.calls.length, 0);
   h.show(); await Promise.all(ps);
@@ -79,14 +79,14 @@ await t('aborting a request held by a hidden tab rejects it and sends nothing', 
 });
 await t('a 5xx backs the URL off 1 s, 2 s, 4 s … (503 at once, no request), a success resets it', async () => {
   const h = harness(500);
-  assert.equal((await h.fs.fetch('/api/build-queue')).status, 500); assert.equal(h.calls.length, 1);
-  const held = await h.fs.fetch('/api/build-queue');
+  assert.equal((await h.fs.fetch('/api/plan')).status, 500); assert.equal(h.calls.length, 1);
+  const held = await h.fs.fetch('/api/plan');
   assert.equal(held.status, 503); assert.equal(held.headers.get('x-axf-backoff'), '1'); assert.equal(h.calls.length, 1);
-  h.advance(1_001); await h.fs.fetch('/api/build-queue'); assert.equal(h.calls.length, 2);
-  h.advance(1_500); await h.fs.fetch('/api/build-queue'); assert.equal(h.calls.length, 2, 'second failure waits 2 s');
-  h.advance(600); await h.fs.fetch('/api/build-queue'); assert.equal(h.calls.length, 3);
-  h.advance(4_001); h.setStatus(200); assert.equal((await h.fs.fetch('/api/build-queue')).status, 200);
-  assert.equal((await h.fs.fetch('/api/build-queue')).status, 200); assert.equal(h.calls.length, 5);
+  h.advance(1_001); await h.fs.fetch('/api/plan'); assert.equal(h.calls.length, 2);
+  h.advance(1_500); await h.fs.fetch('/api/plan'); assert.equal(h.calls.length, 2, 'second failure waits 2 s');
+  h.advance(600); await h.fs.fetch('/api/plan'); assert.equal(h.calls.length, 3);
+  h.advance(4_001); h.setStatus(200); assert.equal((await h.fs.fetch('/api/plan')).status, 200);
+  assert.equal((await h.fs.fetch('/api/plan')).status, 200); assert.equal(h.calls.length, 5);
   assert.equal((await h.fs.fetch('/api/other')).status, 200, 'other URLs never backed off');
 });
 await t('the backoff never exceeds 60 s', async () => {

@@ -316,18 +316,6 @@ def register_builtins(reg: Registry, *, root: Path, repo: str, hub_jobs: Callabl
     from . import axf_data
     axf_data.register(reg, (lambda cmd: veto_fix(cmd, vps_call)) if vps_call else None, OWNER)
 
-    # a build whose merge broke the smoke test on main and was reverted (the lander pushed its own alert)
-    from . import fix_merge
-    fix_merge.register(reg, OWNER)
-
-    # a build the lander is stuck on (a line repeated pass after pass, the watchdog's lander/stalls row); auto fix clears it
-    from . import lander_stall
-    lander_stall.register(reg, OWNER)
-
-    # a build the pipeline summary shows that can't be opened or archived (the watchdog's build reach findings)
-    from . import build_reach
-    build_reach.register(reg, OWNER)
-
     if github_svc is not None:
         register_github(reg, github_svc)
 

@@ -1,5 +1,5 @@
 /**
- * Screenshots of Builds → Claude accounts → Switches (account-switch@1, build watchdog-switches-accounts-when-credits)
+ * Screenshots of Builds → Claude accounts → Switches (account-switch@1)
  * for UI Review: the three layouts (list, split, compact), desktop and phone, against `vite preview` of dist/ with
  * /api/plugins/claude-accounts… answered from a fixed fixture (no VPS). axf-plugin:claude-accounts
  *
@@ -29,11 +29,11 @@ const at = (min) => new Date(NOW - min * 60000).toISOString();
 const R = { $axf: 'account-switch@1', jobKind: 'build-step', why: 'usage-limit', by: 'launcher' };
 const SWITCHES = [
   { ...R, id: 'sw-6', job: 'axf-skins-asset-types--s4', build: 'skins-asset-types', step: 's4', from: 'hulu0241', to: '', model: 'fable', at: at(12), outcome: 'waiting', waitReason: 'no-account-with-model', retryAt: at(-95) },
-  { ...R, id: 'sw-5', job: 'lander-fix-pr1049-1', jobKind: 'lander-fix', build: 'console-voice-all', from: 'w-amy', to: 'hulu0241', model: 'fable', at: at(31), outcome: 'switched', by: 'lander' },
+  { ...R, id: 'sw-5', job: 'fix-console-voice-1', jobKind: 'build-step', build: 'console-voice-all', from: 'w-amy', to: 'hulu0241', model: 'fable', at: at(31), outcome: 'switched', by: 'lander' },
   { ...R, id: 'sw-4', job: 'axf-whole-console-drivable-by-voice--s9', build: 'whole-console-drivable-by-voice', step: 's9', from: 'w-bea', to: 'w-amy', model: 'opus', why: 'credits', at: at(58), outcome: 'switched' },
   { ...R, id: 'sw-3', job: 'split-plan-studio-v3', jobKind: 'split', build: 'plan-studio-v3', from: 'w-cy', to: 'w-bea', model: 'opus', at: at(140), outcome: 'resumed', resumedOn: 'w-bea', resumedAt: at(120), by: 'pipeline' },
-  { ...R, id: 'sw-2', job: 'pipeline-autofixer-run', jobKind: 'autofixer', from: 'hulu0241', to: 'w-cy', model: 'opus', at: at(300), outcome: 'switched', by: 'autofixer' },
-  { ...R, id: 'sw-1', job: 'axf-one-build-id--s2', build: 'one-build-id-made-on-the-vps', step: 's2', from: 'w-amy', to: 'hulu-api', toKind: 'api', model: 'opus', at: at(1500), outcome: 'switched', by: 'watchdog' },
+  { ...R, id: 'sw-2', job: 'headless-run', jobKind: 'build-step', from: 'hulu0241', to: 'w-cy', model: 'opus', at: at(300), outcome: 'switched', by: 'launcher' },
+  { ...R, id: 'sw-1', job: 'axf-sample--s2', build: 'sample', step: 's2', from: 'w-amy', to: 'hulu-api', toKind: 'api', model: 'opus', at: at(1500), outcome: 'switched', by: 'watchdog' },
 ];
 const WAITING = SWITCHES.filter((x) => x.outcome === 'waiting');
 const BY_MODEL = [{ model: 'fable', jobs: 1, since: at(12), retryAt: at(-95), ids: ['sw-6'] }];
