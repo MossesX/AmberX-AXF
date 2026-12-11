@@ -125,8 +125,6 @@ export const DEFAULT_CONTEXT = [
   '_claude/memory/README.md',
   '_claude/memory/amberx-axf.md',
   '_claude/memory/decisions.md',
-  '_claude/memory/docs/build-reporting.md',
-  '_claude/memory/docs/build-steps.md',
   '_claude/memory/docs/axf-architecture.md',
   'project.manifest.json',
   'framework/spec/PORTING.md',
