@@ -304,7 +304,6 @@ bash /opt/axf/deploy/claude-pick.sh --install    # `claude` starts on your plan 
 exec bash -l
 node /root/axHub/clients/claude-code/claude-sync.mjs install
 CLAUDE_SYNC_OWNERS=<you> claude-sync login          # paste AXHUB_MCP_TOKEN (stored 0600)
-node /opt/axf/apps/console-web/plugins/codebase-changes/changes.mjs hooks install   # axf-plugin:codebase-changes
 cd /opt/axf && claude                               # starts on your Claude plan with Opus (no questions); /login once
 ```
 
@@ -440,7 +439,6 @@ From then on:
 The agent swarm (console → Builds → **Agent swarm**, plugin `apps/console-web/plugins/agent-swarm`) runs builds as
 small headless jobs, each on the cheapest model that can do it. It ships switched on with eight agents. Everything
 below is in the console; the same actions work from the shell with
-`node apps/console-web/plugins/agent-swarm/swarm.mjs …` (run in `/opt/axf`, or `docker exec axf-console …`). <!-- axf-plugin:agent-swarm -->
 
 ### Step 27. Check the crew (and hire more)
 
@@ -448,7 +446,6 @@ below is in the console; the same actions work from the shell with
 2. To hire another agent, add an `agent@1` entry to `agents/roster.json` (id, name, role, `skill`, specialty,
    keywords, paths, models cheapest first, tools, `maxTurns`, `tokenBudget`, `salary`, `hiredAt`, avatar,
    catchphrase, bio). Then give it a one-page skill file `agents/skills/<skill>.md` (`agent-skill@1`, under 50 lines).
-3. Check it: `node apps/console-web/plugins/agent-swarm/swarm.mjs roster` (no problems listed = hired), then commit <!-- axf-plugin:agent-swarm -->
    and push. The new agent appears on Crew after the console redeploys.
 
 ### Step 28. Statuses
@@ -504,7 +501,6 @@ email, hire date, catchphrase, signature). Cards take their colours from the the
 
 Recurring work (walkthrough videos, site checks, screenshots, landing builds, banner cleanup, voice QA) is done by
 hired agents who each own a **job type**, not by anonymous one-off builds. Job types are `job-type@1` assets in
-`framework/assets/job-type/`; the crew is in the agent swarm's roster. Console → Builds → **Agent swarm → Jobs**. <!-- axf-plugin:agent-swarm -->
 
 ### Step 32. Meet the crew
 

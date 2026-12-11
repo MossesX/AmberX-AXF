@@ -363,7 +363,6 @@ process.stdout.write(JSON.stringify({ ok: true, result }) + '\\n');
 
   // CLI, REST and MCP: one function (profiles.mjs storeAct) behind all three, so a switch made on one is what the others read
   const profilesCli = join(ROOT, 'framework/cli/profiles.mjs');
-  const orch = join(ROOT, 'apps/console-web/plugins/build-orchestrator'); // axf-plugin:build-orchestrator
   if (!readFileSync(profilesCli, 'utf8').includes('storeAct') || !existsSync(join(orch, 'plugin.json'))) {
     console.log('  (the build store profile commands are not in this checkout: the switch checks run once they are)');
   } else {

@@ -391,8 +391,6 @@ close_wait() {   # $1 = session, $2 = seconds, $3 = clients attached (> 0: Enter
 }
 LOGIN_JS="$HERE/claude-login.mjs"
 TOKEN_JS="$HERE/claude-token-save.mjs"
-ORCH_JS="$HERE/../apps/console-web/plugins/build-orchestrator/orchestrator.mjs"  # axf-plugin:build-orchestrator
-PIPE_JS="$HERE/../apps/console-web/plugins/build-orchestrator/pipeline.mjs"  # axf-plugin:build-orchestrator
 login_session="" login_dir="" login_account="" login_email="" login_source="" login_token="" login_kind="" login_config=""
 own_login() {   # $1 = account (active | live | <saved name>): snapshot it for this run; never stops the run
   [[ "${AXF_OWN_LOGIN:-on}" == off ]] && return 0
@@ -419,7 +417,6 @@ own_login() {   # $1 = account (active | live | <saved name>): snapshot it for t
   local bid=""   # the orchestrator build this run belongs to: a note says which account it runs on
   read -r _ bid < <(node "$HERE/../framework/cli/build-priority.mjs" slot --name "$name" --brief "$brief" 2>/dev/null) || true
   [[ -n "$bid" && -f "$ORCH_JS" && "${AXF_LOGIN_NOTE:-on}" != off ]] && \
-    (node "$ORCH_JS" act note "$bid" "Claude account: ${login_account}${login_email:+ (${login_email})} (${login_session}, ${how/own copy/own login copy})" >/dev/null 2>&1 &)  # axf-plugin:build-orchestrator
   return 0
 }
 WORKERS_JS="$HERE/claude-workers.mjs"
@@ -465,7 +462,6 @@ repull_main() {   # merge the patched main into this build's branch first; sets 
 build_note() {   # one line on the orchestrator build this run belongs to
   local bid=""
   read -r _ bid < <(node "$HERE/../framework/cli/build-priority.mjs" slot --name "$name" --brief "$brief" 2>/dev/null) || true
-  [[ -n "$bid" && -f "$ORCH_JS" && "${AXF_LOGIN_NOTE:-on}" != off ]] && (node "$ORCH_JS" act note "$bid" "$1" >/dev/null 2>&1 &)  # axf-plugin:build-orchestrator
   return 0
 }
 release_login() {
@@ -475,7 +471,6 @@ release_login() {
 }
 
 GATE="$HERE/../framework/cli/model-gate.mjs"
-UPGRADE_NOTE="Model switches (Brett, Nov 3 2026): a downgrade (e.g. Fable → Opus) is fine. An UPGRADE (e.g. Opus → Fable) needs Brett's approval: when you reach one, run \`node apps/console-web/plugins/build-orchestrator/orchestrator.mjs request-upgrade <id> <phase>\`, ask once, and stop. Never approve a model switch upgrade yourself (no \`act approve\` on an upgrade), never relaunch on a higher model."  # axf-plugin:build-orchestrator
 # The line for the policy in force (owner-only Claude setting "Fable upgrades need my approval", Brett, Nov 4 2026)
 if command -v node >/dev/null && [[ -f "$HERE/../framework/cli/upgrade-policy.mjs" ]]; then
   rule="$(node "$HERE/../framework/cli/upgrade-policy.mjs" --rule 2>/dev/null)" && [[ -n "$rule" ]] && UPGRADE_NOTE="$rule"
@@ -522,7 +517,6 @@ if [[ -z "$inner" && -z "$queued" ]] && command -v node >/dev/null && [[ -f "$GA
   fi
 fi
 # A step launch carries only its step: the brief is rewritten from the store (the step, its dependsOn results, its files).
-PIPE_JS="$HERE/../apps/console-web/plugins/build-orchestrator/pipeline.mjs"  # axf-plugin:build-orchestrator
 # One brief (headless-brief@1): deploy/headless-brief.mjs, when it is there, writes the whole brief of a build's session.
 BRIEF_JS="${AXF_HEADLESS_BRIEF_JS:-$HERE/headless-brief.mjs}"
 brief_build="${AXF_BUILD_ID:-}"; [[ -z "$brief_build" && -n "$step" ]] && brief_build="$name"
@@ -534,7 +528,6 @@ if [[ -z "$inner" && -z "$queued" && -n "$brief_build" && -z "${AXF_FIX_BUILD:-}
   else echo "claude-headless: headless-brief.mjs gave no brief for $brief_build${step:+ $step}; the given brief stays" >&2; fi
 fi
 if [[ -z "$brief_made" && -n "$step" && -z "$inner" && -z "$queued" && "${AXF_STEP_BRIEF:-on}" != off ]] && command -v node >/dev/null && [[ -f "$PIPE_JS" ]]; then
-  sbrief="$(node "$PIPE_JS" step-brief "${AXF_BUILD_ID:-$name}" "$step" 2>/dev/null)" && [[ -n "$sbrief" ]] && printf '%s\n' "$sbrief" > "$brief"  # axf-plugin:build-orchestrator
 fi
 # One way to start builds (framework/cli/dispatch-gate.mjs, Brett, Nov 9 2026: "It has to be the orchestrator"): a launch
 # that belongs to a build starts only with the orchestrator dispatcher's token for that build (AXF_DISPATCH_TOKEN, set by
@@ -657,7 +650,6 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
       (( $? == 4 )) && slot_missing="agent slot $slot is not on the books: a session runs only on a slot the launcher took"
     fi
   fi
-  [[ -n "${AXF_AGENT:-}" ]] && agent_line="# agent ${AXF_AGENT} · ${AXF_AGENT_NAME:-${AXF_AGENT}}"  # axf-plugin:agent-swarm
   printf '\033[2m# headless Claude Code · %s · %s%s\033[0m\n\n' "$(pwd)" "$(date '+%Y-%m-%d %H:%M')" "${AXF_AGENT:+ · agent ${AXF_AGENT_NAME:-$AXF_AGENT}}"
   # Activity banner hooks (Oct 31 2026): add whatever event is missing from this user's ~/.claude/settings.json (an old
   # install without PostToolUse left every push/pull/merge/delete/build line open as a ghost). Never blocks the run.
@@ -841,7 +833,6 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
         build_note "Waiting for an account: $gone hit its limit ($lim_kind) and no account has $sw_model left (${waiting_for_account}). It resumes by itself when one frees up; the model stays $sw_model."
         node "$HERE/../framework/cli/crew-say.mjs" accounts blocked "Account $gone hit its limit ($lim_kind) and no account has $sw_model left: ${name:-the run} waits for an account." --ref "${name:-run}" >/dev/null 2>&1 || true
         if [[ "${AXF_SURFACE:-}" == autofixer && -n "${AXF_AUTOFIX_RUN:-}" ]]; then   # the Autofixer's own record says why it stopped
-          node "$HERE/../apps/console-web/plugins/pipeline-autofixer/autofixer.mjs" task note "Waiting for an account: $gone hit its limit ($lim_kind) and no account has $sw_model left (${waiting_for_account}). The run resumes on $sw_model when one frees up." --append >/dev/null 2>&1 || true  # axf-plugin:pipeline-autofixer
         fi
         (( st == 0 )) && st=75   # a limit is never a clean finish
         break
@@ -957,22 +948,6 @@ session="axf-${slug:-run}"
 # axHub 109: the build's name, sent as X-Axhub-Session (letters, digits, . _ - only; at most 48 here, 60 on the hub).
 export AXF_SESSION="${AXF_SESSION:-${slug:-run}}"
 [[ "$AXF_SESSION" =~ ^[A-Za-z0-9][A-Za-z0-9._:-]{0,59}$ ]] || AXF_SESSION="${slug:-run}"
-AGENT_JOB="$HERE/../framework/cli/agent-job.mjs"  # axf-plugin:agent-swarm
-if [[ -z "$queued" && -z "${AXF_AGENT_BOOKED:-}" && "${AXF_AGENT_BOOK:-on}" != off ]] && command -v node >/dev/null && [[ -f "$AGENT_JOB" ]]; then  # axf-plugin:agent-swarm
-  agent_id="" agent_name="" agent_run=""  # axf-plugin:agent-swarm
-  booked="$(node "$AGENT_JOB" book --name "$slug" ${AXF_AGENT:+--agent "$AXF_AGENT"} --job "${AXF_AGENT_JOB:-feature-build}" --cwd "$(pwd)" --log "$log" ${AXF_MODEL:+--model "$AXF_MODEL"} --sh 2>&1)"  # axf-plugin:agent-swarm
-  line="$(grep -E '^agent_id=[a-z0-9-]+ agent_name="[A-Za-z0-9 '"'"'._-]*" agent_run=[A-Za-z0-9._-]+$' <<<"$booked" | tail -1)"  # axf-plugin:agent-swarm
-  if [[ -n "$line" ]]; then eval "$line"  # axf-plugin:agent-swarm
-  elif grep -q 'no console plugin provides agent-jobs@1' <<<"$booked"; then echo "claude-headless: agent swarm not installed; starting unbooked" >&2  # axf-plugin:agent-swarm
-  elif [[ -n "$no_slot" ]]; then echo "claude-headless: no agent booked (${booked##*$'\n'}); starting unbooked (outside the slots)" >&2  # axf-plugin:agent-swarm
-  else echo "claude-headless: not started, no agent booked: ${booked##*$'\n'}" >&2; exit 3; fi  # axf-plugin:agent-swarm
-  if [[ -n "$agent_id" ]]; then  # axf-plugin:agent-swarm
-    export AXF_AGENT="$agent_id" AXF_AGENT_NAME="$agent_name" AXF_AGENT_BOOKED="$agent_run"  # axf-plugin:agent-swarm
-    agent="$agent_name"  # axf-plugin:agent-swarm
-    echo "booked on $agent_name ($agent_id)"  # axf-plugin:agent-swarm
-  fi  # axf-plugin:agent-swarm
-fi  # axf-plugin:agent-swarm
-[[ -n "${AXF_AGENT:-}" && "$slug" != "${AXF_AGENT}-"* ]] && session="axf-${slug}--${AXF_AGENT}"  # axf-plugin:agent-swarm
 limit_res=""
 if [[ -z "$queued" ]] && limit_on; then   # the hard limit: refuse a new launch once N builds run on the VPS
   lverdict="$(node "$LIMIT_JS" admit --mode launch --session "$session" --name "$slug" --pid "$$" 2>&1)"; l_st=$?

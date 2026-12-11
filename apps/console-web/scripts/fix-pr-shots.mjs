@@ -1,6 +1,5 @@
 /**
  * Screenshots of the Fix PR chip (fix-pr@1: red CI is fixed by its own PR off main) for UI Review, desktop and phone,
- * against `vite preview` of dist/ with the table and plan routes answered from a fixed fixture: axf-plugin:build-orchestrator
  *   the Build orchestrator table in each of the three looks (chip, chain, dot; choice set fix-pr-chip), with the
  *   build whose CI was red expanded to its card (every fix attempt) and its fix build ("Fixes <build>") in the list;
  *   the Plan Studio 2.0 plan that was sent as that build, with its Fix PR line and the way to the orchestrator.
@@ -95,8 +94,6 @@ try {
       const u = new URL(r.request().url());
       const json = (body) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
       if (u.pathname === '/api/me') return json(ME);
-      if (u.pathname === '/api/plugins/build-orchestrator/table') return json(u.searchParams.get('since') === String(TABLE.rev) ? { ok: true, unchanged: true, rev: TABLE.rev } : TABLE); // axf-plugin:build-orchestrator
-      if (u.pathname.startsWith('/api/plugins/build-orchestrator/fix-prs/')) return json(FIX_PRS); // axf-plugin:build-orchestrator
       if (u.pathname === '/api/plugins/plan-studio-2/state') return json(TREE); // axf-plugin:plan-studio-2
       if (u.pathname === `/api/plugins/plan-studio-2/plans/${PLAN}/build`) return json(PLAN_BUILD); // axf-plugin:plan-studio-2
       if (r.request().method() === 'GET' && /\/events$/.test(u.pathname)) return r.abort();

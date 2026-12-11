@@ -27,7 +27,6 @@ Needs tools: none
      help stub, Shipped features, API-parity scaffolding, CI checks, THREADS rows, PR open + link, landing) never
      appear: the VPS does them. Don't hand-write rule text here; change the rule in the tab. Size budget: Claude
      settings headless.briefBudgetChars (default 24000 characters, brief and rules together). -->
-<!-- Build rules tab: Builds → VPS Configuration → Build rules. --> <!-- axf-plugin:gate -->
 
 <!-- One headless rule, one brief (headless-brief@1, Dec 8 2026): a build session's whole brief is written by
      `node deploy/headless-brief.mjs <build> [--step sN] [--out <file>] [--json]`, from the stores, in this order:

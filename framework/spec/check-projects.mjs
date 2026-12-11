@@ -48,7 +48,6 @@ const data = mkdtempSync(join(tmpdir(), 'axf-projects-'));
 const env = { ...process.env, AXF_DATA_DIR: data, AXF_BUILDS_LIVE: '0', AXF_ACTOR: 'check-projects', AXHUB_PROJECTS_DIR: join(data, 'no-hub') };
 delete env.AXF_BUILD_PROFILE;
 const cli = (...a) => JSON.parse(execFileSync('node', [join(ROOT, 'framework/cli/projects.mjs'), ...a, '--json'], { env, encoding: 'utf8' }).trim().split('\n').pop());
-const orchList = () => JSON.parse(execFileSync('node', [join(ROOT, 'apps/console-web/plugins/build-orchestrator/orchestrator.mjs'), 'list', '--json'], { env, encoding: 'utf8' }).trim().split('\n').pop()); // axf-plugin:build-orchestrator
 try {
   const before = cli('state');
   const base = before.projects.find((p) => p.base);
@@ -58,7 +57,6 @@ try {
   check('new: created and active', created.ok && created.state.active === id);
   const fresh = created.state.projects.find((p) => p.id === id);
   check('new: starts with no builds', fresh.counts?.builds === 0, JSON.stringify(fresh.counts));
-  check('new: the orchestrator shows no builds', existsSync(join(ROOT, 'apps/console-web/plugins/build-orchestrator/orchestrator.mjs')) ? orchList().state.builds.length === 0 : true); // axf-plugin:build-orchestrator
   check('current: the new project', cli('current').project.id === id);
   const back = cli('select', 'amberx-axf');
   check('switch back: AmberX AXF active', back.state.active === 'amberx-axf');

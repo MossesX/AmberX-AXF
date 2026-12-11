@@ -9,11 +9,9 @@
 The build orchestrator's tracker (orchestrator@1): every build broken into steps of 30 minutes or less, each
 pinned to **Fable** or **Opus**. Consecutive same-model steps are a *phase*; a phase that switches model waits for
 Brett's approval. It lives in the builds store, so any session, on any machine
-or Claude account, can pick a build up where the last one stopped. <!-- axf-plugin:build-orchestrator -->
 
 ## Levels
 
-Build → **category** (`category`) → **phases** (step `phase` label; a new phase starts where the label or the model changes) → **groups** (step `group` label, consecutive steps) → **steps**. Only a model change between phases needs Brett's approval. In the console, Builds shows a Grid (one row per build, sortable, expands to the card) or a List, filtered by category. <!-- axf-plugin:build-orchestrator -->
 
 ## One builds store (builds@1, since Oct 31 2026)
 
@@ -43,7 +41,6 @@ auto-lander, alerts, builds-live commit lines and the console rows mark them dem
 `framework/spec/BUILDS.md` → Demo builds; core `framework/core/demo-build.mjs`.
 
 The Builds page (console and AmberX: Builds → Builds) shows it: Builds and Steps views, rename, drag to reorder,
-divide, harvest / split into N, Restore default, a draft until Apply, live progress bars. <!-- axf-plugin:builds-page -->
 
 ## The journal leaves git (builds-journal@1, designed Nov 17 2026)
 
@@ -125,7 +122,6 @@ real ones. Every merge unions it (`mergeOrigin`: store writes, the live publish,
 session on code from before build-origin@1 can't drop it: the next read heals the records. Commands:
 `build-origin.mjs get <id> | set <id> --said … | addendum <id> --said … | missing | backfill [--apply] | block`, and
 the build-orchestrator plugin's `GET /origin/{id}`, `POST /origin/{id}`, `POST /origin/{id}/addendum` (REST, MCP and
-`axf build-orchestrator …` through plugin-commands@1). <!-- axf-plugin:build-orchestrator -->
 
 ## Live on main (since Nov 3 2026; one snapshot per landing since Nov 21 2026)
 
@@ -216,7 +212,6 @@ parallel sessions and `pipeline.budgetUsd` / `spentUsd` cap what its API runs ma
 
 ## Pipeline: fill every slot (since Nov 13 2026)
 
-<!-- axf-plugin:build-orchestrator -->
 The dispatcher (`pipeline.mjs tick`, every minute) runs a **fill round** after its build launches: `planFill` puts a
 ready step of a running build in every free agent slot, then the next Queue build, then (auto-queue on) Pending builds.
 
@@ -311,12 +306,6 @@ run it once after this lands, when the deployed console no longer reads `framewo
 ## Carry a build on
 
 ```bash
-node apps/console-web/plugins/build-orchestrator/orchestrator.mjs              # every build, steps, time left, what's next # axf-plugin:build-orchestrator
-node apps/console-web/plugins/build-orchestrator/orchestrator.mjs next         # the next step (or the approval it waits on) # axf-plugin:build-orchestrator
-node apps/console-web/plugins/build-orchestrator/orchestrator.mjs brief <id>   # paste-ready brief: the current phase only # axf-plugin:build-orchestrator
-node apps/console-web/plugins/build-orchestrator/orchestrator.mjs act step <id> <stepId> [undo] # axf-plugin:build-orchestrator
-node apps/console-web/plugins/build-orchestrator/orchestrator.mjs request-upgrade <id> <phase>  # at a model UPGRADE: ask Brett, then stop # axf-plugin:build-orchestrator
-node framework/cli/model-gate.mjs audit                                                     # upgrades approved so far, and by whom # axf-plugin:build-orchestrator
 ```
 
 Every tick goes live to main by itself (see *Live on main*); never trust a branch's or main's export alone: run
@@ -341,4 +330,3 @@ Order steps to keep switches few: all Fable work of a build first where the depe
 ## Pending builds
 
 Pending is a status of a build in the store, not a copy: the Pending list is the profile's projection of the store
-and a Pending change is absorbed back into it (`framework/cli/pending.mjs`). The orch-sync bridge is retired. <!-- axf-plugin:build-orchestrator -->

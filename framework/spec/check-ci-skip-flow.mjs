@@ -41,7 +41,6 @@ const has = (rel, word = '') => existsSync(at(rel)) && (!word || readFileSync(at
 
 // ------------------------------------------------------------------ the parts, and what is here
 
-const PLUGIN = 'apps/console-web/plugins/build-orchestrator'; // axf-plugin:build-orchestrator
 const PARTS = {
   engine: { file: 'framework/core/ci-skip.mjs', what: 'the ci-skip@1 engine' },
   hold: { file: 'framework/core/main-hold.mjs', what: 'the main-hold@1 engine' },

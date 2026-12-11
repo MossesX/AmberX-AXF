@@ -22,7 +22,6 @@ const ROOT = join(APP, '../..');
 const OUT = process.argv[2];
 if (!OUT) { console.error('usage: node scripts/pipeline-shots.mjs <out-dir>'); process.exit(2); }
 const PORT = Number(process.env.PIPELINE_SHOTS_PORT) || 7098;
-const ORCH = 'build-orchestrator'; // axf-plugin:build-orchestrator
 const P = `/api/plugins/${ORCH}`;
 let playwright;
 for (const base of [APP, ROOT, process.env.PLAYWRIGHT_DIR, '/tmp/sc-pw'].filter(Boolean)) { try { playwright = createRequire(join(base, 'x.js'))('playwright'); break; } catch { /* next */ } }
@@ -64,7 +63,6 @@ const svc = (id, label, about, state, o = {}) => ({ id, label, about, kind: o.cr
   settings: o.settings ?? null, log: { source: `/var/log/axf-${id}.log`, lines: o.log ?? [] }, extra: o.extra ?? {} });
 const SERVICES = [
   svc('lander', 'Lander', 'Lands finished builds one at a time: one PR, main pulled in, CI once, merge.', 'on', { settings: { cli: 'node deploy/lander/settings.mjs get', address: '', rest: '' }, log: [`${ago(2).slice(0, 19)}Z datagrid-pinning running-ci: CI is running on 4c1d2e3 (14 min)`, `${ago(1).slice(0, 19)}Z toast-stack failed in running-ci, attempt 2: fix PR #913 is open`], extra: { switch: 'on', paused: false, sizeCapLines: 4000 } }),
-  svc('orchestrator-tick', 'Orchestrator tick', 'The dispatcher: splits builds, gives one the active place, sends steps to slots.', 'on', { cron: 'axf-orchestrator-tick', log: ['tick: 1 active, 3 in slots, 1 free', 'tick: nothing to send'], settings: { cli: 'node apps/console-web/plugins/build-orchestrator/pipeline.mjs settings', address: '', rest: '' } }), // axf-plugin:build-orchestrator
   svc('expected-state-watchdog', 'VPS watchdog', 'Stops sessions and claude processes that belong to no open build; flags missing infrastructure.', 'running', { schedule: 'every 30 seconds', log: ['pass: 14 sessions, 14 expected, nothing stopped'] }),
   svc('expected-state-guard', 'VPS guard', 'Keeps the watchdog up and watches disk, load and the console.', 'on', { schedule: 'every 2 minutes', log: ['disk 61% · load 2.4 · console up'] }),
   svc('watchdog-l2', 'Pipeline watchdog', 'Stuck statuses, dead sessions and usage limits: failed and retried forward.', 'on', { cron: 'axf-watchdog-l2', schedule: 'every 2 minutes', log: ['no issues'] }),

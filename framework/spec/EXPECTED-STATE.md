@@ -55,7 +55,6 @@ store = alert, never silent. Autofixer stays never-touched." This section replac
   build landed, archived or deleted meanwhile takes its session with it (Dec 7 2026: a hand build archived at its
   end kept its session for the rest of the wait and the watchdog stopped it).
   Test: `deploy/test/claude-headless-close-wait.test.sh`.
-- **Reach**: REST `GET /api/plugins/build-orchestrator/expected-state/check`, `…/watchdog`, `…/watchdog/settings`; <!-- axf-plugin:build-orchestrator -->
   the plugin commands `expected-state-check`, `expected-state-watchdog*` (MCP, CLI, voice);
   `node deploy/expected-state/expected-state.mjs check …`, `node deploy/expected-state/watchdog.mjs run|status|settings`.
 
@@ -173,7 +172,6 @@ A refused change writes nothing: not to the file, not to the history.
 | | |
 |---|---|
 | CLI | `node deploy/expected-state/expected-state.mjs …`, `axf expected-state …` |
-| REST | `/api/plugins/build-orchestrator/expected-state` (GET), `…/history`, `…/check?kind=&name=`, POST `…/allow`, `…/disallow`, `…/launch`, `…/finish`, PUT `…/store`, POST `…/reset` (`confirm: true`) <!-- axf-plugin:build-orchestrator --> |
 | MCP / voice | the Build orchestrator's plugin commands `expected-state`, `expected-state-history`, `expected-state-check`, `expected-state-allow`, `expected-state-disallow`, `expected-state-launch`, `expected-state-finish`, `expected-state-store`, `expected-state-reset` |
 
 All four run the same command (`expected-state.mjs api <op>`), so they refuse and record alike. Brett's own click in
@@ -273,8 +271,6 @@ Alerts: one per pass that found something new, `POST /api/alerts` source `pipeli
 notify type `expected-state.watchdog` (build orchestrator `notify.json`), pushed to AmberX at normal priority; sent at
 once or batched as `pipeline.alerts` says (above).
 
-Reach it: CLI above · REST `GET /api/plugins/build-orchestrator/expected-state/watchdog`, `…/watchdog/log`, <!-- axf-plugin:build-orchestrator -->
-`PUT …/watchdog/settings`, `POST …/watchdog/restore` <!-- axf-plugin:build-orchestrator --> · MCP / voice: plugin
 commands `expected-state-watchdog`, `expected-state-watchdog-log`, `expected-state-watchdog-settings`,
 `expected-state-watchdog-restore`. A pass itself runs on the host only (it needs the host's tmux and processes).
 
@@ -333,7 +329,6 @@ or deleted. A build the store does not know yet (a hand build gets its record af
 no build and the Pipeline Autofixer are not refused. The dispatcher holds the same rule on its own side: it asks the
 store right before and right after each launch, and a Pipeline 2.0 build that is archived, cancelled or deleted while
 its steps are in their slots has those sessions stopped at once and again by every full pass on the host
-(`stopClosedSessions`). <!-- axf-plugin:build-orchestrator -->
 
 **The fix** (`fixBuild()`; no junk fix builds, Dec 7 2026): a first stop files nothing: the launcher is blocked, the
 stop is logged and alerted. An unknown session (its name names no build in the store) and a stray `claude -p` process
@@ -352,13 +347,11 @@ again starts with its old count, so it is a repeat offender at once.
 Dry run reports the launcher of every would-be stop ("would block it and alert") and writes no block and files nothing.
 
 Reach it: CLI `watchdog.mjs blocks [--all]`, `clear …`, `gate …` · REST `GET …/expected-state/watchdog/blocks`,
-`POST …/watchdog/clear` <!-- axf-plugin:build-orchestrator --> · MCP / voice: plugin commands
 `expected-state-watchdog-blocks`, `expected-state-watchdog-clear`; `expected-state-watchdog` (status) lists the open
 blocks too.
 
 ## The page (view:expected-state)
 
-Console → Builds → **VPS watchdog** (`apps/console-web/plugins/build-orchestrator/web/ExpectedState.tsx`): Brett's <!-- axf-plugin:build-orchestrator -->
 monitor. It re-reads every 15 s while open and on every `builds.updated` event; there is no Refresh button. Tabs
 (framework TabGroup `expected-state.tabs`):
 
@@ -414,7 +407,6 @@ FYIs use the same outbox.
 and `said` (the request as sent) — see History above; the page's List changes tab shows them.
 
 Reach it: CLI `node deploy/expected-state/guard.mjs status|log|run --dry-run` · REST `GET …/expected-state/guard`,
-`…/guard/log` <!-- axf-plugin:build-orchestrator --> · MCP / voice: plugin commands `expected-state-guard`,
 `expected-state-guard-log`; settings `serverWatch`, `cleanup`, `diskPct`, `loadFactor` through
 `expected-state-watchdog-settings`, `expected-state.set:<key>:<value>` and `setting:expected-state.watchdog.<key>` ·
 the page: summary chips (watchdog / console down since, disk / load high, alerts held, guard last ran), Checks →

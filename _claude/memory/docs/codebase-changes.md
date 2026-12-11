@@ -1,8 +1,6 @@
 # Codebase changes (log + banner)
 
-Built Oct 21 2026 on Opus, from Brett's request the same day (decision "Codebase changes log + banner" in `decisions.md`). Plugin `apps/console-web/plugins/codebase-changes` (`ai.amberx.axf.console.codebase-changes`, 0.1.0). <!-- axf-plugin:codebase-changes -->
 
-## Dec 7 2026: the screen reads the builds store <!-- axf-plugin:codebase-changes -->
 
 Rule 40 (the separate change log) is switched off. The screen, the banner and the routes it calls (`GET entries`,
 `GET entries/{id}`, `…/resume`, `close`, `abandon`, `reopen`, `close-all`, `where`) read the builds store (builds@1,
@@ -48,7 +46,6 @@ until each is **closed**; closing is stored in the entry, so it's gone on every 
 ## Recording
 
 ```bash
-C=apps/console-web/plugins/codebase-changes/changes.mjs  <!-- axf-plugin:codebase-changes -->
 node $C hooks install                         # once per machine: Claude Code hooks in ~/.claude/settings.json (.bak kept)
 node $C open "Title" --kind build --step "first step" --step "second step"   # by hand (the hook does this itself)
 node $C step last "first step" --state running            # then --state done | failed | skipped [--note "…"]
@@ -100,9 +97,7 @@ Provides `axf.changes@1` (open, update, close, reopen, get, query) so other plug
 
 ## Tests
 
-`python3 apps/console-web/plugins/codebase-changes/test.py` (140: validation incl. build stats, Python = Node validators, routes, close everywhere, <!-- axf-plugin:codebase-changes -->
 pagination + filters, hub-tree modes, the service, and the real console app in a child process for the token and 404)
-and `node apps/console-web/plugins/codebase-changes/test.mjs` (100: rules, build stats, prices + transcript usage, classifier, CLI, hook incl. live progress/subagents/transcript cost, axHub backend against a fake hub, queue + flush, <!-- axf-plugin:codebase-changes -->
 console-API backend against a fake console, hooks install/remove). Console `tsc` + `vite build`, `check-theme.mjs`,
 `plugins.mjs --check`, `tracker.mjs --check`, `plugin-lifecycle.mjs check codebase-changes` (+ `--after-uninstall` on a scratch copy).
 
@@ -144,7 +139,6 @@ costUsd, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, source}` 
 - **claude.ai (no shell):** write the JSON with `axhub.memory_write`: `_claude/memory/docs/build-reporting.md`.
 - **Server:** POST/PATCH accept the build fields (`beat: true` = heartbeat); `axf.changes@1` adds `summaries()`,
   `stamp()` (cheap "anything new?") and `cli()`.
-- **Backfill:** `node apps/console-web/plugins/codebase-changes/backfill.mjs` (dry run) / `--write [--update] [--out dir]` <!-- axf-plugin:codebase-changes -->
   — one `surface: backfill` entry per thing built before builds reported themselves (pending items complete, build-queue
   steps done, rebuild LOG.md, harvest reports, CLAUDE.md Status entries with dates), dates + commits from `origin/main`
   git history, estimates from the item (effort S 45 min / M 2 h / L 4 h / XL 8 h, rebuilds and harvests 4 h, plugins
@@ -155,7 +149,6 @@ costUsd, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, source}` 
 ## On the VPS
 
 1. After the merge, the console's 5-minute update rebuilds it with the plugin (enabled by default).
-2. Once per machine: `node apps/console-web/plugins/codebase-changes/changes.mjs hooks install` (or `bash deploy/claude-pick.sh --install`, which runs it). It writes the absolute path into `~/.claude/settings.json`, so every Claude Code session in every project on that machine reports. <!-- axf-plugin:codebase-changes -->
 3. Claude Code runs on the host, where `/projects` isn't mounted: entries go to axHub with the hub token (`claude-sync login` saves it), else to the console with `AXF_TOKEN`; without either they wait in `~/.axf-changes/queue` (`changes.mjs flush` later).
 
 **Other computers:** clone AmberX-AXF, `claude-sync login` (hub token), then the same `hooks install` line.

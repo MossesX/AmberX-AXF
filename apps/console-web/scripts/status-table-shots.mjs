@@ -1,7 +1,6 @@
 /**
  * Screenshots of the one status-driven builds table (Pipeline 2.0, status-table@1) for UI Review: the Build
  * orchestrator page (a building row expanded to its steps) and the read-only Merge queue view, desktop and phone,
- * against `vite preview` of dist/ with GET /api/plugins/build-orchestrator/table answered from a fixed fixture. axf-plugin:build-orchestrator
  *
  *   node scripts/status-table-shots.mjs <out-dir>        (build first: npm run build)
  *   ST_SHOTS_PORT=7098 · PW_CHROMIUM=<chromium path>
@@ -73,7 +72,6 @@ try {
         const u = new URL(r.request().url());
         const json = (body) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
         if (u.pathname === '/api/me') return json(ME);
-        if (u.pathname === '/api/plugins/build-orchestrator/table') return json(u.searchParams.get('since') === String(TABLE.rev) ? { ok: true, unchanged: true, rev: TABLE.rev } : TABLE); // axf-plugin:build-orchestrator
         if (r.request().method() === 'GET' && u.pathname === '/api/events') return r.abort();
         return r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'offline (shots)' }) });
       });

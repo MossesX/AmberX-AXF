@@ -15,7 +15,6 @@ import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { stage, view } from '../plugins/gate/web/approval-core.mjs'; // axf-plugin:gate
 import * as triage from '../../../framework/core/model-triage.mjs';
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -97,10 +96,6 @@ try {
         const u = new URL(r.request().url());
         const json = (body) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
         if (u.pathname === '/api/me') return json(ME);
-        if (u.pathname === '/api/plugins/gate/build-cap') return json(CAP); // axf-plugin:gate
-        if (u.pathname === '/api/plugins/gate/settings') return json(GATE_SETTINGS); // axf-plugin:gate
-        if (u.pathname === '/api/plugins/gate/model-triage') return json(TRIAGE); // axf-plugin:gate
-        if (u.pathname === '/api/plugins/gate/approval-rules') return json(APPROVALS); // axf-plugin:gate
         if (u.pathname === '/api/plugins/token-control/pass/status') return json(PASSES); // axf-plugin:token-control
         if (u.pathname === '/api/plugins/token-control/pass/settings') return json({ ok: true, maxMinutes: 120, timeZone: 'America/New_York' }); // axf-plugin:token-control
         if (r.request().method() === 'GET' && u.pathname === '/api/events') return r.abort();

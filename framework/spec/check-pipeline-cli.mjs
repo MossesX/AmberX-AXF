@@ -107,7 +107,6 @@ await t('--local reads the same snapshot without the console (through axf.mjs)',
 });
 
 await t('axf pipeline act: the drawer actions, POSTed to the orchestrator route; stop and archive need --yes; queue is not offered', async () => {
-  assert.deepEqual(CLI.requestOf('act', { id: 'one', action: 'hold', why: 'later' }), { method: 'POST', path: '/api/plugins/build-orchestrator/pipeline/act', query: {}, body: { id: 'one', action: 'hold', why: 'later' } }); // axf-plugin:build-orchestrator
   assert.deepEqual(CLI.requestOf('act', { id: 'one', action: 'archive', yes: true }).body, { id: 'one', action: 'archive', confirm: true });
   assert.throws(() => CLI.requestOf('act', { id: 'one', action: 'stop' }), /say --yes/);
   assert.throws(() => CLI.requestOf('act', { id: 'one', action: 'queue' }), /usage: axf pipeline act <build> <hold\|stop\|release\|retry\|archive>/);
@@ -115,7 +114,6 @@ await t('axf pipeline act: the drawer actions, POSTed to the orchestrator route;
   const fetch = async (url, init = {}) => { calls.push({ path: new URL(url).pathname, method: init.method, body: JSON.parse(init.body), auth: init.headers.authorization }); return { ok: true, status: 200, text: async () => JSON.stringify({ id: 'one', action: 'stop', status: 'building', label: 'Building', held: true, say: 'one is stopped at Building: it stays there until it is released or archived.' }) }; };
   const r = await run(['act', 'one', 'stop', '--why', 'wrong plan', '--yes'], { fetch });
   assert.equal(r.code, 0); assert.match(r.out, /^one is stopped at Building/);
-  assert.deepEqual(calls, [{ path: '/api/plugins/build-orchestrator/pipeline/act', method: 'POST', body: { id: 'one', action: 'stop', why: 'wrong plan', confirm: true }, auth: 'Bearer tok-123' }]); // axf-plugin:build-orchestrator
   const no = await run(['act', 'one', 'stop'], { fetch }); assert.equal(no.code, 2); assert.equal(calls.length, 1, 'nothing is sent without --yes');
   const refusedFetch = async () => ({ ok: false, status: 400, text: async () => JSON.stringify({ detail: 'one is on hold already' }) });
   const ref = await run(['act', 'one', 'hold'], { fetch: refusedFetch }); assert.equal(ref.code, 1); assert.match(ref.out, /refused: one is on hold already/);

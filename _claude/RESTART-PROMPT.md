@@ -22,7 +22,6 @@ You are taking over as Brett's (Gizmo's) build manager for **AmberX-AXF** (repo 
 ## Tools and paths
 - axHub: `vps.run` has a 120 s limit (use `prefer_job:true` for longer). Without a pass every call waits on a **90 s veto**. Renew with `axhub.pass_grant {minutes:240}` and **no service field** (only when Brett says to). Calls over 8000 chars of arguments are refused — split them.
 - Plan Studio CLI: `node apps/console-web/plugins/plan-studio-2/tree.mjs` (find, show, edit `<id> --body`, duplicate, rename, build `<id>`). <!-- axf-plugin:plan-studio-2 -->
-- Pipeline CLI: `node apps/console-web/plugins/build-orchestrator/pipeline.mjs` (status, split `<id> --provider claude`, queue, archive `<id>`, exit). **Warning:** `exit <id> --step sN --kind stopped` recorded steps as *completed* — don't use it to stop a build; kill the tmux sessions `axf-<build>--sN--*` and `archive` instead (needs a fix build). <!-- axf-plugin:build-orchestrator -->
 - Builds store API: `framework/cli/builds-store.mjs` (`loadStore`, `setFlowStatus(id,to,{by,why,mutate,resplit})`). Store: /opt/axf/_claude/builds/store.json. Re-split only works at status `split` with no step past pending.
 - Build rules: /projects/amberx-axf/_data/build-rules/store.json (framework/core/build-rules.mjs).
 - VPS check-in loop: deploy/claude-loop (brief.md line 6 honors Brett's orders); notes /root/hub/data/amberx-axf/claude-loop/memory.md.

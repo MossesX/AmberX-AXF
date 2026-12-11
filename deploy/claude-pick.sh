@@ -108,7 +108,6 @@ if [[ "${1:-}" == "--install" ]]; then
   [[ -n "$found" ]] || echo "Sync: clone MossesX/axHub to ~/axHub, then run: node ~/axHub/clients/claude-code/claude-sync.mjs install"
   # Build manager reporting (Oct 21 2026): Claude Code hooks in ~/.claude/settings.json, so every session in every
   # project on this machine reports its builds to axHub live (start, activity, steps, heartbeat, tokens + cost).
-  CHG="$AXF_ROOT/apps/console-web/plugins/codebase-changes/changes.mjs"  # <!-- axf-plugin:codebase-changes -->
   if [[ -f "$CHG" ]] && command -v node >/dev/null; then node "$CHG" hooks install || echo "Build reporting hooks: run node $CHG hooks install"; fi
   echo "Installed. Open a new shell (or: source ~/.bashrc), then run: claude"
   echo "claude now starts on your Claude plan with Opus, no questions. Menus once: claude-pick --ask · API key: claude-pick --set-key + AXF_CLAUDE_AUTH=api"

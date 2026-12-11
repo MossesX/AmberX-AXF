@@ -14,7 +14,6 @@ checks them off live.
 | Engine (pure): rules, `decide`, `applyEdit`, `normConfig`, `normDecision` | `framework/core/model-triage.mjs` |
 | VPS side: rule store, measured facts, decision log, CLI | `framework/cli/model-triage.mjs` |
 | Conformance + fixture | `framework/spec/check-model-triage.mjs`, `framework/spec/fixtures/model-triage.json` |
-| Console tab (display and edits only) | VPS Configuration → Model triage <!-- axf-plugin:gate --> |
 
 ## The decision
 
@@ -78,7 +77,6 @@ Store folder: `AXF_MODEL_TRIAGE_DIR`, else beside a scratch builds store, else t
 | Reach | Read | Change |
 | --- | --- | --- |
 | CLI | `node framework/cli/model-triage.mjs status \| decisions \| history \| decide --text "…"` (`axf gate model-triage …`) | `rule <id> on\|off \| model <m> \| set <key> <value> \| lanes <a,b> \| move <n>`, `defaults …`, `gate on\|off`, `reset`, `pin <build> <step\|all> <opus\|fable\|none>` |
-| REST | `GET /api/plugins/gate/model-triage`, `…/decisions`, `…/history`, `POST …/decide` | `POST /api/plugins/gate/model-triage {op, …}` | <!-- axf-plugin:gate -->
 | MCP | `vps_model_triage`, `vps_model_triage_decisions`, `vps_model_triage_history`, `vps_model_triage_decide` | `vps_model_triage_set` |
 | Voice / actions | `vps.model-triage.status`, `vps.model-triage.open` | `vps.model-triage.rule:<id>:on\|off`, `vps.model-triage.default:<model>` |
 | console-control@1 | `setting:vps.modelTriage.enabled \| default \| handRequest \| <rule>.enabled \| <rule>.model \| <rule>.<setting>` | the same, `set` |

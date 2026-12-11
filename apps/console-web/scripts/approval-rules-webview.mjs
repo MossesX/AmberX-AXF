@@ -20,7 +20,6 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import assert from 'node:assert/strict';
-import { stage, view } from '../plugins/gate/web/approval-core.mjs'; // axf-plugin:gate
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ROOT = join(APP, '../..');
@@ -61,9 +60,6 @@ async function scenario(name, { canSave, hub = 'ok', draft = null }, body) {
     const u = new URL(r.request().url());
     const json = (b, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
     if (u.pathname === '/api/me') return json(ME);
-    if (u.pathname === '/api/plugins/gate/settings') return json(SETTINGS); // axf-plugin:gate
-    if (u.pathname === '/api/plugins/gate/approval-rules') return json(answer()); // axf-plugin:gate
-    if (u.pathname === '/api/plugins/gate/approval-rules/draft') { // axf-plugin:gate
       const op = r.request().postDataJSON();
       seen.staged.push(op.op);
       services = stage(services, TABLE, op);

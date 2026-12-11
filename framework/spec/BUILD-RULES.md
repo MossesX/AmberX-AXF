@@ -9,7 +9,6 @@ Claude so it don't happen twice and put them all in that plugin."). Reference en
 `build-rule-history.schema.json`. Fixture: `framework/spec/fixtures/build-rules.json` (`spec/check-build-rules.mjs`).
 Inventory of today's rules: `_claude/builds/reports/build-rules-tab-gate-rules-vps-owns/inventory.json` (every source
 verbatim); seed store: `_claude/builds/build-rules/seed.json` (`framework/cli/build-rules-migrate.mjs`). Kotlin twin
-deferred (PORTING.md). <!-- axf-plugin:gate -->
 
 ## What it is for
 
@@ -144,7 +143,6 @@ the live store when one exists), so nothing is dropped by a later edit.
 | Transport | Where | Names |
 | --- | --- | --- |
 | Deep link | console-control `view:gate`, `tab:gate.tabs=build-rules`, `row:<rule id>`, `setting:gate.build-rules.<id>.<field>`; `console_show` / `console_open` take them | `console_open tab:gate.tabs=build-rules` |
-| REST | `/api/plugins/gate/build-rules…` | `GET build-rules`, `GET build-rules/<id>`, `PUT build-rules/<id>` (partial; `id` never changes), `POST build-rules` (add), `POST build-rules/<id>/toggle`, `DELETE build-rules/<id>` (confirm), `POST build-rules/<id>/restore` (confirm), `GET build-rules/history`, `GET build-rules/brief?build=<id>` (brief-blocks@1), `GET build-rules/check?build=<id>&phase=…` | <!-- axf-plugin:gate -->
 | MCP | the console MCP server through `plugin-commands@1` (and axHub) | `gate_build_rules_list`, `gate_build_rules_get`, `gate_build_rules_set`, `gate_build_rules_add`, `gate_build_rules_toggle`, `gate_build_rules_remove`, `gate_build_rules_restore`, `gate_build_rules_history`, `gate_build_rules_brief`, `gate_build_rules_check` |
 | CLI | `axf build-rules …` (`framework/cli/build-rules.mjs`) | `list [--doer vps\|session] [--phase …] [--off]`, `get <id>`, `set <id> <field> <value>`, `add <id> --title … --text … --doer … --kind …`, `on <id>`, `off <id>`, `remove <id>`, `restore <id> <rev>`, `history [--id …] [--since …]`, `brief <build>`, `check <build> [--phase …]`, `migrate [--check]`, `where` (the store path) |
 | Voice (AmberX) | console actions `gate.build-rules.open`, `gate.build-rules.toggle`, `gate.build-rules.who` | "open the build rules", "turn off the home card rule", "who does the UI review rule" |

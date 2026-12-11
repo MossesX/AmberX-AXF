@@ -198,7 +198,6 @@ echo '{"type":"result","result":"done"}'
 // ── the agent swarm runner gets its own copy too ─────────────────────────────────────────────────────────────────
 console.log('agent swarm runner');
 let runner = null;
-runner = await import('../apps/console-web/plugins/agent-swarm/runner.mjs');  // axf-plugin:agent-swarm
 if (runner) {
 const sbin = join(tmp, 'sbin'); mkdirSync(sbin);
 writeFileSync(join(sbin, 'claude'), '#!/bin/bash\nprintf "%s" "${CLAUDE_CONFIG_DIR:-}" > "$PWD/cfg"; [ -f "$CLAUDE_CONFIG_DIR/.credentials.json" ] && echo yes > "$PWD/had"; printf "%s" "${CLAUDE_CODE_OAUTH_TOKEN:-}" > "$PWD/tok"; echo \'{"type":"result","result":"ok"}\'\n');

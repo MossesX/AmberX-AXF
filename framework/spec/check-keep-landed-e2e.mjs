@@ -49,8 +49,6 @@ const GUARD_REL = 'framework/spec/check-landed-no-downgrade.mjs';         // ste
 // The pipeline paths are the build orchestrator plugin's: uninstall strips the marker lines (lifecycle.mentions), the
 // paths stay empty and the pipeline half skips instead of failing to load.
 let PIPE_REL = ''; let PIPE2_REL = '';
-PIPE_REL = 'apps/console-web/plugins/build-orchestrator/pipeline.mjs';    // axf-plugin:build-orchestrator
-PIPE2_REL = 'apps/console-web/plugins/build-orchestrator/pipeline2.mjs';  // axf-plugin:build-orchestrator
 const STORE_REL = '_claude/builds/store.json';
 const has = (rel) => !!rel && existsSync(join(ROOT, rel));
 const hasWatchdog = has(WATCHDOG_REL);

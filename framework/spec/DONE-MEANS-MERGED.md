@@ -237,9 +237,7 @@ orchestrator's (API step of this build):
 | Transport | Where |
 | --- | --- |
 | Deep link | `row:<build>` (status chip), `row:<build>/tab:attempts` (the expanded row on its Attempts tab; TabGroup `tab:build-orchestrator.build=attempts`), `view:systems-check` (item `builds-escalated`) |
-| REST | `GET /api/plugins/build-orchestrator/attempts/<build>`, `POST …/retry/<build>` `{ strategy?, why? }` (Retry: the ladder starts over; a strategy runs at once, never above the pin) | <!-- axf-plugin:build-orchestrator -->
 | MCP | plugin commands `attempts` and `retry` of the build orchestrator (plugin-commands@1) |
-| CLI | `node apps/console-web/plugins/build-orchestrator/orchestrator.mjs attempts <build>`, `… retry <build> [strategy] [--why w]`; `… pipeline.mjs attempts \| escalated \| retry \| retry-all`; `node framework/cli/builds-store.mjs set-status \| attempt \| fail \| done-means-merged --dry\|--apply`; `… builds-live.mjs link <build> --sha --ci --verified`; `… build-orchestrator/verify.mjs list \| plan \| run` | <!-- axf-plugin:build-orchestrator -->
 | Voice (AmberX) | console actions `build-orchestrator.attempts:<build>` ("what's wrong with <build>", "why did <build> stop") and `build-orchestrator.retry:<build>[\|strategy]` ("retry <build> in a fresh session") |
 
 A hand's reset to the Queue is the existing Queue action (`pipeline.mjs queue`); there is no separate reset route.
@@ -248,7 +246,6 @@ Every write carries `by` and `reason: { title, description }` and is a journalle
 ## Related contracts
 
 - `auto-lander@1` (AUTO-LANDER.md): the PR side; its attempt and escalation records are reused as above. Its code lives
-  in `framework/core/auto-lander.mjs`, the gate plugin (`apps/console-web/plugins/gate/lander.mjs`) and the push banner's <!-- axf-plugin:gate -->
 - `build-pipeline@1`: the exit transition. `all-done` now lands in `landing`, not `built`; `crash-limit` is a
   `fell-to-pending` failure for the ladder, not an end.
 - `build-rules@1` (BUILD-RULES.md): the `done-means-merged` rule and its brief block.

@@ -1,4 +1,3 @@
-# CI skip gate, the hold on main, the re-pull (ci-skip@1, main-hold@1) <!-- axf-plugin:gate -->
 
 Build `ci-skip-gate`, Nov 28 2026. Three rules, all Brett's (voice, Nov 28 2026):
 
@@ -113,7 +112,6 @@ build's one CI run red ─▶ fix build (id from the one maker, usually fix-<bui
 
 | Read it | How |
 | --- | --- |
-| A build's fix PRs | `node deploy/lander/fix-pr.mjs status <build>` · `orchestrator.mjs fix-prs <id>` · `GET /api/plugins/build-orchestrator/fix-prs/<build>` · MCP `build_orchestrator_fix_prs` · voice `build.fixPrs` · deep link `row:<build>/fix-pr:<n>` | <!-- axf-plugin:build-orchestrator -->
 | A plan's fix PRs | `tree.mjs fix-prs <item>` · `GET /api/plugins/plan-studio-2/fix-prs/<item>` · MCP `plan_studio_2_fix_prs` · voice `plan.fixPrs` | <!-- axf-plugin:plan-studio-2 -->
 | The line with every chain | `node framework/cli/landing-line.mjs status` · `node deploy/lander/run.mjs line` · the Merge queue view |
 | Every chain | `node deploy/lander/fix-pr.mjs list [--open]` |
@@ -151,7 +149,6 @@ Switches (host environment): `AXF_LANDER_CI_SKIP=off` (no gate), `AXF_LANDER_MAI
 | Hold driver (state, GitHub, the fix-forward session) | `framework/cli/main-hold.mjs` |
 | Re-pull | `framework/cli/main-repull.mjs`, called by `deploy/claude-headless.sh` |
 | Lander side (inputs, records, the hold calls) | `deploy/lander/ci-skip.mjs`, `deploy/lander/run.mjs` |
-| Dispatcher side (no new build during a hold) | the build orchestrator's `pipeline.mjs` <!-- axf-plugin:build-orchestrator --> |
 | Console (records, the hold, Brett's decision, systems check, alerts) | the gate plugin's `server/ci_skip.py` |
 | Settings | `ciSkip` in the gate rule set (gate-rule-set@1): `enabled`, `rules.<id>.decide`, `holdMainUntilGreen`, `fixForwardModel`, `repullAfterPatch` |
 | Data | `<projects>/amberx-axf/_data/ci-skip/main-hold.json` (the hold), `…/ci-skip/skips/<id>.json` (the records) |

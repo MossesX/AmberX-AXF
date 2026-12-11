@@ -47,7 +47,6 @@ const P2 = await load('framework/core/pipeline-status.mjs', [join(ROOT, 'framewo
 // The path is the Builds page plugin's: uninstall strips the marker line (lifecycle.mentions), the path stays empty and
 // the "shown on the build" test skips instead of failing to load.
 let U_REL = '';
-U_REL = 'apps/console-web/plugins/builds-page/web/fallback-core.mjs'; // axf-plugin:builds-page
 const U = U_REL ? await load('Builds page fallback-core', [join(ROOT, U_REL)], { optional: true }) : null;
 
 const SKIP = missing.length ? `lander fallback e2e skipped: ${missing.join(', ')} not in this worktree (the sibling steps of the lander-fallback build land in the same PR)` : false;
