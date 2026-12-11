@@ -55,104 +55,55 @@ def code(r) -> str:
     return r.json().get('code', 'ok') if r.status_code >= 400 else 'ok'
 
 
-def test_patch_document():
-    """data-patch@1 on the document engine (SQLite): the same answers as the row engine, item by item."""
-    with Env() as c:
-        doc = {'rev': 1, 'builds': [{'id': 'a', 'rev': 1, 'status': 'pending', 'steps': [], 'notes': []}, {'id': 'b', 'rev': 1, 'status': 'pending'}]}
-        c.put('/v1/builds/store.json', content=json.dumps(doc), headers=J(**{'if-none-match': '*'}))
-        body = {'head': {'rev': 2}, 'lists': {'builds': [{'key': 'a', 'ifRev': 1, 'item': {'id': 'a', 'rev': 2, 'status': 'running', 'steps': [{'id': 's1'}], 'notes': [{'text': 'go'}]}},
-                                              {'key': 'c', 'ifRev': None, 'item': {'id': 'c', 'rev': 1}}]},
-                'journal': {'path': 'journal/2026-11', 'entry': {'rev': 2, 'action': 'tick'}, 'idem': 'rev-2'}}
-        p = c.post('/v1/builds/store.json:patch', json=body, headers=H()).json()
-        assert (p['$axf'], p['applied'], p['added'], p['record']['rev'], p['journal']['first']) == ('data-patch@1', 2, 1, 2, 1)
-        got = c.get('/v1/builds/store.json', headers=H()).json()
-        assert got['rev'] == 2 and [b['id'] for b in got['builds']] == ['a', 'b', 'c'] and got['builds'][0]['status'] == 'running'
-        assert c.get('/v1/builds/store.json?meta=1', headers=H()).json()['etag'] == etag_of(2, canonical(got).encode())
-        stale = c.post('/v1/builds/store.json:patch', json={'lists': {'builds': [{'key': 'a', 'ifRev': 1, 'item': {'id': 'a', 'rev': 3}}]}}, headers=H())
-        assert stale.status_code == 409 and stale.json()['code'] == 'conflict'
-        assert code(c.post('/v1/builds/store.json:patch', json={'lists': {'nope': []}}, headers=H())) == 'invalid_body'
-        assert code(c.post('/v1/builds/missing.json:patch', json={'lists': {'builds': []}}, headers=H())) == 'not_found'
-        assert code(c.post('/v1/builds/store.json:patch', json={'head': {'rev': 3}}, headers=H('reader'))) == 'forbidden'
-        assert len(c.get('/v1/builds/journal/2026-11?since=0', headers=H()).json()['entries']) == 1
+class Env:
+    def __enter__(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.c = make_client(Path(self.tmp.name))
+        return self.c
+
+    def __exit__(self, *a):
+        self.tmp.cleanup()
 
 
-# ── row queries (rows.py): the same answers on the document engine and on the Postgres rows ──────────────────────────────
+# ── row queries (rows.py): one page of a store's rows, filtered, ordered and paged ──────────────────────────────────────
 
-ROWS_DOC = {'rev': 1, 'builds': [
-    {'id': 'a', 'title': 'Alpha', 'status': 'queued', 'rev': 1, 'order': 3, 'pr': 12, 'steps': [{'id': 's1', 'done': True}, {'id': 's2'}], 'notes': [{'at': 't1', 'text': 'go'}]},
-    {'id': 'b', 'title': 'Bravo', 'status': 'running', 'rev': 1, 'order': 1, 'hidden': True, 'steps': []},
-    {'id': 'c', 'title': 'Charlie', 'status': 'queued', 'rev': 4, 'order': 2, 'owner': 'amber'},
-    {'id': 'd', 'title': 'Delta', 'status': 'complete', 'rev': 2, 'order': 4, 'owner': 'amber'},
-    {'id': 'e', 'title': 'Echo', 'status': 'queued', 'rev': 1, 'order': 5},
-]}
+ROWS = {f'rows/{k}.json': v for k, v in {
+    'a': {'title': 'Alpha', 'status': 'queued', 'order': 3, 'pr': 12},
+    'b': {'title': 'Bravo', 'status': 'running', 'order': 1, 'hidden': True},
+    'c': {'title': 'Charlie', 'status': 'queued', 'order': 2, 'owner': 'amber'},
+    'd': {'title': 'Delta', 'status': 'complete', 'order': 4, 'owner': 'amber'},
+    'e': {'title': 'Echo', 'status': 'queued', 'order': 5},
+}.items()}
 
 
 def _rows_seed(c):
-    assert c.put('/v1/builds/store.json', content=json.dumps(ROWS_DOC), headers=J(**{'if-none-match': '*'})).status_code == 200
+    for path, doc in ROWS.items():
+        assert c.put(f'/v1/settings/{path}', content=json.dumps(doc), headers=J(**{'if-none-match': '*'})).status_code == 200
 
 
 def test_rows_filter_projection_paging():
     with Env() as c:
         _rows_seed(c)
-        every = c.get('/v1/rows/builds', headers=H()).json()
-        assert set(every) == {'rows', 'total', 'limit', 'offset'} and (every['total'], every['limit'], every['offset']) == (5, 50, 0)
-        assert every['rows'] == ROWS_DOC['builds'], 'a row is the item as stored, child lists included, in list order'
-        # filter: equality on a lifted column, on a field kept in extra, on a number and a boolean; terms are ANDed
-        ids = lambda url, who='admin': [r['id'] for r in c.get(url, headers=H(who)).json()['rows']]  # noqa: E731
-        assert ids('/v1/rows/builds?where=status=queued') == ['a', 'c', 'e']
-        assert ids('/v1/rows/builds?where=owner=amber') == ['c', 'd']
-        assert ids('/v1/rows/builds?where=status=queued&where=owner=amber') == ['c']
-        assert ids('/v1/rows/builds?where=rev=4') == ['c'] and ids('/v1/rows/builds?where=pr=12') == ['a'] and ids('/v1/rows/builds?where=hidden=true') == ['b']
-        assert ids('/v1/rows/builds?where=status=nope') == []
-        # id: exact, repeatable, combines with where
-        assert ids('/v1/rows/builds?id=d&id=a') == ['a', 'd'] and ids('/v1/rows/builds?id=a&id=d&where=status=queued') == ['a'] and ids('/v1/rows/builds?id=zz') == []
-        # projection: only the fields named; a child list only when asked for
-        got = c.get('/v1/rows/builds?fields=id,status,owner&where=status=queued', headers=H()).json()
-        assert got['rows'] == [{'id': 'a', 'status': 'queued'}, {'id': 'c', 'status': 'queued', 'owner': 'amber'}, {'id': 'e', 'status': 'queued'}]
-        assert c.get('/v1/rows/builds?fields=id&fields=steps&id=a', headers=H()).json()['rows'] == [{'id': 'a', 'steps': ROWS_DOC['builds'][0]['steps']}]
-        # order and paging: total counts every match, the page is cut after ordering
-        assert ids('/v1/rows/builds?order=order') == ['b', 'c', 'a', 'd', 'e'] and ids('/v1/rows/builds?order=-title') == ['e', 'd', 'c', 'b', 'a']
-        assert ids('/v1/rows/builds?order=-owner') == ['c', 'd', 'a', 'b', 'e'], 'rows without the field come last, in list order'
-        p = c.get('/v1/rows/builds?order=-order&limit=2&offset=1', headers=H()).json()
-        assert ([r['id'] for r in p['rows']], p['total'], p['limit'], p['offset']) == (['d', 'a'], 5, 2, 1)
-        assert ids('/v1/rows/builds?limit=2&offset=4') == ['e'] and ids('/v1/rows/builds?offset=9') == []
-        assert c.get('/v1/rows/builds?limit=9999', headers=H()).json()['limit'] == 500
-        z = c.get('/v1/rows/builds?where=status=queued&limit=0', headers=H()).json()
-        assert (z['rows'], z['total']) == ([], 3), 'limit=0 is a count'
-        # bad input, unknown namespace, auth (the grant that reads builds/store.json)
-        assert code(c.get('/v1/rows/builds?where=status', headers=H())) == 'invalid_body' and code(c.get('/v1/rows/builds?limit=x', headers=H())) == 'invalid_body'
-        for url in ('/v1/rows/nope', '/v1/rows/notes'):
-            r = c.get(url, headers=H())
-            assert r.status_code == 404 and r.json()['code'] == 'not_found', r.text
-        assert c.patch('/v1/rows/nope/a', json={'status': 'x'}, headers=H()).status_code == 404
-        assert ids('/v1/rows/builds?where=status=running', 'reader') == ['b']
-        assert code(c.get('/v1/rows/builds', headers=H('plugin'))) == 'forbidden' and c.get('/v1/rows/builds').status_code == 401
-        assert c.get('/v1/rows/ui-review', headers=H()).json() == {'rows': [], 'total': 0, 'limit': 50, 'offset': 0}, 'a known namespace with nothing stored yet'
-
-
-def test_rows_patch():
-    with Env() as c:
-        _rows_seed(c)
-        before = c.get('/v1/builds/store.json?meta=1', headers=H()).json()
-        r = c.patch('/v1/rows/builds/a', json={'status': 'running', 'owner': 'amber', 'rev': 2}, headers=H('console'))
-        assert r.status_code == 200, r.text
-        assert r.json() == {**ROWS_DOC['builds'][0], 'status': 'running', 'owner': 'amber', 'rev': 2}, 'the merged row: steps and notes untouched'
-        doc = c.get('/v1/builds/store.json', headers=H()).json()
-        assert doc['builds'][0] == r.json() and doc['builds'][1:] == ROWS_DOC['builds'][1:] and doc['rev'] == 1
-        after = c.get('/v1/builds/store.json?meta=1', headers=H()).json()
-        assert after['rev'] == before['rev'] + 1 and after['etag'] == etag_of(after['rev'], canonical(doc).encode()) and after['by'] == 'svc:console'
-        assert [x['id'] for x in c.get('/v1/rows/builds?where=status=running', headers=H()).json()['rows']] == ['a', 'b']
-        # a child list is replaced when the body names it
-        assert c.patch('/v1/rows/builds/a', json={'notes': []}, headers=H()).json()['notes'] == []
-        assert code(c.patch('/v1/rows/builds/zz', json={'status': 'x'}, headers=H())) == 'not_found'
-        assert code(c.patch('/v1/rows/builds/a', json={'id': 'b'}, headers=H())) == 'invalid_body'
-        assert code(c.patch('/v1/rows/builds/a', json=[1], headers=H())) == 'invalid_body' and code(c.patch('/v1/rows/builds/a', json={}, headers=H())) == 'invalid_body'
-        assert code(c.patch('/v1/rows/builds/a', json={'status': 'x'}, headers=H('reader'))) == 'forbidden'
-        assert c.get('/v1/builds/store.json?meta=1', headers=H()).json()['rev'] == after['rev'] + 1, 'a refused patch writes nothing'
+        ids = lambda url, who='admin': [r['_path'].split('/')[-1][:-5] for r in c.get(url, headers=H(who)).json()['rows']]  # noqa: E731
+        every = c.get('/v1/rows/settings', headers=H()).json()
+        assert every['total'] == 5 and every['rows'][0] == {**ROWS['rows/a.json'], '_path': 'rows/a.json'}, 'a row is the record as stored, with its path'
+        assert ids('/v1/rows/settings?where=status=queued') == ['a', 'c', 'e']
+        assert ids('/v1/rows/settings?where=status=queued&where=owner=amber') == ['c']
+        assert ids('/v1/rows/settings?where=pr=12') == ['a'] and ids('/v1/rows/settings?where=hidden=true') == ['b'] and ids('/v1/rows/settings?where=status=nope') == []
+        got = c.get('/v1/rows/settings?fields=title&where=status=queued', headers=H()).json()
+        assert got['rows'][0] == {'title': 'Alpha', '_path': 'rows/a.json'} and got['total'] == 3
+        assert ids('/v1/rows/settings?order=order') == ['b', 'c', 'a', 'd', 'e'] and ids('/v1/rows/settings?order=-title') == ['e', 'd', 'c', 'b', 'a']
+        assert ids('/v1/rows/settings?order=-owner') == ['c', 'd', 'a', 'b', 'e'], 'rows without the field come last, in stored order'
+        p = c.get('/v1/rows/settings?order=-order&limit=2&offset=1', headers=H()).json()
+        assert [r['_path'] for r in p['rows']] == ['rows/d.json', 'rows/a.json'] and p['total'] == 5 and p['limit'] == 2 and p['offset'] == 1
+        assert c.get('/v1/rows/settings?limit=9999', headers=H()).json()['limit'] == 500
+        assert code(c.get('/v1/rows/settings?where=status', headers=H())) == 'invalid_body' and code(c.get('/v1/rows/settings?limit=x', headers=H())) == 'invalid_body'
+        assert code(c.get('/v1/rows/nope', headers=H())) == 'not_found'
+        assert code(c.get('/v1/rows/settings', headers=H('plugin'))) == 'forbidden' and c.get('/v1/rows/settings').status_code == 401
 
 
 def test_rows_records_and_lists():
-    """A RecordTable (one row per key: settings) and a DocTable that holds several lists (agent slots)."""
+    """A RecordTable (one row per key: settings) and a DocTable list without a key (UI Review items)."""
     with Env() as c:
         for path, doc in (('apps/a.json', {'$axf': 'hub-settings@1', 'theme': 'dark', 'n': 1}), ('apps/b.json', {'$axf': 'hub-settings@1', 'theme': 'light', 'n': 2}), ('claude/x.json', {'theme': 'dark'})):
             assert c.put(f'/v1/settings/{path}', content=json.dumps(doc), headers=J(**{'if-none-match': '*'})).status_code == 200
@@ -165,14 +116,6 @@ def test_rows_records_and_lists():
         got = c.get('/v1/settings/apps/b.json', headers=H())
         assert got.json() == {'$axf': 'hub-settings@1', 'theme': 'dark', 'n': 2} and got.headers['x-axf-rev'] == '2'
         assert code(c.get('/v1/rows/settings', headers=H('console'))) == 'forbidden' and code(c.patch('/v1/rows/settings/apps/b.json', json={'n': 3}, headers=H('console'))) == 'forbidden'
-        slots = {'seq': 7, 'running': [{'id': 'x', 'state': 'running', 'pid': 1}], 'queue': [{'id': 'x', 'state': 'waiting'}, {'id': 'y', 'state': 'waiting'}], 'heavy': [], 'done': []}
-        assert c.put('/v1/console/agent-slots/state.json', content=json.dumps(slots), headers=J(**{'if-none-match': '*'})).status_code == 200
-        q = c.get('/v1/rows/agent_slots?where=_list=queue', headers=H()).json()
-        assert q['rows'] == [{'id': 'x', 'state': 'waiting', '_list': 'queue'}, {'id': 'y', 'state': 'waiting', '_list': 'queue'}]
-        assert [r['_list'] for r in c.get('/v1/rows/agent_slots?id=x', headers=H()).json()['rows']] == ['queue', 'running']
-        assert code(c.patch('/v1/rows/agent_slots/x', json={'state': 'done'}, headers=H())) == 'conflict', 'x is in two lists: the caller says which'
-        assert c.patch('/v1/rows/agent_slots/x?where=_list=running', json={'pid': 2}, headers=H()).json() == {'id': 'x', 'state': 'running', 'pid': 2, '_list': 'running'}
-        assert c.get('/v1/console/agent-slots/state.json', headers=H()).json() == {**slots, 'running': [{'id': 'x', 'state': 'running', 'pid': 2}]}
         # a list without a key (UI Review items): the row is found by its id field and replaced in place
         items = {'groups': ['g'], 'items': [{'id': 'u1', 'status': 'pending', 'name': 'One'}, {'id': 'u2', 'status': 'approved', 'name': 'Two'}]}
         assert c.put('/v1/ui-review/items.json', content=json.dumps(items), headers=J(**{'if-none-match': '*'})).status_code == 200
@@ -185,120 +128,19 @@ def test_rows_mcp_tools():
     with Env() as c:
         _rows_seed(c)
 
-        def call(name, args, who='console'):
+        def call(name, args, who='admin'):
             r = c.post('/mcp', json={'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call', 'params': {'name': name, 'arguments': args}}, headers=H(who)).json()['result']
             return r['isError'], json.loads(r['content'][0]['text'])
 
         tools = {t['name'] for t in c.post('/mcp', json={'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list'}, headers=H('console')).json()['result']['tools']}
         assert {'rows_query', 'row_patch'} <= tools
-        err, out = call('rows_query', {'namespace': 'builds', 'where': {'status': 'queued'}, 'fields': ['id', 'title'], 'order': '-title', 'limit': 2})
-        assert not err and out == {'rows': [{'id': 'e', 'title': 'Echo'}, {'id': 'c', 'title': 'Charlie'}], 'total': 3, 'limit': 2, 'offset': 0}
-        assert call('rows_query', {'namespace': 'builds', 'id': ['b'], 'where': {'hidden': True}})[1]['total'] == 1
-        err, row = call('row_patch', {'namespace': 'builds', 'id': 'e', 'patch': {'status': 'running'}})
-        assert not err and row == {**ROWS_DOC['builds'][4], 'status': 'running'}
+        err, out = call('rows_query', {'namespace': 'settings', 'where': {'status': 'queued'}, 'fields': ['title'], 'order': '-title', 'limit': 2})
+        assert not err and out == {'rows': [{'title': 'Echo', '_path': 'rows/e.json'}, {'title': 'Charlie', '_path': 'rows/c.json'}], 'total': 3, 'limit': 2, 'offset': 0}
+        err, row = call('row_patch', {'namespace': 'settings', 'id': 'rows/e.json', 'patch': {'status': 'running'}})
+        assert not err and row == {**ROWS['rows/e.json'], 'status': 'running', '_path': 'rows/e.json'}
         assert call('rows_query', {'namespace': 'nope'})[1]['code'] == 'not_found'
-        assert call('row_patch', {'namespace': 'builds', 'id': 'e', 'patch': {'status': 'x'}}, who='reader')[1]['code'] == 'forbidden'
+        assert call('row_patch', {'namespace': 'settings', 'id': 'rows/e.json', 'patch': {'status': 'x'}}, who='reader')[1]['code'] == 'forbidden'
 
-
-def _items_seed(c):
-    """The one table (build-item@1): two profiles, the default one active. Rows are written as their writers write them."""
-    from migrations.m0004_build_items import compose_row, row_path
-    step = lambda i, **k: {'id': f's{i}', 'title': f'Step {i}', **k}  # noqa: E731
-    builds = [{'id': 'alpha', 'title': 'Alpha', 'status': 'queued', 'rev': 1, 'branch': 'claude/alpha', 'project': 'axf', 'steps': [step(1, done=True), step(2)], 'notes': [{'at': 't1', 'text': 'go'}]},
-              {'id': 'bravo', 'title': 'Bravo', 'status': 'running', 'rev': 3, 'branch': 'claude/bravo', 'project': 'axf', 'pr': 7, 'steps': [step(1)]},
-              {'id': 'charlie', 'title': 'Charlie', 'status': 'queued', 'rev': 1, 'project': 'other', 'steps': []},
-              {'id': 'delta', 'title': 'Delta', 'status': 'landed', 'rev': 9, 'project': 'axf', 'steps': []}]
-    rows = {row_path('default', 'build', b['id']): compose_row('default', build=b, pos=(i + 1) * 1024) for i, b in enumerate(builds)}
-    rows[row_path('default', 'plan', 'p1')] = compose_row('default', plan={'item': {'id': 'p1', 'kind': 'plan', 'title': 'A plan', 'status': 'draft'}, 'nodes': []})
-    rows[row_path('side', 'build', 'alpha')] = compose_row('side', build={'id': 'alpha', 'title': 'Alpha elsewhere', 'status': 'queued', 'steps': []}, pos=1024)
-    rows['items/default/_head.json'] = {'$axf': 'build-item@1', 'id': '_head', 'profile': 'default', 'kind': 'head', 'status': '', 'head': {'rev': 12}}
-    rows['items/_store/active.json'] = {'$axf': 'build-store-profiles@1', 'id': '_active', 'kind': 'active-profile', 'profile': 'default', 'profiles': [{'id': 'default'}, {'id': 'side'}]}
-    for path, row in rows.items():
-        assert c.put(f'/v1/builds/{path}', content=json.dumps(row), headers=J(**{'if-none-match': '*'})).status_code == 200, path
-    return rows
-
-
-def test_rows_build_store():
-    """The builds after the one table: build_store pages the active profile's plans and builds; dotted names reach
-    into the build record; a patch changes one row and keeps its summary fields true to the build."""
-    with Env() as c:
-        seeded = _items_seed(c)
-        ids = lambda url, who='admin': [r['id'] for r in c.get(url, headers=H(who)).json()['rows']]  # noqa: E731
-        every = c.get('/v1/rows/build_store', headers=H()).json()
-        assert every['total'] == 5 and {r['profile'] for r in every['rows']} == {'default'} and {r['kind'] for r in every['rows']} == {'plan', 'build'}
-        assert every['rows'][0] == {**seeded['items/default/b-alpha.json'], '_path': 'items/default/b-alpha.json'}, 'a row is the build-item as stored'
-        assert c.get('/v1/rows/build_items?limit=0', headers=H()).json()['total'] == 8, 'the table itself: every profile, head and active rows too'
-        assert ids('/v1/rows/build_items?where=profile=side') == ['alpha']
-        # lifted columns, then fields inside the build record
-        assert ids('/v1/rows/build_store?where=status=queued&order=pos') == ['alpha', 'charlie'] and ids('/v1/rows/build_store?where=kind=build&order=-pos&limit=2') == ['delta', 'charlie']
-        assert ids('/v1/rows/build_store?where=build.project=axf&where=status=queued') == ['alpha'] and ids('/v1/rows/build_store?where=build.pr=7') == ['bravo']
-        assert ids('/v1/rows/build_store?where=build.project=nope') == [] and ids('/v1/rows/build_store?where=kind=build&order=-build.rev') == ['delta', 'bravo', 'alpha', 'charlie']
-        assert ids('/v1/rows/build_store?order=build.branch') == ['alpha', 'bravo', 'charlie', 'delta', 'p1'], 'rows without the field come last, in stored order'
-        # projection: one value out of the build, never its steps
-        got = c.get('/v1/rows/build_store?fields=id,status,build.branch,build.pr,build.nope&where=kind=build&order=pos&limit=2', headers=H()).json()
-        assert got['total'] == 4 and got['rows'] == [{'id': 'alpha', 'status': 'queued', 'build': {'branch': 'claude/alpha'}, '_path': 'items/default/b-alpha.json'},
-                                                      {'id': 'bravo', 'status': 'building', 'build': {'branch': 'claude/bravo', 'pr': 7}, '_path': 'items/default/b-bravo.json'}]
-        # an id two profiles share: the view sees one; the table asks which, or takes the key's path
-        assert ids('/v1/rows/build_store?id=alpha') == ['alpha'] and c.get('/v1/rows/build_items?id=alpha&limit=0', headers=H()).json()['total'] == 2
-        assert code(c.patch('/v1/rows/build_items/alpha', json={'pos': 1}, headers=H())) == 'conflict'
-        assert c.patch('/v1/rows/build_items/alpha?where=profile=side', json={'pos': 2048}, headers=H()).json()['pos'] == 2048
-        # a deep patch sets one field of the build: steps and notes stay, and the row's summary follows the build
-        before = c.get('/v1/builds/items/default/b-charlie.json?meta=1', headers=H()).json()
-        r = c.patch('/v1/rows/build_store/alpha?deep=1', json={'build': {'status': 'running', 'rev': 2, 'updatedAt': '2026-11-29T10:00:00Z'}}, headers=H('console'))
-        assert r.status_code == 200, r.text
-        want = {**seeded['items/default/b-alpha.json'], 'status': 'building', 'state': 'running', 'updatedAt': '2026-11-29T10:00:00Z',
-                'build': {**seeded['items/default/b-alpha.json']['build'], 'status': 'running', 'rev': 2, 'updatedAt': '2026-11-29T10:00:00Z'}}
-        assert r.json() == {**want, '_path': 'items/default/b-alpha.json'}
-        got = c.get('/v1/builds/items/default/b-alpha.json', headers=H())
-        assert got.json() == want and got.headers['x-axf-rev'] == '2', 'one key written, through the store: its rev moved'
-        assert c.get('/v1/builds/items/default/b-charlie.json?meta=1', headers=H()).json() == before, 'no other row was touched'
-        assert ids('/v1/rows/build_store?where=status=building&order=pos') == ['alpha', 'bravo']
-        # without deep a top-level field replaces: the whole build
-        r = c.patch('/v1/rows/build_store/charlie', json={'build': {'id': 'charlie', 'title': 'Charlie 2', 'status': 'landed'}}, headers=H())
-        assert (r.json()['title'], r.json()['status'], r.json()['build']) == ('Charlie 2', 'landed', {'id': 'charlie', 'title': 'Charlie 2', 'status': 'landed'})
-        # a summary field cannot be set against the build, a build cannot be renamed or dropped, the row keeps its name
-        assert c.patch('/v1/rows/build_store/bravo', json={'status': 'landed', 'title': 'x'}, headers=H()).json()['status'] == 'building'
-        for bad in ({'build': {'id': 'zz'}}, {'build': None}, {'build': 7}, {'profile': 'side'}, {'id': 'x'}, {'pos': 'first'}, {'plan': []}):
-            assert code(c.patch('/v1/rows/build_store/bravo', json=bad, headers=H())) == 'invalid_body', bad
-        assert c.patch('/v1/rows/build_store/p1?deep=1', json={'plan': {'item': {'title': 'A better plan'}}}, headers=H()).json()['title'] == 'A better plan'
-        assert code(c.patch('/v1/rows/build_store/_head', json={'head': {}}, headers=H())) == 'not_found', 'the head row is not in the view'
-        assert c.patch('/v1/rows/build_items/items/default/_head.json?deep=1', json={'head': {'rev': 13}}, headers=H()).json()['head'] == {'rev': 13}
-        assert code(c.patch('/v1/rows/build_store/delta', json={'pos': 1}, headers=H('reader'))) == 'forbidden' and ids('/v1/rows/build_store?id=delta', 'reader') == ['delta']
-        # another profile made active: the view follows it
-        act = c.get('/v1/builds/items/_store/active.json', headers=H())
-        assert c.put('/v1/builds/items/_store/active.json', content=json.dumps({**act.json(), 'profile': 'side'}), headers=J(**{'if-match': act.headers['etag']})).status_code == 200
-        assert [(r['id'], r['profile']) for r in c.get('/v1/rows/build_store', headers=H()).json()['rows']] == [('alpha', 'side')]
-        # MCP: the same query and patch
-        def call(name, args):
-            r = c.post('/mcp', json={'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call', 'params': {'name': name, 'arguments': args}}, headers=H('console')).json()['result']
-            return r['isError'], json.loads(r['content'][0]['text'])
-        assert call('rows_query', {'namespace': 'build_items', 'where': {'profile': 'default', 'build.project': 'axf'}, 'fields': ['id', 'build.status'], 'order': 'pos'})[1]['rows'][0] == \
-            {'id': 'alpha', 'build': {'status': 'running'}, '_path': 'items/default/b-alpha.json'}
-        err, row = call('row_patch', {'namespace': 'build_store', 'id': 'alpha', 'patch': {'build': {'status': 'queued'}}, 'deep': True})
-        assert not err and (row['status'], row['build']['title']) == ('queued', 'Alpha elsewhere')
-
-
-def test_rows_builds_projection_is_read_only():
-    """After the one-table cut builds/store.json is a sealed projection (movedTo): it still pages, a patch is refused."""
-    with Env() as c:
-        assert c.put('/v1/builds/store.json', content=json.dumps({**ROWS_DOC, 'storeVersion': 9, 'movedTo': 'builds/items/'}), headers=J(**{'if-none-match': '*'})).status_code == 200
-        assert c.get('/v1/rows/builds?where=status=queued&limit=0', headers=H()).json()['total'] == 3
-        r = c.patch('/v1/rows/builds/a', json={'status': 'running'}, headers=H())
-        assert r.status_code == 409 and r.json()['code'] == 'conflict' and 'build_store' in r.json()['message'], r.text
-        assert c.get('/v1/builds/store.json?meta=1', headers=H()).json()['rev'] == 1
-
-
-class Env:
-    def __enter__(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.c = make_client(Path(self.tmp.name))
-        return self.c
-
-    def __exit__(self, *a):
-        self.tmp.cleanup()
-
-
-# ── CRUD ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 def test_crud_and_frames():
     with Env() as c:
@@ -653,7 +495,8 @@ def test_mcp_tools():
         rpc = lambda method, params=None, who='console': c.post('/mcp', json={'jsonrpc': '2.0', 'id': 1, 'method': method, 'params': params or {}}, headers=H(who)).json()  # noqa: E731
         call = lambda name, args=None, who='console': (lambda r: (r['result']['isError'], json.loads(r['result']['content'][0]['text'])))(rpc('tools/call', {'name': name, 'arguments': args or {}}, who))  # noqa: E731
         assert rpc('initialize')['result']['serverInfo']['name'] == 'axf-data'
-        assert {'notes_list', 'note_read', 'builds_list', 'build_note', 'settings_get'} <= {t['name'] for t in rpc('tools/list')['result']['tools']}
+        names = {t['name'] for t in rpc('tools/list')['result']['tools']}
+        assert {'notes_list', 'note_read', 'settings_get'} <= names and not names & {'builds_list', 'build_get', 'build_note'}
         assert c.post('/mcp', json={'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list'}).status_code == 401
         err, w = call('note_write', {'path': 'handoffs/a.md', 'text': '# Hi'})
         assert not err and w['rev'] == 1
@@ -663,13 +506,6 @@ def test_mcp_tools():
         assert err and e['code'] == 'exists'
         assert not call('note_write', {'path': 'handoffs/a.md', 'text': '# Two', 'etag': n['etag']})[0]
         assert [x['path'] for x in call('notes_list')[1]['notes']] == ['handoffs/a.md']
-        c.put('/v1/builds/store.json', content=json.dumps({'$axf': 'builds@1', 'rev': 4, 'builds': [{'id': 'b1', 'title': 'One', 'status': 'running', 'steps': [{'done': True}, {}]}]}), headers=J(**{'if-none-match': '*'}))
-        assert call('builds_list')[1]['builds'] == [{'id': 'b1', 'title': 'One', 'status': 'running', 'steps': '1/2', 'pr': None}]
-        err, r = call('build_note', {'id': 'b1', 'text': 'console is down, still noting'})
-        assert not err and r['rev'] == 5 and r['notes'] == 1
-        assert call('build_get', {'id': 'b1'})[1]['notes'][0]['by'] == 'svc:console'
-        month = time.strftime('%Y-%m', time.gmtime())
-        assert c.get(f'/v1/builds/journal/{month}?since=0', headers=H()).json()['entries'][0]['entry']['action'] == 'note'
         err, e = call('settings_set', {'path': 'claude/settings.json', 'value': {'noWait': True}})
         assert err and e['code'] == 'forbidden'
         assert call('settings_set', {'path': 'apps/x.json', 'value': {'a': 1}})[1]['code'] == 'forbidden', 'the test console token holds no settings grant'

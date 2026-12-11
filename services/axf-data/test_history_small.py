@@ -179,25 +179,6 @@ def test_an_ordinary_blob_keeps_its_history():
         assert c.get('/v1/plugins/ui-notes/a.png', headers=H()).content == b'one'
 
 
-def test_patching_the_builds_store_does_not_copy_it():
-    if not DSN:
-        return print('    (Postgres only: AXF_DATA_TEST_DSN unset)')
-    import test_pg
-    with test_pg.PgEnv() as c:
-        st = c.app.state.store
-        Clock(st)
-        doc = {'rev': 1, 'builds': [{'id': f'b{i}', 'rev': 1, 'status': 'pending', 'title': PAD[:60000], 'steps': [], 'notes': []} for i in range(20)]}
-        put(c, 'builds/store.json', doc)
-        for n in range(2, 12):
-            p = c.post('/v1/builds/store.json:patch', json={'head': {'rev': n}, 'lists': {'builds': [{'key': 'b3', 'ifRev': n - 1, 'item': {'id': 'b3', 'rev': n, 'status': 'building', 'title': 'x', 'steps': [], 'notes': []}}]}}, headers=H())
-            assert p.status_code < 300, p.text[:300]
-        size = st.fetchone("SELECT COALESCE(SUM(octet_length(body)), 0) AS n FROM history WHERE ns='builds' AND path='store.json'")['n']
-        rows = st.fetchone("SELECT COUNT(*) AS n, COUNT(body) AS copies FROM history WHERE ns='builds' AND path='store.json'")
-        assert rows['n'] == 11 and rows['copies'] == 1, f'eleven revs, one full copy: {dict(rows)}'
-        assert size < 2 * len(json.dumps(doc)), f'history holds {size} bytes for ten one-build patches'
-        assert c.get('/v1/builds/store.json', headers=H()).json()['builds'][3]['status'] == 'building'
-
-
 def test_sweep_takes_what_nothing_points_at():
     if not DSN:
         return print('    (Postgres only: AXF_DATA_TEST_DSN unset)')

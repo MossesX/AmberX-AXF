@@ -42,8 +42,8 @@ def test_fixture_resolve() -> None:
 
 
 def test_guard_refuses_a_store_that_is_not_the_owner() -> None:
-    assert SS.guard_write(REG, "maxBuilds", "framework/cli/build-limit.mjs")["ok"] is True
-    for key, store, code in (("maxBuilds", "plugin:agent-slots/server/routes.py", "not_owner"), ("limits.building", "plugin:build-orchestrator/pipeline.mjs", "not_owner"), ("autoQueue", "plugin:build-orchestrator/pipeline.mjs", "alias")):
+    assert SS.guard_write(REG, "maxBuilds", "framework/cli/x-limit.mjs")["ok"] is True
+    for key, store, code in (("maxBuilds", "plugin:x-slots/server/routes.py", "not_owner"), ("limits.building", "plugin:x-runner/runner.mjs", "not_owner"), ("autoQueue", "plugin:x-runner/runner.mjs", "alias")):
         try:
             SS.guard_write(REG, key, store)
         except SS.SettingsSourceError as e:
@@ -54,7 +54,7 @@ def test_guard_refuses_a_store_that_is_not_the_owner() -> None:
 
 def test_real_registry() -> None:
     reg = SS.registry()
-    assert len(reg["files"]) >= 2 and len(reg["sources"]) >= 4
+    assert len(reg["files"]) >= 1 and len(reg["sources"]) >= 1
     for s in reg["sources"]:
         st = s["store"]
         key = SS.owned_key(s)  # `<scope>.<key>` for a scoped store, else the key

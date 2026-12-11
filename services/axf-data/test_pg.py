@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """axf-data on Postgres: the whole wire-contract suite from test_store.py replayed on the Postgres engine, plus the parts
 only this engine has: real domain tables (builds + steps, UI Review items, planner, settings, notes, control registry),
-SQLite mirrors (ledger_*, chats_*), the SQLite → Postgres migration with count + manifest checks, the staged engine move
+SQLite mirrors (chats_*), the SQLite → Postgres migration with count + manifest checks, the staged engine move
 (sqlite → shadow → postgres) with drift, pg_dump backups.
 
     AXF_DATA_TEST_DSN=postgresql://postgres:pw@127.0.0.1:5432/postgres python3 services/axf-data/test_pg.py
@@ -84,67 +84,41 @@ test_jws_tokens = T.test_jws_tokens
 test_read_only_in_rollback = T.test_read_only_in_rollback
 test_backup_routes = T.test_backup_routes
 test_mcp_tools = T.test_mcp_tools
-test_patch_document = T.test_patch_document
 test_rows_filter_projection_paging = T.test_rows_filter_projection_paging
-test_rows_patch = T.test_rows_patch
 test_rows_records_and_lists = T.test_rows_records_and_lists
 test_rows_mcp_tools = T.test_rows_mcp_tools
-test_rows_build_store = T.test_rows_build_store
-test_rows_builds_projection_is_read_only = T.test_rows_builds_projection_is_read_only
 
 
 def test_rows_run_in_the_database():
-    """A row query is SQL on the rows: it never assembles the document, and a child table is read for the page only."""
-    import tables as tables_mod
+    """A row query is SQL on the rows: WHERE / ORDER BY / LIMIT run in the database, never on an assembled document."""
     with PgEnv() as c:
         st = c.app.state.store
         T._rows_seed(c)
         seen = []
-        real_read, real_all = tables_mod.DocTable.read, st.fetchall
-        tables_mod.DocTable.read = lambda *a, **k: (_ for _ in ()).throw(AssertionError('the whole document was assembled'))
+        real_all = st.fetchall
         st.fetchall = lambda sql, params=None: (seen.append((sql, list(params or []))), real_all(sql, params))[1]
         try:
-            st._assembled.clear()
-            got = c.get('/v1/rows/builds?where=status=queued&order=-order&limit=1&offset=1', headers=H()).json()
+            got = c.get('/v1/rows/settings?where=status=queued&order=-order&limit=1&offset=1', headers=H()).json()
         finally:
-            tables_mod.DocTable.read, st.fetchall = real_read, real_all
-        assert ([r['id'] for r in got['rows']], got['total']) == (['a'], 3)
-        page = next(sql for sql, _ in seen if 'FROM "builds"' in sql)
+            st.fetchall = real_all
+        assert ([r['_path'] for r in got['rows']], got['total']) == (['rows/a.json'], 3)
+        page = next(sql for sql, _ in seen if 'FROM "settings"' in sql)
         assert all(k in page for k in ('WHERE', 'ORDER BY', 'LIMIT %s OFFSET %s'))
-        kids = [(sql, params) for sql, params in seen if 'FROM "build_steps"' in sql or 'FROM "build_notes"' in sql]
-        assert len(kids) == 2 and all(params == ['builds', ['a']] for _, params in kids), 'steps and notes of the page row only'
-        # the query reads the row itself: a row changed in the table (not through the document) is what comes back
-        st.q('UPDATE builds SET status=%s WHERE rid=%s', ('parked', 'e'))
-        assert [r['id'] for r in c.get('/v1/rows/builds?where=status=parked', headers=H()).json()['rows']] == ['e']
-        # a value that does not fit its column's type sits in extra: it still filters and comes back
-        assert c.patch('/v1/rows/builds/c', json={'pr': 'none', 'status': 7}, headers=H()).json()['pr'] == 'none'
-        assert [r['id'] for r in c.get('/v1/rows/builds?where=pr=none&where=status=7', headers=H()).json()['rows']] == ['c']
 
 
-def test_rows_build_store_runs_in_the_database():
-    """The active profile's builds as one SQL page of build_items: the profile, the kinds, a field inside the build
-    record and the projection are all in the statement; no other key is read and a patch writes one row."""
+def test_retired_pipeline_tables_are_dropped_on_connect():
+    """The build pipeline's tables and views (and the Shipped features ledger mirror) go on the next connect."""
+    import psycopg
     with PgEnv() as c:
         st = c.app.state.store
-        T._items_seed(c)
-        seen = []
-        real_all, real_get = st.fetchall, st.get
-        st.fetchall = lambda sql, params=None: (seen.append((sql, list(params or []))), real_all(sql, params))[1]
-        st.get = lambda *a, **k: (_ for _ in ()).throw(AssertionError(f'a key was read: {a}'))
-        try:
-            got = c.get('/v1/rows/build_store?where=build.project=axf&fields=id,build.status&order=-pos&limit=2', headers=H()).json()
-        finally:
-            st.fetchall, st.get = real_all, real_get
-        assert got == {'rows': [{'id': 'delta', 'build': {'status': 'landed'}, '_path': 'items/default/b-delta.json'},
-                                {'id': 'bravo', 'build': {'status': 'running'}, '_path': 'items/default/b-bravo.json'}], 'total': 3, 'limit': 2, 'offset': 0}
-        assert len(seen) == 1 and 'FROM "build_items"' in seen[0][0] and 'items/_store/active.json' in seen[0][1], seen
-        assert all(k in seen[0][0] for k in ('kind = ANY', 'extra#>>', 'extra#>%s::text[] AS', 'ORDER BY', 'LIMIT %s OFFSET %s'))
-        # the columns follow the patched build: the indexed status is what a status page filters on
-        c.patch('/v1/rows/build_store/alpha?deep=1', json={'build': {'status': 'running'}}, headers=H())
-        assert [r['path'] for r in st.fetchall("SELECT path FROM build_items WHERE profile='default' AND status='building' ORDER BY path")] == ['items/default/b-alpha.json', 'items/default/b-bravo.json']
-        assert st.fetchone("SELECT state, extra->'build'->'steps' AS steps FROM build_items WHERE path='items/default/b-alpha.json'") == \
-            {'state': 'running', 'steps': [{'id': 's1', 'title': 'Step 1', 'done': True}, {'id': 's2', 'title': 'Step 2'}]}
-        assert [r['id'] for r in st.fetchall('SELECT id FROM build_store ORDER BY path')] == [r['id'] for r in c.get('/v1/rows/build_store', headers=H()).json()['rows']], 'the SQL view and the rows source agree'
+        st.q('CREATE TABLE IF NOT EXISTS builds (x int)')
+        st.q('CREATE TABLE IF NOT EXISTS ledger_builds (x int)')
+        st.q('CREATE OR REPLACE VIEW build_store AS SELECT 1 AS one')
+        conn = st._connect()
+        conn.close()
+        left = {r['t'] for r in st.fetchall("SELECT table_name AS t FROM information_schema.tables WHERE table_schema = current_schema()")}
+        assert not left & {'builds', 'ledger_builds', 'build_store', 'build_items', 'build_steps', 'build_notes'}, left
+
 
 def test_journal_append_only():
     with PgEnv() as c:
@@ -168,7 +142,7 @@ def test_journal_append_only():
             except Exception as e:  # noqa: BLE001
                 assert 'append-only' in str(e)
         assert st.fetchone("SELECT COUNT(*) AS n FROM journal WHERE (entry->>'rev')::int >= 2")['n'] == 2
-        assert st.fetchone("SELECT COUNT(*) AS n FROM build_journal")['n'] == 3
+        assert st.fetchone("SELECT COUNT(*) AS n FROM journal WHERE ns = 'builds'")['n'] == 3
         # the journal etag survives a restart (running hash rebuilt from the table)
         before = c.get('/v1/builds:manifest', headers=H()).json()
         st2 = pg_store(Path(st.dir).parent, st.schema)
@@ -180,179 +154,6 @@ def test_journal_append_only():
 
 
 # ── real tables ─────────────────────────────────────────────────────────────────────────────────────────────────────
-
-def test_builds_store_is_rows():
-    with PgEnv() as c:
-        st = c.app.state.store
-        doc = {'$axf': 'builds@1', 'rev': 5, 'updatedAt': 'x', 'rules': {'all': {'a': 1}}, 'meta': {}, 'drafts': {},
-               'builds': [{'id': 'one', 'title': 'One', 'status': 'queued', 'pr': '', 'order': 3, 'deleted': False, 'notes': [{'text': 'n'}],
-                           'steps': [{'id': 's1', 'title': 'A', 'done': True, 'estimate': 10, 'checks': []}, {'id': 's2', 'title': 'B', 'done': False, 'estimate': 5}]},
-                          {'id': 'two', 'title': 'Two', 'status': 'done', 'pr': 705, 'pending': None, 'steps': []},
-                          {'id': 'three', 'title': 'No steps key', 'status': 'draft'}]}
-        r = c.put('/v1/builds/store.json', content=json.dumps(doc), headers=J(**{'if-none-match': '*'})).json()
-        assert r['etag'] == etag_of(1, canonical(doc).encode()), 'the etag is the canonical document, as on SQLite'
-        assert c.get('/v1/builds/store.json', headers=H()).json() == json.loads(canonical(doc))
-        rows = st.fetchall('SELECT rid, pos, id, title, status, pr, ord, deleted, extra, children_lifted FROM builds ORDER BY pos')
-        assert [(x['rid'], x['pos'], x['status'], x['pr'], x['ord'], x['deleted'], x['children_lifted']) for x in rows] == [
-            ('one', 0, 'queued', '', 3, False, {'steps': True, 'notes': True}), ('two', 1, 'done', None, None, None, {'steps': True}), ('three', 2, 'draft', None, None, None, None)]
-        assert rows[1]['extra'] == {'pr': 705, 'pending': None}, 'a value that does not fit its column stays in extra'
-        assert rows[0]['extra'] == {}, 'notes are rows now (build_notes), not extra'
-        steps = st.fetchall('SELECT parent_rid, pos, id, done, estimate, extra FROM build_steps ORDER BY parent_rid, pos')
-        assert [(s['parent_rid'], s['id'], s['done'], s['estimate']) for s in steps] == [('one', 's1', True, 10), ('one', 's2', False, 5)]
-        assert steps[0]['extra'] == {'checks': []}
-        assert st.fetchall('SELECT parent_rid, pos, text FROM build_notes') == [{'parent_rid': 'one', 'pos': 0, 'text': 'n'}]
-        head = st.fetchone("SELECT head, lists FROM store_heads WHERE ns='builds' AND path='store.json'")
-        assert head['lists'] == ['builds'] and head['head']['rev'] == 5 and 'builds' not in head['head']
-        # a second write touches only the changed rows (hash per row)
-        doc['builds'][1]['status'] = 'live'
-        doc['builds'].append({'id': 'four', 'title': 'Four', 'status': 'queued', 'steps': [{'id': 'x'}]})
-        c.put('/v1/builds/store.json', content=json.dumps(doc), headers=J(**{'if-match': r['etag']}))
-        assert c.get('/v1/builds/store.json', headers=H()).json() == json.loads(canonical(doc))
-        assert st.fetchone("SELECT status FROM builds WHERE id='two'")['status'] == 'live'
-        assert st.fetchone('SELECT COUNT(*) AS n FROM builds')['n'] == 4 and st.fetchone('SELECT COUNT(*) AS n FROM build_steps')['n'] == 3
-        # reorder: the same rows, new positions, nothing rewritten but pos
-        doc['builds'] = [doc['builds'][3], *doc['builds'][:3]]
-        c.put('/v1/builds/store.json', content=json.dumps(doc), headers=J(**{'if-match': '2'}))
-        assert c.get('/v1/builds/store.json', headers=H()).json() == json.loads(canonical(doc))
-        assert st.fetchone("SELECT pos FROM builds WHERE rid='four'")['pos'] == 0
-        # shrink: rows no longer in the list go (with their children)
-        doc['builds'] = doc['builds'][1:2]
-        c.put('/v1/builds/store.json', content=json.dumps(doc), headers=J(**{'if-match': '3'}))
-        assert st.fetchone('SELECT COUNT(*) AS n FROM builds')['n'] == 1 and st.fetchone('SELECT COUNT(*) AS n FROM build_steps')['n'] == 2 and st.fetchone('SELECT COUNT(*) AS n FROM build_notes')['n'] == 1
-        assert c.get('/v1/builds/store.json', headers=H()).json() == json.loads(canonical(doc))
-        # a document without a builds list, or not an object, still round-trips
-        for odd in ({'rev': 1, 'builds': 'not a list'}, [1, 2, 3], {'builds': [{'a': 1}, 'mixed']}):
-            c.put('/v1/builds/store.json', content=json.dumps(odd), headers=J(**{'if-match': c.get('/v1/builds/store.json?meta=1', headers=H()).json()['etag']}))
-            assert c.get('/v1/builds/store.json', headers=H()).json() == odd
-        # history keeps earlier revs, delete clears the rows
-        assert [x['rev'] for x in c.get('/v1/builds/store.json:history', headers=H()).json()['revs']][:2] == [7, 6]
-        c.delete('/v1/builds/store.json', headers=H(**{'if-match': '7'}))
-        assert st.fetchone('SELECT COUNT(*) AS n FROM builds')['n'] == 0 and st.fetchone('SELECT COUNT(*) AS n FROM store_heads')['n'] == 0
-        assert c.post('/v1/builds/store.json:restore', json={'rev': 2}, headers=H()).json()['rev'] == 9
-        assert st.fetchone('SELECT COUNT(*) AS n FROM builds')['n'] == 4 and st.fetchone("SELECT status FROM builds WHERE id='two'")['status'] == 'live'
-
-
-def test_patch_locks_only_the_rows_it_changes():
-    """data-patch@1 on Postgres: changed builds, head fields and the journal line in one transaction; `ifRev` per build;
-    only the named rows are locked (another connection updates a different build meanwhile)."""
-    import threading
-    import psycopg
-    from psycopg.rows import dict_row
-    from pg import _dsn_with_schema
-    with PgEnv() as c:
-        st = c.app.state.store
-        doc = {'$axf': 'builds@1', 'rev': 1, 'updatedAt': 't0', 'meta': {}, 'rules': {}, 'drafts': {},
-               'builds': [{'id': 'a', 'title': 'A', 'status': 'pending', 'rev': 1, 'steps': [{'id': 's1', 'done': False}], 'notes': []},
-                          {'id': 'b', 'title': 'B', 'status': 'pending', 'rev': 1, 'steps': [], 'notes': []}]}
-        r0 = c.put('/v1/builds/store.json', content=json.dumps(doc), headers=J(**{'if-none-match': '*'})).json()
-        a2 = {**doc['builds'][0], 'rev': 2, 'status': 'running', 'steps': [{'id': 's1', 'done': True}], 'notes': [{'at': 't1', 'text': 'started'}]}
-        body = {'head': {'rev': 2, 'updatedAt': 't1'}, 'lists': {'builds': [{'key': 'a', 'ifRev': 1, 'item': a2}]},
-                'journal': {'path': 'journal/2026-11', 'entry': {'rev': 2, 'at': 't1', 'by': 'test', 'action': 'tick', 'builds': [{'id': 'a', 'op': 'change'}]}, 'idem': 'rev-2-t1'}}
-        p = c.post('/v1/builds/store.json:patch', json=body, headers=H()).json()
-        assert p['$axf'] == 'data-patch@1' and p['applied'] == 1 and p['added'] == 0 and p['record']['rev'] == 2 and p['journal']['first'] == 1
-        got = c.get('/v1/builds/store.json', headers=H()).json()
-        assert got['rev'] == 2 and got['updatedAt'] == 't1' and got['builds'][0] == json.loads(canonical(a2)) and got['builds'][1] == doc['builds'][1]
-        assert c.get('/v1/builds/store.json?meta=1', headers=H()).json()['etag'] == etag_of(2, canonical(got).encode()), 'the etag is of the assembled record, as a put'
-        assert st.fetchone("SELECT COUNT(*) AS n FROM build_notes WHERE parent_rid='a'")['n'] == 1
-        assert c.get('/v1/builds/journal/2026-11?since=0', headers=H()).json()['entries'][0]['entry']['action'] == 'tick'
-        # a stale ifRev is a conflict naming the build; nothing written (not the head, not the journal)
-        stale = c.post('/v1/builds/store.json:patch', json={'head': {'rev': 3}, 'lists': {'builds': [{'key': 'a', 'ifRev': 1, 'item': {**a2, 'rev': 3}}]},
-                                                          'journal': {'path': 'journal/2026-11', 'entry': {'rev': 3}}}, headers=H())
-        assert stale.status_code == 409 and stale.json()['code'] == 'conflict' and 'a' in stale.json()['message']
-        assert c.get('/v1/builds/store.json', headers=H()).json()['rev'] == 2
-        assert len(c.get('/v1/builds/journal/2026-11?since=0', headers=H()).json()['entries']) == 1
-        # a new build passes ifRev null; an existing one with null is a conflict
-        p2 = c.post('/v1/builds/store.json:patch', json={'lists': {'builds': [{'key': 'c', 'ifRev': None, 'item': {'id': 'c', 'title': 'C', 'rev': 1}}]}}, headers=H()).json()
-        assert p2['added'] == 1 and [b['id'] for b in c.get('/v1/builds/store.json', headers=H()).json()['builds']] == ['a', 'b', 'c']
-        assert code(c.post('/v1/builds/store.json:patch', json={'lists': {'builds': [{'key': 'c', 'ifRev': None, 'item': {'id': 'c'}}]}}, headers=H())) == 'conflict'
-        # row-level: while this connection holds build `a` FOR UPDATE, a patch of build `b` goes through at once
-        dsn = _dsn_with_schema(st.dsn, st.schema)
-        other = psycopg.connect(dsn, row_factory=dict_row)
-        other.execute("SELECT 1 FROM builds WHERE section='builds' AND rid='a' FOR UPDATE")
-        done = {}
-
-        def patch_b():
-            r = c.post('/v1/builds/store.json:patch', json={'lists': {'builds': [{'key': 'b', 'ifRev': 1, 'item': {**doc['builds'][1], 'rev': 2, 'status': 'queued'}}]}}, headers=H())
-            done['b'] = r.status_code
-
-        t = threading.Thread(target=patch_b)
-        t.start()
-        t.join(timeout=5)
-        assert done.get('b') == 200, f'patching b waited on the lock of a ({done})'
-        other.rollback()
-        other.close()
-        assert c.get('/v1/builds/store.json', headers=H()).json()['builds'][1]['status'] == 'queued'
-        # shape errors are invalid_body; a record no table claims cannot be patched
-        assert code(c.post('/v1/builds/store.json:patch', json={'lists': {'steps': []}}, headers=H())) == 'invalid_body'
-        assert code(c.post('/v1/builds/store.json:patch', json={'lists': {'builds': [{'key': 'a', 'item': {'id': 'zz'}}]}}, headers=H())) == 'invalid_body'
-        c.put('/v1/builds/other.json', content='{"builds":[]}', headers=J(**{'if-none-match': '*'}))
-        assert code(c.post('/v1/builds/other.json:patch', json={'lists': {'builds': []}}, headers=H())) == 'invalid_body'
-        # the orchestrator's grant (write + append) is enough; a reader is refused
-        assert code(c.post('/v1/builds/store.json:patch', json={'head': {'rev': 9}}, headers=H('reader'))) == 'forbidden'
-
-
-def test_tables_v1_rows_are_rekeyed_on_connect():
-    """A database made by tables version 1 (builds keyed by position) comes up as version 2: same document, rows keyed by id."""
-    with PgEnv() as c:
-        st = c.app.state.store
-        doc = {'rev': 1, 'builds': [{'id': 'x', 'title': 'X', 'notes': [{'text': 'n1'}], 'steps': [{'id': 's1'}]}, {'id': 'y', 'title': 'Y'}]}
-        c.put('/v1/builds/store.json', content=json.dumps(doc), headers=J(**{'if-none-match': '*'}))
-        # the version-1 shape (rows keyed by position, notes inside extra, one child flag), as the Nov 15 release made it
-        from psycopg.types.json import Jsonb
-        import tables as T
-        st.q('DROP TABLE build_notes, build_steps, builds')
-        st.q(f'CREATE TABLE builds (section TEXT NOT NULL, pos INTEGER NOT NULL{T._ddl_cols(T.BUILD_COLS)}, extra JSONB NOT NULL DEFAULT \'{{}}\', doc_hash TEXT NOT NULL, child_lifted BOOLEAN, PRIMARY KEY (section, pos))')  # noqa: SLF001
-        st.q(f'CREATE TABLE build_steps (section TEXT NOT NULL, parent_pos INTEGER NOT NULL, pos INTEGER NOT NULL{T._ddl_cols(T.STEP_COLS)}, extra JSONB NOT NULL DEFAULT \'{{}}\', PRIMARY KEY (section, parent_pos, pos))')  # noqa: SLF001
-        st.q("INSERT INTO builds (section, pos, id, title, extra, doc_hash, child_lifted) VALUES ('builds', 0, 'x', 'X', %s, 'h1', true), ('builds', 1, 'y', 'Y', '{}', 'h2', NULL)",
-             (Jsonb({'notes': [{'text': 'n1'}]}),))
-        st.q("INSERT INTO build_steps (section, parent_pos, pos, id, extra) VALUES ('builds', 0, 0, 's1', '{}')")
-        # the other list tables carried one BOOLEAN child flag in version 1
-        st.q('ALTER TABLE control_targets DROP COLUMN children_lifted')
-        st.q('ALTER TABLE control_targets ADD COLUMN child_lifted BOOLEAN')
-        st.q("INSERT INTO control_targets (section, pos, address, extra, doc_hash, child_lifted) VALUES ('tabGroups', 0, 'a', '{}', 'h', true), ('views', 0, 'v', '{}', 'h', NULL)")
-        st.q("DELETE FROM meta WHERE k='tables_version'")
-        st2 = pg_store(Path(st.dir).parent, st.schema)
-        assert st2.meta_get('tables_version') == str(__import__('tables').TABLES_VERSION)
-        assert st2.fetchall('SELECT rid, pos FROM builds ORDER BY pos') == [{'rid': 'x', 'pos': 0}, {'rid': 'y', 'pos': 1}]
-        assert st2.fetchall('SELECT parent_rid, id FROM build_steps') == [{'parent_rid': 'x', 'id': 's1'}]
-        assert st2.fetchall('SELECT parent_rid, text FROM build_notes') == [{'parent_rid': 'x', 'text': 'n1'}]
-        assert st2.fetchall('SELECT section, children_lifted FROM control_targets ORDER BY section') == [{'section': 'tabGroups', 'children_lifted': {'tabs': True}}, {'section': 'views', 'children_lifted': None}]
-        r, body = st2.get('builds', 'store.json')
-        assert json.loads(body) == json.loads(canonical(doc))
-        assert st2.fetchone("SELECT to_regclass('builds_v1') AS t")['t'] is None
-
-
-def test_live_builds_store_round_trips():
-    """The real builds store (931 builds, 9 MB): rows in, the same document out, within budget."""
-    src = REPO / '_claude/builds/store.json'
-    if not src.is_file():
-        return
-    with PgEnv() as c:
-        st = c.app.state.store
-        body = src.read_bytes()
-        doc = json.loads(body)
-        t0 = time.time()
-        r = c.put('/v1/builds/store.json', content=body, headers=J(**{'if-none-match': '*'})).json()
-        t_put = time.time() - t0
-        assert r['etag'] == etag_of(1, canonical(doc).encode())
-        t0 = time.time()
-        got = c.get('/v1/builds/store.json', headers=H()).json()
-        t_get = time.time() - t0
-        assert got == json.loads(canonical(doc))
-        n = st.fetchone('SELECT COUNT(*) AS n FROM builds')['n']
-        assert n == len(doc['builds'])
-        assert st.fetchone('SELECT COUNT(*) AS n FROM build_steps')['n'] == sum(len(b.get('steps') or []) for b in doc['builds'] if isinstance(b.get('steps'), list))
-        by_status = st.fetchall('SELECT status, COUNT(*) AS n FROM builds GROUP BY status ORDER BY n DESC')
-        assert sum(x['n'] for x in by_status) == n
-        # one build changes: one row changes
-        doc['builds'][0]['title'] = doc['builds'][0]['title'] + ' (changed)'
-        t0 = time.time()
-        c.put('/v1/builds/store.json', content=json.dumps(doc), headers=J(**{'if-match': r['etag']}))
-        t_put2 = time.time() - t0
-        assert c.get('/v1/builds/store.json', headers=H()).json() == json.loads(canonical(doc))
-        print(f'    live store: {n} builds, put {t_put:.1f}s, get {t_get:.1f}s, second put {t_put2:.1f}s')
-        assert t_put < 30 and t_get < 10 and t_put2 < 30
-
 
 def test_other_domain_tables():
     with PgEnv() as c:
@@ -394,20 +195,13 @@ def test_other_domain_tables():
             assert per == {k: len(inv[k]) for k in ('views', 'nav', 'tabGroups', 'settingsTabs', 'settings', 'functions', 'buttons', 'plugins')}
             assert st.fetchone('SELECT COUNT(*) AS n FROM control_tabs')['n'] == sum(len(g['tabs']) for g in inv['tabGroups'])
             assert st.fetchone("SELECT COUNT(*) AS n FROM control_targets WHERE address LIKE 'view:%'")['n'] >= len(inv['views'])
-        # agent slots (s4.1): one row per entry, its list is its section; the same id may sit in two lists
-        slots = {'$axf': 'agent-slots@1', 'seq': 7, 'guard': {'trips': [1]}, 'swap': {'since': None, 'mb': 0}, 'hosts': {'h': {'at': 1}},
-                 'running': [{'id': 'a', 'name': 'b1', 'kind': 'headless', 'state': 'running', 'pid': 12, 'seq': 3, 'extra': {'x': 1}}],
-                 'queue': [{'id': 'q', 'name': 'b2', 'state': 'waiting', 'priority': 'urgent', 'seq': 5}], 'heavy': [], 'done': [{'id': 'a', 'state': 'done'}]}
-        c.put('/v1/console/agent-slots/state.json', content=json.dumps(slots), headers=J(**{'if-none-match': '*'}))
-        assert c.get('/v1/console/agent-slots/state.json', headers=H()).json() == json.loads(canonical(slots))
-        assert [(x['section'], x['id'], x['state'], x['pid']) for x in st.fetchall('SELECT section, id, state, pid FROM agent_slots ORDER BY section, pos')] == [('done', 'a', 'done', None), ('queue', 'q', 'waiting', None), ('running', 'a', 'running', 12)]
         # a record with \u0000 cannot be jsonb: kept byte-exact instead
         c.put('/v1/builds/odd.json', content=json.dumps({'s': 'a\u0000b'}), headers=J(**{'if-none-match': '*'}))
         assert c.get('/v1/builds/odd.json', headers=H()).json() == {'s': 'a\u0000b'}
         assert st.fetchone("SELECT body IS NOT NULL AS b, data IS NULL AS d FROM records WHERE path='odd.json'") == {'b': True, 'd': True}
         tables = c.get('/v1/_meta/tables', headers=H()).json()
         names = {t['name']: t for t in tables['tables']}
-        assert tables['engine'] == 'postgres' and names['builds']['group'] == 'domain' and names['keys']['group'] == 'core'
+        assert tables['engine'] == 'postgres' and names['ui_review_items']['group'] == 'domain' and 'builds' not in names and names['keys']['group'] == 'core'
         assert names['notes']['rows'] == 1 and names['planner_items']['rows'] == 2 and names['ui_review_items']['rows'] == 2
         assert code(c.get('/v1/_meta/tables', headers=H('console'))) == 'forbidden'
 
@@ -528,74 +322,6 @@ def test_session_and_change_tables():
         assert st.fetchone('SELECT id, kind, progress, extra FROM codebase_changes') == {'id': 'chg-1', 'kind': 'fix', 'progress': 1.0, 'extra': {'steps': [], 'result': {'state': 'ok'}}}
 
 
-def test_build_ids_table():
-    """build-id@1: the provenance of a build ID is one build_ids row keyed by the id; builds/items and the store stay in their own tables."""
-    with PgEnv() as c:
-        st = c.app.state.store
-        rec = {'$axf': 'build-id-record@1', 'id': 'one-build-id', 'title': 'One build ID', 'origin': 'plan-studio', 'via': 'button', 'by': 'Brett',
-               'at': '2026-11-30T14:00:00.000Z', 'host': 'vps', 'plan': 'one-build-id'}
-        url = '/v1/builds/ids/one-build-id.json'
-        assert c.put(url, content=json.dumps(rec), headers=J(**{'if-none-match': '*'})).status_code == 200
-        assert c.get(url, headers=H()).json() == json.loads(canonical(rec))
-        assert st.fetchall('SELECT path, schema, id, title, origin, via, "by", "at", host, plan FROM build_ids') == [
-            {'path': 'ids/one-build-id.json', 'schema': 'build-id-record@1', 'id': 'one-build-id', 'title': 'One build ID', 'origin': 'plan-studio', 'via': 'button', 'by': 'Brett',
-             'at': '2026-11-30T14:00:00.000Z', 'host': 'vps', 'plan': 'one-build-id'}]
-        assert st.fetchone("SELECT table_name FROM keys WHERE ns='builds' AND path='ids/one-build-id.json'")['table_name'] == 'build_ids'
-        # written once: a second create of the same id is refused
-        assert c.put(url, content=json.dumps({**rec, 'by': 'someone else'}), headers=J(**{'if-none-match': '*'})).status_code in (409, 412)
-        assert st.fetchone('SELECT COUNT(*) AS n, MAX("by") AS who FROM build_ids') == {'n': 1, 'who': 'Brett'}
-
-
-def test_ci_skip_tables():
-    """ci-skip: a skip decision is a ci_skips row keyed by its id; the hold on main is one document, its history in main_hold."""
-    with PgEnv() as c:
-        st = c.app.state.store
-        skip = {'$axf': 'ci-skip@1', 'id': 'skip-945', 'build': 'build-profiles', 'pr': 945, 'rule': 'last-step-only-failure', 'verdict': 'skip', 'decidedBy': 'brett',
-                'at': '2026-11-28T10:00:00Z', 'headSha': 'aaa111', 'mainSha': 'bbb222', 'reasons': ['only the last step failed CI']}
-        url = '/v1/ci-skip/skips/skip-945.json'
-        assert c.put(url, content=json.dumps(skip), headers=J(**{'if-none-match': '*'})).status_code == 200
-        assert c.put('/v1/ci-skip/skips/skip-946.json', content=json.dumps({**skip, 'id': 'skip-946', 'pr': '', 'rule': 'docs-only', 'verdict': 'ask'}), headers=J(**{'if-none-match': '*'})).status_code == 200
-        assert c.get(url, headers=H()).json() == json.loads(canonical(skip))
-        assert st.fetchall('SELECT path, id, build, pr, rule, verdict, decided_by, head_sha, main_sha FROM ci_skips ORDER BY id') == [
-            {'path': 'skips/skip-945.json', 'id': 'skip-945', 'build': 'build-profiles', 'pr': 945, 'rule': 'last-step-only-failure', 'verdict': 'skip', 'decided_by': 'brett', 'head_sha': 'aaa111', 'main_sha': 'bbb222'},
-            {'path': 'skips/skip-946.json', 'id': 'skip-946', 'build': 'build-profiles', 'pr': None, 'rule': 'docs-only', 'verdict': 'ask', 'decided_by': 'brett', 'head_sha': 'aaa111', 'main_sha': 'bbb222'}]
-        assert st.fetchone("SELECT schema, extra FROM ci_skips WHERE id='skip-945'") == {'schema': 'ci-skip@1', 'extra': {'reasons': ['only the last step failed CI']}}
-        assert c.get('/v1/ci-skip/skips/skip-946.json', headers=H()).json()['pr'] == ''   # a value that does not fit its column stays in extra
-        # the same id written again is the same row
-        et = c.get(url, headers=H()).headers['etag']
-        assert c.put(url, content=json.dumps({**skip, 'verdict': 'no'}), headers=J(**{'if-match': et})).status_code == 200
-        assert st.fetchone("SELECT COUNT(*) AS n, MAX(verdict) AS v FROM ci_skips WHERE id='skip-945'") == {'n': 1, 'v': 'no'}
-        assert st.fetchone("SELECT table_name FROM keys WHERE ns='ci-skip' AND path='skips/skip-945.json'")['table_name'] == 'ci_skips'
-        et = c.get(url, headers=H()).headers['etag']
-        assert c.delete(url, headers=H(**{'if-match': et})).status_code == 200
-        assert st.fetchone('SELECT COUNT(*) AS n FROM ci_skips')['n'] == 1
-        # the hold: one state document; without a history list it is a head only, with one each entry is a row
-        hold = {'$axf': 'main-hold@1', 'state': 'watching', 'since': '2026-11-28T10:01:00Z', 'skip': {'build': 'build-profiles', 'pr': 945, 'mergeSha': 'ccc333'},
-                'fix': {'session': None, 'startedAt': None, 'attempts': 0}, 'patchedSha': None, 'repull': {'requiredSince': None, 'done': []}}
-        hurl = '/v1/ci-skip/main-hold.json'
-        assert c.put(hurl, content=json.dumps(hold), headers=J(**{'if-none-match': '*'})).status_code == 200
-        assert c.get(hurl, headers=H()).json() == json.loads(canonical(hold))
-        assert st.fetchone("SELECT head, lists FROM store_heads WHERE ns='ci-skip' AND path='main-hold.json'") == {'head': json.loads(canonical(hold)), 'lists': []}
-        assert st.fetchone('SELECT COUNT(*) AS n FROM main_hold')['n'] == 0
-        red = {**hold, 'state': 'red', 'repull': {'requiredSince': None, 'done': ['b1']}, 'history': [
-            {'at': 't1', 'state': 'watching', 'event': 'skip', 'sha': 'ccc333', 'build': 'build-profiles', 'by': 'lander'},
-            {'at': 't2', 'state': 'red', 'event': 'main-ci', 'sha': 'ccc333', 'conclusion': 'failure', 'run': {'id': 7}}]}
-        et = c.get(hurl, headers=H()).headers['etag']
-        assert c.put(hurl, content=json.dumps(red), headers=J(**{'if-match': et})).status_code == 200
-        assert c.get(hurl, headers=H()).json() == json.loads(canonical(red))
-        assert [(x['state'], x['event'], x['conclusion'], x['by'], x['extra']) for x in st.fetchall('SELECT state, event, conclusion, "by", extra FROM main_hold ORDER BY pos')] == [
-            ('watching', 'skip', None, 'lander', {}), ('red', 'main-ci', 'failure', None, {'run': {'id': 7}})]
-        assert st.fetchone("SELECT head->>'state' AS s, lists FROM store_heads WHERE ns='ci-skip' AND path='main-hold.json'") == {'s': 'red', 'lists': ['history']}
-        assert st.fetchone("SELECT table_name FROM keys WHERE ns='ci-skip' AND path='main-hold.json'")['table_name'] == 'main_hold'
-        # only the two paths are tables; the namespace holds records only
-        assert c.put('/v1/ci-skip/other.json', content='{"a":1}', headers=J(**{'if-none-match': '*'})).status_code == 200
-        assert st.fetchone("SELECT table_name FROM keys WHERE ns='ci-skip' AND path='other.json'")['table_name'] == ''
-        assert code(c.post('/v1/ci-skip/log:append', content='{"a":1}', headers=J())) == 'invalid_key'
-        names = {t['name']: t for t in c.get('/v1/_meta/tables', headers=H()).json()['tables']}
-        assert names['ci_skips']['group'] == 'domain' and names['ci_skips']['rows'] == 1 and names['main_hold']['rows'] == 2
-        assert 'ci-skip@1' in names['ci_skips']['holds'] and 'main-hold@1' in names['main_hold']['holds']
-
-
 def test_account_switches_table():
     """accounts: a switch (or a wait) is an account_switches row keyed by its id; the waiting list is a query on outcome."""
     with PgEnv() as c:
@@ -619,65 +345,8 @@ def test_account_switches_table():
         assert st.fetchone("SELECT table_name FROM keys WHERE ns='accounts' AND path='other.json'")['table_name'] == ''
 
 
-def test_lander_stalls_table():
-    """lander: a stall is a lander_stalls row keyed by its id; open stalls are a query on state, and a cleared stall stays as a row."""
-    with PgEnv() as c:
-        st = c.app.state.store
-        new = J(**{'if-none-match': '*'})
-        stall = {'$axf': 'lander-stall@1', 'id': 'x-gallery-20261206T011600', 'build': 'x-gallery-photo-video-gallery-app-2',
-                 'line': 'fix attempt 1 is on main, and main is not merged into the build yet: CI runs on the merged head only', 'passes': 5,
-                 'since': '2026-12-06T01:16:00.000Z', 'lastSeenAt': '2026-12-06T01:20:00.000Z', 'state': 'stalled', 'action': 'merge-main', 'alertedAt': '2026-12-06T01:20:05.000Z',
-                 'clearedBy': '', 'clearedAt': '', 'head': '60d0a8f2b', 'pr': 1105}
-        other = {**stall, 'id': 'demo-20261206T020000', 'build': 'demo', 'line': 'waiting for CI', 'passes': 'many', 'action': '', 'alertedAt': ''}
-        url = f"/v1/lander/stalls/{stall['id']}.json"
-        r = c.put(url, content=json.dumps(stall), headers=new)
-        assert r.status_code == 200
-        assert c.put(f"/v1/lander/stalls/{other['id']}.json", content=json.dumps(other), headers=new).status_code == 200
-        assert c.get(url, headers=H()).json() == json.loads(canonical(stall))
-        assert st.fetchall('SELECT schema, id, build, line, passes, since, last_seen_at, state, action, alerted_at, cleared_by, cleared_at, extra FROM lander_stalls ORDER BY id') == [
-            {'schema': 'lander-stall@1', 'id': 'demo-20261206T020000', 'build': 'demo', 'line': 'waiting for CI', 'passes': None, 'since': '2026-12-06T01:16:00.000Z',
-             'last_seen_at': '2026-12-06T01:20:00.000Z', 'state': 'stalled', 'action': '', 'alerted_at': '', 'cleared_by': '', 'cleared_at': '',
-             'extra': {'head': '60d0a8f2b', 'pr': 1105, 'passes': 'many'}},
-            {'schema': 'lander-stall@1', 'id': 'x-gallery-20261206T011600', 'build': 'x-gallery-photo-video-gallery-app-2', 'line': stall['line'], 'passes': 5,
-             'since': '2026-12-06T01:16:00.000Z', 'last_seen_at': '2026-12-06T01:20:00.000Z', 'state': 'stalled', 'action': 'merge-main', 'alerted_at': '2026-12-06T01:20:05.000Z',
-             'cleared_by': '', 'cleared_at': '', 'extra': {'head': '60d0a8f2b', 'pr': 1105}}]
-        assert c.get(f"/v1/lander/stalls/{other['id']}.json", headers=H()).json()['passes'] == 'many'   # a value that does not fit its column stays in extra
-        assert st.fetchone("SELECT table_name FROM keys WHERE ns='lander' AND path=%s", (f"stalls/{stall['id']}.json",))['table_name'] == 'lander_stalls'
-        cleared = {**stall, 'passes': 7, 'lastSeenAt': '2026-12-06T01:22:00.000Z', 'state': 'cleared', 'clearedBy': 'watchdog', 'clearedAt': '2026-12-06T01:23:00.000Z'}
-        assert c.put(url, content=json.dumps(cleared), headers=J(**{'if-match': c.get(url, headers=H()).headers['etag']})).status_code == 200
-        assert st.fetchone('SELECT passes, state, cleared_by, cleared_at FROM lander_stalls WHERE id=%s', (stall['id'],)) == {
-            'passes': 7, 'state': 'cleared', 'cleared_by': 'watchdog', 'cleared_at': '2026-12-06T01:23:00.000Z'}, 'a cleared stall is the same row'
-        assert st.fetchall("SELECT build FROM lander_stalls WHERE state='stalled'") == [{'build': 'demo'}], 'open stalls are a query'
-        assert c.put('/v1/lander/other.json', content='{"a":1}', headers=new).status_code == 200   # the namespace is open to other records; only stalls/ are rows
-        assert st.fetchone("SELECT table_name FROM keys WHERE ns='lander' AND path='other.json'")['table_name'] == ''
-        names = {t['name']: t for t in c.get('/v1/_meta/tables', headers=H()).json()['tables']}
-        assert names['lander_stalls']['group'] == 'domain' and names['lander_stalls']['rows'] == 2 and 'lander-stall@1' in names['lander_stalls']['holds']
-
-
-def test_build_reach_table():
-    """console/watchdog/build-reach: one watchdog_build_reach row per finding; open findings are a query, a cleared one stays a row."""
-    with PgEnv() as c:
-        st = c.app.state.store
-        new = J(**{'if-none-match': '*'})
-        f = {'$axf': 'build-reach@1', 'id': 'detail--fix-forward-4ed51f192-1', 'kind': 'detail', 'build': 'fix-forward-4ed51f192-1', 'title': 'Fix forward: main is red',
-             'status': 'building', 'why': 'pipeline_build answers not found', 'state': 'open', 'firstSeenAt': '2026-12-08T12:00:00.000Z',
-             'lastSeenAt': '2026-12-08T12:10:00.000Z', 'passes': 2, 'alertedAt': '2026-12-08T12:00:01.000Z', 'clearedBy': None, 'clearedAt': None}
-        count = {**f, 'id': 'active-count', 'kind': 'active-count', 'build': '', 'title': '', 'status': '', 'why': 'activeCount 1, Active tab 0', 'passes': 'x'}
-        url = f"/v1/console/watchdog/build-reach/{f['id']}.json"
-        assert c.put(url, content=json.dumps(f), headers=new).status_code == 200
-        assert c.put('/v1/console/watchdog/build-reach/active-count.json', content=json.dumps(count), headers=new).status_code == 200
-        assert c.get(url, headers=H()).json() == json.loads(canonical(f))
-        assert st.fetchone("SELECT table_name FROM keys WHERE ns='console' AND path=%s", (f"watchdog/build-reach/{f['id']}.json",))['table_name'] == 'watchdog_build_reach'
-        assert st.fetchone('SELECT passes, extra FROM watchdog_build_reach WHERE id=%s', ('active-count',)) == {'passes': None, 'extra': {'passes': 'x', 'clearedBy': None, 'clearedAt': None}}
-        cleared = {**f, 'state': 'cleared', 'clearedBy': 'watchdog', 'clearedAt': '2026-12-08T12:20:00.000Z'}
-        assert c.put(url, content=json.dumps(cleared), headers=J(**{'if-match': c.get(url, headers=H()).headers['etag']})).status_code == 200
-        assert st.fetchall("SELECT id FROM watchdog_build_reach WHERE state='open'") == [{'id': 'active-count'}], 'open findings are a query'
-        assert c.put('/v1/console/watchdog/other.json', content='{"a":1}', headers=new).status_code == 200   # only build-reach/ keys are rows
-        assert st.fetchone("SELECT table_name FROM keys WHERE ns='console' AND path='watchdog/other.json'")['table_name'] == ''
-
-
 def test_rule_support_tables():
-    """features, settings-store, plugins/gate/build-rules, plugins/rule-decisions: one row per item in each of the five tables."""
+    """features, settings-store: one row per item in each table."""
     with PgEnv() as c:
         st = c.app.state.store
         new = J(**{'if-none-match': '*'})
@@ -728,61 +397,10 @@ def test_rule_support_tables():
         assert held('settings-store', 'claude-settings/pipeline.retries.json') == 'settings_store'
         assert st.fetchone("SELECT COUNT(*) AS n FROM settings WHERE ns='settings-store'")['n'] == 0, 'the settings documents table is a different table'
 
-        # plugins/gate/build-rules: the build-rules-store@1 document is one row per rule, in tab order
-        base = '/v1/plugins/gate/build-rules/'
-        rule = {'$axf': 'build-rule@1', 'id': 'home-card', 'title': 'Home card', 'text': 'Every build has a home card.', 'doer': 'vps', 'kind': 'mechanical', 'phase': 'after',
-                'enabled': True, 'check': 'store:home-card', 'autofix': 'home-card', 'briefBlock': 'rules', 'applies': 'builds', 'when': {'ui': True}, 'sources': [{'file': 'CLAUDE.md', 'line': 9}],
-                'rev': 2, 'createdAt': 't0', 'updatedAt': 't1', 'updatedBy': 'brett'}
-        small = {**rule, 'id': 'small-steps', 'title': 'Small steps', 'phase': 'before', 'check': '', 'autofix': '', 'rev': 1, 'when': {}}
-        store = {'$axf': 'build-rules-store@1', 'rev': 7, 'at': 't1', 'updatedBy': 'brett', 'rules': [rule, small], 'seededFrom': {'file': 'seed.json', 'count': 2}}
-        put(base + 'store.json', store)
-        assert c.get(base + 'store.json', headers=H()).json() == json.loads(canonical(store))
-        assert st.fetchall('SELECT rid, pos, schema, doer, phase, enabled, check_cmd, autofix, brief_block, rev, extra FROM build_rules ORDER BY pos') == [
-            {'rid': 'home-card', 'pos': 0, 'schema': 'build-rule@1', 'doer': 'vps', 'phase': 'after', 'enabled': True, 'check_cmd': 'store:home-card', 'autofix': 'home-card',
-             'brief_block': 'rules', 'rev': 2, 'extra': {'when': {'ui': True}, 'sources': [{'file': 'CLAUDE.md', 'line': 9}]}},
-            {'rid': 'small-steps', 'pos': 1, 'schema': 'build-rule@1', 'doer': 'vps', 'phase': 'before', 'enabled': True, 'check_cmd': '', 'autofix': '',
-             'brief_block': 'rules', 'rev': 1, 'extra': {'when': {}, 'sources': [{'file': 'CLAUDE.md', 'line': 9}]}}]
-        assert st.fetchone("SELECT head FROM store_heads WHERE ns='plugins' AND path='gate/build-rules/store.json'")['head'] == {
-            '$axf': 'build-rules-store@1', 'rev': 7, 'at': 't1', 'updatedBy': 'brett', 'seededFrom': {'file': 'seed.json', 'count': 2}}
-        r = c.post(base + 'store.json:patch', json={'lists': {'rules': [{'key': 'small-steps', 'item': {**small, 'enabled': False, 'rev': 2}}]}}, headers=H())
-        assert r.status_code == 200 and r.json()['applied'] == 1, 'data-patch@1: one rule switched off on its own'
-        assert st.fetchall('SELECT rid, enabled, rev FROM build_rules ORDER BY pos') == [{'rid': 'home-card', 'enabled': True, 'rev': 2}, {'rid': 'small-steps', 'enabled': False, 'rev': 2}]
-        assert held('plugins', 'gate/build-rules/store.json') == 'build_rules'
-        put('/v1/plugins/gate/settings.json', {'refreshSec': 30})
-        assert held('plugins', 'gate/settings.json') == '', 'the rest of the plugin folder is not a build_rules row'
-
-        # plugins/rule-decisions: one row per decision, one row per log entry
-        base = '/v1/plugins/rule-decisions/'
-        dec = {'$axf': 'rule-decision@1', 'id': 'rule-17', 'number': 17, 'title': 'CI skip gate', 'kept': True, 'decision': 'No rule skips CI by itself', 'decisionType': 'changed',
-               'decidedBy': 'Brett', 'decidedAt': '2026-12-07T00:00:00.000Z', 'whyKept': 'CI stays the rule', 'behind': ['PR 945'],
-               'conflicts': [{'rule': 'rule-16', 'explained': 'both decide when a build may land'}]}
-        added = {**dec, 'id': 'new-after-14', 'number': 'after 14', 'title': 'Fix rule', 'kept': True, 'decisionType': 'new', 'decidedBy': 'Amber', 'conflicts': []}
-        put(base + 'decisions/rule-17.json', dec)
-        put(base + 'decisions/new-after-14.json', added)
-        assert c.get(base + 'decisions/rule-17.json', headers=H()).json() == json.loads(canonical(dec))
-        assert c.get(base + 'decisions/new-after-14.json', headers=H()).json()['number'] == 'after 14'
-        assert st.fetchall('SELECT schema, id, number, title, kept, decision_type, decided_by, why_kept, extra FROM rule_decisions ORDER BY id') == [
-            {'schema': 'rule-decision@1', 'id': 'new-after-14', 'number': None, 'title': 'Fix rule', 'kept': True, 'decision_type': 'new', 'decided_by': 'Amber', 'why_kept': 'CI stays the rule',
-             'extra': {'number': 'after 14', 'behind': ['PR 945'], 'conflicts': []}},
-            {'schema': 'rule-decision@1', 'id': 'rule-17', 'number': 17, 'title': 'CI skip gate', 'kept': True, 'decision_type': 'changed', 'decided_by': 'Brett', 'why_kept': 'CI stays the rule',
-             'extra': {'behind': ['PR 945'], 'conflicts': [{'rule': 'rule-16', 'explained': 'both decide when a build may land'}]}}]
-        assert st.fetchall("SELECT id FROM rule_decisions WHERE decided_by='Brett'") == [{'id': 'rule-17'}], 'who decided is a query'
-        entry = {'$axf': 'rule-decision-log@1', 'id': '20261208T163100-rule-17', 'rule': 'rule-17', 'at': '2026-12-08T16:31:00.000Z', 'by': 'Brett', 'action': 'decide',
-                 'decision': 'No rule skips CI by itself', 'decisionType': 'changed', 'note': 'review', 'before': None, 'after': {'kept': True}}
-        put(base + 'log/20261208T163100-rule-17.json', entry)
-        put(base + 'log/20261208T170000-rule-17.json', {**entry, 'id': '20261208T170000-rule-17', 'at': '2026-12-08T17:00:00.000Z', 'action': 'edit'})
-        assert c.get(base + 'log/20261208T163100-rule-17.json', headers=H()).json() == json.loads(canonical(entry))
-        assert st.fetchall("SELECT id, action, by, decision_type, extra FROM rule_decision_log WHERE rule='rule-17' ORDER BY at") == [
-            {'id': '20261208T163100-rule-17', 'action': 'decide', 'by': 'Brett', 'decision_type': 'changed', 'extra': {'before': None, 'after': {'kept': True}}},
-            {'id': '20261208T170000-rule-17', 'action': 'edit', 'by': 'Brett', 'decision_type': 'changed', 'extra': {'before': None, 'after': {'kept': True}}}]
-        assert held('plugins', 'rule-decisions/decisions/rule-17.json') == 'rule_decisions' and held('plugins', 'rule-decisions/log/20261208T163100-rule-17.json') == 'rule_decision_log'
-        put(base + 'settings.json', {'defaultTab': 'grid'})
-        assert held('plugins', 'rule-decisions/settings.json') == '', 'only decisions/ and log/ keys are rows'
-
         names = {t['name']: t for t in c.get('/v1/_meta/tables', headers=H()).json()['tables']}
-        assert {n: names[n]['rows'] for n in ('features', 'settings_store', 'build_rules', 'rule_decisions', 'rule_decision_log')} == {
-            'features': 1, 'settings_store': 2, 'build_rules': 2, 'rule_decisions': 2, 'rule_decision_log': 2}
-        assert all(names[n]['group'] == 'domain' and names[n]['holds'] for n in ('features', 'settings_store', 'build_rules', 'rule_decisions', 'rule_decision_log'))
+        assert {n: names[n]['rows'] for n in ('features', 'settings_store')} == {'features': 1, 'settings_store': 2}
+        assert all(names[n]['group'] == 'domain' and names[n]['holds'] for n in ('features', 'settings_store'))
+        assert not {'build_rules', 'rule_decisions', 'rule_decision_log'} & set(names), 'the build pipeline tables are gone'
 
 def test_xgallery_tables():
     """X Gallery (namespace xgallery) is rows from its first write: media, albums, posts, comments, likes, share links."""
@@ -858,122 +476,9 @@ def test_xgallery_tables():
         assert all('X Gallery' in names[n]['holds'] for n in tabs)
 
 
-def test_autofix_tables():
-    """The pipeline autofixer's data (plugins/pipeline-autofixer) is rows from its first write: runs, task memory, activities, terminal, missing."""
-    with PgEnv() as c:
-        st = c.app.state.store
-        base = '/v1/plugins/pipeline-autofixer/'
-        new = J(**{'if-none-match': '*'})
-        runs = {'$axf': 'autofix-runs@1', 'current': 'run-1', 'runs': [
-            {'id': 'run-1', 'title': 'Fix the pipeline', 'state': 'running', 'model': 'fable', 'startedAt': 't0', 'progress': 0.25, 'costUsd': 1.5, 'totals': {'pass': 3}},
-            {'id': 'run-0', 'title': 'Earlier', 'state': 'done', 'startedAt': 's0', 'endedAt': 's1', 'costUsd': 2}]}
-        assert c.put(base + 'runs.json', content=json.dumps(runs), headers=new).status_code == 200
-        assert c.get(base + 'runs.json', headers=H()).json() == json.loads(canonical(runs))
-        assert st.fetchall('SELECT rid, state, progress, cost_usd, extra FROM autofix_runs ORDER BY pos') == [
-            {'rid': 'run-1', 'state': 'running', 'progress': 0.25, 'cost_usd': 1.5, 'extra': {'totals': {'pass': 3}}},
-            {'rid': 'run-0', 'state': 'done', 'progress': None, 'cost_usd': 2.0, 'extra': {}}]
-        assert st.fetchone("SELECT head FROM store_heads WHERE ns='plugins' AND path='pipeline-autofixer/runs.json'")['head'] == {'$axf': 'autofix-runs@1', 'current': 'run-1'}
-        r = c.post(base + 'runs.json:patch', json={'lists': {'runs': [{'key': 'run-1', 'item': {**runs['runs'][0], 'state': 'pass', 'endedAt': 't9'}}]}}, headers=H())
-        assert r.status_code == 200 and r.json()['applied'] == 1, 'data-patch@1 on a plugin key: one run rewritten on its own'
-        assert st.fetchall('SELECT rid, state, ended_at FROM autofix_runs ORDER BY pos') == [
-            {'rid': 'run-1', 'state': 'pass', 'ended_at': 't9'}, {'rid': 'run-0', 'state': 'done', 'ended_at': 's1'}]
-
-        task = {'$axf': 'autofix-task@1', 'updatedAt': 't1', 'rereadDueAt': 't2', 'doing': [{'id': 'd1', 'text': 'fix the splitter', 'at': 't1'}],
-                'done': [{'id': 'a', 'text': 'read the task', 'doneAt': 't0'}, {'id': 'b', 'text': 'pull main'}], 'next': [{'id': 'n1', 'text': 'run CI once', 'why': 'gate'}],
-                'notes': 'never leave main broken'}
-        assert c.put(base + 'task.json', content=json.dumps(task), headers=new).status_code == 200
-        assert c.get(base + 'task.json', headers=H()).json() == json.loads(canonical(task))
-        assert [(r['section'], r['rid'], r['text']) for r in st.fetchall('SELECT section, rid, text FROM autofix_task ORDER BY section, pos')] == [
-            ('doing', 'd1', 'fix the splitter'), ('done', 'a', 'read the task'), ('done', 'b', 'pull main'), ('next', 'n1', 'run CI once')]
-        head = st.fetchone("SELECT head FROM store_heads WHERE ns='plugins' AND path='pipeline-autofixer/task.json'")['head']
-        assert head == {'$axf': 'autofix-task@1', 'updatedAt': 't1', 'rereadDueAt': 't2', 'notes': 'never leave main broken'}, 'plain-text notes stay in the head'
-        task2 = {**task, 'doing': [], 'done': task['done'] + task['doing'], 'notes': [{'text': 'CI is slow', 'at': 't3'}]}
-        et = c.get(base + 'task.json', headers=H()).headers['etag']
-        assert c.put(base + 'task.json', content=json.dumps(task2), headers=J(**{'if-match': et})).status_code == 200
-        assert c.get(base + 'task.json', headers=H()).json() == json.loads(canonical(task2))
-        assert st.fetchone("SELECT COUNT(*) AS n FROM autofix_task WHERE section='doing'")['n'] == 0
-        assert st.fetchone("SELECT COUNT(*) AS n FROM autofix_runs")['n'] == 2, 'the two documents do not share rows'
-
-        act = {'$axf': 'autofix-activity@1', 'id': 'a-0001', 'runId': 'run-1', 'kind': 'ci', 'title': 'Run CI once', 'state': 'fail', 'startedAt': 't1', 'endedAt': 't2',
-               'durationMs': 61000, 'costUsd': 0.42, 'details': {'commands': ['gh run watch'], 'output': 'x', 'pr': 950, 'files': ['a.mjs']}}
-        assert c.put(base + 'activities/run-1/a-0001.json', content=json.dumps(act), headers=new).status_code == 200
-        assert c.get(base + 'activities/run-1/a-0001.json', headers=H()).json() == json.loads(canonical(act))
-        assert st.fetchone('SELECT path, id, run_id, kind, state, duration_ms, cost_usd, extra FROM autofix_activities') == {
-            'path': 'pipeline-autofixer/activities/run-1/a-0001.json', 'id': 'a-0001', 'run_id': 'run-1', 'kind': 'ci', 'state': 'fail', 'duration_ms': 61000, 'cost_usd': 0.42,
-            'extra': {'$axf': 'autofix-activity@1', 'details': act['details']}}
-        for seq, (stream, text) in enumerate([('in', 'fix the pipeline'), ('out', 'reading task.json\n')], 1):
-            chunk = {'runId': 'run-1', 'seq': seq, 'stream': stream, 'text': text, 'at': f't{seq}'}
-            assert c.put(base + f'terminal/run-1/{seq:06d}.json', content=json.dumps(chunk), headers=new).status_code == 200
-        assert st.fetchall("SELECT seq, stream, text FROM autofix_terminal WHERE run_id='run-1' ORDER BY seq") == [
-            {'seq': 1, 'stream': 'in', 'text': 'fix the pipeline'}, {'seq': 2, 'stream': 'out', 'text': 'reading task.json\n'}]
-        miss = {'what': 'NPM_TOKEN', 'kind': 'token', 'why': 'publish step needs it', 'at': 't5', 'notified': False}
-        assert c.put(base + 'missing/m-0001.json', content=json.dumps(miss), headers=new).status_code == 200
-        assert st.fetchone('SELECT what, kind, why, notified, extra FROM autofix_missing') == {'what': 'NPM_TOKEN', 'kind': 'token', 'why': 'publish step needs it', 'notified': False, 'extra': {}}
-        assert st.fetchone("SELECT COUNT(*) AS n FROM records WHERE ns='plugins' AND path LIKE 'pipeline-autofixer/%%'")['n'] == 0, 'nothing of the autofixer is a JSON record'
-        assert {r['table_name'] for r in st.fetchall("SELECT table_name FROM keys WHERE ns='plugins' AND path LIKE 'pipeline-autofixer/%%'")} == {
-            'autofix_runs', 'autofix_task', 'autofix_activities', 'autofix_terminal', 'autofix_missing'}
-        # another plugin's files with the same names are not claimed
-        c.put('/v1/plugins/other/runs.json', content='{"runs":[{"id":"x"}]}', headers=new)
-        c.put('/v1/plugins/other/missing/m.json', content='{"what":"x"}', headers=new)
-        assert st.fetchone("SELECT COUNT(*) AS n FROM records WHERE ns='plugins' AND path LIKE 'other/%%'")['n'] == 2
-        et = c.get(base + 'activities/run-1/a-0001.json', headers=H()).headers['etag']
-        assert c.delete(base + 'activities/run-1/a-0001.json', headers=H(**{'if-match': et})).status_code == 200
-        assert st.fetchone('SELECT COUNT(*) AS n FROM autofix_activities')['n'] == 0
-
-
-def test_fixer_run_events_table():
-    """The fixer watch page's stream (plugins/fixer-watch/events) is one row per fixer-run@1 event, keyed by run id + seq."""
-    with PgEnv() as c:
-        st = c.app.state.store
-        base = '/v1/plugins/fixer-watch/events/'
-        new = J(**{'if-none-match': '*'})
-        events = [
-            {'v': 1, 'run': 'run-1', 'seq': 1, 'at': 't1', 'kind': 'run', 'state': 'running', 'title': 'Fix the pipeline', 'cap': {'ms': 3600000, 'usd': 20}},
-            {'v': 1, 'run': 'run-1', 'seq': 2, 'at': 't2', 'kind': 'plan', 'id': 'p1', 'parent': '', 'title': 'Get main green', 'status': 'running'},
-            {'v': 1, 'run': 'run-1', 'seq': 3, 'at': 't3', 'kind': 'action-start', 'id': 'a1', 'parent': 'p1', 'title': 'Run CI once', 'detail': {'command': 'gh run watch'}},
-            {'v': 1, 'run': 'run-1', 'seq': 4, 'at': 't4', 'kind': 'output', 'text': 'reading the log\n', 'stream': 'out', 'node': 'a1'},
-            {'v': 1, 'run': 'run-1', 'seq': 5, 'at': 't5', 'kind': 'cost', 'tokens': {'in': 1200, 'out': 300}, 'usd': 0.04, 'total': {'usd': 0.04}, 'node': 'a1'},
-            {'v': 1, 'run': 'run-1', 'seq': 6, 'at': 't6', 'kind': 'action-end', 'id': 'a1', 'status': 'failed', 'detail': {'exit': 1}},
-        ]
-        for ev in reversed(events):   # arrival order does not matter: seq orders
-            assert c.put(base + f"run-1/{ev['seq']:08d}.json", content=json.dumps(ev), headers=new).status_code == 200
-        for ev in events:
-            assert c.get(base + f"run-1/{ev['seq']:08d}.json", headers=H()).json() == json.loads(canonical(ev)), 'an event reads back exactly as written'
-        assert st.fetchall("SELECT seq, kind, id, parent, node, status FROM fixer_run_events WHERE run_id='run-1' AND seq > 2 ORDER BY seq") == [
-            {'seq': 3, 'kind': 'action-start', 'id': 'a1', 'parent': 'p1', 'node': None, 'status': None},
-            {'seq': 4, 'kind': 'output', 'id': None, 'parent': None, 'node': 'a1', 'status': None},
-            {'seq': 5, 'kind': 'cost', 'id': None, 'parent': None, 'node': 'a1', 'status': None},
-            {'seq': 6, 'kind': 'action-end', 'id': 'a1', 'parent': None, 'node': None, 'status': 'failed'}], 'a resume from cursor 2'
-        assert st.fetchone("SELECT path, v, at, title, parent, extra FROM fixer_run_events WHERE run_id='run-1' AND seq=2") == {
-            'path': 'fixer-watch/events/run-1/00000002.json', 'v': 1, 'at': 't2', 'title': 'Get main green', 'parent': '', 'extra': {}}
-        assert st.fetchone("SELECT stream, text, extra FROM fixer_run_events WHERE run_id='run-1' AND seq=4") == {'stream': 'out', 'text': 'reading the log\n', 'extra': {}}
-        assert st.fetchone("SELECT extra FROM fixer_run_events WHERE run_id='run-1' AND seq=5")['extra'] == {'tokens': {'in': 1200, 'out': 300}, 'usd': 0.04, 'total': {'usd': 0.04}}
-        assert st.fetchone("SELECT extra FROM fixer_run_events WHERE run_id='run-1' AND seq=1")['extra'] == {'state': 'running', 'cap': {'ms': 3600000, 'usd': 20}}
-        # a new run starts again at seq 1; the same run + seq under a second key is refused
-        first = {'v': 1, 'run': 'run-2', 'seq': 1, 'at': 'u1', 'kind': 'run', 'state': 'running'}
-        assert c.put(base + 'run-2/00000001.json', content=json.dumps(first), headers=new).status_code == 200
-        assert st.fetchone('SELECT COUNT(*) AS n FROM fixer_run_events')['n'] == 7
-        dup = None
-        try:
-            dup = c.put(base + 'run-2/again.json', content=json.dumps(first), headers=new).status_code
-        except Exception:
-            pass
-        assert dup != 200 and st.fetchone("SELECT COUNT(*) AS n FROM fixer_run_events WHERE run_id='run-2'")['n'] == 1, 'one event per run id + seq'
-        assert c.get(base + 'run-2/00000001.json', headers=H()).json() == json.loads(canonical(first)), 'the store still works after the refused write'
-        assert st.fetchone("SELECT COUNT(*) AS n FROM records WHERE ns='plugins' AND path LIKE 'fixer-watch/%%'")['n'] == 0, 'no event is a JSON record'
-        assert {r['table_name'] for r in st.fetchall("SELECT table_name FROM keys WHERE ns='plugins' AND path LIKE 'fixer-watch/%%'")} == {'fixer_run_events'}
-        # other keys of the plugin, and another plugin's events, are not claimed
-        c.put('/v1/plugins/fixer-watch/settings.json', content='{"defaultTab":"tree"}', headers=new)
-        c.put('/v1/plugins/other/events/run-1/00000001.json', content=json.dumps(events[0]), headers=new)
-        assert st.fetchone("SELECT COUNT(*) AS n FROM records WHERE ns='plugins'")['n'] == 2
-        et = c.get(base + 'run-1/00000006.json', headers=H()).headers['etag']
-        assert c.delete(base + 'run-1/00000006.json', headers=H(**{'if-match': et})).status_code == 200
-        assert st.fetchone("SELECT COUNT(*) AS n FROM fixer_run_events WHERE run_id='run-1'")['n'] == 5
-
-
 # ── SQLite mirrors ───────────────────────────────────────────────────────────────────────────────────────────────────
 
-def _ledger_like(path: Path, n: int = 3) -> None:
+def _chats_like(path: Path, n: int = 3) -> None:
     db = sqlite3.connect(path)
     db.executescript("""
       CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -997,29 +502,29 @@ def test_sqlite_upload_becomes_rows():
         st = c.app.state.store
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / 'ledger.sqlite'
-            _ledger_like(f)
+            _chats_like(f)
             body = f.read_bytes()
-        r = c.put('/v1/plugins/shipped-features/ledger.sqlite', content=body, headers=H(**{'content-type': 'application/vnd.sqlite3', 'if-none-match': '*'})).json()
+        r = c.put('/v1/plugins/chat-viewer/chats.db', content=body, headers=H(**{'content-type': 'application/vnd.sqlite3', 'if-none-match': '*'})).json()
         assert r['kind'] == 'blob' and r['rev'] == 1
-        assert c.get('/v1/plugins/shipped-features/ledger.sqlite', headers=H()).content == body, 'the console still reads the file back (sqliteHydrate)'
-        rows = st.fetchall('SELECT id, name, status, edit_count, doc FROM ledger_features ORDER BY id')
+        assert c.get('/v1/plugins/chat-viewer/chats.db', headers=H()).content == body, 'the console still reads the file back (sqliteHydrate)'
+        rows = st.fetchall('SELECT id, name, status, edit_count, doc FROM chats_features ORDER BY id')
         assert [(x['id'], x['edit_count']) for x in rows] == [('f0', 0), ('f1', 1), ('f2', 2)] and rows[0]['doc'] == {'id': 'f0', 'name': 'Feature 0', 'tags': ['a']}, 'doc is JSONB'
-        assert st.fetchone('SELECT COUNT(*) AS n FROM ledger_feature_history')['n'] == 1
-        assert st.fetchone("SELECT value FROM ledger_meta WHERE key='schema_version'")['value'] == '3'
-        assert not [t for t in st.table_names() if t.startswith('ledger_fts')], 'virtual tables and their shadows are not data'
+        assert st.fetchone('SELECT COUNT(*) AS n FROM chats_feature_history')['n'] == 1
+        assert st.fetchone("SELECT value FROM chats_meta WHERE key='schema_version'")['value'] == '3'
+        assert not [t for t in st.table_names() if t.startswith('chats_fts')], 'virtual tables and their shadows are not data'
         run = st.fetchone('SELECT prefix, source, ok, tables FROM mirror_runs ORDER BY id DESC LIMIT 1')
-        assert run['ok'] and run['tables']['features']['rows'] == 3 and run['source'] == 'plugins/shipped-features/ledger.sqlite'
+        assert run['ok'] and run['tables']['features']['rows'] == 3 and run['source'] == 'plugins/chat-viewer/chats.db'
         # a second upload is a full refresh: rows gone from the file are gone from the table
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / 'ledger.sqlite'
-            _ledger_like(f, n=2)
+            _chats_like(f, n=2)
             body2 = f.read_bytes()
-        c.put('/v1/plugins/shipped-features/ledger.sqlite', content=body2, headers=H(**{'content-type': 'application/vnd.sqlite3', 'if-match': r['etag']}))
-        assert st.fetchone('SELECT COUNT(*) AS n FROM ledger_features')['n'] == 2
-        assert c.get('/v1/plugins/shipped-features/ledger.sqlite:history', headers=H()).json()['revs'] == [], 'big mirrored files keep no history copies: the rows are the history'
+        c.put('/v1/plugins/chat-viewer/chats.db', content=body2, headers=H(**{'content-type': 'application/vnd.sqlite3', 'if-match': r['etag']}))
+        assert st.fetchone('SELECT COUNT(*) AS n FROM chats_features')['n'] == 2
+        assert c.get('/v1/plugins/chat-viewer/chats.db:history', headers=H()).json()['revs'] == [], 'big mirrored files keep no history copies: the rows are the history'
         tables = c.get('/v1/_meta/tables', headers=H()).json()
-        assert {t['name'] for t in tables['tables'] if t['group'] == 'mirror'} >= {'ledger_features', 'ledger_meta', 'ledger_runs'}
-        assert tables['mirrors'][0]['prefix'] == 'ledger' and tables['mirrors'][0]['tables']['features']['rows'] == 2
+        assert {t['name'] for t in tables['tables'] if t['group'] == 'mirror'} >= {'chats_features', 'chats_meta', 'chats_runs'}
+        assert tables['mirrors'][0]['prefix'] == 'chats' and tables['mirrors'][0]['tables']['features']['rows'] == 2
         # an unmapped SQLite blob is just a blob
         c.put('/v1/plugins/other/x.sqlite', content=body, headers=H(**{'content-type': 'application/vnd.sqlite3', 'if-none-match': '*'}))
         assert not [t for t in st.table_names() if t.startswith('other_')]
@@ -1027,7 +532,7 @@ def test_sqlite_upload_becomes_rows():
 
 def test_sqlite_mirror_never_waits_on_a_backup_lock():
     """A pg_dump holds ACCESS SHARE on every table for its whole run. A ledger upload then needs ALTER / TRUNCATE on
-    ledger_*: it gives up after the mirror's lock_timeout and fails, instead of falling into the text-column retry, whose
+    chats_*: it gives up after the mirror's lock_timeout and fails, instead of falling into the text-column retry, whose
     DROP TABLE waited with no timeout inside the store lock and stalled every API call (Nov 20 2026, 13 minutes).
     The mirror table is left as it was (not dropped) and the next upload succeeds once the backup is done."""
     import threading
@@ -1038,25 +543,25 @@ def test_sqlite_mirror_never_waits_on_a_backup_lock():
         st = c.app.state.store
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / 'ledger.sqlite'
-            _ledger_like(f)
+            _chats_like(f)
             body = f.read_bytes()
             f2 = Path(d) / 'ledger2.sqlite'
-            _ledger_like(f2, n=2)
+            _chats_like(f2, n=2)
             body2 = f2.read_bytes()
         ct = {'content-type': 'application/vnd.sqlite3'}
-        r = c.put('/v1/plugins/shipped-features/ledger.sqlite', content=body, headers=H(**ct, **{'if-none-match': '*'})).json()
-        assert st.fetchone('SELECT COUNT(*) AS n FROM ledger_features')['n'] == 3
+        r = c.put('/v1/plugins/chat-viewer/chats.db', content=body, headers=H(**ct, **{'if-none-match': '*'})).json()
+        assert st.fetchone('SELECT COUNT(*) AS n FROM chats_features')['n'] == 3
         backup = psycopg.connect(_dsn_with_schema(st.dsn, st.schema), row_factory=dict_row)
         backup.execute('BEGIN')
         # what pg_dump takes, on the first table the mirror copies (no earlier table's lock_timeout is still in force:
-        # live it was ledger_builds)
-        backup.execute('LOCK TABLE ledger_feature_history IN ACCESS SHARE MODE')  # the first of _ledger_like's tables by name
+        # live it was chats_builds)
+        backup.execute('LOCK TABLE chats_feature_history IN ACCESS SHARE MODE')  # the first of _chats_like's tables by name
         out = {}
 
         def upload():
             t0 = time.monotonic()
             try:
-                out['status'] = c.put('/v1/plugins/shipped-features/ledger.sqlite', content=body2, headers=H(**ct, **{'if-match': r['etag']})).status_code
+                out['status'] = c.put('/v1/plugins/chat-viewer/chats.db', content=body2, headers=H(**ct, **{'if-match': r['etag']})).status_code
             except Exception as e:  # noqa: BLE001 — the TestClient re-raises the server error
                 out['error'] = f'{type(e).__name__}: {e}'
             out['seconds'] = time.monotonic() - t0
@@ -1069,11 +574,11 @@ def test_sqlite_mirror_never_waits_on_a_backup_lock():
         backup.close()
         assert not waited, f'the upload waited on the backup lock ({out})'
         assert out.get('error') or out.get('status', 200) >= 400, f'the mirror run failed, not half-applied: {out}'
-        assert st.fetchone('SELECT COUNT(*) AS n FROM ledger_features')['n'] == 3, 'the mirror table is kept, not dropped'
-        cur = c.get('/v1/plugins/shipped-features/ledger.sqlite?meta=1', headers=H()).json()
-        ok = c.put('/v1/plugins/shipped-features/ledger.sqlite', content=body2, headers=H(**ct, **{'if-match': cur['etag']}))
+        assert st.fetchone('SELECT COUNT(*) AS n FROM chats_features')['n'] == 3, 'the mirror table is kept, not dropped'
+        cur = c.get('/v1/plugins/chat-viewer/chats.db?meta=1', headers=H()).json()
+        ok = c.put('/v1/plugins/chat-viewer/chats.db', content=body2, headers=H(**ct, **{'if-match': cur['etag']}))
         assert ok.status_code < 300, ok.text
-        assert st.fetchone('SELECT COUNT(*) AS n FROM ledger_features')['n'] == 2, 'the next upload after the backup refreshes'
+        assert st.fetchone('SELECT COUNT(*) AS n FROM chats_features')['n'] == 2, 'the next upload after the backup refreshes'
 
 
 def test_mirror_sync_from_mounted_file():
@@ -1159,7 +664,6 @@ def test_migrate_sqlite_to_postgres():
             # same revs, etags, history and feed on both sides; bodies in their tables
             assert pg._row('builds', 'store.json')['etag'] == src._row('builds', 'store.json')['etag']
             assert pg._row('builds', 'store.json')['rev'] == 2 and pg._row('plugins', 'claude-settings/gone.json')['deleted'] is True
-            assert pg.fetchone('SELECT COUNT(*) AS n FROM builds')['n'] == 1 and pg.fetchone("SELECT status FROM builds")['status'] == 'running'
             assert pg.journal.history('builds', 'store.json')['revs'][1]['rev'] == 1
             assert pg.changes(0)['cursor'] == src.changes(0)['cursor']
             assert pg.read('builds', 'journal/2026-11')['entries'][1]['entry'] == {'rev': 3, 'action': 'step'}

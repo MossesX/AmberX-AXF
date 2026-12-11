@@ -121,7 +121,7 @@ class PgStore:
             # every live write behind it (Nov 19 2026). Fail the start fast instead; the installer reports it and changes nothing.
             conn.execute("SET LOCAL lock_timeout = '15s'")
             conn.execute(f'CREATE SCHEMA IF NOT EXISTS {self.schema}')
-            conn.execute(T.MIGRATE_V2_SQL)
+            conn.execute(T.RETIRE_SQL)
             conn.execute(SCHEMA_SQL)
             T.migrate_v2(conn)
             conn.execute('INSERT INTO meta (k, v) VALUES (%s, %s) ON CONFLICT (k) DO UPDATE SET v=EXCLUDED.v', ('tables_version', str(T.TABLES_VERSION)))

@@ -23,36 +23,39 @@ const ok = (cond, what) => { n++; if (!cond) { failed++; console.error(`FAIL ${w
 const rules = (f) => f.map((x) => x.rule);
 
 const reg = loadRegistry(); const a = audit();
-ok(reg.$axf === 'settings-sources@1' && reg.sources.length >= 4 && reg.files.length >= 2, 'the registry loads: the framework\'s file and the parts plugins ship');
+ok(reg.$axf === 'settings-sources@1' && reg.sources.length >= 1 && reg.files.length >= 1, 'the registry loads: the framework\'s file and the parts plugins ship');
 ok(reg.sources.every((s) => s.id && s.label && s.store?.file && s.store?.key && s.meaning && s.edit?.length && s.read?.length), 'every source says where it is stored and how it is read and set without the UI');
 ok(reg.sources.every((s) => (s.aliases ?? []).every((al) => al.key && al.store && al.module && al.migration)), 'every alias names its old store and its migration');
 const real = check(reg, a, screenSources());
 ok(real.length === 0, `the tree passes: ${JSON.stringify(real.slice(0, 3))}`);
-ok(probe().length === 0, 'the engines never store an alias (probed in a scratch store)');
-ok(a.counts.registry > 30 && a.counts.storeKeys > 200 && a.stores.some((s) => s.file === 'framework/cli/build-limit.mjs' && s.keys.includes('maxBuilds')), 'the audit finds the registry and the module stores');
+ok(probe().length === 0, 'the engines never store an alias');
+ok(a.counts.registry > 10 && a.counts.storeKeys > 100 && a.stores.length > 5, 'the audit finds the registry and the module stores');
 ok(wordKey('Max parallel builds') === wordKey('Parallel builds (max)') && wordKey('Builds at once') !== wordKey('Sessions per account'), 'wording is compared by its content words');
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
+// a registry with one merged setting of the test's own: its alias, its old store and its retired wording
+const own = (r) => ({ ...clone(r), sources: [...clone(r.sources), { id: 'test.atOnce', label: 'Things at once', meaning: 'How many things run at once (a test source).', store: { file: '<x dir>/limit.json', key: 'maxThings', module: 'framework/cli/x-limit.mjs' },
+  edit: ['x'], read: ['x'], aliases: [{ key: 'maxOldThings', store: '<x dir>/settings.json', module: 'framework/cli/x-old.mjs', was: 'Max old things', migration: 'migrate() in x-old.mjs' }], retiredWording: ['Max old things', 'Things limit'] }] });
+const R = own(reg);
 // an alias comes back as a registered setting
-{ const b = clone(a); b.registry.push({ key: 'builds.maxParallel', label: 'Parallel builds', file: 'registry.json' }); ok(rules(check(reg, b)).includes('registered-twice'), 'a retired alias registered again fails'); }
+{ const b = clone(a); b.registry.push({ key: 'maxOldThings', label: 'Old things', file: 'registry.json' }); ok(rules(check(R, b)).includes('registered-twice'), 'a retired alias registered again fails'); }
 // a new key under the wording of a merged setting, or under a retired wording
-{ const b = clone(a); b.registry.push({ key: 'builds.cap', label: 'Builds at once', file: 'registry.json' }); ok(rules(check(reg, b)).includes('registered-twice'), 'a second key with the one wording fails'); }
-{ const b = clone(a); b.framework.push({ key: 'axf.agents.max', label: 'Max running agents', file: 'x.tsx' }); ok(rules(check(reg, b)).includes('registered-twice'), 'a retired wording on a new key fails'); }
+{ const b = clone(a); b.registry.push({ key: 'x.cap', label: 'Things at once', file: 'registry.json' }); ok(rules(check(R, b)).includes('registered-twice'), 'a second key with the one wording fails'); }
+{ const b = clone(a); b.framework.push({ key: 'axf.things.max', label: 'Max old things', file: 'x.tsx' }); ok(rules(check(R, b)).includes('registered-twice'), 'a retired wording on a new key fails'); }
 // two registered settings with the same label
-{ const b = clone(a); b.sameWords.push({ words: 'x', items: [{ key: 'a.one', label: 'Night starts', file: 'r' }, { key: 'b.two', label: 'Night starts', file: 'r' }] }); ok(rules(check(reg, b)).includes('registered-twice'), 'two keys with one label fail'); }
+{ const b = clone(a); b.sameWords.push({ words: 'x', items: [{ key: 'a.one', label: 'Night starts', file: 'r' }, { key: 'b.two', label: 'Night starts', file: 'r' }] }); ok(rules(check(R, b)).includes('registered-twice'), 'two keys with one label fail'); }
 // a key name in two stores that nobody explained
-{ const b = clone(a); b.sameName.push({ key: 'dailyCapUsd', stores: ['plugin:one', 'plugin:two'] }); ok(rules(check(reg, b)).includes('same-name'), 'a key name in two stores fails until it is an alias or explained'); }
-{ const b = clone(a); b.sameName = [{ key: 'maxHeavy', stores: [reg.sameName.oneStore[0].stores[0], reg.sameName.oneStore[0].stores[1]] }, { key: 'enabled', stores: ['x', 'y'] }]; ok(!rules(check(reg, b)).includes('same-name'), 'one store in two files and listed different settings pass'); }
+{ const b = clone(a); b.sameName.push({ key: 'dailyCapUsd', stores: ['plugin:one', 'plugin:two'] }); ok(rules(check(R, b)).includes('same-name'), 'a key name in two stores fails until it is an alias or explained'); }
+{ const b = clone(a); b.sameName = [{ key: 'enabled', stores: ['x', 'y'] }]; const r2 = { ...clone(R), sameName: { ...clone(R.sameName), differentSettings: { ...(R.sameName.differentSettings ?? {}), enabled: 'two switches' } } };
+  ok(!rules(check(r2, b)).includes('same-name'), 'a key name listed as different settings passes'); }
 // an alias back in a server allow-list
-{ const b = clone(a); b.stores.push({ file: 'apps/console-web/server/caps.py', decl: 'SETTING_KEYS', keys: ['maxAgents', 'maxHeavy'] }); ok(rules(check(reg, b)).includes('alias-stored'), 'an alias back in an allow-list fails'); }
+{ const b = clone(a); b.stores.push({ file: 'apps/console-web/server/caps.py', decl: 'SETTING_KEYS', keys: ['maxOldThings'] }); ok(rules(check(R, b)).includes('alias-stored'), 'an alias back in an allow-list fails'); }
 // a screen keeps its own copy / a retired wording
-ok(rules(check(reg, a, { 'x/Cap.tsx': "consoleApi.writeLocal('maxBuilds', String(v));" })).includes('screen-copy'), 'a screen persisting the key itself fails');
-ok(rules(check(reg, a, { 'x/Cap.tsx': "localStorage.setItem('agent-cap.parallelPerAccount', v)" })).includes('screen-copy'), 'a screen persisting an alias fails');
-ok(rules(check(reg, a, { 'x/Cap.tsx': '<NumberSetting label="Max running agents" />' })).includes('wording'), 'a retired wording on a screen fails');
-ok(rules(check(reg, a, { 'x/Cap.tsx': "const title = `Agent slots · VPS limit ${n}`;" })).includes('wording'), 'the old counter wording fails');
-ok(check(reg, a, { 'x/Cap.tsx': "// was: Max running agents\nconst t = 'VPS build limits'; localStorage.setItem('agent-cap.open', '1');" }).length === 0, 'comments, other wording and unrelated local state pass');
+ok(rules(check(R, a, { 'x/Cap.tsx': "consoleApi.writeLocal('maxThings', String(v));" })).includes('screen-copy'), 'a screen persisting the key itself fails');
+ok(rules(check(R, a, { 'x/Cap.tsx': '<NumberSetting label="Max old things" />' })).includes('wording'), 'a retired wording on a screen fails');
+ok(check(R, a, { 'x/Cap.tsx': "// was: Max old things\nconst t = 'Things'; localStorage.setItem('x.open', '1');" }).length === 0, 'comments, other wording and unrelated local state pass');
 // the registry contradicting itself
-{ const r = clone(reg); r.sources.push({ ...clone(r.sources[0]), id: 'again', label: 'Builds at once' }); ok(rules(check(r, a)).includes('registry'), 'two sources with one label fail'); }
+{ const r = clone(R); r.sources.push({ ...clone(r.sources.at(-1)), id: 'again', label: 'Things at once' }); ok(rules(check(r, a)).includes('registry'), 'two sources with one label fail'); }
 
 
 // ------------------------------------------------------------------ the resolver: only the owner writes a key
@@ -63,8 +66,8 @@ for (const c of fx.cases) {
 }
 for (const c of fx.scopeOf ?? []) ok(SS.scopeOf(fx.registry, c.file, c.decl) === c.scope, `resolver: the table ${c.decl} of ${c.file} is ${c.scope ? `scope ${c.scope}` : 'not scoped'}`);
 for (const c of fx.resolve) { const r = SS.resolveKey(fx.registry, c.key, { store: c.store }); ok(r.key === c.to && r.module === c.module && r.alias === c.alias, `resolver: ${c.key} resolves to ${c.to}`); }
-{ let e = null; try { SS.guardWrite(fx.registry, { key: 'maxBuilds', store: 'plugin:agent-slots/server/routes.py' }); } catch (x) { e = x; }
-  ok(e instanceof SS.SettingsSourceError && e.code === 'not_owner' && /framework\/cli\/build-limit\.mjs/.test(e.message), 'guardWrite throws on a write from a store that is not the owner, naming the owner'); }
+{ let e = null; try { SS.guardWrite(fx.registry, { key: 'maxBuilds', store: 'plugin:x-slots/server/routes.py' }); } catch (x) { e = x; }
+  ok(e instanceof SS.SettingsSourceError && e.code === 'not_owner' && /framework\/cli\/x-limit\.mjs/.test(e.message), 'guardWrite throws on a write from a store that is not the owner, naming the owner'); }
 for (const s of reg.sources) {
   // the name the setting goes by outside its own file: `<scope>.<key>` for a scoped store, else the key
   ok(SS.checkWrite(reg, { key: SS.ownedKey(s), store: s.store.module }).ok, `the real registry: ${s.id} is written by its owner`);
@@ -74,14 +77,14 @@ for (const s of reg.sources) {
 }
 
 // ------------------------------------------------------------------ scopes: a store's namespace, one module each
-ok((reg.scopes ?? []).length >= 10 && reg.scopes.some((x) => x.scope === 'lander' && x.declaredIn === 'deploy/lander/lander-core.mjs'), 'the registry carries the scopes, the framework\'s and the parts plugins ship');
-ok(a.stores.some((st) => st.file === 'deploy/lander/lander-core.mjs' && st.scope === 'lander') && a.stores.some((st) => st.file === 'framework/cli/agent-slots.mjs' && !st.scope), 'the audit names a scoped store\'s keys by its scope and leaves the others bare');
+ok((reg.scopes ?? []).length >= 2 && reg.scopes.some((x) => x.scope === 'host-services' && x.module === 'framework/core/host-services.mjs'), 'the registry carries the scopes, the framework\'s and the parts plugins ship');
+ok(a.stores.some((st) => st.file === 'framework/core/host-services.mjs' && st.scope === 'host-services') && a.stores.some((st) => !st.scope), 'the audit names a scoped store\'s keys by its scope and leaves the others bare');
 ok(!a.sameName.some((d) => d.key === 'enabled') && !a.sameName.some((d) => /\.enabled$/.test(d.key)), 'two stores\' own `enabled` are two settings, each under its scope');
 { const twice = { ...reg, scopes: [...reg.scopes, { ...reg.scopes[0], module: 'framework/cli/other.mjs' }] }; ok(rules(check(twice, a)).includes('scope'), 'a scope declared twice fails'); }
 { const ghost = { ...reg, scopes: [...reg.scopes, { scope: 'ghost', module: 'framework/cli/no-such.mjs', label: 'Ghost', why: 'x' }] }; ok(rules(check(ghost, a)).includes('scope'), 'a scope that names no real defaults table fails'); }
-{ const bare = { ...reg, scopes: [...reg.scopes, { scope: 'half', module: 'framework/cli/reaper.mjs' }] }; ok(rules(check(bare, a)).includes('scope'), 'a scope without a label and a reason fails'); }
+{ const bare = { ...reg, scopes: [...reg.scopes, { scope: 'half', module: 'framework/cli/tracker.mjs' }] }; ok(rules(check(bare, a)).includes('scope'), 'a scope without a label and a reason fails'); }
 { // a second module that writes a scoped table out again is still a duplicate: scoping one of them does not hide it
-  const b = clone(a); b.sameName.push({ key: 'maxHeavy', stores: ['plugin:agent-slots', 'framework/cli'] });
+  const b = clone(a); b.sameName.push({ key: 'maxThings', stores: ['plugin:x-slots', 'framework/cli'] });
   ok(rules(check({ ...reg, sameName: { oneStore: [], differentSettings: {} } }, b)).includes('same-name'), 'a table written out a second time still fails');
 }
 

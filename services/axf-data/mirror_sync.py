@@ -8,8 +8,8 @@
 Runs inside the axf-data container (the console's plugin data folders are mounted read-only at /mnt/console-plugins by
 deploy/install-data.sh; deploy/axf-data-backup.cron runs --all nightly). The same work runs on demand through
 POST /v1/_meta/tables/sync { source } (console: Data store plugin, `axf data tables --sync <source>`, MCP, voice).
-The Shipped features ledger also lands here on every upload (blob-sqlite under the 256 MiB limit); the Chat viewer
-database is bigger than a blob may be, so this file sync is its only road onto Postgres until the plugin writes rows itself.
+The Chat viewer database is bigger than a blob may be, so this file sync is its only road onto Postgres until the
+plugin writes rows itself.
 """
 from __future__ import annotations
 
