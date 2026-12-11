@@ -141,26 +141,6 @@ if command -v git >/dev/null; then
   bash "$U"; [ "$(git -C "$T/clone" rev-parse HEAD)" = "$was" ] && [ ! -e "$T/ran" ] && ok || fail "the gate says no: nothing is pulled, the command is not run"
   eq "$(git -C "$T/clone" rev-parse origin/main)" "$(git -C "$R" rev-parse HEAD)" "the gate saw the fetched commit"
   touch "$T/main-is-green"; bash "$U"; [ "$(git -C "$T/clone" rev-parse HEAD)" = "$(git -C "$R" rev-parse HEAD)" ] && [ -e "$T/ran" ] && ok || fail "the gate says yes: pulled and run"
-  # main is checked before it is pulled (axf_update_main_gate): the checkout's own main-hold.mjs is asked about the
-  # commit just fetched; exit 4 = not pulled and the reason logged; anything else (also a gate that breaks) pulls
-  if command -v node >/dev/null; then
-    mkdir -p "$T/clone/framework/cli"; G="$T/clone/framework/cli/main-hold.mjs"; printf 'framework/cli/main-hold.mjs\n' >> "$T/clone/.git/info/exclude"
-    printf '%s\n' "import { appendFileSync, readFileSync } from 'node:fs';" "appendFileSync('$T/gate.args', process.argv.slice(2).join(' ') + '\\n');" "const c = Number(readFileSync('$T/gate.exit', 'utf8'));" "if (c === 4) console.log('Main is red: CI failed on abc. Nothing pulls main until it is green.');" "process.exit(c);" > "$G"
-    AXF_UPDATE_BEFORE_PULL="$(axf_update_main_gate "$T/clone" main "$T/log")" axf_update_script "$U" "$T/clone" main "$T/log" "touch $T/ran" "$T/st.json"
-    bash -n "$U" && ok || fail "main-gate update script syntax"
-    echo red > "$R/app"; git -C "$R" add -A; git -C "$R" -c user.email=t@t -c user.name=t commit -q -m red
-    was="$(git -C "$T/clone" rev-parse HEAD)"; rm -f "$T/ran" "$T/gate.args"; echo 4 > "$T/gate.exit"
-    bash "$U"; [ "$(git -C "$T/clone" rev-parse HEAD)" = "$was" ] && [ ! -e "$T/ran" ] && ok || fail "a main that is not green is not pulled"
-    eq "$(cat "$T/gate.args")" "blocks pulling --build host-update --sha $(git -C "$R" rev-parse HEAD)" "the gate is asked about the commit just fetched"
-    grep -q "update: main ($(git -C "$R" rev-parse --short HEAD)) is not pulled: Main is red: CI failed on abc" "$T/log" && ok || fail "the reason is in the update log"
-    echo 0 > "$T/gate.exit"; bash "$U"; [ "$(git -C "$T/clone" rev-parse HEAD)" = "$(git -C "$R" rev-parse HEAD)" ] && [ -e "$T/ran" ] && ok || fail "green: pulled and installed"
-    rm -f "$T/gate.args"; bash "$U"; [ ! -e "$T/gate.args" ] && ok || fail "main did not move: the gate is not asked"
-    echo broken > "$R/app"; git -C "$R" add -A; git -C "$R" -c user.email=t@t -c user.name=t commit -q -m broken-gate
-    echo 1 > "$T/gate.exit"; bash "$U"; [ "$(git -C "$T/clone" rev-parse HEAD)" = "$(git -C "$R" rev-parse HEAD)" ] && ok || fail "a gate that breaks never locks the host out: pulled"
-    echo off > "$R/app"; git -C "$R" add -A; git -C "$R" -c user.email=t@t -c user.name=t commit -q -m gate-off
-    echo 4 > "$T/gate.exit"; AXF_UPDATE_MAIN_GATE=off bash "$U"; [ "$(git -C "$T/clone" rev-parse HEAD)" = "$(git -C "$R" rev-parse HEAD)" ] && ok || fail "AXF_UPDATE_MAIN_GATE=off: pulled"
-    rm -f "$G"; echo 0 > "$T/gate.exit"
-  fi
   # deploy-log@1: a failed update appends a failed record when AXF_UPDATE_DEPLOY is set
   echo 4 > "$R/app"; git -C "$R" add -A; git -C "$R" -c user.email=t@t -c user.name=t commit -q -m four
   AXF_UPDATE_DEPLOY="$T/deploys.jsonl console" axf_update_script "$U" "$T/clone" main "$T/log" "false" "$T/st.json"
@@ -176,33 +156,20 @@ axf_deploy_log "$T/d/log.jsonl" 'Bad Target' abc1234 2>/dev/null; axf_deploy_log
 eq "$(wc -l < "$T/d/log.jsonl" | tr -d ' ')" 2 "deploy log refuses a bad target or sha"
 node -e 'const D=require("fs").readFileSync(process.argv[1],"utf8");import("'"$HERE"'/../core/deploy-log.mjs").then(m=>{const r=m.parseLog(D);process.exit(r.records.length===2&&r.skipped===0&&r.records.every(x=>m.validateDeploy(x).ok)?0:1)})' "$T/d/log.jsonl" && ok || fail "deploy log lines parse as deploy-log@1"
 
-# ---- systemd units + the lander installer (dry run: no root, no systemctl, no network)
+# ---- systemd units + the always-on tmux keepalive installer (dry run: no root, no systemctl, no network)
 ROOT="$(cd "$HERE/../.." && pwd)"
 SD="$T/systemd"
-printf '{"$axf":"builds@1","rev":1,"builds":[]}' > "$T/store.json"
-eq "$(AXF_SYSTEMD_DIR="$SD" axf_systemd_unit "$ROOT/deploy/systemd/axf-lander.timer" /opt/axf)" "$SD/axf-lander.timer" "unit installed path"
-OUT="$(AXF_SYSTEMD_DIR="$SD" AXF_LANDER_DIR="$T/lander" AXF_BUILDS_STORE="$T/store.json" AXF_BUILDS_LIVE=0 AXF_LANDER_ONLY=none-such axf_lander_install "$ROOT" --dry-run)"
-grep -q "systemctl enable --now axf-lander.timer" <<<"$OUT" && ok || fail "lander dry run prints the enable"
-grep -q "systemctl disable --now axf-auto-lander.timer" <<<"$OUT" && ok || fail "the retired auto-lander timer is stopped"
-grep -q "^ExecStart=/usr/bin/env node $ROOT/deploy/lander/run.mjs tick$" "$SD/axf-lander.service" && ok || fail "service ExecStart points at the checkout"
-! grep -q "@DIR@" "$SD/axf-lander.service" "$SD/axf-lander.timer" && ok || fail "no @DIR@ left in the units"
-grep -q "^Restart=on-failure" "$SD/axf-lander.service" && grep -q "^OnUnitActiveSec=60s" "$SD/axf-lander.timer" && ok || fail "restart on failure, every minute"
-command -v systemd-analyze >/dev/null && { systemd-analyze verify "$SD/axf-lander.timer" >/dev/null 2>&1 || true; ok; } || ok
-
-# ---- hand patches in the installer (Dec 1 2026): the lander's keep-tmux drop-in and the always-on tmux keepalive
-grep -q "^KillMode=process$" "$SD/axf-lander.service.d/keep-tmux.conf" && ok || fail "the lander drop-in keep-tmux.conf is installed with KillMode=process"
-grep -q "^\[Service\]$" "$SD/axf-lander.service.d/keep-tmux.conf" && ok || fail "the drop-in is a [Service] section"
-grep -q "systemctl enable --now tmux-keepalive.timer" <<<"$OUT" && grep -q "systemctl start tmux-keepalive.service" <<<"$OUT" && ok || fail "the lander install enables and starts the tmux keepalive"
+eq "$(AXF_SYSTEMD_DIR="$SD" axf_systemd_unit "$ROOT/deploy/tmux-keepalive/tmux-keepalive.timer" /opt/axf)" "$SD/tmux-keepalive.timer" "unit installed path"
+OUT="$(AXF_SYSTEMD_DIR="$SD" axf_tmux_keepalive_install "$ROOT" --dry-run)"
+grep -q "systemctl enable --now tmux-keepalive.timer" <<<"$OUT" && grep -q "systemctl start tmux-keepalive.service" <<<"$OUT" && ok || fail "the keepalive install enables and starts the tmux keepalive"
 grep -q "^ExecStart=/usr/bin/env bash $ROOT/deploy/tmux-keepalive/keepalive.sh$" "$SD/tmux-keepalive.service" && grep -q "^KillMode=process$" "$SD/tmux-keepalive.service" && ok || fail "tmux-keepalive.service runs keepalive.sh from the checkout and leaves its scope alive"
 grep -q "^OnUnitActiveSec=5min$" "$SD/tmux-keepalive.timer" && grep -q "^OnBootSec=" "$SD/tmux-keepalive.timer" && ok || fail "tmux-keepalive.timer: at boot and every 5 minutes"
-! grep -q "@DIR@" "$SD/tmux-keepalive.service" "$SD/axf-lander.service.d/keep-tmux.conf" && ok || fail "no @DIR@ left in the keepalive unit or the drop-in"
+! grep -q "@DIR@" "$SD/tmux-keepalive.service" "$SD/tmux-keepalive.timer" && ok || fail "no @DIR@ left in the keepalive units"
 # idempotent: a second install writes the same bytes and prints the same calls
-SUM1="$(cat "$SD/axf-lander.service" "$SD/axf-lander.service.d/keep-tmux.conf" "$SD/tmux-keepalive.service" "$SD/tmux-keepalive.timer" | cksum)"
-OUT2="$(AXF_SYSTEMD_DIR="$SD" AXF_LANDER_DIR="$T/lander" AXF_BUILDS_STORE="$T/store.json" AXF_BUILDS_LIVE=0 AXF_LANDER_ONLY=none-such axf_lander_install "$ROOT" --dry-run)"
-eq "$(cat "$SD/axf-lander.service" "$SD/axf-lander.service.d/keep-tmux.conf" "$SD/tmux-keepalive.service" "$SD/tmux-keepalive.timer" | cksum)" "$SUM1" "a second install writes the same files"
+SUM1="$(cat "$SD/tmux-keepalive.service" "$SD/tmux-keepalive.timer" | cksum)"
+OUT2="$(AXF_SYSTEMD_DIR="$SD" axf_tmux_keepalive_install "$ROOT" --dry-run)"
+eq "$(cat "$SD/tmux-keepalive.service" "$SD/tmux-keepalive.timer" | cksum)" "$SUM1" "a second install writes the same files"
 eq "$OUT2" "$OUT" "a second install prints the same calls"
-eq "$(find "$SD/axf-lander.service.d" -type f | wc -l | tr -d ' ')" 1 "one drop-in file, not a copy per install"
-eq "$(AXF_SYSTEMD_DIR="$SD" axf_systemd_dropin "$ROOT/deploy/systemd/axf-lander.service.d/keep-tmux.conf" axf-lander.service /opt/axf)" "$SD/axf-lander.service.d/keep-tmux.conf" "drop-in installed path"
 # keepalive.sh against fakes: an active scope with its session is left alone; a missing one is started in the scope, once
 KB="$T/kbin"; mkdir -p "$KB"; : > "$T/k.calls"; echo down > "$T/k.scope"; echo down > "$T/k.session"
 printf '%s\n' '#!/bin/sh' "echo \"systemctl \$*\" >> $T/k.calls" 'case "$1" in is-active) [ "$(cat '"$T"'/k.scope)" = up ];; esac' > "$KB/systemctl"

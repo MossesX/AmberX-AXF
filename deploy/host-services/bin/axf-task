@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # axf-task — the fixed root tasks host services may ask for through sudo (one line each in /etc/sudoers.d/axf-host).
 # A task name is the only argument; there is nothing else to pass, so a whitelist line can never be widened. Each task
-# runs the same repo code root already runs on this host (the lander, the installers) against the checkout this
+# runs the same repo code root already runs on this host (the installers) against the checkout this
 # script lives in. Root-owned like the rest of /opt/axf; the axf-host account cannot change it.
 #   sudo -n /opt/axf/deploy/host-services/bin/axf-task <task>
 set -euo pipefail
@@ -12,24 +12,11 @@ export PATH=/usr/local/bin:/usr/bin:/bin AXF_CONSOLE_ROOT="$DIR" AXF_HOST_SIDE=1
 P="$(sed -n 's/^AXHUB_PROJECTS_DIR=//p' /etc/axf-host/env 2>/dev/null | head -1 || true)"
 [ -n "$P" ] && export AXHUB_PROJECTS_DIR="$P"
 DATA="${AXHUB_PROJECTS_DIR:+$AXHUB_PROJECTS_DIR/amberx-axf/_data}"; DATA="${DATA:-$DIR/_data}"
-JOBS="apps/console-web/plugins/agent-swarm/jobs.mjs"
-# The post-pull hook (deploy/host-services/code-refresh.mjs): daemons whose own code changed since they started are
-# restarted, one at a time, in a unit of its own (the caller may be one of them). Never fails the task.
-code_refresh() { node deploy/host-services/code-refresh.mjs run --detach --from "$1" >/dev/null 2>&1 || true; }
 case "${1:-}" in
-  builds-live-flush) exec node framework/cli/builds-live.mjs flush --quiet ;;
-  builds-live-pull) rc=0; node framework/cli/builds-live.mjs pull || rc=$?; code_refresh builds-live-pull; exit "$rc" ;;
-  builds-live-sync) rc=0; node framework/cli/builds-live.mjs sync || rc=$?; code_refresh builds-live-sync; exit "$rc" ;;
-  shipped-sync) export AXF_SHIPPED_FEATURES_DIR="$DIR/.axf-console/plugins/shipped-features"; exec node apps/console-web/plugins/shipped-features/ledger/ledger.mjs sync ;;
-  shipped-landed) exec node framework/cli/shipped.mjs landed ;;
   hub-sync) export HOME=/root; CS="$(command -v claude-sync || echo /root/.local/bin/claude-sync)"; exec "$CS" sync ;;
   hub-status) export HOME=/root; CS="$(command -v claude-sync || echo /root/.local/bin/claude-sync)"; exec "$CS" status ;;
   persist-push) exec node framework/cli/persist.mjs push ;;
   persist-pull) exec node framework/cli/persist.mjs pull ;;
-  jobs-due) exec node "$JOBS" due --run --json ;;
-  jobs-sweep) exec node "$JOBS" sweep --json ;;
-  jobs-list) exec node "$JOBS" list --json ;;
-  jobs-drain) exec node deploy/host-services/workers/agent-swarm.mjs --drain "$DATA/host-services/agent-swarm/requests" ;;
   doctor-report) export DIR NAME=axf-console; exec bash deploy/console-doctor.sh --report ;;
   console-install) exec bash deploy/install-console.sh ;;
   claude-pick-install) export HOME=/root; exec bash deploy/claude-pick.sh --install ;;

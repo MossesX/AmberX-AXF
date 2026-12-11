@@ -43,27 +43,27 @@ try {
     assert.deepEqual(got, ['deploy/host-services/axf-hostd.mjs', 'framework/core/a.mjs', 'framework/core/b.mjs', 'framework/core/lazy.mjs', 'framework/core/re.mjs', 'framework/core/side.mjs', 'framework/schemas/map.json']);
   });
 
-  await t('the real daemons: builds-live owns framework/cli/builds-live.mjs, hub-sync does not; every daemon owns axf-hostd.mjs', () => {
+  await t('the real daemons: each owns its own worker, not another one\'s; every daemon owns axf-hostd.mjs', () => {
     const read = (f) => { try { return readFileSync(join(REPO, f), 'utf8'); } catch { return null; } };
     const of = (id) => C.codeFiles(C.ownCode({ id, runner: `deploy/host-services/workers/${id}.mjs` }).entries, read);
-    assert.ok(of('builds-live').has('framework/cli/builds-live.mjs') && of('builds-live').has('deploy/host-services/axf-hostd.mjs'));
-    assert.ok(!of('hub-sync').has('framework/cli/builds-live.mjs') && of('hub-sync').has('framework/core/host-services.mjs'));
-    assert.ok(![...of('builds-live')].some((f) => f.startsWith('apps/console-web/web/') || f.startsWith('_claude/')));
+    assert.ok(of('systems-check').has('deploy/host-services/workers/systems-check.mjs') && of('systems-check').has('deploy/host-services/axf-hostd.mjs'));
+    assert.ok(!of('hub-sync').has('deploy/host-services/workers/systems-check.mjs') && of('hub-sync').has('framework/core/host-services.mjs'));
+    assert.ok(![...of('systems-check')].some((f) => f.startsWith('apps/console-web/web/') || f.startsWith('_claude/')));
     const api = C.ownCode({ id: 'host-api', runner: 'deploy/host-services/axf-hostd.mjs' });
     assert.deepEqual(api.entries, ['deploy/host-services/axf-hostd.mjs']);
-    assert.ok(api.isManifest('deploy/host-services/services/builds-live.json') && api.isManifest('deploy/lander/host-service.json'));
-    const bl = C.ownCode({ id: 'builds-live', runner: 'deploy/host-services/workers/builds-live.mjs' });
-    assert.ok(bl.isManifest('deploy/host-services/services/builds-live.json') && !bl.isManifest('deploy/host-services/services/hub-sync.json'));
+    assert.ok(api.isManifest('deploy/host-services/services/systems-check.json') && api.isManifest('deploy/x/host-service.json'));
+    const sc = C.ownCode({ id: 'systems-check', runner: 'deploy/host-services/workers/systems-check.mjs' });
+    assert.ok(sc.isManifest('deploy/host-services/services/systems-check.json') && !sc.isManifest('deploy/host-services/services/hub-sync.json'));
   });
 
   await t('verdict: stale only when its own files changed; behind main on other files is current', () => {
-    const files = new Set(['deploy/host-services/axf-hostd.mjs', 'framework/cli/builds-live.mjs']);
+    const files = new Set(['deploy/host-services/axf-hostd.mjs', 'own/worker.mjs']);
     const run = { commit: A, startedAt: '2026-11-28T16:29:00.000Z' };
     assert.equal(C.verdict({ run: { ...run, commit: HEAD }, head: HEAD, changed: [], files }).stale, false);
-    const behind = C.verdict({ run, head: HEAD, changed: ['_claude/builds/store.json', 'apps/console-web/web/app.tsx'], behind: 41, files });
+    const behind = C.verdict({ run, head: HEAD, changed: ['_claude/THREADS.md', 'apps/console-web/web/app.tsx'], behind: 41, files });
     assert.deepEqual([behind.stale, behind.behind, behind.changedCount, behind.why], [false, 41, 0, '41 commit(s) behind HEAD, none touching its code']);
-    const stale = C.verdict({ run, head: HEAD, changed: ['_claude/x.json', 'framework/cli/builds-live.mjs', 'deploy/host-services/services/builds-live.json'], behind: 3, files, isManifest: (f) => f.endsWith('services/builds-live.json') });
-    assert.deepEqual([stale.stale, stale.changed, stale.commit, stale.startedAt], [true, ['deploy/host-services/services/builds-live.json', 'framework/cli/builds-live.mjs'], A, run.startedAt]);
+    const stale = C.verdict({ run, head: HEAD, changed: ['_claude/x.json', 'own/worker.mjs', 'deploy/host-services/services/sample.json'], behind: 3, files, isManifest: (f) => f.endsWith('services/sample.json') });
+    assert.deepEqual([stale.stale, stale.changed, stale.commit, stale.startedAt], [true, ['deploy/host-services/services/sample.json', 'own/worker.mjs'], A, run.startedAt]);
     assert.equal(C.verdict({ run: { commit: '' }, head: HEAD, changed: [], files }).stale, true, 'a daemon that reports no commit predates the hook: restarted once');
     assert.equal(C.verdict({ run, head: HEAD, changed: null, files }).stale, true, 'a start commit git does not know cannot be called current');
     assert.equal(C.verdict({ run, head: '', changed: [], files }).stale, false, 'no HEAD: nothing to compare, nothing restarted');
@@ -72,24 +72,24 @@ try {
   });
 
   await t('restart order: workers by id, the host API last', () => {
-    assert.deepEqual(C.restartOrder(['systems-check', 'host-api', 'builds-live', 'agent-swarm']), ['agent-swarm', 'builds-live', 'systems-check', 'host-api']);
+    assert.deepEqual(C.restartOrder(['systems-check', 'host-api', 'maintenance', 'hub-sync']), ['hub-sync', 'maintenance', 'systems-check', 'host-api']);
   });
 
   await t('systems check item: green on current code, says a restart is under way, amber when it is still stale a pass later', () => {
-    const row = (id, stale) => ({ id, active: true, commit: stale ? A : HEAD, startedAt: '2026-11-28T16:29:00.000Z', stale, why: stale ? '2 of its own file(s) changed since aaaaaaaaa' : 'on HEAD', changed: stale ? ['framework/cli/builds-live.mjs', 'framework/cli/builds-store.mjs'] : [], changedCount: stale ? 2 : 0 });
-    const ok = codeItem({ head: HEAD, services: [row('builds-live', false), row('hub-sync', false), { id: 'maintenance', active: false }] });
-    assert.deepEqual([ok.status, ok.stale], ['ok', []]); assert.match(ok.message, /2 host service\(s\) run current code \(HEAD fffffffff\): builds-live fffffffff, hub-sync fffffffff/);
-    const first = codeItem({ head: HEAD, services: [row('builds-live', true), row('hub-sync', false)] }, []);
-    assert.deepEqual([first.status, first.stale, first.fix], ['ok', ['builds-live'], null]); assert.match(first.message, /being restarted now/);
-    const stuck = codeItem({ head: HEAD, services: [row('builds-live', true), row('hub-sync', false)] }, ['builds-live']);
+    const row = (id, stale) => ({ id, active: true, commit: stale ? A : HEAD, startedAt: '2026-11-28T16:29:00.000Z', stale, why: stale ? '2 of its own file(s) changed since aaaaaaaaa' : 'on HEAD', changed: stale ? ['own/worker.mjs', 'own/store.mjs'] : [], changedCount: stale ? 2 : 0 });
+    const ok = codeItem({ head: HEAD, services: [row('svc-a', false), row('hub-sync', false), { id: 'maintenance', active: false }] });
+    assert.deepEqual([ok.status, ok.stale], ['ok', []]); assert.match(ok.message, /2 host service\(s\) run current code \(HEAD fffffffff\): svc-a fffffffff, hub-sync fffffffff/);
+    const first = codeItem({ head: HEAD, services: [row('svc-a', true), row('hub-sync', false)] }, []);
+    assert.deepEqual([first.status, first.stale, first.fix], ['ok', ['svc-a'], null]); assert.match(first.message, /being restarted now/);
+    const stuck = codeItem({ head: HEAD, services: [row('svc-a', true), row('hub-sync', false)] }, ['svc-a']);
     assert.equal(stuck.status, 'warn'); assert.deepEqual(stuck.fix, { service: 'systems-check', action: 'fix', args: { check: 'host-code' } });
-    assert.match(stuck.message, /builds-live runs aaaaaaaaa loaded 2026-11-28T16:29:00.000Z: 2 of its own file\(s\) changed since aaaaaaaaa \(framework\/cli\/builds-live.mjs, framework\/cli\/builds-store.mjs\)/);
+    assert.match(stuck.message, /svc-a runs aaaaaaaaa loaded 2026-11-28T16:29:00.000Z: 2 of its own file\(s\) changed since aaaaaaaaa \(own\/worker.mjs, own\/store.mjs\)/);
     assert.equal(codeItem(null).status, 'warn');
   });
 
   // ---------------------------------------------------------------- 2. the pass, against a fake host
   /** A fake host: services { id: { commit, files?: [own file], busyFor?: polls, dead?: true, active?: false } }. */
-  function fake(services, { head = HEAD, changed = { [A]: ['own/a.mjs', 'deploy/host-services/axf-hostd.mjs'], [B]: ['_claude/builds/store.json'] } } = {}) {
+  function fake(services, { head = HEAD, changed = { [A]: ['own/a.mjs', 'deploy/host-services/axf-hostd.mjs'], [B]: ['_claude/THREADS.md'] } } = {}) {
     const log = []; let down = 0; let maxDown = 0;
     const st = Object.fromEntries(Object.entries(services).map(([id, s]) => [id, { pid: 100, active: true, busyFor: 0, ...s }]));
     const io = {
@@ -117,53 +117,53 @@ try {
   }
 
   await t('only the daemons whose own code changed restart, one at a time, the host API last', async () => {
-    const f = fake({ 'host-api': { commit: A }, 'builds-live': { commit: A }, 'hub-sync': { commit: B }, 'agent-swarm': { commit: HEAD }, maintenance: { commit: A, active: false }, 'shipped-features': { commit: A } });
+    const f = fake({ 'host-api': { commit: A }, 'svc-a': { commit: A }, 'hub-sync': { commit: B }, 'svc-0': { commit: HEAD }, maintenance: { commit: A, active: false }, 'svc-b': { commit: A } });
     const out = await C.refresh(f.io, { from: 'test' });
-    assert.deepEqual(f.log, ['builds-live', 'shipped-features', 'host-api']);
+    assert.deepEqual(f.log, ['svc-a', 'svc-b', 'host-api']);
     assert.equal(f.maxDown(), 1, 'never two daemons down at once');
-    assert.deepEqual([out.restarted, out.skipped, out.failed], [['builds-live', 'shipped-features', 'host-api'], [], []]);
+    assert.deepEqual([out.restarted, out.skipped, out.failed], [['svc-a', 'svc-b', 'host-api'], [], []]);
     const by = Object.fromEntries(out.services.map((s) => [s.id, s]));
-    assert.deepEqual([by['builds-live'].action, by['builds-live'].commit, by['builds-live'].was, by['builds-live'].stale], ['restarted', HEAD, A, false]);
+    assert.deepEqual([by['svc-a'].action, by['svc-a'].commit, by['svc-a'].was, by['svc-a'].stale], ['restarted', HEAD, A, false]);
     assert.deepEqual([by['hub-sync'].action, by['hub-sync'].stale, by['hub-sync'].behind], [undefined, false, 7], 'behind main on files that are not its own: left running');
     assert.deepEqual([by.maintenance.active, by.maintenance.stale], [false, false], 'a stopped unit is not started by a refresh');
     const rec = C.codeRecord(out, { at: 'x' });
-    assert.deepEqual([rec.$axf, rec.head, rec.services['builds-live'].commit, rec.last.at], ['host-code@1', HEAD, HEAD, 'x']);
+    assert.deepEqual([rec.$axf, rec.head, rec.services['svc-a'].commit, rec.last.at], ['host-code@1', HEAD, HEAD, 'x']);
   });
 
   await t('a daemon mid-job is waited for; one that stays busy is skipped and taken by the next call', async () => {
-    const f = fake({ 'builds-live': { commit: A, busyFor: 3 }, 'shipped-features': { commit: A, busyFor: 1000 }, 'host-api': { commit: HEAD } });
+    const f = fake({ 'svc-a': { commit: A, busyFor: 3 }, 'svc-b': { commit: A, busyFor: 1000 }, 'host-api': { commit: HEAD } });
     const out = await C.refresh(f.io, { waitBusySec: 10 });
-    assert.deepEqual([f.log, out.restarted, out.skipped], [['builds-live'], ['builds-live'], ['shipped-features']]);
-    assert.match(out.services.find((s) => s.id === 'shipped-features').note, /^mid-job \(tick since 2026-11-29T20:59:00.000Z\): left running/);
-    f.st['shipped-features'].busyFor = 0;
+    assert.deepEqual([f.log, out.restarted, out.skipped], [['svc-a'], ['svc-a'], ['svc-b']]);
+    assert.match(out.services.find((s) => s.id === 'svc-b').note, /^mid-job \(tick since 2026-11-29T20:59:00.000Z\): left running/);
+    f.st['svc-b'].busyFor = 0;
     const next = await C.refresh(f.io, { waitBusySec: 10 });
-    assert.deepEqual([f.log, next.restarted], [['builds-live', 'shipped-features'], ['shipped-features']]);
+    assert.deepEqual([f.log, next.restarted], [['svc-a', 'svc-b'], ['svc-b']]);
   });
 
   await t('a daemon that does not come back ends the pass: nothing else is taken down', async () => {
-    const f = fake({ 'agent-swarm': { commit: A, dead: true }, 'builds-live': { commit: A }, 'host-api': { commit: A } });
+    const f = fake({ 'svc-0': { commit: A, dead: true }, 'svc-a': { commit: A }, 'host-api': { commit: A } });
     const out = await C.refresh(f.io, { backSec: 5 });
-    assert.deepEqual([f.log, out.restarted, out.failed], [['agent-swarm'], [], ['agent-swarm']]);
-    assert.match(out.services.find((s) => s.id === 'agent-swarm').note, /did not answer with a new commit within 5 s/);
-    const g = fake({ 'agent-swarm': { commit: A, refuse: true }, 'builds-live': { commit: A } });
+    assert.deepEqual([f.log, out.restarted, out.failed], [['svc-0'], [], ['svc-0']]);
+    assert.match(out.services.find((s) => s.id === 'svc-0').note, /did not answer with a new commit within 5 s/);
+    const g = fake({ 'svc-0': { commit: A, refuse: true }, 'svc-a': { commit: A } });
     const refused = await C.refresh(g.io, { backSec: 5 });
-    assert.deepEqual([g.log, refused.failed], [['agent-swarm'], ['agent-swarm']]); assert.match(refused.services[0].note, /systemctl restart axf-agent-swarm.service: Job failed/);
+    assert.deepEqual([g.log, refused.failed], [['svc-0'], ['svc-0']]); assert.match(refused.services[0].note, /systemctl restart axf-svc-0.service: Job failed/);
   });
 
   await t('a dry run names what it would restart and restarts nothing; a daemon with no commit is restarted once', async () => {
-    const f = fake({ 'builds-live': { commit: '' }, 'hub-sync': { commit: B } });
+    const f = fake({ 'svc-a': { commit: '' }, 'hub-sync': { commit: B } });
     const dry = await C.refresh(f.io, { dryRun: true });
     assert.deepEqual([f.log, dry.services.map((s) => s.action)], [[], ['would-restart', undefined]]);
     const out = await C.refresh(f.io);
-    assert.deepEqual(out.restarted, ['builds-live']);
+    assert.deepEqual(out.restarted, ['svc-a']);
     assert.deepEqual((await C.refresh(f.io)).restarted, [], 'the second pass has nothing to do');
   });
 
   // ---------------------------------------------------------------- 3 + 4. a real checkout, real daemons
   const root = join(T, 'root'); const data = join(T, 'data'); const run = join(T, 'run'); const units = join(T, 'units'); const bin = join(T, 'bin');
-  for (const d of ['deploy/host-services/services', 'deploy/host-services/workers', 'framework/core', 'framework/schemas', '_claude/builds']) mkdirSync(join(root, d), { recursive: true });
+  for (const d of ['deploy/host-services/services', 'deploy/host-services/workers', 'framework/core', 'framework/schemas', '_claude']) mkdirSync(join(root, d), { recursive: true });
   for (const d of [units, bin]) mkdirSync(d, { recursive: true });
-  for (const f of ['framework/core/host-services.mjs', 'framework/core/data-files.mjs', 'framework/core/data-store.mjs', 'framework/core/clip.mjs', 'framework/core/tracking-paths.mjs', 'framework/schemas/data-store-paths.json',
+  for (const f of ['framework/core/host-services.mjs', 'framework/core/data-files.mjs', 'framework/core/data-store.mjs', 'framework/core/clip.mjs', 'framework/schemas/data-store-paths.json',
     'deploy/host-services/axf-hostd.mjs', 'deploy/host-services/code-refresh.mjs', 'deploy/host-services/services/host-api.json']) cpSync(join(REPO, f), join(root, f));
   const manifest = (id) => ({ $axf: 'host-service@1', id, title: id, kind: 'daemon', unit: `axf-${id}.service`, plugin: 'console', runner: `deploy/host-services/workers/${id}.mjs`, health: { intervalSec: 5 }, settings: { intervalSec: { type: 'integer', default: 5, min: 5, max: 600 } } });
   for (const id of ['alpha', 'beta']) {
@@ -171,7 +171,7 @@ try {
     writeFileSync(join(root, `deploy/host-services/workers/${id}.mjs`), `import { VALUE } from './${id}-lib.mjs';\nexport const intervalSec = 5;\nexport async function tick() { return { result: 'ok', message: '${id} ' + VALUE }; }\n`);
     writeFileSync(join(root, `deploy/host-services/workers/${id}-lib.mjs`), 'export const VALUE = 1;\n');
   }
-  writeFileSync(join(root, '_claude/builds/store.json'), '{"n":0}\n');
+  writeFileSync(join(root, '_claude/THREADS.md'), '{"n":0}\n');
   const git = (...a) => execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   const commit = (msg) => { git('add', '-A'); git('commit', '-q', '-m', msg); return git('rev-parse', 'HEAD'); };
   execFileSync('git', ['init', '-q', '-b', 'main', root]);
@@ -235,8 +235,8 @@ process.exit(1);
     assert.equal((await call('/v1/running')).commit, head);
   });
 
-  await t('a status-only commit (builds store) restarts nothing, however far HEAD moves', async () => {
-    for (let i = 1; i <= 3; i += 1) { writeFileSync(join(root, '_claude/builds/store.json'), `{"n":${i}}\n`); head = commit(`Builds live: ${i} [skip ci]`); }
+  await t('a status-only commit (_claude/ only) restarts nothing, however far HEAD moves', async () => {
+    for (let i = 1; i <= 3; i += 1) { writeFileSync(join(root, '_claude/THREADS.md'), `{"n":${i}}\n`); head = commit(`Status: ${i} [skip ci]`); }
     const out = json('run', '--from', 'test');
     assert.deepEqual([out.restarted, out.skipped, out.failed, restarts().length - started], [[], [], [], 0]);
     assert.deepEqual(out.services.map((s) => [s.id, s.stale, s.behind]), [['alpha', false, 3], ['beta', false, 3], ['host-api', false, 3]]);
@@ -303,10 +303,10 @@ process.exit(1);
   // ---------------------------------------------------------------- 5. the callers
   await t('pull runs the host update script under its lock, then refreshes', () => {
     const script = join(T, 'update.sh'); writeFileSync(script, `#!/bin/sh\necho ran >> ${join(T, 'update.log')}\n`); chmodSync(script, 0o755);
-    const r = spawnSync(process.execPath, [join(root, 'deploy/host-services/code-refresh.mjs'), 'pull', '--from', 'lander', '--json'], { env: { ...env, AXF_UPDATE_SCRIPT: script, AXF_UPDATE_LOCK: join(T, 'update.lock') }, encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [join(root, 'deploy/host-services/code-refresh.mjs'), 'pull', '--from', 'test', '--json'], { env: { ...env, AXF_UPDATE_SCRIPT: script, AXF_UPDATE_LOCK: join(T, 'update.lock') }, encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
     assert.deepEqual([readFileSync(join(T, 'update.log'), 'utf8'), JSON.parse(r.stdout.trim().split('\n').pop()).restarted], ['ran\n', []]);
-    assert.match(r.stderr, /pull \(lander\): .*update\.sh ran/);
+    assert.match(r.stderr, /pull \(test\): .*update\.sh ran/);
   });
 
   await t('the update script runs the hook after every pull, before the "unchanged" exit', () => {
@@ -324,10 +324,8 @@ process.exit(1);
     assert.match(readFileSync(join(REPO, 'deploy/install-data.sh'), 'utf8'), /code-refresh\.mjs" run --detach --from install-data \|\| true/);
   });
 
-  await t('the root tasks: the builds-live pull and sync call the hook and keep their exit code; code-status and code-refresh exist', () => {
+  await t('the root tasks: code-status and code-refresh exist', () => {
     const task = readFileSync(join(REPO, 'deploy/host-services/bin/axf-task'), 'utf8');
-    assert.match(task, /builds-live-pull\) rc=0; node framework\/cli\/builds-live\.mjs pull \|\| rc=\$\?; code_refresh builds-live-pull; exit "\$rc" ;;/);
-    assert.match(task, /builds-live-sync\) rc=0; node framework\/cli\/builds-live\.mjs sync \|\| rc=\$\?; code_refresh builds-live-sync; exit "\$rc" ;;/);
     assert.match(task, /code-status\) exec node deploy\/host-services\/code-refresh\.mjs status --json --write ;;/);
     assert.match(task, /code-refresh\) exec node deploy\/host-services\/code-refresh\.mjs run --detach --from systems-check --json ;;/);
     assert.equal(spawnSync('bash', ['-n', join(REPO, 'deploy/host-services/bin/axf-task')]).status, 0);
@@ -336,15 +334,6 @@ process.exit(1);
     assert.ok(sc.actions.find((a) => a.id === 'fix').args.check.values.includes('host-code'));
     const sudoers = readFileSync(join(REPO, 'deploy/host-services/sudoers.d/axf-host'), 'utf8');
     assert.match(sudoers, /axf-task code-status\n/); assert.match(sudoers, /axf-task code-refresh\n/);
-  });
-
-  await t('the lander calls the hook after a merge', async () => {
-    const { defaultCodeRefresh } = await import('../lander/run.mjs');
-    assert.deepEqual(defaultCodeRefresh({ repo: join(T, 'nowhere') })(), { ok: true, skipped: true }, 'no hook in the checkout: skipped');
-    const lander = readFileSync(join(REPO, 'deploy/lander/run.mjs'), 'utf8');
-    // after the landed message and before the landing returns (a fix build's own hand-off may sit in between)
-    assert.match(lander, /say\('done', `\$\{b\.id\} landed: [^\n]+\n(?:(?![^\n]*\breturn\b)[^\n]*\n)*?\s+try \{ codeRefresh\('lander'\); \}/);
-    // the Autofixer's own call is held by its plugin's test (fix-cycle.test.mjs): this folder names no plugin
   });
 
   console.log(`✓ code-refresh: ${n} checks`);

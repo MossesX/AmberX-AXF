@@ -122,7 +122,7 @@ if [ -n "$VOL" ]; then
       fi
       node /axf/framework/cli/persist.mjs push | sed "s/^/  /"
       # files come and go while this runs (lock files, *.tmp of live writers): one that vanishes between the scan and
-      # the chmod must not fail the update (Nov 19 2026: a removed agent-slots/state.lock stopped the console)
+      # the chmod must not fail the update (Nov 19 2026: a removed lock file stopped the console)
       chown -R "$HUB_UID:$HUB_UID" /projects/amberx-axf /projects/_shared 2>/dev/null || echo "some files changed while setting owners (skipped)"
       chown "$HUB_UID:$HUB_UID" /projects
       find /projects/amberx-axf /projects/_shared -type d -exec chmod 2775 {} + 2>/dev/null || echo "some folders changed while setting modes (skipped)"
@@ -169,9 +169,9 @@ done
 
 # ---- 4. container ----
 axf_stop_container "$NAME"  # clean shutdown first (alerts: no false "unclean restart")
-# the console reads what the host's headless runs and the watchdog leave (read-only) and hands watchdog passes to the host's cron
+# the console reads what the host's headless runs leave (read-only)
 HL_DIR="${AXF_HEADLESS_DIR:-/var/tmp/axf-headless}"; mkdir -p "$HL_DIR"
-COMMON=(-d --name "$NAME" --restart unless-stopped -v "$DIR":/axf -v "$HL_DIR":/var/tmp/axf-headless:ro -e AXF_WATCHDOG_HOST=request "${DATA_ARGS[@]}" -e AXF_ROOT=/axf -e AXF_STATE=/axf/.axf-console/state.json -e AXF_TOKEN="$AXF_TOKEN" -e GITHUB_TOKEN="$GITHUB_TOKEN" -e PORT="$PORT" -e AXF_GITHUB_REPO=MossesX/AmberX-AXF "${PLUGIN_ARGS[@]}")
+COMMON=(-d --name "$NAME" --restart unless-stopped -v "$DIR":/axf -v "$HL_DIR":/var/tmp/axf-headless:ro "${DATA_ARGS[@]}" -e AXF_ROOT=/axf -e AXF_STATE=/axf/.axf-console/state.json -e AXF_TOKEN="$AXF_TOKEN" -e GITHUB_TOKEN="$GITHUB_TOKEN" -e PORT="$PORT" -e AXF_GITHUB_REPO=MossesX/AmberX-AXF "${PLUGIN_ARGS[@]}")
 # axf-data (deploy/install-data.sh): its URL + the console's service token, and the internal network after the start
 AXF_DATA_ENV="${AXF_DATA_CONF:-/root/hub/data/axf-data/conf}/env/console.env"
 [ -s "$AXF_DATA_ENV" ] && COMMON+=(--env-file "$AXF_DATA_ENV")
@@ -261,21 +261,13 @@ docker network inspect axf-data >/dev/null 2>&1 && { docker network connect axf-
 
 # ---- 5. auto-update ----
 # Pull main every 5 minutes; re-run this installer when it changed, and also while the sign-in wall waits for the hub.
-# Main is checked before the VPS pulls it (Brett, Dec 6 2026: "We need a rule on the VPS to check main before it pulls
-# anything in. Why would it even pull in a red main?"). When main moved, the update script asks the one gate
-# (main-hold@1: framework/cli/main-hold.mjs `blocks pulling --sha <the commit just fetched>`, exit 4 = held) before its
-# reset: a main whose head is not green (red, CI still running, not known) is not pulled, the reason goes to the update
-# log, and the next run asks again. Any other answer (no main-hold in the checkout, a check that breaks) pulls as
-# before: a broken gate must never lock the host out of the commit that fixes it. AXF_UPDATE_MAIN_GATE=off skips it.
-# The lines come from framework/deploy/axf-deploy.sh (axf_update_main_gate).
 # Progress goes to update-status.json for the console's Activity banner. The script is root-only (0700) and carries no
 # token: it reads GITHUB_TOKEN from $TOKEN_ENV (0600) when it runs and hands it to the installer through the
 # environment. Nothing prints it.
 AXF_UPDATE_PRELUDE="$(axf_update_env_prelude "$TOKEN_ENV" GITHUB_TOKEN)" \
 AXF_UPDATE_DEPLOY="${AXF_DEPLOY_LOG:-$DIR/.axf-console/deploys/log.jsonl} console" \
 # After every pull, changed or not: host daemons whose own code the pull changed are restarted, one at a time
-# (deploy/host-services/code-refresh.mjs). A builds status commit or a web change restarts nothing.
-AXF_UPDATE_BEFORE_PULL="$(axf_update_main_gate "$DIR" "$BRANCH" /var/log/axf-console-update.log)" \
+# (deploy/host-services/code-refresh.mjs).
 AXF_UPDATE_AFTER_PULL="[ -f \"$DIR/deploy/host-services/code-refresh.mjs\" ] && node \"$DIR/deploy/host-services/code-refresh.mjs\" run --detach --from update-cron >/dev/null 2>&1 || true  # host daemons restart on new code" \
 axf_update_script /usr/local/bin/axf-console-update "$DIR" "$BRANCH" /var/log/axf-console-update.log \
   "DOMAIN=\"$DOMAIN\" NAME=\"$NAME\" DIR=\"$DIR\" PORT=\"$PORT\" bash \"$DIR/deploy/install-console.sh\"" \
@@ -283,59 +275,6 @@ axf_update_script /usr/local/bin/axf-console-update "$DIR" "$BRANCH" /var/log/ax
 # One run at a time (Nov 4 2026): a rebuild can take longer than 5 minutes under load, and stacked runs each rebuilt
 # the image and restarted the console (five at once starved Docker and kept it down for about 12 minutes).
 axf_cron_file axf-console "*/5 * * * * root flock -n /run/axf-console-update.lock /usr/local/bin/axf-console-update"
-# Builds reconciler (orch-live-sync, Nov 3 2026): links open PRs and claude/* branches to their builds, records merges,
-# lists orphans for the systems check; its store writes go live to main as status-only commits (builds-live.mjs).
-axf_cron_file axf-builds-reconcile "*/10 * * * * root cd $DIR && node framework/cli/builds-reconcile.mjs --apply --brief >> /var/log/axf-builds-reconcile.log 2>&1"
-# Build watchdog (build-watchdogs@1): ONE cron for every watch of the Build orchestrator's watchdog.mjs, every minute:
-# build sessions that are stuck or were killed (recovered or requeued), builds standing in landing / fixing / merging too
-# long (pushed to the next action on their ladder), rows left on a list after their PR merged or closed (completed or
-# removed). Each watch runs only when it is on and due. Template deploy/cron/axf-build-watchdog. The older
-# axf-stale-watchdog cron (the row cleaner on its own) is retired: its work is the `rows` watch.
-rm -f /etc/cron.d/axf-stale-watchdog
-# VPS reaper (vps-reaper@1, Nov 18 2026: the VPS cleans up its own ghosts): every 2 minutes finished claude -p processes,
-# dead tmux axf-* sessions, ghost agent slots, ownerless heavy locks, leftover test servers and stale temp folders go.
-# One source for the line: the template deploy/cron/axf-reaper.
-axf_cron_file axf-reaper "$(grep -v '^#' "$DIR/deploy/cron/axf-reaper" | sed "s#__DIR__#$DIR#g")"
-# Pipeline 2.0 (Brett, Nov 19 2026: fully autonomous, zero human intervention). One source for every line:
-# deploy/watchdog/cron.mjs install. It writes the orchestrator tick (layer 1, every minute; replaces the old axf-pipeline
-# dispatcher tick), the layer-2 watchdog (every minute: stuck statuses, dead sessions, usage limits, retried forward),
-# the store audits (:17 and :47, one at a time, nice 19, main checkout only) and layer 3 (systemd timer, every 2 minutes:
-# keeps the tick and layer 2 alive, alerts only when it cannot heal). It also removes the retired crons on every deploy
-# so none comes back: axf-pipeline (old dispatcher), axf-auto-land (old push-banner lander) and axf-watchdog (old
-# recovery watchdog, whose slot filling ran the old pipeline tick).
-# The same install turns the recovery watchdog's pass back on (Dec 6 2026): its cron above fired every minute, but
-# every watch in it was off or removed from Nov 30 to Dec 5 2026, so no pass ran and nothing said so. The cron file is
-# written first (axf-build-watchdog above), so the next minute runs a pass; the watchdog records the pass time itself.
-WD2_JS="$DIR/deploy/watchdog/cron.mjs"
-rm -f /etc/cron.d/axf-pipeline /etc/cron.d/axf-auto-land /etc/cron.d/axf-watchdog
-if [ -f "$WD2_JS" ]; then
-  (cd "$DIR" && node "$WD2_JS" install --dir "$DIR") | sed 's/^/[axf] /' || say "watchdog schedules or the recovery watchdog's pass not in place: node $WD2_JS install --dir $DIR"
-  # the store audits run in the watchdog, not before every dispatch: point their build rules there (idempotent)
-  (cd "$DIR" && node deploy/watchdog/audits.mjs handoff) >/dev/null 2>&1 || say "build rules not handed to the watchdog yet: node $DIR/deploy/watchdog/audits.mjs handoff"
-fi
-# The lander (lander@1, Pipeline 2.0, Brett Nov 18 2026: "absolutely no human intervention, ever"): a systemd service +
-# timer, every minute: the one build at build-complete lands as one PR (or 2, 3+ over the size cap), main pulled in, CI
-# once with the gate's build rules, merged; failures retry forward by themselves. It replaces the auto-lander@1 timer.
-# Status: node deploy/lander/run.mjs status
-# One build ID (build-id@1, Nov 30 2026): a build ID is made in one place, on this host, when a plan is created in Plan
-# Studio. On every deploy: the expected-state watchdog's units (its timer every 20 minutes, restarted so a running one
-# takes the period; it judges by build ID, with no allowed list) and the one-id migration (the store stamped once, a
-# legacy record for every build that exists). Idempotent; never stops the deploy. The console itself was just started
-# above on this code.
-# The overnight check-in (deploy/claude-loop, in the repo since Dec 1 2026): a headless Claude session every 30
-# minutes that checks the pipeline and repairs what it can; it never queues or starts a build. Its memory file and log
-# live outside the checkout (~/hub/data/amberx-axf/claude-loop). A first install takes over the hand-made
-# /root/claude-loop. Idempotent; never stops the deploy.
-[ -f "$DIR/deploy/claude-loop/install.sh" ] && { bash "$DIR/deploy/claude-loop/install.sh" --dir "$DIR" | sed 's/^/[axf] /' || say "overnight check-in not installed: bash $DIR/deploy/claude-loop/install.sh --dir $DIR"; }
-# The gate drill (gate-drill@1, deploy/gate-drill): a nightly timer that proves every pipeline gate still catches what
-# it must, in a sandbox (never the live store); one phone alert only when a gate is missed. The installer also removes
-# the hand-made /root/gate-drill.mjs it replaces. Idempotent; never stops the deploy.
-[ -f "$DIR/deploy/gate-drill/install.sh" ] && { bash "$DIR/deploy/gate-drill/install.sh" --dir "$DIR" | sed 's/^/[axf] /' || say "gate drill not installed: bash $DIR/deploy/gate-drill/install.sh --dir $DIR"; }
-# The pipeline status writer (pipeline-snapshot@1, deploy/pipeline-status): every minute the VPS writes one snapshot of
-# the whole pipeline (stages, slot lanes, the active build, gates, held / stopped / failed) into the hub data folder; the
-# console serves it as GET /api/pipeline/status. Read-only on the pipeline. Idempotent; never stops the deploy.
-[ -f "$DIR/deploy/pipeline-status/install.sh" ] && { bash "$DIR/deploy/pipeline-status/install.sh" --dir "$DIR" | sed 's/^/[axf] /' || say "pipeline status not installed: bash $DIR/deploy/pipeline-status/install.sh --dir $DIR"; }
-[ -f "$DIR/deploy/build-id/install.sh" ] && { bash "$DIR/deploy/build-id/install.sh" --dir "$DIR" | sed 's/^/[axf] /' || say "one build ID not installed: bash $DIR/deploy/build-id/install.sh --dir $DIR"; }
 # Rotated Claude tokens (refresh-token-save, Nov 6 2026): the live login's renewals reach its saved copy within a minute,
 # and pairs AI keys renews reach the host's logins. Builds' own copies save back by themselves (claude-headless.sh).
 axf_cron_file axf-claude-token-save "* * * * * root T=$DIR/deploy/claude-token-save.mjs; [ -f \$T ] && flock -n /run/axf-claude-token-save.lock node \$T sweep >> /var/log/axf-claude-token-save.log 2>&1"
@@ -346,7 +285,7 @@ axf_cron_file axf-console-nightly "* * * * * root N=$DIR/deploy/console-nightly.
 axf_cron_file axf-doctor "*/15 * * * * root DIR=$DIR NAME=$NAME bash $DIR/deploy/console-doctor.sh --report >/dev/null 2>&1"
 DIR="$DIR" NAME="$NAME" bash "$DIR/deploy/console-doctor.sh" --report </dev/null || true
 
-# deploy-log@1: what is live on the console now (Shipped features dates features from it)
+# deploy-log@1: what is live on the console now
 axf_deploy_log "${AXF_DEPLOY_LOG:-$DIR/.axf-console/deploys/log.jsonl}" console "$(git -C "$DIR" rev-parse HEAD 2>/dev/null || true)"
 
 sleep 3

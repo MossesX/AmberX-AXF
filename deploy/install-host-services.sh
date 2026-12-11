@@ -59,9 +59,9 @@ ETC="$PREFIX/etc/axf-host"
 SUDOERS="$PREFIX/etc/sudoers.d/axf-host"
 HOSTD="$DIR/deploy/host-services/axf-hostd.mjs"
 TEMPLATE="$DIR/deploy/host-services/axf-host@.service"
-command -v node >/dev/null || { echo "node is required on the host (it runs the lander too)" >&2; exit 1; }
+command -v node >/dev/null || { echo "node is required on the host" >&2; exit 1; }
 NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
-[ "$NODE_MAJOR" -ge 22 ] || say "warning: Node $(node -v) on the host; shipped-features needs Node 22+ (node:sqlite) and reports itself degraded until it is upgraded"
+[ "$NODE_MAJOR" -ge 22 ] || say "warning: Node $(node -v) on the host; the host services expect Node 22+"
 
 
 # ---- 1. manifests
@@ -142,7 +142,7 @@ while IFS=$'\t' read -r id unit nnp render _kind; do
     ENABLE+=("$unit")
     say "unit $unit (NoNewPrivileges=$nnp)"
   else
-    # an adopted schedule (the lander, the orchestrator tick, the watchdogs, the reaper…): its own installer owns the
+    # an adopted schedule (a timer or cron another installer writes): its own installer owns the
     # unit or cron file. Listed and health-checked through the host API, never installed, enabled or stopped here.
     say "$id is adopted ($unit): left to its own installer"
   fi
