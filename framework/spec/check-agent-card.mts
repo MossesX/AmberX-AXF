@@ -43,7 +43,7 @@ for (const a of starters) {
 eq(fx.normalized['unknown-dropped'], normalizeCard({ design: 'poster', front: ['name', 'shoeSize', 'name'], labels: { name: ' Who ', bogus: 'x' }, extra: 1 }), 'normalize drops unknowns');
 eq(fx.normalized['not-an-object'], normalizeCard('nope'), 'normalize of junk = defaults');
 eq(fx.models['no-identity'], cardModel({ front: ['name', 'employeeId', 'jobs'], code: 'barcode' }, {}, {}), 'model with nothing known');
-eq(fx.models['qr-page'], cardModel({ code: 'qr', front: ['email'] }, { id: 'kat', page: 'axf://agent-swarm/kat' }, {}), 'qr shows the page link; email derives from the id');
+eq(fx.models['qr-page'], cardModel({ code: 'qr', front: ['email'] }, { id: 'kat', page: 'axf://agent-manager/kat' }, {}), 'qr shows the page link; email derives from the id');
 for (const [id, v] of Object.entries(fx.employeeIds)) eq(employeeId(id), v, `employee id ${id}`);
 for (const [t, v] of Object.entries(fx.bars)) eq(barcodeBars(t), v, `bars "${t}"`);
 

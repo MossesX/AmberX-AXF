@@ -8,7 +8,7 @@ about opens on his screen right away, and axHub's held / confirm calls pop up in
   POST show  {target, kind?, focus?, highlight?, say?, to?, by?}
                                                   open what Amber names, focused and highlighted; a no-op when off.
                                                   target `build:<id>` (or a bare build id) opens the Build orchestrator
-                                                  on that build; "<screen> <tab>" (e.g. "build-orchestrator pending") or
+                                                  on that build; "<screen> <tab>" (e.g. "plan-studio-2 pending") or
                                                   `focus` opens that tab or item on the screen. The answer's `status` is
                                                   delivered (a console acked it), pending or failed.
   POST approval {id?, by?}                        a held / confirm call is waiting: every follow client reads the

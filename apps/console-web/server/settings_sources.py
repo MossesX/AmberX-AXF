@@ -12,7 +12,7 @@ part each plugin ships as settings-sources.json in its own folder.
     registry()                         the loaded registry (cached per file mtimes)
 
 `store` is the writer's module reference as the registry spells it (`framework/cli/build-limit.mjs`,
-`plugin:build-orchestrator/pipeline.mjs`; a repo path under apps/console-web/plugins/ is the same thing).
+`plugin:maintenance/engine/maint.py`; a repo path under apps/console-web/plugins/ is the same thing).
 A key no source names is not policed (known False).
 """
 from __future__ import annotations

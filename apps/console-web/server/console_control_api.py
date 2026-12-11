@@ -707,7 +707,7 @@ def router_for(auth: Any) -> APIRouter:
 
     @r.get("/toolbars/{ref}")
     async def toolbar_get(request: Request, ref: str) -> JSONResponse:
-        """One toolbar's state by settings id (gate.auto-lander): look, buttons with enabled / visible / pressed / badge / action / inMore."""
+        """One toolbar's state by settings id (theme-manager.main): look, buttons with enabled / visible / pressed / badge / action / inMore."""
         try:
             address = cc.toolbar_address(ref)
         except cc.ControlError as e:

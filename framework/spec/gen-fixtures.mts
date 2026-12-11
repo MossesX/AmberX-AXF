@@ -102,7 +102,7 @@ write('agent-card.json', {
   },
   models: {
     'no-identity': cardModel({ front: ['name', 'employeeId', 'jobs'], code: 'barcode' }, {}, {}),
-    'qr-page': cardModel({ code: 'qr', front: ['email'] }, { id: 'kat', page: 'axf://agent-swarm/kat' }, {}),
+    'qr-page': cardModel({ code: 'qr', front: ['email'] }, { id: 'kat', page: 'axf://agent-manager/kat' }, {}),
   },
   employeeIds: Object.fromEntries(['kat', 'rio', 'boss', 'Doc-Dee'].map((id) => [id, employeeId(id)])),
   bars: { 'AX-0042': barcodeBars('AX-0042'), '': barcodeBars('') },
@@ -2419,7 +2419,7 @@ write('project-manifest.json', Object.fromEntries(Object.entries(projectCases).m
       { address: 'view:builds/button:delete-build', kind: 'button', label: 'Delete build', destructive: true },
       { address: 'view:settings/tab:axf.settings.tabs=plugins/setting:axf.display.fontScale', kind: 'setting', label: 'Font scale', value: '1', can: ['open', 'state', 'set', 'focus'] },
       { address: 'plugin:skins', kind: 'plugin', label: 'Skins', value: 'enabled' },
-      { address: 'view:builds/function:build-orchestrator.focus', kind: 'function', label: 'Focus a build' },
+      { address: 'view:builds/function:build-workbench.focus', kind: 'function', label: 'Focus a build' },
       { address: 'view:builds/scroll:main', kind: 'scroll', label: 'Main pane' },
       { address: 'nonsense', kind: 'row', label: 'A bad registered address never matches' },
     ],
@@ -2439,7 +2439,7 @@ write('project-manifest.json', Object.fromEntries(Object.entries(projectCases).m
     'open-tab': { verb: 'open', address: 'tab:orchestrator.sections=shipped' },
     'state-no-address': { verb: 'state' },
     'press-button': { verb: 'press', address: 'button:refresh', by: 'claude', reason: 'reload the list' },
-    'press-function-arg': { verb: 'press', address: 'function:build-orchestrator.focus', value: 'abc' },
+    'press-function-arg': { verb: 'press', address: 'function:build-workbench.focus', value: 'abc' },
     'set-setting': { verb: 'set', address: 'setting:axf.display.fontScale', value: 1.2 },
     'set-no-value': { verb: 'set', address: 'setting:axf.display.fontScale' },
     'scroll-down': { verb: 'scroll', scroll: { dir: 'down' } },
@@ -2518,7 +2518,7 @@ write('project-manifest.json', Object.fromEntries(Object.entries(projectCases).m
     'type hello into the search box', 'Type nightly in build name', 'turn on dark mode', 'switch off auto deploy', 'open the builds menu', 'open the menu on the builds tab',
     'right click the builds tab', 'pick opus in model', 'choose night from the colour theme dropdown', 'what can I press here', "what's on screen"];
   const intents = Object.fromEntries(phrases.map((p) => [p, voiceIntent(p)]));
-  const hit = 'view:build-orchestrator/grid:builds/row:b1';
+  const hit = 'view:build-workbench/grid:builds/row:b1';
   write('console-control-voice.json', {
     intents,
     commands: Object.fromEntries(phrases.filter((p) => intents[p]).map((p) => [p, intentCommand(intents[p]!, intents[p]!.find ? hit : null)])),

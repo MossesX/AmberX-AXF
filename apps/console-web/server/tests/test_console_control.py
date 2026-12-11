@@ -239,7 +239,7 @@ def test_voice() -> None:
         assert cc.voice_intent(phrase) == intent, phrase
     for phrase, cmd in fx["commands"].items():
         i = cc.voice_intent(phrase)
-        assert cc.intent_command(i, "view:build-orchestrator/grid:builds/row:b1" if i.get("find") else None) == cmd, phrase
+        assert cc.intent_command(i, "view:build-workbench/grid:builds/row:b1" if i.get("find") else None) == cmd, phrase
     driver_replies = {
         "driverClick": ({"verb": "driver", "driver": {"verb": "click", "query": {"name": "save"}}}, {"ok": True, "element": {"name": "Save"}, "changes": {"screen": "view:home"}}),
         "driverDialog": ({"verb": "driver", "driver": {"verb": "click", "query": {"name": "remove step"}}}, {"ok": True, "element": {"name": "Remove step"}, "awaiting": "confirm-dialog", "changes": {"screen": "view:home", "dialogOpened": "Remove step?"}}),

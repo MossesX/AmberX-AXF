@@ -517,7 +517,7 @@
       "back": [],
       "code": {
         "kind": "qr",
-        "value": "axf://agent-swarm/kat",
+        "value": "axf://agent-manager/kat",
         "bars": []
       }
     }

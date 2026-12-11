@@ -997,7 +997,7 @@ def _register_console_control_tools(mcp: MCPServer, run: Callable[[dict[str, Any
     @mcp.tool(annotations=WRITE)
     async def console_control_toolbar(toolbar: str = "", button: str = "", value: Any = None, confirm: bool = False, open: bool = False, view: str = "", reason: str = "", to: str = "recent") -> dict[str, Any]:
         """Page toolbars (page-toolbar@1). No toolbar: list every toolbar the open console shows (view= one page), each with
-        its buttons. toolbar=<settings id> (gate.auto-lander): its state (look, buttons with enabled / visible / pressed /
+        its buttons. toolbar=<settings id> (theme-manager.main): its state (look, buttons with enabled / visible / pressed /
         badge / action / inMore). With button=<id>: press that button (value = its argument); a destructive button answers
         confirmation_required until confirm=true. open=true brings the toolbar onto the screen. Same as
         GET /api/console-control/toolbars[/<id>], POST …/toolbars/<id>/press and `axf console toolbar list|get|press`."""

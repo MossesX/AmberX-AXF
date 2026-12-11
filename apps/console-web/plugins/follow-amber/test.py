@@ -50,7 +50,7 @@ class FakeConsole:
             return {"ok": True, "queued": True, "delivery": {"how": "queued", "id": "cq-1"}, "message": "queued, not open yet"}
         if path == "asleep":  # the real Console commands: tried every live console, queued, woke one; says pending
             return {"ok": True, "queued": True, "status": "pending", "delivered": [{"client": "cc-1", "ok": False, "pending": True}], "delivery": {"how": "queued", "id": "cq-9", "tried": ["cc-1"]}, "message": "not shown yet: no open console answered"}
-        if path == "build-orchestrator" and (command.get("input") or {}).get("focus"):
+        if path == "plan-studio-2" and (command.get("input") or {}).get("focus"):
             return {"ok": True, "status": "delivered", "item": {"label": "Build orchestrator"}, "focus": command["input"]["focus"], "delivered": [{"client": "cc-abc123", "ok": True, "message": "opened Build orchestrator"}], "delivery": {"how": "live", "tried": ["cc-abc123"]}}
         if path.startswith("build:"):
             return {"ok": True, "status": "delivered", "item": {"label": "Build orchestrator"}, "focus": path[6:], "delivered": [{"client": "cc-abc123", "ok": True, "message": "opened Build orchestrator"}], "delivery": {"how": "after retry", "tried": ["cc-1", "cc-abc123"]}}
@@ -185,7 +185,7 @@ ok(fake.calls[-1][0]["target"] == "console.screens" and fake.calls[-1][0]["path"
 ok(r["shown"] and r["status"] == "delivered" and r["focus"] == "console-commands-reliable" and "on console-commands-reliable" in r["message"], f"a build is shown, focused ({r})")
 r = fa.show("console-commands-reliable", kind="build")
 ok(fake.calls[-1][0]["path"] == "build:console-commands-reliable", "kind=build too")
-r = svc.show("build-orchestrator", focus="pending")
+r = svc.show("plan-studio-2", focus="pending")
 ok(fake.calls[-1][0].get("input") == {"focus": "pending"} and r["focus"] == "pending", f"focus reaches the console command ({fake.calls[-1][0]})")
 
 ok(svc.show("plan studio")["shown"] is True, "follow-amber@1 show")
@@ -195,7 +195,7 @@ ok(svc.show("plan studio")["shown"] is False and len(fake.calls) == n, "switched
 
 # ---------------------------------------------------------------- the paired phone follows too (axf.phone@1)
 check_addr = [(("screen", "plan-studio", {"id": "plan-studio"}), "view:plan-studio"), (("screen", "plan studio", {}), ""),
-              (("screen", "build:x", {"id": "build-orchestrator"}), "view:build-orchestrator"), (("screen", "build:x", {}), ""),
+              (("screen", "build:x", {"id": "plan-studio-2"}), "view:plan-studio-2"), (("screen", "build:x", {}), ""),
               (("settings", "appearance", {"id": "appearance"}), "view:settings/tab:settings.tabs=appearance"),
               (("settings", "x", {"id": "follow-amber", "parent": "plugins"}), "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=follow-amber"),
               (("settings", "plugins/follow-amber", {}), "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=follow-amber"),

@@ -835,10 +835,10 @@ TOOLBAR_KIND = "toolbar"
 
 
 def toolbar_address(ref: str) -> str:
-    """`gate.auto-lander` or `toolbar:gate.auto-lander` → the console-control address of that toolbar."""
+    """`theme-manager.main` or `toolbar:theme-manager.main` → the console-control address of that toolbar."""
     ref = str(ref or "").strip()
     if not ref:
-        raise ControlError("invalid", "a toolbar needs its settings id (e.g. gate.auto-lander)", field="toolbar")
+        raise ControlError("invalid", "a toolbar needs its settings id (e.g. theme-manager.main)", field="toolbar")
     return ref if ref.startswith("toolbar:") or "/toolbar:" in ref else f"toolbar:{ref}"
 
 

@@ -1,15 +1,15 @@
 {
   "contract": "page-toolbar@1",
   "resolve": {
-    "lander running, everything fits": {
-      "id": "gate.auto-lander",
-      "address": "toolbar:gate.auto-lander",
+    "runner running, everything fits": {
+      "id": "sync.runner",
+      "address": "toolbar:sync.runner",
       "scope": {
         "kind": "view",
-        "id": "gate"
+        "id": "sync"
       },
-      "slot": "auto-lander",
-      "label": "Auto-lander",
+      "slot": "runner",
+      "label": "Sync runner",
       "look": {
         "variant": "icons-labels",
         "align": "start",
@@ -28,15 +28,15 @@
       "moreLabel": "More",
       "groups": [
         {
-          "id": "lander",
-          "label": "Lander",
+          "id": "runner",
+          "label": "Runner",
           "provider": null,
           "visible": true,
           "buttons": [
-            "lander/run",
-            "lander/retry",
-            "lander/fix",
-            "lander/pause"
+            "runner/run",
+            "runner/retry",
+            "runner/fix",
+            "runner/pause"
           ]
         },
         {
@@ -63,7 +63,7 @@
       ],
       "buttons": [
         {
-          "key": "lander/run",
+          "key": "runner/run",
           "label": "Run now",
           "title": "Run now",
           "icon": "play",
@@ -77,17 +77,17 @@
           "priority": 200,
           "overflow": "never",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:run",
+          "address": "toolbar:sync.runner/button:run",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
-            "command": "lander-run",
+            "plugin": "sync",
+            "command": "runner-run",
             "input": {}
           }
         },
         {
-          "key": "lander/retry",
+          "key": "runner/retry",
           "label": "Retry",
           "title": "Retry",
           "icon": "refresh",
@@ -101,19 +101,19 @@
           "priority": 100,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:retry",
+          "address": "toolbar:sync.runner/button:retry",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
-            "command": "lander-retry",
+            "plugin": "sync",
+            "command": "runner-retry",
             "input": {
               "build": "b1"
             }
           }
         },
         {
-          "key": "lander/fix",
+          "key": "runner/fix",
           "label": "Fix",
           "title": "Fix",
           "icon": "hammer",
@@ -127,12 +127,12 @@
           "priority": 90,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:fix",
+          "address": "toolbar:sync.runner/button:fix",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
-            "command": "lander-fix",
+            "plugin": "sync",
+            "command": "runner-fix",
             "input": {
               "build": "b1",
               "mode": "fix"
@@ -140,7 +140,7 @@
           }
         },
         {
-          "key": "lander/pause",
+          "key": "runner/pause",
           "label": "Pause",
           "title": "Pause",
           "icon": "pause",
@@ -154,11 +154,11 @@
           "priority": 100,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:pause",
+          "address": "toolbar:sync.runner/button:pause",
           "origin": "asset",
           "invocation": {
             "kind": "handler",
-            "id": "gate.pause",
+            "id": "sync.pause",
             "args": {}
           }
         },
@@ -177,19 +177,19 @@
           "priority": 10,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:reset",
+          "address": "toolbar:sync.runner/button:reset",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
+            "plugin": "sync",
             "command": "rules-reset",
             "input": {}
           }
         },
         {
           "key": "rules/settings",
-          "label": "Gate settings",
-          "title": "Gate settings",
+          "label": "Sync settings",
+          "title": "Sync settings",
           "icon": "settings",
           "enabled": true,
           "visible": true,
@@ -201,11 +201,11 @@
           "priority": 50,
           "overflow": "always",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:settings",
+          "address": "toolbar:sync.runner/button:settings",
           "origin": "asset",
           "invocation": {
             "kind": "control",
-            "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=gate",
+            "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=sync",
             "verb": "open",
             "args": {}
           }
@@ -225,7 +225,7 @@
           "priority": 50,
           "overflow": "auto",
           "requires": "dev.tools",
-          "address": "toolbar:gate.auto-lander/button:home",
+          "address": "toolbar:sync.runner/button:home",
           "origin": "asset",
           "invocation": {
             "kind": "action",
@@ -249,7 +249,7 @@
           "priority": 100,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:w1",
+          "address": "toolbar:sync.runner/button:w1",
           "origin": "provider:windows",
           "invocation": {
             "kind": "action",
@@ -273,7 +273,7 @@
           "priority": 100,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:w2",
+          "address": "toolbar:sync.runner/button:w2",
           "origin": "provider:windows",
           "invocation": {
             "kind": "action",
@@ -299,12 +299,12 @@
       ],
       "state": {
         "contract": "page-toolbar@1",
-        "id": "gate.auto-lander",
-        "asset": "gate-auto-lander",
-        "scope": "view:gate",
-        "slot": "auto-lander",
-        "label": "Auto-lander",
-        "address": "toolbar:gate.auto-lander",
+        "id": "sync.runner",
+        "asset": "sync-runner",
+        "scope": "view:sync",
+        "slot": "runner",
+        "label": "Sync runner",
+        "address": "toolbar:sync.runner",
         "look": {
           "variant": "icons-labels",
           "align": "start",
@@ -321,8 +321,8 @@
         "buttons": [
           {
             "id": "run",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:run",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:run",
             "label": "Run now",
             "icon": "play",
             "enabled": true,
@@ -332,11 +332,11 @@
             "badge": "2",
             "destructive": false,
             "confirm": false,
-            "action": "command:gate/lander-run",
+            "action": "command:sync/runner-run",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
-              "command": "lander-run",
+              "plugin": "sync",
+              "command": "runner-run",
               "input": {}
             },
             "priority": 200,
@@ -347,8 +347,8 @@
           },
           {
             "id": "retry",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:retry",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:retry",
             "label": "Retry",
             "icon": "refresh",
             "enabled": true,
@@ -358,11 +358,11 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "command:gate/lander-retry",
+            "action": "command:sync/runner-retry",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
-              "command": "lander-retry",
+              "plugin": "sync",
+              "command": "runner-retry",
               "input": {
                 "build": "b1"
               }
@@ -375,8 +375,8 @@
           },
           {
             "id": "fix",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:fix",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:fix",
             "label": "Fix",
             "icon": "hammer",
             "enabled": true,
@@ -386,11 +386,11 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "command:gate/lander-fix",
+            "action": "command:sync/runner-fix",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
-              "command": "lander-fix",
+              "plugin": "sync",
+              "command": "runner-fix",
               "input": {
                 "build": "b1",
                 "mode": "fix"
@@ -404,8 +404,8 @@
           },
           {
             "id": "pause",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:pause",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:pause",
             "label": "Pause",
             "icon": "pause",
             "enabled": true,
@@ -415,10 +415,10 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "handler:gate.pause",
+            "action": "handler:sync.pause",
             "invocation": {
               "kind": "handler",
-              "id": "gate.pause",
+              "id": "sync.pause",
               "args": {}
             },
             "priority": 100,
@@ -430,7 +430,7 @@
           {
             "id": "reset",
             "group": "rules",
-            "address": "toolbar:gate.auto-lander/button:reset",
+            "address": "toolbar:sync.runner/button:reset",
             "label": "Reset rules",
             "icon": "trash",
             "enabled": true,
@@ -440,10 +440,10 @@
             "badge": null,
             "destructive": true,
             "confirm": true,
-            "action": "command:gate/rules-reset",
+            "action": "command:sync/rules-reset",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
+              "plugin": "sync",
               "command": "rules-reset",
               "input": {}
             },
@@ -456,8 +456,8 @@
           {
             "id": "settings",
             "group": "rules",
-            "address": "toolbar:gate.auto-lander/button:settings",
-            "label": "Gate settings",
+            "address": "toolbar:sync.runner/button:settings",
+            "label": "Sync settings",
             "icon": "settings",
             "enabled": true,
             "visible": true,
@@ -466,10 +466,10 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "control:view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=gate",
+            "action": "control:view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=sync",
             "invocation": {
               "kind": "control",
-              "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=gate",
+              "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=sync",
               "verb": "open",
               "args": {}
             },
@@ -482,7 +482,7 @@
           {
             "id": "home",
             "group": "rules",
-            "address": "toolbar:gate.auto-lander/button:home",
+            "address": "toolbar:sync.runner/button:home",
             "label": "Home",
             "icon": "home",
             "enabled": false,
@@ -508,7 +508,7 @@
           {
             "id": "w1",
             "group": "live",
-            "address": "toolbar:gate.auto-lander/button:w1",
+            "address": "toolbar:sync.runner/button:w1",
             "label": "Plan",
             "icon": "layers",
             "enabled": true,
@@ -534,7 +534,7 @@
           {
             "id": "w2",
             "group": "live",
-            "address": "toolbar:gate.auto-lander/button:w2",
+            "address": "toolbar:sync.runner/button:w2",
             "label": "Terminal",
             "icon": "chevron-right",
             "enabled": false,
@@ -560,15 +560,15 @@
         ]
       }
     },
-    "lander running, room for 3": {
-      "id": "gate.auto-lander",
-      "address": "toolbar:gate.auto-lander",
+    "runner running, room for 3": {
+      "id": "sync.runner",
+      "address": "toolbar:sync.runner",
       "scope": {
         "kind": "view",
-        "id": "gate"
+        "id": "sync"
       },
-      "slot": "auto-lander",
-      "label": "Auto-lander",
+      "slot": "runner",
+      "label": "Sync runner",
       "look": {
         "variant": "icons-labels",
         "align": "start",
@@ -587,15 +587,15 @@
       "moreLabel": "More",
       "groups": [
         {
-          "id": "lander",
-          "label": "Lander",
+          "id": "runner",
+          "label": "Runner",
           "provider": null,
           "visible": true,
           "buttons": [
-            "lander/run",
-            "lander/retry",
-            "lander/fix",
-            "lander/pause"
+            "runner/run",
+            "runner/retry",
+            "runner/fix",
+            "runner/pause"
           ]
         },
         {
@@ -622,7 +622,7 @@
       ],
       "buttons": [
         {
-          "key": "lander/run",
+          "key": "runner/run",
           "label": "Run now",
           "title": "Run now",
           "icon": "play",
@@ -636,17 +636,17 @@
           "priority": 200,
           "overflow": "never",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:run",
+          "address": "toolbar:sync.runner/button:run",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
-            "command": "lander-run",
+            "plugin": "sync",
+            "command": "runner-run",
             "input": {}
           }
         },
         {
-          "key": "lander/retry",
+          "key": "runner/retry",
           "label": "Retry",
           "title": "Retry",
           "icon": "refresh",
@@ -660,19 +660,19 @@
           "priority": 100,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:retry",
+          "address": "toolbar:sync.runner/button:retry",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
-            "command": "lander-retry",
+            "plugin": "sync",
+            "command": "runner-retry",
             "input": {
               "build": "b1"
             }
           }
         },
         {
-          "key": "lander/fix",
+          "key": "runner/fix",
           "label": "Fix",
           "title": "Fix",
           "icon": "hammer",
@@ -686,12 +686,12 @@
           "priority": 90,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:fix",
+          "address": "toolbar:sync.runner/button:fix",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
-            "command": "lander-fix",
+            "plugin": "sync",
+            "command": "runner-fix",
             "input": {
               "build": "b1",
               "mode": "fix"
@@ -699,7 +699,7 @@
           }
         },
         {
-          "key": "lander/pause",
+          "key": "runner/pause",
           "label": "Pause",
           "title": "Pause",
           "icon": "pause",
@@ -713,11 +713,11 @@
           "priority": 100,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:pause",
+          "address": "toolbar:sync.runner/button:pause",
           "origin": "asset",
           "invocation": {
             "kind": "handler",
-            "id": "gate.pause",
+            "id": "sync.pause",
             "args": {}
           }
         },
@@ -736,19 +736,19 @@
           "priority": 10,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:reset",
+          "address": "toolbar:sync.runner/button:reset",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
+            "plugin": "sync",
             "command": "rules-reset",
             "input": {}
           }
         },
         {
           "key": "rules/settings",
-          "label": "Gate settings",
-          "title": "Gate settings",
+          "label": "Sync settings",
+          "title": "Sync settings",
           "icon": "settings",
           "enabled": true,
           "visible": true,
@@ -760,11 +760,11 @@
           "priority": 50,
           "overflow": "always",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:settings",
+          "address": "toolbar:sync.runner/button:settings",
           "origin": "asset",
           "invocation": {
             "kind": "control",
-            "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=gate",
+            "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=sync",
             "verb": "open",
             "args": {}
           }
@@ -784,7 +784,7 @@
           "priority": 50,
           "overflow": "auto",
           "requires": "dev.tools",
-          "address": "toolbar:gate.auto-lander/button:home",
+          "address": "toolbar:sync.runner/button:home",
           "origin": "asset",
           "invocation": {
             "kind": "action",
@@ -808,7 +808,7 @@
           "priority": 100,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:w1",
+          "address": "toolbar:sync.runner/button:w1",
           "origin": "provider:windows",
           "invocation": {
             "kind": "action",
@@ -832,7 +832,7 @@
           "priority": 100,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:w2",
+          "address": "toolbar:sync.runner/button:w2",
           "origin": "provider:windows",
           "invocation": {
             "kind": "action",
@@ -858,12 +858,12 @@
       ],
       "state": {
         "contract": "page-toolbar@1",
-        "id": "gate.auto-lander",
-        "asset": "gate-auto-lander",
-        "scope": "view:gate",
-        "slot": "auto-lander",
-        "label": "Auto-lander",
-        "address": "toolbar:gate.auto-lander",
+        "id": "sync.runner",
+        "asset": "sync-runner",
+        "scope": "view:sync",
+        "slot": "runner",
+        "label": "Sync runner",
+        "address": "toolbar:sync.runner",
         "look": {
           "variant": "icons-labels",
           "align": "start",
@@ -880,8 +880,8 @@
         "buttons": [
           {
             "id": "run",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:run",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:run",
             "label": "Run now",
             "icon": "play",
             "enabled": true,
@@ -891,11 +891,11 @@
             "badge": "2",
             "destructive": false,
             "confirm": false,
-            "action": "command:gate/lander-run",
+            "action": "command:sync/runner-run",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
-              "command": "lander-run",
+              "plugin": "sync",
+              "command": "runner-run",
               "input": {}
             },
             "priority": 200,
@@ -906,8 +906,8 @@
           },
           {
             "id": "retry",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:retry",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:retry",
             "label": "Retry",
             "icon": "refresh",
             "enabled": true,
@@ -917,11 +917,11 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "command:gate/lander-retry",
+            "action": "command:sync/runner-retry",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
-              "command": "lander-retry",
+              "plugin": "sync",
+              "command": "runner-retry",
               "input": {
                 "build": "b1"
               }
@@ -934,8 +934,8 @@
           },
           {
             "id": "fix",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:fix",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:fix",
             "label": "Fix",
             "icon": "hammer",
             "enabled": true,
@@ -945,11 +945,11 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "command:gate/lander-fix",
+            "action": "command:sync/runner-fix",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
-              "command": "lander-fix",
+              "plugin": "sync",
+              "command": "runner-fix",
               "input": {
                 "build": "b1",
                 "mode": "fix"
@@ -963,8 +963,8 @@
           },
           {
             "id": "pause",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:pause",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:pause",
             "label": "Pause",
             "icon": "pause",
             "enabled": true,
@@ -974,10 +974,10 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "handler:gate.pause",
+            "action": "handler:sync.pause",
             "invocation": {
               "kind": "handler",
-              "id": "gate.pause",
+              "id": "sync.pause",
               "args": {}
             },
             "priority": 100,
@@ -989,7 +989,7 @@
           {
             "id": "reset",
             "group": "rules",
-            "address": "toolbar:gate.auto-lander/button:reset",
+            "address": "toolbar:sync.runner/button:reset",
             "label": "Reset rules",
             "icon": "trash",
             "enabled": true,
@@ -999,10 +999,10 @@
             "badge": null,
             "destructive": true,
             "confirm": true,
-            "action": "command:gate/rules-reset",
+            "action": "command:sync/rules-reset",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
+              "plugin": "sync",
               "command": "rules-reset",
               "input": {}
             },
@@ -1015,8 +1015,8 @@
           {
             "id": "settings",
             "group": "rules",
-            "address": "toolbar:gate.auto-lander/button:settings",
-            "label": "Gate settings",
+            "address": "toolbar:sync.runner/button:settings",
+            "label": "Sync settings",
             "icon": "settings",
             "enabled": true,
             "visible": true,
@@ -1025,10 +1025,10 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "control:view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=gate",
+            "action": "control:view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=sync",
             "invocation": {
               "kind": "control",
-              "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=gate",
+              "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=sync",
               "verb": "open",
               "args": {}
             },
@@ -1041,7 +1041,7 @@
           {
             "id": "home",
             "group": "rules",
-            "address": "toolbar:gate.auto-lander/button:home",
+            "address": "toolbar:sync.runner/button:home",
             "label": "Home",
             "icon": "home",
             "enabled": false,
@@ -1067,7 +1067,7 @@
           {
             "id": "w1",
             "group": "live",
-            "address": "toolbar:gate.auto-lander/button:w1",
+            "address": "toolbar:sync.runner/button:w1",
             "label": "Plan",
             "icon": "layers",
             "enabled": true,
@@ -1093,7 +1093,7 @@
           {
             "id": "w2",
             "group": "live",
-            "address": "toolbar:gate.auto-lander/button:w2",
+            "address": "toolbar:sync.runner/button:w2",
             "label": "Terminal",
             "icon": "chevron-right",
             "enabled": false,
@@ -1119,15 +1119,15 @@
         ]
       }
     },
-    "lander paused, nothing selected": {
-      "id": "gate.auto-lander",
-      "address": "toolbar:gate.auto-lander",
+    "runner paused, nothing selected": {
+      "id": "sync.runner",
+      "address": "toolbar:sync.runner",
       "scope": {
         "kind": "view",
-        "id": "gate"
+        "id": "sync"
       },
-      "slot": "auto-lander",
-      "label": "Auto-lander",
+      "slot": "runner",
+      "label": "Sync runner",
       "look": {
         "variant": "icons-labels",
         "align": "start",
@@ -1146,15 +1146,15 @@
       "moreLabel": "More",
       "groups": [
         {
-          "id": "lander",
-          "label": "Lander",
+          "id": "runner",
+          "label": "Runner",
           "provider": null,
           "visible": true,
           "buttons": [
-            "lander/run",
-            "lander/retry",
-            "lander/fix",
-            "lander/pause"
+            "runner/run",
+            "runner/retry",
+            "runner/fix",
+            "runner/pause"
           ]
         },
         {
@@ -1181,7 +1181,7 @@
       ],
       "buttons": [
         {
-          "key": "lander/run",
+          "key": "runner/run",
           "label": "Run now",
           "title": "Run now — not available in this state",
           "icon": "play",
@@ -1195,17 +1195,17 @@
           "priority": 200,
           "overflow": "never",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:run",
+          "address": "toolbar:sync.runner/button:run",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
-            "command": "lander-run",
+            "plugin": "sync",
+            "command": "runner-run",
             "input": {}
           }
         },
         {
-          "key": "lander/retry",
+          "key": "runner/retry",
           "label": "Retry",
           "title": "Retry — not available in this state",
           "icon": "refresh",
@@ -1219,17 +1219,17 @@
           "priority": 100,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:retry",
+          "address": "toolbar:sync.runner/button:retry",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
-            "command": "lander-retry",
+            "plugin": "sync",
+            "command": "runner-retry",
             "input": {}
           }
         },
         {
-          "key": "lander/fix",
+          "key": "runner/fix",
           "label": "Fix",
           "title": "Fix — not available in this state",
           "icon": "hammer",
@@ -1243,19 +1243,19 @@
           "priority": 90,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:fix",
+          "address": "toolbar:sync.runner/button:fix",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
-            "command": "lander-fix",
+            "plugin": "sync",
+            "command": "runner-fix",
             "input": {
               "mode": "fix"
             }
           }
         },
         {
-          "key": "lander/pause",
+          "key": "runner/pause",
           "label": "Pause",
           "title": "Pause",
           "icon": "pause",
@@ -1269,11 +1269,11 @@
           "priority": 100,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:pause",
+          "address": "toolbar:sync.runner/button:pause",
           "origin": "asset",
           "invocation": {
             "kind": "handler",
-            "id": "gate.pause",
+            "id": "sync.pause",
             "args": {}
           }
         },
@@ -1292,19 +1292,19 @@
           "priority": 10,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:reset",
+          "address": "toolbar:sync.runner/button:reset",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
+            "plugin": "sync",
             "command": "rules-reset",
             "input": {}
           }
         },
         {
           "key": "rules/settings",
-          "label": "Gate settings",
-          "title": "Gate settings",
+          "label": "Sync settings",
+          "title": "Sync settings",
           "icon": "settings",
           "enabled": true,
           "visible": true,
@@ -1316,11 +1316,11 @@
           "priority": 50,
           "overflow": "always",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:settings",
+          "address": "toolbar:sync.runner/button:settings",
           "origin": "asset",
           "invocation": {
             "kind": "control",
-            "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=gate",
+            "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=sync",
             "verb": "open",
             "args": {}
           }
@@ -1340,7 +1340,7 @@
           "priority": 50,
           "overflow": "auto",
           "requires": "dev.tools",
-          "address": "toolbar:gate.auto-lander/button:home",
+          "address": "toolbar:sync.runner/button:home",
           "origin": "asset",
           "invocation": {
             "kind": "action",
@@ -1364,7 +1364,7 @@
           "priority": 100,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:w1",
+          "address": "toolbar:sync.runner/button:w1",
           "origin": "provider:windows",
           "invocation": {
             "kind": "action",
@@ -1388,7 +1388,7 @@
           "priority": 100,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:w2",
+          "address": "toolbar:sync.runner/button:w2",
           "origin": "provider:windows",
           "invocation": {
             "kind": "action",
@@ -1414,12 +1414,12 @@
       ],
       "state": {
         "contract": "page-toolbar@1",
-        "id": "gate.auto-lander",
-        "asset": "gate-auto-lander",
-        "scope": "view:gate",
-        "slot": "auto-lander",
-        "label": "Auto-lander",
-        "address": "toolbar:gate.auto-lander",
+        "id": "sync.runner",
+        "asset": "sync-runner",
+        "scope": "view:sync",
+        "slot": "runner",
+        "label": "Sync runner",
+        "address": "toolbar:sync.runner",
         "look": {
           "variant": "icons-labels",
           "align": "start",
@@ -1436,8 +1436,8 @@
         "buttons": [
           {
             "id": "run",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:run",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:run",
             "label": "Run now",
             "icon": "play",
             "enabled": false,
@@ -1447,11 +1447,11 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "command:gate/lander-run",
+            "action": "command:sync/runner-run",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
-              "command": "lander-run",
+              "plugin": "sync",
+              "command": "runner-run",
               "input": {}
             },
             "priority": 200,
@@ -1462,8 +1462,8 @@
           },
           {
             "id": "retry",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:retry",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:retry",
             "label": "Retry",
             "icon": "refresh",
             "enabled": false,
@@ -1473,11 +1473,11 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "command:gate/lander-retry",
+            "action": "command:sync/runner-retry",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
-              "command": "lander-retry",
+              "plugin": "sync",
+              "command": "runner-retry",
               "input": {}
             },
             "priority": 100,
@@ -1488,8 +1488,8 @@
           },
           {
             "id": "fix",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:fix",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:fix",
             "label": "Fix",
             "icon": "hammer",
             "enabled": false,
@@ -1499,11 +1499,11 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "command:gate/lander-fix",
+            "action": "command:sync/runner-fix",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
-              "command": "lander-fix",
+              "plugin": "sync",
+              "command": "runner-fix",
               "input": {
                 "mode": "fix"
               }
@@ -1516,8 +1516,8 @@
           },
           {
             "id": "pause",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:pause",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:pause",
             "label": "Pause",
             "icon": "pause",
             "enabled": true,
@@ -1527,10 +1527,10 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "handler:gate.pause",
+            "action": "handler:sync.pause",
             "invocation": {
               "kind": "handler",
-              "id": "gate.pause",
+              "id": "sync.pause",
               "args": {}
             },
             "priority": 100,
@@ -1542,7 +1542,7 @@
           {
             "id": "reset",
             "group": "rules",
-            "address": "toolbar:gate.auto-lander/button:reset",
+            "address": "toolbar:sync.runner/button:reset",
             "label": "Reset rules",
             "icon": "trash",
             "enabled": true,
@@ -1552,10 +1552,10 @@
             "badge": null,
             "destructive": true,
             "confirm": true,
-            "action": "command:gate/rules-reset",
+            "action": "command:sync/rules-reset",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
+              "plugin": "sync",
               "command": "rules-reset",
               "input": {}
             },
@@ -1568,8 +1568,8 @@
           {
             "id": "settings",
             "group": "rules",
-            "address": "toolbar:gate.auto-lander/button:settings",
-            "label": "Gate settings",
+            "address": "toolbar:sync.runner/button:settings",
+            "label": "Sync settings",
             "icon": "settings",
             "enabled": true,
             "visible": true,
@@ -1578,10 +1578,10 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "control:view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=gate",
+            "action": "control:view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=sync",
             "invocation": {
               "kind": "control",
-              "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=gate",
+              "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=sync",
               "verb": "open",
               "args": {}
             },
@@ -1594,7 +1594,7 @@
           {
             "id": "home",
             "group": "rules",
-            "address": "toolbar:gate.auto-lander/button:home",
+            "address": "toolbar:sync.runner/button:home",
             "label": "Home",
             "icon": "home",
             "enabled": false,
@@ -1620,7 +1620,7 @@
           {
             "id": "w1",
             "group": "live",
-            "address": "toolbar:gate.auto-lander/button:w1",
+            "address": "toolbar:sync.runner/button:w1",
             "label": "Plan",
             "icon": "layers",
             "enabled": true,
@@ -1646,7 +1646,7 @@
           {
             "id": "w2",
             "group": "live",
-            "address": "toolbar:gate.auto-lander/button:w2",
+            "address": "toolbar:sync.runner/button:w2",
             "label": "Terminal",
             "icon": "chevron-right",
             "enabled": false,
@@ -1672,15 +1672,15 @@
         ]
       }
     },
-    "lander off: pause hidden": {
-      "id": "gate.auto-lander",
-      "address": "toolbar:gate.auto-lander",
+    "runner off: pause hidden": {
+      "id": "sync.runner",
+      "address": "toolbar:sync.runner",
       "scope": {
         "kind": "view",
-        "id": "gate"
+        "id": "sync"
       },
-      "slot": "auto-lander",
-      "label": "Auto-lander",
+      "slot": "runner",
+      "label": "Sync runner",
       "look": {
         "variant": "icons-labels",
         "align": "start",
@@ -1699,15 +1699,15 @@
       "moreLabel": "More",
       "groups": [
         {
-          "id": "lander",
-          "label": "Lander",
+          "id": "runner",
+          "label": "Runner",
           "provider": null,
           "visible": true,
           "buttons": [
-            "lander/run",
-            "lander/retry",
-            "lander/fix",
-            "lander/pause"
+            "runner/run",
+            "runner/retry",
+            "runner/fix",
+            "runner/pause"
           ]
         },
         {
@@ -1734,7 +1734,7 @@
       ],
       "buttons": [
         {
-          "key": "lander/run",
+          "key": "runner/run",
           "label": "Run now",
           "title": "Run now — not available in this state",
           "icon": "play",
@@ -1748,17 +1748,17 @@
           "priority": 200,
           "overflow": "never",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:run",
+          "address": "toolbar:sync.runner/button:run",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
-            "command": "lander-run",
+            "plugin": "sync",
+            "command": "runner-run",
             "input": {}
           }
         },
         {
-          "key": "lander/retry",
+          "key": "runner/retry",
           "label": "Retry",
           "title": "Retry — not available in this state",
           "icon": "refresh",
@@ -1772,17 +1772,17 @@
           "priority": 100,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:retry",
+          "address": "toolbar:sync.runner/button:retry",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
-            "command": "lander-retry",
+            "plugin": "sync",
+            "command": "runner-retry",
             "input": {}
           }
         },
         {
-          "key": "lander/fix",
+          "key": "runner/fix",
           "label": "Fix",
           "title": "Fix — not available in this state",
           "icon": "hammer",
@@ -1796,12 +1796,12 @@
           "priority": 90,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:fix",
+          "address": "toolbar:sync.runner/button:fix",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
-            "command": "lander-fix",
+            "plugin": "sync",
+            "command": "runner-fix",
             "input": {
               "mode": "fix"
             }
@@ -1822,19 +1822,19 @@
           "priority": 10,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:reset",
+          "address": "toolbar:sync.runner/button:reset",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
+            "plugin": "sync",
             "command": "rules-reset",
             "input": {}
           }
         },
         {
           "key": "rules/settings",
-          "label": "Gate settings",
-          "title": "Gate settings",
+          "label": "Sync settings",
+          "title": "Sync settings",
           "icon": "settings",
           "enabled": true,
           "visible": true,
@@ -1846,11 +1846,11 @@
           "priority": 50,
           "overflow": "always",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:settings",
+          "address": "toolbar:sync.runner/button:settings",
           "origin": "asset",
           "invocation": {
             "kind": "control",
-            "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=gate",
+            "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=sync",
             "verb": "open",
             "args": {}
           }
@@ -1870,7 +1870,7 @@
           "priority": 50,
           "overflow": "auto",
           "requires": "dev.tools",
-          "address": "toolbar:gate.auto-lander/button:home",
+          "address": "toolbar:sync.runner/button:home",
           "origin": "asset",
           "invocation": {
             "kind": "action",
@@ -1894,7 +1894,7 @@
           "priority": 100,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:w1",
+          "address": "toolbar:sync.runner/button:w1",
           "origin": "provider:windows",
           "invocation": {
             "kind": "action",
@@ -1918,7 +1918,7 @@
           "priority": 100,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:w2",
+          "address": "toolbar:sync.runner/button:w2",
           "origin": "provider:windows",
           "invocation": {
             "kind": "action",
@@ -1930,7 +1930,7 @@
       ],
       "hidden": [
         {
-          "key": "lander/pause",
+          "key": "runner/pause",
           "reason": "hidden by the page state"
         }
       ],
@@ -1948,12 +1948,12 @@
       ],
       "state": {
         "contract": "page-toolbar@1",
-        "id": "gate.auto-lander",
-        "asset": "gate-auto-lander",
-        "scope": "view:gate",
-        "slot": "auto-lander",
-        "label": "Auto-lander",
-        "address": "toolbar:gate.auto-lander",
+        "id": "sync.runner",
+        "asset": "sync-runner",
+        "scope": "view:sync",
+        "slot": "runner",
+        "label": "Sync runner",
+        "address": "toolbar:sync.runner",
         "look": {
           "variant": "icons-labels",
           "align": "start",
@@ -1970,8 +1970,8 @@
         "buttons": [
           {
             "id": "run",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:run",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:run",
             "label": "Run now",
             "icon": "play",
             "enabled": false,
@@ -1981,11 +1981,11 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "command:gate/lander-run",
+            "action": "command:sync/runner-run",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
-              "command": "lander-run",
+              "plugin": "sync",
+              "command": "runner-run",
               "input": {}
             },
             "priority": 200,
@@ -1996,8 +1996,8 @@
           },
           {
             "id": "retry",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:retry",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:retry",
             "label": "Retry",
             "icon": "refresh",
             "enabled": false,
@@ -2007,11 +2007,11 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "command:gate/lander-retry",
+            "action": "command:sync/runner-retry",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
-              "command": "lander-retry",
+              "plugin": "sync",
+              "command": "runner-retry",
               "input": {}
             },
             "priority": 100,
@@ -2022,8 +2022,8 @@
           },
           {
             "id": "fix",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:fix",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:fix",
             "label": "Fix",
             "icon": "hammer",
             "enabled": false,
@@ -2033,11 +2033,11 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "command:gate/lander-fix",
+            "action": "command:sync/runner-fix",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
-              "command": "lander-fix",
+              "plugin": "sync",
+              "command": "runner-fix",
               "input": {
                 "mode": "fix"
               }
@@ -2051,7 +2051,7 @@
           {
             "id": "reset",
             "group": "rules",
-            "address": "toolbar:gate.auto-lander/button:reset",
+            "address": "toolbar:sync.runner/button:reset",
             "label": "Reset rules",
             "icon": "trash",
             "enabled": true,
@@ -2061,10 +2061,10 @@
             "badge": null,
             "destructive": true,
             "confirm": true,
-            "action": "command:gate/rules-reset",
+            "action": "command:sync/rules-reset",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
+              "plugin": "sync",
               "command": "rules-reset",
               "input": {}
             },
@@ -2077,8 +2077,8 @@
           {
             "id": "settings",
             "group": "rules",
-            "address": "toolbar:gate.auto-lander/button:settings",
-            "label": "Gate settings",
+            "address": "toolbar:sync.runner/button:settings",
+            "label": "Sync settings",
             "icon": "settings",
             "enabled": true,
             "visible": true,
@@ -2087,10 +2087,10 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "control:view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=gate",
+            "action": "control:view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=sync",
             "invocation": {
               "kind": "control",
-              "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=gate",
+              "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=sync",
               "verb": "open",
               "args": {}
             },
@@ -2103,7 +2103,7 @@
           {
             "id": "home",
             "group": "rules",
-            "address": "toolbar:gate.auto-lander/button:home",
+            "address": "toolbar:sync.runner/button:home",
             "label": "Home",
             "icon": "home",
             "enabled": false,
@@ -2129,7 +2129,7 @@
           {
             "id": "w1",
             "group": "live",
-            "address": "toolbar:gate.auto-lander/button:w1",
+            "address": "toolbar:sync.runner/button:w1",
             "label": "Plan",
             "icon": "layers",
             "enabled": true,
@@ -2155,7 +2155,7 @@
           {
             "id": "w2",
             "group": "live",
-            "address": "toolbar:gate.auto-lander/button:w2",
+            "address": "toolbar:sync.runner/button:w2",
             "label": "Terminal",
             "icon": "chevron-right",
             "enabled": false,
@@ -2181,15 +2181,15 @@
         ]
       }
     },
-    "lander with user overrides and tap off": {
-      "id": "gate.auto-lander",
-      "address": "toolbar:gate.auto-lander",
+    "runner with user overrides and tap off": {
+      "id": "sync.runner",
+      "address": "toolbar:sync.runner",
       "scope": {
         "kind": "view",
-        "id": "gate"
+        "id": "sync"
       },
-      "slot": "auto-lander",
-      "label": "Auto-lander",
+      "slot": "runner",
+      "label": "Sync runner",
       "look": {
         "variant": "icons",
         "align": "start",
@@ -2209,15 +2209,15 @@
       "moreLabel": "More",
       "groups": [
         {
-          "id": "lander",
-          "label": "Lander",
+          "id": "runner",
+          "label": "Runner",
           "provider": null,
           "visible": true,
           "buttons": [
-            "lander/run",
-            "lander/retry",
-            "lander/fix",
-            "lander/pause"
+            "runner/run",
+            "runner/retry",
+            "runner/fix",
+            "runner/pause"
           ]
         },
         {
@@ -2244,7 +2244,7 @@
       ],
       "buttons": [
         {
-          "key": "lander/run",
+          "key": "runner/run",
           "label": "Run now",
           "title": "Run now",
           "icon": "play",
@@ -2258,17 +2258,17 @@
           "priority": 200,
           "overflow": "never",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:run",
+          "address": "toolbar:sync.runner/button:run",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
-            "command": "lander-run",
+            "plugin": "sync",
+            "command": "runner-run",
             "input": {}
           }
         },
         {
-          "key": "lander/retry",
+          "key": "runner/retry",
           "label": "Retry",
           "title": "Retry",
           "icon": "refresh",
@@ -2282,19 +2282,19 @@
           "priority": 100,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:retry",
+          "address": "toolbar:sync.runner/button:retry",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
-            "command": "lander-retry",
+            "plugin": "sync",
+            "command": "runner-retry",
             "input": {
               "build": "b1"
             }
           }
         },
         {
-          "key": "lander/fix",
+          "key": "runner/fix",
           "label": "Fix",
           "title": "Fix",
           "icon": "hammer",
@@ -2308,12 +2308,12 @@
           "priority": 90,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:fix",
+          "address": "toolbar:sync.runner/button:fix",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
-            "command": "lander-fix",
+            "plugin": "sync",
+            "command": "runner-fix",
             "input": {
               "build": "b1",
               "mode": "fix"
@@ -2321,7 +2321,7 @@
           }
         },
         {
-          "key": "lander/pause",
+          "key": "runner/pause",
           "label": "Pause",
           "title": "Pause",
           "icon": "pause",
@@ -2335,11 +2335,11 @@
           "priority": 100,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:pause",
+          "address": "toolbar:sync.runner/button:pause",
           "origin": "asset",
           "invocation": {
             "kind": "handler",
-            "id": "gate.pause",
+            "id": "sync.pause",
             "args": {}
           }
         },
@@ -2358,19 +2358,19 @@
           "priority": 10,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:reset",
+          "address": "toolbar:sync.runner/button:reset",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
+            "plugin": "sync",
             "command": "rules-reset",
             "input": {}
           }
         },
         {
           "key": "rules/settings",
-          "label": "Gate settings",
-          "title": "Gate settings",
+          "label": "Sync settings",
+          "title": "Sync settings",
           "icon": "settings",
           "enabled": true,
           "visible": true,
@@ -2382,11 +2382,11 @@
           "priority": 50,
           "overflow": "always",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:settings",
+          "address": "toolbar:sync.runner/button:settings",
           "origin": "asset",
           "invocation": {
             "kind": "control",
-            "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=gate",
+            "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=sync",
             "verb": "open",
             "args": {}
           }
@@ -2406,7 +2406,7 @@
           "priority": 50,
           "overflow": "auto",
           "requires": "dev.tools",
-          "address": "toolbar:gate.auto-lander/button:home",
+          "address": "toolbar:sync.runner/button:home",
           "origin": "asset",
           "invocation": {
             "kind": "action",
@@ -2430,7 +2430,7 @@
           "priority": 100,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:w1",
+          "address": "toolbar:sync.runner/button:w1",
           "origin": "provider:windows",
           "invocation": {
             "kind": "action",
@@ -2454,7 +2454,7 @@
           "priority": 100,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:w2",
+          "address": "toolbar:sync.runner/button:w2",
           "origin": "provider:windows",
           "invocation": {
             "kind": "action",
@@ -2480,12 +2480,12 @@
       ],
       "state": {
         "contract": "page-toolbar@1",
-        "id": "gate.auto-lander",
-        "asset": "gate-auto-lander",
-        "scope": "view:gate",
-        "slot": "auto-lander",
-        "label": "Auto-lander",
-        "address": "toolbar:gate.auto-lander",
+        "id": "sync.runner",
+        "asset": "sync-runner",
+        "scope": "view:sync",
+        "slot": "runner",
+        "label": "Sync runner",
+        "address": "toolbar:sync.runner",
         "look": {
           "variant": "icons",
           "align": "start",
@@ -2503,8 +2503,8 @@
         "buttons": [
           {
             "id": "run",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:run",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:run",
             "label": "Run now",
             "icon": "play",
             "enabled": true,
@@ -2514,11 +2514,11 @@
             "badge": "2",
             "destructive": false,
             "confirm": false,
-            "action": "command:gate/lander-run",
+            "action": "command:sync/runner-run",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
-              "command": "lander-run",
+              "plugin": "sync",
+              "command": "runner-run",
               "input": {}
             },
             "priority": 200,
@@ -2529,8 +2529,8 @@
           },
           {
             "id": "retry",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:retry",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:retry",
             "label": "Retry",
             "icon": "refresh",
             "enabled": true,
@@ -2540,11 +2540,11 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "command:gate/lander-retry",
+            "action": "command:sync/runner-retry",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
-              "command": "lander-retry",
+              "plugin": "sync",
+              "command": "runner-retry",
               "input": {
                 "build": "b1"
               }
@@ -2557,8 +2557,8 @@
           },
           {
             "id": "fix",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:fix",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:fix",
             "label": "Fix",
             "icon": "hammer",
             "enabled": true,
@@ -2568,11 +2568,11 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "command:gate/lander-fix",
+            "action": "command:sync/runner-fix",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
-              "command": "lander-fix",
+              "plugin": "sync",
+              "command": "runner-fix",
               "input": {
                 "build": "b1",
                 "mode": "fix"
@@ -2586,8 +2586,8 @@
           },
           {
             "id": "pause",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:pause",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:pause",
             "label": "Pause",
             "icon": "pause",
             "enabled": true,
@@ -2597,10 +2597,10 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "handler:gate.pause",
+            "action": "handler:sync.pause",
             "invocation": {
               "kind": "handler",
-              "id": "gate.pause",
+              "id": "sync.pause",
               "args": {}
             },
             "priority": 100,
@@ -2612,7 +2612,7 @@
           {
             "id": "reset",
             "group": "rules",
-            "address": "toolbar:gate.auto-lander/button:reset",
+            "address": "toolbar:sync.runner/button:reset",
             "label": "Reset rules",
             "icon": "trash",
             "enabled": true,
@@ -2622,10 +2622,10 @@
             "badge": null,
             "destructive": true,
             "confirm": true,
-            "action": "command:gate/rules-reset",
+            "action": "command:sync/rules-reset",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
+              "plugin": "sync",
               "command": "rules-reset",
               "input": {}
             },
@@ -2638,8 +2638,8 @@
           {
             "id": "settings",
             "group": "rules",
-            "address": "toolbar:gate.auto-lander/button:settings",
-            "label": "Gate settings",
+            "address": "toolbar:sync.runner/button:settings",
+            "label": "Sync settings",
             "icon": "settings",
             "enabled": true,
             "visible": true,
@@ -2648,10 +2648,10 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "control:view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=gate",
+            "action": "control:view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=sync",
             "invocation": {
               "kind": "control",
-              "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=gate",
+              "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=sync",
               "verb": "open",
               "args": {}
             },
@@ -2664,7 +2664,7 @@
           {
             "id": "home",
             "group": "rules",
-            "address": "toolbar:gate.auto-lander/button:home",
+            "address": "toolbar:sync.runner/button:home",
             "label": "Home",
             "icon": "home",
             "enabled": false,
@@ -2690,7 +2690,7 @@
           {
             "id": "w1",
             "group": "live",
-            "address": "toolbar:gate.auto-lander/button:w1",
+            "address": "toolbar:sync.runner/button:w1",
             "label": "Plan",
             "icon": "layers",
             "enabled": true,
@@ -2716,7 +2716,7 @@
           {
             "id": "w2",
             "group": "live",
-            "address": "toolbar:gate.auto-lander/button:w2",
+            "address": "toolbar:sync.runner/button:w2",
             "label": "Terminal",
             "icon": "chevron-right",
             "enabled": false,
@@ -2742,15 +2742,15 @@
         ]
       }
     },
-    "lander, pause handler not wired, host takes home": {
-      "id": "gate.auto-lander",
-      "address": "toolbar:gate.auto-lander",
+    "runner, pause handler not wired, host takes home": {
+      "id": "sync.runner",
+      "address": "toolbar:sync.runner",
       "scope": {
         "kind": "view",
-        "id": "gate"
+        "id": "sync"
       },
-      "slot": "auto-lander",
-      "label": "Auto-lander",
+      "slot": "runner",
+      "label": "Sync runner",
       "look": {
         "variant": "icons-labels",
         "align": "start",
@@ -2769,15 +2769,15 @@
       "moreLabel": "More",
       "groups": [
         {
-          "id": "lander",
-          "label": "Lander",
+          "id": "runner",
+          "label": "Runner",
           "provider": null,
           "visible": true,
           "buttons": [
-            "lander/run",
-            "lander/retry",
-            "lander/fix",
-            "lander/pause"
+            "runner/run",
+            "runner/retry",
+            "runner/fix",
+            "runner/pause"
           ]
         },
         {
@@ -2804,7 +2804,7 @@
       ],
       "buttons": [
         {
-          "key": "lander/run",
+          "key": "runner/run",
           "label": "Run now",
           "title": "Run now",
           "icon": "play",
@@ -2818,17 +2818,17 @@
           "priority": 200,
           "overflow": "never",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:run",
+          "address": "toolbar:sync.runner/button:run",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
-            "command": "lander-run",
+            "plugin": "sync",
+            "command": "runner-run",
             "input": {}
           }
         },
         {
-          "key": "lander/retry",
+          "key": "runner/retry",
           "label": "Retry",
           "title": "Retry",
           "icon": "refresh",
@@ -2842,19 +2842,19 @@
           "priority": 100,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:retry",
+          "address": "toolbar:sync.runner/button:retry",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
-            "command": "lander-retry",
+            "plugin": "sync",
+            "command": "runner-retry",
             "input": {
               "build": "b1"
             }
           }
         },
         {
-          "key": "lander/fix",
+          "key": "runner/fix",
           "label": "Fix",
           "title": "Fix",
           "icon": "hammer",
@@ -2868,12 +2868,12 @@
           "priority": 90,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:fix",
+          "address": "toolbar:sync.runner/button:fix",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
-            "command": "lander-fix",
+            "plugin": "sync",
+            "command": "runner-fix",
             "input": {
               "build": "b1",
               "mode": "fix"
@@ -2881,13 +2881,13 @@
           }
         },
         {
-          "key": "lander/pause",
+          "key": "runner/pause",
           "label": "Pause",
-          "title": "Pause — not wired: no handler \"gate.pause\" on this page",
+          "title": "Pause — not wired: no handler \"sync.pause\" on this page",
           "icon": "pause",
           "enabled": false,
           "visible": true,
-          "reason": "not wired: no handler \"gate.pause\" on this page",
+          "reason": "not wired: no handler \"sync.pause\" on this page",
           "pressed": false,
           "badge": null,
           "destructive": false,
@@ -2895,11 +2895,11 @@
           "priority": 100,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:pause",
+          "address": "toolbar:sync.runner/button:pause",
           "origin": "asset",
           "invocation": {
             "kind": "handler",
-            "id": "gate.pause",
+            "id": "sync.pause",
             "args": {}
           }
         },
@@ -2918,19 +2918,19 @@
           "priority": 10,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:reset",
+          "address": "toolbar:sync.runner/button:reset",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
+            "plugin": "sync",
             "command": "rules-reset",
             "input": {}
           }
         },
         {
           "key": "rules/settings",
-          "label": "Gate settings",
-          "title": "Gate settings",
+          "label": "Sync settings",
+          "title": "Sync settings",
           "icon": "settings",
           "enabled": true,
           "visible": true,
@@ -2942,11 +2942,11 @@
           "priority": 50,
           "overflow": "always",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:settings",
+          "address": "toolbar:sync.runner/button:settings",
           "origin": "asset",
           "invocation": {
             "kind": "control",
-            "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=gate",
+            "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=sync",
             "verb": "open",
             "args": {}
           }
@@ -2966,7 +2966,7 @@
           "priority": 100,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:w1",
+          "address": "toolbar:sync.runner/button:w1",
           "origin": "provider:windows",
           "invocation": {
             "kind": "action",
@@ -2990,7 +2990,7 @@
           "priority": 100,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:w2",
+          "address": "toolbar:sync.runner/button:w2",
           "origin": "provider:windows",
           "invocation": {
             "kind": "action",
@@ -3020,12 +3020,12 @@
       ],
       "state": {
         "contract": "page-toolbar@1",
-        "id": "gate.auto-lander",
-        "asset": "gate-auto-lander",
-        "scope": "view:gate",
-        "slot": "auto-lander",
-        "label": "Auto-lander",
-        "address": "toolbar:gate.auto-lander",
+        "id": "sync.runner",
+        "asset": "sync-runner",
+        "scope": "view:sync",
+        "slot": "runner",
+        "label": "Sync runner",
+        "address": "toolbar:sync.runner",
         "look": {
           "variant": "icons-labels",
           "align": "start",
@@ -3042,8 +3042,8 @@
         "buttons": [
           {
             "id": "run",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:run",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:run",
             "label": "Run now",
             "icon": "play",
             "enabled": true,
@@ -3053,11 +3053,11 @@
             "badge": "2",
             "destructive": false,
             "confirm": false,
-            "action": "command:gate/lander-run",
+            "action": "command:sync/runner-run",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
-              "command": "lander-run",
+              "plugin": "sync",
+              "command": "runner-run",
               "input": {}
             },
             "priority": 200,
@@ -3068,8 +3068,8 @@
           },
           {
             "id": "retry",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:retry",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:retry",
             "label": "Retry",
             "icon": "refresh",
             "enabled": true,
@@ -3079,11 +3079,11 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "command:gate/lander-retry",
+            "action": "command:sync/runner-retry",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
-              "command": "lander-retry",
+              "plugin": "sync",
+              "command": "runner-retry",
               "input": {
                 "build": "b1"
               }
@@ -3096,8 +3096,8 @@
           },
           {
             "id": "fix",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:fix",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:fix",
             "label": "Fix",
             "icon": "hammer",
             "enabled": true,
@@ -3107,11 +3107,11 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "command:gate/lander-fix",
+            "action": "command:sync/runner-fix",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
-              "command": "lander-fix",
+              "plugin": "sync",
+              "command": "runner-fix",
               "input": {
                 "build": "b1",
                 "mode": "fix"
@@ -3125,21 +3125,21 @@
           },
           {
             "id": "pause",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:pause",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:pause",
             "label": "Pause",
             "icon": "pause",
             "enabled": false,
             "visible": true,
-            "reason": "not wired: no handler \"gate.pause\" on this page",
+            "reason": "not wired: no handler \"sync.pause\" on this page",
             "pressed": false,
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "handler:gate.pause",
+            "action": "handler:sync.pause",
             "invocation": {
               "kind": "handler",
-              "id": "gate.pause",
+              "id": "sync.pause",
               "args": {}
             },
             "priority": 100,
@@ -3151,7 +3151,7 @@
           {
             "id": "reset",
             "group": "rules",
-            "address": "toolbar:gate.auto-lander/button:reset",
+            "address": "toolbar:sync.runner/button:reset",
             "label": "Reset rules",
             "icon": "trash",
             "enabled": true,
@@ -3161,10 +3161,10 @@
             "badge": null,
             "destructive": true,
             "confirm": true,
-            "action": "command:gate/rules-reset",
+            "action": "command:sync/rules-reset",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
+              "plugin": "sync",
               "command": "rules-reset",
               "input": {}
             },
@@ -3177,8 +3177,8 @@
           {
             "id": "settings",
             "group": "rules",
-            "address": "toolbar:gate.auto-lander/button:settings",
-            "label": "Gate settings",
+            "address": "toolbar:sync.runner/button:settings",
+            "label": "Sync settings",
             "icon": "settings",
             "enabled": true,
             "visible": true,
@@ -3187,10 +3187,10 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "control:view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=gate",
+            "action": "control:view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=sync",
             "invocation": {
               "kind": "control",
-              "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=gate",
+              "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=sync",
               "verb": "open",
               "args": {}
             },
@@ -3203,7 +3203,7 @@
           {
             "id": "w1",
             "group": "live",
-            "address": "toolbar:gate.auto-lander/button:w1",
+            "address": "toolbar:sync.runner/button:w1",
             "label": "Plan",
             "icon": "layers",
             "enabled": true,
@@ -3229,7 +3229,7 @@
           {
             "id": "w2",
             "group": "live",
-            "address": "toolbar:gate.auto-lander/button:w2",
+            "address": "toolbar:sync.runner/button:w2",
             "label": "Terminal",
             "icon": "chevron-right",
             "enabled": false,
@@ -3255,15 +3255,15 @@
         ]
       }
     },
-    "lander, host locks reset": {
-      "id": "gate.auto-lander",
-      "address": "toolbar:gate.auto-lander",
+    "runner, host locks reset": {
+      "id": "sync.runner",
+      "address": "toolbar:sync.runner",
       "scope": {
         "kind": "view",
-        "id": "gate"
+        "id": "sync"
       },
-      "slot": "auto-lander",
-      "label": "Auto-lander",
+      "slot": "runner",
+      "label": "Sync runner",
       "look": {
         "variant": "icons-labels",
         "align": "start",
@@ -3282,15 +3282,15 @@
       "moreLabel": "More",
       "groups": [
         {
-          "id": "lander",
-          "label": "Lander",
+          "id": "runner",
+          "label": "Runner",
           "provider": null,
           "visible": true,
           "buttons": [
-            "lander/run",
-            "lander/retry",
-            "lander/fix",
-            "lander/pause"
+            "runner/run",
+            "runner/retry",
+            "runner/fix",
+            "runner/pause"
           ]
         },
         {
@@ -3317,7 +3317,7 @@
       ],
       "buttons": [
         {
-          "key": "lander/run",
+          "key": "runner/run",
           "label": "Run now",
           "title": "Run now",
           "icon": "play",
@@ -3331,17 +3331,17 @@
           "priority": 200,
           "overflow": "never",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:run",
+          "address": "toolbar:sync.runner/button:run",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
-            "command": "lander-run",
+            "plugin": "sync",
+            "command": "runner-run",
             "input": {}
           }
         },
         {
-          "key": "lander/retry",
+          "key": "runner/retry",
           "label": "Retry",
           "title": "Retry",
           "icon": "refresh",
@@ -3355,19 +3355,19 @@
           "priority": 100,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:retry",
+          "address": "toolbar:sync.runner/button:retry",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
-            "command": "lander-retry",
+            "plugin": "sync",
+            "command": "runner-retry",
             "input": {
               "build": "b1"
             }
           }
         },
         {
-          "key": "lander/fix",
+          "key": "runner/fix",
           "label": "Fix",
           "title": "Fix",
           "icon": "hammer",
@@ -3381,12 +3381,12 @@
           "priority": 90,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:fix",
+          "address": "toolbar:sync.runner/button:fix",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
-            "command": "lander-fix",
+            "plugin": "sync",
+            "command": "runner-fix",
             "input": {
               "build": "b1",
               "mode": "fix"
@@ -3394,7 +3394,7 @@
           }
         },
         {
-          "key": "lander/pause",
+          "key": "runner/pause",
           "label": "Pause",
           "title": "Pause",
           "icon": "pause",
@@ -3408,11 +3408,11 @@
           "priority": 100,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:pause",
+          "address": "toolbar:sync.runner/button:pause",
           "origin": "asset",
           "invocation": {
             "kind": "handler",
-            "id": "gate.pause",
+            "id": "sync.pause",
             "args": {}
           }
         },
@@ -3431,19 +3431,19 @@
           "priority": 10,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:reset",
+          "address": "toolbar:sync.runner/button:reset",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
+            "plugin": "sync",
             "command": "rules-reset",
             "input": {}
           }
         },
         {
           "key": "rules/settings",
-          "label": "Gate settings",
-          "title": "Gate settings",
+          "label": "Sync settings",
+          "title": "Sync settings",
           "icon": "settings",
           "enabled": true,
           "visible": true,
@@ -3455,11 +3455,11 @@
           "priority": 50,
           "overflow": "always",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:settings",
+          "address": "toolbar:sync.runner/button:settings",
           "origin": "asset",
           "invocation": {
             "kind": "control",
-            "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=gate",
+            "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=sync",
             "verb": "open",
             "args": {}
           }
@@ -3479,7 +3479,7 @@
           "priority": 50,
           "overflow": "auto",
           "requires": "dev.tools",
-          "address": "toolbar:gate.auto-lander/button:home",
+          "address": "toolbar:sync.runner/button:home",
           "origin": "asset",
           "invocation": {
             "kind": "action",
@@ -3503,7 +3503,7 @@
           "priority": 100,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:w1",
+          "address": "toolbar:sync.runner/button:w1",
           "origin": "provider:windows",
           "invocation": {
             "kind": "action",
@@ -3527,7 +3527,7 @@
           "priority": 100,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:w2",
+          "address": "toolbar:sync.runner/button:w2",
           "origin": "provider:windows",
           "invocation": {
             "kind": "action",
@@ -3553,12 +3553,12 @@
       ],
       "state": {
         "contract": "page-toolbar@1",
-        "id": "gate.auto-lander",
-        "asset": "gate-auto-lander",
-        "scope": "view:gate",
-        "slot": "auto-lander",
-        "label": "Auto-lander",
-        "address": "toolbar:gate.auto-lander",
+        "id": "sync.runner",
+        "asset": "sync-runner",
+        "scope": "view:sync",
+        "slot": "runner",
+        "label": "Sync runner",
+        "address": "toolbar:sync.runner",
         "look": {
           "variant": "icons-labels",
           "align": "start",
@@ -3575,8 +3575,8 @@
         "buttons": [
           {
             "id": "run",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:run",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:run",
             "label": "Run now",
             "icon": "play",
             "enabled": true,
@@ -3586,11 +3586,11 @@
             "badge": "2",
             "destructive": false,
             "confirm": false,
-            "action": "command:gate/lander-run",
+            "action": "command:sync/runner-run",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
-              "command": "lander-run",
+              "plugin": "sync",
+              "command": "runner-run",
               "input": {}
             },
             "priority": 200,
@@ -3601,8 +3601,8 @@
           },
           {
             "id": "retry",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:retry",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:retry",
             "label": "Retry",
             "icon": "refresh",
             "enabled": true,
@@ -3612,11 +3612,11 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "command:gate/lander-retry",
+            "action": "command:sync/runner-retry",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
-              "command": "lander-retry",
+              "plugin": "sync",
+              "command": "runner-retry",
               "input": {
                 "build": "b1"
               }
@@ -3629,8 +3629,8 @@
           },
           {
             "id": "fix",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:fix",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:fix",
             "label": "Fix",
             "icon": "hammer",
             "enabled": true,
@@ -3640,11 +3640,11 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "command:gate/lander-fix",
+            "action": "command:sync/runner-fix",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
-              "command": "lander-fix",
+              "plugin": "sync",
+              "command": "runner-fix",
               "input": {
                 "build": "b1",
                 "mode": "fix"
@@ -3658,8 +3658,8 @@
           },
           {
             "id": "pause",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:pause",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:pause",
             "label": "Pause",
             "icon": "pause",
             "enabled": true,
@@ -3669,10 +3669,10 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "handler:gate.pause",
+            "action": "handler:sync.pause",
             "invocation": {
               "kind": "handler",
-              "id": "gate.pause",
+              "id": "sync.pause",
               "args": {}
             },
             "priority": 100,
@@ -3684,7 +3684,7 @@
           {
             "id": "reset",
             "group": "rules",
-            "address": "toolbar:gate.auto-lander/button:reset",
+            "address": "toolbar:sync.runner/button:reset",
             "label": "Reset rules",
             "icon": "trash",
             "enabled": false,
@@ -3694,10 +3694,10 @@
             "badge": null,
             "destructive": true,
             "confirm": true,
-            "action": "command:gate/rules-reset",
+            "action": "command:sync/rules-reset",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
+              "plugin": "sync",
               "command": "rules-reset",
               "input": {}
             },
@@ -3710,8 +3710,8 @@
           {
             "id": "settings",
             "group": "rules",
-            "address": "toolbar:gate.auto-lander/button:settings",
-            "label": "Gate settings",
+            "address": "toolbar:sync.runner/button:settings",
+            "label": "Sync settings",
             "icon": "settings",
             "enabled": true,
             "visible": true,
@@ -3720,10 +3720,10 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "control:view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=gate",
+            "action": "control:view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=sync",
             "invocation": {
               "kind": "control",
-              "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=gate",
+              "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=sync",
               "verb": "open",
               "args": {}
             },
@@ -3736,7 +3736,7 @@
           {
             "id": "home",
             "group": "rules",
-            "address": "toolbar:gate.auto-lander/button:home",
+            "address": "toolbar:sync.runner/button:home",
             "label": "Home",
             "icon": "home",
             "enabled": false,
@@ -3762,7 +3762,7 @@
           {
             "id": "w1",
             "group": "live",
-            "address": "toolbar:gate.auto-lander/button:w1",
+            "address": "toolbar:sync.runner/button:w1",
             "label": "Plan",
             "icon": "layers",
             "enabled": true,
@@ -3788,7 +3788,7 @@
           {
             "id": "w2",
             "group": "live",
-            "address": "toolbar:gate.auto-lander/button:w2",
+            "address": "toolbar:sync.runner/button:w2",
             "label": "Terminal",
             "icon": "chevron-right",
             "enabled": false,
@@ -3814,15 +3814,15 @@
         ]
       }
     },
-    "lander, no registries: everything assumed wired": {
-      "id": "gate.auto-lander",
-      "address": "toolbar:gate.auto-lander",
+    "runner, no registries: everything assumed wired": {
+      "id": "sync.runner",
+      "address": "toolbar:sync.runner",
       "scope": {
         "kind": "view",
-        "id": "gate"
+        "id": "sync"
       },
-      "slot": "auto-lander",
-      "label": "Auto-lander",
+      "slot": "runner",
+      "label": "Sync runner",
       "look": {
         "variant": "icons-labels",
         "align": "start",
@@ -3841,15 +3841,15 @@
       "moreLabel": "More",
       "groups": [
         {
-          "id": "lander",
-          "label": "Lander",
+          "id": "runner",
+          "label": "Runner",
           "provider": null,
           "visible": true,
           "buttons": [
-            "lander/run",
-            "lander/retry",
-            "lander/fix",
-            "lander/pause"
+            "runner/run",
+            "runner/retry",
+            "runner/fix",
+            "runner/pause"
           ]
         },
         {
@@ -3873,7 +3873,7 @@
       ],
       "buttons": [
         {
-          "key": "lander/run",
+          "key": "runner/run",
           "label": "Run now",
           "title": "Run now",
           "icon": "play",
@@ -3887,17 +3887,17 @@
           "priority": 200,
           "overflow": "never",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:run",
+          "address": "toolbar:sync.runner/button:run",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
-            "command": "lander-run",
+            "plugin": "sync",
+            "command": "runner-run",
             "input": {}
           }
         },
         {
-          "key": "lander/retry",
+          "key": "runner/retry",
           "label": "Retry",
           "title": "Retry",
           "icon": "refresh",
@@ -3911,19 +3911,19 @@
           "priority": 100,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:retry",
+          "address": "toolbar:sync.runner/button:retry",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
-            "command": "lander-retry",
+            "plugin": "sync",
+            "command": "runner-retry",
             "input": {
               "build": "b1"
             }
           }
         },
         {
-          "key": "lander/fix",
+          "key": "runner/fix",
           "label": "Fix",
           "title": "Fix",
           "icon": "hammer",
@@ -3937,12 +3937,12 @@
           "priority": 90,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:fix",
+          "address": "toolbar:sync.runner/button:fix",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
-            "command": "lander-fix",
+            "plugin": "sync",
+            "command": "runner-fix",
             "input": {
               "build": "b1",
               "mode": "fix"
@@ -3950,7 +3950,7 @@
           }
         },
         {
-          "key": "lander/pause",
+          "key": "runner/pause",
           "label": "Pause",
           "title": "Pause",
           "icon": "pause",
@@ -3964,11 +3964,11 @@
           "priority": 100,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:pause",
+          "address": "toolbar:sync.runner/button:pause",
           "origin": "asset",
           "invocation": {
             "kind": "handler",
-            "id": "gate.pause",
+            "id": "sync.pause",
             "args": {}
           }
         },
@@ -3987,19 +3987,19 @@
           "priority": 10,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:reset",
+          "address": "toolbar:sync.runner/button:reset",
           "origin": "asset",
           "invocation": {
             "kind": "command",
-            "plugin": "gate",
+            "plugin": "sync",
             "command": "rules-reset",
             "input": {}
           }
         },
         {
           "key": "rules/settings",
-          "label": "Gate settings",
-          "title": "Gate settings",
+          "label": "Sync settings",
+          "title": "Sync settings",
           "icon": "settings",
           "enabled": true,
           "visible": true,
@@ -4011,11 +4011,11 @@
           "priority": 50,
           "overflow": "always",
           "requires": null,
-          "address": "toolbar:gate.auto-lander/button:settings",
+          "address": "toolbar:sync.runner/button:settings",
           "origin": "asset",
           "invocation": {
             "kind": "control",
-            "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=gate",
+            "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=sync",
             "verb": "open",
             "args": {}
           }
@@ -4035,7 +4035,7 @@
           "priority": 50,
           "overflow": "auto",
           "requires": "dev.tools",
-          "address": "toolbar:gate.auto-lander/button:home",
+          "address": "toolbar:sync.runner/button:home",
           "origin": "asset",
           "invocation": {
             "kind": "action",
@@ -4059,12 +4059,12 @@
       ],
       "state": {
         "contract": "page-toolbar@1",
-        "id": "gate.auto-lander",
-        "asset": "gate-auto-lander",
-        "scope": "view:gate",
-        "slot": "auto-lander",
-        "label": "Auto-lander",
-        "address": "toolbar:gate.auto-lander",
+        "id": "sync.runner",
+        "asset": "sync-runner",
+        "scope": "view:sync",
+        "slot": "runner",
+        "label": "Sync runner",
+        "address": "toolbar:sync.runner",
         "look": {
           "variant": "icons-labels",
           "align": "start",
@@ -4081,8 +4081,8 @@
         "buttons": [
           {
             "id": "run",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:run",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:run",
             "label": "Run now",
             "icon": "play",
             "enabled": true,
@@ -4092,11 +4092,11 @@
             "badge": "2",
             "destructive": false,
             "confirm": false,
-            "action": "command:gate/lander-run",
+            "action": "command:sync/runner-run",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
-              "command": "lander-run",
+              "plugin": "sync",
+              "command": "runner-run",
               "input": {}
             },
             "priority": 200,
@@ -4107,8 +4107,8 @@
           },
           {
             "id": "retry",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:retry",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:retry",
             "label": "Retry",
             "icon": "refresh",
             "enabled": true,
@@ -4118,11 +4118,11 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "command:gate/lander-retry",
+            "action": "command:sync/runner-retry",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
-              "command": "lander-retry",
+              "plugin": "sync",
+              "command": "runner-retry",
               "input": {
                 "build": "b1"
               }
@@ -4135,8 +4135,8 @@
           },
           {
             "id": "fix",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:fix",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:fix",
             "label": "Fix",
             "icon": "hammer",
             "enabled": true,
@@ -4146,11 +4146,11 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "command:gate/lander-fix",
+            "action": "command:sync/runner-fix",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
-              "command": "lander-fix",
+              "plugin": "sync",
+              "command": "runner-fix",
               "input": {
                 "build": "b1",
                 "mode": "fix"
@@ -4164,8 +4164,8 @@
           },
           {
             "id": "pause",
-            "group": "lander",
-            "address": "toolbar:gate.auto-lander/button:pause",
+            "group": "runner",
+            "address": "toolbar:sync.runner/button:pause",
             "label": "Pause",
             "icon": "pause",
             "enabled": true,
@@ -4175,10 +4175,10 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "handler:gate.pause",
+            "action": "handler:sync.pause",
             "invocation": {
               "kind": "handler",
-              "id": "gate.pause",
+              "id": "sync.pause",
               "args": {}
             },
             "priority": 100,
@@ -4190,7 +4190,7 @@
           {
             "id": "reset",
             "group": "rules",
-            "address": "toolbar:gate.auto-lander/button:reset",
+            "address": "toolbar:sync.runner/button:reset",
             "label": "Reset rules",
             "icon": "trash",
             "enabled": true,
@@ -4200,10 +4200,10 @@
             "badge": null,
             "destructive": true,
             "confirm": true,
-            "action": "command:gate/rules-reset",
+            "action": "command:sync/rules-reset",
             "invocation": {
               "kind": "command",
-              "plugin": "gate",
+              "plugin": "sync",
               "command": "rules-reset",
               "input": {}
             },
@@ -4216,8 +4216,8 @@
           {
             "id": "settings",
             "group": "rules",
-            "address": "toolbar:gate.auto-lander/button:settings",
-            "label": "Gate settings",
+            "address": "toolbar:sync.runner/button:settings",
+            "label": "Sync settings",
             "icon": "settings",
             "enabled": true,
             "visible": true,
@@ -4226,10 +4226,10 @@
             "badge": null,
             "destructive": false,
             "confirm": false,
-            "action": "control:view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=gate",
+            "action": "control:view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=sync",
             "invocation": {
               "kind": "control",
-              "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=gate",
+              "address": "view:settings/tab:settings.tabs=plugins/subtab:settings.subtabs=sync",
               "verb": "open",
               "args": {}
             },
@@ -4242,7 +4242,7 @@
           {
             "id": "home",
             "group": "rules",
-            "address": "toolbar:gate.auto-lander/button:home",
+            "address": "toolbar:sync.runner/button:home",
             "label": "Home",
             "icon": "home",
             "enabled": true,
@@ -4269,11 +4269,11 @@
       }
     },
     "plugin main toolbar": {
-      "id": "ai.amberx.axf.console.builds-page",
-      "address": "toolbar:ai.amberx.axf.console.builds-page",
+      "id": "ai.amberx.axf.console.sample-page",
+      "address": "toolbar:ai.amberx.axf.console.sample-page",
       "scope": {
         "kind": "plugin",
-        "id": "ai.amberx.axf.console.builds-page"
+        "id": "ai.amberx.axf.console.sample-page"
       },
       "slot": "main",
       "label": "Builds",
@@ -4315,7 +4315,7 @@
           "priority": 100,
           "overflow": "auto",
           "requires": null,
-          "address": "toolbar:ai.amberx.axf.console.builds-page/button:refresh",
+          "address": "toolbar:ai.amberx.axf.console.sample-page/button:refresh",
           "origin": "asset",
           "invocation": {
             "kind": "action",
@@ -4332,12 +4332,12 @@
       "more": [],
       "state": {
         "contract": "page-toolbar@1",
-        "id": "ai.amberx.axf.console.builds-page",
+        "id": "ai.amberx.axf.console.sample-page",
         "asset": "builds-main",
-        "scope": "plugin:ai.amberx.axf.console.builds-page",
+        "scope": "plugin:ai.amberx.axf.console.sample-page",
         "slot": "main",
         "label": "Builds",
-        "address": "toolbar:ai.amberx.axf.console.builds-page",
+        "address": "toolbar:ai.amberx.axf.console.sample-page",
         "look": {
           "variant": "icons-labels",
           "align": "start",
@@ -4350,7 +4350,7 @@
           {
             "id": "refresh",
             "group": "g",
-            "address": "toolbar:ai.amberx.axf.console.builds-page/button:refresh",
+            "address": "toolbar:ai.amberx.axf.console.sample-page/button:refresh",
             "label": "Refresh",
             "icon": "refresh",
             "enabled": true,
@@ -4698,14 +4698,14 @@
     }
   },
   "match": {
-    "gate-auto-lander ← view + slot": true,
-    "gate-auto-lander ← view main slot: none": false,
-    "gate-auto-lander ← plugin main": false,
-    "gate-auto-lander ← plugin with its view too": false,
-    "gate-auto-lander ← user pick wins": true,
-    "gate-auto-lander ← user pick of an unknown asset falls back": true,
-    "gate-auto-lander ← case-insensitive view": true,
-    "gate-auto-lander ← unknown page": false,
+    "sync-runner ← view + slot": true,
+    "sync-runner ← view main slot: none": false,
+    "sync-runner ← plugin main": false,
+    "sync-runner ← plugin with its view too": false,
+    "sync-runner ← user pick wins": true,
+    "sync-runner ← user pick of an unknown asset falls back": true,
+    "sync-runner ← case-insensitive view": true,
+    "sync-runner ← unknown page": false,
     "builds-main ← view + slot": false,
     "builds-main ← view main slot: none": false,
     "builds-main ← plugin main": true,
@@ -4725,15 +4725,15 @@
   },
   "pick": {
     "view + slot": {
-      "id": "gate.auto-lander",
-      "asset": "gate-auto-lander"
+      "id": "sync.runner",
+      "asset": "sync-runner"
     },
     "view main slot: none": {
-      "id": "gate",
+      "id": "sync",
       "asset": null
     },
     "plugin main": {
-      "id": "ai.amberx.axf.console.builds-page",
+      "id": "ai.amberx.axf.console.sample-page",
       "asset": "builds-main"
     },
     "plugin with its view too": {
@@ -4741,16 +4741,16 @@
       "asset": "builds-main"
     },
     "user pick wins": {
-      "id": "gate.auto-lander",
+      "id": "sync.runner",
       "asset": "editor-classic-copy"
     },
     "user pick of an unknown asset falls back": {
-      "id": "gate.auto-lander",
-      "asset": "gate-auto-lander"
+      "id": "sync.runner",
+      "asset": "sync-runner"
     },
     "case-insensitive view": {
-      "id": "gate.auto-lander",
-      "asset": "gate-auto-lander"
+      "id": "sync.runner",
+      "asset": "sync-runner"
     },
     "unknown page": {
       "id": "nowhere",
@@ -4758,10 +4758,10 @@
     }
   },
   "settingsIds": {
-    "view:gate / -": "gate",
-    "view:gate / auto-lander": "gate.auto-lander",
-    "view:gate / main": "gate",
-    "plugin:ai.amberx.axf.console.builds-page / queue": "ai.amberx.axf.console.builds-page.queue",
+    "view:sync / -": "sync",
+    "view:sync / runner": "sync.runner",
+    "view:sync / main": "sync",
+    "plugin:ai.amberx.axf.console.sample-page / queue": "ai.amberx.axf.console.sample-page.queue",
     "app / x": "app",
     "view:PlanStudio2 / tree": "planstudio2.tree"
   },
@@ -4912,10 +4912,10 @@
         "build": "b1"
       }
     },
-    "command:gate/lander-run": {
+    "command:sync/runner-run": {
       "kind": "command",
-      "plugin": "gate",
-      "command": "lander-run",
+      "plugin": "sync",
+      "command": "runner-run",
       "input": {
         "build": "b1"
       }
@@ -4960,18 +4960,18 @@
         "build": "b1"
       }
     },
-    "handler:gate.pause": {
+    "handler:sync.pause": {
       "kind": "handler",
-      "id": "gate.pause",
+      "id": "sync.pause",
       "args": {
         "build": "b1"
       }
     }
   },
   "find": {
-    "byId": "lander/retry",
+    "byId": "runner/retry",
     "byKey": "rules/reset",
-    "caseInsensitive": "lander/retry",
+    "caseInsensitive": "runner/retry",
     "missing": null
   },
   "starters": {
@@ -5540,7 +5540,7 @@
   },
   "suggest": [
     {
-      "ref": "command:gate/rules-reset",
+      "ref": "command:sync/rules-reset",
       "label": "reset to defaults",
       "icon": "trash",
       "readOnly": false,
@@ -5548,7 +5548,7 @@
       "confirm": true
     },
     {
-      "ref": "command:gate/lander-run",
+      "ref": "command:sync/runner-run",
       "label": "run now",
       "icon": "play",
       "readOnly": false,
@@ -5556,15 +5556,15 @@
       "confirm": false
     },
     {
-      "ref": "command:gate/lander-pause",
+      "ref": "command:sync/runner-pause",
       "label": "pause",
-      "icon": "pause",
+      "icon": "play",
       "readOnly": false,
       "destructive": false,
       "confirm": false
     },
     {
-      "ref": "command:gate/rules-list",
+      "ref": "command:sync/rules-list",
       "label": "list",
       "icon": "list",
       "readOnly": true,

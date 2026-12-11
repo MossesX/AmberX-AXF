@@ -414,19 +414,10 @@ export function cardForSource(src, extra = {}) {
  * suggestion with none is left out. Open list: add words here, never a card per plugin.
  */
 export const CARD_SUGGESTIONS = [
-  { id: 'builds-running', title: 'Builds running', icon: 'layers', candidates: [
-    { plugin: 'builds-page', command: 'progress', path: 'active', reduce: 'count', view: 'number', refresh: 'live' },
-    { plugin: 'build-orchestrator', command: 'state', path: 'builds', where: { status: 'running' }, reduce: 'count', view: 'number', refresh: 'live' },
-  ] },
-  { id: 'build-progress', title: 'Build progress', icon: 'chart', candidates: [
-    { plugin: 'builds-page', command: 'progress', path: 'progress', view: 'meter', fields: { value: 'done', max: 'total', label: 'Steps done' }, refresh: 'live' },
-  ] },
   { id: 'cost-today', title: 'Agent spend today', icon: 'zap', unit: 'USD', candidates: [
-    { plugin: 'agent-swarm', command: 'state', path: 'state.spend.*.today.usd', reduce: 'sum', view: 'number', refresh: 'every', every: 300 },
     { plugin: 'ai-assistant', command: 'usage', path: 'today.usd', view: 'number', refresh: 'every', every: 300 },
   ] },
   { id: 'agents-working', title: 'Agents working', icon: 'user', candidates: [
-    { plugin: 'agent-swarm', command: 'state', path: 'state.runs', reduce: 'count', view: 'number', refresh: 'live' },
     { plugin: 'agent-manager', command: 'runs', reduce: 'count', view: 'number', refresh: 'live' },
   ] },
   { id: 'approvals-waiting', title: 'Approvals waiting', icon: 'bell', candidates: [
@@ -441,9 +432,6 @@ export const CARD_SUGGESTIONS = [
   ] },
   { id: 'server-disk', title: 'Server disk', icon: 'monitor', unit: '%', candidates: [ // axf-plugin:maintenance
     { plugin: 'maintenance', command: 'summary', path: 'disk', view: 'meter', fields: { value: 'pct', max: 'max', label: 'Disk used' }, refresh: 'every', every: 120 },
-  ] },
-  { id: 'changes-live', title: 'Codebase changes', icon: 'clock', candidates: [
-    { plugin: 'codebase-changes', command: 'entries', path: 'items', view: 'feed', fields: { title: 'title', at: 'updatedAt', subtitle: 'state' }, limit: 6, refresh: 'live' },
   ] },
 ];
 
