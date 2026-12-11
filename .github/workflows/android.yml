@@ -7,7 +7,6 @@ name: Android framework + console
 # lander's pre-merge pass: the build waits its turn, the lander pulls the latest main into the branch and only then
 # starts this workflow on it (workflow_dispatch, deploy/lander/run.mjs running-ci), and merges on green. So there is no
 # `pull_request` trigger here and no push trigger on a build branch (claude/**, lander/**): opening a PR or pushing a
-# step starts nothing. deploy/lander/test/ci-triggers.test.mjs holds every workflow to this.
 on:
   push:
     # main, and the merge queue's branches: queue/batch (main + every PR in the batch: the one full run a batch gets) or queue/pr-<n> in stack mode
@@ -161,95 +160,25 @@ jobs:
       - run: node framework/spec/check-project-fixtures.mjs          # JS validator = reference fixtures
       - run: node framework/spec/check-plugin-catalog.mjs            # plugin-catalog@1: pack, publish, verify, install guards
       - run: node framework/spec/check-axf-server.mjs                # wall-signature + plugin-package fixtures still match their references
-      - run: node framework/spec/check-build-steps.mjs              # small-steps rule: pending + build-queue step cores
-      - run: node framework/spec/check-profiles.mjs                 # every build profile folder is registered in framework/plan/profiles.json
-      - run: node framework/spec/check-feature-matrix.mjs           # feature-matrix@1: contract + Apply engine replay fixtures/feature-matrix.json
-      - run: node framework/spec/check-builds-store.mjs             # builds@1: migration loses nothing, projections round-trip, reorder, rename, divide, harvest, Restore default, Apply/Discard
-      - run: node framework/spec/check-one-store.mjs                # one-store@1: plans + builds as rows of one table lose nothing (counts, ids, records), everything that exists goes to profile old, fresh holds only landed builds + the four plans, the reset is a dry run first and idempotent
-      - run: node framework/spec/check-pipeline-status-rows.mjs    # pipeline status as store rows: a status write changes one build row and writes no status file; a page by status / project has the right rows, totals and counts
-      - run: node framework/spec/check-build-id.mjs                # build-id@1: new build ids fit the vps tools' 40-char pattern, collisions get suffixes, legacy long ids get aliases
-      - run: node framework/spec/check-build-id-makers.mjs         # build-id@1: one maker. Fails when any file but framework/core/build-id.mjs makes a build ID (helpers, own makers, ids from titles or templates); every rule self-tested
-      - run: node framework/spec/check-store-encoding.mjs           # store transport and encoding (deep audit part B): multi-byte text across 64 KB chunks byte for byte, unknown fields kept, store version, journal diffs + gzip, mojibake repair
-      - run: node framework/spec/check-builds-store-lock.mjs        # a store read never fails on the lock (GET /api/build-queue 500, urgent-console-perf)
-      - run: node framework/spec/check-build-origin.mjs            # build-origin@1: Brett's verbatim words on every build, never lost on merge, brief capture, backfill
-      - run: node framework/spec/check-builds-live.mjs              # builds-live: store writes reach main (status-only commits, rebase-retry, never forced), parallel writers, newer-wins merge driver, heal, reconciler matching
-      - run: node framework/spec/check-builds-live-tables.mjs       # builds-live once the store is on axf-data's tables: the publish never rewrites store.json on main, pull and sync take nothing from it
-      - run: node framework/cli/crew-say.mjs check                 # crew-sections@1: every section that posts in the group chat has an owner on the crew (registry, events, literal ids)
-      - run: node framework/spec/check-agent-slots.mjs              # agent-slots@1: cap, queue order, priority, auto-start, finished sessions closed, memory guard, hot reload, heavy lock, claude-headless.sh end to end
-      - run: node framework/spec/check-build-limit.mjs              # build-limit@1: hard limit counts what really runs, N+1 refused (claude-headless.sh end to end), Brett-only set, docker/slice caps, only Queued builds take slots
-      - run: node framework/spec/check-pipeline-cli.mjs             # `axf pipeline status|events|service`: asks the console for the routes REST serves, with the token; --local reads the same snapshot without it
       - run: node framework/spec/check-settings-sources.mjs         # settings-sources@1: one stored key and one wording per setting; the CI check fails on an alias registered or stored again, a key name in two stores, a screen keeping its own copy; the resolver refuses a write from a store that is not the owner; duplicates ratchet (settings-sources-baseline.json) only goes down
-      - run: node framework/spec/check-build-lock.mjs               # build-lock@1: one live session per build: tmux axf-<id>*, claude pids in the worktree, a heartbeat lock that expires; double dispatch refused
-      - run: node framework/spec/check-watchdog-keep-landed.mjs     # watchdog-keep-landed@1: a build whose step branches are all in main is marked landed with the merging PR; the verdict is pure, the git side runs on a throwaway repo
-      - run: node framework/spec/check-reaper.mjs                   # vps-reaper@1: finished claude -p killed and handed to the lander, working builds never touched, dead tmux / ghost slots / ownerless heavy locks / leftover test servers / stale temp folders cleared, every kill logged + noted + one FYI
       - run: node deploy/claude-token-save.test.mjs                 # rotated Claude tokens: saved back at once to every store of that login, never to another account
       - run: node deploy/claude-shared-login.test.mjs               # two builds on one Claude account: a forced renewal in one, the other keeps working
       - run: node deploy/claude-login-notify.test.mjs               # every Claude sign-in verified and every token refresh confirmed saved: one phone alert each, never a token
-      - run: node deploy/model-scoped-limits.test.mjs               # model-scoped limits: a simulated Fable-only limit moves Fable to another account, Opus stays, the account is never benched as a whole (router, switch, pipeline candidates, Pipeline 2.0 picker, launcher)
       - run: node deploy/claude-workers.test.mjs                    # worker accounts: routing, limits, failover, cost per account
-      - run: node --test 'deploy/watchdog/*.test.mjs'              # pipeline-watchdog@2: stuck statuses, dead tmux, usage limits → failed + retried forward on another account; layer 3 heals and alerts once; schedules retire the old crons
-      - run: node --test deploy/expected-state/expected-state.test.mjs   # expected-state@1: no allowed list (one build ID): check answers from the builds store, the list commands are retired, store / reset / history
-      - run: AXF_PIPELINE_CONSOLE=off node --test deploy/expected-state/cause.test.mjs   # expected-state-cause@1: what launched each stop (dispatcher under cron, lander, units, sessions, statusBy), blocks + the launch gate, one Fable fix build per block, repeat offenders escalated, clear
-      - run: node --test deploy/gate-drill/drill.test.mjs               # gate-drill@1: every pipeline gate run against a sandbox (never the live store) and reported caught or missed; a gate that stops nothing or throws is a miss; the service: last report, one alert only on a miss (declared in notify.json), run requests from the console, the installer
-      - run: node --test deploy/pipeline-status/service-act.test.mjs    # a pipeline service's switch (on, off, run now): only the pipeline's own units, off needs confirm, the console's container files a request the host does
-      - run: node --test deploy/pipeline-status/services.test.mjs       # the services section of the pipeline status: the lander, watchdogs, orchestrator tick, check-in, gate drill and every axf timer and cron job with state, last run and result, next run, a settings pointer and a log tail (fake systemctl / journalctl)
-      - run: node --test deploy/pipeline-status/events.test.mjs         # pipeline-events@1: the activity feed from the builds journal, the lander log and the watchdog log; the since cursor gives only what happened since; idle ticks and repeated findings are not events
-      - run: node --test deploy/pipeline-status/status.test.mjs         # pipeline-snapshot@1: stages Pending through Installed, slot lanes, the active build, gates with state and last trip, held / stopped / failed with age, freshness; the CLI against a temp store
-      - run: node --test deploy/claude-loop/loop.test.mjs               # claude-loop@1: the overnight check-in's settings (one true source, validated, short names never stored), the interval onto the timer, run requests from the console, never touched by the watchdogs
-      - run: AXF_PIPELINE_CONSOLE=off node --test deploy/expected-state/watchdog.test.mjs   # expected-state-watchdog@1: sessions / claude -p / active builds against the file, kill + park (archivedFrom, restore), grace, store jump flagged, the Pipeline Autofixer never touched, interval 5-20, dry run, FYI, units
       - run: node deploy/account-switch.test.mjs                    # account-switch@1 on the host: claude-workers.mjs switch benches the from-account, picks the same model (subscriptions first, API only with overflow), writes one record, exit 6 = wait
       - run: node deploy/worker-routing.test.mjs                    # workers-api-routing: routing rules, per-account limits and queues, API spend caps, who may raise a cap
       - run: node deploy/claude-login.test.mjs                      # build-own-login: every headless build runs on its own Claude login copy (fake accounts + fake claude; logout/switch mid-run, refresh stays in the copy, no token printed)
       - run: node deploy/branch-protection.test.mjs                 # L2-09: the main ruleset (required checks = this workflow's job names, deploy-key-only bypass); nothing is applied without --yes
-      - run: node framework/spec/check-build-priority.mjs           # priority tags: levels, backfill, what waits on a build, the agent queue follows priority
-      - run: node framework/spec/check-build-pipeline-fill.mjs      # build-pipeline@1 fill: step dependencies (after), claims with TTL, readySteps, planFill replays fixtures/build-pipeline-fill.json
       - run: node framework/spec/check-projects.mjs                 # projects@1: a new project starts empty, AmberX AXF keeps everything, archive/delete need the id
-      - run: node framework/spec/check-build-watchdog.mjs           # build-watchdog@1 decision table: killed 143 / exit 1 / OOM / stale heartbeat → reset + requeue (retry) until maxRetries → Pending + banner (give-up), usage limit / dead login → another account, live session left alone; recoveries[] on builds@1, schemas/build-watchdog.json current; fixtures/build-watchdog.json
-      - run: node framework/spec/check-live-demo.mjs               # demo-run@1 (guided live demo): state machine idle → overlay → focusing → captioned → running → waiting-next → cooldown → done / stopped, pause on = wait for Next then ≥30 s, pause off = ≥30 s, the gap never below 30 s, refused transitions by code, per-act results + summary fold; acts touch demo- builds only; schemas/live-demo.json current; fixtures/live-demo.json
-      - run: node framework/spec/check-build-pipeline.mjs           # build-pipeline@1 exit transition: phase done → Queue (same place, no crash counted), crash → Queue until the limit → Pending, blocked upgrade → Pending, all done → landing; fixtures/build-pipeline-exit.json
-      - run: node framework/spec/check-done-means-merged.mjs        # done-means-merged@1: built / complete refused without merge + green CI + verify, migration loses nothing, the retry ladder never repeats a failed strategy, escalation only after N different attempts
       - run: node framework/spec/check-json-data-writes.mjs         # no-json-data@1: no new direct JSON/JSONL data write in runtime code (data goes to Postgres through data-store@1); counts per file may only go down (json-data-writes.baseline.json)
-      - run: node framework/spec/check-no-pipeline-status-file.mjs  # no pipeline status file: fails when the retired builds status export (or any copy) exists in the checkout, a source file names it beyond the baseline (counts only go down), or a tracked runtime .json under _claude/builds passes 2 MB
       - run: node framework/spec/check-model-policy.mjs             # model-policy@1: Opus or Fable only, never Sonnet; job types, roster, plan picker and the builds store read one registry
-      - run: node framework/spec/check-model-triage.mjs             # model-triage@1: the VPS gate that assigns each step's model (every rule, lane, override, the approval hold, edits checked)
-      - run: node framework/spec/check-build-budget.mjs             # build-budget@1: the budget engine against its fixture; no cap until one is saved, spend per build and per day, stops and releases
       - run: node framework/spec/check-card.mjs                     # card@1 + home-layout@1: binding, view pick, live refresh, layout, suggestions, drops, zero tokens, fixture
-      - run: node framework/cli/builds-store.mjs verify            # every build, step, note and status of the read-only old files is in the store
-      - run: node framework/cli/pending.mjs --check-steps            # warns (not fails) about open builds over 30 min without small steps
-      - run: node framework/cli/build-queue.mjs --check-steps        # same for the build queue (read-only)
       - run: node framework/spec/check-github.mjs                    # lib-github: fixtures/github.json + Node client guards (= axf_server.github)
       - run: node framework/spec/check-github-app.mjs                # github-app@1 broker: manifest, callback exchange, file modes, JWT, token cache, git/gh helpers, user refresh, health
       - run: node framework/spec/check-ui-review.mjs                 # ui-review-item@1: fixtures, schema snapshots, migration, every UI Review submitter names + times its items
-      - run: node framework/spec/check-ui-predict.mjs                # ui-prediction@1 / ui-mockup@1: predicted looks before a build runs, look gate, CLI offline
       - run: node framework/spec/check-session.mjs                   # session@1 (Chat viewer): fixtures, redaction, chain hash, schema snapshots
       - run: node framework/spec/check-phone-connect.mjs             # phone-connect@1: engine vs fixture (records, commands, wire, dispatch order, personOnly, pairing flow, migration), wire error codes frozen, schema snapshots + JSON Schemas current and agreeing with the engine
       - run: node framework/spec/check-refs.mjs                      # ref@1: mentions in banner text → links (fixtures/refs.json: names, kind words, explicit touches, PRs, files, peek)
-      - run: node framework/spec/check-build-hook.mjs               # build-hook@1: one event per builds store change (created with steps + his words, steps-added, step-done, status, PR, merge, addendum, cancelled), stable ids, journal replay
-      - run: node framework/spec/check-stale-rows.mjs               # stale-row@1: the VPS watchdog's classifier (landed via merge queue / direct merge commit / build complete → complete; closed PR / dead build → remove; live session / missing facts → keep), cleanup log record + schema; fixtures/stale-rows.json
-      - run: node framework/spec/check-pipeline-2.mjs               # pipeline-2@1: the engine against its fixture and schemas; the attempt ceiling, the archive rule, fixed steps, strict refusals, the 15 minute step cap
-      - run: bash deploy/test/claude-headless-brief.test.sh                                  # the launch prompt goes on stdin (a 300 KB brief, no E2BIG; tmux part skipped without tmux), brief size cap keeps Brett's words
-      - run: bash deploy/test/claude-headless-switch.test.sh                                 # account-switch@1: a fake claude hits a usage limit on w1; the run moves to w2 with the same --model (one record, one FYI), and waits with one alert when only a different-model or API account is left (overflow off)
-      - run: bash deploy/test/private-tmux.test.sh                                           # the launcher tests open their axf-* sessions on a tmux server of their own, never a shared one (the watchdog stopped axf-switchtest-* there)
-      - run: bash deploy/test/claude-headless-open-build.test.sh                             # build-id@1 in the launcher: on the watched tmux server a session opens only for an open build (exit 3 otherwise, AXF_EXPECTED_STATE_GATE=off included); a tmux server of the run's own is not judged
-      - run: bash deploy/test/claude-headless-close-wait.test.sh                             # the finished wait: a session never outlives its build (closes when the build is archived, complete or deleted)
-      # tracking-paths@1 compares the branch with its merge base on main. The checkout stays shallow (the whole history
-      # cost this job 18 minutes): main's head, then 50 commits at a time (20 rounds at most), no file contents, until
-      # the merge base shows. A push to main is main itself: nothing to fetch.
-      - name: Fetch the merge base with main (bounded, never the whole history)
-        if: ${{ github.ref != 'refs/heads/main' }}
-        run: |
-          fetch() { git fetch -q --no-tags --filter=blob:none "$@"; }
-          main='+refs/heads/main:refs/remotes/origin/main'
-          head=$(git rev-parse HEAD)
-          rounds=0
-          fetch --depth=1 origin "$main"
-          until git merge-base origin/main HEAD >/dev/null 2>&1; do
-            rounds=$((rounds + 1))
-            if [ "$rounds" -gt 20 ]; then echo "::error::no merge base with main within 20 deepen rounds (1000 commits): bring the branch up to date with main"; exit 1; fi
-            fetch --deepen=50 origin "$main" "$head"
-          done
-          echo "base fetch: $rounds deepen round(s)"
-      - run: node framework/cli/check-tracking-files.mjs   # tracking-paths@1: a PR branch never changes the builds store, orchestrator / origins / pending / queue exports or journal parts (builds-live status commits excepted); names the file
       - run: node framework/spec/check-data-store.mjs               # data-store@1: registry mirror, the client on memory + file backends (same answers), rev/etag conflicts, append-only journals, watch, count manifests, http error mapping + retries, migration map, mode transitions
       - name: axf-data service tests (CRUD, rev conflicts, append-only journals, history + restore, watch, auth refusal) and the wire contract replayed from Node
         run: |
@@ -266,18 +195,8 @@ jobs:
           docker rm -f axf-pg
       - run: node framework/spec/check-data-tables.mjs             # data-tables (DATA-INVENTORY s4.2/s4.3/s4.6): per-set file → key map, rows per table vs the files, backfill only what differs, cut refused while writers write files, Plan Studio 2 tree held on the files
       - run: node framework/spec/check-data-migrate.mjs             # data-migrate on a seeded copy of real data: dry run by default, backup first, copy, verify M0 = M1, roll back from the backup, idempotent re-run, forced mismatches fail
-      - run: node framework/spec/check-builds-store-data.mjs        # builds store on data-store@1: local, shadow (mirrored store + journal), cutover (axf-data only, lock = rev check, history from the remote journal), rollback refused
-      - run: node framework/spec/check-builds-rows.mjs              # builds-store status reads are row queries on axf-data (readBuild, queryBuilds, pipelineSummary): no whole-store read, fallback found out once
-      - run: node framework/spec/check-agent-slots-data.mjs         # agent-slots on data-store@1: local, the cut (copy, verify, flip the key), cutover writes (rev check instead of the mkdir lock), back to local
       - run: python3 apps/console-web/server/test_data_store.py      # console server data layer (data_store.py): storage-shaped calls in local, shadow, cutover and rollback against an in-process axf-data
-      - run: node framework/spec/check-landing-line.mjs              # landing-line@1: one entry in flight, cancelled / superseded / stale runs re-run and never fail, red files a fix and the line moves on, pause / skip / move, merge-queue migration fixture
-      - run: node framework/spec/check-gate-rules.mjs                # gate-rules@1: default rule set, migration from the lander settings, verdicts (green, red CI, UI Review held, clash, draft, held by hand, warn / off / molly-owned rules), lander-state@1 from the merge queue, schema snapshots
       - run: node framework/spec/check-account-switch.mjs            # account-switch@1: a job that hits a credit or usage limit moves to another Claude account. Fails when a pick ever lacks the job's model or an API account is picked with overflow off; picker + limit detector against fixtures/account-switch.json
-      - run: node framework/spec/check-ci-skip.mjs                   # ci-skip@1: when a build may land without CI: file kinds, docs-only, last-step-only failure (the PR 945 shape), ask / auto, settings, skip records; fixtures/ci-skip.json
-      - run: node framework/spec/check-main-hold.mjs                 # main-hold@1: after a CI skip nothing builds or lands until main is green; red → one Fable fix-forward, attempts, patched → re-pull → clear; fixtures/main-hold.json
-      - run: node framework/spec/check-main-hold-cli.mjs             # the main-hold driver: status / skip / tick / blocks / repull-needed / repulled with a fake reader, launcher and liveness probe; exit 0 = free, 4 = held
-      - run: node framework/spec/check-main-repull.mjs               # main-repull: a build merges the patched main before it continues: check / apply, conflicts left for the session, step worktrees, claude-headless.sh
-      - run: node framework/spec/check-ci-skip-flow.mjs --strict     # the CI skip gate end to end (lander, dispatcher, hold driver, re-pull CLI; fakes at the edges): docs-only skip, PR 945 ask → approval, the hold blocks both, main red → one Fable fix-forward, green → patched → every open build re-pulls → clear
       - run: node framework/spec/check-host-services.mjs             # host-services@1: every deploy/host-services/services/*.json manifest, defaults and errors, sudoers lines, control targets, endpoints from env, up / degraded / down / unknown with since, call results → host_service_down, schema snapshots
       - run: node deploy/host-services/test-hostd.mjs                # axf-hostd: worker loop under the mode file, socket API, heartbeat, journald lines, host API (list, actions, confirm, settings, mode, rollback, logs), loopback token, CLI, host_service_down
       - run: node deploy/host-services/test-sudoers.mjs              # the sudo whitelist holds only what the manifests declare (axf-* expanded, no ALL / shell / free wildcard), the committed file is current
@@ -285,12 +204,8 @@ jobs:
       - run: node deploy/host-services/axf-hostd.mjs --check         # every manifest loads and every declared action has a worker function
       - run: bash deploy/dryrun/host-services.sh                     # install-host-services.sh --dry-run / --only / --uninstall: rendered units, env files, sudoers, calls
       - run: bash deploy/dryrun/host-services-rollback.sh            # migration drill: container → shadow (runs compared) → host (cron aside) → rollback (unit stopped, cron back), verified
-      - run: node framework/spec/check-auto-lander.mjs               # auto-lander@1: decide (clash → merge main, red → fix session, running → wait, green → land, maxAttempts → escalate), backoff, mid-flight + stale attempts, reset by hand, policy from the auto-lander rule, lander-state@1 migration, schema snapshots
-      - run: node framework/spec/check-build-rules.mjs               # build-rules@1: schema validation, the inventory → seed migration losing nothing (home-card first), briefBlocks per build (VPS rules never in a brief), history on edit / toggle / add / remove / restore, disabled rules skipped, the locked store round trip, schema snapshots
-      - run: node framework/cli/build-rules-migrate.mjs --check      # every inventoried builder rule is in the seed store
       - run: node framework/spec/check-app-defaults.mjs              # build rule app-defaults: every compiled app has its landing screen and settings interface (gaps only shrink: app-defaults.baseline.json)
       - run: node framework/cli/plugin-instances.mjs check           # build rule plugin-built-with: one instance of every plugin
-      - run: node framework/spec/check-feature-ledger.mjs            # feature-ledger@1 + deploy-log@1: one status lifecycle for features and edits, merge never loses a date / build / PR / prompt, live from the deploy log, grouping / sort / filter / export projections, schema snapshots
       - run: node framework/cli/help-coverage.mjs --check            # Help mode: every control in the framework chrome, the console + plugins and axHub web has help; fails if coverage drops below framework/spec/help-coverage.json
       - run: node framework/cli/axf.mjs libraries
       - name: Asset conformance — every web CSS/TSX and Kotlin UI (handwritten or generated) takes its look from asset tokens; file:line + token to use
@@ -315,9 +230,6 @@ jobs:
         run: node apps/console-web/plugins/plan-studio-2/test.mjs  # axf-plugin:plan-studio-2
       - name: Plan Studio 2.0 sent plans (steps read from the builds store, replace on split, live check-off, From orchestrator, the lock)  # axf-plugin:plan-studio-2
         run: node apps/console-web/plugins/plan-studio-2/live.test.mjs  # axf-plugin:plan-studio-2
-      - name: Plan Studio 2.0 shipped manifests (a sent plan receives its build's shipped-manifest@1, validated; invalid refused + flagged; end to end through ship → build-hook@1)  # axf-plugin:plan-studio-2
-        run: node apps/console-web/plugins/plan-studio-2/shipped.test.mjs  # axf-plugin:plan-studio-2
-        run: node --test 'deploy/lander/test/*.test.mjs'
       - name: Token control plugin (control@1 runner — tokens in the look, AmberX, planner, gate, confirm, CLI, client forms)  # axf-plugin:token-control
         run: node apps/console-web/plugins/token-control/test.mjs  # axf-plugin:token-control
       - name: Console commands plugin (control@1 console domain — CLI words, runner gate + resolve + deliver, confirm, send to a console)  # axf-plugin:console-commands
@@ -343,9 +255,7 @@ jobs:
           pip install --quiet shellcheck-py==0.10.0.1
           shellcheck -x framework/deploy/*.sh
           bash framework/deploy/test.sh
-          for f in deploy/claude-loop/*.sh deploy/tmux-keepalive/keepalive.sh deploy/gate-drill/install.sh deploy/pipeline-status/install.sh; do bash -n "$f"; done
-          shellcheck deploy/claude-loop/run.sh deploy/claude-loop/test.sh deploy/tmux-keepalive/keepalive.sh
-          bash deploy/claude-loop/test.sh   # the overnight check-in: never queues or starts a build, memory outside the checkout, one at a time, headless through claude-headless.sh
+          shellcheck deploy/tmux-keepalive/keepalive.sh
       - name: Agent add-ons — every *.addon.json / addons/<id>/addon.json passes validateAddon (framework/core/agents.ts)
         run: npx -y tsx framework/spec/check-addons.mts
       - name: Plugin lifecycle — plugins that follow plugin-lifecycle@1 have install/uninstall scripts and no stale references
@@ -467,14 +377,11 @@ jobs:
             node framework/spec/check-nightly-deploy.mjs
             node framework/spec/check-plugin-commands.mjs               # plugin-commands@1: every plugin's commands and reads from routes, actions, data folder and plugin.json; projections; every plugin covered
             npx -y tsx framework/spec/check-agent-card.mts             # agent-card@1: registry, fixture replay, validators agree, four starters, schema
-            npx -y tsx framework/spec/check-job-type.mts               # job-type@1: registry, fixture replay, validators agree, starter job types, schema
             npx -y tsx framework/spec/check-demo.mts                   # demonstration@1 / book@1 / clip@1 / docs@1: registry, fixture replay (generator, book plan, moves, clip tags, docs plan), validators agree, starters, schemas
             npx -y tsx framework/spec/check-headless-tabs.mts          # headless tabs: live cost meter + context chain (deploy/claude-meter.mjs), terminal pure helpers
-            node framework/spec/check-headless-context.mjs             # headless-context@1: brief-only launch plan, lean hooks, rule snippets by tag, brief budget, start tokens
             npx -y tsx framework/spec/check-claude-session.mts         # claude-session lib: Terminal reads it, companion helpers (Gizmo)
             npx -y tsx framework/spec/check-listeners.mts              # listeners lib (listener@1): cases.json replay (= Android ListenerRules), policy keys, backoff + give-up, silent restarts, yield, one mic owner, device doc, baked copies
             npx -y tsx framework/spec/check-terminal-nav.mts           # terminal sessions nav: search / filter / sort, mirror vs jump in, chat link guard
-            npx -y tsx framework/spec/check-swarm.mts                  # agent swarm contracts (agent@1 … swarm-run@1): fixture replay, field-naming validators, model policy, schema snapshots, shipped roster, plugin uses the framework's
             npx -y tsx framework/spec/check-help.mts                   # help@1 + Help mode: registry, fixture replay (auto ids, index, intros, coverage, ratchet), validators agree, every shipped pack, runtime switch
             npx -y tsx framework/spec/check-help-mode.mts              # Help mode in the DOM (jsdom): switch, hover / long-press / badge tooltips, dismiss, No help yet, What is this?, intro once per screen
             npx -y tsx framework/spec/check-chrome-interface-tab.mts   # a chrome Settings… Interface tab edits that chrome (axf.chrome.<type>.<id>), never the settings window (jsdom, every kind + grid tokens)
@@ -525,10 +432,7 @@ jobs:
             npx -y tsx framework/spec/check-web-client.mts             # SSE reader, API client library, typed catalog models (fixture + real files)
             npx -y tsx framework/spec/check-watch-live.mts             # watch-live@1: focus params, asset hot swap (no reload), registry, targets, focus file, Vite plugin
             python apps/console-web/server/test_alerts.py
-            python apps/console-web/server/test_pipeline_status.py         # GET /api/pipeline/status: live on the host, the VPS's last snapshot in the container (fresh or stale), the console's own before one is written, behind auth; GET /api/pipeline/events: the activity feed with its since cursor
             python apps/console-web/server/test_settings_sources.py        # settings-sources@1 resolver (Python twin): a write from a store that is not the key's owner is refused; same fixture as the JS resolver
-            python apps/console-web/server/test_build_id.py                # build-id@1: POST/GET /api/build-id run the one maker in Node; Python makes no id
-            pip install --quiet -r services/axf-data/requirements.txt && node framework/spec/check-build-reach.mjs  # build-reach (build-lookup@1, B-3522): on temp stores with rows tagged default, fresh-dec-4 and 'all', fails when a row pipeline_status shows cannot be opened by the build lookup / pipeline_build or reached by archive, unarchive or hold, when the status-table filter returns rows outside its filter or drops 'all' rows, or when activeCount differs from the Active tab
             python apps/console-web/server/test_wall_users.py
             python apps/console-web/server/test_hub_pages.py
             python apps/console-web/server/test_plugin_catalog.py
@@ -548,10 +452,8 @@ jobs:
             python apps/console-web/server/tests/test_host_services.py  # host services, console half: client down state + endpoint order, REST + plugin routes (confirm on destructive presses), live host API, health@1 items, capability
             python apps/console-web/server/tests/test_console_control.py  # console-control@1: REST routes, guards (person-only, confirm, rate, audit), plugin toggles, no-console error, voice twin, MCP tools
             python apps/console-web/server/tests/test_mcp_tool_list.py   # MCP lists: every plugin command / read reachable past 500 (cursor pages), tools/list complete
-            python apps/console-web/server/tests/test_pipeline_status_summary.py  # pipeline_status (MCP + REST): under 32 KB with 600 heavy builds seeded, limit / offset honoured, no status file on disk afterwards
             node apps/console-web/scripts/console-control-parity.mjs   # console-control@1 parity: the same command through REST, CLI, MCP and the voice intent gives the same answer and console state
             python apps/console-web/plugins/plugin-commands/server/test_plugin_commands.py  # plugin commands: /api/control/<plugin>/<command>, deletes confirm, actions to the console, MCP tools follow the plugins  # axf-plugin:plugin-commands
-            python apps/console-web/plugins/plan-studio-2/server/test_orchestrate.py  # sent plans through the server: 409 while locked, the orchestrator's steps listed, its actions through axf.build-dispatch@1, cancel unlocks  # axf-plugin:plan-studio-2
           } 2>&1 | tee /tmp/web-tests.log
       - name: Report web/Python test failures (on the build branch PR, else the "CI build errors" issue)
         if: failure()

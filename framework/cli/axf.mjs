@@ -50,19 +50,11 @@
  *   axf note|todo|task|list|plan|build <op|verb> …   axf todo add "Buy milk" · axf todo done <id> · axf build step <id> s3
  *   axf pass grant [minutes] [--scope theme|style|layout|tokens]   timed veto pass, everything by default (Brett approves once)
  *                               (needs a plugin providing service:control@1, the Token control plugin; axf control help)  <!-- axf-plugin:token-control -->
- *   axf <word> …                 a word a plugin's "cli" map names besides its folder (e.g. `axf watchdog status|scan|run|set`
- *                               from the Build orchestrator): found by scanning plugin manifests, never by folder name
+ *   axf <word> …                 a word a plugin's "cli" map names besides its folder: found by scanning plugin manifests, never by folder name
  *   axf plugins [plugin]        every plugin's commands and reads (or one plugin's help)
  *   axf <plugin> <command> [--field value]…   run a plugin command or read (also axf plugin <plugin> <command>; needs
  *                               a plugin providing service:plugin-commands@1, the Plugin commands plugin)  <!-- axf-plugin:plugin-commands -->
  *   axf <plugin> <word> …        a plugin's own word commands when its plugin.json names a "cli" script that exports cliWords
- *   axf watchdog status | run [--dry-run] [--force] | log [--kind K] [--action A] [--build B] | settings | set <key> <value>
- *                               the VPS stale-row watchdog (Build orchestrator): what it cleaned, run it, change its settings
- *   axf pipeline status | events [--since <cursor>] [--build id] [--service s] | service [<id>]   [--json] [--local]
- *                               the pipeline in one snapshot, its activity feed and its services (pipeline-snapshot@1):
- *                               the same endpoint as GET /api/pipeline/*, the pipeline_* MCP tools and voice
- *   axf expected-state [get | history | check session|build <name> | launch <build> --why … | finish <build> --why … | allow … | disallow … | store …]
- *                               what may run on the VPS right now (expected-state@1, deploy/expected-state/expected-state.mjs)
  *   axf console open <screen> | dialog <id> | settings <tab> | action <id> [args…] | back | home | refresh [--hard] [--all] | where | list [kind] [words] | clients
  *                               load a screen in Brett's open console (needs a plugin providing service:console-commands@1);
  *                               refresh reloads it (--hard clears its caches first) and it comes back on the same screen, tabs and scroll
@@ -121,32 +113,6 @@ if (cmd === 'console') {
   const { main } = await import(pathToFileURL(joinPath(plugins, dir, 'console.mjs')).href);
   process.exit(await main(rest));
 }
-// `axf watchdog status|run [--dry-run] [--force]|log [--kind K] [--action A] [--build B]|set <key> <value>|settings` goes to
-// the stale-row watchdog of the plugin that provides the build orchestrator (service:orchestrator@1), never by folder name.
-if (cmd === 'watchdog') {
-  const { readdirSync, readFileSync: readText, existsSync: exists } = await import('node:fs');
-  const { join: joinPath } = await import('node:path');
-  const { pathToFileURL } = await import('node:url');
-  const plugins = joinPath(import.meta.dirname ?? new URL('.', import.meta.url).pathname, '../../apps/console-web/plugins');
-  const dir = (exists(plugins) ? readdirSync(plugins) : []).sort().find((d) => {
-    try { return JSON.parse(readText(joinPath(plugins, d, 'plugin.json'), 'utf8')).provides?.includes('service:orchestrator@1') && exists(joinPath(plugins, d, 'watchdog.mjs')); } catch { return false; }
-  });
-  if (!dir) { console.error('no plugin provides the build orchestrator (service:orchestrator@1) with a watchdog'); process.exit(1); }
-  const { main } = await import(pathToFileURL(joinPath(plugins, dir, 'watchdog.mjs')).href);
-  try { await main(rest.length ? rest : ['status']); } catch (e) { console.error(`watchdog: ${e.message}`); process.exit(2); }
-  process.exit(process.exitCode ?? 0);
-}
-// `axf pipeline status|events|service [<id>]` is the pipeline status (pipeline-snapshot@1): the same endpoint REST
-// (GET /api/pipeline/*), the MCP tools pipeline_status / pipeline_events / pipeline_service and voice read.
-if (cmd === 'pipeline') {
-  const { main } = await import('./pipeline-cli.mjs');
-  process.exit(await main(rest));
-}
-// `axf expected-state …` is deploy/expected-state/expected-state.mjs: the one file that says what may run on the VPS.
-if (cmd === 'expected-state') {
-  const { main } = await import(new URL('../../deploy/expected-state/expected-state.mjs', import.meta.url).href);
-  process.exit(await main(rest));
-}
 // `axf voice …` goes to the plugin that provides the voice listener (service:axf.wake-listener@1 with a cli.mjs), never
 // by folder name: Claude mode on / off / status / test and the command history.
 if (cmd === 'voice') {
@@ -164,13 +130,13 @@ if (cmd === 'voice') {
 // plugin commands (control@1 plugins domain): `axf plugins [plugin]`, `axf plugin <plugin> <command> …`, and
 // `axf <plugin> <command> …` for any console plugin whose folder isn't an axf command; they go to the plugin that
 // provides plugin-commands@1 (never by folder name).
-const AXF_COMMANDS = new Set(['init', 'claude-project', 'project', 'options', 'validate', 'list', 'new-asset', 'dev', 'focus', 'import-ui', 'ported-kits', 'library-templates', 'new-library', 'compile-library', 'port-library', 'remove-library', 'libraries', 'install', 'boilerplates', 'serve', 'templates', 'new-module', 'new-demo', 'modules', 'repo', 'shot', 'schemas', 'watchdog', 'expected-state']);
+const AXF_COMMANDS = new Set(['init', 'claude-project', 'project', 'options', 'validate', 'list', 'new-asset', 'dev', 'focus', 'import-ui', 'ported-kits', 'library-templates', 'new-library', 'compile-library', 'port-library', 'remove-library', 'libraries', 'install', 'boilerplates', 'serve', 'templates', 'new-module', 'new-demo', 'modules', 'repo', 'shot', 'schemas']);
 {
   const { readdirSync, readFileSync: readText, existsSync: exists } = await import('node:fs');
   const { join: joinPath } = await import('node:path');
   const plugins = joinPath(import.meta.dirname ?? new URL('.', import.meta.url).pathname, '../../apps/console-web/plugins');
   const isPlugin = cmd && !AXF_COMMANDS.has(cmd) && /^[a-z0-9][a-z0-9-]+$/.test(cmd) && exists(joinPath(plugins, cmd, 'plugin.json'));
-  // a word no command or plugin folder has: the plugin whose "cli" map names it runs it (`axf watchdog status`)
+  // a word no command or plugin folder has: the plugin whose "cli" map names it runs it 
   if (cmd && !AXF_COMMANDS.has(cmd) && !isPlugin && /^[a-z0-9][a-z0-9-]+$/.test(cmd) && exists(plugins)) {
     const { pathToFileURL } = await import('node:url');
     for (const d of readdirSync(plugins).sort()) {

@@ -6,7 +6,7 @@
   "kind": "module",
   "apiLevel": 1,
   "author": "Brett",
-  "description": "A clean planning tree (plan-tree@1): plans, sections, steps, notes and lists nested inside each other to any depth, dragged to move or reorder at any level, every item with a full context menu (new inside, rename, edit, duplicate, move, delete with undo, export, send to the build orchestrator). Starts empty and nothing is synced into it: the to-do manager, the orchestrator, notes and Shipped features are reached only through links a person or a command adds. Every action is the same through REST, MCP (plugin commands), the CLI (tree.mjs) and AmberX voice (say). A sent plan reads its steps and their statuses from the builds store (never a copy): the orchestrator's steps replace the planning steps, marked From orchestrator, and check off live; when the build ships, the plan receives its shipped-manifest@1 (validated, every field kept; an invalid one is refused and flags the plan); the plan is locked until its build lands or is cancelled, and its context menu carries the orchestrator's actions. It is the one Plan Studio: it provides plans@1 (plans.mjs), so control@1 planner.plans, \"put it in a plan for later\" and the orchestrator read and write this tree.",
+  "description": "A clean planning tree (plan-tree@1): plans, sections, steps, notes and lists nested inside each other to any depth, dragged to move or reorder at any level, every item with a full context menu (new inside, rename, edit, duplicate, move, delete with undo, export). Starts empty and nothing is synced into it: the to-do manager and notes are reached only through links a person or a command adds. Every action is the same through REST, MCP (plugin commands), the CLI (tree.mjs) and AmberX voice (say). It is the one Plan Studio: it provides plans@1 (plans.mjs), so control@1 planner.plans and \"put it in a plan for later\" read and write this tree.",
   "targets": [
     "axf-console"
   ],
@@ -50,13 +50,8 @@
       "_claude/shared/rules/RULES.md",
       ".github/workflows/android.yml",
       "_claude/memory/docs/rebuilds/fable-rebuild-plan-studio-cleared-out.md",
-      "framework/spec/check-build-items.mjs",
-      "framework/cli/store-profile-reset.mjs",
-      "framework/cli/build-id.mjs",
       "_claude/memory/decisions.md",
-      "framework/spec/check-build-id-makers.mjs",
       "apps/console-web/scripts/fix-pr-shots.mjs",
-      "framework/spec/LANDING-LINE.md",
       "_claude/memory/docs/ci-skip-gate.md"
     ]
   },
@@ -68,7 +63,7 @@
         "route": "GET /state",
         "id": "state",
         "title": "The whole tree",
-        "description": "Every item of Plan Studio 2.0 with the trash, progress and the allowed kinds, statuses, priorities, models and link types. A sent plan carries `live` (its build's state) and `locked`; the steps the orchestrator filed for it are listed under it with `origin: orchestrator`, read from the builds store.",
+        "description": "Every item of Plan Studio 2.0 with the trash, progress and the allowed kinds, statuses, priorities, models and link types.",
         "readOnly": true
       },
       {
@@ -90,13 +85,6 @@
         "id": "find",
         "title": "Find items",
         "description": "Words → matching items, best first; each hit's `focus` opens it in the console (plan-studio-2.focus).",
-        "readOnly": true
-      },
-      {
-        "route": "GET /rows",
-        "id": "rows",
-        "title": "Plans as rows",
-        "description": "The plans as rows of the one table (build-item@1): each plan with the status its row has now. `status=plan` (default) lists the plans not sent yet; pending, queued, building, built or landed list the sent ones (the same row, further along); empty lists all, with the count per status.",
         "readOnly": true
       },
       {
@@ -193,88 +181,10 @@
         "description": "A plan-tree-export@1 (or a list of items) under `parent`; ids are made new."
       },
       {
-        "route": "POST /build",
-        "id": "build",
-        "title": "Send to the build orchestrator",
-        "description": "The item becomes one pending Pipeline 2.0 build (its open steps kept as planning notes; the orchestrator's splitting stage designs the build steps); `preview: true` shows it without writing it."
-      },
-      {
-        "route": "POST /emergency",
-        "id": "emergency",
-        "title": "Send as an emergency build",
-        "description": "Brett only, from his own signed-in console session: the console token (this command through REST, MCP, the CLI or voice) is refused with 403. Like Send to the build orchestrator, and the build is tagged emergency: it skips the line, builds in the 2 emergency slots and lands first."
-      },
-      {
-        "route": "POST /orchestrate",
-        "id": "orchestrate",
-        "title": "Orchestrator action on a sent plan or step",
-        "description": "One action on a plan that was sent to the orchestrator, or on one of the steps the orchestrator filed for it: `action` is queue, hold, release, retry, rebuild, run-ci, land or cancel, or an answer to a clash (run-all, defer); `id` is the plan, anything inside it, or an orchestrator step row. The orchestrator decides whether it fits where the build is and answers with what happened, or with why not."
-      },
-      {
-        "route": "GET /plans/{plan_id}/build",
-        "id": "plan-build",
-        "title": "The build a plan was sent as",
-        "description": "Read live from the builds store on every call, never from the plan tree: the build's number, its state with the plain status line, the waiting reason, the merge line (2nd to merge, waiting for build #41), who split it, a clash with its options, and every step with its unique id, split mark, triage model and status. `build` is null for a plan that was not sent.",
-        "readOnly": true
-      },
-      {
-        "route": "GET /fix-prs/{plan_id}",
-        "id": "fix-prs",
-        "title": "Fix PRs of a sent plan",
-        "description": "The fix PRs of the build a plan was sent as: when the build's one CI run was red the fix goes out as its own PR off main and the build lands on top. Every fix attempt with its fix build, PR, branch and state (fix pending, fix PR open, CI red, fix landed), and the orchestrator deep link row:<build>/fix-pr:<n>. Say 'fix PRs of the skins plan'.",
-        "readOnly": true
-      },
-      {
-        "route": "GET /history/{id}",
-        "id": "history",
-        "title": "Planning steps a send replaced",
-        "description": "The planning steps that left an item when the orchestrator filed its own steps, kept on the item: one entry per build.",
-        "readOnly": true
-      },
-      {
-        "route": "POST /restore-steps",
-        "id": "restore-steps",
-        "title": "Bring replaced planning steps back",
-        "description": "Puts the planning steps of a history entry (`entry`, the newest when empty) back into the item where they were. Refused while the item is locked by a sent build."
-      },
-      {
-        "route": "POST /sync",
-        "id": "sync",
-        "title": "Sync sent plans with the builds store",
-        "description": "Brings the tree in line with the builds store now: planning steps of a build that has been split move to the item's history; a build cancelled before it landed gives them back. Every read does this by itself."
-      },
-      {
-        "route": "POST /shipped",
-        "id": "shipped",
-        "title": "Receive a shipped manifest",
-        "description": "A shipped-manifest@1 for a plan that was sent to build: `build` (the build's manifest file) or `manifest`, optionally `id` (the plan). Validated with the shared validator: a valid one is stored on the plan with every field; an invalid one is refused with the field errors and flags the plan. The orchestrator's `shipped` event does this by itself."
-      },
-      {
-        "route": "GET /shipped/{id}",
-        "id": "shipped-get",
-        "title": "The shipped manifest a plan carries",
-        "description": "By plan id, words in its title, or the build it was sent as: the manifest, its summary, whether it landed complete, and the flag of a refused one.",
-        "readOnly": true
-      },
-      {
-        "route": "GET /shipped-log",
-        "id": "shipped-log",
-        "title": "Shipped manifest receipts",
-        "description": "The last n receipts: build, plan, manifest id and rev, ok or refused with the reason.",
-        "readOnly": true
-      },
-      {
-        "route": "GET /check-shipped",
-        "id": "check-shipped",
-        "title": "Check shipped plans",
-        "description": "Every sent build that shipped has its valid shipped-manifest@1 on its plan at the shipped rev; lists every problem.",
-        "readOnly": true
-      },
-      {
         "route": "POST /say",
         "id": "say",
         "title": "Say a plan command",
-        "description": "One spoken sentence (new plan X, add a step Y to X, rename X to Y, delete X, undo, move X into Y, mark X done, send X to the build orchestrator, find X, open X) → the matching change, with what to say back."
+        "description": "One spoken sentence (new plan X, add a step Y to X, rename X to Y, delete X, undo, move X into Y, mark X done, find X, open X) → the matching change, with what to say back."
       },
       {
         "route": "DELETE /all",
@@ -322,7 +232,6 @@
     "model": "fable",
     "builtAt": "2026-11-16"
   },
-  "buildHooks": "build-hook.mjs",
   "help": "help.json",
   "opens": "main"
 }

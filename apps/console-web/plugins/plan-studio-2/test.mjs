@@ -1,6 +1,6 @@
 // Self-test: node apps/console-web/plugins/plan-studio-2/test.mjs
 // plan-tree@1 core (nesting to any depth, moves at any level, cycles refused, duplicate, delete + undo in place, links,
-// collapse, Markdown / JSON export + import, build hand-off, the voice parser), the CLI + store on a scratch folder
+// collapse, Markdown / JSON export + import, the voice parser), the CLI + store on a scratch folder
 // (the repo and the hub are never read or written), plans@1 over the tree (plans.mjs), the manifest and the plugin's web part.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -23,10 +23,10 @@ await t('plugin@1 manifest, lifecycle, commands, web part, plans@1', () => {
   assert.equal(m.builtWith.model, 'fable');
   assert.ok(m.provides.includes('service:plan-tree@1') && m.provides.includes('service:plans@1') && m.provides.includes('view:plan-studio-2'));
   assert.equal(m.commands.$axf, 'plugin-commands@1');
-  for (const f of ['install.mjs', 'uninstall.mjs', 'hooks.mjs', 'tree.mjs', 'plans.mjs', 'help.json', 'server/__init__.py', 'web/index.tsx', 'web/ui.tsx', 'web/api.ts', 'web/menu.ts', 'web/voice.ts', 'web/tree-core.mjs', 'web/tree-core.d.mts', 'web/live-core.mjs', 'web/live-core.d.mts', 'web/live.tsx', 'build-hook.mjs', 'live.test.mjs', 'web/plan-studio-2.css']) assert.ok(existsSync(join(here, f)), f);
+  for (const f of ['install.mjs', 'uninstall.mjs', 'hooks.mjs', 'tree.mjs', 'plans.mjs', 'help.json', 'server/__init__.py', 'web/index.tsx', 'web/ui.tsx', 'web/api.ts', 'web/menu.ts', 'web/voice.ts', 'web/tree-core.mjs', 'web/tree-core.d.mts', 'web/plan-studio-2.css']) assert.ok(existsSync(join(here, f)), f);
   const web = readFileSync(join(here, 'web/index.tsx'), 'utf8');
   assert.match(web, /parent: 'plugins'/); assert.match(web, /PluginLifecyclePanel/); assert.match(web, /plan-studio-2\.focus/);
-  for (const a of ['new-inside', 'rename', 'duplicate', 'move', 'link', 'export', 'build', 'delete', 'undo']) assert.match(web, new RegExp(`plan-studio-2\\.${a}`), `context menu action ${a}`);
+  for (const a of ['new-inside', 'rename', 'duplicate', 'move', 'link', 'export', 'delete', 'undo']) assert.match(web, new RegExp(`plan-studio-2\\.${a}`), `context menu action ${a}`);
   assert.match(readFileSync(join(here, 'web/menu.ts'), 'utf8'), /nav:plan-studio-2/);
   // the original Plan Studio is gone: no file here reads its folder, its store or its plan@1 files
   for (const f of ['tree.mjs', 'plans.mjs', 'hooks.mjs', ...readdirSync(join(here, 'web')).map((x) => `web/${x}`), 'server/__init__.py']) {
@@ -34,16 +34,6 @@ await t('plugin@1 manifest, lifecycle, commands, web part, plans@1', () => {
     assert.doesNotMatch(src, /plugins\/plan-studio\//, `${f} names the removed Plan Studio folder`);
     assert.doesNotMatch(src, /plan-core\.mjs|plan@1/, `${f} reads the removed plan files`);
   }
-});
-
-await t('Send to emergency: a Brett-only route, never a registered action or a console-control target', () => {
-  const srv = readFileSync(join(here, 'server/__init__.py'), 'utf8');
-  assert.match(srv, /@router\.post\("\/emergency"\)[\s\S]{0,700}who = brett_click\(request\)\s+if not who:\s+raise HTTPException\(403/, 'POST /emergency refuses everyone but Brett\'s signed-in click');
-  assert.match(srv, /body\.pop\("emergency", None\)/, 'POST /build drops an emergency flag from the body');
-  // the button's words sit in a <span>: only buttons with plain-text words become console-control targets (remote presses)
-  assert.match(readFileSync(join(here, 'web/ui.tsx'), 'utf8'), /onClick=\{sendEmergency\}><span>\{armed \? 'Confirm: send to emergency' : 'Send to emergency'\}<\/span><\/Button>/);
-  assert.doesNotMatch(readFileSync(join(here, 'web/index.tsx'), 'utf8'), /emergency/i, 'no action, menu entry or deep link sends to emergency');
-  assert.match(readFileSync(join(here, 'tree.mjs'), 'utf8'), /if \(emergency && !preview\) \{ const o = ownerFrom\(env\); if \(!o\.ok\) throw new tc\.TreeError\('forbidden'/, 'the CLI checks who asks before it writes anything');
 });
 
 // ---------------------------------------------------------------- core
@@ -210,61 +200,23 @@ await t('voice: every spoken form parses to one command', () => {
 
 // ---------------------------------------------------------------- CLI + store on a scratch folder
 const dir = mkdtempSync(join(tmpdir(), 'ps2-'));
-const env = { ...process.env, AXF_PLAN_TREE_DIR: dir, AXF_BUILDS_STORE: join(dir, 'store.json'), AXF_BUILDS_LIVE: '0', AXF_BUILD_HOOKS: 'off', AXF_BUILDS_EXPORT: '0', AXF_PLAN_BUILDS_TTL: '0', AXF_BUILD_STORE_PROFILE: 'fresh-dec-4' };
+const env = { ...process.env, AXF_PLAN_TREE_DIR: dir };
 const cli = (...a) => execFileSync('node', [join(here, 'tree.mjs'), ...a], { env, encoding: 'utf8' }).trim();
 const cliJson = (...a) => JSON.parse(cli(...a, '--json'));
 const cliFails = (...a) => { try { cli(...a); throw new Error('expected a refusal'); } catch (e) { if (!e.stdout) throw e; return JSON.parse(String(e.stdout).trim().split('\n').pop()); } };
-await t('CLI: empty store, add / say / find / build / undo / export / clear; the hub and repo untouched', () => {
+await t('CLI: empty store, add / say / find / undo / export / clear; the hub and repo untouched', () => {
   assert.equal(cli('where'), dir);
   assert.match(cli('tree'), /empty/);
   cli('add', 'plan', 'Launch', '--priority', 'P1');
   cli('add', 'plan', 'Empty');
-  const bad = cliFails('validate', 'Empty', '--json'); assert.equal(bad.ok, false); assert.ok(bad.errors.some((e) => /nothing to build/.test(e.why)), 'plan-build@1: a plan with no steps and no body is refused');
-  assert.throws(() => cli('build', 'Empty'), /does not pass plan-build@1/);
   cli('delete', 'Empty');
   cli('add', 'step', 'Deploy', '--in', 'Launch', '--model', 'Opus', '--minutes', '30');
-  cli('add', 'step', 'Long and unestimated', '--in', 'Launch');
-  const good = cliJson('validate', 'Launch'); assert.equal(good.ok, true, `planning steps need no minutes or model: ${JSON.stringify(good.errors)}`);
-  assert.deepEqual(good.plan.steps.map((x) => [x.model ?? '', x.minutes ?? 0]), [['Opus', 30], ['', 0]], 'hints go along only when set');
-  cli('delete', 'Long and unestimated');
   assert.equal(cliJson('say', 'add a step Test it to Launch').understood, true);
   assert.equal(cliJson('say', 'mark Test it done').item.done, true);
   assert.match(cli('find', 'deploy'), /plan-studio-2\.focus:/);
   const st = JSON.parse(readFileSync(join(dir, 'tree.json'), 'utf8'));
   assert.equal(st.$axf, 'plan-tree@1'); assert.equal(st.items.length, 3);
-  const pv = cliJson('build', 'Launch', '--preview'); assert.equal(pv.preview, true); assert.equal(pv.change.steps.length, 1); assert.equal(pv.planning, 1);
-  const b = cliJson('build', 'Launch', '--said', 'ship it'); assert.equal(b.build.id, 'launch'); assert.equal(b.planning, 1);
-  const orch = JSON.parse(readFileSync(join(dir, 'store.json'), 'utf8'));
-  const sent = orch.builds.find((x) => x.id === 'launch');
-  assert.equal(sent.source, 'plan-studio-2'); assert.equal(sent.origin.said, 'ship it');
-  assert.equal(sent.flow, 'pipeline-2'); assert.equal(sent.status, 'pending'); assert.ok(sent.statusAt && sent.statusBy, 'pipeline-2@1: at / by recorded');
-  assert.equal(sent.steps.length, 0, 'one build, no build steps: the splitting stage designs them');
-  assert.deepEqual(sent.profiles, ['fresh-dec-4'], "tagged with the active build store profile, never the literal 'all' (Dec 8 2026)");
-  assert.equal(b.build.profile, 'fresh-dec-4');
-  assert.deepEqual(sent.planning, [{ text: 'Deploy', model: 'Opus', minutes: 30 }], 'the plan steps are kept as planning context');
-  assert.ok(cliJson('show', 'Launch').item.links.some((l) => l.type === 'build' && l.ref.endsWith(':launch')));
-  // build-id@1: the plan's own id is the build ID (made by the one maker when the plan was added); it is never picked
-  assert.equal(cliJson('show', 'Launch').item.id, 'launch', 'the plan item and its build share one id');
-  assert.equal(JSON.parse(readFileSync(join(dir, 'build-ids', 'launch.json'), 'utf8')).origin, 'plan-studio', 'the id has its provenance record');
-  assert.equal(sent.planRef, '', 'no second id is written');
-  assert.throws(() => cli('build', 'Launch'), /already sent/, 'a plan is built once: no second build');
-  assert.throws(() => cli('build', 'Launch', '--id', 'launch-again'), /share one ID/, 'a build ID is never picked by hand');
-  // fix-pr@1: the fix PRs of the build a plan was sent as, read from the builds store (the lander writes them)
-  assert.deepEqual([cliJson('fix-prs', 'Launch').count, cliJson('fix-prs', 'Launch').build], [0, 'launch']);
-  assert.match(cli('fix-prs', 'Launch'), /has no fix PR: its CI has not been red/);
-  const storeText = readFileSync(join(dir, 'store.json'), 'utf8');
-  const withFix = JSON.parse(storeText);
-  withFix.builds.find((x) => x.id === 'launch').fixPrs = [{ build: 'fix-launch-1', pr: 71, branch: 'fix/launch-1', attempt: 1, state: 'ci-red', at: '2026-11-30T17:00:00.000Z' }, { build: 'fix-launch-2', pr: 72, branch: 'fix/launch-2', attempt: 2, state: 'fix-open', at: '2026-11-30T17:30:00.000Z' }];
-  writeFileSync(join(dir, 'store.json'), JSON.stringify(withFix));
-  const fx = cliJson('fix-prs', 'Launch');
-  assert.equal(fx.$axf, 'fix-prs@1'); assert.equal(fx.build, 'launch'); assert.equal(fx.state, 'fix-open'); assert.equal(fx.count, 2); assert.equal(fx.needsLook, false);
-  assert.deepEqual(fx.fixPrs.map((l) => [l.attempt, l.build, l.pr, l.state, l.target]), [[1, 'fix-launch-1', 71, 'ci-red', 'row:launch/fix-pr:1'], [2, 'fix-launch-2', 72, 'fix-open', 'row:launch/fix-pr:2']]);
-  assert.match(fx.say, /"Launch": its CI was red, so the fix goes out as its own PR\. Fix PR #72, attempt 2: fix pr open \(1 earlier fix PR was red\)\./);
-  assert.match(cli('fix-prs', 'Launch'), /2\. fix-launch-2 #72 · fix\/launch-2 · Fix PR open/);
-  assert.equal(cliJson('build-status', 'Launch').build.fix.chain.length, 2, 'the build under the plan carries the same chain');
-  assert.equal(cliFails('fix-prs', 'No such plan', '--json').ok, false);
-  writeFileSync(join(dir, 'store.json'), storeText);
-  assert.equal(cliFails('delete', 'Deploy', '--json').code, 'locked', 'a sent plan is locked: nothing in it is deleted (live.test.mjs has the rest)');
+  assert.equal(cliJson('say', 'send Launch to the build orchestrator').ok, false, 'there is no build hand-off');
   cli('add', 'note', 'Scratch');
   const del = cliJson('delete', 'Scratch'); assert.equal(del.removed, 1);
   assert.match(cli('trash'), /Scratch/);
@@ -282,32 +234,8 @@ await t('CLI: empty store, add / say / find / build / undo / export / clear; the
   assert.ok(!existsSync(join(dir, 'plans')), 'no plan@1 files are ever made');
 });
 
-// ---------------------------------------------------------------- the profile tag of a new build (Dec 8 2026)
-await t("profile tag: the active build store profile, never 'all' unless a reason is stated (and recorded)", async () => {
-  Object.assign(process.env, env);
-  const tr = await import('./tree.mjs');
-  assert.deepEqual(tr.buildProfileTag({ env }), { profile: 'fresh-dec-4', reason: '', asked: '' }, 'no profile asked: the active one');
-  assert.equal(tr.buildProfileTag({ profile: 'all', env }).profile, 'fresh-dec-4', "'all' without a reason is replaced by the active profile");
-  assert.equal(tr.buildProfileTag({ profile: 'all', reason: '   ', env }).profile, 'fresh-dec-4', 'a blank reason is no reason');
-  assert.deepEqual(tr.buildProfileTag({ profile: 'all', reason: 'shared fix for every store', env }), { profile: 'all', reason: 'shared fix for every store', asked: 'all' });
-  assert.equal(tr.buildProfileTag({ profile: 'default', env }).profile, 'default', 'a named profile is kept');
-  // a CLI send on a scratch folder of its own (the later tests start from an empty tree)
-  const dir2 = mkdtempSync(join(tmpdir(), 'ps2-tag-'));
-  const env2 = { ...env, AXF_PLAN_TREE_DIR: dir2, AXF_BUILDS_STORE: join(dir2, 'store.json') };
-  const cli2 = (...a) => execFileSync('node', [join(here, 'tree.mjs'), ...a], { env: env2, encoding: 'utf8' }).trim();
-  try {
-    cli2('add', 'plan', 'Shared fix');
-    cli2('add', 'step', 'Patch it', '--in', 'Shared fix', '--model', 'Opus', '--minutes', '10');
-    const r = JSON.parse(cli2('build', 'Shared fix', '--profile', 'all', '--profile-reason', 'touches every store profile', '--json'));
-    assert.equal(r.build.profile, 'all'); assert.equal(r.build.profileReason, 'touches every store profile');
-    const rec = JSON.parse(readFileSync(join(dir2, 'store.json'), 'utf8')).builds.find((x) => x.id === r.build.id);
-    assert.deepEqual(rec.profiles, ['all']);
-    assert.ok(rec.notes.some((x) => /^Profile tag 'all' \(every profile\), asked by .+: touches every store profile$/.test(x.text)), 'the reason is recorded on the build');
-  } finally { rmSync(dir2, { recursive: true, force: true }); }
-});
-
-// ---------------------------------------------------------------- plans@1 over the tree (control@1 planner.plans, the orchestrator, the seed CLI)
-await t('plans@1: add parked, list, get, set, steps, comment, build hand-off, export, delete + undo', async () => {
+// ---------------------------------------------------------------- plans@1 over the tree (control@1 planner.plans, the seed CLI)
+await t('plans@1: add parked, list, get, set, steps, comment, export, delete + undo', async () => {
   Object.assign(process.env, env);
   const ps = await import('./plans.mjs');
   assert.deepEqual(ps.loadPlans(), []);
@@ -322,17 +250,7 @@ await t('plans@1: add parked, list, get, set, steps, comment, build hand-off, ex
   const c = ps.savePlan({ ...b.plan, comments: [{ text: 'Looks right', by: 'Brett' }] });
   assert.equal(cliJson('show', a.plan.id).children.length, 3, 'a comment is a note inside the plan'); assert.equal(c.plan.steps.length, 2);
   assert.match(ps.exportPlans([a.plan.id], 'md'), /^# Later idea/); assert.equal(JSON.parse(ps.exportPlans([], 'json')).length, 1);
-  const sent = ps.turnIntoBuild(a.plan.id, { buildId: 'later-idea', by: 'test' });
-  assert.ok(sent.build.id === 'later-idea' && sent.plan.build.id === 'later-idea', 'the plan carries its build');
   assert.throws(() => ps.restore(a.plan.id, 1), /no versions/); assert.deepEqual(ps.history(a.plan.id).versions, []);
-  // sent: locked (plans@1 too) until the build lands or is cancelled; only its status may still be set
-  assert.throws(() => ps.deletePlan(a.plan.id), /locked until the build lands or is cancelled/);
-  assert.throws(() => ps.savePlan({ ...sent.plan, title: 'Renamed while sent' }), /locked/);
-  assert.throws(() => ps.savePlan({ ...sent.plan, steps: [{ text: 'One more' }] }), /locked/);
-  assert.equal(sent.plan.status, 'building', 'a sent plan lists with its build\'s status, not the parked it had before');
-  assert.equal(ps.savePlan({ ...sent.plan, status: 'done' }).plan.status, 'building', 'the status of a sent plan may still be set; it reads as its build\'s while the build is under way');
-  assert.equal(tc.byId(JSON.parse(readFileSync(join(dir, 'tree.json'), 'utf8')), a.plan.id).status, 'done', 'what was set is what the tree keeps');
-  (await import('../../../../framework/cli/builds-store.mjs')).setFlowStatus('later-idea', 'archived', { by: 'test', why: 'cancelled' });
   assert.equal(ps.deletePlan(a.plan.id).removed, 4); assert.equal(ps.loadPlans().length, 0); assert.throws(() => ps.deletePlan(a.plan.id), /no plan/);
   assert.equal(ps.restoreDeleted().plan.id, a.plan.id); assert.equal(ps.loadPlans().length, 1);
   assert.ok(!existsSync(join(dir, 'plans')), 'no plan@1 files are ever made');

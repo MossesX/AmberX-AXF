@@ -41,37 +41,31 @@ check('projectDir: base keeps the folder', core.projectDir('/d/todo', empty.proj
 check('projectDir: others get projects/<id>', core.projectDir('/d/todo/', made.project) === '/d/todo/projects/garden-planner');
 check('projectOfProfile: unknown → base', core.projectOfProfile(made.reg, 'nope').base === true);
 
-/* ---------------- CLI end to end (scratch data; the repo's builds copied in, never written) ---------------- */
+/* ---------------- CLI end to end (scratch data) ---------------- */
 const id = `t-proj-${process.pid}`;
-const leak = join(ROOT, '_claude', 'builds', 'profiles', id); // profile trackers are repo files: removed after the run
 const data = mkdtempSync(join(tmpdir(), 'axf-projects-'));
-const env = { ...process.env, AXF_DATA_DIR: data, AXF_BUILDS_LIVE: '0', AXF_ACTOR: 'check-projects', AXHUB_PROJECTS_DIR: join(data, 'no-hub') };
-delete env.AXF_BUILD_PROFILE;
+const env = { ...process.env, AXF_DATA_DIR: data, AXF_ACTOR: 'check-projects', AXHUB_PROJECTS_DIR: join(data, 'no-hub') };
 const cli = (...a) => JSON.parse(execFileSync('node', [join(ROOT, 'framework/cli/projects.mjs'), ...a, '--json'], { env, encoding: 'utf8' }).trim().split('\n').pop());
 try {
   const before = cli('state');
   const base = before.projects.find((p) => p.base);
   check('state: AmberX AXF active at first', before.active === 'amberx-axf');
-  check('state: AmberX AXF holds the existing builds', (base.counts?.builds ?? 0) > 0, JSON.stringify(base.counts));
   const created = cli('new', `Check ${id}`, '--id', id);
   check('new: created and active', created.ok && created.state.active === id);
-  const fresh = created.state.projects.find((p) => p.id === id);
-  check('new: starts with no builds', fresh.counts?.builds === 0, JSON.stringify(fresh.counts));
+  check('new: on the list', created.state.projects.some((p) => p.id === id));
   check('current: the new project', cli('current').project.id === id);
   const back = cli('select', 'amberx-axf');
   check('switch back: AmberX AXF active', back.state.active === 'amberx-axf');
-  check('switch back: every build is there', back.state.projects.find((p) => p.base).counts.builds === base.counts.builds);
   let refused = false; try { cli('archive', id); } catch { refused = true; }
   check('archive without confirm refused', refused);
   check('archive with confirm', cli('archive', id, '--confirm', id).state.projects.find((p) => p.id === id).status === 'archived');
   check('unarchive', cli('unarchive', id).state.projects.find((p) => p.id === id).status === 'active');
   check('delete with confirm: off the list', !cli('delete', id, '--confirm', id).state.projects.some((p) => p.id === id));
-  check('base untouched after all that', cli('state').projects.find((p) => p.base).counts.builds === base.counts.builds);
+  check('base untouched after all that', cli('state').projects.find((p) => p.base).status === base.status);
 } catch (e) {
   fails.push(`CLI run failed: ${e.message.split('\n').slice(0, 3).join(' ')}`);
 } finally {
   rmSync(data, { recursive: true, force: true });
-  rmSync(leak, { recursive: true, force: true });
 }
 
 console.log(`projects: ${passed} checks passed${fails.length ? `, ${fails.length} failed` : ''}`);

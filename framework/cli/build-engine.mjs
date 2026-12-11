@@ -10,7 +10,6 @@ import { isLayoutType, layoutErrors, layoutSchemaProperties } from '../core/engi
 import { helpErrors } from '../core/engines/help-rules.mjs';
 import { navStyleErrors, navStyleSchemaProperties } from '../core/engines/navstyle-rules.mjs';
 import { AGENT_CARD_TYPE, agentCardErrors, agentCardSchemaProperties } from '../core/engines/agent-card-rules.mjs';
-import { JOB_TYPE, jobTypeErrors, jobTypeSchemaProperties } from '../core/engines/job-type-rules.mjs';
 import { CARD_TYPE, cardErrors, cardSchemaProperties } from '../core/engines/card-rules.mjs';
 import { toolbarErrors, toolbarItemSchema, toolbarSchemaProperties } from '../core/engines/toolbar-rules.mjs';
 import { toolbarMigrationErrors } from '../core/engines/toolbar-migrate.mjs';
@@ -22,18 +21,8 @@ import { jsonSchemas as uiReviewJsonSchemas, REGISTRY as UI_REVIEW_REGISTRY } fr
 import { jsonSchemas as sessionJsonSchemas, REGISTRY as SESSION_REGISTRY } from '../core/session-schema.mjs';
 import { MODEL_POLICY } from '../core/model-policy.mjs';
 import { SWARM, jsonSchemas as swarmJsonSchemas } from '../core/engines/swarm-rules.mjs';
-import { REGISTRY as LEDGER_REGISTRY, jsonSchemas as ledgerJsonSchemas } from '../core/feature-ledger.mjs';
 import { REGISTRY as DEPLOY_LOG_REGISTRY, jsonSchemas as deployLogJsonSchemas } from '../core/deploy-log.mjs';
-import { REGISTRY as BUILD_HOOK_REGISTRY, jsonSchemas as buildHookJsonSchemas } from '../core/build-hook.mjs';
-import { REGISTRY as RETRY_LADDER_REGISTRY } from '../core/retry-ladder.mjs';
-import { REGISTRY as SHIPPED_MANIFEST_REGISTRY, jsonSchemas as shippedManifestJsonSchemas } from '../core/shipped-manifest.mjs';
-import { REGISTRY as GATE_RULES_REGISTRY, jsonSchemas as gateRulesJsonSchemas } from '../core/gate-rules.mjs';
-import { REGISTRY as AUTO_LANDER_REGISTRY, jsonSchemas as autoLanderJsonSchemas } from '../core/auto-lander.mjs';
-import { REGISTRY as BUILD_RULES_REGISTRY, jsonSchemas as buildRulesJsonSchemas } from '../core/build-rules.mjs';
 import { REGISTRY as HOST_SERVICES_REGISTRY, jsonSchemas as hostServicesJsonSchemas, modeJsonSchema as hostServiceModeJsonSchema } from '../core/host-services.mjs';
-import { jsonSchema as buildWatchdogJsonSchema } from '../core/build-watchdog.mjs';
-import { jsonSchema as buildIdJsonSchema } from '../core/build-id.mjs';
-import { jsonSchema as liveDemoJsonSchema } from '../core/live-demo.mjs';
 import { consoleControlRegistry, jsonSchemas as consoleControlJsonSchemas } from '../core/engines/console-control-rules.mjs';
 import { REGISTRY as PHONE_CONNECT_REGISTRY, jsonSchemas as phoneConnectJsonSchemas } from '../core/phone-connect.mjs';
 import { skinConfigSchema, skinConfigSnapshot, skinConfigTree } from '../core/engines/skin-config-rules.mjs';
@@ -198,8 +187,6 @@ export function validateAsset(raw) {
   if (raw.type === 'nav-style') errors.push(...navStyleErrors(raw.data).map((e) => `data.${e}`));
   // agent-card@1: ONE validator shared with core (core/engines/agent-card-rules.mjs)
   errors.push(...agentCardErrors(raw.type, raw.data));
-  // job-type@1: ONE validator shared with core (core/engines/job-type-rules.mjs)
-  errors.push(...jobTypeErrors(raw.type, raw.data));
   // card@1: ONE validator shared with core (core/engines/card-rules.mjs)
   errors.push(...cardErrors(raw.type, raw.data));
   // page-toolbar@1: ONE validator shared with core (core/engines/toolbar-rules.mjs); both toolbar shapes
@@ -943,7 +930,6 @@ export function writeSchemas(outDir = join(FRAMEWORK_DIR, 'schemas/json')) {
     // layout: every token field typed + ranged from the shared registry (the required list stays the grid)
     if (isLayoutType(type)) Object.assign(props, layoutSchemaProperties());
     if (type === AGENT_CARD_TYPE) Object.assign(props, agentCardSchemaProperties());
-    if (type === JOB_TYPE) Object.assign(props, jobTypeSchemaProperties());
     if (type === CARD_TYPE) Object.assign(props, cardSchemaProperties());
     // page-toolbar@1: scope, groups (items through $defs.toolbarItem) and overflow
     if (type === 'toolbar') Object.assign(props, toolbarSchemaProperties());
@@ -988,32 +974,9 @@ export function writeSchemas(outDir = join(FRAMEWORK_DIR, 'schemas/json')) {
   for (const [n, schema] of Object.entries(swarmJsonSchemas())) { const f = join(outDir, n); writeFileSync(f, JSON.stringify(schema, null, 2) + '\n'); written.push(f); }
   const swreg = join(FRAMEWORK_DIR, 'schemas/swarm.json');
   writeFileSync(swreg, JSON.stringify(SWARM, null, 2) + '\n'); written.push(swreg);
-  // feature-ledger@1 (Shipped features) + deploy-log@1: JSON Schemas + the registry snapshots the plugin's server and Python readers use
-  for (const [n, schema] of Object.entries({ ...ledgerJsonSchemas(), ...deployLogJsonSchemas() })) { const f = join(outDir, n); writeFileSync(f, JSON.stringify(schema, null, 2) + '\n'); written.push(f); }
-  const lreg = join(FRAMEWORK_DIR, 'schemas/feature-ledger.json'); writeFileSync(lreg, JSON.stringify(LEDGER_REGISTRY, null, 2) + '\n'); written.push(lreg);
+  // deploy-log@1: JSON Schemas + the registry snapshot Python readers use
+  for (const [n, schema] of Object.entries(deployLogJsonSchemas())) { const f = join(outDir, n); writeFileSync(f, JSON.stringify(schema, null, 2) + '\n'); written.push(f); }
   const dreg = join(FRAMEWORK_DIR, 'schemas/deploy-log.json'); writeFileSync(dreg, JSON.stringify(DEPLOY_LOG_REGISTRY, null, 2) + '\n'); written.push(dreg);
-  // build-hook@1: the one event every build creator fires (builds store writes → listeners)
-  for (const [n, schema] of Object.entries(buildHookJsonSchemas())) { const f = join(outDir, n); writeFileSync(f, JSON.stringify(schema, null, 2) + '\n'); written.push(f); }
-  const hreg = join(FRAMEWORK_DIR, 'schemas/build-hook.json'); writeFileSync(hreg, JSON.stringify(BUILD_HOOK_REGISTRY, null, 2) + '\n'); written.push(hreg);
-  const rlreg = join(FRAMEWORK_DIR, 'schemas/retry-ladder.json'); writeFileSync(rlreg, JSON.stringify(RETRY_LADDER_REGISTRY, null, 2) + '\n'); written.push(rlreg); // done-means-merged@1 retry ladder
-  // build-watchdog@1: the stuck-build recovery record on builds@1 (recoveries[]), the probe, the decision and the settings
-  const wreg = join(FRAMEWORK_DIR, 'schemas/build-watchdog.json'); writeFileSync(wreg, JSON.stringify(buildWatchdogJsonSchema(), null, 2) + '\n'); written.push(wreg);
-  // build-id@1: one build ID made on the VPS (the id, its provenance record, the intake gate, the rejection)
-  { const bireg = join(FRAMEWORK_DIR, 'schemas/build-id.json'); writeFileSync(bireg, JSON.stringify(buildIdJsonSchema(), null, 2) + '\n'); written.push(bireg); } // axf-data: not data (a generated schema file in the repo, written by `axf schemas`)
-  // demo-run@1: the guided live demo of the orchestrator (acts demo-act@1, results act-result@1, the state machine's events and summary)
-  const ldreg = join(FRAMEWORK_DIR, 'schemas/live-demo.json'); writeFileSync(ldreg, JSON.stringify(liveDemoJsonSchema(), null, 2) + '\n'); written.push(ldreg);
-  // shipped-manifest@1: what the orchestrator sends Shipped features when a build lands
-  for (const [n, schema] of Object.entries(shippedManifestJsonSchemas())) { const f = join(outDir, n); writeFileSync(f, JSON.stringify(schema, null, 2) + '\n'); written.push(f); }
-  const smreg = join(FRAMEWORK_DIR, 'schemas/shipped-manifest.json'); writeFileSync(smreg, JSON.stringify(SHIPPED_MANIFEST_REGISTRY, null, 2) + '\n'); written.push(smreg);
-  // gate-rules@1: the gate a PR passes before it lands (gate-rule@1, gate-rule-set@1) and the lander's state (lander-state@1) + the registry snapshot
-  for (const [n, schema] of Object.entries(gateRulesJsonSchemas())) { const f = join(outDir, n); writeFileSync(f, JSON.stringify(schema, null, 2) + '\n'); written.push(f); }
-  const greg = join(FRAMEWORK_DIR, 'schemas/gate-rules.json'); writeFileSync(greg, JSON.stringify(GATE_RULES_REGISTRY, null, 2) + '\n'); written.push(greg);
-  // auto-lander@1: the server fixes and lands every build on its own (attempt, build, policy, action, state) + the registry snapshot
-  for (const [n, schema] of Object.entries(autoLanderJsonSchemas())) { const f = join(outDir, n); writeFileSync(f, JSON.stringify(schema, null, 2) + '\n'); written.push(f); }
-  const alreg = join(FRAMEWORK_DIR, 'schemas/auto-lander.json'); writeFileSync(alreg, JSON.stringify(AUTO_LANDER_REGISTRY, null, 2) + '\n'); written.push(alreg);
-  // build-rules@1: every builder rule as one store the VPS owns (build-rule@1, build-rules-store@1, build-rule-history@1) + the registry snapshot
-  for (const [n, schema] of Object.entries(buildRulesJsonSchemas())) { const f = join(outDir, n); writeFileSync(f, JSON.stringify(schema, null, 2) + '\n'); written.push(f); }
-  const breg = join(FRAMEWORK_DIR, 'schemas/build-rules.json'); writeFileSync(breg, JSON.stringify(BUILD_RULES_REGISTRY, null, 2) + '\n'); written.push(breg);
   // host-services@1: the console's server-side parts as systemd services on the VPS host (host-service@1 manifest, host-service-state@1, host-error@1) + the registry snapshot
   // axf-data: not data (build-time generator: the JSON Schemas)
   for (const [n, schema] of Object.entries(hostServicesJsonSchemas())) { const f = join(outDir, n); writeFileSync(f, JSON.stringify(schema, null, 2) + '\n'); written.push(f); }

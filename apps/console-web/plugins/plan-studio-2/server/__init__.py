@@ -8,25 +8,13 @@ page, the CLI, claude.ai sessions and AmberX share one set of rules (web/tree-co
   GET    item/{id}        one item (id or words) with path, children, ancestors
   GET    find             q, kind, under, limit → hits (each with the focus that opens it)
   GET    export           format=md|json, id = one branch
-  POST   add | rename | edit | move | nudge | indent | outdent | duplicate | undo | link | unlink | collapse | import | build | say
-  POST   emergency        send an item as an EMERGENCY build: Brett's own signed-in console only (403 for the console
-                          token, MCP, voice and sessions)
-  POST   orchestrate      one orchestrator action on a sent plan or one of its steps: {id, action}. The build is found
-                          here and the tap goes to the orchestrator (capability axf.build-dispatch@1), which decides
-  GET    plans/{id}/build the build a plan was sent as, read live from the builds store on every call: the build's
-                          number, pipeline view (state, label, status line, waiting reason, merge line), who split it,
-                          a clash and its options, and the steps (unique id, split mark, triage model, status)
-  GET    history/{id}     the planning steps a send replaced (kept on the item)
-  POST   restore-steps | sync
+  POST   add | rename | edit | move | nudge | indent | outdent | duplicate | undo | link | unlink | collapse | import | say
   DELETE item/{id}        to the trash (undo brings it back)
   DELETE all              everything gone, the trash too (confirm)
 
-Sent plans: `state`, `tree`, `item` and `find` lay the builds store over the tree on every read (tree.mjs, web/live-core.mjs):
-a sent plan is locked (a change answers 409) and lists the steps the orchestrator filed, each with its live state.
-
 Capability plan-tree@1: other plugins' server parts read and add items through plugin_services.get("plan-tree@1").
 Capability plans@1 (list / get / park): the tree's `plan` items as plans, for plugins that only need "the plans"
-(the orchestrator's priority rows, "put it in a plan for later"); control@1 planner.plans uses plans.mjs directly.
+("put it in a plan for later"); control@1 planner.plans uses plans.mjs directly.
 """
 from __future__ import annotations
 
@@ -131,15 +119,6 @@ def find(q: str = "", kind: str = "", under: str = "", limit: int = 20) -> dict[
     return _answer(run({"op": "find", "q": q, "kind": kind, "under": under, "limit": max(1, min(limit, 200))}))
 
 
-@router.get("/rows")
-def rows(status: str = "plan") -> dict[str, Any]:
-    """The plans as rows of the one table (build-item@1): each with its row status. `status=plan` (default) = the plans
-    not sent yet; pending / queued / building / built / landed = sent, the same row further along; empty = all."""
-    if len(status) > 20:
-        raise HTTPException(400, "bad status")
-    return _answer(run({"op": "rows", "status": status}))
-
-
 @router.get("/export")
 def export(format: str = "md", id: str = "") -> dict[str, Any]:
     """The tree (or one branch) as Markdown or as a plan-tree-export@1 JSON."""
@@ -208,7 +187,7 @@ async def undo(request: Request) -> dict[str, Any]:
 
 @router.post("/link")
 async def link(request: Request) -> dict[str, Any]:
-    """Link an item to a to-do, build, note, Shipped feature, another plan item or a URL: {id, type, ref, label}."""
+    """Link an item to a to-do, note, another plan item or a URL: {id, type, ref, label}."""
     return _write("link", request, await _body(request))
 
 
@@ -228,120 +207,6 @@ async def collapse(request: Request) -> dict[str, Any]:
 async def import_items(request: Request) -> dict[str, Any]:
     """Import a plan-tree-export@1 (or a list of items) under {parent}; every id is made new."""
     return _write("import", request, await _body(request))
-
-
-@router.post("/build")
-async def build(request: Request) -> dict[str, Any]:
-    """Send an item to the build orchestrator: {id, profile, profileReason, buildId, preview, said}. Its open steps become the build's.
-    The build is tagged with the active build store profile; profile 'all' is kept only with a profileReason (recorded on the build)."""
-    body = await _body(request)
-    body.pop("emergency", None)  # an emergency build goes through POST /emergency (Brett's signed-in console only)
-    return _write("build", request, body)
-
-
-@router.post("/emergency")
-async def emergency(request: Request) -> dict[str, Any]:
-    """Send an item as an EMERGENCY build: {id, profile, buildId, said}. Brett only, from his own signed-in console
-    session (403 for the console token, MCP, voice and sessions). Like Send to the orchestrator, and the build is tagged
-    emergency: it skips the line, builds in the 2 emergency slots and lands first."""
-    who = brett_click(request)
-    if not who:
-        raise HTTPException(403, "Only Brett sends a build to emergency, from his own signed-in console. The console token, MCP, voice and sessions cannot.")
-    body = await _body(request)
-    body.pop("preview", None)
-    return _answer(run({**body, "op": "build", "emergency": True, "by": who}, approver=who))
-
-
-ORCH_ACTIONS = ("queue", "hold", "release", "retry", "rebuild", "run-ci", "land", "cancel")
-CLASH_ACTIONS = ("run-all", "defer")  # a clash answered by hand (it never blocks: the pipeline answers run-all itself); the orchestrator decides each
-DISPATCH_CAP = "axf.build-dispatch@1"
-
-
-@router.post("/orchestrate")
-async def orchestrate(request: Request) -> dict[str, Any]:
-    """One orchestrator action on a sent plan or on one of its steps: {id, action, why}. `id` is a row of the tree (the
-    sent plan, anything inside it, or a step the orchestrator filed); action is queue, hold, release, retry, rebuild,
-    run-ci, land or cancel, or an answer to a clash (run-all, defer). The build is looked up here and the action is handed to the orchestrator, which decides
-    whether it fits where the build is; a refusal comes back with its reason. Nothing is decided in the console."""
-    body = await _body(request)
-    action = str(body.get("action") or "")
-    if action not in ORCH_ACTIONS + CLASH_ACTIONS:
-        raise HTTPException(400, f"action is one of {', '.join(ORCH_ACTIONS + CLASH_ACTIONS)}")
-    target = _answer(run({"op": "target", "id": str(body.get("id") or "")}))
-    svc = plugin_services.get(DISPATCH_CAP)
-    if svc is None or not hasattr(svc, "act"):
-        raise HTTPException(503, "The build orchestrator is switched off or not installed: its actions are not available.")
-    res = svc.act(str(target.get("build") or ""), action, by=_by(request), why=str(body.get("why") or "")[:300], step=str(target.get("step") or ""))
-    run({"op": "sync", "fresh": True, "by": _by(request)})  # read the build again: a cancel gives the planning steps back at once
-    return {"ok": True, "build": target.get("build"), "step": target.get("step"), "action": action, "status": res.get("status"),
-            "label": res.get("label"), "held": res.get("held"), "say": res.get("say") or "Done."}
-
-
-@router.get("/plans/{plan_id}/build")
-def plan_build(plan_id: str) -> dict[str, Any]:
-    """The build a plan was sent as, read live from the builds store on every call (nothing of it is kept in the plan
-    tree): {plan, build: {id, number, title, status, pipelineView, split, clash, pr}, steps: [{id, uid, title, model,
-    modelBy, splitBy, status, label, minutes}]}. `pipelineView` is null while the store works none out (the raw status
-    is the state then); `build` is null for a plan that was not sent."""
-    return _answer(run({"op": "plan-build", "id": plan_id}))
-
-
-@router.get("/fix-prs/{plan_id}")
-def plan_fix_prs(plan_id: str) -> dict[str, Any]:
-    """The fix PRs of the build a plan was sent as (fix-prs@1; fix-pr@1: its CI was red, so the fix goes out as its own
-    PR off main and the build lands on top): {plan, build, state, label, count, needsLook, fixPrs: [{attempt, build, pr,
-    branch, state, label, url, target}], say}. `target` is the orchestrator's deep link row:<build>/fix-pr:<n>. Read
-    live from the builds store; a plan that was not sent, or whose CI was never red, answers an empty list."""
-    return _answer(run({"op": "fix-prs", "id": plan_id}))
-
-
-@router.get("/history/{id}")
-def history(id: str) -> dict[str, Any]:
-    """The planning steps a send replaced, kept on the item: one entry per build, with the steps as they were."""
-    return _answer(run({"op": "history", "id": id}))
-
-
-@router.post("/restore-steps")
-async def restore_steps(request: Request) -> dict[str, Any]:
-    """Bring replaced planning steps back into an item: {id, entry} (the newest entry when none is given). Refused
-    while the item is locked by a sent build."""
-    return _write("restore-steps", request, await _body(request))
-
-
-@router.post("/sync")
-async def sync(request: Request) -> dict[str, Any]:
-    """Bring the tree in line with the builds store now (every read does this by itself)."""
-    return _write("sync", request, await _body(request))
-
-
-@router.post("/shipped")
-async def shipped(request: Request) -> dict[str, Any]:
-    """A shipped-manifest@1 for a plan that was sent to build: {build} (the build's manifest file), or {manifest}
-    (given), and optionally {id} (the plan item). Validated with the shared validator: a valid one is stored on the
-    plan, an invalid one is refused (400 with the field errors) and flags the plan. A build no plan sent is a 404."""
-    return _write("shipped", request, await _body(request))
-
-
-@router.get("/shipped/{id}")
-def shipped_get(id: str) -> dict[str, Any]:
-    """The shipped manifest a plan carries (an item id, words in its title, or the build it was sent as), its summary
-    and the flag of a refused one."""
-    return _answer(run({"op": "shipped-get", "id": id}))
-
-
-@router.get("/shipped-log")
-def shipped_log(n: int = 50) -> dict[str, Any]:
-    """The last n shipped-manifest receipts: build, plan, id, rev, ok or refused with the reason."""
-    return _answer(run({"op": "shipped-log", "n": max(1, min(n, 500))}))
-
-
-@router.get("/check-shipped")
-def check_shipped() -> dict[str, Any]:
-    """Every sent build that shipped has its valid manifest on its plan, at the shipped rev: {ok, checked, problems}."""
-    r = run({"op": "check-shipped", "fresh": True})
-    if "problems" in r:
-        return r
-    return _answer(r)
 
 
 @router.post("/say")
@@ -385,10 +250,6 @@ def _as_plan(item: dict[str, Any]) -> dict[str, Any]:
     out = {k: item.get(k) for k in ("id", "title", "status", "priority", "tags", "body", "updatedAt")}
     if build:
         out["build"] = {"id": str(build.get("ref") or "").split(":", 1)[-1]}
-    live = item.get("live") or {}
-    if live.get("build"):  # a sent plan: the state view already carries its build's status (never the plan's old one)
-        out["build"] = {"id": live["build"], "number": live.get("number") or "", "status": live.get("status") or "", "label": live.get("label") or ""}
-        out["steps"] = live.get("steps") or {}
     return out
 
 

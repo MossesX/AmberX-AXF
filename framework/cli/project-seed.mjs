@@ -31,7 +31,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, chownSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { REPO_ROOT, persistRoot, readProfiles } from './persist.mjs';
+import { REPO_ROOT, persistRoot } from './persist.mjs';
 import { loadRules, validateProjectManifest } from './project.mjs';
 
 export const SANDBOX = Object.freeze({
@@ -40,9 +40,7 @@ export const SANDBOX = Object.freeze({
   description: 'TEST DATA: a throwaway workspace for trying projects (its own builds, notes, to-dos and plans). Safe to delete.',
 });
 const BY = 'project-seed';
-let ORCH = null; // the build orchestrator's CLI; null once that plugin is uninstalled
 const STORES_PY = join(REPO_ROOT, 'framework/cli/project_seed_stores.py');
-export const BUILD_IDS = Object.freeze({ shipped: `${SANDBOX.id}-sample-shipped-build`, pending: `${SANDBOX.id}-sample-pending-build` });
 export const PLAN_IDS = Object.freeze([`${SANDBOX.id}-plan-website-relaunch`, `${SANDBOX.id}-plan-garden-season`]);
 
 /* ─── places ─────────────────────────────────────────────────────────────── */
@@ -91,29 +89,6 @@ const CLAUDE_FILES = {
   'memory/README.md': `# Memory\n\n${SANDBOX.name} is test data for the multi-project system. Delete it whenever it is no longer needed.\n`,
 };
 
-export function builds(now = new Date()) {
-  const at = now.toISOString();
-  const done = (text, i) => ({ id: `s${i + 1}`, text, model: 'Opus', estimate: '10m', done: true, doneAt: at });
-  return [
-    {
-      id: BUILD_IDS.shipped,
-      title: '[TEST DATA] Sample shipped build: landing page copy',
-      category: 'test data',
-      detail: 'TEST DATA for the Test Sandbox project (made by framework/cli/project-seed.mjs). Not real work: nothing was built or merged.',
-      steps: ['Write the headline and intro', 'Add the feature list', 'Review and publish'].map(done),
-      status: 'landed',
-      mergedAt: at,
-    },
-    {
-      id: BUILD_IDS.pending,
-      title: '[TEST DATA] Sample pending build: contact form',
-      category: 'test data',
-      detail: 'TEST DATA for the Test Sandbox project (made by framework/cli/project-seed.mjs). Do not queue it: its steps have no estimates on purpose, so the pipeline never splits or launches it by itself.',
-      steps: ['Form fields and validation', 'Send to the inbox', 'Thank-you screen'].map((text, i) => ({ id: `s${i + 1}`, text, model: 'Opus' })),
-      status: 'pending',
-    },
-  ];
-}
 
 export function plans() {
   const common = { status: 'draft', priority: 'P3', tags: ['test-data'], category: 'Test data' };
@@ -263,25 +238,6 @@ function ensureHubFolder(log) {
   log.push(`hub folder ${dir}: ${made.length ? `wrote ${made.join(', ')}` : 'already there'} (manifest valid${v.warnings.length ? `, ${v.warnings.length} warning(s)` : ''})`);
 }
 
-function storeBuildIds() {
-  const j = cli(ORCH, ['list'], { AXF_BUILD_PROFILE: SANDBOX.id });
-  return new Set((j.builds ?? j.state?.builds ?? []).map((b) => b.id));
-}
-
-function ensureBuilds(log) {
-  const env = { AXF_BUILD_PROFILE: SANDBOX.id };
-  const have = storeBuildIds();
-  for (const b of builds()) {
-    if (have.has(b.id)) { log.push(`build ${b.id}: already there`); continue; }
-    cli(ORCH, ['act', '--json', JSON.stringify({ action: 'add', id: b.id, title: b.title, detail: b.detail, category: b.category, steps: b.steps, source: BY })], env);
-    if (b.status !== 'pending') {
-      if (b.mergedAt) cli(ORCH, ['act', '--json', JSON.stringify({ action: 'update', id: b.id, mergedAt: b.mergedAt })], env);
-      cli(ORCH, ['act', '--json', JSON.stringify({ action: 'status', id: b.id, status: b.status })], env);
-    }
-    log.push(`build ${b.id}: added (${b.status}) in profile ${SANDBOX.id}`);
-  }
-}
-
 async function ensurePlans(log) {
   process.env.AXF_BUILD_PROFILE = SANDBOX.id; // the plans store follows the active project
   try {
@@ -316,8 +272,8 @@ function matchHubOwner(log) {
   if (process.getuid?.() !== 0 || !existsSync(hubProjectsDir())) return;
   const { uid, gid } = statSync(hubProjectsDir());
   const root = persistRoot();
-  const trees = [hubFolder(), plansDir(), notesDir(), ...(root ? [join(root, 'framework/plan/profiles', SANDBOX.id)] : [])];
-  const files = root ? ['framework/plan/projects.json', 'framework/plan/profiles.json'].map((r) => join(root, r)) : [];
+  const trees = [hubFolder(), plansDir(), notesDir()];
+  const files = root ? [join(root, 'framework/plan/projects.json')] : [];
   let n = 0;
   const own = (p, dir) => { try { chownSync(p, uid, gid); chmodSync(p, dir ? 0o2775 : 0o664); n++; } catch { /* best effort */ } };
   const walk = (p) => {
@@ -334,9 +290,7 @@ function matchHubOwner(log) {
 export async function seed() {
   const log = [];
   await ensureProject(log);
-  if (!readProfiles().profiles.some((p) => p.id === SANDBOX.id)) fail(`build profile ${SANDBOX.id} is missing: the project's builds would have nowhere to go`);
   ensureHubFolder(log);
-  ensureBuilds(log);
   await ensurePlans(log);
   seedStores(log);
   matchHubOwner(log);
@@ -354,32 +308,22 @@ export async function status() {
   const reg = projects.readProjects();
   const p = reg.projects.find((x) => x.id === SANDBOX.id) ?? null;
   const todo = readJson(todoFile());
-  const have = p ? storeBuildIds() : new Set();
   const notes = existsSync(notesDir()) ? NOTES.filter((n) => existsSync(join(notesDir(), n.path))).length : 0;
   return {
     project: p, active: projects.activeProject(reg).id,
     hubFolder: existsSync(join(hubFolder(), '_data', 'project.manifest.json')) ? hubFolder() : null,
-    builds: Object.values(BUILD_IDS).filter((id) => have.has(id)),
     plans: seededPlans(),
     todo: todo ? { file: todoFile(), lists: todo.lists?.length ?? 0, entries: todo.entries?.length ?? 0 } : null,
     notes,
   };
 }
 
-/** Delete the project (registry + its build profile) and remove what seed made: builds, plans, to-dos, notes, hub folder. */
+/** Delete the project and remove what seed made: plans, to-dos, notes, hub folder. */
 export async function purge(confirm) {
   if (confirm !== SANDBOX.id) fail(`type the project id to confirm: --confirm ${SANDBOX.id}`);
   const log = [];
   const projects = await projectsApi();
   const p = projects.readProjects().projects.find((x) => x.id === SANDBOX.id);
-  if (p && readProfiles().profiles.some((x) => x.id === SANDBOX.id)) {
-    const have = storeBuildIds();
-    for (const id of Object.values(BUILD_IDS)) {
-      if (!have.has(id)) continue;
-      cli(ORCH, ['act', 'remove', id], { AXF_BUILD_PROFILE: SANDBOX.id });
-      log.push(`build ${id}: removed (kept in the builds journal)`);
-    }
-  }
   if (p) log.push(...(await projects.act({ action: 'delete', id: SANDBOX.id, confirm: SANDBOX.id })).log);
   else log.push(`project ${SANDBOX.id}: not on the list`);
   for (const [what, dir] of [['plans', plansDir()], ['to-dos', join(todoFile(), '..')], ['notes', notesDir()], ['hub folder', hubFolder()]]) {

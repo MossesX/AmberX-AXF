@@ -16,7 +16,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { activeProfile, dataPath } from './persist.mjs';
+import { dataPath } from './persist.mjs';
 
 const FRAMEWORK_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PLAN_DIR = join(FRAMEWORK_DIR, 'plan');
@@ -89,7 +89,7 @@ export function buildPlan() {
   const prevById = new Map(prev.features.map((f) => [f.id, f]));
   // A build profile that doesn't take the framework's sources (a fresh profile, e.g. "all") keeps only what was
   // added to its own plan; the base profile imports seed.json + the catalog as before.
-  const sources = activeProfile().catalog !== false;
+  const sources = true;
   const seed = sources ? readJson(join(PLAN_DIR, 'seed.json'), { features: [] }).features : [];
   const generated = sources ? [...seed, ...fromCatalog()] : [];
   // link catalog features to the epic that lists them

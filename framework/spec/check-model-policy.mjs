@@ -7,12 +7,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as P from '../core/model-policy.mjs';
-import { JOB_DEFAULTS, JOB_ENUMS, jobTypeErrors, normalizeJobType } from '../core/engines/job-type-rules.mjs';
-import { MODELS as STORE_MODELS } from '../plan/builds-store-core.mjs';
 import { suggestModel } from '../cli/plan.mjs';
-import * as SW from '../core/model-switch.mjs';
-import { audit, findBuild, launchCheck, stepLaunchCheck, stepOf } from '../cli/model-gate.mjs';
-import { readUpgradePolicy } from '../cli/upgrade-policy.mjs';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -135,17 +130,6 @@ t('a build-level model is a floor and a step pin is kept: words raise, nothing l
 });
 
 // readers
-t('job-type@1 takes its models from the policy', () => {
-  assert.deepEqual([...JOB_ENUMS.model], [...P.ALLOWED_MODELS]); assert.equal(JOB_DEFAULTS.model, P.DEFAULT_MODEL);
-  assert.equal(normalizeJobType({ model: 'sonnet' }).model, 'opus');
-  assert.ok(jobTypeErrors('job-type', { specialty: 'x', model: 'haiku', budget: { tokens: 5000 }, trigger: { kind: 'on-demand' }, brief: 'b' }).some((e) => /never Haiku/.test(e)));
-});
-t('every shipped job type runs on an allowed model', () => {
-  const dir = join(ROOT, 'framework/assets/job-type');
-  for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) { const a = read(`framework/assets/job-type/${f}`); assert.ok(P.modelAllowed(a.data.model), `${f}: ${a.data.model}`); }
-});
-t('the asset-types registry enum for job-type is the allowed list', () => assert.deepEqual(read('framework/schemas/asset-types.json').types['job-type'].enums.model, [...P.ALLOWED_MODELS]));
-t('the builds store knows only Fable and Opus steps', () => assert.deepEqual([...STORE_MODELS].sort(), ['Fable', 'Opus']));
 t('the plan model picker never suggests Sonnet', () => {
   for (const f of [{ id: 'x.a', title: 'Icon pack', effort: 'S' }, { id: 'x.b', title: 'Kernel migration', area: 'Kernel' }, { id: 'x.c', title: 'Server auth' }, { id: 'x.d', title: 'Anything else' }]) {
     assert.ok(P.modelAllowed(suggestModel(f).model), `${f.title}: ${suggestModel(f).model}`);
@@ -164,88 +148,4 @@ t('one ordered ranking: Fable above Opus; upgrades need approval, downgrades are
   assert.equal(P.switchKind('Opus', 'Fable'), 'upgrade'); assert.equal(P.switchKind('Fable', 'Opus'), 'downgrade'); assert.equal(P.switchKind('opus', 'Opus'), 'same'); assert.equal(P.switchKind('x', 'Opus'), '');
   assert.deepEqual([P.MODEL_POLICY.switches.upgrade, P.MODEL_POLICY.switches.downgrade], ['approval', 'record']);
 });
-t('who may approve: never a Claude session, headless build or agent; Brett via console or axHub', () => {
-  assert.ok(SW.nonHumanSource({ CLAUDECODE: '1' })); assert.ok(SW.nonHumanSource({ AXF_SURFACE: 'headless' })); assert.ok(SW.nonHumanSource({ AXF_SESSION: 'build:x' }));
-  assert.ok(SW.nonHumanSource({ AI_AGENT: 'claude-code' })); assert.ok(SW.nonHumanSource({}, { 'X-Axhub-Session': 'agent:Vinny' })); assert.equal(SW.nonHumanSource({}, { 'x-axhub-session': 'console' }), '');
-  assert.equal(SW.approverFrom({ CLAUDECODE: '1', AXF_APPROVER: 'brett', AXF_APPROVER_VIA: 'console' }).ok, false, 'a session setting the approver itself is still refused');
-  assert.equal(SW.approverFrom({ AXF_APPROVER: 'brett', AXF_APPROVER_VIA: 'self' }).ok, false);
-  assert.deepEqual(SW.approverFrom({ AXF_APPROVER: 'brett', AXF_APPROVER_VIA: 'axhub' }), { ok: true, by: 'brett', via: 'axhub' });
-});
-const LB = (approvals = [], done = 1) => ({ id: 'lb', steps: [{ id: 's1', model: 'Opus', done: done >= 1 }, { id: 's2', model: 'Fable', done: false }, { id: 's3', model: 'Opus', done: false }], approvals });
-t('launch gate: an unapproved upgrade phase or a model above the step is refused; downgrades and Brett-approved upgrades start', () => {
-  assert.equal(launchCheck(LB(), 'fable').ok, false, 'phase 2 upgrades Opus → Fable, not approved');
-  assert.match(launchCheck(LB(), 'fable').why, /request-upgrade lb 1/);
-  assert.equal(launchCheck(LB([{ phase: 1, from: 'Opus', to: 'Fable', selfApproved: true }]), 'fable').ok, false, 'a self-approval does not count');
-  assert.equal(launchCheck(LB([{ phase: 1, from: 'Opus', to: 'Fable', by: 'brett', via: 'console' }]), 'fable').ok, true);
-  assert.equal(launchCheck(LB([{ phase: 1, from: 'Opus', to: 'Fable', by: 'brett', via: 'console' }]), 'opus').ok, true, 'running a Fable step on Opus is a downgrade');
-  assert.equal(launchCheck(LB([], 0), 'fable').ok, false, 'phase 1 is pinned to Opus: launching on Fable is an upgrade');
-  assert.equal(launchCheck(LB([], 0), 'opus').ok, true); assert.equal(launchCheck(null, 'fable').ok, true, 'not an orchestrator build');
-  for (const s of ['FABLE', 'claude-fable-5-2', 'Fable 5.2']) assert.equal(launchCheck(LB([{ phase: 1, from: 'Opus', to: 'Fable', by: 'brett', via: 'console' }]), s).ok, true, `${s} is Fable`);
-  const store = { builds: [LB()] };
-  assert.equal(findBuild(store, { name: 'axf-lb' })?.id, 'lb'); assert.equal(findBuild(store, { brief: 'Continue build "L" (lb) — Phase 2' })?.id, 'lb'); assert.equal(findBuild(store, { name: 'other' }), null);
-});
-t('step launch gate (fill every slot): checked per step; never above the step pin; a settled or missing step is refused', () => {
-  const ok = [{ phase: 1, from: 'Opus', to: 'Fable', by: 'brett', via: 'console' }];
-  assert.equal(stepLaunchCheck(LB(ok), 's3', 'opus').ok, true, 'an Opus step on Opus');
-  assert.equal(stepLaunchCheck(LB(ok), 's3', 'fable').ok, false, 'an Opus step never on Fable, even beside an approved Fable phase');
-  assert.match(stepLaunchCheck(LB(ok), 's3', 'fable').why, /raise the step first/);
-  assert.equal(stepLaunchCheck(LB(ok), 's2', 'opus').ok, true, 'a Fable step on Opus is a downgrade');
-  assert.equal(stepLaunchCheck(LB(), 's2', 'fable').ok, false, 'its phase upgrade not approved');
-  assert.equal(stepLaunchCheck(LB(), 's1', 'opus').ok, false, 'done'); assert.equal(stepLaunchCheck(LB(), 's9', 'opus').ok, false, 'missing');
-  assert.equal(stepLaunchCheck(null, 's1', 'opus').ok, false, 'a step launch needs its build');
-  assert.equal(stepLaunchCheck(LB(ok), 's3', 'gpt-5').ok, false, 'an unknown model is refused for a step launch too');
-});
-t('launch gate: an unknown model is refused for every launch, build or not; no model is nothing to compare', () => {
-  for (const s of UNKNOWN_MODELS) for (const b of [null, LB([], 0)]) {
-    const r = launchCheck(b, s); assert.equal(r.ok, false, `${s} ${b ? 'build' : 'no build'}`); assert.equal(r.unknown, true); assert.match(r.why, /not a Claude model.*never a silent Opus/);
-  }
-  assert.equal(launchCheck(null, '').ok, true); assert.equal(launchCheck(LB([], 0), '').ok, true); assert.equal(launchCheck(LB([], 0), undefined).ok, true);
-});
-t('model-gate CLI: resolve prints the current id for any spelling and fails on an unknown model; launch refuses it with exit 3', () => {
-  const gate = (...a) => spawnSync(process.execPath, [join(ROOT, 'framework/cli/model-gate.mjs'), ...a], { encoding: 'utf8', env: { ...process.env, AXF_MODEL: '', AXF_BUILD_ID: '', AXF_BUILD_STEP: '', AXF_STEP_ID: '' } });
-  for (const s of ['fable', 'Fable', 'FABLE', 'claude-fable-5-1', 'claude-fable-5-2']) { const r = gate('resolve', s); assert.equal(r.status, 0, r.stderr); assert.equal(r.stdout.trim(), 'claude-fable-5-2', s); }
-  assert.deepEqual(JSON.parse(gate('resolve', 'Opus', '--json').stdout), { ok: true, key: 'opus', label: 'Opus 5.5', id: 'claude-opus-5-5' });
-  for (const s of ['gpt', '']) { const r = gate('resolve', s); assert.equal(r.status, 2, `${s}: ${r.stdout}`); assert.equal(r.stdout.trim(), '', 'no id printed'); assert.match(r.stderr, /model-gate: /); }
-  const w = JSON.parse(gate('for-work', 'Fix', 'the', 'merge', 'conflict', '--json').stdout); assert.deepEqual([w.model, w.id, w.word], ['fable', 'claude-fable-5-2', 'merge']);
-  assert.equal(JSON.parse(gate('for-work', 'Rename the tab', '--json').stdout).model, 'opus'); assert.equal(JSON.parse(gate('for-work', 'Rename the tab', '--floor', 'Fable', '--json').stdout).model, 'fable');
-  const l = gate('launch', '--model', 'gpt-5', '--name', 'no-such-build-for-the-check'); assert.equal(l.status, 3, l.stdout + l.stderr); assert.match(l.stdout, /^refused: .*not a Claude model/);
-});
-t('audit lists upgrades with who approved them (Brett or not)', () => {
-  const rows = audit({ builds: [LB([{ phase: 1, from: 'Opus', to: 'Fable', at: 'a' }]), { id: 'ok', steps: [{ id: 's1', model: 'Opus' }, { id: 's2', model: 'Fable' }], approvals: [{ phase: 1, from: 'Opus', to: 'Fable', at: 'b', by: 'brett', via: 'axhub' }] }] });
-  assert.deepEqual(rows.map((r) => [r.build, r.kind, r.human]), [['lb', 'upgrade', false], ['ok', 'upgrade', true]]);
-});
-
-// Fable upgrades need my approval (owner-only Claude setting builds.fableUpgradeApproval, default off; Brett, Nov 4 2026)
-t('upgrade policy: strict until set; off = upgrade phases clear, launch on the pinned model; the pin still holds', () => {
-  assert.equal(SW.upgradePolicy().approvalRequired, true, 'the pure module is strict until an entry point reads the setting');
-  SW.setUpgradePolicy({ approvalRequired: false, source: 'check' });
-  try {
-    assert.equal(SW.heldSteps(LB()).size, 0); assert.equal(launchCheck(LB(), 'fable').ok, true, 'phase 2 runs on Fable by itself');
-    assert.match(launchCheck(LB(), 'fable').why, /no approval needed/);
-    assert.equal(launchCheck(LB([], 0), 'fable').ok, false, 'an Opus step is still not launched on Fable: raise the step first');
-    assert.match(launchCheck(LB([], 0), 'fable').why, /set its steps to Fable/); assert.match(SW.switchRule(), /need no approval/);
-  } finally { SW.setUpgradePolicy({ approvalRequired: true, source: 'check' }); }
-  assert.equal(SW.heldSteps(LB()).size, 1); assert.equal(SW.switchRule(), SW.SWITCH_RULE);
-});
-t('upgrade policy reader: setting value, default off, env can only make it stricter', () => {
-  const d = mkdtempSync(join(tmpdir(), 'upol-')); const f = join(d, 'settings.json');
-  assert.equal(readUpgradePolicy({ AXF_CLAUDE_SETTINGS_FILE: f }).approvalRequired, false, 'no document = default off');
-  writeFileSync(f, JSON.stringify({ values: { [SW.UPGRADE_SETTING]: true } }));
-  assert.equal(readUpgradePolicy({ AXF_CLAUDE_SETTINGS_FILE: f }).approvalRequired, true, 'Brett turned it on');
-  assert.equal(readUpgradePolicy({ AXF_CLAUDE_SETTINGS_FILE: f, AXF_FABLE_UPGRADE_APPROVAL: '0' }).approvalRequired, true, 'the environment never turns it off');
-  writeFileSync(f, JSON.stringify({ values: { [SW.UPGRADE_SETTING]: false } }));
-  assert.equal(readUpgradePolicy({ AXF_CLAUDE_SETTINGS_FILE: f, AXF_FABLE_UPGRADE_APPROVAL: '1' }).approvalRequired, true, 'the environment may make it stricter');
-});
-
-t('pipeline-2 steps: a launch is judged by its own step (raised to Fable = Fable allowed), never by phase 1', () => {
-  const b = { id: 'pb', flow: 'pipeline-2', approvals: [], steps: [{ id: 's1', model: 'Opus', text: 'a' }, { id: 's8', model: 'Fable', text: 'b' }] };
-  assert.equal(stepOf(b, { name: 'pb--s8' })?.id, 's8', 'step from the <build>--<step> name');
-  assert.equal(stepOf(b, { step: 's1', name: 'pb--s8' })?.id, 's1', 'AXF_BUILD_STEP wins');
-  assert.equal(stepOf({ ...b, flow: '' }, { name: 'pb--s8' }), null, 'builds@1: no step pin');
-  assert.equal(launchCheck(b, 'fable', { step: stepOf(b, { name: 'pb--s8' }) }).ok, true, 's8 was raised to Fable: Fable is its own model');
-  assert.equal(launchCheck(b, 'fable', { step: stepOf(b, { name: 'pb--s1' }) }).ok, false, 's1 is Opus: Fable is an upgrade');
-  assert.equal(launchCheck(b, 'opus', { step: stepOf(b, { name: 'pb--s8' }) }).ok, true, 'a downgrade is fine');
-  assert.equal(findBuild({ builds: [b] }, { name: 'pb--s8' })?.id, 'pb', 'the build from the step name');
-});
-
 console.log(`model-policy: ${n} checks passed`);

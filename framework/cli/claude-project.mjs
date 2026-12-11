@@ -21,7 +21,7 @@
  *                where Claude Code opens it through Moshi; on the VPS itself, or over SSH with --vps-host;
  *        device  nothing more: the project stays in this folder;
  *   5. when the app isn't built on AXF, asks how to port it (bake AXF into it, or rebuild it from a boilerplate)
- *      and parks the port on the pending build list for Fable, with the choice recorded in the manifest;
+ *      and records the port request in the manifest;
  *   6. syncs _claude/ with the hub when claude-sync is installed.
  *
  * Tokens: GITHUB_TOKEN / GH_TOKEN or `gh auth token`; GitHub calls go through lib-github (./github.mjs): the token goes
@@ -35,7 +35,6 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { draftManifest, formatProjectValidation, loadRules, PROJECT_MANIFEST_FILE, validateProjectManifest } from './project.mjs';
-import { actPending, loadPending } from './pending.mjs';
 import { REPO_ROOT } from './persist.mjs';
 import { apiBaseFromEnv, createGitHub, gitAuthEnv, githubToken, parseRepo, scrub, validName, validOwner } from './github.mjs';
 
@@ -245,7 +244,7 @@ Everything else Claude should know is in \`_claude/\` (axhub-projects@1): \`rule
 
 - **Made a Claude project** with \`claude-project\` (AmberX AXF). Home: ${p.where.join(', ')}.
 - **Stack:** ${d.stack.length ? d.stack.join(', ') : 'nothing detected yet (empty or new folder)'}.
-- **AmberX AXF:** ${d.relation === 'none' ? (p.port !== 'no' ? `not built on it; port requested (${p.port}), parked for Fable on the AXF pending list as \`port-${p.name}\`` : 'not built on it') : `${d.relation}${d.axfNote ? ` (${d.axfNote})` : ''}`}.
+- **AmberX AXF:** ${d.relation === 'none' ? (p.port !== 'no' ? `not built on it; port requested (${p.port})` : 'not built on it') : `${d.relation}${d.axfNote ? ` (${d.axfNote})` : ''}`}.
 - **Next:** run the first session (\`docs/FIRST_SESSION.md\`).
 
 ## Build, run, test
@@ -273,7 +272,7 @@ This is ${p.display}, just made a Claude project with \`claude-project\`. Before
    Detected so far: ${d.stack.length ? d.stack.join(', ') : 'an empty folder'}.
 3. Find the real build, run and test commands, try them, and write them into CLAUDE.md → "Build, run, test".
 4. Fill in CLAUDE.md → Status (built, next) and \`_claude/memory/${p.name}.md\`.
-${d.relation === 'none' && p.port !== 'no' ? `5. A port to AmberX AXF is requested (${p.port === 'bake' ? 'bake AXF into this codebase' : 'rebuild from an AXF boilerplate'}): read \`_claude/memory/docs/port-to-axf.md\`. Don't start it: it is parked for Fable as \`port-${p.name}\` on the AXF pending list.\n6.` : '5.'} Ask me what to build first, and recommend a model for it (Fable, Opus or Sonnet) before starting.
+${d.relation === 'none' && p.port !== 'no' ? `5. A port to AmberX AXF is requested (${p.port === 'bake' ? 'bake AXF into this codebase' : 'rebuild from an AXF boilerplate'}): read \`_claude/memory/docs/port-to-axf.md\`. Don't start it until asked.\n6.` : '5.'} Ask me what to build first, and recommend a model for it (Fable, Opus or Sonnet) before starting.
 `;
 }
 
@@ -288,7 +287,7 @@ engine-compiled tokens only (framework/spec/THEMING.md). The old styles go as ea
 libraries and plugins. The old app keeps running until the new one covers it.`;
   return `# Port ${p.display} to AmberX AXF
 
-Requested ${new Date().toISOString().slice(0, 10)} with \`claude-project\`. Status: **parked for Fable** (AXF pending list,
+Requested ${new Date().toISOString().slice(0, 10)} with \`claude-project\`. Status: **requested** (
 item \`port-${p.name}\`). Nothing has been ported yet.
 
 ## What was found
@@ -382,7 +381,7 @@ export async function run(argv = process.argv.slice(2), { log = (m) => console.l
     const mfile = join(dir, PROJECT_MANIFEST_FILE);
     const m = d.manifest ?? draftManifest({ name, displayName: display, description, kind: flags.kind ?? 'app', relation: d.relation, owner, repoName, exists: false, visibility, path: '.', locationRepo: `${owner}/${repoName}`, platforms: d.platforms });
     m.x = { ...(m.x ?? {}), claudeProject: { created: new Date().toISOString().slice(0, 10), where } };
-    if (d.relation === 'none' && port !== 'no') m.x.port = { mode: port, status: 'parked', pending: `port-${name}`, model: 'Fable' };
+    if (d.relation === 'none' && port !== 'no') m.x.port = { mode: port, status: 'requested', model: 'Fable' };
 
     // 2. Claude files
     const cl = join(dir, '_claude');
@@ -390,7 +389,7 @@ export async function run(argv = process.argv.slice(2), { log = (m) => console.l
     writeIfMissing(join(cl, 'rules', 'RULES.md'), `# ${display} rules\n\nProject rules go here. Brett's rules for every project are in \`_claude/shared/rules/\`.\n`, made);
     writeIfMissing(join(cl, 'instructions', 'README.md'), `# Instructions\n\nProcedures for ${display}: setup, deploy, recurring tasks.\n`, made);
     writeIfMissing(join(cl, 'memory', 'README.md'), `# Memory\n\nFacts and decisions about ${display}. Decisions go in \`decisions.md\`.\n`, made);
-    writeIfMissing(join(cl, 'memory', 'decisions.md'), `# Decisions\n\n- ${new Date().toISOString().slice(0, 10)}: made a Claude project with \`claude-project\`; home: ${where.join(', ')}${d.relation === 'none' && port !== 'no' ? `; port to AXF requested (${port}), parked for Fable` : ''}.\n`, made);
+    writeIfMissing(join(cl, 'memory', 'decisions.md'), `# Decisions\n\n- ${new Date().toISOString().slice(0, 10)}: made a Claude project with \`claude-project\`; home: ${where.join(', ')}${d.relation === 'none' && port !== 'no' ? `; port to AXF requested (${port})` : ''}.\n`, made);
     writeIfMissing(join(cl, 'memory', `${name}.md`), `# ${display}\n\n${description || 'What it is: to be written by the first session.'}\n\n- Stack: ${d.stack.join(', ') || 'none detected'}\n- Platforms: ${d.platforms.join(', ') || 'none detected'}\n- AmberX AXF: ${d.relation}\n`, made);
     assertInside(dir, join(cl, 'shared'));
     if (!existsSync(join(cl, 'shared')) && existsSync(join(REPO_ROOT, '_claude', 'shared'))) {
@@ -413,15 +412,8 @@ export async function run(argv = process.argv.slice(2), { log = (m) => console.l
     }
     writeIfMissing(join(dir, 'docs', 'FIRST_SESSION.md'), firstSession(p, d), made);
 
-    // 4. the port request on the AXF pending list
-    if (d.relation === 'none' && port !== 'no') {
-      // build-id@1: the parked build's id comes from the one maker on the VPS (actPending asks for it); found again by its title
-      const portTitle = `Port ${display} to AmberX AXF`;
-      if (!loadPending().items.some((i) => i.title.startsWith(portTitle))) {
-        const { item: { id } } = actPending({ action: 'add', title: `Port ${display} to AmberX AXF (${port === 'bake' ? 'bake AXF into it' : 'rebuild from a boilerplate'})`, detail: `Requested with claude-project for ${dir}.\nStack: ${d.stack.join(', ') || 'unknown'}.\nPlan: ${dir}/_claude/memory/docs/port-to-axf.md. Needs the app-port engine (pending item app-port-engine).`, model: 'Fable', source: 'chat' });
-        notes.push(`Port parked for Fable on the AXF pending list as ${id} (commit AmberX-AXF or run claude-sync sync to share it).`);
-      }
-    }
+    // 4. the port request: recorded in the manifest (m.x.port) and the plan file written above
+    if (d.relation === 'none' && port !== 'no') notes.push(`Port to AmberX AXF requested (${port}): see ${dir}/_claude/memory/docs/port-to-axf.md.`);
 
     // 5. git: a new repository commits everything except secrets; an existing one only gets our files.
     const identity = [];
