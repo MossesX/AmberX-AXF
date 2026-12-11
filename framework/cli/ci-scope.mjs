@@ -13,8 +13,7 @@
  *   node framework/cli/ci-scope.mjs light [--run]                                   the light checks for this change (or run them)
  *
  * When the workflow runs at all (Brett, Nov 28 2026): a push to main or a queue branch, or a workflow_dispatch. It has
- * no pull_request trigger: a finished build or step starts no CI. The lander starts the one run on a build's branch
- * (workflow_dispatch) after it pulled the latest main in, right before the merge.
+ * no pull_request trigger: a branch gets its CI run by a workflow_dispatch on that branch.
  *
  * Parts (one workflow output each): android, web, console, server, framework, docs-only. PART_RULES below is the path →
  * part map; a path nothing lists counts as every part (an unknown path is never skipped).
@@ -26,7 +25,7 @@
  *                  AXF_CI_RUN_ON_MAIN, its copy; off is the default) and
  *                  the merged code already has a green run of this workflow: nothing runs again;
  *   main-untested  a push to main while the switch is off, but no green run is on record for this code (a CI skip, a
- *                  push by hand): the jobs of the touched parts run, so main-hold@1 still gets a real answer;
+ *                  push by hand): the jobs of the touched parts run;
  *   main           a push to main while the switch is on: the jobs of the touched parts run again.
  *
  * Shallow and partial clones (_claude/memory/docs/ci-scope-shallow-clone.md): the changed-file list is read from the
@@ -303,8 +302,6 @@ export function lightCommands(files, { exists = () => false, list = () => [] } =
     'node framework/cli/axf.mjs validate --framework',
     'node framework/cli/tracker.mjs --check',
     'node framework/cli/project.mjs validate --all',
-    'node framework/cli/builds-store.mjs verify',
-    'node framework/cli/check-tracking-files.mjs',
     'node framework/cli/check-theme.mjs',
     'node framework/cli/check-controls.mjs',
     'node framework/cli/check-toolbars.mjs',

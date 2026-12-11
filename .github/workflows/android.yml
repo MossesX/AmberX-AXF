@@ -3,17 +3,15 @@ name: Android framework + console
 # Builds everything the sandbox cannot (Maven + Android SDK): the kernel tests, every framework module,
 # the Dev Console APK, the console app APK, and the build-engine sweep. Artifacts: console-debug.apk, console-app-debug.apk + framework maven repo.
 
-# When CI runs (Brett, Nov 28 2026): never because a build or a step finished. A build's branch gets CI once, in the
-# lander's pre-merge pass: the build waits its turn, the lander pulls the latest main into the branch and only then
-# starts this workflow on it (workflow_dispatch, deploy/lander/run.mjs running-ci), and merges on green. So there is no
-# `pull_request` trigger here and no push trigger on a build branch (claude/**, lander/**): opening a PR or pushing a
+# When CI runs: on a push to main, and on a branch when this workflow is dispatched on it (workflow_dispatch). There is
+# no `pull_request` trigger: opening a PR or pushing a branch starts nothing.
 on:
   push:
-    # main, and the merge queue's branches: queue/batch (main + every PR in the batch: the one full run a batch gets) or queue/pr-<n> in stack mode
+    # main, and queue/** branches (one full run for a batch of changes)
     branches: [main, 'queue/**']
   workflow_dispatch:
 
-# A queue branch that is rebuilt (a PR ahead of it was kicked out) cancels its old run instead of paying for both.
+# A queue branch that is rebuilt cancels its old run instead of paying for both.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ startsWith(github.ref, 'refs/heads/queue/') }}
@@ -25,9 +23,6 @@ permissions:
   pull-requests: write
   packages: write
 
-# CI checks the framework's own data (catalog, plan, pending list): the base build profile, whatever profile is saved.
-env:
-  AXF_BUILD_PROFILE: all
 
 jobs:
   # Run only what changed (build rule ci-only-what-changed, framework/cli/ci-scope.mjs). The change is compared with
@@ -38,8 +33,8 @@ jobs:
   # AXF_CI_RUN_ON_MAIN, the copy of the VPS Configuration setting "Run CI on main after a merge" (kept on the VPS, never
   # committed to main; unset = off, the default). Off:
   # every part is false and nothing below runs, as long as the merged code already has a green run of this workflow
-  # (the lander's run on the build's branch with the latest main pulled in). Code with no green run on record (a CI
-  # skip, a push by hand) still runs the jobs of its parts, so main-hold@1 gets a real answer. On: main runs its parts again.
+  # (a dispatched run on its branch). Code with no green run on record (a push by hand) still runs the jobs of its
+  # parts. On: main runs its parts again.
   ci-scope:
     name: CI scope (what changed)
     runs-on: ubuntu-24.04   # pinned: ubuntu-latest rolls to 26.04, where Playwright 1.56 has no chromium (theme-swap)
@@ -146,7 +141,6 @@ jobs:
     if: ${{ needs.ci-scope.outputs.framework == 'true' || needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true' || needs.ci-scope.outputs.android == 'true' }}
     runs-on: ubuntu-24.04
     env:
-      AXF_BUILD_PROFILE: all   # the sweep checks the base profile's data whatever profile Brett has saved
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -226,10 +220,8 @@ jobs:
         run: node framework/cli/check-plugin-pages.mjs
       - name: Plugin settings — every plugin screen has a Settings → Plugins sub-tab and the host settings gear (opt-out only with plugin.json settingsGear false + settingsGearReason); file:line
         run: node framework/cli/check-plugin-settings.mjs && node framework/spec/check-plugin-settings.test.mjs
-      - name: Plan Studio 2.0 plugin (plan-tree@1 nesting, moves, undo, links, export, build hand-off, voice parser, CLI on a scratch store)  # axf-plugin:plan-studio-2
+      - name: Plan Studio 2.0 plugin (plan-tree@1 nesting, moves, undo, links, export, voice parser, CLI on a scratch store)  # axf-plugin:plan-studio-2
         run: node apps/console-web/plugins/plan-studio-2/test.mjs  # axf-plugin:plan-studio-2
-      - name: Plan Studio 2.0 sent plans (steps read from the builds store, replace on split, live check-off, From orchestrator, the lock)  # axf-plugin:plan-studio-2
-        run: node apps/console-web/plugins/plan-studio-2/live.test.mjs  # axf-plugin:plan-studio-2
       - name: Token control plugin (control@1 runner — tokens in the look, AmberX, planner, gate, confirm, CLI, client forms)  # axf-plugin:token-control
         run: node apps/console-web/plugins/token-control/test.mjs  # axf-plugin:token-control
       - name: Console commands plugin (control@1 console domain — CLI words, runner gate + resolve + deliver, confirm, send to a console)  # axf-plugin:console-commands
@@ -436,7 +428,6 @@ jobs:
             python apps/console-web/server/test_hub_pages.py
             python apps/console-web/server/test_plugin_catalog.py
             python apps/console-web/server/test_app_catalog.py
-            python apps/console-web/server/test_build_profiles.py
             python apps/console-web/server/test_projects.py          # projects@1: the server's mirror agrees with framework/cli/projects.mjs
             python apps/console-web/server/test_readcache.py         # shared read cache (single-flight, stale-while-revalidate, file-change) + node spawn cap
             python apps/console-web/server/test_wall_device.py       # behind the wall a plugin's device routes take the device's own token (a paired phone can connect)
@@ -459,13 +450,11 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           { echo "### Web/Python tests failed on \`${{ github.ref_name }}\` — ${{ github.sha }}"; echo; echo '```'; tail -n 80 /tmp/web-tests.log 2>/dev/null | sed 's|/home/runner/work/AmberX-AXF/AmberX-AXF/||'; echo '```'; } > /tmp/web-report.md
-          # a build branch (the lander's dispatched run): the report goes on its open PR; main and queue runs: on the "CI build errors" issue
+          # a branch (a dispatched run): the report goes on its open PR; main and queue runs: on the "CI build errors" issue
           PR=$(gh pr list --head "${{ github.ref_name }}" --state open --json number --jq '.[0].number' 2>/dev/null || true)
           if [ -n "$PR" ] && [ "${{ github.ref_name }}" != "main" ]; then gh pr comment "$PR" --body-file /tmp/web-report.md || true
           else N=$(gh issue list --search "CI build errors in:title" --state open --json number --jq '.[0].number'); if [ -z "$N" ]; then gh issue create --title "CI build errors" --body-file /tmp/web-report.md; else gh issue comment "$N" --body-file /tmp/web-report.md; fi; fi
       - name: Plugin Python self-tests (every plugins/*/test.py; found by glob so removing a plugin never breaks CI)
-        env:
-          AXF_BUILD_PROFILE: all   # self-tests read the base profile's data whatever profile Brett has saved
         run: |
           pip install -r apps/console-web/server/requirements.txt httpx
           for t in apps/console-web/plugins/[!_]*/test.py; do [ -f "$t" ] || continue; echo "== $t"; python "$t"; done
@@ -474,8 +463,6 @@ jobs:
           set -e
           for t in apps/console-web/plugins/[!_]*/toolbar.test.mjs; do [ -f "$t" ] || continue; echo "== $t"; node "$t"; done
       - name: Plugin pure-part self-tests (every plugins/*/test.mts; found by glob so removing a plugin never breaks CI)
-        env:
-          AXF_BUILD_PROFILE: all
         run: |
           for t in apps/console-web/plugins/[!_]*/test.mts; do [ -f "$t" ] || continue; echo "== $t"; node --experimental-strip-types "$t"; done
       - name: Library templates — generate every template for web + Python and compile them
@@ -483,7 +470,7 @@ jobs:
           set -e
           cd framework && npm install --no-audit --no-fund --silent && cd ..
           for t in $(ls framework/library-templates | grep -v '\.'); do node framework/cli/axf.mjs new-library ci-$t --template $t --ports web,python > /dev/null; node framework/cli/axf.mjs compile-library ci-$t; done
-      - name: Python API + MCP smoke (health, libraries, init + install, build queue, MCP tools)
+      - name: Python API + MCP smoke (health, libraries, init + install, MCP tools)
         working-directory: apps/console-web/server
         env:
           # the interpreter has aborted (SIGABRT, core dumped) at exit after every assert passed (Nov 30 2026): print
@@ -507,11 +494,11 @@ jobs:
           with TestClient(main.app) as m:  # lifespan on: the MCP session manager runs
               h = {'accept': 'application/json, text/event-stream'}
               tools = m.post('/mcp', json={'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list'}, headers=h).json()['result']['tools']
-              assert {'build_next', 'build_step', 'plan_search', 'build_reprocess'} <= {t['name'] for t in tools}, tools
-              r = m.post('/mcp', json={'jsonrpc': '2.0', 'id': 2, 'method': 'tools/call', 'params': {'name': 'build_queue', 'arguments': {}}}, headers=h).json()['result']
+              names = {t['name'] for t in tools}
+              assert {'overview', 'plan_search', 'plan_feature'} <= names and not names & {'build_next', 'build_queue', 'pending_list'}, tools
+              r = m.post('/mcp', json={'jsonrpc': '2.0', 'id': 2, 'method': 'tools/call', 'params': {'name': 'overview', 'arguments': {}}}, headers=h).json()['result']
               assert not r.get('isError'), r
-              q = m.get('/api/build-queue').json(); assert q['view']['steps'], q
-              print('mcp ok', len(tools), 'tools; next build step', q['view']['next'])
+              print('mcp ok', len(tools), 'tools')
               sc = m.get('/api/plugins/systems-check/check').json(); assert sc['checks'] and sc['services'], sc  # axf-plugin:systems-check
               assert any(c['id'] == 'console-token' for c in sc['checks'])  # axf-plugin:systems-check
               bad = m.post('/api/plugins/systems-check/secret', json={'key': 'PATH', 'value': 'x'}); assert bad.status_code == 400, bad.text  # axf-plugin:systems-check
@@ -599,7 +586,7 @@ jobs:
             for f in framework/android/axf-kernel/build/test-results/test/*.xml; do [ -f "$f" ] && grep -A6 "<failure" "$f" | head -40; done
             echo '```'
           } > /tmp/test-report.md
-          # a build branch (the lander's dispatched run): the report goes on its open PR; main and queue runs: on the "CI build errors" issue
+          # a branch (a dispatched run): the report goes on its open PR; main and queue runs: on the "CI build errors" issue
           PR=$(gh pr list --head "${{ github.ref_name }}" --state open --json number --jq '.[0].number' 2>/dev/null || true)
           if [ -n "$PR" ] && [ "${{ github.ref_name }}" != "main" ]; then gh pr comment "$PR" --body-file /tmp/test-report.md || true
           else N=$(gh issue list --search "CI build errors in:title" --state open --json number --jq '.[0].number'); if [ -z "$N" ]; then gh issue create --title "CI build errors" --body-file /tmp/test-report.md; else gh issue comment "$N" --body-file /tmp/test-report.md; fi; fi
@@ -643,7 +630,7 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           { echo "### ${{ github.sha }} — $(date -u +%FT%TZ)"; echo; echo '```'; grep -hE "^e: |error:|What went wrong|> Task .* FAILED|Could not resolve|Unresolved|Execution failed" /tmp/build-framework.log /tmp/build-console.log /tmp/build-console-droid.log /tmp/test-libs.log /tmp/build-voicevault.log /tmp/build-phone-connect.log /tmp/build-axhub.log /tmp/build-apps.log 2>/dev/null | sed 's|/home/runner/work/AmberX-AXF/AmberX-AXF/||' | sort -u | head -300; echo '```'; } > /tmp/report.md
-          # a build branch (the lander's dispatched run): the report goes on its open PR; main and queue runs: on the "CI build errors" issue
+          # a branch (a dispatched run): the report goes on its open PR; main and queue runs: on the "CI build errors" issue
           PR=$(gh pr list --head "${{ github.ref_name }}" --state open --json number --jq '.[0].number' 2>/dev/null || true)
           if [ -n "$PR" ] && [ "${{ github.ref_name }}" != "main" ]; then gh pr comment "$PR" --body-file /tmp/report.md || true
           else N=$(gh issue list --search "CI build errors in:title" --state open --json number --jq '.[0].number'); if [ -z "$N" ]; then gh issue create --title "CI build errors" --body-file /tmp/report.md; else gh issue comment "$N" --body-file /tmp/report.md; fi; fi

@@ -30,7 +30,7 @@ tools = {t.name: t for t in asyncio.run(server.list_tools())}
 # Tools that only read: names that look up, list, show or check something. Each must say so (readOnlyHint), so the
 # recommended axHub policy (reads run, writes veto, deletes confirm) can run them with no countdown.
 READ_NAME = re.compile(r"(^|_)(list|get|status|find|search|overview|queue|next|summary|libraries|templates|validate|tail|feature|rules)$")
-READ_TOOLS = {n for n in tools if READ_NAME.search(n) and "_set_" not in n} | {"build_options", "pending_steps"}
+READ_TOOLS = {n for n in tools if READ_NAME.search(n) and "_set_" not in n} | {"build_options"}
 for name in sorted(READ_TOOLS):
     a = tools[name].annotations
     ok(a is not None and a.read_only_hint is True, f"{name} is annotated read-only")
@@ -142,12 +142,10 @@ real_follow = mcp_server.follow_call
 mcp_server.follow_call = lambda op, args: calls.append((op, args)) or ({"ok": True, "on": True, "by": "Brett", "at": "", "clients": 1} if op == "state" else {"ok": True, "shown": True, "message": "opened Plan Studio"})
 r = asyncio.run(cserver.call_tool("console_show", {"target": "plan studio", "highlight": "h1", "say": "here's the plan"}))
 ok(calls[-1] == ("show", {"target": "plan studio", "highlight": "h1", "say": "here's the plan", "focus": "", "to": "recent"}), "console_show → follow-amber show with target, highlight, say")
-asyncio.run(cserver.call_tool("console_show", {"target": "build-orchestrator", "focus": "pending"}))
-ok(calls[-1][1]["focus"] == "pending", "console_show passes focus (a tab or a build on the screen)")
-asyncio.run(cserver.call_tool("console_open", {"screen": "build:console-commands-reliable"}))
-ok(csent[-1]["path"] == "build:console-commands-reliable" and csent[-1]["target"] == "console.screens", "console_open takes build:<id> (Console commands opens the orchestrator on it)")
-asyncio.run(cserver.call_tool("console_open", {"screen": "build-orchestrator", "focus": "pending"}))
-ok(csent[-1]["input"] == {"focus": "pending"}, "console_open passes focus")
+asyncio.run(cserver.call_tool("console_show", {"target": "plan-studio-2", "focus": "trash"}))
+ok(calls[-1][1]["focus"] == "trash", "console_show passes focus (a tab or an item on the screen)")
+asyncio.run(cserver.call_tool("console_open", {"screen": "plan-studio-2", "focus": "trash"}))
+ok(csent[-1]["path"] == "plan-studio-2" and csent[-1]["target"] == "console.screens" and csent[-1]["input"] == {"focus": "trash"}, "console_open passes the screen and its focus")
 asyncio.run(cserver.call_tool("console_follow", {}))
 ok(calls[-1][0] == "state", "console_follow → follow-amber state")
 mcp_server.follow_call = lambda op, args: {"ok": False, "code": "not_implemented", "message": "off"}

@@ -148,6 +148,7 @@ claim_worker() {   # with no --account: the least busy worker account (deploy/cl
 release_worker() { [[ -n "$on_worker" && -n "$login_session" && -f "$WORKERS_JS" ]] && command -v node >/dev/null && node "$WORKERS_JS" release --session "$login_session" >/dev/null 2>&1; return 0; }
 
 if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
+  export AXF_SESSION_CHECKIN="${AXF_SESSION_CHECKIN:-launcher}"   # the launcher started it: the session-checkin hook lets it write
   github_key_drop   # the session's GitHub key is the one in the secrets file, or none
   if [[ -n "$envfile" && -f "$envfile" && -O "$envfile" ]]; then
     # shellcheck disable=SC1090

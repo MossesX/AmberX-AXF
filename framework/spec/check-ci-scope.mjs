@@ -58,7 +58,7 @@ await t('a schema change, the shared framework, fixtures, CI itself and unknown 
 });
 await t('framework tools, deploy scripts and services → the sweep and the console job, no Gradle; Kotlin and Gradle are Android wherever they live', () => {
   assert.deepEqual(on(partsFor(['framework/cli/ci-scope.mjs', 'framework/spec/check-ci-scope.mjs'])), ['console', 'framework']);
-  assert.deepEqual(on(partsFor(['deploy/lander/run.mjs', 'services/axf-data/store.py'])), ['console', 'framework']);
+  assert.deepEqual(on(partsFor(['deploy/claude-headless.sh', 'services/axf-data/store.py'])), ['console', 'framework']);
   assert.deepEqual(on(partsFor(['apps/demo/src/App.tsx', './tracker.json'])), ['framework']);
   assert.deepEqual(on(partsFor(['framework/templates/android-compose/app/build.gradle.kts'])), ['android', 'console', 'framework']);
   assert.deepEqual(on(partsFor(['framework/boilerplates/x/Screen.kt'])), ['android', 'console', 'framework']);
@@ -68,7 +68,7 @@ await t('framework tools, deploy scripts and services → the sweep and the cons
 
 const web = ['apps/console-web/src/x.tsx'];
 await t('a build branch (workflow_dispatch) and a queue branch run the touched parts only', () => {
-  for (const [event, ref] of [['workflow_dispatch', 'lander/some-build'], ['push', 'queue/pr-12']]) {
+  for (const [event, ref] of [['workflow_dispatch', 'claude/some-build'], ['push', 'queue/pr-12']]) {
     const o = partsOutputs({ event, ref, files: web });
     assert.equal(o.mode, 'full'); assert.deepEqual(on(o), ['web', 'console']); assert.equal(o.cheap, true); assert.equal(o.light, false);
   }

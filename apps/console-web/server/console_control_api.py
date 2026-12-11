@@ -274,12 +274,6 @@ def server_side(cmd: dict[str, Any], by: str) -> dict[str, Any] | None:
                 return cc.ok("state", p["address"], state=cc.plugin_state(p))
     if verb == "press":
         cc.check_press(cc.press_spec(address), address, cmd.get("confirm"))
-        # a build row's archive / unarchive / hold / delete: the orchestrator's own command, any profile tag
-        why = cmd.get("reason")
-        why = (why.get("title") or why.get("description") or "") if isinstance(why, dict) else why
-        done = cc.press_build_row(address, by=by, why=str(why or ""))
-        if done is not None:
-            return done
     return None
 
 

@@ -131,10 +131,10 @@ def test_do_focus_scroll_search() -> None:
     r = client.get(f"{U}/search?q=loaded build")
     assert r.json()["hits"][0]["address"] == "row:b1", "a console open: its search (loaded rows too)"
     fake.open = False
-    r = client.get(f"{U}/search?q=build orchestrator&limit=3")
+    r = client.get(f"{U}/search?q=plan studio&limit=3")
     j = r.json()
     assert r.status_code == 200 and j["source"] == "inventory" and j["console"] is False and len(j["hits"]) <= 3
-    assert j["hits"][0]["address"] == "view:build-orchestrator"
+    assert j["hits"][0]["address"] == "view:plan-studio-2", j["hits"]
     assert client.get(f"{U}/search?q=").status_code == 400
     r = client.post(f"{U}/do", json={"verb": "nope"})
     assert r.status_code == 400 and r.json()["field"] == "verb"
@@ -219,57 +219,6 @@ def test_person_only_and_confirm() -> None:
         r = client.post(f"{U}/do", json={"verb": "set", "address": owner["address"], "value": True})
         assert r.status_code == 403 and r.json()["personOnly"] is True, "owner-only settings are refused"
     assert not any(s["verb"] == "press" and "approve" in s.get("address", "") for s in fake.sent), "a deciding press never reaches the console"
-
-
-def test_build_row_actions_skip_profiles() -> None:
-    """archive / unarchive / hold / delete on a build row go straight to the orchestrator command with the id or number
-    as given: no profile pre-check, no profile env, and the command's own error is the answer."""
-    reset()
-    assert cc.build_row_action("view:builds/tab:pipeline/grid:active/row:fix-forward-4ed51f192-1/button:archive") == ("fix-forward-4ed51f192-1", "archive")
-    assert cc.build_row_action("row:B-3522/function:build.unarchive") == ("B-3522", "unarchive")
-    assert cc.build_row_action("row:x/button:hold") == ("x", "hold") and cc.build_row_action("row:x/button:delete") == ("x", "delete")
-    assert cc.build_row_action("row:x/step:s3") is None and cc.build_row_action("button:archive") is None
-    calls: list[tuple[list[str], dict[str, str]]] = []
-
-    def ok_run(cmd: list[str], env: dict[str, str]) -> tuple[int, str, str]:
-        calls.append((cmd, env))
-        return 0, json.dumps({"ok": True, "action": cmd[2], "done": [{"id": "fix-forward-4ed51f192-1", "status": "archived", "tab": "archive"}], "refused": []}), ""
-
-    os.environ["AXF_BUILD_PROFILE"] = "fresh-dec-4"
-    try:
-        r = cc.press_build_row("row:B-3522/button:archive", by="tester", why="ghost", runner=ok_run)
-    finally:
-        del os.environ["AXF_BUILD_PROFILE"]
-    cmd, env = calls[-1]
-    assert cmd[2:5] == ["archive", "B-3522", "--by"] and "--why" in cmd and cmd[-1] == "--json", cmd
-    assert "AXF_BUILD_PROFILE" not in env, "never narrowed to a profile"
-    assert r["ok"] and r["build"] == "fix-forward-4ed51f192-1" and r["status"] == "archived" and r["action"] == "archive", r
-
-    def refuse(cmd: list[str], env: dict[str, str]) -> tuple[int, str, str]:
-        return 2, json.dumps({"ok": False, "error": "x is building: a build with a live session is not archived under it"}), ""
-
-    def missing(cmd: list[str], env: dict[str, str]) -> tuple[int, str, str]:
-        return 2, json.dumps({"ok": False, "error": 'no build "nope"'}), ""
-
-    for runner, code, words in ((refuse, "validation", "live session"), (missing, "not_found", "no build")):
-        try:
-            cc.press_build_row("row:x/button:archive", runner=runner)
-            raise AssertionError("a refusal is an error")
-        except cc.ControlError as e:
-            assert e.code == code and words in e.message, (e.code, e.message)
-    # through the REST path: delete still needs confirm, and a confirmed press runs server-side, never in the console
-    real = cc.run_build_action
-    cc.run_build_action = lambda action, ref, by="", why="", runner=None: real(action, ref, by=by, why=why, runner=ok_run)  # type: ignore[assignment]
-    try:
-        n = len(fake.sent)
-        r = client.post(f"{U}/do", json={"verb": "press", "address": "row:fix-forward-4ed51f192-1/button:delete"})
-        assert r.status_code == 409 and r.json()["code"] == "confirmation_required", r.json()
-        r = client.post(f"{U}/do", json={"verb": "press", "address": "row:fix-forward-4ed51f192-1/button:delete", "confirm": True})
-        assert r.status_code == 200 and r.json()["source"] == "server" and calls[-1][0][2] == "delete", r.json()
-        r = client.post(f"{U}/do", json={"verb": "press", "address": "row:fix-forward-4ed51f192-1/button:archive"})
-        assert r.status_code == 200 and r.json()["action"] == "archive" and len(fake.sent) == n, "never relayed to a console"
-    finally:
-        cc.run_build_action = real  # type: ignore[assignment]
 
 
 def test_rate_limit_and_audit() -> None:
@@ -543,23 +492,22 @@ def test_open_by_name() -> None:
     """Any plugin or screen by display name or alias: exact wins, a plugin's own screen beats a namesake, ambiguity is
     reported with candidates, nothing gives nearest; REST /resolve + /open-by-name and voice "open <name>" agree."""
     reset()
-    r = cc.resolve_name("Pipeline Autofixer")
-    assert r["ok"] and r["address"] == "view:pipeline-autofixer" and r["matchedBy"] == "exact", r
-    assert cc.resolve_name("autofixer")["address"] == "view:pipeline-autofixer", "a keyword alias"
-    assert cc.resolve_name("the build orchestrator screen")["address"] == "view:build-orchestrator", "noise words; the plugin's own screen"
+    r = cc.resolve_name("Plan Studio 2.0")
+    assert r["ok"] and r["address"] == "view:plan-studio-2" and r["matchedBy"] == "exact", r
+    assert cc.resolve_name("the plan studio 2.0 screen")["address"] == "view:plan-studio-2", "noise words; the plugin's own screen"
     assert cc.resolve_name("plugins")["address"] == "view:settings/tab:settings.tabs=plugins", "an exact name beats words in a higher tier"
     amb = cc.resolve_name("approval")
     assert amb["ok"] is False and amb["code"] == "ambiguous" and len(amb["candidates"]) >= 2, amb
     assert cc.resolve_name("zzqqxx")["code"] == "not_found"
-    j = client.get(f"{U}/resolve", params={"name": "fixer watch"}).json()
-    assert j["ok"] and j["address"] == "view:fixer-watch"
+    j = client.get(f"{U}/resolve", params={"name": "plan studio 2.0"}).json()
+    assert j["ok"] and j["address"] == "view:plan-studio-2"
     assert client.get(f"{U}/resolve", params={"name": "approval"}).status_code == 409
-    r2 = client.post(f"{U}/open-by-name", json={"name": "pipeline autofixer"})
-    assert r2.status_code == 200 and fake.sent[-1] == {**fake.sent[-1], "verb": "focus", "address": "view:pipeline-autofixer"} and r2.json()["resolved"]["label"] == "Pipeline Autofixer"
+    r2 = client.post(f"{U}/open-by-name", json={"name": "plan studio 2.0"})
+    assert r2.status_code == 200 and fake.sent[-1] == {**fake.sent[-1], "verb": "focus", "address": "view:plan-studio-2"} and r2.json()["resolved"]["label"] == "Plan Studio 2.0"
     n = len(fake.sent)
     assert client.post(f"{U}/open-by-name", json={"name": "approval"}).status_code == 409 and len(fake.sent) == n, "ambiguous: nothing opened"
-    v = client.post(f"{U}/voice", json={"text": "open the pipeline autofixer"}).json()
-    assert v["ok"] and fake.sent[-1]["address"] == "view:pipeline-autofixer" and v["say"].startswith("Opened"), v
+    v = client.post(f"{U}/voice", json={"text": "open plan studio 2.0"}).json()
+    assert v["ok"] and fake.sent[-1]["address"] == "view:plan-studio-2" and v["say"].startswith("Opened"), v
     v = client.post(f"{U}/voice", json={"text": "open approval"}).json()
     assert v["code"] == "ambiguous" and v["say"].startswith("Which one"), v
 

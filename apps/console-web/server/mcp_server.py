@@ -60,6 +60,10 @@ def _compact(f: dict[str, Any]) -> dict[str, Any]:
     return {k: f[k] for k in keys if f.get(k) not in (None, "")}
 
 
+
+CALLER: contextvars.ContextVar[str] = contextvars.ContextVar("axf_mcp_caller", default="")
+
+
 def build_server(call: Call, *, terminal: Callable[[int], list[dict[str, Any]]] | None = None, control: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
                  console: Callable[[dict[str, Any]], dict[str, Any]] | None = None, notes: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
                  on_call: Callable[[str, str, dict[str, Any], bool, str, int], None] | None = None,
@@ -542,8 +546,7 @@ def _register_control_tools(mcp: MCPServer, control: Callable[[dict[str, Any]], 
     @mcp.tool(annotations=WRITE)
     async def control_add(target: ControlTarget, value: dict[str, Any], by: str = "", reason: str = "") -> dict[str, Any]:
         """Add a record: an AmberX note / to-do / task (value.kind, text, title, list, due, tags, priority, checklist,
-        parent), a list (name, parent), a plan (title, summary, category…; parked unless status is given) or an
-        orchestrator build (title, detail, category, steps [{text, model Fable|Opus, estimate}])."""
+        parent), a list (name, parent) or a plan (title, summary, category…; parked unless status is given)."""
         return await go({"op": "add", "target": target, "value": value, "by": by, "reason": reason})
 
     @mcp.tool(annotations=DESTRUCTIVE)
@@ -710,10 +713,9 @@ def _register_console_tools(mcp: MCPServer, console: Callable[[dict[str, Any]], 
     async def console_open(screen: str, focus: str = "", to: Delivery = "recent") -> dict[str, Any]:
         """Open a screen in Brett's open Dev Console (the live one he used last, then the next live one if it doesn't
         answer; to="all" for every open one, or a client id). `screen` = the view id ("plan-studio-2"), its title ("Plan
-        Studio 2.0") or a few words ("plan studio", "orchestrator"); plugins' screens count. Or a console-control@1 address
-        ("view:settings/tab:settings.tabs=plugins", "row:<build>/step:s3", "setting:<key>"): opened and focused. A tab or item on the screen:
-        "build-orchestrator pending", or `focus` ("pending", a build id). A build: "build:<build id>" (or the bare id)
-        opens the Build orchestrator on its tab with that build scrolled into view, expanded and highlighted.
+        Studio 2.0") or a few words ("plan studio"); plugins' screens count. Or a console-control@1 address
+        ("view:settings/tab:settings.tabs=plugins", "setting:<key>"): opened and focused. A tab or item on the screen:
+        `focus` (a tab or an item id).
         Read `status`: delivered (a console acked it), pending (no console answered yet; queued and AmberX opens the
         console on Brett's phone) or failed. Not sure of the name? console_list(kind="screens", q="…") first."""
         if ADDRESS_RE.match(screen.strip()):
@@ -803,8 +805,7 @@ def _register_console_tools(mcp: MCPServer, console: Callable[[dict[str, Any]], 
         it right away, focused and highlighted, with `say` as a note; when it's off this does nothing (shown: false).
         `target` = a screen, settings tab, dialog or navigation-only action by id, title or words ("plan studio",
         "plugins/<plugin>"), or kind:name (screen:, settings:, dialog:, action:, approval:<id> pops up a waiting
-        axHub approval). A build: "build:<build id>" (or the bare id) opens the Build orchestrator on that build's tab,
-        scrolled into view, expanded and highlighted. A tab: "build-orchestrator pending", or `focus` = the tab or item.
+        axHub approval). A tab or item on the screen: `focus` = the tab or item.
         `highlight` = a CSS selector or exact visible text to flash once it's open. Only navigates. `status` says
         whether it is on screen: delivered, pending (no console answered yet; it opens when one does) or failed.
         `target` may be a console-control@1 address ("grid:queue/row:<id>", "plugin:<id>"): focused and highlighted.
@@ -831,8 +832,8 @@ def _register_console_tools(mcp: MCPServer, console: Callable[[dict[str, Any]], 
 
     @mcp.tool(annotations=READ)
     async def console_resolve(name: str) -> dict[str, Any]:
-        """Which screen a name opens: any plugin or screen by its display name or alias ("pipeline autofixer",
-        "autofixer", "orchestrator"), the same resolution console_show, console_open, REST /resolve, `axf console open`
+        """Which screen a name opens: any plugin or screen by its display name or alias ("plan studio",
+        "plans"), the same resolution console_show, console_open, REST /resolve, `axf console open`
         and voice "open <name>" use. Answers {address, label, matchedBy, alternatives}, or ambiguous with `candidates`
         (ask which) or not_found with `nearest`."""
         return await anyio.to_thread.run_sync(lambda: resolve_name(name))
@@ -941,7 +942,7 @@ def _register_console_control_tools(mcp: MCPServer, run: Callable[[dict[str, Any
     @mcp.tool(annotations=READ)
     async def console_control_targets(under: str = "", kinds: str = "", source: Literal["auto", "console", "inventory"] = "auto") -> dict[str, Any]:
         """Every addressable part of the console: screens (view:), tabs, settings, buttons, functions, plugins, grids, rows,
-        build steps, panes. `under` = an address to list below ("view:build-orchestrator"); `kinds` = comma list
+        panes. `under` = an address to list below ("view:plan-studio-2"); `kinds` = comma list
         ("setting,plugin"). source auto = the open console's live list, else the static inventory (source says which)."""
         return await go({"verb": "targets", "under": under, "kinds": kinds, "source": source})
 
