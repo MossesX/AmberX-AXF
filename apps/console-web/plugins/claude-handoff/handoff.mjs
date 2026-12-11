@@ -7,7 +7,7 @@
  *   node handoff.mjs build [--out <dir>] [--json]    write the kit (default _claude/handoff in this checkout)
  *   node handoff.mjs prompt                          print the handoff prompt
  *   node handoff.mjs plan                            what the kit is made of, by category (JSON, sizes only)
- *   node handoff.mjs session [--save] [--json]       what's still open (change log, pending builds, open PRs, notes, the
+ *   node handoff.mjs session [--save] [--json]       what's still open (change log, open PRs, notes, the
  *                                                    threads to recreate) as a summary for an existing Project on another
  *                                                    account; --save keeps it for the kit (_claude/handoff/ACTIVE-THREADS.md);
  *                                                    --threads-stdin reads the hand-written threads list as JSON on stdin
@@ -25,7 +25,7 @@ import { homedir, hostname } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  DEFAULT_CONTEXT, DEFAULT_SESSION_NOTES, HOST_RE, KIT_DIR, SESSION_FILE, buildKit, openChanges, openPending, projectFacts, sessionMd, sessionPrompt, sessionThreads, secretNames, collectUserScope, defaultClaudeAi, diffSources, fingerprint, machineError, repoSources,
+  DEFAULT_CONTEXT, DEFAULT_SESSION_NOTES, HOST_RE, KIT_DIR, SESSION_FILE, buildKit, openChanges, projectFacts, sessionMd, sessionPrompt, sessionThreads, secretNames, collectUserScope, defaultClaudeAi, diffSources, fingerprint, machineError, repoSources,
 } from './handoff-core.mjs';
 import { THREADS_MAX, parseBranchRefs, parseStatus, parseWorktreeList, threadCounts } from './threads.mjs';
 
@@ -185,11 +185,6 @@ export async function loadChanges(maxFiles = 3000) {
   return out;
 }
 
-export async function loadPending() {
-  const { dataPath } = await import('../../../../framework/cli/persist.mjs');
-  return readJson(dataPath('framework/plan/pending.json'))?.items ?? [];
-}
-
 /** Open pull requests on the project's repo, or null + why when GitHub can't be read. */
 export async function loadPrs(slug) {
   const gh = await import('../../../../framework/cli/github.mjs');
@@ -269,9 +264,9 @@ export async function session({ root = ROOT, dir = DATA, save = false, now = new
   const manifest = readJson(join(root, 'project.manifest.json')) ?? {};
   const defaultBranch = manifest.repo?.defaultBranch || 'main';
   const P = projectFacts(manifest, git(['rev-parse', 'HEAD'], root), defaultBranch, now);
-  const [changes, pending, pr] = await Promise.all([loadChanges(), loadPending(), loadPrs(P.repo)]);
+  const [changes, pr] = await Promise.all([loadChanges(), loadPrs(P.repo)]);
   const threadInfo = { changes, prs: pr.prs, threads: sessionThreadNotes(dir), handwritten: handwritten ?? loadHandwritten(dir), worktrees: unfinishedWork(root, defaultBranch), now };
-  const markdown = sessionMd({ P, pending, prsNote: pr.note, notes: sessionNotes(dir), ...threadInfo });
+  const markdown = sessionMd({ P, prsNote: pr.note, notes: sessionNotes(dir), ...threadInfo });
   if (save) {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     writeFileSync(join(dir, 'session.md'), markdown, { mode: 0o600 });
@@ -279,7 +274,7 @@ export async function session({ root = ROOT, dir = DATA, save = false, now = new
   const threads = sessionThreads(threadInfo);
   return {
     markdown, prompt: sessionPrompt(markdown), savedAt: save ? now : '',
-    counts: { changes: openChanges(changes).length, pending: openPending(pending).length, prs: pr.prs ? pr.prs.length : null, threads: threads.length, threadSources: threadCounts(threads) },
+    counts: { changes: openChanges(changes).length, prs: pr.prs ? pr.prs.length : null, threads: threads.length, threadSources: threadCounts(threads) },
     threads: threads.map(({ id, source, title, branch, pr: n }) => ({ id, source, title, ...(branch ? { branch } : {}), ...(n ? { pr: n } : {}) })),
   };
 }

@@ -363,7 +363,7 @@ export function moveClaim(session, account, env = process.env, now = Date.now())
 
 /** The job a launch is, as the rules see it: model, priority, profile, type, and the build's steps / minutes left. */
 export async function jobFor({ name = '', brief = '', model = '', priority = '', jobType = '', profile = '' } = {}, env = process.env) {
-  const job = { name, model, priority, jobType: jobType || env.AXF_JOB_TYPE || (env.AXF_SURFACE === 'agent-job' ? 'agent-job' : 'build'), profile: profile || env.AXF_BUILD_PROFILE || 'all' };
+  const job = { name, model, priority, jobType: jobType || env.AXF_JOB_TYPE || 'build', profile: profile || env.AXF_BUILD_PROFILE || 'all' };
   return normJob(job);
 }
 

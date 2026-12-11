@@ -123,7 +123,7 @@ if command -v git >/dev/null; then
   axf_update_script "$U" "$T/clone" main "$T/log" "touch $T/ran" "$T/st.json"
   bash "$U"; [ ! -e "$T/ran" ] && ok || fail "unchanged: command not run"
   mkdir -p "$R/_claude"; echo s > "$R/_claude/status"; git -C "$R" add -A; git -C "$R" -c user.email=t@t -c user.name=t commit -q -m status
-  bash "$U"; [ ! -e "$T/ran" ] && ok || fail "only _claude/ changed (builds-live status): command not run"
+  bash "$U"; [ ! -e "$T/ran" ] && ok || fail "only _claude/ changed: command not run"
   echo 2 > "$R/app"; git -C "$R" add -A; git -C "$R" -c user.email=t@t -c user.name=t commit -q -m two
   bash "$U"; [ -e "$T/ran" ] && grep -q '"state":"done"' "$T/st.json" && ok || fail "changed: command run, status done"
   echo 3 > "$R/app"; git -C "$R" add -A; git -C "$R" -c user.email=t@t -c user.name=t commit -q -m three

@@ -69,7 +69,7 @@ client = TestClient(app)
 CATALOG = {"app": "console-web", "items": [
     {"kind": "screen", "id": "home", "label": "Home"},
     {"kind": "screen", "id": "plan-studio", "label": "Plan Studio", "keywords": ["plans"]},
-    {"kind": "screen", "id": "build-orchestrator", "label": "Build orchestrator"},
+    {"kind": "screen", "id": "build-workbench", "label": "Build workbench"},
     {"kind": "settings", "id": "sample-tools", "label": "Token control", "parent": "plugins"},
     {"kind": "dialog", "id": "asset-json", "label": "Asset JSON"},
     {"kind": "action", "id": "terminal.open", "label": "Open output terminal"},
@@ -157,14 +157,14 @@ ok(client.post("/api/console/home", json={}).json()["ok"] and phone_got[-1]["op"
 
 # ---- to: desk (no stream yet: reconnecting) → the call waits, the command goes down when the stream is back
 res: dict = {}
-t = threading.Thread(target=lambda: res.update(client.post("/api/console/open", json={"screen": "orchestrator", "to": "desk-0001"}).json()))
+t = threading.Thread(target=lambda: res.update(client.post("/api/console/open", json={"screen": "workbench", "to": "desk-0001"}).json()))
 t.start()
 time.sleep(0.6)
 ok(t.is_alive(), "the call waits while the console's stream is reconnecting")
 desk_got: list[dict] = []
 fake_console("desk-0001", answers=desk_got)
 t.join(10)
-ok(desk_got and desk_got[0]["target"] == "build-orchestrator", "the pending command arrives when the stream opens")
+ok(desk_got and desk_got[0]["target"] == "build-workbench", "the pending command arrives when the stream opens")
 ok(res.get("ok") and res["delivered"][0]["ok"], f"the answer carries the ack after the reconnect ({res})")
 eq(res["delivery"]["how"], "after reconnect", "delivery says after reconnect")
 
@@ -494,29 +494,29 @@ eq((r["ok"], r["status"], r.get("queued")), (False, "failed", None), f"a data ac
 ok("not re-sent" in r["message"], "and says it was not re-sent")
 eq(len(client.get("/api/console/queue").json()["items"]), before_q, "nothing queued for it")
 
-# focus: a build id or a screen + tab opens the Build orchestrator on that build or tab
-class FakeFocus:  # what the Build orchestrator provides as console-focus@1
+# focus: a build id or a screen + tab opens the Build workbench on that build or tab
+class FakeFocus:  # what the Build workbench provides as console-focus@1
     def resolve(self, path: str):  # type: ignore[no-untyped-def]
         if path.startswith("build:"):
-            return {"screen": "build-orchestrator", "focus": path[6:], "explicit": True}
+            return {"screen": "build-workbench", "focus": path[6:], "explicit": True}
         if path in ("console-commands-reliable", "home"):
-            return {"screen": "build-orchestrator", "focus": path, "explicit": False}
+            return {"screen": "build-workbench", "focus": path, "explicit": False}
         return None
 
 
-plugin_services.provide("console-focus@1", FakeFocus(), folder="build-orchestrator")
+plugin_services.provide("console-focus@1", FakeFocus(), folder="build-workbench")
 client.post("/api/console/bye", json={"client": "sleep-0001"})
 client.post("/api/console/hello", json={"client": "awake-0001", "catalog": CATALOG, "used": True})
 wait_for(lambda: stream_open("awake-0001"))
 j = client.post("/api/console/open", json={"screen": "build:console-commands-reliable"}).json()
-eq((j["status"], awake_got[-1]["target"], awake_got[-1].get("focus")), ("delivered", "build-orchestrator", "console-commands-reliable"), f"build:<id> → the orchestrator focused on it ({j.get('delivery')})")
+eq((j["status"], awake_got[-1]["target"], awake_got[-1].get("focus")), ("delivered", "build-workbench", "console-commands-reliable"), f"build:<id> → the workbench focused on it ({j.get('delivery')})")
 j = client.post("/api/console/open", json={"screen": "console-commands-reliable"}).json()
-eq((awake_got[-1]["target"], awake_got[-1].get("focus")), ("build-orchestrator", "console-commands-reliable"), "a bare build id too")
+eq((awake_got[-1]["target"], awake_got[-1].get("focus")), ("build-workbench", "console-commands-reliable"), "a bare build id too")
 j = client.post("/api/console/open", json={"screen": "home"}).json()
 eq((awake_got[-1]["target"], awake_got[-1].get("focus")), ("home", None), "an exact screen id wins over a build of the same name")
-j = client.post("/api/console/open", json={"screen": "build-orchestrator pending"}).json()
-eq((awake_got[-1]["target"], awake_got[-1].get("focus"), j.get("focus")), ("build-orchestrator", "pending", "pending"), "screen + tab")
-j = svc.run({"op": "act", "target": "console.screens", "path": "build-orchestrator", "action": "open", "input": {"focus": "queue"}}, ["*"], "mcp")
+j = client.post("/api/console/open", json={"screen": "build-workbench pending"}).json()
+eq((awake_got[-1]["target"], awake_got[-1].get("focus"), j.get("focus")), ("build-workbench", "pending", "pending"), "screen + tab")
+j = svc.run({"op": "act", "target": "console.screens", "path": "build-workbench", "action": "open", "input": {"focus": "queue"}}, ["*"], "mcp")
 eq(awake_got[-1].get("focus"), "queue", "input.focus")
 
 # ---- screenshots (console.nav act screenshot): the console uploads a PNG, the answer carries it once with the screen state
@@ -723,10 +723,10 @@ page_console("wake-0002", "pg-old00001", old_got, acks=False)
 wait_for(lambda: stream_open("wake-0002"))
 woken = len(WOKEN)
 res = {}
-t = threading.Thread(target=lambda: res.update(cc.run({"op": "act", "target": "console.screens", "path": "build orchestrator", "action": "open"}, ["*"], "Amber", cc.OWNER, wait=12)))
+t = threading.Thread(target=lambda: res.update(cc.run({"op": "act", "target": "console.screens", "path": "build workbench", "action": "open"}, ["*"], "Amber", cc.OWNER, wait=12)))
 t.start()
 ok(wait_for(lambda: len(WOKEN) > woken, 8), "the page did not answer: the phone is asked to open the console")
-ok(WOKEN[-1][0].endswith("&axf-open=view:build-orchestrator"), f"on the screen that was asked for ({WOKEN[-1][0]})")
+ok(WOKEN[-1][0].endswith("&axf-open=view:build-workbench"), f"on the screen that was asked for ({WOKEN[-1][0]})")
 entry = WOKEN[-1][0].split("axf-cmd=")[1].split("&")[0]
 # the wake brings the old page to the front first: it beats, the queued open is sent to it, and the reload takes the page away
 client.post("/api/console/seen", json={"client": "wake-0002", "used": True})
@@ -741,7 +741,7 @@ took = time.time() - t0
 eq((res.get("status"), res.get("delivery", {}).get("how")), ("delivered", "woke via AmberX"), f"the page the phone loaded got it ({res.get('delivery')}, {res.get('message')})")
 ok(took < 4, f"at once: the wait on the old page ended with the new page's hello ({took:.1f} s)")
 time.sleep(0.4)
-eq([(m["op"], m["target"], m["id"]) for m in new_got], [("open", "build-orchestrator", old_got[-1]["id"])], "exactly once, under the same message id (a page that already ran it only acks again)")
+eq([(m["op"], m["target"], m["id"]) for m in new_got], [("open", "build-workbench", old_got[-1]["id"])], "exactly once, under the same message id (a page that already ran it only acks again)")
 eq(next(x for x in client.get("/api/console/queue").json()["items"] if x["id"] == entry)["state"], "delivered", "the queue shows it delivered, not lost")
 client.post("/api/console/bye", json={"client": "wake-0002", "page": "pg-old00001"})
 ok("wake-0002" in listed(), "a late goodbye from the old page does not take the new page off the list")
@@ -757,10 +757,10 @@ cat = {"now": SMALL}
 early_got: list[dict] = []
 page_console("early-0001", "pg-early001", early_got, catalog=lambda: cat["now"])
 wait_for(lambda: stream_open("early-0001"))
-ok(any(i["id"] == "build-orchestrator" for i in cc.remembered_catalog(cc.OWNER)["items"]), "a loading page's short catalog does not replace the full one the server remembers")
+ok(any(i["id"] == "build-workbench" for i in cc.remembered_catalog(cc.OWNER)["items"]), "a loading page's short catalog does not replace the full one the server remembers")
 res = {}
 t0 = time.time()
-t = threading.Thread(target=lambda: res.update(cc.run({"op": "act", "target": "console.screens", "path": "build-orchestrator", "action": "open"}, ["*"], "Amber", cc.OWNER)))
+t = threading.Thread(target=lambda: res.update(cc.run({"op": "act", "target": "console.screens", "path": "build-workbench", "action": "open"}, ["*"], "Amber", cc.OWNER)))
 t.start()
 time.sleep(1.2)
 ok(not res, "the screen is not there yet: the open waits")
@@ -770,7 +770,7 @@ t.join(10)
 took = time.time() - t0
 eq((res.get("ok"), res.get("status"), res.get("delivery", {}).get("client")), (True, "delivered", "early-0001"), f"opened once the screens list had it ({res.get('message')})")
 ok(1.0 < took < cc.CATALOG_YOUNG_WAIT_S + 2, f"within the loading window ({took:.1f} s)")
-eq([(m["op"], m["target"]) for m in early_got], [("open", "build-orchestrator")], "the page ran it once")
+eq([(m["op"], m["target"]) for m in early_got], [("open", "build-workbench")], "the page ran it once")
 # a settled page: a name it really doesn't have still fails, quickly
 with cc._lock:
     cc._clients["early-0001"]["born"] = cc._now() - cc.YOUNG_S - 1

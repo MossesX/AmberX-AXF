@@ -24,7 +24,7 @@
           "Your answers may be spoken: lead with the answer, short sentences, no tables or long lists unless asked.",
           "Know before you say: search and read the repository; never invent a file, view, setting or command.",
           "Everything on the VPS goes through axhub_call (vps.run as root) with a reason Brett can approve from his phone; container changes go through the approval batch. Never skip or work around an approval.",
-          "Follow Brett's rules in CLAUDE.md and _claude/: build profile card and orchestrator first for anything that changes features, change log, no secrets anywhere, merges only through the axHub merge approval.",
+          "Follow Brett's rules in CLAUDE.md and _claude/: no secrets anywhere, changes reach main only through a pull request.",
           "When he asks how to do something on screen, give a walkthrough (walkthrough@1 block) so the console shows him, narrated, with next and previous."
         ],
         "samples": [
@@ -95,28 +95,6 @@
           "show me"
         ],
         "toolIds": [
-          "molly.repo-read",
-          "molly.repo-search",
-          "molly.repo-list"
-        ]
-      },
-      {
-        "id": "molly.builds",
-        "name": "Builds and the orchestrator",
-        "description": "Reads and drives builds: orchestrator, pending list, build queue, threads, codebase changes log.",
-        "instructions": "1. Read: _claude/builds/profiles/<active>/orchestrator.json (profile: framework/cli/profiles.mjs current), framework/plan/**/pending.json, build-queue.json, _claude/THREADS.md, the changes log on axHub (_data/changes).\n2. Changing any of them, or running a CLI, goes through axhub_call on the VPS checkout /opt/axf (the build orchestrator's CLI: find orchestrator.mjs with repo_search, then `node <its path> next`). Run it through axhub_call (tool vps.run, arguments {command, timeout_seconds}, and reason {title, description}); Brett approves every command on the hub.\n3. Any build that changes features or function: ask Brett which build profile first, add it to the orchestrator first, never straight to the pending list.",
-        "triggers": [
-          "build",
-          "orchestrator",
-          "pending",
-          "queue",
-          "thread",
-          "change log",
-          "estimate",
-          "profile"
-        ],
-        "toolIds": [
-          "molly.axhub-call",
           "molly.repo-read",
           "molly.repo-search",
           "molly.repo-list"

@@ -14,7 +14,7 @@
 #
 # What it does (safe to re-run):
 #   1. clone / update AmberX-AXF into $DIR (GitHub token from the broker, like Molly)
-#   2. build $IMAGE:<commit> from apps/expenses (heavy step: agent-slots lock when it is there)
+#   2. build $IMAGE:<commit> from apps/expenses
 #   3. run it as $NAME-next on the volume, no Traefik route, and wait for /api/health
 #   4. count ledger entries (every /data/axf/kv/<user>/expenses.json) from inside the candidate = the count on the volume
 #   5. the first time: tag the old image as $OLD_IMAGE:pre-axf (the rollback image; never pruned by this script)
@@ -129,9 +129,7 @@ ENVS+=(-e "EXPENSES_API_TOKEN=$(cat "$TOKF")" -e "EXPENSES_API_USER=${EXPENSES_A
 
 # ---- 2. image ----
 say "Building $IMAGE:$REV (first time takes a few minutes)"
-SLOTS="$AXF_DIR/framework/cli/agent-slots.mjs"
-BUILD=(docker build -q --build-arg "SOURCE_VERSION=$REV" -t "$IMAGE:$REV" "$APP")
-if command -v node >/dev/null && [ -f "$SLOTS" ]; then node "$SLOTS" heavy -- "${BUILD[@]}" >/dev/null; else "${BUILD[@]}" >/dev/null; fi
+docker build -q --build-arg "SOURCE_VERSION=$REV" -t "$IMAGE:$REV" "$APP" >/dev/null
 
 # ---- 3. candidate alongside (no route) ----
 docker rm -f "$NAME-next" >/dev/null 2>&1 || true

@@ -23,8 +23,8 @@
     "assetOrigin": "asset"
   },
   "titles": {
-    "pending-builds": "Pending builds",
-    "build_queue": "Build queue",
+    "pending-items": "Pending items",
+    "work_queue": "Work queue",
     "a.b.c": "A b c",
     "x": "X",
     "": "",
@@ -230,16 +230,16 @@
       "items": [
         {
           "id": "pending",
-          "label": "Pending builds",
+          "label": "Pending items",
           "icon": "clock",
           "action": "nav:pending",
           "badge": "builds.pending"
         },
         {
           "id": "queue",
-          "label": "Build queue",
+          "label": "Work queue",
           "icon": "list",
-          "action": "nav:build-queue"
+          "action": "nav:work-queue"
         }
       ]
     },
@@ -569,7 +569,7 @@
               {
                 "id": "pending",
                 "origin": "builds",
-                "label": "Pending builds",
+                "label": "Pending items",
                 "icon": "clock",
                 "action": "nav:pending",
                 "badge": "builds.pending"
@@ -577,9 +577,9 @@
               {
                 "id": "queue",
                 "origin": "builds",
-                "label": "Build queue",
+                "label": "Work queue",
                 "icon": "list",
-                "action": "nav:build-queue"
+                "action": "nav:work-queue"
               }
             ]
           },
@@ -848,7 +848,7 @@
               "items": [
                 {
                   "id": "pending",
-                  "label": "Pending builds",
+                  "label": "Pending items",
                   "locked": false,
                   "origin": "builds",
                   "icon": "clock",
@@ -858,11 +858,11 @@
                 },
                 {
                   "id": "queue",
-                  "label": "Build queue",
+                  "label": "Work queue",
                   "locked": false,
                   "origin": "builds",
                   "icon": "list",
-                  "action": "nav:build-queue"
+                  "action": "nav:work-queue"
                 }
               ]
             },
@@ -1158,7 +1158,7 @@
               "items": [
                 {
                   "id": "pending",
-                  "label": "Pending builds",
+                  "label": "Pending items",
                   "locked": false,
                   "origin": "builds",
                   "icon": "clock",
@@ -1168,11 +1168,11 @@
                 },
                 {
                   "id": "queue",
-                  "label": "Build queue",
+                  "label": "Work queue",
                   "locked": false,
                   "origin": "builds",
                   "icon": "list",
-                  "action": "nav:build-queue"
+                  "action": "nav:work-queue"
                 }
               ]
             },
@@ -1468,7 +1468,7 @@
               "items": [
                 {
                   "id": "pending",
-                  "label": "Pending builds",
+                  "label": "Pending items",
                   "locked": false,
                   "origin": "builds",
                   "icon": "clock",
@@ -1478,11 +1478,11 @@
                 },
                 {
                   "id": "queue",
-                  "label": "Build queue",
+                  "label": "Work queue",
                   "locked": false,
                   "origin": "builds",
                   "icon": "list",
-                  "action": "nav:build-queue"
+                  "action": "nav:work-queue"
                 }
               ]
             },
@@ -1779,7 +1779,7 @@
             "items": [
               {
                 "id": "pending",
-                "label": "Pending builds",
+                "label": "Pending items",
                 "locked": false,
                 "origin": "builds",
                 "icon": "clock",
@@ -1789,11 +1789,11 @@
               },
               {
                 "id": "queue",
-                "label": "Build queue",
+                "label": "Work queue",
                 "locked": false,
                 "origin": "builds",
                 "icon": "list",
-                "action": "nav:build-queue"
+                "action": "nav:work-queue"
               }
             ]
           },
@@ -2090,7 +2090,7 @@
               "items": [
                 {
                   "id": "pending",
-                  "label": "Pending builds",
+                  "label": "Pending items",
                   "locked": false,
                   "origin": "builds",
                   "icon": "clock",
@@ -2100,11 +2100,11 @@
                 },
                 {
                   "id": "queue",
-                  "label": "Build queue",
+                  "label": "Work queue",
                   "locked": false,
                   "origin": "builds",
                   "icon": "list",
-                  "action": "nav:build-queue"
+                  "action": "nav:work-queue"
                 }
               ]
             },
@@ -2369,7 +2369,7 @@
               "items": [
                 {
                   "id": "pending",
-                  "label": "Pending builds",
+                  "label": "Pending items",
                   "locked": false,
                   "origin": "builds",
                   "icon": "clock",
@@ -2379,11 +2379,11 @@
                 },
                 {
                   "id": "queue",
-                  "label": "Build queue",
+                  "label": "Work queue",
                   "locked": false,
                   "origin": "builds",
                   "icon": "list",
-                  "action": "nav:build-queue"
+                  "action": "nav:work-queue"
                 }
               ]
             },
@@ -2648,7 +2648,7 @@
               "items": [
                 {
                   "id": "pending",
-                  "label": "Pending builds",
+                  "label": "Pending items",
                   "locked": false,
                   "origin": "builds",
                   "icon": "clock",
@@ -2658,11 +2658,11 @@
                 },
                 {
                   "id": "queue",
-                  "label": "Build queue",
+                  "label": "Work queue",
                   "locked": false,
                   "origin": "builds",
                   "icon": "list",
-                  "action": "nav:build-queue"
+                  "action": "nav:work-queue"
                 }
               ]
             },
@@ -2959,7 +2959,7 @@
             "items": [
               {
                 "id": "pending",
-                "label": "Pending builds",
+                "label": "Pending items",
                 "locked": false,
                 "origin": "builds",
                 "icon": "clock",
@@ -2969,11 +2969,11 @@
               },
               {
                 "id": "queue",
-                "label": "Build queue",
+                "label": "Work queue",
                 "locked": false,
                 "origin": "builds",
                 "icon": "list",
-                "action": "nav:build-queue"
+                "action": "nav:work-queue"
               }
             ]
           },
@@ -4259,7 +4259,7 @@
       {
         "id": "menu:builds/manager/pending",
         "kind": "menu",
-        "label": "Pending builds",
+        "label": "Pending items",
         "detail": "Menu › Builds › Build manager",
         "keywords": [
           "pending",
@@ -4274,15 +4274,15 @@
       {
         "id": "menu:builds/manager/queue",
         "kind": "menu",
-        "label": "Build queue",
+        "label": "Work queue",
         "detail": "Menu › Builds › Build manager",
         "keywords": [
           "queue",
-          "nav:build-queue"
+          "nav:work-queue"
         ],
         "focus": {
           "kind": "action",
-          "spec": "nav:build-queue"
+          "spec": "nav:work-queue"
         },
         "icon": "list"
       },

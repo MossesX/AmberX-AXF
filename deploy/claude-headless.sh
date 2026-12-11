@@ -167,8 +167,19 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
   act="$HERE/../apps/console-web/plugins/activity/activity.mjs"  # axf-plugin:activity
   command -v node >/dev/null && [[ -f "${act:-}" ]] && node "$act" hooks ensure >/dev/null 2>&1 || true  # axf-plugin:activity
   login_session="$ses"
+  # One build account (claude-workers build-account): every headless run uses it, an explicit --account included;
+  # every other account is off for these runs. Read once here, so a change takes effect for the next run.
+  build_pick="" pick_line=""
+  if [[ "${AXF_WORKERS:-on}" != off && "${AXF_OWN_LOGIN:-on}" != off && -f "$WORKERS_JS" ]] && command -v node >/dev/null; then
+    build_pick="$(node "$WORKERS_JS" build-account 2>/dev/null | grep -E '^[a-z0-9][a-z0-9-]{0,31}$' | grep -vx off | head -1)" || build_pick=""
+  fi
+  if [[ -n "$build_pick" && "$account" != active && "$account" != live ]]; then
+    [[ -n "$account" && "$account" != "$build_pick" ]] && pick_line="# $account is off for builds: this run uses the one build account, $build_pick"
+    account="$build_pick"
+  fi
   [[ -z "$account" ]] && claim_worker
   own_login "${account:-active}"
+  [[ -n "$pick_line" ]] && login_line="$pick_line${login_line:+$'\n'$login_line}"   # the log says why it isn't the asked account
   [[ -n "$login_line" ]] && printf '\033[2m%s\033[0m\n' "$login_line"
   key_line=""
   if github_key_on; then
@@ -184,25 +195,67 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
   # The prompt reaches claude on stdin from a file, never as one argv string (an argument over 128 KB is E2BIG).
   prompt_file="$(mktemp "${TMPDIR:-/tmp}/axf-brief.XXXXXX")"
   trap 'rm -f "$prompt_file"' EXIT
-  printf '%s' "$prompt" > "$prompt_file"
   run_pid=""
   on_kill() { trap '' HUP TERM; if [[ -n "$run_pid" ]]; then pkill -"$2" -P "$run_pid" 2>/dev/null; kill -"$2" "$run_pid" 2>/dev/null; fi; exit "$1"; }
   trap 'on_kill 129 HUP' HUP; trap 'on_kill 143 TERM' TERM
-  if command -v node >/dev/null; then
-    meter=()
-    hdir_ready && meter=(--meter "$HDIR/$ses.meter.json" --chain "$HDIR/$ses.chain.json" --session "$ses" --name "$name" --agent "$agent" --model "$model")
-    ( claude -p "$@" --output-format stream-json --verbose < "$prompt_file" 2>&1 | tee "$raw" | { [[ -n "$login_line" ]] && printf '%s\n' "$login_line"; [[ -n "$key_line" ]] && printf '%s\n' "$key_line"; node "$HERE/claude-stream.mjs" "${meter[@]}"; } | tee "$log"; exit "${PIPESTATUS[0]}" ) &
-  else
-    ( claude -p "$@" < "$prompt_file" 2>&1 | tee "$log"; exit "${PIPESTATUS[0]}" ) &
-  fi
-  run_pid=$!
-  wait "$run_pid"; st=$?
-  run_pid=""
-  # usage left on this account (the run's last rate_limit_event); a dead login marks the account out
-  if [[ -f "$WORKERS_JS" && -n "${login_account:-}" ]] && command -v node >/dev/null; then
-    [[ -f "$raw" ]] && node "$WORKERS_JS" usage "$login_account" --raw "$raw" >/dev/null 2>&1
-    [[ "$(node "$WORKERS_JS" hit --log "$log" --exit "$st" 2>/dev/null)" == auth ]] && node "$WORKERS_JS" limit "$login_account" --kind auth --log "$log" ${raw:+--raw "$raw"} >/dev/null 2>&1
-  fi
+  switches=0 sw_cap="" tried_workers=""
+  while :; do
+    printf '%s' "$prompt" > "$prompt_file"
+    if command -v node >/dev/null; then
+      meter=()
+      hdir_ready && meter=(--meter "$HDIR/$ses.meter.json" --chain "$HDIR/$ses.chain.json" --session "$ses" --name "$name" --agent "$agent" --model "$model")
+      ( claude -p "$@" --output-format stream-json --verbose < "$prompt_file" 2>&1 | tee "$raw" | { [[ -n "$login_line" ]] && printf '%s\n' "$login_line"; [[ -n "$key_line" ]] && printf '%s\n' "$key_line"; node "$HERE/claude-stream.mjs" "${meter[@]}"; } | tee "$log"; exit "${PIPESTATUS[0]}" ) &
+    else
+      ( claude -p "$@" < "$prompt_file" 2>&1 | tee "$log"; exit "${PIPESTATUS[0]}" ) &
+    fi
+    run_pid=$!
+    wait "$run_pid"; st=$?
+    run_pid=""
+    # usage left on this account (the run's last rate_limit_event); a dead login marks the account out
+    lim_kind=""
+    if [[ -f "$WORKERS_JS" && -n "${login_account:-}" ]] && command -v node >/dev/null; then
+      [[ -f "$raw" ]] && node "$WORKERS_JS" usage "$login_account" --raw "$raw" >/dev/null 2>&1
+      hit="$(node "$WORKERS_JS" hit --log "$log" --exit "$st" 2>/dev/null)"
+      # account-switch@1: out of credit or a usage limit (framework/core/claude-limit-detect.mjs reads the run's own lines)
+      [[ "${AXF_ACCOUNT_SWITCH:-on}" != off ]] && lim_kind="$(node "$WORKERS_JS" classify --exit "$st" --log "$log" ${raw:+--raw "$raw"} 2>/dev/null | grep -xE 'credits|usage-limit' | head -1)"
+      [[ "$hit" == auth && -z "$lim_kind" ]] && node "$WORKERS_JS" limit "$login_account" --kind auth --log "$log" ${raw:+--raw "$raw"} >/dev/null 2>&1
+    fi
+    [[ -n "$lim_kind" ]] || break
+    if [[ -n "$build_pick" ]]; then   # one build account: no other account takes over
+      printf '\n\033[1m── %s hit its limit; it is the one build account, so no other account takes over ──\033[0m\n' "$build_pick"; break
+    fi
+    # Account switch on a limit (framework/spec/ACCOUNT-SWITCH.md): the run moves to the next account that has the SAME
+    # model and carries on in this session; "$@" is never touched, so the relaunch has the same --model. No account
+    # with the model left: the run stops and waits (exit 75).
+    gone="$login_account"
+    sw_model="${model:-${AXF_MODEL:-opus}}"
+    if [[ -z "$sw_cap" ]]; then   # capped at the number of saved accounts (AXF_ACCOUNT_SWITCHES overrides; 0 = off)
+      sw_cap="${AXF_ACCOUNT_SWITCHES:-$(node "$WORKERS_JS" status --json 2>/dev/null | node -e 'let t="";process.stdin.on("data",(d)=>t+=d).on("end",()=>{try{console.log(JSON.parse(t).accounts.length)}catch{console.log(3)}})' 2>/dev/null)}"
+      [[ "$sw_cap" =~ ^[0-9]+$ ]] || sw_cap=3
+    fi
+    if (( switches >= sw_cap )); then
+      printf '\n\033[1m── %s hit its limit; every account was tried (%s switches) ──\033[0m\n' "$gone" "$switches"; break
+    fi
+    sw_out="$(node "$WORKERS_JS" switch "$ses" --kind "${AXF_JOB_KIND:-headless}" --from "$gone" --model "$sw_model" --why "$lim_kind" --log "$log" ${raw:+--raw "$raw"} \
+      ${tried_workers:+--exclude "$tried_workers"} --session "$ses" --by "${AXF_SWITCH_BY:-launcher}" 2>&1)"; sw_st=$?
+    sw_to="$(grep -xE '[a-z0-9][a-z0-9-]{0,31}' <<<"$sw_out" | tail -1)"
+    if (( sw_st == 0 )) && [[ -n "$sw_to" ]]; then
+      printf '\n\033[1m── %s hit its limit (%s): moving to %s on the same model (%s) ──\033[0m\n' "$gone" "$lim_kind" "$sw_to" "$sw_model"
+      event session-part "$ses"
+      tried_workers="${tried_workers:+$tried_workers,}$gone,$sw_to"
+      release_login; own_login "$sw_to"; on_worker=1
+      [[ "$prompt" == *"An account limit cut off an earlier run of this brief."* ]] || prompt="$prompt"$'\n\n'"An account limit cut off an earlier run of this brief. Read the worktree first and carry on from there instead of starting over."
+      switches=$((switches + 1))
+      continue
+    fi
+    if (( sw_st == 6 )); then
+      printf '\n\033[1m── %s hit its limit (%s) and no account has %s left: waiting for an account ──\033[0m\n%s\n' "$gone" "$lim_kind" "$sw_model" "${sw_out#wait }"
+      (( st == 0 )) && st=75   # a limit is never a clean finish
+      break
+    fi
+    printf '\033[33m# account switch did not run (exit %s): %s\033[0m\n' "$sw_st" "${sw_out##*$'\n'}"
+    break
+  done
   [[ -n "${mcp:-}" ]] && rm -f "$mcp"
   release_login
   release_worker

@@ -116,12 +116,6 @@
           "action": "alerts.open"
         },
         {
-          "id": "pending",
-          "label": "Pending builds",
-          "icon": "list",
-          "action": "nav:pending"
-        },
-        {
           "id": "spacer",
           "separator": true,
           "spacer": true

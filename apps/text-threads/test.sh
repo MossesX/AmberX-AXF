@@ -7,9 +7,6 @@
 # The console plugin is found by its manifest (the one about johnny.amberxai.com); when it is not installed that part
 # is skipped.
 #
-# On the VPS this is a heavy step (npm ci, vite build): run it under the shared lock,
-#   node framework/cli/agent-slots.mjs heavy -- bash apps/text-threads/test.sh
-#
 # Env:
 #   TT_TEST_DATABASE_URL   Postgres for the store tests and the end-to-end test (each run uses its own schema and
 #                          drops it). Without it those tests are skipped and say so.

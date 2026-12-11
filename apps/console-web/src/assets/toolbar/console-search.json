@@ -35,18 +35,6 @@
             "icon": "layers",
             "label": "Plan",
             "action": "nav:plan"
-          },
-          {
-            "id": "build",
-            "icon": "play",
-            "label": "Build queue",
-            "action": "nav:build"
-          },
-          {
-            "id": "pending",
-            "icon": "clock",
-            "label": "Pending builds",
-            "action": "nav:pending"
           }
         ]
       },

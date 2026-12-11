@@ -36,7 +36,7 @@
 # the zone back, then one line in the DNS log on axHub (project `shared`, area `data`, path `dns/log.md`). This script
 # only reads DNS: it reports where $DOMAIN points and never changes a record.
 #
-# Launch order: expected state first (expected-state@1), then this script. Roll back:
+# Roll back:
 #   docker rm -f xgallery; rm -f /etc/cron.d/xgallery        ($STATE_DIR and all gallery data in axf-data are kept)
 set -euo pipefail
 

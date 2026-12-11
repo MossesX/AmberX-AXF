@@ -44,11 +44,6 @@
         "text": "Nightly auto-clean (off by default, safe jobs only, still approved on axHub), the disk and swap alert levels, and how old things must be before a clean-up takes them."
       },
       {
-        "target": "clean-up-build-profiles",
-        "title": "Clean up build profiles",
-        "text": "Checks every build profile and shows a preview: each open build, copied tracker and plan with a verdict (keep, done already, not needed, duplicate, merge), a one-line reason and proof. Nothing changes until you apply it."
-      },
-      {
         "target": "basic-only",
         "title": "Basic only",
         "text": "Runs the build profile check without AI: exact matches only (merged PRs and branches, ticked steps, the catalog, retired apps, same titles)."

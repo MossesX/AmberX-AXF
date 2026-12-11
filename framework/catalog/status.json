@@ -2360,7 +2360,7 @@
     "status": "built",
     "wave": 1,
     "module": "app-console",
-    "notes": "data_store.py (test_data_store.py), data-files.mjs, builds-store (check-builds-store-data.mjs: lock = rev check in cutover), claude-settings, plan-studio, ui-review, notes-browser, changes log, shipped-features + chat-viewer SQLite as blobs."
+    "notes": "data_store.py (test_data_store.py), data-files.mjs, claude-settings, plan-studio, ui-review, notes-browser, changes log, chat-viewer SQLite as a blob."
   },
   "cx.datastore.migrate": {
     "status": "built",

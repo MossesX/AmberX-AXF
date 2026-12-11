@@ -9,23 +9,20 @@
  *                                                  delete the project and remove everything this script made
  *   --json on any command prints one JSON line.
  *
- * Seed makes the project the way the console's New project does (framework/cli/projects.mjs: registry entry + its own
- * build profile, the active project left as it is), then:
+ * Seed makes the project the way the console's New project does (framework/cli/projects.mjs: registry entry, the
+ * active project left as it is), then:
  *   hub folder   /projects/test-sandbox/{_claude,_data} with _data/project.manifest.json (project-manifest@1,
  *                validated against the Standards rules in force) and the _claude skeleton claude-project writes;
- *   builds       two sample builds in the project's build profile (one complete = shipped, one pending whose steps
- *                carry no estimate, so the pipeline never splits or auto-queues it);
  *   plans        two Plan Studio 2.0 plans (with their steps) in the project's own planning tree;
  *   to-dos       two to-do manager lists with groups four levels deep and ten to-dos (open, in progress, blocked,
  *                done; two due today, two overdue; tagged) in the project's todo-store@1;
  *   notes        five notes in the hub's _shared/_claude/project-notes/test-sandbox/ (notes browser).
  * Every step skips what is already there, so a second run changes nothing. Run as root, what it wrote in the hub tree
- * is handed back to the hub's owner (as the builds store does).
+ * is handed back to the hub's owner.
  *
- * Where: the hub and the profile registry follow framework/cli/persist.mjs (AXHUB_PROJECTS_DIR, AXF_DATA_DIR); the
+ * Where: the hub and the project registry follow framework/cli/persist.mjs (AXHUB_PROJECTS_DIR, AXF_DATA_DIR); the
  * to-do store is the console's (AXF_TODO_DIR, default <repo>/.axf-console/plugins/todo-manager: point it at the
- * running console's checkout, e.g. /opt/axf/.axf-console/plugins/todo-manager). Build writes go through the
- * orchestrator CLI, so they reach main through builds-live like any other build change.
+ * running console's checkout, e.g. /opt/axf/.axf-console/plugins/todo-manager).
  */
 import { spawnSync } from 'node:child_process';
 import { chmodSync, chownSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -37,7 +34,7 @@ import { loadRules, validateProjectManifest } from './project.mjs';
 export const SANDBOX = Object.freeze({
   id: 'test-sandbox',
   name: 'Test Sandbox',
-  description: 'TEST DATA: a throwaway workspace for trying projects (its own builds, notes, to-dos and plans). Safe to delete.',
+  description: 'TEST DATA: a throwaway workspace for trying projects (its own notes, to-dos and plans). Safe to delete.',
 });
 const BY = 'project-seed';
 const STORES_PY = join(REPO_ROOT, 'framework/cli/project_seed_stores.py');
@@ -187,7 +184,7 @@ export function todoLists(now = new Date()) {
 }
 
 export const NOTES = [
-  { path: 'welcome.md', content: '# Welcome to Test Sandbox\n\nTest data. This project exists to try the project switcher: its builds, notes, to-dos and plans are its own and never show in AmberX AXF.\n' },
+  { path: 'welcome.md', content: '# Welcome to Test Sandbox\n\nTest data. This project exists to try the project switcher: its notes, to-dos and plans are its own and never show in AmberX AXF.\n' },
   { path: 'meetings/kickoff.md', content: '# Kickoff call notes\n\nTest data.\n\n- Relaunch the website before spring\n- Home page first, then the contact form\n- Next check-in in two weeks\n' },
   { path: 'ideas/homepage-ideas.md', content: '# Home page ideas\n\nTest data.\n\n- A short hero line with one button\n- Three feature cards\n- A customer quote\n' },
   { path: 'garden/planting-calendar.md', content: '# Planting calendar\n\nTest data.\n\n| Crop | Sow | Plant out |\n| --- | --- | --- |\n| Tomatoes | March | May |\n| Beans | April | May |\n| Lettuce | March | April |\n' },
@@ -340,7 +337,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const json = args.includes('--json');
   const flag = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
   const cmd = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--confirm') ?? 'seed';
-  process.env.AXF_ACTOR ||= BY; // recorded as createdBy on the project and as who changed the builds
+  process.env.AXF_ACTOR ||= BY; // recorded as createdBy on the project
   try {
     let r;
     if (cmd === 'seed') r = await seed();

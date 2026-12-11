@@ -214,11 +214,10 @@ export function defaultClaudeAi(manifest) {
   const items = [
     { id: 'project', kind: 'project', name: manifest?.displayName ?? 'AmberX AXF', url: '', notes: 'The claude.ai Project for this repo.', recreate: 'Create a Project with the same name and description; instructions = INSTRUCTIONS.md, knowledge = every file in context/.' },
   ];
-  if (links.pendingBuilds) items.push({ id: 'pending-builds', kind: 'artifact', name: 'AXF Pending Builds', url: links.pendingBuilds, notes: 'Artifact page with db collection `builds`; mirrors framework/plan/pending.json field for field.', recreate: 'Ask Claude to publish a Pending Builds page from framework/plan/pending.json (fields: id, title, detail, model, status, notes, subPrompts, estimate, dates in epoch ms), then put its new link in project.manifest.json → links.pendingBuilds.' });
-  if (links.kernelChecklist) items.push({ id: 'kernel-checklist', kind: 'artifact', name: 'Kernel checklist', url: links.kernelChecklist, notes: 'Checklist artifact for the kernel build.', recreate: 'Rebuild from framework/plan/build-queue.json and framework/catalog/status.json; update links.kernelChecklist.' });
+  if (links.kernelChecklist) items.push({ id: 'kernel-checklist', kind: 'artifact', name: 'Kernel checklist', url: links.kernelChecklist, notes: 'Checklist artifact for the kernel build.', recreate: 'Rebuild from framework/catalog/status.json; update links.kernelChecklist.' });
   items.push(
     { id: 'axhub', kind: 'connector', name: 'axHub', url: 'https://axhub.amberxai.com/mcp', notes: 'Connector hub (list_services, describe_service, call, axhub.memory_*). Approvals at https://axhub.amberxai.com/auth/admin/approvals.', recreate: 'Settings → Connectors → Add custom connector → the URL; sign in with the hub (token AXHUB_MCP_TOKEN, never pasted in chat).' },
-    { id: 'axf-console', kind: 'connector', name: 'AXF Dev Console MCP', url: 'https://console.amberxai.com/mcp', notes: '26 tools (pending_list, build_next, …); bearer = AXF_TOKEN.', recreate: 'Add as a custom connector, or reach it through axHub (it is axHub\'s first downstream service).' },
+    { id: 'axf-console', kind: 'connector', name: 'AXF Dev Console MCP', url: 'https://console.amberxai.com/mcp', notes: 'The console tools (plan, catalog, apps, terminal …); bearer = AXF_TOKEN.', recreate: 'Add as a custom connector, or reach it through axHub (it is axHub\'s first downstream service).' },
     { id: 'github', kind: 'connector', name: 'GitHub (account MossesX)', url: 'https://github.com/apps/claude', notes: 'Repos MossesX/AmberX-AXF, axHub, xGallery.', recreate: 'Connect GitHub as MossesX and give the Claude GitHub app access to the repos.' },
     { id: 'hostinger', kind: 'connector', name: 'Hostinger', url: '', notes: 'DNS for amberxai.com (rule: DNS is done by the session, logged in /projects/_shared/_data/dns/log.md).', recreate: 'Add the Hostinger connector; token from hPanel → Account → API.' },
     { id: 'memory', kind: 'memory', name: 'claude.ai memory', url: '', notes: 'Paste the account\'s memory (Settings → Capabilities → Memory) in the console so it travels with the kit.', recreate: 'Import with the memory import (claude.ai → Settings → Memory) from user/claude-ai/memory.md.' },
@@ -245,7 +244,7 @@ export const KNOWN_SECRETS = [
   { name: 'AXF_TOKEN', where: 'console env (.axf-console/env) + your shell for .mcp.json', what: 'Dev Console token (API, /mcp, plugin routes).' },
   { name: 'GITHUB_TOKEN', where: 'console secrets / env', what: 'Fine-grained token for MossesX repos: Contents + Actions + Pull requests write.' },
   { name: 'ANTHROPIC_API_KEY', where: '~/.anthropic-key (0600) via claude-pick, or console AI assistant profile', what: 'Only when using an API key instead of the Claude plan.' },
-  { name: 'AXHUB_TOKEN', where: '~/.config/axhub/token (claude-sync login)', what: 'axHub MCP bearer for claude-sync and changes.mjs.' },
+  { name: 'AXHUB_TOKEN', where: '~/.config/axhub/token (claude-sync login)', what: 'axHub MCP bearer for claude-sync.' },
   { name: 'HOSTINGER_API_TOKEN', where: 'axHub vault (hostinger-token) / console secrets', what: 'Hostinger API (VPS, DNS).' },
   { name: 'COOLIFY_TOKEN', where: 'console secrets', what: 'Coolify API.' },
   { name: 'AXF_WALL_SECRET', where: '.axf-console/wall-secret = AXHUB_WALL_SECRET on the hub', what: 'axHub wall signature (made by the installer).' },
@@ -373,7 +372,7 @@ export function assemblePrompt(P) {
     `4. Recreate the user-level files from ${P.kit}/user/ as ${P.kit}/USER-SCOPE.md says (user CLAUDE.md, commands, skills, agents, settings hooks, auto-memory) and point them at the repo files, not at copies.`,
     `5. Recreate the claude.ai-side items in ${P.kit}/CLAUDE-AI.md (Pending Builds page, connectors, memory).`,
     `6. Secrets: ${P.kit}/SECRETS.md has names only. Never invent or guess a value; ask me for each one and never write it into the repo, _claude/ or chat logs.`,
-    `7. Go through ${P.kit}/SETUP.md and tell me what is done and what still needs me. Then follow the repo's rules (pick the model before any build, check the pending list) and don't build anything until I ask.`,
+    `7. Go through ${P.kit}/SETUP.md and tell me what is done and what still needs me. Then follow the repo's rules (pick the model before any build) and don't build anything until I ask.`,
   ].join('\n');
 }
 
@@ -382,7 +381,7 @@ export function assemblePrompt(P) {
 const GEN = (P) => `<!-- generated by the Claude handoff plugin (${FORMAT}) on ${P.now}; edit the sources, not this file -->`;
 
 function readmeMd(P, session = false) {
-  const open = session ? `\nWhat was still open on the old account (in-progress changes, pending builds, open PRs, known gaps): [${SESSION_FILE}](${SESSION_FILE}).\n` : '';
+  const open = session ? `\nWhat was still open on the old account (in-progress changes, open PRs, known gaps): [${SESSION_FILE}](${SESSION_FILE}).\n` : '';
   return `${GEN(P)}
 # Claude handoff kit
 
@@ -428,7 +427,7 @@ Full index with hashes: [FILES.md](FILES.md).
 | --- | --- | --- | --- |
 ${hosts.map((m) => `| ~/.claude on \`${m.host}\` | ${m.files.length} files (collected ${m.collectedAt.slice(0, 16).replace('T', ' ')} UTC) | \`user/${m.host}/\` | [USER-SCOPE.md](USER-SCOPE.md) |`).join('\n') || '| ~/.claude on each machine | not collected yet | — | [USER-SCOPE.md](USER-SCOPE.md) |'}
 | claude.ai | ${claudeAi.items.length} items (Project, artifacts, connectors, memory) | \`sources/claude-ai.json\`${claudeAi.memory?.trim() ? ', `user/claude-ai/memory.md`' : ''} | [CLAUDE-AI.md](CLAUDE-AI.md) |
-| axHub \`/projects/${P.name}/\` | \`_claude/\` (main copy) + \`_data/\` (pending list, plan, build queue, changes log …) | the repo copies are synced snapshots | \`claude-sync\` (see SETUP.md) |
+| axHub \`/projects/${P.name}/\` | \`_claude/\` (main copy) + \`_data/\` (plan, catalog, sessions …) | the repo copies are synced snapshots | \`claude-sync\` (see SETUP.md) |
 | Secrets | names only | [SECRETS.md](SECRETS.md) | ask Brett; never in files |
 
 ## 3. Set up
@@ -484,8 +483,7 @@ You are working on **${P.displayName}** (GitHub ${P.repo}, ${P.visibility}). ${P
 **The repo is the memory and the source of truth.** At the start of every conversation read, from the repo (GitHub connector or Claude Code working in the repo): \`CLAUDE.md\`, \`_claude/shared/rules/RULES.md\`, \`_claude/rules/RULES.md\`, \`_claude/memory/decisions.md\`, \`_claude/THREADS.md\` (the threads and builds log: pick up from it), then what the task needs from \`_claude/memory/docs/\` and \`framework/spec/\`. The files in this Project's knowledge are copies from \`${P.kit}/context/\` (${P.date}); when they differ from the repo, the repo wins.
 
 Rules that always apply (full text in the rules files):
-- Before any build, recommend Fable, Opus or Sonnet with one line of why and wait for Brett's pick; check the pending list (\`framework/plan/pending.json\`, or the Dev Console MCP \`pending_list\`).
-- Report every build to the Build manager on axHub before starting (\`_claude/memory/docs/build-reporting.md\`; in claude.ai write the entry with \`axhub.memory_write\`).
+- Before any build, recommend Fable or Opus with one line of why and wait for Brett's pick.
 - Everything visible is an asset (asset@1); UIs read only engine-compiled tokens. Engine compatibility across ports is a hard constraint (Android work is on hold except where the rules say).
 - No secrets anywhere (repo, _claude, _data, chat). Ask Brett for values; never guess them.
 - Brett works from his phone: lead with the result, short paragraphs; ask with tap-to-pick choices.
@@ -548,7 +546,7 @@ once an hour: \`node apps/console-web/plugins/claude-handoff/handoff.mjs hooks i
    \`user/<host>/projects/<old path>/memory/\` to the folder that matches the repo's folder on the new machine, or better, move lasting
    facts into \`_claude/memory/\` in the repo and commit.
 4. **Hooks:** don't copy settings.json. Install the same hooks with their own installers so paths are right:
-   - \`bash deploy/claude-pick.sh --install\` (model/sign-in picker, claude-sync, codebase-changes hooks)
+   - \`bash deploy/claude-pick.sh --install\` (model/sign-in picker, claude-sync)
    - \`node apps/console-web/plugins/claude-handoff/handoff.mjs hooks install\` (keeps this kit's user copies current)
    - the other plugins' hook installers (build reporting, session check-in, activity banner), where those were installed: each plugin's line in CLAUDE.md names its command.
 5. **MCP servers:** add them again (\`claude mcp add …\`); tokens come from SECRETS.md names, asked for, never copied.
@@ -614,7 +612,6 @@ ${c.items.filter((it) => it.kind !== 'project').map((it) => `- [ ] ${it.kind}: $
 
 ## D. Check it picked up
 - [ ] \`node framework/cli/project.mjs validate --all\` passes.
-- [ ] \`node framework/cli/pending.mjs\` lists the pending builds.
 - [ ] A new session reads CLAUDE.md and the rules by itself (ask it "what are the rules before a build?").
 - [ ] Dev Console → Tools → Claude handoff shows the kit as current.
 `;
@@ -624,13 +621,11 @@ ${c.items.filter((it) => it.kind !== 'project').map((it) => `- [ ] ${it.kind}: $
 
 /** The session summary's file in the kit (kept across rebuilds: the console saves it, the kit carries the last one). */
 export const SESSION_FILE = 'ACTIVE-THREADS.md';
-export const SESSION_MAX = { changes: 30, pending: 40, prs: 30 };
+export const SESSION_MAX = { changes: 30, prs: 30 };
 
 /** The project's standing rules, one line each (full text in the rules files the summary points to). */
 export const SESSION_RULES = [
-  'Before every build: recommend Fable / Opus / Sonnet with one line of why and wait for the pick. Fable suggested and Opus picked = park a Fable rebuild on the pending list.',
-  'Check the pending list (`node framework/cli/pending.mjs`) and the Build manager\'s Live list first; build overlapping items together.',
-  'Every build from a prompt goes on the pending list (source "chat") and gets a Codebase changes entry (`changes.mjs open`, steps, result) with machine, session and surface.',
+  'Before every build: recommend Fable or Opus with one line of why and wait for the pick.',
   'One agent: no sub-agents, parallel workers or deep-research fan-outs unless Brett asks for one by name.',
   'Ask Brett with tap-to-pick choices; he works from his phone, so lead with the result and keep it short.',
   'No secrets anywhere (repo, _claude, _data, chat): ask him for values, never guess them.',
@@ -659,20 +654,13 @@ export function openChanges(entries) {
     .sort((a, b) => String(b.lastSeenAt || b.updatedAt || b.createdAt || '').localeCompare(String(a.lastSeenAt || a.updatedAt || a.createdAt || '')));
 }
 
-/** Pending builds not complete. Broken / failed first, then pending, then unsafe; oldest first within a status. */
-export function openPending(items) {
-  const rank = { broken: 0, failed: 1, pending: 2, unsafe: 3 };
-  return (items ?? []).filter((it) => it && it.id && it.status !== 'complete')
-    .sort((a, b) => (rank[a.status] ?? 9) - (rank[b.status] ?? 9) || String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
-}
-
 const steps = (list) => {
   const s = Array.isArray(list) ? list : [];
   return s.length ? `${s.filter((x) => x?.done || x?.state === 'done').length}/${s.length} steps` : '';
 };
 
 /**
- * The summary as markdown. `info` = { P (projectFacts), changes (change-log entries), pending (pending items),
+ * The summary as markdown. `info` = { P (projectFacts), changes (change-log entries),
  * prs ([{number, title, draft, head, base, updatedAt, url, user}] or null when GitHub wasn't reachable), prsNote,
  * notes (free text), worktrees (unfinished work per branch / worktree), handwritten (the saved threads list), threads
  * (the older one-per-line threads list), now }. Pure: everything is passed in. Secrets are redacted.
@@ -690,14 +678,13 @@ export function sessionThreads({ changes = [], prs = null, threads = '', handwri
 export function sessionMd(info) {
   const { P, now = new Date().toISOString(), notes = DEFAULT_SESSION_NOTES, prsNote = '' } = info;
   const ch = openChanges(info.changes);
-  const pend = openPending(info.pending);
   const prs = info.prs;
   const cut = (list, max, what) => (list.length > max ? `\n_…and ${list.length - max} more ${what}._\n` : '');
   const L = [];
   L.push(`${GEN({ ...P, now })}`);
   L.push(`# Handoff session: what's still open in ${P.displayName}`, '');
   L.push(`Made ${now.slice(0, 16).replace('T', ' ')} UTC for a claude.ai Project that already exists on the other account. Keep working on the same repo, **${P.repo}** (no new repo, no fork). The repo is the memory: read \`CLAUDE.md\`, \`_claude/shared/rules/RULES.md\`, \`_claude/rules/RULES.md\` and \`_claude/memory/decisions.md\` first.`, '');
-  L.push(`Open work: **${ch.length}** in-progress change${ch.length === 1 ? '' : 's'} · **${pend.length}** pending build${pend.length === 1 ? '' : 's'} · ${prs ? `**${prs.length}** open pull request${prs.length === 1 ? '' : 's'}` : 'pull requests not read'}.`, '');
+  L.push(`Open work: **${ch.length}** in-progress change${ch.length === 1 ? '' : 's'} · ${prs ? `**${prs.length}** open pull request${prs.length === 1 ? '' : 's'}` : 'pull requests not read'}.`, '');
 
   L.push('## Standing rules', '');
   for (const r of SESSION_RULES) L.push(`- ${r}`);
@@ -722,19 +709,9 @@ export function sessionMd(info) {
     if (st || run) L.push(`- Steps: ${st}${run ? ` · now: ${mdLine(redact(run.text))}` : ''}`);
     const ref = e.buildRef && typeof e.buildRef === 'object' ? [e.buildRef.kind, e.buildRef.id].filter(Boolean).join(':') : String(e.buildRef ?? '');
     if (e.branch || ref) L.push(`- ${[e.branch && `Branch \`${mdLine(e.branch)}\``, ref && `belongs to \`${mdLine(ref)}\``].filter(Boolean).join(' · ')}`);
-    L.push(`- Resume: check ${e.branch ? 'its branch / PR' : 'what it changed'}, finish it, then \`changes.mjs result ${e.id} --state done|failed --summary "…"\`.`, '');
+    L.push(`- Resume: check ${e.branch ? 'its branch / PR' : 'what it changed'}, finish it, then mark it done in the log.`, '');
   }
   L.push(cut(ch, SESSION_MAX.changes, 'entries'));
-
-  L.push('## Pending builds (not complete)', '');
-  if (!pend.length) L.push('The pending list is empty.', '');
-  else {
-    L.push('| Id | Build | Model | Status | Time | Steps |', '| --- | --- | --- | --- | --- | --- |');
-    for (const it of pend.slice(0, SESSION_MAX.pending)) {
-      L.push(`| \`${mdLine(it.id)}\` | ${mdLine(redact(it.title))} | ${mdLine(it.model)} | ${mdLine(it.status)} | ${mdLine(it.estimate)} | ${steps(it.subPrompts)} |`);
-    }
-    L.push(cut(pend, SESSION_MAX.pending, 'items'), 'Details: `node framework/cli/pending.mjs --steps` (or the Dev Console → Pending builds / Build manager).', '');
-  }
 
   L.push('## Open pull requests', '');
   if (!prs) L.push(prsNote || 'Not read (no GitHub token here): list them with the GitHub connector.', '');
@@ -751,7 +728,7 @@ export function sessionMd(info) {
   L.push('## How to pick it up', '');
   L.push('1. Read the rules files above, then this list.');
   L.push('2. Ask Brett (tap-to-pick) which item to start with; for builds, recommend a model and wait.');
-  L.push('3. Before starting, check nothing above is already running in another session (Build manager → Live).');
+  L.push('3. Before starting, check nothing above is already running in another session.');
   L.push('4. Open draft PRs here belong to earlier sessions: check CI, merge only when Brett says.');
   L.push('');
   return `${L.filter((x, i, a) => !(x === '' && a[i - 1] === '')).join('\n').trim()}\n`;

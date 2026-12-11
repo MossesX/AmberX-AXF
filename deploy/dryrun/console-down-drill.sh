@@ -7,11 +7,11 @@
 # A throwaway compose project (nothing of the live deploy is touched): axf-data (the real image), a console stand-in,
 # an axHub route stand-in (deploy/dryrun/axhub-route.py: forwards /mcp with the hub's token, stores nothing) and an
 # axf-molly client (node:22 with this checkout read-only). Steps:
-#   1. up; seed a builds store and a note on axf-data
+#   1. up; seed a note on axf-data
 #   2. stop the console container
-#   3. through the axHub route: axf-data answers, the note is readable, the builds list comes back
-#   4. axf-molly writes the builds store with framework/cli/builds-store.mjs in cutover (lock = rev check)
-#   5. through the axHub route again: the new build is there
+#   3. through the axHub route: axf-data answers, the note is readable
+#   4. axf-molly writes a note straight to axf-data
+#   5. through the axHub route again: the new note is there
 # The result goes to deploy/dryrun/results/console-down-drill.json (and stdout). Exit 0 = every step passed.
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -29,8 +29,7 @@ TOK="drill-$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 SUM="$(printf '%s' "$TOK" | sha256sum | cut -d' ' -f1)"
 printf '{"tokens":[{"id":"drill","sub":"svc:axhub","sha256":"%s","grants":{"*":["admin"]}}]}\n' "$SUM" > "$WORK/tokens.json"
 chmod 644 "$WORK/tokens.json"
-mkdir -p "$WORK/molly/.axf-console/data-store" "$WORK/molly/_claude/builds"
-printf '{"$axf":"data-store-mode@1","mode":"local","namespaces":{"builds":{"mode":"cutover"}}}\n' > "$WORK/molly/.axf-console/data-store/mode.json"
+mkdir -p "$WORK/molly/.axf-console/data-store"
 chmod -R a+rwX "$WORK/molly"
 
 cat > "$WORK/compose.yaml" <<YAML
@@ -56,8 +55,8 @@ YAML
 
 molly() {
   docker run --rm --network "${P}_axf-data" -v "$DIR":/axf:ro -v "$WORK/molly":/work -w /work \
-    -e AXF_ROOT=/work -e AXF_STATE=/work/.axf-console/state.json -e AXF_BUILDS_STORE=/work/_claude/builds/store.json \
-    -e AXF_DATA_URL=http://axf-data:7700 -e AXF_DATA_TOKEN="$TOK" -e AXF_BUILDS_LIVE=0 -e AXF_BUILD_HOOKS=off -e AXF_BUILD_PROFILE=all \
+    -e AXF_ROOT=/work -e AXF_STATE=/work/.axf-console/state.json \
+    -e AXF_DATA_URL=http://axf-data:7700 -e AXF_DATA_TOKEN="$TOK" \
     -e HUB_URL=http://axhub-route:8080/mcp node:22 node /axf/deploy/dryrun/console-down-molly.mjs "$@"
 }
 
@@ -84,7 +83,7 @@ out, steps = sys.argv[1], [json.loads(s) for s in sys.argv[2:]]
 final = steps[-1]
 ok = all(s.get("ok") for s in steps) and final.get("mollyWriteLanded") is True
 doc = {"$axf": "console-down-drill@1", "at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"), "ok": ok, "steps": steps,
-       "said": "the console goes down, all the data is still available, all the notes are available, and the builds keep running."}
+       "said": "the console goes down, all the data is still available, all the notes are available."}
 open(out, "w").write(json.dumps(doc, indent=1) + "\n")
 print(json.dumps(doc, indent=1))
 sys.exit(0 if ok else 1)

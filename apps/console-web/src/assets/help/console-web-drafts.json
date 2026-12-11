@@ -841,6 +841,34 @@
         "text": "Where you set “Tone”. Change it and the app uses the new value.",
         "kind": "field",
         "draft": true
+      },
+      {
+        "target": "keep",
+        "title": "Keep",
+        "text": "Shows “Keep”.",
+        "kind": "button",
+        "draft": true
+      },
+      {
+        "target": "save-rules",
+        "title": "Save rules",
+        "text": "Saves rules. Nothing is kept until you tap it.",
+        "kind": "button",
+        "draft": true
+      },
+      {
+        "target": "remove-rule",
+        "title": "Remove rule",
+        "text": "Removes rule. Depending on your behaviour theme it asks first.",
+        "kind": "button",
+        "draft": true
+      },
+      {
+        "target": "add-rule",
+        "title": "Add rule",
+        "text": "Adds rule.",
+        "kind": "button",
+        "draft": true
       }
     ],
     "intros": []

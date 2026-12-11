@@ -19,8 +19,7 @@
       { "slot": 1, "visible": true, "location": "top", "label": "Molly", "items": [
         { "id": "home", "label": "Home", "icon": "home", "action": "nav:home", "open": "main" },
         { "id": "amberx-home", "label": "AmberX", "icon": "sparkles", "app": "amberx", "action": "nav:home", "open": "main" },
-        { "id": "hub-approvals", "label": "Approvals", "icon": "shield", "app": "axhub", "action": "nav:approvals", "open": "floating" },
-        { "id": "console-builds", "label": "Builds", "icon": "terminal", "app": "console", "action": "nav:build", "open": "pane" }
+        { "id": "hub-approvals", "label": "Approvals", "icon": "shield", "app": "axhub", "action": "nav:approvals", "open": "floating" }
       ] },
       { "slot": 2, "visible": false, "location": "bottom", "label": "Tools", "items": [] },
       { "slot": 3, "visible": false, "location": "right", "label": "Side", "items": [] }

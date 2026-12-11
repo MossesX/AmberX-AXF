@@ -6,11 +6,11 @@ import assert from 'node:assert/strict';
 import { menuNavTargets, missingScreenItems, reachedViews, screenMenuContribution, SCREEN_MENU_ID } from '../src/control/screenMenu';
 
 const asset = { menus: [{ items: [{ id: 'a', action: 'nav:home' }, { id: 'sub', items: [{ id: 'b', action: 'nav:builds/tab:x' }] }] }] };
-const contribs = [{ id: 'p.menu', module: 'p', items: [{ id: 'c', action: 'nav:fixer-watch' }] }, { id: SCREEN_MENU_ID, module: 'x', items: [{ id: 'screens.ghost', action: 'nav:ghost' }] }];
+const contribs = [{ id: 'p.menu', module: 'p', items: [{ id: 'c', action: 'nav:sample-watch' }] }, { id: SCREEN_MENU_ID, module: 'x', items: [{ id: 'screens.ghost', action: 'nav:ghost' }] }];
 assert.deepEqual([...menuNavTargets(asset.menus[0]!.items)].sort(), ['builds', 'home']);
 const reached = reachedViews(asset, contribs);
-assert.ok(reached.has('fixer-watch') && reached.has('builds') && !reached.has('ghost'), 'own contribution never counts');
-const items = missingScreenItems({ 'fixer-watch': { title: 'Fixer Watch' }, ghost: { title: 'Ghost', icon: 'box' }, alpha: { title: 'Alpha' }, blank: { title: '' } }, reached);
+assert.ok(reached.has('sample-watch') && reached.has('builds') && !reached.has('ghost'), 'own contribution never counts');
+const items = missingScreenItems({ 'sample-watch': { title: 'Sample Watch' }, ghost: { title: 'Ghost', icon: 'box' }, alpha: { title: 'Alpha' }, blank: { title: '' } }, reached);
 assert.deepEqual(items.map((i) => i.action), ['nav:alpha', 'nav:ghost'], 'missing ones, by title, untitled left out');
 const c = screenMenuContribution(items)!;
 assert.equal(c.menu, 'plugins');

@@ -865,11 +865,6 @@ XG_TABLES = [XG_MEDIA, XG_ALBUMS, XG_ALBUM_ITEMS, XG_POSTS, XG_POST_MEDIA, XG_CO
 #                                                                       tracker and the Shipped features manifests become these rows)
 #   settings-store/<plugin>/<id>.json                settings_store     settings-store@1: one row per setting or switch a plugin
 #                                                                       registers; `default`, `value` and `rules` (rule ids) in extra
-#   plugins/gate/build-rules/store.json              build_rules        build-rules-store@1: one row per rule (list `rules`, keyed by  # axf-plugin:gate
-#                                                                       id, in tab order); rev, at, updatedBy, seededFrom in store_heads
-#   plugins/rule-decisions/decisions/<id>.json       rule_decisions     one row per rule the review decided on: kept or not, the      # axf-plugin:rule-decisions
-#                                                                       decision, its type, who decided; conflicts and reasons in extra
-#   plugins/rule-decisions/log/<id>.json             rule_decision_log  one row per entry of the rule decision log                    # axf-plugin:rule-decisions
 FEATURE_COLS = [Col('schema', '$axf'), Col('id'), Col('title'), Col('status'), Col('kind'), Col('area'), Col('category'), Col('module'), Col('plugin'), Col('app'),
                 Col('wave', type='int'), Col('build'), Col('branch'), Col('pr', type='int'), Col('source'), Col('shipped_at', 'shippedAt'),
                 Col('created_at', 'createdAt'), Col('updated_at', 'updatedAt'), Col('updated_by', 'updatedBy')]
@@ -1098,7 +1093,7 @@ def mirror_sqlite_file(cur, prefix: str, path: str, source: str, at: str) -> dic
             except pg_errors.LockNotAvailable:
                 # a backup (pg_dump) holds the table: not a typing problem, so no text-column retry. That retry's DROP
                 # waited on the same lock with no timeout, inside the store's write lock, and stalled every API call
-                # for 13 minutes (Nov 20 2026: builds-store patches timed out client-side). The run fails; the next retries.
+                # for 13 minutes (Nov 20 2026: patches timed out client-side). The run fails; the next retries.
                 raise
             except Exception as e:  # noqa: BLE001 — dynamic typing: retry the table with text columns
                 with cur.connection.transaction():

@@ -42,8 +42,7 @@ const enc = new TextEncoder();
 const utf8len = (s) => enc.encode(s).length;
 
 // ── source: walk the roots, map every file ────────────────────────────────────────────────────────────────────────────
-// Not data: package installs, and git checkouts inside a data folder (agent-swarm's job worktrees hold whole repo copies,
-// tens of GB). A folder with a `.git` entry (a clone's directory or a worktree's file) is a checkout.
+// Not data: package installs, and git checkouts inside a data folder (job worktrees hold whole repo copies, tens of GB). A folder with a `.git` entry (a clone's directory or a worktree's file) is a checkout.
 const SKIP_DIR = new Set(['node_modules', '.git']);
 export const isCheckout = (ents) => ents.some((e) => e.name === '.git');
 function walk(dir, out = [], top = true) {

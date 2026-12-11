@@ -115,9 +115,9 @@ export const SETS = {
     },
     namespaces: ['sessions', 'changes'],
     keys: {},
-    // the writers still write the hub files themselves (codebase-changes changes-core.mjs ChangeStore.put, the chat
-    // archiver); in cutover they would keep writing files nobody reads. They move to data-files first.
-    flipBlocked: 'the change log (apps/console-web/plugins/codebase-changes/changes-core.mjs) and the session archiver write the hub files directly, not through framework/core/data-files.mjs: move them first, then cut',
+    // the session archiver still writes the hub files itself; in cutover it would keep writing files nobody reads. It
+    // moves to data-files first.
+    flipBlocked: 'the session archiver writes the hub files directly, not through framework/core/data-files.mjs: move it first, then cut',
   },
 };
 

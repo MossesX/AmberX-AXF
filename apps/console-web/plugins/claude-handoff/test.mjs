@@ -60,7 +60,7 @@ check(core.machineError({ ...m, host: '../x' }) !== '' && core.machineError({ ..
 
 // claude.ai registry
 const reg = core.defaultClaudeAi(JSON.parse(readFileSync(join(ROOT, 'project.manifest.json'), 'utf8')));
-check(reg.items.some((i) => i.id === 'pending-builds' && i.url.includes('HTwGSP7HcEt5yBd3MNz2Ye')), 'seeds the Pending Builds artifact from the manifest');
+check(!reg.items.some((i) => i.id === 'pending-builds'), 'no Pending Builds artifact');
 check(reg.items.some((i) => i.kind === 'connector' && i.url === 'https://axhub.amberxai.com/mcp'), 'seeds the axHub connector');
 check(core.claudeAiError(reg) === '', 'seed passes validation');
 check(core.claudeAiError({ items: [{ id: 'X Y', kind: 'artifact' }] }) !== '' && core.claudeAiError({ items: [{ id: 'a', kind: 'nope' }] }) !== '' && core.claudeAiError({ items: [{ id: 'a', kind: 'other', url: 'http://x' }] }) !== '', 'bad id, kind, non-https link refused');
@@ -130,12 +130,10 @@ const changes = [
 ];
 const oc = core.openChanges(changes);
 check(oc.length === 2 && oc[0].id === 'chg-d' && !oc.some((e) => e.id === 'chg-b' || e.id === 'chg-c'), 'openChanges: open, unclosed, newest first');
-const op = core.openPending([{ id: 'p1', status: 'complete' }, { id: 'p2', status: 'pending' }, { id: 'p3', status: 'broken' }]);
-check(op.length === 2 && op[0].id === 'p3', 'openPending: drops complete, broken first');
 const P = core.projectFacts(JSON.parse(readFileSync(join(ROOT, 'project.manifest.json'), 'utf8')), 'abc1234', 'main', '2026-10-25T09:00:00.000Z');
 const smd = core.sessionMd({ P, now: '2026-10-25T09:00:00.000Z', changes: [...changes, { id: 'chg-s', title: `leak ${fake.gh}`, status: 'running' }], pending: [{ id: 'p2', title: 'Two', status: 'pending', model: 'opus' }], prs: [{ number: 7, title: 'PR seven', draft: true, head: 'b1' }] });
 check(smd.includes('chg-a') && smd.includes('pending:x') && !smd.includes('[object Object]'), 'sessionMd lists running changes with their buildRef');
-check(smd.includes('p2') && smd.includes('#7') && smd.includes('## Standing rules'), 'sessionMd has pending, PRs, rules');
+check(smd.includes('#7') && smd.includes('## Standing rules') && !smd.includes('Pending builds'), 'sessionMd has PRs and rules, no pending list');
 check(!smd.includes(fake.gh), 'sessionMd hides secrets');
 check(core.sessionPrompt(smd).includes(smd), 'sessionPrompt carries the summary');
 check(core.fingerprint({ repo, machines: { vps: m }, claudeAi: reg }) === fp1, 'fingerprint unchanged without a session');
