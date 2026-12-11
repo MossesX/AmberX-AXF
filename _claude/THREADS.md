@@ -853,53 +853,6 @@ VPS). The session reads the rules and this file first, as usual.
 
 <!-- builds-live.mjs appends one line per build change as it reaches main (newest last, last 400 kept). Do not edit by hand. -->
 
-- 2026-12-09 02:17 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
-- 2026-12-09 02:17 UTC · `fix-watchdog-rule-support-builds-1` note (all) · verify
-- 2026-12-09 02:17 UTC · `fix-watchdog-rule-support-builds-1` note (all) · orchestrator
-- 2026-12-09 02:19 UTC · `watchdog-rule-support-builds` → pr-pulling-main, note (fresh-dec-4) · lander
-- 2026-12-09 02:20 UTC · `watchdog-rule-support-builds` → running-ci (fresh-dec-4) · lander
-- 2026-12-09 02:28 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
-- 2026-12-09 02:28 UTC · `watchdog-rule-support-builds` → failed, note (fresh-dec-4) · lander
-- 2026-12-09 02:31 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
-- 2026-12-09 02:34 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · dispatcher
-- 2026-12-09 02:43 UTC · `watchdog-rule-support-builds` → running-ci, note (fresh-dec-4) · lander
-- 2026-12-09 02:43 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
-- 2026-12-09 03:12 UTC · `watchdog-rule-support-builds` → failed, note (fresh-dec-4) · lander
-- 2026-12-09 03:12 UTC · `fix-watchdog-rule-support-builds-2` added (1 steps) (all) · lander
-- 2026-12-09 03:12 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
-- 2026-12-09 03:12 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
-- 2026-12-09 03:12 UTC · `fix-watchdog-rule-support-builds-2` note (all) · orchestrator
-- 2026-12-09 03:18 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · dispatcher
-- 2026-12-09 04:09 UTC · `fix-watchdog-rule-support-builds-2` PR 1164, note (all) · orchestrator
-- 2026-12-09 04:18 UTC · `fix-watchdog-rule-support-builds-2` s1 done (all) · headless
-- 2026-12-09 04:18 UTC · `fix-watchdog-rule-support-builds-2` note (all) · orchestrator
-- 2026-12-09 04:18 UTC · `fix-watchdog-rule-support-builds-2` → build-complete, note (all) · headless
-- 2026-12-09 04:18 UTC · `fix-watchdog-rule-support-builds-2` note (all) · orchestrator
-- 2026-12-09 04:18 UTC · `fix-watchdog-rule-support-builds-2` note (all) · orchestrator
-- 2026-12-09 04:19 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
-- 2026-12-09 04:21 UTC · `fix-watchdog-rule-support-builds-2` → merging-pr, note (all) · lander
-- 2026-12-09 04:21 UTC · `fix-watchdog-rule-support-builds-2` → pr-pulling-main (all) · lander
-- 2026-12-09 04:21 UTC · `fix-watchdog-rule-support-builds-2` → running-ci (all) · lander
-- 2026-12-09 04:50 UTC · `fix-watchdog-rule-support-builds-2` → merging-main (all) · lander
-- 2026-12-09 04:50 UTC · `fix-watchdog-rule-support-builds-2` → landed, merged, note (all) · lander
-- 2026-12-09 04:50 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
-- 2026-12-09 04:51 UTC · `fix-watchdog-rule-support-builds-2` note (all) · verify
-- 2026-12-09 04:51 UTC · `fix-watchdog-rule-support-builds-2` note (all) · orchestrator
-- 2026-12-09 04:53 UTC · `watchdog-rule-support-builds` → pr-pulling-main, note (fresh-dec-4) · lander
-- 2026-12-09 04:53 UTC · `watchdog-rule-support-builds` → running-ci (fresh-dec-4) · lander
-- 2026-12-09 05:15 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
-- 2026-12-09 05:59 UTC · `fix-x-gallery-mockup-build-put-live-demo` → archived, note (fresh-dec-4) · console
-- 2026-12-09 11:27 UTC · `watchdog-rule-support-builds` → merging-main (fresh-dec-4) · lander
-- 2026-12-09 11:27 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
-- 2026-12-09 11:27 UTC · `watchdog-rule-support-builds` → merging-pr, note (fresh-dec-4) · lander
-- 2026-12-09 11:27 UTC · `watchdog-rule-support-builds` PR 1165 (fresh-dec-4) · lander
-- 2026-12-09 11:28 UTC · `watchdog-rule-support-builds` → pr-pulling-main (fresh-dec-4) · lander
-- 2026-12-09 11:28 UTC · `watchdog-rule-support-builds` note (fresh-dec-4) · lander
-- 2026-12-09 11:28 UTC · `watchdog-rule-support-builds` → running-ci (fresh-dec-4) · lander
-- 2026-12-09 11:30 UTC · `named-asset-rule` → queued, note (all) · auto-queue (slots free)
-- 2026-12-09 11:30 UTC · `named-asset-rule` note (all) · dispatcher
-- 2026-12-09 11:31 UTC · `asset-designer` → queued, note (all) · auto-queue (slots free)
-- 2026-12-09 11:31 UTC · `asset-designer` note (all) · dispatcher
 - 2026-12-09 11:31 UTC · `asset-browser` → queued, note (all) · auto-queue (slots free)
 - 2026-12-09 11:31 UTC · `asset-browser` note (all) · dispatcher
 - 2026-12-09 11:31 UTC · `asset-templates` → queued, note (all) · auto-queue (slots free)
@@ -1253,6 +1206,53 @@ VPS). The session reads the rules and this file first, as usual.
 - 2026-12-09 23:03 UTC · `icon-browser-manager` → archived, note (all) · console
 - 2026-12-09 23:03 UTC · `token-usage-log-accounts-plan-studio-control-small-steps` → archived, note (all) · console
 - 2026-12-09 23:03 UTC · `headless-progress-file-lean-claude-md-chain` → archived, note (all) · console
+- 2026-12-10 13:37 UTC · `runpod-mcp-bridge-for-axhub-v2` added (0 steps) (fresh-dec-4) · console-token
+- 2026-12-10 13:37 UTC · `runpod-mcp-bridge-for-axhub-v2` → splitting (fresh-dec-4) · orchestrator
+- 2026-12-10 13:37 UTC · `runpod-mcp-bridge-for-axhub-v2` → split, note (fresh-dec-4) · orchestrator
+- 2026-12-10 13:37 UTC · `runpod-mcp-bridge-for-axhub-v2` note (fresh-dec-4) · console
+- 2026-12-10 13:38 UTC · `runpod-mcp-bridge-for-axhub-v2` note (fresh-dec-4) · console
+- 2026-12-10 13:39 UTC · `asset-browser` note (all) · console
+- 2026-12-10 13:39 UTC · `runpod-mcp-bridge-for-axhub-v2` → archived, note (fresh-dec-4) · console
+- 2026-12-10 13:39 UTC · `asset-templates` → pulling-main (all) · orchestrator
+- 2026-12-10 13:39 UTC · `asset-templates` note (all) · console
+- 2026-12-10 13:39 UTC · `asset-templates` branch lander/asset-templates, PR 1169, note (all) · orchestrator
+- 2026-12-10 13:40 UTC · `watchdog-rule-nothing-dead-may-hold-line` → archived, note (all) · console
+- 2026-12-10 13:40 UTC · `orch-step-click` → archived, note (all) · console
+- 2026-12-10 13:40 UTC · `build-todo-sync` → archived, note (all) · console
+- 2026-12-10 13:40 UTC · `app-style-override` → archived, note (all) · console
+- 2026-12-10 13:40 UTC · `rules-first-every-build-step-knows-runs` → archived, note (all) · console
+- 2026-12-10 13:40 UTC · `overlay-drop-down-mic-mute-call-record` → archived, note (all) · console
+- 2026-12-10 13:40 UTC · `why-jam-went-unseen-watchdog-blind` → archived, note (all) · console
+- 2026-12-10 13:40 UTC · `amberx-slim-down-voice-queue` → archived, note (all) · console
+- 2026-12-10 13:40 UTC · `handoff-2-addenda-r2` → archived, note (all) · console
+- 2026-12-10 13:40 UTC · `profile-switcher-widget` → archived, note (all) · console
+- 2026-12-10 13:40 UTC · `browser-automation` → archived, note (all) · console
+- 2026-12-10 13:40 UTC · `git-status-board` → archived, note (all) · console
+- 2026-12-10 13:41 UTC · `land-round-2` → archived, note (all) · console
+- 2026-12-10 13:41 UTC · `text-threads-johnny-appleseed-shows` → archived, note (all) · console
+- 2026-12-10 13:41 UTC · `asset-designer` → archived, note (all) · console
+- 2026-12-10 13:41 UTC · `asset-browser` → archived, note (all) · console
+- 2026-12-10 13:41 UTC · `named-asset-rule` → archived, note (all) · console
+- 2026-12-10 13:41 UTC · `amberx-voice-echo-fix` → archived, note (all) · console
+- 2026-12-10 13:41 UTC · `fable-review-nov3` → archived, note (all) · console
+- 2026-12-10 13:41 UTC · `profile-filter-tables` → archived, note (all) · console
+- 2026-12-10 13:41 UTC · `gizmo-terminal` → archived, note (all) · console
+- 2026-12-10 13:41 UTC · `main-area-tabs` → archived, note (all) · console
+- 2026-12-10 13:41 UTC · `github-app` → archived, note (all) · console
+- 2026-12-10 13:41 UTC · `apply-all-levels-fable` → archived, note (all) · console
+- 2026-12-10 13:41 UTC · `style-package-fable` → archived, note (all) · console
+- 2026-12-10 13:41 UTC · `plugin-floatable` → archived, note (all) · console
+- 2026-12-10 13:41 UTC · `home-cards` → archived, note (all) · console
+- 2026-12-10 13:42 UTC · `design-package-fable` → archived, note (all) · console
+- 2026-12-10 13:42 UTC · `trim-asset` → archived, note (all) · console
+- 2026-12-10 13:43 UTC · `asset-templates` → assigning-models (all) · orchestrator
+- 2026-12-10 13:43 UTC · `asset-templates` → ready, note (all) · orchestrator
+- 2026-12-10 13:43 UTC · `runpod-mcp-bridge-for-axhub-opus` → pulling-main (all) · orchestrator
+- 2026-12-10 13:43 UTC · `runpod-mcp-bridge-for-axhub-opus` branch lander/runpod-mcp-bridge-for-axhub-opus, PR 1170, note (all) · orchestrator
+- 2026-12-10 13:44 UTC · `runpod-mcp-bridge-for-axhub-opus` → assigning-models (all) · orchestrator
+- 2026-12-10 13:44 UTC · `runpod-mcp-bridge-for-axhub-opus` → ready, note (all) · orchestrator
+- 2026-12-10 13:44 UTC · `runpod-mcp-bridge-for-axhub-opus` note (all) · orchestrator
+- 2026-12-10 13:44 UTC · `runpod-mcp-bridge-for-axhub-opus` note (all) · orchestrator
 
 ## Token passes (log)
 
