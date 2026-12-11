@@ -102,15 +102,12 @@ same files. `AXF_HOST_STATE` moves the unit-side path (the installer creates it)
 
 ### Adopted schedules
 
-Parts that already run on the host from their own installer (the lander, the orchestrator tick, the watchdog layers,
-the reaper, the build limit, the console's own crons) are in the same list with `"adopted": true`:
+Parts that already run on the host from their own installer (the console's own crons) are in the same list with
+`"adopted": true`:
 
 ```jsonc
-{ "$axf": "host-service@1", "id": "lander", "kind": "tick", "adopted": true,
-  "unit": "axf-lander.service", "timer": "axf-lander.timer", "plugin": "gate", "runner": "deploy/lander/run.mjs" }
-{ "$axf": "host-service@1", "id": "reaper", "kind": "tick", "adopted": true,
-  "cron": "axf-reaper", "log": "/var/log/axf-reaper.log", "plugin": "console", "runner": "framework/cli/reaper.mjs",
-  "health": { "staleSec": 900 } }
+{ "$axf": "host-service@1", "id": "token-save", "kind": "tick", "adopted": true,
+  "cron": "axf-claude-token-save", "plugin": "console", "health": { "freshness": false } }
 ```
 
 - **Nothing is installed, enabled, stopped or removed** by the host services installer; its owner's installer keeps
@@ -276,7 +273,6 @@ no commit, or a commit the checkout does not have, is stale.
 |---|---|
 | the update cron (`/usr/local/bin/axf-console-update`, every 5 minutes) | `run`, right after the pull, on every run (`AXF_UPDATE_AFTER_PULL` in `axf_update_script`) |
 | `deploy/install-console.sh`, `deploy/install-data.sh` | `run` |
-| the builds-live pull and sync (`axf-task builds-live-pull` / `builds-live-sync`) | `run` |
 | the lander, when a build has landed | `pull`: the host's own update script now (under its lock), then `run` |
 | the Pipeline Autofixer, after its own merge | `pull` |
 | the systems check runner, every pass that finds a stale daemon, and its Auto fix `host-code` | `run` (`axf-task code-refresh`) |
@@ -351,9 +347,6 @@ later build adds and does not place sits in `rest`.
 | tier | services | why |
 | --- | --- | --- |
 | 1 gateway | `host-api` | nothing else is reachable without it |
-| 2 publishers | `builds-live`, `hub-sync` | everything else reads what they keep current (main, the hub) |
-| 3 independent loops | `maintenance`, `shipped-features` | no console coupling beyond their own data folder |
-| 4 host actions | `systems-check`, `agent-swarm` | they start sessions and run fixes, so the publishers go first |
 | 5 rest | (unplaced) | anything a later build adds and does not place |
 
 Adopted schedules (→ Adopted schedules) are not in the plan: they are on the host already.
@@ -386,12 +379,11 @@ unchanged, so a dead host API never stops a service that was already in `host`.
 
 ### What never moves
 
-The console's UI, its REST / MCP / CLI / voice surface, the read-only git views (crew-live, codebase-changes),
+The console's UI, its REST / MCP / CLI / voice surface, the read-only git views,
 the plugin command registry, recorders and anything in audit § 1b stay in the container in every mode.
 
 ## Related contracts
 
 - `DATA-STORE.md` → Modes: the shape this migration follows (per-namespace mode with a store default).
-- `GATE.md` / `PIPELINE-2.md`: the lander (`axf-lander`), the orchestrator tick and the watchdog layers, adopted here.
 - `CONSOLE-CONTROL.md`: the addresses and the confirm rule every action here uses.
 - `CONTROL.md`: read / write / confirm policy for calls through axHub.

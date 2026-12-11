@@ -15,7 +15,7 @@ history + restore, manifests, snapshots. What differs is where a body lives:
   changes         the change feed (cursor BIGSERIAL), idem (idempotent appends), meta (feed floor)
   domain tables   tables.py: builds + build_steps (the builds store), ui_review_items, planner_items, settings, notes,
                   control_targets (+ control_tabs), store_heads (the fields of a document that are not its rows);
-                  mirror tables (ledger_*, chats_*) for the SQLite files the console still writes
+                  mirror tables (chats_*) for the SQLite file the console still writes
 
 A record whose key a domain table claims is decomposed into rows on PUT and assembled from them on GET. Its etag is
 computed on the assembled body (what a reader gets back), so a reader's If-Match always means the same thing.
@@ -121,7 +121,7 @@ class PgStore:
             # every live write behind it (Nov 19 2026). Fail the start fast instead; the installer reports it and changes nothing.
             conn.execute("SET LOCAL lock_timeout = '15s'")
             conn.execute(f'CREATE SCHEMA IF NOT EXISTS {self.schema}')
-            conn.execute(T.MIGRATE_V2_SQL)
+            conn.execute(T.RETIRE_SQL)
             conn.execute(SCHEMA_SQL)
             T.migrate_v2(conn)
             conn.execute('INSERT INTO meta (k, v) VALUES (%s, %s) ON CONFLICT (k) DO UPDATE SET v=EXCLUDED.v', ('tables_version', str(T.TABLES_VERSION)))

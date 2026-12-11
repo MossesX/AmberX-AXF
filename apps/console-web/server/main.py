@@ -193,10 +193,9 @@ def _data_watch() -> tuple[Path, ...]:
         projects = Path(os.environ.get("AXHUB_PROJECTS_DIR") or "/projects") / "amberx-axf" / "_data"
         if projects.is_dir():
             roots.append(projects)
-    # the builds store is the axf-data tables (Pipeline 2.0): no store.json to watch; the folder still holds reports
-    out: list[Path] = [ROOT / "_claude" / "builds"]
+    out: list[Path] = []
     for r in roots:
-        out += [r / "framework" / "plan", r / "framework" / "plan" / "profiles.json", r / "framework" / "catalog", r / "builds"]
+        out += [r / "framework" / "plan", r / "framework" / "catalog"]
     return tuple(out)
 
 
@@ -204,8 +203,8 @@ DATA_WATCH = _data_watch()
 # Read-only engine ops served from the shared cache: (seconds fresh, watch the data files?). Everything else is a
 # write and drops the cache after it runs.
 READ_OPS: dict[str, tuple[float, bool]] = {
-    "catalog": (10, True), "tracker": (10, True), "libraries": (30, True), "plan": (5, True), "pending": (5, True),
-    "build-queue": (5, True), "projects": (30, True), "project-rules": (30, True),
+    "catalog": (10, True), "tracker": (10, True), "libraries": (30, True), "plan": (5, True),
+    "projects": (30, True), "project-rules": (30, True),
     "boilerplates": (60, False), "boilerplate-items": (60, False), "modules": (60, False), "templates": (60, False),
     "app-defaults": (60, False), "build-options": (60, False), "framework-assets": (60, False), "ported-kits": (60, False),
     "library-templates": (60, False),
@@ -462,35 +461,6 @@ def plan_rebuild() -> Any:
     return ok_or_500(engine("plan-rebuild", "plan"))
 
 
-@app.get("/api/pending")
-def pending() -> Any:
-    """The pending build list (framework/plan/pending.json, pending@1): builds parked until their model is available."""
-    return engine_read("pending")
-
-
-@app.get("/api/builds/{build_id}/origin")
-def build_origin(build_id: str) -> Any:
-    """What Brett said that started a build (build-origin@1, framework/cli/build-origin.mjs): any view that names a build reads it here."""
-    if len(build_id) > 80 or not build_id.replace("-", "").replace(".", "").replace("_", "").replace(":", "").replace("/", "").isalnum():
-        raise HTTPException(400, "not a build id")
-    proc = subprocess.run(["node", str(ROOT / "framework" / "cli" / "build-origin.mjs"), "get", build_id, "--json"], cwd=ROOT, capture_output=True, text=True, timeout=30)
-    out = proc.stdout.strip().splitlines()
-    try:
-        res = json.loads(out[-1]) if out else {"ok": False, "error": "no output"}
-    except json.JSONDecodeError:
-        res = {"ok": False, "error": (proc.stderr or proc.stdout).strip()[-400:]}
-    if not res.get("ok"):
-        raise HTTPException(404, str(res.get("error", "no build")))
-    return res
-
-
-@app.post("/api/pending", dependencies=[Depends(auth)])
-async def pending_act(request: Request) -> Any:
-    """One change: {action: add|update|status|note|sub|remove, ...} — see framework/plan/pending-core.mjs."""
-    body = await request.json()
-    return ok_or_500(engine("pending-act", "pending", change=body))
-
-
 # ---------------------------------------------------------------- Standards: project manifests + their rules
 
 
@@ -521,44 +491,12 @@ async def standards_validate(request: Request) -> Any:
     return ok_or_500(await run_in_threadpool(engine, "project-validate", "standards", **args))
 
 
-@app.get("/api/build-queue")
-def build_queue() -> Any:
-    return ok_or_500(engine_read("build-queue", "build"))
-
-
 async def _body(request: Request) -> dict[str, Any]:
     try:
         b = await request.json()
         return b if isinstance(b, dict) else {}
     except Exception:  # noqa: BLE001 — empty body is fine
         return {}
-
-
-@app.post("/api/build-queue/sync", dependencies=[Depends(auth)])
-async def build_sync(request: Request) -> Any:
-    return ok_or_500(engine("build-sync", "build", **await _body(request)))
-
-
-@app.post("/api/build-queue/order", dependencies=[Depends(auth)])
-async def build_order(request: Request) -> Any:
-    return ok_or_500(engine("build-reorder", "build", **await _body(request)))
-
-
-@app.post("/api/build-queue/reprocess", dependencies=[Depends(auth)])
-async def build_reprocess(request: Request) -> Any:
-    return ok_or_500(engine("build-reprocess", "build", **await _body(request)))
-
-
-@app.post("/api/build-queue/step", dependencies=[Depends(auth)])
-async def build_step(request: Request) -> Any:
-    return ok_or_500(engine("build-step", "build", **await _body(request)))
-
-
-@app.post("/api/build-queue/steps", dependencies=[Depends(auth)])
-async def build_steps(request: Request) -> Any:
-    """Build-time estimate + small steps of one queue step (small-steps rule, Oct 21 2026):
-    {id, estimate?} | {id, steps: [{text, estimate?, done?}]} | {id, add: {text, estimate?}} | {id, index, done?|text?|stepEstimate?} | {id, removeIndex}."""
-    return ok_or_500(engine("build-steps", "build", **await _body(request)))
 
 
 def _project_name() -> str:
@@ -585,63 +523,24 @@ def _persist_root() -> Path | None:
     return old if old.is_dir() else None
 
 
-# Build profiles (build-profiles@1): which copy of the work data (pending, plan + media, queue, status, tracker) is in force.
-import build_profiles  # noqa: E402
-
-PROFILES = build_profiles.BuildProfiles(ROOT, _persist_root)
-PROFILES_CLI = ROOT / "framework" / "cli" / "profiles.mjs"
-# Every change framework/cli/profiles.mjs takes through `act`. The Build profiles plugin's router declares the same
-# set as commands (REST /api/control, MCP, CLI); this route stays for the console's own page and banner chip.
-PROFILE_ACTIONS = ("select", "create", "update", "duplicate", "merge", "move-builds", "archive", "unarchive", "remove", "restore", "cleanup")
+def _data_path(rel: str) -> Path:
+    """Where a shared work file is read (mirrors framework/cli/persist.mjs baseDataPath): the hub's copy, else the repo's."""
+    rel = rel.lstrip("/")
+    pr = _persist_root()
+    hub = Path(pr) / rel if pr else None
+    return hub if hub and hub.exists() else ROOT / rel
 
 
 def _plan_media_dir() -> Path:
-    return PROFILES.data_path("framework/plan/media/").resolve()
+    return _data_path("framework/plan/media/").resolve()
 
 
-def _profiles_cli(*args: str) -> dict[str, Any]:
-    proc = subprocess.run(["node", str(PROFILES_CLI), *args, "--json"], cwd=ROOT, capture_output=True, text=True, timeout=60)
-    out = proc.stdout.strip().splitlines()
-    try:
-        return json.loads(out[-1]) if out else {"ok": False, "error": proc.stderr.strip()[-600:] or "no output"}
-    except json.JSONDecodeError:
-        return {"ok": False, "error": (proc.stderr or proc.stdout).strip()[-600:]}
-
-
-@app.get("/api/profiles")
-def profiles_state() -> Any:
-    """Build profiles (build-profiles@1): every profile with its counts, the saved pick (`active`) and the one in force."""
-    return ok_or_500(_profiles_cli("state"))
-
-
-@app.post("/api/profiles", dependencies=[Depends(auth)])
-async def profiles_act(request: Request) -> Any:
-    """One change: {action: select|create|update|duplicate|merge|move-builds|archive|unarchive|remove|restore|cleanup, ...}
-    — see framework/cli/profiles.mjs. Deleting a profile's data (purge) is not taken here: it is owner-only and goes
-    through the plugin's own route (/api/plugins/<plugin>/purge) or its confirmed command."""
-    body = await request.body()
-    if len(body) > 16 * 1024:
-        raise HTTPException(413, "change too large")
-    try:
-        change = json.loads(body or b"{}")
-    except json.JSONDecodeError:
-        raise HTTPException(400, "not JSON")
-    if not isinstance(change, dict) or change.get("action") not in PROFILE_ACTIONS:
-        raise HTTPException(400, "action must be one of " + ", ".join(PROFILE_ACTIONS))
-    res = _profiles_cli("act", json.dumps(change))
-    for line in res.get("log", []) if isinstance(res, dict) else []:
-        log("profiles", line)
-    if not res.get("ok"):
-        raise HTTPException(400, res.get("error", "failed"))
-    return res
-
-
-# Projects (projects@1, framework/cli/projects.mjs): workspaces with their own builds, notes, to-dos and plans. Each
-# owns a build profile; the active project = the active profile's project (one switch for every list).
+# Projects (projects@1, framework/cli/projects.mjs): workspaces with their own notes, to-dos and plans; the active one is
+# the registry's `active` (one switch for every list).
 PROJECTS_CLI = ROOT / "framework" / "cli" / "projects.mjs"
 import projects as projects_mod  # noqa: E402
 
-PROJECTS = projects_mod.Projects(ROOT, _persist_root, PROFILES.active)
+PROJECTS = projects_mod.Projects(ROOT, _persist_root)
 PROJECT_ACTIONS = ("select", "create", "update", "archive", "unarchive", "delete")
 
 
@@ -1104,7 +1003,6 @@ from mcp_server import build_server  # noqa: E402
 from mcp_server import control_runner  # noqa: E402
 from mcp_server import console_runner  # noqa: E402
 from mcp_server import CALLER as _MCP_CALLER, feed_recorder, session_note_runner  # noqa: E402
-from mcp_server import PIPELINE_STATUS_PATH, pipeline_status_route  # noqa: E402
 _mcp = build_server(lambda op, **a: engine(op, "mcp", **a), terminal=lambda since: [l for l in _state["terminal"] if l["at"] > since],
                     control=control_runner(ROOT), console=console_runner(ROOT), notes=session_note_runner(), on_call=feed_recorder())
 # Stateless JSON responses: works behind Traefik/Coolify and across container restarts. Host checks are off because
@@ -1134,19 +1032,6 @@ class _McpEndpoint:
 app.router.routes.insert(0, Route("/mcp", endpoint=_McpEndpoint()))
 if not current_token():
     log("mcp", "AXF_TOKEN is not set — /mcp and the write routes are open; set it before exposing this server", "warn")
-
-
-# The REST twin of the pipeline_status MCP tool (mcp_server.pipeline_status_route): a small summary and a capped page of
-# build rows read from the builds store, never a status file. The gate is `auth`, the same as the build routes (the
-# console token, or an admin signed in at the hub), so the route's own bearer check is left off.
-_pipeline_status_rest = pipeline_status_route().endpoint
-
-
-@app.get(PIPELINE_STATUS_PATH, dependencies=[Depends(auth)])
-async def pipeline_status_rest(request: Request) -> Any:
-    """GET /api/pipeline-status?status=&project=&limit=&offset= → pipeline-status-summary@1 (400 on a bad limit or
-    offset, 503 when the builds store can't be read)."""
-    return await _pipeline_status_rest(request)
 
 
 @app.get("/api/mcp")
@@ -1442,8 +1327,8 @@ import credentials  # noqa: E402
 
 credentials.init(ROOT)
 console_context.set_context(ROOT=ROOT, GITHUB_REPO=GITHUB_REPO, PLUGINS=PLUGINS, current_token=current_token, persist_root=_persist_root,
-                            data_path=PROFILES.data_path, build_profile=PROFILES.active,
-                            project=PROJECTS.active, project_dir=PROJECTS.dir, project_of_profile=PROJECTS.of_profile, project_of_build=PROJECTS.of_build,
+                            data_path=_data_path,
+                            project=PROJECTS.active, project_dir=PROJECTS.dir, project_of_profile=PROJECTS.of_profile,
                             asgi_app=app, mcp_server=_mcp,
                             log=log, plugin_enabled=plugin_enabled, set_plugin_enabled=lambda f, on: set_plugin_enabled(f, {"enabled": on}), terminal_lines=lambda: list(_state.get("terminal", [])))
 
@@ -1844,12 +1729,8 @@ def _systems_checks() -> list[dict[str, Any]]:
 import alerts as alerts_hub  # noqa: E402
 
 
-def _pending_file() -> Path:
-    return PROFILES.data_path("framework/plan/pending.json")  # the active build profile's list
-
-
 ALERTS = alerts_hub.AlertHub(STATE.parent, log=log, github_token=_gh_token, default_repos=[GITHUB_REPO],
-                             systems=_systems_checks, pending_file=_pending_file, plugins=PLUGINS)
+                             systems=_systems_checks, plugins=PLUGINS)
 app.include_router(alerts_hub.router_for(ALERTS, auth_always))
 
 # ---- Console control (console-control@1, framework/spec/CONSOLE-CONTROL.md): /api/console-control/* (console_control_api.py)
@@ -1867,9 +1748,6 @@ app.include_router(hub_pages.router_for(STATE.parent))
 import host_services_routes  # noqa: E402
 
 app.include_router(host_services_routes.router_for(auth))
-app.include_router(__import__("builds_events").router_for(auth))  # builds-events@1 (server/builds_events.py): POST /api/builds/updated, GET /api/builds/events (SSE)
-app.include_router(__import__("build_id").router_for(auth))  # build-id@1 (server/build_id.py): POST /api/build-id (the one place a surface asks for a build ID), GET /api/build-id/<id>
-app.include_router(__import__("pipeline_status").router_for(auth))  # pipeline-snapshot@1 (server/pipeline_status.py): GET /api/pipeline/status, the whole pipeline in one snapshot made on the VPS
 
 
 async def _host_error(_request: Request, exc: Exception) -> JSONResponse:

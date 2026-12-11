@@ -40,23 +40,13 @@ EDITABLE = {"title", "summary", "area", "group", "priority", "wave", "effort", "
 READ = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
 WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False)
 
-INSTRUCTIONS = """AmberX AXF framework — plan, build queue, libraries and projects.
+INSTRUCTIONS = """AmberX AXF framework — plan, libraries and projects.
 Every Claude session calls `claude_session_start` first (when the Claude sessions plugin is on) and works as the crew agent
 it answers; `claude_session_agent` says when Brett picks another, `claude_session_book` books the work on that agent's card.
 At session start and before acting, read Claude settings (`claude_settings_get`) and follow them.
-Start with `overview`, then `build_next` to see what to build next and which model should build it.
-Before starting any build, check `pending_list`: builds parked until their model (usually Fable) is available.
-Builds over 30 minutes are split into steps of 30 minutes or less: `pending_steps` / `build_queue` list them, and you tick
-one off with `pending_change(action="step", …)` or `build_steps(index=…, done=True)` as you finish it.
-Model policy (framework/core/model-policy.mjs): Opus or Fable only, never Sonnet or Haiku. Fable 5.1 for foundation
-work (kernel internals, porting, cross-port contracts, schemas, heavy refactors); Opus 5.5 for everything else.
-Model switches: a downgrade (Fable → Opus) is fine. An UPGRADE (Opus → Fable) waits for Brett only while his Claude
-setting "Fable upgrades need my approval" is on (`node framework/cli/upgrade-policy.mjs`; off by default since Nov 4
-2026: a step that needs Fable is set to Fable and runs). While it is on: stop at it and ask (orchestrator.mjs
-request-upgrade); never approve one yourself.
-When you finish building a step, call `build_step` with action "complete": the epic and its linked features are
-marked built in the feature tracker, and steps that depended on it are re-checked for rework.
-After reordering with `build_reorder`, call `build_reprocess` (apply=false to preview, then apply=true).
+Start with `overview`.
+Model policy (framework/core/model-policy.mjs): Opus or Fable only, never Sonnet or Haiku. Fable for foundation work
+(kernel internals, porting, cross-port contracts, schemas, heavy refactors); Opus for everything else.
 Chat and voice sessions (claude.ai, Amber): whenever you act, post one short line of what you are saying or doing with
 `console_session_note` (same `session` name every time, your claude.ai link as `url` when you know it). Brett watches it
 live in the Terminal's sessions nav and jumps in from there.
@@ -70,211 +60,7 @@ def _compact(f: dict[str, Any]) -> dict[str, Any]:
     return {k: f[k] for k in keys if f.get(k) not in (None, "")}
 
 
-def _minutes(text: Any) -> int:
-    """Minutes in an estimate string ("45 min", "2 h", "1.5 d"); 0 when it isn't one (mirrors pending-core estimateMinutes)."""
-    m = re.match(r"^\s*~?\s*(\d+(?:[.,]\d+)?)\s*(min|mins|minute|minutes|m|h|hr|hrs|hour|hours|d|day|days)\b", str(text or ""), re.I)
-    if not m:
-        return 0
-    n = float(m.group(1).replace(",", "."))
-    u = m.group(2).lower()
-    return round(n * (480 if u.startswith("d") else 60 if u.startswith("h") else 1))
 
-
-_PRICING_FILE = Path(os.environ.get("AXF_ROOT", Path(__file__).resolve().parent.parent.parent.parent)) / "framework" / "schemas" / "model-pricing.json"
-
-
-def _minute_usd(model: Any) -> float | None:
-    """USD of one working minute on a model: the per-minute heuristic in model-pricing.json priced with the model's
-    token prices (mirrors pending-core minuteCostUsd). Estimates are shown in dollars, never tokens (Oct 23 2026)."""
-    try:
-        doc = json.loads(_PRICING_FILE.read_text())
-    except (OSError, ValueError):
-        return None
-    key = next((k for k in ("fable", "opus", "sonnet", "haiku") if k in str(model or "").lower()), "")
-    p = (doc.get("models") or {}).get(key)
-    if not p or p.get("input") is None or p.get("output") is None:
-        return None
-    t = (doc.get("heuristic") or {}).get("tokensPerMinute") or {"input": 5000, "output": 3000, "cacheRead": 300000, "cacheWrite": 0}
-    return (t.get("input", 0) * p["input"] + t.get("output", 0) * p["output"]
-            + t.get("cacheRead", 0) * p.get("cacheRead", p["input"]) + t.get("cacheWrite", 0) * p.get("cacheWrite", p["input"])) / 1e6
-
-
-def _usd(model: Any, minutes: Any) -> float | None:
-    m = _minute_usd(model)
-    return None if m is None or not isinstance(minutes, (int, float)) or minutes < 0 else round(m * minutes, 2)
-
-
-def _step(s: dict[str, Any], features: bool = True, steps: bool = True) -> dict[str, Any]:
-    out = {k: s.get(k) for k in ("position", "id", "title", "state", "status", "model", "modelLabel", "modelReason", "ready", "progress", "violations", "rework", "completedAt",
-                                 "estimate", "stepsDone", "minutesLeft", "needsSplit")}
-    out["costLeftUsd"] = _usd(s.get("model"), s.get("minutesLeft"))
-    out["deps"] = [f"{d['id']} ({d['status']})" for d in s.get("deps", [])]
-    if features:
-        out["features"] = [f"{f['id']} [{f['status']}, {f.get('model', 'opus')}] {f['title']}" for f in s.get("features", [])]
-    small = s.get("steps") or []
-    if steps and small:
-        # the small steps (≤ 30 min each) a big step is worked on in — tick them off with build_steps(index=…, done=True)
-        out["steps"] = [{"index": i, "text": x.get("text"), "estimate": x.get("estimate"), "done": bool(x.get("done")), "doneAt": x.get("doneAt")} for i, x in enumerate(small)]
-    elif steps:
-        out["steps"] = len(small)
-    if s.get("needsSplit") and s.get("splitReasons"):
-        out["splitReasons"] = s["splitReasons"]
-    return out
-
-
-# ---------------------------------------------------------------------- pipeline status (small summary, builds store only)
-#
-# Build status has one home: the builds store (builds@1, rows on Postgres after the cut), read through data_store.py.
-# Nothing here opens, writes or refreshes a status file, and no answer carries build bodies: every row is cut down to a
-# few fields, the row count is capped and so is the size of the whole answer.
-
-PIPELINE_STATUS_SCHEMA = "pipeline-status-summary@1"
-PIPELINE_STATUS_PATH = "/api/pipeline-status"
-PIPELINE_ROWS_DEFAULT = 20
-PIPELINE_ROWS_MAX = 50          # hard cap on rows per answer, whatever `limit` asks for
-PIPELINE_QUEUE_HEAD = 5         # builds shown from the head of the queue
-PIPELINE_ACTIVE_MAX = 10        # other active builds listed beside the first
-PIPELINE_BYTES_MAX = 32_000     # hard cap on the answer as JSON; rows are dropped from the end to fit
-# pipeline-2@1 (framework/core/pipeline-status.mjs): ACTIVE is pulling-main … merging-main, WAITING is split; the
-# statuses of builds from before pipeline 2.0 that mean the same are listed with them.
-# The tuple itself lives in build_lookup.ACTIVE (one list for the summary, the status table and the Active tab).
-PIPELINE_ACTIVE = ("pulling-main", "assigning-models", "ready", "sending", "building", "build-complete", "merging-pr", "pr-pulling-main",
-                   "running-ci", "merging-main", "running", "landing", "fixing")
-PIPELINE_QUEUED = ("split", "queued")
-
-
-def _text(v: Any, n: int) -> str:
-    s = v if isinstance(v, str) else "" if v is None else str(v)
-    return s if len(s) <= n else s[: n - 1] + "…"
-
-
-def _status_set(status: Any) -> list[str]:
-    vals = status.split(",") if isinstance(status, str) else list(status or [])
-    return sorted({str(v).strip() for v in vals if str(v).strip()})
-
-
-def _lookup() -> Any:
-    here = str(Path(__file__).resolve().parent)
-    if here not in sys.path:
-        sys.path.insert(0, here)
-    import build_lookup  # server/build_lookup.py: the one lookup and the one active query (build-lookup@1)
-    return build_lookup
-
-
-def _builds_page(status: Any = None, project: str = "", limit: int = 0, offset: int = 0) -> dict[str, Any]:
-    """One page of the builds store, newest status change first: { ok, rev, total, counts, items }. `counts` is builds
-    per status for the project filter alone. Read through build_lookup over the whole table: a project filter keeps
-    the rows tagged with that project and the rows tagged 'all' (they count as in every profile). The active set
-    (status == PIPELINE_ACTIVE) is build_lookup.active_rows, the same query the status table and the Active tab use,
-    so the summary's activeCount and the table cannot differ. Raises data_store.DataStoreError when axf-data can't be
-    reached."""
-    bl = _lookup()
-    want = _status_set(status)
-    if want and want == sorted(PIPELINE_ACTIVE):
-        act = bl.active_rows(project=project or None)
-        counts = bl.page(None, project or None, 0, 0).get("counts") or {}
-        return {"ok": act.get("ok", True), "rev": act.get("rev", -1), "total": int(act.get("total") or 0), "counts": counts,
-                "items": (act.get("items") or [])[offset:offset + limit]}
-    return bl.page(want or None, project or None, limit, offset)
-
-
-def _build_line(b: dict[str, Any]) -> dict[str, Any]:
-    """A build as one small row: who it is, where it stands, how far its steps are. Never its detail, notes or logs."""
-    steps = [x for x in (b.get("steps") or []) if isinstance(x, dict)]
-    done = sum(1 for x in steps if x.get("done") is True or x.get("status") in ("completed", "in-pr"))
-    cur = next((x for x in steps if x.get("status") in ("sending", "building", "failed")), None) \
-        or next((x for x in steps if not (x.get("done") is True or x.get("status") in ("completed", "in-pr"))), None)
-    profiles = b.get("profiles") if isinstance(b.get("profiles"), list) else []
-    row: dict[str, Any] = {"id": _text(b.get("id"), 80), "title": _text(b.get("title"), 120), "status": _text(b.get("status"), 40),
-                           "statusAt": _text(b.get("statusAt") or b.get("updatedAt"), 30), "steps": {"total": len(steps), "done": done}}
-    for key, val in (("number", b.get("number")), ("project", b.get("project") or b.get("profile") or (profiles[0] if profiles else "")),
-                     ("pr", b.get("pr")), ("branch", b.get("branch")), ("attempt", b.get("attempt") if b.get("attempt") not in (None, 1) else None)):
-        if val not in (None, ""):
-            row[key] = val if isinstance(val, (int, float)) and not isinstance(val, bool) else _text(val, 120)
-    if b.get("emergency"):
-        row["emergency"] = True
-    if cur is not None:
-        row["step"] = {k: _text(v, 60) for k, v in (("id", cur.get("id")), ("status", cur.get("status")), ("model", cur.get("model")),
-                                                     ("account", cur.get("account"))) if v not in (None, "")}
-    return row
-
-
-def _queue_place(b: dict[str, Any], project: str) -> tuple[int, float, str]:
-    """Queue order: emergency builds first, then the build's place in its project's order, then the oldest wait."""
-    order = b.get("order") if isinstance(b.get("order"), dict) else {}
-    place = order.get(project) if project else order.get("all", next(iter(order.values()), None))
-    place = place if isinstance(place, (int, float)) and not isinstance(place, bool) else float("inf")
-    return (0 if b.get("emergency") else 1, place, str(b.get("statusAt") or b.get("createdAt") or ""))
-
-
-def pipeline_status_summary(status: str = "", project: str = "", limit: int = PIPELINE_ROWS_DEFAULT, offset: int = 0) -> dict[str, Any]:
-    """pipeline-status-summary@1: the pipeline in one small answer, read from the builds store (Postgres after the cut).
-
-    counts per status, the active build (and how many are active), the head of the queue, and, when `status` (one
-    status or a comma list) or `project` is given, one page of matching builds as small rows: at most `limit` (capped
-    at PIPELINE_ROWS_MAX) from `offset`, with `next` the offset of the page after. The whole answer stays under
-    PIPELINE_BYTES_MAX: rows are dropped from the end (`truncated`) and `next` points at the first one left out.
-    Raises data_store.DataStoreError when the store can't be reached."""
-    project = _text(str(project or "").strip(), 80)
-    want = _status_set(status)[:20]
-    try:
-        limit = max(0, min(int(limit), PIPELINE_ROWS_MAX))
-        offset = max(0, int(offset))
-    except (TypeError, ValueError):
-        limit, offset = PIPELINE_ROWS_DEFAULT, 0
-    act = _builds_page(PIPELINE_ACTIVE, project, PIPELINE_ACTIVE_MAX + 1)
-    que = _builds_page(PIPELINE_QUEUED, project, 200)
-    counts = {_text(k, 40): v for k, v in (act.get("counts") or {}).items()}
-    active = [_build_line(b) for b in act.get("items") or []]
-    queued = sorted(que.get("items") or [], key=lambda b: _queue_place(b, project))
-    out: dict[str, Any] = {
-        "$axf": PIPELINE_STATUS_SCHEMA, "ok": bool(act.get("ok", True)), "rev": act.get("rev", -1), "project": project or None,
-        "total": sum(counts.values()), "counts": counts,
-        "active": active[0] if active else None, "activeCount": int(act.get("total") or 0), "alsoActive": active[1:PIPELINE_ACTIVE_MAX],
-        "queue": {"total": int(que.get("total") or 0), "head": [_build_line(b) for b in queued[:PIPELINE_QUEUE_HEAD]]},
-    }
-    if want or project:
-        page = _builds_page(want, project, limit, offset)
-        rows = [_build_line(b) for b in page.get("items") or []]
-        total = int(page.get("total") or 0)
-        out |= {"status": want or None, "limit": limit, "offset": offset, "matched": total, "rows": rows,
-                "next": offset + len(rows) if rows and offset + len(rows) < total else None}
-    # the hard size cap: rows first, then the other active builds, then the queue head
-    size = lambda: len(json.dumps(out, ensure_ascii=False).encode("utf-8"))  # noqa: E731
-    for key, holder in (("rows", out), ("alsoActive", out), ("head", out["queue"])):
-        while holder.get(key) and size() > PIPELINE_BYTES_MAX:
-            holder[key].pop()
-            out["truncated"] = True
-            if key == "rows":
-                out["next"] = offset + len(holder[key])
-    return out
-
-
-def pipeline_status_route(token: Callable[[], str] | None = None) -> Any:
-    """The REST twin of the pipeline_status tool: GET /api/pipeline-status?status=&project=&limit=&offset= → the same
-    small summary. `token()` is the console token (empty = open); a request without it as Bearer is answered 401."""
-    from starlette.responses import JSONResponse
-    from starlette.routing import Route
-
-    async def endpoint(request: Any) -> Any:
-        tok = token() if token else ""
-        if tok and request.headers.get("authorization", "") != f"Bearer {tok}":
-            return JSONResponse({"error": "unauthorized"}, status_code=401, headers={"www-authenticate": "Bearer"})
-        q = request.query_params
-        try:
-            limit, offset = int(q.get("limit") or PIPELINE_ROWS_DEFAULT), int(q.get("offset") or 0)
-        except ValueError:
-            return JSONResponse({"error": "limit and offset are whole numbers"}, status_code=400)
-        try:
-            return JSONResponse(await anyio.to_thread.run_sync(lambda: pipeline_status_summary(q.get("status") or "", q.get("project") or "", limit, offset)))
-        except Exception as e:  # noqa: BLE001 — the store can't be read: say so, never fall back to a file
-            return JSONResponse({"error": f"the builds store can't be read ({_text(str(e), 200)})"}, status_code=503)
-
-    return Route(PIPELINE_STATUS_PATH, endpoint=endpoint, methods=["GET"], name="pipeline_status")
-
-
-# Who is calling /mcp right now (the console's endpoint sets it from the request's X-Axhub-Session / client headers), so
-# each tool call lands in that session's mirror feed in the Terminal's sessions nav.
 CALLER: contextvars.ContextVar[str] = contextvars.ContextVar("axf_mcp_caller", default="")
 
 
@@ -312,38 +98,13 @@ def build_server(call: Call, *, terminal: Callable[[int], list[dict[str, Any]]] 
 
     @mcp.tool(annotations=READ)
     async def overview() -> dict[str, Any]:
-        """Framework status at a glance: plan counts by status, build queue progress, next step, rework, models, and every
-        build in the builds store (all profiles: counts by status and profile, the running ones)."""
+        """Framework status at a glance: plan counts by status and model."""
         fs = await features()
-        qr = await run("build-queue")
-        q = qr["view"]
-        b = qr.get("builds") or {}
         by = lambda key, items: {k: sum(1 for x in items if x.get(key) == k) for k in sorted({str(x.get(key)) for x in items})}  # noqa: E731
-        nxt = next((s for s in q["steps"] if s["id"] == q["next"]), None)
         return {
             "plan": {"features": len(fs), "byStatus": by("status", fs), "byModel": by("model", fs), "epics": by("status", [f for f in fs if f["kind"] == "epic"])},
-            "buildQueue": {"steps": len(q["steps"]), "byState": q["counts"], "remainingByModel": q["byModel"], "violations": q["violations"], "rework": q["rework"], "needsReprocess": q["dirty"] or q["violations"] > 0},
-            "next": _step(nxt) if nxt else None,
             "models": MODELS,
-            "builds": {"profile": b.get("profile"), "total": b.get("total", 0), "byStatus": b.get("byStatus", {}), "activeInProfile": b.get("activeCount", 0),
-                       "byProfile": b.get("byProfile", {}), "running": b.get("running", [])},
         }
-
-    @mcp.tool(annotations=READ)
-    async def pipeline_status(status: str = "", project: str = "", limit: int = PIPELINE_ROWS_DEFAULT, offset: int = 0) -> dict[str, Any]:
-        """The build pipeline in one small answer, read from the builds store: builds per status, the active build (and how
-        many are active), the head of the queue. Give `status` (one status or a comma list, e.g. "failed" or
-        "split,pending") and / or `project` to also get matching builds as small rows, `limit` at a time (50 at most)
-        from `offset`; `next` is the offset of the page after. Never a build's full record: the answer is capped in rows
-        and in size (`truncated` when rows were dropped to fit)."""
-        try:
-            return await anyio.to_thread.run_sync(lambda: pipeline_status_summary(status, project, limit, offset))
-        except Exception as e:  # noqa: BLE001 — the store can't be read: say so, never fall back to a file
-            raise ToolError(f"The builds store can't be read ({_text(str(e), 200)})") from e
-
-    # the same summary over REST, on the MCP HTTP app (the console API mounts pipeline_status_route beside /mcp)
-    _rest = pipeline_status_route(lambda: os.environ.get("AXF_TOKEN", ""))
-    mcp.custom_route(PIPELINE_STATUS_PATH, methods=["GET"], name="pipeline_status")(_rest.endpoint)
 
     @mcp.tool(annotations=READ)
     async def plan_search(query: str = "", status: str = "", area: str = "", kind: Literal["", "epic", "feature", "task"] = "",
@@ -411,219 +172,6 @@ def build_server(call: Call, *, terminal: Callable[[int], list[dict[str, Any]]] 
         return {"feature": _compact(r["feature"])}
 
     # ------------------------------------------------------------------ build queue (build manager)
-
-    @mcp.tool(annotations=READ)
-    async def build_queue(include_done: bool = False) -> dict[str, Any]:
-        """The build queue in build order: each step's state, suggested model (and why), dependencies, linked features,
-        violations (runs before an unfinished dependency) and rework flags."""
-        qr = await run("build-queue")
-        v, b = qr["view"], qr.get("builds") or {}
-        steps = [s for s in v["steps"] if include_done or s["state"] not in ("done",)]
-        return {"next": v["next"], "counts": v["counts"], "remainingByModel": v["byModel"], "minutesLeftByModel": v.get("minutesLeftByModel", {}),
-                "costLeftByModelUsd": {m: _usd(m, n) for m, n in v.get("minutesLeftByModel", {}).items()},
-                "unsplit": v.get("unsplit", []), "needsReprocess": v["dirty"] or v["violations"] > 0,
-                "steps": [_step(s, features=False, steps=False) | {"features": len(s["features"]), "steps": len(s.get("steps") or [])} for s in steps],
-                # the active profile's orchestrator builds with work left (a profile without plan epics has no queue steps)
-                "builds": {"profile": b.get("profile"), "total": b.get("total", 0), "active": b.get("active", []), "running": b.get("running", [])}}
-
-    @mcp.tool(annotations=READ)
-    async def build_next() -> dict[str, Any]:
-        """The next step to build: the first queued step whose dependencies are all built, with the model to use,
-        its linked features, acceptance criteria and dependencies. Also lists steps flagged for rework."""
-        v = (await run("build-queue"))["view"]
-        s = next((x for x in v["steps"] if x["id"] == v["next"]), None)
-        fs = {f["id"]: f for f in await features()}
-        out: dict[str, Any] = {"next": None}
-        if s:
-            e = fs.get(s["id"], {})
-            out["next"] = _step(s) | {"summary": e.get("summary"), "acceptance": e.get("acceptance", []), "files": e.get("files", []), "modules": e.get("modules", []),
-                                      "recommendations": e.get("recommendations", []), "warnings": e.get("warnings", []), "useModel": MODELS.get(s["model"], s["model"])}
-        out["rework"] = [_step(x, features=False) for x in v["steps"] if x.get("rework")]
-        if v["dirty"] or v["violations"]:
-            out["warning"] = "The queue order changed or breaks a dependency — run build_reprocess before building."
-        return out
-
-    @mcp.tool(annotations=WRITE)
-    async def build_reorder(order: list[str]) -> dict[str, Any]:
-        """Set the order of the remaining steps (ids from build_queue). Built steps keep their place. Marks the queue for
-        reprocessing; steps placed before an unfinished dependency are reported as violations."""
-        v = (await run("build-reorder", order=order, by="mcp"))["view"]
-        return {"violations": [{"id": s["id"], "violations": s["violations"]} for s in v["steps"] if s["violations"]], "needsReprocess": True}
-
-    @mcp.tool(annotations=WRITE)
-    async def build_move(id: str, position: int) -> dict[str, Any]:
-        """Move one step to a 1-based position in the queue (like drag and drop in the console)."""
-        order = (await run("build-queue"))["view"]["order"]
-        if id not in order:
-            raise ToolError(f'No build step "{id}"')
-        order.remove(id)
-        order.insert(max(0, min(position - 1, len(order))), id)
-        return await build_reorder(order)
-
-    @mcp.tool(annotations=WRITE)
-    async def build_reprocess(apply: bool = False) -> dict[str, Any]:
-        """Re-sort the remaining steps so every step comes after its dependencies (your order wins where it can) and flag
-        built steps that need rework. apply=false previews the moves; apply=true saves them."""
-        r = await run("build-reprocess", apply=apply, by="mcp")
-        p = r["proposal"]
-        return {"applied": apply, "moves": p["moves"], "rework": p["rework"], "cycles": p["cycles"], "changed": p["changed"]}
-
-    @mcp.tool(annotations=WRITE)
-    async def build_step(id: str, action: Literal["start", "complete", "resolve-rework", "reopen", "status"],
-                         status: Literal["", "built", "partial", "in-progress", "placeholder", "planned", "blocked", "dropped"] = "", note: str = "") -> dict[str, Any]:
-        """Act on a build step. start → in-progress. complete → the epic and all its linked features are marked built in the
-        feature tracker, and built steps that depend on it are flagged for rework. resolve-rework → clears the flag after
-        refactoring (dependents get re-checked). reopen → back to planned (dependents flagged). status → set any status."""
-        v = (await run("build-step", id=id, action=action, status=status or None, note=note or None, by="mcp"))["view"]
-        s = next((x for x in v["steps"] if x["id"] == id), None)
-        return {"step": _step(s) if s else None, "next": v["next"], "rework": [x["id"] for x in v["steps"] if x.get("rework")]}
-
-    @mcp.tool(annotations=WRITE)
-    async def build_steps(id: str, estimate: str | None = None, steps: list[dict[str, Any]] | None = None, add_text: str = "", add_estimate: str = "",
-                          index: int | None = None, done: bool | None = None, text: str = "", step_estimate: str | None = None,
-                          remove_index: int | None = None) -> dict[str, Any]:
-        """Build-time estimate and small steps of one build-queue step (rule: a build over 30 minutes is split into steps of
-        30 minutes or less, each with its own estimate). estimate sets the step's build time ("45 min", "2 h", "1.5 d"; "" clears).
-        steps replaces the small-step list ([{text, estimate?, done?}]); add_text (+ add_estimate) appends one; index with
-        done=true/false ticks one off (text / step_estimate reword or re-estimate it); remove_index drops one. Indexes are 0-based."""
-        edit: dict[str, Any] = {"id": id, "by": "mcp"}
-        if estimate is not None:
-            edit["estimate"] = estimate
-        if steps is not None:
-            edit["steps"] = steps
-        if add_text:
-            edit["add"] = {"text": add_text, "estimate": add_estimate}
-        if index is not None:
-            edit["index"] = index
-            if done is not None:
-                edit["done"] = done
-            if text:
-                edit["text"] = text
-            if step_estimate is not None:
-                edit["stepEstimate"] = step_estimate
-        if remove_index is not None:
-            edit["removeIndex"] = remove_index
-        v = (await run("build-steps", **edit))["view"]
-        s = next((x for x in v["steps"] if x["id"] == id), None)
-        return {"step": _step(s) if s else None, "unsplit": v.get("unsplit", [])}
-
-    @mcp.tool(annotations=WRITE)
-    async def build_sync() -> dict[str, Any]:
-        """Sync the feature tracker and the build queue both ways (the console does this when it starts)."""
-        r = await run("build-sync", by="mcp")
-        return {"log": r.get("log", []), "counts": r["view"]["counts"], "next": r["view"]["next"]}
-
-    # ------------------------------------------------------------------ build-id@1: one build ID, made on the VPS
-
-    @mcp.tool(annotations=WRITE)
-    async def build_id_create(title: str, body: str = "", by: str = "") -> dict[str, Any]:
-        """Make a new plan in Plan Studio and its build ID (build-id@1). This is the ONLY way to get a build ID: it is
-        made on the VPS by the one maker, and the plan and its build share it. Never invent an id or derive one from a
-        title yourself: a build whose id was not made here is rejected at intake. `body` = what to build, in plain words."""
-        import build_id as _build_id  # server/build_id.py: runs framework/cli/build-id.mjs
-        try:
-            r = await anyio.to_thread.run_sync(lambda: _build_id.create({"title": title, "body": body, "via": "mcp", "by": by or "claude"}))
-        except (ValueError, RuntimeError) as e:
-            raise ToolError(str(e)) from e
-        return {"id": r["id"], "record": r.get("record"), **({"item": r["item"]} if r.get("item") else {})}
-
-    @mcp.tool(annotations=READ)
-    async def build_id_get(id: str) -> dict[str, Any]:
-        """A build ID's state: whether Plan Studio made it (provenance: who, when, which surface), its build's status,
-        whether it already landed, and what the intake gate says (ok, or rejected: missing-id, bad-format,
-        not-from-plan-studio, repeat)."""
-        import build_id as _build_id
-        try:
-            return await anyio.to_thread.run_sync(lambda: _build_id.state(id))
-        except RuntimeError as e:
-            raise ToolError(str(e)) from e
-
-    # ------------------------------------------------------------------ catalog, libraries, templates, projects
-
-    @mcp.tool(annotations=READ)
-    async def pending_list(sort: Literal["status", "added", "built"] = "status", status: str = "") -> dict[str, Any]:
-        """The pending build list: builds parked until their model (usually Fable) is available. Check it before
-        starting any build. Each item shows when it was added and, once complete, when it was built."""
-        r = await run("pending")
-        order = {"pending": 0, "unsafe": 1, "broken": 2, "failed": 3, "complete": 4}
-        items = [i for i in r.get("items", []) if not status or i.get("status") == status]
-        items.sort(key=lambda i: i.get("createdAt", ""), reverse=True)  # newest first breaks every tie (stable sorts)
-        if sort == "status":
-            items.sort(key=lambda i: order.get(i.get("status"), 9))
-        elif sort == "built":
-            items.sort(key=lambda i: i.get("builtAt", ""), reverse=True)  # ISO dates sort as text; unbuilt ("") land last
-        for i in items:  # time left and its estimated cost in dollars (steps added up when every step has an estimate)
-            steps = i.get("subPrompts") or []
-            mins = [_minutes(x.get("estimate")) for x in steps]
-            total = sum(mins) if steps and all(mins) else _minutes(i.get("estimate"))
-            left = sum(n for n, x in zip(mins, steps) if not x.get("done")) if steps and all(mins) else (0 if i.get("status") == "complete" else total)
-            i["minutesTotal"], i["minutesLeft"] = total, left
-            i["costUsd"], i["costLeftUsd"] = _usd(i.get("model"), total), _usd(i.get("model"), left)
-        return {"artifact": r.get("artifact"), "count": len(items), "items": items}
-
-    @mcp.tool(annotations=WRITE)
-    async def pending_change(action: Literal["add", "update", "status", "note", "sub", "step", "remove"], id: str = "", title: str = "",
-                             detail: str | None = None, model: Literal["", "Fable", "Opus", "Sonnet"] = "",
-                             status: Literal["", "pending", "unsafe", "complete", "failed", "broken"] = "", text: str = "", plan_id: str = "",
-                             estimate: str | None = None, sub_estimates: list[str] | None = None, index: int | None = None, done: bool | None = None,
-                             said: str = "") -> dict[str, Any]:
-        """Change the pending build list. add needs title (model defaults to Fable); status marks unsafe/complete/failed/broken (unsafe = parked, needs design or review before anyone builds it)
-        (complete stamps the built date); note and sub (sub prompt) need text; remove deletes the item. estimate = build time ("45 min", "2 h", "1.5 d") on the item
-        (add/update) or on a sub prompt (sub); sub_estimates (update) sets one per existing sub prompt in order ("" clears).
-        Sub prompts are the item's steps (rule: a build over 30 minutes is split into steps of 30 minutes or less, each with its own estimate):
-        step with index (0-based) ticks one off (done=true/false) and may reword it (text) or re-estimate it (estimate, "" clears).
-        said (add): Brett's exact words that asked for this build, verbatim and unedited (build-origin@1); a paraphrase goes in detail, never here."""
-        change: dict[str, Any] = {"action": action, "source": "mcp"}
-        if sub_estimates is not None:
-            change["subEstimates"] = [str(x) for x in sub_estimates]
-        for k, v in (("id", id), ("title", title), ("model", model), ("status", status), ("text", text), ("planId", plan_id)):
-            if v:
-                change[k] = v
-        if estimate is not None and (estimate or action == "step"):
-            change["estimate"] = estimate
-        if detail is not None:
-            change["detail"] = detail
-        if said.strip() and action == "add":
-            change["said"] = said
-        if index is not None:
-            change["index"] = index
-        if done is not None:
-            change["done"] = done
-        r = await run("pending-act", change=change)
-        return {"item": r.get("item"), "log": r.get("log", [])}
-
-    @mcp.tool(annotations=READ)
-    async def pending_steps(id: str) -> dict[str, Any]:
-        """One pending build with its steps (sub prompts) numbered for pending_change(action="step", index=…): each step's text,
-        estimate and whether it's done, plus the time left. Use it to pick the next small step of a parked build."""
-        r = await run("pending")
-        it = next((i for i in r.get("items", []) if i.get("id") == id), None)
-        if not it:
-            raise ToolError(f'No pending build "{id}". Use pending_list to find ids.')
-        steps = it.get("subPrompts") or []
-        total = sum(_minutes(s.get("estimate")) for s in steps)
-        left = sum(_minutes(s.get("estimate")) for s in steps if not s.get("done"))
-        return {"id": it["id"], "title": it["title"], "model": it.get("model"), "status": it.get("status"), "estimate": it.get("estimate"),
-                "stepsDone": sum(1 for s in steps if s.get("done")), "minutesTotal": total, "minutesLeft": left,
-                "costUsd": _usd(it.get("model"), total), "costLeftUsd": _usd(it.get("model"), left),
-                "next": next((i for i, s in enumerate(steps) if not s.get("done")), None),
-                "steps": [{"index": i, "text": s.get("text"), "estimate": s.get("estimate"), "done": bool(s.get("done")), "doneAt": s.get("doneAt")} for i, s in enumerate(steps)]}
-
-    # ------------------------------------------------------------------ Standards: project manifests
-
-    @mcp.tool(annotations=WRITE)
-    async def orchestrator_upgrade_approve(build: str, phase: int, request: str = "") -> dict[str, Any]:
-        """Brett approves a model UPGRADE (e.g. Opus → Fable) on one phase of a Build orchestrator build. axHub runs this
-        only after Brett approves it there (policy confirm, never veto); a session asks with
-        `orchestrator.mjs request-upgrade <build> <phase>`, sends this call once through axHub with its reason, and stops.
-        Never call it directly: a Claude session, headless build or agent calling it is refused and changes nothing.
-        Downgrades need no approval."""
-        if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,79}", build or "") or not (0 <= int(phase) < 200):
-            raise ToolError("build is an orchestrator build id and phase its 0-based index")
-        r = await anyio.to_thread.run_sync(lambda: upgrade_via_axhub(build, int(phase), request))
-        if not r.get("ok"):
-            raise ToolError(r.get("error") or "upgrade approval failed")
-        return {"build": build, "phase": phase, "log": r.get("log", [])}
 
     @mcp.tool(annotations=READ)
     async def project_list() -> dict[str, Any]:
@@ -766,48 +314,11 @@ def build_server(call: Call, *, terminal: Callable[[int], list[dict[str, Any]]] 
 
     # ------------------------------------------------------------------ resources + prompt
 
-    @mcp.resource("axf://build-queue", name="build-queue", title="Build queue", mime_type="application/json",
-                  description="The build queue (build order, states, models, rework).")
-    async def build_queue_resource() -> str:
-        return json.dumps((await run("build-queue"))["view"], indent=1)
-
     @mcp.resource("axf://plan", name="plan", title="Feature plan", mime_type="application/json", description="Every feature in the plan (compact).")
     async def plan_resource() -> str:
         return json.dumps([_compact(f) for f in await features()], indent=1)
 
-    @mcp.prompt(name="build-next-step", title="Build the next step", description="Brief for building the next step in the queue with the right model.")
-    async def build_next_prompt() -> str:
-        n = (await build_next())["next"]
-        if not n:
-            return "The build queue has no ready step. Call build_queue to see what is blocked."
-        return (f"Build step {n['position']}: {n['title']} ({n['id']}).\nSuggested model: {n['useModel']} — {n['modelReason']}.\n"
-                f"If you are not running on that model, say so and ask the user to pick one of the top three models before starting.\n\n"
-                f"Summary: {n.get('summary')}\nDependencies: {', '.join(n['deps']) or 'none'}\nFeatures in this step:\n"
-                + "\n".join(f"- {x}" for x in n["features"])
-                + "\nAcceptance:\n" + "\n".join(f"- [{'x' if a.get('done') else ' '}] {a.get('text')}" for a in n.get("acceptance", []))
-                + f"\n\nWhen done: build_step(id='{n['id']}', action='start') before you begin and build_step(id='{n['id']}', action='complete') when it passes.")
-
     return mcp
-
-
-# ---------------------------------------------------------------------- model upgrades (Nov 3 2026)
-
-ORCH_CLI = Path(__file__).resolve().parents[1] / "plugins" / "build-orchestrator" / "orchestrator.mjs"
-
-
-def upgrade_via_axhub(build: str, phase: int, request: str = "") -> dict[str, Any]:
-    """Record Brett's axHub approval of an upgrade in the orchestrator (framework/core/model-switch.mjs). The CLI still
-    refuses when this process runs inside a Claude session, headless build or agent (the local stdio server under Claude
-    Code), so only the console server, called by axHub after Brett's approval, records it."""
-    env = {k: v for k, v in os.environ.items() if k not in ("AXF_APPROVER", "AXF_APPROVER_VIA")}
-    env.update(AXF_APPROVER=f"brett (axHub approval{' ' + request[:60] if request else ''})", AXF_APPROVER_VIA="axhub", AXF_ACTOR="axhub-approval")
-    change = {"action": "approve", "id": build, "phase": phase}
-    p = subprocess.run(["node", str(ORCH_CLI), "act", json.dumps(change), "--json"], cwd=ORCH_CLI.parents[4], capture_output=True, text=True, timeout=60, env=env)
-    lines = p.stdout.strip().splitlines()
-    try:
-        return json.loads(lines[-1]) if lines else {"ok": False, "error": p.stderr.strip()[-600:] or "no output"}
-    except json.JSONDecodeError:
-        return {"ok": False, "error": (p.stderr or p.stdout).strip()[-600:]}
 
 
 # ---------------------------------------------------------------------- Claude settings (claude-settings@1)
@@ -1035,8 +546,7 @@ def _register_control_tools(mcp: MCPServer, control: Callable[[dict[str, Any]], 
     @mcp.tool(annotations=WRITE)
     async def control_add(target: ControlTarget, value: dict[str, Any], by: str = "", reason: str = "") -> dict[str, Any]:
         """Add a record: an AmberX note / to-do / task (value.kind, text, title, list, due, tags, priority, checklist,
-        parent), a list (name, parent), a plan (title, summary, category…; parked unless status is given) or an
-        orchestrator build (title, detail, category, steps [{text, model Fable|Opus, estimate}])."""
+        parent), a list (name, parent) or a plan (title, summary, category…; parked unless status is given)."""
         return await go({"op": "add", "target": target, "value": value, "by": by, "reason": reason})
 
     @mcp.tool(annotations=DESTRUCTIVE)
@@ -1203,10 +713,9 @@ def _register_console_tools(mcp: MCPServer, console: Callable[[dict[str, Any]], 
     async def console_open(screen: str, focus: str = "", to: Delivery = "recent") -> dict[str, Any]:
         """Open a screen in Brett's open Dev Console (the live one he used last, then the next live one if it doesn't
         answer; to="all" for every open one, or a client id). `screen` = the view id ("plan-studio-2"), its title ("Plan
-        Studio 2.0") or a few words ("plan studio", "orchestrator"); plugins' screens count. Or a console-control@1 address
-        ("view:settings/tab:settings.tabs=plugins", "row:<build>/step:s3", "setting:<key>"): opened and focused. A tab or item on the screen:
-        "build-orchestrator pending", or `focus` ("pending", a build id). A build: "build:<build id>" (or the bare id)
-        opens the Build orchestrator on its tab with that build scrolled into view, expanded and highlighted.
+        Studio 2.0") or a few words ("plan studio"); plugins' screens count. Or a console-control@1 address
+        ("view:settings/tab:settings.tabs=plugins", "setting:<key>"): opened and focused. A tab or item on the screen:
+        `focus` (a tab or an item id).
         Read `status`: delivered (a console acked it), pending (no console answered yet; queued and AmberX opens the
         console on Brett's phone) or failed. Not sure of the name? console_list(kind="screens", q="…") first."""
         if ADDRESS_RE.match(screen.strip()):
@@ -1296,8 +805,7 @@ def _register_console_tools(mcp: MCPServer, console: Callable[[dict[str, Any]], 
         it right away, focused and highlighted, with `say` as a note; when it's off this does nothing (shown: false).
         `target` = a screen, settings tab, dialog or navigation-only action by id, title or words ("plan studio",
         "plugins/<plugin>"), or kind:name (screen:, settings:, dialog:, action:, approval:<id> pops up a waiting
-        axHub approval). A build: "build:<build id>" (or the bare id) opens the Build orchestrator on that build's tab,
-        scrolled into view, expanded and highlighted. A tab: "build-orchestrator pending", or `focus` = the tab or item.
+        axHub approval). A tab or item on the screen: `focus` = the tab or item.
         `highlight` = a CSS selector or exact visible text to flash once it's open. Only navigates. `status` says
         whether it is on screen: delivered, pending (no console answered yet; it opens when one does) or failed.
         `target` may be a console-control@1 address ("grid:queue/row:<id>", "plugin:<id>"): focused and highlighted.
@@ -1324,8 +832,8 @@ def _register_console_tools(mcp: MCPServer, console: Callable[[dict[str, Any]], 
 
     @mcp.tool(annotations=READ)
     async def console_resolve(name: str) -> dict[str, Any]:
-        """Which screen a name opens: any plugin or screen by its display name or alias ("pipeline autofixer",
-        "autofixer", "orchestrator"), the same resolution console_show, console_open, REST /resolve, `axf console open`
+        """Which screen a name opens: any plugin or screen by its display name or alias ("plan studio",
+        "plans"), the same resolution console_show, console_open, REST /resolve, `axf console open`
         and voice "open <name>" use. Answers {address, label, matchedBy, alternatives}, or ambiguous with `candidates`
         (ask which) or not_found with `nearest`."""
         return await anyio.to_thread.run_sync(lambda: resolve_name(name))
@@ -1434,7 +942,7 @@ def _register_console_control_tools(mcp: MCPServer, run: Callable[[dict[str, Any
     @mcp.tool(annotations=READ)
     async def console_control_targets(under: str = "", kinds: str = "", source: Literal["auto", "console", "inventory"] = "auto") -> dict[str, Any]:
         """Every addressable part of the console: screens (view:), tabs, settings, buttons, functions, plugins, grids, rows,
-        build steps, panes. `under` = an address to list below ("view:build-orchestrator"); `kinds` = comma list
+        panes. `under` = an address to list below ("view:plan-studio-2"); `kinds` = comma list
         ("setting,plugin"). source auto = the open console's live list, else the static inventory (source says which)."""
         return await go({"verb": "targets", "under": under, "kinds": kinds, "source": source})
 
@@ -1489,7 +997,7 @@ def _register_console_control_tools(mcp: MCPServer, run: Callable[[dict[str, Any
     @mcp.tool(annotations=WRITE)
     async def console_control_toolbar(toolbar: str = "", button: str = "", value: Any = None, confirm: bool = False, open: bool = False, view: str = "", reason: str = "", to: str = "recent") -> dict[str, Any]:
         """Page toolbars (page-toolbar@1). No toolbar: list every toolbar the open console shows (view= one page), each with
-        its buttons. toolbar=<settings id> (gate.auto-lander): its state (look, buttons with enabled / visible / pressed /
+        its buttons. toolbar=<settings id> (theme-manager.main): its state (look, buttons with enabled / visible / pressed /
         badge / action / inMore). With button=<id>: press that button (value = its argument); a destructive button answers
         confirmation_required until confirm=true. open=true brings the toolbar onto the screen. Same as
         GET /api/console-control/toolbars[/<id>], POST …/toolbars/<id>/press and `axf console toolbar list|get|press`."""

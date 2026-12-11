@@ -28,17 +28,17 @@ export function registerHostActions(rt: AxfRuntime): void {
     void hostServicesApi<HostList>('?fresh=true').then((l) => rt.toast(statusLine(l, id), l.down ? 'danger' : 'info', TITLE), fail(rt));
   }, { label: 'Say how the host services are', params: true, effect: 'read' });
   rt.actions.register('host.restart', ([id = '']) => {
-    if (!id) { rt.toast('Say which service, for example host.restart:builds-live.', 'warning', TITLE); return; }
+    if (!id) { rt.toast('Say which service, for example host.restart:hub-sync.', 'warning', TITLE); return; }
     void hostServicesApi<{ unit: string; state: string }>(`${encodeURIComponent(id)}/unit/restart`, { method: 'POST', body: { confirm: true } })
       .then((r) => { rt.toast(`${r.unit} restarted (${r.state}).`, 'success', TITLE); void refreshHostServices(true); }, fail(rt));
   }, { label: 'Restart a host service', params: true, effect: 'destructive' });
   rt.actions.register('host.rollback', ([id = '']) => {
-    if (!id) { rt.toast('Say which service, for example host.rollback:builds-live.', 'warning', TITLE); return; }
+    if (!id) { rt.toast('Say which service, for example host.rollback:hub-sync.', 'warning', TITLE); return; }
     void hostServicesApi<{ ok: boolean; to: string }>(`${encodeURIComponent(id)}/rollback`, { method: 'POST', body: { confirm: true, to: 'container', why: 'voice' } })
       .then((r) => { rt.toast(`${id} is back in the ${r.to}${r.ok ? '' : ' (a step failed: see Host services)'}.`, r.ok ? 'success' : 'warning', TITLE); void refreshHostServices(true); }, fail(rt));
   }, { label: 'Roll a host service back to the console', params: true, effect: 'destructive' });
   rt.actions.register('host.mode', ([id = '', to = '']) => {
-    if (!id || !['container', 'shadow', 'host'].includes(to)) { rt.toast('Say a service and a mode, for example host.mode:builds-live:shadow.', 'warning', TITLE); return; }
+    if (!id || !['container', 'shadow', 'host'].includes(to)) { rt.toast('Say a service and a mode, for example host.mode:hub-sync:shadow.', 'warning', TITLE); return; }
     void hostServicesApi<{ mode: string }>(`${encodeURIComponent(id)}/mode`, { method: 'PUT', body: { to, confirm: true } })
       .then((r) => { rt.toast(`${id} is now ${r.mode}.`, 'success', TITLE); void refreshHostServices(true); }, fail(rt));
   }, { label: 'Move a host service (container, shadow, host)', params: true, effect: 'write' });

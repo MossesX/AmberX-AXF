@@ -11,7 +11,7 @@ what a build will probably look like, made before the build runs, so Brett appro
                                 for the real approval, the look decision and the predicted pictures stay for compare
   POST approve-look {build | ids, decision: approve|changes|reject|reopen, comment?}
                                 Brett's decision on the look (the same as decide on a predicted item); an Ask changes
-                                comment goes to the build as an addendum (framework/cli/ui-predict.mjs addendum)
+                                comment stays on the item
 
 File roles are in the names: before-<screen>-<viewport>.png (the screen now, from main), predicted-…, real-….
 The server mirrors ui-predict.mjs decideLook / lookVerdict; the JS core is the reference.
@@ -19,9 +19,6 @@ The server mirrors ui-predict.mjs decideLook / lookVerdict; the JS core is the r
 from __future__ import annotations
 
 import re
-import shutil
-import subprocess
-import threading
 from pathlib import Path
 from typing import Any, Callable
 
@@ -118,27 +115,8 @@ def router_for(h: Any) -> APIRouter:
         item["shots"] = [*[s for s in keep if s["src"] not in {n["src"] for n in new}], *new]
 
     def send_addenda(build: str, texts: list[str]) -> None:
-        """Ask changes → the build gets the comment (ui-predict.mjs addendum writes an orchestrator note). Best effort."""
-        node = shutil.which("node")
-        cli = h.HERE.parent.parent.parent.parent / "framework" / "cli" / "ui-predict.mjs"
-        if not node or not cli.is_file() or not texts:
-            return
-        def run() -> None:
-            ok = True
-            for t in texts:
-                try:
-                    ok = subprocess.run([node, str(cli), "addendum", build, "--text", t], capture_output=True, timeout=60).returncode == 0 and ok
-                except (OSError, subprocess.SubprocessError):
-                    ok = False
-            if ok:
-                with h._lock:
-                    doc = h._items_doc()
-                    it = find(doc, build)
-                    p = prediction_of(it) if it else None
-                    if p:
-                        p["addenda"] = [{**a, "sent": True} if a.get("text") in texts else a for a in p.get("addenda") or []]
-                        h._save_items(doc)
-        threading.Thread(target=run, daemon=True).start()
+        """Ask changes: the comment stays on the item (there is no build pipeline to hand it to since Dec 11 2026)."""
+        return
 
     def decide_items(ids: list[str], build: str, decision: str, comment: str, by: str) -> dict:
         if decision not in LOOK_DECISIONS:

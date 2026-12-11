@@ -1,2 +1,0 @@
-- Voice code: framework/libs/listeners (listener@1 rules) and the wake-listener, agent-voice and amberx-listeners console plugins. The AmberX app (apps/amberx-droid) was retired Nov 19 2026; its code is on the archive/amberx-droid branch.
-- Android framework code is on hold.

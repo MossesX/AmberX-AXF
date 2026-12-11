@@ -274,12 +274,6 @@ def server_side(cmd: dict[str, Any], by: str) -> dict[str, Any] | None:
                 return cc.ok("state", p["address"], state=cc.plugin_state(p))
     if verb == "press":
         cc.check_press(cc.press_spec(address), address, cmd.get("confirm"))
-        # a build row's archive / unarchive / hold / delete: the orchestrator's own command, any profile tag
-        why = cmd.get("reason")
-        why = (why.get("title") or why.get("description") or "") if isinstance(why, dict) else why
-        done = cc.press_build_row(address, by=by, why=str(why or ""))
-        if done is not None:
-            return done
     return None
 
 
@@ -713,7 +707,7 @@ def router_for(auth: Any) -> APIRouter:
 
     @r.get("/toolbars/{ref}")
     async def toolbar_get(request: Request, ref: str) -> JSONResponse:
-        """One toolbar's state by settings id (gate.auto-lander): look, buttons with enabled / visible / pressed / badge / action / inMore."""
+        """One toolbar's state by settings id (theme-manager.main): look, buttons with enabled / visible / pressed / badge / action / inMore."""
         try:
             address = cc.toolbar_address(ref)
         except cc.ControlError as e:

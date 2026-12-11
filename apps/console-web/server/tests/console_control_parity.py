@@ -59,7 +59,7 @@ class FakeConsole:
             if first.startswith("view:"):
                 self.screen = first[5:].split("=")[0]
             elif first.startswith("row:"):
-                self.screen = "build-orchestrator"
+                self.screen = "build-workbench"
             self.focused = address
             out["opened" if verb == "open" else "focused"] = address
         elif verb == "scroll":

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * data-call — one data-store@1 call from a synchronous caller (builds-store.mjs and other sync code paths that must
- * reach axf-data in cutover mode). framework/core/data-files.mjs `callSync()` runs this with the request on stdin and
+ * data-call — one data-store@1 call from a synchronous caller (sync code paths that must reach axf-data in
+ * cutover mode). framework/core/data-files.mjs `callSync()` runs this with the request on stdin and
  * reads one JSON answer from stdout:
  *
  *   { op: 'get' | 'put' | 'patch' | 'append' | 'read' | 'list' | 'rows' | 'delete' | 'health', key | ns, data?, body?, ifMatch?, create?, entries?, idem?, since?, prefix?,

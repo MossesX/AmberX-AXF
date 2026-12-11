@@ -299,8 +299,17 @@
  },
  "sources": [
   {
-   "plugin": "agent-swarm",
-   "name": "Agent swarm",
+   "plugin": "ai-assistant",
+   "name": "AI assistant",
+   "command": "usage",
+   "title": "Usage",
+   "description": "",
+   "params": [],
+   "generic": false
+  },
+  {
+   "plugin": "sample-jobs",
+   "name": "Sample jobs",
    "command": "state",
    "title": "State",
    "description": "",
@@ -308,8 +317,8 @@
    "generic": false
   },
   {
-   "plugin": "builds-page",
-   "name": "Builds",
+   "plugin": "sample-page",
+   "name": "Sample page",
    "command": "progress",
    "title": "Progress",
    "description": "",
@@ -317,8 +326,8 @@
    "generic": false
   },
   {
-   "plugin": "builds-page",
-   "name": "Builds",
+   "plugin": "sample-page",
+   "name": "Sample page",
    "command": "info",
    "title": "Plugin info",
    "description": "",
@@ -337,44 +346,14 @@
  ],
  "suggestions": [
   {
-   "id": "suggested-builds-running",
-   "source": {
-    "kind": "command",
-    "plugin": "builds-page",
-    "command": "progress"
-   },
-   "view": "number",
-   "refresh": "live"
-  },
-  {
-   "id": "suggested-build-progress",
-   "source": {
-    "kind": "command",
-    "plugin": "builds-page",
-    "command": "progress"
-   },
-   "view": "meter",
-   "refresh": "live"
-  },
-  {
    "id": "suggested-cost-today",
    "source": {
     "kind": "command",
-    "plugin": "agent-swarm",
-    "command": "state"
+    "plugin": "ai-assistant",
+    "command": "usage"
    },
    "view": "number",
    "refresh": "every"
-  },
-  {
-   "id": "suggested-agents-working",
-   "source": {
-    "kind": "command",
-    "plugin": "agent-swarm",
-    "command": "state"
-   },
-   "view": "number",
-   "refresh": "live"
   },
   {
    "id": "suggested-ui-review-waiting",

@@ -2,8 +2,7 @@
 /**
  * session-checkin@1 (.claude/hooks/session-checkin.mjs): writes are blocked until the session has checked in.
  * Covers the registration in .claude/settings.json, read / write classification (tools and Bash), every way a session
- * counts as checked in (env, marker file, launcher booking), the two passes (the Pipeline Autofixer; an unreachable
- * console with a valid go pass), the block message, the hook as a real process (stdin JSON, exit 0 / 2) and the
+ * counts as checked in (env, marker file, launcher booking), the pass (an unreachable console with a valid go pass), the block message, the hook as a real process (stdin JSON, exit 0 / 2) and the
  * check-in commands against a local stand-in console.
  *   node framework/spec/check-session-checkin.mjs
  */
@@ -38,7 +37,6 @@ const env = (extra = {}) => ({ PATH: process.env.PATH, HOME: dir, AXF_STATE_DIR:
   for (const t of ['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'Bash']) ok(m.test(t), `the matcher covers ${t}`);
   for (const t of ['Read', 'Grep', 'Glob']) ok(!m.test(t), `the matcher leaves ${t} alone`);
   ok(entry.hooks.every((h) => h.type === 'command' && h.timeout > 0), 'a command hook with a timeout');
-  ok((settings.hooks.SessionStart || []).length > 0, 'the SessionStart hooks are still there');
 }
 
 // ---- reads and writes
@@ -106,14 +104,13 @@ const noNet = { consoleReachable: async () => true, readGoPass: () => null };
   ok(!(await H.decide({ ...edit, session_id: '../../sess-2' }, env(), noNet)).allow, 'a session id that is not an id finds no marker');
 
   // a headless run the launcher booked
-  ok((await H.decide(edit, env({ AXF_AGENT_BOOKED: 'job-1', AXF_SURFACE: 'pipeline' }), noNet)).allow, 'a launcher-booked headless run counts as checked in');
+  ok((await H.decide(edit, env({ AXF_AGENT_BOOKED: 'job-1', AXF_SURFACE: 'headless' }), noNet)).allow, 'a launcher-booked headless run counts as checked in');
   ok(!(await H.decide(edit, env({ AXF_SURFACE: 'pipeline' }), noNet)).allow, 'a pipeline surface alone does not');
 }
 
 // ---- the two passes
 {
   const edit = { tool_name: 'Write', tool_input: {}, session_id: 'sess-9' };
-  ok((await H.decide(edit, env({ AXF_SURFACE: 'autofixer' }), noNet)).allow, 'the Pipeline Autofixer passes');
   ok(!(await H.decide(edit, env({ AXF_SURFACE: 'lander' }), noNet)).allow, 'another surface does not');
 
   const now = '2026-12-08T12:00:00.000Z';
@@ -150,7 +147,6 @@ const run = (payload, extra = {}, args = []) => spawnSync(process.execPath, [HOO
   eq(run({ tool_name: 'Bash', tool_input: { command: 'ls' }, session_id: 'proc-1' }).status, 0, 'read-only Bash = exit 0');
   eq(run({ tool_name: 'Bash', tool_input: { command: 'rm -rf x' }, session_id: 'proc-1' }).status, 2, 'mutating Bash = exit 2');
   eq(run({ tool_name: 'Edit', session_id: 'proc-1' }, { AXF_SESSION_CHECKIN: '1' }).status, 0, 'checked in by env = exit 0');
-  eq(run({ tool_name: 'Edit', session_id: 'proc-1' }, { AXF_SURFACE: 'autofixer' }).status, 0, 'the Autofixer = exit 0');
   const passFile = join(dir, 'pass-live.json');
   writeFileSync(passFile, JSON.stringify({ state: 'go', expiresAt: new Date(Date.now() + 3600e3).toISOString() }));
   eq(run({ tool_name: 'Edit', session_id: 'proc-1' }, { AXF_SESSION_CHECKIN_PROBE: 'down', AXF_SESSION_CHECKIN_GO_PASS: passFile }).status, 0, 'console down + go pass = exit 0');

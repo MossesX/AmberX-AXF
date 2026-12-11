@@ -637,38 +637,6 @@ def get_audit() -> dict:
     return {"ok": True, **shot_audit()}
 
 
-@router.post("/recapture")
-async def post_recapture(request: Request) -> dict:
-    """{id | src} — hand a re-capture of that item's screen to the agent who owns the ui-screenshots job (agent-job.mjs)."""
-    body = await _json(request)
-    src = _s(body.get("src"), 300)
-    m = _ITEM_SHOT.match(src) if src else None
-    iid = m.group(1) if m else _s(body.get("id"), 80)
-    it = next((x for x in _submitted(_items_doc()) if x.get("id") == iid), None)
-    if not it:
-        raise HTTPException(404, "no such item")
-    g = it.get("group")
-    group = g.get("name", "") if isinstance(g, dict) else ""
-    inputs = {"app": it.get("app") or "console-web", "screen": it.get("screen") or "home",
-              "name": f"Re-capture for UI Review item {iid}: {it.get('name') or it.get('title') or ''}"[:300], "groupName": group}
-    cli = cx.ROOT / "framework" / "cli" / "agent-job.mjs"
-    args = ["node", str(cli), "ui-screenshots", *[x for k, v in inputs.items() for x in ("--input", f"{k}={v}")], "--json"]
-    try:
-        proc = subprocess.run(args, cwd=cx.ROOT, capture_output=True, text=True, timeout=90)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        raise HTTPException(503, f"couldn't start the re-capture: {e}") from e
-    out = proc.stdout.strip().splitlines()
-    try:
-        res = json.loads(out[-1]) if out else {}
-    except json.JSONDecodeError:
-        res = {}
-    if proc.returncode == 3:
-        return {"ok": False, "unassigned": True, "message": "Nobody owns the UI Review screenshots job yet: hire one in Breakroom → Jobs."}
-    if proc.returncode != 0:
-        return {"ok": False, "message": (res.get("error") if isinstance(res, dict) else "") or (proc.stderr or proc.stdout).strip()[-400:] or "re-capture failed"}
-    return {"ok": True, "item": iid, "job": res, "message": "Re-capture handed to the screenshots agent; the new pictures land in its group."}
-
-
 @router.get("/shot")
 async def shot(path: str = ""):
     """async on purpose: served on the event loop, never queued behind slow sync routes in the threadpool."""

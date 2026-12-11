@@ -47,7 +47,6 @@
     "density": true,
     "sizing": true,
     "agent-card": false,
-    "job-type": false,
     "card": false,
     "help": false,
     "demonstration": false,

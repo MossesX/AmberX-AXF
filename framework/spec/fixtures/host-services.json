@@ -66,25 +66,25 @@
     }
    ]
   },
-  "lander": {
+  "ticker": {
    "$axf": "host-service@1",
-   "id": "auto-lander",
-   "title": "Auto-lander",
+   "id": "sample-tick",
+   "title": "Sample tick",
    "kind": "tick",
-   "unit": "axf-auto-lander.service",
-   "plugin": "gate",
-   "runner": "deploy/auto-lander/auto-lander.mjs",
+   "unit": "axf-sample-tick.service",
+   "plugin": "maintenance",
+   "runner": "deploy/sample/tick.mjs",
    "health": {
     "staleSec": 180
    },
    "replaces": [
     {
      "kind": "cron",
-     "name": "axf-auto-land"
+     "name": "axf-sample-a"
     },
     {
      "kind": "cron",
-     "name": "axf-pipeline"
+     "name": "axf-sample-b"
     }
    ]
   },
@@ -237,16 +237,16 @@
     "dataDir": "_data/host-services/maintenance",
     "log": "/var/log/axf-maintenance.log"
    },
-   "lander": {
+   "ticker": {
     "$axf": "host-service@1",
-    "id": "auto-lander",
-    "title": "Auto-lander",
+    "id": "sample-tick",
+    "title": "Sample tick",
     "description": "",
     "kind": "tick",
-    "unit": "axf-auto-lander.service",
-    "timer": "axf-auto-lander.timer",
-    "plugin": "gate",
-    "runner": "deploy/auto-lander/auto-lander.mjs",
+    "unit": "axf-sample-tick.service",
+    "timer": "axf-sample-tick.timer",
+    "plugin": "maintenance",
+    "runner": "deploy/sample/tick.mjs",
     "user": "axf-host",
     "sudo": [],
     "health": {
@@ -259,18 +259,18 @@
     "replaces": [
      {
       "kind": "cron",
-      "name": "axf-auto-land",
+      "name": "axf-sample-a",
       "where": ""
      },
      {
       "kind": "cron",
-      "name": "axf-pipeline",
+      "name": "axf-sample-b",
       "where": ""
      }
     ],
     "after": [],
-    "dataDir": "_data/host-services/auto-lander",
-    "log": "/var/log/axf-auto-lander.log"
+    "dataDir": "_data/host-services/sample-tick",
+    "log": "/var/log/axf-sample-tick.log"
    }
   },
   "manifestErrors": {
@@ -330,7 +330,7 @@
   "set": [
    "host-api",
    "maintenance",
-   "auto-lander"
+   "sample-tick"
   ],
   "setErrors": [
    "[2] id maintenance already used by maintenance",
@@ -348,7 +348,7 @@
     "axf-host ALL=(root) NOPASSWD: /usr/bin/docker builder prune -af",
     "axf-host ALL=(root) NOPASSWD: /usr/bin/systemctl restart docker"
    ],
-   "lander": []
+   "ticker": []
   },
   "controlTargets": {
    "maintenance": [
@@ -431,47 +431,47 @@
      "type": "string"
     }
    ],
-   "lander": [
+   "ticker": [
     {
-     "address": "host:auto-lander",
+     "address": "host:sample-tick",
      "kind": "row",
-     "label": "Auto-lander",
+     "label": "Sample tick",
      "verbs": [
       "open",
       "read"
      ]
     },
     {
-     "address": "host:auto-lander/unit:start",
+     "address": "host:sample-tick/unit:start",
      "kind": "button",
-     "label": "Start Auto-lander",
+     "label": "Start Sample tick",
      "verbs": [
       "press"
      ],
      "confirm": false
     },
     {
-     "address": "host:auto-lander/unit:stop",
+     "address": "host:sample-tick/unit:stop",
      "kind": "button",
-     "label": "Stop Auto-lander",
+     "label": "Stop Sample tick",
      "verbs": [
       "press"
      ],
      "confirm": true
     },
     {
-     "address": "host:auto-lander/unit:restart",
+     "address": "host:sample-tick/unit:restart",
      "kind": "button",
-     "label": "Restart Auto-lander",
+     "label": "Restart Sample tick",
      "verbs": [
       "press"
      ],
      "confirm": true
     },
     {
-     "address": "host:auto-lander/unit:run",
+     "address": "host:sample-tick/unit:run",
      "kind": "button",
-     "label": "Run Auto-lander",
+     "label": "Run Sample tick",
      "verbs": [
       "press"
      ],
@@ -1001,10 +1001,10 @@
     "name": "tickUp",
     "state": {
      "$axf": "host-service-state@1",
-     "id": "auto-lander",
-     "unit": "axf-auto-lander.service",
+     "id": "sample-tick",
+     "unit": "axf-sample-tick.service",
      "kind": "tick",
-     "plugin": "gate",
+     "plugin": "maintenance",
      "status": "up",
      "since": "2026-11-17T12:02:40.000Z",
      "at": "2026-11-17T12:02:40.000Z",
@@ -1031,10 +1031,10 @@
     "name": "tickStale",
     "state": {
      "$axf": "host-service-state@1",
-     "id": "auto-lander",
-     "unit": "axf-auto-lander.service",
+     "id": "sample-tick",
+     "unit": "axf-sample-tick.service",
      "kind": "tick",
-     "plugin": "gate",
+     "plugin": "maintenance",
      "status": "degraded",
      "since": "2026-11-17T12:04:41.000Z",
      "at": "2026-11-17T12:04:41.000Z",
@@ -1061,10 +1061,10 @@
     "name": "tickErrored",
     "state": {
      "$axf": "host-service-state@1",
-     "id": "auto-lander",
-     "unit": "axf-auto-lander.service",
+     "id": "sample-tick",
+     "unit": "axf-sample-tick.service",
      "kind": "tick",
-     "plugin": "gate",
+     "plugin": "maintenance",
      "status": "degraded",
      "since": "2026-11-17T12:04:41.000Z",
      "at": "2026-11-17T12:05:00.000Z",
@@ -1091,10 +1091,10 @@
     "name": "tickNoRunYet",
     "state": {
      "$axf": "host-service-state@1",
-     "id": "auto-lander",
-     "unit": "axf-auto-lander.service",
+     "id": "sample-tick",
+     "unit": "axf-sample-tick.service",
      "kind": "tick",
-     "plugin": "gate",
+     "plugin": "maintenance",
      "status": "degraded",
      "since": "2026-11-17T12:05:00.000Z",
      "at": "2026-11-17T12:05:00.000Z",
@@ -1116,10 +1116,10 @@
     "name": "tickRunning",
     "state": {
      "$axf": "host-service-state@1",
-     "id": "auto-lander",
-     "unit": "axf-auto-lander.service",
+     "id": "sample-tick",
+     "unit": "axf-sample-tick.service",
      "kind": "tick",
-     "plugin": "gate",
+     "plugin": "maintenance",
      "status": "degraded",
      "since": "2026-11-17T12:01:50.000Z",
      "at": "2026-11-17T12:01:50.000Z",
@@ -1146,10 +1146,10 @@
     "name": "tickUnitFailed",
     "state": {
      "$axf": "host-service-state@1",
-     "id": "auto-lander",
-     "unit": "axf-auto-lander.service",
+     "id": "sample-tick",
+     "unit": "axf-sample-tick.service",
      "kind": "tick",
-     "plugin": "gate",
+     "plugin": "maintenance",
      "status": "down",
      "since": "2026-11-17T12:05:00.000Z",
      "at": "2026-11-17T12:05:00.000Z",
@@ -1176,10 +1176,10 @@
     "name": "tickTimerOff",
     "state": {
      "$axf": "host-service-state@1",
-     "id": "auto-lander",
-     "unit": "axf-auto-lander.service",
+     "id": "sample-tick",
+     "unit": "axf-sample-tick.service",
      "kind": "tick",
-     "plugin": "gate",
+     "plugin": "maintenance",
      "status": "down",
      "since": "2026-11-17T12:05:00.000Z",
      "at": "2026-11-17T12:05:00.000Z",
@@ -1206,10 +1206,10 @@
     "name": "tickContainerMode",
     "state": {
      "$axf": "host-service-state@1",
-     "id": "auto-lander",
-     "unit": "axf-auto-lander.service",
+     "id": "sample-tick",
+     "unit": "axf-sample-tick.service",
      "kind": "tick",
-     "plugin": "gate",
+     "plugin": "maintenance",
      "status": "down",
      "since": "2026-11-17T12:05:00.000Z",
      "at": "2026-11-17T12:05:00.000Z",
@@ -1278,10 +1278,10 @@
    },
    {
     "$axf": "host-service-state@1",
-    "id": "auto-lander",
-    "unit": "axf-auto-lander.service",
+    "id": "sample-tick",
+    "unit": "axf-sample-tick.service",
     "kind": "tick",
-    "plugin": "gate",
+    "plugin": "maintenance",
     "status": "unknown",
     "since": "2026-11-17T12:03:20.000Z",
     "at": "2026-11-17T12:03:20.000Z",
@@ -1443,96 +1443,96 @@
    },
    "tickUp": null,
    "tickStale": {
-    "id": "host-service:auto-lander",
+    "id": "host-service:sample-tick",
     "severity": "warn",
     "push": false,
-    "title": "axf-auto-lander.service is degraded",
-    "message": "last run 3 min ago, stale after 3 min, since 2026-11-17T12:04:41.000Z. The gate plugin part that runs on the host is limping.",
+    "title": "axf-sample-tick.service is degraded",
+    "message": "last run 3 min ago, stale after 3 min, since 2026-11-17T12:04:41.000Z. The maintenance plugin part that runs on the host is limping.",
     "fix": {
      "kind": "unit",
-     "service": "auto-lander",
+     "service": "sample-tick",
      "verb": "restart",
-     "label": "Restart axf-auto-lander.service"
+     "label": "Restart axf-sample-tick.service"
     }
    },
    "tickErrored": {
-    "id": "host-service:auto-lander",
+    "id": "host-service:sample-tick",
     "severity": "warn",
     "push": false,
-    "title": "axf-auto-lander.service is degraded",
-    "message": "last run error: git fetch failed, since 2026-11-17T12:04:41.000Z. The gate plugin part that runs on the host is limping.",
+    "title": "axf-sample-tick.service is degraded",
+    "message": "last run error: git fetch failed, since 2026-11-17T12:04:41.000Z. The maintenance plugin part that runs on the host is limping.",
     "fix": {
      "kind": "unit",
-     "service": "auto-lander",
+     "service": "sample-tick",
      "verb": "restart",
-     "label": "Restart axf-auto-lander.service"
+     "label": "Restart axf-sample-tick.service"
     }
    },
    "tickNoRunYet": {
-    "id": "host-service:auto-lander",
+    "id": "host-service:sample-tick",
     "severity": "warn",
     "push": false,
-    "title": "axf-auto-lander.service is degraded",
-    "message": "no run recorded yet, since 2026-11-17T12:05:00.000Z. The gate plugin part that runs on the host is limping.",
+    "title": "axf-sample-tick.service is degraded",
+    "message": "no run recorded yet, since 2026-11-17T12:05:00.000Z. The maintenance plugin part that runs on the host is limping.",
     "fix": {
      "kind": "unit",
-     "service": "auto-lander",
+     "service": "sample-tick",
      "verb": "restart",
-     "label": "Restart axf-auto-lander.service"
+     "label": "Restart axf-sample-tick.service"
     }
    },
    "tickRunning": {
-    "id": "host-service:auto-lander",
+    "id": "host-service:sample-tick",
     "severity": "warn",
     "push": false,
-    "title": "axf-auto-lander.service is degraded",
-    "message": "a run is taking longer than its timeout, since 2026-11-17T12:01:50.000Z. The gate plugin part that runs on the host is limping.",
+    "title": "axf-sample-tick.service is degraded",
+    "message": "a run is taking longer than its timeout, since 2026-11-17T12:01:50.000Z. The maintenance plugin part that runs on the host is limping.",
     "fix": {
      "kind": "unit",
-     "service": "auto-lander",
+     "service": "sample-tick",
      "verb": "restart",
-     "label": "Restart axf-auto-lander.service"
+     "label": "Restart axf-sample-tick.service"
     }
    },
    "tickUnitFailed": {
-    "id": "host-service:auto-lander",
+    "id": "host-service:sample-tick",
     "severity": "error",
     "push": true,
-    "title": "axf-auto-lander.service is down",
-    "message": "last run failed (unit failed), since 2026-11-17T12:05:00.000Z. The gate plugin part that runs on the host is not running.",
+    "title": "axf-sample-tick.service is down",
+    "message": "last run failed (unit failed), since 2026-11-17T12:05:00.000Z. The maintenance plugin part that runs on the host is not running.",
     "fix": {
      "kind": "unit",
-     "service": "auto-lander",
+     "service": "sample-tick",
      "verb": "restart",
-     "label": "Restart axf-auto-lander.service"
+     "label": "Restart axf-sample-tick.service"
     }
    },
    "tickTimerOff": {
-    "id": "host-service:auto-lander",
+    "id": "host-service:sample-tick",
     "severity": "error",
     "push": true,
-    "title": "axf-auto-lander.service is down",
-    "message": "timer inactive, since 2026-11-17T12:05:00.000Z. The gate plugin part that runs on the host is not running.",
+    "title": "axf-sample-tick.service is down",
+    "message": "timer inactive, since 2026-11-17T12:05:00.000Z. The maintenance plugin part that runs on the host is not running.",
     "fix": {
      "kind": "unit",
-     "service": "auto-lander",
+     "service": "sample-tick",
      "verb": "start",
-     "label": "Start axf-auto-lander.service"
+     "label": "Start axf-sample-tick.service"
     }
    },
    "tickContainerMode": {
-    "id": "host-service:auto-lander",
+    "id": "host-service:sample-tick",
     "severity": "error",
     "push": true,
-    "title": "axf-auto-lander.service is down",
-    "message": "mode container: the host copy is off, the console still runs this part, since 2026-11-17T12:05:00.000Z. The gate plugin part that runs on the host is not running.",
+    "title": "axf-sample-tick.service is down",
+    "message": "mode container: the host copy is off, the console still runs this part, since 2026-11-17T12:05:00.000Z. The maintenance plugin part that runs on the host is not running.",
     "fix": null
    }
   },
   "summary": [
    "maintenance: up since 2026-11-17T12:00:10.000Z, host",
    "maintenance: down since 2026-11-17T12:02:30.000Z, host (unit failed)",
-   "auto-lander: degraded since 2026-11-17T12:04:41.000Z, host (last run 3 min ago, stale after 3 min)",
+   "sample-tick: degraded since 2026-11-17T12:04:41.000Z, host (last run 3 min ago, stale after 3 min)",
    "host-api: unknown since 2026-11-17T12:03:20.000Z, container (the host API cannot be reached)"
   ],
   "calls": {
@@ -1740,7 +1740,7 @@
     "$axf": "host-error@1",
     "code": "busy",
     "message": "a tick holds the lock",
-    "service": "auto-lander",
+    "service": "sample-tick",
     "retryAfterMs": 15000,
     "console": "retry",
     "answer": {
@@ -1750,7 +1750,7 @@
        "$axf": "host-error@1",
        "code": "busy",
        "message": "a tick holds the lock",
-       "service": "auto-lander",
+       "service": "sample-tick",
        "retryAfterMs": 15000
       }
      },
@@ -2028,8 +2028,8 @@
        "AXF_HOST_MODE": "off"
       }
      },
-     "lander": {
-      "id": "auto-lander",
+     "ticker": {
+      "id": "sample-tick",
       "mode": "container",
       "containerRuns": true,
       "hostRuns": false,
@@ -2038,16 +2038,16 @@
       "cronPresent": true,
       "readsFrom": "container",
       "actionsOn": "container",
-      "unit": "axf-auto-lander.service",
-      "timer": "axf-auto-lander.timer",
+      "unit": "axf-sample-tick.service",
+      "timer": "axf-sample-tick.timer",
       "units": [],
       "cron": [
-       "axf-auto-land",
-       "axf-pipeline"
+       "axf-sample-a",
+       "axf-sample-b"
       ],
       "cronFiles": [
-       "/etc/cron.d/axf-auto-land",
-       "/etc/cron.d/axf-pipeline"
+       "/etc/cron.d/axf-sample-a",
+       "/etc/cron.d/axf-sample-b"
       ],
       "containerLoops": [],
       "env": {
@@ -2085,8 +2085,8 @@
        "AXF_HOST_MODE": "shadow"
       }
      },
-     "lander": {
-      "id": "auto-lander",
+     "ticker": {
+      "id": "sample-tick",
       "mode": "shadow",
       "containerRuns": true,
       "hostRuns": true,
@@ -2095,18 +2095,18 @@
       "cronPresent": true,
       "readsFrom": "container",
       "actionsOn": "container",
-      "unit": "axf-auto-lander.service",
-      "timer": "axf-auto-lander.timer",
+      "unit": "axf-sample-tick.service",
+      "timer": "axf-sample-tick.timer",
       "units": [
-       "axf-auto-lander.timer"
+       "axf-sample-tick.timer"
       ],
       "cron": [
-       "axf-auto-land",
-       "axf-pipeline"
+       "axf-sample-a",
+       "axf-sample-b"
       ],
       "cronFiles": [
-       "/etc/cron.d/axf-auto-land",
-       "/etc/cron.d/axf-pipeline"
+       "/etc/cron.d/axf-sample-a",
+       "/etc/cron.d/axf-sample-b"
       ],
       "containerLoops": [],
       "env": {
@@ -2144,8 +2144,8 @@
        "AXF_HOST_MODE": "host"
       }
      },
-     "lander": {
-      "id": "auto-lander",
+     "ticker": {
+      "id": "sample-tick",
       "mode": "host",
       "containerRuns": false,
       "hostRuns": true,
@@ -2154,18 +2154,18 @@
       "cronPresent": false,
       "readsFrom": "host",
       "actionsOn": "host",
-      "unit": "axf-auto-lander.service",
-      "timer": "axf-auto-lander.timer",
+      "unit": "axf-sample-tick.service",
+      "timer": "axf-sample-tick.timer",
       "units": [
-       "axf-auto-lander.timer"
+       "axf-sample-tick.timer"
       ],
       "cron": [
-       "axf-auto-land",
-       "axf-pipeline"
+       "axf-sample-a",
+       "axf-sample-b"
       ],
       "cronFiles": [
-       "/etc/cron.d/axf-auto-land",
-       "/etc/cron.d/axf-pipeline"
+       "/etc/cron.d/axf-sample-a",
+       "/etc/cron.d/axf-sample-b"
       ],
       "containerLoops": [],
       "env": {
@@ -2211,15 +2211,15 @@
     },
     {
      "position": 4,
-     "id": "auto-lander",
+     "id": "sample-tick",
      "tier": 5,
      "tierName": "rest",
      "kind": "tick",
-     "plugin": "gate",
+     "plugin": "maintenance",
      "after": [],
      "replaces": [
-      "cron:axf-auto-land",
-      "cron:axf-pipeline"
+      "cron:axf-sample-a",
+      "cron:axf-sample-b"
      ]
     },
     {
@@ -2804,31 +2804,31 @@
     {
      "name": "rollbackStepsTick",
      "v": {
-      "id": "auto-lander",
+      "id": "sample-tick",
       "to": "container",
       "steps": [
        {
         "step": 1,
         "do": "mode",
-        "detail": "PUT /v1/services/auto-lander/mode { to: container, by: svc:cli }",
-        "verify": "GET /v1/services/auto-lander/mode → container"
+        "detail": "PUT /v1/services/sample-tick/mode { to: container, by: svc:cli }",
+        "verify": "GET /v1/services/sample-tick/mode → container"
        },
        {
         "step": 2,
         "do": "unit",
-        "detail": "systemctl disable --now axf-auto-lander.timer; systemctl stop axf-auto-lander.service",
+        "detail": "systemctl disable --now axf-sample-tick.timer; systemctl stop axf-sample-tick.service",
         "verify": "timerState inactive, unitState inactive"
        },
        {
         "step": 3,
         "do": "cron",
-        "detail": "restore /etc/cron.d/axf-auto-land, /etc/cron.d/axf-pipeline from deploy/install-console.sh (axf_cron_file)",
+        "detail": "restore /etc/cron.d/axf-sample-a, /etc/cron.d/axf-sample-b from deploy/install-console.sh (axf_cron_file)",
         "verify": "2 cron file(s) present"
        },
        {
         "step": 4,
         "do": "record",
-        "detail": "history.jsonl: roll-back auto-lander svc:cli; health@1 item host-service:auto-lander cleared",
+        "detail": "history.jsonl: roll-back sample-tick svc:cli; health@1 item host-service:sample-tick cleared",
         "verify": "the Migration card shows container"
        }
       ]
@@ -2837,31 +2837,31 @@
     {
      "name": "stepBackSteps",
      "v": {
-      "id": "auto-lander",
+      "id": "sample-tick",
       "to": "shadow",
       "steps": [
        {
         "step": 1,
         "do": "mode",
-        "detail": "PUT /v1/services/auto-lander/mode { to: shadow, by: svc:cli }",
-        "verify": "GET /v1/services/auto-lander/mode → shadow"
+        "detail": "PUT /v1/services/sample-tick/mode { to: shadow, by: svc:cli }",
+        "verify": "GET /v1/services/sample-tick/mode → shadow"
        },
        {
         "step": 2,
         "do": "unit",
-        "detail": "axf-auto-lander.timer stays enabled; the next tick runs dry (AXF_HOST_MODE=shadow)",
+        "detail": "axf-sample-tick.timer stays enabled; the next tick runs dry (AXF_HOST_MODE=shadow)",
         "verify": "health up, shadow log growing"
        },
        {
         "step": 3,
         "do": "cron",
-        "detail": "restore /etc/cron.d/axf-auto-land, /etc/cron.d/axf-pipeline from deploy/install-console.sh (axf_cron_file)",
+        "detail": "restore /etc/cron.d/axf-sample-a, /etc/cron.d/axf-sample-b from deploy/install-console.sh (axf_cron_file)",
         "verify": "2 cron file(s) present"
        },
        {
         "step": 4,
         "do": "record",
-        "detail": "history.jsonl: roll-back auto-lander svc:cli; health@1 item host-service:auto-lander cleared",
+        "detail": "history.jsonl: roll-back sample-tick svc:cli; health@1 item host-service:sample-tick cleared",
         "verify": "the Migration card shows container"
        }
       ]
@@ -2880,7 +2880,7 @@
        "why": "tier back"
       },
       {
-       "id": "auto-lander",
+       "id": "sample-tick",
        "from": "shadow",
        "to": "container",
        "event": "back-to-container",
@@ -2896,7 +2896,7 @@
       "1. host-api: host",
       "2. maintenance: container since 2026-11-17T13:23:20.000Z (rolled back from host: docker restart looped)",
       "3. alerts: container since 2026-11-17T13:23:20.000Z",
-      "4. auto-lander: container since 2026-11-17T13:23:20.000Z",
+      "4. sample-tick: container since 2026-11-17T13:23:20.000Z",
       "5. console-terminal: container since 2026-11-17T13:23:20.000Z",
       "6. zz-later: container since 2026-11-17T13:23:20.000Z"
      ]
@@ -2905,17 +2905,17 @@
   },
   "adopted": {
    "manifests": {
-    "reaper": {
+    "cleaner": {
      "$axf": "host-service@1",
-     "id": "reaper",
-     "title": "Reaper",
+     "id": "cleaner",
+     "title": "Cleaner",
      "description": "",
      "kind": "tick",
-     "unit": "cron:axf-reaper",
-     "cron": "axf-reaper",
+     "unit": "cron:axf-cleaner",
+     "cron": "axf-cleaner",
      "adopted": true,
      "plugin": "console",
-     "runner": "framework/cli/reaper.mjs",
+     "runner": "framework/cli/cleaner.mjs",
      "user": "axf-host",
      "sudo": [],
      "health": {
@@ -2927,20 +2927,20 @@
      "settings": {},
      "replaces": [],
      "after": [],
-     "dataDir": "_data/host-services/reaper",
-     "log": "/var/log/axf-reaper.log"
+     "dataDir": "_data/host-services/cleaner",
+     "log": "/var/log/axf-cleaner.log"
     },
-    "lander": {
+    "ticker": {
      "$axf": "host-service@1",
-     "id": "lander",
-     "title": "Lander",
+     "id": "ticker",
+     "title": "Ticker",
      "description": "",
      "kind": "tick",
-     "unit": "axf-lander.service",
-     "timer": "axf-lander.timer",
+     "unit": "axf-ticker.service",
+     "timer": "axf-ticker.timer",
      "adopted": true,
-     "plugin": "gate",
-     "runner": "deploy/lander/run.mjs",
+     "plugin": "maintenance",
+     "runner": "deploy/ticker/run.mjs",
      "user": "axf-host",
      "sudo": [],
      "health": {
@@ -2952,17 +2952,17 @@
      "settings": {},
      "replaces": [],
      "after": [],
-     "dataDir": "_data/host-services/lander",
-     "log": "/var/log/axf-lander.log"
+     "dataDir": "_data/host-services/ticker",
+     "log": "/var/log/axf-ticker.log"
     },
     "noRunner": {
      "$axf": "host-service@1",
-     "id": "orchestrator-tick",
-     "title": "Reaper",
+     "id": "other-tick",
+     "title": "Cleaner",
      "description": "",
      "kind": "tick",
-     "unit": "cron:axf-orchestrator-tick",
-     "cron": "axf-orchestrator-tick",
+     "unit": "cron:axf-other-tick",
+     "cron": "axf-other-tick",
      "adopted": true,
      "plugin": "console",
      "runner": "",
@@ -2977,8 +2977,8 @@
      "settings": {},
      "replaces": [],
      "after": [],
-     "dataDir": "_data/host-services/orchestrator-tick",
-     "log": "/var/log/axf-reaper.log"
+     "dataDir": "_data/host-services/other-tick",
+     "log": "/var/log/axf-cleaner.log"
     }
    },
    "errors": {
@@ -3004,8 +3004,8 @@
    "states": {
     "cronUp": {
      "$axf": "host-service-state@1",
-     "id": "reaper",
-     "unit": "cron:axf-reaper",
+     "id": "cleaner",
+     "unit": "cron:axf-cleaner",
      "kind": "tick",
      "plugin": "console",
      "status": "up",
@@ -3015,7 +3015,7 @@
      "code": "",
      "unitState": "inactive",
      "timerState": "active",
-     "cron": "axf-reaper",
+     "cron": "axf-cleaner",
      "adopted": true,
      "enabled": true,
      "pid": 0,
@@ -3033,18 +3033,18 @@
     },
     "cronMissing": {
      "$axf": "host-service-state@1",
-     "id": "reaper",
-     "unit": "cron:axf-reaper",
+     "id": "cleaner",
+     "unit": "cron:axf-cleaner",
      "kind": "tick",
      "plugin": "console",
      "status": "down",
      "since": "2026-11-17T12:02:40.000Z",
      "at": "2026-11-17T12:02:40.000Z",
-     "reason": "/etc/cron.d/axf-reaper is missing",
+     "reason": "/etc/cron.d/axf-cleaner is missing",
      "code": "host_service_down",
      "unitState": "inactive",
      "timerState": "inactive",
-     "cron": "axf-reaper",
+     "cron": "axf-cleaner",
      "adopted": true,
      "enabled": false,
      "pid": 0,
@@ -3062,8 +3062,8 @@
     },
     "cronStale": {
      "$axf": "host-service-state@1",
-     "id": "reaper",
-     "unit": "cron:axf-reaper",
+     "id": "cleaner",
+     "unit": "cron:axf-cleaner",
      "kind": "tick",
      "plugin": "console",
      "status": "degraded",
@@ -3073,7 +3073,7 @@
      "code": "",
      "unitState": "inactive",
      "timerState": "active",
-     "cron": "axf-reaper",
+     "cron": "axf-cleaner",
      "adopted": true,
      "enabled": false,
      "pid": 0,
@@ -3113,12 +3113,12 @@
      "mode": "host",
      "reachable": true
     },
-    "landerUp": {
+    "tickerUp": {
      "$axf": "host-service-state@1",
-     "id": "lander",
-     "unit": "axf-lander.service",
+     "id": "ticker",
+     "unit": "axf-ticker.service",
      "kind": "tick",
-     "plugin": "gate",
+     "plugin": "maintenance",
      "status": "up",
      "since": "2026-11-17T12:02:40.000Z",
      "at": "2026-11-17T12:02:40.000Z",
@@ -3144,11 +3144,11 @@
    },
    "healthItems": {
     "cronMissing": {
-     "id": "host-service:reaper",
+     "id": "host-service:cleaner",
      "severity": "error",
      "push": true,
-     "title": "cron:axf-reaper is down",
-     "message": "/etc/cron.d/axf-reaper is missing, since 2026-11-17T12:02:40.000Z. The console part that runs on the host is not running.",
+     "title": "cron:axf-cleaner is down",
+     "message": "/etc/cron.d/axf-cleaner is missing, since 2026-11-17T12:02:40.000Z. The console part that runs on the host is not running.",
      "fix": {
       "kind": "action",
       "service": "systems-check",
@@ -3174,20 +3174,20 @@
     "runAdopted": []
    },
    "controlTargets": {
-    "reaper": [
-     "host:reaper"
+    "cleaner": [
+     "host:cleaner"
     ],
-    "lander": [
-     "host:lander",
-     "host:lander/unit:start",
-     "host:lander/unit:restart",
-     "host:lander/unit:run"
+    "ticker": [
+     "host:ticker",
+     "host:ticker/unit:start",
+     "host:ticker/unit:restart",
+     "host:ticker/unit:run"
     ]
    },
    "mode": {
     "ok": false,
     "event": "",
-    "reason": "lander is adopted: it already runs on the host and has no mode"
+    "reason": "ticker is adopted: it already runs on the host and has no mode"
    }
   }
  }

@@ -37,19 +37,14 @@
   },
   "data": {
     "shared": [
-      "framework/plan/pending.json",
       "framework/plan/plan.json",
-      "framework/plan/build-queue.json",
-      "framework/plan/profiles.json",
       "framework/plan/projects.json",
       "framework/plan/media/",
       "framework/catalog/status.json",
       "framework/catalog/libraries.json",
       "framework/schemas/project-rules.json",
       "tracker.json",
-      "sessions/",
-      "changes/",
-      "build-rules/"
+      "sessions/"
     ]
   },
   "owners": [
@@ -57,7 +52,6 @@
   ],
   "created": "2026-10-13",
   "links": {
-    "pendingBuilds": "https://claude.ai/artifact/HTwGSP7HcEt5yBd3MNz2Ye",
     "kernelChecklist": "https://claude.ai/artifact/DvUPLjKSM3tEVTsL8pPtE2"
   },
   "notes": "Holds several projects: this one (the framework) plus apps/demo, apps/console-web and apps/console, each with its own manifest. Manifests for projects whose repos aren't here are kept in projects/<name>/."

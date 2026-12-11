@@ -110,8 +110,8 @@ for (const folder of readdirSync(pluginDir).filter((f) => !f.startsWith('_') && 
   // A plugin built on a framework library (`...lib` from createXLibrary) gets the library's nav.
   for (const m of src.matchAll(/from '@console\/axf\/libs\/([\w-]+)'/g)) if (/\.\.\.lib\b/.test(src)) views = views.concat(navViews(readText(`src/axf/libs/${m[1]}/index.tsx`)));
   // every page a plugin declares is a known page (a menu item may open it); the "its nav entry is in the app menu" rule
-  // still covers what the one-line, same-file parse saw before Nov 10 2026 (agent-voice and codebase-changes reach
-  // their pages through an .open action, a gap recorded in the enforce-the-merge-queue report)
+  // still covers what the one-line, same-file parse saw before Nov 10 2026 (agent-voice reaches its page through an
+  // .open action)
   pluginPages.push(...views);
   for (const v of navViews(src.split('\n').filter((l) => /^\s*nav:\s*\{/.test(l)).join('\n'))) pluginNav.push({ folder, view: v });
   // the side nav keeps one shape: a plugin's nav entry joins one of the console nav asset's sections (by label)

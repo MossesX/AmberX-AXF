@@ -33,9 +33,6 @@ TAG = "session-start@1"
 CHECKIN_TAG = "session-checkin@1"
 CHECKIN_ENV = "AXF_SESSION_CHECKIN"
 SETTINGS = "axf.claude-settings@1"
-BUILDS_CLI = Path(__file__).resolve().parent / "builds.mjs"
-BUILDS_TIMEOUT_S = 10
-BUILD_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$")
 # What every session loads before anything else (rule load-rules-go-pass); a headless build gets its rules in its brief.
 RULE_FILES = (
     ("CLAUDE.md", "project rules"),
@@ -122,25 +119,6 @@ def settings() -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------- builds
-
-def builds(root: Path, session: str, named: list[str]) -> dict[str, Any]:
-    """The builds this session already started (builds.mjs: one read of the builds store, never a write)."""
-    named = [b for b in named if BUILD_ID.match(b)][:5]
-    if not session and not named:
-        return {"available": True, "items": []}
-    cmd = ["node", str(BUILDS_CLI), "--session", session]
-    for b in named:
-        cmd += ["--build", b]
-    try:
-        p = subprocess.run(cmd, cwd=root, capture_output=True, text=True, timeout=BUILDS_TIMEOUT_S)
-        lines = p.stdout.strip().splitlines()
-        r = json.loads(lines[-1]) if lines else {}
-    except (OSError, subprocess.TimeoutExpired, ValueError) as e:
-        return {"available": False, "reason": f"the builds store could not be read ({type(e).__name__})", "items": []}
-    if not isinstance(r, dict) or not r.get("ok"):
-        return {"available": False, "reason": str((r or {}).get("message") or "the builds store could not be read")[:200] if isinstance(r, dict) else "the builds store could not be read", "items": []}
-    return {"available": True, "items": [x for x in r.get("items") or [] if isinstance(x, dict)][:20]}
-
 
 # ---------------------------------------------------------------- rules
 

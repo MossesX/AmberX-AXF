@@ -20,7 +20,7 @@ const eq = (a: unknown, b: unknown, m: string) => { assert.deepEqual(a, b, m); n
 /* ---- catalog ---- */
 const entries = [
   { kind: 'view', label: 'Plan Studio', icon: 'map', keywords: ['plans'], focus: { kind: 'view', view: 'plan-studio' } },
-  { kind: 'view', label: 'Build orchestrator', focus: { kind: 'view', view: 'build-orchestrator' } },
+  { kind: 'view', label: 'Build workbench', focus: { kind: 'view', view: 'build-workbench' } },
   { kind: 'view', label: 'Builds', focus: { kind: 'view', view: 'builds' } },
   { kind: 'view', label: 'Home', focus: { kind: 'view', view: 'home' } },
   { kind: 'view', label: 'Theme manager', focus: { kind: 'view', view: 'theme-manager' } },
@@ -46,7 +46,7 @@ const actions = [
   { id: 'plans.archive', meta: { label: 'Archive plan', effect: 'destructive' } },
 ];
 const cat = consoleCatalogFrom(entries, actions, { app: 'console-web', here: { screen: 'home' } });
-eq(cat.items.filter((i) => i.kind === 'screen').map((i) => i.id), ['plan-studio', 'build-orchestrator', 'builds', 'home', 'theme-manager', 'token-control'], 'views become screens');
+eq(cat.items.filter((i) => i.kind === 'screen').map((i) => i.id), ['plan-studio', 'build-workbench', 'builds', 'home', 'theme-manager', 'token-control'], 'views become screens');
 eq(cat.items.find((i) => i.kind === 'settings' && i.id === 'token-control')!.label, 'Token control', '" settings" dropped from tab labels');
 ok(!cat.items.some((i) => i.id === 'file.save'), 'stub actions are left out');
 ok(!cat.items.some((i) => i.label === 'Compact mode'), 'search-index setting rows are not catalog items (fields come as kind field)');
@@ -65,7 +65,7 @@ eq(consoleResolve(items, 'screen', 'plan-studio').item?.id, 'plan-studio', 'by i
 eq(consoleResolve(items, 'screen', 'PLAN-STUDIO').item?.id, 'plan-studio', 'id is case-insensitive');
 eq(consoleResolve(items, 'screen', 'Plan Studio').item?.id, 'plan-studio', 'by title');
 eq(consoleResolve(items, 'screen', 'open the plan studio screen please').item?.id, 'plan-studio', 'filler words ignored');
-eq(consoleResolve(items, 'screen', 'orchestrator').item?.id, 'build-orchestrator', 'by one word');
+eq(consoleResolve(items, 'screen', 'workbench').item?.id, 'build-workbench', 'by one word');
 eq(consoleResolve(items, 'screen', 'plans').item?.id, 'plan-studio', 'by keyword');
 eq(consoleResolve(items, 'screen', 'builds').item?.id, 'builds', 'exact word beats a longer label');
 eq(consoleResolve(items, 'settings', 'plugins/token-control').item?.id, 'token-control', 'sub-tab path');
@@ -118,7 +118,7 @@ ok(r3.ok && r3.deliver!.message.kind === 'settings' && r3.deliver!.message.ancho
 const r4 = runConsoleCommand({ op: 'act', target: 'console.screens', path: 'spreadsheet', action: 'open' }, ctx);
 ok(!r4.ok && r4.code === 'not_found', 'unknown screen → not_found');
 const r5 = runConsoleCommand({ op: 'list', target: 'console.screens', select: { q: 'build' } }, ctx);
-ok(r5.ok && (r5.data.items as { id: string }[]).map((i) => i.id).sort().join() === 'build-orchestrator,builds', `list with words (${r5.ok ? (r5.data.items as { id: string }[]).map((i) => i.id).join() : ''})`);
+ok(r5.ok && (r5.data.items as { id: string }[]).map((i) => i.id).sort().join() === 'build-workbench,builds', `list with words (${r5.ok ? (r5.data.items as { id: string }[]).map((i) => i.id).join() : ''})`);
 const r6 = runConsoleCommand({ op: 'get', target: 'console.nav', path: 'here' }, ctx);
 ok(r6.ok && (r6.data.value as { screen: string }).screen === 'home', 'where the console is');
 const r7 = runConsoleCommand({ op: 'act', target: 'console.nav', path: 'here', action: 'back' }, ctx);
@@ -166,12 +166,12 @@ eq(CONSOLE_TOOLS.length, 10, 'ten MCP shortcut tools');
 /* ---- focus on a screen (console-commands-reliable, Nov 11 2026): a tab or an item after the screen's name ---- */
 {
   const screens = cat.items.filter((i) => i.kind === 'screen');
-  eq(consoleResolve(screens, 'screen', 'build-orchestrator pending'), { item: screens.find((i) => i.id === 'build-orchestrator'), focus: 'pending' }, 'screen id + tab');
-  eq(consoleResolve(screens, 'screen', 'Build orchestrator / my-build').focus, 'my-build', 'screen title + item');
-  eq(consoleResolve(screens, 'screen', 'build-orchestrator:console-commands-reliable').focus, 'console-commands-reliable', 'screen id: item');
+  eq(consoleResolve(screens, 'screen', 'build-workbench pending'), { item: screens.find((i) => i.id === 'build-workbench'), focus: 'pending' }, 'screen id + tab');
+  eq(consoleResolve(screens, 'screen', 'Build workbench / my-build').focus, 'my-build', 'screen title + item');
+  eq(consoleResolve(screens, 'screen', 'build-workbench:console-commands-reliable').focus, 'console-commands-reliable', 'screen id: item');
   eq(consoleResolve(screens, 'screen', 'builds queue').item?.id, 'builds', 'the longest exact screen name wins, and only a whole name');
   eq(consoleResolve(screens, 'screen', 'plan studio').focus, undefined, 'a plain title has no focus');
-  eq(consoleResolve(screens, 'screen', 'open the build orchestrator approvals').focus, 'approvals', 'leading words people add');
+  eq(consoleResolve(screens, 'screen', 'open the build workbench approvals').focus, 'approvals', 'leading words people add');
   // a keyword of two or more words is another exact name: it beats a shorter screen name that starts the same way
   const named = [{ kind: 'screen', id: 'plan', label: 'Plan' }, { kind: 'screen', id: 'plan-studio-2', label: 'Plan Studio 2.0', keywords: ['plans', 'plan studio'] }] as typeof screens;
   eq(consoleResolve(named, 'screen', 'plan studio'), { item: named[1] }, 'an alias names the screen, with no focus');
@@ -183,13 +183,13 @@ eq(CONSOLE_TOOLS.length, 10, 'ten MCP shortcut tools');
   eq(consoleResolve(named, 'screen', 'plan'), { item: named[0] }, 'the shorter screen keeps its own name');
   eq(consoleResolve(named, 'screen', 'plan roadmap'), { item: named[0], focus: 'roadmap' }, 'and its own focus');
   eq(consoleResolve(named, 'screen', 'plans').item?.id, 'plan-studio-2', 'a one-word keyword only scores');
-  eq(consoleSplitFocus(screens, 'build-orchestrator'), null, 'nothing after the name');
-  eq(consoleSplitFocus(screens, 'build-orchestratorx y'), null, 'a name must end at a separator');
+  eq(consoleSplitFocus(screens, 'build-workbench'), null, 'nothing after the name');
+  eq(consoleSplitFocus(screens, 'build-workbenchx y'), null, 'a name must end at a separator');
   const live = [{ id: 'tab', lastUsed: Date.now(), lastSeen: Date.now(), catalog: cat }];
   const g = (path: string, input?: Record<string, unknown>) => runConsoleCommand({ op: 'act', target: 'console.screens', path, action: 'open', ...(input ? { input } : {}) } as never, { clients: live, id: 'f1' });
-  const a = g('build-orchestrator pending');
-  ok(a.ok && a.deliver?.message.focus === 'pending' && a.deliver.message.target === 'build-orchestrator' && (a.data as { focus?: string }).focus === 'pending', 'open carries focus');
-  const b = g('build-orchestrator', { focus: 'my-build' });
+  const a = g('build-workbench pending');
+  ok(a.ok && a.deliver?.message.focus === 'pending' && a.deliver.message.target === 'build-workbench' && (a.data as { focus?: string }).focus === 'pending', 'open carries focus');
+  const b = g('build-workbench', { focus: 'my-build' });
   ok(b.ok && b.deliver?.message.focus === 'my-build', 'input.focus wins');
   const c = runConsoleCommand({ op: 'act', target: 'console.settings', path: 'appearance', action: 'open', input: { focus: 'x' } } as never, { clients: live, id: 'f2' });
   ok(c.ok && c.deliver?.message.focus === undefined, 'focus only on screens');
@@ -241,9 +241,9 @@ eq(CONSOLE_TOOLS.length, 10, 'ten MCP shortcut tools');
   ok(gated({ op: 'act', target: 'console.nav', path: 'here', action: 'screenshot' }, ['control.console.read']).ok, 'a screenshot is a read');
   ok(!gated({ op: 'act', target: 'console.nav', path: 'here', action: 'screenshot' }, ['control.console.navigate']).ok, 'navigate alone does not show what is on screen');
   eq(consoleShotState(
-    { screen: 'build-orchestrator', screenLabel: 'Build orchestrator', tabs: { 'view:build-orchestrator/tab:bo.tabs': 'pending', bad: 3 }, dialog: 'asset-json', focused: 'grid:queue', focusedRow: 'grid:queue/row:b1', scroll: { top: 40, fraction: 0.5, nested: {} } },
+    { screen: 'build-workbench', screenLabel: 'Build workbench', tabs: { 'view:build-workbench/tab:bo.tabs': 'pending', bad: 3 }, dialog: 'asset-json', focused: 'grid:queue', focusedRow: 'grid:queue/row:b1', scroll: { top: 40, fraction: 0.5, nested: {} } },
     { screen: 'ignored', settings: 'appearance' }, { capture: 'page', width: 1600, height: 900, scale: 1 }),
-  { screen: 'build-orchestrator', screenLabel: 'Build orchestrator', tabs: { 'view:build-orchestrator/tab:bo.tabs': 'pending' }, dialog: 'asset-json', settings: 'appearance', selection: 'grid:queue/row:b1', scroll: { top: 40, fraction: 0.5 }, capture: 'page', width: 1600, height: 900, scale: 1 },
+  { screen: 'build-workbench', screenLabel: 'Build workbench', tabs: { 'view:build-workbench/tab:bo.tabs': 'pending' }, dialog: 'asset-json', settings: 'appearance', selection: 'grid:queue/row:b1', scroll: { top: 40, fraction: 0.5 }, capture: 'page', width: 1600, height: 900, scale: 1 },
   'the screen state: screen, tabs, dialog, settings tab, selection (the focused row first), scroll, what was captured');
   eq(consoleShotState(null, { screen: 'home', screenLabel: 'Home' }), { screen: 'home', screenLabel: 'Home' }, 'without a live snapshot: where the console is');
   eq(normalizeConsoleCatalog({ items: [], here: { screen: 'builds', tabs: { 'view:builds/tab:b.tabs': 'pending', x: 1 }, selection: 'grid:queue/row:b1', scroll: 3 } }).here,

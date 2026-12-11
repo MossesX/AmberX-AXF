@@ -8,15 +8,15 @@
     "id": "builds.atOnce",
     "label": "Builds at once",
     "store": {
-     "file": "<agent-slots dir>/build-limit.json",
+     "file": "<x dir>/limit.json",
      "key": "maxBuilds",
-     "module": "framework/cli/build-limit.mjs"
+     "module": "framework/cli/x-limit.mjs"
     },
     "aliases": [
      {
       "key": "maxAgents",
-      "store": "<agent-slots dir>/settings.json",
-      "module": "framework/cli/agent-slots.mjs"
+      "store": "<x dir>/settings.json",
+      "module": "framework/cli/x-slots.mjs"
      }
     ]
    },
@@ -32,13 +32,13 @@
     "aliases": [
      {
       "key": "parallelPerAccount",
-      "store": "<pipeline dir>/settings.json",
-      "module": "plugin:build-orchestrator/pipeline.mjs"
+      "store": "<runner dir>/settings.json",
+      "module": "plugin:x-runner/runner.mjs"
      },
      {
       "key": "parallel",
-      "store": "<pipeline dir>/accounts.json",
-      "module": "plugin:build-orchestrator/pipeline.mjs"
+      "store": "<runner dir>/accounts.json",
+      "module": "plugin:x-runner/runner.mjs"
      },
      {
       "key": "builds.maxParallel",
@@ -58,8 +58,8 @@
     "aliases": [
      {
       "key": "autoQueue",
-      "store": "<pipeline dir>/settings.json",
-      "module": "plugin:build-orchestrator/pipeline.mjs"
+      "store": "<runner dir>/settings.json",
+      "module": "plugin:x-runner/runner.mjs"
      }
     ]
    },
@@ -70,14 +70,14 @@
      "file": "<lander data dir>/config.json",
      "key": "enabled",
      "scope": "lander",
-     "module": "deploy/lander/settings.mjs"
+     "module": "deploy/x-lander/settings.mjs"
     }
    }
   ],
   "scopes": [
    {
     "scope": "reaper",
-    "module": "framework/cli/reaper.mjs",
+    "module": "framework/cli/x-cleaner.mjs",
     "label": "Reaper"
    },
    {
@@ -88,8 +88,8 @@
    },
    {
     "scope": "lander",
-    "module": "deploy/lander/settings.mjs",
-    "declaredIn": "deploy/lander/lander-core.mjs",
+    "module": "deploy/x-lander/settings.mjs",
+    "declaredIn": "deploy/x-lander/lander-core.mjs",
     "decl": "DEFAULTS",
     "label": "Lander"
    }
@@ -99,7 +99,7 @@
   {
    "name": "the owner writes its key",
    "key": "maxBuilds",
-   "store": "framework/cli/build-limit.mjs",
+   "store": "framework/cli/x-limit.mjs",
    "ok": true,
    "code": "",
    "known": true,
@@ -108,7 +108,7 @@
   {
    "name": "another store writes an owned key",
    "key": "maxBuilds",
-   "store": "framework/cli/agent-slots.mjs",
+   "store": "framework/cli/x-slots.mjs",
    "ok": false,
    "code": "not_owner",
    "known": true,
@@ -126,7 +126,7 @@
   {
    "name": "the alias in its old store",
    "key": "maxAgents",
-   "store": "framework/cli/agent-slots.mjs",
+   "store": "framework/cli/x-slots.mjs",
    "ok": false,
    "code": "alias",
    "known": true,
@@ -135,7 +135,7 @@
   {
    "name": "a long alias name from any store",
    "key": "maxAgents",
-   "store": "plugin:agent-slots/server/routes.py",
+   "store": "plugin:x-slots/server/routes.py",
    "ok": false,
    "code": "alias",
    "known": true,
@@ -153,7 +153,7 @@
   {
    "name": "the short alias in its old store",
    "key": "parallel",
-   "store": "apps/console-web/plugins/build-orchestrator/pipeline.mjs",
+   "store": "apps/console-web/plugins/x-runner/runner.mjs",
    "ok": false,
    "code": "alias",
    "known": true,
@@ -171,7 +171,7 @@
   {
    "name": "a per-item key from another store",
    "key": "perAccount.w1.building",
-   "store": "plugin:build-orchestrator/pipeline.mjs",
+   "store": "plugin:x-runner/runner.mjs",
    "ok": false,
    "code": "not_owner",
    "known": true,
@@ -207,7 +207,7 @@
   {
    "name": "a scoped key from its owner",
    "key": "lander.enabled",
-   "store": "deploy/lander/settings.mjs",
+   "store": "deploy/x-lander/settings.mjs",
    "ok": true,
    "code": "",
    "known": true,
@@ -234,7 +234,7 @@
   {
    "name": "the bare name of a scoped key is not policed in its own store either",
    "key": "enabled",
-   "store": "deploy/lander/settings.mjs",
+   "store": "deploy/x-lander/settings.mjs",
    "ok": true,
    "code": "",
    "known": false,
@@ -243,7 +243,7 @@
   {
    "name": "a scoped store owns <scope>.<key>",
    "key": "reaper.enabled",
-   "store": "framework/cli/reaper.mjs",
+   "store": "framework/cli/x-cleaner.mjs",
    "ok": true,
    "code": "",
    "known": true,
@@ -288,7 +288,7 @@
   {
    "name": "a scoped key no source names is owned by the scope's module",
    "key": "lander.cleanup",
-   "store": "deploy/lander/settings.mjs",
+   "store": "deploy/x-lander/settings.mjs",
    "ok": true,
    "code": "",
    "known": true,
@@ -298,7 +298,7 @@
  "resolve": [
   {
    "key": "autoQueue",
-   "store": "plugin:build-orchestrator/pipeline.mjs",
+   "store": "plugin:x-runner/runner.mjs",
    "to": "builds.launchWithoutAsking",
    "module": "plugin:claude-settings/registry.json",
    "alias": true
@@ -307,7 +307,7 @@
    "key": "maxBuilds",
    "store": "",
    "to": "maxBuilds",
-   "module": "framework/cli/build-limit.mjs",
+   "module": "framework/cli/x-limit.mjs",
    "alias": false
   },
   {
@@ -321,13 +321,13 @@
    "key": "lander.enabled",
    "store": "",
    "to": "lander.enabled",
-   "module": "deploy/lander/settings.mjs",
+   "module": "deploy/x-lander/settings.mjs",
    "alias": false
   }
  ],
  "scopeOf": [
   {
-   "file": "framework/cli/reaper.mjs",
+   "file": "framework/cli/x-cleaner.mjs",
    "decl": "DEFAULTS",
    "scope": "reaper"
   },
@@ -342,12 +342,12 @@
    "scope": ""
   },
   {
-   "file": "deploy/lander/lander-core.mjs",
+   "file": "deploy/x-lander/lander-core.mjs",
    "decl": "DEFAULTS",
    "scope": "lander"
   },
   {
-   "file": "deploy/lander/settings.mjs",
+   "file": "deploy/x-lander/settings.mjs",
    "decl": "DEFAULTS",
    "scope": ""
   },

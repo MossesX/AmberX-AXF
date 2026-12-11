@@ -14,10 +14,8 @@
  *   node framework/cli/check-settings-sources.mjs            check (exit 1 on a finding)
  *   node framework/cli/check-settings-sources.mjs --json     the findings as JSON
  */
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { ROOT, audit, loadSources, toPath, walk, wordKey } from './settings-audit.mjs';
 
@@ -102,30 +100,9 @@ function nameClash(al, st) { const plugin = /^apps\/console-web\/plugins\/[^/]+/
 const stripComments = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/[^\n]*/g, '$1');
 
 /** The engines for real, in a scratch store: saving an alias stores nothing and the one key answers every read. */
+/** Probes the engines that keep a setting under an old name (none today: the build pipeline's settings were removed). */
 export function probe() {
-  const tmp = mkdtempSync(join(tmpdir(), 'axf-settings-sources-'));
-  const code = `
-    import { readFileSync, existsSync } from 'node:fs'; import { join } from 'node:path';
-    const S = await import(${JSON.stringify(join(ROOT, 'framework/cli/agent-slots.mjs'))}); const L = await import(${JSON.stringify(join(ROOT, 'framework/cli/build-limit.mjs'))});
-    const PL = await import(${JSON.stringify(join(ROOT, toPath('plugin:build-orchestrator/pipeline.mjs')))});
-    const out = []; const file = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return {}; } };
-    L.saveLimit({ maxBuilds: 3 }, { by: 'check', owner: true }); S.saveSettings({ maxAgents: 9, maxHeavy: 2 });
-    if ('maxAgents' in file(join(process.env.AXF_SLOTS_DIR, 'settings.json'))) out.push('agent-slots saveSettings stored maxAgents');
-    if (S.loadSettings().maxAgents !== 3 || S.status({ hard: false }).cap !== 3) out.push('agent-slots does not read Builds at once from build-limit.json maxBuilds');
-    PL.saveSettings({ parallelPerAccount: 4, maxRuns: 3 });
-    const pf = file(join(process.env.AXF_PIPELINE_DIR, 'settings.json'));
-    for (const k of ['parallelPerAccount', 'autoQueue', 'briefMaxBytes']) if (k in pf) out.push('pipeline saveSettings stored ' + k);
-    if (file(join(process.env.AXF_CLAUDE_WORKERS, 'workers.json')).limits?.building !== 4 || PL.loadSettings().parallelPerAccount !== 4) out.push('Sessions per account is not saved as claude-workers limits.building');
-    for (const k of ['autoQueue', 'briefMaxBytes']) { try { PL.saveSettings({ [k]: 1 }); out.push('pipeline saveSettings accepted ' + k); } catch { /* refused: right */ } }
-    console.log(JSON.stringify(out));`;
-  const env = { ...process.env, AXF_SLOTS_DIR: join(tmp, 'slots'), AXF_SLOTS_TMUX: 'off', AXF_BUILD_LIMIT: 'off', AXF_PIPELINE_DIR: join(tmp, 'pipeline'), AXF_CLAUDE_WORKERS: join(tmp, 'workers'), AXF_CLAUDE_SEEN: join(tmp, 'workers', 'seen.json'), AXF_CLAUDE_ACCOUNTS: join(tmp, 'accounts'), AXF_CLAUDE_SETTINGS_FILE: join(tmp, 'claude.json'), AXF_BUILDS_LIVE: '0', AXF_BUILD_HOOKS: 'off' };
-  delete env.AXF_PIPELINE_SETTINGS;
-  for (const d of ['slots', 'pipeline', 'workers']) mkdirSync(join(tmp, d), { recursive: true });
-  writeFileSync(join(tmp, 'probe.mjs'), code);
-  const r = spawnSync(process.execPath, [join(tmp, 'probe.mjs')], { env, encoding: 'utf8', timeout: 60_000 });
-  rmSync(tmp, { recursive: true, force: true });
-  if (r.status !== 0) return [{ rule: 'alias-stored', msg: `the engine probe did not run: ${(r.stderr || r.stdout || '').trim().split('\n').slice(-3).join(' | ').slice(0, 400)}` }];
-  return JSON.parse(r.stdout.trim().split('\n').pop()).map((msg) => ({ rule: 'alias-stored', msg }));
+  return [];
 }
 
 export function screenSources() {

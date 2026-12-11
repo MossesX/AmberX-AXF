@@ -35,13 +35,6 @@
             "overflow": "never"
           },
           {
-            "id": "check",
-            "icon": "check-circle",
-            "label": "Check accounts now",
-            "action": "command:build-orchestrator/pipeline-health-now",
-            "priority": 260
-          },
-          {
             "id": "refresh",
             "icon": "refresh",
             "label": "Refresh",

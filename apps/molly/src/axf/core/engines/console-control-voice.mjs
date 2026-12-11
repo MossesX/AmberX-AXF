@@ -23,6 +23,10 @@ export const VOICE_FRAME = 'console-control-voice@1';
 export const HUB_SKIN_SETTING = 'get my skin only from axhub';
 /** The words the override phrases search for: the Override switch's label (under the axHub-only switch). */
 export const HUB_SKIN_OVERRIDE_SETTING = 'override axhub';
+/** The console's saved place (apps/console-web/src/place/placeApi.ts): pressing it puts the place back. */
+export const PLACE_ADDRESS = 'panel:console-place';
+/** "put me back", "back to where I was", "restore my place", "where was I" */
+export const PLACE_RESTORE_RE = /^(?:put me back(?: where i was)?|(?:take me |go |get me )?back to where i (?:was|left off)|restore (?:my |the )?(?:place|position|spot)|where was i)$/;
 
 const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, first: 1, second: 2, third: 3, fourth: 4, fifth: 5 };
 const AMOUNTS = { 'a bit': 0.25, 'a little': 0.25, 'a little bit': 0.25, 'a lot': 2, 'a page': 1, 'one page': 1, 'half a page': 0.5 };
@@ -39,6 +43,9 @@ export function cleanPhrase(text) {
     .trim();
 }
 
+/** "what can I press here", "what's on screen": the UI driver's snapshot. */
+export const UI_ELEMENTS_RE = /^(?:what can i (?:press|click|tap|do|touch)(?: here| on (?:this|the) screen)?|what(?: s| is) on (?:the |this )?screen)$/;
+
 const strip = (s) => s.replace(/^(the|a|an|my)\s+/, '').replace(/\s+(screen|page|view)$/, '').trim();
 const num = (w) => (/^\d+$/.test(w) ? Number(w) : NUMBERS[w] ?? null);
 
@@ -51,6 +58,9 @@ export function voiceIntent(text) {
   const p = cleanPhrase(text);
   if (!p) return null;
   let m;
+
+  // the saved place: before the "go to …" rules, so "go back to where I was" is not taken for a screen name
+  if (PLACE_RESTORE_RE.test(p)) return { verb: 'press', address: PLACE_ADDRESS };
 
   // scrolling
   if ((m = /^(?:scroll|go|jump)(?: all the way)?(?: to)?(?: the)? (top|bottom|start|end)(?: of(?: the)? (?:page|list|screen))?$/.exec(p))) {
@@ -87,16 +97,24 @@ export function voiceIntent(text) {
     return { verb: 'set', find: { q: HUB_SKIN_OVERRIDE_SETTING, kinds: ['setting'] }, value: m[1] === 'override' };
   }
 
-  // settings
+  // settings (a switch on screen that is not a registered setting is flipped by the UI driver instead: `driver`)
   if ((m = /^set (?:the )?(.+?) (?:to|at) (.+)$/.exec(p))) return { verb: 'set', find: { q: strip(m[1]), kinds: ['setting'] }, value: m[2].trim() };
-  if ((m = /^(?:turn|switch) (?:the )?(.+?) (on|off)$/.exec(p))) return { verb: 'set', find: { q: strip(m[1]), kinds: ['setting'] }, value: m[2] === 'on' };
+  if ((m = /^(?:turn|switch) (?:the )?(.+?) (on|off)$/.exec(p))) return { verb: 'set', find: { q: strip(m[1]), kinds: ['setting'] }, value: m[2] === 'on', driver: { verb: 'toggle', query: { name: strip(m[1]) }, value: m[2] === 'on' } };
+  if ((m = /^(?:turn|switch) (on|off) (?:the )?(.+)$/.exec(p))) return { verb: 'set', find: { q: strip(m[2]), kinds: ['setting'] }, value: m[1] === 'on', driver: { verb: 'toggle', query: { name: strip(m[2]) }, value: m[1] === 'on' } };
+
+  // the UI driver (ui-driver@1): anything on screen by what it says
+  if ((m = UI_ELEMENTS_RE.exec(p))) return { verb: 'driver', driver: { verb: 'elements' } };
+  if ((m = /^(?:type|write|enter|put) (.+?) (?:into|in to|in|on) (?:the )?(.+?)(?: field| box)?$/.exec(p))) return { verb: 'driver', driver: { verb: 'type', query: { name: strip(m[2]) }, value: m[1].trim() } };
+  if ((m = /^(?:pick|choose|select) (.+?) (?:in|from|for|on) (?:the )?(.+?)(?: menu| list| dropdown)?$/.exec(p))) return { verb: 'driver', driver: { verb: 'pick', query: { name: strip(m[2]) }, value: m[1].trim() } };
+  if ((m = /^right[ -]?click(?: on)?(?: the)? (.+)$/.exec(p))) return { verb: 'driver', driver: { verb: 'open-menu', query: { name: strip(m[1]) }, menu: 'context' } };
+  if ((m = /^(?:open|show(?: me)?)(?: the)? (?:menu (?:on|of|for) (?:the )?(.+)|(.+?) menu)$/.exec(p))) return { verb: 'driver', driver: { verb: 'open-menu', query: { name: strip(m[1] ?? m[2]) } } };
 
   // page toolbars (page-toolbar@1): a button named with its toolbar, and what a toolbar holds
-  if ((m = /^(?:press|click|tap|hit|push)(?: on)?(?: the)? (.+?)(?: button)? (?:on|in|of)(?: the)? (.+?) toolbar$/.exec(p))) return { verb: 'press', find: { q: `${strip(m[2])} ${strip(m[1])}`, kinds: ['button'] }, toolbar: strip(m[2]) };
+  if ((m = /^(?:press|click|tap|hit|push)(?: on)?(?: the)? (.+?)(?: button)? (?:on|in|of)(?: the)? (.+?) toolbar$/.exec(p))) return { verb: 'press', find: { q: `${strip(m[2])} ${strip(m[1])}`, kinds: ['button'] }, toolbar: strip(m[2]), driver: { verb: 'click', query: { name: strip(m[1]), in: strip(m[2]) } } };
   if ((m = /^(?:what(?:'s| is) on|what does .+ hold on|list|show(?: me)?|read(?: me)?)(?: the)? (.+?) toolbar$/.exec(p))) return { verb: 'list', find: { q: strip(m[1]), kinds: ['toolbar'] } };
 
   // buttons and actions
-  if ((m = /^(?:press|click|tap|hit|push)(?: on)?(?: the)? (.+?)(?: button)?$/.exec(p))) return { verb: 'press', find: { q: strip(m[1]), kinds: ['button', 'function'] } };
+  if ((m = /^(?:press|click|tap|hit|push)(?: on)?(?: the)? (.+?)(?: button)?$/.exec(p))) return { verb: 'press', find: { q: strip(m[1]), kinds: ['button', 'function'] }, driver: { verb: 'click', query: { name: strip(m[1]) } } };
 
   // screens, tabs, settings tabs
   if ((m = /^(?:open|go to|show(?: me)?|take me to|switch to)(?: the)? (.+?) settings?$/.exec(p))) return { verb: 'open', find: { q: strip(m[1]), kinds: ['tab', 'subtab'] }, within: 'view:settings' };
@@ -117,6 +135,7 @@ export function intentAddress(intent, hit) {
 
 /** The command an intent is, given the address its words resolved to (null for a search / scroll: none needed). */
 export function intentCommand(intent, hit = null) {
+  if (intent.verb === 'driver') return { verb: 'driver', driver: intent.driver };
   const cmd = { verb: intent.verb };
   if (intent.verb === 'search') cmd.query = intent.query;
   else if (intent.verb === 'scroll') cmd.scroll = intent.scroll;
@@ -132,6 +151,13 @@ export function voiceReply(intent, answer, label = '') {
     const why = String(answer?.message ?? 'that did not work');
     if (answer?.code === 'confirmation_required') return `That deletes something. Say it again with confirm, or do it on screen.`;
     if (answer?.code === 'unavailable' && answer?.openUrl) return `No console is open. Open it and ask again.`;
+    if (answer?.$axf === 'ui-driver@1' || intent.verb === 'driver') {
+      const name = intent.driver?.query?.name ?? 'that';
+      if (answer?.code === 'denied') return `That one is yours to press.`;
+      if (answer?.code === 'not_found') return `I can't see ${name} on screen.${answer.nearest?.length ? ` Closest: ${answer.nearest.slice(0, 3).map((n) => n.name).join(', ')}.` : ''}`;
+      if (answer?.code === 'ambiguous') return `There are ${answer.candidates?.length ?? 'several'} called ${name}. Say which: in the dialog, the toolbar, or the second one.`;
+      if (answer?.code === 'validation' && answer.options?.length) return `Options are: ${answer.options.slice(0, 6).join(', ')}.`;
+    }
     return `Couldn't: ${why}`;
   }
   const what = label || answer.address || '';
@@ -140,11 +166,27 @@ export function voiceReply(intent, answer, label = '') {
     case 'search': { const n = answer.hits?.length ?? 0; return n ? `${n} result${n === 1 ? '' : 's'}. Top: ${answer.hits[0].label}.` : 'Nothing found.'; }
     case 'open': return `Opened ${what}.`;
     case 'focus': return `Showing ${what}.`;
-    case 'press': return `Pressed ${what}.`;
+    case 'press': return answer.address === PLACE_ADDRESS || intent.address === PLACE_ADDRESS ? 'Back where you were.' : `Pressed ${what}.`;
     case 'list': { const n = answer.targets?.length ?? 0; return n ? `${n} item${n === 1 ? '' : 's'}: ${answer.targets.slice(0, 6).map((t) => t.label).join(', ')}.` : `Nothing on ${what || 'it'}.`; }
     case 'set': return `Set ${what} to ${typeof answer.value === 'boolean' ? (answer.value ? 'on' : 'off') : String(answer.value ?? intent.value)}.`;
+    case 'driver': return driverReply(intent.driver ?? {}, answer);
     case 'plugin.enable': return `${what} is on.`;
     case 'plugin.disable': return `${what} is off.${answer.effects?.loses?.length ? ` ${answer.effects.loses.map((d) => d.name).join(', ')} lose${answer.effects.loses.length === 1 ? 's' : ''} a feature.` : ''}`;
+    default: return 'Done.';
+  }
+}
+
+/** What to say after a UI driver command (ui-driver@1) ran. */
+export function driverReply(d, answer) {
+  const name = answer.element?.name ?? d.query?.name ?? '';
+  const ch = answer.changes ?? {};
+  switch (d.verb) {
+    case 'elements': { const n = answer.count ?? answer.elements?.elements?.length ?? 0; const names = (answer.elements?.elements ?? []).slice(0, 6).map((e) => e.text ?? e.label ?? e.ariaLabel).filter(Boolean); return n ? `${n} thing${n === 1 ? '' : 's'} you can press${names.length ? `, like ${names.join(', ')}` : ''}.` : 'Nothing to press here.'; }
+    case 'click': return answer.awaiting === 'confirm-dialog' ? `${ch.dialogOpened} is asking. That one is yours to confirm.` : ch.dialogOpened ? `Clicked ${name}. ${ch.dialogOpened} opened.` : ch.screenChanged ? `Clicked ${name}. Now on ${ch.screen}.` : `Clicked ${name}.`;
+    case 'type': return `Typed into ${name}.`;
+    case 'toggle': { const on = ch.state?.checked ?? ch.state?.pressed ?? d.value; return answer.changed === false ? `${name} was already ${on === false ? 'off' : 'on'}.` : `Turned ${name} ${on === false ? 'off' : 'on'}.`; }
+    case 'pick': return answer.changed === false ? `${name} was already set to that.` : `Picked ${d.value} in ${name}.`;
+    case 'open-menu': return answer.menu?.items?.length ? `The menu has ${answer.menu.items.slice(0, 8).join(', ')}.` : `Opened the menu on ${name}.`;
     default: return 'Done.';
   }
 }

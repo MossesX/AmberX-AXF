@@ -16,21 +16,6 @@
  *   node framework/cli/data-mode.mjs local <ns>…               shadow → local (stop mirroring; the target stays, unread)
  *   node framework/cli/data-mode.mjs drift <ns> [--tail n]     the drift log (data-drift@1) of a namespace
  *
- * The one table (build-item@1: plans and builds as rows of `build_items`, framework/cli/build-items.mjs). Its mode is the
- * key-level entry `items/` of the `builds` namespace; the moves are checked field by field, not by manifest:
- *   node framework/cli/data-mode.mjs table [status]            mode, the active build store profile, rows per profile
- *   node framework/cli/data-mode.mjs table shadow [--profile p]   copy every build and every plan into profile p (the
- *                                                              active one; `default` on a first run), check the counts
- *                                                              per kind and every record field by field, then → shadow:
- *                                                              the older stores stay the truth, each write is mirrored.
- *                                                              Run again any time: it repairs whatever drifted
- *   node framework/cli/data-mode.mjs table verify              zero drift? every build and plan compared, counts per kind
- *   node framework/cli/data-mode.mjs table cutover             verify (zero drift, counts equal) then → cutover: the table
- *                                                              is the store; the older builds store is sealed against
- *                                                              checkouts from before the table
- *   node framework/cli/data-mode.mjs table rollback [--profile p]   write the profile's builds and plans back to the
- *                                                              older stores, verify, unseal, → local
- *   --tree <file> names the plan-tree@1 file when it is not where planner/v2/tree.json maps to.
  *   --json · --by <who> · --url / --token (default AXF_DATA_URL / AXF_DATA_TOKEN)
  *
  * The mode document lives at <data>/data-store/mode.json (what every client reads before a write) and is written to
@@ -204,114 +189,12 @@ export async function run({ cmd = 'status', only = [], all = false, store = null
   return { $axf: 'data-mode-change@1', at, cmd, by, ok: results.every((r) => r.ok), results, summary: MODE.summary(state) };
 }
 
-// ── the one table: plans and builds as rows (build-item@1) ──────────────────────────────────────────────────────────
-const TREE_KEY = 'planner/v2/tree.json';
-// through data-files, the way Plan Studio 2.0 reads it: the file while `planner` is local, axf-data once it has moved
-const readJsonFile = (f) => { try { return readJsonSync(f, null); } catch { return null; } };
-/** The older stores the table is checked against: the builds store as stored, and the plan tree file. */
-async function tableSources({ tree = '', env = process.env } = {}) {
-  const BS = await import('./builds-store.mjs');
-  // the file that holds the key now (more than one path maps to it: the one that exists is the one in use)
-  const treeFile = tree || scan(env).mapped.find((m) => m.key === TREE_KEY)?.file || pathForKey(TREE_KEY, env) || '';
-  return { BS, treeFile, store: BS.legacyStoreRaw(), tree: treeFile ? readJsonFile(treeFile) : null };
-}
-/**
- * `table` commands. → data-mode-table@1 { cmd, ok, mode, profile, counts: { source, table }, drift: [..], copy?, unpublished?, reason }.
- * Every move is refused (ok: false, the reason given, nothing changed) unless the table holds exactly what the older
- * stores hold: the same number of builds and of plans, and every record equal field by field.
- */
-export async function runTable({ cmd = 'status', profile = '', tree = '', store = null, env = process.env, by = 'svc:cli' } = {}) {
-  const items = await import('./build-items.mjs');
-  const at = nowIso();
-  let state = readState(env);
-  const mode = MODE.modeOf(state, items.NS, `${items.MODE_KEY}x`);
-  const out = { $axf: 'data-mode-table@1', at, cmd, ok: true, mode, profile: '', reason: '' };
-  if (!store) return { ...out, ok: cmd === 'status', reason: 'axf-data is not configured (AXF_DATA_URL / --url)' };
-  const move = async (to, verified) => {
-    const r = MODE.transitionKey(state, { ns: items.NS, path: items.MODE_KEY, to, at: nowIso(), by, verified });
-    state = r.state; writeState(state, env); out.mode = to;
-    // the local mode document is what every client follows; `_meta/mode` on axf-data is the record of it and needs a
-    // grant on `_meta`. Without one the move stands and the record is brought up to date by the next data-mode change
-    // made with such a token (it publishes the whole document)
-    try { await publish(store, state, r.changes, by); }
-    catch (e) { if (e.code !== 'forbidden') throw e; out.unpublished = `the mode record on axf-data (_meta/mode) was not updated: ${e.message}`; }
-  };
-  if (cmd === 'status') {
-    const p = items.listProfiles();
-    return { ...out, profile: p.active, profiles: p.profiles };
-  }
-  const src = await tableSources({ tree, env });
-  const sources = { store: src.store, tree: src.tree };
-  const active = items.readProfiles();
-  const pid = profile || (active.etag ? active.doc.profile : items.DEFAULT_PROFILE);
-  if (!items.profileOk(pid)) return { ...out, ok: false, reason: `"${pid}" is not a profile id` };
-  out.profile = pid;
-  const check = () => { const v = items.verify(pid, sources); out.counts = v.counts; out.drift = v.drift.slice(0, 50); out.driftTotal = v.drift.length; return v; };
-  if (cmd === 'verify') { const v = check(); return { ...out, ok: v.ok, reason: v.ok ? '' : `${v.drift.length} difference(s) between the older stores and the table` }; }
-  if (cmd === 'shadow') {
-    if (mode === 'cutover') return { ...out, ok: false, reason: 'the table is the store already (cutover)' };
-    if (!sources.store && !sources.tree) return { ...out, ok: false, reason: 'nothing to copy: no builds store and no plan tree found' };
-    items.ensureProfile(pid, { by });
-    out.copy = items.syncRows(pid, sources);
-    const v = check();
-    if (!v.ok) return { ...out, ok: false, reason: `the copy does not match: ${v.drift.length} difference(s); nothing was switched` };
-    if (mode !== 'shadow') await move('shadow', { at: nowIso(), how: 'data-mode table shadow: every build and plan copied, counts per kind equal, every record equal field by field', profile: pid, counts: v.counts.table });
-    return out;
-  }
-  if (cmd === 'cutover') {
-    if (mode === 'cutover') return { ...out, reason: 'already cut over' };
-    if (mode !== 'shadow') return { ...out, ok: false, reason: 'shadow first: data-mode table shadow' };
-    if (items.activeProfile(env) !== pid) return { ...out, ok: false, reason: `the active build store profile is "${items.activeProfile(env)}", the check ran on "${pid}": switch first or pass --profile` };
-    const v = check();
-    if (!v.ok) return { ...out, ok: false, reason: `${v.drift.length} difference(s) between the older stores and the table: run "data-mode table shadow" to repair, then cut again` };
-    await move('cutover', { at: nowIso(), how: 'data-mode table cutover: zero drift, counts per kind equal, every record equal field by field', profile: pid, counts: v.counts.table });
-    out.sealed = src.BS.sealLegacyStore(true);
-    return out;
-  }
-  if (cmd === 'rollback') {
-    if (mode !== 'cutover') return { ...out, ok: false, reason: `the table is in ${mode}: nothing to roll back (shadow → local: data-mode table local)` };
-    const exp = items.exportProfile(pid);
-    if (exp.store) src.BS.writeLegacyStore(exp.store);
-    if (exp.tree && src.treeFile) writeJsonSync(src.treeFile, exp.tree, 1);
-    const back = await tableSources({ tree, env });
-    const v = items.verify(pid, { store: back.store, tree: back.tree });
-    out.counts = v.counts; out.drift = v.drift.slice(0, 50); out.driftTotal = v.drift.length;
-    if (!v.ok) return { ...out, ok: false, reason: `the older stores still differ from the table after the copy back (${v.drift.length}); the table stays the store` };
-    await move('local');
-    return out;
-  }
-  if (cmd === 'local') {
-    if (mode === 'cutover') return { ...out, ok: false, reason: 'cut over: use "data-mode table rollback" (it copies the rows back first)' };
-    if (mode === 'shadow') await move('local');
-    return out;
-  }
-  return { ...out, ok: false, reason: `unknown table command "${cmd}" (status | shadow | verify | cutover | rollback | local)` };
-}
-
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const flag = (k) => { const i = args.indexOf(`--${k}`); if (i < 0) return undefined; const v = args[i + 1]; args.splice(i, v && !v.startsWith('--') ? 2 : 1); return v && !v.startsWith('--') ? v : true; };
   const json = !!flag('json'); const all = !!flag('all'); const url = flag('url'); const token = flag('token'); const by = flag('by'); const windowMin = flag('window'); const accept = !!flag('accept-drift'); const tail = Number(flag('tail')) || 20;
-  const profile = flag('profile'); const tree = flag('tree');
-  const isTable = args[0] === 'table'; if (isTable) args.shift();
-  const cmd = ['status', 'shadow', 'cutover', 'rollback', 'local', 'drift', ...(isTable ? ['verify'] : [])].includes(args[0]) ? args.shift() : 'status';
+  const cmd = ['status', 'shadow', 'cutover', 'rollback', 'local', 'drift'].includes(args[0]) ? args.shift() : 'status';
   const store = typeof url === 'string' ? createDataStore({ backend: httpBackend({ url, token: typeof token === 'string' ? token : process.env.AXF_DATA_TOKEN || '' }), by: 'svc:cli' }) : remoteStore();
-  if (isTable) {
-    try {
-      if (typeof url === 'string') { process.env.AXF_DATA_URL = url; if (typeof token === 'string') process.env.AXF_DATA_TOKEN = token; }
-      const r = await runTable({ cmd, profile: typeof profile === 'string' ? profile : '', tree: typeof tree === 'string' ? tree : '', store, by: typeof by === 'string' ? by : 'svc:cli' });
-      if (json) console.log(JSON.stringify(r, null, 1));
-      else {
-        console.log(`${r.ok ? '✓' : '✗'} table ${r.cmd}: mode ${r.mode}${r.profile ? ` · profile ${r.profile}` : ''}${r.reason ? ` · ${r.reason}` : ''}`);
-        if (r.counts) console.log(`  plans  ${r.counts.source.plans} in the tree, ${r.counts.table.plans} in the table\n  builds ${r.counts.source.builds} in the store, ${r.counts.table.builds} in the table\n  drift  ${r.driftTotal}`);
-        if (r.unpublished) console.log(`  note   ${r.unpublished}`);
-        if (r.copy) console.log(`  copy   ${r.copy.written} written, ${r.copy.kept} already equal, ${r.copy.removed} removed`);
-        for (const d of r.drift ?? []) console.log(`    ${d.kind} ${d.id}: ${d.fields.join(', ')}`);
-        for (const p of r.profiles ?? []) console.log(`  ${p.active ? '★' : ' '} ${p.id.padEnd(20)} ${String(p.plans ?? 0).padStart(5)} plans ${String(p.builds ?? 0).padStart(6)} builds  ${Object.entries(p.status ?? {}).map(([k, v]) => `${k} ${v}`).join(', ')}`);
-      }
-      process.exit(r.ok ? 0 : 1);
-    } catch (e) { console.error(`data-mode table: ${e.code || 'error'}: ${e.message}`); process.exit(1); }
-  }
   try {
     const r = await run({ cmd, only: args, all, store, by: typeof by === 'string' ? by : 'svc:cli', windowMin: windowMin === true ? undefined : windowMin, acceptDrift: accept, tail });
     if (json) console.log(JSON.stringify(r, null, 1));

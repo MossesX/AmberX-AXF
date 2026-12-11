@@ -1,6 +1,6 @@
 {
  "$axf": "plan@1",
- "generatedAt": "2026-11-16T16:51:28.059Z",
+ "generatedAt": "2026-12-11T16:03:03.964Z",
  "statuses": [
   "built",
   "partial",
@@ -1719,70 +1719,6 @@
    "modelReason": "Security-adjacent (servers, shells, auth, deploy): Opus 5.5; Fable adds cybersecurity safeguards that slow this work down"
   },
   {
-   "id": "x.console.build",
-   "title": "Build manager (build queue)",
-   "area": "Dev Console",
-   "kind": "epic",
-   "status": "built",
-   "priority": "P1",
-   "wave": 1,
-   "effort": "M",
-   "summary": "The plan's epics as an ordered build queue: drag to reorder, reprocess to restore dependency order, rework flags on built steps whose dependencies changed, a suggested model per step and per feature (Fable 5.1 / Opus 5.5 / Sonnet 5.5), and two-way status sync with the feature tracker on every console start.",
-   "ports": {},
-   "capabilities": [
-    "Queue of 44+ steps with linked catalog features",
-    "Drag-and-drop reorder + reprocess prompt (moves with reasons, cycle detection)",
-    "Rework detection: dependency rebuilt, reopened, or changed",
-    "Suggested model per step/feature (top three models only)",
-    "Complete a step → epic + features built; all features built → step complete",
-    "Same logic in the browser, the API, the CLI and MCP"
-   ],
-   "dependsOn": [
-    "x.console.plan",
-    "x.console.api"
-   ],
-   "catalog": [],
-   "modules": [],
-   "files": [
-    "framework/plan/build-queue-core.mjs",
-    "framework/cli/build-queue.mjs",
-    "apps/console-web/src/views/BuildManager.tsx"
-   ],
-   "acceptance": [
-    {
-     "text": "Reorder → reprocess prompt",
-     "done": true
-    },
-    {
-     "text": "Complete → features built",
-     "done": true
-    },
-    {
-     "text": "Sync on console start",
-     "done": true
-    }
-   ],
-   "warnings": [],
-   "recommendations": [],
-   "previews": [],
-   "screenshots": [],
-   "links": [],
-   "tags": [
-    "console",
-    "planning"
-   ],
-   "notes": "",
-   "source": "seed",
-   "history": [
-    {
-     "at": "2026-10-17",
-     "text": "Added to the plan"
-    }
-   ],
-   "model": "opus",
-   "modelReason": "Default: Opus 5.5"
-  },
-  {
    "id": "x.console.mcp",
    "title": "MCP server (Model Context Protocol)",
    "area": "Dev Console",
@@ -1791,17 +1727,16 @@
    "priority": "P1",
    "wave": 1,
    "effort": "M",
-   "summary": "The console API as MCP tools for Claude: plan search/edit, build queue (next, reorder, reprocess, complete), catalog status, libraries, templates, app init/validate, terminal. Remote at console.amberxai.com/mcp (streamable HTTP, Bearer AXF_TOKEN) or local over stdio via .mcp.json.",
+   "summary": "The console API as MCP tools for Claude: plan search/edit, catalog status, libraries, templates, app init/validate, terminal. Remote at console.amberxai.com/mcp (streamable HTTP, Bearer AXF_TOKEN) or local over stdio via .mcp.json.",
    "ports": {},
    "capabilities": [
-    "24 tools + 2 resources + a build-next-step prompt",
+    "Tools + resources",
     "Same engine ops as the console, mirrored to its terminal",
     "No shell or arbitrary file access",
     "Token-gated remote endpoint; stdio for local clones"
    ],
    "dependsOn": [
-    "x.console.api",
-    "x.console.build"
+    "x.console.api"
    ],
    "catalog": [],
    "modules": [],
@@ -4499,7 +4434,7 @@
    "priority": "P1",
    "wave": 1,
    "effort": "",
-   "summary": "token-registry@1 + skin-snapshot@1 (core/engines/token-registry.mjs), console plugin skin-editor",
+   "summary": "token-registry@1 + skin-snapshot@1 (core/engines/token-registry.mjs)",
    "ports": {
     "android": {
      "status": "built",
@@ -4525,7 +4460,7 @@
     "foundations",
     "lock"
    ],
-   "notes": "Build token-registry-skin-editor-live-sandbox (Nov 13 2026): framework/schemas/token-registry.json, spec/check-token-registry.mjs, console plugin skin-editor (web + Python twin), REST / MCP / CLI / voice. Kotlin twin deferred (PORTING.md).",
+   "notes": "Build token-registry-skin-editor-live-sandbox (Nov 13 2026): framework/schemas/token-registry.json, spec/check-token-registry.mjs, console plugin skin-editor (web + Python twin), REST / MCP / CLI / voice; that plugin was removed Nov 29 2026 (plugin removal part 1), the registry engine, CLI and check stay. Kotlin twin deferred (PORTING.md).",
    "source": "catalog",
    "history": [
     {
@@ -14789,7 +14724,7 @@
     "kernel",
     "lib"
    ],
-   "notes": "AmberX shell (app code, not this framework module) has one always-on draw-over-apps overlay since Nov 13 2026: toolbar, approval bar, full-screen browser (ApprovalOverlay + ApprovalOverlayRules / OverlayPageRules, JUnit). The framework capability stays a placeholder (Android on hold).",
+   "notes": "AmberX shell (app code, not this framework module) has one always-on draw-over-apps overlay since Nov 13 2026: toolbar, approval bar, full-screen browser (ApprovalOverlay + ApprovalOverlayRules / OverlayPageRules, JUnit). The AXF Console app (apps/console-droid, overlay@1) carries the same overlay, and since Nov 18 2026 Phone Connect's open_url lands in it (console-overlay@1, PhoneConnectProvider + PhoneConnectRules, JUnit). The framework capability stays a placeholder (Android on hold).",
    "source": "catalog",
    "history": [
     {
@@ -17454,12 +17389,7 @@
    "warnings": [],
    "recommendations": [
     "Bundle with: Streaming build logs (cx.buildengine.logs)",
-    "Bundle with: Build queue + history (cx.buildengine.queue)",
-    "Bundle with: Shipped manifests: every landed build's prompt, brief, models, steps, commit, files, tests and cost in Shipped features (shipped-manifest@1) (cx.buildengine.shipped)",
-    "Bundle with: VPS hard build limit: the host refuses the N+1st headless build, every build in a CPU/memory-capped systemd slice, docker test runs capped (build-limit@1) (cx.buildengine.hardlimit)",
-    "Bundle with: Build names fit the VPS tools: every new build id is at most 40 characters (build-id@1), the full title stays the display name, older long ids get a short alias that every command and build_land accept (cx.buildengine.buildids)",
-    "Bundle with: Custom groups and custom tabs on the builds board: user-made and smart groups sorted by state (partial to landed) with counts, pinned as tabs next to Pending and the other stages, group actions, saved per project (cx.buildengine.groups)",
-    "Bundle with: Section owners: every section that acts on its own has one employee who posts its key events in the group chat (crew-sections@1, framework/cli/crew-say.mjs, CI owner check) (cx.buildengine.sectionowners)"
+    "Bundle with: One true source: every console setting is stored under one key with one wording; old keys are read aliases, a CI check stops a second copy (settings-sources@1) (cx.settings.onesource)"
    ],
    "previews": [],
    "screenshots": [],
@@ -17523,51 +17453,8 @@
    "modelReason": "Security-adjacent (servers, shells, auth, deploy): Opus 5.5; Fable adds cybersecurity safeguards that slow this work down"
   },
   {
-   "id": "cx.buildengine.queue",
-   "title": "Build queue + history",
-   "area": "Console app",
-   "group": "Console plumbing",
-   "kind": "task",
-   "parent": "cx.buildengine",
-   "status": "placeholder",
-   "priority": "P3",
-   "wave": 2,
-   "effort": "",
-   "summary": "Suggested together with Build-engine client: run init / validate / new-asset / new-module locally or over HTTP/MCP on the VPS.",
-   "ports": {},
-   "capabilities": [],
-   "dependsOn": [
-    "cx.buildengine"
-   ],
-   "catalog": [
-    "cx.buildengine.queue"
-   ],
-   "modules": [],
-   "files": [],
-   "acceptance": [],
-   "warnings": [],
-   "recommendations": [],
-   "previews": [],
-   "screenshots": [],
-   "links": [],
-   "tags": [
-    "console",
-    "suggested"
-   ],
-   "notes": "",
-   "source": "catalog",
-   "history": [
-    {
-     "at": "2026-10-17",
-     "text": "Imported from the feature catalog (suggestion)"
-    }
-   ],
-   "model": "opus",
-   "modelReason": "Security-adjacent (servers, shells, auth, deploy): Opus 5.5; Fable adds cybersecurity safeguards that slow this work down"
-  },
-  {
-   "id": "cx.buildengine.shipped",
-   "title": "Shipped manifests: every landed build's prompt, brief, models, steps, commit, files, tests and cost in Shipped features (shipped-manifest@1)",
+   "id": "cx.settings.onesource",
+   "title": "One true source: every console setting is stored under one key with one wording; old keys are read aliases, a CI check stops a second copy (settings-sources@1)",
    "area": "Console app",
    "group": "Console plumbing",
    "kind": "task",
@@ -17583,7 +17470,7 @@
     "cx.buildengine"
    ],
    "catalog": [
-    "cx.buildengine.shipped"
+    "cx.settings.onesource"
    ],
    "modules": [],
    "files": [],
@@ -17597,183 +17484,11 @@
     "console",
     "suggested"
    ],
-   "notes": "Orchestrator tick ships each landed build's manifest; ledger shows it per entry; API/MCP/CLI/voice/deep link; backfill --since. Kotlin twin deferred.",
+   "notes": "settings-sources@1 (Brett, Nov 21 2026): one stored key and one wording per console setting. framework/schemas/settings-sources.json plus each plugin's own part; framework/cli/settings-audit.mjs (inventory), framework/cli/check-settings-sources.mjs (CI). Migrations keep the value saved last and log a settings-migrated line in the owning journal. The build pipeline's merged settings went with it (Dec 11 2026). Console/VPS only: no Kotlin twin.",
    "source": "catalog",
    "history": [
     {
-     "at": "2026-11-14",
-     "text": "Imported from the feature catalog (suggestion)"
-    }
-   ],
-   "model": "opus",
-   "modelReason": "Security-adjacent (servers, shells, auth, deploy): Opus 5.5; Fable adds cybersecurity safeguards that slow this work down"
-  },
-  {
-   "id": "cx.buildengine.hardlimit",
-   "title": "VPS hard build limit: the host refuses the N+1st headless build, every build in a CPU/memory-capped systemd slice, docker test runs capped (build-limit@1)",
-   "area": "Console app",
-   "group": "Console plumbing",
-   "kind": "task",
-   "parent": "cx.buildengine",
-   "status": "built",
-   "priority": "P3",
-   "wave": 1,
-   "effort": "",
-   "summary": "Suggested together with Build-engine client: run init / validate / new-asset / new-module locally or over HTTP/MCP on the VPS.",
-   "ports": {},
-   "capabilities": [],
-   "dependsOn": [
-    "cx.buildengine"
-   ],
-   "catalog": [
-    "cx.buildengine.hardlimit"
-   ],
-   "modules": [],
-   "files": [],
-   "acceptance": [],
-   "warnings": [],
-   "recommendations": [],
-   "previews": [],
-   "screenshots": [],
-   "links": [],
-   "tags": [
-    "console",
-    "suggested"
-   ],
-   "notes": "framework/cli/build-limit.mjs: launch gate (exit 3 at the limit, default 8, one config file) in claude-headless.sh, inner run gate before claude -p, swarm runner; axf-builds.slice + 30 s enforcer timer (adopt strays, docker test-run limits); only Queued builds take slots; console/REST/MCP/CLI/voice read, Brett-only set. Host-only: no Kotlin twin.",
-   "source": "catalog",
-   "history": [
-    {
-     "at": "2026-11-14",
-     "text": "Imported from the feature catalog (suggestion)"
-    }
-   ],
-   "model": "opus",
-   "modelReason": "Security-adjacent (servers, shells, auth, deploy): Opus 5.5; Fable adds cybersecurity safeguards that slow this work down"
-  },
-  {
-   "id": "cx.buildengine.buildids",
-   "title": "Build names fit the VPS tools: every new build id is at most 40 characters (build-id@1), the full title stays the display name, older long ids get a short alias that every command and build_land accept",
-   "area": "Console app",
-   "group": "Console plumbing",
-   "kind": "task",
-   "parent": "cx.buildengine",
-   "status": "built",
-   "priority": "P3",
-   "wave": 1,
-   "effort": "",
-   "summary": "Suggested together with Build-engine client: run init / validate / new-asset / new-module locally or over HTTP/MCP on the VPS.",
-   "ports": {},
-   "capabilities": [],
-   "dependsOn": [
-    "cx.buildengine"
-   ],
-   "catalog": [
-    "cx.buildengine.buildids"
-   ],
-   "modules": [],
-   "files": [],
-   "acceptance": [],
-   "warnings": [],
-   "recommendations": [],
-   "previews": [],
-   "screenshots": [],
-   "links": [],
-   "tags": [
-    "console",
-    "suggested"
-   ],
-   "notes": "framework/core/build-id.mjs: ids ≤ 40 chars (^[a-z0-9][a-z0-9-]{0,39}$), filler words dropped, cut at a dash, -2/-3 on a collision; used by request, orchestrator add/import/harvest, Pending and Plan Studio. Legacy long ids get an alias (pipeline.mjs aliases, the tick for live builds); land-alias links <worktrees>/<alias> and claude/<alias> for build_land. Kotlin twin deferred.",
-   "source": "catalog",
-   "history": [
-    {
-     "at": "2026-11-14",
-     "text": "Imported from the feature catalog (suggestion)"
-    }
-   ],
-   "model": "opus",
-   "modelReason": "Security-adjacent (servers, shells, auth, deploy): Opus 5.5; Fable adds cybersecurity safeguards that slow this work down"
-  },
-  {
-   "id": "cx.buildengine.groups",
-   "title": "Custom groups and custom tabs on the builds board: user-made and smart groups sorted by state (partial to landed) with counts, pinned as tabs next to Pending and the other stages, group actions, saved per project",
-   "area": "Console app",
-   "group": "Console plumbing",
-   "kind": "task",
-   "parent": "cx.buildengine",
-   "status": "built",
-   "priority": "P3",
-   "wave": 1,
-   "effort": "",
-   "summary": "Suggested together with Build-engine client: run init / validate / new-asset / new-module locally or over HTTP/MCP on the VPS.",
-   "ports": {},
-   "capabilities": [],
-   "dependsOn": [
-    "cx.buildengine"
-   ],
-   "catalog": [
-    "cx.buildengine.groups"
-   ],
-   "modules": [],
-   "files": [],
-   "acceptance": [],
-   "warnings": [],
-   "recommendations": [],
-   "previews": [],
-   "screenshots": [],
-   "links": [],
-   "tags": [
-    "console",
-    "suggested"
-   ],
-   "notes": "build-groups@1 (the build orchestrator plugin: groups-core.mjs rules, groups.mjs CLI): groups per project in <pipeline dir>/groups.json; hand-picked members (drag, select, voice, API) plus smart rules (title contains, more than N behind main, filed in the last N days, states, priorities); state order partial, pending, queued, running, failed, done, landed with counts, sort and filter; a group pinned as a tab sits next to its stage tab (group:<id>); group actions queue, land (Urgent in the merge queue), archive, priority. REST /groups, plugin commands groups-* (MCP, CLI axf build-orchestrator, control@1 plugins.commands), console actions build-orchestrator.groups / group-add / group-remove / group-action. Kotlin twin deferred.",
-   "source": "catalog",
-   "history": [
-    {
-     "at": "2026-11-16",
-     "text": "Imported from the feature catalog (suggestion)"
-    }
-   ],
-   "model": "opus",
-   "modelReason": "Security-adjacent (servers, shells, auth, deploy): Opus 5.5; Fable adds cybersecurity safeguards that slow this work down"
-  },
-  {
-   "id": "cx.buildengine.sectionowners",
-   "title": "Section owners: every section that acts on its own has one employee who posts its key events in the group chat (crew-sections@1, framework/cli/crew-say.mjs, CI owner check)",
-   "area": "Console app",
-   "group": "Console plumbing",
-   "kind": "task",
-   "parent": "cx.buildengine",
-   "status": "built",
-   "priority": "P3",
-   "wave": 1,
-   "effort": "",
-   "summary": "Suggested together with Build-engine client: run init / validate / new-asset / new-module locally or over HTTP/MCP on the VPS.",
-   "ports": {},
-   "capabilities": [],
-   "dependsOn": [
-    "cx.buildengine"
-   ],
-   "catalog": [
-    "cx.buildengine.sectionowners"
-   ],
-   "modules": [],
-   "files": [],
-   "acceptance": [],
-   "warnings": [],
-   "recommendations": [],
-   "previews": [],
-   "screenshots": [],
-   "links": [],
-   "tags": [
-    "console",
-    "suggested"
-   ],
-   "notes": "11 sections (orchestrator, dispatcher, watchdog, shipped, account failover, landing, merge queue, nightly deploy, backups, health monitor, notification rules), one owner each from the crew; registry agents/sections.json, reassign in Settings → Agent swarm → Section owners; posts start/done/failed/blocked/waiting as the owner, respects the chat switch, deduped; crew-say.mjs check in CI. Kotlin twin deferred.",
-   "source": "catalog",
-   "history": [
-    {
-     "at": "2026-11-14",
+     "at": "2026-12-11",
      "text": "Imported from the feature catalog (suggestion)"
     }
    ],
@@ -18211,8 +17926,8 @@
    "modelReason": "Default: Opus 5.5"
   },
   {
-   "id": "cx.gate",
-   "title": "Gate & rules plugin: the rules a PR must pass, the auto-lander with one Merge queue on/off switch (off = one at a time), and the history of both; REST, MCP, CLI and voice",
+   "id": "cx.phone",
+   "title": "Phone Connect: pair the phone with a one-time code (personOnly claim), device token, command queue (open a page, notify, approval prompt, recorder, voice), approvals decided only on the hub page; REST, MCP, CLI and voice",
    "area": "Console app",
    "group": "Console plumbing",
    "kind": "feature",
@@ -18220,12 +17935,12 @@
    "priority": "P1",
    "wave": 1,
    "effort": "",
-   "summary": "apps/console-web/plugins/gate (gate-rules@1, framework/spec/GATE.md; build-rules@1, framework/spec/BUILD-RULES.md): Rules / Build rules / Auto-lander / History tabs, the VPS build rules runner and fixers (home card, help stub, Shipped features manifest, API parity, THREADS + tracker, CI checks, PR open + link), gate-store.mjs + lander.mjs adapters (axf-molly replaces only those), gate.mjs one implementation; Kotlin twin deferred",
+   "summary": "apps/console-web/plugins/phone-connect + apps/phone-connect (phone-connect@1, framework/spec/PHONE-CONNECT.md): Settings → Plugins → Phone Connect, capability axf.phone@1, alert hub → phone push, systems check item, axHub amberx.* tools answered by the paired phone; replaces the AmberX app (code removal staged: remove-amberx-app-code-once-phone); Kotlin engine twin deferred",
    "ports": {},
    "capabilities": [],
    "dependsOn": [],
    "catalog": [
-    "cx.gate"
+    "cx.phone"
    ],
    "modules": [
     "app-console"
@@ -18240,11 +17955,93 @@
    "tags": [
     "console"
    ],
-   "notes": "Build gate-rules-plugin-in-the-console (Nov 15 2026; Brett: \"Where is the gate and rules plugin, open it on my screen.\"): Builds → Gate & rules (view:gate, tabs gate.tabs=rules|auto-lander|history), Settings → Plugins → Gate. REST /api/plugins/gate, MCP gate_* / lander_*, CLI axf gate …, voice gate.open, gate.rule, lander.land-now, lander.pause, lander.resume, gate.setting. Merge queue switch off by default (one at a time). Self-tests: the plugin's test.mjs and server/test_routes.py. Kotlin twin deferred (PORTING.md).",
+   "notes": "Build rebuild-fresh-main-phone-connect-small (Nov 17 2026; Brett: \"What's up with the new phone connection? You gonna build it or what?\"): console plugin phone-connect (Settings → Plugins → Phone Connect; REST /api/plugins/phone-connect, MCP phone_connect_*, CLI axf phone …, voice phone.*), companion app apps/phone-connect (phone-connect-debug.apk in CI). Self-tests: plugin test.py (engine fixture replay + routes), test.mts, app LinkRulesTest. Kotlin engine twin deferred (PORTING.md). Build phone-connect-popups (Nov 21 2026, Brett: \"Make it do the job\"): a refused device key is never retried (engine linkVerdict; phone and console both say Disconnected: re-pair) and the wall's token gate lets the device routes through; MCP phone_open_url (an amberxai.com page in Chrome, in front, or a one-tap notification) and phone_status (paired, online, last check-in); new axHub approvals and veto countdowns pop up on the phone with Approve / Deny, console closed (server watcher over approvals-relay@1 pending()); Follow Amber also opens the console on the phone (follow switch, on by default). App 0.2.0. Build phone-connect-open-straight-phone-no-tap (Nov 21 2026): the console opens straight on the phone, no notification to tap. The wake asks for the console app first (where: overlay); the console app opens with Display over other apps alone (its overlay, or the app in front: how console-overlay / console-app) and answers only once the page is on screen; Phone Connect starts the console activity itself when only it holds the permission; the tap-to-open notification is the fallback and says why (no-permission / launch-failed). A held approval floats over the screen with Approve / Deny (ApprovalOverlay; the notification stays for the lock screen). open / open-url / wake say opened only when the phone says it is on screen, notified otherwise. App 0.3.0.",
    "source": "catalog",
    "history": [
     {
-     "at": "2026-11-16",
+     "at": "2026-12-11",
+     "text": "Imported from the feature catalog"
+    }
+   ],
+   "model": "opus",
+   "modelReason": "Security-adjacent (servers, shells, auth, deploy): Opus 5.5; Fable adds cybersecurity safeguards that slow this work down"
+  },
+  {
+   "id": "cx.axhubpages",
+   "title": "axHub's pages in the console: module axHub, one removable plugin per hub feature (approvals + held calls + log, passes, apps, users, handoff, account) over a hub-pages relay that takes only a wall admin's browser",
+   "area": "Console app",
+   "group": "Console plumbing",
+   "kind": "feature",
+   "status": "built",
+   "priority": "P1",
+   "wave": 1,
+   "effort": "",
+   "summary": "apps/console-web/plugins/axhub-* + src/hubPages + server/hub_pages.py (Nov 20 2026, fold of apps/axhub-web, which is archived); axHub server unchanged",
+   "ports": {},
+   "capabilities": [],
+   "dependsOn": [],
+   "catalog": [
+    "cx.axhubpages"
+   ],
+   "modules": [
+    "app-console"
+   ],
+   "files": [],
+   "acceptance": [],
+   "warnings": [],
+   "recommendations": [],
+   "previews": [],
+   "screenshots": [],
+   "links": [],
+   "tags": [
+    "console"
+   ],
+   "notes": "Build fable-full-audit-ui-overhaul-conso s16 (Nov 20 2026; Brett Nov 19: fold the axHub web UI into the console). Six console plugins in module axHub (nav section axHub + app menu Apps → axHub): axhub-approvals (Approvals grid with held calls, Request page, Approvals log, hub.review:<id>), axhub-passes (Go pass, Passes), axhub-apps (catalog), axhub-users, axhub-handoff (runs + live progress), axhub-account (hub session + account). Shared kit src/hubPages (relay client, HubGate, routes axhub-<page>, old #/<route> addresses); console server relay server/hub_pages.py to the hub's /auth/api/* + /apps.json: wall admin browser only (its axhub_session, else owner sign-in AXF_HUB_RELAY_USER/PASSWORD), writes same-origin JSON, CSRF read server-side and never sent to the page, writes logged. apps/axhub-web archived (ARCHIVED.md, project status archived), off CI, its catalog app-plugin kind and plugin-commands home retired; VPS clean-up is systems check host item host-axhub-web-retired. Tests: server/test_hub_pages.py (22), src/hubPages/test.mjs (234). Deleting the folder itself is a follow-up (≈60 framework references: schemas' app lists, shared assets, fixtures, Kotlin test).",
+   "source": "catalog",
+   "history": [
+    {
+     "at": "2026-12-11",
+     "text": "Imported from the feature catalog"
+    }
+   ],
+   "model": "opus",
+   "modelReason": "Security-adjacent (servers, shells, auth, deploy): Opus 5.5; Fable adds cybersecurity safeguards that slow this work down"
+  },
+  {
+   "id": "cx.consoleopen",
+   "title": "Console opens go straight to the screen: a loaded console is never reloaded to its home screen, a wake lands on the target, a queued open is never lost, answers come in seconds",
+   "area": "Console app",
+   "group": "Console plumbing",
+   "kind": "feature",
+   "status": "built",
+   "priority": "P1",
+   "wave": 1,
+   "effort": "",
+   "summary": "apps/console-web/plugins/console-commands (server + web), src/native, apps/console-droid WebHost / ShellRules (Nov 23 2026); framework/spec/CONTROL.md → Straight to the screen",
+   "ports": {},
+   "capabilities": [],
+   "dependsOn": [],
+   "catalog": [
+    "cx.consoleopen"
+   ],
+   "modules": [
+    "app-console"
+   ],
+   "files": [],
+   "acceptance": [],
+   "warnings": [],
+   "recommendations": [],
+   "previews": [],
+   "screenshots": [],
+   "links": [],
+   "tags": [
+    "console"
+   ],
+   "notes": "Build console-open-no-reload (Nov 23 2026; Brett: \"Every time you send me to any screen, it loads the home screen first. Stop doing that.\"). Root cause: the console app's page kept running behind its folded overlay but its timer-driven beat stopped, so every open took the wake path, the wake loaded the page again at home, and the queued open went to the page that was being torn down and was marked done. Console commands: the page also beats on its stream; a console with an open stream and no recent beat is asked first (2 s) before any wake; a queued command is done only on an ack and goes to the next page load under the same message id; the wake link carries axf-open; a name missing from a loading page's catalog is waited for; calls answer in seconds (wait asks for longer). Console app: a console link for a loaded console is handed to the page (axfNative.open, no reload). Follow Amber no longer sends the phone a second open. The app catalog has its own nav section under Home and opens the Apps menu. Tests: test_console_commands.py (195), follow-amber test.py, nativeRules.test.mjs, hubPages/test.mjs, ShellRulesTest. Not tested on a phone.",
+   "source": "catalog",
+   "history": [
+    {
+     "at": "2026-12-11",
      "text": "Imported from the feature catalog"
     }
    ],
@@ -19551,6 +19348,47 @@
    ],
    "model": "opus",
    "modelReason": "Default: Opus 5.5"
+  },
+  {
+   "id": "m.app.xgallery",
+   "title": "X Gallery — photo and video gallery: the owner posts, albums (public or private with a link and password), a feed, visitors like and comment",
+   "area": "Modules",
+   "group": "Apps (apps/*)",
+   "kind": "feature",
+   "status": "partial",
+   "priority": "P1",
+   "wave": 1,
+   "effort": "",
+   "summary": "apps/xgallery (React/TS + FastAPI server), console plugin xgallery; xgallery.amberxai.com",
+   "ports": {},
+   "capabilities": [],
+   "dependsOn": [],
+   "catalog": [
+    "m.app.xgallery"
+   ],
+   "modules": [
+    "apps/xgallery"
+   ],
+   "files": [],
+   "acceptance": [],
+   "warnings": [],
+   "recommendations": [],
+   "previews": [],
+   "screenshots": [],
+   "links": [],
+   "tags": [
+    "modules"
+   ],
+   "notes": "Build x-gallery-photo-video-gallery-app-2 (Dec 5 2026). Web app apps/xgallery (react-ts template, view registry, ships the baked shared asset set and is listed in framework/schemas/shared-assets.json) with its FastAPI server (owner login, photo and video upload, albums with kind filters, private albums by link and password, feed, likes and comments; data through axf-data), console plugin xgallery (media, albums, feed and comment moderation panels), Dockerfile and deploy/install-xgallery.sh. CI job xgallery in android.yml: re-bake, typecheck, build, pytest apps/xgallery/server/tests. Partial until the app is launched at xgallery.amberxai.com and the look is picked in UI Review. Not in this build: the live room (own build); Android twin deferred.",
+   "source": "catalog",
+   "history": [
+    {
+     "at": "2026-12-11",
+     "text": "Imported from the feature catalog"
+    }
+   ],
+   "model": "opus",
+   "modelReason": "Security-adjacent (servers, shells, auth, deploy): Opus 5.5; Fable adds cybersecurity safeguards that slow this work down"
   },
   {
    "id": "x.home",
@@ -23162,81 +23000,6 @@
    "modelReason": "Brett asked to hold this for Fable (Oct 17 2026): cross-port contracts + many schema-validated assets",
    "edited": true,
    "modelEdited": true
-  },
-  {
-   "id": "x.console.pending",
-   "title": "Pending build list manager (console)",
-   "area": "Dev Console",
-   "kind": "epic",
-   "status": "built",
-   "priority": "P1",
-   "wave": 2,
-   "effort": "M",
-   "summary": "A console view for the pending build list: date added next to everything not built, date built next to built items, sortable by status and by date.",
-   "ports": {
-    "web": {
-     "status": "built",
-     "where": "apps/console-web/src/views/Pending.tsx"
-    }
-   },
-   "capabilities": [],
-   "dependsOn": [],
-   "catalog": [],
-   "modules": [],
-   "files": [
-    "framework/plan/pending-core.mjs",
-    "framework/plan/pending.json",
-    "framework/cli/pending.mjs",
-    "apps/console-web/src/views/Pending.tsx"
-   ],
-   "acceptance": [
-    {
-     "text": "Shows added date for unbuilt items and built date for built ones",
-     "done": true
-    },
-    {
-     "text": "Sort by status",
-     "done": true
-    },
-    {
-     "text": "Sort by date (added / built)",
-     "done": true
-    },
-    {
-     "text": "Reads and writes plan.json through the console API",
-     "done": true
-    }
-   ],
-   "warnings": [],
-   "recommendations": [],
-   "previews": [],
-   "screenshots": [],
-   "links": [],
-   "tags": [
-    "pending",
-    "waits-on-fable"
-   ],
-   "notes": "Pending build list (Oct 17 2026): wait for Fable before building.",
-   "source": "user",
-   "history": [
-    {
-     "at": "2026-10-17",
-     "text": "Added to the pending build list from claude.ai chat"
-    },
-    {
-     "at": "2026-10-18T04:10:52.490Z",
-     "text": "Added to the pending build list (waits on Fable)"
-    },
-    {
-     "at": "2026-10-18T04:22:02.806Z",
-     "text": "Built on Opus: console Pending view + /api/pending + MCP pending_list/pending_change"
-    }
-   ],
-   "model": "fable",
-   "modelReason": "Brett asked to hold this for Fable (Oct 17 2026): cross-port contracts + many schema-validated assets",
-   "edited": true,
-   "modelEdited": true,
-   "statusEdited": true
   },
   {
    "id": "x.lib.mcp",

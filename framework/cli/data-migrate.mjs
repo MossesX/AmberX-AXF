@@ -42,8 +42,7 @@ const enc = new TextEncoder();
 const utf8len = (s) => enc.encode(s).length;
 
 // ── source: walk the roots, map every file ────────────────────────────────────────────────────────────────────────────
-// Not data: package installs, and git checkouts inside a data folder (agent-swarm's job worktrees hold whole repo copies,
-// tens of GB). A folder with a `.git` entry (a clone's directory or a worktree's file) is a checkout.
+// Not data: package installs, and git checkouts inside a data folder (job worktrees hold whole repo copies, tens of GB). A folder with a `.git` entry (a clone's directory or a worktree's file) is a checkout.
 const SKIP_DIR = new Set(['node_modules', '.git']);
 export const isCheckout = (ents) => ents.some((e) => e.name === '.git');
 function walk(dir, out = [], top = true) {
@@ -127,7 +126,7 @@ function sourceItem(src) {
     lines.forEach((l, i) => { try { entries.push(JSON.parse(l)); } catch { bad.push(i + 1); } });
     if (bad.length) notes.push(`skipped ${bad.length} unparseable line(s): ${bad.slice(0, 5).join(', ')}`);
     // an entry over the 256 KiB entry limit moves as a record, and the journal keeps a pointer line in its place
-    // ({ large: <key>, rev?, at?, by?, action? }: what builds-store.mjs writes and journalOf reads back)
+    // ({ large: <key>, rev?, at?, by?, action? }: the pointer a reader follows)
     const extras = [];
     const stored = entries.map((e, i) => {
       if (utf8len(canonical(e)) <= LIMITS.entryBytes) return e;

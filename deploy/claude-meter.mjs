@@ -13,7 +13,7 @@
 // Cost = per assistant message (counted once per message id, last usage wins) × the model's price in
 // framework/schemas/model-pricing.json (no prices in code); a `result` event's total_cost_usd replaces the estimate for
 // that run, so the final value matches what Claude Code reports. Several runs (account switches) add up.
-// Brief only (headless-context@1, Nov 8 2026): `start` = the context of the run's first request (start tokens, its cost,
+// headless-context@1: `start` = the context of the run's first request (start tokens, its cost,
 // a warning over Claude settings headless.startTokenWarn) and `context` = brief only or not plus what the init event
 // says loaded (tools, MCP servers, skills…). A brief-only run (lean) has no CLAUDE.md chain to put on the chain.
 import { existsSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs';

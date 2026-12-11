@@ -141,6 +141,7 @@ button:disabled { cursor: not-allowed; }
 :focus-visible { outline: 2px solid var(--fx-focus); outline-offset: 2px; }
 code, .fx-mono { font-family: var(--fx-font-mono); font-size: var(--fx-type-scale-sm); }
 h1, h2, h3 { font-family: var(--fx-font-display); font-weight: var(--fx-heading-weight, 650); letter-spacing: var(--fx-tracking, 0); margin: 0; line-height: 1.2; }
+h4 { margin: 0; line-height: 1.2; } /* same reset as the larger headings: a layout's gap spaces it, not the browser's default margin (.fx-md keeps its own document margins) */
 
 /* Smooth hot-swap: colors, radii and shadows glide between assets */
 .fx-shell, .fx-shell *, .fx-popover, .fx-popover *, .fx-dialog, .fx-toast {
@@ -598,6 +599,20 @@ button.fx-banner__badge:focus-visible { outline: 2px solid var(--fx-accent); out
 [data-fx-ctx='compact'] .fx-ctx .fx-menu__item { padding: var(--fx-dens-gap-md) var(--fx-dens-gap-xl); font-size: var(--fx-type-scale-sm); }
 [data-fx-ctx='roomy'] .fx-ctx { padding: var(--fx-dens-gap-lg); min-width: 250px; }
 [data-fx-ctx='roomy'] .fx-ctx .fx-menu__item { padding: var(--fx-dens-gap-xl) var(--fx-dens-gap-2xl); }
+/* context-menu rebuild (Nov 20 2026): the quick-action icon strip on top (items with place: toolbar) and Search
+   anywhere pinned at the bottom; both stay put while the list between them scrolls */
+.fx-ctx__bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-xs);
+  padding: 0 0 var(--fx-dens-gap-md); margin-bottom: var(--fx-dens-gap-md); border-bottom: var(--fx-border-w) solid var(--fx-border);
+}
+.fx-ctx__tool { width: var(--fx-row-h); height: var(--fx-row-h); }
+.fx-ctx__tool:disabled { opacity: var(--fx-opacity-disabled); }
+.fx-ctx > .fx-search.fx-ctx__search {
+  margin: var(--fx-dens-gap-md) 0 0; flex: none; min-width: 0; width: auto;
+}
+.fx-ctx .fx-menu__item.is-active { background: var(--fx-accent-soft); }
+.fx-ctx .fx-menu__item .fx-search__kind { margin-inline-start: auto; }
+:where([data-fx-narrow]) .fx-ctx__tool { width: max(calc(var(--fx-space) * 5.5), 2.75rem); height: max(calc(var(--fx-space) * 5.5), 2.75rem); }
 [data-fx-ctx='glass'] .fx-ctx, [data-fx-ctx='glass'] .fx-ctx .fx-popover {
   background: color-mix(in srgb, var(--fx-surface) calc(var(--fx-opacity-glass) * 100%), transparent);
   backdrop-filter: blur(var(--fx-blur)) saturate(1.4); -webkit-backdrop-filter: blur(var(--fx-blur)) saturate(1.4);
@@ -679,6 +694,9 @@ button.fx-banner__badge:focus-visible { outline: 2px solid var(--fx-accent); out
   border-radius: 999px; background: var(--fx-accent); color: var(--fx-accent-text);
   font-size: var(--fx-type-root-2xs); font-weight: 700; line-height: 16px; text-align: center; pointer-events: none;
 }
+/* a labelled button keeps its counter in the flow after the label (a corner badge drew over the label's last letters);
+   icon-only buttons keep the corner badge */
+.fx-toolbtn:has(> .fx-toolbtn__label) > .fx-toolbtn__badge { position: static; margin-inline-start: calc(var(--fx-dens-gap-sm) * -1); }
 .fx-search {
   display: flex; align-items: center; gap: var(--fx-dens-gap-lg); margin-left: auto; flex: 0 1 260px; min-width: 150px;
   background: var(--fx-surface); border: var(--fx-border-w) solid var(--fx-border);
@@ -888,11 +906,18 @@ button.fx-banner__badge:focus-visible { outline: 2px solid var(--fx-accent); out
 .fx-small { font-size: var(--fx-type-scale-sm); }
 .fx-stack { display: flex; flex-direction: column; gap: var(--fx-dens-gap-2xl); }
 .fx-stack--lg { gap: var(--fx-dens-gap-4xl); }
+.fx-stack--sm { gap: var(--fx-dens-gap-md); }
+.fx-stack--xs { gap: var(--fx-dens-gap-xs); }
 .fx-row { display: flex; align-items: center; gap: var(--fx-dens-gap-xl); }
 .fx-row--wrap { flex-wrap: wrap; }
 .fx-row--end { justify-content: flex-end; flex-wrap: wrap; }
+.fx-row--between { justify-content: space-between; }
 .fx-row--tight { gap: var(--fx-dens-gap-lg); }
 .fx-grow { flex: 1; }
+.fx-link { color: var(--fx-accent); text-decoration: none; }
+.fx-link:hover, .fx-link:focus-visible { text-decoration: underline; }
+.fx-error { margin: 0; color: var(--fx-danger); }
+.fx-input--sm { min-height: 0; padding-block: var(--fx-dens-gap-2xs); font-size: var(--fx-type-scale-xs); }
 .fx-grid { display: grid; gap: var(--fx-dens-gap-3xl); grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
 .fx-rot--90 { transform: rotate(-90deg); }
 
@@ -1726,6 +1751,7 @@ h2 { line-height: var(--fx-type-line-tight); }
 code, .fx-mono { font-size: var(--fx-type-mono-size); }
 .fx-stack { gap: var(--fx-dens-gap-2xl); }
 .fx-stack--lg { gap: var(--fx-dens-gap-3xl); }
+.fx-stack--sm { gap: var(--fx-dens-gap-md); }
 .fx-grid { gap: var(--fx-dens-gap-xl); }
 .fx-btn { min-height: var(--fx-size-button-height); padding: var(--fx-dens-pad-control) var(--fx-size-button-pad-x); font-size: var(--fx-size-button-font); font-weight: var(--fx-type-weights-medium); gap: var(--fx-dens-gap-md); }
 .fx-btn--sm { min-height: 0; padding: var(--fx-dens-gap-2xs) var(--fx-dens-gap-lg); font-size: var(--fx-type-scale-xs); gap: var(--fx-dens-gap-xs); }
@@ -1911,33 +1937,6 @@ html[data-axf-help='on'] button[data-axf-help-id], html[data-axf-help='on'] [rol
 :where([data-fx-small]) .fx-help-panel { left: var(--fx-dens-gap-lg); right: var(--fx-dens-gap-lg); bottom: var(--fx-dens-gap-lg); width: auto; }
 :where([data-fx-small]) .fx-help-intro { bottom: var(--fx-dens-gap-lg); }
 
-/* What Brett said (build-origin@1, framework/react/components/BuildOrigin.tsx): his words first on every expanded build,
-   as a speech bubble; the brief collapsed below; addenda in order. Tokens only. */
-.axf-origin { display: flex; flex-direction: column; gap: var(--fx-dens-gap-md); padding: var(--fx-dens-gap-lg) 0; min-width: 0; }
-.axf-origin__label { display: inline-flex; align-items: center; gap: var(--fx-dens-gap-sm); font-size: var(--fx-type-scale-xs); font-weight: 600; color: var(--fx-muted); text-transform: uppercase; letter-spacing: 0.04em; }
-.axf-origin__said { margin: 0; display: flex; flex-direction: column; gap: var(--fx-dens-gap-sm); min-width: 0; }
-.axf-origin__bubble {
-  position: relative; margin: 0; padding: var(--fx-dens-gap-lg) var(--fx-dens-gap-xl); border-radius: var(--fx-radius-lg); border-top-left-radius: var(--fx-radius-sm);
-  background: var(--fx-accent-soft); color: var(--fx-text); border: var(--fx-border-w) solid color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-muted) * 100%), transparent);
-  font-size: var(--fx-type-scale-md); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere;
-}
-.axf-origin__bubble::before { content: '\201C'; color: var(--fx-accent); font-weight: 700; margin-right: var(--fx-dens-gap-xs); }
-.axf-origin__bubble::after { content: '\201D'; color: var(--fx-accent); font-weight: 700; margin-left: var(--fx-dens-gap-xs); }
-.axf-origin__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-md); font-size: var(--fx-type-scale-xs); color: var(--fx-muted); }
-.axf-origin__link { display: inline-flex; align-items: center; gap: var(--fx-dens-gap-xs); color: var(--fx-accent); text-decoration: none; }
-.axf-origin__link:hover { text-decoration: underline; }
-.axf-origin__by, .axf-origin__none { font-size: var(--fx-type-scale-xs); color: var(--fx-muted); }
-.axf-origin--empty { flex-direction: row; align-items: center; gap: var(--fx-dens-gap-md); }
-.axf-origin__brief { display: flex; flex-direction: column; align-items: flex-start; gap: var(--fx-dens-gap-sm); min-width: 0; }
-.axf-origin__brief-text {
-  margin: 0; width: 100%; box-sizing: border-box; max-height: calc(var(--fx-row-h) * 12); overflow: auto; padding: var(--fx-dens-gap-lg);
-  border-radius: var(--fx-radius-md); background: var(--fx-surface2); border: var(--fx-border-w) solid var(--fx-border);
-  font-family: var(--fx-font-mono); font-size: var(--fx-type-scale-xs); color: var(--fx-text); white-space: pre-wrap; overflow-wrap: anywhere;
-}
-.axf-origin__addenda { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--fx-dens-gap-md); }
-.axf-origin__addenda > li { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xs); }
-.axf-origin-sub { display: block; font-size: var(--fx-type-scale-xs); color: var(--fx-muted); font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-
 /* ---------------------------------------------------------------- data cards (card@1, react/components/DataCard.tsx)
    One card engine draws any data; every value here is a token, so a theme or scale swap restyles every card. */
 .fx-dcard { min-width: 0 }
@@ -1975,19 +1974,6 @@ html[data-axf-help='on'] button[data-axf-help-id], html[data-axf-help='on'] [rol
 .fx-dcard__bar { flex: 1 1 0; min-width: 0; background: var(--fx-accent); border-radius: var(--fx-radius-sm) var(--fx-radius-sm) 0 0 }
 .fx-dcard__table { font-size: var(--fx-type-scale-sm) }
 .fx-dcard__table td { overflow-wrap: anywhere }
-
-/* Priority tag on a build (components/PriorityTag.tsx): a tappable chip, and its dialog's list of what is waiting */
-.axf-priority { cursor: pointer; white-space: nowrap; }
-.axf-priority[data-axf-priority='P0'] { background: color-mix(in srgb, var(--fx-danger) calc(var(--fx-opacity-tint) * 100%), transparent); border-color: var(--fx-danger); color: var(--fx-danger); }
-.axf-priority[data-axf-priority='P1'] { background: color-mix(in srgb, var(--fx-warning) calc(var(--fx-opacity-tint) * 100%), transparent); border-color: var(--fx-warning); color: var(--fx-warning); }
-.axf-priority[data-axf-priority='P2'] { background: var(--fx-accent-soft); border-color: transparent; color: var(--fx-accent); }
-.axf-priority[data-axf-priority='P3'] { background: var(--fx-surface3); border-color: transparent; color: var(--fx-muted); }
-.axf-priority:focus-visible { outline: var(--fx-border-w) solid var(--fx-accent); }
-.axf-priority-panel__build { margin: 0; overflow-wrap: anywhere; }
-.axf-priority-panel__head { margin: 0; }
-.axf-priority-panel__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--fx-dens-gap-sm); }
-.axf-priority-panel__row { width: 100%; justify-content: flex-start; flex-wrap: wrap; column-gap: var(--fx-dens-gap-xl); text-align: start; height: auto; }
-.axf-priority-panel__title { overflow-wrap: anywhere; }
 
 /* Asset overrides: a setting an asset overrides is marked in the controlled-item colour (Settings → Appearance) */
 .axf-controlled { border-inline-start: calc(var(--fx-border-w) * 3) solid var(--fx-warning); padding-inline-start: var(--fx-dens-gap-sm); }

@@ -67,6 +67,13 @@
         "text": "Roll colour themes, or every themeable part a skin leaves open (style, layout and behaviour are the skin's sections).",
         "kind": "screen",
         "draft": true
+      },
+      {
+        "target": "only",
+        "title": "only",
+        "text": "Shows “only”. Part of Theme manager.",
+        "kind": "button",
+        "draft": true
       }
     ],
     "intros": []

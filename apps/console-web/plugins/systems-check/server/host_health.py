@@ -187,7 +187,7 @@ def register(registry: Any, root: Path, client: Callable[[], hs.HostServices] = 
     out = []
     registry.register({"id": "host-api", "label": "Host API (host services)", "service": "host", "order": 26, "severity": "error",
                        "run": host_api_probe(client, ids), "interval": 60,
-                       "breaks": "Every part of the console that runs on the host (builds-live, shipped-features, hub sync, agent jobs, host checks, maintenance, the lander and watchdogs) can't be seen or driven from the console.",
+                       "breaks": "Every part of the console that runs on the host (hub sync, host checks, maintenance, the token save, the nightly deploy and the console update) can't be seen or driven from the console.",
                        "instructions": ["On the VPS: systemctl status axf-host-api", "Not installed yet: bash /opt/axf/deploy/install-host-services.sh",
                                         "From the console: Settings → Plugins → Host services"],
                        "autoFix": {"label": "Restart the host API", "run": lambda: _vps(registry, HOST_API_FIX)}}, "systems-check")

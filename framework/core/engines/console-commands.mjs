@@ -18,7 +18,7 @@
  *            app `molly/console-web` + host `molly` inside Molly; front = visible and shown by its host)
  *   message  { $axf: 'console-command@1', id, op: open|run|back|home|close|refresh|screenshot, kind?, target?, label?, spec?, anchor?, arg?, focus?, hard?,
  *            selector?, address?, by, at }
- *            focus = what to bring forward on the opened screen (a tab or an item: a build id on the Build orchestrator);
+ *            focus = what to bring forward on the opened screen (a tab or an item on that screen);
  *            the console runs the screen's own `<screen>.focus:<focus>` action when it has one.
  *            op screenshot: the console captures what it shows (the whole page, or the element a console-control@1 `address`
  *            or a CSS `selector` names) as a PNG no wider than CONSOLE_SHOT_MAX_WIDTH, uploads it, and acks with the screen
@@ -226,8 +226,8 @@ const LEADING = /^((open|show|go|to|the|my)\s+)+/i;
 const screenAliases = (i) => (Array.isArray(i?.keywords) ? i.keywords : []).filter((k) => foldWords(k).includes(' '));
 
 /**
- * A screen named by its exact id, title or alias followed by what to focus on it: "build-orchestrator pending",
- * "Build orchestrator / pending", "build-orchestrator:my-build" → { item, focus }. The longest screen name wins; null
+ * A screen named by its exact id, title or alias followed by what to focus on it: "plan-studio-2 trash",
+ * "Plan Studio 2.0 / trash", "plan-studio-2:my-plan" → { item, focus }. The longest screen name wins; null
  * when the path doesn't start with one (or nothing follows it).
  */
 export function consoleSplitFocus(screens, path) {

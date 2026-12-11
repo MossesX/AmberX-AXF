@@ -161,7 +161,6 @@
           "tier": 2,
           "name": "publishers",
           "services": [
-            "builds-live",
             "hub-sync"
           ]
         },
@@ -169,16 +168,14 @@
           "tier": 3,
           "name": "independent loops",
           "services": [
-            "maintenance",
-            "shipped-features"
+            "maintenance"
           ]
         },
         {
           "tier": 4,
           "name": "host actions",
           "services": [
-            "systems-check",
-            "agent-swarm"
+            "systems-check"
           ]
         },
         {

@@ -146,10 +146,10 @@ data); REST `POST /api/console/screenshot`; CLI `axf console screenshot [--addre
 image, prints the state in one line). Limits: fonts and images loaded from URLs inside the clone may fall back, and a browser that
 taints foreignObject canvases (Safari) answers failed with the reason. `console.nav get here` (`console_where`) also reports the
 open tabs and the selection now, as of the console's last beat.
-Focus on a screen: `act open` on `console.screens` takes `input.focus` or a path "<screen id or title> <rest>" ("build-orchestrator
-pending", `consoleSplitFocus`); the message carries `focus` and the console runs the screen's own `<screen>.focus:<focus>` action.
-The console server asks the capability `console-focus@1` (the Build orchestrator provides it) to map `build:<id>` (or a bare build id that is no screen id) to its screen with that focus: the build's
-tab opens, its row scrolls into view, expands and stays highlighted.
+Focus on a screen: `act open` on `console.screens` takes `input.focus` or a path "<screen id or title> <rest>" ("plan-studio-2
+trash", `consoleSplitFocus`); the message carries `focus` and the console runs the screen's own `<screen>.focus:<focus>` action.
+The console server asks the capability `console-focus@1` (provided by the plugin that owns the screen; none does today) to map
+`<kind>:<id>` to its screen with that focus.
 
 **Follow Amber** (build follow-amber, Nov 3 2026, Brett): one switch for the owner's consoles. While it is on, a Claude session
 calls MCP `console_show` {target, highlight?, say?} every time it mentions something in the console; the Follow Amber plugin

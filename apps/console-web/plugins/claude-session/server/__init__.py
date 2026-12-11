@@ -4,7 +4,7 @@ Every Claude session (voice / chat Amber, Claude Code, headless) works AS a crew
 2026). A session calls `claude_session_start` first; with "Ask me every session" on, the console pops the agent
 picker for Brett (and axHub gets one held approval as the fallback, which reaches his phone through the AmberX app).
 Until he answers, the session is the default agent. `claude_session_agent` tells a session who it is now; `claude_session_book`
-puts its cost, time and commits on that agent's card (capability axf.crew@1, the Agent swarm).
+puts its cost, time and commits on that agent's card (capability axf.crew@1, provided by a crew plugin; none ships since the Agent swarm was removed).
 
 The console adds the console-token check (every method) and the 404 while disabled; the plugin commands plugin turns
 these routes into REST, MCP (`claude_session_<command>`) and CLI (`axf claude-session <command>`) commands. Only Brett answers an ask:
@@ -13,7 +13,7 @@ the axHub approval that carries the ask's ticket. Tickets are never shown to a s
 only to Brett's click). Nothing here calls a model.
 
 One enforced session start (session-start@1, framework/spec/SESSION-START.md): `claude_session_start` answers one
-bundle (agent, Claude settings, the builds the session already started, the rules to load, session recording, its
+bundle (agent, Claude settings, the rules to load, session recording, its
 in-progress banner entry) with a check-in token, and the session is recorded as `checkedIn`. `check-in` tells anything
 that guards a session's writes whether it checked in; capability `axf.claude-sessions@1` does the same for plugins.
 """
@@ -43,7 +43,6 @@ router = APIRouter()
 FOLDER = Path(__file__).resolve().parents[1].name
 TAG = "agent-pick@1"
 CREW = "axf.crew@1"
-SLOTS = "axf.agent-slots@1"
 SELF = "axf.claude-sessions@1"
 BANNER = "axf.activity@1"
 CLIENTS = ("voice", "chat", "code", "headless")
@@ -124,7 +123,7 @@ def _lapse(d: dict[str, Any]) -> None:
             s.update(status="default", answeredAt=now_iso(), answeredBy="no answer (kept the default)")
 
 
-# ---------------------------------------------------------------- the crew (capability axf.crew@1, the Agent swarm)
+# ---------------------------------------------------------------- the crew (capability axf.crew@1)
 
 def crew(fresh: bool = False) -> list[dict[str, Any]]:
     svc = plugin_services.get(CREW)
@@ -335,12 +334,7 @@ def picker() -> dict[str, Any]:
     """The agent picker: every crew agent (avatar, status, current job, today's cost, hours, pay, rating, all stats), the settings and live sessions."""
     roster = crew()
     d = read()
-    slots_svc = plugin_services.get(SLOTS)
-    try:
-        slots = slots_svc.status() if slots_svc else None
-    except Exception:  # noqa: BLE001
-        slots = None
-    return {"settings": d["settings"], "default": default_agent(d, roster)[0], "crew": bool(roster), "rows": picker_rows(d, roster, slots),
+    return {"settings": d["settings"], "default": default_agent(d, roster)[0], "crew": bool(roster), "rows": picker_rows(d, roster, None),
             "sessions": [_public(s, d, roster) for s in reversed(d["sessions"][-30:])]}
 
 
@@ -371,14 +365,13 @@ def check_in(s: dict[str, Any]) -> None:
     s["checkedIn"] = {"at": c.get("at") or now_iso(), "lastAt": now_iso(), "count": int(c.get("count") or 0) + 1}
 
 
-def start_bundle(s: dict[str, Any], public: dict[str, Any], named: list[str], known: bool) -> dict[str, Any]:
+def start_bundle(s: dict[str, Any], public: dict[str, Any]) -> dict[str, Any]:
     """session-start@1: the whole answer of a start. `s` is a copy of the stored session, `public` what the session may
-    see of itself; `known` = the session gave its own id (only then can a build already name it)."""
+    see of itself."""
     marker = bundle.write_marker(data_dir(), s)
     return {
         "$axf": bundle.TAG, **public,
         "settings": bundle.settings(),
-        "builds": bundle.builds(Path(cx.ROOT), s["id"] if known else "", named),
         "rules": bundle.rules(Path(cx.ROOT), s["client"]),
         "recording": bundle.recording_now(s, hub_connected()),
         "banner": bundle.banner_of(s, public["agent"]["name"], plugin_services.get(BANNER) is not None),
@@ -388,9 +381,9 @@ def start_bundle(s: dict[str, Any], public: dict[str, Any], named: list[str], kn
 
 @router.post("/session-start")
 async def session_start(request: Request) -> dict[str, Any]:
-    """Every Claude session calls this first: {client: voice|chat|code|headless, summary, agent? (a headless brief's named agent), session? (its own id), build? (a headless brief's build id)}.
+    """Every Claude session calls this first: {client: voice|chat|code|headless, summary, agent? (a headless brief's named agent), session? (its own id)}.
     Answers one bundle (session-start@1): the agent to work as now (the default until Brett picks) with its persona / voice notes, avatar and intro; settings (the Claude settings in force);
-    builds (the ones this session already started); rules (the files to load, with hashes); recording (started, or why not); banner (its in-progress entry); checkIn (the check-in token: keep it in AXF_SESSION_CHECKIN).
+    rules (the files to load, with hashes); recording (started, or why not); banner (its in-progress entry); checkIn (the check-in token: keep it in AXF_SESSION_CHECKIN).
     With Ask me every session on, Brett gets the picker as a console pop-up (and an axHub approval as the fallback); poll claude_session_agent for his answer."""
     body = await _body(request)
     client = str(body.get("client") or "")
@@ -400,7 +393,6 @@ async def session_start(request: Request) -> dict[str, Any]:
     sid = str(body.get("session") or "") or f"cs-{int(time.time() * 1000):x}{secrets.token_hex(3)}"
     if not ID.match(sid):
         raise HTTPException(400, "session is letters, digits, dots, dashes and underscores (at most 80)")
-    named = [str(b) for b in (body.get("builds") if isinstance(body.get("builds"), list) else [body.get("build")]) if isinstance(b, str) and b][:5]
     roster = crew()
     fresh = False
     with store() as d:
@@ -423,7 +415,7 @@ async def session_start(request: Request) -> dict[str, Any]:
         public, snap = _public(s, d, roster), dict(s)
     if fresh:
         ask_recorder(snap)
-    return await asyncio.to_thread(start_bundle, snap, public, named, known)
+    return await asyncio.to_thread(start_bundle, snap, public)
 
 
 @router.get("/check-in")
@@ -527,7 +519,7 @@ async def book(request: Request) -> dict[str, Any]:
             entry[k] = body[k]
     svc = plugin_services.get(CREW)
     if svc is None:
-        raise HTTPException(503, "the Agent swarm (axf.crew@1) is off: nothing to book on")
+        raise HTTPException(503, "no crew plugin (axf.crew@1) is on: nothing to book on")
     try:
         run = svc.book(entry)
     except ValueError as e:

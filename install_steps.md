@@ -304,7 +304,6 @@ bash /opt/axf/deploy/claude-pick.sh --install    # `claude` starts on your plan 
 exec bash -l
 node /root/axHub/clients/claude-code/claude-sync.mjs install
 CLAUDE_SYNC_OWNERS=<you> claude-sync login          # paste AXHUB_MCP_TOKEN (stored 0600)
-node /opt/axf/apps/console-web/plugins/codebase-changes/changes.mjs hooks install   # axf-plugin:codebase-changes
 cd /opt/axf && claude                               # starts on your Claude plan with Opus (no questions); /login once
 ```
 
@@ -408,9 +407,8 @@ VPS helpers (once per server, root): `sh framework/deploy/install-github-helpers
 | Console banner | Claude badge green, no Keys needed banner |
 | Systems check | all green, or only items you chose to skip |
 | On the VPS: `cd /opt/axf && node framework/cli/project.mjs validate --all` | passes |
-| `node framework/cli/pending.mjs` | lists the pending builds |
 | `claude-sync status` | the repo's projects, nothing held |
-| New Claude Code session: "What are the rules before a build?" | model pick, pending list, one agent, threads file |
+| New Claude Code session: "What are the rules before a build?" | model pick, one agent, threads file |
 
 ---
 
@@ -435,116 +433,6 @@ From then on:
 
 ---
 
-## Part I: How to set up the agent swarm
-
-The agent swarm (console → Builds → **Agent swarm**, plugin `apps/console-web/plugins/agent-swarm`) runs builds as
-small headless jobs, each on the cheapest model that can do it. It ships switched on with eight agents. Everything
-below is in the console; the same actions work from the shell with
-`node apps/console-web/plugins/agent-swarm/swarm.mjs …` (run in `/opt/axf`, or `docker exec axf-console …`). <!-- axf-plugin:agent-swarm -->
-
-### Step 27. Check the crew (and hire more)
-
-1. Open **Agent swarm → Crew**. Each card shows the agent's specialty, hire date, status, salary and spend.
-2. To hire another agent, add an `agent@1` entry to `agents/roster.json` (id, name, role, `skill`, specialty,
-   keywords, paths, models cheapest first, tools, `maxTurns`, `tokenBudget`, `salary`, `hiredAt`, avatar,
-   catchphrase, bio). Then give it a one-page skill file `agents/skills/<skill>.md` (`agent-skill@1`, under 50 lines).
-3. Check it: `node apps/console-web/plugins/agent-swarm/swarm.mjs roster` (no problems listed = hired), then commit <!-- axf-plugin:agent-swarm -->
-   and push. The new agent appears on Crew after the console redeploys.
-
-### Step 28. Statuses
-
-**Agents** tab, the agent's row: pick a status from the dropdown and add a note.
-
-| Status | Gets work? |
-| --- | --- |
-| On duty | yes |
-| Off duty | no, keeps everything |
-| Injured | no; flagged for a fix |
-| Medical leave | no until the date you set, then back on duty by itself |
-| Probation | small jobs only (15 min or less); you're told every run |
-| Fired | never again; kept greyed in history |
-| Custom | you name it and tick whether it gets work |
-
-**Discipline** is on each profile (tap a card): **Suspend** for a time with a reason; **Rehire** brings back a
-suspended, fired or quit agent. Agents rage-quit by themselves after a run of failed jobs; set how many on the
-Agents tab (**Rage-quit after**, default 3). Shell: `swarm.mjs act status <agent> off-duty "<note>"`,
-`swarm.mjs act suspend <agent> <hours> <reason>`, `swarm.mjs act rehire <agent>`.
-
-### Step 29. Salaries
-
-A salary is the agent's **weekly budget in dollars**. When it's spent the agent is broke and takes no new jobs until
-payday (Monday, UTC) or a top-up.
-
-- Change it on the Agents tab (**Salary / week**) or on the profile's **Pay** section. Higher = a raise, lower = docked;
-  Boss posts it in the group chat.
-- **Top up** gives a broke agent more for this week only.
-- Finishing a job under its budget earns a bonus on the card (bragging rights, not money).
-- Shell: `swarm.mjs act salary <agent> <usd> "<why>"`, `swarm.mjs act topup <agent> <usd>`.
-
-### Step 30. The group chat switch
-
-1. **Agent swarm → Group chat**: the switch at the top turns the chat on or off for everybody; each agent has its own
-   switch too. Off = nothing is posted and banter costs nothing.
-2. **Chat settings**: the vibe slider (1 = straight to the point, 500 = off the rails) is a hard ceiling; anything
-   above it is toned down or dropped. Chattiness, cussing and drama sliders, per-agent overrides, a daily banter
-   budget and presets (All business, Work crew, Break room, Off the rails, or save your own).
-3. **Color by vibe**: a setting (also on the chat's right-click menu) that shades messages by their vibe score.
-4. Shell: `swarm.mjs act chat on|off`, `swarm.mjs act chat <agent> off`, `swarm.mjs act preset crew` (business, crew, breakroom, rails),
-   `swarm.mjs act vibe 100`.
-
-### Step 31. ID cards
-
-**Agent swarm → ID cards** shows every card design (corporate badge, license, trading card, backstage pass, plus any
-you save) with a real agent in the current theme. **Make default** picks the design everyone gets; **Edit as new**
-opens the designer (fields per side, labels, logo place, finish) and saves a new design. On a profile, **ID card**
-picks a design for that agent and edits their card details (name, role, specialty, photo link, employee ID, internal
-email, hire date, catchphrase, signature). Cards take their colours from the theme, so a theme switch rebrands them.
-
-## Part J: Jobs and the crew
-
-Recurring work (walkthrough videos, site checks, screenshots, landing builds, banner cleanup, voice QA) is done by
-hired agents who each own a **job type**, not by anonymous one-off builds. Job types are `job-type@1` assets in
-`framework/assets/job-type/`; the crew is in the agent swarm's roster. Console → Builds → **Agent swarm → Jobs**. <!-- axf-plugin:agent-swarm -->
-
-### Step 32. Meet the crew
-
-| Agent | Owns | Model | Trigger |
-| --- | --- | --- | --- |
-| Reel Rhonda | AmberX walkthrough video (`amberx-walkthrough`) | Sonnet | on demand |
-| Ping Paulie | Site health check (`site-check`, read-only) | Sonnet | every 6 h |
-| Snap Sully | UI Review screenshots (`ui-screenshots`) | Sonnet | on demand |
-| Landin' Lenny | Land a finished build (`land-build`) | Opus | event `build.finished` |
-| Janitor Joey | Banner cleanup (`banner-cleanup`) | Sonnet | daily 09:00 UTC |
-| Earl the Ear | Voice listener QA (`listener-qa`) | Sonnet | event `amberx.voice-regression` |
-
-They are normal swarm agents: ID cards, statuses, salaries (weekly budgets) and the group chat all work the same
-(Part I). They never get build steps from the planner (`jobsOnly`). Each card lists the jobs the agent owns.
-
-### Step 33. Run a job
-
-1. **Agent swarm → Jobs**: one card per job type with its owner, trigger, last run, next scheduled run and cost.
-2. Tap **Run**, fill the inputs (blank = the default), **Preview brief** to see exactly what the agent gets, then
-   **Start**. The run opens in the console's Terminal as `axf-<agent>-<job>`.
-3. From a shell (or any Claude session): `node framework/cli/agent-job.mjs <job-type> --input key=value` (run in `/opt/axf`,
-   or `docker exec axf-console …`). `--dry-run` prints the brief and the command; `list` shows everything.
-4. A run is refused (exit 3, reason printed) when the owner is off duty, benched or broke, or its pay left this week
-   is under the run's cap. Fix it on the Agents tab (status, salary, top up), then run again.
-
-### Step 34. Schedules and events
-
-- `node framework/cli/agent-job.mjs due --run` starts every scheduled job that is due. To run it on its own, add a
-  cron line on the VPS, e.g. `*/30 * * * * cd /opt/axf && node framework/cli/agent-job.mjs due --run`.
-- `node framework/cli/agent-job.mjs event build.finished --run --input branch=<b>` starts the jobs an event triggers.
-- Finished runs are booked on the agent (stats, spend, report in the chat) the next time Jobs is opened, or with
-  `agent-job.mjs sweep`. Each run's final report is kept in the swarm's data folder (`job-reports/<run>.md`).
-
-### Step 35. A new kind of job
-
-1. Copy a file in `framework/assets/job-type/`, give it a new `id`, the owning `specialty`, model, budget, trigger,
-   brief (with `{{input}}` placeholders) and outputs (a UI Review group name must carry `{{when}}`).
-2. `node framework/cli/axf.mjs validate --framework` must pass.
-3. If nobody has that specialty, **Jobs** shows **Unassigned job** with **Hire**: one tap adds an agent who owns it
-   (`agent-job.mjs hire <job-type>` does the same). Rename them on their ID card.
 ## Part K: The Chat viewer (every session, searchable, as audio)
 
 The Chat viewer (console → Plugins → **Chat viewer** or Apps → **Chats**; AmberX → **Chats**; plugin

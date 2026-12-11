@@ -184,7 +184,7 @@ _FOLDER = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 USER_READ_PATHS = frozenset({
     "/api/health", "/api/me", "/api/catalog", "/api/tracker", "/api/libraries", "/api/boilerplates",
     "/api/boilerplates/items", "/api/app-defaults", "/api/plugin-index", "/api/modules", "/api/templates", "/api/ported-kits",
-    "/api/library-templates", "/api/plan", "/api/pending", "/api/build-queue", "/api/plugins",
+    "/api/library-templates", "/api/plan", "/api/plugins",
 })
 ADMIN_PAGES = ("/data/", "/panel")
 

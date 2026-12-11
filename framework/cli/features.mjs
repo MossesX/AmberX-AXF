@@ -23,7 +23,7 @@
  *                framework/catalog/status.json. Two copies that disagree: the hub's value is the row's, the repo's entry
  *                is kept on the row and the difference is listed
  *   tracker      the same two places (tracker.json)
- *   manifests    _claude/builds/shipped/*.json (shipped-files.mjs shippedDir)
+ *   manifests    only with --shipped <dir> (the old Shipped features manifests)
  *   --status <file> --tracker <file> --shipped <dir>   read exactly these instead (one copy, named `given`)
  *
  * Environment
@@ -96,12 +96,11 @@ export async function readSources({ env = process.env, given = {} } = {}) {
     shipped = given.shipped ? resolve(given.shipped) : '';
   } else {
     const { persistRoot } = await import('./persist.mjs');
-    const { shippedDir } = await import('./shipped-files.mjs');
     const hub = persistRoot();
     // the hub copy is read where it is (never created by reading it)
     if (hub && (existsSync(join(hub, STATUS_REL)) || existsSync(join(hub, TRACKER_REL)))) copy('hub', join(hub, STATUS_REL), join(hub, TRACKER_REL));
     copy('repo', join(REPO, STATUS_REL), join(REPO, TRACKER_REL));
-    shipped = shippedDir(env);
+    shipped = '';
   }
   const manifests = [];
   if (shipped) {

@@ -2,8 +2,8 @@
 /**
  * no-json-data@1 (Brett, Nov 18 2026: "I don't want any data stored in JSON period. Everything needs to be a Postgres
  * table."): runtime code may not add a new direct write of a JSON / JSONL data file. Data goes through data-store@1
- * (Node `framework/core/data-files.mjs` readJson/writeJson…, `persist.mjs` readData/writeData, the builds store through
- * `builds-store.mjs`; the console server through `server/data_store.py`), which puts it in axf-data's Postgres tables.
+ * (Node `framework/core/data-files.mjs` readJson/writeJson…, `persist.mjs` readData/writeData;
+ * the console server through `server/data_store.py`), which puts it in axf-data's Postgres tables.
  *
  * A ratchet, not a rewrite: the direct writes that exist today are counted per file in
  * `framework/spec/json-data-writes.baseline.json`; this check fails when a file not in it gains one, or a file's count

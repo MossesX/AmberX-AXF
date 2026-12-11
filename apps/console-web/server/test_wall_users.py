@@ -95,11 +95,11 @@ ok(c.get("/api/me", headers={"authorization": f"Bearer {TOKEN}"}).json()["admin"
 
 print("what a user may reach")
 ok(c.get("/", headers=user()).status_code == 200, "the page itself")
-for p in ("/api/catalog", "/api/plugins", "/api/plan", "/api/pending"):
+for p in ("/api/catalog", "/api/plugins", "/api/plan"):
     ok(c.get(p, headers=user()).status_code != 403, f"read {p}")
 for m, p in (("GET", "/api/terminal"), ("GET", "/api/events"), ("GET", "/api/alerts"), ("POST", "/api/token/reset"),
              ("GET", "/api/plugin-services"), ("GET", "/api/plugin-lifecycle"), ("POST", "/api/options"),
-             ("GET", "/api/standards/projects"), ("POST", "/api/ws-ticket"), ("GET", "/mcp"), ("POST", "/api/pending"),
+             ("GET", "/api/standards/projects"), ("POST", "/api/ws-ticket"), ("GET", "/mcp"),
              ("GET", "/api/project"), ("GET", "/api/servers")):
     ok(c.request(m, p, headers=same(user())).status_code == 403, f"{m} {p} is admins only")
 ok(c.get("/api/terminal", headers=user(perms="*.*,console.*")).status_code == 403, "no permission opens admin-only routes")

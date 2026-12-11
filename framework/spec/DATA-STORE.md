@@ -13,7 +13,7 @@ Inventory of every JSON/JSONL data file and its target Postgres table: `framewor
 
 Brett: "I don't want any data stored in JSON period. Everything needs to be a Postgres table." Runtime data (state,
 queues, logs, journals, settings, records of any kind) lives in axf-data's Postgres tables and is read and written only
-through data-store@1 (`data-files.mjs`, `persist.mjs` readData/writeData, `builds-store.mjs`, `data_store.py`). A document
+through data-store@1 (`data-files.mjs`, `persist.mjs` readData/writeData, `data_store.py`). A document
 gets a table (`services/axf-data/tables.py`: DocTable for a document with lists, one row per item; RecordTable for one row
 per document) and moves local → shadow → cutover per key or namespace (DATA-INVENTORY.md lists every file and its table).
 
@@ -67,9 +67,7 @@ plugin namespaces are open under one prefix so a new plugin needs no registry ch
 | `plugins/<folder>` | plugin-lifecycle@1 `lifecycle.dataDir` (`.axf-console/plugins/<folder>/**`) → `plugins/<folder>/<same path>`; a SQLite file is one blob | record, blob, journal |
 | `changes` | the codebase changes log `/projects/amberx-axf/_data/changes/<yyyy>/<mm>/<id>.json` → `changes/<yyyy>/<mm>/<id>.json` | record |
 | `sessions` | session@1 archives `/projects/amberx-axf/_data/sessions/**` and the claude.ai drop folder → `sessions/<same path>` | record, blob, journal |
-| `console` | the rest of the console's own hub data: `home-cards`, `agents`, `agent-slots`, `agent-swarm`, `listeners`, `token-log`, `tracker.json`, `companion`, `walkthrough`, `amberx-notes` tables → `console/<folder>/<same path>`; `_shared/_data/{handoff,notifications,dns}` → `console/shared/…`; `state.json` and the deploy log from the console's own volume | record, journal, blob |
 | `phone` | phone-connect@1 (PHONE-CONNECT.md): the plugin folder `phone-connect` is this namespace, like `ui-review`: `devices/<deviceId>.json` (phone-device@1), `pairings/<code>.json` (phone-pairing@1), `commands/<id>.json` (phone-command@1 + its results) → `phone/<same path>`; `log.jsonl` → journal `phone/log`. Nothing to migrate: the namespace is new with the plugin. | record, journal |
-| `ci-skip` | the CI skip gate: `/projects/amberx-axf/_data/ci-skip/skips/<id>.json` (ci-skip@1, one skip decision) → `ci-skip/skips/<id>.json`; `main-hold.json` (main-hold@1, the hold on main after a skip) → `ci-skip/main-hold.json` | record |
 | `accounts` | the Claude account switch log: `/projects/amberx-axf/_data/accounts/switches/<id>.json` (account-switch@1, one job that moved accounts on a limit or waits for one; ACCOUNT-SWITCH.md) → `accounts/switches/<id>.json` | record |
 | `lander` | lander stalls: `/projects/amberx-axf/_data/lander/stalls/<id>.json` (lander-stall@1, a lander line repeated pass after pass with no change, the action the watchdog took and when it cleared; rows only, no file existed before the table) → `lander/stalls/<id>.json` | record |
 | `features` | the features table: `/projects/amberx-axf/_data/features/<id>.json` (features@1, one feature: its status, where it lives and the build that shipped it) → `features/<id>.json`, one `features` row each | record |
@@ -144,13 +142,12 @@ builds store already is) or a journal entry.
 
 ### Row-level writes (data-patch@1, Nov 18 2026)
 
-The builds store is one record read by everyone and written by every session, so a whole-record `put` with `If-Match`
-made every tick wait on every other tick and ship 14 MB. `patch` is the row-level write for such a record: the writer
+A record read by everyone and written by every session makes a whole-record `put` with `If-Match` wait on every other
+writer and ship the whole record. `patch` is the row-level write for such a record: the writer
 sends only the items it changed, each with the rev it read them at, plus the head fields that changed and the journal line.
 On Postgres (`services/axf-data/pg.py` `PgStore.patch`) that is one transaction that locks the named `builds` rows and no
-others, so two sessions changing two builds never wait on each other, and a session that read a build before someone else
-changed it gets `conflict` for that build only (re-read, re-apply, retry: `framework/cli/builds-store.mjs` does this up to
-5 times). The SQLite engine answers the same patch on the document (`store.py` `Store.patch`): read, check each item's rev,
+others, so two writers changing two items never wait on each other, and a writer that read an item before someone else
+changed it gets `conflict` for that item only (re-read, re-apply, retry). The SQLite engine answers the same patch on the document (`store.py` `Store.patch`): read, check each item's rev,
 replace, write with the etag read, append the line; same answers, no row locks. `services/axf-data/tables.py`
 (`check_patch`, `rev_conflicts`, `apply_patch_doc`) is the one definition both engines use.
 
@@ -264,7 +261,7 @@ data-token@1 (compact JWS, EdDSA, header { alg: 'EdDSA', kid, typ: 'axf-data+jwt
 (`_meta/keys.json`), so verification works with axHub down. `admin` is needed for `snapshot`, `_meta/*` writes and
 mode changes. Grants are per namespace or per prefix (`plugins/ui-review`): a plugin's token sees its own folder and
 nothing else; the console's token holds every namespace a plugin may ask through it; the orchestrator's holds
-`builds`, `planner`, `ui-review`, `changes`, `console/agent-slots` and append on `sessions`.
+`builds`, `planner`, `ui-review`, `changes` and append on `sessions`.
 
 Issuing: `POST <hub>/api/data-tokens { service, grants, ttl }` on an axHub session with admin, or from the deploy
 scripts with axHub's own key (the installer issues the console's and the orchestrator's token into their env files,
@@ -320,7 +317,7 @@ template, kind, policy, writers and count check; plus the excluded paths and why
 **Where the data is today** (four roots): `<projects>` = axHub's volume mounted at `/projects` (`<project>/_data`,
 `_shared/_data`, `_shared/_claude`), `<repo>` = the console's checkout (`_claude/builds`), `<plugins>` =
 `.axf-console/plugins/<folder>` (plugin-lifecycle@1 dataDir), `<data>` = the console's own volume (`state.json`,
-`deploys/log.jsonl`). The SQLite ledgers (`shipped-features/ledger.sqlite`, `chat-viewer/chats.db`) live in plugin data
+`deploys/log.jsonl`). The SQLite file (`chat-viewer/chats.db`) lives in plugin data
 folders.
 
 **Policies**: `copy` (key for key), `journal` (line for line), `blob-sqlite` (the file as one blob, plus per-table row
@@ -382,7 +379,7 @@ line by line) and must pass `verified: { at, how, counts }`, which is kept on th
 always allowed; rollback is a namespace move. The first keys moved: `builds/store.json` and `builds/journal/`
 (`node framework/cli/builds-data.mjs cutover --apply`), while `builds/pipeline/*`, `reconcile/*`, `shipped/*`, reports and
 progress stay local until their own steps. Every client honours key modes: `framework/core/data-files.mjs` (Node, sync and
-async), `apps/console-web/server/data_store.py` (console), `framework/cli/builds-store.mjs` (its own store and journal keys).
+async), `apps/console-web/server/data_store.py` (console).
 
 | Mode | Reads | Writes | Local copy |
 |---|---|---|---|
@@ -446,7 +443,7 @@ what it will read. Lifted columns are typed; a value that does not fit (a PR num
 `705` in another) stays in the row's `extra` JSONB with the column NULL: nothing coerced, nothing lost. Reformatted
 JSON, key order and `1.0` vs `1` never matter (canonical form, as everywhere in this contract).
 
-**SQLite mirrors.** `plugins/shipped-features/ledger.sqlite` arrives as a blob (blob-sqlite) and is exploded into
+**SQLite mirrors.** `plugins/chat-viewer/chats.db` arrives as a blob (blob-sqlite) and is exploded into
 `ledger_<table>` rows in the same transaction (full refresh, row counts checked, virtual FTS tables skipped); the blob is
 kept once (no history copies) so `sqliteHydrate` still works. `chats.db` is bigger than a blob may be: `mirror_sync.py`
 (nightly cron, `POST /v1/_meta/tables/sync`, `axf data tables --sync chats`) reads the mounted file instead. Until those
@@ -477,12 +474,7 @@ engine (`pg.py` `PgJournal.on_row`, `journal.py` for SQLite; tests in `services/
 `python3 sweep.py` (in the container: `docker exec axf-data python3 sweep.py`) reports what is already there: blobs
 nothing points at, and history copies that duplicate a live record over 1 MiB. `--apply` deletes the blobs, `--apply
 --history` also drops the duplicate copies (what a start does), `--vacuum` lets Postgres reuse the space at once. The client side sends less too:
-`sqliteUpload` spaces shadow uploads (`AXF_DATA_SQLITE_UPLOAD_GAP_S`, 300) and the builds store's status reads are row
-queries (`framework/cli/builds-store.mjs` `rowsOn`). The console server reads builds the same way
-(`apps/console-web/server/data_store.py`: `builds_page` takes a short index of every build and then the page's own
-rows, `build_row` and `build_update` read one row, `rows_query` is the call itself), and the dispatcher's one-build
-lookups are row queries by id, alias or pending id (`findBuildRow`, `build-rows.mjs` `readBuild`). An axf-data without
-the route is found out once and read through the store's key; `AXF_BUILDS_ROWS=0` forces that path on both sides.
+`sqliteUpload` spaces shadow uploads (`AXF_DATA_SQLITE_UPLOAD_GAP_S`, 300).
 
 **Engine move** (`services/axf-data/engine.py`, `data-engine@1`): `sqlite → shadow → postgres`, inside the service.
 `migrate_pg.py` copies a SQLite axf-data over (backup first, every key with its rev / etag / at / by, journal lines
@@ -501,146 +493,6 @@ restores with `pg_restore --clean`. Daily at 03:17 UTC; the SQLite mirrors run a
 Checks: `python3 services/axf-data/test_pg.py` (the whole `test_store.py` suite replayed on Postgres, plus tables,
 mirrors, migration, engine moves, backups, and `check-data-store.mjs --http` against a Postgres-backed server; CI starts
 a postgres container). The Node client and fixtures are unchanged: an engine is invisible on the wire.
-
-## The builds store on the tables (build urgent-all-data-to-postgres-builds-store, s2, Nov 18 2026)
-
-Brett, Nov 18 2026: "I don't want any data stored in JSON period. Everything needs to be a Postgres table."
-
-The first data that is a table and nothing else: `builds/store.json` (rows `builds`, `build_steps`, `build_notes`,
-head in `store_heads`) and `builds/journal/*` (rows in `journal`, view `build_journal`). The cut
-(`node framework/cli/builds-data.mjs cutover --apply`) runs under the store's writer lock: the live file is put once, every
-hub journal part is compared with axf-data line by line and only the lines it lacks are appended (oversized entries as
-`builds/journal-large/*` records with a pointer line), the counts (builds, steps, notes; rows per table when the token may
-read `_meta/tables`; entries per journal part) must agree, then the two keys flip to `cutover` (`verified` on the entry).
-`builds-data.mjs status` shows both sides; `builds-data.mjs local --apply` brings everything back to the files.
-
-After the cut `builds-store.mjs` reads the record (assembled from the rows, cached by etag on the server) and writes a
-`patch` of the builds it changed (row-level, see above); the console server reaches the store through the same CLI
-(`orchestrator.mjs`), so console, CLI, MCP and headless sessions share the one set of rows. Processes on the VPS host itself
-(sessions in worktrees, the gate runner, cron) find axf-data through `conf/env/host.env` (fixed address on the internal
-network, the orchestrator's token; `deploy/install-data.sh`, `data-files.mjs remoteConfig`) and read the console's mode
-document from the main checkout's `.axf-console` (`data-files.mjs roots`), so a worktree never runs on a mode of its own.
-
-Known cost: a patch still assembles the whole record once to compute its etag (about 3–4 s for 1 000 builds); an incremental
-etag is a later step. The namespace's other keys (pipeline, reconcile, shipped, reports, progress, origins, exports) are
-still files and move in their own steps (DATA-INVENTORY.md).
-
-### After the flip (s3, Nov 19 2026)
-
-- **No file lock, no file write.** In cutover `withStore` takes no `store.json.lock` (the rev check on each row is the lock),
-  `exportNow` reads the record without it, and `mergeRetiredNow` (a one-off on the raw file) stands down.
-  `builds-data.mjs clean [--apply]` removes `store.json.tmp-*` files of dead writers and an unheld lock; a successful
-  flip runs it.
-- **The file is a read-only projection.** After every write that changed a build, the console checkout's `store.json`
-  (the main checkout's, wherever the writer runs; `AXF_CONSOLE_ROOT` overrides) and its orchestrator exports are
-  rewritten from the record (`projectConsole`), never to an older rev than the file holds. Console screens that still
-  read the file (activity, crew-live, the Builds page's change watch, projects) keep showing the live store
-  until each reads the store itself; nothing reads the file as the store, and an edit to it is overwritten.
-- **Writers from before the cut.** A session still on code from before key-level modes keeps writing its own copy and
-  publishes it to main through builds-live. Every new-code write flushes to main and pulls main back; in cutover that
-  pull (`adoptStore` → `adoptRemote`) takes only the builds main holds newer (per build and per step, builds-merge-core)
-  into the tables as one row-level patch (`by: builds-live`, `action: adopt`). Nothing older than the tables is taken, so
-  the changeover loses no tick. builds-live leaves the console checkout to the projection in cutover.
-- **The exports stay, generated from the tables.** `orchestrator.json`, `pending.json` and `build-queue.json` still have
-  readers (console views, pending.mjs, build-queue.mjs, handoff, feature matrix, …), so every write regenerates them from
-  the record the rows assemble, as before. They are read-only projections; a direct edit is absorbed into the tables.
-  They are dropped once their readers ask the store (s4/s5).
-- **Console focus** (`console-focus@1`) reads build ids through `data_store` (the tables in cutover, cached 30 s).
-
-## The one table: plans and builds as rows (build-item@1, Nov 28 2026)
-
-Brett, Nov 28 2026: "Plan Studio plans and builds become the same row in Postgres, moved along by status."
-
-A plan and a build are no longer two records in two stores (a plan-tree@1 item, then a builds@1 record copied from it).
-They are ONE row of the Postgres table `build_items` (a RecordTable in `services/axf-data/tables.py`), and what the row
-is at any moment is its `status`:
-
-    plan → pending → queued → building → built → landed            failed · archived (side statuses)
-
-| Key (`builds/…`) | Row |
-|---|---|
-| `items/<profile>/p-<id>.json` | a plan: `plan` = { `item` (the plan-tree@1 item), `nodes` (every item under it up to the next plan) }. Once it is sent, the SAME row also carries `build` |
-| `items/<profile>/b-<id>.json` | a build that did not start as a plan: `build` = the builds@1 record, whole |
-| `items/<profile>/_head.json` | `head`: what the builds store keeps besides its builds (rev, meta, rules, drafts, buildSeq, storeVersion) |
-| `items/<profile>/_tree.json` | `tree` (rev, trash), `order` (the id of every tree item, in order), `loose` (the items under no plan) |
-| `items/_store/active.json` | build-store-profiles@1: `profiles` (id, name, description, createdAt, createdBy) and `profile` = the ONE active profile |
-
-Row fields (build-item@1), each a typed column of `build_items`; the plan part and the build record stay whole in `extra`:
-
-| Field | Column | Meaning |
-|---|---|---|
-| `id` | `id` | the plan's id, or the build's when the row did not start as a plan |
-| `profile` | `profile` | the build store profile the row belongs to (also in its key) |
-| `kind` | `kind` | `plan` (no build yet) or `build`; `head`, `tree` and `active-profile` for the three housekeeping rows |
-| `status` | `status` | the lifecycle status above, worked out from the record on every write, never set by hand |
-| `state` | `state` | the record's own status as its engine names it (`landing`, `split`, `parked` …) |
-| `title`, `priority` | same | lifted from the build, else the plan |
-| `buildId`, `planRef` | `build_id`, `plan_ref` | the build's id and the plan it was sent from |
-| `deleted`, `pos` | same | the build's soft-delete flag and its place in the builds list (gaps of 1024) |
-| `createdAt`, `updatedAt` | `created_at`, `updated_at` | |
-
-Rules:
-
-- **Status is derived.** `storeStatusOf(build)` (`framework/core/build-pipeline.mjs`; `STATUS_OF` in the migration is its
-  Python twin) maps every builds@1 status onto the lifecycle: pending / split / blocked → `pending`; queued → `queued`;
-  running, fixing, landing and every Pipeline 2.0 stage from splitting to merging-main → `building`; built → `built`;
-  landed / complete → `landed`; failed / escalated → `failed`; archived → `archived`; a row with no build is `plan`.
-  Pending, Queue and Building are filters over the rows (`storeProjection`), not places a build is copied to.
-- **Send to build is a status move.** A build written with `planRef` naming a plan row that is free goes onto that row
-  (`placeBuild`): the row keeps its key and its plan, gains `build`, and its status moves plan → pending. Nothing is
-  copied. A plan row still holding an earlier finished build hands that build to a `b-` row of its own first.
-- **One row, two writers, no lock.** The builds store owns `build`, Plan Studio owns `plan`. Each write is a `put` of the
-  rows it changed with `If-Match` on the etag it read; a row somebody else changed is a conflict for that row only (the
-  builds store re-reads and re-applies, Plan Studio puts its plan part onto the fresh row). The store rev lives on the
-  head row, which hands a writer the next rev when two wrote at once.
-- **Profiles.** Every row belongs to one build store profile. Exactly one is active (`items/_store/active.json`); every
-  read (`build-items.mjs readStore` / `readTree`, the SQL view `build_store`) takes the active profile's rows and no
-  others. Switching is one write of that row: REST `POST …/build-orchestrator/store-profiles/active`, the MCP command
-  `store-profile-switch`, `node framework/cli/profiles.mjs store switch <name>`, the console action
-  `build-orchestrator.store-profile-switch:<name>` (voice: "switch build store to <name>"). `AXF_BUILD_STORE_PROFILE`
-  makes one process read another profile without changing the pick.
-- **Views.** `build_store` = the active profile's plan and build rows; `build_store_profiles` = one line per profile
-  (plans, builds, rows per status, active).
-
-### Moving onto it (`node framework/cli/data-mode.mjs table …`)
-
-The table has a mode of its own: the key-level entry `items/` of the `builds` namespace in the mode document.
-
-| Step | Command | What must hold |
-|---|---|---|
-| copy + shadow | `table shadow [--profile p]` | every build and plan copied into the profile; **counts per kind equal** (plans in the tree = rows with a plan, builds in the store = rows with a build) and **every record equal field by field** when the builds store and the tree are rebuilt from the rows. Then `shadow`: the older stores stay the truth, each write is also made on the table (a failure is a drift line, never an error). Run again any time: it repairs what drifted |
-| check | `table verify` | the same comparison, nothing written; exit 1 with each difference named (kind, id, the fields) |
-| cut | `table cutover` | zero drift and equal counts, then `cutover`: `builds-store.mjs` and Plan Studio 2.0 read and write the rows only |
-| back | `table rollback [--profile p]` | the profile's builds and plans are written back to the older stores, compared, then `local` |
-
-`services/axf-data/migrations/m0004_build_items.py` is the same copy and the same check run inside the service
-(`--dry-run`, `--verify`; exit 2 on any difference); its test holds the Python and JavaScript row functions to the same
-rows. After the cut the older `builds/store.json` is kept as a **sealed, read-only projection** of the active profile
-for readers that have not moved (the console's Python `data_store.py`, checkouts from before the table): every table
-write patches the builds it changed there, a profile switch rewrites it whole, and its `storeVersion` is one above the
-code's so an older checkout refuses to write it (`StoreTooNew`) instead of writing builds nobody reads.
-
-**Order of the cut.** A writer mirrors its writes onto the table only when its checkout has this code, and the cut
-seals the older store against every checkout that does not. So: `table shadow` can be run as soon as the code exists
-(it only adds rows); `table cutover` is run once the code is on main and every long-running writer (the dispatcher, the
-console server, the lander) has been restarted on it. Until then writers on older code make drift, which the cut
-refuses; run `table shadow` again right before `table cutover` to repair it. The plan tree is read where Plan Studio
-2.0 reads it (through data-files, whatever mode `planner` is in). The mode document on disk is what clients follow;
-its record on axf-data (`_meta/mode`) needs a grant on `_meta`, and a move made without one is reported with
-`unpublished` and stands (the next data-mode change made with the grant publishes the whole document).
-
-A read lists the profile's keys (one call per 1000) and fetches only the rows whose etag is not in the per-machine
-cache (`build-items-call.mjs`), so reading a store that did not change costs the list alone.
-
-## Agent slots on the tables (s4.1, Nov 19 2026)
-
-`console/agent-slots/state.json` is the DocTable `agent_slots` (services/axf-data/tables.py): one row per entry, its
-list (`running`, `queue`, `heavy`, `done`) as the section, the rest in `store_heads`. `agent-slots.mjs` reads and writes
-the state by the key's mode: local = the file under the mkdir lock; shadow = the file, then the same document on
-axf-data; cutover = axf-data only, the lock replaced by a rev check (get with etag, apply, put if-match, re-read on a
-conflict, 8 tries); rollback = writes refused. `agent-slots.mjs data cutover --apply` copies, reads back, compares and
-flips the key under the mkdir lock; `data local --apply` goes back. The flip waits until every checkout that runs
-`agent-slots.mjs` (each worktree runs its own copy) has this code.
 
 ## What the first phase did not do
 

@@ -498,13 +498,8 @@ def routing_view() -> dict[str, Any]:
 
 
 def _job_types() -> list[str]:
-    """build (orchestrator builds), agent-job, and every job-type@1 asset id (framework/assets/job-type)."""
-    out = ["build", "agent-job"]
-    try:
-        out += sorted(p.stem for p in (ROOT / "framework" / "assets" / "job-type").glob("*.json"))
-    except OSError:
-        pass
-    return out
+    """The job types a routing rule can name: headless runs (deploy/claude-headless.sh)."""
+    return ["build"]
 
 
 def preview(job: Any) -> dict[str, Any]:

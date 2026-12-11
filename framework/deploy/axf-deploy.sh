@@ -281,7 +281,7 @@ axf_update_script() {
     [ -n "${AXF_UPDATE_AFTER_PULL:-}" ] && printf '%s\n' "$AXF_UPDATE_AFTER_PULL"
     printf '%s\n' \
       "$_axf_cond && exit 0  # unchanged (and no marker asks for a re-run)" \
-      "$_axf_data && exit 0  # only _claude/ changed (builds-live status commits): the checkout is current, nothing to rebuild"
+      "$_axf_data && exit 0  # only _claude/ changed (status commits): the checkout is current, nothing to rebuild"
     if [ -n "$_axf_st" ]; then
       printf '%s\n' '# Progress for the app'"'"'s Activity banner (activity@1, source "update"). No secrets in it.' \
         "st=\"$_axf_st\"; after=\$(git rev-parse HEAD); t0=\$(date +%s)" \
@@ -297,20 +297,6 @@ axf_update_script() {
     printf '%s\n' 'exit' '}'
   } > "$_axf_path"
   chmod 700 "$_axf_path"
-}
-
-# axf_update_main_gate DIR BRANCH LOG → the AXF_UPDATE_BEFORE_PULL lines that check main before it is pulled (main-hold@1).
-# When BRANCH moved, DIR/framework/cli/main-hold.mjs is asked `blocks pulling --sha <the commit just fetched>`. Exit 4
-# (held: the CI run on that commit is not green, or main is on hold) = nothing is pulled on this run and the reason is
-# appended to LOG. Any other answer (no main-hold in the checkout, a check that breaks or times out) pulls as before:
-# a broken gate must never lock a host out of the commit that fixes it. AXF_UPDATE_MAIN_GATE=off at run time skips it.
-axf_update_main_gate() {
-  local _axf_d="$1" _axf_b="$2" _axf_l="$3"
-  printf '%s\n' \
-    "if [ \"\$_axf_pull\" = 1 ] && [ \"\${AXF_UPDATE_MAIN_GATE:-on}\" != off ] && [ -f \"$_axf_d/framework/cli/main-hold.mjs\" ] && [ \"\$(git rev-parse origin/$_axf_b)\" != \"\$before\" ]; then" \
-    "  _axf_rc=0; _axf_why=\"\$(timeout 120 node \"$_axf_d/framework/cli/main-hold.mjs\" blocks pulling --build host-update --sha \"\$(git rev-parse origin/$_axf_b)\" 2>/dev/null)\" || _axf_rc=\$?" \
-    "  if [ \"\$_axf_rc\" = 4 ]; then _axf_pull=0; echo \"[axf] \$(date -u +%Y-%m-%dT%H:%M:%SZ) update: $_axf_b (\$(git rev-parse --short origin/$_axf_b)) is not pulled: \$_axf_why\" >> \"$_axf_l\"; fi" \
-    "fi; unset _axf_rc _axf_why"
 }
 
 # axf_cron_file NAME LINE… → /etc/cron.d/NAME with one cron line per argument (0644, as cron requires).
@@ -365,44 +351,5 @@ axf_tmux_keepalive_install() {
   systemctl daemon-reload
   systemctl enable --now tmux-keepalive.timer
   systemctl start tmux-keepalive.service || echo "tmux keepalive: the service did not start (bash $_axf_dir/deploy/tmux-keepalive/keepalive.sh says why)" >&2
-}
-
-# axf_lander_install DIR [--dry-run] → the lander (lander@1, deploy/lander/run.mjs) as a systemd service + timer: checks
-# that the fix-PR parts are in the checkout (fix-pr.mjs, fix-brief.md: fix-pr@1; its fix sessions need no entry
-# anywhere: the VPS watchdog reads the builds store and a session belongs to its fix build's record), installs
-# deploy/systemd/axf-lander.{service,timer} from DIR with its drop-in axf-lander.service.d/keep-tmux.conf
-# (KillMode=process) and the always-on tmux keepalive (axf_tmux_keepalive_install), reloads systemd and enables the
-# timer (every minute). Idempotent: the same files and the same calls on every deploy. The retired
-# auto-lander@1 timer (axf-auto-lander) is stopped and its units removed, so a deploy never runs two landers.
-# --dry-run (or AXF_DEPLOY_DRY=1): writes the units to $AXF_SYSTEMD_DIR, runs one `run.mjs tick --dry-run` against
-# $AXF_LANDER_DIR (AXF_LANDER_ONLY=<build> limits it to one build) and prints the systemctl calls instead of running them.
-axf_lander_install() {
-  local _axf_dir="$1" _axf_dry="${AXF_DEPLOY_DRY:-}" _axf_sd="${AXF_SYSTEMD_DIR:-/etc/systemd/system}"
-  [ "${2:-}" = "--dry-run" ] && _axf_dry=1
-  [ -f "$_axf_dir/deploy/lander/run.mjs" ] || { echo "axf_lander_install: $_axf_dir has no deploy/lander" >&2; return 1; }
-  # fix-pr@1 (Brett, Nov 30 2026: red CI is fixed by its own PR off main): the lander opens fix builds itself, so what it
-  # needs for that has to be in place before the timer runs: the seam, the fix brief's template and the fix session
-  local _axf_f
-  for _axf_f in deploy/lander/fix-pr.mjs deploy/lander/fix-brief.md deploy/lander/fix-session.mjs framework/core/fix-pr.mjs; do
-    [ -f "$_axf_dir/$_axf_f" ] || { echo "axf_lander_install: $_axf_dir has no $_axf_f (fix-pr@1: a red CI could not get its fix PR)" >&2; return 1; }
-  done
-  axf_systemd_unit "$_axf_dir/deploy/systemd/axf-lander.service" "$_axf_dir" >/dev/null
-  axf_systemd_unit "$_axf_dir/deploy/systemd/axf-lander.timer" "$_axf_dir" >/dev/null
-  # keep-tmux.conf (KillMode=process): the tick's cgroup kill must not take the tmux sessions it started (Nov 30 2026)
-  axf_systemd_dropin "$_axf_dir/deploy/systemd/axf-lander.service.d/keep-tmux.conf" axf-lander.service "$_axf_dir" >/dev/null
-  # the always-on tmux server in its own scope: the lander is never the first tmux user
-  axf_tmux_keepalive_install "$_axf_dir" ${_axf_dry:+--dry-run} || echo "tmux keepalive: not installed (see above)" >&2
-  if [ -n "$_axf_dry" ]; then
-    echo "systemctl disable --now axf-auto-lander.timer"
-    echo "systemctl daemon-reload"
-    echo "systemctl enable --now axf-lander.timer"
-    (cd "$_axf_dir" && node deploy/lander/run.mjs tick --dry-run --json ${AXF_LANDER_ONLY:+--only "$AXF_LANDER_ONLY"} >/dev/null)
-    return
-  fi
-  systemctl disable --now axf-auto-lander.timer axf-auto-lander.service >/dev/null 2>&1 || true
-  rm -f "$_axf_sd/axf-auto-lander.service" "$_axf_sd/axf-auto-lander.timer"
-  touch /var/log/axf-lander.log
-  systemctl daemon-reload
-  systemctl enable --now axf-lander.timer
 }
 

@@ -230,6 +230,13 @@
         "title": "New trigger",
         "text": "Starts a rule for when a notification fires: event, conditions, threshold and schedule.",
         "kind": "button"
+      },
+      {
+        "target": "group",
+        "title": "Group",
+        "text": "Where you set “Group”. Change it and the app uses the new value. Part of Notifications.",
+        "kind": "field",
+        "draft": true
       }
     ],
     "intros": []

@@ -100,7 +100,6 @@
       "name": "publishers",
       "why": "everything else reads what they keep current (main, the hub)",
       "services": [
-        "builds-live",
         "hub-sync"
       ]
     },
@@ -109,8 +108,7 @@
       "name": "independent loops",
       "why": "no console coupling beyond their own data folder",
       "services": [
-        "maintenance",
-        "shipped-features"
+        "maintenance"
       ]
     },
     {
@@ -118,8 +116,7 @@
       "name": "host actions",
       "why": "they start sessions and run fixes, so the publishers go first",
       "services": [
-        "systems-check",
-        "agent-swarm"
+        "systems-check"
       ]
     },
     {

@@ -28,13 +28,13 @@ const spend = { state: { spend: { kat: { today: { usd: 1.25 } }, rio: { today: {
 const series = [{ at: '2026-11-01', runs: 3 }, { at: '2026-11-02', runs: 5 }, { at: '2026-11-03', runs: 4 }];
 
 const MODEL_CASES = [
-  ['count of a list', { source: { kind: 'command', plugin: 'builds-page', command: 'progress' }, path: 'active', reduce: 'count', view: 'number' }, progress],
+  ['count of a list', { source: { kind: 'command', plugin: 'sample-page', command: 'progress' }, path: 'active', reduce: 'count', view: 'number' }, progress],
   ['auto: single number', { source: { kind: 'command', plugin: 'x', command: 'y' }, path: 'progress.pct' }, progress],
   ['auto: record of numbers → table (has a boolean)', { source: { kind: 'command', plugin: 'x', command: 'y' }, path: 'progress' }, progress],
   ['meter from one record', { source: { kind: 'command', plugin: 'x', command: 'y' }, path: 'progress', view: 'meter', fields: { value: 'done', max: 'total', label: 'Steps done' } }, progress],
   ['where + list', { source: { kind: 'command', plugin: 'ui-review', command: 'items' }, path: 'items', where: { status: 'waiting' }, view: 'list', fields: { title: 'name', subtitle: 'app', badge: 'status' } }, items],
   ['auto: rows with a time → feed, newest first', { source: { kind: 'command', plugin: 'x', command: 'y' }, path: 'items' }, items],
-  ['wildcard path + sum', { source: { kind: 'command', plugin: 'agent-swarm', command: 'state' }, path: 'state.spend.*.today.usd', reduce: 'sum', view: 'number', unit: 'USD' }, spend],
+  ['wildcard path + sum', { source: { kind: 'command', plugin: 'sample-jobs', command: 'state' }, path: 'state.spend.*.today.usd', reduce: 'sum', view: 'number', unit: 'USD' }, spend],
   ['auto: time series → chart', { source: { kind: 'command', plugin: 'x', command: 'y' } }, series],
   ['bar chart', { source: { kind: 'command', plugin: 'x', command: 'y' }, view: 'chart', chart: 'bar' }, series],
   ['auto: status word', { source: { kind: 'command', plugin: 'x', command: 'y' }, path: 'state' }, { state: 'failed' }],
@@ -46,9 +46,10 @@ const MODEL_CASES = [
 ];
 
 const REGISTRY = { plugins: [
-  { folder: 'builds-page', app: 'console-web', name: 'Builds', enabled: true, commands: [{ id: 'progress', kind: 'read', title: 'Progress' }, { id: 'ops', kind: 'command', title: 'Ops' }, { id: 'info', kind: 'read', title: 'Plugin info' }] },
+  { folder: 'sample-page', app: 'console-web', name: 'Sample page', enabled: true, commands: [{ id: 'progress', kind: 'read', title: 'Progress' }, { id: 'ops', kind: 'command', title: 'Ops' }, { id: 'info', kind: 'read', title: 'Plugin info' }] },
   { folder: 'ui-review', app: 'console-web', name: 'UI Review', enabled: true, commands: [{ id: 'items', kind: 'read', title: 'Items' }, { id: 'data-file', kind: 'read', title: 'File' }] },
-  { folder: 'agent-swarm', app: 'console-web', name: 'Agent swarm', enabled: true, commands: [{ id: 'state', kind: 'read', title: 'State' }] },
+  { folder: 'sample-jobs', app: 'console-web', name: 'Sample jobs', enabled: true, commands: [{ id: 'state', kind: 'read', title: 'State' }] },
+  { folder: 'ai-assistant', app: 'console-web', name: 'AI assistant', enabled: true, commands: [{ id: 'usage', kind: 'read', title: 'Usage' }] },
   { folder: 'notes-browser', app: 'console-web', name: 'Notes', enabled: false, commands: [{ id: 'notes', kind: 'read', title: 'Notes' }] },
   { folder: 'voicevault', app: 'voicevault', name: 'Voice Vault', commands: [{ id: 'list', kind: 'read', title: 'List' }] },
 ] };
@@ -63,7 +64,7 @@ function produce() {
   let L = C.normalizeLayout(null, STARTERS);
   const steps = [];
   const step = (op) => { L = C.applyLayout(L, op, STARTERS); steps.push({ op: op.op, order: L.order, hidden: L.hidden, sizes: L.sizes }); };
-  step({ op: 'add', id: 'running', card: { title: 'Builds running', source: { kind: 'command', plugin: 'builds-page', command: 'progress' }, path: 'active', reduce: 'count' } });
+  step({ op: 'add', id: 'running', card: { title: 'Builds running', source: { kind: 'command', plugin: 'sample-page', command: 'progress' }, path: 'active', reduce: 'count' } });
   step({ op: 'move', id: 'running', to: 0 });
   step({ op: 'size', id: 'running', size: 'wide' });
   step({ op: 'hide', id: 'project' });
@@ -77,7 +78,7 @@ function produce() {
 /* ------------------------------------------------------------------ behaviour */
 
 t('validators agree (core rules = build engine)', () => {
-  const good = { $axf: 'asset@1', type: 'card', id: 'probe', name: 'Probe', version: '1.0.0', data: { source: { kind: 'command', plugin: 'builds-page', command: 'progress' }, view: 'auto', refresh: { kind: 'every', every: 30 } } };
+  const good = { $axf: 'asset@1', type: 'card', id: 'probe', name: 'Probe', version: '1.0.0', data: { source: { kind: 'command', plugin: 'sample-page', command: 'progress' }, view: 'auto', refresh: { kind: 'every', every: 30 } } };
   assert.deepEqual(C.cardErrors('card', good.data), []);
   assert.equal(validateAsset(good).ok, true, JSON.stringify(validateAsset(good).errors));
   const bad = { ...good, data: { source: { kind: 'nope' }, view: 'pie', refresh: { kind: 'every', every: 1 }, size: 'huge' } };
@@ -113,7 +114,7 @@ t('every starter asset in the console is a valid card', () => {
 });
 t('drops: a read ref, a control path, a draft, a grid row hook; junk is refused', () => {
   assert.equal(C.cardFromDrop({ plugin: 'ui-review', command: 'items' }).source.plugin, 'ui-review');
-  assert.equal(C.cardFromDrop('plugins.reads builds-page/progress').source.command, 'progress');
+  assert.equal(C.cardFromDrop('plugins.reads sample-page/progress').source.command, 'progress');
   assert.equal(C.cardFromDrop(JSON.stringify({ source: { kind: 'console', id: 'tracker.coverage' }, view: 'meter' })).view, 'meter');
   assert.equal(C.cardFromDrop({ kind: 'pending', id: 'p1' }).source.id, 'row.pending');
   assert.equal(C.cardFromDrop('hello there'), null);
@@ -133,7 +134,7 @@ t('layout: starters stay (hidden, not removed); a bad card is refused; suggestio
 });
 t('suggestions come from what exists (off plugins and other apps\' plugins give none)', () => {
   const ids = C.suggestCards(REGISTRY).map((s) => s.id);
-  assert.ok(ids.includes('suggested-builds-running') && ids.includes('suggested-ui-review-waiting') && ids.includes('suggested-cost-today'));
+  assert.ok(ids.includes('suggested-ui-review-waiting') && ids.includes('suggested-cost-today'));
   assert.ok(!ids.includes('suggested-notes-recent'));
   assert.ok(!C.cardSources(REGISTRY).some((s) => s.plugin === 'voicevault' || s.command === 'data-file' || s.command === 'ops'));
   assert.deepEqual(C.suggestCards({ plugins: [] }), []);

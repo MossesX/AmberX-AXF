@@ -112,7 +112,7 @@ const computed = {
     deep: R.docsPlan({ depth: 'deep', format: 'interactive-html-ts', interactive: 'examples' }, goodBook.chapters),
     extreme: R.docsPlan({ depth: 'extreme', format: 'interactive-html-ts', interactive: 'live' }, goodBook.chapters),
   },
-  keywords: R.autoKeywords(['The Build manager, a plugin: it shows every build.', ['axf', 'axf', 'a', '42', 'merge-queue']]),
+  keywords: R.autoKeywords(['The Build manager, a plugin: it shows every build.', ['axf', 'axf', 'a', '42', 'theme-swap']]),
   slugs: [R.slugify('What is an asset?'), R.slugify('--'), R.slugify('plugin:ui-review')],
 };
 const FX = 'framework/spec/fixtures/demo.json';
@@ -194,7 +194,7 @@ eq(fx.docsPlans.standard.files.map((f: { path: string }) => f.path), ['index.htm
 ok(fx.docsPlans.deep.files.some((f: { path: string }) => f.path === 'items/concept-asset.html') && fx.docsPlans.deep.files.some((f: { path: string }) => f.path === 'docs.ts') && fx.docsPlans.deep.files.some((f: { path: string }) => f.path === 'data/examples.json'), 'deep interactive = item pages + the TS runtime + examples');
 ok(fx.docsPlans.extreme.files.some((f: { path: string }) => f.path === 'live.ts') && fx.docsPlans.extreme.files.some((f: { path: string }) => f.path === 'data/search.json'), 'extreme live = live components + search index');
 ok(!fx.docsPlans.light.files.some((f: { kind: string }) => f.kind === 'style'), 'markdown ships no stylesheet');
-ok(fx.keywords.includes('merge-queue') && !fx.keywords.includes('the') && !fx.keywords.includes('42') && fx.keywords.filter((k: string) => k === 'axf').length === 1, 'stop words and numbers out, dashes kept, deduped');
+ok(fx.keywords.includes('theme-swap') && !fx.keywords.includes('the') && !fx.keywords.includes('42') && fx.keywords.filter((k: string) => k === 'axf').length === 1, 'stop words and numbers out, dashes kept, deduped');
 eq(fx.slugs, ['what-is-an-asset', 'item', 'plugin-ui-review'], 'slugs');
 for (const k of Object.keys(R.DOCS_DEPTH_ABOUT)) ok(R.DEMO_ENUMS.docsDepth.includes(k as never), `depth ${k} is explained`);
 

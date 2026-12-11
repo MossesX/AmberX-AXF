@@ -83,6 +83,8 @@ export function MenuList({ items, onDone, payload, showIcons = true, showShortcu
               type="button"
               role={check === null ? 'menuitem' : 'menuitemcheckbox'}
               aria-checked={check === null ? undefined : check}
+              aria-haspopup={hasSub ? 'menu' : undefined}
+              aria-expanded={hasSub ? openSub === item.id : undefined}
               className="fx-menu__item"
               data-axf-action={item.action}
               disabled={locked}

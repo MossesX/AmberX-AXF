@@ -186,11 +186,11 @@ export function commandFromArgv(argv) {
       if (!cmd.action) { cmd.path = words[0]; cmd.action = words[1]; words = words.slice(2); } else { cmd.path = words[0]; words = words.slice(1); }
       const v = parseValue(words.join(' ') || undefined);
       const wants = Object.keys(t.acts?.[cmd.action] ?? {});
-      // a bare word fills the verb's only input (axf todo move <id> groceries; axf build note <id> some text)
+      // a bare word fills the verb's only input (axf todo move <id> groceries)
       const input = v && typeof v === 'object' ? v : v !== undefined && wants.length ? { [wants[0]]: wants[0] === 'text' || wants[0] === 'title' || wants[0] === 'name' ? words.join(' ') : v } : {};
       cmd.input = { ...input, ...fields };
       if (target === PASS_TARGET && cmd.action === 'grant' && typeof f.reason === 'string') cmd.input.reason = f.reason;
-      // booleans a verb wants default to true; a trailing undo / off / false turns them off (axf build step <id> s3 undo)
+      // booleans a verb wants default to true; a trailing undo / off / false turns them off (axf plan step <id> s3 undo)
       const off = ['undo', 'off', 'false', 'no'].includes(String(words[words.length - 1] ?? '').toLowerCase());
       if (off && wants[0] && typeof cmd.input[wants[0]] === 'string') cmd.input[wants[0]] = words.slice(0, -1).join(' ');
       // (not on passes: include_irreversible is only ever on when asked for by name)
@@ -255,8 +255,6 @@ function help() {
     '  axf todo done <id>',
     '  axf note remove <id>              (prints a confirm token; repeat with --confirm <token>)',
     '  axf plan add "Voice macros" --field category="Apps > AmberX"',
-    '  axf build step token-control s5 --profile all',
-    '  axf control act planner.builds token-control note --field text="halfway"',
     '', 'Flags: --select k=v · --field k=v · --list <id> · --profile <id> · --confirm <token> · --by · --reason · --remote [url] · --json',
     'Targets: ' + CONTROL_TARGET_IDS.join(', '),
   ].join('\n');
@@ -324,11 +322,6 @@ export async function main(argv) {
   const parsed = commandFromArgv(argv);
   if (parsed.error) { console.error(parsed.error); return 2; }
   const { command, preset, remote } = parsed;
-  if (parsed.profile && command.target === 'planner.builds') {
-    if (command.op === 'list') command.select = { ...(command.select ?? {}), profile: parsed.profile };
-    else if (command.op === 'act') command.input = { ...(command.input ?? {}), profile: parsed.profile };
-    else process.env.AXF_BUILD_PROFILE = parsed.profile;
-  }
   if (preset && command.target === 'amberx.items') {
     if (command.op === 'list') command.select = { ...preset, ...(command.select ?? {}) };
     if (command.op === 'add') command.value = { ...preset, ...command.value };

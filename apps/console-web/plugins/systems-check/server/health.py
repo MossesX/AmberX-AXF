@@ -62,7 +62,6 @@ BREAKS: dict[str, str] = {
     "push-path": "New red items don't reach your phone (Phone Connect).",
     "git-push": "Builds on the VPS can't push their branches, so their PRs never open.",
     "ci-main": "main is red: deploys and every new PR build on a broken base.",
-    "builds-stuck": "The Build manager shows builds as running that nothing is working on.",
     "veto-calls": "A command a session sent through Vinnie never ran.",
     "containers": "That app is down or keeps crashing.",
     "disk": "Builds, Docker pulls, backups and databases fail once the disk fills.",

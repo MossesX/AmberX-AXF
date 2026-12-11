@@ -1,6 +1,6 @@
 """axf-data: history stays small and no blob is left behind (Nov 29 2026).
 
-What went wrong: the console uploads the shipped-features ledger (105 MB of SQLite) after every write, and each upload
+What went wrong: the console uploaded a 105 MB SQLite file after every write, and each upload
 left the copy it replaced in `blobs` for good (about 200 GB of unreferenced copies in 12 hours); every one-build patch
 of the builds store put a full 16 MB copy of the document into `history`; and a write-once record over 1 MiB
 (builds/journal-large/*) was held twice, once as the record and once as its history copy.
@@ -147,7 +147,7 @@ def test_a_replaced_sqlite_upload_leaves_no_blob():
     import test_pg
     with test_pg.PgEnv() as c, tempfile.TemporaryDirectory() as d:
         st = c.app.state.store
-        key = '/v1/plugins/shipped-features/ledger.sqlite'
+        key = '/v1/plugins/sample/big.sqlite'
         r = c.put(key, content=_ledger(Path(d) / 'l.sqlite', 0), headers=H(**SQLITE, **{'if-none-match': '*'})).json()
         for n in range(1, 6):
             body = _ledger(Path(d) / 'l.sqlite', n)
@@ -177,25 +177,6 @@ def test_an_ordinary_blob_keeps_its_history():
         assert st.fetchone('SELECT COUNT(*) AS n FROM blobs')['n'] == 2, 'a blob with history keeps the replaced copy until its history row is trimmed'
         assert c.post('/v1/plugins/ui-notes/a.png:restore', json={'rev': 1}, headers=H()).status_code < 300
         assert c.get('/v1/plugins/ui-notes/a.png', headers=H()).content == b'one'
-
-
-def test_patching_the_builds_store_does_not_copy_it():
-    if not DSN:
-        return print('    (Postgres only: AXF_DATA_TEST_DSN unset)')
-    import test_pg
-    with test_pg.PgEnv() as c:
-        st = c.app.state.store
-        Clock(st)
-        doc = {'rev': 1, 'builds': [{'id': f'b{i}', 'rev': 1, 'status': 'pending', 'title': PAD[:60000], 'steps': [], 'notes': []} for i in range(20)]}
-        put(c, 'builds/store.json', doc)
-        for n in range(2, 12):
-            p = c.post('/v1/builds/store.json:patch', json={'head': {'rev': n}, 'lists': {'builds': [{'key': 'b3', 'ifRev': n - 1, 'item': {'id': 'b3', 'rev': n, 'status': 'building', 'title': 'x', 'steps': [], 'notes': []}}]}}, headers=H())
-            assert p.status_code < 300, p.text[:300]
-        size = st.fetchone("SELECT COALESCE(SUM(octet_length(body)), 0) AS n FROM history WHERE ns='builds' AND path='store.json'")['n']
-        rows = st.fetchone("SELECT COUNT(*) AS n, COUNT(body) AS copies FROM history WHERE ns='builds' AND path='store.json'")
-        assert rows['n'] == 11 and rows['copies'] == 1, f'eleven revs, one full copy: {dict(rows)}'
-        assert size < 2 * len(json.dumps(doc)), f'history holds {size} bytes for ten one-build patches'
-        assert c.get('/v1/builds/store.json', headers=H()).json()['builds'][3]['status'] == 'building'
 
 
 def test_sweep_takes_what_nothing_points_at():

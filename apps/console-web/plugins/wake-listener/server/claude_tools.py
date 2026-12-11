@@ -35,7 +35,7 @@ _STOP = {"the", "a", "an", "to", "of", "and", "my", "me", "for", "on", "in", "it
 
 
 def tool_name(entry_id: str, taken: set[str] | None = None) -> str:
-    """`build-orchestrator/pipeline-request` → `build-orchestrator__pipeline-request`; `control:amberx.items:note` → `control__amberx_items__note`. Unique in `taken`."""
+    """`plan-studio-2/find` → `plan-studio-2__find`; `control:amberx.items:note` → `control__amberx_items__note`. Unique in `taken`."""
     base = NAME_RE.sub("_", entry_id.replace("/", "__").replace(":", "__").replace(".", "_")).strip("_")[:MAX_NAME] or "command"
     name, i = base, 2
     while taken is not None and name in taken:

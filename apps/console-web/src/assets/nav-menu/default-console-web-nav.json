@@ -48,23 +48,6 @@
         ]
       },
       {
-        "label": "Builds",
-        "items": [
-          {
-            "id": "pending",
-            "label": "Pending builds",
-            "icon": "clock",
-            "view": "pending"
-          },
-          {
-            "id": "build",
-            "label": "Build queue",
-            "icon": "play",
-            "view": "build"
-          }
-        ]
-      },
-      {
         "label": "AI & agents",
         "items": []
       },

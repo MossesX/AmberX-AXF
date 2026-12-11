@@ -126,7 +126,7 @@ export function pluginTab(m) {
   return { view: t.view, label: t.label ?? m.name, ...(t.icon ? { icon: t.icon } : {}) };
 }
 
-export function checkIndex(index, { pending = [], plan = [] } = {}) {
+export function checkIndex(index, { plan = [] } = {}) {
   const problems = [];
   if (index?.$axf !== 'plugin-index@1') problems.push('$axf must be "plugin-index@1"');
   const items = Array.isArray(index?.items) ? index.items : (problems.push('items must be a list'), []);
@@ -136,7 +136,6 @@ export function checkIndex(index, { pending = [], plan = [] } = {}) {
     for (const k of ['id', 'name', 'target']) if (typeof it?.[k] !== 'string' || !it[k].trim()) problems.push(`${at}: ${k} is required`);
     if (it?.id && seen.has(it.id)) problems.push(`${at}: id listed twice`);
     seen.add(it?.id);
-    if (it?.pending && !pending.some((p) => p.id === it.pending)) problems.push(`${at}: pending item "${it.pending}" not on the pending list`);
     if (it?.plan && !plan.some((p) => p.id === it.plan)) problems.push(`${at}: plan item "${it.plan}" not in the plan`);
     if (it?.model && !['fable', 'opus', 'sonnet'].includes(it.model)) problems.push(`${at}: model must be fable, opus or sonnet`);
   }
@@ -155,7 +154,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const args = process.argv.slice(2);
   if (args.includes('--check')) {
     const load = (rel, key) => { try { const j = readJson(dataPath(rel)); return Array.isArray(j) ? j : j[key] ?? j.items ?? []; } catch { return []; } };
-    const problems = checkIndex(readJson(join(ROOT, INDEX)), { pending: load('framework/plan/pending.json', 'items'), plan: load('framework/plan/plan.json', 'features') });
+    const problems = checkIndex(readJson(join(ROOT, INDEX)), { plan: load('framework/plan/plan.json', 'features') });
     const done = allPlugins().filter((p) => p.status === 'built').map((p) => p.id);
     for (const it of readJson(join(ROOT, INDEX)).items ?? []) if (done.includes(it.id)) console.log(`note: ${it.id} is built now; its planned entry can go`);
     for (const p of builtPlugins()) for (const x of checkTabable(p.manifest)) problems.push(`${p.folder}/plugin.json: ${x}`);

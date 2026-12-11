@@ -360,26 +360,10 @@ export function moveClaim(session, account, env = process.env, now = Date.now())
   });
 }
 
-/** Minutes in an estimate: 30, "20 min", "1.5 h". */
-const minutesOf = (e) => { const m = /([\d.]+)\s*(h|hour)?/i.exec(String(e ?? '')); return m ? Math.round(Number(m[1]) * (m[2] ? 60 : 1)) || 0 : 0; };
 
 /** The job a launch is, as the rules see it: model, priority, profile, type, and the build's steps / minutes left. */
 export async function jobFor({ name = '', brief = '', model = '', priority = '', jobType = '', profile = '' } = {}, env = process.env) {
-  const job = { name, model, priority, jobType: jobType || env.AXF_JOB_TYPE || (env.AXF_SURFACE === 'agent-job' ? 'agent-job' : 'build'), profile: profile || env.AXF_BUILD_PROFILE || 'all' };
-  try {
-    const { resolveBuild } = await import('../framework/core/build-priority.mjs');
-    // the builds store itself (builds-store.mjs: the axf-data tables once cut over; Pipeline 2.0, no store.json)
-    const store = (await import('../framework/cli/builds-store.mjs')).loadStore();
-    let text = ''; try { text = readFileSync(brief, 'utf8'); } catch { /* no brief */ }
-    const id = /^\s*(?:build|id)\s*[:=]\s*`?([a-z0-9][a-z0-9-]+)/im.exec(text)?.[1];
-    const b = resolveBuild(store?.builds ?? [], id || name.replace(/^axf-/, '').replace(/--.*$/, ''));
-    if (b) {
-      const left = (b.steps ?? []).filter((x) => !x.done && !x.skip);
-      Object.assign(job, { build: b.id, steps: left.length, minutes: left.reduce((n, x) => n + minutesOf(x.estimate), 0) });
-      if (!job.priority && b.priority) job.priority = b.priority;
-      if (!job.model && left[0]?.model) job.model = left[0].model;
-    }
-  } catch { /* no store here: the rules see what the launch said */ }
+  const job = { name, model, priority, jobType: jobType || env.AXF_JOB_TYPE || 'build', profile: profile || env.AXF_BUILD_PROFILE || 'all' };
   return normJob(job);
 }
 

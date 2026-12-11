@@ -372,7 +372,7 @@ def get_session() -> dict[str, Any]:
 
 @router.post("/session")
 def post_session(req: SessionReq) -> dict[str, Any]:
-    """Handoff Session: what's still open (change log, pending builds, open PRs, notes) as one summary for a Project
+    """Handoff Session: what's still open (change log, open PRs, notes) as one summary for a Project
     that already exists on the other account. Kept for the kit (ACTIVE-THREADS.md) and published when it can be."""
     with _lock:
         if req.notes is not None:

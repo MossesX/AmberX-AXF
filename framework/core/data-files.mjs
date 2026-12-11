@@ -21,11 +21,7 @@
  *
  * axf-data: AXF_DATA_URL + AXF_DATA_TOKEN (the env files deploy/install-data.sh writes), or on the VPS host the
  * `conf/env/host.env` file it writes for processes outside the containers (remoteConfig). Tests pass `remote`.
- * No pipeline status file (Nov 25 2026): `_claude/builds/orchestrator.json` and its per-profile twins map to no key
- * (keyFor), so this layer never carries the whole-document status to or from axf-data. Build status is read and
- * written as rows of the builds store (framework/cli/builds-store.mjs readBuild / withBuild / queryBuilds).
- * Modes are per namespace with key-level overrides (data-store-mode@1 `keys`): the builds store and its journal moved
- * first (Nov 18 2026), the rest of `builds` follows namespace by namespace.
+ * Modes are per namespace with key-level overrides (data-store-mode@1 `keys`).
  */
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -34,7 +30,6 @@ import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { DataStoreError, NAMESPACES, LIMITS, PATTERNS, canonical, createDataStore, etagOf, httpBackend, kindOfFile } from './data-store.mjs';
 import { clip } from './clip.mjs';
-import { isRetired } from './tracking-paths.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PATHS = JSON.parse(readFileSync(join(REPO, 'framework/schemas/data-store-paths.json'), 'utf8'));
@@ -131,15 +126,12 @@ export function keyFor(p, env = process.env) {
   for (const name of PATHS.order) {
     const rel = relative(r[name], abs);
     if (rel && !rel.startsWith('..') && !isAbsolute(rel)) {
-      // a retired status file (orchestrator.json, tracking-paths@1 RETIRED_PATHS) has no key: status is a row of the
-      // builds store, so a stray copy in a checkout is never read from or uploaded to axf-data, whatever the mode
-      if (name === 'repo' && isRetired(rel.split(sep).join('/'))) return null;
       return mapRel(name, rel.split(sep).join('/'));
     }
   }
   return null;
 }
-const JOURNAL_KEYS = /^(builds\/journal\/[^/]+|planner\/shipped-log|console\/deploys\/log|notes\/_history\/.+)$/;
+const JOURNAL_KEYS = /^(planner\/shipped-log|console\/deploys\/log|notes\/_history\/.+)$/;
 export function kindOfKey(key) {
   let kind = JOURNAL_KEYS.test(key) ? 'journal' : kindOfFile(key);
   if (!NAMESPACES[key.split('/')[0]].kinds.includes(kind)) kind = 'blob';
@@ -400,7 +392,7 @@ export const CALL_SYNC_MAX_BUFFER = Math.ceil((Math.max(LIMITS.blobBytes, LIMITS
 export const SYNC_READ_PAGE = 100;
 /**
  * One data-store@1 call, synchronously (a child node process runs framework/cli/data-call.mjs): for sync code that
- * must work in cutover (builds-store.mjs). Throws DataStoreError with the server's code. AXF_DATA_CALL_SYNC may name
+ * must work in cutover. Throws DataStoreError with the server's code. AXF_DATA_CALL_SYNC may name
  * another helper (tests point it at an in-process store).
  */
 export function callSync(req) {
@@ -414,13 +406,13 @@ export function callSync(req) {
 }
 
 /**
- * SQLite files kept as one blob (migration policy blob-sqlite: shipped-features/ledger.sqlite, chat-viewer/chats.db).
+ * SQLite files kept as one blob (migration policy blob-sqlite, e.g. chat-viewer/chats.db).
  * The local file stays the working copy SQLite opens; in shadow / cutover a consistent copy (VACUUM INTO) is uploaded
  * after each write transaction, and in cutover / rollback the newest copy is fetched before opening. `<file>.axf-etag`
  * remembers the etag last synced, so a copy written elsewhere (axf-molly, another console) is fetched, and an upload
  * that finds a newer copy there is a conflict: logged as drift, then written (the ledgers re-merge from build hooks).
  *
- * Shadow uploads are spaced (Nov 29 2026): the copy is the whole file, and the shipped-features ledger (105 MB) was
+ * Shadow uploads are spaced (Nov 29 2026): the copy is the whole file, and a 105 MB ledger was
  * sent after every write transaction, several times a minute. In shadow the local file is the truth and axf-data a
  * mirror, so a write inside AXF_DATA_SQLITE_UPLOAD_GAP_S (default 300; 0 = every write) of the last upload only marks
  * the file (`<file>.axf-dirty`) and the next write after the gap sends one copy. Cutover is not spaced: there axf-data

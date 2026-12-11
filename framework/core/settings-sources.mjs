@@ -16,8 +16,8 @@
  * owned by `module`; the bare name stays every other store's to use for a setting of its own. `scopeOf(reg, file, decl)`
  * answers the scope a defaults table belongs to (the audit names its keys by it).
  *
- * `store` is the writer's module reference as the registry spells it (`framework/cli/build-limit.mjs`,
- * `plugin:build-orchestrator/pipeline.mjs`; a repo path under apps/console-web/plugins/ is the same thing).
+ * `store` is the writer's module reference as the registry spells it (`framework/cli/persist.mjs`,
+ * `plugin:maintenance/engine/maint.py`; a repo path under apps/console-web/plugins/ is the same thing).
  * Codes: '' (allowed), 'not_owner' (the key has an owner and it is another store), 'alias' (the key is a retired
  * read alias: nothing writes it again). A key no source names is not policed (`known: false`).
  *

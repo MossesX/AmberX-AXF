@@ -19,7 +19,6 @@
         "label": "Accounts",
         "items": [
           { "id": "switch", "icon": "key", "label": "Switch account", "action": "handler:claude-accounts.switch", "priority": 300, "overflow": "never" },
-          { "id": "check", "icon": "check-circle", "label": "Check accounts now", "action": "command:build-orchestrator/pipeline-health-now", "priority": 260 },
           { "id": "refresh", "icon": "refresh", "label": "Refresh", "action": "handler:claude-accounts.refresh", "priority": 200 }
         ]
       },

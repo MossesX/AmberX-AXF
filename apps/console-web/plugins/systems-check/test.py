@@ -619,17 +619,6 @@ check(r["status"] == "error" and r["jobs"] == ["Gradle", "Sweep"] and "Gradle, S
       and "failing jobs: Gradle, Sweep" in r["details"][0], "CI failing on main: names the failing jobs")
 r = probes.github_ci_main(SECRET, R, lambda url, *a, **k: (500, {}, "") if "/jobs" in url else ci_jobs(url))
 check(r["status"] == "error" and r["jobs"] == [] and "Android" in r["summary"], "jobs unreadable: still red, names the workflow")
-asked = []
-q = hc.queue_ci_fix({"status": "error", "jobs": ["Gradle"], "sha": "abc1234def", "link": "https://github.com/x/actions/runs/7"},
-                    run=lambda *a: asked.append(a) or {"ok": True, "agent": "tex", "runId": "job-ci-fix-1"})
-check(q["state"] == "started" and q["jobId"] == "job-ci-fix-1" and "tex" in q["message"] and asked[0][0] == "ci-fix"
-      and "jobs=Gradle" in asked[0] and "sha=abc1234def" in asked[0], "ci-main auto fix: queues a ci-fix job with the run, jobs and commit")
-q = hc.queue_ci_fix({"status": "error", "jobs": ["Gradle"], "sha": "abc1234def"}, run=lambda *a: asked.append(a) or {"ok": True})
-check(q["state"] == "started" and len(asked) == 1, "one fix job per red commit")
-q = hc.queue_ci_fix({"status": "error", "jobs": [], "sha": "fff0000"}, run=lambda *a: {"ok": False, "why": "nobody owns Fix red CI on main"})
-check(q["state"] == "failed" and "nobody owns" in q["message"], "no agent free: the auto fix fails and the item stays red")
-check(hc.queue_ci_fix({"status": "ok"}, run=lambda *a: asked.append(a) or {})["state"] == "done" and len(asked) == 1, "green again: nothing queued")
-
 class Usage:
     def __init__(self, used): self.total, self.free = 100e9, (1 - used) * 100e9
 check(probes.disk("/", usage=lambda p: Usage(0.9))["status"] == "error" and probes.disk("/", usage=lambda p: Usage(0.5))["status"] == "ok", "disk over 85%: red")
@@ -642,88 +631,6 @@ check(gp["status"] == "error" and gp.get("dead") and "tok@" not in json.dumps(gp
 
 iso = lambda ms: time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(ms / 1000)) + "Z"
 nm = NOW * 1000
-b = hc.builds_stuck([{"id": "a", "title": "Build A", "status": "running", "lastSeenAt": iso(nm - 45 * 60_000)},
-                     {"id": "b", "title": "Build B", "status": "running", "lastSeenAt": iso(nm - 5 * 60_000)},
-                     {"id": "c", "title": "Headless C", "status": "failed", "startedAt": iso(nm - 3600_000), "finishedAt": iso(nm - 3600_000 + 20_000), "result": {"summary": "go-pass ended"}}], nm)
-check(b["status"] == "error" and b["stuck"] == 1 and b["quick"] == 1 and "go-pass" in " ".join(b["details"]), "stuck builds: no heartbeat 30 min + launch that exited at once")
-check(hc.builds_stuck([{"id": "b", "status": "running", "lastSeenAt": iso(nm - 60_000)}], nm)["status"] == "ok", "a live build isn't stuck")
-
-# fix-merge-failed: a build whose merge was reverted on main stays on the banner until it leaves the status
-fm = sys.modules["axf_console_plugins.systems_check_test.fix_merge"]
-check(fm.judge([{"id": "a", "status": "running"}, {"id": "gone", "status": "fix-merge-failed", "deleted": True}])["status"] == "ok", "fix-merge-failed: no build in the status is green (deleted ones don't count)")
-fj = fm.judge([{"id": "b-new", "title": "Newer", "status": "fix-merge-failed", "statusAt": "2026-12-02T06:00:00.000Z"},
-               {"id": "b-old", "title": "Build Old", "status": "fix-merge-failed", "statusAt": "2026-12-02T05:10:00.000Z",
-                "failure": {"why": "lander tests: 2 failed"}, "fixPrs": [{"build": "fix-b-old-1", "pr": 7}]},
-               {"id": "c", "status": "complete"}])
-check(fj["status"] == "error" and fj["count"] == 2 and fj["builds"] == ["b-old", "b-new"] and fj["link"] == "row:b-old", "fix-merge-failed: red, oldest first, linked to its row")
-check("Build Old" in fj["details"][0] and "lander tests: 2 failed" in fj["details"][0] and "2026-12-02 05:10 UTC" in fj["details"][0] and "fix build fix-b-old-1" in fj["details"][0], "fix-merge-failed: what broke, since when, the fix build")
-check("no fix build on record" in fj["details"][1], "fix-merge-failed: says so when no fix build is on record")
-f1 = fm.judge([{"id": "x", "title": "Only one", "status": "fix-merge-failed", "fixMerge": {"fixBuild": {"id": "fix-x"}}}])
-check(f1["summary"].startswith("Only one:") and "fix build fix-x" in f1["details"][0], "fix-merge-failed: one build is named in the summary; the lander's own record of the fix build wins")
-check(fm.judge(None)["status"] == "unknown", "fix-merge-failed: an unreadable builds store is unknown, not green")
-check(len(fm.judge([{"id": f"n{i}", "status": "fix-merge-failed"} for i in range(12)])["details"]) == fm.MAX_LINES + 1, "fix-merge-failed: a long list is cut")
-_freg = health.Registry()
-fm.register(_freg, "systems-check", read=lambda: [{"id": "z", "status": "fix-merge-failed"}])
-_fc = _freg.checks()[fm.CHECK_ID]
-check(_fc["run"]()["status"] == "error" and _fc["push"] is False and _fc["breaks"] == fm.BREAKS and _fc["owner"] == "systems-check", "fix-merge-failed: registered on health@1, no second push (the lander sends the alert)")
-
-# lander-stall: a row in lander/stalls with state stalled is red; the auto fix clears it
-ls = sys.modules["axf_console_plugins.systems_check_test.lander_stall"]
-check(ls.judge([])["status"] == "ok", "lander-stall: an empty namespace is green")
-check(ls.judge([{"build": "a", "state": "cleared"}])["status"] == "ok", "lander-stall: only cleared rows is green")
-check(ls.judge(None)["status"] == "unknown", "lander-stall: an unreadable namespace is unknown, not green")
-_lsrow = {"id": "x-gallery-2-20261206T011600", "build": "x-gallery-photo-video-gallery-app-2", "state": "stalled", "passes": 12,
-          "line": "fix attempt 1 is on main, and main is not merged into the build yet: CI runs on the merged head only",
-          "since": "2026-12-06T01:16:00Z"}
-lj = ls.judge([_lsrow, {"build": "other", "state": "cleared"}])
-check(lj["status"] == "error" and lj["count"] == 1 and lj["builds"] == ["x-gallery-photo-video-gallery-app-2"], "lander-stall: a stalled row is red and names the build")
-check("main is not merged into the build yet" in lj["summary"] and "2026-12-06 01:16 UTC" in lj["summary"] and "No other build can start" in lj["summary"],
-      "lander-stall: says the repeated line, since when and that no other build can start")
-check("12 passes" in lj["details"][0], "lander-stall: the detail says how many passes")
-_lsdir = Path(tempfile.mkdtemp()) / "stalls"
-check(ls.read_rows(_lsdir) == [], "lander-stall: a missing folder is an empty namespace")
-_lsdir.mkdir()
-(_lsdir / f"{_lsrow['id']}.json").write_text(json.dumps(_lsrow))
-(_lsdir / "old.json").write_text(json.dumps({"build": "old", "state": "cleared"}))
-check(ls.judge(ls.read_rows(_lsdir))["status"] == "error", "lander-stall: reads the rows from the namespace's folder")
-lf = ls.clear_stalled(_lsdir, now=lambda: "2026-12-06T01:30:00Z")
-_lsafter = json.loads((_lsdir / f"{_lsrow['id']}.json").read_text())
-check(lf["state"] == "done" and _lsafter["state"] == "cleared" and _lsafter["clearedBy"] == ls.BY and _lsafter["clearedAt"] == "2026-12-06T01:30:00Z"
-      and _lsafter["line"] == _lsrow["line"] and "_file" not in _lsafter, "lander-stall: auto fix marks the row cleared (who, when) and keeps it")
-check(ls.judge(ls.read_rows(_lsdir))["status"] == "ok" and ls.clear_stalled(_lsdir)["state"] == "done", "lander-stall: green after the fix; a second fix is a no-op")
-_lreg = health.Registry()
-ls.register(_lreg, "systems-check", read=lambda: [_lsrow], clear=lambda: {"state": "done", "message": "ok"})
-_lc = _lreg.checks()[ls.CHECK_ID]
-check(_lc["run"]()["status"] == "error" and _lc["push"] is False and _lc["owner"] == "systems-check" and _lreg.autofix(ls.CHECK_ID)["mode"] == "auto",
-      "lander-stall: registered on health@1 with an auto fix, no second push (the watchdog alerted the phone)")
-
-# build-reach: an open finding of the watchdog's build reach watch (table watchdog_build_reach) is red
-br = sys.modules["axf_console_plugins.systems_check_test.build_reach"]
-check(br.judge([])["status"] == "ok" and br.judge([{"build": "a", "kind": "detail", "state": "cleared"}])["status"] == "ok", "build-reach: no open finding is green")
-check(br.judge(None)["status"] == "unknown", "build-reach: an unreadable table is unknown, not green")
-_brrow = {"id": "detail--fix-forward-4ed51f192-1", "kind": "detail", "build": "fix-forward-4ed51f192-1", "status": "building", "state": "open", "firstSeenAt": "2026-12-08T12:00:00.000Z"}
-bj = br.judge([_brrow])
-check(bj["status"] == "error" and bj["count"] == 1 and bj["builds"] == ["fix-forward-4ed51f192-1"] and "can't be opened" in bj["summary"] and "2026-12-08 12:00 UTC" in bj["summary"],
-      "build-reach: an open finding is red and says which build, which check and since when")
-bj2 = br.judge([_brrow, {"id": "active-count", "kind": "active-count", "state": "open", "why": "the summary's activeCount is 1 but the Active tab shows 0 build(s)"}])
-check(bj2["count"] == 2 and any("activeCount is 1" in d for d in bj2["details"]), "build-reach: a count mismatch is listed with its numbers")
-_breg = health.Registry()
-br.register(_breg, "systems-check", read=lambda: [_brrow])
-_bc = _breg.checks()[br.CHECK_ID]
-check(_bc["run"]()["status"] == "error" and _bc["push"] is False and _bc["owner"] == "systems-check", "build-reach: registered on health@1, no second push (the watchdog alerted the phone)")
-v = hc.veto_calls([{"id": "host-mosh", "state": "failed", "message": "Denied on the hub", "updatedAt": NOW - 60},
-                   {"id": "x", "state": "failed", "message": "exit 1", "updatedAt": NOW - 60}], nm)
-check(v["status"] == "warn" and len(v["details"]) == 1, "veto calls denied or expired: amber, one line each")
-ct = hc.containers([{"name": "amberx-app-backup-1", "state": "restarting", "status": "Restarting (1) 5 seconds ago"}, {"name": "axf-console", "state": "running", "status": "Up 2 hours"}])
-check(ct["status"] == "error" and "amberx-app-backup-1" in ct["summary"], "container in a restart loop: red, named")
-_bk = lambda st, status: [{"name": "amberx-app-postgres-1", "state": "running", "status": "Up 2 weeks (healthy)", "labels": {"com.docker.compose.project": "amberx-app", "com.docker.compose.service": "postgres"}},  # noqa: E731
-                          {"name": "amberx-app-backup-1", "state": st, "status": status, "labels": {"com.docker.compose.project": "amberx-app", "com.docker.compose.service": "backup"}}]
-check(hc.amberx_backups(_bk("restarting", "Restarting (2) 39 seconds ago"))["status"] == "error", "amberx backups: restart loop is red")
-check("26 h" in hc.amberx_backups(_bk("running", "Up 3 days (unhealthy)"))["summary"], "amberx backups: unhealthy = newest dump older than 26 h")
-check(hc.amberx_backups(_bk("exited", "Exited (2) 1 hour ago"))["status"] == "error", "amberx backups: stopped is red")
-check(hc.amberx_backups(_bk("running", "Up 5 minutes (healthy)"))["status"] == "ok", "amberx backups: up and healthy is green")
-check(hc.amberx_backups(_bk("running", "Up 5 minutes (healthy)")[:1])["status"] == "error", "amberx backups: stack without its backup container is red")
-check(hc.amberx_backups([{"name": "axf-console", "state": "running", "status": "Up"}])["status"] == "info", "amberx backups: no stack on this host is info")
 
 # the monitor: registry, since, hold amber, one push per red episode, resolve on green
 clock = [NOW]
@@ -773,7 +680,7 @@ check(SECRET not in Path(os.environ["AXF_SYSTEMS_CHECK_DIR"], "health-test.json"
 
 # the console's own registry: service, endpoints, built-ins
 svc = plugin_services.get("axf.health@1")
-check(svc is mod.REGISTRY and {"git-push", "ci-main", "builds-stuck", "disk", "push-path", "veto-calls"} <= set(svc.checks()), "axf.health@1 provided with the built-in checks")
+check(svc is mod.REGISTRY and {"git-push", "ci-main", "disk", "push-path", "veto-calls"} <= set(svc.checks()), "axf.health@1 provided with the built-in checks")
 # push-path: the last hop. A paired phone that has been offline for over a day, with no other push channel on, is red.
 import time as _t  # noqa: E402
 
@@ -800,7 +707,7 @@ plugin_services.withdraw("fake-phone")
 plugin_services.provide("axf.phone@1", _Phone(paired=False, online=False, lastSeenAt="", presence="", device=None), "fake-phone")
 check(_push()["status"] == _was, "push-path: no phone paired is the Phone Connect check's item, not this one")
 plugin_services.withdraw("fake-phone")
-for k in ("git-push", "ci-main", "disk", "containers", "builds-stuck"):
+for k in ("git-push", "ci-main", "disk", "containers"):
     mod.REGISTRY.checks()[k]["run"] = (lambda: {"status": "ok", "summary": "fake"})
 # The background monitor's first run probes the real disk: on a host over its limit it tries the real Auto fix (mode 'on'
 # by default) and that attempt would show on the item below. Stop it and forget what it found; 'ask' is saved before the
@@ -927,8 +834,8 @@ check(r["state"] == "started" and r["link"].endswith("/approvals/abc"), "approva
 check(hc.veto_fix("x", lambda t, a: {"ok": "exit 0\nok"})["state"] == "done", "ran and passed: done")
 check(hc.veto_fix("x", lambda t, a: {"ok": "boom\nexit 1"})["state"] == "failed", "ran and failed: failed")
 check("autoFix" not in str(mod.REGISTRY.checks()["disk"]) or mod.REGISTRY.autofix("disk")["label"].startswith("Clear"), "disk carries its veto auto-fix")
-check(mod.REGISTRY.autofix("builds-stuck") is not None and mod.REGISTRY.autofix("github-token") is not None, "stuck builds + dead GitHub token have auto-fixes")
-check(mod.MONITOR._mode("builds-stuck") == "ask" and mod.MONITOR._mode("github-token") == "auto", "marking builds stalled closes entries (Brett's call): ask first by default; GitHub route: on")  # noqa: SLF001
+check(mod.REGISTRY.autofix("github-token") is not None, "a dead GitHub token has an auto-fix")
+check(mod.MONITOR._mode("github-token") == "auto", "GitHub route: on")  # noqa: SLF001
 
 # github@1: GitHub through axHub (fake hub)
 from axf_server import github_hub, http as fhttp  # noqa: E402

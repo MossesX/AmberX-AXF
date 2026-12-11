@@ -9,7 +9,7 @@
       "status": "On duty",
       "catchphrase": "Gradle's cookin', grab me a cold one.",
       "signature": "K. Kat",
-      "page": "axf://agent-swarm/kat"
+      "page": "axf://agent-manager/kat"
     },
     "stats": {
       "jobs": 42,
@@ -117,7 +117,7 @@
         ],
         "code": {
           "kind": "qr",
-          "value": "axf://agent-swarm/kat",
+          "value": "axf://agent-manager/kat",
           "bars": []
         }
       }
@@ -517,7 +517,7 @@
       "back": [],
       "code": {
         "kind": "qr",
-        "value": "axf://agent-swarm/kat",
+        "value": "axf://agent-manager/kat",
         "bars": []
       }
     }

@@ -33,7 +33,7 @@ export const MODES = ['local', 'shadow', 'cutover', 'rollback'];
 /** The namespace registry: what each holds today and which kinds a key in it may be. `plugins` is open (`plugins/<folder>`). */
 export const NAMESPACES = Object.freeze({
   notes: { label: 'Notes', kinds: ['blob', 'journal'], today: '/projects/_shared/_claude/notes' },
-  builds: { label: 'Builds store, journal and history', kinds: ['record', 'journal', 'blob'], today: '_claude/builds' },
+  builds: { label: 'Build reports', kinds: ['record', 'journal', 'blob'], today: '_claude/builds/reports' },
   settings: { label: 'Settings documents', kinds: ['record'], today: '/projects/_shared/_data/settings' },
   planner: { label: 'Planner items', kinds: ['record', 'journal'], today: '/projects/amberx-axf/_data/plan-studio' },
   'ui-review': { label: 'UI reviews', kinds: ['record', 'blob'], pluginFolder: 'ui-review', today: '.axf-console/plugins/ui-review' }, // a core namespace kept in that folder today: axf-not-plugin:ui-review
@@ -42,9 +42,7 @@ export const NAMESPACES = Object.freeze({
   sessions: { label: 'Session archives', kinds: ['record', 'blob', 'journal'], today: '/projects/amberx-axf/_data/sessions' },
   console: { label: 'Console hub data', kinds: ['record', 'journal', 'blob'], today: '/projects/amberx-axf/_data/<folder>' },
   phone: { label: 'Phone Connect devices, pairings, commands', kinds: ['record', 'journal'], pluginFolder: 'phone-connect', today: '.axf-console/plugins/phone-connect' }, // phone-connect@1: a core namespace kept in the plugin's folder: axf-not-plugin:phone-connect
-  'ci-skip': { label: 'CI skip decisions and the hold on main', kinds: ['record'], today: '/projects/amberx-axf/_data/ci-skip' }, // ci-skip@1 skips/<id>.json, main-hold@1 main-hold.json
   accounts: { label: 'Claude account switch log', kinds: ['record'], today: '/projects/amberx-axf/_data/accounts' }, // account-switch@1 switches/<id>.json
-  lander: { label: 'Lander stalls', kinds: ['record'], today: '/projects/amberx-axf/_data/lander' }, // lander-stall@1 stalls/<id>.json: rows only (lander_stalls), no file is the source
   features: { label: 'Features', kinds: ['record'], today: '/projects/amberx-axf/_data/features' }, // features@1 <id>.json: one row per feature (features)
   'settings-store': { label: 'The one settings store', kinds: ['record'], today: '/projects/amberx-axf/_data/settings-store' }, // settings-store@1 <plugin>/<id>.json: one row per setting or switch (settings_store)
   xgallery: { label: 'X Gallery media, albums, posts, comments, likes and share links', kinds: ['record', 'blob'], today: '' }, // no file anywhere: rows from the first write (xg_* tables), media bytes as blobs

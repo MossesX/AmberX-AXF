@@ -302,7 +302,7 @@
                       "items": {
                         "type": "string"
                       },
-                      "description": "build, agent-job or a job-type id (walkthrough, ui-shots…)"
+                      "description": "build (a headless run)"
                     },
                     "models": {
                       "type": "array",
@@ -529,7 +529,6 @@
       "AXF_CLAUDE_ACCOUNTS_DATA_DIR"
     ],
     "mentions": [
-      "apps/console-web/plugins/build-orchestrator/web/pipeline.tsx",
       "CLAUDE.md",
       "_claude/memory/STATUS.md",
       "deploy/claude-headless.sh",

@@ -1,0 +1,56 @@
+{
+ "$axf": "settings-sources@1",
+ "readme": "One true source (Brett, Nov 21 2026): a console setting is stored under exactly one key. This registry lists every setting that once had a second copy: the one key it is stored under now, the one wording every screen uses, and the old keys, which stay readable (read aliases, so a store that still carries one keeps working) but are never written again. `node framework/cli/check-settings-sources.mjs` (CI) fails when an alias is stored or registered again, when a retired wording comes back in a screen, or when two registered settings share a label. A new setting that would repeat one of these jobs is added here as an alias of it, never as its own key. The audit behind it: `node framework/cli/settings-audit.mjs`. A plugin ships its own part as `settings-sources.json` in its folder (same shape; the check reads both), and names a file of a plugin as `plugin:<folder>/<file>`. Scopes: a store whose settings are named with common words (enabled, intervalMin, on) is a namespace: outside its own file each key is `<scope>.<key>`, owned by the scope's module, and the bare word stays free for other stores' own settings. A scope is one module's; a second module that writes the same table out again is still a duplicate.",
+ "sources": [
+  {
+   "id": "accounts.onOff",
+   "label": "Account on / off",
+   "meaning": "Whether a Claude account takes headless jobs and builds. A subscription account that is off is a stopped worker; an API account has its own switch.",
+   "store": {
+    "file": "<claude-accounts dir>/workers.json",
+    "key": "excluded",
+    "perItem": "api.<name>.enabled",
+    "module": "deploy/claude-workers.mjs"
+   },
+   "edit": [
+    "Claude accounts: the account's worker switch (Takes headless jobs) and the API account's on / off",
+    "node deploy/claude-workers.mjs worker on|off <name> · api on|off <name>",
+    "Claude accounts plugin API: POST routing/worker, POST routing/api (workers-routing over MCP and voice)"
+   ],
+   "read": [
+    "node deploy/claude-workers.mjs status --json (role, takesJobs, why)"
+   ],
+   "aliases": []
+  }
+ ],
+ "scopes": [
+  {
+   "scope": "host-services",
+   "module": "framework/core/host-services.mjs",
+   "decl": "DEFAULTS",
+   "label": "Host services",
+   "why": "host-services@1: the user the host's services run as."
+  },
+  {
+   "scope": "hubsync",
+   "module": "framework/libs/hubsync/core.ts",
+   "decl": "DEFAULTS",
+   "label": "Hub sync",
+   "why": "The axHub project a hub sync talks to."
+  }
+ ],
+ "distinct": [],
+ "sameName": {
+  "readme": "A key name the audit finds in more than one store passes only when listed here: `oneStore` = the folders hold one store between them (an allow-list or default table of the same file in another language), `differentSettings` = the same name on settings that are not the same thing. Anything else fails CI until one becomes the source and the other its alias (sources above), or the reason is written down here.",
+  "oneStore": [],
+  "differentSettings": {
+   "enabled": "The on/off switch of separate features, each in its own file.",
+   "on": "The on/off switch of separate features, each in its own file.",
+   "sound": "The activity banner's done sound and the approvals alarm are separate sounds.",
+   "project": "The recorder's target project and hub sync's project are separate picks.",
+   "user": "The host account a host service runs as (host-services@1 manifest default) and the terminal's SSH login name are separate things.",
+   "tools": "The assistant's chat-mode tool policy and other tool lists are separate lists.",
+   "intervalMin": "How often unrelated jobs run (the chat viewer's sync and others)."
+  }
+ }
+}

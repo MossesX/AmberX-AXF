@@ -11,7 +11,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   PARTS, CODE_PARTS, FLAG_KEY, FLAG_REL, FLAG_VAR, partsOf, partsFor, partsOutputs, readFlag, ciFlag, flagFile, writeFlag, flagText, setFlag, mirrorFlag, mirroredFlag, testedCandidates,
-  scopeFor, sameCode, lightCommands, touchedPlugins, queueIsOn, diffFiles, diffEnds, changedFiles,
+  scopeFor, sameCode, lightCommands, touchedPlugins, diffFiles, diffEnds, changedFiles,
 } from '../cli/ci-scope.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -58,7 +58,7 @@ await t('a schema change, the shared framework, fixtures, CI itself and unknown 
 });
 await t('framework tools, deploy scripts and services → the sweep and the console job, no Gradle; Kotlin and Gradle are Android wherever they live', () => {
   assert.deepEqual(on(partsFor(['framework/cli/ci-scope.mjs', 'framework/spec/check-ci-scope.mjs'])), ['console', 'framework']);
-  assert.deepEqual(on(partsFor(['deploy/lander/run.mjs', 'services/axf-data/store.py'])), ['console', 'framework']);
+  assert.deepEqual(on(partsFor(['deploy/claude-headless.sh', 'services/axf-data/store.py'])), ['console', 'framework']);
   assert.deepEqual(on(partsFor(['apps/demo/src/App.tsx', './tracker.json'])), ['framework']);
   assert.deepEqual(on(partsFor(['framework/templates/android-compose/app/build.gradle.kts'])), ['android', 'console', 'framework']);
   assert.deepEqual(on(partsFor(['framework/boilerplates/x/Screen.kt'])), ['android', 'console', 'framework']);
@@ -67,8 +67,8 @@ await t('framework tools, deploy scripts and services → the sweep and the cons
 // ------------------------------------------------------------------ modes
 
 const web = ['apps/console-web/src/x.tsx'];
-await t('a build branch (workflow_dispatch) and a queue branch run the touched parts only', () => {
-  for (const [event, ref] of [['workflow_dispatch', 'lander/some-build'], ['push', 'queue/pr-12']]) {
+await t('a dispatched branch runs the touched parts only', () => {
+  for (const [event, ref] of [['workflow_dispatch', 'claude/some-build']]) {
     const o = partsOutputs({ event, ref, files: web });
     assert.equal(o.mode, 'full'); assert.deepEqual(on(o), ['web', 'console']); assert.equal(o.cheap, true); assert.equal(o.light, false);
   }
@@ -95,8 +95,8 @@ await t('a workflow_dispatch on main runs everything, whatever the switch says',
   const o = partsOutputs({ event: 'workflow_dispatch', ref: 'main', files: ['_claude/x.md'], runOnMain: false });
   assert.equal(o.mode, 'everything'); assert.deepEqual(on(o), [...CODE_PARTS, 'molly', 'walkthrough']);
 });
-await t('already tested = the merged branch head (or a queue branch) holds the same code; only _claude/ may differ', () => {
-  assert.deepEqual(testedCandidates({ parents: [['m1', 'head1'], ['m0'], ['m2', 'head2', 'head3']], queueRefs: ['q1', 'head1'] }), ['head1', 'head2', 'head3', 'q1']);
+await t('already tested = the merged branch head holds the same code; only _claude/ may differ', () => {
+  assert.deepEqual(testedCandidates({ parents: [['m1', 'head1'], ['m0'], ['m2', 'head2', 'head3', 'head1']] }), ['head1', 'head2', 'head3']);
   assert.deepEqual(testedCandidates({ parents: [['m0']] }), []);   // a plain push: nothing to have tested it
   assert.equal(sameCode([]), true); assert.equal(sameCode(['_claude/builds/store.json']), true); assert.equal(sameCode(['_claude/x', 'a.js']), false);
 });
@@ -234,7 +234,7 @@ await t('setFlag: the repo variable first (update, or create when GitHub has non
     const d = clone('main2', '-b', 'main', '--depth=2', '--filter=blob:none', '--single-branch');
     assert.deepEqual(changedFiles({ event: 'push', ref: 'main', before: m3, root: d, env: {} }), ['README.md']);
     assert.deepEqual(diffEnds({ event: 'push', ref: 'main', before: m3, env: {} }), { base: m3, head: 'HEAD' });
-    assert.deepEqual(diffEnds({ event: 'push', ref: 'queue/pr-1', before: m3, env: {} }), { base: 'origin/main', head: 'HEAD' });
+    assert.deepEqual(diffEnds({ event: 'push', ref: 'some-branch', before: m3, env: {} }), { base: 'origin/main', head: 'HEAD' });
     assert.deepEqual(diffEnds({ event: 'push', ref: 'main', before: m3, base: 'a', head: 'b', env: { AXF_CI_BASE: 'x', AXF_CI_HEAD: 'y' } }), { base: 'a', head: 'b' });   // arguments win
     assert.deepEqual(diffEnds({ event: 'workflow_dispatch', ref: 'build', env: { AXF_CI_BASE: 'x', AXF_CI_HEAD: 'y' } }), { base: 'x', head: 'y' });
   });
@@ -254,8 +254,6 @@ await t('setFlag: the repo variable first (update, or create when GitHub has non
     const cli = readFileSync(CLI, 'utf8');
     assert.doesNotMatch(cli, /--unshallow|--deepen/);
     for (const m of cli.matchAll(/'diff', '--name-only'(, '--no-renames')?/g)) assert.ok(m[1], 'a diff without --no-renames reads blobs a blob:none clone does not hold');
-    // the one history fetch (the queue heads, main pushes only) takes tips only on a shallow clone
-    assert.match(cli, /is-shallow-repository'\]\)\.out === 'true' \? \['--depth=1'\] : \[\]/);
   });
 }
 
@@ -272,15 +270,6 @@ await t('light checks: validators always, console type-check, the touched plugin
   assert.ok(!lightCommands(['_claude/x.md']).some((c) => c.includes('tsc')));
   assert.equal(scopeFor(['apps/console-web/x.ts']).console, true);
 });
-await t('the queue switch: the repo variable wins, else the committed .github/merge-queue.json', () => {
-  const f = join(ROOT, '.github/merge-queue.json');
-  const committed = JSON.parse(readFileSync(f, 'utf8')).on;
-  assert.equal(typeof committed, 'boolean');
-  assert.equal(queueIsOn({}, f), committed);
-  assert.equal(queueIsOn({ AXF_MERGE_QUEUE: 'off' }, f), false);
-  assert.equal(queueIsOn({ AXF_MERGE_QUEUE: 'on' }, '/nonexistent'), true);
-  assert.equal(queueIsOn({}, '/nonexistent'), false);
-});
 
 // ------------------------------------------------------------------ the workflow
 
@@ -288,7 +277,7 @@ const y = readFileSync(join(ROOT, '.github/workflows/android.yml'), 'utf8');
 const job = (id) => { const at = y.indexOf(`\n  ${id}:\n`); assert.ok(at >= 0, `job ${id}`); const next = y.slice(at + 1).search(/\n  [a-z][a-z0-9-]*:\n/); return y.slice(at, next < 0 ? y.length : at + 1 + next); };
 const head = (id) => { const b = job(id); return b.slice(0, b.indexOf('\n    steps:')); };
 await t('android.yml: no pull_request trigger; ci-scope checks out the repo (how deep is check-ci-shallow-clone.mjs\'s to say), runs `ci-scope.mjs parts` and has one output per part', () => {
-  assert.match(y, /branches: \[main, 'queue\/\*\*'\]/);
+  assert.match(y, /branches: \[main\]/);
   assert.doesNotMatch(y, /^\s*pull_request/m);
   const b = job('ci-scope');
   assert.match(b, /uses: actions\/checkout@v\d+/);

@@ -1,7 +1,7 @@
 """Self-test for the console's alert server (CI: python apps/console-web/server/test_alerts.py).
 
 1. The Python engine reproduces framework/spec/fixtures/alerts.json (made from core/engines/alerts.ts).
-2. The hub: sources (fake GitHub API, systems check, pending list, plugins, crashes), ntfy delivery to a fake ntfy
+2. The hub: sources (fake GitHub API, systems check, plugins, crashes), ntfy delivery to a fake ntfy
    server, config validation, secrets kept out of the API, unclean-restart detection, and the HTTP routes with the
    console token. Everything runs in a temp folder; nothing real is contacted.
 """
@@ -126,11 +126,9 @@ def check_hub() -> None:
     base = f"http://127.0.0.1:{srv.server_port}"
     with tempfile.TemporaryDirectory() as tmp:
         d = Path(tmp)
-        pending = d / "pending.json"
-        pending.write_text(json.dumps({"items": [{"id": "lib-x", "title": "Lib X", "status": "pending"}]}))
         checks = [{"id": "github", "title": "GitHub token", "status": "error", "summary": "missing", "details": ["set it"]}, {"id": "repo", "title": "Repo", "status": "ok"}]
         plugins = {"good": {"id": "ai.x.good", "name": "Good"}, "bad": {"id": "ai.x.bad", "name": "Bad", "error": "ImportError: nope"}}
-        hub = A.AlertHub(d, github_token=lambda: "gh-test", default_repos=["MossesX/x"], systems=lambda: checks, pending_file=lambda: pending, plugins=plugins, github_api=base)
+        hub = A.AlertHub(d, github_token=lambda: "gh-test", default_repos=["MossesX/x"], systems=lambda: checks, plugins=plugins, github_api=base)
 
         # config: validation, token never echoed, files private
         for bad in ("file:///etc/passwd", "http://example.com", "http://169.254.169.254"):
@@ -159,13 +157,11 @@ def check_hub() -> None:
         Fake.runs = [run(3, "success"), run(6, "success", ".github/workflows/deploy.yml", "Deploy"), run(2, "failure")]
         checks[0]["status"] = "ok"
         del plugins["bad"]["error"]
-        pending.write_text(json.dumps({"items": [{"id": "lib-x", "title": "Lib X", "status": "failed"}]}))
         hub.poll_all()
         keys = {a["key"]: a for a in hub.snapshot()["alerts"]}
         assert keys["ci:MossesX/x:.github/workflows/android.yml:main"]["resolved"], "green run resolves"
         assert keys["system:github"]["resolved"] and keys["plugins:bad"]["resolved"]
         assert keys["deployed:MossesX/x:.github/workflows/deploy.yml:main"]["severity"] == "success"
-        assert keys["builds:lib-x"]["severity"] == "error"
         plugins["dup"] = {"id": "ai.x.good", "name": "Dup"}
         hub.poll_plugins()
         assert {a["key"]: a for a in hub.snapshot()["alerts"]}["plugins:dup:ai.x.good"]["source"] == "conflicts"

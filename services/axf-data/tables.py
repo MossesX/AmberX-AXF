@@ -13,7 +13,7 @@ A data-store@1 key is still the unit the API speaks (one record, one etag); what
                `build_items` (build-item@1): a Plan Studio plan and a build are the same row, moved along by `status`
                (plan → pending → queued → building → built → landed), each row in one build store `profile`.
   NotesTable   Brett's notes: Markdown text in a `notes` row instead of an opaque blob.
-  mirror       a SQLite file the console uploads (blob-sqlite: the Shipped features ledger, the Chat viewer db) is
+  mirror       a SQLite file the console uploads (blob-sqlite: the Chat viewer db) is
                exploded into `<prefix>_<table>` rows, one PG table per SQLite table, full refresh, counts checked.
 
 Lifted columns are typed. A value that does not fit its column's type (a PR number stored as "" in one build and 705 in
@@ -94,12 +94,6 @@ def _ddl_cols(cols: list[Col]) -> str:
 
 # ── the column sets ──────────────────────────────────────────────────────────────────────────────────────────────────
 
-BUILD_COLS = [Col('id'), Col('title'), Col('status'), Col('category'), Col('kind'), Col('source'), Col('branch'), Col('pr'),
-              Col('priority'), Col('created_at', 'createdAt'), Col('updated_at', 'updatedAt'), Col('built_at', 'builtAt'),
-              Col('deleted', type='bool'), Col('hidden', type='bool'), Col('rev', type='int'), Col('ord', 'order', 'int')]
-STEP_COLS = [Col('id'), Col('uid'), Col('title'), Col('text'), Col('phase'), Col('model'), Col('agent'), Col('grp', 'group'),
-             Col('done', type='bool'), Col('skip', type='bool'), Col('done_at', 'doneAt'), Col('estimate', type='int'),
-             Col('created_at', 'createdAt'), Col('updated_at', 'updatedAt'), Col('rev', type='int')]
 UI_COLS = [Col('id'), Col('kind'), Col('name'), Col('app'), Col('screen'), Col('grp', 'group'), Col('sect', 'section'), Col('status'),
            Col('build'), Col('branch'), Col('viewport'), Col('source'), Col('submitted_by', 'submittedBy'),
            Col('created_at', 'createdAt'), Col('updated_at', 'updatedAt')]
@@ -130,7 +124,7 @@ class ListSpec:
         return 'parent_rid' if self.key else 'parent_pos'
 
 
-TABLES_VERSION = 4   # meta.tables_version: 2 = keyed rows (rid) for lists with a key, children_lifted JSONB, build_notes;
+TABLES_VERSION = 5   # meta.tables_version: 5 = the build pipeline's tables and views retired (RETIRE_SQL); 2 = keyed rows (rid) for lists with a key, children_lifted JSONB, build_notes;
                      # 3 = ItemsTable / MediaTable: plan, profiles, projects, plan media, Plan Studio (backfilled on connect)
                      # 4 = build_items: plans and builds in one table (build-item@1), build store profiles
 
@@ -725,21 +719,17 @@ class MediaTable:
 
 # ── the registry ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-NOTE_COLS = [Col('at'), Col('text')]
 # plan@1 features (framework/plan/plan.json and each profile's copy): one row per feature
 PLAN_ITEM_COLS = [Col('id'), Col('title'), Col('area'), Col('kind'), Col('status'), Col('priority'), Col('wave'), Col('grp', 'group'),
                   Col('epic'), Col('parent'), Col('model'), Col('source')]
-PROFILE_COLS = [Col('id'), Col('name'), Col('description'), Col('created_at', 'createdAt'), Col('updated_at', 'updatedAt')]
 PLAN_PROJECT_COLS = [Col('id'), Col('name'), Col('description'), Col('profile'), Col('status'), Col('created_at', 'createdAt'), Col('updated_at', 'updatedAt')]
 PROJECT_COLS = [Col('schema', '$manifest'), Col('name'), Col('display_name', 'displayName'), Col('kind'), Col('status'), Col('version'),
                 Col('description'), Col('created')]
 HISTORY_COLS = [Col('v', type='int'), Col('at'), Col('by'), Col('kind'), Col('note')]
 PLANNER_NODE_COLS = [Col('id'), Col('title'), Col('kind'), Col('parent'), Col('status'), Col('name'), Col('created_at', 'createdAt'), Col('updated_at', 'updatedAt')]
-_PLAN_DOC = r'^framework/plan/(profiles/[^/]+/framework/plan/)?'
+_PLAN_DOC = r'^framework/plan/'
 PLAN_ITEMS = ItemsTable('plan_items', 'console', _PLAN_DOC + r'plan\.json$', {'features': ItemList('id'), 'statuses': ItemList(scalar=True)}, PLAN_ITEM_COLS,
-                        'the plan (plan@1, framework/plan/plan.json and each profile copy): one row per feature, the statuses list as value rows')
-PLAN_PROFILES = ItemsTable('plan_profiles', 'console', r'^framework/plan/profiles\.json$', {'profiles': ItemList('id')}, PROFILE_COLS,
-                           'build profiles (build-profiles@1, framework/plan/profiles.json): one row per profile')
+                        'the plan (plan@1, framework/plan/plan.json): one row per feature, the statuses list as value rows')
 PLAN_PROJECTS = ItemsTable('plan_projects', 'console', r'^framework/plan/projects\.json$', {'projects': ItemList('id')}, PLAN_PROJECT_COLS,
                            'the plan project list (projects@1, framework/plan/projects.json): one row per project')
 PROJECTS = RecordTable('projects', 'console', PROJECT_COLS, 'project manifests (project-manifest@1): one row per project (this repo and every /projects/<name>)',
@@ -754,9 +744,6 @@ PLANNER_LISTS = ItemsTable('planner_lists', 'planner', r'^(projects/[^/]+/)?(del
                            'Plan Studio lists: deleted plan ids, catalog items seen, blueprints (one row per entry)')
 PLANNER_TREE = ItemsTable('planner_tree', 'planner', r'^v2/tree\.json$', {'items': ItemList('id'), 'trash': ItemList('id')}, PLANNER_NODE_COLS,
                           'Plan Studio 2 tree (plan-tree@1): one row per node, trashed nodes in list trash')
-BUILDS = DocTable('builds', 'builds', 'store.json',
-                  {'builds': ListSpec('builds', BUILD_COLS, 'builds', key='id', children=(('steps', 'build_steps', STEP_COLS), ('notes', 'build_notes', NOTE_COLS)))},
-                  'the builds store (builds@1): one row per build keyed by its id, steps in build_steps, notes in build_notes, the rest of the document in store_heads')
 UI_REVIEW = DocTable('ui_review_items', 'ui-review', 'items.json', {'items': ListSpec('ui_review_items', UI_COLS, 'items')},
                      'UI Review items (ui-review-item@1): one row per item; groups and pack decisions in store_heads')
 CONTROL = DocTable('control_targets', 'console', 'control/inventory.json',
@@ -766,42 +753,15 @@ CONTROL = DocTable('control_targets', 'console', 'control/inventory.json',
 SETTINGS = RecordTable('settings', 'settings', SETTINGS_COLS, 'settings documents (hub-settings@1 and friends): one row per document')
 PLANNER = RecordTable('planner_items', 'planner', PLAN_COLS, 'planner items (plan@1): one row per plan', r'^(plans|projects/[^/]+/plans)/[^/]+\.json$')
 NOTES = NotesTable()
-# build-item@1 (the one table): every Plan Studio plan and every build is ONE row here, moved along by its status, never
-# copied between stores. Keys `builds/items/<profile>/p-<id>.json` (a plan; once sent it carries its build too),
-# `…/b-<id>.json` (a build), `…/_head.json` and `…/_tree.json` (what the builds store and the plan tree keep besides
-# their rows), and `builds/items/_store/active.json` (build-store-profiles@1: the profile list and the ONE active
-# profile; kind `active-profile`, its `profile` column names the active one). The writers are framework/cli/build-items.mjs
-# and migrations/m0004_build_items.py; `status` is derived from the record on every write (BUILD_ITEM_STATUSES).
-BUILD_ITEM_STATUSES = ('plan', 'pending', 'queued', 'building', 'built', 'landed', 'failed', 'archived')
-BUILD_ITEM_COLS = [Col('schema', '$axf'), Col('id'), Col('profile'), Col('kind'), Col('status'), Col('state'), Col('title'), Col('priority'),
-                   Col('build_id', 'buildId'), Col('plan_ref', 'planRef'), Col('deleted', type='bool'), Col('pos', type='int'),
-                   Col('created_at', 'createdAt'), Col('updated_at', 'updatedAt')]
-BUILD_ITEMS = RecordTable('build_items', 'builds', BUILD_ITEM_COLS,
-                          'the one table (build-item@1): one row per plan or build, moved along by status (plan → pending → queued → building → built → landed), '
-                          'each in one build store profile; the plan part and the build record in extra; the active profile is the row items/_store/active.json',
-                          r'^items/[^/]+/[^/]+\.json$')
-# build-id@1 (framework/spec/BUILD-ID.md, Nov 30 2026): the provenance of every build ID. One row per id, written once by
-# the one maker on the VPS (framework/cli/build-id.mjs createBuildId) when a plan is created in Plan Studio; `legacy`
-# rows are the builds that existed before the rule. The intake gate refuses a build whose id has no row here.
-BUILD_ID_COLS = [Col('schema', '$axf'), Col('id'), Col('title'), Col('origin'), Col('via'), Col('by'), Col('at'), Col('host'), Col('plan')]
-BUILD_IDS = RecordTable('build_ids', 'builds', BUILD_ID_COLS,
-                        'build IDs (build-id-record@1, builds/ids/<id>.json): one row per build ID with where it came from (plan-studio or legacy), who asked and when',
-                        r'^ids/[^/]+\.json$')
-# agent-slots@1 (s4.1): the VPS-wide session and heavy-step slots; one row per entry, the list it is in is its section
-SLOT_COLS = [Col('id'), Col('name'), Col('kind'), Col('priority'), Col('build'), Col('state'), Col('host'), Col('pid', type='int'),
-             Col('session'), Col('cwd'), Col('by'), Col('seq', type='int'), Col('enqueued_at', 'enqueuedAt'), Col('started_at', 'startedAt')]
-AGENT_SLOTS = DocTable('agent_slots', 'console', 'agent-slots/state.json',
-                       {k: ListSpec('agent_slots', SLOT_COLS, k, key='id') for k in ('running', 'queue', 'heavy', 'done')},
-                       'agent slots (agent-slots@1): one row per running, waiting, heavy or recently done entry (section = its list); seq, guard trips, swap and hosts in store_heads')
 
 # s4.3: the feature catalog (status.json, id → { status, wave, module, notes }), the libraries index, the project rules
-CATALOG_FEATURES = ItemsTable('catalog_features', 'console', r'^framework/(plan/profiles/[^/]+/framework/)?catalog/status\.json$',
+CATALOG_FEATURES = ItemsTable('catalog_features', 'console', r'^framework/catalog/status\.json$',
                               {MAP: ItemList()}, [Col('status'), Col('wave', type='int'), Col('module'), Col('notes'), Col('note')],
                               'the feature catalog (framework/catalog/status.json and each profile copy): one row per feature, rid = its id; the tracker is a view over it')
-CATALOG_LIBRARIES = ItemsTable('catalog_libraries', 'console', r'^framework/(plan/profiles/[^/]+/framework/)?catalog/libraries\.json$', {'items': ItemList('id')},
+CATALOG_LIBRARIES = ItemsTable('catalog_libraries', 'console', r'^framework/catalog/libraries\.json$', {'items': ItemList('id')},
                                [Col('schema', '$axf'), Col('id'), Col('module'), Col('name'), Col('description'), Col('manifest_key', 'manifestKey')],
                                'the libraries index (libraries@1, framework/catalog/libraries.json): one row per library')
-PROJECT_RULES = ItemsTable('project_rules', 'console', r'^framework/(plan/profiles/[^/]+/framework/)?schemas/project-rules\.json$', {'rules': ItemList('id'), 'knownKeys': ItemList(scalar=True)},
+PROJECT_RULES = ItemsTable('project_rules', 'console', r'^framework/schemas/project-rules\.json$', {'rules': ItemList('id'), 'knownKeys': ItemList(scalar=True)},
                            [Col('id'), Col('title'), Col('description'), Col('severity'), Col('locked', type='bool')],
                            'project manifest rules (project-rules@1): one row per rule, the known manifest keys as value rows; ops and vocabulary in store_heads')
 
@@ -817,51 +777,7 @@ SESSIONS = HeadItemsTable('sessions', 'sessions', r'^archive/.+\.json$', SESSION
 CODEBASE_CHANGES = RecordTable('codebase_changes', 'changes', CHANGE_COLS, 'the codebase change log (change-log@1, changes/<yyyy>/<mm>/<id>.json): one row per change',
                                r'^\d{4}/\d{2}/[^/]+\.json$')
 
-# The pipeline autofixer (plugin data dir pipeline-autofixer, namespace plugins/pipeline-autofixer, no-json-data@1):  # axf-plugin:pipeline-autofixer
-# the headless session that fixes the pipeline keeps everything it shows as rows. Keys under plugins/pipeline-autofixer/:
-#   runs.json                       autofix_runs        one row per run (list `runs`, keyed by id); the rest in store_heads
-#   task.json                       autofix_task        the task memory: one row per entry, section = doing | done | next | notes;
-#                                                       updatedAt, rereadDueAt (and any of the four kept as plain text) in store_heads
-#   activities/<runId>/<id>.json    autofix_activities  one row per action, check or test; `details` (commands, output, PRs, CI) in extra
-#   terminal/<runId>/<seq>.json     autofix_terminal    one row per chunk of the session's input or output
-#   missing/<id>.json               autofix_missing     one row per thing the session could not get itself
-_AUTOFIX = 'pipeline-autofixer/'                                                                                    # axf-plugin:pipeline-autofixer
-AUTOFIX_RUN_COLS = [Col('id'), Col('title'), Col('state'), Col('model'), Col('session'), Col('doing'), Col('next'), Col('started_at', 'startedAt'),
-                    Col('ended_at', 'endedAt'), Col('updated_at', 'updatedAt'), Col('progress', type='num'), Col('cost_usd', 'costUsd', 'num')]
-AUTOFIX_TASK_COLS = [Col('id'), Col('text'), Col('state'), Col('at'), Col('done_at', 'doneAt')]
-AUTOFIX_ACTIVITY_COLS = [Col('id'), Col('run_id', 'runId'), Col('kind'), Col('title'), Col('state'), Col('started_at', 'startedAt'), Col('ended_at', 'endedAt'),
-                         Col('duration_ms', 'durationMs', 'int'), Col('cost_usd', 'costUsd', 'num')]
-AUTOFIX_TERMINAL_COLS = [Col('run_id', 'runId'), Col('seq', type='int'), Col('stream'), Col('text'), Col('at')]
-AUTOFIX_MISSING_COLS = [Col('what'), Col('kind'), Col('why'), Col('at'), Col('notified', type='bool')]
-AUTOFIX_RUNS = DocTable('autofix_runs', 'plugins', _AUTOFIX + 'runs.json', {'runs': ListSpec('autofix_runs', AUTOFIX_RUN_COLS, 'runs', key='id')},
-                        'pipeline autofixer runs (autofix-runs@1): one row per run of the headless session, keyed by its id')
-AUTOFIX_TASK = DocTable('autofix_task', 'plugins', _AUTOFIX + 'task.json',
-                        {k: ListSpec('autofix_task', AUTOFIX_TASK_COLS, k, key='id') for k in ('doing', 'done', 'next', 'notes')},
-                        'pipeline autofixer task memory (autofix-task@1): one row per entry (section = doing, done, next or notes); updatedAt and rereadDueAt in store_heads')
-AUTOFIX_ACTIVITIES = RecordTable('autofix_activities', 'plugins', AUTOFIX_ACTIVITY_COLS,
-                                 'pipeline autofixer activities (autofix-activity@1): one row per action, check or test (state running, pass, fail or skipped); details in extra',
-                                 r'^pipeline-autofixer/activities/.+\.json$')
-AUTOFIX_TERMINAL = RecordTable('autofix_terminal', 'plugins', AUTOFIX_TERMINAL_COLS,
-                               'pipeline autofixer terminal (autofix-terminal@1): one row per chunk of the session input (in) or output (out), ordered by run and seq',
-                               r'^pipeline-autofixer/terminal/.+\.json$')
-AUTOFIX_MISSING = RecordTable('autofix_missing', 'plugins', AUTOFIX_MISSING_COLS,
-                              'pipeline autofixer missing things (autofix-missing@1): one row per token, key or tool the session could not get itself, and whether Brett was told',
-                              r'^pipeline-autofixer/missing/.+\.json$')
-AUTOFIX_TABLES = [AUTOFIX_RUNS, AUTOFIX_TASK, AUTOFIX_ACTIVITIES, AUTOFIX_TERMINAL, AUTOFIX_MISSING]
 
-# The fixer watch page (plugin data dir fixer-watch, namespace plugins/fixer-watch, no-json-data@1): the live stream of an  # axf-plugin:fixer-watch
-# autonomous fixer run (fixer-run@1, framework/spec/FIXER-RUN.md) is kept one row per event, never as a JSON file.
-#   events/<run>/<seq>.json         fixer_run_events    one row per event, keyed by run id + seq (unique); the five envelope
-#                                                       fields and the node fields are columns, the rest of the event
-#                                                       (detail, cost, timer, health, kill, snapshot state) is in extra
-# `seq` is the only ordering key: a resume reads WHERE run_id = … AND seq > cursor ORDER BY seq. Write the path's <seq>
-# zero-padded (8 digits) so a key listing sorts the same way.
-FIXER_RUN_EVENT_COLS = [Col('v', type='int'), Col('run_id', 'run'), Col('seq', type='int'), Col('at'), Col('kind'), Col('id'), Col('parent'), Col('node'),
-                        Col('status'), Col('title'), Col('stream'), Col('text')]
-FIXER_RUN_EVENTS = RecordTable('fixer_run_events', 'plugins', FIXER_RUN_EVENT_COLS,
-                               'fixer run events (fixer-run@1, plugins/fixer-watch/events/<run>/<seq>.json): one row per event of an autonomous fixer run, '
-                               'keyed by run id + seq; the fields of each kind that are not columns in extra',
-                               r'^fixer-watch/events/[^/]+/[^/]+\.json$')
 
 # The overlay menu (overlay-menu@1, framework/spec/OVERLAY-MENU.md; namespace `phone`, the Phone Connect plugin's data,  # axf-plugin:phone-connect
 # no-json-data@1): the drop-down menu of the phone overlay keeps its settings and the state each phone reports as rows.
@@ -881,16 +797,6 @@ PHONE_OVERLAY_STATE = RecordTable('phone_overlay_state', 'phone', PHONE_OVERLAY_
                                   r'^overlay-menu/state/[^/]+\.json$')
 PHONE_OVERLAY_TABLES = [PHONE_OVERLAY_SETTINGS, PHONE_OVERLAY_STATE]
 
-# ci-skip@1 / main-hold@1 (namespace `ci-skip`): every decision to land a build without CI, and the hold on main that
-# follows a skip (nothing new builds or lands until main is green again)
-CI_SKIP_COLS = [Col('schema', '$axf'), Col('id'), Col('build'), Col('pr', type='int'), Col('rule'), Col('verdict'), Col('decided_by', 'decidedBy'),
-                Col('at'), Col('head_sha', 'headSha'), Col('main_sha', 'mainSha')]
-MAIN_HOLD_COLS = [Col('at'), Col('state'), Col('event'), Col('sha'), Col('conclusion'), Col('build'), Col('by')]
-CI_SKIPS = RecordTable('ci_skips', 'ci-skip', CI_SKIP_COLS, 'CI skip decisions (ci-skip@1, ci-skip/skips/<id>.json): one row per decision to land a build without CI; reasons in extra',
-                       r'^skips/[^/]+\.json$')
-MAIN_HOLD = DocTable('main_hold', 'ci-skip', 'main-hold.json', {'history': ListSpec('main_hold', MAIN_HOLD_COLS, 'history')},
-                     'the hold on main after a CI skip (main-hold@1, ci-skip/main-hold.json): the one state document (state, since, skip, fix, patchedSha, repull) '
-                     'in store_heads; one row per entry of its history list')
 
 # account-switch@1 (namespace `accounts`): every time a job moved to another Claude account on a limit, or had to wait
 # for one (framework/spec/ACCOUNT-SWITCH.md). The waiting list is the rows whose outcome is `waiting`.
@@ -902,28 +808,7 @@ ACCOUNT_SWITCHES = RecordTable('account_switches', 'accounts', ACCOUNT_SWITCH_CO
                                'limit, or that waits for one; the matched message and the overflow flag in extra',
                                r'^switches/[^/]+\.json$')
 
-# lander-stall@1 (namespace `lander`): a lander line repeated N passes in a row with no change of head, PR or status
-# is a stall. The watchdog writes one row per stall (deploy/watchdog), acts on it and alerts the phone; the row stays
-# when the stall clears (state `cleared`, who cleared it and when). Rows only: no JSON data file is the source.
-LANDER_STALL_STATES = ('stalled', 'cleared')
-LANDER_STALL_COLS = [Col('schema', '$axf'), Col('id'), Col('build'), Col('line'), Col('passes', type='int'), Col('since'), Col('last_seen_at', 'lastSeenAt'),
-                     Col('state'), Col('action'), Col('alerted_at', 'alertedAt'), Col('cleared_by', 'clearedBy'), Col('cleared_at', 'clearedAt')]
-LANDER_STALLS = RecordTable('lander_stalls', 'lander', LANDER_STALL_COLS,
-                            'lander stalls (lander-stall@1, lander/stalls/<id>.json): one row per stall, a lander line repeated pass after pass with no change '
-                            '(build, line, passes, since, last seen, state stalled or cleared, the action taken, when the phone was alerted, who cleared it and when)',
-                            r'^stalls/[^/]+\.json$')
 
-# build-reach@1 (namespace `console`, keys watchdog/build-reach/<finding id>.json): a build the pipeline summary shows that
-# pipeline_build can't open or archive can't find, or a summary activeCount that differs from the Active tab. The
-# watchdog writes one row per finding (deploy/watchdog/watches/build-reach.mjs) and alerts the phone once when it opens;
-# the row stays when the finding clears (state `cleared`), so a finding that comes back opens and alerts again.
-BUILD_REACH_COLS = [Col('schema', '$axf'), Col('id'), Col('kind'), Col('build'), Col('title'), Col('status'), Col('why'), Col('state'),
-                    Col('first_seen_at', 'firstSeenAt'), Col('last_seen_at', 'lastSeenAt'), Col('passes', type='int'), Col('alerted_at', 'alertedAt'),
-                    Col('cleared_by', 'clearedBy'), Col('cleared_at', 'clearedAt')]
-BUILD_REACH = RecordTable('watchdog_build_reach', 'console', BUILD_REACH_COLS,
-                          'build reach findings (build-reach@1, console/watchdog/build-reach/<id>.json): one row per finding of the watchdog\'s build reach watch '
-                          '(kind detail, archive or active-count; the build, why, state open or cleared, first and last seen, when the phone was alerted)',
-                          r'^watchdog/build-reach/[^/]+\.json$')
 
 # X Gallery (xgallery.amberxai.com; namespace `xgallery`, no-json-data@1): the photo and video gallery keeps everything
 # it shows as rows from its first write. One key is one row; keys under xgallery/:
@@ -980,11 +865,6 @@ XG_TABLES = [XG_MEDIA, XG_ALBUMS, XG_ALBUM_ITEMS, XG_POSTS, XG_POST_MEDIA, XG_CO
 #                                                                       tracker and the Shipped features manifests become these rows)
 #   settings-store/<plugin>/<id>.json                settings_store     settings-store@1: one row per setting or switch a plugin
 #                                                                       registers; `default`, `value` and `rules` (rule ids) in extra
-#   plugins/gate/build-rules/store.json              build_rules        build-rules-store@1: one row per rule (list `rules`, keyed by  # axf-plugin:gate
-#                                                                       id, in tab order); rev, at, updatedBy, seededFrom in store_heads
-#   plugins/rule-decisions/decisions/<id>.json       rule_decisions     one row per rule the review decided on: kept or not, the      # axf-plugin:rule-decisions
-#                                                                       decision, its type, who decided; conflicts and reasons in extra
-#   plugins/rule-decisions/log/<id>.json             rule_decision_log  one row per entry of the rule decision log                    # axf-plugin:rule-decisions
 FEATURE_COLS = [Col('schema', '$axf'), Col('id'), Col('title'), Col('status'), Col('kind'), Col('area'), Col('category'), Col('module'), Col('plugin'), Col('app'),
                 Col('wave', type='int'), Col('build'), Col('branch'), Col('pr', type='int'), Col('source'), Col('shipped_at', 'shippedAt'),
                 Col('created_at', 'createdAt'), Col('updated_at', 'updatedAt'), Col('updated_by', 'updatedBy')]
@@ -996,37 +876,17 @@ SETTINGS_STORE_COLS = [Col('schema', '$axf'), Col('id'), Col('plugin'), Col('lab
 SETTINGS_STORE = RecordTable('settings_store', 'settings-store', SETTINGS_STORE_COLS,
                              'the one settings store (settings-store@1, settings-store/<plugin>/<id>.json): one row per setting or switch a plugin registers '
                              '(id, plugin, type, owner-only); its default, its value and the rule ids it is tied to in extra')
-_GATE = 'gate/'                                                                                                      # axf-plugin:gate
-BUILD_RULE_COLS = [Col('schema', '$axf'), Col('id'), Col('title'), Col('text'), Col('doer'), Col('kind'), Col('phase'), Col('enabled', type='bool'), Col('check_cmd', 'check'),
-                   Col('autofix'), Col('brief_block', 'briefBlock'), Col('applies'), Col('rev', type='int'), Col('created_at', 'createdAt'), Col('updated_at', 'updatedAt'),
-                   Col('updated_by', 'updatedBy'), Col('note')]
-BUILD_RULES = DocTable('build_rules', 'plugins', _GATE + 'build-rules/store.json', {'rules': ListSpec('build_rules', BUILD_RULE_COLS, 'rules', key='id')},
-                       'the build rules the VPS owns (build-rules-store@1, plugins/gate/build-rules/store.json): one row per rule keyed by its id, in tab order '  # axf-plugin:gate
-                       '(doer, kind, phase, enabled, check, autofix, brief block); when and sources in extra, the store rev and seededFrom in store_heads')
-RULE_DECISION_COLS = [Col('schema', '$axf'), Col('id'), Col('number', type='int'), Col('title'), Col('kept', type='bool'), Col('decision'),
-                      Col('decision_type', 'decisionType'), Col('decided_by', 'decidedBy'), Col('decided_at', 'decidedAt'), Col('why_kept', 'whyKept'),
-                      Col('updated_at', 'updatedAt')]
-RULE_DECISION_LOG_COLS = [Col('schema', '$axf'), Col('id'), Col('rule'), Col('at'), Col('by'), Col('action'), Col('decision'), Col('decision_type', 'decisionType'),
-                          Col('note')]
-RULE_DECISIONS = RecordTable('rule_decisions', 'plugins', RULE_DECISION_COLS,
-                             'rule decisions (plugins/rule-decisions/decisions/<id>.json): one row per rule or item the Tighten Up Watchdog review decided on '  # axf-plugin:rule-decisions
-                             '(kept or not, the decision, its type, who decided and when, why one was kept); what is behind it and the conflicting rules in extra',
-                             r'^rule-decisions/decisions/[^/]+\.json$')                                                 # axf-plugin:rule-decisions
-RULE_DECISION_LOG = RecordTable('rule_decision_log', 'plugins', RULE_DECISION_LOG_COLS,
-                                'the rule decision log (plugins/rule-decisions/log/<id>.json): one row per entry (the rule, when, who, the action, the decision '  # axf-plugin:rule-decisions
-                                'and its type, a note); before and after in extra',
-                                r'^rule-decisions/log/[^/]+\.json$')                                                    # axf-plugin:rule-decisions
-RULE_SUPPORT_TABLES = [FEATURES, SETTINGS_STORE, BUILD_RULES, RULE_DECISIONS, RULE_DECISION_LOG]
+RULE_SUPPORT_TABLES = [FEATURES, SETTINGS_STORE]
 
-TABLES: list = [BUILD_ITEMS, BUILD_IDS, BUILDS, UI_REVIEW, CONTROL, SETTINGS, PLANNER, NOTES, AGENT_SLOTS, CATALOG_FEATURES, CATALOG_LIBRARIES, PROJECT_RULES, SESSIONS, CODEBASE_CHANGES,
-                 CI_SKIPS, MAIN_HOLD, ACCOUNT_SWITCHES, LANDER_STALLS, BUILD_REACH, *RULE_SUPPORT_TABLES,
-                 PLAN_ITEMS, PLAN_PROFILES, PLAN_PROJECTS, PROJECTS, PLAN_MEDIA, PLANNER_HISTORY, PLANNER_CATEGORIES, PLANNER_LISTS, PLANNER_TREE,
-                 *AUTOFIX_TABLES, FIXER_RUN_EVENTS, *PHONE_OVERLAY_TABLES, *XG_TABLES]
+TABLES: list = [UI_REVIEW, CONTROL, SETTINGS, PLANNER, NOTES, CATALOG_FEATURES, CATALOG_LIBRARIES, PROJECT_RULES, SESSIONS, CODEBASE_CHANGES,
+                 ACCOUNT_SWITCHES, *RULE_SUPPORT_TABLES,
+                 PLAN_ITEMS, PLAN_PROJECTS, PROJECTS, PLAN_MEDIA, PLANNER_HISTORY, PLANNER_CATEGORIES, PLANNER_LISTS, PLANNER_TREE,
+                 *PHONE_OVERLAY_TABLES, *XG_TABLES]
 _BY_NAME = {t.name: t for t in TABLES}
 # Tables a key already stored elsewhere (records, blobs) moves into on connect (PgStore._backfill): the ones added after
 # the first copy. A table joins this list the release it is added; the backfill is idempotent and checks every key.
-BACKFILL = {'build_items', 'build_ids', 'ci_skips', 'main_hold', 'account_switches', 'lander_stalls', 'watchdog_build_reach', 'agent_slots', 'sessions', 'codebase_changes', 'catalog_features', 'catalog_libraries', 'project_rules', 'plan_items', 'plan_profiles', 'plan_projects', 'projects', 'plan_media', 'planner_history', 'planner_categories', 'planner_lists', 'planner_tree',
-            *(t.name for t in AUTOFIX_TABLES), 'fixer_run_events', *(t.name for t in PHONE_OVERLAY_TABLES), *(t.name for t in XG_TABLES),
+BACKFILL = {'account_switches', 'sessions', 'codebase_changes', 'catalog_features', 'catalog_libraries', 'project_rules', 'plan_items', 'plan_projects', 'projects', 'plan_media', 'planner_history', 'planner_categories', 'planner_lists', 'planner_tree',
+            *(t.name for t in PHONE_OVERLAY_TABLES), *(t.name for t in XG_TABLES),
             *(t.name for t in RULE_SUPPORT_TABLES)}
 
 HOLDS = {
@@ -1039,35 +899,20 @@ HOLDS = {
     'idem': 'idempotent appends',
     'meta': 'engine state (feed floor)',
     'store_heads': 'the fields of a decomposed document that are not rows',
-    'build_steps': 'steps of each build (one row per step, under the build id)',
-    'build_notes': 'notes of each build (one row per note: at, text, under the build id)',
     'control_tabs': 'tabs of each tab group in the control registry',
     'mirror_runs': 'each SQLite mirror run: source, tables, row counts, result',
     'session_messages': 'prompts of each archived session (one row per prompt, under the session key)',
     'tracker': 'view: the feature tracker (tracker@1 status board) over catalog_features; tracker.json is generated from it, not stored',
     'planner_shipped': 'view: the Plan Studio shipped log (journal planner/shipped-log), one row per line',
-    'build_store': 'view: the rows of the active build store profile (build_items joined to its active-profile row): what every builds and plans read shows',
-    'build_store_profiles': 'view: each build store profile with its plans, builds and rows per status, and which one is active',
 }
 
-# Run before SCHEMA_SQL on a database made by an earlier version (pg.py PgStore._connect): the builds rows move from
-# position-keyed (section, pos) to id-keyed (section, rid) with steps and notes under the id, and every list table gets
-# `children_lifted` (JSONB, one flag per child list) in place of the single `child_lifted` flag. Idempotent.
-MIGRATE_V2_SQL = """
-DO $$
-BEGIN
-  IF to_regclass('builds') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'builds' AND column_name = 'rid') THEN
-    ALTER TABLE builds RENAME TO builds_v1;
-    ALTER TABLE build_steps RENAME TO build_steps_v1;
-  END IF;
-END $$;
-"""
 MIGRATE_V2_LISTS = ['ui_review_items', 'control_targets']
 
 
 def migrate_v2(conn) -> dict:
-    """Finish the move after SCHEMA_SQL made the new tables: rows of builds_v1 (+ build_steps_v1) are rewritten keyed by id."""
-    out = {'builds': 0, 'lists': []}
+    """Every list table gets `children_lifted` (JSONB, one flag per child list) in place of the single `child_lifted`
+    flag (a database made by an earlier version). Idempotent."""
+    out = {'lists': []}
     cur = conn.cursor()
     for t in MIGRATE_V2_LISTS:
         cur.execute("SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = %s AND column_name = 'child_lifted'", (t,))
@@ -1077,52 +922,37 @@ def migrate_v2(conn) -> dict:
             cur.execute(f'UPDATE "{t}" SET children_lifted = jsonb_build_object(%s::text, child_lifted) WHERE children_lifted IS NULL AND child_lifted IS NOT NULL', (ckey,))
             cur.execute(f'ALTER TABLE "{t}" DROP COLUMN child_lifted')
             out['lists'].append(t)
-    cur.execute("SELECT to_regclass('builds_v1') AS t")
-    if cur.fetchone()['t'] is None:
-        return out
-    spec = BUILDS.lists['builds']
-    old_step_cols = STEP_COLS
-    cur.execute('SELECT * FROM build_steps_v1 ORDER BY parent_pos, pos')
-    steps: dict[int, list[dict]] = {}
-    for row in cur.fetchall():
-        steps.setdefault(row['parent_pos'], []).append(unlift(row, old_step_cols, row['extra']))
-    cur.execute('SELECT * FROM builds_v1 ORDER BY pos')
-    items = []
-    for row in cur.fetchall():
-        item = unlift(row, BUILD_COLS, row['extra'])
-        if row.get('child_lifted'):
-            item['steps'] = steps.get(row['pos'], [])
-        items.append(item)
-    BUILDS._write_list(cur, spec, items)  # noqa: SLF001 (same module family)
-    cur.execute('DROP TABLE build_steps_v1')
-    cur.execute('DROP TABLE builds_v1')
-    out['builds'] = len(items)
     return out
 
+
+
+
+# The build pipeline was removed (Dec 11 2026): its tables and views go on the next connect. Idempotent; run before
+# SCHEMA_SQL (pg.py PgStore._connect). A backup of what they held is kept outside the database.
+RETIRED_TABLES = ('build_items', 'build_ids', 'builds', 'build_steps', 'build_notes', 'agent_slots', 'ci_skips', 'main_hold',
+                  'lander_stalls', 'watchdog_build_reach', 'autofix_runs', 'autofix_task', 'autofix_activities', 'autofix_terminal',
+                  'autofix_missing', 'fixer_run_events', 'build_rules', 'rule_decisions', 'rule_decision_log',
+                  'plan_profiles')
+RETIRED_VIEWS = ('build_journal', 'build_store', 'build_store_profiles')
+RETIRE_SQL = (''.join(f'DROP VIEW IF EXISTS {v};\n' for v in RETIRED_VIEWS) + ''.join(f'DROP TABLE IF EXISTS {t} CASCADE;\n' for t in RETIRED_TABLES)
+              # the Shipped features ledger's SQLite mirror (ledger_*): its plugin is gone
+              + """DO $$ DECLARE r record; BEGIN
+  FOR r IN SELECT tablename FROM pg_tables WHERE schemaname = current_schema() AND tablename LIKE 'ledger\\_%' LOOP
+    EXECUTE format('DROP TABLE IF EXISTS %I CASCADE', r.tablename);
+  END LOOP;
+END $$;
+""")
 
 SCHEMA_SQL = '\n'.join(t.ddl() for t in TABLES) + """
 CREATE TABLE IF NOT EXISTS store_heads (ns TEXT NOT NULL, path TEXT NOT NULL, head JSONB NOT NULL, lists JSONB NOT NULL, PRIMARY KEY (ns, path));
 CREATE TABLE IF NOT EXISTS mirror_runs (id BIGSERIAL PRIMARY KEY, prefix TEXT NOT NULL, source TEXT NOT NULL, at TEXT NOT NULL, tables JSONB NOT NULL, ok BOOLEAN NOT NULL, error TEXT NOT NULL DEFAULT '');
-CREATE INDEX IF NOT EXISTS builds_status ON builds (status);
-CREATE INDEX IF NOT EXISTS build_steps_parent ON build_steps (section, parent_rid);
-CREATE INDEX IF NOT EXISTS build_notes_parent ON build_notes (section, parent_rid);
 CREATE INDEX IF NOT EXISTS ui_review_items_id ON ui_review_items (id);
 CREATE INDEX IF NOT EXISTS ui_review_items_status ON ui_review_items (status);
 CREATE INDEX IF NOT EXISTS control_targets_address ON control_targets (address);
 CREATE INDEX IF NOT EXISTS planner_items_status ON planner_items (status);
-CREATE OR REPLACE VIEW build_journal AS
-  SELECT ns, path, seq, at, actor, entry->>'action' AS action, entry->>'note' AS note, entry->>'by' AS who, (entry->>'rev') AS store_rev, entry->'builds' AS builds, entry
-  FROM journal WHERE ns = 'builds' AND path LIKE 'journal/%';
 CREATE INDEX IF NOT EXISTS plan_items_status ON plan_items (status);
 CREATE INDEX IF NOT EXISTS sessions_started ON sessions (started_at);
 CREATE INDEX IF NOT EXISTS codebase_changes_created ON codebase_changes (created_at);
-CREATE INDEX IF NOT EXISTS autofix_runs_state ON autofix_runs (state);
-CREATE INDEX IF NOT EXISTS autofix_activities_run ON autofix_activities (run_id, started_at);
-CREATE INDEX IF NOT EXISTS autofix_activities_state ON autofix_activities (state);
-CREATE INDEX IF NOT EXISTS autofix_terminal_run ON autofix_terminal (run_id, seq);
-CREATE INDEX IF NOT EXISTS autofix_missing_notified ON autofix_missing (notified);
-CREATE UNIQUE INDEX IF NOT EXISTS fixer_run_events_run_seq ON fixer_run_events (run_id, seq);
-CREATE INDEX IF NOT EXISTS fixer_run_events_kind ON fixer_run_events (run_id, kind, seq);
 CREATE UNIQUE INDEX IF NOT EXISTS xg_media_id ON xg_media (id);
 CREATE INDEX IF NOT EXISTS xg_media_kind_created ON xg_media (kind, created_at);
 CREATE UNIQUE INDEX IF NOT EXISTS xg_albums_id ON xg_albums (id);
@@ -1148,21 +978,6 @@ CREATE OR REPLACE VIEW planner_shipped AS
   SELECT seq, at, actor, entry->>'build' AS build, entry->>'plan' AS plan, entry->>'id' AS id, (entry->>'ok')::boolean AS ok,
          entry->>'source' AS source, entry->>'why' AS why, entry
   FROM journal WHERE ns = 'planner' AND path = 'shipped-log';
-CREATE INDEX IF NOT EXISTS build_items_profile_status ON build_items (profile, status);
-CREATE INDEX IF NOT EXISTS build_items_build ON build_items (profile, build_id);
-CREATE OR REPLACE VIEW build_store AS
-  SELECT i.* FROM build_items i
-  JOIN build_items a ON a.ns = 'builds' AND a.path = 'items/_store/active.json' AND a.profile = i.profile
-  WHERE i.ns = 'builds' AND i.kind IN ('plan', 'build');
-CREATE OR REPLACE VIEW build_store_profiles AS
-  SELECT i.profile,
-         EXISTS (SELECT 1 FROM build_items a WHERE a.ns = 'builds' AND a.path = 'items/_store/active.json' AND a.profile = i.profile) AS active,
-         COUNT(*) AS rows, COUNT(*) FILTER (WHERE i.extra ? 'plan') AS plans, COUNT(*) FILTER (WHERE i.extra ? 'build') AS builds,
-         COUNT(*) FILTER (WHERE i.status = 'plan') AS plan, COUNT(*) FILTER (WHERE i.status = 'pending') AS pending,
-         COUNT(*) FILTER (WHERE i.status = 'queued') AS queued, COUNT(*) FILTER (WHERE i.status = 'building') AS building,
-         COUNT(*) FILTER (WHERE i.status = 'built') AS built, COUNT(*) FILTER (WHERE i.status = 'landed') AS landed,
-         COUNT(*) FILTER (WHERE i.status = 'failed') AS failed, COUNT(*) FILTER (WHERE i.status = 'archived') AS archived
-  FROM build_items i WHERE i.ns = 'builds' AND i.kind IN ('plan', 'build') GROUP BY i.profile;
 CREATE OR REPLACE VIEW note_history AS
   SELECT ns, path, seq, at, actor, entry FROM journal WHERE ns = 'notes' AND path LIKE '_history/%';
 """
@@ -1192,7 +1007,7 @@ def describe(name: str, mirrors: dict[str, str]) -> str:
 
 # ── SQLite mirror ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-DEFAULT_MIRROR = 'plugins/shipped-features/ledger.sqlite=ledger,plugins/chat-viewer/chats.db=chats'
+DEFAULT_MIRROR = 'plugins/chat-viewer/chats.db=chats'
 _IDENT = re.compile(r'[^a-z0-9_]')
 
 
@@ -1278,7 +1093,7 @@ def mirror_sqlite_file(cur, prefix: str, path: str, source: str, at: str) -> dic
             except pg_errors.LockNotAvailable:
                 # a backup (pg_dump) holds the table: not a typing problem, so no text-column retry. That retry's DROP
                 # waited on the same lock with no timeout, inside the store's write lock, and stalled every API call
-                # for 13 minutes (Nov 20 2026: builds-store patches timed out client-side). The run fails; the next retries.
+                # for 13 minutes (Nov 20 2026: patches timed out client-side). The run fails; the next retries.
                 raise
             except Exception as e:  # noqa: BLE001 — dynamic typing: retry the table with text columns
                 with cur.connection.transaction():

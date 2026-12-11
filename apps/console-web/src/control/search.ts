@@ -121,7 +121,7 @@ function* candidates(rt: AxfRuntime): Generator<{ t: Pick<ControlTarget, 'addres
  * Rank everything for a query. Kinds filter by hit kind; the limit is clamped to SEARCH_MAX_LIMIT.
  * Throws `invalid` for an empty query.
  */
-/** A label that is only an address (`function:build-orchestrator.hold`): no words of its own to show. */
+/** A label that is only an address (`function:plan-studio-2.focus`): no words of its own to show. */
 const BARE_LABEL = /^[a-z][a-z-]*:\S+$/;
 const BARE_FACTOR = 0.4;
 

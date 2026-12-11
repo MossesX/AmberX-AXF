@@ -3,7 +3,7 @@
  *
  * Brett: "every custom command the console could need in wizard format with an entry, pipelines". One entry per thing the console can do, built from the API registry so a new plugin's commands
  * appear by themselves: every plugin command (plugin-commands@1 registry: routes, actions, reads), every control@1 target
- * (tokens, planner items, builds, notes / tasks, veto passes), the console's own navigation and settings intents, the
+ * (tokens, planner items, notes / tasks, veto passes), the console's own navigation and settings intents, the
  * approvals review and the listener itself. Console actions registered in the open page are added by the page
  * (`fromActions`). Each entry has spoken forms (`say`: templates with {field} slots), fields (what a wizard asks for,
  * in order, with the question to ask and allowed values), what runs it (`run`) and whether it confirms first.
@@ -20,7 +20,7 @@ import { normalizePhrase } from './core.mjs';
 // registry are passed in by the caller (listener.mjs in Node, web/flow.ts in the page).
 
 export const CATALOG_FRAME = 'wake-listener-catalog@1';
-export const GROUPS = ['approvals', 'projects', 'pipelines', 'settings', 'tokens', 'notes', 'navigation', 'plugins', 'listener', 'control'];
+export const GROUPS = ['approvals', 'projects', 'settings', 'tokens', 'notes', 'navigation', 'plugins', 'listener', 'control'];
 export const MATCH_THRESHOLD = 0.6;
 
 /* ------------------------------------------------------------------ words */
@@ -64,38 +64,6 @@ const humanize = (s) => String(s ?? '').replace(/[-_.]+/g, ' ').replace(/([a-z])
  * template (strings may hold {field}, {slug:field}, {title:field}); `confirm`: say it back before running.
  */
 export const PHRASEBOOK = {
-  'build-orchestrator/pipeline-request': {
-    title: 'File a build', group: 'pipelines', confirm: true,
-    say: ['file a build {title}', 'file a build for {title}', 'file a build', 'ask for a build {title}', 'ask for a build', 'new build {title}', 'request a build {title}', 'request a build'],
-    fields: [{ name: 'title', ask: 'What should it build, in one line?' }, { name: 'priority', ask: 'Priority: urgent, high, normal or low?', enum: ['urgent', 'high', 'normal', 'low'], optional: true }],
-    body: { title: '{title}', said: '{title}', priority: '{priority|normal}', queue: true },
-    summary: 'file the build "{title}"',
-  },
-  'build-orchestrator/pipeline-split': {
-    title: 'Split a build into steps', group: 'pipelines', confirm: true,
-    say: ['split build {id} into steps', 'split the build {id} into steps', 'split build {id}', 'split {id} into steps', 'split the build {id}', 'split {id}', 'split a build'],
-    fields: [{ name: 'id', ask: 'Which build? Say its id or name.' }],
-    body: { id: '{id}' }, summary: 'split {id} into steps',
-  },
-  'build-orchestrator/priority-set': {
-    title: 'Set a build\'s priority', group: 'pipelines', confirm: true,
-    say: ['prioritise {builds} {priority}', 'prioritize {builds} {priority}', 'make {builds} {priority}', 'set priority of {builds} to {priority}', 'set the priority of {builds} to {priority}', 'set {builds} to {priority} priority', 'prioritise {builds}', 'prioritize {builds}', 'prioritise a build', 'prioritize a build', 'set a priority'],
-    fields: [{ name: 'builds', ask: 'Which build? Say its id or name.' }, { name: 'priority', ask: 'Which priority: urgent, high, normal or low?', enum: ['urgent', 'high', 'normal', 'low', 'p0', 'p1', 'p2', 'p3'] }],
-    body: { builds: ['{builds}'], priority: '{priority}' }, summary: 'make {builds} {priority} priority',
-  },
-  'build-orchestrator/pipeline-queue': { title: 'Queue a build', group: 'pipelines', confirm: true, say: ['queue build {id}', 'queue {id}', 'queue the build {id}', 'queue a build'], fields: [{ name: 'id', ask: 'Which build?' }], body: { id: '{id}' }, summary: 'queue {id}' },
-  'build-orchestrator/pipeline-unqueue': { title: 'Take a build out of the queue', group: 'pipelines', confirm: true, say: ['unqueue {id}', 'take {id} out of the queue', 'remove {id} from the queue', 'unqueue a build'], fields: [{ name: 'id', ask: 'Which build?' }], body: { id: '{id}' }, summary: 'take {id} out of the queue' },
-  'build-orchestrator/pipeline-build-action': {
-    title: 'Hold, release, archive, delete or restore a build', group: 'pipelines', confirm: true,
-    say: ['stop build {id}', 'stop {id}', 'hold build {id}', 'hold {id}', 'pause build {id}', 'release build {id}', 'release {id}', 'resume build {id}', 'archive build {id}', 'archive {id}', 'restore build {id}', 'delete build {id}', 'stop a build', 'hold a build', 'archive a build'],
-    fields: [{ name: 'id', ask: 'Which build? Say its id or name.' }, { name: 'action', ask: 'Do what: hold, release, archive, delete or restore?', enum: ['hold', 'release', 'archive', 'unarchive', 'delete', 'restore', 'unqueue'] }],
-    body: { id: '{id}', action: '{action}', why: 'by voice (wake listener)' }, summary: '{action} the build {id}',
-    /** the verb in the spoken form fills the action */
-    verbs: { stop: 'hold', hold: 'hold', pause: 'hold', release: 'release', resume: 'release', archive: 'archive', restore: 'restore', delete: 'delete' },
-  },
-  'build-orchestrator/pipeline-route': { title: 'Route a build to API or subscriptions', group: 'pipelines', confirm: true, say: ['route {id} to {route}', 'run {id} on {route}', 'route a build'], fields: [{ name: 'id', ask: 'Which build?' }, { name: 'route', ask: 'API, subscription or auto?', enum: ['api', 'subscription', 'auto'] }], body: { id: '{id}', route: '{route}' }, summary: 'route {id} to {route}' },
-  'build-orchestrator/pipeline-status': { title: 'Pipeline status', group: 'pipelines', say: ['pipeline status', 'how is the pipeline', 'what is the pipeline doing', 'pipeline'], fields: [], speak: 'pipeline' },
-  'build-orchestrator/priority-list': { title: 'The build priority list', group: 'pipelines', say: ['what is queued', 'priority list', 'list the queue', 'what builds are queued'], fields: [], speak: 'priority' },
   'wake-listener/off': { title: 'Stop listening', group: 'listener', say: ['stop listening', 'turn off the listener', 'turn the listener off', 'mic off', 'listener off', 'go to sleep'], fields: [] },
   'wake-listener/claude-on': { title: 'Use Claude for voice (Claude mode on)', group: 'listener', say: ['use claude for voice', 'use claude for voice commands', 'use claude for the voice', 'turn on claude mode', 'turn claude mode on', 'claude mode on', 'switch on claude mode'], fields: [], speak: 'claude-mode' },
   'wake-listener/claude-off': { title: 'Stop using Claude for voice (Claude mode off)', group: 'listener', say: ['stop using claude for voice', 'stop using claude for voice commands', 'stop using claude', 'turn off claude mode', 'turn claude mode off', 'claude mode off', 'switch off claude mode'], fields: [], speak: 'claude-mode' },
@@ -114,9 +82,6 @@ export const PHRASEBOOK = {
   'control:tokens.slots': { title: 'Switch a skin or theme asset', group: 'tokens', confirm: true, say: ['switch {slot} to {asset}', 'change {slot} to {asset}', 'use the {asset} {slot}', 'set the {slot} to {asset}', 'switch the {slot} to {asset}'], fields: [{ name: 'slot', ask: 'Which slot: color theme, style theme, layout, button…?' }, { name: 'asset', ask: 'Which asset id?' }], control: { op: 'set', target: 'tokens.slots', path: '{slug:slot}', value: '{slug:asset}' }, summary: 'switch {slot} to {asset}' },
   'control:tokens.theme': { title: 'Set a colour token', group: 'tokens', confirm: true, say: ['set the {token} colour to {value}', 'set the {token} color to {value}', 'set colour token {token} to {value}', 'set color token {token} to {value}'], fields: [{ name: 'token', ask: 'Which colour token?' }, { name: 'value', ask: 'Which colour?' }], control: { op: 'set', target: 'tokens.theme', path: '{slug:token}', value: '{value}' }, summary: 'set the {token} colour to {value}' },
   'control:tokens.style': { title: 'Set a style token', group: 'tokens', confirm: true, say: ['set the {token} style token to {value}', 'set style token {token} to {value}', 'set style {token} to {value}'], fields: [{ name: 'token', ask: 'Which style token?' }, { name: 'value', ask: 'What value?' }], control: { op: 'set', target: 'tokens.style', path: '{slug:token}', value: '{value}' }, summary: 'set the {token} style token to {value}' },
-  'control:planner.builds:note': { title: 'Add a note to a build', group: 'pipelines', confirm: true, say: ['add a note to build {id} {text}', 'note on build {id} {text}', 'add a note to a build'], fields: [{ name: 'id', ask: 'Which build?' }, { name: 'text', ask: 'What is the note?' }], control: { op: 'act', target: 'planner.builds', path: '{id}', action: 'note', input: { text: '{text}' } }, summary: 'add a note to {id}' },
-  'control:planner.builds:approve': { title: 'Approve a build phase', group: 'pipelines', confirm: true, say: ['approve build {id}', 'approve the build {id}', 'approve phase {phase} of {id}', 'approve a build'], fields: [{ name: 'id', ask: 'Which build?' }, { name: 'phase', ask: 'Which phase number?', type: 'number', optional: true }], control: { op: 'act', target: 'planner.builds', path: '{id}', action: 'approve', input: { phase: '{number:phase|1}' } }, summary: 'approve build {id}' },
-  'control:planner.builds:land': { title: 'Mark a build complete', group: 'pipelines', confirm: true, say: ['land {id}', 'land build {id}', 'land the build {id}', 'mark {id} complete', 'mark {id} done', 'complete build {id}', 'land a build'], fields: [{ name: 'id', ask: 'Which build?' }], control: { op: 'act', target: 'planner.builds', path: '{id}', action: 'status', input: { status: 'complete' } }, summary: 'mark the build {id} complete' },
   // Plan Studio 2.0 (plan-tree@1): one spoken sentence → the plugin's `say`, which parses and runs it (tree.mjs parseVoice)
   'plan-studio-2/say': {
     title: 'Plan Studio 2.0: say a plan command', group: 'projects',
@@ -145,7 +110,7 @@ export const BUILTINS = [
   { id: 'console.back', title: 'Go back / home', group: 'navigation', say: ['go back', 'back', 'go home', 'home', 'close this', 'close the dialog'], fields: [], run: { kind: 'voice' }, effect: 'navigate' },
   { id: 'console.scroll', title: 'Scroll', group: 'navigation', say: ['scroll down', 'scroll up', 'page down', 'page up', 'go to the top', 'go to the bottom', 'scroll down a bit', 'scroll up a bit'], fields: [], run: { kind: 'voice' }, effect: 'navigate' },
   { id: 'console.find', title: 'Find something', group: 'navigation', say: ['find {query}', 'search for {query}', 'search {query}', 'look for {query}'], fields: [{ name: 'query', ask: 'Find what?' }], run: { kind: 'voice' }, effect: 'read' },
-  { id: 'console.step', title: 'Show a build step', group: 'pipelines', say: ['show step {step} of {build}', 'step {step} of {build}'], fields: [{ name: 'step', ask: 'Which step?' }, { name: 'build', ask: 'Which build?' }], run: { kind: 'voice' }, effect: 'navigate' },
+  { id: 'console.step', title: 'Show a step', group: 'navigation', say: ['show step {step} of {build}', 'step {step} of {build}'], fields: [{ name: 'step', ask: 'Which step?' }, { name: 'build', ask: 'Which build?' }], run: { kind: 'voice' }, effect: 'navigate' },
   { id: 'console.press', title: 'Press a button', group: 'navigation', say: ['press {button}', 'click {button}', 'tap {button}'], fields: [{ name: 'button', ask: 'Press what?' }], run: { kind: 'voice' }, effect: 'write' },
   { id: 'console.set', title: 'Change a setting', group: 'settings', say: ['set {setting} to {value}', 'turn {setting} on', 'turn {setting} off', 'turn on {setting}', 'turn off {setting}', 'change {setting} to {value}'], fields: [{ name: 'setting', ask: 'Which setting?' }, { name: 'value', ask: 'To what?' }], run: { kind: 'voice' }, effect: 'write' },
   { id: 'console.plugin', title: 'Plugin on / off', group: 'plugins', say: ['disable plugin {plugin}', 'enable plugin {plugin}', 'turn off the {plugin} plugin', 'turn on the {plugin} plugin', 'enable the {plugin} plugin', 'disable the {plugin} plugin'], fields: [{ name: 'plugin', ask: 'Which plugin?' }], run: { kind: 'voice' }, effect: 'write' },
@@ -433,8 +398,6 @@ export function speakResult(entry, result) {
   if (entry.speak === 'list' && Array.isArray(r.data?.items ?? r.items)) { const items = r.data?.items ?? r.items; return `${items.length} item${items.length === 1 ? '' : 's'}${items.length ? `: ${items.slice(0, 5).map((i) => i.title || i.label || i.id).join('; ')}` : ''}.`; }
   if (entry.speak === 'wake-settings' && r.settings) return `Wake phrases: ${r.settings.phrases.join(', ')}. The listener is ${r.settings.on ? 'on' : 'off'}.`;
   if (entry.speak === 'claude-mode' && typeof r.useClaude === 'boolean') return r.useClaude ? `Claude mode is on${r.claudeConnected === false ? `, but Claude isn't connected: the scripted matcher answers for now` : ''}.` : 'Claude mode is off. The scripted matcher answers, and nothing you say goes to Claude.';
-  if (entry.speak === 'pipeline' && r.status) return `Pipeline: ${typeof r.status === 'string' ? r.status : JSON.stringify(r.status).slice(0, 160)}.`;
-  if (entry.speak === 'priority' && Array.isArray(r.items ?? r.builds)) { const items = r.items ?? r.builds; return `${items.length} in the queue${items.length ? `: ${items.slice(0, 5).map((b) => b.title || b.id).join('; ')}` : ''}.`; }
   if (entry.speak === 'say' && typeof r.say === 'string' && r.say) return r.say;
   if (entry.speak === 'hits' && Array.isArray(r.hits)) return r.hits.length ? `Found ${r.hits.length}: ${r.hits.slice(0, 5).map((h) => h.path || h.title).join('; ')}.` : 'Nothing matches.';
   if (typeof r.message === 'string' && r.message) return r.message;

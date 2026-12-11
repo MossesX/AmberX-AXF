@@ -4,13 +4,22 @@ import { InstallWizardDialog, LibraryPickerDialog, OpenProjectDialog, UiImportWi
 import { NewAppDialog } from './views/Boilerplates';
 import { AddFeatureDialog } from './views/Plan';
 import { NewLibraryDialog } from './views/LibraryTemplates';
-import { ReprocessDialog, TokenDialog } from './views/BuildManager';
+import { TokenDialog as ApiTokenDialog } from './axf/libs/apiclient';
+import { consoleTokens } from './api';
 import { HomeCardDialog } from './views/HomeCards';
 import type { CardData } from './axf/core/engines/card-rules.mjs';
 import { PALETTE_DIALOG, SearchPalette } from './control/SearchPalette';
 
+/** Dialog: the console token (AXF_TOKEN) for writes when the API is deployed with one (the API client library's TokenDialog). */
+function TokenDialog({ close }: { close: () => void }) {
+  return (
+    <ApiTokenDialog tokens={consoleTokens} close={close} placeholder="AXF_TOKEN" ariaLabel="Console token"
+      description="Writes (plan edits, installs) need the AXF_TOKEN that install-console.sh printed. It is kept only in this browser. The same token connects Claude to this console's MCP endpoint at /mcp."
+      savedToast="Console token saved in this browser" clearedToast="Console token cleared" />
+  );
+}
+
 export const dialogs: DialogMap = {
-  'build-reprocess': { title: 'Reprocess the build queue', icon: 'shuffle', render: (_p, close) => <ReprocessDialog close={close} /> },
   token: { title: 'Console token', icon: 'lock', render: (_p, close) => <TokenDialog close={close} /> },
   newlib: { title: 'New library from a template', icon: 'plus', render: (p, close) => <NewLibraryDialog templateId={String(p.template ?? '')} close={close} /> },
   'plan-add': { title: 'Add a feature to the plan', icon: 'plus', render: (_p, close) => <AddFeatureDialog close={close} /> },

@@ -387,11 +387,10 @@ check(c.post("/p/shot-failed", json={"src": wsrc, "reason": "timeout"}).json()["
 h = mod.health_probe()
 check(h["status"] == "warn" and any(wsrc in d for d in h.get("details", [])), f"health: amber when a browser couldn't load a picture on disk ({h})")
 mod._load_fails.clear()
-check(c.post("/p/recapture", json={"id": "r-nope"}).status_code == 404, "recapture: unknown item = 404")
 check(c.get("/p/shot", params={"path": "items/x/../../secret.png"}).status_code in (400, 404), "shot route refuses path tricks")
 
 # ---- the status pollers can't storm (stable subscribe + one request at a time) ----
-for rel in ("agent-slots/web/index.tsx", "token-control/web/pass.tsx"):
+for rel in ("token-control/web/pass.tsx",):
     src_ = (HERE.parent / rel).read_text()
     check("useSyncExternalStore(subscribe, snapshot)" in src_ and "inFlight" in src_, f"{rel}: module-level subscribe + in-flight guard")
 

@@ -32,7 +32,7 @@ Tickets are never shown to a session.
   (jobs, success / fail, average cost and time, recent runs, write-ups, raises, persona / voice) and links to the
   card, history, Session browser, Terminal and group chat. One tap on **Pick** picks.
 - **Assign to Claude:** under every crew card and on the profile (slot `swarm.agent.actions`), and in the agent
-  right-click menu (context target `agent`, from crew-live's `AgentAvatar`).
+  right-click menu (context target `agent`).
 - **Settings → Plugins → Claude sessions:** Claude agent (the default), Ask me every session, Ask for headless too,
   recent sessions.
 
@@ -65,8 +65,8 @@ No model is ever called (test: `python3 apps/console-web/plugins/claude-session/
   three settings (they stay stored here) and `claude_settings_get` includes them.
 - follow-amber's console pop-up stream isn't built yet: the picker opens through this plugin's own ask watcher (polls
   `/asks` every 5 s). When follow-amber lands, asks go through its stream instead.
-- crew-live (`AgentAvatar`, the `agent` context menu, `agent-swarm.profile`) is on PR #273, not main yet: the picker
-  draws faces with the framework card rules and falls back to the Breakroom for the links until it merges.
+- No crew plugin ships since the Agent swarm was removed (Dec 11 2026): the picker shows what `axf.crew@1` gives, nothing
+  when no plugin provides it.
 - Pay shows `$/h` when the crew data carries an hourly rate, else the weekly salary. Rating = the agent's `rating`
   when set, else its success rate on five stars.
 

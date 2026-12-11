@@ -1,211 +1,8 @@
 {
   "$axf": "page-toolbar-voice@1",
   "note": "One AmberX phrase per page toolbar button and the address it reaches (framework/spec/check-page-toolbar-voice.mts --write).",
-  "count": 155,
+  "count": 103,
   "phrases": [
-    {
-      "phrase": "press hire on the breakroom toolbar",
-      "toolbar": "agent-swarm",
-      "button": "hire",
-      "address": "toolbar:agent-swarm/button:hire",
-      "asset": "agent-swarm"
-    },
-    {
-      "phrase": "press run job on the breakroom toolbar",
-      "toolbar": "agent-swarm",
-      "button": "run",
-      "address": "toolbar:agent-swarm/button:run",
-      "asset": "agent-swarm"
-    },
-    {
-      "phrase": "press job types on the breakroom toolbar",
-      "toolbar": "agent-swarm",
-      "button": "types",
-      "address": "toolbar:agent-swarm/button:types",
-      "asset": "agent-swarm"
-    },
-    {
-      "phrase": "press pause agent on the breakroom toolbar",
-      "toolbar": "agent-swarm",
-      "button": "pause",
-      "address": "toolbar:agent-swarm/button:pause",
-      "asset": "agent-swarm"
-    },
-    {
-      "phrase": "press agent card on the breakroom toolbar",
-      "toolbar": "agent-swarm",
-      "button": "card",
-      "address": "toolbar:agent-swarm/button:card",
-      "asset": "agent-swarm"
-    },
-    {
-      "phrase": "press budget on the breakroom toolbar",
-      "toolbar": "agent-swarm",
-      "button": "budget",
-      "address": "toolbar:agent-swarm/button:budget",
-      "asset": "agent-swarm"
-    },
-    {
-      "phrase": "press queue selected on the builds toolbar",
-      "toolbar": "build-orchestrator.pipeline",
-      "button": "queue",
-      "address": "toolbar:build-orchestrator.pipeline/button:queue",
-      "asset": "build-orchestrator-pipeline"
-    },
-    {
-      "phrase": "press split now on the builds toolbar",
-      "toolbar": "build-orchestrator.pipeline",
-      "button": "split",
-      "address": "toolbar:build-orchestrator.pipeline/button:split",
-      "asset": "build-orchestrator-pipeline"
-    },
-    {
-      "phrase": "press set priority on the builds toolbar",
-      "toolbar": "build-orchestrator.pipeline",
-      "button": "priority",
-      "address": "toolbar:build-orchestrator.pipeline/button:priority",
-      "asset": "build-orchestrator-pipeline"
-    },
-    {
-      "phrase": "press raise to fable on the builds toolbar",
-      "toolbar": "build-orchestrator.pipeline",
-      "button": "fable",
-      "address": "toolbar:build-orchestrator.pipeline/button:fable",
-      "asset": "build-orchestrator-pipeline"
-    },
-    {
-      "phrase": "press show what brett said on the builds toolbar",
-      "toolbar": "build-orchestrator.pipeline",
-      "button": "said",
-      "address": "toolbar:build-orchestrator.pipeline/button:said",
-      "asset": "build-orchestrator-pipeline"
-    },
-    {
-      "phrase": "press open pr on the builds toolbar",
-      "toolbar": "build-orchestrator.pipeline",
-      "button": "pr",
-      "address": "toolbar:build-orchestrator.pipeline/button:pr",
-      "asset": "build-orchestrator-pipeline"
-    },
-    {
-      "phrase": "press relaunch on the builds toolbar",
-      "toolbar": "build-orchestrator.pipeline",
-      "button": "relaunch",
-      "address": "toolbar:build-orchestrator.pipeline/button:relaunch",
-      "asset": "build-orchestrator-pipeline"
-    },
-    {
-      "phrase": "press filter by status on the builds toolbar",
-      "toolbar": "build-orchestrator.pipeline",
-      "button": "status",
-      "address": "toolbar:build-orchestrator.pipeline/button:status",
-      "asset": "build-orchestrator-pipeline"
-    },
-    {
-      "phrase": "press map on the pipeline toolbar",
-      "toolbar": "pipeline",
-      "button": "map",
-      "address": "toolbar:pipeline/button:map",
-      "asset": "pipeline"
-    },
-    {
-      "phrase": "press services on the pipeline toolbar",
-      "toolbar": "pipeline",
-      "button": "services",
-      "address": "toolbar:pipeline/button:services",
-      "asset": "pipeline"
-    },
-    {
-      "phrase": "press list on the pipeline toolbar",
-      "toolbar": "pipeline",
-      "button": "list",
-      "address": "toolbar:pipeline/button:list",
-      "asset": "pipeline"
-    },
-    {
-      "phrase": "press activity on the pipeline toolbar",
-      "toolbar": "pipeline",
-      "button": "activity",
-      "address": "toolbar:pipeline/button:activity",
-      "asset": "pipeline"
-    },
-    {
-      "phrase": "press settings on the pipeline toolbar",
-      "toolbar": "pipeline",
-      "button": "settings",
-      "address": "toolbar:pipeline/button:settings",
-      "asset": "pipeline"
-    },
-    {
-      "phrase": "press new profile on the build profiles toolbar",
-      "toolbar": "build-profiles",
-      "button": "new",
-      "address": "toolbar:build-profiles/button:new",
-      "asset": "build-profiles"
-    },
-    {
-      "phrase": "press reload on the build profiles toolbar",
-      "toolbar": "build-profiles",
-      "button": "reload",
-      "address": "toolbar:build-profiles/button:reload",
-      "asset": "build-profiles"
-    },
-    {
-      "phrase": "press expand all on the build profiles toolbar",
-      "toolbar": "build-profiles",
-      "button": "expand",
-      "address": "toolbar:build-profiles/button:expand",
-      "asset": "build-profiles"
-    },
-    {
-      "phrase": "press collapse all on the build profiles toolbar",
-      "toolbar": "build-profiles",
-      "button": "collapse",
-      "address": "toolbar:build-profiles/button:collapse",
-      "asset": "build-profiles"
-    },
-    {
-      "phrase": "press clear filters on the build profiles toolbar",
-      "toolbar": "build-profiles",
-      "button": "clear",
-      "address": "toolbar:build-profiles/button:clear",
-      "asset": "build-profiles"
-    },
-    {
-      "phrase": "press select all on the steps selection toolbar",
-      "toolbar": "builds.steps",
-      "button": "select-all",
-      "address": "toolbar:builds.steps/button:select-all",
-      "asset": "builds-steps"
-    },
-    {
-      "phrase": "press divide on the steps selection toolbar",
-      "toolbar": "builds.steps",
-      "button": "divide",
-      "address": "toolbar:builds.steps/button:divide",
-      "asset": "builds-steps"
-    },
-    {
-      "phrase": "press harvest on the steps selection toolbar",
-      "toolbar": "builds.steps",
-      "button": "harvest",
-      "address": "toolbar:builds.steps/button:harvest",
-      "asset": "builds-steps"
-    },
-    {
-      "phrase": "press restore default on the steps selection toolbar",
-      "toolbar": "builds.steps",
-      "button": "restore",
-      "address": "toolbar:builds.steps/button:restore",
-      "asset": "builds-steps"
-    },
-    {
-      "phrase": "press reload on the builds toolbar",
-      "toolbar": "builds",
-      "button": "reload",
-      "address": "toolbar:builds/button:reload",
-      "asset": "builds"
-    },
     {
       "phrase": "press sync chats on the chats toolbar",
       "toolbar": "chat-viewer",
@@ -232,13 +29,6 @@
       "toolbar": "claude-accounts",
       "button": "switch",
       "address": "toolbar:claude-accounts/button:switch",
-      "asset": "claude-accounts"
-    },
-    {
-      "phrase": "press check accounts now on the claude accounts toolbar",
-      "toolbar": "claude-accounts",
-      "button": "check",
-      "address": "toolbar:claude-accounts/button:check",
       "asset": "claude-accounts"
     },
     {
@@ -312,34 +102,6 @@
       "asset": "claude-handoff-look"
     },
     {
-      "phrase": "press filter live on the codebase changes toolbar",
-      "toolbar": "codebase-changes",
-      "button": "live",
-      "address": "toolbar:codebase-changes/button:live",
-      "asset": "codebase-changes"
-    },
-    {
-      "phrase": "press resume on the codebase changes toolbar",
-      "toolbar": "codebase-changes",
-      "button": "resume",
-      "address": "toolbar:codebase-changes/button:resume",
-      "asset": "codebase-changes"
-    },
-    {
-      "phrase": "press open branch on the codebase changes toolbar",
-      "toolbar": "codebase-changes",
-      "button": "branch",
-      "address": "toolbar:codebase-changes/button:branch",
-      "asset": "codebase-changes"
-    },
-    {
-      "phrase": "press show areas on the codebase changes toolbar",
-      "toolbar": "codebase-changes",
-      "button": "areas",
-      "address": "toolbar:codebase-changes/button:areas",
-      "asset": "codebase-changes"
-    },
-    {
       "phrase": "press new tab on the terminal toolbar",
       "toolbar": "terminal.sessions",
       "button": "new",
@@ -408,76 +170,6 @@
       "button": "sync",
       "address": "toolbar:data-store/button:sync",
       "asset": "data-store"
-    },
-    {
-      "phrase": "press expand all on the fixer watch plan tree toolbar",
-      "toolbar": "fixer-watch",
-      "button": "expand-all",
-      "address": "toolbar:fixer-watch/button:expand-all",
-      "asset": "fixer-watch"
-    },
-    {
-      "phrase": "press collapse all on the fixer watch plan tree toolbar",
-      "toolbar": "fixer-watch",
-      "button": "collapse-all",
-      "address": "toolbar:fixer-watch/button:collapse-all",
-      "asset": "fixer-watch"
-    },
-    {
-      "phrase": "press go to running on the fixer watch plan tree toolbar",
-      "toolbar": "fixer-watch",
-      "button": "running",
-      "address": "toolbar:fixer-watch/button:running",
-      "asset": "fixer-watch"
-    },
-    {
-      "phrase": "press land now on the vps configuration toolbar",
-      "toolbar": "gate",
-      "button": "land-now",
-      "address": "toolbar:gate/button:land-now",
-      "asset": "gate"
-    },
-    {
-      "phrase": "press pause lander on the vps configuration toolbar",
-      "toolbar": "gate",
-      "button": "pause",
-      "address": "toolbar:gate/button:pause",
-      "asset": "gate"
-    },
-    {
-      "phrase": "press resume lander on the vps configuration toolbar",
-      "toolbar": "gate",
-      "button": "resume",
-      "address": "toolbar:gate/button:resume",
-      "asset": "gate"
-    },
-    {
-      "phrase": "press run auto-lander on the vps configuration toolbar",
-      "toolbar": "gate",
-      "button": "auto",
-      "address": "toolbar:gate/button:auto",
-      "asset": "gate"
-    },
-    {
-      "phrase": "press build rules on the vps configuration toolbar",
-      "toolbar": "gate",
-      "button": "build-rules",
-      "address": "toolbar:gate/button:build-rules",
-      "asset": "gate"
-    },
-    {
-      "phrase": "press history on the vps configuration toolbar",
-      "toolbar": "gate",
-      "button": "history",
-      "address": "toolbar:gate/button:history",
-      "asset": "gate"
-    },
-    {
-      "phrase": "press reset rules on the vps configuration toolbar",
-      "toolbar": "gate",
-      "button": "reset",
-      "address": "toolbar:gate/button:reset",
-      "asset": "gate"
     },
     {
       "phrase": "press search on the glossary toolbar",
@@ -620,27 +312,6 @@
       "asset": "phone-connect-overlay-menu"
     },
     {
-      "phrase": "press start on the autofixer run toolbar",
-      "toolbar": "pipeline-autofixer",
-      "button": "start",
-      "address": "toolbar:pipeline-autofixer/button:start",
-      "asset": "pipeline-autofixer"
-    },
-    {
-      "phrase": "press stop on the autofixer run toolbar",
-      "toolbar": "pipeline-autofixer",
-      "button": "stop",
-      "address": "toolbar:pipeline-autofixer/button:stop",
-      "asset": "pipeline-autofixer"
-    },
-    {
-      "phrase": "press refresh on the autofixer run toolbar",
-      "toolbar": "pipeline-autofixer",
-      "button": "refresh",
-      "address": "toolbar:pipeline-autofixer/button:refresh",
-      "asset": "pipeline-autofixer"
-    },
-    {
       "phrase": "press new inside on the item actions toolbar",
       "toolbar": "plan-studio-2.item",
       "button": "new-inside",
@@ -659,13 +330,6 @@
       "toolbar": "plan-studio-2.item",
       "button": "link",
       "address": "toolbar:plan-studio-2.item/button:link",
-      "asset": "plan-studio-2-item"
-    },
-    {
-      "phrase": "press send to build on the item actions toolbar",
-      "toolbar": "plan-studio-2.item",
-      "button": "build",
-      "address": "toolbar:plan-studio-2.item/button:build",
       "asset": "plan-studio-2-item"
     },
     {
@@ -772,27 +436,6 @@
       "button": "update",
       "address": "toolbar:plugin-manager/button:update",
       "asset": "plugin-manager"
-    },
-    {
-      "phrase": "press sync on the shipped features toolbar",
-      "toolbar": "shipped-features",
-      "button": "sync",
-      "address": "toolbar:shipped-features/button:sync",
-      "asset": "shipped-features"
-    },
-    {
-      "phrase": "press import manifests on the shipped features toolbar",
-      "toolbar": "shipped-features",
-      "button": "import",
-      "address": "toolbar:shipped-features/button:import",
-      "asset": "shipped-features"
-    },
-    {
-      "phrase": "press backfill (dry run) on the shipped features toolbar",
-      "toolbar": "shipped-features",
-      "button": "backfill",
-      "address": "toolbar:shipped-features/button:backfill",
-      "asset": "shipped-features"
     },
     {
       "phrase": "press use skin on the skin actions toolbar",
@@ -1059,13 +702,6 @@
       "button": "claude-off",
       "address": "toolbar:wake-listener/button:claude-off",
       "asset": "wake-listener"
-    },
-    {
-      "phrase": "press refresh on the watchdog status toolbar",
-      "toolbar": "watchdog-status",
-      "button": "refresh",
-      "address": "toolbar:watchdog-status/button:refresh",
-      "asset": "watchdog-status"
     },
     {
       "phrase": "press refresh on the x gallery toolbar",

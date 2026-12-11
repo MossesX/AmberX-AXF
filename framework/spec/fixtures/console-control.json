@@ -474,7 +474,7 @@
     },
     "press-function-arg": {
       "verb": "press",
-      "address": "function:build-orchestrator.focus",
+      "address": "function:build-workbench.focus",
       "value": "abc"
     },
     "set-setting": {
@@ -683,7 +683,7 @@
     "press-function-arg": {
       "$axf": "console-control@1",
       "verb": "press",
-      "address": "function:build-orchestrator.focus",
+      "address": "function:build-workbench.focus",
       "value": "abc"
     },
     "set-setting": {
@@ -979,7 +979,7 @@
         "value": "enabled"
       },
       {
-        "address": "view:builds/function:build-orchestrator.focus",
+        "address": "view:builds/function:build-workbench.focus",
         "kind": "function",
         "label": "Focus a build"
       },

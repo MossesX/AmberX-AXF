@@ -9,7 +9,7 @@
  * the console can search screens that are not rendered yet.
  *
  *   node apps/console-web/scripts/control-inventory.mjs            write src/control/inventory.json
- *   node apps/console-web/scripts/control-inventory.mjs --check    write it when missing or stale, print the counts (CI, the lander)
+ *   node apps/console-web/scripts/control-inventory.mjs --check    write it when missing or stale, print the counts (CI)
  *   node apps/console-web/scripts/control-inventory.mjs --json     print it
  *
  * The file is generated, never edited by hand and (since build axf-data-postgres-real-tables-own) never committed: builds
@@ -134,7 +134,7 @@ function findTagEnd(src, start) {
 /** The view a core source file renders in (by its name), else null (shared chrome: banner, dialogs). */
 function viewOfCoreFile(f) {
   const name = f.split('/').pop().replace(/\.tsx?$/, '');
-  const map = { Home: 'home', Tracker: 'tracker', Plan: 'plan', BuildManager: 'build', Pending: 'pending', Standards: 'standards-projects', Catalog: 'catalog', Libraries: 'libraries', DemosModules: 'demos', Boilerplates: 'boilerplates', Components: 'components', AssetStudio: 'assets', Account: 'account' };
+  const map = { Home: 'home', Tracker: 'tracker', Plan: 'plan', Standards: 'standards-projects', Catalog: 'catalog', Libraries: 'libraries', DemosModules: 'demos', Boilerplates: 'boilerplates', Components: 'components', AssetStudio: 'assets', Account: 'account' };
   return map[name] ?? null;
 }
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Glossary & Index catalog (glossary-catalog@1, plugin-local): one entry for every plugin, feature, screen, control,
- * setting, command, asset, asset type, CLI tool, build option, job type and core concept in AmberX AXF, built only from
+ * setting, command, asset, asset type, CLI tool, build option and core concept in AmberX AXF, built only from
  * what the repo already registers, so it never needs a hand-kept list:
  *
  *   - concepts         plugins/glossary-index/terms.json (the hand-written definitions: asset@1, hot-swap, veto call, …)
@@ -58,7 +58,6 @@ export const KINDS = {
   asset: 'Asset',
   cli: 'CLI tool',
   'build-option': 'Build option',
-  'job-type': 'Job type',
   'ui-element': 'UI element',
   demonstration: 'Demonstration',
   book: 'Book',
@@ -250,10 +249,10 @@ function assetEntries() {
         let a;
         try { a = readJson(f); } catch { continue; }
         if (!a?.id) continue;
-        const kind = type === 'job-type' ? 'job-type' : DEMO_KINDS.has(type) ? type : 'asset';
+        const kind = DEMO_KINDS.has(type) ? type : 'asset';
         const label = types[type]?.label || titleCase(type);
         out.push(entry({
-          id: `${kind}:${DEMO_KINDS.has(type) ? '' : `${type}/`}${a.id}`, term: a.name || titleCase(a.id), kind, category: kind === 'job-type' ? 'Agents › Job types' : DEMO_KINDS.has(type) ? `Demos › ${label}s` : `Assets › ${types[type]?.group || 'Other'} › ${label}`,
+          id: `${kind}:${DEMO_KINDS.has(type) ? '' : `${type}/`}${a.id}`, term: a.name || titleCase(a.id), kind, category: DEMO_KINDS.has(type) ? `Demos › ${label}s` : `Assets › ${types[type]?.group || 'Other'} › ${label}`,
           summary: a.description || `A ${label.toLowerCase()} asset that ships with the framework.`, generic: !a.description, source: rel(f),
           related: [...(types[type] ? [`asset-type:${type}`] : []), ...demoLinks(type, a.data)], tags: [type, ...(a.tags ?? []), ...(DEMO_KINDS.has(type) ? a.data?.keywords ?? [] : [])],
         }));

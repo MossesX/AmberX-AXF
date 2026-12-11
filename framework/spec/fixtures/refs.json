@@ -2,7 +2,7 @@
  "$axf": "fixture@1",
  "engine": "ref@1",
  "source": "framework/core/engines/refs.mjs",
- "note": "Inputs: console search entries + builds-store builds → targets (refTargetFromSearch / refTargetFromBuild). Every case: findRefs(text, index, opts) must give exactly `spans`. Kotlin twin deferred (PORTING.md).",
+ "note": "Inputs: console search entries + builds → targets (refTargetFromSearch / refTargetFromBuild). Every case: findRefs(text, index, opts) must give exactly `spans`. Kotlin twin deferred (PORTING.md).",
  "search": [
   {
    "id": "view:terminal",

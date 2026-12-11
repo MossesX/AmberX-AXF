@@ -102,7 +102,7 @@ write('agent-card.json', {
   },
   models: {
     'no-identity': cardModel({ front: ['name', 'employeeId', 'jobs'], code: 'barcode' }, {}, {}),
-    'qr-page': cardModel({ code: 'qr', front: ['email'] }, { id: 'kat', page: 'axf://agent-swarm/kat' }, {}),
+    'qr-page': cardModel({ code: 'qr', front: ['email'] }, { id: 'kat', page: 'axf://agent-manager/kat' }, {}),
   },
   employeeIds: Object.fromEntries(['kat', 'rio', 'boss', 'Doc-Dee'].map((id) => [id, employeeId(id)])),
   bars: { 'AX-0042': barcodeBars('AX-0042'), '': barcodeBars('') },
@@ -225,9 +225,7 @@ write('layout.json', Object.fromEntries(load('layout').map((a) => [a.id, { compi
     'act-item-missing-input': { op: 'act', target: 'amberx.items', path: 'it-42', action: 'move' },
     'act-item-unknown': { op: 'act', target: 'amberx.items', path: 'it-42', action: 'explode' },
     'remove-system-list': { op: 'remove', target: 'amberx.lists', path: 'inbox' },
-    'act-build-step': { op: 'act', target: 'planner.builds', path: 'token-control', action: 'step', input: { step: 's3', done: true }, by: 'claude' },
-    'act-build-approve': { op: 'act', target: 'planner.builds', path: 'token-control', action: 'approve', input: { phase: 2 } },
-    'act-plan-build': { op: 'act', target: 'planner.plans', path: 'md-studio', action: 'build', input: { profile: 'urgent', buildId: 'md-studio' } },
+    'act-plan-step': { op: 'act', target: 'planner.plans', path: 'md-studio', action: 'step', input: { step: 's3', done: true }, by: 'claude' },
     'add-plan': { op: 'add', target: 'planner.plans', value: { title: 'Theme editor', status: 'parked', priority: 'P2', category: 'Console > Themes' } },
     'remove-item': remove,
     'wrong-op': { op: 'delete', target: 'amberx.items', path: 'x' },
@@ -280,7 +278,7 @@ write('layout.json', Object.fromEntries(load('layout').map((a) => [a.id, { compi
       list: controlResult(cmds['list-layout'], { items: [{ id: 'navWidth', value: 224 }], total: 1 }),
       set: controlResult(cmds['set-layout'], { changed: ['navWidth'] }, { at: '2026-11-03T12:00:00.000Z' }),
       'set-no-audit-given': controlResult({ op: 'set', target: 'tokens.theme', path: 'accent', value: '#f80' }, { changed: ['accent'] }),
-      act: controlResult(cmds['act-build-step'], { changed: ['steps.s3.done'] }, { by: 'brett', reason: 'ticked', at: '2026-11-03T12:00:00.000Z' }),
+      act: controlResult(cmds['act-plan-step'], { changed: ['steps.s3.done'] }, { by: 'brett', reason: 'ticked', at: '2026-11-03T12:00:00.000Z' }),
       denied: controlFailure('denied', 'set tokens.layout needs control.tokens.write', { requires: 'control.tokens.write' }),
       'unknown-code': controlFailure('boom', 'what'),
     },
@@ -1355,8 +1353,8 @@ write('project-manifest.json', Object.fromEntries(Object.entries(projectCases).m
   const contributions: AppMenuContribution[] = [
     // new top-level menu, created with its label and order, under an item path that is created too
     { id: 'builds.pending', module: 'builds', menu: 'builds', menuLabel: 'Builds', menuOrder: 60, path: [{ id: 'manager', label: 'Build manager', icon: 'hammer' }], items: [
-      { id: 'pending', label: 'Pending builds', icon: 'clock', action: 'nav:pending', badge: 'builds.pending' },
-      { id: 'queue', label: 'Build queue', icon: 'list', action: 'nav:build-queue' },
+      { id: 'pending', label: 'Pending items', icon: 'clock', action: 'nav:pending', badge: 'builds.pending' },
+      { id: 'queue', label: 'Work queue', icon: 'list', action: 'nav:work-queue' },
     ] },
     // live lists in that menu, plus a check-bound item
     { id: 'builds.lists', module: 'builds', menu: 'builds', items: [
@@ -2421,7 +2419,7 @@ write('project-manifest.json', Object.fromEntries(Object.entries(projectCases).m
       { address: 'view:builds/button:delete-build', kind: 'button', label: 'Delete build', destructive: true },
       { address: 'view:settings/tab:axf.settings.tabs=plugins/setting:axf.display.fontScale', kind: 'setting', label: 'Font scale', value: '1', can: ['open', 'state', 'set', 'focus'] },
       { address: 'plugin:skins', kind: 'plugin', label: 'Skins', value: 'enabled' },
-      { address: 'view:builds/function:build-orchestrator.focus', kind: 'function', label: 'Focus a build' },
+      { address: 'view:builds/function:build-workbench.focus', kind: 'function', label: 'Focus a build' },
       { address: 'view:builds/scroll:main', kind: 'scroll', label: 'Main pane' },
       { address: 'nonsense', kind: 'row', label: 'A bad registered address never matches' },
     ],
@@ -2441,7 +2439,7 @@ write('project-manifest.json', Object.fromEntries(Object.entries(projectCases).m
     'open-tab': { verb: 'open', address: 'tab:orchestrator.sections=shipped' },
     'state-no-address': { verb: 'state' },
     'press-button': { verb: 'press', address: 'button:refresh', by: 'claude', reason: 'reload the list' },
-    'press-function-arg': { verb: 'press', address: 'function:build-orchestrator.focus', value: 'abc' },
+    'press-function-arg': { verb: 'press', address: 'function:build-workbench.focus', value: 'abc' },
     'set-setting': { verb: 'set', address: 'setting:axf.display.fontScale', value: 1.2 },
     'set-no-value': { verb: 'set', address: 'setting:axf.display.fontScale' },
     'scroll-down': { verb: 'scroll', scroll: { dir: 'down' } },
@@ -2520,7 +2518,7 @@ write('project-manifest.json', Object.fromEntries(Object.entries(projectCases).m
     'type hello into the search box', 'Type nightly in build name', 'turn on dark mode', 'switch off auto deploy', 'open the builds menu', 'open the menu on the builds tab',
     'right click the builds tab', 'pick opus in model', 'choose night from the colour theme dropdown', 'what can I press here', "what's on screen"];
   const intents = Object.fromEntries(phrases.map((p) => [p, voiceIntent(p)]));
-  const hit = 'view:build-orchestrator/grid:builds/row:b1';
+  const hit = 'view:build-workbench/grid:builds/row:b1';
   write('console-control-voice.json', {
     intents,
     commands: Object.fromEntries(phrases.filter((p) => intents[p]).map((p) => [p, intentCommand(intents[p]!, intents[p]!.find ? hit : null)])),

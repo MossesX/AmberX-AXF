@@ -4,7 +4,7 @@
   "id": "plan-studio-2-item",
   "name": "Item actions",
   "version": "1.0.0",
-  "description": "The editor toolbar of the selected Plan Studio 2.0 row: add a child inside it, move it, link it to a build, a feature or a page, send it to a build and delete it (undo brings it back).",
+  "description": "The editor toolbar of the selected Plan Studio 2.0 row: add a child inside it, move it, link it to a to-do, note, plan or page and delete it (undo brings it back).",
   "author": "AmberX AXF",
   "tags": ["page", "plan-studio-2", "plans", "item"],
   "data": {
@@ -21,8 +21,7 @@
         "items": [
           { "id": "new-inside", "icon": "plus", "label": "New inside", "action": "handler:plan-studio-2.item-new", "enabledWhen": "selection.id", "priority": 300, "overflow": "never" },
           { "id": "move", "icon": "move", "label": "Move to", "action": "handler:plan-studio-2.item-move", "enabledWhen": "selection.id", "priority": 240 },
-          { "id": "link", "icon": "external", "label": "Link", "action": "handler:plan-studio-2.item-link", "enabledWhen": "selection.id", "priority": 230 },
-          { "id": "build", "icon": "rocket", "label": "Send to build", "action": "handler:plan-studio-2.item-build", "enabledWhen": "selection.id", "priority": 260 }
+          { "id": "link", "icon": "external", "label": "Link", "action": "handler:plan-studio-2.item-link", "enabledWhen": "selection.id", "priority": 230 }
         ]
       },
       {

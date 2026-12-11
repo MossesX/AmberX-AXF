@@ -30,8 +30,8 @@ const spec = read('framework/schemas/asset-types.json');
 eq([...CONTROL_OPS], ['list', 'get', 'set', 'reset', 'add', 'remove', 'act'], 'seven ops');
 eq(CONTROL_EFFECT.remove, 'destructive', 'remove is destructive');
 eq(CONTROL_EFFECT.act, 'write', 'act writes');
-ok(CONTROL_TARGET_IDS.length === 27, `27 targets (${CONTROL_TARGET_IDS.length})`);
-eq(CONTROL_TARGET_IDS.slice(0, 13), ['tokens.theme', 'tokens.style', 'tokens.layout', 'tokens.typography', 'tokens.density', 'tokens.sizing', 'tokens.look', 'tokens.custom', 'tokens.slots', 'amberx.items', 'amberx.lists', 'planner.plans', 'planner.builds'], 'targets are append-only');
+ok(CONTROL_TARGET_IDS.length === 26, `26 targets (${CONTROL_TARGET_IDS.length})`);
+eq(CONTROL_TARGET_IDS.slice(0, 12), ['tokens.theme', 'tokens.style', 'tokens.layout', 'tokens.typography', 'tokens.density', 'tokens.sizing', 'tokens.look', 'tokens.custom', 'tokens.slots', 'amberx.items', 'amberx.lists', 'planner.plans'], 'targets are append-only');
 for (const [id, t] of Object.entries(CONTROL_TARGETS)) {
   ok(/^(tokens|amberx|planner|console|pass|plugins)\.[a-z]+$/.test(id) && id.startsWith(`${t.domain}.`), `${id} is <domain>.<kind>`);
   ok(t.ops.every((o) => CONTROL_OPS.includes(o)), `${id} ops known`);
@@ -44,12 +44,12 @@ for (const [id, t] of Object.entries(CONTROL_TARGETS)) {
 eq(Object.keys(CONTROL_PERMISSIONS).length, 19, 'six domains × read / write / delete, plus console navigate');
 eq(controlPermission('plugins.reads', 'act', 'read'), 'control.plugins.read', 'a plugin read only reads');
 eq(controlPermission('plugins.commands', 'act', 'run'), 'control.plugins.write', 'a plugin command writes (a deleting one asks for more)');
-eq(CONTROL_TARGET_IDS.slice(20, 22), ['plugins.commands', 'plugins.reads'], 'plugin targets come after the console and pass ones (append-only)');
-eq(CONTROL_TARGET_IDS.slice(22, 23), ['tokens.nav'], 'the nav-style token set comes after the plugin ones (append-only, build molly-nav-submenus)');
-eq(CONTROL_TARGET_IDS.slice(26, 27), ['console.toolbars'], 'page toolbars come last (append-only, build rebuild-every-toolbar-page-specific)');
-eq(CONTROL_TARGET_IDS.slice(23, 24), ['console.control'], 'console control by address comes after the nav tokens (append-only, build full-api-and-voice-control)');
-eq(CONTROL_TARGET_IDS.slice(24, 25), ['tokens.instances'], 'per-instance component tokens after console control (append-only, build own-token-sets-for-grids-and-tab-groups)');
-eq(CONTROL_TARGET_IDS.slice(25, 26), ['console.pluginsettings'], 'plugin settings (sub-tab and gear) come after the console control target (append-only, build every-plugin-screen-gets-a-settings-gear)');
+eq(CONTROL_TARGET_IDS.slice(19, 21), ['plugins.commands', 'plugins.reads'], 'plugin targets come after the console and pass ones (append-only)');
+eq(CONTROL_TARGET_IDS.slice(21, 22), ['tokens.nav'], 'the nav-style token set comes after the plugin ones (append-only, build molly-nav-submenus)');
+eq(CONTROL_TARGET_IDS.slice(25, 26), ['console.toolbars'], 'page toolbars come last (append-only, build rebuild-every-toolbar-page-specific)');
+eq(CONTROL_TARGET_IDS.slice(22, 23), ['console.control'], 'console control by address comes after the nav tokens (append-only, build full-api-and-voice-control)');
+eq(CONTROL_TARGET_IDS.slice(23, 24), ['tokens.instances'], 'per-instance component tokens after console control (append-only, build own-token-sets-for-grids-and-tab-groups)');
+eq(CONTROL_TARGET_IDS.slice(24, 25), ['console.pluginsettings'], 'plugin settings (sub-tab and gear) come after the console control target (append-only, build every-plugin-screen-gets-a-settings-gear)');
 eq(controlPermission('console.pluginsettings', 'act', 'open'), 'control.console.navigate', 'opening a plugin\'s settings only navigates');
 eq(controlPermission('console.pluginsettings', 'act', 'set'), 'control.console.write', 'setting a plugin setting writes');
 eq(controlPermission('console.screens', 'act', 'open'), 'control.console.navigate', 'opening a screen only navigates');
@@ -64,7 +64,7 @@ eq(controlPermission('amberx.items', 'act', 'done'), 'control.amberx.write', 'ot
 eq(controlPermission('pass.scopes', 'act'), 'control.pass.write', 'a pass grant / revoke / undo is a write');
 eq(controlPermission('tokens.layout', 'set'), 'control.tokens.write', 'permission from domain + effect');
 eq(controlPermission('amberx.items', 'remove'), 'control.amberx.delete', 'delete permission');
-eq(controlPermission('planner.builds', 'list'), 'control.planner.read', 'read permission');
+eq(controlPermission('planner.plans', 'list'), 'control.planner.read', 'read permission');
 for (const code of Object.values(CONTROL_WIRE)) ok(Object.values(MCP_WIRE).includes(code as never), `wire code ${code} is an INTEROP code`);
 
 /* ---- static paths = the other registries ---- */
@@ -110,9 +110,9 @@ eq(controlGate({ op: 'set', target: 'tokens.layout', path: 'navWidth', value: 50
 eq(controlGate({ op: 'set', target: 'tokens.layout', path: 'navWidth', value: 5000 }, ['control.tokens.write']).code, 'validation', 'validation after the permission');
 const g = controlGate({ op: 'set', target: 'tokens.layout', path: 'navWidth', value: 200 }, ['control.tokens.*']);
 ok(g.ok && g.effect === 'write' && g.requires === 'control.tokens.write', 'a good write passes with the wildcard');
-ok(controlGate({ op: 'list', target: 'planner.builds' }, ['control.*']).ok, 'control.* covers everything');
-ok(controlGate({ op: 'list', target: 'planner.builds' }, ['*']).ok, '* covers everything');
-ok(!controlGate({ op: 'list', target: 'planner.builds' }, ['control.tokens.read']).ok, 'a tokens reader cannot read the planner');
+ok(controlGate({ op: 'list', target: 'planner.plans' }, ['control.*']).ok, 'control.* covers everything');
+ok(controlGate({ op: 'list', target: 'planner.plans' }, ['*']).ok, '* covers everything');
+ok(!controlGate({ op: 'list', target: 'planner.plans' }, ['control.tokens.read']).ok, 'a tokens reader cannot read the planner');
 ok(!controlGate({ op: 'act', target: 'amberx.items', path: 'x', action: 'done' }, ['control.amberx.read']).ok, 'a reader cannot act');
 for (const perm of ['control.tokens.write', 'control.amberx.delete']) {
   const granted = new Set(['control.*']);
@@ -131,7 +131,7 @@ eq(controlGate({ ...remove, confirm: first.ok ? '' : first.confirm }, ['*'], { s
 eq(controlGate({ ...remove, confirm: first.ok ? '' : first.confirm }, ['*'], { salt, now: NOW + 25 * 60_000 }).code, 'confirmation_required', 'expired after two buckets');
 ok(controlGate(remove, ['*'], { salt, now: NOW, passCovers: true }).ok, 'a delete an active pass covers runs without the token (pass-all)');
 ok(controlIrreversible({ op: 'remove', target: 'amberx.items' }) && controlIrreversible({ op: 'remove', target: 'amberx.lists' }), 'AmberX hard deletes are marked irreversible');
-ok(!controlIrreversible({ op: 'remove', target: 'planner.plans' }) && !controlIrreversible({ op: 'remove', target: 'planner.builds' }) && !controlIrreversible({ op: 'set', target: 'amberx.items' }), 'plan and build deletes can be brought back: not irreversible');
+ok(!controlIrreversible({ op: 'remove', target: 'planner.plans' }) && !controlIrreversible({ op: 'set', target: 'amberx.items' }), 'plan deletes can be brought back: not irreversible');
 ok(controlConfirmValid(remove, controlConfirmToken(remove, salt, NOW), salt, NOW + 10 * 60_000), 'good in the next bucket');
 eq(canonicalControl({ reason: 'x', path: 'it-42', target: 'amberx.items', op: 'remove' }), canonicalControl(remove), 'canonical form ignores by / reason and key order');
 ok(canonicalControl({ ...remove, value: { b: 1, a: 2 } }) === canonicalControl({ ...remove, value: { a: 2, b: 1 } }), 'nested keys sorted');

@@ -9,7 +9,7 @@
  *   axf data drift <ns> [--tail n]                the drift log of a namespace
  *   axf data migrate [plan|apply|verify] [<ns>…|--all]   framework/cli/data-migrate.mjs (dry run by default)
  *   axf data get <key> | list <ns> [--prefix p]   read one key / list a namespace
- *   axf data tables [--sync chats|ledger|<key>]   the Postgres tables (rows, bytes, what each holds), SQLite mirrors; --sync mirrors one now
+ *   axf data tables [--sync chats|<key>]   the Postgres tables (rows, bytes, what each holds), SQLite mirrors; --sync mirrors one now
  *   axf data engine [sqlite|shadow|postgres] [--accept-drift]   which engine axf-data reads from, drift, next move; with a mode: move it
  *   --json on every command
  *
@@ -22,7 +22,7 @@ import { remoteStore } from '../core/data-files.mjs';
 
 const HELP = `axf data [status|backup|verify|mode|drift|migrate|get|list|tables|engine] … (see framework/cli/data.mjs)`;
 const ENGINES = ['sqlite', 'shadow', 'postgres'];
-const MIRRORS = { chats: 'plugins/chat-viewer/chats.db', ledger: 'plugins/shipped-features/ledger.sqlite' };
+const MIRRORS = { chats: 'plugins/chat-viewer/chats.db' };
 const fmtBytes = (n) => (n >= 1 << 30 ? `${(n / (1 << 30)).toFixed(1)} GB` : n >= 1 << 20 ? `${(n / (1 << 20)).toFixed(1)} MB` : n >= 1024 ? `${(n / 1024).toFixed(0)} KB` : `${n} B`);
 
 export async function main(argv = process.argv.slice(2)) {
@@ -61,7 +61,7 @@ export async function main(argv = process.argv.slice(2)) {
       const si = args.indexOf('--sync');
       if (si >= 0) {
         const src = MIRRORS[args[si + 1]] || args[si + 1];
-        if (!src) { console.error('axf data tables --sync chats|ledger|<key>'); return 2; }
+        if (!src) { console.error('axf data tables --sync chats|<key>'); return 2; }
         const j = await call('POST', '_meta/tables/sync', { source: src });
         out(j, (v) => `Mirror ${v.state} for ${v.source} → ${v.prefix}_*: \`axf data tables\` shows the rows`);
         return 0;

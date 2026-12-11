@@ -11,7 +11,6 @@ import { scaleErrors } from './engines/scale-rules.mjs';
 import { layoutErrors } from './engines/layout-rules.mjs';
 import { helpErrors } from './engines/help-rules.mjs';
 import { agentCardErrors } from './engines/agent-card-rules.mjs';
-import { jobTypeErrors } from './engines/job-type-rules.mjs';
 import { cardErrors } from './engines/card-rules.mjs';
 import { toolbarErrors } from './engines/toolbar-rules.mjs';
 import { toolbarMigrationErrors } from './engines/toolbar-migrate.mjs';
@@ -129,8 +128,6 @@ export function validateAsset(raw: unknown): ValidationResult {
   errors.push(...helpErrors(raw.type, data));
   // agent-card@1: ONE validator shared with the build engine (core/engines/agent-card-rules.mjs)
   errors.push(...agentCardErrors(raw.type, data));
-  // job-type@1: ONE validator shared with the build engine (core/engines/job-type-rules.mjs)
-  errors.push(...jobTypeErrors(raw.type, data));
   // card@1: ONE validator shared with the build engine (core/engines/card-rules.mjs)
   errors.push(...cardErrors(raw.type, data));
   // page-toolbar@1: ONE validator shared with the build engine (core/engines/toolbar-rules.mjs); both toolbar shapes

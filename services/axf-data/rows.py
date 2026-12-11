@@ -1,15 +1,14 @@
 """Row queries (GET /v1/rows/<namespace>, PATCH /v1/rows/<namespace>/<id>): one page of a store's rows, not the store.
 
-A caller that wants the queued builds, or one build, used to GET builds/store.json (every build, every step, every note)
-and filter in its own memory. Here the filter, the order and the page run in the database, against the rows tables.py
-keeps for a DocTable (the builds store, UI Review items, the control registry, agent slots) or a RecordTable (settings,
-planner items, project manifests, the change log):
+A caller that wants a few rows of a store need not GET the whole document and filter in its own memory. Here the
+filter, the order and the page run in the database, against the rows tables.py keeps for a DocTable (UI Review items,
+the control registry) or a RecordTable (settings, planner items, project manifests, the change log):
 
   id       exact match on the row's id (a keyed list: its key; a RecordTable: the `id` field or the key's path)
   where    field=value on a top-level field: a lifted column where there is one, `extra` otherwise, compared as text;
-           `a.b.c` reaches into an object the row holds (`build.status=running` on a build_items row)
+           `a.b.c` reaches into an object the row holds
   fields   projection: only these fields come back (child lists such as `steps` are read only when asked for); a
-           dotted field brings back that one value inside its object (`build.branch`), not the object
+           dotted field brings back that one value inside its object, not the object
   order    field | -field (dotted too), then the stored order (list position, or the key's path)
   limit    default 50, at most 500; offset
 
@@ -18,21 +17,14 @@ The SQLite engine has no row tables (a document is one body), so there the same 
 the twin of the SQL below, the way store.Store.patch is the twin of pg.PgStore.patch.
 
 A row is the item exactly as it sits in the document. Two address fields are added where the item alone does not say
-where it lives: `_list` on a table that holds several lists (control_targets, agent_slots) and `_path` on a RecordTable
+where it lives: `_list` on a table that holds several lists (control_targets) and `_path` on a RecordTable
 row (the key's path). Both can be used in `where` and `order`.
-
-The builds after the one table (build-item@1, tables.BUILD_ITEMS): a plan or a build is one `build_items` row, the
-build record under its `build` field. `build_items` is every profile's rows (head, tree and active-profile rows
-included); `build_store` is what every reader wants: the plan and build rows of the ACTIVE build store profile (the
-twin of the SQL view of the same name). `builds` stays the table of the `builds/store.json` document, which after the
-cut is a read-only projection: a patch to a store that says `movedTo` is refused.
 
 PATCH merges a JSON object into one row (top-level fields replace; nothing is removed) and answers the updated row. The
 write goes through the store's own write path (data-patch@1 for a keyed list, a put with the etag read otherwise), so
 the record's rev, etag, history, change feed and the shadow mirror move exactly as they do for any other write.
-`deep` merges objects field by field instead (`{"build": {"status": "running"}}` sets one field of the build and
-leaves its steps alone); lists and scalars still replace. A build_items row keeps its summary fields (status, state,
-title, priority, pos…) worked out from its plan and build on every patch, as its other writers do (compose_row).
+`deep` merges objects field by field instead; lists and scalars still replace. A document whose head says `movedTo`
+is a read-only projection: a patch to it is refused.
 """
 from __future__ import annotations
 
@@ -41,7 +33,6 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 import tables as T
-from migrations.m0004_build_items import ACTIVE_PATH, compose_row
 from store import Caller, DataError, canonical
 
 DEFAULT_LIMIT, MAX_LIMIT = 50, 500
@@ -51,28 +42,10 @@ LIST, PATH = '_list', '_path'
 
 # ── which table a rows namespace names ───────────────────────────────────────────────────────────────────────────────
 
-class ActiveBuilds(T.RecordTable):
-    """`build_store`: the plan and build rows of the active build store profile. Not a table of its own (it is absent
-    from tables.TABLES): build_items narrowed the way the SQL view build_store narrows it."""
-    KINDS = ('plan', 'build')
-
-    def __init__(self):
-        b = T.BUILD_ITEMS
-        self.name, self.table, self.ns, self.cols, self.path_re = 'build_store', b.name, b.ns, b.cols, b.path_re
-        self.holds = 'the rows of the active build store profile (build_items joined to its active-profile row)'
-
-
-BUILD_STORE = ActiveBuilds()
-
-
-def _is_build_items(t) -> bool:
-    return t is T.BUILD_ITEMS or t is BUILD_STORE
-
-
 def _sources() -> dict[str, Any]:
     """name → table: every DocTable / RecordTable by its table name, and by its data namespace when it is the only one
-    there (`ui-review`, `settings`, `planner`, `changes`; `builds`, `console`, `plugins` and `ci-skip` hold several, so
-    those go by table name), plus the view `build_store`."""
+    there (`ui-review`, `settings`, `planner`, `changes`; `console` and `plugins` hold several, so those go by table
+    name)."""
     row_tables = [t for t in T.TABLES if isinstance(t, (T.DocTable, T.RecordTable))]
     out: dict[str, Any] = {}
     by_ns: dict[str, list] = {}
@@ -83,7 +56,6 @@ def _sources() -> dict[str, Any]:
             out[ns] = ts[0]
     for t in row_tables:
         out[t.name] = t
-    out[BUILD_STORE.name] = BUILD_STORE
     return out
 
 
@@ -236,9 +208,6 @@ class _Sql:
             self.table, self.cols = getattr(t, 'table', t.name), t.cols
             self.keyed, self.multi = False, False
             self.base, self.base_params = 'ns = %s', [t.ns]
-            if t is BUILD_STORE:
-                self.base += f' AND kind = ANY(%s) AND profile = (SELECT a.profile FROM "{self.table}" a WHERE a.ns = %s AND a.path = %s)'
-                self.base_params += [list(t.KINDS), t.ns, ACTIVE_PATH]
             self.tie = 'path'
         self.by_key = {c.json_key: c for c in self.cols}
 
@@ -374,15 +343,6 @@ def _doc_rows(st, t) -> list[Found]:
             for pos, item in enumerate(items):
                 out.append(Found({**item, LIST: spec.section} if multi else dict(item), section=spec.section, pos=pos))
         return out
-    active = None
-    if t is BUILD_STORE:
-        try:
-            active = (json.loads(st.get(t.ns, ACTIVE_PATH)[1] or b'null') or {}).get('profile')
-        except DataError as e:
-            if e.code != 'not_found':
-                raise
-        if not isinstance(active, str):
-            return out
     after = ''
     while True:
         page = st.list(t.ns, '', after, 1000)
@@ -390,7 +350,7 @@ def _doc_rows(st, t) -> list[Found]:
             if i['kind'] != 'record' or (t.path_re and not t.path_re.match(i['path'])):
                 continue
             item = json.loads(st.get(t.ns, i['path'])[1] or b'null')
-            if not isinstance(item, dict) or (t is BUILD_STORE and (item.get('kind') not in t.KINDS or item.get('profile') != active)):
+            if not isinstance(item, dict):
                 continue
             out.append(Found({**item, PATH: i['path']}, path=i['path']))
         after = page.get('next') or ''
@@ -466,31 +426,9 @@ def _merge(cur: Any, new: Any, deep: bool) -> Any:
     return out
 
 
-def _build_item(merged: dict, cur: dict) -> dict:
-    """A patched build_items row with its summary fields worked out again from its parts (compose_row, the twin of
-    framework/cli/build-items.mjs composeRow), so a patch of `build.status` moves the row's `status` with it. The head,
-    tree and active-profile rows have no parts and are stored as merged."""
-    if cur.get('kind') not in ActiveBuilds.KINDS:
-        return merged
-    plan, build, pos = merged.get('plan'), merged.get('build'), merged.get('pos', 0)
-    if any(merged.get(k) != cur.get(k) for k in ('id', 'profile', '$axf')):
-        raise DataError('invalid_body', 'id, profile and $axf name the row and cannot change')
-    if plan is not None and not (isinstance(plan, dict) and isinstance(plan.get('item'), dict)):
-        raise DataError('invalid_body', 'plan is { item, nodes }')
-    if build is not None and not isinstance(build, dict):
-        raise DataError('invalid_body', 'build is a builds@1 record')
-    if plan is None and build is None:
-        raise DataError('invalid_body', 'a plan or build row keeps its plan or its build')
-    if isinstance(cur.get('build'), dict) and (build is None or build.get('id') != cur['build'].get('id')):
-        raise DataError('invalid_body', 'build.id names the build and cannot change')
-    if isinstance(pos, bool) or not isinstance(pos, int):
-        raise DataError('invalid_body', 'pos is a whole number')
-    return {**merged, **compose_row(cur['profile'], plan, build, pos)}
-
-
 def _sealed(st, t) -> str:
-    """Where a DocTable's document says its rows moved to ('' when it is still the store). After the one-table cut
-    builds/store.json is a projection nobody reads back: a row patched there would be a lost write."""
+    """Where a DocTable's document says its rows moved to ('' when it is still the store): a row patched there would be
+    a lost write."""
     primary = getattr(st, 'primary', st)
     if getattr(primary, 'engine', '') == 'postgres':
         row = primary.fetchone('SELECT head FROM store_heads WHERE ns=%s AND path=%s', (t.ns, t.path))
@@ -506,7 +444,7 @@ def _sealed(st, t) -> str:
 
 def patch(st, t, rid: str, body: Any, caller: Caller, where=(), allow: Callable[[str], None] | None = None, deep: bool = False) -> dict:
     """Merge `body` into the one row `rid` names and answer the row as stored. `where` narrows a table that holds
-    several lists (`_list=queue`) or a row id several profiles share (`profile=default`); `allow(path)` is the caller's
+    several lists (`_list=<list>`); `allow(path)` is the caller's
     write check once the row's key is known; `deep` merges objects field by field instead of replacing them."""
     if not isinstance(body, dict) or not body:
         raise DataError('invalid_body', 'the body is a JSON object of the fields to set')
@@ -516,7 +454,7 @@ def patch(st, t, rid: str, body: Any, caller: Caller, where=(), allow: Callable[
         if not total:
             raise DataError('not_found', f'no row {rid} in {t.name}')
         if total > 1:
-            how = f'where={LIST}=<list>' if isinstance(t, T.DocTable) else "where=<field>=<value> (build_items: profile=<id>), or name the row by its key's path"
+            how = f'where={LIST}=<list>' if isinstance(t, T.DocTable) else "where=<field>=<value>, or name the row by its key's path"
             raise DataError('conflict', f'{rid} names {total} rows of {t.name}: narrow it with {how}')
         f = found[0]
         merged = {k: v for k, v in _merge(f.item, body, deep).items() if k not in (LIST, PATH)}
@@ -526,8 +464,7 @@ def patch(st, t, rid: str, body: Any, caller: Caller, where=(), allow: Callable[
                 allow(t.path)
             moved = _sealed(st, t)
             if moved:
-                raise DataError('conflict', f'{t.ns}/{t.path} is a read-only projection: its rows moved to {moved}'
-                                + (' (patch build_store or build_items)' if t is T.BUILDS else ''))
+                raise DataError('conflict', f'{t.ns}/{t.path} is a read-only projection: its rows moved to {moved}')
             if spec.key:
                 if merged.get(spec.key) != rid:
                     raise DataError('invalid_body', f'{spec.key} names the row and cannot change')
@@ -542,8 +479,6 @@ def patch(st, t, rid: str, body: Any, caller: Caller, where=(), allow: Callable[
         else:
             if allow:
                 allow(f.path)
-            if _is_build_items(t):
-                merged = _build_item(merged, {k: v for k, v in f.item.items() if k != PATH})
             r, _raw = st.get(t.ns, f.path)
             st.put(t.ns, f.path, canonical(merged).encode('utf-8'), 'application/json', caller, if_match=r['etag'])
             one = parse_query(ids=[f.path], where=[f'{PATH}={f.path}'], limit=1)

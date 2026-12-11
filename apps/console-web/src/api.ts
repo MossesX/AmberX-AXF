@@ -69,11 +69,6 @@ export const loadBoilerplates = async (): Promise<Boilerplate[]> => { const x = 
 export interface PlannedPlugin { id: string; name: string; target: string; description?: string; plan?: string; pending?: string; model?: string }
 export const loadPluginIndex = async () => (await getJson<{ items: PlannedPlugin[] }>('plugin-index', 'plugin-index.json')).items ?? [];
 export const loadModules = async () => (await getJson<{ modules: ModuleInfo[] }>('modules', 'modules.json')).modules ?? [];
-/** What Brett said that started a build (build-origin@1), or null when it isn't recorded / the build is unknown. */
-export async function loadBuildOrigin(id: string): Promise<unknown> {
-  if (STATIC || !id) return null;
-  try { const r = await fetch(`/api/builds/${encodeURIComponent(id)}/origin`, { cache: 'no-store' }); if (!r.ok) return null; const j = (await r.json()) as { origin?: unknown }; return j.origin ?? null; } catch { return null; }
-}
 
 /* ---------------- local state (checked features, project, records) ---------------- */
 
@@ -115,20 +110,10 @@ export const MODELS: { id: ModelId; label: string; api: string; when: string }[]
 ];
 export const modelLabel = (m?: string) => MODELS.find((x) => x.id === m)?.label ?? 'Opus 5.5';
 
-/* ---------------- build queue (framework/plan/build-queue.json) ---------------- */
-import type { QueueState, QueueView } from './axf/plan/build-queue-core.mjs';
-export const loadBuildQueueState = async (): Promise<QueueState | null> => {
-  try { return (await getJson<{ state: QueueState } | QueueState>('build-queue', 'build-queue.json').then((x) => ('state' in x && x.state ? x.state : (x as QueueState)))); } catch { return null; }
-};
-export type BuildResult = EngineResult & { state?: QueueState; view?: QueueView; proposal?: import('./axf/plan/build-queue-core.mjs').Proposal; log?: string[] };
-export const buildPost = (path: 'sync' | 'order' | 'reprocess' | 'step', body: unknown) => post(`build-queue/${path}`, body) as Promise<BuildResult>;
+/* ---------------- plan (framework/plan/plan.json) ---------------- */
 export interface Plan { generatedAt: string; features: PlanFeature[] }
 export const loadPlan = () => getJson<Plan>('plan', 'plan.json');
 
-/* ---------------- pending build list (framework/plan/pending.json) ---------------- */
-import type { PendingAction, PendingItem, PendingState } from './axf/plan/pending-core.mjs';
-export const loadPending = () => getJson<PendingState>('pending', 'pending.json');
-export const pendingPost = (change: PendingAction) => post('pending', change) as Promise<EngineResult & { state?: PendingState; item?: PendingItem }>;
 export const savePlanFeature = (feature: PlanFeature, note?: string) => post('plan/feature', { feature, note });
 export const deletePlanFeature = (id: string) => post('plan/delete', { id });
 export const uploadPlanMedia = (id: string, dataUrl: string) => post('plan/media', { id, dataUrl });

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Token control tests (node apps/console-web/plugins/token-control/test.mjs). Every store is a temp copy: the look
- * document, the AmberX tables, the plans and an orchestrator@1 file (AXF_ORCH_FILE), so nothing shared is touched.
+ * document, the AmberX tables, and the plans, so nothing shared is touched.
  */
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -11,7 +11,7 @@ import { join } from 'node:path';
 const T = mkdtempSync(join(tmpdir(), 'axf-tc-'));
 Object.assign(process.env, {
   AXF_APPEARANCE_FILE: join(T, 'appearance.json'), AXF_AMBERX_NOTES_DIR: join(T, 'notes'), AXF_CONTROL_DATA_DIR: join(T, 'data'),
-  AXF_PLAN_TREE_DIR: join(T, 'plans'), AXF_ORCH_FILE: join(T, 'orch.json'), AXF_CONTROL_SALT: 'test-salt',
+  AXF_PLAN_TREE_DIR: join(T, 'plans'), AXF_CONTROL_SALT: 'test-salt',
   AXF_THREADS_FILE: join(T, 'THREADS.md'), AXF_PASS_SECRET: 'pass-secret', AXF_NO_TTY_APPROVAL: '1',
 });
 writeFileSync(process.env.AXF_APPEARANCE_FILE, JSON.stringify({ $axf: 'appearance@1', slots: { 'design-package': 'hub-default', layout: 'axhub-console' }, settings: { 'axf.banners.x': 1 } }));
@@ -158,41 +158,12 @@ await test('amberx: an alias preset fixes the kind', async () => {
 });
 
 /* ---- planner */
-await test('planner: plans add (parked) / comment / remove; builds add / step / note / move-step / remove', async () => {
+await test('planner: plans add (parked) / comment / remove', async () => {
   const p = await runControl({ op: 'add', target: 'planner.plans', value: { title: 'Control test plan' } });
   assert.equal(p.ok, true, p.message); assert.equal(p.item.status, 'parked');
   assert.equal((await runControl({ op: 'act', target: 'planner.plans', path: p.item.id, action: 'comment', input: { text: 'hi' } })).item.comments.length, 1);
   const c1 = await runControl({ op: 'remove', target: 'planner.plans', path: p.item.id });
   assert.equal((await runControl({ op: 'remove', target: 'planner.plans', path: p.item.id, confirm: c1.confirm })).removed, 1);
-  const b = await runControl({ op: 'add', target: 'planner.builds', value: { title: 'Control test build', steps: [{ text: 'one', model: 'Opus', estimate: '10 min' }, { text: 'two', model: 'Opus', estimate: '10 min' }] } });
-  assert.equal(b.ok, true, b.message);
-  const id = b.item.id;
-  assert.equal((await runControl({ op: 'act', target: 'planner.builds', path: id, action: 'step', input: { step: 's1', done: true } })).item.steps[0].done, true);
-  assert.equal((await runControl({ op: 'act', target: 'planner.builds', path: id, action: 'note', input: { text: 'n' } })).item.notes.length, 1);
-  assert.equal((await runControl({ op: 'act', target: 'planner.builds', path: id, action: 'move-step', input: { step: 's2', to: 0 } })).item.steps[0].id, 's2');
-  assert.equal((await runControl({ op: 'set', target: 'planner.builds', path: id, value: { status: 'running' } })).item.status, 'running');
-  const c2 = await runControl({ op: 'remove', target: 'planner.builds', path: id });
-  assert.equal((await runControl({ op: 'remove', target: 'planner.builds', path: id, confirm: c2.confirm })).ok, true);
-  assert.equal((await runControl({ op: 'list', target: 'planner.builds' })).total, 0);
-});
-
-await test('planner: builds archive / unarchive / hold / delete skip the profile pre-check', async () => {
-  const { rowAction, ROW_ACTIONS } = await import('./lib/planner.mjs');
-  assert.deepEqual(ROW_ACTIONS, ['archive', 'unarchive', 'hold', 'delete']);
-  const seen = [];
-  process.env.AXF_BUILD_PROFILE = 'fresh-dec-4';
-  const r = await rowAction('archive', 'B-3522', { by: 't', why: 'ghost', run: (action, ids, o) => { seen.push({ action, ids, o, profile: process.env.AXF_BUILD_PROFILE }); return { action, done: [{ id: 'fix-forward-4ed51f192-1', status: 'archived', tab: 'archive' }], refused: [] }; } });
-  assert.equal(process.env.AXF_BUILD_PROFILE, 'fresh-dec-4', 'the caller\'s profile env comes back');
-  delete process.env.AXF_BUILD_PROFILE;
-  assert.deepEqual(seen[0], { action: 'archive', ids: ['B-3522'], o: { by: 't', why: 'ghost' }, profile: undefined }, 'the id or number as given, never a profile');
-  assert.equal(r.item.status, 'archived');
-  await assert.rejects(rowAction('hold', 'x', { run: () => ({ done: [], refused: [{ id: 'x', error: 'x is building: only a queued build can be put on hold' }] }) }), (e) => e.code === 'validation' && /only a queued build/.test(e.message));
-  await assert.rejects(rowAction('unarchive', 'nope', { run: () => ({ done: [], refused: [{ id: 'nope', error: 'no build "nope"' }] }) }), (e) => e.code === 'not_found');
-  // the gate: delete is destructive (confirm token), archive is not
-  const d = await runControl({ op: 'act', target: 'planner.builds', path: 'nope', action: 'delete' });
-  assert.equal(d.code, 'confirmation_required', d.message);
-  const a = await runControl({ op: 'act', target: 'planner.builds', path: 'no-such-build-anywhere', action: 'archive' });
-  assert.equal(a.ok, false); assert.notEqual(a.code, 'confirmation_required'); assert.doesNotMatch(a.message, /in profile/);
 });
 
 /* ---- CLI words, printing, client forms */
@@ -201,8 +172,6 @@ await test('cli: aliases, verbs, shortcuts, flags', () => {
   assert.deepEqual(commandFromArgv(['todo', 'add', 'Buy', 'milk', '--list', 'groceries']).command.value, { text: 'Buy milk', list: 'groceries' });
   assert.equal(commandFromArgv(['todo', 'add', 'x']).preset.kind, 'todo');
   assert.deepEqual(commandFromArgv(['todo', 'done', 'd-1']).command, { op: 'act', target: 'amberx.items', action: 'done', path: 'd-1', input: {} });
-  assert.deepEqual(commandFromArgv(['build', 'step', 'b', 's3', 'undo']).command.input, { step: 's3', done: false });
-  assert.deepEqual(commandFromArgv(['build', 'note', 'b', 'half', 'way']).command.input, { text: 'half way' });
   assert.deepEqual(commandFromArgv(['control', 'list', 'amberx.items', '--select', 'kind=todo']).command.select, { kind: 'todo' });
   assert.equal(commandFromArgv(['note', 'remove', 'n-1', '--confirm', 'c1.x']).command.confirm, 'c1.x');
   assert.ok(commandFromArgv(['token', 'nope', 'get']).error);
@@ -219,10 +188,10 @@ await test('cli main: exit codes (0 ok, 2 usage, 3 confirm)', async () => {
   } finally { console.log = log; console.error = err; }
 });
 await test('client forms: REST, MCP and CLI agree', () => {
-  const f = controlForms({ op: 'act', target: 'planner.builds', path: 'token-control', action: 'step', input: { step: 's14', done: true } });
-  assert.match(f.rest, /\/api\/control\/planner\.builds\/token-control\/act\/step/);
+  const f = controlForms({ op: 'act', target: 'planner.plans', path: 'token-control', action: 'step', input: { step: 's14', done: true } });
+  assert.match(f.rest, /\/api\/control\/planner\.plans\/token-control\/act\/step/);
   assert.equal(f.mcp.tool, 'control_act'); assert.equal(f.mcp.arguments.action, 'step');
-  assert.match(f.cli, /^axf control act planner\.builds token-control step/);
+  assert.match(f.cli, /^axf control act planner\.plans token-control step/);
 });
 await test('audit log: every write, no reads', async () => {
   const { readAudit } = await import('./lib/common.mjs');

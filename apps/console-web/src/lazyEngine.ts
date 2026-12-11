@@ -45,12 +45,11 @@ export const CORE_PLUGINS: Record<string, Exclude<LazyMode, 'off'>> = {
  * shape is known. `scripts/lazy-loader-check.mts` fails when a plugin paints the banner and is missing here.
  */
 export const KNOWN_BANNERS: readonly string[] = [
-  'activity', 'agent-voice', 'ai-assistant', 'approvals-banner', 'build-profiles', 'builds-page',
-  'claude-accounts', 'claude-badge', 'claude-handoff', 'claude-settings', 'codebase-changes', 'follow-amber',
-  'project-switcher', 'skin-gallery', 'systems-check', 'token-control', 'alerts-bell', 'shipped-features', 'console-terminal',
+  'activity', 'agent-voice', 'ai-assistant', 'approvals-banner',
+  'claude-accounts', 'claude-badge', 'claude-handoff', 'claude-settings', 'follow-amber',
+  'project-switcher', 'skin-gallery', 'systems-check', 'token-control', 'alerts-bell', 'console-terminal',
   'wake-listener',
   'notify-control', // no chip, but its register() plays sound and pop-ups and answers the browser senders
-  'status-styles', // no chip, but its register() puts the status stylesheet on every page
 ];
 
 const clampInt = (v: unknown, lo: number, hi: number, d: number) => {

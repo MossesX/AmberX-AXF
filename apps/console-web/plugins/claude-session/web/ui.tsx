@@ -10,7 +10,6 @@
 import { createElement, useEffect, useState, useSyncExternalStore } from 'react';
 import { Button, Chip, Icon, SelectField, Switch, TextField, useRuntime } from '@console/axf/react';
 import { pluginApi } from '@console/plugins';
-import * as consoleApi from '@console/api';
 import { avatarModel } from '../../../../../framework/core/engines/agent-card-rules.mjs';
 
 export const FOLDER = 'claude-session';
@@ -71,7 +70,7 @@ const Stars = ({ v }: { v: number | null }) => (v == null ? <span className="fx-
 
 /** Run an action when some plugin provides it, else the fallback (plugins never name each other's folders). */
 function go(rt: ReturnType<typeof useRuntime>, spec: string, fallback: () => void) { if (!rt.dispatch(spec)) fallback(); }
-function openCard(rt: ReturnType<typeof useRuntime>, id: string) { go(rt, `agent-swarm.profile:${id}`, () => { consoleApi.writeLocal('swarm-profile', id); rt.dispatch('nav:agent-swarm'); }); }
+function openCard(rt: ReturnType<typeof useRuntime>, id: string) { go(rt, `crew.profile:${id}`, () => rt.toast('No crew plugin is on', 'warning')); }
 
 /* ---------------- one row ---------------- */
 
@@ -140,9 +139,9 @@ function RowView({ r, isDefault, current, onPick, busy }: { r: Row; isDefault: b
           <div className="axp-claude-session__bar" role="group" aria-label={`${r.name}: open`}>
             <Button size="sm" icon="user" onClick={() => openCard(rt, r.id)}>Card</Button>
             <Button size="sm" icon="clock" onClick={() => go(rt, `crew.history:${r.id}`, () => openCard(rt, r.id))}>History</Button>
-            <Button size="sm" icon="list" onClick={() => go(rt, `crew.session:${r.id}`, () => go(rt, 'nav:session-browser', () => rt.dispatch('nav:agent-swarm')))}>Session browser</Button>
+            <Button size="sm" icon="list" onClick={() => go(rt, `crew.session:${r.id}`, () => go(rt, 'nav:session-browser', () => rt.toast('No session browser is on', 'warning')))}>Session browser</Button>
             <Button size="sm" icon="terminal" onClick={() => go(rt, `crew.terminal:${r.id}`, () => go(rt, 'terminal.new', () => rt.toast('No terminal plugin is on', 'warning')))}>Terminal</Button>
-            <Button size="sm" icon="bell" onClick={() => go(rt, 'crew.chat', () => rt.dispatch('nav:agent-swarm'))}>Group chat</Button>
+            <Button size="sm" icon="bell" onClick={() => go(rt, 'crew.chat', () => rt.toast('No crew plugin is on', 'warning'))}>Group chat</Button>
           </div>
         </div>
       )}

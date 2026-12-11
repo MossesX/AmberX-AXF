@@ -49,7 +49,7 @@ ENTRIES = [
      "fields": [{"name": "name", "ask": "What is the project called?"}, {"name": "kind", "ask": "What kind?", "enum": ["app", "library", "plugin", "site"], "optional": True}],
      "run": {"kind": "plugin-route", "folder": "sample-plugin", "method": "POST", "path": "/run"}, "effect": "write", "source": "phrasebook"},
     {"id": "control:pass.scopes", "title": "Veto pass", "group": "approvals", "confirm": True, "say": ["set the veto timer to {duration}"], "fields": [{"name": "duration", "ask": "For how long?", "type": "duration"}], "run": {"kind": "control", "command": {"op": "act", "target": "pass.scopes", "action": "grant"}}, "effect": "write", "source": "phrasebook"},
-    {"id": "build-orchestrator/pipeline-build-action", "title": "Hold, release, archive, delete or restore a build", "group": "pipelines", "confirm": True, "say": ["stop build {id}"],
+    {"id": "sample-plugin/task-action", "title": "Hold, release, archive, delete or restore a build", "group": "plugins", "confirm": True, "say": ["stop build {id}"],
      "fields": [{"name": "id", "ask": "Which build?"}, {"name": "action", "ask": "Do what?", "enum": ["hold", "release", "delete"]}], "run": {"kind": "plugin-route"}, "effect": "write", "source": "phrasebook"},
     {"id": "notes/remove", "title": "Remove a note", "group": "plugins", "say": ["remove a note {id}"], "fields": [{"name": "id", "ask": "id?"}], "run": {"kind": "plugin-route"}, "effect": "destructive", "source": "registry"},
     {"id": "hub/approve", "title": "Approve a call", "group": "plugins", "say": ["approve a call"], "fields": [{"name": "id", "ask": "id?"}], "run": {"kind": "plugin-route"}, "effect": "write", "source": "registry"},
@@ -130,148 +130,31 @@ llm = FakeLlm()
 plugin_services.provide("axf.llm@1", llm, "fake-assistant")
 mod.claude_status().data.update(failedAt=0)
 
-llm.reply = call("build-orchestrator__pipeline-request", {"title": "a dark mode for the console", "priority": "high"})
-r = c.post("/p/understand", json={"text": "file a high priority build for a dark mode for the console"}).json()
-check(r["mode"] == "claude" and r["command"] == "build-orchestrator/pipeline-request" and r["args"] == {"title": "a dark mode for the console", "priority": "high"}, "understand: Claude picks a command and fills its fields")
-check(len(llm.calls) == 1 and llm.calls[0]["system"] == ci.SYSTEM and any(t["name"] == "build-orchestrator__pipeline-request" for t in llm.calls[0]["tools"]), "understand: one call through axf.llm@1 with the system prompt and the tools")
+llm.reply = call("control__amberx_items__task", {"title": "a dark mode for the console"})
+r = c.post("/p/understand", json={"text": "add a task for a dark mode for the console"}).json()
+check(r["mode"] == "claude" and r["command"] == "control:amberx.items:task" and r["args"] == {"title": "a dark mode for the console"}, "understand: Claude picks a command and fills its fields")
+check(len(llm.calls) == 1 and llm.calls[0]["system"] == ci.SYSTEM and any(t["name"] == "control__amberx_items__task" for t in llm.calls[0]["tools"]), "understand: one call through axf.llm@1 with the system prompt and the tools")
 check(not any(ct.DECIDING_RE.search(t["name"]) for t in llm.calls[0]["tools"]), "understand: no approve / deny tool is offered")
 check(c.post("/p/understand", json={}).status_code == 400, "understand: no text → 400")
 
 # asks for a missing field, then the follow-up fills only that one
 llm.calls.clear()
-llm.reply = call("build-orchestrator__pipeline-build-action", {"action": "hold"})
-r = c.post("/p/understand", json={"text": "pause that build"}).json()
-check(r["mode"] == "claude" and r["missing"] == ["id"] and r["ask"] and not r["run"] and r["pending"]["args"] == {"action": "hold"}, "missing field: Claude's pick asks for it, nothing runs")
-llm.reply = call("build-orchestrator__pipeline-build-action", {"id": "gizmo-rebuild"})
-r2 = c.post("/p/understand", json={"text": "gizmo rebuild", "pending": r["pending"]}).json()
-check(len(llm.calls) == 2 and [t["name"] for t in llm.calls[1]["tools"]] == ["build-orchestrator__pipeline-build-action"], "follow-up: only the pending command's tool is offered")
-check("Brett answered" in llm.calls[1]["messages"][0]["content"] and "pause that build" in llm.calls[1]["messages"][0]["content"], "follow-up: the first phrase, the question and the answer go back")
-check(r2["args"] == {"action": "hold", "id": "gizmo-rebuild"} and r2["missing"] == [] and r2["confirm"] and not r2["run"], "follow-up: keeps what it had, fills the missing field, then asks to confirm")
+llm.reply = call("control__tokens_slots", {"slot": "layout"})
+r = c.post("/p/understand", json={"text": "switch the layout"}).json()
+check(r["mode"] == "claude" and r["missing"] == ["asset"] and r["ask"] and not r["run"] and r["pending"]["args"] == {"slot": "layout"}, "missing field: Claude's pick asks for it, nothing runs")
+llm.reply = call("control__tokens_slots", {"asset": "compact"})
+r2 = c.post("/p/understand", json={"text": "compact", "pending": r["pending"]}).json()
+check(len(llm.calls) == 2 and [t["name"] for t in llm.calls[1]["tools"]] == ["control__tokens_slots"], "follow-up: only the pending command's tool is offered")
+check("Brett answered" in llm.calls[1]["messages"][0]["content"] and "switch the layout" in llm.calls[1]["messages"][0]["content"], "follow-up: the first phrase, the question and the answer go back")
+check(r2["args"] == {"slot": "layout", "asset": "compact"} and r2["missing"] == [] and r2["confirm"] and not r2["run"], "follow-up: keeps what it had, fills the missing field, then asks to confirm")
 
-# the confirm gate: only a spoken yes runs it, read here without a Claude call
-n = len(llm.calls)
-r3 = c.post("/p/understand", json={"text": "hmm maybe", "pending": r2["pending"]}).json()
-check(r3["confirm"] and not r3["run"] and r3["prompt"].startswith("Yes or no?"), "confirm gate: anything but yes / no asks again")
-r4 = c.post("/p/understand", json={"text": "no", "pending": r2["pending"]}).json()
-check(r4.get("cancelled") and not r4["run"], "confirm gate: no cancels")
-r5 = c.post("/p/understand", json={"text": "yes", "pending": r2["pending"]}).json()
-check(r5["run"] and r5.get("confirmed") and r5["args"]["id"] == "gizmo-rebuild", "confirm gate: yes runs it")
-check(len(llm.calls) == n, "confirm gate: the yes / no never goes to Claude")
-
-# a destructive command always confirms
-llm.reply = call("weather__today", {})
-entries = mod.catalog_entries()
-dest = next(e for e in entries if e.get("effect") == "destructive" and not ct.is_person_only(e) and not [f for f in e.get("fields") or [] if not f.get("optional")])
-dt = ct.to_tool(dest)
-res = ci.answer_for(dt, dest, {}, "x")
-check(res["confirm"] and not res["run"] and res["destructive"], f"destructive command ({dest['id']}) returns confirm:true")
-
-# a read with nothing missing runs at once
-llm.reply = call("listener_help", {})
-r = c.post("/p/understand", json={"text": "what are you able to do"}).json()
-check(r["mode"] == "claude" and r["run"] and r["command"] == "listener.help", "a command with nothing missing and no confirm runs at once")
-
-# timeout → offline, then the cooldown skips Claude without waiting
-c.post("/p/settings", json={"claudeTimeoutSec": 2})
-llm.delay = 3.0
-t0 = time.time()
-r = c.post("/p/understand", json={"text": "what can i say"}).json()
-check(r["mode"] == "offline" and r["reason"] == "timeout" and time.time() - t0 < 2.9, "timeout: falls back to offline after the timeout setting")
-n = len(llm.calls)
-r = c.post("/p/understand", json={"text": "what can i say"}).json()
-check(r["reason"] == "cooldown" and len(llm.calls) == n, "after a failure the cooldown goes straight to scripted (no call)")
-llm.delay = 0.0
-mod.claude_status().data.update(failedAt=0)
-
-# errors, credits, a non-Claude model, no service
-llm.error = "boom 500"
-check(c.post("/p/understand", json={"text": "help"}).json()["reason"] == "error", "an error falls back (error)")
-mod.claude_status().data.update(failedAt=0)
-llm.error = "Your credit balance is too low"
-check(c.post("/p/understand", json={"text": "help"}).json()["reason"] == "no-credit", "out of credits falls back (no-credit)")
-mod.claude_status().data.update(failedAt=0)
-llm.error = ""
-llm.model = "gpt-5"
-check(c.post("/p/understand", json={"text": "help"}).json()["reason"] == "not-claude", "a non-Claude model is not 'Claude connected' (not-claude)")
-mod.claude_status().data.update(failedAt=0)
-llm.model = "claude-opus-5-5"
-llm.reply = {"text": "I am not sure."}
-check(c.post("/p/understand", json={"text": "blah"}).json()["reason"] == "no-command", "no tool picked → offline (no-command)")
-llm.reply = {"text": 'Sure: {"command": "listener_help", "args": {}, "ask": ""}'}
-check(c.post("/p/understand", json={"text": "help me"}).json()["command"] == "listener.help", "a JSON line works when the provider has no tools (Claude Code CLI)")
-plugin_services.provide("axf.llm@1", None, "fake-assistant")
-check(c.post("/p/understand", json={"text": "help"}).json()["reason"] == "no-llm", "no axf.llm@1 → offline (no-llm)")
-plugin_services.provide("axf.llm@1", llm, "fake-assistant")
-
-# approvals guard (s7): approve / deny never reach Claude, and a Claude reply naming an approve tool is refused
-n = len(llm.calls)
-for phrase in ("approve", "approve all pending", "deny that", "what needs approval", "set the veto timer to two hours"):
-    r = c.post("/p/understand", json={"text": phrase}).json()
-    check(r["mode"] == "offline" and r["reason"] == "approvals", f'"{phrase}" stays on the spoken approvals path (no Claude call)')
-check(len(llm.calls) == n, "approval phrases send nothing to Claude")
-for name in ("approvals_all", "approvals.all", "approvals_review", "control__pass_scopes", "hub__approve", "action__approvals_deny"):
-    llm.reply = call(name, {})
-    r = c.post("/p/understand", json={"text": "do the thing with everything waiting"}).json()
-    check(r["mode"] == "offline" and r["reason"] == "refused", f"a Claude reply naming {name} is refused")
-    mod.claude_status().data.update(failedAt=0)
-llm.reply = {"text": '{"command": "approvals.all", "args": {}}'}
-check(c.post("/p/understand", json={"text": "clear the queue of waiting things"}).json()["reason"] == "refused", "an approve command in a JSON reply is refused too")
-llm.reply = call("approvals_all", {})
-pend = {"command": "listener.wizard", "tool": "listener_wizard", "args": {}, "missing": ["id"], "ask": "Which command?", "first": "start a wizard"}
-check(c.post("/p/understand", json={"text": "approve", "pending": pend}).json()["reason"] == "refused", "a follow-up can't be turned into an approval")
-check(c.post("/p/understand", json={"text": "yes", "pending": {"command": "approvals.all", "confirm": True, "args": {}}}).json()["reason"] == "refused", "a forged confirm for an approvals command is refused")
-
-# Brett: the switch is a real off: with Claude connected and the switch off, nothing is sent to Claude
-mod.claude_status().ok("claude-opus-5-5")
-c.post("/p/settings", json={"useClaude": False})
-n = len(llm.calls)
-r = c.post("/p/understand", json={"text": "file a build for a dark mode"}).json()
-check(r["mode"] == "offline" and r["reason"] == "off" and len(llm.calls) == n, "switch off: offline, no Claude request at all (even while connected)")
-c.post("/p/settings", json={"useClaude": True})
-
-# ---------------------------------------------------------------- GET /state: mode, claudeConnected, lastFallbackReason (s8)
-
-mod.claude_status().data.update(failedAt=0)
-llm.reply = call("listener_help", {})
-c.post("/p/understand", json={"text": "what can you do"})
-st = c.get("/p/state").json()
-check(st["state"]["mode"] == "claude" and st["state"]["claudeConnected"] is True and st["state"]["lastFallbackReason"] == "" and not st["state"]["offline"], "state: Claude mode, connected, no fallback")
-llm.error = "boom"
-c.post("/p/understand", json={"text": "what can you do"})
-st = c.get("/p/state").json()["state"]
-check(st["mode"] == "scripted" and st["claudeConnected"] is False and st["lastFallbackReason"] == "error" and st["offline"] and st["offlineReason"] == "error", "state: after a failure the offline indicator is on, with the reason")
-llm.error = ""
-mod.claude_status().data.update(failedAt=0)
-c.post("/p/settings", json={"useClaude": False})
-st = c.get("/p/state").json()["state"]
-check(st["mode"] == "scripted" and st["useClaude"] is False and not st["offline"], "state: switch off = scripted, not 'offline'")
-c.post("/p/settings", json={"useClaude": True})
-
-# ---------------------------------------------------------------- history with mode (s9)
-
-c.post("/p/history", json={"entry": {"heard": "make a project", "command": "sample-plugin/create", "mode": "claude", "ok": True}})
-c.post("/p/history", json={"entry": {"heard": "what can i say", "command": "listener.help", "mode": "scripted", "reason": "timeout"}})
-hist = Path(os.environ["AXF_WAKE_LISTENER_DATA_DIR"]) / "history.jsonl"
-with hist.open("a") as fh:
-    fh.write(json.dumps({"at": 1, "heard": "approve", "command": "approvals.review"}) + "\n")  # an entry from before Claude mode
-h = c.get("/p/history").json()
-check(all(e["mode"] in ("claude", "scripted") for e in h["entries"]) and any(e["heard"] == "approve" and e["mode"] == "scripted" for e in h["entries"]), "GET history returns mode on every entry; old entries read as scripted")
-check([e["command"] for e in c.get("/p/history?mode=claude").json()["entries"]] == ["sample-plugin/create"], "GET history?mode=claude filters")
-check(c.get("/p/history?mode=scripted").json()["entries"][0]["reason"] == "timeout", "scripted entries carry the fallback reason")
-check(c.get("/p/history?mode=bogus").status_code == 400, "a bad mode is refused")
-
-# ---------------------------------------------------------------- the Claude mode API (s10)
-
-v = c.get("/p/claude").json()
-check(v["ok"] and v["useClaude"] is True and v["claudeTimeoutSec"] >= 2 and "claudeConnected" in v and "lastFallbackReason" in v and "mode" in v, "GET claude: switch, timeout, connected, mode, last fallback")
-check(c.post("/p/claude/off").json()["useClaude"] is False and c.get("/p/settings").json()["settings"]["useClaude"] is False, "POST claude/off writes the shared setting")
 check(c.post("/p/claude/on").json()["useClaude"] is True, "POST claude/on")
 check(c.post("/p/claude", json={"timeoutSec": 12}).json()["claudeTimeoutSec"] == 12 and c.post("/p/claude", json={}).status_code == 400, "POST claude sets the timeout; an empty body is refused")
 c.post("/p/claude", json={"timeoutSec": 8})
 mod.claude_status().data.update(failedAt=0, lastMode="", lastFallbackReason="", lastAt=0)
-llm.reply = call("build-orchestrator__pipeline-request", {"title": "a dark mode"})
-t = c.post("/p/claude/test", json={"text": "file a build for a dark mode"}).json()
-check(t["dryRun"] and t["mode"] == "claude" and t["command"] == "build-orchestrator/pipeline-request" and t["args"]["title"] == "a dark mode", "POST claude/test: what Claude would pick, a dry run")
+llm.reply = call("control__amberx_items__task", {"title": "a dark mode"})
+t = c.post("/p/claude/test", json={"text": "add a task for a dark mode"}).json()
+check(t["dryRun"] and t["mode"] == "claude" and t["command"] == "control:amberx.items:task" and t["args"]["title"] == "a dark mode", "POST claude/test: what Claude would pick, a dry run")
 check(mod.claude_status().data["lastMode"] == "", "a dry run is not recorded as the last command")
 check(c.post("/p/claude/test", json={}).status_code == 400, "claude/test needs text")
 

@@ -38,33 +38,22 @@ function shotUrl(src: string): Promise<string> {
 
 /**
  * One picture. While it loads: a placeholder. If it can't load: "Shot missing" (never a blank); with `actions`, also
- * Retry and Re-capture (hands the screen to the screenshots agent), shown only where it isn't inside a button.
+ * Retry, shown only where it isn't inside a button.
  */
 export function Shot({ src, alt, className, actions = false }: { src: string; alt: string; className?: string; actions?: boolean }) {
-  const rt = useRuntime();
   const [url, setUrl] = useState('');
   const [failed, setFailed] = useState('');
-  const [busy, setBusy] = useState(false);
   const [n, setN] = useState(0);
   useEffect(() => { let live = true; setUrl(''); setFailed(''); shotUrl(src).then((u) => live && setUrl(u), (e: Error) => live && setFailed(e.message || 'failed')); return () => { live = false; }; }, [src, n]);
-  const recapture = async () => {
-    setBusy(true);
-    try {
-      const r = await pluginFetch(FOLDER, 'recapture', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ src }) });
-      const j = (await r.json().catch(() => ({}))) as { ok?: boolean; message?: string; detail?: string };
-      rt.toast(j.message ?? j.detail ?? (r.ok ? 'Re-capture started' : `HTTP ${r.status}`), j.ok ? 'success' : 'warning', 'UI Review');
-    } catch (e) { rt.toast((e as Error).message, 'danger', 'UI Review'); } finally { setBusy(false); }
-  };
   if (failed) {
     const label = failed === 'missing' ? 'Shot missing' : "Shot didn't load";
     return (
       <span className={`axp-ui-review__noimg is-failed ${className ?? ''}`} role="img" aria-label={`${label}: ${alt}`} title={`${label} (${failed})`}>
         <Icon name="alert" size={14} />
         <span className="axp-ui-review__noimg-text">{label}</span>
-        {actions && (
+        {actions && failed !== 'missing' && (
           <span className="axp-ui-review__noimg-acts">
-            {failed !== 'missing' && <Button size="sm" icon="refresh" onClick={() => setN(n + 1)}>Retry</Button>}
-            <Button size="sm" icon="monitor" disabled={busy} onClick={() => void recapture()}>Re-capture</Button>
+            <Button size="sm" icon="refresh" onClick={() => setN(n + 1)}>Retry</Button>
           </span>
         )}
       </span>

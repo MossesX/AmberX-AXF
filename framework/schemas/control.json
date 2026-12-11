@@ -19,9 +19,6 @@
     "act": "write"
   },
   "actEffects": {
-    "planner.builds": {
-      "delete": "destructive"
-    },
     "console.screens": {
       "open": "navigate"
     },
@@ -2277,10 +2274,6 @@
       },
       "acts": {
         "park": {},
-        "build": {
-          "profile": "string",
-          "buildId": "string"
-        },
         "restore": {
           "version": "number"
         },
@@ -2295,105 +2288,7 @@
           "text": "string"
         }
       },
-      "doc": "Plan Studio 2.0 plans (plan-tree@1 items of kind plan; console → Plan → Plan Studio 2.0): “put it in a plan for later” lands here as parked; `build` sends one to the orchestrator as a pending build; a removed plan is in the trash and `restore` brings the newest back. Fields the tree has no place for (category, project, owner, dates, the lists) are not stored: summary, goal and why go into the body."
-    },
-    "planner.builds": {
-      "domain": "planner",
-      "label": "Build orchestrator builds",
-      "ops": [
-        "list",
-        "get",
-        "set",
-        "add",
-        "remove",
-        "act"
-      ],
-      "paths": "entity",
-      "fields": {
-        "title": "string",
-        "category": "string",
-        "detail": "string",
-        "status": "enum:pending,running,waiting,blocked,failed,complete,archived",
-        "hidden": "boolean",
-        "branch": "string",
-        "pr": "string",
-        "steps": "object[]"
-      },
-      "select": {
-        "profile": "string",
-        "status": "string",
-        "category": "string",
-        "q": "string",
-        "includeHidden": "boolean",
-        "limit": "number"
-      },
-      "acts": {
-        "step": {
-          "step": "string",
-          "done": "boolean"
-        },
-        "approve": {
-          "phase": "number"
-        },
-        "status": {
-          "status": "string"
-        },
-        "note": {
-          "text": "string"
-        },
-        "rename": {
-          "title": "string"
-        },
-        "rename-step": {
-          "step": "string",
-          "title": "string"
-        },
-        "add-step": {
-          "text": "string",
-          "model": "enum:Fable,Opus",
-          "estimate": "string",
-          "after": "string"
-        },
-        "edit-step": {
-          "step": "string",
-          "patch": "object"
-        },
-        "skip-step": {
-          "step": "string",
-          "why": "string"
-        },
-        "remove-step": {
-          "step": "string",
-          "why": "string"
-        },
-        "move-step": {
-          "step": "string",
-          "to": "number"
-        },
-        "archive": {},
-        "unarchive": {},
-        "hold": {},
-        "delete": {},
-        "hide": {},
-        "unhide": {}
-      },
-      "actEffect": {
-        "delete": "destructive"
-      },
-      "stepFields": {
-        "text": "string",
-        "title": "string",
-        "model": "enum:Fable,Opus",
-        "estimate": "string",
-        "why": "string",
-        "phase": "string",
-        "group": "string",
-        "files": "string[]",
-        "checks": "string[]",
-        "done": "boolean",
-        "note": "string"
-      },
-      "doc": "builds@1 records through the orchestrator (the one builds store; profiles are a field): every change is journalled, Pending / queue / Build manager are projections. archive / unarchive / hold / delete run the orchestrator's own build action on the id or number as given, whatever the row's profile tag (rows tagged all included); a refusal answers with its error; the command's reason is the note. delete is a soft delete (Deleted tab, restorable) and needs a confirm token."
+      "doc": "Plan Studio 2.0 plans (plan-tree@1 items of kind plan; console → Plan → Plan Studio 2.0): “put it in a plan for later” lands here as parked; a removed plan is in the trash and `restore` brings the newest back. Fields the tree has no place for (category, project, owner, dates, the lists) are not stored: summary, goal and why go into the body."
     },
     "console.screens": {
       "domain": "console",
@@ -3253,9 +3148,6 @@
     "plan": {
       "target": "planner.plans"
     },
-    "build": {
-      "target": "planner.builds"
-    },
     "console": {
       "target": "console.*",
       "note": "axf console open <screen> | dialog <id> | settings <tab> | action <id> [args] | back | home | where | list [screens|dialogs|settings|actions|clients] [words]"
@@ -3295,7 +3187,6 @@
               "amberx.items",
               "amberx.lists",
               "planner.plans",
-              "planner.builds",
               "console.screens",
               "console.dialogs",
               "console.settings",
@@ -3353,7 +3244,6 @@
               "amberx.items",
               "amberx.lists",
               "planner.plans",
-              "planner.builds",
               "console.screens",
               "console.dialogs",
               "console.settings",
@@ -3412,7 +3302,6 @@
               "amberx.items",
               "amberx.lists",
               "planner.plans",
-              "planner.builds",
               "console.screens",
               "console.dialogs",
               "console.settings",
@@ -3478,7 +3367,6 @@
               "amberx.items",
               "amberx.lists",
               "planner.plans",
-              "planner.builds",
               "console.screens",
               "console.dialogs",
               "console.settings",
@@ -3544,7 +3432,6 @@
               "amberx.items",
               "amberx.lists",
               "planner.plans",
-              "planner.builds",
               "console.screens",
               "console.dialogs",
               "console.settings",
@@ -3610,7 +3497,6 @@
               "amberx.items",
               "amberx.lists",
               "planner.plans",
-              "planner.builds",
               "console.screens",
               "console.dialogs",
               "console.settings",
@@ -3680,7 +3566,6 @@
               "amberx.items",
               "amberx.lists",
               "planner.plans",
-              "planner.builds",
               "console.screens",
               "console.dialogs",
               "console.settings",
@@ -3797,7 +3682,6 @@
       "task": "axf task <op> … = axf control <op> amberx.items (kind=task)",
       "list": "axf list <op> … = axf control <op> amberx.lists",
       "plan": "axf plan <op> … = axf control <op> planner.plans",
-      "build": "axf build <op> … = axf control <op> planner.builds",
       "console": "axf console open <screen> | dialog <id> | settings <tab> | action <id> [args] | back | home | where | list [screens|dialogs|settings|actions|clients] [words]",
       "pass": "axf pass <op> … = axf control <op> pass.scopes",
       "plugins": "axf plugins [plugin] | axf <plugin> <command> [--field value]… (every plugin's commands and reads)"
@@ -3815,7 +3699,6 @@
       "amberx.items",
       "amberx.lists",
       "planner.plans",
-      "planner.builds",
       "console.screens",
       "console.dialogs",
       "console.settings",
@@ -3870,7 +3753,6 @@
           "amberx.items",
           "amberx.lists",
           "planner.plans",
-          "planner.builds",
           "console.screens",
           "console.dialogs",
           "console.settings",
@@ -4481,7 +4363,7 @@
         "paths": "entity"
       },
       "planner.plans": {
-        "description": "Plan Studio 2.0 plans (plan-tree@1 items of kind plan; console → Plan → Plan Studio 2.0): “put it in a plan for later” lands here as parked; `build` sends one to the orchestrator as a pending build; a removed plan is in the trash and `restore` brings the newest back. Fields the tree has no place for (category, project, owner, dates, the lists) are not stored: summary, goal and why go into the body.",
+        "description": "Plan Studio 2.0 plans (plan-tree@1 items of kind plan; console → Plan → Plan Studio 2.0): “put it in a plan for later” lands here as parked; a removed plan is in the trash and `restore` brings the newest back. Fields the tree has no place for (category, project, owner, dates, the lists) are not stored: summary, goal and why go into the body.",
         "ops": [
           "list",
           "get",
@@ -4620,14 +4502,6 @@
         },
         "acts": {
           "park": {},
-          "build": {
-            "profile": {
-              "type": "string"
-            },
-            "buildId": {
-              "type": "string"
-            }
-          },
           "restore": {
             "version": {
               "type": "number"
@@ -4654,168 +4528,6 @@
               "type": "string"
             }
           }
-        },
-        "paths": "entity"
-      },
-      "planner.builds": {
-        "description": "builds@1 records through the orchestrator (the one builds store; profiles are a field): every change is journalled, Pending / queue / Build manager are projections. archive / unarchive / hold / delete run the orchestrator's own build action on the id or number as given, whatever the row's profile tag (rows tagged all included); a refusal answers with its error; the command's reason is the note. delete is a soft delete (Deleted tab, restorable) and needs a confirm token.",
-        "ops": [
-          "list",
-          "get",
-          "set",
-          "add",
-          "remove",
-          "act"
-        ],
-        "fields": {
-          "title": {
-            "type": "string"
-          },
-          "category": {
-            "type": "string"
-          },
-          "detail": {
-            "type": "string"
-          },
-          "status": {
-            "enum": [
-              "pending",
-              "running",
-              "waiting",
-              "blocked",
-              "failed",
-              "complete",
-              "archived"
-            ]
-          },
-          "hidden": {
-            "type": "boolean"
-          },
-          "branch": {
-            "type": "string"
-          },
-          "pr": {
-            "type": "string"
-          },
-          "steps": {
-            "type": "array",
-            "items": {
-              "type": "object"
-            }
-          }
-        },
-        "select": {
-          "profile": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "category": {
-            "type": "string"
-          },
-          "q": {
-            "type": "string"
-          },
-          "includeHidden": {
-            "type": "boolean"
-          },
-          "limit": {
-            "type": "number"
-          }
-        },
-        "acts": {
-          "step": {
-            "step": {
-              "type": "string"
-            },
-            "done": {
-              "type": "boolean"
-            }
-          },
-          "approve": {
-            "phase": {
-              "type": "number"
-            }
-          },
-          "status": {
-            "status": {
-              "type": "string"
-            }
-          },
-          "note": {
-            "text": {
-              "type": "string"
-            }
-          },
-          "rename": {
-            "title": {
-              "type": "string"
-            }
-          },
-          "rename-step": {
-            "step": {
-              "type": "string"
-            },
-            "title": {
-              "type": "string"
-            }
-          },
-          "add-step": {
-            "text": {
-              "type": "string"
-            },
-            "model": {
-              "enum": [
-                "Fable",
-                "Opus"
-              ]
-            },
-            "estimate": {
-              "type": "string"
-            },
-            "after": {
-              "type": "string"
-            }
-          },
-          "edit-step": {
-            "step": {
-              "type": "string"
-            },
-            "patch": {
-              "type": "object"
-            }
-          },
-          "skip-step": {
-            "step": {
-              "type": "string"
-            },
-            "why": {
-              "type": "string"
-            }
-          },
-          "remove-step": {
-            "step": {
-              "type": "string"
-            },
-            "why": {
-              "type": "string"
-            }
-          },
-          "move-step": {
-            "step": {
-              "type": "string"
-            },
-            "to": {
-              "type": "number"
-            }
-          },
-          "archive": {},
-          "unarchive": {},
-          "hold": {},
-          "delete": {},
-          "hide": {},
-          "unhide": {}
         },
         "paths": "entity"
       },

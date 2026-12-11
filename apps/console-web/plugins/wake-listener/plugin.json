@@ -325,7 +325,7 @@
       {
         "action": "wake-listener.wizard",
         "id": "wizard",
-        "title": "Start a spoken wizard for a catalog entry in the open console (args = the entry id, e.g. build-orchestrator/pipeline-request)",
+        "title": "Start a spoken wizard for a catalog entry in the open console (args = the entry id, e.g. control:amberx.items:task)",
         "input": {
           "type": "object",
           "properties": {

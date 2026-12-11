@@ -14,7 +14,6 @@
  *     (deploy/claude-headless.sh), which is the headless form of the check-in.
  *
  * Passes without a marker:
- *   - the Pipeline Autofixer (AXF_SURFACE=autofixer, deploy/pipeline-autofixer/run.sh);
  *   - a console that cannot be reached, while GO-PASS.json on the repo's go-pass branch says go and has not expired.
  *
  * The same file is the check-in command (it is never blocked by the hook):
@@ -66,7 +65,6 @@ export function checkedIn(env = process.env, sessionId = '') {
   return '';
 }
 
-export const isAutofixer = (env = process.env) => env.AXF_SURFACE === 'autofixer';
 
 // ---------------------------------------------------------------------------------------------- Bash: read or write?
 
@@ -197,7 +195,6 @@ export async function decide(payload = {}, env = process.env, deps = {}) {
   if (!isWrite(tool, payload.tool_input)) return { allow: true, why: 'read' };
   const why = checkedIn(env, payload.session_id || '');
   if (why) return { allow: true, why: `checked in: ${why}` };
-  if (isAutofixer(env)) return { allow: true, why: 'the Pipeline Autofixer' };
   const reach = deps.consoleReachable || consoleReachable;
   if (!(await reach(env))) {
     const pass = (deps.readGoPass || readGoPass)(env, payload.cwd || process.cwd());
@@ -240,8 +237,8 @@ export async function cli(argv, env = process.env, { fetch: f = globalThis.fetch
   const flags = flagsOf(rest);
   if (cmd === 'status') {
     const why = checkedIn(env);
-    out(why ? `checked in: ${why}` : isAutofixer(env) ? 'not checked in, and not needed: the Pipeline Autofixer' : 'not checked in: writes are blocked');
-    return why || isAutofixer(env) ? 0 : 1;
+    out(why ? `checked in: ${why}` : 'not checked in: writes are blocked');
+    return why ? 0 : 1;
   }
   if (cmd !== 'start' && cmd !== 'mark') { err(`usage: node ${SELF} start --client voice|chat|code|headless --summary "<text>" [--agent <id>] | mark --session <id> | status`); return 2; }
   let answer;

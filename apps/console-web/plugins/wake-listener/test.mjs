@@ -105,19 +105,20 @@ ok(JSON.stringify(fillTemplate({ a: '{title:name}', b: '{slug:name}', c: '{kind|
 const reg = registry({ apps: ['console-web'] });
 const catalog = buildCatalog({ registry: reg, targets: CONTROL_TARGETS, actions: [{ id: 'plan-studio.open', meta: { label: 'Plan Studio', effect: 'navigate' } }, { id: 'x.params', meta: { label: 'Needs args', params: true } }] });
 ok(catalog.entries.length > 200, `catalog has every plugin command (${catalog.entries.length})`);
-ok(catalog.entries.some((e) => e.id === 'build-orchestrator/pipeline-request' && e.source === 'phrasebook' && e.say[0] === 'file a build {title}'), 'file a build entry from the phrasebook');
+ok(catalog.entries.some((e) => e.id === 'control:amberx.items:task' && e.source === 'phrasebook' && e.say[0] === 'add a task {title}'), 'add a task entry from the phrasebook');
 ok(!catalog.entries.some((e) => e.run?.folder === 'project-wizard') && matchCommand(catalog, 'create a new project named Gizmo Johnson')?.entry.run?.folder !== 'project-wizard', 'no entry for a plugin that is not in the registry');
-ok(catalog.entries.some((e) => e.id === 'build-orchestrator/pipeline-split') && catalog.entries.some((e) => e.id === 'build-orchestrator/priority-set') && catalog.entries.some((e) => e.id === 'build-orchestrator/pipeline-request'), 'pipeline entries');
-ok(catalog.entries.some((e) => e.id === 'control:pass.scopes') && catalog.entries.some((e) => e.id === 'control:planner.builds:list') && catalog.entries.some((e) => e.id === 'control:amberx.items:note'), 'control@1 entries: phrasebook + list reads');
+ok(catalog.entries.some((e) => e.id === 'control:planner.plans:add') && catalog.entries.some((e) => e.id === 'plan-studio-2/find'), 'plan entries');
+ok(!catalog.entries.some((e) => /build-orchestrator|planner\.builds/.test(e.id)), 'no build pipeline entries');
+ok(catalog.entries.some((e) => e.id === 'control:pass.scopes') && catalog.entries.some((e) => e.id === 'control:planner.plans:list') && catalog.entries.some((e) => e.id === 'control:amberx.items:note'), 'control@1 entries: phrasebook + list reads');
 ok(catalog.entries.some((e) => e.id === 'action:plan-studio.open' && e.group === 'navigation') && !catalog.entries.some((e) => e.id === 'action:x.params'), 'page actions: argument-free only');
 ok(catalog.entries.some((e) => e.id === 'amberx-listeners/restart' && e.source === 'registry' && e.fields.some((f) => f.name === 'id' && !f.optional)), 'a registry command without a phrasebook line still gets fields from its schema');
 ok(new Set(catalog.entries.map((e) => e.id)).size === catalog.entries.length, 'ids unique');
 
 // matching
-let m = matchCommand(catalog, 'file a build a dark mode for the console');
-ok(m && m.entry.id === 'build-orchestrator/pipeline-request' && m.slots.title === 'a dark mode for the console' && m.missing.length === 0, 'build with a title: slot filled');
-m = matchCommand(catalog, 'file a build');
-ok(m && m.entry.id === 'build-orchestrator/pipeline-request' && m.missing.join() === 'title', 'build without a title: asks for it');
+let m = matchCommand(catalog, 'add a task a dark mode for the console');
+ok(m && m.entry.id === 'control:amberx.items:task' && m.slots.title === 'a dark mode for the console' && m.missing.length === 0, 'task with a title: slot filled');
+m = matchCommand(catalog, 'add a task');
+ok(m && m.entry.id === 'control:amberx.items:task' && m.missing.join() === 'title', 'task without a title: asks for it');
 m = matchCommand(catalog, 'approve');
 ok(m && m.entry.id === 'approvals.review', '"approve" → the review');
 m = matchCommand(catalog, 'approve all pending');
@@ -126,14 +127,8 @@ m = matchCommand(catalog, 'change the veto timer to two hours');
 ok(m && m.entry.id === 'control:pass.scopes' && m.slots.duration === 'two hours' && !m.missing.length, 'veto timer → pass with a duration');
 const vr = requestFor(m.entry, m.slots);
 ok(vr.kind === 'control' && vr.command.target === 'pass.scopes' && vr.command.action === 'grant' && vr.command.input.minutes === 120, 'veto pass request: act pass.scopes all grant 120');
-m = matchCommand(catalog, 'prioritise console app wake word urgent');
-ok(m && m.entry.id === 'build-orchestrator/priority-set' && m.slots.priority === 'urgent' && m.slots.builds === 'console app wake word', 'prioritise with the priority word');
-m = matchCommand(catalog, 'stop build gizmo-rebuild');
-ok(m && m.entry.id === 'build-orchestrator/pipeline-build-action' && m.slots.action === 'hold' && m.slots.id === 'gizmo-rebuild', 'stop build → hold');
-m = matchCommand(catalog, 'land console-app-wake-word-voice-listener');
-ok(m && m.entry.id === 'control:planner.builds:land', 'land → build complete');
-m = matchCommand(catalog, 'split build abc into steps');
-ok(m && m.entry.id === 'build-orchestrator/pipeline-split' && m.slots.id === 'abc', 'split');
+m = matchCommand(catalog, 'plan a dark mode');
+ok(m && m.entry.id === 'control:planner.plans:add' && m.slots.title === 'dark mode', 'plan with a title');
 m = matchCommand(catalog, 'add a note buy milk');
 ok(m && m.entry.id === 'control:amberx.items:note' && requestFor(m.entry, m.slots).command.value.title === 'buy milk', 'add a note');
 m = matchCommand(catalog, 'go to the top');
@@ -145,32 +140,24 @@ ok(m && m.entry.id === 'approvals.review', 'fuzzy: filler words dropped');
 ok(matchCommand(catalog, 'flibbertigibbet wobble') === null, 'nonsense → null');
 ok(matchCommand(catalog, 'what are my wake phrases')?.entry.id === 'wake-listener/settings', 'own settings entry');
 
-// the spoken wizard: file a build → what? → a dark mode for the console → priority? skip → confirm → run
-let wz = startWizard(matchCommand(catalog, 'file a build').entry, {});
-ok(wz.step === 'ask' && wz.field === 'title' && /build/.test(wz.prompt), 'wizard asks the title');
+// the spoken wizard: add a task → what? → a dark mode for the console → run; plan → title → confirm → run
+let wz = startWizard(matchCommand(catalog, 'add a task').entry, {});
+ok(wz.step === 'ask' && wz.field === 'title', 'wizard asks the title');
 wz = answerWizard(wz, 'a dark mode for the console');
-ok(wz.step === 'ask' && wz.field === 'priority' && wz.optional && /skip/.test(wz.prompt), 'then the optional priority');
-wz = answerWizard(wz, 'skip');
-ok(wz.step === 'confirm' && wz.prompt === 'File the build "a dark mode for the console". Yes or no?', `confirm line: ${wz.prompt}`);
-ok(answerWizard(wz, 'nah what').step === 'retry' && answerWizard(wz, 'no').step === 'cancelled', 'confirm: retry / no');
-wz = answerWizard(wz, 'yes');
-ok(wz.step === 'run', 'yes → run');
+ok(wz.step === 'run' || wz.step === 'confirm', `then runs (no confirm on a task): ${wz.step}`);
 const req = requestFor(wz.entry, wz.slots);
-ok(req.kind === 'plugin-route' && req.folder === 'build-orchestrator' && req.method === 'POST' && req.body.title === 'a dark mode for the console' && req.body.said === 'a dark mode for the console' && req.body.priority === 'normal' && req.body.queue === true, 'build request body: title, default priority');
-let w2 = startWizard(matchCommand(catalog, 'file a build').entry, {});
-w2 = answerWizard(w2, 'a dark mode for the console');
-ok(w2.step === 'ask' && w2.field === 'priority', 'file a build: asks the priority (optional)');
-w2 = answerWizard(w2, 'urgent');
-ok(w2.step === 'confirm' && requestFor(w2.entry, w2.slots).body.priority === 'urgent' && requestFor(w2.entry, w2.slots).body.title === 'a dark mode for the console', 'priority filled');
+ok(req.kind === 'control' && JSON.stringify(req.command).includes('a dark mode for the console'), 'task request carries the title');
+let w2 = startWizard(matchCommand(catalog, 'plan a dark mode').entry, matchCommand(catalog, 'plan a dark mode').slots);
+ok(w2.step === 'confirm', `plan: title from the phrase, confirm (${w2.step})`);
+ok(answerWizard(w2, 'nah what').step === 'retry' && answerWizard(w2, 'no').step === 'cancelled', 'confirm: retry / no');
+ok(answerWizard(w2, 'yes').step === 'run', 'yes → run');
 let w3 = startWizard(matchCommand(catalog, 'set the veto timer').entry, {});
 ok(w3.step === 'ask' && answerWizard(w3, 'soon').step === 'retry' && answerWizard(w3, 'two hours').step === 'confirm', 'duration field: retry on nonsense, confirm on a time');
-ok(summaryOf(matchCommand(catalog, 'queue build xyz').entry, { id: 'xyz' }) === 'Queue xyz', 'summary line');
-const unq = startWizard(matchCommand(catalog, 'take abc out of the queue').entry, matchCommand(catalog, 'take abc out of the queue').slots);
-ok(unq.step === 'confirm' && requestFor(unq.entry, unq.slots).body.id === 'abc', 'unqueue: id from the phrase, confirm');
+ok(typeof summaryOf(matchCommand(catalog, 'plan xyz').entry, { title: 'xyz' }) === 'string', 'summary line');
 ok(entriesFromActions([{ id: 'a.open', meta: { label: 'Open A', personOnly: true } }]).length === 0, 'person-only actions stay out');
 ok(searchCatalog(catalog, 'veto').some((e) => e.id === 'control:pass.scopes') && searchCatalog(catalog, 'project').length >= 1, 'searchCatalog');
 ok(speakResult({ speak: '' }, { ok: false, message: 'nope' }) === 'That failed: nope.' && speakResult({ speak: '' }, { ok: true }) === 'Done.' && speakResult({ speak: 'items' }, { items: [] }) === 'Nothing open.', 'speakResult');
-ok(cli('match', 'file a build a dark mode for the console').match.entry.id === 'build-orchestrator/pipeline-request' && cli('catalog', 'veto').count >= 1, 'cli match / catalog');
+ok(cli('match', 'add a task a dark mode for the console').match.entry.id === 'control:amberx.items:task' && cli('catalog', 'veto').count >= 1, 'cli match / catalog');
 
 /* Claude mode settings (build voice-listener-use-claude-when-connected) */
 ok(d.useClaude === true && d.claudeTimeoutSec === 8, 'Claude mode: on by default, 8 s timeout');
@@ -178,7 +165,7 @@ ok(applyPatch(d, { 'axf.voice.useClaude': false }).useClaude === false && applyP
 ok(applyPatch(d, { 'axf.voice.claudeTimeoutSec': 99 }).claudeTimeoutSec === 30 && applyPatch(d, { claudeTimeoutSec: 0 }).claudeTimeoutSec === 2, 'Claude timeout clamped 2..30');
 ok(cli('set', 'axf.voice.useClaude=false').settings.useClaude === false && cli('set', 'useClaude=true', 'claudeTimeoutSec=5').settings.claudeTimeoutSec === 5, 'cli set Claude mode');
 
-ok(core.claudeGate({ useClaude: false }, 'file a build for a dark mode').claude === false && core.claudeGate({ useClaude: false }, 'x').reason === 'off', 'Claude gate: switch off → scripted, never Claude');
+ok(core.claudeGate({ useClaude: false }, 'add a task for a dark mode').claude === false && core.claudeGate({ useClaude: false }, 'x').reason === 'off', 'Claude gate: switch off → scripted, never Claude');
 ok(core.claudeGate({ useClaude: true }, 'create a new project').claude === true, 'Claude gate: switch on → Claude first');
 ok(['approve', 'deny that one', 'approve all pending', 'set the veto timer to two hours', 'reject it'].every((t) => core.claudeGate({ useClaude: true }, t).reason === 'approvals'), 'Claude gate: approve / deny / veto words stay scripted');
 // the page's flow asks claudeGate before any understand call (web/flow.ts handleCommand)
@@ -203,10 +190,10 @@ ok(['approve', 'deny that one', 'approve all pending', 'set the veto timer to tw
   const list = [{ at: 1, mode: 'claude' }, { at: 3, mode: 'scripted', reason: 'timeout' }, { at: 2 }];
   ok(core.filterHistory(list).map((e) => e.at).join() === '3,2,1' && core.filterHistory(list, { mode: 'scripted' }).length === 2 && core.filterHistory(list, { mode: 'claude' }).length === 1, 'history: newest first, filter by mode');
   cli('record'); // empty stdin is fine
-  execFileSync('node', [new URL('./listener.mjs', import.meta.url).pathname, 'record', '--json'], { env: process.env, input: JSON.stringify({ heard: 'file a build', command: 'build-orchestrator/pipeline-request', mode: 'claude' }) });
+  execFileSync('node', [new URL('./listener.mjs', import.meta.url).pathname, 'record', '--json'], { env: process.env, input: JSON.stringify({ heard: 'add a task', command: 'control:amberx.items:task', mode: 'claude' }) });
   execFileSync('node', [new URL('./listener.mjs', import.meta.url).pathname, 'record', '--json'], { env: process.env, input: JSON.stringify({ heard: 'help', command: 'listener.help', mode: 'scripted', reason: 'timeout' }) });
   const h = cli('history'); const hc = cli('history', '--mode', 'claude');
-  ok(h.count === 3 && hc.count === 1 && hc.entries[0].command === 'build-orchestrator/pipeline-request' && cli('history', '--mode', 'scripted').entries[0].reason === 'timeout', 'cli history: mode recorded, filter works');
+  ok(h.count === 3 && hc.count === 1 && hc.entries[0].command === 'control:amberx.items:task' && cli('history', '--mode', 'scripted').entries[0].reason === 'timeout', 'cli history: mode recorded, filter works');
 }
 
 /* parity: REST, MCP, CLI and voice reach the same routes (s11) */

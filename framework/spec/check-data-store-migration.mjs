@@ -80,7 +80,7 @@ export async function checkMigration({ WRITE = false } = {}) {
   n += 1;
   // the ui-review folder is its own namespace, every other plugin folder goes under plugins/
   assert.equal(D.pluginKey('ui-review', 'items.json'), 'ui-review/items.json');
-  assert.equal(D.pluginKey('shipped-features', 'ledger.sqlite'), 'plugins/shipped-features/ledger.sqlite');
+  assert.equal(D.pluginKey('sample-ledger', 'ledger.sqlite'), 'plugins/sample-ledger/ledger.sqlite');
   assert.ok(fx.sources.some((s) => s.to === 'ui-review/items.json') && !fx.sources.some((s) => s.to.startsWith('plugins/ui-review/')));
   for (const [ext, kind] of Object.entries(fx.fileKinds)) if (ext !== '*') assert.equal(D.kindOfFile(`a${ext}`), kind);
   assert.equal(D.kindOfFile('shot.png'), fx.fileKinds['*']);

@@ -61,12 +61,6 @@
         "kind": "button"
       },
       {
-        "target": "re-capture",
-        "title": "Re-capture",
-        "text": "Takes this screenshot again from the live app and replaces the picture that failed to load.",
-        "kind": "button"
-      },
-      {
         "target": "wait-for-my-look-approval-before-ui-builds-start",
         "title": "Wait for my look approval before UI builds start",
         "text": "On: a build that changes UI waits in UI Review until you approve its predicted look; Reject holds it. Off: it starts straight away.",

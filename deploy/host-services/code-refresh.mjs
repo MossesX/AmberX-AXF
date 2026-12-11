@@ -15,16 +15,15 @@
  *                                                                          minutes, under its lock), then `run`
  *
  * Everything that moves the checkout or puts code on main calls it: the update cron and the installers
- * (deploy/install-console.sh, deploy/install-data.sh) and the builds-live pull (axf-task builds-live-pull / -sync)
- * call `run`; the lander after a merge and the Pipeline Autofixer after its own merge call `pull`; the systems check
- * runner calls `run` on every pass that finds a stale daemon, and from its Auto fix. It never fails its caller: every
+ * (deploy/install-console.sh, deploy/install-data.sh) call `run`; the systems check runner calls `run` on every pass
+ * that finds a stale daemon, and from its Auto fix. It never fails its caller: every
  * problem is a line in the result, exit 0. A checkout the host services do not run from (a build worktree, a test
  * clone) is left alone: `run` and `pull` do nothing there.
  *
  * Rules:
  *   - Only a daemon whose own code changed is restarted. Its code is axf-hostd.mjs, its worker and everything those
- *     import (followed through the files at HEAD), plus its manifest. A commit that touches none of them (a builds
- *     status commit, a web change) leaves the daemon alone, however far HEAD moved.
+ *     import (followed through the files at HEAD), plus its manifest. A commit that touches none of them (a status
+ *     commit, a web change) leaves the daemon alone, however far HEAD moved.
  *   - One at a time: the next restart starts only after the last daemon is active again and reports its new commit.
  *     A daemon that does not come back ends the pass; nothing else is taken down while one is not answering.
  *   - Never two refreshes at once (a lock file); a second caller leaves a mark and the running one does one more pass.
@@ -34,7 +33,7 @@
  *
  * Writes <data>/host-services/code.json (host-code@1: what the host API and the systems check show per service) and
  * one line per restart in <data>/host-services/history.jsonl. --detach hands the run to a transient systemd unit
- * (systemd-run), so a caller that lives inside a service being restarted (the builds-live pull) is not cut off.
+ * (systemd-run), so a caller that lives inside a service being restarted is not cut off.
  *
  * Env: AXF_HOST_ROOT (checkout), AXF_HOST_DATA (data folder; default: the shared one named in /etc/axf-host/env, else
  * <root>/_data), AXF_HOST_SOCKET_DIR, AXF_HOST_SYSTEMCTL (tests), AXF_CODE_REFRESH=off (skip everything),

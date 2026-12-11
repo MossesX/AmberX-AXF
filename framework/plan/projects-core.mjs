@@ -3,16 +3,15 @@
  * framework/cli/projects.mjs does the IO; the console server mirrors the read side (server/projects.py).
  *
  * A project is one workspace with its own builds, notes, to-dos, tasks, lists and plans (Brett, Nov 2026: "New
- * project: start fresh with its own builds, notes, to-dos and plans"). Each project owns one build profile
- * (build-profiles@1): the builds store, the orchestrator, the build queue, pending and the plan already follow the
- * active profile, so the active project IS the active profile's project. The base project, AmberX AXF, owns the base
- * profile (`all`) and keeps every original path: the work that was there before projects is that project's, in place.
+ * project: start fresh with its own builds, notes, to-dos and plans"). Each project carries a `profile` id (its own
+ * name; kept for older registries). The base project, AmberX AXF, keeps every original path: the work that was there
+ * before projects is that project's, in place.
  * Plugins keep a project's own data in `<their data folder>/projects/<id>/` (the base project: the folder itself).
  *
  *   { $axf: 'projects@1', updatedAt, projects: [
  *       { id, name, description, profile, status: 'active'|'archived', createdAt, updatedAt, archivedAt?, createdBy? } ] }
  *
- * The active pick is not stored here: it is the build profile registry's `active` (one switch, nothing to drift).
+ * The active pick is the registry's top-level `active` (framework/cli/projects.mjs reads and writes it).
  */
 export const SCHEMA = 'projects@1';
 export const PROJECTS_REL = 'framework/plan/projects.json';

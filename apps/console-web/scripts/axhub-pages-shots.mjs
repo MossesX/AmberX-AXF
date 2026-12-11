@@ -38,7 +38,7 @@ const GRID = {
   filters: [{ id: 'all', label: 'All' }, { id: 'pending', label: 'Waiting' }, { id: 'approved', label: 'Approved' }, { id: 'declined', label: 'Declined' }],
   filter: 'all', page: 1, pages: 1, total: 4, waiting: 1, heldCount: 1, postponed: 0, log: true, auto: { available: true, minutes: [5, 10, 30] },
   items: [
-    item('11111111-1111-4111-8111-111111111111', { tool: 'github.pulls/merge', title: 'Merge PR #912 into main', summary: 'merge #912', status: 'held', statusLabel: 'Held', actions: [], source: { kind: 'claude_code', label: 'Claude Code', who: 'merge-queue' }, veto: { runsAt: later(1), secondsLeft: 64, countdownSeconds: 90, actions: ['deny', 'approve-now', 'shelve'] } }),
+    item('11111111-1111-4111-8111-111111111111', { tool: 'github.pulls/merge', title: 'Merge PR #912 into main', summary: 'merge #912', status: 'held', statusLabel: 'Held', actions: [], source: { kind: 'claude_code', label: 'Claude Code', who: 'sample-session' }, veto: { runsAt: later(1), secondsLeft: 64, countdownSeconds: 90, actions: ['deny', 'approve-now', 'shelve'] } }),
     item('22222222-2222-4222-8222-222222222222', {}),
     item('33333333-3333-4333-8333-333333333333', { tool: 'axhub.memory_write', title: 'Save the plan tree', status: 'approved', statusLabel: 'Approved', actions: ['revoke'], showExpires: false, createdAt: ago(42), source: { kind: 'console', label: 'Console', who: '' } }),
     item('44444444-4444-4444-8444-444444444444', { tool: 'coolify.deploy', title: 'Redeploy axHub', status: 'declined', statusLabel: 'Declined', actions: ['reopen'], showExpires: false, createdAt: ago(130), source: { kind: 'claude_ai', label: 'Claude.ai', who: 'chat' } }),

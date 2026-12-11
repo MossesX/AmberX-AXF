@@ -2,13 +2,11 @@
  * Console application menu (library `ai.amberx.axf.console.menu`, installed with the console's built-ins).
  *
  * The static menus are the app-menu asset `default-console-web-appmenu` (src/assets/app-menu/default-console-web-appmenu.json, app-menus@1); this library adds what needs
- * code: the View menu's chrome toggles (src/menu.ts), the live lists (pending builds, queue steps left, unbuilt
- * features, libraries, modules, boilerplates, plugins), the "Pending builds" badge, and the actions the asset names:
+ * code: the View menu's chrome toggles (src/menu.ts), the live lists (unbuilt features, libraries, modules,
+ * boilerplates, plugins), and the actions the asset names:
  *   console.search                  focus the search bar, or open the search dialog when no search bar is shown
  *   console.open:<app or page>      open axHub pages, the demo or a guide in a new browser tab (fixed list)
  *   console.reveal:<view>:<text>    go to a view and flash the row showing that text
- *   console.pending.open:<id>       Pending builds with that item flashed
- *   console.queue.open:<id>         Build queue with that step flashed
  *   help.docs                       the framework's specs on GitHub
  *
  * Safety nets so hiding chrome can't lock anyone out: Ctrl/Cmd+K always searches (the search dialog stands in when
@@ -24,10 +22,9 @@ import { Button, LiveSearch, Note, flashWhenReady, useAxfState, useRuntime } fro
 import type { AxfWebLibrary } from './axf/react/library';
 import { HUB_DEFAULT, accountUrl, approvalsUrl, appsUrl, normalizeHub } from './axf/libs/hub/hub';
 import * as api from './api';
-import { computeQueue } from './axf/plan/build-queue-core.mjs';
 import type { ConsoleStore } from './store';
 import { bundledPlugins, fetchPluginStatus } from './plugins';
-import { CONSOLE_MENU_ID, CONSOLE_PROVIDERS as P, PENDING_BADGE, consoleMenuContributions } from './menu';
+import { CONSOLE_MENU_ID, CONSOLE_PROVIDERS as P, consoleMenuContributions } from './menu';
 
 const SEARCH_DIALOG = 'console-search';
 // app-menus@1: the app menu needs no move any more; the runtime refuses any app menu not built for the console and
@@ -134,35 +131,11 @@ function ChromeRescue() {
 
 /* ---------------- live lists ---------------- */
 
-const PENDING_ICON: Record<string, string> = { pending: 'clock', unsafe: 'alert', broken: 'x-circle', failed: 'x-circle' };
-
-async function pendingOpen() {
-  const s = await api.loadPending();
-  return (s?.items ?? []).filter((i) => i.status !== 'complete');
-}
-
 /** Live lists; `rt` is the runtime the library was registered with (register runs before providers are added). */
 let runtime: AxfRuntime | null = null;
 const providers: AxfWebLibrary['appMenuProviders'] = (() => {
   const rt = { setBadge: (n: string, c: number) => runtime?.setBadge(n, c), actions: { get: (id: string) => runtime?.actions.get(id) } };
   return {
-    [P.pending.id]: {
-      ...P.pending,
-      items: async (): Promise<MenuItem[]> => {
-        const open = await pendingOpen();
-        rt.setBadge(PENDING_BADGE, open.length);
-        return open.map((i) => ({ id: `pending:${i.id}`, label: `${i.title} · ${i.model}${i.status !== 'pending' ? ` · ${i.status}` : ''}`, icon: PENDING_ICON[i.status] ?? 'clock', action: `console.pending.open:${encodeURIComponent(i.id)}` }));
-      },
-    },
-    [P.queue.id]: {
-      ...P.queue,
-      items: async (): Promise<MenuItem[]> => {
-        const [state, plan] = await Promise.all([api.loadBuildQueueState(), api.loadPlan()]);
-        const view = computeQueue(plan?.features ?? [], state);
-        return view.steps.filter((s) => s.state !== 'done' && s.state !== 'dropped')
-          .map((s) => ({ id: `step:${s.id}`, label: `${s.position}. ${s.title}${s.minutesLeft ? ` · ${api.modelLabel(s.model).split(' ')[0]}` : ''}`, icon: s.state === 'rework' ? 'refresh' : s.ready ? 'play' : 'clock', action: `console.queue.open:${encodeURIComponent(s.id)}` }));
-      },
-    },
     [P.features.id]: {
       ...P.features,
       items: async (): Promise<MenuItem[]> => {
@@ -252,10 +225,6 @@ function start(rt: AxfRuntime) {
   if (started) return;
   started = true;
   void loadHub();
-  // The pending count is a badge inside the Builds menu: it is read when that list is drawn (the provider above) and
-  // when a pending build changes here, not at start or on a timer.
-  const badge = () => void pendingOpen().then((l) => rt.setBadge(PENDING_BADGE, l.length), () => { /* offline: keep */ });
-  globalThis.addEventListener('axf:pending-changed', badge);
   // Ctrl/Cmd+K must always search, even with every search bar hidden.
   globalThis.addEventListener('keydown', (e: KeyboardEvent) => {
     if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'k' || e.altKey || e.shiftKey) return;
@@ -294,18 +263,6 @@ export const menuLibrary: AxfWebLibrary = {
       const to = key ? OPEN[key] : undefined; if (to) openTab(to()); else rt.toast(`Nothing to open for "${key ?? ''}".`, 'warning');
     }, { label: 'Open an app or page (the hub\'s pages in the console when their plugin is installed, else a new tab)', params: true, searchable: false });
     rt.actions.register('console.reveal', ([view, text, how]) => { if (view) reveal(rt, view, decodeURIComponent(text ?? ''), how === 'pick'); }, { label: 'Show a row in a view', params: true, searchable: false });
-    rt.actions.register('console.pending.open', ([id]) => {
-      rt.navigate('pending');
-      const want = decodeURIComponent(id ?? '');
-      if (want) flashWhenReady(() => [...document.querySelectorAll('[data-fx-ctx-target="axf-pending-item"]')].find((el) => el.getAttribute('data-fx-ctx-payload') === want) ?? null, 4000);
-    }, { label: 'Open a pending build', params: true, searchable: false });
-    rt.actions.register('console.queue.open', ([id]) => {
-      const want = decodeURIComponent(id ?? '');
-      void Promise.all([api.loadBuildQueueState(), api.loadPlan()]).then(([state, plan]) => {
-        const step = computeQueue(plan?.features ?? [], state).steps.find((s) => s.id === want);
-        if (step) reveal(rt, 'build', step.title); else rt.navigate('build');
-      }, () => rt.navigate('build'));
-    }, { label: 'Open a build-queue step', params: true, searchable: false });
     rt.actions.register('help.docs', () => openTab(OPEN.docs!()), { label: 'Documentation' });
   },
   appMenu: consoleMenuContributions,

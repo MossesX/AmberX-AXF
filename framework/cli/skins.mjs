@@ -476,7 +476,7 @@ function makerCommand() {
   if (env) return ['sh', ['-c', env]];
   const has = spawnSync('sh', ['-c', 'command -v claude'], { encoding: 'utf8' });
   if (has.status !== 0) return null;
-  return [process.execPath, [join(ROOT, 'framework/cli/agent-slots.mjs'), 'heavy', '--label', 'skin-maker', '--', 'claude', '-p', '--model', 'opus', '--output-format', 'text']];
+  return ['claude', ['-p', '--model', 'opus', '--output-format', 'text']];
 }
 const firstJson = (text) => { const s = String(text ?? ''); const i = s.indexOf('{'); const j = s.lastIndexOf('}'); if (i < 0 || j <= i) return null; try { return JSON.parse(s.slice(i, j + 1)); } catch { return null; } };
 

@@ -31,99 +31,8 @@
     "plugins",
     "builds"
   ],
-  "orderWhy": "small and rarely written first; builds last because the orchestrator writes it every minute and the journal is the biggest source (654 MB today)",
+  "orderWhy": "small and rarely written first; builds (the build reports) last",
   "sources": [
-    {
-      "id": "builds-store",
-      "ns": "builds",
-      "from": "<repo>/_claude/builds/store.json",
-      "to": "builds/store.json",
-      "kind": "record",
-      "policy": "copy",
-      "writers": [
-        "framework/cli/builds-store.mjs",
-        "build-orchestrator/orchestrator.mjs",
-        "builds-live",
-        "builds-page server (via CLI)"
-      ],
-      "count": "files",
-      "size": "9 MB (large)"
-    },
-    {
-      "id": "builds-journal",
-      "ns": "builds",
-      "from": "<repo>/_claude/builds/journal/<month>.jsonl",
-      "to": "builds/journal/<month>",
-      "kind": "journal",
-      "policy": "journal",
-      "writers": [
-        "framework/cli/builds-store.mjs"
-      ],
-      "count": "lines",
-      "size": "654 MB in 9 files"
-    },
-    {
-      "id": "builds-exports",
-      "ns": "builds",
-      "from": "<repo>/_claude/builds/store.json.exports.json",
-      "to": "builds/store.exports.json",
-      "kind": "record",
-      "policy": "copy",
-      "writers": [
-        "framework/cli/builds-store.mjs"
-      ],
-      "count": "files"
-    },
-    {
-      "id": "builds-orchestrator-projection",
-      "ns": "builds",
-      "from": "<repo>/_claude/builds/orchestrator.json",
-      "to": "builds/orchestrator.json",
-      "kind": "record",
-      "policy": "copy",
-      "writers": [
-        "build-orchestrator/orchestrator.mjs"
-      ],
-      "count": "files",
-      "size": "6.6 MB (large)"
-    },
-    {
-      "id": "builds-origins",
-      "ns": "builds",
-      "from": "<repo>/_claude/builds/origins.json",
-      "to": "builds/origins.json",
-      "kind": "record",
-      "policy": "copy",
-      "writers": [
-        "framework/core/build-origin.mjs callers"
-      ],
-      "count": "files"
-    },
-    {
-      "id": "builds-side-records",
-      "ns": "builds",
-      "from": "<repo>/_claude/builds/{advice,bugs,matrices}.json",
-      "to": "builds/<name>.json",
-      "kind": "record",
-      "policy": "copy",
-      "writers": [
-        "build-orchestrator",
-        "builds-page"
-      ],
-      "count": "files"
-    },
-    {
-      "id": "builds-shipped",
-      "ns": "builds",
-      "from": "<repo>/_claude/builds/shipped/<build>.json",
-      "to": "builds/shipped/<build>.json",
-      "kind": "record",
-      "policy": "copy",
-      "writers": [
-        "framework/core/shipped-manifest.mjs callers"
-      ],
-      "count": "files"
-    },
     {
       "id": "builds-reports",
       "ns": "builds",
@@ -133,61 +42,10 @@
       "policy": "copy",
       "writers": [
         "headless sessions",
-        "build-orchestrator"
+        "hand builds"
       ],
       "count": "files",
       "size": "66 MB"
-    },
-    {
-      "id": "builds-progress-profiles-help",
-      "ns": "builds",
-      "from": "<repo>/_claude/builds/{progress,profiles,help-src}/**",
-      "to": "builds/<folder>/<path>",
-      "kind": "by-file",
-      "policy": "copy",
-      "writers": [
-        "build-profiles",
-        "build-orchestrator"
-      ],
-      "count": "files"
-    },
-    {
-      "id": "builds-pipeline",
-      "ns": "builds",
-      "from": "<projects>/amberx-axf/_data/pipeline/**",
-      "to": "builds/pipeline/<path>",
-      "kind": "by-file",
-      "policy": "copy",
-      "writers": [
-        "build-orchestrator/pipeline.mjs",
-        "deploy/claude-headless.sh"
-      ],
-      "count": "files",
-      "size": "4.9 MB"
-    },
-    {
-      "id": "builds-reconcile",
-      "ns": "builds",
-      "from": "<projects>/amberx-axf/_data/builds/reconcile.json",
-      "to": "builds/reconcile/reconcile.json",
-      "kind": "record",
-      "policy": "copy",
-      "writers": [
-        "build-orchestrator reconciler"
-      ],
-      "count": "files"
-    },
-    {
-      "id": "builds-dup-check",
-      "ns": "builds",
-      "from": "<projects>/amberx-axf/_data/build-orchestrator/**",
-      "to": "builds/dup-check/<path>",
-      "kind": "by-file",
-      "policy": "copy",
-      "writers": [
-        "build-orchestrator"
-      ],
-      "count": "files"
     },
     {
       "id": "notes",
@@ -393,9 +251,7 @@
       "kind": "record",
       "policy": "copy",
       "writers": [
-        "codebase-changes server",
-        "changes-grid",
-        "build-orchestrator (shipped)"
+        "none: history only since Dec 11 2026"
       ],
       "count": "files",
       "size": "20 MB"
@@ -415,14 +271,12 @@
     {
       "id": "console-agents",
       "ns": "console",
-      "from": "<projects>/amberx-axf/_data/{agents,agent-slots,agent-swarm}/**",
+      "from": "<projects>/amberx-axf/_data/agents/**",
       "to": "console/<folder>/<path>",
       "kind": "by-file",
       "policy": "copy",
       "writers": [
-        "agent-manager",
-        "agent-slots",
-        "agent-swarm"
+        "agent-manager"
       ],
       "count": "files",
       "size": "~1 MB"
@@ -559,24 +413,6 @@
       "size": "2.1 MB here (glossary-index); more on the VPS"
     },
     {
-      "id": "plugin-ledger-sqlite",
-      "ns": "plugins",
-      "from": "<plugins>/shipped-features/ledger.sqlite",
-      "to": "plugins/shipped-features/ledger.sqlite",
-      "kind": "blob",
-      "policy": "blob-sqlite",
-      "writers": [
-        "shipped-features/ledger/db.mjs"
-      ],
-      "count": "rows",
-      "tables": [
-        "features",
-        "edits",
-        "events",
-        "manifests"
-      ]
-    },
-    {
       "id": "plugin-chats-sqlite",
       "ns": "plugins",
       "from": "<plugins>/chat-viewer/chats.db",
@@ -630,10 +466,10 @@
     {
       "from": "<repo>/changes/**, <repo>/tracker.json, <repo>/framework/catalog/status.json, <repo>/_claude/handoff/**, <repo>/sessions/**",
       "policy": "skip",
-      "why": "git-tracked projections; git is their store, builds-live commits them"
+      "why": "git-tracked projections; git is their store"
     },
     {
-      "from": "**/*.lock, **/*.running, **/*.pid, <projects>/amberx-axf/_data/agent-slots/leases/**",
+      "from": "**/*.lock, **/*.running, **/*.pid",
       "policy": "skip",
       "why": "process-local locks and leases; a new process makes its own"
     },
@@ -653,7 +489,7 @@
     "rev": "a fresh target has rev 1 on every key, so M0 is computed with rev 1: a record's etag is etagOf(1, canonical JSON of the parsed file), a blob's etagOf(1, bytes), a journal's journalEtag(parsed lines)",
     "equal": "count, bytes and hash equal (sameManifest); blob-sqlite sources also need every listed table's row count equal",
     "unparseable": "a .json file that does not parse is listed in the report and stops the namespace unless the namespace allows blobs, in which case it moves as a blob and is listed as `asBlob`",
-    "large": "a record over 1 MiB is listed as `large` (store.json, orchestrator.json); it moves as one record, under the 32 MiB limit"
+    "large": "a record over 1 MiB is listed as `large` (a big settings or report file); it moves as one record, under the 32 MiB limit"
   },
   "rollback": {
     "duringCopy": "the namespace is still in `local` mode and nothing reads the target: a mismatch purges the target prefix, keeps the report, leaves the mode at `local`",

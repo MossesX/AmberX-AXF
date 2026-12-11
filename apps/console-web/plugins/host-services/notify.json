@@ -17,7 +17,7 @@
       "group": "health",
       "app": "console",
       "source": "Host services",
-      "description": "A console part that runs on the VPS host (builds-live, shipped-features, hub sync, agent jobs, host checks, maintenance, the lander or a watchdog) stopped; its Auto fix restarts the unit.",
+      "description": "A console part that runs on the VPS host (hub sync, host checks, maintenance, the token save, the nightly deploy or the console update) stopped; its Auto fix restarts the unit.",
       "match": { "source": "system", "keyPrefix": "system:host-service:" },
       "priority": "high"
     }

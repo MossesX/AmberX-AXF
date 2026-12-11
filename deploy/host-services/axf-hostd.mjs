@@ -437,7 +437,7 @@ export async function unitFacts(unit) {
     unitState: H.UNIT_STATES.includes(kv.ActiveState) ? kv.ActiveState : 'unknown', loaded: kv.LoadState === 'loaded',
     enabled: kv.UnitFileState === 'enabled', pid: Number(kv.MainPID) || 0, restarts: Number(kv.NRestarts) || 0,
     activeSince: Number.isFinite(t) ? new Date(t).toISOString() : null,
-    // A oneshot's last run, for adopted ticks that write no state.json (the lander, watchdog layer 3, the build limit).
+    // A oneshot's last run, for adopted ticks that write no state.json (an adopted timer or cron job).
     lastRun: Number.isFinite(Date.parse(kv.ExecMainExitTimestamp || '')) ? { at: new Date(Date.parse(kv.ExecMainExitTimestamp)).toISOString(), result: kv.Result === 'success' && (kv.ExecMainStatus || '0') === '0' ? 'ok' : kv.Result === 'timeout' ? 'timeout' : 'error', durationMs: 0, message: kv.Result && kv.Result !== 'success' ? `systemd: ${kv.Result}, exit ${kv.ExecMainStatus}` : '' } : null,
   };
 }
