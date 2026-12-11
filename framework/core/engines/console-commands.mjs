@@ -226,8 +226,8 @@ const LEADING = /^((open|show|go|to|the|my)\s+)+/i;
 const screenAliases = (i) => (Array.isArray(i?.keywords) ? i.keywords : []).filter((k) => foldWords(k).includes(' '));
 
 /**
- * A screen named by its exact id, title or alias followed by what to focus on it: "build-orchestrator pending",
- * "Build orchestrator / pending", "build-orchestrator:my-build" → { item, focus }. The longest screen name wins; null
+ * A screen named by its exact id, title or alias followed by what to focus on it: "plan-studio-2 trash",
+ * "Plan Studio 2.0 / trash", "plan-studio-2:my-plan" → { item, focus }. The longest screen name wins; null
  * when the path doesn't start with one (or nothing follows it).
  */
 export function consoleSplitFocus(screens, path) {

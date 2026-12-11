@@ -1,7 +1,7 @@
 {
   "$axf": "tracker@1",
   "frameworkVersion": "0.2.0",
-  "generatedAt": "2026-12-06T12:54:01.722Z",
+  "generatedAt": "2026-12-11T15:33:41.803Z",
   "summary": {
     "foundations": {
       "built": 71,
@@ -20,12 +20,12 @@
       "coverage": 45
     },
     "console": {
-      "built": 20,
+      "built": 17,
       "partial": 1,
       "placeholder": 3,
       "planned": 0,
-      "total": 24,
-      "coverage": 83
+      "total": 21,
+      "coverage": 81
     },
     "modules": {
       "built": 15,
@@ -3673,42 +3673,6 @@
       "notes": "UI + build-engine client done; runs when the HTTP driver (framework/cli serve) is deployed on the VPS."
     },
     {
-      "id": "cx.buildengine.queue",
-      "tab": "console",
-      "group": "console-plumbing",
-      "parent": "cx.buildengine",
-      "title": "Build queue + history",
-      "tag": "suggested",
-      "status": "placeholder",
-      "wave": 2,
-      "module": "app-console",
-      "notes": ""
-    },
-    {
-      "id": "cx.buildengine.shipped",
-      "tab": "console",
-      "group": "console-plumbing",
-      "parent": "cx.buildengine",
-      "title": "Shipped manifests: every landed build's prompt, brief, models, steps, commit, files, tests and cost in Shipped features (shipped-manifest@1)",
-      "tag": "suggested",
-      "status": "built",
-      "wave": 1,
-      "module": "app-console",
-      "notes": "Orchestrator tick ships each landed build's manifest; ledger shows it per entry; API/MCP/CLI/voice/deep link; backfill --since. Kotlin twin deferred."
-    },
-    {
-      "id": "cx.buildengine.hardlimit",
-      "tab": "console",
-      "group": "console-plumbing",
-      "parent": "cx.buildengine",
-      "title": "VPS hard build limit: the host refuses the N+1st headless build, every build in a CPU/memory-capped systemd slice, docker test runs capped (build-limit@1)",
-      "tag": "suggested",
-      "status": "built",
-      "wave": 1,
-      "module": "app-console",
-      "notes": "framework/cli/build-limit.mjs: launch gate (exit 3 at the limit, default 8, one config file) in claude-headless.sh, inner run gate before claude -p, swarm runner; axf-builds.slice + 30 s enforcer timer (adopt strays, docker test-run limits); only Queued builds take slots; console/REST/MCP/CLI/voice read, Brett-only set. Host-only: no Kotlin twin."
-    },
-    {
       "id": "cx.settings.onesource",
       "tab": "console",
       "group": "console-plumbing",
@@ -3718,79 +3682,7 @@
       "status": "built",
       "wave": 1,
       "module": "app-console",
-      "notes": "settings-sources@1 (Brett, Nov 21 2026): one stored key and one wording per console setting. framework/schemas/settings-sources.json plus each plugin's own part; framework/cli/settings-audit.mjs (inventory), framework/cli/check-settings-sources.mjs (CI). Merged: Builds at once (build-limit maxBuilds; agent-slots maxAgents is a read alias), Sessions per account (claude-workers limits.building; the pipeline's parallelPerAccount, an account's parallel and the Claude setting builds.maxParallel are read aliases), Launch builds without asking and the brief size (the Claude settings; the pipeline file's copies are read aliases). Migrations keep the value saved last and log a settings-migrated line in the owning journal. build-limit: only the build host counts its own processes. Console/VPS only: no Kotlin twin."
-    },
-    {
-      "id": "cx.buildengine.emergency",
-      "tab": "console",
-      "group": "console-plumbing",
-      "parent": "cx.buildengine",
-      "title": "Emergency builds: two emergency slots counted apart from the hard limit, started from Brett's signed-in console only, past the one-active-build line, first in the merge line; every merge on main's newest code",
-      "tag": "suggested",
-      "status": "built",
-      "wave": 1,
-      "module": "app-console",
-      "notes": "Build emergency-slots (Nov 20 2026, Brett). build-limit.mjs + agent-slots.mjs: a second pool (emergencySlots, default 2) counted apart from maxBuilds; a session is in it when its build holds an emergency grant (owner only). framework/cli/emergency-builds.mjs: send only with Brett's signed-in console click (AXF_APPROVER via console); sessions, agents, the console token, MCP and voice refused. pipeline-status.mjs: emergency tag, activeBuild leaves it out, emergencyBuilds; pipeline2.mjs emergency lane. Lander: emergency builds first; before any merge a head without main's newest code pulls main, conflicts go to Fable, CI runs again. Console: Send to emergency in Plan Studio 2.0 and the builds table, Emergency badge, Agent cap shows and sizes the pool. Tests: check-build-limit, check-agent-slots, check-pipeline-2, test/emergency.test.mjs, server/test_emergency.py, deploy/lander/test. Kotlin twin deferred (PORTING.md)."
-    },
-    {
-      "id": "cx.buildengine.statuscontract",
-      "tab": "console",
-      "group": "console-plumbing",
-      "parent": "cx.buildengine",
-      "title": "Pipeline 2.0 status contract owns every limit: the attempt ceiling, the 15 minute step cap, the archive rule, fixed steps and whole refusals; one watchdog and one dispatcher read it",
-      "tag": "suggested",
-      "status": "built",
-      "wave": 1,
-      "module": "app-console",
-      "notes": "Hand build pipe-a-status-watchdog (Nov 21 2026, Brett; the Fable deep audit part A: P1-01, P1-02, P1-05, P1-09, P1-14, B4-02..05, S5-05). framework/core/pipeline-status.mjs: MAX_ATTEMPTS is a ceiling for every writer (out of failed past it only as a reset with a reason, attempt 1 again), STEP_MAX_MINUTES 15 is the one step cap (split prompt, normDesign, splitParts, the watchdog's 2 x estimate, the builds@1 rules default), archive keeps archivedFrom and returns only there, enforceFlow is strict (one refusal drops the whole write for that build, with a note) and keeps a split build's steps and every step's status. framework/plan/builds-store-core.mjs ownsStatus: no builds@1 status derived on a Pipeline 2.0 build. deploy/watchdog/core.mjs imports the contract (holdsActive: a build waiting at split is never stuck while a failed build holds the place). pipeline2.mjs: a build that failed while waiting is activated again, retryBuild (orchestrator.mjs retry, REST retry) resets a given-up build, steps with no status get main and a slot. Tests: framework/spec/check-pipeline-2.mjs (now in CI), deploy/watchdog/core.test.mjs, build-orchestrator test/p2-status-contract.test.mjs."
-    },
-    {
-      "id": "cx.buildengine.buildids",
-      "tab": "console",
-      "group": "console-plumbing",
-      "parent": "cx.buildengine",
-      "title": "Build names fit the VPS tools: every new build id is at most 40 characters (build-id@1), the full title stays the display name, older long ids get a short alias that every command and build_land accept",
-      "tag": "suggested",
-      "status": "built",
-      "wave": 1,
-      "module": "app-console",
-      "notes": "framework/core/build-id.mjs: ids ≤ 40 chars (^[a-z0-9][a-z0-9-]{0,39}$), filler words dropped, cut at a dash, -2/-3 on a collision; used by request, orchestrator add/import/harvest, Pending and Plan Studio. Legacy long ids get an alias (pipeline.mjs aliases, the tick for live builds); land-alias links <worktrees>/<alias> and claude/<alias> for build_land. Kotlin twin deferred."
-    },
-    {
-      "id": "cx.buildengine.groups",
-      "tab": "console",
-      "group": "console-plumbing",
-      "parent": "cx.buildengine",
-      "title": "Custom groups and custom tabs on the builds board: user-made and smart groups sorted by state (partial to landed) with counts, pinned as tabs next to Pending and the other stages, group actions, saved per project",
-      "tag": "suggested",
-      "status": "built",
-      "wave": 1,
-      "module": "app-console",
-      "notes": "build-groups@1 (the build orchestrator plugin: groups-core.mjs rules, groups.mjs CLI): groups per project in <pipeline dir>/groups.json; hand-picked members (drag, select, voice, API) plus smart rules (title contains, more than N behind main, filed in the last N days, states, priorities); state order partial, pending, queued, running, failed, done, landed with counts, sort and filter; a group pinned as a tab sits next to its stage tab (group:<id>); group actions queue, land (Urgent in the merge queue), archive, priority. REST /groups, plugin commands groups-* (MCP, CLI axf build-orchestrator, control@1 plugins.commands), console actions build-orchestrator.groups / group-add / group-remove / group-action. Kotlin twin deferred."
-    },
-    {
-      "id": "cx.buildengine.statustable",
-      "tab": "console",
-      "group": "console-plumbing",
-      "parent": "cx.buildengine",
-      "title": "One status-driven builds table (Pipeline 2.0): no tabs, builds as rows expandable to their steps, filters on the toolbar, one colour per status, live timers, a read-only merge queue view of the same rows",
-      "tag": "suggested",
-      "status": "built",
-      "wave": 1,
-      "module": "app-console",
-      "notes": "status-table@1 (Pipeline 2.0, Nov 19 2026; build orchestrator plugin: web/status-table-core.mjs rules, status-table.mjs CLI, web/StatusTable.tsx): the orchestrator page is one table driven only by the contract statuses (pending, splitting, split shown Pending, pulling-main, assigning-models, ready, sending, building, build-complete, merging-pr, pr-pulling-main, running-ci, merging-main, landed; failed shows its attempt), no tabs; columns Build, Status, Steps, Model, Account, Slot, Timer, PR; filters status, account, model, date, words, show landed; timers tick client-side from the status at; rows poll GET /table (since=<rev> answers unchanged). Merge queue = the same table filtered to merging-pr..merging-main (view merge-queue, slot builds.merge-queue in the push banner). Readers ask the builds store (Postgres), never a store.json projection. REST /table, plugin command status-table (MCP, CLI), console actions build-orchestrator.open:<status|build>, build-orchestrator.merge-queue. Kotlin twin deferred."
-    },
-    {
-      "id": "cx.buildengine.sectionowners",
-      "tab": "console",
-      "group": "console-plumbing",
-      "parent": "cx.buildengine",
-      "title": "Section owners: every section that acts on its own has one employee who posts its key events in the group chat (crew-sections@1, framework/cli/crew-say.mjs, CI owner check)",
-      "tag": "suggested",
-      "status": "built",
-      "wave": 1,
-      "module": "app-console",
-      "notes": "11 sections (orchestrator, dispatcher, watchdog, shipped, account failover, landing, merge queue, nightly deploy, backups, health monitor, notification rules), one owner each from the crew; registry agents/sections.json, reassign in Settings → Agent swarm → Section owners; posts start/done/failed/blocked/waiting as the owner, respects the chat switch, deduped; crew-say.mjs check in CI. Kotlin twin deferred."
+      "notes": "settings-sources@1 (Brett, Nov 21 2026): one stored key and one wording per console setting. framework/schemas/settings-sources.json plus each plugin's own part; framework/cli/settings-audit.mjs (inventory), framework/cli/check-settings-sources.mjs (CI). Migrations keep the value saved last and log a settings-migrated line in the owning journal. The build pipeline's merged settings went with it (Dec 11 2026). Console/VPS only: no Kotlin twin."
     },
     {
       "id": "cx.ai",
@@ -3907,28 +3799,6 @@
       "notes": ""
     },
     {
-      "id": "cx.gate",
-      "tab": "console",
-      "group": "console-plumbing",
-      "title": "Gate & rules plugin: the rules a PR must pass, the auto-lander with one Merge queue on/off switch (off = one at a time), and the history of both; REST, MCP, CLI and voice",
-      "tag": "",
-      "status": "built",
-      "wave": 1,
-      "module": "app-console",
-      "notes": "Build gate-rules-plugin-in-the-console (Nov 15 2026; Brett: \"Where is the gate and rules plugin, open it on my screen.\"): Builds → Gate & rules (view:gate, tabs gate.tabs=rules|auto-lander|history), Settings → Plugins → Gate. REST /api/plugins/gate, MCP gate_* / lander_*, CLI axf gate …, voice gate.open, gate.rule, lander.land-now, lander.pause, lander.resume, gate.setting. Merge queue switch off by default (one at a time). Self-tests: the plugin's test.mjs and server/test_routes.py. Kotlin twin deferred (PORTING.md). Pipeline 2.0 lander (build p2-lander, Nov 19 2026; Brett: \"absolutely no human intervention, ever\"): deploy/lander/run.mjs (systemd axf-lander.timer, every minute) replaces the push banner's auto-land and the auto-lander@1 runner: the one build at build-complete lands as one PR (merging-pr, pr-pulling-main, running-ci, merging-main, landed; 2, 3+ PRs over the sizeCapLines cap, one at a time), every status written to the builds store; failures go failed with attempt N and retry forward (flaky re-run, split, fix session, pull main). Build rules' command checks run in the lander's CI step, never at launch. Merge queue 2.0 = plugin merge-queue-view, read-only view of the builds store."
-    },
-    {
-      "id": "cx.modeltriage",
-      "tab": "console",
-      "group": "console-plumbing",
-      "title": "Model triage gate: the VPS decides which model every build step, emergency build, hand build and lander fix session runs on, from measurable, editable rules; every decision logged with the rule that fired; REST, MCP, CLI and voice",
-      "tag": "",
-      "status": "built",
-      "wave": 1,
-      "module": "app-console",
-      "notes": "Build vps-model-triage-gate (Nov 23 2026; Brett, Nov 21: \"the orchestrator stops choosing models\"): model-triage@1, framework/core/model-triage.mjs (rules, decide) + framework/cli/model-triage.mjs (store, measured facts, decision log, CLI). Every lane asks it: orchestrator steps (split, assigning-models, retries), emergency builds, hand builds (deploy/claude-headless.sh) and lander fix sessions. Decisions on the step (triage) and in the log. Builds → VPS Configuration → Model triage (tab:gate.tabs=model-triage); REST model-triage routes of the VPS Configuration plugin, MCP vps_model_triage*, CLI axf gate model-triage, voice vps.model-triage.*. Tests: framework/spec/check-model-triage.mjs, build-orchestrator test/p2-triage.test.mjs. Kotlin twin deferred (PORTING.md)."
-    },
-    {
       "id": "cx.phone",
       "tab": "console",
       "group": "console-plumbing",
@@ -3949,17 +3819,6 @@
       "wave": 1,
       "module": "app-console",
       "notes": "Build fable-full-audit-ui-overhaul-conso s16 (Nov 20 2026; Brett Nov 19: fold the axHub web UI into the console). Six console plugins in module axHub (nav section axHub + app menu Apps → axHub): axhub-approvals (Approvals grid with held calls, Request page, Approvals log, hub.review:<id>), axhub-passes (Go pass, Passes), axhub-apps (catalog), axhub-users, axhub-handoff (runs + live progress), axhub-account (hub session + account). Shared kit src/hubPages (relay client, HubGate, routes axhub-<page>, old #/<route> addresses); console server relay server/hub_pages.py to the hub's /auth/api/* + /apps.json: wall admin browser only (its axhub_session, else owner sign-in AXF_HUB_RELAY_USER/PASSWORD), writes same-origin JSON, CSRF read server-side and never sent to the page, writes logged. apps/axhub-web archived (ARCHIVED.md, project status archived), off CI, its catalog app-plugin kind and plugin-commands home retired; VPS clean-up is systems check host item host-axhub-web-retired. Tests: server/test_hub_pages.py (22), src/hubPages/test.mjs (234). Deleting the folder itself is a follow-up (≈60 framework references: schemas' app lists, shared assets, fixtures, Kotlin test)."
-    },
-    {
-      "id": "cx.statusstyles",
-      "tab": "console",
-      "group": "console-plumbing",
-      "title": "Status styles: animations and styling for every status (whole row or text only, a preset library, own presets, a style per status, moving or still badges)",
-      "tag": "",
-      "status": "built",
-      "wave": 1,
-      "module": "app-console",
-      "notes": "Build status-styles-plugin (Nov 21 2026; Brett: animations and styling states for every status level, for builds and every step). Console plugin status-styles (Settings → Plugins → Status styles; REST /api/plugins/status-styles, control@1 status-styles.*): a row style, a badge style and an animated-badge switch per status (Pipeline 2.0 builds and steps, Scoring risk, Fast merge, Post-merge CI, Rolling back, Rolled back, Plan Studio, own ids); 66 presets (whole row or text only) in assets/status-style/library.json plus own saved presets; web/core.ts builds one token-only stylesheet keyed on data-status (innermost row via :has), stopped under reduced motion; badge packs read data-status-animated and data-badge-animated / data-badge-static. Tests: test.mts, test.py."
     },
     {
       "id": "cx.consoleopen",

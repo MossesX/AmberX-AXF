@@ -74,7 +74,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "suggestions": [
         "Explain how the theme engine compiles a color-theme asset",
         "Where are console plugins loaded, and how do I write one?",
-        "Summarise the open build-queue steps",
+        "Summarise the open plans",
         "Review this TypeScript for bugs",
     ],
     "prompts": [

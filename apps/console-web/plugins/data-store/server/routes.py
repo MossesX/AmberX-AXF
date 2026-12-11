@@ -10,7 +10,7 @@ builds keep running. That's what I need."
   POST verify                   re-check the newest backup against the live store
   POST mode {ns, to, window?, acceptDrift?}   to = shadow | cutover | rollback | local (data-mode.mjs: same guards)
   GET  tables                   data-tables@1: the Postgres tables axf-data keeps (rows, bytes, what each holds), SQLite mirrors
-  POST tables/sync {source}     mirror a SQLite file the console writes (chats.db, ledger.sqlite) into rows now
+  POST tables/sync {source}     mirror a SQLite file the console writes (chats.db) into rows now
   GET  engine                   data-engine@1: sqlite | shadow | postgres, drift, counts on both sides, the next move
   POST engine {mode, acceptDrift?}   move the store engine (sqlite → shadow → postgres; back; roll back to shadow)
   POST voice {phrase, confirm?}  AmberX: a spoken phrase → one of the above (a move needs confirm: true)
@@ -137,8 +137,7 @@ def mode(body: ModeBody) -> dict[str, Any]:
 
 # ── the Postgres tables and the store engine (axf-data /v1/_meta/tables, /v1/_meta/engine) ──────────────────────────
 ENGINES = ("sqlite", "shadow", "postgres")
-MIRROR_SOURCES = {"chats": "plugins/chat-viewer/chats.db", "chat viewer": "plugins/chat-viewer/chats.db",
-                  "ledger": "plugins/shipped-features/ledger.sqlite", "shipped features": "plugins/shipped-features/ledger.sqlite"}
+MIRROR_SOURCES = {"chats": "plugins/chat-viewer/chats.db", "chat viewer": "plugins/chat-viewer/chats.db"}
 
 
 def _need_remote() -> None:

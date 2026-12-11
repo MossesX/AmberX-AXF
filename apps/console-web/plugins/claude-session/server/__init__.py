@@ -4,7 +4,7 @@ Every Claude session (voice / chat Amber, Claude Code, headless) works AS a crew
 2026). A session calls `claude_session_start` first; with "Ask me every session" on, the console pops the agent
 picker for Brett (and axHub gets one held approval as the fallback, which reaches his phone through the AmberX app).
 Until he answers, the session is the default agent. `claude_session_agent` tells a session who it is now; `claude_session_book`
-puts its cost, time and commits on that agent's card (capability axf.crew@1, the Agent swarm).
+puts its cost, time and commits on that agent's card (capability axf.crew@1, provided by a crew plugin; none ships since the Agent swarm was removed).
 
 The console adds the console-token check (every method) and the 404 while disabled; the plugin commands plugin turns
 these routes into REST, MCP (`claude_session_<command>`) and CLI (`axf claude-session <command>`) commands. Only Brett answers an ask:
@@ -43,7 +43,6 @@ router = APIRouter()
 FOLDER = Path(__file__).resolve().parents[1].name
 TAG = "agent-pick@1"
 CREW = "axf.crew@1"
-SLOTS = "axf.agent-slots@1"
 SELF = "axf.claude-sessions@1"
 BANNER = "axf.activity@1"
 CLIENTS = ("voice", "chat", "code", "headless")
@@ -124,7 +123,7 @@ def _lapse(d: dict[str, Any]) -> None:
             s.update(status="default", answeredAt=now_iso(), answeredBy="no answer (kept the default)")
 
 
-# ---------------------------------------------------------------- the crew (capability axf.crew@1, the Agent swarm)
+# ---------------------------------------------------------------- the crew (capability axf.crew@1)
 
 def crew(fresh: bool = False) -> list[dict[str, Any]]:
     svc = plugin_services.get(CREW)
@@ -335,12 +334,7 @@ def picker() -> dict[str, Any]:
     """The agent picker: every crew agent (avatar, status, current job, today's cost, hours, pay, rating, all stats), the settings and live sessions."""
     roster = crew()
     d = read()
-    slots_svc = plugin_services.get(SLOTS)
-    try:
-        slots = slots_svc.status() if slots_svc else None
-    except Exception:  # noqa: BLE001
-        slots = None
-    return {"settings": d["settings"], "default": default_agent(d, roster)[0], "crew": bool(roster), "rows": picker_rows(d, roster, slots),
+    return {"settings": d["settings"], "default": default_agent(d, roster)[0], "crew": bool(roster), "rows": picker_rows(d, roster, None),
             "sessions": [_public(s, d, roster) for s in reversed(d["sessions"][-30:])]}
 
 
@@ -525,7 +519,7 @@ async def book(request: Request) -> dict[str, Any]:
             entry[k] = body[k]
     svc = plugin_services.get(CREW)
     if svc is None:
-        raise HTTPException(503, "the Agent swarm (axf.crew@1) is off: nothing to book on")
+        raise HTTPException(503, "no crew plugin (axf.crew@1) is on: nothing to book on")
     try:
         run = svc.book(entry)
     except ValueError as e:

@@ -25,7 +25,7 @@
       {
         "target": "panel:data-store.backups",
         "title": "Backups",
-        "text": "axf-data is backed up daily at 03:17 UTC (pg_dump of the Postgres database, 14 days plus weekly copies) and each backup is checked: readable by pg_restore, counts against the live store. At 03:40 the SQLite files the console still writes (Shipped features ledger, Chat viewer) are mirrored into Postgres rows. A failed or late backup turns the Systems check item red and its Auto fix runs one."
+        "text": "axf-data is backed up daily at 03:17 UTC (pg_dump of the Postgres database, 14 days plus weekly copies) and each backup is checked: readable by pg_restore, counts against the live store. At 03:40 the SQLite file the console still writes (Chat viewer) is mirrored into Postgres rows. A failed or late backup turns the Systems check item red and its Auto fix runs one."
       },
       {
         "target": "data-store-backup",

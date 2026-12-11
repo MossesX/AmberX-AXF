@@ -164,15 +164,15 @@ def test_crud_and_frames():
         assert c.put('/v1/notes/handoffs/a.md?force=1', content=b'# Again\n', headers=H(**{'content-type': 'text/markdown'})).json()['rev'] == 2
         assert code(c.put('/v1/notes/x.json', content='{}', headers=J(**{'if-none-match': '*'}))) == 'invalid_key'  # notes hold no records
         # list + delete + tombstone
-        c.put('/v1/builds/shipped/a.json', content='{"a":1}', headers=J(**{'if-none-match': '*'}))
-        c.put('/v1/builds/shipped/b.json', content='{"b":1}', headers=J(**{'if-none-match': '*'}))
-        lst = c.get('/v1/builds?prefix=shipped/&limit=1', headers=H()).json()
-        assert [i['path'] for i in lst['items']] == ['shipped/a.json'] and lst['next'] == 'shipped/a.json' and lst['total'] == 2
-        d = c.delete('/v1/builds/shipped/a.json', headers=H(**{'if-match': '1'})).json()
+        c.put('/v1/builds/reports/a.json', content='{"a":1}', headers=J(**{'if-none-match': '*'}))
+        c.put('/v1/builds/reports/b.json', content='{"b":1}', headers=J(**{'if-none-match': '*'}))
+        lst = c.get('/v1/builds?prefix=reports/&limit=1', headers=H()).json()
+        assert [i['path'] for i in lst['items']] == ['reports/a.json'] and lst['next'] == 'reports/a.json' and lst['total'] == 2
+        d = c.delete('/v1/builds/reports/a.json', headers=H(**{'if-match': '1'})).json()
         assert d['deleted'] is True and d['rev'] == 2
-        assert c.get('/v1/builds/shipped/a.json', headers=H()).status_code == 404
-        assert c.get('/v1/builds/shipped/a.json?deleted=1', headers=H()).headers['x-axf-deleted'] == '1'
-        assert [i['path'] for i in c.get('/v1/builds?prefix=shipped/', headers=H()).json()['items']] == ['shipped/b.json']
+        assert c.get('/v1/builds/reports/a.json', headers=H()).status_code == 404
+        assert c.get('/v1/builds/reports/a.json?deleted=1', headers=H()).headers['x-axf-deleted'] == '1'
+        assert [i['path'] for i in c.get('/v1/builds?prefix=reports/', headers=H()).json()['items']] == ['reports/b.json']
         assert code(c.get('/v1/nope/x', headers=H())) == 'invalid_key'
         assert code(c.get('/v1/builds/a//b', headers=H())) == 'invalid_key'
 
@@ -366,11 +366,11 @@ def test_backup_verify_restore_prune():
         c.put('/v1/builds/store.json', content='{"a":1}', headers=J(**{'if-none-match': '*'}))
         c.post('/v1/builds/journal/2026-11:append', json={'entries': [{'x': 1}, {'x': 2}]}, headers=H())
         c.put('/v1/ui-review/shots/a.png', content=b'png', headers=H(**{'content-type': 'image/png', 'if-none-match': '*'}))
-        c.put('/v1/plugins/shipped-features/ledger.sqlite', content=b'sqlite', headers=H(**{'content-type': 'application/vnd.sqlite3', 'if-none-match': '*'}))
+        c.put('/v1/plugins/sample/big.sqlite', content=b'sqlite', headers=H(**{'content-type': 'application/vnd.sqlite3', 'if-none-match': '*'}))
         out = st.dir.parent / 'backups'
         r = backup.run(st.dir, out)
         assert r['verify']['ok'], r['verify']
-        assert r['counts'] == {'builds': 2, 'plugins/shipped-features': 1, 'ui-review': 1} and r['blobs'] == 2
+        assert r['counts'] == {'builds': 2, 'plugins/sample': 1, 'ui-review': 1} and r['blobs'] == 2
         assert json.loads((out / 'last.json').read_text())['verify']['ok'] is True
         # a write after the backup is explained by the feed
         c.put('/v1/builds/b.json', content='{}', headers=J(**{'if-none-match': '*'}))

@@ -11,7 +11,7 @@ part each plugin ships as settings-sources.json in its own folder.
     resolve_key(reg, key, store="")    the one key to read and write instead
     registry()                         the loaded registry (cached per file mtimes)
 
-`store` is the writer's module reference as the registry spells it (`framework/cli/build-limit.mjs`,
+`store` is the writer's module reference as the registry spells it (`framework/cli/persist.mjs`,
 `plugin:maintenance/engine/maint.py`; a repo path under apps/console-web/plugins/ is the same thing).
 A key no source names is not policed (known False).
 """

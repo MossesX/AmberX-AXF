@@ -194,9 +194,8 @@ export function outline(id) {
 }
 
 /**
- * Hand a book to the walkthrough recorder: its walkthrough@1 is written beside the book (<dataDir>/video/<id>.walkthrough.json)
- * and the hired Walkthrough producer gets the amberx-walkthrough job with the chapters as its flow (framework/cli/agent-job.mjs;
- * the recorder's data-script input lands with the build-docs runner). Returns { file, job }.
+ * Write a book's walkthrough@1 for the walkthrough recorder, beside the book (<dataDir>/video/<id>.walkthrough.json).
+ * Returns { file, job: null } (no job runner hands it on; record it from the file).
  */
 export function recordBook(id, { dryRun = false } = {}) {
   const a = get('book', id);
@@ -206,13 +205,7 @@ export function recordBook(id, { dryRun = false } = {}) {
   mkdirSync(dir, { recursive: true });
   const file = join(dir, `${id}.walkthrough.json`);
   writeFileSync(file, `${JSON.stringify({ ...w, book: id, plan: R.normalizeBook(a.data).plan, chapters: R.bookMinutes(a.data).chapters }, null, 1)}\n`);
-  const flow = R.normalizeBook(a.data).chapters.map((c) => c.title).join(', ');
-  const args = [join(ROOT, 'framework/cli/agent-job.mjs'), 'amberx-walkthrough', '--input', 'app=console', '--input', `flow=${flow}`, '--input', `reason=Book "${a.name}" (book/${id}); walkthrough@1 at ${file}`, '--json'];
-  if (dryRun) args.push('--dry-run');
-  const r = spawnSync('node', args, { cwd: ROOT, encoding: 'utf8', env: { ...process.env, AXF_REPO_ROOT: ROOT }, timeout: 60000 });
-  let job = null;
-  try { job = JSON.parse(r.stdout.trim().split('\n').at(-1)); } catch { job = { ok: r.status === 0, output: (r.stdout || r.stderr || '').slice(-600), status: r.status }; }
-  return { file, job, dryRun };
+  return { file, job: null, dryRun };
 }
 
 /* ---------------- clips ---------------- */

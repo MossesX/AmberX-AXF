@@ -51,7 +51,6 @@
       ".github/workflows/android.yml",
       "_claude/memory/docs/rebuilds/fable-rebuild-plan-studio-cleared-out.md",
       "_claude/memory/decisions.md",
-      "apps/console-web/scripts/fix-pr-shots.mjs",
       "_claude/memory/docs/ci-skip-gate.md"
     ]
   },

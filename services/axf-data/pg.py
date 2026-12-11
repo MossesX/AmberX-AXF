@@ -15,7 +15,7 @@ history + restore, manifests, snapshots. What differs is where a body lives:
   changes         the change feed (cursor BIGSERIAL), idem (idempotent appends), meta (feed floor)
   domain tables   tables.py: builds + build_steps (the builds store), ui_review_items, planner_items, settings, notes,
                   control_targets (+ control_tabs), store_heads (the fields of a document that are not its rows);
-                  mirror tables (ledger_*, chats_*) for the SQLite files the console still writes
+                  mirror tables (chats_*) for the SQLite file the console still writes
 
 A record whose key a domain table claims is decomposed into rows on PUT and assembled from them on GET. Its etag is
 computed on the assembled body (what a reader gets back), so a reader's If-Match always means the same thing.

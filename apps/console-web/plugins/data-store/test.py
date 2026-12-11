@@ -47,12 +47,11 @@ def check(ok: bool, name: str) -> None:
 print("data-store plugin: voice")
 cases = {"back up the data": {"action": "backup"}, "verify the backup": {"action": "verify"}, "where is my data": {"action": "state"},
          "shadow the planner": {"action": "mode", "to": "shadow", "ns": "planner"}, "cut settings over": {"action": "mode", "to": "cutover", "ns": "settings"},
-         "roll back the builds": {"action": "mode", "to": "rollback", "ns": "builds"}, "shadow plugin shipped-features": {"action": "mode", "to": "shadow", "ns": "plugins/shipped-features"},
+         "roll back the notes": {"action": "mode", "to": "rollback", "ns": "notes"}, "shadow plugin ui-review": {"action": "mode", "to": "shadow", "ns": "plugins/ui-review"},
          "show the drift for notes": {"action": "drift", "ns": "notes"},
          "what tables are there": {"action": "tables"}, "which engine is the data on": {"action": "engine"},
          "cut over to postgres": {"action": "engine", "to": "postgres"}, "shadow the engine on postgres": {"action": "engine", "to": "shadow"},
-         "go back to sqlite": {"action": "engine", "to": "sqlite"}, "sync the chats": {"action": "sync", "source": "plugins/chat-viewer/chats.db"},
-         "mirror the shipped features ledger": {"action": "sync", "source": "plugins/shipped-features/ledger.sqlite"}}
+         "go back to sqlite": {"action": "engine", "to": "sqlite"}, "sync the chats": {"action": "sync", "source": "plugins/chat-viewer/chats.db"}}
 for phrase, want in cases.items():
     check(R.parse_phrase(phrase) == want, f"{phrase!r} → {want}")
 r = R.voice(R.VoiceBody(phrase="cut settings over"))

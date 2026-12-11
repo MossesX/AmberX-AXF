@@ -139,7 +139,7 @@
           "properties": {
             "source": {
               "type": "string",
-              "description": "chats | ledger | a mirrored key (plugins/chat-viewer/chats.db, plugins/shipped-features/ledger.sqlite)"
+              "description": "chats | a mirrored key (plugins/chat-viewer/chats.db)"
             }
           },
           "required": [

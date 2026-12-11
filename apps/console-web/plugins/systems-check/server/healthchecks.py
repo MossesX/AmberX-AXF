@@ -16,7 +16,6 @@ import calendar
 import json
 import os
 import re
-import subprocess
 import time
 from pathlib import Path
 from typing import Any, Callable
@@ -32,9 +31,6 @@ PHONE_GONE_S = 24 * 3600
 
 OWNER = "systems-check"
 HOUR_MS = 3600_000
-STUCK_MS = 30 * 60_000        # a running build with no heartbeat for 30 minutes
-QUICK_EXIT_MS = 2 * 60_000    # a launch that finished (failed) within 2 minutes of starting
-RECENT_MS = 6 * HOUR_MS       # …in the last 6 hours
 VETO_WINDOW_MS = 24 * HOUR_MS
 
 
@@ -78,29 +74,6 @@ def _claude_token() -> str:
 
 
 # ---------------------------------------------------------------- system probes (pure: the self-test feeds them fakes)
-
-def builds_stuck(entries: list[dict[str, Any]], now_ms: float) -> dict[str, Any]:
-    """Running change-log entries with no heartbeat for 30 minutes, and launches that failed within 2 minutes of starting
-    (like Oct 30's root / go-pass failures) in the last 6 hours."""
-    stuck, quick = [], []
-    for e in entries:
-        st = e.get("status") or ""
-        seen = _ms(e.get("lastSeenAt") or e.get("updatedAt"))
-        if st == "running" and not e.get("closed") and seen is not None and now_ms - seen > STUCK_MS:
-            stuck.append(f"{e.get('title') or e.get('id')} — no heartbeat for {int((now_ms - seen) // 60_000)} min ({e.get('host') or e.get('where') or 'unknown host'})")
-        start, end = _ms(e.get("startedAt") or e.get("createdAt")), _ms(e.get("finishedAt"))
-        if st in ("failed", "cancelled") and start and end and 0 <= end - start <= QUICK_EXIT_MS and now_ms - end <= RECENT_MS and not e.get("closed"):
-            why = ((e.get("result") or {}).get("summary") or "").strip()
-            quick.append(f"{e.get('title') or e.get('id')} — exited {int((end - start) // 1000)} s after it started{': ' + why[:120] if why else ''}")
-    if not stuck and not quick:
-        return {"status": "ok", "summary": "No stuck builds: every running build has a heartbeat."}
-    parts = ([f"{len(stuck)} build{'s' if len(stuck) != 1 else ''} with no heartbeat for 30 min"] if stuck else []) + \
-            ([f"{len(quick)} launch{'es' if len(quick) != 1 else ''} exited at once"] if quick else [])
-    return {"status": "error", "summary": " and ".join(parts) + ".", "details": [*stuck, *quick][:12], "stuck": len(stuck), "quick": len(quick)}
-
-
-VETO_BAD = re.compile(r"\b(denied|rejected|declined|expired)\b", re.I)
-
 
 def veto_calls(jobs: list[dict[str, Any]], now_ms: float) -> dict[str, Any]:
     """Calls this console sent through axHub (Vinnie's veto commands, approval-held fixes) that were denied or expired in
@@ -262,20 +235,7 @@ def register_builtins(reg: Registry, *, root: Path, repo: str, hub_jobs: Callabl
                   "when": lambda: bool(tok()) or (github_svc is not None and github_svc.hub.configured()),
                   "run": lambda: probes.github_ci_main_via(gh_ci, repo) if gh_ci is not None else probes.github_ci_main(tok(), repo),
                   "links": [{"label": "Actions on main", "url": f"https://github.com/{repo}/actions?query=branch%3Amain"}],
-                  "instructions": ["Auto fix hands the failing run to the agent who owns the ci-fix job (agent-job.mjs ci-fix): "
-                                   "it fixes each failure at the root on a branch and opens a small PR that auto-merges.",
-                                   "By hand: open the failing run, fix it on a branch, merge the fix."]}, OWNER)
-    reg.add_autofix("ci-main", {"label": "Queue a CI fix for a free agent",
-                                "run": lambda: queue_ci_fix(reg.checks()["ci-main"]["run"]())}, OWNER)
-
-    def stuck() -> dict[str, Any]:
-        svc = plugin_services.get("axf.changes@1")
-        return builds_stuck(svc.summaries(), time.time() * 1000)
-    reg.register({"id": "builds-stuck", "label": "Stuck builds", "service": "console", "order": 7, "interval": 5 * 60,
-                  "when": lambda: plugin_services.get("axf.changes@1") is not None, "run": stuck,
-                  "fix": {"type": "action", "label": "Mark them stalled"},
-                  "instructions": ["Mark them stalled finishes each stuck entry as failed (it stays in the log), so the Build manager stops showing it running.",
-                                   "To carry one on, open it in the Build manager and use its resume prompt."]}, OWNER)
+                  "instructions": ["Open the failing run, fix it on a branch, merge the fix."]}, OWNER)
 
     reg.register({"id": "veto-calls", "label": "Hub calls denied or expired", "service": "axhub", "order": 62, "severity": "warn",
                   "run": lambda: veto_calls(hub_jobs(), time.time() * 1000),
@@ -308,9 +268,6 @@ def register_builtins(reg: Registry, *, root: Path, repo: str, hub_jobs: Callabl
                   "fix": {"type": "host", "command": DISK_FIX},
                   **({"autoFix": {"label": "Clear old Docker build cache and images", "run": lambda: veto_fix(DISK_FIX, vps_call)}} if vps_call else {}),
                   "instructions": ["Auto fix clears Docker build cache older than 3 days and unused images older than a week, as a veto call (deny it on the countdown to stop it)."]}, OWNER)
-
-    # Ask first by default: marking stalled closes change-log entries, and closing one is Brett's call (repo rule).
-    reg.add_autofix("builds-stuck", {"label": "Mark the stuck builds stalled", "mode": "ask", "run": lambda: {"state": "done", "message": fix_builds_stuck()}}, OWNER)
 
     # axf-data: reachable, last backup age, verify result; auto fix = backup now or restart (veto calls)
     from . import axf_data
@@ -347,56 +304,3 @@ def register_github(reg: Registry, svc: Any) -> None:
                            "Writes with no hub route (the push banner's PRs, merges and auto-merge) still need a new local token."}
     reg.add_autofix("github-token", {"label": "Send GitHub calls through axHub", "run": switch,
                                      "mitigated": lambda: svc.route() == "hub" and bool(svc.status().get("ok"))}, OWNER)
-
-
-def fix_builds_stuck() -> str:
-    """Mark stalled: every stuck entry is finished as failed (stalled) through axf.changes@1; it stays in the log."""
-    svc = plugin_services.get("axf.changes@1")
-    if svc is None:
-        raise RuntimeError("the Codebase changes plugin isn't installed")
-    now = time.time() * 1000
-    n = 0
-    for e in svc.summaries():
-        seen = _ms(e.get("lastSeenAt") or e.get("updatedAt"))
-        if (e.get("status") == "running" and not e.get("closed") and seen is not None and now - seen > STUCK_MS) or \
-                (e.get("status") in ("failed", "cancelled") and not e.get("closed") and _quick(e, now)):
-            svc.abandon(str(e["id"]), by="systems-check")
-            n += 1
-    return f"marked {n} stuck build{'s' if n != 1 else ''} stalled"
-
-
-_ci_fix_queued: dict[str, str] = {}  # main commit → the job run queued for it, so one red commit gets one fix job
-
-
-def _agent_job(*args: str) -> dict[str, Any]:
-    """framework/cli/agent-job.mjs: the router picks the agent who owns the job type (on duty, under budget)."""
-    proc = subprocess.run(["node", str(cx.ROOT / "framework" / "cli" / "agent-job.mjs"), *args, "--json"], cwd=cx.ROOT,
-                          capture_output=True, text=True, timeout=120)
-    out = proc.stdout.strip().splitlines()
-    try:
-        return json.loads(out[-1]) if out else {"ok": False, "error": proc.stderr.strip()[-300:] or "no output"}
-    except json.JSONDecodeError:
-        return {"ok": False, "error": (proc.stderr or proc.stdout).strip()[-300:]}
-
-
-def queue_ci_fix(ci: dict[str, Any], run: Callable[..., dict[str, Any]] | None = None) -> dict[str, Any]:
-    """Auto fix for ci-main: hand the failing run (its link, failing jobs and commit) to the ci-fix job's owner."""
-    if ci.get("status") != "error":
-        return {"state": "done", "message": "CI on main is not red any more."}
-    sha = str(ci.get("sha") or "")
-    if sha and sha in _ci_fix_queued:
-        return {"state": "started", "message": f"a CI fix is already queued for {sha[:7]} ({_ci_fix_queued[sha]})"}
-    jobs = ", ".join(ci.get("jobs") or []) or "every failing job of that run"
-    r = (run or _agent_job)("ci-fix", "--input", f"run={ci.get('link') or ''}", "--input", f"jobs={jobs}"[:2000], "--input", f"sha={sha}")
-    if not r.get("ok"):
-        return {"state": "failed", "message": f"couldn't queue the CI fix: {str(r.get('error') or r.get('why') or 'no agent free')[:200]}"}
-    rid = str(r.get("runId") or "")
-    if sha:
-        _ci_fix_queued[sha] = rid
-    return {"state": "started", "jobId": rid, "link": str(ci.get("link") or ""),
-            "message": f"queued for {r.get('agent') or 'an agent'} ({rid}): {jobs}"}
-
-
-def _quick(e: dict[str, Any], now: float) -> bool:
-    start, end = _ms(e.get("startedAt") or e.get("createdAt")), _ms(e.get("finishedAt"))
-    return bool(start and end and 0 <= end - start <= QUICK_EXIT_MS and now - end <= RECENT_MS)

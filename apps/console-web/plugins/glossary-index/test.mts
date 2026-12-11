@@ -31,7 +31,7 @@ ok('every console plugin folder has a plugin entry', () => {
 ok('every asset type and every kind of source is in the catalog', () => {
   const types = JSON.parse(readFileSync(join(cat.ROOT, 'framework/schemas/asset-types.json'), 'utf8')).types;
   for (const t of Object.keys(types)) assert.ok(byId.has(`asset-type:${t}`), t);
-  for (const k of ['concept', 'plugin', 'feature', 'screen', 'control', 'setting', 'command', 'asset-type', 'asset', 'cli', 'build-option', 'job-type']) assert.ok(built.counts[k] > 0, `kind ${k}`);
+  for (const k of ['concept', 'plugin', 'feature', 'screen', 'control', 'setting', 'command', 'asset-type', 'asset', 'cli', 'build-option']) assert.ok(built.counts[k] > 0, `kind ${k}`);
   assert.ok(built.total > 2000, `total ${built.total}`);
 });
 
@@ -66,9 +66,9 @@ ok('completeness check passes on the repo and fails on a rise in undescribed ite
 });
 
 ok('search ranks exact and leading term matches first; every word must match', () => {
-  const hits = cat.search(built.entries, 'merge queue', 10);
-  assert.equal(hits[0].id, 'concept:merge-queue');
-  assert.equal(cat.search(built.entries, 'merge zzzqqq', 10).length, 0);
+  const hits = cat.search(built.entries, 'veto call', 10);
+  assert.equal(hits[0].id, 'concept:veto-call');
+  assert.equal(cat.search(built.entries, 'veto zzzqqq', 10).length, 0);
 });
 
 ok('writeCatalog writes once, records what changed, and is idempotent', () => {
@@ -97,7 +97,7 @@ ok('filter: kind, drafts, undescribed, words', () => {
   assert.ok(plugins.length > 30 && plugins.every((e) => e.kind === 'plugin'));
   assert.ok(core.filterEntries(entries, { q: '', kind: '', drafts: false }).every((e) => !e.draft));
   assert.ok(core.filterEntries(entries, { q: '', kind: '', drafts: true, undescribed: true }).every((e) => e.generic));
-  assert.equal(core.filterEntries(entries, { q: 'merge queue', kind: '', drafts: true })[0].id, 'concept:merge-queue');
+  assert.equal(core.filterEntries(entries, { q: 'veto call', kind: '', drafts: true })[0].id, 'concept:veto-call');
 });
 
 ok('sort and letters: A–Z, Z–A, # last', () => {

@@ -29,8 +29,7 @@
       "_claude/rules/RULES.md",
       "_claude/memory/STATUS.md",
       "_claude/THREADS.md",
-      "apps/console-web/plugins/README.md",
-      "apps/console-web/plugins/build-orchestrator/test-watchdog-e2e.sh"
+      "apps/console-web/plugins/README.md"
     ]
   },
   "commands": {

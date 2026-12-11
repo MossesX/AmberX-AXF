@@ -379,7 +379,7 @@ export function BooksPage() {
                     <div role="toolbar" aria-label="Book actions" className="axp-glossary-index__toolbar">
                       <Button tone="primary" icon="play" onClick={() => void playAsset('book', book.id)}>Preview book</Button>
                       <Button icon="plus" busy={busy} onClick={() => void change({ op: 'add-chapter' })}>Add chapter</Button>
-                      <Button icon="monitor" busy={busy} onClick={() => { setBusy(true); setMsg(''); recordBook(book.id).then((r) => setMsg(r.job && (r.job as { ok?: boolean }).ok !== false ? `Handed to the walkthrough recorder (${r.file}).` : `Recorder: ${JSON.stringify(r.job ?? {}).slice(0, 200)}`), (e: Error) => setMsg(e.message)).finally(() => setBusy(false)); }}>Record video</Button>
+                      <Button icon="monitor" busy={busy} onClick={() => { setBusy(true); setMsg(''); recordBook(book.id).then((r) => setMsg(`Walkthrough written for the recorder (${r.file}).`), (e: Error) => setMsg(e.message)).finally(() => setBusy(false)); }}>Record video</Button>
                       <Button tone="danger" icon="trash" confirm={`Delete the book "${book.name}"?`} onClick={() => void deleteAsset('book', book.id).then(() => { setBookId(''); setBook(null); })}>Delete</Button>
                     </div>
                   </header>

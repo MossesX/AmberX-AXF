@@ -1,6 +1,6 @@
 """axf-data: history stays small and no blob is left behind (Nov 29 2026).
 
-What went wrong: the console uploads the shipped-features ledger (105 MB of SQLite) after every write, and each upload
+What went wrong: the console uploaded a 105 MB SQLite file after every write, and each upload
 left the copy it replaced in `blobs` for good (about 200 GB of unreferenced copies in 12 hours); every one-build patch
 of the builds store put a full 16 MB copy of the document into `history`; and a write-once record over 1 MiB
 (builds/journal-large/*) was held twice, once as the record and once as its history copy.
@@ -147,7 +147,7 @@ def test_a_replaced_sqlite_upload_leaves_no_blob():
     import test_pg
     with test_pg.PgEnv() as c, tempfile.TemporaryDirectory() as d:
         st = c.app.state.store
-        key = '/v1/plugins/shipped-features/ledger.sqlite'
+        key = '/v1/plugins/sample/big.sqlite'
         r = c.put(key, content=_ledger(Path(d) / 'l.sqlite', 0), headers=H(**SQLITE, **{'if-none-match': '*'})).json()
         for n in range(1, 6):
             body = _ledger(Path(d) / 'l.sqlite', n)

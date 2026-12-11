@@ -377,7 +377,7 @@ function ActivityBanner() {
         <button type="button" data-fx-row className="axp-activity__summary" aria-expanded={s.open} onClick={() => set({ open: !s.open })}>
           <span className="axp-activity__top">
             <strong>{summary}</strong>
-            {/* one-line extras from other plugins (agent-slots: "slots 4/6 · 2 queued") */}
+            {/* one-line extras from other plugins (e.g. "2 running") */}
             <Slot name="activity.summary" props={{ active: active.length }} />
             {active.length > 0 && Number.isFinite(oldest) && <span className="axp-activity__time">{dur(now - oldest)}</span>}
             <Icon name={s.open ? 'chevron-up' : 'chevron-down'} size={16} />

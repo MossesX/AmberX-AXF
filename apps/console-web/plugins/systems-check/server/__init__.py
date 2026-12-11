@@ -68,7 +68,6 @@ class Service:
 
     def __init__(self) -> None:
         self.core = SysCheck(cx.ROOT, cx.current_token, cx.persist_root, cx.PLUGINS, cx.log, cx.GITHUB_REPO)
-        self.core.fixes["builds-stuck"] = healthchecks.fix_builds_stuck
         self._cache: tuple[float, list[dict[str, Any]]] | None = None
 
     def activity(self) -> list[dict[str, Any]]:

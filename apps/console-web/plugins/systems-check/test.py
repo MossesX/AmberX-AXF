@@ -619,17 +619,6 @@ check(r["status"] == "error" and r["jobs"] == ["Gradle", "Sweep"] and "Gradle, S
       and "failing jobs: Gradle, Sweep" in r["details"][0], "CI failing on main: names the failing jobs")
 r = probes.github_ci_main(SECRET, R, lambda url, *a, **k: (500, {}, "") if "/jobs" in url else ci_jobs(url))
 check(r["status"] == "error" and r["jobs"] == [] and "Android" in r["summary"], "jobs unreadable: still red, names the workflow")
-asked = []
-q = hc.queue_ci_fix({"status": "error", "jobs": ["Gradle"], "sha": "abc1234def", "link": "https://github.com/x/actions/runs/7"},
-                    run=lambda *a: asked.append(a) or {"ok": True, "agent": "tex", "runId": "job-ci-fix-1"})
-check(q["state"] == "started" and q["jobId"] == "job-ci-fix-1" and "tex" in q["message"] and asked[0][0] == "ci-fix"
-      and "jobs=Gradle" in asked[0] and "sha=abc1234def" in asked[0], "ci-main auto fix: queues a ci-fix job with the run, jobs and commit")
-q = hc.queue_ci_fix({"status": "error", "jobs": ["Gradle"], "sha": "abc1234def"}, run=lambda *a: asked.append(a) or {"ok": True})
-check(q["state"] == "started" and len(asked) == 1, "one fix job per red commit")
-q = hc.queue_ci_fix({"status": "error", "jobs": [], "sha": "fff0000"}, run=lambda *a: {"ok": False, "why": "nobody owns Fix red CI on main"})
-check(q["state"] == "failed" and "nobody owns" in q["message"], "no agent free: the auto fix fails and the item stays red")
-check(hc.queue_ci_fix({"status": "ok"}, run=lambda *a: asked.append(a) or {})["state"] == "done" and len(asked) == 1, "green again: nothing queued")
-
 class Usage:
     def __init__(self, used): self.total, self.free = 100e9, (1 - used) * 100e9
 check(probes.disk("/", usage=lambda p: Usage(0.9))["status"] == "error" and probes.disk("/", usage=lambda p: Usage(0.5))["status"] == "ok", "disk over 85%: red")
@@ -642,11 +631,6 @@ check(gp["status"] == "error" and gp.get("dead") and "tok@" not in json.dumps(gp
 
 iso = lambda ms: time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(ms / 1000)) + "Z"
 nm = NOW * 1000
-b = hc.builds_stuck([{"id": "a", "title": "Build A", "status": "running", "lastSeenAt": iso(nm - 45 * 60_000)},
-                     {"id": "b", "title": "Build B", "status": "running", "lastSeenAt": iso(nm - 5 * 60_000)},
-                     {"id": "c", "title": "Headless C", "status": "failed", "startedAt": iso(nm - 3600_000), "finishedAt": iso(nm - 3600_000 + 20_000), "result": {"summary": "go-pass ended"}}], nm)
-check(b["status"] == "error" and b["stuck"] == 1 and b["quick"] == 1 and "go-pass" in " ".join(b["details"]), "stuck builds: no heartbeat 30 min + launch that exited at once")
-check(hc.builds_stuck([{"id": "b", "status": "running", "lastSeenAt": iso(nm - 60_000)}], nm)["status"] == "ok", "a live build isn't stuck")
 
 # the monitor: registry, since, hold amber, one push per red episode, resolve on green
 clock = [NOW]
@@ -696,7 +680,7 @@ check(SECRET not in Path(os.environ["AXF_SYSTEMS_CHECK_DIR"], "health-test.json"
 
 # the console's own registry: service, endpoints, built-ins
 svc = plugin_services.get("axf.health@1")
-check(svc is mod.REGISTRY and {"git-push", "ci-main", "builds-stuck", "disk", "push-path", "veto-calls"} <= set(svc.checks()), "axf.health@1 provided with the built-in checks")
+check(svc is mod.REGISTRY and {"git-push", "ci-main", "disk", "push-path", "veto-calls"} <= set(svc.checks()), "axf.health@1 provided with the built-in checks")
 # push-path: the last hop. A paired phone that has been offline for over a day, with no other push channel on, is red.
 import time as _t  # noqa: E402
 
@@ -723,7 +707,7 @@ plugin_services.withdraw("fake-phone")
 plugin_services.provide("axf.phone@1", _Phone(paired=False, online=False, lastSeenAt="", presence="", device=None), "fake-phone")
 check(_push()["status"] == _was, "push-path: no phone paired is the Phone Connect check's item, not this one")
 plugin_services.withdraw("fake-phone")
-for k in ("git-push", "ci-main", "disk", "containers", "builds-stuck"):
+for k in ("git-push", "ci-main", "disk", "containers"):
     mod.REGISTRY.checks()[k]["run"] = (lambda: {"status": "ok", "summary": "fake"})
 # The background monitor's first run probes the real disk: on a host over its limit it tries the real Auto fix (mode 'on'
 # by default) and that attempt would show on the item below. Stop it and forget what it found; 'ask' is saved before the
@@ -850,8 +834,8 @@ check(r["state"] == "started" and r["link"].endswith("/approvals/abc"), "approva
 check(hc.veto_fix("x", lambda t, a: {"ok": "exit 0\nok"})["state"] == "done", "ran and passed: done")
 check(hc.veto_fix("x", lambda t, a: {"ok": "boom\nexit 1"})["state"] == "failed", "ran and failed: failed")
 check("autoFix" not in str(mod.REGISTRY.checks()["disk"]) or mod.REGISTRY.autofix("disk")["label"].startswith("Clear"), "disk carries its veto auto-fix")
-check(mod.REGISTRY.autofix("builds-stuck") is not None and mod.REGISTRY.autofix("github-token") is not None, "stuck builds + dead GitHub token have auto-fixes")
-check(mod.MONITOR._mode("builds-stuck") == "ask" and mod.MONITOR._mode("github-token") == "auto", "marking builds stalled closes entries (Brett's call): ask first by default; GitHub route: on")  # noqa: SLF001
+check(mod.REGISTRY.autofix("github-token") is not None, "a dead GitHub token has an auto-fix")
+check(mod.MONITOR._mode("github-token") == "auto", "GitHub route: on")  # noqa: SLF001
 
 # github@1: GitHub through axHub (fake hub)
 from axf_server import github_hub, http as fhttp  # noqa: E402
