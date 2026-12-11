@@ -17,7 +17,7 @@ export function Tracker() {
   return (
     <div className="fx-stack fx-stack--lg">
       <header className="fx-pagehead">
-        <div><p className="fx-eyebrow">{s.tracker.items.length} items · generated {s.tracker.generatedAt.slice(0, 16).replace('T', ' ') || '—'}</p><h1>Tracker</h1><p className="fx-muted">What's built, partial, placeholder or planned. Click a status to change it; the backend writes <code>framework/catalog/status.json</code> and regenerates <code>tracker.json</code>.</p></div>
+        <div><p className="fx-eyebrow">{s.tracker.items.length} items · generated {s.tracker.generatedAt.slice(0, 16).replace('T', ' ') || '—'}</p><h1>Tracker</h1><p className="fx-muted">What's built, partial, placeholder or planned. Click a status to change it; the backend writes <code>framework/catalog/status.json</code>; this board is built from it on every load.</p></div>
         <div className="fx-row fx-row--wrap"><Button icon="copy" onClick={() => rt.dispatch('console.exportStatus')}>Export status.json</Button><Button icon="refresh" onClick={() => s.refresh()}>Reload</Button></div>
       </header>
       <div className="fx-row fx-row--wrap">

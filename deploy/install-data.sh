@@ -82,7 +82,7 @@ docker volume inspect "$DB_VOL" >/dev/null 2>&1 || docker volume create --label 
 # ── 3. service tokens (made once; re-running keeps them) ──
 umask 077
 mkdir -p "$CONF/env"
-# orchestrator = the host token (conf/env/host.env): CLIs on the VPS itself (plan.mjs, persist.mjs, tracker.mjs, build
+# orchestrator = the host token (conf/env/host.env): CLIs on the VPS itself (plan.mjs, persist.mjs, build
 # sessions) read and write the shared plan / catalog / project keys once they are cut over (postgres-part-b)
 # and the watchdog's findings (console/watchdog: build-reach@1, deploy/watchdog/watches/build-reach.mjs)
 grants_for() {

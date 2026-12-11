@@ -1,0 +1,11 @@
+/* Rule settings: layout only, every value an asset token (--fx-*). Controls keep their own look. */
+.axp-rule-decisions-settings__filters { display: grid; grid-template-columns: minmax(0, 1fr) }
+.axp-rule-decisions-settings__count { margin: var(--fx-dens-gap-xs) 0 }
+.axp-rule-decisions-settings__rows { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--fx-dens-gap-lg) }
+.axp-rule-decisions-settings__row { display: grid; gap: var(--fx-dens-gap-xs); padding-bottom: var(--fx-dens-gap-lg); border-bottom: var(--fx-border-w) solid var(--fx-border) }
+.axp-rule-decisions-settings__row:last-child { border-bottom: 0; padding-bottom: 0 }
+.axp-rule-decisions-settings__tags { display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-xs) }
+.axp-rule-decisions-settings__edit { display: flex; flex-wrap: wrap; align-items: end; gap: var(--fx-dens-gap-xs) }
+.axp-rule-decisions-settings__edit > :first-child { flex: 1 1 100% }
+.axp-rule-decisions-settings__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-lg) }
+.axp-rule-decisions-settings__meta code { font-family: var(--fx-font-mono); overflow-wrap: anywhere }

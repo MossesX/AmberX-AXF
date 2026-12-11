@@ -1,0 +1,26 @@
+{
+  "$axf": "asset@1",
+  "type": "toolbar",
+  "id": "model-triage-settings",
+  "name": "Model triage",
+  "version": "1.0.0",
+  "description": "The Model triage page toolbar (Builds → Model triage): read the mode, the builds and the gate's rules again now.",
+  "author": "AmberX AXF",
+  "tags": ["page", "model-triage-settings"],
+  "data": {
+    "scope": "view:model-triage-settings",
+    "variant": "icons-labels",
+    "align": "start",
+    "showSearch": false,
+    "overflow": { "when": "auto", "keep": 1, "label": "More" },
+    "groups": [
+      {
+        "id": "list",
+        "label": "Model triage",
+        "items": [
+          { "id": "refresh", "icon": "refresh", "label": "Refresh", "action": "handler:model-triage-settings.refresh", "priority": 300, "overflow": "never" }
+        ]
+      }
+    ]
+  }
+}

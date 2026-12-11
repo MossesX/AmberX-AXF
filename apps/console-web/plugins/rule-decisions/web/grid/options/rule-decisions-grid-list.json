@@ -1,0 +1,19 @@
+{
+  "$axf": "asset@1",
+  "type": "settings",
+  "id": "rule-decisions-grid-list",
+  "name": "Rule decisions: one list",
+  "version": "1.0.0",
+  "description": "Every rule in rule order, one list; the edge colour is the decision type, the chip says who decided. The default.",
+  "author": "Rule decisions plugin",
+  "tags": [
+    "rule-decisions",
+    "ui-choices:rule-decisions-grid"
+  ],
+  "data": {
+    "view": "list",
+    "groupBy": "none",
+    "dense": false,
+    "builtFor": "plugin:rule-decisions"
+  }
+}

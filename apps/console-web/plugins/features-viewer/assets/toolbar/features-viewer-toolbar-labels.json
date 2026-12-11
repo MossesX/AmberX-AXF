@@ -1,0 +1,57 @@
+{
+ "$axf": "asset@1",
+ "type": "toolbar",
+ "id": "features-viewer-toolbar-labels",
+ "name": "features-viewer-toolbar: Icons and labels",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "Every button says what it does: Refresh, Clear filters, Open all.",
+ "tags": [
+  "ui-choice",
+  "choice-set:features-viewer-toolbar",
+  "choice-option:labels"
+ ],
+ "data": {
+  "scope": "view:features-viewer",
+  "variant": "icons-labels",
+  "align": "start",
+  "showSearch": false,
+  "overflow": {
+   "when": "auto",
+   "keep": 1,
+   "label": "More"
+  },
+  "groups": [
+   {
+    "id": "list",
+    "label": "List",
+    "items": [
+     {
+      "id": "refresh",
+      "icon": "refresh",
+      "label": "Refresh",
+      "action": "handler:features-viewer.refresh",
+      "badge": "state:count",
+      "priority": 300,
+      "overflow": "never"
+     },
+     {
+      "id": "clear",
+      "icon": "x",
+      "label": "Clear filters",
+      "action": "handler:features-viewer.clear",
+      "enabledWhen": "filtered",
+      "priority": 250
+     },
+     {
+      "id": "expand",
+      "icon": "list",
+      "label": "Open all",
+      "action": "handler:features-viewer.expand",
+      "priority": 200
+     }
+    ]
+   }
+  ]
+ }
+}

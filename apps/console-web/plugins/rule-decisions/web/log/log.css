@@ -1,0 +1,26 @@
+/* Rule decision log: layout only, every value an asset token (--fx-*). Controls keep their own look. */
+.axp-rule-decisions-log__filters { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--fx-dens-gap-lg); align-items: end }
+.axp-rule-decisions-log__count { margin: var(--fx-dens-gap-xs) 0 }
+.axp-rule-decisions-log__lines { list-style: none; margin: 0; padding: 0; max-height: 60vh; overflow: auto; font-size: var(--fx-type-root-sm); border: var(--fx-border-w) solid var(--fx-border); border-radius: var(--fx-radius-sm); background: var(--fx-surface2) }
+.axp-rule-decisions-log__line { display: grid; grid-template-columns: max-content max-content max-content max-content minmax(0, 1fr) max-content; gap: var(--fx-dens-gap-lg); align-items: baseline; padding: var(--fx-dens-gap-xs) var(--fx-dens-gap-lg); border-bottom: var(--fx-border-w) solid var(--fx-border) }
+.axp-rule-decisions-log__line:last-child { border-bottom: 0 }
+.axp-rule-decisions-log__time { color: var(--fx-muted); font-family: var(--fx-font-mono) }
+.axp-rule-decisions-log__tag { font-weight: var(--fx-type-weights-strong) }
+.axp-rule-decisions-log__line.is-ok .axp-rule-decisions-log__tag { color: var(--fx-success) }
+.axp-rule-decisions-log__line.is-warn .axp-rule-decisions-log__tag { color: var(--fx-warning) }
+.axp-rule-decisions-log__line.is-error .axp-rule-decisions-log__tag { color: var(--fx-danger) }
+.axp-rule-decisions-log__line.is-info .axp-rule-decisions-log__tag { color: var(--fx-accent) }
+.axp-rule-decisions-log__who { color: var(--fx-muted) }
+.axp-rule-decisions-log__who.is-brett, .axp-rule-decisions-log__who.is-amber { color: var(--fx-text) }
+.axp-rule-decisions-log__subject { font-family: var(--fx-font-mono) }
+.axp-rule-decisions-log__text { overflow-wrap: anywhere }
+.axp-rule-decisions-log__detail { grid-column: 1 / -1; margin: 0; display: grid; gap: var(--fx-dens-gap-xs); padding: var(--fx-dens-gap-xs) 0 var(--fx-dens-gap-xs) var(--fx-dens-gap-lg); border-left: var(--fx-border-w) solid var(--fx-border) }
+.axp-rule-decisions-log__detail div { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--fx-dens-gap-lg) }
+.axp-rule-decisions-log__detail dt { color: var(--fx-muted) }
+.axp-rule-decisions-log__detail dd { margin: 0; overflow-wrap: anywhere }
+
+/* phone: time, tag and rule on the first row, who and the sentence under them */
+:where([data-fx-tiny], [data-fx-small]) .axp-rule-decisions-log__filters { grid-template-columns: minmax(0, 1fr) }
+:where([data-fx-tiny], [data-fx-small]) .axp-rule-decisions-log__line { grid-template-columns: max-content max-content minmax(0, 1fr) max-content }
+:where([data-fx-tiny], [data-fx-small]) .axp-rule-decisions-log__who { grid-column: 1 / 3; grid-row: 2 }
+:where([data-fx-tiny], [data-fx-small]) .axp-rule-decisions-log__text { grid-column: 3 / -1; grid-row: 2 }

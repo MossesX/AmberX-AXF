@@ -301,7 +301,6 @@ export function lightCommands(files, { exists = () => false, list = () => [] } =
   const s = scopeFor(files);
   const cmds = [
     'node framework/cli/axf.mjs validate --framework',
-    'node framework/cli/tracker.mjs --check',
     'node framework/cli/project.mjs validate --all',
     'node framework/cli/builds-store.mjs verify',
     'node framework/cli/check-tracking-files.mjs',

@@ -1,0 +1,17 @@
+/* Rule decisions grid: layout only; every colour, size and spacing is a theme token (framework/spec/THEMING.md). */
+.axp-rule-decisions-grid { min-width: 0; }
+.axp-rule-decisions-grid__bar { display: flex; flex-wrap: wrap; align-items: end; gap: var(--fx-dens-gap-xl); }
+.axp-rule-decisions-grid__filters { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: end; gap: var(--fx-dens-gap-xl); }
+.axp-rule-decisions-grid__search { flex: 1 1 calc(var(--fx-space) * 60); min-width: 0; }
+.axp-rule-decisions-grid__grid { min-width: 0; }
+.axp-rule-decisions-grid__title { display: block; min-width: 0; overflow-wrap: anywhere; }
+.axp-rule-decisions-grid__who { display: inline-flex; min-width: 0; }
+.axp-rule-decisions-grid__detail { display: grid; gap: var(--fx-dens-gap-xl); padding-block: var(--fx-dens-gap-xl); min-width: 0; }
+.axp-rule-decisions-grid__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-md); }
+.axp-rule-decisions-grid__section { display: grid; gap: var(--fx-dens-gap-sm); min-width: 0; }
+.axp-rule-decisions-grid__section > h4 { margin: 0; }
+.axp-rule-decisions-grid__text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.axp-rule-decisions-grid__quote { margin: 0; padding-inline-start: var(--fx-dens-gap-xl); border-inline-start: var(--fx-border-w) solid var(--fx-border); white-space: pre-wrap; overflow-wrap: anywhere; }
+.axp-rule-decisions-grid__list { margin: 0; padding-inline-start: var(--fx-dens-gap-2xl); display: grid; gap: var(--fx-dens-gap-sm); }
+.axp-rule-decisions-grid__conflicts { display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-md); }
+.axp-rule-decisions-grid__conflict { display: inline-flex; align-items: center; gap: var(--fx-dens-gap-sm); min-width: 0; }

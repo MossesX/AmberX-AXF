@@ -86,7 +86,7 @@ export const SETS = {
   },
   catalog: {
     step: 's4.3',
-    title: 'feature catalog, libraries index, project rules (tracker.json is generated from catalog_features, not stored)',
+    title: 'feature catalog, libraries index, project rules (the old generated tracker.json is not data)',
     files(P) {
       const fw = join(P, 'amberx-axf/_data/framework');
       const out = ['catalog/status.json', 'catalog/libraries.json', 'schemas/project-rules.json'].map((f) => join(fw, f)).filter(existsSync);
@@ -100,7 +100,7 @@ export const SETS = {
     },
     namespaces: [],
     keys: { console: ['framework/catalog/status.json', 'framework/catalog/libraries.json', 'framework/schemas/project-rules.json'] },
-    // generated documents: not data, rebuilt from the tables (tracker.mjs); the old copy on axf-data is dropped at the cut
+    // generated documents: not data, no longer generated (rule 30); the old copy on axf-data is dropped at the cut
     drop: ['console/tracker.json'],
   },
   sessions: {

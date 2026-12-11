@@ -146,6 +146,10 @@
         "to": "builds/ids/{1}"
       },
       {
+        "re": "^amberx-axf/_data/build-rules/(store\\.json)$",
+        "to": "plugins/gate/build-rules/{1}"
+      },
+      {
         "re": "^amberx-axf/_data/ci-skip/skips/([^/]+\\.json)$",
         "to": "ci-skip/skips/{1}"
       },
@@ -233,6 +237,9 @@
     "projects:amberx-axf/_data/home-cards/brett.json": "console/home-cards/brett.json",
     "projects:amberx-axf/_data/build-ids/one-build-id-made-on-the-vps.json": "builds/ids/one-build-id-made-on-the-vps.json",
     "projects:amberx-axf/_data/build-ids/nested/x.json": null,
+    "projects:amberx-axf/_data/build-rules/store.json": "plugins/gate/build-rules/store.json",
+    "projects:amberx-axf/_data/build-rules/history.jsonl": null,
+    "projects:amberx-axf/_data/build-rules/runs.jsonl": null,
     "projects:amberx-axf/_data/ci-skip/skips/skip-945.json": "ci-skip/skips/skip-945.json",
     "projects:amberx-axf/_data/ci-skip/main-hold.json": "ci-skip/main-hold.json",
     "projects:amberx-axf/_data/ci-skip/other.json": null,

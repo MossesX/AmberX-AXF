@@ -6,7 +6,8 @@
  *   npx -y tsx apps/console-web/plugins/glossary-index/test.mts
  */
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, readdirSync, existsSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, existsSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -16,7 +17,7 @@ const cat = await import('./catalog.mjs');
 const core = await import('./web/core.ts');
 
 let n = 0;
-const ok = (name: string, fn: () => void) => { fn(); n++; console.log(`  ✓ ${name}`); };
+const ok = async (name: string, fn: () => unknown) => { await fn(); n++; console.log(`  ✓ ${name}`); };
 
 const built = cat.buildCatalog();
 const byId = new Map(built.entries.map((e: { id: string }) => [e.id, e]));
@@ -87,6 +88,50 @@ ok('writeCatalog writes once, records what changed, and is idempotent', () => {
 ok('keywords drop stop words and keep ids like asset@1', () => {
   const k = cat.keywordsFor('The asset@1 format', 'and every hot-swap');
   assert.ok(k.includes('asset@1') && k.includes('hot-swap') && !k.includes('the') && !k.includes('every'));
+});
+
+// ---------------- rule 59: features from the features table; the index is an export, never a commit ----------------
+const fakeFeatures = (rows: unknown) => {
+  const f = join(scratch, `features-${Math.random().toString(36).slice(2)}.mjs`);
+  writeFileSync(f, `export async function list() { return ${JSON.stringify(rows)}; }\n`);
+  return f;
+};
+
+await ok('features come from the features table when it has rows (any row shape), the catalog files when it is empty', async () => {
+  const mod = fakeFeatures({ items: [{ id: 'f.table-only', title: 'Table only', note: 'A feature that lives only in the features table.', area: 'Kernel', status: 'built' }, { key: 'features/f.other', data: { name: 'Other', description: 'Another row.' } }, { nope: 1 }] });
+  const t = await cat.resolveFeatures({ module: mod });
+  assert.equal(t.source, 'table');
+  assert.deepEqual(t.rows.map((r: { id: string }) => r.id), ['f.table-only', 'f.other']);
+  const c = cat.buildCatalog({ features: t });
+  assert.equal(c.features.source, 'table');
+  assert.equal(c.counts.feature, 2);
+  const e = c.entries.find((x: { id: string }) => x.id === 'feature:f.table-only');
+  assert.equal(e.source, 'data:features');
+  assert.equal(e.category, 'Features › Kernel');
+  assert.deepEqual(cat.checkCatalog(c, { generic: Infinity }, { features: t, dataDir: scratch }).errors, []);
+  for (const empty of [fakeFeatures([]), fakeFeatures({ rows: [] }), join(scratch, 'no-such-module.mjs')]) {
+    const f = await cat.resolveFeatures({ module: empty });
+    assert.equal(f.source, 'files');
+    assert.equal(f.rows.length, built.counts.feature);
+  }
+  assert.equal(built.features.source, 'files');
+});
+
+ok('--check fails when a feature row has no entry', () => {
+  const rows = [...cat.featureFileRows(), { id: 'f.not-in-catalog', title: 'Missing' }];
+  const r = cat.checkCatalog(built, { generic: Infinity }, { features: { source: 'table', rows }, dataDir: scratch });
+  assert.equal(r.ok, false);
+  assert.ok(r.errors.some((x: string) => /feature\(s\) from the features table have no glossary entry, e.g. f\.not-in-catalog/.test(x)), r.errors.join('; '));
+});
+
+ok('the export folder may never be a place git commits: outside the checkout or git-ignored only', () => {
+  assert.equal(cat.exportOutsideGit(scratch).ok, true);
+  assert.equal(cat.exportOutsideGit(join(cat.ROOT, '.axf-console/plugins/glossary-index')).ok, true);
+  assert.equal(cat.exportOutsideGit(join(cat.ROOT, 'apps/console-web/plugins/glossary-index')).ok, false);
+  const r = cat.checkCatalog(built, { generic: Infinity }, { dataDir: join(cat.ROOT, 'apps/console-web/plugins/glossary-index') });
+  assert.ok(r.errors.some((x: string) => /would be committed/.test(x)));
+  const saved = cat.loadCatalog();
+  assert.ok(!saved || saved.readOnly === true);
 });
 
 // ---------------- the page's model ----------------
@@ -200,7 +245,9 @@ ok('documentation is generated at every depth and format, exactly the planned fi
   assert.ok(cat.buildCatalog().entries.some((e: { id: string }) => e.id === `docs:${deep.id}`), 'docs are glossary entries');
 });
 
-ok('the build hook rebuilds the catalog for build events and ignores the rest', async () => {
+await ok('the build hook rebuilds the catalog for build events and ignores the rest, and never touches git', async () => {
+  const git = () => execFileSync('git', ['status', '--porcelain', '--untracked-files=all'], { cwd: cat.ROOT, encoding: 'utf8' });
+  const before = git();
   const hook = (await import('./build-hooks.mjs')).default;
   const none = await hook([{ event: 'note', build: { id: 'x' } }]);
   assert.equal(none.rebuilt, false);
@@ -208,6 +255,8 @@ ok('the build hook rebuilds the catalog for build events and ignores the rest', 
   assert.deepEqual(r.builds, ['glossary-index-demos', 'other']);
   const log = JSON.parse(readFileSync(cat.CHANGES_FILE, 'utf8'));
   assert.ok(log.some((l: { build: string }) => String(l.build).includes('glossary-index-demos')) || r.rebuilt === false, 'the change log names the build when something moved');
+  assert.equal(git(), before, 'a build event changes no file git sees');
+  assert.ok(!readFileSync(join(cat.ROOT, 'apps/console-web/plugins/glossary-index/build-hooks.mjs'), 'utf8').match(/child_process|execFile|spawn/), 'the listener runs no git');
 });
 
 ok('every demo command in plugin.json has a route in the server part', () => {

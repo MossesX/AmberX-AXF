@@ -107,10 +107,10 @@ jobs:
           AXF_CI_RUN_ON_MAIN: ${{ vars.AXF_CI_RUN_ON_MAIN }}   # the VPS setting runOnMainAfterMerge, copied here by framework/cli/ci-scope.mjs
         run: node framework/cli/ci-scope.mjs parts --event "${{ github.event_name }}" --ref "${{ github.ref_name }}" --before "${{ github.event.before }}" >> "$GITHUB_OUTPUT"
 
-  # Always on, and light (Node only, no install): the framework's own data, the tracker and the CI scope rules. Runs on
+  # Always on, and light (Node only, no install): the framework's own data and the CI scope rules. Runs on
   # every change, docs-only ones too; skipped only when a push to main runs nothing at all (mode main-skip).
   cheap:
-    name: Always-on cheap checks (validate, tracker, CI scope)
+    name: Always-on cheap checks (validate, CI scope)
     needs: ci-scope
     if: ${{ needs.ci-scope.outputs.cheap == 'true' }}
     runs-on: ubuntu-24.04
@@ -119,7 +119,6 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: node framework/cli/axf.mjs validate --framework
-      - run: node framework/cli/tracker.mjs --check
       - run: node framework/spec/check-ci-scope.mjs                 # ci-scope@1: the path → part map on sample file lists, the modes, runOnMainAfterMerge read and write, this workflow's wiring
 
   # Never runs since the `pull_request` trigger went (a PR starts no run, so ci-scope never answers light). It stays
@@ -155,7 +154,6 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: node framework/cli/axf.mjs validate --framework
-      - run: node framework/cli/tracker.mjs --check
       - run: node framework/cli/plugins.mjs --check
       - run: node framework/cli/project.mjs validate --all          # every project manifest (the build rule)
       - run: node framework/spec/check-project-fixtures.mjs          # JS validator = reference fixtures

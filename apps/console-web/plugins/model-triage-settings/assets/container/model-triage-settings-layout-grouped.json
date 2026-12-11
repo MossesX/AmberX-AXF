@@ -1,0 +1,24 @@
+{
+ "$axf": "asset@1",
+ "type": "container",
+ "id": "model-triage-settings-layout-grouped",
+ "name": "model-triage-settings-layout: Tree beside the grid, grouped by rule",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "The tree on the left; a build's steps are grouped by the gate's rule that decided them (Brett's picks in their own group), so it shows at a glance why each step runs where it does.",
+ "tags": [
+  "ui-choice",
+  "choice-set:model-triage-settings-layout",
+  "choice-option:grouped"
+ ],
+ "data": {
+  "variant": "panel",
+  "header": "none",
+  "padding": "none",
+  "elevation": 0,
+  "collapsible": false,
+  "modelTriage": {
+   "layout": "grouped"
+  }
+ }
+}

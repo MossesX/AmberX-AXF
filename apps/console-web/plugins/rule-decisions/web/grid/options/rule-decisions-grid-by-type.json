@@ -1,0 +1,19 @@
+{
+  "$axf": "asset@1",
+  "type": "settings",
+  "id": "rule-decisions-grid-by-type",
+  "name": "Rule decisions: by decision",
+  "version": "1.0.0",
+  "description": "Grouped by decision type (kept, rewritten, merged, new, switched off, needs a build, open), rule order inside each group.",
+  "author": "Rule decisions plugin",
+  "tags": [
+    "rule-decisions",
+    "ui-choices:rule-decisions-grid"
+  ],
+  "data": {
+    "view": "by-type",
+    "groupBy": "type",
+    "dense": false,
+    "builtFor": "plugin:rule-decisions"
+  }
+}

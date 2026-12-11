@@ -15,14 +15,14 @@
  *   node framework/cli/shipped.mjs backfill --since <YYYY-MM-DD> [--dry] [--json]
  *                                  landed builds since the date with no manifest (store builds, and build_land merges
  *                                  on main whose branch has no store build) → ship each one
- *   node framework/cli/shipped.mjs landed [--since d] [--max n] [--json]   what the orchestrator's tick runs: ship newly landed builds
+ *   node framework/cli/shipped.mjs landed [--since d] [--max n] [--json]   ship newly landed builds by hand (the orchestrator's tick no longer does: rule 30)
  *   node framework/cli/shipped.mjs show <build> [--json]                   the stored manifest
  *   node framework/cli/shipped.mjs list [--since d] [--q text] [--json]    stored manifests (one line each)
  *   node framework/cli/shipped.mjs validate <file|->                       check a manifest (exit 1 with the field errors)
  *
  * Env: AXF_HEADLESS_DIR (session events + meters, default /var/tmp/axf-headless), AXF_PIPELINE_WORKTREES (build
  * worktrees, for .axf-brief.md; default /root/axf-builds), AXF_CONSOLE_ROOT (the console checkout whose UI Review data
- * is read; default /opt/axf), AXF_SHIPPED=off (the tick ships nothing), AXF_SHIPPED_GIT=off (no git) or
+ * is read; default /opt/axf), AXF_SHIPPED=on (the tick ships; off by default since rule 30: features are rows, `framework/cli/features.mjs`), AXF_SHIPPED_GIT=off (no git) or
  * AXF_SHIPPED_GIT_DIR=<repo> (another repo: tests), AXF_SHIPPED_UI_REVIEW=off.
  */
 import { spawnSync } from 'node:child_process';
@@ -320,9 +320,14 @@ export function backfill({ from, dry = false, by = 'backfill', env = process.env
   }
   return { since: since(from), dry, found: found.length, shipped: done };
 }
-/** The orchestrator tick's step: ship builds that landed in the last `days` days and have no manifest (a few per tick). */
+/**
+ * The orchestrator tick's step: ship builds that landed in the last `days` days and have no manifest (a few per tick).
+ * Retired (rule 30, Dec 2026): Shipped features is removed and features are rows of the features table
+ * (`node framework/cli/features.mjs list`), so the tick writes no manifest any more. It runs only when asked for
+ * (AXF_SHIPPED=on: the checks, a one-off backfill before the import).
+ */
 export function shipLanded({ days = 3, max = 3, env = process.env } = {}) {
-  if (env.AXF_SHIPPED === 'off') return { off: true, shipped: [] };
+  if (env.AXF_SHIPPED !== 'on') return { off: true, shipped: [] };
   const from = new Date(Date.now() - days * 86400e3).toISOString();
   const store = loadStore();
   const due = store.builds.filter((b) => !b.deleted && SM.isLanded(b) && (b.mergedAt || b.updatedAt) >= from && !b.shipped && !readManifest(b.id, env)).slice(0, max);
@@ -350,7 +355,7 @@ async function main(argv) {
     return out({ ok: true, ...r, summary: SM.summaryOf(r.manifest) }, `${r.dry ? 'would ship' : 'shipped'} ${r.manifest.id} rev ${r.manifest.rev}${r.created ? ' (build created in the store)' : ''}${r.file ? ` → ${r.file}` : ''}`);
   }
   if (cmd === 'backfill' || cmd === 'landed') {
-    const r = cmd === 'backfill' ? backfill({ from: flag('since'), dry: args.includes('--dry') }) : shipLanded({ days: Number(flag('days')) || 3, max: Number(flag('max')) || 3 });
+    const r = cmd === 'backfill' ? backfill({ from: flag('since'), dry: args.includes('--dry') }) : shipLanded({ days: Number(flag('days')) || 3, max: Number(flag('max')) || 3, env: { ...process.env, AXF_SHIPPED: process.env.AXF_SHIPPED === 'off' ? 'off' : 'on' } });
     return out({ ok: true, ...r }, r.shipped.length ? r.shipped.map((x) => `${x.ok === false || x.error ? '✗' : r.dry ? '·' : '✓'} ${x.id}${x.why ? ` (${x.why})` : ''}${x.error ? `: ${x.error}` : x.created ? ' [created]' : ''}`).join('\n') : 'nothing to ship');
   }
   if (cmd === 'show') { const m = readManifest(id); if (!m) throw Object.assign(new Error(`no manifest for "${id}" (${SHIPPED_REL})`), { code: 2 }); return out(m, JSON.stringify(m, null, 1)); }

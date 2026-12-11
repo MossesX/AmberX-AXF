@@ -194,6 +194,13 @@ t("the dispatcher's brief carries the store's session rules and never a VPS rule
   assert.ok(!brief.includes(home.text), 'the VPS rule never reaches the brief');
 });
 
+// ------------------------------------------------------------------ the store on axf-data
+
+t('the store through data-store@1: local, shadow and cutover (test.build-rules-store.mjs)', () => {
+  const r = spawnSync(process.execPath, [join(HERE, 'test.build-rules-store.mjs')], { encoding: 'utf8', env: { ...process.env, AXF_BUILD_RULES_DIR: '', AXF_GATE_DIR: '' } });
+  assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
+});
+
 try {
   for (const [name, fn] of tests) { try { await fn(); n += 1; } catch (e) { console.error(`✗ ${name}`); throw e; } }
 } finally {

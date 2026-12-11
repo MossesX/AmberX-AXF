@@ -3,6 +3,8 @@
  * catalog models (core/catalog.ts). Run: npx -y tsx framework/spec/check-web-client.mts
  */
 import { readFileSync } from 'node:fs';
+// @ts-ignore plain .mjs CLI module
+import { featureBoard } from '../cli/feature-board.mjs';
 import { join } from 'node:path';
 import { followSse, parseSseText, readSse, sseBackoffMs, sseJson, SseHttpError, type SseFrame } from '../core/sse';
 import { frameToEvent, parseSseText as assistantParse } from '../core/assistant';
@@ -191,7 +193,7 @@ const response = (chunks: string[], status = 200, headers: Record<string, string
   // The real files: every library the old hard-coded lists named is still there, and the new ones appear by themselves.
   const catalog = parseCatalog(json(join(root, 'catalog/catalog.json')));
   const libs = parseLibrariesIndex(json(join(root, 'catalog/libraries.json'))).items;
-  const tracker = parseTracker(json(join(repo, 'tracker.json')));
+  const tracker = parseTracker(JSON.parse(JSON.stringify(featureBoard()))); // the read-only board (feature-board.mjs); no tracker.json is kept
   const cards = libraryCards(catalog, libs, tracker);
   const old = ['settings', 'logging', 'admin', 'accounts', 'profile', 'billing', 'browser', 'media', 'location', 'editor', 'ai', 'vps', 'github', 'work', 'notifications', 'sensors', 'files', 'charts', 'plugins'];
   eq(cards.slice(0, old.length).map((c) => c.id), old, 'the 19 libraries of the old lists come first, in the same order');

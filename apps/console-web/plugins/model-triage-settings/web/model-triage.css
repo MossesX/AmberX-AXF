@@ -1,0 +1,14 @@
+/* Model triage (axp-model-triage): layout only, tokens only (framework/spec/THEMING.md). */
+.axp-model-triage { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xl); min-width: 0; }
+.axp-model-triage__moderow { display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-sm) var(--fx-dens-gap-lg); align-items: center; }
+.axp-model-triage__flat, .axp-model-triage__say, .axp-model-triage__detail { margin: 0; }
+.axp-model-triage__detail { padding: var(--fx-dens-gap-lg); }
+.axp-model-triage__cell { display: flex; flex-direction: column; gap: var(--fx-dens-gap-2xs); min-width: 0; }
+.axp-model-triage__cell > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.axp-model-triage__body { display: grid; grid-template-columns: minmax(calc(var(--fx-space) * 60), 1fr) minmax(0, 2fr); gap: var(--fx-dens-gap-xl); align-items: start; }
+.axp-model-triage__tree { max-block-size: calc(var(--fx-space) * 160); overflow: auto; }
+.axp-model-triage.is-layout-picker .axp-model-triage__body { grid-template-columns: minmax(0, 1fr); }
+
+:where([data-fx-narrow], [data-fx-small], [data-fx-tiny]) .axp-model-triage__body { grid-template-columns: minmax(0, 1fr); }
+:where([data-fx-narrow], [data-fx-small], [data-fx-tiny]) .axp-model-triage__tree { max-block-size: calc(var(--fx-space) * 80); }
+:where([data-fx-narrow], [data-fx-small], [data-fx-tiny]) .axp-model-triage__cell > * { white-space: normal; overflow-wrap: anywhere; }

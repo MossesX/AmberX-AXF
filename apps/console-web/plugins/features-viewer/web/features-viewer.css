@@ -1,0 +1,11 @@
+/* Features viewer: layout only; every colour, size and spacing is a theme token (framework/spec/THEMING.md). */
+.axp-features-viewer__filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(calc(var(--fx-space) * 20), max-content); align-items: end; gap: var(--fx-dens-gap-xl); }
+.axp-features-viewer__search, .axp-features-viewer__status { min-width: 0; }
+.axp-features-viewer__grid { min-width: 0; }
+.axp-features-viewer__title, .axp-features-viewer__clip { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.axp-features-viewer__detail { display: grid; gap: var(--fx-dens-gap-xl); padding-block: var(--fx-dens-gap-xl); min-width: 0; }
+.axp-features-viewer__notes { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.axp-features-viewer__facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--fx-space) * 28), 1fr)); gap: var(--fx-dens-gap-md) var(--fx-dens-gap-2xl); margin: 0; }
+.axp-features-viewer__fact { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--fx-dens-gap-xl); min-width: 0; }
+.axp-features-viewer__fact dt { color: var(--fx-muted); }
+.axp-features-viewer__fact dd { margin: 0; overflow-wrap: anywhere; }

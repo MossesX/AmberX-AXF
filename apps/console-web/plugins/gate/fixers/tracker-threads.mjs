@@ -1,7 +1,8 @@
 /**
- * Fixer `tracker-threads` (build rules `threads-log`, tracker): after a build, tracker.json is regenerated from
- * framework/catalog/status.json (`framework/cli/tracker.mjs`) and _claude/THREADS.md has the build's row in Active.
- * The row is added only when no line names the build id in backticks; the tracker is written only when it changes.
+ * Fixer `tracker-threads` (build rules `threads-log`, tracker): after a build, every catalog feature has a status
+ * (`framework/cli/feature-board.mjs --check`, read only: the generated tracker.json is gone and features are rows of
+ * the features table, `framework/cli/features.mjs`) and _claude/THREADS.md has the build's row in Active.
+ * The row is added only when no line names the build id in backticks.
  *
  * CLI: node apps/console-web/plugins/gate/fixers/tracker-threads.mjs [check|fix] --build <id> [--dry-run] [--json]
  */
@@ -31,23 +32,22 @@ export function withRow(text, b, day) {
   return `${text.slice(0, end + 1)}${threadsRow(b, day)}\n${text.slice(end + 1)}`;
 }
 
-const tracker = (ctx, args) => spawnSync(process.execPath, [join(rootOf(ctx), 'framework/cli/tracker.mjs'), ...args], { cwd: rootOf(ctx), encoding: 'utf8', timeout: 60000 });
+const board = (ctx, args) => spawnSync(process.execPath, [join(rootOf(ctx), 'framework/cli/feature-board.mjs'), ...args], { cwd: rootOf(ctx), encoding: 'utf8', timeout: 60000 });
 
 export function check(ctx = {}) {
   const missing = [];
-  const t = tracker(ctx, ['--check']);
-  if (t.status !== 0) missing.push(`tracker: ${(t.stdout || t.stderr || '').trim().split('\n').pop()}`);
+  const t = board(ctx, ['--check']);
+  if (t.status !== 0) missing.push(`feature status: ${(t.stdout || t.stderr || '').trim().split('\n').pop()}`);
   const b = ctx.build;
   if (b?.id && !hasRow(readText(join(rootOf(ctx), THREADS_REL)), b.id)) missing.push(`THREADS: no row for ${b.id}`);
-  return result(id, { ok: !missing.length, missing, detail: missing.length ? missing.join('; ') : 'tracker and THREADS are current' });
+  return result(id, { ok: !missing.length, missing, detail: missing.length ? missing.join('; ') : 'feature status and THREADS are current' });
 }
 
 export function fix(ctx = {}, { dryRun = false } = {}) {
   const planned = []; const changed = [];
   const root = rootOf(ctx);
-  const before = readText(join(root, 'tracker.json'));
-  if (dryRun) planned.push('tracker.json (regenerate)');
-  else { const t = tracker(ctx, []); if (t.status !== 0) return result(id, { ok: false, unfixable: `tracker.mjs failed: ${(t.stderr || t.stdout).trim().slice(-300)}` }); if (readText(join(root, 'tracker.json')) !== before) changed.push('tracker.json'); }
+  // a catalog feature with no status is not something a fixer can decide: it needs its entry in the status map
+  if (!dryRun) { const t = board(ctx, ['--check']); if (t.status !== 0) return result(id, { ok: false, unfixable: `feature status: ${(t.stdout || t.stderr).trim().slice(-300)}` }); }
   const b = ctx.build;
   if (b?.id) {
     const f = join(root, THREADS_REL);

@@ -16,6 +16,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / "server"))
 os.environ["AXF_CLAUDE_ACCOUNTS_DATA_DIR"] = tempfile.mkdtemp()
+SETTINGS = Path(tempfile.mkdtemp()) / "settings.json"   # the Claude settings document (accounts.mode lives there)
+os.environ["AXF_CLAUDE_SETTINGS_FILE"] = str(SETTINGS)
 
 from fastapi import FastAPI, Request  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -282,30 +284,116 @@ mod._forget_read()
 ok(mod.api_health()["status"] == "error" and "daily cap" in mod.api_health()["summary"], "API health: over the (lowered) $8 cap is an error")
 ok(SECRET not in (data / "workers.json").read_text(), "workers.json holds names and numbers only")
 
-print("one account")
+print("account mode (accounts.mode: one | multi)")
 reset()
 hub.answer = {"ok": 'held: true\n{"status": "held", "job_id": "0f9c1a2b-1111-2222-3333-444455556666"}'}
-g = c.get("/p/build-account").json()
-ok(g["buildAccount"] == "" and g["consoleMatches"] and [o["name"] for o in g["options"]] == ["account-1", "account-2", "account-3"], "off by default; only subscription logins can be picked")
-ok(c.post("/p/build-account", json={"name": "key-1"}).status_code == 409 and not hub.calls, "an API key is refused")
-ok(c.post("/p/build-account", json={"name": "ghost"}).status_code == 404, "an unknown account is a 404")
-r = c.post("/p/build-account", json={"name": "Account 1"}).json()
-ok(r["buildAccount"] == "account-1" and r["state"] == "done" and not hub.calls, "the console's own account: saved, nothing to switch")
-ok(json.loads((data / "workers.json").read_text())["buildAccount"] == "account-1", "workers.json holds it (the launcher and dispatcher read it)")
+BRETT = types.SimpleNamespace(admin=True, name="Brett")
+doc = lambda: json.loads(SETTINGS.read_text())  # noqa: E731
+cfg = lambda: json.loads((data / "workers.json").read_text())  # noqa: E731
+user[0] = None
+g = c.get("/p/mode").json()
+ok(g["mode"] == "multi" and g["accounts.mode"] == "multi" and g["account"] == "" and g["buildAccount"] == "" and g["consoleMatches"], "multi by default, nothing picked")
+ok([o["name"] for o in g["options"]] == ["account-1", "account-2", "account-3"], "only subscription logins can be picked")
+ok(g["canChange"] is False, "the console token reads it and is told it can't change it")
+for body in ({"mode": "one", "account": "account-1"}, {"mode": "multi"}):
+    ok(c.post("/p/mode", json=body).status_code == 403, f"the console token (sessions, MCP, voice) can't set the mode: {body}")
+ok(c.post("/p/build-account", json={"name": "account-1"}).status_code == 403 and c.post("/p/build-account", json={"name": "off"}).status_code == 403, "nor through the older build-account route")
+user[0] = types.SimpleNamespace(admin=False, name="guest")
+ok(c.get("/p/mode").status_code == 403 and c.post("/p/mode", json={"mode": "one"}).status_code == 403, "a non-admin neither reads nor sets it")
+svc = plugin_services.get("axf.claude-accounts@1")
+try:
+    svc.set_build_account("account-1", "another-plugin")
+    refused = False
+except mod.HTTPException as e:
+    refused = e.status_code == 403
+ok(refused and svc.mode()["mode"] == "multi" and svc.build_account()["buildAccount"] == "", "the capability reads the mode; another plugin can't pick the account")
+ok(not SETTINGS.exists() and not cfg().get("buildAccount") and not hub.calls, "nothing was written or sent by any refused caller")
+
+user[0] = BRETT
+ok(c.get("/p/mode").json()["canChange"] is True, "Brett's own session may change it")
+ok(c.post("/p/mode", json={"mode": "both"}).status_code == 422, "a mode that is not one or multi is refused")
+ok(c.post("/p/mode", json={"mode": "one", "account": "key-1"}).status_code == 409 and not hub.calls, "an API key is refused")
+ok(c.post("/p/mode", json={"mode": "one", "account": "ghost"}).status_code == 404, "an unknown account is a 404")
+ok(c.post("/p/mode", json={"mode": "one", "account": "a;rm -rf /"}).status_code == 400 and not SETTINGS.exists(), "a bad name never gets as far as a write")
+r = c.post("/p/mode", json={"mode": "one"}).json()
+ok(r["mode"] == "one" and r["account"] == "account-1" and r["state"] == "done" and not hub.calls, "one-account mode with no account named: the console's own account, nothing to switch")
+ok(doc()["$axf"] == "claude-settings@1" and doc()["values"] == {"accounts.mode": "one", "accounts.account": "account-1"}, "the Claude settings document holds the mode and the pick (the router and the watchdog read them there)")
+ok(doc()["changed"]["accounts.mode"]["by"] == "Brett" and doc()["changed"]["accounts.mode"]["via"] == "console", "with who changed it")
+ok(cfg()["buildAccount"] == "account-1", "workers.json mirrors the pick (the dispatcher reads it)")
 d = c.post("/p/routing/test", json={"job": {"jobType": "build"}}).json()
 ok(d["account"] == "account-1" and d.get("buildAccount") == "account-1", f"the preview sends every job to it: {d['why']}")
-r = c.post("/p/build-account", json={"name": "account-2"}).json()
-ok(r["buildAccount"] == "account-2" and r["state"] == "waiting" and hub.calls[0][1]["command"] == f"{mod.SCRIPT} use account-2", "another account: saved now, the console's switch is the held call")
-g = c.get("/p/build-account").json()
-ok(g["buildAccount"] == "account-2" and not g["consoleMatches"] and g["pending"]["name"] == "account-2", "the console is not on it yet and the switch shows as waiting")
+v = c.get("/p/accounts").json()
+ok(v["mode"] == "one" and "account-1" in v["note"] and "no other account takes over" in v["note"], "the accounts view says the mode and what it means")
+r = c.post("/p/mode", json={"mode": "one", "account": "Account 2"}).json()
+ok(r["account"] == "account-2" and r["state"] == "waiting" and hub.calls[0][1]["command"] == f"{mod.SCRIPT} use account-2", "another account: saved now, the console's switch is the held call")
+ok(doc()["values"]["accounts.account"] == "account-2" and cfg()["buildAccount"] == "account-2", "both stores hold the new pick")
+g = c.get("/p/mode").json()
+ok(g["mode"] == "one" and g["account"] == "account-2" and g["effective"] == "account-2" and not g["consoleMatches"] and g["pending"]["name"] == "account-2", "the console is not on it yet and the switch shows as waiting")
+ok(c.get("/p/build-account").json()["buildAccount"] == "account-2", "the older build-account read answers the same pick")
+
 reset()
+user[0] = None
+ok(post("/p/use", {"name": "account-3"}).status_code == 403 and not hub.calls, "one-account mode: the console token can't switch the console to another account")
+try:
+    svc.use("account-3", "ai-keys")
+    refused = False
+except mod.HTTPException as e:
+    refused = e.status_code == 403
+ok(refused and not hub.calls and doc()["values"]["accounts.account"] == "account-2", "nor can another plugin's switch: nothing switches accounts")
+ok(post("/p/use", {"name": "account-1"}).json()["state"] == "done", "asking for the account the console is on still answers done")
+user[0] = BRETT
 r = post("/p/use", {"name": "account-3"})
-ok(json.loads((data / "workers.json").read_text())["buildAccount"] == "account-3", "switching the console moves the one account with it")
+ok(r.json()["state"] == "waiting" and doc()["values"]["accounts.account"] == "account-3" and cfg()["buildAccount"] == "account-3", "Brett's own switch moves the pick with it")
+
 reset()
-ok(c.post("/p/build-account", json={"name": "off"}).json()["buildAccount"] == "" and not hub.calls, "off: the normal routing again, nothing sent")
-svc = plugin_services.get("axf.claude-accounts@1")
-ok(svc.build_account()["buildAccount"] == "" and svc.set_build_account("account-1", "test")["buildAccount"] == "account-1", "the capability reads and sets it too")
-svc.set_build_account("off", "test")
+r = c.post("/p/mode", json={"mode": "multi"}).json()
+ok(r["mode"] == "multi" and r["buildAccount"] == "" and not hub.calls, "multi: the normal routing again, nothing sent")
+ok(doc()["values"] == {"accounts.mode": "multi", "accounts.account": ""} and cfg()["buildAccount"] == "", "mode multi and no pick in both stores")
+ok("least busy worker" in c.get("/p/accounts").json()["note"], "the accounts note is the routing one again")
+ok(c.post("/p/build-account", json={"name": "account-1"}).json()["mode"] == "one" and doc()["values"]["accounts.mode"] == "one", "the older route with a name = one-account mode on it")
+ok(c.post("/p/build-account", json={"name": "off"}).json()["mode"] == "multi" and doc()["values"]["accounts.mode"] == "multi", "and off = multi")
+
+# an older pin (buildAccount set on the host, no mode saved) still holds every build: shown, and cleared by choosing multi
+mod._save_config({**mod._raw_config(), "buildAccount": "account-3"}, "host", True)
+g = c.get("/p/mode").json()
+ok(g["mode"] == "multi" and g["pinned"] == "account-3" and g["buildAccount"] == "account-3", "an older pin shows in multi mode")
+ok(c.post("/p/mode", json={"mode": "multi"}).json()["buildAccount"] == "" and c.get("/p/mode").json()["pinned"] == "", "choosing multi again clears it")
+SETTINGS.write_text(json.dumps({"$axf": "claude-settings@1", "values": {"accounts.mode": "Three", "noWait.enabled": True}, "changed": {"noWait.enabled": {"by": "brett"}}}))
+ok(c.get("/p/mode").json()["mode"] == "multi" and c.get("/p/mode").json()["stored"] is False, "anything but one or multi reads as the default")
+c.post("/p/mode", json={"mode": "one", "account": "account-1"})
+ok(doc()["values"]["noWait.enabled"] is True and doc()["changed"]["noWait.enabled"] == {"by": "brett"} and doc()["values"]["accounts.mode"] == "one", "every other Claude setting in the document is kept")
+SETTINGS.write_text("{not json")
+ok(c.post("/p/mode", json={"mode": "multi"}).status_code == 503 and SETTINGS.read_text() == "{not json", "a document that can't be read is never written over")
+SETTINGS.unlink()
+
+
+class Settings:
+    """axf.claude-settings@1 as this plugin uses it."""
+
+    def __init__(self) -> None:
+        self.answer: dict = {"ok": True}
+        self.calls: list[tuple] = []
+
+    def set_for(self, request: object, values: dict) -> dict:
+        self.calls.append((getattr(getattr(request, "state", None), "axf_user", None), values))
+        return self.answer
+
+
+cs = Settings()
+plugin_services.provide("axf.claude-settings@1", cs, "claude-settings")
+c.post("/p/mode", json={"mode": "one", "account": "account-1"})
+ok(cs.calls[-1] == (BRETT, {"accounts.mode": "one", "accounts.account": "account-1"}) and not SETTINGS.exists(), "the Claude settings service takes the change when it lists the keys (it sees the request, so it checks the owner itself)")
+cs.answer = {"ok": False, "code": "denied", "message": "accounts.mode is owner-only"}
+before = cfg()["buildAccount"]
+ok(c.post("/p/mode", json={"mode": "multi"}).status_code == 403 and cfg()["buildAccount"] == before, "its refusal is a 403 and nothing else changes")
+cs.answer = {"ok": False, "code": "unavailable", "message": "node is missing"}
+ok(c.post("/p/mode", json={"mode": "multi"}).status_code == 503 and not SETTINGS.exists(), "its failure is a 503, not a write behind its back")
+cs.answer = {"ok": False, "code": "not_found", "message": "no Claude setting accounts.mode"}
+ok(c.post("/p/mode", json={"mode": "multi"}).status_code == 200 and doc()["values"]["accounts.mode"] == "multi", "keys it doesn't list yet: the document is written here")
+plugin_services.withdraw("claude-settings")
+SETTINGS.unlink()
+user[0] = BRETT
+reset()
 
 # account-switch@1: the systems check item for jobs waiting for an account, and its Auto fix (the retry pass)
 _sw = tempfile.mkdtemp(prefix="axf-switch-health-")

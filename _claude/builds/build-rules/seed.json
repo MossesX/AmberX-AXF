@@ -1019,13 +1019,13 @@
     {
       "$axf": "build-rule@1",
       "id": "feature-status-tracker",
-      "title": "Feature status and build queue updated, then tracker.mjs",
-      "text": "Feature status: framework/catalog/status.json, then `node framework/cli/tracker.mjs`. Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.",
+      "title": "Feature status and build queue updated",
+      "text": "Feature status: framework/catalog/status.json; read the features with `node framework/cli/features.mjs list` (the tracker is gone, nothing to regenerate). Heavy steps (npm/vite builds, Playwright) go through `node framework/cli/agent-slots.mjs heavy -- <cmd>`.",
       "doer": "session",
       "kind": "mechanical",
       "phase": "gate",
       "enabled": true,
-      "check": "node framework/cli/tracker.mjs --check",
+      "check": "node framework/cli/feature-board.mjs --check",
       "autofix": "",
       "briefBlock": "rules",
       "applies": "builds",
@@ -1053,34 +1053,6 @@
           "to": 58,
           "text": "When you finish building a step, call `build_step` with action \"complete\": the epic and its linked features are marked built in the feature tracker, and steps that depended on it are re-checked for rework.",
           "pass": 2
-        }
-      ],
-      "rev": 1,
-      "createdAt": "2026-11-15T14:30:00Z",
-      "updatedAt": "2026-11-15T14:30:00Z",
-      "updatedBy": "migration"
-    },
-    {
-      "$axf": "build-rule@1",
-      "id": "shipped-features",
-      "title": "Every feature is a row in the Shipped features ledger (build-hook)",
-      "text": "Shipped features (Nov 4 2026): every feature from planned to live is one row in the Shipped features ledger (`apps/console-web/plugins/shipped-features`, SQLite, feature-ledger@1). Builds need nothing extra: every builds store write fires build-hook@1 (`framework/cli/build-hooks.mjs`), which plans a created build's steps as features (or edits of existing ones) with his verbatim words. Every deploy script logs what went live with `axf_deploy_log` (deploy-log@1). Contracts Fable-reviewed Nov 6 2026 (`_claude/builds/reports/shipped-features.md` → Fable review).",
-      "doer": "vps",
-      "kind": "mechanical",
-      "phase": "after",
-      "enabled": true,
-      "check": "fixer:shipped-features",
-      "autofix": "shipped-features",
-      "briefBlock": "rules",
-      "applies": "builds",
-      "when": {},
-      "sources": [
-        {
-          "source": "CLAUDE.md:126",
-          "file": "CLAUDE.md",
-          "line": 126,
-          "text": "**Shipped features (Nov 4 2026):** every feature from planned to live is one row in the Shipped features ledger (`apps/console-web/plugins/shipped-features`, SQLite, feature-ledger@1). Builds need nothing extra: every builds store write fires build-hook@1 (`framework/cli/build-hooks.mjs`), which plans a created build's steps as features (or edits of existing ones) with his verbatim words. Every deploy script logs what went live with `axf_deploy_log` (deploy-log@1). Contracts Fable-reviewed Nov 6 2026 (`_claude/builds/reports/shipped-features.md` → Fable review). <!-- axf-plugin:shipped-features -->",
-          "pass": 1
         }
       ],
       "rev": 1,
@@ -4169,6 +4141,6 @@
     "file": "_claude/builds/reports/build-rules-tab-gate-rules-vps-owns/inventory.json",
     "at": "2026-11-15T14:30:00Z",
     "pass": 2,
-    "count": 120
+    "count": 119
   }
 }

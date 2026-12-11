@@ -1,0 +1,24 @@
+{
+ "$axf": "asset@1",
+ "type": "container",
+ "id": "model-triage-settings-layout-picker",
+ "name": "model-triage-settings-layout: One picker over the grid",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "No tree: one picker (every open build and every rule group) above a full-width grid. Most room for the grid, but steps are not listed until a build is picked.",
+ "tags": [
+  "ui-choice",
+  "choice-set:model-triage-settings-layout",
+  "choice-option:picker"
+ ],
+ "data": {
+  "variant": "panel",
+  "header": "none",
+  "padding": "none",
+  "elevation": 0,
+  "collapsible": false,
+  "modelTriage": {
+   "layout": "picker"
+  }
+ }
+}

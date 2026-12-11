@@ -1,0 +1,63 @@
+{
+ "$axf": "asset@1",
+ "type": "toolbar",
+ "id": "features-viewer-toolbar-grouped",
+ "name": "features-viewer-toolbar: Grouped",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "Two labelled groups: Data (Refresh) and View (Clear filters, Open all). Shown with the Shipped status filter in use.",
+ "tags": [
+  "ui-choice",
+  "choice-set:features-viewer-toolbar",
+  "choice-option:grouped"
+ ],
+ "data": {
+  "scope": "view:features-viewer",
+  "variant": "icons-labels",
+  "align": "start",
+  "showSearch": false,
+  "overflow": {
+   "when": "auto",
+   "keep": 1,
+   "label": "More"
+  },
+  "groups": [
+   {
+    "id": "data",
+    "label": "Data",
+    "items": [
+     {
+      "id": "refresh",
+      "icon": "refresh",
+      "label": "Refresh",
+      "action": "handler:features-viewer.refresh",
+      "badge": "state:count",
+      "priority": 300,
+      "overflow": "never"
+     }
+    ]
+   },
+   {
+    "id": "view",
+    "label": "View",
+    "items": [
+     {
+      "id": "clear",
+      "icon": "x",
+      "label": "Clear filters",
+      "action": "handler:features-viewer.clear",
+      "enabledWhen": "filtered",
+      "priority": 250
+     },
+     {
+      "id": "expand",
+      "icon": "list",
+      "label": "Open all",
+      "action": "handler:features-viewer.expand",
+      "priority": 200
+     }
+    ]
+   }
+  ]
+ }
+}
