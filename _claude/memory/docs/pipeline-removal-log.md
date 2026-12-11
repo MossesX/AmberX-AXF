@@ -3,7 +3,8 @@
 Brett's memory-file rule: a line before every change (time UTC, what, why), the result after it. Re-read every 20 minutes and before every commit.
 
 ## NEEDS BRETT
-(nothing yet)
+- Gate plugin removal also took the console's axHub approval-rules editor, veto-pass tab, hub passes and Go pass pages (axHub web keeps Go pass; token-control keeps its pass view). Say if you want them back as their own small plugin.
+- claude-sync holds ~790 items (repo vs hub) after this build, incl. shared:rules/RULES.md and THREADS.md; the repo copy (this PR) is the one to keep. Rule says you pick: one tap.
 
 ## Goals (from the brief)
 1. Delete the build store from the repo (keep `_claude/builds/reports/` only).
@@ -61,3 +62,4 @@ Brett's memory-file rule: a line before every change (time UTC, what, why), the 
 - 2026-12-11T16:01:16Z rules: _claude/rules/RULES.md — drop Pending builds, Build profiles, One build ID, orchestrator-updates-glossary; shared RULES.md — drop Check the pending build list, Check the queue for clashes, Only the lander merges (keep its 'Every change through a PR' part, minus the builds-live exception); trim builds settings and Send to build mentions.
 - 2026-12-11T16:02:31Z _claude docs: THREADS (Live build log + 75 pipeline rows + 12 carry-on blocks), STATUS (7 entries, 2 sections, + removal entry), delete pipeline-only docs: memory/docs/{auto-lander,build-manager(+dir),build-reporting,build-steps,ci-skip-gate,codebase-changes(+dir),feature-matrix,priority-tags}.md, RESTART-PROMPT.md, shared plan prompt-profiles-and-queue-reconciler, session note shipped-features. History (decisions.md, dated handoffs/sessions, handoff kit snapshot, reports) kept as history.
 - 2026-12-11T16:06:00Z local CI run 1: 59/61 single-line checks pass (2 = VPS env vars AXF_CLAUDE_ACCOUNT/CLAUDE_CONFIG_DIR; pass without). Run 2 (web/python block + plugin tests) found: default-job-type settings assets (deleted everywhere), page-toolbar voice fixture (regenerated), check-settings-iface needs text-threads default (CI writes it earlier in the job; main lacks it too), check-windows needs framework/node_modules (CI installs). tsc clean after removing an unused rt in systems-check panels. Report drafted.
+- 2026-12-11T16:17:41Z local CI run 2 done: remaining real failures fixed (toolbar tests for claude-accounts / plan-studio-2, hubPages test pointed at gate's pages); env-only failures pass without the env. Console build ok; server smoke 52 plugins 0 errors, 91 MCP tools, none pipeline. NOTE for Brett: gate also hosted approval-rules editor, veto passes tab, hub passes, Go pass (console) — gone with it. Re-read log; commit, push, PR.

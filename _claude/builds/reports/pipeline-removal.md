@@ -98,9 +98,18 @@ main, queue clashes, only the lander merges; "every change through a PR" stays, 
   empty crew and refuses bookings (503), as it was built to.
 - `axf-doctor` and `axf-maintenance` crons are not the pipeline and stay installed.
 
+## Went with the gate plugin (not pipeline, flagged for Brett)
+
+The gate plugin ("VPS Configuration") also hosted four screens that are not the pipeline: the axHub approval-rules
+editor, the console's veto-pass tab, the axHub timed passes and the Go pass page. They went with it. axHub's own web app
+still has its Go pass page and token-control still has its pass view; the approval-rules editor and the passes tab
+would need a small plugin of their own if Brett wants them back in the console.
+
 ## Tests
 
 Every single-line check of `android.yml`'s cheap, light, engine and console jobs, the console web/Python block, every
 plugin `test.py` / `test.mjs` / `test.mts` / `toolbar.test.mjs`, the axf-data tests on a throwaway Postgres, the
-deploy tests and the console typecheck were run locally before the PR (results in the log); CI then runs once on the
-branch.
+deploy tests, the console typecheck and production build, and the server smoke (52 plugins load with no error, 91 MCP
+tools, none of the pipeline's) were run locally before the PR. The only local failures were the VPS's own environment
+(the `python` alias, `AXF_CLAUDE_ACCOUNT` / `CLAUDE_CONFIG_DIR` / `AXF_ACCOUNT_SWITCHES` set in its shell, untracked
+hub-sync files, `framework/node_modules` that CI installs); each passes without it. CI then runs once on the branch.
