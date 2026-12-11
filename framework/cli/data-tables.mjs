@@ -53,11 +53,10 @@ function walk(dir, base = dir) {
 export const SETS = {
   plan: {
     step: 's4.2',
-    title: 'plan, Plan Studio, profiles, projects, plan media',
+    title: 'plan, Plan Studio, projects, plan media',
     files(P) {
       const fw = join(P, 'amberx-axf/_data/framework/plan');
-      const out = ['plan.json', 'profiles.json', 'projects.json'].map((f) => join(fw, f)).filter(existsSync);
-      out.push(...walk(join(fw, 'profiles')).filter((f) => f.endsWith('/framework/plan/plan.json')).map((f) => join(fw, 'profiles', f)));
+      const out = ['plan.json', 'projects.json'].map((f) => join(fw, f)).filter(existsSync);
       out.push(...walk(join(fw, 'media')).map((f) => join(fw, 'media', f)));
       for (const p of existsSync(P) ? readdirSync(P) : []) { const m = join(P, p, '_data/project.manifest.json'); if (existsSync(m)) out.push(m); }
       out.push(...walk(join(P, 'amberx-axf/_data/plan-studio')).map((f) => join(P, 'amberx-axf/_data/plan-studio', f)));
@@ -66,8 +65,7 @@ export const SETS = {
       return out;
     },
     tables: {
-      plan_items: (k, d) => (/^console\/framework\/plan\/(profiles\/[^/]+\/framework\/plan\/)?plan\.json$/.test(k) ? (dicts(d.features) ? len(d.features) : 0) + (scalars(d.statuses) ? len(d.statuses) : 0) : 0),
-      plan_profiles: (k, d) => (k === 'console/framework/plan/profiles.json' && dicts(d.profiles) ? len(d.profiles) : 0),
+      plan_items: (k, d) => (/^console\/framework\/plan\/plan\.json$/.test(k) ? (dicts(d.features) ? len(d.features) : 0) + (scalars(d.statuses) ? len(d.statuses) : 0) : 0),
       plan_projects: (k, d) => (k === 'console/framework/plan/projects.json' && dicts(d.projects) ? len(d.projects) : 0),
       projects: (k) => (/^console\/(projects\/[^/]+\/)?project\.manifest\.json$/.test(k) ? 1 : 0),
       plan_media: (k) => (k.startsWith('console/framework/plan/media/') ? 1 : 0),
@@ -78,7 +76,7 @@ export const SETS = {
       planner_tree: (k, d) => (k === 'planner/v2/tree.json' ? (dicts(d.items) ? len(d.items) : 0) + (dicts(d.trash) ? len(d.trash) : 0) : 0),
     },
     namespaces: ['planner'],
-    keys: { console: ['framework/plan/plan.json', 'framework/plan/profiles.json', 'framework/plan/projects.json', 'framework/plan/media/', 'project.manifest.json', 'projects/'], planner: ['v2/'] },
+    keys: { console: ['framework/plan/plan.json', 'framework/plan/projects.json', 'framework/plan/media/', 'project.manifest.json', 'projects/'], planner: ['v2/'] },
     // held on the files while the namespace is cut over: Plan Studio 2's tree is written by tree.mjs, which only reaches
     // axf-data from this build on (data-files); until every writer runs it, a key override keeps both old and new code
     // on the file. `--keys` copies it once more and flips it with the console keys.
@@ -90,13 +88,12 @@ export const SETS = {
     files(P) {
       const fw = join(P, 'amberx-axf/_data/framework');
       const out = ['catalog/status.json', 'catalog/libraries.json', 'schemas/project-rules.json'].map((f) => join(fw, f)).filter(existsSync);
-      out.push(...walk(join(fw, 'plan/profiles')).filter((f) => /\/framework\/(catalog\/(status|libraries)|schemas\/project-rules)\.json$/.test(f)).map((f) => join(fw, 'plan/profiles', f)));
       return out;
     },
     tables: {
-      catalog_features: (k, d) => (/^console\/framework\/(plan\/profiles\/[^/]+\/framework\/)?catalog\/status\.json$/.test(k) && d && typeof d === 'object' && !Array.isArray(d) ? Object.values(d).filter((v) => v && typeof v === 'object' && !Array.isArray(v)).length : 0),
-      catalog_libraries: (k, d) => (/^console\/framework\/(plan\/profiles\/[^/]+\/framework\/)?catalog\/libraries\.json$/.test(k) && dicts(d.items) ? len(d.items) : 0),
-      project_rules: (k, d) => (/^console\/framework\/(plan\/profiles\/[^/]+\/framework\/)?schemas\/project-rules\.json$/.test(k) ? (dicts(d.rules) ? len(d.rules) : 0) + (scalars(d.knownKeys) ? len(d.knownKeys) : 0) : 0),
+      catalog_features: (k, d) => (/^console\/framework\/catalog\/status\.json$/.test(k) && d && typeof d === 'object' && !Array.isArray(d) ? Object.values(d).filter((v) => v && typeof v === 'object' && !Array.isArray(v)).length : 0),
+      catalog_libraries: (k, d) => (/^console\/framework\/catalog\/libraries\.json$/.test(k) && dicts(d.items) ? len(d.items) : 0),
+      project_rules: (k, d) => (/^console\/framework\/schemas\/project-rules\.json$/.test(k) ? (dicts(d.rules) ? len(d.rules) : 0) + (scalars(d.knownKeys) ? len(d.knownKeys) : 0) : 0),
     },
     namespaces: [],
     keys: { console: ['framework/catalog/status.json', 'framework/catalog/libraries.json', 'framework/schemas/project-rules.json'] },

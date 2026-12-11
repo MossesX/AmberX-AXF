@@ -193,10 +193,9 @@ def _data_watch() -> tuple[Path, ...]:
         projects = Path(os.environ.get("AXHUB_PROJECTS_DIR") or "/projects") / "amberx-axf" / "_data"
         if projects.is_dir():
             roots.append(projects)
-    # the builds store is the axf-data tables (Pipeline 2.0): no store.json to watch; the folder still holds reports
-    out: list[Path] = [ROOT / "_claude" / "builds"]
+    out: list[Path] = []
     for r in roots:
-        out += [r / "framework" / "plan", r / "framework" / "plan" / "profiles.json", r / "framework" / "catalog", r / "builds"]
+        out += [r / "framework" / "plan", r / "framework" / "catalog"]
     return tuple(out)
 
 

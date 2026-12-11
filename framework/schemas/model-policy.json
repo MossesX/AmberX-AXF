@@ -1,7 +1,7 @@
 {
   "$axf": "model-policy@1",
   "since": "2026-11-01",
-  "rule": "Opus or Fable only, never Sonnet (or Haiku). Fable for anything that might need it: audits, debugging, root-cause work, pipeline / orchestrator / lander / builds-store code, merges and conflicts, CI fixes, security, Android, architecture, schemas and contracts, any judgment call. Opus only for work that clearly does not: renames, copy edits, moving files, simple styling, docs, boilerplate. Unsure = Fable. An unknown model is an error, never a silent Opus.",
+  "rule": "Opus or Fable only, never Sonnet (or Haiku). Fable for anything that might need it: audits, debugging, root-cause work, merges and conflicts, CI fixes, security, Android, architecture, schemas and contracts, any judgment call. Opus only for work that clearly does not: renames, copy edits, moving files, simple styling, docs, boilerplate. Unsure = Fable. An unknown model is an error, never a silent Opus.",
   "tiers": [
     "haiku",
     "sonnet",
@@ -48,20 +48,7 @@
       "hang(?:s|ing)?",
       "stuck",
       "post[- ]?mortems?",
-      "pipelines?",
-      "orchestrat(?:or|ors|ion|e|es)",
-      "dispatch(?:er|ers|es|ing)?",
-      "landers?",
-      "auto[- ]?land(?:er|s|ing)?",
-      "landing[- ]line",
-      "watchdogs?",
-      "builds?[- ]store",
-      "store\\.json",
-      "splitters?",
-      "launchers?",
-      "headless",
       "merg(?:e|es|ed|ing)",
-      "merge[- ]queue",
       "conflicts?",
       "rebas(?:e|es|ed|ing)",
       "cherry[- ]pick(?:s|ed|ing)?",
@@ -154,7 +141,7 @@
   },
   "switches": {
     "since": "2026-11-03",
-    "rule": "A build may switch to a lower model on its own (recorded, no approval). Switching to a higher model needs Brett's explicit approval: his own signed-in console click or an axHub approval (confirm, never a veto countdown). A session, agent, headless build or the orchestrator never approves an upgrade; a session that reaches one stops and asks.",
+    "rule": "A build may switch to a lower model on its own (recorded, no approval). Switching to a higher model needs Brett's explicit approval: his own signed-in console click or an axHub approval (confirm, never a veto countdown). A session, agent or headless build never approves an upgrade; a session that reaches one stops and asks.",
     "upgrade": "approval",
     "downgrade": "record"
   }

@@ -161,7 +161,7 @@
   },
   "pluginKey": {
    "own": "ui-review/items.json",
-   "ok": "plugins/shipped-features/ledger.sqlite",
+   "ok": "plugins/sample-ledger/ledger.sqlite",
    "nested": "plugins/sample-plugin/chats/2026/a.json",
    "bad": {
     "error": "invalid_key"

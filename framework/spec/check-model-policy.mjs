@@ -76,8 +76,7 @@ const FABLE_WORK = {
   audits: ['Audit the console plugins', 'Deep audit of the handoff path'],
   debugging: ['Debug the voice overlay', 'Fix the bug where the tab closes itself', 'The Send dialog crashes on empty plans', 'Find why step s3 is stuck', 'Failing test in check-card', 'Fix the regression in the nav'],
   'root-cause work': ['Root-cause the 502s on deploy', 'Find the root cause of the double commit', 'Investigate the slow first paint', 'Diagnose the heartbeat gap'],
-  'pipeline / orchestrator / lander / builds-store code': ['Change the pipeline status rollup', 'Pipeline 2.0: retry ladder', 'Orchestrator brief gets the plan items', 'Dispatcher picks the account', 'Auto-lander re-checks main', 'Lander: hold on red', 'Builds store: status derivation', 'builds-store-core normStep', 'Watchdog requeue rule', 'Edit _claude/builds/store.json reader'],
-  'merges and conflicts': ['Merge main into the branch', 'Resolve the merge conflict in ui.tsx', 'Fix conflicts after the rebase', 'Rebase onto main', 'Merge queue ordering'],
+  'merges and conflicts': ['Merge main into the branch', 'Resolve the merge conflict in ui.tsx', 'Fix conflicts after the rebase', 'Rebase onto main'],
   'CI fixes': ['Fix CI', 'CI is red on main', 'ci: speed up the check job', 'Fix the GitHub Actions workflow', 'Add a workflow step for the spec checks'],
   security: ['Security review of the relay', 'Rotate the vault key', 'Auth for the phone pairing', 'Stop the API key leaking into logs', 'Secrets scan', 'Harden the access token check', 'Fix the permission check on approvals'],
   Android: ['Android: approvals screen', 'Kotlin twin of the validator', 'Fix the Gradle build', 'Sign the APK'],
@@ -85,7 +84,7 @@ const FABLE_WORK = {
   'judgment calls': ['Decide which store owns the status', 'Make the judgment call on retries', 'Weigh the trade-offs of polling', 'A decision on the cache key'],
   'foundation work': ['Write the JSON schema', 'New asset type', 'Data model for notes', 'Contract for the build hook', 'Kernel scheduler', 'Engine rules', 'Regenerate fixtures', 'Store migration', 'Cross-app protocol', 'The spec for plan-build'],
   'unsure (no word either way)': ['Add a button', 'Notes and tasks, round 2', 'Make the list faster', 'Phone connect tabs', 'Wire the Send dialog to the server', 'x', ''],
-  'a Fable word next to an Opus word (might need it wins)': ['Rename the pipeline status field', 'Docs for the merge queue', 'Copy edit the security page', 'Move the files of the builds store', 'Simple styling fix that breaks on Android', 'Boilerplate for a new engine'],
+  'a Fable word next to an Opus word (might need it wins)': ['Rename the CI status field', 'Docs for the merge conflicts', 'Copy edit the security page', 'Move the files of the security module', 'Simple styling fix that breaks on Android', 'Boilerplate for a new engine'],
 };
 const OPUS_WORK = {
   renames: ['Rename the Notes tab to Notebook', 'Renaming the helper to formatDate'],
@@ -119,7 +118,7 @@ t('one word list: the registry holds it, the exports are built from it, and the 
   for (const frag of w.opus) assert.ok(P.OPUS_WORDS.source.includes(frag), frag);
   assert.equal(P.FOUNDATION_WORDS, P.FABLE_WORDS, 'the old name is the same list, not a second one');
   assert.deepEqual(read('framework/schemas/model-policy.json').work, w);
-  for (const k of ['audits', 'debugging', 'root-cause', 'pipeline', 'orchestrator', 'lander', 'builds-store', 'merges', 'conflicts', 'CI', 'security', 'Android', 'architecture', 'judgment', 'renames', 'copy edits', 'moving files', 'styling', 'docs', 'boilerplate', 'Unsure = Fable', 'never a silent Opus']) assert.ok(P.MODEL_POLICY.rule.includes(k), `the rule names ${k}`);
+  for (const k of ['audits', 'debugging', 'root-cause', 'merges', 'conflicts', 'CI', 'security', 'Android', 'architecture', 'judgment', 'renames', 'copy edits', 'moving files', 'styling', 'docs', 'boilerplate', 'Unsure = Fable', 'never a silent Opus']) assert.ok(P.MODEL_POLICY.rule.includes(k), `the rule names ${k}`);
 });
 t('a build-level model is a floor and a step pin is kept: words raise, nothing lowers', () => {
   assert.equal(P.modelForWork('Rename the tab', { floor: 'Fable' }), 'fable', '"all Fable" build'); assert.match(P.workModel('Rename the tab', { floor: 'FABLE' }).why, /build is set to Fable/);

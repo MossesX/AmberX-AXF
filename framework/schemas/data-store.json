@@ -61,13 +61,13 @@
       "today": "/projects/_shared/_claude/notes"
     },
     "builds": {
-      "label": "Builds store, journal and history",
+      "label": "Build reports",
       "kinds": [
         "record",
         "journal",
         "blob"
       ],
-      "today": "_claude/builds"
+      "today": "_claude/builds/reports"
     },
     "settings": {
       "label": "Settings documents",
@@ -137,26 +137,12 @@
       "pluginFolder": "phone-connect",
       "today": ".axf-console/plugins/phone-connect"
     },
-    "ci-skip": {
-      "label": "CI skip decisions and the hold on main",
-      "kinds": [
-        "record"
-      ],
-      "today": "/projects/amberx-axf/_data/ci-skip"
-    },
     "accounts": {
       "label": "Claude account switch log",
       "kinds": [
         "record"
       ],
       "today": "/projects/amberx-axf/_data/accounts"
-    },
-    "lander": {
-      "label": "Lander stalls",
-      "kinds": [
-        "record"
-      ],
-      "today": "/projects/amberx-axf/_data/lander"
     },
     "features": {
       "label": "Features",

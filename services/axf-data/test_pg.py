@@ -216,9 +216,7 @@ def test_plan_tables_and_backfill():
             {'id': 'f2', 'title': 'Two', 'status': 'planned', 'priority': 3}]}
         docs = {
             '/v1/console/framework/plan/plan.json': plan,
-            '/v1/console/framework/plan/profiles/all/framework/plan/plan.json': {**plan, 'features': plan['features'][:1]},
-            '/v1/console/framework/plan/profiles.json': {'$axf': 'build-profiles@1', 'active': 'all', 'profiles': [{'id': 'all', 'name': 'All'}]},
-            '/v1/console/framework/plan/projects.json': {'$axf': 'projects@1', 'projects': [{'id': 'p', 'name': 'P', 'profile': 'all'}]},
+            '/v1/console/framework/plan/projects.json': {'$axf': 'projects@1', 'projects': [{'id': 'p', 'name': 'P'}]},
             '/v1/console/projects/garden/project.manifest.json': {'$manifest': 'project-manifest@1', 'name': 'garden', 'data': {'shared': []}},
             '/v1/console/project.manifest.json': {'$manifest': 'project-manifest@1', 'name': 'amberx-axf'},
             '/v1/planner/history/x.work.json': {'$axf': 'plan-history@1', 'id': 'x.work', 'versions': [{'v': 1, 'at': 't', 'plan': {'id': 'x.work'}}, {'v': 2, 'at': 'u', 'plan': {}}]},
@@ -231,8 +229,8 @@ def test_plan_tables_and_backfill():
         for url, doc in docs.items():
             assert c.put(url, content=json.dumps(doc), headers=J(**{'if-none-match': '*'})).status_code == 200, url
             assert c.get(url, headers=H()).json() == json.loads(canonical(doc)), url
-        rows = {t: st.fetchone(f'SELECT COUNT(*) AS n FROM {t}')['n'] for t in ('plan_items', 'plan_profiles', 'plan_projects', 'projects', 'planner_history', 'planner_categories', 'planner_lists', 'planner_tree')}
-        assert rows == {'plan_items': 2 + 2 + 1 + 2, 'plan_profiles': 1, 'plan_projects': 1, 'projects': 2, 'planner_history': 2, 'planner_categories': 2, 'planner_lists': 3, 'planner_tree': 1}
+        rows = {t: st.fetchone(f'SELECT COUNT(*) AS n FROM {t}')['n'] for t in ('plan_items', 'plan_projects', 'projects', 'planner_history', 'planner_categories', 'planner_lists', 'planner_tree')}
+        assert rows == {'plan_items': 2 + 2, 'plan_projects': 1, 'projects': 2, 'planner_history': 2, 'planner_categories': 2, 'planner_lists': 3, 'planner_tree': 1}
         assert st.fetchone("SELECT title, grp, extra FROM plan_items WHERE path='framework/plan/plan.json' AND rid='f1'") == {'title': 'One', 'grp': 'g', 'extra': {'files': ['a'], 'effort': {'m': 1}}}
         assert st.fetchone("SELECT priority, extra FROM plan_items WHERE rid='f2'") == {'priority': None, 'extra': {'priority': 3}}  # an int priority stays in extra
         assert st.fetchone("SELECT name, display_name FROM projects WHERE path='projects/garden/project.manifest.json'") == {'name': 'garden', 'display_name': None}
@@ -278,11 +276,11 @@ def test_catalog_tables():
         status = {'f.a': {'status': 'built', 'wave': 1, 'module': 'kernel'}, 'f.b': {'status': 'planned', 'wave': 2, 'module': {'web': 'x'}, 'notes': 'n'}}
         libs = {'$axf': 'libraries@1', 'generatedAt': 't', 'items': [{'$axf': 'library@1', 'id': 'lib.a', 'name': 'A', 'manifestKey': 'a', 'features': ['f.a']}]}
         rules = json.loads((REPO / 'framework/schemas/project-rules.json').read_text())
-        for url, doc in {'/v1/console/framework/catalog/status.json': status, '/v1/console/framework/plan/profiles/all/framework/catalog/status.json': {'f.a': status['f.a']},
+        for url, doc in {'/v1/console/framework/catalog/status.json': status,
                          '/v1/console/framework/catalog/libraries.json': libs, '/v1/console/framework/schemas/project-rules.json': rules}.items():
             assert c.put(url, content=json.dumps(doc), headers=J(**{'if-none-match': '*'})).status_code == 200, url
             assert c.get(url, headers=H()).json() == json.loads(canonical(doc)), url
-        assert st.fetchone('SELECT COUNT(*) AS n FROM catalog_features')['n'] == 3
+        assert st.fetchone('SELECT COUNT(*) AS n FROM catalog_features')['n'] == 2
         assert st.fetchone("SELECT status, wave, module, extra FROM catalog_features WHERE path='framework/catalog/status.json' AND rid='f.b'") == {'status': 'planned', 'wave': 2, 'module': None, 'extra': {'module': {'web': 'x'}}}
         assert st.fetchone("SELECT id, notes FROM tracker WHERE path='framework/catalog/status.json' AND id='f.b'") == {'id': 'f.b', 'notes': 'n'}
         assert st.fetchone('SELECT name, manifest_key FROM catalog_libraries') == {'name': 'A', 'manifest_key': 'a'}

@@ -722,17 +722,14 @@ class MediaTable:
 # plan@1 features (framework/plan/plan.json and each profile's copy): one row per feature
 PLAN_ITEM_COLS = [Col('id'), Col('title'), Col('area'), Col('kind'), Col('status'), Col('priority'), Col('wave'), Col('grp', 'group'),
                   Col('epic'), Col('parent'), Col('model'), Col('source')]
-PROFILE_COLS = [Col('id'), Col('name'), Col('description'), Col('created_at', 'createdAt'), Col('updated_at', 'updatedAt')]
 PLAN_PROJECT_COLS = [Col('id'), Col('name'), Col('description'), Col('profile'), Col('status'), Col('created_at', 'createdAt'), Col('updated_at', 'updatedAt')]
 PROJECT_COLS = [Col('schema', '$manifest'), Col('name'), Col('display_name', 'displayName'), Col('kind'), Col('status'), Col('version'),
                 Col('description'), Col('created')]
 HISTORY_COLS = [Col('v', type='int'), Col('at'), Col('by'), Col('kind'), Col('note')]
 PLANNER_NODE_COLS = [Col('id'), Col('title'), Col('kind'), Col('parent'), Col('status'), Col('name'), Col('created_at', 'createdAt'), Col('updated_at', 'updatedAt')]
-_PLAN_DOC = r'^framework/plan/(profiles/[^/]+/framework/plan/)?'
+_PLAN_DOC = r'^framework/plan/'
 PLAN_ITEMS = ItemsTable('plan_items', 'console', _PLAN_DOC + r'plan\.json$', {'features': ItemList('id'), 'statuses': ItemList(scalar=True)}, PLAN_ITEM_COLS,
-                        'the plan (plan@1, framework/plan/plan.json and each profile copy): one row per feature, the statuses list as value rows')
-PLAN_PROFILES = ItemsTable('plan_profiles', 'console', r'^framework/plan/profiles\.json$', {'profiles': ItemList('id')}, PROFILE_COLS,
-                           'build profiles (build-profiles@1, framework/plan/profiles.json): one row per profile')
+                        'the plan (plan@1, framework/plan/plan.json): one row per feature, the statuses list as value rows')
 PLAN_PROJECTS = ItemsTable('plan_projects', 'console', r'^framework/plan/projects\.json$', {'projects': ItemList('id')}, PLAN_PROJECT_COLS,
                            'the plan project list (projects@1, framework/plan/projects.json): one row per project')
 PROJECTS = RecordTable('projects', 'console', PROJECT_COLS, 'project manifests (project-manifest@1): one row per project (this repo and every /projects/<name>)',
@@ -758,13 +755,13 @@ PLANNER = RecordTable('planner_items', 'planner', PLAN_COLS, 'planner items (pla
 NOTES = NotesTable()
 
 # s4.3: the feature catalog (status.json, id → { status, wave, module, notes }), the libraries index, the project rules
-CATALOG_FEATURES = ItemsTable('catalog_features', 'console', r'^framework/(plan/profiles/[^/]+/framework/)?catalog/status\.json$',
+CATALOG_FEATURES = ItemsTable('catalog_features', 'console', r'^framework/catalog/status\.json$',
                               {MAP: ItemList()}, [Col('status'), Col('wave', type='int'), Col('module'), Col('notes'), Col('note')],
                               'the feature catalog (framework/catalog/status.json and each profile copy): one row per feature, rid = its id; the tracker is a view over it')
-CATALOG_LIBRARIES = ItemsTable('catalog_libraries', 'console', r'^framework/(plan/profiles/[^/]+/framework/)?catalog/libraries\.json$', {'items': ItemList('id')},
+CATALOG_LIBRARIES = ItemsTable('catalog_libraries', 'console', r'^framework/catalog/libraries\.json$', {'items': ItemList('id')},
                                [Col('schema', '$axf'), Col('id'), Col('module'), Col('name'), Col('description'), Col('manifest_key', 'manifestKey')],
                                'the libraries index (libraries@1, framework/catalog/libraries.json): one row per library')
-PROJECT_RULES = ItemsTable('project_rules', 'console', r'^framework/(plan/profiles/[^/]+/framework/)?schemas/project-rules\.json$', {'rules': ItemList('id'), 'knownKeys': ItemList(scalar=True)},
+PROJECT_RULES = ItemsTable('project_rules', 'console', r'^framework/schemas/project-rules\.json$', {'rules': ItemList('id'), 'knownKeys': ItemList(scalar=True)},
                            [Col('id'), Col('title'), Col('description'), Col('severity'), Col('locked', type='bool')],
                            'project manifest rules (project-rules@1): one row per rule, the known manifest keys as value rows; ops and vocabulary in store_heads')
 
@@ -888,12 +885,12 @@ RULE_SUPPORT_TABLES = [FEATURES, SETTINGS_STORE]
 
 TABLES: list = [UI_REVIEW, CONTROL, SETTINGS, PLANNER, NOTES, CATALOG_FEATURES, CATALOG_LIBRARIES, PROJECT_RULES, SESSIONS, CODEBASE_CHANGES,
                  ACCOUNT_SWITCHES, *RULE_SUPPORT_TABLES,
-                 PLAN_ITEMS, PLAN_PROFILES, PLAN_PROJECTS, PROJECTS, PLAN_MEDIA, PLANNER_HISTORY, PLANNER_CATEGORIES, PLANNER_LISTS, PLANNER_TREE,
+                 PLAN_ITEMS, PLAN_PROJECTS, PROJECTS, PLAN_MEDIA, PLANNER_HISTORY, PLANNER_CATEGORIES, PLANNER_LISTS, PLANNER_TREE,
                  *PHONE_OVERLAY_TABLES, *XG_TABLES]
 _BY_NAME = {t.name: t for t in TABLES}
 # Tables a key already stored elsewhere (records, blobs) moves into on connect (PgStore._backfill): the ones added after
 # the first copy. A table joins this list the release it is added; the backfill is idempotent and checks every key.
-BACKFILL = {'account_switches', 'sessions', 'codebase_changes', 'catalog_features', 'catalog_libraries', 'project_rules', 'plan_items', 'plan_profiles', 'plan_projects', 'projects', 'plan_media', 'planner_history', 'planner_categories', 'planner_lists', 'planner_tree',
+BACKFILL = {'account_switches', 'sessions', 'codebase_changes', 'catalog_features', 'catalog_libraries', 'project_rules', 'plan_items', 'plan_projects', 'projects', 'plan_media', 'planner_history', 'planner_categories', 'planner_lists', 'planner_tree',
             *(t.name for t in PHONE_OVERLAY_TABLES), *(t.name for t in XG_TABLES),
             *(t.name for t in RULE_SUPPORT_TABLES)}
 
@@ -939,7 +936,8 @@ def migrate_v2(conn) -> dict:
 # SCHEMA_SQL (pg.py PgStore._connect). A backup of what they held is kept outside the database.
 RETIRED_TABLES = ('build_items', 'build_ids', 'builds', 'build_steps', 'build_notes', 'agent_slots', 'ci_skips', 'main_hold',
                   'lander_stalls', 'watchdog_build_reach', 'autofix_runs', 'autofix_task', 'autofix_activities', 'autofix_terminal',
-                  'autofix_missing', 'fixer_run_events', 'build_rules', 'rule_decisions', 'rule_decision_log')
+                  'autofix_missing', 'fixer_run_events', 'build_rules', 'rule_decisions', 'rule_decision_log',
+                  'plan_profiles')
 RETIRED_VIEWS = ('build_journal', 'build_store', 'build_store_profiles')
 RETIRE_SQL = (''.join(f'DROP VIEW IF EXISTS {v};\n' for v in RETIRED_VIEWS) + ''.join(f'DROP TABLE IF EXISTS {t} CASCADE;\n' for t in RETIRED_TABLES)
               # the Shipped features ledger's SQLite mirror (ledger_*): its plugin is gone

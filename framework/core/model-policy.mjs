@@ -3,7 +3,7 @@
  * Set after three headless builds ran on Sonnet because a launcher could not start Fable.
  *
  * Which of the two a piece of work gets (Brett, Nov 21 2026): Fable for anything that might need it (audits, debugging,
- * root-cause work, pipeline / orchestrator / lander / builds-store code, merges and conflicts, CI fixes, security,
+ * root-cause work, merges and conflicts, CI fixes, security,
  * Android, architecture, any judgment call). Opus only for work that clearly doesn't (renames, copy edits, moving
  * files, simple styling, docs, boilerplate). Unsure = Fable. `MODEL_POLICY.work` is the ONE word list for that;
  * `modelForWork` reads it and nothing else keeps a second list.
@@ -24,7 +24,7 @@
 export const MODEL_POLICY = {
   $axf: 'model-policy@1',
   since: '2026-11-01',
-  rule: 'Opus or Fable only, never Sonnet (or Haiku). Fable for anything that might need it: audits, debugging, root-cause work, pipeline / orchestrator / lander / builds-store code, merges and conflicts, CI fixes, security, Android, architecture, schemas and contracts, any judgment call. Opus only for work that clearly does not: renames, copy edits, moving files, simple styling, docs, boilerplate. Unsure = Fable. An unknown model is an error, never a silent Opus.',
+  rule: 'Opus or Fable only, never Sonnet (or Haiku). Fable for anything that might need it: audits, debugging, root-cause work, merges and conflicts, CI fixes, security, Android, architecture, schemas and contracts, any judgment call. Opus only for work that clearly does not: renames, copy edits, moving files, simple styling, docs, boilerplate. Unsure = Fable. An unknown model is an error, never a silent Opus.',
   /**
    * Every model word the system knows, lowest first. One ordered list (Brett, Nov 3 2026: "Fable is above Opus"):
    * the cost tier order AND the upgrade ranking. A step to a model later in this list is an UPGRADE and needs Brett's
@@ -59,10 +59,8 @@ export const MODEL_POLICY = {
     fable: [
       // audits, debugging, root-cause work
       'audit(?:s|ed|ing)?', 'debug(?:s|ged|ging)?', 'bugs?', 'root[- ]caus(?:e|es|ed|ing)', 'diagnos(?:e|es|ed|is|ing)', 'investigat(?:e|es|ed|ing|ion)', 'regress(?:ion|ions|es|ed)?', 'flak(?:e|es|y|iness)', 'crash(?:es|ed|ing)?', 'fail(?:s|ed|ing|ure|ures)', 'broken', 'breaks?', 'incidents?', 'race(?: condition)?s?', 'deadlocks?', 'hang(?:s|ing)?', 'stuck', 'post[- ]?mortems?',
-      // pipeline, orchestrator, lander, builds store
-      'pipelines?', 'orchestrat(?:or|ors|ion|e|es)', 'dispatch(?:er|ers|es|ing)?', 'landers?', 'auto[- ]?land(?:er|s|ing)?', 'landing[- ]line', 'watchdogs?', 'builds?[- ]store', 'store\\.json', 'splitters?', 'launchers?', 'headless',
       // merges and conflicts, CI
-      'merg(?:e|es|ed|ing)', 'merge[- ]queue', 'conflicts?', 'rebas(?:e|es|ed|ing)', 'cherry[- ]pick(?:s|ed|ing)?', 'ci', 'workflows?', 'github actions?', 'branch protection',
+      'merg(?:e|es|ed|ing)', 'conflicts?', 'rebas(?:e|es|ed|ing)', 'cherry[- ]pick(?:s|ed|ing)?', 'ci', 'workflows?', 'github actions?', 'branch protection',
       // security
       'security', 'secur(?:e|ing)', 'auth(?:n|z|entication|orization|orisation)?', 'secrets?', 'credentials?', '(?:access|api|auth|github|session)[- ]tokens?', 'api[- ]keys?', 'vaults?', 'encrypt(?:s|ed|ion|ing)?', 'permissions?', 'vulnerab(?:le|ility|ilities)', 'injection', 'xss', 'csrf',
       // Android
@@ -83,7 +81,7 @@ export const MODEL_POLICY = {
   /** Model switches (Brett, Nov 3 2026: "You can downgrade, but you can't upgrade."). */
   switches: {
     since: '2026-11-03',
-    rule: 'A build may switch to a lower model on its own (recorded, no approval). Switching to a higher model needs Brett\'s explicit approval: his own signed-in console click or an axHub approval (confirm, never a veto countdown). A session, agent, headless build or the orchestrator never approves an upgrade; a session that reaches one stops and asks.',
+    rule: 'A build may switch to a lower model on its own (recorded, no approval). Switching to a higher model needs Brett\'s explicit approval: his own signed-in console click or an axHub approval (confirm, never a veto countdown). A session, agent or headless build never approves an upgrade; a session that reaches one stops and asks.',
     upgrade: 'approval',
     downgrade: 'record',
   },

@@ -24,8 +24,6 @@ const t = async (name, fn) => { await fn(); n += 1; console.log(`  ✓ ${name}`)
 
 try {
   put('amberx-axf/_data/framework/plan/plan.json', { $axf: 'plan@1', statuses: ['built', 'planned'], features: [{ id: 'f1' }, { id: 'f2' }] });
-  put('amberx-axf/_data/framework/plan/profiles.json', { profiles: [{ id: 'all' }] });
-  put('amberx-axf/_data/framework/plan/profiles/all/framework/plan/plan.json', { features: [{ id: 'f1' }] });
   put('amberx-axf/_data/framework/plan/media/a.jpg', Buffer.from([0xff, 0xd8, 0xff, 1, 2]));
   put('amberx-axf/_data/project.manifest.json', { $manifest: 'project-manifest@1', name: 'amberx-axf' });
   put('garden/_data/project.manifest.json', { $manifest: 'project-manifest@1', name: 'garden' });
@@ -61,18 +59,18 @@ try {
   await t('a set names its files, temp files skipped, every file maps to a key', async () => {
     const r = await check('plan', { store, projects: P });
     assert.equal(r.unmapped.length, 0, r.unmapped.join(', '));
-    assert.equal(r.files, 12);
-    assert.equal(r.missing.length, 11);   // everything but the journal, which is compared line by line
+    assert.equal(r.files, 10);
+    assert.equal(r.missing.length, 9);   // everything but the journal, which is compared line by line
     assert.ok(!r.ok);
   });
   await t('backfill writes what differs; rows per table equal what the files give', async () => {
     const r = await check('plan', { store, projects: P, apply: true });
-    assert.equal(r.written.length, 11);
+    assert.equal(r.written.length, 9);
     assert.deepEqual(r.journals.map((j) => [j.key, j.local, j.appended]), [['planner/shipped-log', 1, 1]]);
     const again = await check('plan', { store, projects: P });
     assert.ok(again.ok, again.problems.join('; '));
     assert.deepEqual(Object.fromEntries(Object.entries(again.tables).map(([k, v]) => [k, v.want])),
-      { plan_items: 5, plan_profiles: 1, plan_projects: 0, projects: 2, plan_media: 1, planner_items: 1, planner_history: 3, planner_categories: 2, planner_lists: 1, planner_tree: 1 });
+      { plan_items: 4, plan_projects: 0, projects: 2, plan_media: 1, planner_items: 1, planner_history: 3, planner_categories: 2, planner_lists: 1, planner_tree: 1 });
     const third = await check('plan', { store, projects: P, apply: true });
     assert.equal(third.written.length, 0);
   });
