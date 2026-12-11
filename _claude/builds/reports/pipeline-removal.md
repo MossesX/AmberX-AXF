@@ -113,3 +113,26 @@ deploy tests, the console typecheck and production build, and the server smoke (
 tools, none of the pipeline's) were run locally before the PR. The only local failures were the VPS's own environment
 (the `python` alias, `AXF_CLAUDE_ACCOUNT` / `CLAUDE_CONFIG_DIR` / `AXF_ACCOUNT_SWITCHES` set in its shell, untracked
 hub-sync files, `framework/node_modules` that CI installs); each passes without it. CI then runs once on the branch.
+
+## Landing and the VPS
+
+PR #1171, CI run 48829271546 green on every job (two earlier runs were red and fixed forward: a plugin-index check and
+a wall test still pointing at the pending list, a dry-run drill copying a deleted core). Merged as `b1a6087e5`.
+
+On the VPS (every step and its backup in the log; scripts in `/root/axf-archive/`):
+- `/opt/axf` on main; `_claude/builds` there and on the hub hold only reports; the hub's pipeline data is gone.
+- Crons: `axf-console` (and `axf-doctor`, `axf-maintenance`, which are not the pipeline) are back; the pipeline crons
+  and units, the shipped-features host service and the build slice are deleted; `daemon-reload` done.
+- axf-data runs the merged code: every pipeline table and view is dropped; the old store's `builds` namespace is
+  exported and deleted (reports kept). Plugin data folders of the removed plugins are archived and deleted.
+- Plan Studio shows the recovered fresh-dec-4 plans (100). The Nov 29 tree (190 plans) and the default-profile set
+  (272) are kept in `/root/axf-archive/` if Brett wants them imported.
+- 10-minute watch: nothing came back.
+
+## Needs Brett
+
+- The console screens that went with the gate plugin (approval rules, veto passes tab, hub passes, Go pass): say if
+  you want them back as their own plugin.
+- `claude-sync` holds files where the hub and the repo differ (THREADS.md, old build files, a few shared notes and
+  rules): the repo copy is the one this removal wants; you pick, one tap each.
+- Plan Studio: keep the fresh-dec-4 plans, or import the older sets from the archive.
