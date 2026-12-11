@@ -136,7 +136,6 @@ jobs:
     # the sweep checks every code part (framework tools and specs, deploy scripts, plugin tests, asset conformance of web and Kotlin UI)
     if: ${{ needs.ci-scope.outputs.framework == 'true' || needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true' || needs.ci-scope.outputs.android == 'true' }}
     runs-on: ubuntu-24.04
-    env:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
