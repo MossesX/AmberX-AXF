@@ -65,9 +65,9 @@ export const DRIFT_KINDS = Object.freeze(['effect-differs', 'result-differs', 'h
  */
 export const CUTOVER_TIERS = Object.freeze([
   { tier: 1, name: 'gateway', why: 'nothing else is reachable without it', services: ['host-api'] },
-    { tier: 2, name: 'publishers', why: 'everything else reads what they keep current (main, the hub)', services: ['builds-live', 'hub-sync'] },
-  { tier: 3, name: 'independent loops', why: 'no console coupling beyond their own data folder', services: ['maintenance', 'shipped-features'] },
-  { tier: 4, name: 'host actions', why: 'they start sessions and run fixes, so the publishers go first', services: ['systems-check', 'agent-swarm'] },
+  { tier: 2, name: 'publishers', why: 'everything else reads what they keep current (main, the hub)', services: ['hub-sync'] },
+  { tier: 3, name: 'independent loops', why: 'no console coupling beyond their own data folder', services: ['maintenance'] },
+  { tier: 4, name: 'host actions', why: 'they start sessions and run fixes, so the publishers go first', services: ['systems-check'] },
   { tier: 5, name: 'rest', why: 'anything a later build adds and does not place', services: [] },
 ]);
 

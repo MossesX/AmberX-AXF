@@ -36,13 +36,13 @@ def test_routes_down_and_confirm() -> None:
     t = _app()
     lst = t.get("/p/").json()
     assert lst["down"]["code"] == "host_service_down" and all(s["status"] == "unknown" for s in lst["services"])
-    assert t.get("/p/builds-live").status_code == 503
-    assert t.get("/p/builds-live/logs").json()["code"] == "host_service_down"
-    for path in ("/p/builds-live/rollback", "/p/builds-live/act"):
+    assert t.get("/p/hub-sync").status_code == 503
+    assert t.get("/p/hub-sync/logs").json()["code"] == "host_service_down"
+    for path in ("/p/hub-sync/rollback", "/p/hub-sync/act"):
         r = t.post(path, json={"do": "restart"} if path.endswith("act") else {})
         assert r.status_code == 428 and r.json()["code"] == "confirm_required", r.json()
-    assert t.put("/p/builds-live/mode", json={"to": "bogus"}).json()["code"] == "invalid_body"
-    assert t.put("/p/builds-live/settings", json={}).json()["code"] == "invalid_body"
+    assert t.put("/p/hub-sync/mode", json={"to": "bogus"}).json()["code"] == "invalid_body"
+    assert t.put("/p/hub-sync/settings", json={}).json()["code"] == "invalid_body"
 
 
 if __name__ == "__main__":

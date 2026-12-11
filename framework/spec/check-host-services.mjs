@@ -76,21 +76,21 @@ const maintenance = {
   settings: { diskAlertPct: { type: 'integer', default: 85, min: 50, max: 99, title: 'Disk alert at %' }, nightlyAt: { type: 'string', default: '03:30' } },
   replaces: [{ kind: 'thread', name: '_loop', where: 'the maintenance plugin: server/__init__.py' }],
 };
-const lander = { $axf: 'host-service@1', id: 'auto-lander', title: 'Auto-lander', kind: 'tick', unit: 'axf-auto-lander.service', plugin: 'gate', runner: 'deploy/auto-lander/auto-lander.mjs', health: { staleSec: 180 }, replaces: [{ kind: 'cron', name: 'axf-auto-land' }, { kind: 'cron', name: 'axf-pipeline' }] };
+const ticker = { $axf: 'host-service@1', id: 'sample-tick', title: 'Sample tick', kind: 'tick', unit: 'axf-sample-tick.service', plugin: 'maintenance', runner: 'deploy/sample/tick.mjs', health: { staleSec: 180 }, replaces: [{ kind: 'cron', name: 'axf-sample-a' }, { kind: 'cron', name: 'axf-sample-b' }] };
 const out = {};
 
 await t('manifests: defaults filled, errors named, duplicates refused, sudoers lines, control targets', () => {
-  out.manifests = { hostApi: H.normManifest(H.HOST_API_MANIFEST), maintenance: H.normManifest(maintenance), lander: H.normManifest(lander) };
+  out.manifests = { hostApi: H.normManifest(H.HOST_API_MANIFEST), maintenance: H.normManifest(maintenance), ticker: H.normManifest(ticker) };
   assert.equal(out.manifests.maintenance.socket, '/run/axf-host/maintenance.sock');
   assert.equal(out.manifests.maintenance.health.path, '/health');
-  assert.equal(out.manifests.lander.timer, 'axf-auto-lander.timer');
-  assert.equal(out.manifests.lander.socket, undefined);
+  assert.equal(out.manifests.ticker.timer, 'axf-sample-tick.timer');
+  assert.equal(out.manifests.ticker.socket, undefined);
   assert.deepEqual(out.manifests.maintenance.actions[0].modes, ['shadow', 'host']);
   assert.equal(out.manifests.maintenance.user, 'axf-host');
   out.manifestErrors = {
     notObject: H.manifestErrors(null),
     empty: H.manifestErrors({}),
-    tickWithSocket: H.manifestErrors({ ...lander, socket: '/run/axf-host/x.sock', health: { path: '/health' } }),
+    tickWithSocket: H.manifestErrors({ ...ticker, socket: '/run/axf-host/x.sock', health: { path: '/health' } }),
     daemonWithTimer: H.manifestErrors({ ...maintenance, timer: 'axf-maintenance.timer' }),
     root: H.manifestErrors({ ...maintenance, user: 'root' }),
     badUnit: H.manifestErrors({ ...maintenance, unit: 'maintenance.service', socket: '/tmp/m.sock' }),
@@ -102,16 +102,16 @@ await t('manifests: defaults filled, errors named, duplicates refused, sudoers l
   for (const [k, v] of Object.entries(out.manifestErrors)) assert.ok(v.length, `${k} should fail`);
   out.normThrows = attempt(() => H.normManifest({ ...maintenance, kind: 'cron' }));
   assert.equal(out.normThrows.error, 'invalid_manifest');
-  out.set = H.normManifests([maintenance, lander]).manifests.map((m) => m.id);
-  assert.deepEqual(out.set, ['host-api', 'maintenance', 'auto-lander']);
-  out.setErrors = H.normManifests([maintenance, { ...lander, id: 'maintenance' }, { ...lander, unit: 'axf-maintenance.service' }, { ...maintenance, id: 'other' }]).errors;
+  out.set = H.normManifests([maintenance, ticker]).manifests.map((m) => m.id);
+  assert.deepEqual(out.set, ['host-api', 'maintenance', 'sample-tick']);
+  out.setErrors = H.normManifests([maintenance, { ...ticker, id: 'maintenance' }, { ...ticker, unit: 'axf-maintenance.service' }, { ...maintenance, id: 'other' }]).errors;
   assert.equal(out.setErrors.length, 3);
-  out.sudoers = { hostApi: H.sudoersLines(H.HOST_API_MANIFEST), maintenance: H.sudoersLines(maintenance), lander: H.sudoersLines(lander) };
+  out.sudoers = { hostApi: H.sudoersLines(H.HOST_API_MANIFEST), maintenance: H.sudoersLines(maintenance), ticker: H.sudoersLines(ticker) };
   assert.equal(out.sudoers.maintenance[0], 'axf-host ALL=(root) NOPASSWD: /usr/bin/docker builder prune -af');
-  assert.deepEqual(out.sudoers.lander, []);
-  out.controlTargets = { maintenance: H.controlTargets(maintenance), lander: H.controlTargets(lander) };
+  assert.deepEqual(out.sudoers.ticker, []);
+  out.controlTargets = { maintenance: H.controlTargets(maintenance), ticker: H.controlTargets(ticker) };
   assert.ok(out.controlTargets.maintenance.some((x) => x.address === 'host:maintenance/action:clear-docker-cache' && x.confirm));
-  assert.ok(out.controlTargets.lander.some((x) => x.address === 'host:auto-lander/unit:run'));
+  assert.ok(out.controlTargets.ticker.some((x) => x.address === 'host:sample-tick/unit:run'));
   assert.ok(!out.controlTargets.maintenance.some((x) => x.address === 'host:maintenance/unit:run'));
   out.derived = H.derived('maintenance');
 });
@@ -165,20 +165,20 @@ await t('state: up / degraded / down / unknown with since carried forward', () =
   step('badManifestOnDisk', maintenance, { manifestError: 'manifest.sudo[0].cmd: an absolute program with fixed arguments, no shell syntax', mode: 'host' }, null, plus(161));
   step('unreachable', maintenance, { reachable: false, mode: 'host' }, down, plus(170));
   // tick
-  let k = step('tickUp', lander, { unitState: 'inactive', timerState: 'active', enabled: true, lastRun: { at: plus(100), result: 'ok', durationMs: 1200 }, mode: 'host' }, null, plus(160));
+  let k = step('tickUp', ticker, { unitState: 'inactive', timerState: 'active', enabled: true, lastRun: { at: plus(100), result: 'ok', durationMs: 1200 }, mode: 'host' }, null, plus(160));
   assert.equal(k.status, 'up'); assert.equal(k.timerState, 'active');
-  k = step('tickStale', lander, { unitState: 'inactive', timerState: 'active', enabled: true, lastRun: { at: plus(100), result: 'ok', durationMs: 1200 }, mode: 'host' }, k, plus(100 + 181));
+  k = step('tickStale', ticker, { unitState: 'inactive', timerState: 'active', enabled: true, lastRun: { at: plus(100), result: 'ok', durationMs: 1200 }, mode: 'host' }, k, plus(100 + 181));
   assert.equal(k.status, 'degraded');
-  step('tickErrored', lander, { unitState: 'inactive', timerState: 'active', lastRun: { at: plus(290), result: 'error', message: 'git fetch failed' }, mode: 'host' }, k, plus(300));
-  step('tickNoRunYet', lander, { unitState: 'inactive', timerState: 'active', mode: 'host' }, null, plus(300));
-  step('tickRunning', lander, { unitState: 'activating', timerState: 'active', lastRun: { at: plus(100), result: 'ok' }, mode: 'host' }, null, plus(110));
-  step('tickUnitFailed', lander, { unitState: 'failed', timerState: 'active', lastRun: { at: plus(100), result: 'ok' }, mode: 'host' }, k, plus(300));
-  step('tickTimerOff', lander, { unitState: 'inactive', timerState: 'inactive', lastRun: { at: plus(100), result: 'ok' }, mode: 'host' }, k, plus(300));
-  step('tickContainerMode', lander, { unitState: 'inactive', timerState: 'inactive', mode: 'container' }, null, plus(300));
+  step('tickErrored', ticker, { unitState: 'inactive', timerState: 'active', lastRun: { at: plus(290), result: 'error', message: 'git fetch failed' }, mode: 'host' }, k, plus(300));
+  step('tickNoRunYet', ticker, { unitState: 'inactive', timerState: 'active', mode: 'host' }, null, plus(300));
+  step('tickRunning', ticker, { unitState: 'activating', timerState: 'active', lastRun: { at: plus(100), result: 'ok' }, mode: 'host' }, null, plus(110));
+  step('tickUnitFailed', ticker, { unitState: 'failed', timerState: 'active', lastRun: { at: plus(100), result: 'ok' }, mode: 'host' }, k, plus(300));
+  step('tickTimerOff', ticker, { unitState: 'inactive', timerState: 'inactive', lastRun: { at: plus(100), result: 'ok' }, mode: 'host' }, k, plus(300));
+  step('tickContainerMode', ticker, { unitState: 'inactive', timerState: 'inactive', mode: 'container' }, null, plus(300));
   out.states = states;
   out.badClock = attempt(() => H.serviceState(maintenance, {}, null, 'yesterday'));
   assert.equal(out.badClock.error, 'invalid_body');
-  out.unreachable = H.unreachableStates([maintenance, lander], [{ ...down, mode: 'host' }], plus(200));
+  out.unreachable = H.unreachableStates([maintenance, ticker], [{ ...down, mode: 'host' }], plus(200));
   assert.deepEqual(out.unreachable.map((x) => x.status), ['unknown', 'unknown', 'unknown']);
   assert.equal(out.unreachable[1].mode, 'host');
   out.healthItems = Object.fromEntries(states.map(({ name, state }) => [name, H.healthItem(state)]));
@@ -202,7 +202,7 @@ await t('call results → host_service_down and the other codes, the same on RES
     stringErr: { error: 'ETIMEDOUT' },
     oddErr: { error: { name: 'SyntaxError', message: 'Unexpected token < in JSON' } },
     serviceDown: { status: 503, body: { $axf: 'host-error@1', code: 'host_service_down', message: 'axf-maintenance.service is inactive', service: 'maintenance', unit: 'axf-maintenance.service' } },
-    busy: { status: 409, body: { $axf: 'host-error@1', code: 'busy', message: 'a tick holds the lock', service: 'auto-lander', retryAfterMs: 15000 } },
+    busy: { status: 409, body: { $axf: 'host-error@1', code: 'busy', message: 'a tick holds the lock', service: 'sample-tick', retryAfterMs: 15000 } },
     confirm: { status: 428, body: { $axf: 'host-error@1', code: 'confirm_required', message: 'Clear Docker cache needs a confirm token', service: 'maintenance', action: 'clear-docker-cache' } },
     unknownCode: { status: 418, body: { $axf: 'host-error@1', code: 'teapot', message: 'x' } },
     proxy502: { status: 502, body: '<html>bad gateway</html>' },
@@ -231,7 +231,7 @@ await t('call results → host_service_down and the other codes, the same on RES
     unknown: errs(H.actionCallErrors(maintenance, 'nope', {})),
     unitRestart: errs(H.actionCallErrors(maintenance, 'restart', {})),
     runOnDaemon: errs(H.actionCallErrors(maintenance, 'run', {})),
-    runOnTick: errs(H.actionCallErrors(lander, 'run', {})),
+    runOnTick: errs(H.actionCallErrors(ticker, 'run', {})),
   };
   assert.deepEqual(out.actionCalls.ok, []); assert.deepEqual(out.actionCalls.unitRestart, []); assert.deepEqual(out.actionCalls.runOnTick, []);
   assert.equal(out.actionCalls.noConfirm[0].error, 'confirm_required');
@@ -250,15 +250,15 @@ await t('migration: modes, guards, shadow runs and drift, cut-over order, rollba
   const terminal = { $axf: 'host-service@1', id: 'console-terminal', title: 'Terminal sessions', kind: 'daemon', unit: 'axf-console-terminal.service', plugin: 'console-terminal', runner: 'deploy/console-terminal/host.mjs', after: ['alerts'] };
   const later = { $axf: 'host-service@1', id: 'zz-later', title: 'Something a later build adds', kind: 'tick', unit: 'axf-zz-later.service', plugin: 'later', runner: 'deploy/zz-later/tick.mjs', after: ['maintenance'] };
   const mcache = { ...maintenance, actions: [{ ...maintenance.actions[0], modes: ['host'] }, maintenance.actions[1]] };
-  const all = [mcache, lander, alerts, terminal, later];
+  const all = [mcache, ticker, alerts, terminal, later];
   const mo = {};
-  mo.plans = Object.fromEntries(H.MODES.map((mode) => [mode, { maintenance: H.modePlan(maintenance, mode), lander: H.modePlan(lander, mode) }]));
-  assert.deepEqual(mo.plans.host.lander.cronFiles, ['/etc/cron.d/axf-auto-land', '/etc/cron.d/axf-pipeline']);
-  assert.equal(mo.plans.host.lander.cronPresent, false); assert.equal(mo.plans.shadow.lander.cronPresent, true);
-  assert.deepEqual(mo.plans.container.lander.units, []); assert.deepEqual(mo.plans.host.lander.units, ['axf-auto-lander.timer']);
+  mo.plans = Object.fromEntries(H.MODES.map((mode) => [mode, { maintenance: H.modePlan(maintenance, mode), ticker: H.modePlan(ticker, mode) }]));
+  assert.deepEqual(mo.plans.host.ticker.cronFiles, ['/etc/cron.d/axf-sample-a', '/etc/cron.d/axf-sample-b']);
+  assert.equal(mo.plans.host.ticker.cronPresent, false); assert.equal(mo.plans.shadow.ticker.cronPresent, true);
+  assert.deepEqual(mo.plans.container.ticker.units, []); assert.deepEqual(mo.plans.host.ticker.units, ['axf-sample-tick.timer']);
   assert.equal(mo.plans.shadow.maintenance.env.AXF_HOST_MODE, 'shadow'); assert.equal(mo.plans.container.maintenance.env.AXF_HOST_MODE, 'off');
   mo.order = H.cutoverOrder(all);
-  assert.deepEqual(mo.order.map((x) => x.id), ['host-api', 'maintenance', 'alerts', 'auto-lander', 'console-terminal', 'zz-later']);
+  assert.deepEqual(mo.order.map((x) => x.id), ['host-api', 'maintenance', 'alerts', 'sample-tick', 'console-terminal', 'zz-later']);
   mo.cycle = attempt(() => H.cutoverOrder([{ ...alerts, after: ['console-terminal'] }, terminal]));
   assert.equal(mo.cycle.error, 'invalid_manifest');
   mo.unknownAfter = H.normManifests([{ ...terminal, after: ['nope'] }]).errors;
@@ -319,9 +319,9 @@ await t('migration: modes, guards, shadow runs and drift, cut-over order, rollba
   st = step('rollBack', () => H.changeMode(st, all, { id: 'maintenance', to: 'container', at: plus(5000), by: 'svc:console/brett', why: 'docker restart looped' })).state;
   assert.equal(st.services.maintenance.rollbackOf.from, 'host'); assert.equal(st.rev, 3);
   step('rollbackSteps', () => H.rollbackSteps(maintenance, { by: 'svc:console/brett', why: 'docker restart looped' }));
-  step('rollbackStepsTick', () => H.rollbackSteps(lander, { by: 'svc:cli' }));
-  step('stepBackSteps', () => H.rollbackSteps(lander, { to: 'shadow' }));
-  step('tierRollback', () => H.changeMode(H.changeMode(s0, all, { ids: ['alerts', 'auto-lander'], to: 'shadow', at: T0 }).state, all, { ids: ['alerts', 'auto-lander'], to: 'container', at: plus(10), why: 'tier back' }).changes);
+  step('rollbackStepsTick', () => H.rollbackSteps(ticker, { by: 'svc:cli' }));
+  step('stepBackSteps', () => H.rollbackSteps(ticker, { to: 'shadow' }));
+  step('tierRollback', () => H.changeMode(H.changeMode(s0, all, { ids: ['alerts', 'sample-tick'], to: 'shadow', at: T0 }).state, all, { ids: ['alerts', 'sample-tick'], to: 'container', at: plus(10), why: 'tier back' }).changes);
   step('summary', () => H.modeSummary(st, all));
   mo.steps = steps;
   assert.equal(steps.find((s) => s.name === 'hostFromContainer').v.ok, false);
@@ -343,51 +343,51 @@ await t('migration: modes, guards, shadow runs and drift, cut-over order, rollba
 
 // ── 4. fixture ───────────────────────────────────────────────────────────────────────────────────────────────────────
 await t('adopted schedules: a cron tick, an adopted unit, freshness off, no mode, no stop', () => {
-  const reaper = { $axf: 'host-service@1', id: 'reaper', title: 'Reaper', kind: 'tick', cron: 'axf-reaper', adopted: true, plugin: 'console', runner: 'framework/cli/reaper.mjs', health: { staleSec: 900 }, log: '/var/log/axf-reaper.log' };
-  const quiet = { ...reaper, id: 'token-save', cron: 'axf-claude-token-save', health: { freshness: false } };
-  const landerNow = { $axf: 'host-service@1', id: 'lander', title: 'Lander', kind: 'tick', unit: 'axf-lander.service', timer: 'axf-lander.timer', adopted: true, plugin: 'gate', runner: 'deploy/lander/run.mjs' };
+  const cleaner = { $axf: 'host-service@1', id: 'cleaner', title: 'Cleaner', kind: 'tick', cron: 'axf-cleaner', adopted: true, plugin: 'console', runner: 'framework/cli/cleaner.mjs', health: { staleSec: 900 }, log: '/var/log/axf-cleaner.log' };
+  const quiet = { ...cleaner, id: 'token-save', cron: 'axf-claude-token-save', health: { freshness: false } };
+  const tickerNow = { $axf: 'host-service@1', id: 'ticker', title: 'Ticker', kind: 'tick', unit: 'axf-ticker.service', timer: 'axf-ticker.timer', adopted: true, plugin: 'maintenance', runner: 'deploy/ticker/run.mjs' };
   const ad = {};
-  ad.manifests = { reaper: H.normManifest(reaper), lander: H.normManifest(landerNow) };
+  ad.manifests = { cleaner: H.normManifest(cleaner), ticker: H.normManifest(tickerNow) };
   // every filled-in manifest is itself a valid manifest (the host API and the console normalise what they are handed)
-  const noRunner = { ...reaper, id: 'orchestrator-tick', cron: 'axf-orchestrator-tick', runner: undefined };
+  const noRunner = { ...cleaner, id: 'other-tick', cron: 'axf-other-tick', runner: undefined };
   ad.manifests.noRunner = H.normManifest(noRunner);
-  for (const m of [reaper, quiet, landerNow, noRunner, maintenance, lander]) assert.deepEqual(H.normManifest(H.normManifest(m)), H.normManifest(m), `${m.id}: normalising twice changes nothing`);
+  for (const m of [cleaner, quiet, tickerNow, noRunner, maintenance, ticker]) assert.deepEqual(H.normManifest(H.normManifest(m)), H.normManifest(m), `${m.id}: normalising twice changes nothing`);
   for (const m of repoManifests) assert.deepEqual(H.normManifest(H.normManifest(m)), H.normManifest(m), `${m.id}: normalising twice changes nothing`);
-  assert.equal(ad.manifests.reaper.unit, 'cron:axf-reaper'); assert.equal(ad.manifests.reaper.timer, undefined); assert.equal(ad.manifests.reaper.adopted, true);
+  assert.equal(ad.manifests.cleaner.unit, 'cron:axf-cleaner'); assert.equal(ad.manifests.cleaner.timer, undefined); assert.equal(ad.manifests.cleaner.adopted, true);
   ad.errors = {
-    cronWithUnit: H.manifestErrors({ ...reaper, unit: 'axf-reaper.service' }),
-    cronNotAdopted: H.manifestErrors({ ...reaper, adopted: false }),
-    cronDaemon: H.manifestErrors({ ...reaper, kind: 'daemon' }),
-    adoptedWithSudo: H.manifestErrors({ ...landerNow, sudo: [{ cmd: '/usr/bin/docker ps', why: 'x' }] }),
+    cronWithUnit: H.manifestErrors({ ...cleaner, unit: 'axf-cleaner.service' }),
+    cronNotAdopted: H.manifestErrors({ ...cleaner, adopted: false }),
+    cronDaemon: H.manifestErrors({ ...cleaner, kind: 'daemon' }),
+    adoptedWithSudo: H.manifestErrors({ ...tickerNow, sudo: [{ cmd: '/usr/bin/docker ps', why: 'x' }] }),
     freshnessOnDaemon: H.manifestErrors({ ...maintenance, health: { freshness: false } }),
-    neither: H.manifestErrors({ ...reaper, cron: undefined }),
+    neither: H.manifestErrors({ ...cleaner, cron: undefined }),
   };
   for (const [k, v] of Object.entries(ad.errors)) assert.ok(v.length >= 1, `${k} is refused`);
   const st = (m, f, at) => H.serviceState(m, f, null, at);
   ad.states = {
-    cronUp: st(reaper, { unitState: 'inactive', timerState: 'active', enabled: true, lastRun: { at: plus(100), result: 'ok' }, mode: 'container' }, plus(160)),
-    cronMissing: st(reaper, { unitState: 'inactive', timerState: 'inactive', lastRun: { at: plus(100), result: 'ok' } }, plus(160)),
-    cronStale: st(reaper, { unitState: 'inactive', timerState: 'active', lastRun: { at: plus(100), result: 'ok' } }, plus(100 + 901)),
+    cronUp: st(cleaner, { unitState: 'inactive', timerState: 'active', enabled: true, lastRun: { at: plus(100), result: 'ok' }, mode: 'container' }, plus(160)),
+    cronMissing: st(cleaner, { unitState: 'inactive', timerState: 'inactive', lastRun: { at: plus(100), result: 'ok' } }, plus(160)),
+    cronStale: st(cleaner, { unitState: 'inactive', timerState: 'active', lastRun: { at: plus(100), result: 'ok' } }, plus(100 + 901)),
     quietUp: st(quiet, { unitState: 'inactive', timerState: 'active' }, plus(160)),
-    landerUp: st(landerNow, { unitState: 'inactive', timerState: 'active', enabled: true, lastRun: { at: plus(100), result: 'ok' } }, plus(160)),
+    tickerUp: st(tickerNow, { unitState: 'inactive', timerState: 'active', enabled: true, lastRun: { at: plus(100), result: 'ok' } }, plus(160)),
   };
-  assert.equal(ad.states.cronUp.status, 'up'); assert.equal(ad.states.cronUp.mode, 'host'); assert.equal(ad.states.cronUp.cron, 'axf-reaper');
-  assert.equal(ad.states.cronMissing.status, 'down'); assert.equal(ad.states.cronMissing.reason, '/etc/cron.d/axf-reaper is missing');
-  assert.equal(ad.states.cronStale.status, 'degraded'); assert.equal(ad.states.quietUp.status, 'up'); assert.equal(ad.states.landerUp.adopted, true);
+  assert.equal(ad.states.cronUp.status, 'up'); assert.equal(ad.states.cronUp.mode, 'host'); assert.equal(ad.states.cronUp.cron, 'axf-cleaner');
+  assert.equal(ad.states.cronMissing.status, 'down'); assert.equal(ad.states.cronMissing.reason, '/etc/cron.d/axf-cleaner is missing');
+  assert.equal(ad.states.cronStale.status, 'degraded'); assert.equal(ad.states.quietUp.status, 'up'); assert.equal(ad.states.tickerUp.adopted, true);
   ad.healthItems = { cronMissing: H.healthItem(ad.states.cronMissing), cronUp: H.healthItem(ad.states.cronUp) };
   assert.equal(ad.healthItems.cronMissing.fix.kind, 'action'); assert.equal(ad.healthItems.cronUp, null);
   const errs = (list) => list.map((e) => e.code);
-  ad.calls = { restartCron: errs(H.actionCallErrors(reaper, 'restart', {})), runCron: errs(H.actionCallErrors(reaper, 'run', {})), stopAdopted: errs(H.actionCallErrors(landerNow, 'stop', {})), runAdopted: errs(H.actionCallErrors(landerNow, 'run', {})) };
+  ad.calls = { restartCron: errs(H.actionCallErrors(cleaner, 'restart', {})), runCron: errs(H.actionCallErrors(cleaner, 'run', {})), stopAdopted: errs(H.actionCallErrors(tickerNow, 'stop', {})), runAdopted: errs(H.actionCallErrors(tickerNow, 'run', {})) };
   assert.deepEqual(ad.calls, { restartCron: ['unknown_action'], runCron: ['unknown_action'], stopAdopted: ['unknown_action'], runAdopted: [] });
-  ad.controlTargets = { reaper: H.controlTargets(reaper).map((x) => x.address), lander: H.controlTargets(landerNow).map((x) => x.address) };
-  assert.deepEqual(ad.controlTargets.reaper, ['host:reaper']); assert.ok(!ad.controlTargets.lander.includes('host:lander/unit:stop'));
-  ad.mode = H.canChangeMode(H.initialModeState(T0), landerNow, 'shadow', { now: T0 });
+  ad.controlTargets = { cleaner: H.controlTargets(cleaner).map((x) => x.address), ticker: H.controlTargets(tickerNow).map((x) => x.address) };
+  assert.deepEqual(ad.controlTargets.cleaner, ['host:cleaner']); assert.ok(!ad.controlTargets.ticker.includes('host:ticker/unit:stop'));
+  ad.mode = H.canChangeMode(H.initialModeState(T0), tickerNow, 'shadow', { now: T0 });
   assert.equal(ad.mode.ok, false);
   out.adopted = plain(ad);
 });
 
 await t('fixtures/host-services.json is current (run --write)', () => {
-  const fixture = plain({ $axf: H.SCHEMA, note: 'Generated by framework/spec/check-host-services.mjs --write; every port answers the same manifest defaults and errors, sudoers lines, control targets, endpoints, states (with since) and call → error mappings.', in: { maintenance, lander, T0 }, out });
+  const fixture = plain({ $axf: H.SCHEMA, note: 'Generated by framework/spec/check-host-services.mjs --write; every port answers the same manifest defaults and errors, sudoers lines, control targets, endpoints, states (with since) and call → error mappings.', in: { maintenance, ticker, T0 }, out });
   if (WRITE) { writeFileSync(FIX, `${JSON.stringify(fixture, null, 1)}\n`); console.log(`wrote ${FIX}`); return; }
   assert.ok(existsSync(FIX), 'fixtures/host-services.json missing (run --write)');
   assert.deepEqual(JSON.parse(readFileSync(FIX, 'utf8')), fixture, 'fixtures/host-services.json drifted (run --write)');

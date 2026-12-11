@@ -5,7 +5,7 @@
  * apps/console-web/server/host_mode.py.
  *
  *   import { containerRuns, hostMode } from './host-mode.mjs';
- *   if (!containerRuns('builds-live')) return;   // the host publishes
+ *   if (!containerRuns('hub-sync')) return;   // the host publishes
  *
  * The mode file is <shared data>/host-services/mode.json (persist.mjs → persistRoot(), else the repo's _data);
  * AXF_HOST_MODE_FILE overrides it. A missing or unreadable file is `container` (nothing has moved).

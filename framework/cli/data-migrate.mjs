@@ -127,7 +127,7 @@ function sourceItem(src) {
     lines.forEach((l, i) => { try { entries.push(JSON.parse(l)); } catch { bad.push(i + 1); } });
     if (bad.length) notes.push(`skipped ${bad.length} unparseable line(s): ${bad.slice(0, 5).join(', ')}`);
     // an entry over the 256 KiB entry limit moves as a record, and the journal keeps a pointer line in its place
-    // ({ large: <key>, rev?, at?, by?, action? }: what builds-store.mjs writes and journalOf reads back)
+    // ({ large: <key>, rev?, at?, by?, action? }: the pointer a reader follows)
     const extras = [];
     const stored = entries.map((e, i) => {
       if (utf8len(canonical(e)) <= LIMITS.entryBytes) return e;

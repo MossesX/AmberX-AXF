@@ -167,11 +167,11 @@ function SettingControl({ spec, off = false }: { spec: SettingSpec; off?: boolea
         </div>
       );
     case 'number':
-      control = <input className="axf-settings__field" type="number" value={typeof value === 'number' ? value : ''} min={spec.min} max={spec.max} step={spec.step} disabled={locked} onChange={(e) => set(e.target.value === '' ? null : Number(e.target.value))} />;
+      control = <input className="axf-settings__field" aria-label={spec.label} type="number" value={typeof value === 'number' ? value : ''} min={spec.min} max={spec.max} step={spec.step} disabled={locked} onChange={(e) => set(e.target.value === '' ? null : Number(e.target.value))} />;
       break;
     case 'text':
     case 'secret':
-      control = <input className="axf-settings__field" type={spec.kind === 'secret' ? 'password' : 'text'} autoComplete="off" value={typeof value === 'string' ? value : ''} disabled={locked} onChange={(e) => set(e.target.value)} />;
+      control = <input className="axf-settings__field" aria-label={spec.label} type={spec.kind === 'secret' ? 'password' : 'text'} autoComplete="off" value={typeof value === 'string' ? value : ''} disabled={locked} onChange={(e) => set(e.target.value)} />;
       break;
     case 'color':
       control = <SwatchFan label={spec.label} value={typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : '#000000' /* theme-ok: data value, not styling */} disabled={locked} onChange={(v) => set(v)} />;
@@ -191,7 +191,7 @@ function SettingControl({ spec, off = false }: { spec: SettingSpec; off?: boolea
         break;
       }
       control = (
-        <select className="axf-settings__field" value={typeof value === 'string' ? value : ''} disabled={locked} onChange={(e) => set(e.target.value)}>
+        <select className="axf-settings__field" aria-label={spec.label} value={typeof value === 'string' ? value : ''} disabled={locked} onChange={(e) => set(e.target.value)}>
           {(spec.options ?? []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
       );
@@ -208,7 +208,7 @@ function SettingControl({ spec, off = false }: { spec: SettingSpec; off?: boolea
       break;
     }
     case 'asset_slot':
-      control = <AssetSlotControl type={spec.target as AssetType} locked={locked} />;
+      control = <AssetSlotControl type={spec.target as AssetType} label={spec.label} locked={locked} />;
       break;
     case 'action':
       control = <Button icon={spec.icon ?? 'play'} disabled={locked} onClick={() => spec.target && rt.dispatch(spec.target)}>{spec.label}</Button>;
@@ -232,7 +232,7 @@ function SettingControl({ spec, off = false }: { spec: SettingSpec; off?: boolea
 
 /** Picks the active asset of a slot. Chrome slots (hideable in asset-types.json) also offer Hidden. */
 const HIDDEN = '__axf-hidden';
-function AssetSlotControl({ type, locked }: { type: AssetType; locked: boolean }) {
+function AssetSlotControl({ type, label, locked }: { type: AssetType; label?: string; locked: boolean }) {
   const rt = useRuntime();
   const state = useAxfState();
   // settings-iface@1: the page's own slot offers only interfaces built for the Settings page (never a plugin's or an asset type's)
@@ -246,7 +246,7 @@ function AssetSlotControl({ type, locked }: { type: AssetType; locked: boolean }
     if (v !== state.active[type]) rt.swap(type, v);
   };
   return (
-    <select className="axf-settings__field" value={hidden ? HIDDEN : state.active[type]} disabled={locked || options.length + (canHide ? 1 : 0) < 2} onChange={(e) => pick(e.target.value)}>
+    <select className="axf-settings__field" aria-label={label} value={hidden ? HIDDEN : state.active[type]} disabled={locked || options.length + (canHide ? 1 : 0) < 2} onChange={(e) => pick(e.target.value)}>
       {options.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
       {canHide && <option value={HIDDEN}>Hidden</option>}
     </select>
@@ -337,7 +337,7 @@ function RolePanel() {
       <div className="axf-settings__row">
         <div className="axf-settings__label"><span>Acting as</span><span className="fx-muted axf-settings__hint">Roles come from the active access policy ({policy.name}).</span></div>
         <div className="axf-settings__control">
-          <select className="axf-settings__field" value={state.role} onChange={(e) => rt.setRole(e.target.value)}>
+          <select className="axf-settings__field" aria-label="Acting as" value={state.role} onChange={(e) => rt.setRole(e.target.value)}>
             {policy.data.roles.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
           </select>
         </div>
@@ -383,8 +383,8 @@ function LibrariesPanel() {
               {lib?.opens && <Chip>opens in {PLACEMENT_LABELS[rt.placementOf(l.id) ?? lib.opens].toLowerCase()}</Chip>}
               <Chip tone={tone(l.health)}>{l.health === 'ok' ? 'healthy' : l.health}</Chip>
               {l.dependents.length > 0 && <Chip>used by {l.dependents.length}</Chip>}
-              {tab && <Button tone="ghost" icon="settings" onClick={() => rt.dispatch(`settings.open:${tab.id}`)}>Settings</Button>}
-              {manager && <Button tone="ghost" icon="package" onClick={() => rt.dispatch(`plugin-manager.open:${l.folder}`)}>Details</Button>}
+              {tab && <Button tone="ghost" icon="settings" aria-label={`${l.name} settings`} onClick={() => rt.dispatch(`settings.open:${tab.id}`)}>Settings</Button>}
+              {manager && <Button tone="ghost" icon="package" aria-label={`${l.name} details`} onClick={() => rt.dispatch(`plugin-manager.open:${l.folder}`)}>Details</Button>}
             </li>
           );
         })}

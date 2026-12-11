@@ -1,7 +1,7 @@
 """The console's client for the host services (host-service@1, framework/spec/HOST-SERVICES.md).
 
-The console keeps the UI; the parts that must outlive the container (builds-live, shipped-features, hub-sync,
-agent-swarm, systems-check, maintenance, the lander and the watchdogs) run on the VPS as systemd units behind
+The console keeps the UI; the parts that must outlive the container (hub-sync, systems-check,
+maintenance and the console's own schedules) run on the VPS as systemd units behind
 one host API. This module talks to it:
 
 - over the unix socket ``/run/axf-host/api.sock`` (``AXF_HOST_API``; the socket's file mode is the auth: the console

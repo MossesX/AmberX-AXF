@@ -7,14 +7,12 @@ name: Android framework + console
 # no `pull_request` trigger: opening a PR or pushing a branch starts nothing.
 on:
   push:
-    # main, and queue/** branches (one full run for a batch of changes)
-    branches: [main, 'queue/**']
+    branches: [main]
   workflow_dispatch:
 
-# A queue branch that is rebuilt cancels its old run instead of paying for both.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ startsWith(github.ref, 'refs/heads/queue/') }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -26,7 +24,7 @@ permissions:
 
 jobs:
   # Run only what changed (build rule ci-only-what-changed, framework/cli/ci-scope.mjs). The change is compared with
-  # where it left main (a build's branch, a queue branch) or with the commit before the push (main), and every changed
+  # where it left main (a dispatched branch) or with the commit before the push (main), and every changed
   # path is mapped to a part: android, web, console, server, framework, docs-only. Each heavy job below runs only on
   # its own parts.
   # No second run on main after a merge: on a push to main ci-scope reads runOnMainAfterMerge from the repo variable
@@ -75,9 +73,7 @@ jobs:
             done
           }
           if [ "$EVENT" = push ] && [ "$REF" = main ]; then
-            # A push to main: the base is the commit before the push. The queue branch heads come first, one commit
-            # each, so ci-scope's own fetch of them has nothing left to pull.
-            fetch --depth=1 origin '+refs/heads/queue/*:refs/remotes/origin/queue/*' || true
+            # A push to main: the base is the commit before the push.
             if [ -n "$BEFORE" ] && ! printf %s "$BEFORE" | grep -Eq '^0+$'; then
               fetch --depth=1 origin "$BEFORE" || echo "::warning::the commit before the push ($BEFORE) cannot be fetched"
               # every commit of the push, so each merged branch head is seen; if they never join, ci-scope still
@@ -86,7 +82,7 @@ jobs:
                 || echo "::warning::$BEFORE is not joined to HEAD after $((rounds - 1)) round(s): comparing the two commits as they are"
             fi
           else
-            # A build's branch or a queue branch: the base is where it left main.
+            # A dispatched branch: the base is where it left main.
             main='+refs/heads/main:refs/remotes/origin/main'
             fetch --depth=1 origin "$main"
             deepen_until 'git merge-base origin/main HEAD' -- "$main" "$head" \
@@ -120,7 +116,7 @@ jobs:
   # because main's ruleset names it as a required check (deploy/branch-protection.mjs REQUIRED_CHECKS): reported as
   # skipped on every run, it keeps that rule satisfied.
   light:
-    name: Light PR checks (full run happens once, in the merge queue)
+    name: Light PR checks
     needs: ci-scope
     if: ${{ needs.ci-scope.outputs.light == 'true' }}
     runs-on: ubuntu-24.04
@@ -450,7 +446,7 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           { echo "### Web/Python tests failed on \`${{ github.ref_name }}\` — ${{ github.sha }}"; echo; echo '```'; tail -n 80 /tmp/web-tests.log 2>/dev/null | sed 's|/home/runner/work/AmberX-AXF/AmberX-AXF/||'; echo '```'; } > /tmp/web-report.md
-          # a branch (a dispatched run): the report goes on its open PR; main and queue runs: on the "CI build errors" issue
+          # a branch (a dispatched run): the report goes on its open PR; main runs: on the "CI build errors" issue
           PR=$(gh pr list --head "${{ github.ref_name }}" --state open --json number --jq '.[0].number' 2>/dev/null || true)
           if [ -n "$PR" ] && [ "${{ github.ref_name }}" != "main" ]; then gh pr comment "$PR" --body-file /tmp/web-report.md || true
           else N=$(gh issue list --search "CI build errors in:title" --state open --json number --jq '.[0].number'); if [ -z "$N" ]; then gh issue create --title "CI build errors" --body-file /tmp/web-report.md; else gh issue comment "$N" --body-file /tmp/web-report.md; fi; fi
@@ -586,7 +582,7 @@ jobs:
             for f in framework/android/axf-kernel/build/test-results/test/*.xml; do [ -f "$f" ] && grep -A6 "<failure" "$f" | head -40; done
             echo '```'
           } > /tmp/test-report.md
-          # a branch (a dispatched run): the report goes on its open PR; main and queue runs: on the "CI build errors" issue
+          # a branch (a dispatched run): the report goes on its open PR; main runs: on the "CI build errors" issue
           PR=$(gh pr list --head "${{ github.ref_name }}" --state open --json number --jq '.[0].number' 2>/dev/null || true)
           if [ -n "$PR" ] && [ "${{ github.ref_name }}" != "main" ]; then gh pr comment "$PR" --body-file /tmp/test-report.md || true
           else N=$(gh issue list --search "CI build errors in:title" --state open --json number --jq '.[0].number'); if [ -z "$N" ]; then gh issue create --title "CI build errors" --body-file /tmp/test-report.md; else gh issue comment "$N" --body-file /tmp/test-report.md; fi; fi
@@ -630,7 +626,7 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           { echo "### ${{ github.sha }} — $(date -u +%FT%TZ)"; echo; echo '```'; grep -hE "^e: |error:|What went wrong|> Task .* FAILED|Could not resolve|Unresolved|Execution failed" /tmp/build-framework.log /tmp/build-console.log /tmp/build-console-droid.log /tmp/test-libs.log /tmp/build-voicevault.log /tmp/build-phone-connect.log /tmp/build-axhub.log /tmp/build-apps.log 2>/dev/null | sed 's|/home/runner/work/AmberX-AXF/AmberX-AXF/||' | sort -u | head -300; echo '```'; } > /tmp/report.md
-          # a branch (a dispatched run): the report goes on its open PR; main and queue runs: on the "CI build errors" issue
+          # a branch (a dispatched run): the report goes on its open PR; main runs: on the "CI build errors" issue
           PR=$(gh pr list --head "${{ github.ref_name }}" --state open --json number --jq '.[0].number' 2>/dev/null || true)
           if [ -n "$PR" ] && [ "${{ github.ref_name }}" != "main" ]; then gh pr comment "$PR" --body-file /tmp/report.md || true
           else N=$(gh issue list --search "CI build errors in:title" --state open --json number --jq '.[0].number'); if [ -z "$N" ]; then gh issue create --title "CI build errors" --body-file /tmp/report.md; else gh issue comment "$N" --body-file /tmp/report.md; fi; fi

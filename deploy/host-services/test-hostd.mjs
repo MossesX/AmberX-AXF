@@ -30,9 +30,9 @@ writeFileSync(join(root, 'deploy/host-services/services/demo.json'), JSON.string
   settings: { intervalSec: { type: 'integer', default: 5, min: 5, max: 600 } },
 }));
 const cronDir = join(root, 'cron.d'); mkdirSync(cronDir, { recursive: true });
-const cronLog = join(root, 'axf-reaper.log');
-writeFileSync(join(root, 'deploy/host-services/services/reaper.json'), JSON.stringify({
-  $axf: 'host-service@1', id: 'reaper', title: 'Reaper', kind: 'tick', cron: 'axf-reaper', adopted: true, plugin: 'console', health: { staleSec: 900 }, log: cronLog,
+const cronLog = join(root, 'axf-cleaner.log');
+writeFileSync(join(root, 'deploy/host-services/services/cleaner.json'), JSON.stringify({
+  $axf: 'host-service@1', id: 'cleaner', title: 'Cleaner', kind: 'tick', cron: 'axf-cleaner', adopted: true, plugin: 'console', health: { staleSec: 900 }, log: cronLog,
 }));
 writeFileSync(join(root, 'deploy/host-services/workers/demo.mjs'), `
 let n = 0;
@@ -76,7 +76,7 @@ try {
   const health = await call(lb, 'GET', '/v1/health'); assert.equal(health.body.ok, true); ok('loopback /v1/health is open');
   const noTok = await call(lb, 'GET', '/v1/services'); assert.equal(noTok.status, 401); assert.equal(noTok.body.code, 'unauthorized'); ok('loopback needs the token');
   const list = await call(lb, 'GET', '/v1/services', null, { authorization: 'Bearer tok' }); assert.equal(list.body.$axf, 'host-service-list@1');
-  assert.deepEqual(list.body.services.map((s) => s.id).sort(), ['demo', 'host-api', 'reaper']); ok('host API lists every manifest');
+  assert.deepEqual(list.body.services.map((s) => s.id).sort(), ['cleaner', 'demo', 'host-api']); ok('host API lists every manifest');
   assert.equal(list.body.services.find((s) => s.id === 'demo').status, 'down'); ok('container mode is down by design');
 
   const sh = await call(API, 'PUT', '/v1/services/demo/mode', { to: 'shadow', by: 'test' }); assert.equal(sh.body.mode, 'shadow', JSON.stringify(sh.body)); ok('mode container → shadow');
@@ -92,13 +92,13 @@ try {
   const logs = await call(API, 'GET', '/v1/services/demo/logs?lines=5'); assert.equal(logs.body.lines.length, 1); ok('logs from journalctl');
   const rb = await call(API, 'POST', '/v1/services/demo/rollback', { by: 'test', why: 'drill' }); assert.equal(rb.body.to, 'container'); ok('rollback → container');
   const mode = await call(API, 'GET', '/v1/services/demo/mode'); assert.equal(mode.body.mode, 'container'); ok('mode file says container');
-  const c0 = await call(API, 'GET', '/v1/services/reaper'); assert.equal(c0.body.status, 'down'); assert.equal(c0.body.mode, 'host'); assert.match(c0.body.reason, /axf-reaper is missing/); ok('an adopted cron schedule with no cron file is down');
-  writeFileSync(join(cronDir, 'axf-reaper'), '*/2 * * * * root true\n'); writeFileSync(cronLog, 'reaped 0\nreaped 1\n');
-  const c1 = await call(API, 'GET', '/v1/services/reaper'); assert.equal(c1.body.status, 'up'); assert.equal(c1.body.cron, 'axf-reaper'); ok('with its cron file and a fresh log it is up');
-  const c2 = await call(API, 'POST', '/v1/services/reaper/unit/restart', { by: 'test', confirm: true }); assert.equal(c2.body.code, 'unknown_action'); ok('a cron schedule has no unit verbs');
-  const c3 = await call(API, 'GET', '/v1/services/reaper/logs?lines=1'); assert.deepEqual(c3.body.lines.map((l) => l.line), ['reaped 1']); ok('its logs come from the log file');
-  const c4 = await call(API, 'PUT', '/v1/services/reaper/mode', { to: 'shadow', by: 'test' }); assert.notEqual(c4.status, 200); ok('an adopted schedule has no mode to change');
-  const c5 = await call(API, 'POST', '/v1/services/reaper/rollback', { by: 'test', confirm: true }); assert.equal(c5.body.code, 'unknown_action'); ok('and nothing to roll back to');
+  const c0 = await call(API, 'GET', '/v1/services/cleaner'); assert.equal(c0.body.status, 'down'); assert.equal(c0.body.mode, 'host'); assert.match(c0.body.reason, /axf-cleaner is missing/); ok('an adopted cron schedule with no cron file is down');
+  writeFileSync(join(cronDir, 'axf-cleaner'), '*/2 * * * * root true\n'); writeFileSync(cronLog, 'cleaned 0\ncleaned 1\n');
+  const c1 = await call(API, 'GET', '/v1/services/cleaner'); assert.equal(c1.body.status, 'up'); assert.equal(c1.body.cron, 'axf-cleaner'); ok('with its cron file and a fresh log it is up');
+  const c2 = await call(API, 'POST', '/v1/services/cleaner/unit/restart', { by: 'test', confirm: true }); assert.equal(c2.body.code, 'unknown_action'); ok('a cron schedule has no unit verbs');
+  const c3 = await call(API, 'GET', '/v1/services/cleaner/logs?lines=1'); assert.deepEqual(c3.body.lines.map((l) => l.line), ['cleaned 1']); ok('its logs come from the log file');
+  const c4 = await call(API, 'PUT', '/v1/services/cleaner/mode', { to: 'shadow', by: 'test' }); assert.notEqual(c4.status, 200); ok('an adopted schedule has no mode to change');
+  const c5 = await call(API, 'POST', '/v1/services/cleaner/rollback', { by: 'test', confirm: true }); assert.equal(c5.body.code, 'unknown_action'); ok('and nothing to roll back to');
   const cli = (...a) => execFileSync(process.execPath, [join(REPO, 'framework/cli/host-services.mjs'), ...a], { env: { ...process.env, AXF_HOST_API: `unix:${API}`, AXF_HOST_API_FALLBACK: '', AXF_CONSOLE_URL: '', AXF_TOKEN: '' }, encoding: 'utf8' });
   assert.match(cli('list'), /^demo\s+down\s+container/m); ok('CLI list over the socket');
   assert.equal(JSON.parse(cli('status', 'demo', '--json')).id, 'demo'); ok('CLI status --json');

@@ -24,6 +24,10 @@
         "to": "phone/log"
       },
       {
+        "re": "^phone-connect/overlay-menu/(settings\\.json|state/[^/]+\\.json)$",
+        "to": "phone/overlay-menu/{1}"
+      },
+      {
         "re": "^phone-connect/(.+)$",
         "to": "phone/{1}"
       },
@@ -154,6 +158,18 @@
         "to": "accounts/switches/{1}"
       },
       {
+        "re": "^amberx-axf/_data/lander/stalls/([^/]+\\.json)$",
+        "to": "lander/stalls/{1}"
+      },
+      {
+        "re": "^amberx-axf/_data/features/([^/]+\\.json)$",
+        "to": "features/{1}"
+      },
+      {
+        "re": "^amberx-axf/_data/settings-store/([a-z0-9][a-z0-9-]*/[^/]+\\.json)$",
+        "to": "settings-store/{1}"
+      },
+      {
         "re": "^amberx-axf/_data/(home-cards|agents|agent-slots|agent-swarm|listeners|amberx-notes|token-log|companion|walkthrough|framework|chat-viewer|control)/(.+)$",
         "to": "console/{1}/{2}"
       },
@@ -185,9 +201,14 @@
     "plugins:pipeline-autofixer/terminal/run-1/000001.json": "plugins/pipeline-autofixer/terminal/run-1/000001.json",
     "plugins:pipeline-autofixer/missing/m-0001.json": "plugins/pipeline-autofixer/missing/m-0001.json",
     "plugins:fixer-watch/events/run-1/00000001.json": "plugins/fixer-watch/events/run-1/00000001.json",
+    "plugins:gate/build-rules/store.json": "plugins/gate/build-rules/store.json",
+    "plugins:rule-decisions/decisions/rule-17.json": "plugins/rule-decisions/decisions/rule-17.json",
+    "plugins:rule-decisions/log/20261208T163100-rule-17.json": "plugins/rule-decisions/log/20261208T163100-rule-17.json",
     "plugins:phone-connect/devices/phone-0123456789abcdef.json": "phone/devices/phone-0123456789abcdef.json",
     "plugins:phone-connect/pairings/K7M3R9XP.json": "phone/pairings/K7M3R9XP.json",
     "plugins:phone-connect/commands/5c2a9d1e-3b4f-4a6c-8d7e-9f0a1b2c3d4e.json": "phone/commands/5c2a9d1e-3b4f-4a6c-8d7e-9f0a1b2c3d4e.json",
+    "plugins:phone-connect/overlay-menu/settings.json": "phone/overlay-menu/settings.json",
+    "plugins:phone-connect/overlay-menu/state/phone-0123456789abcdef.json": "phone/overlay-menu/state/phone-0123456789abcdef.json",
     "plugins:phone-connect/log.jsonl": "phone/log",
     "data:state.json": "console/state.json",
     "data:deploys/log.jsonl": "console/deploys/log",
@@ -217,6 +238,12 @@
     "projects:amberx-axf/_data/ci-skip/other.json": null,
     "projects:amberx-axf/_data/accounts/switches/sw-20261130T101500-axf-demo-1a2b.json": "accounts/switches/sw-20261130T101500-axf-demo-1a2b.json",
     "projects:amberx-axf/_data/accounts/other.json": null,
+    "projects:amberx-axf/_data/lander/stalls/x-gallery-photo-video-gallery-app-2-20261206T011600.json": "lander/stalls/x-gallery-photo-video-gallery-app-2-20261206T011600.json",
+    "projects:amberx-axf/_data/lander/other.json": null,
+    "projects:amberx-axf/_data/features/f.pure.json": "features/f.pure.json",
+    "projects:amberx-axf/_data/features/nested/x.json": null,
+    "projects:amberx-axf/_data/settings-store/gate/refreshSec.json": "settings-store/gate/refreshSec.json",
+    "projects:amberx-axf/_data/settings-store/other.json": null,
     "projects:amberx-axf/_data/tracker.json": null,
     "projects:amberx-axf/_data/control/inventory.json": "console/control/inventory.json",
     "projects:amberx-axf/_data/unknown/x.json": null,
@@ -242,6 +269,24 @@
           "items/<profile>/_head.json": "the builds store's own fields (rev, meta, rules, drafts, buildSeq)",
           "items/<profile>/_tree.json": "the plan tree's own fields (rev, trash), the order of its items, the items under no plan",
           "items/_store/active.json": "build-store-profiles@1: the profile list and the one active profile"
+        }
+      },
+      "xgallery/": {
+        "schema": "no-json-data@1",
+        "table": "xg_media, xg_albums, xg_album_items, xg_posts, xg_post_media, xg_comments, xg_likes, xg_shares",
+        "client": "the X Gallery server (apps/xgallery), through data-store@1",
+        "mode": "namespace `xgallery`: axf-data is the only store, no file was ever the source",
+        "holds": "X Gallery (xgallery.amberxai.com): photos and videos, albums, the posts of the main feed, visitor comments and likes, private share links; one row per key, the media bytes as blobs",
+        "paths": {
+          "media/<id>.json": "xg_media: one photo or video (id, kind photo|video, blob, thumb, width, height, duration, caption, createdAt)",
+          "albums/<id>.json": "xg_albums: one album (id, title, cover, private, createdAt)",
+          "album-items/<albumId>/<mediaId>.json": "xg_album_items: one photo or video in an album (albumId, mediaId, position)",
+          "posts/<id>.json": "xg_posts: one post of the main feed (id, text, createdAt)",
+          "post-media/<postId>/<mediaId>.json": "xg_post_media: one photo or video on a post (postId, mediaId, position)",
+          "comments/<id>.json": "xg_comments: one comment (id, targetType media|post, targetId, name, text, visitorId, hidden, createdAt)",
+          "likes/<targetType>/<targetId>/<visitorId>.json": "xg_likes: one like, one per visitor and target (targetType, targetId, visitorId)",
+          "shares/<id>.json": "xg_shares: one private link to an album (id, albumId, token, passwordHash or absent, revoked, createdAt)",
+          "files/<mediaId>/<name>": "blobs: the bytes of a photo or video and its thumbnail; a media row's `blob` and `thumb` name these keys"
         }
       }
     }

@@ -65,14 +65,14 @@ P = tmp / "projects"
 plans = P / "amberx-axf/_data/plan-studio/plans/p1.json"
 note = P / "_shared/_claude/notes/handoffs/a.md"
 items = tmp / "console/plugins/ui-review/items.json"
-journal = REPO / "_claude/builds/journal/2099-01.jsonl"
+journal = tmp / "console/deploys/log.jsonl"
 
 print("data_store: path map")
 ex = json.loads((REPO / "framework/schemas/data-store-paths.json").read_text())["examples"]
 bad = [k for k, want in ex.items() if ds.map_rel(*k.split(":", 1)) != want]
 check(not bad, f"every example in data-store-paths.json maps as written ({bad[:3]})")
 check(ds.key_for(plans) == "planner/plans/p1.json" and ds.key_for(items) == "ui-review/items.json", "absolute paths find their root")
-check(ds.key_for(journal) == "builds/journal/2099-01" and ds.kind_of("builds/journal/2099-01") == "journal", "build journals are journals")
+check(ds.key_for(journal) == "console/deploys/log" and ds.kind_of("console/deploys/log") == "journal", "the deploy log is a journal")
 check(ds.key_for("/etc/passwd") is None, "a path outside every root stays local")
 
 print("data_store: local (default) = storage, nothing remote")
@@ -107,10 +107,10 @@ ds.drain()
 lines = (tmp / "console/data-store/drift/planner.jsonl").read_text().splitlines()
 check(len(lines) == 2 and json.loads(lines[1])["kind"] == "etag", "a shadow read that differs logs an etag drift")
 journal.parent.mkdir(parents=True, exist_ok=True)
-set_mode("builds", "shadow")
+set_mode("console", "shadow")
 ds.append_jsonl(journal, {"rev": 1})
 ds.append_jsonl(journal, {"rev": 2})
-r = client.get("/v1/builds/journal/2099-01?since=0", headers={"authorization": "Bearer t"}).json()
+r = client.get("/v1/console/deploys/log?since=0", headers={"authorization": "Bearer t"}).json()
 check([e["entry"] for e in r["entries"]] == [{"rev": 1}, {"rev": 2}] and len(journal.read_text().splitlines()) == 2, "journal appends mirror line for line")
 
 print("data_store: cutover reads and writes axf-data only")
@@ -129,7 +129,7 @@ except ds.DataStoreError as e:
     check(e.code == "unavailable", "a cutover write with axf-data down raises unavailable")
 time.sleep = orig_sleep
 ds.set_remote(saved)
-set_mode("builds", "cutover")
+set_mode("console", "cutover")
 ds.append_jsonl(journal, {"rev": 3})
 check(len(journal.read_text().splitlines()) == 2 and ds.read_text(journal).count("\n") == 3, "cutover appends go to axf-data; reads see all three")
 set_mode("notes", "cutover")

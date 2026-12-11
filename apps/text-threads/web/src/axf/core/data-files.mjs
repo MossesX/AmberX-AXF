@@ -34,7 +34,6 @@ import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { DataStoreError, NAMESPACES, LIMITS, PATTERNS, canonical, createDataStore, etagOf, httpBackend, kindOfFile } from './data-store.mjs';
 import { clip } from './clip.mjs';
-import { isRetired } from './tracking-paths.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PATHS = JSON.parse(readFileSync(join(REPO, 'framework/schemas/data-store-paths.json'), 'utf8'));
@@ -131,9 +130,6 @@ export function keyFor(p, env = process.env) {
   for (const name of PATHS.order) {
     const rel = relative(r[name], abs);
     if (rel && !rel.startsWith('..') && !isAbsolute(rel)) {
-      // a retired status file (orchestrator.json, tracking-paths@1 RETIRED_PATHS) has no key: status is a row of the
-      // builds store, so a stray copy in a checkout is never read from or uploaded to axf-data, whatever the mode
-      if (name === 'repo' && isRetired(rel.split(sep).join('/'))) return null;
       return mapRel(name, rel.split(sep).join('/'));
     }
   }

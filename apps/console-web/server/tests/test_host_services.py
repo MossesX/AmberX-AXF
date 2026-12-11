@@ -123,7 +123,7 @@ def test_down_state() -> None:
     body = r.json()
     assert body["down"]["code"] == "host_service_down" and body["hostApi"]["up"] is False
     assert all(s["status"] == "unknown" and s["reachable"] is False and s["since"] for s in body["services"])
-    r = t.get("/api/host-services/builds-live")
+    r = t.get("/api/host-services/sample-daemon")
     assert r.status_code == 503 and r.json()["$axf"] == "host-error@1" and r.json()["code"] == "host_service_down" and r.json()["service"] == "host-api"
     try:
         DOWN.service("x")
@@ -188,13 +188,13 @@ def test_against_a_live_host() -> None:
 
         os.environ["AXF_HOST_SERVICES"] = "1"
         hh.register(Reg(), ROOT, client=lambda: c)
-        assert "host-api" in regs and "host-service:builds-live" in regs
+        assert "host-api" in regs and "host-service:hub-sync" in regs
         assert regs["host-api"]["run"]()["status"] == "ok"
         down = {}
         hh.register(type("R", (), {"register": lambda self, s, o="": down.__setitem__(s["id"], s)})(), ROOT, client=lambda: DOWN)
         st = down["host-api"]["run"]()
         assert st["status"] == "error" and "What that breaks" in " ".join(st["details"]) and "since" in st["summary"]
-        assert down["host-service:builds-live"]["run"]().get("unreachable") is True
+        assert down["host-service:hub-sync"]["run"]().get("unreachable") is True
         os.environ.pop("AXF_HOST_SERVICES")
         os.environ.pop("AXF_HOST_API", None)
         assert down["host-api"]["run"]()["status"] == "ok"  # not installed yet: green, says so
@@ -207,10 +207,10 @@ def test_stale_code_is_flagged() -> None:
     loaded and what changed; one that is merely behind HEAD (none of its files changed) stays green."""
     hh = _load("host_health", ROOT / "apps/console-web/plugins/systems-check/server/host_health.py")  # axf-plugin:systems-check
     old, head = "a" * 40, "b" * 40
-    base = {"unit": "axf-builds-live.service", "kind": "daemon", "status": "up", "mode": "host", "unitState": "active", "since": "2026-11-28T16:29:00Z", "reachable": True}
+    base = {"unit": "axf-sample-daemon.service", "kind": "daemon", "status": "up", "mode": "host", "unitState": "active", "since": "2026-11-28T16:29:00Z", "reachable": True}
     runs = {"commit": old, "startedAt": "2026-11-28T16:29:00Z", "head": head, "behind": 41}
-    rows = {"stale": {**base, "id": "builds-live", "runs": {**runs, "stale": True, "changed": ["framework/cli/builds-live.mjs", "framework/cli/builds-store.mjs"], "changedCount": 2}},
-            "behind": {**base, "id": "builds-live", "runs": {**runs, "stale": False, "changed": [], "changedCount": 0}},
+    rows = {"stale": {**base, "id": "sample-daemon", "runs": {**runs, "stale": True, "changed": ["deploy/sample/a.mjs", "deploy/sample/b.mjs"], "changedCount": 2}},
+            "behind": {**base, "id": "sample-daemon", "runs": {**runs, "stale": False, "changed": [], "changedCount": 0}},
             "api": {**base, "id": "host-api", "unit": "axf-host-api.service", "runs": {**runs, "stale": True, "changed": ["deploy/host-services/axf-hostd.mjs"], "changedCount": 1}}}
 
     class Fake:
@@ -232,15 +232,15 @@ def test_stale_code_is_flagged() -> None:
 
     os.environ["AXF_HOST_SERVICES"] = "1"
     try:
-        m = {"id": "builds-live", "kind": "daemon", "unit": "axf-builds-live.service"}
+        m = {"id": "sample-daemon", "kind": "daemon", "unit": "axf-sample-daemon.service"}
         st = hh.service_probe(lambda: Fake("stale"), m)()
         assert st["status"] == "warn" and "runs old code: commit aaaaaaaaa, loaded 2026-11-28T16:29:00Z" in st["summary"], st
-        assert "2 of its own file(s) changed on main since (framework/cli/builds-live.mjs, framework/cli/builds-store.mjs)" in st["summary"], st
+        assert "2 of its own file(s) changed on main since (deploy/sample/a.mjs, deploy/sample/b.mjs)" in st["summary"], st
         assert any(d.startswith("code: commit aaaaaaaaa") for d in st["details"]), st
         ok = hh.service_probe(lambda: Fake("behind"), m)()
         assert ok["status"] == "ok" and any("41 commit(s) behind HEAD bbbbbbbbb, none of its own files changed" in d for d in ok["details"]), ok
-        assert hh.service_fix(lambda: Fake("stale"), m)()["state"] == "done" and Fake.restarted[-1].startswith("restart builds-live: The host service runs code older"), Fake.restarted
-        api = hh.host_api_probe(lambda: Fake("api"), ["host-api", "builds-live"])()
+        assert hh.service_fix(lambda: Fake("stale"), m)()["state"] == "done" and Fake.restarted[-1].startswith("restart sample-daemon: The host service runs code older"), Fake.restarted
+        api = hh.host_api_probe(lambda: Fake("api"), ["host-api", "sample-daemon"])()
         assert api["status"] == "warn" and "axf-host-api.service runs old code" in api["summary"], api
         assert hh.host_api_probe(lambda: Fake("behind"), ["host-api"])()["status"] == "ok"
     finally:

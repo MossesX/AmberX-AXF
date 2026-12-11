@@ -77,6 +77,18 @@ export function tipTextOf(btn: Element): string {
 export interface TapConfirmHost { dispose(): void }
 
 /**
+ * Presses made on someone's behalf (the UI driver, ui-driver@1) are already confirmed: the command that asked for the
+ * press is the second tap. Clicks dispatched inside `confirmedPress(fn)` always pass the tap-to-confirm host.
+ */
+let confirmedDepth = 0;
+export function confirmedPress<T>(fn: () => T): T {
+  confirmedDepth++;
+  try { return fn(); } finally { confirmedDepth--; }
+}
+/** True while a confirmed press is being dispatched (the host lets its click through). */
+export const isConfirmedPress = () => confirmedDepth > 0;
+
+/**
  * Install the behaviour on a document. `get` reads a setting (the runtime's SettingsRegistry). Returns a handle whose
  * `dispose` removes every listener, the tip and any lit button.
  */
@@ -125,6 +137,7 @@ export function installTapConfirm(doc: Document, get: (key: string) => unknown, 
   const onClick = (e: MouseEvent) => {
     const btn = (e.target as Element | null)?.closest?.<HTMLElement>(BUTTONS);
     if (!btn || (btn as HTMLButtonElement).disabled || btn.getAttribute('aria-disabled') === 'true') return;
+    if (isConfirmedPress()) { clear(); return; }
     const surface = tapSurfaceOf(btn);
     if (!surface) return;
     const fresh = press && now() - press.at <= PRESS_MS && press.target instanceof Node && btn.contains(press.target);

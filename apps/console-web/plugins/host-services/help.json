@@ -51,7 +51,7 @@
    {
     "target": "adopted",
     "title": "Already on the host",
-    "text": "Schedules that ran on the host before this list existed: the lander, the orchestrator tick, the watchdogs, the reaper and the console's own crons. They are listed and health-checked here; their own installers start them. One started by cron has no buttons: when its cron file goes missing the systems check item re-installs the schedules.",
+    "text": "Schedules that ran on the host before this list existed: the console's own crons. They are listed and health-checked here; their own installers start them. One started by cron has no buttons: when its cron file goes missing the systems check item re-installs the schedules.",
     "kind": "control"
    }
   ]

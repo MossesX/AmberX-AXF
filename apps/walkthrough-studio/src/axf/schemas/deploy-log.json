@@ -52,6 +52,11 @@
       "url": "https://expenses.amberxai.com",
       "repo": "amberx-axf"
     },
+    "xgallery-mockup": {
+      "label": "X Gallery mockup",
+      "url": "https://demo.amberxai.com",
+      "repo": "amberx-axf"
+    },
     "apk:amberx": {
       "label": "AmberX APK",
       "url": "",

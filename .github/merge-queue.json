@@ -1,5 +1,0 @@
-{
-  "$axf": "merge-queue-ci@1",
-  "on": false,
-  "why": "Merge queue dropped (Brett, Nov 17 2026): PRs run the full CI themselves after main is merged in, then merge straight to main. The repo variable AXF_MERGE_QUEUE (on | off) still overrides this file when it is set."
-}

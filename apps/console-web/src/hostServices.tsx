@@ -3,7 +3,7 @@
  * /api/host-services, and HostServiceGate, the "Host service down" state every moved plugin's own UI shows.
  *
  *   import { HostServiceGate, useHostServices, hostServicesApi } from '@console/hostServices';
- *   <HostServiceGate service="agent-swarm">…the plugin's screen…</HostServiceGate>
+ *   <HostServiceGate service="maintenance">…the plugin's screen…</HostServiceGate>
  *
  * The gate renders its children while the service is up, or while it is in `container` mode (the console still runs
  * that part). When the service runs on the host and is down, or the host API cannot be reached, it shows a clear note

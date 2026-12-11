@@ -12,14 +12,14 @@
  *   node framework/cli/ci-scope.mjs files <file>…                                   the light-check scope of these paths (JSON)
  *   node framework/cli/ci-scope.mjs light [--run]                                   the light checks for this change (or run them)
  *
- * When the workflow runs at all (Brett, Nov 28 2026): a push to main or a queue branch, or a workflow_dispatch. It has
+ * When the workflow runs at all (Brett, Nov 28 2026): a push to main, or a workflow_dispatch. It has
  * no pull_request trigger: a branch gets its CI run by a workflow_dispatch on that branch.
  *
  * Parts (one workflow output each): android, web, console, server, framework, docs-only. PART_RULES below is the path →
  * part map; a path nothing lists counts as every part (an unknown path is never skipped).
  *
  * Modes:
- *   full           a build's branch (workflow_dispatch) or a queue branch: the jobs of the parts the change touches;
+ *   full           a branch (workflow_dispatch): the jobs of the parts the change touches;
  *   everything     a workflow_dispatch on main: every part, whatever changed;
  *   main-skip      a push to main while runOnMainAfterMerge is off (the VPS setting; CI reads the repo variable
  *                  AXF_CI_RUN_ON_MAIN, its copy; off is the default) and
@@ -66,7 +66,7 @@ export const RULES = Object.freeze([
   { re: /^_claude\//, needs: ['engine'] },
   { re: /^(tracker\.json|project\.manifest\.json|\.mcp\.json)$/, needs: ['engine'] },
   { re: /^[^/]+\.md$/, needs: [] },
-  { re: /^\.(gitignore|gitattributes|axf-queue\.log)$/, needs: [] },
+  { re: /^\.(gitignore|gitattributes)$/, needs: [] },
 ]);
 
 const clean = (p) => String(p || '').trim().replace(/^\.\//, '');
@@ -138,7 +138,7 @@ export const PART_RULES = Object.freeze([
   { re: /^_claude\//, parts: [] },
   { re: /^docs\//, parts: [] },
   { re: /^[^/]+\.md$/, parts: [] },
-  { re: /^\.(gitignore|gitattributes|axf-queue\.log)$/, parts: [] },
+  { re: /^\.(gitignore|gitattributes)$/, parts: [] },
 ]);
 /** Kotlin and Gradle files are Android wherever they live (templates, boilerplates, generators' samples). */
 const ANDROID_FILE = /\.(kt|kts)$|(^|\/)(gradlew(\.bat)?|gradle\.properties|[^/]+\.gradle|gradle\/.*)$/;
@@ -369,21 +369,6 @@ export function changedFiles({ event, ref, before = '', base = '', head = '', ro
   return d.files;
 }
 
-/**
- * Has the merge queue already run CI green on this code? A queue/* branch (queue/batch, queue/pr-<n>) whose files equal HEAD's outside
- * _claude/, and whose head commit has a successful run of this workflow (GitHub API, the job's own token).
- */
-/**
- * Is the merge queue on for CI? The repo variable AXF_MERGE_QUEUE wins when it is set (on | off); without it, the
- * committed switch `.github/merge-queue.json` ({ "on": true }) decides (Nov 4 2026: the token the queue runner has may
- * not write Actions variables, and every PR then paid for a full run).
- */
-export function queueIsOn(env = process.env, file = '.github/merge-queue.json') {
-  const v = String(env.AXF_MERGE_QUEUE || '').trim().toLowerCase();
-  if (v === 'on' || v === 'off') return v === 'on';
-  try { return JSON.parse(readFileSync(file, 'utf8'))?.on === true; } catch { return false; }
-}
-
 /** Does this commit have a green run of this workflow (GitHub API, the job's own token; needs actions: read)? */
 async function greenRun(sha, { repo, token, workflow }) {
   try {
@@ -395,25 +380,21 @@ async function greenRun(sha, { repo, token, workflow }) {
 
 /**
  * Which commits could hold the CI run of the code a main push brought in: the merged branch heads (every parent of a
- * merge commit but the first, for each commit of the push) and the queue branches. Pure over what git answers.
+ * merge commit but the first, for each commit of the push). Pure over what git answers.
  */
-export function testedCandidates({ parents = [], queueRefs = [] } = {}) {
-  return [...new Set([...parents.flatMap((p) => p.slice(1)), ...queueRefs])].filter(Boolean);
+export function testedCandidates({ parents = [] } = {}) {
+  return [...new Set(parents.flatMap((p) => p.slice(1)))].filter(Boolean);
 }
 
 /**
  * Has CI already run green on the code this main push brought in? True when one candidate (the merged build branch's
- * head, a queue branch) holds the same files as HEAD outside _claude/ and has a successful run of this workflow.
+ * head) holds the same files as HEAD outside _claude/ and has a successful run of this workflow.
  * Anything that cannot be read counts as not tested: main then runs its own CI.
  */
 export async function mergeTested({ before = '', repo = process.env.GITHUB_REPOSITORY, token = process.env.GH_TOKEN, workflow = process.env.GITHUB_WORKFLOW } = {}) {
-  // the queue heads only: on a shallow clone a plain fetch of a new branch brings its whole history, and the compare below needs just the tip
-  const tips = git(['rev-parse', '--is-shallow-repository']).out === 'true' ? ['--depth=1'] : [];
-  spawnSync('git', ['fetch', '-q', '--no-tags', ...tips, 'origin', '+refs/heads/queue/*:refs/remotes/origin/queue/*'], { cwd: ROOT, encoding: 'utf8', timeout: 120000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
-  const queueRefs = lines(git(['for-each-ref', '--format=%(objectname)', 'refs/remotes/origin/queue/']).out);
   const range = before && !/^0+$/.test(before) && git(['cat-file', '-e', `${before}^{commit}`]).code === 0 ? `${before}..HEAD` : 'HEAD~1..HEAD';
   const parents = lines(git(['log', '--first-parent', '--format=%P', range]).out).map((l) => l.split(/\s+/));
-  for (const sha of testedCandidates({ parents, queueRefs })) {
+  for (const sha of testedCandidates({ parents })) {
     const d = git(['diff', '--name-only', '--no-renames', sha, 'HEAD']);
     if (d.code || !sameCode(lines(d.out))) continue;
     if (!repo || !token) return { tested: false, why: 'no token to read the run' };

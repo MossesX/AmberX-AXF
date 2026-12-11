@@ -24,6 +24,10 @@
         "to": "phone/log"
       },
       {
+        "re": "^phone-connect/overlay-menu/(settings\\.json|state/[^/]+\\.json)$",
+        "to": "phone/overlay-menu/{1}"
+      },
+      {
         "re": "^phone-connect/(.+)$",
         "to": "phone/{1}"
       },
@@ -158,6 +162,14 @@
         "to": "lander/stalls/{1}"
       },
       {
+        "re": "^amberx-axf/_data/features/([^/]+\\.json)$",
+        "to": "features/{1}"
+      },
+      {
+        "re": "^amberx-axf/_data/settings-store/([a-z0-9][a-z0-9-]*/[^/]+\\.json)$",
+        "to": "settings-store/{1}"
+      },
+      {
         "re": "^amberx-axf/_data/(home-cards|agents|agent-slots|agent-swarm|listeners|amberx-notes|token-log|companion|walkthrough|framework|chat-viewer|control)/(.+)$",
         "to": "console/{1}/{2}"
       },
@@ -189,9 +201,14 @@
     "plugins:pipeline-autofixer/terminal/run-1/000001.json": "plugins/pipeline-autofixer/terminal/run-1/000001.json",
     "plugins:pipeline-autofixer/missing/m-0001.json": "plugins/pipeline-autofixer/missing/m-0001.json",
     "plugins:fixer-watch/events/run-1/00000001.json": "plugins/fixer-watch/events/run-1/00000001.json",
+    "plugins:gate/build-rules/store.json": "plugins/gate/build-rules/store.json",
+    "plugins:rule-decisions/decisions/rule-17.json": "plugins/rule-decisions/decisions/rule-17.json",
+    "plugins:rule-decisions/log/20261208T163100-rule-17.json": "plugins/rule-decisions/log/20261208T163100-rule-17.json",
     "plugins:phone-connect/devices/phone-0123456789abcdef.json": "phone/devices/phone-0123456789abcdef.json",
     "plugins:phone-connect/pairings/K7M3R9XP.json": "phone/pairings/K7M3R9XP.json",
     "plugins:phone-connect/commands/5c2a9d1e-3b4f-4a6c-8d7e-9f0a1b2c3d4e.json": "phone/commands/5c2a9d1e-3b4f-4a6c-8d7e-9f0a1b2c3d4e.json",
+    "plugins:phone-connect/overlay-menu/settings.json": "phone/overlay-menu/settings.json",
+    "plugins:phone-connect/overlay-menu/state/phone-0123456789abcdef.json": "phone/overlay-menu/state/phone-0123456789abcdef.json",
     "plugins:phone-connect/log.jsonl": "phone/log",
     "data:state.json": "console/state.json",
     "data:deploys/log.jsonl": "console/deploys/log",
@@ -223,6 +240,10 @@
     "projects:amberx-axf/_data/accounts/other.json": null,
     "projects:amberx-axf/_data/lander/stalls/x-gallery-photo-video-gallery-app-2-20261206T011600.json": "lander/stalls/x-gallery-photo-video-gallery-app-2-20261206T011600.json",
     "projects:amberx-axf/_data/lander/other.json": null,
+    "projects:amberx-axf/_data/features/f.pure.json": "features/f.pure.json",
+    "projects:amberx-axf/_data/features/nested/x.json": null,
+    "projects:amberx-axf/_data/settings-store/gate/refreshSec.json": "settings-store/gate/refreshSec.json",
+    "projects:amberx-axf/_data/settings-store/other.json": null,
     "projects:amberx-axf/_data/tracker.json": null,
     "projects:amberx-axf/_data/control/inventory.json": "console/control/inventory.json",
     "projects:amberx-axf/_data/unknown/x.json": null,

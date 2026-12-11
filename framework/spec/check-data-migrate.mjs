@@ -34,18 +34,8 @@ const R = { repo: join(dir, 'repo'), data: join(dir, 'repo/.axf-console'), plugi
 const put = (f, text) => { mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, text); };
 const copy = (from, to) => { mkdirSync(dirname(to), { recursive: true }); copyFileSync(from, to); };
 const B = join(ROOT, '_claude/builds');
-// the builds store is not in the repo (it lives on the axf-data tables; a local store.json is an untracked working
-// copy): the seed is built from the tracked build files by the store's own migration, as a dry run that writes nothing
-// in the checkout, so this check sees the same store on a fresh clone and on a checkout that has a working copy
-// ('seed' fills argv[1]: the store's CLI entry runs only when argv[1] is its own file)
-const seedStore = "const S = await import(process.argv[2]); process.stdout.write(JSON.stringify(S.migrateNow({ dry: true }).store, null, 2) + '\\n');";
-put(join(R.repo, '_claude/builds/store.json'), execFileSync(process.execPath, ['--input-type=module', '-e', seedStore, 'seed', join(ROOT, 'framework/cli/builds-store.mjs')],
-  { env: { ...process.env, AXF_BUILDS_HOME: 'repo', AXF_BUILDS_EXPORT: '0', AXF_BUILDS_LIVE: '0' }, maxBuffer: 1024 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] }));
-// the journal parts live on the hub (builds-journal@1), not in the repo: seed from the fixture journal
-const JF = join(ROOT, 'framework/spec/fixtures-journal');
-const journals = readdirSync(JF).filter((f) => f.endsWith('.jsonl')).sort((a, b) => statSync(join(JF, a)).size - statSync(join(JF, b)).size);
-copy(join(JF, journals[0]), join(R.repo, '_claude/builds/journal', journals[0]));
-for (const f of readdirSync(join(B, 'shipped')).sort().filter((f) => f.endsWith('.json')).slice(0, 25)) copy(join(B, 'shipped', f), join(R.repo, '_claude/builds/shipped', f));
+// a record over the 1 MiB large mark: listed as large, still moves as one record
+put(join(R.projects, '_shared/_data/settings/looks/big.json'), JSON.stringify({ blob: 'x'.repeat(1100 * 1024) }));
 for (const f of readdirSync(join(B, 'reports')).sort().filter((f) => statSync(join(B, 'reports', f)).isFile()).filter((f, i) => i < 8 || f.length > 80).slice(0, 12)) copy(join(B, 'reports', f), join(R.repo, '_claude/builds/reports', f));
 put(join(R.projects, 'amberx-axf/_data/plan-studio/plans/p1.json'), JSON.stringify({ $axf: 'plan@1', id: 'p1', title: 'An archived plan' }));
 put(join(R.projects, 'amberx-axf/_data/plan-studio/shipped-log.jsonl'), '{"at":"2026-11-01T00:00:00Z","plan":"p1"}\n{"plan":"p2","at":"2026-11-02T00:00:00Z"}\n');
@@ -58,14 +48,14 @@ put(join(R.projects, '_shared/_data/claude/settings.json'), JSON.stringify({ $ax
 put(join(R.projects, 'amberx-axf/_data/changes/2026/11/chg-20261115-abcdef12.json'), JSON.stringify({ id: 'chg-20261115-abcdef12', title: 'Data container' }));
 put(join(R.projects, 'amberx-axf/_data/changes/README.md'), '# not migrated\n');
 // a journal line over the 256 KiB entry limit: moves as a record with a pointer line
-put(join(R.repo, '_claude/builds/journal/2026-12.jsonl'), `${JSON.stringify({ rev: 1, at: '2026-12-01T00:00:00Z', by: 't', action: 'big', blob: 'x'.repeat(300 * 1024) })}\n${JSON.stringify({ rev: 2, at: '2026-12-01T00:00:01Z', by: 't', action: 'small' })}\n`);
+put(join(R.data, 'deploys/log.jsonl'), `${JSON.stringify({ rev: 1, at: '2026-12-01T00:00:00Z', by: 't', action: 'big', blob: 'x'.repeat(300 * 1024) })}\n${JSON.stringify({ rev: 2, at: '2026-12-01T00:00:01Z', by: 't', action: 'small' })}\n`);
 put(join(R.data, 'state.json'), JSON.stringify({ projects: ['amberx-axf'] }));
-put(join(R.repo, '_claude/builds/store.json.lock'), 'pid');                              // skipped
-// not data: a git checkout inside a plugin's data folder (agent-swarm job worktrees) and a package install
-put(join(R.plugins, 'agent-swarm/job-worktrees/job-1/.git'), 'gitdir: /elsewhere\n');
-put(join(R.plugins, 'agent-swarm/job-worktrees/job-1/package.json'), '{"name":"checkout"}');
-put(join(R.plugins, 'agent-swarm/node_modules/x/package.json'), '{"name":"x"}');
-put(join(R.plugins, 'agent-swarm/state.json'), '{"jobs":[]}');
+put(join(R.projects, 'amberx-axf/_data/plan-studio/plans/p1.json.lock'), 'pid');                              // skipped
+// not data: a git checkout inside a plugin's data folder (job worktrees) and a package install
+put(join(R.plugins, 'sample-jobs/job-worktrees/job-1/.git'), 'gitdir: /elsewhere\n');
+put(join(R.plugins, 'sample-jobs/job-worktrees/job-1/package.json'), '{"name":"checkout"}');
+put(join(R.plugins, 'sample-jobs/node_modules/x/package.json'), '{"name":"x"}');
+put(join(R.plugins, 'sample-jobs/state.json'), '{"jobs":[]}');
 
 Object.assign(process.env, { AXF_ROOT: R.repo, AXF_STATE: join(R.data, 'state.json'), AXHUB_PROJECTS_DIR: R.projects, AXF_DATA_URL: url, AXF_DATA_TOKEN: 'tok' });
 delete process.env.AXF_PLUGINS_DATA_DIR;
@@ -81,7 +71,7 @@ try {
   let planned;
   await t('checkouts and package installs inside data folders are not walked', async () => {
     const files = M.scan().mapped.concat().map((m) => m.rel);
-    assert.ok(files.includes('agent-swarm/state.json'), 'the plugin data next to them still moves');
+    assert.ok(files.includes('sample-jobs/state.json'), 'the plugin data next to them still moves');
     assert.ok(!files.some((f) => f.includes('job-worktrees') || f.includes('node_modules')), 'no checkout or node_modules file is mapped');
   });
   await t('plan (the default) is a dry run: counts per namespace, nothing written', async () => {
@@ -92,8 +82,8 @@ try {
     assert.equal(ns.changes.count, 1, 'the README in the changes folder stays out');
     assert.deepEqual(ns.console.asBlob, ['console/companion/broken.json']);
     assert.deepEqual(ns.notes.kinds, { blob: 1 });
-    assert.ok(ns.builds.large.includes('builds/store.json'));
-    assert.ok(ns.builds.notes.some((x) => x.includes('large entry moved as records')));
+    assert.ok(ns.settings.large.includes('settings/looks/big.json'));
+    assert.ok(ns.console.notes.some((x) => x.includes('large entry moved as records')));
     assert.equal(planned.ok, true);
     assert.equal((await store.list('builds')).items.length, 0, 'nothing on axf-data');
     assert.ok(!existsSync(join(R.data, 'migration')), 'no report written by a dry run');
@@ -105,8 +95,8 @@ try {
     for (const x of first.namespaces) { assert.ok(x.backup && existsSync(x.backup), `${x.ns}: backup tar`); assert.equal(x.count, x.m1); }
     const rep = JSON.parse(readFileSync(join(R.data, 'migration/builds.json'), 'utf8'));
     assert.equal(rep.equal, true); assert.deepEqual(rep.m0, rep.m1);
-    assert.ok((await store.get('builds/store.json')).data.builds.length > 0);
-    const big = (await store.read(`builds/journal/2026-12`)).entries[0].entry;
+    assert.equal((await store.get('settings/looks/big.json')).data.blob.length, 1100 * 1024);
+    const big = (await store.read('console/deploys/log')).entries[0].entry;
     assert.ok(big.large && (await store.get(big.large)).data.blob.length === 300 * 1024, 'the large entry is a record behind its pointer');
     const long = (await store.list('builds', { prefix: 'reports/' })).items.find((i) => i.path.length > 70);
     assert.ok(!long || long.path.split('/').pop().length <= 80);
@@ -151,13 +141,13 @@ try {
     assert.equal(createHash('sha256').update(readFileSync(a.namespaces[0].backup)).digest('hex'), sha, 'the first tarball is as it was written');
   });
   await t('forced mismatch: a key edited on axf-data fails verify (and apply) with the key named', async () => {
-    const cur = await store.get('builds/origins.json') || await store.get('builds/store.json');
-    await store.put(`builds/${cur.path}`, { tampered: true }, { ifMatch: cur.etag });
-    const v = await M.run({ cmd: 'verify', only: ['builds'], store });
+    const cur = await store.get('settings/claude/settings.json');
+    await store.put(`settings/${cur.path}`, { tampered: true }, { ifMatch: cur.etag });
+    const v = await M.run({ cmd: 'verify', only: ['settings'], store });
     assert.equal(v.ok, false);
-    assert.ok(v.namespaces[0].mismatches.some((m) => m.key === `builds/${cur.path}` && m.why === 'content differs'));
+    assert.ok(v.namespaces[0].mismatches.some((m) => m.key === `settings/${cur.path}` && m.why === 'content differs'));
     // apply repairs a record (the source wins while the namespace is local)…
-    assert.equal((await M.run({ cmd: 'apply', only: ['builds'], store })).ok, true);
+    assert.equal((await M.run({ cmd: 'apply', only: ['settings'], store })).ok, true);
   });
   await t('forced mismatch: a journal that diverged on axf-data is never truncated: apply refuses', async () => {
     await store.append('planner/shipped-log', [{ plan: 'only-on-axf-data' }]);

@@ -36,7 +36,8 @@
       "refresh": "navigate",
       "back": "navigate",
       "home": "navigate",
-      "close": "navigate"
+      "close": "navigate",
+      "screenshot": "read"
     },
     "plugins.commands": {
       "run": "write"
@@ -2181,7 +2182,7 @@
       "irreversible": [
         "remove"
       ],
-      "doc": "amberx-notes@1 items (apps/amberx-droid notes core): every note, to-do and task on every device. kind picks the shape; a task may have subtasks (parent) and a checklist."
+      "doc": "amberx-notes@1 items (the AmberX notes store on axHub): every note, to-do and task on every device. kind picks the shape; a task may have subtasks (parent) and a checklist."
     },
     "amberx.lists": {
       "domain": "amberx",
@@ -2229,7 +2230,7 @@
     },
     "planner.plans": {
       "domain": "planner",
-      "label": "Plan Studio plans",
+      "label": "Plan Studio 2.0 plans",
       "ops": [
         "list",
         "get",
@@ -2273,10 +2274,6 @@
       },
       "acts": {
         "park": {},
-        "build": {
-          "profile": "string",
-          "buildId": "string"
-        },
         "restore": {
           "version": "number"
         },
@@ -2291,99 +2288,7 @@
           "text": "string"
         }
       },
-      "doc": "plan@1 plans (console → Builds → Plan Studio): “put it in a plan for later” lands here as parked; `build` turns one into an orchestrator build."
-    },
-    "planner.builds": {
-      "domain": "planner",
-      "label": "Build orchestrator builds",
-      "ops": [
-        "list",
-        "get",
-        "set",
-        "add",
-        "remove",
-        "act"
-      ],
-      "paths": "entity",
-      "fields": {
-        "title": "string",
-        "category": "string",
-        "detail": "string",
-        "status": "enum:pending,running,waiting,blocked,failed,complete,archived",
-        "hidden": "boolean",
-        "branch": "string",
-        "pr": "string",
-        "steps": "object[]"
-      },
-      "select": {
-        "profile": "string",
-        "status": "string",
-        "category": "string",
-        "q": "string",
-        "includeHidden": "boolean",
-        "limit": "number"
-      },
-      "acts": {
-        "step": {
-          "step": "string",
-          "done": "boolean"
-        },
-        "approve": {
-          "phase": "number"
-        },
-        "status": {
-          "status": "string"
-        },
-        "note": {
-          "text": "string"
-        },
-        "rename": {
-          "title": "string"
-        },
-        "rename-step": {
-          "step": "string",
-          "title": "string"
-        },
-        "add-step": {
-          "text": "string",
-          "model": "enum:Fable,Opus",
-          "estimate": "string",
-          "after": "string"
-        },
-        "edit-step": {
-          "step": "string",
-          "patch": "object"
-        },
-        "skip-step": {
-          "step": "string",
-          "why": "string"
-        },
-        "remove-step": {
-          "step": "string",
-          "why": "string"
-        },
-        "move-step": {
-          "step": "string",
-          "to": "number"
-        },
-        "archive": {},
-        "hide": {},
-        "unhide": {}
-      },
-      "stepFields": {
-        "text": "string",
-        "title": "string",
-        "model": "enum:Fable,Opus",
-        "estimate": "string",
-        "why": "string",
-        "phase": "string",
-        "group": "string",
-        "files": "string[]",
-        "checks": "string[]",
-        "done": "boolean",
-        "note": "string"
-      },
-      "doc": "builds@1 records through the orchestrator (the one builds store; profiles are a field): every change is journalled, Pending / queue / Build manager are projections."
+      "doc": "Plan Studio 2.0 plans (plan-tree@1 items of kind plan; console → Plan → Plan Studio 2.0): “put it in a plan for later” lands here as parked; a removed plan is in the trash and `restore` brings the newest back. Fields the tree has no place for (category, project, owner, dates, the lists) are not stored: summary, goal and why go into the body."
     },
     "console.screens": {
       "domain": "console",
@@ -2492,15 +2397,17 @@
         "back": {},
         "home": {},
         "close": {},
-        "refresh": {}
+        "refresh": {},
+        "screenshot": {}
       },
       "actEffect": {
         "refresh": "navigate",
         "back": "navigate",
         "home": "navigate",
-        "close": "navigate"
+        "close": "navigate",
+        "screenshot": "read"
       },
-      "doc": "Where the open console is (get here: screen, dialog, settings tab) and moving it: back (closes an open dialog first, else the screen before), home (the first screen), close (the open dialog). Every console act takes optional input.to: recent (default: the console used last), all (every open console of the caller) or a client id (console.clients lists them)."
+      "doc": "Where the open console is (get here: screen, dialog, settings tab) and moving it: back (closes an open dialog first, else the screen before), home (the first screen), close (the open dialog), refresh (reload the page). act screenshot captures what the console shows as a PNG (the whole page, or the element input.address or input.selector names; at most 1600 px wide) and answers with the image and the screen state (screen, tabs, dialog, selection, scroll); read-only. Every console act takes optional input.to: recent (default: the console used last), all (every open console of the caller) or a client id (console.clients lists them)."
     },
     "console.clients": {
       "domain": "console",
@@ -2627,7 +2534,8 @@
         "app": "string",
         "effect": "enum:read,write,destructive,navigate",
         "q": "string",
-        "limit": "number"
+        "limit": "number",
+        "cursor": "string"
       },
       "acts": {
         "run": {}
@@ -2651,7 +2559,8 @@
         "app": "string",
         "effect": "enum:read,write,destructive,navigate",
         "q": "string",
-        "limit": "number"
+        "limit": "number",
+        "cursor": "string"
       },
       "acts": {
         "read": {}
@@ -3239,9 +3148,6 @@
     "plan": {
       "target": "planner.plans"
     },
-    "build": {
-      "target": "planner.builds"
-    },
     "console": {
       "target": "console.*",
       "note": "axf console open <screen> | dialog <id> | settings <tab> | action <id> [args] | back | home | where | list [screens|dialogs|settings|actions|clients] [words]"
@@ -3281,7 +3187,6 @@
               "amberx.items",
               "amberx.lists",
               "planner.plans",
-              "planner.builds",
               "console.screens",
               "console.dialogs",
               "console.settings",
@@ -3339,7 +3244,6 @@
               "amberx.items",
               "amberx.lists",
               "planner.plans",
-              "planner.builds",
               "console.screens",
               "console.dialogs",
               "console.settings",
@@ -3398,7 +3302,6 @@
               "amberx.items",
               "amberx.lists",
               "planner.plans",
-              "planner.builds",
               "console.screens",
               "console.dialogs",
               "console.settings",
@@ -3464,7 +3367,6 @@
               "amberx.items",
               "amberx.lists",
               "planner.plans",
-              "planner.builds",
               "console.screens",
               "console.dialogs",
               "console.settings",
@@ -3530,7 +3432,6 @@
               "amberx.items",
               "amberx.lists",
               "planner.plans",
-              "planner.builds",
               "console.screens",
               "console.dialogs",
               "console.settings",
@@ -3596,7 +3497,6 @@
               "amberx.items",
               "amberx.lists",
               "planner.plans",
-              "planner.builds",
               "console.screens",
               "console.dialogs",
               "console.settings",
@@ -3666,7 +3566,6 @@
               "amberx.items",
               "amberx.lists",
               "planner.plans",
-              "planner.builds",
               "console.screens",
               "console.dialogs",
               "console.settings",
@@ -3783,7 +3682,6 @@
       "task": "axf task <op> … = axf control <op> amberx.items (kind=task)",
       "list": "axf list <op> … = axf control <op> amberx.lists",
       "plan": "axf plan <op> … = axf control <op> planner.plans",
-      "build": "axf build <op> … = axf control <op> planner.builds",
       "console": "axf console open <screen> | dialog <id> | settings <tab> | action <id> [args] | back | home | where | list [screens|dialogs|settings|actions|clients] [words]",
       "pass": "axf pass <op> … = axf control <op> pass.scopes",
       "plugins": "axf plugins [plugin] | axf <plugin> <command> [--field value]… (every plugin's commands and reads)"
@@ -3801,7 +3699,6 @@
       "amberx.items",
       "amberx.lists",
       "planner.plans",
-      "planner.builds",
       "console.screens",
       "console.dialogs",
       "console.settings",
@@ -3856,7 +3753,6 @@
           "amberx.items",
           "amberx.lists",
           "planner.plans",
-          "planner.builds",
           "console.screens",
           "console.dialogs",
           "console.settings",
@@ -4238,7 +4134,7 @@
         "paths": "host"
       },
       "amberx.items": {
-        "description": "amberx-notes@1 items (apps/amberx-droid notes core): every note, to-do and task on every device. kind picks the shape; a task may have subtasks (parent) and a checklist.",
+        "description": "amberx-notes@1 items (the AmberX notes store on axHub): every note, to-do and task on every device. kind picks the shape; a task may have subtasks (parent) and a checklist.",
         "ops": [
           "list",
           "get",
@@ -4467,7 +4363,7 @@
         "paths": "entity"
       },
       "planner.plans": {
-        "description": "plan@1 plans (console → Builds → Plan Studio): “put it in a plan for later” lands here as parked; `build` turns one into an orchestrator build.",
+        "description": "Plan Studio 2.0 plans (plan-tree@1 items of kind plan; console → Plan → Plan Studio 2.0): “put it in a plan for later” lands here as parked; a removed plan is in the trash and `restore` brings the newest back. Fields the tree has no place for (category, project, owner, dates, the lists) are not stored: summary, goal and why go into the body.",
         "ops": [
           "list",
           "get",
@@ -4606,14 +4502,6 @@
         },
         "acts": {
           "park": {},
-          "build": {
-            "profile": {
-              "type": "string"
-            },
-            "buildId": {
-              "type": "string"
-            }
-          },
           "restore": {
             "version": {
               "type": "number"
@@ -4640,165 +4528,6 @@
               "type": "string"
             }
           }
-        },
-        "paths": "entity"
-      },
-      "planner.builds": {
-        "description": "builds@1 records through the orchestrator (the one builds store; profiles are a field): every change is journalled, Pending / queue / Build manager are projections.",
-        "ops": [
-          "list",
-          "get",
-          "set",
-          "add",
-          "remove",
-          "act"
-        ],
-        "fields": {
-          "title": {
-            "type": "string"
-          },
-          "category": {
-            "type": "string"
-          },
-          "detail": {
-            "type": "string"
-          },
-          "status": {
-            "enum": [
-              "pending",
-              "running",
-              "waiting",
-              "blocked",
-              "failed",
-              "complete",
-              "archived"
-            ]
-          },
-          "hidden": {
-            "type": "boolean"
-          },
-          "branch": {
-            "type": "string"
-          },
-          "pr": {
-            "type": "string"
-          },
-          "steps": {
-            "type": "array",
-            "items": {
-              "type": "object"
-            }
-          }
-        },
-        "select": {
-          "profile": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "category": {
-            "type": "string"
-          },
-          "q": {
-            "type": "string"
-          },
-          "includeHidden": {
-            "type": "boolean"
-          },
-          "limit": {
-            "type": "number"
-          }
-        },
-        "acts": {
-          "step": {
-            "step": {
-              "type": "string"
-            },
-            "done": {
-              "type": "boolean"
-            }
-          },
-          "approve": {
-            "phase": {
-              "type": "number"
-            }
-          },
-          "status": {
-            "status": {
-              "type": "string"
-            }
-          },
-          "note": {
-            "text": {
-              "type": "string"
-            }
-          },
-          "rename": {
-            "title": {
-              "type": "string"
-            }
-          },
-          "rename-step": {
-            "step": {
-              "type": "string"
-            },
-            "title": {
-              "type": "string"
-            }
-          },
-          "add-step": {
-            "text": {
-              "type": "string"
-            },
-            "model": {
-              "enum": [
-                "Fable",
-                "Opus"
-              ]
-            },
-            "estimate": {
-              "type": "string"
-            },
-            "after": {
-              "type": "string"
-            }
-          },
-          "edit-step": {
-            "step": {
-              "type": "string"
-            },
-            "patch": {
-              "type": "object"
-            }
-          },
-          "skip-step": {
-            "step": {
-              "type": "string"
-            },
-            "why": {
-              "type": "string"
-            }
-          },
-          "remove-step": {
-            "step": {
-              "type": "string"
-            },
-            "why": {
-              "type": "string"
-            }
-          },
-          "move-step": {
-            "step": {
-              "type": "string"
-            },
-            "to": {
-              "type": "number"
-            }
-          },
-          "archive": {},
-          "hide": {},
-          "unhide": {}
         },
         "paths": "entity"
       },
@@ -4896,7 +4625,7 @@
         "paths": "host"
       },
       "console.nav": {
-        "description": "Where the open console is (get here: screen, dialog, settings tab) and moving it: back (closes an open dialog first, else the screen before), home (the first screen), close (the open dialog). Every console act takes optional input.to: recent (default: the console used last), all (every open console of the caller) or a client id (console.clients lists them).",
+        "description": "Where the open console is (get here: screen, dialog, settings tab) and moving it: back (closes an open dialog first, else the screen before), home (the first screen), close (the open dialog), refresh (reload the page). act screenshot captures what the console shows as a PNG (the whole page, or the element input.address or input.selector names; at most 1600 px wide) and answers with the image and the screen state (screen, tabs, dialog, selection, scroll); read-only. Every console act takes optional input.to: recent (default: the console used last), all (every open console of the caller) or a client id (console.clients lists them).",
         "ops": [
           "get",
           "act"
@@ -4905,7 +4634,8 @@
           "back": {},
           "home": {},
           "close": {},
-          "refresh": {}
+          "refresh": {},
+          "screenshot": {}
         },
         "paths": [
           "here"
@@ -4990,6 +4720,9 @@
           },
           "limit": {
             "type": "number"
+          },
+          "cursor": {
+            "type": "string"
           }
         },
         "acts": {
@@ -5024,6 +4757,9 @@
           },
           "limit": {
             "type": "number"
+          },
+          "cursor": {
+            "type": "string"
           }
         },
         "acts": {

@@ -56,7 +56,6 @@ export const ASSET_TYPES = [
   'density',
   'sizing',
   'agent-card',
-  'job-type',
   'card',
   'help',
   'demonstration',
@@ -67,7 +66,7 @@ export const ASSET_TYPES = [
 ] as const;
 
 /** Types that are optional: an app may ship none (the framework ships starters). Attachable ones live on a host (the banner). */
-export const OPTIONAL_TYPES: readonly AssetType[] = ['tab-group', 'gauge', 'meter', 'banner', 'clock', 'search-bar', 'logo', 'action-button', 'label', 'status', 'counter', 'progress', 'avatar', 'link', 'theme-switch', 'spacer', 'divider', 'badge', 'settings', 'dock-layout', 'xlayout', 'nav-style', 'behavior-theme', 'design-package', 'skin', 'style-package', 'logo-mark', 'animated-logo', 'icon-pack', 'branding', 'interface', 'typography', 'density', 'sizing', 'agent-card', 'job-type', 'card', 'help', 'demonstration', 'book', 'clip', 'docs'];
+export const OPTIONAL_TYPES: readonly AssetType[] = ['tab-group', 'gauge', 'meter', 'banner', 'clock', 'search-bar', 'logo', 'action-button', 'label', 'status', 'counter', 'progress', 'avatar', 'link', 'theme-switch', 'spacer', 'divider', 'badge', 'settings', 'dock-layout', 'xlayout', 'nav-style', 'behavior-theme', 'design-package', 'skin', 'style-package', 'logo-mark', 'animated-logo', 'icon-pack', 'branding', 'interface', 'typography', 'density', 'sizing', 'agent-card', 'card', 'help', 'demonstration', 'book', 'clip', 'docs'];
 
 export type AssetType = (typeof ASSET_TYPES)[number];
 
@@ -100,6 +99,8 @@ export interface MenuItem {
   separator?: boolean;
   /** with `separator`: an empty gap instead of a rule */
   spacer?: boolean;
+  /** context menus: `toolbar` puts a top-level item in the icon strip above the list instead of the list itself */
+  place?: 'toolbar';
   /* ---- optional fields (asset-types.json → menuItems; engines/appmenu.ts) ---- */
   /** id of a live-list provider (`rt.registerAppMenuProvider`): the item becomes a submenu filled on open */
   provider?: string;
@@ -426,6 +427,8 @@ export interface ContextMenuData {
   showShortcuts: boolean;
   /** false = the asset's own targets show only its own items (no plugin contributions or everywhere items); default true */
   contributions?: boolean;
+  /** a search box pinned at the bottom of every menu (true or a placeholder); results replace the list as you type */
+  search?: boolean | string;
   /** target name -> items. "default" is required and used as fallback. */
   targets: Record<string, MenuItem[]>;
 }
@@ -689,7 +692,6 @@ export interface AssetDataMap {
   density: import('./engines/scale').DensityData;
   sizing: import('./engines/scale').SizingData;
   'agent-card': import('./engines/agent-card-rules.mjs').AgentCardData;
-  'job-type': import('./engines/job-type-rules.mjs').JobTypeData;
   card: import('./engines/card-rules.mjs').CardData;
   help: import('./engines/help').HelpData;
   demonstration: import('./engines/demo-rules.mjs').DemonstrationData;
@@ -703,7 +705,7 @@ export type Asset<K extends AssetType> = AssetEnvelope<AssetDataMap[K]>;
 /** Active asset id per slot. Optional control types added after apps already shipped (gauge, meter, settings) may be absent from an app's manifest. */
 export type ActiveAssets = { [K in Exclude<AssetType, LateOptionalType>]: string } & { [K in LateOptionalType]?: string };
 /** Types added after apps shipped manifests: their defaults may be missing (the engines fall back to built-in defaults). */
-export type LateOptionalType = 'tab-group' | 'gauge' | 'meter' | 'settings' | 'dock-layout' | 'xlayout' | 'nav-style' | 'behavior-theme' | 'design-package' | 'skin' | 'style-package' | 'logo-mark' | 'animated-logo' | 'icon-pack' | 'branding' | 'interface' | 'typography' | 'density' | 'sizing' | 'agent-card' | 'job-type' | 'card' | 'help' | 'demonstration' | 'book' | 'clip' | 'docs';
+export type LateOptionalType = 'tab-group' | 'gauge' | 'meter' | 'settings' | 'dock-layout' | 'xlayout' | 'nav-style' | 'behavior-theme' | 'design-package' | 'skin' | 'style-package' | 'logo-mark' | 'animated-logo' | 'icon-pack' | 'branding' | 'interface' | 'typography' | 'density' | 'sizing' | 'agent-card' | 'card' | 'help' | 'demonstration' | 'book' | 'clip' | 'docs';
 
 export interface AxfManifest {
   $axf: 'manifest@1';
