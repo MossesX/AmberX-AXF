@@ -1353,8 +1353,8 @@ write('project-manifest.json', Object.fromEntries(Object.entries(projectCases).m
   const contributions: AppMenuContribution[] = [
     // new top-level menu, created with its label and order, under an item path that is created too
     { id: 'builds.pending', module: 'builds', menu: 'builds', menuLabel: 'Builds', menuOrder: 60, path: [{ id: 'manager', label: 'Build manager', icon: 'hammer' }], items: [
-      { id: 'pending', label: 'Pending builds', icon: 'clock', action: 'nav:pending', badge: 'builds.pending' },
-      { id: 'queue', label: 'Build queue', icon: 'list', action: 'nav:build-queue' },
+      { id: 'pending', label: 'Pending items', icon: 'clock', action: 'nav:pending', badge: 'builds.pending' },
+      { id: 'queue', label: 'Work queue', icon: 'list', action: 'nav:work-queue' },
     ] },
     // live lists in that menu, plus a check-bound item
     { id: 'builds.lists', module: 'builds', menu: 'builds', items: [

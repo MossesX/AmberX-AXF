@@ -57,7 +57,6 @@ Everything that sees a limit hands it there:
 | Caller | Before | Now |
 |---|---|---|
 | The launcher (`claude-headless.sh`) | `switch` for a classified limit; `limit` for any other log line that matched the workers' own pattern, and the "next worker" move with the switch path off | `switch` only. An unclassified match benches nobody; the old usage path is gone. A dead login still moves a worker's run |
-| Watchdog layer 2 (`deploy/watchdog/layer2.mjs`) | `markLimit` directly, every model | `limitSeen` |
 | Recovery watchdog (`watchdog/sessions.mjs`) | `markLimit` directly, every model | `limitSeen` for a usage limit; a dead login stays the workers' record |
 | `claude-workers.mjs limit --kind usage` | `markLimit` directly | `limitSeen` |
 | The pipeline's account sweep (`pipeline-core` `healthOf`, every 5 minutes) | its own verdict: `credits: false` made the account unusable for every model through a second store (`accounts.json` health) | hands a credit or limit answer to `limitSeen`; decides sign-in and Fable only. `accountView` reads the limit record |
@@ -200,13 +199,8 @@ run ends → classify(exit, tail) → none: the old path
        → wait: writes a `waiting` record, sends account-wait-alert, prints the reason, exit 6
 ```
 
-Callers: `deploy/claude-headless.sh` (build steps), `deploy/lander/` (fix sessions; a limit-only failure does not use
-the fix budget), the Pipeline Autofixer, `pipeline.mjs intake` (the split call), and the watchdog's account-limit rule
-for jobs whose launcher never got to switch (a session killed mid-run). The Autofixer's protected entries are never
-touched by the watchdog rule.
-
-Each relaunch records its reason with `deploy/expected-state/expected-state.mjs launch <build> --why`, so the
-expected-state guard knows the restart is wanted.
+Caller: `deploy/claude-headless.sh` (headless runs). A job left waiting is resumed by hand (claude-accounts
+`retry-waiting`).
 
 ## 7. Notifications (notify-types@1)
 

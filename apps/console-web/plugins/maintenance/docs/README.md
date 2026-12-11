@@ -51,44 +51,6 @@ so it waits for approval like any other run.
 - Systems check row **Server health** (service VPS). **Auto fix** sends the safe clean-up for approval.
 - Home suggests a **Server disk** card (from the `summary` read).
 
-## Clean up build profiles
-
-Maintenance → **Build profiles** → **Clean up build profiles** checks every build profile: open builds and their
-steps, copied tracker checklists and copied plans. Each item gets a verdict, a one-line reason and a proof link:
-
-| Verdict | When (Basic) | Apply does |
-| --- | --- | --- |
-| Done already | its PR or branch is merged into main, all its steps are ticked, or the catalog marks it built | status → complete, note with the date and proof |
-| Not needed | it belongs to a retired app (Patches, Build Pilot) | archived |
-| Duplicate | same title or pending id as a finished build; a profile's copy of the framework tracker or plan | archived (copies move into the run's archive) |
-| Merge | same title as an older open build | its open steps fold into the older one, then archived |
-| Keep | anything else | nothing |
-
-- **Preview first.** A dialog lists every item grouped by profile with totals. Untick anything, then **Apply**.
-- **Never deleted.** Builds are archived, copied files moved to `profile-cleanup/archive/<run>/` in the data folder.
-- **Running builds are never touched**, and a build that changed since the preview is skipped.
-- **One undo per run** (the Undo button on the run). A build changed after the run is left alone and listed.
-- **Empty profiles** (nothing left to build) are flagged, never removed.
-- Afterwards the orchestrator is re-planned (`framework/cli/builds-reconcile.mjs --apply`).
-- **Deep (AI)** is the default when an AI model is set up (`axf.llm@1`, the AI assistant). It starts from Basic and
-  asks the model about the builds Basic kept. An AI verdict only counts with proof from the evidence it was given
-  (a commit on main, a report, another build). Without a model it runs **Basic** (exact matches only). Every run
-  sends a notification that says which mode ran.
-- **Schedule** (Settings → Plugins → Maintenance → Build profile clean-up): off, daily or weekly at an hour. A
-  scheduled run only makes the preview and notifies you. Applying it is always your tap.
-
-Profiles no longer get their own copy of the framework tracker: `tracker.json` is one file that every profile
-references (`framework/cli/persist.mjs` `TRACKER_REL`). The clean-up archives the copies older profiles still hold.
-
-CLI on the VPS or any checkout:
-
-```bash
-node apps/console-web/plugins/maintenance/engine/profiles.mjs audit --save    # Basic preview, saved
-node apps/console-web/plugins/maintenance/engine/profiles.mjs apply <run> [--skip build:x,tracker:refactor]
-node apps/console-web/plugins/maintenance/engine/profiles.mjs undo <run>
-node apps/console-web/plugins/maintenance/engine/profiles.mjs runs
-```
-
 ## Commands (API, MCP, CLI)
 
 Every route is a plugin command (`forFramework: true`, so Molly gets voice commands too):

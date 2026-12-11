@@ -8,7 +8,7 @@
     "id": "builds.atOnce",
     "label": "Builds at once",
     "store": {
-     "file": "<x dir>/build-limit.json",
+     "file": "<x dir>/limit.json",
      "key": "maxBuilds",
      "module": "framework/cli/x-limit.mjs"
     },

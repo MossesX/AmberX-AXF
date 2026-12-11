@@ -23,8 +23,8 @@
     "assetOrigin": "asset"
   },
   "titles": {
-    "pending-items": "Pending items",
-    "work_queue": "Work queue",
+    "pending-builds": "Pending builds",
+    "build_queue": "Build queue",
     "a.b.c": "A b c",
     "x": "X",
     "": "",

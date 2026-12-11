@@ -88,9 +88,8 @@ the console, the framework's default assets from the CLI). `GET docs/file?id=&pa
 
 ## Recording
 
-**Record video** on a book writes its walkthrough@1 to `<dataDir>/video/<book>.walkthrough.json` and hands the
-`amberx-walkthrough` job to the hired Walkthrough producer (`framework/cli/agent-job.mjs`) with the chapters as its
-flow. **Record clip…** on a demonstration (or `clip from-demo`) registers what the recorder filmed as a clip asset.
+**Record video** on a book writes its walkthrough@1 to `<dataDir>/video/<book>.walkthrough.json` for the walkthrough
+recorder. **Record clip…** on a demonstration (or `clip from-demo`) registers what the recorder filmed as a clip asset.
 
 ## Keeping it complete
 

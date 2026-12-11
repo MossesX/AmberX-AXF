@@ -178,7 +178,7 @@ function LookPreview() {
   const look = useLook();
   const cats = useMemo(() => buildCategories(DEMO_PLAN), []);
   const run: Run = { ci: 3, si: 21, p: 0.45, elapsed: 31_000, read: 280_000, written: 64_000, filesDone: 41, readSpeed: 118_000, writeSpeed: 36_000, done: false, failed: '',
-    log: ['[0:29] ✓ banner-status-bell.md (6.1 KB)', '[0:31] ✓ build-steps.md (4.4 KB)', '[0:31] ✓ codebase-changes.md (7.3 KB)', '[0:31] ✓ console-menu.md (5.0 KB)', '[0:31] ✓ harvest-plan.md (3.1 KB)'] };
+    log: ['[0:29] ✓ banner-status-bell.md (6.1 KB)', '[0:31] ✓ console-menu.md (5.0 KB)', '[0:31] ✓ harvest-plan.md (3.1 KB)'] };
   return <InstallerView cats={cats} run={run} project="AmberX AXF" layout={look.doc.layout} compactPreview />;
 }
 

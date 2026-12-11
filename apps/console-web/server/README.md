@@ -17,10 +17,9 @@ Deploy: Coolify → Dockerfile at `apps/console-web/server/Dockerfile`, build co
 
 ## MCP (Model Context Protocol)
 
-The same API is exposed to Claude as MCP tools (`mcp_server.py`): plan search and edits, the build queue (`build_next`,
-`build_reorder`/`build_move`, `build_reprocess`, `build_step` start/complete/resolve-rework/reopen, `build_sync`), catalog
-status, libraries, library templates (new/compile/port), app init/validate/install, and the output terminal — 24 tools,
-2 resources (`axf://plan`, `axf://build-queue`) and a `build-next-step` prompt. No shell or arbitrary file access.
+The same API is exposed to Claude as MCP tools (`mcp_server.py`): plan search and edits, catalog
+status, libraries, library templates (new/compile/port), app init/validate/install, and the output terminal, and
+a resource (`axf://plan`). No shell or arbitrary file access.
 
 | Where | How |
 | --- | --- |

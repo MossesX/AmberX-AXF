@@ -109,8 +109,7 @@ ok(not any(t["defaults"].get("sound") or t["defaults"].get("popup") for t in ts 
 ROOT = HERE.parents[3]
 found: set[str] = set()
 pat = re.compile(r"""["']?source["']?\s*:\s*["']([a-z][a-z0-9-]*)["'][^\n]*\b(?:severity|key)\b|ALERT_SOURCE\s*=\s*["']([a-z-]+)["']""")
-scan = [*(ROOT / "apps/console-web/plugins").glob("*/server/*.py"), *(ROOT / "apps/console-web/plugins").glob("*/land/*core.mjs"),
-        *(ROOT / "apps/console-web/plugins").glob("*/land/merge-queue.mjs"), ROOT / "apps/console-web/server/alerts.py"]
+scan = [*(ROOT / "apps/console-web/plugins").glob("*/server/*.py"), ROOT / "apps/console-web/server/alerts.py"]
 for f in scan:
     if f.parent.parent == HERE or "test" in f.name:
         continue

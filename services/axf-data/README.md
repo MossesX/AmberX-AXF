@@ -54,10 +54,9 @@ per plan, per settings document, per note (Markdown text), per control target; t
 `extra` JSONB with the column NULL, so every document comes back exactly as it went in (same canonical etag as the SQLite
 engine).
 
-`POST /v1/<key>:patch` (data-patch@1) writes some rows of such a record without the rest: the builds a session changed,
+`POST /v1/<key>:patch` (data-patch@1) writes some rows of such a record without the rest: the items a writer changed,
 each checked against the rev it was read at, the head fields given and one journal line, in one transaction that locks
-only those rows (`SELECT … FOR UPDATE`). It is how `framework/cli/builds-store.mjs` writes the builds store after the cut
-(`node framework/cli/builds-data.mjs cutover --apply`). The SQLite engine answers the same patch on the document.
+only those rows (`SELECT … FOR UPDATE`). The SQLite engine answers the same patch on the document.
 
 `GET /v1/rows/<namespace>` answers one page of a store's rows (`?id=`, `?where=field=value`, `?fields=`, `?order=`,
 `?limit=`, `?offset=`), filtered, ordered and paged in the database instead of in the caller's memory, and
@@ -125,8 +124,7 @@ downstream is described in `deploy/axhub/axf-data.downstream.json` (url `http://
 | `settings_set {path, value, etag?}` | write a settings document; Claude settings (`claude/…`) are refused: owner-only keys change only with Brett's click in the console |
 | `data_get {key}` · `data_list {ns, prefix?}` · `data_append {key, entries}` | the raw data-store@1 operations, within the token's grants |
 
-Headless build sessions don't need axHub for the builds store: with `AXF_DATA_URL` and the orchestrator token
-(`conf/env/orchestrator.env`) `framework/cli/builds-store.mjs` reads and writes it directly (in cutover, lock = rev check).
+Processes on the VPS host reach axf-data directly with `AXF_DATA_URL` and the host token (`conf/env/host.env`).
 
 ## Security
 

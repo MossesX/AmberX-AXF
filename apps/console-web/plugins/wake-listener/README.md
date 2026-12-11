@@ -32,17 +32,15 @@ off, green waiting, amber awake, accent a wizard is waiting for an answer, red a
   a request until Brett approves it once, like every pass. The hub's own 90-second hold countdown has no console API in this
   repo (it is an axHub server setting), so that is the one reading of "veto timer" the catalog cannot change yet.
 - **Wizards:** any catalog entry with missing fields: one question per required field, optional ones once ("say skip to
-  leave it"), then the summary + "Yes or no?", then it runs. "file a build" → "What should it build, in one line?" →
-  "a dark mode for the console" → "Priority…? Say skip" → the summary + "Yes or no?" → "yes" → `build-orchestrator/pipeline-request`.
-- **Pipelines:** file a build, split, prioritise, queue / unqueue, stop (hold) / release / archive / restore / delete, land
-  (mark complete), approve a phase, add a note, route to API / subscriptions, pipeline status, the queue.
+  leave it"), then the summary + "Yes or no?", then it runs. "plan" → "What is the plan called?" →
+  "a dark mode for the console" → the summary + "Yes or no?" → "yes" → the command runs.
 - **Notes / tasks:** "add a note …", "add a task …", "what are my tasks" (control@1 `amberx.items`).
 - **Tokens / skins:** "switch color theme to dark" (`tokens.slots`), "set the accent colour to …" (`tokens.theme`), next theme / style / layout.
 - **Navigation / settings / plugins:** open, go to, back, home, scroll, find, press, "set <setting> to <value>", "disable plugin <x>"
   go to the console's own voice intents (console-control@1, action `console.control.voice`).
 - **The listener:** "stop listening", "what can I say", "cancel", "say that again", "start wizard <command>".
 
-A command without a phrasebook line still has an entry: its spoken form is its title ("queue a build"), its fields come
+A command without a phrasebook line still has an entry: its spoken form is its title, its fields come
 from its input schema (required ones asked, optional ones once). New plugins appear in the catalog by themselves.
 
 ## API (everything the UI does, without the UI)
@@ -50,7 +48,7 @@ from its input schema (required ones asked, optional ones once). New plugins app
 | Reach | How |
 | --- | --- |
 | Deep link | `console_show` / `console_open` target: settings tab `wake-listener` (`settings.open:wake-listener`, action `wake-listener.open`) |
-| REST | `/api/plugins/wake-listener/settings` (GET, POST), `/on`, `/off`, `/state`, `/catalog?q=`, `/match {text}`; the open console's flows through plugin-commands: run `wake-listener/heard { args: "approve" }`, `wake-listener/approvals`, `wake-listener/wizard { args: "build-orchestrator/pipeline-request" }`, `wake-listener/cancel`, `wake-listener/toggle` |
+| REST | `/api/plugins/wake-listener/settings` (GET, POST), `/on`, `/off`, `/state`, `/catalog?q=`, `/match {text}`; the open console's flows through plugin-commands: run `wake-listener/heard { args: "approve" }`, `wake-listener/approvals`, `wake-listener/wizard { args: "control:amberx.items:task" }`, `wake-listener/cancel`, `wake-listener/toggle` |
 | MCP | `wake-listener_settings`, `wake-listener_set`, `wake-listener_on`, `wake-listener_off`, `wake-listener_state`, `wake-listener_catalog`, `wake-listener_match`, `wake-listener_heard`, `wake-listener_approvals`, `wake-listener_wizard`, `wake-listener_cancel`, `wake-listener_toggle`, `wake-listener_open` (plugin-commands@1) |
 | CLI | `node apps/console-web/plugins/wake-listener/listener.mjs …` (local store + dry runs) and `axf wake-listener <command>` (through the console) |
 | Voice | the catalog itself; AmberX hands-free can hand a phrase to the console with `wake-listener.heard:<phrase>` |

@@ -20,7 +20,7 @@ under **one wording**, and every screen that shows it reads and saves that key. 
 
 1. One stored key. A second place for the same value is an alias in the registry, read only.
 2. Migration keeps the value saved last when two copies disagree and writes what it kept and dropped as a `settings-migrated`
-   line in the owning module's journal (`build-limit.log.jsonl`, the pipeline's `log.jsonl`). It never raises an owner-only value (Builds at once).
+   line in the owning module's journal. It never raises an owner-only value.
 3. One wording. Every screen, help entry and command description uses `label`.
 4. A screen reads and saves through the owning module's API. No `localStorage`, `writeLocal` or settings-registry
    copy of a merged key.
@@ -30,7 +30,6 @@ under **one wording**, and every screen that shows it reads and saves that key. 
 
 | Setting | Stored as | Read aliases |
 |---|---|---|
-| Builds at once | `<agent-slots dir>/build-limit.json` `maxBuilds` (`framework/cli/build-limit.mjs`) | agent-slots `settings.json` `maxAgents` |
 | Sessions per account | claude-workers `workers.json` `limits.building`, per account `perAccount.<name>.building` (`deploy/claude-workers.mjs`) | pipeline `settings.json` `parallelPerAccount`, pipeline `accounts.json` `<name>.parallel`, Claude setting `builds.maxParallel` |
 | Launch builds without asking | Claude setting `builds.launchWithoutAsking` | pipeline `settings.json` `autoQueue` |
 | Max launch brief size (bytes) | Claude setting `builds.briefMaxBytes` | pipeline `settings.json` `briefMaxBytes` |
@@ -44,8 +43,6 @@ same question the same way (both replay `framework/spec/fixtures/settings-source
   owner is refused (`not_owner`), and a retired read alias is never written again (`alias`). `guardWrite` /
   `guard_write` throw. A key no source names is not policed.
 - `resolveKey` / `resolve_key`: the one key to read and write instead of an alias.
-- `store` is the writer's module as the registry spells it (`framework/cli/build-limit.mjs`,
-  `plugin:build-orchestrator/pipeline.mjs`).
 
 Wired in today: the pipeline's `saveSettings` (JS) and the console-control server setter `set_server_setting`
 (Python). A new settings writer calls the guard with its own module reference.
@@ -54,8 +51,7 @@ Wired in today: the pipeline's `saveSettings` (JS) and the console-control serve
 
 A store whose key names are common words (`enabled`, `maxAttempts`, `cleanup`) declares `store.scope`. Everyone
 else, and every address, then says `<scope>.<key>` (`lander.enabled`), which is the name the resolver owns; the bare
-name stays free for other stores' own settings. The lander's settings are registered this way (owner
-`deploy/lander/settings.mjs`, scope `lander`), and so are their console-control addresses (`setting:lander.<key>`).
+name stays free for other stores' own settings.
 
 ## The duplicates ratchet
 
@@ -80,8 +76,7 @@ store):
   counts and the name the resolver owns: `checkWrite` refuses a write to `reaper.enabled` from any other store, in the
   JS resolver and the Python twin alike (`ownerOf`, `scopeOf` / `owner_of`, `scope_of`; the shared fixture replays both).
 - `module` is the owner, the only writer. `declaredIn` names the file that holds the defaults table when it is not the
-  writer (the lander: written by `deploy/lander/settings.mjs`, declared in `deploy/lander/lander-core.mjs`). `decl`
-  names the table when the file has more than one.
+  writer. `decl` names the table when the file has more than one.
 - A scope is one module's. The check fails a scope declared twice, a table with two scopes, a scope that names no
   real defaults table, and a plugin part that scopes a module outside its own plugin.
 - A scope does not hide a real duplicate: a second module that writes the same table out again is unscoped, shares the
@@ -96,29 +91,20 @@ One store written out twice, now one list:
 
 | Keys | Was in | The one owner now | How the other reads it |
 |---|---|---|---|
-| `maxHeavy` `minFreeGb` `closeFinishedAfterSec` `pollSec` `priorityRules` `guardWarnTrips` `swapWarnMb` `swapWarnMin` | `framework/cli/agent-slots.mjs` and the agent-slots plugin server | `framework/cli/agent-slots.mjs` `DEFAULTS` | the plugin server asks the engine (`agent-slots.mjs keys`) |
-| `rules` (and the CI skip `enabled`) | `framework/core/gate-rules.mjs` and `deploy/lander/ci-skip.mjs` | gate-rules@1 `CI_SKIP_DEFAULTS` | the lander makes its starting rules from that table |
-| `apiOverflow` | the orchestrator's pipeline settings and the planner in `framework/core/build-pipeline.mjs` | the orchestrator's pipeline settings | the planner takes it from its caller |
 | `preloadCount` `pins` `bannersFirst` `order` `idle` `cache` `modes` | `apps/console-web/src/lazyEngine.ts` and the plugin-manager server | `apps/console-web/src/lazy-defaults.json` | the shell imports it, the server reads the same file |
 | `staleMin` `maxRetries` (and the recovery watchdog's `enabled`, `graceMin`) | `framework/core/build-watchdog.mjs` and the orchestrator's `watchdog/sessions.mjs` | build-watchdog@1 `DEFAULTS` | the plugin's key list is made from that table and its own extras |
-| `diskPct` `graceSec` `loadFactor` `serverWatch` (and the VPS watchdog's `enabled`, `dryRun`, `intervalMin`, `notify`, `cleanup`) | `deploy/expected-state/watchdog-core.mjs` and the Expected state screen | `deploy/expected-state/watchdog-core.mjs` `DEFAULT_SETTINGS` | the screen keeps titles only; its keys come from that table of titles and a test holds each to the owner |
 
 A setting kept by two parts of the product, now one owner:
 
 | Setting | Was | The one owner now |
 |---|---|---|
-| Account on / off | the orchestrator's own switch (`use` on its account record, Toggle use, `POST /pipeline/account {use}`, `pipeline.mjs account --use`) beside Claude accounts | Claude accounts (claude-workers: a stopped worker, an API account's `enabled`). The orchestrator's button, API field and CLI flag are gone; an old `use: false` moves to the owner (source `accounts.onOff`) |
 
 Different settings that shared a word, now each under its store's scope:
 
 | Word | Stores (scope) |
 |---|---|
-| `enabled` | `lander`, `expected-state`, `watchdog-l2`, `reaper`, `build-watchdog`, `auto-lander-policy`, `ci-skip`, `approvals.alarm`, `voice-notes` |
 | `maxAttempts` | `lander`, `watchdog-l2`, `auto-lander-policy`, `retry-ladder` |
-| `cleanup` | `lander`, `expected-state` |
-| `dryRun`, `notify` | `expected-state`, `reaper` |
 | `graceMin` | `watchdog-l2`, `build-watchdog` |
-| `intervalMin` | `expected-state`, `recovery-watchdog`, `chat-viewer` |
 | `on` | `approvals.overlay`, `wake-listener` |
 | `sound` | `approvals.notice`, `activity.complete` |
 | `project` | `hubsync`, `output-recorder` |
