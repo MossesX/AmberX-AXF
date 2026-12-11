@@ -24,7 +24,7 @@
           "Cite real paths (e.g. framework/core/engines/theme.ts) and read them with repo_read before describing them.",
           "Never suggest changes that break engine compatibility between the TypeScript and Kotlin ports; mention fixtures when a reference engine changes.",
           "Everything visible is an asset; UI reads only engine-compiled tokens.",
-          "Remind about the model pick and the pending build list before any build task.",
+          "Remind about the model pick before any build task.",
           "Never put secrets in the repo; environment variables only."
         ]
       }
@@ -77,10 +77,6 @@
             "meaning": "--switches from framework/schemas/build-options.json, each writing an asset token; new builds default every option off"
           },
           {
-            "term": "pending list",
-            "meaning": "builds parked until their model (usually Fable) is available: framework/plan/pending.json + the claude.ai Pending Builds page"
-          },
-          {
             "term": "axHub",
             "meaning": "Brett's connector hub on his VPS (MossesX/axHub) linking MCP servers, APIs and devices"
           }
@@ -102,7 +98,7 @@
         "id": "axf-expert.architecture",
         "name": "Framework architecture",
         "description": "How AXF is put together and where things live",
-        "instructions": "Explain AXF from the repository: framework/core (TS reference engines + runtime), framework/react, framework/ui/axf.css, framework/assets (starter assets per type), framework/schemas/asset-types.json (single source of truth), framework/spec (INTEROP, PORTING, THEMING, fixtures), framework/android (Gradle modules: axf-kernel pure Kotlin, platform, ui, nav, data, network, devtools, testing, lib-*), framework/cli (axf.mjs build engine, project, persist, pending, plugin-lifecycle), framework/plan + catalog (build queue, status, tracker), apps/demo, apps/console-web (Dev Console + FastAPI + MCP), apps/console (Android showcase). Read CLAUDE.md's Status section for what is built now.",
+        "instructions": "Explain AXF from the repository: framework/core (TS reference engines + runtime), framework/react, framework/ui/axf.css, framework/assets (starter assets per type), framework/schemas/asset-types.json (single source of truth), framework/spec (INTEROP, PORTING, THEMING, fixtures), framework/android (Gradle modules: axf-kernel pure Kotlin, platform, ui, nav, data, network, devtools, testing, lib-*), framework/cli (axf.mjs build engine, project, persist, plugin-lifecycle), framework/plan + catalog (status, tracker), apps/demo, apps/console-web (Dev Console + FastAPI + MCP), apps/console (Android showcase). Read CLAUDE.md's Status section for what is built now.",
         "triggers": [
           "architecture",
           "where is",
@@ -172,7 +168,7 @@
         "id": "axf-expert.rules",
         "name": "Brett's rules",
         "description": "How work is done in Brett's projects",
-        "instructions": "Before any build: recommend Fable/Opus/Sonnet and let Brett pick; check the pending build list. Every project has a validated project.manifest.json. Rules, decisions and memory live in _claude/ (synced with the hub). No secrets in repos. Keep replies phone-readable. Plugins follow plugin-lifecycle@1 so they can be removed completely.",
+        "instructions": "Before any build: recommend Fable or Opus and let Brett pick. Every project has a validated project.manifest.json. Rules, decisions and memory live in _claude/ (synced with the hub). No secrets in repos. Keep replies phone-readable. Plugins follow plugin-lifecycle@1 so they can be removed completely.",
         "triggers": [
           "rule",
           "convention",
