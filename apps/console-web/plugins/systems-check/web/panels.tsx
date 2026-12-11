@@ -154,7 +154,6 @@ interface ClaudeState { on: boolean; shell: boolean; hubToken: boolean; mosses?:
 
 /** Claude on failure: hand a failed fix to headless Claude Code on the VPS (through axHub, approved per launch). */
 export function ClaudePanel() {
-  const rt = useRuntime();
   const [s, setS] = useState<ClaudeState | null>(null);
   const [err, setErr] = useState('');
   const load = () => call<ClaudeState>('claude').then((x) => { setS(x); setErr(''); }, (e: Error) => setErr(e.message));

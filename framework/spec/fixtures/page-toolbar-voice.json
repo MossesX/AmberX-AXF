@@ -1,7 +1,7 @@
 {
   "$axf": "page-toolbar-voice@1",
   "note": "One AmberX phrase per page toolbar button and the address it reaches (framework/spec/check-page-toolbar-voice.mts --write).",
-  "count": 104,
+  "count": 103,
   "phrases": [
     {
       "phrase": "press sync chats on the chats toolbar",
@@ -29,13 +29,6 @@
       "toolbar": "claude-accounts",
       "button": "switch",
       "address": "toolbar:claude-accounts/button:switch",
-      "asset": "claude-accounts"
-    },
-    {
-      "phrase": "press check accounts now on the claude accounts toolbar",
-      "toolbar": "claude-accounts",
-      "button": "check",
-      "address": "toolbar:claude-accounts/button:check",
       "asset": "claude-accounts"
     },
     {
