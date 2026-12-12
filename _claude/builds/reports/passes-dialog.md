@@ -113,3 +113,15 @@ UI Review stopped being a gate on Nov 13 2026, so these went to UI Review → Sc
 - Chip tones are flat in the current theme (a known framework issue: `fx-chip` tones are dead), so decision chips
   differ by text only.
 - The Kotlin twin is not written (Android is on hold). The plugin is web-only.
+
+## After merge (Dec 12 2026)
+
+- PR #1176 merged (774b3d9) after CI went green twice (once more after merging main). /opt/axf reset to main. The
+  auto-updater skipped the rebuild because the manual reset had already moved HEAD; its rerun marker forced one run.
+- Live server: `GET /api/plugins/passes-dialog/rules` reads axHub with no error (5 services, 6 rules; `canSave` false
+  for the console token). `GET …/veto-passes` reads 5 scopes. axHub passes come through the hub-pages relay only for
+  Brett's browser; the console token gets 403 there (by design).
+- Found live: the console lazy-loads plugin web parts, and this plugin paints the banner without being in
+  `KNOWN_BANNERS` (`apps/console-web/src/lazyEngine.ts`). So on a fresh load its shield, right-click item and
+  `passes.open` showed up only once the idle loader got to it. The follow-up PR `claude/passes-dialog-banner-load`
+  adds it, so it loads first like the alerts bell. `scripts/lazy-loader-check.mts` catches this but is not in CI.

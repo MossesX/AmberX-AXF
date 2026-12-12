@@ -48,7 +48,7 @@ export const KNOWN_BANNERS: readonly string[] = [
   'activity', 'agent-voice', 'ai-assistant', 'approvals-banner',
   'claude-accounts', 'claude-badge', 'claude-handoff', 'claude-settings', 'follow-amber',
   'project-switcher', 'skin-gallery', 'systems-check', 'token-control', 'alerts-bell', 'console-terminal',
-  'wake-listener',
+  'wake-listener', 'passes-dialog',
   'notify-control', // no chip, but its register() plays sound and pop-ups and answers the browser senders
 ];
 
