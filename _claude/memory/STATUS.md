@@ -227,3 +227,7 @@ Nov 7 2026 (build `skins-asset-types`, Fable, PR on `claude/skins-asset-types`; 
 ## Build Studio (Dec 12 2026)
 
 Plan Studio 2.0 and the old orchestrator UI are replaced by one plugin, Build Studio (Plans / Orchestrator / Archive, one store on Postgres, archive table `build_studio_archive` with 1,898 archived rows, pipeline wired with a stub). Report `_claude/builds/reports/build-studio-one-plugin.md`. <!-- axf-plugin:build-studio -->
+
+## Passes dialog (Dec 12 2026) <!-- axf-plugin:passes-dialog -->
+
+The approval-rules editor and the passes, removed with the gate plugin on Dec 11, are back as one small plugin, Passes (folder `passes-dialog`): one dialog with Approval rules (axHub's match-pattern rules per service; add, edit, reorder, turn on / off, remove after a question; edits are a draft and only Brett's own click saves them on axHub from his browser session; off rules stay in the draft and are left out of the save) and Passes (console veto passes through capability `control@1`, axHub timed passes through the hub-pages relay; grant, end, Go pass link). Opens from the shield on the banner (count of passes on), right-click on the page background or the banner, Plugins → Passes…, Console → Passes and approval rules…, action `passes.open` (voice "open passes"). Report `_claude/builds/reports/passes-dialog.md`. <!-- axf-plugin:passes-dialog -->
