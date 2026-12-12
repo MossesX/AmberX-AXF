@@ -6,7 +6,7 @@
   "kind": "module",
   "apiLevel": 1,
   "author": "Brett",
-  "description": "The real pipeline adapter for Build Studio (build-pipeline@1, Build Studio's PIPELINE.md), built one piece at a time. So far the splitter and the runner's plan: split-next takes the head of Build Studio's queue when the brake allows, splits its steps into parallel groups by the files they touch (build-studio@1.parallel_groups) and reports queued → splitting → building with the groups; next-steps answers which steps of a building build run now; launch-plan answers exactly what launching a step would run (worktree per build off main, the step's brief, deploy/claude-headless.sh on Opus or Fable only); finish-step reports a step done or failed from its worktree's diff (files outside its list fail it). run-step launches one step the runner plan says runs now (exactly the launch plan, never while paused) and reports it running; collect reports every launched step whose headless run has ended (done or failed, from its worktree). Nothing starts by itself: no timer or watchdog; it only reports and never writes Build Studio's store. Off by default.",
+  "description": "The real pipeline adapter for Build Studio (build-pipeline@1, Build Studio's PIPELINE.md), built one piece at a time. So far the splitter and the runner's plan: split-next takes the head of Build Studio's queue when the brake allows, splits its steps into parallel groups by the files they touch (build-studio@1.parallel_groups) and reports queued → splitting → building with the groups; next-steps answers which steps of a building build run now; launch-plan answers exactly what launching a step would run (worktree per build off main, the step's brief, deploy/claude-headless.sh on Opus or Fable only); finish-step reports a step done or failed from its worktree's diff (files outside its list fail it). run-step launches one step the runner plan says runs now (exactly the launch plan, never while paused) and reports it running; collect reports every launched step whose headless run has ended (done or failed, from its worktree). open-pr opens one PR when every step is done (commit, push, CI dispatched once) and reports testing; check-ci reads its CI and reports built (green) or fix-pr (red, naming the failing jobs). Nothing starts by itself: no timer or watchdog; it only reports and never writes Build Studio's store. Off by default.",
   "targets": [
     "axf-console"
   ],
@@ -81,6 +81,18 @@
         "id": "collect",
         "title": "Report launched steps whose headless run has ended",
         "description": "Report every launched step still running whose headless run has ended (the launcher's session-end line): {id?} (default every building build). Exit 0 = done with its files from the worktree diff (files outside its list fail it), anything else failed. Steps it did not launch are left alone."
+      },
+      {
+        "route": "POST /open-pr",
+        "id": "open-pr",
+        "title": "Open the PR for a build whose steps are all done",
+        "description": "Open the PR for a building build once every step is done: {id?, dryRun?} (default the first building build). Commits what the steps left in its worktree, pushes claude/pv1-<id> (never a force push), opens one PR against main (a build that has one keeps it), dispatches android.yml once and reports building → testing with the PR. Refused while paused, before every step is done, or with nothing on top of main. dryRun: say what would happen."
+      },
+      {
+        "route": "POST /check-ci",
+        "id": "check-ci",
+        "title": "Read the CI of a testing build's PR (green → built, red → fix-pr)",
+        "description": "Read the latest android.yml run on a testing build's branch, for its worktree's head: {id?} (default the first testing build). Green reports testing → built, red reports testing → fix-pr naming the failing jobs; no run yet, an older commit's run or a run still going waits and reports nothing."
       }
     ]
   },

@@ -1,0 +1,110 @@
+"""Pipeline v1's PR and CI watch: open one PR for a build whose steps are all done, and read its CI.
+
+`open_pr(item, worktree)` runs, in the build's own worktree (branch `claude/pv1-<build id>`):
+
+- commit what the steps left uncommitted (`git add -A`, one commit named after the build), never anything else;
+- refuse when the branch has nothing on top of `origin/main` (no empty PRs);
+- `git push -u origin <branch>` (never a force push);
+- `gh pr create` once (a build that already has a PR keeps it: the push updates it);
+- `gh workflow run android.yml --ref <branch>` once, because a push made with the GitHub App's token starts no
+  pull_request run (a failed dispatch is said in the note, not fatal).
+
+`ci_state(branch, head)` reads the latest `android.yml` run on the branch (`gh run list`): `waiting` when there is none
+yet, it is for an older commit or still running; `green`; or `red` with the failing jobs (`gh run view --json jobs`).
+
+Every command is an argv list (never a shell): `git` and `gh` only. `AXF_PIPELINE_GH` points `gh` at another program
+(tests use a stub). `gh` uses its own login or `GH_TOKEN` from the environment (the GitHub App broker,
+framework/cli/github-token.mjs, sets it on the host); no token is ever written here.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+from pathlib import Path
+from typing import Any
+
+WORKFLOW = "android.yml"
+BASE = "main"
+PR_RE = re.compile(r"/pull/(\d+)\s*$")
+RED = {"failure", "cancelled", "timed_out", "startup_failure", "action_required"}
+
+
+def gh() -> str:
+    return os.environ.get("AXF_PIPELINE_GH") or "gh"
+
+
+def _run(argv: list[str], cwd: Path, timeout: int = 120) -> str:
+    if argv[0] not in ("git", gh()):
+        raise RuntimeError(f"pipeline-v1 runs only git and gh, not {argv[0]}")
+    out = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+    if out.returncode != 0:
+        raise RuntimeError(f"{' '.join(argv[:3])} failed: {(out.stderr or out.stdout).strip()[:300]}")
+    return out.stdout.strip()
+
+
+def pr_body(item: dict[str, Any]) -> str:
+    lines = [f"Build `{item['id']}` from Build Studio, built by the pipeline-v1 adapter (one headless run per step).", "", "## Steps", ""]
+    for n, s in enumerate(item.get("steps") or [], 1):
+        res = (s.get("result") or "").replace("\n", " ")[:200]
+        lines.append(f"{n}. {s.get('title') or s.get('text') or s.get('id')}" + (f": {res}" if res else ""))
+    lines += ["", "🤖 Generated with [Claude Code](https://claude.com/claude-code)", ""]
+    return "\n".join(lines)
+
+
+def open_pr(item: dict[str, Any], worktree: Path, body_file: Path) -> dict[str, Any]:
+    """Commit, push, open (or keep) the PR, dispatch CI once. Returns {branch, number, url, created, committed,
+    dispatched, note}. Raises ValueError when there is nothing to open a PR for, RuntimeError when a command fails."""
+    branch = f"claude/pv1-{item['id']}"
+    title = (item.get("title") or item["id"]).strip()[:120]
+    committed = False
+    if _run(["git", "status", "--porcelain"], worktree):
+        _run(["git", "add", "-A"], worktree)
+        _run(["git", "commit", "-q", "-m", title], worktree)
+        committed = True
+    _run(["git", "fetch", "-q", "origin", BASE], worktree)
+    ahead = int(_run(["git", "rev-list", "--count", f"origin/{BASE}..HEAD"], worktree) or 0)
+    if ahead == 0:
+        raise ValueError(f"{item['id']} has nothing on top of {BASE}: no PR to open")
+    _run(["git", "push", "-q", "-u", "origin", f"HEAD:refs/heads/{branch}"], worktree)
+    pr = (item.get("build") or {}).get("pr") or {}
+    created = False
+    if isinstance(pr.get("number"), int):
+        number, url = pr["number"], pr.get("url") or ""
+    else:
+        body_file.parent.mkdir(parents=True, exist_ok=True)
+        body_file.write_text(pr_body(item))
+        url = _run([gh(), "pr", "create", "--head", branch, "--base", BASE, "--title", title, "--body-file", str(body_file)], worktree).splitlines()[-1].strip()
+        m = PR_RE.search(url)
+        if not m:
+            raise RuntimeError(f"gh pr create answered no PR url: {url[:200]}")
+        number, created = int(m.group(1)), True
+    try:
+        _run([gh(), "workflow", "run", WORKFLOW, "--ref", branch], worktree)
+        dispatched = True
+    except RuntimeError:
+        dispatched = False
+    note = (f"PR #{number} {'opened' if created else 'updated'} ({ahead} commit{'' if ahead == 1 else 's'} on {branch}); "
+            + ("CI dispatched" if dispatched else "CI dispatch failed, check-ci waits for a run"))
+    return {"branch": branch, "number": number, "url": url, "created": created, "committed": committed, "dispatched": dispatched, "note": note}
+
+
+def ci_state(branch: str, head: str, cwd: Path) -> dict[str, Any]:
+    """{state: waiting | green | red, url?, run?, failing?: [job names], note}."""
+    raw = _run([gh(), "run", "list", "--branch", branch, "--workflow", WORKFLOW, "--limit", "1",
+                "--json", "databaseId,status,conclusion,url,headSha"], cwd)
+    runs = json.loads(raw or "[]")
+    if not runs:
+        return {"state": "waiting", "note": f"no {WORKFLOW} run on {branch} yet"}
+    r = runs[0]
+    if head and r.get("headSha") and r["headSha"] != head:
+        return {"state": "waiting", "url": r.get("url"), "note": f"the latest run is for an older commit ({r['headSha'][:8]}, head {head[:8]})"}
+    if r.get("status") != "completed":
+        return {"state": "waiting", "url": r.get("url"), "run": r.get("databaseId"), "note": f"CI {r.get('status') or 'queued'}"}
+    if r.get("conclusion") == "success":
+        return {"state": "green", "url": r.get("url"), "run": r.get("databaseId"), "note": "CI green"}
+    jobs = json.loads(_run([gh(), "run", "view", str(r.get("databaseId")), "--json", "jobs"], cwd) or "{}").get("jobs") or []
+    failing = [j.get("name", "?") for j in jobs if j.get("conclusion") in RED]
+    return {"state": "red", "url": r.get("url"), "run": r.get("databaseId"), "failing": failing,
+            "note": f"CI red ({r.get('conclusion')}): " + (", ".join(failing[:8]) or "no failing job named")}
