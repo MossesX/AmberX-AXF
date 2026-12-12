@@ -158,3 +158,34 @@ def open_fix_pr(item: dict[str, Any], n: int, worktree: Path, since: str, body_f
             + ("CI dispatched" if dispatched else "CI dispatch failed, check-ci waits for a run"))
     return {"branch": branch, "base": base, "number": number, "url": url, "touches": touches, "committed": committed,
             "dispatched": dispatched, "note": note}
+
+
+def merge_fix(item: dict[str, Any], n: int, fx: dict[str, Any], worktree: Path) -> dict[str, Any]:
+    """Merge fix attempt n's green PR into the build's branch, then bring the build's worktree up to it: `gh pr view`
+    first (its base must be the build's branch; one already merged is not merged twice), `gh pr merge <n> --merge`
+    (never --admin, never squash or rebase: the fix's commits stay as they are), `git fetch` + `git merge --ff-only`
+    in the build's worktree (it never moves sideways), CI dispatched once on the build's branch for the new head.
+    Returns {number, branch, sha, alreadyMerged, dispatched, note}. Raises ValueError when the PR isn't the build's
+    fix PR, RuntimeError when a command fails (nothing is reported then)."""
+    branch = f"claude/pv1-{item['id']}"
+    number = fx["number"]
+    view = json.loads(_run([gh(), "pr", "view", str(number), "--json", "state,baseRefName,headRefName"], worktree) or "{}")
+    if view.get("baseRefName") != branch or view.get("headRefName") != f"{branch}-fix{n}":
+        raise ValueError(f"PR #{number} is not fix {n} of {branch} (base {view.get('baseRefName')!r}, head {view.get('headRefName')!r})")
+    state = str(view.get("state") or "").upper()
+    if state not in ("OPEN", "MERGED"):
+        raise ValueError(f"PR #{number} is {state.lower() or 'in no known state'}: nothing to merge")
+    already = state == "MERGED"
+    if not already:
+        _run([gh(), "pr", "merge", str(number), "--merge"], worktree)
+    _run(["git", "fetch", "-q", "origin", f"refs/heads/{branch}:refs/remotes/origin/{branch}"], worktree)
+    _run(["git", "merge", "-q", "--ff-only", f"origin/{branch}"], worktree)
+    sha = _run(["git", "rev-parse", "HEAD"], worktree)
+    try:
+        _run([gh(), "workflow", "run", WORKFLOW, "--ref", branch], worktree)
+        dispatched = True
+    except RuntimeError:
+        dispatched = False
+    note = (f"fix PR #{number} {'was already merged' if already else 'merged'} into {branch} (head {sha[:8]}); "
+            + ("CI dispatched" if dispatched else "CI dispatch failed, check-ci waits for a run"))
+    return {"number": number, "branch": branch, "sha": sha, "alreadyMerged": already, "dispatched": dispatched, "note": note}

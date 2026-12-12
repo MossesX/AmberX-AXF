@@ -15,9 +15,9 @@
       {
         "target": "pipeline-v1",
         "title": "Pipeline v1",
-        "text": "The pipeline adapter's settings under Settings → Plugins: install and uninstall. It is off until you turn it on, and nothing starts by itself: it splits the next queued build when asked (split-next; Build Studio's brake decides), launches its steps one call at a time with headless Claude on Opus or Fable (run-step, collect), opens one PR when every step is done (open-pr), reads its CI (check-ci) launches one fix run on red (fix-pr) and opens its own PR (collect-fix).",
+        "text": "The pipeline adapter's settings under Settings → Plugins: install and uninstall. It is off until you turn it on, and nothing starts by itself: it splits the next queued build when asked (split-next; Build Studio's brake decides), launches its steps one call at a time with headless Claude on Opus or Fable (run-step, collect), opens one PR when every step is done (open-pr), reads its CI (check-ci) launches one fix run on red (fix-pr) opens its own PR (collect-fix) and merges it in once green (merge-fix).",
         "kind": "tab",
-        "more": "next-steps says which steps run now and launch-plan exactly what launching one would run; finish-step reports a step from its worktree's diff (files outside its list fail it). check-ci: green = built, red = fix-pr naming the failing jobs. fix-pr: its own branch off the build's, the fix brief (failing jobs, log tail), at most Build Studio's fixCap (3) attempts, then the build is reported failed. collect-fix: the fix PR is stacked on the build's branch; while it is open check-ci reads its CI, not the build's."
+        "more": "next-steps says which steps run now and launch-plan exactly what launching one would run; finish-step reports a step from its worktree's diff (files outside its list fail it). check-ci: green = built, red = fix-pr naming the failing jobs. fix-pr: its own branch off the build's, the fix brief (failing jobs, log tail), at most Build Studio's fixCap (3) attempts, then the build is reported failed. collect-fix: the fix PR is stacked on the build's branch; while it is open check-ci reads its CI, not the build's; merge-fix merges it in once green and check-ci reads the build's branch again."
       }
     ]
   }
