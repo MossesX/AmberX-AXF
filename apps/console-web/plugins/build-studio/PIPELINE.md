@@ -81,7 +81,9 @@ Build Studio holds the brake, not the pipeline (`model.control`, `contract.json`
 - **Cap.** At most `cap` builds are in the pipeline (any `pipeline`-stage status) at once. `cap` is 1. It lives in
   contract.json, so raising it is a reviewed change in a PR, never a tool call.
 - **Fix cap.** One build gets at most `fixCap` fix PRs (`fixCap` is 3, contract.json). A report carrying one more new
-  `fixPr` is refused (409); the pipeline reports the build `failed` instead of trying forever.
+  `fixPr` is refused (409); the pipeline reports the build `failed` instead of trying forever. A fix attempt that ended
+  with no PR (its run failed or changed nothing) is reported as a `fixPr` with no `number` and `state: "abandoned"`: it
+  is its own entry and counts toward the cap.
 - **Pause.** `POST pipeline/pause` `{why?}` / `POST pipeline/resume` (voice "pause the pipeline" / "resume the pipeline");
   kept on the store with who, when and why, shown as `control` in `state` and `pipeline/next`.
 - **Enforced, not asked.** `pipeline/next` (and `build-studio@1.next`) hands out nothing while paused and at most
@@ -107,8 +109,9 @@ Build Studio holds the brake, not the pipeline (`model.control`, `contract.json`
 ## 4. What is deliberately not built yet
 
 No runner, dispatcher, lander, merge queue, cron, timer, watchdog or host service exists. `build-studio@1` and the
-report route are the whole surface a pipeline needs (the rules come with every build it takes). The first real adapter is the Pipeline v1 plugin (off by default): so far only its splitter is built (it takes
+report route are the whole surface a pipeline needs (the rules come with every build it takes). The first real adapter is the Pipeline v1 plugin (off by default): so far its splitter (it takes
 the head of the queue when the brake allows, asks `parallel_groups` and reports `queued` → `splitting` → `building` with
-the groups); its `built` stays false until the step runner, CI watch and lander exist. To install a pipeline: a plugin whose server part calls
+the groups), step launch and finish, the PR and CI watch, and fix runs with their own stacked fix PRs, each only on a
+call; its `built` stays false until merging a green fix into the build's branch and the lander exist. To install a pipeline: a plugin whose server part calls
 `plugin_services.provide("build-pipeline@1", adapter, folder)` with `status() / accept(item) / recall(item)`, and that
 reports through the route above.

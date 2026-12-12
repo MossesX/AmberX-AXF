@@ -537,13 +537,14 @@ def pipeline_report(doc: dict, report: dict, by: str = "pipeline") -> dict:
         b["ci"] = {"state": _text(report["ci"].get("state"), 40), "url": _text(report["ci"].get("url"), 400), "at": at}
     if isinstance(report.get("fixPr"), dict):
         fx = report["fixPr"]
-        known = [x for x in b.get("fixPrs") or [] if x.get("number") != fx.get("number")]
+        num = fx.get("number") if isinstance(fx.get("number"), int) else None  # no number = an abandoned attempt, never merged with another
+        known = [x for x in b.get("fixPrs") or [] if num is None or x.get("number") != num]
         if len(known) >= FIX_CAP:
             raise Refused(f"{it['title']!r} already had {len(known)} fix PRs (the cap, contract.json → pipelineControl.fixCap); report it failed instead", "conflict")
         touches = [str(f) for f in fx.get("touches") or []]
-        entry = {"number": fx.get("number"), "url": _text(fx.get("url"), 400), "state": _text(fx.get("state") or "open", 40), "touches": touches,
+        entry = {"number": num, "url": _text(fx.get("url"), 400), "state": _text(fx.get("state") or "open", 40), "touches": touches,
                  "retest": [s["id"] for s in retest_steps(it["steps"], touches)], "at": at}
-        b["fixPrs"] = [x for x in b.get("fixPrs") or [] if x.get("number") != entry["number"]] + [entry]
+        b["fixPrs"] = known + [entry]
     if isinstance(report.get("merged"), dict):
         b["merged"] = {"sha": _text(report["merged"].get("sha"), 80), "at": report["merged"].get("at") or at}
     for sr in report.get("steps") or []:

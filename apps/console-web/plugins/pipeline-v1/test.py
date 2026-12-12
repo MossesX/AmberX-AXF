@@ -295,7 +295,7 @@ ghs.write_text("""#!/usr/bin/env bash
 # stand-in for gh: logs its argv, answers from the environment
 echo "$*" >> "$AXF_HEADLESS_DIR/gh.log"
 case "$1 $2" in
-  "pr create") echo "https://github.com/o/r/pull/77" ;;
+  "pr create") echo "${GH_PR_URL:-https://github.com/o/r/pull/77}" ;;
   "workflow run") exit "${GH_DISPATCH_EXIT:-0}" ;;
   "run list") echo "${GH_RUNS:-[]}" ;;
   "run view") case "$*" in *--log-failed*) printf 'console\tbuild\tsome noise\nconsole\tbuild\tError: check-theme.mjs: 1 finding\n' ;;
@@ -360,7 +360,7 @@ check(r["failing"] == ["console"] and "- console" in r["brief"] and "check-theme
 bs("POST", "pipeline/pause", {"why": "fix test"})
 check(pv("fix-pr", {"id": e["id"]})["state"] == "refused" and not wf.exists(), "fix-pr: refused while paused, nothing made")
 bs("POST", "pipeline/resume", {})
-os.environ.update(STUB_TOUCH="m.py", STUB_EXIT="0")
+os.environ.update(STUB_TOUCH="n.py", STUB_EXIT="0")
 r = pv("fix-pr", {"id": e["id"]})
 check(r["state"] == "started" and wf.is_dir() and sh("rev-parse", "--abbrev-ref", "HEAD", cwd=wf) == f"claude/pv1-{e['id']}-fix1"
       and sh("rev-parse", "refs/pv1/fix1", cwd=wf) == head == r["since"], f"fix-pr: launched in its own worktree at the build branch's head, start kept as refs/pv1/fix1 ({r.get('note')})")
@@ -373,14 +373,69 @@ it = item(e["id"])
 check(it["status"] == "fix-pr" and "fix 1 of 3 started" in it["build"]["pipeline"]["note"], "fix-pr: the start is reported as a note, the status stays fix-pr")
 r2 = pv("fix-pr", {"id": e["id"]})
 check(r2["state"] in ("running", "ended") and (HD / "events.jsonl").read_text().count(f'"{r["name"]}"') == 1, f"fix-pr: an attempt already launched is answered, never launched twice ({r2['state']})")
-bs("POST", "pipeline/report", {"id": e["id"], "status": "testing", "note": "fixed (test)"})
+# 6e. collect-fix: the ended fix run becomes its own PR stacked on the build's branch (or the attempt is abandoned);
+#     while it is open, check-ci reads the fix branch, never the build branch's old red run
+def wait_end(name: str) -> None:
+    for _ in range(100):
+        if f'"{name}"' in (HD / "events.jsonl").read_text():
+            return
+        time.sleep(0.1)
+
+wait_end(r["name"])
+check(pv("collect-fix", {"id": "nope"})["state"] == "none", "collect-fix: a build not in fix-pr is none")
+r = pv("collect-fix", {"id": e["id"], "dryRun": True})
+check(r["state"] == "plan" and item(e["id"])["status"] == "fix-pr" and "pull/88" not in (HD / "gh.log").read_text(), f"collect-fix dry run: says what it would do, reports nothing ({r.get('note')})")
+bs("POST", "pipeline/pause", {"why": "collect-fix test"})
+check(pv("collect-fix", {"id": e["id"]})["state"] == "refused", "collect-fix: refused while paused")
+bs("POST", "pipeline/resume", {})
+os.environ["GH_PR_URL"] = "https://github.com/o/r/pull/88"
+r = pv("collect-fix", {"id": e["id"]})
+it = item(e["id"])
+fx = it["build"].get("fixPrs") or [{}]
+log = (HD / "gh.log").read_text()
+fix1 = sh("rev-parse", "HEAD", cwd=wf)
+check(r["state"] == "opened" and r["number"] == 88 and it["status"] == "testing" and fx[-1].get("number") == 88 and fx[-1].get("state") == "open"
+      and fx[-1].get("touches") == ["n.py"] and it.get("pr") == 77, f"collect-fix: fix 1 opened as PR #88, reported as the build's fix PR (touches n.py), fix-pr -> testing, the build keeps PR #77 ({r.get('note')})")
+check(f"pr create --head claude/pv1-{e['id']}-fix1 --base claude/pv1-{e['id']}" in log and f"workflow run android.yml --ref claude/pv1-{e['id']}-fix1" in log
+      and "--force" not in log and fix1 == sh("--git-dir", str(TMP / "origin.git"), "rev-parse", f"refs/heads/claude/pv1-{e['id']}-fix1"),
+      "collect-fix: pushed its own branch, PR stacked on the build's branch, CI dispatched once on it, no force")
+check(pv("collect-fix", {"id": e["id"]})["state"] == "none", "collect-fix: nothing in fix-pr any more = none (never opened twice)")
+os.environ["GH_RUNS"] = json.dumps([{"databaseId": 7, "status": "completed", "conclusion": "failure", "url": "https://github.com/o/r/actions/runs/7", "headSha": head}])
+r = pv("check-ci", {"id": e["id"]})
+check(r["state"] == "waiting" and item(e["id"])["status"] == "testing", f"check-ci: with a fix PR open the build branch's old red run is not news (no fix-pr loop) ({r.get('note')})")
+os.environ["GH_RUNS"] = json.dumps([{"databaseId": 9, "status": "completed", "conclusion": "failure", "url": "https://github.com/o/r/actions/runs/9", "headSha": fix1}])
+r = pv("check-ci", {"id": e["id"]})
+it = item(e["id"])
+check(r["state"] == "red" and r.get("fix") == 1 and it["status"] == "fix-pr" and it["build"]["fixPrs"][-1]["state"] == "red"
+      and it["build"]["ci"]["url"].endswith("/runs/9"), f"check-ci: the fix PR's own red run -> fix PR red, testing -> fix-pr ({r.get('note')})")
+os.environ.update(STUB_EXIT="1")
+r = pv("fix-pr", {"id": e["id"]})
+check(r["state"] == "started" and r["attempt"] == 2 and r["branch"] == f"claude/pv1-{e['id']}-fix2", f"fix-pr: after a red fix PR the next attempt is 2, on its own branch ({r.get('note')})")
+wait_end(r["name"])
+r = pv("collect-fix", {"id": e["id"]})
+it = item(e["id"])
+check(r["state"] == "abandoned" and "exit 1" in r["note"] and it["status"] == "fix-pr" and len(it["build"]["fixPrs"]) == 2
+      and it["build"]["fixPrs"][-1]["number"] is None and it["build"]["fixPrs"][-1]["state"] == "abandoned",
+      f"collect-fix: a fix run that failed is reported abandoned (no PR, counts toward the cap), status stays fix-pr ({r.get('note')})")
+os.environ.update(STUB_EXIT="0", STUB_TOUCH="n.py", GH_PR_URL="https://github.com/o/r/pull/89")
+r = pv("fix-pr", {"id": e["id"]})
+check(r["state"] == "started" and r["attempt"] == 3, "fix-pr: after an abandoned attempt the next is 3")
+wait_end(r["name"])
+r = pv("collect-fix", {"id": e["id"]})
+wf3 = TMP / "pv1/worktrees" / f"{e['id']}-fix3"
+fix3 = sh("rev-parse", "HEAD", cwd=wf3)
+check(r["state"] == "opened" and r["number"] == 89 and item(e["id"])["status"] == "testing", f"collect-fix: fix 3 opened as PR #89 ({r.get('note')})")
+os.environ["GH_RUNS"] = json.dumps([{"databaseId": 10, "status": "completed", "conclusion": "success", "url": "https://ci/10", "headSha": fix3}])
+r = pv("check-ci", {"id": e["id"]})
+it = item(e["id"])
+check(r["state"] == "green" and r.get("fix") == 3 and it["status"] == "testing" and it["build"]["fixPrs"][-1]["state"] == "green",
+      f"check-ci: the fix PR's green run marks the fix PR green; the build stays testing until the fix is merged in ({r.get('note')})")
+check(pv("check-ci", {"id": e["id"]})["state"] == "waiting", "check-ci: a green fix PR waits for its merge into the build's branch")
+bs("POST", "pipeline/report", {"id": e["id"], "fixPr": {"number": 89, "url": "u", "touches": ["n.py"], "state": "merged"}})
 os.environ["GH_RUNS"] = json.dumps([{"databaseId": 8, "status": "completed", "conclusion": "success", "url": "https://ci/8", "headSha": head}])
 r = pv("check-ci", {"id": e["id"]})
-check(r["state"] == "green" and item(e["id"])["status"] == "built" and item(e["id"])["build"]["ci"]["url"] == "https://ci/8", "check-ci: green reports testing -> built with the run")
+check(r["state"] == "green" and item(e["id"])["status"] == "built" and item(e["id"])["build"]["ci"]["url"] == "https://ci/8", "check-ci: once the fix is merged in, the build branch's green run reports testing -> built")
 check(pv("check-ci", {})["state"] == "none", "check-ci: nothing testing = none")
-for n in (501, 502, 503):
-    bs("POST", "pipeline/report", {"id": e["id"], "status": "fix-pr", "fixPr": {"number": n, "url": "u", "touches": ["m.py"]}})
-    bs("POST", "pipeline/report", {"id": e["id"], "status": "testing"})
 bs("POST", "pipeline/report", {"id": e["id"], "status": "fix-pr", "note": "red again"})
 check(pv("fix-pr", {"id": e["id"], "dryRun": True})["state"] == "failed" and item(e["id"])["status"] == "fix-pr", "fix cap: dry run says it would give up, reports nothing")
 r = pv("fix-pr", {"id": e["id"]})

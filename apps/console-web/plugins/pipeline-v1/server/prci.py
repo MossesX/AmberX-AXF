@@ -118,3 +118,43 @@ def failing_jobs(run: str, cwd: Path) -> list[str]:
 def failed_log(run: str, cwd: Path) -> str:
     """The failing steps' log of a run (`gh run view --log-failed`); the fixer keeps only its tail."""
     return _run([gh(), "run", "view", str(run), "--log-failed"], cwd, timeout=180)
+
+
+def open_fix_pr(item: dict[str, Any], n: int, worktree: Path, since: str, body_file: Path) -> dict[str, Any]:
+    """Open fix attempt n's own PR, stacked on the build's branch: commit what the fix run left (if anything), push
+    `claude/pv1-<id>-fix<n>` (never a force push), `gh pr create --base claude/pv1-<id>`, dispatch CI once on it.
+    Returns {branch, base, number, url, touches, committed, dispatched, note}. Raises ValueError when the run changed
+    nothing since `since` (the attempt is abandoned), RuntimeError when a command fails."""
+    base = f"claude/pv1-{item['id']}"
+    branch = f"{base}-fix{n}"
+    pr = (item.get("build") or {}).get("pr") or {}
+    title = f"Fix CI {n}: {(item.get('title') or item['id']).strip()}"[:120]
+    committed = False
+    if _run(["git", "status", "--porcelain"], worktree):
+        _run(["git", "add", "-A"], worktree)
+        _run(["git", "commit", "-q", "-m", title], worktree)
+        committed = True
+    ahead = int(_run(["git", "rev-list", "--count", f"{since}..HEAD"], worktree) or 0)
+    if ahead == 0:
+        raise ValueError(f"fix {n} changed nothing")
+    touches = sorted({x for x in _run(["git", "diff", "--name-only", since, "HEAD"], worktree).splitlines() if x.strip()})
+    _run(["git", "push", "-q", "-u", "origin", f"HEAD:refs/heads/{branch}"], worktree)
+    body_file.parent.mkdir(parents=True, exist_ok=True)
+    body_file.write_text("\n".join([
+        f"Fix attempt {n} for build `{item['id']}` (PR #{pr.get('number', '?')}), made by the pipeline-v1 adapter after CI went red.",
+        f"Stacked on `{base}`; merging it updates the build's PR.", "", "## Files", "", *[f"- `{f}`" for f in touches], "",
+        "🤖 Generated with [Claude Code](https://claude.com/claude-code)", ""]))
+    url = _run([gh(), "pr", "create", "--head", branch, "--base", base, "--title", title, "--body-file", str(body_file)], worktree).splitlines()[-1].strip()
+    m = PR_RE.search(url)
+    if not m:
+        raise RuntimeError(f"gh pr create answered no PR url: {url[:200]}")
+    try:
+        _run([gh(), "workflow", "run", WORKFLOW, "--ref", branch], worktree)
+        dispatched = True
+    except RuntimeError:
+        dispatched = False
+    number = int(m.group(1))
+    note = (f"fix {n}: PR #{number} opened on {branch} (stacked on {base}, {len(touches)} file{'' if len(touches) == 1 else 's'}); "
+            + ("CI dispatched" if dispatched else "CI dispatch failed, check-ci waits for a run"))
+    return {"branch": branch, "base": base, "number": number, "url": url, "touches": touches, "committed": committed,
+            "dispatched": dispatched, "note": note}
