@@ -88,4 +88,20 @@ builds groups in parallel, CI watching, fix PRs, and the merge queue that lands 
 
 ## After the merge (VPS)
 
-(filled in after deploy: console load check, namespace cutover, backup, import counts)
+Dec 12 2026, after PR 1173 merged (c4c602540), CI green on run 48932627490:
+
+- Live Plan Studio tree copied first: `/root/axf-archive/plan-tree-live-20261212-before-build-studio.json`; axf-data
+  backup taken (`axf data backup`) before the cutover and import.
+- axf-data rebuilt with the merged code (`deploy/install-data.sh`; my first run built it before `/opt/axf` was reset, so
+  it ran twice): `/v1/_batch` and the `build_studio_*` tables are live. Console updated through
+  `/usr/local/bin/axf-console-update`; it loads with no errors, `plan-studio-2` answers 404, the stub pipeline answers.
+- `plugins/build-studio` moved local → shadow → cutover (an empty namespace has no local manifest, so an empty store
+  document was seeded and migrated first). It is on Postgres only.
+- Import: live 100 plans + 3 loose items, 272 + 1, 190 + 1, 1,331 build records = **1,898 rows in
+  `build_studio_archive`**; a second run added 0. `build_studio_items` holds 0 rows: Plans starts empty.
+- Smoke test on production: add → queue ("Waiting for pipeline") → archive → delete forever, each one transaction; the
+  tables were back to 1,898 / 0 afterwards.
+- Found: `token-control/test.mjs` (planner case) writes a "Control test plan" through plans@1 into the main checkout's
+  data folder when run on the VPS (it did with Plan Studio 2.0 too). The one it wrote during this build was moved to
+  `/root/axf-archive/build-studio-test-junk-store-20261212.json` before the cutover. Worth pointing that test at a
+  scratch data dir.

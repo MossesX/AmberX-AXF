@@ -223,3 +223,7 @@ Nov 7 2026 (build `skins-asset-types`, Fable, PR on `claude/skins-asset-types`; 
 - Console: client `server/host_services.py` (capability `axf.host-services@1`), REST `/api/host-services`, plugin `host-services` (Settings → Plugins → Host services, Systems check panel, MCP `host_services_*`), `HostServiceGate` in `src/hostServices.tsx`, CLI `axf host …`, voice `host.status / host.restart / host.rollback`, health@1 `host-api` + `host-service:<id>`.
 - Stays in the console (acts on its in-memory state): github-app keeper, ai-keys refresh, claude-settings clock, alerts / notify-control, terminal pumps, phone-connect. List with reasons: report § 1d.
 - Gaps: console loops don't report shadow runs yet; shipped-features needs Node 22 on the host (it has 20). Report `_claude/builds/reports/fable-rebuild-1-2-vps-host-services-move.md`.
+
+## Build Studio (Dec 12 2026)
+
+Plan Studio 2.0 and the old orchestrator UI are replaced by one plugin, Build Studio (Plans / Orchestrator / Archive, one store on Postgres, archive table `build_studio_archive` with 1,898 archived rows, pipeline wired with a stub). Report `_claude/builds/reports/build-studio-one-plugin.md`. <!-- axf-plugin:build-studio -->
