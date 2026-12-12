@@ -541,13 +541,20 @@ def run_brake(mode: str) -> None:
     post("send", {"id": c["id"], "to": "queued"})
     post("pipeline/report", {"id": c["id"], "status": "building"})
     post("pipeline/report", {"id": c["id"], "status": "testing"})
-    for n in range(1, M.FIX_CAP + 1):
+    r = post("pipeline/report", {"id": c["id"], "status": "fix-pr", "fixPr": {"state": "abandoned", "touches": []}})
+    r = post("pipeline/report", {"id": c["id"], "fixPr": {"state": "abandoned", "touches": []}})
+    fx = r["item"]["build"]["fixPrs"]
+    check(len(fx) == 2 and all(x["number"] is None and x["state"] == "abandoned" for x in fx), "fix cap: an abandoned attempt (no number) is its own entry, never merged with another")
+    post("pipeline/report", {"id": c["id"], "status": "testing"})
+    for n in range(3, M.FIX_CAP + 1):
         post("pipeline/report", {"id": c["id"], "status": "fix-pr", "fixPr": {"number": 900 + n, "url": "u", "touches": []}})
         post("pipeline/report", {"id": c["id"], "status": "testing"})
+    r = post("pipeline/report", {"id": c["id"], "fixPr": {"state": "abandoned", "touches": []}}, 409)
+    check("fixCap" in r["detail"], "fix cap: abandoned attempts count toward the cap")
     r = post("pipeline/report", {"id": c["id"], "status": "fix-pr", "fixPr": {"number": 999, "url": "u", "touches": []}}, 409)
     it = get(f"item/{c['id']}")["item"]
     check("fixCap" in r["detail"] and len(it["build"]["fixPrs"]) == M.FIX_CAP == 3 and it["status"] == "testing", "fix cap: one fix PR past contract.json's fixCap (3) is refused and changes nothing")
-    r = post("pipeline/report", {"id": c["id"], "status": "fix-pr", "fixPr": {"number": 901, "url": "u2", "touches": ["a.py"], "state": "merged"}})
+    r = post("pipeline/report", {"id": c["id"], "status": "fix-pr", "fixPr": {"number": 903, "url": "u2", "touches": ["a.py"], "state": "merged"}})
     check(len(r["item"]["build"]["fixPrs"]) == 3 and r["item"]["build"]["fixPrs"][-1]["state"] == "merged", "fix cap: updating a fix PR it already has is still allowed")
     check(post("pipeline/report", {"id": c["id"], "status": "failed", "note": "fix cap reached"})["item"]["status"] == "failed", "fix cap: the build is reported failed instead")
     doc = (HERE / "PIPELINE.md").read_text()

@@ -19,8 +19,10 @@ the plugin is off until Brett turns it on; a step launches only from `POST run-s
 from `POST collect`. `open_pr()` (server/prci.py) opens one PR when every step is done (commit, push, gh pr create,
 CI dispatched once) and reports building -> testing; `check_ci()` reads that PR's CI and reports testing -> built
 (green) or fix-pr (red, naming the failing jobs). `fix_pr()` (server/fixer.py) launches one fix run for a build in
-fix-pr on its own branch (attempt n of Build Studio's fixCap; past it the build is reported failed). Pushing the fix
-and its PR, and the lander, come in later rounds; until then `built` stays false.
+fix-pr on its own branch (attempt n of Build Studio's fixCap; past it the build is reported failed); `collect_fix()`
+opens that attempt's own PR stacked on the build's branch and reports it (or the attempt abandoned), and while a fix PR
+is open `check_ci()` reads the fix branch's CI. Merging a green fix into the build branch, and the lander, come in later
+rounds; until then `built` stays false.
 """
 from __future__ import annotations
 
@@ -261,8 +263,15 @@ def check_ci(item_id: str = "", by: str = "pipeline-v1") -> dict[str, Any]:
     b = _in(s, "testing", item_id)
     if b is None:
         return {"ok": True, "state": "none", "note": f"{item_id} is not testing" if item_id else "no build is testing"}
+    fix = open_fix(b)
+    if fix and fix[1].get("state") == "green":
+        return {"ok": True, "id": b["id"], "state": "waiting", "fix": fix[0],
+                "note": f"fix PR #{fix[1]['number']} is green; it waits to be merged into the build's branch"}
     branch = (b.get("build") or {}).get("branch") or f"claude/pv1-{b['id']}"
     wt = launcher.data_dir() / "worktrees" / b["id"]
+    if fix:  # a fix PR is open: its own branch's run is the news, never the build branch's old red run
+        branch = f"claude/pv1-{b['id']}-fix{fix[0]}"
+        wt = launcher.data_dir() / "worktrees" / f"{b['id']}-fix{fix[0]}"
     cwd = wt if wt.is_dir() else launcher.root()
     try:
         head = launcher._git(wt, "rev-parse", "HEAD")[0] if wt.is_dir() else ""
@@ -276,9 +285,16 @@ def check_ci(item_id: str = "", by: str = "pipeline-v1") -> dict[str, Any]:
     tag = f"PR #{pr['number']} " if pr.get("number") else ""
     rep = {"id": b["id"], "status": "built" if ci["state"] == "green" else "fix-pr", "note": tag + ci["note"],
            "ci": {"state": "success" if ci["state"] == "green" else "failure", "url": ci.get("url") or ""}}
+    if fix:
+        fx = fix[1]
+        rep = {"id": b["id"], "note": f"fix PR #{fx['number']} " + ci["note"],
+               "fixPr": {"number": fx["number"], "url": fx.get("url") or "", "touches": fx.get("touches") or [], "state": "green" if ci["state"] == "green" else "red"}}
+        if ci["state"] == "red":
+            rep.update(status="fix-pr", ci={"state": "failure", "url": ci.get("url") or ""})
+        out["fix"] = fix[0]
     try:
         s.report(rep, by)
-        out["reported"] = rep["status"]
+        out["reported"] = rep.get("status") or f"fix PR {rep['fixPr']['state']}"
     except Exception as e:  # noqa: BLE001
         out.update(ok=False, refused=_refusal(e))
     return out
@@ -341,6 +357,75 @@ def fix_pr(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1") ->
     return out
 
 
+def collect_fix(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1") -> dict[str, Any]:
+    """Report a build's fix run once it has ended (fix attempt n = its fix PRs + 1, launched by fix_pr): exit 0 with
+    changes -> commit, push claude/pv1-<id>-fix<n>, open its own PR stacked on the build's branch, dispatch CI once,
+    report the fixPr (Build Studio works out what it retests) and fix-pr -> testing; a run that failed or changed nothing
+    -> report the attempt abandoned (a fixPr with no number, it counts toward the cap; the next fix-pr is attempt n+1).
+    Refused while paused; a run still going waits. dry_run: say what would happen, run no git push / gh, report nothing."""
+    s = studio()
+    b = _in(s, "fix-pr", item_id)
+    if b is None:
+        return {"ok": True, "state": "none", "note": f"{item_id} is not in fix-pr" if item_id else "no build is in fix-pr"}
+    c = s.control()
+    if c.get("paused"):
+        return {"ok": False, "id": b["id"], "state": "refused", "note": f"paused{': ' + c['why'] if c.get('why') else ''}: no fix PR is opened"}
+    n = len((b.get("build") or {}).get("fixPrs") or []) + 1
+    try:
+        plan = fixer.fix_plan(b, n)
+    except ValueError as e:
+        return {"ok": False, "id": b["id"], "state": "refused", "note": str(e)}
+    since = fixer.launched(plan)
+    if not since:
+        return {"ok": True, "id": b["id"], "state": "none", "attempt": n, "note": f"fix {n} was not launched here (fix-pr launches it)"}
+    brief = Path(plan["briefFile"])
+    end = launcher.run_end(plan["name"], brief.stat().st_mtime if brief.exists() else 0)
+    if end is None:
+        return {"ok": True, "id": b["id"], "state": "waiting", "attempt": n, "name": plan["name"], "note": f"fix {n} ({plan['name']}) is still running"}
+    code = end.get("exit")
+    wt = Path(plan["worktree"])
+    out: dict[str, Any] = {"ok": True, "id": b["id"], "attempt": n, "exit": code, "branch": plan["branch"], "dryRun": dry_run}
+    why = f"the fix run ended with exit {code} ({end.get('kind') or 'crash'})" if code != 0 else ""
+    if not why:
+        try:
+            if not launcher.changed_files(wt, since):
+                why = "the fix run changed nothing"
+        except (RuntimeError, ValueError) as e:
+            return {**out, "ok": False, "state": "failed", "note": f"could not read fix {n}'s worktree: {str(e)[:300]}"}
+    if why:
+        note = f"fix {n} abandoned: {why}"
+        out.update(state="abandoned", note=note)
+        if not dry_run:
+            try:
+                s.report({"id": b["id"], "note": note, "fixPr": {"state": "abandoned", "touches": []}}, by)
+            except Exception as e:  # noqa: BLE001 — refused (the cap): the next fix-pr reports the build failed
+                out.update(ok=False, refused=_refusal(e))
+        return out
+    if dry_run:
+        return {**out, "state": "plan", "note": f"would commit fix {n}, push {plan['branch']}, open its PR stacked on claude/pv1-{b['id']} and dispatch CI once"}
+    try:
+        pr = prci.open_fix_pr(b, n, wt, since, launcher.data_dir() / "briefs" / f"{b['id']}-fix{n}-pr.md")
+    except ValueError as e:
+        return {**out, "ok": False, "state": "refused", "note": str(e)}
+    except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
+        return {**out, "ok": False, "state": "failed", "note": str(e)[:300]}
+    out.update(state="opened", **pr)
+    try:
+        s.report({"id": b["id"], "status": "testing", "note": pr["note"],
+                  "fixPr": {"number": pr["number"], "url": pr["url"], "touches": pr["touches"], "state": "open"}}, by)
+    except Exception as e:  # noqa: BLE001 — refused report: the fix PR exists, the move is answered
+        out.update(ok=False, refused=_refusal(e))
+    return out
+
+
+def open_fix(b: dict[str, Any]) -> tuple[int, dict[str, Any]] | None:
+    """The build's latest fix PR when it is still open or green (attempt number = its place in fixPrs), else None."""
+    fx = (b.get("build") or {}).get("fixPrs") or []
+    if fx and isinstance(fx[-1].get("number"), int) and fx[-1].get("state") in ("open", "green"):
+        return len(fx), fx[-1]
+    return None
+
+
 class Adapter:
     """build-pipeline@1. accept/recall only answer: nothing starts until split_next() is called."""
 
@@ -354,8 +439,8 @@ class Adapter:
         except RuntimeError as e:
             return {"id": self.id, "label": self.label, "built": False, "state": "error", "note": str(e)}
         brake = "paused" if c.get("paused") else f"{c.get('active', 0)} of {c.get('cap')} running"
-        return {"id": self.id, "label": self.label, "built": False, "state": "ready", "parts": ["splitter", "runner plan", "launch plan", "step launch", "step finish", "pr", "ci watch", "fix run"],
-                "note": f"Splitter, runner plan, step launch and finish; nothing starts by itself: split-next splits, run-step launches one step, collect reports ended runs, open-pr opens the PR when every step is done, check-ci reads its CI, fix-pr launches one fix run on red (fix cap from Build Studio). Brake: {brake}."}
+        return {"id": self.id, "label": self.label, "built": False, "state": "ready", "parts": ["splitter", "runner plan", "launch plan", "step launch", "step finish", "pr", "ci watch", "fix run", "fix pr"],
+                "note": f"Splitter, runner plan, step launch and finish; nothing starts by itself: split-next splits, run-step launches one step, collect reports ended runs, open-pr opens the PR when every step is done, check-ci reads its CI, fix-pr launches one fix run on red (fix cap from Build Studio), collect-fix opens its own stacked PR. Brake: {brake}."}
 
     def accept(self, item: dict[str, Any]) -> dict[str, Any]:
         rules = item.get("rules") or []
@@ -467,6 +552,16 @@ async def route_fix_pr(request: Request) -> dict[str, Any]:
     u = getattr(request.state, "axf_user", None)
     try:
         return fix_pr(str(b.get("id") or "")[:80], bool(b.get("dryRun")), by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
+    except RuntimeError as e:
+        raise HTTPException(503, str(e)) from None
+
+
+@router.post("/collect-fix")
+async def route_collect_fix(request: Request) -> dict[str, Any]:
+    b = await _body(request)
+    u = getattr(request.state, "axf_user", None)
+    try:
+        return collect_fix(str(b.get("id") or "")[:80], bool(b.get("dryRun")), by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
     except RuntimeError as e:
         raise HTTPException(503, str(e)) from None
 

@@ -62,3 +62,12 @@ One line per round of the automatic pipeline build-out loop (spec `/root/axf-arc
   yourself) through the same launcher (Opus/Fable only); refused while paused, never launched twice, past the cap
   reports failed. Why: the state's NEXT; a cap before a fixer so it can't loop forever. Result: Build Studio test and
   pipeline-v1 test all ok. <!-- axf-plugin:pipeline-v1 -->
+- 2026-12-12T13:30Z round 11 (Opus): the fix PR itself. pipeline-v1 `POST collect-fix` (`{id?, dryRun?}`): for a build
+  in fix-pr whose fix run ended, exit 0 with changes → commit in the fix worktree, push `claude/pv1-<id>-fix<n>` (never a
+  force push), open its own PR stacked on `claude/pv1-<id>`, dispatch `android.yml` once on it, report the `fixPr`
+  (Build Studio works out `retest`) and fix-pr → testing; a run that failed or changed nothing → the attempt is reported
+  abandoned (a `fixPr` with no number, counts toward fixCap). `check-ci` reads the open fix PR's own branch (green → fix
+  PR green, waits for its merge-in; red → fix PR red + fix-pr), never the build branch's old red run (that would have
+  looped fix-pr until the cap). Build Studio: a `fixPr` with no number is its own entry (PIPELINE.md says so). Why: the
+  state's NEXT. Result: Build Studio test and pipeline-v1 test all ok (stub gh: PR #88 red, attempt 2 abandoned,
+  PR #89 green, merged, built, cap). <!-- axf-plugin:pipeline-v1 -->
