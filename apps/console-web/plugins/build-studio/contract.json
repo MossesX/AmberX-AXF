@@ -29,6 +29,11 @@
     "built":     ["landing", "fix-pr", "failed"],
     "landing":   ["landed", "fix-pr", "built", "failed"]
   },
+  "pipelineControl": {
+    "description": "The brake on the pipeline (model.room): while paused, pipeline/next hands out nothing and a report that starts a build (queued -> splitting or building) is refused; builds already started keep reporting. `cap` = how many builds may be in the pipeline at once; raising it is a reviewed change to this file, never a tool call.",
+    "cap": 1,
+    "starts": ["splitting", "building"]
+  },
   "stepStatuses": ["todo", "running", "done", "failed", "skipped"],
   "stepBrief": {
     "description": "The one template for a step's brief (server/pipeline.py step_brief): the rules, the step, the files it may touch, then 'Done means' = the step's own checks first, then these defaults. A step is done only when every line holds.",

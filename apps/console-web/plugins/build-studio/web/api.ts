@@ -7,6 +7,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { pluginApi } from '@console/plugins';
 import type { AxfRuntime } from '@console/axf/core';
 import contract from '../contract.json';
+import type { PipelineControl } from './pipeline';
 
 export const FOLDER = 'build-studio';
 export const VIEW = 'build-studio';
@@ -52,6 +53,8 @@ export interface Rule {
 }
 export interface State {
   ok: boolean; rev: number; items: Item[]; queue: string[]; counts: Partial<Record<Status, number>>; undo: number; undoLabel: string; pipeline: Pipeline;
+  /** the brake: pause switch and cap (pipeline.ts PipelineControl) */
+  control?: PipelineControl;
   rules: Rule[]; ruleUndo: number; ruleUndoLabel: string; ruleScopes: RuleScope[];
 }
 export interface ArchiveRow { id: string; kind: 'plan' | 'step' | 'build-record'; title: string; status: string; sourceSet: string; sourceId?: string; archivedAt: string; archivedBy: string; reason: string; plan?: { id: string; title: string } }

@@ -11,6 +11,7 @@ routes, so a click, a voice command and an agent all go through one set of rules
   POST   archive-item | unarchive | archive-send ; DELETE archive/{id}        the archive (moves are one transaction)
   POST   import                                                               the one-time archive import (idempotent)
   POST   pipeline/report                                                      the pipeline's reports (PIPELINE.md)
+  POST   pipeline/pause | pipeline/resume                                     the brake (cap: contract.json → pipelineControl)
   GET    rules | rules/brief                                                  the rules table; what a build reads
   POST   rule-add | rule-edit | rule-on | rule-scope | rule-move | rule-remove | rule-undo | rules-seed   the rules
   POST   say                                                                  one spoken sentence → the change it means
@@ -89,7 +90,7 @@ def _state() -> dict:
     q = [it["id"] for it in M.queue(doc)]
     return {"ok": True, "rev": doc["rev"], "items": [_view(it) for it in doc["items"]], "queue": q, "counts": counts(doc),
             "undo": len(doc["undo"]), "undoLabel": (doc["undo"][-1]["item"].get("title", "") if doc["undo"] else ""), "pipeline": P.status(),
-            **_rules_part(doc)}
+            "control": M.control(doc), **_rules_part(doc)}
 
 
 def _rules_part(doc: dict) -> dict:
@@ -156,7 +157,23 @@ def pipeline_next(limit: int = 1) -> dict[str, Any]:
     """The head of the queue, what a pipeline takes next (emergency sends first), each build with the rules it must
     follow (`rules`, and every step's `brief`)."""
     doc = get().load()
-    return {"ok": True, "next": [P.for_pipeline(_view(it), doc) for it in M.queue(doc)[:max(1, min(limit, 50))]]}
+    c = M.control(doc)
+    return {"ok": True, "control": c, "next": [P.for_pipeline(_view(it), doc) for it in M.queue(doc)[:min(max(1, min(limit, 50)), c["room"])]]}
+
+
+@router.post("/pipeline/pause")
+async def pipeline_pause(request: Request) -> dict[str, Any]:
+    """Pause the pipeline: {why?}. No new build starts (pipeline/next hands out nothing, a starting report is refused);
+    builds already started keep reporting."""
+    b, by = await _body(request), _by(request)
+    return _write(lambda d: {"control": M.set_paused(d, True, by=by, why=b.get("why") or "")}, by, "The pipeline is paused: nothing new starts.")
+
+
+@router.post("/pipeline/resume")
+async def pipeline_resume(request: Request) -> dict[str, Any]:
+    """Resume the pipeline: queued builds may start again, up to the cap (contract.json → pipelineControl.cap)."""
+    b, by = await _body(request), _by(request)
+    return _write(lambda d: {"control": M.set_paused(d, False, by=by, why=b.get("why") or "")}, by, "The pipeline is running again.")
 
 
 # ── plans ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -501,6 +518,8 @@ async def rules_seed(request: Request) -> dict[str, Any]:
 # ── voice ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 SAY = [
+    (r"^(?:pause|stop|hold) (?:the )?pipeline$", "pause"),
+    (r"^(?:resume|restart|unpause|start) (?:the )?pipeline$", "resume"),
     (r"^(?:new|add|make|create) (?:a )?plan (?:called |named )?(?P<title>.+)$", "add"),
     (r"^add (?:a )?step (?P<step>.+?) to (?P<plan>.+)$", "step-add"),
     (r"^(?:send )?(?P<plan>.+?) (?:to the front|as (?:an )?emergency)$|^emergency (?:send )?(?P<plan2>.+)$", "emergency"),
@@ -523,7 +542,7 @@ SAY = [
 async def say(request: Request) -> dict[str, Any]:
     """One spoken sentence → the change it means: new plan X, add step Y to X, send X to pending / queued, queue X,
     send X as an emergency, recall X, archive X, unarchive X, rename X to Y, mark step N of X done, remove X, undo;
-    new rule X, turn on / off rule X, delete rule X, undo rule."""
+    new rule X, turn on / off rule X, delete rule X, undo rule; pause / resume the pipeline."""
     b, by = await _body(request), _by(request)
     text = " ".join(str(b.get("text") or "").strip().rstrip(".!?").split())
     low = text.lower()
@@ -533,6 +552,9 @@ async def say(request: Request) -> dict[str, Any]:
             continue
         g = {k: (text[m.start(k):m.end(k)] if m.group(k) else None) for k in m.groupdict()}
         plan = g.get("plan") or g.get("plan2")
+        if op in ("pause", "resume"):
+            r = _write(lambda d: {"control": M.set_paused(d, op == "pause", by=by, why="said: " + text)}, by)
+            return {**r, "understood": True, "say": "The pipeline is paused: nothing new starts." if op == "pause" else "The pipeline is running again."}
         if op == "add":
             r = _write(lambda d: {"item": M.add_plan(d, g["title"], by=by)}, by)
             return {**r, "understood": True, "say": f"New plan: {r['item']['title']}."}
@@ -599,8 +621,13 @@ class BuildStudioService:
         return _state()
 
     def next(self, limit: int = 1) -> list[dict]:
+        """The builds the pipeline may start now: none while paused, at most the cap minus the builds already in it."""
         doc = get().load()
-        return [P.for_pipeline(_view(it), doc) for it in M.queue(doc)[:limit]]
+        return [P.for_pipeline(_view(it), doc) for it in M.queue(doc)[:min(limit, M.control(doc)["room"])]]
+
+    def control(self) -> dict:
+        """The brake: {paused, why, by, at, cap, active, room}."""
+        return M.control(get().load())
 
     def rules(self, scopes: list[str] | None = None) -> list[dict]:
         """The rules a build reads (on, in order, for these scopes): the one read function, rules.rules_for."""

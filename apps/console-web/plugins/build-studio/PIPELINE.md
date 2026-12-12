@@ -71,6 +71,19 @@ and a person can never move one into a pipeline status.
 Timestamps follow: the first `splitting` / `building` sets `startedAt`; `landed` / `failed` set `finishedAt`. Every move
 is a line in the item's history (who, when, why).
 
+## 2a. The brake: pause and cap
+
+Build Studio holds the brake, not the pipeline (`model.control`, `contract.json` → `pipelineControl`):
+
+- **Cap.** At most `cap` builds are in the pipeline (any `pipeline`-stage status) at once. `cap` is 1. It lives in
+  contract.json, so raising it is a reviewed change in a PR, never a tool call.
+- **Pause.** `POST pipeline/pause` `{why?}` / `POST pipeline/resume` (voice "pause the pipeline" / "resume the pipeline");
+  kept on the store with who, when and why, shown as `control` in `state` and `pipeline/next`.
+- **Enforced, not asked.** `pipeline/next` (and `build-studio@1.next`) hands out nothing while paused and at most
+  `cap` minus the builds already running; a report that **starts** a build (`queued` → `splitting` / `building`) is
+  refused (409) while paused or full. Builds already started keep reporting, and giving up on a queued one (`failed`)
+  is always allowed. `test.py` proves each line.
+
 ## 3. The rules the real pipeline must keep
 
 1. **Parallel steps never touch the same file.** Steps are split into groups that run side by side; two steps that list
