@@ -30,6 +30,15 @@
     "landing":   ["landed", "fix-pr", "built", "failed"]
   },
   "stepStatuses": ["todo", "running", "done", "failed", "skipped"],
+  "stepBrief": {
+    "description": "The one template for a step's brief (server/pipeline.py step_brief): the rules, the step, the files it may touch, then 'Done means' = the step's own checks first, then these defaults. A step is done only when every line holds.",
+    "doneMeans": [
+      "Only the files this step lists changed (or, if it lists none, only what the step text needs).",
+      "The plugin or app tests that cover those files pass, and nothing that passed before fails now.",
+      "Every rule above is kept; anything a rule's check enforces still passes.",
+      "The result says in one or two lines what changed and how it was tested."
+    ]
+  },
   "priorities": ["", "P0", "P1", "P2", "P3"],
   "models": ["", "fable", "opus"],
   "sourceSets": [

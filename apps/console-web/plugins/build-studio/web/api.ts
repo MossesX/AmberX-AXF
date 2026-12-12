@@ -29,7 +29,7 @@ export interface RuleScope { id: string; label: string; help?: string }
 export const RULE_SCOPES = contract.ruleScopes as RuleScope[];
 export const scopeLabel = (id: string) => RULE_SCOPES.find((x) => x.id === id)?.label ?? id;
 
-export interface Step { id: string; title: string; text: string; done: boolean; status: string; model: string; files: string[]; result: string; createdAt: string; updatedAt: string }
+export interface Step { id: string; title: string; text: string; done: boolean; status: string; model: string; files: string[]; /** the step's own 'Done means' lines (the brief adds contract.json → stepBrief.doneMeans after them) */ checks?: string[]; result: string; createdAt: string; updatedAt: string }
 export interface History { at: string; by: string; from: string; to: string; why: string }
 export interface Build {
   pipeline?: { adapter?: string; state?: string; note?: string; at?: string };

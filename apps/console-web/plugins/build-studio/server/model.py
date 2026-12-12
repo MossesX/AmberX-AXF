@@ -119,6 +119,19 @@ def norm_item(it: dict) -> dict:
     return item
 
 
+CHECKS_MAX = 20
+
+
+def _checks(v: Any) -> list[str]:
+    """A step's own 'Done means' lines (the brief adds the contract's defaults after them): short, non-empty, no repeats."""
+    out: list[str] = []
+    for c in (v if isinstance(v, list) else []):
+        t = _text(c, 300).strip()
+        if t and t not in out:
+            out.append(t)
+    return out[:CHECKS_MAX]
+
+
 def norm_step(s: dict) -> dict:
     at = s.get("createdAt") or now()
     done = bool(s.get("done"))
@@ -126,7 +139,7 @@ def norm_step(s: dict) -> dict:
     return {**s, "id": s.get("id") if isinstance(s.get("id"), str) and s.get("id") else new_id("s"), "title": _text(s.get("title"), TITLE_MAX) or "Untitled step",
             "text": _text(s.get("text")), "done": done or status == "done", "status": "done" if done and status == "todo" else status,
             "model": s.get("model") if s.get("model") in MODELS else "", "files": [str(f)[:300] for f in s.get("files") or []][:200],
-            "result": _text(s.get("result"), 4000), "createdAt": at, "updatedAt": s.get("updatedAt") or at}
+            "checks": _checks(s.get("checks")), "result": _text(s.get("result"), 4000), "createdAt": at, "updatedAt": s.get("updatedAt") or at}
 
 
 # ── finding things ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -309,7 +322,7 @@ def add_step(doc: dict, ref: Any, title: str, text: str = "", *, at: Any = None,
     return it, st
 
 
-STEP_FIELDS = ("title", "text", "model", "done", "files")
+STEP_FIELDS = ("title", "text", "model", "done", "files", "checks")
 
 
 def edit_step(doc: dict, ref: Any, step: Any, patch: dict) -> tuple[dict, dict]:
@@ -329,6 +342,10 @@ def edit_step(doc: dict, ref: Any, step: Any, patch: dict) -> tuple[dict, dict]:
         st["model"] = patch["model"]
     if "files" in patch:
         st["files"] = [str(f)[:300] for f in patch["files"] or [] if str(f).strip()][:200]
+    if "checks" in patch:
+        if not isinstance(patch["checks"], list):
+            raise Refused("checks is a list of 'Done means' lines", "invalid")
+        st["checks"] = _checks(patch["checks"])
     if "done" in patch:
         st["done"] = bool(patch["done"])
         st["status"] = "done" if st["done"] else "todo"
