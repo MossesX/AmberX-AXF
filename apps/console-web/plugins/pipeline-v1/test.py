@@ -141,6 +141,31 @@ check(r["ok"] and [x["now"] for x in r["reports"]] == ["splitting", "building"] 
 check(it.get("startedAt") and any("split into 3 groups" in json.dumps(h) for h in it.get("history") or []), "the groups are in the build's history; startedAt is set")
 check(any("pipeline-v1" in json.dumps(h) for h in it.get("history") or []), "the history names pipeline-v1 as who moved it")
 
+# 4b. the runner's plan: groups in order, only the current group's todo steps run, failed blocks, all done -> testing
+RN = sys.modules["axf_console_plugins.pipeline_v1_test.runner"]
+P = RN.plan_steps
+st = lambda *xs: [{"id": f"s{i}", "status": x} for i, x in enumerate(xs, 1)]  # noqa: E731
+G = [["s1", "s2"], ["s3"], ["s4"]]
+check(P(G, st("todo", "todo", "todo", "todo"))["run"] == ["s1", "s2"], "plan: group 1's steps run side by side; later groups wait")
+r = P(G, st("running", "todo", "todo", "todo"))
+check(r["state"] == "run" and r["run"] == ["s2"] and r["running"] == ["s1"], "plan: a running step is never started twice")
+check(P(G, st("running", "done", "todo", "todo"))["state"] == "wait", "plan: group 2 waits while group 1 still runs")
+r = P(G, st("done", "skipped", "todo", "todo"))
+check(r["group"] == 2 and r["run"] == ["s3"], "plan: done or skipped finishes a step; the next group runs")
+r = P(G, st("failed", "todo", "todo", "todo"))
+check(r["state"] == "blocked" and r["run"] == [] and r["failed"] == ["s1"], "plan: a failed step blocks the build (nothing else starts)")
+check(P(G, st("done", "done", "done", "skipped"))["state"] == "all-done", "plan: every step done -> ready for testing")
+r = P(G, st("todo", "todo", "todo", "todo", "todo"))
+check(r["state"] == "unsplit" and r["unplanned"] == ["s5"] and r["run"] == [], "plan: a step added after the split runs nowhere until it is split again")
+r = pv("next-steps", {})
+check(r["id"] == a["id"] and r["state"] == "run" and r["run"] == [s1, s2], f"next-steps: the building build's group 1 runs ({r.get('note')})")
+check(set(r["briefs"]) == {s1, s2} and "Done means:" in r["briefs"][s1] and "a.py" in r["briefs"][s1], "next-steps: each step to run comes with its brief (and only those)")
+bs("POST", "pipeline/report", {"id": a["id"], "steps": [{"id": s1, "status": "done", "result": "ok"}, {"id": s2, "status": "running"}]})
+r = pv("next-steps", {"id": a["id"]})
+check(r["state"] == "wait" and r["running"] == [s2] and r["run"] == [], "next-steps reads step reports through build-studio@1.running(): waits for step 2")
+check(item(a["id"])["status"] == "building", "next-steps reports nothing (the build is still building)")
+check(pv("next-steps", {"id": "p-nope"})["state"] == "none", "next-steps: an id that is not building answers none")
+
 # 5. full: the cap (1) holds the next one back
 c2 = bs("POST", "add", {"title": "Wait your turn", "steps": ["y"]})["item"]
 bs("POST", "send", {"id": c2["id"], "to": "queued"})
@@ -153,13 +178,14 @@ bs("POST", "pipeline/report", {"id": a["id"], "status": "failed", "note": "test 
 bs("POST", "recall", {"id": c2["id"]})
 r = pv("split-next", {})
 check(r["took"] is None and "empty" in r["note"], "empty queue: nothing to take")
+check(pv("next-steps", {})["state"] == "none", "nothing building: next-steps answers none")
 enabled[STUDIO_DIR.name] = False
 check(pv("split-next", {}, 503).get("detail", "").startswith("build-studio@1 is not available"), "Build Studio off: split-next answers 503, nothing breaks")
 check(PV.ADAPTER.status()["state"] == "error", "Build Studio off: status says so")
 enabled[STUDIO_DIR.name] = True
 
 # 7. reports only, never starts by itself, never names Build Studio's folder
-src = (HERE / "server/__init__.py").read_text()
+src = (HERE / "server/__init__.py").read_text() + (HERE / "server/runner.py").read_text()
 check(not re.search(r"\.load\(|\.change\(|data_store|data-store|axf_data", src), "server code never reads or writes a store (reports only)")
 check(not re.search(r"\bthreading\b|\basyncio\.create_task|\bsched\b|while True|on_event|lifespan", src), "server code starts nothing by itself (no thread, task, loop or startup hook)")
 check(f'"{STUDIO_DIR.name}"' not in src and f"plugins/{STUDIO_DIR.name}" not in src, "server code never names Build Studio's folder (capabilities only)")

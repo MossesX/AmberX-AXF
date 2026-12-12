@@ -625,6 +625,12 @@ class BuildStudioService:
         doc = get().load()
         return [P.for_pipeline(_view(it), doc) for it in M.queue(doc)[:min(limit, M.control(doc)["room"])]]
 
+    def running(self) -> list[dict]:
+        """The builds already in the pipeline (splitting … landing), as the pipeline takes them (for_pipeline: rules,
+        step briefs, step statuses and results), so an adapter reads a running build without touching the store."""
+        doc = get().load()
+        return [P.for_pipeline(_view(it), doc) for it in doc["items"] if it["status"] in M.IN_PIPELINE]
+
     def control(self) -> dict:
         """The brake: {paused, why, by, at, cap, active, room}."""
         return M.control(get().load())

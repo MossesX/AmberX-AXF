@@ -4,7 +4,8 @@ Contract: Build Studio's PIPELINE.md. This plugin provides `build-pipeline@1` (s
 only the **splitter**: `split_next()` takes the head of the queue from `build-studio@1.next(1)` (Build Studio's brake
 decides: nothing while paused, nothing past the cap), asks `build-studio@1.parallel_groups(id)` for the groups (steps
 that share a file never share a group, order kept, a step with no files runs alone) and reports
-`queued -> splitting -> building` with the groups in the note.
+`queued -> splitting -> building` with the groups in the note. `next_steps()` is the runner's plan (server/runner.py):
+for a building build (read through `build-studio@1.running()`), which steps run now; it answers and starts nothing.
 
 What it never does: write Build Studio's store (it only reports, through `build-studio@1.report`), read the rules table
 (every build arrives with its rules and step briefs), name Build Studio's folder, or start anything by itself. There is
@@ -19,6 +20,8 @@ from typing import Any
 import plugin_services
 from fastapi import APIRouter, HTTPException, Request
 
+from .runner import plan_steps
+
 router = APIRouter()
 FOLDER = "pipeline-v1"
 CAPABILITY = "build-pipeline@1"
@@ -27,7 +30,7 @@ STUDIO = "build-studio@1"
 
 def studio() -> Any:
     s = plugin_services.get(STUDIO)
-    if s is None or not all(hasattr(s, m) for m in ("next", "report", "parallel_groups", "control")):
+    if s is None or not all(hasattr(s, m) for m in ("next", "running", "report", "parallel_groups", "control")):
         raise RuntimeError("build-studio@1 is not available (Build Studio is off or not installed)")
     return s
 
@@ -71,6 +74,22 @@ def split_next(dry_run: bool = False, by: str = "pipeline-v1") -> dict[str, Any]
     return out
 
 
+def next_steps(item_id: str = "") -> dict[str, Any]:
+    """The runner's plan for one building build (by id, else the first one building): which steps run now, which are
+    running or failed, or whether every step is done (runner.plan_steps). Answers only: starts and reports nothing."""
+    s = studio()
+    builds = [b for b in s.running() if b.get("status") == "building"]
+    b = next((x for x in builds if x["id"] == item_id), None) if item_id else (builds[0] if builds else None)
+    if b is None:
+        return {"ok": True, "id": item_id or None, "state": "none",
+                "note": f"{item_id} is not building" if item_id else "no build is building"}
+    steps = b.get("steps") or []
+    plan = plan_steps(s.parallel_groups(b["id"]), steps)
+    briefs = {x["id"]: x.get("brief", "") for x in steps}
+    return {"ok": True, "id": b["id"], "title": b.get("title", ""), **plan,
+            "briefs": {x: briefs[x] for x in plan["run"]}}
+
+
 class Adapter:
     """build-pipeline@1. accept/recall only answer: nothing starts until split_next() is called."""
 
@@ -84,8 +103,8 @@ class Adapter:
         except RuntimeError as e:
             return {"id": self.id, "label": self.label, "built": False, "state": "error", "note": str(e)}
         brake = "paused" if c.get("paused") else f"{c.get('active', 0)} of {c.get('cap')} running"
-        return {"id": self.id, "label": self.label, "built": False, "state": "ready", "parts": ["splitter"],
-                "note": f"Splitter only, no step runner yet: a split starts only from split-next. Brake: {brake}."}
+        return {"id": self.id, "label": self.label, "built": False, "state": "ready", "parts": ["splitter", "runner plan"],
+                "note": f"Splitter and runner plan, no step runner yet: a split starts only from split-next; next-steps only answers. Brake: {brake}."}
 
     def accept(self, item: dict[str, Any]) -> dict[str, Any]:
         rules = item.get("rules") or []
@@ -126,6 +145,15 @@ async def route_split_next(request: Request) -> dict[str, Any]:
     u = getattr(request.state, "axf_user", None)
     try:
         return split_next(bool(b.get("dryRun")), by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
+    except RuntimeError as e:
+        raise HTTPException(503, str(e)) from None
+
+
+@router.post("/next-steps")
+async def route_next_steps(request: Request) -> dict[str, Any]:
+    b = await _body(request)
+    try:
+        return next_steps(str(b.get("id") or "")[:80])
     except RuntimeError as e:
         raise HTTPException(503, str(e)) from None
 

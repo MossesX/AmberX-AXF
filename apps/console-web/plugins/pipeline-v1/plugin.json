@@ -6,7 +6,7 @@
   "kind": "module",
   "apiLevel": 1,
   "author": "Brett",
-  "description": "The real pipeline adapter for Build Studio (build-pipeline@1, Build Studio's PIPELINE.md), built one piece at a time. So far only the splitter: split-next takes the head of Build Studio's queue when the brake allows, splits its steps into parallel groups by the files they touch (build-studio@1.parallel_groups) and reports queued → splitting → building with the groups. No step runner, timer or watchdog yet; it only reports and never writes Build Studio's store. Off by default.",
+  "description": "The real pipeline adapter for Build Studio (build-pipeline@1, Build Studio's PIPELINE.md), built one piece at a time. So far the splitter and the runner's plan: split-next takes the head of Build Studio's queue when the brake allows, splits its steps into parallel groups by the files they touch (build-studio@1.parallel_groups) and reports queued → splitting → building with the groups; next-steps answers which steps of a building build run now. No step runner, timer or watchdog yet; it only reports and never writes Build Studio's store. Off by default.",
   "targets": ["axf-console"],
   "provides": ["service:build-pipeline@1", "settings-tab:pipeline-v1"],
   "requires": ["service:build-studio@1"],
@@ -37,6 +37,13 @@
         "id": "split-next",
         "title": "Split the next queued build into parallel groups and start it",
         "description": "Take the head of Build Studio's queue (only if the brake allows: not paused, under the cap), split its steps into parallel groups by the files they touch and report queued → splitting → building with the groups: {dryRun?} (dryRun: only show the groups, report nothing)."
+      },
+      {
+        "route": "POST /next-steps",
+        "id": "next-steps",
+        "title": "Which steps of a building build run now (the runner's plan; starts nothing)",
+        "description": "The runner's plan for a building build: {id?} (default the first one building). Groups run one after another; the current group's todo steps run now (with their briefs), running ones are left alone, a failed step blocks the build, and when every step is done it is ready for testing. Answers only: starts and reports nothing.",
+        "readOnly": true
       }
     ]
   },

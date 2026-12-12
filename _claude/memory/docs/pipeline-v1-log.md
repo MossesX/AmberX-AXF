@@ -23,3 +23,9 @@ One line per round of the automatic pipeline build-out loop (spec `/root/axf-arc
   runner, timer or watchdog; it only reports. Why: next missing spec piece (item 3) now the brake exists; the splitter
   is its smallest part. Result: its own test.py (scratch store: swap, accept/recall, pause, cap, dry run, real split,
   history, Build Studio off) all ok, picked up by CI's plugin test glob. <!-- axf-plugin:pipeline-v1 -->
+- 2026-12-12T10:45Z round 6 (Opus): the runner's plan before its hands. `build-studio@1.running()` hands out the builds
+  already in the pipeline (same shape as `next`: rules, briefs, step statuses); pipeline-v1 `server/runner.py`
+  `plan_steps(groups, steps)` says which steps run now (current group's todo steps only, running ones never twice, a
+  failed step blocks, all done = ready for testing, a step outside the groups never runs); `POST next-steps` answers it
+  with the briefs of the steps to run, starts nothing. Why: the launcher (next round) must know exactly what to launch,
+  and "parallel steps never share a file" is enforced here. Result: pipeline-v1 test.py 35 checks ok, Build Studio test ok. <!-- axf-plugin:pipeline-v1 -->
