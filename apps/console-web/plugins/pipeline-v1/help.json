@@ -15,8 +15,9 @@
       {
         "target": "pipeline-v1",
         "title": "Pipeline v1",
-        "text": "The pipeline adapter's settings under Settings → Plugins: install and uninstall. It is off until you turn it on; so far it splits the next queued build into parallel groups when asked (split-next, Build Studio's brake decides), says which steps run now (next-steps) and exactly what launching one would run (launch-plan), launches one step in the build's own worktree with headless Claude on Opus or Fable (run-step, never while paused) and reports ended runs (collect, finish-step). Nothing starts by itself.",
-        "kind": "tab"
+        "text": "The pipeline adapter's settings under Settings → Plugins: install and uninstall. It is off until you turn it on, and nothing starts by itself: it splits the next queued build when asked (split-next; Build Studio's brake decides), launches its steps one call at a time with headless Claude on Opus or Fable (run-step, collect), opens one PR when every step is done (open-pr) and reads its CI (check-ci).",
+        "kind": "tab",
+        "more": "next-steps says which steps run now and launch-plan exactly what launching one would run; finish-step reports a step from its worktree's diff (files outside its list fail it). check-ci: green = built, red = fix-pr naming the failing jobs."
       }
     ]
   }

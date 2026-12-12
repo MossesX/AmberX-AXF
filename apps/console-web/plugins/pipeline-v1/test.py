@@ -289,13 +289,79 @@ check(st["status"] == "failed" and "exit 1" in st.get("result", ""), f"collect: 
 check(pv("run-step", {"id": d["id"]})["state"] == "blocked", "run-step: a failed step blocks the build (nothing more starts)")
 bs("POST", "pipeline/report", {"id": d["id"], "status": "failed", "note": "launch test over"})
 
+# 6c. PR + CI watch: open-pr once every step is done (a stub gh), check-ci reads the run (green -> built, red -> fix-pr)
+ghs = HD / "gh.sh"
+ghs.write_text("""#!/usr/bin/env bash
+# stand-in for gh: logs its argv, answers from the environment
+echo "$*" >> "$AXF_HEADLESS_DIR/gh.log"
+case "$1 $2" in
+  "pr create") echo "https://github.com/o/r/pull/77" ;;
+  "workflow run") exit "${GH_DISPATCH_EXIT:-0}" ;;
+  "run list") echo "${GH_RUNS:-[]}" ;;
+  "run view") echo '{"jobs":[{"name":"console","conclusion":"failure"},{"name":"kernel","conclusion":"success"}]}' ;;
+  *) exit 2 ;;
+esac
+""")
+ghs.chmod(0o755)
+os.environ.update(AXF_PIPELINE_GH=str(ghs), STUB_TOUCH="m.py", STUB_EXIT="0",
+                  GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+e = bs("POST", "add", {"title": "Ship me", "steps": ["edit m"]})["item"]
+e1 = e["steps"][0]["id"]
+bs("POST", "step-edit", {"id": e["id"], "step": e1, "patch": {"files": ["m.py"]}})
+bs("POST", "send", {"id": e["id"], "to": "queued"})
+pv("split-next", {})
+check(pv("open-pr", {"id": e["id"]})["state"] == "refused", "open-pr: refused before every step is done")
+r = pv("run-step", {"id": e["id"]})
+for _ in range(100):
+    if f'"{r["name"]}"' in (HD / "events.jsonl").read_text():
+        break
+    time.sleep(0.1)
+pv("collect", {"id": e["id"]})
+we = TMP / "pv1/worktrees" / e["id"]
+check(item(e["id"])["steps"][0]["status"] == "done", "PR setup: the one step ran and is done")
+r = pv("open-pr", {"id": e["id"], "dryRun": True})
+check(r["state"] == "plan" and item(e["id"])["status"] == "building" and not (HD / "gh.log").exists(), "open-pr dry run: says what it would do, runs no gh, reports nothing")
+bs("POST", "pipeline/pause", {"why": "pr test"})
+check(pv("open-pr", {"id": e["id"]})["state"] == "refused", "open-pr: refused while paused")
+bs("POST", "pipeline/resume", {})
+r = pv("open-pr", {"id": e["id"]})
+it = item(e["id"])
+log = (HD / "gh.log").read_text()
+check(r["state"] == "opened" and r["number"] == 77 and r["committed"] and it["status"] == "testing" and it.get("pr") == 77
+      and (it["build"].get("pr") or {}).get("url", "").endswith("/pull/77") and (it["build"].get("ci") or {}).get("state") == "pending",
+      f"open-pr: commits the step's work, opens PR #77, reports building -> testing with the PR ({r.get('note')})")
+check(sh("rev-parse", "HEAD", cwd=we) == sh("--git-dir", str(TMP / "origin.git"), "rev-parse", f"refs/heads/claude/pv1-{e['id']}")
+      and sh("status", "--porcelain", cwd=we) == "", "open-pr: the worktree's commit is pushed to origin on claude/pv1-<id>, nothing left uncommitted")
+check(f"pr create --head claude/pv1-{e['id']} --base main" in log and f"workflow run android.yml --ref claude/pv1-{e['id']}" in log
+      and log.count("pr create") == 1 and "--force" not in log, "open-pr: one PR against main, CI dispatched once, no force")
+check("Generated with [Claude Code]" in (TMP / "pv1/briefs" / f"{e['id']}-pr.md").read_text(), "open-pr: the PR body lists the steps and ends with the attribution line")
+head = sh("rev-parse", "HEAD", cwd=we)
+os.environ["GH_RUNS"] = "[]"
+check(pv("check-ci", {"id": e["id"]})["state"] == "waiting" and item(e["id"])["status"] == "testing", "check-ci: no run yet = waits, reports nothing")
+os.environ["GH_RUNS"] = json.dumps([{"databaseId": 5, "status": "completed", "conclusion": "success", "url": "u", "headSha": "0" * 40}])
+check(pv("check-ci", {"id": e["id"]})["state"] == "waiting", "check-ci: a run for an older commit is not this PR's result")
+os.environ["GH_RUNS"] = json.dumps([{"databaseId": 6, "status": "in_progress", "conclusion": "", "url": "u", "headSha": head}])
+check(pv("check-ci", {"id": e["id"]})["state"] == "waiting", "check-ci: a run still going waits")
+os.environ["GH_RUNS"] = json.dumps([{"databaseId": 7, "status": "completed", "conclusion": "failure", "url": "https://ci/7", "headSha": head}])
+r = pv("check-ci", {"id": e["id"]})
+it = item(e["id"])
+check(r["state"] == "red" and r["failing"] == ["console"] and it["status"] == "fix-pr" and it["build"]["ci"]["state"] == "failure"
+      and "console" in it["history"][-1].get("why", ""), f"check-ci: red reports testing -> fix-pr naming the failing jobs ({r.get('note')})")
+bs("POST", "pipeline/report", {"id": e["id"], "status": "testing", "note": "fixed (test)"})
+os.environ["GH_RUNS"] = json.dumps([{"databaseId": 8, "status": "completed", "conclusion": "success", "url": "https://ci/8", "headSha": head}])
+r = pv("check-ci", {"id": e["id"]})
+check(r["state"] == "green" and item(e["id"])["status"] == "built" and item(e["id"])["build"]["ci"]["url"] == "https://ci/8", "check-ci: green reports testing -> built with the run")
+check(pv("check-ci", {})["state"] == "none", "check-ci: nothing testing = none")
+bs("POST", "pipeline/report", {"id": e["id"], "status": "failed", "note": "pr test over"})
+
 # 7. reports only, never starts by itself, never names Build Studio's folder
-src = "".join((HERE / "server" / f).read_text() for f in ("__init__.py", "runner.py", "launcher.py"))
+src = "".join((HERE / "server" / f).read_text() for f in ("__init__.py", "runner.py", "launcher.py", "prci.py"))
 check(not re.search(r"\.load\(|\.change\(|data_store|data-store|axf_data", src), "server code never reads or writes a store (reports only)")
 check(not re.search(r"\bthreading\b|\basyncio\.create_task|\bsched\b|while True|on_event|lifespan", src), "server code starts nothing by itself (no thread, task, loop or startup hook)")
-check(not re.search(r"os\.system|os\.exec|os\.spawn|shell=True", src) and src.count("subprocess.run(") == 2 and src.count("Popen(") == 1
+check(not re.search(r"os\.system|os\.exec|os\.spawn|shell=True", src) and src.count("subprocess.run(") == 3 and "subprocess.run(argv, cwd=cwd" in src
+      and 'if argv[0] not in ("git", gh()):' in src and src.count("Popen(") == 1
       and 'subprocess.Popen(plan["argv"]' in src and 'subprocess.run(["git", "-C"' in src and "subprocess.run(argv," in src,
-      "it runs only git and the launch plan's argv (prepare = git, launch = the headless launcher), never a shell")
+      "it runs only git, gh and the launch plan's argv (prepare = git, launch = the headless launcher), never a shell")
 check(f'"{STUDIO_DIR.name}"' not in src and f"plugins/{STUDIO_DIR.name}" not in src, "server code never names Build Studio's folder (capabilities only)")
 check(not re.search(r"sonnet|haiku|ANTHROPIC_API_KEY", src, re.I), "no Sonnet / Haiku / API-key anything")
 

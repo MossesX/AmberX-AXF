@@ -45,3 +45,11 @@ One line per round of the automatic pipeline build-out loop (spec `/root/axf-arc
   launcher's own `session-end` line in events.jsonl): exit 0 = done from the worktree diff, else failed. Why: the
   state's NEXT; the last piece before PR + CI watch. Result: test.py adds a scratch repo with an origin and a stub
   launcher (argv, brief, worktree, ref, done, failed, paused, later group, blocked) all ok. <!-- axf-plugin:pipeline-v1 -->
+- 2026-12-12T12:20Z round 9 (Opus): PR + CI watch. pipeline-v1 `server/prci.py`: `POST open-pr` (`{id?, dryRun?}`) once the
+  runner plan says every step is done: commits what the steps left in the build's worktree, pushes `claude/pv1-<id>`
+  (never a force push), opens one PR against main (a build with a PR keeps it), dispatches `android.yml` once (broker
+  pushes start no PR run) and reports building → testing with the PR; refused while paused, before all-done, or with
+  nothing on top of main. `POST check-ci` (`{id?}`) reads the branch's latest `android.yml` run for the worktree's head:
+  none / older commit / still running waits and reports nothing; green → built; red → fix-pr naming the failing jobs.
+  Only `git` and `gh` run (argv, never a shell). Why: the state's NEXT. Result: test.py adds a stub gh in the scratch
+  repo (dry run, paused, commit + push to origin, one PR, dispatch once, waiting cases, red, green) all ok. <!-- axf-plugin:pipeline-v1 -->

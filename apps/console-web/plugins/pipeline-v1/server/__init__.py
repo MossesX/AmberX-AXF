@@ -16,17 +16,21 @@ What it never does: write Build Studio's store (it only reports, through `build-
 (every build arrives with its rules and step briefs), name Build Studio's folder, or start anything by itself. There is
 no runner, timer, cron or watchdog: a split happens only when someone calls `POST split-next` (or `split_next()`), and
 the plugin is off until Brett turns it on; a step launches only from `POST run-step` and a finished one is reported only
-from `POST collect`. The next pieces (PR + CI watch, fix PR, lander) come in later rounds; until then `built` stays false.
+from `POST collect`. `open_pr()` (server/prci.py) opens one PR when every step is done (commit, push, gh pr create,
+CI dispatched once) and reports building -> testing; `check_ci()` reads that PR's CI and reports testing -> built
+(green) or fix-pr (red, naming the failing jobs). The next pieces (the fix PR, the lander) come in later rounds; until
+then `built` stays false.
 """
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 from typing import Any
 
 import plugin_services
 from fastapi import APIRouter, HTTPException, Request
 
-from . import launcher
+from . import launcher, prci
 from .runner import plan_steps
 
 router = APIRouter()
@@ -208,11 +212,82 @@ def collect(item_id: str = "", by: str = "pipeline-v1") -> dict[str, Any]:
             "note": f"{len(finished)} finished, {len(waiting)} still running" if finished or waiting else "no launched step is running"}
 
 
+def _in(s: Any, status: str, item_id: str) -> dict[str, Any] | None:
+    builds = [b for b in s.running() if b.get("status") == status]
+    return next((x for x in builds if x["id"] == item_id), None) if item_id else (builds[0] if builds else None)
+
+
+def open_pr(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1") -> dict[str, Any]:
+    """Open the PR for a building build whose steps are all done (runner plan state all-done): commit the worktree,
+    push claude/pv1-<id>, open one PR (or keep the one it has), dispatch CI once, report building -> testing with the PR.
+    Refused while paused, before every step is done, or with nothing on top of main. dry_run: say what would happen."""
+    s = studio()
+    b = _building(s, item_id)
+    if b is None:
+        return {"ok": True, "state": "none", "note": f"{item_id} is not building" if item_id else "no build is building"}
+    c = s.control()
+    if c.get("paused"):
+        return {"ok": False, "id": b["id"], "state": "refused", "note": f"paused{': ' + c['why'] if c.get('why') else ''}: no PR is opened"}
+    plan = plan_steps(s.parallel_groups(b["id"]), b.get("steps") or [])
+    if plan["state"] != "all-done":
+        return {"ok": False, "id": b["id"], "state": "refused", "note": f"not every step is done ({plan['note']})"}
+    wt = launcher.data_dir() / "worktrees" / b["id"]
+    if not wt.is_dir():
+        return {"ok": False, "id": b["id"], "state": "refused", "note": f"{b['id']} has no worktree"}
+    if dry_run:
+        return {"ok": True, "id": b["id"], "state": "plan", "branch": f"claude/pv1-{b['id']}", "dryRun": True,
+                "note": f"would commit, push claude/pv1-{b['id']}, open one PR against main and dispatch CI once"}
+    try:
+        pr = prci.open_pr(b, wt, launcher.data_dir() / "briefs" / f"{b['id']}-pr.md")
+    except ValueError as e:
+        return {"ok": False, "id": b["id"], "state": "refused", "note": str(e)}
+    except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
+        return {"ok": False, "id": b["id"], "state": "failed", "note": str(e)[:300]}
+    rep = {"id": b["id"], "status": "testing", "branch": pr["branch"], "note": pr["note"],
+           "pr": {"number": pr["number"], "url": pr["url"], "base": prci.BASE}, "ci": {"state": "pending"}}
+    out = {"ok": True, "id": b["id"], "state": "opened", **pr}
+    try:
+        s.report(rep, by)
+    except Exception as e:  # noqa: BLE001 — refused report: the PR exists, the move is answered
+        out.update(ok=False, refused=_refusal(e))
+    return out
+
+
+def check_ci(item_id: str = "", by: str = "pipeline-v1") -> dict[str, Any]:
+    """Read the CI of a testing build's PR (its branch's latest android.yml run, for the worktree's head): green =
+    testing -> built, red = testing -> fix-pr naming the failing jobs, anything else waits and reports nothing."""
+    s = studio()
+    b = _in(s, "testing", item_id)
+    if b is None:
+        return {"ok": True, "state": "none", "note": f"{item_id} is not testing" if item_id else "no build is testing"}
+    branch = (b.get("build") or {}).get("branch") or f"claude/pv1-{b['id']}"
+    wt = launcher.data_dir() / "worktrees" / b["id"]
+    cwd = wt if wt.is_dir() else launcher.root()
+    try:
+        head = launcher._git(wt, "rev-parse", "HEAD")[0] if wt.is_dir() else ""
+        ci = prci.ci_state(branch, head, cwd)
+    except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as e:
+        return {"ok": False, "id": b["id"], "state": "failed", "note": f"could not read CI: {str(e)[:300]}"}
+    out = {"ok": True, "id": b["id"], **ci}
+    if ci["state"] == "waiting":
+        return out
+    pr = (b.get("build") or {}).get("pr") or {}
+    tag = f"PR #{pr['number']} " if pr.get("number") else ""
+    rep = {"id": b["id"], "status": "built" if ci["state"] == "green" else "fix-pr", "note": tag + ci["note"],
+           "ci": {"state": "success" if ci["state"] == "green" else "failure", "url": ci.get("url") or ""}}
+    try:
+        s.report(rep, by)
+        out["reported"] = rep["status"]
+    except Exception as e:  # noqa: BLE001
+        out.update(ok=False, refused=_refusal(e))
+    return out
+
+
 class Adapter:
     """build-pipeline@1. accept/recall only answer: nothing starts until split_next() is called."""
 
     id = "pipeline-v1"
-    label = "Pipeline v1 (splitter, step launch)"
+    label = "Pipeline v1 (splitter, step launch, PR + CI)"
     built = False  # true once the step runner, CI watch and lander exist
 
     def status(self) -> dict[str, Any]:
@@ -221,8 +296,8 @@ class Adapter:
         except RuntimeError as e:
             return {"id": self.id, "label": self.label, "built": False, "state": "error", "note": str(e)}
         brake = "paused" if c.get("paused") else f"{c.get('active', 0)} of {c.get('cap')} running"
-        return {"id": self.id, "label": self.label, "built": False, "state": "ready", "parts": ["splitter", "runner plan", "launch plan", "step launch", "step finish"],
-                "note": f"Splitter, runner plan, step launch and finish; nothing starts by itself: split-next splits, run-step launches one step, collect reports ended runs. Brake: {brake}."}
+        return {"id": self.id, "label": self.label, "built": False, "state": "ready", "parts": ["splitter", "runner plan", "launch plan", "step launch", "step finish", "pr", "ci watch"],
+                "note": f"Splitter, runner plan, step launch and finish; nothing starts by itself: split-next splits, run-step launches one step, collect reports ended runs, open-pr opens the PR when every step is done, check-ci reads its CI. Brake: {brake}."}
 
     def accept(self, item: dict[str, Any]) -> dict[str, Any]:
         rules = item.get("rules") or []
@@ -304,6 +379,26 @@ async def route_collect(request: Request) -> dict[str, Any]:
     u = getattr(request.state, "axf_user", None)
     try:
         return collect(str(b.get("id") or "")[:80], by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
+    except RuntimeError as e:
+        raise HTTPException(503, str(e)) from None
+
+
+@router.post("/open-pr")
+async def route_open_pr(request: Request) -> dict[str, Any]:
+    b = await _body(request)
+    u = getattr(request.state, "axf_user", None)
+    try:
+        return open_pr(str(b.get("id") or "")[:80], bool(b.get("dryRun")), by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
+    except RuntimeError as e:
+        raise HTTPException(503, str(e)) from None
+
+
+@router.post("/check-ci")
+async def route_check_ci(request: Request) -> dict[str, Any]:
+    b = await _body(request)
+    u = getattr(request.state, "axf_user", None)
+    try:
+        return check_ci(str(b.get("id") or "")[:80], by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
     except RuntimeError as e:
         raise HTTPException(503, str(e)) from None
 
