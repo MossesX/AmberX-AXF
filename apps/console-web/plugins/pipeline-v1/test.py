@@ -647,5 +647,7 @@ check(not re.search(r"os\.system|os\.exec|os\.spawn|shell=True", src) and src.co
 check(f'"{STUDIO_DIR.name}"' not in src and f"plugins/{STUDIO_DIR.name}" not in src, "server code never names Build Studio's folder (capabilities only)")
 check(not re.search(r"sonnet|haiku|ANTHROPIC_API_KEY", src, re.I), "no Sonnet / Haiku / API-key anything")
 
+DRILL = (HERE / "server/drill.py").read_text()
+check('DRILL = "green"' in DRILL, "go-live drill: server/drill.py says DRILL = green")
 print(f"\nPipeline v1: {'all ok' if not fails else f'{fails} failed'}")
 sys.exit(1 if fails else 0)
