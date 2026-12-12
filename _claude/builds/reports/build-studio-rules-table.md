@@ -59,3 +59,16 @@ the verbs belong), so they did nothing for a finger and were unreachable for voi
 - The pipeline itself is still not built (PIPELINE.md); the rules reach it the day an adapter is installed.
 - The old rules text in CLAUDE.md / `_claude/rules/` is untouched (sessions still read it); moving any of it into the
   table is Brett's call.
+
+## After the merge (VPS, Dec 12 2026)
+
+- PR #1175 merged as 8b257dbb1 (CI run 48943912491 green; the first run was red on the toolbar voice inventory, fixed
+  by regenerating `framework/spec/fixtures/page-toolbar-voice.json`).
+- `/opt/axf` reset to `origin/main`; axf-data backup 07:10Z (verified) before the deploy.
+- axf-data rebuilt (`deploy/install-data.sh`): `build_studio_rules` exists next to the other `build_studio_*` tables.
+- Console rebuilt (`deploy/install-console.sh`, the same call `axf-console-update` makes; the updater itself would have
+  skipped because the checkout was already current). Build Studio's `state`, `rules`, `rules/brief`, `pipeline/status`
+  answer 200, no errors in the console log, and the deployed bundle carries the Rules tab. A signed-in browser check of
+  the page needs Brett's hub login, so it was not done headless.
+- Seeded: `POST rules-seed` added `r-every-action-is-a-command`; a second run added nothing. Postgres holds exactly one
+  row in `build_studio_rules` (on, UI builds). The archive still has 1,898 rows.
