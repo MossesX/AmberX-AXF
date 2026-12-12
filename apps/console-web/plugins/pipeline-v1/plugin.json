@@ -1,0 +1,46 @@
+{
+  "$axf": "plugin@1",
+  "id": "ai.amberx.axf.console.pipeline-v1",
+  "name": "Pipeline v1",
+  "version": "0.1.0",
+  "kind": "module",
+  "apiLevel": 1,
+  "author": "Brett",
+  "description": "The real pipeline adapter for Build Studio (build-pipeline@1, Build Studio's PIPELINE.md), built one piece at a time. So far only the splitter: split-next takes the head of Build Studio's queue when the brake allows, splits its steps into parallel groups by the files they touch (build-studio@1.parallel_groups) and reports queued → splitting → building with the groups. No step runner, timer or watchdog yet; it only reports and never writes Build Studio's store. Off by default.",
+  "targets": ["axf-console"],
+  "provides": ["service:build-pipeline@1", "settings-tab:pipeline-v1"],
+  "requires": ["service:build-studio@1"],
+  "optional": [],
+  "scopes": ["ROUTES"],
+  "enabledByDefault": false,
+  "banner": false,
+  "tabable": false,
+  "lifecycle": {
+    "$axf": "plugin-lifecycle@1",
+    "dataDir": ".axf-console/plugins/pipeline-v1",
+    "env": [],
+    "mentions": ["apps/console-web/plugins/README.md", "_claude/memory/docs/pipeline-v1-log.md"]
+  },
+  "commands": {
+    "$axf": "plugin-commands@1",
+    "auto": true,
+    "items": [
+      {
+        "route": "GET /status",
+        "id": "status",
+        "title": "What the pipeline adapter is and what it says now (parts built, the brake)",
+        "description": "What the pipeline adapter is and what it says now: which parts are built (splitter only so far) and Build Studio's brake (paused, running of cap).",
+        "readOnly": true
+      },
+      {
+        "route": "POST /split-next",
+        "id": "split-next",
+        "title": "Split the next queued build into parallel groups and start it",
+        "description": "Take the head of Build Studio's queue (only if the brake allows: not paused, under the cap), split its steps into parallel groups by the files they touch and report queued → splitting → building with the groups: {dryRun?} (dryRun: only show the groups, report nothing)."
+      }
+    ]
+  },
+  "builtWith": { "model": "opus", "builtAt": "2026-12-12" },
+  "help": "help.json",
+  "opens": false
+}

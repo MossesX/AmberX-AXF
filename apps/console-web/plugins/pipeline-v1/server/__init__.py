@@ -1,0 +1,133 @@
+"""Pipeline v1 (server part): the real pipeline adapter for Build Studio (build-pipeline@1), built one piece at a time.
+
+Contract: Build Studio's PIPELINE.md. This plugin provides `build-pipeline@1` (status / accept / recall) and, so far,
+only the **splitter**: `split_next()` takes the head of the queue from `build-studio@1.next(1)` (Build Studio's brake
+decides: nothing while paused, nothing past the cap), asks `build-studio@1.parallel_groups(id)` for the groups (steps
+that share a file never share a group, order kept, a step with no files runs alone) and reports
+`queued -> splitting -> building` with the groups in the note.
+
+What it never does: write Build Studio's store (it only reports, through `build-studio@1.report`), read the rules table
+(every build arrives with its rules and step briefs), name Build Studio's folder, or start anything by itself. There is
+no runner, timer, cron or watchdog: a split happens only when someone calls `POST split-next` (or `split_next()`), and
+the plugin is off until Brett turns it on. The next pieces (step runner, PR + CI watch, fix PR, lander) come in later
+rounds; until then `built` stays false.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+import plugin_services
+from fastapi import APIRouter, HTTPException, Request
+
+router = APIRouter()
+FOLDER = "pipeline-v1"
+CAPABILITY = "build-pipeline@1"
+STUDIO = "build-studio@1"
+
+
+def studio() -> Any:
+    s = plugin_services.get(STUDIO)
+    if s is None or not all(hasattr(s, m) for m in ("next", "report", "parallel_groups", "control")):
+        raise RuntimeError("build-studio@1 is not available (Build Studio is off or not installed)")
+    return s
+
+
+def _refusal(e: Exception) -> str:
+    return str(getattr(e, "detail", "") or e)[:300]
+
+
+def groups_note(groups: list[list[str]], steps: list[dict]) -> str:
+    """'split into 2 groups: [1, 2] then [3]' with step numbers (1-based, the plan's order)."""
+    num = {s["id"]: i for i, s in enumerate(steps, 1)}
+    parts = ["[" + ", ".join(str(num.get(x, x)) for x in g) + "]" for g in groups]
+    return f"split into {len(groups)} group{'' if len(groups) == 1 else 's'}: " + " then ".join(parts) if groups else "no steps to split"
+
+
+def split_next(dry_run: bool = False, by: str = "pipeline-v1") -> dict[str, Any]:
+    """Take the head of the queue (if the brake allows one) and split it: report splitting, then building with the
+    groups. dry_run: work out the groups and report nothing. Returns {ok, took, groups, note, reports}."""
+    s = studio()
+    nxt = s.next(1)
+    if not nxt:
+        c = s.control()
+        why = f"paused{': ' + c['why'] if c.get('why') else ''}" if c.get("paused") else ("full (cap reached)" if not c.get("room") else "the queue is empty")
+        return {"ok": True, "took": None, "note": f"nothing to take: {why}", "control": c}
+    item = nxt[0]
+    groups = s.parallel_groups(item["id"])
+    note = groups_note(groups, item.get("steps") or [])
+    out: dict[str, Any] = {"ok": True, "took": item["id"], "title": item.get("title", ""), "groups": groups, "note": note,
+                           "rules": [r["id"] for r in item.get("rules") or []], "dryRun": dry_run, "reports": []}
+    if dry_run:
+        return out
+    n = len(item.get("steps") or [])
+    for rep in ({"id": item["id"], "status": "splitting", "note": f"splitting {n} step{'' if n == 1 else 's'} by the files they touch"},
+                {"id": item["id"], "status": "building", "note": note}):
+        try:
+            r = s.report(rep, by)
+        except Exception as e:  # noqa: BLE001 — a refused report (409: paused, full, a bad move) stops the split here
+            out.update(ok=False, refused=_refusal(e))
+            return out
+        out["reports"].append({"status": rep["status"], "now": (r.get("item") or {}).get("status")})
+    return out
+
+
+class Adapter:
+    """build-pipeline@1. accept/recall only answer: nothing starts until split_next() is called."""
+
+    id = "pipeline-v1"
+    label = "Pipeline v1 (splitter only)"
+    built = False  # true once the step runner, CI watch and lander exist
+
+    def status(self) -> dict[str, Any]:
+        try:
+            c = studio().control()
+        except RuntimeError as e:
+            return {"id": self.id, "label": self.label, "built": False, "state": "error", "note": str(e)}
+        brake = "paused" if c.get("paused") else f"{c.get('active', 0)} of {c.get('cap')} running"
+        return {"id": self.id, "label": self.label, "built": False, "state": "ready", "parts": ["splitter"],
+                "note": f"Splitter only, no step runner yet: a split starts only from split-next. Brake: {brake}."}
+
+    def accept(self, item: dict[str, Any]) -> dict[str, Any]:
+        rules = item.get("rules") or []
+        return {"ok": True, "state": "accepted", "rules": [r["id"] for r in rules],
+                "note": f"Accepted ({len(item.get('steps') or [])} steps, {len(rules)} rules); split-next splits it when the brake allows."}
+
+    def recall(self, item: dict[str, Any]) -> dict[str, Any]:
+        return {"ok": True, "state": "recalled", "note": "Recalled before it was split"}
+
+
+ADAPTER = Adapter()
+
+
+async def _body(request: Request) -> dict[str, Any]:
+    raw = await request.body()
+    if len(raw) > 4096:
+        raise HTTPException(413, "body too large")
+    if not raw.strip():
+        return {}
+    try:
+        import json
+        b = json.loads(raw)
+    except ValueError:
+        raise HTTPException(400, "the body must be JSON") from None
+    if not isinstance(b, dict):
+        raise HTTPException(400, "the body must be a JSON object")
+    return b
+
+
+@router.get("/status")
+def route_status() -> dict[str, Any]:
+    return {"ok": True, **ADAPTER.status()}
+
+
+@router.post("/split-next")
+async def route_split_next(request: Request) -> dict[str, Any]:
+    b = await _body(request)
+    u = getattr(request.state, "axf_user", None)
+    try:
+        return split_next(bool(b.get("dryRun")), by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
+    except RuntimeError as e:
+        raise HTTPException(503, str(e)) from None
+
+
+plugin_services.provide(CAPABILITY, ADAPTER, FOLDER)

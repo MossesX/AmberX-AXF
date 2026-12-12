@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""Self-test for Pipeline v1 (build-pipeline@1, splitter only), against the real Build Studio server part in process
+(local data mode, a scratch store in a temp folder; never Brett's live plans):
+
+- installing it swaps Build Studio's stub for this adapter (build-studio@1 → build-pipeline@1 lookup), accept / recall;
+- split-next takes the head of the queue only when the brake allows (empty, paused, full), dry run reports nothing;
+- a real split reports queued → splitting → building, with the parallel groups (shared files never in one group) in
+  the note, and the history lines say who moved it;
+- it only reports: its code never writes Build Studio's store or names Build Studio's folder, and never starts by
+  itself (no timer, thread or loop).
+
+    python3 apps/console-web/plugins/pipeline-v1/test.py
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import re
+import sys
+import tempfile
+import types
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[3]
+PLUGINS = HERE.parent
+TMP = Path(tempfile.mkdtemp(prefix="axf-pipeline-v1-test-"))
+os.environ.update(AXF_STATE=str(TMP / "console/state.json"), AXHUB_PROJECTS_DIR=str(TMP / "projects"), AXF_DATA_NO_APP="1")
+sys.path.insert(0, str(REPO / "apps/console-web/server"))
+sys.path.insert(0, str(REPO / "services/axf-data"))
+
+import plugin_services  # noqa: E402
+from fastapi import FastAPI, Request  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+fails = 0
+
+
+def check(ok: bool, name: str) -> None:
+    global fails
+    print(f"  {'✓' if ok else '✗'} {name}")
+    if not ok:
+        fails += 1
+
+
+def provider_of(cap: str) -> Path:
+    """The plugin folder that provides a capability (found from plugin.json, so nothing here depends on a folder name)."""
+    for man in sorted(PLUGINS.glob("*/plugin.json")):
+        if f"service:{cap}" in (json.loads(man.read_text()).get("provides") or []):
+            return man.parent
+    raise SystemExit(f"no plugin provides {cap}")
+
+
+def load(folder: Path, name: str):
+    sys.modules.setdefault("axf_console_plugins", types.ModuleType("axf_console_plugins")).__path__ = []
+    spec = importlib.util.spec_from_file_location(f"axf_console_plugins.{name}", folder / "server/__init__.py", submodule_search_locations=[str(folder / "server")])
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+STUDIO_DIR = provider_of("build-studio@1")
+BS = load(STUDIO_DIR, "studio_for_pipeline_v1_test")
+enabled = {"pipeline-v1": False}
+plugin_services.configure(lambda f: enabled.get(f, True))
+PV = load(HERE, "pipeline_v1_test")
+
+app = FastAPI()
+
+
+@app.middleware("http")
+async def who(request: Request, call_next):
+    request.state.axf_user = types.SimpleNamespace(name="Brett", via="session", admin=True)
+    return await call_next(request)
+
+
+app.include_router(BS.router, prefix="/api/plugins/studio")
+app.include_router(PV.router, prefix="/api/plugins/pipeline-v1")
+c = TestClient(app)
+
+
+def bs(method: str, path: str, body: dict | None = None) -> dict:
+    r = c.request(method, f"/api/plugins/studio/{path}", json=body)
+    assert r.status_code == 200, (path, r.status_code, r.text[:300])
+    return r.json()
+
+
+def pv(path: str, body: dict | None = None, status: int = 200) -> dict:
+    r = c.post(f"/api/plugins/pipeline-v1/{path}", json=body or {}) if body is not None or path != "status" else c.get("/api/plugins/pipeline-v1/status")
+    if r.status_code != status:
+        print("     ", path, r.status_code, r.text[:300])
+    return r.json()
+
+
+def item(i: str) -> dict:
+    return bs("GET", f"item/{i}")["item"]
+
+
+print("\nPipeline v1 (adapter + splitter, scratch store)")
+
+# 1. the swap: off = Build Studio's stub answers; on = this adapter
+st = bs("GET", "pipeline/status")
+check(st.get("pipeline", st)["id"] == "stub", "off (the default): Build Studio's stub answers")
+man = json.loads((HERE / "plugin.json").read_text())
+check(man["enabledByDefault"] is False and "service:build-pipeline@1" in man["provides"], "plugin.json: provides build-pipeline@1, off by default")
+enabled["pipeline-v1"] = True
+st = bs("GET", "pipeline/status")
+st = st.get("pipeline", st)
+check(st["id"] == "pipeline-v1" and st["built"] is False and st["state"] == "ready", "on: Build Studio's pipeline status is this adapter (built: false until the runner exists)")
+
+# 2. hand-over: accept carries the rules, recall answers
+a = bs("POST", "add", {"title": "Split me", "steps": ["one", "two", "three", "four"]})["item"]
+s1, s2, s3, s4 = [x["id"] for x in a["steps"]]
+bs("POST", "step-edit", {"id": a["id"], "step": s1, "patch": {"files": ["a.py"]}})
+bs("POST", "step-edit", {"id": a["id"], "step": s2, "patch": {"files": ["b.py"]}})
+bs("POST", "step-edit", {"id": a["id"], "step": s3, "patch": {"files": ["a.py", "c.py"]}})
+bs("POST", "send", {"id": a["id"], "to": "queued"})
+p = item(a["id"])["build"]["pipeline"]
+check(p["adapter"] == "pipeline-v1" and p["state"] == "accepted" and "4 steps" in p["note"], "accept: the build's hand-over is kept on it (adapter, state, note)")
+b = bs("POST", "add", {"title": "Recall me", "steps": ["x"]})["item"]
+bs("POST", "send", {"id": b["id"], "to": "queued"})
+bs("POST", "recall", {"id": b["id"]})
+check(item(b["id"])["build"]["pipeline"]["state"] == "recalled", "recall: answered and kept")
+
+# 3. the brake decides what split-next may take
+bs("POST", "pipeline/pause", {"why": "pipeline-v1 test"})
+r = pv("split-next", {})
+check(r["took"] is None and "paused" in r["note"] and item(a["id"])["status"] == "queued", "paused: split-next takes nothing")
+bs("POST", "pipeline/resume", {})
+r = pv("split-next", {"dryRun": True})
+check(r["took"] == a["id"] and r["dryRun"] and r["reports"] == [] and item(a["id"])["status"] == "queued", "dry run: shows the groups, reports nothing")
+check(r["groups"] == [[s1, s2], [s3], [s4]], f"groups: shared file a.py splits steps 1 and 3; the step with no files runs alone ({r['groups']})")
+check(r["note"] == "split into 3 groups: [1, 2] then [3] then [4]", f"the note names the groups by step number ({r['note']})")
+
+# 4. a real split: queued -> splitting -> building, history says who
+r = pv("split-next", {})
+it = item(a["id"])
+check(r["ok"] and [x["now"] for x in r["reports"]] == ["splitting", "building"] and it["status"] == "building", "split: reported splitting, then building")
+check(it.get("startedAt") and any("split into 3 groups" in json.dumps(h) for h in it.get("history") or []), "the groups are in the build's history; startedAt is set")
+check(any("pipeline-v1" in json.dumps(h) for h in it.get("history") or []), "the history names pipeline-v1 as who moved it")
+
+# 5. full: the cap (1) holds the next one back
+c2 = bs("POST", "add", {"title": "Wait your turn", "steps": ["y"]})["item"]
+bs("POST", "send", {"id": c2["id"], "to": "queued"})
+r = pv("split-next", {})
+check(r["took"] is None and "full" in r["note"] and item(c2["id"])["status"] == "queued", "full (cap 1, one building): split-next takes nothing")
+check(PV.split_next(dry_run=True)["took"] is None, "in process: split_next() keeps the same brake")
+
+# 6. empty queue, and Build Studio missing
+bs("POST", "pipeline/report", {"id": a["id"], "status": "failed", "note": "test over"})
+bs("POST", "recall", {"id": c2["id"]})
+r = pv("split-next", {})
+check(r["took"] is None and "empty" in r["note"], "empty queue: nothing to take")
+enabled[STUDIO_DIR.name] = False
+check(pv("split-next", {}, 503).get("detail", "").startswith("build-studio@1 is not available"), "Build Studio off: split-next answers 503, nothing breaks")
+check(PV.ADAPTER.status()["state"] == "error", "Build Studio off: status says so")
+enabled[STUDIO_DIR.name] = True
+
+# 7. reports only, never starts by itself, never names Build Studio's folder
+src = (HERE / "server/__init__.py").read_text()
+check(not re.search(r"\.load\(|\.change\(|data_store|data-store|axf_data", src), "server code never reads or writes a store (reports only)")
+check(not re.search(r"\bthreading\b|\basyncio\.create_task|\bsched\b|while True|on_event|lifespan", src), "server code starts nothing by itself (no thread, task, loop or startup hook)")
+check(f'"{STUDIO_DIR.name}"' not in src and f"plugins/{STUDIO_DIR.name}" not in src, "server code never names Build Studio's folder (capabilities only)")
+check(not re.search(r"sonnet|haiku|ANTHROPIC_API_KEY", src, re.I), "no Sonnet / Haiku / API-key anything")
+
+print(f"\nPipeline v1: {'all ok' if not fails else f'{fails} failed'}")
+sys.exit(1 if fails else 0)

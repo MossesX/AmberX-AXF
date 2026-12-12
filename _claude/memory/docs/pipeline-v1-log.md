@@ -17,3 +17,9 @@ One line per round of the automatic pipeline build-out loop (spec `/root/axf-arc
   Enforced in code: `pipeline/next` / `build-studio@1.next` hand out nothing while paused and at most cap − running; a
   report that starts a build is refused 409 while paused or full; started builds keep reporting. Why: the adapter
   (spec item 3) must not exist before there is a brake. Result: test.py all ok (both data modes), PR #1181.
+- 2026-12-12T10:10Z round 5 (Opus): the first real adapter, plugin `pipeline-v1` (off by default), splitter only.
+  Provides build-pipeline@1 (status / accept / recall); `split-next` (`{dryRun?}`) takes `build-studio@1.next(1)` (the
+  brake decides), asks `parallel_groups` and reports queued → splitting → building with the groups in the note. No
+  runner, timer or watchdog; it only reports. Why: next missing spec piece (item 3) now the brake exists; the splitter
+  is its smallest part. Result: its own test.py (scratch store: swap, accept/recall, pause, cap, dry run, real split,
+  history, Build Studio off) all ok, picked up by CI's plugin test glob. <!-- axf-plugin:pipeline-v1 -->

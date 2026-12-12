@@ -102,6 +102,8 @@ Build Studio holds the brake, not the pipeline (`model.control`, `contract.json`
 ## 4. What is deliberately not built yet
 
 No runner, dispatcher, lander, merge queue, cron, timer, watchdog or host service exists. `build-studio@1` and the
-report route are the whole surface a pipeline needs (the rules come with every build it takes). To install the real one: a plugin whose server part calls
+report route are the whole surface a pipeline needs (the rules come with every build it takes). The first real adapter is the Pipeline v1 plugin (off by default): so far only its splitter is built (it takes
+the head of the queue when the brake allows, asks `parallel_groups` and reports `queued` → `splitting` → `building` with
+the groups); its `built` stays false until the step runner, CI watch and lander exist. To install a pipeline: a plugin whose server part calls
 `plugin_services.provide("build-pipeline@1", adapter, folder)` with `status() / accept(item) / recall(item)`, and that
 reports through the route above.

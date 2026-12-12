@@ -1,0 +1,23 @@
+{
+  "$axf": "asset@1",
+  "type": "help",
+  "id": "pipeline-v1-help",
+  "name": "pipeline-v1 help",
+  "version": "0.1.0",
+  "description": "Help mode entries for plugin:pipeline-v1.",
+  "author": "AmberX AXF",
+  "tags": [
+    "help"
+  ],
+  "data": {
+    "scope": "plugin:pipeline-v1",
+    "entries": [
+      {
+        "target": "pipeline-v1",
+        "title": "Pipeline v1",
+        "text": "The pipeline adapter's settings under Settings → Plugins: install and uninstall. It is off until you turn it on; so far it only splits the next queued build into parallel groups when asked (split-next), and the brake in Build Studio decides whether it may.",
+        "kind": "tab"
+      }
+    ]
+  }
+}
