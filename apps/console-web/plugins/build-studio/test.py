@@ -536,7 +536,22 @@ def run_brake(mode: str) -> None:
     check(r["understood"] and r["control"]["paused"] and get("state")["control"]["why"] == "said: Pause the pipeline", "voice: pause the pipeline")
     r = post("say", {"text": "resume the pipeline"})
     check(r["understood"] and not r["control"]["paused"], "voice: resume the pipeline")
+    post("pipeline/report", {"id": b["id"], "status": "failed", "note": "make room"})
+    c = post("add", {"title": "Fix cap", "steps": ["one"]})["item"]
+    post("send", {"id": c["id"], "to": "queued"})
+    post("pipeline/report", {"id": c["id"], "status": "building"})
+    post("pipeline/report", {"id": c["id"], "status": "testing"})
+    for n in range(1, M.FIX_CAP + 1):
+        post("pipeline/report", {"id": c["id"], "status": "fix-pr", "fixPr": {"number": 900 + n, "url": "u", "touches": []}})
+        post("pipeline/report", {"id": c["id"], "status": "testing"})
+    r = post("pipeline/report", {"id": c["id"], "status": "fix-pr", "fixPr": {"number": 999, "url": "u", "touches": []}}, 409)
+    it = get(f"item/{c['id']}")["item"]
+    check("fixCap" in r["detail"] and len(it["build"]["fixPrs"]) == M.FIX_CAP == 3 and it["status"] == "testing", "fix cap: one fix PR past contract.json's fixCap (3) is refused and changes nothing")
+    r = post("pipeline/report", {"id": c["id"], "status": "fix-pr", "fixPr": {"number": 901, "url": "u2", "touches": ["a.py"], "state": "merged"}})
+    check(len(r["item"]["build"]["fixPrs"]) == 3 and r["item"]["build"]["fixPrs"][-1]["state"] == "merged", "fix cap: updating a fix PR it already has is still allowed")
+    check(post("pipeline/report", {"id": c["id"], "status": "failed", "note": "fix cap reached"})["item"]["status"] == "failed", "fix cap: the build is reported failed instead")
     doc = (HERE / "PIPELINE.md").read_text()
+    check(f"`fixCap` is {M.FIX_CAP}" in doc, "PIPELINE.md states contract.json's fixCap")
     check(f"`cap` is {M.CAP}" in doc and "pipeline/pause" in doc, "PIPELINE.md states the cap contract.json sets and the pause routes")
 
 

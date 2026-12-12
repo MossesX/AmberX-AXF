@@ -18,8 +18,9 @@ no runner, timer, cron or watchdog: a split happens only when someone calls `POS
 the plugin is off until Brett turns it on; a step launches only from `POST run-step` and a finished one is reported only
 from `POST collect`. `open_pr()` (server/prci.py) opens one PR when every step is done (commit, push, gh pr create,
 CI dispatched once) and reports building -> testing; `check_ci()` reads that PR's CI and reports testing -> built
-(green) or fix-pr (red, naming the failing jobs). The next pieces (the fix PR, the lander) come in later rounds; until
-then `built` stays false.
+(green) or fix-pr (red, naming the failing jobs). `fix_pr()` (server/fixer.py) launches one fix run for a build in
+fix-pr on its own branch (attempt n of Build Studio's fixCap; past it the build is reported failed). Pushing the fix
+and its PR, and the lander, come in later rounds; until then `built` stays false.
 """
 from __future__ import annotations
 
@@ -30,7 +31,7 @@ from typing import Any
 import plugin_services
 from fastapi import APIRouter, HTTPException, Request
 
-from . import launcher, prci
+from . import fixer, launcher, prci
 from .runner import plan_steps
 
 router = APIRouter()
@@ -283,6 +284,63 @@ def check_ci(item_id: str = "", by: str = "pipeline-v1") -> dict[str, Any]:
     return out
 
 
+def fix_pr(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1") -> dict[str, Any]:
+    """Launch ONE fix run for a build in fix-pr (server/fixer.py): attempt n = its fix PRs + 1 on its own branch and
+    worktree off the build's branch, the fix brief (rules, failing jobs, log tail, Done means) as the only hand-over.
+    Refused while paused; an attempt already launched is answered, never launched twice; past Build Studio's fixCap the
+    build is reported failed. dry_run: the plan and the brief, nothing run or reported."""
+    s = studio()
+    b = _in(s, "fix-pr", item_id)
+    if b is None:
+        return {"ok": True, "state": "none", "note": f"{item_id} is not in fix-pr" if item_id else "no build is in fix-pr"}
+    c = s.control()
+    if c.get("paused"):
+        return {"ok": False, "id": b["id"], "state": "refused", "note": f"paused{': ' + c['why'] if c.get('why') else ''}: no fix starts"}
+    cap = int(c.get("fixCap") or 3)
+    n = len((b.get("build") or {}).get("fixPrs") or []) + 1
+    if n > cap:
+        note = f"fix cap reached: {n - 1} fix PRs (cap {cap}), CI still red"
+        out = {"ok": True, "id": b["id"], "state": "failed", "attempt": n, "cap": cap, "note": note, "dryRun": dry_run}
+        if not dry_run:
+            try:
+                s.report({"id": b["id"], "status": "failed", "note": note}, by)
+            except Exception as e:  # noqa: BLE001
+                out.update(ok=False, refused=_refusal(e))
+        return out
+    try:
+        plan = fixer.fix_plan(b, n)
+    except ValueError as e:
+        return {"ok": False, "id": b["id"], "state": "refused", "note": str(e)}
+    since = fixer.launched(plan)
+    if since:
+        end = launcher.run_end(plan["name"], Path(plan["briefFile"]).stat().st_mtime if Path(plan["briefFile"]).exists() else 0)
+        return {"ok": True, "id": b["id"], "state": "ended" if end else "running", "attempt": n, "name": plan["name"], "since": since,
+                "branch": plan["branch"], "note": f"fix {n} was launched as {plan['name']}" + (f" and ended (exit {end.get('exit')})" if end else " and is still running")}
+    run, failing, log = fixer.run_id(((b.get("build") or {}).get("ci") or {}).get("url") or ""), [], ""
+    if run:
+        try:
+            failing = prci.failing_jobs(run, launcher.root())
+            log = prci.failed_log(run, launcher.root())
+        except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as e:
+            log = f"(could not read the CI log: {str(e)[:200]})"
+    plan["brief"] = fixer.fix_brief(b, n, cap, failing, log)
+    view = {k: plan[k] for k in ("attempt", "model", "branch", "base", "worktree", "briefFile", "name", "argv")}
+    if dry_run:
+        return {"ok": True, "id": b["id"], "state": "plan", "dryRun": True, **view, "failing": failing, "brief": plan["brief"],
+                "note": f"would launch fix {n} of {cap} on {plan['model']} on {plan['branch']}"}
+    try:
+        started = launcher.start_step(plan)
+    except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
+        return {"ok": False, "id": b["id"], "state": "failed", "attempt": n, "note": f"fix launch failed: {str(e)[:300]}"}
+    note = f"fix {n} of {cap} started on {plan['model']} as {plan['name']} (branch {plan['branch']})"
+    out = {"ok": True, "id": b["id"], "state": "started", **view, "failing": failing, "since": started["since"], "note": note}
+    try:
+        s.report({"id": b["id"], "note": note}, by)
+    except Exception as e:  # noqa: BLE001
+        out.update(refused=_refusal(e))
+    return out
+
+
 class Adapter:
     """build-pipeline@1. accept/recall only answer: nothing starts until split_next() is called."""
 
@@ -296,8 +354,8 @@ class Adapter:
         except RuntimeError as e:
             return {"id": self.id, "label": self.label, "built": False, "state": "error", "note": str(e)}
         brake = "paused" if c.get("paused") else f"{c.get('active', 0)} of {c.get('cap')} running"
-        return {"id": self.id, "label": self.label, "built": False, "state": "ready", "parts": ["splitter", "runner plan", "launch plan", "step launch", "step finish", "pr", "ci watch"],
-                "note": f"Splitter, runner plan, step launch and finish; nothing starts by itself: split-next splits, run-step launches one step, collect reports ended runs, open-pr opens the PR when every step is done, check-ci reads its CI. Brake: {brake}."}
+        return {"id": self.id, "label": self.label, "built": False, "state": "ready", "parts": ["splitter", "runner plan", "launch plan", "step launch", "step finish", "pr", "ci watch", "fix run"],
+                "note": f"Splitter, runner plan, step launch and finish; nothing starts by itself: split-next splits, run-step launches one step, collect reports ended runs, open-pr opens the PR when every step is done, check-ci reads its CI, fix-pr launches one fix run on red (fix cap from Build Studio). Brake: {brake}."}
 
     def accept(self, item: dict[str, Any]) -> dict[str, Any]:
         rules = item.get("rules") or []
@@ -399,6 +457,16 @@ async def route_check_ci(request: Request) -> dict[str, Any]:
     u = getattr(request.state, "axf_user", None)
     try:
         return check_ci(str(b.get("id") or "")[:80], by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
+    except RuntimeError as e:
+        raise HTTPException(503, str(e)) from None
+
+
+@router.post("/fix-pr")
+async def route_fix_pr(request: Request) -> dict[str, Any]:
+    b = await _body(request)
+    u = getattr(request.state, "axf_user", None)
+    try:
+        return fix_pr(str(b.get("id") or "")[:80], bool(b.get("dryRun")), by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
     except RuntimeError as e:
         raise HTTPException(503, str(e)) from None
 

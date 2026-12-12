@@ -42,6 +42,7 @@ EDITABLE = NOT_STARTED | {"failed"}
 CONTROL = CONTRACT["pipelineControl"]
 CAP = max(1, int(CONTROL["cap"]))
 STARTS = set(CONTROL["starts"])
+FIX_CAP = max(1, int(CONTROL.get("fixCap", 3)))
 IN_PIPELINE = {s["id"] for s in CONTRACT["statuses"] if s["stage"] == "pipeline"}
 UNDO_MAX = 30
 HISTORY_MAX = 60
@@ -486,7 +487,7 @@ def control(doc: dict) -> dict:
     pipeline now and how many more may start (`room`)."""
     c = norm_control(doc.get("control"))
     active = sum(1 for it in doc["items"] if it["status"] in IN_PIPELINE)
-    return {**c, "cap": CAP, "active": active, "room": 0 if c["paused"] else max(0, CAP - active)}
+    return {**c, "cap": CAP, "fixCap": FIX_CAP, "active": active, "room": 0 if c["paused"] else max(0, CAP - active)}
 
 
 def set_paused(doc: dict, paused: bool, *, by: str = "", why: str = "") -> dict:
@@ -536,6 +537,9 @@ def pipeline_report(doc: dict, report: dict, by: str = "pipeline") -> dict:
         b["ci"] = {"state": _text(report["ci"].get("state"), 40), "url": _text(report["ci"].get("url"), 400), "at": at}
     if isinstance(report.get("fixPr"), dict):
         fx = report["fixPr"]
+        known = [x for x in b.get("fixPrs") or [] if x.get("number") != fx.get("number")]
+        if len(known) >= FIX_CAP:
+            raise Refused(f"{it['title']!r} already had {len(known)} fix PRs (the cap, contract.json → pipelineControl.fixCap); report it failed instead", "conflict")
         touches = [str(f) for f in fx.get("touches") or []]
         entry = {"number": fx.get("number"), "url": _text(fx.get("url"), 400), "state": _text(fx.get("state") or "open", 40), "touches": touches,
                  "retest": [s["id"] for s in retest_steps(it["steps"], touches)], "at": at}

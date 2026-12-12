@@ -80,6 +80,8 @@ Build Studio holds the brake, not the pipeline (`model.control`, `contract.json`
 
 - **Cap.** At most `cap` builds are in the pipeline (any `pipeline`-stage status) at once. `cap` is 1. It lives in
   contract.json, so raising it is a reviewed change in a PR, never a tool call.
+- **Fix cap.** One build gets at most `fixCap` fix PRs (`fixCap` is 3, contract.json). A report carrying one more new
+  `fixPr` is refused (409); the pipeline reports the build `failed` instead of trying forever.
 - **Pause.** `POST pipeline/pause` `{why?}` / `POST pipeline/resume` (voice "pause the pipeline" / "resume the pipeline");
   kept on the store with who, when and why, shown as `control` in `state` and `pipeline/next`.
 - **Enforced, not asked.** `pipeline/next` (and `build-studio@1.next`) hands out nothing while paused and at most

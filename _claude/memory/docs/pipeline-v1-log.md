@@ -53,3 +53,12 @@ One line per round of the automatic pipeline build-out loop (spec `/root/axf-arc
   none / older commit / still running waits and reports nothing; green → built; red → fix-pr naming the failing jobs.
   Only `git` and `gh` run (argv, never a shell). Why: the state's NEXT. Result: test.py adds a stub gh in the scratch
   repo (dry run, paused, commit + push to origin, one PR, dispatch once, waiting cases, red, green) all ok. <!-- axf-plugin:pipeline-v1 -->
+- 2026-12-12T12:55Z round 10 (Opus): the fix run on red, launch half, plus the fix cap. Build Studio: `contract.json`
+  → `pipelineControl.fixCap` = 3, enforced in `model.pipeline_report` (a report with one more new `fixPr` is refused
+  409, the build is reported failed instead; `control()` shows `fixCap`). pipeline-v1 `server/fixer.py` + `POST fix-pr`
+  (`{id?, dryRun?}`): for a build in fix-pr, attempt n = its fix PRs + 1 on its own branch `claude/pv1-<id>-fix<n>` and
+  worktree off the build's pushed branch (a fix is its own PR), the fix brief (rules, PR, attempt of cap, failing jobs,
+  `gh run view --log-failed` tail capped at 150 lines / 8000 chars, Done means: never weaken a check, never push
+  yourself) through the same launcher (Opus/Fable only); refused while paused, never launched twice, past the cap
+  reports failed. Why: the state's NEXT; a cap before a fixer so it can't loop forever. Result: Build Studio test and
+  pipeline-v1 test all ok. <!-- axf-plugin:pipeline-v1 -->
