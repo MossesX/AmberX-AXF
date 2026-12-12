@@ -6,7 +6,7 @@
   "kind": "module",
   "apiLevel": 1,
   "author": "Brett",
-  "description": "The real pipeline adapter for Build Studio (build-pipeline@1, Build Studio's PIPELINE.md), built one piece at a time. So far the splitter and the runner's plan: split-next takes the head of Build Studio's queue when the brake allows, splits its steps into parallel groups by the files they touch (build-studio@1.parallel_groups) and reports queued → splitting → building with the groups; next-steps answers which steps of a building build run now; launch-plan answers exactly what launching a step would run (worktree per build off main, the step's brief, deploy/claude-headless.sh on Opus or Fable only); finish-step reports a step done or failed from its worktree's diff (files outside its list fail it). Nothing launches yet: no step runner, timer or watchdog yet; it only reports and never writes Build Studio's store. Off by default.",
+  "description": "The real pipeline adapter for Build Studio (build-pipeline@1, Build Studio's PIPELINE.md), built one piece at a time. So far the splitter and the runner's plan: split-next takes the head of Build Studio's queue when the brake allows, splits its steps into parallel groups by the files they touch (build-studio@1.parallel_groups) and reports queued → splitting → building with the groups; next-steps answers which steps of a building build run now; launch-plan answers exactly what launching a step would run (worktree per build off main, the step's brief, deploy/claude-headless.sh on Opus or Fable only); finish-step reports a step done or failed from its worktree's diff (files outside its list fail it). run-step launches one step the runner plan says runs now (exactly the launch plan, never while paused) and reports it running; collect reports every launched step whose headless run has ended (done or failed, from its worktree). Nothing starts by itself: no timer or watchdog; it only reports and never writes Build Studio's store. Off by default.",
   "targets": [
     "axf-console"
   ],
@@ -69,6 +69,18 @@
         "id": "finish-step",
         "title": "Report a finished step from its build's worktree diff",
         "description": "Report one finished step of a building build: {id, step, since (the commit sha it started from), ok?, result?, dryRun?}. Works out the files from the build's own worktree (git diff since + untracked) and reports the step done, or failed when the run failed or it touched files outside its list (its group siblings' files excepted). dryRun: answer the report, send nothing."
+      },
+      {
+        "route": "POST /run-step",
+        "id": "run-step",
+        "title": "Launch one step of a building build (headless Claude in the build's worktree)",
+        "description": "Launch one step the runner plan says runs now: {id?, step?} (default the first building build and its first step to run). Refused while Build Studio's brake is paused, for a step that does not run now, or for a model other than Opus or Fable. Makes the build's worktree once (off origin/main, branch claude/pv1-<id>), writes the step's brief, keeps the start commit, reports the step running and starts deploy/claude-headless.sh detached."
+      },
+      {
+        "route": "POST /collect",
+        "id": "collect",
+        "title": "Report launched steps whose headless run has ended",
+        "description": "Report every launched step still running whose headless run has ended (the launcher's session-end line): {id?} (default every building build). Exit 0 = done with its files from the worktree diff (files outside its list fail it), anything else failed. Steps it did not launch are left alone."
       }
     ]
   },

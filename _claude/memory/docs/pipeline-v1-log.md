@@ -37,3 +37,11 @@ One line per round of the automatic pipeline build-out loop (spec `/root/axf-arc
   build's worktree diff, and fails a step that touched files outside its list (group siblings' files excepted). Why: the
   real launch next round only runs this argv, and "files it may touch" is now checked, not trusted. Result: pipeline-v1
   test.py all ok (git worktree in a scratch dir), Build Studio test ok. <!-- axf-plugin:pipeline-v1 -->
+- 2026-12-12T12:00Z round 8 (Opus): the real step launch, still only on a call. pipeline-v1 `POST run-step` (`{id?, step?}`)
+  launches one step the runner plan says runs now: refused while paused, for a step of a later group or a blocked build;
+  reports the step running first (a refused report starts nothing), then runs the launch plan exactly (worktree once per
+  build, the brief file, start commit kept as git ref `refs/pv1/<step>`, `deploy/claude-headless.sh` detached); a launch
+  that fails is reported failed. `POST collect` (`{id?}`) reports every launched running step whose run has ended (the
+  launcher's own `session-end` line in events.jsonl): exit 0 = done from the worktree diff, else failed. Why: the
+  state's NEXT; the last piece before PR + CI watch. Result: test.py adds a scratch repo with an origin and a stub
+  launcher (argv, brief, worktree, ref, done, failed, paused, later group, blocked) all ok. <!-- axf-plugin:pipeline-v1 -->

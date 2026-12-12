@@ -231,11 +231,71 @@ check(pv("split-next", {}, 503).get("detail", "").startswith("build-studio@1 is 
 check(PV.ADAPTER.status()["state"] == "error", "Build Studio off: status says so")
 enabled[STUDIO_DIR.name] = True
 
+# 6b. the real launch (a stub launcher in a scratch repo with an origin) and collect (the run's session-end line)
+import subprocess
+import time
+SCR = TMP / "scratch"
+sh = lambda *xs, cwd=None: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *xs], cwd=cwd, capture_output=True, text=True, check=True).stdout.strip()  # noqa: E731
+sh("init", "-q", "--bare", "-b", "main", str(TMP / "origin.git"))
+sh("clone", "-q", str(TMP / "origin.git"), str(SCR))
+(SCR / "m.py").write_text("m\n"); (SCR / "n.py").write_text("n\n")
+sh("add", "-A", cwd=SCR); sh("commit", "-qm", "base", cwd=SCR); sh("push", "-q", "origin", "HEAD:main", cwd=SCR)
+HD = TMP / "headless"
+HD.mkdir()
+stub = HD / "stub.sh"
+stub.write_text("""#!/usr/bin/env bash
+# stand-in for deploy/claude-headless.sh: records its argv, changes $STUB_TOUCH, writes the session-end line
+name="$2"; printf '%s\\n' "$@" > "$AXF_HEADLESS_DIR/$name.argv"; cp "$4" "$AXF_HEADLESS_DIR/$name.brief"
+for f in $STUB_TOUCH; do echo changed > "$f"; done
+printf '{"event":"session-end","name":"%s","exit":%s,"at":"%s"}\\n' "$name" "${STUB_EXIT:-0}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$AXF_HEADLESS_DIR/events.jsonl"
+""")
+os.environ.update(AXF_PIPELINE_REPO=str(SCR), AXF_PIPELINE_HEADLESS=str(stub), AXF_HEADLESS_DIR=str(HD), STUB_TOUCH="m.py")
+d = bs("POST", "add", {"title": "Run me", "steps": ["edit m", "edit n", "after"]})["item"]
+d1, d2, d3 = [x["id"] for x in d["steps"]]
+bs("POST", "step-edit", {"id": d["id"], "step": d1, "patch": {"files": ["m.py"]}})
+bs("POST", "step-edit", {"id": d["id"], "step": d2, "patch": {"files": ["m.py", "n.py"]}})
+bs("POST", "send", {"id": d["id"], "to": "queued"})
+check(pv("split-next", {})["took"] == d["id"], "launch: a fresh build is split (cap 1 is free again)")
+check(pv("run-step", {"id": d["id"], "step": d2})["state"] == "refused" and item(d["id"])["steps"][1]["status"] == "todo", "run-step: a step of a later group is refused, nothing starts")
+bs("POST", "pipeline/pause", {"why": "launch test"})
+check(pv("run-step", {"id": d["id"]})["state"] == "refused" and not (TMP / "pv1/worktrees" / d["id"]).exists(), "run-step: nothing starts while paused")
+bs("POST", "pipeline/resume", {})
+check(pv("collect", {})["note"] == "no launched step is running", "collect: nothing launched = nothing to report")
+r = pv("run-step", {"id": d["id"]})
+wd = TMP / "pv1/worktrees" / d["id"]
+check(r["state"] == "started" and r["step"] == d1 and r["model"] == "opus" and item(d["id"])["steps"][0]["status"] == "running", f"run-step: the plan's first step started on Opus and is reported running ({r.get('note')})")
+check(wd.is_dir() and sh("rev-parse", "--abbrev-ref", "HEAD", cwd=wd) == f"claude/pv1-{d['id']}" and sh("rev-parse", f"refs/pv1/{d1}", cwd=wd) == r["since"], "run-step: the build's worktree off origin/main on its branch; the start commit kept as refs/pv1/<step>")
+for _ in range(100):
+    if (HD / "events.jsonl").exists():
+        break
+    time.sleep(0.1)
+argv = (HD / f"{r['name']}.argv").read_text().split("\n") if (HD / f"{r['name']}.argv").exists() else []
+check(argv[:2] == ["--name", r["name"]] and "--model" in argv and argv[argv.index("--model") + 1] == "claude-opus-5-5", "the launcher got exactly the launch plan's argv (Opus by full id)")
+check("Done means:" in (HD / f"{r['name']}.brief").read_text(), "the launcher got the step's brief file")
+r = pv("collect", {})
+st = item(d["id"])["steps"][0]
+check(r["finished"] and r["finished"][0]["status"] == "done" and st["status"] == "done" and st.get("files") == ["m.py"], f"collect: the ended run is reported done with its files ({r.get('note')})")
+check(pv("collect", {})["note"] == "no launched step is running", "collect: a reported step is not reported twice")
+os.environ.update(STUB_TOUCH="n.py x.py", STUB_EXIT="1")
+r = pv("run-step", {"id": d["id"]})
+check(r["state"] == "started" and r["step"] == d2 and r["since"] != "", "run-step: group 2 runs once group 1 is done (same worktree, no second prepare)")
+for _ in range(100):
+    if f'"{r["name"]}"' in (HD / "events.jsonl").read_text():
+        break
+    time.sleep(0.1)
+pv("collect", {"id": d["id"]})
+st = item(d["id"])["steps"][1]
+check(st["status"] == "failed" and "exit 1" in st.get("result", ""), f"collect: a run that ended non-zero is failed ({st.get('result')})")
+check(pv("run-step", {"id": d["id"]})["state"] == "blocked", "run-step: a failed step blocks the build (nothing more starts)")
+bs("POST", "pipeline/report", {"id": d["id"], "status": "failed", "note": "launch test over"})
+
 # 7. reports only, never starts by itself, never names Build Studio's folder
 src = "".join((HERE / "server" / f).read_text() for f in ("__init__.py", "runner.py", "launcher.py"))
 check(not re.search(r"\.load\(|\.change\(|data_store|data-store|axf_data", src), "server code never reads or writes a store (reports only)")
 check(not re.search(r"\bthreading\b|\basyncio\.create_task|\bsched\b|while True|on_event|lifespan", src), "server code starts nothing by itself (no thread, task, loop or startup hook)")
-check(not re.search(r"Popen|os\.system|os\.exec|os\.spawn", src) and src.count("subprocess.run(") == 1 and 'subprocess.run(["git", "-C"' in src, "nothing launches yet: the only process it runs is git in a worktree")
+check(not re.search(r"os\.system|os\.exec|os\.spawn|shell=True", src) and src.count("subprocess.run(") == 2 and src.count("Popen(") == 1
+      and 'subprocess.Popen(plan["argv"]' in src and 'subprocess.run(["git", "-C"' in src and "subprocess.run(argv," in src,
+      "it runs only git and the launch plan's argv (prepare = git, launch = the headless launcher), never a shell")
 check(f'"{STUDIO_DIR.name}"' not in src and f"plugins/{STUDIO_DIR.name}" not in src, "server code never names Build Studio's folder (capabilities only)")
 check(not re.search(r"sonnet|haiku|ANTHROPIC_API_KEY", src, re.I), "no Sonnet / Haiku / API-key anything")
 

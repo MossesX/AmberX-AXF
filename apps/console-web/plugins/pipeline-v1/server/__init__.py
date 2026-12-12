@@ -9,15 +9,18 @@ for a building build (read through `build-studio@1.running()`), which steps run 
 `launch_plan()` (server/launcher.py) says exactly what launching a step would run (worktree per build off main, the
 step's brief, deploy/claude-headless.sh on Opus or Fable only) and starts nothing; `finish_step()` reports a step
 done | failed with the files from its worktree's diff, failing a step that touched files outside its list.
+`run_step()` launches one step the runner plan says runs now (exactly the launch plan, refused while the brake is on),
+reports it running, and `collect()` reports every running step whose headless run has ended (finish_step).
 
 What it never does: write Build Studio's store (it only reports, through `build-studio@1.report`), read the rules table
 (every build arrives with its rules and step briefs), name Build Studio's folder, or start anything by itself. There is
 no runner, timer, cron or watchdog: a split happens only when someone calls `POST split-next` (or `split_next()`), and
-the plugin is off until Brett turns it on. The next pieces (step runner, PR + CI watch, fix PR, lander) come in later
-rounds; until then `built` stays false.
+the plugin is off until Brett turns it on; a step launches only from `POST run-step` and a finished one is reported only
+from `POST collect`. The next pieces (PR + CI watch, fix PR, lander) come in later rounds; until then `built` stays false.
 """
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import plugin_services
@@ -142,11 +145,74 @@ def finish_step(item_id: str, step_id: str, since: str, ok: bool = True, result:
     return out
 
 
+def run_step(item_id: str = "", step_id: str = "", by: str = "pipeline-v1") -> dict[str, Any]:
+    """Launch one step: only one the runner plan says runs now (default its first), never while the brake is on. Reports
+    the step running first (a refused report starts nothing), then runs the launch plan; a launch that fails is reported
+    failed. Returns {ok, id, step, state: started | refused | none | <plan state>, since, name, model}."""
+    s = studio()
+    b = _building(s, item_id)
+    if b is None:
+        return {"ok": True, "state": "none", "note": f"{item_id} is not building" if item_id else "no build is building"}
+    c = s.control()
+    if c.get("paused"):
+        return {"ok": False, "id": b["id"], "state": "refused", "note": f"paused{': ' + c['why'] if c.get('why') else ''}: no step starts"}
+    plan = plan_steps(s.parallel_groups(b["id"]), b.get("steps") or [])
+    if not plan["run"]:
+        return {"ok": True, "id": b["id"], "state": plan["state"], "note": plan["note"]}
+    step_id = step_id or plan["run"][0]
+    if step_id not in plan["run"]:
+        return {"ok": False, "id": b["id"], "state": "refused", "note": f"{step_id} does not run now ({plan['note']})"}
+    try:
+        lp = launcher.launch_plan(b, step_id)
+    except ValueError as e:
+        return {"ok": False, "id": b["id"], "state": "refused", "note": str(e)}
+    try:
+        s.report({"id": b["id"], "steps": [{"id": step_id, "status": "running", "result": f"started on {lp['model']} as {lp['name']}"}]}, by)
+    except Exception as e:  # noqa: BLE001 — refused: nothing starts
+        return {"ok": False, "id": b["id"], "state": "refused", "note": _refusal(e)}
+    try:
+        run = launcher.start_step(lp)
+    except (RuntimeError, OSError) as e:
+        s.report({"id": b["id"], "steps": [{"id": step_id, "status": "failed", "result": f"launch failed: {e}"[:500]}]}, by)
+        return {"ok": False, "id": b["id"], "step": step_id, "state": "failed", "note": f"launch failed: {e}"}
+    return {"ok": True, "id": b["id"], "step": step_id, "state": "started", "model": lp["model"], "branch": lp["branch"],
+            "since": run["since"], "name": run["name"], "note": f"started {lp['name']} on {lp['model']} in {lp['worktree']}"}
+
+
+def collect(item_id: str = "", by: str = "pipeline-v1") -> dict[str, Any]:
+    """Report every running step (of one build, else every building build) whose headless run has ended: exit 0 = done
+    unless the diff says otherwise (finish_step), anything else failed. A running step with no start ref here was not
+    launched by this plugin and is left alone. Returns {ok, finished: [...], waiting: [...]}."""
+    s = studio()
+    builds = [b for b in s.running() if b.get("status") == "building" and (not item_id or b["id"] == item_id)]
+    finished, waiting = [], []
+    for b in builds:
+        wt = launcher.data_dir() / "worktrees" / b["id"]
+        for st in b.get("steps") or []:
+            if st.get("status") != "running" or not wt.is_dir():
+                continue
+            since = launcher.started(wt, st["id"])
+            if not since:
+                continue
+            lp = launcher.launch_plan(b, st["id"])
+            brief = Path(lp["briefFile"])
+            end = launcher.run_end(lp["name"], brief.stat().st_mtime if brief.exists() else 0)
+            if end is None:
+                waiting.append({"id": b["id"], "step": st["id"], "name": lp["name"]})
+                continue
+            code = end.get("exit")
+            r = finish_step(b["id"], st["id"], since, ok=code == 0, result="" if code == 0 else f"the run ended with exit {code} ({end.get('kind') or 'crash'})", by=by)
+            finished.append({"id": b["id"], "step": st["id"], "exit": code, "status": ((r.get("report") or {}).get("steps") or [{}])[0].get("status"),
+                             "ok": r.get("ok"), **({"refused": r["refused"]} if r.get("refused") else {})})
+    return {"ok": True, "finished": finished, "waiting": waiting,
+            "note": f"{len(finished)} finished, {len(waiting)} still running" if finished or waiting else "no launched step is running"}
+
+
 class Adapter:
     """build-pipeline@1. accept/recall only answer: nothing starts until split_next() is called."""
 
     id = "pipeline-v1"
-    label = "Pipeline v1 (splitter only)"
+    label = "Pipeline v1 (splitter, step launch)"
     built = False  # true once the step runner, CI watch and lander exist
 
     def status(self) -> dict[str, Any]:
@@ -155,8 +221,8 @@ class Adapter:
         except RuntimeError as e:
             return {"id": self.id, "label": self.label, "built": False, "state": "error", "note": str(e)}
         brake = "paused" if c.get("paused") else f"{c.get('active', 0)} of {c.get('cap')} running"
-        return {"id": self.id, "label": self.label, "built": False, "state": "ready", "parts": ["splitter", "runner plan", "launch plan", "step finish"],
-                "note": f"Splitter, runner plan, launch plan and step finish; nothing launches yet: a split starts only from split-next, next-steps and launch-plan only answer, finish-step reports a step from its worktree. Brake: {brake}."}
+        return {"id": self.id, "label": self.label, "built": False, "state": "ready", "parts": ["splitter", "runner plan", "launch plan", "step launch", "step finish"],
+                "note": f"Splitter, runner plan, step launch and finish; nothing starts by itself: split-next splits, run-step launches one step, collect reports ended runs. Brake: {brake}."}
 
     def accept(self, item: dict[str, Any]) -> dict[str, Any]:
         rules = item.get("rules") or []
@@ -218,6 +284,26 @@ async def route_finish_step(request: Request) -> dict[str, Any]:
         return finish_step(str(b.get("id") or "")[:80], str(b.get("step") or "")[:80], str(b.get("since") or "")[:40],
                            ok=b.get("ok", True) is not False, result=str(b.get("result") or "")[:500],
                            dry_run=bool(b.get("dryRun")), by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
+    except RuntimeError as e:
+        raise HTTPException(503, str(e)) from None
+
+
+@router.post("/run-step")
+async def route_run_step(request: Request) -> dict[str, Any]:
+    b = await _body(request)
+    u = getattr(request.state, "axf_user", None)
+    try:
+        return run_step(str(b.get("id") or "")[:80], str(b.get("step") or "")[:80], by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
+    except RuntimeError as e:
+        raise HTTPException(503, str(e)) from None
+
+
+@router.post("/collect")
+async def route_collect(request: Request) -> dict[str, Any]:
+    b = await _body(request)
+    u = getattr(request.state, "axf_user", None)
+    try:
+        return collect(str(b.get("id") or "")[:80], by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
     except RuntimeError as e:
         raise HTTPException(503, str(e)) from None
 
