@@ -32,6 +32,8 @@ export interface QueuedBuild {
    *  touch, then `Done means:` = `doneMeans` numbered (the step's own `checks` first, then contract.json → stepBrief.doneMeans).
    *  It is what whoever builds the step is given. */
   steps: PipelineStep[];
+  /** which lane it runs in (pipeline/next and build-studio@1.next): an emergency build runs outside the regular slots */
+  lane?: 'regular' | 'emergency';
 }
 
 /** The step statuses (contract.json → stepStatuses; test.py fails if they drift). */
@@ -47,10 +49,16 @@ export interface PipelineStep {
   doneMeans: string[]; brief: string;
 }
 
-/** The brake (`control` in `state` and `pipeline/next`; server model.control): while paused nothing new starts, and at
- *  most `cap` builds (contract.json → pipelineControl.cap) are in the pipeline at once; `room` = how many more may start;
- *  `fixCap` = how many fix PRs one build may get. */
-export interface PipelineControl { paused: boolean; why: string; by: string; at: string; cap: number; fixCap: number; active: number; room: number }
+/** The brake (`control` in `state` and `pipeline/next`; server model.control): while paused nothing new starts (either
+ *  lane). Regular lane: `cap` slots, `active` builds in them, `room` = how many more may start. Emergency lane, outside
+ *  the regular slots: `emergencyCap`, `emergencyActive`, `emergencyRoom`. The counts are live settings (route `slots`,
+ *  within `limits`; raising one is Brett's own click); `fixCap` = how many fix PRs one build may get. */
+export interface PipelineControl {
+  paused: boolean; why: string; by: string; at: string; cap: number; fixCap: number; active: number; room: number;
+  emergencyCap: number; emergencyActive: number; emergencyRoom: number; running: number;
+  regularSlots: number; emergencySlots: number; slotsBy: string; slotsAt: string;
+  limits: Record<'regular' | 'emergency', { min: number; max: number }>; defaults: Record<'regular' | 'emergency', number>;
+}
 
 /** The statuses only the pipeline may set (contract.json → pipeline). */
 export type PipelineStatusId = Exclude<Status, 'planned' | 'pending'>;

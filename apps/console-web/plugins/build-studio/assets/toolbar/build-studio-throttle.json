@@ -1,0 +1,56 @@
+{
+  "$axf": "asset@1",
+  "type": "toolbar",
+  "id": "build-studio-throttle",
+  "name": "Build Studio: Throttle",
+  "version": "1.0.0",
+  "description": "The Throttle tab toolbar: turn the build throttle on or off, read the live view again.",
+  "author": "AmberX AXF",
+  "tags": [
+    "page",
+    "build-studio",
+    "throttle"
+  ],
+  "data": {
+    "scope": "view:build-studio",
+    "slot": "throttle",
+    "variant": "icons-labels",
+    "align": "start",
+    "showSearch": false,
+    "overflow": {
+      "when": "auto",
+      "keep": 1,
+      "label": "More"
+    },
+    "groups": [
+      {
+        "id": "throttle",
+        "label": "Throttle",
+        "items": [
+          {
+            "id": "throttle-on",
+            "icon": "zap",
+            "label": "Throttle on",
+            "action": "handler:build-studio.throttle-toggle",
+            "checked": "state:throttleOn",
+            "priority": 300,
+            "overflow": "never"
+          }
+        ]
+      },
+      {
+        "id": "view",
+        "label": "View",
+        "items": [
+          {
+            "id": "refresh",
+            "icon": "refresh",
+            "label": "Read live now",
+            "action": "handler:build-studio.throttle-refresh",
+            "priority": 150
+          }
+        ]
+      }
+    ]
+  }
+}

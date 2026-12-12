@@ -4,7 +4,7 @@
   "statuses": [
     { "id": "planned",   "label": "Planned",   "tone": "muted",   "stage": "plan",     "by": "studio",   "notStarted": true,  "help": "A plan in Build Studio. Every new plan starts here." },
     { "id": "pending",   "label": "Pending",   "tone": "info",    "stage": "plan",     "by": "studio",   "notStarted": true,  "help": "Ready, waiting for you to queue it." },
-    { "id": "queued",    "label": "Queued",    "tone": "accent",  "stage": "queue",    "by": "studio",   "notStarted": true,  "help": "In the pipeline's queue; emergency sends sit at the front." },
+    { "id": "queued",    "label": "Queued",    "tone": "accent",  "stage": "queue",    "by": "studio",   "notStarted": true,  "help": "In the pipeline's queue; emergency sends go first and run in their own lane, outside the regular slots." },
     { "id": "splitting", "label": "Splitting", "tone": "accent",  "stage": "pipeline", "by": "pipeline", "help": "The pipeline is splitting the steps into parallel groups by the files they touch." },
     { "id": "building",  "label": "Building",  "tone": "accent",  "stage": "pipeline", "by": "pipeline", "help": "Steps are being built." },
     { "id": "testing",   "label": "Testing",   "tone": "info",    "stage": "pipeline", "by": "pipeline", "help": "CI runs on the build's PR." },
@@ -30,8 +30,10 @@
     "landing":   ["landed", "fix-pr", "built", "failed"]
   },
   "pipelineControl": {
-    "description": "The brake on the pipeline (model.room): while paused, pipeline/next hands out nothing and a report that starts a build (queued -> splitting or building) is refused; builds already started keep reporting. `cap` = how many builds may be in the pipeline at once; raising it is a reviewed change to this file, never a tool call. `fixCap` = how many fix PRs one build may get; a report with one more is refused (report the build failed instead).",
+    "description": "The brake on the pipeline (model.control): while paused, pipeline/next hands out nothing and a report that starts a build (queued -> splitting or building) is refused; builds already started keep reporting. Two lanes: `cap` = the default number of regular slots, `emergencyCap` = the default number of emergency slots; an emergency build runs in its own lane, outside the regular slots, and starts even when every regular slot is full. The live counts are set in the Throttle panel (route slots, kept on the store's control); lowering one is any caller's, raising one is Brett's own click only, within `slotLimits`. `fixCap` = how many fix PRs one build may get; a report with one more is refused (report the build failed instead).",
     "cap": 1,
+    "emergencyCap": 3,
+    "slotLimits": { "regular": { "min": 1, "max": 12 }, "emergency": { "min": 0, "max": 10 } },
     "fixCap": 3,
     "starts": ["splitting", "building"]
   },

@@ -154,6 +154,7 @@ jobs:
       - run: node deploy/claude-shared-login.test.mjs               # two builds on one Claude account: a forced renewal in one, the other keeps working
       - run: node deploy/claude-login-notify.test.mjs               # every Claude sign-in verified and every token refresh confirmed saved: one phone alert each, never a token
       - run: node deploy/claude-workers.test.mjs                    # worker accounts: routing, limits, failover, cost per account
+      - run: node deploy/build-throttle.test.mjs                    # build slots load governor: slice plan (CPU / memory caps, lane shares), live view, slot names, launcher hook
       - run: node deploy/account-switch.test.mjs                    # account-switch@1 on the host: claude-workers.mjs switch benches the from-account, picks the same model (subscriptions first, API only with overflow), writes one record, exit 6 = wait
       - run: node deploy/worker-routing.test.mjs                    # workers-api-routing: routing rules, per-account limits and queues, API spend caps, who may raise a cap
       - run: node deploy/claude-login.test.mjs                      # build-own-login: every headless build runs on its own Claude login copy (fake accounts + fake claude; logout/switch mid-run, refresh stays in the copy, no token printed)

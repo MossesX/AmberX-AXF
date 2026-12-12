@@ -11,7 +11,9 @@ routes, so a click, a voice command and an agent all go through one set of rules
   POST   archive-item | unarchive | archive-send ; DELETE archive/{id}        the archive (moves are one transaction)
   POST   import                                                               the one-time archive import (idempotent)
   POST   pipeline/report                                                      the pipeline's reports (PIPELINE.md)
-  POST   pipeline/pause | pipeline/resume                                     the brake (cap: contract.json → pipelineControl)
+  POST   pipeline/pause | pipeline/resume                                     the brake (lanes: contract.json → pipelineControl)
+  GET    throttle | throttle/live                                             the Throttle panel: slots, load limits, live use
+  POST   slots | throttle-set                                                 slot counts; CPU / memory caps, emergency share, on / off
   GET    rules | rules/brief                                                  the rules table; what a build reads
   POST   rule-add | rule-edit | rule-on | rule-scope | rule-move | rule-remove | rule-undo | rules-seed   the rules
   POST   say                                                                  one spoken sentence → the change it means
@@ -34,6 +36,7 @@ from . import importer
 from . import model as M
 from . import pipeline as P
 from . import rules as R
+from . import throttle as T
 from .store import LOCK, counts, get
 
 router = APIRouter()
@@ -60,7 +63,7 @@ async def _body(request: Request) -> dict[str, Any]:
 
 
 def _fail(e: M.Refused) -> HTTPException:
-    return HTTPException({"not_found": 404, "conflict": 409, "invalid": 400}.get(e.code, 409), str(e))
+    return HTTPException({"not_found": 404, "conflict": 409, "invalid": 400, "denied": 403, "unavailable": 503}.get(e.code, 409), str(e))
 
 
 def _view(it: dict) -> dict:
@@ -158,7 +161,7 @@ def pipeline_next(limit: int = 1) -> dict[str, Any]:
     follow (`rules`, and every step's `brief`)."""
     doc = get().load()
     c = M.control(doc)
-    return {"ok": True, "control": c, "next": [P.for_pipeline(_view(it), doc) for it in M.queue(doc)[:min(max(1, min(limit, 50)), c["room"])]]}
+    return {"ok": True, "control": c, "next": [{**P.for_pipeline(_view(it), doc), "lane": M.lane(it)} for it in M.next_up(doc, max(1, min(limit, 50)))]}
 
 
 @router.post("/pipeline/pause")
@@ -174,6 +177,60 @@ async def pipeline_resume(request: Request) -> dict[str, Any]:
     """Resume the pipeline: queued builds may start again, up to the cap (contract.json → pipelineControl.cap)."""
     b, by = await _body(request), _by(request)
     return _write(lambda d: {"control": M.set_paused(d, False, by=by, why=b.get("why") or "")}, by, "The pipeline is running again.")
+
+
+# ── the Throttle panel: slots (Build Studio's) and the load governor (host service build-throttle) ────────────────────
+
+def _throttle(live: bool = False, sample_ms: int = 800) -> dict:
+    doc = get().load()
+    return {"ok": True, "slots": M.control(doc), "load": T.settings(), **({"live": T.live(sample_ms)} if live else {}),
+            "running": [{"id": it["id"], "title": it["title"], "status": it["status"], "lane": M.lane(it), "startedAt": it["startedAt"]}
+                        for it in doc["items"] if it["status"] in M.IN_PIPELINE]}
+
+
+@router.get("/throttle")
+def throttle() -> dict[str, Any]:
+    """The Throttle panel: the slots (regular and emergency, how many run, how many more may start), the load limits
+    (CPU cap, memory cap, emergency share, on / off; the host service's settings) and the builds running in each lane."""
+    return _throttle(False)
+
+
+@router.get("/throttle/live")
+def throttle_live(sampleMs: int = 800) -> dict[str, Any]:
+    """The same plus the live view: each lane and slot with its CPU and memory use now, its share, and whether
+    throttling is kicking in (two cgroup readings `sampleMs` apart on the host)."""
+    return _throttle(True, sampleMs)
+
+
+@router.post("/slots")
+async def slots(request: Request) -> dict[str, Any]:
+    """Set the slot counts: {regular?, emergency?}. Lowering is anyone's; raising one is Brett's own click in the console
+    (a command, MCP or voice gets 403). Running builds are never stopped: fewer slots means nothing new starts."""
+    b, by = await _body(request), _by(request)
+    return await slots_for(request, b, by)
+
+
+async def slots_for(request: Request, b: dict, by: str) -> dict[str, Any]:
+    own = T.owner(request)
+    r = _write(lambda d: {"slots": M.set_slots(d, regular=b.get("regular"), emergency=b.get("emergency"), owner=own, by=by)}, by)
+    s = r["slots"]
+    return {**r, "say": f"{s['cap']} regular slot{'' if s['cap'] == 1 else 's'}, {s['emergencyCap']} emergency slot{'' if s['emergencyCap'] == 1 else 's'}."}
+
+
+@router.post("/throttle-set")
+async def throttle_set(request: Request) -> dict[str, Any]:
+    """Change the load limits: {enabled?, cpuPct? (10-100 % of the box), memoryPct? (10-95 % of RAM), emergencyShare?
+    (50-95 %)}. Saved on the host service and applied live (running builds slow down or speed up, nothing restarts).
+    Tightening is anyone's; raising a cap or turning the throttle off is Brett's own click (403 otherwise)."""
+    b, by = await _body(request), _by(request)
+    vals = {k: b[k] for k in T.KEYS if k in b}
+    try:
+        r = T.set_load(vals, T.owner(request), by)
+    except T.Denied as e:
+        raise HTTPException({"invalid": 400, "unavailable": 503}.get(e.code, 403), str(e)) from None
+    s = r["settings"]
+    return {**r, "say": f"Throttle {'on' if s['enabled'] else 'off'}: CPU {s['cpuPct']}%, memory {s['memoryPct']}%, emergency share {s['emergencyShare']}%"
+            + ("." if r["applied"] else f" (saved; {r['applyNote']}).")}
 
 
 # ── plans ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -518,6 +575,10 @@ async def rules_seed(request: Request) -> dict[str, Any]:
 # ── voice ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 SAY = [
+    (r"^(?:set )?(?:the )?(?:number of )?(?P<lane>regular|emergency) slots? (?:to )?(?P<n>\d+)$", "slots"),
+    (r"^turn (?P<on>on|off) (?:the )?(?:build )?throttle$|^(?:the )?(?:build )?throttle (?P<on2>on|off)$", "throttle-on"),
+    (r"^(?:set )?(?:the )?(?P<what>cpu|memory) cap (?:to )?(?P<n>\d+)(?: ?%| percent)?$", "throttle-cap"),
+    (r"^(?:set )?(?:the )?emergency share (?:to )?(?P<n>\d+)(?: ?%| percent)?$", "throttle-share"),
     (r"^(?:pause|stop|hold) (?:the )?pipeline$", "pause"),
     (r"^(?:resume|restart|unpause|start) (?:the )?pipeline$", "resume"),
     (r"^(?:new|add|make|create) (?:a )?plan (?:called |named )?(?P<title>.+)$", "add"),
@@ -542,7 +603,8 @@ SAY = [
 async def say(request: Request) -> dict[str, Any]:
     """One spoken sentence → the change it means: new plan X, add step Y to X, send X to pending / queued, queue X,
     send X as an emergency, recall X, archive X, unarchive X, rename X to Y, mark step N of X done, remove X, undo;
-    new rule X, turn on / off rule X, delete rule X, undo rule; pause / resume the pipeline."""
+    new rule X, turn on / off rule X, delete rule X, undo rule; pause / resume the pipeline; regular / emergency slots N,
+    throttle on / off, CPU cap N, memory cap N, emergency share N (raising is Brett's own click, so voice only lowers)."""
     b, by = await _body(request), _by(request)
     text = " ".join(str(b.get("text") or "").strip().rstrip(".!?").split())
     low = text.lower()
@@ -552,6 +614,22 @@ async def say(request: Request) -> dict[str, Any]:
             continue
         g = {k: (text[m.start(k):m.end(k)] if m.group(k) else None) for k in m.groupdict()}
         plan = g.get("plan") or g.get("plan2")
+        if op == "slots":
+            n = int(g["n"])
+            try:
+                r = await slots_for(request, {g["lane"].lower(): n}, by)
+            except HTTPException as e:
+                return {"ok": False, "understood": True, "say": str(e.detail)}
+            return {**r, "understood": True}
+        if op.startswith("throttle-"):
+            key = {"throttle-on": "enabled", "throttle-share": "emergencyShare"}.get(op) or ("cpuPct" if (g.get("what") or "").lower() == "cpu" else "memoryPct")
+            val: Any = ((g.get("on") or g.get("on2") or "").lower() == "on") if key == "enabled" else int(g["n"])
+            try:
+                r = T.set_load({key: val}, T.owner(request), by)
+            except T.Denied as e:
+                return {"ok": False, "understood": True, "say": str(e)}
+            st = r["settings"]
+            return {**r, "understood": True, "say": f"Throttle {'on' if st['enabled'] else 'off'}: CPU {st['cpuPct']}%, memory {st['memoryPct']}%, emergency share {st['emergencyShare']}%."}
         if op in ("pause", "resume"):
             r = _write(lambda d: {"control": M.set_paused(d, op == "pause", by=by, why="said: " + text)}, by)
             return {**r, "understood": True, "say": "The pipeline is paused: nothing new starts." if op == "pause" else "The pipeline is running again."}
@@ -621,9 +699,10 @@ class BuildStudioService:
         return _state()
 
     def next(self, limit: int = 1) -> list[dict]:
-        """The builds the pipeline may start now: none while paused, at most the cap minus the builds already in it."""
+        """The builds the pipeline may start now: none while paused; emergency builds up to the emergency lane's room
+        (outside the regular slots), then regular builds up to the regular slots' room. Each carries its `lane`."""
         doc = get().load()
-        return [P.for_pipeline(_view(it), doc) for it in M.queue(doc)[:min(limit, M.control(doc)["room"])]]
+        return [{**P.for_pipeline(_view(it), doc), "lane": M.lane(it)} for it in M.next_up(doc, limit)]
 
     def running(self) -> list[dict]:
         """The builds already in the pipeline (splitting … landing), as the pipeline takes them (for_pipeline: rules,
@@ -632,7 +711,7 @@ class BuildStudioService:
         return [P.for_pipeline(_view(it), doc) for it in doc["items"] if it["status"] in M.IN_PIPELINE]
 
     def control(self) -> dict:
-        """The brake: {paused, why, by, at, cap, active, room}."""
+        """The brake: {paused, why, by, at, cap, active, room, emergencyCap, emergencyActive, emergencyRoom}."""
         return M.control(get().load())
 
     def rules(self, scopes: list[str] | None = None) -> list[dict]:

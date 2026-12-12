@@ -10,6 +10,7 @@ import {
   DIALOGS, FOLDER, ID, TITLE, VIEW, addPlan, addStep, archivePlan, archiveSend, archiveStep, bindRuntime, byId, copyText, duplicatePlan, editPlan, editStep, getStore,
   movePlan, moveStep, openArchiveRow, patchStore, planText, queueMove, recall, reload, reloadArchive, removePlan, removeStep, say, send, toggleFilter, toggleStep, undo, unarchive,
   addRule, moveRule, removeRule, ruleById, ruleOn, ruleScope, ruleText, setShowOff, undoRule, editRule, TABS,
+  getThrottle, reloadThrottle, setLoad, setSlots,
   api, type ArchiveFull, type Tab,
 } from './api';
 import { GRIDS, lastText } from './ctxmenu';
@@ -40,7 +41,7 @@ export const plugin: AxfWebLibrary = {
 
     // pages and focus
     actions.register('build-studio.open', () => rt.navigate(VIEW), { label: 'Build Studio: open', params: false });
-    actions.register('build-studio.tab', ([t = 'plans']) => { rt.navigate(VIEW); patchStore({ tab: (TABS.includes(t as Tab) ? t : 'plans') as Tab }); if (t === 'archive') void reloadArchive(); }, { label: 'Build Studio: show a tab (plans, orchestrator, archive, rules)', effect: 'navigate' });
+    actions.register('build-studio.tab', ([t = 'plans']) => { rt.navigate(VIEW); patchStore({ tab: (TABS.includes(t as Tab) ? t : 'plans') as Tab }); if (t === 'archive') void reloadArchive(); }, { label: 'Build Studio: show a tab (plans, orchestrator, archive, rules, throttle)', effect: 'navigate' });
     actions.register('build-studio.focus', ([ref = '']) => { rt.navigate(VIEW); void reload().then(() => { const it = find(ref); if (it) patchStore(it.stage === 'plan' ? { tab: 'plans', selected: it.id } : { tab: 'orchestrator', build: it.id }); }); }, { label: 'Build Studio: open one plan or build (id or words)', effect: 'navigate' });
     actions.register('build-studio.select', ([id = '']) => { rt.navigate(VIEW); patchStore({ tab: 'plans', selected: id }); }, { label: 'Build Studio: open a plan in the editor', searchable: false });
     actions.register('build-studio.details', ([id = '']) => { rt.navigate(VIEW); patchStore({ tab: 'orchestrator', build: id }); }, { label: 'Build Studio: open a build\'s details', searchable: false });
@@ -136,6 +137,20 @@ export const plugin: AxfWebLibrary = {
     actions.register('build-studio.rule-copy', ([ref = '']) => { const r = rule(ref); if (r) void copyText(ruleText(r), 'Copied the rule.'); }, { label: 'Build Studio: copy a rule as text', searchable: false });
     actions.register('build-studio.rules-show-off', ([how = '']) => setShowOff(how === 'on' ? true : how === 'off' ? false : undefined), { label: 'Build Studio: list the rules that are off too (on, off, or flip)' });
 
+    // the Throttle tab: slots and the load limits of the build slots (raising is Brett's own click; the server decides)
+    const num = (v: string) => (/^\d+$/.test(v) ? Number(v) : NaN);
+    actions.register('build-studio.throttle', () => { rt.navigate(VIEW); patchStore({ tab: 'throttle' }); void reloadThrottle(); }, { label: 'Build Studio: open the Throttle (build slots, load limits, live use)', params: false, effect: 'navigate' });
+    actions.register('build-studio.slots', ([lane = '', n = '']) => {
+      const cur = getStore().state?.control;
+      const k = lane === 'emergency' ? 'emergency' : 'regular';
+      const v = n === 'up' || n === 'down' ? (k === 'emergency' ? cur?.emergencyCap ?? 3 : cur?.cap ?? 1) + (n === 'up' ? 1 : -1) : num(n);
+      if (Number.isFinite(v)) void setSlots({ [k]: v });
+    }, { label: 'Build Studio: set the regular or emergency slots (a number, up or down)' });
+    actions.register('build-studio.throttle-on', ([how = '']) => { const on = how === 'on' ? true : how === 'off' ? false : !(getThrottle()?.load.settings.enabled ?? true); void setLoad({ enabled: on }); }, { label: 'Build Studio: turn the build throttle on or off' });
+    actions.register('build-studio.throttle-cpu', ([n = '']) => { if (Number.isFinite(num(n))) void setLoad({ cpuPct: num(n) }); }, { label: 'Build Studio: set the build slots\' CPU cap (% of the box)' });
+    actions.register('build-studio.throttle-memory', ([n = '']) => { if (Number.isFinite(num(n))) void setLoad({ memoryPct: num(n) }); }, { label: 'Build Studio: set the build slots\' memory cap (% of RAM)' });
+    actions.register('build-studio.throttle-share', ([n = '']) => { if (Number.isFinite(num(n))) void setLoad({ emergencyShare: num(n) }); }, { label: 'Build Studio: set the emergency share (% of the slots\' power while one runs)' });
+
     // voice: one sentence → the change it means (the server's `say`, the same parser MCP and REST use)
     actions.register('build-studio.say', ([text = '']) => { if (text) void say(text); }, { label: 'Build Studio: say a plan command (new plan X, queue X, archive X, …)' });
   },
@@ -143,7 +158,7 @@ export const plugin: AxfWebLibrary = {
     [DIALOGS.moveStep]: { title: 'Move the step to another plan', icon: 'move', searchable: false, render: (props, close) => <MoveStepDialog props={props} close={close} /> },
     [DIALOGS.confirm]: { title: 'Delete forever', icon: 'trash', searchable: false, render: (props, close) => <ConfirmDeleteDialog props={props} close={close} /> },
   },
-  views: { 'build-studio': { title: TITLE, icon: 'hammer', keywords: ['build studio', 'plan studio', 'plans', 'planning', 'orchestrator', 'builds', 'pipeline', 'queue', 'archive', 'steps', 'rules', 'build rules'], render: () => <BuildStudioPage /> } },
+  views: { 'build-studio': { title: TITLE, icon: 'hammer', keywords: ['build studio', 'plan studio', 'plans', 'planning', 'orchestrator', 'builds', 'pipeline', 'queue', 'archive', 'steps', 'rules', 'build rules', 'throttle', 'build slots', 'emergency lane', 'load', 'cpu cap', 'memory cap'], render: () => <BuildStudioPage /> } },
   nav: { label: 'Plan', items: [{ id: 'build-studio', label: TITLE, icon: 'hammer', view: VIEW }] },
   settingsTabs: [{ id: FOLDER, label: 'Build Studio', icon: 'hammer', parent: 'plugins', order: 43, description: 'Plans, the orchestrator, the archive, the rules every build reads and the pipeline hook.' }],
   settingsPanels: [{ id: 'build-studio.lifecycle', tab: FOLDER, title: 'Install & uninstall', icon: 'package', order: 90, render: () => <PluginLifecyclePanel folder={FOLDER} /> }],

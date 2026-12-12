@@ -1,17 +1,18 @@
 /**
- * The Build Studio page: Plans, Orchestrator, Archive and Rules in one tab row (the framework TabGroup), each with its page
+ * The Build Studio page: Plans, Orchestrator, Archive, Rules and Throttle in one tab row (the framework TabGroup), each with its page
  * toolbar (assets/toolbar), inside the page's own context-menu root (ctxmenu.tsx). Also the two dialogs the menu opens:
  * move a step to another plan, and delete an archive row forever.
  */
 import { useState } from 'react';
 import { Button, Note, SelectField, TabGroup, usePublishPageState, useRuntime, useToolbarHandlers } from '@console/axf/react';
 import { DragLayer } from '@console/axf/libs/dnd';
-import { STATUS, TITLE, VIEW, archiveDelete, byId, moveStep, patchStore, reload, reloadArchive, setShowOff, toggleFilter, undo, undoRule, useStudio, type Tab } from './api';
+import { STATUS, TITLE, VIEW, archiveDelete, byId, getThrottle, moveStep, patchStore, reload, reloadArchive, reloadThrottle, setLoad, setShowOff, toggleFilter, undo, undoRule, useStudio, type Tab } from './api';
 import { ContextRoot } from './ctxmenu';
 import { ArchiveTab } from './archive';
 import { OrchestratorTab } from './orchestrator';
 import { PlansTab } from './plans';
 import { RulesTab } from './rules';
+import { ThrottleTab } from './throttle';
 
 const PLAN_FILTERS = ['planned', 'pending', 'queued', 'pipeline', 'done'];
 const ORCH_FILTERS = ['pending', 'queued', 'pipeline', 'done'];
@@ -25,7 +26,7 @@ export function BuildStudioPage() {
     undo: s.state?.undo ?? 0, loaded: !!s.state,
     filter: { plans: Object.fromEntries(PLAN_FILTERS.map((f) => [f, s.filters.plans.includes(f)])), orchestrator: Object.fromEntries(ORCH_FILTERS.map((f) => [f, s.filters.orchestrator.includes(f)])) },
     archiveFiltered: !!(s.query.q || s.query.source || s.query.kind),
-    ruleUndo: s.state?.ruleUndo ?? 0, rulesShowOff: s.showOff,
+    ruleUndo: s.state?.ruleUndo ?? 0, rulesShowOff: s.showOff, throttleOn: getThrottle()?.load.settings.enabled ?? true,
   });
   useToolbarHandlers(VIEW, {
     'build-studio.new-plan': () => { patchStore({ tab: 'plans' }); setTimeout(() => window.dispatchEvent(new Event('build-studio:new-plan')), 0); },
@@ -44,12 +45,15 @@ export function BuildStudioPage() {
     'build-studio.new-rule': () => { patchStore({ tab: 'rules' }); setTimeout(() => window.dispatchEvent(new Event('build-studio:new-rule')), 0); },
     'build-studio.rule-undo': () => void undoRule(),
     'build-studio.rules-show-off': () => setShowOff(),
+    'build-studio.throttle-toggle': () => { const t = getThrottle(); if (t) void setLoad({ enabled: !t.load.settings.enabled }); },
+    'build-studio.throttle-refresh': () => void reloadThrottle(),
   });
   const tabs: { value: Tab; label: string; icon: string; badge?: number }[] = [
     { value: 'plans', label: 'Plans', icon: 'branch', badge: n((st) => st === 'planned' || st === 'pending') },
     { value: 'orchestrator', label: 'Orchestrator', icon: 'layers', badge: (s.state?.queue.length ?? 0) + inPipe },
     { value: 'archive', label: 'Archive', icon: 'box', badge: s.archive ? Object.values(s.archive.counts.kind).reduce((a, b) => a + b, 0) : undefined },
     { value: 'rules', label: 'Rules', icon: 'shield', badge: s.state ? s.state.rules.filter((r) => r.on).length : undefined },
+    { value: 'throttle', label: 'Throttle', icon: 'sliders', badge: s.state?.control ? s.state.control.active + (s.state.control.emergencyActive ?? 0) : undefined },
   ];
   return (
     <ContextRoot className="axp-bs fx-stack">
@@ -68,6 +72,7 @@ export function BuildStudioPage() {
       {s.tab === 'orchestrator' && <OrchestratorTab />}
       {s.tab === 'archive' && <ArchiveTab />}
       {s.tab === 'rules' && <RulesTab />}
+      {s.tab === 'throttle' && <ThrottleTab />}
       <DragLayer />
     </ContextRoot>
   );

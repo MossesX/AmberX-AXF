@@ -179,6 +179,18 @@
         "title": "Delete (undo brings it back)",
         "text": "Deletes the rule from the table, so no build reads it. Undo delete on the toolbar (or say \"undo rule\") brings it back where it was.",
         "kind": "button"
+      },
+      {
+        "target": "fewer",
+        "title": "Fewer / More slots",
+        "text": "One fewer or one more slot in this lane. Fewer never stops a running build; it only means nothing new starts until the lane is below the count. More is your own click only: voice and agents can only lower it.",
+        "kind": "button"
+      },
+      {
+        "target": "throttle-on",
+        "title": "Throttle on",
+        "text": "The build throttle: on, every build shares the CPU and memory caps below; off lifts the caps (builds still run in their slots so you can watch them). Turning it off is your own click only.",
+        "kind": "toggle"
       }
     ],
     "intros": []
