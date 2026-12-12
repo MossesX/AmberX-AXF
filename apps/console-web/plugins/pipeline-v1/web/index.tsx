@@ -5,6 +5,7 @@
  */
 import type { AxfWebLibrary } from '@console/axf/react/library';
 import { PluginLifecyclePanel } from '@console/pluginLifecycle';
+import { appMenu } from './menu';
 
 const FOLDER = 'pipeline-v1';
 
@@ -13,6 +14,7 @@ export const plugin: AxfWebLibrary = {
   label: 'Pipeline v1',
   version: '0.1.0',
   provides: ['build-pipeline@1'],
+  appMenu,
   settingsTabs: [{ id: FOLDER, label: 'Pipeline v1', icon: 'shuffle', parent: 'plugins', order: 44, description: 'The pipeline adapter Build Studio hands queued builds to (splitter only so far).' }],
   settingsPanels: [{ id: 'pipeline-v1.lifecycle', tab: FOLDER, title: 'Install & uninstall', icon: 'package', order: 90, render: () => <PluginLifecyclePanel folder={FOLDER} /> }],
 };
