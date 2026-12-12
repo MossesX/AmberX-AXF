@@ -12,3 +12,8 @@ One line per round of the automatic pipeline build-out loop (spec `/root/axf-arc
   contract.json → pipeline; web/pipeline.ts StepStatus = stepStatuses; the fields `pipeline/next` really sends =
   `QueuedBuild` / `PipelineStep` (new full step type). Why: a check beats a rule, and the adapter is built against these
   types next. Proven: drifting the table or dropping a TS field turns it red. Result: test.py all ok, PR below.
+- 2026-12-12T09:30Z round 4 (Opus): the pipeline brake. `contract.json` → `pipelineControl.cap` = 1 (raising it is a
+  reviewed PR); pause / resume (`pipeline/pause`, `pipeline/resume`, voice) kept on the store with who/when/why.
+  Enforced in code: `pipeline/next` / `build-studio@1.next` hand out nothing while paused and at most cap − running; a
+  report that starts a build is refused 409 while paused or full; started builds keep reporting. Why: the adapter
+  (spec item 3) must not exist before there is a brake. Result: test.py all ok (both data modes), PR #1181.
