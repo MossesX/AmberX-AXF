@@ -32,7 +32,7 @@ import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-REPO = HERE.parents[2]
+REPO = HERE.parents[3]  # apps/console-web/plugins/pipeline-v1 -> the checkout
 os.environ.setdefault("AXF_PIPELINE_V1_DIR", "/root/axf-builds/pv1")
 os.environ.setdefault("AXF_PIPELINE_REPO", str(REPO))
 sys.path.insert(0, str(REPO / "apps/console-web/server"))
