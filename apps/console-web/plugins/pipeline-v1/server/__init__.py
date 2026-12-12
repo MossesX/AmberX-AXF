@@ -21,8 +21,9 @@ CI dispatched once) and reports building -> testing; `check_ci()` reads that PR'
 (green) or fix-pr (red, naming the failing jobs). `fix_pr()` (server/fixer.py) launches one fix run for a build in
 fix-pr on its own branch (attempt n of Build Studio's fixCap; past it the build is reported failed); `collect_fix()`
 opens that attempt's own PR stacked on the build's branch and reports it (or the attempt abandoned), and while a fix PR
-is open `check_ci()` reads the fix branch's CI. Merging a green fix into the build branch, and the lander, come in later
-rounds; until then `built` stays false.
+is open `check_ci()` reads the fix branch's CI; `merge_fix()` merges a green fix PR into the build's branch (gh pr merge
+--merge, the build's worktree fast-forwarded, CI dispatched once) and reports it merged, so check_ci reads the build
+branch again. The lander comes in a later round; until then `built` stays false.
 """
 from __future__ import annotations
 
@@ -418,6 +419,44 @@ def collect_fix(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1
     return out
 
 
+def merge_fix(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1") -> dict[str, Any]:
+    """Merge a testing build's green fix PR into the build's branch (prci.merge_fix: gh pr merge --merge, the build's
+    worktree fast-forwarded, CI dispatched once on the build's branch) and report the fix PR merged; the build stays
+    testing and check-ci then reads the build branch's run at the new head. Only the latest fix PR, only when green;
+    refused while paused. dry_run: say what would happen, run no gh, report nothing."""
+    s = studio()
+    b = _in(s, "testing", item_id)
+    if b is None:
+        return {"ok": True, "state": "none", "note": f"{item_id} is not testing" if item_id else "no build is testing"}
+    fix = open_fix(b)
+    if not fix or fix[1].get("state") != "green":
+        return {"ok": True, "id": b["id"], "state": "none",
+                "note": f"fix PR #{fix[1]['number']} is {fix[1].get('state')}, not green: nothing to merge" if fix else "no fix PR is waiting to be merged"}
+    c = s.control()
+    if c.get("paused"):
+        return {"ok": False, "id": b["id"], "state": "refused", "note": f"paused{': ' + c['why'] if c.get('why') else ''}: no fix PR is merged"}
+    n, fx = fix
+    wt = launcher.data_dir() / "worktrees" / b["id"]
+    if not wt.is_dir():
+        return {"ok": False, "id": b["id"], "state": "refused", "fix": n, "note": f"{b['id']} has no worktree"}
+    if dry_run:
+        return {"ok": True, "id": b["id"], "state": "plan", "fix": n, "dryRun": True,
+                "note": f"would merge fix PR #{fx['number']} into claude/pv1-{b['id']}, fast-forward the build's worktree and dispatch CI once"}
+    try:
+        m = prci.merge_fix(b, n, fx, wt)
+    except ValueError as e:
+        return {"ok": False, "id": b["id"], "state": "refused", "fix": n, "note": str(e)[:300]}
+    except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
+        return {"ok": False, "id": b["id"], "state": "failed", "fix": n, "note": str(e)[:300]}
+    out = {"ok": True, "id": b["id"], "state": "merged", "fix": n, **m}
+    try:
+        s.report({"id": b["id"], "note": m["note"], "ci": {"state": "pending", "url": ""},
+                  "fixPr": {"number": fx["number"], "url": fx.get("url") or "", "touches": fx.get("touches") or [], "state": "merged"}}, by)
+    except Exception as e:  # noqa: BLE001 — refused report: the merge happened, the answer says so
+        out.update(ok=False, refused=_refusal(e))
+    return out
+
+
 def open_fix(b: dict[str, Any]) -> tuple[int, dict[str, Any]] | None:
     """The build's latest fix PR when it is still open or green (attempt number = its place in fixPrs), else None."""
     fx = (b.get("build") or {}).get("fixPrs") or []
@@ -439,8 +478,8 @@ class Adapter:
         except RuntimeError as e:
             return {"id": self.id, "label": self.label, "built": False, "state": "error", "note": str(e)}
         brake = "paused" if c.get("paused") else f"{c.get('active', 0)} of {c.get('cap')} running"
-        return {"id": self.id, "label": self.label, "built": False, "state": "ready", "parts": ["splitter", "runner plan", "launch plan", "step launch", "step finish", "pr", "ci watch", "fix run", "fix pr"],
-                "note": f"Splitter, runner plan, step launch and finish; nothing starts by itself: split-next splits, run-step launches one step, collect reports ended runs, open-pr opens the PR when every step is done, check-ci reads its CI, fix-pr launches one fix run on red (fix cap from Build Studio), collect-fix opens its own stacked PR. Brake: {brake}."}
+        return {"id": self.id, "label": self.label, "built": False, "state": "ready", "parts": ["splitter", "runner plan", "launch plan", "step launch", "step finish", "pr", "ci watch", "fix run", "fix pr", "fix merge"],
+                "note": f"Splitter, runner plan, step launch and finish; nothing starts by itself: split-next splits, run-step launches one step, collect reports ended runs, open-pr opens the PR when every step is done, check-ci reads its CI, fix-pr launches one fix run on red (fix cap from Build Studio), collect-fix opens its own stacked PR, merge-fix merges it in once green. Brake: {brake}."}
 
     def accept(self, item: dict[str, Any]) -> dict[str, Any]:
         rules = item.get("rules") or []
@@ -562,6 +601,16 @@ async def route_collect_fix(request: Request) -> dict[str, Any]:
     u = getattr(request.state, "axf_user", None)
     try:
         return collect_fix(str(b.get("id") or "")[:80], bool(b.get("dryRun")), by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
+    except RuntimeError as e:
+        raise HTTPException(503, str(e)) from None
+
+
+@router.post("/merge-fix")
+async def route_merge_fix(request: Request) -> dict[str, Any]:
+    b = await _body(request)
+    u = getattr(request.state, "axf_user", None)
+    try:
+        return merge_fix(str(b.get("id") or "")[:80], bool(b.get("dryRun")), by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
     except RuntimeError as e:
         raise HTTPException(503, str(e)) from None
 

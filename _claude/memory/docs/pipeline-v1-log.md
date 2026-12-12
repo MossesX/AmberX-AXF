@@ -71,3 +71,11 @@ One line per round of the automatic pipeline build-out loop (spec `/root/axf-arc
   looped fix-pr until the cap). Build Studio: a `fixPr` with no number is its own entry (PIPELINE.md says so). Why: the
   state's NEXT. Result: Build Studio test and pipeline-v1 test all ok (stub gh: PR #88 red, attempt 2 abandoned,
   PR #89 green, merged, built, cap). <!-- axf-plugin:pipeline-v1 -->
+- 2026-12-12T14:10Z round 12 (Opus): merge a green fix in. pipeline-v1 `POST merge-fix` (`{id?, dryRun?}`): for a
+  testing build whose latest fix PR is green, `gh pr view` first (its base must be `claude/pv1-<id>` and its head that
+  fix's own branch; one already merged is not merged twice), `gh pr merge <n> --merge` (never admin, squash, rebase or
+  force), the build's worktree fast-forwarded (`git merge --ff-only`), `android.yml` dispatched once on the build's
+  branch, the fix PR reported merged (ci pending); the build stays testing and `check-ci` reads the build branch at the
+  new head (green → built). Refused while paused; a refused gh merge reports nothing and moves nothing. Why: the state's
+  NEXT; before it a green fix never reached the build's PR. Result: Build Studio test and pipeline-v1 test all ok.
+  <!-- axf-plugin:pipeline-v1 -->

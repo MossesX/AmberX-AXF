@@ -297,6 +297,8 @@ echo "$*" >> "$AXF_HEADLESS_DIR/gh.log"
 case "$1 $2" in
   "pr create") echo "${GH_PR_URL:-https://github.com/o/r/pull/77}" ;;
   "workflow run") exit "${GH_DISPATCH_EXIT:-0}" ;;
+  "pr view") echo "$GH_PR_VIEW" ;;
+  "pr merge") [ -n "$GH_MERGE_INTO" ] && git --git-dir "$GH_ORIGIN" update-ref "refs/heads/$GH_MERGE_INTO" "refs/heads/$GH_MERGE_FROM"; exit "${GH_MERGE_EXIT:-0}" ;;
   "run list") echo "${GH_RUNS:-[]}" ;;
   "run view") case "$*" in *--log-failed*) printf 'console\tbuild\tsome noise\nconsole\tbuild\tError: check-theme.mjs: 1 finding\n' ;;
               *) echo '{"jobs":[{"name":"console","conclusion":"failure"},{"name":"kernel","conclusion":"success"}]}' ;; esac ;;
@@ -431,8 +433,39 @@ it = item(e["id"])
 check(r["state"] == "green" and r.get("fix") == 3 and it["status"] == "testing" and it["build"]["fixPrs"][-1]["state"] == "green",
       f"check-ci: the fix PR's green run marks the fix PR green; the build stays testing until the fix is merged in ({r.get('note')})")
 check(pv("check-ci", {"id": e["id"]})["state"] == "waiting", "check-ci: a green fix PR waits for its merge into the build's branch")
-bs("POST", "pipeline/report", {"id": e["id"], "fixPr": {"number": 89, "url": "u", "touches": ["n.py"], "state": "merged"}})
+# 6f. merge-fix: a green fix PR is merged into the build's branch, the build's worktree fast-forwards, CI is dispatched
+#     once on the build's branch, the fix PR is reported merged; check-ci then reads the build branch at the new head
+bb = f"claude/pv1-{e['id']}"
+check(pv("merge-fix", {"id": "nope"})["state"] == "none", "merge-fix: a build not testing is none")
+r = pv("merge-fix", {"id": e["id"], "dryRun": True})
+check(r["state"] == "plan" and r["fix"] == 3 and "pr merge" not in (HD / "gh.log").read_text() and item(e["id"])["build"]["fixPrs"][-1]["state"] == "green",
+      f"merge-fix dry run: says what it would do, runs no merge, reports nothing ({r.get('note')})")
+bs("POST", "pipeline/pause", {"why": "merge-fix test"})
+check(pv("merge-fix", {"id": e["id"]})["state"] == "refused", "merge-fix: refused while paused")
+bs("POST", "pipeline/resume", {})
+os.environ["GH_PR_VIEW"] = json.dumps({"state": "OPEN", "baseRefName": "main", "headRefName": f"{bb}-fix3"})
+r = pv("merge-fix", {"id": e["id"]})
+check(r["state"] == "refused" and "pr merge" not in (HD / "gh.log").read_text() and item(e["id"])["build"]["fixPrs"][-1]["state"] == "green",
+      f"merge-fix: a PR whose base isn't the build's branch is never merged ({r.get('note')})")
+os.environ.update(GH_PR_VIEW=json.dumps({"state": "OPEN", "baseRefName": bb, "headRefName": f"{bb}-fix3"}),
+                  GH_ORIGIN=str(TMP / "origin.git"), GH_MERGE_INTO=bb, GH_MERGE_FROM=f"{bb}-fix3", GH_MERGE_EXIT="1")
+r = pv("merge-fix", {"id": e["id"]})
+check(r["state"] == "failed" and item(e["id"])["build"]["fixPrs"][-1]["state"] == "green" and sh("rev-parse", "HEAD", cwd=we) == head,
+      f"merge-fix: a merge gh refuses reports nothing, the worktree doesn't move ({r.get('note')})")
+os.environ.update(GH_MERGE_EXIT="0")
+n0 = (HD / "gh.log").read_text().count(f"workflow run android.yml --ref {bb}\n")
+r = pv("merge-fix", {"id": e["id"]})
+it = item(e["id"])
+log = (HD / "gh.log").read_text()
+check(r["state"] == "merged" and r["sha"] == fix3 == sh("rev-parse", "HEAD", cwd=we) and it["status"] == "testing"
+      and it["build"]["fixPrs"][-1]["state"] == "merged" and it["build"]["fixPrs"][-1]["number"] == 89 and it["build"]["ci"]["state"] == "pending",
+      f"merge-fix: fix PR #89 merged, the build's worktree fast-forwarded to it, reported merged, the build stays testing ({r.get('note')})")
+check("pr merge 89 --merge" in log and not re.search(r"--admin|--squash|--rebase|--force", log)
+      and log.count(f"workflow run android.yml --ref {bb}\n") == n0 + 1, "merge-fix: gh pr merge --merge only (no admin, squash, rebase or force), CI dispatched once on the build's branch")
+check(pv("merge-fix", {"id": e["id"]})["state"] == "none", "merge-fix: a fix PR already merged is not merged twice")
 os.environ["GH_RUNS"] = json.dumps([{"databaseId": 8, "status": "completed", "conclusion": "success", "url": "https://ci/8", "headSha": head}])
+check(pv("check-ci", {"id": e["id"]})["state"] == "waiting", "check-ci: after the merge the build branch's run for the old head is not news")
+os.environ["GH_RUNS"] = json.dumps([{"databaseId": 8, "status": "completed", "conclusion": "success", "url": "https://ci/8", "headSha": fix3}])
 r = pv("check-ci", {"id": e["id"]})
 check(r["state"] == "green" and item(e["id"])["status"] == "built" and item(e["id"])["build"]["ci"]["url"] == "https://ci/8", "check-ci: once the fix is merged in, the build branch's green run reports testing -> built")
 check(pv("check-ci", {})["state"] == "none", "check-ci: nothing testing = none")
