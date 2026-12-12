@@ -8,6 +8,10 @@ pipeline later is one adapter swap; nothing in Build Studio changes.
 Typed interfaces: Python `server/pipeline.py` (`PipelineAdapter` Protocol), TypeScript `web/pipeline.ts`. Statuses and
 who may move them: `contract.json` (one file both sides read).
 
+**Locked by a test:** `test.py` (in CI) fails when the table in section 2 differs from `contract.json` → `pipeline`, when
+`StepStatus` in `web/pipeline.ts` differs from `stepStatuses`, or when a build or step the server hands over carries a
+field `QueuedBuild` / `PipelineStep` doesn't declare (or the other way round). Change all of them together.
+
 ## 1. What the pipeline takes
 
 - **The queue.** `GET /api/plugins/build-studio/pipeline/next?limit=n` (or `build-studio@1.next(n)` in process): queued

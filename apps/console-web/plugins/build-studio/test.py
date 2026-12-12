@@ -416,6 +416,10 @@ def run_rules(mode: str) -> None:
           and "Files this step may touch:\n- web/a.tsx" in b2["brief"]
           and b2["brief"].index("Step: Add a button") < b2["brief"].index("Files this step") < b2["brief"].index("Done means:"),
           "the brief template: rules, step, its files, then Done means with the step's own checks first")
+    want_b, want_s = ts_fields("QueuedBuild"), ts_fields("PipelineStep")
+    nxt = get("pipeline/next")["next"][0]
+    check(not [k for k, req in want_b.items() if req and k not in nxt], f"every QueuedBuild field web/pipeline.ts requires is sent (missing: {[k for k, r in want_b.items() if r and k not in nxt]})")
+    check(set(b2) == set(want_s), f"a step sends exactly the PipelineStep fields (sent, not declared: {sorted(set(b2) - set(want_s))}; declared, not sent: {sorted(set(want_s) - set(b2))})")
 
     # voice
     r = post("say", {"text": "new rule Keep it short"})
@@ -455,6 +459,47 @@ def run_pure() -> None:
     check(plugin_services.get("build-studio@1") is not None and plugin_services.get("plans@1") is not None, "provides build-studio@1 and plans@1")
 
 
+def ts_fields(name: str) -> dict[str, bool]:
+    """The fields a TypeScript interface in web/pipeline.ts declares: {field: required}. Nested object types and comments
+    are skipped, so only the interface's own top-level fields count."""
+    import re
+    src = (HERE / "web/pipeline.ts").read_text()
+    m = re.search(r"export interface " + name + r"\b[^{]*\{", src)
+    assert m, f"web/pipeline.ts has no interface {name}"
+    i, depth, body = m.end(), 1, []
+    while depth:
+        c = src[i]
+        depth += c == "{"
+        depth -= c == "}"
+        if depth == 1 and c != "}":
+            body.append(c)
+        i += 1
+    text = re.sub(r"/\*.*?\*/", "", "".join(body), flags=re.S)
+    return {k: not q for k, q in re.findall(r"(?:^|[;\n])\s*(\w+)(\??):", text)}
+
+
+def run_contract_lock() -> None:
+    """The contract can't drift: PIPELINE.md's table, contract.json and web/pipeline.ts say the same thing."""
+    import re
+    print("\nBuild Studio (contract lock: PIPELINE.md, contract.json, web/pipeline.ts)")
+    doc = (HERE / "PIPELINE.md").read_text()
+    table = {}
+    for a, b in re.findall(r"^\| ([a-z-]+) \| ([a-z, -]+) \|$", doc, flags=re.M):
+        if a not in ("from", "---"):
+            table[a] = [x.strip() for x in b.split(",")]
+    check(table == M.CONTRACT["pipeline"], "PIPELINE.md's 'from → may move to' table is contract.json → pipeline, row for row")
+    ts = (HERE / "web/pipeline.ts").read_text()
+    m = re.search(r"export type StepStatus = ([^;]+);", ts)
+    check(bool(m) and re.findall(r"'([a-z-]+)'", m.group(1)) == M.CONTRACT["stepStatuses"], "web/pipeline.ts StepStatus is contract.json → stepStatuses, in order")
+    m = re.search(r"PipelineStatusId = Exclude<Status, ([^>]+)>", ts)
+    excluded = set(re.findall(r"'([a-z-]+)'", m.group(1))) if m else set()
+    by_pipeline = {s["id"] for s in M.CONTRACT["statuses"] if s["by"] == "pipeline"}
+    check(excluded == {s["id"] for s in M.CONTRACT["statuses"]} - by_pipeline - {"queued"}, "PipelineStatusId leaves out exactly the statuses only a person sets")
+    check(all(t in by_pipeline for v in M.CONTRACT["pipeline"].values() for t in v), "the pipeline only ever moves a build into a pipeline status")
+    for line in M.CONTRACT["stepBrief"]["doneMeans"]:
+        check(bool(line.strip()) and line.strip().endswith("."), f"stepBrief default is one full line: {line[:40]}…")
+
+
 def run_real_counts() -> None:
     """The import's counts on the real files (on the VPS, where they are; skipped elsewhere)."""
     files = {"live": "/projects/amberx-axf/_data/plan-studio-2/tree.json", "plan-tree-272": "/root/axf-archive/plan-tree-default-20261211.json",
@@ -471,6 +516,7 @@ def run_real_counts() -> None:
 
 
 run_pure()
+run_contract_lock()
 for mode in ("local", "cutover"):
     run_suite(mode)
     run_rules(mode)

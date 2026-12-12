@@ -31,7 +31,20 @@ export interface QueuedBuild {
   /** `brief` = the one template (server/pipeline.py step_brief): the rules, the step's title and text, the files it may
    *  touch, then `Done means:` = `doneMeans` numbered (the step's own `checks` first, then contract.json → stepBrief.doneMeans).
    *  It is what whoever builds the step is given. */
-  steps: { id: string; title: string; text: string; model: string; files: string[]; checks?: string[]; doneMeans: string[]; brief: string }[];
+  steps: PipelineStep[];
+}
+
+/** The step statuses (contract.json → stepStatuses; test.py fails if they drift). */
+export type StepStatus = 'todo' | 'running' | 'done' | 'failed' | 'skipped';
+
+/** One step as the pipeline takes it: every field the server sends (test.py fails if a field is sent and not declared here,
+ *  or declared and not sent). */
+export interface PipelineStep {
+  id: string; title: string; text: string; model: string; files: string[];
+  /** the step's own "done means" lines (set with step-edit), listed before the contract's defaults */
+  checks: string[];
+  status: StepStatus; done: boolean; result: string; createdAt: string; updatedAt: string;
+  doneMeans: string[]; brief: string;
 }
 
 /** The statuses only the pipeline may set (contract.json → pipeline). */
@@ -45,7 +58,7 @@ export interface PipelineReport {
   branch?: string;
   pr?: { number: number; url: string; base?: string; stackedOn?: number; state?: string };
   ci?: { state: 'pending' | 'green' | 'red' | string; url?: string };
-  steps?: { id: string; status: 'todo' | 'running' | 'done' | 'failed' | 'skipped'; result?: string; files?: string[] }[];
+  steps?: { id: string; status: StepStatus; result?: string; files?: string[] }[];
   /** a fix goes out as its own PR; Build Studio works out which steps it retests (those whose files it touches) */
   fixPr?: { number: number; url: string; touches: string[]; state?: string };
   merged?: { sha?: string; at?: string };
