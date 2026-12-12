@@ -29,3 +29,11 @@ One line per round of the automatic pipeline build-out loop (spec `/root/axf-arc
   failed step blocks, all done = ready for testing, a step outside the groups never runs); `POST next-steps` answers it
   with the briefs of the steps to run, starts nothing. Why: the launcher (next round) must know exactly what to launch,
   and "parallel steps never share a file" is enforced here. Result: pipeline-v1 test.py 35 checks ok, Build Studio test ok. <!-- axf-plugin:pipeline-v1 -->
+- 2026-12-12T11:20Z round 7 (Opus): the launcher's plan and the step finish report, still launching nothing.
+  pipeline-v1 `server/launcher.py`: `POST launch-plan` (`{id?, step?}`) answers exactly what a step's launch would run
+  (one worktree per build off origin/main on `claude/pv1-<id>`, the step's brief as the only hand-over,
+  `deploy/claude-headless.sh` with `--model` Opus or Fable by full id; Sonnet/Haiku/anything else refused, never coerced);
+  `POST finish-step` (`{id, step, since, ok?, result?, dryRun?}`) reports the step done | failed with its files from the
+  build's worktree diff, and fails a step that touched files outside its list (group siblings' files excepted). Why: the
+  real launch next round only runs this argv, and "files it may touch" is now checked, not trusted. Result: pipeline-v1
+  test.py all ok (git worktree in a scratch dir), Build Studio test ok. <!-- axf-plugin:pipeline-v1 -->

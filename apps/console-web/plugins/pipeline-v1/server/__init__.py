@@ -6,6 +6,9 @@ decides: nothing while paused, nothing past the cap), asks `build-studio@1.paral
 that share a file never share a group, order kept, a step with no files runs alone) and reports
 `queued -> splitting -> building` with the groups in the note. `next_steps()` is the runner's plan (server/runner.py):
 for a building build (read through `build-studio@1.running()`), which steps run now; it answers and starts nothing.
+`launch_plan()` (server/launcher.py) says exactly what launching a step would run (worktree per build off main, the
+step's brief, deploy/claude-headless.sh on Opus or Fable only) and starts nothing; `finish_step()` reports a step
+done | failed with the files from its worktree's diff, failing a step that touched files outside its list.
 
 What it never does: write Build Studio's store (it only reports, through `build-studio@1.report`), read the rules table
 (every build arrives with its rules and step briefs), name Build Studio's folder, or start anything by itself. There is
@@ -20,6 +23,7 @@ from typing import Any
 import plugin_services
 from fastapi import APIRouter, HTTPException, Request
 
+from . import launcher
 from .runner import plan_steps
 
 router = APIRouter()
@@ -78,8 +82,7 @@ def next_steps(item_id: str = "") -> dict[str, Any]:
     """The runner's plan for one building build (by id, else the first one building): which steps run now, which are
     running or failed, or whether every step is done (runner.plan_steps). Answers only: starts and reports nothing."""
     s = studio()
-    builds = [b for b in s.running() if b.get("status") == "building"]
-    b = next((x for x in builds if x["id"] == item_id), None) if item_id else (builds[0] if builds else None)
+    b = _building(s, item_id)
     if b is None:
         return {"ok": True, "id": item_id or None, "state": "none",
                 "note": f"{item_id} is not building" if item_id else "no build is building"}
@@ -88,6 +91,55 @@ def next_steps(item_id: str = "") -> dict[str, Any]:
     briefs = {x["id"]: x.get("brief", "") for x in steps}
     return {"ok": True, "id": b["id"], "title": b.get("title", ""), **plan,
             "briefs": {x: briefs[x] for x in plan["run"]}}
+
+
+def _building(s: Any, item_id: str) -> dict[str, Any] | None:
+    builds = [b for b in s.running() if b.get("status") == "building"]
+    return next((x for x in builds if x["id"] == item_id), None) if item_id else (builds[0] if builds else None)
+
+
+def launch_plan(item_id: str = "", step_id: str = "") -> dict[str, Any]:
+    """What launching one step would run (launcher.launch_plan): the build (default the first building), the step
+    (default the first the runner plan says runs now). Answers only: no worktree, brief file or process is made."""
+    s = studio()
+    b = _building(s, item_id)
+    if b is None:
+        return {"ok": True, "state": "none", "note": f"{item_id} is not building" if item_id else "no build is building"}
+    if not step_id:
+        plan = plan_steps(s.parallel_groups(b["id"]), b.get("steps") or [])
+        if not plan["run"]:
+            return {"ok": True, "id": b["id"], "state": plan["state"], "note": plan["note"]}
+        step_id = plan["run"][0]
+    try:
+        return {"ok": True, "id": b["id"], "state": "plan", **launcher.launch_plan(b, step_id)}
+    except ValueError as e:
+        return {"ok": False, "id": b["id"], "state": "refused", "note": str(e)}
+
+
+def finish_step(item_id: str, step_id: str, since: str, ok: bool = True, result: str = "", dry_run: bool = False,
+                by: str = "pipeline-v1") -> dict[str, Any]:
+    """Report one finished step from its build's worktree (launcher.finish_step: done | failed, result, files; files
+    outside its list fail it). The worktree is always the build's own (never taken from the caller)."""
+    s = studio()
+    b = _building(s, item_id) if item_id else None
+    if b is None:
+        return {"ok": False, "state": "none", "note": f"{item_id or '(no id)'} is not building"}
+    group = next((g for g in s.parallel_groups(b["id"]) if step_id in g), [])
+    wt = launcher.data_dir() / "worktrees" / b["id"]
+    if not wt.is_dir():
+        return {"ok": False, "id": b["id"], "state": "none", "note": f"{b['id']} has no worktree yet"}
+    try:
+        rep = launcher.finish_step(b, step_id, wt, since, ok=ok, result=result, siblings=[x for x in group if x != step_id])
+    except (ValueError, RuntimeError) as e:
+        return {"ok": False, "id": b["id"], "state": "refused", "note": str(e)}
+    outside = rep.pop("outside")
+    out = {"ok": True, "id": b["id"], "report": rep, "outside": outside, "dryRun": dry_run}
+    if not dry_run:
+        try:
+            s.report(rep, by)
+        except Exception as e:  # noqa: BLE001 — a refused report is answered, not raised
+            out.update(ok=False, refused=_refusal(e))
+    return out
 
 
 class Adapter:
@@ -103,8 +155,8 @@ class Adapter:
         except RuntimeError as e:
             return {"id": self.id, "label": self.label, "built": False, "state": "error", "note": str(e)}
         brake = "paused" if c.get("paused") else f"{c.get('active', 0)} of {c.get('cap')} running"
-        return {"id": self.id, "label": self.label, "built": False, "state": "ready", "parts": ["splitter", "runner plan"],
-                "note": f"Splitter and runner plan, no step runner yet: a split starts only from split-next; next-steps only answers. Brake: {brake}."}
+        return {"id": self.id, "label": self.label, "built": False, "state": "ready", "parts": ["splitter", "runner plan", "launch plan", "step finish"],
+                "note": f"Splitter, runner plan, launch plan and step finish; nothing launches yet: a split starts only from split-next, next-steps and launch-plan only answer, finish-step reports a step from its worktree. Brake: {brake}."}
 
     def accept(self, item: dict[str, Any]) -> dict[str, Any]:
         rules = item.get("rules") or []
@@ -145,6 +197,27 @@ async def route_split_next(request: Request) -> dict[str, Any]:
     u = getattr(request.state, "axf_user", None)
     try:
         return split_next(bool(b.get("dryRun")), by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
+    except RuntimeError as e:
+        raise HTTPException(503, str(e)) from None
+
+
+@router.post("/launch-plan")
+async def route_launch_plan(request: Request) -> dict[str, Any]:
+    b = await _body(request)
+    try:
+        return launch_plan(str(b.get("id") or "")[:80], str(b.get("step") or "")[:80])
+    except RuntimeError as e:
+        raise HTTPException(503, str(e)) from None
+
+
+@router.post("/finish-step")
+async def route_finish_step(request: Request) -> dict[str, Any]:
+    b = await _body(request)
+    u = getattr(request.state, "axf_user", None)
+    try:
+        return finish_step(str(b.get("id") or "")[:80], str(b.get("step") or "")[:80], str(b.get("since") or "")[:40],
+                           ok=b.get("ok", True) is not False, result=str(b.get("result") or "")[:500],
+                           dry_run=bool(b.get("dryRun")), by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
     except RuntimeError as e:
         raise HTTPException(503, str(e)) from None
 

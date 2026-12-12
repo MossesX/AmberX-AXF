@@ -26,7 +26,8 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[3]
 PLUGINS = HERE.parent
 TMP = Path(tempfile.mkdtemp(prefix="axf-pipeline-v1-test-"))
-os.environ.update(AXF_STATE=str(TMP / "console/state.json"), AXHUB_PROJECTS_DIR=str(TMP / "projects"), AXF_DATA_NO_APP="1")
+os.environ.update(AXF_STATE=str(TMP / "console/state.json"), AXHUB_PROJECTS_DIR=str(TMP / "projects"), AXF_DATA_NO_APP="1",
+                  AXF_PIPELINE_V1_DIR=str(TMP / "pv1"))
 sys.path.insert(0, str(REPO / "apps/console-web/server"))
 sys.path.insert(0, str(REPO / "services/axf-data"))
 
@@ -166,6 +167,52 @@ check(r["state"] == "wait" and r["running"] == [s2] and r["run"] == [], "next-st
 check(item(a["id"])["status"] == "building", "next-steps reports nothing (the build is still building)")
 check(pv("next-steps", {"id": "p-nope"})["state"] == "none", "next-steps: an id that is not building answers none")
 
+# 4c. the launch plan (starts nothing) and the step finish report (from the build's worktree diff)
+LN = sys.modules["axf_console_plugins.pipeline_v1_test.launcher"]
+r = pv("launch-plan", {"id": a["id"]})
+check(r["state"] == "wait" and "argv" not in r, "launch-plan: nothing to launch while group 1 waits on a running step")
+r = pv("launch-plan", {"id": a["id"], "step": s2})
+wt = TMP / "pv1/worktrees" / a["id"]
+check(r["state"] == "plan" and r["model"] == "opus" and r["argv"][-2:] == ["--model", "claude-opus-5-5"], "launch-plan: no model on the plan = the policy default (Opus), by its full id")
+check(r["argv"][1].endswith("deploy/claude-headless.sh") and r["argv"][r["argv"].index("--brief") + 1] == r["briefFile"], "launch-plan: headless Claude through deploy/claude-headless.sh, the brief file as --brief")
+check(r["worktree"] == str(wt) and r["branch"] == f"claude/pv1-{a['id']}" and r["prepare"][-1][3:] == ["worktree", "add", "-b", r["branch"], str(wt), "origin/main"], "launch-plan: one worktree per build, its own branch, off origin/main")
+check("Done means:" in r["brief"] and "b.py" in r["brief"], "launch-plan: the step's brief (rules, files, Done means) is the whole hand-over")
+check(not wt.exists() and not Path(r["briefFile"]).exists(), "launch-plan starts nothing: no worktree, no brief file")
+st2 = lambda m: {"id": "p-x", "model": "", "steps": [{"id": "s1", "model": m, "brief": "b"}]}  # noqa: E731
+check(LN.launch_plan(st2("fable"), "s1")["modelId"] == "claude-fable-5-2", "launch plan: a Fable step runs on Fable")
+for bad in ("sonnet", "haiku", "gpt"):
+    try:
+        LN.launch_plan(st2(bad), "s1")
+        check(False, f"launch plan refuses {bad}")
+    except ValueError as e:
+        check("not allowed" in str(e), f"launch plan refuses {bad} (never coerced down)")
+check(pv("launch-plan", {"id": a["id"], "step": "s-nope"})["state"] == "refused", "launch-plan: an unknown step is refused")
+
+def git(*xs: str) -> str:
+    import subprocess
+    return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(wt), *xs], capture_output=True, text=True, check=True).stdout.strip()
+
+check(pv("finish-step", {"id": a["id"], "step": s2, "since": "abc1234"})["note"].endswith("has no worktree yet"), "finish-step: no worktree yet = nothing reported")
+wt.mkdir(parents=True)
+git("init", "-q"); (wt / "a.py").write_text("a\n"); (wt / "b.py").write_text("b\n"); git("add", "-A"); git("commit", "-qm", "start")
+since = git("rev-parse", "HEAD")
+(wt / "a.py").write_text("a2\n"); (wt / "b.py").write_text("b2\n"); (wt / "z.py").write_text("z\n")
+r = pv("finish-step", {"id": a["id"], "step": s2, "since": since, "dryRun": True})
+st = r["report"]["steps"][0]
+check(st["status"] == "failed" and r["outside"] == ["z.py"] and "z.py" in st["result"], "finish: a file outside the step's list (and its group's) fails the step, named")
+check(st["files"] == ["b.py"], "finish: the step's files are its own (a.py belongs to its group sibling, not counted, not blamed)")
+check(item(a["id"])["steps"][1]["status"] == "running", "finish dry run reports nothing")
+(wt / "z.py").unlink(); git("add", "-A"); git("commit", "-qm", "step 2")
+check(pv("finish-step", {"id": a["id"], "step": s2, "since": "not a sha"})["state"] == "refused", "finish: since must be a commit sha")
+r = pv("finish-step", {"id": a["id"], "step": s2, "since": since, "result": "b.py updated"})
+st = item(a["id"])["steps"][1]
+check(r["ok"] and st["status"] == "done" and st.get("files") == ["b.py"] and st.get("result") == "b.py updated", "finish: committed changes count; reported done with result and files")
+check(pv("next-steps", {"id": a["id"]})["run"] == [s3], "after finish: the runner plan moves on to group 2")
+r = LN.finish_step(item(a["id"]), s3, wt, since, ok=False, result="claude exited 1")
+check(r["steps"][0]["status"] == "failed" and r["steps"][0]["result"] == "claude exited 1", "finish: a failed run is failed whatever the diff says")
+r = LN.finish_step(item(a["id"]), s4, wt, since)
+check(r["steps"][0]["status"] == "done" and r["outside"] == [] and r["steps"][0]["files"] == ["a.py", "b.py"], "finish: a step with no files list runs alone and may touch anything")
+
 # 5. full: the cap (1) holds the next one back
 c2 = bs("POST", "add", {"title": "Wait your turn", "steps": ["y"]})["item"]
 bs("POST", "send", {"id": c2["id"], "to": "queued"})
@@ -185,9 +232,10 @@ check(PV.ADAPTER.status()["state"] == "error", "Build Studio off: status says so
 enabled[STUDIO_DIR.name] = True
 
 # 7. reports only, never starts by itself, never names Build Studio's folder
-src = (HERE / "server/__init__.py").read_text() + (HERE / "server/runner.py").read_text()
+src = "".join((HERE / "server" / f).read_text() for f in ("__init__.py", "runner.py", "launcher.py"))
 check(not re.search(r"\.load\(|\.change\(|data_store|data-store|axf_data", src), "server code never reads or writes a store (reports only)")
 check(not re.search(r"\bthreading\b|\basyncio\.create_task|\bsched\b|while True|on_event|lifespan", src), "server code starts nothing by itself (no thread, task, loop or startup hook)")
+check(not re.search(r"Popen|os\.system|os\.exec|os\.spawn", src) and src.count("subprocess.run(") == 1 and 'subprocess.run(["git", "-C"' in src, "nothing launches yet: the only process it runs is git in a worktree")
 check(f'"{STUDIO_DIR.name}"' not in src and f"plugins/{STUDIO_DIR.name}" not in src, "server code never names Build Studio's folder (capabilities only)")
 check(not re.search(r"sonnet|haiku|ANTHROPIC_API_KEY", src, re.I), "no Sonnet / Haiku / API-key anything")
 
