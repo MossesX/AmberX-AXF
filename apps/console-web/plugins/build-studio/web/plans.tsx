@@ -1,16 +1,17 @@
 /**
  * The Plans tab: every plan in one framework DataGrid (three-line rows, columns you can hide and sort, Eastern dates),
- * and the plan editor beside it (under it on a phone): title, notes, priority, model, and the steps with full control
+ * and the plan editor beside it (under it on a phone): the title, then three collapsible sections (Notes, Options = priority,
+ * model, kind of build and tags, Steps; open / closed remembered per section), the steps with full control
  * (add above / below / at the end, edit inline, done, reorder by drag or Alt+↑ / Alt+↓, move to another plan, remove
  * with undo). Right-click or long-press anything for what can be done to that one thing (ctxmenu.tsx).
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button, Checkbox, Icon, IconButton, Note, PageToolbar, SelectField, useRuntime } from '@console/axf/react';
 import { DataGrid, type GridColumn } from '@console/axf/libs/datagrid';
 import { registerZone, startDrag } from '@console/axf/libs/dnd';
 import {
-  MODELS, PRIORITIES, RULE_SCOPES, STUDIO_MOVES, addPlan, addStep, archivePlan, byId, editPlan, editStep, moveStep, movePlan, patchStore, recall, removeStep, send, toggleStep, useStudio,
-  type Item, type Status, type Step,
+  MODELS, PRIORITIES, RULE_SCOPES, SECTION_LABELS, STUDIO_MOVES, setSection, addPlan, addStep, archivePlan, byId, editPlan, editStep, moveStep, movePlan, patchStore, recall, removeStep, send, toggleStep, useStudio,
+  type Item, type Section, type Status, type Step,
 } from './api';
 import { GRIDS, openMenuFor } from './ctxmenu';
 import { AutoText, Cell, DateCell, Draft, StatusBadge, W, excerpt, sortBy, stamp, ts, useGridPrefs } from './parts';
@@ -112,24 +113,36 @@ export function PlanEditor({ it }: { it: Item }) {
       {!ed && <Note tone="info">{it.label}: the pipeline has this one, so its plan can't change now.{next.includes('planned') ? ' Recall it to edit.' : ''}</Note>}
       {ed ? <Draft label="Title" value={it.title} onSave={(v) => { if (v.trim()) void editPlan(it.id, { title: v }); }} className="axp-bs-title" />
         : <h2 className="axp-bs-title-ro">{it.title}</h2>}
-      {ed ? <Draft label="Notes" hint="Why, what done looks like, links. Saved when you leave the box (or Ctrl+Enter)." value={it.notes} onSave={(v) => void editPlan(it.id, { notes: v })} />
-        : <div className="axp-bs-prose">{it.notes || 'No notes.'}</div>}
-      {ed && (
-        <div className="axp-bs-row2">
-          <SelectField label="Priority" value={it.priority} options={PRIORITIES.map((p) => ({ value: p, label: p || 'None' }))} onChange={(v) => void editPlan(it.id, { priority: v })} />
-          <SelectField label="Model" value={it.model} options={MODELS.map((m) => ({ value: m, label: cap(m) }))} onChange={(v) => void editPlan(it.id, { model: v })} />
-        </div>
-      )}
-      {ed && (
-        <fieldset className="axp-bs-scopes">
-          <legend>Kind of build (picks the rules it reads)</legend>
-          {RULE_SCOPES.filter((x) => x.id !== 'all').map((x) => (
-            <Checkbox key={x.id} label={x.label} title={x.help} checked={it.scopes.includes(x.id)}
-              onChange={(v) => void editPlan(it.id, { scopes: v ? [...it.scopes, x.id] : it.scopes.filter((y) => y !== x.id) })} />
-          ))}
-          <p className="axp-bs-muted">{it.scopes.length ? 'It reads the rules for all builds and for these.' : 'None picked: it reads every rule that is on.'}</p>
-        </fieldset>
-      )}
+      <PlanSection k="notes" summary={it.notes ? excerpt(it.notes, 60) : 'No notes yet'}>
+        {ed ? <Draft placeholder="Notes: why, what done looks like, links. Saved when you leave the box (or Ctrl+Enter)." value={it.notes} onSave={(v) => void editPlan(it.id, { notes: v })} />
+          : <div className="axp-bs-prose">{it.notes || 'No notes.'}</div>}
+      </PlanSection>
+      <PlanSection k="options" summary={optionsSummary(it)}>
+        {ed ? (
+          <div className="axp-bs-row2">
+            <SelectField label="Priority" value={it.priority} options={PRIORITIES.map((p) => ({ value: p, label: p || 'None' }))} onChange={(v) => void editPlan(it.id, { priority: v })} />
+            <SelectField label="Model" value={it.model} options={MODELS.map((m) => ({ value: m, label: cap(m) }))} onChange={(v) => void editPlan(it.id, { model: v })} />
+          </div>
+        ) : (
+          <dl className="axp-bs-meta">
+            <dt>Priority</dt><dd>{it.priority || 'None'}</dd>
+            <dt>Model</dt><dd>{cap(it.model)}</dd>
+            <dt>Kind of build</dt><dd>{scopeText(it.scopes)}</dd>
+            {it.tags.length > 0 && <><dt>Tags</dt><dd>{it.tags.join(', ')}</dd></>}
+          </dl>
+        )}
+        {ed && (
+          <fieldset className="axp-bs-scopes">
+            <legend>Kind of build (picks the rules it reads)</legend>
+            {RULE_SCOPES.filter((x) => x.id !== 'all').map((x) => (
+              <Checkbox key={x.id} label={x.label} title={x.help} checked={it.scopes.includes(x.id)}
+                onChange={(v) => void editPlan(it.id, { scopes: v ? [...it.scopes, x.id] : it.scopes.filter((y) => y !== x.id) })} />
+            ))}
+            <p className="axp-bs-muted">{it.scopes.length ? 'It reads the rules for all builds and for these.' : 'None picked: it reads every rule that is on.'}</p>
+          </fieldset>
+        )}
+        {ed && it.tags.length > 0 && <p className="axp-bs-muted">Tags: {it.tags.join(', ')}</p>}
+      </PlanSection>
       <div className="axp-bs-actions">
         {next.includes('pending') && <Button icon="clock" onClick={() => void send(it.id, 'pending')}>Send to pending</Button>}
         {next.includes('queued') && <Button icon="list" tone="primary" disabled={!it.steps.length} onClick={() => void send(it.id, 'queued')}>Send to queued</Button>}
@@ -138,7 +151,10 @@ export function PlanEditor({ it }: { it: Item }) {
         {['planned', 'pending', 'queued', 'failed', 'landed'].includes(it.status) && <Button icon="box" onClick={() => void archivePlan(it.id)}>Archive</Button>}
       </div>
       {next.includes('queued') && !it.steps.length && <p className="axp-bs-muted">Add a step before queueing it.</p>}
-      <Steps it={it} />
+      <PlanSection k="steps"
+        aside={<span className="axp-bs-muted">{it.stepsDone}/{it.steps.length} done</span>}>
+        <Steps it={it} />
+      </PlanSection>
       <dl className="axp-bs-meta">
         <dt>Created</dt><dd>{stamp(it.createdAt)}{it.by ? ` by ${it.by}` : ''}</dd>
         <dt>Updated</dt><dd>{stamp(it.updatedAt)}</dd>
@@ -152,6 +168,34 @@ export function PlanEditor({ it }: { it: Item }) {
         </details>
       )}
     </div>
+  );
+}
+
+/* ---------------------------------------------------------------- collapsible sections */
+
+const scopeText = (scopes: string[]) => (scopes.length ? scopes.map((x) => RULE_SCOPES.find((r) => r.id === x)?.label ?? x).join(', ') : 'Any (reads every rule that is on)');
+const optionsSummary = (it: Item) => [it.priority || 'No priority', cap(it.model), it.scopes.length ? scopeText(it.scopes) : '', it.tags.join(', ')].filter(Boolean).join(' · ');
+
+/**
+ * One collapsible section of the plan editor (Notes, Options, Steps). The header (a framework Button, so it is also
+ * `button:<label>` for console-control@1) stays showing when collapsed, with the chevron and a one-line summary, and a
+ * tap anywhere on it opens or collapses the body. Open / closed is remembered per section (`setSection`); voice and
+ * the console reach it through `build-studio.collapse-<section>` / `build-studio.open-<section>`.
+ */
+export function PlanSection({ k, summary, aside, children }: { k: Section; summary?: ReactNode; aside?: ReactNode; children: ReactNode }) {
+  const open = useStudio().sections[k];
+  const bodyId = useId();
+  const label = SECTION_LABELS[k];
+  return (
+    <section className="axp-bs-sect" data-open={open ? 'true' : 'false'} data-bs-section={k} aria-label={label}>
+      <div className="axp-bs-sect__head">
+        <Button tone="ghost" icon={open ? 'chevron-down' : 'chevron-right'} id={`build-studio-section-${k}`} className="axp-bs-sect__toggle"
+          aria-expanded={open} aria-controls={bodyId} title={`${open ? 'Collapse' : 'Open'} ${label}`} onClick={() => setSection(k)}>{label}</Button>
+        {aside}
+      </div>
+      {!open && summary ? <p className="axp-bs-muted axp-bs-sect__summary">{summary}</p> : null}
+      {open && <div className="axp-bs-sect__body" id={bodyId}>{children}</div>}
+    </section>
   );
 }
 
@@ -176,7 +220,7 @@ export function Steps({ it }: { it: Item }) {
   const go = () => { const t = title.trim(); if (!t) return; setTitle(''); void addStep(it.id, { title: t, at: 'end' }); };
   return (
     <section className="axp-bs-steps" aria-label="Steps">
-      <h3 className="axp-bs-h3">Steps <span className="axp-bs-muted">{it.stepsDone}/{it.steps.length} done{ed ? ' · drag the grip or Alt+↑ / Alt+↓ to reorder' : ''}</span></h3>
+      {ed && it.steps.length > 1 && <p className="axp-bs-muted">Drag the grip or Alt+↑ / Alt+↓ to reorder.</p>}
       {!it.steps.length && <p className="axp-bs-muted">No steps yet.</p>}
       <ol className="axp-bs-steplist">
         {it.steps.map((st, i) => <StepRow key={st.id} it={it} st={st} n={i} editing={s.editStep === st.id} />)}
