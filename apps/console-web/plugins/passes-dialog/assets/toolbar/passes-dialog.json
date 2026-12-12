@@ -1,0 +1,38 @@
+{
+  "$axf": "asset@1",
+  "type": "toolbar",
+  "id": "passes-dialog",
+  "name": "Passes",
+  "version": "1.0.0",
+  "description": "The Passes dialog's toolbar: refresh, grant a pass, add an approval rule, and axHub's Go pass page.",
+  "author": "AmberX AXF",
+  "tags": [
+    "page",
+    "passes",
+    "dialog"
+  ],
+  "data": {
+    "scope": "view:passes",
+    "slot": "dialog",
+    "variant": "icons-labels",
+    "align": "start",
+    "showSearch": false,
+    "overflow": {
+      "when": "auto",
+      "keep": 2,
+      "label": "More"
+    },
+    "groups": [
+      {
+        "id": "main",
+        "label": "Passes",
+        "items": [
+          { "id": "refresh", "icon": "refresh", "label": "Refresh", "action": "action:passes.refresh", "priority": 300 },
+          { "id": "grant", "icon": "key", "label": "Grant pass", "action": "action:passes.veto.new", "priority": 250 },
+          { "id": "add-rule", "icon": "plus", "label": "Add rule", "action": "action:passes.rules.new", "priority": 200 },
+          { "id": "go-pass", "icon": "external", "label": "Go pass", "action": "action:passes.go-pass", "priority": 100 }
+        ]
+      }
+    ]
+  }
+}

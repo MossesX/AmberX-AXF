@@ -1,0 +1,174 @@
+{
+  "$axf": "plugin@1",
+  "id": "ai.amberx.axf.console.passes-dialog",
+  "name": "Passes",
+  "version": "0.1.0",
+  "kind": "module",
+  "apiLevel": 1,
+  "author": "Brett",
+  "description": "A small dialog for axHub's approval rules and the passes on now. Approval rules: per axHub service an ordered list of match-pattern rules (which tools, allow / veto / confirm / deny, how long a veto holds) to add, edit, reorder, turn on and off and remove; edits are a draft and only Brett's own click saves them on axHub. Passes: the console's veto passes (control-pass@1, through the control@1 capability) and axHub's timed passes (through the hub-pages relay), what each covers, who started it, time left; grant one, end one; a link to axHub's Go pass. Open it from the shield on the banner (with the count of passes on), a right-click on the page or the banner, the menu, or by saying \"open passes\".",
+  "targets": [
+    "axf-console"
+  ],
+  "provides": [
+    "dialog:passes",
+    "settings-tab:passes-dialog",
+    "asset:action-button/passes",
+    "asset:counter/passes"
+  ],
+  "scopes": [
+    "ROUTES"
+  ],
+  "enabledByDefault": true,
+  "optional": [
+    "control@1"
+  ],
+  "banner": false,
+  "tabable": false,
+  "lifecycle": {
+    "$axf": "plugin-lifecycle@1",
+    "dataDir": ".axf-console/plugins/passes-dialog",
+    "env": [
+      "AXHUB_URL",
+      "AXHUB_TOKEN",
+      "AXF_PASSES_DIR"
+    ],
+    "mentions": [
+      "CLAUDE.md",
+      "_claude/memory/STATUS.md",
+      "_claude/THREADS.md",
+      "_claude/memory/docs/passes-dialog-log.md",
+      "_claude/builds/reports/passes-dialog.md",
+      "apps/console-web/plugins/README.md",
+      ".github/workflows/android.yml"
+    ]
+  },
+  "commands": {
+    "$axf": "plugin-commands@1",
+    "auto": true,
+    "items": [
+      {
+        "route": "GET /rules",
+        "id": "rules",
+        "title": "Approval rules",
+        "readOnly": true,
+        "description": "axHub's approval rules per service (match, decision, hold, on/off), what each decides now, the unsaved draft, and whether this caller may save (Brett only)."
+      },
+      {
+        "route": "POST /rules/stage",
+        "id": "rules-stage",
+        "title": "Stage an approval rule edit",
+        "description": "One edit to the draft: op add | edit | remove | move | toggle | set | clear-own | discard | saved, with service, index (0-based), to, rule {match, policy, vetoSeconds}, on. Nothing changes on axHub until Brett saves in the Passes dialog.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "enum": [
+                "add",
+                "edit",
+                "remove",
+                "move",
+                "toggle",
+                "set",
+                "clear-own",
+                "discard",
+                "saved"
+              ]
+            },
+            "service": {
+              "type": "string"
+            },
+            "index": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "to": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "rule": {
+              "type": "object"
+            },
+            "on": {
+              "type": "boolean"
+            },
+            "clearOwn": {
+              "type": "boolean"
+            },
+            "rules": {
+              "type": "array"
+            }
+          },
+          "required": [
+            "op"
+          ]
+        }
+      },
+      {
+        "route": "GET /veto-passes",
+        "id": "veto-passes",
+        "title": "Console veto passes",
+        "readOnly": true,
+        "description": "Every veto pass scope: the pass on now (time left, who approved it), any request waiting for Brett, recent passes, the longest pass."
+      },
+      {
+        "route": "POST /veto-passes/grant",
+        "id": "veto-grant",
+        "title": "Start a veto pass",
+        "description": "{scope (default all), minutes, reason}. From anyone but Brett's own browser this files a request that waits for him.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "scope": {
+              "type": "string"
+            },
+            "minutes": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "route": "POST /veto-passes/revoke",
+        "id": "veto-revoke",
+        "title": "End a veto pass",
+        "description": "{scope (default all)}: ends the pass now and drops a waiting request.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "scope": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    ]
+  },
+  "tokens": {
+    "$axf": "token-registry@1",
+    "uses": [
+      "--fx-border",
+      "--fx-border-w",
+      "--fx-dens-gap-sm",
+      "--fx-dens-gap-xs",
+      "--fx-font-mono",
+      "--fx-muted",
+      "--fx-opacity-muted",
+      "--fx-radius-md",
+      "--fx-row-h",
+      "--fx-type-root-sm"
+    ],
+    "defines": []
+  },
+  "builtWith": {
+    "model": "opus",
+    "builtAt": "2026-12-12"
+  },
+  "help": "help.json",
+  "opens": "dialog"
+}

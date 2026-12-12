@@ -1,0 +1,44 @@
+{
+  "$axf": "asset@1",
+  "type": "help",
+  "id": "passes-help",
+  "name": "Passes help",
+  "version": "0.1.0",
+  "description": "Help mode entries for the Passes plugin (help@1): the Passes dialog, its toolbar, the approval rules and the passes.",
+  "author": "Brett",
+  "tags": [
+    "help"
+  ],
+  "data": {
+    "scope": "plugin:passes-dialog",
+    "entries": [
+      { "target": "action:passes.open", "kind": "menu-item", "title": "Passes", "text": "Opens the Passes dialog: axHub's approval rules and the passes on now. The shield on the banner, a right-click on the page or the banner, and saying \"open passes\" do the same." },
+      { "target": "passes", "kind": "tab", "title": "Passes", "text": "The passes on now: the console's veto passes and axHub's timed passes, what each covers, who started it and how long it has left. Settings → Plugins → Passes holds the banner button's settings." },
+      { "target": "approval-rules", "kind": "tab", "title": "Approval rules", "text": "axHub's rules for each service: which tools, what happens to them (run at once, veto countdown, confirm, deny) and how long a veto holds. The first rule that matches a tool decides it." },
+      { "target": "refresh", "kind": "button", "title": "Refresh", "text": "Reads the approval rules and the passes again from axHub and the console." },
+      { "target": "grant-pass", "kind": "button", "title": "Grant pass", "text": "Opens the form to start a pass: a console veto pass (console commands skip the veto) or an axHub pass (calls to one service skip it), for a number of minutes." },
+      { "target": "add-rule", "kind": "button", "title": "Add rule", "text": "Opens the form for a new approval rule. It goes into the draft; nothing changes on axHub until you save." },
+      { "target": "go-pass", "kind": "button", "title": "Go pass", "text": "Opens axHub's Go pass page in a new tab. A Claude session that can't reach axHub waits until you give it a go there." },
+      { "target": "open-the-go-pass-on-axhub", "kind": "button", "title": "Open the Go pass on axHub", "text": "Opens axHub's Go pass page in a new tab, where you let a Claude session that can't reach axHub work for a while." },
+      { "target": "yes", "kind": "button", "title": "Yes", "text": "Answers the question above it: removes the rule from the draft, or ends the pass now." },
+      { "target": "cancel", "kind": "button", "title": "Cancel", "text": "Closes the form or the question without changing anything." },
+      { "target": "edit", "kind": "button", "title": "Edit", "text": "Opens this rule's fields: which tools, the decision and the hold." },
+      { "target": "update-rule", "kind": "button", "title": "Update rule", "text": "Puts the changed fields into the draft. Save on axHub sends the draft." },
+      { "target": "up", "kind": "button", "title": "Up", "text": "Moves the rule one place up. Rules higher up are checked first." },
+      { "target": "down", "kind": "button", "title": "Down", "text": "Moves the rule one place down." },
+      { "target": "remove", "kind": "button", "title": "Remove", "text": "Asks first, then removes the rule from the draft." },
+      { "target": "add-to", "kind": "button", "title": "Add to", "text": "Adds the new rule to that service's draft, above a closing catch-all rule." },
+      { "target": "service", "kind": "field", "title": "Service", "text": "The axHub service the rule or the pass is for, such as vps or axf-console." },
+      { "target": "save-on-axhub", "kind": "button", "title": "Save on axHub", "text": "Sends the draft to axHub from this browser on your own axHub sign-in. Only your own click saves; sessions, MCP and voice only stage edits. Rules that are off stay out." },
+      { "target": "discard", "kind": "button", "title": "Discard", "text": "Drops the unsaved edits. Rules you turned off stay off. axHub was never changed." },
+      { "target": "sign-in-to-axhub", "kind": "button", "title": "Sign in to axHub", "text": "Opens axHub's sign-in and comes back here; the draft waits." },
+      { "target": "scope-control-target-matches-anything", "kind": "field", "title": "Scope", "text": "For an axHub pass: the console targets it covers, such as tokens.theme; * matches anything." },
+      { "target": "tools-empty-every-tool-in-the-scope", "kind": "field", "title": "Tools", "text": "For an axHub pass: the tools it covers, separated by commas. Empty covers every tool in the scope." },
+      { "target": "start-pass", "kind": "button", "title": "Start pass", "text": "Starts the pass now. One you start here runs at once; one a session asks for waits for you. Destructive tools are never covered." },
+      { "target": "end", "kind": "button", "title": "End", "text": "Asks first, then ends this pass now." },
+      { "target": "open-passes", "kind": "button", "title": "Open Passes", "text": "Opens the Passes dialog." },
+      { "target": "show-the-passes-button-on-the-banner", "kind": "field", "title": "Show the Passes button on the banner", "text": "Shows the shield on the banner, with the number of passes on now. Off hides it; the dialog still opens from the menus." }
+    ],
+    "intros": []
+  }
+}

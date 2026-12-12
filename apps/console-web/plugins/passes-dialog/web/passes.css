@@ -1,0 +1,21 @@
+/* Passes dialog: layout only. Every control is a framework control; sizes, colours and spacing are theme tokens. */
+.axp-passes-dialog { display: flex; flex-direction: column; gap: var(--fx-dens-gap-sm); min-width: 0; }
+.axp-passes-dialog__bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-xs); }
+.axp-passes-dialog__hint { color: var(--fx-muted); font-size: var(--fx-type-root-sm); }
+.axp-passes-dialog__body { min-width: 0; }
+.axp-passes-dialog__panel { padding-block-start: var(--fx-dens-gap-sm); min-width: 0; }
+.axp-passes-dialog__stack { display: flex; flex-direction: column; gap: var(--fx-dens-gap-sm); min-width: 0; }
+.axp-passes-dialog__card { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xs); padding: var(--fx-dens-gap-sm); border: var(--fx-border-w) solid var(--fx-border); border-radius: var(--fx-radius-md); min-width: 0; }
+.axp-passes-dialog__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--fx-dens-gap-xs); }
+.axp-passes-dialog__rule { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xs); padding: var(--fx-dens-gap-xs); border-block-start: var(--fx-border-w) solid var(--fx-border); min-width: 0; }
+.axp-passes-dialog__rule.is-off { opacity: var(--fx-opacity-muted); }
+.axp-passes-dialog__rule-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-xs); min-width: 0; }
+.axp-passes-dialog__num { color: var(--fx-muted); font-variant-numeric: tabular-nums; }
+.axp-passes-dialog__match { font-family: var(--fx-font-mono); overflow-wrap: anywhere; min-width: 0; }
+.axp-passes-dialog__grow { flex: 1 1 0; }
+.axp-passes-dialog__sub { margin: 0; color: var(--fx-muted); font-size: var(--fx-type-root-sm); overflow-wrap: anywhere; }
+.axp-passes-dialog__row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-xs); }
+.axp-passes-dialog__fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--fx-row-h) * 6)), 1fr)); gap: var(--fx-dens-gap-xs); }
+.axp-passes-dialog__ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--fx-dens-gap-xs); overflow-wrap: anywhere; }
+.axp-passes-dialog__edit { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xs); }
+.axp-passes-dialog__ctx { position: fixed; }

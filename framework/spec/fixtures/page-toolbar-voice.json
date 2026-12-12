@@ -431,6 +431,34 @@
       "asset": "notify-control"
     },
     {
+      "phrase": "press refresh on the passes toolbar",
+      "toolbar": "passes.dialog",
+      "button": "refresh",
+      "address": "toolbar:passes.dialog/button:refresh",
+      "asset": "passes-dialog"
+    },
+    {
+      "phrase": "press grant pass on the passes toolbar",
+      "toolbar": "passes.dialog",
+      "button": "grant",
+      "address": "toolbar:passes.dialog/button:grant",
+      "asset": "passes-dialog"
+    },
+    {
+      "phrase": "press add rule on the passes toolbar",
+      "toolbar": "passes.dialog",
+      "button": "add-rule",
+      "address": "toolbar:passes.dialog/button:add-rule",
+      "asset": "passes-dialog"
+    },
+    {
+      "phrase": "press go pass on the passes toolbar",
+      "toolbar": "passes.dialog",
+      "button": "go-pass",
+      "address": "toolbar:passes.dialog/button:go-pass",
+      "asset": "passes-dialog"
+    },
+    {
       "phrase": "press open phone menu on the overlay menu toolbar",
       "toolbar": "phone-connect-overlay-menu",
       "button": "open",
