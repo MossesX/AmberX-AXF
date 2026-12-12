@@ -298,7 +298,8 @@ case "$1 $2" in
   "pr create") echo "https://github.com/o/r/pull/77" ;;
   "workflow run") exit "${GH_DISPATCH_EXIT:-0}" ;;
   "run list") echo "${GH_RUNS:-[]}" ;;
-  "run view") echo '{"jobs":[{"name":"console","conclusion":"failure"},{"name":"kernel","conclusion":"success"}]}' ;;
+  "run view") case "$*" in *--log-failed*) printf 'console\tbuild\tsome noise\nconsole\tbuild\tError: check-theme.mjs: 1 finding\n' ;;
+              *) echo '{"jobs":[{"name":"console","conclusion":"failure"},{"name":"kernel","conclusion":"success"}]}' ;; esac ;;
   *) exit 2 ;;
 esac
 """)
@@ -342,20 +343,52 @@ os.environ["GH_RUNS"] = json.dumps([{"databaseId": 5, "status": "completed", "co
 check(pv("check-ci", {"id": e["id"]})["state"] == "waiting", "check-ci: a run for an older commit is not this PR's result")
 os.environ["GH_RUNS"] = json.dumps([{"databaseId": 6, "status": "in_progress", "conclusion": "", "url": "u", "headSha": head}])
 check(pv("check-ci", {"id": e["id"]})["state"] == "waiting", "check-ci: a run still going waits")
-os.environ["GH_RUNS"] = json.dumps([{"databaseId": 7, "status": "completed", "conclusion": "failure", "url": "https://ci/7", "headSha": head}])
+os.environ["GH_RUNS"] = json.dumps([{"databaseId": 7, "status": "completed", "conclusion": "failure", "url": "https://github.com/o/r/actions/runs/7", "headSha": head}])
 r = pv("check-ci", {"id": e["id"]})
 it = item(e["id"])
 check(r["state"] == "red" and r["failing"] == ["console"] and it["status"] == "fix-pr" and it["build"]["ci"]["state"] == "failure"
       and "console" in it["history"][-1].get("why", ""), f"check-ci: red reports testing -> fix-pr naming the failing jobs ({r.get('note')})")
+# 6d. the fix run on red: its own branch and worktree off the build's branch, the fix brief, once per attempt
+check(pv("fix-pr", {"dryRun": True})["id"] == e["id"] and pv("fix-pr", {"id": "nope"})["state"] == "none", "fix-pr: finds the build in fix-pr; anything else is none")
+wf = TMP / "pv1/worktrees" / f"{e['id']}-fix1"
+r = pv("fix-pr", {"id": e["id"], "dryRun": True})
+check(r["state"] == "plan" and r["attempt"] == 1 and r["branch"] == f"claude/pv1-{e['id']}-fix1" and r["base"] == f"origin/claude/pv1-{e['id']}"
+      and r["model"] == "opus" and not wf.exists(), "fix-pr dry run: attempt 1 on its own branch off the build's branch, on Opus, nothing made")
+check(r["failing"] == ["console"] and "- console" in r["brief"] and "check-theme.mjs: 1 finding" in r["brief"] and "attempt 1 of 3" in r["brief"]
+      and "PR #77" in r["brief"] and "Done means:" in r["brief"] and "never push or open a PR yourself" in r["brief"],
+      "fix brief: the PR, the attempt of the cap, the failing jobs, the log tail and Done means")
+bs("POST", "pipeline/pause", {"why": "fix test"})
+check(pv("fix-pr", {"id": e["id"]})["state"] == "refused" and not wf.exists(), "fix-pr: refused while paused, nothing made")
+bs("POST", "pipeline/resume", {})
+os.environ.update(STUB_TOUCH="m.py", STUB_EXIT="0")
+r = pv("fix-pr", {"id": e["id"]})
+check(r["state"] == "started" and wf.is_dir() and sh("rev-parse", "--abbrev-ref", "HEAD", cwd=wf) == f"claude/pv1-{e['id']}-fix1"
+      and sh("rev-parse", "refs/pv1/fix1", cwd=wf) == head == r["since"], f"fix-pr: launched in its own worktree at the build branch's head, start kept as refs/pv1/fix1 ({r.get('note')})")
+for _ in range(100):
+    if f'"{r["name"]}"' in (HD / "events.jsonl").read_text():
+        break
+    time.sleep(0.1)
+check("check-theme.mjs" in (HD / f"{r['name']}.brief").read_text(), "fix-pr: the launcher got the fix brief")
+it = item(e["id"])
+check(it["status"] == "fix-pr" and "fix 1 of 3 started" in it["build"]["pipeline"]["note"], "fix-pr: the start is reported as a note, the status stays fix-pr")
+r2 = pv("fix-pr", {"id": e["id"]})
+check(r2["state"] in ("running", "ended") and (HD / "events.jsonl").read_text().count(f'"{r["name"]}"') == 1, f"fix-pr: an attempt already launched is answered, never launched twice ({r2['state']})")
 bs("POST", "pipeline/report", {"id": e["id"], "status": "testing", "note": "fixed (test)"})
 os.environ["GH_RUNS"] = json.dumps([{"databaseId": 8, "status": "completed", "conclusion": "success", "url": "https://ci/8", "headSha": head}])
 r = pv("check-ci", {"id": e["id"]})
 check(r["state"] == "green" and item(e["id"])["status"] == "built" and item(e["id"])["build"]["ci"]["url"] == "https://ci/8", "check-ci: green reports testing -> built with the run")
 check(pv("check-ci", {})["state"] == "none", "check-ci: nothing testing = none")
-bs("POST", "pipeline/report", {"id": e["id"], "status": "failed", "note": "pr test over"})
+for n in (501, 502, 503):
+    bs("POST", "pipeline/report", {"id": e["id"], "status": "fix-pr", "fixPr": {"number": n, "url": "u", "touches": ["m.py"]}})
+    bs("POST", "pipeline/report", {"id": e["id"], "status": "testing"})
+bs("POST", "pipeline/report", {"id": e["id"], "status": "fix-pr", "note": "red again"})
+check(pv("fix-pr", {"id": e["id"], "dryRun": True})["state"] == "failed" and item(e["id"])["status"] == "fix-pr", "fix cap: dry run says it would give up, reports nothing")
+r = pv("fix-pr", {"id": e["id"]})
+check(r["state"] == "failed" and item(e["id"])["status"] == "failed" and "fix cap reached" in item(e["id"])["history"][-1].get("why", ""),
+      "fix cap: past Build Studio's fixCap the build is reported failed, no fourth fix run")
 
 # 7. reports only, never starts by itself, never names Build Studio's folder
-src = "".join((HERE / "server" / f).read_text() for f in ("__init__.py", "runner.py", "launcher.py", "prci.py"))
+src = "".join((HERE / "server" / f).read_text() for f in ("__init__.py", "runner.py", "launcher.py", "prci.py", "fixer.py"))
 check(not re.search(r"\.load\(|\.change\(|data_store|data-store|axf_data", src), "server code never reads or writes a store (reports only)")
 check(not re.search(r"\bthreading\b|\basyncio\.create_task|\bsched\b|while True|on_event|lifespan", src), "server code starts nothing by itself (no thread, task, loop or startup hook)")
 check(not re.search(r"os\.system|os\.exec|os\.spawn|shell=True", src) and src.count("subprocess.run(") == 3 and "subprocess.run(argv, cwd=cwd" in src

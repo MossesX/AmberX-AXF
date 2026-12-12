@@ -30,8 +30,9 @@
     "landing":   ["landed", "fix-pr", "built", "failed"]
   },
   "pipelineControl": {
-    "description": "The brake on the pipeline (model.room): while paused, pipeline/next hands out nothing and a report that starts a build (queued -> splitting or building) is refused; builds already started keep reporting. `cap` = how many builds may be in the pipeline at once; raising it is a reviewed change to this file, never a tool call.",
+    "description": "The brake on the pipeline (model.room): while paused, pipeline/next hands out nothing and a report that starts a build (queued -> splitting or building) is refused; builds already started keep reporting. `cap` = how many builds may be in the pipeline at once; raising it is a reviewed change to this file, never a tool call. `fixCap` = how many fix PRs one build may get; a report with one more is refused (report the build failed instead).",
     "cap": 1,
+    "fixCap": 3,
     "starts": ["splitting", "building"]
   },
   "stepStatuses": ["todo", "running", "done", "failed", "skipped"],

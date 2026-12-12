@@ -104,7 +104,17 @@ def ci_state(branch: str, head: str, cwd: Path) -> dict[str, Any]:
         return {"state": "waiting", "url": r.get("url"), "run": r.get("databaseId"), "note": f"CI {r.get('status') or 'queued'}"}
     if r.get("conclusion") == "success":
         return {"state": "green", "url": r.get("url"), "run": r.get("databaseId"), "note": "CI green"}
-    jobs = json.loads(_run([gh(), "run", "view", str(r.get("databaseId")), "--json", "jobs"], cwd) or "{}").get("jobs") or []
-    failing = [j.get("name", "?") for j in jobs if j.get("conclusion") in RED]
+    failing = failing_jobs(str(r.get("databaseId")), cwd)
     return {"state": "red", "url": r.get("url"), "run": r.get("databaseId"), "failing": failing,
             "note": f"CI red ({r.get('conclusion')}): " + (", ".join(failing[:8]) or "no failing job named")}
+
+
+def failing_jobs(run: str, cwd: Path) -> list[str]:
+    """The names of a run's jobs that ended red."""
+    jobs = json.loads(_run([gh(), "run", "view", str(run), "--json", "jobs"], cwd) or "{}").get("jobs") or []
+    return [j.get("name", "?") for j in jobs if j.get("conclusion") in RED]
+
+
+def failed_log(run: str, cwd: Path) -> str:
+    """The failing steps' log of a run (`gh run view --log-failed`); the fixer keeps only its tail."""
+    return _run([gh(), "run", "view", str(run), "--log-failed"], cwd, timeout=180)
