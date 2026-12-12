@@ -30,6 +30,7 @@
     "env": [],
     "mentions": [
       "_claude/THREADS.md",
+      "_claude/memory/decisions.md",
       "_claude/memory/docs/pipeline-v1-log.md",
       "apps/console-web/plugins/README.md",
       "deploy/install-console.sh"

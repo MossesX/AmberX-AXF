@@ -158,7 +158,13 @@ def main(argv: list[str]) -> int:
     try:
         api("GET", "plugins/pipeline-v1/status")
     except Refused as e:
-        print(f"drive: pipeline-v1 is not on in the console ({e.detail}); nothing to do")
+        if e.code == 404:
+            print(f"drive: pipeline-v1 is off in the console ({e.detail}); nothing to do")
+        else:
+            print(f"drive: the console did not answer ({e.code}: {e.detail.strip()[:120]}); trying again next pass")
+        return 0
+    except OSError as e:
+        print(f"drive: the console could not be reached ({e}); trying again next pass")
         return 0
     pv, driver = load_pipeline()
     if cmd == "status":
