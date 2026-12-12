@@ -5,7 +5,7 @@
 import type { Status } from './api';
 
 /** What a pipeline adapter answers about itself (`GET pipeline/status`). */
-export interface PipelineStatus { id: string; label?: string; built: boolean; state: 'waiting' | 'idle' | 'running' | 'paused' | 'error' | string; note: string }
+export interface PipelineStatus { id: string; label?: string; built: boolean; state: 'off' | 'ready' | 'working' | 'stuck' | 'paused' | 'error' | string; note: string }
 
 /** The adapter a pipeline plugin provides (server side, `plugin_services.provide("build-pipeline@1", …)`). */
 export interface PipelineAdapter {

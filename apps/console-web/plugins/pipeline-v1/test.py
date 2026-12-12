@@ -103,13 +103,14 @@ print("\nPipeline v1 (adapter + splitter, scratch store)")
 
 # 1. the swap: off = Build Studio's stub answers; on = this adapter
 st = bs("GET", "pipeline/status")
-check(st.get("pipeline", st)["id"] == "stub", "off (the default): Build Studio's stub answers")
+check(st.get("pipeline", st)["id"] == "none" and st.get("pipeline", st)["state"] == "off", "switched off: Build Studio says no pipeline (no stub answers in its place)")
 man = json.loads((HERE / "plugin.json").read_text())
-check(man["enabledByDefault"] is False and "service:build-pipeline@1" in man["provides"], "plugin.json: provides build-pipeline@1, off by default")
+check(man["enabledByDefault"] is True and "service:build-pipeline@1" in man["provides"], "plugin.json: provides build-pipeline@1, on by default (the live pipeline)")
 enabled["pipeline-v1"] = True
 st = bs("GET", "pipeline/status")
 st = st.get("pipeline", st)
-check(st["id"] == "pipeline-v1" and st["built"] is False and st["state"] == "ready", "on: Build Studio's pipeline status is this adapter (built: false until the runner exists)")
+check(st["id"] == "pipeline-v1" and st["built"] is True and st["state"] == "ready" and "lander" in st["parts"] and "driver" in st["parts"]
+      and "not reported a pass" in st["note"], "on: Build Studio's pipeline status is this adapter, built, with the driver's state")
 
 # 2. hand-over: accept carries the rules, recall answers
 a = bs("POST", "add", {"title": "Split me", "steps": ["one", "two", "three", "four"]})["item"]
@@ -173,7 +174,10 @@ r = pv("launch-plan", {"id": a["id"]})
 check(r["state"] == "wait" and "argv" not in r, "launch-plan: nothing to launch while group 1 waits on a running step")
 r = pv("launch-plan", {"id": a["id"], "step": s2})
 wt = TMP / "pv1/worktrees" / a["id"]
-check(r["state"] == "plan" and r["model"] == "opus" and r["argv"][-2:] == ["--model", "claude-opus-5-5"], "launch-plan: no model on the plan = the policy default (Opus), by its full id")
+check(r["state"] == "plan" and r["model"] == "opus" and r["argv"][r["argv"].index("--model") + 1] == "claude-opus-5-5"
+      and r["argv"][r["argv"].index("--model"):] == ["--model", "claude-opus-5-5", *LN.CLAUDE_ARGS], "launch-plan: no model on the plan = the policy default (Opus), by its full id")
+check("--permission-mode" in r["argv"] and "acceptEdits" in r["argv"] and '{"disableAllHooks":true}' in r["argv"] and len(r["name"]) <= 48,
+      "launch-plan: a step can edit (acceptEdits + file and shell tools), the sync hook is off (no _claude files poured in), name ≤ 48 (the launcher's cut)")
 check(r["argv"][1].endswith("deploy/claude-headless.sh") and r["argv"][r["argv"].index("--brief") + 1] == r["briefFile"], "launch-plan: headless Claude through deploy/claude-headless.sh, the brief file as --brief")
 check(r["worktree"] == str(wt) and r["branch"] == f"claude/pv1-{a['id']}" and r["prepare"][-1][3:] == ["worktree", "add", "-b", r["branch"], str(wt), "origin/main"], "launch-plan: one worktree per build, its own branch, off origin/main")
 check("Done means:" in r["brief"] and "b.py" in r["brief"], "launch-plan: the step's brief (rules, files, Done means) is the whole hand-over")
@@ -249,7 +253,7 @@ name="$2"; printf '%s\\n' "$@" > "$AXF_HEADLESS_DIR/$name.argv"; cp "$4" "$AXF_H
 for f in $STUB_TOUCH; do echo changed > "$f"; done
 printf '{"event":"session-end","name":"%s","exit":%s,"at":"%s"}\\n' "$name" "${STUB_EXIT:-0}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$AXF_HEADLESS_DIR/events.jsonl"
 """)
-os.environ.update(AXF_PIPELINE_REPO=str(SCR), AXF_PIPELINE_HEADLESS=str(stub), AXF_HEADLESS_DIR=str(HD), STUB_TOUCH="m.py")
+os.environ.update(AXF_PIPELINE_REPO=str(SCR), AXF_PIPELINE_HEADLESS=str(stub), AXF_HEADLESS_DIR=str(HD), STUB_TOUCH="m.py", AXF_PIPELINE_GH="/bin/true")
 d = bs("POST", "add", {"title": "Run me", "steps": ["edit m", "edit n", "after"]})["item"]
 d1, d2, d3 = [x["id"] for x in d["steps"]]
 bs("POST", "step-edit", {"id": d["id"], "step": d1, "patch": {"files": ["m.py"]}})
@@ -297,8 +301,12 @@ echo "$*" >> "$AXF_HEADLESS_DIR/gh.log"
 case "$1 $2" in
   "pr create") echo "${GH_PR_URL:-https://github.com/o/r/pull/77}" ;;
   "workflow run") exit "${GH_DISPATCH_EXIT:-0}" ;;
-  "pr view") echo "$GH_PR_VIEW" ;;
-  "pr merge") [ -n "$GH_MERGE_INTO" ] && git --git-dir "$GH_ORIGIN" update-ref "refs/heads/$GH_MERGE_INTO" "refs/heads/$GH_MERGE_FROM"; exit "${GH_MERGE_EXIT:-0}" ;;
+  "pr view") v="GH_PR_VIEW_$3"; m="GH_PR_VIEW_MERGED_$3"
+             if [ -n "${!m}" ] && [ -f "$AXF_HEADLESS_DIR/landed-$3" ]; then echo "${!m}"; elif [ -n "${!v}" ]; then echo "${!v}"
+             elif [ -n "$GH_PR_VIEW_MERGED" ] && [ -f "$AXF_HEADLESS_DIR/landed" ]; then echo "$GH_PR_VIEW_MERGED"; else echo "$GH_PR_VIEW"; fi ;;
+  "pr merge") m="GH_MERGE_INTO_$3"; [ -n "${!m}" ] && git --git-dir "$GH_ORIGIN" update-ref "refs/heads/${!m}" "refs/heads/$(eval echo \\$GH_MERGE_FROM_$3)"
+              [ -z "${!m}" ] && [ -n "$GH_MERGE_INTO" ] && git --git-dir "$GH_ORIGIN" update-ref "refs/heads/$GH_MERGE_INTO" "refs/heads/$GH_MERGE_FROM"
+              [ "${GH_MERGE_EXIT:-0}" = 0 ] && { [ -n "$GH_PR_VIEW_MERGED" ] && touch "$AXF_HEADLESS_DIR/landed"; touch "$AXF_HEADLESS_DIR/landed-$3"; }; exit "${GH_MERGE_EXIT:-0}" ;;
   "run list") echo "${GH_RUNS:-[]}" ;;
   "run view") case "$*" in *--log-failed*) printf 'console\tbuild\tsome noise\nconsole\tbuild\tError: check-theme.mjs: 1 finding\n' ;;
               *) echo '{"jobs":[{"name":"console","conclusion":"failure"},{"name":"kernel","conclusion":"success"}]}' ;; esac ;;
@@ -475,8 +483,143 @@ r = pv("fix-pr", {"id": e["id"]})
 check(r["state"] == "failed" and item(e["id"])["status"] == "failed" and "fix cap reached" in item(e["id"])["history"][-1].get("why", ""),
       "fix cap: past Build Studio's fixCap the build is reported failed, no fourth fix run")
 
+# 6g. land: a built build's PR is merged into main at the head whose CI went green, landing -> landed, cleaned up
+def to_built(title: str, pr: int) -> tuple[str, str, str]:
+    """A fresh one-step build taken all the way to built through the pieces (stub launcher, stub gh)."""
+    x = bs("POST", "add", {"title": title, "steps": ["edit m"]})["item"]
+    bs("POST", "step-edit", {"id": x["id"], "step": x["steps"][0]["id"], "patch": {"files": ["m.py"]}})
+    bs("POST", "send", {"id": x["id"], "to": "queued"})
+    pv("split-next", {})
+    os.environ.update(STUB_TOUCH="m.py", STUB_EXIT="0", GH_PR_URL=f"https://github.com/o/r/pull/{pr}")
+    pv("run-step", {"id": x["id"]})
+    wait_end(f"pv1-{x['id']}-{x['steps'][0]['id']}")
+    pv("collect", {"id": x["id"]})
+    pv("open-pr", {"id": x["id"]})
+    h = sh("rev-parse", "HEAD", cwd=TMP / "pv1/worktrees" / x["id"])
+    os.environ["GH_RUNS"] = json.dumps([{"databaseId": pr, "status": "completed", "conclusion": "success", "url": f"https://ci/{pr}", "headSha": h}])
+    pv("check-ci", {"id": x["id"]})
+    return x["id"], h, f"claude/pv1-{x['id']}"
+
+
+os.environ.update(GH_MERGE_INTO="", GH_MERGE_EXIT="0", GH_PR_VIEW_MERGED="")
+lid, lhead, lbr = to_built("Land me", 90)
+check(item(lid)["status"] == "built", "land: a build goes split -> steps -> PR -> green -> built through the pieces")
+ex = (SCR / ".git/info/exclude").read_text()
+check(all(x in ex for x in LN.OWN_FILES) and "pv1-" not in sh("status", "--porcelain", cwd=TMP / "pv1/worktrees" / lid),
+      "the launcher's own files are kept out of git (info/exclude): never a touched file, never in the PR")
+check(pv("land", {"id": lid, "dryRun": True})["state"] == "plan" and item(lid)["status"] == "built", "land: dry run says what it would do, moves nothing")
+os.environ["GH_PR_VIEW"] = json.dumps({"state": "OPEN", "baseRefName": "main", "headRefName": lbr, "headRefOid": "f" * 40})
+r = pv("land", {"id": lid})
+check(r["state"] == "failed" and item(lid)["status"] == "built" and "moved since CI went green" in item(lid)["history"][-1].get("why", ""),
+      f"land: a PR whose head moved since CI went green is not merged, the build is built again with why ({r.get('note')})")
+os.environ.update(GH_PR_VIEW=json.dumps({"state": "OPEN", "baseRefName": "main", "headRefName": lbr, "headRefOid": lhead}),
+                  GH_PR_VIEW_MERGED=json.dumps({"state": "MERGED", "baseRefName": "main", "headRefName": lbr, "headRefOid": lhead, "mergeCommit": {"oid": "c" * 40}}),
+                  GH_MERGE_EXIT="1")
+r = pv("land", {"id": lid})
+check(r["state"] == "failed" and item(lid)["status"] == "built", f"land: a merge gh refuses (a conflict) leaves it built, holding the line ({r.get('note')})")
+bs("POST", "pipeline/pause", {"why": "test"})
+check(pv("land", {"id": lid})["state"] == "refused" and item(lid)["status"] == "built", "land: refused while paused")
+bs("POST", "pipeline/resume", {})
+os.environ["GH_MERGE_EXIT"] = "0"
+sh("push", "-q", "origin", f"{lbr}:refs/heads/{lbr}-fix1", cwd=TMP / "pv1/worktrees" / lid)
+r = pv("land", {"id": lid})
+it = item(lid)
+log = (HD / "gh.log").read_text()
+check(r["state"] == "landed" and it["status"] == "landed" and it["build"]["merged"]["sha"] == "c" * 40 and it["build"]["pr"]["state"] == "merged" and it["finishedAt"],
+      f"land: built -> landing -> landed with the merge commit ({r.get('note')})")
+check(f"pr merge 90 --merge --match-head-commit {lhead}" in log and not re.search(r"--admin|--squash|--rebase|--force", log),
+      "land: gh pr merge --merge --match-head-commit <the green head> only (no admin, squash, rebase or force)")
+check([h["to"] for h in it["history"]][-2:] == ["landing", "landed"], "land: the history shows landing then landed")
+check(not (TMP / "pv1/worktrees" / lid).exists() and not sh("ls-remote", "--heads", str(TMP / "origin.git"), f"{lbr}*", cwd=SCR),
+      f"land: its worktree, its branch and its fix branches are gone ({r.get('removed')})")
+check(pv("land", {})["state"] == "none", "land: nothing built = none")
+(HD / "landed").unlink()
+
+# 6h. the host guard: where gh or the headless launcher isn't (the console container), the hands answer refused
+gid, _, _ = (bs("POST", "add", {"title": "Guard me", "steps": ["edit m"]})["item"]["id"], 0, 0)
+bs("POST", "step-edit", {"id": gid, "step": item(gid)["steps"][0]["id"], "patch": {"files": ["m.py"]}})
+bs("POST", "send", {"id": gid, "to": "queued"})
+pv("split-next", {})
+os.environ["AXF_PIPELINE_GH"] = "/nonexistent/gh"
+r = pv("run-step", {"id": gid})
+check(r["state"] == "refused" and "gh is not installed here" in r["note"] and item(gid)["steps"][0]["status"] == "todo",
+      "no gh here (the console container): run-step is refused with why and reports nothing")
+os.environ["AXF_PIPELINE_GH"] = str(ghs)
+r = pv("give-up", {"id": gid, "why": "test"})
+check(r["state"] == "failed" and item(gid)["status"] == "failed" and "given up: test" in item(gid)["history"][-1].get("why", ""),
+      "give-up: a build in the pipeline is reported failed by hand (frees the line)")
+check(pv("give-up", {"id": "p-nope"})["state"] == "none", "give-up: an id not in the pipeline answers none")
+
+# 6i. the driver: passes call the pieces in order, a queued build goes all the way to landed on its own
+DR = sys.modules["axf_console_plugins.pipeline_v1_test.driver"] if "axf_console_plugins.pipeline_v1_test.driver" in sys.modules else importlib.import_module("axf_console_plugins.pipeline_v1_test.driver")
+dsrc = (HERE / "server/driver.py").read_text()
+x = bs("POST", "add", {"title": "Drive me", "steps": ["edit m"]})["item"]
+bs("POST", "step-edit", {"id": x["id"], "step": x["steps"][0]["id"], "patch": {"files": ["m.py"]}})
+bs("POST", "send", {"id": x["id"], "to": "queued"})
+q2 = bs("POST", "add", {"title": "Wait behind", "steps": ["edit n"]})["item"]
+bs("POST", "send", {"id": q2["id"], "to": "queued"})
+bs("POST", "pipeline/pause", {"why": "drill"})
+o = DR.drive(PV)
+check(item(x["id"])["status"] == "queued" and o["paused"] and not o["did"], "driver: while paused nothing is taken or started")
+bs("POST", "pipeline/resume", {})
+os.environ.update(GH_PR_URL="https://github.com/o/r/pull/91", STUB_TOUCH="m.py", STUB_EXIT="0")
+o = DR.drive(PV)
+check(item(x["id"])["status"] in ("building", "testing") and item(x["id"])["steps"][0]["status"] in ("running", "done") and any("run-step started" in d for d in o["did"])
+      and item(q2["id"])["status"] == "queued",
+      f"driver pass 1: takes the head of the queue, splits it and launches its step; the next build waits (cap 1) ({o['did']})")
+wait_end(f"pv1-{x['id']}-{x['steps'][0]['id']}")
+o = DR.drive(PV)
+wx = TMP / "pv1/worktrees" / x["id"]
+check(item(x["id"])["status"] == "testing" and item(x["id"])["build"]["pr"]["number"] == 91, f"driver pass 2: collects the ended step and opens the PR ({o['did']})")
+xh = sh("rev-parse", "HEAD", cwd=wx)
+xbr = f"claude/pv1-{x['id']}"
+os.environ["GH_RUNS"] = json.dumps([{"databaseId": 31, "status": "completed", "conclusion": "failure", "url": "https://github.com/o/r/actions/runs/31", "headSha": xh}])
+os.environ.update(STUB_TOUCH="n.py", GH_PR_URL="https://github.com/o/r/pull/92")
+o = DR.drive(PV)
+check(item(x["id"])["status"] in ("fix-pr", "testing") and any("fix-pr started" in d for d in o["did"]), f"driver pass 3: red CI -> fix-pr and the fix run starts ({o['did']})")
+wait_end(f"pv1-{x['id']}-fix1")
+o = DR.drive(PV)
+fx = TMP / "pv1/worktrees" / f"{x['id']}-fix1"
+check(item(x["id"])["status"] == "testing" and item(x["id"])["build"]["fixPrs"][-1]["number"] == 92 and item(x["id"])["build"]["fixPrs"][-1]["state"] == "open",
+      f"driver pass 4: the ended fix run becomes its own PR; CI for the fix head isn't in yet, so it waits ({o['did']})")
+fh = sh("rev-parse", "HEAD", cwd=fx)
+os.environ["GH_RUNS"] = json.dumps([{"databaseId": 32, "status": "completed", "conclusion": "success", "url": "https://ci/32", "headSha": fh}])
+os.environ.update(GH_PR_VIEW_92=json.dumps({"state": "OPEN", "baseRefName": xbr, "headRefName": f"{xbr}-fix1"}),
+                  GH_ORIGIN=str(TMP / "origin.git"), GH_MERGE_INTO="", GH_MERGE_INTO_92=xbr, GH_MERGE_FROM_92=f"{xbr}-fix1", GH_PR_VIEW_MERGED="",
+                  GH_PR_VIEW_91=json.dumps({"state": "OPEN", "baseRefName": "main", "headRefName": xbr, "headRefOid": fh}),
+                  GH_PR_VIEW_MERGED_91=json.dumps({"state": "MERGED", "baseRefName": "main", "headRefName": xbr, "headRefOid": fh, "mergeCommit": {"oid": "d" * 40}}),
+                  STUB_EXIT="1", STUB_TOUCH="")
+o = DR.drive(PV)
+it = item(x["id"])
+check(it["build"]["fixPrs"][-1]["state"] == "merged" and it["status"] == "landed" and it["build"]["merged"]["sha"] == "d" * 40,
+      f"driver pass 5: fix PR green -> merged into the build's branch -> the build's CI green at that head -> built -> landing -> landed ({o['did']})")
+check([h["to"] for h in it["history"] if h.get("to")][-4:] == ["testing", "built", "landing", "landed"] and o["events"] and o["events"][0]["kind"] == "landed" and o["events"][0]["id"] == x["id"],
+      "driver: the history shows every move, and one landed event goes to the alert")
+check(item(q2["id"])["status"] == "building" and item(q2["id"])["steps"][0]["status"] in ("running", "failed"),
+      "driver: once the line is free the next queued build is taken in the same pass and its step runs (never skipped)")
+wait_end(f"pv1-{q2['id']}-{q2['steps'][0]['id']}")
+o = DR.drive(PV)
+check(item(q2["id"])["status"] == "building" and o["stuck"] and o["stuck"][0]["id"] == q2["id"] and "failed" in o["stuck"][0]["why"],
+      f"driver: a failed step holds the line and is reported stuck with why, never skipped ({o['stuck']})")
+o = DR.drive(PV)
+check(o["stuck"] and not o["did"], "driver: a stuck build stays stuck pass after pass (one alert key per build), nothing else is taken")
+st = bs("GET", "pipeline/status")["pipeline"]
+PV.driver_seen({**o, "host": "test"})
+st = bs("GET", "pipeline/status")["pipeline"]
+check(st["state"] == "stuck" and "holding the line" in st["note"], f"Build Studio's pipeline status shows the driver's pass and what is stuck ({st['note'][:120]})")
+pv("give-up", {"id": q2["id"], "why": "drill"})
+PV.driver_seen(DR.drive(PV))
+st = bs("GET", "pipeline/status")["pipeline"]
+check(st["state"] == "ready" and "last pass 0 min ago" in st["note"], f"after give-up the line is free: status ready ({st['note'][:120]})")
+check(not re.search(r"\bthreading\b|\basyncio\.create_task|\bsched\b|while True|subprocess|os\.system", dsrc) and "PASSES = 8" in dsrc,
+      "the driver is one bounded pass (no thread, loop or process of its own): the cron line on the host runs it")
+drv = (HERE / "drive.py").read_text()
+host = (HERE / "deploy/host.sh").read_text()
+check("flock -n" in host and "*/2 * * * *" in host and "rm -f $CRON" in host and "AXF_TOKEN" in drv and "print(token" not in drv,
+      "deploy/host.sh: one pass every 2 min under flock, removes itself with the plugin; drive.py reads the token, never prints it")
+
 # 7. reports only, never starts by itself, never names Build Studio's folder
-src = "".join((HERE / "server" / f).read_text() for f in ("__init__.py", "runner.py", "launcher.py", "prci.py", "fixer.py"))
+src = "".join((HERE / "server" / f).read_text() for f in ("__init__.py", "runner.py", "launcher.py", "prci.py", "fixer.py", "driver.py"))
 check(not re.search(r"\.load\(|\.change\(|data_store|data-store|axf_data", src), "server code never reads or writes a store (reports only)")
 check(not re.search(r"\bthreading\b|\basyncio\.create_task|\bsched\b|while True|on_event|lifespan", src), "server code starts nothing by itself (no thread, task, loop or startup hook)")
 check(not re.search(r"os\.system|os\.exec|os\.spawn|shell=True", src) and src.count("subprocess.run(") == 3 and "subprocess.run(argv, cwd=cwd" in src

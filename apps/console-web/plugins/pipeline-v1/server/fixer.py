@@ -83,11 +83,11 @@ def fix_plan(item: dict[str, Any], n: int) -> dict[str, Any]:
     build_branch = f"claude/pv1-{bid}"
     branch = f"{build_branch}-{step}"
     brief_file = d / "briefs" / f"{bid}-{step}.md"
-    name = f"pv1-{bid}-{step}"[:60]
+    name = f"pv1-{bid}-{step}"[:launcher.NAME_MAX]
     prepare = [] if wt.exists() else [["git", "-C", str(r), "fetch", "-q", "origin", build_branch],
                                       ["git", "-C", str(r), "worktree", "add", "-b", branch, str(wt), f"origin/{build_branch}"]]
     argv = ["bash", str(launcher.headless()), "--name", name, "--brief", str(brief_file), "--log", f"{name}.log",
-            "--", "--model", model_id]
+            "--", "--model", model_id, *launcher.CLAUDE_ARGS]
     return {"build": bid, "step": step, "attempt": n, "model": model, "modelId": model_id, "branch": branch,
             "base": f"origin/{build_branch}", "worktree": str(wt), "briefFile": str(brief_file), "brief": "", "name": name,
             "prepare": prepare, "argv": argv, "cwd": str(wt)}

@@ -6,7 +6,7 @@
   "kind": "module",
   "apiLevel": 1,
   "author": "Brett",
-  "description": "Plans, the orchestrator and the archive in one plugin and one store (build-studio@1). A new plan is planned; send it to pending or straight to queued (an emergency send jumps the queue), recall anything not started. Builds show in the Orchestrator grid by status, with steps, timers, PRs and a detail drawer. The archive is its own table: unarchive, send from it or delete forever. The Rules tab is the rules table every build reads (only rules that are on, in order, for the build's kind: all, UI, server, data); the pipeline puts them at the top of every step's brief. The pipeline is wired (build-pipeline@1, PIPELINE.md) but not built: a stub answers and queued builds wait. The brake is Build Studio's: pause / resume, and a cap of one build at a time (contract.json). Every action is the same through the page, its right-click menus, REST, MCP, the CLI and voice.",
+  "description": "Plans, the orchestrator and the archive in one plugin and one store (build-studio@1). A new plan is planned; send it to pending or straight to queued (an emergency send jumps the queue), recall anything not started. Builds show in the Orchestrator grid by status, with steps, timers, PRs and a detail drawer. The archive is its own table: unarchive, send from it or delete forever. The Rules tab is the rules table every build reads (only rules that are on, in order, for the build's kind: all, UI, server, data); the pipeline puts them at the top of every step's brief. The pipeline is the Pipeline v1 plugin (build-pipeline@1, PIPELINE.md), moved along by its driver on the VPS; with it off, queued builds wait. The brake is Build Studio's: pause / resume, and a cap of one build at a time (contract.json). Every action is the same through the page, its right-click menus, REST, MCP, the CLI and voice.",
   "targets": [
     "axf-console"
   ],
@@ -96,8 +96,8 @@
       {
         "route": "GET /pipeline/status",
         "id": "pipeline-status",
-        "title": "Which pipeline adapter answers (the stub until the real pipeline is installed) and what it",
-        "description": "Which pipeline adapter answers (the stub until the real pipeline is installed) and what it says.",
+        "title": "Which pipeline adapter answers and what it says (Pipeline v1 when on)",
+        "description": "Which pipeline adapter answers (the plugin providing build-pipeline@1, Pipeline v1; `none` while it is off) and what it says: its parts, the driver's last pass and the brake.",
         "readOnly": true
       },
       {
@@ -105,6 +105,20 @@
         "id": "pipeline-next",
         "title": "The head of the queue, what a pipeline takes next (emergency sends first).",
         "description": "The head of the queue, what a pipeline takes next (emergency sends first), each build with the rules it must follow (`rules`, and every step's `brief`).",
+        "readOnly": true
+      },
+      {
+        "route": "GET /pipeline/running",
+        "id": "pipeline-running",
+        "title": "The builds already in the pipeline, with their groups and the brake",
+        "description": "The builds already in the pipeline (splitting … landing) with rules, step briefs, step statuses and results, each with its parallel groups, plus the brake. What the pipeline's driver on the host reads.",
+        "readOnly": true
+      },
+      {
+        "route": "GET /pipeline/groups",
+        "id": "pipeline-groups",
+        "title": "One build's steps in parallel groups",
+        "description": "One build's steps in parallel groups: ?id=<build>. Steps that share a file never share a group; order is kept; a step with no files runs alone.",
         "readOnly": true
       },
       {

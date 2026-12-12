@@ -39,7 +39,7 @@
       {
         "target": "send-to-queued",
         "title": "Send to queued",
-        "text": "Puts the build in the pipeline's queue, at the back. Needs at least one step. Until the pipeline is built it waits there (\"Waiting for pipeline\").",
+        "text": "Puts the build in the pipeline's queue, at the back. Needs at least one step. The pipeline takes it when the brake allows; while the pipeline is off it waits there (\"Waiting for pipeline\").",
         "kind": "button"
       },
       {

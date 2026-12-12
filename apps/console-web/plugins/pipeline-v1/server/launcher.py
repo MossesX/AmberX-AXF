@@ -21,6 +21,15 @@ the worktree (`refs/pv1/<step id>`, so git is the record, no data file), then th
 its own tmux session and returns). `run_end(name, after)` reads the launcher's own `session-end` line
 (`$AXF_HEADLESS_DIR/events.jsonl`) for the step's session, so a finished run is found by a call, never by a timer.
 `AXF_PIPELINE_HEADLESS` points the launch at another script (tests use a stub; never a way round the model check).
+
+What a headless step run is given besides `--model` (CLAUDE_ARGS, the same as the console's hand builds): permission mode
+`acceptEdits` with the plain file and shell tools, and `--settings {"disableAllHooks":true}` so the SessionStart sync
+hook (claude-sync) does not pour the hub's `_claude/` files into the build's worktree (they would count as touched
+files and fail the step). The launcher's own files (`pv1-*.log`, `pv1-*.jsonl`, the watch-live log) are kept out of
+git through the repo's `info/exclude` (`exclude_own_files`), so a step's diff and the PR's commit never carry them.
+A run name is at most 48 characters: the launcher's session-end line carries the name cut to 48.
+`host_ready()` says why this process can't run the pipeline's hands (no `gh`, no launcher script): the console
+container answers plans and reports, the driver on the VPS host (drive.py) does the git, gh and headless work.
 """
 from __future__ import annotations
 
@@ -35,6 +44,10 @@ REPO = Path(__file__).resolve().parents[5]
 ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
 SHA_RE = re.compile(r"^[0-9a-f]{7,40}$")
 BASE = "origin/main"
+NAME_MAX = 48
+CLAUDE_ARGS = ["--permission-mode", "acceptEdits", "--allowedTools", "Bash", "Edit", "Write", "MultiEdit", "Read", "Grep", "Glob",
+               "--settings", '{"disableAllHooks":true}']
+OWN_FILES = ["/pv1-*.log", "/pv1-*.jsonl", "/.axf-watch-live.log"]
 
 
 def root() -> Path:
@@ -85,11 +98,11 @@ def launch_plan(item: dict[str, Any], step_id: str) -> dict[str, Any]:
     wt = d / "worktrees" / bid
     branch = f"claude/pv1-{bid}"
     brief_file = d / "briefs" / f"{bid}-{step_id}.md"
-    name = f"pv1-{bid}-{step_id}"[:60]
+    name = f"pv1-{bid}-{step_id}"[:NAME_MAX]
     prepare = [] if wt.exists() else [["git", "-C", str(r), "fetch", "-q", "origin", "main"],
                                       ["git", "-C", str(r), "worktree", "add", "-b", branch, str(wt), BASE]]
     argv = ["bash", str(headless()), "--name", name, "--brief", str(brief_file), "--log", f"{name}.log",
-            "--", "--model", model_id]
+            "--", "--model", model_id, *CLAUDE_ARGS]
     return {"build": bid, "step": step_id, "model": model, "modelId": model_id, "branch": branch, "worktree": str(wt),
             "base": BASE, "briefFile": str(brief_file), "brief": step.get("brief", ""), "name": name,
             "prepare": prepare, "argv": argv, "cwd": str(wt)}
@@ -146,6 +159,7 @@ def start_step(plan: dict[str, Any]) -> dict[str, Any]:
         if out.returncode != 0:
             raise RuntimeError(f"{' '.join(argv[3:5])} failed: {out.stderr.strip()[:200]}")
     wt = Path(plan["worktree"])
+    exclude_own_files(wt)
     since = _git(wt, "rev-parse", "HEAD")[0]
     _git(wt, "update-ref", start_ref(plan["step"]), since)
     brief = Path(plan["briefFile"])
@@ -154,6 +168,51 @@ def start_step(plan: dict[str, Any]) -> dict[str, Any]:
     proc = subprocess.Popen(plan["argv"], cwd=wt, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL, start_new_session=True)
     return {"since": since, "name": plan["name"], "pid": proc.pid}
+
+
+def exclude_own_files(wt: Path) -> None:
+    """Keep the launcher's own files (OWN_FILES) out of git for every worktree of the repo (its common info/exclude)."""
+    common = Path(_git(wt, "rev-parse", "--git-common-dir")[0])
+    f = (common if common.is_absolute() else wt / common) / "info" / "exclude"
+    have = f.read_text().splitlines() if f.is_file() else []
+    missing = [x for x in OWN_FILES if x not in have]
+    if missing:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text("\n".join([*have, "# pipeline-v1: the headless launcher's own files", *missing]) + "\n")
+
+
+def host_ready() -> str:
+    """'' when this process can do the pipeline's hands (gh and the headless launcher are here), else why not."""
+    import shutil
+    from . import prci
+    if not shutil.which(prci.gh()):
+        return "gh is not installed here: the pipeline's driver on the VPS host runs this (drive.py)"
+    if not headless().is_file():
+        return f"the headless launcher {headless()} is not here: the driver on the VPS host runs this"
+    return ""
+
+
+def cleanup(bid: str) -> list[str]:
+    """After a build landed: remove its worktree and its fix worktrees (git worktree remove --force) and their local
+    branches. Returns what was removed. Never touches anything that isn't this build's."""
+    if not ID_RE.match(bid or ""):
+        raise ValueError("a build id is required")
+    r, out = root(), []
+    wts = data_dir() / "worktrees"
+    for wt in sorted([wts / bid, *wts.glob(f"{bid}-fix*")]):
+        if wt.is_dir():
+            try:
+                _git(r, "worktree", "remove", "--force", str(wt))
+                out.append(str(wt))
+            except RuntimeError:
+                pass
+    for br in _git(r, "branch", "--list", f"claude/pv1-{bid}", f"claude/pv1-{bid}-fix*", "--format=%(refname:short)"):
+        try:
+            _git(r, "branch", "-D", br)
+            out.append(br)
+        except RuntimeError:
+            pass
+    return out
 
 
 def started(worktree: Path, step_id: str) -> str:

@@ -1,9 +1,9 @@
 # The pipeline contract (build-pipeline@1)
 
 Build Studio owns the plans, the queue and the one status field. A pipeline is **one adapter** that takes builds from
-the queue and reports back. It is wired now and **not built**: until a plugin provides `build-pipeline@1`, a stub
-answers (`server/pipeline.py` `StubAdapter`), queued builds show "Waiting for pipeline" and nothing starts. The real
-pipeline later is one adapter swap; nothing in Build Studio changes.
+the queue and reports back. The live adapter is the Pipeline v1 plugin (`build-pipeline@1`, on since Dec 12 2026),
+moved along by its driver on the VPS host. There is no stub: with the pipeline switched off, `pipeline/status` says
+`none` / `off`, queued builds keep "Waiting for pipeline" and nothing starts.
 
 Typed interfaces: Python `server/pipeline.py` (`PipelineAdapter` Protocol), TypeScript `web/pipeline.ts`. Statuses and
 who may move them: `contract.json` (one file both sides read).
@@ -17,9 +17,11 @@ field `QueuedBuild` / `PipelineStep` doesn't declare (or the other way round). C
 - **The queue.** `GET /api/plugins/build-studio/pipeline/next?limit=n` (or `build-studio@1.next(n)` in process): queued
   builds in the order to take them. **Emergency sends first**, then the order they were queued in (`queueRank`; a person
   can move a build earlier or later). Only `queued` builds are offered.
-- **Running builds.** `build-studio@1.running()` (in process): the builds already in the pipeline (`splitting` …
-  `landing`) in the same shape, with every step's `status` and `result`, so an adapter reads a running build's steps
-  and briefs without touching the store.
+- **Running builds.** `build-studio@1.running()` (in process), or `GET pipeline/running` (REST, each build with its
+  `groups`, plus the brake): the builds already in the pipeline (`splitting` … `landing`) in the same shape, with every
+  step's `status` and `result`, so an adapter reads a running build's steps and briefs without touching the store.
+  `GET pipeline/groups?id=` = `build-studio@1.parallel_groups(id)`. A pipeline whose hands run on another host (the
+  driver) reads these instead of the in-process capability.
 - **The build.** One item: `{ id, title, notes, priority, model, scopes, rules, steps: [{ id, title, text, model, files, brief }], … }`.
   Steps carry the `files` they are expected to touch (filled in by the planner or by the pipeline's splitter). `rules` and
   every step's `brief` are the **rules part** (below).
@@ -37,9 +39,8 @@ field `QueuedBuild` / `PipelineStep` doesn't declare (or the other way round). C
 
   One read function makes them: `rules.rules_for(doc, scopes)` (in process `build-studio@1.rules(scopes)`, REST
   `GET rules/brief?scopes=ui,server`). The adapter never reads the rules table and never copies the rules elsewhere;
-  `pipeline.for_pipeline(item, doc)` hands it a copy with both fields (the store's item is never changed). The stub
-  adapter answers with the rule ids it got (kept on `build.pipeline.rules`), so the hookup is visible before the real
-  pipeline exists.
+  `pipeline.for_pipeline(item, doc)` hands it a copy with both fields (the store's item is never changed). The adapter
+  answers with the rule ids it got (kept on `build.pipeline.rules`).
 - **Hand-over.** When a build reaches `queued` (or is re-sent as an emergency) Build Studio calls `adapter.accept(item)`;
   when a person recalls it before it starts, `adapter.recall(item)`. What the adapter answers (`{ state, note }`) is kept
   on the item as `build.pipeline` and shown in the Orchestrator.
@@ -106,12 +107,16 @@ Build Studio holds the brake, not the pipeline (`model.control`, `contract.json`
 5. **Statuses only through reports.** The pipeline never writes the store itself; it reports, and Build Studio keeps the
    one status field.
 
-## 4. What is deliberately not built yet
+## 4. How the live pipeline runs
 
-No runner, dispatcher, lander, merge queue, cron, timer, watchdog or host service exists. `build-studio@1` and the
-report route are the whole surface a pipeline needs (the rules come with every build it takes). The first real adapter is the Pipeline v1 plugin (off by default): so far its splitter (it takes
-the head of the queue when the brake allows, asks `parallel_groups` and reports `queued` → `splitting` → `building` with
-the groups), step launch and finish, the PR and CI watch, and fix runs with their own stacked fix PRs, each only on a
-call; its `built` stays false until merging a green fix into the build's branch and the lander exist. To install a pipeline: a plugin whose server part calls
+The adapter is the Pipeline v1 plugin. Its pieces each run only when called (split, run a step, collect ended runs,
+open the PR, read CI, fix run, fix PR, merge a green fix in, land the PR on main, give up). Its **driver** runs on the
+VPS host from a cron line (every 2 minutes, under flock), because the hands (git worktrees, `gh`, headless Claude runs
+with the host's logins) are there and not in the console container; it reads `pipeline/next`, `pipeline/running` and
+`pipeline/groups`, reports through `pipeline/report`, and posts what each pass did to the plugin, so
+`pipeline/status` (the Orchestrator's banner) shows the adapter, its state (`ready`, `working`, `stuck`, `paused`,
+`off`) and the driver's last pass. A build that can't move **holds the line** (the cap keeps the queue behind it) and
+Brett gets one alert for it; nothing is skipped. The brake above is unchanged and is the only thing that decides how
+much runs. To install another pipeline instead: a plugin whose server part calls
 `plugin_services.provide("build-pipeline@1", adapter, folder)` with `status() / accept(item) / recall(item)`, and that
 reports through the route above.
