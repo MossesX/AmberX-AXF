@@ -8,3 +8,7 @@ One line per round of the automatic pipeline build-out loop (spec `/root/axf-arc
   template: `pipeline.step_brief` = rules, step, files it may touch, `Done means:` (step's own `checks` first, then
   `contract.json` → `stepBrief.doneMeans`). Why: Brett said "define the briefs"; the runner will hand this brief to
   whoever builds a step. Result: test.py all ok, PR #1179.
+- 2026-12-12T09:20Z round 3 (Opus): contract lock check in Build Studio's test.py (CI): PIPELINE.md's move table =
+  contract.json → pipeline; web/pipeline.ts StepStatus = stepStatuses; the fields `pipeline/next` really sends =
+  `QueuedBuild` / `PipelineStep` (new full step type). Why: a check beats a rule, and the adapter is built against these
+  types next. Proven: drifting the table or dropping a TS field turns it red. Result: test.py all ok, PR below.
