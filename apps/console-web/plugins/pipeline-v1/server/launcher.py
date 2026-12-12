@@ -6,7 +6,8 @@
   (`prepare`, only when the worktree is not there yet);
 - the step's **brief** (Build Studio's one brief template: rules, step, its files, Done means) is the prompt, written to
   `<data>/briefs/<build id>-<step id>.md`, and nothing else is handed over;
-- headless Claude through `deploy/claude-headless.sh` (a worker login, never an API key) with `--model` = the step's
+- headless Claude through `deploy/claude-headless.sh` (a worker login, never an API key) in the build's lane's slot
+  (`--lane emergency` for an emergency build, else `regular`: deploy/build-throttle.mjs) with `--model` = the step's
   model, else the build's, else the policy default, and **only** a model the policy allows (Opus or Fable, read from
   `framework/schemas/model-policy.json`): anything else is refused, never coerced down.
 
@@ -88,9 +89,10 @@ def launch_plan(item: dict[str, Any], step_id: str) -> dict[str, Any]:
     name = f"pv1-{bid}-{step_id}"[:60]
     prepare = [] if wt.exists() else [["git", "-C", str(r), "fetch", "-q", "origin", "main"],
                                       ["git", "-C", str(r), "worktree", "add", "-b", branch, str(wt), BASE]]
-    argv = ["bash", str(headless()), "--name", name, "--brief", str(brief_file), "--log", f"{name}.log",
+    lane = "emergency" if item.get("emergency") else "regular"
+    argv = ["bash", str(headless()), "--name", name, "--brief", str(brief_file), "--log", f"{name}.log", "--lane", lane,
             "--", "--model", model_id]
-    return {"build": bid, "step": step_id, "model": model, "modelId": model_id, "branch": branch, "worktree": str(wt),
+    return {"build": bid, "step": step_id, "model": model, "modelId": model_id, "lane": lane, "branch": branch, "worktree": str(wt),
             "base": BASE, "briefFile": str(brief_file), "brief": step.get("brief", ""), "name": name,
             "prepare": prepare, "argv": argv, "cwd": str(wt)}
 

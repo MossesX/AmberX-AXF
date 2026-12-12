@@ -17,8 +17,8 @@ export const DIALOGS = { moveStep: 'build-studio.move-step', confirm: 'build-stu
 export const api = pluginApi(FOLDER, TITLE, { unavailable: 'Build Studio is switched off or its server part is not running.' });
 
 export type Status = 'planned' | 'pending' | 'queued' | 'splitting' | 'building' | 'testing' | 'built' | 'fix-pr' | 'landing' | 'landed' | 'failed';
-export type Tab = 'plans' | 'orchestrator' | 'archive' | 'rules';
-export const TABS: Tab[] = ['plans', 'orchestrator', 'archive', 'rules'];
+export type Tab = 'plans' | 'orchestrator' | 'archive' | 'rules' | 'throttle';
+export const TABS: Tab[] = ['plans', 'orchestrator', 'archive', 'rules', 'throttle'];
 export interface StatusDef { id: Status; label: string; tone: string; stage: 'plan' | 'queue' | 'pipeline' | 'done'; by: string; notStarted?: boolean; help: string }
 export const STATUSES = contract.statuses as StatusDef[];
 export const STATUS = Object.fromEntries(STATUSES.map((s) => [s.id, s])) as Record<Status, StatusDef>;
@@ -219,3 +219,59 @@ export function planText(it: Pick<Item, 'title' | 'notes' | 'steps'> & { status?
 export async function copyText(text: string, what = 'Copied.') {
   try { await navigator.clipboard.writeText(text); toast(what, 'info'); } catch { toast('The clipboard is not available here.', 'warning'); }
 }
+
+/* ---------------------------------------------------------------- the Throttle tab (build-throttle@1: server/throttle.py) */
+
+export interface LoadSettings { enabled: boolean; cpuPct: number; memoryPct: number; emergencyShare: number }
+export interface LoadDecl { type: 'boolean' | 'integer'; default: boolean | number; min?: number; max?: number; title: string }
+export interface GroupUse { cpuPct: number; memBytes: number; memHighBytes: number | null; memLowBytes?: number | null; weight: number | null; procs: number; cpuQuotaPct: number | null; throttling: boolean; why: string[] }
+export interface SlotUse extends GroupUse { unit: string; run: string; lane: 'regular' | 'emergency'; sharePct: number }
+export interface LiveView {
+  ok: boolean; error?: string; ready?: boolean; note?: string; at?: string;
+  facts?: { cpus: number; memBytes: number }; parent?: GroupUse | null; lanes?: Partial<Record<'regular' | 'emergency', GroupUse>>; slots?: SlotUse[];
+  busy?: { regular: number; emergency: number }; support?: { ok: boolean; root: boolean; why: string[] };
+}
+export interface ThrottleState {
+  ok: boolean; slots: PipelineControl;
+  load: { reachable: boolean; settings: LoadSettings; declared: Record<keyof LoadSettings, LoadDecl>; error: string };
+  live?: LiveView; running: { id: string; title: string; status: Status; lane: 'regular' | 'emergency'; startedAt: string }[];
+}
+
+let throttleState: ThrottleState | null = null;
+let throttleError = '';
+const tsubs = new Set<() => void>();
+const tset = (t: ThrottleState | null, e = '') => { throttleState = t; throttleError = e; tsubs.forEach((f) => f()); };
+let tloading: Promise<void> | null = null;
+/** The Throttle tab's data: slots, load limits and (live) the host's cgroup readings per lane and slot. */
+export async function reloadThrottle(live = true): Promise<void> {
+  tloading ??= (async () => {
+    try { tset(await api.call<ThrottleState>(live ? 'throttle/live?sampleMs=700' : 'throttle')); }
+    catch (e) { tset(throttleState, (e as Error).message); }
+    finally { tloading = null; }
+  })();
+  return tloading;
+}
+export function useThrottle(): { t: ThrottleState | null; error: string } {
+  const snapT = () => throttleState;
+  const t = useSyncExternalStore((f) => { tsubs.add(f); return () => { tsubs.delete(f); }; }, snapT, snapT);
+  useEffect(() => {
+    void reloadThrottle();
+    const iv = setInterval(() => { if (document.visibilityState === 'visible') void reloadThrottle(); }, 5000);
+    return () => clearInterval(iv);
+  }, []);
+  return { t, error: throttleError };
+}
+export const getThrottle = () => throttleState;
+async function top(path: string, body: Record<string, unknown>): Promise<boolean> {
+  set({ busy: true });
+  try {
+    const r = await api.post<{ ok: boolean; say?: string }>(path, body);
+    if (r.say) toast(r.say, 'success');
+    await Promise.all([reloadThrottle(false), reload()]);
+    return true;
+  } catch (e) { toast((e as Error).message, 'danger'); return false; } finally { set({ busy: false }); }
+}
+/** Slot counts (route slots): lowering is anyone's, raising is Brett's own click. */
+export const setSlots = (o: { regular?: number; emergency?: number }) => top('slots', o);
+/** Load limits (route throttle-set): saved on the host service and applied live. */
+export const setLoad = (o: Partial<LoadSettings>) => top('throttle-set', o);

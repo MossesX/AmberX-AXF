@@ -31,6 +31,8 @@ case "${1:-}" in
   maint-docker-restart) exec node deploy/host-services/tasks/maint-docker.mjs restart ;;
   maint-status) exec node deploy/host-services/tasks/maint-docker.mjs status ;;
   maint-snapshot) exec nice -n 19 python3 apps/console-web/plugins/maintenance/engine/maint.py snapshot ;;
+  # Build throttle: write the build slots' limits (systemctl set-property --runtime on axfbuilds*.slice) from the saved settings.
+  throttle-apply) exec node deploy/build-throttle.mjs apply --data "$DATA" ;;
   git-fetch) exec git -C "$DIR" fetch -q origin ;;
   git-worktree-prune) exec git -C "$DIR" worktree prune ;;
   *) echo "axf-task: unknown task '${1:-}'" >&2; exit 64 ;;

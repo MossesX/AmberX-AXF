@@ -6,7 +6,7 @@
   "kind": "module",
   "apiLevel": 1,
   "author": "Brett",
-  "description": "Plans, the orchestrator and the archive in one plugin and one store (build-studio@1). A new plan is planned; send it to pending or straight to queued (an emergency send jumps the queue), recall anything not started. Builds show in the Orchestrator grid by status, with steps, timers, PRs and a detail drawer. The archive is its own table: unarchive, send from it or delete forever. The Rules tab is the rules table every build reads (only rules that are on, in order, for the build's kind: all, UI, server, data); the pipeline puts them at the top of every step's brief. The pipeline is wired (build-pipeline@1, PIPELINE.md) but not built: a stub answers and queued builds wait. The brake is Build Studio's: pause / resume, and a cap of one build at a time (contract.json). Every action is the same through the page, its right-click menus, REST, MCP, the CLI and voice.",
+  "description": "Plans, the orchestrator and the archive in one plugin and one store (build-studio@1). A new plan is planned; send it to pending or straight to queued (an emergency send jumps the queue), recall anything not started. Builds show in the Orchestrator grid by status, with steps, timers, PRs and a detail drawer. The archive is its own table: unarchive, send from it or delete forever. The Rules tab is the rules table every build reads (only rules that are on, in order, for the build's kind: all, UI, server, data); the pipeline puts them at the top of every step's brief. The pipeline is wired (build-pipeline@1, PIPELINE.md) but not built: a stub answers and queued builds wait. The brake is Build Studio's: pause / resume and two lanes of slots (regular, and an emergency lane outside them that starts even when every regular slot is full). The Throttle tab sets the slot counts and the load governor of the build slots (one parent cgroup on the VPS: CPU cap, memory cap, emergency share; host service build-throttle) and shows live use per slot. Every action is the same through the page, its right-click menus, REST, MCP, the CLI and voice.",
   "targets": [
     "axf-console"
   ],
@@ -44,7 +44,8 @@
       "framework/spec/CONTROL.md",
       "apps/console-web/plugins/wake-listener/catalog.mjs",
       "_claude/memory/STATUS.md",
-      "_claude/memory/docs/build-studio-rules-table-log.md"
+      "_claude/memory/docs/build-studio-rules-table-log.md",
+      "_claude/THREADS.md"
     ]
   },
   "commands": {
@@ -243,10 +244,36 @@
         "description": "Resume the pipeline: queued builds may start again, up to the cap (contract.json → pipelineControl.cap)."
       },
       {
+        "route": "GET /throttle",
+        "id": "throttle",
+        "title": "The Throttle: build slots (regular, emergency), load limits and the builds in each lane",
+        "description": "The Throttle panel: the slots (regular and emergency, how many run, how many more may start), the load limits (CPU cap, memory cap, emergency share, on / off; the build-throttle host service's settings) and the builds running in each lane.",
+        "readOnly": true
+      },
+      {
+        "route": "GET /throttle/live",
+        "id": "throttle-live",
+        "title": "The Throttle with the live view: CPU and memory use per lane and slot, shares, throttling",
+        "description": "The same plus the live view: each lane and slot with its CPU and memory use now, its share, and whether throttling is kicking in (two cgroup readings `sampleMs` apart on the host).",
+        "readOnly": true
+      },
+      {
+        "route": "POST /slots",
+        "id": "slots",
+        "title": "Set the regular and emergency slot counts (raising is Brett's own click)",
+        "description": "Set the slot counts: {regular?, emergency?} within contract.json → slotLimits. Lowering is anyone's; raising one is Brett's own click in the console (403 from a command). Running builds are never stopped."
+      },
+      {
+        "route": "POST /throttle-set",
+        "id": "throttle-set",
+        "title": "Change the build slots' load limits, applied live (raising is Brett's own click)",
+        "description": "Change the load limits: {enabled?, cpuPct? (10-100 % of the box), memoryPct? (10-95 % of RAM), emergencyShare? (50-95 %)}. Saved on the build-throttle host service and applied live; tightening is anyone's, raising a cap or turning the throttle off is Brett's own click (403 otherwise)."
+      },
+      {
         "route": "POST /say",
         "id": "say",
         "title": "One spoken sentence → the change it means",
-        "description": "One spoken sentence → the change it means: new plan X, add step Y to X, send X to pending / queued, queue X, send X as an emergency, recall X, archive X, unarchive X, rename X to Y, mark step N of X done, remove X, undo; new rule X, turn on / off rule X, delete rule X, undo rule."
+        "description": "One spoken sentence → the change it means: new plan X, add step Y to X, send X to pending / queued, queue X, send X as an emergency, recall X, archive X, unarchive X, rename X to Y, mark step N of X done, remove X, undo; new rule X, turn on / off rule X, delete rule X, undo rule. Throttle: regular / emergency slots N, throttle on / off, CPU cap N, memory cap N, emergency share N (voice only tightens)."
       },
       {
         "route": "GET /rules",
@@ -352,5 +379,8 @@
     "builtAt": "2026-12-12"
   },
   "help": "help.json",
-  "opens": "main"
+  "opens": "main",
+  "hostServices": [
+    "build-throttle"
+  ]
 }

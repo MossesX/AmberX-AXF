@@ -5,7 +5,8 @@ The store document (plugins/build-studio/store.json; axf-data rows: build_studio
 
     { $axf: "build-studio-store@1", rev, undo: [ { kind: plan|step, at, by, index, plan?, item } ], items: [ Item ],
       rules: [ Rule ], ruleUndo: [ … ], rulesSeeded: [ id ],         (the rules table: rules.py)
-      control: { paused, why, by, at } }                             (the brake: set_paused / control)
+      control: { paused, why, by, at, regularSlots, emergencySlots, slotsBy, slotsAt } }
+                                                                     (the brake: set_paused / set_slots / control)
 
 An Item is a plan and, once sent, the build it becomes (the same row, moved along by `status`):
 
@@ -41,6 +42,8 @@ MODELS = CONTRACT["models"]
 EDITABLE = NOT_STARTED | {"failed"}
 CONTROL = CONTRACT["pipelineControl"]
 CAP = max(1, int(CONTROL["cap"]))
+EMERGENCY_CAP = max(0, int(CONTROL.get("emergencyCap", 3)))
+SLOT_LIMITS = {lane: (int(v["min"]), int(v["max"])) for lane, v in (CONTROL.get("slotLimits") or {"regular": {"min": 1, "max": 12}, "emergency": {"min": 0, "max": 10}}).items()}
 STARTS = set(CONTROL["starts"])
 FIX_CAP = max(1, int(CONTROL.get("fixCap", 3)))
 IN_PIPELINE = {s["id"] for s in CONTRACT["statuses"] if s["stage"] == "pipeline"}
@@ -475,25 +478,82 @@ def nudge_queue(doc: dict, ref: Any, delta: int) -> dict:
     return it
 
 
-# ── the brake: pause switch and cap (contract.json → pipelineControl) ──────────────────────────────────────────────────
+# ── the brake: pause switch and the two lanes of slots (contract.json → pipelineControl) ──────────────────────────────
+
+def _slots(v: Any, lane: str, default: int) -> int:
+    lo, hi = SLOT_LIMITS[lane]
+    try:
+        n = int(v)
+    except (TypeError, ValueError):
+        return default
+    return min(hi, max(lo, n))
+
 
 def norm_control(c: Any) -> dict:
     c = c if isinstance(c, dict) else {}
-    return {"paused": bool(c.get("paused")), "why": _text(c.get("why"), 400), "by": _text(c.get("by"), 120), "at": _text(c.get("at"), 40)}
+    return {"paused": bool(c.get("paused")), "why": _text(c.get("why"), 400), "by": _text(c.get("by"), 120), "at": _text(c.get("at"), 40),
+            "regularSlots": _slots(c.get("regularSlots"), "regular", CAP), "emergencySlots": _slots(c.get("emergencySlots"), "emergency", EMERGENCY_CAP),
+            "slotsBy": _text(c.get("slotsBy"), 120), "slotsAt": _text(c.get("slotsAt"), 40)}
+
+
+def lane(it: dict) -> str:
+    """Which lane a build runs in: an emergency send runs in the emergency lane, outside the regular slots."""
+    return "emergency" if it.get("emergency") else "regular"
 
 
 def control(doc: dict) -> dict:
-    """The brake as the page and the pipeline see it: paused (who, when, why), the cap, how many builds are in the
-    pipeline now and how many more may start (`room`)."""
+    """The brake as the page and the pipeline see it: paused (who, when, why) and the two lanes. Regular: `cap` slots,
+    `active` builds in them, `room` = how many more may start. Emergency: `emergencyCap`, `emergencyActive`,
+    `emergencyRoom`, counted on their own, so an emergency build starts even when every regular slot is full."""
     c = norm_control(doc.get("control"))
-    active = sum(1 for it in doc["items"] if it["status"] in IN_PIPELINE)
-    return {**c, "cap": CAP, "fixCap": FIX_CAP, "active": active, "room": 0 if c["paused"] else max(0, CAP - active)}
+    running = [it for it in doc["items"] if it["status"] in IN_PIPELINE]
+    active = sum(1 for it in running if lane(it) == "regular")
+    eactive = len(running) - active
+    return {**c, "cap": c["regularSlots"], "fixCap": FIX_CAP, "active": active, "room": 0 if c["paused"] else max(0, c["regularSlots"] - active),
+            "emergencyCap": c["emergencySlots"], "emergencyActive": eactive, "emergencyRoom": 0 if c["paused"] else max(0, c["emergencySlots"] - eactive),
+            "running": len(running), "limits": {k: {"min": v[0], "max": v[1]} for k, v in SLOT_LIMITS.items()},
+            "defaults": {"regular": CAP, "emergency": EMERGENCY_CAP}}
 
 
 def set_paused(doc: dict, paused: bool, *, by: str = "", why: str = "") -> dict:
     """Pause or resume the pipeline. Pausing stops new builds starting; builds already started carry on reporting."""
-    doc["control"] = {"paused": bool(paused), "why": _text(why, 400), "by": _text(by, 120), "at": now()}
+    doc["control"] = {**norm_control(doc.get("control")), "paused": bool(paused), "why": _text(why, 400), "by": _text(by, 120), "at": now()}
     return control(doc)
+
+
+def set_slots(doc: dict, *, regular: Any = None, emergency: Any = None, owner: bool = False, by: str = "") -> dict:
+    """Set how many regular and emergency slots there are (contract.json → slotLimits). Lowering is anyone's; raising a
+    count is Brett's own click only (`owner`), never a command. Builds already running are never stopped: fewer slots
+    only means nothing new starts until the running ones are below the count."""
+    c = norm_control(doc.get("control"))
+    changed = {}
+    for key, ln, v in (("regularSlots", "regular", regular), ("emergencySlots", "emergency", emergency)):
+        if v is None:
+            continue
+        lo, hi = SLOT_LIMITS[ln]
+        try:
+            n = int(v)
+        except (TypeError, ValueError):
+            raise Refused(f"{ln} slots is a whole number ({lo}-{hi}), not {v!r}", "invalid") from None
+        if isinstance(v, float) and v != n or not lo <= n <= hi:
+            raise Refused(f"{ln} slots is a whole number from {lo} to {hi}, not {v}", "invalid")
+        if n > c[key] and not owner:
+            raise Refused(f"raising the {ln} slots ({c[key]} → {n}) is Brett's own click in the console; a command can only lower it", "denied")
+        changed[key] = n
+    if not changed:
+        raise Refused("send regular and/or emergency (slot counts)", "invalid")
+    doc["control"] = {**c, **changed, "slotsBy": _text(by, 120), "slotsAt": now()}
+    return control(doc)
+
+
+def next_up(doc: dict, limit: int = 1) -> list[dict]:
+    """What the pipeline may start now, in order: emergency builds up to the emergency lane's room, then regular builds
+    up to the regular slots' room (none while paused), at most `limit`."""
+    c = control(doc)
+    q = queue(doc)
+    em = [it for it in q if lane(it) == "emergency"][:c["emergencyRoom"]]
+    reg = [it for it in q if lane(it) == "regular"][:c["room"]]
+    return (em + reg)[:max(0, limit)]
 
 
 # ── the pipeline's side: what it reports (only the pipeline moves these statuses) ─────────────────────────────────────
@@ -517,8 +577,11 @@ def pipeline_report(doc: dict, report: dict, by: str = "pipeline") -> dict:
             c = control(doc)
             if c["paused"]:
                 raise Refused(f"the pipeline is paused{': ' + c['why'] if c['why'] else ''}; {it['title']!r} can't start until it is resumed", "conflict")
-            if c["room"] <= 0:
-                raise Refused(f"the pipeline is full ({c['active']} of {c['cap']} builds running); {it['title']!r} can't start yet", "conflict")
+            if lane(it) == "emergency":
+                if c["emergencyRoom"] <= 0:
+                    raise Refused(f"the emergency lane is full ({c['emergencyActive']} of {c['emergencyCap']} emergency builds running); {it['title']!r} can't start yet", "conflict")
+            elif c["room"] <= 0:
+                raise Refused(f"the pipeline is full ({c['active']} of {c['cap']} regular slots running); {it['title']!r} can't start yet", "conflict")
         it["status"], it["statusAt"] = to, at
         if to in ("splitting", "building") and not it["startedAt"]:
             it["startedAt"] = at

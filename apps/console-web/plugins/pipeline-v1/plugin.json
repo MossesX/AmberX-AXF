@@ -30,7 +30,8 @@
     "env": [],
     "mentions": [
       "apps/console-web/plugins/README.md",
-      "_claude/memory/docs/pipeline-v1-log.md"
+      "_claude/memory/docs/pipeline-v1-log.md",
+      "deploy/build-throttle.test.mjs"
     ]
   },
   "commands": {
@@ -92,7 +93,8 @@
         "route": "POST /check-ci",
         "id": "check-ci",
         "title": "Read the CI of a testing build's PR (green → built, red → fix-pr)",
-        "description": "Read the latest android.yml run on a testing build's branch, for its worktree's head: {id?} (default the first testing build). Green reports testing → built, red reports testing → fix-pr naming the failing jobs; no run yet, an older commit's run or a run still going waits and reports nothing."      },
+        "description": "Read the latest android.yml run on a testing build's branch, for its worktree's head: {id?} (default the first testing build). Green reports testing → built, red reports testing → fix-pr naming the failing jobs; no run yet, an older commit's run or a run still going waits and reports nothing."
+      },
       {
         "route": "POST /fix-pr",
         "id": "fix-pr",

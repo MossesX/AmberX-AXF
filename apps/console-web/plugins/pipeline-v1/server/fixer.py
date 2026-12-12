@@ -86,9 +86,10 @@ def fix_plan(item: dict[str, Any], n: int) -> dict[str, Any]:
     name = f"pv1-{bid}-{step}"[:60]
     prepare = [] if wt.exists() else [["git", "-C", str(r), "fetch", "-q", "origin", build_branch],
                                       ["git", "-C", str(r), "worktree", "add", "-b", branch, str(wt), f"origin/{build_branch}"]]
-    argv = ["bash", str(launcher.headless()), "--name", name, "--brief", str(brief_file), "--log", f"{name}.log",
+    lane = "emergency" if item.get("emergency") else "regular"
+    argv = ["bash", str(launcher.headless()), "--name", name, "--brief", str(brief_file), "--log", f"{name}.log", "--lane", lane,
             "--", "--model", model_id]
-    return {"build": bid, "step": step, "attempt": n, "model": model, "modelId": model_id, "branch": branch,
+    return {"build": bid, "step": step, "attempt": n, "model": model, "modelId": model_id, "lane": lane, "branch": branch,
             "base": f"origin/{build_branch}", "worktree": str(wt), "briefFile": str(brief_file), "brief": "", "name": name,
             "prepare": prepare, "argv": argv, "cwd": str(wt)}
 

@@ -14,6 +14,7 @@ plug-in. The pipeline, Plan Studio, and the orchestrator, one plug-in."). Replac
 | REST / MCP / CLI | `server/__init__.py` (plugin-commands@1: every route is a command) |
 | Page: Plans, Orchestrator, Archive, Rules tabs | `web/` (`page.tsx`, `plans.tsx`, `orchestrator.tsx`, `archive.tsx`, `rules.tsx`) |
 | Right-click menus (only the target's actions) | `web/ctxmenu.tsx`; every item is a `build-studio.*` action |
+| Throttle tab: slots + load governor of the build slots (build-throttle@1) | `server/throttle.py`, `web/throttle.tsx`; host side `deploy/build-throttle.mjs` + host service `build-throttle` |
 | Self-test | `python3 apps/console-web/plugins/build-studio/test.py` (CI) |
 
 ## Data (no JSON files of its own; data-store@1 → axf-data Postgres tables)
@@ -33,7 +34,8 @@ plug-in. The pipeline, Plan Studio, and the orchestrator, one plug-in."). Replac
 
 A new plan is **planned**. planned → **pending** or straight → **queued**; pending → queued; anything not started
 (pending, queued) can be recalled to planned (queued → pending too); a failed build is re-planned. An emergency send goes
-to the front of the queue. splitting, building, testing, built, fix-pr, landing, landed and failed are set only by the
+first and runs in its own lane (3 slots by default) outside the regular slots, so it starts even when every regular slot
+is full. splitting, building, testing, built, fix-pr, landing, landed and failed are set only by the
 pipeline's reports (PIPELINE.md).
 
 ## The one-time archive import
@@ -64,3 +66,16 @@ Brett, Dec 12 2026: "I want to build the rules in a table." Few rules; he adds t
   voice ("new rule X", "turn off rule X", "delete rule X", "undo rule").
 - The seed: exactly one rule, "Every action is a command" (UI builds), added by `POST rules-seed` (idempotent; a deleted
   seed rule stays deleted). Its CI check: `node framework/cli/check-action-commands.mjs`.
+
+## Throttle (the build slots' load governor)
+
+Brett, Dec 12 2026. The Throttle tab (`build-studio.throttle`, voice "emergency slots 2", "CPU cap 50") sets:
+
+- **Slots**: regular and emergency counts (route `slots`, kept on the store's `control`; contract.json → `slotLimits`).
+- **Load**: every headless build runs in its slot cgroup under `axfbuilds.slice` on the VPS (`deploy/claude-headless.sh`
+  wraps it with `systemd-run --scope`; the console, axHub, Postgres stay outside). The parent gets `CPUQuota` (CPU cap,
+  % of the box) and `MemoryHigh` (memory cap; slows, never kills); the emergency lane gets the emergency share of the
+  CPU / IO weight and `MemoryLow` while it has work. Settings live in host service `build-throttle` (route
+  `throttle-set` saves and applies them live through its `apply` action); the live view is its `status` action
+  (route `throttle/live`).
+- Raising anything (more slots, higher caps, throttle off) is Brett's own console click; commands only tighten.

@@ -1,0 +1,46 @@
+{
+  "$axf": "host-service@1",
+  "id": "build-throttle",
+  "title": "Build throttle",
+  "description": "The load governor for build slots: every headless build runs in one parent cgroup (axfbuilds.slice) with a CPU cap and a memory cap, a regular lane and an emergency lane that gets most of the power while an emergency build runs. Nothing is killed for load. Settings are Brett's, from Build Studio's Throttle panel; apply writes them live (systemctl set-property) without restarting builds.",
+  "kind": "daemon",
+  "unit": "axf-build-throttle.service",
+  "plugin": "build-studio",
+  "runner": "deploy/host-services/workers/build-throttle.mjs",
+  "sudo": [
+    {
+      "cmd": "/opt/axf/deploy/host-services/bin/axf-task throttle-apply",
+      "why": "write the build slots' limits (deploy/build-throttle.mjs apply: systemctl set-property --runtime on axfbuilds*.slice)"
+    }
+  ],
+  "health": {
+    "intervalSec": 120,
+    "timeoutMs": 10000,
+    "staleSec": 900
+  },
+  "actions": [
+    {
+      "id": "apply",
+      "title": "Apply the limits",
+      "description": "Write the saved settings to the build slots now (live: running builds slow down or speed up, nothing restarts).",
+      "modes": ["container", "shadow", "host"],
+      "timeoutMs": 60000
+    },
+    {
+      "id": "status",
+      "title": "Live view",
+      "description": "Each lane and slot with its CPU and memory use, its share, and whether throttling is kicking in.",
+      "modes": ["container", "shadow", "host"],
+      "timeoutMs": 15000,
+      "args": {
+        "sampleMs": { "type": "integer" }
+      }
+    }
+  ],
+  "settings": {
+    "enabled": { "type": "boolean", "default": true, "title": "Throttle on" },
+    "cpuPct": { "type": "integer", "default": 75, "min": 10, "max": 100, "title": "CPU cap (% of the whole box)" },
+    "memoryPct": { "type": "integer", "default": 70, "min": 10, "max": 95, "title": "Memory cap (% of RAM, slows instead of killing)" },
+    "emergencyShare": { "type": "integer", "default": 80, "min": 50, "max": 95, "title": "Emergency share (% of the slots' power while one runs)" }
+  }
+}

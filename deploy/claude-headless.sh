@@ -22,6 +22,9 @@
 # Watch live: framework/cli/watch-live.mjs runs beside the session (AXF_WATCH_LIVE=off turns it off).
 # When it finishes and nobody is attached, the tmux session ends after 2 minutes (logs kept); an attached client keeps it
 # open until Enter (up to a day). Without tmux it falls back to `nohup … &`.
+# Build slots (deploy/build-throttle.mjs): the run and everything it spawns starts in its own slot cgroup under
+# axfbuilds.slice (systemd-run --scope), in the regular lane or, with --lane emergency (or AXF_BUILD_LANE=emergency), the
+# emergency lane; the limits are applied first. Not root, no systemd or AXF_THROTTLE=off: it runs unwrapped as before.
 # Prints one line: "started <tmux session> in <folder>" (or "started pid …").
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -30,6 +33,7 @@ if [[ -z "${HOME:-}" ]]; then HOME="$(getent passwd "$(id -u)" 2>/dev/null | cut
 export HOME
 export PATH="$HOME/.local/bin:$PATH"   # cron shells don't load the profile; Claude Code installs here
 
+lane="${AXF_BUILD_LANE:-regular}"
 name="" brief="" log=".axf-headless.log" inner="" envfile="" mcp="" agent="${AXF_AGENT_NAME:-${AXF_AGENT:-}}" account="${AXF_CLAUDE_ACCOUNT:-}" login_line=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -40,12 +44,14 @@ while [[ $# -gt 0 ]]; do
     --envfile) envfile="$2"; shift 2 ;;
     --agent) agent="$2"; shift 2 ;;
     --account) account="$2"; shift 2 ;;
+    --lane) lane="$2"; shift 2 ;;
     --) shift; break ;;
     *) echo "claude-headless: unknown option $1" >&2; exit 2 ;;
   esac
 done
 [[ -n "$brief" && -f "$brief" ]] || { echo "claude-headless: --brief <file> is required" >&2; exit 2; }
 [[ "$log" =~ ^[A-Za-z0-9._-]{1,200}$ ]] || { echo "claude-headless: --log is a plain file name" >&2; exit 2; }
+[[ "$lane" == regular || "$lane" == emergency ]] || { echo "claude-headless: --lane is regular or emergency" >&2; exit 2; }
 [[ -z "$account" || "$account" =~ ^[a-z0-9][a-z0-9-]{0,31}$ ]] || { echo "claude-headless: --account is a saved account name (or active / live)" >&2; exit 2; }
 raw="${log%.log}.jsonl"
 HDIR="${AXF_HEADLESS_DIR:-/var/tmp/axf-headless}"
@@ -297,11 +303,19 @@ secret="$(umask 077; mktemp "${TMPDIR:-/tmp}/axf-headless-env-XXXXXX")"
   [[ -n "$tok" ]] && printf 'export AXHUB_TOKEN=%q\n' "$tok"
   github_key_lines
 } > "$secret"
-tmux new-session -d -s "$session" -x 200 -y 50 -c "$(pwd)" "${envs[@]}" \
-  bash "$HERE/claude-headless.sh" --inner --name "$slug" --agent "$agent" ${account:+--account "$account"} --envfile "$secret" --brief "$brief" --log "$log" -- "$@"
+# The build slot: apply the limits (cheap, idempotent; heals after a reboot), then the argv that starts the run in its
+# slot. Empty when the host can't (container, not root, AXF_THROTTLE=off): the run starts unwrapped.
+slot=()
+THROTTLE_JS="$HERE/build-throttle.mjs"
+if [[ "${AXF_THROTTLE:-on}" != off && -f "$THROTTLE_JS" ]] && command -v node >/dev/null && [[ "$(id -u)" == 0 ]]; then
+  timeout 30 node "$THROTTLE_JS" apply >/dev/null 2>&1 || true
+  mapfile -t slot < <(timeout 15 node "$THROTTLE_JS" prefix --name "$session" --lane "$lane" 2>/dev/null)
+fi
+tmux new-session -d -s "$session" -x 200 -y 50 -c "$(pwd)" "${envs[@]}" -e "AXF_BUILD_LANE=$lane" \
+  "${slot[@]}" bash "$HERE/claude-headless.sh" --inner --name "$slug" --agent "$agent" ${account:+--account "$account"} --envfile "$secret" --brief "$brief" --log "$log" -- "$@"
 tmux set-option -t "$session" history-limit 50000 >/dev/null 2>&1 || true
 # Headless tabs: what the console's Terminal shows on the tab (one `tmux ls` reads them all)
-for kv in "@axf_kind=headless" "@axf_agent=$agent" "@axf_model=$model" "@axf_cwd=$(pwd)" "@axf_meter=$HDIR/$session.meter.json" "@axf_chain=$HDIR/$session.chain.json"; do
+for kv in "@axf_kind=headless" "@axf_lane=$lane" "@axf_agent=$agent" "@axf_model=$model" "@axf_cwd=$(pwd)" "@axf_meter=$HDIR/$session.meter.json" "@axf_chain=$HDIR/$session.chain.json"; do
   tmux set-option -t "$session" "${kv%%=*}" "${kv#*=}" >/dev/null 2>&1 || true
 done
 event session-start "$session"

@@ -58,9 +58,12 @@ def check(ok: bool, name: str) -> None:
 app = FastAPI()
 
 
+AS = {"owner": True}   # False = the console token (a session, MCP, voice): it may lower limits, never raise them
+
+
 @app.middleware("http")
 async def who(request: Request, call_next):
-    request.state.axf_user = types.SimpleNamespace(name="Brett", via="session", admin=True)
+    request.state.axf_user = types.SimpleNamespace(name="Brett", via="session", admin=True) if AS["owner"] else types.SimpleNamespace(name="amber", via="token", admin=True)
     return await call_next(request)
 
 
@@ -577,12 +580,133 @@ def run_real_counts() -> None:
         check(n == want[s] and len({r["id"] for r in rows}) == len(rows), f"{s}: {n} rows (want {want[s]}), ids unique")
 
 
+class FakeHost:
+    """axf.host-services@1 standing in for the host API: the build-throttle service's settings and its two actions."""
+
+    def __init__(self):
+        self.saved: dict = {}
+        self.calls: list = []
+        self.down = False
+
+    def _up(self):
+        if self.down:
+            raise RuntimeError("host_service_down")
+
+    def settings(self, sid):
+        self._up()
+        return {"settings": {**{k: d["default"] for k, d in BS.T.DECLARED.items()}, **self.saved}, "declared": BS.T.DECLARED}
+
+    def set_settings(self, sid, values, by="console", reason=None):
+        self._up()
+        self.calls.append(("set", sid, dict(values), by, reason))
+        self.saved.update(values)
+        return {"ok": True}
+
+    def action(self, sid, action, args=None, by="console", reason=None, confirm=False, timeout=900.0):
+        self._up()
+        self.calls.append(("action", sid, action, args))
+        if action == "apply":
+            return {"ok": True, "result": {"ok": True, "answer": {"ok": True}}}
+        return {"ok": True, "result": {"ready": True, "parent": {"cpuPct": 12.5, "throttling": False}, "lanes": {}, "slots": [
+            {"unit": "axf-slot-e-pv1-x-1.scope", "run": "pv1-x", "lane": "emergency", "cpuPct": 40.0, "memBytes": 1, "sharePct": 80.0, "throttling": True, "why": ["cpu cap"]}]}}
+
+
+def run_lanes(mode: str) -> None:
+    """The emergency lane: emergency builds run in their own slots, outside the regular ones, and start even when every
+    regular slot is full; the slot counts are live settings, raising one is Brett's own click."""
+    print(f"\nBuild Studio (emergency lane + slots, {mode})")
+    fresh(mode)
+    AS["owner"] = True
+    reg = [post("add", {"title": f"Regular {n}", "steps": ["one"]})["item"] for n in (1, 2)]
+    for it in reg:
+        post("send", {"id": it["id"], "to": "queued"})
+    c = get("state")["control"]
+    check(c["cap"] == M.CAP and c["emergencyCap"] == M.EMERGENCY_CAP == 3 and c["emergencyRoom"] == 3, "defaults: contract.json's cap regular slot(s) and 3 emergency slots")
+    post("pipeline/report", {"id": reg[0]["id"], "status": "building"})
+    check(get("state")["control"]["room"] == 0, "every regular slot is full")
+    em = [post("add", {"title": f"Hotfix {n}", "steps": ["one"]})["item"] for n in range(1, 5)]
+    for it in em:
+        post("send", {"id": it["id"], "to": "queued", "emergency": True})
+    nxt = get("pipeline/next?limit=10")["next"]
+    check([x["id"] for x in nxt] == [x["id"] for x in em[::-1][:3]] and all(x["lane"] == "emergency" for x in nxt), "pipeline/next: emergency builds (newest send at the front) up to the emergency lane's 3 slots while the regular slots are full")
+    check([x["id"] for x in BS.BuildStudioService().next(1)] == [em[3]["id"]], "build-studio@1 next(1): an emergency build first")
+    r = post("pipeline/report", {"id": em[0]["id"], "status": "building"})
+    check(r["item"]["status"] == "building", "an emergency build starts right away with every regular slot full")
+    post("pipeline/report", {"id": em[1]["id"], "status": "splitting"})
+    post("pipeline/report", {"id": em[2]["id"], "status": "building"})
+    c = get("state")["control"]
+    check(c["active"] == 1 and c["emergencyActive"] == 3 and c["emergencyRoom"] == 0 and c["running"] == 4, "the lanes count apart: 1 regular, 3 emergency running")
+    r = post("pipeline/report", {"id": em[3]["id"], "status": "building"}, 409)
+    check("emergency lane is full" in r["detail"], "a fourth emergency build waits: its lane is full")
+    r = post("pipeline/report", {"id": reg[1]["id"], "status": "building"}, 409)
+    check("regular slots" in r["detail"], "a regular build still waits for a regular slot")
+    check(get("pipeline/next?limit=10")["next"] == [], "pipeline/next: nothing while both lanes are full")
+    post("pipeline/report", {"id": em[0]["id"], "status": "failed", "note": "done with it"})
+    check([x["id"] for x in get("pipeline/next?limit=10")["next"]] == [em[3]["id"]], "a finished emergency build frees its emergency slot only")
+    post("pipeline/pause", {"why": "brake"})
+    check(get("pipeline/next")["next"] == [] and get("state")["control"]["emergencyRoom"] == 0, "pause stops the emergency lane too")
+    post("pipeline/resume")
+    # slot counts: owner raises, a command only lowers
+    AS["owner"] = False
+    r = post("slots", {"regular": 3}, 403)
+    check("Brett's own click" in r["detail"] and get("state")["control"]["cap"] == M.CAP, "a command can't raise the regular slots")
+    r = post("slots", {"emergency": 1})
+    check(r["slots"]["emergencyCap"] == 1 and r["slots"]["emergencyRoom"] == 0 and r["slots"]["slotsBy"] == "amber", "a command may lower the emergency slots (running builds keep going; nothing new starts)")
+    r = post("say", {"text": "set emergency slots to 3"})
+    check(r["understood"] and not r["ok"] and "own click" in r["say"], "voice: raising slots says it's Brett's click")
+    r = post("say", {"text": "regular slots 1"})
+    check(r["understood"] and r["ok"] and r["slots"]["cap"] == 1, "voice: regular slots 1")
+    AS["owner"] = True
+    r = post("slots", {"regular": 2, "emergency": 3})
+    check(r["slots"]["cap"] == 2 and r["slots"]["emergencyCap"] == 3 and r["slots"]["room"] == 1, "Brett's own click raises both")
+    check(post("slots", {"regular": 99}, 400)["detail"].startswith("regular slots is a whole number"), "out of range is refused (contract.json → slotLimits)")
+    check(post("slots", {}, 400)["detail"].startswith("send regular"), "an empty change is refused")
+    check(post("pipeline/report", {"id": reg[1]["id"], "status": "building"})["item"]["status"] == "building", "with two regular slots the second regular build starts")
+    t = get("throttle")
+    check(t["slots"]["cap"] == 2 and {x["lane"] for x in t["running"]} == {"regular", "emergency"}, "GET throttle: slots and the running builds by lane")
+
+
+def run_throttle() -> None:
+    """The load governor's settings through Build Studio: validated, tightening is anyone's, raising is Brett's click,
+    saved on the host service and applied live; the host out of reach is said, never raised."""
+    print("\nBuild Studio (throttle: load limits)")
+    fake = FakeHost()
+    plugin_services.provide("axf.host-services@1", fake, "host-services-test")
+    AS["owner"] = False
+    t = get("throttle")
+    check(t["load"]["reachable"] and t["load"]["settings"] == {"enabled": True, "cpuPct": 75, "memoryPct": 70, "emergencyShare": 80}, "GET throttle: the host's settings (defaults)")
+    r = post("throttle-set", {"cpuPct": 50, "memoryPct": 60})
+    check(r["applied"] and fake.saved == {"cpuPct": 50, "memoryPct": 60} and ("action", "build-throttle", "apply", {}) in fake.calls, "a command may tighten the caps: saved on the host and applied live")
+    check(any(c[0] == "set" and c[4]["title"].startswith("Build throttle:") for c in fake.calls), "every host write carries a reason")
+    check("own click" in post("throttle-set", {"cpuPct": 90}, 403)["detail"] and fake.saved["cpuPct"] == 50, "a command can't raise the CPU cap")
+    check("turning the throttle off" in post("throttle-set", {"enabled": False}, 403)["detail"], "a command can't turn the throttle off")
+    check(post("throttle-set", {"emergencyShare": 90})["settings"]["emergencyShare"] == 90, "the emergency share is anyone's")
+    check(post("throttle-set", {"cpuPct": 5}, 400)["detail"].startswith("CPU cap") and post("throttle-set", {"nope": 1}, 400), "out of range and unknown keys are refused")
+    r = post("say", {"text": "set the memory cap to 50%"})
+    check(r["understood"] and r["ok"] and fake.saved["memoryPct"] == 50, "voice: memory cap 50%")
+    r = post("say", {"text": "turn off the throttle"})
+    check(r["understood"] and not r["ok"] and "own click" in r["say"], "voice: turning the throttle off is Brett's click")
+    AS["owner"] = True
+    check(post("throttle-set", {"enabled": False, "cpuPct": 100})["settings"]["enabled"] is False and fake.saved["cpuPct"] == 100, "Brett's own click lifts the caps")
+    live = get("throttle/live?sampleMs=300")["live"]
+    check(live["ok"] and live["slots"][0]["throttling"] and ("action", "build-throttle", "status", {"sampleMs": 300}) in fake.calls, "throttle/live: the host's live view per slot")
+    fake.down = True
+    t = get("throttle/live")
+    check(not t["load"]["reachable"] and not t["live"]["ok"] and "host_service_down" in t["live"]["error"] and t["slots"]["cap"] >= 1, "host down: said on the panel, the slots still answer")
+    check(post("throttle-set", {"cpuPct": 40}, 503)["detail"].startswith("the host can't be reached"), "host down: a load change is refused with why (503)")
+    plugin_services.withdraw("host-services-test")
+    manifest = json.loads((REPO / "deploy/host-services/services/build-throttle.json").read_text())
+    check(manifest["settings"] == BS.T.DECLARED, "throttle.DECLARED is the host manifest's settings (one set of defaults and limits)")
+
+
 run_pure()
 run_contract_lock()
 for mode in ("local", "cutover"):
     run_suite(mode)
     run_rules(mode)
     run_brake(mode)
+    run_lanes(mode)
+run_throttle()
 run_real_counts()
 print(f"\nBuild Studio: {'all ok' if not fails else f'{fails} failed'}")
 sys.exit(1 if fails else 0)
