@@ -284,6 +284,19 @@ class Remote:
         transaction on axf-data; only the named rows are locked. A row changed since `ifRev` raises `conflict`."""
         return json.loads(self._send("POST", urllib.parse.quote(key) + ":patch", headers={"content-type": "application/json"}, body=json.dumps(body).encode())[2])
 
+    def meta(self, key: str) -> dict | None:
+        """A key's frame without its body (rev, etag, deleted), or None when it doesn't exist."""
+        try:
+            return json.loads(self._send("GET", urllib.parse.quote(key), q={"meta": 1})[2])
+        except DataStoreError as e:
+            if e.code == "not_found":
+                return None
+            raise
+
+    def batch(self, ops: list[dict]) -> dict:
+        """data-batch@1: puts and deletes of several keys in one transaction on axf-data (POST /v1/_batch)."""
+        return json.loads(self._send("POST", "_batch", headers={"content-type": "application/json"}, body=json.dumps({"ops": ops}).encode())[2])
+
     def json(self, method: str, path: str, body: Any = None, q: dict | None = None) -> Any:
         b = json.dumps(body).encode() if body is not None else None
         return json.loads(self._send(method, path, headers={"content-type": "application/json"} if b else None, body=b, q=q)[2] or b"null")
@@ -491,6 +504,69 @@ def append_jsonl(path: str | os.PathLike[str], entry: Any, **kw: Any) -> None:
             REMOTE.append(key, [entry], idem=uuid.uuid4().hex)
         except DataStoreError as e:
             log_drift("append", key, "append-failed", None, None, f"{e.code}: {e}")
+
+
+def batch(ops: list[dict], tries: int = 5) -> None:
+    """Several writes that land together (data-batch@1): `ops` = [{op: "put", path, data} | {op: "delete", path}].
+
+    cutover  one transaction on axf-data: each put is written over whatever is there now (its etag read first, a
+             conflict re-reads and retries the whole batch), each delete is forced; any failure writes nothing
+    shadow   the files first (puts, then deletes), then the same batch on axf-data (a failure is drift, not an error)
+    local    the files: puts first, then deletes, so an interrupted move leaves a copy, never a loss
+    Every path must be in the same mode (one namespace)."""
+    if not ops:
+        return
+    routed = [(o, *_route(o["path"])) for o in ops]
+    modes = {m for _o, _k, m in routed}
+    if len(modes) > 1:
+        raise DataStoreError("invalid_body", f"a batch spans data modes {sorted(modes)}: keep its keys in one namespace", 400)
+    mode = modes.pop()
+    if mode == "rollback":
+        raise DataStoreError("read_only", "the namespace is rolling back: writes wait until it is local again", 423)
+
+    def remote_ops() -> list[dict]:
+        out = []
+        for o, key, _m in routed:
+            if not key:
+                raise DataStoreError("invalid_key", f"{o['path']} has no data-store key", 400)
+            if o["op"] == "put":
+                cur = REMOTE.meta(key)
+                live = bool(cur and not cur.get("deleted"))
+                out.append({"op": "put", "key": key, "body": o["data"], **({"ifMatch": cur["etag"]} if live else {"create": True})})
+            else:
+                out.append({"op": "delete", "key": key, "force": True})
+        return out
+
+    def remote_batch() -> None:
+        # a delete of a key that is already gone is dropped (the move is idempotent), the rest go in one transaction
+        for i in range(tries):
+            rops = [x for x in remote_ops() if x["op"] == "put" or (REMOTE.meta(x["key"]) or {}).get("deleted") is False]
+            if not rops:
+                return
+            try:
+                REMOTE.batch(rops)
+                return
+            except DataStoreError as e:
+                if e.code not in ("conflict", "exists") or i == tries - 1:
+                    raise
+
+    if mode == "cutover":
+        remote_batch()
+        return
+    for o, _k, _m in routed:
+        if o["op"] == "put":
+            storage.write_json(o["path"], o["data"], indent=2)
+    for o, _k, _m in routed:
+        if o["op"] == "delete":
+            try:
+                Path(o["path"]).unlink()
+            except FileNotFoundError:
+                pass
+    if mode == "shadow":
+        try:
+            remote_batch()
+        except DataStoreError as e:
+            log_drift("write", routed[0][1] or "", "write-failed", None, None, f"batch: {e.code}: {e}")
 
 
 def remote_mode(path: str | os.PathLike[str]) -> bool:

@@ -1,0 +1,72 @@
+# The pipeline contract (build-pipeline@1)
+
+Build Studio owns the plans, the queue and the one status field. A pipeline is **one adapter** that takes builds from
+the queue and reports back. It is wired now and **not built**: until a plugin provides `build-pipeline@1`, a stub
+answers (`server/pipeline.py` `StubAdapter`), queued builds show "Waiting for pipeline" and nothing starts. The real
+pipeline later is one adapter swap; nothing in Build Studio changes.
+
+Typed interfaces: Python `server/pipeline.py` (`PipelineAdapter` Protocol), TypeScript `web/pipeline.ts`. Statuses and
+who may move them: `contract.json` (one file both sides read).
+
+## 1. What the pipeline takes
+
+- **The queue.** `GET /api/plugins/build-studio/pipeline/next?limit=n` (or `build-studio@1.next(n)` in process): queued
+  builds in the order to take them. **Emergency sends first**, then the order they were queued in (`queueRank`; a person
+  can move a build earlier or later). Only `queued` builds are offered.
+- **The build.** One item: `{ id, title, notes, priority, model, steps: [{ id, title, text, model, files }], … }`. Steps
+  carry the `files` they are expected to touch (filled in by the planner or by the pipeline's splitter).
+- **Hand-over.** When a build reaches `queued` (or is re-sent as an emergency) Build Studio calls `adapter.accept(item)`;
+  when a person recalls it before it starts, `adapter.recall(item)`. What the adapter answers (`{ state, note }`) is kept
+  on the item as `build.pipeline` and shown in the Orchestrator.
+
+## 2. What the pipeline reports
+
+`POST /api/plugins/build-studio/pipeline/report` (or `build-studio@1.report(report)`), one report at a time:
+
+```json
+{ "id": "p-…", "status": "building", "note": "split into 3 groups",
+  "branch": "claude/…", "pr": { "number": 812, "url": "…", "base": "main", "stackedOn": 811, "state": "open" },
+  "ci": { "state": "red", "url": "…" },
+  "steps": [ { "id": "s-…", "status": "done", "result": "…", "files": ["a.py"] } ],
+  "fixPr": { "number": 813, "url": "…", "touches": ["a.py"], "state": "open" },
+  "merged": { "sha": "…", "at": "…" } }
+```
+
+Every field but `id` is optional. Build Studio checks each `status` against `contract.json` → `pipeline` (the moves only
+the pipeline may make) and refuses anything else (409): the pipeline can never move a build backwards into `planned`,
+and a person can never move one into a pipeline status.
+
+| from | the pipeline may move it to |
+| --- | --- |
+| queued | splitting, building, failed |
+| splitting | building, failed |
+| building | testing, built, fix-pr, failed |
+| testing | built, fix-pr, building, failed |
+| fix-pr | testing, building, built, failed |
+| built | landing, fix-pr, failed |
+| landing | landed, fix-pr, built, failed |
+
+Timestamps follow: the first `splitting` / `building` sets `startedAt`; `landed` / `failed` set `finishedAt`. Every move
+is a line in the item's history (who, when, why).
+
+## 3. The rules the real pipeline must keep
+
+1. **Parallel steps never touch the same file.** Steps are split into groups that run side by side; two steps that list
+   the same file are never in one group, order is kept across groups, and a step that lists no files runs alone
+   (`model.parallel_groups`, `build-studio@1.parallel_groups(id)`; tested in `test.py`).
+2. **A fix goes out as its own PR.** CI red on a build's PR → the pipeline opens a fix PR (report `fixPr`), the build
+   moves to `fix-pr`, and the fix PR is listed on the build with its own number and state.
+3. **Retest only what a fix touches.** Build Studio works out which steps a fix PR retests: the steps whose `files` meet
+   the fix's `touches` (and any step with no files listed, since it can't tell) (`model.retest_steps`; shown on the fix
+   PR as `retest`).
+4. **Stacked PRs land through a merge queue.** A build's PR may be stacked on another (`pr.stackedOn`); the pipeline
+   lands them in order through one merge queue (`landing`), and reports `merged` on each.
+5. **Statuses only through reports.** The pipeline never writes the store itself; it reports, and Build Studio keeps the
+   one status field.
+
+## 4. What is deliberately not built yet
+
+No runner, dispatcher, lander, merge queue, cron, timer, watchdog or host service exists. `build-studio@1` and the
+report route are the whole surface a pipeline needs. To install the real one: a plugin whose server part calls
+`plugin_services.provide("build-pipeline@1", adapter, folder)` with `status() / accept(item) / recall(item)`, and that
+reports through the route above.

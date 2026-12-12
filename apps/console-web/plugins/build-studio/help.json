@@ -1,0 +1,162 @@
+{
+  "$axf": "asset@1",
+  "type": "help",
+  "id": "build-studio-help",
+  "name": "build-studio help",
+  "version": "0.1.0",
+  "description": "Help mode entries for plugin:build-studio. Drafts (draft: true) were written from the code by framework/cli/help-coverage.mjs --draft; edit them into plain English and drop the draft flag.",
+  "author": "AmberX AXF",
+  "tags": [
+    "help"
+  ],
+  "data": {
+    "scope": "plugin:build-studio",
+    "entries": [
+      {
+        "target": "source-set",
+        "title": "Source set",
+        "text": "Shows only the archive rows from one set: the live Plan Studio plans, the two older plan trees, the old build records, or what was archived here.",
+        "kind": "field"
+      },
+      {
+        "target": "show-more-more",
+        "title": "Show more",
+        "text": "Loads the next hundred archive rows (up to five hundred at a time). Search or filter to narrow it down instead.",
+        "kind": "button"
+      },
+      {
+        "target": "everything-you-can-do-to-this",
+        "title": "Everything you can do to this",
+        "text": "Opens the same menu as a right-click: only what can be done to this archived item.",
+        "kind": "button"
+      },
+      {
+        "target": "send-to-pending",
+        "title": "Send to pending",
+        "text": "Puts the plan in the pending list, ready for you to queue. From the archive it comes back to Plans and goes to pending in one move.",
+        "kind": "button"
+      },
+      {
+        "target": "send-to-queued",
+        "title": "Send to queued",
+        "text": "Puts the build in the pipeline's queue, at the back. Needs at least one step. Until the pipeline is built it waits there (\"Waiting for pipeline\").",
+        "kind": "button"
+      },
+      {
+        "target": "queue-as-emergency",
+        "title": "Queue as emergency",
+        "text": "Queues it at the front of the queue, ahead of everything that is not an emergency.",
+        "kind": "button"
+      },
+      {
+        "target": "copy-text",
+        "title": "Copy text",
+        "text": "Copies the title, notes and steps as plain text.",
+        "kind": "button"
+      },
+      {
+        "target": "delete-forever",
+        "title": "Delete forever",
+        "text": "Removes the item from the archive table for good. It asks first; this can't be undone or unarchived.",
+        "kind": "button"
+      },
+      {
+        "target": "everything-you-can-do-to-this-build",
+        "title": "Everything you can do to this build",
+        "text": "Opens the same menu as a right-click: only what can be done to this build now.",
+        "kind": "button"
+      },
+      {
+        "target": "close-the-details",
+        "title": "Close the details",
+        "text": "Closes the build's detail drawer.",
+        "kind": "button"
+      },
+      {
+        "target": "emergency-front-of-the-queue",
+        "title": "Emergency: front of the queue",
+        "text": "Moves the build to the front of the queue (or queues it there).",
+        "kind": "button"
+      },
+      {
+        "target": "edit-in-plans",
+        "title": "Edit in Plans",
+        "text": "Opens the build in the Plans tab editor. Only builds that haven't started can be edited.",
+        "kind": "button"
+      },
+      {
+        "target": "plan",
+        "title": "Plan",
+        "text": "The plan the step moves to. Only plans that haven't started are listed.",
+        "kind": "field"
+      },
+      {
+        "target": "move-it",
+        "title": "Move it",
+        "text": "Moves the step to the end of the plan picked above.",
+        "kind": "button"
+      },
+      {
+        "target": "keep-it",
+        "title": "Keep it",
+        "text": "Closes this without deleting anything.",
+        "kind": "button"
+      },
+      {
+        "target": "add-plan",
+        "title": "Add plan",
+        "text": "Adds a plan with the title you typed. Every new plan starts as planned.",
+        "kind": "button"
+      },
+      {
+        "target": "everything-you-can-do-to-this-plan",
+        "title": "Everything you can do to this plan",
+        "text": "Opens the same menu as a right-click: only what can be done to this plan now.",
+        "kind": "button"
+      },
+      {
+        "target": "close-the-editor",
+        "title": "Close the editor",
+        "text": "Closes the plan editor. Everything is already saved.",
+        "kind": "button"
+      },
+      {
+        "target": "remove-undo-brings-it-back",
+        "title": "Remove (undo brings it back)",
+        "text": "Removes the step. Undo on the Plans toolbar puts it back where it was.",
+        "kind": "button"
+      },
+      {
+        "target": "more-for-this-step",
+        "title": "More for this step",
+        "text": "Opens the step's menu: add a step above or below, move it, mark it done, set its model, archive or remove it.",
+        "kind": "button"
+      },
+      {
+        "target": "build-studio",
+        "title": "Build Studio",
+        "text": "Build Studio's settings under Settings → Plugins: install and uninstall. Its grids remember their columns, sorting and filters on each device.",
+        "kind": "tab"
+      },
+      {
+        "target": "action:build-studio.new-plan",
+        "title": "New plan (Build Studio)…",
+        "text": "Opens Build Studio's Plans tab with the new-plan box ready. Every new plan starts as planned.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:build-studio.tab:orchestrator",
+        "title": "Orchestrator (Build Studio)",
+        "text": "Opens the Orchestrator tab: every build from pending on, by status, with its steps, timer, PR and details.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:build-studio.tab:archive",
+        "title": "Archive (Build Studio)",
+        "text": "Opens the Archive tab: everything archived, searchable by set and kind, with unarchive, send and delete forever.",
+        "kind": "menu-item"
+      }
+    ],
+    "intros": []
+  }
+}

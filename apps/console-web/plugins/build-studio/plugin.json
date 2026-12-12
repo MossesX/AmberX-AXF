@@ -1,0 +1,280 @@
+{
+  "$axf": "plugin@1",
+  "id": "ai.amberx.axf.console.build-studio",
+  "name": "Build Studio",
+  "version": "0.1.0",
+  "kind": "module",
+  "apiLevel": 1,
+  "author": "Brett",
+  "description": "Plans, the orchestrator and the archive in one plugin and one store (build-studio@1). A new plan is planned; send it to pending or straight to queued (an emergency send jumps the queue), recall anything not started. Builds show in the Orchestrator grid by status, with steps, timers, PRs and a detail drawer. The archive is its own table: unarchive, send from it or delete forever. The pipeline is wired (build-pipeline@1, PIPELINE.md) but not built: a stub answers and queued builds wait. Every action is the same through the page, its right-click menus, REST, MCP, the CLI and voice.",
+  "targets": [
+    "axf-console"
+  ],
+  "provides": [
+    "view:build-studio",
+    "settings-tab:build-studio",
+    "dialog:build-studio.move-step",
+    "dialog:build-studio.confirm",
+    "service:build-studio@1",
+    "service:plans@1"
+  ],
+  "scopes": [
+    "ROUTES"
+  ],
+  "enabledByDefault": true,
+  "optional": [
+    "build-pipeline@1"
+  ],
+  "banner": false,
+  "tabable": {
+    "view": "build-studio",
+    "label": "Build Studio",
+    "icon": "hammer"
+  },
+  "lifecycle": {
+    "$axf": "plugin-lifecycle@1",
+    "dataDir": ".axf-console/plugins/build-studio",
+    "env": [],
+    "mentions": [
+      ".github/workflows/android.yml",
+      "_claude/memory/decisions.md",
+      "_claude/memory/docs/build-studio-one-plugin-log.md",
+      "_claude/shared/rules/RULES.md",
+      "apps/console-web/plugins/README.md",
+      "framework/spec/CONTROL.md",
+      "apps/console-web/plugins/wake-listener/catalog.mjs"
+    ]
+  },
+  "commands": {
+    "$axf": "plugin-commands@1",
+    "auto": true,
+    "items": [
+      {
+        "route": "GET /state",
+        "id": "state",
+        "title": "Every plan and build (one status each) with what may be done to it now, the queue order, c",
+        "description": "Every plan and build (one status each) with what may be done to it now, the queue order, counts by status, the undo list's size and the pipeline adapter's state. Never reads the archive.",
+        "readOnly": true
+      },
+      {
+        "route": "GET /item/{id}",
+        "id": "item",
+        "title": "One plan or build by id or by words in its title, with its steps and history.",
+        "description": "One plan or build by id or by words in its title, with its steps and history.",
+        "readOnly": true
+      },
+      {
+        "route": "GET /queue",
+        "id": "queue",
+        "title": "The queue in the order the pipeline takes it",
+        "description": "The queue in the order the pipeline takes it: emergency sends first, then the order they were queued in.",
+        "readOnly": true
+      },
+      {
+        "route": "GET /contract",
+        "id": "contract",
+        "title": "The status contract (statuses, who may move each one where) and the pipeline adapter's sta",
+        "description": "The status contract (statuses, who may move each one where) and the pipeline adapter's state.",
+        "readOnly": true
+      },
+      {
+        "route": "GET /archive",
+        "id": "archive",
+        "title": "Archived plans, steps and old build records (newest first)",
+        "description": "Archived plans, steps and old build records (newest first): `q` words, `source` set, `kind`, paged. Rows carry no item; archive/{id} has the whole thing.",
+        "readOnly": true
+      },
+      {
+        "route": "GET /archive/{id}",
+        "id": "archive-row",
+        "title": "One archive row with everything it holds (all text, every step, the original record).",
+        "description": "One archive row with everything it holds (all text, every step, the original record).",
+        "readOnly": true
+      },
+      {
+        "route": "GET /pipeline/status",
+        "id": "pipeline-status",
+        "title": "Which pipeline adapter answers (the stub until the real pipeline is installed) and what it",
+        "description": "Which pipeline adapter answers (the stub until the real pipeline is installed) and what it says.",
+        "readOnly": true
+      },
+      {
+        "route": "GET /pipeline/next",
+        "id": "pipeline-next",
+        "title": "The head of the queue, what a pipeline takes next (emergency sends first).",
+        "description": "The head of the queue, what a pipeline takes next (emergency sends first).",
+        "readOnly": true
+      },
+      {
+        "route": "POST /add",
+        "id": "add",
+        "title": "A new plan (always planned)",
+        "description": "A new plan (always planned): {title, notes?, priority?, model?, tags?, index? (default the top), steps? [titles]}."
+      },
+      {
+        "route": "POST /edit",
+        "id": "edit",
+        "title": "Change a plan",
+        "description": "Change a plan: {id, patch: {title?, notes?, priority?, model?, tags?}}."
+      },
+      {
+        "route": "POST /remove",
+        "id": "remove",
+        "title": "Remove a plan that hasn't started",
+        "description": "Remove a plan that hasn't started: {id}. Undo brings it back where it was."
+      },
+      {
+        "route": "POST /undo",
+        "id": "undo",
+        "title": "Bring back the newest removed plan or step, where it was.",
+        "description": "Bring back the newest removed plan or step, where it was."
+      },
+      {
+        "route": "POST /duplicate",
+        "id": "duplicate",
+        "title": "A planned copy of a plan with all its steps, right below it",
+        "description": "A planned copy of a plan with all its steps, right below it: {id}."
+      },
+      {
+        "route": "POST /move",
+        "id": "move",
+        "title": "Reorder a plan in the Plans list",
+        "description": "Reorder a plan in the Plans list: {id, index} or {id, delta: -1 | 1}."
+      },
+      {
+        "route": "POST /step-add",
+        "id": "step-add",
+        "title": "A step anywhere in a plan",
+        "description": "A step anywhere in a plan: {id, title, text?, before? | after? (step id, number or words) | at? (index, default the end), model?, files?}."
+      },
+      {
+        "route": "POST /step-edit",
+        "id": "step-edit",
+        "title": "Change a step",
+        "description": "Change a step: {id, step, patch: {title?, text?, model?, done?, files?}}."
+      },
+      {
+        "route": "POST /step-remove",
+        "id": "step-remove",
+        "title": "Remove a step",
+        "description": "Remove a step: {id, step}. Undo brings it back where it was."
+      },
+      {
+        "route": "POST /step-move",
+        "id": "step-move",
+        "title": "Reorder a step ({id, step, index} or {delta",
+        "description": "Reorder a step ({id, step, index} or {delta: -1 | 1}) or move it to another plan ({to, index?})."
+      },
+      {
+        "route": "POST /step-done",
+        "id": "step-done",
+        "title": "Mark a step done or not",
+        "description": "Mark a step done or not: {id, step, done?} (no `done` toggles it)."
+      },
+      {
+        "route": "POST /send",
+        "id": "send",
+        "title": "Send a plan on",
+        "description": "Send a plan on: {id, to: pending | queued, emergency? (queued at the front)}. planned → pending | queued, pending → queued."
+      },
+      {
+        "route": "POST /recall",
+        "id": "recall",
+        "title": "Pull back anything not started",
+        "description": "Pull back anything not started: {id, to?: planned (default) | pending}; a failed build is re-planned."
+      },
+      {
+        "route": "POST /queue-move",
+        "id": "queue-move",
+        "title": "One place earlier or later in the queue",
+        "description": "One place earlier or later in the queue: {id, delta: -1 | 1}."
+      },
+      {
+        "route": "POST /archive-item",
+        "id": "archive-item",
+        "title": "Move a plan (or one of its steps, with `step`) to the archive table",
+        "description": "Move a plan (or one of its steps, with `step`) to the archive table: {id, step?, reason?}. One transaction."
+      },
+      {
+        "route": "POST /unarchive",
+        "id": "unarchive",
+        "title": "An archive row back to Plans as a planned plan (a step comes back as its own plan)",
+        "description": "An archive row back to Plans as a planned plan (a step comes back as its own plan): {id}. One transaction."
+      },
+      {
+        "route": "POST /archive-send",
+        "id": "archive-send",
+        "title": "Straight from the archive to pending or queued",
+        "description": "Straight from the archive to pending or queued: {id, to: pending | queued, emergency?}. One transaction."
+      },
+      {
+        "route": "DELETE /archive/{id}",
+        "id": "archive-delete",
+        "title": "Delete an archived item forever",
+        "description": "Delete an archive row forever. This cannot be undone.",
+        "destructive": true,
+        "confirm": true
+      },
+      {
+        "route": "POST /import",
+        "id": "import",
+        "title": "The one-time archive import",
+        "description": "The one-time archive import: {sources: [{set, path, format: plan-tree | builds-dump}], dryRun?}. Idempotent: rows already in the archive are skipped. Paths are files the console server can read.",
+        "confirm": true
+      },
+      {
+        "route": "POST /pipeline/report",
+        "id": "pipeline-report",
+        "title": "A report from the pipeline adapter",
+        "description": "A report from the pipeline adapter: {id, status?, note?, branch?, pr?, ci?, steps?, fixPr?, merged?} (PIPELINE.md). Only the moves contract.json gives the pipeline are accepted."
+      },
+      {
+        "route": "POST /say",
+        "id": "say",
+        "title": "One spoken sentence → the change it means",
+        "description": "One spoken sentence → the change it means: new plan X, add step Y to X, send X to pending / queued, queue X, send X as an emergency, recall X, archive X, unarchive X, rename X to Y, mark step N of X done, remove X, undo."
+      }
+    ]
+  },
+  "tokens": {
+    "$axf": "token-registry@1",
+    "uses": [
+      "--fx-accent",
+      "--fx-border",
+      "--fx-border-w",
+      "--fx-danger",
+      "--fx-dens-gap-2xl",
+      "--fx-dens-gap-2xs",
+      "--fx-dens-gap-lg",
+      "--fx-dens-gap-md",
+      "--fx-dens-gap-sm",
+      "--fx-dens-gap-xl",
+      "--fx-dens-gap-xs",
+      "--fx-font-mono",
+      "--fx-info",
+      "--fx-muted",
+      "--fx-opacity-glass",
+      "--fx-opacity-muted",
+      "--fx-opacity-tint",
+      "--fx-radius-md",
+      "--fx-row-h",
+      "--fx-space",
+      "--fx-success",
+      "--fx-surface",
+      "--fx-type-scale-lg",
+      "--fx-type-scale-md",
+      "--fx-type-scale-sm",
+      "--fx-type-scale-xs",
+      "--fx-type-weights-medium",
+      "--fx-type-weights-strong",
+      "--fx-warning"
+    ],
+    "defines": []
+  },
+  "builtWith": {
+    "model": "opus",
+    "builtAt": "2026-12-12"
+  },
+  "help": "help.json",
+  "opens": "main"
+}

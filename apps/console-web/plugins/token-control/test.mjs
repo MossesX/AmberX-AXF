@@ -158,9 +158,9 @@ await test('amberx: an alias preset fixes the kind', async () => {
 });
 
 /* ---- planner */
-await test('planner: plans add (parked) / comment / remove', async () => {
+await test('planner: plans add (planned) / comment / remove', async () => {
   const p = await runControl({ op: 'add', target: 'planner.plans', value: { title: 'Control test plan' } });
-  assert.equal(p.ok, true, p.message); assert.equal(p.item.status, 'parked');
+  assert.equal(p.ok, true, p.message); assert.equal(p.item.status, 'planned');
   assert.equal((await runControl({ op: 'act', target: 'planner.plans', path: p.item.id, action: 'comment', input: { text: 'hi' } })).item.comments.length, 1);
   const c1 = await runControl({ op: 'remove', target: 'planner.plans', path: p.item.id });
   assert.equal((await runControl({ op: 'remove', target: 'planner.plans', path: p.item.id, confirm: c1.confirm })).removed, 1);

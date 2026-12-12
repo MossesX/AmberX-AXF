@@ -42,7 +42,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from journal import KEEP, KEEP_LARGE, LARGE, Journal, history_rev, keeps_copy, no_copy
-from store import (ETAG, LIMITS, NAMESPACES, ZERO16, Caller, DataError, _frame, _matches, canonical, etag_of, journal_line,
+from store import (ETAG, LIMITS, NAMESPACES, ZERO16, Caller, DataError, _frame, _matches, canonical, check_batch, etag_of, journal_line,
                    manifest_of, norm_if_match, now_iso, parse_namespace, sha)
 import tables as T
 
@@ -427,6 +427,23 @@ class PgStore:
             r = {**cur, 'rev': rev, 'etag': f'{rev}-{ZERO16}', 'at': self.now(), 'by': caller.by, 'size': 0, 'deleted': True, 'table_name': '', 'blob_sha': None}
             self._commit_row(r, 'delete', prev=cur)
             return _frame(r)
+
+    def batch(self, body: Any, caller: Caller) -> dict:
+        """data-batch@1: puts and deletes of several keys in one Postgres transaction. Each op runs the same code as a
+        single put / delete (its own transaction becomes a savepoint inside this one), so preconditions, domain tables
+        (a RecordTable row, a DocTable's rows), history and the change feed move exactly as they do one by one; any
+        failure rolls every op back."""
+        ops = check_batch(body)
+        with self.lock:
+            try:
+                with self.tx():
+                    results = [self.put(o['ns'], o['path'], o['body'], 'application/json', caller, if_match=o['ifMatch'], create=o['create'], force=o['force'])
+                               if o['op'] == 'put' else self.delete(o['ns'], o['path'], caller, if_match=o['ifMatch'], force=o['force']) for o in ops]
+            except BaseException:
+                for o in ops:  # the assembled-body cache may hold a write that was rolled back
+                    self._assembled.pop((o['ns'], o['path']), None)
+                raise
+        return {'$axf': 'data-batch@1', 'results': results}
 
     def list(self, ns: str, prefix: str = '', after: str = '', limit: int = 0, deleted: bool = False) -> dict:
         limit = max(1, min(LIMITS['listPage'], int(limit or LIMITS['listPage'])))

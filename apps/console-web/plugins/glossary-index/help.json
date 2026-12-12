@@ -474,6 +474,18 @@
         "title": "Read each step out loud",
         "text": "On: the player speaks every step with the browser's voice. Off: words on screen only.",
         "kind": "toggle"
+      },
+      {
+        "target": "title",
+        "title": "Title",
+        "text": "The name shown for this entry (a glossary term, an index entry or a demo).",
+        "kind": "field"
+      },
+      {
+        "target": "minutes",
+        "title": "Minutes",
+        "text": "How long the demo runs, in minutes.",
+        "kind": "field"
       }
     ],
     "intros": [

@@ -107,7 +107,7 @@ const catalog = buildCatalog({ registry: reg, targets: CONTROL_TARGETS, actions:
 ok(catalog.entries.length > 200, `catalog has every plugin command (${catalog.entries.length})`);
 ok(catalog.entries.some((e) => e.id === 'control:amberx.items:task' && e.source === 'phrasebook' && e.say[0] === 'add a task {title}'), 'add a task entry from the phrasebook');
 ok(!catalog.entries.some((e) => e.run?.folder === 'project-wizard') && matchCommand(catalog, 'create a new project named Gizmo Johnson')?.entry.run?.folder !== 'project-wizard', 'no entry for a plugin that is not in the registry');
-ok(catalog.entries.some((e) => e.id === 'control:planner.plans:add') && catalog.entries.some((e) => e.id === 'plan-studio-2/find'), 'plan entries');
+ok(catalog.entries.some((e) => e.id === 'control:planner.plans:add') && catalog.entries.some((e) => e.id === 'build-studio/say'), 'plan entries');
 ok(!catalog.entries.some((e) => /build-orchestrator|planner\.builds/.test(e.id)), 'no build pipeline entries');
 ok(catalog.entries.some((e) => e.id === 'control:pass.scopes') && catalog.entries.some((e) => e.id === 'control:planner.plans:list') && catalog.entries.some((e) => e.id === 'control:amberx.items:note'), 'control@1 entries: phrasebook + list reads');
 ok(catalog.entries.some((e) => e.id === 'action:plan-studio.open' && e.group === 'navigation') && !catalog.entries.some((e) => e.id === 'action:x.params'), 'page actions: argument-free only');

@@ -125,9 +125,8 @@ same name wins); `get` reads the value; `list` with `q` lists matching fields af
 changes one (`consoleFieldValue` parses on/off/toggle, numbers in range, choices by value, comma lists; the setting's own `requires` applies;
 a refused value is the ack's message). The catalog is re-sent when a setting changes, so a `get` right after a set reads the new value.
 Find by content: Plan Studio 2.0's `plan-studio-2.focus:<id or words>` opens the tree at one item (a plan, section, step, note, list or list
-item), by id or by words that its `find` resolves to the best hit. REST `GET /api/plugins/plan-studio-2/find?q=&kind=&under=` (also MCP <!-- axf-plugin:plan-studio-2 -->
-`plan-studio-2_find`, `axf plan-studio-2 find`), CLI `tree.mjs find <words>`; every hit carries its `focus`, and `console_open "plan-studio-2 <!-- axf-plugin:plan-studio-2 -->
-<focus or words>"` / `console_show` open it. <!-- axf-plugin:plan-studio-2 -->
+Find by content: Build Studio's `build-studio.focus:<id or words>` opens one plan (Plans tab) or build (Orchestrator tab); REST <!-- axf-plugin:build-studio -->
+`GET /api/plugins/build-studio/item/<id or words>` (MCP `build-studio_item`) resolves words to the best match. <!-- axf-plugin:build-studio -->
 Screenshots (build console-screenshot, Nov 19 2026): `console.nav` `act screenshot` lets a Claude session see what Brett's open
 console shows. The console captures its current view as a PNG (the whole viewport, or the element `input.address` (a
 console-control@1 address: one panel, dialog, grid) or `input.selector` (CSS) covers; not both), at most

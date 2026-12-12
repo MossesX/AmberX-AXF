@@ -89,6 +89,47 @@ test_rows_records_and_lists = T.test_rows_records_and_lists
 test_rows_mcp_tools = T.test_rows_mcp_tools
 
 
+test_batch_one_transaction = T.test_batch_one_transaction
+
+
+def test_build_studio_tables_and_batch_move():
+    """Build Studio: plans + steps are rows of build_studio_items / build_studio_steps, the archive its own table; a move
+    between them (data-batch@1) is one transaction: a failed op leaves both tables as they were."""
+    with PgEnv() as c:
+        st = c.app.state.store
+        store = {'$axf': 'build-studio-store@1', 'rev': 1, 'undo': [], 'items': [
+            {'id': 'p1', 'kind': 'plan', 'title': 'Plan one', 'status': 'planned', 'emergency': False, 'queueRank': 0, 'createdAt': '2026-12-12T05:00:00.000Z',
+             'steps': [{'id': 's1', 'title': 'Step one', 'done': False, 'status': 'todo'}, {'id': 's2', 'title': 'Step two', 'done': True}]},
+            {'id': 'p2', 'kind': 'plan', 'title': 'Plan two', 'status': 'queued', 'emergency': True, 'queueRank': -1.5, 'pr': '', 'steps': []}]}
+        a = c.put('/v1/plugins/build-studio/store.json', content=json.dumps(store), headers=J(**{'if-none-match': '*'}))
+        assert a.status_code == 200, a.text
+        assert st.fetchall('SELECT rid, title, status, emergency, queue_rank FROM build_studio_items ORDER BY pos') == [
+            {'rid': 'p1', 'title': 'Plan one', 'status': 'planned', 'emergency': False, 'queue_rank': 0.0},
+            {'rid': 'p2', 'title': 'Plan two', 'status': 'queued', 'emergency': True, 'queue_rank': -1.5}]
+        assert st.fetchall('SELECT parent_rid, id, done FROM build_studio_steps ORDER BY parent_rid, pos') == [
+            {'parent_rid': 'p1', 'id': 's1', 'done': False}, {'parent_rid': 'p1', 'id': 's2', 'done': True}]
+        assert c.get('/v1/plugins/build-studio/store.json', headers=H()).json() == json.loads(canonical(store)), 'the document comes back exactly'
+        moved = {**store, 'rev': 2, 'items': store['items'][1:]}
+        arch = {'$axf': 'build-studio-archive@1', 'id': 'p1', 'kind': 'plan', 'title': 'Plan one', 'status': 'planned', 'sourceSet': 'live',
+                'archivedAt': '2026-12-12T05:01:00.000Z', 'archivedBy': 'Brett', 'reason': 'done with it', 'item': store['items'][0]}
+        ops = [{'op': 'put', 'key': 'plugins/build-studio/store.json', 'ifMatch': a.json()['etag'], 'body': moved},
+               {'op': 'put', 'key': 'plugins/build-studio/archive/p1.json', 'create': True, 'body': arch}]
+        r = c.post('/v1/_batch', json={'ops': ops}, headers=H('console'))
+        assert r.status_code == 200, r.text
+        assert [x['rid'] for x in st.fetchall('SELECT rid FROM build_studio_items')] == ['p2']
+        assert st.fetchall('SELECT parent_rid FROM build_studio_steps') == []
+        assert st.fetchall('SELECT id, kind, source_set, archived_by FROM build_studio_archive') == [{'id': 'p1', 'kind': 'plan', 'source_set': 'live', 'archived_by': 'Brett'}]
+        # the move back with a stale store etag: nothing changes in either table
+        bad = [{'op': 'delete', 'key': 'plugins/build-studio/archive/p1.json', 'force': True},
+               {'op': 'put', 'key': 'plugins/build-studio/store.json', 'ifMatch': a.json()['etag'], 'body': store}]
+        assert T.code(c.post('/v1/_batch', json={'ops': bad}, headers=H('console'))) == 'conflict'
+        assert st.fetchone('SELECT COUNT(*) AS n FROM build_studio_archive')['n'] == 1
+        assert [x['rid'] for x in st.fetchall('SELECT rid FROM build_studio_items')] == ['p2']
+        assert c.get('/v1/plugins/build-studio/archive/p1.json', headers=H()).json()['title'] == 'Plan one', 'the rolled-back delete left the key readable'
+        rows = c.get('/v1/rows/build_studio_archive?where=sourceSet=live', headers=H()).json()
+        assert rows['total'] == 1 and rows['rows'][0]['item']['steps'][0]['id'] == 's1'
+
+
 def test_rows_run_in_the_database():
     """A row query is SQL on the rows: WHERE / ORDER BY / LIMIT run in the database, never on an assembled document."""
     with PgEnv() as c:

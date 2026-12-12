@@ -179,6 +179,18 @@
         "text": "Undos changes. Part of Todo manager.",
         "kind": "button",
         "draft": true
+      },
+      {
+        "target": "tags",
+        "title": "Tags",
+        "text": "Words that group the to-do; separate them with commas. Filters and search use them.",
+        "kind": "field"
+      },
+      {
+        "target": "label",
+        "title": "Label",
+        "text": "The name shown for this list or group.",
+        "kind": "field"
       }
     ],
     "intros": []

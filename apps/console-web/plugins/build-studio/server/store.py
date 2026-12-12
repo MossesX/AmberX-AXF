@@ -1,0 +1,134 @@
+"""Where Build Studio keeps things (data-store@1, through the console's data layer; never a file of its own).
+
+  live     plugins/build-studio/store.json         plans and builds, their steps and the undo list
+                                                     (axf-data: build_studio_items + build_studio_steps, head in store_heads)
+  archive  plugins/build-studio/archive/<id>.json   one key per archived plan, step or old build record
+                                                     (axf-data: build_studio_archive, one row each)
+
+Reading live data never reads the archive. A move between the two (archive, unarchive, send from the archive) is one
+data-batch@1 write: the store document and the archive key land together or not at all. One process lock serialises
+this server's read-modify-writes; the store keeps a single writer (this server part).
+"""
+from __future__ import annotations
+
+import threading
+from contextlib import contextmanager
+from typing import Any, Iterator
+
+import data_store as ds
+
+from . import model as M
+
+FOLDER = "build-studio"
+STORE = "store.json"
+ARCHIVE_DIR = "archive"
+ARCHIVE_TABLE = "build_studio_archive"
+LIGHT = ("id", "kind", "title", "status", "sourceSet", "sourceId", "archivedAt", "archivedBy", "reason", "plan")
+LOCK = threading.RLock()
+
+
+class Store:
+    def __init__(self, folder: str = FOLDER):
+        self.pd = ds.plugin(folder)
+        self._index: list[dict] | None = None   # the archive's light rows (no item), kept until this server writes the archive
+
+    # ── live ──
+    def load(self) -> dict:
+        return M.normalize(self.pd.read_json(STORE, M.empty()))
+
+    def save(self, doc: dict) -> dict:
+        doc["rev"] = int(doc.get("rev") or 0) + 1
+        self.pd.write_json(STORE, doc, indent=1)
+        return doc
+
+    @contextmanager
+    def change(self) -> Iterator[dict]:
+        """`with store.change() as doc:` read, change, write (nothing is written when the block raises)."""
+        with LOCK:
+            doc = self.load()
+            yield doc
+            self.save(doc)
+
+    # ── archive ──
+    def _path(self, row_id: str):
+        return self.pd.path(f"{ARCHIVE_DIR}/{row_id}.json")
+
+    def archive_get(self, row_id: str) -> dict | None:
+        if not row_id or "/" in row_id or row_id.startswith("."):
+            return None
+        r = ds.read_json(self._path(row_id), None)
+        return r if isinstance(r, dict) else None
+
+    def archive_index(self) -> list[dict]:
+        """Every archived row without its item (id, kind, title, set, when, who, why), newest first."""
+        with LOCK:
+            if self._index is None:
+                rows: list[dict] | None = None
+                if ds.remote_mode(self._path("probe")):
+                    try:
+                        rows = ds.rows_all(ARCHIVE_TABLE, fields=list(LIGHT), order="-archivedAt")
+                    except ds.DataStoreError:
+                        rows = None
+                if rows is None:
+                    rows = []
+                    for rel in ds.list_files(self.pd.path(ARCHIVE_DIR)):
+                        r = ds.read_json(self.pd.path(f"{ARCHIVE_DIR}/{rel}"), None)
+                        if isinstance(r, dict) and r.get("id"):
+                            rows.append({k: r.get(k) for k in LIGHT if k in r})
+                self._index = sorted(rows, key=lambda r: str(r.get("archivedAt") or ""), reverse=True)
+            return list(self._index)
+
+    def archive_list(self, q: str = "", source: str = "", kind: str = "", limit: int = 100, offset: int = 0, order: str = "-archivedAt") -> dict:
+        rows = self.archive_index()
+        counts: dict[str, dict[str, int]] = {"sourceSet": {}, "kind": {}}
+        for r in rows:
+            for f in counts:
+                counts[f][str(r.get(f) or "")] = counts[f].get(str(r.get(f) or ""), 0) + 1
+        if source:
+            rows = [r for r in rows if r.get("sourceSet") == source]
+        if kind:
+            rows = [r for r in rows if r.get("kind") == kind]
+        words = M._fold(q).split()
+        if words:
+            rows = [r for r in rows if all(w in M._fold(f"{r.get('title', '')} {r.get('reason', '')} {r.get('sourceId', '')} {(r.get('plan') or {}).get('title', '')}") for w in words)]
+        key, rev = order.lstrip("-"), order.startswith("-")
+        if key in LIGHT and key != "archivedAt":
+            rows = sorted(rows, key=lambda r: str(r.get(key) or "").lower(), reverse=rev)
+        elif not rev:
+            rows = list(reversed(rows))
+        total = len(rows)
+        limit = max(1, min(int(limit or 100), 500))
+        return {"rows": rows[offset:offset + limit], "total": total, "offset": offset, "limit": limit, "counts": counts}
+
+    def move(self, doc: dict | None, put: list[dict] = (), delete: list[str] = ()) -> None:
+        """One transaction: the store document (when given) + archive rows written + archive rows removed."""
+        ops: list[dict] = []
+        if doc is not None:
+            doc["rev"] = int(doc.get("rev") or 0) + 1
+            ops.append({"op": "put", "path": self.pd.path(STORE), "data": doc})
+        ops += [{"op": "put", "path": self._path(r["id"]), "data": r} for r in put]
+        ops += [{"op": "delete", "path": self._path(i)} for i in delete]
+        with LOCK:
+            ds.batch(ops)
+            if self._index is not None:
+                gone = set(delete) | {r["id"] for r in put}
+                self._index = sorted([r for r in self._index if r.get("id") not in gone] + [{k: r.get(k) for k in LIGHT if k in r} for r in put],
+                                     key=lambda r: str(r.get("archivedAt") or ""), reverse=True)
+
+    def forget_index(self) -> None:
+        with LOCK:
+            self._index = None
+
+
+STORE_ = Store()
+
+
+def get() -> Store:
+    return STORE_
+
+
+def counts(doc: dict) -> dict[str, Any]:
+    by: dict[str, int] = {}
+    for it in doc["items"]:
+        by[it["status"]] = by.get(it["status"], 0) + 1
+    return by

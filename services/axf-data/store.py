@@ -183,6 +183,35 @@ class Caller:
     by: str = 'svc:cli'
 
 
+BATCH_MAX = 500   # data-batch@1: the most operations in one batch
+
+
+def check_batch(body: Any) -> list[dict]:
+    """data-batch@1: { ops: [ { op: put | delete, key, body? (put: a JSON record), ifMatch?, create?, force? } ] } →
+    the checked operations ({ op, ns, path, body (canonical bytes), ifMatch, create, force }). A key appears once."""
+    ops = body.get('ops') if isinstance(body, dict) else None
+    if not isinstance(ops, list) or not ops:
+        raise DataError('invalid_body', 'a batch is { ops: [ { op, key, body?, ifMatch?, create?, force? } ] } with at least one op')
+    if len(ops) > BATCH_MAX:
+        raise DataError('invalid_body', f'a batch holds at most {BATCH_MAX} ops ({len(ops)} given)')
+    out, seen = [], set()
+    for n, o in enumerate(ops):
+        if not isinstance(o, dict) or o.get('op') not in ('put', 'delete') or not isinstance(o.get('key'), str):
+            raise DataError('invalid_body', f'op {n}: each op is {{ op: put | delete, key, … }}')
+        ns, path = parse_key(o['key'])
+        if (ns, path) in seen:
+            raise DataError('invalid_body', f'op {n}: {o["key"]} appears twice in one batch', ns=ns, path=path)
+        seen.add((ns, path))
+        raw = b''
+        if o['op'] == 'put':
+            if 'body' not in o:
+                raise DataError('invalid_body', f'op {n}: a put carries the record as `body`', ns=ns, path=path)
+            raw = canonical(o['body']).encode('utf-8')
+        out.append({'op': o['op'], 'ns': ns, 'path': path, 'body': raw, 'ifMatch': str(o.get('ifMatch') or ''),
+                    'create': bool(o.get('create')), 'force': bool(o.get('force'))})
+    return out
+
+
 def _frame(r: dict) -> dict:
     return {'$axf': 'data-record@1', 'ns': r['ns'], 'path': r['path'], 'kind': r['kind'], 'rev': r['rev'], 'etag': r['etag'],
             'at': r['at'], 'by': r['by'], 'size': r['size'], 'contentType': r['content_type'], 'deleted': bool(r['deleted'])}
@@ -244,6 +273,14 @@ class Store:
         return c
 
     def _commit_row(self, r: dict, op: str, seq: int | None = None, prev: dict | None = None) -> dict:
+        if getattr(self, '_batch', None) is not None:  # data-batch@1: inside the batch's one transaction
+            self.db.execute('INSERT OR REPLACE INTO keys (ns, path, kind, rev, etag, at, by, size, content_type, deleted, entries, body, blob_sha) '
+                            'VALUES (:ns,:path,:kind,:rev,:etag,:at,:by,:size,:content_type,:deleted,:entries,:body,:blob_sha)', r)
+            for h in self.hooks:
+                h.on_row(r, op, prev)
+            c = self._change(r, op, seq)
+            self._batch.append(c)
+            return c
         self.db.execute('BEGIN IMMEDIATE')
         try:
             self.db.execute('INSERT OR REPLACE INTO keys (ns, path, kind, rev, etag, at, by, size, content_type, deleted, entries, body, blob_sha) '
@@ -346,6 +383,28 @@ class Store:
             r = {**cur, 'rev': rev, 'etag': f'{rev}-{ZERO16}', 'at': self.now(), 'by': caller.by, 'size': 0, 'deleted': 1, 'body': None, 'blob_sha': None}
             self._commit_row(r, 'delete', prev=cur)
             return _frame(r)
+
+    def batch(self, body: Any, caller: Caller) -> dict:
+        """data-batch@1: puts and deletes of several keys in one transaction (BEGIN IMMEDIATE … COMMIT): every op's
+        precondition is checked as it runs, and any failure rolls the whole batch back, so nothing of it is written.
+        The change feed hears of it only after the commit."""
+        ops = check_batch(body)
+        with self.lock:
+            self.db.execute('BEGIN IMMEDIATE')
+            self._batch = []
+            try:
+                results = [self.put(o['ns'], o['path'], o['body'], 'application/json', caller, if_match=o['ifMatch'], create=o['create'], force=o['force'])
+                           if o['op'] == 'put' else self.delete(o['ns'], o['path'], caller, if_match=o['ifMatch'], force=o['force']) for o in ops]
+                self.db.execute('COMMIT')
+            except BaseException:
+                self.db.execute('ROLLBACK')
+                raise
+            finally:
+                changes, self._batch = self._batch, None
+        for c in changes:
+            for h in self.hooks:
+                h.on_change(c)
+        return {'$axf': 'data-batch@1', 'results': results}
 
     def list(self, ns: str, prefix: str = '', after: str = '', limit: int = 0, deleted: bool = False) -> dict:
         limit = max(1, min(LIMITS['listPage'], int(limit or LIMITS['listPage'])))

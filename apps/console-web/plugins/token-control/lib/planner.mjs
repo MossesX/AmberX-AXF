@@ -1,9 +1,9 @@
 /**
  * Planner target of control@1 (planner.plans).
  *
- * planner.plans  plans through the plans@1 provider's module (Plan Studio 2.0's plans.mjs: the planning tree's `plan`
- *                items, the same store and rules as its page, its CLI and voice). `add` files a plan as parked unless a status
- *                is given (the "put it in a plan for later" rule).
+ * planner.plans  plans through the plans@1 provider's module (Build Studio's plans.mjs: its plans, one status each,
+ *                the same store and rules as its page, REST and voice). `add` files a new plan, always planned (the "put it
+ *                in a plan for later" rule).
  */
 import { ControlError } from './common.mjs';
 import { provider } from './providers.mjs';

@@ -1,0 +1,79 @@
+{
+  "$axf": "asset@1",
+  "type": "toolbar",
+  "id": "build-studio-orchestrator",
+  "name": "Build Studio: Orchestrator",
+  "version": "1.0.0",
+  "description": "The Orchestrator tab toolbar: which builds the grid shows (by status, no tabs) and reload.",
+  "author": "AmberX AXF",
+  "tags": [
+    "page",
+    "build-studio",
+    "orchestrator"
+  ],
+  "data": {
+    "scope": "view:build-studio",
+    "slot": "orchestrator",
+    "variant": "icons-labels",
+    "align": "start",
+    "showSearch": false,
+    "overflow": {
+      "when": "auto",
+      "keep": 1,
+      "label": "More"
+    },
+    "groups": [
+      {
+        "id": "show",
+        "label": "Show",
+        "items": [
+          {
+            "id": "show-pending",
+            "icon": "clock",
+            "label": "Pending",
+            "action": "handler:build-studio.filter-orchestrator-pending",
+            "checked": "state:filter.orchestrator.pending",
+            "priority": 220
+          },
+          {
+            "id": "show-queued",
+            "icon": "list",
+            "label": "Queued",
+            "action": "handler:build-studio.filter-orchestrator-queued",
+            "checked": "state:filter.orchestrator.queued",
+            "priority": 215
+          },
+          {
+            "id": "show-pipeline",
+            "icon": "layers",
+            "label": "In the pipeline",
+            "action": "handler:build-studio.filter-orchestrator-pipeline",
+            "checked": "state:filter.orchestrator.pipeline",
+            "priority": 210
+          },
+          {
+            "id": "show-done",
+            "icon": "check-circle",
+            "label": "Landed and failed",
+            "action": "handler:build-studio.filter-orchestrator-done",
+            "checked": "state:filter.orchestrator.done",
+            "priority": 205
+          }
+        ]
+      },
+      {
+        "id": "view",
+        "label": "View",
+        "items": [
+          {
+            "id": "reload",
+            "icon": "refresh",
+            "label": "Reload",
+            "action": "handler:build-studio.reload",
+            "priority": 150
+          }
+        ]
+      }
+    ]
+  }
+}

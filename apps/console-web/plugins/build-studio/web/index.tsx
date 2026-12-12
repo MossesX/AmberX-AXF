@@ -1,0 +1,122 @@
+/**
+ * Build Studio console plugin (ai.amberx.axf.console.build-studio): Plans, the Orchestrator and the Archive in one
+ * plugin and one store, with the pipeline wired (build-pipeline@1) but not built. Every menu item and button is a
+ * registered action (`build-studio.<verb>:<args…>`), so each is also a console-control@1 function: REST
+ * /api/console-control, MCP console_control_*, `axf console`, and voice. Deep link: `build-studio.focus:<id or words>`.
+ */
+import type { AxfWebLibrary } from '@console/axf/react/library';
+import { PluginLifecyclePanel } from '@console/pluginLifecycle';
+import {
+  DIALOGS, FOLDER, ID, TITLE, VIEW, addPlan, addStep, archivePlan, archiveSend, archiveStep, bindRuntime, byId, copyText, duplicatePlan, editPlan, editStep, getStore,
+  movePlan, moveStep, openArchiveRow, patchStore, planText, queueMove, recall, reload, reloadArchive, removePlan, removeStep, say, send, toggleFilter, toggleStep, undo, unarchive,
+  api, type ArchiveFull, type Tab,
+} from './api';
+import { GRIDS, lastText } from './ctxmenu';
+import { ConfirmDeleteDialog, MoveStepDialog, BuildStudioPage } from './page';
+import { appMenu } from './menu';
+import './build-studio.css';
+
+const d = (v = '') => { try { return decodeURIComponent(v); } catch { return v; } };
+
+export const plugin: AxfWebLibrary = {
+  id: ID, // equals plugin.json "id"
+  label: TITLE,
+  version: '0.1.0',
+  appMenu,
+  provides: ['build-studio@1'],
+  builtWith: { model: 'opus', builtAt: '2026-12-12' },
+  register(rt) {
+    bindRuntime(rt);
+    const need = (id: string) => { const it = byId(id); if (!it) rt.toast(`No plan ${id || '(none named)'} in Build Studio.`, 'warning', TITLE); return it; };
+    const find = (ref: string) => {
+      const it = byId(ref);
+      if (it) return it;
+      const w = ref.toLowerCase().split(/\s+/).filter(Boolean);
+      return getStore().state?.items.find((x) => w.every((t) => x.title.toLowerCase().includes(t))) ?? null;
+    };
+    // every action is literal here so the console-control inventory knows it before the page loads (REST, MCP, voice)
+    const actions = { register: (id: string, fn: (args: string[]) => unknown, meta: Record<string, unknown>) => rt.actions.register(id, (args: string[]) => fn((args ?? []).map((a) => d(a))), { params: true, ...meta } as never) };
+
+    // pages and focus
+    actions.register('build-studio.open', () => rt.navigate(VIEW), { label: 'Build Studio: open', params: false });
+    actions.register('build-studio.tab', ([t = 'plans']) => { rt.navigate(VIEW); patchStore({ tab: (['plans', 'orchestrator', 'archive'].includes(t) ? t : 'plans') as Tab }); if (t === 'archive') void reloadArchive(); }, { label: 'Build Studio: show a tab (plans, orchestrator, archive)', effect: 'navigate' });
+    actions.register('build-studio.focus', ([ref = '']) => { rt.navigate(VIEW); void reload().then(() => { const it = find(ref); if (it) patchStore(it.stage === 'plan' ? { tab: 'plans', selected: it.id } : { tab: 'orchestrator', build: it.id }); }); }, { label: 'Build Studio: open one plan or build (id or words)', effect: 'navigate' });
+    actions.register('build-studio.select', ([id = '']) => { rt.navigate(VIEW); patchStore({ tab: 'plans', selected: id }); }, { label: 'Build Studio: open a plan in the editor', searchable: false });
+    actions.register('build-studio.details', ([id = '']) => { rt.navigate(VIEW); patchStore({ tab: 'orchestrator', build: id }); }, { label: 'Build Studio: open a build\'s details', searchable: false });
+    actions.register('build-studio.reload', () => { void reload(); if (getStore().tab === 'archive') void reloadArchive(); }, { label: 'Build Studio: reload', params: false });
+
+    // plans
+    actions.register('build-studio.new-plan', ([title = '']) => { rt.navigate(VIEW); if (title) void addPlan({ title }); else { patchStore({ tab: 'plans' }); setTimeout(() => window.dispatchEvent(new Event('build-studio:new-plan')), 50); } }, { label: 'Build Studio: new plan (a title makes it at once)' });
+    actions.register('build-studio.duplicate', ([id = '']) => { if (need(id)) void duplicatePlan(id); }, { label: 'Build Studio: duplicate a plan', searchable: false });
+    actions.register('build-studio.remove', ([id = '']) => { if (need(id)) void removePlan(id); }, { label: 'Build Studio: remove a plan (undo brings it back)', searchable: false });
+    actions.register('build-studio.undo', () => void undo(), { label: 'Build Studio: undo the last removal', params: false });
+    actions.register('build-studio.plan-move', ([id = '', how = '']) => {
+      if (!need(id)) return;
+      const n = getStore().state?.items.length ?? 0;
+      void movePlan(id, how === 'top' ? { index: 0 } : how === 'bottom' ? { index: n } : { delta: Number(how) || 0 });
+    }, { label: 'Build Studio: move a plan (-1, 1, top, bottom)', searchable: false });
+    actions.register('build-studio.priority', ([id = '', p = '']) => { if (need(id)) void editPlan(id, { priority: p === 'none' ? '' : p }); }, { label: 'Build Studio: set a plan\'s priority', searchable: false });
+    actions.register('build-studio.model', ([id = '', m = '']) => { if (need(id)) void editPlan(id, { model: m === 'any' ? '' : m }); }, { label: 'Build Studio: set a plan\'s model', searchable: false });
+    actions.register('build-studio.copy', ([id = '']) => { const it = need(id); if (it) void copyText(planText(it), 'Copied the plan as text.'); }, { label: 'Build Studio: copy a plan as text', searchable: false });
+    actions.register('build-studio.open-pr', ([id = '']) => { const u = byId(id)?.build?.pr?.url; if (u) window.open(u, '_blank', 'noopener'); }, { label: 'Build Studio: open a build\'s PR', searchable: false });
+
+    // status
+    actions.register('build-studio.send', ([id = '', to = '']) => { if (need(id)) void send(id, to === 'pending' ? 'pending' : 'queued', to === 'emergency'); }, { label: 'Build Studio: send a plan to pending, queued or emergency', searchable: false });
+    actions.register('build-studio.recall', ([id = '', to = 'planned']) => { if (need(id)) void recall(id, to === 'pending' ? 'pending' : 'planned'); }, { label: 'Build Studio: recall a plan (to planned or pending)', searchable: false });
+    actions.register('build-studio.queue-move', ([id = '', delta = '']) => { if (need(id)) void queueMove(id, Number(delta) < 0 ? -1 : 1); }, { label: 'Build Studio: move a build earlier or later in the queue', searchable: false });
+    actions.register('build-studio.filter', ([tab = 'plans', f = '', on = '']) => toggleFilter(tab === 'orchestrator' ? 'orchestrator' : 'plans', f, on === '' ? undefined : on === 'on'), { label: 'Build Studio: show or hide a status group' });
+
+    // steps
+    actions.register('build-studio.step-add', ([id = '', where = 'end', step = '', title = '']) => {
+      if (!need(id)) return;
+      rt.navigate(VIEW); patchStore({ tab: 'plans', selected: id });
+      void addStep(id, { title: title || 'New step', ...(where === 'before' ? { before: step } : where === 'after' ? { after: step } : { at: 'end' }) });
+    }, { label: 'Build Studio: add a step (end, before or after a step)', searchable: false });
+    actions.register('build-studio.step-edit', ([id = '', step = '']) => { rt.navigate(VIEW); patchStore({ tab: 'plans', selected: id, editStep: step }); }, { label: 'Build Studio: edit a step', searchable: false });
+    actions.register('build-studio.step-done', ([id = '', step = '']) => { if (need(id)) void toggleStep(id, step); }, { label: 'Build Studio: mark a step done or not done', searchable: false });
+    actions.register('build-studio.step-move', ([id = '', step = '', delta = '']) => { if (need(id)) void moveStep(id, step, { delta: Number(delta) < 0 ? -1 : 1 }); }, { label: 'Build Studio: move a step up or down', searchable: false });
+    actions.register('build-studio.step-move-to', ([id = '', step = '', to = '']) => { if (!need(id)) return; if (to) void moveStep(id, step, { to }); else rt.openDialog(DIALOGS.moveStep, { plan: id, step }); }, { label: 'Build Studio: move a step to another plan', searchable: false });
+    actions.register('build-studio.step-model', ([id = '', step = '', m = '']) => { if (need(id)) void editStep(id, step, { model: m === 'any' ? '' : m }); }, { label: 'Build Studio: set a step\'s model', searchable: false });
+    actions.register('build-studio.step-remove', ([id = '', step = '']) => { if (need(id)) void removeStep(id, step); }, { label: 'Build Studio: remove a step (undo brings it back)', searchable: false });
+    actions.register('build-studio.step-archive', ([id = '', step = '']) => { if (need(id)) void archiveStep(id, step); }, { label: 'Build Studio: archive one step', searchable: false });
+    actions.register('build-studio.copy-step', ([id = '', step = '']) => { const st = byId(id)?.steps.find((x) => x.id === step); if (st) void copyText(`${st.title}${st.text ? `\n\n${st.text}` : ''}`, 'Copied the step.'); }, { label: 'Build Studio: copy a step as text', searchable: false });
+
+    // the archive
+    actions.register('build-studio.archive', ([id = '']) => { if (need(id)) void archivePlan(id); }, { label: 'Build Studio: archive a plan', searchable: false });
+    actions.register('build-studio.archive-open', ([row = '']) => { rt.navigate(VIEW); patchStore({ tab: 'archive' }); void openArchiveRow(row); }, { label: 'Build Studio: open an archived item (read-only)', searchable: false });
+    actions.register('build-studio.unarchive', ([row = '']) => void unarchive(row), { label: 'Build Studio: unarchive (back to Plans as planned)', searchable: false });
+    actions.register('build-studio.archive-send', ([row = '', to = '']) => void archiveSend(row, to === 'pending' ? 'pending' : 'queued', to === 'emergency'), { label: 'Build Studio: send from the archive to pending, queued or emergency', searchable: false });
+    actions.register('build-studio.archive-delete', ([row = '']) => { const r = getStore().archive?.rows.find((x) => x.id === row); rt.openDialog(DIALOGS.confirm, { id: row, title: r?.title ?? row }); }, { label: 'Build Studio: delete an archived item forever (asks first)', searchable: false });
+    actions.register('build-studio.archive-copy', ([row = '']) => { void api.call<{ row: ArchiveFull }>(`archive/${encodeURIComponent(row)}`).then((r) => copyText(planText({ title: r.row.title, notes: String(r.row.item?.notes ?? ''), steps: (r.row.item?.steps ?? []) as never, status: r.row.status }), 'Copied.')); }, { label: 'Build Studio: copy an archived item as text', searchable: false });
+    actions.register('build-studio.archive-filter', ([what = '', v = '']) => void reloadArchive(what === 'clear' ? { q: '', source: '', kind: '' } : { [what === 'kind' ? 'kind' : 'source']: v === 'all' ? '' : v }), { label: 'Build Studio: filter the archive (source / kind / clear)', searchable: false });
+    actions.register('build-studio.archive-search', ([q = '']) => { rt.navigate(VIEW); patchStore({ tab: 'archive' }); void reloadArchive({ q }); }, { label: 'Build Studio: search the archive' });
+
+    // columns and text boxes
+    actions.register('build-studio.sort', ([grid = '', col = '', how = '']) => { rt.settings.set(`build-studio.grid.${grid.replace(/^build-studio\./, '')}.sort`, how === 'none' ? 'none' : `${col}:${how === 'desc' ? -1 : 1}`); }, { label: 'Build Studio: sort a grid by a column (asc, desc, none)', searchable: false });
+    actions.register('build-studio.col', ([grid = '', col = '', how = '']) => {
+      const key = `build-studio.grid.${grid.replace(/^build-studio\./, '')}.hidden`;
+      const hidden = GRIDS.get(grid)?.hidden ?? (rt.settings.get(key) as string[] | undefined) ?? [];
+      rt.settings.set(key, how === 'all' ? [] : how === 'hide' || (how === 'toggle' && !hidden.includes(col)) ? [...new Set([...hidden, col])] : hidden.filter((x) => x !== col));
+    }, { label: 'Build Studio: hide or show a grid column (hide, show, toggle, all)', searchable: false });
+    actions.register('build-studio.text', ([what = '']) => {
+      const el = lastText(); if (!el) return;
+      el.focus();
+      const sel = el.value.slice(el.selectionStart ?? 0, el.selectionEnd ?? 0);
+      if (what === 'select-all') el.select();
+      else if (what === 'copy') void navigator.clipboard?.writeText(sel);
+      else if (what === 'cut') { void navigator.clipboard?.writeText(sel); el.setRangeText('', el.selectionStart ?? 0, el.selectionEnd ?? 0, 'end'); el.dispatchEvent(new Event('input', { bubbles: true })); }
+      else if (what === 'paste') void navigator.clipboard?.readText().then((t) => { el.setRangeText(t, el.selectionStart ?? 0, el.selectionEnd ?? 0, 'end'); el.dispatchEvent(new Event('input', { bubbles: true })); });
+    }, { label: 'Build Studio: cut, copy, paste or select all in a text box', searchable: false });
+
+    // voice: one sentence → the change it means (the server's `say`, the same parser MCP and REST use)
+    actions.register('build-studio.say', ([text = '']) => { if (text) void say(text); }, { label: 'Build Studio: say a plan command (new plan X, queue X, archive X, …)' });
+  },
+  dialogs: {
+    [DIALOGS.moveStep]: { title: 'Move the step to another plan', icon: 'move', searchable: false, render: (props, close) => <MoveStepDialog props={props} close={close} /> },
+    [DIALOGS.confirm]: { title: 'Delete forever', icon: 'trash', searchable: false, render: (props, close) => <ConfirmDeleteDialog props={props} close={close} /> },
+  },
+  views: { 'build-studio': { title: TITLE, icon: 'hammer', keywords: ['build studio', 'plan studio', 'plans', 'planning', 'orchestrator', 'builds', 'pipeline', 'queue', 'archive', 'steps'], render: () => <BuildStudioPage /> } },
+  nav: { label: 'Plan', items: [{ id: 'build-studio', label: TITLE, icon: 'hammer', view: VIEW }] },
+  settingsTabs: [{ id: FOLDER, label: 'Build Studio', icon: 'hammer', parent: 'plugins', order: 43, description: 'Plans, the orchestrator, the archive and the pipeline hook.' }],
+  settingsPanels: [{ id: 'build-studio.lifecycle', tab: FOLDER, title: 'Install & uninstall', icon: 'package', order: 90, render: () => <PluginLifecyclePanel folder={FOLDER} /> }],
+};
