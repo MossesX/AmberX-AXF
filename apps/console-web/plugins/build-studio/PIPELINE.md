@@ -17,6 +17,9 @@ field `QueuedBuild` / `PipelineStep` doesn't declare (or the other way round). C
 - **The queue.** `GET /api/plugins/build-studio/pipeline/next?limit=n` (or `build-studio@1.next(n)` in process): queued
   builds in the order to take them. **Emergency sends first**, then the order they were queued in (`queueRank`; a person
   can move a build earlier or later). Only `queued` builds are offered.
+- **Running builds.** `build-studio@1.running()` (in process): the builds already in the pipeline (`splitting` …
+  `landing`) in the same shape, with every step's `status` and `result`, so an adapter reads a running build's steps
+  and briefs without touching the store.
 - **The build.** One item: `{ id, title, notes, priority, model, scopes, rules, steps: [{ id, title, text, model, files, brief }], … }`.
   Steps carry the `files` they are expected to touch (filled in by the planner or by the pipeline's splitter). `rules` and
   every step's `brief` are the **rules part** (below).
