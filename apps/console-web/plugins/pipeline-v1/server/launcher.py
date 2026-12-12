@@ -1,6 +1,6 @@
-"""Pipeline v1's step launcher, the plan and the finish report (no launch yet: nothing here starts a process).
+"""Pipeline v1's step launcher: the plan, the launch, the end of a run and the finish report.
 
-`launch_plan(item, step_id)` says exactly what running one step would do, so the real launch (a later round) only runs it:
+`launch_plan(item, step_id)` says exactly what running one step does; `start_step` runs exactly that and nothing more:
 
 - one **worktree per build**: `<data>/worktrees/<build id>`, branch `claude/pv1-<build id>`, made off `origin/main`
   (`prepare`, only when the worktree is not there yet);
@@ -15,6 +15,12 @@ from the worktree's git diff since `since` (the commit the step started from) pl
 with a files list may touch only those files (and its group siblings' files, since side-by-side steps share the
 worktree); anything else turns the step **failed**, naming the files. A step with no files list runs alone and may
 touch anything. `ok=False` (the run itself failed) is failed whatever the diff says.
+
+`start_step(plan)` runs the plan: `prepare` (once per build), the brief file, the step's start commit kept as a git ref in
+the worktree (`refs/pv1/<step id>`, so git is the record, no data file), then the headless launcher, detached (it starts
+its own tmux session and returns). `run_end(name, after)` reads the launcher's own `session-end` line
+(`$AXF_HEADLESS_DIR/events.jsonl`) for the step's session, so a finished run is found by a call, never by a timer.
+`AXF_PIPELINE_HEADLESS` points the launch at another script (tests use a stub; never a way round the model check).
 """
 from __future__ import annotations
 
@@ -66,6 +72,10 @@ def _ids(item: dict[str, Any], step_id: str) -> tuple[str, dict[str, Any]]:
     return bid, step
 
 
+def headless() -> Path:
+    return Path(os.environ.get("AXF_PIPELINE_HEADLESS") or root() / "deploy/claude-headless.sh")
+
+
 def launch_plan(item: dict[str, Any], step_id: str) -> dict[str, Any]:
     """What running one step would do: {build, step, model, modelId, branch, worktree, base, briefFile, brief, name,
     prepare: [argv…], argv, cwd}. Pure apart from reading the policy and whether the worktree exists."""
@@ -78,7 +88,7 @@ def launch_plan(item: dict[str, Any], step_id: str) -> dict[str, Any]:
     name = f"pv1-{bid}-{step_id}"[:60]
     prepare = [] if wt.exists() else [["git", "-C", str(r), "fetch", "-q", "origin", "main"],
                                       ["git", "-C", str(r), "worktree", "add", "-b", branch, str(wt), BASE]]
-    argv = ["bash", str(r / "deploy/claude-headless.sh"), "--name", name, "--brief", str(brief_file), "--log", f"{name}.log",
+    argv = ["bash", str(headless()), "--name", name, "--brief", str(brief_file), "--log", f"{name}.log",
             "--", "--model", model_id]
     return {"build": bid, "step": step_id, "model": model, "modelId": model_id, "branch": branch, "worktree": str(wt),
             "base": BASE, "briefFile": str(brief_file), "brief": step.get("brief", ""), "name": name,
@@ -122,3 +132,53 @@ def finish_step(item: dict[str, Any], step_id: str, worktree: str | Path, since:
     else:
         status, res = "done", result or (f"changed {len(files)} file{'' if len(files) == 1 else 's'}" if files else "changed nothing")
     return {"id": bid, "steps": [{"id": step_id, "status": status, "result": res[:500], "files": files}], "outside": outside}
+
+
+def start_ref(step_id: str) -> str:
+    return f"refs/pv1/{step_id}"
+
+
+def start_step(plan: dict[str, Any]) -> dict[str, Any]:
+    """Run a launch plan: prepare the worktree (once), write the brief, keep the start commit as refs/pv1/<step>, start
+    the headless launcher detached. Returns {since, name, pid}. Raises RuntimeError when a part fails (nothing started)."""
+    for argv in plan["prepare"]:
+        out = subprocess.run(argv, capture_output=True, text=True, timeout=120)
+        if out.returncode != 0:
+            raise RuntimeError(f"{' '.join(argv[3:5])} failed: {out.stderr.strip()[:200]}")
+    wt = Path(plan["worktree"])
+    since = _git(wt, "rev-parse", "HEAD")[0]
+    _git(wt, "update-ref", start_ref(plan["step"]), since)
+    brief = Path(plan["briefFile"])
+    brief.parent.mkdir(parents=True, exist_ok=True)
+    brief.write_text(plan["brief"])
+    proc = subprocess.Popen(plan["argv"], cwd=wt, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL, start_new_session=True)
+    return {"since": since, "name": plan["name"], "pid": proc.pid}
+
+
+def started(worktree: Path, step_id: str) -> str:
+    """The commit a step started from (its refs/pv1/<step> ref), or '' when it was never started here."""
+    try:
+        return _git(worktree, "rev-parse", "--verify", "-q", start_ref(step_id))[0]
+    except (RuntimeError, IndexError):
+        return ""
+
+
+def run_end(name: str, after: float) -> dict[str, Any] | None:
+    """The launcher's last session-end line for this run name at or after `after` (epoch seconds), else None."""
+    from datetime import datetime
+    f = Path(os.environ.get("AXF_HEADLESS_DIR") or "/var/tmp/axf-headless") / "events.jsonl"
+    if not f.is_file():
+        return None
+    end = None
+    for line in f.read_text(errors="replace").splitlines()[-5000:]:
+        try:
+            e = json.loads(line)
+            if not isinstance(e, dict):
+                continue
+            at = datetime.fromisoformat(str(e.get("at", "")).replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            continue
+        if e.get("event") == "session-end" and e.get("name") == name and at >= after - 1:
+            end = e
+    return end
