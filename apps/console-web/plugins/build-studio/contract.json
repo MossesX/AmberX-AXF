@@ -1,0 +1,43 @@
+{
+  "$axf": "build-studio-contract@1",
+  "description": "Build Studio's one status field and who may move it (build-studio@1). The server (server/model.py) and the page (web/contract.ts) both read this file; the pipeline contract is PIPELINE.md. A contract, not data.",
+  "statuses": [
+    { "id": "planned",   "label": "Planned",   "tone": "muted",   "stage": "plan",     "by": "studio",   "notStarted": true,  "help": "A plan in Build Studio. Every new plan starts here." },
+    { "id": "pending",   "label": "Pending",   "tone": "info",    "stage": "plan",     "by": "studio",   "notStarted": true,  "help": "Ready, waiting for you to queue it." },
+    { "id": "queued",    "label": "Queued",    "tone": "accent",  "stage": "queue",    "by": "studio",   "notStarted": true,  "help": "In the pipeline's queue; emergency sends sit at the front." },
+    { "id": "splitting", "label": "Splitting", "tone": "accent",  "stage": "pipeline", "by": "pipeline", "help": "The pipeline is splitting the steps into parallel groups by the files they touch." },
+    { "id": "building",  "label": "Building",  "tone": "accent",  "stage": "pipeline", "by": "pipeline", "help": "Steps are being built." },
+    { "id": "testing",   "label": "Testing",   "tone": "info",    "stage": "pipeline", "by": "pipeline", "help": "CI runs on the build's PR." },
+    { "id": "built",     "label": "Built",     "tone": "success", "stage": "pipeline", "by": "pipeline", "help": "Every step done, CI green; waiting for the merge queue." },
+    { "id": "fix-pr",    "label": "Fix PR",    "tone": "warning", "stage": "pipeline", "by": "pipeline", "help": "CI went red: a fix goes out as its own PR and only what it touches is retested." },
+    { "id": "landing",   "label": "Landing",   "tone": "info",    "stage": "pipeline", "by": "pipeline", "help": "In the merge queue (stacked PRs land in order)." },
+    { "id": "landed",    "label": "Landed",    "tone": "success", "stage": "done",     "by": "pipeline", "help": "Merged to main." },
+    { "id": "failed",    "label": "Failed",    "tone": "danger",  "stage": "done",     "by": "pipeline", "help": "The pipeline gave up; re-plan it to try again." }
+  ],
+  "studio": {
+    "planned": ["pending", "queued"],
+    "pending": ["queued", "planned"],
+    "queued":  ["pending", "planned"],
+    "failed":  ["planned"]
+  },
+  "pipeline": {
+    "queued":    ["splitting", "building", "failed"],
+    "splitting": ["building", "failed"],
+    "building":  ["testing", "built", "fix-pr", "failed"],
+    "testing":   ["built", "fix-pr", "building", "failed"],
+    "fix-pr":    ["testing", "building", "built", "failed"],
+    "built":     ["landing", "fix-pr", "failed"],
+    "landing":   ["landed", "fix-pr", "built", "failed"]
+  },
+  "stepStatuses": ["todo", "running", "done", "failed", "skipped"],
+  "priorities": ["", "P0", "P1", "P2", "P3"],
+  "models": ["", "fable", "opus"],
+  "sourceSets": [
+    { "id": "live",              "label": "Plan Studio (live, Dec 4 set)" },
+    { "id": "plan-tree-272",     "label": "Plan tree, 272 plans (Dec 11 default)" },
+    { "id": "plan-tree-nov29",   "label": "Plan tree, 190 plans (Nov 29 hub)" },
+    { "id": "builds-2026-12-11", "label": "Old build records (builds store, Dec 11)" },
+    { "id": "build-studio",      "label": "Archived from Build Studio" }
+  ],
+  "archiveKinds": ["plan", "step", "build-record"]
+}

@@ -146,6 +146,13 @@ class EngineStore:
             self._mirror('write', f'{ns}/{path}', out, lambda: m.patch(ns, path, body, caller))
         return out
 
+    def batch(self, body, caller):
+        out = self.primary.batch(body, caller)
+        m = self.mirror
+        if m:
+            self._mirror('write', 'batch', out, lambda: m.batch(body, caller))
+        return out
+
     def snapshot(self, namespaces, caller, mode=''):
         out = self.primary.snapshot(namespaces, caller, mode=mode)
         m = self.mirror

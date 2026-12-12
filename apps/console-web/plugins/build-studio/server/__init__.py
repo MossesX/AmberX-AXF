@@ -1,0 +1,510 @@
+"""Build Studio (server part): plans, the orchestrator and the archive in one plugin, one store (build-studio@1).
+
+Mounted at /api/plugins/build-studio/ (console token on every route, 404 while off). plugin-commands@1 makes every
+route below an MCP tool, a REST command and an `axf build-studio <command>` CLI call; the page's actions are the same
+routes, so a click, a voice command and an agent all go through one set of rules (model.py, contract.json).
+
+  GET    state | item/{id} | queue | contract | archive | archive/{id} | pipeline/status | pipeline/next
+  POST   add | edit | remove | undo | duplicate | move                         plans
+  POST   step-add | step-edit | step-remove | step-move | step-done           steps
+  POST   send | recall | queue-move                                           status: planned → pending | queued, recall
+  POST   archive-item | unarchive | archive-send ; DELETE archive/{id}        the archive (moves are one transaction)
+  POST   import                                                               the one-time archive import (idempotent)
+  POST   pipeline/report                                                      the pipeline's reports (PIPELINE.md)
+  POST   say                                                                  one spoken sentence → the change it means
+
+Capabilities: build-studio@1 (the queue and reports, for the pipeline's adapter) and plans@1 ("put it in a plan for
+later": a new planned plan). The pipeline itself is build-pipeline@1 (pipeline.py); until one is installed a stub
+answers and queued builds wait.
+"""
+from __future__ import annotations
+
+import json
+import re
+from typing import Any
+
+from fastapi import APIRouter, HTTPException, Request
+
+import plugin_services
+
+from . import importer
+from . import model as M
+from . import pipeline as P
+from .store import LOCK, counts, get
+
+router = APIRouter()
+FOLDER = "build-studio"
+MAX_BODY = 2 * 1024 * 1024
+
+
+def _by(request: Request) -> str:
+    user = getattr(request.state, "axf_user", None)
+    return str(getattr(user, "name", "") or "console")[:120]
+
+
+async def _body(request: Request) -> dict[str, Any]:
+    raw = await request.body()
+    if len(raw) > MAX_BODY:
+        raise HTTPException(413, "body too large")
+    try:
+        body = json.loads(raw or b"{}")
+    except json.JSONDecodeError:
+        raise HTTPException(400, "the body must be JSON") from None
+    if not isinstance(body, dict):
+        raise HTTPException(400, "the body must be a JSON object")
+    return body
+
+
+def _fail(e: M.Refused) -> HTTPException:
+    return HTTPException({"not_found": 404, "conflict": 409, "invalid": 400}.get(e.code, 409), str(e))
+
+
+def _view(it: dict) -> dict:
+    """An item as the page and the tools show it: the item plus what may be done to it now."""
+    s = it["status"]
+    return {**it, "label": M.STATUS[s]["label"], "tone": M.STATUS[s]["tone"], "stage": M.STATUS[s]["stage"],
+            "next": M.allowed_studio(s), "editable": s in M.EDITABLE, "stepsDone": sum(1 for x in it["steps"] if x["done"])}
+
+
+def _write(fn, request_by: str, say: str = "") -> dict:
+    """Run one change on the live store under the lock; a refusal writes nothing."""
+    try:
+        with get().change() as doc:
+            out = fn(doc)
+    except M.Refused as e:
+        raise _fail(e) from None
+    if isinstance(out, dict) and "item" in out and isinstance(out["item"], dict) and out["item"].get("kind") == "plan":
+        out["item"] = _view(out["item"])
+    return {"ok": True, **(out or {}), **({"say": say} if say and "say" not in (out or {}) else {})}
+
+
+def _state() -> dict:
+    doc = get().load()
+    q = [it["id"] for it in M.queue(doc)]
+    return {"ok": True, "rev": doc["rev"], "items": [_view(it) for it in doc["items"]], "queue": q, "counts": counts(doc),
+            "undo": len(doc["undo"]), "undoLabel": (doc["undo"][-1]["item"].get("title", "") if doc["undo"] else ""), "pipeline": P.status()}
+
+
+# ── reads ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+@router.get("/state")
+def state() -> dict[str, Any]:
+    """Every plan and build (one status each) with what may be done to it now, the queue order, counts by status, the
+    undo list's size and the pipeline adapter's state. Never reads the archive."""
+    return _state()
+
+
+@router.get("/item/{id}")
+def item(id: str) -> dict[str, Any]:
+    """One plan or build by id or by words in its title, with its steps and history."""
+    try:
+        return {"ok": True, "item": _view(M.find(get().load(), id))}
+    except M.Refused as e:
+        raise _fail(e) from None
+
+
+@router.get("/queue")
+def queue() -> dict[str, Any]:
+    """The queue in the order the pipeline takes it: emergency sends first, then the order they were queued in."""
+    doc = get().load()
+    return {"ok": True, "queue": [_view(it) for it in M.queue(doc)], "pipeline": P.status()}
+
+
+@router.get("/contract")
+def contract() -> dict[str, Any]:
+    """The status contract (statuses, who may move each one where) and the pipeline adapter's state."""
+    return {"ok": True, **M.CONTRACT, "pipeline": P.status()}
+
+
+@router.get("/archive")
+def archive(q: str = "", source: str = "", kind: str = "", limit: int = 100, offset: int = 0, order: str = "-archivedAt") -> dict[str, Any]:
+    """Archived plans, steps and old build records (newest first): `q` words, `source` set, `kind`, paged. Rows carry
+    no item; archive/{id} has the whole thing."""
+    return {"ok": True, **get().archive_list(q=q, source=source, kind=kind, limit=limit, offset=max(0, offset), order=order),
+            "sets": M.CONTRACT["sourceSets"], "kinds": M.CONTRACT["archiveKinds"]}
+
+
+@router.get("/archive/{id}")
+def archive_one(id: str) -> dict[str, Any]:
+    """One archive row with everything it holds (all text, every step, the original record)."""
+    r = get().archive_get(id)
+    if not r:
+        raise HTTPException(404, f"no archive row {id!r}")
+    return {"ok": True, "row": r}
+
+
+@router.get("/pipeline/status")
+def pipeline_status() -> dict[str, Any]:
+    """Which pipeline adapter answers (the stub until the real pipeline is installed) and what it says."""
+    return {"ok": True, "pipeline": P.status()}
+
+
+@router.get("/pipeline/next")
+def pipeline_next(limit: int = 1) -> dict[str, Any]:
+    """The head of the queue, what a pipeline takes next (emergency sends first)."""
+    doc = get().load()
+    return {"ok": True, "next": [_view(it) for it in M.queue(doc)[:max(1, min(limit, 50))]]}
+
+
+# ── plans ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+@router.post("/add")
+async def add(request: Request) -> dict[str, Any]:
+    """A new plan (always planned): {title, notes?, priority?, model?, tags?, index? (default the top), steps? [titles]}."""
+    b, by = await _body(request), _by(request)
+    return _write(lambda d: {"item": M.add_plan(d, b.get("title"), b.get("notes") or "", priority=b.get("priority") or "", model=b.get("model") or "",
+                                                 tags=b.get("tags"), index=b.get("index"), steps=b.get("steps"), by=by)}, by, "Plan added.")
+
+
+@router.post("/edit")
+async def edit(request: Request) -> dict[str, Any]:
+    """Change a plan: {id, patch: {title?, notes?, priority?, model?, tags?}}."""
+    b, by = await _body(request), _by(request)
+    return _write(lambda d: {"item": M.edit_plan(d, b.get("id"), b.get("patch") or {}, by)}, by, "Saved.")
+
+
+@router.post("/remove")
+async def remove(request: Request) -> dict[str, Any]:
+    """Remove a plan that hasn't started: {id}. Undo brings it back where it was."""
+    b, by = await _body(request), _by(request)
+    return _write(lambda d: {"item": M.remove_plan(d, b.get("id"), by)}, by, "Removed. Undo brings it back.")
+
+
+@router.post("/undo")
+async def undo(request: Request) -> dict[str, Any]:
+    """Bring back the newest removed plan or step, where it was."""
+    by = _by(request)
+    return _write(lambda d: M.undo(d, by), by, "Back where it was.")
+
+
+@router.post("/duplicate")
+async def duplicate(request: Request) -> dict[str, Any]:
+    """A planned copy of a plan with all its steps, right below it: {id}."""
+    b, by = await _body(request), _by(request)
+    return _write(lambda d: {"item": M.duplicate_plan(d, b.get("id"), by)}, by, "Duplicated.")
+
+
+@router.post("/move")
+async def move(request: Request) -> dict[str, Any]:
+    """Reorder a plan in the Plans list: {id, index} or {id, delta: -1 | 1}."""
+    b, by = await _body(request), _by(request)
+    return _write(lambda d: {"item": M.move_plan(d, b.get("id"), b.get("index"), b.get("delta"))}, by)
+
+
+# ── steps ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+@router.post("/step-add")
+async def step_add(request: Request) -> dict[str, Any]:
+    """A step anywhere in a plan: {id, title, text?, before? | after? (step id, number or words) | at? (index, default the end), model?, files?}."""
+    b, by = await _body(request), _by(request)
+
+    def run(d):
+        it, st = M.add_step(d, b.get("id"), b.get("title"), b.get("text") or "", at=b.get("at"), before=b.get("before"), after=b.get("after"),
+                            model=b.get("model") or "", files=b.get("files"))
+        return {"item": it, "step": st}
+    return _write(run, by, "Step added.")
+
+
+@router.post("/step-edit")
+async def step_edit(request: Request) -> dict[str, Any]:
+    """Change a step: {id, step, patch: {title?, text?, model?, done?, files?}}."""
+    b, by = await _body(request), _by(request)
+
+    def run(d):
+        it, st = M.edit_step(d, b.get("id"), b.get("step"), b.get("patch") or {})
+        return {"item": it, "step": st}
+    return _write(run, by, "Step saved.")
+
+
+@router.post("/step-remove")
+async def step_remove(request: Request) -> dict[str, Any]:
+    """Remove a step: {id, step}. Undo brings it back where it was."""
+    b, by = await _body(request), _by(request)
+
+    def run(d):
+        it, st = M.remove_step(d, b.get("id"), b.get("step"), by)
+        return {"item": it, "step": st}
+    return _write(run, by, "Step removed. Undo brings it back.")
+
+
+@router.post("/step-move")
+async def step_move(request: Request) -> dict[str, Any]:
+    """Reorder a step ({id, step, index} or {delta: -1 | 1}) or move it to another plan ({to, index?})."""
+    b, by = await _body(request), _by(request)
+
+    def run(d):
+        it, st = M.move_step(d, b.get("id"), b.get("step"), to=b.get("to"), index=b.get("index"), delta=b.get("delta"))
+        return {"item": it, "step": st}
+    return _write(run, by)
+
+
+@router.post("/step-done")
+async def step_done(request: Request) -> dict[str, Any]:
+    """Mark a step done or not: {id, step, done?} (no `done` toggles it)."""
+    b, by = await _body(request), _by(request)
+
+    def run(d):
+        it = M.find(d, b.get("id"))
+        _i, cur = M.find_step(it, b.get("step"))
+        it, st = M.edit_step(d, it["id"], cur["id"], {"done": (not cur["done"]) if b.get("done") is None else bool(b.get("done"))})
+        return {"item": it, "step": st}
+    return _write(run, by)
+
+
+# ── status ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+def _send(d: dict, ref: Any, to: str, emergency: bool, by: str) -> dict:
+    it = M.send(d, ref, to, emergency=emergency, by=by)
+    if to == "queued":
+        P.hand_over(it, "accept")
+    return it
+
+
+@router.post("/send")
+async def send(request: Request) -> dict[str, Any]:
+    """Send a plan on: {id, to: pending | queued, emergency? (queued at the front)}. planned → pending | queued, pending → queued."""
+    b, by = await _body(request), _by(request)
+    to, em = str(b.get("to") or ""), bool(b.get("emergency"))
+    return _write(lambda d: {"item": _send(d, b.get("id"), to, em, by)}, by,
+                  "Queued at the front as an emergency." if em else f"Sent to {to}." + (f" {P.WAITING}." if to == "queued" and not P.status().get("built") else ""))
+
+
+@router.post("/recall")
+async def recall(request: Request) -> dict[str, Any]:
+    """Pull back anything not started: {id, to?: planned (default) | pending}; a failed build is re-planned."""
+    b, by = await _body(request), _by(request)
+
+    def run(d):
+        frm = M.find(d, b.get("id"))["status"]
+        it = M.recall(d, b.get("id"), str(b.get("to") or "planned"), by=by)
+        if frm == "queued":
+            P.hand_over(it, "recall")
+        return {"item": it}
+    return _write(run, by, "Recalled.")
+
+
+@router.post("/queue-move")
+async def queue_move(request: Request) -> dict[str, Any]:
+    """One place earlier or later in the queue: {id, delta: -1 | 1}."""
+    b, by = await _body(request), _by(request)
+    return _write(lambda d: {"item": M.nudge_queue(d, b.get("id"), int(b.get("delta") or 0))}, by)
+
+
+# ── the archive ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+ARCHIVABLE = M.EDITABLE | {"landed"}
+
+
+@router.post("/archive-item")
+async def archive_item(request: Request) -> dict[str, Any]:
+    """Move a plan (or one of its steps, with `step`) to the archive table: {id, step?, reason?}. One transaction."""
+    b, by = await _body(request), _by(request)
+    return _archive(b.get("id"), b.get("step"), str(b.get("reason") or ""), by)
+
+
+def _archive(ref: Any, step_ref: Any, reason: str, by: str) -> dict:
+    st = get()
+    try:
+        with LOCK:
+            doc = st.load()
+            it = M.find(doc, ref)
+            if step_ref:
+                M._editable(it, "changed")
+                i, step = M.find_step(it, step_ref)
+                it["steps"].pop(i)
+                M._touch(it)
+                row = M.archive_row(step, kind="step", source_set="build-studio", by=by, reason=reason, row_id=M.archive_id("bs", it["id"], step["id"]), plan=it)
+            else:
+                if it["status"] not in ARCHIVABLE:
+                    raise M.Refused(f"{it['title']!r} is {it['status']}: the pipeline has it, so it can't be archived now")
+                if it["status"] == "queued":
+                    P.hand_over(it, "recall")
+                doc["items"].pop(M.index_of(doc, it["id"]))
+                row = M.archive_row(it, kind="plan", source_set="build-studio", by=by, reason=reason, row_id=M.archive_id("bs", it["id"]))
+            if st.archive_get(row["id"]):
+                row["id"] = M.archive_id("bs", it["id"], M.new_id("a"))
+            st.move(doc, put=[row])
+    except M.Refused as e:
+        raise _fail(e) from None
+    return {"ok": True, "row": {k: row[k] for k in ("id", "kind", "title", "sourceSet", "archivedAt")}, "say": f"Archived {row['title']}."}
+
+
+def _restore(d: dict, row: dict, by: str) -> dict:
+    it = M.from_archive(row, by)
+    if any(x["id"] == it["id"] for x in d["items"]):
+        it["id"] = M.new_id("p")
+    d["items"].insert(0, it)
+    return it
+
+
+@router.post("/unarchive")
+async def unarchive(request: Request) -> dict[str, Any]:
+    """An archive row back to Plans as a planned plan (a step comes back as its own plan): {id}. One transaction."""
+    b, by = await _body(request), _by(request)
+    return _archive_out(str(b.get("id") or ""), by, None, False)
+
+
+@router.post("/archive-send")
+async def archive_send(request: Request) -> dict[str, Any]:
+    """Straight from the archive to pending or queued: {id, to: pending | queued, emergency?}. One transaction."""
+    b, by = await _body(request), _by(request)
+    return _archive_out(str(b.get("id") or ""), by, str(b.get("to") or ""), bool(b.get("emergency")))
+
+
+def _archive_out(row_id: str, by: str, to: str | None, emergency: bool) -> dict:
+    st = get()
+    try:
+        with LOCK:
+            row = st.archive_get(row_id)
+            if not row:
+                raise M.Refused(f"no archive row {row_id!r}", "not_found")
+            doc = st.load()
+            it = _restore(doc, row, by)
+            if to:
+                it = _send(doc, it["id"], to, emergency, by)
+            st.move(doc, delete=[row_id])
+    except M.Refused as e:
+        raise _fail(e) from None
+    return {"ok": True, "item": _view(it), "say": f"Back in Plans as {it['status']}."}
+
+
+@router.delete("/archive/{id}")
+async def archive_delete(id: str, request: Request) -> dict[str, Any]:
+    """Delete an archive row forever. This cannot be undone."""
+    st = get()
+    if not st.archive_get(id):
+        raise HTTPException(404, f"no archive row {id!r}")
+    st.move(None, delete=[id])
+    return {"ok": True, "deleted": id, "say": "Deleted forever."}
+
+
+@router.post("/import")
+async def import_archive(request: Request) -> dict[str, Any]:
+    """The one-time archive import: {sources: [{set, path, format: plan-tree | builds-dump}], dryRun?}. Idempotent: rows
+    already in the archive are skipped. Paths are files the console server can read."""
+    b = await _body(request)
+    try:
+        return importer.run(get(), b.get("sources") or [], dry_run=bool(b.get("dryRun")))
+    except (M.Refused, OSError, ValueError) as e:
+        raise HTTPException(400, f"import: {e}") from None
+
+
+# ── the pipeline's side ───────────────────────────────────────────────────────────────────────────────────────────────
+
+@router.post("/pipeline/report")
+async def pipeline_report(request: Request) -> dict[str, Any]:
+    """A report from the pipeline adapter: {id, status?, note?, branch?, pr?, ci?, steps?, fixPr?, merged?} (PIPELINE.md).
+    Only the moves contract.json gives the pipeline are accepted."""
+    b, by = await _body(request), _by(request)
+    return _write(lambda d: {"item": M.pipeline_report(d, b, by)}, by)
+
+
+# ── voice ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+SAY = [
+    (r"^(?:new|add|make|create) (?:a )?plan (?:called |named )?(?P<title>.+)$", "add"),
+    (r"^add (?:a )?step (?P<step>.+?) to (?P<plan>.+)$", "step-add"),
+    (r"^(?:send )?(?P<plan>.+?) (?:to the front|as (?:an )?emergency)$|^emergency (?:send )?(?P<plan2>.+)$", "emergency"),
+    (r"^(?:send )?(?P<plan>.+?) to (?P<to>pending|queued|the queue)$|^queue (?P<plan2>.+)$", "send"),
+    (r"^recall (?P<plan>.+?)(?: to (?P<to>planned|pending))?$", "recall"),
+    (r"^unarchive (?P<plan>.+)$", "unarchive"),
+    (r"^archive (?P<plan>.+)$", "archive"),
+    (r"^rename (?P<plan>.+?) to (?P<title>.+)$", "rename"),
+    (r"^(?:mark|tick) step (?P<step>.+?) (?:of|in) (?P<plan>.+?) (?P<done>done|not done)$", "step-done"),
+    (r"^(?:remove|delete) (?P<plan>.+)$", "remove"),
+    (r"^undo$", "undo"),
+]
+
+
+@router.post("/say")
+async def say(request: Request) -> dict[str, Any]:
+    """One spoken sentence → the change it means: new plan X, add step Y to X, send X to pending / queued, queue X,
+    send X as an emergency, recall X, archive X, unarchive X, rename X to Y, mark step N of X done, remove X, undo."""
+    b, by = await _body(request), _by(request)
+    text = " ".join(str(b.get("text") or "").strip().rstrip(".!?").split())
+    low = text.lower()
+    for pat, op in SAY:
+        m = re.match(pat, low)
+        if not m:
+            continue
+        g = {k: (text[m.start(k):m.end(k)] if m.group(k) else None) for k in m.groupdict()}
+        plan = g.get("plan") or g.get("plan2")
+        if op == "add":
+            r = _write(lambda d: {"item": M.add_plan(d, g["title"], by=by)}, by)
+            return {**r, "understood": True, "say": f"New plan: {r['item']['title']}."}
+        if op == "step-add":
+            r = _write(lambda d: dict(zip(("item", "step"), M.add_step(d, plan, g["step"]))), by)
+            return {**r, "understood": True, "say": f"Added the step to {r['item']['title']}."}
+        if op in ("emergency", "send"):
+            to = "queued" if op == "emergency" or (g.get("to") or "queued") != "pending" else "pending"
+            r = _write(lambda d: {"item": _send(d, plan, to, op == "emergency", by)}, by)
+            return {**r, "understood": True, "say": f"{r['item']['title']} is {to}{' at the front' if op == 'emergency' else ''}."}
+        if op == "recall":
+            r = _write(lambda d: {"item": M.recall(d, plan, (g.get("to") or "planned").lower(), by=by)}, by)
+            return {**r, "understood": True, "say": f"Recalled {r['item']['title']}."}
+        if op == "archive":
+            doc = get().load()
+            try:
+                ref = M.find(doc, plan)["id"]
+            except M.Refused as e:
+                raise _fail(e) from None
+            return {**_archive(ref, None, "", by), "understood": True}
+        if op == "unarchive":
+            hits = get().archive_list(q=plan, limit=1)["rows"]
+            if not hits:
+                return {"ok": False, "understood": True, "say": f"Nothing in the archive matches {plan}."}
+            r = _archive_out(hits[0]["id"], by, None, False)
+            return {**r, "understood": True}
+        if op == "rename":
+            r = _write(lambda d: {"item": M.edit_plan(d, plan, {"title": g["title"]})}, by)
+            return {**r, "understood": True, "say": f"Renamed to {r['item']['title']}."}
+        if op == "step-done":
+            r = _write(lambda d: dict(zip(("item", "step"), M.edit_step(d, plan, g["step"], {"done": g["done"].lower() == "done"}))), by)
+            return {**r, "understood": True, "say": "Done." if g["done"].lower() == "done" else "Not done."}
+        if op == "remove":
+            r = _write(lambda d: {"item": M.remove_plan(d, plan, by)}, by)
+            return {**r, "understood": True, "say": f"Removed {r['item']['title']}. Say undo to bring it back."}
+        if op == "undo":
+            r = _write(lambda d: M.undo(d, by), by)
+            return {**r, "understood": True, "say": "Brought it back."}
+    return {"ok": False, "understood": False, "say": "Try: new plan X, add step Y to X, queue X, send X as an emergency, recall X, archive X."}
+
+
+# ── capabilities ──────────────────────────────────────────────────────────────────────────────────────────────────────
+
+class BuildStudioService:
+    """build-studio@1: what a pipeline adapter (or any plugin) reads and reports, without naming this folder."""
+
+    contract = "build-studio@1"
+
+    def state(self) -> dict:
+        return _state()
+
+    def next(self, limit: int = 1) -> list[dict]:
+        return [_view(it) for it in M.queue(get().load())[:limit]]
+
+    def report(self, report: dict, by: str = "pipeline") -> dict:
+        return _write(lambda d: {"item": M.pipeline_report(d, report, by)}, by)
+
+    def parallel_groups(self, item_id: str) -> list[list[str]]:
+        return M.parallel_groups(M.find(get().load(), item_id)["steps"])
+
+
+class PlansService:
+    """plans@1: "put it in a plan for later" (park) is a new planned plan; list / get read Build Studio's plans."""
+
+    contract = "plans@1"
+
+    def list(self) -> list[dict]:
+        return [{k: it.get(k) for k in ("id", "title", "status", "priority", "tags", "notes", "updatedAt")} for it in get().load()["items"]]
+
+    def get(self, plan_id: str) -> dict | None:
+        return next((p for p in self.list() if p["id"] == plan_id), None)
+
+    def park(self, title: str, summary: str = "", category: str = "", by: str = "") -> dict:
+        notes = summary + (f"\n\nCategory: {category}" if category else "")
+        return _write(lambda d: {"item": M.add_plan(d, title, notes.strip(), by=by or "plans@1")}, by or "plans@1")
+
+
+plugin_services.provide("build-studio@1", BuildStudioService(), FOLDER)
+plugin_services.provide("plans@1", PlansService(), FOLDER)

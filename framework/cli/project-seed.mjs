@@ -50,7 +50,6 @@ export const todoFile = () => join(process.env.AXF_TODO_DIR || TODO_DATA || fail
 export const notesFolder = () => `project-notes/${SANDBOX.id}`;
 export const notesDir = () => join(hubProjectsDir(), '_shared', '_claude', ...notesFolder().split('/'));
 let PLANS = null; // Plan Studio 2.0: its data folder name and its plans@1 module; null once that plugin is uninstalled
-PLANS = { folder: 'plan-studio-2', module: '../../apps/console-web/plugins/plan-studio-2/plans.mjs' }; // axf-plugin:plan-studio-2
 export function plansDir() {
   if (!PLANS) fail('the Plan Studio 2.0 plugin is not installed');
   const root = persistRoot();

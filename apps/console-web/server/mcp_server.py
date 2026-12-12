@@ -650,8 +650,8 @@ def _register_control_tools(mcp: MCPServer, control: Callable[[dict[str, Any]], 
 
     @mcp.tool(annotations=WRITE)
     async def plan_park(title: str, summary: str = "", category: str = "", body: str = "") -> dict[str, Any]:
-        """"Put it in a plan for later": a parked Plan Studio 2.0 plan (never a build; it becomes one only when Brett says). `category` = the item it goes inside (id or title; empty = top level)."""
-        return await go({"op": "add", "target": "planner.plans", "value": {k: v for k, v in {"title": title, "summary": summary, "category": category, "body": body, "status": "parked"}.items() if v}})
+        """"Put it in a plan for later": a new planned plan in Build Studio (never a build; it is sent on only when Brett says). `category` is kept in its notes."""
+        return await go({"op": "add", "target": "planner.plans", "value": {k: v for k, v in {"title": title, "summary": summary, "category": category, "body": body}.items() if v}})
 
 
 # ---------------------------------------------------------------------- console commands (control@1 console domain)
@@ -712,7 +712,7 @@ def _register_console_tools(mcp: MCPServer, console: Callable[[dict[str, Any]], 
     @mcp.tool(annotations=NAVIGATE)
     async def console_open(screen: str, focus: str = "", to: Delivery = "recent") -> dict[str, Any]:
         """Open a screen in Brett's open Dev Console (the live one he used last, then the next live one if it doesn't
-        answer; to="all" for every open one, or a client id). `screen` = the view id ("plan-studio-2"), its title ("Plan
+        answer; to="all" for every open one, or a client id). `screen` = the view id ("build-studio"), its title ("Plan
         Studio 2.0") or a few words ("plan studio"); plugins' screens count. Or a console-control@1 address
         ("view:settings/tab:settings.tabs=plugins", "setting:<key>"): opened and focused. A tab or item on the screen:
         `focus` (a tab or an item id).
@@ -942,7 +942,7 @@ def _register_console_control_tools(mcp: MCPServer, run: Callable[[dict[str, Any
     @mcp.tool(annotations=READ)
     async def console_control_targets(under: str = "", kinds: str = "", source: Literal["auto", "console", "inventory"] = "auto") -> dict[str, Any]:
         """Every addressable part of the console: screens (view:), tabs, settings, buttons, functions, plugins, grids, rows,
-        panes. `under` = an address to list below ("view:plan-studio-2"); `kinds` = comma list
+        panes. `under` = an address to list below ("view:build-studio"); `kinds` = comma list
         ("setting,plugin"). source auto = the open console's live list, else the static inventory (source says which)."""
         return await go({"verb": "targets", "under": under, "kinds": kinds, "source": source})
 

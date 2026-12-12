@@ -1,8 +1,113 @@
 {
   "$axf": "page-toolbar-voice@1",
   "note": "One AmberX phrase per page toolbar button and the address it reaches (framework/spec/check-page-toolbar-voice.mts --write).",
-  "count": 103,
+  "count": 108,
   "phrases": [
+    {
+      "phrase": "press clear filters on the build studio: archive toolbar",
+      "toolbar": "build-studio.archive",
+      "button": "clear",
+      "address": "toolbar:build-studio.archive/button:clear",
+      "asset": "build-studio-archive"
+    },
+    {
+      "phrase": "press reload on the build studio: archive toolbar",
+      "toolbar": "build-studio.archive",
+      "button": "reload",
+      "address": "toolbar:build-studio.archive/button:reload",
+      "asset": "build-studio-archive"
+    },
+    {
+      "phrase": "press pending on the build studio: orchestrator toolbar",
+      "toolbar": "build-studio.orchestrator",
+      "button": "show-pending",
+      "address": "toolbar:build-studio.orchestrator/button:show-pending",
+      "asset": "build-studio-orchestrator"
+    },
+    {
+      "phrase": "press queued on the build studio: orchestrator toolbar",
+      "toolbar": "build-studio.orchestrator",
+      "button": "show-queued",
+      "address": "toolbar:build-studio.orchestrator/button:show-queued",
+      "asset": "build-studio-orchestrator"
+    },
+    {
+      "phrase": "press in the pipeline on the build studio: orchestrator toolbar",
+      "toolbar": "build-studio.orchestrator",
+      "button": "show-pipeline",
+      "address": "toolbar:build-studio.orchestrator/button:show-pipeline",
+      "asset": "build-studio-orchestrator"
+    },
+    {
+      "phrase": "press landed and failed on the build studio: orchestrator toolbar",
+      "toolbar": "build-studio.orchestrator",
+      "button": "show-done",
+      "address": "toolbar:build-studio.orchestrator/button:show-done",
+      "asset": "build-studio-orchestrator"
+    },
+    {
+      "phrase": "press reload on the build studio: orchestrator toolbar",
+      "toolbar": "build-studio.orchestrator",
+      "button": "reload",
+      "address": "toolbar:build-studio.orchestrator/button:reload",
+      "asset": "build-studio-orchestrator"
+    },
+    {
+      "phrase": "press new plan on the build studio: plans toolbar",
+      "toolbar": "build-studio.plans",
+      "button": "new-plan",
+      "address": "toolbar:build-studio.plans/button:new-plan",
+      "asset": "build-studio-plans"
+    },
+    {
+      "phrase": "press undo on the build studio: plans toolbar",
+      "toolbar": "build-studio.plans",
+      "button": "undo",
+      "address": "toolbar:build-studio.plans/button:undo",
+      "asset": "build-studio-plans"
+    },
+    {
+      "phrase": "press planned on the build studio: plans toolbar",
+      "toolbar": "build-studio.plans",
+      "button": "show-planned",
+      "address": "toolbar:build-studio.plans/button:show-planned",
+      "asset": "build-studio-plans"
+    },
+    {
+      "phrase": "press pending on the build studio: plans toolbar",
+      "toolbar": "build-studio.plans",
+      "button": "show-pending",
+      "address": "toolbar:build-studio.plans/button:show-pending",
+      "asset": "build-studio-plans"
+    },
+    {
+      "phrase": "press queued on the build studio: plans toolbar",
+      "toolbar": "build-studio.plans",
+      "button": "show-queued",
+      "address": "toolbar:build-studio.plans/button:show-queued",
+      "asset": "build-studio-plans"
+    },
+    {
+      "phrase": "press in the pipeline on the build studio: plans toolbar",
+      "toolbar": "build-studio.plans",
+      "button": "show-pipeline",
+      "address": "toolbar:build-studio.plans/button:show-pipeline",
+      "asset": "build-studio-plans"
+    },
+    {
+      "phrase": "press landed and failed on the build studio: plans toolbar",
+      "toolbar": "build-studio.plans",
+      "button": "show-done",
+      "address": "toolbar:build-studio.plans/button:show-done",
+      "asset": "build-studio-plans"
+    },
+    {
+      "phrase": "press reload on the build studio: plans toolbar",
+      "toolbar": "build-studio.plans",
+      "button": "reload",
+      "address": "toolbar:build-studio.plans/button:reload",
+      "asset": "build-studio-plans"
+    },
     {
       "phrase": "press sync chats on the chats toolbar",
       "toolbar": "chat-viewer",
@@ -310,76 +415,6 @@
       "button": "refresh",
       "address": "toolbar:phone-connect-overlay-menu/button:refresh",
       "asset": "phone-connect-overlay-menu"
-    },
-    {
-      "phrase": "press new inside on the item actions toolbar",
-      "toolbar": "plan-studio-2.item",
-      "button": "new-inside",
-      "address": "toolbar:plan-studio-2.item/button:new-inside",
-      "asset": "plan-studio-2-item"
-    },
-    {
-      "phrase": "press move to on the item actions toolbar",
-      "toolbar": "plan-studio-2.item",
-      "button": "move",
-      "address": "toolbar:plan-studio-2.item/button:move",
-      "asset": "plan-studio-2-item"
-    },
-    {
-      "phrase": "press link on the item actions toolbar",
-      "toolbar": "plan-studio-2.item",
-      "button": "link",
-      "address": "toolbar:plan-studio-2.item/button:link",
-      "asset": "plan-studio-2-item"
-    },
-    {
-      "phrase": "press delete on the item actions toolbar",
-      "toolbar": "plan-studio-2.item",
-      "button": "delete",
-      "address": "toolbar:plan-studio-2.item/button:delete",
-      "asset": "plan-studio-2-item"
-    },
-    {
-      "phrase": "press new plan on the plan studio 2.0 toolbar",
-      "toolbar": "plan-studio-2",
-      "button": "new-plan",
-      "address": "toolbar:plan-studio-2/button:new-plan",
-      "asset": "plan-studio-2"
-    },
-    {
-      "phrase": "press undo delete on the plan studio 2.0 toolbar",
-      "toolbar": "plan-studio-2",
-      "button": "undo",
-      "address": "toolbar:plan-studio-2/button:undo",
-      "asset": "plan-studio-2"
-    },
-    {
-      "phrase": "press expand all on the plan studio 2.0 toolbar",
-      "toolbar": "plan-studio-2",
-      "button": "expand",
-      "address": "toolbar:plan-studio-2/button:expand",
-      "asset": "plan-studio-2"
-    },
-    {
-      "phrase": "press collapse all on the plan studio 2.0 toolbar",
-      "toolbar": "plan-studio-2",
-      "button": "collapse",
-      "address": "toolbar:plan-studio-2/button:collapse",
-      "asset": "plan-studio-2"
-    },
-    {
-      "phrase": "press export markdown on the plan studio 2.0 toolbar",
-      "toolbar": "plan-studio-2",
-      "button": "export",
-      "address": "toolbar:plan-studio-2/button:export",
-      "asset": "plan-studio-2"
-    },
-    {
-      "phrase": "press reload on the plan studio 2.0 toolbar",
-      "toolbar": "plan-studio-2",
-      "button": "reload",
-      "address": "toolbar:plan-studio-2/button:reload",
-      "asset": "plan-studio-2"
     },
     {
       "phrase": "press refresh on the plugin commands toolbar",

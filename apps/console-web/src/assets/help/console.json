@@ -145,10 +145,10 @@
         "kind": "screen"
       },
       {
-        "target": "view:plan-studio-2",
-        "title": "Plan Studio 2.0",
-        "text": "Every plan in one tree: plans, sections, steps, notes and lists nested to any depth. 'Put it in a plan for later' lands here, parked. It only becomes a build when you send it to the build orchestrator.",
-        "tryIt": "Right-click a row for everything you can do with it, or drag it by its grip to move it.",
+        "target": "view:build-studio",
+        "title": "Build Studio",
+        "text": "Plans, the orchestrator and the archive in one place. A new plan is planned; send it to pending or straight to queued, recall anything that hasn't started. Builds show in the Orchestrator by status; the Archive holds everything from before.",
+        "tryIt": "Right-click (or long-press) any plan, step, build or archive row: the menu shows only what you can do to that one thing.",
         "related": [],
         "kind": "screen"
       },
@@ -1048,19 +1048,19 @@
         ]
       },
       {
-        "screen": "plan-studio-2",
-        "title": "Plan Studio 2.0",
+        "screen": "build-studio",
+        "title": "Build Studio",
         "steps": [
           {
-            "say": "Every plan in one tree. 'Put it in a plan for later' lands here, parked.",
+            "say": "Plans, the orchestrator and the archive in one place. Every new plan starts as planned.",
             "target": ""
           },
           {
-            "say": "Nest plans, sections, steps, notes and lists as deep as you like. Drag a row to move it, right-click it for the rest.",
+            "say": "Send a plan to pending, or straight to queued; an emergency send jumps the queue. Recall anything that hasn't started.",
             "target": ""
           },
           {
-            "say": "A plan only becomes a build when you send it to the build orchestrator.",
+            "say": "Right-click or long-press anything: the menu shows only what you can do to that one thing.",
             "target": ""
           }
         ]

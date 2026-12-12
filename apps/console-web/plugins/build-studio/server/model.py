@@ -1,0 +1,566 @@
+"""Build Studio's model (build-studio@1): plans and builds as one item with one status, their steps, the undo list, the
+queue, and the archive row shape. Pure functions over the store document; no I/O (store.py reads and writes it).
+
+The store document (plugins/build-studio/store.json; axf-data rows: build_studio_items + build_studio_steps):
+
+    { $axf: "build-studio-store@1", rev, undo: [ { kind: plan|step, at, by, index, plan?, item } ], items: [ Item ] }
+
+An Item is a plan and, once sent, the build it becomes (the same row, moved along by `status`):
+
+    { id, kind: "plan", title, notes, status, priority, model, tags, emergency, queueRank,
+      createdAt, updatedAt, statusAt, sentAt, startedAt, finishedAt, by,
+      steps: [ { id, title, text, done, status, model, files, result, createdAt, updatedAt } ],
+      build: { pipeline: { adapter, state, note, at }, branch, pr, prUrl, ci: { state, url, at }, fixPrs: [ … ], mergeQueue: … },
+      history: [ { at, by, from, to, why } ] }
+
+Who may move the status is contract.json: `studio` (a person, REST, MCP, voice) and `pipeline` (the adapter's reports).
+"""
+from __future__ import annotations
+
+import copy
+import json
+import re
+import secrets
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+CONTRACT = json.loads((Path(__file__).resolve().parent.parent / "contract.json").read_text("utf-8"))
+SCHEMA = "build-studio-store@1"
+ARCHIVE_SCHEMA = "build-studio-archive@1"
+STATUSES = [s["id"] for s in CONTRACT["statuses"]]
+STATUS = {s["id"]: s for s in CONTRACT["statuses"]}
+NOT_STARTED = {s["id"] for s in CONTRACT["statuses"] if s.get("notStarted")}
+STUDIO_MOVES: dict[str, list[str]] = CONTRACT["studio"]
+PIPELINE_MOVES: dict[str, list[str]] = CONTRACT["pipeline"]
+STEP_STATUSES = CONTRACT["stepStatuses"]
+PRIORITIES = CONTRACT["priorities"]
+MODELS = CONTRACT["models"]
+EDITABLE = NOT_STARTED | {"failed"}
+UNDO_MAX = 30
+HISTORY_MAX = 60
+TITLE_MAX = 300
+TEXT_MAX = 100_000
+ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
+
+
+class Refused(Exception):
+    """A change the rules don't allow (a 400/404/409 at the route); `code` is not_found | refused | invalid | conflict."""
+
+    def __init__(self, message: str, code: str = "refused"):
+        super().__init__(message)
+        self.code = code
+
+
+# ── small helpers ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def new_id(prefix: str) -> str:
+    return f"{prefix}-{secrets.token_hex(4)}"
+
+
+def _text(v: Any, cap: int = TEXT_MAX) -> str:
+    return (v if isinstance(v, str) else "" if v is None else str(v))[:cap]
+
+
+def _title(v: Any) -> str:
+    t = " ".join(_text(v, TITLE_MAX * 2).split())[:TITLE_MAX]
+    if not t:
+        raise Refused("a title is needed", "invalid")
+    return t
+
+
+def empty() -> dict:
+    return {"$axf": SCHEMA, "rev": 0, "undo": [], "items": []}
+
+
+def normalize(doc: Any) -> dict:
+    """A store document with every field in place (an older or partial one is filled in, never rejected)."""
+    d = doc if isinstance(doc, dict) else {}
+    out = {"$axf": SCHEMA, "rev": int(d.get("rev") or 0), "undo": [u for u in d.get("undo") or [] if isinstance(u, dict)][-UNDO_MAX:], "items": []}
+    seen: set[str] = set()
+    for it in d.get("items") or []:
+        if not isinstance(it, dict) or not isinstance(it.get("id"), str) or it["id"] in seen:
+            continue
+        seen.add(it["id"])
+        out["items"].append(norm_item(it))
+    return out
+
+
+def norm_item(it: dict) -> dict:
+    at = it.get("createdAt") or now()
+    status = it.get("status") if it.get("status") in STATUS else "planned"
+    item = {
+        **it, "kind": "plan", "title": _text(it.get("title"), TITLE_MAX) or "Untitled plan", "notes": _text(it.get("notes")),
+        "status": status, "priority": it.get("priority") if it.get("priority") in PRIORITIES else "",
+        "model": it.get("model") if it.get("model") in MODELS else "", "tags": [str(t)[:40] for t in it.get("tags") or [] if str(t).strip()][:20],
+        "emergency": bool(it.get("emergency")), "queueRank": float(it.get("queueRank") or 0),
+        "createdAt": at, "updatedAt": it.get("updatedAt") or at, "statusAt": it.get("statusAt") or at,
+        "sentAt": it.get("sentAt") or "", "startedAt": it.get("startedAt") or "", "finishedAt": it.get("finishedAt") or "",
+        "by": _text(it.get("by"), 120), "steps": [norm_step(s) for s in it.get("steps") or [] if isinstance(s, dict)],
+        "build": it.get("build") if isinstance(it.get("build"), dict) else {}, "history": [h for h in it.get("history") or [] if isinstance(h, dict)][-HISTORY_MAX:],
+    }
+    return item
+
+
+def norm_step(s: dict) -> dict:
+    at = s.get("createdAt") or now()
+    done = bool(s.get("done"))
+    status = s.get("status") if s.get("status") in STEP_STATUSES else ("done" if done else "todo")
+    return {**s, "id": s.get("id") if isinstance(s.get("id"), str) and s.get("id") else new_id("s"), "title": _text(s.get("title"), TITLE_MAX) or "Untitled step",
+            "text": _text(s.get("text")), "done": done or status == "done", "status": "done" if done and status == "todo" else status,
+            "model": s.get("model") if s.get("model") in MODELS else "", "files": [str(f)[:300] for f in s.get("files") or []][:200],
+            "result": _text(s.get("result"), 4000), "createdAt": at, "updatedAt": s.get("updatedAt") or at}
+
+
+# ── finding things ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+def _fold(s: str) -> str:
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", (s or "").lower()).split())
+
+
+def find(doc: dict, ref: Any) -> dict:
+    """An item by id, else by its title (exact, then every word): the one the words name best."""
+    r = _text(ref, 400).strip()
+    if not r:
+        raise Refused("say which plan", "invalid")
+    for it in doc["items"]:
+        if it["id"] == r:
+            return it
+    f = _fold(r)
+    exact = [it for it in doc["items"] if _fold(it["title"]) == f]
+    if exact:
+        return exact[0]
+    words = f.split()
+    hits = [it for it in doc["items"] if words and all(w in _fold(it["title"]) for w in words)]
+    if hits:
+        return sorted(hits, key=lambda it: len(it["title"]))[0]
+    raise Refused(f"no plan {r!r}", "not_found")
+
+
+def find_step(item: dict, ref: Any) -> tuple[int, dict]:
+    r = _text(ref, 400).strip()
+    for i, s in enumerate(item["steps"]):
+        if s["id"] == r:
+            return i, s
+    if r.isdigit() and 1 <= int(r) <= len(item["steps"]):
+        return int(r) - 1, item["steps"][int(r) - 1]
+    f = _fold(r)
+    for i, s in enumerate(item["steps"]):
+        if f and (_fold(s["title"]) == f or all(w in _fold(s["title"]) for w in f.split())):
+            return i, s
+    raise Refused(f"no step {r!r} in {item['title']!r}", "not_found")
+
+
+def index_of(doc: dict, item_id: str) -> int:
+    return next(i for i, it in enumerate(doc["items"]) if it["id"] == item_id)
+
+
+def _touch(it: dict) -> None:
+    it["updatedAt"] = now()
+
+
+def _editable(it: dict, what: str = "changed") -> None:
+    if it["status"] not in EDITABLE:
+        raise Refused(f"{it['title']!r} is {STATUS[it['status']]['label'].lower()}: the pipeline has it, so it can't be {what} now (recall it first if it hasn't started)")
+
+
+def _undo_push(doc: dict, entry: dict) -> None:
+    doc["undo"] = (doc["undo"] + [entry])[-UNDO_MAX:]
+
+
+def _clamp(i: Any, n: int) -> int:
+    try:
+        i = int(i)
+    except (TypeError, ValueError):
+        return n
+    return max(0, min(i, n))
+
+
+# ── plans ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+def add_plan(doc: dict, title: str, notes: str = "", *, priority: str = "", model: str = "", tags: list | None = None, index: Any = None,
+             steps: list | None = None, by: str = "") -> dict:
+    """A new plan: always **planned** (Brett, Dec 12 2026). `index` places it in the Plans list (default: the top)."""
+    at = now()
+    it = norm_item({"id": new_id("p"), "title": _title(title), "notes": _text(notes), "status": "planned", "priority": priority, "model": model,
+                    "tags": tags or [], "createdAt": at, "updatedAt": at, "statusAt": at, "by": by,
+                    "steps": [{"title": s} if isinstance(s, str) else s for s in steps or []],
+                    "history": [{"at": at, "by": by, "from": "", "to": "planned", "why": "new plan"}]})
+    doc["items"].insert(_clamp(0 if index is None else index, len(doc["items"])), it)
+    return it
+
+
+EDIT_FIELDS = ("title", "notes", "priority", "model", "tags")
+
+
+def edit_plan(doc: dict, ref: Any, patch: dict, by: str = "") -> dict:
+    it = find(doc, ref)
+    if not isinstance(patch, dict) or not patch:
+        raise Refused("nothing to change", "invalid")
+    bad = [k for k in patch if k not in EDIT_FIELDS]
+    if bad:
+        raise Refused(f"these can't be edited here: {', '.join(bad)} (status moves through send / recall)", "invalid")
+    if "title" in patch:
+        it["title"] = _title(patch["title"])
+    if "notes" in patch:
+        it["notes"] = _text(patch["notes"])
+    if "priority" in patch:
+        if patch["priority"] not in PRIORITIES:
+            raise Refused(f"priority is one of {', '.join(p or 'none' for p in PRIORITIES)}", "invalid")
+        it["priority"] = patch["priority"]
+    if "model" in patch:
+        if patch["model"] not in MODELS:
+            raise Refused(f"model is one of {', '.join(m or 'any' for m in MODELS)} (never Sonnet or Haiku)", "invalid")
+        it["model"] = patch["model"]
+    if "tags" in patch:
+        it["tags"] = [str(t)[:40] for t in patch["tags"] or [] if str(t).strip()][:20]
+    _touch(it)
+    return it
+
+
+def remove_plan(doc: dict, ref: Any, by: str = "") -> dict:
+    it = find(doc, ref)
+    _editable(it, "removed")
+    i = index_of(doc, it["id"])
+    doc["items"].pop(i)
+    _undo_push(doc, {"kind": "plan", "at": now(), "by": by, "index": i, "item": it})
+    return it
+
+
+def duplicate_plan(doc: dict, ref: Any, by: str = "") -> dict:
+    src = find(doc, ref)
+    at = now()
+    it = copy.deepcopy(src)
+    it.update(id=new_id("p"), title=_title(f"{src['title']} (copy)"), status="planned", emergency=False, queueRank=0, createdAt=at, updatedAt=at, statusAt=at,
+              sentAt="", startedAt="", finishedAt="", build={}, by=by, history=[{"at": at, "by": by, "from": "", "to": "planned", "why": f"copy of {src['id']}"}])
+    for s in it["steps"]:
+        s.update(id=new_id("s"), status="todo", done=False, result="", createdAt=at, updatedAt=at)
+    doc["items"].insert(index_of(doc, src["id"]) + 1, it)
+    return it
+
+
+def move_plan(doc: dict, ref: Any, index: Any = None, delta: Any = None) -> dict:
+    """Reorder in the Plans list: to `index`, or one place by `delta` (-1 up, 1 down)."""
+    it = find(doc, ref)
+    i = index_of(doc, it["id"])
+    doc["items"].pop(i)
+    j = i + int(delta) if delta not in (None, "") else _clamp(index, len(doc["items"]))
+    doc["items"].insert(max(0, min(j, len(doc["items"]))), it)
+    return it
+
+
+def undo(doc: dict, by: str = "") -> dict:
+    """The newest removal comes back where it was (a plan into the list, a step into its plan)."""
+    if not doc["undo"]:
+        raise Refused("nothing to undo", "not_found")
+    u = doc["undo"].pop()
+    if u["kind"] == "plan":
+        it = norm_item(u["item"])
+        if any(x["id"] == it["id"] for x in doc["items"]):
+            it["id"] = new_id("p")
+        doc["items"].insert(_clamp(u.get("index"), len(doc["items"])), it)
+        return {"kind": "plan", "item": it}
+    try:
+        plan = find(doc, u.get("plan"))
+    except Refused:
+        plan = add_plan(doc, f"Restored step: {u['item'].get('title', 'step')}", by=by)
+    st = norm_step(u["item"])
+    plan["steps"].insert(_clamp(u.get("index"), len(plan["steps"])), st)
+    _touch(plan)
+    return {"kind": "step", "item": plan, "step": st}
+
+
+# ── steps ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+def add_step(doc: dict, ref: Any, title: str, text: str = "", *, at: Any = None, before: Any = None, after: Any = None, model: str = "", files: list | None = None) -> tuple[dict, dict]:
+    """A step anywhere: `before` / `after` a step (id, number or words), at an `index`, or at the end."""
+    it = find(doc, ref)
+    _editable(it)
+    if model not in MODELS:
+        raise Refused("model is fable, opus or empty", "invalid")
+    st = norm_step({"id": new_id("s"), "title": _title(title), "text": _text(text), "model": model, "files": files or []})
+    if before not in (None, ""):
+        i = find_step(it, before)[0]
+    elif after not in (None, ""):
+        i = find_step(it, after)[0] + 1
+    else:
+        i = _clamp(len(it["steps"]) if at in (None, "", "end") else at, len(it["steps"]))
+    it["steps"].insert(i, st)
+    _touch(it)
+    return it, st
+
+
+STEP_FIELDS = ("title", "text", "model", "done", "files")
+
+
+def edit_step(doc: dict, ref: Any, step: Any, patch: dict) -> tuple[dict, dict]:
+    it = find(doc, ref)
+    _editable(it)
+    _i, st = find_step(it, step)
+    bad = [k for k in patch or {} if k not in STEP_FIELDS]
+    if not patch or bad:
+        raise Refused(f"a step edit changes {', '.join(STEP_FIELDS)}" + (f" (not {', '.join(bad)})" if bad else ""), "invalid")
+    if "title" in patch:
+        st["title"] = _title(patch["title"])
+    if "text" in patch:
+        st["text"] = _text(patch["text"])
+    if "model" in patch:
+        if patch["model"] not in MODELS:
+            raise Refused("model is fable, opus or empty", "invalid")
+        st["model"] = patch["model"]
+    if "files" in patch:
+        st["files"] = [str(f)[:300] for f in patch["files"] or [] if str(f).strip()][:200]
+    if "done" in patch:
+        st["done"] = bool(patch["done"])
+        st["status"] = "done" if st["done"] else "todo"
+    st["updatedAt"] = now()
+    _touch(it)
+    return it, st
+
+
+def remove_step(doc: dict, ref: Any, step: Any, by: str = "") -> tuple[dict, dict]:
+    it = find(doc, ref)
+    _editable(it)
+    i, st = find_step(it, step)
+    it["steps"].pop(i)
+    _undo_push(doc, {"kind": "step", "at": now(), "by": by, "plan": it["id"], "index": i, "item": st})
+    _touch(it)
+    return it, st
+
+
+def move_step(doc: dict, ref: Any, step: Any, *, to: Any = None, index: Any = None, delta: Any = None) -> tuple[dict, dict]:
+    """Reorder a step in its plan (`index` or `delta`), or move it into another plan (`to`, at `index`, default the end)."""
+    src = find(doc, ref)
+    _editable(src)
+    i, st = find_step(src, step)
+    dst = find(doc, to) if to not in (None, "") else src
+    if dst is not src:
+        _editable(dst)
+    src["steps"].pop(i)
+    if dst is src and delta not in (None, ""):
+        j = i + int(delta)
+    else:
+        j = _clamp(len(dst["steps"]) if index in (None, "", "end") else index, len(dst["steps"]))
+    dst["steps"].insert(max(0, min(j, len(dst["steps"]))), st)
+    st["updatedAt"] = now()
+    _touch(src)
+    _touch(dst)
+    return dst, st
+
+
+# ── status: send, recall, the queue ───────────────────────────────────────────────────────────────────────────────────
+
+def _history(it: dict, frm: str, to: str, by: str, why: str) -> None:
+    it["history"] = (it["history"] + [{"at": now(), "by": by, "from": frm, "to": to, "why": why}])[-HISTORY_MAX:]
+
+
+def queue(doc: dict) -> list[dict]:
+    """The queue in the order the pipeline takes it: emergency sends first, then by queue rank (when it was queued)."""
+    return sorted([it for it in doc["items"] if it["status"] == "queued"], key=lambda it: (not it["emergency"], it["queueRank"]))
+
+
+def _rank(doc: dict, front: bool) -> float:
+    ranks = [it["queueRank"] for it in doc["items"] if it["status"] == "queued"]
+    if not ranks:
+        return 0.0
+    return (min(ranks) - 1) if front else (max(ranks) + 1)
+
+
+def allowed_studio(status: str) -> list[str]:
+    return list(STUDIO_MOVES.get(status, []))
+
+
+def send(doc: dict, ref: Any, to: str, *, emergency: bool = False, by: str = "", why: str = "") -> dict:
+    """planned → pending | queued, pending → queued; `emergency` (queued only) puts it at the front of the queue."""
+    it = find(doc, ref)
+    frm = it["status"]
+    if to not in ("pending", "queued"):
+        raise Refused("send goes to pending or queued (recall brings it back to planned)", "invalid")
+    if emergency and to != "queued":
+        raise Refused("an emergency send goes straight to queued", "invalid")
+    if frm == to and not (to == "queued" and emergency and not it["emergency"]):
+        raise Refused(f"{it['title']!r} is already {to}", "conflict")
+    if frm != to and to not in allowed_studio(frm):
+        raise Refused(f"{it['title']!r} is {frm}: it can go to {', '.join(allowed_studio(frm)) or 'nothing from here (only the pipeline moves it)'}", "conflict")
+    if to == "queued" and not it["steps"]:
+        raise Refused(f"{it['title']!r} has no steps: add at least one before queueing it", "invalid")
+    at = now()
+    it["status"], it["statusAt"], it["sentAt"] = to, at, at
+    it["emergency"] = bool(emergency) if to == "queued" else False
+    it["queueRank"] = _rank(doc, emergency) if to == "queued" and (frm != "queued" or emergency) else (it["queueRank"] if to == "queued" else 0.0)
+    _history(it, frm, to, by, why or ("emergency: front of the queue" if emergency else f"sent to {to}"))
+    _touch(it)
+    return it
+
+
+def recall(doc: dict, ref: Any, to: str = "planned", *, by: str = "", why: str = "") -> dict:
+    """Anything not started comes back (to planned, or queued → pending); a failed build is re-planned."""
+    it = find(doc, ref)
+    frm = it["status"]
+    if to not in ("planned", "pending"):
+        raise Refused("recall goes to planned or pending", "invalid")
+    if frm == to:
+        raise Refused(f"{it['title']!r} is already {to}", "conflict")
+    if to not in allowed_studio(frm):
+        raise Refused(f"{it['title']!r} is {STATUS[frm]['label'].lower()}: it has started, so only the pipeline moves it now", "conflict")
+    at = now()
+    it["status"], it["statusAt"], it["emergency"], it["queueRank"] = to, at, False, 0.0
+    if to == "planned":
+        it["sentAt"] = ""
+    pipe = (it.get("build") or {}).get("pipeline")
+    if pipe:
+        it["build"] = {**it["build"], "pipeline": {**pipe, "state": "recalled", "note": "Recalled before it started", "at": at}}
+    _history(it, frm, to, by, why or f"recalled to {to}")
+    _touch(it)
+    return it
+
+
+def nudge_queue(doc: dict, ref: Any, delta: int) -> dict:
+    """One place earlier (-1) or later (1) in the queue (emergency sends stay ahead of the rest)."""
+    it = find(doc, ref)
+    if it["status"] != "queued":
+        raise Refused(f"{it['title']!r} is not queued", "conflict")
+    q = [x for x in queue(doc) if x["emergency"] == it["emergency"]]
+    i = next(n for n, x in enumerate(q) if x["id"] == it["id"])
+    j = i + (1 if delta > 0 else -1)
+    if not 0 <= j < len(q):
+        return it
+    it["queueRank"], q[j]["queueRank"] = q[j]["queueRank"], it["queueRank"]
+    if it["queueRank"] == q[j]["queueRank"]:
+        it["queueRank"] += 0.5 if delta > 0 else -0.5
+    _touch(it)
+    return it
+
+
+# ── the pipeline's side: what it reports (only the pipeline moves these statuses) ─────────────────────────────────────
+
+def pipeline_report(doc: dict, report: dict, by: str = "pipeline") -> dict:
+    """One report from the pipeline adapter (PIPELINE.md → Reports): a status change, step results, CI, PRs, merges.
+
+    { id, status?, note?, branch?, pr?: { number, url, base?, stackedOn? }, ci?: { state, url? },
+      steps?: [ { id, status, result?, files? } ], fixPr?: { number, url, touches: [files], state? }, merged?: { sha?, at? } }"""
+    if not isinstance(report, dict):
+        raise Refused("a report is an object", "invalid")
+    it = find(doc, report.get("id"))
+    at = now()
+    b = dict(it.get("build") or {})
+    to = report.get("status")
+    if to:
+        frm = it["status"]
+        if to not in PIPELINE_MOVES.get(frm, []):
+            raise Refused(f"the pipeline can't move {it['title']!r} from {frm} to {to} (allowed: {', '.join(PIPELINE_MOVES.get(frm, [])) or 'none'})", "conflict")
+        it["status"], it["statusAt"] = to, at
+        if to in ("splitting", "building") and not it["startedAt"]:
+            it["startedAt"] = at
+        if to in ("landed", "failed"):
+            it["finishedAt"] = at
+        _history(it, frm, to, by, _text(report.get("note"), 400) or f"pipeline: {to}")
+    for k in ("branch",):
+        if report.get(k):
+            b[k] = _text(report[k], 200)
+    if isinstance(report.get("pr"), dict):
+        pr = report["pr"]
+        b["pr"] = {k: pr.get(k) for k in ("number", "url", "base", "stackedOn", "state") if pr.get(k) not in (None, "")}
+        if isinstance(pr.get("number"), int):
+            it["pr"] = pr["number"]
+    if isinstance(report.get("ci"), dict):
+        b["ci"] = {"state": _text(report["ci"].get("state"), 40), "url": _text(report["ci"].get("url"), 400), "at": at}
+    if isinstance(report.get("fixPr"), dict):
+        fx = report["fixPr"]
+        touches = [str(f) for f in fx.get("touches") or []]
+        entry = {"number": fx.get("number"), "url": _text(fx.get("url"), 400), "state": _text(fx.get("state") or "open", 40), "touches": touches,
+                 "retest": [s["id"] for s in retest_steps(it["steps"], touches)], "at": at}
+        b["fixPrs"] = [x for x in b.get("fixPrs") or [] if x.get("number") != entry["number"]] + [entry]
+    if isinstance(report.get("merged"), dict):
+        b["merged"] = {"sha": _text(report["merged"].get("sha"), 80), "at": report["merged"].get("at") or at}
+    for sr in report.get("steps") or []:
+        _i, st = find_step(it, sr.get("id"))
+        if sr.get("status") not in STEP_STATUSES:
+            raise Refused(f"step status is one of {', '.join(STEP_STATUSES)}", "invalid")
+        st["status"], st["done"] = sr["status"], sr["status"] == "done"
+        if "result" in sr:
+            st["result"] = _text(sr["result"], 4000)
+        if "files" in sr:
+            st["files"] = [str(f)[:300] for f in sr["files"] or []][:200]
+        st["updatedAt"] = at
+    if report.get("note"):
+        b["pipeline"] = {**(b.get("pipeline") or {}), "note": _text(report["note"], 400), "at": at}
+    it["build"] = b
+    _touch(it)
+    return it
+
+
+def parallel_groups(steps: list[dict]) -> list[list[str]]:
+    """Steps split into groups that can run side by side: two steps that touch the same file never share a group
+    (and keep their order across groups). A step with no files listed runs alone, after the groups before it."""
+    groups: list[tuple[set, list[str]]] = []
+    placed: dict[str, int] = {}
+    for st in steps:
+        files = set(st.get("files") or [])
+        if not files:
+            groups.append(({"*"}, [st["id"]]))
+            placed[st["id"]] = len(groups) - 1
+            continue
+        # the first group after every group that holds one of its files (or a fileless step) it must follow
+        floor = max([n for n, (fs, _ids) in enumerate(groups) if fs & files or "*" in fs] + [-1]) + 1
+        for n in range(floor, len(groups)):
+            if not (groups[n][0] & files) and "*" not in groups[n][0]:
+                groups[n][0].update(files)
+                groups[n][1].append(st["id"])
+                break
+        else:
+            groups.append((set(files), [st["id"]]))
+    return [ids for _fs, ids in groups]
+
+
+def retest_steps(steps: list[dict], touched: list[str]) -> list[dict]:
+    """A fix PR retests only the steps whose files it touches (no files listed = it can't tell, so it retests that one)."""
+    t = set(touched or [])
+    return [s for s in steps if not s.get("files") or t & set(s.get("files") or [])]
+
+
+# ── the archive row ───────────────────────────────────────────────────────────────────────────────────────────────────
+
+SAFE = re.compile(r"[^A-Za-z0-9._-]+")
+
+
+def archive_id(*parts: str) -> str:
+    """A key-safe archive id (data-store@1 segments: 80 characters with `.json`)."""
+    raw = "-".join(p for p in parts if p)
+    s = SAFE.sub("-", raw).strip("-.")
+    if s != raw or len(s) > 72:  # anything changed or cut: a hash of the original keeps two ids apart
+        import hashlib
+        s = s[:58].rstrip("-.") + "-" + hashlib.sha1(raw.encode()).hexdigest()[:10]
+    return s or new_id("a")
+
+
+def archive_row(item: dict, *, kind: str, source_set: str, by: str, reason: str = "", row_id: str = "", plan: dict | None = None,
+                at: str = "") -> dict:
+    title = _text(item.get("title"), TITLE_MAX) or "(untitled)"
+    return {"$axf": ARCHIVE_SCHEMA, "id": row_id or archive_id("bs", item.get("id") or new_id("x")), "kind": kind, "title": title,
+            "status": _text(item.get("status"), 40), "sourceSet": source_set, "sourceId": _text(item.get("id"), 200),
+            "archivedAt": at or now(), "archivedBy": _text(by, 120) or "console", "reason": _text(reason, 2000),
+            **({"plan": {"id": plan["id"], "title": plan["title"]}} if plan else {}), "item": item}
+
+
+def from_archive(row: dict, by: str = "") -> dict:
+    """An archive row back as a live plan (always planned): a plan as it was, a step as its own plan, an old build
+    record as a plan with its steps."""
+    at = now()
+    kind = row.get("kind")
+    src = row.get("item") if isinstance(row.get("item"), dict) else {}
+    if kind == "step":
+        it = {"title": src.get("title") or row.get("title"), "notes": f"From the plan {row.get('plan', {}).get('title', '')!r}." if row.get("plan") else "",
+              "steps": [src]}
+    else:  # a plan or an old build record: imported ones were made plan-shaped (importer.py), the original kept in `source`
+        it = copy.deepcopy(src)
+        it.setdefault("title", row.get("title"))
+    it.update(status="planned", emergency=False, queueRank=0, statusAt=at, updatedAt=at, sentAt="", startedAt="", finishedAt="", build={}, by=it.get("by") or by)
+    it.setdefault("createdAt", at)
+    it["id"] = it.get("id") or new_id("p")
+    it["history"] = (it.get("history") or []) + [{"at": at, "by": by, "from": "archived", "to": "planned", "why": f"unarchived from {row.get('sourceSet')}"}]
+    return norm_item(it)

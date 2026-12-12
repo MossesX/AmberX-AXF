@@ -1,0 +1,49 @@
+{
+  "$axf": "asset@1",
+  "type": "toolbar",
+  "id": "build-studio-archive",
+  "name": "Build Studio: Archive",
+  "version": "1.0.0",
+  "description": "The Archive tab toolbar: search, filter by source set and kind, clear the filters, reload. The search box and the two filters ride on the bar.",
+  "author": "AmberX AXF",
+  "tags": [
+    "page",
+    "build-studio",
+    "archive"
+  ],
+  "data": {
+    "scope": "view:build-studio",
+    "slot": "archive",
+    "variant": "icons-labels",
+    "align": "start",
+    "showSearch": true,
+    "overflow": {
+      "when": "auto",
+      "keep": 1,
+      "label": "More"
+    },
+    "groups": [
+      {
+        "id": "view",
+        "label": "View",
+        "items": [
+          {
+            "id": "clear",
+            "icon": "x",
+            "label": "Clear filters",
+            "action": "handler:build-studio.archive-clear",
+            "enabledWhen": "archiveFiltered",
+            "priority": 200
+          },
+          {
+            "id": "reload",
+            "icon": "refresh",
+            "label": "Reload",
+            "action": "handler:build-studio.reload",
+            "priority": 150
+          }
+        ]
+      }
+    ]
+  }
+}

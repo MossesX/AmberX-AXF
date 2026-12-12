@@ -14,6 +14,7 @@ Routes (base /v1, spec framework/spec/DATA-STORE.md → Operations):
   GET    /v1/rows/<namespace>               one page of a store's rows (rows.py): ?id= &where=field=value &fields= &order= &limit= &offset=
   PATCH  /v1/rows/<namespace>/<id>          merge a JSON object into one row (?deep=1: objects merge field by field); answers the updated row
                                             (namespace: a table name, or `build_store` = the active build store profile's plans and builds)
+  POST   /v1/_batch                         data-batch@1: { ops: [{ op: put|delete, key, body?, ifMatch?, create?, force? }] } in one transaction
   POST   /v1/<key>:patch                    data-patch@1: { head?, lists: { <list>: [{ key, ifRev?, item }] }, journal? } on a
                                             table-backed record (the builds store): only the named rows are locked and rewritten
   GET    /v1/<ns>:manifest                  one namespace of data-manifest@1
@@ -47,7 +48,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 import rows
 from auth import Auth, Principal
 from engine import open_store
-from store import Caller, DataError, Store, parse_key, parse_namespace
+from store import Caller, DataError, Store, check_batch, parse_key, parse_namespace
 
 DATA_DIR = Path(os.environ.get('AXF_DATA_DIR', '/data'))
 PORT = int(os.environ.get('AXF_DATA_PORT', '7700'))
@@ -152,6 +153,15 @@ def create_app(data_dir: Path | str = DATA_DIR, store: Store | None = None) -> F
         p = who(req)
         p.need('admin', '_meta')
         return _revoke(st, jti, p.sub)
+
+    # data-batch@1: puts and deletes of several keys in one transaction (an item moved from one table to another)
+    @app.post('/v1/_batch')
+    async def batch(req: Request):
+        p = who(req)
+        body = await _json(req)
+        for o in check_batch(body):
+            p.need('put' if o['op'] == 'put' else 'delete', o['ns'], o['path'])
+        return st.batch(body, Caller(p.sub))
 
     # row queries (rows.py): filter, order and page in the database instead of reading a whole store
     @app.get('/v1/rows/{namespace}')

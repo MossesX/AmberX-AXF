@@ -1,0 +1,375 @@
+#!/usr/bin/env python3
+"""Self-test for Build Studio (build-studio@1): status moves (allowed and refused), the stub pipeline, step and plan
+editing with undo, the archive (move, restore, send, delete forever) as one transaction, the idempotent import with its
+counts, the pipeline contract's helpers (parallel groups by files, retest only what a fix touches), voice, and that
+reading live data never reads the archive. Runs twice: data-store local (files) and cutover against an in-process
+axf-data (services/axf-data, real data-batch@1).
+
+    python3 apps/console-web/plugins/build-studio/test.py
+"""
+from __future__ import annotations
+
+import gzip
+import hashlib
+import importlib.util
+import json
+import os
+import sys
+import tempfile
+import time
+import types
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[3]
+TMP = Path(tempfile.mkdtemp(prefix="axf-build-studio-test-"))
+os.environ.update(AXF_STATE=str(TMP / "console/state.json"), AXHUB_PROJECTS_DIR=str(TMP / "projects"), AXF_DATA_NO_APP="1")
+sys.path.insert(0, str(REPO / "apps/console-web/server"))
+sys.path.insert(0, str(REPO / "services/axf-data"))
+tok = TMP / "tokens.json"
+tok.write_text(json.dumps({"tokens": [{"id": "c", "sub": "svc:console", "sha256": hashlib.sha256(b"t").hexdigest(), "grants": {"*": ["admin"]}}]}))
+os.environ["AXF_DATA_TOKENS_FILE"] = str(tok)
+
+import data_store as ds  # noqa: E402
+import main as axf_data  # noqa: E402
+import plugin_services  # noqa: E402
+from fastapi import FastAPI, Request  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+sys.modules.setdefault("axf_console_plugins", types.ModuleType("axf_console_plugins")).__path__ = []
+spec = importlib.util.spec_from_file_location("axf_console_plugins.build_studio_test", HERE / "server/__init__.py", submodule_search_locations=[str(HERE / "server")])
+BS = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = BS
+spec.loader.exec_module(BS)
+M, STORE, PIPE, IMP = BS.M, sys.modules[spec.name + ".store"], BS.P, BS.importer
+
+fails = 0
+
+
+def check(ok: bool, name: str) -> None:
+    global fails
+    print(f"  {'✓' if ok else '✗'} {name}")
+    if not ok:
+        fails += 1
+
+
+# the console side: the plugin's router behind a stand-in for the console's auth
+app = FastAPI()
+
+
+@app.middleware("http")
+async def who(request: Request, call_next):
+    request.state.axf_user = types.SimpleNamespace(name="Brett", via="session", admin=True)
+    return await call_next(request)
+
+
+app.include_router(BS.router, prefix="/api/plugins/build-studio")
+c = TestClient(app)
+API = "/api/plugins/build-studio"
+
+# axf-data in process (cutover mode uses it)
+data = TestClient(axf_data.create_app(TMP / "axf-data"))
+
+
+def transport(method, url, headers, body):
+    r = data.request(method, url.replace("http://axf-data:7700", ""), headers=headers, content=body)
+    return r.status_code, {k.lower(): v for k, v in r.headers.items()}, r.content
+
+
+ds.set_remote(ds.Remote("http://axf-data:7700", "t", transport))
+MODE = TMP / "console/data-store/mode.json"
+
+
+def set_mode(mode: str) -> None:
+    MODE.parent.mkdir(parents=True, exist_ok=True)
+    MODE.write_text(json.dumps({"$axf": "data-store-mode@1", "mode": "local", "namespaces": {"plugins/build-studio": {"mode": mode}}}))
+    os.utime(MODE, ns=(time.time_ns(), time.time_ns() + 1))
+
+
+def post(path: str, body: dict | None = None, status: int = 200) -> dict:
+    r = c.post(f"{API}/{path}", json=body or {})
+    if r.status_code != status:
+        print("     ", path, r.status_code, r.text[:300])
+    return r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
+
+
+def get(path: str) -> dict:
+    return c.get(f"{API}/{path}").json()
+
+
+def items() -> list[dict]:
+    return get("state")["items"]
+
+
+def fresh(mode: str) -> None:
+    """An empty store in this mode: the plugin data folder wiped, axf-data's keys removed."""
+    import shutil
+    set_mode(mode)
+    shutil.rmtree(TMP / "console/plugins/build-studio", ignore_errors=True)
+    for k in [r["path"] for r in data.get("/v1/plugins/build-studio", headers={"authorization": "Bearer t"}).json().get("items", [])]:
+        data.delete(f"/v1/plugins/{k}?force=1", headers={"authorization": "Bearer t"})
+    STORE.get().forget_index()
+
+
+TREE = {"$axf": "plan-tree@1", "rev": 3, "items": [
+    {"id": "a", "parent": None, "order": 0, "kind": "plan", "title": "Plan A", "body": "Why A", "status": "draft", "priority": "P1", "model": "Fable"},
+    {"id": "a1", "parent": "a", "order": 0, "kind": "step", "title": "First", "body": "do it", "done": True},
+    {"id": "an", "parent": "a", "order": 1, "kind": "note", "title": "A note", "body": "remember"},
+    {"id": "as", "parent": "a", "order": 2, "kind": "section", "title": "Later"},
+    {"id": "as1", "parent": "as", "order": 0, "kind": "step", "title": "Second"},
+    {"id": "b", "parent": "a", "order": 3, "kind": "plan", "title": "Plan B inside A"},
+    {"id": "b1", "parent": "b", "order": 0, "kind": "step", "title": "B step"},
+    {"id": "c", "parent": None, "order": 1, "kind": "plan", "title": "Plan C", "status": "parked"},
+    {"id": "loose", "parent": None, "order": 2, "kind": "note", "title": "Loose note"},
+], "trash": []}
+
+DUMP = "\n".join([
+    "COPY public.builds (section, rid, pos, id, title, status, category, kind, source, branch, pr, priority, created_at, updated_at, built_at, deleted, hidden, rev, ord, extra, doc_hash, children_lifted) FROM stdin;",
+    'builds\tb-1\t0\tb-1\tOld build one\tlanded\t\tbuild\t\tclaude/one\t12\tP1\t2026-11-01T00:00:00.000Z\t2026-11-02T00:00:00.000Z\t\\N\tf\tf\t3\t\\N\t{"detail": "line one\\\\nline two"}\tx\t\\N',
+    'builds\tb-2\t1\tb-2\tOld build two\tfailed\t\tbuild\t\t\t\t\t2026-11-03T00:00:00.000Z\t2026-11-03T01:00:00.000Z\t\\N\tf\tf\t1\t\\N\t{}\tx\t\\N',
+    'builds\tb-2\t1\tb-2\tOld build two (older copy)\tfailed\t\tbuild\t\t\t\t\t2026-11-03T00:00:00.000Z\t2026-11-01T01:00:00.000Z\t\\N\tf\tf\t1\t\\N\t{}\tx\t\\N',
+    "\\.",
+    "COPY public.build_steps (section, parent_rid, pos, id, uid, title, text, phase, model, agent, grp, done, skip, done_at, estimate, created_at, updated_at, rev, extra) FROM stdin;",
+    "builds\tb-1\t0\ts1\tu1\tBuild step\tthe text\t\\N\topus\t\\N\t\\N\tt\tf\t\\N\t\\N\t\\N\t\\N\t1\t{}",
+    "\\.",
+])
+
+
+def run_suite(mode: str) -> None:
+    print(f"\nBuild Studio ({mode})")
+    fresh(mode)
+    check(items() == [] and get("state")["counts"] == {}, "Plans starts empty")
+
+    # ── plans and statuses ──
+    a = post("add", {"title": "Ship the archive", "notes": "line one\nline two", "steps": ["Write tables", "Write routes"]})["item"]
+    check(a["status"] == "planned" and a["next"] == ["pending", "queued"] and len(a["steps"]) == 2, "a new plan is planned, and may go to pending or queued")
+    b = post("add", {"title": "Second plan"})["item"]
+    check([i["title"] for i in items()] == ["Second plan", "Ship the archive"], "a new plan goes on top")
+    post("send", {"id": b["id"], "to": "queued"}, 400)
+    check(get(f"item/{b['id']}")["item"]["status"] == "planned", "queueing a plan with no steps is refused")
+    post("send", {"id": a["id"], "to": "building"}, 400)
+    r = post("send", {"id": a["id"], "to": "pending"})
+    check(r["item"]["status"] == "pending" and r["item"]["sentAt"], "planned → pending")
+    r = post("send", {"id": a["id"], "to": "queued"})
+    check(r["item"]["status"] == "queued" and r["item"]["build"]["pipeline"]["note"] == PIPE.WAITING and r["item"]["build"]["pipeline"]["adapter"] == "stub",
+          "pending → queued; the stub adapter accepts it: Waiting for pipeline")
+    post("send", {"id": a["id"], "to": "queued"}, 409)
+    post("step-add", {"id": b["id"], "title": "Only step"})
+    r = post("send", {"id": b["id"], "to": "queued", "emergency": True})
+    check(get("state")["queue"] == [b["id"], a["id"]] and r["item"]["emergency"], "an emergency send jumps to the front of the queue")
+    post("send", {"id": b["id"], "to": "pending", "emergency": True}, 400)
+    r = post("recall", {"id": a["id"]})
+    check(r["item"]["status"] == "planned" and r["item"]["build"]["pipeline"]["state"] == "recalled" and not r["item"]["sentAt"], "queued → recalled to planned (the adapter hears it)")
+    post("send", {"id": a["id"], "to": "queued"})
+    r = post("pipeline/report", {"id": a["id"], "status": "splitting", "note": "split into 2 groups"})
+    check(r["item"]["status"] == "splitting" and r["item"]["startedAt"], "the pipeline moves queued → splitting")
+    post("recall", {"id": a["id"]}, 409)
+    post("send", {"id": a["id"], "to": "pending"}, 409)
+    post("step-add", {"id": a["id"], "title": "Sneaky"}, 409)
+    post("pipeline/report", {"id": a["id"], "status": "landed"}, 409)
+    post("pipeline/report", {"id": a["id"], "status": "planned"}, 409)
+    check(get(f"item/{a['id']}")["item"]["status"] == "splitting", "started: recall, re-send, edits and illegal pipeline jumps are all refused")
+    s1 = get(f"item/{a['id']}")["item"]["steps"][0]["id"]
+    r = post("pipeline/report", {"id": a["id"], "status": "building", "branch": "claude/x", "pr": {"number": 7, "url": "https://github.com/o/r/pull/7"},
+                                 "steps": [{"id": s1, "status": "done", "result": "ok", "files": ["a.py"]}]})
+    check(r["item"]["build"]["pr"]["number"] == 7 and r["item"]["pr"] == 7 and r["item"]["steps"][0]["done"], "a report carries the branch, the PR and step results")
+    r = post("pipeline/report", {"id": a["id"], "status": "fix-pr", "ci": {"state": "red"}, "fixPr": {"number": 8, "url": "u", "touches": ["a.py"]}})
+    check(r["item"]["build"]["fixPrs"][0]["retest"] == [s1, r["item"]["steps"][1]["id"]], "a fix PR is its own PR and retests only the steps it touches (and fileless ones)")
+    for st in ("testing", "built", "landing", "landed"):
+        r = post("pipeline/report", {"id": a["id"], "status": st})
+    check(r["item"]["status"] == "landed" and r["item"]["finishedAt"], "fix-pr → testing → built → landing → landed")
+    check(post("step-add", {"id": b["id"], "title": "Late step"})["item"]["status"] == "queued", "a queued build hasn't started: its steps can still be edited")
+
+    # ── steps and plans with undo ──
+    p = post("add", {"title": "Steps playground", "steps": ["one", "two", "three"]})["item"]
+    pid = p["id"]
+    post("step-add", {"id": pid, "title": "zero", "before": "1"})
+    post("step-add", {"id": pid, "title": "two and a half", "after": "two"})
+    post("step-add", {"id": pid, "title": "end"})
+    titles = lambda: [s["title"] for s in get(f"item/{pid}")["item"]["steps"]]  # noqa: E731
+    check(titles() == ["zero", "one", "two", "two and a half", "three", "end"], "add a step above, below and at the end")
+    sid = get(f"item/{pid}")["item"]["steps"][3]["id"]
+    post("step-edit", {"id": pid, "step": sid, "patch": {"title": "two point five", "text": "a\nlong\ntext", "model": "opus"}})
+    st = get(f"item/{pid}")["item"]["steps"][3]
+    check(st["title"] == "two point five" and st["text"] == "a\nlong\ntext" and st["model"] == "opus", "edit a step inline (multi-line text kept)")
+    post("step-edit", {"id": pid, "step": sid, "patch": {"model": "sonnet"}}, 400)
+    post("step-remove", {"id": pid, "step": sid})
+    check("two point five" not in titles() and get("state")["undo"] == 1, "remove a step")
+    post("undo")
+    check(titles()[3] == "two point five", "undo puts the step back where it was")
+    post("step-move", {"id": pid, "step": "end", "delta": -1})
+    check(titles()[-2:] == ["end", "three"], "reorder a step (keyboard: up one)")
+    post("step-move", {"id": pid, "step": "zero", "index": 99})
+    check(titles()[-1] == "zero", "reorder a step (drag: to an index)")
+    q = post("add", {"title": "Other plan"})["item"]
+    post("step-move", {"id": pid, "step": "zero", "to": q["id"], "index": 0})
+    check(get(f"item/{q['id']}")["item"]["steps"][0]["title"] == "zero" and "zero" not in titles(), "move a step to another plan")
+    r = post("step-done", {"id": pid, "step": "one"})
+    check(r["step"]["done"] and r["step"]["status"] == "done", "mark a step done")
+    r = post("step-done", {"id": pid, "step": "one"})
+    check(not r["step"]["done"], "and not done again (toggle)")
+    post("edit", {"id": pid, "patch": {"title": "Renamed", "notes": "x\ny", "priority": "P0", "model": "fable"}})
+    it = get(f"item/{pid}")["item"]
+    check(it["title"] == "Renamed" and it["notes"] == "x\ny" and it["priority"] == "P0", "rename a plan and edit its notes")
+    post("edit", {"id": pid, "patch": {"status": "landed"}}, 400)
+    d = post("duplicate", {"id": pid})["item"]
+    check(d["status"] == "planned" and d["title"] == "Renamed (copy)" and len(d["steps"]) == len(it["steps"]) and d["steps"][0]["id"] != it["steps"][0]["id"], "duplicate a plan")
+    order = [i["id"] for i in items()]
+    post("move", {"id": d["id"], "delta": 1})
+    check([i["id"] for i in items()].index(d["id"]) == order.index(d["id"]) + 1, "reorder plans")
+    post("remove", {"id": d["id"]})
+    check(all(i["id"] != d["id"] for i in items()), "remove a plan")
+    post("undo")
+    check([i["id"] for i in items()].index(d["id"]) == order.index(d["id"]) + 1, "undo brings the plan back where it was")
+    post("remove", {"id": a["id"]}, 409)
+
+    # ── the archive ──
+    n_before = len(items())
+    r = post("archive-item", {"id": d["id"], "reason": "done with it"})
+    row_id = r["row"]["id"]
+    check(len(items()) == n_before - 1 and all(i["id"] != d["id"] for i in items()), "archive a plan: gone from Plans")
+    arch = get("archive")
+    check(arch["total"] == 1 and arch["rows"][0]["reason"] == "done with it" and "item" not in arch["rows"][0], "it is in the archive table (list rows carry no item)")
+    full = get(f"archive/{row_id}")["row"]
+    check(full["item"]["steps"][0]["title"] == it["steps"][0]["title"] and full["archivedBy"] == "Brett" and full["sourceSet"] == "build-studio", "open it read-only: every step, who and why")
+    r = post("unarchive", {"id": row_id})
+    check(r["item"]["status"] == "planned" and get("archive")["total"] == 0 and items()[0]["id"] == r["item"]["id"], "unarchive: back on top of Plans as planned, gone from the archive")
+    r = post("archive-item", {"id": r["item"]["id"]})
+    r = post("archive-send", {"id": r["row"]["id"], "to": "queued", "emergency": True})
+    check(r["item"]["status"] == "queued" and r["item"]["emergency"] and get("state")["queue"][0] == r["item"]["id"], "send from the archive straight to the front of the queue")
+    r = post("archive-item", {"id": pid, "step": "two"})
+    check(r["row"]["kind"] == "step" and "two" not in titles(), "archive one step")
+    r2 = post("unarchive", {"id": r["row"]["id"]})
+    check(r2["item"]["steps"][0]["title"] == "two" and "Renamed" in r2["item"]["notes"], "an archived step comes back as its own plan")
+    post("archive-item", {"id": a["id"]})
+    gone = post("archive-item", {"id": q["id"]})["row"]["id"]
+    check(c.delete(f"{API}/archive/{gone}").json()["deleted"] == gone and c.get(f"{API}/archive/{gone}").status_code == 404, "delete forever")
+
+    # one transaction: a failed write leaves the store and the archive as they were
+    before_items, before_archive = [i["id"] for i in items()], get("archive")["total"]
+    real = ds.batch
+
+    def broken(ops, tries=5):
+        if mode == "cutover":
+            ops = ops + [{"op": "delete", "path": STORE.get().pd.path("archive/does-not-exist.json")}]
+            # a forced delete of a missing key fails inside axf-data's transaction: nothing of the batch is written
+            routed = [ds.key_for(o["path"]) for o in ops]
+            body = [{"op": "put", "key": k, "body": o["data"], "create": True} if o["op"] == "put" else {"op": "delete", "key": k, "force": True} for k, o in zip(routed, ops)]
+            body[0] = {**body[0], "create": False, "ifMatch": ds.REMOTE.meta(routed[0])["etag"]}
+            ds.REMOTE.batch(body)
+        raise ds.DataStoreError("unavailable", "axf-data went away")
+    ds.batch = broken
+    try:
+        c.post(f"{API}/archive-item", json={"id": before_items[0]})
+    except Exception:  # noqa: BLE001 — the test client re-raises the server error
+        pass
+    finally:
+        ds.batch = real
+    STORE.get().forget_index()
+    check([i["id"] for i in items()] == before_items and get("archive")["total"] == before_archive, "a failed archive move writes nothing (one transaction)")
+
+    # reading live data never reads the archive
+    real_index, real_read = STORE.Store.archive_index, ds.read_json
+    STORE.Store.archive_index = lambda self: (_ for _ in ()).throw(AssertionError("archive read"))
+
+    def guard(path, default):
+        assert "/archive/" not in str(path), "archive read"
+        return real_read(path, default)
+    ds.read_json = guard
+    try:
+        ok = len(get("state")["items"]) == len(before_items) and get("queue")["ok"] and get(f"item/{before_items[0]}")["ok"]
+    except AssertionError:
+        ok = False
+    finally:
+        STORE.Store.archive_index, ds.read_json = real_index, real_read
+    check(ok, "state, queue and item never read the archive")
+
+    # ── the import ──
+    src = TMP / "tree.json"
+    src.write_text(json.dumps(TREE))
+    dump = TMP / "dump.sql.gz"
+    with gzip.open(dump, "wt") as f:
+        f.write(DUMP + "\n")
+    sources = [{"set": "plan-tree-272", "path": str(src), "format": "plan-tree"}, {"set": "builds-2026-12-11", "path": str(dump), "format": "builds-dump"}]
+    r = post("import", {"sources": sources})
+    check([(s["rows"], s["added"], s["kinds"]) for s in r["sources"]] == [(4, 4, {"plan": 3, "step": 1}), (2, 2, {"build-record": 2})],
+          "import: one row per plan (nested plans too), loose items as steps, one row per build id")
+    r = post("import", {"sources": sources})
+    check([s["added"] for s in r["sources"]] == [0, 0] and [s["already"] for s in r["sources"]] == [4, 2], "running the import again adds nothing (idempotent)")
+    rows = [x for x in get("archive?source=plan-tree-272&kind=plan&q=plan+a")["rows"] if x["title"] == "Plan A"]
+    pa = get(f"archive/{rows[0]['id']}")["row"]
+    check(len(rows) == 1 and [s["title"] for s in pa["item"]["steps"]] == ["First", "Second"] and "remember" in pa["item"]["notes"] and pa["status"] == "draft"
+          and pa["item"]["source"]["plan"]["id"] == "a", "a plan-tree plan: its steps in order, notes folded in, the original kept")
+    br = get(f"archive/{get('archive?kind=build-record&q=one')['rows'][0]['id']}")["row"]
+    check(br["status"] == "landed" and br["item"]["steps"][0]["text"] == "the text" and br["item"]["notes"] == "line one\nline two"
+          and br["item"]["source"]["build"]["pr"] == "12", "a build record: its steps, detail and the whole old record")
+    two = get("archive?kind=build-record&q=two")["rows"]
+    check(len(two) == 1 and two[0]["title"] == "Old build two", "a build id that repeats keeps its newest copy")
+    counts = get("archive")["counts"]
+    check(counts["sourceSet"].get("plan-tree-272") == 4 and counts["kind"].get("build-record") == 2, "the archive counts rows per set and kind (filters)")
+    r = post("unarchive", {"id": br["id"]})
+    check(r["item"]["status"] == "planned" and r["item"]["steps"][0]["title"] == "Build step", "an old build record unarchives as a planned plan with its steps")
+
+    # ── voice ──
+    r = post("say", {"text": "New plan voice test"})
+    check(r["understood"] and items()[0]["title"] == "voice test", "say: new plan X")
+    post("say", {"text": "add step check the mic to voice test"})
+    r = post("say", {"text": "send voice test as an emergency"})
+    check(r["understood"] and get("state")["queue"][0] == items()[0]["id"], "say: send X as an emergency")
+    r = post("say", {"text": "recall voice test"})
+    check(items()[0]["status"] == "planned", "say: recall X")
+    r = post("say", {"text": "archive voice test"})
+    check(r["understood"] and all(i["title"] != "voice test" for i in items()), "say: archive X")
+    r = post("say", {"text": "unarchive voice test"})
+    check(items()[0]["title"] == "voice test", "say: unarchive X")
+    check(not post("say", {"text": "make me a sandwich"})["understood"], "say: an unknown sentence is not understood")
+
+
+def run_pure() -> None:
+    print("\nBuild Studio (contract helpers)")
+    steps = [{"id": "s1", "files": ["a", "b"]}, {"id": "s2", "files": ["c"]}, {"id": "s3", "files": ["b"]}, {"id": "s4", "files": []}, {"id": "s5", "files": ["a"]}, {"id": "s6", "files": ["d"]}]
+    g = M.parallel_groups(steps)
+    flat = [s for grp in g for s in grp]
+    files = {s["id"]: set(s["files"]) for s in steps}
+    clash = any(files[x] & files[y] for grp in g for i, x in enumerate(grp) for y in grp[i + 1:])
+    check(g == [["s1", "s2"], ["s3"], ["s4"], ["s5", "s6"]] and sorted(flat) == sorted(files) and not clash,
+          "parallel groups never share a file, keep order, and a fileless step runs alone")
+    check([s["id"] for s in M.retest_steps(steps, ["b"])] == ["s1", "s3", "s4"], "a fix retests only the steps whose files it touches")
+    check(set(M.STUDIO_MOVES) <= set(M.STATUSES) and all(t in M.STATUSES for v in M.PIPELINE_MOVES.values() for t in v), "every status in the contract is known")
+    check(not set(M.STUDIO_MOVES.get("planned", [])) & {"splitting", "building", "landed"}, "a person never moves a plan into a pipeline status")
+    check(PIPE.adapter() is PIPE.STUB and PIPE.status()["built"] is False, "no pipeline installed: the stub answers (built: false)")
+
+    class Real:
+        id, label, built = "real", "Real", True
+        def status(self): return {"id": "real", "built": True, "state": "running", "note": ""}  # noqa: E704
+        def accept(self, item): return {"ok": True, "state": "taken", "note": "taken"}  # noqa: E704
+        def recall(self, item): return {"ok": True, "state": "recalled", "note": ""}  # noqa: E704
+    plugin_services.provide("build-pipeline@1", Real(), "fake-pipeline")
+    it = {"id": "x"}
+    PIPE.hand_over(it, "accept")
+    check(PIPE.adapter().id == "real" and it["build"]["pipeline"] == {**it["build"]["pipeline"], "adapter": "real", "state": "taken"}, "a real pipeline is one adapter swap (build-pipeline@1)")
+    plugin_services.withdraw("fake-pipeline")
+    check(plugin_services.get("build-studio@1") is not None and plugin_services.get("plans@1") is not None, "provides build-studio@1 and plans@1")
+
+
+def run_real_counts() -> None:
+    """The import's counts on the real files (on the VPS, where they are; skipped elsewhere)."""
+    files = {"live": "/projects/amberx-axf/_data/plan-studio-2/tree.json", "plan-tree-272": "/root/axf-archive/plan-tree-default-20261211.json",
+             "plan-tree-nov29": "/root/axf-archive/plan-tree-hub-nov29-before-restore-20261211.json", "builds-2026-12-11": "/root/axf-archive/builds-tables-20261211.sql.gz"}
+    if os.environ.get("BUILD_STUDIO_REAL") != "1" or not all(Path(p).exists() for p in files.values()):
+        print("\nBuild Studio (real import counts): skipped (BUILD_STUDIO_REAL=1 on the VPS)")
+        return
+    print("\nBuild Studio (real import counts)")
+    want = {"live": 100, "plan-tree-272": 272, "plan-tree-nov29": 190, "builds-2026-12-11": 1331}
+    for s, p in files.items():
+        rows = IMP.rows_for({"set": s, "path": p, "format": "builds-dump" if p.endswith(".sql.gz") else "plan-tree"})
+        n = sum(1 for r in rows if r["kind"] in ("plan", "build-record"))
+        check(n == want[s] and len({r["id"] for r in rows}) == len(rows), f"{s}: {n} rows (want {want[s]}), ids unique")
+
+
+run_pure()
+for mode in ("local", "cutover"):
+    run_suite(mode)
+run_real_counts()
+print(f"\nBuild Studio: {'all ok' if not fails else f'{fails} failed'}")
+sys.exit(1 if fails else 0)

@@ -368,7 +368,7 @@ async function sectionCommands() {
   for (const kind of ['screens', 'dialogs', 'settings', 'actions']) await step(`list ${kind}`, 'GET', `/list?kind=${kind}&limit=500`, null, listOk);
   const words = await step('open plan studio (by words)', 'POST', '/open', { screen: 'plan studio', by: 'suite' });
   record('commands', 'open by words: the console says it is on Plan Studio', /^plan-studio/.test(words.delivered?.[0]?.here?.screen ?? ''), JSON.stringify(words.delivered?.[0]?.here ?? {}));
-  await step('open plan studio (by id)', 'POST', '/open', { screen: 'plan-studio-2', by: 'suite' });
+  await step('open build studio (by id)', 'POST', '/open', { screen: 'build-studio', by: 'suite' });
   await step('open by address (settings › plugins)', 'POST', '', { op: 'act', target: 'console.control', path: 'view:settings/tab:settings.tabs=plugins', action: 'open', by: 'suite' }, (r) => r.ok === true);
   await step('settings tab (appearance) via POST /settings', 'POST', '/settings', { tab: 'appearance', by: 'suite' });
   await step('settings tab (appearance) via the command route', 'POST', '', { op: 'act', target: 'console.settings', path: 'appearance', action: 'open', by: 'suite' });
@@ -390,7 +390,7 @@ async function sectionCommands() {
   saveShot(r, 'selector');
   r = await rest('POST', '/screenshot', { selector: '##bad', by: 'suite' }, 45_000);
   record('commands', 'screenshot (bad selector): fails fast with a reason', r.ms < LIMITS.commandMs && !delivered(r) && /selector|not on the screen/i.test(`${r.message ?? ''}${JSON.stringify(r.delivered ?? '')}${r.detail ?? ''}`), why(r), r.ms);
-  await rest('POST', '/open', { screen: 'plan-studio-2', by: 'suite' });
+  await rest('POST', '/open', { screen: 'build-studio', by: 'suite' });
   const times = [];
   for (let i = 0; i < 10; i++) { const x = await rest('POST', '/screenshot', { by: 'suite' }, 45_000); times.push(shotOk(x) ? x.ms : -1); }
   const okN = times.filter((x) => x >= 0).length;
@@ -430,7 +430,7 @@ for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { results.stopped
 async function sectionSlowShot() {
   const { page } = await sharedPage();
   await page.bringToFront(); await page.evaluate(() => window.focus());
-  await rest('POST', '/open', { screen: 'plan-studio-2', by: 'suite' });
+  await rest('POST', '/open', { screen: 'build-studio', by: 'suite' });
   const cdp = await page.context().newCDPSession(page);
   const out = [];
   for (const rate of [4, 10]) {

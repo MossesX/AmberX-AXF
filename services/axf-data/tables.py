@@ -878,16 +878,36 @@ SETTINGS_STORE = RecordTable('settings_store', 'settings-store', SETTINGS_STORE_
                              '(id, plugin, type, owner-only); its default, its value and the rule ids it is tied to in extra')
 RULE_SUPPORT_TABLES = [FEATURES, SETTINGS_STORE]
 
+# Build Studio (plugins/build-studio, build-studio@1): plans and builds are one row each in one store, moved along by one
+# `status` (planned → pending → queued → … → landed), their steps child rows; the archive is its own table, one row per
+# archived plan, step or old build record, which nothing that loads live data reads. An item moves between the two in
+# one transaction (data-batch@1: the store document and the archive key written together).
+BS_ITEM_COLS = [Col('id'), Col('kind'), Col('title'), Col('status'), Col('priority'), Col('model'), Col('emergency', type='bool'),
+                Col('queue_rank', 'queueRank', 'num'), Col('pr', type='int'), Col('created_at', 'createdAt'), Col('updated_at', 'updatedAt'),
+                Col('status_at', 'statusAt'), Col('sent_at', 'sentAt'), Col('started_at', 'startedAt'), Col('finished_at', 'finishedAt')]
+BS_STEP_COLS = [Col('id'), Col('title'), Col('status'), Col('done', type='bool'), Col('model'), Col('created_at', 'createdAt'), Col('updated_at', 'updatedAt')]
+BUILD_STUDIO = DocTable('build_studio_items', 'plugins', 'build-studio/store.json',
+                        {'items': ListSpec('build_studio_items', BS_ITEM_COLS, 'items', key='id', children=(('steps', 'build_studio_steps', BS_STEP_COLS),))},
+                        'Build Studio plans and builds (build-studio@1, plugins/build-studio/store.json): one row per plan or build with its one status, '
+                        'steps in build_studio_steps; the undo list in store_heads')
+BS_ARCHIVE_COLS = [Col('id'), Col('kind'), Col('title'), Col('status'), Col('source_set', 'sourceSet'), Col('archived_at', 'archivedAt'),
+                   Col('archived_by', 'archivedBy'), Col('reason')]
+BUILD_STUDIO_ARCHIVE = RecordTable('build_studio_archive', 'plugins', BS_ARCHIVE_COLS,
+                                   'the Build Studio archive (build-studio-archive@1, plugins/build-studio/archive/<id>.json): one row per archived plan, step or '
+                                   'old build record, the whole item in extra; never read by what loads live data',
+                                   r'^build-studio/archive/[^/]+\.json$')
+BUILD_STUDIO_TABLES = [BUILD_STUDIO, BUILD_STUDIO_ARCHIVE]
+
 TABLES: list = [UI_REVIEW, CONTROL, SETTINGS, PLANNER, NOTES, CATALOG_FEATURES, CATALOG_LIBRARIES, PROJECT_RULES, SESSIONS, CODEBASE_CHANGES,
                  ACCOUNT_SWITCHES, *RULE_SUPPORT_TABLES,
                  PLAN_ITEMS, PLAN_PROJECTS, PROJECTS, PLAN_MEDIA, PLANNER_HISTORY, PLANNER_CATEGORIES, PLANNER_LISTS, PLANNER_TREE,
-                 *PHONE_OVERLAY_TABLES, *XG_TABLES]
+                 *PHONE_OVERLAY_TABLES, *XG_TABLES, *BUILD_STUDIO_TABLES]
 _BY_NAME = {t.name: t for t in TABLES}
 # Tables a key already stored elsewhere (records, blobs) moves into on connect (PgStore._backfill): the ones added after
 # the first copy. A table joins this list the release it is added; the backfill is idempotent and checks every key.
 BACKFILL = {'account_switches', 'sessions', 'codebase_changes', 'catalog_features', 'catalog_libraries', 'project_rules', 'plan_items', 'plan_projects', 'projects', 'plan_media', 'planner_history', 'planner_categories', 'planner_lists', 'planner_tree',
             *(t.name for t in PHONE_OVERLAY_TABLES), *(t.name for t in XG_TABLES),
-            *(t.name for t in RULE_SUPPORT_TABLES)}
+            *(t.name for t in RULE_SUPPORT_TABLES), *(t.name for t in BUILD_STUDIO_TABLES)}
 
 HOLDS = {
     'keys': 'every key: kind, rev, etag, when, who, size, content type, tombstone, which table holds its body',
@@ -950,6 +970,8 @@ CREATE INDEX IF NOT EXISTS ui_review_items_id ON ui_review_items (id);
 CREATE INDEX IF NOT EXISTS ui_review_items_status ON ui_review_items (status);
 CREATE INDEX IF NOT EXISTS control_targets_address ON control_targets (address);
 CREATE INDEX IF NOT EXISTS planner_items_status ON planner_items (status);
+CREATE INDEX IF NOT EXISTS build_studio_archive_at ON build_studio_archive (archived_at);
+CREATE INDEX IF NOT EXISTS build_studio_archive_set ON build_studio_archive (source_set, kind);
 CREATE INDEX IF NOT EXISTS plan_items_status ON plan_items (status);
 CREATE INDEX IF NOT EXISTS sessions_started ON sessions (started_at);
 CREATE INDEX IF NOT EXISTS codebase_changes_created ON codebase_changes (created_at);

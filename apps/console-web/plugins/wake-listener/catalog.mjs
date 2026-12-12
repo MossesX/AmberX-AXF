@@ -82,16 +82,15 @@ export const PHRASEBOOK = {
   'control:tokens.slots': { title: 'Switch a skin or theme asset', group: 'tokens', confirm: true, say: ['switch {slot} to {asset}', 'change {slot} to {asset}', 'use the {asset} {slot}', 'set the {slot} to {asset}', 'switch the {slot} to {asset}'], fields: [{ name: 'slot', ask: 'Which slot: color theme, style theme, layout, button…?' }, { name: 'asset', ask: 'Which asset id?' }], control: { op: 'set', target: 'tokens.slots', path: '{slug:slot}', value: '{slug:asset}' }, summary: 'switch {slot} to {asset}' },
   'control:tokens.theme': { title: 'Set a colour token', group: 'tokens', confirm: true, say: ['set the {token} colour to {value}', 'set the {token} color to {value}', 'set colour token {token} to {value}', 'set color token {token} to {value}'], fields: [{ name: 'token', ask: 'Which colour token?' }, { name: 'value', ask: 'Which colour?' }], control: { op: 'set', target: 'tokens.theme', path: '{slug:token}', value: '{value}' }, summary: 'set the {token} colour to {value}' },
   'control:tokens.style': { title: 'Set a style token', group: 'tokens', confirm: true, say: ['set the {token} style token to {value}', 'set style token {token} to {value}', 'set style {token} to {value}'], fields: [{ name: 'token', ask: 'Which style token?' }, { name: 'value', ask: 'What value?' }], control: { op: 'set', target: 'tokens.style', path: '{slug:token}', value: '{value}' }, summary: 'set the {token} style token to {value}' },
-  // Plan Studio 2.0 (plan-tree@1): one spoken sentence → the plugin's `say`, which parses and runs it (tree.mjs parseVoice)
-  'plan-studio-2/say': {
-    title: 'Plan Studio 2.0: say a plan command', group: 'projects',
-    say: ['plan studio {text}', 'in plan studio {text}', 'tell plan studio {text}', 'plan tree {text}', 'plan studio'],
-    fields: [{ name: 'text', ask: 'What should Plan Studio do? For example: new plan Launch, add a step Deploy to Launch, delete Deploy, undo.' }],
-    body: { text: '{text}' }, speak: 'say', summary: 'plan studio: {text}',
+  // Build Studio (build-studio@1): one spoken sentence → the plugin's `say`, which parses and runs it (server say)
+  'build-studio/say': {
+    title: 'Build Studio: say a plan command', group: 'projects',
+    say: ['build studio {text}', 'in build studio {text}', 'tell build studio {text}', 'plan studio {text}', 'build studio'],
+    fields: [{ name: 'text', ask: 'What should Build Studio do? For example: new plan Launch, add step Deploy to Launch, queue Launch, send Launch as an emergency, recall Launch, archive Launch, undo.' }],
+    body: { text: '{text}' }, speak: 'say', summary: 'build studio: {text}',
   },
-  'plan-studio-2/find': { title: 'Plan Studio 2.0: find an item', group: 'projects', say: ['find {q} in plan studio', 'search plan studio for {q}', 'where is {q} in the plan'], fields: [{ name: 'q', ask: 'Find what?' }], speak: 'hits' },
-  'plan-studio-2/undo': { title: 'Plan Studio 2.0: undo a delete', group: 'projects', say: ['undo in plan studio', 'plan studio undo', 'bring the plan item back'], fields: [], body: {}, speak: 'say' },
-  'control:planner.plans:add': { title: 'Put an idea in Plan Studio', group: 'projects', confirm: true, say: ['plan {title}', 'add a plan {title}', 'put {title} in a plan', 'park the idea {title}', 'add a plan'], fields: [{ name: 'title', ask: 'What is the plan called?' }], control: { op: 'add', target: 'planner.plans', value: { title: '{title:title}', status: 'parked' } }, summary: 'park the plan "{title}"' },
+  'build-studio/undo': { title: 'Build Studio: undo a removal', group: 'projects', say: ['undo in build studio', 'build studio undo', 'bring the plan back'], fields: [], body: {}, speak: 'say' },
+  'control:planner.plans:add': { title: 'Put an idea in Build Studio', group: 'projects', confirm: true, say: ['plan {title}', 'add a plan {title}', 'put {title} in a plan', 'park the idea {title}', 'add a plan'], fields: [{ name: 'title', ask: 'What is the plan called?' }], control: { op: 'add', target: 'planner.plans', value: { title: '{title:title}' } }, summary: 'add the plan "{title}" (planned)' },
 };
 
 /* ------------------------------------------------------------------ built-in entries */

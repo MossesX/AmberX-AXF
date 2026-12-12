@@ -194,6 +194,37 @@ def test_rev_conflicts():
         assert code(c.put('/v1/builds/x.json', content='not json', headers=J(**{'if-none-match': '*'}))) == 'invalid_body'
 
 
+def test_batch_one_transaction():
+    """data-batch@1: puts and deletes of several keys land together, or not at all."""
+    with Env() as c:
+        a = c.put('/v1/plugins/build-studio/store.json', content='{"items":[{"id":"p1"}]}', headers=J(**{'if-none-match': '*'})).json()
+        ops = [{'op': 'put', 'key': 'plugins/build-studio/store.json', 'ifMatch': a['etag'], 'body': {'items': []}},
+               {'op': 'put', 'key': 'plugins/build-studio/archive/p1.json', 'create': True, 'body': {'id': 'p1', 'kind': 'plan'}}]
+        r = c.post('/v1/_batch', json={'ops': ops}, headers=H('console'))
+        assert r.status_code == 200, r.text
+        assert [x['path'] for x in r.json()['results']] == ['build-studio/store.json', 'build-studio/archive/p1.json']
+        assert c.get('/v1/plugins/build-studio/store.json', headers=H()).json() == {'items': []}
+        assert c.get('/v1/plugins/build-studio/archive/p1.json', headers=H()).json()['id'] == 'p1'
+        # a stale etag in the second op: the first op is rolled back with it
+        cur = c.get('/v1/plugins/build-studio/store.json?meta=1', headers=H()).json()
+        bad = [{'op': 'put', 'key': 'plugins/build-studio/store.json', 'ifMatch': cur['etag'], 'body': {'items': [{'id': 'p1'}]}},
+               {'op': 'delete', 'key': 'plugins/build-studio/archive/p1.json', 'ifMatch': '1-0000000000000000'}]
+        assert code(c.post('/v1/_batch', json={'ops': bad}, headers=H('console'))) == 'conflict'
+        assert c.get('/v1/plugins/build-studio/store.json', headers=H()).json() == {'items': []}
+        assert c.get('/v1/plugins/build-studio/archive/p1.json', headers=H()).status_code == 200
+        # the move back, in one batch
+        arch = c.get('/v1/plugins/build-studio/archive/p1.json?meta=1', headers=H()).json()
+        back = [{'op': 'put', 'key': 'plugins/build-studio/store.json', 'ifMatch': cur['etag'], 'body': {'items': [{'id': 'p1'}]}},
+                {'op': 'delete', 'key': 'plugins/build-studio/archive/p1.json', 'ifMatch': arch['etag']}]
+        assert c.post('/v1/_batch', json={'ops': back}, headers=H('console')).status_code == 200
+        assert c.get('/v1/plugins/build-studio/archive/p1.json', headers=H()).status_code == 404
+        # shape and permission refusals
+        assert code(c.post('/v1/_batch', json={'ops': []}, headers=H('console'))) == 'invalid_body'
+        twice = [{'op': 'delete', 'key': 'plugins/x/a.json', 'force': True}, {'op': 'delete', 'key': 'plugins/x/a.json', 'force': True}]
+        assert code(c.post('/v1/_batch', json={'ops': twice}, headers=H('console'))) == 'invalid_body'
+        assert c.post('/v1/_batch', json={'ops': [{'op': 'put', 'key': 'plugins/build-studio/z.json', 'create': True, 'body': {}}]}, headers=H('reader')).status_code == 403
+
+
 # ── journals ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 def test_journal_append_only():

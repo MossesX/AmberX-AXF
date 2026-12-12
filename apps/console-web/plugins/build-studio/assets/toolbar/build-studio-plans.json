@@ -1,0 +1,110 @@
+{
+  "$axf": "asset@1",
+  "type": "toolbar",
+  "id": "build-studio-plans",
+  "name": "Build Studio: Plans",
+  "version": "1.0.0",
+  "description": "The Plans tab toolbar: start a plan, undo the last removal, choose which statuses the grid shows, reload.",
+  "author": "AmberX AXF",
+  "tags": [
+    "page",
+    "build-studio",
+    "plans"
+  ],
+  "data": {
+    "scope": "view:build-studio",
+    "slot": "plans",
+    "variant": "icons-labels",
+    "align": "start",
+    "showSearch": false,
+    "overflow": {
+      "when": "auto",
+      "keep": 1,
+      "label": "More"
+    },
+    "groups": [
+      {
+        "id": "plans",
+        "label": "Plans",
+        "items": [
+          {
+            "id": "new-plan",
+            "icon": "plus",
+            "label": "New plan",
+            "action": "handler:build-studio.new-plan",
+            "priority": 300,
+            "overflow": "never"
+          },
+          {
+            "id": "undo",
+            "icon": "undo",
+            "label": "Undo",
+            "action": "handler:build-studio.undo",
+            "badge": "state:undo",
+            "enabledWhen": "undo",
+            "priority": 260
+          }
+        ]
+      },
+      {
+        "id": "show",
+        "label": "Show",
+        "items": [
+          {
+            "id": "show-planned",
+            "icon": "edit",
+            "label": "Planned",
+            "action": "handler:build-studio.filter-plans-planned",
+            "checked": "state:filter.plans.planned",
+            "priority": 220
+          },
+          {
+            "id": "show-pending",
+            "icon": "clock",
+            "label": "Pending",
+            "action": "handler:build-studio.filter-plans-pending",
+            "checked": "state:filter.plans.pending",
+            "priority": 215
+          },
+          {
+            "id": "show-queued",
+            "icon": "list",
+            "label": "Queued",
+            "action": "handler:build-studio.filter-plans-queued",
+            "checked": "state:filter.plans.queued",
+            "priority": 210
+          },
+          {
+            "id": "show-pipeline",
+            "icon": "layers",
+            "label": "In the pipeline",
+            "action": "handler:build-studio.filter-plans-pipeline",
+            "checked": "state:filter.plans.pipeline",
+            "priority": 205
+          },
+          {
+            "id": "show-done",
+            "icon": "check-circle",
+            "label": "Landed and failed",
+            "action": "handler:build-studio.filter-plans-done",
+            "checked": "state:filter.plans.done",
+            "priority": 200
+          }
+        ]
+      },
+      {
+        "id": "view",
+        "label": "View",
+        "items": [
+          {
+            "id": "reload",
+            "icon": "refresh",
+            "label": "Reload",
+            "action": "handler:build-studio.reload",
+            "priority": 150
+          }
+        ]
+      }
+    ]
+  }
+}
