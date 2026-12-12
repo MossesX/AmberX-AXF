@@ -11,15 +11,22 @@ Build Studio owns the queue; a pipeline is one adapter:
 and it reports back through Build Studio's `pipeline/report` route (or `build-studio@1.report(...)` in process): status
 changes, step results, CI, PRs, fix PRs, merges (model.pipeline_report checks every move against contract.json).
 
+Every build the adapter sees carries the **rules** it must follow (for_pipeline): `rules` (the on rules for the build's
+scopes, in order, read through rules.rules_for, the one read function) and, on every step, `brief` = those rules + the
+step's own text. The adapter never reads the rules table itself, so the real pipeline gets them for free.
+
 Until a real pipeline provides `build-pipeline@1`, the StubAdapter answers: queued builds show "Waiting for pipeline"
 and nothing ever starts. No runner, dispatcher, lander, cron, timer, watchdog or host service exists here; swapping in
 the real pipeline is one `plugin_services.provide("build-pipeline@1", adapter, folder)` in its own plugin.
 """
 from __future__ import annotations
 
+import copy
 from typing import Any, Protocol
 
 import plugin_services
+
+from . import rules as R
 
 CAPABILITY = "build-pipeline@1"
 WAITING = "Waiting for pipeline"
@@ -49,7 +56,9 @@ class StubAdapter:
                 "note": "The pipeline is wired but not built: queued builds wait here, in queue order, until it is."}
 
     def accept(self, item: dict[str, Any]) -> dict[str, Any]:
-        return {"ok": True, "state": "waiting", "note": WAITING}
+        rules = item.get("rules") or []
+        return {"ok": True, "state": "waiting", "note": WAITING + (f" · {len(rules)} rule{'' if len(rules) == 1 else 's'} in every step's brief" if rules else ""),
+                "rules": [r["id"] for r in rules]}
 
     def recall(self, item: dict[str, Any]) -> dict[str, Any]:
         return {"ok": True, "state": "recalled", "note": "Recalled before it started"}
@@ -71,13 +80,27 @@ def status() -> dict[str, Any]:
         return {"id": "error", "built": False, "state": "error", "note": f"the pipeline adapter failed: {str(e)[:200]}"}
 
 
-def hand_over(item: dict[str, Any], op: str) -> dict[str, Any]:
-    """Tell the adapter (accept | recall) and keep what it answered on the item's build.pipeline."""
+def for_pipeline(item: dict[str, Any], doc: dict[str, Any]) -> dict[str, Any]:
+    """A build as the pipeline takes it: a copy with `rules` (rules.rules_for: the on rules for its scopes, in order) and
+    every step's `brief` (the rules, then the step's title and text). The store's item is never changed."""
+    rules = R.rules_for(doc, item.get("scopes") or None)
+    head = R.brief(rules)
+    out = copy.deepcopy(item)
+    out["rules"] = rules
+    for st in out.get("steps") or []:
+        st["brief"] = "\n\n".join(x for x in (head, f"Step: {st.get('title', '')}", st.get("text") or "") if x)
+    return out
+
+
+def hand_over(item: dict[str, Any], op: str, doc: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Tell the adapter (accept | recall) and keep what it answered on the item's build.pipeline. `accept` hands over
+    the build with its rules (for_pipeline) when the store document is given."""
     a = adapter()
     try:
-        r = a.accept(item) if op == "accept" else a.recall(item)
+        r = a.accept(for_pipeline(item, doc) if doc is not None else item) if op == "accept" else a.recall(item)
     except Exception as e:  # noqa: BLE001
         r = {"ok": False, "state": "error", "note": f"the pipeline adapter failed: {str(e)[:200]}"}
     from .model import now  # noqa: WPS433
-    item["build"] = {**(item.get("build") or {}), "pipeline": {"adapter": a.id, "state": r.get("state") or "", "note": r.get("note") or "", "at": now()}}
+    item["build"] = {**(item.get("build") or {}), "pipeline": {"adapter": a.id, "state": r.get("state") or "", "note": r.get("note") or "", "at": now(),
+                                                               **({"rules": list(r["rules"])} if isinstance(r.get("rules"), list) else {})}}
     return r

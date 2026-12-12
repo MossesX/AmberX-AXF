@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Self-test for Build Studio (build-studio@1): status moves (allowed and refused), the stub pipeline, step and plan
 editing with undo, the archive (move, restore, send, delete forever) as one transaction, the idempotent import with its
-counts, the pipeline contract's helpers (parallel groups by files, retest only what a fix touches), voice, and that
+counts, the pipeline contract's helpers (parallel groups by files, retest only what a fix touches), voice, the rules
+table (CRUD, order, on / off, scopes, undo, the idempotent seed, the one read, the rules in every step's brief), and that
 reading live data never reads the archive. Runs twice: data-store local (files) and cutover against an in-process
 axf-data (services/axf-data, real data-batch@1).
 
@@ -325,6 +326,95 @@ def run_suite(mode: str) -> None:
     check(not post("say", {"text": "make me a sandwich"})["understood"], "say: an unknown sentence is not understood")
 
 
+def run_rules(mode: str) -> None:
+    """The rules table: CRUD, order, on / off, scopes, undo, the idempotent seed, the one read (rules_for) and the
+    pipeline contract carrying the rules into every step's brief."""
+    print(f"\nBuild Studio rules ({mode})")
+    fresh(mode)
+    st = get("state")
+    check(st["rules"] == [] and st["ruleUndo"] == 0 and [x["id"] for x in st["ruleScopes"]][:4] == ["all", "ui", "server", "data"], "an older store has no rules yet; the scopes come from the contract")
+    r = post("rules-seed")
+    check(r["added"] == ["r-every-action-is-a-command"], "seed adds exactly one rule")
+    rules = get("rules")["rules"]
+    seed = rules[0]
+    check(len(rules) == 1 and seed["title"] == "Every action is a command" and seed["appliesTo"] == ["ui"] and seed["on"] and seed["order"] == 1
+          and seed["text"].startswith("Every action on every screen (buttons, right-click items, toolbar items, menu items, row actions) is registered as a console-control@1 command")
+          and seed["text"].endswith("A build that adds UI adds the commands with it.") and seed["updatedBy"] == "Brett", "the seeded rule: title, text, UI builds, on, who")
+    check(post("rules-seed")["added"] == [] and len(get("rules")["rules"]) == 1, "seeding again adds nothing (idempotent)")
+    a = post("rule-add", {"title": "Server rule", "text": "line one\nline two", "why": "because", "appliesTo": ["server"]})["rule"]
+    b = post("rule-add", {"title": "Every build rule", "text": "always"})["rule"]
+    d = post("rule-add", {"title": "Data rule", "appliesTo": ["data", "server"], "index": 0})["rule"]
+    check(a["text"] == "line one\nline two" and b["appliesTo"] == ["all"] and d["order"] == 1 and [x["title"] for x in get("rules")["rules"]] ==
+          ["Data rule", "Every action is a command", "Server rule", "Every build rule"], "add: multi-line text kept, default scope all, index places it")
+    post("rule-add", {"title": "Bad scope", "appliesTo": ["NOT A SLUG!"]}, 400)
+    post("rule-add", {"title": ""}, 400)
+    e = post("rule-edit", {"id": "server rule", "patch": {"text": "changed", "why": "new why", "appliesTo": ["server", "mobile"]}})["rule"]
+    check(e["text"] == "changed" and e["appliesTo"] == ["server", "mobile"] and e["scopeLabels"] == ["Server builds", "mobile"], "edit by title words; a new scope slug is accepted (the list is open)")
+    post("rule-edit", {"id": a["id"], "patch": {"status": "x"}}, 400)
+    post("rule-edit", {"id": "no such rule", "patch": {"text": "x"}}, 404)
+    check(post("rule-on", {"id": a["id"]})["rule"]["on"] is False and post("rule-on", {"id": a["id"], "on": True})["rule"]["on"] is True, "turn a rule off and on (a flip, then explicit)")
+    post("rule-scope", {"id": b["id"], "scope": "ui"})
+    check(get("rules")["rules"][3]["appliesTo"] == ["ui"], "adding a scope to an all-builds rule narrows it")
+    post("rule-scope", {"id": b["id"], "scope": "ui"})
+    check(get("rules")["rules"][3]["appliesTo"] == ["all"], "removing the last scope leaves all builds")
+    post("rule-move", {"id": b["id"], "index": 0})
+    post("rule-move", {"id": "2", "delta": 1})
+    check([x["title"] for x in get("rules")["rules"]] == ["Every build rule", "Every action is a command", "Data rule", "Server rule"], "reorder by index and by one place (number refs)")
+    post("rule-on", {"id": d["id"], "on": False})
+    doc = STORE.get().load()
+    ui, srv, none = BS.R.rules_for(doc, ["ui"]), BS.R.rules_for(doc, ["server"]), BS.R.rules_for(doc, None)
+    check([x["title"] for x in ui] == ["Every build rule", "Every action is a command"], "a UI build reads the all-builds and UI rules, in order")
+    check([x["title"] for x in srv] == ["Every build rule", "Server rule"], "a server build reads all-builds + server rules; an off rule never counts")
+    check([x["title"] for x in none] == ["Every build rule", "Every action is a command", "Server rule"], "a build with no scopes reads every rule that is on")
+    check(get("rules/brief?scopes=ui")["rules"] == ui and "1. Every build rule" in get("rules/brief?scopes=ui")["brief"], "GET rules/brief is the same one read")
+    check(plugin_services.get("build-studio@1").rules(["ui"]) == ui, "build-studio@1 rules(scopes) is the same one read")
+    gone = post("rule-remove", {"id": "every action is a command"})["rule"]
+    check(len(get("rules")["rules"]) == 3 and get("state")["ruleUndo"] == 1, "delete a rule (undo list grows)")
+    check(post("rules-seed")["added"] == [] and all(x["id"] != gone["id"] for x in get("rules")["rules"]), "a deleted seed rule stays deleted when seeding runs again")
+    back = post("rule-undo")["rule"]
+    check(back["id"] == gone["id"] and back["order"] == 2, "undo brings the rule back where it was")
+    post("rule-undo", status=404)
+    check(get("state")["rev"] > 0 and all("rules" not in x for x in get("state")["items"]), "rules sit beside the plans, never inside one")
+
+    # the pipeline contract: every build the adapter sees carries its rules and every step's brief starts with them
+    pid = post("add", {"title": "UI build", "steps": ["Add a button"], "scopes": ["ui"]})["item"]["id"]
+    check(next(i for i in items() if i["id"] == pid)["scopes"] == ["ui"], "a plan names its scopes")
+    seen: list[dict] = []
+
+    class Spy:
+        id, label, built = "spy", "Spy", False
+        def status(self): return {"id": "spy", "built": False, "state": "waiting", "note": ""}  # noqa: E704
+        def accept(self, item): seen.append(item); return PIPE.STUB.accept(item)  # noqa: E702,E704
+        def recall(self, item): return PIPE.STUB.recall(item)  # noqa: E704
+    plugin_services.provide("build-pipeline@1", Spy(), "spy-pipeline")
+    try:
+        post("send", {"id": pid, "to": "queued"})
+    finally:
+        plugin_services.withdraw("spy-pipeline")
+    got = seen[0] if seen else {}
+    check([x["title"] for x in got.get("rules", [])] == ["Every build rule", "Every action is a command"], "accept(item) carries the on rules for the build's scopes")
+    step = (got.get("steps") or [{}])[0]
+    check(step.get("brief", "").startswith("Rules every build follows") and "Every action is a command: Every action on every screen" in step["brief"]
+          and step["brief"].rstrip().endswith("Step: Add a button"), "every step's brief starts with the rules, then the step")
+    it = next(i for i in items() if i["id"] == pid)
+    check(it["build"]["pipeline"]["rules"] == [x["id"] for x in got["rules"]] and "2 rules in every step's brief" in it["build"]["pipeline"]["note"],
+          "the stub adapter includes the rules (kept on build.pipeline)")
+    check("rules" not in it and "brief" not in it["steps"][0], "the store's item is never changed by the hand-over copy")
+    nx = get("pipeline/next")["next"][0]
+    check(nx["id"] == pid and [x["id"] for x in nx["rules"]] == [x["id"] for x in got["rules"]] and nx["steps"][0]["brief"] == step["brief"], "GET pipeline/next carries the same rules and briefs")
+    check(plugin_services.get("build-studio@1").next(1)[0]["rules"] == nx["rules"], "build-studio@1 next() carries them too")
+
+    # voice
+    r = post("say", {"text": "new rule Keep it short"})
+    check(r["understood"] and get("rules")["rules"][-1]["title"] == "Keep it short", "say: new rule X")
+    r = post("say", {"text": "turn off rule keep it short"})
+    check(r["understood"] and get("rules")["rules"][-1]["on"] is False, "say: turn off rule X")
+    r = post("say", {"text": "delete rule keep it short"})
+    check(r["understood"] and all(x["title"] != "Keep it short" for x in get("rules")["rules"]) and any(i["id"] == pid for i in items()), "say: delete rule X (never a plan)")
+    r = post("say", {"text": "undo rule"})
+    check(r["understood"] and get("rules")["rules"][-1]["title"] == "Keep it short", "say: undo rule")
+
+
 def run_pure() -> None:
     print("\nBuild Studio (contract helpers)")
     steps = [{"id": "s1", "files": ["a", "b"]}, {"id": "s2", "files": ["c"]}, {"id": "s3", "files": ["b"]}, {"id": "s4", "files": []}, {"id": "s5", "files": ["a"]}, {"id": "s6", "files": ["d"]}]
@@ -370,6 +460,7 @@ def run_real_counts() -> None:
 run_pure()
 for mode in ("local", "cutover"):
     run_suite(mode)
+    run_rules(mode)
 run_real_counts()
 print(f"\nBuild Studio: {'all ok' if not fails else f'{fails} failed'}")
 sys.exit(1 if fails else 0)

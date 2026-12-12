@@ -11,6 +11,8 @@ routes, so a click, a voice command and an agent all go through one set of rules
   POST   archive-item | unarchive | archive-send ; DELETE archive/{id}        the archive (moves are one transaction)
   POST   import                                                               the one-time archive import (idempotent)
   POST   pipeline/report                                                      the pipeline's reports (PIPELINE.md)
+  GET    rules | rules/brief                                                  the rules table; what a build reads
+  POST   rule-add | rule-edit | rule-on | rule-scope | rule-move | rule-remove | rule-undo | rules-seed   the rules
   POST   say                                                                  one spoken sentence → the change it means
 
 Capabilities: build-studio@1 (the queue and reports, for the pipeline's adapter) and plans@1 ("put it in a plan for
@@ -30,6 +32,7 @@ import plugin_services
 from . import importer
 from . import model as M
 from . import pipeline as P
+from . import rules as R
 from .store import LOCK, counts, get
 
 router = APIRouter()
@@ -75,6 +78,9 @@ def _write(fn, request_by: str, say: str = "") -> dict:
         raise _fail(e) from None
     if isinstance(out, dict) and "item" in out and isinstance(out["item"], dict) and out["item"].get("kind") == "plan":
         out["item"] = _view(out["item"])
+    if isinstance(out, dict) and isinstance(out.get("rule"), dict) and isinstance(out.get("doc"), dict):
+        d = out.pop("doc")
+        out["rule"] = R.view(d, out["rule"]) if any(x["id"] == out["rule"]["id"] for x in d["rules"]) else out["rule"]
     return {"ok": True, **(out or {}), **({"say": say} if say and "say" not in (out or {}) else {})}
 
 
@@ -82,7 +88,13 @@ def _state() -> dict:
     doc = get().load()
     q = [it["id"] for it in M.queue(doc)]
     return {"ok": True, "rev": doc["rev"], "items": [_view(it) for it in doc["items"]], "queue": q, "counts": counts(doc),
-            "undo": len(doc["undo"]), "undoLabel": (doc["undo"][-1]["item"].get("title", "") if doc["undo"] else ""), "pipeline": P.status()}
+            "undo": len(doc["undo"]), "undoLabel": (doc["undo"][-1]["item"].get("title", "") if doc["undo"] else ""), "pipeline": P.status(),
+            **_rules_part(doc)}
+
+
+def _rules_part(doc: dict) -> dict:
+    return {"rules": [R.view(doc, r) for r in doc["rules"]], "ruleUndo": len(doc["ruleUndo"]),
+            "ruleUndoLabel": (doc["ruleUndo"][-1]["rule"].get("title", "") if doc["ruleUndo"] else ""), "ruleScopes": R.SCOPES}
 
 
 # ── reads ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -141,24 +153,25 @@ def pipeline_status() -> dict[str, Any]:
 
 @router.get("/pipeline/next")
 def pipeline_next(limit: int = 1) -> dict[str, Any]:
-    """The head of the queue, what a pipeline takes next (emergency sends first)."""
+    """The head of the queue, what a pipeline takes next (emergency sends first), each build with the rules it must
+    follow (`rules`, and every step's `brief`)."""
     doc = get().load()
-    return {"ok": True, "next": [_view(it) for it in M.queue(doc)[:max(1, min(limit, 50))]]}
+    return {"ok": True, "next": [P.for_pipeline(_view(it), doc) for it in M.queue(doc)[:max(1, min(limit, 50))]]}
 
 
 # ── plans ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 @router.post("/add")
 async def add(request: Request) -> dict[str, Any]:
-    """A new plan (always planned): {title, notes?, priority?, model?, tags?, index? (default the top), steps? [titles]}."""
+    """A new plan (always planned): {title, notes?, priority?, model?, tags?, scopes? (ui, server, data…: which rules it reads), index? (default the top), steps? [titles]}."""
     b, by = await _body(request), _by(request)
     return _write(lambda d: {"item": M.add_plan(d, b.get("title"), b.get("notes") or "", priority=b.get("priority") or "", model=b.get("model") or "",
-                                                 tags=b.get("tags"), index=b.get("index"), steps=b.get("steps"), by=by)}, by, "Plan added.")
+                                                 tags=b.get("tags"), index=b.get("index"), steps=b.get("steps"), by=by, scopes=b.get("scopes"))}, by, "Plan added.")
 
 
 @router.post("/edit")
 async def edit(request: Request) -> dict[str, Any]:
-    """Change a plan: {id, patch: {title?, notes?, priority?, model?, tags?}}."""
+    """Change a plan: {id, patch: {title?, notes?, priority?, model?, tags?, scopes?}}."""
     b, by = await _body(request), _by(request)
     return _write(lambda d: {"item": M.edit_plan(d, b.get("id"), b.get("patch") or {}, by)}, by, "Saved.")
 
@@ -256,7 +269,7 @@ async def step_done(request: Request) -> dict[str, Any]:
 def _send(d: dict, ref: Any, to: str, emergency: bool, by: str) -> dict:
     it = M.send(d, ref, to, emergency=emergency, by=by)
     if to == "queued":
-        P.hand_over(it, "accept")
+        P.hand_over(it, "accept", d)
     return it
 
 
@@ -399,6 +412,92 @@ async def pipeline_report(request: Request) -> dict[str, Any]:
     return _write(lambda d: {"item": M.pipeline_report(d, b, by)}, by)
 
 
+# ── the rules table (rules.py): the rules every build reads ───────────────────────────────────────────────────────────
+
+def _rule_write(fn, by: str, say: str = "") -> dict:
+    """One change to the rules under the lock; the answer carries the rule as the page shows it."""
+    def run(d):
+        out = fn(d)
+        return {**(out if isinstance(out, dict) and "rule" in out else {"rule": out}), "doc": d}
+    return _write(run, by, say)
+
+
+@router.get("/rules")
+def rules() -> dict[str, Any]:
+    """Every rule in order (on and off) with its number, scopes and who changed it last, the scopes a rule can apply to
+    and the undo list's size."""
+    return {"ok": True, **_rules_part(get().load())}
+
+
+@router.get("/rules/brief")
+def rules_brief(scopes: str = "") -> dict[str, Any]:
+    """What a build reads: the rules that are on, in order, for `scopes` (comma-separated: ui,server,data…; none = every
+    rule that is on), and the text that heads every step's brief."""
+    rs = R.rules_for(get().load(), [s for s in scopes.split(",") if s.strip()] or None)
+    return {"ok": True, "rules": rs, "brief": R.brief(rs)}
+
+
+@router.post("/rule-add")
+async def rule_add(request: Request) -> dict[str, Any]:
+    """A new rule (on): {title, text?, why?, appliesTo? [all | ui | server | data | any slug] (default all), on?, index? (default the end)}."""
+    b, by = await _body(request), _by(request)
+    return _rule_write(lambda d: R.add(d, b.get("title"), b.get("text") or "", why=b.get("why") or "", applies_to=b.get("appliesTo"),
+                                       on=b.get("on", True), index=b.get("index"), by=by), by, "Rule added.")
+
+
+@router.post("/rule-edit")
+async def rule_edit(request: Request) -> dict[str, Any]:
+    """Change a rule: {id (id, number or title words), patch: {title?, text?, why?, appliesTo?, on?}}."""
+    b, by = await _body(request), _by(request)
+    return _rule_write(lambda d: R.edit(d, b.get("id"), b.get("patch") or {}, by), by, "Rule saved.")
+
+
+@router.post("/rule-on")
+async def rule_on(request: Request) -> dict[str, Any]:
+    """Turn a rule on or off: {id, on?} (no `on` flips it). Only rules that are on reach a build."""
+    b, by = await _body(request), _by(request)
+    r = _rule_write(lambda d: R.set_on(d, b.get("id"), b.get("on"), by), by)
+    return {**r, "say": f"{r['rule']['title']} is {'on' if r['rule']['on'] else 'off'}."}
+
+
+@router.post("/rule-scope")
+async def rule_scope(request: Request) -> dict[str, Any]:
+    """Add or remove one scope of a rule: {id, scope (all | ui | server | data | any slug), on?} (no `on` flips it)."""
+    b, by = await _body(request), _by(request)
+    r = _rule_write(lambda d: R.toggle_scope(d, b.get("id"), str(b.get("scope") or ""), b.get("on"), by), by)
+    return {**r, "say": f"{r['rule']['title']} applies to {', '.join(r['rule']['scopeLabels']).lower()}."}
+
+
+@router.post("/rule-move")
+async def rule_move(request: Request) -> dict[str, Any]:
+    """Reorder a rule: {id, index} or {id, delta: -1 | 1}. The order is the order every brief lists them in."""
+    b, by = await _body(request), _by(request)
+    return _rule_write(lambda d: R.move(d, b.get("id"), b.get("index"), b.get("delta")), by)
+
+
+@router.post("/rule-remove")
+async def rule_remove(request: Request) -> dict[str, Any]:
+    """Delete a rule: {id}. Undo (rule-undo) brings it back where it was."""
+    b, by = await _body(request), _by(request)
+    return _rule_write(lambda d: R.remove(d, b.get("id"), by), by, "Rule deleted. Undo brings it back.")
+
+
+@router.post("/rule-undo")
+async def rule_undo(request: Request) -> dict[str, Any]:
+    """Bring back the newest deleted rule, where it was."""
+    by = _by(request)
+    return _rule_write(lambda d: R.undo(d, by), by, "Rule back where it was.")
+
+
+@router.post("/rules-seed")
+async def rules_seed(request: Request) -> dict[str, Any]:
+    """Add Build Studio's seed rule ("Every action is a command") if it was never seeded. Idempotent: a second run adds
+    nothing, and a seeded rule that was deleted stays deleted."""
+    by = _by(request)
+    out = _write(lambda d: {"added": [r["id"] for r in R.seed(d, by)], "rules": len(d["rules"])}, by)
+    return {**out, "say": f"Seeded {len(out['added'])} rule{'' if len(out['added']) == 1 else 's'}." if out["added"] else "Already seeded; nothing added."}
+
+
 # ── voice ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 SAY = [
@@ -411,15 +510,20 @@ SAY = [
     (r"^archive (?P<plan>.+)$", "archive"),
     (r"^rename (?P<plan>.+?) to (?P<title>.+)$", "rename"),
     (r"^(?:mark|tick) step (?P<step>.+?) (?:of|in) (?P<plan>.+?) (?P<done>done|not done)$", "step-done"),
+    (r"^(?:new|add|make|create) (?:a )?rule (?:called |named )?(?P<title>.+)$", "rule-add"),
+    (r"^turn (?P<on>on|off) (?:the )?rule (?P<rule>.+)$|^turn (?:the )?rule (?P<rule2>.+?) (?P<on2>on|off)$", "rule-on"),
+    (r"^(?:delete|remove) (?:the )?rule (?P<rule>.+)$", "rule-remove"),
     (r"^(?:remove|delete) (?P<plan>.+)$", "remove"),
     (r"^undo$", "undo"),
+    (r"^undo (?:the )?rule$", "rule-undo"),
 ]
 
 
 @router.post("/say")
 async def say(request: Request) -> dict[str, Any]:
     """One spoken sentence → the change it means: new plan X, add step Y to X, send X to pending / queued, queue X,
-    send X as an emergency, recall X, archive X, unarchive X, rename X to Y, mark step N of X done, remove X, undo."""
+    send X as an emergency, recall X, archive X, unarchive X, rename X to Y, mark step N of X done, remove X, undo;
+    new rule X, turn on / off rule X, delete rule X, undo rule."""
     b, by = await _body(request), _by(request)
     text = " ".join(str(b.get("text") or "").strip().rstrip(".!?").split())
     low = text.lower()
@@ -467,7 +571,21 @@ async def say(request: Request) -> dict[str, Any]:
         if op == "undo":
             r = _write(lambda d: M.undo(d, by), by)
             return {**r, "understood": True, "say": "Brought it back."}
-    return {"ok": False, "understood": False, "say": "Try: new plan X, add step Y to X, queue X, send X as an emergency, recall X, archive X."}
+        if op == "rule-undo":
+            r = _rule_write(lambda d: R.undo(d, by), by)
+            return {**r, "understood": True, "say": f"{r['rule']['title']} is back."}
+        rule = g.get("rule") or g.get("rule2")
+        if op == "rule-add":
+            r = _rule_write(lambda d: R.add(d, g["title"], by=by), by)
+            return {**r, "understood": True, "say": f"New rule: {r['rule']['title']} (on, all builds). Add its text in Build Studio → Rules."}
+        if op == "rule-on":
+            on = (g.get("on") or g.get("on2") or "").lower() == "on"
+            r = _rule_write(lambda d: R.set_on(d, rule, on, by), by)
+            return {**r, "understood": True, "say": f"{r['rule']['title']} is {'on' if on else 'off'}."}
+        if op == "rule-remove":
+            r = _rule_write(lambda d: R.remove(d, rule, by), by)
+            return {**r, "understood": True, "say": f"Deleted the rule {r['rule']['title']}. Say undo rule to bring it back."}
+    return {"ok": False, "understood": False, "say": "Try: new plan X, add step Y to X, queue X, send X as an emergency, recall X, archive X, new rule X, turn off rule X."}
 
 
 # ── capabilities ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -481,7 +599,12 @@ class BuildStudioService:
         return _state()
 
     def next(self, limit: int = 1) -> list[dict]:
-        return [_view(it) for it in M.queue(get().load())[:limit]]
+        doc = get().load()
+        return [P.for_pipeline(_view(it), doc) for it in M.queue(doc)[:limit]]
+
+    def rules(self, scopes: list[str] | None = None) -> list[dict]:
+        """The rules a build reads (on, in order, for these scopes): the one read function, rules.rules_for."""
+        return R.rules_for(get().load(), scopes)
 
     def report(self, report: dict, by: str = "pipeline") -> dict:
         return _write(lambda d: {"item": M.pipeline_report(d, report, by)}, by)

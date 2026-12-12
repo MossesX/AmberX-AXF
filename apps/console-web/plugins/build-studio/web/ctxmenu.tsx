@@ -2,7 +2,7 @@
  * Build Studio's right-click / long-press menu (Brett, Dec 12 2026: "I only want actions that are available where the
  * mouse is clicked … The menu is way too bloated."). The page takes the menu over inside its own root
  * (`data-fx-ctx-ignore`, so the console's menu with its app-wide items never opens here) and shows only what can be
- * done to the exact thing under the pointer: a plan, a step, a build, a build's step, an archive row, a column header,
+ * done to the exact thing under the pointer: a plan, a step, a build, a build's step, an archive row, a rule, a column header,
  * a text box, the tab bar or the empty background. Nothing greyed out: what can't be done isn't listed.
  *
  * Every item is a registered action (`build-studio.<verb>:<args…>`, index.tsx), so each is also a console-control@1
@@ -11,7 +11,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { MenuItem } from '@console/axf/core';
 import { MenuList, MenuScroll, useMenuFit, useRuntime } from '@console/axf/react';
-import { MODELS, PRIORITIES, STATUSES, STUDIO_MOVES, byId, getStore, type Item, type Status } from './api';
+import { MODELS, PRIORITIES, RULE_SCOPES, STATUSES, STUDIO_MOVES, byId, getStore, ruleById, type Item, type Rule, type Status } from './api';
 
 const enc = encodeURIComponent;
 export const act = (verb: string, ...args: (string | number)[]) => `build-studio.${verb}${args.length ? ':' + args.map((a) => enc(String(a))).join(':') : ''}`;
@@ -39,9 +39,9 @@ const ARCHIVABLE = new Set<Status>(['planned', 'pending', 'queued', 'failed', 'l
 function sendItems(it: Item): Entry[] {
   const next = STUDIO_MOVES[it.status] ?? [];
   const out: Entry[] = [];
-  if (next.includes('pending')) out.push(item('send-pending', 'Pending', 'clock', act('arrow-right', it.id, 'pending')));
-  if (next.includes('queued')) out.push(item('send-queued', 'Queued', 'list', act('arrow-right', it.id, 'queued')));
-  if (next.includes('queued') || (it.status === 'queued' && !it.emergency)) out.push(item('send-emergency', 'Queued as emergency (front of the queue)', 'zap', act('arrow-right', it.id, 'emergency')));
+  if (next.includes('pending')) out.push(item('send-pending', 'Pending', 'clock', act('send', it.id, 'pending')));
+  if (next.includes('queued')) out.push(item('send-queued', 'Queued', 'list', act('send', it.id, 'queued')));
+  if (next.includes('queued') || (it.status === 'queued' && !it.emergency)) out.push(item('send-emergency', 'Queued as emergency (front of the queue)', 'zap', act('send', it.id, 'emergency')));
   return it.steps.length || !out.some((x) => x.id !== 'send-pending') ? out : out.filter((x) => x.id === 'send-pending');
 }
 
@@ -64,7 +64,8 @@ function planMenu(it: Item, where: 'plans' | 'orchestrator'): Entry[] {
       ...(q ? sub('queue', 'Queue order', 'list', [item('q-up', 'Earlier', 'chevron-up', act('queue-move', it.id, -1)), item('q-down', 'Later', 'chevron-down', act('queue-move', it.id, 1))]) : [])],
     ed ? [item('add-step', 'Add a step', 'plus', act('step-add', it.id, 'end')),
       ...sub('priority', 'Priority', 'star', PRIORITIES.filter((p) => p !== it.priority).map((p) => item(`p-${p || 'none'}`, p || 'No priority', 'star', act('priority', it.id, p || 'none')))),
-      ...sub('model', 'Model', 'sparkles', MODELS.filter((m) => m !== it.model).map((m) => item(`m-${m || 'any'}`, m ? m[0]!.toUpperCase() + m.slice(1) : 'Any model', 'sparkles', act('model', it.id, m || 'any'))))] : [],
+      ...sub('model', 'Model', 'sparkles', MODELS.filter((m) => m !== it.model).map((m) => item(`m-${m || 'any'}`, m ? m[0]!.toUpperCase() + m.slice(1) : 'Any model', 'sparkles', act('model', it.id, m || 'any')))),
+      ...sub('kind', 'Kind of build (rules it reads)', 'shield', RULE_SCOPES.filter((x) => x.id !== 'all').map((x) => item(`k-${x.id}`, x.label, it.scopes.includes(x.id) ? 'check' : 'minus', act('scope', it.id, x.id))))] : [],
     where === 'plans' ? sub('move', 'Move', 'move', [item('up', 'Up', 'chevron-up', act('plan-move', it.id, -1)), item('down', 'Down', 'chevron-down', act('plan-move', it.id, 1)),
       item('top', 'To the top', 'chevron-up', act('plan-move', it.id, 'top')), item('bottom', 'To the bottom', 'chevron-down', act('plan-move', it.id, 'bottom'))]) : [],
     [item('duplicate', 'Duplicate', 'copy', act('duplicate', it.id)), item('copy', 'Copy text', 'copy', act('copy', it.id)),
@@ -106,16 +107,31 @@ function archiveMenu(rowId: string, kind: string): Entry[] {
   );
 }
 
+function ruleMenu(r: Rule): Entry[] {
+  const n = getStore().state?.rules.length ?? 0;
+  const scopes = [...RULE_SCOPES.map((x) => ({ id: x.id, label: x.label })), ...r.appliesTo.filter((x) => !RULE_SCOPES.some((k) => k.id === x)).map((x) => ({ id: x, label: x }))];
+  return groups(
+    [item('edit', 'Edit', 'edit', act('rule-select', r.id)), item('on', r.on ? 'Turn off (builds skip it)' : 'Turn on (builds read it)', r.on ? 'minus' : 'check-circle', act('rule-on', r.id, r.on ? 'off' : 'on'))],
+    sub('applies', 'Applies to', 'layers', scopes.map((x) => item(`s-${x.id}`, x.label, r.appliesTo.includes(x.id) ? 'check' : 'minus', act('rule-scope', r.id, x.id)))),
+    sub('move', 'Move', 'move', [...(r.order > 1 ? [item('up', 'Earlier', 'chevron-up', act('rule-move', r.id, -1)), item('top', 'First', 'chevron-up', act('rule-move', r.id, 'top'))] : []),
+      ...(r.order < n ? [item('down', 'Later', 'chevron-down', act('rule-move', r.id, 1)), item('bottom', 'Last', 'chevron-down', act('rule-move', r.id, 'bottom'))] : [])]),
+    [item('copy', 'Copy text', 'copy', act('rule-copy', r.id))],
+    [item('remove', 'Delete (undo brings it back)', 'trash', act('rule-remove', r.id))],
+  );
+}
+
 function filterItems(tab: 'plans' | 'orchestrator'): Entry[] {
   const f = getStore().filters[tab] as string[];
   const opts = tab === 'plans' ? STATUSES.map((s) => ({ id: s.id as string, label: s.label })) : [{ id: 'pending', label: 'Pending' }, { id: 'queued', label: 'Queued' }, { id: 'pipeline', label: 'In the pipeline' }, { id: 'done', label: 'Landed and failed' }];
-  return opts.map((o) => item(`f-${o.id}`, o.label, f.includes(o.id) ? 'check' : 'minus', act('sliders', tab, o.id)));
+  return opts.map((o) => item(`f-${o.id}`, o.label, f.includes(o.id) ? 'check' : 'minus', act('filter', tab, o.id)));
 }
 
 function backgroundMenu(tab: string): Entry[] {
   const s = getStore();
   if (tab === 'plans') return groups([item('new', 'New plan', 'plus', act('new-plan'))], s.state?.undo ? [item('undo', `Undo: bring back ${s.state.undoLabel || 'the last removal'}`, 'undo', act('undo'))] : [], sub('sliders', 'Show', 'sliders', filterItems('plans')), [item('reload', 'Reload', 'refresh', act('reload'))]);
   if (tab === 'orchestrator') return groups(sub('sliders', 'Show', 'sliders', filterItems('orchestrator')), [item('reload', 'Reload', 'refresh', act('reload'))]);
+  if (tab === 'rules') return groups([item('new', 'New rule', 'plus', act('new-rule'))], s.state?.ruleUndo ? [item('undo', `Undo: bring back ${s.state.ruleUndoLabel || 'the last deleted rule'}`, 'undo', act('rule-undo'))] : [],
+    [item('off', s.showOff ? 'Hide the rules that are off' : 'Show the rules that are off too', s.showOff ? 'check' : 'minus', act('rules-show-off'))], [item('reload', 'Reload', 'refresh', act('reload'))]);
   const q = s.query;
   return groups(
     sub('set', 'Source set', 'folder', [{ id: '', label: 'Every set' }, ...(s.archive ? Object.keys(s.archive.counts.sourceSet).map((x) => ({ id: x, label: x })) : [])].map((o) => item(`s-${o.id || 'all'}`, o.label, q.source === o.id ? 'check' : 'minus', act('archive-filter', 'source', o.id || 'all')))),
@@ -155,7 +171,7 @@ function textMenu(el: HTMLTextAreaElement | HTMLInputElement): Entry[] {
   );
 }
 
-const TABS: [string, string, string][] = [['plans', 'Plans', 'branch'], ['orchestrator', 'Orchestrator', 'layers'], ['archive', 'Archive', 'box']];
+const TABS: [string, string, string][] = [['plans', 'Plans', 'branch'], ['orchestrator', 'Orchestrator', 'layers'], ['archive', 'Archive', 'box'], ['rules', 'Rules', 'shield']];
 
 /** The menu for the element under the pointer (the closest target wins). */
 export function menuFor(el: Element): Entry[] {
@@ -173,6 +189,7 @@ export function menuFor(el: Element): Entry[] {
     case 'step': { const it = byId(a); return it ? stepMenu(it, b, 'plans') : []; }
     case 'bstep': { const it = byId(a); return it ? stepMenu(it, b, 'orchestrator') : []; }
     case 'archive': return archiveMenu(a, b);
+    case 'rule': { const r = ruleById(a); return r ? ruleMenu(r) : []; }
     case 'tabs': return TABS.filter(([id]) => id !== getStore().tab).map(([id, label, icon]) => item(`tab-${id}`, `Go to ${label}`, icon, act('tab', id)));
     case 'bg': return backgroundMenu(a);
     default: return [];

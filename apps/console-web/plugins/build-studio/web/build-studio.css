@@ -78,3 +78,8 @@ textarea.axp-bs-autotext.axp-bs-step__text { font-size: var(--fx-type-scale-sm);
 /* the page's own menu sits where the console's would */
 .axp-bs-ctx { position: fixed; }
 .axp-bs-search { min-width: 0; flex: 1 1 auto; }
+
+/* scope pickers (a rule's "Applies to", a plan's kind of build): a wrapping row of checkboxes */
+.axp-bs-scopes { display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-sm) var(--fx-dens-gap-lg); margin: 0; padding: var(--fx-dens-gap-md); border: var(--fx-border-w) solid var(--fx-border); border-radius: var(--fx-radius-md); min-width: 0; }
+.axp-bs-scopes > legend { font-size: var(--fx-type-scale-sm); color: var(--fx-muted); padding-inline: var(--fx-dens-gap-xs); }
+.axp-bs-scopes > .axp-bs-muted { flex-basis: 100%; margin: 0; }

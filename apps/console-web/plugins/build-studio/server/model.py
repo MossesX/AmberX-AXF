@@ -3,11 +3,12 @@ queue, and the archive row shape. Pure functions over the store document; no I/O
 
 The store document (plugins/build-studio/store.json; axf-data rows: build_studio_items + build_studio_steps):
 
-    { $axf: "build-studio-store@1", rev, undo: [ { kind: plan|step, at, by, index, plan?, item } ], items: [ Item ] }
+    { $axf: "build-studio-store@1", rev, undo: [ { kind: plan|step, at, by, index, plan?, item } ], items: [ Item ],
+      rules: [ Rule ], ruleUndo: [ … ], rulesSeeded: [ id ] }        (the rules table: rules.py)
 
 An Item is a plan and, once sent, the build it becomes (the same row, moved along by `status`):
 
-    { id, kind: "plan", title, notes, status, priority, model, tags, emergency, queueRank,
+    { id, kind: "plan", title, notes, status, priority, model, tags, scopes, emergency, queueRank,
       createdAt, updatedAt, statusAt, sentAt, startedAt, finishedAt, by,
       steps: [ { id, title, text, done, status, model, files, result, createdAt, updatedAt } ],
       build: { pipeline: { adapter, state, note, at }, branch, pr, prUrl, ci: { state, url, at }, fixPrs: [ … ], mergeQueue: … },
@@ -42,6 +43,17 @@ HISTORY_MAX = 60
 TITLE_MAX = 300
 TEXT_MAX = 100_000
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
+SCOPE_RE = re.compile(r"^[a-z][a-z0-9-]{0,30}$")   # a build's scopes pick which rules it reads (rules.py, contract.json → ruleScopes)
+
+
+def scopes(v: Any) -> list[str]:
+    """A build's scopes (ui, server, data, …; empty = not said, so it reads every rule that is on)."""
+    out: list[str] = []
+    for s in v if isinstance(v, list) else []:
+        s = str(s).strip().lower()
+        if SCOPE_RE.match(s) and s != "all" and s not in out:
+            out.append(s)
+    return out[:12]
 
 
 class Refused(Exception):
@@ -97,6 +109,7 @@ def norm_item(it: dict) -> dict:
         **it, "kind": "plan", "title": _text(it.get("title"), TITLE_MAX) or "Untitled plan", "notes": _text(it.get("notes")),
         "status": status, "priority": it.get("priority") if it.get("priority") in PRIORITIES else "",
         "model": it.get("model") if it.get("model") in MODELS else "", "tags": [str(t)[:40] for t in it.get("tags") or [] if str(t).strip()][:20],
+        "scopes": scopes(it.get("scopes")),
         "emergency": bool(it.get("emergency")), "queueRank": float(it.get("queueRank") or 0),
         "createdAt": at, "updatedAt": it.get("updatedAt") or at, "statusAt": it.get("statusAt") or at,
         "sentAt": it.get("sentAt") or "", "startedAt": it.get("startedAt") or "", "finishedAt": it.get("finishedAt") or "",
@@ -183,18 +196,18 @@ def _clamp(i: Any, n: int) -> int:
 # ── plans ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 def add_plan(doc: dict, title: str, notes: str = "", *, priority: str = "", model: str = "", tags: list | None = None, index: Any = None,
-             steps: list | None = None, by: str = "") -> dict:
+             steps: list | None = None, by: str = "", scopes: list | None = None) -> dict:
     """A new plan: always **planned** (Brett, Dec 12 2026). `index` places it in the Plans list (default: the top)."""
     at = now()
     it = norm_item({"id": new_id("p"), "title": _title(title), "notes": _text(notes), "status": "planned", "priority": priority, "model": model,
-                    "tags": tags or [], "createdAt": at, "updatedAt": at, "statusAt": at, "by": by,
+                    "tags": tags or [], "scopes": scopes or [], "createdAt": at, "updatedAt": at, "statusAt": at, "by": by,
                     "steps": [{"title": s} if isinstance(s, str) else s for s in steps or []],
                     "history": [{"at": at, "by": by, "from": "", "to": "planned", "why": "new plan"}]})
     doc["items"].insert(_clamp(0 if index is None else index, len(doc["items"])), it)
     return it
 
 
-EDIT_FIELDS = ("title", "notes", "priority", "model", "tags")
+EDIT_FIELDS = ("title", "notes", "priority", "model", "tags", "scopes")
 
 
 def edit_plan(doc: dict, ref: Any, patch: dict, by: str = "") -> dict:
@@ -218,6 +231,8 @@ def edit_plan(doc: dict, ref: Any, patch: dict, by: str = "") -> dict:
         it["model"] = patch["model"]
     if "tags" in patch:
         it["tags"] = [str(t)[:40] for t in patch["tags"] or [] if str(t).strip()][:20]
+    if "scopes" in patch:
+        it["scopes"] = scopes(patch["scopes"] if isinstance(patch["scopes"], list) else [patch["scopes"]] if patch["scopes"] else [])
     _touch(it)
     return it
 

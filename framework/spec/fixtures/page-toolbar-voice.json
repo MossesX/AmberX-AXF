@@ -109,6 +109,34 @@
       "asset": "build-studio-plans"
     },
     {
+      "phrase": "press new rule on the build studio: rules toolbar",
+      "toolbar": "build-studio.rules",
+      "button": "new-rule",
+      "address": "toolbar:build-studio.rules/button:new-rule",
+      "asset": "build-studio-rules"
+    },
+    {
+      "phrase": "press undo delete on the build studio: rules toolbar",
+      "toolbar": "build-studio.rules",
+      "button": "rule-undo",
+      "address": "toolbar:build-studio.rules/button:rule-undo",
+      "asset": "build-studio-rules"
+    },
+    {
+      "phrase": "press rules that are off on the build studio: rules toolbar",
+      "toolbar": "build-studio.rules",
+      "button": "show-off",
+      "address": "toolbar:build-studio.rules/button:show-off",
+      "asset": "build-studio-rules"
+    },
+    {
+      "phrase": "press reload on the build studio: rules toolbar",
+      "toolbar": "build-studio.rules",
+      "button": "reload",
+      "address": "toolbar:build-studio.rules/button:reload",
+      "asset": "build-studio-rules"
+    },
+    {
       "phrase": "press sync chats on the chats toolbar",
       "toolbar": "chat-viewer",
       "button": "sync",

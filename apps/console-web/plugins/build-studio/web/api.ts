@@ -16,7 +16,8 @@ export const DIALOGS = { moveStep: 'build-studio.move-step', confirm: 'build-stu
 export const api = pluginApi(FOLDER, TITLE, { unavailable: 'Build Studio is switched off or its server part is not running.' });
 
 export type Status = 'planned' | 'pending' | 'queued' | 'splitting' | 'building' | 'testing' | 'built' | 'fix-pr' | 'landing' | 'landed' | 'failed';
-export type Tab = 'plans' | 'orchestrator' | 'archive';
+export type Tab = 'plans' | 'orchestrator' | 'archive' | 'rules';
+export const TABS: Tab[] = ['plans', 'orchestrator', 'archive', 'rules'];
 export interface StatusDef { id: Status; label: string; tone: string; stage: 'plan' | 'queue' | 'pipeline' | 'done'; by: string; notStarted?: boolean; help: string }
 export const STATUSES = contract.statuses as StatusDef[];
 export const STATUS = Object.fromEntries(STATUSES.map((s) => [s.id, s])) as Record<Status, StatusDef>;
@@ -24,6 +25,9 @@ export const STUDIO_MOVES = contract.studio as Partial<Record<Status, Status[]>>
 export const SOURCE_SETS = contract.sourceSets as { id: string; label: string }[];
 export const PRIORITIES = contract.priorities as string[];
 export const MODELS = contract.models as string[];
+export interface RuleScope { id: string; label: string; help?: string }
+export const RULE_SCOPES = contract.ruleScopes as RuleScope[];
+export const scopeLabel = (id: string) => RULE_SCOPES.find((x) => x.id === id)?.label ?? id;
 
 export interface Step { id: string; title: string; text: string; done: boolean; status: string; model: string; files: string[]; result: string; createdAt: string; updatedAt: string }
 export interface History { at: string; by: string; from: string; to: string; why: string }
@@ -35,13 +39,21 @@ export interface Build {
   merged?: { sha?: string; at?: string };
 }
 export interface Item {
-  id: string; kind: 'plan'; title: string; notes: string; status: Status; priority: string; model: string; tags: string[];
+  id: string; kind: 'plan'; title: string; notes: string; status: Status; priority: string; model: string; tags: string[]; scopes: string[];
   emergency: boolean; queueRank: number; createdAt: string; updatedAt: string; statusAt: string; sentAt: string; startedAt: string; finishedAt: string; by: string;
   steps: Step[]; build: Build; history: History[]; pr?: number;
   label: string; tone: string; stage: StatusDef['stage']; next: Status[]; editable: boolean; stepsDone: number;
 }
 export interface Pipeline { id: string; label?: string; built: boolean; state: string; note: string }
-export interface State { ok: boolean; rev: number; items: Item[]; queue: string[]; counts: Partial<Record<Status, number>>; undo: number; undoLabel: string; pipeline: Pipeline }
+/** One row of the rules table (server/rules.py): only rules that are on reach a build, in this order. */
+export interface Rule {
+  id: string; title: string; text: string; why: string; appliesTo: string[]; on: boolean;
+  createdAt: string; createdBy: string; updatedAt: string; updatedBy: string; order: number; scopeLabels: string[];
+}
+export interface State {
+  ok: boolean; rev: number; items: Item[]; queue: string[]; counts: Partial<Record<Status, number>>; undo: number; undoLabel: string; pipeline: Pipeline;
+  rules: Rule[]; ruleUndo: number; ruleUndoLabel: string; ruleScopes: RuleScope[];
+}
 export interface ArchiveRow { id: string; kind: 'plan' | 'step' | 'build-record'; title: string; status: string; sourceSet: string; sourceId?: string; archivedAt: string; archivedBy: string; reason: string; plan?: { id: string; title: string } }
 export interface ArchiveFull extends ArchiveRow { item: Partial<Item> & { source?: Record<string, unknown>; text?: string } }
 export interface ArchivePage { rows: ArchiveRow[]; total: number; offset: number; limit: number; counts: { sourceSet: Record<string, number>; kind: Record<string, number> } }
@@ -54,13 +66,15 @@ interface Store {
   tab: Tab; selected: string | null; build: string | null;
   archive: ArchivePage | null; archiveError: string; query: ArchiveQuery; openRow: ArchiveFull | null;
   filters: { plans: string[]; orchestrator: string[] };
+  /** the Rules tab: the rule open in its editor, and whether rules that are off are listed */
+  rule: string | null; showOff: boolean;
   editStep: string | null;
   expanded: string[];
 }
 let store: Store = {
   state: null, error: '', busy: false, tab: 'plans', selected: null, build: null,
   archive: null, archiveError: '', query: { q: '', source: '', kind: '', limit: 100 }, openRow: null,
-  filters: { plans: ['planned', 'pending'], orchestrator: ['pending', 'queued', 'pipeline'] }, editStep: null, expanded: [],
+  filters: { plans: ['planned', 'pending'], orchestrator: ['pending', 'queued', 'pipeline'] }, rule: null, showOff: true, editStep: null, expanded: [],
 };
 const subs = new Set<() => void>();
 const set = (p: Partial<Store>) => { store = { ...store, ...p }; subs.forEach((f) => f()); };
@@ -70,8 +84,15 @@ export const bindRuntime = (r: AxfRuntime) => {
   rt = r;
   // the status filters are remembered (per device, like the grids' columns)
   const read = (tab: 'plans' | 'orchestrator') => { const v = r.settings.get(`build-studio.filters.${tab}`); return Array.isArray(v) ? (v as string[]) : store.filters[tab]; };
-  set({ filters: { plans: read('plans'), orchestrator: read('orchestrator') } });
+  set({ filters: { plans: read('plans'), orchestrator: read('orchestrator') }, showOff: r.settings.get('build-studio.rules.showOff') !== false });
 };
+
+/** List the rules that are off too, or only the ones that are on (remembered per device). */
+export function setShowOff(on?: boolean) {
+  const v = on ?? !store.showOff;
+  set({ showOff: v });
+  rt?.settings.set('build-studio.rules.showOff', v);
+}
 
 /** Show or hide one status group in a tab's grid (the toolbar toggles, the menu's Show submenu, voice). */
 export function toggleFilter(tab: 'plans' | 'orchestrator', f: string, on?: boolean) {
@@ -90,7 +111,7 @@ export async function reload(): Promise<void> {
     try {
       const r = await api.call<State>('state');
       if (!r.ok) throw new Error('no data');
-      const next = JSON.stringify([r.rev, r.items, r.pipeline]);
+      const next = JSON.stringify([r.rev, r.items, r.pipeline, r.rules]);
       if (next !== wire || !store.state) { wire = next; set({ state: r, error: '' }); } else if (store.error) set({ error: '' });
     } catch (e) { set({ error: (e as Error).message }); } finally { loading = null; }
   })();
@@ -123,13 +144,14 @@ export function useStudio(): Store {
   }, []);
   return s;
 }
+export const ruleById = (id: string | null | undefined) => (id ? store.state?.rules.find((r) => r.id === id) ?? null : null);
 export const byId = (id: string | null | undefined) => (id ? store.state?.items.find((i) => i.id === id) ?? null : null);
 
 /* ---------------------------------------------------------------- writes */
 
 export function toast(message: string, kind: 'success' | 'info' | 'warning' | 'danger' = 'success') { rt?.toast(message, kind, TITLE); }
 
-interface OpResult { ok: boolean; say?: string; item?: Item; step?: Step; row?: ArchiveRow; deleted?: string }
+interface OpResult { ok: boolean; say?: string; item?: Item; step?: Step; row?: ArchiveRow; deleted?: string; rule?: Rule; added?: string[] }
 async function op(path: string, body: Record<string, unknown>, opts: { archive?: boolean; quiet?: boolean } = {}): Promise<OpResult | null> {
   set({ busy: true });
   try {
@@ -145,7 +167,7 @@ async function op(path: string, body: Record<string, unknown>, opts: { archive?:
 }
 
 export const addPlan = (o: { title: string; notes?: string; index?: number; steps?: string[] }) => op('add', o).then((r) => { if (r?.item) set({ selected: r.item.id, tab: 'plans' }); return r; });
-export const editPlan = (id: string, patch: Partial<Pick<Item, 'title' | 'notes' | 'priority' | 'model' | 'tags'>>) => op('edit', { id, patch }, { quiet: true });
+export const editPlan = (id: string, patch: Partial<Pick<Item, 'title' | 'notes' | 'priority' | 'model' | 'tags' | 'scopes'>>) => op('edit', { id, patch }, { quiet: true });
 export const removePlan = (id: string) => op('remove', { id });
 export const undo = () => op('undo', {});
 export const duplicatePlan = (id: string) => op('duplicate', { id }).then((r) => { if (r?.item) set({ selected: r.item.id }); return r; });
@@ -169,6 +191,23 @@ export async function archiveDelete(rowId: string) {
   catch (e) { toast((e as Error).message, 'danger'); return null; } finally { set({ busy: false }); }
 }
 export const say = (text: string) => op('say', { text }, { archive: true });
+
+/* ---------------------------------------------------------------- the rules table (each is the server route of the same name) */
+
+export type RulePatch = Partial<Pick<Rule, 'title' | 'text' | 'why' | 'appliesTo' | 'on'>>;
+export const addRule = (o: { title: string; text?: string; why?: string; appliesTo?: string[]; index?: number }) =>
+  op('rule-add', o).then((r) => { if (r?.rule) set({ rule: r.rule.id, tab: 'rules' }); return r; });
+export const editRule = (id: string, patch: RulePatch) => op('rule-edit', { id, patch }, { quiet: true });
+export const ruleOn = (id: string, on?: boolean) => op('rule-on', { id, ...(on === undefined ? {} : { on }) });
+export const ruleScope = (id: string, scope: string, on?: boolean) => op('rule-scope', { id, scope, ...(on === undefined ? {} : { on }) }, { quiet: true });
+export const moveRule = (id: string, o: { index?: number; delta?: number }) => op('rule-move', { id, ...o }, { quiet: true });
+export const removeRule = (id: string) => op('rule-remove', { id }).then((r) => { if (r && store.rule === id) set({ rule: null }); return r; });
+export const undoRule = () => op('rule-undo', {}).then((r) => { if (r?.rule) set({ rule: r.rule.id }); return r; });
+
+/** A rule as text (Copy text): its title, text, why and scopes. */
+export function ruleText(r: Pick<Rule, 'title' | 'text' | 'why' | 'scopeLabels' | 'on'>): string {
+  return [`${r.title}${r.on ? '' : ' (off)'}`, r.text, r.why ? `Why: ${r.why}` : '', `Applies to: ${r.scopeLabels.join(', ')}`].filter(Boolean).join('\n\n');
+}
 
 /** A plan as Markdown (Copy text): title, status, notes, steps. */
 export function planText(it: Pick<Item, 'title' | 'notes' | 'steps'> & { status?: string }): string {

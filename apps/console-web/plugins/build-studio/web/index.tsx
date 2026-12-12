@@ -1,5 +1,5 @@
 /**
- * Build Studio console plugin (ai.amberx.axf.console.build-studio): Plans, the Orchestrator and the Archive in one
+ * Build Studio console plugin (ai.amberx.axf.console.build-studio): Plans, the Orchestrator, the Archive and the Rules in one
  * plugin and one store, with the pipeline wired (build-pipeline@1) but not built. Every menu item and button is a
  * registered action (`build-studio.<verb>:<args…>`), so each is also a console-control@1 function: REST
  * /api/console-control, MCP console_control_*, `axf console`, and voice. Deep link: `build-studio.focus:<id or words>`.
@@ -9,6 +9,7 @@ import { PluginLifecyclePanel } from '@console/pluginLifecycle';
 import {
   DIALOGS, FOLDER, ID, TITLE, VIEW, addPlan, addStep, archivePlan, archiveSend, archiveStep, bindRuntime, byId, copyText, duplicatePlan, editPlan, editStep, getStore,
   movePlan, moveStep, openArchiveRow, patchStore, planText, queueMove, recall, reload, reloadArchive, removePlan, removeStep, say, send, toggleFilter, toggleStep, undo, unarchive,
+  addRule, moveRule, removeRule, ruleById, ruleOn, ruleScope, ruleText, setShowOff, undoRule, editRule, TABS,
   api, type ArchiveFull, type Tab,
 } from './api';
 import { GRIDS, lastText } from './ctxmenu';
@@ -39,7 +40,7 @@ export const plugin: AxfWebLibrary = {
 
     // pages and focus
     actions.register('build-studio.open', () => rt.navigate(VIEW), { label: 'Build Studio: open', params: false });
-    actions.register('build-studio.tab', ([t = 'plans']) => { rt.navigate(VIEW); patchStore({ tab: (['plans', 'orchestrator', 'archive'].includes(t) ? t : 'plans') as Tab }); if (t === 'archive') void reloadArchive(); }, { label: 'Build Studio: show a tab (plans, orchestrator, archive)', effect: 'navigate' });
+    actions.register('build-studio.tab', ([t = 'plans']) => { rt.navigate(VIEW); patchStore({ tab: (TABS.includes(t as Tab) ? t : 'plans') as Tab }); if (t === 'archive') void reloadArchive(); }, { label: 'Build Studio: show a tab (plans, orchestrator, archive, rules)', effect: 'navigate' });
     actions.register('build-studio.focus', ([ref = '']) => { rt.navigate(VIEW); void reload().then(() => { const it = find(ref); if (it) patchStore(it.stage === 'plan' ? { tab: 'plans', selected: it.id } : { tab: 'orchestrator', build: it.id }); }); }, { label: 'Build Studio: open one plan or build (id or words)', effect: 'navigate' });
     actions.register('build-studio.select', ([id = '']) => { rt.navigate(VIEW); patchStore({ tab: 'plans', selected: id }); }, { label: 'Build Studio: open a plan in the editor', searchable: false });
     actions.register('build-studio.details', ([id = '']) => { rt.navigate(VIEW); patchStore({ tab: 'orchestrator', build: id }); }, { label: 'Build Studio: open a build\'s details', searchable: false });
@@ -57,6 +58,11 @@ export const plugin: AxfWebLibrary = {
     }, { label: 'Build Studio: move a plan (-1, 1, top, bottom)', searchable: false });
     actions.register('build-studio.priority', ([id = '', p = '']) => { if (need(id)) void editPlan(id, { priority: p === 'none' ? '' : p }); }, { label: 'Build Studio: set a plan\'s priority', searchable: false });
     actions.register('build-studio.model', ([id = '', m = '']) => { if (need(id)) void editPlan(id, { model: m === 'any' ? '' : m }); }, { label: 'Build Studio: set a plan\'s model', searchable: false });
+    actions.register('build-studio.scope', ([id = '', scope = '', how = '']) => {
+      const it = need(id); if (!it || !scope) return;
+      const on = how === 'on' ? true : how === 'off' ? false : !it.scopes.includes(scope);
+      void editPlan(id, { scopes: on ? [...new Set([...it.scopes, scope])] : it.scopes.filter((x) => x !== scope) });
+    }, { label: 'Build Studio: mark a plan as a UI, server or data build (picks the rules it reads; on, off or flip)', searchable: false });
     actions.register('build-studio.copy', ([id = '']) => { const it = need(id); if (it) void copyText(planText(it), 'Copied the plan as text.'); }, { label: 'Build Studio: copy a plan as text', searchable: false });
     actions.register('build-studio.open-pr', ([id = '']) => { const u = byId(id)?.build?.pr?.url; if (u) window.open(u, '_blank', 'noopener'); }, { label: 'Build Studio: open a build\'s PR', searchable: false });
 
@@ -108,6 +114,28 @@ export const plugin: AxfWebLibrary = {
       else if (what === 'paste') void navigator.clipboard?.readText().then((t) => { el.setRangeText(t, el.selectionStart ?? 0, el.selectionEnd ?? 0, 'end'); el.dispatchEvent(new Event('input', { bubbles: true })); });
     }, { label: 'Build Studio: cut, copy, paste or select all in a text box', searchable: false });
 
+    // the rules table: the rules every build reads (each is the server route of the same name)
+    const rule = (ref: string) => {
+      const all = getStore().state?.rules ?? [];
+      const r = ruleById(ref) ?? (/^\d+$/.test(ref) ? all[Number(ref) - 1] : null) ?? all.find((x) => ref.toLowerCase().split(/\s+/).filter(Boolean).every((w) => x.title.toLowerCase().includes(w)));
+      if (!r) rt.toast(`No rule ${ref || '(none named)'} in Build Studio.`, 'warning', TITLE);
+      return r ?? null;
+    };
+    actions.register('build-studio.new-rule', ([title = '']) => { rt.navigate(VIEW); if (title) void addRule({ title }); else { patchStore({ tab: 'rules' }); setTimeout(() => window.dispatchEvent(new Event('build-studio:new-rule')), 50); } }, { label: 'Build Studio: new rule (a title makes it at once: on, all builds)' });
+    actions.register('build-studio.rule-select', ([ref = '']) => { rt.navigate(VIEW); void reload().then(() => { const r = rule(ref); if (r) patchStore({ tab: 'rules', rule: r.id }); }); }, { label: 'Build Studio: open a rule in the editor (id, number or words)', effect: 'navigate' });
+    actions.register('build-studio.rule-on', ([ref = '', how = '']) => { const r = rule(ref); if (r) void ruleOn(r.id, how === 'on' ? true : how === 'off' ? false : undefined); }, { label: 'Build Studio: turn a rule on or off (on, off, or flip)' });
+    actions.register('build-studio.rule-scope', ([ref = '', scope = '', how = '']) => { const r = rule(ref); if (r && scope) void ruleScope(r.id, scope, how === 'on' ? true : how === 'off' ? false : undefined); }, { label: 'Build Studio: what a rule applies to (all, ui, server, data; on, off or flip)', searchable: false });
+    actions.register('build-studio.rule-edit', ([ref = '', field = '', ...text]) => { const r = rule(ref); if (r && ['title', 'text', 'why'].includes(field) && text.length) void editRule(r.id, { [field]: text.join(':') }); else if (r) { rt.navigate(VIEW); patchStore({ tab: 'rules', rule: r.id }); } }, { label: 'Build Studio: change a rule\'s title, text or why (or open it)', searchable: false });
+    actions.register('build-studio.rule-move', ([ref = '', how = '']) => {
+      const r = rule(ref); if (!r) return;
+      const n = getStore().state?.rules.length ?? 0;
+      void moveRule(r.id, how === 'top' ? { index: 0 } : how === 'bottom' ? { index: n } : { delta: Number(how) < 0 ? -1 : 1 });
+    }, { label: 'Build Studio: move a rule (-1, 1, top, bottom)', searchable: false });
+    actions.register('build-studio.rule-remove', ([ref = '']) => { const r = rule(ref); if (r) void removeRule(r.id); }, { label: 'Build Studio: delete a rule (undo brings it back)' });
+    actions.register('build-studio.rule-undo', () => void undoRule(), { label: 'Build Studio: bring back the last deleted rule', params: false });
+    actions.register('build-studio.rule-copy', ([ref = '']) => { const r = rule(ref); if (r) void copyText(ruleText(r), 'Copied the rule.'); }, { label: 'Build Studio: copy a rule as text', searchable: false });
+    actions.register('build-studio.rules-show-off', ([how = '']) => setShowOff(how === 'on' ? true : how === 'off' ? false : undefined), { label: 'Build Studio: list the rules that are off too (on, off, or flip)' });
+
     // voice: one sentence → the change it means (the server's `say`, the same parser MCP and REST use)
     actions.register('build-studio.say', ([text = '']) => { if (text) void say(text); }, { label: 'Build Studio: say a plan command (new plan X, queue X, archive X, …)' });
   },
@@ -115,8 +143,8 @@ export const plugin: AxfWebLibrary = {
     [DIALOGS.moveStep]: { title: 'Move the step to another plan', icon: 'move', searchable: false, render: (props, close) => <MoveStepDialog props={props} close={close} /> },
     [DIALOGS.confirm]: { title: 'Delete forever', icon: 'trash', searchable: false, render: (props, close) => <ConfirmDeleteDialog props={props} close={close} /> },
   },
-  views: { 'build-studio': { title: TITLE, icon: 'hammer', keywords: ['build studio', 'plan studio', 'plans', 'planning', 'orchestrator', 'builds', 'pipeline', 'queue', 'archive', 'steps'], render: () => <BuildStudioPage /> } },
+  views: { 'build-studio': { title: TITLE, icon: 'hammer', keywords: ['build studio', 'plan studio', 'plans', 'planning', 'orchestrator', 'builds', 'pipeline', 'queue', 'archive', 'steps', 'rules', 'build rules'], render: () => <BuildStudioPage /> } },
   nav: { label: 'Plan', items: [{ id: 'build-studio', label: TITLE, icon: 'hammer', view: VIEW }] },
-  settingsTabs: [{ id: FOLDER, label: 'Build Studio', icon: 'hammer', parent: 'plugins', order: 43, description: 'Plans, the orchestrator, the archive and the pipeline hook.' }],
+  settingsTabs: [{ id: FOLDER, label: 'Build Studio', icon: 'hammer', parent: 'plugins', order: 43, description: 'Plans, the orchestrator, the archive, the rules every build reads and the pipeline hook.' }],
   settingsPanels: [{ id: 'build-studio.lifecycle', tab: FOLDER, title: 'Install & uninstall', icon: 'package', order: 90, render: () => <PluginLifecyclePanel folder={FOLDER} /> }],
 };
