@@ -8,7 +8,7 @@ plug-in. The pipeline, Plan Studio, and the orchestrator, one plug-in."). Replac
 | Statuses and who may move them | `contract.json` (read by the server and the page) |
 | Model: plans, steps, undo, send / recall, queue, pipeline reports | `server/model.py` |
 | Store: one document + the archive table, moves in one transaction | `server/store.py` |
-| Pipeline hook (wired, not built) | `server/pipeline.py`, `web/pipeline.ts`, [PIPELINE.md](PIPELINE.md) |
+| Pipeline hook (live: the build-pipeline@1 adapter) | `server/pipeline.py`, `web/pipeline.ts`, [PIPELINE.md](PIPELINE.md) |
 | Rules table: the rules every build reads | `server/rules.py` (`rules_for` = the one read), `web/rules.tsx`; PIPELINE.md → The rules |
 | One-time archive import | `server/importer.py`, route `import` |
 | REST / MCP / CLI | `server/__init__.py` (plugin-commands@1: every route is a command) |

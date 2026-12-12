@@ -153,6 +153,8 @@ CV_HOST="$DIR/apps/console-web/plugins/chat-viewer/deploy/host.sh"  # axf-plugin
 [ -f "$CV_HOST" ] && { mapfile -t CV_ARGS < <(bash "$CV_HOST" up) && PLUGIN_ARGS+=("${CV_ARGS[@]}") || say "Chat viewer mounts skipped"; }  # axf-plugin:chat-viewer
 MT_HOST="$DIR/apps/console-web/plugins/maintenance/deploy/host.sh"  # axf-plugin:maintenance
 [ -f "$MT_HOST" ] && { bash "$MT_HOST" up || say "Maintenance host part skipped"; }  # axf-plugin:maintenance
+PV_HOST="$DIR/apps/console-web/plugins/pipeline-v1/deploy/host.sh"  # axf-plugin:pipeline-v1
+[ -f "$PV_HOST" ] && { bash "$PV_HOST" up || say "Pipeline v1 driver not installed"; }  # axf-plugin:pipeline-v1
 _PA=(); for a in "${PLUGIN_ARGS[@]}"; do [ -n "$a" ] && _PA+=("$a"); done; PLUGIN_ARGS=("${_PA[@]}")  # never pass an empty arg to docker run (it would be read as the image name)
 # Sidecars of plugins whose folder is gone (label axf.plugin=<folder>) are removed; nothing is run for them.
 for c in $(docker ps -aq --filter label=axf.plugin); do

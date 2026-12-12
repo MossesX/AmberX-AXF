@@ -5,6 +5,7 @@ route below an MCP tool, a REST command and an `axf build-studio <command>` CLI 
 routes, so a click, a voice command and an agent all go through one set of rules (model.py, contract.json).
 
   GET    state | item/{id} | queue | contract | archive | archive/{id} | pipeline/status | pipeline/next
+  GET    pipeline/running | pipeline/groups                                  what a pipeline on another host reads
   POST   add | edit | remove | undo | duplicate | move                         plans
   POST   step-add | step-edit | step-remove | step-move | step-done           steps
   POST   send | recall | queue-move                                           status: planned → pending | queued, recall
@@ -17,8 +18,8 @@ routes, so a click, a voice command and an agent all go through one set of rules
   POST   say                                                                  one spoken sentence → the change it means
 
 Capabilities: build-studio@1 (the queue and reports, for the pipeline's adapter) and plans@1 ("put it in a plan for
-later": a new planned plan). The pipeline itself is build-pipeline@1 (pipeline.py); until one is installed a stub
-answers and queued builds wait.
+later": a new planned plan). The pipeline itself is build-pipeline@1 (pipeline.py), provided by the pipeline plugin;
+with none switched on queued builds wait.
 """
 from __future__ import annotations
 
@@ -148,7 +149,7 @@ def archive_one(id: str) -> dict[str, Any]:
 
 @router.get("/pipeline/status")
 def pipeline_status() -> dict[str, Any]:
-    """Which pipeline adapter answers (the stub until the real pipeline is installed) and what it says."""
+    """Which pipeline adapter answers (the plugin providing build-pipeline@1; `none` while it is off) and what it says."""
     return {"ok": True, "pipeline": P.status()}
 
 
@@ -159,6 +160,25 @@ def pipeline_next(limit: int = 1) -> dict[str, Any]:
     doc = get().load()
     c = M.control(doc)
     return {"ok": True, "control": c, "next": [P.for_pipeline(_view(it), doc) for it in M.queue(doc)[:min(max(1, min(limit, 50)), c["room"])]]}
+
+
+@router.get("/pipeline/running")
+def pipeline_running() -> dict[str, Any]:
+    """The builds already in the pipeline (splitting … landing) as build-studio@1.running() hands them out (rules, step
+    briefs, step statuses and results), each with its parallel `groups`, plus the brake. What the pipeline's driver on
+    the host reads instead of the in-process capability."""
+    doc = get().load()
+    out = [{**P.for_pipeline(_view(it), doc), "groups": M.parallel_groups(it["steps"])} for it in doc["items"] if it["status"] in M.IN_PIPELINE]
+    return {"ok": True, "control": M.control(doc), "running": out}
+
+
+@router.get("/pipeline/groups")
+def pipeline_groups(id: str = "") -> dict[str, Any]:
+    """One build's steps in parallel groups (steps that share a file never share a group, order kept): ?id=<build>."""
+    try:
+        return {"ok": True, "id": id, "groups": M.parallel_groups(M.find(get().load(), id)["steps"])}
+    except M.Refused as e:
+        raise _fail(e) from None
 
 
 @router.post("/pipeline/pause")

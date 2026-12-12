@@ -3,8 +3,8 @@
  * the toolbar (no tabs). Each row: the build, its status badge, model, steps, a live timer, its PR and its dates (Eastern).
  * Expand a row for its steps; click it for the detail drawer (timeline, steps with results, pipeline, PR, CI, fix PRs).
  *
- * The pipeline is wired, not built (PIPELINE.md): queued builds sit in queue order and say "Waiting for pipeline" until a
- * real pipeline adapter is installed; the banner on top says which adapter answers.
+ * The pipeline is the adapter that provides build-pipeline@1 (Pipeline v1, PIPELINE.md); the banner on top always says
+ * which adapter answers, its state (ready, working, stuck, paused, off) and what its driver did last.
  */
 import { useMemo } from 'react';
 import { Button, IconButton, ModelBadge, Note, PageToolbar, safeHref } from '@console/axf/react';
@@ -28,6 +28,9 @@ function timer(it: Item, now: number): { head: string; a: string } {
   if (it.status === 'pending') return { head: span(now - ts(it.statusAt)), a: 'pending' };
   return { head: '—', a: '' };
 }
+
+/** The pipeline banner's tone by the adapter's state (pipeline/status). */
+const PIPE_TONE: Record<string, 'info' | 'success' | 'warning' | 'danger'> = { working: 'info', ready: 'success', idle: 'success', stuck: 'danger', error: 'danger', paused: 'warning', off: 'warning' };
 
 export function OrchestratorTab() {
   const s = useStudio();
@@ -69,7 +72,7 @@ export function OrchestratorTab() {
     <div className={`axp-bs-split ${cur ? 'has-side' : ''}`}>
       <section className="axp-bs-main" data-bs-ctx="bg|orchestrator" aria-label="Orchestrator">
         <PageToolbar view="build-studio" slot="orchestrator" label="Orchestrator actions" className="axp-bs-toolbar" />
-        {pipe && !pipe.built && <Note tone="info">Pipeline: {pipe.note} Sends and recalls work now; queued builds show “Waiting for pipeline”.</Note>}
+        {pipe && <Note tone={PIPE_TONE[pipe.state] ?? 'info'}>Pipeline: {pipe.label || pipe.id} · {pipe.state}. {pipe.note}</Note>}
         <div className="axp-bs-gridwrap">
           <DataGrid<Item> id={ORCH_GRID} label="Orchestrator: builds" columns={cols} rowId={(r) => r.id} rowLabel={(r) => r.title}
             groups={[{ id: 'builds', title: `${builds.length} build${builds.length === 1 ? '' : 's'}${prefs.sort ? '' : ' · in pipeline order'} · ${queue.length} queued`, rows: ordered, groups: [], fixed: true }]}

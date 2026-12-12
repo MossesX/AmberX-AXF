@@ -189,3 +189,49 @@ def merge_fix(item: dict[str, Any], n: int, fx: dict[str, Any], worktree: Path) 
     note = (f"fix PR #{number} {'was already merged' if already else 'merged'} into {branch} (head {sha[:8]}); "
             + ("CI dispatched" if dispatched else "CI dispatch failed, check-ci waits for a run"))
     return {"number": number, "branch": branch, "sha": sha, "alreadyMerged": already, "dispatched": dispatched, "note": note}
+
+
+def land(item: dict[str, Any], number: int, head: str, cwd: Path) -> dict[str, Any]:
+    """Merge a built build's PR into main: `gh pr view` first (its base must be main and its head the build's branch at
+    the commit whose CI went green; one already merged is not merged twice), then `gh pr merge <n> --merge
+    --match-head-commit <head>` (never --admin, squash, rebase or force: a PR that moved since CI ran is refused by
+    GitHub), then `gh pr view` again for the merge commit. Returns {number, sha, alreadyMerged, note}. Raises ValueError
+    when the PR isn't the build's or isn't open, RuntimeError when gh refuses the merge (a conflict with main, a check)."""
+    branch = f"claude/pv1-{item['id']}"
+    fields = "state,baseRefName,headRefName,headRefOid,mergeCommit"
+    view = json.loads(_run([gh(), "pr", "view", str(number), "--json", fields], cwd) or "{}")
+    if view.get("baseRefName") != BASE or view.get("headRefName") != branch:
+        raise ValueError(f"PR #{number} is not {branch} into {BASE} (base {view.get('baseRefName')!r}, head {view.get('headRefName')!r})")
+    state = str(view.get("state") or "").upper()
+    already = state == "MERGED"
+    if not already:
+        if state != "OPEN":
+            raise ValueError(f"PR #{number} is {state.lower() or 'in no known state'}: nothing to land")
+        if head and view.get("headRefOid") and view["headRefOid"] != head:
+            raise ValueError(f"PR #{number} moved since CI went green (head {str(view['headRefOid'])[:8]}, tested {head[:8]})")
+        _run([gh(), "pr", "merge", str(number), "--merge", *(["--match-head-commit", head] if head else [])], cwd)
+        view = json.loads(_run([gh(), "pr", "view", str(number), "--json", fields], cwd) or "{}")
+        if str(view.get("state") or "").upper() != "MERGED":
+            raise RuntimeError(f"gh pr merge {number} answered, but the PR is {str(view.get('state') or '?').lower()}")
+    sha = str((view.get("mergeCommit") or {}).get("oid") or "")
+    note = f"PR #{number} {'was already merged' if already else 'merged'} into {BASE}" + (f" ({sha[:8]})" if sha else "")
+    return {"number": number, "sha": sha, "alreadyMerged": already, "note": note}
+
+
+def delete_branches(item: dict[str, Any], cwd: Path) -> list[str]:
+    """After a build landed: delete its pushed branches on origin (the build's and its fix branches). Best effort."""
+    base = f"claude/pv1-{item['id']}"
+    out = []
+    try:
+        refs = _run(["git", "ls-remote", "--heads", "origin", base, f"{base}-fix*"], cwd).splitlines()
+    except RuntimeError:
+        return out
+    for line in refs:
+        ref = line.split("\t")[-1].removeprefix("refs/heads/")
+        if ref == base or ref.startswith(f"{base}-fix"):
+            try:
+                _run(["git", "push", "-q", "origin", "--delete", ref], cwd)
+                out.append(ref)
+            except RuntimeError:
+                pass
+    return out

@@ -152,8 +152,8 @@ def run_suite(mode: str) -> None:
     r = post("send", {"id": a["id"], "to": "pending"})
     check(r["item"]["status"] == "pending" and r["item"]["sentAt"], "planned → pending")
     r = post("send", {"id": a["id"], "to": "queued"})
-    check(r["item"]["status"] == "queued" and r["item"]["build"]["pipeline"]["note"] == PIPE.WAITING and r["item"]["build"]["pipeline"]["adapter"] == "stub",
-          "pending → queued; the stub adapter accepts it: Waiting for pipeline")
+    check(r["item"]["status"] == "queued" and r["item"]["build"]["pipeline"]["note"] == PIPE.WAITING and r["item"]["build"]["pipeline"]["adapter"] == "none",
+          "pending → queued; with no pipeline on it waits: Waiting for pipeline")
     post("send", {"id": a["id"], "to": "queued"}, 409)
     post("step-add", {"id": b["id"], "title": "Only step"})
     r = post("send", {"id": b["id"], "to": "queued", "emergency": True})
@@ -384,8 +384,10 @@ def run_rules(mode: str) -> None:
     class Spy:
         id, label, built = "spy", "Spy", False
         def status(self): return {"id": "spy", "built": False, "state": "waiting", "note": ""}  # noqa: E704
-        def accept(self, item): seen.append(item); return PIPE.STUB.accept(item)  # noqa: E702,E704
-        def recall(self, item): return PIPE.STUB.recall(item)  # noqa: E704
+        def accept(self, item):  # noqa: E301
+            seen.append(item)
+            return {"ok": True, "state": "waiting", "note": f"Spy took it · {len(item['rules'])} rules in every step's brief", "rules": [r["id"] for r in item["rules"]]}
+        def recall(self, item): return {"ok": True, "state": "recalled", "note": "Recalled"}  # noqa: E301,E704
     plugin_services.provide("build-pipeline@1", Spy(), "spy-pipeline")
     try:
         post("send", {"id": pid, "to": "queued"})
@@ -402,7 +404,7 @@ def run_rules(mode: str) -> None:
     check("Files this step may touch" not in step["brief"], "a step with no files lists none")
     it = next(i for i in items() if i["id"] == pid)
     check(it["build"]["pipeline"]["rules"] == [x["id"] for x in got["rules"]] and "2 rules in every step's brief" in it["build"]["pipeline"]["note"],
-          "the stub adapter includes the rules (kept on build.pipeline)")
+          "the adapter's answer keeps the rule ids it got (build.pipeline.rules)")
     check("rules" not in it and "brief" not in it["steps"][0], "the store's item is never changed by the hand-over copy")
     nx = get("pipeline/next")["next"][0]
     check(nx["id"] == pid and [x["id"] for x in nx["rules"]] == [x["id"] for x in got["rules"]] and nx["steps"][0]["brief"] == step["brief"], "GET pipeline/next carries the same rules and briefs")
@@ -416,6 +418,9 @@ def run_rules(mode: str) -> None:
           and "Files this step may touch:\n- web/a.tsx" in b2["brief"]
           and b2["brief"].index("Step: Add a button") < b2["brief"].index("Files this step") < b2["brief"].index("Done means:"),
           "the brief template: rules, step, its files, then Done means with the step's own checks first")
+    run0 = get("pipeline/running")
+    check(run0["running"] == [] and run0["control"]["cap"] == 1, "GET pipeline/running: nothing in the pipeline yet, with the brake")
+    check(get(f"pipeline/groups?id={pid}")["groups"] == [[sid0]], "GET pipeline/groups: one build's parallel groups")
     want_b, want_s = ts_fields("QueuedBuild"), ts_fields("PipelineStep")
     nxt = get("pipeline/next")["next"][0]
     check(not [k for k, req in want_b.items() if req and k not in nxt], f"every QueuedBuild field web/pipeline.ts requires is sent (missing: {[k for k, r in want_b.items() if r and k not in nxt]})")
@@ -444,7 +449,9 @@ def run_pure() -> None:
     check([s["id"] for s in M.retest_steps(steps, ["b"])] == ["s1", "s3", "s4"], "a fix retests only the steps whose files it touches")
     check(set(M.STUDIO_MOVES) <= set(M.STATUSES) and all(t in M.STATUSES for v in M.PIPELINE_MOVES.values() for t in v), "every status in the contract is known")
     check(not set(M.STUDIO_MOVES.get("planned", [])) & {"splitting", "building", "landed"}, "a person never moves a plan into a pipeline status")
-    check(PIPE.adapter() is PIPE.STUB and PIPE.status()["built"] is False, "no pipeline installed: the stub answers (built: false)")
+    check(not hasattr(PIPE, "StubAdapter") and not hasattr(PIPE, "STUB"), "there is no stub adapter")
+    check(PIPE.adapter() is None and PIPE.status()["id"] == "none" and PIPE.status()["state"] == "off" and PIPE.status()["built"] is False,
+          "no pipeline on: status says off (built: false), nothing answers in its place")
 
     class Real:
         id, label, built = "real", "Real", True

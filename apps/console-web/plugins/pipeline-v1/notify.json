@@ -1,0 +1,32 @@
+{
+  "$axf": "notify-types@1",
+  "types": [
+    {
+      "id": "pipeline-v1.stuck",
+      "label": "Pipeline build stuck",
+      "group": "builds",
+      "app": "console",
+      "source": "Pipeline v1",
+      "description": "A build in the pipeline can't move (a step failed, a run or CI has gone quiet too long, a merge was refused). It holds the line until it moves again or is given up; the alert resolves itself when it moves.",
+      "match": { "source": "pipeline-v1", "keyPrefix": "pipeline-v1:stuck:" }
+    },
+    {
+      "id": "pipeline-v1.landed",
+      "label": "Pipeline build landed",
+      "group": "builds",
+      "app": "console",
+      "source": "Pipeline v1",
+      "description": "A build went all the way through the pipeline and its PR merged into main.",
+      "match": { "source": "pipeline-v1", "keyPrefix": "pipeline-v1:landed:" }
+    },
+    {
+      "id": "pipeline-v1.failed",
+      "label": "Pipeline gave up on a build",
+      "group": "builds",
+      "app": "console",
+      "source": "Pipeline v1",
+      "description": "CI stayed red after the fix cap (Build Studio's fixCap), so the pipeline reported the build failed.",
+      "match": { "source": "pipeline-v1", "keyPrefix": "pipeline-v1:failed:" }
+    }
+  ]
+}

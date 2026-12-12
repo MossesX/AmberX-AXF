@@ -23,7 +23,14 @@ fix-pr on its own branch (attempt n of Build Studio's fixCap; past it the build 
 opens that attempt's own PR stacked on the build's branch and reports it (or the attempt abandoned), and while a fix PR
 is open `check_ci()` reads the fix branch's CI; `merge_fix()` merges a green fix PR into the build's branch (gh pr merge
 --merge, the build's worktree fast-forwarded, CI dispatched once) and reports it merged, so check_ci reads the build
-branch again. The lander comes in a later round; until then `built` stays false.
+branch again. `land()` merges a built build's PR into main (built -> landing -> landed, gh pr merge --merge
+--match-head-commit, never admin) and removes its worktrees and branches; `give_up()` reports a stuck build failed
+when Brett says so (it frees the line; he re-plans it).
+
+The pieces still only run when called. The **driver** (server/driver.py, run on the VPS host by drive.py from a cron
+line that deploy/host.sh installs) calls them in order every two minutes, so a queued build moves on its own; it posts
+what each pass did to `POST driver` (kept in memory here) and Build Studio's pipeline status shows it. The hands (git,
+gh, headless runs) need the host: in the console container they answer refused with why (launcher.host_ready).
 """
 from __future__ import annotations
 
@@ -33,6 +40,8 @@ from typing import Any
 
 import plugin_services
 from fastapi import APIRouter, HTTPException, Request
+
+import time
 
 from . import fixer, launcher, prci
 from .runner import plan_steps
@@ -52,6 +61,12 @@ def studio() -> Any:
 
 def _refusal(e: Exception) -> str:
     return str(getattr(e, "detail", "") or e)[:300]
+
+
+def _no_hands(bid: str | None) -> dict[str, Any] | None:
+    """A refusal when this process can't do git / gh / headless work (the console container), else None."""
+    why = launcher.host_ready()
+    return {"ok": False, "id": bid, "state": "refused", "note": why} if why else None
 
 
 def groups_note(groups: list[list[str]], steps: list[dict]) -> str:
@@ -164,6 +179,8 @@ def run_step(item_id: str = "", step_id: str = "", by: str = "pipeline-v1") -> d
     c = s.control()
     if c.get("paused"):
         return {"ok": False, "id": b["id"], "state": "refused", "note": f"paused{': ' + c['why'] if c.get('why') else ''}: no step starts"}
+    if (nh := _no_hands(b["id"])):
+        return nh
     plan = plan_steps(s.parallel_groups(b["id"]), b.get("steps") or [])
     if not plan["run"]:
         return {"ok": True, "id": b["id"], "state": plan["state"], "note": plan["note"]}
@@ -232,6 +249,8 @@ def open_pr(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1") -
     c = s.control()
     if c.get("paused"):
         return {"ok": False, "id": b["id"], "state": "refused", "note": f"paused{': ' + c['why'] if c.get('why') else ''}: no PR is opened"}
+    if (nh := _no_hands(b["id"])):
+        return nh
     plan = plan_steps(s.parallel_groups(b["id"]), b.get("steps") or [])
     if plan["state"] != "all-done":
         return {"ok": False, "id": b["id"], "state": "refused", "note": f"not every step is done ({plan['note']})"}
@@ -264,6 +283,8 @@ def check_ci(item_id: str = "", by: str = "pipeline-v1") -> dict[str, Any]:
     b = _in(s, "testing", item_id)
     if b is None:
         return {"ok": True, "state": "none", "note": f"{item_id} is not testing" if item_id else "no build is testing"}
+    if (nh := _no_hands(b["id"])):
+        return nh
     fix = open_fix(b)
     if fix and fix[1].get("state") == "green":
         return {"ok": True, "id": b["id"], "state": "waiting", "fix": fix[0],
@@ -324,6 +345,8 @@ def fix_pr(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1") ->
             except Exception as e:  # noqa: BLE001
                 out.update(ok=False, refused=_refusal(e))
         return out
+    if not dry_run and (nh := _no_hands(b["id"])):
+        return nh
     try:
         plan = fixer.fix_plan(b, n)
     except ValueError as e:
@@ -371,6 +394,8 @@ def collect_fix(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1
     c = s.control()
     if c.get("paused"):
         return {"ok": False, "id": b["id"], "state": "refused", "note": f"paused{': ' + c['why'] if c.get('why') else ''}: no fix PR is opened"}
+    if (nh := _no_hands(b["id"])):
+        return nh
     n = len((b.get("build") or {}).get("fixPrs") or []) + 1
     try:
         plan = fixer.fix_plan(b, n)
@@ -435,6 +460,8 @@ def merge_fix(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1")
     c = s.control()
     if c.get("paused"):
         return {"ok": False, "id": b["id"], "state": "refused", "note": f"paused{': ' + c['why'] if c.get('why') else ''}: no fix PR is merged"}
+    if (nh := _no_hands(b["id"])):
+        return nh
     n, fx = fix
     wt = launcher.data_dir() / "worktrees" / b["id"]
     if not wt.is_dir():
@@ -457,6 +484,90 @@ def merge_fix(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1")
     return out
 
 
+def land(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1") -> dict[str, Any]:
+    """Land a built build: report built -> landing, merge its PR into main (prci.land: gh pr merge --merge
+    --match-head-commit at the head whose CI went green, never admin), report landing -> landed with the merge commit,
+    then remove its worktrees and branches. A build already landing (a pass cut off half way) carries on. A merge gh
+    refuses (a conflict with main, the PR moved) reports landing -> built with why, and the build holds the line until
+    Brett looks. Refused while paused. dry_run: say what would happen."""
+    s = studio()
+    b = _in(s, "landing", item_id) or _in(s, "built", item_id)
+    if b is None:
+        return {"ok": True, "state": "none", "note": f"{item_id} is not built" if item_id else "no build is built"}
+    c = s.control()
+    if c.get("paused"):
+        return {"ok": False, "id": b["id"], "state": "refused", "note": f"paused{': ' + c['why'] if c.get('why') else ''}: nothing lands"}
+    pr = (b.get("build") or {}).get("pr") or {}
+    if not isinstance(pr.get("number"), int):
+        return {"ok": False, "id": b["id"], "state": "refused", "note": f"{b['id']} has no PR to land"}
+    if dry_run:
+        return {"ok": True, "id": b["id"], "state": "plan", "dryRun": True, "note": f"would merge PR #{pr['number']} into main and clean up"}
+    if (nh := _no_hands(b["id"])):
+        return nh
+    wt = launcher.data_dir() / "worktrees" / b["id"]
+    try:
+        head = launcher._git(wt, "rev-parse", "HEAD")[0] if wt.is_dir() else ""
+    except RuntimeError:
+        head = ""
+    cwd = wt if wt.is_dir() else launcher.root()
+    if b["status"] == "built":
+        try:
+            s.report({"id": b["id"], "status": "landing", "note": f"merging PR #{pr['number']} into main"}, by)
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "id": b["id"], "state": "refused", "note": _refusal(e)}
+    try:
+        m = prci.land(b, pr["number"], head, cwd)
+    except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as e:
+        why = f"PR #{pr['number']} did not land: {str(e)[:300]}"
+        try:
+            s.report({"id": b["id"], "status": "built", "note": why}, by)
+        except Exception:  # noqa: BLE001
+            pass
+        return {"ok": False, "id": b["id"], "state": "failed", "note": why}
+    out: dict[str, Any] = {"ok": True, "id": b["id"], "state": "landed", **m}
+    try:
+        s.report({"id": b["id"], "status": "landed", "note": m["note"], "merged": {"sha": m["sha"]},
+                  "pr": {**{k: v for k, v in pr.items() if k in ("number", "url", "base", "stackedOn")}, "state": "merged"}}, by)
+    except Exception as e:  # noqa: BLE001 — refused report: the merge happened, the answer says so
+        out.update(ok=False, refused=_refusal(e))
+    try:
+        out["removed"] = launcher.cleanup(b["id"]) + prci.delete_branches(b, launcher.root())
+    except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as e:
+        out["removed"] = [f"clean-up failed: {str(e)[:200]}"]
+    return out
+
+
+def give_up(item_id: str, why: str = "", by: str = "pipeline-v1") -> dict[str, Any]:
+    """Report a build in the pipeline failed, by hand (Brett: a stuck build holds the line until he says so). It frees
+    the line; Build Studio lets him re-plan it. Its worktrees stay for a look until it is re-planned and lands."""
+    s = studio()
+    b = next((x for x in s.running() if x["id"] == item_id), None) if item_id else None
+    if b is None:
+        return {"ok": False, "state": "none", "note": f"{item_id or '(no id)'} is not in the pipeline"}
+    note = f"given up: {why}" if why else "given up by hand"
+    try:
+        s.report({"id": b["id"], "status": "failed", "note": note[:500]}, by)
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "id": b["id"], "state": "refused", "note": _refusal(e)}
+    return {"ok": True, "id": b["id"], "state": "failed", "note": note}
+
+
+# What the driver's last pass did (posted by drive.py on the host; memory only, never a file: the moves themselves are
+# in Build Studio's store).
+DRIVER: dict[str, Any] = {}
+DRIVER_SILENT_S = 10 * 60
+
+
+def driver_seen(p: dict[str, Any]) -> dict[str, Any]:
+    keep = {k: p.get(k) for k in ("at", "did", "stuck", "note", "paused", "host") if k in p}
+    keep["did"] = [str(x)[:300] for x in (keep.get("did") or [])][:20]
+    keep["stuck"] = [{k: str(v)[:300] for k, v in x.items() if k in ("id", "title", "why")} for x in (keep.get("stuck") or []) if isinstance(x, dict)][:10]
+    keep["seenAt"] = time.time()
+    DRIVER.clear()
+    DRIVER.update(keep)
+    return dict(DRIVER)
+
+
 def open_fix(b: dict[str, Any]) -> tuple[int, dict[str, Any]] | None:
     """The build's latest fix PR when it is still open or green (attempt number = its place in fixPrs), else None."""
     fx = (b.get("build") or {}).get("fixPrs") or []
@@ -466,25 +577,40 @@ def open_fix(b: dict[str, Any]) -> tuple[int, dict[str, Any]] | None:
 
 
 class Adapter:
-    """build-pipeline@1. accept/recall only answer: nothing starts until split_next() is called."""
+    """build-pipeline@1, the live adapter. accept/recall only answer; the driver on the host moves the builds."""
 
     id = "pipeline-v1"
-    label = "Pipeline v1 (splitter, step launch, PR + CI)"
-    built = False  # true once the step runner, CI watch and lander exist
+    label = "Pipeline v1"
+    built = True
+    PARTS = ["splitter", "runner plan", "step launch", "step finish", "pr", "ci watch", "fix run", "fix pr", "fix merge", "lander", "driver"]
 
     def status(self) -> dict[str, Any]:
         try:
             c = studio().control()
         except RuntimeError as e:
-            return {"id": self.id, "label": self.label, "built": False, "state": "error", "note": str(e)}
-        brake = "paused" if c.get("paused") else f"{c.get('active', 0)} of {c.get('cap')} running"
-        return {"id": self.id, "label": self.label, "built": False, "state": "ready", "parts": ["splitter", "runner plan", "launch plan", "step launch", "step finish", "pr", "ci watch", "fix run", "fix pr", "fix merge"],
-                "note": f"Splitter, runner plan, step launch and finish; nothing starts by itself: split-next splits, run-step launches one step, collect reports ended runs, open-pr opens the PR when every step is done, check-ci reads its CI, fix-pr launches one fix run on red (fix cap from Build Studio), collect-fix opens its own stacked PR, merge-fix merges it in once green. Brake: {brake}."}
+            return {"id": self.id, "label": self.label, "built": True, "state": "error", "note": str(e)}
+        brake = f"{c.get('active', 0)} of {c.get('cap')} running, fix cap {c.get('fixCap')}" + (f"; paused{': ' + c['why'] if c.get('why') else ''}" if c.get("paused") else "")
+        d = dict(DRIVER)
+        if not d:
+            drv, state = "the driver on the VPS has not reported a pass since the console started", "ready"
+        else:
+            ago = int(time.time() - float(d.get("seenAt") or 0))
+            did = "; ".join(d.get("did") or []) or "nothing to do"
+            drv = f"driver's last pass {ago // 60} min ago: {did}"
+            state = "stuck" if ago > DRIVER_SILENT_S else ("stuck" if d.get("stuck") else ("working" if c.get("active") else "ready"))
+            if ago > DRIVER_SILENT_S:
+                drv = f"the driver has been silent for {ago // 60} min (cron on the VPS: deploy/host.sh)"
+            elif d.get("stuck"):
+                drv += ". Stuck, holding the line: " + "; ".join(f"{x.get('title') or x.get('id')}: {x.get('why')}" for x in d["stuck"])
+        if c.get("paused"):
+            state = "paused"
+        return {"id": self.id, "label": self.label, "built": True, "state": state, "parts": self.PARTS, "driver": d,
+                "control": c, "note": f"{drv}. Brake: {brake}."}
 
     def accept(self, item: dict[str, Any]) -> dict[str, Any]:
         rules = item.get("rules") or []
         return {"ok": True, "state": "accepted", "rules": [r["id"] for r in rules],
-                "note": f"Accepted ({len(item.get('steps') or [])} steps, {len(rules)} rules); split-next splits it when the brake allows."}
+                "note": f"Accepted ({len(item.get('steps') or [])} steps, {len(rules)} rules); the driver takes it when the brake allows."}
 
     def recall(self, item: dict[str, Any]) -> dict[str, Any]:
         return {"ok": True, "state": "recalled", "note": "Recalled before it was split"}
@@ -613,6 +739,32 @@ async def route_merge_fix(request: Request) -> dict[str, Any]:
         return merge_fix(str(b.get("id") or "")[:80], bool(b.get("dryRun")), by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
     except RuntimeError as e:
         raise HTTPException(503, str(e)) from None
+
+
+@router.post("/land")
+async def route_land(request: Request) -> dict[str, Any]:
+    b = await _body(request)
+    u = getattr(request.state, "axf_user", None)
+    try:
+        return land(str(b.get("id") or "")[:80], bool(b.get("dryRun")), by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
+    except RuntimeError as e:
+        raise HTTPException(503, str(e)) from None
+
+
+@router.post("/give-up")
+async def route_give_up(request: Request) -> dict[str, Any]:
+    b = await _body(request)
+    u = getattr(request.state, "axf_user", None)
+    try:
+        return give_up(str(b.get("id") or "")[:80], str(b.get("why") or "")[:300], by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
+    except RuntimeError as e:
+        raise HTTPException(503, str(e)) from None
+
+
+@router.post("/driver")
+async def route_driver(request: Request) -> dict[str, Any]:
+    """What the driver's last pass on the host did: {at, did: [..], stuck: [{id, title, why}], note?, paused?, host?}."""
+    return {"ok": True, "driver": driver_seen(await _body(request))}
 
 
 @router.post("/next-steps")
