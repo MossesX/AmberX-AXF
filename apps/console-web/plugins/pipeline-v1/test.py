@@ -618,6 +618,24 @@ host = (HERE / "deploy/host.sh").read_text()
 check("flock -n" in host and "*/2 * * * *" in host and "rm -f $CRON" in host and "AXF_TOKEN" in drv and "print(token" not in drv,
       "deploy/host.sh: one pass every 2 min under flock, removes itself with the plugin; drive.py reads the token, never prints it")
 
+# 6j. drive.py itself (the host entry the cron runs): it finds the checkout, the console server and Build Studio's
+#     routes, and its REST client answers like build-studio@1 (a fake console in process: the routes above)
+dspec = importlib.util.spec_from_file_location("pv1_drive_test", HERE / "drive.py")
+DRV = importlib.util.module_from_spec(dspec)
+dspec.loader.exec_module(DRV)
+check(DRV.REPO == REPO and (DRV.REPO / "deploy/claude-headless.sh").is_file() and (DRV.REPO / "apps/console-web/server/plugin_services.py").is_file(),
+      f"drive.py: the checkout it works from is the repo root ({DRV.REPO}), with the launcher and the console server")
+check(DRV.provider_of("build-studio@1") == STUDIO_DIR.name, "drive.py: Build Studio's routes are found by capability, never by a folder name")
+DRV.api = lambda method, path, body=None, timeout=30: (lambda r: r.json() if r.status_code == 200 else (_ for _ in ()).throw(DRV.Refused(r.status_code, r.text)))(
+    c.request(method, "/api/" + path.replace(f"plugins/{STUDIO_DIR.name}/", "plugins/studio/"), json=body))
+rs = DRV.RestStudio()
+check(rs.control()["cap"] == 1 and isinstance(rs.running(), list) and rs.next(1) == [] or isinstance(rs.next(1), list), "drive.py RestStudio: control / running / next over REST")
+try:
+    rs.report({"id": "p-nope", "status": "building"})
+    check(False, "drive.py RestStudio: a refused report raises")
+except DRV.Refused as e:
+    check(e.code in (400, 404, 409) and e.detail, f"drive.py RestStudio: a refused report raises with the console's reason ({e.code})")
+
 # 7. reports only, never starts by itself, never names Build Studio's folder
 src = "".join((HERE / "server" / f).read_text() for f in ("__init__.py", "runner.py", "launcher.py", "prci.py", "fixer.py", "driver.py"))
 check(not re.search(r"\.load\(|\.change\(|data_store|data-store|axf_data", src), "server code never reads or writes a store (reports only)")
