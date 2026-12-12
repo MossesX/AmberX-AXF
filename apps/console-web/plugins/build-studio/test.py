@@ -395,7 +395,11 @@ def run_rules(mode: str) -> None:
     check([x["title"] for x in got.get("rules", [])] == ["Every build rule", "Every action is a command"], "accept(item) carries the on rules for the build's scopes")
     step = (got.get("steps") or [{}])[0]
     check(step.get("brief", "").startswith("Rules every build follows") and "Every action is a command: Every action on every screen" in step["brief"]
-          and step["brief"].rstrip().endswith("Step: Add a button"), "every step's brief starts with the rules, then the step")
+          and "\n\nStep: Add a button" in step["brief"], "every step's brief starts with the rules, then the step")
+    defaults = M.CONTRACT["stepBrief"]["doneMeans"]
+    check(len(defaults) >= 3 and step.get("doneMeans") == defaults and step["brief"].endswith("Done means:\n" + "\n".join(f"{i}. {c}" for i, c in enumerate(defaults, 1))),
+          "every step's brief ends with Done means: the contract's defaults, numbered")
+    check("Files this step may touch" not in step["brief"], "a step with no files lists none")
     it = next(i for i in items() if i["id"] == pid)
     check(it["build"]["pipeline"]["rules"] == [x["id"] for x in got["rules"]] and "2 rules in every step's brief" in it["build"]["pipeline"]["note"],
           "the stub adapter includes the rules (kept on build.pipeline)")
@@ -403,6 +407,15 @@ def run_rules(mode: str) -> None:
     nx = get("pipeline/next")["next"][0]
     check(nx["id"] == pid and [x["id"] for x in nx["rules"]] == [x["id"] for x in got["rules"]] and nx["steps"][0]["brief"] == step["brief"], "GET pipeline/next carries the same rules and briefs")
     check(plugin_services.get("build-studio@1").next(1)[0]["rules"] == nx["rules"], "build-studio@1 next() carries them too")
+    sid0 = next(i for i in items() if i["id"] == pid)["steps"][0]["id"]
+    post("step-edit", {"id": pid, "step": sid0, "patch": {"checks": "one line"}}, 400)
+    st0 = post("step-edit", {"id": pid, "step": sid0, "patch": {"checks": ["The button shows on a phone", " ", "The button shows on a phone"], "files": ["web/a.tsx"]}})["step"]
+    check(st0["checks"] == ["The button shows on a phone"], "step-edit sets a step's own checks (blank and repeated lines dropped)")
+    b2 = get("pipeline/next")["next"][0]["steps"][0]
+    check(b2["doneMeans"] == ["The button shows on a phone", *defaults] and "1. The button shows on a phone" in b2["brief"]
+          and "Files this step may touch:\n- web/a.tsx" in b2["brief"]
+          and b2["brief"].index("Step: Add a button") < b2["brief"].index("Files this step") < b2["brief"].index("Done means:"),
+          "the brief template: rules, step, its files, then Done means with the step's own checks first")
 
     # voice
     r = post("say", {"text": "new rule Keep it short"})

@@ -28,8 +28,10 @@ export interface QueuedBuild {
   scopes: string[];
   /** the rules part: the rules that are on, in order, for its scopes (the one read: rules_for) */
   rules: BuildRule[];
-  /** `brief` = the rules as text, then the step's title and text: what whoever builds the step is given */
-  steps: { id: string; title: string; text: string; model: string; files: string[]; brief: string }[];
+  /** `brief` = the one template (server/pipeline.py step_brief): the rules, the step's title and text, the files it may
+   *  touch, then `Done means:` = `doneMeans` numbered (the step's own `checks` first, then contract.json → stepBrief.doneMeans).
+   *  It is what whoever builds the step is given. */
+  steps: { id: string; title: string; text: string; model: string; files: string[]; checks?: string[]; doneMeans: string[]; brief: string }[];
 }
 
 /** The statuses only the pipeline may set (contract.json → pipeline). */

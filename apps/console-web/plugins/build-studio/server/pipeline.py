@@ -27,8 +27,10 @@ from typing import Any, Protocol
 import plugin_services
 
 from . import rules as R
+from .model import CONTRACT as M_CONTRACT
 
 CAPABILITY = "build-pipeline@1"
+DONE_MEANS: list[str] = list(M_CONTRACT.get("stepBrief", {}).get("doneMeans") or [])
 WAITING = "Waiting for pipeline"
 
 
@@ -80,15 +82,36 @@ def status() -> dict[str, Any]:
         return {"id": "error", "built": False, "state": "error", "note": f"the pipeline adapter failed: {str(e)[:200]}"}
 
 
+def done_means(step: dict[str, Any]) -> list[str]:
+    """What 'done' means for a step: its own checks first, then the contract's defaults (contract.json → stepBrief)."""
+    out: list[str] = []
+    for c in [*(step.get("checks") or []), *DONE_MEANS]:
+        if c and c not in out:
+            out.append(c)
+    return out
+
+
+def step_brief(rules_text: str, step: dict[str, Any]) -> str:
+    """The one step brief template: the rules, `Step: <title>` and its text, the files it may touch, then `Done means:`
+    (numbered). The pipeline puts this in front of whoever builds the step, and nothing else."""
+    files = step.get("files") or []
+    parts = [rules_text, f"Step: {step.get('title', '')}", step.get("text") or "",
+             ("Files this step may touch:\n" + "\n".join(f"- {f}" for f in files)) if files else "",
+             "Done means:\n" + "\n".join(f"{i}. {c}" for i, c in enumerate(done_means(step), 1))]
+    return "\n\n".join(x for x in parts if x)
+
+
 def for_pipeline(item: dict[str, Any], doc: dict[str, Any]) -> dict[str, Any]:
     """A build as the pipeline takes it: a copy with `rules` (rules.rules_for: the on rules for its scopes, in order) and
-    every step's `brief` (the rules, then the step's title and text). The store's item is never changed."""
+    every step's `brief` (step_brief: the rules, the step, its files, Done means) and `doneMeans`. The store's item is
+    never changed."""
     rules = R.rules_for(doc, item.get("scopes") or None)
     head = R.brief(rules)
     out = copy.deepcopy(item)
     out["rules"] = rules
     for st in out.get("steps") or []:
-        st["brief"] = "\n\n".join(x for x in (head, f"Step: {st.get('title', '')}", st.get("text") or "") if x)
+        st["doneMeans"] = done_means(st)
+        st["brief"] = step_brief(head, st)
     return out
 
 

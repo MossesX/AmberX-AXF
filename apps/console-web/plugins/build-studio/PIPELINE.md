@@ -22,8 +22,11 @@ who may move them: `contract.json` (one file both sides read).
   - `rules`: the rules that are **on**, in table order, that apply to every build (`all`) or to one of the build's
     `scopes` (`ui`, `server`, `data`, … from contract.json → `ruleScopes`; an open list). A build with no scopes named
     reads every rule that is on. Each: `{ id, n, title, text, why, appliesTo }`.
-  - on every step, `brief`: those rules as text ("Rules every build follows …", numbered), then `Step: <title>` and the
-    step's text. The pipeline puts `brief` in front of whoever builds the step, and nothing else.
+  - on every step, `brief`, made by the one template (`pipeline.step_brief`): those rules as text ("Rules every build
+    follows …", numbered), then `Step: <title>` and the step's text, then `Files this step may touch:` (when it lists any),
+    then `Done means:`, a numbered checklist (`doneMeans` on the step): the step's own `checks` first (set with
+    `step-edit` `{patch: {checks: [...]}}`), then the defaults in `contract.json` → `stepBrief.doneMeans`. A step is done
+    only when every line holds. The pipeline puts `brief` in front of whoever builds the step, and nothing else.
 
   One read function makes them: `rules.rules_for(doc, scopes)` (in process `build-studio@1.rules(scopes)`, REST
   `GET rules/brief?scopes=ui,server`). The adapter never reads the rules table and never copies the rules elsewhere;
