@@ -6,7 +6,7 @@
   "kind": "module",
   "apiLevel": 1,
   "author": "Brett",
-  "description": "Plans, the orchestrator and the archive in one plugin and one store (build-studio@1). A new plan is planned; send it to pending or straight to queued (an emergency send jumps the queue), recall anything not started. Builds show in the Orchestrator grid by status, with steps, timers, PRs and a detail drawer. The archive is its own table: unarchive, send from it or delete forever. The Rules tab is the rules table every build reads (only rules that are on, in order, for the build's kind: all, UI, server, data); the pipeline puts them at the top of every step's brief. The pipeline is wired (build-pipeline@1, PIPELINE.md) but not built: a stub answers and queued builds wait. Every action is the same through the page, its right-click menus, REST, MCP, the CLI and voice.",
+  "description": "Plans, the orchestrator and the archive in one plugin and one store (build-studio@1). A new plan is planned; send it to pending or straight to queued (an emergency send jumps the queue), recall anything not started. Builds show in the Orchestrator grid by status, with steps, timers, PRs and a detail drawer. The archive is its own table: unarchive, send from it or delete forever. The Rules tab is the rules table every build reads (only rules that are on, in order, for the build's kind: all, UI, server, data); the pipeline puts them at the top of every step's brief. The pipeline is wired (build-pipeline@1, PIPELINE.md) but not built: a stub answers and queued builds wait. The brake is Build Studio's: pause / resume, and a cap of one build at a time (contract.json). Every action is the same through the page, its right-click menus, REST, MCP, the CLI and voice.",
   "targets": [
     "axf-console"
   ],
@@ -229,6 +229,18 @@
         "id": "pipeline-report",
         "title": "A report from the pipeline adapter",
         "description": "A report from the pipeline adapter: {id, status?, note?, branch?, pr?, ci?, steps?, fixPr?, merged?} (PIPELINE.md). Only the moves contract.json gives the pipeline are accepted."
+      },
+      {
+        "route": "POST /pipeline/pause",
+        "id": "pipeline-pause",
+        "title": "Pause the pipeline (nothing new starts)",
+        "description": "Pause the pipeline: {why?}. No new build starts (pipeline/next hands out nothing, a starting report is refused); builds already started keep reporting."
+      },
+      {
+        "route": "POST /pipeline/resume",
+        "id": "pipeline-resume",
+        "title": "Resume the pipeline, up to the cap",
+        "description": "Resume the pipeline: queued builds may start again, up to the cap (contract.json → pipelineControl.cap)."
       },
       {
         "route": "POST /say",

@@ -4,7 +4,8 @@ queue, and the archive row shape. Pure functions over the store document; no I/O
 The store document (plugins/build-studio/store.json; axf-data rows: build_studio_items + build_studio_steps):
 
     { $axf: "build-studio-store@1", rev, undo: [ { kind: plan|step, at, by, index, plan?, item } ], items: [ Item ],
-      rules: [ Rule ], ruleUndo: [ … ], rulesSeeded: [ id ] }        (the rules table: rules.py)
+      rules: [ Rule ], ruleUndo: [ … ], rulesSeeded: [ id ],         (the rules table: rules.py)
+      control: { paused, why, by, at } }                             (the brake: set_paused / control)
 
 An Item is a plan and, once sent, the build it becomes (the same row, moved along by `status`):
 
@@ -38,6 +39,10 @@ STEP_STATUSES = CONTRACT["stepStatuses"]
 PRIORITIES = CONTRACT["priorities"]
 MODELS = CONTRACT["models"]
 EDITABLE = NOT_STARTED | {"failed"}
+CONTROL = CONTRACT["pipelineControl"]
+CAP = max(1, int(CONTROL["cap"]))
+STARTS = set(CONTROL["starts"])
+IN_PIPELINE = {s["id"] for s in CONTRACT["statuses"] if s["stage"] == "pipeline"}
 UNDO_MAX = 30
 HISTORY_MAX = 60
 TITLE_MAX = 300
@@ -92,7 +97,8 @@ def empty() -> dict:
 def normalize(doc: Any) -> dict:
     """A store document with every field in place (an older or partial one is filled in, never rejected)."""
     d = doc if isinstance(doc, dict) else {}
-    out = {"$axf": SCHEMA, "rev": int(d.get("rev") or 0), "undo": [u for u in d.get("undo") or [] if isinstance(u, dict)][-UNDO_MAX:], "items": []}
+    out = {"$axf": SCHEMA, "rev": int(d.get("rev") or 0), "undo": [u for u in d.get("undo") or [] if isinstance(u, dict)][-UNDO_MAX:], "items": [],
+           "control": norm_control(d.get("control"))}
     seen: set[str] = set()
     for it in d.get("items") or []:
         if not isinstance(it, dict) or not isinstance(it.get("id"), str) or it["id"] in seen:
@@ -468,6 +474,27 @@ def nudge_queue(doc: dict, ref: Any, delta: int) -> dict:
     return it
 
 
+# ── the brake: pause switch and cap (contract.json → pipelineControl) ──────────────────────────────────────────────────
+
+def norm_control(c: Any) -> dict:
+    c = c if isinstance(c, dict) else {}
+    return {"paused": bool(c.get("paused")), "why": _text(c.get("why"), 400), "by": _text(c.get("by"), 120), "at": _text(c.get("at"), 40)}
+
+
+def control(doc: dict) -> dict:
+    """The brake as the page and the pipeline see it: paused (who, when, why), the cap, how many builds are in the
+    pipeline now and how many more may start (`room`)."""
+    c = norm_control(doc.get("control"))
+    active = sum(1 for it in doc["items"] if it["status"] in IN_PIPELINE)
+    return {**c, "cap": CAP, "active": active, "room": 0 if c["paused"] else max(0, CAP - active)}
+
+
+def set_paused(doc: dict, paused: bool, *, by: str = "", why: str = "") -> dict:
+    """Pause or resume the pipeline. Pausing stops new builds starting; builds already started carry on reporting."""
+    doc["control"] = {"paused": bool(paused), "why": _text(why, 400), "by": _text(by, 120), "at": now()}
+    return control(doc)
+
+
 # ── the pipeline's side: what it reports (only the pipeline moves these statuses) ─────────────────────────────────────
 
 def pipeline_report(doc: dict, report: dict, by: str = "pipeline") -> dict:
@@ -485,6 +512,12 @@ def pipeline_report(doc: dict, report: dict, by: str = "pipeline") -> dict:
         frm = it["status"]
         if to not in PIPELINE_MOVES.get(frm, []):
             raise Refused(f"the pipeline can't move {it['title']!r} from {frm} to {to} (allowed: {', '.join(PIPELINE_MOVES.get(frm, [])) or 'none'})", "conflict")
+        if frm not in IN_PIPELINE and to in STARTS:
+            c = control(doc)
+            if c["paused"]:
+                raise Refused(f"the pipeline is paused{': ' + c['why'] if c['why'] else ''}; {it['title']!r} can't start until it is resumed", "conflict")
+            if c["room"] <= 0:
+                raise Refused(f"the pipeline is full ({c['active']} of {c['cap']} builds running); {it['title']!r} can't start yet", "conflict")
         it["status"], it["statusAt"] = to, at
         if to in ("splitting", "building") and not it["startedAt"]:
             it["startedAt"] = at

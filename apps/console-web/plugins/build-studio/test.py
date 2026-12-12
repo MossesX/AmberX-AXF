@@ -500,6 +500,46 @@ def run_contract_lock() -> None:
         check(bool(line.strip()) and line.strip().endswith("."), f"stepBrief default is one full line: {line[:40]}…")
 
 
+def run_brake(mode: str) -> None:
+    """The pause switch and the cap (contract.json → pipelineControl): enforced at pipeline/next and at the report that
+    starts a build, never only written down."""
+    print(f"\nBuild Studio (brake: pause + cap, {mode})")
+    fresh(mode)
+    a = post("add", {"title": "Brake A", "steps": ["one"]})["item"]
+    b = post("add", {"title": "Brake B", "steps": ["one"]})["item"]
+    post("send", {"id": a["id"], "to": "queued"})
+    post("send", {"id": b["id"], "to": "queued"})
+    c = get("state")["control"]
+    check(c["cap"] == M.CAP == 1 and c["active"] == 0 and c["room"] == 1 and not c["paused"], "the cap is contract.json's (1), nothing running, room for one")
+    check([x["id"] for x in get("pipeline/next?limit=5")["next"]] == [a["id"]], "pipeline/next hands out no more than the cap, whatever the limit")
+    post("pipeline/report", {"id": a["id"], "status": "building"})
+    check(get("pipeline/next?limit=5")["next"] == [] and get("state")["control"]["room"] == 0, "full: pipeline/next hands out nothing")
+    r = post("pipeline/report", {"id": b["id"], "status": "building"}, 409)
+    check("full" in r["detail"] and get(f"item/{b['id']}")["item"]["status"] == "queued", "full: a report that starts a second build is refused")
+    check(post("pipeline/report", {"id": b["id"], "status": "failed", "note": "gave up"})["item"]["status"] == "failed", "full: giving up on a queued build is still allowed")
+    post("recall", {"id": b["id"]})
+    post("send", {"id": b["id"], "to": "queued"})
+    p = post("pipeline/pause", {"why": "testing the brake"})["control"]
+    check(p["paused"] and p["why"] == "testing the brake" and p["room"] == 0 and p["at"], "pause: kept with who, when and why; no room")
+    post("pipeline/report", {"id": a["id"], "status": "built"})
+    r = post("pipeline/report", {"id": a["id"], "status": "landing"})
+    check(r["item"]["status"] == "landing", "paused: a build already started keeps reporting")
+    post("pipeline/report", {"id": a["id"], "status": "landed"})
+    check(get("pipeline/next")["next"] == [], "paused: pipeline/next hands out nothing even with room")
+    r = post("pipeline/report", {"id": b["id"], "status": "splitting"}, 409)
+    check("paused" in r["detail"] and "testing the brake" in r["detail"], "paused: a report that starts a build is refused, with the why")
+    check(BS.BuildStudioService().next(5) == [] and BS.BuildStudioService().control()["paused"], "build-studio@1 next() and control() keep the same brake")
+    post("pipeline/resume")
+    check([x["id"] for x in get("pipeline/next")["next"]] == [b["id"]], "resume: the next queued build is handed out again")
+    check(post("pipeline/report", {"id": b["id"], "status": "splitting"})["item"]["status"] == "splitting", "resume: it may start")
+    r = post("say", {"text": "Pause the pipeline."})
+    check(r["understood"] and r["control"]["paused"] and get("state")["control"]["why"] == "said: Pause the pipeline", "voice: pause the pipeline")
+    r = post("say", {"text": "resume the pipeline"})
+    check(r["understood"] and not r["control"]["paused"], "voice: resume the pipeline")
+    doc = (HERE / "PIPELINE.md").read_text()
+    check(f"`cap` is {M.CAP}" in doc and "pipeline/pause" in doc, "PIPELINE.md states the cap contract.json sets and the pause routes")
+
+
 def run_real_counts() -> None:
     """The import's counts on the real files (on the VPS, where they are; skipped elsewhere)."""
     files = {"live": "/projects/amberx-axf/_data/plan-studio-2/tree.json", "plan-tree-272": "/root/axf-archive/plan-tree-default-20261211.json",
@@ -520,6 +560,7 @@ run_contract_lock()
 for mode in ("local", "cutover"):
     run_suite(mode)
     run_rules(mode)
+    run_brake(mode)
 run_real_counts()
 print(f"\nBuild Studio: {'all ok' if not fails else f'{fails} failed'}")
 sys.exit(1 if fails else 0)
