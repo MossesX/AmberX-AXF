@@ -6,12 +6,21 @@
   "kind": "module",
   "apiLevel": 1,
   "author": "Brett",
-  "description": "The real pipeline adapter for Build Studio (build-pipeline@1, Build Studio's PIPELINE.md), built one piece at a time. So far the splitter and the runner's plan: split-next takes the head of Build Studio's queue when the brake allows, splits its steps into parallel groups by the files they touch (build-studio@1.parallel_groups) and reports queued → splitting → building with the groups; next-steps answers which steps of a building build run now. No step runner, timer or watchdog yet; it only reports and never writes Build Studio's store. Off by default.",
-  "targets": ["axf-console"],
-  "provides": ["service:build-pipeline@1", "settings-tab:pipeline-v1"],
-  "requires": ["service:build-studio@1"],
+  "description": "The real pipeline adapter for Build Studio (build-pipeline@1, Build Studio's PIPELINE.md), built one piece at a time. So far the splitter and the runner's plan: split-next takes the head of Build Studio's queue when the brake allows, splits its steps into parallel groups by the files they touch (build-studio@1.parallel_groups) and reports queued → splitting → building with the groups; next-steps answers which steps of a building build run now; launch-plan answers exactly what launching a step would run (worktree per build off main, the step's brief, deploy/claude-headless.sh on Opus or Fable only); finish-step reports a step done or failed from its worktree's diff (files outside its list fail it). Nothing launches yet: no step runner, timer or watchdog yet; it only reports and never writes Build Studio's store. Off by default.",
+  "targets": [
+    "axf-console"
+  ],
+  "provides": [
+    "service:build-pipeline@1",
+    "settings-tab:pipeline-v1"
+  ],
+  "requires": [
+    "service:build-studio@1"
+  ],
   "optional": [],
-  "scopes": ["ROUTES"],
+  "scopes": [
+    "ROUTES"
+  ],
   "enabledByDefault": false,
   "banner": false,
   "tabable": false,
@@ -19,7 +28,10 @@
     "$axf": "plugin-lifecycle@1",
     "dataDir": ".axf-console/plugins/pipeline-v1",
     "env": [],
-    "mentions": ["apps/console-web/plugins/README.md", "_claude/memory/docs/pipeline-v1-log.md"]
+    "mentions": [
+      "apps/console-web/plugins/README.md",
+      "_claude/memory/docs/pipeline-v1-log.md"
+    ]
   },
   "commands": {
     "$axf": "plugin-commands@1",
@@ -44,10 +56,26 @@
         "title": "Which steps of a building build run now (the runner's plan; starts nothing)",
         "description": "The runner's plan for a building build: {id?} (default the first one building). Groups run one after another; the current group's todo steps run now (with their briefs), running ones are left alone, a failed step blocks the build, and when every step is done it is ready for testing. Answers only: starts and reports nothing.",
         "readOnly": true
+      },
+      {
+        "route": "POST /launch-plan",
+        "id": "launch-plan",
+        "title": "What launching one step would run (worktree, brief, model; starts nothing)",
+        "description": "What launching one step of a building build would run: {id?, step?} (default the first building build and the first step the runner plan says runs now). Answers the worktree (one per build, branch claude/pv1-<id>, off origin/main), the brief file, the model (Opus or Fable only; anything else is refused) and the exact deploy/claude-headless.sh command. Starts nothing.",
+        "readOnly": true
+      },
+      {
+        "route": "POST /finish-step",
+        "id": "finish-step",
+        "title": "Report a finished step from its build's worktree diff",
+        "description": "Report one finished step of a building build: {id, step, since (the commit sha it started from), ok?, result?, dryRun?}. Works out the files from the build's own worktree (git diff since + untracked) and reports the step done, or failed when the run failed or it touched files outside its list (its group siblings' files excepted). dryRun: answer the report, send nothing."
       }
     ]
   },
-  "builtWith": { "model": "opus", "builtAt": "2026-12-12" },
+  "builtWith": {
+    "model": "opus",
+    "builtAt": "2026-12-12"
+  },
   "help": "help.json",
   "opens": false
 }

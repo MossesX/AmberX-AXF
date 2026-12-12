@@ -1,0 +1,124 @@
+"""Pipeline v1's step launcher, the plan and the finish report (no launch yet: nothing here starts a process).
+
+`launch_plan(item, step_id)` says exactly what running one step would do, so the real launch (a later round) only runs it:
+
+- one **worktree per build**: `<data>/worktrees/<build id>`, branch `claude/pv1-<build id>`, made off `origin/main`
+  (`prepare`, only when the worktree is not there yet);
+- the step's **brief** (Build Studio's one brief template: rules, step, its files, Done means) is the prompt, written to
+  `<data>/briefs/<build id>-<step id>.md`, and nothing else is handed over;
+- headless Claude through `deploy/claude-headless.sh` (a worker login, never an API key) with `--model` = the step's
+  model, else the build's, else the policy default, and **only** a model the policy allows (Opus or Fable, read from
+  `framework/schemas/model-policy.json`): anything else is refused, never coerced down.
+
+`finish_step(item, step_id, worktree, since)` is the step's report (`steps: [{id, status, result, files}]`) worked out
+from the worktree's git diff since `since` (the commit the step started from) plus untracked files. The check: a step
+with a files list may touch only those files (and its group siblings' files, since side-by-side steps share the
+worktree); anything else turns the step **failed**, naming the files. A step with no files list runs alone and may
+touch anything. `ok=False` (the run itself failed) is failed whatever the diff says.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+from pathlib import Path
+from typing import Any
+
+REPO = Path(__file__).resolve().parents[5]
+ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
+SHA_RE = re.compile(r"^[0-9a-f]{7,40}$")
+BASE = "origin/main"
+
+
+def root() -> Path:
+    return Path(os.environ.get("AXF_PIPELINE_REPO") or os.environ.get("AXF_ROOT") or REPO)
+
+
+def data_dir() -> Path:
+    if os.environ.get("AXF_PIPELINE_V1_DIR"):
+        return Path(os.environ["AXF_PIPELINE_V1_DIR"])
+    base = Path(os.environ["AXF_STATE"]).parent if os.environ.get("AXF_STATE") else root() / ".axf-console"
+    return base / "plugins" / "pipeline-v1"
+
+
+def policy() -> dict[str, Any]:
+    """model-policy@1 (a contract file, read only): allowed models, the default and their ids."""
+    return json.loads((REPO / "framework/schemas/model-policy.json").read_text())
+
+
+def pick_model(step: dict[str, Any], item: dict[str, Any]) -> tuple[str, str]:
+    """(model, claude model id). Raises ValueError for a model the policy does not allow."""
+    pol = policy()
+    m = (step.get("model") or item.get("model") or pol["default"]).strip().lower()
+    if m not in pol["allowed"]:
+        raise ValueError(f"model {m!r} is not allowed (Opus or Fable only: {', '.join(pol['allowed'])})")
+    return m, pol["ids"][m]
+
+
+def _ids(item: dict[str, Any], step_id: str) -> tuple[str, dict[str, Any]]:
+    bid = str(item.get("id") or "")
+    if not ID_RE.match(bid) or not ID_RE.match(step_id or ""):
+        raise ValueError("a build id and a step id (letters, digits, . _ -) are required")
+    step = next((s for s in item.get("steps") or [] if s.get("id") == step_id), None)
+    if step is None:
+        raise ValueError(f"{bid} has no step {step_id}")
+    return bid, step
+
+
+def launch_plan(item: dict[str, Any], step_id: str) -> dict[str, Any]:
+    """What running one step would do: {build, step, model, modelId, branch, worktree, base, briefFile, brief, name,
+    prepare: [argv…], argv, cwd}. Pure apart from reading the policy and whether the worktree exists."""
+    bid, step = _ids(item, step_id)
+    model, model_id = pick_model(step, item)
+    r, d = root(), data_dir()
+    wt = d / "worktrees" / bid
+    branch = f"claude/pv1-{bid}"
+    brief_file = d / "briefs" / f"{bid}-{step_id}.md"
+    name = f"pv1-{bid}-{step_id}"[:60]
+    prepare = [] if wt.exists() else [["git", "-C", str(r), "fetch", "-q", "origin", "main"],
+                                      ["git", "-C", str(r), "worktree", "add", "-b", branch, str(wt), BASE]]
+    argv = ["bash", str(r / "deploy/claude-headless.sh"), "--name", name, "--brief", str(brief_file), "--log", f"{name}.log",
+            "--", "--model", model_id]
+    return {"build": bid, "step": step_id, "model": model, "modelId": model_id, "branch": branch, "worktree": str(wt),
+            "base": BASE, "briefFile": str(brief_file), "brief": step.get("brief", ""), "name": name,
+            "prepare": prepare, "argv": argv, "cwd": str(wt)}
+
+
+def _git(wt: Path, *args: str) -> list[str]:
+    out = subprocess.run(["git", "-C", str(wt), *args], capture_output=True, text=True, timeout=60)
+    if out.returncode != 0:
+        raise RuntimeError(f"git {' '.join(args[:2])} failed: {out.stderr.strip()[:200]}")
+    return [x for x in out.stdout.splitlines() if x.strip()]
+
+
+def changed_files(wt: Path, since: str) -> list[str]:
+    """Files changed in the worktree since `since` (committed or not) plus untracked ones, sorted."""
+    if not SHA_RE.match(since or ""):
+        raise ValueError("since must be a commit sha")
+    return sorted(set(_git(wt, "diff", "--name-only", since)) | set(_git(wt, "ls-files", "--others", "--exclude-standard")))
+
+
+def finish_step(item: dict[str, Any], step_id: str, worktree: str | Path, since: str, ok: bool = True,
+                result: str = "", siblings: list[str] | None = None) -> dict[str, Any]:
+    """The report for one finished step: {id, steps: [{id, status: done|failed, result, files}]} plus `outside`
+    (files it had no right to touch). `siblings` = the other step ids of its group (their files are not its fault)."""
+    bid, step = _ids(item, step_id)
+    changed = changed_files(Path(worktree), since)
+    own = list(step.get("files") or [])
+    if own:
+        allowed = set(own)
+        for s in item.get("steps") or []:
+            if s.get("id") in (siblings or []):
+                allowed |= set(s.get("files") or [])
+        outside = [f for f in changed if f not in allowed]
+        files = [f for f in changed if f in own]
+    else:
+        outside, files = [], changed
+    if not ok:
+        status, res = "failed", result or "the run failed"
+    elif outside:
+        status, res = "failed", f"touched files outside its list: {', '.join(outside[:10])}" + (" …" if len(outside) > 10 else "")
+    else:
+        status, res = "done", result or (f"changed {len(files)} file{'' if len(files) == 1 else 's'}" if files else "changed nothing")
+    return {"id": bid, "steps": [{"id": step_id, "status": status, "result": res[:500], "files": files}], "outside": outside}
