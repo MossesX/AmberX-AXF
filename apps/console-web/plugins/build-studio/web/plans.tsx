@@ -9,7 +9,7 @@ import { Button, Checkbox, Icon, IconButton, Note, PageToolbar, SelectField, use
 import { DataGrid, type GridColumn } from '@console/axf/libs/datagrid';
 import { registerZone, startDrag } from '@console/axf/libs/dnd';
 import {
-  MODELS, PRIORITIES, STUDIO_MOVES, addPlan, addStep, archivePlan, byId, editPlan, editStep, moveStep, movePlan, patchStore, recall, removeStep, send, toggleStep, useStudio,
+  MODELS, PRIORITIES, RULE_SCOPES, STUDIO_MOVES, addPlan, addStep, archivePlan, byId, editPlan, editStep, moveStep, movePlan, patchStore, recall, removeStep, send, toggleStep, useStudio,
   type Item, type Status, type Step,
 } from './api';
 import { GRIDS, openMenuFor } from './ctxmenu';
@@ -119,6 +119,16 @@ export function PlanEditor({ it }: { it: Item }) {
           <SelectField label="Priority" value={it.priority} options={PRIORITIES.map((p) => ({ value: p, label: p || 'None' }))} onChange={(v) => void editPlan(it.id, { priority: v })} />
           <SelectField label="Model" value={it.model} options={MODELS.map((m) => ({ value: m, label: cap(m) }))} onChange={(v) => void editPlan(it.id, { model: v })} />
         </div>
+      )}
+      {ed && (
+        <fieldset className="axp-bs-scopes">
+          <legend>Kind of build (picks the rules it reads)</legend>
+          {RULE_SCOPES.filter((x) => x.id !== 'all').map((x) => (
+            <Checkbox key={x.id} label={x.label} title={x.help} checked={it.scopes.includes(x.id)}
+              onChange={(v) => void editPlan(it.id, { scopes: v ? [...it.scopes, x.id] : it.scopes.filter((y) => y !== x.id) })} />
+          ))}
+          <p className="axp-bs-muted">{it.scopes.length ? 'It reads the rules for all builds and for these.' : 'None picked: it reads every rule that is on.'}</p>
+        </fieldset>
       )}
       <div className="axp-bs-actions">
         {next.includes('pending') && <Button icon="clock" onClick={() => void send(it.id, 'pending')}>Send to pending</Button>}

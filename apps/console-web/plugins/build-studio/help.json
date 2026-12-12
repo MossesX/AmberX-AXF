@@ -155,6 +155,30 @@
         "title": "Archive (Build Studio)",
         "text": "Opens the Archive tab: everything archived, searchable by set and kind, with unarchive, send and delete forever.",
         "kind": "menu-item"
+      },
+      {
+        "target": "action:build-studio.tab:rules",
+        "title": "Rules every build reads",
+        "text": "Opens Build Studio's Rules tab: the rules table every build reads. Only rules that are on count, in their order, for the build's kind (all, UI, server, data).",
+        "kind": "menu-item"
+      },
+      {
+        "target": "everything-you-can-do-to-this-rule",
+        "title": "Everything you can do to this rule",
+        "text": "Opens the same menu as a right-click on the rule: edit, turn on or off, what it applies to, move, copy, delete.",
+        "kind": "button"
+      },
+      {
+        "target": "close-the-rule-editor",
+        "title": "Close the rule editor",
+        "text": "Closes the editor beside the rules grid. Everything you typed is already saved.",
+        "kind": "button"
+      },
+      {
+        "target": "delete-undo-brings-it-back",
+        "title": "Delete (undo brings it back)",
+        "text": "Deletes the rule from the table, so no build reads it. Undo delete on the toolbar (or say \"undo rule\") brings it back where it was.",
+        "kind": "button"
       }
     ],
     "intros": []

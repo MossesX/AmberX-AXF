@@ -100,7 +100,10 @@ def test_build_studio_tables_and_batch_move():
         store = {'$axf': 'build-studio-store@1', 'rev': 1, 'undo': [], 'items': [
             {'id': 'p1', 'kind': 'plan', 'title': 'Plan one', 'status': 'planned', 'emergency': False, 'queueRank': 0, 'createdAt': '2026-12-12T05:00:00.000Z',
              'steps': [{'id': 's1', 'title': 'Step one', 'done': False, 'status': 'todo'}, {'id': 's2', 'title': 'Step two', 'done': True}]},
-            {'id': 'p2', 'kind': 'plan', 'title': 'Plan two', 'status': 'queued', 'emergency': True, 'queueRank': -1.5, 'pr': '', 'steps': []}]}
+            {'id': 'p2', 'kind': 'plan', 'title': 'Plan two', 'status': 'queued', 'emergency': True, 'queueRank': -1.5, 'pr': '', 'steps': []}],
+            'rules': [{'id': 'r1', 'title': 'Every action is a command', 'text': 'Every action …', 'why': '', 'appliesTo': ['ui'], 'on': True, 'updatedBy': 'Brett'},
+                      {'id': 'r2', 'title': 'Off rule', 'text': '', 'appliesTo': ['all'], 'on': False}],
+            'ruleUndo': [], 'rulesSeeded': ['r1']}
         a = c.put('/v1/plugins/build-studio/store.json', content=json.dumps(store), headers=J(**{'if-none-match': '*'}))
         assert a.status_code == 200, a.text
         assert st.fetchall('SELECT rid, title, status, emergency, queue_rank FROM build_studio_items ORDER BY pos') == [
@@ -108,6 +111,8 @@ def test_build_studio_tables_and_batch_move():
             {'rid': 'p2', 'title': 'Plan two', 'status': 'queued', 'emergency': True, 'queue_rank': -1.5}]
         assert st.fetchall('SELECT parent_rid, id, done FROM build_studio_steps ORDER BY parent_rid, pos') == [
             {'parent_rid': 'p1', 'id': 's1', 'done': False}, {'parent_rid': 'p1', 'id': 's2', 'done': True}]
+        assert st.fetchall('SELECT rid, title, enabled, updated_by FROM build_studio_rules ORDER BY pos') == [
+            {'rid': 'r1', 'title': 'Every action is a command', 'enabled': True, 'updated_by': 'Brett'}, {'rid': 'r2', 'title': 'Off rule', 'enabled': False, 'updated_by': None}]
         assert c.get('/v1/plugins/build-studio/store.json', headers=H()).json() == json.loads(canonical(store)), 'the document comes back exactly'
         moved = {**store, 'rev': 2, 'items': store['items'][1:]}
         arch = {'$axf': 'build-studio-archive@1', 'id': 'p1', 'kind': 'plan', 'title': 'Plan one', 'status': 'planned', 'sourceSet': 'live',

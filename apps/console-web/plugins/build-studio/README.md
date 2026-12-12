@@ -9,16 +9,18 @@ plug-in. The pipeline, Plan Studio, and the orchestrator, one plug-in."). Replac
 | Model: plans, steps, undo, send / recall, queue, pipeline reports | `server/model.py` |
 | Store: one document + the archive table, moves in one transaction | `server/store.py` |
 | Pipeline hook (wired, not built) | `server/pipeline.py`, `web/pipeline.ts`, [PIPELINE.md](PIPELINE.md) |
+| Rules table: the rules every build reads | `server/rules.py` (`rules_for` = the one read), `web/rules.tsx`; PIPELINE.md → The rules |
 | One-time archive import | `server/importer.py`, route `import` |
 | REST / MCP / CLI | `server/__init__.py` (plugin-commands@1: every route is a command) |
-| Page: Plans, Orchestrator, Archive tabs | `web/` (`page.tsx`, `plans.tsx`, `orchestrator.tsx`, `archive.tsx`) |
+| Page: Plans, Orchestrator, Archive, Rules tabs | `web/` (`page.tsx`, `plans.tsx`, `orchestrator.tsx`, `archive.tsx`, `rules.tsx`) |
 | Right-click menus (only the target's actions) | `web/ctxmenu.tsx`; every item is a `build-studio.*` action |
 | Self-test | `python3 apps/console-web/plugins/build-studio/test.py` (CI) |
 
 ## Data (no JSON files of its own; data-store@1 → axf-data Postgres tables)
 
-- `plugins/build-studio/store.json` → `build_studio_items` (one row per plan or build, one `status`) and
-  `build_studio_steps` (one row per step); the undo list sits in `store_heads`.
+- `plugins/build-studio/store.json` → `build_studio_items` (one row per plan or build, one `status`),
+  `build_studio_steps` (one row per step) and `build_studio_rules` (one row per rule, in order); the undo lists and the
+  seeded rule ids sit in `store_heads`.
 - `plugins/build-studio/archive/<id>.json` → `build_studio_archive` (one row per archived plan, step or old build
   record: id, kind, title, status then, source set, archived at / by, reason, the whole item). Nothing that loads live
   data reads it.
@@ -46,3 +48,19 @@ curl -X POST …/api/plugins/build-studio/import -d '{"sources": [
 
 `dryRun: true` counts without writing. Idempotent: every row's id is its source set + the original id, so a second run
 adds nothing. Counts on Dec 12 2026: live 100 plans (+3 loose items), 272 (+1), 190 (+1), 1,331 build records.
+
+## Rules (the rules every build reads)
+
+Brett, Dec 12 2026: "I want to build the rules in a table." Few rules; he adds the rest himself.
+
+- One row per rule: id, title, the rule text, why, applies to (`all`, `ui`, `server`, `data` — contract.json →
+  `ruleScopes`, an open list), on / off, order (its place in the table), created / updated (Eastern in the page) and who
+  changed it last. **Only rules that are on count.**
+- A plan says what kind of build it is (`scopes`, in the plan editor or the plan's right-click → Kind of build); it
+  reads the `all` rules plus the rules for its kinds. A plan with no kind picked reads every rule that is on.
+- Reached through the Rules tab (grid + editor, right-click on a rule, toolbar), REST / MCP / CLI (routes `rules`,
+  `rules/brief`, `rule-add`, `rule-edit`, `rule-on`, `rule-scope`, `rule-move`, `rule-remove`, `rule-undo`,
+  `rules-seed`), console-control functions `build-studio.rule-*` / `build-studio.new-rule` / `build-studio.tab:rules`, and
+  voice ("new rule X", "turn off rule X", "delete rule X", "undo rule").
+- The seed: exactly one rule, "Every action is a command" (UI builds), added by `POST rules-seed` (idempotent; a deleted
+  seed rule stays deleted). Its CI check: `node framework/cli/check-action-commands.mjs`.

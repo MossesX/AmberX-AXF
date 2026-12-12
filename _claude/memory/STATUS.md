@@ -227,3 +227,5 @@ Nov 7 2026 (build `skins-asset-types`, Fable, PR on `claude/skins-asset-types`; 
 ## Build Studio (Dec 12 2026)
 
 Plan Studio 2.0 and the old orchestrator UI are replaced by one plugin, Build Studio (Plans / Orchestrator / Archive, one store on Postgres, archive table `build_studio_archive` with 1,898 archived rows, pipeline wired with a stub). Report `_claude/builds/reports/build-studio-one-plugin.md`. <!-- axf-plugin:build-studio -->
+
+**Rules in a table (Dec 12 2026, PR #1175):** Build Studio's Rules tab is the rules table every build reads (`build_studio_rules`; on / off, applies to all / UI / server / data, order); the pipeline contract carries them in every step's brief (`rules_for`, PIPELINE.md → The rules). Seeded: "Every action is a command". CI `check-action-commands.mjs`. Report `_claude/builds/reports/build-studio-rules-table.md`. <!-- axf-plugin:build-studio -->

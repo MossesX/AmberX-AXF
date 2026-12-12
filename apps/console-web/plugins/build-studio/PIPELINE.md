@@ -13,8 +13,23 @@ who may move them: `contract.json` (one file both sides read).
 - **The queue.** `GET /api/plugins/build-studio/pipeline/next?limit=n` (or `build-studio@1.next(n)` in process): queued
   builds in the order to take them. **Emergency sends first**, then the order they were queued in (`queueRank`; a person
   can move a build earlier or later). Only `queued` builds are offered.
-- **The build.** One item: `{ id, title, notes, priority, model, steps: [{ id, title, text, model, files }], … }`. Steps
-  carry the `files` they are expected to touch (filled in by the planner or by the pipeline's splitter).
+- **The build.** One item: `{ id, title, notes, priority, model, scopes, rules, steps: [{ id, title, text, model, files, brief }], … }`.
+  Steps carry the `files` they are expected to touch (filled in by the planner or by the pipeline's splitter). `rules` and
+  every step's `brief` are the **rules part** (below).
+- **The rules.** Build Studio's Rules tab is the rules table every build reads (`server/rules.py`; axf-data table
+  `build_studio_rules`, one row per rule). Every build the adapter sees, from `accept(item)` and from `pipeline/next`,
+  carries:
+  - `rules`: the rules that are **on**, in table order, that apply to every build (`all`) or to one of the build's
+    `scopes` (`ui`, `server`, `data`, … from contract.json → `ruleScopes`; an open list). A build with no scopes named
+    reads every rule that is on. Each: `{ id, n, title, text, why, appliesTo }`.
+  - on every step, `brief`: those rules as text ("Rules every build follows …", numbered), then `Step: <title>` and the
+    step's text. The pipeline puts `brief` in front of whoever builds the step, and nothing else.
+
+  One read function makes them: `rules.rules_for(doc, scopes)` (in process `build-studio@1.rules(scopes)`, REST
+  `GET rules/brief?scopes=ui,server`). The adapter never reads the rules table and never copies the rules elsewhere;
+  `pipeline.for_pipeline(item, doc)` hands it a copy with both fields (the store's item is never changed). The stub
+  adapter answers with the rule ids it got (kept on `build.pipeline.rules`), so the hookup is visible before the real
+  pipeline exists.
 - **Hand-over.** When a build reaches `queued` (or is re-sent as an emergency) Build Studio calls `adapter.accept(item)`;
   when a person recalls it before it starts, `adapter.recall(item)`. What the adapter answers (`{ state, note }`) is kept
   on the item as `build.pipeline` and shown in the Orchestrator.
@@ -67,6 +82,6 @@ is a line in the item's history (who, when, why).
 ## 4. What is deliberately not built yet
 
 No runner, dispatcher, lander, merge queue, cron, timer, watchdog or host service exists. `build-studio@1` and the
-report route are the whole surface a pipeline needs. To install the real one: a plugin whose server part calls
+report route are the whole surface a pipeline needs (the rules come with every build it takes). To install the real one: a plugin whose server part calls
 `plugin_services.provide("build-pipeline@1", adapter, folder)` with `status() / accept(item) / recall(item)`, and that
 reports through the route above.

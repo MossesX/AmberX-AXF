@@ -1,6 +1,6 @@
 {
   "$axf": "build-studio-contract@1",
-  "description": "Build Studio's one status field and who may move it (build-studio@1). The server (server/model.py) and the page (web/contract.ts) both read this file; the pipeline contract is PIPELINE.md. A contract, not data.",
+  "description": "Build Studio's one status field and who may move it (build-studio@1), and the scopes a rule applies to (ruleScopes: an open list, any short slug is a scope). The server (server/model.py) and the page (web/contract.ts) both read this file; the pipeline contract is PIPELINE.md. A contract, not data.",
   "statuses": [
     { "id": "planned",   "label": "Planned",   "tone": "muted",   "stage": "plan",     "by": "studio",   "notStarted": true,  "help": "A plan in Build Studio. Every new plan starts here." },
     { "id": "pending",   "label": "Pending",   "tone": "info",    "stage": "plan",     "by": "studio",   "notStarted": true,  "help": "Ready, waiting for you to queue it." },
@@ -39,5 +39,11 @@
     { "id": "builds-2026-12-11", "label": "Old build records (builds store, Dec 11)" },
     { "id": "build-studio",      "label": "Archived from Build Studio" }
   ],
-  "archiveKinds": ["plan", "step", "build-record"]
+  "archiveKinds": ["plan", "step", "build-record"],
+  "ruleScopes": [
+    { "id": "all",    "label": "All builds",    "help": "Every build reads it." },
+    { "id": "ui",     "label": "UI builds",     "help": "Builds that add or change anything on screen." },
+    { "id": "server", "label": "Server builds", "help": "Builds that change a server part, a route or a service." },
+    { "id": "data",   "label": "Data builds",   "help": "Builds that change tables, stores or what is kept." }
+  ]
 }

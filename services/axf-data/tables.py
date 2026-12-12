@@ -886,10 +886,15 @@ BS_ITEM_COLS = [Col('id'), Col('kind'), Col('title'), Col('status'), Col('priori
                 Col('queue_rank', 'queueRank', 'num'), Col('pr', type='int'), Col('created_at', 'createdAt'), Col('updated_at', 'updatedAt'),
                 Col('status_at', 'statusAt'), Col('sent_at', 'sentAt'), Col('started_at', 'startedAt'), Col('finished_at', 'finishedAt')]
 BS_STEP_COLS = [Col('id'), Col('title'), Col('status'), Col('done', type='bool'), Col('model'), Col('created_at', 'createdAt'), Col('updated_at', 'updatedAt')]
+# The rules table (Dec 12 2026, Brett: "I want to build the rules in a table."): one row per rule every build reads, in
+# order (pos), on / off, the scopes it applies to and its text in extra; its undo list and seeded ids in store_heads.
+BS_RULE_COLS = [Col('id'), Col('title'), Col('enabled', 'on', 'bool'), Col('created_at', 'createdAt'), Col('created_by', 'createdBy'),
+                Col('updated_at', 'updatedAt'), Col('updated_by', 'updatedBy')]
 BUILD_STUDIO = DocTable('build_studio_items', 'plugins', 'build-studio/store.json',
-                        {'items': ListSpec('build_studio_items', BS_ITEM_COLS, 'items', key='id', children=(('steps', 'build_studio_steps', BS_STEP_COLS),))},
+                        {'items': ListSpec('build_studio_items', BS_ITEM_COLS, 'items', key='id', children=(('steps', 'build_studio_steps', BS_STEP_COLS),)),
+                         'rules': ListSpec('build_studio_rules', BS_RULE_COLS, 'rules', key='id')},
                         'Build Studio plans and builds (build-studio@1, plugins/build-studio/store.json): one row per plan or build with its one status, '
-                        'steps in build_studio_steps; the undo list in store_heads')
+                        'steps in build_studio_steps; the rules every build reads in build_studio_rules (one row per rule, in order); the undo lists in store_heads')
 BS_ARCHIVE_COLS = [Col('id'), Col('kind'), Col('title'), Col('status'), Col('source_set', 'sourceSet'), Col('archived_at', 'archivedAt'),
                    Col('archived_by', 'archivedBy'), Col('reason')]
 BUILD_STUDIO_ARCHIVE = RecordTable('build_studio_archive', 'plugins', BS_ARCHIVE_COLS,
