@@ -79,3 +79,36 @@ One line per round of the automatic pipeline build-out loop (spec `/root/axf-arc
   new head (green → built). Refused while paused; a refused gh merge reports nothing and moves nothing. Why: the state's
   NEXT; before it a green fix never reached the build's PR. Result: Build Studio test and pipeline-v1 test all ok.
   <!-- axf-plugin:pipeline-v1 -->
+- 2026-12-12T18:40Z go-live (hand build, Opus; Brett's voice order "Remove the stub: pipeline-v1 goes live"): Build
+  Studio's stub adapter removed (off = `none` / `off`, queued builds wait); new read routes `pipeline/running` (with
+  groups + the brake) and `pipeline/groups`; the Orchestrator banner always shows the adapter, its state and the
+  driver's last pass. Pipeline v1 on by default and `built`, brake unchanged (cap 1, fixCap 3, pause / resume). New
+  pieces `land` (built → landing → landed, `gh pr merge --merge --match-head-commit`, clean-up) and `give-up`. The
+  driver: `server/driver.py` (one bounded pass, the pieces in order), `drive.py` on the VPS host against Build Studio's
+  REST, cron every 2 min under flock (`deploy/host.sh`, from `install-console.sh`), one alert per stuck build. Found by
+  reading the real launch path before any live run: steps had no permission mode (could not edit), the claude-sync
+  SessionStart hook pours ~14k `_claude/` files into a fresh worktree (every step would fail its file check and
+  `open-pr` would commit them) → `--settings {"disableAllHooks":true}`; the launcher's own `pv1-*.log/.jsonl` were
+  untracked files in the diff → `info/exclude`; run names over 48 chars never matched `session-end`. Result: both
+  tests all ok, PR #1192. <!-- axf-plugin:pipeline-v1 -->
+- 2026-12-12T18:49Z first live pass on the VPS after #1192 deployed: `drive.py` crashed at import
+  (`ModuleNotFoundError: plugin_services`): it took `apps/` as the checkout root, one level short, so the console server
+  wasn't importable and worktrees would have been made off the wrong path. Fixed (`REPO = HERE.parents[3]`); test.py now
+  loads drive.py itself (root, capability lookup, its REST client). PR #1193, merged and deployed 19:03.
+  <!-- axf-plugin:pipeline-v1 -->
+- 2026-12-12T18:52Z live run A, smoke build `p-9d3c55c9` (one docs line), driven by hand passes with the fixed driver
+  (same flock, same `/opt/axf` repo and launcher) while #1193 was in CI: queued → split → real headless step on Opus in
+  `/root/axf-builds/pv1/worktrees/p-9d3c55c9` (5 s, 3 turns, $0.39; `git status` showed only its one file: the hook-off
+  and the excludes worked) → PR #1194 + CI dispatched → CI green at the tested head → landed 18:54 (9d6fae75), worktree
+  and branch removed, "Landed on main" alert raised. <!-- axf-plugin:pipeline-v1 -->
+- 2026-12-12T19:04Z live run B, red-CI drill `p-ba4c72f8`, driven by the cron alone: 19:06 taken + step launched (it
+  planted `DRILL = "red"` and a check that wants green, as told) → 19:08 PR #1195 → 19:14 CI red (Web Dev Console job)
+  → fix 1 of 3 launched on Opus with the failing log → 19:16 fix PR #1196 stacked on the build branch (it changed only
+  `DRILL = "green"`; the check untouched) → 19:24 fix PR green, merged into the build branch, CI re-dispatched → 19:32
+  build CI green at the new head → landed (02194055), worktrees and both branches removed. Also seen: a pass during the
+  console's restart printed "pipeline-v1 is not on" for a 503; the message now tells an off plugin (404) from a console
+  that didn't answer. <!-- axf-plugin:pipeline-v1 -->
+- 2026-12-12T19:32Z live run C, clean-up `p-986d3486`, cron alone: removed the smoke doc, drill.py and the drill check →
+  PR #1197 → CI green → landed 19:44 (1be52b92). Main is back to no throwaway files. Three real builds went queued →
+  landed through the live pipeline, one through a red CI and a fix PR. Report `_claude/builds/reports/pipeline-v1-goes-live.md`.
+  <!-- axf-plugin:pipeline-v1 -->
