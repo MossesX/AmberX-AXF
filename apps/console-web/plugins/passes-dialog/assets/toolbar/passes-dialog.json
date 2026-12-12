@@ -30,7 +30,7 @@
           { "id": "refresh", "icon": "refresh", "label": "Refresh", "action": "action:passes.refresh", "priority": 300 },
           { "id": "grant", "icon": "key", "label": "Grant pass", "action": "action:passes.veto.new", "priority": 250 },
           { "id": "add-rule", "icon": "plus", "label": "Add rule", "action": "action:passes.rules.new", "priority": 200 },
-          { "id": "go-pass", "icon": "external", "label": "Go pass on axHub", "action": "action:passes.go-pass", "priority": 100 }
+          { "id": "go-pass", "icon": "external", "label": "Go pass", "action": "action:passes.go-pass", "priority": 100 }
         ]
       }
     ]

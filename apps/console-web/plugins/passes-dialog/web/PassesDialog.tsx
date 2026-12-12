@@ -47,7 +47,7 @@ function Toolbar({ busy, onRefresh }: { busy: boolean; onRefresh: () => void }) 
       <Button id="passes-refresh" size="sm" icon="refresh" busy={busy} onClick={onRefresh}>Refresh</Button>
       <Button id="passes-grant" size="sm" icon="key" onClick={() => { setTab('passes'); setUi({ granting: true }); }}>Grant pass</Button>
       <Button id="passes-add-rule" size="sm" icon="plus" onClick={() => { setTab('rules'); setUi({ adding: true, editing: null }); }}>Add rule</Button>
-      <Button id="passes-go-pass" size="sm" tone="ghost" icon="external" onClick={() => window.open(GO_PASS_URL, '_blank', 'noopener,noreferrer')}>Go pass on axHub</Button>
+      <Button id="passes-go-pass" size="sm" tone="ghost" icon="external" onClick={() => window.open(GO_PASS_URL, '_blank', 'noopener,noreferrer')}>Go pass</Button>
     </div>
   );
   return <PageToolbar view="passes" slot="dialog" label="Passes" className="axp-passes-dialog__bar" fallback={fallback} />;

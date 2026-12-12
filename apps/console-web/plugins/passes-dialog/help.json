@@ -18,7 +18,7 @@
       { "target": "refresh", "kind": "button", "title": "Refresh", "text": "Reads the approval rules and the passes again from axHub and the console." },
       { "target": "grant-pass", "kind": "button", "title": "Grant pass", "text": "Opens the form to start a pass: a console veto pass (console commands skip the veto) or an axHub pass (calls to one service skip it), for a number of minutes." },
       { "target": "add-rule", "kind": "button", "title": "Add rule", "text": "Opens the form for a new approval rule. It goes into the draft; nothing changes on axHub until you save." },
-      { "target": "go-pass-on-axhub", "kind": "button", "title": "Go pass on axHub", "text": "Opens axHub's Go pass page in a new tab. A Claude session that can't reach axHub waits until you give it a go there." },
+      { "target": "go-pass", "kind": "button", "title": "Go pass", "text": "Opens axHub's Go pass page in a new tab. A Claude session that can't reach axHub waits until you give it a go there." },
       { "target": "open-the-go-pass-on-axhub", "kind": "button", "title": "Open the Go pass on axHub", "text": "Opens axHub's Go pass page in a new tab, where you let a Claude session that can't reach axHub work for a while." },
       { "target": "yes", "kind": "button", "title": "Yes", "text": "Answers the question above it: removes the rule from the draft, or ends the pass now." },
       { "target": "cancel", "kind": "button", "title": "Cancel", "text": "Closes the form or the question without changing anything." },

@@ -1,7 +1,7 @@
 {
   "$axf": "page-toolbar-voice@1",
   "note": "One AmberX phrase per page toolbar button and the address it reaches (framework/spec/check-page-toolbar-voice.mts --write).",
-  "count": 108,
+  "count": 112,
   "phrases": [
     {
       "phrase": "press clear filters on the build studio: archive toolbar",
@@ -401,6 +401,34 @@
       "button": "settings",
       "address": "toolbar:notify-control/button:settings",
       "asset": "notify-control"
+    },
+    {
+      "phrase": "press refresh on the passes toolbar",
+      "toolbar": "passes.dialog",
+      "button": "refresh",
+      "address": "toolbar:passes.dialog/button:refresh",
+      "asset": "passes-dialog"
+    },
+    {
+      "phrase": "press grant pass on the passes toolbar",
+      "toolbar": "passes.dialog",
+      "button": "grant",
+      "address": "toolbar:passes.dialog/button:grant",
+      "asset": "passes-dialog"
+    },
+    {
+      "phrase": "press add rule on the passes toolbar",
+      "toolbar": "passes.dialog",
+      "button": "add-rule",
+      "address": "toolbar:passes.dialog/button:add-rule",
+      "asset": "passes-dialog"
+    },
+    {
+      "phrase": "press go pass on the passes toolbar",
+      "toolbar": "passes.dialog",
+      "button": "go-pass",
+      "address": "toolbar:passes.dialog/button:go-pass",
+      "asset": "passes-dialog"
     },
     {
       "phrase": "press open phone menu on the overlay menu toolbar",

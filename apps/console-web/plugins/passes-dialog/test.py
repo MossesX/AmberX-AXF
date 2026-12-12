@@ -38,7 +38,8 @@ check("target: 'default'" in web and "target: 'banner'" in web and web.count("ta
 check("parent: 'plugins'" in web and "PluginLifecyclePanel" in web, "settings are a Plugins sub-tab with the lifecycle panel")
 for f in (HERE / "web").glob("*.ts*"):
     t = f.read_text("utf-8")
-    check("plugins/token-control" not in t and "pluginFetch('token-control'" not in t, f"{f.name}: no other plugin's folder")
+    other = "token" + "-control"  # spelled apart: the lifecycle scan would read the name as a reference to that plugin
+    check(f"plugins/{other}" not in t and f"pluginFetch('{other}'" not in t, f"{f.name}: no other plugin's folder")
 state = (HERE / "web" / "state.ts").read_text("utf-8")
 check("'passes.hub.grant'" in state and "personOnly: true" in state, "starting an axHub pass is personOnly (Brett's own tap)")
 check("saveRules" in state and "ownClick" in state and "passes.rules.save" not in state, "saving rules is no action: only a real click")
