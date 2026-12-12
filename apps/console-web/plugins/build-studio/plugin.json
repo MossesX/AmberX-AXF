@@ -6,7 +6,7 @@
   "kind": "module",
   "apiLevel": 1,
   "author": "Brett",
-  "description": "Plans, the orchestrator and the archive in one plugin and one store (build-studio@1). A new plan is planned; send it to pending or straight to queued (an emergency send jumps the queue), recall anything not started. Builds show in the Orchestrator grid by status, with steps, timers, PRs and a detail drawer. The archive is its own table: unarchive, send from it or delete forever. The pipeline is wired (build-pipeline@1, PIPELINE.md) but not built: a stub answers and queued builds wait. Every action is the same through the page, its right-click menus, REST, MCP, the CLI and voice.",
+  "description": "Plans, the orchestrator and the archive in one plugin and one store (build-studio@1). A new plan is planned; send it to pending or straight to queued (an emergency send jumps the queue), recall anything not started. Builds show in the Orchestrator grid by status, with steps, timers, PRs and a detail drawer. The archive is its own table: unarchive, send from it or delete forever. The Rules tab is the rules table every build reads (only rules that are on, in order, for the build's kind: all, UI, server, data); the pipeline puts them at the top of every step's brief. The pipeline is wired (build-pipeline@1, PIPELINE.md) but not built: a stub answers and queued builds wait. Every action is the same through the page, its right-click menus, REST, MCP, the CLI and voice.",
   "targets": [
     "axf-console"
   ],
@@ -43,7 +43,8 @@
       "apps/console-web/plugins/README.md",
       "framework/spec/CONTROL.md",
       "apps/console-web/plugins/wake-listener/catalog.mjs",
-      "_claude/memory/STATUS.md"
+      "_claude/memory/STATUS.md",
+      "_claude/memory/docs/build-studio-rules-table-log.md"
     ]
   },
   "commands": {
@@ -103,20 +104,20 @@
         "route": "GET /pipeline/next",
         "id": "pipeline-next",
         "title": "The head of the queue, what a pipeline takes next (emergency sends first).",
-        "description": "The head of the queue, what a pipeline takes next (emergency sends first).",
+        "description": "The head of the queue, what a pipeline takes next (emergency sends first), each build with the rules it must follow (`rules`, and every step's `brief`).",
         "readOnly": true
       },
       {
         "route": "POST /add",
         "id": "add",
         "title": "A new plan (always planned)",
-        "description": "A new plan (always planned): {title, notes?, priority?, model?, tags?, index? (default the top), steps? [titles]}."
+        "description": "A new plan (always planned): {title, notes?, priority?, model?, tags?, scopes? (ui, server, data…: which rules it reads), index? (default the top), steps? [titles]}."
       },
       {
         "route": "POST /edit",
         "id": "edit",
         "title": "Change a plan",
-        "description": "Change a plan: {id, patch: {title?, notes?, priority?, model?, tags?}}."
+        "description": "Change a plan: {id, patch: {title?, notes?, priority?, model?, tags?, scopes?}}."
       },
       {
         "route": "POST /remove",
@@ -233,7 +234,69 @@
         "route": "POST /say",
         "id": "say",
         "title": "One spoken sentence → the change it means",
-        "description": "One spoken sentence → the change it means: new plan X, add step Y to X, send X to pending / queued, queue X, send X as an emergency, recall X, archive X, unarchive X, rename X to Y, mark step N of X done, remove X, undo."
+        "description": "One spoken sentence → the change it means: new plan X, add step Y to X, send X to pending / queued, queue X, send X as an emergency, recall X, archive X, unarchive X, rename X to Y, mark step N of X done, remove X, undo; new rule X, turn on / off rule X, delete rule X, undo rule."
+      },
+      {
+        "route": "GET /rules",
+        "id": "rules",
+        "title": "Every rule in order (on and off) with its number, scopes and who changed it last",
+        "description": "Every rule in order (on and off) with its number, scopes and who changed it last, the scopes a rule can apply to and the undo list's size.",
+        "readOnly": true
+      },
+      {
+        "route": "GET /rules/brief",
+        "id": "rules-brief",
+        "title": "What a build reads: the rules that are on, in order, for its scopes",
+        "description": "What a build reads: the rules that are on, in order, for `scopes` (comma-separated: ui,server,data…; none = every rule that is on), and the text that heads every step's brief.",
+        "readOnly": true
+      },
+      {
+        "route": "POST /rule-add",
+        "id": "rule-add",
+        "title": "A new rule (on)",
+        "description": "A new rule (on): {title, text?, why?, appliesTo? [all | ui | server | data | any slug] (default all), on?, index? (default the end)}."
+      },
+      {
+        "route": "POST /rule-edit",
+        "id": "rule-edit",
+        "title": "Change a rule",
+        "description": "Change a rule: {id (id, number or title words), patch: {title?, text?, why?, appliesTo?, on?}}."
+      },
+      {
+        "route": "POST /rule-on",
+        "id": "rule-on",
+        "title": "Turn a rule on or off",
+        "description": "Turn a rule on or off: {id, on?} (no `on` flips it). Only rules that are on reach a build."
+      },
+      {
+        "route": "POST /rule-scope",
+        "id": "rule-scope",
+        "title": "Add or remove one scope of a rule",
+        "description": "Add or remove one scope of a rule: {id, scope (all | ui | server | data | any slug), on?} (no `on` flips it)."
+      },
+      {
+        "route": "POST /rule-move",
+        "id": "rule-move",
+        "title": "Reorder a rule",
+        "description": "Reorder a rule: {id, index} or {id, delta: -1 | 1}. The order is the order every brief lists them in."
+      },
+      {
+        "route": "POST /rule-remove",
+        "id": "rule-remove",
+        "title": "Delete a rule (undo brings it back)",
+        "description": "Delete a rule: {id}. Undo (rule-undo) brings it back where it was."
+      },
+      {
+        "route": "POST /rule-undo",
+        "id": "rule-undo",
+        "title": "Bring back the newest deleted rule, where it was.",
+        "description": "Bring back the newest deleted rule, where it was."
+      },
+      {
+        "route": "POST /rules-seed",
+        "id": "rules-seed",
+        "title": "Add Build Studio's seed rule if it was never seeded (idempotent)",
+        "description": "Add Build Studio's seed rule (\"Every action is a command\") if it was never seeded. Idempotent: a second run adds nothing, and a seeded rule that was deleted stays deleted."
       }
     ]
   },

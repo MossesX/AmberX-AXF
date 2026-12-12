@@ -11,16 +11,25 @@ export interface PipelineStatus { id: string; label?: string; built: boolean; st
 export interface PipelineAdapter {
   id: string; label: string; built: boolean;
   status(): PipelineStatus;
-  /** a build reached the queue (or was re-sent as an emergency) */
-  accept(item: QueuedBuild): { ok: boolean; state: string; note: string };
+  /** a build reached the queue (or was re-sent as an emergency); it carries its rules. `rules` in the answer (the ids it
+   *  got) is kept on build.pipeline.rules. */
+  accept(item: QueuedBuild): { ok: boolean; state: string; note: string; rules?: string[] };
   /** a person pulled it back before it started */
   recall(item: QueuedBuild): { ok: boolean; state: string; note: string };
 }
 
-/** One build as the pipeline takes it from the queue (`GET pipeline/next`). */
+/** One rule a build must follow: a row of the rules table that is on and applies to the build (server/rules.py rules_for). */
+export interface BuildRule { id: string; /** its number in the table (the order every brief lists them in) */ n: number; title: string; text: string; why: string; appliesTo: string[] }
+
+/** One build as the pipeline takes it from the queue (`GET pipeline/next`, and `accept(item)`). */
 export interface QueuedBuild {
   id: string; title: string; notes: string; priority: string; model: string; emergency: boolean; queueRank: number;
-  steps: { id: string; title: string; text: string; model: string; files: string[] }[];
+  /** what kind of build it is (ui, server, data…; empty = not said): picks the rules it reads */
+  scopes: string[];
+  /** the rules part: the rules that are on, in order, for its scopes (the one read: rules_for) */
+  rules: BuildRule[];
+  /** `brief` = the rules as text, then the step's title and text: what whoever builds the step is given */
+  steps: { id: string; title: string; text: string; model: string; files: string[]; brief: string }[];
 }
 
 /** The statuses only the pipeline may set (contract.json → pipeline). */

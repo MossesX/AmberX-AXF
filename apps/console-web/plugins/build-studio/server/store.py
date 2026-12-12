@@ -1,7 +1,8 @@
 """Where Build Studio keeps things (data-store@1, through the console's data layer; never a file of its own).
 
-  live     plugins/build-studio/store.json         plans and builds, their steps and the undo list
-                                                     (axf-data: build_studio_items + build_studio_steps, head in store_heads)
+  live     plugins/build-studio/store.json         plans and builds, their steps and the undo list; the rules table
+                                                     (axf-data: build_studio_items + build_studio_steps + build_studio_rules,
+                                                     head in store_heads)
   archive  plugins/build-studio/archive/<id>.json   one key per archived plan, step or old build record
                                                      (axf-data: build_studio_archive, one row each)
 
@@ -18,6 +19,7 @@ from typing import Any, Iterator
 import data_store as ds
 
 from . import model as M
+from . import rules as R
 
 FOLDER = "build-studio"
 STORE = "store.json"
@@ -34,7 +36,8 @@ class Store:
 
     # ── live ──
     def load(self) -> dict:
-        return M.normalize(self.pd.read_json(STORE, M.empty()))
+        raw = self.pd.read_json(STORE, M.empty())
+        return R.normalize(M.normalize(raw), raw if isinstance(raw, dict) else {})
 
     def save(self, doc: dict) -> dict:
         doc["rev"] = int(doc.get("rev") or 0) + 1

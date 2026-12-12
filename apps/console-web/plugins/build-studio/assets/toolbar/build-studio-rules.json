@@ -1,0 +1,78 @@
+{
+  "$axf": "asset@1",
+  "type": "toolbar",
+  "id": "build-studio-rules",
+  "name": "Build Studio: Rules",
+  "version": "1.0.0",
+  "description": "The Rules tab toolbar: add a rule, bring back the last deleted one, list the rules that are off too, reload.",
+  "author": "AmberX AXF",
+  "tags": [
+    "page",
+    "build-studio",
+    "rules"
+  ],
+  "data": {
+    "scope": "view:build-studio",
+    "slot": "rules",
+    "variant": "icons-labels",
+    "align": "start",
+    "showSearch": false,
+    "overflow": {
+      "when": "auto",
+      "keep": 1,
+      "label": "More"
+    },
+    "groups": [
+      {
+        "id": "rules",
+        "label": "Rules",
+        "items": [
+          {
+            "id": "new-rule",
+            "icon": "plus",
+            "label": "New rule",
+            "action": "handler:build-studio.new-rule",
+            "priority": 300,
+            "overflow": "never"
+          },
+          {
+            "id": "rule-undo",
+            "icon": "undo",
+            "label": "Undo delete",
+            "action": "handler:build-studio.rule-undo",
+            "badge": "state:ruleUndo",
+            "enabledWhen": "ruleUndo",
+            "priority": 260
+          }
+        ]
+      },
+      {
+        "id": "show",
+        "label": "Show",
+        "items": [
+          {
+            "id": "show-off",
+            "icon": "eye",
+            "label": "Rules that are off",
+            "action": "handler:build-studio.rules-show-off",
+            "checked": "state:rulesShowOff",
+            "priority": 220
+          }
+        ]
+      },
+      {
+        "id": "view",
+        "label": "View",
+        "items": [
+          {
+            "id": "reload",
+            "icon": "refresh",
+            "label": "Reload",
+            "action": "handler:build-studio.reload",
+            "priority": 150
+          }
+        ]
+      }
+    ]
+  }
+}
