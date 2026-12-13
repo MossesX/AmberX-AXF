@@ -3,8 +3,8 @@
   "type": "toolbar",
   "id": "build-studio-orchestrator",
   "name": "Build Studio: Orchestrator",
-  "version": "1.0.0",
-  "description": "The Orchestrator tab toolbar: which builds the grid shows (by status, no tabs) and reload.",
+  "version": "1.1.0",
+  "description": "The Orchestrator tab toolbar: the pipeline's brake (pause / resume), which builds the grid shows (by status, no tabs) and reload.",
   "author": "AmberX AXF",
   "tags": [
     "page",
@@ -23,6 +23,20 @@
       "label": "More"
     },
     "groups": [
+      {
+        "id": "pipeline",
+        "label": "Pipeline",
+        "items": [
+          {
+            "id": "pipeline-pause",
+            "icon": "pause",
+            "label": "Pause the pipeline",
+            "action": "handler:build-studio.pipeline-brake",
+            "checked": "state:pipelinePaused",
+            "priority": 240
+          }
+        ]
+      },
       {
         "id": "show",
         "label": "Show",
