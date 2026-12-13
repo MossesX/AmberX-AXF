@@ -129,7 +129,7 @@ def tester() -> dict[str, Any]:
     """The Tester lane in the order builds were sent there: apart from the live queue, so the live pipeline never takes
     them (pipeline/next and build-studio@1.next read only the queue). Send one to queued when it should build for real."""
     doc = get().load()
-    return {"ok": True, "tester": [_view(it) for it in M.tester_lane(doc)]}
+    return {"ok": True, "tester": [_view(it) for it in M.tester_lane(doc)], "slots": M.tester_slots(doc)}
 
 
 @router.get("/contract")
@@ -387,6 +387,7 @@ def _archive(ref: Any, step_ref: Any, reason: str, by: str) -> dict:
             else:
                 if it["status"] not in ARCHIVABLE:
                     raise M.Refused(f"{it['title']!r} is {it['status']}: the pipeline has it, so it can't be archived now")
+                M._tester_busy(it, "archived")
                 if it["status"] == "queued":
                     P.hand_over(it, "recall")
                 doc["items"].pop(M.index_of(doc, it["id"]))
@@ -674,6 +675,16 @@ class BuildStudioService:
         doc = get().load()
         return [P.for_pipeline(_view(it), doc) for it in M.tester_lane(doc)]
 
+    def tester_next(self, limit: int = 1) -> list[dict]:
+        """What a Tester run may start now: lane builds with no run going, at most the lane's own free slots
+        (contract.json → pipelineControl.testerCap). Never a queued build, and the live cap and pause don't apply."""
+        doc = get().load()
+        return [P.for_pipeline(_view(it), doc) for it in M.tester_next(doc, limit)]
+
+    def tester_report(self, report: dict, by: str = "tester") -> dict:
+        """A Tester run's report: {id, state: running | passed | failed | stopped, note?} (model.tester_report)."""
+        return _write(lambda d: {"item": M.tester_report(d, report, by)}, by)
+
     def running(self) -> list[dict]:
         """The builds already in the pipeline (splitting … landing), as the pipeline takes them (for_pipeline: rules,
         step briefs, step statuses and results), so an adapter reads a running build without touching the store."""
@@ -681,7 +692,7 @@ class BuildStudioService:
         return [P.for_pipeline(_view(it), doc) for it in doc["items"] if it["status"] in M.IN_PIPELINE]
 
     def control(self) -> dict:
-        """The brake: {paused, why, by, at, cap, active, room}."""
+        """The brake: {paused, why, by, at, cap, active, room, tester: {cap, active, room}} (the lane's own slots)."""
         return M.control(get().load())
 
     def rules(self, scopes: list[str] | None = None) -> list[dict]:

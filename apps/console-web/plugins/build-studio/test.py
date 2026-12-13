@@ -657,6 +657,61 @@ def run_tester(mode: str) -> None:
               and f"'build-studio.filter-{tab}-tester'" in web["page.tsx"], f"{f} toolbar: a Tester lane filter wired to its handler")
 
 
+def run_tester_slots(mode: str) -> None:
+    """Live builds and Tester runs never share a queue or slots: two queues (next() vs tester_next()), two slot pools
+    (the live cap vs contract.json → pipelineControl.testerCap), the live pause stops only the live pipeline, and a build
+    with a Tester run going can't be sent on, recalled, removed or archived."""
+    print(f"\nBuild Studio (live and Tester never share a queue or slots, {mode})")
+    fresh(mode)
+    svc = BS.BuildStudioService()
+    check(M.CONTRACT["pipelineControl"].get("testerCap") == M.TESTER_CAP >= 1, "contract.json → pipelineControl.testerCap: the lane's own slots")
+    live = post("add", {"title": "Live L", "steps": ["one"]})["item"]
+    t1 = post("add", {"title": "Tester T1", "steps": ["one"]})["item"]
+    t2 = post("add", {"title": "Tester T2", "steps": ["one"]})["item"]
+    post("send", {"id": live["id"], "to": "queued"})
+    post("send", {"id": t1["id"], "to": "tester"})
+    post("send", {"id": t2["id"], "to": "tester"})
+    check([x["id"] for x in svc.next(5)] == [live["id"]] and [x["id"] for x in svc.tester_next(5)] == [t1["id"]],
+          "two queues: next() hands out only the live build, tester_next() only the lane's head (one tester slot)")
+    post("pipeline/report", {"id": live["id"], "status": "building"})
+    c = get("state")["control"]
+    check(c["active"] == 1 and c["room"] == 0 and c["tester"] == {"cap": M.TESTER_CAP, "active": 0, "room": M.TESTER_CAP},
+          "a live build fills the live cap and leaves every tester slot free")
+    r = svc.tester_report({"id": t1["id"], "state": "running", "note": "smoke run"}, "tester-run")
+    check(r["item"]["status"] == "tester" and r["item"]["build"]["tester"]["state"] == "running", "a Tester run takes a tester slot; the build stays in the lane")
+    c = get("state")["control"]
+    check(c["active"] == 1 and c["room"] == 0 and c["tester"]["active"] == 1 and c["tester"]["room"] == M.TESTER_CAP - 1 and get("tester")["slots"] == c["tester"],
+          "the Tester run counts only in the lane's slots, never against the live cap (GET tester carries the same slots)")
+
+    def refused(fn, code: int) -> bool:
+        try:
+            fn()
+        except Exception as e:  # noqa: BLE001
+            return getattr(e, "status_code", None) == code
+        return False
+    check(refused(lambda: svc.tester_report({"id": t1["id"], "state": "running"}), 409), "a second run on the same build is refused")
+    if M.TESTER_CAP == 1:
+        check(refused(lambda: svc.tester_report({"id": t2["id"], "state": "running"}), 409) and svc.tester_next(5) == [], "the lane full: no second Tester run, tester_next() hands out nothing")
+    check(refused(lambda: svc.tester_report({"id": live["id"], "state": "running"}), 409), "a Tester run can't take a live build")
+    check(refused(lambda: svc.tester_report({"id": t2["id"], "state": "passed"}), 409) and refused(lambda: svc.tester_report({"id": t1["id"], "state": "odd"}), 400),
+          "ending a run that isn't going, or an unknown state, is refused")
+    post("send", {"id": t1["id"], "to": "queued"}, 409)
+    post("recall", {"id": t1["id"]}, 409)
+    post("archive-item", {"id": t1["id"]}, 409)
+    post("remove", {"id": t1["id"]}, 409)
+    check(get(f"item/{t1['id']}")["item"]["status"] == "tester" and get("state")["queue"] == [], "while its Tester run goes a build can't be sent on, recalled, archived or removed")
+    post("pipeline/pause", {"why": "live only"})
+    c = get("state")["control"]
+    check(c["paused"] and c["room"] == 0 and c["tester"]["active"] == 1, "the live pause leaves the lane's slots alone")
+    post("pipeline/resume", {})
+    r = svc.tester_report({"id": t1["id"], "state": "passed", "note": "green"})
+    check(r["item"]["build"]["tester"]["state"] == "passed" and get("state")["control"]["tester"]["active"] == 0, "the run ends: its slot is free again")
+    check([x["id"] for x in svc.tester_next(5)][:1] == [t1["id"]] and live["id"] not in [x["id"] for x in svc.tester_next(5)], "tester_next() offers the lane again, never a live build")
+    r = post("send", {"id": t1["id"], "to": "queued"})
+    check(r["item"]["status"] == "queued" and get("state")["queue"] == [t1["id"]] and get("state")["control"]["active"] == 1,
+          "once the run ended it goes to the live queue and waits for a live slot like any other build")
+
+
 def run_real_counts() -> None:
     """The import's counts on the real files (on the VPS, where they are; skipped elsewhere)."""
     files = {"live": "/projects/amberx-axf/_data/plan-studio-2/tree.json", "plan-tree-272": "/root/axf-archive/plan-tree-default-20261211.json",
@@ -679,6 +734,7 @@ for mode in ("local", "cutover"):
     run_rules(mode)
     run_brake(mode)
     run_tester(mode)
+    run_tester_slots(mode)
 run_brake_ui()
 run_real_counts()
 print(f"\nBuild Studio: {'all ok' if not fails else f'{fails} failed'}")

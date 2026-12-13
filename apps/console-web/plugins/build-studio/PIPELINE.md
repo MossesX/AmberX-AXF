@@ -113,6 +113,21 @@ tester build is refused (409), and a person can never move a build from `tester`
 included). A queued build sent to the lane is recalled from the adapter; `tester` → `queued` puts it at the back of the
 live queue like any other send (an emergency send, at the front). The lane keeps the order builds were sent to it.
 
+### Live builds and Tester runs never share a queue or slots
+
+- **Two queues.** The live pipeline reads `queued` only (`pipeline/next`, `next()`); a Tester run reads the lane only
+  (`build-studio@1.tester_next(n)`: lane builds with no run going, in the order sent). Neither ever hands out the other's.
+- **Two slot pools.** The live cap (`cap`) counts pipeline-stage builds only; the Tester lane has its own slots,
+  `testerCap` (contract.json → `pipelineControl`, 1), shown as `control.tester` `{cap, active, room}` and `GET tester` →
+  `slots`. A Tester run never takes a live slot and a live build never takes a tester slot; the brake's pause stops the
+  live pipeline only.
+- **Tester run reports.** `build-studio@1.tester_report({id, state, note?})`, `state` = `running` | `passed` | `failed`
+  | `stopped`, kept on the build as `build.tester`. Only a build in the lane; `running` is refused (409) when that build
+  already has a run going or every tester slot is taken; the others end the run and free its slot. It never moves the
+  status.
+- **One build, one lane at a time.** While a build has a Tester run going it can't be sent on (to `queued` or anywhere),
+  recalled, removed or archived (409), so no build ever holds a tester slot and a live one or sits in both queues.
+
 ## 3. The rules the real pipeline must keep
 
 1. **Parallel steps never touch the same file.** Steps are split into groups that run side by side; two steps that list

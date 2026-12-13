@@ -43,6 +43,8 @@ CONTROL = CONTRACT["pipelineControl"]
 CAP = max(1, int(CONTROL["cap"]))
 STARTS = set(CONTROL["starts"])
 FIX_CAP = max(1, int(CONTROL.get("fixCap", 3)))
+TESTER_CAP = max(1, int(CONTROL.get("testerCap", 1)))   # the Tester lane's own slots, never the live cap's
+TESTER_RUN_STATES = ("running", "passed", "failed", "stopped")
 IN_PIPELINE = {s["id"] for s in CONTRACT["statuses"] if s["stage"] == "pipeline"}
 UNDO_MAX = 30
 HISTORY_MAX = 60
@@ -260,6 +262,7 @@ def edit_plan(doc: dict, ref: Any, patch: dict, by: str = "") -> dict:
 def remove_plan(doc: dict, ref: Any, by: str = "") -> dict:
     it = find(doc, ref)
     _editable(it, "removed")
+    _tester_busy(it, "removed")
     i = index_of(doc, it["id"])
     doc["items"].pop(i)
     _undo_push(doc, {"kind": "plan", "at": now(), "by": by, "index": i, "item": it})
@@ -408,6 +411,58 @@ def tester_lane(doc: dict) -> list[dict]:
     return sorted([it for it in doc["items"] if it["status"] == "tester"], key=lambda it: it["queueRank"])
 
 
+def tester_running(it: dict) -> bool:
+    """A Tester run holds one of the lane's own slots: the build is in the lane and its run (build.tester) is running."""
+    return it["status"] == "tester" and ((it.get("build") or {}).get("tester") or {}).get("state") == "running"
+
+
+def tester_slots(doc: dict) -> dict:
+    """The Tester lane's own slots: {cap, active, room}. Counted apart from the live cap: a live build never takes a
+    tester slot (only `tester` builds count) and a Tester run never takes a live slot (IN_PIPELINE has no `tester`).
+    The live brake's pause stops the live pipeline only."""
+    active = sum(1 for it in doc["items"] if tester_running(it))
+    return {"cap": TESTER_CAP, "active": active, "room": max(0, TESTER_CAP - active)}
+
+
+def tester_next(doc: dict, limit: int = 1) -> list[dict]:
+    """What a Tester run may start now: lane builds with no run going, in the order sent, at most the lane's free slots."""
+    return [it for it in tester_lane(doc) if not tester_running(it)][:max(0, min(int(limit), tester_slots(doc)["room"]))]
+
+
+def _tester_busy(it: dict, what: str) -> None:
+    if tester_running(it):
+        raise Refused(f"{it['title']!r} has a Tester run going: it can't be {what} until the run ends (one build never holds a tester slot and a live one)", "conflict")
+
+
+def tester_report(doc: dict, report: dict, by: str = "tester") -> dict:
+    """One report from a Tester run: {id, state: running | passed | failed | stopped, note?}. Only a build in the Tester
+    lane; `running` takes one of the lane's own slots (refused when the build already has a run going or the lane is
+    full), the others end the run and free it. Never moves the status: the build stays in the lane until a person sends it on."""
+    if not isinstance(report, dict):
+        raise Refused("a report is an object", "invalid")
+    it = find(doc, report.get("id"))
+    state = report.get("state")
+    if state not in TESTER_RUN_STATES:
+        raise Refused(f"a Tester run reports one of: {', '.join(TESTER_RUN_STATES)}", "invalid")
+    if it["status"] != "tester":
+        raise Refused(f"{it['title']!r} is {it['status']}, not in the Tester lane: a Tester run only takes builds from the lane", "conflict")
+    going = tester_running(it)
+    if state == "running":
+        if going:
+            raise Refused(f"{it['title']!r} already has a Tester run going", "conflict")
+        if tester_slots(doc)["room"] <= 0:
+            raise Refused(f"the Tester lane is full ({TESTER_CAP} of {TESTER_CAP} slots, contract.json → pipelineControl.testerCap); {it['title']!r} waits", "conflict")
+    elif not going:
+        raise Refused(f"{it['title']!r} has no Tester run going", "conflict")
+    at, note = now(), _text(report.get("note"), 400)
+    prev = (it.get("build") or {}).get("tester") or {}
+    run = {"state": state, "note": note, "by": _text(by, 120), "at": at, "startedAt": at if state == "running" else prev.get("startedAt", "")}
+    it["build"] = {**(it.get("build") or {}), "tester": run}
+    _history(it, "tester", "tester", by, note or f"Tester run: {state}")
+    _touch(it)
+    return it
+
+
 def _rank(doc: dict, front: bool, lane: str = "queued") -> float:
     ranks = [it["queueRank"] for it in doc["items"] if it["status"] == lane]
     if not ranks:
@@ -430,6 +485,8 @@ def send(doc: dict, ref: Any, to: str, *, emergency: bool = False, by: str = "",
         raise Refused("an emergency send goes straight to queued", "invalid")
     if frm == to and not (to == "queued" and emergency and not it["emergency"]):
         raise Refused(f"{it['title']!r} is already {to}", "conflict")
+    if frm == "tester" and to != "tester":
+        _tester_busy(it, f"sent to {to}")
     if frm != to and to not in allowed_studio(frm):
         raise Refused(f"{it['title']!r} is {frm}: it can go to {', '.join(allowed_studio(frm)) or 'nothing from here (only the pipeline moves it)'}", "conflict")
     if to in ("queued", "tester") and not it["steps"]:
@@ -454,6 +511,7 @@ def recall(doc: dict, ref: Any, to: str = "planned", *, by: str = "", why: str =
         raise Refused("recall goes to planned or pending", "invalid")
     if frm == to:
         raise Refused(f"{it['title']!r} is already {to}", "conflict")
+    _tester_busy(it, "recalled")
     if to not in allowed_studio(frm):
         raise Refused(f"{it['title']!r} is {STATUS[frm]['label'].lower()}: it has started, so only the pipeline moves it now", "conflict")
     at = now()
@@ -494,10 +552,11 @@ def norm_control(c: Any) -> dict:
 
 def control(doc: dict) -> dict:
     """The brake as the page and the pipeline see it: paused (who, when, why), the cap, how many builds are in the
-    pipeline now and how many more may start (`room`)."""
+    pipeline now and how many more may start (`room`); `tester` = the Tester lane's own slots (tester_slots), apart:
+    live builds and Tester runs never share a queue or a slot."""
     c = norm_control(doc.get("control"))
     active = sum(1 for it in doc["items"] if it["status"] in IN_PIPELINE)
-    return {**c, "cap": CAP, "fixCap": FIX_CAP, "active": active, "room": 0 if c["paused"] else max(0, CAP - active)}
+    return {**c, "cap": CAP, "fixCap": FIX_CAP, "active": active, "room": 0 if c["paused"] else max(0, CAP - active), "tester": tester_slots(doc)}
 
 
 def set_paused(doc: dict, paused: bool, *, by: str = "", why: str = "") -> dict:
