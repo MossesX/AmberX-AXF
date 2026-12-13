@@ -1,7 +1,7 @@
 {
   "$axf": "page-toolbar-voice@1",
   "note": "One AmberX phrase per page toolbar button and the address it reaches (framework/spec/check-page-toolbar-voice.mts --write).",
-  "count": 112,
+  "count": 117,
   "phrases": [
     {
       "phrase": "press clear filters on the build studio: archive toolbar",
@@ -16,6 +16,13 @@
       "button": "reload",
       "address": "toolbar:build-studio.archive/button:reload",
       "asset": "build-studio-archive"
+    },
+    {
+      "phrase": "press pause the pipeline on the build studio: orchestrator toolbar",
+      "toolbar": "build-studio.orchestrator",
+      "button": "pipeline-pause",
+      "address": "toolbar:build-studio.orchestrator/button:pipeline-pause",
+      "asset": "build-studio-orchestrator"
     },
     {
       "phrase": "press pending on the build studio: orchestrator toolbar",

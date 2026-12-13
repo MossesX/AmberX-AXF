@@ -116,5 +116,5 @@ One line per round of the automatic pipeline build-out loop (spec `/root/axf-arc
   scratch round-trip in test 6i, three live builds landed). The one spec gap left was item 4's "brake in Build Studio":
   pause / resume were routes, voice and MCP only. Now the Orchestrator toolbar's first item is **Pause the pipeline**
   (toolbar asset, checked while paused, stays out of More on a phone), the banner shows who paused, when and why or
-  active / cap / room and the fix cap, and `build-studio.pipeline-pause` / `-resume` are console-control actions.
-  Build Studio test.py `run_brake_ui` locks it. PR #1199. <!-- axf-plugin:build-studio -->
+  active / cap / room and the fix cap, and pause / resume are console-control actions too.
+  Build Studio test.py `run_brake_ui` locks it. PR #1199. <!-- axf-plugin:pipeline-v1 -->
