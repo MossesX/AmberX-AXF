@@ -10,7 +10,7 @@ import {
   DIALOGS, FOLDER, ID, TITLE, VIEW, addPlan, addStep, archivePlan, archiveSend, archiveStep, bindRuntime, byId, copyText, duplicatePlan, editPlan, editStep, getStore,
   movePlan, moveStep, openArchiveRow, patchStore, planText, queueMove, recall, reload, reloadArchive, removePlan, removeStep, say, send, toggleFilter, toggleStep, undo, unarchive,
   addRule, moveRule, removeRule, ruleById, ruleOn, ruleScope, ruleText, setShowOff, undoRule, editRule, TABS,
-  api, type ArchiveFull, type Tab,
+  pausePipeline, resumePipeline, api, type ArchiveFull, type Tab,
 } from './api';
 import { GRIDS, lastText } from './ctxmenu';
 import { ConfirmDeleteDialog, MoveStepDialog, BuildStudioPage } from './page';
@@ -135,6 +135,10 @@ export const plugin: AxfWebLibrary = {
     actions.register('build-studio.rule-undo', () => void undoRule(), { label: 'Build Studio: bring back the last deleted rule', params: false });
     actions.register('build-studio.rule-copy', ([ref = '']) => { const r = rule(ref); if (r) void copyText(ruleText(r), 'Copied the rule.'); }, { label: 'Build Studio: copy a rule as text', searchable: false });
     actions.register('build-studio.rules-show-off', ([how = '']) => setShowOff(how === 'on' ? true : how === 'off' ? false : undefined), { label: 'Build Studio: list the rules that are off too (on, off, or flip)' });
+
+    // the brake: pause / resume the pipeline (the cap is contract.json's, raised only by a PR)
+    actions.register('build-studio.pipeline-pause', ([why = '']) => void pausePipeline(why), { label: 'Build Studio: pause the pipeline (nothing new starts; why optional)' });
+    actions.register('build-studio.pipeline-resume', () => void resumePipeline(), { label: 'Build Studio: resume the pipeline', params: false });
 
     // voice: one sentence → the change it means (the server's `say`, the same parser MCP and REST use)
     actions.register('build-studio.say', ([text = '']) => { if (text) void say(text); }, { label: 'Build Studio: say a plan command (new plan X, queue X, archive X, …)' });

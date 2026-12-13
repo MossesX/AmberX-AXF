@@ -569,6 +569,32 @@ def run_brake(mode: str) -> None:
     check(f"`cap` is {M.CAP}" in doc and "pipeline/pause" in doc, "PIPELINE.md states the cap contract.json sets and the pause routes")
 
 
+
+def run_brake_ui() -> None:
+    """The brake reachable from the page (spec: the brake lives in Build Studio): the Orchestrator toolbar asset has the
+    Pause the pipeline toggle, its handler flips pause / resume through the real routes, the page publishes its checked
+    state, the banner shows who paused and why with the caps, and the same is a console-control / voice action."""
+    print("\nBuild Studio (brake in the page)")
+    tb = json.loads((HERE / "assets/toolbar/build-studio-orchestrator.json").read_text())
+    items = [i for g in tb["data"]["groups"] for i in g["items"]]
+    top = max(items, key=lambda i: i.get("priority", 0))
+    check(top["id"] == "pipeline-pause" and top["action"] == "handler:build-studio.pipeline-brake" and top["checked"] == "state:pipelinePaused",
+          "Orchestrator toolbar: Pause the pipeline is its highest-priority item (stays out of More on a phone), checked while paused")
+    web = {f: (HERE / "web" / f).read_text() for f in ("api.ts", "page.tsx", "index.tsx", "orchestrator.tsx")}
+    check("op('pipeline/pause'" in web["api.ts"] and "op('pipeline/resume'" in web["api.ts"] and "control?.paused ? resumePipeline() : pausePipeline()" in web["api.ts"],
+          "the toggle calls the server's pipeline/pause and pipeline/resume routes (the same brake next() and reports obey)")
+    check("'build-studio.pipeline-brake': () => void toggleBrake()" in web["page.tsx"] and "pipelinePaused: !!s.state?.control?.paused" in web["page.tsx"],
+          "the page wires the toolbar handler and publishes pipelinePaused for its checked state")
+    check("'build-studio.pipeline-pause'" in web["index.tsx"] and "'build-studio.pipeline-resume'" in web["index.tsx"],
+          "pause / resume are console-control actions (REST, MCP, voice, Ctrl+K)")
+    o = web["orchestrator.tsx"]
+    check("brake.paused" in o and "brake.why" in o and "brake.by" in o and "brake.cap" in o and "brake.fixCap" in o and "brake.room" in o,
+          "the Orchestrator banner shows the brake: who paused, when and why, or how many run of the cap, and the fix cap")
+    st = get("state")
+    check(isinstance(st.get("control"), dict) and {"paused", "why", "by", "at", "cap", "fixCap", "room"} <= set(st["control"]),
+          "GET state carries control with every field the banner reads")
+
+
 def run_real_counts() -> None:
     """The import's counts on the real files (on the VPS, where they are; skipped elsewhere)."""
     files = {"live": "/projects/amberx-axf/_data/plan-studio-2/tree.json", "plan-tree-272": "/root/axf-archive/plan-tree-default-20261211.json",
@@ -590,6 +616,7 @@ for mode in ("local", "cutover"):
     run_suite(mode)
     run_rules(mode)
     run_brake(mode)
+run_brake_ui()
 run_real_counts()
 print(f"\nBuild Studio: {'all ok' if not fails else f'{fails} failed'}")
 sys.exit(1 if fails else 0)

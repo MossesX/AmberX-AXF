@@ -38,6 +38,7 @@ export function OrchestratorTab() {
   const items = s.state?.items ?? [];
   const queue = s.state?.queue ?? [];
   const pipe = s.state?.pipeline;
+  const brake = s.state?.control;
   const prefs = useGridPrefs('orchestrator', { hidden: ['created', 'updated'] });
   const builds = useMemo(() => items.filter((it) => it.status !== 'planned' && s.filters.orchestrator.some((f) => STAGE[f]?.(it))), [items, s.filters.orchestrator]);
   const qpos = (id: string) => queue.indexOf(id);
@@ -73,6 +74,12 @@ export function OrchestratorTab() {
       <section className="axp-bs-main" data-bs-ctx="bg|orchestrator" aria-label="Orchestrator">
         <PageToolbar view="build-studio" slot="orchestrator" label="Orchestrator actions" className="axp-bs-toolbar" />
         {pipe && <Note tone={PIPE_TONE[pipe.state] ?? 'info'}>Pipeline: {pipe.label || pipe.id} · {pipe.state}. {pipe.note}</Note>}
+        {brake && (
+          <Note tone={brake.paused ? 'warning' : 'info'}>
+            {brake.paused ? `Brake on: paused${brake.by ? ` by ${brake.by}` : ''}${brake.at ? ` ${stamp(brake.at)}` : ''}${brake.why ? ` (${brake.why})` : ''}. Nothing new starts; builds already started keep going.`
+              : `Brake off: ${brake.active} of ${brake.cap} build${brake.cap === 1 ? '' : 's'} at a time in the pipeline, ${brake.room} free.`} Up to {brake.fixCap} fix PRs per build. Pause or resume from the toolbar; the caps change only by a PR (contract.json).
+          </Note>
+        )}
         <div className="axp-bs-gridwrap">
           <DataGrid<Item> id={ORCH_GRID} label="Orchestrator: builds" columns={cols} rowId={(r) => r.id} rowLabel={(r) => r.title}
             groups={[{ id: 'builds', title: `${builds.length} build${builds.length === 1 ? '' : 's'}${prefs.sort ? '' : ' · in pipeline order'} · ${queue.length} queued`, rows: ordered, groups: [], fixed: true }]}

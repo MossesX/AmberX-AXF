@@ -195,6 +195,14 @@ export async function archiveDelete(rowId: string) {
 }
 export const say = (text: string) => op('say', { text }, { archive: true });
 
+/* ---------------------------------------------------------------- the brake (server pipeline/pause | pipeline/resume) */
+
+/** Pause the pipeline: nothing new starts (builds already started keep reporting). Raising the cap stays a PR (contract.json). */
+export const pausePipeline = (why = '') => op('pipeline/pause', { why: why || 'paused from Build Studio' });
+export const resumePipeline = () => op('pipeline/resume', {});
+/** The Orchestrator toolbar's Pause the pipeline toggle: paused → resume, else pause. */
+export const toggleBrake = () => (store.state?.control?.paused ? resumePipeline() : pausePipeline());
+
 /* ---------------------------------------------------------------- the rules table (each is the server route of the same name) */
 
 export type RulePatch = Partial<Pick<Rule, 'title' | 'text' | 'why' | 'appliesTo' | 'on'>>;

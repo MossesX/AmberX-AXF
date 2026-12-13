@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { Button, Note, SelectField, TabGroup, usePublishPageState, useRuntime, useToolbarHandlers } from '@console/axf/react';
 import { DragLayer } from '@console/axf/libs/dnd';
-import { STATUS, TITLE, VIEW, archiveDelete, byId, moveStep, patchStore, reload, reloadArchive, setShowOff, toggleFilter, undo, undoRule, useStudio, type Tab } from './api';
+import { STATUS, TITLE, VIEW, archiveDelete, byId, moveStep, patchStore, reload, reloadArchive, setShowOff, toggleBrake, toggleFilter, undo, undoRule, useStudio, type Tab } from './api';
 import { ContextRoot } from './ctxmenu';
 import { ArchiveTab } from './archive';
 import { OrchestratorTab } from './orchestrator';
@@ -26,6 +26,7 @@ export function BuildStudioPage() {
     filter: { plans: Object.fromEntries(PLAN_FILTERS.map((f) => [f, s.filters.plans.includes(f)])), orchestrator: Object.fromEntries(ORCH_FILTERS.map((f) => [f, s.filters.orchestrator.includes(f)])) },
     archiveFiltered: !!(s.query.q || s.query.source || s.query.kind),
     ruleUndo: s.state?.ruleUndo ?? 0, rulesShowOff: s.showOff,
+    pipelinePaused: !!s.state?.control?.paused,
   });
   useToolbarHandlers(VIEW, {
     'build-studio.new-plan': () => { patchStore({ tab: 'plans' }); setTimeout(() => window.dispatchEvent(new Event('build-studio:new-plan')), 0); },
@@ -37,6 +38,7 @@ export function BuildStudioPage() {
     'build-studio.filter-plans-queued': () => toggleFilter('plans', 'queued'),
     'build-studio.filter-plans-pipeline': () => toggleFilter('plans', 'pipeline'),
     'build-studio.filter-plans-done': () => toggleFilter('plans', 'done'),
+    'build-studio.pipeline-brake': () => void toggleBrake(),
     'build-studio.filter-orchestrator-pending': () => toggleFilter('orchestrator', 'pending'),
     'build-studio.filter-orchestrator-queued': () => toggleFilter('orchestrator', 'queued'),
     'build-studio.filter-orchestrator-pipeline': () => toggleFilter('orchestrator', 'pipeline'),
