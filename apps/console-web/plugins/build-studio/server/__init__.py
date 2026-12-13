@@ -14,6 +14,7 @@ routes, so a click, a voice command and an agent all go through one set of rules
   POST   pipeline/report | pipeline/tester-report                             the pipeline's reports; a Tester run's (PIPELINE.md)
   POST   pipeline/tester-rule | pipeline/tester-fix                           a running Tester run's own changes: a rule, a fix build (PIPELINE.md 2c)
   POST   pipeline/pause | pipeline/resume                                     the brake (cap: contract.json → pipelineControl)
+  POST   tester-agent                                                         who runs Tester runs (agent, model; empty = default Opus)
   GET    rules | rules/brief                                                  the rules table; what a build reads
   POST   rule-add | rule-edit | rule-on | rule-scope | rule-move | rule-remove | rule-undo | rules-seed   the rules
   POST   say                                                                  one spoken sentence → the change it means
@@ -130,7 +131,7 @@ def tester() -> dict[str, Any]:
     """The Tester lane in the order builds were sent there: apart from the live queue, so the live pipeline never takes
     them (pipeline/next and build-studio@1.next read only the queue). Send one to queued when it should build for real."""
     doc = get().load()
-    return {"ok": True, "tester": [_view(it) for it in M.tester_lane(doc)], "slots": M.tester_slots(doc)}
+    return {"ok": True, "tester": [_view(it) for it in M.tester_lane(doc)], "slots": M.tester_slots(doc), "agent": M.tester_agent(doc)}
 
 
 @router.get("/contract")
@@ -190,7 +191,7 @@ def pipeline_tester(limit: int = 0) -> dict[str, Any]:
     doc = get().load()
     lane = [{**P.for_pipeline(_view(it), doc), "groups": M.parallel_groups(it["steps"])} for it in M.tester_lane(doc)]
     nxt = [P.for_pipeline(_view(it), doc) for it in M.tester_next(doc, min(max(0, limit), 50))]
-    return {"ok": True, "slots": M.tester_slots(doc), "lane": lane, "next": nxt}
+    return {"ok": True, "slots": M.tester_slots(doc), "agent": M.tester_agent(doc), "lane": lane, "next": nxt}
 
 
 @router.get("/pipeline/groups")
@@ -215,6 +216,15 @@ async def pipeline_resume(request: Request) -> dict[str, Any]:
     """Resume the pipeline: queued builds may start again, up to the cap (contract.json → pipelineControl.cap)."""
     b, by = await _body(request), _by(request)
     return _write(lambda d: {"control": M.set_paused(d, False, by=by, why=b.get("why") or "")}, by, "The pipeline is running again.")
+
+
+@router.post("/tester-agent")
+async def tester_agent(request: Request) -> dict[str, Any]:
+    """Assign an agent to the Tester: {agent?, model?}. `agent` = a crew agent's name or id (empty = none assigned yet),
+    `model` = fable | opus (empty = contract.json → pipelineControl.testerModel, opus). Tester runs read it from
+    GET tester / pipeline/tester → `agent`."""
+    b, by = await _body(request), _by(request)
+    return _write(lambda d: {"agent": M.set_tester_agent(d, b.get("agent") or "", b.get("model") or "", by=by)}, by, "Tester agent saved.")
 
 
 # ── plans ─────────────────────────────────────────────────────────────────────────────────────────────────────────────

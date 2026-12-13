@@ -32,11 +32,12 @@
     "landing":   ["landed", "fix-pr", "built", "failed"]
   },
   "pipelineControl": {
-    "description": "The brake on the pipeline (model.room): while paused, pipeline/next hands out nothing and a report that starts a build (queued -> splitting or building) is refused; builds already started keep reporting. `cap` = how many builds may be in the pipeline at once; raising it is a reviewed change to this file, never a tool call. `fixCap` = how many fix PRs one build may get; a report with one more is refused (report the build failed instead). `testerCap` = the Tester lane's own slots: how many Tester runs may go at once (model.tester_slots), counted apart from `cap`, so live builds and Tester runs never share a queue or a slot; the pause stops the live pipeline only. `testerFixCap` = how many fix builds one Tester run may launch into the Tester lane (model.tester_fix); one more is refused.",
+    "description": "The brake on the pipeline (model.room): while paused, pipeline/next hands out nothing and a report that starts a build (queued -> splitting or building) is refused; builds already started keep reporting. `cap` = how many builds may be in the pipeline at once; raising it is a reviewed change to this file, never a tool call. `fixCap` = how many fix PRs one build may get; a report with one more is refused (report the build failed instead). `testerCap` = the Tester lane's own slots: how many Tester runs may go at once (model.tester_slots), counted apart from `cap`, so live builds and Tester runs never share a queue or a slot; the pause stops the live pipeline only. `testerFixCap` = how many fix builds one Tester run may launch into the Tester lane (model.tester_fix); one more is refused. `testerModel` = the model a Tester run uses while no agent or model is assigned to the Tester (model.tester_agent; Build Studio → Orchestrator → Tester agent).",
     "cap": 1,
     "fixCap": 3,
     "testerCap": 1,
     "testerFixCap": 3,
+    "testerModel": "opus",
     "starts": ["splitting", "building"]
   },
   "stepStatuses": ["todo", "running", "done", "failed", "skipped"],

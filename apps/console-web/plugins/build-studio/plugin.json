@@ -289,6 +289,12 @@
         "description": "Resume the pipeline: queued builds may start again, up to the cap (contract.json → pipelineControl.cap)."
       },
       {
+        "route": "POST /tester-agent",
+        "id": "tester-agent",
+        "title": "Assign an agent to the Tester (empty = default, Opus)",
+        "description": "Assign an agent to the Tester: {agent?, model?}. agent = a crew agent's name or id (empty = none assigned yet); model = fable | opus (empty = contract.json → pipelineControl.testerModel, opus). Tester runs read it from GET tester / pipeline/tester → agent."
+      },
+      {
         "route": "POST /say",
         "id": "say",
         "title": "One spoken sentence → the change it means",

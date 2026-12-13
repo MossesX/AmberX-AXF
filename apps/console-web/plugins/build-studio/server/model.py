@@ -5,7 +5,8 @@ The store document (plugins/build-studio/store.json; axf-data rows: build_studio
 
     { $axf: "build-studio-store@1", rev, undo: [ { kind: plan|step, at, by, index, plan?, item } ], items: [ Item ],
       rules: [ Rule ], ruleUndo: [ … ], rulesSeeded: [ id ],         (the rules table: rules.py)
-      control: { paused, why, by, at } }                             (the brake: set_paused / control)
+      control: { paused, why, by, at },                              (the brake: set_paused / control)
+      testerAgent: { agent, model, by, at } }                        (who runs Tester runs: set_tester_agent / tester_agent)
 
 An Item is a plan and, once sent, the build it becomes (the same row, moved along by `status`):
 
@@ -46,6 +47,8 @@ FIX_CAP = max(1, int(CONTROL.get("fixCap", 3)))
 TESTER_CAP = max(1, int(CONTROL.get("testerCap", 1)))   # the Tester lane's own slots, never the live cap's
 TESTER_RUN_STATES = ("running", "passed", "failed", "stopped")
 TESTER_FIX_CAP = max(1, int(CONTROL.get("testerFixCap", 3)))   # fix builds one Tester run may launch (tester_fix)
+TESTER_MODEL = str(CONTROL.get("testerModel") or "opus")   # the model a Tester run uses while no agent or model is picked
+AGENT_MAX = 80
 PR_URL_RE = re.compile(r"^https://github\.com/[\w.-]+/[\w.-]+/pull/\d+$")
 IN_PIPELINE = {s["id"] for s in CONTRACT["statuses"] if s["stage"] == "pipeline"}
 UNDO_MAX = 30
@@ -103,7 +106,7 @@ def normalize(doc: Any) -> dict:
     """A store document with every field in place (an older or partial one is filled in, never rejected)."""
     d = doc if isinstance(doc, dict) else {}
     out = {"$axf": SCHEMA, "rev": int(d.get("rev") or 0), "undo": [u for u in d.get("undo") or [] if isinstance(u, dict)][-UNDO_MAX:], "items": [],
-           "control": norm_control(d.get("control"))}
+           "control": norm_control(d.get("control")), "testerAgent": norm_tester_agent(d.get("testerAgent"))}
     seen: set[str] = set()
     for it in d.get("items") or []:
         if not isinstance(it, dict) or not isinstance(it.get("id"), str) or it["id"] in seen:
@@ -616,13 +619,41 @@ def norm_control(c: Any) -> dict:
     return {"paused": bool(c.get("paused")), "why": _text(c.get("why"), 400), "by": _text(c.get("by"), 120), "at": _text(c.get("at"), 40)}
 
 
+def norm_tester_agent(a: Any) -> dict:
+    a = a if isinstance(a, dict) else {}
+    model = str(a.get("model") or "")
+    return {"agent": _text(a.get("agent"), AGENT_MAX).strip(), "model": model if model in MODELS else "",
+            "by": _text(a.get("by"), 120), "at": _text(a.get("at"), 40)}
+
+
+def tester_agent(doc: dict) -> dict:
+    """Who runs the Tester lane's runs: `agent` (a crew agent's name or id; empty = none assigned yet), `model` (empty =
+    the default), and what a run uses now: `runsAs` = the agent or "default", `runsModel` = the model or contract.json →
+    pipelineControl.testerModel (opus)."""
+    a = norm_tester_agent(doc.get("testerAgent"))
+    return {**a, "default": TESTER_MODEL, "runsAs": a["agent"] or "default", "runsModel": a["model"] or TESTER_MODEL}
+
+
+def set_tester_agent(doc: dict, agent: Any = "", model: Any = "", *, by: str = "") -> dict:
+    """Assign an agent (and optionally a model) to the Tester; empty agent = none, empty model = the default (opus)."""
+    name = str(agent or "").strip()
+    if len(name) > AGENT_MAX:
+        raise Refused(f"an agent name is at most {AGENT_MAX} characters", "invalid")
+    m = str(model or "").strip().lower()
+    if m not in MODELS:
+        raise Refused(f"model must be one of: {', '.join(x for x in MODELS if x)} (or empty for the default, {TESTER_MODEL})", "invalid")
+    doc["testerAgent"] = {"agent": name, "model": m, "by": _text(by, 120), "at": now()}
+    return tester_agent(doc)
+
+
 def control(doc: dict) -> dict:
     """The brake as the page and the pipeline see it: paused (who, when, why), the cap, how many builds are in the
     pipeline now and how many more may start (`room`); `tester` = the Tester lane's own slots (tester_slots), apart:
     live builds and Tester runs never share a queue or a slot."""
     c = norm_control(doc.get("control"))
     active = sum(1 for it in doc["items"] if it["status"] in IN_PIPELINE)
-    return {**c, "cap": CAP, "fixCap": FIX_CAP, "active": active, "room": 0 if c["paused"] else max(0, CAP - active), "tester": tester_slots(doc)}
+    return {**c, "cap": CAP, "fixCap": FIX_CAP, "active": active, "room": 0 if c["paused"] else max(0, CAP - active), "tester": tester_slots(doc),
+            "testerAgent": tester_agent(doc)}
 
 
 def set_paused(doc: dict, paused: bool, *, by: str = "", why: str = "") -> dict:

@@ -10,7 +10,7 @@ import {
   DIALOGS, FOLDER, ID, TITLE, VIEW, addPlan, addStep, archivePlan, archiveSend, archiveStep, bindRuntime, byId, copyText, duplicatePlan, editPlan, editStep, getStore,
   movePlan, moveStep, openArchiveRow, patchStore, planText, queueMove, recall, reload, reloadArchive, removePlan, removeStep, say, send, toggleFilter, toggleStep, undo, unarchive,
   addRule, moveRule, removeRule, ruleById, ruleOn, ruleScope, ruleText, setShowOff, undoRule, editRule, TABS,
-  pausePipeline, resumePipeline, api, type ArchiveFull, type Tab,
+  pausePipeline, resumePipeline, setTesterAgent, api, type ArchiveFull, type Tab,
 } from './api';
 import { GRIDS, lastText } from './ctxmenu';
 import { ConfirmDeleteDialog, MoveStepDialog, BuildStudioPage } from './page';
@@ -140,6 +140,8 @@ export const plugin: AxfWebLibrary = {
     // the brake: pause / resume the pipeline (the cap is contract.json's, raised only by a PR)
     actions.register('build-studio.pipeline-pause', ([why = '']) => void pausePipeline(why), { label: 'Build Studio: pause the pipeline (nothing new starts; why optional)' });
     actions.register('build-studio.pipeline-resume', () => void resumePipeline(), { label: 'Build Studio: resume the pipeline', params: false });
+    // who runs the Tester lane's runs (empty agent = none yet, empty model = the default, Opus)
+    actions.register('build-studio.tester-agent', ([agent = '', model = '']) => void setTesterAgent(agent, model), { label: 'Build Studio: assign an agent (and model: opus or fable) to the Tester; empty = the default, Opus' });
 
     // voice: one sentence → the change it means (the server's `say`, the same parser MCP and REST use)
     actions.register('build-studio.say', ([text = '']) => { if (text) void say(text); }, { label: 'Build Studio: say a plan command (new plan X, queue X, archive X, …)' });

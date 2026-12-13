@@ -7,11 +7,12 @@
  * which adapter answers, its state (ready, working, stuck, paused, off) and what its driver did last.
  */
 import { useMemo } from 'react';
-import { Button, IconButton, ModelBadge, Note, PageToolbar, safeHref } from '@console/axf/react';
+import { Button, IconButton, ModelBadge, Note, PageToolbar, SelectField, safeHref } from '@console/axf/react';
 import { DataGrid, type GridColumn } from '@console/axf/libs/datagrid';
-import { STATUS, STUDIO_MOVES, byId, patchStore, queueMove, recall, send, useStudio, type Item, type Status } from './api';
+import { MODELS, STATUS, STUDIO_MOVES, byId, patchStore, queueMove, recall, send, setTesterAgent, useStudio, type Item, type Status } from './api';
 import { GRIDS, openMenuFor } from './ctxmenu';
-import { Cell, DateCell, StatusBadge, W, ago, sortBy, span, stamp, ts, useGridPrefs, useTick } from './parts';
+import { Cell, DateCell, Draft, StatusBadge, W, ago, sortBy, span, stamp, ts, useGridPrefs, useTick } from './parts';
+import type { TesterAgent } from './pipeline';
 
 export const ORCH_GRID = 'build-studio.orchestrator';
 const STAGE: Record<string, (it: Item) => boolean> = {
@@ -82,6 +83,7 @@ export function OrchestratorTab() {
               : `Brake off: ${brake.active} of ${brake.cap} build${brake.cap === 1 ? '' : 's'} at a time in the pipeline, ${brake.room} free.`} Up to {brake.fixCap} fix PRs per build. Pause or resume from the toolbar; the caps change only by a PR (contract.json).
           </Note>
         )}
+        {brake?.testerAgent && <TesterAgentField a={brake.testerAgent} />}
         <div className="axp-bs-gridwrap">
           <DataGrid<Item> id={ORCH_GRID} label="Orchestrator: builds" columns={cols} rowId={(r) => r.id} rowLabel={(r) => r.title}
             groups={[{ id: 'builds', title: `${builds.length} build${builds.length === 1 ? '' : 's'}${prefs.sort ? '' : ' · in pipeline order'} · ${queue.length} queued`, rows: ordered, groups: [], fixed: true }]}
@@ -93,6 +95,20 @@ export function OrchestratorTab() {
         </div>
       </section>
       {cur && <aside className="axp-bs-side" aria-label="Build details"><BuildDrawer it={cur} pos={qpos(cur.id)} /></aside>}
+    </div>
+  );
+}
+
+/** Who runs the Tester lane's runs: an agent's name (empty = none assigned yet) and its model (empty = the default,
+ *  Opus). Saved on the server (tester-agent); also `build-studio.tester-agent:<agent>:<model>` by voice, REST and MCP. */
+export function TesterAgentField({ a }: { a: TesterAgent }) {
+  const models = [{ value: '', label: `Default (${cap(a.default)})` }, ...MODELS.filter(Boolean).map((m) => ({ value: m, label: cap(m) }))];
+  return (
+    <div className="axp-bs-row2" data-axf-target="build-studio.tester-agent" aria-label="Tester agent">
+      <Draft label="Tester agent" value={a.agent} placeholder="None yet: Tester runs use the default"
+        hint={`Tester runs go as ${a.agent || 'the default agent'} on ${cap(a.runsModel)}${a.at ? ` · set ${a.by ? `by ${a.by} ` : ''}${stamp(a.at)}` : ''}.`}
+        onSave={(v) => { if (v.trim() !== a.agent) void setTesterAgent(v, a.model); }} />
+      <SelectField label="Tester model" value={a.model} options={models} onChange={(m) => void setTesterAgent(a.agent, m)} />
     </div>
   );
 }

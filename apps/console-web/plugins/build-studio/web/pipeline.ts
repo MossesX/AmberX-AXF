@@ -51,10 +51,14 @@ export interface PipelineStep {
  *  most `cap` builds (contract.json → pipelineControl.cap) are in the pipeline at once; `room` = how many more may start;
  *  `fixCap` = how many fix PRs one build may get; `tester` = the Tester lane's own slots (contract.json →
  *  pipelineControl.testerCap), counted apart from `cap`: live builds and Tester runs never share a queue or a slot. */
-export interface PipelineControl { paused: boolean; why: string; by: string; at: string; cap: number; fixCap: number; active: number; room: number; tester?: TesterSlots }
+export interface PipelineControl { paused: boolean; why: string; by: string; at: string; cap: number; fixCap: number; active: number; room: number; tester?: TesterSlots; testerAgent?: TesterAgent }
 
 /** The Tester lane's slots (`control.tester`, `GET tester` → `slots`; server model.tester_slots). */
 export interface TesterSlots { cap: number; active: number; room: number }
+
+/** Who runs the Tester's runs (`control.testerAgent`, `GET tester` → `agent`; server model.tester_agent): `agent` empty =
+ *  none assigned yet, `model` empty = the default (`default`, contract.json → pipelineControl.testerModel, opus). */
+export interface TesterAgent { agent: string; model: string; by: string; at: string; default: string; runsAs: string; runsModel: string }
 
 /** The statuses only the pipeline may set (contract.json → pipeline). */
 export type PipelineStatusId = Exclude<Status, 'planned' | 'pending' | 'tester'>;

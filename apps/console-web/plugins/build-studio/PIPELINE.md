@@ -149,6 +149,11 @@ A running Tester run (its build in the lane with `build.tester.state` = `running
 - **Open PRs**: a passed run's branch goes up as a PR against main; its report carries `{pr, prUrl}`, kept as
   `build.tester.pr`. A Tester run never merges or lands a PR, and never moves the build's status.
 
+**Who runs it.** Build Studio → Orchestrator → *Tester agent* assigns an agent (and a model, fable or opus) to the
+Tester: `POST tester-agent` `{agent?, model?}`, read back as `control.testerAgent`, `GET tester` and `pipeline/tester` →
+`agent` (`{agent, model, by, at, default, runsAs, runsModel}`). Empty for now: no agent, and the model is
+`testerModel` (contract.json → `pipelineControl`, opus).
+
 It **never weakens or deletes a test**: pipeline-v1 fails any Tester step whose diff deletes a test or check file,
 leaves a test file with fewer checks (assert / check / expect lines) than it had, or takes lines out of a CI workflow.
 A rule change is never a way round a test either: a rule says what builds must do, a test checks it.

@@ -795,6 +795,31 @@ def run_tester_powers(mode: str) -> None:
           "contract, PIPELINE.md 2c and the plugin's commands carry the Tester's powers")
 
 
+def run_tester_agent(mode: str) -> None:
+    """A field to assign an agent to the Tester: empty by default (Tester runs use Opus), saved through tester-agent with
+    who and when, read back by state, GET tester and pipeline/tester; a bad model or an overlong name is refused; the
+    page shows the field and the same is a console-control action and an MCP / REST command."""
+    print(f"\nBuild Studio (Tester agent, {mode})")
+    fresh(mode)
+    a = get("state")["control"]["testerAgent"]
+    check(a["agent"] == "" and a["model"] == "" and a["runsAs"] == "default" and a["runsModel"] == "opus" == M.TESTER_MODEL,
+          "empty for now: no agent assigned, Tester runs use the default model, Opus")
+    check(get("tester")["agent"] == a and get("pipeline/tester")["agent"] == a, "GET tester and pipeline/tester carry the same Tester agent")
+    r = post("tester-agent", {"agent": "  Angel ", "model": "fable"})["agent"]
+    check(r["agent"] == "Angel" and r["model"] == "fable" and r["runsAs"] == "Angel" and r["runsModel"] == "fable" and r["at"], "assigned: kept trimmed with its model and when")
+    check(get("pipeline/tester")["agent"]["agent"] == "Angel", "a Tester run reads the assigned agent from pipeline/tester")
+    check("model" in post("tester-agent", {"agent": "x", "model": "sonnet"}, 400)["detail"], "a model outside contract.json's list (no Sonnet) is refused")
+    post("tester-agent", {"agent": "y" * (M.AGENT_MAX + 1)}, 400)
+    check(get("state")["control"]["testerAgent"]["agent"] == "Angel", "a refused change writes nothing")
+    r = post("tester-agent", {})["agent"]
+    check(r["agent"] == "" and r["runsModel"] == "opus", "cleared: back to none, the default Opus")
+    web = {f: (HERE / "web" / f).read_text() for f in ("api.ts", "index.tsx", "orchestrator.tsx")}
+    check("op('tester-agent'" in web["api.ts"] and "'build-studio.tester-agent'" in web["index.tsx"] and "<TesterAgentField" in web["orchestrator.tsx"]
+          and 'data-axf-target="build-studio.tester-agent"' in web["orchestrator.tsx"], "the Orchestrator shows the field; it is a console-control action too")
+    cmds = json.loads((HERE / "plugin.json").read_text())["commands"]
+    check(any(c.get("route") == "POST /tester-agent" for c in cmds["items"]), "tester-agent is a plugin command (MCP, REST, CLI)")
+
+
 def run_real_counts() -> None:
     """The import's counts on the real files (on the VPS, where they are; skipped elsewhere)."""
     files = {"live": "/projects/amberx-axf/_data/plan-studio-2/tree.json", "plan-tree-272": "/root/axf-archive/plan-tree-default-20261211.json",
@@ -819,6 +844,7 @@ for mode in ("local", "cutover"):
     run_tester(mode)
     run_tester_slots(mode)
     run_tester_powers(mode)
+    run_tester_agent(mode)
 run_brake_ui()
 run_real_counts()
 print(f"\nBuild Studio: {'all ok' if not fails else f'{fails} failed'}")

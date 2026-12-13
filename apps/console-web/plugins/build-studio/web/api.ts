@@ -207,6 +207,8 @@ export const pausePipeline = (why = '') => op('pipeline/pause', { why: why || 'p
 export const resumePipeline = () => op('pipeline/resume', {});
 /** The Orchestrator toolbar's Pause the pipeline toggle: paused → resume, else pause. */
 export const toggleBrake = () => (store.state?.control?.paused ? resumePipeline() : pausePipeline());
+/** Assign an agent to the Tester (server tester-agent): empty agent = none yet, empty model = the default (Opus). */
+export const setTesterAgent = (agent: string, model = '') => op('tester-agent', { agent: agent.trim(), model });
 
 /* ---------------------------------------------------------------- the rules table (each is the server route of the same name) */
 
