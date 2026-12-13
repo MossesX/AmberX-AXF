@@ -105,7 +105,7 @@ def launch_plan(item: dict[str, Any], step_id: str) -> dict[str, Any]:
             "--", "--model", model_id, *CLAUDE_ARGS]
     return {"build": bid, "step": step_id, "model": model, "modelId": model_id, "branch": branch, "worktree": str(wt),
             "base": BASE, "briefFile": str(brief_file), "brief": step.get("brief", ""), "name": name,
-            "prepare": prepare, "argv": argv, "cwd": str(wt)}
+            "prepare": prepare, "argv": argv, "cwd": str(wt), "jobKind": "build-step"}
 
 
 def _git(wt: Path, *args: str) -> list[str]:
@@ -151,9 +151,20 @@ def start_ref(step_id: str) -> str:
     return f"refs/pv1/{step_id}"
 
 
+JOB_KINDS = ("build-step", "lander-fix", "tester")
+
+
+def job_kind(plan: dict[str, Any]) -> str:
+    """The run's job kind for account-switch@1 (AXF_JOB_KIND): build-step (a live step), lander-fix (a fix run) or
+    tester (a Tester run's step; the Tester took the retired Pipeline Autofixer's place). Anything else = build-step."""
+    k = str(plan.get("jobKind") or "")
+    return k if k in JOB_KINDS else "build-step"
+
+
 def start_step(plan: dict[str, Any]) -> dict[str, Any]:
     """Run a launch plan: prepare the worktree (once), write the brief, keep the start commit as refs/pv1/<step> (a Tester
-    run's plan names its own `startRef`), start the headless launcher detached. Returns {since, name, pid}. Raises RuntimeError when a part fails (nothing started)."""
+    run's plan names its own `startRef`), start the headless launcher detached with AXF_JOB_KIND = the plan's job kind (`job_kind`) and AXF_SWITCH_BY=pipeline,
+    so an account switch names the job right. Returns {since, name, pid}. Raises RuntimeError when a part fails (nothing started)."""
     for argv in plan["prepare"]:
         out = subprocess.run(argv, capture_output=True, text=True, timeout=120)
         if out.returncode != 0:
@@ -165,7 +176,8 @@ def start_step(plan: dict[str, Any]) -> dict[str, Any]:
     brief = Path(plan["briefFile"])
     brief.parent.mkdir(parents=True, exist_ok=True)
     brief.write_text(plan["brief"])
-    proc = subprocess.Popen(plan["argv"], cwd=wt, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+    env = {**os.environ, "AXF_JOB_KIND": job_kind(plan), "AXF_SWITCH_BY": "pipeline"}
+    proc = subprocess.Popen(plan["argv"], cwd=wt, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL, start_new_session=True)
     return {"since": since, "name": plan["name"], "pid": proc.pid}
 

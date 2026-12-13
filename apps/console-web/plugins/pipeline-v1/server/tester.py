@@ -1,5 +1,9 @@
 """Pipeline v1's Tester runs: Build Studio's Tester lane built on the live pipeline's own hands, in a lane of its own.
 
+The Tester is what the retired Pipeline Autofixer became (kept, renamed): it picks up the plans sent to the lane and
+runs each step as a real build. Its step runs carry job kind `tester` (AXF_JOB_KIND, account-switch@1) where the
+Autofixer's carried `autofixer`.
+
 A Tester run takes a build from the lane (`build-studio@1.tester_next(n)`: lane builds with no run going, at most the
 lane's own free slots, contract.json → pipelineControl.testerCap) and builds its steps exactly like a live build does
 (the same parallel groups, runner plan, brief, model policy and headless launcher, and the same files check on each
@@ -67,7 +71,8 @@ def launch_plan(item: dict[str, Any], step_id: str) -> dict[str, Any]:
     argv = ["bash", str(launcher.headless()), "--name", name, "--brief", str(brief), "--log", f"{name}.log",
             "--", "--model", lp["modelId"], *launcher.CLAUDE_ARGS]
     return {**lp, "branch": branch(bid), "worktree": str(worktree(bid)), "briefFile": str(brief), "name": name,
-            "prepare": [], "argv": argv, "cwd": str(worktree(bid)), "startRef": ref(bid, "start", step_id), "lane": "tester"}
+            "prepare": [], "argv": argv, "cwd": str(worktree(bid)), "startRef": ref(bid, "start", step_id), "lane": "tester",
+            "jobKind": "tester"}
 
 
 def _sha(wt: Path, r: str) -> str:

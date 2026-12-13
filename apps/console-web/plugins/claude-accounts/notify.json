@@ -63,7 +63,7 @@
       "group": "accounts",
       "app": "console",
       "source": "Claude accounts (account switch)",
-      "description": "A build step, lander fix, Autofixer run or split hit its account's usage limit or ran out of credit and carried on on another account with the same model (from, to, model, why, job). FYI only.",
+      "description": "A build step, lander fix, Tester run or split hit its account's usage limit or ran out of credit and carried on on another account with the same model (from, to, model, why, job). FYI only.",
       "fields": [
         "from",
         "to",

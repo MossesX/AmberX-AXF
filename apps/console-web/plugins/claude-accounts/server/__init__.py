@@ -844,7 +844,7 @@ def _register_health(tries: int = 12) -> None:
                       "instructions": ["Settings → Plugins → Claude accounts → Job routing shows each API account's spend and caps. Only your own click raises a cap.",
                                        "No key yet: Terminal → VPS host, run `claude-account savekey <name>` (e.g. hulu-api) and paste the key at the hidden prompt."]}, owner=FOLDER)
         svc.register({"id": SWITCH_HEALTH_ID, "label": "Jobs waiting for a Claude account", "run": wait_health, "severity": "error", "service": "claude", "order": 61, "interval": 120,
-                      "breaks": "A build step, lander fix, Autofixer run or split hit its account's limit and no other account has its model: it waits (the model is never changed).",
+                      "breaks": "A build step, lander fix, Tester run or split hit its account's limit and no other account has its model: it waits (the model is never changed).",
                       "fix": {"type": "action", "label": "Auto fix"},
                       "autoFix": {"label": "Re-run the retry pass", "run": retry_waiting, "mode": "auto"},
                       "links": [{"label": "Open Claude accounts → Switches", "href": "view:claude-accounts/tab:switches"}],

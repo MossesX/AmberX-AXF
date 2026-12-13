@@ -250,6 +250,7 @@ stub = HD / "stub.sh"
 stub.write_text("""#!/usr/bin/env bash
 # stand-in for deploy/claude-headless.sh: records its argv, changes $STUB_TOUCH, writes the session-end line
 name="$2"; printf '%s\\n' "$@" > "$AXF_HEADLESS_DIR/$name.argv"; cp "$4" "$AXF_HEADLESS_DIR/$name.brief"
+printf '%s %s' "$AXF_JOB_KIND" "$AXF_SWITCH_BY" > "$AXF_HEADLESS_DIR/$name.kind"
 for f in $STUB_TOUCH; do echo changed > "$f"; done
 printf '{"event":"session-end","name":"%s","exit":%s,"at":"%s"}\\n' "$name" "${STUB_EXIT:-0}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$AXF_HEADLESS_DIR/events.jsonl"
 """)
@@ -274,6 +275,7 @@ for _ in range(100):
         break
     time.sleep(0.1)
 argv = (HD / f"{r['name']}.argv").read_text().split("\n") if (HD / f"{r['name']}.argv").exists() else []
+check((HD / f"{r['name']}.kind").read_text() == "build-step pipeline", "a live step runs as job kind build-step (AXF_JOB_KIND), switched by the pipeline")
 check(argv[:2] == ["--name", r["name"]] and "--model" in argv and argv[argv.index("--model") + 1] == "claude-opus-5-5", "the launcher got exactly the launch plan's argv (Opus by full id)")
 check("Done means:" in (HD / f"{r['name']}.brief").read_text(), "the launcher got the step's brief file")
 r = pv("collect", {})
@@ -662,6 +664,7 @@ check(tw.is_dir() and sh("rev-parse", "--abbrev-ref", "HEAD", cwd=tw) == f"claud
       "tester: its own worktree and branch off origin/main (never the live worktree), the step's start kept under refs/pv1t/<build>/")
 wait_end(tname)
 check("Done means:" in (HD / f"{tname}.brief").read_text() and "claude-opus-5-5" in (HD / f"{tname}.argv").read_text(), "tester: the step ran with its brief through the same launcher and model policy")
+check((HD / f"{tname}.kind").read_text() == "tester pipeline", "tester: the step runs as job kind tester (the Autofixer's place, renamed), never build-step")
 os.environ.update(STUB_EXIT="1", STUB_TOUCH="")  # the next lane build's run (started in this pass) fails
 o = DR.drive(PV)
 it = item(t1["id"])
