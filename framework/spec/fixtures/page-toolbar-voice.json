@@ -1,7 +1,7 @@
 {
   "$axf": "page-toolbar-voice@1",
   "note": "One AmberX phrase per page toolbar button and the address it reaches (framework/spec/check-page-toolbar-voice.mts --write).",
-  "count": 119,
+  "count": 126,
   "phrases": [
     {
       "phrase": "press clear filters on the build studio: archive toolbar",
@@ -156,6 +156,55 @@
       "button": "reload",
       "address": "toolbar:build-studio.rules/button:reload",
       "asset": "build-studio-rules"
+    },
+    {
+      "phrase": "press open every timeline on the build studio: tester toolbar",
+      "toolbar": "build-studio.tester",
+      "button": "tester-expand",
+      "address": "toolbar:build-studio.tester/button:tester-expand",
+      "asset": "build-studio-tester"
+    },
+    {
+      "phrase": "press close every timeline on the build studio: tester toolbar",
+      "toolbar": "build-studio.tester",
+      "button": "tester-collapse",
+      "address": "toolbar:build-studio.tester/button:tester-collapse",
+      "asset": "build-studio-tester"
+    },
+    {
+      "phrase": "press running on the build studio: tester toolbar",
+      "toolbar": "build-studio.tester",
+      "button": "tester-show-running",
+      "address": "toolbar:build-studio.tester/button:tester-show-running",
+      "asset": "build-studio-tester"
+    },
+    {
+      "phrase": "press failed on the build studio: tester toolbar",
+      "toolbar": "build-studio.tester",
+      "button": "tester-show-failed",
+      "address": "toolbar:build-studio.tester/button:tester-show-failed",
+      "asset": "build-studio-tester"
+    },
+    {
+      "phrase": "press passed on the build studio: tester toolbar",
+      "toolbar": "build-studio.tester",
+      "button": "tester-show-passed",
+      "address": "toolbar:build-studio.tester/button:tester-show-passed",
+      "asset": "build-studio-tester"
+    },
+    {
+      "phrase": "press stopped on the build studio: tester toolbar",
+      "toolbar": "build-studio.tester",
+      "button": "tester-show-stopped",
+      "address": "toolbar:build-studio.tester/button:tester-show-stopped",
+      "asset": "build-studio-tester"
+    },
+    {
+      "phrase": "press reload on the build studio: tester toolbar",
+      "toolbar": "build-studio.tester",
+      "button": "reload",
+      "address": "toolbar:build-studio.tester/button:reload",
+      "asset": "build-studio-tester"
     },
     {
       "phrase": "press sync chats on the chats toolbar",
