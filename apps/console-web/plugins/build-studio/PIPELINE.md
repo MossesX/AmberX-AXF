@@ -96,6 +96,23 @@ Build Studio holds the brake, not the pipeline (`model.control`, `contract.json`
   refused (409) while paused or full. Builds already started keep reporting, and giving up on a queued one (`failed`)
   is always allowed. `test.py` proves each line.
 
+## 2b. The Tester lane's own status and moves
+
+The Tester lane has its own status, `tester` (contract.json → `statuses`, stage `tester`, `by: "studio"`,
+`notStarted`). It is **not** `testing`: `testing` is the pipeline's status while CI runs on a build's PR, moved only by
+pipeline reports; `tester` is a person's lane where a build waits apart from the live queue and nothing builds. Only a
+person moves a build into or out of it (contract.json → `studio`):
+
+| a person moves | to |
+| --- | --- |
+| `planned`, `pending`, `queued` | `tester` |
+| `tester` | `queued`, `pending`, `planned` |
+
+contract.json → `pipeline` has no row from `tester` and names it in no row, so a report that starts, moves or fails a
+tester build is refused (409), and a person can never move a build from `tester` into a pipeline status (`testing`
+included). A queued build sent to the lane is recalled from the adapter; `tester` → `queued` puts it at the back of the
+live queue like any other send (an emergency send, at the front). The lane keeps the order builds were sent to it.
+
 ## 3. The rules the real pipeline must keep
 
 1. **Parallel steps never touch the same file.** Steps are split into groups that run side by side; two steps that list
