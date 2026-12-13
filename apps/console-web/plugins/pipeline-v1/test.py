@@ -636,8 +636,69 @@ try:
 except DRV.Refused as e:
     check(e.code in (400, 404, 409) and e.detail, f"drive.py RestStudio: a refused report raises with the console's reason ({e.code})")
 
+# 6k. the Tester lane on the live pipeline: lane builds only, its own slots, worktree, branch and run names, never a
+#     PR or a landing; the live pause doesn't hold it and it never holds the live line
+TS = sys.modules["axf_console_plugins.pipeline_v1_test.tester"]
+tsrc = (HERE / "server/tester.py").read_text()
+bs("POST", "pipeline/pause", {"why": "live only"})
+os.environ.update(STUB_TOUCH="m.py", STUB_EXIT="0")
+t1 = bs("POST", "add", {"title": "Try me", "steps": ["edit m"]})["item"]
+bs("POST", "step-edit", {"id": t1["id"], "step": t1["steps"][0]["id"], "patch": {"files": ["m.py"]}})
+bs("POST", "send", {"id": t1["id"], "to": "tester"})
+t2 = bs("POST", "add", {"title": "Try me next", "steps": ["edit n"]})["item"]
+bs("POST", "send", {"id": t2["id"], "to": "tester"})
+lv = bs("POST", "add", {"title": "Live one", "steps": ["edit n"]})["item"]
+bs("POST", "send", {"id": lv["id"], "to": "queued"})
+o = DR.drive(PV)
+tw = TMP / "pv1/tester/worktrees" / t1["id"]
+tname = f"pv1t-{t1['id']}-{t1['steps'][0]['id']}"
+it = item(t1["id"])
+check(it["status"] == "tester" and it["build"]["tester"]["state"] == "running" and any(f"Tester Try me: step 1 started" in d for d in o["did"]),
+      f"tester: the driver starts a Tester run on the lane's head and launches its step, even with the live pipeline paused ({o['tester']['note']})")
+check(item(t2["id"])["build"].get("tester") is None and item(lv["id"])["status"] == "queued" and o["paused"] and not o["stuck"],
+      "tester: one tester slot (the next lane build waits); the paused live queue is untouched and nothing is stuck")
+check(tw.is_dir() and sh("rev-parse", "--abbrev-ref", "HEAD", cwd=tw) == f"claude/pv1t-{t1['id']}" and not (TMP / "pv1/worktrees" / t1["id"]).exists()
+      and sh("rev-parse", f"refs/pv1t/{t1['id']}/start/{t1['steps'][0]['id']}", cwd=tw) == sh("rev-parse", "origin/main", cwd=tw),
+      "tester: its own worktree and branch off origin/main (never the live worktree), the step's start kept under refs/pv1t/<build>/")
+wait_end(tname)
+check("Done means:" in (HD / f"{tname}.brief").read_text() and "claude-opus-5-5" in (HD / f"{tname}.argv").read_text(), "tester: the step ran with its brief through the same launcher and model policy")
+os.environ.update(STUB_EXIT="1", STUB_TOUCH="")  # the next lane build's run (started in this pass) fails
+o = DR.drive(PV)
+it = item(t1["id"])
+check(it["status"] == "tester" and it["build"]["tester"]["state"] == "passed" and "nothing pushed, no PR" in it["build"]["tester"]["note"]
+      and any(e["kind"] == "tester-passed" and e["id"] == t1["id"] for e in o["events"]),
+      f"tester: every step done -> the run passed (status stays tester, one event for the alert) ({it['build']['tester']['note']})")
+check(not tw.exists() and sh("branch", "--list", f"claude/pv1t-{t1['id']}", cwd=SCR) and not it["build"].get("pr")
+      and f"pv1t-{t1['id']}" not in subprocess.run(["git", "-C", str(TMP / "origin.git"), "branch", "--list"], capture_output=True, text=True).stdout,
+      "tester: the worktree goes, the branch stays on the host to look at, nothing is pushed and no PR is opened")
+check(item(t2["id"])["build"]["tester"]["state"] == "running" and (TMP / "pv1/tester/worktrees" / t2["id"]).is_dir(), "tester: the freed slot takes the next lane build in the same pass")
+wait_end(f"pv1t-{t2['id']}-{t2['steps'][0]['id']}")
+o = DR.drive(PV)
+it2 = item(t2["id"])
+check(it2["build"]["tester"]["state"] == "failed" and "step 1 failed" in it2["build"]["tester"]["note"] and not o["stuck"]
+      and not sh("branch", "--list", f"claude/pv1t-{t2['id']}", cwd=SCR),
+      f"tester: a failed step fails the run (named), never holds the live line; a failed run leaves no branch ({it2['build']['tester']['note']})")
+bs("POST", "pipeline/resume", {})
+lvd = DR.drive(PV)
+check(item(lv["id"])["status"] in ("building", "testing") and item(t1["id"])["build"]["tester"]["state"] == "passed",
+      "tester: with the live pipeline resumed the live build is taken; ended Tester runs are not started again by themselves")
+bs("POST", "pipeline/report", {"id": lv["id"], "status": "failed", "note": "tester drill over"})
+check(TS.has_lane(PV.studio()) and not TS.has_lane(object()) and TS.tester_pass(object(), 0, 1)["note"] == "Build Studio has no Tester lane",
+      "tester: an older Build Studio without the lane means no Tester runs, never an error")
+check(not re.search(r'prci\.|open_pr|"push"|"merge"|\.land\(|\.report\(|\.next\(|\.running\(', tsrc),
+      "tester code never opens a PR, pushes, merges, lands, reports a live status or reads the live queue")
+rs2 = DRV.RestStudio()
+check([x["id"] for x in rs2.tester()][:2] == [t1["id"], t2["id"]] and "groups" in rs2.tester()[0] and isinstance(rs2.tester_next(1), list),
+      "drive.py RestStudio: the Tester lane over REST (pipeline/tester)")
+try:
+    rs2.tester_report({"id": lv["id"], "state": "running"})
+    check(False, "drive.py RestStudio: a Tester report off the lane is refused")
+except DRV.Refused as e:
+    check(e.code == 409, "drive.py RestStudio: a Tester report off the lane is refused (409)")
+check("pipeline-v1:tester:" in (HERE / "notify.json").read_text() and "tester-passed" in drv, "notify.json declares the Tester run alert drive.py sends")
+
 # 7. reports only, never starts by itself, never names Build Studio's folder
-src = "".join((HERE / "server" / f).read_text() for f in ("__init__.py", "runner.py", "launcher.py", "prci.py", "fixer.py", "driver.py"))
+src = "".join((HERE / "server" / f).read_text() for f in ("__init__.py", "runner.py", "launcher.py", "prci.py", "fixer.py", "driver.py", "tester.py"))
 check(not re.search(r"\.load\(|\.change\(|data_store|data-store|axf_data", src), "server code never reads or writes a store (reports only)")
 check(not re.search(r"\bthreading\b|\basyncio\.create_task|\bsched\b|while True|on_event|lifespan", src), "server code starts nothing by itself (no thread, task, loop or startup hook)")
 check(not re.search(r"os\.system|os\.exec|os\.spawn|shell=True", src) and src.count("subprocess.run(") == 3 and "subprocess.run(argv, cwd=cwd" in src

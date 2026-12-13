@@ -116,7 +116,9 @@ live queue like any other send (an emergency send, at the front). The lane keeps
 ### Live builds and Tester runs never share a queue or slots
 
 - **Two queues.** The live pipeline reads `queued` only (`pipeline/next`, `next()`); a Tester run reads the lane only
-  (`build-studio@1.tester_next(n)`: lane builds with no run going, in the order sent). Neither ever hands out the other's.
+  (`build-studio@1.tester_next(n)`: lane builds due a run, in the order sent). Neither ever hands out the other's. A
+  build is due once per send to the lane: no run going and none started since it was sent there, so a run that ended
+  (passed or failed) is never started again by itself; for another run a person sends it out of the lane and back.
 - **Two slot pools.** The live cap (`cap`) counts pipeline-stage builds only; the Tester lane has its own slots,
   `testerCap` (contract.json → `pipelineControl`, 1), shown as `control.tester` `{cap, active, room}` and `GET tester` →
   `slots`. A Tester run never takes a live slot and a live build never takes a tester slot; the brake's pause stops the
@@ -153,6 +155,14 @@ with the host's logins) are there and not in the console container; it reads `pi
 `pipeline/status` (the Orchestrator's banner) shows the adapter, its state (`ready`, `working`, `stuck`, `paused`,
 `off`) and the driver's last pass. A build that can't move **holds the line** (the cap keeps the queue behind it) and
 Brett gets one alert for it; nothing is skipped. The brake above is unchanged and is the only thing that decides how
-much runs. To install another pipeline instead: a plugin whose server part calls
+much runs.
+
+**Tester runs on the live pipeline.** The same driver pass runs the Tester lane after the live builds, apart from them:
+it reads `pipeline/tester` (`lane` with rules, briefs and groups; `next` = what the lane's own slots allow) and reports
+through `pipeline/tester-report` (`running`, then `passed` or `failed`), never through `pipeline/report`. Each run gets
+its own worktree and branch (`claude/pv1t-<id>`, fresh off main every run), its own run names and step marks, and builds
+the steps with the same groups, briefs, model policy and files check; it never pushes, opens a PR, merges or lands, and
+the build stays in the lane until a person sends it on. The live pause, cap and stuck line don't hold it, and a Tester
+run never holds the live line. Brett gets one alert when a run ends (passed or failed). To install another pipeline instead: a plugin whose server part calls
 `plugin_services.provide("build-pipeline@1", adapter, folder)` with `status() / accept(item) / recall(item)`, and that
 reports through the route above.

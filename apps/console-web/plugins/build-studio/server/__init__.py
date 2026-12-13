@@ -5,13 +5,13 @@ route below an MCP tool, a REST command and an `axf build-studio <command>` CLI 
 routes, so a click, a voice command and an agent all go through one set of rules (model.py, contract.json).
 
   GET    state | item/{id} | queue | tester | contract | archive | archive/{id} | pipeline/status | pipeline/next
-  GET    pipeline/running | pipeline/groups                                  what a pipeline on another host reads
+  GET    pipeline/running | pipeline/groups | pipeline/tester                what a pipeline on another host reads
   POST   add | edit | remove | undo | duplicate | move                         plans
   POST   step-add | step-edit | step-remove | step-move | step-done           steps
   POST   send | recall | queue-move                                           status: planned → pending | queued | tester, recall
   POST   archive-item | unarchive | archive-send ; DELETE archive/{id}        the archive (moves are one transaction)
   POST   import                                                               the one-time archive import (idempotent)
-  POST   pipeline/report                                                      the pipeline's reports (PIPELINE.md)
+  POST   pipeline/report | pipeline/tester-report                             the pipeline's reports; a Tester run's (PIPELINE.md)
   POST   pipeline/pause | pipeline/resume                                     the brake (cap: contract.json → pipelineControl)
   GET    rules | rules/brief                                                  the rules table; what a build reads
   POST   rule-add | rule-edit | rule-on | rule-scope | rule-move | rule-remove | rule-undo | rules-seed   the rules
@@ -178,6 +178,18 @@ def pipeline_running() -> dict[str, Any]:
     doc = get().load()
     out = [{**P.for_pipeline(_view(it), doc), "groups": M.parallel_groups(it["steps"])} for it in doc["items"] if it["status"] in M.IN_PIPELINE]
     return {"ok": True, "control": M.control(doc), "running": out}
+
+
+@router.get("/pipeline/tester")
+def pipeline_tester(limit: int = 0) -> dict[str, Any]:
+    """The Tester lane as a Tester run on another host reads it (build-studio@1.tester() / tester_next(n) over REST):
+    `lane` = every lane build in the order sent, with rules, step briefs and `groups`; `next` = what may start now (lane
+    builds with no run going, at most `limit` and the lane's own free slots); `slots` = the lane's own {cap, active, room}.
+    Never a queued build: the live queue is pipeline/next."""
+    doc = get().load()
+    lane = [{**P.for_pipeline(_view(it), doc), "groups": M.parallel_groups(it["steps"])} for it in M.tester_lane(doc)]
+    nxt = [P.for_pipeline(_view(it), doc) for it in M.tester_next(doc, min(max(0, limit), 50))]
+    return {"ok": True, "slots": M.tester_slots(doc), "lane": lane, "next": nxt}
 
 
 @router.get("/pipeline/groups")
@@ -468,6 +480,14 @@ async def pipeline_report(request: Request) -> dict[str, Any]:
     Only the moves contract.json gives the pipeline are accepted."""
     b, by = await _body(request), _by(request)
     return _write(lambda d: {"item": M.pipeline_report(d, b, by)}, by)
+
+
+@router.post("/pipeline/tester-report")
+async def pipeline_tester_report(request: Request) -> dict[str, Any]:
+    """A Tester run's report: {id, state: running | passed | failed | stopped, note?} (model.tester_report). Only a build
+    in the Tester lane; `running` takes one of the lane's own slots. Never moves the build's status."""
+    b, by = await _body(request), _by(request)
+    return _write(lambda d: {"item": M.tester_report(d, b, by)}, by)
 
 
 # ── the rules table (rules.py): the rules every build reads ───────────────────────────────────────────────────────────

@@ -122,6 +122,13 @@
         "readOnly": true
       },
       {
+        "route": "GET /pipeline/tester",
+        "id": "pipeline-tester",
+        "title": "The Tester lane as a Tester run reads it",
+        "description": "The Tester lane as a Tester run on another host reads it: lane (every lane build in the order sent, with rules, step briefs and groups), next (what may start now: ?limit=, at most the lane's own free slots) and slots. Never a queued build.",
+        "readOnly": true
+      },
+      {
         "route": "GET /pipeline/groups",
         "id": "pipeline-groups",
         "title": "One build's steps in parallel groups",
@@ -250,6 +257,12 @@
         "id": "pipeline-report",
         "title": "A report from the pipeline adapter",
         "description": "A report from the pipeline adapter: {id, status?, note?, branch?, pr?, ci?, steps?, fixPr?, merged?} (PIPELINE.md). Only the moves contract.json gives the pipeline are accepted."
+      },
+      {
+        "route": "POST /pipeline/tester-report",
+        "id": "pipeline-tester-report",
+        "title": "A Tester run's report",
+        "description": "A Tester run's report: {id, state: running | passed | failed | stopped, note?}. Only a build in the Tester lane; running takes one of the lane's own slots (refused when the lane is full or a run is already going). Never moves the build's status."
       },
       {
         "route": "POST /pipeline/pause",

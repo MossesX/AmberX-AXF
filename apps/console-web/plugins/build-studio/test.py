@@ -704,9 +704,25 @@ def run_tester_slots(mode: str) -> None:
     c = get("state")["control"]
     check(c["paused"] and c["room"] == 0 and c["tester"]["active"] == 1, "the live pause leaves the lane's slots alone")
     post("pipeline/resume", {})
+    pt = get("pipeline/tester?limit=5")
+    check([x["id"] for x in pt["lane"]] == [t1["id"], t2["id"]] and all("groups" in x and "rules" in x and all("brief" in s for s in x["steps"]) for x in pt["lane"])
+          and pt["slots"] == get("state")["control"]["tester"] and (pt["next"] == [] if M.TESTER_CAP == 1 else t1["id"] not in [x["id"] for x in pt["next"]])
+          and live["id"] not in [x["id"] for x in pt["lane"] + pt["next"]],
+          "GET pipeline/tester (what the host driver reads): the lane with groups and briefs, next within the lane's slots, never a live build")
+    post("pipeline/tester-report", {"id": live["id"], "state": "running"}, 409)
+    post("pipeline/tester-report", {"id": t1["id"], "state": "nope"}, 400)
+    r = post("pipeline/tester-report", {"id": t1["id"], "state": "passed", "note": "green"})
+    check(r["item"]["build"]["tester"]["state"] == "passed" and get("pipeline/tester")["next"] == [],
+          "POST pipeline/tester-report ends a run over REST (refused off the lane); GET pipeline/tester with no limit starts nothing")
+    r = post("pipeline/tester-report", {"id": t1["id"], "state": "running", "note": "again"})
     r = svc.tester_report({"id": t1["id"], "state": "passed", "note": "green"})
     check(r["item"]["build"]["tester"]["state"] == "passed" and get("state")["control"]["tester"]["active"] == 0, "the run ends: its slot is free again")
-    check([x["id"] for x in svc.tester_next(5)][:1] == [t1["id"]] and live["id"] not in [x["id"] for x in svc.tester_next(5)], "tester_next() offers the lane again, never a live build")
+    check(t1["id"] not in [x["id"] for x in svc.tester_next(5)] and live["id"] not in [x["id"] for x in svc.tester_next(5)],
+          "a run that ended is not offered again by itself (once per send to the lane), and a live build never is")
+    post("send", {"id": t1["id"], "to": "pending"})
+    post("send", {"id": t1["id"], "to": "tester"})
+    it1 = M.find(STORE.get().load(), t1["id"])
+    check(M.tester_due(it1) and it1["build"]["tester"]["state"] == "passed", "sent out of the lane and back: due a run again (its last result is kept)")
     r = post("send", {"id": t1["id"], "to": "queued"})
     check(r["item"]["status"] == "queued" and get("state")["queue"] == [t1["id"]] and get("state")["control"]["active"] == 1,
           "once the run ended it goes to the live queue and waits for a live slot like any other build")

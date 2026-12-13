@@ -424,9 +424,16 @@ def tester_slots(doc: dict) -> dict:
     return {"cap": TESTER_CAP, "active": active, "room": max(0, TESTER_CAP - active)}
 
 
+def tester_due(it: dict) -> bool:
+    """A lane build a Tester run may start: no run going and none since it was last sent to the lane (a run that ended,
+    passed or failed, is not started again by itself; a person sends the build to the lane again for another run)."""
+    run = (it.get("build") or {}).get("tester") or {}
+    return it["status"] == "tester" and not tester_running(it) and (not run or str(run.get("startedAt") or "") < str(it.get("statusAt") or ""))
+
+
 def tester_next(doc: dict, limit: int = 1) -> list[dict]:
-    """What a Tester run may start now: lane builds with no run going, in the order sent, at most the lane's free slots."""
-    return [it for it in tester_lane(doc) if not tester_running(it)][:max(0, min(int(limit), tester_slots(doc)["room"]))]
+    """What a Tester run may start now: lane builds due a run (tester_due), in the order sent, at most the lane's free slots."""
+    return [it for it in tester_lane(doc) if tester_due(it)][:max(0, min(int(limit), tester_slots(doc)["room"]))]
 
 
 def _tester_busy(it: dict, what: str) -> None:

@@ -152,8 +152,8 @@ def start_ref(step_id: str) -> str:
 
 
 def start_step(plan: dict[str, Any]) -> dict[str, Any]:
-    """Run a launch plan: prepare the worktree (once), write the brief, keep the start commit as refs/pv1/<step>, start
-    the headless launcher detached. Returns {since, name, pid}. Raises RuntimeError when a part fails (nothing started)."""
+    """Run a launch plan: prepare the worktree (once), write the brief, keep the start commit as refs/pv1/<step> (a Tester
+    run's plan names its own `startRef`), start the headless launcher detached. Returns {since, name, pid}. Raises RuntimeError when a part fails (nothing started)."""
     for argv in plan["prepare"]:
         out = subprocess.run(argv, capture_output=True, text=True, timeout=120)
         if out.returncode != 0:
@@ -161,7 +161,7 @@ def start_step(plan: dict[str, Any]) -> dict[str, Any]:
     wt = Path(plan["worktree"])
     exclude_own_files(wt)
     since = _git(wt, "rev-parse", "HEAD")[0]
-    _git(wt, "update-ref", start_ref(plan["step"]), since)
+    _git(wt, "update-ref", plan.get("startRef") or start_ref(plan["step"]), since)
     brief = Path(plan["briefFile"])
     brief.parent.mkdir(parents=True, exist_ok=True)
     brief.write_text(plan["brief"])

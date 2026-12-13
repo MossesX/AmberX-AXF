@@ -31,6 +31,11 @@ The pieces still only run when called. The **driver** (server/driver.py, run on 
 line that deploy/host.sh installs) calls them in order every two minutes, so a queued build moves on its own; it posts
 what each pass did to `POST driver` (kept in memory here) and Build Studio's pipeline status shows it. The hands (git,
 gh, headless runs) need the host: in the console container they answer refused with why (launcher.host_ready).
+
+The driver's pass also runs Build Studio's **Tester lane** (server/tester.py): lane builds only (`build-studio@1.tester_next`,
+the lane's own slots), each run on its own worktree and branch (`claude/pv1t-<id>`), built step by step with the same
+groups, briefs, model policy and launcher, reported only as a Tester run (running -> passed | failed) and never pushed,
+opened as a PR or landed. Live builds and Tester runs never share a queue, slots, worktree, branch or run name.
 """
 from __future__ import annotations
 
@@ -43,7 +48,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 import time
 
-from . import fixer, launcher, prci
+from . import fixer, launcher, prci, tester
 from .runner import plan_steps
 
 router = APIRouter()
@@ -559,7 +564,10 @@ DRIVER_SILENT_S = 10 * 60
 
 
 def driver_seen(p: dict[str, Any]) -> dict[str, Any]:
-    keep = {k: p.get(k) for k in ("at", "did", "stuck", "note", "paused", "host") if k in p}
+    keep = {k: p.get(k) for k in ("at", "did", "stuck", "note", "paused", "host", "tester") if k in p}
+    if "tester" in keep:
+        t = keep["tester"] if isinstance(keep["tester"], dict) else {}
+        keep["tester"] = {"note": str(t.get("note") or "")[:300]}
     keep["did"] = [str(x)[:300] for x in (keep.get("did") or [])][:20]
     keep["stuck"] = [{k: str(v)[:300] for k, v in x.items() if k in ("id", "title", "why")} for x in (keep.get("stuck") or []) if isinstance(x, dict)][:10]
     keep["seenAt"] = time.time()
@@ -582,7 +590,7 @@ class Adapter:
     id = "pipeline-v1"
     label = "Pipeline v1"
     built = True
-    PARTS = ["splitter", "runner plan", "step launch", "step finish", "pr", "ci watch", "fix run", "fix pr", "fix merge", "lander", "driver"]
+    PARTS = ["splitter", "runner plan", "step launch", "step finish", "pr", "ci watch", "fix run", "fix pr", "fix merge", "lander", "driver", "tester lane"]
 
     def status(self) -> dict[str, Any]:
         try:
@@ -604,8 +612,11 @@ class Adapter:
                 drv += ". Stuck, holding the line: " + "; ".join(f"{x.get('title') or x.get('id')}: {x.get('why')}" for x in d["stuck"])
         if c.get("paused"):
             state = "paused"
+        t = c.get("tester") or {}
+        lane = f" Tester lane (its own slots, worktrees and branches, never a PR): {t.get('active', 0)} of {t.get('cap', 1)} running" + (
+            f"; {(d.get('tester') or {}).get('note')}" if (d.get("tester") or {}).get("note") else "") + "."
         return {"id": self.id, "label": self.label, "built": True, "state": state, "parts": self.PARTS, "driver": d,
-                "control": c, "note": f"{drv}. Brake: {brake}."}
+                "control": c, "note": f"{drv}. Brake: {brake}.{lane}"}
 
     def accept(self, item: dict[str, Any]) -> dict[str, Any]:
         rules = item.get("rules") or []
@@ -763,7 +774,7 @@ async def route_give_up(request: Request) -> dict[str, Any]:
 
 @router.post("/driver")
 async def route_driver(request: Request) -> dict[str, Any]:
-    """What the driver's last pass on the host did: {at, did: [..], stuck: [{id, title, why}], note?, paused?, host?}."""
+    """What the driver's last pass on the host did: {at, did: [..], stuck: [{id, title, why}], note?, paused?, host?, tester?: {note}}."""
     return {"ok": True, "driver": driver_seen(await _body(request))}
 
 
