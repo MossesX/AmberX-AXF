@@ -265,6 +265,18 @@
         "description": "A Tester run's report: {id, state: running | passed | failed | stopped, note?}. Only a build in the Tester lane; running takes one of the lane's own slots (refused when the lane is full or a run is already going). Never moves the build's status."
       },
       {
+        "route": "POST /pipeline/tester-rule",
+        "id": "pipeline-tester-rule",
+        "title": "A Tester run changes a rule",
+        "description": "A running Tester run adds, edits or removes a Build Studio rule: {build, op: add | edit | remove, why, test, rule?, title?, text?, appliesTo?, on?, patch?}. Refused without why and which test caused it, or when that build has no Tester run going. The rule keeps the cause; a removed rule comes back with rule-undo."
+      },
+      {
+        "route": "POST /pipeline/tester-fix",
+        "id": "pipeline-tester-fix",
+        "title": "A Tester run launches a fix build",
+        "description": "A running Tester run launches a fix build into the Tester lane (never the live queue): {build, title, steps, why, test, notes?}. At most contract.json → pipelineControl.testerFixCap per run."
+      },
+      {
         "route": "POST /pipeline/pause",
         "id": "pipeline-pause",
         "title": "Pause the pipeline (nothing new starts)",

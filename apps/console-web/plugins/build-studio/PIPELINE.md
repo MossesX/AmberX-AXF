@@ -130,6 +130,29 @@ live queue like any other send (an emergency send, at the front). The lane keeps
 - **One build, one lane at a time.** While a build has a Tester run going it can't be sent on (to `queued` or anywhere),
   recalled, removed or archived (409), so no build ever holds a tester slot and a live one or sits in both queues.
 
+### 2c. What a Tester run may do, and what it never does
+
+A running Tester run (its build in the lane with `build.tester.state` = `running`) may, for its own build only:
+
+- **Add, edit and remove rules**, always saying why and which test caused it: `POST pipeline/tester-rule`
+  (`build-studio@1.tester_rule`) `{build, op: add | edit | remove, why, test, rule?, title?, text?, appliesTo?, on?,
+  patch?}`. Without `why` and `test`, or with no run going on that build, it is refused (400 / 409). The rule keeps
+  `cause` `{by: tester, op, build, test, why, at}` and its `why` gains the line; a removed rule keeps it in the undo
+  list, so `rule-undo` brings it back. The build's history names every change.
+- **Add CI checks**: a step may add new check files (`framework/spec/check-*`, `framework/cli/check-*`, a plugin's or
+  app's new test file) and add jobs or steps to `.github/workflows/*.yml` beyond its files list (pipeline-v1's Tester
+  files check).
+- **Launch fix builds**: `POST pipeline/tester-fix` (`build-studio@1.tester_fix`) `{build, title, steps, why, test,
+  notes?}` makes a new plan tagged `tester-fix` with `fixOf` `{build, test, why, at}` and puts it at the back of the
+  Tester lane, never the live queue (a person sends it on). At most `testerFixCap` (contract.json → `pipelineControl`,
+  3) per run; the run lists them as `build.tester.fixes`.
+- **Open PRs**: a passed run's branch goes up as a PR against main; its report carries `{pr, prUrl}`, kept as
+  `build.tester.pr`. A Tester run never merges or lands a PR, and never moves the build's status.
+
+It **never weakens or deletes a test**: pipeline-v1 fails any Tester step whose diff deletes a test or check file,
+leaves a test file with fewer checks (assert / check / expect lines) than it had, or takes lines out of a CI workflow.
+A rule change is never a way round a test either: a rule says what builds must do, a test checks it.
+
 ## 3. The rules the real pipeline must keep
 
 1. **Parallel steps never touch the same file.** Steps are split into groups that run side by side; two steps that list
@@ -161,7 +184,8 @@ much runs.
 it reads `pipeline/tester` (`lane` with rules, briefs and groups; `next` = what the lane's own slots allow) and reports
 through `pipeline/tester-report` (`running`, then `passed` or `failed`), never through `pipeline/report`. Each run gets
 its own worktree and branch (`claude/pv1t-<id>`, fresh off main every run), its own run names and step marks, and builds
-the steps with the same groups, briefs, model policy and files check; it never pushes, opens a PR, merges or lands, and
+the steps with the same groups, briefs, model policy and files check (2c: it may add CI checks, never weaken or delete a
+test); a passed run may open a PR (2c), it never merges or lands, and
 the build stays in the lane until a person sends it on. The live pause, cap and stuck line don't hold it, and a Tester
 run never holds the live line. Brett gets one alert when a run ends (passed or failed). To install another pipeline instead: a plugin whose server part calls
 `plugin_services.provide("build-pipeline@1", adapter, folder)` with `status() / accept(item) / recall(item)`, and that

@@ -4,6 +4,12 @@ deploy/host.sh installs (flock: never two passes at once).
 
     python3 apps/console-web/plugins/pipeline-v1/drive.py pass [--dry-run]   one pass (dry run: say what's there, move nothing)
     python3 apps/console-web/plugins/pipeline-v1/drive.py status             what Build Studio and the driver say now
+    python3 apps/console-web/plugins/pipeline-v1/drive.py tester-rule '<json>'   a running Tester run changes a rule
+    python3 apps/console-web/plugins/pipeline-v1/drive.py tester-fix '<json>'    a running Tester run launches a fix build
+
+The last two are what a Tester run's step calls (its brief says how, PIPELINE.md 2c): `tester-rule` takes {build, op:
+add | edit | remove, why, test, …} and `tester-fix` {build, title, steps, why, test}; Build Studio refuses either
+without why and which test caused it, or when that build has no Tester run going.
 
 Why on the host: the pipeline's hands are git worktrees off the checkout, `gh`, and headless Claude runs through
 deploy/claude-headless.sh with the Claude logins and tmux the host has; the console container has none of them. So this
@@ -112,6 +118,12 @@ class RestStudio:
     def tester_report(self, report: dict, by: str = "pipeline-v1 tester") -> dict:
         return api("POST", f"{self.BS}/pipeline/tester-report", report)
 
+    def tester_rule(self, change: dict, by: str = "pipeline-v1 tester") -> dict:
+        return api("POST", f"{self.BS}/pipeline/tester-rule", change)
+
+    def tester_fix(self, fix: dict, by: str = "pipeline-v1 tester") -> dict:
+        return api("POST", f"{self.BS}/pipeline/tester-fix", fix)
+
     def parallel_groups(self, item_id: str) -> list[list[str]]:
         from urllib.parse import quote
         return api("GET", f"{self.BS}/pipeline/groups?id={quote(item_id)}")["groups"]
@@ -167,8 +179,29 @@ def tell(out: dict) -> None:
             alert("error", f"{SOURCE}:failed:{e['id']}", f"Pipeline gave up: {e['title']}", e["note"])
 
 
+def tester_call(cmd: str, raw: str) -> int:
+    """`tester-rule` / `tester-fix` from a Tester run's step: one JSON object, one Build Studio call, the answer printed."""
+    try:
+        body = json.loads(raw)
+        if not isinstance(body, dict):
+            raise ValueError("not an object")
+    except ValueError as e:
+        print(f"drive: {cmd} takes one JSON object ({e})", file=sys.stderr)
+        return 2
+    rs = RestStudio()
+    try:
+        out = rs.tester_rule(body) if cmd == "tester-rule" else rs.tester_fix(body)
+    except Refused as e:
+        print(f"drive: {cmd} refused ({e.code}): {e.detail}", file=sys.stderr)
+        return 1
+    print(json.dumps({k: out.get(k) for k in ("ok", "say", "rule", "item") if k in out}, default=str)[:4000])
+    return 0
+
+
 def main(argv: list[str]) -> int:
     cmd = argv[0] if argv else "pass"
+    if cmd in ("tester-rule", "tester-fix"):
+        return tester_call(cmd, argv[1] if len(argv) > 1 else "")
     try:
         api("GET", "plugins/pipeline-v1/status")
     except Refused as e:

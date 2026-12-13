@@ -45,6 +45,8 @@ STARTS = set(CONTROL["starts"])
 FIX_CAP = max(1, int(CONTROL.get("fixCap", 3)))
 TESTER_CAP = max(1, int(CONTROL.get("testerCap", 1)))   # the Tester lane's own slots, never the live cap's
 TESTER_RUN_STATES = ("running", "passed", "failed", "stopped")
+TESTER_FIX_CAP = max(1, int(CONTROL.get("testerFixCap", 3)))   # fix builds one Tester run may launch (tester_fix)
+PR_URL_RE = re.compile(r"^https://github\.com/[\w.-]+/[\w.-]+/pull/\d+$")
 IN_PIPELINE = {s["id"] for s in CONTRACT["statuses"] if s["stage"] == "pipeline"}
 UNDO_MAX = 30
 HISTORY_MAX = 60
@@ -464,9 +466,66 @@ def tester_report(doc: dict, report: dict, by: str = "tester") -> dict:
     at, note = now(), _text(report.get("note"), 400)
     prev = (it.get("build") or {}).get("tester") or {}
     run = {"state": state, "note": note, "by": _text(by, 120), "at": at, "startedAt": at if state == "running" else prev.get("startedAt", "")}
+    if state != "running":
+        run["fixes"] = list(prev.get("fixes") or [])
+        pr = _tester_pr(report)
+        if pr:
+            run["pr"] = pr
     it["build"] = {**(it.get("build") or {}), "tester": run}
     _history(it, "tester", "tester", by, note or f"Tester run: {state}")
     _touch(it)
+    return it
+
+
+def _tester_pr(report: dict) -> dict:
+    """The PR a Tester run opened (it may open PRs, never merge or land them): {number, url} or {}."""
+    n, url = report.get("pr"), _text(report.get("prUrl"), 300).strip()
+    if n in (None, "") and not url:
+        return {}
+    if not isinstance(n, int) or isinstance(n, bool) or n <= 0 or (url and not PR_URL_RE.match(url)):
+        raise Refused("a Tester run's PR is {pr: number, prUrl: https://github.com/<owner>/<repo>/pull/<n>}", "invalid")
+    return {"number": n, "url": url}
+
+
+def tester_run_going(doc: dict, ref: Any) -> dict:
+    """The lane build whose Tester run is going now: what a Tester run's own changes (rules, fix builds) must name. A
+    Tester run acts only while it runs, and only for its own build."""
+    it = find(doc, ref)
+    if not tester_running(it):
+        raise Refused(f"{it['title']!r} has no Tester run going: only a running Tester run changes rules or launches fix builds", "conflict")
+    return it
+
+
+def tester_cause(body: dict) -> dict:
+    """Why a Tester run changes something and which test caused it: both are required (PIPELINE.md 2c)."""
+    why, test = _text(body.get("why"), 2000).strip(), _text(body.get("test"), 300).strip()
+    if not why or not test:
+        raise Refused("a Tester change says why (`why`) and which test caused it (`test`: the test file or check that failed)", "invalid")
+    return {"why": why, "test": test}
+
+
+def tester_fix(doc: dict, body: dict, by: str = "tester") -> dict:
+    """A fix build a Tester run launches: {build (the lane build it ran), title, steps [titles or {title, text?, files?}],
+    why, test, notes?}. A new plan straight into the Tester lane (at its back), never the live queue: it builds there
+    like any lane build and a person sends it on. At most contract.json → pipelineControl.testerFixCap per run."""
+    if not isinstance(body, dict):
+        raise Refused("a fix build is an object", "invalid")
+    src = tester_run_going(doc, body.get("build"))
+    cause = tester_cause(body)
+    run = src["build"]["tester"]
+    if len(run.get("fixes") or []) >= TESTER_FIX_CAP:
+        raise Refused(f"{src['title']!r}'s Tester run already launched {TESTER_FIX_CAP} fix builds (contract.json → pipelineControl.testerFixCap)", "conflict")
+    steps = body.get("steps")
+    if not isinstance(steps, list) or not steps:
+        raise Refused("a fix build has at least one step", "invalid")
+    notes = (f"Fix build launched by the Tester run on {src['title']!r} ({src['id']}).\nTest: {cause['test']}\nWhy: {cause['why']}"
+             + (f"\n\n{_text(body.get('notes'))}" if body.get("notes") else ""))
+    it = add_plan(doc, body.get("title"), notes, model=src.get("model") or "", tags=["tester-fix"], steps=steps, by=by, scopes=src.get("scopes") or [])
+    send(doc, it["id"], "tester", by=by, why=f"fix build from the Tester run on {src['id']} ({cause['test']})")
+    it["fixOf"] = {"build": src["id"], **cause, "at": now()}
+    run["fixes"] = [*(run.get("fixes") or []), it["id"]]
+    _history(src, "tester", "tester", by, f"Tester launched fix build {it['id']}: {cause['test']}")
+    _touch(src)
     return it
 
 

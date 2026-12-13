@@ -664,16 +664,26 @@ check(tw.is_dir() and sh("rev-parse", "--abbrev-ref", "HEAD", cwd=tw) == f"claud
       "tester: its own worktree and branch off origin/main (never the live worktree), the step's start kept under refs/pv1t/<build>/")
 wait_end(tname)
 check("Done means:" in (HD / f"{tname}.brief").read_text() and "claude-opus-5-5" in (HD / f"{tname}.argv").read_text(), "tester: the step ran with its brief through the same launcher and model policy")
+tb = (HD / f"{tname}.brief").read_text()
+check("As the Tester (Build Studio PIPELINE.md 2c)" in tb and f'tester-rule \'{{"build":"{t1["id"]}"' in tb and "tester-fix" in tb and "Never weaken or delete a test" in tb
+      and "which test caused it" in tb and "Never merge or land it" in tb, "tester: every step's brief ends with what the Tester may do and never does (2c)")
 check((HD / f"{tname}.kind").read_text() == "tester pipeline", "tester: the step runs as job kind tester (the Autofixer's place, renamed), never build-step")
 os.environ.update(STUB_EXIT="1", STUB_TOUCH="")  # the next lane build's run (started in this pass) fails
 o = DR.drive(PV)
 it = item(t1["id"])
-check(it["status"] == "tester" and it["build"]["tester"]["state"] == "passed" and "nothing pushed, no PR" in it["build"]["tester"]["note"]
+tpru = os.environ.get("GH_PR_URL") or "https://github.com/o/r/pull/77"
+tprn = int(tpru.rsplit("/", 1)[1])
+check(it["status"] == "tester" and it["build"]["tester"]["state"] == "passed" and f"PR #{tprn} opened" in it["build"]["tester"]["note"]
       and any(e["kind"] == "tester-passed" and e["id"] == t1["id"] for e in o["events"]),
       f"tester: every step done -> the run passed (status stays tester, one event for the alert) ({it['build']['tester']['note']})")
-check(not tw.exists() and sh("branch", "--list", f"claude/pv1t-{t1['id']}", cwd=SCR) and not it["build"].get("pr")
-      and f"pv1t-{t1['id']}" not in subprocess.run(["git", "-C", str(TMP / "origin.git"), "branch", "--list"], capture_output=True, text=True).stdout,
-      "tester: the worktree goes, the branch stays on the host to look at, nothing is pushed and no PR is opened")
+ghlog = (HD / "gh.log").read_text()
+tbr = f"claude/pv1t-{t1['id']}"
+check(not tw.exists() and sh("branch", "--list", tbr, cwd=SCR) and not it["build"].get("pr")
+      and it["build"]["tester"].get("pr") == {"number": tprn, "url": tpru}
+      and sh("--git-dir", str(TMP / "origin.git"), "rev-parse", f"refs/heads/{tbr}") == sh("rev-parse", tbr, cwd=SCR)
+      and f"pr create --head {tbr} --base main --title Tester: Try me" in ghlog and f"workflow run android.yml --ref {tbr}" in ghlog,
+      "tester: a passed run pushes its branch and opens one PR against main (kept as build.tester.pr, never the live PR); the worktree goes")
+check(not any(l.startswith("pr merge") and tbr in l for l in ghlog.splitlines()) and "--force" not in ghlog, "tester: the Tester never merges its PR (no gh pr merge, no force push)")
 check(item(t2["id"])["build"]["tester"]["state"] == "running" and (TMP / "pv1/tester/worktrees" / t2["id"]).is_dir(), "tester: the freed slot takes the next lane build in the same pass")
 wait_end(f"pv1t-{t2['id']}-{t2['steps'][0]['id']}")
 o = DR.drive(PV)
@@ -688,8 +698,57 @@ check(item(lv["id"])["status"] in ("building", "testing") and item(t1["id"])["bu
 bs("POST", "pipeline/report", {"id": lv["id"], "status": "failed", "note": "tester drill over"})
 check(TS.has_lane(PV.studio()) and not TS.has_lane(object()) and TS.tester_pass(object(), 0, 1)["note"] == "Build Studio has no Tester lane",
       "tester: an older Build Studio without the lane means no Tester runs, never an error")
-check(not re.search(r'prci\.|open_pr|"push"|"merge"|\.land\(|\.report\(|\.next\(|\.running\(', tsrc),
-      "tester code never opens a PR, pushes, merges, lands, reports a live status or reads the live queue")
+trsrc = (HERE / "server/prci.py").read_text().split("def open_tester_pr(")[1].split("\ndef ")[0]
+check(not re.search(r'"merge"|\.land\(|\.report\(|\.next\(|\.running\(|open_pr\(|open_fix_pr\(|merge_fix\(', tsrc)
+      and set(re.findall(r"prci\.\w+", tsrc)) == {"prci.open_tester_pr"} and not re.search(r'"merge"|--force', trsrc),
+      "tester code never merges, lands, reports a live status or reads the live queue; its one PR call is prci.open_tester_pr (no merge, no force push)")
+
+# 6l. what a Tester run may do (PIPELINE.md 2c): CI checks beyond its files, never a weakened or deleted test
+G = TMP / "guard"
+sh("init", "-q", "-b", "main", str(G))
+(G / "framework/spec").mkdir(parents=True); (G / ".github/workflows").mkdir(parents=True); (G / "plug").mkdir()
+(G / "plug/test.py").write_text("check(a, 'one')\ncheck(b, 'two')\nassert c\n")
+(G / ".github/workflows/ci.yml").write_text("jobs:\n  a:\n    steps:\n      - run: node check-a.mjs\n")
+(G / "framework/spec/conform-baseline.json").write_text('{"a": 3, "b": 2}\n')
+(G / "framework/spec/check-old.mjs").write_text("assert(x)\n")
+(G / "m.py").write_text("m\n")
+sh("add", "-A", cwd=G); sh("commit", "-qm", "base", cwd=G)
+gsince = sh("rev-parse", "HEAD", cwd=G)
+gitem = {"id": "g1", "steps": [{"id": "s1", "files": ["m.py"]}]}
+check(TS.weakened_tests(G, gsince) == [], "guard: an untouched tree weakens nothing")
+(G / "m.py").write_text("m2\n")
+(G / "framework/spec/check-new.mjs").write_text("assert(y)\n")
+(G / "plug/test.py").write_text("check(a, 'one')\ncheck(b, 'two')\nassert c\ncheck(d, 'three')\n")
+(G / ".github/workflows/ci.yml").write_text("jobs:\n  a:\n    steps:\n      - run: node check-a.mjs\n      - run: node check-new.mjs\n")
+r = TS.finish(gitem, "s1", G, gsince, True, "", [])
+check(r["steps"][0]["status"] == "failed" and r["outside"] == ["plug/test.py"],
+      "guard: an existing test outside the step's list is still outside it (only new check files and workflow changes go beyond)")
+sh("checkout", "-q", "--", "plug/test.py", cwd=G)
+r = TS.finish(gitem, "s1", G, gsince, True, "", [])
+check(r["steps"][0]["status"] == "done" and "CI checks added" in r["steps"][0]["result"] and "framework/spec/check-new.mjs" in r["steps"][0]["files"]
+      and ".github/workflows/ci.yml" in r["steps"][0]["files"] and r["outside"] == [],
+      f"guard: a new check file and a new workflow step may go beyond the step's files ({r['steps'][0]['result']})")
+(G / "other.py").write_text("x\n")
+r = TS.finish(gitem, "s1", G, gsince, True, "", [])
+check(r["steps"][0]["status"] == "failed" and r["outside"] == ["other.py"], "guard: any other file outside the list still fails the step")
+(G / "other.py").unlink()
+(G / "plug/test.py").write_text("check(a, 'one')\nassert c\n")
+check(TS.weakened_tests(G, gsince) == ["plug/test.py has 1 fewer check (3 → 2)"], "guard: a test with fewer checks is weakened")
+r = TS.finish({"id": "g1", "steps": [{"id": "s1"}]}, "s1", G, gsince, True, "", [])
+check(r["steps"][0]["status"] == "failed" and r["steps"][0]["result"].startswith("weakens or deletes a test: plug/test.py has 1 fewer check"),
+      "guard: a step that weakens a test fails, even with no files list")
+sh("checkout", "-q", "--", "plug/test.py", cwd=G)
+(G / "framework/spec/check-old.mjs").unlink()
+(G / ".github/workflows/ci.yml").write_text("jobs:\n  a:\n    steps:\n      - run: node check-new.mjs\n")
+(G / "framework/spec/conform-baseline.json").write_text('{"a": 4, "b": 2}\n')
+w = TS.weakened_tests(G, gsince)
+check(w == ["takes 1 line out of .github/workflows/ci.yml", "raises framework/spec/conform-baseline.json (5 → 6)", "deletes framework/spec/check-old.mjs"]
+      or sorted(w) == sorted(["takes 1 line out of .github/workflows/ci.yml", "raises framework/spec/conform-baseline.json (5 → 6)", "deletes framework/spec/check-old.mjs"]),
+      f"guard: a deleted check, a workflow line taken out and a raised baseline are all caught ({w})")
+sh("add", "-A", cwd=G); sh("commit", "-qm", "commit it", cwd=G)
+check(len(TS.weakened_tests(G, gsince)) == 3, "guard: committing the change hides nothing (the diff is since the step's start)")
+sh("mv", "plug/test.py", "plug/test_moved.py", cwd=G)
+check("deletes plug/test.py" in TS.weakened_tests(G, gsince), "guard: a renamed test counts as deleted (renames are split)")
 rs2 = DRV.RestStudio()
 check([x["id"] for x in rs2.tester()][:2] == [t1["id"], t2["id"]] and "groups" in rs2.tester()[0] and isinstance(rs2.tester_next(1), list),
       "drive.py RestStudio: the Tester lane over REST (pipeline/tester)")
@@ -698,6 +757,19 @@ try:
     check(False, "drive.py RestStudio: a Tester report off the lane is refused")
 except DRV.Refused as e:
     check(e.code == 409, "drive.py RestStudio: a Tester report off the lane is refused (409)")
+try:
+    rs2.tester_rule({"build": t1["id"], "op": "add", "title": "X", "why": "w", "test": "t"})
+    check(False, "drive.py RestStudio: a rule change from a build with no Tester run going is refused")
+except DRV.Refused as e:
+    check(e.code == 409, "drive.py RestStudio: tester-rule over REST, refused (409) when the build has no Tester run going")
+try:
+    rs2.tester_fix({"build": t1["id"], "title": "F", "steps": ["s"], "why": "w"})
+    check(False, "drive.py RestStudio: a fix build with no test is refused")
+except DRV.Refused as e:
+    check(e.code in (400, 409), "drive.py RestStudio: tester-fix over REST, refused without a run going or a test")
+check(DRV.tester_call("tester-rule", "not json") == 2 and DRV.tester_call("tester-fix", "[1]") == 2
+      and DRV.tester_call("tester-rule", json.dumps({"build": t1["id"], "op": "add", "title": "X", "why": "w", "test": "t"})) == 1,
+      "drive.py tester-rule / tester-fix: one JSON object, a refusal exits 1")
 check("pipeline-v1:tester:" in (HERE / "notify.json").read_text() and "tester-passed" in drv, "notify.json declares the Tester run alert drive.py sends")
 
 # 7. reports only, never starts by itself, never names Build Studio's folder

@@ -208,6 +208,45 @@ def seed(doc: dict, by: str = "build-studio seed") -> list[dict]:
     return added
 
 
+# ── a Tester run's changes (PIPELINE.md 2c) ─────────────────────────────────────────────────────────────────────────────
+
+TESTER_OPS = ("add", "edit", "remove")
+
+
+def tester_change(doc: dict, body: dict, by: str = "tester") -> dict:
+    """A Tester run adds, edits or removes a rule: {build, op: add | edit | remove, why, test, rule? (edit / remove: id,
+    number or title words), title?, text?, appliesTo?, on?, index?, patch? (edit)}. Only while that build's Tester run is
+    going, and always saying why and which test caused it: the rule keeps `cause` {by: tester, op, build, test, why, at}
+    and its `why` gains the line, a removed rule keeps it in the undo list (rule-undo brings it back)."""
+    if not isinstance(body, dict):
+        raise M.Refused("a Tester rule change is an object", "invalid")
+    op = body.get("op")
+    if op not in TESTER_OPS:
+        raise M.Refused(f"a Tester rule change is one of: {', '.join(TESTER_OPS)}", "invalid")
+    it = M.tester_run_going(doc, body.get("build"))
+    c = M.tester_cause(body)
+    cause = {"by": "tester", "op": op, "build": it["id"], "test": c["test"], "why": c["why"], "at": M.now()}
+    line = f"Tester ({it['id']}, {op}): {c['why']} Test: {c['test']}."
+    if op == "add":
+        r = add(doc, body.get("title"), body.get("text") or "", why=line, applies_to=body.get("appliesTo"), on=body.get("on", True),
+                index=body.get("index"), by=by)
+    elif op == "edit":
+        patch = dict(body.get("patch") or {k: body[k] for k in ("title", "text", "appliesTo", "on") if k in body})
+        if not patch:
+            raise M.Refused("nothing to change", "invalid")
+        cur = find(doc, body.get("rule"))
+        patch["why"] = "\n".join(x for x in (str(patch.get("why") or cur["why"]).strip(), line) if x)
+        r = edit(doc, cur["id"], patch, by)
+    else:
+        r = remove(doc, body.get("rule"), by)
+        doc["ruleUndo"][-1]["cause"] = cause
+    r["cause"] = cause
+    it["history"] = (it["history"] + [{"at": cause["at"], "by": by, "from": "tester", "to": "tester",
+                                       "why": f"Tester {op} rule {r['title']!r}: {c['test']}"}])[-M.HISTORY_MAX:]
+    M._touch(it)
+    return r
+
+
 # ── the one read: what a build gets ───────────────────────────────────────────────────────────────────────────────────
 
 def rules_for(doc: dict, scopes: Any = None) -> list[dict]:

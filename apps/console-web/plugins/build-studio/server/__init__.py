@@ -12,6 +12,7 @@ routes, so a click, a voice command and an agent all go through one set of rules
   POST   archive-item | unarchive | archive-send ; DELETE archive/{id}        the archive (moves are one transaction)
   POST   import                                                               the one-time archive import (idempotent)
   POST   pipeline/report | pipeline/tester-report                             the pipeline's reports; a Tester run's (PIPELINE.md)
+  POST   pipeline/tester-rule | pipeline/tester-fix                           a running Tester run's own changes: a rule, a fix build (PIPELINE.md 2c)
   POST   pipeline/pause | pipeline/resume                                     the brake (cap: contract.json → pipelineControl)
   GET    rules | rules/brief                                                  the rules table; what a build reads
   POST   rule-add | rule-edit | rule-on | rule-scope | rule-move | rule-remove | rule-undo | rules-seed   the rules
@@ -490,6 +491,22 @@ async def pipeline_tester_report(request: Request) -> dict[str, Any]:
     return _write(lambda d: {"item": M.tester_report(d, b, by)}, by)
 
 
+@router.post("/pipeline/tester-rule")
+async def pipeline_tester_rule(request: Request) -> dict[str, Any]:
+    """A running Tester run adds, edits or removes a rule: {build, op: add | edit | remove, why, test, rule?, title?, text?,
+    appliesTo?, on?, patch?} (rules.tester_change). Refused without why and test, or when that build has no run going."""
+    b, by = await _body(request), _by(request)
+    return _rule_write(lambda d: R.tester_change(d, b, by), by, "Rule changed by the Tester run.")
+
+
+@router.post("/pipeline/tester-fix")
+async def pipeline_tester_fix(request: Request) -> dict[str, Any]:
+    """A running Tester run launches a fix build into the Tester lane: {build, title, steps, why, test, notes?}
+    (model.tester_fix; at most contract.json → pipelineControl.testerFixCap per run)."""
+    b, by = await _body(request), _by(request)
+    return _write(lambda d: {"item": M.tester_fix(d, b, by)}, by, "Fix build sent to the Tester lane.")
+
+
 # ── the rules table (rules.py): the rules every build reads ───────────────────────────────────────────────────────────
 
 def _rule_write(fn, by: str, say: str = "") -> dict:
@@ -704,6 +721,14 @@ class BuildStudioService:
     def tester_report(self, report: dict, by: str = "tester") -> dict:
         """A Tester run's report: {id, state: running | passed | failed | stopped, note?} (model.tester_report)."""
         return _write(lambda d: {"item": M.tester_report(d, report, by)}, by)
+
+    def tester_rule(self, change: dict, by: str = "tester") -> dict:
+        """A running Tester run's rule change: {build, op: add | edit | remove, why, test, …} (rules.tester_change)."""
+        return _rule_write(lambda d: R.tester_change(d, change, by), by)
+
+    def tester_fix(self, fix: dict, by: str = "tester") -> dict:
+        """A running Tester run's fix build, into the Tester lane: {build, title, steps, why, test} (model.tester_fix)."""
+        return _write(lambda d: {"item": M.tester_fix(d, fix, by)}, by)
 
     def running(self) -> list[dict]:
         """The builds already in the pipeline (splitting … landing), as the pipeline takes them (for_pipeline: rules,

@@ -728,6 +728,73 @@ def run_tester_slots(mode: str) -> None:
           "once the run ended it goes to the live queue and waits for a live slot like any other build")
 
 
+def run_tester_powers(mode: str) -> None:
+    """PIPELINE.md 2c: a running Tester run may add, edit and remove rules (saying why and which test caused it), launch
+    fix builds into the Tester lane (capped) and report the PR it opened; never without a run going, never without why
+    and test, never into the live queue, and never a merge."""
+    print(f"\nBuild Studio (what a Tester run may do, {mode})")
+    fresh(mode)
+    svc = BS.BuildStudioService()
+
+    def code(r) -> int:
+        return r.status_code
+
+    def tpost(path: str, body: dict):
+        return c.post(f"{API}/{path}", json=body)
+    post("rules-seed")
+    t = post("add", {"title": "Tester P", "steps": ["one"], "scopes": ["ui"]})["item"]
+    post("send", {"id": t["id"], "to": "tester"})
+    base = {"build": t["id"], "why": "the toolbar check caught a toolbar with no id", "test": "framework/cli/check-toolbars.mjs"}
+    check(code(tpost("pipeline/tester-rule", {**base, "op": "add", "title": "Toolbars carry an id"})) == 409, "no Tester run going: a rule change is refused")
+    svc.tester_report({"id": t["id"], "state": "running"}, "pipeline-v1 tester")
+    check(code(tpost("pipeline/tester-rule", {"build": t["id"], "op": "add", "title": "No why", "test": "x"})) == 400
+          and code(tpost("pipeline/tester-rule", {"build": t["id"], "op": "add", "title": "No test", "why": "y"})) == 400
+          and code(tpost("pipeline/tester-rule", {**base, "op": "rename"})) == 400, "a Tester rule change without why or test, or with an unknown op, is refused")
+    r = tpost("pipeline/tester-rule", {**base, "op": "add", "title": "Toolbars carry an id", "text": "Every toolbar has role=toolbar and an id.", "appliesTo": ["ui"]}).json()
+    rule = r.get("rule") or {}
+    check(rule.get("title") == "Toolbars carry an id" and rule.get("cause", {}).get("test") == base["test"] and rule["cause"]["build"] == t["id"]
+          and rule["cause"]["op"] == "add" and base["test"] in rule["why"] and base["why"] in rule["why"], "Tester adds a rule: it keeps why and which test caused it")
+    check(any(x["title"] == "Toolbars carry an id" and x.get("cause", {}).get("test") == base["test"] for x in get("rules")["rules"]), "the cause is kept in the store")
+    r = tpost("pipeline/tester-rule", {**base, "op": "edit", "rule": "Toolbars carry an id", "patch": {"text": "Every toolbar has role=toolbar and a settings id."},
+                                       "test": "framework/spec/check-tapconfirm.mts"}).json()
+    check(r["rule"]["text"].endswith("a settings id.") and r["rule"]["cause"]["op"] == "edit" and "check-toolbars.mjs" in r["rule"]["why"]
+          and "check-tapconfirm.mts" in r["rule"]["why"], "Tester edits a rule: the old why stays and the new line is added")
+    check(code(tpost("pipeline/tester-rule", {**base, "op": "edit", "rule": "Toolbars carry an id"})) == 400, "an edit with nothing to change is refused")
+    r = tpost("pipeline/tester-rule", {**base, "op": "remove", "rule": "Toolbars carry an id"}).json()
+    st = get("state")
+    check(r["rule"]["cause"]["op"] == "remove" and not any(x["title"] == "Toolbars carry an id" for x in st["rules"]) and st["ruleUndo"] == 1,
+          "Tester removes a rule: it goes to the undo list with its cause")
+    check(post("rule-undo")["rule"]["title"] == "Toolbars carry an id", "rule-undo brings a Tester-removed rule back")
+    hist = [h["why"] for h in get(f"item/{t['id']}")["item"]["history"]]
+    check(sum(1 for h in hist if h.startswith("Tester ") and "rule" in h) == 3, "the build's history names every rule change the Tester made")
+    # fix builds
+    check(code(tpost("pipeline/tester-fix", {**base, "title": "Fix: toolbar ids", "steps": []})) == 400
+          and code(tpost("pipeline/tester-fix", {"build": t["id"], "title": "Fix", "steps": ["a"], "why": "w"})) == 400, "a fix build with no steps or no test is refused")
+    fixes = []
+    for n in range(M.TESTER_FIX_CAP):
+        r = tpost("pipeline/tester-fix", {**base, "title": f"Fix {n}: toolbar ids", "steps": ["Give the toolbar an id"]}).json()
+        fixes.append(r.get("item") or {})
+    f0 = M.find(STORE.get().load(), fixes[0]["id"])
+    check(all(f.get("status") == "tester" for f in fixes) and "tester-fix" in f0["tags"] and f0["fixOf"]["build"] == t["id"] and f0["fixOf"]["test"] == base["test"]
+          and f0["scopes"] == ["ui"], "a fix build is a new plan straight into the Tester lane, tagged, with its cause and the build's scopes")
+    st = get("state")
+    check(st["queue"] == [] and st["tester"] == [t["id"], *[f["id"] for f in fixes]] and get("pipeline/next?limit=5")["next"] == [],
+          "fix builds wait at the back of the Tester lane, never the live queue")
+    check(code(tpost("pipeline/tester-fix", {**base, "title": "One too many", "steps": ["x"]})) == 409, f"testerFixCap ({M.TESTER_FIX_CAP}) fix builds per run, one more is refused")
+    check(code(tpost("pipeline/tester-fix", {**base, "build": fixes[0]["id"], "title": "From a fix", "steps": ["x"]})) == 409, "a lane build with no run going launches nothing")
+    # PRs
+    check(code(tpost("pipeline/tester-report", {"id": t["id"], "state": "passed", "pr": 12, "prUrl": "javascript:alert(1)"})) == 400
+          and code(tpost("pipeline/tester-report", {"id": t["id"], "state": "passed", "pr": "12"})) == 400, "a bad PR in a Tester report is refused")
+    r = tpost("pipeline/tester-report", {"id": t["id"], "state": "passed", "note": "green", "pr": 12, "prUrl": "https://github.com/o/r/pull/12"}).json()
+    run = r["item"]["build"]["tester"]
+    check(run["state"] == "passed" and run["pr"] == {"number": 12, "url": "https://github.com/o/r/pull/12"} and run["fixes"] == [f["id"] for f in fixes]
+          and r["item"]["status"] == "tester" and not r["item"]["build"].get("pr"), "a passed run keeps the PR it opened and its fix builds; the status and the live PR are untouched")
+    check(code(tpost("pipeline/tester-rule", {**base, "op": "add", "title": "Late"})) == 409, "once the run ended it changes no rule")
+    check(M.CONTRACT["pipelineControl"].get("testerFixCap") == M.TESTER_FIX_CAP and "### 2c." in (HERE / "PIPELINE.md").read_text()
+          and all(x in json.dumps(json.loads((HERE / "plugin.json").read_text())) for x in ("POST /pipeline/tester-rule", "POST /pipeline/tester-fix")),
+          "contract, PIPELINE.md 2c and the plugin's commands carry the Tester's powers")
+
+
 def run_real_counts() -> None:
     """The import's counts on the real files (on the VPS, where they are; skipped elsewhere)."""
     files = {"live": "/projects/amberx-axf/_data/plan-studio-2/tree.json", "plan-tree-272": "/root/axf-archive/plan-tree-default-20261211.json",
@@ -751,6 +818,7 @@ for mode in ("local", "cutover"):
     run_brake(mode)
     run_tester(mode)
     run_tester_slots(mode)
+    run_tester_powers(mode)
 run_brake_ui()
 run_real_counts()
 print(f"\nBuild Studio: {'all ok' if not fails else f'{fails} failed'}")

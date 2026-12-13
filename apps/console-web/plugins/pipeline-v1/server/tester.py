@@ -14,10 +14,18 @@ step), but apart from the live pipeline in every way that matters:
 - **its own worktree and branch**: `<data>/tester/worktrees/<build id>` on `claude/pv1t-<build id>` off origin/main, made
   fresh for every run; run names `pv1t-<build>-<step>`, briefs `<data>/tester/briefs/`, step marks under
   `refs/pv1t/<build id>/` (start / done / failed), so nothing ever meets a live build's worktree, branch, refs or runs;
-- **never live**: it never pushes, opens a PR, dispatches CI, merges or lands, and it never moves the build's status
-  (contract.json gives the pipeline no move into or out of `tester`). It reports only the run: `running`, then
-  `passed` (every step done; the branch is kept on the host to look at, the worktree removed) or `failed` (a step
-  failed, ran too long or could not launch), through `build-studio@1.tester_report`.
+- **never live**: it never merges or lands, and it never moves the build's status (contract.json gives the pipeline no
+  move into or out of `tester`). It reports only the run: `running`, then `passed` (every step done; its branch goes
+  up as a PR against main, `{pr, prUrl}` on the report, the branch is kept on the host, the worktree removed) or
+  `failed` (a step failed, ran too long or could not launch), through `build-studio@1.tester_report`.
+
+**What a Tester run may do (PIPELINE.md 2c).** Every step's brief ends with TESTER_POWERS: it may add, edit and remove
+Build Studio rules (saying why and which test caused it: `drive.py tester-rule`, build-studio@1.tester_rule), add CI
+checks (`finish`: new check or test files and workflow additions pass the files check beyond the step's list), launch
+fix builds into the Tester lane (`drive.py tester-fix`, build-studio@1.tester_fix) and open PRs (`prci.open_tester_pr`
+on a passed run, never a merge). It **never weakens or deletes a test**: `weakened_tests` fails a step whose diff
+deletes a test, check or workflow file, leaves a test with fewer checks, takes lines out of a workflow or raises a
+baseline.
 
 Step progress lives in git (the refs above) and the launcher's own session-end lines, never in a data file. Like the
 rest of the plugin it starts nothing by itself: `tester_pass()` is called by the driver's pass (server/driver.py), and
@@ -25,10 +33,11 @@ a step launches through `launcher.start_step` (the one Popen).
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
-from . import launcher
+from . import launcher, prci
 from .runner import plan_steps
 
 BY = "pipeline-v1 tester"
@@ -61,6 +70,115 @@ def run_name(bid: str, step_id: str) -> str:
     return f"pv1t-{bid}-{step_id}"[:launcher.NAME_MAX]
 
 
+# ── what a Tester run may do (PIPELINE.md 2c) ─────────────────────────────────────────────────────────────────────────
+
+DRIVE = "apps/console-web/plugins/pipeline-v1/drive.py"
+_TEST_NAME = r"(?:test\.(?:py|mts|mjs|ts)|test_[^/]+\.py|[^/]+_test\.py|[^/]+\.(?:test|spec)\.(?:ts|tsx|js|mjs|mts))"
+CI_CHECK_RE = re.compile(rf"^(?:framework/(?:spec|cli)/check-[^/]+|(?:.*/)?{_TEST_NAME})$")   # a CI check or test file
+TEST_RE = re.compile(rf"^(?:framework/(?:spec|cli)/check-[^/]+|(?:.*/)?{_TEST_NAME}|(?:.*/)?tests?/[^/]+\.(?:py|ts|tsx|js|mjs|mts))$")
+WORKFLOW_RE = re.compile(r"^\.github/workflows/[^/]+\.ya?ml$")
+BASELINE_RE = re.compile(r"(?:^|/)[^/]*baseline[^/]*\.json$")
+CHECK_LINE_RE = re.compile(r"\b(?:assert\w*|check|expect|ok|equal|strictEqual|deepEqual|deepStrictEqual|fail)\s*\(|^\s*assert\b", re.M)
+
+
+def powers(bid: str) -> str:
+    """The part every Tester step's brief ends with: what the Tester may do and what it never does (PIPELINE.md 2c)."""
+    return "\n".join([
+        "As the Tester (Build Studio PIPELINE.md 2c) you may, for this build only:",
+        f"- Add, edit or remove a Build Studio rule, always saying why and which test caused it: python3 {DRIVE} tester-rule "
+        f"'{{\"build\":\"{bid}\",\"op\":\"add\",\"title\":\"...\",\"text\":\"...\",\"why\":\"...\",\"test\":\"<the test or check that caused it>\"}}' "
+        "(op edit: \"rule\" and \"patch\"; op remove: \"rule\").",
+        "- Add CI checks: new framework/spec/check-* or framework/cli/check-* files, new test files, and new jobs or steps in "
+        ".github/workflows may go beyond the files this step lists.",
+        f"- Launch a fix build into the Tester lane: python3 {DRIVE} tester-fix "
+        f"'{{\"build\":\"{bid}\",\"title\":\"...\",\"steps\":[\"...\"],\"why\":\"...\",\"test\":\"...\"}}'.",
+        "- Open a PR: commit your work on this branch; when every step passes, the Tester pushes it and opens the PR against main. "
+        "Never merge or land it.",
+        "Never weaken or delete a test: deleting a test, check or workflow file, removing checks from a test, taking lines out "
+        "of a CI workflow or raising a baseline fails this step.",
+    ])
+
+
+def _diff(wt: Path, since: str) -> list[tuple[str, str]]:
+    """(status, path) for every file changed since `since`, renames split into delete + add."""
+    out = []
+    for line in launcher._git(wt, "diff", "--no-renames", "--name-status", since):
+        st, _, path = line.partition("\t")
+        out.append((st[:1], path.strip()))
+    return out
+
+
+def _old(wt: Path, since: str, path: str) -> str:
+    try:
+        return "\n".join(launcher._git(wt, "show", f"{since}:{path}"))
+    except RuntimeError:
+        return ""
+
+
+def _now(wt: Path, path: str) -> str:
+    f = wt / path
+    return f.read_text(errors="replace") if f.is_file() else ""
+
+
+def weakened_tests(wt: Path, since: str) -> list[str]:
+    """How a step's diff weakens or deletes a test, if it does: a deleted test, check, workflow or baseline file; a test
+    file with fewer checks (assert / check / expect … lines) than it had; lines taken out of a CI workflow; a baseline
+    whose counts went up. Empty = it doesn't."""
+    out = []
+    for st, path in _diff(Path(wt), since):
+        guarded = TEST_RE.match(path) or WORKFLOW_RE.match(path) or BASELINE_RE.search(path)
+        if not guarded:
+            continue
+        if st == "D":
+            out.append(f"deletes {path}")
+            continue
+        if st != "M":
+            continue
+        old, new = _old(wt, since, path), _now(wt, path)
+        if TEST_RE.match(path):
+            a, b = len(CHECK_LINE_RE.findall(old)), len(CHECK_LINE_RE.findall(new))
+            if b < a:
+                out.append(f"{path} has {a - b} fewer check{'' if a - b == 1 else 's'} ({a} → {b})")
+        elif WORKFLOW_RE.match(path):
+            have = {x.strip() for x in new.splitlines()}
+            gone = [x for x in old.splitlines() if x.strip() and x.strip() not in have]
+            if gone:
+                out.append(f"takes {len(gone)} line{'' if len(gone) == 1 else 's'} out of {path}")
+        else:
+            a, b = sum(map(int, re.findall(r"-?\d+", old))), sum(map(int, re.findall(r"-?\d+", new)))
+            if b > a:
+                out.append(f"raises {path} ({a} → {b})")
+    return out
+
+
+def ci_additions(wt: Path, since: str, files: list[str]) -> list[str]:
+    """The files among `files` a Tester step may touch beyond its list because they add CI checks: new check or test
+    files, and changes to a CI workflow (weakened_tests fails one that takes lines out)."""
+    new = {p for st, p in _diff(Path(wt), since) if st == "A"} | set(launcher._git(Path(wt), "ls-files", "--others", "--exclude-standard"))
+    return [f for f in files if (f in new and CI_CHECK_RE.match(f)) or (WORKFLOW_RE.match(f) and (Path(wt) / f).is_file())]
+
+
+def finish(item: dict[str, Any], step_id: str, wt: Path, since: str, ok: bool, result: str, siblings: list[str]) -> dict[str, Any]:
+    """A Tester step's report: the live files check (launcher.finish_step), where files that add CI checks may go
+    beyond the step's list, then the test guard: a step that weakens or deletes a test fails, naming how."""
+    rep = launcher.finish_step(item, step_id, wt, since, ok=ok, siblings=siblings, result=result)
+    res = rep["steps"][0]
+    if ok and rep["outside"]:
+        added = ci_additions(wt, since, rep["outside"])
+        rest = [f for f in rep["outside"] if f not in added]
+        if rest:
+            res["result"] = (f"touched files outside its list: {', '.join(rest[:10])}" + (" …" if len(rest) > 10 else ""))[:500]
+        else:
+            res["files"] = [*res["files"], *added]
+            res["status"], res["result"] = "done", f"changed {len(res['files'])} files, CI checks added: {', '.join(added[:6])}"[:500]
+        rep["outside"] = rest
+    if res["status"] == "done":
+        weak = weakened_tests(wt, since)
+        if weak:
+            res["status"], res["result"] = "failed", f"weakens or deletes a test: {'; '.join(weak[:6])}"[:500]
+    return rep
+
+
 def launch_plan(item: dict[str, Any], step_id: str) -> dict[str, Any]:
     """What running one step of a Tester run does: the live launch plan's model check and argv, on the Tester run's own
     worktree, brief file, run name and start ref. `prepare` is empty: the run's worktree is made when the run starts."""
@@ -70,7 +188,7 @@ def launch_plan(item: dict[str, Any], step_id: str) -> dict[str, Any]:
     brief = home() / "briefs" / f"{bid}-{step_id}.md"
     argv = ["bash", str(launcher.headless()), "--name", name, "--brief", str(brief), "--log", f"{name}.log",
             "--", "--model", lp["modelId"], *launcher.CLAUDE_ARGS]
-    return {**lp, "branch": branch(bid), "worktree": str(worktree(bid)), "briefFile": str(brief), "name": name,
+    return {**lp, "brief": f"{lp['brief']}\n\n{powers(bid)}".lstrip(), "branch": branch(bid), "worktree": str(worktree(bid)), "briefFile": str(brief), "name": name,
             "prepare": [], "argv": argv, "cwd": str(worktree(bid)), "startRef": ref(bid, "start", step_id), "lane": "tester",
             "jobKind": "tester"}
 
@@ -135,8 +253,8 @@ def step_states(item: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
-def _end(s: Any, bid: str, state: str, note: str, did: list[str], events: list[dict], title: str) -> None:
-    s.tester_report({"id": bid, "state": state, "note": note[:400]}, BY)
+def _end(s: Any, bid: str, state: str, note: str, did: list[str], events: list[dict], title: str, pr: dict | None = None) -> None:
+    s.tester_report({"id": bid, "state": state, "note": note[:400], **({"pr": pr["number"], "prUrl": pr["url"]} if pr else {})}, BY)
     did.append(f"Tester {title}: {state} ({note})"[:240])
     events.append({"kind": f"tester-{state}", "id": bid, "title": title, "note": note[:300]})
     _remove_worktree(bid, keep_branch=state == "passed")
@@ -169,8 +287,8 @@ def advance(s: Any, b: dict[str, Any], now: float, did: list[str], events: list[
             continue
         code = end.get("exit")
         group = next((g for g in groups if st["id"] in g), [])
-        rep = launcher.finish_step(b, st["id"], wt, since, ok=code == 0, siblings=[x for x in group if x != st["id"]],
-                                   result="" if code == 0 else f"the run ended with exit {code} ({end.get('kind') or 'crash'})")
+        rep = finish(b, st["id"], wt, since, ok=code == 0, siblings=[x for x in group if x != st["id"]],
+                     result="" if code == 0 else f"the run ended with exit {code} ({end.get('kind') or 'crash'})")
         res = rep["steps"][0]
         launcher._git(wt, "update-ref", ref(bid, "done" if res["status"] == "done" else "failed", st["id"]), since)
         results[st["id"]] = res["result"]
@@ -186,8 +304,16 @@ def advance(s: Any, b: dict[str, Any], now: float, did: list[str], events: list[
         ahead = launcher._git(wt, "rev-list", "--count", f"{launcher.BASE}..HEAD")[0]
         dirty = len(launcher._git(wt, "status", "--porcelain"))
         note = (f"every step done on {branch(bid)} ({ahead} commit{'' if ahead == '1' else 's'} ahead of main"
-                + (f", {dirty} uncommitted file{'' if dirty == 1 else 's'}" if dirty else "") + "); nothing pushed, no PR")
-        _end(s, bid, "passed", note, did, events, title)
+                + (f", {dirty} uncommitted file{'' if dirty == 1 else 's'}" if dirty else "") + ")")
+        pr = None
+        try:
+            pr = prci.open_tester_pr(b, wt, home() / "briefs" / f"{bid}-pr.md", note)
+            note += f"; {pr['note']}, never merged by the Tester"
+        except ValueError:
+            note += "; nothing to open a PR for"
+        except RuntimeError as e:
+            note += f"; PR not opened: {str(e)[:160]}"
+        _end(s, bid, "passed", note, did, events, title, pr)
         return
     for sid in plan["run"]:
         try:
