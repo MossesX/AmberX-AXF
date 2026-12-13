@@ -6,7 +6,7 @@
   "kind": "module",
   "apiLevel": 1,
   "author": "Brett",
-  "description": "Plans, the orchestrator and the archive in one plugin and one store (build-studio@1). A new plan is planned; send it to pending or straight to queued (an emergency send jumps the queue), recall anything not started. Builds show in the Orchestrator grid by status, with steps, timers, PRs and a detail drawer. The archive is its own table: unarchive, send from it or delete forever. The Rules tab is the rules table every build reads (only rules that are on, in order, for the build's kind: all, UI, server, data); the pipeline puts them at the top of every step's brief. The pipeline is the Pipeline v1 plugin (build-pipeline@1, PIPELINE.md), moved along by its driver on the VPS; with it off, queued builds wait. The brake is Build Studio's: pause / resume, and a cap of one build at a time (contract.json). Every action is the same through the page, its right-click menus, REST, MCP, the CLI and voice.",
+  "description": "Plans, the orchestrator and the archive in one plugin and one store (build-studio@1). A new plan is planned; send it to pending or straight to queued (an emergency send jumps the queue), send to the Tester lane (apart from the live queue: the live pipeline never takes it), recall anything not started. Builds show in the Orchestrator grid by status, with steps, timers, PRs and a detail drawer. The archive is its own table: unarchive, send from it or delete forever. The Rules tab is the rules table every build reads (only rules that are on, in order, for the build's kind: all, UI, server, data); the pipeline puts them at the top of every step's brief. The pipeline is the Pipeline v1 plugin (build-pipeline@1, PIPELINE.md), moved along by its driver on the VPS; with it off, queued builds wait. The brake is Build Studio's: pause / resume, and a cap of one build at a time (contract.json). Every action is the same through the page, its right-click menus, REST, MCP, the CLI and voice.",
   "targets": [
     "axf-console"
   ],
@@ -70,6 +70,13 @@
         "id": "queue",
         "title": "The queue in the order the pipeline takes it",
         "description": "The queue in the order the pipeline takes it: emergency sends first, then the order they were queued in.",
+        "readOnly": true
+      },
+      {
+        "route": "GET /tester",
+        "id": "tester",
+        "title": "The Tester lane in the order builds were sent there",
+        "description": "The Tester lane in the order builds were sent there: apart from the live queue, so the live pipeline never takes them (pipeline/next and build-studio@1.next read only the queue). Send one to queued when it should build for real.",
         "readOnly": true
       },
       {
@@ -191,7 +198,7 @@
         "route": "POST /send",
         "id": "send",
         "title": "Send a plan on",
-        "description": "Send a plan on: {id, to: pending | queued, emergency? (queued at the front)}. planned → pending | queued, pending → queued."
+        "description": "Send a plan on: {id, to: pending | queued | tester, emergency? (queued at the front)}. planned → pending | queued | tester, pending → queued | tester, queued ↔ tester. `tester` = the Tester lane, apart from the live queue (the live pipeline never takes it)."
       },
       {
         "route": "POST /recall",
@@ -220,8 +227,8 @@
       {
         "route": "POST /archive-send",
         "id": "archive-send",
-        "title": "Straight from the archive to pending or queued",
-        "description": "Straight from the archive to pending or queued: {id, to: pending | queued, emergency?}. One transaction."
+        "title": "Straight from the archive to pending, queued or the Tester lane",
+        "description": "Straight from the archive to pending, queued or the Tester lane: {id, to: pending | queued | tester, emergency?}. One transaction."
       },
       {
         "route": "DELETE /archive/{id}",
@@ -260,7 +267,7 @@
         "route": "POST /say",
         "id": "say",
         "title": "One spoken sentence → the change it means",
-        "description": "One spoken sentence → the change it means: new plan X, add step Y to X, send X to pending / queued, queue X, send X as an emergency, recall X, archive X, unarchive X, rename X to Y, mark step N of X done, remove X, undo; new rule X, turn on / off rule X, delete rule X, undo rule."
+        "description": "One spoken sentence → the change it means: new plan X, add step Y to X, send X to pending / queued / tester, queue X, test X, send X as an emergency, recall X, archive X, unarchive X, rename X to Y, mark step N of X done, remove X, undo; new rule X, turn on / off rule X, delete rule X, undo rule."
       },
       {
         "route": "GET /rules",

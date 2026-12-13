@@ -16,10 +16,10 @@ export const TITLE = 'Build Studio';
 export const DIALOGS = { moveStep: 'build-studio.move-step', confirm: 'build-studio.confirm' } as const;
 export const api = pluginApi(FOLDER, TITLE, { unavailable: 'Build Studio is switched off or its server part is not running.' });
 
-export type Status = 'planned' | 'pending' | 'queued' | 'splitting' | 'building' | 'testing' | 'built' | 'fix-pr' | 'landing' | 'landed' | 'failed';
+export type Status = 'planned' | 'pending' | 'queued' | 'tester' | 'splitting' | 'building' | 'testing' | 'built' | 'fix-pr' | 'landing' | 'landed' | 'failed';
 export type Tab = 'plans' | 'orchestrator' | 'archive' | 'rules';
 export const TABS: Tab[] = ['plans', 'orchestrator', 'archive', 'rules'];
-export interface StatusDef { id: Status; label: string; tone: string; stage: 'plan' | 'queue' | 'pipeline' | 'done'; by: string; notStarted?: boolean; help: string }
+export interface StatusDef { id: Status; label: string; tone: string; stage: 'plan' | 'queue' | 'tester' | 'pipeline' | 'done'; by: string; notStarted?: boolean; help: string }
 export const STATUSES = contract.statuses as StatusDef[];
 export const STATUS = Object.fromEntries(STATUSES.map((s) => [s.id, s])) as Record<Status, StatusDef>;
 export const STUDIO_MOVES = contract.studio as Partial<Record<Status, Status[]>>;
@@ -52,7 +52,10 @@ export interface Rule {
   createdAt: string; createdBy: string; updatedAt: string; updatedBy: string; order: number; scopeLabels: string[];
 }
 export interface State {
-  ok: boolean; rev: number; items: Item[]; queue: string[]; counts: Partial<Record<Status, number>>; undo: number; undoLabel: string; pipeline: Pipeline;
+  ok: boolean; rev: number; items: Item[]; queue: string[];
+  /** the Tester lane in the order sent (apart from the live queue: the live pipeline never takes these) */
+  tester?: string[];
+  counts: Partial<Record<Status, number>>; undo: number; undoLabel: string; pipeline: Pipeline;
   /** the brake: pause switch and cap (pipeline.ts PipelineControl) */
   control?: PipelineControl;
   rules: Rule[]; ruleUndo: number; ruleUndoLabel: string; ruleScopes: RuleScope[];
@@ -77,7 +80,7 @@ interface Store {
 let store: Store = {
   state: null, error: '', busy: false, tab: 'plans', selected: null, build: null,
   archive: null, archiveError: '', query: { q: '', source: '', kind: '', limit: 100 }, openRow: null,
-  filters: { plans: ['planned', 'pending'], orchestrator: ['pending', 'queued', 'pipeline'] }, rule: null, showOff: true, editStep: null, expanded: [],
+  filters: { plans: ['planned', 'pending'], orchestrator: ['pending', 'queued', 'tester', 'pipeline'] }, rule: null, showOff: true, editStep: null, expanded: [],
 };
 const subs = new Set<() => void>();
 const set = (p: Partial<Store>) => { store = { ...store, ...p }; subs.forEach((f) => f()); };
@@ -181,13 +184,15 @@ export const editStep = (id: string, step: string, patch: Partial<Pick<Step, 'ti
 export const removeStep = (id: string, step: string) => op('step-remove', { id, step });
 export const moveStep = (id: string, step: string, o: { to?: string; index?: number; delta?: number }) => op('step-move', { id, step, ...o }, { quiet: !o.to });
 export const toggleStep = (id: string, step: string) => op('step-done', { id, step }, { quiet: true });
-export const send = (id: string, to: 'pending' | 'queued', emergency = false) => op('send', { id, to, emergency });
+/** `tester` = the Tester lane, apart from the live queue (the live pipeline never takes it). */
+export type SendTo = 'pending' | 'queued' | 'tester';
+export const send = (id: string, to: SendTo, emergency = false) => op('send', { id, to, emergency });
 export const recall = (id: string, to: 'planned' | 'pending' = 'planned') => op('recall', { id, to });
 export const queueMove = (id: string, delta: -1 | 1) => op('queue-move', { id, delta }, { quiet: true });
 export const archivePlan = (id: string, reason = '') => op('archive-item', { id, reason }, { archive: true }).then((r) => { if (r && store.selected === id) set({ selected: null }); return r; });
 export const archiveStep = (id: string, step: string) => op('archive-item', { id, step }, { archive: true });
 export const unarchive = (rowId: string) => op('unarchive', { id: rowId }, { archive: true }).then((r) => { if (r) set({ openRow: null }); return r; });
-export const archiveSend = (rowId: string, to: 'pending' | 'queued', emergency = false) => op('archive-send', { id: rowId, to, emergency }, { archive: true }).then((r) => { if (r) set({ openRow: null }); return r; });
+export const archiveSend = (rowId: string, to: SendTo, emergency = false) => op('archive-send', { id: rowId, to, emergency }, { archive: true }).then((r) => { if (r) set({ openRow: null }); return r; });
 export async function archiveDelete(rowId: string) {
   set({ busy: true });
   try { const r = await api.del<OpResult>(`archive/${encodeURIComponent(rowId)}`); toast(r.say ?? 'Deleted forever.', 'info'); set({ openRow: null }); await reloadArchive(); return r; }

@@ -43,6 +43,12 @@
         "kind": "button"
       },
       {
+        "target": "send-to-tester",
+        "title": "Send to Tester",
+        "text": "Puts the build in the Tester lane, apart from the live queue: the live pipeline never takes it and it doesn't count against the brake. Needs at least one step. Send it to queued when it should build for real, or recall it.",
+        "kind": "button"
+      },
+      {
         "target": "queue-as-emergency",
         "title": "Queue as emergency",
         "text": "Queues it at the front of the queue, ahead of everything that is not an emergency.",

@@ -34,7 +34,7 @@ export const GRIDS = new Map<string, GridInfo>();
 
 /* ---------------------------------------------------------------- what each target offers */
 
-const ARCHIVABLE = new Set<Status>(['planned', 'pending', 'queued', 'failed', 'landed']);
+const ARCHIVABLE = new Set<Status>(['planned', 'pending', 'queued', 'tester', 'failed', 'landed']);
 
 function sendItems(it: Item): Entry[] {
   const next = STUDIO_MOVES[it.status] ?? [];
@@ -42,6 +42,7 @@ function sendItems(it: Item): Entry[] {
   if (next.includes('pending')) out.push(item('send-pending', 'Pending', 'clock', act('send', it.id, 'pending')));
   if (next.includes('queued')) out.push(item('send-queued', 'Queued', 'list', act('send', it.id, 'queued')));
   if (next.includes('queued') || (it.status === 'queued' && !it.emergency)) out.push(item('send-emergency', 'Queued as emergency (front of the queue)', 'zap', act('send', it.id, 'emergency')));
+  if (next.includes('tester')) out.push(item('send-tester', 'Tester lane (apart from the live queue)', 'eye', act('send', it.id, 'tester')));
   return it.steps.length || !out.some((x) => x.id !== 'send-pending') ? out : out.filter((x) => x.id === 'send-pending');
 }
 
@@ -49,7 +50,7 @@ function recallItems(it: Item): Entry[] {
   const next = STUDIO_MOVES[it.status] ?? [];
   return [
     ...(next.includes('planned') ? [item('recall-planned', it.status === 'failed' ? 'Re-plan (back to planned)' : 'To planned', 'undo', act('recall', it.id, 'planned'))] : []),
-    ...(next.includes('pending') && it.status === 'queued' ? [item('recall-pending', 'To pending', 'clock', act('recall', it.id, 'pending'))] : []),
+    ...(next.includes('pending') && (it.status === 'queued' || it.status === 'tester') ? [item('recall-pending', 'To pending', 'clock', act('recall', it.id, 'pending'))] : []),
   ];
 }
 
@@ -100,7 +101,7 @@ function archiveMenu(rowId: string, kind: string): Entry[] {
   return groups(
     [item('open', 'Open (read-only)', 'eye', act('archive-open', rowId))],
     [item('unarchive', 'Unarchive (back to Plans as planned)', 'undo', act('unarchive', rowId)),
-      ...sub('arrow-right', 'Send to…', 'arrow-right', [item('pending', 'Pending', 'clock', act('archive-send', rowId, 'pending')), item('queued', 'Queued', 'list', act('archive-send', rowId, 'queued')),
+      ...sub('arrow-right', 'Send to…', 'arrow-right', [item('pending', 'Pending', 'clock', act('archive-send', rowId, 'pending')), item('queued', 'Queued', 'list', act('archive-send', rowId, 'queued')), item('tester', 'Tester lane', 'eye', act('archive-send', rowId, 'tester')),
         item('emergency', 'Queued as emergency (front of the queue)', 'zap', act('archive-send', rowId, 'emergency'))])],
     [item('copy', 'Copy text', 'copy', act('archive-copy', rowId))],
     [item('delete', `Delete this ${kind === 'build-record' ? 'build record' : kind} forever…`, 'trash', act('archive-delete', rowId))],
@@ -122,7 +123,7 @@ function ruleMenu(r: Rule): Entry[] {
 
 function filterItems(tab: 'plans' | 'orchestrator'): Entry[] {
   const f = getStore().filters[tab] as string[];
-  const opts = tab === 'plans' ? STATUSES.map((s) => ({ id: s.id as string, label: s.label })) : [{ id: 'pending', label: 'Pending' }, { id: 'queued', label: 'Queued' }, { id: 'pipeline', label: 'In the pipeline' }, { id: 'done', label: 'Landed and failed' }];
+  const opts = tab === 'plans' ? STATUSES.map((s) => ({ id: s.id as string, label: s.label })) : [{ id: 'pending', label: 'Pending' }, { id: 'queued', label: 'Queued' }, { id: 'tester', label: 'Tester lane' }, { id: 'pipeline', label: 'In the pipeline' }, { id: 'done', label: 'Landed and failed' }];
   return opts.map((o) => item(`f-${o.id}`, o.label, f.includes(o.id) ? 'check' : 'minus', act('filter', tab, o.id)));
 }
 

@@ -402,8 +402,14 @@ def queue(doc: dict) -> list[dict]:
     return sorted([it for it in doc["items"] if it["status"] == "queued"], key=lambda it: (not it["emergency"], it["queueRank"]))
 
 
-def _rank(doc: dict, front: bool) -> float:
-    ranks = [it["queueRank"] for it in doc["items"] if it["status"] == "queued"]
+def tester_lane(doc: dict) -> list[dict]:
+    """The Tester lane in the order it was sent there: apart from the live queue, never offered to the live pipeline
+    (queue() and pipeline/next read only `queued`, and contract.json gives the pipeline no move out of `tester`)."""
+    return sorted([it for it in doc["items"] if it["status"] == "tester"], key=lambda it: it["queueRank"])
+
+
+def _rank(doc: dict, front: bool, lane: str = "queued") -> float:
+    ranks = [it["queueRank"] for it in doc["items"] if it["status"] == lane]
     if not ranks:
         return 0.0
     return (min(ranks) - 1) if front else (max(ranks) + 1)
@@ -414,24 +420,28 @@ def allowed_studio(status: str) -> list[str]:
 
 
 def send(doc: dict, ref: Any, to: str, *, emergency: bool = False, by: str = "", why: str = "") -> dict:
-    """planned → pending | queued, pending → queued; `emergency` (queued only) puts it at the front of the queue."""
+    """planned → pending | queued | tester, pending → queued | tester, queued ↔ tester; `emergency` (queued only) puts it
+    at the front of the queue. `tester` is the Tester lane, apart from the live queue: the live pipeline never takes it."""
     it = find(doc, ref)
     frm = it["status"]
-    if to not in ("pending", "queued"):
-        raise Refused("send goes to pending or queued (recall brings it back to planned)", "invalid")
+    if to not in ("pending", "queued", "tester"):
+        raise Refused("send goes to pending, queued or tester (recall brings it back to planned)", "invalid")
     if emergency and to != "queued":
         raise Refused("an emergency send goes straight to queued", "invalid")
     if frm == to and not (to == "queued" and emergency and not it["emergency"]):
         raise Refused(f"{it['title']!r} is already {to}", "conflict")
     if frm != to and to not in allowed_studio(frm):
         raise Refused(f"{it['title']!r} is {frm}: it can go to {', '.join(allowed_studio(frm)) or 'nothing from here (only the pipeline moves it)'}", "conflict")
-    if to == "queued" and not it["steps"]:
-        raise Refused(f"{it['title']!r} has no steps: add at least one before queueing it", "invalid")
+    if to in ("queued", "tester") and not it["steps"]:
+        raise Refused(f"{it['title']!r} has no steps: add at least one before {'queueing it' if to == 'queued' else 'sending it to the Tester lane'}", "invalid")
     at = now()
     it["status"], it["statusAt"], it["sentAt"] = to, at, at
     it["emergency"] = bool(emergency) if to == "queued" else False
-    it["queueRank"] = _rank(doc, emergency) if to == "queued" and (frm != "queued" or emergency) else (it["queueRank"] if to == "queued" else 0.0)
-    _history(it, frm, to, by, why or ("emergency: front of the queue" if emergency else f"sent to {to}"))
+    if to == "tester":
+        it["queueRank"] = _rank(doc, False, "tester") if frm != "tester" else it["queueRank"]
+    else:
+        it["queueRank"] = _rank(doc, emergency) if to == "queued" and (frm != "queued" or emergency) else (it["queueRank"] if to == "queued" else 0.0)
+    _history(it, frm, to, by, why or ("emergency: front of the queue" if emergency else "sent to the Tester lane" if to == "tester" else f"sent to {to}"))
     _touch(it)
     return it
 

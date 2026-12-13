@@ -15,9 +15,9 @@ import { Cell, DateCell, StatusBadge, W, ago, sortBy, span, stamp, ts, useGridPr
 
 export const ORCH_GRID = 'build-studio.orchestrator';
 const STAGE: Record<string, (it: Item) => boolean> = {
-  pending: (it) => it.status === 'pending', queued: (it) => it.status === 'queued', pipeline: (it) => it.stage === 'pipeline', done: (it) => it.stage === 'done',
+  pending: (it) => it.status === 'pending', queued: (it) => it.status === 'queued', tester: (it) => it.status === 'tester', pipeline: (it) => it.stage === 'pipeline', done: (it) => it.stage === 'done',
 };
-const ORDER: Record<string, number> = Object.fromEntries(['queued', 'splitting', 'building', 'testing', 'fix-pr', 'built', 'landing', 'pending', 'landed', 'failed'].map((s, i) => [s, i]));
+const ORDER: Record<string, number> = Object.fromEntries(['queued', 'splitting', 'building', 'testing', 'fix-pr', 'built', 'landing', 'tester', 'pending', 'landed', 'failed'].map((s, i) => [s, i]));
 const cap = (m: string) => (m ? m[0]!.toUpperCase() + m.slice(1) : '');
 
 /** How long a build has been at it: queued → waiting since sent; in the pipeline → since it started; done → how long it took. */
@@ -25,6 +25,7 @@ function timer(it: Item, now: number): { head: string; a: string } {
   if (it.stage === 'done' && it.startedAt) return { head: span(ts(it.finishedAt) - ts(it.startedAt)), a: `took · ${it.label.toLowerCase()}` };
   if (it.stage === 'pipeline' && it.startedAt) return { head: span(now - ts(it.startedAt)), a: 'running' };
   if (it.status === 'queued') return { head: span(now - ts(it.sentAt || it.statusAt)), a: 'waiting in the queue' };
+  if (it.status === 'tester') return { head: span(now - ts(it.statusAt)), a: 'in the Tester lane' };
   if (it.status === 'pending') return { head: span(now - ts(it.statusAt)), a: 'pending' };
   return { head: '—', a: '' };
 }
@@ -37,6 +38,7 @@ export function OrchestratorTab() {
   const now = useTick(1000);
   const items = s.state?.items ?? [];
   const queue = s.state?.queue ?? [];
+  const lane = s.state?.tester ?? [];
   const pipe = s.state?.pipeline;
   const brake = s.state?.control;
   const prefs = useGridPrefs('orchestrator', { hidden: ['created', 'updated'] });
@@ -44,7 +46,7 @@ export function OrchestratorTab() {
   const qpos = (id: string) => queue.indexOf(id);
   const cols = useMemo<GridColumn<Item>[]>(() => [
     { id: 'title', label: 'Build', width: W(76, 62), fixed: true, sortable: true, sortValue: (r) => r.title.toLowerCase(),
-      render: (r) => <Cell head={r.title} a={qpos(r.id) >= 0 ? `#${qpos(r.id) + 1} in the queue${r.emergency ? ' · emergency' : ''}` : r.id}
+      render: (r) => <Cell head={r.title} a={qpos(r.id) >= 0 ? `#${qpos(r.id) + 1} in the queue${r.emergency ? ' · emergency' : ''}` : lane.indexOf(r.id) >= 0 ? `#${lane.indexOf(r.id) + 1} in the Tester lane` : r.id}
         b={r.build?.pipeline?.note || (r.status === 'queued' ? 'Waiting for pipeline' : STATUS[r.status]?.help)} /> },
     { id: 'status', label: 'Status', width: W(30), sortable: true, sortValue: (r) => ORDER[r.status] ?? 99,
       render: (r) => <Cell head={<StatusBadge status={r.status} emergency={r.emergency} />} a={`since ${stamp(r.statusAt)}`} b={r.build?.pipeline?.adapter ? `adapter: ${r.build.pipeline.adapter}` : ' '} /> },
@@ -87,7 +89,7 @@ export function OrchestratorTab() {
             rowTone={(r) => r.tone} selected={s.build} rowCtx={(r) => ({ target: 'bs-build', payload: r.id })}
             onRowClick={(r) => patchStore({ build: s.build === r.id ? null : r.id })}
             expanded={s.expanded} onToggleExpand={(id) => patchStore({ expanded: s.expanded.includes(id) ? s.expanded.filter((x) => x !== id) : [...s.expanded, id] })} renderDetail={(r) => <BuildSteps it={r} />}
-            empty={<div className="fx-empty">No builds with the statuses picked on the toolbar. Send a plan to pending or queued from the Plans tab.</div>} />
+            empty={<div className="fx-empty">No builds with the statuses picked on the toolbar. Send a plan to pending, queued or the Tester lane from the Plans tab.</div>} />
         </div>
       </section>
       {cur && <aside className="axp-bs-side" aria-label="Build details"><BuildDrawer it={cur} pos={qpos(cur.id)} /></aside>}
@@ -135,6 +137,7 @@ export function BuildDrawer({ it, pos }: { it: Item; pos: number }) {
         {(next.includes('queued') || (it.status === 'queued' && !it.emergency)) && <Button icon="zap" onClick={() => void send(it.id, 'queued', true)}>Emergency: front of the queue</Button>}
         {it.status === 'queued' && <Button icon="chevron-up" onClick={() => void queueMove(it.id, -1)}>Earlier</Button>}
         {it.status === 'queued' && <Button icon="chevron-down" onClick={() => void queueMove(it.id, 1)}>Later</Button>}
+        {next.includes('tester') && <Button icon="eye" disabled={!it.steps.length} onClick={() => void send(it.id, 'tester')}>Send to Tester</Button>}
         {next.includes('pending') && <Button icon="clock" onClick={() => void (it.status === 'queued' ? recall(it.id, 'pending') : send(it.id, 'pending'))}>{it.status === 'queued' ? 'Back to pending' : 'Send to pending'}</Button>}
         {next.includes('planned') && <Button icon="undo" onClick={() => void recall(it.id)}>{it.status === 'failed' ? 'Re-plan' : 'Recall to planned'}</Button>}
         {it.editable && <Button icon="edit" onClick={() => patchStore({ tab: 'plans', selected: it.id })}>Edit in Plans</Button>}

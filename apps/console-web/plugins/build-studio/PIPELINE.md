@@ -17,6 +17,10 @@ field `QueuedBuild` / `PipelineStep` doesn't declare (or the other way round). C
 - **The queue.** `GET /api/plugins/build-studio/pipeline/next?limit=n` (or `build-studio@1.next(n)` in process): queued
   builds in the order to take them. **Emergency sends first**, then the order they were queued in (`queueRank`; a person
   can move a build earlier or later). Only `queued` builds are offered.
+- **Never the Tester lane.** `tester` is a person's lane apart from the live queue (Send to Tester; `GET tester`,
+  `build-studio@1.tester()`). `pipeline/next` and `next()` never offer it, contract.json gives the pipeline no move into
+  or out of it, it doesn't count against the brake's cap, and a queued build sent there is recalled from the adapter
+  (`adapter.recall`). A person sends it on to `queued` when it should build for real.
 - **Running builds.** `build-studio@1.running()` (in process), or `GET pipeline/running` (REST, each build with its
   `groups`, plus the brake): the builds already in the pipeline (`splitting` … `landing`) in the same shape, with every
   step's `status` and `result`, so an adapter reads a running build's steps and briefs without touching the store.

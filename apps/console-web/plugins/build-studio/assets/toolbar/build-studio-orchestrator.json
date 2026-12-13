@@ -3,8 +3,8 @@
   "type": "toolbar",
   "id": "build-studio-orchestrator",
   "name": "Build Studio: Orchestrator",
-  "version": "1.1.0",
-  "description": "The Orchestrator tab toolbar: the pipeline's brake (pause / resume), which builds the grid shows (by status, no tabs) and reload.",
+  "version": "1.2.0",
+  "description": "The Orchestrator tab toolbar: the pipeline's brake (pause / resume), which builds the grid shows (by status, no tabs) and reload (the Tester lane is its own filter).",
   "author": "AmberX AXF",
   "tags": [
     "page",
@@ -56,6 +56,14 @@
             "action": "handler:build-studio.filter-orchestrator-queued",
             "checked": "state:filter.orchestrator.queued",
             "priority": 215
+          },
+          {
+            "id": "show-tester",
+            "icon": "eye",
+            "label": "Tester lane",
+            "action": "handler:build-studio.filter-orchestrator-tester",
+            "checked": "state:filter.orchestrator.tester",
+            "priority": 212
           },
           {
             "id": "show-pipeline",

@@ -143,7 +143,7 @@ def run_suite(mode: str) -> None:
 
     # ── plans and statuses ──
     a = post("add", {"title": "Ship the archive", "notes": "line one\nline two", "steps": ["Write tables", "Write routes"]})["item"]
-    check(a["status"] == "planned" and a["next"] == ["pending", "queued"] and len(a["steps"]) == 2, "a new plan is planned, and may go to pending or queued")
+    check(a["status"] == "planned" and a["next"] == ["pending", "queued", "tester"] and len(a["steps"]) == 2, "a new plan is planned, and may go to pending, queued or the Tester lane")
     b = post("add", {"title": "Second plan"})["item"]
     check([i["title"] for i in items()] == ["Second plan", "Ship the archive"], "a new plan goes on top")
     post("send", {"id": b["id"], "to": "queued"}, 400)
@@ -595,6 +595,68 @@ def run_brake_ui() -> None:
           "GET state carries control with every field the banner reads")
 
 
+def run_tester(mode: str) -> None:
+    """The Tester lane: a status of its own apart from the live queue. Send to Tester from planned, pending, queued or the
+    archive; the live queue, pipeline/next and build-studio@1.next never offer it; the pipeline can't move it; the
+    adapter hears a recall when a queued build moves there; it goes on to queued (or back) by a person only."""
+    print(f"\nBuild Studio (Tester lane, {mode})")
+    fresh(mode)
+    check("tester" in M.STATUSES and M.STATUS["tester"]["by"] == "studio" and M.STATUS["tester"].get("notStarted") and "tester" not in M.PIPELINE_MOVES
+          and not any("tester" in v for v in M.PIPELINE_MOVES.values()), "contract: tester is a person's status the pipeline neither moves into nor out of")
+    a = post("add", {"title": "Tester A", "steps": ["one"]})["item"]
+    b = post("add", {"title": "Tester B", "steps": ["one"]})["item"]
+    e = post("add", {"title": "Tester empty"})["item"]
+    post("send", {"id": e["id"], "to": "tester"}, 400)
+    check(get(f"item/{e['id']}")["item"]["status"] == "planned", "a plan with no steps can't go to the Tester lane")
+    r = post("send", {"id": a["id"], "to": "tester"})
+    check(r["item"]["status"] == "tester" and r["item"]["stage"] == "tester" and r["item"]["next"] == ["queued", "pending", "planned"] and "Tester lane" in r["say"],
+          "Send to Tester: planned → tester, from where it may go to queued, pending or planned")
+    post("send", {"id": a["id"], "to": "tester"}, 409)
+    post("send", {"id": a["id"], "to": "tester", "emergency": True}, 400)
+    seen: list[str] = []
+
+    class Spy:
+        id, label, built = "spy", "Spy", False
+        def status(self): return {"id": "spy", "built": False, "state": "waiting", "note": ""}  # noqa: E704
+        def accept(self, item): seen.append("accept:" + item["id"]); return {"ok": True, "state": "waiting", "note": "took it"}  # noqa: E301,E702,E704
+        def recall(self, item): seen.append("recall:" + item["id"]); return {"ok": True, "state": "recalled", "note": "Recalled"}  # noqa: E301,E702,E704
+    plugin_services.provide("build-pipeline@1", Spy(), "spy-pipeline")
+    try:
+        post("send", {"id": b["id"], "to": "queued"})
+        r = post("send", {"id": b["id"], "to": "tester"})
+    finally:
+        plugin_services.withdraw("spy-pipeline")
+    check(seen == ["accept:" + b["id"], "recall:" + b["id"]] and r["item"]["status"] == "tester" and not r["item"]["emergency"],
+          "queued → tester: the live adapter hears a recall (it never sees a tester build)")
+    st = get("state")
+    check(st["queue"] == [] and st["tester"] == [a["id"], b["id"]] and st["counts"].get("tester") == 2, "state: the queue is empty, the Tester lane holds both in the order sent")
+    check([x["id"] for x in get("tester")["tester"]] == [a["id"], b["id"]] and get("queue")["queue"] == [], "GET tester lists the lane; GET queue doesn't")
+    check(get("pipeline/next?limit=5")["next"] == [] and BS.BuildStudioService().next(5) == [], "pipeline/next and build-studio@1.next never hand out a tester build")
+    check([x["id"] for x in BS.BuildStudioService().tester()] == [a["id"], b["id"]] and all("rules" in x for x in BS.BuildStudioService().tester()),
+          "build-studio@1.tester() reads the lane with rules and briefs, like the queue")
+    post("pipeline/report", {"id": a["id"], "status": "building"}, 409)
+    check(get(f"item/{a['id']}")["item"]["status"] == "tester", "the pipeline can't start a build from the Tester lane")
+    r = post("send", {"id": a["id"], "to": "queued"})
+    check(r["item"]["status"] == "queued" and get("state")["queue"] == [a["id"]] and get("state")["tester"] == [b["id"]], "tester → queued: into the live queue")
+    check(post("step-add", {"id": b["id"], "title": "Late"})["item"]["status"] == "tester", "a tester build hasn't started: its steps can still be edited")
+    r = post("recall", {"id": b["id"], "to": "pending"})
+    check(r["item"]["status"] == "pending", "recall: tester → pending")
+    check(post("say", {"text": "send Tester B to the tester lane"})["item"]["status"] == "tester", "say: send X to the tester lane")
+    check(post("say", {"text": "recall Tester B"})["item"]["status"] == "planned" and post("say", {"text": "test Tester B"})["item"]["status"] == "tester", "say: test X")
+    row = post("archive-item", {"id": b["id"]})["row"]
+    r = post("archive-send", {"id": row["id"], "to": "tester"})
+    check(r["item"]["status"] == "tester" and get("archive")["total"] == 0, "archive → Tester lane in one move (a tester build can be archived too)")
+    web = {f: (HERE / "web" / f).read_text() for f in ("ctxmenu.tsx", "index.tsx", "plans.tsx", "orchestrator.tsx", "archive.tsx", "page.tsx")}
+    check("act('send', it.id, 'tester')" in web["ctxmenu.tsx"] and "act('archive-send', rowId, 'tester')" in web["ctxmenu.tsx"], "right-click: Send to… → Tester lane, on a plan, a build and an archive row")
+    check("'build-studio.send-tester'" in web["index.tsx"] and "to === 'tester' ? 'tester'" in web["index.tsx"], "console-control: build-studio.send-tester and send:<id>:tester (REST, MCP, voice, Ctrl+K)")
+    check(all(">Send to Tester</Button>" in web[f] for f in ("plans.tsx", "orchestrator.tsx", "archive.tsx")), "Send to Tester buttons in the plan editor, the build drawer and the archive row")
+    for f, tab in (("plans", "plans"), ("orchestrator", "orchestrator")):
+        tb = json.loads((HERE / f"assets/toolbar/build-studio-{f}.json").read_text())
+        it = next((i for g in tb["data"]["groups"] for i in g["items"] if i["id"] == "show-tester"), {})
+        check(it.get("action") == f"handler:build-studio.filter-{tab}-tester" and it.get("checked") == f"state:filter.{tab}.tester"
+              and f"'build-studio.filter-{tab}-tester'" in web["page.tsx"], f"{f} toolbar: a Tester lane filter wired to its handler")
+
+
 def run_real_counts() -> None:
     """The import's counts on the real files (on the VPS, where they are; skipped elsewhere)."""
     files = {"live": "/projects/amberx-axf/_data/plan-studio-2/tree.json", "plan-tree-272": "/root/axf-archive/plan-tree-default-20261211.json",
@@ -616,6 +678,7 @@ for mode in ("local", "cutover"):
     run_suite(mode)
     run_rules(mode)
     run_brake(mode)
+    run_tester(mode)
 run_brake_ui()
 run_real_counts()
 print(f"\nBuild Studio: {'all ok' if not fails else f'{fails} failed'}")

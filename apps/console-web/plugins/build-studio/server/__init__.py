@@ -4,11 +4,11 @@ Mounted at /api/plugins/build-studio/ (console token on every route, 404 while o
 route below an MCP tool, a REST command and an `axf build-studio <command>` CLI call; the page's actions are the same
 routes, so a click, a voice command and an agent all go through one set of rules (model.py, contract.json).
 
-  GET    state | item/{id} | queue | contract | archive | archive/{id} | pipeline/status | pipeline/next
+  GET    state | item/{id} | queue | tester | contract | archive | archive/{id} | pipeline/status | pipeline/next
   GET    pipeline/running | pipeline/groups                                  what a pipeline on another host reads
   POST   add | edit | remove | undo | duplicate | move                         plans
   POST   step-add | step-edit | step-remove | step-move | step-done           steps
-  POST   send | recall | queue-move                                           status: planned → pending | queued, recall
+  POST   send | recall | queue-move                                           status: planned → pending | queued | tester, recall
   POST   archive-item | unarchive | archive-send ; DELETE archive/{id}        the archive (moves are one transaction)
   POST   import                                                               the one-time archive import (idempotent)
   POST   pipeline/report                                                      the pipeline's reports (PIPELINE.md)
@@ -89,7 +89,7 @@ def _write(fn, request_by: str, say: str = "") -> dict:
 def _state() -> dict:
     doc = get().load()
     q = [it["id"] for it in M.queue(doc)]
-    return {"ok": True, "rev": doc["rev"], "items": [_view(it) for it in doc["items"]], "queue": q, "counts": counts(doc),
+    return {"ok": True, "rev": doc["rev"], "items": [_view(it) for it in doc["items"]], "queue": q, "tester": [it["id"] for it in M.tester_lane(doc)], "counts": counts(doc),
             "undo": len(doc["undo"]), "undoLabel": (doc["undo"][-1]["item"].get("title", "") if doc["undo"] else ""), "pipeline": P.status(),
             "control": M.control(doc), **_rules_part(doc)}
 
@@ -122,6 +122,14 @@ def queue() -> dict[str, Any]:
     """The queue in the order the pipeline takes it: emergency sends first, then the order they were queued in."""
     doc = get().load()
     return {"ok": True, "queue": [_view(it) for it in M.queue(doc)], "pipeline": P.status()}
+
+
+@router.get("/tester")
+def tester() -> dict[str, Any]:
+    """The Tester lane in the order builds were sent there: apart from the live queue, so the live pipeline never takes
+    them (pipeline/next and build-studio@1.next read only the queue). Send one to queued when it should build for real."""
+    doc = get().load()
+    return {"ok": True, "tester": [_view(it) for it in M.tester_lane(doc)]}
 
 
 @router.get("/contract")
@@ -304,19 +312,31 @@ async def step_done(request: Request) -> dict[str, Any]:
 # ── status ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 def _send(d: dict, ref: Any, to: str, emergency: bool, by: str) -> dict:
+    frm = M.find(d, ref)["status"]
     it = M.send(d, ref, to, emergency=emergency, by=by)
     if to == "queued":
         P.hand_over(it, "accept", d)
+    elif frm == "queued":  # out of the live queue (to pending or the Tester lane): the adapter hears it was recalled
+        P.hand_over(it, "recall")
     return it
+
+
+def _sent_say(to: str, em: bool) -> str:
+    if em:
+        return "Queued at the front as an emergency."
+    if to == "tester":
+        return "Sent to the Tester lane: the live pipeline won't take it."
+    return f"Sent to {to}." + (f" {P.WAITING}." if to == "queued" and not P.status().get("built") else "")
 
 
 @router.post("/send")
 async def send(request: Request) -> dict[str, Any]:
-    """Send a plan on: {id, to: pending | queued, emergency? (queued at the front)}. planned → pending | queued, pending → queued."""
+    """Send a plan on: {id, to: pending | queued | tester, emergency? (queued at the front)}. planned → pending | queued |
+    tester, pending → queued | tester, queued ↔ tester. `tester` = the Tester lane, apart from the live queue (the live
+    pipeline never takes it)."""
     b, by = await _body(request), _by(request)
     to, em = str(b.get("to") or ""), bool(b.get("emergency"))
-    return _write(lambda d: {"item": _send(d, b.get("id"), to, em, by)}, by,
-                  "Queued at the front as an emergency." if em else f"Sent to {to}." + (f" {P.WAITING}." if to == "queued" and not P.status().get("built") else ""))
+    return _write(lambda d: {"item": _send(d, b.get("id"), to, em, by)}, by, _sent_say(to, em))
 
 
 @router.post("/recall")
@@ -396,7 +416,7 @@ async def unarchive(request: Request) -> dict[str, Any]:
 
 @router.post("/archive-send")
 async def archive_send(request: Request) -> dict[str, Any]:
-    """Straight from the archive to pending or queued: {id, to: pending | queued, emergency?}. One transaction."""
+    """Straight from the archive to pending, queued or the Tester lane: {id, to: pending | queued | tester, emergency?}. One transaction."""
     b, by = await _body(request), _by(request)
     return _archive_out(str(b.get("id") or ""), by, str(b.get("to") or ""), bool(b.get("emergency")))
 
@@ -543,6 +563,7 @@ SAY = [
     (r"^(?:new|add|make|create) (?:a )?plan (?:called |named )?(?P<title>.+)$", "add"),
     (r"^add (?:a )?step (?P<step>.+?) to (?P<plan>.+)$", "step-add"),
     (r"^(?:send )?(?P<plan>.+?) (?:to the front|as (?:an )?emergency)$|^emergency (?:send )?(?P<plan2>.+)$", "emergency"),
+    (r"^(?:send )?(?P<plan>.+?) to (?:the )?(?P<to>tester|testers)(?: lane)?$|^test (?P<plan2>.+)$", "tester"),
     (r"^(?:send )?(?P<plan>.+?) to (?P<to>pending|queued|the queue)$|^queue (?P<plan2>.+)$", "send"),
     (r"^recall (?P<plan>.+?)(?: to (?P<to>planned|pending))?$", "recall"),
     (r"^unarchive (?P<plan>.+)$", "unarchive"),
@@ -560,7 +581,7 @@ SAY = [
 
 @router.post("/say")
 async def say(request: Request) -> dict[str, Any]:
-    """One spoken sentence → the change it means: new plan X, add step Y to X, send X to pending / queued, queue X,
+    """One spoken sentence → the change it means: new plan X, add step Y to X, send X to pending / queued / tester, queue X, test X,
     send X as an emergency, recall X, archive X, unarchive X, rename X to Y, mark step N of X done, remove X, undo;
     new rule X, turn on / off rule X, delete rule X, undo rule; pause / resume the pipeline."""
     b, by = await _body(request), _by(request)
@@ -581,6 +602,9 @@ async def say(request: Request) -> dict[str, Any]:
         if op == "step-add":
             r = _write(lambda d: dict(zip(("item", "step"), M.add_step(d, plan, g["step"]))), by)
             return {**r, "understood": True, "say": f"Added the step to {r['item']['title']}."}
+        if op == "tester":
+            r = _write(lambda d: {"item": _send(d, plan, "tester", False, by)}, by)
+            return {**r, "understood": True, "say": f"{r['item']['title']} is in the Tester lane; the live pipeline won't take it."}
         if op in ("emergency", "send"):
             to = "queued" if op == "emergency" or (g.get("to") or "queued") != "pending" else "pending"
             r = _write(lambda d: {"item": _send(d, plan, to, op == "emergency", by)}, by)
@@ -644,6 +668,11 @@ class BuildStudioService:
         """The builds the pipeline may start now: none while paused, at most the cap minus the builds already in it."""
         doc = get().load()
         return [P.for_pipeline(_view(it), doc) for it in M.queue(doc)[:min(limit, M.control(doc)["room"])]]
+
+    def tester(self) -> list[dict]:
+        """The Tester lane (in the order sent), apart from the live queue: what a tester run reads. next() never hands these out."""
+        doc = get().load()
+        return [P.for_pipeline(_view(it), doc) for it in M.tester_lane(doc)]
 
     def running(self) -> list[dict]:
         """The builds already in the pipeline (splitting … landing), as the pipeline takes them (for_pipeline: rules,

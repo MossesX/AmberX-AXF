@@ -53,7 +53,7 @@ export interface PipelineStep {
 export interface PipelineControl { paused: boolean; why: string; by: string; at: string; cap: number; fixCap: number; active: number; room: number }
 
 /** The statuses only the pipeline may set (contract.json → pipeline). */
-export type PipelineStatusId = Exclude<Status, 'planned' | 'pending'>;
+export type PipelineStatusId = Exclude<Status, 'planned' | 'pending' | 'tester'>;
 
 /** One report (`POST pipeline/report`): every field but `id` optional. */
 export interface PipelineReport {

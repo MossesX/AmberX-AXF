@@ -13,8 +13,8 @@ import { OrchestratorTab } from './orchestrator';
 import { PlansTab } from './plans';
 import { RulesTab } from './rules';
 
-const PLAN_FILTERS = ['planned', 'pending', 'queued', 'pipeline', 'done'];
-const ORCH_FILTERS = ['pending', 'queued', 'pipeline', 'done'];
+const PLAN_FILTERS = ['planned', 'pending', 'queued', 'tester', 'pipeline', 'done'];
+const ORCH_FILTERS = ['pending', 'queued', 'tester', 'pipeline', 'done'];
 
 export function BuildStudioPage() {
   const s = useStudio();
@@ -36,11 +36,13 @@ export function BuildStudioPage() {
     'build-studio.filter-plans-planned': () => toggleFilter('plans', 'planned'),
     'build-studio.filter-plans-pending': () => toggleFilter('plans', 'pending'),
     'build-studio.filter-plans-queued': () => toggleFilter('plans', 'queued'),
+    'build-studio.filter-plans-tester': () => toggleFilter('plans', 'tester'),
     'build-studio.filter-plans-pipeline': () => toggleFilter('plans', 'pipeline'),
     'build-studio.filter-plans-done': () => toggleFilter('plans', 'done'),
     'build-studio.pipeline-brake': () => void toggleBrake(),
     'build-studio.filter-orchestrator-pending': () => toggleFilter('orchestrator', 'pending'),
     'build-studio.filter-orchestrator-queued': () => toggleFilter('orchestrator', 'queued'),
+    'build-studio.filter-orchestrator-tester': () => toggleFilter('orchestrator', 'tester'),
     'build-studio.filter-orchestrator-pipeline': () => toggleFilter('orchestrator', 'pipeline'),
     'build-studio.filter-orchestrator-done': () => toggleFilter('orchestrator', 'done'),
     'build-studio.new-rule': () => { patchStore({ tab: 'rules' }); setTimeout(() => window.dispatchEvent(new Event('build-studio:new-rule')), 0); },
@@ -49,7 +51,7 @@ export function BuildStudioPage() {
   });
   const tabs: { value: Tab; label: string; icon: string; badge?: number }[] = [
     { value: 'plans', label: 'Plans', icon: 'branch', badge: n((st) => st === 'planned' || st === 'pending') },
-    { value: 'orchestrator', label: 'Orchestrator', icon: 'layers', badge: (s.state?.queue.length ?? 0) + inPipe },
+    { value: 'orchestrator', label: 'Orchestrator', icon: 'layers', badge: (s.state?.queue.length ?? 0) + (s.state?.tester?.length ?? 0) + inPipe },
     { value: 'archive', label: 'Archive', icon: 'box', badge: s.archive ? Object.values(s.archive.counts.kind).reduce((a, b) => a + b, 0) : undefined },
     { value: 'rules', label: 'Rules', icon: 'shield', badge: s.state ? s.state.rules.filter((r) => r.on).length : undefined },
   ];
@@ -57,9 +59,9 @@ export function BuildStudioPage() {
     <ContextRoot className="axp-bs fx-stack">
       <header className="fx-pagehead">
         <div data-bs-ctx={`bg|${s.tab}`}>
-          <p className="fx-eyebrow">Build · {s.state ? `${n((st) => st === 'planned')} planned · ${n((st) => st === 'pending')} pending · ${s.state.queue.length} queued · ${inPipe} in the pipeline` : 'loading'}</p>
+          <p className="fx-eyebrow">Build · {s.state ? `${n((st) => st === 'planned')} planned · ${n((st) => st === 'pending')} pending · ${s.state.queue.length} queued · ${s.state.tester?.length ?? 0} in the Tester lane · ${inPipe} in the pipeline` : 'loading'}</p>
           <h1>{TITLE}</h1>
-          <p className="fx-muted">Plans, the orchestrator, the archive and the rules every build reads, in one place. A new plan is planned; send it to pending or straight to queued. Right-click or long-press anything for what you can do to that one thing.</p>
+          <p className="fx-muted">Plans, the orchestrator, the archive and the rules every build reads, in one place. A new plan is planned; send it to pending, straight to queued, or to the Tester lane (apart from the live queue). Right-click or long-press anything for what you can do to that one thing.</p>
         </div>
       </header>
       {s.error && <Note tone="danger">{s.error}</Note>}

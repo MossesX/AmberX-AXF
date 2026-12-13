@@ -1,10 +1,11 @@
 {
   "$axf": "build-studio-contract@1",
-  "description": "Build Studio's one status field and who may move it (build-studio@1), and the scopes a rule applies to (ruleScopes: an open list, any short slug is a scope). The server (server/model.py) and the page (web/contract.ts) both read this file; the pipeline contract is PIPELINE.md. A contract, not data.",
+  "description": "Build Studio's one status field and who may move it (build-studio@1; `tester` is the Tester lane, a person's lane apart from the live queue that no pipeline move starts from), and the scopes a rule applies to (ruleScopes: an open list, any short slug is a scope). The server (server/model.py) and the page (web/contract.ts) both read this file; the pipeline contract is PIPELINE.md. A contract, not data.",
   "statuses": [
     { "id": "planned",   "label": "Planned",   "tone": "muted",   "stage": "plan",     "by": "studio",   "notStarted": true,  "help": "A plan in Build Studio. Every new plan starts here." },
     { "id": "pending",   "label": "Pending",   "tone": "info",    "stage": "plan",     "by": "studio",   "notStarted": true,  "help": "Ready, waiting for you to queue it." },
     { "id": "queued",    "label": "Queued",    "tone": "accent",  "stage": "queue",    "by": "studio",   "notStarted": true,  "help": "In the pipeline's queue; emergency sends sit at the front." },
+    { "id": "tester",    "label": "Tester",    "tone": "warning", "stage": "tester",   "by": "studio",   "notStarted": true,  "help": "In the Tester lane, apart from the live queue: the live pipeline never takes it. Send it to queued when it should build for real." },
     { "id": "splitting", "label": "Splitting", "tone": "accent",  "stage": "pipeline", "by": "pipeline", "help": "The pipeline is splitting the steps into parallel groups by the files they touch." },
     { "id": "building",  "label": "Building",  "tone": "accent",  "stage": "pipeline", "by": "pipeline", "help": "Steps are being built." },
     { "id": "testing",   "label": "Testing",   "tone": "info",    "stage": "pipeline", "by": "pipeline", "help": "CI runs on the build's PR." },
@@ -15,9 +16,10 @@
     { "id": "failed",    "label": "Failed",    "tone": "danger",  "stage": "done",     "by": "pipeline", "help": "The pipeline gave up; re-plan it to try again." }
   ],
   "studio": {
-    "planned": ["pending", "queued"],
-    "pending": ["queued", "planned"],
-    "queued":  ["pending", "planned"],
+    "planned": ["pending", "queued", "tester"],
+    "pending": ["queued", "planned", "tester"],
+    "queued":  ["pending", "planned", "tester"],
+    "tester":  ["queued", "pending", "planned"],
     "failed":  ["planned"]
   },
   "pipeline": {
