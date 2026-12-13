@@ -881,6 +881,33 @@ def run_tester_records(mode: str) -> None:
           "tester-log and tester-runs are plugin commands; PIPELINE.md 2d says it")
 
 
+def run_tester_ui() -> None:
+    """The Tester tab (phone first): every Tester run's record as a card with its timeline, reached from the tab row,
+    the Builds menu and its toolbar; every button and menu item on it is a registered console-control action."""
+    import re
+    print("\nBuild Studio (Tester tab)")
+    web = {f: (HERE / "web" / f).read_text() for f in ("api.ts", "page.tsx", "index.tsx", "ctxmenu.tsx", "menu.ts", "tester.tsx", "build-studio.css")}
+    check("'tester'" in re.search(r"export const TABS: Tab\[\] = \[([^\]]*)\]", web["api.ts"]).group(1) and "<TesterTab />" in web["page.tsx"]
+          and "value: 'tester'" in web["page.tsx"] and "build-studio.tab:tester" in web["menu.ts"], "the Tester tab is in the tab row, the tab action and the Builds menu")
+    tb = json.loads((HERE / "assets/toolbar/build-studio-tester.json").read_text())
+    acts = [i["action"].split(":", 1)[1] for g in tb["data"]["groups"] for i in g["items"]]
+    check(tb["data"]["slot"] == "tester" and 'slot="tester"' in web["tester.tsx"] and all(f"'{a}':" in web["page.tsx"] for a in acts),
+          "the Tester toolbar asset's every item has a handler on the page")
+    check(all(f"'state:tester.{st}'" in json.dumps(tb).replace('"', "'") for st in M.TESTER_RUN_STATES) and "tester: Object.fromEntries(RUN_STATES" in web["page.tsx"]
+          and re.search(r"RUN_STATES = \[([^\]]*)\]", web["api.ts"]).group(1).replace("'", "").replace(" ", "").split(",") == list(M.TESTER_RUN_STATES),
+          "run-state filters: one per server run state (model.TESTER_RUN_STATES), checked from the page state")
+    used = set(re.findall(r"act\('(tester-[a-z-]+)'", web["ctxmenu.tsx"]))
+    registered = set(re.findall(r"actions\.register\('build-studio\.(tester-[a-z-]+)'", web["index.tsx"]))
+    check(used and used <= registered and {"tester-run", "tester-expand", "tester-filter", "tester-build", "tester-copy", "tester-pr", "tester-ci"} <= registered,
+          "every Tester menu item is a registered action (console-control: REST, MCP, voice)")
+    check("case 'trun': return runMenu(a, b);" in web["ctxmenu.tsx"] and "data-bs-ctx={`trun|${r.build}|${r.run}`}" in web["tester.tsx"] and "tab === 'tester'" in web["ctxmenu.tsx"],
+          "right-click / long-press on a run and on the tab's background open their own menus")
+    for kind in ("start", "end", "move", "step", "did", "rule", "fix", "ci"):
+        check(f"kind: '{kind}'" in web["api.ts"], f"the timeline carries {kind} events")
+    check("<button" not in web["tester.tsx"] and ".axp-bs-tline" in web["build-studio.css"] and "data-fx-tiny" in web["build-studio.css"],
+          "framework controls only; the timeline is styled with tokens and has a phone layout")
+
+
 run_pure()
 run_contract_lock()
 for mode in ("local", "cutover"):
@@ -893,6 +920,7 @@ for mode in ("local", "cutover"):
     run_tester_agent(mode)
     run_tester_records(mode)
 run_brake_ui()
+run_tester_ui()
 run_real_counts()
 print(f"\nBuild Studio: {'all ok' if not fails else f'{fails} failed'}")
 sys.exit(1 if fails else 0)

@@ -9,6 +9,7 @@ export const appMenu: NonNullable<AxfWebLibrary['appMenu']> = [
     { id: 'build-studio', label: 'Build Studio', icon: 'hammer', action: 'nav:build-studio' },
     { id: 'build-studio-new', label: 'New plan (Build Studio)…', icon: 'plus', action: 'build-studio.new-plan' },
     { id: 'build-studio-orchestrator', label: 'Orchestrator (Build Studio)', icon: 'layers', action: 'build-studio.tab:orchestrator' },
+    { id: 'build-studio-tester', label: 'Tester runs (Build Studio)', icon: 'eye', action: 'build-studio.tab:tester' },
     { id: 'build-studio-archive', label: 'Archive (Build Studio)', icon: 'box', action: 'build-studio.tab:archive' },
     { id: 'build-studio-rules', label: 'Rules every build reads (Build Studio)', icon: 'shield', action: 'build-studio.tab:rules' },
   ] },
