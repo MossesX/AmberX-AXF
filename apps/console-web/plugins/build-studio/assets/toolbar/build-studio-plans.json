@@ -3,8 +3,8 @@
   "type": "toolbar",
   "id": "build-studio-plans",
   "name": "Build Studio: Plans",
-  "version": "1.0.0",
-  "description": "The Plans tab toolbar: start a plan, undo the last removal, choose which statuses the grid shows, reload.",
+  "version": "1.1.0",
+  "description": "The Plans tab toolbar: start a plan, undo the last removal, choose which statuses the grid shows, reload (the Tester lane is its own filter).",
   "author": "AmberX AXF",
   "tags": [
     "page",
@@ -73,6 +73,14 @@
             "action": "handler:build-studio.filter-plans-queued",
             "checked": "state:filter.plans.queued",
             "priority": 210
+          },
+          {
+            "id": "show-tester",
+            "icon": "eye",
+            "label": "Tester lane",
+            "action": "handler:build-studio.filter-plans-tester",
+            "checked": "state:filter.plans.tester",
+            "priority": 208
           },
           {
             "id": "show-pipeline",

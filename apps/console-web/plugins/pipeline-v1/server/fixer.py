@@ -90,7 +90,7 @@ def fix_plan(item: dict[str, Any], n: int) -> dict[str, Any]:
             "--", "--model", model_id, *launcher.CLAUDE_ARGS]
     return {"build": bid, "step": step, "attempt": n, "model": model, "modelId": model_id, "branch": branch,
             "base": f"origin/{build_branch}", "worktree": str(wt), "briefFile": str(brief_file), "brief": "", "name": name,
-            "prepare": prepare, "argv": argv, "cwd": str(wt)}
+            "prepare": prepare, "argv": argv, "cwd": str(wt), "jobKind": "lander-fix"}
 
 
 def launched(plan: dict[str, Any]) -> str:

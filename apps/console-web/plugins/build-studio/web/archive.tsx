@@ -1,6 +1,6 @@
 /**
  * The Archive tab: the archive table (build_studio_archive), its own grid. Search, filter by source set and kind, open
- * a row read-only with all its text and steps; Unarchive (back to Plans as planned), Send to pending or queued (an
+ * a row read-only with all its text and steps; Unarchive (back to Plans as planned), Send to pending, queued or the Tester lane (an
  * emergency send too) and Delete forever (asks first). Every move is one transaction on the server.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -78,6 +78,7 @@ export function ArchiveView({ row }: { row: ArchiveFull }) {
         <Button icon="clock" onClick={() => void archiveSend(row.id, 'pending')}>Send to pending</Button>
         <Button icon="list" disabled={!steps.length} onClick={() => void archiveSend(row.id, 'queued')}>Send to queued</Button>
         <Button icon="zap" disabled={!steps.length} onClick={() => void archiveSend(row.id, 'queued', true)}>Queue as emergency</Button>
+        <Button icon="eye" disabled={!steps.length} onClick={() => void archiveSend(row.id, 'tester')}>Send to Tester</Button>
         <Button icon="copy" onClick={() => void copyText(planText({ title: row.title, notes: (it.notes as string) ?? '', steps: steps as never, status: row.status }))}>Copy text</Button>
         <Button icon="trash" tone="danger" confirm={`Delete “${row.title}” from the archive forever? This can't be undone.`} onClick={() => void archiveDelete(row.id)}>Delete forever</Button>
       </div>

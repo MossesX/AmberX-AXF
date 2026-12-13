@@ -90,6 +90,44 @@ def open_pr(item: dict[str, Any], worktree: Path, body_file: Path) -> dict[str, 
     return {"branch": branch, "number": number, "url": url, "created": created, "committed": committed, "dispatched": dispatched, "note": note}
 
 
+def tester_pr_body(item: dict[str, Any], note: str) -> str:
+    lines = [f"Build `{item['id']}` from Build Studio's Tester lane, built by a Pipeline v1 Tester run (one headless run per step).", "",
+             f"Tester run: {note}", "", "A Tester run opens this PR and never merges or lands it.", "", "## Steps", ""]
+    lines += [f"{n}. {s.get('title') or s.get('text') or s.get('id')}" for n, s in enumerate(item.get("steps") or [], 1)]
+    lines += ["", "🤖 Generated with [Claude Code](https://claude.com/claude-code)", ""]
+    return "\n".join(lines)
+
+
+def open_tester_pr(item: dict[str, Any], worktree: Path, body_file: Path, note: str = "") -> dict[str, Any]:
+    """A passed Tester run's PR (PIPELINE.md 2c: it may open PRs, never merge or land them): commit what is left, push
+    `claude/pv1t-<id>` (never a force push), `gh pr create --base main` once, dispatch CI once. Returns {branch, number,
+    url, dispatched, note}. Raises ValueError when nothing is on top of main, RuntimeError when a command fails."""
+    branch = f"claude/pv1t-{item['id']}"
+    title = f"Tester: {(item.get('title') or item['id']).strip()}"[:120]
+    if _run(["git", "status", "--porcelain"], worktree):
+        _run(["git", "add", "-A"], worktree)
+        _run(["git", "commit", "-q", "-m", title], worktree)
+    _run(["git", "fetch", "-q", "origin", BASE], worktree)
+    ahead = int(_run(["git", "rev-list", "--count", f"origin/{BASE}..HEAD"], worktree) or 0)
+    if ahead == 0:
+        raise ValueError(f"{item['id']}'s Tester run left nothing on top of {BASE}: no PR to open")
+    _run(["git", "push", "-q", "-u", "origin", f"HEAD:refs/heads/{branch}"], worktree)
+    body_file.parent.mkdir(parents=True, exist_ok=True)
+    body_file.write_text(tester_pr_body(item, note))
+    url = _run([gh(), "pr", "create", "--head", branch, "--base", BASE, "--title", title, "--body-file", str(body_file)], worktree).splitlines()[-1].strip()
+    m = PR_RE.search(url)
+    if not m:
+        raise RuntimeError(f"gh pr create answered no PR url: {url[:200]}")
+    try:
+        _run([gh(), "workflow", "run", WORKFLOW, "--ref", branch], worktree)
+        dispatched = True
+    except RuntimeError:
+        dispatched = False
+    number = int(m.group(1))
+    return {"branch": branch, "number": number, "url": url, "dispatched": dispatched,
+            "note": f"PR #{number} opened ({ahead} commit{'' if ahead == 1 else 's'} on {branch}); " + ("CI dispatched" if dispatched else "CI dispatch failed")}
+
+
 def ci_state(branch: str, head: str, cwd: Path) -> dict[str, Any]:
     """{state: waiting | green | red, url?, run?, failing?: [job names], note}."""
     raw = _run([gh(), "run", "list", "--branch", branch, "--workflow", WORKFLOW, "--limit", "1",

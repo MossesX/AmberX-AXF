@@ -16,10 +16,10 @@ export const TITLE = 'Build Studio';
 export const DIALOGS = { moveStep: 'build-studio.move-step', confirm: 'build-studio.confirm' } as const;
 export const api = pluginApi(FOLDER, TITLE, { unavailable: 'Build Studio is switched off or its server part is not running.' });
 
-export type Status = 'planned' | 'pending' | 'queued' | 'splitting' | 'building' | 'testing' | 'built' | 'fix-pr' | 'landing' | 'landed' | 'failed';
-export type Tab = 'plans' | 'orchestrator' | 'archive' | 'rules';
-export const TABS: Tab[] = ['plans', 'orchestrator', 'archive', 'rules'];
-export interface StatusDef { id: Status; label: string; tone: string; stage: 'plan' | 'queue' | 'pipeline' | 'done'; by: string; notStarted?: boolean; help: string }
+export type Status = 'planned' | 'pending' | 'queued' | 'tester' | 'splitting' | 'building' | 'testing' | 'built' | 'fix-pr' | 'landing' | 'landed' | 'failed';
+export type Tab = 'plans' | 'orchestrator' | 'tester' | 'archive' | 'rules';
+export const TABS: Tab[] = ['plans', 'orchestrator', 'tester', 'archive', 'rules'];
+export interface StatusDef { id: Status; label: string; tone: string; stage: 'plan' | 'queue' | 'tester' | 'pipeline' | 'done'; by: string; notStarted?: boolean; help: string }
 export const STATUSES = contract.statuses as StatusDef[];
 export const STATUS = Object.fromEntries(STATUSES.map((s) => [s.id, s])) as Record<Status, StatusDef>;
 export const STUDIO_MOVES = contract.studio as Partial<Record<Status, Status[]>>;
@@ -38,7 +38,27 @@ export interface Build {
   ci?: { state?: string; url?: string; at?: string };
   fixPrs?: { number?: number; url?: string; state?: string; touches?: string[]; retest?: string[]; at?: string }[];
   merged?: { sha?: string; at?: string };
+  /** every Tester run this build had, oldest first (server model.tester_runs; PIPELINE.md 2d) */
+  testerRuns?: TesterRun[];
 }
+/** One line of a Tester run's record: what the pipeline did, a status move, a rule change or a fix build it made. */
+export interface RunMove { at: string; what: string; from: string; to: string; why?: string }
+/** The record of one Tester run (build.testerRuns; server model._new_record / _log_into; PIPELINE.md 2d). */
+export interface TesterRun {
+  run: number; state: 'running' | 'passed' | 'failed' | 'stopped' | string; note: string; by: string;
+  startedAt: string; endedAt: string; seconds: number; agent: { agent: string; model: string };
+  test: string; planted: string; plantedSteps: { id: string; title: string; files: string[] }[];
+  statusAtStart: string; statusAtEnd: string;
+  pipeline: { at: string; what: string }[]; moves: RunMove[]; steps: Record<string, { status: string; result: string; at: string }>;
+  logs: string[]; pr: { number?: number; url?: string }; ci: { state?: string; url?: string; note?: string; at?: string };
+  rules: { at: string; op: string; rule: string; title: string; test: string; why: string }[];
+  fixes: { at: string; id: string; title: string; test: string; why: string }[];
+  cost: { usd: number; runs: number };
+}
+/** The Tester run states (contract: server model.TESTER_RUN_STATES), in the order the Tester tab's filters list them. */
+export const RUN_STATES = ['running', 'passed', 'failed', 'stopped'] as const;
+/** A run's key on the page and in its commands: `<build id>#<run number>`. */
+export const runKey = (build: string, run: number | string) => `${build}#${run}`;
 export interface Item {
   id: string; kind: 'plan'; title: string; notes: string; status: Status; priority: string; model: string; tags: string[]; scopes: string[];
   emergency: boolean; queueRank: number; createdAt: string; updatedAt: string; statusAt: string; sentAt: string; startedAt: string; finishedAt: string; by: string;
@@ -52,7 +72,10 @@ export interface Rule {
   createdAt: string; createdBy: string; updatedAt: string; updatedBy: string; order: number; scopeLabels: string[];
 }
 export interface State {
-  ok: boolean; rev: number; items: Item[]; queue: string[]; counts: Partial<Record<Status, number>>; undo: number; undoLabel: string; pipeline: Pipeline;
+  ok: boolean; rev: number; items: Item[]; queue: string[];
+  /** the Tester lane in the order sent (apart from the live queue: the live pipeline never takes these) */
+  tester?: string[];
+  counts: Partial<Record<Status, number>>; undo: number; undoLabel: string; pipeline: Pipeline;
   /** the brake: pause switch and cap (pipeline.ts PipelineControl) */
   control?: PipelineControl;
   rules: Rule[]; ruleUndo: number; ruleUndoLabel: string; ruleScopes: RuleScope[];
@@ -73,11 +96,14 @@ interface Store {
   rule: string | null; showOff: boolean;
   editStep: string | null;
   expanded: string[];
+  /** the Tester tab: run states shown, timelines open (runKey), one build's runs only (null = every build's) */
+  testerShow: string[]; testerOpen: string[]; testerBuild: string | null;
 }
 let store: Store = {
   state: null, error: '', busy: false, tab: 'plans', selected: null, build: null,
   archive: null, archiveError: '', query: { q: '', source: '', kind: '', limit: 100 }, openRow: null,
-  filters: { plans: ['planned', 'pending'], orchestrator: ['pending', 'queued', 'pipeline'] }, rule: null, showOff: true, editStep: null, expanded: [],
+  filters: { plans: ['planned', 'pending'], orchestrator: ['pending', 'queued', 'tester', 'pipeline'] }, rule: null, showOff: true, editStep: null, expanded: [],
+  testerShow: [...RUN_STATES], testerOpen: [], testerBuild: null,
 };
 const subs = new Set<() => void>();
 const set = (p: Partial<Store>) => { store = { ...store, ...p }; subs.forEach((f) => f()); };
@@ -87,8 +113,69 @@ export const bindRuntime = (r: AxfRuntime) => {
   rt = r;
   // the status filters are remembered (per device, like the grids' columns)
   const read = (tab: 'plans' | 'orchestrator') => { const v = r.settings.get(`build-studio.filters.${tab}`); return Array.isArray(v) ? (v as string[]) : store.filters[tab]; };
-  set({ filters: { plans: read('plans'), orchestrator: read('orchestrator') }, showOff: r.settings.get('build-studio.rules.showOff') !== false });
+  const shown = r.settings.get('build-studio.tester.show');
+  set({ filters: { plans: read('plans'), orchestrator: read('orchestrator') }, showOff: r.settings.get('build-studio.rules.showOff') !== false,
+    testerShow: Array.isArray(shown) ? (shown as string[]) : store.testerShow });
 };
+
+/* ---------------------------------------------------------------- the Tester tab (records come with GET state: build.testerRuns) */
+
+/** Every Tester run record, newest first, each with its build's id and title (the same list GET tester-runs gives). */
+export function allRuns(items: Item[] = store.state?.items ?? []): (TesterRun & { build: string; title: string })[] {
+  return items.flatMap((it) => (it.build?.testerRuns ?? []).map((r) => ({ ...r, build: it.id, title: it.title })))
+    .sort((a, b) => String(b.startedAt || '').localeCompare(String(a.startedAt || '')));
+}
+/** One run's record by build and run number (the newest run when `run` is empty). */
+export function runOf(build: string, run?: string | number) {
+  const rs = allRuns().filter((r) => r.build === build);
+  return (run === undefined || run === '' ? rs[0] : rs.find((r) => String(r.run) === String(run))) ?? null;
+}
+/** Show or hide one run state in the Tester tab (remembered per device, like the other filters). */
+export function toggleRunState(state: string, on?: boolean) {
+  const cur = store.testerShow;
+  const next = (on ?? !cur.includes(state)) ? [...new Set([...cur, state])] : cur.filter((x) => x !== state);
+  set({ testerShow: next });
+  rt?.settings.set('build-studio.tester.show', next);
+}
+/** Open, close or flip one run's timeline. */
+export function toggleRun(key: string, open?: boolean) {
+  const cur = store.testerOpen;
+  set({ testerOpen: (open ?? !cur.includes(key)) ? [...new Set([...cur, key])] : cur.filter((x) => x !== key) });
+}
+/** Open every shown run's timeline, or close them all. */
+export function expandRuns(open: boolean) {
+  set({ testerOpen: open ? allRuns().filter((r) => store.testerShow.includes(r.state) && (!store.testerBuild || r.build === store.testerBuild)).map((r) => runKey(r.build, r.run)) : [] });
+}
+/** A run's record as text (Copy text): what it tested, its state, time, cost, PR, CI and its timeline. */
+export function runText(r: TesterRun & { title: string }): string {
+  const line = (at: string, t: string) => `- ${at} ${t}`;
+  return [`# Tester run ${r.run}: ${r.title}`, `State: ${r.state}${r.note ? ` (${r.note})` : ''}`, `Agent: ${r.agent?.agent || 'default'} on ${r.agent?.model || 'opus'}`,
+    `Started: ${r.startedAt || '-'} · ended: ${r.endedAt || 'still running'} · ${r.seconds || 0}s · $${(r.cost?.usd ?? 0).toFixed(2)}`,
+    r.pr?.url ? `PR: ${r.pr.url}` : '', r.ci?.state ? `CI: ${r.ci.state}${r.ci.url ? ` ${r.ci.url}` : ''}` : '',
+    r.planted ? `Planted: ${r.planted}` : '', ...(r.plantedSteps ?? []).map((s, i) => `${i + 1}. ${s.title}${s.files.length ? ` (${s.files.join(', ')})` : ''}`),
+    'Timeline:', ...timeline(r).map((e) => line(e.at, e.text)), r.logs?.length ? `Logs: ${r.logs.join(', ')}` : ''].filter(Boolean).join('\n');
+}
+
+export interface TimelineEvent { at: string; kind: 'start' | 'end' | 'move' | 'step' | 'did' | 'rule' | 'fix' | 'ci'; tone: string; text: string; why?: string }
+const RUN_TONE: Record<string, string> = { running: 'accent', passed: 'success', failed: 'danger', stopped: 'warning', done: 'success', skipped: 'muted', todo: 'muted' };
+export const runTone = (state: string) => RUN_TONE[state] ?? 'info';
+/** One run's timeline, oldest first: start, what the pipeline did, the run's and each step's status moves, rule changes,
+ *  fix builds, CI and the end (the record's lists merged by time; equal times keep the record's order). */
+export function timeline(r: TesterRun): TimelineEvent[] {
+  const title = (id: string) => r.plantedSteps?.find((s) => s.id === id)?.title ?? id;
+  const ev: TimelineEvent[] = [{ at: r.startedAt, kind: 'start', tone: 'accent', text: `Run ${r.run} started as ${r.agent?.agent || 'default'} on ${r.agent?.model || 'opus'}${r.by ? ` (sent by ${r.by})` : ''}; the build was ${r.statusAtStart || '—'}` }];
+  for (const m of r.moves ?? []) {
+    if (m.what === 'run' && m.from === 'none' && m.to === 'running') continue;   // the start line says it
+    if (m.what === 'run') ev.push({ at: m.at, kind: 'move', tone: runTone(m.to), text: `Run: ${m.from} → ${m.to}`, why: m.why });
+    else ev.push({ at: m.at, kind: 'step', tone: runTone(m.to), text: `Step ${title(m.what.replace(/^step /, ''))}: ${m.from} → ${m.to}`, why: m.why });
+  }
+  for (const d of r.pipeline ?? []) ev.push({ at: d.at, kind: 'did', tone: 'info', text: d.what });
+  for (const x of r.rules ?? []) ev.push({ at: x.at, kind: 'rule', tone: 'warning', text: `Rule ${x.op === 'add' ? 'added' : x.op === 'remove' ? 'removed' : 'changed'}: ${x.title}`, why: `${x.why} (test: ${x.test})` });
+  for (const f of r.fixes ?? []) ev.push({ at: f.at, kind: 'fix', tone: 'warning', text: `Fix build launched: ${f.title}`, why: `${f.why} (test: ${f.test})` });
+  if (r.ci?.state) ev.push({ at: r.ci.at || r.endedAt || r.startedAt, kind: 'ci', tone: /green|success|pass/i.test(r.ci.state) ? 'success' : /red|fail/i.test(r.ci.state) ? 'danger' : 'info', text: `CI: ${r.ci.state}`, why: r.ci.note });
+  if (r.endedAt) ev.push({ at: r.endedAt, kind: 'end', tone: runTone(r.state), text: `Run ${r.run} ended ${r.state} after ${r.seconds || 0}s; the build is ${r.statusAtEnd || '—'}`, why: r.note });
+  return ev.map((e, i) => ({ e, i })).sort((a, b) => String(a.e.at || '').localeCompare(String(b.e.at || '')) || a.i - b.i).map((x) => x.e);
+}
 
 /** List the rules that are off too, or only the ones that are on (remembered per device). */
 export function setShowOff(on?: boolean) {
@@ -181,13 +268,15 @@ export const editStep = (id: string, step: string, patch: Partial<Pick<Step, 'ti
 export const removeStep = (id: string, step: string) => op('step-remove', { id, step });
 export const moveStep = (id: string, step: string, o: { to?: string; index?: number; delta?: number }) => op('step-move', { id, step, ...o }, { quiet: !o.to });
 export const toggleStep = (id: string, step: string) => op('step-done', { id, step }, { quiet: true });
-export const send = (id: string, to: 'pending' | 'queued', emergency = false) => op('send', { id, to, emergency });
+/** `tester` = the Tester lane, apart from the live queue (the live pipeline never takes it). */
+export type SendTo = 'pending' | 'queued' | 'tester';
+export const send = (id: string, to: SendTo, emergency = false) => op('send', { id, to, emergency });
 export const recall = (id: string, to: 'planned' | 'pending' = 'planned') => op('recall', { id, to });
 export const queueMove = (id: string, delta: -1 | 1) => op('queue-move', { id, delta }, { quiet: true });
 export const archivePlan = (id: string, reason = '') => op('archive-item', { id, reason }, { archive: true }).then((r) => { if (r && store.selected === id) set({ selected: null }); return r; });
 export const archiveStep = (id: string, step: string) => op('archive-item', { id, step }, { archive: true });
 export const unarchive = (rowId: string) => op('unarchive', { id: rowId }, { archive: true }).then((r) => { if (r) set({ openRow: null }); return r; });
-export const archiveSend = (rowId: string, to: 'pending' | 'queued', emergency = false) => op('archive-send', { id: rowId, to, emergency }, { archive: true }).then((r) => { if (r) set({ openRow: null }); return r; });
+export const archiveSend = (rowId: string, to: SendTo, emergency = false) => op('archive-send', { id: rowId, to, emergency }, { archive: true }).then((r) => { if (r) set({ openRow: null }); return r; });
 export async function archiveDelete(rowId: string) {
   set({ busy: true });
   try { const r = await api.del<OpResult>(`archive/${encodeURIComponent(rowId)}`); toast(r.say ?? 'Deleted forever.', 'info'); set({ openRow: null }); await reloadArchive(); return r; }
@@ -202,6 +291,8 @@ export const pausePipeline = (why = '') => op('pipeline/pause', { why: why || 'p
 export const resumePipeline = () => op('pipeline/resume', {});
 /** The Orchestrator toolbar's Pause the pipeline toggle: paused → resume, else pause. */
 export const toggleBrake = () => (store.state?.control?.paused ? resumePipeline() : pausePipeline());
+/** Assign an agent to the Tester (server tester-agent): empty agent = none yet, empty model = the default (Opus). */
+export const setTesterAgent = (agent: string, model = '') => op('tester-agent', { agent: agent.trim(), model });
 
 /* ---------------------------------------------------------------- the rules table (each is the server route of the same name) */
 

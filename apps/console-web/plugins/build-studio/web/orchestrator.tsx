@@ -7,17 +7,18 @@
  * which adapter answers, its state (ready, working, stuck, paused, off) and what its driver did last.
  */
 import { useMemo } from 'react';
-import { Button, IconButton, ModelBadge, Note, PageToolbar, safeHref } from '@console/axf/react';
+import { Button, IconButton, ModelBadge, Note, PageToolbar, SelectField, safeHref } from '@console/axf/react';
 import { DataGrid, type GridColumn } from '@console/axf/libs/datagrid';
-import { STATUS, STUDIO_MOVES, byId, patchStore, queueMove, recall, send, useStudio, type Item, type Status } from './api';
+import { MODELS, STATUS, STUDIO_MOVES, byId, patchStore, queueMove, recall, send, setTesterAgent, useStudio, type Item, type Status } from './api';
 import { GRIDS, openMenuFor } from './ctxmenu';
-import { Cell, DateCell, StatusBadge, W, ago, sortBy, span, stamp, ts, useGridPrefs, useTick } from './parts';
+import { Cell, DateCell, Draft, StatusBadge, W, ago, sortBy, span, stamp, ts, useGridPrefs, useTick } from './parts';
+import type { TesterAgent } from './pipeline';
 
 export const ORCH_GRID = 'build-studio.orchestrator';
 const STAGE: Record<string, (it: Item) => boolean> = {
-  pending: (it) => it.status === 'pending', queued: (it) => it.status === 'queued', pipeline: (it) => it.stage === 'pipeline', done: (it) => it.stage === 'done',
+  pending: (it) => it.status === 'pending', queued: (it) => it.status === 'queued', tester: (it) => it.status === 'tester', pipeline: (it) => it.stage === 'pipeline', done: (it) => it.stage === 'done',
 };
-const ORDER: Record<string, number> = Object.fromEntries(['queued', 'splitting', 'building', 'testing', 'fix-pr', 'built', 'landing', 'pending', 'landed', 'failed'].map((s, i) => [s, i]));
+const ORDER: Record<string, number> = Object.fromEntries(['queued', 'splitting', 'building', 'testing', 'fix-pr', 'built', 'landing', 'tester', 'pending', 'landed', 'failed'].map((s, i) => [s, i]));
 const cap = (m: string) => (m ? m[0]!.toUpperCase() + m.slice(1) : '');
 
 /** How long a build has been at it: queued → waiting since sent; in the pipeline → since it started; done → how long it took. */
@@ -25,6 +26,7 @@ function timer(it: Item, now: number): { head: string; a: string } {
   if (it.stage === 'done' && it.startedAt) return { head: span(ts(it.finishedAt) - ts(it.startedAt)), a: `took · ${it.label.toLowerCase()}` };
   if (it.stage === 'pipeline' && it.startedAt) return { head: span(now - ts(it.startedAt)), a: 'running' };
   if (it.status === 'queued') return { head: span(now - ts(it.sentAt || it.statusAt)), a: 'waiting in the queue' };
+  if (it.status === 'tester') return { head: span(now - ts(it.statusAt)), a: 'in the Tester lane' };
   if (it.status === 'pending') return { head: span(now - ts(it.statusAt)), a: 'pending' };
   return { head: '—', a: '' };
 }
@@ -37,6 +39,7 @@ export function OrchestratorTab() {
   const now = useTick(1000);
   const items = s.state?.items ?? [];
   const queue = s.state?.queue ?? [];
+  const lane = s.state?.tester ?? [];
   const pipe = s.state?.pipeline;
   const brake = s.state?.control;
   const prefs = useGridPrefs('orchestrator', { hidden: ['created', 'updated'] });
@@ -44,7 +47,7 @@ export function OrchestratorTab() {
   const qpos = (id: string) => queue.indexOf(id);
   const cols = useMemo<GridColumn<Item>[]>(() => [
     { id: 'title', label: 'Build', width: W(76, 62), fixed: true, sortable: true, sortValue: (r) => r.title.toLowerCase(),
-      render: (r) => <Cell head={r.title} a={qpos(r.id) >= 0 ? `#${qpos(r.id) + 1} in the queue${r.emergency ? ' · emergency' : ''}` : r.id}
+      render: (r) => <Cell head={r.title} a={qpos(r.id) >= 0 ? `#${qpos(r.id) + 1} in the queue${r.emergency ? ' · emergency' : ''}` : lane.indexOf(r.id) >= 0 ? `#${lane.indexOf(r.id) + 1} in the Tester lane` : r.id}
         b={r.build?.pipeline?.note || (r.status === 'queued' ? 'Waiting for pipeline' : STATUS[r.status]?.help)} /> },
     { id: 'status', label: 'Status', width: W(30), sortable: true, sortValue: (r) => ORDER[r.status] ?? 99,
       render: (r) => <Cell head={<StatusBadge status={r.status} emergency={r.emergency} />} a={`since ${stamp(r.statusAt)}`} b={r.build?.pipeline?.adapter ? `adapter: ${r.build.pipeline.adapter}` : ' '} /> },
@@ -80,6 +83,7 @@ export function OrchestratorTab() {
               : `Brake off: ${brake.active} of ${brake.cap} build${brake.cap === 1 ? '' : 's'} at a time in the pipeline, ${brake.room} free.`} Up to {brake.fixCap} fix PRs per build. Pause or resume from the toolbar; the caps change only by a PR (contract.json).
           </Note>
         )}
+        {brake?.testerAgent && <TesterAgentField a={brake.testerAgent} />}
         <div className="axp-bs-gridwrap">
           <DataGrid<Item> id={ORCH_GRID} label="Orchestrator: builds" columns={cols} rowId={(r) => r.id} rowLabel={(r) => r.title}
             groups={[{ id: 'builds', title: `${builds.length} build${builds.length === 1 ? '' : 's'}${prefs.sort ? '' : ' · in pipeline order'} · ${queue.length} queued`, rows: ordered, groups: [], fixed: true }]}
@@ -87,10 +91,24 @@ export function OrchestratorTab() {
             rowTone={(r) => r.tone} selected={s.build} rowCtx={(r) => ({ target: 'bs-build', payload: r.id })}
             onRowClick={(r) => patchStore({ build: s.build === r.id ? null : r.id })}
             expanded={s.expanded} onToggleExpand={(id) => patchStore({ expanded: s.expanded.includes(id) ? s.expanded.filter((x) => x !== id) : [...s.expanded, id] })} renderDetail={(r) => <BuildSteps it={r} />}
-            empty={<div className="fx-empty">No builds with the statuses picked on the toolbar. Send a plan to pending or queued from the Plans tab.</div>} />
+            empty={<div className="fx-empty">No builds with the statuses picked on the toolbar. Send a plan to pending, queued or the Tester lane from the Plans tab.</div>} />
         </div>
       </section>
       {cur && <aside className="axp-bs-side" aria-label="Build details"><BuildDrawer it={cur} pos={qpos(cur.id)} /></aside>}
+    </div>
+  );
+}
+
+/** Who runs the Tester lane's runs: an agent's name (empty = none assigned yet) and its model (empty = the default,
+ *  Opus). Saved on the server (tester-agent); also `build-studio.tester-agent:<agent>:<model>` by voice, REST and MCP. */
+export function TesterAgentField({ a }: { a: TesterAgent }) {
+  const models = [{ value: '', label: `Default (${cap(a.default)})` }, ...MODELS.filter(Boolean).map((m) => ({ value: m, label: cap(m) }))];
+  return (
+    <div className="axp-bs-row2" data-axf-target="build-studio.tester-agent" aria-label="Tester agent">
+      <Draft label="Tester agent" value={a.agent} placeholder="None yet: Tester runs use the default"
+        hint={`Tester runs go as ${a.agent || 'the default agent'} on ${cap(a.runsModel)}${a.at ? ` · set ${a.by ? `by ${a.by} ` : ''}${stamp(a.at)}` : ''}.`}
+        onSave={(v) => { if (v.trim() !== a.agent) void setTesterAgent(v, a.model); }} />
+      <SelectField label="Tester model" value={a.model} options={models} onChange={(m) => void setTesterAgent(a.agent, m)} />
     </div>
   );
 }
@@ -135,6 +153,7 @@ export function BuildDrawer({ it, pos }: { it: Item; pos: number }) {
         {(next.includes('queued') || (it.status === 'queued' && !it.emergency)) && <Button icon="zap" onClick={() => void send(it.id, 'queued', true)}>Emergency: front of the queue</Button>}
         {it.status === 'queued' && <Button icon="chevron-up" onClick={() => void queueMove(it.id, -1)}>Earlier</Button>}
         {it.status === 'queued' && <Button icon="chevron-down" onClick={() => void queueMove(it.id, 1)}>Later</Button>}
+        {next.includes('tester') && <Button icon="eye" disabled={!it.steps.length} onClick={() => void send(it.id, 'tester')}>Send to Tester</Button>}
         {next.includes('pending') && <Button icon="clock" onClick={() => void (it.status === 'queued' ? recall(it.id, 'pending') : send(it.id, 'pending'))}>{it.status === 'queued' ? 'Back to pending' : 'Send to pending'}</Button>}
         {next.includes('planned') && <Button icon="undo" onClick={() => void recall(it.id)}>{it.status === 'failed' ? 'Re-plan' : 'Recall to planned'}</Button>}
         {it.editable && <Button icon="edit" onClick={() => patchStore({ tab: 'plans', selected: it.id })}>Edit in Plans</Button>}

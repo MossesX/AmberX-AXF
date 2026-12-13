@@ -6,7 +6,7 @@
   "kind": "module",
   "apiLevel": 1,
   "author": "Brett",
-  "description": "Plans, the orchestrator and the archive in one plugin and one store (build-studio@1). A new plan is planned; send it to pending or straight to queued (an emergency send jumps the queue), recall anything not started. Builds show in the Orchestrator grid by status, with steps, timers, PRs and a detail drawer. The archive is its own table: unarchive, send from it or delete forever. The Rules tab is the rules table every build reads (only rules that are on, in order, for the build's kind: all, UI, server, data); the pipeline puts them at the top of every step's brief. The pipeline is the Pipeline v1 plugin (build-pipeline@1, PIPELINE.md), moved along by its driver on the VPS; with it off, queued builds wait. The brake is Build Studio's: pause / resume, and a cap of one build at a time (contract.json). Every action is the same through the page, its right-click menus, REST, MCP, the CLI and voice.",
+  "description": "Plans, the orchestrator and the archive in one plugin and one store (build-studio@1). A new plan is planned; send it to pending or straight to queued (an emergency send jumps the queue), send to the Tester lane (apart from the live queue: the live pipeline never takes it), recall anything not started. Builds show in the Orchestrator grid by status, with steps, timers, PRs and a detail drawer. The archive is its own table: unarchive, send from it or delete forever. The Rules tab is the rules table every build reads (only rules that are on, in order, for the build's kind: all, UI, server, data); the pipeline puts them at the top of every step's brief. The pipeline is the Pipeline v1 plugin (build-pipeline@1, PIPELINE.md), moved along by its driver on the VPS; with it off, queued builds wait. The brake is Build Studio's: pause / resume, and a cap of one build at a time (contract.json). Every action is the same through the page, its right-click menus, REST, MCP, the CLI and voice.",
   "targets": [
     "axf-console"
   ],
@@ -73,6 +73,13 @@
         "readOnly": true
       },
       {
+        "route": "GET /tester",
+        "id": "tester",
+        "title": "The Tester lane in the order builds were sent there",
+        "description": "The Tester lane in the order builds were sent there: apart from the live queue, so the live pipeline never takes them (pipeline/next and build-studio@1.next read only the queue). Send one to queued when it should build for real.",
+        "readOnly": true
+      },
+      {
         "route": "GET /contract",
         "id": "contract",
         "title": "The status contract (statuses, who may move each one where) and the pipeline adapter's sta",
@@ -112,6 +119,13 @@
         "id": "pipeline-running",
         "title": "The builds already in the pipeline, with their groups and the brake",
         "description": "The builds already in the pipeline (splitting … landing) with rules, step briefs, step statuses and results, each with its parallel groups, plus the brake. What the pipeline's driver on the host reads.",
+        "readOnly": true
+      },
+      {
+        "route": "GET /pipeline/tester",
+        "id": "pipeline-tester",
+        "title": "The Tester lane as a Tester run reads it",
+        "description": "The Tester lane as a Tester run on another host reads it: lane (every lane build in the order sent, with rules, step briefs and groups), next (what may start now: ?limit=, at most the lane's own free slots) and slots. Never a queued build.",
         "readOnly": true
       },
       {
@@ -191,7 +205,7 @@
         "route": "POST /send",
         "id": "send",
         "title": "Send a plan on",
-        "description": "Send a plan on: {id, to: pending | queued, emergency? (queued at the front)}. planned → pending | queued, pending → queued."
+        "description": "Send a plan on: {id, to: pending | queued | tester, emergency? (queued at the front)}. planned → pending | queued | tester, pending → queued | tester, queued ↔ tester. `tester` = the Tester lane, apart from the live queue (the live pipeline never takes it)."
       },
       {
         "route": "POST /recall",
@@ -220,8 +234,8 @@
       {
         "route": "POST /archive-send",
         "id": "archive-send",
-        "title": "Straight from the archive to pending or queued",
-        "description": "Straight from the archive to pending or queued: {id, to: pending | queued, emergency?}. One transaction."
+        "title": "Straight from the archive to pending, queued or the Tester lane",
+        "description": "Straight from the archive to pending, queued or the Tester lane: {id, to: pending | queued | tester, emergency?}. One transaction."
       },
       {
         "route": "DELETE /archive/{id}",
@@ -245,6 +259,36 @@
         "description": "A report from the pipeline adapter: {id, status?, note?, branch?, pr?, ci?, steps?, fixPr?, merged?} (PIPELINE.md). Only the moves contract.json gives the pipeline are accepted."
       },
       {
+        "route": "POST /pipeline/tester-report",
+        "id": "pipeline-tester-report",
+        "title": "A Tester run's report",
+        "description": "A Tester run's report: {id, state: running | passed | failed | stopped, note?}. Only a build in the Tester lane; running takes one of the lane's own slots (refused when the lane is full or a run is already going). Never moves the build's status."
+      },
+      {
+        "route": "POST /pipeline/tester-rule",
+        "id": "pipeline-tester-rule",
+        "title": "A Tester run changes a rule",
+        "description": "A running Tester run adds, edits or removes a Build Studio rule: {build, op: add | edit | remove, why, test, rule?, title?, text?, appliesTo?, on?, patch?}. Refused without why and which test caused it, or when that build has no Tester run going. The rule keeps the cause; a removed rule comes back with rule-undo."
+      },
+      {
+        "route": "POST /pipeline/tester-fix",
+        "id": "pipeline-tester-fix",
+        "title": "A Tester run launches a fix build",
+        "description": "A running Tester run launches a fix build into the Tester lane (never the live queue): {build, title, steps, why, test, notes?}. At most contract.json → pipelineControl.testerFixCap per run."
+      },
+      {
+        "route": "POST /pipeline/tester-log",
+        "id": "pipeline-tester-log",
+        "title": "A Tester run records what happened",
+        "description": "Adds to the record of a build's newest Tester run without changing its state: {id, test?, planted?, did?, logs?, steps? [{id, status, result?}], ci? {state, url?, note?}, cost? {usd}}. Each step status change is kept as a move; cost adds up."
+      },
+      {
+        "route": "GET /tester-runs",
+        "id": "tester-runs",
+        "title": "Tester run records",
+        "description": "Every Tester run, newest first (?build=<id or title> for one build's, ?limit=): what was tested and planted, what the pipeline did, status moves, logs, PR, CI, rule changes, fix builds, cost and time."
+      },
+      {
         "route": "POST /pipeline/pause",
         "id": "pipeline-pause",
         "title": "Pause the pipeline (nothing new starts)",
@@ -257,10 +301,16 @@
         "description": "Resume the pipeline: queued builds may start again, up to the cap (contract.json → pipelineControl.cap)."
       },
       {
+        "route": "POST /tester-agent",
+        "id": "tester-agent",
+        "title": "Assign an agent to the Tester (empty = default, Opus)",
+        "description": "Assign an agent to the Tester: {agent?, model?}. agent = a crew agent's name or id (empty = none assigned yet); model = fable | opus (empty = contract.json → pipelineControl.testerModel, opus). Tester runs read it from GET tester / pipeline/tester → agent."
+      },
+      {
         "route": "POST /say",
         "id": "say",
         "title": "One spoken sentence → the change it means",
-        "description": "One spoken sentence → the change it means: new plan X, add step Y to X, send X to pending / queued, queue X, send X as an emergency, recall X, archive X, unarchive X, rename X to Y, mark step N of X done, remove X, undo; new rule X, turn on / off rule X, delete rule X, undo rule."
+        "description": "One spoken sentence → the change it means: new plan X, add step Y to X, send X to pending / queued / tester, queue X, test X, send X as an emergency, recall X, archive X, unarchive X, rename X to Y, mark step N of X done, remove X, undo; new rule X, turn on / off rule X, delete rule X, undo rule."
       },
       {
         "route": "GET /rules",

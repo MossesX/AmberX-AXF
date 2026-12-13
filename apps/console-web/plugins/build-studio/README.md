@@ -36,6 +36,14 @@ A new plan is **planned**. planned → **pending** or straight → **queued**; p
 to the front of the queue. splitting, building, testing, built, fix-pr, landing, landed and failed are set only by the
 pipeline's reports (PIPELINE.md).
 
+**The Tester lane** (`tester`): **Send to Tester** from planned, pending, queued or the archive (a plan with steps) puts a
+build in a lane of its own, apart from the live queue. The live pipeline never takes it (`pipeline/next` and
+`build-studio@1.next` read only the queue; the pipeline has no move out of `tester`) and it doesn't count against the
+brake. `GET tester` / `build-studio@1.tester()` list it in the order sent. From there a person sends it to queued, or
+recalls it to pending or planned. Same everywhere: the plan editor, the build drawer, the archive row, right-click
+Send to… → Tester lane, the toolbars' Tester lane filter, console-control `build-studio.send-tester` /
+`build-studio.send:<id>:tester`, and voice ("send X to the tester lane", "test X").
+
 ## The one-time archive import
 
 ```bash

@@ -27,6 +27,15 @@
       "source": "Pipeline v1",
       "description": "CI stayed red after the fix cap (Build Studio's fixCap), so the pipeline reported the build failed.",
       "match": { "source": "pipeline-v1", "keyPrefix": "pipeline-v1:failed:" }
+    },
+    {
+      "id": "pipeline-v1.tester",
+      "label": "Tester run ended",
+      "group": "builds",
+      "app": "console",
+      "source": "Pipeline v1",
+      "description": "A Tester run (Build Studio's Tester lane, built on Pipeline v1 apart from live builds: its own worktree and branch, never a PR or a landing) passed or failed.",
+      "match": { "source": "pipeline-v1", "keyPrefix": "pipeline-v1:tester:" }
     }
   ]
 }

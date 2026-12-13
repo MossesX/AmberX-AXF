@@ -1,0 +1,101 @@
+{
+  "$axf": "asset@1",
+  "type": "toolbar",
+  "id": "build-studio-tester",
+  "name": "Build Studio: Tester",
+  "version": "1.0.0",
+  "description": "The Tester tab toolbar: which run states are shown, open or close every run's timeline, reload.",
+  "author": "AmberX AXF",
+  "tags": [
+    "page",
+    "build-studio",
+    "tester"
+  ],
+  "data": {
+    "scope": "view:build-studio",
+    "slot": "tester",
+    "variant": "icons-labels",
+    "align": "start",
+    "showSearch": false,
+    "overflow": {
+      "when": "auto",
+      "keep": 1,
+      "label": "More"
+    },
+    "groups": [
+      {
+        "id": "timeline",
+        "label": "Timeline",
+        "items": [
+          {
+            "id": "tester-expand",
+            "icon": "chevron-down",
+            "label": "Open every timeline",
+            "action": "handler:build-studio.tester-expand",
+            "priority": 300,
+            "overflow": "never"
+          },
+          {
+            "id": "tester-collapse",
+            "icon": "chevron-up",
+            "label": "Close every timeline",
+            "action": "handler:build-studio.tester-collapse",
+            "enabledWhen": "testerOpen",
+            "priority": 260
+          }
+        ]
+      },
+      {
+        "id": "show",
+        "label": "Show",
+        "items": [
+          {
+            "id": "tester-show-running",
+            "icon": "eye",
+            "label": "Running",
+            "action": "handler:build-studio.tester-show-running",
+            "checked": "state:tester.running",
+            "priority": 240
+          },
+          {
+            "id": "tester-show-failed",
+            "icon": "eye",
+            "label": "Failed",
+            "action": "handler:build-studio.tester-show-failed",
+            "checked": "state:tester.failed",
+            "priority": 230
+          },
+          {
+            "id": "tester-show-passed",
+            "icon": "eye",
+            "label": "Passed",
+            "action": "handler:build-studio.tester-show-passed",
+            "checked": "state:tester.passed",
+            "priority": 220
+          },
+          {
+            "id": "tester-show-stopped",
+            "icon": "eye",
+            "label": "Stopped",
+            "action": "handler:build-studio.tester-show-stopped",
+            "checked": "state:tester.stopped",
+            "priority": 210
+          }
+        ]
+      },
+      {
+        "id": "view",
+        "label": "View",
+        "items": [
+          {
+            "id": "reload",
+            "icon": "refresh",
+            "label": "Reload",
+            "action": "handler:build-studio.reload",
+            "priority": 150
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,13 +1,14 @@
 {
   "$axf": "build-studio-contract@1",
-  "description": "Build Studio's one status field and who may move it (build-studio@1), and the scopes a rule applies to (ruleScopes: an open list, any short slug is a scope). The server (server/model.py) and the page (web/contract.ts) both read this file; the pipeline contract is PIPELINE.md. A contract, not data.",
+  "description": "Build Studio's one status field and who may move it (build-studio@1; `tester` is the Tester lane's own status, a person's lane apart from the live queue that no pipeline move enters or leaves; it is not `testing`, the pipeline's CI status), and the scopes a rule applies to (ruleScopes: an open list, any short slug is a scope). The server (server/model.py) and the page (web/contract.ts) both read this file; the pipeline contract is PIPELINE.md. A contract, not data.",
   "statuses": [
     { "id": "planned",   "label": "Planned",   "tone": "muted",   "stage": "plan",     "by": "studio",   "notStarted": true,  "help": "A plan in Build Studio. Every new plan starts here." },
     { "id": "pending",   "label": "Pending",   "tone": "info",    "stage": "plan",     "by": "studio",   "notStarted": true,  "help": "Ready, waiting for you to queue it." },
     { "id": "queued",    "label": "Queued",    "tone": "accent",  "stage": "queue",    "by": "studio",   "notStarted": true,  "help": "In the pipeline's queue; emergency sends sit at the front." },
+    { "id": "tester",    "label": "Tester",    "tone": "warning", "stage": "tester",   "by": "studio",   "notStarted": true,  "help": "In the Tester lane, apart from the live queue: the live pipeline never takes it. A person's status, not the pipeline's CI Testing. Send it to queued when it should build for real." },
     { "id": "splitting", "label": "Splitting", "tone": "accent",  "stage": "pipeline", "by": "pipeline", "help": "The pipeline is splitting the steps into parallel groups by the files they touch." },
     { "id": "building",  "label": "Building",  "tone": "accent",  "stage": "pipeline", "by": "pipeline", "help": "Steps are being built." },
-    { "id": "testing",   "label": "Testing",   "tone": "info",    "stage": "pipeline", "by": "pipeline", "help": "CI runs on the build's PR." },
+    { "id": "testing",   "label": "Testing",   "tone": "info",    "stage": "pipeline", "by": "pipeline", "help": "CI runs on the build's PR (the pipeline's status; not the Tester lane)." },
     { "id": "built",     "label": "Built",     "tone": "success", "stage": "pipeline", "by": "pipeline", "help": "Every step done, CI green; waiting for the merge queue." },
     { "id": "fix-pr",    "label": "Fix PR",    "tone": "warning", "stage": "pipeline", "by": "pipeline", "help": "CI went red: a fix goes out as its own PR and only what it touches is retested." },
     { "id": "landing",   "label": "Landing",   "tone": "info",    "stage": "pipeline", "by": "pipeline", "help": "In the merge queue (stacked PRs land in order)." },
@@ -15,9 +16,10 @@
     { "id": "failed",    "label": "Failed",    "tone": "danger",  "stage": "done",     "by": "pipeline", "help": "The pipeline gave up; re-plan it to try again." }
   ],
   "studio": {
-    "planned": ["pending", "queued"],
-    "pending": ["queued", "planned"],
-    "queued":  ["pending", "planned"],
+    "planned": ["pending", "queued", "tester"],
+    "pending": ["queued", "planned", "tester"],
+    "queued":  ["pending", "planned", "tester"],
+    "tester":  ["queued", "pending", "planned"],
     "failed":  ["planned"]
   },
   "pipeline": {
@@ -30,9 +32,12 @@
     "landing":   ["landed", "fix-pr", "built", "failed"]
   },
   "pipelineControl": {
-    "description": "The brake on the pipeline (model.room): while paused, pipeline/next hands out nothing and a report that starts a build (queued -> splitting or building) is refused; builds already started keep reporting. `cap` = how many builds may be in the pipeline at once; raising it is a reviewed change to this file, never a tool call. `fixCap` = how many fix PRs one build may get; a report with one more is refused (report the build failed instead).",
+    "description": "The brake on the pipeline (model.room): while paused, pipeline/next hands out nothing and a report that starts a build (queued -> splitting or building) is refused; builds already started keep reporting. `cap` = how many builds may be in the pipeline at once; raising it is a reviewed change to this file, never a tool call. `fixCap` = how many fix PRs one build may get; a report with one more is refused (report the build failed instead). `testerCap` = the Tester lane's own slots: how many Tester runs may go at once (model.tester_slots), counted apart from `cap`, so live builds and Tester runs never share a queue or a slot; the pause stops the live pipeline only. `testerFixCap` = how many fix builds one Tester run may launch into the Tester lane (model.tester_fix); one more is refused. `testerModel` = the model a Tester run uses while no agent or model is assigned to the Tester (model.tester_agent; Build Studio → Orchestrator → Tester agent).",
     "cap": 1,
     "fixCap": 3,
+    "testerCap": 1,
+    "testerFixCap": 3,
+    "testerModel": "opus",
     "starts": ["splitting", "building"]
   },
   "stepStatuses": ["todo", "running", "done", "failed", "skipped"],

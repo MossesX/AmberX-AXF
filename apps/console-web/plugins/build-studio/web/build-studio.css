@@ -83,3 +83,35 @@ textarea.axp-bs-autotext.axp-bs-step__text { font-size: var(--fx-type-scale-sm);
 .axp-bs-scopes { display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-sm) var(--fx-dens-gap-lg); margin: 0; padding: var(--fx-dens-gap-md); border: var(--fx-border-w) solid var(--fx-border); border-radius: var(--fx-radius-md); min-width: 0; }
 .axp-bs-scopes > legend { font-size: var(--fx-type-scale-sm); color: var(--fx-muted); padding-inline: var(--fx-dens-gap-xs); }
 .axp-bs-scopes > .axp-bs-muted { flex-basis: 100%; margin: 0; }
+
+/* the Tester tab: one card per run (phone first: one column, everything wraps), its timeline when open */
+.axp-bs-runs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--fx-dens-gap-md); min-width: 0; }
+.axp-bs-run { --axp-bs-tone: var(--fx-muted); display: flex; flex-direction: column; gap: var(--fx-dens-gap-sm); min-width: 0; padding: var(--fx-dens-gap-md) var(--fx-dens-gap-lg); border: var(--fx-border-w) solid var(--fx-border); border-inline-start: calc(var(--fx-border-w) * 4) solid var(--axp-bs-tone); border-radius: var(--fx-radius-md); background: color-mix(in srgb, var(--fx-surface) calc(var(--fx-opacity-glass) * 100%), transparent); }
+.axp-bs-run[data-tone='accent'] { --axp-bs-tone: var(--fx-accent); }
+.axp-bs-run[data-tone='success'] { --axp-bs-tone: var(--fx-success); }
+.axp-bs-run[data-tone='danger'] { --axp-bs-tone: var(--fx-danger); }
+.axp-bs-run[data-tone='warning'] { --axp-bs-tone: var(--fx-warning); }
+.axp-bs-run[data-tone='info'] { --axp-bs-tone: var(--fx-info); }
+.axp-bs-run__head { display: flex; align-items: center; gap: var(--fx-dens-gap-md); min-width: 0; }
+.axp-bs-run__title { flex: 1 1 auto; min-width: 0; font-size: var(--fx-type-scale-md); font-weight: var(--fx-type-weights-strong); overflow-wrap: anywhere; }
+.axp-bs-run__line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-xs) var(--fx-dens-gap-lg); font-size: var(--fx-type-scale-xs); color: var(--fx-muted); min-width: 0; }
+.axp-bs-run__agent { display: inline-flex; align-items: center; gap: var(--fx-dens-gap-xs); }
+.axp-bs-run__body { min-width: 0; padding-top: var(--fx-dens-gap-sm); border-top: var(--fx-border-w) solid var(--fx-border); }
+:where([data-fx-tiny]) .axp-bs-run { padding: var(--fx-dens-gap-md); }
+
+/* a run's timeline: a line down the side, a dot per event in its tone */
+.axp-bs-tline { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; min-width: 0; }
+.axp-bs-tline__ev { --axp-bs-tone: var(--fx-muted); position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--fx-dens-gap-md); padding-bottom: var(--fx-dens-gap-md); }
+.axp-bs-tline__ev::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: calc(var(--fx-dens-gap-sm) - var(--fx-border-w) / 2); border-inline-start: var(--fx-border-w) solid var(--fx-border); }
+.axp-bs-tline__ev:last-child::before { display: none; }
+.axp-bs-tline__ev[data-tone='accent'] { --axp-bs-tone: var(--fx-accent); }
+.axp-bs-tline__ev[data-tone='success'] { --axp-bs-tone: var(--fx-success); }
+.axp-bs-tline__ev[data-tone='danger'] { --axp-bs-tone: var(--fx-danger); }
+.axp-bs-tline__ev[data-tone='warning'] { --axp-bs-tone: var(--fx-warning); }
+.axp-bs-tline__ev[data-tone='info'] { --axp-bs-tone: var(--fx-info); }
+.axp-bs-tline__dot { position: relative; width: calc(var(--fx-dens-gap-sm) * 2); height: calc(var(--fx-dens-gap-sm) * 2); margin-top: var(--fx-dens-gap-2xs); border-radius: 999px; border: calc(var(--fx-border-w) * 2) solid var(--axp-bs-tone); background: var(--fx-surface); }
+.axp-bs-tline__ev[data-kind='start'] .axp-bs-tline__dot, .axp-bs-tline__ev[data-kind='end'] .axp-bs-tline__dot { background: var(--axp-bs-tone); }
+.axp-bs-tline__body { display: flex; flex-direction: column; gap: var(--fx-dens-gap-2xs); min-width: 0; }
+.axp-bs-tline__text { font-size: var(--fx-type-scale-sm); overflow-wrap: anywhere; }
+.axp-bs-tline__at { font-size: var(--fx-type-scale-xs); color: var(--fx-muted); }
+.axp-bs-tline__list { margin: 0; padding-inline-start: var(--fx-dens-gap-2xl); display: flex; flex-direction: column; gap: var(--fx-dens-gap-xs); font-size: var(--fx-type-scale-sm); overflow-wrap: anywhere; min-width: 0; }

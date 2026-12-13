@@ -143,7 +143,7 @@ def run_suite(mode: str) -> None:
 
     # ── plans and statuses ──
     a = post("add", {"title": "Ship the archive", "notes": "line one\nline two", "steps": ["Write tables", "Write routes"]})["item"]
-    check(a["status"] == "planned" and a["next"] == ["pending", "queued"] and len(a["steps"]) == 2, "a new plan is planned, and may go to pending or queued")
+    check(a["status"] == "planned" and a["next"] == ["pending", "queued", "tester"] and len(a["steps"]) == 2, "a new plan is planned, and may go to pending, queued or the Tester lane")
     b = post("add", {"title": "Second plan"})["item"]
     check([i["title"] for i in items()] == ["Second plan", "Ship the archive"], "a new plan goes on top")
     post("send", {"id": b["id"], "to": "queued"}, 400)
@@ -595,6 +595,231 @@ def run_brake_ui() -> None:
           "GET state carries control with every field the banner reads")
 
 
+def run_tester(mode: str) -> None:
+    """The Tester lane: a status of its own apart from the live queue. Send to Tester from planned, pending, queued or the
+    archive; the live queue, pipeline/next and build-studio@1.next never offer it; the pipeline can't move it; the
+    adapter hears a recall when a queued build moves there; it goes on to queued (or back) by a person only."""
+    print(f"\nBuild Studio (Tester lane, {mode})")
+    fresh(mode)
+    check("tester" in M.STATUSES and M.STATUS["tester"]["by"] == "studio" and M.STATUS["tester"].get("notStarted") and "tester" not in M.PIPELINE_MOVES
+          and not any("tester" in v for v in M.PIPELINE_MOVES.values()), "contract: tester is a person's status the pipeline neither moves into nor out of")
+    a = post("add", {"title": "Tester A", "steps": ["one"]})["item"]
+    b = post("add", {"title": "Tester B", "steps": ["one"]})["item"]
+    e = post("add", {"title": "Tester empty"})["item"]
+    post("send", {"id": e["id"], "to": "tester"}, 400)
+    check(get(f"item/{e['id']}")["item"]["status"] == "planned", "a plan with no steps can't go to the Tester lane")
+    r = post("send", {"id": a["id"], "to": "tester"})
+    check(r["item"]["status"] == "tester" and r["item"]["stage"] == "tester" and r["item"]["next"] == ["queued", "pending", "planned"] and "Tester lane" in r["say"],
+          "Send to Tester: planned → tester, from where it may go to queued, pending or planned")
+    post("send", {"id": a["id"], "to": "tester"}, 409)
+    post("send", {"id": a["id"], "to": "tester", "emergency": True}, 400)
+    seen: list[str] = []
+
+    class Spy:
+        id, label, built = "spy", "Spy", False
+        def status(self): return {"id": "spy", "built": False, "state": "waiting", "note": ""}  # noqa: E704
+        def accept(self, item): seen.append("accept:" + item["id"]); return {"ok": True, "state": "waiting", "note": "took it"}  # noqa: E301,E702,E704
+        def recall(self, item): seen.append("recall:" + item["id"]); return {"ok": True, "state": "recalled", "note": "Recalled"}  # noqa: E301,E702,E704
+    plugin_services.provide("build-pipeline@1", Spy(), "spy-pipeline")
+    try:
+        post("send", {"id": b["id"], "to": "queued"})
+        r = post("send", {"id": b["id"], "to": "tester"})
+    finally:
+        plugin_services.withdraw("spy-pipeline")
+    check(seen == ["accept:" + b["id"], "recall:" + b["id"]] and r["item"]["status"] == "tester" and not r["item"]["emergency"],
+          "queued → tester: the live adapter hears a recall (it never sees a tester build)")
+    st = get("state")
+    check(st["queue"] == [] and st["tester"] == [a["id"], b["id"]] and st["counts"].get("tester") == 2, "state: the queue is empty, the Tester lane holds both in the order sent")
+    check([x["id"] for x in get("tester")["tester"]] == [a["id"], b["id"]] and get("queue")["queue"] == [], "GET tester lists the lane; GET queue doesn't")
+    check(get("pipeline/next?limit=5")["next"] == [] and BS.BuildStudioService().next(5) == [], "pipeline/next and build-studio@1.next never hand out a tester build")
+    check([x["id"] for x in BS.BuildStudioService().tester()] == [a["id"], b["id"]] and all("rules" in x for x in BS.BuildStudioService().tester()),
+          "build-studio@1.tester() reads the lane with rules and briefs, like the queue")
+    post("pipeline/report", {"id": a["id"], "status": "building"}, 409)
+    check(get(f"item/{a['id']}")["item"]["status"] == "tester", "the pipeline can't start a build from the Tester lane")
+    r = post("send", {"id": a["id"], "to": "queued"})
+    check(r["item"]["status"] == "queued" and get("state")["queue"] == [a["id"]] and get("state")["tester"] == [b["id"]], "tester → queued: into the live queue")
+    check(post("step-add", {"id": b["id"], "title": "Late"})["item"]["status"] == "tester", "a tester build hasn't started: its steps can still be edited")
+    r = post("recall", {"id": b["id"], "to": "pending"})
+    check(r["item"]["status"] == "pending", "recall: tester → pending")
+    check(post("say", {"text": "send Tester B to the tester lane"})["item"]["status"] == "tester", "say: send X to the tester lane")
+    check(post("say", {"text": "recall Tester B"})["item"]["status"] == "planned" and post("say", {"text": "test Tester B"})["item"]["status"] == "tester", "say: test X")
+    row = post("archive-item", {"id": b["id"]})["row"]
+    r = post("archive-send", {"id": row["id"], "to": "tester"})
+    check(r["item"]["status"] == "tester" and get("archive")["total"] == 0, "archive → Tester lane in one move (a tester build can be archived too)")
+    web = {f: (HERE / "web" / f).read_text() for f in ("ctxmenu.tsx", "index.tsx", "plans.tsx", "orchestrator.tsx", "archive.tsx", "page.tsx")}
+    check("act('send', it.id, 'tester')" in web["ctxmenu.tsx"] and "act('archive-send', rowId, 'tester')" in web["ctxmenu.tsx"], "right-click: Send to… → Tester lane, on a plan, a build and an archive row")
+    check("'build-studio.send-tester'" in web["index.tsx"] and "to === 'tester' ? 'tester'" in web["index.tsx"], "console-control: build-studio.send-tester and send:<id>:tester (REST, MCP, voice, Ctrl+K)")
+    check(all(">Send to Tester</Button>" in web[f] for f in ("plans.tsx", "orchestrator.tsx", "archive.tsx")), "Send to Tester buttons in the plan editor, the build drawer and the archive row")
+    for f, tab in (("plans", "plans"), ("orchestrator", "orchestrator")):
+        tb = json.loads((HERE / f"assets/toolbar/build-studio-{f}.json").read_text())
+        it = next((i for g in tb["data"]["groups"] for i in g["items"] if i["id"] == "show-tester"), {})
+        check(it.get("action") == f"handler:build-studio.filter-{tab}-tester" and it.get("checked") == f"state:filter.{tab}.tester"
+              and f"'build-studio.filter-{tab}-tester'" in web["page.tsx"], f"{f} toolbar: a Tester lane filter wired to its handler")
+
+
+def run_tester_slots(mode: str) -> None:
+    """Live builds and Tester runs never share a queue or slots: two queues (next() vs tester_next()), two slot pools
+    (the live cap vs contract.json → pipelineControl.testerCap), the live pause stops only the live pipeline, and a build
+    with a Tester run going can't be sent on, recalled, removed or archived."""
+    print(f"\nBuild Studio (live and Tester never share a queue or slots, {mode})")
+    fresh(mode)
+    svc = BS.BuildStudioService()
+    check(M.CONTRACT["pipelineControl"].get("testerCap") == M.TESTER_CAP >= 1, "contract.json → pipelineControl.testerCap: the lane's own slots")
+    live = post("add", {"title": "Live L", "steps": ["one"]})["item"]
+    t1 = post("add", {"title": "Tester T1", "steps": ["one"]})["item"]
+    t2 = post("add", {"title": "Tester T2", "steps": ["one"]})["item"]
+    post("send", {"id": live["id"], "to": "queued"})
+    post("send", {"id": t1["id"], "to": "tester"})
+    post("send", {"id": t2["id"], "to": "tester"})
+    check([x["id"] for x in svc.next(5)] == [live["id"]] and [x["id"] for x in svc.tester_next(5)] == [t1["id"]],
+          "two queues: next() hands out only the live build, tester_next() only the lane's head (one tester slot)")
+    post("pipeline/report", {"id": live["id"], "status": "building"})
+    c = get("state")["control"]
+    check(c["active"] == 1 and c["room"] == 0 and c["tester"] == {"cap": M.TESTER_CAP, "active": 0, "room": M.TESTER_CAP},
+          "a live build fills the live cap and leaves every tester slot free")
+    r = svc.tester_report({"id": t1["id"], "state": "running", "note": "smoke run"}, "tester-run")
+    check(r["item"]["status"] == "tester" and r["item"]["build"]["tester"]["state"] == "running", "a Tester run takes a tester slot; the build stays in the lane")
+    c = get("state")["control"]
+    check(c["active"] == 1 and c["room"] == 0 and c["tester"]["active"] == 1 and c["tester"]["room"] == M.TESTER_CAP - 1 and get("tester")["slots"] == c["tester"],
+          "the Tester run counts only in the lane's slots, never against the live cap (GET tester carries the same slots)")
+
+    def refused(fn, code: int) -> bool:
+        try:
+            fn()
+        except Exception as e:  # noqa: BLE001
+            return getattr(e, "status_code", None) == code
+        return False
+    check(refused(lambda: svc.tester_report({"id": t1["id"], "state": "running"}), 409), "a second run on the same build is refused")
+    if M.TESTER_CAP == 1:
+        check(refused(lambda: svc.tester_report({"id": t2["id"], "state": "running"}), 409) and svc.tester_next(5) == [], "the lane full: no second Tester run, tester_next() hands out nothing")
+    check(refused(lambda: svc.tester_report({"id": live["id"], "state": "running"}), 409), "a Tester run can't take a live build")
+    check(refused(lambda: svc.tester_report({"id": t2["id"], "state": "passed"}), 409) and refused(lambda: svc.tester_report({"id": t1["id"], "state": "odd"}), 400),
+          "ending a run that isn't going, or an unknown state, is refused")
+    post("send", {"id": t1["id"], "to": "queued"}, 409)
+    post("recall", {"id": t1["id"]}, 409)
+    post("archive-item", {"id": t1["id"]}, 409)
+    post("remove", {"id": t1["id"]}, 409)
+    check(get(f"item/{t1['id']}")["item"]["status"] == "tester" and get("state")["queue"] == [], "while its Tester run goes a build can't be sent on, recalled, archived or removed")
+    post("pipeline/pause", {"why": "live only"})
+    c = get("state")["control"]
+    check(c["paused"] and c["room"] == 0 and c["tester"]["active"] == 1, "the live pause leaves the lane's slots alone")
+    post("pipeline/resume", {})
+    pt = get("pipeline/tester?limit=5")
+    check([x["id"] for x in pt["lane"]] == [t1["id"], t2["id"]] and all("groups" in x and "rules" in x and all("brief" in s for s in x["steps"]) for x in pt["lane"])
+          and pt["slots"] == get("state")["control"]["tester"] and (pt["next"] == [] if M.TESTER_CAP == 1 else t1["id"] not in [x["id"] for x in pt["next"]])
+          and live["id"] not in [x["id"] for x in pt["lane"] + pt["next"]],
+          "GET pipeline/tester (what the host driver reads): the lane with groups and briefs, next within the lane's slots, never a live build")
+    post("pipeline/tester-report", {"id": live["id"], "state": "running"}, 409)
+    post("pipeline/tester-report", {"id": t1["id"], "state": "nope"}, 400)
+    r = post("pipeline/tester-report", {"id": t1["id"], "state": "passed", "note": "green"})
+    check(r["item"]["build"]["tester"]["state"] == "passed" and get("pipeline/tester")["next"] == [],
+          "POST pipeline/tester-report ends a run over REST (refused off the lane); GET pipeline/tester with no limit starts nothing")
+    r = post("pipeline/tester-report", {"id": t1["id"], "state": "running", "note": "again"})
+    r = svc.tester_report({"id": t1["id"], "state": "passed", "note": "green"})
+    check(r["item"]["build"]["tester"]["state"] == "passed" and get("state")["control"]["tester"]["active"] == 0, "the run ends: its slot is free again")
+    check(t1["id"] not in [x["id"] for x in svc.tester_next(5)] and live["id"] not in [x["id"] for x in svc.tester_next(5)],
+          "a run that ended is not offered again by itself (once per send to the lane), and a live build never is")
+    post("send", {"id": t1["id"], "to": "pending"})
+    post("send", {"id": t1["id"], "to": "tester"})
+    it1 = M.find(STORE.get().load(), t1["id"])
+    check(M.tester_due(it1) and it1["build"]["tester"]["state"] == "passed", "sent out of the lane and back: due a run again (its last result is kept)")
+    r = post("send", {"id": t1["id"], "to": "queued"})
+    check(r["item"]["status"] == "queued" and get("state")["queue"] == [t1["id"]] and get("state")["control"]["active"] == 1,
+          "once the run ended it goes to the live queue and waits for a live slot like any other build")
+
+
+def run_tester_powers(mode: str) -> None:
+    """PIPELINE.md 2c: a running Tester run may add, edit and remove rules (saying why and which test caused it), launch
+    fix builds into the Tester lane (capped) and report the PR it opened; never without a run going, never without why
+    and test, never into the live queue, and never a merge."""
+    print(f"\nBuild Studio (what a Tester run may do, {mode})")
+    fresh(mode)
+    svc = BS.BuildStudioService()
+
+    def code(r) -> int:
+        return r.status_code
+
+    def tpost(path: str, body: dict):
+        return c.post(f"{API}/{path}", json=body)
+    post("rules-seed")
+    t = post("add", {"title": "Tester P", "steps": ["one"], "scopes": ["ui"]})["item"]
+    post("send", {"id": t["id"], "to": "tester"})
+    base = {"build": t["id"], "why": "the toolbar check caught a toolbar with no id", "test": "framework/cli/check-toolbars.mjs"}
+    check(code(tpost("pipeline/tester-rule", {**base, "op": "add", "title": "Toolbars carry an id"})) == 409, "no Tester run going: a rule change is refused")
+    svc.tester_report({"id": t["id"], "state": "running"}, "pipeline-v1 tester")
+    check(code(tpost("pipeline/tester-rule", {"build": t["id"], "op": "add", "title": "No why", "test": "x"})) == 400
+          and code(tpost("pipeline/tester-rule", {"build": t["id"], "op": "add", "title": "No test", "why": "y"})) == 400
+          and code(tpost("pipeline/tester-rule", {**base, "op": "rename"})) == 400, "a Tester rule change without why or test, or with an unknown op, is refused")
+    r = tpost("pipeline/tester-rule", {**base, "op": "add", "title": "Toolbars carry an id", "text": "Every toolbar has role=toolbar and an id.", "appliesTo": ["ui"]}).json()
+    rule = r.get("rule") or {}
+    check(rule.get("title") == "Toolbars carry an id" and rule.get("cause", {}).get("test") == base["test"] and rule["cause"]["build"] == t["id"]
+          and rule["cause"]["op"] == "add" and base["test"] in rule["why"] and base["why"] in rule["why"], "Tester adds a rule: it keeps why and which test caused it")
+    check(any(x["title"] == "Toolbars carry an id" and x.get("cause", {}).get("test") == base["test"] for x in get("rules")["rules"]), "the cause is kept in the store")
+    r = tpost("pipeline/tester-rule", {**base, "op": "edit", "rule": "Toolbars carry an id", "patch": {"text": "Every toolbar has role=toolbar and a settings id."},
+                                       "test": "framework/spec/check-tapconfirm.mts"}).json()
+    check(r["rule"]["text"].endswith("a settings id.") and r["rule"]["cause"]["op"] == "edit" and "check-toolbars.mjs" in r["rule"]["why"]
+          and "check-tapconfirm.mts" in r["rule"]["why"], "Tester edits a rule: the old why stays and the new line is added")
+    check(code(tpost("pipeline/tester-rule", {**base, "op": "edit", "rule": "Toolbars carry an id"})) == 400, "an edit with nothing to change is refused")
+    r = tpost("pipeline/tester-rule", {**base, "op": "remove", "rule": "Toolbars carry an id"}).json()
+    st = get("state")
+    check(r["rule"]["cause"]["op"] == "remove" and not any(x["title"] == "Toolbars carry an id" for x in st["rules"]) and st["ruleUndo"] == 1,
+          "Tester removes a rule: it goes to the undo list with its cause")
+    check(post("rule-undo")["rule"]["title"] == "Toolbars carry an id", "rule-undo brings a Tester-removed rule back")
+    hist = [h["why"] for h in get(f"item/{t['id']}")["item"]["history"]]
+    check(sum(1 for h in hist if h.startswith("Tester ") and "rule" in h) == 3, "the build's history names every rule change the Tester made")
+    # fix builds
+    check(code(tpost("pipeline/tester-fix", {**base, "title": "Fix: toolbar ids", "steps": []})) == 400
+          and code(tpost("pipeline/tester-fix", {"build": t["id"], "title": "Fix", "steps": ["a"], "why": "w"})) == 400, "a fix build with no steps or no test is refused")
+    fixes = []
+    for n in range(M.TESTER_FIX_CAP):
+        r = tpost("pipeline/tester-fix", {**base, "title": f"Fix {n}: toolbar ids", "steps": ["Give the toolbar an id"]}).json()
+        fixes.append(r.get("item") or {})
+    f0 = M.find(STORE.get().load(), fixes[0]["id"])
+    check(all(f.get("status") == "tester" for f in fixes) and "tester-fix" in f0["tags"] and f0["fixOf"]["build"] == t["id"] and f0["fixOf"]["test"] == base["test"]
+          and f0["scopes"] == ["ui"], "a fix build is a new plan straight into the Tester lane, tagged, with its cause and the build's scopes")
+    st = get("state")
+    check(st["queue"] == [] and st["tester"] == [t["id"], *[f["id"] for f in fixes]] and get("pipeline/next?limit=5")["next"] == [],
+          "fix builds wait at the back of the Tester lane, never the live queue")
+    check(code(tpost("pipeline/tester-fix", {**base, "title": "One too many", "steps": ["x"]})) == 409, f"testerFixCap ({M.TESTER_FIX_CAP}) fix builds per run, one more is refused")
+    check(code(tpost("pipeline/tester-fix", {**base, "build": fixes[0]["id"], "title": "From a fix", "steps": ["x"]})) == 409, "a lane build with no run going launches nothing")
+    # PRs
+    check(code(tpost("pipeline/tester-report", {"id": t["id"], "state": "passed", "pr": 12, "prUrl": "javascript:alert(1)"})) == 400
+          and code(tpost("pipeline/tester-report", {"id": t["id"], "state": "passed", "pr": "12"})) == 400, "a bad PR in a Tester report is refused")
+    r = tpost("pipeline/tester-report", {"id": t["id"], "state": "passed", "note": "green", "pr": 12, "prUrl": "https://github.com/o/r/pull/12"}).json()
+    run = r["item"]["build"]["tester"]
+    check(run["state"] == "passed" and run["pr"] == {"number": 12, "url": "https://github.com/o/r/pull/12"} and run["fixes"] == [f["id"] for f in fixes]
+          and r["item"]["status"] == "tester" and not r["item"]["build"].get("pr"), "a passed run keeps the PR it opened and its fix builds; the status and the live PR are untouched")
+    check(code(tpost("pipeline/tester-rule", {**base, "op": "add", "title": "Late"})) == 409, "once the run ended it changes no rule")
+    check(M.CONTRACT["pipelineControl"].get("testerFixCap") == M.TESTER_FIX_CAP and "### 2c." in (HERE / "PIPELINE.md").read_text()
+          and all(x in json.dumps(json.loads((HERE / "plugin.json").read_text())) for x in ("POST /pipeline/tester-rule", "POST /pipeline/tester-fix")),
+          "contract, PIPELINE.md 2c and the plugin's commands carry the Tester's powers")
+
+
+def run_tester_agent(mode: str) -> None:
+    """A field to assign an agent to the Tester: empty by default (Tester runs use Opus), saved through tester-agent with
+    who and when, read back by state, GET tester and pipeline/tester; a bad model or an overlong name is refused; the
+    page shows the field and the same is a console-control action and an MCP / REST command."""
+    print(f"\nBuild Studio (Tester agent, {mode})")
+    fresh(mode)
+    a = get("state")["control"]["testerAgent"]
+    check(a["agent"] == "" and a["model"] == "" and a["runsAs"] == "default" and a["runsModel"] == "opus" == M.TESTER_MODEL,
+          "empty for now: no agent assigned, Tester runs use the default model, Opus")
+    check(get("tester")["agent"] == a and get("pipeline/tester")["agent"] == a, "GET tester and pipeline/tester carry the same Tester agent")
+    r = post("tester-agent", {"agent": "  Angel ", "model": "fable"})["agent"]
+    check(r["agent"] == "Angel" and r["model"] == "fable" and r["runsAs"] == "Angel" and r["runsModel"] == "fable" and r["at"], "assigned: kept trimmed with its model and when")
+    check(get("pipeline/tester")["agent"]["agent"] == "Angel", "a Tester run reads the assigned agent from pipeline/tester")
+    check("model" in post("tester-agent", {"agent": "x", "model": "sonnet"}, 400)["detail"], "a model outside contract.json's list (no Sonnet) is refused")
+    post("tester-agent", {"agent": "y" * (M.AGENT_MAX + 1)}, 400)
+    check(get("state")["control"]["testerAgent"]["agent"] == "Angel", "a refused change writes nothing")
+    r = post("tester-agent", {})["agent"]
+    check(r["agent"] == "" and r["runsModel"] == "opus", "cleared: back to none, the default Opus")
+    web = {f: (HERE / "web" / f).read_text() for f in ("api.ts", "index.tsx", "orchestrator.tsx")}
+    check("op('tester-agent'" in web["api.ts"] and "'build-studio.tester-agent'" in web["index.tsx"] and "<TesterAgentField" in web["orchestrator.tsx"]
+          and 'data-axf-target="build-studio.tester-agent"' in web["orchestrator.tsx"], "the Orchestrator shows the field; it is a console-control action too")
+    cmds = json.loads((HERE / "plugin.json").read_text())["commands"]
+    check(any(c.get("route") == "POST /tester-agent" for c in cmds["items"]), "tester-agent is a plugin command (MCP, REST, CLI)")
+
+
 def run_real_counts() -> None:
     """The import's counts on the real files (on the VPS, where they are; skipped elsewhere)."""
     files = {"live": "/projects/amberx-axf/_data/plan-studio-2/tree.json", "plan-tree-272": "/root/axf-archive/plan-tree-default-20261211.json",
@@ -610,13 +835,92 @@ def run_real_counts() -> None:
         check(n == want[s] and len({r["id"] for r in rows}) == len(rows), f"{s}: {n} rows (want {want[s]}), ids unique")
 
 
+def run_tester_records(mode: str) -> None:
+    """Every Tester run is recorded (build.testerRuns): what it tested and planted, what the pipeline did, status moves,
+    logs, the PR, CI, rule changes, fix builds, cost and time; one record per run, newest last, read by GET tester-runs."""
+    print(f"\nBuild Studio (Tester run records, {mode})")
+    fresh(mode)
+    svc = BS.BuildStudioService()
+    t = post("add", {"title": "Tester R", "steps": [{"title": "one", "files": ["a.py"]}, "two"]})["item"]
+    post("send", {"id": t["id"], "to": "tester"})
+    check(c.post(f"{API}/pipeline/tester-log", json={"id": t["id"], "did": "x"}).status_code == 409 and get(f"tester-runs?build={t['id']}")["runs"] == [],
+          "no run yet: no record, and logging one is refused")
+    svc.tester_report({"id": t["id"], "state": "running", "note": "started", "planted": "two steps on claude/pv1t-x"}, "pipeline-v1 tester")
+    s1 = t["steps"][0]["id"]
+    r = post("pipeline/tester-log", {"id": t["id"], "did": ["step 1 started on opus"], "logs": ["pv1t-x-1.log"], "steps": [{"id": s1, "status": "running"}]})
+    check(r["item"]["status"] == "tester" and r["item"]["build"]["tester"]["state"] == "running", "a log changes neither the status nor the run's state")
+    post("pipeline/tester-log", {"id": t["id"], "logs": ["pv1t-x-1.log"], "steps": [{"id": s1, "status": "done", "result": "changed 1 file"}], "cost": {"usd": 0.4}})
+    post("pipeline/tester-log", {"id": t["id"], "cost": {"usd": -1}, "steps": [{"id": s1, "status": "bogus"}]})
+    post("pipeline/tester-rule", {"build": t["id"], "op": "add", "title": "Record rule", "why": "w", "test": "test.py"})
+    post("pipeline/tester-fix", {"build": t["id"], "title": "Fix R", "steps": ["fix"], "why": "w", "test": "check-x.mjs"})
+    post("pipeline/tester-report", {"id": t["id"], "state": "passed", "note": "every step done", "pr": 7, "prUrl": "https://github.com/o/r/pull/7"})
+    post("pipeline/tester-log", {"id": t["id"], "ci": {"state": "green", "url": "https://github.com/o/r/actions/runs/1"}, "cost": {"usd": 0.1}})
+    rec = get(f"tester-runs?build={t['id']}")["runs"][0]
+    check(rec["run"] == 1 and rec["build"] == t["id"] and rec["title"] == "Tester R" and rec["test"] == "Tester R" and rec["planted"] == "two steps on claude/pv1t-x"
+          and [x["title"] for x in rec["plantedSteps"]] == ["one", "two"] and rec["plantedSteps"][0]["files"] == ["a.py"], "the record names the test and what was planted")
+    check(rec["agent"] == {"agent": "default", "model": "opus"} and rec["state"] == "passed" and rec["startedAt"] and rec["endedAt"] >= rec["startedAt"]
+          and isinstance(rec["seconds"], int), "who ran it, its end state and the time it took")
+    check([x["what"] for x in rec["pipeline"]] == ["step 1 started on opus"] and rec["logs"] == ["pv1t-x-1.log"], "what the pipeline did and the run logs (no duplicates)")
+    check([(m["what"], m["from"], m["to"]) for m in rec["moves"]] == [("run", "none", "running"), (f"step {s1}", "todo", "running"), (f"step {s1}", "running", "done"), ("run", "running", "passed")]
+          and rec["statusAtStart"] == rec["statusAtEnd"] == "tester", "status moves: the run's and each step's, in order; a bad step status is ignored; the build's status stays")
+    check(rec["pr"] == {"number": 7, "url": "https://github.com/o/r/pull/7"} and rec["ci"]["state"] == "green", "the PR it opened and CI (which may come after the end)")
+    check([x["title"] for x in rec["rules"]] == ["Record rule"] and rec["rules"][0]["test"] == "test.py" and [x["title"] for x in rec["fixes"]] == ["Fix R"],
+          "rule changes and fix builds the run made, with the test that caused them")
+    check(rec["cost"] == {"usd": 0.5, "runs": 2}, "cost adds up (a negative cost is ignored)")
+    post("send", {"id": t["id"], "to": "pending"})
+    post("send", {"id": t["id"], "to": "tester"})
+    svc.tester_report({"id": t["id"], "state": "running"}, "pipeline-v1 tester")
+    svc.tester_report({"id": t["id"], "state": "failed", "note": "step 1 failed"}, "pipeline-v1 tester")
+    runs = get(f"tester-runs?build={t['id']}")["runs"]
+    check([x["run"] for x in runs] == [2, 1] and runs[0]["state"] == "failed" and runs[0]["rules"] == [] and runs[1]["state"] == "passed",
+          "a second run gets its own record (newest first); the first is kept")
+    check(len(get("tester-runs")["runs"]) == 2 and [x["run"] for x in svc.tester_runs(t["id"])] == [2, 1], "GET tester-runs and build-studio@1.tester_runs list them")
+    check(c.get(f"{API}/tester-runs?build=nope").status_code == 404, "an unknown build's records: 404")
+    cmds = json.loads((HERE / "plugin.json").read_text())["commands"]["items"]
+    check({"POST /pipeline/tester-log", "GET /tester-runs"} <= {c.get("route") for c in cmds} and "### 2d." in (HERE / "PIPELINE.md").read_text(),
+          "tester-log and tester-runs are plugin commands; PIPELINE.md 2d says it")
+
+
+def run_tester_ui() -> None:
+    """The Tester tab (phone first): every Tester run's record as a card with its timeline, reached from the tab row,
+    the Builds menu and its toolbar; every button and menu item on it is a registered console-control action."""
+    import re
+    print("\nBuild Studio (Tester tab)")
+    web = {f: (HERE / "web" / f).read_text() for f in ("api.ts", "page.tsx", "index.tsx", "ctxmenu.tsx", "menu.ts", "tester.tsx", "build-studio.css")}
+    check("'tester'" in re.search(r"export const TABS: Tab\[\] = \[([^\]]*)\]", web["api.ts"]).group(1) and "<TesterTab />" in web["page.tsx"]
+          and "value: 'tester'" in web["page.tsx"] and "build-studio.tab:tester" in web["menu.ts"], "the Tester tab is in the tab row, the tab action and the Builds menu")
+    tb = json.loads((HERE / "assets/toolbar/build-studio-tester.json").read_text())
+    acts = [i["action"].split(":", 1)[1] for g in tb["data"]["groups"] for i in g["items"]]
+    check(tb["data"]["slot"] == "tester" and 'slot="tester"' in web["tester.tsx"] and all(f"'{a}':" in web["page.tsx"] for a in acts),
+          "the Tester toolbar asset's every item has a handler on the page")
+    check(all(f"'state:tester.{st}'" in json.dumps(tb).replace('"', "'") for st in M.TESTER_RUN_STATES) and "tester: Object.fromEntries(RUN_STATES" in web["page.tsx"]
+          and re.search(r"RUN_STATES = \[([^\]]*)\]", web["api.ts"]).group(1).replace("'", "").replace(" ", "").split(",") == list(M.TESTER_RUN_STATES),
+          "run-state filters: one per server run state (model.TESTER_RUN_STATES), checked from the page state")
+    used = set(re.findall(r"act\('(tester-[a-z-]+)'", web["ctxmenu.tsx"]))
+    registered = set(re.findall(r"actions\.register\('build-studio\.(tester-[a-z-]+)'", web["index.tsx"]))
+    check(used and used <= registered and {"tester-run", "tester-expand", "tester-filter", "tester-build", "tester-copy", "tester-pr", "tester-ci"} <= registered,
+          "every Tester menu item is a registered action (console-control: REST, MCP, voice)")
+    check("case 'trun': return runMenu(a, b);" in web["ctxmenu.tsx"] and "data-bs-ctx={`trun|${r.build}|${r.run}`}" in web["tester.tsx"] and "tab === 'tester'" in web["ctxmenu.tsx"],
+          "right-click / long-press on a run and on the tab's background open their own menus")
+    for kind in ("start", "end", "move", "step", "did", "rule", "fix", "ci"):
+        check(f"kind: '{kind}'" in web["api.ts"], f"the timeline carries {kind} events")
+    check("<button" not in web["tester.tsx"] and ".axp-bs-tline" in web["build-studio.css"] and "data-fx-tiny" in web["build-studio.css"],
+          "framework controls only; the timeline is styled with tokens and has a phone layout")
+
+
 run_pure()
 run_contract_lock()
 for mode in ("local", "cutover"):
     run_suite(mode)
     run_rules(mode)
     run_brake(mode)
+    run_tester(mode)
+    run_tester_slots(mode)
+    run_tester_powers(mode)
+    run_tester_agent(mode)
+    run_tester_records(mode)
 run_brake_ui()
+run_tester_ui()
 run_real_counts()
 print(f"\nBuild Studio: {'all ok' if not fails else f'{fails} failed'}")
 sys.exit(1 if fails else 0)

@@ -5,7 +5,12 @@ The store document (plugins/build-studio/store.json; axf-data rows: build_studio
 
     { $axf: "build-studio-store@1", rev, undo: [ { kind: plan|step, at, by, index, plan?, item } ], items: [ Item ],
       rules: [ Rule ], ruleUndo: [ … ], rulesSeeded: [ id ],         (the rules table: rules.py)
-      control: { paused, why, by, at } }                             (the brake: set_paused / control)
+      control: { paused, why, by, at },                              (the brake: set_paused / control)
+      testerAgent: { agent, model, by, at } }                        (who runs Tester runs: set_tester_agent / tester_agent)
+
+A lane build keeps its Tester run going now as `build.tester` {state, note, by, at, startedAt, fixes, pr?} and a record of
+every run it had as `build.testerRuns` (newest last, at most TESTER_RUNS_MAX): what was tested and planted, what the
+pipeline did, status moves, logs, PRs, CI, rule changes, fix builds, cost and time (tester_record, tester_log).
 
 An Item is a plan and, once sent, the build it becomes (the same row, moved along by `status`):
 
@@ -43,6 +48,14 @@ CONTROL = CONTRACT["pipelineControl"]
 CAP = max(1, int(CONTROL["cap"]))
 STARTS = set(CONTROL["starts"])
 FIX_CAP = max(1, int(CONTROL.get("fixCap", 3)))
+TESTER_CAP = max(1, int(CONTROL.get("testerCap", 1)))   # the Tester lane's own slots, never the live cap's
+TESTER_RUN_STATES = ("running", "passed", "failed", "stopped")
+TESTER_FIX_CAP = max(1, int(CONTROL.get("testerFixCap", 3)))   # fix builds one Tester run may launch (tester_fix)
+TESTER_MODEL = str(CONTROL.get("testerModel") or "opus")   # the model a Tester run uses while no agent or model is picked
+AGENT_MAX = 80
+TESTER_RUNS_MAX = 20      # run records kept per build (build.testerRuns, newest last)
+RUN_LINES_MAX = 80        # lines kept per list in one run record (what the pipeline did, moves, logs, rule changes)
+PR_URL_RE = re.compile(r"^https://github\.com/[\w.-]+/[\w.-]+/pull/\d+$")
 IN_PIPELINE = {s["id"] for s in CONTRACT["statuses"] if s["stage"] == "pipeline"}
 UNDO_MAX = 30
 HISTORY_MAX = 60
@@ -99,7 +112,7 @@ def normalize(doc: Any) -> dict:
     """A store document with every field in place (an older or partial one is filled in, never rejected)."""
     d = doc if isinstance(doc, dict) else {}
     out = {"$axf": SCHEMA, "rev": int(d.get("rev") or 0), "undo": [u for u in d.get("undo") or [] if isinstance(u, dict)][-UNDO_MAX:], "items": [],
-           "control": norm_control(d.get("control"))}
+           "control": norm_control(d.get("control")), "testerAgent": norm_tester_agent(d.get("testerAgent"))}
     seen: set[str] = set()
     for it in d.get("items") or []:
         if not isinstance(it, dict) or not isinstance(it.get("id"), str) or it["id"] in seen:
@@ -260,6 +273,7 @@ def edit_plan(doc: dict, ref: Any, patch: dict, by: str = "") -> dict:
 def remove_plan(doc: dict, ref: Any, by: str = "") -> dict:
     it = find(doc, ref)
     _editable(it, "removed")
+    _tester_busy(it, "removed")
     i = index_of(doc, it["id"])
     doc["items"].pop(i)
     _undo_push(doc, {"kind": "plan", "at": now(), "by": by, "index": i, "item": it})
@@ -402,8 +416,252 @@ def queue(doc: dict) -> list[dict]:
     return sorted([it for it in doc["items"] if it["status"] == "queued"], key=lambda it: (not it["emergency"], it["queueRank"]))
 
 
-def _rank(doc: dict, front: bool) -> float:
-    ranks = [it["queueRank"] for it in doc["items"] if it["status"] == "queued"]
+def tester_lane(doc: dict) -> list[dict]:
+    """The Tester lane in the order it was sent there: apart from the live queue, never offered to the live pipeline
+    (queue() and pipeline/next read only `queued`, and contract.json gives the pipeline no move out of `tester`)."""
+    return sorted([it for it in doc["items"] if it["status"] == "tester"], key=lambda it: it["queueRank"])
+
+
+def tester_running(it: dict) -> bool:
+    """A Tester run holds one of the lane's own slots: the build is in the lane and its run (build.tester) is running."""
+    return it["status"] == "tester" and ((it.get("build") or {}).get("tester") or {}).get("state") == "running"
+
+
+def tester_slots(doc: dict) -> dict:
+    """The Tester lane's own slots: {cap, active, room}. Counted apart from the live cap: a live build never takes a
+    tester slot (only `tester` builds count) and a Tester run never takes a live slot (IN_PIPELINE has no `tester`).
+    The live brake's pause stops the live pipeline only."""
+    active = sum(1 for it in doc["items"] if tester_running(it))
+    return {"cap": TESTER_CAP, "active": active, "room": max(0, TESTER_CAP - active)}
+
+
+def tester_due(it: dict) -> bool:
+    """A lane build a Tester run may start: no run going and none since it was last sent to the lane (a run that ended,
+    passed or failed, is not started again by itself; a person sends the build to the lane again for another run)."""
+    run = (it.get("build") or {}).get("tester") or {}
+    return it["status"] == "tester" and not tester_running(it) and (not run or str(run.get("startedAt") or "") < str(it.get("statusAt") or ""))
+
+
+def tester_next(doc: dict, limit: int = 1) -> list[dict]:
+    """What a Tester run may start now: lane builds due a run (tester_due), in the order sent, at most the lane's free slots."""
+    return [it for it in tester_lane(doc) if tester_due(it)][:max(0, min(int(limit), tester_slots(doc)["room"]))]
+
+
+def _tester_busy(it: dict, what: str) -> None:
+    if tester_running(it):
+        raise Refused(f"{it['title']!r} has a Tester run going: it can't be {what} until the run ends (one build never holds a tester slot and a live one)", "conflict")
+
+
+def tester_report(doc: dict, report: dict, by: str = "tester") -> dict:
+    """One report from a Tester run: {id, state: running | passed | failed | stopped, note?}. Only a build in the Tester
+    lane; `running` takes one of the lane's own slots (refused when the build already has a run going or the lane is
+    full), the others end the run and free it. Never moves the status: the build stays in the lane until a person sends it on."""
+    if not isinstance(report, dict):
+        raise Refused("a report is an object", "invalid")
+    it = find(doc, report.get("id"))
+    state = report.get("state")
+    if state not in TESTER_RUN_STATES:
+        raise Refused(f"a Tester run reports one of: {', '.join(TESTER_RUN_STATES)}", "invalid")
+    if it["status"] != "tester":
+        raise Refused(f"{it['title']!r} is {it['status']}, not in the Tester lane: a Tester run only takes builds from the lane", "conflict")
+    going = tester_running(it)
+    if state == "running":
+        if going:
+            raise Refused(f"{it['title']!r} already has a Tester run going", "conflict")
+        if tester_slots(doc)["room"] <= 0:
+            raise Refused(f"the Tester lane is full ({TESTER_CAP} of {TESTER_CAP} slots, contract.json → pipelineControl.testerCap); {it['title']!r} waits", "conflict")
+    elif not going:
+        raise Refused(f"{it['title']!r} has no Tester run going", "conflict")
+    at, note = now(), _text(report.get("note"), 400)
+    prev = (it.get("build") or {}).get("tester") or {}
+    run = {"state": state, "note": note, "by": _text(by, 120), "at": at, "startedAt": at if state == "running" else prev.get("startedAt", "")}
+    if state != "running":
+        run["fixes"] = list(prev.get("fixes") or [])
+        pr = _tester_pr(report)
+        if pr:
+            run["pr"] = pr
+    it["build"] = {**(it.get("build") or {}), "tester": run}
+    _record_report(doc, it, run, prev.get("state") if going else "", report, by)
+    _history(it, "tester", "tester", by, note or f"Tester run: {state}")
+    _touch(it)
+    return it
+
+
+def _tester_pr(report: dict) -> dict:
+    """The PR a Tester run opened (it may open PRs, never merge or land them): {number, url} or {}."""
+    n, url = report.get("pr"), _text(report.get("prUrl"), 300).strip()
+    if n in (None, "") and not url:
+        return {}
+    if not isinstance(n, int) or isinstance(n, bool) or n <= 0 or (url and not PR_URL_RE.match(url)):
+        raise Refused("a Tester run's PR is {pr: number, prUrl: https://github.com/<owner>/<repo>/pull/<n>}", "invalid")
+    return {"number": n, "url": url}
+
+
+# ── the record of every Tester run (build.testerRuns) ──────────────────────────────────────────────────────────────
+
+def _push(lst: list, entry: Any) -> list:
+    return [*lst, entry][-RUN_LINES_MAX:]
+
+
+def tester_runs(it: dict) -> list[dict]:
+    """Every Tester run this build had, oldest first (the newest is the one going now or the last one that ended)."""
+    return [r for r in ((it.get("build") or {}).get("testerRuns") or []) if isinstance(r, dict)]
+
+
+def tester_record(it: dict) -> dict:
+    """The record of the build's newest Tester run, or {} when it never had one."""
+    runs = tester_runs(it)
+    return runs[-1] if runs else {}
+
+
+def _new_record(doc: dict, it: dict, at: str, by: str) -> dict:
+    """A run's record as it starts: when, who runs it (the Tester agent and model), and what it was given: `test` (what
+    the run tests, the build's title until a report names it) and `planted` (what was planted in the pipeline: the
+    lane build's steps, with the files each may touch)."""
+    runs = tester_runs(it)
+    agent = tester_agent(doc)
+    rec = {"run": (int(runs[-1].get("run") or len(runs)) + 1) if runs else 1, "state": "running", "note": "", "by": _text(by, 120),
+           "startedAt": at, "endedAt": "", "seconds": 0, "agent": {"agent": agent["runsAs"], "model": agent["runsModel"]},
+           "test": it["title"], "planted": "", "plantedSteps": [{"id": st["id"], "title": st["title"], "files": list(st.get("files") or [])} for st in it["steps"]],
+           "statusAtStart": it["status"], "statusAtEnd": "", "pipeline": [], "moves": [], "steps": {}, "logs": [], "pr": {}, "ci": {},
+           "rules": [], "fixes": [], "cost": {"usd": 0.0, "runs": 0}}
+    it["build"]["testerRuns"] = [*runs, rec][-TESTER_RUNS_MAX:]
+    return rec
+
+
+def _seconds(a: str, b: str) -> int:
+    try:
+        return max(0, int((datetime.fromisoformat(b.replace("Z", "+00:00")) - datetime.fromisoformat(a.replace("Z", "+00:00"))).total_seconds()))
+    except ValueError:
+        return 0
+
+
+def _log_into(rec: dict, body: dict, by: str) -> None:
+    """Fold what a Tester run says about itself into its record: {test?, planted?, did? (what the pipeline did: a line
+    or lines), logs? (run logs: names or paths), steps? [{id, status, result?}] (each change is a status move), ci?
+    {state, url?, note?}, cost? {usd} (added up; `runs` counts the step runs it paid for)}. Unknown fields are ignored."""
+    at = now()
+    for k, cap in (("test", 300), ("planted", 4000)):
+        if body.get(k) not in (None, ""):
+            rec[k] = _text(body.get(k), cap).strip()
+    did = body.get("did")
+    for line in (did if isinstance(did, list) else [did] if did else []):
+        if _text(line).strip():
+            rec["pipeline"] = _push(rec.get("pipeline") or [], {"at": at, "what": _text(line, 300).strip()})
+    logs = body.get("logs")
+    for name in (logs if isinstance(logs, list) else [logs] if logs else []):
+        name = _text(name, 300).strip()
+        if name and name not in (rec.get("logs") or []):
+            rec["logs"] = _push(rec.get("logs") or [], name)
+    steps = body.get("steps")
+    for st in steps if isinstance(steps, list) else []:
+        if not isinstance(st, dict) or not _text(st.get("id"), 60).strip() or st.get("status") not in STEP_STATUSES:
+            continue
+        sid, to = _text(st["id"], 60).strip(), st["status"]
+        cur = (rec.get("steps") or {}).get(sid) or {}
+        if cur.get("status") != to:
+            rec["moves"] = _push(rec.get("moves") or [], {"at": at, "what": f"step {sid}", "from": cur.get("status") or "todo", "to": to,
+                                                         "why": _text(st.get("result"), 300)})
+        rec["steps"] = {**(rec.get("steps") or {}), sid: {"status": to, "result": _text(st.get("result"), 500) or cur.get("result", ""), "at": at}}
+    ci = body.get("ci")
+    if isinstance(ci, dict) and _text(ci.get("state"), 40).strip():
+        rec["ci"] = {"state": _text(ci["state"], 40).strip(), "url": _text(ci.get("url"), 300), "note": _text(ci.get("note"), 300), "at": at}
+    cost = body.get("cost")
+    if isinstance(cost, dict) and isinstance(cost.get("usd"), (int, float)) and not isinstance(cost.get("usd"), bool) and cost["usd"] >= 0:
+        c = rec.get("cost") or {}
+        rec["cost"] = {"usd": round(float(c.get("usd") or 0) + float(cost["usd"]), 6), "runs": int(c.get("runs") or 0) + 1}
+
+
+def _record_report(doc: dict, it: dict, run: dict, was: str, report: dict, by: str) -> None:
+    """tester_report's part of the record: `running` starts a new record, an end closes it (state, note, PR, fix builds,
+    end status, time); every report adds the run-state move and whatever else it says (_log_into)."""
+    rec = _new_record(doc, it, run["at"], by) if run["state"] == "running" else tester_record(it)
+    if not rec or rec.get("endedAt"):   # a run that ended before records were kept: start its record now
+        rec = _new_record(doc, it, run.get("startedAt") or run["at"], by)
+    rec["moves"] = _push(rec.get("moves") or [], {"at": run["at"], "what": "run", "from": was or "none", "to": run["state"], "why": run["note"]})
+    _log_into(rec, report, by)
+    rec["state"], rec["note"] = run["state"], run["note"]
+    if run["state"] != "running":
+        rec["endedAt"], rec["statusAtEnd"] = run["at"], it["status"]
+        rec["seconds"] = _seconds(rec.get("startedAt") or run["at"], run["at"])
+        if run.get("pr"):
+            rec["pr"] = run["pr"]
+
+
+def tester_note(it: dict, kind: str, entry: dict) -> None:
+    """Add a rule change (`rules`) or a fix build (`fixes`) a Tester run made to the record of the run going now."""
+    rec = tester_record(it)
+    if rec and not rec.get("endedAt") and kind in ("rules", "fixes"):
+        rec[kind] = _push(rec.get(kind) or [], {"at": now(), **entry})
+
+
+def tester_log(doc: dict, body: dict, by: str = "tester") -> dict:
+    """What a Tester run says about its newest run, without changing its state: {id, test?, planted?, did?, logs?,
+    steps?, ci?, cost?} (_log_into). The run going now, or the last one that ended (CI and cost often come after the
+    end). Refused when the build never had a Tester run."""
+    if not isinstance(body, dict):
+        raise Refused("a Tester run's log is an object", "invalid")
+    it = find(doc, body.get("id"))
+    rec = tester_record(it)
+    if not rec:
+        raise Refused(f"{it['title']!r} never had a Tester run: nothing to record", "conflict")
+    _log_into(rec, body, by)
+    _touch(it)
+    return it
+
+
+def tester_run_list(doc: dict, ref: Any = None, limit: int = 50) -> list[dict]:
+    """Tester run records, newest first: one build's (`ref`) or every build's, each with {build, title} added."""
+    items = [find(doc, ref)] if _text(ref).strip() else doc["items"]
+    out = [{"build": it["id"], "title": it["title"], **r} for it in items for r in tester_runs(it)]
+    return sorted(out, key=lambda r: str(r.get("startedAt") or ""), reverse=True)[:max(1, min(int(limit or 50), 500))]
+
+
+def tester_run_going(doc: dict, ref: Any) -> dict:
+    """The lane build whose Tester run is going now: what a Tester run's own changes (rules, fix builds) must name. A
+    Tester run acts only while it runs, and only for its own build."""
+    it = find(doc, ref)
+    if not tester_running(it):
+        raise Refused(f"{it['title']!r} has no Tester run going: only a running Tester run changes rules or launches fix builds", "conflict")
+    return it
+
+
+def tester_cause(body: dict) -> dict:
+    """Why a Tester run changes something and which test caused it: both are required (PIPELINE.md 2c)."""
+    why, test = _text(body.get("why"), 2000).strip(), _text(body.get("test"), 300).strip()
+    if not why or not test:
+        raise Refused("a Tester change says why (`why`) and which test caused it (`test`: the test file or check that failed)", "invalid")
+    return {"why": why, "test": test}
+
+
+def tester_fix(doc: dict, body: dict, by: str = "tester") -> dict:
+    """A fix build a Tester run launches: {build (the lane build it ran), title, steps [titles or {title, text?, files?}],
+    why, test, notes?}. A new plan straight into the Tester lane (at its back), never the live queue: it builds there
+    like any lane build and a person sends it on. At most contract.json → pipelineControl.testerFixCap per run."""
+    if not isinstance(body, dict):
+        raise Refused("a fix build is an object", "invalid")
+    src = tester_run_going(doc, body.get("build"))
+    cause = tester_cause(body)
+    run = src["build"]["tester"]
+    if len(run.get("fixes") or []) >= TESTER_FIX_CAP:
+        raise Refused(f"{src['title']!r}'s Tester run already launched {TESTER_FIX_CAP} fix builds (contract.json → pipelineControl.testerFixCap)", "conflict")
+    steps = body.get("steps")
+    if not isinstance(steps, list) or not steps:
+        raise Refused("a fix build has at least one step", "invalid")
+    notes = (f"Fix build launched by the Tester run on {src['title']!r} ({src['id']}).\nTest: {cause['test']}\nWhy: {cause['why']}"
+             + (f"\n\n{_text(body.get('notes'))}" if body.get("notes") else ""))
+    it = add_plan(doc, body.get("title"), notes, model=src.get("model") or "", tags=["tester-fix"], steps=steps, by=by, scopes=src.get("scopes") or [])
+    send(doc, it["id"], "tester", by=by, why=f"fix build from the Tester run on {src['id']} ({cause['test']})")
+    it["fixOf"] = {"build": src["id"], **cause, "at": now()}
+    run["fixes"] = [*(run.get("fixes") or []), it["id"]]
+    tester_note(src, "fixes", {"id": it["id"], "title": it["title"], "test": cause["test"], "why": cause["why"]})
+    _history(src, "tester", "tester", by, f"Tester launched fix build {it['id']}: {cause['test']}")
+    _touch(src)
+    return it
+
+
+def _rank(doc: dict, front: bool, lane: str = "queued") -> float:
+    ranks = [it["queueRank"] for it in doc["items"] if it["status"] == lane]
     if not ranks:
         return 0.0
     return (min(ranks) - 1) if front else (max(ranks) + 1)
@@ -414,24 +672,30 @@ def allowed_studio(status: str) -> list[str]:
 
 
 def send(doc: dict, ref: Any, to: str, *, emergency: bool = False, by: str = "", why: str = "") -> dict:
-    """planned → pending | queued, pending → queued; `emergency` (queued only) puts it at the front of the queue."""
+    """planned → pending | queued | tester, pending → queued | tester, queued ↔ tester; `emergency` (queued only) puts it
+    at the front of the queue. `tester` is the Tester lane, apart from the live queue: the live pipeline never takes it."""
     it = find(doc, ref)
     frm = it["status"]
-    if to not in ("pending", "queued"):
-        raise Refused("send goes to pending or queued (recall brings it back to planned)", "invalid")
+    if to not in ("pending", "queued", "tester"):
+        raise Refused("send goes to pending, queued or tester (recall brings it back to planned)", "invalid")
     if emergency and to != "queued":
         raise Refused("an emergency send goes straight to queued", "invalid")
     if frm == to and not (to == "queued" and emergency and not it["emergency"]):
         raise Refused(f"{it['title']!r} is already {to}", "conflict")
+    if frm == "tester" and to != "tester":
+        _tester_busy(it, f"sent to {to}")
     if frm != to and to not in allowed_studio(frm):
         raise Refused(f"{it['title']!r} is {frm}: it can go to {', '.join(allowed_studio(frm)) or 'nothing from here (only the pipeline moves it)'}", "conflict")
-    if to == "queued" and not it["steps"]:
-        raise Refused(f"{it['title']!r} has no steps: add at least one before queueing it", "invalid")
+    if to in ("queued", "tester") and not it["steps"]:
+        raise Refused(f"{it['title']!r} has no steps: add at least one before {'queueing it' if to == 'queued' else 'sending it to the Tester lane'}", "invalid")
     at = now()
     it["status"], it["statusAt"], it["sentAt"] = to, at, at
     it["emergency"] = bool(emergency) if to == "queued" else False
-    it["queueRank"] = _rank(doc, emergency) if to == "queued" and (frm != "queued" or emergency) else (it["queueRank"] if to == "queued" else 0.0)
-    _history(it, frm, to, by, why or ("emergency: front of the queue" if emergency else f"sent to {to}"))
+    if to == "tester":
+        it["queueRank"] = _rank(doc, False, "tester") if frm != "tester" else it["queueRank"]
+    else:
+        it["queueRank"] = _rank(doc, emergency) if to == "queued" and (frm != "queued" or emergency) else (it["queueRank"] if to == "queued" else 0.0)
+    _history(it, frm, to, by, why or ("emergency: front of the queue" if emergency else "sent to the Tester lane" if to == "tester" else f"sent to {to}"))
     _touch(it)
     return it
 
@@ -444,6 +708,7 @@ def recall(doc: dict, ref: Any, to: str = "planned", *, by: str = "", why: str =
         raise Refused("recall goes to planned or pending", "invalid")
     if frm == to:
         raise Refused(f"{it['title']!r} is already {to}", "conflict")
+    _tester_busy(it, "recalled")
     if to not in allowed_studio(frm):
         raise Refused(f"{it['title']!r} is {STATUS[frm]['label'].lower()}: it has started, so only the pipeline moves it now", "conflict")
     at = now()
@@ -482,12 +747,41 @@ def norm_control(c: Any) -> dict:
     return {"paused": bool(c.get("paused")), "why": _text(c.get("why"), 400), "by": _text(c.get("by"), 120), "at": _text(c.get("at"), 40)}
 
 
+def norm_tester_agent(a: Any) -> dict:
+    a = a if isinstance(a, dict) else {}
+    model = str(a.get("model") or "")
+    return {"agent": _text(a.get("agent"), AGENT_MAX).strip(), "model": model if model in MODELS else "",
+            "by": _text(a.get("by"), 120), "at": _text(a.get("at"), 40)}
+
+
+def tester_agent(doc: dict) -> dict:
+    """Who runs the Tester lane's runs: `agent` (a crew agent's name or id; empty = none assigned yet), `model` (empty =
+    the default), and what a run uses now: `runsAs` = the agent or "default", `runsModel` = the model or contract.json →
+    pipelineControl.testerModel (opus)."""
+    a = norm_tester_agent(doc.get("testerAgent"))
+    return {**a, "default": TESTER_MODEL, "runsAs": a["agent"] or "default", "runsModel": a["model"] or TESTER_MODEL}
+
+
+def set_tester_agent(doc: dict, agent: Any = "", model: Any = "", *, by: str = "") -> dict:
+    """Assign an agent (and optionally a model) to the Tester; empty agent = none, empty model = the default (opus)."""
+    name = str(agent or "").strip()
+    if len(name) > AGENT_MAX:
+        raise Refused(f"an agent name is at most {AGENT_MAX} characters", "invalid")
+    m = str(model or "").strip().lower()
+    if m not in MODELS:
+        raise Refused(f"model must be one of: {', '.join(x for x in MODELS if x)} (or empty for the default, {TESTER_MODEL})", "invalid")
+    doc["testerAgent"] = {"agent": name, "model": m, "by": _text(by, 120), "at": now()}
+    return tester_agent(doc)
+
+
 def control(doc: dict) -> dict:
     """The brake as the page and the pipeline see it: paused (who, when, why), the cap, how many builds are in the
-    pipeline now and how many more may start (`room`)."""
+    pipeline now and how many more may start (`room`); `tester` = the Tester lane's own slots (tester_slots), apart:
+    live builds and Tester runs never share a queue or a slot."""
     c = norm_control(doc.get("control"))
     active = sum(1 for it in doc["items"] if it["status"] in IN_PIPELINE)
-    return {**c, "cap": CAP, "fixCap": FIX_CAP, "active": active, "room": 0 if c["paused"] else max(0, CAP - active)}
+    return {**c, "cap": CAP, "fixCap": FIX_CAP, "active": active, "room": 0 if c["paused"] else max(0, CAP - active), "tester": tester_slots(doc),
+            "testerAgent": tester_agent(doc)}
 
 
 def set_paused(doc: dict, paused: bool, *, by: str = "", why: str = "") -> dict:

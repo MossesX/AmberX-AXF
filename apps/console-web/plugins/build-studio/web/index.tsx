@@ -10,7 +10,8 @@ import {
   DIALOGS, FOLDER, ID, TITLE, VIEW, addPlan, addStep, archivePlan, archiveSend, archiveStep, bindRuntime, byId, copyText, duplicatePlan, editPlan, editStep, getStore,
   movePlan, moveStep, openArchiveRow, patchStore, planText, queueMove, recall, reload, reloadArchive, removePlan, removeStep, say, send, toggleFilter, toggleStep, undo, unarchive,
   addRule, moveRule, removeRule, ruleById, ruleOn, ruleScope, ruleText, setShowOff, undoRule, editRule, TABS,
-  pausePipeline, resumePipeline, api, type ArchiveFull, type Tab,
+  pausePipeline, resumePipeline, setTesterAgent, api, type ArchiveFull, type Tab,
+  RUN_STATES, expandRuns, runKey, runOf, runText, toggleRun, toggleRunState,
 } from './api';
 import { GRIDS, lastText } from './ctxmenu';
 import { ConfirmDeleteDialog, MoveStepDialog, BuildStudioPage } from './page';
@@ -40,7 +41,7 @@ export const plugin: AxfWebLibrary = {
 
     // pages and focus
     actions.register('build-studio.open', () => rt.navigate(VIEW), { label: 'Build Studio: open', params: false });
-    actions.register('build-studio.tab', ([t = 'plans']) => { rt.navigate(VIEW); patchStore({ tab: (TABS.includes(t as Tab) ? t : 'plans') as Tab }); if (t === 'archive') void reloadArchive(); }, { label: 'Build Studio: show a tab (plans, orchestrator, archive, rules)', effect: 'navigate' });
+    actions.register('build-studio.tab', ([t = 'plans']) => { rt.navigate(VIEW); patchStore({ tab: (TABS.includes(t as Tab) ? t : 'plans') as Tab }); if (t === 'archive') void reloadArchive(); }, { label: 'Build Studio: show a tab (plans, orchestrator, tester, archive, rules)', effect: 'navigate' });
     actions.register('build-studio.focus', ([ref = '']) => { rt.navigate(VIEW); void reload().then(() => { const it = find(ref); if (it) patchStore(it.stage === 'plan' ? { tab: 'plans', selected: it.id } : { tab: 'orchestrator', build: it.id }); }); }, { label: 'Build Studio: open one plan or build (id or words)', effect: 'navigate' });
     actions.register('build-studio.select', ([id = '']) => { rt.navigate(VIEW); patchStore({ tab: 'plans', selected: id }); }, { label: 'Build Studio: open a plan in the editor', searchable: false });
     actions.register('build-studio.details', ([id = '']) => { rt.navigate(VIEW); patchStore({ tab: 'orchestrator', build: id }); }, { label: 'Build Studio: open a build\'s details', searchable: false });
@@ -67,7 +68,8 @@ export const plugin: AxfWebLibrary = {
     actions.register('build-studio.open-pr', ([id = '']) => { const u = byId(id)?.build?.pr?.url; if (u) window.open(u, '_blank', 'noopener'); }, { label: 'Build Studio: open a build\'s PR', searchable: false });
 
     // status
-    actions.register('build-studio.send', ([id = '', to = '']) => { if (need(id)) void send(id, to === 'pending' ? 'pending' : 'queued', to === 'emergency'); }, { label: 'Build Studio: send a plan to pending, queued or emergency', searchable: false });
+    actions.register('build-studio.send', ([id = '', to = '']) => { if (need(id)) void send(id, to === 'pending' ? 'pending' : to === 'tester' ? 'tester' : 'queued', to === 'emergency'); }, { label: 'Build Studio: send a plan to pending, queued, emergency or the Tester lane', searchable: false });
+    actions.register('build-studio.send-tester', ([id = '']) => { if (need(id)) void send(id, 'tester'); }, { label: 'Build Studio: send a plan to the Tester lane (apart from the live queue; the live pipeline never takes it)' });
     actions.register('build-studio.recall', ([id = '', to = 'planned']) => { if (need(id)) void recall(id, to === 'pending' ? 'pending' : 'planned'); }, { label: 'Build Studio: recall a plan (to planned or pending)', searchable: false });
     actions.register('build-studio.queue-move', ([id = '', delta = '']) => { if (need(id)) void queueMove(id, Number(delta) < 0 ? -1 : 1); }, { label: 'Build Studio: move a build earlier or later in the queue', searchable: false });
     actions.register('build-studio.filter', ([tab = 'plans', f = '', on = '']) => toggleFilter(tab === 'orchestrator' ? 'orchestrator' : 'plans', f, on === '' ? undefined : on === 'on'), { label: 'Build Studio: show or hide a status group' });
@@ -91,7 +93,7 @@ export const plugin: AxfWebLibrary = {
     actions.register('build-studio.archive', ([id = '']) => { if (need(id)) void archivePlan(id); }, { label: 'Build Studio: archive a plan', searchable: false });
     actions.register('build-studio.archive-open', ([row = '']) => { rt.navigate(VIEW); patchStore({ tab: 'archive' }); void openArchiveRow(row); }, { label: 'Build Studio: open an archived item (read-only)', searchable: false });
     actions.register('build-studio.unarchive', ([row = '']) => void unarchive(row), { label: 'Build Studio: unarchive (back to Plans as planned)', searchable: false });
-    actions.register('build-studio.archive-send', ([row = '', to = '']) => void archiveSend(row, to === 'pending' ? 'pending' : 'queued', to === 'emergency'), { label: 'Build Studio: send from the archive to pending, queued or emergency', searchable: false });
+    actions.register('build-studio.archive-send', ([row = '', to = '']) => void archiveSend(row, to === 'pending' ? 'pending' : to === 'tester' ? 'tester' : 'queued', to === 'emergency'), { label: 'Build Studio: send from the archive to pending, queued, emergency or the Tester lane', searchable: false });
     actions.register('build-studio.archive-delete', ([row = '']) => { const r = getStore().archive?.rows.find((x) => x.id === row); rt.openDialog(DIALOGS.confirm, { id: row, title: r?.title ?? row }); }, { label: 'Build Studio: delete an archived item forever (asks first)', searchable: false });
     actions.register('build-studio.archive-copy', ([row = '']) => { void api.call<{ row: ArchiveFull }>(`archive/${encodeURIComponent(row)}`).then((r) => copyText(planText({ title: r.row.title, notes: String(r.row.item?.notes ?? ''), steps: (r.row.item?.steps ?? []) as never, status: r.row.status }), 'Copied.')); }, { label: 'Build Studio: copy an archived item as text', searchable: false });
     actions.register('build-studio.archive-filter', ([what = '', v = '']) => void reloadArchive(what === 'clear' ? { q: '', source: '', kind: '' } : { [what === 'kind' ? 'kind' : 'source']: v === 'all' ? '' : v }), { label: 'Build Studio: filter the archive (source / kind / clear)', searchable: false });
@@ -139,6 +141,22 @@ export const plugin: AxfWebLibrary = {
     // the brake: pause / resume the pipeline (the cap is contract.json's, raised only by a PR)
     actions.register('build-studio.pipeline-pause', ([why = '']) => void pausePipeline(why), { label: 'Build Studio: pause the pipeline (nothing new starts; why optional)' });
     actions.register('build-studio.pipeline-resume', () => void resumePipeline(), { label: 'Build Studio: resume the pipeline', params: false });
+    // who runs the Tester lane's runs (empty agent = none yet, empty model = the default, Opus)
+    actions.register('build-studio.tester-agent', ([agent = '', model = '']) => void setTesterAgent(agent, model), { label: 'Build Studio: assign an agent (and model: opus or fable) to the Tester; empty = the default, Opus' });
+
+    // the Tester tab: every Tester run's record and its timeline (build.testerRuns; PIPELINE.md 2d)
+    const run = (b: string, n: string) => { const r = runOf(b, n); if (!r) rt.toast(`No Tester run ${n || ''} for ${b || '(no build named)'}.`, 'warning', TITLE); return r; };
+    actions.register('build-studio.tester-run', ([b = '', n = '', how = '']) => {
+      const r = run(b, n); if (!r) return;
+      rt.navigate(VIEW); patchStore({ tab: 'tester' });
+      toggleRun(runKey(r.build, r.run), how === 'open' ? true : how === 'close' ? false : undefined);
+    }, { label: 'Build Studio: open or close a Tester run\'s timeline (build, run number or empty for the newest; open, close or flip)', effect: 'navigate' });
+    actions.register('build-studio.tester-expand', ([how = 'all']) => { rt.navigate(VIEW); patchStore({ tab: 'tester' }); expandRuns(how !== 'none'); }, { label: 'Build Studio: open every Tester run\'s timeline (all) or close them (none)' });
+    actions.register('build-studio.tester-filter', ([st = '', how = '']) => { if ((RUN_STATES as readonly string[]).includes(st)) toggleRunState(st, how === 'on' ? true : how === 'off' ? false : undefined); }, { label: 'Build Studio: show or hide Tester runs by state (running, passed, failed, stopped; on, off or flip)' });
+    actions.register('build-studio.tester-build', ([ref = '']) => { rt.navigate(VIEW); const it = ref ? find(ref) : null; patchStore({ tab: 'tester', testerBuild: it?.id ?? null }); }, { label: 'Build Studio: show only one build\'s Tester runs (id or words; empty = every build)', effect: 'navigate' });
+    actions.register('build-studio.tester-copy', ([b = '', n = '']) => { const r = run(b, n); if (r) void copyText(runText(r), 'Copied the run.'); }, { label: 'Build Studio: copy a Tester run as text (its timeline included)', searchable: false });
+    actions.register('build-studio.tester-pr', ([b = '', n = '']) => { const u = run(b, n)?.pr?.url; if (u) window.open(u, '_blank', 'noopener'); }, { label: 'Build Studio: open the PR a Tester run opened', searchable: false });
+    actions.register('build-studio.tester-ci', ([b = '', n = '']) => { const u = run(b, n)?.ci?.url; if (u) window.open(u, '_blank', 'noopener'); }, { label: 'Build Studio: open a Tester run\'s CI', searchable: false });
 
     // voice: one sentence → the change it means (the server's `say`, the same parser MCP and REST use)
     actions.register('build-studio.say', ([text = '']) => { if (text) void say(text); }, { label: 'Build Studio: say a plan command (new plan X, queue X, archive X, …)' });
@@ -147,7 +165,7 @@ export const plugin: AxfWebLibrary = {
     [DIALOGS.moveStep]: { title: 'Move the step to another plan', icon: 'move', searchable: false, render: (props, close) => <MoveStepDialog props={props} close={close} /> },
     [DIALOGS.confirm]: { title: 'Delete forever', icon: 'trash', searchable: false, render: (props, close) => <ConfirmDeleteDialog props={props} close={close} /> },
   },
-  views: { 'build-studio': { title: TITLE, icon: 'hammer', keywords: ['build studio', 'plan studio', 'plans', 'planning', 'orchestrator', 'builds', 'pipeline', 'queue', 'archive', 'steps', 'rules', 'build rules'], render: () => <BuildStudioPage /> } },
+  views: { 'build-studio': { title: TITLE, icon: 'hammer', keywords: ['build studio', 'plan studio', 'plans', 'planning', 'orchestrator', 'tester', 'tester runs', 'builds', 'pipeline', 'queue', 'archive', 'steps', 'rules', 'build rules'], render: () => <BuildStudioPage /> } },
   nav: { label: 'Plan', items: [{ id: 'build-studio', label: TITLE, icon: 'hammer', view: VIEW }] },
   settingsTabs: [{ id: FOLDER, label: 'Build Studio', icon: 'hammer', parent: 'plugins', order: 43, description: 'Plans, the orchestrator, the archive, the rules every build reads and the pipeline hook.' }],
   settingsPanels: [{ id: 'build-studio.lifecycle', tab: FOLDER, title: 'Install & uninstall', icon: 'package', order: 90, render: () => <PluginLifecyclePanel folder={FOLDER} /> }],

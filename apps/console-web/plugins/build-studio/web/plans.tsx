@@ -18,7 +18,7 @@ import { AutoText, Cell, DateCell, Draft, StatusBadge, W, excerpt, sortBy, stamp
 export const PLANS_GRID = 'build-studio.plans';
 const STEP_ZONE = 'axp-build-studio-steps';
 const STAGE_FILTER: Record<string, (it: Item) => boolean> = {
-  planned: (it) => it.status === 'planned', pending: (it) => it.status === 'pending', queued: (it) => it.status === 'queued',
+  planned: (it) => it.status === 'planned', pending: (it) => it.status === 'pending', queued: (it) => it.status === 'queued', tester: (it) => it.status === 'tester',
   pipeline: (it) => it.stage === 'pipeline', done: (it) => it.stage === 'done',
 };
 const PRIORITY_AT: Record<string, number> = { P0: 0, P1: 1, P2: 2, P3: 3, '': 9 };
@@ -134,8 +134,9 @@ export function PlanEditor({ it }: { it: Item }) {
         {next.includes('pending') && <Button icon="clock" onClick={() => void send(it.id, 'pending')}>Send to pending</Button>}
         {next.includes('queued') && <Button icon="list" tone="primary" disabled={!it.steps.length} onClick={() => void send(it.id, 'queued')}>Send to queued</Button>}
         {next.includes('queued') && <Button icon="zap" disabled={!it.steps.length} onClick={() => void send(it.id, 'queued', true)}>Queue as emergency</Button>}
+        {next.includes('tester') && <Button icon="eye" disabled={!it.steps.length} onClick={() => void send(it.id, 'tester')}>Send to Tester</Button>}
         {next.includes('planned') && <Button icon="undo" onClick={() => void recall(it.id)}>{it.status === 'failed' ? 'Re-plan' : 'Recall to planned'}</Button>}
-        {['planned', 'pending', 'queued', 'failed', 'landed'].includes(it.status) && <Button icon="box" onClick={() => void archivePlan(it.id)}>Archive</Button>}
+        {['planned', 'pending', 'queued', 'tester', 'failed', 'landed'].includes(it.status) && <Button icon="box" onClick={() => void archivePlan(it.id)}>Archive</Button>}
       </div>
       {next.includes('queued') && !it.steps.length && <p className="axp-bs-muted">Add a step before queueing it.</p>}
       <Steps it={it} />

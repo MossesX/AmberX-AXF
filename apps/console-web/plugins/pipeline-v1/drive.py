@@ -4,16 +4,24 @@ deploy/host.sh installs (flock: never two passes at once).
 
     python3 apps/console-web/plugins/pipeline-v1/drive.py pass [--dry-run]   one pass (dry run: say what's there, move nothing)
     python3 apps/console-web/plugins/pipeline-v1/drive.py status             what Build Studio and the driver say now
+    python3 apps/console-web/plugins/pipeline-v1/drive.py tester-rule '<json>'   a running Tester run changes a rule
+    python3 apps/console-web/plugins/pipeline-v1/drive.py tester-fix '<json>'    a running Tester run launches a fix build
+
+The last two are what a Tester run's step calls (its brief says how, PIPELINE.md 2c): `tester-rule` takes {build, op:
+add | edit | remove, why, test, …} and `tester-fix` {build, title, steps, why, test}; Build Studio refuses either
+without why and which test caused it, or when that build has no Tester run going.
 
 Why on the host: the pipeline's hands are git worktrees off the checkout, `gh`, and headless Claude runs through
 deploy/claude-headless.sh with the Claude logins and tmux the host has; the console container has none of them. So this
 process loads Pipeline v1's own server code (the same pieces the console serves) and gives it Build Studio through the
-console's REST (`build-studio@1` = RestStudio: pipeline/next, pipeline/running, pipeline/groups, pipeline/report), with
+console's REST (`build-studio@1` = RestStudio: pipeline/next, pipeline/running, pipeline/groups, pipeline/report, and for
+the Tester lane pipeline/tester and pipeline/tester-report), with
 the console token from the console's env file (AXF_TOKEN, never printed). Every move is still a Build Studio report.
 
 After each pass it posts what it did to the console (`POST /api/plugins/pipeline-v1/driver`, shown in Build Studio's
 pipeline status) and tells Brett through the console's alert hub: one alert per stuck build and reason (key
-`pipeline-v1:stuck:<id>`, raised once, resolved when the build moves again), and one when a build lands or fails.
+`pipeline-v1:stuck:<id>`, raised once, resolved when the build moves again), and one when a build lands or fails, or a
+Tester run ends (`pipeline-v1:tester:<id>`, passed or failed).
 When the plugin is switched off in the console the pass does nothing (the routes answer 404).
 
 Env: AXF_CONSOLE_URL (default http://127.0.0.1:<console port> is not assumed: https://console.amberxai.com),
@@ -101,6 +109,24 @@ class RestStudio:
     def report(self, report: dict, by: str = "pipeline-v1") -> dict:
         return api("POST", f"{self.BS}/pipeline/report", report)
 
+    def tester(self) -> list[dict]:
+        return api("GET", f"{self.BS}/pipeline/tester")["lane"]
+
+    def tester_next(self, limit: int = 1) -> list[dict]:
+        return api("GET", f"{self.BS}/pipeline/tester?limit={int(limit)}")["next"]
+
+    def tester_report(self, report: dict, by: str = "pipeline-v1 tester") -> dict:
+        return api("POST", f"{self.BS}/pipeline/tester-report", report)
+
+    def tester_log(self, body: dict, by: str = "pipeline-v1 tester") -> dict:
+        return api("POST", f"{self.BS}/pipeline/tester-log", body)
+
+    def tester_rule(self, change: dict, by: str = "pipeline-v1 tester") -> dict:
+        return api("POST", f"{self.BS}/pipeline/tester-rule", change)
+
+    def tester_fix(self, fix: dict, by: str = "pipeline-v1 tester") -> dict:
+        return api("POST", f"{self.BS}/pipeline/tester-fix", fix)
+
     def parallel_groups(self, item_id: str) -> list[list[str]]:
         from urllib.parse import quote
         return api("GET", f"{self.BS}/pipeline/groups?id={quote(item_id)}")["groups"]
@@ -149,12 +175,36 @@ def tell(out: dict) -> None:
     for e in out.get("events") or []:
         if e["kind"] == "landed":
             alert("success", f"{SOURCE}:landed:{e['id']}", f"Landed on main: {e['title']}", e["note"])
+        elif e["kind"] in ("tester-passed", "tester-failed"):
+            ok = e["kind"] == "tester-passed"
+            alert("success" if ok else "warning", f"{SOURCE}:tester:{e['id']}", f"Tester run {'passed' if ok else 'failed'}: {e['title']}", e["note"])
         else:
             alert("error", f"{SOURCE}:failed:{e['id']}", f"Pipeline gave up: {e['title']}", e["note"])
 
 
+def tester_call(cmd: str, raw: str) -> int:
+    """`tester-rule` / `tester-fix` from a Tester run's step: one JSON object, one Build Studio call, the answer printed."""
+    try:
+        body = json.loads(raw)
+        if not isinstance(body, dict):
+            raise ValueError("not an object")
+    except ValueError as e:
+        print(f"drive: {cmd} takes one JSON object ({e})", file=sys.stderr)
+        return 2
+    rs = RestStudio()
+    try:
+        out = rs.tester_rule(body) if cmd == "tester-rule" else rs.tester_fix(body)
+    except Refused as e:
+        print(f"drive: {cmd} refused ({e.code}): {e.detail}", file=sys.stderr)
+        return 1
+    print(json.dumps({k: out.get(k) for k in ("ok", "say", "rule", "item") if k in out}, default=str)[:4000])
+    return 0
+
+
 def main(argv: list[str]) -> int:
     cmd = argv[0] if argv else "pass"
+    if cmd in ("tester-rule", "tester-fix"):
+        return tester_call(cmd, argv[1] if len(argv) > 1 else "")
     try:
         api("GET", "plugins/pipeline-v1/status")
     except Refused as e:
@@ -184,7 +234,8 @@ def main(argv: list[str]) -> int:
     out = driver.drive(pv)
     out["host"] = os.uname().nodename
     try:
-        api("POST", "plugins/pipeline-v1/driver", {k: out[k] for k in ("at", "note", "paused", "host")} | {"did": out["did"][-8:], "stuck": out["stuck"][:5]})
+        api("POST", "plugins/pipeline-v1/driver", {k: out[k] for k in ("at", "note", "paused", "host")} | {"did": out["did"][-8:], "stuck": out["stuck"][:5],
+                                                                                         "tester": {"note": (out.get("tester") or {}).get("note", "")}})
     except (Refused, OSError) as e:
         print(f"drive: pass not posted ({e})", file=sys.stderr)
     tell(out)

@@ -23,6 +23,11 @@ the queue waiting behind it) and is listed in `stuck` with why; drive.py tells B
 Stuck = a step failed (the build is blocked), a step has run longer than STEP_MAX_S, CI has been waiting longer than
 CI_MAX_S, or a piece refused or failed (anything but a brake refusal). While paused only the reads run: ended step runs
 are collected and CI is read; nothing starts, merges or lands.
+
+**The Tester lane, apart.** After the live passes, one Tester pass (server/tester.py, `tester_pass`) moves Build
+Studio's Tester runs: lane builds only, the lane's own slots, its own worktrees, branches and run names, never a PR or
+a landing. The live pause, cap and stuck line don't hold it, and a Tester run can never hold the live line: its lines
+go in `tester.did` (and `did`, marked "Tester"), its ends in `events` as `tester-passed` / `tester-failed`.
 """
 from __future__ import annotations
 
@@ -132,8 +137,8 @@ def advance(pv: Any, b: dict[str, Any], paused: bool, now: float, did: list[str]
 
 
 def drive(pv: Any, now: float | None = None) -> dict[str, Any]:
-    """One pass. Returns {at, did: [lines], stuck: [{id, title, why}], events: [{kind: landed | failed, id, title, note}],
-    paused, note}."""
+    """One pass. Returns {at, did: [lines], stuck: [{id, title, why}], events: [{kind: landed | failed | tester-passed |
+    tester-failed, id, title, note}], paused, note, tester: {did, note}} (stuck is the live line only)."""
     import time
     now = time.time() if now is None else now
     s = pv.studio()
@@ -156,8 +161,15 @@ def drive(pv: Any, now: float | None = None) -> dict[str, Any]:
                 stuck[r.get("took") or "queue"] = {"id": r.get("took") or "", "title": r.get("title") or "the queue", "why": f"split: {r['refused']}"}
         if not moved:
             break
+    try:
+        t = pv.tester.tester_pass(s, now, STEP_MAX_S)
+    except Exception as e:  # noqa: BLE001 — the Tester lane never breaks the live pass
+        t = {"did": [], "events": [], "note": f"Tester pass failed: {str(e)[:200]}"}
+    did += t["did"]
+    events += t["events"]
     c = s.control()
     note = ("paused" + (f": {c['why']}" if c.get("why") else "")) if c.get("paused") else (
         f"{len(stuck)} stuck, holding the line" if stuck else (f"{c.get('active', 0)} of {c.get('cap')} running" if c.get("active") else "idle"))
     return {"at": datetime.fromtimestamp(now, timezone.utc).isoformat().replace("+00:00", "Z"), "did": did,
-            "stuck": list(stuck.values()), "events": events, "paused": bool(c.get("paused")), "note": note}
+            "stuck": list(stuck.values()), "events": events, "paused": bool(c.get("paused")), "note": note,
+            "tester": {"did": t["did"], "note": t["note"]}}

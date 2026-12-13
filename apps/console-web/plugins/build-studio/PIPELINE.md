@@ -17,6 +17,10 @@ field `QueuedBuild` / `PipelineStep` doesn't declare (or the other way round). C
 - **The queue.** `GET /api/plugins/build-studio/pipeline/next?limit=n` (or `build-studio@1.next(n)` in process): queued
   builds in the order to take them. **Emergency sends first**, then the order they were queued in (`queueRank`; a person
   can move a build earlier or later). Only `queued` builds are offered.
+- **Never the Tester lane.** `tester` is a person's lane apart from the live queue (Send to Tester; `GET tester`,
+  `build-studio@1.tester()`). `pipeline/next` and `next()` never offer it, contract.json gives the pipeline no move into
+  or out of it, it doesn't count against the brake's cap, and a queued build sent there is recalled from the adapter
+  (`adapter.recall`). A person sends it on to `queued` when it should build for real.
 - **Running builds.** `build-studio@1.running()` (in process), or `GET pipeline/running` (REST, each build with its
   `groups`, plus the brake): the builds already in the pipeline (`splitting` … `landing`) in the same shape, with every
   step's `status` and `result`, so an adapter reads a running build's steps and briefs without touching the store.
@@ -92,6 +96,88 @@ Build Studio holds the brake, not the pipeline (`model.control`, `contract.json`
   refused (409) while paused or full. Builds already started keep reporting, and giving up on a queued one (`failed`)
   is always allowed. `test.py` proves each line.
 
+## 2b. The Tester lane's own status and moves
+
+The Tester lane has its own status, `tester` (contract.json → `statuses`, stage `tester`, `by: "studio"`,
+`notStarted`). It is **not** `testing`: `testing` is the pipeline's status while CI runs on a build's PR, moved only by
+pipeline reports; `tester` is a person's lane where a build waits apart from the live queue and nothing builds. Only a
+person moves a build into or out of it (contract.json → `studio`):
+
+| a person moves | to |
+| --- | --- |
+| `planned`, `pending`, `queued` | `tester` |
+| `tester` | `queued`, `pending`, `planned` |
+
+contract.json → `pipeline` has no row from `tester` and names it in no row, so a report that starts, moves or fails a
+tester build is refused (409), and a person can never move a build from `tester` into a pipeline status (`testing`
+included). A queued build sent to the lane is recalled from the adapter; `tester` → `queued` puts it at the back of the
+live queue like any other send (an emergency send, at the front). The lane keeps the order builds were sent to it.
+
+### Live builds and Tester runs never share a queue or slots
+
+- **Two queues.** The live pipeline reads `queued` only (`pipeline/next`, `next()`); a Tester run reads the lane only
+  (`build-studio@1.tester_next(n)`: lane builds due a run, in the order sent). Neither ever hands out the other's. A
+  build is due once per send to the lane: no run going and none started since it was sent there, so a run that ended
+  (passed or failed) is never started again by itself; for another run a person sends it out of the lane and back.
+- **Two slot pools.** The live cap (`cap`) counts pipeline-stage builds only; the Tester lane has its own slots,
+  `testerCap` (contract.json → `pipelineControl`, 1), shown as `control.tester` `{cap, active, room}` and `GET tester` →
+  `slots`. A Tester run never takes a live slot and a live build never takes a tester slot; the brake's pause stops the
+  live pipeline only.
+- **Tester run reports.** `build-studio@1.tester_report({id, state, note?})`, `state` = `running` | `passed` | `failed`
+  | `stopped`, kept on the build as `build.tester`. Only a build in the lane; `running` is refused (409) when that build
+  already has a run going or every tester slot is taken; the others end the run and free its slot. It never moves the
+  status.
+- **One build, one lane at a time.** While a build has a Tester run going it can't be sent on (to `queued` or anywhere),
+  recalled, removed or archived (409), so no build ever holds a tester slot and a live one or sits in both queues.
+
+### 2c. What a Tester run may do, and what it never does
+
+A running Tester run (its build in the lane with `build.tester.state` = `running`) may, for its own build only:
+
+- **Add, edit and remove rules**, always saying why and which test caused it: `POST pipeline/tester-rule`
+  (`build-studio@1.tester_rule`) `{build, op: add | edit | remove, why, test, rule?, title?, text?, appliesTo?, on?,
+  patch?}`. Without `why` and `test`, or with no run going on that build, it is refused (400 / 409). The rule keeps
+  `cause` `{by: tester, op, build, test, why, at}` and its `why` gains the line; a removed rule keeps it in the undo
+  list, so `rule-undo` brings it back. The build's history names every change.
+- **Add CI checks**: a step may add new check files (`framework/spec/check-*`, `framework/cli/check-*`, a plugin's or
+  app's new test file) and add jobs or steps to `.github/workflows/*.yml` beyond its files list (pipeline-v1's Tester
+  files check).
+- **Launch fix builds**: `POST pipeline/tester-fix` (`build-studio@1.tester_fix`) `{build, title, steps, why, test,
+  notes?}` makes a new plan tagged `tester-fix` with `fixOf` `{build, test, why, at}` and puts it at the back of the
+  Tester lane, never the live queue (a person sends it on). At most `testerFixCap` (contract.json → `pipelineControl`,
+  3) per run; the run lists them as `build.tester.fixes`.
+- **Open PRs**: a passed run's branch goes up as a PR against main; its report carries `{pr, prUrl}`, kept as
+  `build.tester.pr`. A Tester run never merges or lands a PR, and never moves the build's status.
+
+**Who runs it.** Build Studio → Orchestrator → *Tester agent* assigns an agent (and a model, fable or opus) to the
+Tester: `POST tester-agent` `{agent?, model?}`, read back as `control.testerAgent`, `GET tester` and `pipeline/tester` →
+`agent` (`{agent, model, by, at, default, runsAs, runsModel}`). Empty for now: no agent, and the model is
+`testerModel` (contract.json → `pipelineControl`, opus).
+
+It **never weakens or deletes a test**: pipeline-v1 fails any Tester step whose diff deletes a test or check file,
+leaves a test file with fewer checks (assert / check / expect lines) than it had, or takes lines out of a CI workflow.
+A rule change is never a way round a test either: a rule says what builds must do, a test checks it.
+
+### 2d. The record of every Tester run
+
+Every Tester run is recorded on its build as `build.testerRuns` (newest last, the last 20 kept), one record per run:
+`run` (1, 2, …), `state` and `note`, `startedAt` / `endedAt` / `seconds`, `agent` (who ran it and on which model),
+`test` (what the run tests: the build's title unless a report names it) and `planted` / `plantedSteps` (what was planted
+in the pipeline: the lane build's steps with their files, plus what the run says it planted), `pipeline` (what the
+pipeline did, one line each), `moves` (status moves: the run's own state and each step's, in order, with
+`statusAtStart` / `statusAtEnd` for the build), `logs` (its run logs), `pr`, `ci`, `rules` (rule changes it made, with the
+test that caused each), `fixes` (fix builds it launched) and `cost` (`usd` added up over the step runs it paid for).
+
+- `POST pipeline/tester-report` starts a record on `running` and closes it on an end; a report may carry the fields
+  below too.
+- `POST pipeline/tester-log` (`build-studio@1.tester_log`) `{id, test?, planted?, did?, logs?, steps? [{id, status,
+  result?}], ci? {state, url?, note?}, cost? {usd}}` adds to the newest record without changing its state: the run going
+  now, or the last one that ended (CI and cost often come after the end). Refused (409) when the build never had a run.
+- `GET tester-runs?build=&limit=` (`build-studio@1.tester_runs`) lists the records, newest first.
+
+Pipeline v1 logs each step's start and end (run name and log, result, the launcher's `costUsd`), and the PR's CI
+dispatch, as it goes.
+
 ## 3. The rules the real pipeline must keep
 
 1. **Parallel steps never touch the same file.** Steps are split into groups that run side by side; two steps that list
@@ -117,6 +203,15 @@ with the host's logins) are there and not in the console container; it reads `pi
 `pipeline/status` (the Orchestrator's banner) shows the adapter, its state (`ready`, `working`, `stuck`, `paused`,
 `off`) and the driver's last pass. A build that can't move **holds the line** (the cap keeps the queue behind it) and
 Brett gets one alert for it; nothing is skipped. The brake above is unchanged and is the only thing that decides how
-much runs. To install another pipeline instead: a plugin whose server part calls
+much runs.
+
+**Tester runs on the live pipeline.** The same driver pass runs the Tester lane after the live builds, apart from them:
+it reads `pipeline/tester` (`lane` with rules, briefs and groups; `next` = what the lane's own slots allow) and reports
+through `pipeline/tester-report` (`running`, then `passed` or `failed`), never through `pipeline/report`. Each run gets
+its own worktree and branch (`claude/pv1t-<id>`, fresh off main every run), its own run names and step marks, and builds
+the steps with the same groups, briefs, model policy and files check (2c: it may add CI checks, never weaken or delete a
+test); a passed run may open a PR (2c), it never merges or lands, and
+the build stays in the lane until a person sends it on. The live pause, cap and stuck line don't hold it, and a Tester
+run never holds the live line. Brett gets one alert when a run ends (passed or failed). To install another pipeline instead: a plugin whose server part calls
 `plugin_services.provide("build-pipeline@1", adapter, folder)` with `status() / accept(item) / recall(item)`, and that
 reports through the route above.
