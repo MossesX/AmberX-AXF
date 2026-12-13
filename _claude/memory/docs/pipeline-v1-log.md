@@ -112,3 +112,9 @@ One line per round of the automatic pipeline build-out loop (spec `/root/axf-arc
   PR #1197 → CI green → landed 19:44 (1be52b92). Main is back to no throwaway files. Three real builds went queued →
   landed through the live pipeline, one through a red CI and a fix PR. Report `_claude/builds/reports/pipeline-v1-goes-live.md`.
   <!-- axf-plugin:pipeline-v1 -->
+- 2026-12-13T00:30Z round 13 (Opus): the go-live hand build had already done round 12's NEXT (land, driver, cron, the
+  scratch round-trip in test 6i, three live builds landed). The one spec gap left was item 4's "brake in Build Studio":
+  pause / resume were routes, voice and MCP only. Now the Orchestrator toolbar's first item is **Pause the pipeline**
+  (toolbar asset, checked while paused, stays out of More on a phone), the banner shows who paused, when and why or
+  active / cap / room and the fix cap, and `build-studio.pipeline-pause` / `-resume` are console-control actions.
+  Build Studio test.py `run_brake_ui` locks it. PR #1199. <!-- axf-plugin:build-studio -->
