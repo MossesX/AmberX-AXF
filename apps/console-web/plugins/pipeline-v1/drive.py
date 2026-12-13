@@ -118,6 +118,9 @@ class RestStudio:
     def tester_report(self, report: dict, by: str = "pipeline-v1 tester") -> dict:
         return api("POST", f"{self.BS}/pipeline/tester-report", report)
 
+    def tester_log(self, body: dict, by: str = "pipeline-v1 tester") -> dict:
+        return api("POST", f"{self.BS}/pipeline/tester-log", body)
+
     def tester_rule(self, change: dict, by: str = "pipeline-v1 tester") -> dict:
         return api("POST", f"{self.BS}/pipeline/tester-rule", change)
 

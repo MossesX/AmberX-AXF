@@ -241,6 +241,7 @@ def tester_change(doc: dict, body: dict, by: str = "tester") -> dict:
         r = remove(doc, body.get("rule"), by)
         doc["ruleUndo"][-1]["cause"] = cause
     r["cause"] = cause
+    M.tester_note(it, "rules", {"op": op, "rule": r["id"], "title": r["title"], "test": c["test"], "why": c["why"]})
     it["history"] = (it["history"] + [{"at": cause["at"], "by": by, "from": "tester", "to": "tester",
                                        "why": f"Tester {op} rule {r['title']!r}: {c['test']}"}])[-M.HISTORY_MAX:]
     M._touch(it)

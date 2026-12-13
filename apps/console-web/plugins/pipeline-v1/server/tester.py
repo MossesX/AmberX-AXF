@@ -27,6 +27,10 @@ on a passed run, never a merge). It **never weakens or deletes a test**: `weaken
 deletes a test, check or workflow file, leaves a test with fewer checks, takes lines out of a workflow or raises a
 baseline.
 
+Every run is recorded in Build Studio (PIPELINE.md 2d): the start report names what was planted, each step's start and
+end goes to `build-studio@1.tester_log` (`record`: what the pipeline did, step moves, the run log, the launcher's
+`costUsd`), and the end report carries the PR and its CI dispatch.
+
 Step progress lives in git (the refs above) and the launcher's own session-end lines, never in a data file. Like the
 rest of the plugin it starts nothing by itself: `tester_pass()` is called by the driver's pass (server/driver.py), and
 a step launches through `launcher.start_step` (the one Popen).
@@ -253,8 +257,21 @@ def step_states(item: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
-def _end(s: Any, bid: str, state: str, note: str, did: list[str], events: list[dict], title: str, pr: dict | None = None) -> None:
-    s.tester_report({"id": bid, "state": state, "note": note[:400], **({"pr": pr["number"], "prUrl": pr["url"]} if pr else {})}, BY)
+def record(s: Any, bid: str, **what: Any) -> None:
+    """Add to the record of the build's Tester run (build-studio@1.tester_log, PIPELINE.md 2d): what the pipeline did,
+    step moves, run logs, CI, cost. Best effort: an older Build Studio without it, or a refusal, never stops a run."""
+    if not hasattr(s, "tester_log"):
+        return
+    try:
+        s.tester_log({"id": bid, **{k: v for k, v in what.items() if v not in (None, "", [], {})}}, BY)
+    except Exception:  # noqa: BLE001 — the record is a log; the run goes on without it
+        pass
+
+
+def _end(s: Any, bid: str, state: str, note: str, did: list[str], events: list[dict], title: str, pr: dict | None = None,
+         ci: dict | None = None) -> None:
+    s.tester_report({"id": bid, "state": state, "note": note[:400], **({"pr": pr["number"], "prUrl": pr["url"]} if pr else {}),
+                     **({"ci": ci} if ci else {})}, BY)
     did.append(f"Tester {title}: {state} ({note})"[:240])
     events.append({"kind": f"tester-{state}", "id": bid, "title": title, "note": note[:300]})
     _remove_worktree(bid, keep_branch=state == "passed")
@@ -284,6 +301,8 @@ def advance(s: Any, b: dict[str, Any], now: float, did: list[str], events: list[
             if started and now - started > step_max_s:
                 launcher._git(wt, "update-ref", ref(bid, "failed", st["id"]), since)
                 results[st["id"]] = f"ran for over {int(step_max_s // 3600)} h"
+                record(s, bid, did=f"step {st.get('title') or st['id']} stopped: {results[st['id']]}", logs=[f"{lp['name']}.log"],
+                       steps=[{"id": st["id"], "status": "failed", "result": results[st["id"]]}])
             continue
         code = end.get("exit")
         group = next((g for g in groups if st["id"] in g), [])
@@ -293,6 +312,10 @@ def advance(s: Any, b: dict[str, Any], now: float, did: list[str], events: list[
         launcher._git(wt, "update-ref", ref(bid, "done" if res["status"] == "done" else "failed", st["id"]), since)
         results[st["id"]] = res["result"]
         did.append(f"Tester {title}: step {st.get('title') or st['id']} {res['status']}"[:240])
+        cost = end.get("costUsd")
+        record(s, bid, did=f"step {st.get('title') or st['id']} {res['status']}: {res['result']}"[:300], logs=[f"{lp['name']}.log"],
+               steps=[{"id": st["id"], "status": "done" if res["status"] == "done" else "failed", "result": res["result"]}],
+               cost={"usd": cost} if isinstance(cost, (int, float)) and not isinstance(cost, bool) else None)
     steps = step_states(b)
     plan = plan_steps(groups, steps)
     num = {x["id"]: i for i, x in enumerate(steps, 1)}
@@ -305,21 +328,24 @@ def advance(s: Any, b: dict[str, Any], now: float, did: list[str], events: list[
         dirty = len(launcher._git(wt, "status", "--porcelain"))
         note = (f"every step done on {branch(bid)} ({ahead} commit{'' if ahead == '1' else 's'} ahead of main"
                 + (f", {dirty} uncommitted file{'' if dirty == 1 else 's'}" if dirty else "") + ")")
-        pr = None
+        pr, ci = None, None
         try:
             pr = prci.open_tester_pr(b, wt, home() / "briefs" / f"{bid}-pr.md", note)
             note += f"; {pr['note']}, never merged by the Tester"
+            ci = {"state": "dispatched" if pr.get("dispatched") else "not-dispatched", "note": f"CI on {pr.get('branch') or branch(bid)}"}
         except ValueError:
             note += "; nothing to open a PR for"
         except RuntimeError as e:
             note += f"; PR not opened: {str(e)[:160]}"
-        _end(s, bid, "passed", note, did, events, title, pr)
+        _end(s, bid, "passed", note, did, events, title, pr, ci)
         return
     for sid in plan["run"]:
         try:
             lp = launch_plan(b, sid)
             run = launcher.start_step(lp)
             did.append(f"Tester {title}: step {num[sid]} started on {lp['model']} as {run['name']}"[:240])
+            record(s, bid, did=f"step {num[sid]} started on {lp['model']} as {run['name']}", logs=[f"{lp['name']}.log"],
+                   steps=[{"id": sid, "status": "running"}])
         except (ValueError, RuntimeError, OSError) as e:
             _end(s, bid, "failed", f"step {num[sid]} could not launch: {e}", did, events, title)
             return
@@ -347,7 +373,9 @@ def tester_pass(s: Any, now: float, step_max_s: float) -> dict[str, Any]:
     for b in s.tester_next(int((s.control().get("tester") or {}).get("room", 0) or 0)):
         title = b.get("title") or b["id"]
         try:
-            s.tester_report({"id": b["id"], "state": "running", "note": f"Tester run on Pipeline v1 ({branch(b['id'])}, nothing pushed)"}, BY)
+            s.tester_report({"id": b["id"], "state": "running", "note": f"Tester run on Pipeline v1 ({branch(b['id'])}, nothing pushed)",
+                             "planted": f"{len(b.get('steps') or [])} step{'' if len(b.get('steps') or []) == 1 else 's'} on {branch(b['id'])} off origin/main, "
+                                        f"in its own worktree (tester/worktrees/{b['id']})"}, BY)
         except Exception as e:  # noqa: BLE001 — refused (the lane filled up, a run already going): it waits
             did.append(f"Tester {title}: waits ({str(getattr(e, 'detail', '') or e)[:160]})")
             continue

@@ -158,6 +158,26 @@ It **never weakens or deletes a test**: pipeline-v1 fails any Tester step whose 
 leaves a test file with fewer checks (assert / check / expect lines) than it had, or takes lines out of a CI workflow.
 A rule change is never a way round a test either: a rule says what builds must do, a test checks it.
 
+### 2d. The record of every Tester run
+
+Every Tester run is recorded on its build as `build.testerRuns` (newest last, the last 20 kept), one record per run:
+`run` (1, 2, …), `state` and `note`, `startedAt` / `endedAt` / `seconds`, `agent` (who ran it and on which model),
+`test` (what the run tests: the build's title unless a report names it) and `planted` / `plantedSteps` (what was planted
+in the pipeline: the lane build's steps with their files, plus what the run says it planted), `pipeline` (what the
+pipeline did, one line each), `moves` (status moves: the run's own state and each step's, in order, with
+`statusAtStart` / `statusAtEnd` for the build), `logs` (its run logs), `pr`, `ci`, `rules` (rule changes it made, with the
+test that caused each), `fixes` (fix builds it launched) and `cost` (`usd` added up over the step runs it paid for).
+
+- `POST pipeline/tester-report` starts a record on `running` and closes it on an end; a report may carry the fields
+  below too.
+- `POST pipeline/tester-log` (`build-studio@1.tester_log`) `{id, test?, planted?, did?, logs?, steps? [{id, status,
+  result?}], ci? {state, url?, note?}, cost? {usd}}` adds to the newest record without changing its state: the run going
+  now, or the last one that ended (CI and cost often come after the end). Refused (409) when the build never had a run.
+- `GET tester-runs?build=&limit=` (`build-studio@1.tester_runs`) lists the records, newest first.
+
+Pipeline v1 logs each step's start and end (run name and log, result, the launcher's `costUsd`), and the PR's CI
+dispatch, as it goes.
+
 ## 3. The rules the real pipeline must keep
 
 1. **Parallel steps never touch the same file.** Steps are split into groups that run side by side; two steps that list

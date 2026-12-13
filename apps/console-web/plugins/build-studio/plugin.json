@@ -277,6 +277,18 @@
         "description": "A running Tester run launches a fix build into the Tester lane (never the live queue): {build, title, steps, why, test, notes?}. At most contract.json → pipelineControl.testerFixCap per run."
       },
       {
+        "route": "POST /pipeline/tester-log",
+        "id": "pipeline-tester-log",
+        "title": "A Tester run records what happened",
+        "description": "Adds to the record of a build's newest Tester run without changing its state: {id, test?, planted?, did?, logs?, steps? [{id, status, result?}], ci? {state, url?, note?}, cost? {usd}}. Each step status change is kept as a move; cost adds up."
+      },
+      {
+        "route": "GET /tester-runs",
+        "id": "tester-runs",
+        "title": "Tester run records",
+        "description": "Every Tester run, newest first (?build=<id or title> for one build's, ?limit=): what was tested and planted, what the pipeline did, status moves, logs, PR, CI, rule changes, fix builds, cost and time."
+      },
+      {
         "route": "POST /pipeline/pause",
         "id": "pipeline-pause",
         "title": "Pause the pipeline (nothing new starts)",

@@ -691,6 +691,15 @@ it2 = item(t2["id"])
 check(it2["build"]["tester"]["state"] == "failed" and "step 1 failed" in it2["build"]["tester"]["note"] and not o["stuck"]
       and not sh("branch", "--list", f"claude/pv1t-{t2['id']}", cwd=SCR),
       f"tester: a failed step fails the run (named), never holds the live line; a failed run leaves no branch ({it2['build']['tester']['note']})")
+rec1, rec2 = item(t1["id"])["build"]["testerRuns"][-1], it2["build"]["testerRuns"][-1]
+check(rec1["state"] == "passed" and "claude/pv1t-" in rec1["planted"] and rec1["pr"] == {"number": tprn, "url": tpru} and rec1["ci"]["state"] == "dispatched"
+      and any("started on" in x["what"] for x in rec1["pipeline"]) and any(x["what"].startswith("step ") and "done" in x["what"] for x in rec1["pipeline"])
+      and rec1["logs"] and all(l.startswith("pv1t-") and l.endswith(".log") for l in rec1["logs"]) and rec1["endedAt"] and isinstance(rec1["seconds"], int),
+      "tester record: what was planted, what the pipeline did, the run logs, the PR, its CI dispatch and the time")
+check([(m["from"], m["to"]) for m in rec1["moves"] if m["what"] == "run"] == [("none", "running"), ("running", "passed")]
+      and [(m["from"], m["to"]) for m in rec1["moves"] if m["what"].startswith("step ")] == [("todo", "running"), ("running", "done")]
+      and [(m["from"], m["to"]) for m in rec2["moves"] if m["what"].startswith("step ")] == [("todo", "running"), ("running", "failed")]
+      and rec2["state"] == "failed" and rec2["pr"] == {}, "tester record: the run's and each step's status moves, passed and failed")
 bs("POST", "pipeline/resume", {})
 lvd = DR.drive(PV)
 check(item(lv["id"])["status"] in ("building", "testing") and item(t1["id"])["build"]["tester"]["state"] == "passed",

@@ -13,6 +13,7 @@ routes, so a click, a voice command and an agent all go through one set of rules
   POST   import                                                               the one-time archive import (idempotent)
   POST   pipeline/report | pipeline/tester-report                             the pipeline's reports; a Tester run's (PIPELINE.md)
   POST   pipeline/tester-rule | pipeline/tester-fix                           a running Tester run's own changes: a rule, a fix build (PIPELINE.md 2c)
+  POST   pipeline/tester-log ; GET tester-runs                                the record of every Tester run (PIPELINE.md 2d)
   POST   pipeline/pause | pipeline/resume                                     the brake (cap: contract.json → pipelineControl)
   POST   tester-agent                                                         who runs Tester runs (agent, model; empty = default Opus)
   GET    rules | rules/brief                                                  the rules table; what a build reads
@@ -517,6 +518,27 @@ async def pipeline_tester_fix(request: Request) -> dict[str, Any]:
     return _write(lambda d: {"item": M.tester_fix(d, b, by)}, by, "Fix build sent to the Tester lane.")
 
 
+@router.post("/pipeline/tester-log")
+async def pipeline_tester_log(request: Request) -> dict[str, Any]:
+    """What a Tester run records about its newest run without changing its state: {id, test?, planted?, did?, logs?,
+    steps? [{id, status, result?}], ci? {state, url?, note?}, cost? {usd}} (model.tester_log). Refused when the build
+    never had a Tester run."""
+    b, by = await _body(request), _by(request)
+    return _write(lambda d: {"item": M.tester_log(d, b, by)}, by)
+
+
+@router.get("/tester-runs")
+def tester_runs(build: str = "", limit: int = 50) -> dict[str, Any]:
+    """The record of every Tester run, newest first (one build's with ?build=<id or title>): what was tested and
+    planted, what the pipeline did, status moves, logs, PR, CI, rule changes, fix builds, cost and time."""
+    doc = get().load()
+    try:
+        runs = M.tester_run_list(doc, build, limit)
+    except M.Refused as e:
+        raise _fail(e) from None
+    return {"ok": True, "runs": runs, "total": len(runs)}
+
+
 # ── the rules table (rules.py): the rules every build reads ───────────────────────────────────────────────────────────
 
 def _rule_write(fn, by: str, say: str = "") -> dict:
@@ -735,6 +757,14 @@ class BuildStudioService:
     def tester_rule(self, change: dict, by: str = "tester") -> dict:
         """A running Tester run's rule change: {build, op: add | edit | remove, why, test, …} (rules.tester_change)."""
         return _rule_write(lambda d: R.tester_change(d, change, by), by)
+
+    def tester_log(self, body: dict, by: str = "tester") -> dict:
+        """What a Tester run records about its newest run: {id, test?, planted?, did?, logs?, steps?, ci?, cost?} (model.tester_log)."""
+        return _write(lambda d: {"item": M.tester_log(d, body, by)}, by)
+
+    def tester_runs(self, build: str = "", limit: int = 50) -> list[dict]:
+        """The Tester run records, newest first (one build's when `build` is given; model.tester_run_list)."""
+        return M.tester_run_list(get().load(), build, limit)
 
     def tester_fix(self, fix: dict, by: str = "tester") -> dict:
         """A running Tester run's fix build, into the Tester lane: {build, title, steps, why, test} (model.tester_fix)."""

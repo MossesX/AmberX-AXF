@@ -835,6 +835,52 @@ def run_real_counts() -> None:
         check(n == want[s] and len({r["id"] for r in rows}) == len(rows), f"{s}: {n} rows (want {want[s]}), ids unique")
 
 
+def run_tester_records(mode: str) -> None:
+    """Every Tester run is recorded (build.testerRuns): what it tested and planted, what the pipeline did, status moves,
+    logs, the PR, CI, rule changes, fix builds, cost and time; one record per run, newest last, read by GET tester-runs."""
+    print(f"\nBuild Studio (Tester run records, {mode})")
+    fresh(mode)
+    svc = BS.BuildStudioService()
+    t = post("add", {"title": "Tester R", "steps": [{"title": "one", "files": ["a.py"]}, "two"]})["item"]
+    post("send", {"id": t["id"], "to": "tester"})
+    check(c.post(f"{API}/pipeline/tester-log", json={"id": t["id"], "did": "x"}).status_code == 409 and get(f"tester-runs?build={t['id']}")["runs"] == [],
+          "no run yet: no record, and logging one is refused")
+    svc.tester_report({"id": t["id"], "state": "running", "note": "started", "planted": "two steps on claude/pv1t-x"}, "pipeline-v1 tester")
+    s1 = t["steps"][0]["id"]
+    r = post("pipeline/tester-log", {"id": t["id"], "did": ["step 1 started on opus"], "logs": ["pv1t-x-1.log"], "steps": [{"id": s1, "status": "running"}]})
+    check(r["item"]["status"] == "tester" and r["item"]["build"]["tester"]["state"] == "running", "a log changes neither the status nor the run's state")
+    post("pipeline/tester-log", {"id": t["id"], "logs": ["pv1t-x-1.log"], "steps": [{"id": s1, "status": "done", "result": "changed 1 file"}], "cost": {"usd": 0.4}})
+    post("pipeline/tester-log", {"id": t["id"], "cost": {"usd": -1}, "steps": [{"id": s1, "status": "bogus"}]})
+    post("pipeline/tester-rule", {"build": t["id"], "op": "add", "title": "Record rule", "why": "w", "test": "test.py"})
+    post("pipeline/tester-fix", {"build": t["id"], "title": "Fix R", "steps": ["fix"], "why": "w", "test": "check-x.mjs"})
+    post("pipeline/tester-report", {"id": t["id"], "state": "passed", "note": "every step done", "pr": 7, "prUrl": "https://github.com/o/r/pull/7"})
+    post("pipeline/tester-log", {"id": t["id"], "ci": {"state": "green", "url": "https://github.com/o/r/actions/runs/1"}, "cost": {"usd": 0.1}})
+    rec = get(f"tester-runs?build={t['id']}")["runs"][0]
+    check(rec["run"] == 1 and rec["build"] == t["id"] and rec["title"] == "Tester R" and rec["test"] == "Tester R" and rec["planted"] == "two steps on claude/pv1t-x"
+          and [x["title"] for x in rec["plantedSteps"]] == ["one", "two"] and rec["plantedSteps"][0]["files"] == ["a.py"], "the record names the test and what was planted")
+    check(rec["agent"] == {"agent": "default", "model": "opus"} and rec["state"] == "passed" and rec["startedAt"] and rec["endedAt"] >= rec["startedAt"]
+          and isinstance(rec["seconds"], int), "who ran it, its end state and the time it took")
+    check([x["what"] for x in rec["pipeline"]] == ["step 1 started on opus"] and rec["logs"] == ["pv1t-x-1.log"], "what the pipeline did and the run logs (no duplicates)")
+    check([(m["what"], m["from"], m["to"]) for m in rec["moves"]] == [("run", "none", "running"), (f"step {s1}", "todo", "running"), (f"step {s1}", "running", "done"), ("run", "running", "passed")]
+          and rec["statusAtStart"] == rec["statusAtEnd"] == "tester", "status moves: the run's and each step's, in order; a bad step status is ignored; the build's status stays")
+    check(rec["pr"] == {"number": 7, "url": "https://github.com/o/r/pull/7"} and rec["ci"]["state"] == "green", "the PR it opened and CI (which may come after the end)")
+    check([x["title"] for x in rec["rules"]] == ["Record rule"] and rec["rules"][0]["test"] == "test.py" and [x["title"] for x in rec["fixes"]] == ["Fix R"],
+          "rule changes and fix builds the run made, with the test that caused them")
+    check(rec["cost"] == {"usd": 0.5, "runs": 2}, "cost adds up (a negative cost is ignored)")
+    post("send", {"id": t["id"], "to": "pending"})
+    post("send", {"id": t["id"], "to": "tester"})
+    svc.tester_report({"id": t["id"], "state": "running"}, "pipeline-v1 tester")
+    svc.tester_report({"id": t["id"], "state": "failed", "note": "step 1 failed"}, "pipeline-v1 tester")
+    runs = get(f"tester-runs?build={t['id']}")["runs"]
+    check([x["run"] for x in runs] == [2, 1] and runs[0]["state"] == "failed" and runs[0]["rules"] == [] and runs[1]["state"] == "passed",
+          "a second run gets its own record (newest first); the first is kept")
+    check(len(get("tester-runs")["runs"]) == 2 and [x["run"] for x in svc.tester_runs(t["id"])] == [2, 1], "GET tester-runs and build-studio@1.tester_runs list them")
+    check(c.get(f"{API}/tester-runs?build=nope").status_code == 404, "an unknown build's records: 404")
+    cmds = json.loads((HERE / "plugin.json").read_text())["commands"]["items"]
+    check({"POST /pipeline/tester-log", "GET /tester-runs"} <= {c.get("route") for c in cmds} and "### 2d." in (HERE / "PIPELINE.md").read_text(),
+          "tester-log and tester-runs are plugin commands; PIPELINE.md 2d says it")
+
+
 run_pure()
 run_contract_lock()
 for mode in ("local", "cutover"):
@@ -845,6 +891,7 @@ for mode in ("local", "cutover"):
     run_tester_slots(mode)
     run_tester_powers(mode)
     run_tester_agent(mode)
+    run_tester_records(mode)
 run_brake_ui()
 run_real_counts()
 print(f"\nBuild Studio: {'all ok' if not fails else f'{fails} failed'}")
