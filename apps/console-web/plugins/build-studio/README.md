@@ -13,6 +13,7 @@ plug-in. The pipeline, Plan Studio, and the orchestrator, one plug-in."). Replac
 | One-time archive import | `server/importer.py`, route `import` |
 | REST / MCP / CLI | `server/__init__.py` (plugin-commands@1: every route is a command) |
 | Page: Plans, Orchestrator, Archive, Rules tabs | `web/` (`page.tsx`, `plans.tsx`, `orchestrator.tsx`, `archive.tsx`, `rules.tsx`) |
+| Plan editor sections: **Notes**, **Options** (priority, model, kind of build, tags), **Steps**, each collapsible; the header stays when collapsed; open / closed remembered per section (setting `build-studio.section.<notes\|options\|steps>`, defaults open / collapsed / open) | `web/plans.tsx` `PlanSection`, `web/api.ts` `setSection`; commands `build-studio.collapse-<section>`, `build-studio.open-<section>`, `build-studio.section:<section>:<open\|collapse\|flip>` (voice "collapse notes", "open options") |
 | Right-click menus (only the target's actions) | `web/ctxmenu.tsx`; every item is a `build-studio.*` action |
 | Self-test | `python3 apps/console-web/plugins/build-studio/test.py` (CI) |
 

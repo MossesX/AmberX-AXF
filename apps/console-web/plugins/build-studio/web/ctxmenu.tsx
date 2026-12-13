@@ -11,7 +11,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { MenuItem } from '@console/axf/core';
 import { MenuList, MenuScroll, useMenuFit, useRuntime } from '@console/axf/react';
-import { MODELS, PRIORITIES, RULE_SCOPES, STATUSES, STUDIO_MOVES, byId, getStore, ruleById, type Item, type Rule, type Status } from './api';
+import { MODELS, PRIORITIES, RULE_SCOPES, SECTIONS, SECTION_LABELS, STATUSES, STUDIO_MOVES, byId, getStore, ruleById, type Item, type Rule, type Status } from './api';
 
 const enc = encodeURIComponent;
 export const act = (verb: string, ...args: (string | number)[]) => `build-studio.${verb}${args.length ? ':' + args.map((a) => enc(String(a))).join(':') : ''}`;
@@ -53,13 +53,21 @@ function recallItems(it: Item): Entry[] {
   ];
 }
 
+/** The open plan editor's sections: collapse the open ones, open the collapsed ones. */
+function sectionItems(): Entry[] {
+  const open = getStore().sections;
+  return SECTIONS.map((k) => (open[k] ? item(`collapse-${k}`, `Collapse ${SECTION_LABELS[k]}`, 'chevron-down', act(`collapse-${k}`))
+    : item(`open-${k}`, `Open ${SECTION_LABELS[k]}`, 'chevron-right', act(`open-${k}`))));
+}
+
 function planMenu(it: Item, where: 'plans' | 'orchestrator'): Entry[] {
   const ed = it.editable;
   const q = it.status === 'queued';
   return groups(
     [where === 'plans' ? item('open', 'Open in the editor', 'edit', act('select', it.id)) : item('details', 'Details', 'info', act('details', it.id)),
       ...(where === 'orchestrator' && ed ? [item('edit', 'Edit in Plans', 'edit', act('select', it.id))] : []),
-      ...(where === 'plans' && it.stage !== 'plan' ? [item('details', 'Show in the Orchestrator', 'layers', act('details', it.id))] : [])],
+      ...(where === 'plans' && it.stage !== 'plan' ? [item('details', 'Show in the Orchestrator', 'layers', act('details', it.id))] : []),
+      ...(where === 'plans' && getStore().selected === it.id ? sub('sections', 'Sections', 'layers', sectionItems()) : [])],
     [...sub('arrow-right', 'Send to…', 'arrow-right', sendItems(it)), ...sub('recall', 'Recall', 'undo', recallItems(it)),
       ...(q ? sub('queue', 'Queue order', 'list', [item('q-up', 'Earlier', 'chevron-up', act('queue-move', it.id, -1)), item('q-down', 'Later', 'chevron-down', act('queue-move', it.id, 1))]) : [])],
     ed ? [item('add-step', 'Add a step', 'plus', act('step-add', it.id, 'end')),

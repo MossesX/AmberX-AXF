@@ -9,6 +9,7 @@ import { PluginLifecyclePanel } from '@console/pluginLifecycle';
 import {
   DIALOGS, FOLDER, ID, TITLE, VIEW, addPlan, addStep, archivePlan, archiveSend, archiveStep, bindRuntime, byId, copyText, duplicatePlan, editPlan, editStep, getStore,
   movePlan, moveStep, openArchiveRow, patchStore, planText, queueMove, recall, reload, reloadArchive, removePlan, removeStep, say, send, toggleFilter, toggleStep, undo, unarchive,
+  SECTIONS, setSection, type Section,
   addRule, moveRule, removeRule, ruleById, ruleOn, ruleScope, ruleText, setShowOff, undoRule, editRule, TABS,
   pausePipeline, resumePipeline, api, type ArchiveFull, type Tab,
 } from './api';
@@ -44,6 +45,20 @@ export const plugin: AxfWebLibrary = {
     actions.register('build-studio.focus', ([ref = '']) => { rt.navigate(VIEW); void reload().then(() => { const it = find(ref); if (it) patchStore(it.stage === 'plan' ? { tab: 'plans', selected: it.id } : { tab: 'orchestrator', build: it.id }); }); }, { label: 'Build Studio: open one plan or build (id or words)', effect: 'navigate' });
     actions.register('build-studio.select', ([id = '']) => { rt.navigate(VIEW); patchStore({ tab: 'plans', selected: id }); }, { label: 'Build Studio: open a plan in the editor', searchable: false });
     actions.register('build-studio.details', ([id = '']) => { rt.navigate(VIEW); patchStore({ tab: 'orchestrator', build: id }); }, { label: 'Build Studio: open a build\'s details', searchable: false });
+    // the plan editor's sections: open, collapse or flip (remembered per device); one plain command per section and
+    // verb, literal so the inventory sees it, and voice ("collapse notes", "open options") finds it by its label; plus one
+    // that takes the section and how
+    actions.register('build-studio.collapse-notes', () => setSection('notes', false), { label: 'Build Studio: collapse notes (plan editor)', params: false, effect: 'navigate' });
+    actions.register('build-studio.open-notes', () => setSection('notes', true), { label: 'Build Studio: open notes (plan editor)', params: false, effect: 'navigate' });
+    actions.register('build-studio.collapse-options', () => setSection('options', false), { label: 'Build Studio: collapse options (plan editor)', params: false, effect: 'navigate' });
+    actions.register('build-studio.open-options', () => setSection('options', true), { label: 'Build Studio: open options (plan editor)', params: false, effect: 'navigate' });
+    actions.register('build-studio.collapse-steps', () => setSection('steps', false), { label: 'Build Studio: collapse steps (plan editor)', params: false, effect: 'navigate' });
+    actions.register('build-studio.open-steps', () => setSection('steps', true), { label: 'Build Studio: open steps (plan editor)', params: false, effect: 'navigate' });
+    actions.register('build-studio.section', ([k = '', how = '']) => {
+      const sec = k.toLowerCase() as Section;
+      if (!SECTIONS.includes(sec)) { rt.toast(`No section ${k || '(none named)'}: notes, options or steps.`, 'warning', TITLE); return; }
+      setSection(sec, /^(open|expand|show)$/i.test(how) ? true : /^(collapse|close|hide)$/i.test(how) ? false : undefined);
+    }, { label: 'Build Studio: open, collapse or flip a plan editor section (notes, options, steps; open, collapse or flip)', effect: 'navigate', searchable: false });
     actions.register('build-studio.reload', () => { void reload(); if (getStore().tab === 'archive') void reloadArchive(); }, { label: 'Build Studio: reload', params: false });
 
     // plans

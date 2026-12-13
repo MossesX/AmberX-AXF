@@ -63,6 +63,12 @@ export interface ArchivePage { rows: ArchiveRow[]; total: number; offset: number
 
 /* ---------------------------------------------------------------- the store */
 
+/** The plan editor's collapsible sections, top to bottom; Notes and Steps start open, Options starts collapsed. */
+export const SECTIONS = ['notes', 'options', 'steps'] as const;
+export type Section = (typeof SECTIONS)[number];
+export const SECTION_LABELS: Record<Section, string> = { notes: 'Notes', options: 'Options', steps: 'Steps' };
+export const SECTION_DEFAULTS: Record<Section, boolean> = { notes: true, options: false, steps: true };
+
 export interface ArchiveQuery { q: string; source: string; kind: string; limit: number }
 interface Store {
   state: State | null; error: string; busy: boolean;
@@ -73,11 +79,14 @@ interface Store {
   rule: string | null; showOff: boolean;
   editStep: string | null;
   expanded: string[];
+  /** the plan editor's sections: open (true) or collapsed (false), remembered per device */
+  sections: Record<Section, boolean>;
 }
 let store: Store = {
   state: null, error: '', busy: false, tab: 'plans', selected: null, build: null,
   archive: null, archiveError: '', query: { q: '', source: '', kind: '', limit: 100 }, openRow: null,
   filters: { plans: ['planned', 'pending'], orchestrator: ['pending', 'queued', 'pipeline'] }, rule: null, showOff: true, editStep: null, expanded: [],
+  sections: { ...SECTION_DEFAULTS },
 };
 const subs = new Set<() => void>();
 const set = (p: Partial<Store>) => { store = { ...store, ...p }; subs.forEach((f) => f()); };
@@ -87,8 +96,20 @@ export const bindRuntime = (r: AxfRuntime) => {
   rt = r;
   // the status filters are remembered (per device, like the grids' columns)
   const read = (tab: 'plans' | 'orchestrator') => { const v = r.settings.get(`build-studio.filters.${tab}`); return Array.isArray(v) ? (v as string[]) : store.filters[tab]; };
-  set({ filters: { plans: read('plans'), orchestrator: read('orchestrator') }, showOff: r.settings.get('build-studio.rules.showOff') !== false });
+  const open = (k: Section) => { const v = r.settings.get(`build-studio.section.${k}`); return typeof v === 'boolean' ? v : SECTION_DEFAULTS[k]; };
+  set({
+    filters: { plans: read('plans'), orchestrator: read('orchestrator') }, showOff: r.settings.get('build-studio.rules.showOff') !== false,
+    sections: Object.fromEntries(SECTIONS.map((k) => [k, open(k)])) as Record<Section, boolean>,
+  });
 };
+
+/** Open, collapse or flip one section of the plan editor (the header tap, the menu, voice "collapse notes"). Remembered per device. */
+export function setSection(k: Section, open?: boolean) {
+  if (!SECTIONS.includes(k)) return;
+  const v = open ?? !store.sections[k];
+  set({ sections: { ...store.sections, [k]: v } });
+  rt?.settings.set(`build-studio.section.${k}`, v);
+}
 
 /** List the rules that are off too, or only the ones that are on (remembered per device). */
 export function setShowOff(on?: boolean) {
