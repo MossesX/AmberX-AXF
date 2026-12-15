@@ -158,6 +158,28 @@ const state = (u: { list(): { name: string; state: string }[] }, name: string) =
   u.add([{ file: bytes(8), folder: 'inbox', name: 'e.mp4' }]); await settle(u);
   eq([state(u, 'e.mp4'), s.log.filter((l) => l.startsWith('start')).length], ['done', 2], 'an upload the server no longer has is started again');
 }
+{ // a 2 GB file (past 2^31 bytes) in the 8 MB pieces the real server asks for, with a drop past the first gigabyte
+  const MB = 1024 * 1024; const BIG = 2 * 1024 * MB + 4321; const PIECE = 8 * MB;
+  const s = server(PIECE); const { u, finished } = make(s);
+  const ranges: [number, number][] = [];
+  // a stand-in file: nothing is held in memory, a slice only knows its length (what the queue and the server count)
+  const file = { size: BIG, slice: (a: number, z: number) => { ranges.push([a, z]); return { length: z - a }; } };
+  const dropAt = 130 * PIECE;
+  s.faults.push((op, _uid, offset) => (op === 'send' && offset === dropAt ? Object.assign(err(0, 'The connection dropped.'), { half: true }) : null));
+  u.add([{ file: file as never, folder: 'inbox', name: 'two gigabytes.mkv' }]);
+  for (let i = 0; i < 20000 && u.busy(); i++) await new Promise((r) => setTimeout(r, 1));
+  const row = u.list()[0];
+  eq([row.state, row.sent, row.size, finished], ['done', BIG, BIG, ['two gigabytes.mkv']], 'a 2 GB file ends done with every byte counted');
+  const sends = s.log.filter((l) => l.startsWith('send'));
+  eq([sends.length, sends[0], sends.at(-1)], [Math.ceil(BIG / PIECE), `send 0+${PIECE}`, `send ${BIG - PIECE / 2 - 4321}+${PIECE / 2 + 4321}`], 'in 8 MB pieces, the last one ending past 2^31 bytes');
+  const resumed = ranges.findIndex(([a]) => a === dropAt + PIECE / 2);
+  check(resumed > 0 && ranges[resumed - 1][0] === dropAt && dropAt > 2 ** 30 && s.log.includes(`status inbox/two gigabytes.mkv:${BIG}`), 'a drop past the first gigabyte carries on from the byte the server has, not from the start');
+  let at = 0; let whole = true;
+  for (const [a, z] of ranges) { if (a !== at || z <= a || z > BIG) whole = false; at = a === dropAt ? dropAt + PIECE / 2 : z; }
+  check(whole && at === BIG, 'every byte is sent once and in order (but the half piece the drop lost on the way)');
+  eq([percent(row), percent({ sent: 2 ** 31, size: BIG, state: 'sending' }) < 100, nextRange(2 ** 31, BIG, PIECE)], [100, true, { start: 2 ** 31, end: BIG }], 'progress and ranges read right past 2^31');
+  check(/^2(\.0+)? GB$/.test(formatBytes(BIG)), `and its size reads as 2 GB (${formatBytes(BIG)})`);
+}
 { // a refusal that another try can't fix stops at once; a dead connection stops after the tries run out
   const s = server(4); const { u } = make(s);
   s.faults.push((op) => (op === 'start' ? err(507, 'Not enough disk space.') : null));

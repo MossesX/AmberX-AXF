@@ -3,10 +3,12 @@
 
 Covers: an upload in pieces of any type; picking an upload up after a break (by its id, and by starting it again);
 a piece at the wrong offset, a piece that is too big and a piece cut off midway; a file bigger than one request may
-carry; names that are taken (numbered, replaced, refused); list, rename, move, delete and download (whole and by
+carry; a connection that really drops (a real server on a real socket, the client hangs up midway through a piece,
+twice); a 2 GB file (past 2^31 bytes, with a break on the way, checked byte for byte; needs 4 GB of free disk); names that are taken (numbered, replaced, refused); list, rename, move, delete and download (whole and by
 Range) of files; folders (make, rename, delete, delete with files); names that would leave the store; uploads that
 went stale; that nothing is written but the files themselves; that the routes are only reachable through the
-console's login; Voice Cut; and the axHub service (the MCP endpoint and every tool: list, info, fetch, Voice Cut).
+console's login; Voice Cut, on made clips and on a real one with speech over music (on a machine without ffmpeg the
+test gets it the way the console does; in CI a skipped run is a failure); and the axHub service (the MCP endpoint and every tool: list, info, fetch, Voice Cut).
 
     python3 apps/console-web/plugins/media-drop/test.py
 """
@@ -238,6 +240,148 @@ try:
     store_mod.shutil.disk_usage = old
     ok(r.status_code == 507 and c.get("/p/uploads").json()["uploads"] == [], "a file that would fill the disk is refused before a byte is sent", r.text)
 
+    # ── a connection that really drops: a real server on a real socket, the client hangs up midway ───────────────
+    import socket
+    import threading
+
+    import httpx
+    import uvicorn
+
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    port = listener.getsockname()[1]
+    wire_srv = uvicorn.Server(uvicorn.Config(app, log_level="error", lifespan="off"))
+    wire_thread = threading.Thread(target=wire_srv.run, kwargs={"sockets": [listener]}, daemon=True)
+    wire_thread.start()
+    for _ in range(200):
+        if wire_srv.started:
+            break
+        time.sleep(0.05)
+
+    def let_go(uid: str) -> None:   # the server has noticed the hang-up and no request holds the upload any more
+        time.sleep(0.1)
+        for _ in range(200):
+            lock = mod._locks.get(uid)
+            if lock is None or not lock.locked():
+                return
+            time.sleep(0.05)
+
+    try:
+        w = httpx.Client(base_url=f"http://127.0.0.1:{port}/p", timeout=60)
+        buf = mod.WRITE_BUFFER_BYTES
+        wire = blob(5 * buf + 12_345, 7)
+        u = w.post("/uploads", json={"folder": "wire", "name": "phone clip.mp4", "size": len(wire)}).json()
+        # the piece says it carries the whole file; three write buffers and a bit arrive, then the line goes dead
+        sent = 3 * buf + 500
+        raw = socket.create_connection(("127.0.0.1", port))
+        raw.sendall(f"PUT /p/uploads/{u['id']}?offset=0 HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/octet-stream\r\nContent-Length: {len(wire)}\r\n\r\n".encode() + wire[:sent])
+        kept = 0
+        for _ in range(200):   # wait until the server has what was sent on disk, then hang up without a goodbye
+            kept = w.get(f"/uploads/{u['id']}").json()["offset"]
+            if kept >= 2 * buf:
+                break
+            time.sleep(0.05)
+        raw.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, __import__("struct").pack("ii", 1, 0))
+        raw.close()
+        let_go(u["id"])
+        stands = w.get(f"/uploads/{u['id']}").json()
+        part = next(p for p in (DATA / ".parts").rglob("*") if p.is_file() and p.stat().st_size)
+        ok(kept <= stands["offset"] <= sent and stands["offset"] >= 2 * buf and part.read_bytes() == wire[:stands["offset"]] and c.get("/p/files", params={"folder": "wire"}).status_code == 404,
+           f"a dropped connection (real socket, reset midway through a piece): what arrived is kept ({stands['offset']} of {sent} bytes sent), nothing is a file yet", stands)
+        again = w.post("/uploads", json={"folder": "wire", "name": "phone clip.mp4", "size": len(wire)}).json()
+        ok(again["id"] == u["id"] and again["resumed"] is True and again["offset"] == stands["offset"], "after the drop, starting the same upload again says where to carry on", again)
+        # the client never heard how far the piece got: sending it again from its start gets the right place back
+        r = w.put(f"/uploads/{u['id']}", params={"offset": 0}, content=wire[:10])
+        ok(r.status_code == 409 and r.json()["detail"]["offset"] == again["offset"], "a piece from the wrong place after the drop: 409 with the byte to send from", r.text)
+        off = again["offset"]
+        last = {}
+        while off < len(wire):
+            last = w.put(f"/uploads/{u['id']}", params={"offset": off}, content=wire[off:off + again["chunkSize"]]).json()
+            off = last["offset"]
+        ok(last.get("done") is True and (DATA / "wire" / "phone clip.mp4").read_bytes() == wire, "the upload goes on from there and the file lands whole, byte for byte, no byte sent twice")
+        # a drop in the last piece, then a second drop: every time it picks up, never from the start
+        u = w.post("/uploads", json={"folder": "wire", "name": "twice.mov", "size": len(wire)}).json()
+        offs = []
+        for cut_at in (buf + 10, 2 * buf + 10):
+            have = w.get(f"/uploads/{u['id']}").json()["offset"]
+            raw = socket.create_connection(("127.0.0.1", port))
+            raw.sendall(f"PUT /p/uploads/{u['id']}?offset={have} HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: {len(wire) - have}\r\n\r\n".encode() + wire[have:have + cut_at])
+            for _ in range(200):
+                if w.get(f"/uploads/{u['id']}").json()["offset"] >= have + (cut_at // buf) * buf:
+                    break
+                time.sleep(0.05)
+            raw.close()
+            let_go(u["id"])
+            offs.append(w.get(f"/uploads/{u['id']}").json()["offset"])
+        off = offs[-1]
+        while off < len(wire):
+            last = w.put(f"/uploads/{u['id']}", params={"offset": off}, content=wire[off:off + again["chunkSize"]]).json()
+            off = last["offset"]
+        ok(offs == [buf + 10, buf + 10 + 2 * buf + 10] and last.get("done") is True and (DATA / "wire" / "twice.mov").read_bytes() == wire,
+           f"two drops in one upload (a clean hang-up): every byte that arrived is kept ({offs[0]}, then {offs[1]}) and the file is whole", offs)
+        w.close()
+    finally:
+        wire_srv.should_exit = True
+        wire_thread.join(10)
+    ok(c.request("DELETE", "/p/folders", params={"folder": "wire", "recursive": True}).status_code == 200 and not any((DATA / ".parts").iterdir()), "the drops leave no part behind")
+
+    # ── a 2 GB file: past 2^31 bytes, sent in the pieces the server asks for, with a break on the way ─────────────
+    BIG = 2 * 1024 ** 3 + 4_321
+    free = shutil.disk_usage(TMP).free
+    if free < BIG + 2 * 1024 ** 3:
+        if os.environ.get("CI"):
+            ok(False, "a 2 GB file: the test machine has room for it", f"{free} bytes free")
+        else:
+            print(f"# skipped: the 2 GB file (only {free // 1024 ** 2} MB free in {TMP})")
+    else:
+        t0 = time.time()
+        u = c.post("/p/uploads", json={"folder": "big", "name": "two gigabytes.mkv", "size": BIG}).json()
+        step = u["chunkSize"]
+        base = blob(step, 9)
+
+        def piece(off: int) -> bytes:   # every piece differs (it starts with its own offset), so a misplaced one shows
+            return (off.to_bytes(8, "big") + base[8:])[:min(step, BIG - off)]
+
+        want = hashlib.sha256()
+        off = 0
+        stop_at = (BIG // 2 // step) * step + step   # a break just past the middle (over 2^30)
+        last = {}
+        while off < stop_at:
+            data = piece(off)
+            want.update(data)
+            last = c.put(f"/p/uploads/{u['id']}", params={"offset": off}, content=data).json()
+            off = last["offset"]
+        row = next(x for x in c.get("/p/uploads").json()["uploads"] if x["id"] == u["id"])
+        again = c.post("/p/uploads", json={"folder": "big", "name": "two gigabytes.mkv", "size": BIG}).json()
+        ok(row["offset"] == stop_at == again["offset"] and again["resumed"] is True and again["id"] == u["id"] and stop_at > 2 ** 30 and row["size"] == BIG,
+           f"2 GB: a break past the first gigabyte is picked up at byte {stop_at}", again)
+        while off < BIG:
+            data = piece(off)
+            want.update(data)
+            r = c.put(f"/p/uploads/{u['id']}", params={"offset": off}, content=data)
+            assert r.status_code == 200, (off, r.status_code, r.text)
+            last = r.json()
+            off = last["offset"]
+        landed = DATA / "big" / "two gigabytes.mkv"
+        ok(last.get("done") is True and last["offset"] == BIG and last["file"]["size"] == BIG and landed.stat().st_size == BIG and BIG > 2 ** 31,
+           f"2 GB: {BIG} bytes ({-(-BIG // step)} pieces) land as one file", {k: v for k, v in last.items() if k != "file"})
+        rows = c.get("/p/files", params={"folder": "big"}).json()["files"]
+        fo = {f["folder"]: f for f in c.get("/p/folders").json()["folders"]}
+        ok(rows[0]["size"] == BIG and fo["big"]["bytes"] == BIG and c.get("/p/status").json()["storage"]["bytes"] >= BIG, "2 GB: the list, the folder and the storage total all carry the full size")
+        info = c.get("/p/files/info", params={"folder": "big", "name": "two gigabytes.mkv", "hash": True}).json()["file"]
+        ok(info["sha256"] == want.hexdigest(), "2 GB: the file on disk is byte for byte what was sent (SHA-256 of all of it)", info)
+        edge = 2 ** 31 - 8
+        r = c.get("/p/files/download", params={"folder": "big", "name": "two gigabytes.mkv"}, headers={"Range": f"bytes={edge}-{edge + 15}"})
+        at = (edge // step) * step
+        ok(r.status_code == 206 and r.headers["content-range"] == f"bytes {edge}-{edge + 15}/{BIG}" and r.content == piece(at)[-8:] + piece(at + step)[:8],
+           "2 GB: a Range download across the 2^31 byte line gives the right bytes", r.headers.get("content-range"))
+        r = c.get("/p/files/download", params={"folder": "big", "name": "two gigabytes.mkv"}, headers={"Range": f"bytes={BIG - 5}-"})
+        ok(r.status_code == 206 and r.content == piece((BIG // step) * step)[-5:], "2 GB: and its last bytes")
+        r = c.post("/p/files/rename", json={"folder": "big", "name": "two gigabytes.mkv", "to": "moved.mkv", "toFolder": "big/kept"}).json()
+        ok(r["file"]["size"] == BIG and (DATA / "big/kept/moved.mkv").stat().st_size == BIG, "2 GB: rename and move keep it whole")
+        ok(c.request("DELETE", "/p/files", params={"folder": "big/kept", "name": "moved.mkv"}).status_code == 200 and c.request("DELETE", "/p/folders", params={"folder": "big"}).status_code == 200
+           and not (DATA / "big").exists() and not any((DATA / ".parts").iterdir()), f"2 GB: deleted again, nothing left behind ({time.time() - t0:.0f} s for all of it)")
+
     # ── nothing but the files; where Claude reads them; the login ───────────────────────────────────────────────
     everything = sorted(p.relative_to(TMP / "data").as_posix() for p in (TMP / "data").rglob("*") if p.is_file())
     ok(everything == sorted(f"files/{f['folder']}/{f['name']}" for f in c.get("/p/files").json()["files"]), "the data folder holds the uploaded files and nothing else (no index, no state file)", everything)
@@ -332,12 +476,22 @@ try:
             time.sleep(0.1)
         raise SystemExit("FAIL: a Voice Cut job never finished")
 
-    FF = vc.ffmpeg()
-    if not st["ready"] or np is None:
+    if not st["ready"]:
         (DATA / "clips").mkdir(parents=True, exist_ok=True)
         (DATA / "clips" / "x.mp4").write_bytes(b"x")
-        if not st["ready"]:
-            ok(c.post("/p/voicecut/scan", json={"folder": "clips", "name": "x.mp4"}).status_code == 503, "voice cut: without its tools a run is refused in plain words")
+        ok(c.post("/p/voicecut/scan", json={"folder": "clips", "name": "x.mp4"}).status_code == 503, "voice cut: without its tools a run is refused in plain words")
+        # then get them the way the console does (Get what's missing: pip download into the data folder), so the real
+        # runs below happen on a machine with no ffmpeg of its own too. Offline it stays a skip; in CI it must work.
+        need = list(st["need"])
+        r = c.post("/p/voicecut/setup")
+        st = c.get("/p/voicecut/status").json()
+        if st["ready"] or os.environ.get("CI"):
+            ok(r.status_code == 200 and st["ready"] and ("ffmpeg" not in need or any((TMP / "data" / "tools").glob("ffmpeg*"))),
+               f"voice cut: Get what's missing brings {' and '.join(need)} into the data folder and Voice Cut can run", r.text[:300])
+    FF = vc.ffmpeg()
+    if os.environ.get("CI") and (not st["ready"] or np is None):
+        ok(False, "voice cut: CI runs the real clips (numpy, the voice model and ffmpeg are there)", st.get("need"))
+    if not st["ready"] or np is None:
         print(f"# skipped: Voice Cut runs (needs {', '.join(st['need']) or 'numpy'}; set AXF_FFMPEG / AXF_VOICECUT_MODEL to run them)")
     else:
         (DATA / "vc").mkdir(parents=True, exist_ok=True)

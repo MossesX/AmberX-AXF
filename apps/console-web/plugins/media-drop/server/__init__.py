@@ -61,8 +61,9 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
+from starlette.requests import ClientDisconnect
 
 import console_context as cx
 
@@ -231,6 +232,7 @@ async def upload_piece(uid: str, request: Request, offset: int) -> Any:
         limit = min(room, MAX_CHUNK_BYTES)
         got = 0
         buf = bytearray()
+        dropped = False
         try:
             async for chunk in request.stream():
                 got += len(chunk)
@@ -242,9 +244,16 @@ async def upload_piece(uid: str, request: Request, offset: int) -> Any:
                     buf.clear()
             if buf and got <= limit:
                 await run_in_threadpool(fh.write, bytes(buf))
+        except ClientDisconnect:
+            # A connection that drops midway keeps what arrived, to the last byte: the next piece starts where it
+            # stopped. Nobody is left to answer, so this is not an error in the log.
+            if buf and got <= limit:
+                await run_in_threadpool(fh.write, bytes(buf))
+            dropped = True
         finally:
-            # A connection that drops midway keeps what arrived: the next piece starts where it stopped.
             await run_in_threadpool(fh.close)
+        if dropped:
+            return Response(status_code=499)
         if got > limit:
             await _call(s.cut_part, uid, have)
             return JSONResponse({"detail": {"message": f"The piece is too big: at most {limit} bytes fit here.", "offset": have}}, status_code=413)
