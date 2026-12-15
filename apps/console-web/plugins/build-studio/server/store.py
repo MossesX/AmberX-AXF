@@ -1,8 +1,8 @@
 """Where Build Studio keeps things (data-store@1, through the console's data layer; never a file of its own).
 
   live     plugins/build-studio/store.json         plans and builds, their steps and the undo list; the rules table
-                                                     (axf-data: build_studio_items + build_studio_steps + build_studio_rules,
-                                                     head in store_heads)
+                                                     and the app list (axf-data: build_studio_items + build_studio_steps +
+                                                     build_studio_rules + build_studio_apps, head in store_heads)
   archive  plugins/build-studio/archive/<id>.json   one key per archived plan, step or old build record
                                                      (axf-data: build_studio_archive, one row each)
 
@@ -18,6 +18,7 @@ from typing import Any, Iterator
 
 import data_store as ds
 
+from . import apps as A
 from . import model as M
 from . import rules as R
 
@@ -37,10 +38,12 @@ class Store:
     # ── live ──
     def load(self) -> dict:
         raw = self.pd.read_json(STORE, M.empty())
-        return R.normalize(M.normalize(raw), raw if isinstance(raw, dict) else {})
+        src = raw if isinstance(raw, dict) else {}
+        return A.normalize(R.normalize(M.normalize(raw), src), src)
 
     def save(self, doc: dict) -> dict:
         doc["rev"] = int(doc.get("rev") or 0) + 1
+        A.sync(doc)   # a 'new app' plan made or changed in this write adds its app with it
         self.pd.write_json(STORE, doc, indent=1)
         return doc
 
@@ -108,6 +111,7 @@ class Store:
         ops: list[dict] = []
         if doc is not None:
             doc["rev"] = int(doc.get("rev") or 0) + 1
+            A.sync(doc)
             ops.append({"op": "put", "path": self.pd.path(STORE), "data": doc})
         ops += [{"op": "put", "path": self._path(r["id"]), "data": r} for r in put]
         ops += [{"op": "delete", "path": self._path(i)} for i in delete]

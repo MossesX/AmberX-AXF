@@ -4,7 +4,7 @@
   "id": "build-studio-plans",
   "name": "Build Studio: Plans",
   "version": "1.0.0",
-  "description": "The Plans tab toolbar: start a plan, undo the last removal, choose which statuses the grid shows, reload.",
+  "description": "The Plans tab toolbar: start a plan, undo the last removal, choose which statuses the grid shows, narrow it to a type and an app (they combine: every fix for one app), list it by app, reload.",
   "author": "AmberX AXF",
   "tags": [
     "page",
@@ -93,9 +93,69 @@
         ]
       },
       {
+        "id": "type",
+        "label": "Only the type",
+        "items": [
+          {
+            "id": "type-fix",
+            "icon": "hammer",
+            "label": "Fixes",
+            "action": "build-studio.filter-type:fix",
+            "checked": "state:filter.type.fix",
+            "priority": 190
+          },
+          {
+            "id": "type-feature",
+            "icon": "sparkles",
+            "label": "Features",
+            "action": "build-studio.filter-type:feature",
+            "checked": "state:filter.type.feature",
+            "priority": 185
+          },
+          {
+            "id": "type-new-app",
+            "icon": "rocket",
+            "label": "New apps",
+            "action": "build-studio.filter-type:new-app",
+            "checked": "state:filter.type.new-app",
+            "priority": 180
+          }
+        ]
+      },
+      {
+        "id": "app",
+        "label": "Only the app",
+        "provider": "build-studio.apps",
+        "max": 12,
+        "priority": 170,
+        "items": []
+      },
+      {
+        "id": "filtered",
+        "label": "Filters",
+        "items": [
+          {
+            "id": "clear-filters",
+            "icon": "x",
+            "label": "Every type and app",
+            "action": "build-studio.filter-clear",
+            "enabledWhen": "planFiltered",
+            "priority": 160
+          }
+        ]
+      },
+      {
         "id": "view",
         "label": "View",
         "items": [
+          {
+            "id": "by-app",
+            "icon": "box",
+            "label": "By app",
+            "action": "build-studio.by-app",
+            "checked": "state:byApp",
+            "priority": 255
+          },
           {
             "id": "reload",
             "icon": "refresh",

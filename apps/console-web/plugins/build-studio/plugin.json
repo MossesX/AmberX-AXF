@@ -125,13 +125,13 @@
         "route": "POST /add",
         "id": "add",
         "title": "A new plan (always planned)",
-        "description": "A new plan (always planned): {title, notes?, priority?, model?, tags?, scopes? (ui, server, data…: which rules it reads), index? (default the top), steps? [titles]}."
+        "description": "A new plan (always planned): {title, notes?, type? (fix, feature, new-app), app? (framework, console, a plugin or app name), priority?, model?, tags?, scopes? (ui, server, data…: which rules it reads), index? (default the top), steps? [titles]}."
       },
       {
         "route": "POST /edit",
         "id": "edit",
         "title": "Change a plan",
-        "description": "Change a plan: {id, patch: {title?, notes?, priority?, model?, tags?, scopes?}}."
+        "description": "Change a plan: {id, patch: {title?, notes?, type?, app?, priority?, model?, tags?, scopes?}}."
       },
       {
         "route": "POST /remove",
@@ -260,7 +260,7 @@
         "route": "POST /say",
         "id": "say",
         "title": "One spoken sentence → the change it means",
-        "description": "One spoken sentence → the change it means: new plan X, add step Y to X, send X to pending / queued, queue X, send X as an emergency, recall X, archive X, unarchive X, rename X to Y, mark step N of X done, remove X, undo; new rule X, turn on / off rule X, delete rule X, undo rule."
+        "description": "One spoken sentence → the change it means: new plan X, new fix / feature / new app X (for <app> called X), add feature X to <app>, set the type of X to fix, set the app of X to <app>, add step Y to X, send X to pending / queued, queue X, send X as an emergency, recall X, archive X, unarchive X, rename X to Y, mark step N of X done, remove X, undo; new rule X, turn on / off rule X, delete rule X, undo rule."
       },
       {
         "route": "GET /rules",
@@ -323,6 +323,31 @@
         "id": "rules-seed",
         "title": "Add Build Studio's seed rule if it was never seeded (idempotent)",
         "description": "Add Build Studio's seed rule (\"Every action is a command\") if it was never seeded. Idempotent: a second run adds nothing, and a seeded rule that was deleted stays deleted."
+      },
+      {
+        "route": "GET /apps",
+        "id": "apps",
+        "title": "The app list: every app a plan can be built in",
+        "description": "The app list: every app a plan can be built in (id, name, description, where it came from, how many plans name it). Seeded with the framework, the console and Media Drop; a 'new app' plan adds its app.",
+        "readOnly": true
+      },
+      {
+        "route": "POST /app-add",
+        "id": "app-add",
+        "title": "Add an app to the app list",
+        "description": "Add an app to the app list: {name, description?, id? (default: the name as a slug, \"Media Drop\" → media-drop)}."
+      },
+      {
+        "route": "POST /app-edit",
+        "id": "app-edit",
+        "title": "Change an app's name or description",
+        "description": "Change an app in the app list: {id (id or name), patch: {name?, description?}}. Its id never changes."
+      },
+      {
+        "route": "POST /app-remove",
+        "id": "app-remove",
+        "title": "Take an app off the app list",
+        "description": "Take an app off the app list: {id (id or name)}. Plans that name it keep their app; app-add puts it back."
       }
     ]
   },

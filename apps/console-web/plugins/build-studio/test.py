@@ -2,7 +2,8 @@
 """Self-test for Build Studio (build-studio@1): status moves (allowed and refused), the stub pipeline, step and plan
 editing with undo, the archive (move, restore, send, delete forever) as one transaction, the idempotent import with its
 counts, the pipeline contract's helpers (parallel groups by files, retest only what a fix touches), voice, the rules
-table (CRUD, order, on / off, scopes, undo, the idempotent seed, the one read, the rules in every step's brief), and that
+table (CRUD, order, on / off, scopes, undo, the idempotent seed, the one read, the rules in every step's brief), the app
+list (the seed, add / edit / remove, a 'new app' plan adding its app), and that
 reading live data never reads the archive. Runs twice: data-store local (files) and cutover against an in-process
 axf-data (services/axf-data, real data-batch@1).
 
@@ -213,6 +214,38 @@ def run_suite(mode: str) -> None:
     it = get(f"item/{pid}")["item"]
     check(it["title"] == "Renamed" and it["notes"] == "x\ny" and it["priority"] == "P0", "rename a plan and edit its notes")
     post("edit", {"id": pid, "patch": {"status": "landed"}}, 400)
+    # type and app (contract.json → types / apps): set, cleared, refused; worked out for a new plan and backfilled once for an old one
+    check(M.TYPES == ["", "new-app", "fix", "feature"] and all(k in it for k in ("type", "app")), "every plan carries a type and an app")
+    post("edit", {"id": pid, "patch": {"type": "fix", "app": "Media Drop"}})
+    it = get(f"item/{pid}")["item"]
+    check(it["type"] == "fix" and it["app"] == "media-drop", "set a plan's type and app (the app is kept as a slug)")
+    post("edit", {"id": pid, "patch": {"type": "chore"}}, 400)
+    post("edit", {"id": pid, "patch": {"app": "!!"}}, 400)
+    post("edit", {"id": pid, "patch": {"type": "", "app": ""}})
+    it = get(f"item/{pid}")["item"]
+    check(it["type"] == "" and it["app"] == "", "clear them, and a cleared one stays blank (never worked out again)")
+    n = post("add", {"title": "Fix the queue order", "steps": [{"title": "s", "files": ["apps/console-web/plugins/build-studio/server/model.py", "framework/core/x.ts",
+                                                                                         "apps/console-web/plugins/build-studio/test.py"]}]})["item"]
+    check(n["type"] == "fix" and n["app"] == "build-studio", "a new plan's type comes from its title, its app from the files it touches (most files wins)")
+    n2 = post("add", {"title": "Fix the queue order", "type": "feature", "app": "framework"})["item"]
+    check(n2["type"] == "feature" and n2["app"] == "framework", "a type and app given with a new plan are kept as given")
+    post("add", {"title": "x", "type": "chore"}, 400)
+    for i in (n, n2):
+        post("remove", {"id": i["id"]})
+    cases = [("apps/console-web/src/views/a.tsx", "console"), ("./framework/core/a.ts", "framework"), ("apps/media-drop/src/a.ts", "media-drop"),
+             ("services/axf-data/tables.py", "axf-data"), (".github/workflows/ci.yml", "deploy"), ("apps/console-web/plugins/sample-plugin/a.py", "sample-plugin"),
+             ("_claude/THREADS.md", ""), ("README.md", "")]
+    check(all(M.app_of_path(p) == a for p, a in cases), "a file's app: a plugin, app or service by its folder, the console and framework by their paths, else none")
+    check([M.infer_type(t) for t in ("New app: Media Drop", "Banner is broken on phones", "Add a level toolbar", "Rename the tabs", "Prefix cleanup")]
+          == ["new-app", "fix", "feature", "", ""], "a plan's type from its title, blank when the title doesn't say (whole words only)")
+    old = M.normalize({"items": [
+        {"id": "o1", "title": "Build Studio: fix the undo label"},
+        {"id": "o2", "title": "Tidy things", "notes": "See apps/expenses/src/app/page.tsx.", "steps": [{"title": "edit apps/expenses/package.json"}]},
+        {"id": "o3", "title": "New app: Media Drop"}, {"id": "o4", "title": "Rename the tabs"}, {"id": "o5", "title": "Fix the framework tab group", "type": "", "app": ""},
+    ]})["items"]
+    check([(i["type"], i["app"]) for i in old] == [("fix", "build-studio"), ("", "expenses"), ("new-app", "media-drop"), ("", ""), ("", "")],
+          "backfill: a plan from before the fields gets them from its title, files and notes; unknowns and saved blanks stay blank")
+    check(M.normalize({"items": old})["items"] == old, "and a backfilled store reads back the same")
     d = post("duplicate", {"id": pid})["item"]
     check(d["status"] == "planned" and d["title"] == "Renamed (copy)" and len(d["steps"]) == len(it["steps"]) and d["steps"][0]["id"] != it["steps"][0]["id"], "duplicate a plan")
     order = [i["id"] for i in items()]
@@ -437,6 +470,76 @@ def run_rules(mode: str) -> None:
     check(r["understood"] and get("rules")["rules"][-1]["title"] == "Keep it short", "say: undo rule")
 
 
+def run_apps(mode: str) -> None:
+    """The app list: the seed (once, a removed seed app stays removed), add / edit / remove, and a 'new app' plan
+    adding its app."""
+    print(f"\nBuild Studio app list ({mode})")
+    fresh(mode)
+    apps = get("apps")["apps"]
+    check([(a["id"], a["name"], a["source"]) for a in apps] == [("framework", "Framework", "seed"), ("console", "Dev Console", "seed"), ("media-drop", "Media Drop", "seed")]
+          and all(a["description"] and a["plans"] == 0 for a in apps), "an empty store lists the seed: the framework, the console and Media Drop, each with a description")
+    check(get("apps")["apps"] == apps and get("state")["apps"] == apps, "reading again gives the same rows (state carries them too)")
+    r = post("app-add", {"name": "Expense Tracker", "description": "  Receipts and reports.  "})
+    check(r["app"]["id"] == "expense-tracker" and r["app"]["description"] == "Receipts and reports." and r["app"]["createdBy"] == "Brett" and r["app"]["source"] == ""
+          and "Expense Tracker" in r["say"], "add an app: its id is the name as a slug")
+    check(post("app-add", {"name": "Molly", "id": "molly"})["app"]["id"] == "molly", "add an app with its own id")
+    post("app-add", {"name": "Expense tracker"}, 409)
+    post("app-add", {"name": ""}, 400)
+    post("app-add", {"name": "Odd", "id": "!!"}, 400)
+    check([a["id"] for a in get("apps")["apps"]] == ["framework", "console", "media-drop", "expense-tracker", "molly"], "a second app with the same id, no name or a bad id is refused")
+    r = post("app-edit", {"id": "Expense Tracker", "patch": {"name": "Expenses", "description": "Money out."}})
+    check(r["app"]["id"] == "expense-tracker" and r["app"]["name"] == "Expenses" and r["app"]["description"] == "Money out." and r["app"]["updatedBy"] == "Brett",
+          "edit an app found by its name: the name and description change, the id stays")
+    post("app-edit", {"id": "expense-tracker", "patch": {"id": "x"}}, 400)
+    post("app-edit", {"id": "nope", "patch": {"name": "x"}}, 404)
+    post("app-remove", {"id": "nope"}, 404)
+    # a 'new app' plan adds its app
+    p1 = post("add", {"title": "New app: Photo Wall", "notes": "\nA wall of photos for the shop.\nMore later."})["item"]
+    apps = {a["id"]: a for a in get("apps")["apps"]}
+    check(p1["type"] == "new-app" and p1["app"] == "photo-wall" and apps["photo-wall"]["name"] == "Photo Wall" and apps["photo-wall"]["description"] == "A wall of photos for the shop."
+          and apps["photo-wall"]["source"] == f"plan:{p1['id']}" and apps["photo-wall"]["createdBy"] == "Brett" and apps["photo-wall"]["plans"] == 1, "a 'new app' plan adds its app: named from the title, described by the notes' first line")
+    n = len(apps)
+    post("add", {"title": "New app: Photo Wall"})
+    p2 = post("add", {"title": "New app: Media Drop", "notes": "Other words."})["item"]
+    apps = {a["id"]: a for a in get("apps")["apps"]}
+    check(len(apps) == n and apps["media-drop"]["description"] == "The Media Drop app." and apps["media-drop"]["plans"] == 1 and apps["photo-wall"]["plans"] == 2 and p2["app"] == "media-drop",
+          "a 'new app' plan for an app already listed adds nothing and leaves it as it is")
+    post("add", {"title": "Fix the banner", "app": "side-thing"})
+    p3 = post("add", {"title": "Something quite different", "type": "new-app"})["item"]
+    check("side-thing" not in [a["id"] for a in get("apps")["apps"]] and p3["app"] == "" and len(get("apps")["apps"]) == n, "a plan that isn't a new app, or names no app, adds none")
+    post("edit", {"id": p3["id"], "patch": {"app": "Night Shift"}})
+    a = {x["id"]: x for x in get("apps")["apps"]}.get("night-shift")
+    check(bool(a) and a["name"] == "Night Shift" and a["source"] == f"plan:{p3['id']}", "naming the app of a 'new app' plan later adds it then")
+    r = post("say", {"text": "new plan New app: Tip Jar"})
+    check(r["understood"] and "tip-jar" in [x["id"] for x in get("apps")["apps"]], "said: a new 'new app' plan adds its app too")
+    plan = plugin_services.get("plans@1").park("New app: Crew Board", "Who is on what.")["item"]
+    check(plan["app"] == "crew-board" and [x["description"] for x in plugin_services.get("build-studio@1").apps() if x["id"] == "crew-board"] == ["Who is on what."],
+          "plans@1 park adds a new app too; build-studio@1.apps() reads the list (id, name, description)")
+    # remove: plans keep their app, a removed seed stays removed, the rest of the store is untouched
+    r = post("app-remove", {"id": "media-drop"})
+    check(r["app"]["id"] == "media-drop" and "media-drop" not in [x["id"] for x in get("apps")["apps"]] and get(f"item/{p2['id']}")["item"]["app"] == "media-drop",
+          "remove an app: it leaves the list, plans that name it keep their app")
+    post("add", {"title": "Any other plan"})
+    check("media-drop" not in [x["id"] for x in get("apps")["apps"]] and [x["id"] for x in get("apps")["apps"]][:2] == ["framework", "console"], "a removed seed app is not seeded again")
+    check(post("app-add", {"name": "Media Drop"})["app"]["source"] == "", "a removed app can be added back by hand")
+    post("app-remove", {"id": "photo-wall"})
+    post("edit", {"id": p1["id"], "patch": {"notes": "Changed."}})
+    check("photo-wall" not in [x["id"] for x in get("apps")["apps"]], "an app that was removed is not put back by the plan that added it")
+    old = {"$axf": "build-studio-store@1", "rev": 4, "undo": [], "items": [{"id": "o1", "title": "New app: Back Room", "notes": "From before the list.", "createdAt": "2026-12-01T00:00:00.000Z"},
+                                                                         {"id": "o2", "title": "Fix the console banner"}]}
+    with STORE.LOCK:
+        STORE.get().pd.write_json(STORE.STORE, old, indent=1)
+    a1, a2 = get("apps")["apps"], get("apps")["apps"]
+    check(a1 == a2 and [(a["id"], a["source"], a["createdAt"]) for a in a1] == [("framework", "seed", a1[0]["createdAt"]), ("console", "seed", a1[1]["createdAt"]),
+          ("media-drop", "seed", a1[2]["createdAt"]), ("back-room", "plan:o1", "2026-12-01T00:00:00.000Z")],
+          "a store from before the list (and a plan written by another writer) gets the seed and its 'new app' plans' apps on load, the same every read")
+    post("add", {"title": "One more"})
+    if mode == "cutover":
+        doc = data.get("/v1/plugins/build-studio/store.json", headers={"authorization": "Bearer t"}).json()
+        check(bool(doc.get("apps")) and [a["id"] for a in doc["apps"]] == [x["id"] for x in get("apps")["apps"]] and {"media-drop", "plan:o1:back-room"} <= set(doc["appsSeeded"]),
+              "axf-data keeps the app list in the store document (rows of build_studio_apps on Postgres: services/axf-data/test_pg.py)")
+
+
 def run_pure() -> None:
     print("\nBuild Studio (contract helpers)")
     steps = [{"id": "s1", "files": ["a", "b"]}, {"id": "s2", "files": ["c"]}, {"id": "s3", "files": ["b"]}, {"id": "s4", "files": []}, {"id": "s5", "files": ["a"]}, {"id": "s6", "files": ["d"]}]
@@ -595,6 +698,138 @@ def run_brake_ui() -> None:
           "GET state carries control with every field the banner reads")
 
 
+def run_type_app_ui() -> None:
+    """Type and App on the Plans tab: pickers on the new-plan row and in the editor, toolbar filters that combine, and a
+    console-control action for every one of them (Build Studio rule: every action is a command)."""
+    print("\nBuild Studio (Type and App on the Plans tab)")
+    tb = json.loads((HERE / "assets/toolbar/build-studio-plans.json").read_text())
+    groups = {g["id"]: g for g in tb["data"]["groups"]}
+    types = [t["id"] for t in M.CONTRACT["types"]["list"]]
+    toggles = {i["action"]: i["checked"] for i in groups.get("type", {}).get("items", [])}
+    check(toggles == {f"build-studio.filter-type:{t}": f"state:filter.type.{t}" for t in types},
+          "Plans toolbar: one Type toggle per type in contract.json, each a console action, pressed from the page state")
+    check(groups.get("app", {}).get("provider") == "build-studio.apps" and groups["app"].get("items") == [],
+          "Plans toolbar: the App toggles are a live list (the app list), not a fixed set")
+    clear = (groups.get("filtered", {}).get("items") or [{}])[0]
+    check(clear.get("action") == "build-studio.filter-clear" and clear.get("enabledWhen") == "planFiltered", "Plans toolbar: one button clears both filters, enabled only while one narrows the grid")
+    web = {f: (HERE / "web" / f).read_text() for f in ("api.ts", "page.tsx", "index.tsx", "plans.tsx", "ctxmenu.tsx")}
+    check("(!f.type.length || f.type.includes(it.type || NONE)) && (!f.app.length || f.app.includes(it.app || NONE))" in web["api.ts"],
+          "the two filters combine (a plan must pass both; an empty one passes everything; none = not set)")
+    check("shownPlans(items, s.filters.plans, s.planFilter)" in web["plans.tsx"] and "rt.registerAppMenuProvider(APPS_PROVIDER" in web["plans.tsx"]
+          and "export const APPS_PROVIDER = 'build-studio.apps'" in web["plans.tsx"] and "checked: `state:filter.app.${a.id}`" in web["plans.tsx"],
+          "the grid applies both filters, and the page feeds the toolbar's App list from the app list")
+    check("type: Object.fromEntries(" in web["page.tsx"] and "app: Object.fromEntries(" in web["page.tsx"] and "planFiltered:" in web["page.tsx"],
+          "the page publishes filter.type, filter.app and planFiltered for the toolbar")
+    new_plan = web["plans.tsx"].split("export function NewPlan()")[1].split("export function TypePicker")[0]
+    editor = web["plans.tsx"].split("export function PlanEditor(")[1].split("export function Steps(")[0]
+    check(all("<TypePicker" in x and "<AppPicker" in x for x in (new_plan, editor)) and "addPlan({ title: t, ...(type ? { type } : {}), ...(app ? { app } : {}) })" in new_plan
+          and "editPlan(it.id, { type: v })" in editor and "editPlan(it.id, { app: v })" in editor,
+          "new plan and the plan editor both carry the Type and App pickers, saved through add / edit")
+    for a in ("build-studio.type", "build-studio.app", "build-studio.filter-type", "build-studio.filter-app", "build-studio.filter-clear"):
+        check(f"actions.register('{a}'," in web["index.tsx"], f"{a} is a console-control action (REST, MCP, voice, Ctrl+K)")
+    check("act('type', it.id, t.id)" in web["ctxmenu.tsx"] and "act('app', it.id, a.id)" in web["ctxmenu.tsx"] and "act(`filter-${dim}`, o.id)" in web["ctxmenu.tsx"],
+          "the right-click menu sets a plan's type and app and offers the same filters")
+    # the routes the pickers call: a picked type and app are kept, a blank one is worked out, and the list a filter reads carries both
+    it = post("add", {"title": "Share sheet crashes", "type": "feature", "app": "Media Drop"})["item"]
+    check(it["type"] == "feature" and it["app"] == "media-drop", "add keeps the picked type and app (the app as its slug)")
+    it = post("edit", {"id": it["id"], "patch": {"type": "fix", "app": ""}})["item"]
+    check(it["type"] == "fix" and it["app"] == "", "edit changes the type and clears the app")
+    row = next(x for x in get("state")["items"] if x["id"] == it["id"])
+    check(row["type"] == "fix" and row["app"] == "" and isinstance(get("state").get("apps"), list), "state carries type and app on every plan, and the app list the pickers offer")
+    post("remove", {"id": it["id"]})
+
+
+def run_by_app_ui() -> None:
+    """The Plans tab's By app view: a toolbar toggle, the apps as rows that open to their plans and builds with counts by
+    status, Add feature on every app row, and a console-control action for each of them."""
+    print("\nBuild Studio (By app on the Plans tab)")
+    tb = json.loads((HERE / "assets/toolbar/build-studio-plans.json").read_text())
+    view = {i["id"]: i for g in tb["data"]["groups"] if g["id"] == "view" for i in g["items"]}
+    check(view.get("by-app", {}).get("action") == "build-studio.by-app" and view["by-app"].get("checked") == "state:byApp",
+          "Plans toolbar: By app is a toggle, a console action, pressed from the page state")
+    web = {f: (HERE / "web" / f).read_text() for f in ("api.ts", "page.tsx", "index.tsx", "plans.tsx", "ctxmenu.tsx", "byapp.tsx")}
+    check("byApp: s.byApp" in web["page.tsx"] and "{s.byApp ? <ByApp narrowed={narrowed} /> :" in web["plans.tsx"],
+          "the page publishes byApp, and the Plans tab swaps its grid for the apps while it is on")
+    check("build-studio.plans.byApp" in web["api.ts"] and "build-studio.plans.appsOpen" in web["api.ts"], "the toggle and the open app rows are remembered")
+    check("plans: mine.filter((it) => it.stage === 'plan'), builds: mine.filter((it) => it.stage !== 'plan'), counts" in web["api.ts"]
+          and "items.some((it) => !it.app) ? [{ id: NONE, name: 'No app yet' }]" in web["api.ts"],
+          "every app carries its plans, its builds and its counts by status; plans with no app get their own row")
+    check("expanded={s.appsOpen} onToggleExpand={(id) => toggleAppOpen(id)} renderDetail={(r) => <AppDetail app={r} />}" in web["byapp.tsx"]
+          and "expanded={s.expanded} onToggleExpand=" in (HERE / "web/orchestrator.tsx").read_text(),
+          "an app row opens the way a build's row does in the Orchestrator (the framework grid's expandable rows)")
+    check('<AppItems title="Plans" items={app.plans}' in web["byapp.tsx"] and '<AppItems title="Builds" items={app.builds}' in web["byapp.tsx"] and "countText(r.counts" in web["byapp.tsx"],
+          "under an app: its plans, then its builds; on its row: the counts by status")
+    check("addFeature(r.id); }}>Add feature</Button>" in web["byapp.tsx"] and "rowCtx={(r) => ({ target: 'bs-app', payload: r.id })}" in web["byapp.tsx"]
+          and "item('add-feature', 'Add feature', 'plus', act('add-feature', id))" in web["ctxmenu.tsx"],
+          "Add feature is on every app row and in its right-click menu")
+    check("new CustomEvent('build-studio:new-plan', { detail: { type: 'feature', app } })" in web["api.ts"] and "setType(d.type ?? ''); setApp(d.app ?? '');" in web["plans.tsx"]
+          and "addPlan({ title: title.trim(), type: 'feature', ...(app ? { app } : {}) })" in web["api.ts"],
+          "Add feature opens the new-plan row with the app (and the type feature) preset; with a title it makes the plan at once")
+    for a in ("build-studio.by-app", "build-studio.app-open", "build-studio.add-feature"):
+        check(f"actions.register('{a}'," in web["index.tsx"], f"{a} is a console-control action (REST, MCP, voice, Ctrl+K)")
+    # what Add feature sends: a feature for that app, listed under it by the state the view reads
+    it = post("add", {"title": "Share to a contact", "type": "feature", "app": "media-drop"})["item"]
+    st = get("state")
+    row = next(x for x in st["items"] if x["id"] == it["id"])
+    check(row["type"] == "feature" and row["app"] == "media-drop" and row["stage"] == "plan" and any(a["id"] == "media-drop" for a in st["apps"]),
+          "a feature added for an app is a planned plan under that app in the state the view groups")
+    post("remove", {"id": it["id"]})
+
+
+def run_type_app_commands() -> None:
+    """Every Type / App control is a command: the console-control actions, the add and edit commands MCP and REST call
+    (build-studio_add, build-studio_edit) and the spoken sentences."""
+    print("\nBuild Studio (Type, App and By app as commands)")
+    index = (HERE / "web/index.tsx").read_text()
+    inv_file = HERE.parent.parent / "src/control/inventory.json"   # generated and never committed: checked when it is there
+    inv = inv_file.read_text() if inv_file.exists() else None
+    for a in ("new-plan", "type", "app", "filter-type", "filter-app", "filter-clear", "by-app", "app-open", "add-feature"):
+        check(f"actions.register('build-studio.{a}'," in index and (inv is None or f'"build-studio.{a}"' in inv), f"build-studio.{a}: a registered console-control action")
+    check("new CustomEvent('build-studio:new-plan', { detail: { type: type === NONE ? '' : type, app: app === NONE ? '' : app } })" in index,
+          "new-plan with no title sets the new-plan row's Type and App pickers")
+    cmds = {i["id"]: i for i in json.loads((HERE / "plugin.json").read_text())["commands"]["items"]}
+    check(all(w in cmds["add"]["description"] for w in ("type?", "app?")) and "type?, app?" in cmds["edit"]["description"]
+          and all(cmds[k]["route"] == f"POST /{k}" for k in ("add", "edit")), "the add and edit commands (MCP build-studio_add / _edit) list type and app")
+    check("new fix" in cmds["say"]["description"] and "add feature X to <app>" in cmds["say"]["description"], "the say command lists the type and app sentences")
+    made = []
+
+    def said(text: str) -> dict:
+        r = post("say", {"text": text})
+        if r.get("item"):
+            made.append(r["item"]["id"])
+        return r
+
+    r = said("New fix Share sheet freezes")
+    check(r["understood"] and r["item"]["type"] == "fix" and r["item"]["title"] == "Share sheet freezes" and r["item"]["status"] == "planned", "say: new fix X")
+    r = said("new feature for Media Drop called Albums")
+    check(r["understood"] and (r["item"]["type"], r["item"]["app"], r["item"]["title"]) == ("feature", "media-drop", "Albums"), "say: new feature for <app> called X")
+    r = said("add feature Share to a contact to Media Drop")
+    check(r["understood"] and (r["item"]["type"], r["item"]["app"], r["item"]["title"]) == ("feature", "media-drop", "Share to a contact"),
+          "say: add feature X to <app> (the last words name the app)")
+    r = said("add feature Reply to a comment")
+    check(r["understood"] and r["item"]["type"] == "feature" and r["item"]["title"] == "Reply to a comment", "say: add feature X, where the last words are no app, is a feature called all of it")
+    r = said("set the type of Albums to new app")
+    check(r["understood"] and r["item"]["type"] == "new-app", "say: set the type of X to new app")
+    r = said("mark Albums as a fix")
+    check(r["understood"] and r["item"]["type"] == "fix", "say: mark X as a fix")
+    r = said("set the type of Albums to none")
+    check(r["understood"] and r["item"]["type"] == "", "say: set the type of X to none")
+    r = said("set the app of Share sheet freezes to the console")
+    check(r["understood"] and r["item"]["app"] == "console", "say: set the app of X to <app> (an app on the list by its words)")
+    r = said("set the app of Share sheet freezes to none")
+    check(r["understood"] and r["item"]["app"] == "", "say: set the app of X to none")
+    r = said("new plan Plain one")
+    check(r["understood"] and r["say"] == "New plan: Plain one.", "say: new plan X still makes a plain plan")
+    # the same change through the routes MCP and REST call
+    it = post("add", {"title": "Command check", "type": "fix", "app": "console"})["item"]
+    made.append(it["id"])
+    it2 = post("edit", {"id": it["id"], "patch": {"type": "feature", "app": "framework"}})["item"]
+    check((it["type"], it["app"], it2["type"], it2["app"]) == ("fix", "console", "feature", "framework"), "add and edit take type and app")
+    check(post("add", {"title": "Bad type", "type": "chore"}, 400).get("detail") is not None, "add refuses a type that is not in the contract")
+    for pid in dict.fromkeys(made):
+        post("remove", {"id": pid})
+
+
 def run_real_counts() -> None:
     """The import's counts on the real files (on the VPS, where they are; skipped elsewhere)."""
     files = {"live": "/projects/amberx-axf/_data/plan-studio-2/tree.json", "plan-tree-272": "/root/axf-archive/plan-tree-default-20261211.json",
@@ -615,8 +850,12 @@ run_contract_lock()
 for mode in ("local", "cutover"):
     run_suite(mode)
     run_rules(mode)
+    run_apps(mode)
     run_brake(mode)
 run_brake_ui()
+run_type_app_ui()
+run_by_app_ui()
+run_type_app_commands()
 run_real_counts()
 print(f"\nBuild Studio: {'all ok' if not fails else f'{fails} failed'}")
 sys.exit(1 if fails else 0)

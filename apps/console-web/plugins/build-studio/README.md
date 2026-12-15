@@ -19,8 +19,8 @@ plug-in. The pipeline, Plan Studio, and the orchestrator, one plug-in."). Replac
 ## Data (no JSON files of its own; data-store@1 → axf-data Postgres tables)
 
 - `plugins/build-studio/store.json` → `build_studio_items` (one row per plan or build, one `status`),
-  `build_studio_steps` (one row per step) and `build_studio_rules` (one row per rule, in order); the undo lists and the
-  seeded rule ids sit in `store_heads`.
+  `build_studio_steps` (one row per step), `build_studio_rules` (one row per rule, in order) and `build_studio_apps`
+  (one row per app in the app list); the undo lists and the seeded rule and app ids sit in `store_heads`.
 - `plugins/build-studio/archive/<id>.json` → `build_studio_archive` (one row per archived plan, step or old build
   record: id, kind, title, status then, source set, archived at / by, reason, the whole item). Nothing that loads live
   data reads it.
@@ -28,6 +28,71 @@ plug-in. The pipeline, Plan Studio, and the orchestrator, one plug-in."). Replac
   on axf-data): both keys land in one Postgres transaction or neither does.
 - The namespace starts in `local` mode like every new one; cut it over with
   `node framework/cli/data-mode.mjs set plugins/build-studio cutover` once axf-data has the tables.
+
+## Type and App
+
+Every plan carries a **type** (`fix`, `feature`, `new-app`; contract.json → `types`) and an **app** (`framework`,
+`console`, a plugin's or app's folder name such as `build-studio` or `media-drop`; an open list, contract.json →
+`apps`). Blank = not said yet. Both are set with `add` / `edit` (`type`, `app`) and kept with the plan's row.
+
+A plan made before the fields existed is backfilled when the store loads (`model.py` → `infer_type`, `infer_app`), and
+the next write keeps it: the type from the title (the contract's words, whole words only), the app from the files the
+steps touch (the most files wins), else paths written in the notes and steps, else an app or plugin named in the title.
+What can't be told is left blank to fill in later; a blank that was saved is never worked out again.
+
+On the Plans tab both are pickers on the new-plan row and in the plan editor (the App picker lists the app list and
+takes a new name through *Another app…*), a Type column in the grid, and filters on the Plans toolbar: a toggle per
+type, and a toggle per app from the app list (a live toolbar group, provider `build-studio.apps`). The two filters
+combine with each other and with the status toggles (Fixes + Media Drop = every fix for Media Drop); nothing picked in
+one = every plan passes it, and *Every type and app* clears both. Remembered per device
+(`build-studio.filters.plans.type` / `.app`). The same as console actions: `build-studio.type:<plan>:<type|none>`,
+`build-studio.app:<plan>:<app|none>`, `build-studio.filter-type:<type|none|all>[:on|off]`,
+`build-studio.filter-app:<app|none|all>[:on|off]`, `build-studio.filter-clear`, and
+`build-studio.new-plan:<title>[:<type>[:<app>]]`; the right-click menu has them too.
+
+**By app** (the Plans toolbar's toggle, `web/byapp.tsx`) swaps the grid for the apps: one row per app on the app list
+(then any app a plan names that isn't on it, then *No app yet*), with its counts by status. A row opens the way a
+build's row does in the Orchestrator to show its plans (planned, pending) and its builds (queued and on) underneath.
+The App filter narrows the apps and the Type filter what is under them; every status is counted. **Add feature** on an
+app's row (and in its right-click menu) puts that app and the type Feature on the new-plan row. Remembered per device
+(`build-studio.plans.byApp`, `.appsOpen`). Console actions: `build-studio.by-app[:on|off]`,
+`build-studio.app-open:<app|none|all>[:open|closed]`, `build-studio.add-feature:<app>[:<title>]` (a title makes the
+plan at once).
+
+## The app list
+
+The apps a plan can be built in are a managed list in the same store (`server/apps.py`; axf-data table
+`build_studio_apps`, one row per app): **id** (the slug a plan's `app` holds), **name**, **description**, plus where the
+row came from (`seed`, `plan:<plan id>`, or by hand) and who changed it last.
+
+- **Seed:** the framework, the console and Media Drop (contract.json → `apps.seed`), put in once when the store loads. An
+  app that was removed is not seeded again.
+- **New apps:** a plan of type `new-app` that names an app adds it to the list (named from the title, "New app: Media
+  Drop" → Media Drop; described by the first line of its notes), however the plan was made: the page, REST, MCP, voice,
+  plans@1, the Node plan writer. Once per plan: a listed app is left as it is, a removed one is not put back by that plan.
+- **Commands** (REST, MCP, `axf build-studio …`): `GET apps`, `POST app-add {name, description?, id?}`,
+  `POST app-edit {id, patch: {name?, description?}}`, `POST app-remove {id}`. `state` carries the list as `apps`;
+  capability build-studio@1 `apps()` reads it for other plugins.
+
+### Type, App and By app as commands
+
+Every control the Type and App work added is a command (Build Studio rule 1), so it runs by voice, REST and MCP as well
+as by a tap:
+
+| Control | Console-control action | Server command (REST, MCP `build-studio_*`, CLI) |
+| --- | --- | --- |
+| Type / App picker, new plan | `build-studio.new-plan:<title>:<type>:<app>` (no title = set the pickers) | `add {title, type?, app?}` |
+| Type / App picker, plan editor | `build-studio.type:<plan>:<type or none>`, `build-studio.app:<plan>:<app or none>` | `edit {id, patch: {type?, app?}}` |
+| Type and App filters | `build-studio.filter-type:<type>`, `build-studio.filter-app:<app>`, `build-studio.filter-clear` | page state only |
+| By app toggle, an app's row | `build-studio.by-app`, `build-studio.app-open:<app>` | page state only |
+| Add feature | `build-studio.add-feature:<app>:<title>` | `add {title, type: "feature", app}` |
+
+Voice (`say`, the same parser for REST, MCP and the voice catalog): "new fix X", "new feature for Media Drop called X",
+"add feature X to Media Drop" (the last words must name an app on the list), "set the type of X to fix",
+"mark X as a feature", "set the app of X to Media Drop" (or "to none").
+
+A plan's `app` stays an open field: the list is what is offered and described, never a lock, and removing an app
+leaves the plans that name it alone.
 
 ## Statuses
 

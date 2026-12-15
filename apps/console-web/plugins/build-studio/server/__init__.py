@@ -15,6 +15,8 @@ routes, so a click, a voice command and an agent all go through one set of rules
   POST   pipeline/pause | pipeline/resume                                     the brake (cap: contract.json → pipelineControl)
   GET    rules | rules/brief                                                  the rules table; what a build reads
   POST   rule-add | rule-edit | rule-on | rule-scope | rule-move | rule-remove | rule-undo | rules-seed   the rules
+  GET    apps                                                                 the app list (apps.py): id, name, description
+  POST   app-add | app-edit | app-remove                                      the app list; a 'new app' plan adds its app
   POST   say                                                                  one spoken sentence → the change it means
 
 Capabilities: build-studio@1 (the queue and reports, for the pipeline's adapter) and plans@1 ("put it in a plan for
@@ -31,6 +33,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 import plugin_services
 
+from . import apps as A
 from . import importer
 from . import model as M
 from . import pipeline as P
@@ -91,7 +94,7 @@ def _state() -> dict:
     q = [it["id"] for it in M.queue(doc)]
     return {"ok": True, "rev": doc["rev"], "items": [_view(it) for it in doc["items"]], "queue": q, "counts": counts(doc),
             "undo": len(doc["undo"]), "undoLabel": (doc["undo"][-1]["item"].get("title", "") if doc["undo"] else ""), "pipeline": P.status(),
-            "control": M.control(doc), **_rules_part(doc)}
+            "control": M.control(doc), **_rules_part(doc), "apps": [A.view(doc, a) for a in doc["apps"]]}
 
 
 def _rules_part(doc: dict) -> dict:
@@ -200,15 +203,16 @@ async def pipeline_resume(request: Request) -> dict[str, Any]:
 
 @router.post("/add")
 async def add(request: Request) -> dict[str, Any]:
-    """A new plan (always planned): {title, notes?, priority?, model?, tags?, scopes? (ui, server, data…: which rules it reads), index? (default the top), steps? [titles]}."""
+    """A new plan (always planned): {title, notes?, type? (fix, feature, new-app), app? (framework, console, a plugin or app name), priority?, model?, tags?, scopes? (ui, server, data…: which rules it reads), index? (default the top), steps? [titles]}."""
     b, by = await _body(request), _by(request)
     return _write(lambda d: {"item": M.add_plan(d, b.get("title"), b.get("notes") or "", priority=b.get("priority") or "", model=b.get("model") or "",
-                                                 tags=b.get("tags"), index=b.get("index"), steps=b.get("steps"), by=by, scopes=b.get("scopes"))}, by, "Plan added.")
+                                                          tags=b.get("tags"), index=b.get("index"), steps=b.get("steps"), by=by, scopes=b.get("scopes"),
+                                                          type=b.get("type"), app=b.get("app"))}, by, "Plan added.")
 
 
 @router.post("/edit")
 async def edit(request: Request) -> dict[str, Any]:
-    """Change a plan: {id, patch: {title?, notes?, priority?, model?, tags?, scopes?}}."""
+    """Change a plan: {id, patch: {title?, notes?, type?, app?, priority?, model?, tags?, scopes?}}."""
     b, by = await _body(request), _by(request)
     return _write(lambda d: {"item": M.edit_plan(d, b.get("id"), b.get("patch") or {}, by)}, by, "Saved.")
 
@@ -535,12 +539,57 @@ async def rules_seed(request: Request) -> dict[str, Any]:
     return {**out, "say": f"Seeded {len(out['added'])} rule{'' if len(out['added']) == 1 else 's'}." if out["added"] else "Already seeded; nothing added."}
 
 
+# ── the app list (apps.py): the apps a plan can be built in ───────────────────────────────────────────────────────────
+
+@router.get("/apps")
+def apps() -> dict[str, Any]:
+    """The app list: every app a plan can be built in (id, name, description, where it came from, how many plans name
+    it). Seeded with the framework, the console and Media Drop; a 'new app' plan adds its app."""
+    doc = get().load()
+    return {"ok": True, "apps": [A.view(doc, a) for a in doc["apps"]]}
+
+
+def _app_write(fn, by: str, say) -> dict:
+    """One change to the app list under the lock; the answer carries the app as the page shows it."""
+    def run(d):
+        a = fn(d)
+        return {"app": A.view(d, a)}
+    r = _write(run, by)
+    return {**r, "say": say(r["app"])}
+
+
+@router.post("/app-add")
+async def app_add(request: Request) -> dict[str, Any]:
+    """Add an app to the app list: {name, description?, id? (default: the name as a slug, "Media Drop" → media-drop)}."""
+    b, by = await _body(request), _by(request)
+    return _app_write(lambda d: A.add(d, b.get("name"), b.get("description") or "", app_id=b.get("id"), by=by), by, lambda a: f"{a['name']} is in the app list.")
+
+
+@router.post("/app-edit")
+async def app_edit(request: Request) -> dict[str, Any]:
+    """Change an app in the app list: {id (id or name), patch: {name?, description?}}. Its id never changes."""
+    b, by = await _body(request), _by(request)
+    return _app_write(lambda d: A.edit(d, b.get("id"), b.get("patch") or {}, by), by, lambda a: f"Saved {a['name']}.")
+
+
+@router.post("/app-remove")
+async def app_remove(request: Request) -> dict[str, Any]:
+    """Take an app off the app list: {id (id or name)}. Plans that name it keep their app; app-add puts it back."""
+    b, by = await _body(request), _by(request)
+    return _app_write(lambda d: A.remove(d, b.get("id")), by, lambda a: f"{a['name']} is off the app list.")
+
+
 # ── voice ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 SAY = [
     (r"^(?:pause|stop|hold) (?:the )?pipeline$", "pause"),
     (r"^(?:resume|restart|unpause|start) (?:the )?pipeline$", "resume"),
     (r"^(?:new|add|make|create) (?:a )?plan (?:called |named )?(?P<title>.+)$", "add"),
+    (r"^add (?:a )?feature (?P<title>.+) to (?P<app>.+)$", "add-feature"),
+    (r"^(?:new|add|make|create) (?:a |an )?(?P<type>fix|feature|new app) (?:for|in) (?P<app>.+?) (?:called|named) (?P<title>.+)$", "add"),
+    (r"^(?:new|add|make|create) (?:a |an )?(?P<type>fix|feature|new app)(?: plan)? (?:called |named )?(?P<title>.+)$", "add"),
+    (r"^(?:set|change) (?:the )?type of (?P<plan>.+?) to (?:a |an )?(?P<type>fix|feature|new app|none)$|^mark (?P<plan2>.+?) as (?:a |an )?(?P<type2>fix|feature|new app)$", "type"),
+    (r"^(?:set|change) (?:the )?app of (?P<plan>.+?) to (?P<app>.+)$", "app"),
     (r"^add (?:a )?step (?P<step>.+?) to (?P<plan>.+)$", "step-add"),
     (r"^(?:send )?(?P<plan>.+?) (?:to the front|as (?:an )?emergency)$|^emergency (?:send )?(?P<plan2>.+)$", "emergency"),
     (r"^(?:send )?(?P<plan>.+?) to (?P<to>pending|queued|the queue)$|^queue (?P<plan2>.+)$", "send"),
@@ -558,9 +607,35 @@ SAY = [
 ]
 
 
+def _say_type(word: str | None) -> str | None:
+    """A spoken type ("new app", "none") as its contract id; None when no type was said."""
+    w = (word or "").lower().strip()
+    return None if not w else "" if w == "none" else w.replace(" ", "-")
+
+
+def _type_name(type_id: str) -> str:
+    return next((t["label"] for t in M.CONTRACT["types"]["list"] if t["id"] == type_id), type_id or "plan").lower()
+
+
+def _say_app(doc: dict, spoken: str) -> str:
+    """A spoken app: the one on the app list it names (id, name or its words), else the words themselves (the field is open)."""
+    for words in dict.fromkeys((spoken, re.sub(r"^the\s+", "", spoken, flags=re.I))):
+        try:
+            return A.find(doc, words)["id"]
+        except M.Refused:
+            pass
+    return spoken
+
+
+def _app_name(app_id: str) -> str:
+    a = A.get(get().load(), app_id)
+    return a["name"] if a else app_id
+
+
 @router.post("/say")
 async def say(request: Request) -> dict[str, Any]:
-    """One spoken sentence → the change it means: new plan X, add step Y to X, send X to pending / queued, queue X,
+    """One spoken sentence → the change it means: new plan X, new fix / feature / new app X (for <app> called X),
+    add feature X to <app>, set the type of X to fix, set the app of X to <app>, add step Y to X, send X to pending / queued, queue X,
     send X as an emergency, recall X, archive X, unarchive X, rename X to Y, mark step N of X done, remove X, undo;
     new rule X, turn on / off rule X, delete rule X, undo rule; pause / resume the pipeline."""
     b, by = await _body(request), _by(request)
@@ -575,9 +650,27 @@ async def say(request: Request) -> dict[str, Any]:
         if op in ("pause", "resume"):
             r = _write(lambda d: {"control": M.set_paused(d, op == "pause", by=by, why="said: " + text)}, by)
             return {**r, "understood": True, "say": "The pipeline is paused: nothing new starts." if op == "pause" else "The pipeline is running again."}
+        if op == "add-feature":
+            # "add feature X to <app>": only when the last words name an app on the app list; else it is a feature called all of it
+            try:
+                app = A.find(get().load(), g["app"])["id"]
+            except M.Refused:
+                continue
+            r = _write(lambda d: {"item": M.add_plan(d, g["title"], by=by, type="feature", app=app)}, by)
+            return {**r, "understood": True, "say": f"New feature for {_app_name(app)}: {r['item']['title']}."}
         if op == "add":
-            r = _write(lambda d: {"item": M.add_plan(d, g["title"], by=by)}, by)
-            return {**r, "understood": True, "say": f"New plan: {r['item']['title']}."}
+            kind, app = _say_type(g.get("type")), g.get("app")
+            r = _write(lambda d: {"item": M.add_plan(d, g["title"], by=by, type=kind, app=_say_app(d, app) if app else None)}, by)
+            it = r["item"]
+            return {**r, "understood": True, "say": f"New {_type_name(it['type']) if kind else 'plan'}{' for ' + _app_name(it['app']) if app else ''}: {it['title']}."}
+        if op == "type":
+            kind = _say_type(g.get("type") or g.get("type2")) or ""
+            r = _write(lambda d: {"item": M.edit_plan(d, plan, {"type": kind}, by)}, by)
+            return {**r, "understood": True, "say": f"{r['item']['title']} is a {_type_name(kind)}." if kind else f"{r['item']['title']} has no type now."}
+        if op == "app":
+            none = g["app"].lower() in ("none", "no app", "nothing")
+            r = _write(lambda d: {"item": M.edit_plan(d, plan, {"app": "" if none else _say_app(d, g["app"])}, by)}, by)
+            return {**r, "understood": True, "say": f"{r['item']['title']} has no app now." if none else f"{r['item']['title']} is for {_app_name(r['item']['app'])}."}
         if op == "step-add":
             r = _write(lambda d: dict(zip(("item", "step"), M.add_step(d, plan, g["step"]))), by)
             return {**r, "understood": True, "say": f"Added the step to {r['item']['title']}."}
@@ -627,7 +720,7 @@ async def say(request: Request) -> dict[str, Any]:
         if op == "rule-remove":
             r = _rule_write(lambda d: R.remove(d, rule, by), by)
             return {**r, "understood": True, "say": f"Deleted the rule {r['rule']['title']}. Say undo rule to bring it back."}
-    return {"ok": False, "understood": False, "say": "Try: new plan X, add step Y to X, queue X, send X as an emergency, recall X, archive X, new rule X, turn off rule X."}
+    return {"ok": False, "understood": False, "say": "Try: new plan X, new fix X, add feature X to an app, set the type of X to fix, add step Y to X, queue X, send X as an emergency, recall X, archive X, new rule X, turn off rule X."}
 
 
 # ── capabilities ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -659,6 +752,10 @@ class BuildStudioService:
         """The rules a build reads (on, in order, for these scopes): the one read function, rules.rules_for."""
         return R.rules_for(get().load(), scopes)
 
+    def apps(self) -> list[dict]:
+        """The app list (id, name, description): the apps a plan can be built in."""
+        return [{k: a[k] for k in ("id", "name", "description")} for a in get().load()["apps"]]
+
     def report(self, report: dict, by: str = "pipeline") -> dict:
         return _write(lambda d: {"item": M.pipeline_report(d, report, by)}, by)
 
@@ -672,7 +769,7 @@ class PlansService:
     contract = "plans@1"
 
     def list(self) -> list[dict]:
-        return [{k: it.get(k) for k in ("id", "title", "status", "priority", "tags", "notes", "updatedAt")} for it in get().load()["items"]]
+        return [{k: it.get(k) for k in ("id", "title", "status", "type", "app", "priority", "tags", "notes", "updatedAt")} for it in get().load()["items"]]
 
     def get(self, plan_id: str) -> dict | None:
         return next((p for p in self.list() if p["id"] == plan_id), None)

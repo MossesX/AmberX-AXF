@@ -13,6 +13,8 @@ const store = () => pluginData(FOLDER);
 const now = () => new Date().toISOString();
 const newId = (p) => `${p}-${randomBytes(4).toString('hex')}`;
 const PRIORITIES = new Set(['', 'P0', 'P1', 'P2', 'P3']);
+const TYPES = new Set(['', 'fix', 'feature', 'new-app']);   // contract.json → types
+const appSlug = (v) => { const s = String(v ?? '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); return /^[a-z0-9][a-z0-9-]{0,40}$/.test(s) ? s : ''; };
 
 export function storeDir() { return store().dir; }
 function load() {
@@ -23,7 +25,7 @@ function save(doc) { doc.rev = (doc.rev | 0) + 1; store().writeJsonSync('store.j
 
 function toPlan(it) {
   return {
-    id: it.id, title: it.title, status: it.status, priority: it.priority ?? '', tags: it.tags ?? [], category: '', project: '', profile: '',
+    id: it.id, title: it.title, status: it.status, type: it.type ?? '', app: it.app ?? '', priority: it.priority ?? '', tags: it.tags ?? [], category: '', project: '', profile: '',
     summary: (it.notes ?? '').split('\n').find((l) => l.trim())?.trim().slice(0, 300) ?? '', body: it.notes ?? '',
     steps: (it.steps ?? []).map((s) => ({ id: s.id, text: s.title, done: !!s.done, model: s.model ?? '' })),
     comments: it.comments ?? [], focus: `build-studio.focus:${it.id}`, createdAt: it.createdAt, updatedAt: it.updatedAt, by: it.by ?? '',
@@ -57,6 +59,9 @@ export function savePlan(raw = {}, meta = {}) {
   }
   if (raw.title) it.title = String(raw.title).slice(0, 300);
   if (created || notes) it.notes = notes || it.notes;
+  // type / app: set only when the caller says; a plan saved without them gets them worked out by the server part when it loads the store
+  if (typeof raw.type === 'string' && TYPES.has(raw.type) && (raw.type || 'type' in it)) it.type = raw.type;
+  if (typeof raw.app === 'string' && (appSlug(raw.app) || (!raw.app && 'app' in it))) it.app = appSlug(raw.app);
   if (PRIORITIES.has(raw.priority ?? '')) it.priority = raw.priority ?? it.priority;
   if (Array.isArray(raw.tags)) it.tags = raw.tags.map(String).slice(0, 20);
   if (Array.isArray(raw.comments)) it.comments = raw.comments.slice(-200);
