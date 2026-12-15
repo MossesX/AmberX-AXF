@@ -6,7 +6,7 @@
   "kind": "module",
   "apiLevel": 1,
   "author": "Brett",
-  "description": "Media Drop: upload clips and any other file from the phone or the computer so Claude can use them, with tools that work on them (first: Voice Cut, which cuts a long video down to its voice parts). Everything it needs is in this folder; whatever the console must know about it is added by install.mjs and taken away by uninstall.mjs (outside.mjs holds the list), so removing it leaves nothing behind. So far: the skeleton (settings, help, install and uninstall).",
+  "description": "Media Drop: upload clips and any other file from the phone or the computer so Claude can use them, with tools that work on them (first: Voice Cut, which cuts a long video down to its voice parts). Everything it needs is in this folder; whatever the console must know about it is added by install.mjs and taken away by uninstall.mjs (outside.mjs holds the list), so removing it leaves nothing behind. So far: the skeleton (settings, help, install and uninstall) and the server for uploads (any file type and size, sent in pieces and picked up again after a break; folders; list, rename, delete, download).",
   "targets": [
     "axf-console"
   ],
@@ -23,7 +23,10 @@
   "lifecycle": {
     "$axf": "plugin-lifecycle@1",
     "dataDir": ".axf-console/plugins/media-drop",
-    "env": [],
+    "env": [
+      "AXF_MEDIA_DROP_DIR",
+      "AXF_MEDIA_DROP_HOST_DIR"
+    ],
     "mentions": []
   },
   "commands": {
@@ -33,9 +36,92 @@
       {
         "route": "GET /status",
         "id": "status",
-        "title": "What Media Drop has so far (its parts and version)",
-        "description": "Which parts of Media Drop are built (uploads, Voice Cut, the axHub service) and its version.",
+        "title": "What Media Drop has so far (its parts, version and storage)",
+        "description": "Which parts of Media Drop are built (uploads, Voice Cut, the axHub service), its version, how much is stored and where the files are on disk.",
         "readOnly": true
+      },
+      {
+        "route": "GET /folders",
+        "id": "folders",
+        "title": "List the folders",
+        "description": "Every folder with its file count, size and newest change.",
+        "readOnly": true
+      },
+      {
+        "route": "POST /folders",
+        "id": "folder-create",
+        "title": "Make a folder",
+        "description": "Make a folder for uploads (folder; folders inside folders as a/b/c)."
+      },
+      {
+        "route": "POST /folders/rename",
+        "id": "folder-rename",
+        "title": "Rename or move a folder",
+        "description": "Rename or move a folder with everything in it (folder, to)."
+      },
+      {
+        "route": "DELETE /folders",
+        "id": "folder-delete",
+        "title": "Delete a folder",
+        "description": "Delete a folder (folder). One that still holds files needs recursive=true and takes its files with it."
+      },
+      {
+        "route": "GET /files",
+        "id": "files",
+        "title": "List the files",
+        "description": "The files of a folder with size, type, time and the path Claude reads them at (folder; none = every file; deep = the folders under it too).",
+        "readOnly": true
+      },
+      {
+        "route": "POST /files/rename",
+        "id": "file-rename",
+        "title": "Rename or move a file",
+        "description": "Give a file a new name (to), a new folder (toFolder), or both (folder, name). Never over another file."
+      },
+      {
+        "route": "DELETE /files",
+        "id": "file-delete",
+        "title": "Delete a file",
+        "description": "Delete one uploaded file (folder, name)."
+      },
+      {
+        "route": "GET /files/download",
+        "id": "file-download",
+        "title": "Download a file",
+        "description": "The file itself (folder, name). For big files read the path from the files list instead.",
+        "readOnly": true
+      },
+      {
+        "route": "GET /uploads",
+        "id": "uploads",
+        "title": "List uploads still arriving",
+        "description": "Uploads that have not finished, each with how far it got.",
+        "readOnly": true
+      },
+      {
+        "route": "POST /uploads",
+        "id": "upload-start",
+        "title": "Start or pick up an upload",
+        "description": "Start an upload (folder, name, size in bytes; onExists rename | replace | error), or pick up the one under way for the same folder, name and size. The answer gives the id, the offset to send from and the piece size."
+      },
+      {
+        "route": "GET /uploads/{uid}",
+        "id": "upload-status",
+        "title": "Where an upload stands",
+        "description": "The offset the next piece of an upload starts at (uid).",
+        "readOnly": true
+      },
+      {
+        "route": "PUT /uploads/{uid}",
+        "id": "upload-piece",
+        "title": "Add a piece to an upload",
+        "description": "Add the next piece of a file (uid, offset; the bytes are the request body, so this is sent straight to the route by an uploader)."
+      },
+      {
+        "route": "DELETE /uploads/{uid}",
+        "id": "upload-cancel",
+        "title": "Cancel an upload",
+        "description": "Cancel an upload that has not finished and drop what arrived (uid)."
       }
     ]
   },
