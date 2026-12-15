@@ -139,8 +139,9 @@ DOWN = json.loads((REPO / "apps/console-web/plugins/uploads/axhub/media-drop.dow
 check(DOWN["$axf"] == "axhub-downstream@1" and DOWN["prefix"] == "media" and DOWN["plugin"] == "uploads", "the media-drop downstream names its prefix and plugin")
 check({"files", "file", "fetch", "voicecut_scan", "voicecut_cut", "voicecut_job"} <= set(DOWN["tools"]), "it routes list, info, fetch and Voice Cut")
 check(set(DOWN["confirm"]) <= set(DOWN["tools"]), "every confirm entry is a routed tool")
-if shutil.which("node"):
-    out = subprocess.run(["node", str(REPO / "apps/console-web/plugins/plugin-commands/commands.mjs"), "tools", "--json"], cwd=REPO, capture_output=True, text=True, timeout=120).stdout
+CMDS = REPO / "apps/console-web/plugins" / "plugin-commands" / "commands.mjs"  # the control@1 plugins domain, when installed
+if shutil.which("node") and CMDS.exists():
+    out = subprocess.run(["node", str(CMDS), "tools", "--json"], cwd=REPO, capture_output=True, text=True, timeout=120).stdout
     tools = json.loads(out)
     tools = {t["name"]: t for t in (tools.get("tools", tools) if isinstance(tools, dict) else tools)} if not isinstance(tools, dict) or "tools" in tools else tools
     missing = [v for v in DOWN["tools"].values() if v not in tools]
@@ -148,7 +149,7 @@ if shutil.which("node"):
     ro = [k for k, v in DOWN["tools"].items() if k not in DOWN["confirm"] and not k.startswith("voicecut_") and not (tools[v].get("annotations") or {}).get("readOnlyHint")]
     check(not ro, f"list / info / fetch tools are read-only (not: {ro})")
 else:
-    print("  - console tool check skipped: no node")
+    print("  - console tool check skipped: no node or no plugin commands")
 check(c.delete("/p/folders", params={"name": "inbox/phone"}).status_code == 409, "a folder with files is not removed")
 check(c.delete("/p/files", params={"folder": "inbox/phone", "name": "clip-1.mp4"}).json()["ok"], "a file can be deleted")
 check(c.delete("/p/folders", params={"name": "inbox/phone"}).json()["ok"] and not (FILES / "inbox/phone").exists(), "an empty folder can be removed")
