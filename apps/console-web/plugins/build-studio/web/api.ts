@@ -26,6 +26,12 @@ export const STUDIO_MOVES = contract.studio as Partial<Record<Status, Status[]>>
 export const SOURCE_SETS = contract.sourceSets as { id: string; label: string }[];
 export const PRIORITIES = contract.priorities as string[];
 export const MODELS = contract.models as string[];
+/** A plan's Type (contract.json → types): '' = not said yet. */
+export interface TypeDef { id: string; label: string; help?: string }
+export const TYPES = contract.types.list as TypeDef[];
+/** The apps a plan's App is usually one of (contract.json → apps.known); the list is open, any short slug is an app. */
+export interface AppDef { id: string; label: string }
+export const APPS = contract.apps.known as AppDef[];
 export interface RuleScope { id: string; label: string; help?: string }
 export const RULE_SCOPES = contract.ruleScopes as RuleScope[];
 export const scopeLabel = (id: string) => RULE_SCOPES.find((x) => x.id === id)?.label ?? id;
@@ -40,7 +46,7 @@ export interface Build {
   merged?: { sha?: string; at?: string };
 }
 export interface Item {
-  id: string; kind: 'plan'; title: string; notes: string; status: Status; priority: string; model: string; tags: string[]; scopes: string[];
+  id: string; kind: 'plan'; title: string; notes: string; status: Status; /** fix | feature | new-app, '' = not said */ type: string; /** framework, console, a plugin or app folder name, '' = not said */ app: string; priority: string; model: string; tags: string[]; scopes: string[];
   emergency: boolean; queueRank: number; createdAt: string; updatedAt: string; statusAt: string; sentAt: string; startedAt: string; finishedAt: string; by: string;
   steps: Step[]; build: Build; history: History[]; pr?: number;
   label: string; tone: string; stage: StatusDef['stage']; next: Status[]; editable: boolean; stepsDone: number;

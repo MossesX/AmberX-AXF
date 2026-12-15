@@ -213,6 +213,38 @@ def run_suite(mode: str) -> None:
     it = get(f"item/{pid}")["item"]
     check(it["title"] == "Renamed" and it["notes"] == "x\ny" and it["priority"] == "P0", "rename a plan and edit its notes")
     post("edit", {"id": pid, "patch": {"status": "landed"}}, 400)
+    # type and app (contract.json → types / apps): set, cleared, refused; worked out for a new plan and backfilled once for an old one
+    check(M.TYPES == ["", "new-app", "fix", "feature"] and all(k in it for k in ("type", "app")), "every plan carries a type and an app")
+    post("edit", {"id": pid, "patch": {"type": "fix", "app": "Media Drop"}})
+    it = get(f"item/{pid}")["item"]
+    check(it["type"] == "fix" and it["app"] == "media-drop", "set a plan's type and app (the app is kept as a slug)")
+    post("edit", {"id": pid, "patch": {"type": "chore"}}, 400)
+    post("edit", {"id": pid, "patch": {"app": "!!"}}, 400)
+    post("edit", {"id": pid, "patch": {"type": "", "app": ""}})
+    it = get(f"item/{pid}")["item"]
+    check(it["type"] == "" and it["app"] == "", "clear them, and a cleared one stays blank (never worked out again)")
+    n = post("add", {"title": "Fix the queue order", "steps": [{"title": "s", "files": ["apps/console-web/plugins/build-studio/server/model.py", "framework/core/x.ts",
+                                                                                         "apps/console-web/plugins/build-studio/test.py"]}]})["item"]
+    check(n["type"] == "fix" and n["app"] == "build-studio", "a new plan's type comes from its title, its app from the files it touches (most files wins)")
+    n2 = post("add", {"title": "Fix the queue order", "type": "feature", "app": "framework"})["item"]
+    check(n2["type"] == "feature" and n2["app"] == "framework", "a type and app given with a new plan are kept as given")
+    post("add", {"title": "x", "type": "chore"}, 400)
+    for i in (n, n2):
+        post("remove", {"id": i["id"]})
+    cases = [("apps/console-web/src/views/a.tsx", "console"), ("./framework/core/a.ts", "framework"), ("apps/media-drop/src/a.ts", "media-drop"),
+             ("services/axf-data/tables.py", "axf-data"), (".github/workflows/ci.yml", "deploy"), ("apps/console-web/plugins/ui-review/a.py", "ui-review"),
+             ("_claude/THREADS.md", ""), ("README.md", "")]
+    check(all(M.app_of_path(p) == a for p, a in cases), "a file's app: a plugin, app or service by its folder, the console and framework by their paths, else none")
+    check([M.infer_type(t) for t in ("New app: Media Drop", "Banner is broken on phones", "Add a level toolbar", "Rename the tabs", "Prefix cleanup")]
+          == ["new-app", "fix", "feature", "", ""], "a plan's type from its title, blank when the title doesn't say (whole words only)")
+    old = M.normalize({"items": [
+        {"id": "o1", "title": "Build Studio: fix the undo label"},
+        {"id": "o2", "title": "Tidy things", "notes": "See apps/expenses/src/app/page.tsx.", "steps": [{"title": "edit apps/expenses/package.json"}]},
+        {"id": "o3", "title": "New app: Media Drop"}, {"id": "o4", "title": "Rename the tabs"}, {"id": "o5", "title": "Fix the framework tab group", "type": "", "app": ""},
+    ]})["items"]
+    check([(i["type"], i["app"]) for i in old] == [("fix", "build-studio"), ("", "expenses"), ("new-app", "media-drop"), ("", ""), ("", "")],
+          "backfill: a plan from before the fields gets them from its title, files and notes; unknowns and saved blanks stay blank")
+    check(M.normalize({"items": old})["items"] == old, "and a backfilled store reads back the same")
     d = post("duplicate", {"id": pid})["item"]
     check(d["status"] == "planned" and d["title"] == "Renamed (copy)" and len(d["steps"]) == len(it["steps"]) and d["steps"][0]["id"] != it["steps"][0]["id"], "duplicate a plan")
     order = [i["id"] for i in items()]

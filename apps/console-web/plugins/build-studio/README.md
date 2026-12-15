@@ -29,6 +29,17 @@ plug-in. The pipeline, Plan Studio, and the orchestrator, one plug-in."). Replac
 - The namespace starts in `local` mode like every new one; cut it over with
   `node framework/cli/data-mode.mjs set plugins/build-studio cutover` once axf-data has the tables.
 
+## Type and App
+
+Every plan carries a **type** (`fix`, `feature`, `new-app`; contract.json → `types`) and an **app** (`framework`,
+`console`, a plugin's or app's folder name such as `build-studio` or `media-drop`; an open list, contract.json →
+`apps`). Blank = not said yet. Both are set with `add` / `edit` (`type`, `app`) and kept with the plan's row.
+
+A plan made before the fields existed is backfilled when the store loads (`model.py` → `infer_type`, `infer_app`), and
+the next write keeps it: the type from the title (the contract's words, whole words only), the app from the files the
+steps touch (the most files wins), else paths written in the notes and steps, else an app or plugin named in the title.
+What can't be told is left blank to fill in later; a blank that was saved is never worked out again.
+
 ## Statuses
 
 A new plan is **planned**. planned → **pending** or straight → **queued**; pending → queued; anything not started

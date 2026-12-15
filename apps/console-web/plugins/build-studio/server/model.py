@@ -9,11 +9,15 @@ The store document (plugins/build-studio/store.json; axf-data rows: build_studio
 
 An Item is a plan and, once sent, the build it becomes (the same row, moved along by `status`):
 
-    { id, kind: "plan", title, notes, status, priority, model, tags, scopes, emergency, queueRank,
+    { id, kind: "plan", title, notes, status, type, app, priority, model, tags, scopes, emergency, queueRank,
       createdAt, updatedAt, statusAt, sentAt, startedAt, finishedAt, by,
       steps: [ { id, title, text, done, status, model, files, result, createdAt, updatedAt } ],
       build: { pipeline: { adapter, state, note, at }, branch, pr, prUrl, ci: { state, url, at }, fixPrs: [ … ], mergeQueue: … },
       history: [ { at, by, from, to, why } ] }
+
+`type` (fix | feature | new-app) and `app` (framework, console, a plugin's or app's folder name, any short slug) say what
+a plan is and what it is built in; blank = not said yet. A plan that has neither field yet (made before Dec 15 2026) is
+backfilled when the store loads: the type from its title, the app from the files it touches (infer_type / infer_app).
 
 Who may move the status is contract.json: `studio` (a person, REST, MCP, voice) and `pipeline` (the adapter's reports).
 """
@@ -38,6 +42,9 @@ PIPELINE_MOVES: dict[str, list[str]] = CONTRACT["pipeline"]
 STEP_STATUSES = CONTRACT["stepStatuses"]
 PRIORITIES = CONTRACT["priorities"]
 MODELS = CONTRACT["models"]
+TYPES = [""] + [t["id"] for t in CONTRACT["types"]["list"]]
+APPS_KNOWN: list[dict] = CONTRACT["apps"]["known"]
+APP_FOLDERS: list[str] = CONTRACT["apps"]["folders"]
 EDITABLE = NOT_STARTED | {"failed"}
 CONTROL = CONTRACT["pipelineControl"]
 CAP = max(1, int(CONTROL["cap"]))
@@ -60,6 +67,88 @@ def scopes(v: Any) -> list[str]:
         if SCOPE_RE.match(s) and s != "all" and s not in out:
             out.append(s)
     return out[:12]
+
+
+# ── type and app ──────────────────────────────────────────────────────────────────────────────────────────────────────
+
+APP_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
+PATH_RE = re.compile(r"(?<![\w./-])(?:\./)?((?:apps|framework|services|deploy|\.github)/[\w./@+-]+)")
+_TYPE_MATCH = [(t["id"], re.compile(r"(?<![a-z0-9])(?:" + "|".join(re.escape(m.lower()) for m in t.get("match") or ["\0"]) + r")(?![a-z0-9])"))
+               for t in CONTRACT["types"]["list"]]
+
+
+def app_slug(v: Any) -> str:
+    """An app as stored: a short slug ("Media Drop" → media-drop), or "" when it isn't one."""
+    s = re.sub(r"[^a-z0-9]+", "-", str(v or "").strip().lower()).strip("-")
+    return s if APP_RE.match(s) else ""
+
+
+def _folder_names() -> dict[str, str]:
+    """Names a title can say → app: the known apps' names, then every plugin and app folder in this checkout (read once)."""
+    names: dict[str, str] = {}
+    try:
+        plugins = Path(__file__).resolve().parents[2]
+        for d in [plugins, plugins.parents[1]]:   # apps/console-web/plugins, apps
+            for f in sorted(d.iterdir()):
+                if f.is_dir() and APP_RE.match(f.name):
+                    names.setdefault(f.name.replace("-", " "), f.name)
+    except OSError:
+        pass
+    for k in APPS_KNOWN:   # a known name wins over a folder of the same name (apps/console is the console)
+        for n in [k["label"], *(k.get("names") or [])]:
+            names[n.lower()] = k["id"]
+    return names
+
+
+APP_NAMES = _folder_names()
+
+
+def infer_type(title: Any) -> str:
+    """A plan's type from its title: the first contract type one of whose words is in it, else "" (left to fill in)."""
+    t = " ".join(str(title or "").lower().replace("\u2019", "'").split())
+    return next((tid for tid, rx in _TYPE_MATCH if rx.search(t)), "")
+
+
+def app_of_path(path: Any) -> str:
+    """The app a file belongs to (contract.json → apps): a plugin, app or service by its folder, else a known app's path."""
+    p = re.sub(r"^(?:\./|/)+", "", str(path or "").strip().replace("\\", "/"))
+    for pre in APP_FOLDERS:
+        name, _, rest = p[len(pre):].partition("/")
+        if p.startswith(pre) and rest:
+            known = next((k["id"] for k in APPS_KNOWN if f"{pre}{name}/" in k["paths"]), "")   # apps/console-web/… is the console
+            if known or APP_RE.match(name):
+                return known or name
+            break
+    hits = [(len(x), k["id"]) for k in APPS_KNOWN for x in k["paths"] if p.startswith(x)]
+    return max(hits)[1] if hits else ""
+
+
+def _most(apps: list[str]) -> str:
+    seen = [a for a in apps if a]
+    return max(dict.fromkeys(seen), key=seen.count) if seen else ""   # the most files; a tie goes to the one named first
+
+
+def infer_app(it: dict) -> str:
+    """A plan's app: from the files its steps touch, else paths written in its notes and steps, else a known app or
+    folder name in its title (what stands before a colon first, then the longest name in it; "New app: <name>" names
+    its own). "" = can't tell."""
+    steps = [s for s in it.get("steps") or [] if isinstance(s, dict)]
+    app = _most([app_of_path(f) for s in steps for f in s.get("files") or []])
+    if app:
+        return app
+    text = "\n".join([str(it.get("notes") or "")] + [f"{s.get('title') or ''}\n{s.get('text') or ''}" for s in steps])
+    app = _most([app_of_path(m) for m in PATH_RE.findall(text)])
+    if app:
+        return app
+    title = " ".join(re.sub(r"[^a-z0-9:]+", " ", str(it.get("title") or "").lower().replace("-", " ")).split())
+    head, _, rest = (x.strip() for x in title.partition(":"))
+    if rest and head in APP_NAMES:
+        return APP_NAMES[head]
+    if rest and re.fullmatch(r"new (?:[a-z]+ )?app", head):   # "New app: Media Drop" names the app it makes
+        return APP_NAMES.get(rest) or app_slug(rest)
+    flat = f" {title.replace(':', ' ')} "
+    hits = [n for n in APP_NAMES if " " in n and f" {n} " in flat] or [n for k in APPS_KNOWN for n in [k["label"].lower(), *(k.get("names") or [])] if f" {n} " in flat]
+    return APP_NAMES[max(hits, key=len)] if hits else ""
 
 
 class Refused(Exception):
@@ -114,7 +203,11 @@ def norm_item(it: dict) -> dict:
     status = it.get("status") if it.get("status") in STATUS else "planned"
     item = {
         **it, "kind": "plan", "title": _text(it.get("title"), TITLE_MAX) or "Untitled plan", "notes": _text(it.get("notes")),
-        "status": status, "priority": it.get("priority") if it.get("priority") in PRIORITIES else "",
+        "status": status,
+        # no field yet = a plan from before the fields existed: backfilled once; a blank that was saved stays blank
+        "type": (it["type"] if it["type"] in TYPES else "") if "type" in it else infer_type(it.get("title")),
+        "app": app_slug(it["app"]) if "app" in it else infer_app(it),
+        "priority": it.get("priority") if it.get("priority") in PRIORITIES else "",
         "model": it.get("model") if it.get("model") in MODELS else "", "tags": [str(t)[:40] for t in it.get("tags") or [] if str(t).strip()][:20],
         "scopes": scopes(it.get("scopes")),
         "emergency": bool(it.get("emergency")), "queueRank": float(it.get("queueRank") or 0),
@@ -216,10 +309,16 @@ def _clamp(i: Any, n: int) -> int:
 # ── plans ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 def add_plan(doc: dict, title: str, notes: str = "", *, priority: str = "", model: str = "", tags: list | None = None, index: Any = None,
-             steps: list | None = None, by: str = "", scopes: list | None = None) -> dict:
-    """A new plan: always **planned** (Brett, Dec 12 2026). `index` places it in the Plans list (default: the top)."""
+             steps: list | None = None, by: str = "", scopes: list | None = None, type: str | None = None, app: str | None = None) -> dict:
+    """A new plan: always **planned** (Brett, Dec 12 2026). `index` places it in the Plans list (default: the top).
+    `type` / `app` not given = worked out from the title and the steps' files, blank when that can't tell."""
     at = now()
-    it = norm_item({"id": new_id("p"), "title": _title(title), "notes": _text(notes), "status": "planned", "priority": priority, "model": model,
+    if type not in (None, "") and type not in TYPES:
+        raise Refused(f"type is one of {', '.join(t or 'none' for t in TYPES)}", "invalid")
+    if app not in (None, "") and not app_slug(app):
+        raise Refused("app is a short name (framework, console, a plugin or app name)", "invalid")
+    it = norm_item({**({"type": type} if type else {}), **({"app": app} if app else {}),
+                    "id": new_id("p"), "title": _title(title), "notes": _text(notes), "status": "planned", "priority": priority, "model": model,
                     "tags": tags or [], "scopes": scopes or [], "createdAt": at, "updatedAt": at, "statusAt": at, "by": by,
                     "steps": [{"title": s} if isinstance(s, str) else s for s in steps or []],
                     "history": [{"at": at, "by": by, "from": "", "to": "planned", "why": "new plan"}]})
@@ -227,7 +326,7 @@ def add_plan(doc: dict, title: str, notes: str = "", *, priority: str = "", mode
     return it
 
 
-EDIT_FIELDS = ("title", "notes", "priority", "model", "tags", "scopes")
+EDIT_FIELDS = ("title", "notes", "type", "app", "priority", "model", "tags", "scopes")
 
 
 def edit_plan(doc: dict, ref: Any, patch: dict, by: str = "") -> dict:
@@ -241,6 +340,14 @@ def edit_plan(doc: dict, ref: Any, patch: dict, by: str = "") -> dict:
         it["title"] = _title(patch["title"])
     if "notes" in patch:
         it["notes"] = _text(patch["notes"])
+    if "type" in patch:
+        if (patch["type"] or "") not in TYPES:
+            raise Refused(f"type is one of {', '.join(t or 'none' for t in TYPES)}", "invalid")
+        it["type"] = patch["type"] or ""
+    if "app" in patch:
+        if patch["app"] and not app_slug(patch["app"]):
+            raise Refused("app is a short name (framework, console, a plugin or app name)", "invalid")
+        it["app"] = app_slug(patch["app"])
     if "priority" in patch:
         if patch["priority"] not in PRIORITIES:
             raise Refused(f"priority is one of {', '.join(p or 'none' for p in PRIORITIES)}", "invalid")

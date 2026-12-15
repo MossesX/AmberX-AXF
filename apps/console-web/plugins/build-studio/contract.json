@@ -46,6 +46,24 @@
     ]
   },
   "priorities": ["", "P0", "P1", "P2", "P3"],
+  "types": {
+    "description": "A plan's Type: what kind of work it is (blank = not said yet). `match` backfills a plan that has no type yet from its title, whole words or phrases, the first type that matches in this order (server/model.py infer_type); nothing matches = left blank to fill in later.",
+    "list": [
+      { "id": "new-app", "label": "New app", "help": "A whole new app.",                       "match": ["new app", "new android app", "new web app", "new phone app", "brand new app", "app from scratch"] },
+      { "id": "fix",     "label": "Fix",     "help": "Something that is broken or wrong.",       "match": ["fix", "fixes", "fixed", "fixing", "hotfix", "bug", "bugs", "broken", "breaks", "repair", "regression", "crash", "crashes", "failing", "not working", "doesn't work", "does not work"] },
+      { "id": "feature", "label": "Feature", "help": "Something new in an app that exists.",     "match": ["add", "adds", "new", "build", "create", "implement", "support", "feature", "introduce", "allow", "enable"] }
+    ]
+  },
+  "apps": {
+    "description": "A plan's App: what it is built in (blank = not said yet). An open list: any short slug is an app. A plan that has no app yet gets one from the files its steps touch (server/model.py infer_app): a file under a `folders` prefix is the app named by the next folder (a plugin, an app, a service), else the `known` app with the longest matching path; the app with the most files wins. A plan with no files is read for paths in its notes and steps, then for a known app or folder name in its title. Nothing found = left blank to fill in later.",
+    "known": [
+      { "id": "framework", "label": "Framework",   "paths": ["framework/"],                                          "names": ["framework", "axf framework"] },
+      { "id": "console",   "label": "Dev Console", "paths": ["apps/console-web/", "apps/console/", "apps/console-droid/"], "names": ["dev console", "console"] },
+      { "id": "axf-data",  "label": "axf-data",    "paths": ["services/axf-data/"],                                  "names": ["axf-data", "axf data"] },
+      { "id": "deploy",    "label": "Deploy",      "paths": ["deploy/", ".github/"],                                 "names": [] }
+    ],
+    "folders": ["apps/console-web/plugins/", "services/", "apps/"]
+  },
   "models": ["", "fable", "opus"],
   "sourceSets": [
     { "id": "live",              "label": "Plan Studio (live, Dec 4 set)" },

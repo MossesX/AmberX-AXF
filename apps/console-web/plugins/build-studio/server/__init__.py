@@ -200,15 +200,16 @@ async def pipeline_resume(request: Request) -> dict[str, Any]:
 
 @router.post("/add")
 async def add(request: Request) -> dict[str, Any]:
-    """A new plan (always planned): {title, notes?, priority?, model?, tags?, scopes? (ui, server, data…: which rules it reads), index? (default the top), steps? [titles]}."""
+    """A new plan (always planned): {title, notes?, type? (fix, feature, new-app), app? (framework, console, a plugin or app name), priority?, model?, tags?, scopes? (ui, server, data…: which rules it reads), index? (default the top), steps? [titles]}."""
     b, by = await _body(request), _by(request)
     return _write(lambda d: {"item": M.add_plan(d, b.get("title"), b.get("notes") or "", priority=b.get("priority") or "", model=b.get("model") or "",
-                                                 tags=b.get("tags"), index=b.get("index"), steps=b.get("steps"), by=by, scopes=b.get("scopes"))}, by, "Plan added.")
+                                                 tags=b.get("tags"), index=b.get("index"), steps=b.get("steps"), by=by, scopes=b.get("scopes"),
+                                                 type=b.get("type"), app=b.get("app"))}, by, "Plan added.")
 
 
 @router.post("/edit")
 async def edit(request: Request) -> dict[str, Any]:
-    """Change a plan: {id, patch: {title?, notes?, priority?, model?, tags?, scopes?}}."""
+    """Change a plan: {id, patch: {title?, notes?, type?, app?, priority?, model?, tags?, scopes?}}."""
     b, by = await _body(request), _by(request)
     return _write(lambda d: {"item": M.edit_plan(d, b.get("id"), b.get("patch") or {}, by)}, by, "Saved.")
 
@@ -672,7 +673,7 @@ class PlansService:
     contract = "plans@1"
 
     def list(self) -> list[dict]:
-        return [{k: it.get(k) for k in ("id", "title", "status", "priority", "tags", "notes", "updatedAt")} for it in get().load()["items"]]
+        return [{k: it.get(k) for k in ("id", "title", "status", "type", "app", "priority", "tags", "notes", "updatedAt")} for it in get().load()["items"]]
 
     def get(self, plan_id: str) -> dict | None:
         return next((p for p in self.list() if p["id"] == plan_id), None)
