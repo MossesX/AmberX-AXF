@@ -9,11 +9,12 @@
  *   present  true while it is there (the lifecycle checks and the test read it)
  * ctx is the lifecycle context: { root, folder, dir, dataDir, manifest, log }.
  *
- * So far one thing: the page toolbar's buttons in the voice inventory (one phrase per button, checked in CI against
- * what the toolbar assets ship). A later part that must be known outside (the axHub service file, for one) adds its
- * entry here and nowhere else.
+ * Two things: the page toolbar's buttons in the voice inventory (one phrase per button, checked in CI against what the
+ * toolbar assets ship), and the axHub service file, which is how axHub is told about the media-drop service (the tools
+ * any Claude session calls to list, read and fetch the files and run Voice Cut; server/hub.py answers them). A later
+ * part that must be known outside adds its entry here and nowhere else.
  */
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
 const TOOLBAR = 'media-drop';
@@ -63,6 +64,23 @@ function voiceInventory(ctx, phrases) {
   writeFileSync(file, `${JSON.stringify(withPhrases(ctx, doc, phrases), null, 2)}\n`); // axf-data: not data (a generated spec fixture, not run-time state)
 }
 
+/** The service as this folder describes it (hub-service.json); registeredAt is where its registration goes. */
+export function hubService(ctx) {
+  return JSON.parse(readFileSync(join(ctx.dir, 'hub-service.json'), 'utf8'));
+}
+
+/**
+ * The registration file's text: the service without registeredAt. The one line that names this plugin's address (the
+ * url) also carries the plugin's marker, so the lifecycle check knows whose line it is (lifecycle.mentions lists the file).
+ */
+export function hubServiceText(ctx) {
+  const { registeredAt, ...doc } = hubService(ctx);
+  const lines = JSON.stringify(doc, null, 2).split('\n');
+  const at = lines.findIndex((l) => l.startsWith('  "url": '));
+  lines[at] = `${lines[at]} "plugin": ${JSON.stringify(`axf-plugin:${basename(ctx.dir)}`)},`;
+  return `${lines.join('\n')}\n`;
+}
+
 export const OUTSIDE = [
   {
     id: 'toolbar-voice',
@@ -73,6 +91,20 @@ export const OUTSIDE = [
       const file = join(ctx.root, VOICE);
       return existsSync(file) && JSON.parse(readFileSync(file, 'utf8')).phrases.some((p) => p.toolbar === TOOLBAR);
     },
+  },
+  {
+    id: 'hub-service',
+    what: 'the media-drop service for axHub (its registration file among the axHub downstream services)',
+    file: (ctx) => hubService(ctx).registeredAt,
+    add: (ctx) => {
+      const file = join(ctx.root, hubService(ctx).registeredAt);
+      const text = hubServiceText(ctx);
+      if (existsSync(file) && readFileSync(file, 'utf8') === text) return;
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, text); // axf-data: not data (a service description generated from hub-service.json, not run-time state)
+    },
+    remove: (ctx) => rmSync(join(ctx.root, hubService(ctx).registeredAt), { force: true }),
+    present: (ctx) => existsSync(join(ctx.root, hubService(ctx).registeredAt)),
   },
 ];
 

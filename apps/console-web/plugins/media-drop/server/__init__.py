@@ -25,6 +25,9 @@ answers 404 while the plugin is disabled; the console adds both checks when it m
   GET    voicecut/jobs              every job since the console started, newest first
   GET    voicecut/jobs/{jid}        one job: phase, progress, the plan, the saved file
   DELETE voicecut/jobs/{jid}        stop a job
+  GET    files/info                 one file's facts                  folder, name, hash (also its SHA-256)
+  GET    hub                        the axHub service: what axHub is told, its tools, whether it is registered
+  POST   mcp                        the axHub service's MCP endpoint (server/hub.py): the tools any session calls
 
 An upload, any type and any size: POST uploads with the folder, the name and the size in bytes; then PUT the file in
 pieces (chunkSize from the answer, in order, each with the offset it starts at). The answer to each piece is the new
@@ -49,6 +52,7 @@ import asyncio
 import json
 import os
 import subprocess
+import sys
 import threading
 import time
 import uuid
@@ -62,6 +66,7 @@ from starlette.concurrency import run_in_threadpool
 
 import console_context as cx
 
+from . import hub
 from . import voicecut as vc
 from .store import MAX_CHUNK_BYTES, Store, StoreError
 
@@ -71,7 +76,7 @@ FOLDER = "media-drop"
 _MANIFEST = Path(__file__).resolve().parent.parent / "plugin.json"
 
 # The parts of Media Drop and whether each is built yet; a part turns true in the step that builds it.
-PARTS: dict[str, bool] = {"uploads": True, "voiceCut": True, "hubService": False}
+PARTS: dict[str, bool] = {"uploads": True, "voiceCut": True, "hubService": True}
 
 WRITE_BUFFER_BYTES = 1024 * 1024  # a piece goes to disk in writes of about this size, off the event loop
 
@@ -171,6 +176,15 @@ async def file_rename(request: Request) -> dict:
 async def file_delete(folder: str, name: str) -> dict:
     """Delete one file."""
     return {"ok": True, **await _call(store().delete_file, folder, name)}
+
+
+@router.get("/files/info")
+async def file_info(folder: str, name: str, hash: bool = False) -> dict:  # noqa: A002 - the query parameter's name
+    """One file's facts: size, type, path and, for a clip or a recording, its length and whether it has video."""
+    out, refused = await run_in_threadpool(hub.call, sys.modules[__name__], "file_info", {"folder": folder, "name": name, "hash": hash})
+    if refused:
+        raise HTTPException(out["status"], out["error"])
+    return {"ok": True, **out}
 
 
 @router.get("/files/download")
@@ -499,3 +513,8 @@ async def voicecut_stop(jid: str) -> dict:
     if ev:
         ev.set()
     return {"ok": True, "id": jid, "phase": j["phase"], "stopping": j["phase"] in LIVE}
+
+
+# ── the axHub service ───────────────────────────────────────────────────────────────────────────────────────────────
+
+hub.mount(router, sys.modules[__name__])

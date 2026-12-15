@@ -2,11 +2,11 @@
   "$axf": "plugin@1",
   "id": "ai.amberx.axf.console.media-drop",
   "name": "Media Drop",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "kind": "module",
   "apiLevel": 1,
   "author": "Brett",
-  "description": "Media Drop: upload clips and any other file from the phone or the computer so Claude can use them, with tools that work on them (first: Voice Cut, which cuts a long video down to its voice parts). Everything it needs is in this folder; whatever the console must know about it is added by install.mjs and taken away by uninstall.mjs (outside.mjs holds the list), so removing it leaves nothing behind. So far: the skeleton (settings, help, install and uninstall), the server for uploads (any file type and size, sent in pieces and picked up again after a break; folders; list, rename, delete, download) and the page, in the console or by itself in its own browser tab: drop files or folders, pick them from the phone (files, photos and videos, the camera), watch each upload with pause, carry on and try again, and see the files with thumbnails, play videos and recordings, download, copy the path Claude reads, rename and delete; and Voice Cut: pick a clip, set the buffer (10 s), the merge gap (10 s) and the sensitivity, see and play the sections where someone speaks, then cut and join them into one new file that lands next to the clip. Voice Cut gets the voice model and ffmpeg into its data folder itself when the machine has none.",
+  "description": "Media Drop: upload clips and any other file from the phone or the computer so Claude can use them, with tools that work on them (first: Voice Cut, which cuts a long video down to its voice parts). Everything it needs is in this folder; whatever the console must know about it is added by install.mjs and taken away by uninstall.mjs (outside.mjs holds the list), so removing it leaves nothing behind. So far: the skeleton (settings, help, install and uninstall), the server for uploads (any file type and size, sent in pieces and picked up again after a break; folders; list, rename, delete, download) and the page, in the console or by itself in its own browser tab: drop files or folders, pick them from the phone (files, photos and videos, the camera), watch each upload with pause, carry on and try again, and see the files with thumbnails, play videos and recordings, download, copy the path Claude reads, rename and delete; and Voice Cut: pick a clip, set the buffer (10 s), the merge gap (10 s) and the sensitivity, see and play the sections where someone speaks, then cut and join them into one new file that lands next to the clip. Voice Cut gets the voice model and ffmpeg into its data folder itself when the machine has none. And the axHub service (media): any Claude session that reaches axHub can list the files, read a file's facts, fetch a file in pieces and run Voice Cut; install.mjs registers it and uninstall.mjs removes it.",
   "targets": [
     "axf-console"
   ],
@@ -35,7 +35,9 @@
       "AXF_FFPROBE",
       "AXF_VOICECUT_MODEL"
     ],
-    "mentions": []
+    "mentions": [
+      "deploy/axhub/media-drop.downstream.json"
+    ]
   },
   "commands": {
     "$axf": "plugin-commands@1",
@@ -98,6 +100,26 @@
         "title": "Download a file",
         "description": "The file itself (folder, name). For big files read the path from the files list instead.",
         "readOnly": true
+      },
+      {
+        "route": "GET /files/info",
+        "id": "file-info",
+        "title": "One file's facts",
+        "description": "A file's size, type, time, the path Claude reads it at and, for a clip or a recording, its length in seconds and whether it has video (folder, name; hash=true adds its SHA-256).",
+        "readOnly": true
+      },
+      {
+        "route": "GET /hub",
+        "id": "hub-service",
+        "title": "The axHub service",
+        "description": "What axHub is told about Media Drop's service (its name, prefix and address), the tools it gives every Claude session, and whether it is registered here.",
+        "readOnly": true
+      },
+      {
+        "route": "POST /mcp",
+        "id": "hub-call",
+        "title": "Call the axHub service",
+        "description": "The address axHub sends its calls to: one MCP message as the body (initialize, tools/list, or tools/call with a tool's name and arguments). The tools are listed by hub-service."
       },
       {
         "route": "GET /uploads",

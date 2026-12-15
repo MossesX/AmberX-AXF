@@ -1,15 +1,18 @@
 #!/usr/bin/env node
 /**
  * Media Drop skeleton self-test: node apps/console-web/plugins/media-drop/test.mjs
- *   1. the manifest names this folder, its data folder is its own, and no doc line outside the folder is declared
+ *   1. the manifest names this folder, its data folder is its own, and the only file outside the folder it declares is
+ *      the axHub service file that install.mjs writes
  *   2. install and uninstall are exact opposites: entries are added first to last and removed last to first, and
  *      after add + remove the outside world is what it was
- *   3. nothing outside the folder names Media Drop's folder or id
+ *   3. nothing outside the folder names Media Drop's folder or id, but the files install.mjs put there itself
  *   4. the server (uploads in pieces, folders, list, rename, delete, download): test.py, when Python has FastAPI
  *   5. the page: its files, its view, tab and menu entry, and a page toolbar whose every button has a handler in the
  *      page and an action of the same name (the pure parts and the upload queue have their own test: test.mts)
  *   6. Voice Cut: every control of the tool is a framework control with an action of its own, a server route that is
  *      a named command, and help
+ *   7. the axHub service: its file names the endpoint the server has and exactly the tools the server answers,
+ *      install.mjs writes it and uninstall.mjs deletes it, and its routes are commands
  */
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -17,7 +20,7 @@ import { cpSync, mkdirSync, mkdtempSync, existsSync, readFileSync, rmSync, write
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { OUTSIDE, addAll, removeAll, report } from './outside.mjs';
+import { OUTSIDE, addAll, hubService, hubServiceText, removeAll, report } from './outside.mjs';
 import * as hooks from './hooks.mjs';
 
 const DIR = dirname(fileURLToPath(import.meta.url));
@@ -30,8 +33,9 @@ const ok = (name) => { n++; console.log(`ok ${n} - ${name}`); };
 // 1. manifest
 assert.equal(manifest.id, `ai.amberx.axf.console.${FOLDER}`);
 assert.equal(manifest.lifecycle.dataDir, `.axf-console/plugins/${FOLDER}`);
-assert.deepEqual(manifest.lifecycle.mentions, [], 'no doc line outside the folder');
-for (const f of ['install.mjs', 'uninstall.mjs', 'hooks.mjs', 'outside.mjs', 'help.json', 'web/index.tsx', 'web/menu.ts', 'web/core.ts', 'web/api.ts', 'web/uploader.ts', 'web/page.tsx', 'web/voicecut.ts', 'web/voicecutPanel.tsx', 'server/voicecut.py', 'testdata/speech.opus', 'web/media-drop.css', 'assets/toolbar/media-drop.json', 'test.mts', 'server/__init__.py', 'server/store.py', 'requirements.txt', 'test.py', `assets/settings/default-${FOLDER}.json`]) assert.ok(existsSync(join(DIR, f)), `${f} is in the folder`);
+const SERVICE = hubService({ dir: DIR }).registeredAt;
+assert.deepEqual(manifest.lifecycle.mentions, [SERVICE], 'the one file outside the folder that names it is the axHub service file install.mjs writes');
+for (const f of ['install.mjs', 'uninstall.mjs', 'hooks.mjs', 'outside.mjs', 'help.json', 'hub-service.json', 'server/hub.py', 'web/index.tsx', 'web/menu.ts', 'web/core.ts', 'web/api.ts', 'web/uploader.ts', 'web/page.tsx', 'web/voicecut.ts', 'web/voicecutPanel.tsx', 'server/voicecut.py', 'testdata/speech.opus', 'web/media-drop.css', 'assets/toolbar/media-drop.json', 'test.mts', 'server/__init__.py', 'server/store.py', 'requirements.txt', 'test.py', `assets/settings/default-${FOLDER}.json`]) assert.ok(existsSync(join(DIR, f)), `${f} is in the folder`);
 for (const f of ['install.mjs', 'uninstall.mjs']) assert.match(readFileSync(join(DIR, f), 'utf8'), new RegExp(`'${FOLDER}'\\);`), `${f} runs the lifecycle for this folder`);
 ok('manifest, scripts and files');
 
@@ -66,25 +70,31 @@ try {
   for (const e of OUTSIDE) for (const k of ['add', 'remove', 'present']) assert.equal(typeof e[k], 'function', `${e.id}.${k}`);
   await hooks.onInstall(ctx);
   assert.ok((await report(ctx)).every((r) => r.present));
+  assert.equal(readFileSync(join(tmp, SERVICE), 'utf8'), readFileSync(join(ROOT, SERVICE), 'utf8'), 'install writes the axHub service file the repo holds');
   assert.equal(readFileSync(join(tmp, VOICE), 'utf8'), before, 'installing over an install changes nothing');
   await hooks.onUninstall(ctx);
   assert.ok((await report(ctx)).every((r) => !r.present));
   const without = JSON.parse(readFileSync(join(tmp, VOICE), 'utf8'));
   assert.ok(!JSON.stringify(without).includes(FOLDER) && without.count === without.phrases.length, 'uninstall leaves no phrase of the toolbar behind');
+  assert.ok(!existsSync(join(tmp, SERVICE)), 'uninstall deletes the axHub service file');
   await hooks.onUninstall(ctx); // nothing there: nothing changes
   await hooks.onInstall(ctx);
   assert.equal(readFileSync(join(tmp, VOICE), 'utf8'), before, 'uninstall then install puts back exactly what was there');
+  assert.equal(readFileSync(join(tmp, SERVICE), 'utf8'), hubServiceText({ dir: DIR }), 'and the service file again');
   await hooks.onUninstall(ctx);
   ok(`hooks: install then uninstall leaves nothing (${OUTSIDE.length} outside entr${OUTSIDE.length === 1 ? 'y' : 'ies'})`);
 } finally { rmSync(tmp, { recursive: true, force: true }); }
 
-// 3. nothing tracked outside the folder names the plugin's folder path or id
+// 3. nothing tracked outside the folder names the plugin's folder path or id, except the files install.mjs wrote there
+// itself (uninstall.mjs deletes them); in those, every line that names it carries the plugin's marker
+const own = OUTSIDE.filter((e) => e.file).map((e) => e.file({ dir: DIR }));
 let hits = '';
 try {
-  hits = execFileSync('git', ['grep', '-l', '-e', `plugins/${FOLDER}`, '-e', manifest.id, '-e', `axf-plugin:${FOLDER}`, '--', '.', `:!apps/console-web/plugins/${FOLDER}`], { cwd: ROOT, encoding: 'utf8' });
+  hits = execFileSync('git', ['grep', '-l', '-e', `plugins/${FOLDER}`, '-e', manifest.id, '-e', `axf-plugin:${FOLDER}`, '--', '.', `:!apps/console-web/plugins/${FOLDER}`, ...own.map((f) => `:!${f}`)], { cwd: ROOT, encoding: 'utf8' });
 } catch (e) { if (e.status !== 1) throw e; }
 assert.equal(hits.trim(), '', `files outside the folder name it:\n${hits}`);
-ok('no file outside the folder names the plugin');
+for (const f of own) for (const line of readFileSync(join(ROOT, f), 'utf8').split('\n')) if (line.includes(`plugins/${FOLDER}`) || line.includes(manifest.id)) assert.ok(line.includes(`axf-plugin:${FOLDER}`), `${f}: a line names the plugin without its marker`);
+ok('no file outside the folder names the plugin, but what install.mjs put there');
 
 // 4. the server's own test. A machine without Python or FastAPI skips it and says so; CI has both.
 const py = ['python3', 'python'].find((b) => spawnSync(b, ['-c', 'import fastapi, httpx'], { stdio: 'ignore' }).status === 0);
@@ -140,5 +150,25 @@ assert.match(server, /"voiceCut": True/, 'status says Voice Cut is built');
 const helped = new Set(JSON.parse(read('help.json')).data.entries.map((e) => e.target));
 for (const t of ['voice-cut', 'find-voice', 'cut-and-join', 'stop', 'reset-to-defaults', 'get-whats-missing', 'close-voice-cut', 'clip', 'buffer-before-and-after', 'merge-gap', 'sensitivity', 'action:media-drop.voice-cut']) assert.ok(helped.has(t), `help for ${t}`);
 ok(`Voice Cut: ${Object.keys(controls).length} buttons and 3 sliders with actions, ${routes.length} routes as commands, help`);
+
+// 7. the axHub service
+const svc = hubService({ dir: DIR });
+const hubPy = read('server/hub.py');
+const registered = JSON.parse(readFileSync(join(ROOT, SERVICE), 'utf8'));
+assert.equal(svc.$axf, 'axhub-downstream@1');
+assert.equal(SERVICE, `deploy/axhub/${FOLDER}.downstream.json`, 'the service file sits with the other axHub downstream services');
+assert.deepEqual({ ...registered, plugin: undefined, registeredAt: SERVICE }, { ...svc, plugin: undefined }, 'the registered file is hub-service.json');
+assert.equal(registered.plugin, `axf-plugin:${FOLDER}`);
+assert.ok(svc.url.endsWith(`/api/plugins/${FOLDER}/mcp`) && /@router\.post\("\/mcp"\)/.test(hubPy), 'the address axHub calls is a route of the server');
+assert.deepEqual(svc.auth, { type: 'bearer', env: 'AXF_TOKEN' }, 'axHub signs with the console token, by name only: no secret in the file');
+const tools = [...hubPy.matchAll(/^    \{"name": "([a-z_]+)"/gm)].map((m) => m[1]);
+assert.deepEqual(svc.tools, tools, 'the service file names exactly the tools the server answers');
+for (const t of tools) assert.match(hubPy, new RegExp(`^    def ${t}\\(self`, 'm'), `tool ${t} has its code`);
+for (const need of ['files_list', 'file_info', 'file_fetch', 'voice_cut_scan', 'voice_cut_cut', 'voice_cut_job']) assert.ok(tools.includes(need), `the service has ${need}`);
+for (const t of Object.keys(svc.confirm)) assert.ok(tools.includes(t), `confirm names a real tool (${t})`);
+for (const [route, id] of [['GET /files/info', 'file-info'], ['GET /hub', 'hub-service'], ['POST /mcp', 'hub-call']]) assert.ok(manifest.commands.items.some((c) => c.route === route && c.id === id && c.description), `route ${route} is the command ${id}`);
+assert.match(server, /"hubService": True/, 'status says the axHub service is built');
+assert.ok(OUTSIDE.some((e) => e.id === 'hub-service'), 'the service file is on the list install and uninstall walk');
+ok(`the axHub service: ${tools.length} tools, registered at ${SERVICE} by install.mjs, deleted by uninstall.mjs`);
 
 console.log(`media-drop: ${n} checks passed`);

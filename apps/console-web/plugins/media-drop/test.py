@@ -5,8 +5,8 @@ Covers: an upload in pieces of any type; picking an upload up after a break (by 
 a piece at the wrong offset, a piece that is too big and a piece cut off midway; a file bigger than one request may
 carry; names that are taken (numbered, replaced, refused); list, rename, move, delete and download (whole and by
 Range) of files; folders (make, rename, delete, delete with files); names that would leave the store; uploads that
-went stale; that nothing is written but the files themselves; and that the routes are only reachable through the
-console's login.
+went stale; that nothing is written but the files themselves; that the routes are only reachable through the
+console's login; Voice Cut; and the axHub service (the MCP endpoint and every tool: list, info, fetch, Voice Cut).
 
     python3 apps/console-web/plugins/media-drop/test.py
 """
@@ -401,6 +401,111 @@ try:
         voiced = sum(y - x for x, y in again["hits"])
         ok(voiced > 0.6 * dur, f"voice cut: the joined file is mostly voice ({voiced:.1f} of {dur:.1f} s)")
         ok(not list((TMP / "data" / ".voicecut-work").iterdir()), "voice cut: no work files are left behind")
+
+    # ── the axHub service (server/hub.py): the tools a session calls through axHub ─────────────────────────────────
+    import base64
+
+    hub = sys.modules[spec.name + ".hub"]
+    rid = [0]
+
+    def rpc(method: str, params: dict | None = None):
+        rid[0] += 1
+        return c.post("/p/mcp", json={"jsonrpc": "2.0", "id": rid[0], "method": method, "params": params or {}})
+
+    def tool(tool_name: str, /, **args):
+        r = rpc("tools/call", {"name": tool_name, "arguments": args}).json()["result"]
+        return json.loads(r["content"][0]["text"]), r["isError"]
+
+    ok(c.get("/p/status").json()["parts"]["hubService"] is True, "status: the axHub service is built")
+    r = rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}).json()["result"]
+    ok(r["serverInfo"]["name"] == "media-drop" and "tools" in r["capabilities"] and r["protocolVersion"] == "2025-06-18", "hub: initialize answers as the media-drop service", r)
+    ok(c.post("/p/mcp", json={"jsonrpc": "2.0", "method": "notifications/initialized"}).status_code == 202 and rpc("ping").json()["result"] == {}, "hub: a notification is taken, ping answers")
+    listed = rpc("tools/list").json()["result"]["tools"]
+    svc = json.loads((HERE / "hub-service.json").read_text())
+    ok([t["name"] for t in listed] == svc["tools"] == hub.NAMES and all(t["description"] and t["inputSchema"]["type"] == "object" for t in listed),
+       f"hub: tools/list is the {len(listed)} tools the service file names, each with a description and a schema")
+    ok(all(hasattr(hub.Tools, n) for n in hub.NAMES) and set(svc["confirm"]) <= set(hub.NAMES) and not any(t.get("annotations", {}).get("readOnlyHint") for t in listed if t["name"] in svc["confirm"]),
+       "hub: every tool has its code, and the ones that wait for a veto are not read-only ones")
+    ok("error" in rpc("tools/call", {"name": "nope"}).json() and "error" in rpc("resources/list").json() and c.post("/p/mcp", content=b"{").status_code == 400,
+       "hub: an unknown tool, an unknown method and a broken message are refused as JSON-RPC errors")
+
+    (DATA / "hub" / "deep").mkdir(parents=True, exist_ok=True)
+    note = "Hello Claude, héllo wörld: " + "ünïcödé " * 40
+    raw = blob(300_000, 9)
+    (DATA / "hub" / "note.txt").write_text(note, encoding="utf-8")
+    (DATA / "hub" / "clip.bin").write_bytes(raw)
+    (DATA / "hub" / "deep" / "inner.json").write_text('{"a": 1}')
+    out, bad = tool("media_status")
+    ok(not bad and out["parts"]["hubService"] is True and out["storage"]["files"] >= 3, "hub media_status: version, parts and what is stored", out)
+    out, bad = tool("folders_list")
+    ok(not bad and {"hub", "hub/deep"} <= {f["folder"] for f in out["folders"]}, "hub folders_list: every folder")
+    out, bad = tool("files_list", folder="hub")
+    deep, _ = tool("files_list", folder="hub", deep=True)
+    ok(not bad and [f["name"] for f in out["files"]] == ["clip.bin", "note.txt"] and len(deep["files"]) == 3 and all(Path(f["path"]).is_file() for f in deep["files"]),
+       "hub files_list: a folder's files (deep: with the folders under it), each with the path to read it at")
+    out, bad = tool("file_info", folder="hub", name="clip.bin", hash=True)
+    ok(not bad and out["file"]["size"] == len(raw) and out["file"]["sha256"] == hashlib.sha256(raw).hexdigest() and Path(out["file"]["path"]).read_bytes() == raw,
+       "hub file_info: size, type, path and (asked for) the SHA-256", out)
+    r = c.get("/p/files/info", params={"folder": "hub", "name": "note.txt"})
+    ok(r.status_code == 200 and r.json()["file"]["type"] == "text/plain" and c.get("/p/files/info", params={"folder": "hub", "name": "no.txt"}).status_code == 404,
+       "files/info: the same facts as a console route; a missing file is a 404")
+    out, bad = tool("file_fetch", folder="hub", name="note.txt")
+    ok(not bad and out["encoding"] == "text" and out["data"] == note and out["next"] is None, "hub file_fetch: a text file comes back as text, whole", out)
+    got, off, pieces = "", 0, 0
+    while off is not None:
+        out, bad = tool("file_fetch", folder="hub", name="note.txt", offset=off, length=7)
+        got, off, pieces = got + out["data"], out["next"], pieces + 1
+        if bad or out["encoding"] != "text" or pieces > 500:
+            break
+    ok(got == note and off is None, f"hub file_fetch: text in small pieces never splits a character ({pieces} pieces)")
+    got_b, off = b"", 0
+    while off is not None:
+        out, bad = tool("file_fetch", folder="hub", name="clip.bin", offset=off, length=131_072)
+        got_b, off = got_b + base64.b64decode(out["data"]), out["next"]
+    ok(got_b == raw and out["encoding"] == "base64" and out["size"] == len(raw), "hub file_fetch: any other file comes back whole in base64 pieces (next is the offset to carry on from)")
+    out, bad = tool("file_fetch", folder="hub", name="note.txt", encoding="base64", length=5)
+    ok(not bad and base64.b64decode(out["data"]) == note.encode()[:5] and out["next"] == 5, "hub file_fetch: base64 when asked for")
+    refusals = [tool("file_fetch", folder="hub", name="gone.txt"), tool("file_fetch", folder="..", name="x"), tool("file_fetch", folder="hub", name="clip.bin", length=hub.FETCH_MAX + 1),
+                tool("file_fetch", folder="hub", name="clip.bin", offset=len(raw) + 1), tool("file_fetch", folder="hub", name="clip.bin", encoding="text"),
+                tool("file_info", folder="hub"), tool("files_list", nope=1), tool("voice_cut_job", id="nope"), tool("voice_cut_plan", folder="hub", name="clip.bin"),
+                tool("voice_cut_scan", folder="hub", name="clip.bin", buffer=-1)]
+    ok(all(bad and o["error"] for o, bad in refusals) and [o["status"] for o, _ in refusals[:2]] == [404, 400],
+       "hub: a missing file, a name outside the store, a piece too big, bad or missing arguments and unknown jobs are refused in plain words", [o for o, _ in refusals])
+    out, bad = tool("voice_cut_status")
+    ok(not bad and out["ready"] == st["ready"] and out["defaults"]["buffer"] == 10.0, "hub voice_cut_status: the same answer as the console's")
+    out, bad = tool("voice_cut_jobs")
+    ok(not bad and isinstance(out["jobs"], list), "hub voice_cut_jobs: the jobs")
+    if st["ready"] and np is not None:
+        shutil.copy(HERE / "testdata" / "speech.opus", DATA / "hub" / "speech.opus")
+        info, bad = tool("file_info", folder="hub", name="speech.opus")
+        ok(not bad and info["file"]["duration"] > 1 and info["file"]["video"] is False, "hub file_info: a recording's length, and that it has no video", info)
+
+        def hub_wait(job):
+            for _ in range(1200):
+                job, _bad = tool("voice_cut_job", id=job["id"])
+                if job["phase"] in ("done", "error", "cancelled"):
+                    return job
+                time.sleep(0.1)
+            raise SystemExit("FAIL: a Voice Cut job started through the hub never finished")
+
+        j, bad = tool("voice_cut_scan", folder="hub", name="speech.opus", buffer=0.2, mergeGap=0.5)
+        j = hub_wait(j)
+        ok(not bad and j["phase"] == "done" and j["plan"]["segments"], "hub voice_cut_scan: a job that finds the voice sections", j)
+        pl, bad = tool("voice_cut_plan", folder="hub", name="speech.opus", buffer=0.2, mergeGap=0.5)
+        ok(not bad and pl["segments"] == j["plan"]["segments"], "hub voice_cut_plan: the sections, at once")
+        j, bad = tool("voice_cut_cut", folder="hub", name="speech.opus", buffer=0.2, mergeGap=0.5)
+        j = hub_wait(j)
+        ok(not bad and j["phase"] == "done" and j["file"]["name"] == "speech_cut.m4a" and Path(j["file"]["path"]).is_file() and (DATA / "hub" / "speech.opus").is_file(),
+           "hub voice_cut_cut: the joined file lands next to the clip, with its path; the clip is kept", j)
+        out, bad = tool("voice_cut_stop", id=j["id"])
+        ok(not bad and out["stopping"] is False, "hub voice_cut_stop: a finished job has nothing to stop")
+    else:
+        out, bad = tool("voice_cut_scan", folder="hub", name="clip.bin")
+        ok(bad and out["status"] == 503 if not st["ready"] else True, "hub voice_cut_scan: without its tools a run is refused in plain words", out)
+        print("# skipped: Voice Cut runs through the hub (same needs as above)")
+    h = c.get("/p/hub").json()
+    ok(h["service"]["id"] == "media-drop" and h["service"]["prefix"] == "media" and [t["name"] for t in h["tools"]] == hub.NAMES and h["registered"] is (REPO / svc["registeredAt"]).is_file(),
+       "hub: the console route says what axHub is told, lists the tools and whether the service is registered", h["service"])
 finally:
     shutil.rmtree(TMP, ignore_errors=True)
 
