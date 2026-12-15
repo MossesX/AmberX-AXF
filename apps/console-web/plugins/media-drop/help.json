@@ -1,0 +1,49 @@
+{
+  "$axf": "asset@1",
+  "type": "help",
+  "id": "media-drop-help",
+  "name": "Media Drop help",
+  "version": "0.1.0",
+  "description": "Help mode entries for plugin:media-drop.",
+  "author": "AmberX AXF",
+  "tags": [
+    "help"
+  ],
+  "data": {
+    "scope": "plugin:media-drop",
+    "entries": [
+      {
+        "target": "media-drop",
+        "title": "Media Drop",
+        "text": "Media Drop's settings under Settings → Plugins: the numbers Voice Cut starts from, and install and uninstall. Media Drop is where you upload clips and other files so Claude can use them.",
+        "kind": "tab",
+        "more": "Everything Media Drop needs is in its own folder. Uninstalling it removes all of it and leaves nothing behind in the console."
+      },
+      {
+        "target": "media-drop-settings",
+        "title": "Media Drop settings",
+        "text": "Opens Media Drop's settings: the Voice Cut defaults, and install and uninstall."
+      },
+      {
+        "target": "media-drop.voicecut",
+        "title": "Voice Cut defaults",
+        "text": "The numbers every Voice Cut run starts from. You can still change them for one run before you start it."
+      },
+      {
+        "target": "buffer-around-each-voice-part-seconds",
+        "title": "Buffer around each voice part",
+        "text": "How many seconds are kept before and after every part where a voice is heard, so nothing is cut off mid-sound. 10 to start."
+      },
+      {
+        "target": "join-parts-closer-than-seconds",
+        "title": "Join parts closer than",
+        "text": "Voice parts nearer to each other than this many seconds are kept as one part, with what is between them. 10 to start."
+      },
+      {
+        "target": "sensitivity",
+        "title": "Sensitivity",
+        "text": "How easily a sound counts as a voice. Higher finds quieter voices (grunts, soft talking) and may let more of the background music through; lower keeps only clear voices."
+      }
+    ]
+  }
+}
