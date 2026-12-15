@@ -260,7 +260,7 @@
         "route": "POST /say",
         "id": "say",
         "title": "One spoken sentence → the change it means",
-        "description": "One spoken sentence → the change it means: new plan X, add step Y to X, send X to pending / queued, queue X, send X as an emergency, recall X, archive X, unarchive X, rename X to Y, mark step N of X done, remove X, undo; new rule X, turn on / off rule X, delete rule X, undo rule."
+        "description": "One spoken sentence → the change it means: new plan X, new fix / feature / new app X (for <app> called X), add feature X to <app>, set the type of X to fix, set the app of X to <app>, add step Y to X, send X to pending / queued, queue X, send X as an emergency, recall X, archive X, unarchive X, rename X to Y, mark step N of X done, remove X, undo; new rule X, turn on / off rule X, delete rule X, undo rule."
       },
       {
         "route": "GET /rules",

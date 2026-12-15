@@ -585,6 +585,11 @@ SAY = [
     (r"^(?:pause|stop|hold) (?:the )?pipeline$", "pause"),
     (r"^(?:resume|restart|unpause|start) (?:the )?pipeline$", "resume"),
     (r"^(?:new|add|make|create) (?:a )?plan (?:called |named )?(?P<title>.+)$", "add"),
+    (r"^add (?:a )?feature (?P<title>.+) to (?P<app>.+)$", "add-feature"),
+    (r"^(?:new|add|make|create) (?:a |an )?(?P<type>fix|feature|new app) (?:for|in) (?P<app>.+?) (?:called|named) (?P<title>.+)$", "add"),
+    (r"^(?:new|add|make|create) (?:a |an )?(?P<type>fix|feature|new app)(?: plan)? (?:called |named )?(?P<title>.+)$", "add"),
+    (r"^(?:set|change) (?:the )?type of (?P<plan>.+?) to (?:a |an )?(?P<type>fix|feature|new app|none)$|^mark (?P<plan2>.+?) as (?:a |an )?(?P<type2>fix|feature|new app)$", "type"),
+    (r"^(?:set|change) (?:the )?app of (?P<plan>.+?) to (?P<app>.+)$", "app"),
     (r"^add (?:a )?step (?P<step>.+?) to (?P<plan>.+)$", "step-add"),
     (r"^(?:send )?(?P<plan>.+?) (?:to the front|as (?:an )?emergency)$|^emergency (?:send )?(?P<plan2>.+)$", "emergency"),
     (r"^(?:send )?(?P<plan>.+?) to (?P<to>pending|queued|the queue)$|^queue (?P<plan2>.+)$", "send"),
@@ -602,9 +607,35 @@ SAY = [
 ]
 
 
+def _say_type(word: str | None) -> str | None:
+    """A spoken type ("new app", "none") as its contract id; None when no type was said."""
+    w = (word or "").lower().strip()
+    return None if not w else "" if w == "none" else w.replace(" ", "-")
+
+
+def _type_name(type_id: str) -> str:
+    return next((t["label"] for t in M.CONTRACT["types"]["list"] if t["id"] == type_id), type_id or "plan").lower()
+
+
+def _say_app(doc: dict, spoken: str) -> str:
+    """A spoken app: the one on the app list it names (id, name or its words), else the words themselves (the field is open)."""
+    for words in dict.fromkeys((spoken, re.sub(r"^the\s+", "", spoken, flags=re.I))):
+        try:
+            return A.find(doc, words)["id"]
+        except M.Refused:
+            pass
+    return spoken
+
+
+def _app_name(app_id: str) -> str:
+    a = A.get(get().load(), app_id)
+    return a["name"] if a else app_id
+
+
 @router.post("/say")
 async def say(request: Request) -> dict[str, Any]:
-    """One spoken sentence → the change it means: new plan X, add step Y to X, send X to pending / queued, queue X,
+    """One spoken sentence → the change it means: new plan X, new fix / feature / new app X (for <app> called X),
+    add feature X to <app>, set the type of X to fix, set the app of X to <app>, add step Y to X, send X to pending / queued, queue X,
     send X as an emergency, recall X, archive X, unarchive X, rename X to Y, mark step N of X done, remove X, undo;
     new rule X, turn on / off rule X, delete rule X, undo rule; pause / resume the pipeline."""
     b, by = await _body(request), _by(request)
@@ -619,9 +650,27 @@ async def say(request: Request) -> dict[str, Any]:
         if op in ("pause", "resume"):
             r = _write(lambda d: {"control": M.set_paused(d, op == "pause", by=by, why="said: " + text)}, by)
             return {**r, "understood": True, "say": "The pipeline is paused: nothing new starts." if op == "pause" else "The pipeline is running again."}
+        if op == "add-feature":
+            # "add feature X to <app>": only when the last words name an app on the app list; else it is a feature called all of it
+            try:
+                app = A.find(get().load(), g["app"])["id"]
+            except M.Refused:
+                continue
+            r = _write(lambda d: {"item": M.add_plan(d, g["title"], by=by, type="feature", app=app)}, by)
+            return {**r, "understood": True, "say": f"New feature for {_app_name(app)}: {r['item']['title']}."}
         if op == "add":
-            r = _write(lambda d: {"item": M.add_plan(d, g["title"], by=by)}, by)
-            return {**r, "understood": True, "say": f"New plan: {r['item']['title']}."}
+            kind, app = _say_type(g.get("type")), g.get("app")
+            r = _write(lambda d: {"item": M.add_plan(d, g["title"], by=by, type=kind, app=_say_app(d, app) if app else None)}, by)
+            it = r["item"]
+            return {**r, "understood": True, "say": f"New {_type_name(it['type']) if kind else 'plan'}{' for ' + _app_name(it['app']) if app else ''}: {it['title']}."}
+        if op == "type":
+            kind = _say_type(g.get("type") or g.get("type2")) or ""
+            r = _write(lambda d: {"item": M.edit_plan(d, plan, {"type": kind}, by)}, by)
+            return {**r, "understood": True, "say": f"{r['item']['title']} is a {_type_name(kind)}." if kind else f"{r['item']['title']} has no type now."}
+        if op == "app":
+            none = g["app"].lower() in ("none", "no app", "nothing")
+            r = _write(lambda d: {"item": M.edit_plan(d, plan, {"app": "" if none else _say_app(d, g["app"])}, by)}, by)
+            return {**r, "understood": True, "say": f"{r['item']['title']} has no app now." if none else f"{r['item']['title']} is for {_app_name(r['item']['app'])}."}
         if op == "step-add":
             r = _write(lambda d: dict(zip(("item", "step"), M.add_step(d, plan, g["step"]))), by)
             return {**r, "understood": True, "say": f"Added the step to {r['item']['title']}."}
@@ -671,7 +720,7 @@ async def say(request: Request) -> dict[str, Any]:
         if op == "rule-remove":
             r = _rule_write(lambda d: R.remove(d, rule, by), by)
             return {**r, "understood": True, "say": f"Deleted the rule {r['rule']['title']}. Say undo rule to bring it back."}
-    return {"ok": False, "understood": False, "say": "Try: new plan X, add step Y to X, queue X, send X as an emergency, recall X, archive X, new rule X, turn off rule X."}
+    return {"ok": False, "understood": False, "say": "Try: new plan X, new fix X, add feature X to an app, set the type of X to fix, add step Y to X, queue X, send X as an emergency, recall X, archive X, new rule X, turn off rule X."}
 
 
 # ── capabilities ──────────────────────────────────────────────────────────────────────────────────────────────────────

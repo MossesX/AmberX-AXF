@@ -47,7 +47,7 @@ export const plugin: AxfWebLibrary = {
     actions.register('build-studio.reload', () => { void reload(); if (getStore().tab === 'archive') void reloadArchive(); }, { label: 'Build Studio: reload', params: false });
 
     // plans
-    actions.register('build-studio.new-plan', ([title = '', type = '', app = '']) => { rt.navigate(VIEW); if (title) void addPlan({ title, ...(type ? { type } : {}), ...(app ? { app } : {}) }); else { patchStore({ tab: 'plans' }); setTimeout(() => window.dispatchEvent(new Event('build-studio:new-plan')), 50); } }, { label: 'Build Studio: new plan (a title makes it at once; then its type and app, optional)' });
+    actions.register('build-studio.new-plan', ([title = '', type = '', app = '']) => { rt.navigate(VIEW); if (title) void addPlan({ title, ...(type ? { type } : {}), ...(app ? { app } : {}) }); else { patchStore({ tab: 'plans' }); setTimeout(() => window.dispatchEvent(type || app ? new CustomEvent('build-studio:new-plan', { detail: { type: type === NONE ? '' : type, app: app === NONE ? '' : app } }) : new Event('build-studio:new-plan')), 50); } }, { label: 'Build Studio: new plan (a title makes it at once; then its type and app, optional; no title sets the Type and App pickers)' });
     actions.register('build-studio.duplicate', ([id = '']) => { if (need(id)) void duplicatePlan(id); }, { label: 'Build Studio: duplicate a plan', searchable: false });
     actions.register('build-studio.remove', ([id = '']) => { if (need(id)) void removePlan(id); }, { label: 'Build Studio: remove a plan (undo brings it back)', searchable: false });
     actions.register('build-studio.undo', () => void undo(), { label: 'Build Studio: undo the last removal', params: false });

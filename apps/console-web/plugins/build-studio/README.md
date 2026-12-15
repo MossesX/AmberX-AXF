@@ -74,6 +74,23 @@ row came from (`seed`, `plan:<plan id>`, or by hand) and who changed it last.
   `POST app-edit {id, patch: {name?, description?}}`, `POST app-remove {id}`. `state` carries the list as `apps`;
   capability build-studio@1 `apps()` reads it for other plugins.
 
+### Type, App and By app as commands
+
+Every control the Type and App work added is a command (Build Studio rule 1), so it runs by voice, REST and MCP as well
+as by a tap:
+
+| Control | Console-control action | Server command (REST, MCP `build-studio_*`, CLI) |
+| --- | --- | --- |
+| Type / App picker, new plan | `build-studio.new-plan:<title>:<type>:<app>` (no title = set the pickers) | `add {title, type?, app?}` |
+| Type / App picker, plan editor | `build-studio.type:<plan>:<type or none>`, `build-studio.app:<plan>:<app or none>` | `edit {id, patch: {type?, app?}}` |
+| Type and App filters | `build-studio.filter-type:<type>`, `build-studio.filter-app:<app>`, `build-studio.filter-clear` | page state only |
+| By app toggle, an app's row | `build-studio.by-app`, `build-studio.app-open:<app>` | page state only |
+| Add feature | `build-studio.add-feature:<app>:<title>` | `add {title, type: "feature", app}` |
+
+Voice (`say`, the same parser for REST, MCP and the voice catalog): "new fix X", "new feature for Media Drop called X",
+"add feature X to Media Drop" (the last words must name an app on the list), "set the type of X to fix",
+"mark X as a feature", "set the app of X to Media Drop" (or "to none").
+
 A plan's `app` stays an open field: the list is what is offered and described, never a lock, and removing an app
 leaves the plans that name it alone.
 

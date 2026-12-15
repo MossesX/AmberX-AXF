@@ -776,6 +776,60 @@ def run_by_app_ui() -> None:
     post("remove", {"id": it["id"]})
 
 
+def run_type_app_commands() -> None:
+    """Every Type / App control is a command: the console-control actions, the add and edit commands MCP and REST call
+    (build-studio_add, build-studio_edit) and the spoken sentences."""
+    print("\nBuild Studio (Type, App and By app as commands)")
+    index = (HERE / "web/index.tsx").read_text()
+    inv_file = HERE.parent.parent / "src/control/inventory.json"   # generated and never committed: checked when it is there
+    inv = inv_file.read_text() if inv_file.exists() else None
+    for a in ("new-plan", "type", "app", "filter-type", "filter-app", "filter-clear", "by-app", "app-open", "add-feature"):
+        check(f"actions.register('build-studio.{a}'," in index and (inv is None or f'"build-studio.{a}"' in inv), f"build-studio.{a}: a registered console-control action")
+    check("new CustomEvent('build-studio:new-plan', { detail: { type: type === NONE ? '' : type, app: app === NONE ? '' : app } })" in index,
+          "new-plan with no title sets the new-plan row's Type and App pickers")
+    cmds = {i["id"]: i for i in json.loads((HERE / "plugin.json").read_text())["commands"]["items"]}
+    check(all(w in cmds["add"]["description"] for w in ("type?", "app?")) and "type?, app?" in cmds["edit"]["description"]
+          and all(cmds[k]["route"] == f"POST /{k}" for k in ("add", "edit")), "the add and edit commands (MCP build-studio_add / _edit) list type and app")
+    check("new fix" in cmds["say"]["description"] and "add feature X to <app>" in cmds["say"]["description"], "the say command lists the type and app sentences")
+    made = []
+
+    def said(text: str) -> dict:
+        r = post("say", {"text": text})
+        if r.get("item"):
+            made.append(r["item"]["id"])
+        return r
+
+    r = said("New fix Share sheet freezes")
+    check(r["understood"] and r["item"]["type"] == "fix" and r["item"]["title"] == "Share sheet freezes" and r["item"]["status"] == "planned", "say: new fix X")
+    r = said("new feature for Media Drop called Albums")
+    check(r["understood"] and (r["item"]["type"], r["item"]["app"], r["item"]["title"]) == ("feature", "media-drop", "Albums"), "say: new feature for <app> called X")
+    r = said("add feature Share to a contact to Media Drop")
+    check(r["understood"] and (r["item"]["type"], r["item"]["app"], r["item"]["title"]) == ("feature", "media-drop", "Share to a contact"),
+          "say: add feature X to <app> (the last words name the app)")
+    r = said("add feature Reply to a comment")
+    check(r["understood"] and r["item"]["type"] == "feature" and r["item"]["title"] == "Reply to a comment", "say: add feature X, where the last words are no app, is a feature called all of it")
+    r = said("set the type of Albums to new app")
+    check(r["understood"] and r["item"]["type"] == "new-app", "say: set the type of X to new app")
+    r = said("mark Albums as a fix")
+    check(r["understood"] and r["item"]["type"] == "fix", "say: mark X as a fix")
+    r = said("set the type of Albums to none")
+    check(r["understood"] and r["item"]["type"] == "", "say: set the type of X to none")
+    r = said("set the app of Share sheet freezes to the console")
+    check(r["understood"] and r["item"]["app"] == "console", "say: set the app of X to <app> (an app on the list by its words)")
+    r = said("set the app of Share sheet freezes to none")
+    check(r["understood"] and r["item"]["app"] == "", "say: set the app of X to none")
+    r = said("new plan Plain one")
+    check(r["understood"] and r["say"] == "New plan: Plain one.", "say: new plan X still makes a plain plan")
+    # the same change through the routes MCP and REST call
+    it = post("add", {"title": "Command check", "type": "fix", "app": "console"})["item"]
+    made.append(it["id"])
+    it2 = post("edit", {"id": it["id"], "patch": {"type": "feature", "app": "framework"}})["item"]
+    check((it["type"], it["app"], it2["type"], it2["app"]) == ("fix", "console", "feature", "framework"), "add and edit take type and app")
+    check(post("add", {"title": "Bad type", "type": "chore"}, 400).get("detail") is not None, "add refuses a type that is not in the contract")
+    for pid in dict.fromkeys(made):
+        post("remove", {"id": pid})
+
+
 def run_real_counts() -> None:
     """The import's counts on the real files (on the VPS, where they are; skipped elsewhere)."""
     files = {"live": "/projects/amberx-axf/_data/plan-studio-2/tree.json", "plan-tree-272": "/root/axf-archive/plan-tree-default-20261211.json",
@@ -801,6 +855,7 @@ for mode in ("local", "cutover"):
 run_brake_ui()
 run_type_app_ui()
 run_by_app_ui()
+run_type_app_commands()
 run_real_counts()
 print(f"\nBuild Studio: {'all ok' if not fails else f'{fails} failed'}")
 sys.exit(1 if fails else 0)
