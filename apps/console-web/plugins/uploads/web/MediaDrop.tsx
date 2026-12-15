@@ -252,10 +252,10 @@ export function MediaDrop({ standalone = false }: { standalone?: boolean }) {
   return (
     <div className={`axp-uploads${standalone ? ' axp-uploads--standalone' : ''}${dragging ? ' is-dragging' : ''}`} onDragEnter={onDragEnter} onDragLeave={onDragLeave} onDragOver={onDragOver} onDrop={onDrop}>
       {!standalone && (
-        <header className="fx-pagehead"><div><p className="fx-eyebrow">Docs & media</p><h1>Media Drop</h1></div></header>
+        <header className="fx-pagehead"><div><p className="fx-eyebrow">Docs & media</p><h1>Media Drop</h1><p className="fx-muted">Upload files, photos and videos from any device into folders on the VPS.</p></div></header>
       )}
 
-      <PageToolbar view={MEDIA_DROP_VIEW} label="Media Drop" />
+      <PageToolbar view="media-drop" label="Media Drop" />
       <input ref={pickRef} className="axp-uploads__input" type="file" multiple onChange={picked(false)} aria-hidden="true" tabIndex={-1} />
       <input ref={cameraRef} className="axp-uploads__input" type="file" accept="image/*,video/*" capture="environment" onChange={picked(true)} aria-hidden="true" tabIndex={-1} />
       <input ref={rollRef} className="axp-uploads__input" type="file" accept="image/*,video/*,audio/*" multiple onChange={picked(false)} aria-hidden="true" tabIndex={-1} />
