@@ -279,6 +279,270 @@ export function slug(s: string): string {
   return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'x';
 }
 
+/* ---------- Voice Cut ---------- */
+
+/** What a run is set to on the page: seconds, seconds, and sensitivity in percent (higher finds quieter voices). */
+export interface VoiceCutChoices { buffer: number; mergeGap: number; sensitivity: number }
+/** What the server takes: threshold is the voice model's own number (lower finds quieter voices). */
+export interface VoiceCutOptions { buffer: number; mergeGap: number; threshold: number }
+export interface VoiceCutPlan { duration: number; hits: [number, number][]; segments: [number, number][]; kept: number; cut: number; video?: boolean }
+export type VoiceCutPhase = 'queued' | 'scanning' | 'cutting' | 'done' | 'error' | 'cancelled';
+export interface VoiceCutJob {
+  id: string; kind: 'scan' | 'cut'; folder: string; name: string; phase: VoiceCutPhase; progress: number; message: string;
+  duration?: number; video?: boolean; plan?: VoiceCutPlan; file?: FileRow; error?: string;
+}
+export interface VoiceCutStatus { ready: boolean; need: string[]; canGet: boolean }
+
+export const VOICE_CUT_LIMITS = { buffer: { min: 0, max: 60, step: 1 }, mergeGap: { min: 0, max: 120, step: 1 }, sensitivity: { min: 5, max: 95, step: 5 } } as const;
+export type VoiceCutChoice = keyof VoiceCutChoices;
+export const VOICE_CUT_LABELS: Record<VoiceCutChoice, string> = { buffer: 'Buffer before and after', mergeGap: 'Merge gap', sensitivity: 'Sensitivity' };
+
+/** One choice held to its range and step; anything that is not a number is the fallback. */
+export function clampChoice(key: VoiceCutChoice, value: unknown, fallback: number): number {
+  const { min, max, step } = VOICE_CUT_LIMITS[key];
+  const v = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : NaN;
+  if (!Number.isFinite(v)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(v / step) * step));
+}
+
+/** The numbers a run starts from (Settings → Plugins → Media Drop → Voice Cut defaults). */
+export function readVoiceCutDefaults(get: (key: string) => unknown): VoiceCutChoices {
+  return {
+    buffer: clampChoice('buffer', get(KEYS.buffer), DEFAULTS.buffer),
+    mergeGap: clampChoice('mergeGap', get(KEYS.mergeGap), DEFAULTS.mergeGap),
+    sensitivity: clampChoice('sensitivity', get(KEYS.sensitivity), DEFAULTS.sensitivity),
+  };
+}
+
+/** Sensitivity (percent, higher catches quieter voices) to the model's threshold (lower catches quieter), 0.05 to 0.95. */
+export function thresholdFromSensitivity(pct: number): number {
+  return Math.round(Math.min(0.95, Math.max(0.05, 1 - pct / 100)) * 100) / 100;
+}
+
+export const toOptions = (c: VoiceCutChoices): VoiceCutOptions => ({ buffer: c.buffer, mergeGap: c.mergeGap, threshold: thresholdFromSensitivity(c.sensitivity) });
+
+/** A choice as a command names it: buffer, merge-gap (or gap), sensitivity. */
+export function choiceNamed(word: string): VoiceCutChoice | null {
+  const w = String(word ?? '').toLowerCase().replace(/[^a-z]/g, '');
+  return w === 'buffer' ? 'buffer' : w === 'mergegap' || w === 'gap' || w === 'merge' ? 'mergeGap' : w === 'sensitivity' ? 'sensitivity' : null;
+}
+
+/** Only clips with sound can be voice-cut. */
+export function voiceCuttable(type: string, name = ''): boolean {
+  const k = kindOf(type, name);
+  return k === 'video' || k === 'audio';
+}
+
+export const voiceCutBusy = (job: Pick<VoiceCutJob, 'phase'> | null | undefined): boolean => !!job && (job.phase === 'queued' || job.phase === 'scanning' || job.phase === 'cutting');
+
+/** "1. 0:03 – 0:09" */
+export const sectionLabel = (i: number, seg: [number, number]): string => `${i + 1}. ${formatDuration(seg[0])} – ${formatDuration(seg[1])}`;
+
+/** The two lines over the list of sections: how many were found, and what is kept and cut. */
+export function planSummary(plan: VoiceCutPlan): { title: string; detail: string } {
+  const n = plan.segments.length;
+  if (!n) return { title: 'No voice found', detail: 'Try a higher sensitivity.' };
+  return { title: `${n} section${n === 1 ? '' : 's'} found`, detail: `Keeps ${formatDuration(plan.kept)} of ${formatDuration(plan.duration)}, cuts ${formatDuration(plan.cut)}.` };
+}
+
+/** Where a section sits on the bar of the whole clip, in percent. */
+export function sectionSpan(seg: [number, number], duration: number): { left: number; width: number } {
+  if (!(duration > 0)) return { left: 0, width: 0 };
+  const left = Math.min(100, Math.max(0, (seg[0] / duration) * 100));
+  return { left, width: Math.min(100 - left, Math.max(0, ((seg[1] - seg[0]) / duration) * 100)) };
+}
+
+/** The server, as the Voice Cut tool sees it. A failure is thrown with a plain message. */
+export interface VoiceCutServer {
+  status(): Promise<VoiceCutStatus>;
+  setup(): Promise<VoiceCutStatus>;
+  scan(folder: string, name: string, o: VoiceCutOptions): Promise<VoiceCutJob>;
+  plan(folder: string, name: string, o: VoiceCutOptions): Promise<VoiceCutPlan>;
+  cut(folder: string, name: string, o: VoiceCutOptions): Promise<VoiceCutJob>;
+  job(id: string): Promise<VoiceCutJob>;
+  stop(id: string): Promise<unknown>;
+}
+
+export interface VoiceCutState {
+  /** the tool shows on the page */
+  open: boolean;
+  /** "folder/name" of the clip picked, or '' */
+  clip: string;
+  /** what this run is set to: the defaults with what was moved on top */
+  choices: VoiceCutChoices;
+  /** true once a choice was moved away from the defaults */
+  moved: boolean;
+  /** what the server says it has and needs; null until asked */
+  status: VoiceCutStatus | null;
+  /** the sections found for `clip` with `choices`; null until it was listened to */
+  plan: VoiceCutPlan | null;
+  job: VoiceCutJob | null;
+  error: string;
+  /** true while the model or ffmpeg is being fetched */
+  getting: boolean;
+  /** the joined file of the last run for this clip */
+  saved: FileRow | null;
+  /** a section to play (1-based), with a count so the same one can be asked for twice */
+  play: { section: number; n: number } | null;
+}
+
+export interface VoiceCutTool {
+  get(): VoiceCutState;
+  subscribe(l: () => void): () => void;
+  /** Show the tool, with a clip when one is named. */
+  show(clip?: string): void;
+  close(): void;
+  setClip(clip: string): void;
+  /** The numbers from Settings; choices not moved for this run follow them. */
+  setDefaults(c: VoiceCutChoices): void;
+  set(key: VoiceCutChoice, value: unknown): void;
+  reset(): void;
+  /** Ask the server what Voice Cut has and needs. */
+  check(): Promise<void>;
+  /** Get the voice model and ffmpeg when they are missing. */
+  setup(): Promise<void>;
+  /** Listen to the clip and list the sections it would keep. */
+  preview(): Promise<void>;
+  /** Cut the clip down to its sections and join them into one new file. */
+  run(): Promise<void>;
+  stop(): Promise<void>;
+  playSection(section: number): boolean;
+  busy(): boolean;
+}
+
+export interface VoiceCutToolOptions {
+  server: VoiceCutServer;
+  /** the joined file landed (the page reads its lists again) */
+  onSaved?: (file: FileRow) => void;
+  sleep?: (ms: number) => Promise<void>;
+  pollMs?: number;
+  replanMs?: number;
+}
+
+/**
+ * The Voice Cut tool behind the page: which clip, the three choices, what was found and the job that is running. It
+ * lives outside the page (like the upload queue), so a long cut carries on while another screen shows, and a button,
+ * a menu item and a remote command all do the same thing through it. Listening is done once per clip on the server:
+ * moving a choice afterwards only asks for the plan again.
+ */
+export function createVoiceCut(opts: VoiceCutToolOptions): VoiceCutTool {
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const pollMs = opts.pollMs ?? 700;
+  const replanMs = opts.replanMs ?? 250;
+  let defaults: VoiceCutChoices = { buffer: DEFAULTS.buffer, mergeGap: DEFAULTS.mergeGap, sensitivity: DEFAULTS.sensitivity };
+  let moved: Partial<VoiceCutChoices> = {};
+  let state: VoiceCutState = { open: false, clip: '', choices: defaults, moved: false, status: null, plan: null, job: null, error: '', getting: false, saved: null, play: null };
+  const listeners = new Set<() => void>();
+  const set = (patch: Partial<VoiceCutState>) => { state = { ...state, ...patch }; for (const l of listeners) l(); };
+  const say = (e: unknown): string => (e instanceof Error && e.message ? e.message : 'Voice Cut\'s server can\'t be reached.');
+  const busy = () => voiceCutBusy(state.job);
+  let watching = 0; // the job being followed; a newer one takes over
+  let planning = 0; // the newest plan asked for wins
+
+  const choices = () => set({ choices: { ...defaults, ...moved }, moved: Object.keys(moved).length > 0 });
+
+  async function replan(): Promise<void> {
+    const at = splitPath(state.clip);
+    if (!at || !state.plan || busy()) return;
+    const mine = ++planning;
+    await sleep(replanMs);
+    if (mine !== planning || busy()) return;
+    const clip = state.clip;
+    try {
+      const plan = await opts.server.plan(at.folder, at.name, toOptions(state.choices));
+      if (mine === planning && clip === state.clip) set({ plan });
+    } catch {
+      // the server no longer has what it heard (a restart, a changed file): Find voice listens again
+      if (mine === planning && clip === state.clip) set({ plan: null });
+    }
+  }
+
+  async function follow(job: VoiceCutJob, clip: string): Promise<void> {
+    const mine = ++watching;
+    let j = job;
+    for (;;) {
+      if (mine !== watching) return;
+      const here = clip === state.clip;
+      set({ job: j, ...(here && j.plan ? { plan: j.plan } : {}) });
+      if (j.phase === 'error') set({ error: j.error ?? j.message });
+      if (j.phase === 'done' && j.kind === 'cut' && j.file) { if (here) set({ saved: j.file }); opts.onSaved?.(j.file); }
+      if (!voiceCutBusy(j)) return;
+      await sleep(pollMs);
+      if (mine !== watching) return;
+      try { j = await opts.server.job(j.id); } catch (e) { set({ job: null, error: say(e) }); return; }
+    }
+  }
+
+  async function start(kind: 'scan' | 'cut'): Promise<void> {
+    const at = splitPath(state.clip);
+    if (!at) { set({ error: 'Pick a clip first.' }); return; }
+    if (busy()) return;
+    planning++;
+    set({ error: '', saved: null });
+    const clip = state.clip;
+    try {
+      await follow(await opts.server[kind](at.folder, at.name, toOptions(state.choices)), clip);
+    } catch (e) { set({ error: say(e) }); }
+  }
+
+  const setClip = (clip: string) => {
+    if (clip === state.clip) return;
+    planning++;
+    set({ clip, plan: null, error: '', saved: null, play: null });
+  };
+
+  return {
+    get: () => state,
+    subscribe: (l) => { listeners.add(l); return () => { listeners.delete(l); }; },
+    show(clip) {
+      set({ open: true });
+      if (clip !== undefined) setClip(clip);
+    },
+    close() { set({ open: false, play: null }); },
+    setClip,
+    setDefaults(c) {
+      if (c.buffer === defaults.buffer && c.mergeGap === defaults.mergeGap && c.sensitivity === defaults.sensitivity) return;
+      defaults = c;
+      choices();
+      void replan();
+    },
+    set(key, value) {
+      const v = clampChoice(key, value, state.choices[key]);
+      if (v === state.choices[key]) return;
+      moved = { ...moved, [key]: v };
+      choices();
+      void replan();
+    },
+    reset() {
+      if (!Object.keys(moved).length) return;
+      moved = {};
+      choices();
+      void replan();
+    },
+    async check() {
+      try { set({ status: await opts.server.status() }); } catch (e) { set({ error: say(e) }); }
+    },
+    async setup() {
+      if (state.getting) return;
+      set({ getting: true, error: '' });
+      try { set({ status: await opts.server.setup(), getting: false }); } catch (e) { set({ getting: false, error: say(e) }); }
+    },
+    preview: () => start('scan'),
+    run: () => start('cut'),
+    async stop() {
+      const j = state.job;
+      if (!j || !busy()) return;
+      try { await opts.server.stop(j.id); } catch (e) { set({ error: say(e) }); }
+    },
+    playSection(section) {
+      if (!state.plan?.segments[section - 1]) return false;
+      set({ open: true, play: { section, n: (state.play?.n ?? 0) + 1 } });
+      return true;
+    },
+    busy,
+  };
+}
+
 /* ---------- the upload queue ---------- */
 
 /** What the queue needs from a picked file (a browser File is one). */

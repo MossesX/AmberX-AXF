@@ -49,3 +49,13 @@
 
 /* by itself in its own browser tab (page mode): no console frame around it, so the page brings its own breathing room */
 :where(.fx-frame--page) .axp-media-drop__page { padding: var(--fx-dens-gap-lg); }
+
+/* Voice Cut: the three sliders side by side where there is room, the clip's bar with what is kept lit, the sections */
+.axp-media-drop__vc-lead { margin: 0; max-width: 80ch; }
+.axp-media-drop__vc-sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--fx-row-h) * 6)), 1fr)); gap: var(--fx-dens-gap-xl); }
+.axp-media-drop__vc-found { margin: 0; }
+.axp-media-drop__vc-bar { position: relative; height: calc(var(--fx-row-h) / 3); border-radius: var(--fx-radius-sm); background: var(--fx-surface2); border: var(--fx-border-w) solid var(--fx-border); overflow: hidden; }
+.axp-media-drop__vc-keep { position: absolute; inset-block: 0; background: var(--fx-accent); }
+.axp-media-drop__vc-sections { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-sm); }
+.axp-media-drop__vc .axp-media-drop__stage video { max-height: 45vh; }
+:where([data-fx-narrow]) .axp-media-drop__vc-sliders { grid-template-columns: minmax(0, 1fr); }

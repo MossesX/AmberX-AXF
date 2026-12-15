@@ -1,7 +1,7 @@
 /**
  * Media Drop console plugin (ai.amberx.axf.console.media-drop): its page (`view:media-drop`, in the console or by itself in its own browser tab), its
  * tab under Settings → Plugins (upload choices, Voice Cut defaults, install and uninstall), its entries in the Plugins
- * menu, and its actions. Every button of the page is a console-control target by itself (framework Button); the
+ * menu, and its actions (the page's and the Voice Cut tool's). Every button of the page is a console-control target by itself (framework Button); the
  * actions below are the same things by name, for menus, voice and remote callers.
  * Nothing outside this folder names the plugin: the console finds it by folder, and what must be known outside is
  * added by install.mjs and removed by uninstall.mjs (outside.mjs).
@@ -10,7 +10,8 @@ import type { AxfRuntime } from '@console/axf/core';
 import type { AxfWebLibrary } from '@console/axf/react/library';
 import { PluginLifecyclePanel } from '@console/pluginLifecycle';
 import { openStandalone, page } from './api';
-import { DEFAULTS, FOLDER, ID, KEYS, ON_EXISTS, ON_EXISTS_LABELS, PARALLEL_MAX, PARALLEL_MIN, SORTS, SORT_LABELS, TITLE, VIEW_ID, cleanFolder, splitPath } from './core';
+import { voiceCut } from './voicecut';
+import { DEFAULTS, FOLDER, ID, KEYS, ON_EXISTS, ON_EXISTS_LABELS, PARALLEL_MAX, PARALLEL_MIN, SORTS, SORT_LABELS, TITLE, VIEW_ID, choiceNamed, cleanFolder, splitPath } from './core';
 import { appMenu } from './menu';
 import { MediaDropPage } from './page';
 import { uploader } from './uploader';
@@ -36,6 +37,30 @@ function registerActions(rt: AxfRuntime): void {
     if (at) page.setFolder(at.folder);
     page.setPreview(path); open();
   }, { label: 'Media Drop: play or look at a file (folder/name; none closes the preview)', params: true, effect: 'navigate' });
+  // Voice Cut: every control of the tool, by name
+  rt.actions.register('media-drop.voice-cut', ([...parts]) => {
+    const path = parts.join(':'); // a file name may hold a colon
+    const at = splitPath(path);
+    if (path && !at) { rt.toast('Name the clip as folder/name.', 'warning', TITLE); return; }
+    if (at) page.setFolder(at.folder);
+    voiceCut.show(at ? path : undefined); open();
+  }, { label: 'Media Drop: open Voice Cut (folder/name picks the clip)', params: true, effect: 'navigate' });
+  rt.actions.register('media-drop.voice-cut-close', () => voiceCut.close(), { label: 'Media Drop: close Voice Cut', effect: 'navigate' });
+  rt.actions.register('media-drop.voice-cut-set', ([name = '', value = '']) => {
+    const key = choiceNamed(name);
+    if (!key) { rt.toast(`Voice Cut has no setting "${name}": buffer, merge-gap or sensitivity.`, 'warning', TITLE); return; }
+    if (!value.trim() || !Number.isFinite(Number(value))) { rt.toast(`Give a number for ${name}.`, 'warning', TITLE); return; }
+    voiceCut.set(key, Number(value));
+  }, { label: 'Media Drop: set a Voice Cut number for this run (buffer, merge-gap or sensitivity, then the value)', params: true, effect: 'write' });
+  rt.actions.register('media-drop.voice-cut-reset', () => voiceCut.reset(), { label: 'Media Drop: put the Voice Cut numbers back to the defaults', effect: 'write' });
+  rt.actions.register('media-drop.voice-cut-find', () => { voiceCut.show(); open(); void voiceCut.preview(); }, { label: 'Media Drop: Voice Cut, find the voice sections of the clip', effect: 'write' });
+  rt.actions.register('media-drop.voice-cut-run', () => { voiceCut.show(); open(); void voiceCut.run(); }, { label: 'Media Drop: Voice Cut, cut the clip to its voice sections and join them', effect: 'write' });
+  rt.actions.register('media-drop.voice-cut-stop', () => void voiceCut.stop(), { label: 'Media Drop: stop the Voice Cut job', effect: 'write' });
+  rt.actions.register('media-drop.voice-cut-play', ([n = '']) => {
+    if (voiceCut.playSection(Number(n))) open();
+    else rt.toast(voiceCut.get().plan ? `There is no section ${n || '(none given)'}.` : 'Find voice first.', 'warning', TITLE);
+  }, { label: 'Media Drop: Voice Cut, play a found section (its number)', params: true, effect: 'navigate' });
+  rt.actions.register('media-drop.voice-cut-get', () => void voiceCut.setup(), { label: 'Media Drop: get what Voice Cut is missing (the voice model, ffmpeg)', effect: 'write' });
   rt.actions.register('media-drop.pause-all', () => uploader.pauseAll(), { label: 'Media Drop: pause every upload', effect: 'write' });
   rt.actions.register('media-drop.resume-all', () => uploader.resumeAll(), { label: 'Media Drop: resume every upload', effect: 'write' });
   rt.actions.register('media-drop.clear-finished', () => uploader.clearFinished(), { label: 'Media Drop: clear finished uploads', effect: 'write' });
@@ -44,11 +69,11 @@ function registerActions(rt: AxfRuntime): void {
 export const plugin: AxfWebLibrary = {
   id: ID,
   label: TITLE,
-  version: '0.2.0',
+  version: '0.3.0',
   register: registerActions,
   appMenu,
   // literal id, title and icon: scripts/control-inventory.mjs and menu-reach read them
-  views: { 'media-drop': { title: 'Media Drop', icon: 'upload', keywords: ['upload', 'files', 'clips', 'videos', 'photos', 'camera roll', 'audio', 'drop', 'media'], render: () => <MediaDropPage /> } },
+  views: { 'media-drop': { title: 'Media Drop', icon: 'upload', keywords: ['upload', 'files', 'clips', 'videos', 'photos', 'camera roll', 'audio', 'drop', 'media', 'voice cut', 'cut silence'], render: () => <MediaDropPage /> } },
   nav: { label: 'Docs & media', items: [{ id: 'media-drop', label: 'Media Drop', icon: 'upload', view: 'media-drop' }] },
   opens: 'main',
   settingsTabs: [{ id: FOLDER, label: 'Media Drop', icon: 'upload', parent: 'plugins', order: 58, description: 'Uploads for Claude and the tools that work on them: where uploads go, Voice Cut defaults, install and uninstall.' }],

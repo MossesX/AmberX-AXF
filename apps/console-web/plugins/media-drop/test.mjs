@@ -8,6 +8,8 @@
  *   4. the server (uploads in pieces, folders, list, rename, delete, download): test.py, when Python has FastAPI
  *   5. the page: its files, its view, tab and menu entry, and a page toolbar whose every button has a handler in the
  *      page and an action of the same name (the pure parts and the upload queue have their own test: test.mts)
+ *   6. Voice Cut: every control of the tool is a framework control with an action of its own, a server route that is
+ *      a named command, and help
  */
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -29,7 +31,7 @@ const ok = (name) => { n++; console.log(`ok ${n} - ${name}`); };
 assert.equal(manifest.id, `ai.amberx.axf.console.${FOLDER}`);
 assert.equal(manifest.lifecycle.dataDir, `.axf-console/plugins/${FOLDER}`);
 assert.deepEqual(manifest.lifecycle.mentions, [], 'no doc line outside the folder');
-for (const f of ['install.mjs', 'uninstall.mjs', 'hooks.mjs', 'outside.mjs', 'help.json', 'web/index.tsx', 'web/menu.ts', 'web/core.ts', 'web/api.ts', 'web/uploader.ts', 'web/page.tsx', 'web/media-drop.css', 'assets/toolbar/media-drop.json', 'test.mts', 'server/__init__.py', 'server/store.py', 'requirements.txt', 'test.py', `assets/settings/default-${FOLDER}.json`]) assert.ok(existsSync(join(DIR, f)), `${f} is in the folder`);
+for (const f of ['install.mjs', 'uninstall.mjs', 'hooks.mjs', 'outside.mjs', 'help.json', 'web/index.tsx', 'web/menu.ts', 'web/core.ts', 'web/api.ts', 'web/uploader.ts', 'web/page.tsx', 'web/voicecut.ts', 'web/voicecutPanel.tsx', 'server/voicecut.py', 'testdata/speech.opus', 'web/media-drop.css', 'assets/toolbar/media-drop.json', 'test.mts', 'server/__init__.py', 'server/store.py', 'requirements.txt', 'test.py', `assets/settings/default-${FOLDER}.json`]) assert.ok(existsSync(join(DIR, f)), `${f} is in the folder`);
 for (const f of ['install.mjs', 'uninstall.mjs']) assert.match(readFileSync(join(DIR, f), 'utf8'), new RegExp(`'${FOLDER}'\\);`), `${f} runs the lifecycle for this folder`);
 ok('manifest, scripts and files');
 
@@ -113,8 +115,30 @@ for (const b of buttons) {
   assert.ok(!/ on /.test(b.label), `"${b.label}" would break "press <button> on the <toolbar> toolbar"`);
 }
 // every picker and upload control the page offers by button is an action by name as well
-for (const a of ['open', 'open-tab', 'choose', 'photos', 'camera', 'folder', 'preview']) assert.ok(read('web/index.tsx').includes(`rt.actions.register('media-drop.${a}'`), `action media-drop.${a}`);
+for (const a of ['open', 'open-tab', 'choose', 'photos', 'camera', 'folder', 'preview', 'voice-cut']) assert.ok(read('web/index.tsx').includes(`rt.actions.register('media-drop.${a}'`), `action media-drop.${a}`);
 for (const k of ['type="file" multiple hidden aria-label', 'accept="image/*,video/*"', 'capture="environment"', 'onDrop']) assert.ok(read('web/page.tsx').includes(k), `the page has ${k}`);
 ok(`the page: view, tab, menu, head and ${buttons.length} toolbar buttons with handlers and actions`);
+
+// 6. Voice Cut: the tool's controls, its actions, its routes as commands
+const panel = read('web/voicecutPanel.tsx');
+const index = read('web/index.tsx');
+const controls = { 'media-drop-voice-cut-find': 'voice-cut-find', 'media-drop-voice-cut-run': 'voice-cut-run', 'media-drop-voice-cut-stop': 'voice-cut-stop', 'media-drop-voice-cut-reset': 'voice-cut-reset', 'media-drop-voice-cut-get': 'voice-cut-get', 'media-drop-voice-cut-close': 'voice-cut-close', 'media-drop-voice-cut-play-': 'voice-cut-play' };
+for (const [id, action] of Object.entries(controls)) {
+  assert.ok(panel.includes(`id="${id}`) || panel.includes(`id={\`${id}`), `the Voice Cut panel has the button ${id}`);
+  assert.ok(index.includes(`rt.actions.register('media-drop.${action}'`), `and the action media-drop.${action} does the same`);
+}
+assert.ok(index.includes("rt.actions.register('media-drop.voice-cut-set'"), 'the sliders are set by name too');
+assert.ok(!/<(button|input|select)\b/.test(panel), 'the panel uses the framework controls only');
+for (const k of ["slider('buffer'", "slider('mergeGap'", "slider('sensitivity'", '<SelectField label="Clip"']) assert.ok(panel.includes(k), `the panel has ${k}`);
+assert.match(read('web/page.tsx'), /id=\{`media-drop-voice-cut-\$\{id\}`\}/, 'every clip card opens Voice Cut with that clip');
+assert.match(read('web/menu.ts'), /action: 'media-drop.voice-cut'/, 'Voice Cut is in the Plugins menu');
+const server = read('server/__init__.py');
+const routes = [...server.matchAll(/@router\.(get|post|put|delete)\("(\/voicecut[^"]*)"\)/g)].map((m) => `${m[1].toUpperCase()} ${m[2]}`);
+assert.equal(routes.length, 8, 'the Voice Cut routes');
+for (const r of routes) assert.ok(manifest.commands.items.some((c) => c.route === r && c.id.startsWith('voice-cut') && c.description), `route ${r} is a named command`);
+assert.match(server, /"voiceCut": True/, 'status says Voice Cut is built');
+const helped = new Set(JSON.parse(read('help.json')).data.entries.map((e) => e.target));
+for (const t of ['voice-cut', 'find-voice', 'cut-and-join', 'stop', 'reset-to-defaults', 'get-whats-missing', 'close-voice-cut', 'clip', 'buffer-before-and-after', 'merge-gap', 'sensitivity', 'action:media-drop.voice-cut']) assert.ok(helped.has(t), `help for ${t}`);
+ok(`Voice Cut: ${Object.keys(controls).length} buttons and 3 sliders with actions, ${routes.length} routes as commands, help`);
 
 console.log(`media-drop: ${n} checks passed`);

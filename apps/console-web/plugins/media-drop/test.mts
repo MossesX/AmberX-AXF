@@ -1,13 +1,15 @@
 // @ts-nocheck: a Node test, not part of the console's build
 /**
  * Self-test for Media Drop's pure parts (web/core.ts): names, kinds, how sizes read, the file list, and the upload
- * queue against a stand-in server that drops connections, refuses pieces at the wrong place and forgets uploads.
+ * queue against a stand-in server that drops connections, refuses pieces at the wrong place and forgets uploads, and
+ * the Voice Cut tool against a stand-in server (listen once, re-plan on a moved choice, cut, stop, fail, forget).
  * Run: node --experimental-strip-types apps/console-web/plugins/media-drop/test.mts   (or npx -y tsx …)
  */
 import {
   DEFAULTS, KEYS, MAX_ATTEMPTS, canPreview, cleanFolder, cleanName, createUploader, filterFiles, folderChoices, formatBytes, formatDuration, formatWhen,
   isRetryable, kindCounts, kindOf, nextRange, percent, progressLine, readRefusal, readSettings, retryDelayMs, slug, smoothSpeed, sortFiles, splitPath,
   startable, totals, uploadKey,
+  choiceNamed, clampChoice, createVoiceCut, planSummary, readVoiceCutDefaults, sectionLabel, sectionSpan, thresholdFromSensitivity, toOptions, voiceCutBusy, voiceCuttable,
 } from './web/core.ts';
 
 let ok = 0;
@@ -210,6 +212,105 @@ const state = (u: { list(): { name: string; state: string }[] }, name: string) =
   u.setUnfinished([{ id: 'k', folder: 'inbox', name: 'gone.mp4', size: 5, offset: 1 }]);
   u.cancel(uploadKey('inbox', 'gone.mp4', 5));
   check(!s.parts.has('k') && !u.list().some((x) => x.name === 'gone.mp4'), 'an unfinished upload can be dropped without its file');
+}
+
+// ---------- Voice Cut ----------
+eq(readVoiceCutDefaults(() => undefined), { buffer: 10, mergeGap: 10, sensitivity: 50 }, 'Voice Cut starts from buffer 10 s, merge gap 10 s, sensitivity 50%');
+eq(readVoiceCutDefaults((k) => ({ [KEYS.buffer]: 500, [KEYS.mergeGap]: '4', [KEYS.sensitivity]: 'loud' })[k]), { buffer: 60, mergeGap: 4, sensitivity: 50 }, 'saved Voice Cut defaults are read and held to their ranges');
+eq([clampChoice('buffer', -3, 10), clampChoice('mergeGap', 12.4, 10), clampChoice('sensitivity', 62, 50), clampChoice('sensitivity', 100, 50), clampChoice('buffer', '', 7)], [0, 12, 60, 95, 7], 'a choice is held to its range and step');
+eq([thresholdFromSensitivity(50), thresholdFromSensitivity(60), thresholdFromSensitivity(95), thresholdFromSensitivity(5)], [0.5, 0.4, 0.05, 0.95], 'higher sensitivity is a lower threshold');
+eq(toOptions({ buffer: 10, mergeGap: 10, sensitivity: 60 }), { buffer: 10, mergeGap: 10, threshold: 0.4 }, 'the choices as the server takes them');
+eq([choiceNamed('buffer'), choiceNamed('merge-gap'), choiceNamed('Merge Gap'), choiceNamed('gap'), choiceNamed('sensitivity'), choiceNamed('volume')], ['buffer', 'mergeGap', 'mergeGap', 'mergeGap', 'sensitivity', null], 'a choice by the name a command gives it');
+eq([voiceCuttable('video/mp4', 'a.mp4'), voiceCuttable('', 'memo.opus'), voiceCuttable('image/png', 'a.png'), voiceCuttable('application/pdf', 'a.pdf')], [true, true, false, false], 'only clips with sound can be voice-cut');
+eq([sectionLabel(0, [3, 9]), sectionLabel(11, [3600, 3725])], ['1. 0:03 – 0:09', '12. 1:00:00 – 1:02:05'], 'a section reads as its number and its times');
+eq(planSummary({ duration: 60, hits: [], segments: [[3, 9], [18, 23]], kept: 11, cut: 49 }), { title: '2 sections found', detail: 'Keeps 0:11 of 1:00, cuts 0:49.' }, 'what was found, kept and cut');
+eq(planSummary({ duration: 60, hits: [], segments: [], kept: 0, cut: 60 }).title, 'No voice found', 'nothing found says so');
+eq([sectionSpan([15, 30], 60), sectionSpan([50, 70], 60), sectionSpan([1, 2], 0)], [{ left: 25, width: 25 }, { left: 83.33333333333334, width: 16.666666666666657 }, { left: 0, width: 0 }], 'a section sits on the clip\'s bar by its share, never past the end');
+eq([voiceCutBusy(null), voiceCutBusy({ phase: 'queued' }), voiceCutBusy({ phase: 'cutting' }), voiceCutBusy({ phase: 'done' })], [false, true, true, false], 'a job is busy until it is done, stopped or failed');
+
+/** A stand-in Voice Cut server: a scan takes two polls, a cut three; it keeps what it heard per clip. */
+function vcServer() {
+  const s = {
+    log: [] as string[], heard: new Set<string>(), jobs: new Map<string, any>(), ready: true, stopOn: '', fail: '',
+    plan(o: any) { const end = 20 + o.buffer; return { duration: 60, hits: [[10, 20]], segments: o.threshold > 0.9 ? [] : [[Math.max(0, 10 - o.buffer), end]], kept: end - Math.max(0, 10 - o.buffer), cut: 0 }; },
+    server: {
+      status: async () => ({ ready: s.ready, need: s.ready ? [] : ['ffmpeg'], canGet: !s.ready }),
+      setup: async () => { s.log.push('setup'); s.ready = true; return { ready: true, need: [], canGet: false }; },
+      scan: async (folder: string, name: string, o: any) => s.begin('scan', folder, name, o, 2),
+      cut: async (folder: string, name: string, o: any) => s.begin('cut', folder, name, o, 3),
+      plan: async (folder: string, name: string, o: any) => { s.log.push(`plan ${name} ${o.buffer}/${o.mergeGap}/${o.threshold}`); if (!s.heard.has(`${folder}/${name}`)) throw new Error('Listen to the clip first.'); return s.plan(o); },
+      job: async (id: string) => {
+        const j = s.jobs.get(id);
+        if (!j) throw new Error('No such Voice Cut job.');
+        if (j.stopped) return { ...j.view, phase: 'cancelled', message: 'Stopped' };
+        if (--j.left > 0) return { ...j.view, phase: j.view.kind === 'cut' && j.left === 1 ? 'cutting' : 'scanning', progress: 0.5 };
+        if (s.fail) return { ...j.view, phase: 'error', message: s.fail, error: s.fail };
+        s.heard.add(`${j.view.folder}/${j.view.name}`);
+        const plan = s.plan(j.o);
+        return { ...j.view, phase: 'done', progress: 1, plan, ...(j.view.kind === 'cut' ? { file: { folder: j.view.folder, name: j.view.name.replace(/\.\w+$/, '_cut.mp4'), size: 9, modified: '', type: 'video/mp4', path: `/data/${j.view.folder}/x_cut.mp4` } } : {}) };
+      },
+      stop: async (id: string) => { s.log.push(`stop ${id}`); s.jobs.get(id).stopped = true; },
+    },
+    begin(kind: string, folder: string, name: string, o: any, left: number) {
+      if (!s.ready) throw new Error('Voice Cut needs ffmpeg.');
+      const id = `j${s.jobs.size + 1}`;
+      s.log.push(`${kind} ${folder}/${name} ${o.buffer}/${o.mergeGap}/${o.threshold}`);
+      const view = { id, kind, folder, name, phase: 'queued', progress: 0, message: 'Waiting its turn' };
+      s.jobs.set(id, { view, o, left, stopped: false });
+      return view;
+    },
+  };
+  return s;
+}
+const tick = () => new Promise<void>((r) => setImmediate(r));
+const makeVc = (s: ReturnType<typeof vcServer>) => { const saved: any[] = []; return { saved, t: createVoiceCut({ server: s.server as any, onSaved: (f) => saved.push(f), sleep: tick, pollMs: 0, replanMs: 0 }) }; };
+const idle = async (n = 12) => { for (let i = 0; i < n; i++) await tick(); };
+
+{ // open, pick, preview, move a choice, cut
+  const s = vcServer(); const { t, saved } = makeVc(s);
+  eq([t.get().open, t.get().choices], [false, { buffer: 10, mergeGap: 10, sensitivity: 50 }], 'the tool starts closed, on the defaults');
+  t.show('clips/talk.mp4');
+  eq([t.get().open, t.get().clip], [true, 'clips/talk.mp4'], 'opening with a clip picks it');
+  await t.check();
+  eq(t.get().status?.ready, true, 'it asks the server what it has');
+  await t.preview();
+  eq([s.log, t.get().job?.phase, t.get().plan?.segments, t.busy()], [['scan clips/talk.mp4 10/10/0.5'], 'done', [[0, 30]], false], 'Find voice listens once and lists the sections');
+  t.set('buffer', 2); t.set('buffer', 3); await idle();
+  eq([s.log.slice(1), t.get().plan?.segments, t.get().moved], [['plan talk.mp4 3/10/0.5'], [[7, 23]], true], 'moving a choice asks only for the plan again, once for the last value');
+  t.set('sensitivity', 60); await idle();
+  eq(t.get().choices, { buffer: 3, mergeGap: 10, sensitivity: 60 }, 'each choice is kept for this run');
+  check(t.playSection(1) && t.get().play?.section === 1 && !t.playSection(2), 'a found section can be played; one that is not there can\'t');
+  await t.run();
+  eq([s.log.at(-1), t.get().job?.phase, t.get().saved?.name, saved.map((f) => f.name)], ['cut clips/talk.mp4 3/10/0.4', 'done', 'talk_cut.mp4', ['talk_cut.mp4']], 'Cut and join runs with the choices and the joined file comes back');
+  t.reset(); await idle();
+  eq([t.get().choices, t.get().moved], [{ buffer: 10, mergeGap: 10, sensitivity: 50 }, false], 'reset puts the defaults back');
+  t.setDefaults({ buffer: 5, mergeGap: 8, sensitivity: 70 }); await idle();
+  eq([t.get().choices, s.log.at(-1)], [{ buffer: 5, mergeGap: 8, sensitivity: 70 }, 'plan talk.mp4 5/8/0.3'], 'new defaults from Settings are followed by choices nobody moved');
+  t.setClip('clips/other.mov');
+  eq([t.get().plan, t.get().saved, t.get().play], [null, null, null], 'another clip forgets the old sections');
+  t.close();
+  eq([t.get().open, t.get().clip], [false, 'clips/other.mov'], 'closing keeps the clip for next time');
+}
+{ // nothing picked, missing tools, a stop, a failure, a server that forgot
+  const s = vcServer(); s.ready = false; const { t } = makeVc(s);
+  await t.preview();
+  eq([t.get().error, s.log], ['Pick a clip first.', []], 'without a clip nothing is sent');
+  t.show('clips/a.mp4'); await t.check(); await t.preview();
+  eq([t.get().status?.canGet, t.get().error], [true, 'Voice Cut needs ffmpeg.'], 'a server without its tools says what it needs');
+  await t.setup();
+  eq([t.get().status?.ready, t.get().getting, t.get().error, s.log], [true, false, '', ['setup']], 'Get what\'s missing fetches it');
+  const run = t.run(); await tick(); await tick();
+  check(t.busy(), 'a cut is busy while it runs');
+  await t.run();
+  eq(s.log.filter((l) => l.startsWith('cut')).length, 1, 'a second start while busy does nothing');
+  await t.stop(); await run;
+  eq([t.get().job?.phase, t.get().saved], ['cancelled', null], 'Stop ends the job, nothing is saved');
+  s.fail = 'No voice found: raise the sensitivity and try again.';
+  await t.run();
+  eq([t.get().job?.phase, t.get().error], ['error', s.fail], 'a failed job says why in plain words');
+  s.fail = ''; await t.preview(); s.heard.clear();
+  t.set('mergeGap', 30); await idle();
+  eq(t.get().plan, null, 'when the server no longer has what it heard, the sections are dropped until Find voice runs again');
 }
 
 console.log(`media-drop core: ${ok} checks passed`);

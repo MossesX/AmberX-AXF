@@ -3,8 +3,8 @@
   "type": "toolbar",
   "id": "media-drop",
   "name": "Media Drop",
-  "version": "1.0.0",
-  "description": "The Media Drop page toolbar: read the files again, make a folder, open the page by itself in a browser tab, and pause, resume or clear the uploads.",
+  "version": "1.1.0",
+  "description": "The Media Drop page toolbar: read the files again, make a folder, open Voice Cut, open the page by itself in a browser tab, and pause, resume or clear the uploads.",
   "author": "AmberX AXF",
   "tags": [
     "page",
@@ -40,6 +40,13 @@
             "label": "New folder",
             "action": "handler:media-drop.new-folder",
             "priority": 280
+          },
+          {
+            "id": "voice-cut",
+            "icon": "cut",
+            "label": "Voice Cut",
+            "action": "handler:media-drop.voice-cut",
+            "priority": 270
           },
           {
             "id": "open-tab",

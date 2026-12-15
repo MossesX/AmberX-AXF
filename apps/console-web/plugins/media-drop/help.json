@@ -3,7 +3,7 @@
   "type": "help",
   "id": "media-drop-help",
   "name": "Media Drop help",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Help mode entries for plugin:media-drop.",
   "author": "AmberX AXF",
   "tags": [
@@ -181,6 +181,85 @@
         "title": "Folder name",
         "text": "The name of the folder to make. A slash makes a folder inside a folder, like clips/december.",
         "kind": "field"
+      },
+      {
+        "target": "voice-cut",
+        "title": "Voice Cut",
+        "text": "Opens Voice Cut: it cuts a long clip down to the parts where someone speaks and joins them into one new file. On a file's card it opens with that clip picked.",
+        "kind": "button",
+        "more": "Voice Cut listens to the clip on the server, so it works on clips of any length. The clip you start from is never changed."
+      },
+      {
+        "target": "action:media-drop.voice-cut",
+        "title": "Voice Cut",
+        "text": "Opens Media Drop with the Voice Cut tool showing.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "close-voice-cut",
+        "title": "Close Voice Cut",
+        "text": "Hides the Voice Cut tool. A cut that is running carries on, and its file still lands in the folder.",
+        "kind": "button"
+      },
+      {
+        "target": "clip",
+        "title": "Clip",
+        "text": "The video or recording Voice Cut works on. The list holds the clips of the folder that is showing.",
+        "kind": "field"
+      },
+      {
+        "target": "buffer-before-and-after",
+        "title": "Buffer before and after",
+        "text": "How many seconds are kept before and after every part where a voice is heard, so nothing is cut off mid-sound. It starts from the default in Media Drop's settings (10).",
+        "kind": "field"
+      },
+      {
+        "target": "merge-gap",
+        "title": "Merge gap",
+        "text": "Voice parts closer together than this many seconds are kept as one part, with what is between them. It starts from the default in Media Drop's settings (10).",
+        "kind": "field"
+      },
+      {
+        "target": "find-voice",
+        "title": "Find voice",
+        "text": "Listens to the clip and lists the sections it would keep, without changing anything. Move a slider afterwards and the list follows at once.",
+        "kind": "button"
+      },
+      {
+        "target": "cut-and-join",
+        "title": "Cut and join",
+        "text": "Cuts the clip down to the sections found and joins them into one new file next to it, named like the clip with _cut at the end. The clip itself stays.",
+        "kind": "button"
+      },
+      {
+        "target": "stop",
+        "title": "Stop",
+        "text": "Stops the Voice Cut job that is running. Nothing is saved and the clip is untouched.",
+        "kind": "button"
+      },
+      {
+        "target": "reset-to-defaults",
+        "title": "Reset to defaults",
+        "text": "Puts the buffer, the merge gap and the sensitivity back to the defaults from Media Drop's settings.",
+        "kind": "button"
+      },
+      {
+        "target": "get-whats-missing",
+        "title": "Get what's missing",
+        "text": "Voice Cut needs a voice model and ffmpeg on the server. This fetches whichever is missing into Media Drop's own data folder; it can take a minute.",
+        "kind": "button"
+      },
+      {
+        "target": "play-it",
+        "title": "Play it",
+        "text": "Plays the file Voice Cut just saved.",
+        "kind": "button"
+      },
+      {
+        "target": "play-section-1",
+        "title": "Play a section",
+        "text": "Plays this section of the clip, from its start to its end, so you can hear what would be kept.",
+        "kind": "button"
       }
     ]
   }

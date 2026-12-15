@@ -2,11 +2,11 @@
   "$axf": "plugin@1",
   "id": "ai.amberx.axf.console.media-drop",
   "name": "Media Drop",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "kind": "module",
   "apiLevel": 1,
   "author": "Brett",
-  "description": "Media Drop: upload clips and any other file from the phone or the computer so Claude can use them, with tools that work on them (first: Voice Cut, which cuts a long video down to its voice parts). Everything it needs is in this folder; whatever the console must know about it is added by install.mjs and taken away by uninstall.mjs (outside.mjs holds the list), so removing it leaves nothing behind. So far: the skeleton (settings, help, install and uninstall), the server for uploads (any file type and size, sent in pieces and picked up again after a break; folders; list, rename, delete, download) and the page, in the console or by itself in its own browser tab: drop files or folders, pick them from the phone (files, photos and videos, the camera), watch each upload with pause, carry on and try again, and see the files with thumbnails, play videos and recordings, download, copy the path Claude reads, rename and delete.",
+  "description": "Media Drop: upload clips and any other file from the phone or the computer so Claude can use them, with tools that work on them (first: Voice Cut, which cuts a long video down to its voice parts). Everything it needs is in this folder; whatever the console must know about it is added by install.mjs and taken away by uninstall.mjs (outside.mjs holds the list), so removing it leaves nothing behind. So far: the skeleton (settings, help, install and uninstall), the server for uploads (any file type and size, sent in pieces and picked up again after a break; folders; list, rename, delete, download) and the page, in the console or by itself in its own browser tab: drop files or folders, pick them from the phone (files, photos and videos, the camera), watch each upload with pause, carry on and try again, and see the files with thumbnails, play videos and recordings, download, copy the path Claude reads, rename and delete; and Voice Cut: pick a clip, set the buffer (10 s), the merge gap (10 s) and the sensitivity, see and play the sections where someone speaks, then cut and join them into one new file that lands next to the clip. Voice Cut gets the voice model and ffmpeg into its data folder itself when the machine has none.",
   "targets": [
     "axf-console"
   ],
@@ -30,7 +30,10 @@
     "dataDir": ".axf-console/plugins/media-drop",
     "env": [
       "AXF_MEDIA_DROP_DIR",
-      "AXF_MEDIA_DROP_HOST_DIR"
+      "AXF_MEDIA_DROP_HOST_DIR",
+      "AXF_FFMPEG",
+      "AXF_FFPROBE",
+      "AXF_VOICECUT_MODEL"
     ],
     "mentions": []
   },
@@ -127,6 +130,57 @@
         "id": "upload-cancel",
         "title": "Cancel an upload",
         "description": "Cancel an upload that has not finished and drop what arrived (uid)."
+      },
+      {
+        "route": "GET /voicecut/status",
+        "id": "voice-cut-status",
+        "title": "Can Voice Cut run here",
+        "description": "Whether Voice Cut has what it needs (ffmpeg, the voice model), what is missing, and its defaults and limits.",
+        "readOnly": true
+      },
+      {
+        "route": "POST /voicecut/setup",
+        "id": "voice-cut-setup",
+        "title": "Get what Voice Cut is missing",
+        "description": "Fetch the voice model and ffmpeg into Media Drop's data folder when the machine has none. Changes nothing when both are there."
+      },
+      {
+        "route": "POST /voicecut/scan",
+        "id": "voice-cut-scan",
+        "title": "Voice Cut: find the voice sections of a clip",
+        "description": "Listen to a clip for voice (folder, name; buffer and mergeGap in seconds, 10 each to start; threshold 0.05 to 0.95, lower finds quieter voices). Answers a job; read it with voice-cut-job until its phase is done, then its plan lists the sections. Nothing is changed."
+      },
+      {
+        "route": "POST /voicecut/plan",
+        "id": "voice-cut-plan",
+        "title": "Voice Cut: the sections it would keep",
+        "description": "The sections a cut would keep with these numbers (folder, name, buffer, mergeGap, threshold), at once. The clip must have been listened to first (voice-cut-scan)."
+      },
+      {
+        "route": "POST /voicecut/cut",
+        "id": "voice-cut-cut",
+        "title": "Voice Cut: cut a clip to its voice sections",
+        "description": "Cut a clip down to the parts where someone speaks and join them into one new file next to it, named <name>_cut (folder, name, buffer, mergeGap, threshold). The clip itself is kept. Answers a job; its file is the joined file when the phase is done."
+      },
+      {
+        "route": "GET /voicecut/jobs",
+        "id": "voice-cut-jobs",
+        "title": "List the Voice Cut jobs",
+        "description": "Every Voice Cut job since the console started, newest first, each with its phase and progress.",
+        "readOnly": true
+      },
+      {
+        "route": "GET /voicecut/jobs/{jid}",
+        "id": "voice-cut-job",
+        "title": "Where a Voice Cut job stands",
+        "description": "One Voice Cut job (jid): phase, progress, the sections found and, when it is done, the joined file with the path Claude reads it at.",
+        "readOnly": true
+      },
+      {
+        "route": "DELETE /voicecut/jobs/{jid}",
+        "id": "voice-cut-stop",
+        "title": "Stop a Voice Cut job",
+        "description": "Stop a Voice Cut job that is waiting or running (jid). Nothing is saved; the clip is untouched."
       }
     ]
   },

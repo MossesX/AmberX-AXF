@@ -4,6 +4,7 @@
  *   server   folders, files, uploads still arriving, totals; rename, delete, new folder
  *   pieces   one piece of a file sent with its progress reported as it goes (sendPiece)
  *   media    where a thumbnail or a player reads a file from (mediaSource)
+ *   voiceCut the Voice Cut routes: what it needs, listen (scan), the plan, cut and join, a job, stop
  *   page     the small store behind the page: which folder shows, what is previewed, when to read again, and the
  *            requests actions send it (open a picker), so a button, a menu item and a remote command do the same thing
  */
@@ -12,7 +13,10 @@ import { useRuntime } from '@console/axf/react';
 import { embedUrlFull } from '@console/axf/core/engines/embed';
 import { getToken } from '@console/api';
 import { pluginApi } from '@console/plugins';
-import { FOLDER, KEYS, TITLE, VIEW_ID, readRefusal, readSettings, type FileRow, type FolderRow, type MediaDropSettings } from './core';
+import {
+  FOLDER, KEYS, TITLE, VIEW_ID, filePath, readRefusal, readSettings, readVoiceCutDefaults,
+  type FileRow, type FolderRow, type MediaDropSettings, type VoiceCutChoices, type VoiceCutJob, type VoiceCutOptions, type VoiceCutPlan, type VoiceCutStatus,
+} from './core';
 
 const api = pluginApi(FOLDER, TITLE);
 const url = (path: string): string => `/api/plugins/${FOLDER}/${path.replace(/^\/+/, '')}`;
@@ -102,6 +106,40 @@ export async function mediaSource(f: FileRow, max: number): Promise<{ src: strin
   return { src, release: () => URL.revokeObjectURL(src) };
 }
 
+export type Source = { src: string; state: 'loading' | 'ready' | 'too-big' | 'failed' | 'off' };
+
+/** A media element's source for a file, read while `on` and let go of afterwards. */
+export function useSource(file: FileRow | null, max: number, on: boolean): Source {
+  const [got, setGot] = useState<Source>({ src: '', state: 'off' });
+  const key = file ? `${filePath(file.folder, file.name)}:${file.size}:${file.modified}` : '';
+  useEffect(() => {
+    if (!file || !on) { setGot({ src: '', state: 'off' }); return; }
+    let gone = false;
+    let release = () => {};
+    setGot({ src: '', state: 'loading' });
+    mediaSource(file, max).then((m) => {
+      if (gone) { m?.release(); return; }
+      if (!m) { setGot({ src: '', state: 'too-big' }); return; }
+      release = m.release;
+      setGot({ src: m.src, state: 'ready' });
+    }, () => { if (!gone) setGot({ src: '', state: 'failed' }); });
+    return () => { gone = true; release(); };
+  }, [key, max, on]); // eslint-disable-line react-hooks/exhaustive-deps
+  return got;
+}
+
+/* ---------- Voice Cut ---------- */
+
+export const voiceCutApi = {
+  status: () => api.call<VoiceCutStatus>('voicecut/status'),
+  setup: () => api.post<VoiceCutStatus & { got: string[] }>('voicecut/setup', {}),
+  scan: (folder: string, name: string, o: VoiceCutOptions) => api.post<VoiceCutJob>('voicecut/scan', { folder, name, ...o }),
+  plan: (folder: string, name: string, o: VoiceCutOptions) => api.post<VoiceCutPlan>('voicecut/plan', { folder, name, ...o }),
+  cut: (folder: string, name: string, o: VoiceCutOptions) => api.post<VoiceCutJob>('voicecut/cut', { folder, name, ...o }),
+  job: (id: string) => api.call<VoiceCutJob>(`voicecut/jobs/${encodeURIComponent(id)}`),
+  stop: (id: string) => api.del<{ stopping: boolean }>(`voicecut/jobs/${encodeURIComponent(id)}`),
+};
+
 /* ---------- by itself, in its own browser tab ---------- */
 
 /** The page mode marker's host name for a tab Brett opened himself (embed@1 page mode: one page, no console around it). */
@@ -147,13 +185,14 @@ export const page = {
 
 export const usePage = (): PageState => useSyncExternalStore(page.subscribe, page.get);
 
-/** The upload and list choices, live: a change in Settings shows on the page at once. */
-export function useMediaDropSettings(): MediaDropSettings {
+/** The upload and list choices and the numbers Voice Cut starts from, live: a change in Settings shows on the page at once. */
+export function useMediaDropSettings(): MediaDropSettings & { voiceCut: VoiceCutChoices } {
   const rt = useRuntime();
   const [, setTick] = useState(0);
   useEffect(() => {
     const offs = Object.values(KEYS).map((k) => rt.settings.onChange(k, () => setTick((t) => t + 1)));
     return () => offs.forEach((off) => off());
   }, [rt]);
-  return readSettings((k) => { try { return rt.settings.get(k); } catch { return undefined; } });
+  const get = (k: string): unknown => { try { return rt.settings.get(k); } catch { return undefined; } };
+  return { ...readSettings(get), voiceCut: readVoiceCutDefaults(get) };
 }

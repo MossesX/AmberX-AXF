@@ -6,6 +6,7 @@
  *               is picked up by itself; an upload left unfinished (a closed tab) carries on when its file is picked again
  *   files       the folder's files as cards with thumbnails; play a video or a recording, look at a picture, download,
  *               copy the path Claude reads it at, rename, delete
+ *   Voice Cut   the tool that cuts a clip down to its voice parts (voicecutPanel.tsx), opened from the toolbar or a clip
  *
  * The landing screen is what shows while the page loads and before anything was uploaded. The page also runs by itself
  * in its own browser tab (the console's page mode: only this page, no console around it; api.ts standaloneUrl), where the
@@ -16,14 +17,16 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { Button, Chip, Container, Icon, Meter, Note, PageToolbar, SelectField, SkinScope, TextField, usePublishPageState, useRuntime, useToolbarHandlers } from '@console/axf/react';
 import { EmptyState, LoadingSkeleton } from '@console/emptyState';
 import {
-  BLOB_PLAY_MAX, BLOB_THUMB_MAX, isStandalone, openStandalone, createFolder, deleteFile, deleteFolder, downloadFile, getStatus, hasSession, listFiles, listFolders, listUploads, mediaSource, page,
-  renameFile, useMediaDropSettings, usePage, type Status,
+  BLOB_PLAY_MAX, BLOB_THUMB_MAX, isStandalone, openStandalone, createFolder, deleteFile, deleteFolder, downloadFile, getStatus, hasSession, listFiles, listFolders, listUploads, page,
+  renameFile, useMediaDropSettings, usePage, useSource, type Status,
 } from './api';
 import {
   ID, KEYS, KINDS, KIND_ICONS, KIND_LABELS, SORTS, SORT_LABELS, STATE_LABELS, TITLE, VIEW_ID, canPreview, cleanFolder, cleanName, filePath, filterFiles, folderChoices,
-  formatBytes, formatWhen, kindCounts, kindOf, percent, progressLine, slug, sortFiles, totals, type FileRow, type FolderRow, type Kind, type Sort, type UploadView,
+  formatBytes, formatWhen, kindCounts, kindOf, percent, progressLine, slug, sortFiles, totals, voiceCuttable, type FileRow, type FolderRow, type Kind, type Sort, type UploadView,
 } from './core';
 import { uploadConfig, uploader } from './uploader';
+import { useVoiceCut, voiceCut } from './voicecut';
+import { VoiceCutPanel } from './voicecutPanel';
 import './media-drop.css';
 
 const useUploads = (): UploadView[] => useSyncExternalStore(uploader.subscribe, uploader.list);
@@ -60,25 +63,6 @@ function readDrop(dt: DataTransfer): Promise<Dropped[]> {
 }
 
 /* ---------- media ---------- */
-
-function useSource(file: FileRow | null, max: number, on: boolean): { src: string; state: 'loading' | 'ready' | 'too-big' | 'failed' | 'off' } {
-  const [got, setGot] = useState<{ src: string; state: 'loading' | 'ready' | 'too-big' | 'failed' | 'off' }>({ src: '', state: 'off' });
-  const key = file ? `${filePath(file.folder, file.name)}:${file.size}:${file.modified}` : '';
-  useEffect(() => {
-    if (!file || !on) { setGot({ src: '', state: 'off' }); return; }
-    let gone = false;
-    let release = () => {};
-    setGot({ src: '', state: 'loading' });
-    mediaSource(file, max).then((m) => {
-      if (gone) { m?.release(); return; }
-      if (!m) { setGot({ src: '', state: 'too-big' }); return; }
-      release = m.release;
-      setGot({ src: m.src, state: 'ready' });
-    }, () => { if (!gone) setGot({ src: '', state: 'failed' }); });
-    return () => { gone = true; release(); };
-  }, [key, max, on]); // eslint-disable-line react-hooks/exhaustive-deps
-  return got;
-}
 
 /** True once the element has come near the screen (thumbnails are only read then). */
 function useSeen<T extends Element>(): [(el: T | null) => void, boolean] {
@@ -231,6 +215,7 @@ function FileCard({ file, thumbnails, session, previewing, onChanged }: { file: 
             <div className="fx-row fx-row--tight fx-row--wrap axp-media-drop__actions">
               {playable && <Button size="sm" tone={previewing ? 'primary' : 'neutral'} icon={KIND_ICONS[kind]} id={`media-drop-preview-${id}`} aria-label={`${kind === 'image' ? 'Look at' : 'Play'} ${file.name}`} aria-pressed={previewing} onClick={() => page.setPreview(previewing ? '' : path)}>{kind === 'image' ? 'View' : 'Play'}</Button>}
               <Button size="sm" icon="download" id={`media-drop-download-${id}`} aria-label={`Download ${file.name}`} onClick={() => void downloadFile(file).catch((e: unknown) => rt.toast(say(e, 'The download failed.'), 'danger', TITLE))}>Get</Button>
+              {voiceCuttable(file.type, file.name) && <Button size="sm" icon="cut" id={`media-drop-voice-cut-${id}`} aria-label={`Voice Cut ${file.name}`} onClick={() => voiceCut.show(path)}>Voice Cut</Button>}
               <Button size="sm" icon="copy" id={`media-drop-copy-path-${id}`} aria-label={`Copy the path of ${file.name}`} onClick={copy}>Path</Button>
               <Button size="sm" icon="edit" id={`media-drop-rename-${id}`} aria-label={`Rename ${file.name}`} onClick={() => { setName(file.name); setRenaming(true); }}>Rename</Button>
               <Button size="sm" tone="danger" icon="trash" id={`media-drop-delete-${id}`} aria-label={`Delete ${file.name}`} busy={busy} confirm={`Delete ${file.name}? It can't be brought back.`} onClick={remove}>Delete</Button>
@@ -251,6 +236,7 @@ export function MediaDropPage() {
   const p = usePage();
   const s = useMediaDropSettings();
   const uploads = useUploads();
+  const vc = useVoiceCut();
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
   const [session, setSession] = useState(false);
@@ -341,6 +327,7 @@ export function MediaDropPage() {
   useToolbarHandlers(VIEW_ID, {
     'media-drop.refresh': () => { page.refresh(); return { ok: true }; },
     'media-drop.new-folder': () => { page.setNaming(true); return { ok: true }; },
+    'media-drop.voice-cut': () => { voiceCut.show(); return { ok: true }; },
     'media-drop.open-tab': () => { openStandalone(); return { ok: true }; },
     'media-drop.pause-all': () => { uploader.pauseAll(); return { ok: true }; },
     'media-drop.resume-all': () => { uploader.resumeAll(); return { ok: true }; },
@@ -380,6 +367,7 @@ export function MediaDropPage() {
         <div className="fx-row fx-row--tight fx-row--wrap" role="toolbar" aria-label={TITLE}>
           <Button size="sm" icon="refresh" id="refresh" onClick={() => page.refresh()}>Refresh</Button>
           <Button size="sm" icon="plus" id="new-folder" onClick={() => page.setNaming(true)}>New folder</Button>
+          <Button size="sm" icon="cut" id="voice-cut" onClick={() => voiceCut.show()}>Voice Cut</Button>
           {!standalone && <Button size="sm" icon="external" id="open-tab" onClick={openStandalone}>Pop out to a tab</Button>}
           {t.active + t.waiting > 0 && <Button size="sm" icon="pause" id="pause-all" onClick={() => uploader.pauseAll()}>Pause all</Button>}
           {t.paused + t.failed > 0 && <Button size="sm" icon="play" id="resume-all" onClick={() => uploader.resumeAll()}>Resume all</Button>}
@@ -413,6 +401,8 @@ export function MediaDropPage() {
       )}
 
       <Uploads uploads={uploads} />
+
+      {data && vc.open && <VoiceCutPanel files={data.files} defaults={s.voiceCut} />}
 
       {previewed && <Preview file={previewed} onClose={() => page.setPreview('')} />}
 

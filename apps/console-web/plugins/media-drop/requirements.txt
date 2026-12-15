@@ -1,5 +1,9 @@
 # Python packages Media Drop's server needs (plugins/media-drop/server). Declared here, in the plugin's own folder,
 # so the plugin carries its own needs and removing the folder removes them from the list.
 # Uploads are read from the request body piece by piece and the store is the standard library, so nothing beyond
-# the web framework is needed (no multipart parser: a piece is the raw body).
+# the web framework is needed for them (no multipart parser: a piece is the raw body).
 fastapi>=0.115
+# Voice Cut (server/voicecut.py): Silero VAD on the CPU. The console's Python already has both (its speech to text
+# brings them). The voice model and ffmpeg are not Python packages: Voice Cut gets them into the data folder itself.
+numpy>=1.26
+onnxruntime>=1.17

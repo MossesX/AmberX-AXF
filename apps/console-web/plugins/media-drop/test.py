@@ -254,7 +254,153 @@ try:
     stdlib = set(sys.stdlib_module_names) | {"fastapi", "starlette", "console_context"}
     imported = {ln.split()[1].split(".")[0] for ln in src.splitlines() if ln.startswith(("import ", "from ")) and not ln.startswith("from .")}
     declared = {ln.split(">=")[0].split("==")[0].strip() for ln in (HERE / "requirements.txt").read_text().splitlines() if ln.strip() and not ln.startswith("#")}
-    ok(imported <= stdlib and "fastapi" in declared, "the server imports only the standard library and what requirements.txt in this folder declares", imported - stdlib)
+    lazy = {ln.split()[1].split(".")[0] for ln in src.splitlines() if ln.startswith(("    import ", "        import ")) } - stdlib
+    ok(imported <= stdlib and "fastapi" in declared and lazy <= declared, "the server imports only the standard library and what requirements.txt in this folder declares", (imported - stdlib, lazy - declared))
+
+    # ── Voice Cut: the plan (pure), getting what is missing, then real runs when the machine has the tools ──────
+    import subprocess
+    import zipfile
+
+    vc = sys.modules[spec.name + ".voicecut"]
+    r = c.get("/p/status").json()
+    ok(r["parts"]["voiceCut"] is True, "status: Voice Cut is built")
+    try:
+        import numpy as np
+    except ImportError:
+        np = None
+    if np is None:
+        print("# skipped: Voice Cut's plan and runs (no numpy here)")
+    else:
+        probs = np.zeros(int(60 / vc.STEP), dtype=np.float32)   # a 60 s clip: voice at 10-12 s, 15-16 s and 40-40.1 s
+        for a_, b_ in ((10, 12), (15, 16), (40, 40.1)):
+            probs[int(a_ / vc.STEP):int(b_ / vc.STEP)] = 0.9
+        hits = vc.find_hits(probs, 0.4, 0.2)
+        ok(len(hits) == 2 and abs(hits[0][0] - 10) < 0.05 and abs(hits[1][1] - 16) < 0.05, "voice cut: hits are the runs over the threshold, short blips dropped", hits)
+        ok(len(vc.find_hits(probs, 0.4, 0.0)) == 3, "voice cut: shortest sound 0 keeps the blip")
+        ok(vc.merge([[1, 2], [5, 6], [20, 21]], 10) == [[1, 6], [20, 21]], "voice cut: hits closer than the merge gap are one")
+        pl = vc.plan(probs, 60.0, dict(vc.DEFAULTS))
+        ok(len(pl["segments"]) == 1 and pl["segments"][0][0] == 0.0 and abs(pl["segments"][0][1] - 26) < 0.05, "voice cut: the buffer widens each hit, clamped at the start, overlaps joined", pl["segments"])
+        pl = vc.plan(probs, 60.0, {**vc.DEFAULTS, "buffer": 1.0, "mergeGap": 1.0, "minHit": 0.0})
+        ok(len(pl["segments"]) == 3 and abs(pl["kept"] + pl["cut"] - 60) < 0.01, "voice cut: a small buffer and gap keep separate sections; kept + cut is the clip", pl)
+        ok(vc.plan(np.zeros(100, dtype=np.float32), 3.2, dict(vc.DEFAULTS))["segments"] == [], "voice cut: silence keeps nothing")
+    refused = 0
+    for bad in ({"buffer": -1}, {"threshold": 1.5}, {"mergeGap": "x"}, {"minHit": True}):
+        try:
+            vc.clean_options(bad)
+        except vc.VoiceCutError:
+            refused += 1
+    ok(refused == 4, "voice cut: numbers out of range or not numbers are refused")
+    ok(vc.clean_options({"buffer": 3}) == {**vc.DEFAULTS, "buffer": 3.0} and vc.DEFAULTS["buffer"] == 10.0 and vc.DEFAULTS["mergeGap"] == 10.0, "voice cut: missing numbers take the defaults (buffer 10 s, merge gap 10 s)")
+    ok(vc.output_name("talk.mov", True, lambda n: n == "talk_cut.mp4") == "talk_cut (2).mp4", "voice cut: the joined file never overwrites one already there")
+    ok(vc.output_name("memo.wav", False, lambda n: False) == "memo_cut.m4a", "voice cut: audio comes back as .m4a")
+
+    def fake_pip(wheel: str, inside: str, data: bytes):
+        def run(cmd, **kw):
+            with zipfile.ZipFile(Path(cmd[cmd.index("-d") + 1]) / wheel, "w") as z:
+                z.writestr(inside, data)
+            return types.SimpleNamespace(returncode=0, stderr=b"")
+        return run
+
+    got = TMP / "got"
+    m = vc.fetch_model(got / "models", run=fake_pip("silero_vad-6.3-py3-none-any.whl", "silero_vad/data/silero_vad.onnx", b"onnx-bytes"))
+    ok(m.read_bytes() == b"onnx-bytes" and [x.name for x in (got / "models").iterdir()] == ["silero_vad.onnx"], "voice cut: the model is copied out of the silero-vad wheel, nothing else left")
+    f = vc.fetch_ffmpeg(got / "tools", run=fake_pip("imageio_ffmpeg-0.6-py3-none-manylinux2014_x86_64.whl", "imageio_ffmpeg/binaries/ffmpeg-linux-x86_64-v7", b"#!/bin/sh\n"))
+    ok(f.name == "ffmpeg" and os.access(f, os.X_OK) and [x.name for x in (got / "tools").iterdir()] == ["ffmpeg"], "voice cut: ffmpeg is copied out of the imageio-ffmpeg wheel, runnable, nothing else left")
+    keep = (os.environ.get("AXF_FFMPEG"), os.environ.get("PATH"))
+    os.environ.pop("AXF_FFMPEG", None)
+    os.environ["PATH"] = str(TMP / "no-bin")
+    vc.use_tools_dir(got / "no-tools")
+    none = vc.ffmpeg()
+    vc.use_tools_dir(got / "tools")
+    ok(none is None and vc.ffmpeg() == str(f), "voice cut: with no ffmpeg on the machine, the copy in the data folder is used")
+    os.environ["PATH"] = keep[1]
+    if keep[0]:
+        os.environ["AXF_FFMPEG"] = keep[0]
+
+    st = c.get("/p/voicecut/status").json()
+    ok(isinstance(st["ready"], bool) and st["defaults"]["buffer"] == 10.0 and st["defaults"]["mergeGap"] == 10.0 and isinstance(st["need"], list) and st["limits"]["threshold"] == [0.05, 0.95],
+       "voicecut/status: whether it can run, what it needs, defaults and limits", st)
+    ok(c.post("/p/voicecut/plan", json={"folder": "clips", "name": "nope.mp4"}).status_code == 404 and c.post("/p/voicecut/scan", json={"folder": "..", "name": "x"}).status_code == 400,
+       "voice cut: a missing clip is a 404, a name outside the store is refused")
+    ok(c.get("/p/voicecut/jobs/nope").status_code == 404 and c.request("DELETE", "/p/voicecut/jobs/nope").status_code == 404, "voice cut: unknown jobs are 404")
+
+    def wait(job):
+        for _ in range(1200):
+            job = c.get(f"/p/voicecut/jobs/{job['id']}").json()
+            if job["phase"] in ("done", "error", "cancelled"):
+                return job
+            time.sleep(0.1)
+        raise SystemExit("FAIL: a Voice Cut job never finished")
+
+    FF = vc.ffmpeg()
+    if not st["ready"] or np is None:
+        (DATA / "clips").mkdir(parents=True, exist_ok=True)
+        (DATA / "clips" / "x.mp4").write_bytes(b"x")
+        if not st["ready"]:
+            ok(c.post("/p/voicecut/scan", json={"folder": "clips", "name": "x.mp4"}).status_code == 503, "voice cut: without its tools a run is refused in plain words")
+        print(f"# skipped: Voice Cut runs (needs {', '.join(st['need']) or 'numpy'}; set AXF_FFMPEG / AXF_VOICECUT_MODEL to run them)")
+    else:
+        (DATA / "vc").mkdir(parents=True, exist_ok=True)
+        clip = DATA / "vc" / "beeps.mp4"
+        subprocess.run([FF, "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=160x120:rate=10", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=44100",
+                        "-t", "30", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(clip)], check=True)
+        ok(c.post("/p/voicecut/plan", json={"folder": "vc", "name": "beeps.mp4"}).status_code == 409, "voice cut: the plan of a clip nobody listened to yet is a 409")
+        j = wait(c.post("/p/voicecut/scan", json={"folder": "vc", "name": "beeps.mp4"}).json())
+        ok(j["phase"] == "done" and j["video"] and 29 < j["duration"] < 31 and j["plan"]["segments"] == [], "voice cut: a scan job listens to the whole clip; a tone is not a voice", j)
+        # a sine has no voice; put voice at 5-7 s and 20-21 s into what was heard, as if someone spoke there
+        key = mod._probs_key(clip)
+        fake = np.zeros(int(30 / vc.STEP), dtype=np.float32)
+        fake[int(5 / vc.STEP):int(7 / vc.STEP)] = 0.9
+        fake[int(20 / vc.STEP):int(21 / vc.STEP)] = 0.9
+        mod._probs[key] = (fake, 30.0, True)
+        plan = c.post("/p/voicecut/plan?buffer=2", json={"folder": "vc", "name": "beeps.mp4", "mergeGap": 5}).json()
+        ok(len(plan["segments"]) == 2 and all(abs(x - y) < 0.05 for seg, want in zip(plan["segments"], [[3, 9], [18, 23]]) for x, y in zip(seg, want)), "voice cut: the preview lists the sections it would keep (numbers may come as text)", plan)
+        j = wait(c.post("/p/voicecut/cut", json={"folder": "vc", "name": "beeps.mp4", "buffer": 2, "mergeGap": 5}).json())
+        ok(j["phase"] == "done" and j["file"]["name"] == "beeps_cut.mp4" and j["file"]["folder"] == "vc" and (DATA / "vc/beeps_cut.mp4").exists(), "voice cut: the joined file is saved next to the clip", j)
+        dur, video = vc.probe(DATA / "vc/beeps_cut.mp4")
+        ok(video and 10.5 < dur < 11.6, f"voice cut: the joined file is the kept sections only ({dur:.2f} s of 11 s)")
+        ok(sorted(f["name"] for f in c.get("/p/files", params={"folder": "vc"}).json()["files"]) == ["beeps.mp4", "beeps_cut.mp4"], "voice cut: the joined file is in the folder's file list")
+        j = wait(c.post("/p/voicecut/cut", json={"folder": "vc", "name": "beeps.mp4", "buffer": 2, "mergeGap": 5}).json())
+        ok(j["phase"] == "done" and j["file"]["name"] == "beeps_cut (2).mp4", "voice cut: a second run gets a numbered name, the first stays")
+        mod._probs[key] = (np.zeros(int(30 / vc.STEP), dtype=np.float32), 30.0, True)
+        j = wait(c.post("/p/voicecut/cut", json={"folder": "vc", "name": "beeps.mp4"}).json())
+        ok(j["phase"] == "error" and "No voice" in j["error"], "voice cut: no voice found is a plain error, nothing saved", j)
+        ok(any(x["id"] == j["id"] for x in c.get("/p/voicecut/jobs").json()["jobs"]) and c.request("DELETE", f"/p/voicecut/jobs/{j['id']}").json()["ok"], "voice cut: jobs are listed and can be stopped")
+        # stopping a job that is waiting its turn: hold the one worker, start a job, stop it, let go
+        mod._vc_work.acquire()
+        held = c.post("/p/voicecut/scan", json={"folder": "vc", "name": "beeps_cut.mp4"}).json()
+        stopping = c.request("DELETE", f"/p/voicecut/jobs/{held['id']}").json()
+        mod._vc_work.release()
+        ok(held["phase"] == "queued" and stopping["stopping"] and wait(held)["phase"] == "cancelled", "voice cut: a stopped job ends as cancelled")
+
+        # a real clip: 60 s of music (a melody, a bass note and a beat) with real speech over it at 12 s and 40 s
+        # (testdata/speech.opus, 6.5 s of narration). Nothing faked: the model listens to it.
+        (DATA / "vc-music").mkdir(parents=True, exist_ok=True)
+        clip = DATA / "vc-music" / "talk over music.mp4"
+        speech = HERE / "testdata" / "speech.opus"
+        music = ("0.12*sin(2*PI*t*220*pow(2\\,floor(mod(t*2\\,8))/12))+0.08*sin(2*PI*t*330*pow(2\\,floor(mod(t\\,4))/12))"
+                 "+0.06*sin(2*PI*t*110)+0.15*(random(0)*2-1)*exp(-mod(t\\,0.5)*40)")
+        subprocess.run([FF, "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=160x120:rate=10:duration=60",
+                        "-f", "lavfi", "-i", f"aevalsrc={music}:s=44100:d=60", "-i", str(speech), "-i", str(speech),
+                        "-filter_complex", "[2:a]adelay=12000:all=1[s1];[3:a]adelay=40000:all=1[s2];[1:a][s1][s2]amix=inputs=3:duration=first:normalize=0[a]",
+                        "-map", "0:v", "-map", "[a]", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-t", "60", str(clip)], check=True)
+        j = wait(c.post("/p/voicecut/scan", json={"folder": "vc-music", "name": clip.name}).json())
+        ok(j["phase"] == "done" and 59.5 < j["duration"] < 60.5, "voice cut: a real 60 s clip with voice over music is listened to", j)
+        opts = {"buffer": 1, "mergeGap": 2}
+        plan = c.post("/p/voicecut/plan", json={"folder": "vc-music", "name": clip.name, **opts}).json()
+        hits = plan["hits"]
+        ok(len(hits) == 2 and 11.5 < hits[0][0] < 13 and 17 < hits[0][1] < 19 and 39.5 < hits[1][0] < 41 and 45 < hits[1][1] < 47,
+           f"voice cut: the voice is found where the speech is (12-18.5 s and 40-46.5 s) and music alone never counts (found {hits})")
+        j = wait(c.post("/p/voicecut/cut", json={"folder": "vc-music", "name": clip.name, **opts}).json())
+        out = DATA / "vc-music" / "talk over music_cut.mp4"
+        ok(j["phase"] == "done" and j["file"]["name"] == out.name and out.exists(), "voice cut: the spoken parts of the real clip are saved as one file", j)
+        dur, video = vc.probe(out)
+        ok(video and abs(dur - plan["kept"]) < 0.6 and 14 < dur < 19, f"voice cut: the joined file is the two spoken sections with their buffer ({dur:.2f} s, planned {plan['kept']:.2f} s)")
+        wait(c.post("/p/voicecut/scan", json={"folder": "vc-music", "name": out.name}).json())
+        again = c.post("/p/voicecut/plan", json={"folder": "vc-music", "name": out.name, "buffer": 0, "mergeGap": 0}).json()
+        voiced = sum(y - x for x, y in again["hits"])
+        ok(voiced > 0.6 * dur, f"voice cut: the joined file is mostly voice ({voiced:.1f} of {dur:.1f} s)")
+        ok(not list((TMP / "data" / ".voicecut-work").iterdir()), "voice cut: no work files are left behind")
 finally:
     shutil.rmtree(TMP, ignore_errors=True)
 
