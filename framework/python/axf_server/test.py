@@ -451,7 +451,8 @@ def _zip_bytes(files: dict[str, bytes]) -> bytes:
     b = _io.BytesIO()
     with _zip.ZipFile(b, "w", _zip.ZIP_DEFLATED) as z:
         for k, v in files.items():
-            z.writestr(k, v)
+            # a fixed entry time: writestr stamps "now" otherwise, so two builds of the same zip differ across a 2 s tick
+            z.writestr(_zip.ZipInfo(k, date_time=(2026, 1, 1, 0, 0, 0)), v, _zip.ZIP_DEFLATED)
     return b.getvalue()
 
 
