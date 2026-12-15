@@ -233,7 +233,7 @@ def run_suite(mode: str) -> None:
     for i in (n, n2):
         post("remove", {"id": i["id"]})
     cases = [("apps/console-web/src/views/a.tsx", "console"), ("./framework/core/a.ts", "framework"), ("apps/media-drop/src/a.ts", "media-drop"),
-             ("services/axf-data/tables.py", "axf-data"), (".github/workflows/ci.yml", "deploy"), ("apps/console-web/plugins/ui-review/a.py", "ui-review"),
+             ("services/axf-data/tables.py", "axf-data"), (".github/workflows/ci.yml", "deploy"), ("apps/console-web/plugins/sample-plugin/a.py", "sample-plugin"),
              ("_claude/THREADS.md", ""), ("README.md", "")]
     check(all(M.app_of_path(p) == a for p, a in cases), "a file's app: a plugin, app or service by its folder, the console and framework by their paths, else none")
     check([M.infer_type(t) for t in ("New app: Media Drop", "Banner is broken on phones", "Add a level toolbar", "Rename the tabs", "Prefix cleanup")]
