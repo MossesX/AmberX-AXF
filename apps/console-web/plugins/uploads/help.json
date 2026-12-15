@@ -1,0 +1,197 @@
+{
+  "$axf": "asset@1",
+  "type": "help",
+  "id": "uploads-help",
+  "name": "uploads help",
+  "version": "0.1.0",
+  "description": "Help mode entries for plugin:uploads (Media Drop).",
+  "author": "AmberX AXF",
+  "tags": [
+    "help"
+  ],
+  "data": {
+    "scope": "plugin:uploads",
+    "entries": [
+      {
+        "target": "top",
+        "title": "Top",
+        "text": "Goes back to the top folder of Media Drop.",
+        "kind": "button"
+      },
+      {
+        "target": "make-folder",
+        "title": "Make folder",
+        "text": "Makes the new folder inside the folder you're in and opens it. Uploads you start next land there.",
+        "kind": "button"
+      },
+      {
+        "target": "clear-finished",
+        "title": "Clear finished",
+        "text": "Takes the uploads that finished off this list. The files stay on the VPS.",
+        "kind": "button"
+      },
+      {
+        "target": "keep-both",
+        "title": "Keep both",
+        "text": "A file with this name is already in the folder: sends yours under a new name with the time added, so both are kept.",
+        "kind": "button"
+      },
+      {
+        "target": "close-preview",
+        "title": "Close preview",
+        "text": "Closes the picture, video or audio player.",
+        "kind": "button"
+      },
+      {
+        "target": "remove-folder",
+        "title": "Remove folder",
+        "text": "Removes this folder. Only shows when the folder is empty.",
+        "kind": "button"
+      },
+      {
+        "target": "new-name",
+        "title": "New name",
+        "text": "The file's new name in the same folder. No slashes, and it can't start with a dot.",
+        "kind": "field"
+      },
+      {
+        "target": "copy-path",
+        "title": "Copy path",
+        "text": "Copies where this file sits on the VPS, so you can paste it to Claude and it can read the file.",
+        "kind": "button"
+      },
+      {
+        "target": "open-media-drop-in-its-own-tab",
+        "title": "Open Media Drop in its own tab",
+        "text": "Opens Media Drop on its own in a new browser tab. On the phone you can add that tab to the home screen.",
+        "kind": "button"
+      },
+      {
+        "target": "media-drop",
+        "title": "Media Drop",
+        "text": "Media Drop's settings: where its own tab lives, and installing or removing the plugin.",
+        "kind": "tab"
+      },
+      {
+        "target": "action:media-drop.open-tab",
+        "title": "Media Drop in its own tab",
+        "text": "Opens Media Drop on its own in a new browser tab, with a menu that holds only what Media Drop needs.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "upload-files",
+        "title": "Upload files",
+        "text": "Pick files from this device to send to the VPS. Any type, any size; big videos go up in chunks.",
+        "kind": "button"
+      },
+      {
+        "target": "camera",
+        "title": "Camera",
+        "text": "Takes a photo or video with the phone's camera and sends it straight to the VPS.",
+        "kind": "button"
+      },
+      {
+        "target": "camera-roll",
+        "title": "Camera roll",
+        "text": "Pick photos, videos or recordings from the phone's gallery to send to the VPS.",
+        "kind": "button"
+      },
+      {
+        "target": "pause",
+        "title": "Pause",
+        "text": "Stops sending this file. What already arrived stays on the VPS; Resume carries on from there.",
+        "kind": "button"
+      },
+      {
+        "target": "resume",
+        "title": "Resume",
+        "text": "Carries on sending this file from where it stopped.",
+        "kind": "button"
+      },
+      {
+        "target": "replace",
+        "title": "Replace",
+        "text": "Sends your file over the one with the same name already in the folder. Asks first.",
+        "kind": "button"
+      },
+      {
+        "target": "discard",
+        "title": "Discard",
+        "text": "Throws away the part of an upload that stopped half way. Asks first.",
+        "kind": "button"
+      },
+      {
+        "target": "voice-cut",
+        "title": "Voice Cut",
+        "text": "Opens Voice Cut on this clip: it keeps only the parts where someone speaks and joins them into a new file next to it.",
+        "kind": "button"
+      },
+      {
+        "target": "close-voice-cut",
+        "title": "Close Voice Cut",
+        "text": "Closes the Voice Cut panel. A cut that is running keeps going on the server; its file still lands in the folder.",
+        "kind": "button"
+      },
+      {
+        "target": "clip",
+        "title": "Clip",
+        "text": "The video or audio file in this folder that Voice Cut listens to.",
+        "kind": "field"
+      },
+      {
+        "target": "buffer-before-and-after",
+        "title": "Buffer before and after",
+        "text": "How many seconds to keep before and after each bit of voice, so words aren't clipped. Default 10 s.",
+        "kind": "slider"
+      },
+      {
+        "target": "merge-gap",
+        "title": "Merge gap",
+        "text": "Voice sections closer together than this become one section, so short pauses stay in. Default 10 s.",
+        "kind": "slider"
+      },
+      {
+        "target": "sensitivity",
+        "title": "Sensitivity",
+        "text": "How sure the voice detector must be. Higher catches quieter voice (and more noise); lower keeps only clear speech. Default 60%.",
+        "kind": "slider"
+      },
+      {
+        "target": "shortest-sound-kept",
+        "title": "Shortest sound kept",
+        "text": "Sounds shorter than this are ignored as clicks and bumps. Default 0.2 s.",
+        "kind": "slider"
+      },
+      {
+        "target": "find-voice",
+        "title": "Find voice",
+        "text": "Listens to the clip on the server and lists the sections it would keep. Move the sliders afterwards and the list updates at once.",
+        "kind": "button"
+      },
+      {
+        "target": "cut-and-join",
+        "title": "Cut and join",
+        "text": "Cuts the clip down to the sections found and joins them into one new file (name_cut.mp4, or .m4a for audio) in the same folder.",
+        "kind": "button"
+      },
+      {
+        "target": "reset-settings",
+        "title": "Reset settings",
+        "text": "Puts buffer, merge gap, sensitivity and shortest sound back to their defaults.",
+        "kind": "button"
+      },
+      {
+        "target": "get-the-model",
+        "title": "Get the model",
+        "text": "Downloads the Silero voice detection model (pip download silero-vad) onto the console server. Needed once.",
+        "kind": "button"
+      },
+      {
+        "target": "action:media-drop.voice-cut",
+        "title": "Voice Cut",
+        "text": "Opens Media Drop's Voice Cut: keep only the parts of a clip where someone speaks.",
+        "kind": "menu-item"
+      }
+    ]
+  }
+}

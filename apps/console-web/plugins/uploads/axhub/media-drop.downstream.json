@@ -1,0 +1,33 @@
+{
+  "$axf": "axhub-downstream@1",
+  "note": "Media Drop (console plugin `uploads`) as its own axHub service, so any Claude session (claude.ai chat or voice, Claude Code, headless) can list what Brett dropped, read a file's info, fetch it and run Voice Cut. Route only: axHub forwards POST /mcp to the console's /mcp with the console token as a bearer (the same route that already carries the console's tools) and lists only the tools named here, renamed under the prefix (uploads_files -> media.files). Plugin-commands tools take their fields under `input` (e.g. {\"input\": {\"folder\": \"inbox\", \"name\": \"clip.mp4\"}}). Fetch sends at most 4 MB a call (text as text, the rest base64; follow `next`); a session on the VPS reads `path` directly instead. Voice Cut: voicecut_scan / voicecut_cut start a job, voicecut_job reads it (phase, progress, plan, the saved file). Token: the console token axHub already keeps for the console route; never in the repo.",
+  "id": "media-drop",
+  "name": "Media Drop (files Brett sent to the VPS)",
+  "url": "https://console.amberxai.com/mcp",
+  "transport": "streamable-http",
+  "auth": {
+    "type": "bearer",
+    "env": "AXF_TOKEN",
+    "sameAs": "the console downstream axHub already routes (its stored console token)"
+  },
+  "prefix": "media",
+  "health": "https://console.amberxai.com/api/plugins/uploads/status",
+  "plugin": "uploads",
+  "tools": {
+    "status": "uploads_status",
+    "folders": "uploads_folders",
+    "files": "uploads_files",
+    "file": "uploads_file",
+    "fetch": "uploads_fetch",
+    "voicecut_status": "uploads_voicecut_status",
+    "voicecut_scan": "uploads_voicecut_scan",
+    "voicecut_plan": "uploads_voicecut_plan",
+    "voicecut_cut": "uploads_voicecut_cut",
+    "voicecut_jobs": "uploads_voicecut_jobs",
+    "voicecut_job": "uploads_voicecut_jobs_by_job_id"
+  },
+  "confirm": {
+    "voicecut_cut": "veto"
+  },
+  "stores": "nothing: every call is forwarded; the console answers with the plugin's own checks (paths never leave the uploads folder). Uploading, renaming and deleting stay in the console (Media Drop page, its commands) and are not routed here."
+}

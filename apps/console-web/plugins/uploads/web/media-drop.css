@@ -1,0 +1,77 @@
+/* Media Drop: layout only. Colours, type, radii, borders and the controls are the framework's (--fx tokens, fx-btn,
+   fx-note, fields), so a theme swap or light / dark restyles it with no edits. */
+.axp-uploads { position: relative; display: flex; flex-direction: column; gap: var(--fx-dens-gap-lg); min-width: 0; }
+.axp-uploads--standalone { padding: var(--fx-dens-gap-xl); max-width: calc(var(--fx-space) * 160); margin: 0 auto; width: 100%; box-sizing: border-box; }
+.axp-uploads__input { display: none; }
+.axp-uploads__grow { flex: 1 1 auto; }
+.axp-uploads__cut { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.axp-uploads__where { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--fx-dens-gap-md); }
+.axp-uploads__folder { flex: 0 1 calc(var(--fx-space) * 32); min-width: 0; }
+.axp-uploads__crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-xs); flex: 1 1 auto; min-width: 0; }
+.axp-uploads__crumb { display: inline-flex; align-items: center; gap: var(--fx-dens-gap-xs); color: var(--fx-muted); }
+.axp-uploads__meta { margin: 0; font-size: var(--fx-type-scale-xs); }
+.axp-uploads__inline { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--fx-dens-gap-sm); }
+.axp-uploads__inline > :first-child { flex: 1 1 calc(var(--fx-space) * 30); min-width: 0; }
+
+/* the drop zone; the whole page takes the drop and the zone lights up while files are over it */
+.axp-uploads__zone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--fx-dens-gap-xs); text-align: center;
+  padding: var(--fx-dens-gap-xl); border: calc(var(--fx-border-w) * 2) dashed var(--fx-border); border-radius: var(--fx-radius-lg); color: var(--fx-muted);
+  transition: border-color var(--fx-motion), background var(--fx-motion); }
+.axp-uploads__zone p { margin: 0; }
+.axp-uploads__zone-title { color: var(--fx-text); font-weight: var(--fx-type-weights-strong); }
+.axp-uploads.is-dragging .axp-uploads__zone { border-color: var(--fx-accent); color: var(--fx-accent);
+  background: color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-tint) * 100%), transparent); }
+
+/* the upload queue */
+.axp-uploads__queue, .axp-uploads__files, .axp-uploads__preview { display: flex; flex-direction: column; gap: var(--fx-dens-gap-sm); padding: var(--fx-card-pad);
+  border: var(--fx-border-w) solid var(--fx-border); border-radius: var(--fx-radius-md); background: var(--fx-surface); min-width: 0; }
+.axp-uploads__queue-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--fx-dens-gap-md); min-width: 0; }
+.axp-uploads__items, .axp-uploads__unfinished ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--fx-dens-gap-sm); }
+.axp-uploads__item { display: flex; align-items: flex-start; gap: var(--fx-dens-gap-sm); min-width: 0; }
+.axp-uploads__item.is-done { color: var(--fx-success); }
+.axp-uploads__item.is-error, .axp-uploads__item.is-clash { color: var(--fx-warning); }
+.axp-uploads__item-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--fx-dens-gap-xs); color: var(--fx-text); }
+.axp-uploads__item-line { display: flex; align-items: center; gap: var(--fx-dens-gap-sm); min-width: 0; }
+.axp-uploads__item-line > .axp-uploads__cut { flex: 1 1 auto; }
+.axp-uploads__item-sub { font-size: var(--fx-type-scale-xs); }
+.axp-uploads__err { font-size: var(--fx-type-scale-xs); color: var(--fx-danger); overflow-wrap: anywhere; }
+.axp-uploads__track { position: relative; height: calc(var(--fx-space) * 0.75); border-radius: 999px; overflow: hidden;
+  background: color-mix(in srgb, var(--fx-muted) calc(var(--fx-opacity-tint) * 100%), transparent); }
+.axp-uploads__fill { position: absolute; inset: 0 auto 0 0; background: var(--fx-accent); border-radius: inherit; transition: width var(--fx-motion); }
+.axp-uploads__item.is-done .axp-uploads__fill { background: var(--fx-success); }
+.axp-uploads__item.is-paused .axp-uploads__fill, .axp-uploads__item.is-error .axp-uploads__fill, .axp-uploads__item.is-clash .axp-uploads__fill { background: var(--fx-warning); }
+.axp-uploads__actions { display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-xs); flex: 0 0 auto; }
+.axp-uploads__unfinished { display: flex; flex-direction: column; gap: var(--fx-dens-gap-sm); min-width: 0; }
+
+/* the preview */
+.axp-uploads__media { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; border-radius: var(--fx-radius-sm); background: var(--fx-bg); }
+.axp-uploads__audio { width: 100%; }
+
+/* the file list: cards with a thumbnail, wrapping to one column on a phone */
+.axp-uploads__grid { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--fx-dens-gap-md);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--fx-space) * 40)), 1fr)); }
+.axp-uploads__card { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xs); min-width: 0; padding: var(--fx-dens-gap-sm);
+  border: var(--fx-border-w) solid var(--fx-border); border-radius: var(--fx-radius-md); background: var(--fx-bg); }
+.axp-uploads__card.is-on { border-color: var(--fx-accent); }
+.axp-uploads__thumb { cursor: pointer; position: relative; display: flex; align-items: center; justify-content: center; padding: 0; width: 100%;
+  aspect-ratio: 16 / 10; overflow: hidden; border-radius: var(--fx-radius-sm); color: var(--fx-muted);
+  background: color-mix(in srgb, var(--fx-muted) calc(var(--fx-opacity-tint) * 100%), transparent); }
+.axp-uploads__thumb img, .axp-uploads__thumb video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.axp-uploads__badge { position: absolute; inset: auto var(--fx-dens-gap-xs) var(--fx-dens-gap-xs) auto; display: inline-flex; padding: var(--fx-dens-gap-xs);
+  border-radius: 999px; color: var(--fx-text); background: color-mix(in srgb, var(--fx-surface) calc(var(--fx-opacity-glass) * 100%), transparent); }
+.axp-uploads__card-name { font-weight: var(--fx-type-weights-strong); }
+.axp-uploads__card-sub { font-size: var(--fx-type-scale-xs); }
+.axp-uploads__rename { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xs); }
+
+/* the standalone page: menu bar on top, the page scrolls under it */
+.axp-uploads-app { min-height: 100vh; display: flex; flex-direction: column; background: var(--fx-bg); color: var(--fx-text); }
+.axp-uploads-app__main { flex: 1 1 auto; overflow: auto; }
+
+/* Voice Cut: the sliders wrap two across on a wide screen, one on a phone; the kept sections as a bar under the list */
+.axp-uploads__vc-sliders { display: grid; gap: var(--fx-dens-gap-md); grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--fx-space) * 40)), 1fr)); }
+.axp-uploads__vc-plan { display: flex; flex-direction: column; gap: var(--fx-dens-gap-sm); min-width: 0; }
+.axp-uploads__vc-segs { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-xs); }
+.axp-uploads__vc-bar { position: relative; height: calc(var(--fx-space) * 1.5); border-radius: var(--fx-radius-sm); overflow: hidden;
+  background: color-mix(in srgb, var(--fx-muted) calc(var(--fx-opacity-tint) * 100%), transparent); }
+.axp-uploads__vc-keep { position: absolute; top: 0; bottom: 0; background: var(--fx-accent); }
