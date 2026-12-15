@@ -140,9 +140,12 @@ check(DOWN["$axf"] == "axhub-downstream@1" and DOWN["prefix"] == "media" and DOW
 check({"files", "file", "fetch", "voicecut_scan", "voicecut_cut", "voicecut_job"} <= set(DOWN["tools"]), "it routes list, info, fetch and Voice Cut")
 check(set(DOWN["confirm"]) <= set(DOWN["tools"]), "every confirm entry is a routed tool")
 if shutil.which("node"):
-    out = subprocess.run(["node", str(REPO / "apps/console-web/plugins/plugin-commands/commands.mjs"), "tools", "--json"], cwd=REPO, capture_output=True, text=True, timeout=120).stdout
-    tools = json.loads(out)
-    tools = {t["name"]: t for t in (tools.get("tools", tools) if isinstance(tools, dict) else tools)} if not isinstance(tools, dict) or "tools" in tools else tools
+    # the MCP tools come from the framework's plugin-commands@1 registry (framework/cli + framework/core), never another plugin's folder
+    js = ("const {registry}=await import('./framework/cli/plugin-commands.mjs');"
+          "const {pluginCommandTools}=await import('./framework/core/engines/plugin-commands.mjs');"
+          "process.stdout.write(JSON.stringify(pluginCommandTools(registry())))")
+    out = subprocess.run(["node", "--input-type=module", "-e", js], cwd=REPO, capture_output=True, text=True, timeout=120).stdout
+    tools = {t["name"]: t for t in json.loads(out)}
     missing = [v for v in DOWN["tools"].values() if v not in tools]
     check(not missing, f"every routed tool is a console MCP tool (missing: {missing})")
     ro = [k for k, v in DOWN["tools"].items() if k not in DOWN["confirm"] and not k.startswith("voicecut_") and not (tools[v].get("annotations") or {}).get("readOnlyHint")]
