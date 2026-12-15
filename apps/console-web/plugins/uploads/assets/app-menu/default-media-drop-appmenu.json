@@ -1,0 +1,153 @@
+{
+  "$axf": "asset@1",
+  "type": "app-menu",
+  "id": "default-media-drop-appmenu",
+  "name": "Media Drop application menu (default)",
+  "version": "1.0.0",
+  "description": "The standalone Media Drop page's application menu: only what Media Drop needs (send files, folders, the uploads in flight, light / dark, back to the console).",
+  "author": "AmberX AXF",
+  "tags": [
+    "default",
+    "app-menus@1",
+    "app:media-drop",
+    "media-drop",
+    "uploads"
+  ],
+  "data": {
+    "builtFor": "app:media-drop",
+    "menus": [
+      {
+        "id": "file",
+        "label": "File",
+        "items": [
+          {
+            "id": "upload",
+            "label": "Upload files…",
+            "icon": "upload",
+            "action": "media-drop.pick"
+          },
+          {
+            "id": "camera",
+            "label": "Take a photo or video…",
+            "icon": "smartphone",
+            "action": "media-drop.camera"
+          },
+          {
+            "id": "roll",
+            "label": "From the camera roll…",
+            "icon": "eye",
+            "action": "media-drop.roll"
+          },
+          {
+            "id": "s1",
+            "separator": true
+          },
+          {
+            "id": "new-folder",
+            "label": "New folder…",
+            "icon": "folder",
+            "action": "media-drop.new-folder"
+          },
+          {
+            "id": "refresh",
+            "label": "Refresh",
+            "icon": "refresh",
+            "action": "media-drop.refresh"
+          }
+        ]
+      },
+      {
+        "id": "uploads",
+        "label": "Uploads",
+        "items": [
+          {
+            "id": "pause-all",
+            "label": "Pause all",
+            "icon": "pause",
+            "action": "media-drop.pause-all"
+          },
+          {
+            "id": "resume-all",
+            "label": "Resume all",
+            "icon": "play",
+            "action": "media-drop.resume-all"
+          },
+          {
+            "id": "clear-done",
+            "label": "Clear finished",
+            "icon": "check",
+            "action": "media-drop.clear-done"
+          }
+        ]
+      },
+      {
+        "id": "tools",
+        "label": "Tools",
+        "items": [
+          {
+            "id": "voice-cut",
+            "label": "Voice Cut…",
+            "icon": "cut",
+            "action": "media-drop.voice-cut"
+          },
+          {
+            "id": "vc-s1",
+            "separator": true
+          },
+          {
+            "id": "voice-cut-preview",
+            "label": "Find voice",
+            "icon": "search",
+            "action": "media-drop.voice-cut-preview"
+          },
+          {
+            "id": "voice-cut-run",
+            "label": "Cut and join",
+            "icon": "cut",
+            "action": "media-drop.voice-cut-run"
+          },
+          {
+            "id": "voice-cut-stop",
+            "label": "Stop Voice Cut",
+            "icon": "x",
+            "action": "media-drop.voice-cut-stop"
+          }
+        ]
+      },
+      {
+        "id": "view",
+        "label": "View",
+        "items": [
+          {
+            "id": "light",
+            "label": "Light",
+            "icon": "sun",
+            "action": "media-drop.light"
+          },
+          {
+            "id": "dark",
+            "label": "Dark",
+            "icon": "moon",
+            "action": "media-drop.dark"
+          },
+          {
+            "id": "system",
+            "label": "Match the device",
+            "icon": "monitor",
+            "action": "media-drop.system"
+          },
+          {
+            "id": "s2",
+            "separator": true
+          },
+          {
+            "id": "console",
+            "label": "Open the Dev Console",
+            "icon": "external",
+            "action": "media-drop.console"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "$axf": "asset@1",
+  "type": "toolbar",
+  "id": "media-drop",
+  "name": "Media Drop",
+  "version": "1.0.0",
+  "description": "The Media Drop page toolbar: upload files, take a photo or video, pick from the camera roll, make a folder, refresh the list, and Voice Cut (keep only the parts of a clip where someone speaks).",
+  "author": "AmberX AXF",
+  "tags": [
+    "page",
+    "media-drop",
+    "uploads"
+  ],
+  "data": {
+    "scope": "view:media-drop",
+    "variant": "icons-labels",
+    "align": "start",
+    "showSearch": false,
+    "overflow": {
+      "when": "auto",
+      "keep": 3,
+      "label": "More"
+    },
+    "groups": [
+      {
+        "id": "send",
+        "label": "Send",
+        "items": [
+          {
+            "id": "pick",
+            "icon": "upload",
+            "label": "Upload files",
+            "action": "handler:media-drop.pick",
+            "priority": 300
+          },
+          {
+            "id": "camera",
+            "icon": "smartphone",
+            "label": "Camera",
+            "action": "handler:media-drop.camera",
+            "priority": 280
+          },
+          {
+            "id": "roll",
+            "icon": "eye",
+            "label": "Camera roll",
+            "action": "handler:media-drop.roll",
+            "priority": 260
+          }
+        ]
+      },
+      {
+        "id": "files",
+        "label": "Files",
+        "items": [
+          {
+            "id": "new-folder",
+            "icon": "folder",
+            "label": "New folder",
+            "action": "handler:media-drop.new-folder",
+            "priority": 220
+          },
+          {
+            "id": "refresh",
+            "icon": "refresh",
+            "label": "Refresh",
+            "action": "handler:media-drop.refresh",
+            "priority": 200
+          }
+        ]
+      },
+      {
+        "id": "tools",
+        "label": "Tools",
+        "items": [
+          {
+            "id": "voice-cut",
+            "icon": "cut",
+            "label": "Voice Cut",
+            "action": "handler:media-drop.voice-cut",
+            "priority": 240
+          }
+        ]
+      }
+    ]
+  }
+}

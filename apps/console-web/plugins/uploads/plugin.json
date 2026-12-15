@@ -1,0 +1,65 @@
+{
+  "$axf": "plugin@1",
+  "id": "ai.amberx.axf.console.uploads",
+  "name": "Uploads",
+  "version": "0.4.0",
+  "kind": "module",
+  "apiLevel": 1,
+  "author": "Brett",
+  "description": "Media Drop: send any file of any size (multi-GB video included) to the VPS from the phone or the desktop, and see what's there. Drag and drop, the file picker, the camera and the camera roll; live progress per file with pause and resume (resumable in chunks, from any device); folders; a file list with thumbnails and an image, video and audio preview; rename, delete, download, copy the path on the VPS. A console page (nav Docs & media → Media Drop) and a standalone web app in its own browser tab (/plugins/uploads/web/media-drop.page.html) with an app menu holding only what it needs. Tools → Voice Cut keeps only the parts of a clip where someone speaks (Silero VAD + ffmpeg on the server: buffer, merge gap and sensitivity, a preview of the sections found, the joined file back in the same folder). Files are stored per folder where Claude can read them; any Claude session reaches them through the axHub service `media` (list, file info, fetch 4 MB at a time, Voice Cut; axhub/media-drop.downstream.json). Uses the console login.",
+  "targets": [
+    "axf-console"
+  ],
+  "provides": [
+    "view:media-drop",
+    "settings-tab:uploads"
+  ],
+  "scopes": [
+    "ROUTES"
+  ],
+  "enabledByDefault": true,
+  "optional": [],
+  "banner": false,
+  "tabable": false,
+  "opens": "main",
+  "lifecycle": {
+    "$axf": "plugin-lifecycle@1",
+    "dataDir": ".axf-console/plugins/uploads",
+    "env": [
+      "AXF_UPLOADS_DIR",
+      "AXF_HOST_ROOT",
+      "AXF_VOICECUT_MODEL",
+      "AXF_FFMPEG",
+      "AXF_FFPROBE"
+    ],
+    "mentions": [
+      "apps/console-web/plugins/README.md"
+    ]
+  },
+  "commands": {
+    "$axf": "plugin-commands@1",
+    "auto": true,
+    "items": [
+      {
+        "route": "PUT /uploads/{upload_id}",
+        "skip": "the raw bytes of one chunk, sent by the browser's uploader; start or resume with the upload command, read progress with upload-state"
+      },
+      {
+        "route": "GET /download",
+        "skip": "the file's bytes (a browser download or video stream); the path on the VPS is in files"
+      }
+    ]
+  },
+  "tokens": {
+    "$axf": "token-registry@1",
+    "uses": [],
+    "defines": []
+  },
+  "builtWith": {
+    "model": "opus",
+    "builtAt": "2026-12-15"
+  },
+  "settingsTab": {
+    "default": true
+  }
+}
