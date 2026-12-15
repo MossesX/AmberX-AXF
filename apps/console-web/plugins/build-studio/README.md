@@ -50,6 +50,15 @@ one = every plan passes it, and *Every type and app* clears both. Remembered per
 `build-studio.filter-app:<app|none|all>[:on|off]`, `build-studio.filter-clear`, and
 `build-studio.new-plan:<title>[:<type>[:<app>]]`; the right-click menu has them too.
 
+**By app** (the Plans toolbar's toggle, `web/byapp.tsx`) swaps the grid for the apps: one row per app on the app list
+(then any app a plan names that isn't on it, then *No app yet*), with its counts by status. A row opens the way a
+build's row does in the Orchestrator to show its plans (planned, pending) and its builds (queued and on) underneath.
+The App filter narrows the apps and the Type filter what is under them; every status is counted. **Add feature** on an
+app's row (and in its right-click menu) puts that app and the type Feature on the new-plan row. Remembered per device
+(`build-studio.plans.byApp`, `.appsOpen`). Console actions: `build-studio.by-app[:on|off]`,
+`build-studio.app-open:<app|none|all>[:open|closed]`, `build-studio.add-feature:<app>[:<title>]` (a title makes the
+plan at once).
+
 ## The app list
 
 The apps a plan can be built in are a managed list in the same store (`server/apps.py`; axf-data table

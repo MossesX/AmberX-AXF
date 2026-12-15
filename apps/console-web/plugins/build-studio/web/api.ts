@@ -87,6 +87,8 @@ interface Store {
   filters: { plans: string[]; orchestrator: string[] };
   /** the Plans grid's Type and App filters: nothing picked in one = every plan passes it; both narrow together ('none' = not set) */
   planFilter: PlanFilter;
+  /** the Plans tab's By app view: apps as rows that open to their plans and builds; `appsOpen` = the app rows that are open */
+  byApp: boolean; appsOpen: string[];
   /** the Rules tab: the rule open in its editor, and whether rules that are off are listed */
   rule: string | null; showOff: boolean;
   editStep: string | null;
@@ -95,7 +97,7 @@ interface Store {
 let store: Store = {
   state: null, error: '', busy: false, tab: 'plans', selected: null, build: null,
   archive: null, archiveError: '', query: { q: '', source: '', kind: '', limit: 100 }, openRow: null,
-  filters: { plans: ['planned', 'pending'], orchestrator: ['pending', 'queued', 'pipeline'] }, planFilter: { type: [], app: [] }, rule: null, showOff: true, editStep: null, expanded: [],
+  filters: { plans: ['planned', 'pending'], orchestrator: ['pending', 'queued', 'pipeline'] }, planFilter: { type: [], app: [] }, byApp: false, appsOpen: [], rule: null, showOff: true, editStep: null, expanded: [],
 };
 const subs = new Set<() => void>();
 const set = (p: Partial<Store>) => { store = { ...store, ...p }; subs.forEach((f) => f()); };
@@ -106,7 +108,8 @@ export const bindRuntime = (r: AxfRuntime) => {
   // the status filters are remembered (per device, like the grids' columns)
   const read = (tab: 'plans' | 'orchestrator') => { const v = r.settings.get(`build-studio.filters.${tab}`); return Array.isArray(v) ? (v as string[]) : store.filters[tab]; };
   const picked = (dim: FilterDim) => { const v = r.settings.get(`build-studio.filters.plans.${dim}`); return Array.isArray(v) ? (v as unknown[]).map(String) : []; };
-  set({ filters: { plans: read('plans'), orchestrator: read('orchestrator') }, planFilter: { type: picked('type'), app: picked('app') }, showOff: r.settings.get('build-studio.rules.showOff') !== false });
+  set({ filters: { plans: read('plans'), orchestrator: read('orchestrator') }, planFilter: { type: picked('type'), app: picked('app') },
+    byApp: r.settings.get('build-studio.plans.byApp') === true, appsOpen: ((v) => (Array.isArray(v) ? (v as unknown[]).map(String) : []))(r.settings.get('build-studio.plans.appsOpen')), showOff: r.settings.get('build-studio.rules.showOff') !== false });
 };
 
 /** List the rules that are off too, or only the ones that are on (remembered per device). */
@@ -156,6 +159,56 @@ export function appOptions(state: State | null = store.state): { id: string; lab
   return out;
 }
 export const appLabel = (id: string) => appOptions().find((a) => a.id === id)?.label ?? id;
+
+/* ---------------------------------------------------------------- the Plans tab's By app view */
+
+/** One app row of the By app view: the app, its plans (planned, pending) and its builds (queued and on), counted by status. */
+export interface AppGroup { id: string; name: string; description: string; plans: Item[]; builds: Item[]; counts: Partial<Record<Status, number>> }
+
+/**
+ * Every app with what is planned and built for it: the app list, then any app a plan names that isn't on it, then
+ * "No app yet" when a plan has none. The App filter narrows the apps, the Type filter what is under them; every status
+ * counts (the status toggles are the flat grid's).
+ */
+export function appGroups(state: State | null = store.state, by: PlanFilter = store.planFilter): AppGroup[] {
+  const items = (state?.items ?? []).filter((it) => !by.type.length || by.type.includes(it.type || NONE));
+  const about = new Map((state?.apps ?? []).map((a) => [a.id, a.description]));
+  const rows = [...appOptions(state).map((a) => ({ id: a.id, name: a.label })), ...(items.some((it) => !it.app) ? [{ id: NONE, name: 'No app yet' }] : [])];
+  return rows.filter((a) => !by.app.length || by.app.includes(a.id)).map((a) => {
+    const mine = items.filter((it) => (it.app || NONE) === a.id);
+    const counts: Partial<Record<Status, number>> = {};
+    for (const it of mine) counts[it.status] = (counts[it.status] ?? 0) + 1;
+    return { ...a, description: a.id === NONE ? 'Plans that don\'t say what they are built in.' : about.get(a.id) ?? '', plans: mine.filter((it) => it.stage === 'plan'), builds: mine.filter((it) => it.stage !== 'plan'), counts };
+  });
+}
+/** Counts by status in words, in the contract's order ("2 planned · 1 building"); only `of` when given. */
+export const countText = (counts: Partial<Record<Status, number>>, of?: (s: StatusDef) => boolean) =>
+  STATUSES.filter((s) => counts[s.id] && (!of || of(s))).map((s) => `${counts[s.id]} ${s.label.toLowerCase()}`).join(' · ');
+
+/** Show the Plans tab by app, or as the flat grid (the toolbar toggle, the menu, voice; remembered per device). */
+export function setByApp(on?: boolean) {
+  const v = on ?? !store.byApp;
+  set({ byApp: v });
+  rt?.settings.set('build-studio.plans.byApp', v);
+}
+/** An app as its id: an id, a name on the list ("Media Drop"), `none`, or a new name as its slug. */
+export const appRef = (ref: string) => (ref.trim().toLowerCase() === NONE ? NONE : appOptions().find((a) => a.id === appSlug(ref) || a.label.toLowerCase() === ref.trim().toLowerCase())?.id ?? appSlug(ref));
+/** Open or close an app row of the By app view (`all` = every app). */
+export function toggleAppOpen(ref: string, on?: boolean) {
+  const ids = ref === 'all' ? appGroups(store.state, { type: [], app: [] }).map((a) => a.id) : [appRef(ref)].filter(Boolean);
+  if (!ids.length) return;
+  const open = on ?? !ids.every((id) => store.appsOpen.includes(id));
+  const next = open ? [...new Set([...store.appsOpen, ...ids])] : store.appsOpen.filter((x) => !ids.includes(x));
+  set({ appsOpen: next });
+  rt?.settings.set('build-studio.plans.appsOpen', next);
+}
+/** Add feature on an app row: a title makes the plan at once (type feature, that app); none puts both on the new-plan row to type one. */
+export function addFeature(ref: string, title = '') {
+  const app = appRef(ref) === NONE ? '' : appRef(ref);
+  if (title.trim()) return void addPlan({ title: title.trim(), type: 'feature', ...(app ? { app } : {}) });
+  set({ tab: 'plans' });
+  setTimeout(() => window.dispatchEvent(new CustomEvent('build-studio:new-plan', { detail: { type: 'feature', app } })), 50);
+}
 export const getStore = () => store;
 export const patchStore = set;
 

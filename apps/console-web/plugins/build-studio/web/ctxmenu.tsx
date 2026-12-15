@@ -2,7 +2,7 @@
  * Build Studio's right-click / long-press menu (Brett, Dec 12 2026: "I only want actions that are available where the
  * mouse is clicked … The menu is way too bloated."). The page takes the menu over inside its own root
  * (`data-fx-ctx-ignore`, so the console's menu with its app-wide items never opens here) and shows only what can be
- * done to the exact thing under the pointer: a plan, a step, a build, a build's step, an archive row, a rule, a column header,
+ * done to the exact thing under the pointer: a plan, a step, a build, a build's step, an archive row, a rule, an app row, a column header,
  * a text box, the tab bar or the empty background. Nothing greyed out: what can't be done isn't listed.
  *
  * Every item is a registered action (`build-studio.<verb>:<args…>`, index.tsx), so each is also a console-control@1
@@ -136,9 +136,22 @@ function planFilterItems(dim: FilterDim): Entry[] {
     ...(f.length ? [item(`${dim}-all`, dim === 'type' ? 'Every type' : 'Every app', 'x', act(`filter-${dim}`, 'all'))] : [])];
 }
 
+/** An app row of the By app view: add a feature to it, open or close it, narrow the tab to it. */
+function appMenu(id: string): Entry[] {
+  const s = getStore();
+  const open = s.appsOpen.includes(id);
+  const only = s.planFilter.app.includes(id);
+  return groups(
+    id === NONE ? [] : [item('add-feature', 'Add feature', 'plus', act('add-feature', id))],
+    [item('open', open ? 'Close (hide its plans and builds)' : 'Open (its plans and builds)', open ? 'chevron-right' : 'chevron-down', act('app-open', id, open ? 'closed' : 'open'))],
+    [item('only', only ? 'Show every app again' : 'Show only this app', only ? 'x' : 'box', only ? act('filter-app', 'all') : act('filter-app', id, 'on'))],
+  );
+}
+
 function backgroundMenu(tab: string): Entry[] {
   const s = getStore();
-  if (tab === 'plans') return groups([item('new', 'New plan', 'plus', act('new-plan'))], s.state?.undo ? [item('undo', `Undo: bring back ${s.state.undoLabel || 'the last removal'}`, 'undo', act('undo'))] : [], [...sub('sliders', 'Show', 'sliders', filterItems('plans')), ...sub('f-type', 'Only the type', 'list', planFilterItems('type')), ...sub('f-app', 'Only the app', 'box', planFilterItems('app'))], [item('reload', 'Reload', 'refresh', act('reload'))]);
+  if (tab === 'plans') return groups([item('new', 'New plan', 'plus', act('new-plan'))], s.state?.undo ? [item('undo', `Undo: bring back ${s.state.undoLabel || 'the last removal'}`, 'undo', act('undo'))] : [], [...sub('sliders', 'Show', 'sliders', filterItems('plans')), ...sub('f-type', 'Only the type', 'list', planFilterItems('type')), ...sub('f-app', 'Only the app', 'box', planFilterItems('app')),
+    item('by-app', s.byApp ? 'Back to the flat list' : 'By app', s.byApp ? 'list' : 'box', act('by-app', s.byApp ? 'off' : 'on'))], [item('reload', 'Reload', 'refresh', act('reload'))]);
   if (tab === 'orchestrator') return groups(sub('sliders', 'Show', 'sliders', filterItems('orchestrator')), [item('reload', 'Reload', 'refresh', act('reload'))]);
   if (tab === 'rules') return groups([item('new', 'New rule', 'plus', act('new-rule'))], s.state?.ruleUndo ? [item('undo', `Undo: bring back ${s.state.ruleUndoLabel || 'the last deleted rule'}`, 'undo', act('rule-undo'))] : [],
     [item('off', s.showOff ? 'Hide the rules that are off' : 'Show the rules that are off too', s.showOff ? 'check' : 'minus', act('rules-show-off'))], [item('reload', 'Reload', 'refresh', act('reload'))]);
@@ -199,6 +212,7 @@ export function menuFor(el: Element): Entry[] {
     case 'step': { const it = byId(a); return it ? stepMenu(it, b, 'plans') : []; }
     case 'bstep': { const it = byId(a); return it ? stepMenu(it, b, 'orchestrator') : []; }
     case 'archive': return archiveMenu(a, b);
+    case 'app': return appMenu(a);
     case 'rule': { const r = ruleById(a); return r ? ruleMenu(r) : []; }
     case 'tabs': return TABS.filter(([id]) => id !== getStore().tab).map(([id, label, icon]) => item(`tab-${id}`, `Go to ${label}`, icon, act('tab', id)));
     case 'bg': return backgroundMenu(a);

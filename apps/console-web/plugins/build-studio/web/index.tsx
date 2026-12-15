@@ -10,7 +10,7 @@ import {
   DIALOGS, FOLDER, ID, TITLE, VIEW, addPlan, addStep, archivePlan, archiveSend, archiveStep, bindRuntime, byId, copyText, duplicatePlan, editPlan, editStep, getStore,
   movePlan, moveStep, openArchiveRow, patchStore, planText, queueMove, recall, reload, reloadArchive, removePlan, removeStep, say, send, toggleFilter, toggleStep, undo, unarchive,
   addRule, moveRule, removeRule, ruleById, ruleOn, ruleScope, ruleText, setShowOff, undoRule, editRule, TABS,
-  pausePipeline, resumePipeline, api, NONE, clearPlanFilter, togglePlanFilter, type ArchiveFull, type Tab,
+  pausePipeline, resumePipeline, api, NONE, clearPlanFilter, togglePlanFilter, addFeature, setByApp, toggleAppOpen, type ArchiveFull, type Tab,
 } from './api';
 import { GRIDS, lastText } from './ctxmenu';
 import { ConfirmDeleteDialog, MoveStepDialog, BuildStudioPage } from './page';
@@ -78,6 +78,11 @@ export const plugin: AxfWebLibrary = {
     actions.register('build-studio.filter-type', ([t = '', how = '']) => { if (t) togglePlanFilter('type', t, onOff(how)); }, { label: 'Build Studio: show only the plans of a type (fix, feature, new-app, none; all clears it; on, off or flip)' });
     actions.register('build-studio.filter-app', ([a = '', how = '']) => { if (a) togglePlanFilter('app', a, onOff(how)); }, { label: 'Build Studio: show only the plans for an app (an app name, none; all clears it; on, off or flip)' });
     actions.register('build-studio.filter-clear', () => clearPlanFilter(), { label: 'Build Studio: show the plans of every type and app', params: false });
+
+    // the By app view: apps as rows that open to their plans and builds
+    actions.register('build-studio.by-app', ([how = '']) => { rt.navigate(VIEW); patchStore({ tab: 'plans' }); setByApp(onOff(how)); }, { label: 'Build Studio: show the plans by app (on, off or flip)' });
+    actions.register('build-studio.app-open', ([a = '', how = '']) => { if (a) toggleAppOpen(a, how === 'open' || how === 'on' ? true : how === 'closed' || how === 'off' ? false : undefined); }, { label: 'Build Studio: open or close an app\'s row in the By app view (an app name, none, all; open, closed or flip)' });
+    actions.register('build-studio.add-feature', ([a = '', title = '']) => { rt.navigate(VIEW); addFeature(a, title); }, { label: 'Build Studio: add a feature to an app (a new plan with that app; a title makes it at once)' });
 
     // steps
     actions.register('build-studio.step-add', ([id = '', where = 'end', step = '', title = '']) => {

@@ -78,6 +78,9 @@ textarea.axp-bs-autotext.axp-bs-step__text { font-size: var(--fx-type-scale-sm);
 :where([data-fx-tiny]) .axp-bs-step .axp-bs-step__n { display: none; }
 :where([data-fx-tiny]) .axp-bs-step__tools { grid-column: 1 / -1; justify-content: flex-end; }
 
+/* By app: what is under an app's row (its plans, then its builds) */
+.axp-bs-appdetail { display: flex; flex-direction: column; gap: var(--fx-dens-gap-lg); min-width: 0; }
+
 /* the page's own menu sits where the console's would */
 .axp-bs-ctx { position: fixed; }
 .axp-bs-search { min-width: 0; flex: 1 1 auto; }

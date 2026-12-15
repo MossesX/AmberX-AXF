@@ -27,7 +27,7 @@ export function BuildStudioPage() {
       // the Plans grid's Type and App filters (the toolbar's toggles read these; the App toggles are a live list)
       type: Object.fromEntries([...TYPES.map((t) => t.id), NONE].map((t) => [t, s.planFilter.type.includes(t)])),
       app: Object.fromEntries([...appOptions(s.state).map((a) => a.id), NONE].map((a) => [a, s.planFilter.app.includes(a)])) },
-    planFiltered: s.planFilter.type.length + s.planFilter.app.length > 0,
+    planFiltered: s.planFilter.type.length + s.planFilter.app.length > 0, byApp: s.byApp,
     archiveFiltered: !!(s.query.q || s.query.source || s.query.kind),
     ruleUndo: s.state?.ruleUndo ?? 0, rulesShowOff: s.showOff,
     pipelinePaused: !!s.state?.control?.paused,

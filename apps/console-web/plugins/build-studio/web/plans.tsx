@@ -2,7 +2,8 @@
  * The Plans tab: every plan in one framework DataGrid (three-line rows, columns you can hide and sort, Eastern dates),
  * and the plan editor beside it (under it on a phone): title, notes, priority, model, and the steps with full control
  * (add above / below / at the end, edit inline, done, reorder by drag or Alt+↑ / Alt+↓, move to another plan, remove
- * with undo). Right-click or long-press anything for what can be done to that one thing (ctxmenu.tsx).
+ * with undo). Right-click or long-press anything for what can be done to that one thing (ctxmenu.tsx). The toolbar's
+ * By app toggle swaps the grid for the apps, each opening to its plans and builds (byapp.tsx).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Checkbox, Icon, IconButton, Note, PageToolbar, SelectField, TextField, useRuntime } from '@console/axf/react';
@@ -13,6 +14,7 @@ import {
   type Item, type PlanFilter, type Status, type Step,
 } from './api';
 import { GRIDS, act, openMenuFor } from './ctxmenu';
+import { ByApp } from './byapp';
 import { AutoText, Cell, DateCell, Draft, StatusBadge, W, excerpt, sortBy, stamp, ts, useGridPrefs } from './parts';
 
 export const PLANS_GRID = 'build-studio.plans';
@@ -78,7 +80,7 @@ export function PlansTab() {
         <NewPlan />
         {s.state && !items.length && <Note tone="info">Plans is empty: everything from before lives in the Archive tab. Type a title above to start a plan (it starts as planned).</Note>}
         <div className="axp-bs-gridwrap">
-          <DataGrid<Item> id={PLANS_GRID} label="Plans" columns={cols} rowId={(r) => r.id} rowLabel={(r) => r.title}
+          {s.byApp ? <ByApp narrowed={narrowed} /> : <DataGrid<Item> id={PLANS_GRID} label="Plans" columns={cols} rowId={(r) => r.id} rowLabel={(r) => r.title}
             groups={[{ id: 'plans', title: `${rows.length} of ${items.length} plan${items.length === 1 ? '' : 's'}${narrowed ? ` · only ${narrowed}` : ''}${prefs.sort ? ` · sorted by ${cols.find((c) => c.id === prefs.sort!.col)?.label.toLowerCase()}` : ''}`, rows: sorted, groups: [], fixed: true }]}
             hidden={prefs.hidden} onToggleColumn={prefs.toggle} onShowAll={prefs.showAll} sort={prefs.sort} onSort={prefs.cycle}
             rowTone={(r) => r.tone} selected={s.selected} rowCtx={(r) => ({ target: 'bs-plan', payload: r.id })}
@@ -89,7 +91,7 @@ export function PlansTab() {
               const at = all.indexOf(to.id) + (pos === 'after' ? 1 : 0);
               void movePlan(from.id, { index: Math.max(0, at) });
             }}
-            empty={<div className="fx-empty">{!items.length ? 'No plans yet.' : narrowed ? `No plan with the statuses picked on the toolbar is ${narrowed}.` : 'No plan has the statuses picked on the toolbar.'}</div>} />
+            empty={<div className="fx-empty">{!items.length ? 'No plans yet.' : narrowed ? `No plan with the statuses picked on the toolbar is ${narrowed}.` : 'No plan has the statuses picked on the toolbar.'}</div>} />}
         </div>
       </section>
       {cur && <aside className="axp-bs-side" aria-label="Plan editor"><PlanEditor key={cur.id} it={cur} /></aside>}
@@ -105,7 +107,13 @@ export function NewPlan() {
   const [app, setApp] = useState('');
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const h = () => ref.current?.querySelector('textarea')?.focus();
+    // Add feature on an app row sends the type and the app to start with (api.ts addFeature)
+    const h = (e: Event) => {
+      const d = (e as CustomEvent<{ type?: string; app?: string } | null>).detail;
+      if (d) { setType(d.type ?? ''); setApp(d.app ?? ''); }
+      ref.current?.querySelector('textarea')?.focus();
+      ref.current?.scrollIntoView({ block: 'nearest' });
+    };
     window.addEventListener('build-studio:new-plan', h);
     return () => window.removeEventListener('build-studio:new-plan', h);
   }, []);

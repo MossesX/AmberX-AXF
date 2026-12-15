@@ -739,6 +739,43 @@ def run_type_app_ui() -> None:
     post("remove", {"id": it["id"]})
 
 
+def run_by_app_ui() -> None:
+    """The Plans tab's By app view: a toolbar toggle, the apps as rows that open to their plans and builds with counts by
+    status, Add feature on every app row, and a console-control action for each of them."""
+    print("\nBuild Studio (By app on the Plans tab)")
+    tb = json.loads((HERE / "assets/toolbar/build-studio-plans.json").read_text())
+    view = {i["id"]: i for g in tb["data"]["groups"] if g["id"] == "view" for i in g["items"]}
+    check(view.get("by-app", {}).get("action") == "build-studio.by-app" and view["by-app"].get("checked") == "state:byApp",
+          "Plans toolbar: By app is a toggle, a console action, pressed from the page state")
+    web = {f: (HERE / "web" / f).read_text() for f in ("api.ts", "page.tsx", "index.tsx", "plans.tsx", "ctxmenu.tsx", "byapp.tsx")}
+    check("byApp: s.byApp" in web["page.tsx"] and "{s.byApp ? <ByApp narrowed={narrowed} /> :" in web["plans.tsx"],
+          "the page publishes byApp, and the Plans tab swaps its grid for the apps while it is on")
+    check("build-studio.plans.byApp" in web["api.ts"] and "build-studio.plans.appsOpen" in web["api.ts"], "the toggle and the open app rows are remembered")
+    check("plans: mine.filter((it) => it.stage === 'plan'), builds: mine.filter((it) => it.stage !== 'plan'), counts" in web["api.ts"]
+          and "items.some((it) => !it.app) ? [{ id: NONE, name: 'No app yet' }]" in web["api.ts"],
+          "every app carries its plans, its builds and its counts by status; plans with no app get their own row")
+    check("expanded={s.appsOpen} onToggleExpand={(id) => toggleAppOpen(id)} renderDetail={(r) => <AppDetail app={r} />}" in web["byapp.tsx"]
+          and "expanded={s.expanded} onToggleExpand=" in (HERE / "web/orchestrator.tsx").read_text(),
+          "an app row opens the way a build's row does in the Orchestrator (the framework grid's expandable rows)")
+    check('<AppItems title="Plans" items={app.plans}' in web["byapp.tsx"] and '<AppItems title="Builds" items={app.builds}' in web["byapp.tsx"] and "countText(r.counts" in web["byapp.tsx"],
+          "under an app: its plans, then its builds; on its row: the counts by status")
+    check("addFeature(r.id); }}>Add feature</Button>" in web["byapp.tsx"] and "rowCtx={(r) => ({ target: 'bs-app', payload: r.id })}" in web["byapp.tsx"]
+          and "item('add-feature', 'Add feature', 'plus', act('add-feature', id))" in web["ctxmenu.tsx"],
+          "Add feature is on every app row and in its right-click menu")
+    check("new CustomEvent('build-studio:new-plan', { detail: { type: 'feature', app } })" in web["api.ts"] and "setType(d.type ?? ''); setApp(d.app ?? '');" in web["plans.tsx"]
+          and "addPlan({ title: title.trim(), type: 'feature', ...(app ? { app } : {}) })" in web["api.ts"],
+          "Add feature opens the new-plan row with the app (and the type feature) preset; with a title it makes the plan at once")
+    for a in ("build-studio.by-app", "build-studio.app-open", "build-studio.add-feature"):
+        check(f"actions.register('{a}'," in web["index.tsx"], f"{a} is a console-control action (REST, MCP, voice, Ctrl+K)")
+    # what Add feature sends: a feature for that app, listed under it by the state the view reads
+    it = post("add", {"title": "Share to a contact", "type": "feature", "app": "media-drop"})["item"]
+    st = get("state")
+    row = next(x for x in st["items"] if x["id"] == it["id"])
+    check(row["type"] == "feature" and row["app"] == "media-drop" and row["stage"] == "plan" and any(a["id"] == "media-drop" for a in st["apps"]),
+          "a feature added for an app is a planned plan under that app in the state the view groups")
+    post("remove", {"id": it["id"]})
+
+
 def run_real_counts() -> None:
     """The import's counts on the real files (on the VPS, where they are; skipped elsewhere)."""
     files = {"live": "/projects/amberx-axf/_data/plan-studio-2/tree.json", "plan-tree-272": "/root/axf-archive/plan-tree-default-20261211.json",
@@ -763,6 +800,7 @@ for mode in ("local", "cutover"):
     run_brake(mode)
 run_brake_ui()
 run_type_app_ui()
+run_by_app_ui()
 run_real_counts()
 print(f"\nBuild Studio: {'all ok' if not fails else f'{fails} failed'}")
 sys.exit(1 if fails else 0)

@@ -203,6 +203,24 @@
         "title": "App",
         "text": "What the plan is built in: the framework, the Dev Console or one of your apps. Pick Another app to name one that isn't on the list yet.",
         "kind": "field"
+      },
+      {
+        "target": "add-feature",
+        "title": "Add feature",
+        "text": "Starts a new plan for this app: the new-plan row gets the app and the type Feature, ready for a title.",
+        "kind": "button"
+      },
+      {
+        "target": "open-in-the-editor",
+        "title": "Open in the editor",
+        "text": "Opens this plan in the plan editor beside the list.",
+        "kind": "button"
+      },
+      {
+        "target": "build-details",
+        "title": "Build details",
+        "text": "Opens this build in the Orchestrator with its timeline, steps and PR.",
+        "kind": "button"
       }
     ],
     "intros": []
