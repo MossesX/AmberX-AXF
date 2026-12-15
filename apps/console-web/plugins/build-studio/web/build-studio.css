@@ -41,6 +41,9 @@ textarea.axp-bs-autotext.axp-bs-title { font-size: var(--fx-type-scale-md); font
 .axp-bs-new { display: flex; gap: var(--fx-dens-gap-md); align-items: flex-start; }
 .axp-bs-new > .axp-bs-autotext { flex: 1 1 auto; }
 :where([data-fx-tiny]) .axp-bs-new { flex-direction: column; align-items: stretch; }
+.axp-bs-newplan, .axp-bs-apppick { display: flex; flex-direction: column; gap: var(--fx-dens-gap-md); min-width: 0; }
+.axp-bs-apppick > .axp-bs-new { align-items: flex-end; }
+.axp-bs-apppick > .axp-bs-new > :first-child { flex: 1 1 auto; min-width: 0; }
 
 /* the editor and drawers */
 .axp-bs-editor { min-width: 0; }

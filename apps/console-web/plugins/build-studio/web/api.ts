@@ -34,6 +34,9 @@ export interface AppDef { id: string; label: string }
 export const APPS = contract.apps.known as AppDef[];
 export interface RuleScope { id: string; label: string; help?: string }
 export const RULE_SCOPES = contract.ruleScopes as RuleScope[];
+export const typeLabel = (id: string) => TYPES.find((x) => x.id === id)?.label ?? id;
+/** What a Type or App filter (and a picker's command) calls "nothing set". */
+export const NONE = 'none';
 export const scopeLabel = (id: string) => RULE_SCOPES.find((x) => x.id === id)?.label ?? id;
 
 export interface Step { id: string; title: string; text: string; done: boolean; status: string; model: string; files: string[]; /** the step's own 'Done means' lines (the brief adds contract.json → stepBrief.doneMeans after them) */ checks?: string[]; result: string; createdAt: string; updatedAt: string }
@@ -82,6 +85,8 @@ interface Store {
   tab: Tab; selected: string | null; build: string | null;
   archive: ArchivePage | null; archiveError: string; query: ArchiveQuery; openRow: ArchiveFull | null;
   filters: { plans: string[]; orchestrator: string[] };
+  /** the Plans grid's Type and App filters: nothing picked in one = every plan passes it; both narrow together ('none' = not set) */
+  planFilter: PlanFilter;
   /** the Rules tab: the rule open in its editor, and whether rules that are off are listed */
   rule: string | null; showOff: boolean;
   editStep: string | null;
@@ -90,7 +95,7 @@ interface Store {
 let store: Store = {
   state: null, error: '', busy: false, tab: 'plans', selected: null, build: null,
   archive: null, archiveError: '', query: { q: '', source: '', kind: '', limit: 100 }, openRow: null,
-  filters: { plans: ['planned', 'pending'], orchestrator: ['pending', 'queued', 'pipeline'] }, rule: null, showOff: true, editStep: null, expanded: [],
+  filters: { plans: ['planned', 'pending'], orchestrator: ['pending', 'queued', 'pipeline'] }, planFilter: { type: [], app: [] }, rule: null, showOff: true, editStep: null, expanded: [],
 };
 const subs = new Set<() => void>();
 const set = (p: Partial<Store>) => { store = { ...store, ...p }; subs.forEach((f) => f()); };
@@ -100,7 +105,8 @@ export const bindRuntime = (r: AxfRuntime) => {
   rt = r;
   // the status filters are remembered (per device, like the grids' columns)
   const read = (tab: 'plans' | 'orchestrator') => { const v = r.settings.get(`build-studio.filters.${tab}`); return Array.isArray(v) ? (v as string[]) : store.filters[tab]; };
-  set({ filters: { plans: read('plans'), orchestrator: read('orchestrator') }, showOff: r.settings.get('build-studio.rules.showOff') !== false });
+  const picked = (dim: FilterDim) => { const v = r.settings.get(`build-studio.filters.plans.${dim}`); return Array.isArray(v) ? (v as unknown[]).map(String) : []; };
+  set({ filters: { plans: read('plans'), orchestrator: read('orchestrator') }, planFilter: { type: picked('type'), app: picked('app') }, showOff: r.settings.get('build-studio.rules.showOff') !== false });
 };
 
 /** List the rules that are off too, or only the ones that are on (remembered per device). */
@@ -117,6 +123,39 @@ export function toggleFilter(tab: 'plans' | 'orchestrator', f: string, on?: bool
   set({ filters: { ...store.filters, [tab]: next } });
   rt?.settings.set(`build-studio.filters.${tab}`, next);
 }
+
+/* ---------------------------------------------------------------- the Plans grid's Type and App filters */
+
+export type FilterDim = 'type' | 'app';
+export interface PlanFilter { type: string[]; app: string[] }
+
+/**
+ * Narrow the Plans grid to a type or an app (the toolbar toggles, the menu's Show submenu, voice). `all` clears that
+ * one filter; `none` is the plans with nothing set. The two combine: every fix for Media Drop = type fix + app media-drop.
+ */
+export function togglePlanFilter(dim: FilterDim, id: string, on?: boolean) {
+  const cur = store.planFilter[dim];
+  const v = dim === 'app' && id !== NONE ? appSlug(id) : id.trim().toLowerCase();
+  if (!v) return;
+  const next = v === 'all' ? [] : (on ?? !cur.includes(v)) ? [...new Set([...cur, v])] : cur.filter((x) => x !== v);
+  set({ planFilter: { ...store.planFilter, [dim]: next } });
+  rt?.settings.set(`build-studio.filters.plans.${dim}`, next);
+}
+export function clearPlanFilter() { togglePlanFilter('type', 'all'); togglePlanFilter('app', 'all'); }
+/** Whether a plan passes the Type and App filters (an empty filter passes everything). */
+export const passesPlanFilter = (it: Pick<Item, 'type' | 'app'>, f: PlanFilter) =>
+  (!f.type.length || f.type.includes(it.type || NONE)) && (!f.app.length || f.app.includes(it.app || NONE));
+
+/** An app name as a plan stores it ("Media Drop" → media-drop), the server's app_slug. */
+export const appSlug = (v: string) => v.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+/** The apps a picker or the App filter offers: the app list, then any app a plan names that isn't on it (the field is open). */
+export function appOptions(state: State | null = store.state): { id: string; label: string }[] {
+  const out = (state?.apps ?? []).map((a) => ({ id: a.id, label: a.name || a.id }));
+  const known = new Set(out.map((a) => a.id));
+  for (const it of state?.items ?? []) if (it.app && !known.has(it.app)) { known.add(it.app); out.push({ id: it.app, label: APPS.find((a) => a.id === it.app)?.label ?? it.app }); }
+  return out;
+}
+export const appLabel = (id: string) => appOptions().find((a) => a.id === id)?.label ?? id;
 export const getStore = () => store;
 export const patchStore = set;
 
@@ -127,7 +166,7 @@ export async function reload(): Promise<void> {
     try {
       const r = await api.call<State>('state');
       if (!r.ok) throw new Error('no data');
-      const next = JSON.stringify([r.rev, r.items, r.pipeline, r.rules]);
+      const next = JSON.stringify([r.rev, r.items, r.pipeline, r.rules, r.apps]);
       if (next !== wire || !store.state) { wire = next; set({ state: r, error: '' }); } else if (store.error) set({ error: '' });
     } catch (e) { set({ error: (e as Error).message }); } finally { loading = null; }
   })();
@@ -182,8 +221,8 @@ async function op(path: string, body: Record<string, unknown>, opts: { archive?:
   } finally { set({ busy: false }); }
 }
 
-export const addPlan = (o: { title: string; notes?: string; index?: number; steps?: string[] }) => op('add', o).then((r) => { if (r?.item) set({ selected: r.item.id, tab: 'plans' }); return r; });
-export const editPlan = (id: string, patch: Partial<Pick<Item, 'title' | 'notes' | 'priority' | 'model' | 'tags' | 'scopes'>>) => op('edit', { id, patch }, { quiet: true });
+export const addPlan = (o: { title: string; notes?: string; type?: string; app?: string; index?: number; steps?: string[] }) => op('add', o).then((r) => { if (r?.item) set({ selected: r.item.id, tab: 'plans' }); return r; });
+export const editPlan = (id: string, patch: Partial<Pick<Item, 'title' | 'notes' | 'type' | 'app' | 'priority' | 'model' | 'tags' | 'scopes'>>) => op('edit', { id, patch }, { quiet: true });
 export const removePlan = (id: string) => op('remove', { id });
 export const undo = () => op('undo', {});
 export const duplicatePlan = (id: string) => op('duplicate', { id }).then((r) => { if (r?.item) set({ selected: r.item.id }); return r; });

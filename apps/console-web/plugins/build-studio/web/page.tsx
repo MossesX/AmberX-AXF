@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { Button, Note, SelectField, TabGroup, usePublishPageState, useRuntime, useToolbarHandlers } from '@console/axf/react';
 import { DragLayer } from '@console/axf/libs/dnd';
-import { STATUS, TITLE, VIEW, archiveDelete, byId, moveStep, patchStore, reload, reloadArchive, setShowOff, toggleBrake, toggleFilter, undo, undoRule, useStudio, type Tab } from './api';
+import { NONE, STATUS, TITLE, TYPES, VIEW, appOptions, archiveDelete, byId, moveStep, patchStore, reload, reloadArchive, setShowOff, toggleBrake, toggleFilter, undo, undoRule, useStudio, type Tab } from './api';
 import { ContextRoot } from './ctxmenu';
 import { ArchiveTab } from './archive';
 import { OrchestratorTab } from './orchestrator';
@@ -23,7 +23,11 @@ export function BuildStudioPage() {
   const inPipe = n((st) => STATUS[st as keyof typeof STATUS]?.stage === 'pipeline');
   usePublishPageState(VIEW, {
     undo: s.state?.undo ?? 0, loaded: !!s.state,
-    filter: { plans: Object.fromEntries(PLAN_FILTERS.map((f) => [f, s.filters.plans.includes(f)])), orchestrator: Object.fromEntries(ORCH_FILTERS.map((f) => [f, s.filters.orchestrator.includes(f)])) },
+    filter: { plans: Object.fromEntries(PLAN_FILTERS.map((f) => [f, s.filters.plans.includes(f)])), orchestrator: Object.fromEntries(ORCH_FILTERS.map((f) => [f, s.filters.orchestrator.includes(f)])),
+      // the Plans grid's Type and App filters (the toolbar's toggles read these; the App toggles are a live list)
+      type: Object.fromEntries([...TYPES.map((t) => t.id), NONE].map((t) => [t, s.planFilter.type.includes(t)])),
+      app: Object.fromEntries([...appOptions(s.state).map((a) => a.id), NONE].map((a) => [a, s.planFilter.app.includes(a)])) },
+    planFiltered: s.planFilter.type.length + s.planFilter.app.length > 0,
     archiveFiltered: !!(s.query.q || s.query.source || s.query.kind),
     ruleUndo: s.state?.ruleUndo ?? 0, rulesShowOff: s.showOff,
     pipelinePaused: !!s.state?.control?.paused,

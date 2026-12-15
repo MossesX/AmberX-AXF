@@ -698,6 +698,47 @@ def run_brake_ui() -> None:
           "GET state carries control with every field the banner reads")
 
 
+def run_type_app_ui() -> None:
+    """Type and App on the Plans tab: pickers on the new-plan row and in the editor, toolbar filters that combine, and a
+    console-control action for every one of them (Build Studio rule: every action is a command)."""
+    print("\nBuild Studio (Type and App on the Plans tab)")
+    tb = json.loads((HERE / "assets/toolbar/build-studio-plans.json").read_text())
+    groups = {g["id"]: g for g in tb["data"]["groups"]}
+    types = [t["id"] for t in M.CONTRACT["types"]["list"]]
+    toggles = {i["action"]: i["checked"] for i in groups.get("type", {}).get("items", [])}
+    check(toggles == {f"build-studio.filter-type:{t}": f"state:filter.type.{t}" for t in types},
+          "Plans toolbar: one Type toggle per type in contract.json, each a console action, pressed from the page state")
+    check(groups.get("app", {}).get("provider") == "build-studio.apps" and groups["app"].get("items") == [],
+          "Plans toolbar: the App toggles are a live list (the app list), not a fixed set")
+    clear = (groups.get("filtered", {}).get("items") or [{}])[0]
+    check(clear.get("action") == "build-studio.filter-clear" and clear.get("enabledWhen") == "planFiltered", "Plans toolbar: one button clears both filters, enabled only while one narrows the grid")
+    web = {f: (HERE / "web" / f).read_text() for f in ("api.ts", "page.tsx", "index.tsx", "plans.tsx", "ctxmenu.tsx")}
+    check("(!f.type.length || f.type.includes(it.type || NONE)) && (!f.app.length || f.app.includes(it.app || NONE))" in web["api.ts"],
+          "the two filters combine (a plan must pass both; an empty one passes everything; none = not set)")
+    check("shownPlans(items, s.filters.plans, s.planFilter)" in web["plans.tsx"] and "rt.registerAppMenuProvider(APPS_PROVIDER" in web["plans.tsx"]
+          and "export const APPS_PROVIDER = 'build-studio.apps'" in web["plans.tsx"] and "checked: `state:filter.app.${a.id}`" in web["plans.tsx"],
+          "the grid applies both filters, and the page feeds the toolbar's App list from the app list")
+    check("type: Object.fromEntries(" in web["page.tsx"] and "app: Object.fromEntries(" in web["page.tsx"] and "planFiltered:" in web["page.tsx"],
+          "the page publishes filter.type, filter.app and planFiltered for the toolbar")
+    new_plan = web["plans.tsx"].split("export function NewPlan()")[1].split("export function TypePicker")[0]
+    editor = web["plans.tsx"].split("export function PlanEditor(")[1].split("export function Steps(")[0]
+    check(all("<TypePicker" in x and "<AppPicker" in x for x in (new_plan, editor)) and "addPlan({ title: t, ...(type ? { type } : {}), ...(app ? { app } : {}) })" in new_plan
+          and "editPlan(it.id, { type: v })" in editor and "editPlan(it.id, { app: v })" in editor,
+          "new plan and the plan editor both carry the Type and App pickers, saved through add / edit")
+    for a in ("build-studio.type", "build-studio.app", "build-studio.filter-type", "build-studio.filter-app", "build-studio.filter-clear"):
+        check(f"actions.register('{a}'," in web["index.tsx"], f"{a} is a console-control action (REST, MCP, voice, Ctrl+K)")
+    check("act('type', it.id, t.id)" in web["ctxmenu.tsx"] and "act('app', it.id, a.id)" in web["ctxmenu.tsx"] and "act(`filter-${dim}`, o.id)" in web["ctxmenu.tsx"],
+          "the right-click menu sets a plan's type and app and offers the same filters")
+    # the routes the pickers call: a picked type and app are kept, a blank one is worked out, and the list a filter reads carries both
+    it = post("add", {"title": "Share sheet crashes", "type": "feature", "app": "Media Drop"})["item"]
+    check(it["type"] == "feature" and it["app"] == "media-drop", "add keeps the picked type and app (the app as its slug)")
+    it = post("edit", {"id": it["id"], "patch": {"type": "fix", "app": ""}})["item"]
+    check(it["type"] == "fix" and it["app"] == "", "edit changes the type and clears the app")
+    row = next(x for x in get("state")["items"] if x["id"] == it["id"])
+    check(row["type"] == "fix" and row["app"] == "" and isinstance(get("state").get("apps"), list), "state carries type and app on every plan, and the app list the pickers offer")
+    post("remove", {"id": it["id"]})
+
+
 def run_real_counts() -> None:
     """The import's counts on the real files (on the VPS, where they are; skipped elsewhere)."""
     files = {"live": "/projects/amberx-axf/_data/plan-studio-2/tree.json", "plan-tree-272": "/root/axf-archive/plan-tree-default-20261211.json",
@@ -721,6 +762,7 @@ for mode in ("local", "cutover"):
     run_apps(mode)
     run_brake(mode)
 run_brake_ui()
+run_type_app_ui()
 run_real_counts()
 print(f"\nBuild Studio: {'all ok' if not fails else f'{fails} failed'}")
 sys.exit(1 if fails else 0)

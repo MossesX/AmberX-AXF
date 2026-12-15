@@ -5,14 +5,14 @@
  * with undo). Right-click or long-press anything for what can be done to that one thing (ctxmenu.tsx).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Checkbox, Icon, IconButton, Note, PageToolbar, SelectField, useRuntime } from '@console/axf/react';
+import { Button, Checkbox, Icon, IconButton, Note, PageToolbar, SelectField, TextField, useRuntime } from '@console/axf/react';
 import { DataGrid, type GridColumn } from '@console/axf/libs/datagrid';
 import { registerZone, startDrag } from '@console/axf/libs/dnd';
 import {
-  MODELS, PRIORITIES, RULE_SCOPES, STUDIO_MOVES, addPlan, addStep, archivePlan, byId, editPlan, editStep, moveStep, movePlan, patchStore, recall, removeStep, send, toggleStep, useStudio,
-  type Item, type Status, type Step,
+  ID, MODELS, NONE, PRIORITIES, RULE_SCOPES, STUDIO_MOVES, TYPES, addPlan, appLabel, appOptions, appSlug, passesPlanFilter, typeLabel, addStep, archivePlan, byId, editPlan, editStep, moveStep, movePlan, patchStore, recall, removeStep, send, toggleStep, useStudio,
+  type Item, type PlanFilter, type Status, type Step,
 } from './api';
-import { GRIDS, openMenuFor } from './ctxmenu';
+import { GRIDS, act, openMenuFor } from './ctxmenu';
 import { AutoText, Cell, DateCell, Draft, StatusBadge, W, excerpt, sortBy, stamp, ts, useGridPrefs } from './parts';
 
 export const PLANS_GRID = 'build-studio.plans';
@@ -24,20 +24,40 @@ const STAGE_FILTER: Record<string, (it: Item) => boolean> = {
 const PRIORITY_AT: Record<string, number> = { P0: 0, P1: 1, P2: 2, P3: 3, '': 9 };
 const cap = (m: string) => (m ? m[0]!.toUpperCase() + m.slice(1) : 'Any model');
 
-export function shownPlans(items: Item[], filters: string[]): Item[] {
-  return items.filter((it) => filters.some((f) => STAGE_FILTER[f]?.(it)));
+/** The live list behind the Plans toolbar's App group (assets/toolbar/build-studio-plans.json → groups[].provider). */
+export const APPS_PROVIDER = 'build-studio.apps';
+
+/** The plans the grid shows: a picked status group, and the Type and App filters when given (all three narrow together). */
+export function shownPlans(items: Item[], filters: string[], by?: PlanFilter): Item[] {
+  return items.filter((it) => filters.some((f) => STAGE_FILTER[f]?.(it)) && (!by || passesPlanFilter(it, by)));
+}
+
+/** The Type and App filters in words ("fix · Media Drop"), '' when neither narrows the grid. */
+export function filterText(f: PlanFilter): string {
+  const say = (ids: string[], label: (id: string) => string, none: string) => ids.map((x) => (x === NONE ? none : label(x))).join(' or ');
+  return [say(f.type, typeLabel, 'no type'), say(f.app, appLabel, 'no app')].filter(Boolean).join(' · ');
 }
 
 export function PlansTab() {
   const s = useStudio();
+  const rt = useRuntime();
   const items = s.state?.items ?? [];
   const prefs = useGridPrefs('plans', { hidden: ['sent'] });
-  const rows = useMemo(() => shownPlans(items, s.filters.plans), [items, s.filters.plans]);
+  const rows = useMemo(() => shownPlans(items, s.filters.plans, s.planFilter), [items, s.filters.plans, s.planFilter]);
+  // the toolbar's App group is a live list: one toggle per app in the app list (re-registered when the list changes)
+  const appsKey = appOptions(s.state).map((a) => `${a.id}=${a.label}`).join('|');
+  useEffect(() => rt.registerAppMenuProvider(APPS_PROVIDER, {
+    module: ID,
+    items: () => appOptions().map((a) => ({ id: `app-${a.id}`, label: a.label, icon: 'box', action: act('filter-app', a.id), checked: `state:filter.app.${a.id}` })),
+  }), [rt, appsKey]);
+  const narrowed = filterText(s.planFilter);
   const cols = useMemo<GridColumn<Item>[]>(() => [
     { id: 'title', label: 'Plan', width: W(78, 64), fixed: true, sortable: true, sortValue: (r) => r.title.toLowerCase(),
       render: (r) => <Cell head={r.title} a={`${r.stepsDone}/${r.steps.length} steps done${r.priority ? ` · ${r.priority}` : ''}${r.model ? ` · ${cap(r.model)}` : ''}`} b={excerpt(r.notes) || 'No notes yet'} /> },
     { id: 'status', label: 'Status', width: W(30), sortable: true, sortValue: (r) => r.status,
       render: (r) => <Cell head={<StatusBadge status={r.status} emergency={r.emergency} />} a={`since ${stamp(r.statusAt)}`} b={r.next.length ? `can go to ${r.next.join(' or ')}` : 'the pipeline moves it'} /> },
+    { id: 'type', label: 'Type', width: W(24), sortable: true, sortValue: (r) => `${r.type || '~'} ${r.app || '~'}`,
+      render: (r) => <Cell head={r.type ? typeLabel(r.type) : '—'} a={r.app ? appLabel(r.app) : 'No app yet'} /> },
     { id: 'steps', label: 'Steps', width: W(22), sortable: true, sortValue: (r) => r.steps.length,
       render: (r) => <Cell head={`${r.steps.length}`} a={`${r.stepsDone} done`} b={r.steps.length ? `next: ${r.steps.find((x) => !x.done)?.title ?? 'all done'}` : 'add one to queue it'} /> },
     { id: 'priority', label: 'Priority', width: W(20), sortable: true, sortValue: (r) => PRIORITY_AT[r.priority] ?? 9,
@@ -45,7 +65,8 @@ export function PlansTab() {
     { id: 'created', label: 'Created', width: W(30), sortable: true, sortValue: (r) => ts(r.createdAt), render: (r) => <DateCell iso={r.createdAt} extra={r.by ? `by ${r.by}` : undefined} /> },
     { id: 'updated', label: 'Updated', width: W(30), sortable: true, sortValue: (r) => ts(r.updatedAt), render: (r) => <DateCell iso={r.updatedAt} /> },
     { id: 'sent', label: 'Sent', width: W(30), sortable: true, sortValue: (r) => ts(r.sentAt), render: (r) => (r.sentAt ? <DateCell iso={r.sentAt} /> : <Cell head="Not sent" a="planned" />) },
-  ], []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  ], [appsKey]);
   GRIDS.set(PLANS_GRID, { label: 'Plans', columns: cols, hidden: prefs.hidden, sort: prefs.sort });
   const sorted = useMemo(() => sortBy(rows, prefs.sort, cols.find((c) => c.id === prefs.sort?.col)?.sortValue), [rows, prefs.sort, cols]);
   const cur = s.selected ? byId(s.selected) : null;
@@ -58,7 +79,7 @@ export function PlansTab() {
         {s.state && !items.length && <Note tone="info">Plans is empty: everything from before lives in the Archive tab. Type a title above to start a plan (it starts as planned).</Note>}
         <div className="axp-bs-gridwrap">
           <DataGrid<Item> id={PLANS_GRID} label="Plans" columns={cols} rowId={(r) => r.id} rowLabel={(r) => r.title}
-            groups={[{ id: 'plans', title: `${rows.length} of ${items.length} plan${items.length === 1 ? '' : 's'}${prefs.sort ? ` · sorted by ${cols.find((c) => c.id === prefs.sort!.col)?.label.toLowerCase()}` : ''}`, rows: sorted, groups: [], fixed: true }]}
+            groups={[{ id: 'plans', title: `${rows.length} of ${items.length} plan${items.length === 1 ? '' : 's'}${narrowed ? ` · only ${narrowed}` : ''}${prefs.sort ? ` · sorted by ${cols.find((c) => c.id === prefs.sort!.col)?.label.toLowerCase()}` : ''}`, rows: sorted, groups: [], fixed: true }]}
             hidden={prefs.hidden} onToggleColumn={prefs.toggle} onShowAll={prefs.showAll} sort={prefs.sort} onSort={prefs.cycle}
             rowTone={(r) => r.tone} selected={s.selected} rowCtx={(r) => ({ target: 'bs-plan', payload: r.id })}
             onRowClick={(r) => patchStore({ selected: s.selected === r.id ? null : r.id })}
@@ -68,7 +89,7 @@ export function PlansTab() {
               const at = all.indexOf(to.id) + (pos === 'after' ? 1 : 0);
               void movePlan(from.id, { index: Math.max(0, at) });
             }}
-            empty={<div className="fx-empty">{items.length ? 'No plan has the statuses picked on the toolbar.' : 'No plans yet.'}</div>} />
+            empty={<div className="fx-empty">{!items.length ? 'No plans yet.' : narrowed ? `No plan with the statuses picked on the toolbar is ${narrowed}.` : 'No plan has the statuses picked on the toolbar.'}</div>} />
         </div>
       </section>
       {cur && <aside className="axp-bs-side" aria-label="Plan editor"><PlanEditor key={cur.id} it={cur} /></aside>}
@@ -80,18 +101,56 @@ export function PlansTab() {
 
 export function NewPlan() {
   const [title, setTitle] = useState('');
+  const [type, setType] = useState('');
+  const [app, setApp] = useState('');
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const h = () => ref.current?.querySelector('textarea')?.focus();
     window.addEventListener('build-studio:new-plan', h);
     return () => window.removeEventListener('build-studio:new-plan', h);
   }, []);
-  const go = () => { const t = title.trim(); if (!t) return; setTitle(''); void addPlan({ title: t }); };
+  const go = () => { const t = title.trim(); if (!t) return; setTitle(''); setType(''); setApp(''); void addPlan({ title: t, ...(type ? { type } : {}), ...(app ? { app } : {}) }); };
   return (
-    <div ref={ref} className="axp-bs-new" data-bs-ctx="bg|plans">
-      <AutoText value={title} onChange={setTitle} placeholder="New plan: type a title, Enter adds it (Shift+Enter for a new line)" aria-label="New plan title"
-        onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(); } }} />
-      <Button icon="plus" tone="primary" disabled={!title.trim()} onClick={go}>Add plan</Button>
+    <div ref={ref} className="axp-bs-newplan" data-bs-ctx="bg|plans">
+      <div className="axp-bs-new">
+        <AutoText value={title} onChange={setTitle} placeholder="New plan: type a title, Enter adds it (Shift+Enter for a new line)" aria-label="New plan title"
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(); } }} />
+        <Button icon="plus" tone="primary" disabled={!title.trim()} onClick={go}>Add plan</Button>
+      </div>
+      <div className="axp-bs-row2">
+        <TypePicker value={type} onChange={setType} empty="Work it out from the title" />
+        <AppPicker value={app} onChange={setApp} empty="Work it out from the title" />
+      </div>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- the Type and App pickers (new plan, the editor) */
+
+/** A plan's Type: fix, feature or new app (contract.json → types). */
+export function TypePicker({ value, onChange, empty = 'Not set' }: { value: string; onChange: (v: string) => void; empty?: string }) {
+  return <SelectField label="Type" value={value} empty={empty} options={TYPES.map((t) => ({ value: t.id, label: t.label }))} onChange={onChange} />;
+}
+
+const OTHER_APP = '+';
+/** A plan's App: one from the app list, or "Another app…" to name one that isn't on it yet (the field is open). */
+export function AppPicker({ value, onChange, empty = 'Not set' }: { value: string; onChange: (v: string) => void; empty?: string }) {
+  const s = useStudio();
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState('');
+  const options = appOptions(s.state).map((a) => ({ value: a.id, label: a.label }));
+  if (value && !options.some((o) => o.value === value)) options.push({ value, label: value });
+  const use = () => { const v = appSlug(name); if (!v) return; setNaming(false); setName(''); onChange(v); };
+  return (
+    <div className="axp-bs-apppick">
+      <SelectField label="App" value={naming ? OTHER_APP : value} empty={empty} options={[...options, { value: OTHER_APP, label: 'Another app…' }]}
+        onChange={(v) => { if (v === OTHER_APP) setNaming(true); else { setNaming(false); onChange(v); } }} />
+      {naming && (
+        <div className="axp-bs-new">
+          <TextField label="Its name" value={name} onChange={setName} placeholder="Media Drop" hint={name && !appSlug(name) ? 'Letters and numbers, please.' : name ? `Saved as ${appSlug(name)}` : undefined} autoFocus />
+          <Button icon="check" disabled={!appSlug(name)} onClick={use}>Use it</Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -114,6 +173,12 @@ export function PlanEditor({ it }: { it: Item }) {
         : <h2 className="axp-bs-title-ro">{it.title}</h2>}
       {ed ? <Draft label="Notes" hint="Why, what done looks like, links. Saved when you leave the box (or Ctrl+Enter)." value={it.notes} onSave={(v) => void editPlan(it.id, { notes: v })} />
         : <div className="axp-bs-prose">{it.notes || 'No notes.'}</div>}
+      {ed && (
+        <div className="axp-bs-row2">
+          <TypePicker value={it.type} onChange={(v) => void editPlan(it.id, { type: v })} />
+          <AppPicker value={it.app} onChange={(v) => void editPlan(it.id, { app: v })} />
+        </div>
+      )}
       {ed && (
         <div className="axp-bs-row2">
           <SelectField label="Priority" value={it.priority} options={PRIORITIES.map((p) => ({ value: p, label: p || 'None' }))} onChange={(v) => void editPlan(it.id, { priority: v })} />
@@ -140,6 +205,7 @@ export function PlanEditor({ it }: { it: Item }) {
       {next.includes('queued') && !it.steps.length && <p className="axp-bs-muted">Add a step before queueing it.</p>}
       <Steps it={it} />
       <dl className="axp-bs-meta">
+        {!ed && <><dt>Type</dt><dd>{it.type ? typeLabel(it.type) : 'Not set'}</dd><dt>App</dt><dd>{it.app ? appLabel(it.app) : 'Not set'}</dd></>}
         <dt>Created</dt><dd>{stamp(it.createdAt)}{it.by ? ` by ${it.by}` : ''}</dd>
         <dt>Updated</dt><dd>{stamp(it.updatedAt)}</dd>
         {it.sentAt && <><dt>Sent</dt><dd>{stamp(it.sentAt)}</dd></>}

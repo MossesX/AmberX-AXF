@@ -10,7 +10,7 @@ import {
   DIALOGS, FOLDER, ID, TITLE, VIEW, addPlan, addStep, archivePlan, archiveSend, archiveStep, bindRuntime, byId, copyText, duplicatePlan, editPlan, editStep, getStore,
   movePlan, moveStep, openArchiveRow, patchStore, planText, queueMove, recall, reload, reloadArchive, removePlan, removeStep, say, send, toggleFilter, toggleStep, undo, unarchive,
   addRule, moveRule, removeRule, ruleById, ruleOn, ruleScope, ruleText, setShowOff, undoRule, editRule, TABS,
-  pausePipeline, resumePipeline, api, type ArchiveFull, type Tab,
+  pausePipeline, resumePipeline, api, NONE, clearPlanFilter, togglePlanFilter, type ArchiveFull, type Tab,
 } from './api';
 import { GRIDS, lastText } from './ctxmenu';
 import { ConfirmDeleteDialog, MoveStepDialog, BuildStudioPage } from './page';
@@ -47,7 +47,7 @@ export const plugin: AxfWebLibrary = {
     actions.register('build-studio.reload', () => { void reload(); if (getStore().tab === 'archive') void reloadArchive(); }, { label: 'Build Studio: reload', params: false });
 
     // plans
-    actions.register('build-studio.new-plan', ([title = '']) => { rt.navigate(VIEW); if (title) void addPlan({ title }); else { patchStore({ tab: 'plans' }); setTimeout(() => window.dispatchEvent(new Event('build-studio:new-plan')), 50); } }, { label: 'Build Studio: new plan (a title makes it at once)' });
+    actions.register('build-studio.new-plan', ([title = '', type = '', app = '']) => { rt.navigate(VIEW); if (title) void addPlan({ title, ...(type ? { type } : {}), ...(app ? { app } : {}) }); else { patchStore({ tab: 'plans' }); setTimeout(() => window.dispatchEvent(new Event('build-studio:new-plan')), 50); } }, { label: 'Build Studio: new plan (a title makes it at once; then its type and app, optional)' });
     actions.register('build-studio.duplicate', ([id = '']) => { if (need(id)) void duplicatePlan(id); }, { label: 'Build Studio: duplicate a plan', searchable: false });
     actions.register('build-studio.remove', ([id = '']) => { if (need(id)) void removePlan(id); }, { label: 'Build Studio: remove a plan (undo brings it back)', searchable: false });
     actions.register('build-studio.undo', () => void undo(), { label: 'Build Studio: undo the last removal', params: false });
@@ -58,6 +58,8 @@ export const plugin: AxfWebLibrary = {
     }, { label: 'Build Studio: move a plan (-1, 1, top, bottom)', searchable: false });
     actions.register('build-studio.priority', ([id = '', p = '']) => { if (need(id)) void editPlan(id, { priority: p === 'none' ? '' : p }); }, { label: 'Build Studio: set a plan\'s priority', searchable: false });
     actions.register('build-studio.model', ([id = '', m = '']) => { if (need(id)) void editPlan(id, { model: m === 'any' ? '' : m }); }, { label: 'Build Studio: set a plan\'s model', searchable: false });
+    actions.register('build-studio.type', ([id = '', t = '']) => { if (need(id)) void editPlan(id, { type: t === NONE ? '' : t }); }, { label: 'Build Studio: set a plan\'s type (fix, feature, new-app, none)', searchable: false });
+    actions.register('build-studio.app', ([id = '', a = '']) => { if (need(id)) void editPlan(id, { app: a === NONE ? '' : a }); }, { label: 'Build Studio: set a plan\'s app (framework, console, an app name, none)', searchable: false });
     actions.register('build-studio.scope', ([id = '', scope = '', how = '']) => {
       const it = need(id); if (!it || !scope) return;
       const on = how === 'on' ? true : how === 'off' ? false : !it.scopes.includes(scope);
@@ -71,6 +73,11 @@ export const plugin: AxfWebLibrary = {
     actions.register('build-studio.recall', ([id = '', to = 'planned']) => { if (need(id)) void recall(id, to === 'pending' ? 'pending' : 'planned'); }, { label: 'Build Studio: recall a plan (to planned or pending)', searchable: false });
     actions.register('build-studio.queue-move', ([id = '', delta = '']) => { if (need(id)) void queueMove(id, Number(delta) < 0 ? -1 : 1); }, { label: 'Build Studio: move a build earlier or later in the queue', searchable: false });
     actions.register('build-studio.filter', ([tab = 'plans', f = '', on = '']) => toggleFilter(tab === 'orchestrator' ? 'orchestrator' : 'plans', f, on === '' ? undefined : on === 'on'), { label: 'Build Studio: show or hide a status group' });
+
+    const onOff = (how: string) => (how === 'on' ? true : how === 'off' ? false : undefined);
+    actions.register('build-studio.filter-type', ([t = '', how = '']) => { if (t) togglePlanFilter('type', t, onOff(how)); }, { label: 'Build Studio: show only the plans of a type (fix, feature, new-app, none; all clears it; on, off or flip)' });
+    actions.register('build-studio.filter-app', ([a = '', how = '']) => { if (a) togglePlanFilter('app', a, onOff(how)); }, { label: 'Build Studio: show only the plans for an app (an app name, none; all clears it; on, off or flip)' });
+    actions.register('build-studio.filter-clear', () => clearPlanFilter(), { label: 'Build Studio: show the plans of every type and app', params: false });
 
     // steps
     actions.register('build-studio.step-add', ([id = '', where = 'end', step = '', title = '']) => {

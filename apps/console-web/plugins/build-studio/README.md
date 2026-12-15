@@ -40,6 +40,16 @@ the next write keeps it: the type from the title (the contract's words, whole wo
 steps touch (the most files wins), else paths written in the notes and steps, else an app or plugin named in the title.
 What can't be told is left blank to fill in later; a blank that was saved is never worked out again.
 
+On the Plans tab both are pickers on the new-plan row and in the plan editor (the App picker lists the app list and
+takes a new name through *Another app…*), a Type column in the grid, and filters on the Plans toolbar: a toggle per
+type, and a toggle per app from the app list (a live toolbar group, provider `build-studio.apps`). The two filters
+combine with each other and with the status toggles (Fixes + Media Drop = every fix for Media Drop); nothing picked in
+one = every plan passes it, and *Every type and app* clears both. Remembered per device
+(`build-studio.filters.plans.type` / `.app`). The same as console actions: `build-studio.type:<plan>:<type|none>`,
+`build-studio.app:<plan>:<app|none>`, `build-studio.filter-type:<type|none|all>[:on|off]`,
+`build-studio.filter-app:<app|none|all>[:on|off]`, `build-studio.filter-clear`, and
+`build-studio.new-plan:<title>[:<type>[:<app>]]`; the right-click menu has them too.
+
 ## The app list
 
 The apps a plan can be built in are a managed list in the same store (`server/apps.py`; axf-data table
