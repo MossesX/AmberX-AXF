@@ -5,6 +5,7 @@ The store document (plugins/build-studio/store.json; axf-data rows: build_studio
 
     { $axf: "build-studio-store@1", rev, undo: [ { kind: plan|step, at, by, index, plan?, item } ], items: [ Item ],
       rules: [ Rule ], ruleUndo: [ … ], rulesSeeded: [ id ],         (the rules table: rules.py)
+      apps: [ App ], appsSeeded: [ id ],                             (the app list: apps.py)
       control: { paused, why, by, at } }                             (the brake: set_paused / control)
 
 An Item is a plan and, once sent, the build it becomes (the same row, moved along by `status`):

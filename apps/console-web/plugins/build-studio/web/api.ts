@@ -57,11 +57,18 @@ export interface Rule {
   id: string; title: string; text: string; why: string; appliesTo: string[]; on: boolean;
   createdAt: string; createdBy: string; updatedAt: string; updatedBy: string; order: number; scopeLabels: string[];
 }
+/** One row of the app list (server/apps.py): an app a plan can be built in; `id` is what a plan's `app` holds. */
+export interface AppRow {
+  id: string; name: string; description: string; /** seed | plan:<plan id> | '' (added by hand) */ source: string;
+  createdAt: string; createdBy: string; updatedAt: string; updatedBy: string; /** live plans that name it */ plans: number;
+}
 export interface State {
   ok: boolean; rev: number; items: Item[]; queue: string[]; counts: Partial<Record<Status, number>>; undo: number; undoLabel: string; pipeline: Pipeline;
   /** the brake: pause switch and cap (pipeline.ts PipelineControl) */
   control?: PipelineControl;
   rules: Rule[]; ruleUndo: number; ruleUndoLabel: string; ruleScopes: RuleScope[];
+  /** the app list: seeded with the framework, the console and Media Drop; a 'new app' plan adds its app */
+  apps: AppRow[];
 }
 export interface ArchiveRow { id: string; kind: 'plan' | 'step' | 'build-record'; title: string; status: string; sourceSet: string; sourceId?: string; archivedAt: string; archivedBy: string; reason: string; plan?: { id: string; title: string } }
 export interface ArchiveFull extends ArchiveRow { item: Partial<Item> & { source?: Record<string, unknown>; text?: string } }

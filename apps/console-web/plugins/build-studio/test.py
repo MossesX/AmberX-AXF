@@ -2,7 +2,8 @@
 """Self-test for Build Studio (build-studio@1): status moves (allowed and refused), the stub pipeline, step and plan
 editing with undo, the archive (move, restore, send, delete forever) as one transaction, the idempotent import with its
 counts, the pipeline contract's helpers (parallel groups by files, retest only what a fix touches), voice, the rules
-table (CRUD, order, on / off, scopes, undo, the idempotent seed, the one read, the rules in every step's brief), and that
+table (CRUD, order, on / off, scopes, undo, the idempotent seed, the one read, the rules in every step's brief), the app
+list (the seed, add / edit / remove, a 'new app' plan adding its app), and that
 reading live data never reads the archive. Runs twice: data-store local (files) and cutover against an in-process
 axf-data (services/axf-data, real data-batch@1).
 
@@ -469,6 +470,76 @@ def run_rules(mode: str) -> None:
     check(r["understood"] and get("rules")["rules"][-1]["title"] == "Keep it short", "say: undo rule")
 
 
+def run_apps(mode: str) -> None:
+    """The app list: the seed (once, a removed seed app stays removed), add / edit / remove, and a 'new app' plan
+    adding its app."""
+    print(f"\nBuild Studio app list ({mode})")
+    fresh(mode)
+    apps = get("apps")["apps"]
+    check([(a["id"], a["name"], a["source"]) for a in apps] == [("framework", "Framework", "seed"), ("console", "Dev Console", "seed"), ("media-drop", "Media Drop", "seed")]
+          and all(a["description"] and a["plans"] == 0 for a in apps), "an empty store lists the seed: the framework, the console and Media Drop, each with a description")
+    check(get("apps")["apps"] == apps and get("state")["apps"] == apps, "reading again gives the same rows (state carries them too)")
+    r = post("app-add", {"name": "Expense Tracker", "description": "  Receipts and reports.  "})
+    check(r["app"]["id"] == "expense-tracker" and r["app"]["description"] == "Receipts and reports." and r["app"]["createdBy"] == "Brett" and r["app"]["source"] == ""
+          and "Expense Tracker" in r["say"], "add an app: its id is the name as a slug")
+    check(post("app-add", {"name": "Molly", "id": "molly"})["app"]["id"] == "molly", "add an app with its own id")
+    post("app-add", {"name": "Expense tracker"}, 409)
+    post("app-add", {"name": ""}, 400)
+    post("app-add", {"name": "Odd", "id": "!!"}, 400)
+    check([a["id"] for a in get("apps")["apps"]] == ["framework", "console", "media-drop", "expense-tracker", "molly"], "a second app with the same id, no name or a bad id is refused")
+    r = post("app-edit", {"id": "Expense Tracker", "patch": {"name": "Expenses", "description": "Money out."}})
+    check(r["app"]["id"] == "expense-tracker" and r["app"]["name"] == "Expenses" and r["app"]["description"] == "Money out." and r["app"]["updatedBy"] == "Brett",
+          "edit an app found by its name: the name and description change, the id stays")
+    post("app-edit", {"id": "expense-tracker", "patch": {"id": "x"}}, 400)
+    post("app-edit", {"id": "nope", "patch": {"name": "x"}}, 404)
+    post("app-remove", {"id": "nope"}, 404)
+    # a 'new app' plan adds its app
+    p1 = post("add", {"title": "New app: Photo Wall", "notes": "\nA wall of photos for the shop.\nMore later."})["item"]
+    apps = {a["id"]: a for a in get("apps")["apps"]}
+    check(p1["type"] == "new-app" and p1["app"] == "photo-wall" and apps["photo-wall"]["name"] == "Photo Wall" and apps["photo-wall"]["description"] == "A wall of photos for the shop."
+          and apps["photo-wall"]["source"] == f"plan:{p1['id']}" and apps["photo-wall"]["createdBy"] == "Brett" and apps["photo-wall"]["plans"] == 1, "a 'new app' plan adds its app: named from the title, described by the notes' first line")
+    n = len(apps)
+    post("add", {"title": "New app: Photo Wall"})
+    p2 = post("add", {"title": "New app: Media Drop", "notes": "Other words."})["item"]
+    apps = {a["id"]: a for a in get("apps")["apps"]}
+    check(len(apps) == n and apps["media-drop"]["description"] == "The Media Drop app." and apps["media-drop"]["plans"] == 1 and apps["photo-wall"]["plans"] == 2 and p2["app"] == "media-drop",
+          "a 'new app' plan for an app already listed adds nothing and leaves it as it is")
+    post("add", {"title": "Fix the banner", "app": "side-thing"})
+    p3 = post("add", {"title": "Something quite different", "type": "new-app"})["item"]
+    check("side-thing" not in [a["id"] for a in get("apps")["apps"]] and p3["app"] == "" and len(get("apps")["apps"]) == n, "a plan that isn't a new app, or names no app, adds none")
+    post("edit", {"id": p3["id"], "patch": {"app": "Night Shift"}})
+    a = {x["id"]: x for x in get("apps")["apps"]}.get("night-shift")
+    check(bool(a) and a["name"] == "Night Shift" and a["source"] == f"plan:{p3['id']}", "naming the app of a 'new app' plan later adds it then")
+    r = post("say", {"text": "new plan New app: Tip Jar"})
+    check(r["understood"] and "tip-jar" in [x["id"] for x in get("apps")["apps"]], "said: a new 'new app' plan adds its app too")
+    plan = plugin_services.get("plans@1").park("New app: Crew Board", "Who is on what.")["item"]
+    check(plan["app"] == "crew-board" and [x["description"] for x in plugin_services.get("build-studio@1").apps() if x["id"] == "crew-board"] == ["Who is on what."],
+          "plans@1 park adds a new app too; build-studio@1.apps() reads the list (id, name, description)")
+    # remove: plans keep their app, a removed seed stays removed, the rest of the store is untouched
+    r = post("app-remove", {"id": "media-drop"})
+    check(r["app"]["id"] == "media-drop" and "media-drop" not in [x["id"] for x in get("apps")["apps"]] and get(f"item/{p2['id']}")["item"]["app"] == "media-drop",
+          "remove an app: it leaves the list, plans that name it keep their app")
+    post("add", {"title": "Any other plan"})
+    check("media-drop" not in [x["id"] for x in get("apps")["apps"]] and [x["id"] for x in get("apps")["apps"]][:2] == ["framework", "console"], "a removed seed app is not seeded again")
+    check(post("app-add", {"name": "Media Drop"})["app"]["source"] == "", "a removed app can be added back by hand")
+    post("app-remove", {"id": "photo-wall"})
+    post("edit", {"id": p1["id"], "patch": {"notes": "Changed."}})
+    check("photo-wall" not in [x["id"] for x in get("apps")["apps"]], "an app that was removed is not put back by the plan that added it")
+    old = {"$axf": "build-studio-store@1", "rev": 4, "undo": [], "items": [{"id": "o1", "title": "New app: Back Room", "notes": "From before the list.", "createdAt": "2026-12-01T00:00:00.000Z"},
+                                                                         {"id": "o2", "title": "Fix the console banner"}]}
+    with STORE.LOCK:
+        STORE.get().pd.write_json(STORE.STORE, old, indent=1)
+    a1, a2 = get("apps")["apps"], get("apps")["apps"]
+    check(a1 == a2 and [(a["id"], a["source"], a["createdAt"]) for a in a1] == [("framework", "seed", a1[0]["createdAt"]), ("console", "seed", a1[1]["createdAt"]),
+          ("media-drop", "seed", a1[2]["createdAt"]), ("back-room", "plan:o1", "2026-12-01T00:00:00.000Z")],
+          "a store from before the list (and a plan written by another writer) gets the seed and its 'new app' plans' apps on load, the same every read")
+    post("add", {"title": "One more"})
+    if mode == "cutover":
+        doc = data.get("/v1/plugins/build-studio/store.json", headers={"authorization": "Bearer t"}).json()
+        check(bool(doc.get("apps")) and [a["id"] for a in doc["apps"]] == [x["id"] for x in get("apps")["apps"]] and {"media-drop", "plan:o1:back-room"} <= set(doc["appsSeeded"]),
+              "axf-data keeps the app list in the store document (rows of build_studio_apps on Postgres: services/axf-data/test_pg.py)")
+
+
 def run_pure() -> None:
     print("\nBuild Studio (contract helpers)")
     steps = [{"id": "s1", "files": ["a", "b"]}, {"id": "s2", "files": ["c"]}, {"id": "s3", "files": ["b"]}, {"id": "s4", "files": []}, {"id": "s5", "files": ["a"]}, {"id": "s6", "files": ["d"]}]
@@ -647,6 +718,7 @@ run_contract_lock()
 for mode in ("local", "cutover"):
     run_suite(mode)
     run_rules(mode)
+    run_apps(mode)
     run_brake(mode)
 run_brake_ui()
 run_real_counts()

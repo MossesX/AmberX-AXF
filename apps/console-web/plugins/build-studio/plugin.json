@@ -323,6 +323,31 @@
         "id": "rules-seed",
         "title": "Add Build Studio's seed rule if it was never seeded (idempotent)",
         "description": "Add Build Studio's seed rule (\"Every action is a command\") if it was never seeded. Idempotent: a second run adds nothing, and a seeded rule that was deleted stays deleted."
+      },
+      {
+        "route": "GET /apps",
+        "id": "apps",
+        "title": "The app list: every app a plan can be built in",
+        "description": "The app list: every app a plan can be built in (id, name, description, where it came from, how many plans name it). Seeded with the framework, the console and Media Drop; a 'new app' plan adds its app.",
+        "readOnly": true
+      },
+      {
+        "route": "POST /app-add",
+        "id": "app-add",
+        "title": "Add an app to the app list",
+        "description": "Add an app to the app list: {name, description?, id? (default: the name as a slug, \"Media Drop\" → media-drop)}."
+      },
+      {
+        "route": "POST /app-edit",
+        "id": "app-edit",
+        "title": "Change an app's name or description",
+        "description": "Change an app in the app list: {id (id or name), patch: {name?, description?}}. Its id never changes."
+      },
+      {
+        "route": "POST /app-remove",
+        "id": "app-remove",
+        "title": "Take an app off the app list",
+        "description": "Take an app off the app list: {id (id or name)}. Plans that name it keep their app; app-add puts it back."
       }
     ]
   },

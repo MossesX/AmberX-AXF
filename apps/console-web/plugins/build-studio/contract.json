@@ -55,14 +55,19 @@
     ]
   },
   "apps": {
-    "description": "A plan's App: what it is built in (blank = not said yet). An open list: any short slug is an app. A plan that has no app yet gets one from the files its steps touch (server/model.py infer_app): a file under a `folders` prefix is the app named by the next folder (a plugin, an app, a service), else the `known` app with the longest matching path; the app with the most files wins. A plan with no files is read for paths in its notes and steps, then for a known app or folder name in its title. Nothing found = left blank to fill in later.",
+    "description": "A plan's App: what it is built in (blank = not said yet). An open list: any short slug is an app. A plan that has no app yet gets one from the files its steps touch (server/model.py infer_app): a file under a `folders` prefix is the app named by the next folder (a plugin, an app, a service), else the `known` app with the longest matching path; the app with the most files wins. A plan with no files is read for paths in its notes and steps, then for a known app or folder name in its title. Nothing found = left blank to fill in later. `seed` starts the app list (server/apps.py: id, name, description; a managed list in the store, one row per app), put in once when the store loads; a 'new app' plan adds its app to it.",
     "known": [
       { "id": "framework", "label": "Framework",   "paths": ["framework/"],                                          "names": ["framework", "axf framework"] },
       { "id": "console",   "label": "Dev Console", "paths": ["apps/console-web/", "apps/console/", "apps/console-droid/"], "names": ["dev console", "console"] },
       { "id": "axf-data",  "label": "axf-data",    "paths": ["services/axf-data/"],                                  "names": ["axf-data", "axf data"] },
       { "id": "deploy",    "label": "Deploy",      "paths": ["deploy/", ".github/"],                                 "names": [] }
     ],
-    "folders": ["apps/console-web/plugins/", "services/", "apps/"]
+    "folders": ["apps/console-web/plugins/", "services/", "apps/"],
+    "seed": [
+      { "id": "framework",  "name": "Framework",   "description": "The AmberX AXF framework itself: engines, contracts, assets, the CLI and the build engine (framework/)." },
+      { "id": "console",    "name": "Dev Console", "description": "The Dev Console: the web app, its server and its plugins (apps/console-web)." },
+      { "id": "media-drop", "name": "Media Drop",  "description": "The Media Drop app." }
+    ]
   },
   "models": ["", "fable", "opus"],
   "sourceSets": [

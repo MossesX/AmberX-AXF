@@ -19,8 +19,8 @@ plug-in. The pipeline, Plan Studio, and the orchestrator, one plug-in."). Replac
 ## Data (no JSON files of its own; data-store@1 → axf-data Postgres tables)
 
 - `plugins/build-studio/store.json` → `build_studio_items` (one row per plan or build, one `status`),
-  `build_studio_steps` (one row per step) and `build_studio_rules` (one row per rule, in order); the undo lists and the
-  seeded rule ids sit in `store_heads`.
+  `build_studio_steps` (one row per step), `build_studio_rules` (one row per rule, in order) and `build_studio_apps`
+  (one row per app in the app list); the undo lists and the seeded rule and app ids sit in `store_heads`.
 - `plugins/build-studio/archive/<id>.json` → `build_studio_archive` (one row per archived plan, step or old build
   record: id, kind, title, status then, source set, archived at / by, reason, the whole item). Nothing that loads live
   data reads it.
@@ -39,6 +39,24 @@ A plan made before the fields existed is backfilled when the store loads (`model
 the next write keeps it: the type from the title (the contract's words, whole words only), the app from the files the
 steps touch (the most files wins), else paths written in the notes and steps, else an app or plugin named in the title.
 What can't be told is left blank to fill in later; a blank that was saved is never worked out again.
+
+## The app list
+
+The apps a plan can be built in are a managed list in the same store (`server/apps.py`; axf-data table
+`build_studio_apps`, one row per app): **id** (the slug a plan's `app` holds), **name**, **description**, plus where the
+row came from (`seed`, `plan:<plan id>`, or by hand) and who changed it last.
+
+- **Seed:** the framework, the console and Media Drop (contract.json → `apps.seed`), put in once when the store loads. An
+  app that was removed is not seeded again.
+- **New apps:** a plan of type `new-app` that names an app adds it to the list (named from the title, "New app: Media
+  Drop" → Media Drop; described by the first line of its notes), however the plan was made: the page, REST, MCP, voice,
+  plans@1, the Node plan writer. Once per plan: a listed app is left as it is, a removed one is not put back by that plan.
+- **Commands** (REST, MCP, `axf build-studio …`): `GET apps`, `POST app-add {name, description?, id?}`,
+  `POST app-edit {id, patch: {name?, description?}}`, `POST app-remove {id}`. `state` carries the list as `apps`;
+  capability build-studio@1 `apps()` reads it for other plugins.
+
+A plan's `app` stays an open field: the list is what is offered and described, never a lock, and removing an app
+leaves the plans that name it alone.
 
 ## Statuses
 
