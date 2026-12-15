@@ -1,7 +1,7 @@
 {
   "$axf": "page-toolbar-voice@1",
   "note": "One AmberX phrase per page toolbar button and the address it reaches (framework/spec/check-page-toolbar-voice.mts --write).",
-  "count": 122,
+  "count": 128,
   "phrases": [
     {
       "phrase": "press clear filters on the build studio: archive toolbar",
@@ -401,6 +401,48 @@
       "button": "restart-down",
       "address": "toolbar:host-services/button:restart-down",
       "asset": "host-services"
+    },
+    {
+      "phrase": "press refresh on the media drop toolbar",
+      "toolbar": "media-drop",
+      "button": "refresh",
+      "address": "toolbar:media-drop/button:refresh",
+      "asset": "media-drop"
+    },
+    {
+      "phrase": "press new folder on the media drop toolbar",
+      "toolbar": "media-drop",
+      "button": "new-folder",
+      "address": "toolbar:media-drop/button:new-folder",
+      "asset": "media-drop"
+    },
+    {
+      "phrase": "press pop out to a tab on the media drop toolbar",
+      "toolbar": "media-drop",
+      "button": "open-tab",
+      "address": "toolbar:media-drop/button:open-tab",
+      "asset": "media-drop"
+    },
+    {
+      "phrase": "press pause all on the media drop toolbar",
+      "toolbar": "media-drop",
+      "button": "pause-all",
+      "address": "toolbar:media-drop/button:pause-all",
+      "asset": "media-drop"
+    },
+    {
+      "phrase": "press resume all on the media drop toolbar",
+      "toolbar": "media-drop",
+      "button": "resume-all",
+      "address": "toolbar:media-drop/button:resume-all",
+      "asset": "media-drop"
+    },
+    {
+      "phrase": "press clear finished on the media drop toolbar",
+      "toolbar": "media-drop",
+      "button": "clear-finished",
+      "address": "toolbar:media-drop/button:clear-finished",
+      "asset": "media-drop"
     },
     {
       "phrase": "press edit on the note toolbar",

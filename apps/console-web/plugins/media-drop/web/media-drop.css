@@ -1,0 +1,51 @@
+/* Media Drop: layout only. Every value is an asset token; controls keep the framework's look. */
+.axp-media-drop { min-width: 0; }
+.axp-media-drop__page { min-width: 0; }
+
+/* the drop zone: a quiet dashed frame that lights up while files are dragged over the page */
+.axp-media-drop__zone { display: flex; flex-direction: column; align-items: center; gap: var(--fx-dens-gap-md); padding: var(--fx-dens-gap-xl); border: var(--fx-border-w) dashed var(--fx-border); border-radius: var(--fx-radius-lg); background: var(--fx-surface2); color: var(--fx-muted); text-align: center; min-width: 0; }
+.axp-media-drop__zone.is-landing { padding: var(--fx-dens-gap-4xl) var(--fx-dens-gap-xl); gap: var(--fx-dens-gap-lg); }
+.axp-media-drop__zone p { margin: 0; max-width: 60ch; }
+.axp-media-drop__zone-title { margin: 0; font-size: var(--fx-type-scale-md); font-weight: var(--fx-type-weights-strong); color: var(--fx-text); }
+.axp-media-drop__zone.is-landing .axp-media-drop__zone-title { font-size: var(--fx-type-scale-xl); }
+.axp-media-drop__page.is-over .axp-media-drop__zone { border-color: var(--fx-accent); color: var(--fx-accent); background: color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-tint) * 100%), transparent); }
+.axp-media-drop__pickers { justify-content: center; }
+
+/* uploads */
+.axp-media-drop__uploads { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--fx-dens-gap-lg); }
+.axp-media-drop__upload { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xs); min-width: 0; }
+.axp-media-drop__upload.is-cancelled { opacity: var(--fx-opacity-muted); }
+.axp-media-drop__upload-head, .axp-media-drop__upload-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--fx-dens-gap-md); min-width: 0; }
+.axp-media-drop__upload-foot { flex-wrap: wrap; }
+.axp-media-drop__upload-foot > .fx-small { flex: 1 1 0; min-width: min(100%, calc(var(--fx-row-h) * 5)); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.axp-media-drop__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fx-type-weights-strong); color: var(--fx-text); }
+
+/* the preview */
+.axp-media-drop__stage { display: flex; justify-content: center; min-width: 0; }
+.axp-media-drop__stage video, .axp-media-drop__stage img { max-width: 100%; max-height: 70vh; border-radius: var(--fx-radius-md); background: var(--fx-surface2); }
+.axp-media-drop__stage audio { width: 100%; }
+.axp-media-drop__stage > .cx-skeleton, .axp-media-drop__stage > .fx-note { flex: 1 1 auto; }
+.axp-media-drop__path { margin: var(--fx-dens-gap-md) 0 0; overflow-wrap: anywhere; }
+
+/* files */
+.axp-media-drop__newfolder { align-items: flex-end; margin-bottom: var(--fx-dens-gap-lg); }
+.axp-media-drop__filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--fx-row-h) * 4)), 1fr)); gap: var(--fx-dens-gap-md); margin-bottom: var(--fx-dens-gap-lg); }
+.axp-media-drop__files { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--fx-row-h) * 6)), 1fr)); gap: var(--fx-dens-gap-lg); }
+.axp-media-drop__file { display: flex; flex-direction: column; min-width: 0; border: var(--fx-border-w) solid var(--fx-border); border-radius: var(--fx-radius-md); background: var(--fx-surface); overflow: hidden; }
+.axp-media-drop__file.is-previewing { border-color: var(--fx-accent); }
+.axp-media-drop__file-body { display: flex; flex-direction: column; gap: var(--fx-dens-gap-2xs); padding: var(--fx-card-pad); min-width: 0; }
+.axp-media-drop__where { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.axp-media-drop__actions { margin-top: var(--fx-dens-gap-sm); }
+.axp-media-drop__thumb { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9; background: var(--fx-surface2); color: var(--fx-muted); overflow: hidden; }
+.axp-media-drop__thumb img, .axp-media-drop__thumb video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.axp-media-drop__badge { position: absolute; inset-block-end: var(--fx-dens-gap-sm); inset-inline-start: var(--fx-dens-gap-sm); display: inline-flex; padding: var(--fx-dens-gap-xs); border-radius: var(--fx-radius-sm); background: color-mix(in srgb, var(--fx-bg) calc(var(--fx-opacity-glass) * 100%), transparent); color: var(--fx-text); }
+
+/* a phone: one file per row with its picture beside it, and full-width buttons to pick from */
+:where([data-fx-narrow]) .axp-media-drop__pickers { flex-direction: column; align-items: stretch; align-self: stretch; }
+:where([data-fx-narrow]) .axp-media-drop__files { grid-template-columns: minmax(0, 1fr); }
+:where([data-fx-narrow]) .axp-media-drop__file { flex-direction: row; }
+:where([data-fx-narrow]) .axp-media-drop__thumb { flex: none; width: calc(var(--fx-row-h) * 3); min-height: calc(var(--fx-row-h) * 3); aspect-ratio: auto; }
+:where([data-fx-narrow]) .axp-media-drop__file-body { flex: 1 1 0; }
+
+/* by itself in its own browser tab (page mode): no console frame around it, so the page brings its own breathing room */
+:where(.fx-frame--page) .axp-media-drop__page { padding: var(--fx-dens-gap-lg); }

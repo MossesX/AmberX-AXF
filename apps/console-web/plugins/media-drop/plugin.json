@@ -2,15 +2,16 @@
   "$axf": "plugin@1",
   "id": "ai.amberx.axf.console.media-drop",
   "name": "Media Drop",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "kind": "module",
   "apiLevel": 1,
   "author": "Brett",
-  "description": "Media Drop: upload clips and any other file from the phone or the computer so Claude can use them, with tools that work on them (first: Voice Cut, which cuts a long video down to its voice parts). Everything it needs is in this folder; whatever the console must know about it is added by install.mjs and taken away by uninstall.mjs (outside.mjs holds the list), so removing it leaves nothing behind. So far: the skeleton (settings, help, install and uninstall) and the server for uploads (any file type and size, sent in pieces and picked up again after a break; folders; list, rename, delete, download).",
+  "description": "Media Drop: upload clips and any other file from the phone or the computer so Claude can use them, with tools that work on them (first: Voice Cut, which cuts a long video down to its voice parts). Everything it needs is in this folder; whatever the console must know about it is added by install.mjs and taken away by uninstall.mjs (outside.mjs holds the list), so removing it leaves nothing behind. So far: the skeleton (settings, help, install and uninstall), the server for uploads (any file type and size, sent in pieces and picked up again after a break; folders; list, rename, delete, download) and the page, in the console or by itself in its own browser tab: drop files or folders, pick them from the phone (files, photos and videos, the camera), watch each upload with pause, carry on and try again, and see the files with thumbnails, play videos and recordings, download, copy the path Claude reads, rename and delete.",
   "targets": [
     "axf-console"
   ],
   "provides": [
+    "view:media-drop",
     "settings-tab:media-drop"
   ],
   "optional": [],
@@ -19,7 +20,11 @@
   ],
   "enabledByDefault": true,
   "banner": false,
-  "tabable": false,
+  "tabable": {
+    "view": "media-drop",
+    "label": "Media Drop",
+    "icon": "upload"
+  },
   "lifecycle": {
     "$axf": "plugin-lifecycle@1",
     "dataDir": ".axf-console/plugins/media-drop",
@@ -127,7 +132,34 @@
   },
   "tokens": {
     "$axf": "token-registry@1",
-    "uses": [],
+    "uses": [
+      "--fx-accent",
+      "--fx-bg",
+      "--fx-border",
+      "--fx-border-w",
+      "--fx-card-pad",
+      "--fx-dens-gap-2xs",
+      "--fx-dens-gap-4xl",
+      "--fx-dens-gap-lg",
+      "--fx-dens-gap-md",
+      "--fx-dens-gap-sm",
+      "--fx-dens-gap-xl",
+      "--fx-dens-gap-xs",
+      "--fx-muted",
+      "--fx-opacity-glass",
+      "--fx-opacity-muted",
+      "--fx-opacity-tint",
+      "--fx-radius-lg",
+      "--fx-radius-md",
+      "--fx-radius-sm",
+      "--fx-row-h",
+      "--fx-surface",
+      "--fx-surface2",
+      "--fx-text",
+      "--fx-type-scale-md",
+      "--fx-type-scale-xl",
+      "--fx-type-weights-strong"
+    ],
     "defines": []
   },
   "builtWith": {
@@ -135,5 +167,5 @@
     "builtAt": "2026-12-15"
   },
   "help": "help.json",
-  "opens": false
+  "opens": "main"
 }

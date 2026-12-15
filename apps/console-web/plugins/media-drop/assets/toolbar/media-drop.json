@@ -1,0 +1,86 @@
+{
+  "$axf": "asset@1",
+  "type": "toolbar",
+  "id": "media-drop",
+  "name": "Media Drop",
+  "version": "1.0.0",
+  "description": "The Media Drop page toolbar: read the files again, make a folder, open the page by itself in a browser tab, and pause, resume or clear the uploads.",
+  "author": "AmberX AXF",
+  "tags": [
+    "page",
+    "media-drop",
+    "media"
+  ],
+  "data": {
+    "scope": "view:media-drop",
+    "variant": "icons-labels",
+    "align": "start",
+    "showSearch": false,
+    "overflow": {
+      "when": "auto",
+      "keep": 2,
+      "label": "More"
+    },
+    "groups": [
+      {
+        "id": "files",
+        "label": "Files",
+        "items": [
+          {
+            "id": "refresh",
+            "icon": "refresh",
+            "label": "Refresh",
+            "action": "handler:media-drop.refresh",
+            "priority": 300,
+            "overflow": "never"
+          },
+          {
+            "id": "new-folder",
+            "icon": "plus",
+            "label": "New folder",
+            "action": "handler:media-drop.new-folder",
+            "priority": 280
+          },
+          {
+            "id": "open-tab",
+            "icon": "external",
+            "label": "Pop out to a tab",
+            "action": "handler:media-drop.open-tab",
+            "visibleWhen": "!standalone",
+            "priority": 240
+          }
+        ]
+      },
+      {
+        "id": "uploads",
+        "label": "Uploads",
+        "items": [
+          {
+            "id": "pause-all",
+            "icon": "pause",
+            "label": "Pause all",
+            "action": "handler:media-drop.pause-all",
+            "visibleWhen": "uploading>0",
+            "priority": 260
+          },
+          {
+            "id": "resume-all",
+            "icon": "play",
+            "label": "Resume all",
+            "action": "handler:media-drop.resume-all",
+            "visibleWhen": "stopped>0",
+            "priority": 250
+          },
+          {
+            "id": "clear-finished",
+            "icon": "check",
+            "label": "Clear finished",
+            "action": "handler:media-drop.clear-finished",
+            "visibleWhen": "finished>0",
+            "priority": 200
+          }
+        ]
+      }
+    ]
+  }
+}
