@@ -237,7 +237,10 @@ class Store:
 
     # ── low level ──
     def _row(self, ns: str, path: str) -> dict | None:
-        r = self.db.execute('SELECT * FROM keys WHERE ns=? AND path=?', (ns, path)).fetchone()
+        # One connection is shared by every thread: an unlocked read racing a write (or another read) on the same
+        # cached statement raises sqlite3.InterfaceError. The lock is re-entrant, so callers already holding it are fine.
+        with self.lock:
+            r = self.db.execute('SELECT * FROM keys WHERE ns=? AND path=?', (ns, path)).fetchone()
         return dict(r) if r else None
 
     def blob_path(self, digest: str) -> Path:
