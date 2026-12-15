@@ -313,4 +313,14 @@ const idle = async (n = 12) => { for (let i = 0; i < n; i++) await tick(); };
   eq(t.get().plan, null, 'when the server no longer has what it heard, the sections are dropped until Find voice runs again');
 }
 
+// what a command names (voice, REST, MCP)
+{
+  const { kindNamed, sortNamed, uploadsNamed, uploadCan } = await import('./web/core.ts');
+  eq([kindNamed('Videos'), kindNamed('pictures'), kindNamed('recordings'), kindNamed('other files'), kindNamed(''), kindNamed('everything'), kindNamed('cats')], ['video', 'image', 'audio', 'other', '', '', null], 'Show by the words someone says');
+  eq([sortNamed('Newest first'), sortNamed('largest'), sortNamed('biggest'), sortNamed('name'), sortNamed('colour')], ['newest', 'largest', 'largest', 'name', null], 'Order by its value or its label');
+  const ups = [{ key: 'inbox/a.mp4:10', folder: 'inbox', name: 'a.mp4', state: 'sending' }, { key: 'clips/a.mp4:20', folder: 'clips', name: 'a.mp4', state: 'paused' }, { key: 'inbox/b.mov:5', folder: 'inbox', name: 'b.mov', state: 'done' }] as never[];
+  eq([uploadsNamed(ups, 'A.MP4').length, uploadsNamed(ups, 'clips/a.mp4').length, uploadsNamed(ups, 'inbox-b-mov-5').length, uploadsNamed(ups, '').length, uploadsNamed(ups, 'c.mp4').length], [2, 1, 1, 0, 0], 'an upload by name, by folder/name or by the id in its buttons');
+  eq(['pause', 'resume', 'cancel'].map((v) => ups.map((u) => uploadCan(u, v as never))), [[true, false, false], [false, true, false], [true, true, false]], 'a command can do to an upload what its row offers');
+}
+
 console.log(`media-drop core: ${ok} checks passed`);

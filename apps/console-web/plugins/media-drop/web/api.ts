@@ -15,7 +15,7 @@ import { getToken } from '@console/api';
 import { pluginApi } from '@console/plugins';
 import {
   FOLDER, KEYS, TITLE, VIEW_ID, filePath, readRefusal, readSettings, readVoiceCutDefaults,
-  type FileRow, type FolderRow, type MediaDropSettings, type VoiceCutChoices, type VoiceCutJob, type VoiceCutOptions, type VoiceCutPlan, type VoiceCutStatus,
+  type FileRow, type FolderRow, type Kind, type MediaDropSettings, type VoiceCutChoices, type VoiceCutJob, type VoiceCutOptions, type VoiceCutPlan, type VoiceCutStatus,
 } from './core';
 
 const api = pluginApi(FOLDER, TITLE);
@@ -166,9 +166,15 @@ export interface PageState {
   pick: { kind: Picker; n: number } | null;
   /** true while the new-folder field shows */
   naming: boolean;
+  /** what the new-folder field holds */
+  newFolder: string;
+  /** the Find field: words a file's name or folder must hold */
+  query: string;
+  /** the Show filter: one kind of file, or '' for everything */
+  kind: Kind | '';
 }
 
-let state: PageState = { folder: '', preview: '', tick: 0, pick: null, naming: false };
+let state: PageState = { folder: '', preview: '', tick: 0, pick: null, naming: false, newFolder: '', query: '', kind: '' };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<PageState>) => { state = { ...state, ...patch }; for (const l of listeners) l(); };
 
@@ -180,7 +186,11 @@ export const page = {
   refresh: () => set({ tick: state.tick + 1 }),
   pick: (kind: Picker) => set({ pick: { kind, n: (state.pick?.n ?? 0) + 1 } }),
   clearPick: () => set({ pick: null }),
-  setNaming: (naming: boolean) => set({ naming }),
+  setNaming: (naming: boolean) => set(naming ? { naming } : { naming, newFolder: '' }),
+  setNewFolder: (newFolder: string) => set({ newFolder }),
+  setQuery: (query: string) => set({ query }),
+  setKind: (kind: Kind | '') => set({ kind }),
+  showEverything: () => set({ query: '', kind: '' }),
 };
 
 export const usePage = (): PageState => useSyncExternalStore(page.subscribe, page.get);

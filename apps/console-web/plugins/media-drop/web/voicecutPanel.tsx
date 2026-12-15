@@ -3,16 +3,18 @@
  * where someone speaks, play any of them, then cut and join them into one new file that lands next to the clip.
  * A thin view of the one Voice Cut tool (voicecut.ts): every button here calls it, and so do the actions of the same
  * names (index.tsx), so a tap, a menu item, voice and a remote command do the same thing. The work is done on the
- * console server. Framework controls and tokens only.
+ * console server. Framework controls and tokens only. The clip select and the three sliders are console-control targets
+ * too (`setting:mediadrop.voice-cut-clip`, `-buffer`, `-merge-gap`, `-sensitivity`: state reads them, set changes them).
  */
 import { useEffect, useMemo, useRef } from 'react';
-import { Button, Container, Meter, Note, SelectField, Slider, useRuntime } from '@console/axf/react';
+import { Button, Container, Meter, Note, SelectField, Slider, useControlTargets, useRuntime } from '@console/axf/react';
 import { LoadingSkeleton } from '@console/emptyState';
 import { BLOB_PLAY_MAX, page, useSource } from './api';
 import {
   VOICE_CUT_LABELS, VOICE_CUT_LIMITS, filePath, formatBytes, kindOf, planSummary, sectionLabel, sectionSpan, voiceCutBusy, voiceCuttable,
   type FileRow, type VoiceCutChoices,
 } from './core';
+import { field, fieldTarget, type FieldSpec } from './commands';
 import { useVoiceCut, voiceCut } from './voicecut';
 
 export function VoiceCutPanel({ files, defaults }: { files: FileRow[]; defaults: VoiceCutChoices }) {
@@ -54,6 +56,16 @@ export function VoiceCutPanel({ files, defaults }: { files: FileRow[]; defaults:
     return () => el.removeEventListener('timeupdate', tick);
   }, [v.play?.n, source.src]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // the select and the sliders by address, while they show
+  const paths = clips.map((f) => filePath(f.folder, f.name));
+  const number = (key: keyof VoiceCutChoices, id: string): FieldSpec => field(`voice-cut-${id}`, VOICE_CUT_LABELS[key], 'number', { ...VOICE_CUT_LIMITS[key], get: () => v.choices[key], set: (n) => voiceCut.set(key, Number(n)), disabled: () => busy, keywords: ['voice cut', id] });
+  const fields: FieldSpec[] = clips.length ? [
+    field('voice-cut-clip', 'Clip', 'choice', { get: () => (clip ? v.clip : ''), options: () => paths, disabled: () => busy, keywords: ['voice cut', 'video', 'recording'],
+      set: (path) => { const hit = paths.find((x) => x === path) ?? paths.find((x) => x.toLowerCase().endsWith(`/${path.toLowerCase()}`)); if (!hit) return `There is no clip ${path} in this list`; voiceCut.setClip(hit); } }),
+    number('buffer', 'buffer'), number('mergeGap', 'merge-gap'), number('sensitivity', 'sensitivity'),
+  ] : [];
+  useControlTargets(fields.map(fieldTarget), fields.map((f) => f.id).join('|'));
+
   const summary = v.plan ? planSummary(v.plan) : null;
   const pct = v.job ? Math.round(v.job.progress * 100) : 0;
   const slider = (key: keyof VoiceCutChoices, unit: string) => (
@@ -63,7 +75,7 @@ export function VoiceCutPanel({ files, defaults }: { files: FileRow[]; defaults:
   return (
     <div ref={box} data-axf-target="panel:media-drop.voice-cut">
       <Container title="Voice Cut" icon="cut" className="axp-media-drop__vc" actions={(
-        <Button size="sm" icon="x" id="media-drop-voice-cut-close" onClick={() => voiceCut.close()}>Close Voice Cut</Button>
+        <Button size="sm" icon="x" id="mediadrop-voice-cut-close" onClick={() => voiceCut.close()}>Close Voice Cut</Button>
       )}>
         <div className="fx-stack">
           <p className="fx-muted axp-media-drop__vc-lead">Keeps only the parts of a clip where someone speaks, with a little before and after each, joined into one new file next to the clip.</p>
@@ -71,7 +83,7 @@ export function VoiceCutPanel({ files, defaults }: { files: FileRow[]; defaults:
           {v.status && !v.status.ready && (
             <Note tone="warning">
               Voice Cut needs {v.status.need.join(' and ')} on the console server.{' '}
-              {v.status.canGet && <Button size="sm" icon="download" id="media-drop-voice-cut-get" busy={v.getting} onClick={() => void voiceCut.setup()}>{v.getting ? 'Getting it…' : 'Get what\'s missing'}</Button>}
+              {v.status.canGet && <Button size="sm" icon="download" id="mediadrop-voice-cut-get" busy={v.getting} onClick={() => void voiceCut.setup()}>{v.getting ? 'Getting it…' : 'Get what\'s missing'}</Button>}
             </Note>
           )}
           {v.error && <Note tone="danger">{v.error}</Note>}
@@ -89,10 +101,10 @@ export function VoiceCutPanel({ files, defaults }: { files: FileRow[]; defaults:
               <p className="fx-small fx-muted axp-media-drop__vc-lead">The buffer is kept before and after every voice part. Parts closer together than the merge gap become one. Higher sensitivity catches quieter voices, and more noise.</p>
 
               <div className="fx-row fx-row--tight fx-row--wrap">
-                <Button icon="search" id="media-drop-voice-cut-find" disabled={!clip || busy || !ready} onClick={() => void voiceCut.preview()}>Find voice</Button>
-                <Button tone="primary" icon="cut" id="media-drop-voice-cut-run" disabled={!clip || busy || !ready || (!!v.plan && !v.plan.segments.length)} onClick={() => void voiceCut.run()}>Cut and join</Button>
-                {busy && <Button icon="x" id="media-drop-voice-cut-stop" onClick={() => void voiceCut.stop()}>Stop</Button>}
-                <Button tone="quiet" icon="sliders" id="media-drop-voice-cut-reset" disabled={busy || !v.moved} onClick={() => voiceCut.reset()}>Reset to defaults</Button>
+                <Button icon="search" id="mediadrop-voice-cut-find" disabled={!clip || busy || !ready} onClick={() => void voiceCut.preview()}>Find voice</Button>
+                <Button tone="primary" icon="cut" id="mediadrop-voice-cut-run" disabled={!clip || busy || !ready || (!!v.plan && !v.plan.segments.length)} onClick={() => void voiceCut.run()}>Cut and join</Button>
+                {busy && <Button icon="x" id="mediadrop-voice-cut-stop" onClick={() => void voiceCut.stop()}>Stop</Button>}
+                <Button tone="quiet" icon="sliders" id="mediadrop-voice-cut-defaults" disabled={busy || !v.moved} onClick={() => voiceCut.reset()}>Reset to defaults</Button>
               </div>
 
               {v.job && busy && (
@@ -113,7 +125,7 @@ export function VoiceCutPanel({ files, defaults }: { files: FileRow[]; defaults:
                       <ol className="axp-media-drop__vc-sections" aria-label="Sections Voice Cut keeps">
                         {v.plan.segments.map((s, i) => (
                           <li key={`${s[0]}-${s[1]}`}>
-                            <Button size="sm" tone={v.play?.section === i + 1 ? 'primary' : 'neutral'} icon="play" id={`media-drop-voice-cut-play-${i + 1}`} aria-label={`Play section ${i + 1}`} disabled={source.state !== 'ready'} onClick={() => voiceCut.playSection(i + 1)}>{sectionLabel(i, s)}</Button>
+                            <Button size="sm" tone={v.play?.section === i + 1 ? 'primary' : 'neutral'} icon="play" id={`mediadrop-voice-cut-play-${i + 1}`} aria-label={`Play section ${i + 1}`} disabled={source.state !== 'ready'} onClick={() => voiceCut.playSection(i + 1)}>{sectionLabel(i, s)}</Button>
                           </li>
                         ))}
                       </ol>
@@ -135,7 +147,7 @@ export function VoiceCutPanel({ files, defaults }: { files: FileRow[]; defaults:
               {v.saved && (
                 <Note tone="success">
                   Saved <strong>{v.saved.name}</strong> in {v.saved.folder} ({formatBytes(v.saved.size)}). Claude reads it at <code>{v.saved.path}</code>.{' '}
-                  <Button size="sm" icon="play" id="media-drop-voice-cut-open-saved" onClick={() => page.setPreview(saved)}>Play it</Button>
+                  <Button size="sm" icon="play" id="mediadrop-voice-cut-open-saved" onClick={() => page.setPreview(saved)}>Play it</Button>
                 </Note>
               )}
             </>

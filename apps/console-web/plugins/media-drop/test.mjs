@@ -13,6 +13,8 @@
  *      a named command, and help
  *   7. the axHub service: its file names the endpoint the server has and exactly the tools the server answers,
  *      install.mjs writes it and uninstall.mjs deletes it, and its routes are commands
+ *   8. voice control (console-control@1): every button, select, field and slider of the page and of Voice Cut has an
+ *      address and an action by name, and only the commands that delete something ask for a confirm
  */
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -35,7 +37,7 @@ assert.equal(manifest.id, `ai.amberx.axf.console.${FOLDER}`);
 assert.equal(manifest.lifecycle.dataDir, `.axf-console/plugins/${FOLDER}`);
 const SERVICE = hubService({ dir: DIR }).registeredAt;
 assert.deepEqual(manifest.lifecycle.mentions, [SERVICE], 'the one file outside the folder that names it is the axHub service file install.mjs writes');
-for (const f of ['install.mjs', 'uninstall.mjs', 'hooks.mjs', 'outside.mjs', 'help.json', 'hub-service.json', 'server/hub.py', 'web/index.tsx', 'web/menu.ts', 'web/core.ts', 'web/api.ts', 'web/uploader.ts', 'web/page.tsx', 'web/voicecut.ts', 'web/voicecutPanel.tsx', 'server/voicecut.py', 'testdata/speech.opus', 'web/media-drop.css', 'assets/toolbar/media-drop.json', 'test.mts', 'server/__init__.py', 'server/store.py', 'requirements.txt', 'test.py', `assets/settings/default-${FOLDER}.json`]) assert.ok(existsSync(join(DIR, f)), `${f} is in the folder`);
+for (const f of ['install.mjs', 'uninstall.mjs', 'hooks.mjs', 'outside.mjs', 'help.json', 'hub-service.json', 'server/hub.py', 'web/index.tsx', 'web/menu.ts', 'web/core.ts', 'web/api.ts', 'web/uploader.ts', 'web/page.tsx', 'web/voicecut.ts', 'web/voicecutPanel.tsx', 'web/commands.ts', 'server/voicecut.py', 'testdata/speech.opus', 'web/media-drop.css', 'assets/toolbar/media-drop.json', 'test.mts', 'server/__init__.py', 'server/store.py', 'requirements.txt', 'test.py', `assets/settings/default-${FOLDER}.json`]) assert.ok(existsSync(join(DIR, f)), `${f} is in the folder`);
 for (const f of ['install.mjs', 'uninstall.mjs']) assert.match(readFileSync(join(DIR, f), 'utf8'), new RegExp(`'${FOLDER}'\\);`), `${f} runs the lifecycle for this folder`);
 ok('manifest, scripts and files');
 
@@ -109,7 +111,7 @@ const read = (f) => readFileSync(join(DIR, f), 'utf8');
 assert.deepEqual(manifest.provides, [`view:${FOLDER}`, `settings-tab:${FOLDER}`]);
 assert.equal(manifest.opens, 'main');
 assert.match(read('web/api.ts'), /embedUrlFull\(.*STANDALONE_HOST, \{ page: PAGE \}\)/, 'the page has an address that shows it by itself in a browser tab');
-assert.match(read('web/menu.ts'), /action: 'media-drop.open-tab'/, 'and a menu entry that opens it');
+assert.match(read('web/menu.ts'), /action: 'mediadrop.open-tab'/, 'and a menu entry that opens it');
 assert.equal(manifest.tabable.view, FOLDER);
 assert.match(read('web/index.tsx'), /views: \{ 'media-drop': /, 'the view has a literal id');
 assert.match(read('web/index.tsx'), /opens: 'main'/);
@@ -125,30 +127,30 @@ for (const b of buttons) {
   assert.ok(!/ on /.test(b.label), `"${b.label}" would break "press <button> on the <toolbar> toolbar"`);
 }
 // every picker and upload control the page offers by button is an action by name as well
-for (const a of ['open', 'open-tab', 'choose', 'photos', 'camera', 'folder', 'preview', 'voice-cut']) assert.ok(read('web/index.tsx').includes(`rt.actions.register('media-drop.${a}'`), `action media-drop.${a}`);
+for (const a of ['open', 'open-tab', 'choose', 'photos', 'camera', 'folder', 'preview', 'voice-cut']) assert.ok(read('web/index.tsx').includes(`rt.actions.register('mediadrop.${a}'`), `action mediadrop.${a}`);
 for (const k of ['type="file" multiple hidden aria-label', 'accept="image/*,video/*"', 'capture="environment"', 'onDrop']) assert.ok(read('web/page.tsx').includes(k), `the page has ${k}`);
 ok(`the page: view, tab, menu, head and ${buttons.length} toolbar buttons with handlers and actions`);
 
 // 6. Voice Cut: the tool's controls, its actions, its routes as commands
 const panel = read('web/voicecutPanel.tsx');
 const index = read('web/index.tsx');
-const controls = { 'media-drop-voice-cut-find': 'voice-cut-find', 'media-drop-voice-cut-run': 'voice-cut-run', 'media-drop-voice-cut-stop': 'voice-cut-stop', 'media-drop-voice-cut-reset': 'voice-cut-reset', 'media-drop-voice-cut-get': 'voice-cut-get', 'media-drop-voice-cut-close': 'voice-cut-close', 'media-drop-voice-cut-play-': 'voice-cut-play' };
+const controls = { 'mediadrop-voice-cut-find': 'voice-cut-find', 'mediadrop-voice-cut-run': 'voice-cut-run', 'mediadrop-voice-cut-stop': 'voice-cut-stop', 'mediadrop-voice-cut-defaults': 'voice-cut-defaults', 'mediadrop-voice-cut-get': 'voice-cut-get', 'mediadrop-voice-cut-close': 'voice-cut-close', 'mediadrop-voice-cut-play-': 'voice-cut-play' };
 for (const [id, action] of Object.entries(controls)) {
   assert.ok(panel.includes(`id="${id}`) || panel.includes(`id={\`${id}`), `the Voice Cut panel has the button ${id}`);
-  assert.ok(index.includes(`rt.actions.register('media-drop.${action}'`), `and the action media-drop.${action} does the same`);
+  assert.ok(index.includes(`rt.actions.register('mediadrop.${action}'`), `and the action mediadrop.${action} does the same`);
 }
-assert.ok(index.includes("rt.actions.register('media-drop.voice-cut-set'"), 'the sliders are set by name too');
+assert.ok(index.includes("rt.actions.register('mediadrop.voice-cut-set'"), 'the sliders are set by name too');
 assert.ok(!/<(button|input|select)\b/.test(panel), 'the panel uses the framework controls only');
 for (const k of ["slider('buffer'", "slider('mergeGap'", "slider('sensitivity'", '<SelectField label="Clip"']) assert.ok(panel.includes(k), `the panel has ${k}`);
-assert.match(read('web/page.tsx'), /id=\{`media-drop-voice-cut-\$\{id\}`\}/, 'every clip card opens Voice Cut with that clip');
-assert.match(read('web/menu.ts'), /action: 'media-drop.voice-cut'/, 'Voice Cut is in the Plugins menu');
+assert.match(read('web/page.tsx'), /id=\{`mediadrop-voice-cut-\$\{id\}`\}/, 'every clip card opens Voice Cut with that clip');
+assert.match(read('web/menu.ts'), /action: 'mediadrop.voice-cut'/, 'Voice Cut is in the Plugins menu');
 const server = read('server/__init__.py');
 const routes = [...server.matchAll(/@router\.(get|post|put|delete)\("(\/voicecut[^"]*)"\)/g)].map((m) => `${m[1].toUpperCase()} ${m[2]}`);
 assert.equal(routes.length, 8, 'the Voice Cut routes');
 for (const r of routes) assert.ok(manifest.commands.items.some((c) => c.route === r && c.id.startsWith('voice-cut') && c.description), `route ${r} is a named command`);
 assert.match(server, /"voiceCut": True/, 'status says Voice Cut is built');
 const helped = new Set(JSON.parse(read('help.json')).data.entries.map((e) => e.target));
-for (const t of ['voice-cut', 'find-voice', 'cut-and-join', 'stop', 'reset-to-defaults', 'get-whats-missing', 'close-voice-cut', 'clip', 'buffer-before-and-after', 'merge-gap', 'sensitivity', 'action:media-drop.voice-cut']) assert.ok(helped.has(t), `help for ${t}`);
+for (const t of ['voice-cut', 'find-voice', 'cut-and-join', 'stop', 'reset-to-defaults', 'get-whats-missing', 'close-voice-cut', 'clip', 'buffer-before-and-after', 'merge-gap', 'sensitivity', 'action:mediadrop.voice-cut']) assert.ok(helped.has(t), `help for ${t}`);
 ok(`Voice Cut: ${Object.keys(controls).length} buttons and 3 sliders with actions, ${routes.length} routes as commands, help`);
 
 // 7. the axHub service
@@ -170,5 +172,52 @@ for (const [route, id] of [['GET /files/info', 'file-info'], ['GET /hub', 'hub-s
 assert.match(server, /"hubService": True/, 'status says the axHub service is built');
 assert.ok(OUTSIDE.some((e) => e.id === 'hub-service'), 'the service file is on the list install and uninstall walk');
 ok(`the axHub service: ${tools.length} tools, registered at ${SERVICE} by install.mjs, deleted by uninstall.mjs`);
+
+// 8. voice control: every control is a console-control@1 command
+// the console's own rule for a press that needs a confirm (scripts/control-inventory.mjs, server/console_control.py)
+const inv = readFileSync(join(ROOT, 'apps/console-web/scripts/control-inventory.mjs'), 'utf8');
+const DESTRUCTIVE_RE = new RegExp(inv.match(/export const DESTRUCTIVE_RE = \/(.+)\/i;/)[1], 'i');
+const pageSrc = read('web/page.tsx');
+const actions = [...index.matchAll(/rt\.actions\.register\('([\w.-]+)'[\s\S]*?\{ label: '((?:[^'\\]|\\.)+)'([^}]*)\}\);/g)].map((m) => ({ id: m[1], label: m[2], meta: m[3] }));
+assert.equal(actions.length, [...index.matchAll(/rt\.actions\.register\(/g)].length, 'every action has a literal id and a label (the console inventory reads them)');
+const DELETES = ['mediadrop.file-delete', 'mediadrop.folder-delete', 'mediadrop.upload-cancel'];
+for (const a of actions) {
+  assert.match(a.id, /^mediadrop\.[a-z-]+$/, `${a.id}: one prefix, in one word`);
+  assert.match(a.meta, /effect: '(navigate|read|write|destructive)'/, `${a.id} says what running it does`);
+  const asks = DESTRUCTIVE_RE.test(a.id) || /effect: 'destructive'/.test(a.meta);
+  assert.equal(asks, DELETES.includes(a.id), `${a.id}: ${asks ? 'would ask for a confirm though it deletes nothing' : 'deletes something and must ask for a confirm'}`);
+}
+// every button: a framework Button with an id the confirm rule reads right, and an action that does the same by name
+const BUTTONS = {
+  'mediadrop-choose-files': 'choose', 'mediadrop-photos-videos': 'photos', 'mediadrop-camera': 'camera', 'mediadrop-read-again': 'refresh',
+  'mediadrop-new-folder-make': 'make-folder', 'mediadrop-new-folder-cancel': 'new-folder-cancel', 'mediadrop-delete-folder': 'folder-delete',
+  'mediadrop-preview-download': 'file-download', 'mediadrop-preview-copy-path': 'file-path', 'mediadrop-preview-close': 'preview-close',
+  'mediadrop-pause-': 'upload-pause', 'mediadrop-resume-': 'upload-resume', 'mediadrop-retry-': 'upload-resume', 'mediadrop-pick-': 'choose', 'mediadrop-cancel-': 'upload-cancel',
+  'mediadrop-preview-': 'preview', 'mediadrop-download-': 'file-download', 'mediadrop-voice-cut-': 'voice-cut', 'mediadrop-copy-path-': 'file-path',
+  'mediadrop-rename-': 'file-rename', 'mediadrop-rename-save-': 'file-rename', 'mediadrop-rename-cancel-': 'file-rename', 'mediadrop-delete-': 'file-delete',
+  'mediadrop-voice-cut-open-saved': 'preview', ...controls,
+};
+const ids = [...(pageSrc + panel).matchAll(/<Button\b[^>]*?\bid=(?:"([\w-]+)"|\{`([\w-]+)\$\{)/g)].map((m) => m[1] ?? m[2]);
+assert.equal(ids.length, [...(pageSrc + panel).matchAll(/<Button\b/g)].length, 'every button has an id of its own');
+const named = new Set(actions.map((a) => a.id));
+for (const id of ids) {
+  if (toolbar.data.groups.some((g) => g.items.some((b) => b.id === id))) continue; // the fallback row of the page toolbar: checked in 5
+  assert.ok(id in BUTTONS, `button ${id} has no action by name`);
+  assert.ok(named.has(`mediadrop.${BUTTONS[id]}`), `button ${id}: the action mediadrop.${BUTTONS[id]}`);
+  const deletes = /^mediadrop-delete-/.test(id);
+  assert.equal(DESTRUCTIVE_RE.test(id.replace(/-$/, '-x')), deletes, `button ${id}: the confirm rule reads its id ${deletes ? 'as deleting' : 'as harmless'}`);
+}
+for (const b of buttons) assert.ok(!DESTRUCTIVE_RE.test(b.id), `toolbar button ${b.id} would ask for a confirm`);
+assert.ok(!/<(button|input type="(?!file)|select)\b/.test(pageSrc), 'the page draws framework controls only (the hidden file pickers aside)');
+// every select, field and slider: an address the page registers, and an action that sets it by name
+const FIELDS = { folder: 'folder', show: 'show', order: 'order', find: 'find', 'folder-name': 'make-folder', 'voice-cut-clip': 'voice-cut', 'voice-cut-': 'voice-cut-set', 'rename-': 'file-rename' };
+const fieldIds = [...(pageSrc + panel).matchAll(/\bfield\((?:'([\w-]+)'|`([\w-]+)\$\{)/g)].map((m) => m[1] ?? m[2]);
+assert.deepEqual([...new Set(fieldIds)].sort(), Object.keys(FIELDS).sort(), 'the fields the page and Voice Cut register as targets');
+for (const [f, a] of Object.entries(FIELDS)) assert.ok(named.has(`mediadrop.${a}`), `field ${f}: the action mediadrop.${a}`);
+const drawn = [...(pageSrc + panel).matchAll(/<(?:SelectField|TextField) label=(?:"([^"]+)"|\{label\})/g)].length + [...panel.matchAll(/\{slider\('/g)].length;
+assert.equal(drawn, 11, 'every select, field and slider drawn is one of the registered ones (a new one needs its target)');
+assert.match(read('web/commands.ts'), /address: `setting:mediadrop\.\$\{f\.id\}`, kind: 'setting'/, 'fields are setting targets under the view');
+for (const g of ['grid:mediadrop-files', 'grid:mediadrop-uploads']) assert.ok(pageSrc.includes(`data-axf-target="${g}"`) && pageSrc.includes(`data-axf-target={\`${g}/row:\${id}\`}`), `${g} and its rows have addresses`);
+ok(`voice control: ${actions.length} actions by name, ${ids.length} buttons and ${Object.keys(FIELDS).length} kinds of field with addresses, a confirm only on the ${DELETES.length} that delete`);
 
 console.log(`media-drop: ${n} checks passed`);

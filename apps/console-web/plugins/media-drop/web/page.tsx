@@ -10,20 +10,23 @@
  *
  * The landing screen is what shows while the page loads and before anything was uploaded. The page also runs by itself
  * in its own browser tab (the console's page mode: only this page, no console around it; api.ts standaloneUrl), where the
- * settings gear opens the same settings interface as in the console. Framework controls and tokens only: every button is
- * a console-control target by itself, and the same things run as actions (index.tsx) for menus, voice and remote callers.
+ * settings gear opens the same settings interface as in the console. Framework controls and tokens only. Everything here
+ * is a console-control@1 command: every button is a target by itself (`button:mediadrop-…`), every select, field and
+ * slider is one the page registers (`setting:mediadrop.…`, commands.ts fieldTarget), the lists are grids with a row per
+ * upload and per file, and the same things run as actions by name (index.tsx) for menus, voice and remote callers.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type ReactNode } from 'react';
-import { Button, Chip, Container, Icon, Meter, Note, PageToolbar, SelectField, SkinScope, TextField, usePublishPageState, useRuntime, useToolbarHandlers } from '@console/axf/react';
+import { Button, Chip, Container, Icon, Meter, Note, PageToolbar, SelectField, SkinScope, TextField, useControlTargets, usePublishPageState, useRuntime, useToolbarHandlers } from '@console/axf/react';
 import { EmptyState, LoadingSkeleton } from '@console/emptyState';
 import {
-  BLOB_PLAY_MAX, BLOB_THUMB_MAX, isStandalone, openStandalone, createFolder, deleteFile, deleteFolder, downloadFile, getStatus, hasSession, listFiles, listFolders, listUploads, page,
-  renameFile, useMediaDropSettings, usePage, useSource, type Status,
+  BLOB_PLAY_MAX, BLOB_THUMB_MAX, isStandalone, openStandalone, getStatus, hasSession, listFiles, listFolders, listUploads, page,
+  useMediaDropSettings, usePage, useSource, type Status,
 } from './api';
 import {
   ID, KEYS, KINDS, KIND_ICONS, KIND_LABELS, SORTS, SORT_LABELS, STATE_LABELS, TITLE, VIEW_ID, canPreview, cleanFolder, cleanName, filePath, filterFiles, folderChoices,
-  formatBytes, formatWhen, kindCounts, kindOf, percent, progressLine, slug, sortFiles, totals, voiceCuttable, type FileRow, type FolderRow, type Kind, type Sort, type UploadView,
+  formatBytes, formatWhen, kindCounts, kindNamed, kindOf, percent, progressLine, slug, sortFiles, sortNamed, totals, voiceCuttable, type FileRow, type FolderRow, type Kind, type Sort, type UploadView,
 } from './core';
+import { copyPath, download, field, fieldTarget, makeFolder, remove, removeFolder, rename, type FieldSpec } from './commands';
 import { uploadConfig, uploader } from './uploader';
 import { useVoiceCut, voiceCut } from './voicecut';
 import { VoiceCutPanel } from './voicecutPanel';
@@ -104,14 +107,13 @@ function Preview({ file, onClose }: { file: FileRow; onClose: () => void }) {
   const s = useSource(file, BLOB_PLAY_MAX, true);
   const box = useRef<HTMLDivElement | null>(null);
   useEffect(() => { box.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [file.folder, file.name]);
-  const copy = () => { void navigator.clipboard?.writeText(file.path).then(() => rt.toast('The path Claude reads it at is copied.', 'success', TITLE), () => rt.toast(file.path, 'info', 'Path')); };
   return (
     <div ref={box} data-axf-target="panel:media-drop.preview">
       <Container title={file.name} icon={KIND_ICONS[kind]} className="axp-media-drop__preview" actions={(
         <div className="fx-row fx-row--tight fx-row--wrap">
-          <Button size="sm" icon="download" id="media-drop-preview-download" onClick={() => void downloadFile(file)}>Download</Button>
-          <Button size="sm" icon="copy" id="media-drop-preview-copy-path" onClick={copy}>Copy path</Button>
-          <Button size="sm" icon="x" id="media-drop-preview-close" onClick={onClose}>Close preview</Button>
+          <Button size="sm" icon="download" id="mediadrop-preview-download" onClick={() => void download(rt, file)}>Download</Button>
+          <Button size="sm" icon="copy" id="mediadrop-preview-copy-path" onClick={() => copyPath(rt, file)}>Copy path</Button>
+          <Button size="sm" icon="x" id="mediadrop-preview-close" onClick={onClose}>Close preview</Button>
         </div>
       )}>
         <div className="axp-media-drop__stage">
@@ -136,7 +138,7 @@ function UploadRow({ u }: { u: UploadView }) {
   const id = slug(u.key);
   const live = u.state === 'waiting' || u.state === 'sending' || u.state === 'retrying';
   return (
-    <li className={`axp-media-drop__upload is-${u.state}`} data-axf-target={`row:media-drop-upload-${id}`}>
+    <li className={`axp-media-drop__upload is-${u.state}`} data-axf-target={`grid:mediadrop-uploads/row:${id}`}>
       <div className="axp-media-drop__upload-head">
         <span className="axp-media-drop__name" title={`${u.folder}/${u.name}`}>{u.name}</span>
         <Chip tone={STATE_TONES[u.state]}>{STATE_LABELS[u.state]}</Chip>
@@ -145,12 +147,12 @@ function UploadRow({ u }: { u: UploadView }) {
       <div className="axp-media-drop__upload-foot">
         <span className="fx-small fx-muted" aria-live="off">{u.folder} · {progressLine(u)}</span>
         <span className="fx-row fx-row--tight">
-          {live && <Button size="sm" icon="pause" id={`media-drop-pause-${id}`} aria-label={`Pause ${u.name}`} onClick={() => uploader.pause(u.key)}>Pause</Button>}
-          {u.state === 'paused' && <Button size="sm" icon="play" id={`media-drop-resume-${id}`} aria-label={`Resume ${u.name}`} onClick={() => uploader.resume(u.key)}>Resume</Button>}
-          {u.state === 'failed' && <Button size="sm" icon="refresh" tone="primary" id={`media-drop-retry-${id}`} aria-label={`Try ${u.name} again`} onClick={() => uploader.resume(u.key)}>Try again</Button>}
-          {u.state === 'orphan' && <Button size="sm" icon="upload" id={`media-drop-pick-${id}`} aria-label={`Choose ${u.name} again to carry on`} onClick={() => { page.setFolder(u.folder); page.pick('files'); }}>Choose it again</Button>}
+          {live && <Button size="sm" icon="pause" id={`mediadrop-pause-${id}`} aria-label={`Pause ${u.name}`} onClick={() => uploader.pause(u.key)}>Pause</Button>}
+          {u.state === 'paused' && <Button size="sm" icon="play" id={`mediadrop-resume-${id}`} aria-label={`Resume ${u.name}`} onClick={() => uploader.resume(u.key)}>Resume</Button>}
+          {u.state === 'failed' && <Button size="sm" icon="refresh" tone="primary" id={`mediadrop-retry-${id}`} aria-label={`Try ${u.name} again`} onClick={() => uploader.resume(u.key)}>Try again</Button>}
+          {u.state === 'orphan' && <Button size="sm" icon="upload" id={`mediadrop-pick-${id}`} aria-label={`Choose ${u.name} again to carry on`} onClick={() => { page.setFolder(u.folder); page.pick('files'); }}>Choose it again</Button>}
           {u.state !== 'done' && u.state !== 'cancelled' && (
-            <Button size="sm" icon="x" tone="quiet" id={`media-drop-cancel-${id}`} aria-label={`Cancel ${u.name}`} confirm={u.sent > 0 ? `Cancel ${u.name}? What arrived so far is dropped.` : undefined} onClick={() => uploader.cancel(u.key)}>Cancel</Button>
+            <Button size="sm" icon="x" tone="quiet" id={`mediadrop-cancel-${id}`} aria-label={`Cancel ${u.name}`} confirm={u.sent > 0 ? `Cancel ${u.name}? What arrived so far is dropped.` : undefined} onClick={() => uploader.cancel(u.key)}>Cancel</Button>
           )}
         </span>
       </div>
@@ -167,7 +169,7 @@ function Uploads({ uploads }: { uploads: UploadView[] }) {
     <div data-axf-target="panel:media-drop.uploads">
       <Container title={title} icon="upload">
         {running > 0 && <Meter value={t.percent} active label={`All uploads: ${formatBytes(t.sent)} of ${formatBytes(t.size)}`} />}
-        <ul className="axp-media-drop__uploads" aria-label="Uploads">{uploads.map((u) => <UploadRow key={u.key} u={u} />)}</ul>
+        <ul className="axp-media-drop__uploads" aria-label="Uploads" data-axf-target="grid:mediadrop-uploads">{uploads.map((u) => <UploadRow key={u.key} u={u} />)}</ul>
       </Container>
     </div>
   );
@@ -175,7 +177,7 @@ function Uploads({ uploads }: { uploads: UploadView[] }) {
 
 /* ---------- files ---------- */
 
-function FileCard({ file, thumbnails, session, previewing, onChanged }: { file: FileRow; thumbnails: boolean; session: boolean; previewing: boolean; onChanged: () => void }) {
+function FileCard({ file, thumbnails, session, previewing }: { file: FileRow; thumbnails: boolean; session: boolean; previewing: boolean }) {
   const rt = useRuntime();
   const path = filePath(file.folder, file.name);
   const id = slug(path);
@@ -184,27 +186,25 @@ function FileCard({ file, thumbnails, session, previewing, onChanged }: { file: 
   const [busy, setBusy] = useState(false);
   const playable = canPreview(file.type, file.name);
   const kind = kindOf(file.type, file.name);
-  const rename = () => {
-    const to = cleanName(name);
-    if (to === file.name) { setRenaming(false); return; }
+  const save = () => {
+    if (cleanName(name) === file.name) { setRenaming(false); return; }
     setBusy(true);
-    renameFile(file.folder, file.name, to).then(() => { setRenaming(false); if (previewing) page.setPreview(filePath(file.folder, to)); onChanged(); }, (e: unknown) => rt.toast(say(e, 'The rename failed.'), 'danger', TITLE)).finally(() => setBusy(false));
+    void rename(rt, file, name).then((now) => { if (now) setRenaming(false); }).finally(() => setBusy(false));
   };
-  const remove = () => {
-    setBusy(true);
-    deleteFile(file.folder, file.name).then(() => { if (previewing) page.setPreview(''); rt.toast(`${file.name} is deleted.`, 'success', TITLE); onChanged(); }, (e: unknown) => rt.toast(say(e, 'The delete failed.'), 'danger', TITLE)).finally(() => setBusy(false));
-  };
-  const copy = () => { void navigator.clipboard?.writeText(file.path).then(() => rt.toast('The path Claude reads it at is copied.', 'success', TITLE), () => rt.toast(file.path, 'info', 'Path')); };
+  const del = () => { setBusy(true); void remove(rt, file).finally(() => setBusy(false)); };
+  // the new-name field while it shows: `setting:mediadrop.rename-<file>` (the whole rename by name is mediadrop.file-rename)
+  const label = `New name for ${file.name}`;
+  useControlTargets(renaming ? [fieldTarget(field(`rename-${id}`, label, 'text', { get: () => name, set: (v) => setName(v), disabled: () => busy, keywords: ['rename', file.name] }))] : [], `${id}:${renaming}`);
   return (
-    <li className={`axp-media-drop__file${previewing ? ' is-previewing' : ''}`} data-axf-target={`row:media-drop-file-${id}`}>
+    <li className={`axp-media-drop__file${previewing ? ' is-previewing' : ''}`} data-axf-target={`grid:mediadrop-files/row:${id}`}>
       <Thumb file={file} thumbnails={thumbnails} session={session} />
       <div className="axp-media-drop__file-body">
         {renaming ? (
           <div className="fx-stack">
-            <TextField label={`New name for ${file.name}`} value={name} onChange={setName} disabled={busy} />
+            <TextField label={label} value={name} onChange={setName} disabled={busy} />
             <div className="fx-row fx-row--tight">
-              <Button size="sm" tone="primary" icon="check" id={`media-drop-rename-save-${id}`} aria-label={`Save the new name of ${file.name}`} busy={busy} disabled={!name.trim()} onClick={rename}>Save</Button>
-              <Button size="sm" id={`media-drop-rename-cancel-${id}`} aria-label={`Keep the name ${file.name}`} disabled={busy} onClick={() => { setRenaming(false); setName(file.name); }}>Cancel</Button>
+              <Button size="sm" tone="primary" icon="check" id={`mediadrop-rename-save-${id}`} aria-label={`Save the new name of ${file.name}`} busy={busy} disabled={!name.trim()} onClick={save}>Save</Button>
+              <Button size="sm" id={`mediadrop-rename-cancel-${id}`} aria-label={`Keep the name ${file.name}`} disabled={busy} onClick={() => { setRenaming(false); setName(file.name); }}>Cancel</Button>
             </div>
           </div>
         ) : (
@@ -213,12 +213,12 @@ function FileCard({ file, thumbnails, session, previewing, onChanged }: { file: 
             <span className="fx-small fx-muted">{formatBytes(file.size)} · {formatWhen(file.modified)}</span>
             <span className="fx-small fx-muted axp-media-drop__where">{file.folder}</span>
             <div className="fx-row fx-row--tight fx-row--wrap axp-media-drop__actions">
-              {playable && <Button size="sm" tone={previewing ? 'primary' : 'neutral'} icon={KIND_ICONS[kind]} id={`media-drop-preview-${id}`} aria-label={`${kind === 'image' ? 'Look at' : 'Play'} ${file.name}`} aria-pressed={previewing} onClick={() => page.setPreview(previewing ? '' : path)}>{kind === 'image' ? 'View' : 'Play'}</Button>}
-              <Button size="sm" icon="download" id={`media-drop-download-${id}`} aria-label={`Download ${file.name}`} onClick={() => void downloadFile(file).catch((e: unknown) => rt.toast(say(e, 'The download failed.'), 'danger', TITLE))}>Get</Button>
-              {voiceCuttable(file.type, file.name) && <Button size="sm" icon="cut" id={`media-drop-voice-cut-${id}`} aria-label={`Voice Cut ${file.name}`} onClick={() => voiceCut.show(path)}>Voice Cut</Button>}
-              <Button size="sm" icon="copy" id={`media-drop-copy-path-${id}`} aria-label={`Copy the path of ${file.name}`} onClick={copy}>Path</Button>
-              <Button size="sm" icon="edit" id={`media-drop-rename-${id}`} aria-label={`Rename ${file.name}`} onClick={() => { setName(file.name); setRenaming(true); }}>Rename</Button>
-              <Button size="sm" tone="danger" icon="trash" id={`media-drop-delete-${id}`} aria-label={`Delete ${file.name}`} busy={busy} confirm={`Delete ${file.name}? It can't be brought back.`} onClick={remove}>Delete</Button>
+              {playable && <Button size="sm" tone={previewing ? 'primary' : 'neutral'} icon={KIND_ICONS[kind]} id={`mediadrop-preview-${id}`} aria-label={`${kind === 'image' ? 'Look at' : 'Play'} ${file.name}`} aria-pressed={previewing} onClick={() => page.setPreview(previewing ? '' : path)}>{kind === 'image' ? 'View' : 'Play'}</Button>}
+              <Button size="sm" icon="download" id={`mediadrop-download-${id}`} aria-label={`Download ${file.name}`} onClick={() => void download(rt, file)}>Get</Button>
+              {voiceCuttable(file.type, file.name) && <Button size="sm" icon="cut" id={`mediadrop-voice-cut-${id}`} aria-label={`Voice Cut ${file.name}`} onClick={() => voiceCut.show(path)}>Voice Cut</Button>}
+              <Button size="sm" icon="copy" id={`mediadrop-copy-path-${id}`} aria-label={`Copy the path of ${file.name}`} onClick={() => copyPath(rt, file)}>Path</Button>
+              <Button size="sm" icon="edit" id={`mediadrop-rename-${id}`} aria-label={`Rename ${file.name}`} onClick={() => { setName(file.name); setRenaming(true); }}>Rename</Button>
+              <Button size="sm" tone="danger" icon="trash" id={`mediadrop-delete-${id}`} aria-label={`Delete ${file.name}`} busy={busy} confirm={`Delete ${file.name}? It can't be brought back.`} onClick={del}>Delete</Button>
             </div>
           </>
         )}
@@ -240,9 +240,7 @@ export function MediaDropPage() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
   const [session, setSession] = useState(false);
-  const [query, setQuery] = useState('');
-  const [kind, setKind] = useState<Kind | ''>('');
-  const [newFolder, setNewFolder] = useState('');
+  const { query, kind, newFolder } = p;
   const [over, setOver] = useState(false);
   const depth = useRef(0);
   const inputs = { files: useRef<HTMLInputElement | null>(null), photos: useRef<HTMLInputElement | null>(null), camera: useRef<HTMLInputElement | null>(null) };
@@ -302,16 +300,7 @@ export function MediaDropPage() {
     onDrop: (e: DragEvent) => { if (!e.dataTransfer.types.includes('Files')) return; e.preventDefault(); depth.current = 0; setOver(false); void readDrop(e.dataTransfer).then(add); },
   };
 
-  const makeFolder = () => {
-    const folder = cleanFolder(newFolder);
-    if (!folder) { rt.toast('That can\'t be a folder name: no leading dots, at most 8 folders deep.', 'warning', TITLE); return; }
-    createFolder(folder).then(() => { setNewFolder(''); page.setNaming(false); page.setFolder(folder); page.refresh(); }, (e: unknown) => rt.toast(say(e, 'The folder couldn\'t be made.'), 'danger', TITLE));
-  };
   const current = data?.folders.find((f) => f.folder === p.folder);
-  const removeFolder = () => {
-    deleteFolder(p.folder, true).then((r) => { rt.toast(`${p.folder} is deleted${r.files ? ` with ${r.files} file${r.files === 1 ? '' : 's'}` : ''}.`, 'success', TITLE); page.setFolder(''); page.setPreview(''); page.refresh(); },
-      (e: unknown) => rt.toast(say(e, 'The folder couldn\'t be deleted.'), 'danger', TITLE));
-  };
 
   const folders = useMemo(() => folderChoices(data?.folders ?? [], s.folder), [data, s.folder]);
   const counts = useMemo(() => kindCounts(data?.files ?? []), [data]);
@@ -320,25 +309,41 @@ export function MediaDropPage() {
   const storage = data?.status.storage;
   const landing = !!data && !storage?.files && !uploads.length;
 
+  // every select and field of the page by address (state reads it, set changes it): `setting:mediadrop.<id>`
+  const listed = !!data && !landing;
+  const fields: FieldSpec[] = [
+    ...(listed ? [
+      field('folder', 'Folder', 'choice', { get: () => p.folder, options: () => ['', ...folders], keywords: ['show folder', 'every folder'],
+        set: (v: string) => { const f = /^(every folder|everything|all)$/i.test(v) ? '' : cleanFolder(v); if (v && !/^(every folder|everything|all)$/i.test(v) && !folders.includes(f)) return `There is no folder ${v}`; page.setFolder(f); page.setPreview(''); } }),
+      field('show', 'Show', 'choice', { get: () => kind, options: () => ['', ...KINDS], keywords: ['filter', 'kind', 'videos', 'audio', 'pictures'],
+        set: (v: string) => { const k = kindNamed(v); if (k === null) return 'Show takes videos, audio, pictures, other or everything'; page.setKind(k); } }),
+      field('order', 'Order', 'choice', { get: () => s.sort, options: () => [...SORTS], keywords: ['sort', 'newest', 'oldest', 'largest'],
+        set: (v: string) => { const o = sortNamed(v); if (!o) return 'Order takes newest, oldest, name or largest'; rt.settings.set(KEYS.sort, o); } }),
+      field('find', 'Find', 'text', { get: () => query, set: (v: string) => page.setQuery(v), keywords: ['search', 'filter', 'name'] }),
+    ] : []),
+    ...(data && p.naming ? [field('folder-name', 'Folder name', 'text', { get: () => newFolder, set: (v: string) => page.setNewFolder(v), keywords: ['new folder'] })] : []),
+  ];
+  useControlTargets(fields.map(fieldTarget), fields.map((f) => f.id).join('|'));
+
   // the page toolbar (assets/toolbar/media-drop.json) shows the upload buttons only while they have something to do
   const t = totals(uploads);
   const standalone = isStandalone(rt.embedded);
   usePublishPageState(VIEW_ID, { uploading: t.active + t.waiting, stopped: t.paused + t.failed, finished: t.done, folder: p.folder, standalone });
   useToolbarHandlers(VIEW_ID, {
-    'media-drop.refresh': () => { page.refresh(); return { ok: true }; },
-    'media-drop.new-folder': () => { page.setNaming(true); return { ok: true }; },
-    'media-drop.voice-cut': () => { voiceCut.show(); return { ok: true }; },
-    'media-drop.open-tab': () => { openStandalone(); return { ok: true }; },
-    'media-drop.pause-all': () => { uploader.pauseAll(); return { ok: true }; },
-    'media-drop.resume-all': () => { uploader.resumeAll(); return { ok: true }; },
-    'media-drop.clear-finished': () => { uploader.clearFinished(); return { ok: true }; },
+    'mediadrop.refresh': () => { page.refresh(); return { ok: true }; },
+    'mediadrop.new-folder': () => { page.setNaming(true); return { ok: true }; },
+    'mediadrop.voice-cut': () => { voiceCut.show(); return { ok: true }; },
+    'mediadrop.open-tab': () => { openStandalone(); return { ok: true }; },
+    'mediadrop.pause-all': () => { uploader.pauseAll(); return { ok: true }; },
+    'mediadrop.resume-all': () => { uploader.resumeAll(); return { ok: true }; },
+    'mediadrop.tidy-finished': () => { uploader.clearFinished(); return { ok: true }; },
   });
 
   const pickers: ReactNode = (
     <div className="fx-row fx-row--wrap axp-media-drop__pickers">
-      <Button tone="primary" icon="upload" id="media-drop-choose-files" onClick={() => page.pick('files')}>Choose files</Button>
-      <Button icon="smartphone" id="media-drop-photos-videos" onClick={() => page.pick('photos')}>Photos and videos</Button>
-      <Button icon="eye" id="media-drop-camera" onClick={() => page.pick('camera')}>Camera</Button>
+      <Button tone="primary" icon="upload" id="mediadrop-choose-files" onClick={() => page.pick('files')}>Choose files</Button>
+      <Button icon="smartphone" id="mediadrop-photos-videos" onClick={() => page.pick('photos')}>Photos and videos</Button>
+      <Button icon="eye" id="mediadrop-camera" onClick={() => page.pick('camera')}>Camera</Button>
     </div>
   );
 
@@ -371,11 +376,11 @@ export function MediaDropPage() {
           {!standalone && <Button size="sm" icon="external" id="open-tab" onClick={openStandalone}>Pop out to a tab</Button>}
           {t.active + t.waiting > 0 && <Button size="sm" icon="pause" id="pause-all" onClick={() => uploader.pauseAll()}>Pause all</Button>}
           {t.paused + t.failed > 0 && <Button size="sm" icon="play" id="resume-all" onClick={() => uploader.resumeAll()}>Resume all</Button>}
-          {t.done > 0 && <Button size="sm" icon="check" id="clear-finished" onClick={() => uploader.clearFinished()}>Clear finished</Button>}
+          {t.done > 0 && <Button size="sm" icon="check" id="tidy-finished" onClick={() => uploader.clearFinished()}>Clear finished</Button>}
         </div>
       )} />
 
-      {error && <Note tone="danger">{error} <Button size="sm" icon="refresh" id="media-drop-read-again" onClick={() => page.refresh()}>Read again</Button></Note>}
+      {error && <Note tone="danger">{error} <Button size="sm" icon="refresh" id="mediadrop-read-again" onClick={() => page.refresh()}>Read again</Button></Note>}
       {!data && !error && (
         <section className="axp-media-drop__zone is-landing" aria-label="Loading Media Drop" aria-busy="true">
           <Icon name="upload" size={40} />
@@ -408,36 +413,36 @@ export function MediaDropPage() {
 
       {data && landing && p.naming && (
         <div className="fx-row fx-row--wrap axp-media-drop__newfolder">
-          <TextField label="Folder name" value={newFolder} onChange={setNewFolder} placeholder="clips/december" hint="A slash makes a folder inside a folder." />
-          <Button size="sm" tone="primary" icon="check" id="media-drop-new-folder-make" disabled={!newFolder.trim()} onClick={makeFolder}>Make folder</Button>
-          <Button size="sm" id="media-drop-new-folder-cancel" onClick={() => { setNewFolder(''); page.setNaming(false); }}>Cancel</Button>
+          <TextField label="Folder name" value={newFolder} onChange={page.setNewFolder} placeholder="clips/december" hint="A slash makes a folder inside a folder." />
+          <Button size="sm" tone="primary" icon="check" id="mediadrop-new-folder-make" disabled={!newFolder.trim()} onClick={() => void makeFolder(rt, newFolder)}>Make folder</Button>
+          <Button size="sm" id="mediadrop-new-folder-cancel" onClick={() => page.setNaming(false)}>Cancel</Button>
         </div>
       )}
 
       {data && !landing && (
         <div data-axf-target="panel:media-drop.files">
           <Container title={p.folder ? `Files in ${p.folder}` : 'Files'} icon="folder" actions={p.folder ? (
-            <Button size="sm" tone="danger" icon="trash" id="media-drop-delete-folder" confirm={`Delete the folder ${p.folder}${current?.files ? ` and the ${current.files} file${current.files === 1 ? '' : 's'} in it` : ''}? It can't be brought back.`} onClick={removeFolder}>Delete folder</Button>
+            <Button size="sm" tone="danger" icon="trash" id="mediadrop-delete-folder" confirm={`Delete the folder ${p.folder}${current?.files ? ` and the ${current.files} file${current.files === 1 ? '' : 's'} in it` : ''}? It can't be brought back.`} onClick={() => void removeFolder(rt, p.folder)}>Delete folder</Button>
           ) : undefined}>
             {p.naming && (
               <div className="fx-row fx-row--wrap axp-media-drop__newfolder">
-                <TextField label="Folder name" value={newFolder} onChange={setNewFolder} placeholder="clips/december" hint="A slash makes a folder inside a folder." />
-                <Button size="sm" tone="primary" icon="check" id="media-drop-new-folder-make" disabled={!newFolder.trim()} onClick={makeFolder}>Make folder</Button>
-                <Button size="sm" id="media-drop-new-folder-cancel" onClick={() => { setNewFolder(''); page.setNaming(false); }}>Cancel</Button>
+                <TextField label="Folder name" value={newFolder} onChange={page.setNewFolder} placeholder="clips/december" hint="A slash makes a folder inside a folder." />
+                <Button size="sm" tone="primary" icon="check" id="mediadrop-new-folder-make" disabled={!newFolder.trim()} onClick={() => void makeFolder(rt, newFolder)}>Make folder</Button>
+                <Button size="sm" id="mediadrop-new-folder-cancel" onClick={() => page.setNaming(false)}>Cancel</Button>
               </div>
             )}
             <div className="axp-media-drop__filters">
               <SelectField label="Folder" value={p.folder} empty="Every folder" options={folders.map((f) => ({ value: f, label: f }))} onChange={(v) => { page.setFolder(v); page.setPreview(''); }} />
-              <SelectField label="Show" value={kind} empty={`Everything (${data.files.length})`} options={KINDS.filter((k) => counts[k]).map((k) => ({ value: k, label: `${KIND_LABELS[k]} (${counts[k]})` }))} onChange={(v) => setKind(v as Kind | '')} />
+              <SelectField label="Show" value={kind} empty={`Everything (${data.files.length})`} options={KINDS.filter((k) => counts[k]).map((k) => ({ value: k, label: `${KIND_LABELS[k]} (${counts[k]})` }))} onChange={(v) => page.setKind(v as Kind | '')} />
               <SelectField label="Order" value={s.sort} options={SORTS.map((v) => ({ value: v, label: SORT_LABELS[v] }))} onChange={(v) => rt.settings.set(KEYS.sort, v as Sort)} />
-              <TextField label="Find" value={query} onChange={setQuery} placeholder="Name or folder" />
+              <TextField label="Find" value={query} onChange={page.setQuery} placeholder="Name or folder" />
             </div>
             {shown.length ? (
-              <ul className="axp-media-drop__files" aria-label="Files">
-                {shown.map((f) => <FileCard key={`${filePath(f.folder, f.name)}:${f.modified}`} file={f} thumbnails={s.thumbnails} session={session} previewing={p.preview === filePath(f.folder, f.name)} onChanged={() => page.refresh()} />)}
+              <ul className="axp-media-drop__files" aria-label="Files" data-axf-target="grid:mediadrop-files">
+                {shown.map((f) => <FileCard key={`${filePath(f.folder, f.name)}:${f.modified}`} file={f} thumbnails={s.thumbnails} session={session} previewing={p.preview === filePath(f.folder, f.name)} />)}
               </ul>
             ) : data.files.length ? (
-              <EmptyState icon="search" compact action={{ label: 'Show everything', icon: 'x', onClick: () => { setQuery(''); setKind(''); } }}>Nothing here matches.</EmptyState>
+              <EmptyState icon="search" compact action={{ label: 'Show everything', icon: 'x', onClick: () => page.showEverything() }}>Nothing here matches.</EmptyState>
             ) : (
               <EmptyState icon="folder" compact action={{ label: 'Choose files', icon: 'upload', onClick: () => page.pick('files') }}>{p.folder ? `${p.folder} is empty.` : 'No files yet.'}</EmptyState>
             )}

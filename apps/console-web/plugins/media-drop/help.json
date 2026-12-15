@@ -171,7 +171,7 @@
         "kind": "button"
       },
       {
-        "target": "action:media-drop.open-tab",
+        "target": "action:mediadrop.open-tab",
         "title": "Media Drop in its own tab",
         "text": "Opens Media Drop by itself in a new browser tab, without the console around it.",
         "kind": "menu-item"
@@ -190,7 +190,7 @@
         "more": "Voice Cut listens to the clip on the server, so it works on clips of any length. The clip you start from is never changed."
       },
       {
-        "target": "action:media-drop.voice-cut",
+        "target": "action:mediadrop.voice-cut",
         "title": "Voice Cut",
         "text": "Opens Media Drop with the Voice Cut tool showing.",
         "kind": "menu-item"

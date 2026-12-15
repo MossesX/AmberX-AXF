@@ -279,6 +279,41 @@ export function slug(s: string): string {
   return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'x';
 }
 
+/* ---------- what a command names (index.tsx: the page's controls by name, for voice, REST and MCP) ---------- */
+
+/** The Show filter as a command names it: videos, audio (or recordings), pictures (or photos), other; everything (or all) = '' . */
+export function kindNamed(word: string): Kind | '' | null {
+  const w = String(word ?? '').toLowerCase().replace(/[^a-z]/g, '');
+  if (!w || w === 'everything' || w === 'all' || w === 'any') return '';
+  if (w === 'video' || w === 'videos' || w === 'clips') return 'video';
+  if (w === 'audio' || w === 'recordings' || w === 'sound') return 'audio';
+  if (w === 'image' || w === 'images' || w === 'pictures' || w === 'picture' || w === 'photos') return 'image';
+  if (w === 'other' || w === 'otherfiles' || w === 'others') return 'other';
+  return null;
+}
+
+/** The file order as a command names it: newest, oldest, name, largest (or their labels: "newest first"). */
+export function sortNamed(word: string): Sort | null {
+  const w = String(word ?? '').toLowerCase().replace(/[^a-z]/g, '').replace(/first$/, '');
+  return (SORTS as readonly string[]).includes(w) ? (w as Sort) : w === 'biggest' || w === 'size' ? 'largest' : w === 'latest' ? 'newest' : null;
+}
+
+/** The uploads a command means: by key, by folder/name, by name alone (every folder), or by the slug in its buttons' ids. */
+export function uploadsNamed(items: UploadView[], word: string): UploadView[] {
+  const w = String(word ?? '').trim().toLowerCase();
+  if (!w) return [];
+  return items.filter((u) => u.key.toLowerCase() === w || `${u.folder}/${u.name}`.toLowerCase() === w || u.name.toLowerCase() === w || slug(u.key) === w);
+}
+
+/** What a command may do to an upload in each state (the same buttons the upload's row shows). */
+export const UPLOAD_VERBS = ['pause', 'resume', 'cancel'] as const;
+export type UploadVerb = (typeof UPLOAD_VERBS)[number];
+export function uploadCan(u: Pick<UploadView, 'state'>, verb: UploadVerb): boolean {
+  if (verb === 'pause') return u.state === 'waiting' || u.state === 'sending' || u.state === 'retrying';
+  if (verb === 'resume') return u.state === 'paused' || u.state === 'failed';
+  return u.state !== 'done' && u.state !== 'cancelled';
+}
+
 /* ---------- Voice Cut ---------- */
 
 /** What a run is set to on the page: seconds, seconds, and sensitivity in percent (higher finds quieter voices). */

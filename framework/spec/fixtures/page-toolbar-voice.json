@@ -447,8 +447,8 @@
     {
       "phrase": "press clear finished on the media drop toolbar",
       "toolbar": "media-drop",
-      "button": "clear-finished",
-      "address": "toolbar:media-drop/button:clear-finished",
+      "button": "tidy-finished",
+      "address": "toolbar:media-drop/button:tidy-finished",
       "asset": "media-drop"
     },
     {

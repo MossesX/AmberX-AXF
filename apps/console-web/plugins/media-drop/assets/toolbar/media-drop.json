@@ -3,7 +3,7 @@
   "type": "toolbar",
   "id": "media-drop",
   "name": "Media Drop",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "The Media Drop page toolbar: read the files again, make a folder, open Voice Cut, open the page by itself in a browser tab, and pause, resume or clear the uploads.",
   "author": "AmberX AXF",
   "tags": [
@@ -30,7 +30,7 @@
             "id": "refresh",
             "icon": "refresh",
             "label": "Refresh",
-            "action": "handler:media-drop.refresh",
+            "action": "handler:mediadrop.refresh",
             "priority": 300,
             "overflow": "never"
           },
@@ -38,21 +38,21 @@
             "id": "new-folder",
             "icon": "plus",
             "label": "New folder",
-            "action": "handler:media-drop.new-folder",
+            "action": "handler:mediadrop.new-folder",
             "priority": 280
           },
           {
             "id": "voice-cut",
             "icon": "cut",
             "label": "Voice Cut",
-            "action": "handler:media-drop.voice-cut",
+            "action": "handler:mediadrop.voice-cut",
             "priority": 270
           },
           {
             "id": "open-tab",
             "icon": "external",
             "label": "Pop out to a tab",
-            "action": "handler:media-drop.open-tab",
+            "action": "handler:mediadrop.open-tab",
             "visibleWhen": "!standalone",
             "priority": 240
           }
@@ -66,7 +66,7 @@
             "id": "pause-all",
             "icon": "pause",
             "label": "Pause all",
-            "action": "handler:media-drop.pause-all",
+            "action": "handler:mediadrop.pause-all",
             "visibleWhen": "uploading>0",
             "priority": 260
           },
@@ -74,15 +74,15 @@
             "id": "resume-all",
             "icon": "play",
             "label": "Resume all",
-            "action": "handler:media-drop.resume-all",
+            "action": "handler:mediadrop.resume-all",
             "visibleWhen": "stopped>0",
             "priority": 250
           },
           {
-            "id": "clear-finished",
+            "id": "tidy-finished",
             "icon": "check",
             "label": "Clear finished",
-            "action": "handler:media-drop.clear-finished",
+            "action": "handler:mediadrop.tidy-finished",
             "visibleWhen": "finished>0",
             "priority": 200
           }
