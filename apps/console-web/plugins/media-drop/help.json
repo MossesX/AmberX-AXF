@@ -1,0 +1,266 @@
+{
+  "$axf": "asset@1",
+  "type": "help",
+  "id": "media-drop-help",
+  "name": "Media Drop help",
+  "version": "0.4.0",
+  "description": "Help mode entries for plugin:media-drop.",
+  "author": "AmberX AXF",
+  "tags": [
+    "help"
+  ],
+  "data": {
+    "scope": "plugin:media-drop",
+    "entries": [
+      {
+        "target": "media-drop",
+        "title": "Media Drop",
+        "text": "Media Drop's settings under Settings → Plugins: where uploads go and how they are sent, the numbers Voice Cut starts from, and install and uninstall. Media Drop is where you upload clips and other files so Claude can use them.",
+        "kind": "tab",
+        "more": "Everything Media Drop needs is in its own folder. Uninstalling it removes all of it and leaves nothing behind in the console."
+      },
+      {
+        "target": "media-drop-settings",
+        "title": "Media Drop settings",
+        "text": "Opens Media Drop's settings: the Voice Cut defaults, and install and uninstall."
+      },
+      {
+        "target": "media-drop.voicecut",
+        "title": "Voice Cut defaults",
+        "text": "The numbers every Voice Cut run starts from. You can still change them for one run before you start it."
+      },
+      {
+        "target": "buffer-around-each-voice-part-seconds",
+        "title": "Buffer around each voice part",
+        "text": "How many seconds are kept before and after every part where a voice is heard, so nothing is cut off mid-sound. 10 to start."
+      },
+      {
+        "target": "join-parts-closer-than-seconds",
+        "title": "Join parts closer than",
+        "text": "Voice parts nearer to each other than this many seconds are kept as one part, with what is between them. 10 to start."
+      },
+      {
+        "target": "sensitivity",
+        "title": "Sensitivity",
+        "text": "How easily a sound counts as a voice. Higher finds quieter voices (grunts, soft talking) and may let more of the background music through; lower keeps only clear voices."
+      },
+      {
+        "target": "choose-files",
+        "title": "Choose files",
+        "text": "Opens your device's file picker. Pick one file or many, of any type and size; they start uploading at once to the folder named under the buttons.",
+        "kind": "button"
+      },
+      {
+        "target": "photos-and-videos",
+        "title": "Photos and videos",
+        "text": "Opens the phone's photo and video picker (the camera roll) so you can send clips and pictures you already took. On a computer it opens the file picker showing pictures and videos only.",
+        "kind": "button"
+      },
+      {
+        "target": "camera",
+        "title": "Camera",
+        "text": "Opens the phone's camera to record a clip or take a picture and upload it straight away. On a computer it opens the file picker.",
+        "kind": "button"
+      },
+      {
+        "target": "pause-all",
+        "title": "Pause all",
+        "text": "Stops every upload where it is. What already arrived is kept on the server, so Resume all goes on from there.",
+        "kind": "button"
+      },
+      {
+        "target": "resume-all",
+        "title": "Resume all",
+        "text": "Carries on with every upload that was paused or that stopped after the connection failed. Nothing is sent twice.",
+        "kind": "button"
+      },
+      {
+        "target": "clear-finished",
+        "title": "Clear finished",
+        "text": "Takes finished and cancelled uploads off the list. The files themselves stay.",
+        "kind": "button"
+      },
+      {
+        "target": "choose-it-again",
+        "title": "Choose it again",
+        "text": "This upload was cut short (a closed tab, a reload). Pick the same file again and only the missing part is sent.",
+        "kind": "button"
+      },
+      {
+        "target": "copy-path",
+        "title": "Copy path",
+        "text": "Copies where the file is on the server. Paste it to Claude and it reads the file from there.",
+        "kind": "button"
+      },
+      {
+        "target": "path",
+        "title": "Path",
+        "text": "Copies where the file is on the server. Paste it to Claude and it reads the file from there.",
+        "kind": "button"
+      },
+      {
+        "target": "get",
+        "title": "Get",
+        "text": "Downloads the file to this device.",
+        "kind": "button"
+      },
+      {
+        "target": "close-preview",
+        "title": "Close preview",
+        "text": "Closes the player or picture. The file stays in the list.",
+        "kind": "button"
+      },
+      {
+        "target": "delete-folder",
+        "title": "Delete folder",
+        "text": "Deletes the folder that is showing, with every file in it. It asks first, and it can't be undone.",
+        "kind": "button"
+      },
+      {
+        "target": "make-folder",
+        "title": "Make folder",
+        "text": "Makes the folder you typed and shows it. A slash makes a folder inside a folder, like clips/december.",
+        "kind": "button"
+      },
+      {
+        "target": "order",
+        "title": "Order",
+        "text": "How the files are ordered: newest or oldest first, by name, or largest first. The choice is kept.",
+        "kind": "field"
+      },
+      {
+        "target": "default-folder",
+        "title": "Default folder",
+        "text": "Where uploads go while the page shows every folder. It is made on the first upload. inbox to start.",
+        "kind": "field"
+      },
+      {
+        "target": "uploads-at-a-time",
+        "title": "Uploads at a time",
+        "text": "How many files are sent at once, 1 to 4. One is the gentlest on a phone connection; more is faster on a good one.",
+        "kind": "field"
+      },
+      {
+        "target": "show-thumbnails",
+        "title": "Show thumbnails",
+        "text": "Shows pictures and the first frame of videos in the file list. Switch it off to save data on a phone.",
+        "kind": "field"
+      },
+      {
+        "target": "when-the-name-is-taken",
+        "title": "When the name is taken",
+        "text": "What happens to an upload whose name is already in the folder: keep both (the new one gets a number), replace the old one, or skip the new one.",
+        "kind": "field"
+      },
+      {
+        "target": "file-order",
+        "title": "File order",
+        "text": "How the file list on the Media Drop page is ordered. The Order box on the page changes the same setting.",
+        "kind": "field"
+      },
+      {
+        "target": "media-drop.uploads",
+        "title": "Uploads",
+        "text": "Where uploaded files go and how they are sent.",
+        "kind": "card"
+      },
+      {
+        "target": "pop-out-to-a-tab",
+        "title": "Pop out to a tab",
+        "text": "Opens Media Drop by itself in a new browser tab, without the console around it. Handy on the phone: bookmark it or add it to the home screen and upload from there.",
+        "kind": "button"
+      },
+      {
+        "target": "action:mediadrop.open-tab",
+        "title": "Media Drop in its own tab",
+        "text": "Opens Media Drop by itself in a new browser tab, without the console around it.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "folder-name",
+        "title": "Folder name",
+        "text": "The name of the folder to make. A slash makes a folder inside a folder, like clips/december.",
+        "kind": "field"
+      },
+      {
+        "target": "voice-cut",
+        "title": "Voice Cut",
+        "text": "Opens Voice Cut: it cuts a long clip down to the parts where someone speaks and joins them into one new file. On a file's card it opens with that clip picked.",
+        "kind": "button",
+        "more": "Voice Cut listens to the clip on the server, so it works on clips of any length. The clip you start from is never changed."
+      },
+      {
+        "target": "action:mediadrop.voice-cut",
+        "title": "Voice Cut",
+        "text": "Opens Media Drop with the Voice Cut tool showing.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "close-voice-cut",
+        "title": "Close Voice Cut",
+        "text": "Hides the Voice Cut tool. A cut that is running carries on, and its file still lands in the folder.",
+        "kind": "button"
+      },
+      {
+        "target": "clip",
+        "title": "Clip",
+        "text": "The video or recording Voice Cut works on. The list holds the clips of the folder that is showing.",
+        "kind": "field"
+      },
+      {
+        "target": "buffer-before-and-after",
+        "title": "Buffer before and after",
+        "text": "How many seconds are kept before and after every part where a voice is heard, so nothing is cut off mid-sound. It starts from the default in Media Drop's settings (10).",
+        "kind": "field"
+      },
+      {
+        "target": "merge-gap",
+        "title": "Merge gap",
+        "text": "Voice parts closer together than this many seconds are kept as one part, with what is between them. It starts from the default in Media Drop's settings (10).",
+        "kind": "field"
+      },
+      {
+        "target": "find-voice",
+        "title": "Find voice",
+        "text": "Listens to the clip and lists the sections it would keep, without changing anything. Move a slider afterwards and the list follows at once.",
+        "kind": "button"
+      },
+      {
+        "target": "cut-and-join",
+        "title": "Cut and join",
+        "text": "Cuts the clip down to the sections found and joins them into one new file next to it, named like the clip with _cut at the end. The clip itself stays.",
+        "kind": "button"
+      },
+      {
+        "target": "stop",
+        "title": "Stop",
+        "text": "Stops the Voice Cut job that is running. Nothing is saved and the clip is untouched.",
+        "kind": "button"
+      },
+      {
+        "target": "reset-to-defaults",
+        "title": "Reset to defaults",
+        "text": "Puts the buffer, the merge gap and the sensitivity back to the defaults from Media Drop's settings.",
+        "kind": "button"
+      },
+      {
+        "target": "get-whats-missing",
+        "title": "Get what's missing",
+        "text": "Voice Cut needs a voice model and ffmpeg on the server. This fetches whichever is missing into Media Drop's own data folder; it can take a minute.",
+        "kind": "button"
+      },
+      {
+        "target": "play-it",
+        "title": "Play it",
+        "text": "Plays the file Voice Cut just saved.",
+        "kind": "button"
+      },
+      {
+        "target": "play-section-1",
+        "title": "Play a section",
+        "text": "Plays this section of the clip, from its start to its end, so you can hear what would be kept.",
+        "kind": "button"
+      }
+    ]
+  }
+}

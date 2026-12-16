@@ -1,0 +1,247 @@
+{
+  "$axf": "plugin@1",
+  "id": "ai.amberx.axf.console.media-drop",
+  "name": "Media Drop",
+  "version": "0.5.0",
+  "kind": "module",
+  "apiLevel": 1,
+  "author": "Brett",
+  "description": "Media Drop: upload clips and any other file from the phone or the computer so Claude can use them, with tools that work on them (first: Voice Cut, which cuts a long video down to its voice parts). Everything it needs is in this folder; whatever the console must know about it is added by install.mjs and taken away by uninstall.mjs (outside.mjs holds the list), so removing it leaves nothing behind. So far: the skeleton (settings, help, install and uninstall), the server for uploads (any file type and size, sent in pieces and picked up again after a break; folders; list, rename, delete, download) and the page, in the console or by itself in its own browser tab: drop files or folders, pick them from the phone (files, photos and videos, the camera), watch each upload with pause, carry on and try again, and see the files with thumbnails, play videos and recordings, download, copy the path Claude reads, rename and delete; and Voice Cut: pick a clip, set the buffer (10 s), the merge gap (10 s) and the sensitivity, see and play the sections where someone speaks, then cut and join them into one new file that lands next to the clip. Voice Cut gets the voice model and ffmpeg into its data folder itself when the machine has none. And the axHub service (media): any Claude session that reaches axHub can list the files, read a file's facts, fetch a file in pieces and run Voice Cut; install.mjs registers it and uninstall.mjs removes it. And voice control: every button, select, field and slider of the page and of Voice Cut is a console-control@1 command with an address (buttons, setting:mediadrop.<field>, the files and uploads as grids with rows) and an action by name (function:mediadrop.<x>), so voice, REST and MCP do what a tap does; only the commands that delete something ask for a confirm.",
+  "targets": [
+    "axf-console"
+  ],
+  "provides": [
+    "view:media-drop",
+    "settings-tab:media-drop"
+  ],
+  "optional": [],
+  "scopes": [
+    "ROUTES"
+  ],
+  "enabledByDefault": true,
+  "banner": false,
+  "tabable": {
+    "view": "media-drop",
+    "label": "Media Drop",
+    "icon": "upload"
+  },
+  "lifecycle": {
+    "$axf": "plugin-lifecycle@1",
+    "dataDir": ".axf-console/plugins/media-drop",
+    "env": [
+      "AXF_MEDIA_DROP_DIR",
+      "AXF_MEDIA_DROP_HOST_DIR",
+      "AXF_FFMPEG",
+      "AXF_FFPROBE",
+      "AXF_VOICECUT_MODEL"
+    ],
+    "mentions": [
+      "deploy/axhub/media-drop.downstream.json"
+    ]
+  },
+  "commands": {
+    "$axf": "plugin-commands@1",
+    "auto": true,
+    "items": [
+      {
+        "route": "GET /status",
+        "id": "status",
+        "title": "What Media Drop has so far (its parts, version and storage)",
+        "description": "Which parts of Media Drop are built (uploads, Voice Cut, the axHub service), its version, how much is stored and where the files are on disk.",
+        "readOnly": true
+      },
+      {
+        "route": "GET /folders",
+        "id": "folders",
+        "title": "List the folders",
+        "description": "Every folder with its file count, size and newest change.",
+        "readOnly": true
+      },
+      {
+        "route": "POST /folders",
+        "id": "folder-create",
+        "title": "Make a folder",
+        "description": "Make a folder for uploads (folder; folders inside folders as a/b/c)."
+      },
+      {
+        "route": "POST /folders/rename",
+        "id": "folder-rename",
+        "title": "Rename or move a folder",
+        "description": "Rename or move a folder with everything in it (folder, to)."
+      },
+      {
+        "route": "DELETE /folders",
+        "id": "folder-delete",
+        "title": "Delete a folder",
+        "description": "Delete a folder (folder). One that still holds files needs recursive=true and takes its files with it."
+      },
+      {
+        "route": "GET /files",
+        "id": "files",
+        "title": "List the files",
+        "description": "The files of a folder with size, type, time and the path Claude reads them at (folder; none = every file; deep = the folders under it too).",
+        "readOnly": true
+      },
+      {
+        "route": "POST /files/rename",
+        "id": "file-rename",
+        "title": "Rename or move a file",
+        "description": "Give a file a new name (to), a new folder (toFolder), or both (folder, name). Never over another file."
+      },
+      {
+        "route": "DELETE /files",
+        "id": "file-delete",
+        "title": "Delete a file",
+        "description": "Delete one uploaded file (folder, name)."
+      },
+      {
+        "route": "GET /files/download",
+        "id": "file-download",
+        "title": "Download a file",
+        "description": "The file itself (folder, name). For big files read the path from the files list instead.",
+        "readOnly": true
+      },
+      {
+        "route": "GET /files/info",
+        "id": "file-info",
+        "title": "One file's facts",
+        "description": "A file's size, type, time, the path Claude reads it at and, for a clip or a recording, its length in seconds and whether it has video (folder, name; hash=true adds its SHA-256).",
+        "readOnly": true
+      },
+      {
+        "route": "GET /hub",
+        "id": "hub-service",
+        "title": "The axHub service",
+        "description": "What axHub is told about Media Drop's service (its name, prefix and address), the tools it gives every Claude session, and whether it is registered here.",
+        "readOnly": true
+      },
+      {
+        "route": "POST /mcp",
+        "id": "hub-call",
+        "title": "Call the axHub service",
+        "description": "The address axHub sends its calls to: one MCP message as the body (initialize, tools/list, or tools/call with a tool's name and arguments). The tools are listed by hub-service."
+      },
+      {
+        "route": "GET /uploads",
+        "id": "uploads",
+        "title": "List uploads still arriving",
+        "description": "Uploads that have not finished, each with how far it got.",
+        "readOnly": true
+      },
+      {
+        "route": "POST /uploads",
+        "id": "upload-start",
+        "title": "Start or pick up an upload",
+        "description": "Start an upload (folder, name, size in bytes; onExists rename | replace | error), or pick up the one under way for the same folder, name and size. The answer gives the id, the offset to send from and the piece size."
+      },
+      {
+        "route": "GET /uploads/{uid}",
+        "id": "upload-status",
+        "title": "Where an upload stands",
+        "description": "The offset the next piece of an upload starts at (uid).",
+        "readOnly": true
+      },
+      {
+        "route": "PUT /uploads/{uid}",
+        "id": "upload-piece",
+        "title": "Add a piece to an upload",
+        "description": "Add the next piece of a file (uid, offset; the bytes are the request body, so this is sent straight to the route by an uploader)."
+      },
+      {
+        "route": "DELETE /uploads/{uid}",
+        "id": "upload-cancel",
+        "title": "Cancel an upload",
+        "description": "Cancel an upload that has not finished and drop what arrived (uid)."
+      },
+      {
+        "route": "GET /voicecut/status",
+        "id": "voice-cut-status",
+        "title": "Can Voice Cut run here",
+        "description": "Whether Voice Cut has what it needs (ffmpeg, the voice model), what is missing, and its defaults and limits.",
+        "readOnly": true
+      },
+      {
+        "route": "POST /voicecut/setup",
+        "id": "voice-cut-setup",
+        "title": "Get what Voice Cut is missing",
+        "description": "Fetch the voice model and ffmpeg into Media Drop's data folder when the machine has none. Changes nothing when both are there."
+      },
+      {
+        "route": "POST /voicecut/scan",
+        "id": "voice-cut-scan",
+        "title": "Voice Cut: find the voice sections of a clip",
+        "description": "Listen to a clip for voice (folder, name; buffer and mergeGap in seconds, 10 each to start; threshold 0.05 to 0.95, lower finds quieter voices). Answers a job; read it with voice-cut-job until its phase is done, then its plan lists the sections. Nothing is changed."
+      },
+      {
+        "route": "POST /voicecut/plan",
+        "id": "voice-cut-plan",
+        "title": "Voice Cut: the sections it would keep",
+        "description": "The sections a cut would keep with these numbers (folder, name, buffer, mergeGap, threshold), at once. The clip must have been listened to first (voice-cut-scan)."
+      },
+      {
+        "route": "POST /voicecut/cut",
+        "id": "voice-cut-cut",
+        "title": "Voice Cut: cut a clip to its voice sections",
+        "description": "Cut a clip down to the parts where someone speaks and join them into one new file next to it, named <name>_cut (folder, name, buffer, mergeGap, threshold). The clip itself is kept. Answers a job; its file is the joined file when the phase is done."
+      },
+      {
+        "route": "GET /voicecut/jobs",
+        "id": "voice-cut-jobs",
+        "title": "List the Voice Cut jobs",
+        "description": "Every Voice Cut job since the console started, newest first, each with its phase and progress.",
+        "readOnly": true
+      },
+      {
+        "route": "GET /voicecut/jobs/{jid}",
+        "id": "voice-cut-job",
+        "title": "Where a Voice Cut job stands",
+        "description": "One Voice Cut job (jid): phase, progress, the sections found and, when it is done, the joined file with the path Claude reads it at.",
+        "readOnly": true
+      },
+      {
+        "route": "DELETE /voicecut/jobs/{jid}",
+        "id": "voice-cut-stop",
+        "title": "Stop a Voice Cut job",
+        "description": "Stop a Voice Cut job that is waiting or running (jid). Nothing is saved; the clip is untouched."
+      }
+    ]
+  },
+  "tokens": {
+    "$axf": "token-registry@1",
+    "uses": [
+      "--fx-accent",
+      "--fx-bg",
+      "--fx-border",
+      "--fx-border-w",
+      "--fx-card-pad",
+      "--fx-dens-gap-2xs",
+      "--fx-dens-gap-4xl",
+      "--fx-dens-gap-lg",
+      "--fx-dens-gap-md",
+      "--fx-dens-gap-sm",
+      "--fx-dens-gap-xl",
+      "--fx-dens-gap-xs",
+      "--fx-muted",
+      "--fx-opacity-glass",
+      "--fx-opacity-muted",
+      "--fx-opacity-tint",
+      "--fx-radius-lg",
+      "--fx-radius-md",
+      "--fx-radius-sm",
+      "--fx-row-h",
+      "--fx-surface",
+      "--fx-surface2",
+      "--fx-text",
+      "--fx-type-scale-md",
+      "--fx-type-scale-xl",
+      "--fx-type-weights-strong"
+    ],
+    "defines": []
+  },
+  "builtWith": {
+    "model": "fable",
+    "builtAt": "2026-12-15"
+  },
+  "help": "help.json",
+  "opens": "main"
+}

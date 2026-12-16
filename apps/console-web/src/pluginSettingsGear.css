@@ -4,7 +4,12 @@
 .cw-plugin-host { display: contents }
 .cw-plugin-host__bar { display: flex; justify-content: flex-end; align-items: center; gap: var(--fx-dens-gap-md); min-width: 0; height: 0; overflow: visible; position: relative; z-index: 1; pointer-events: none }
 .cw-plugin-host__bar > * { pointer-events: auto }
-.cw-plugin-host__bar > .cw-plugin-gear { flex: none }
+/* the gear is a framework icon button, whose own reset (all: unset) comes later in the sheet and would hand it the bar's
+   pointer-events: none again: name the gear itself so it stays tappable */
+.cw-plugin-host__bar > .cw-plugin-gear { flex: none; pointer-events: auto }
+/* A page shown by itself (page mode) has no frame padding above it, so a gear on the eyebrow line would be cut off at the
+   top edge: there the bar takes its own line. */
+:where(.fx-frame--page) .cw-plugin-host__bar { height: auto }
 
 /* The default plugin settings sub-tab (src/PluginDefaultSettingsTab.tsx). */
 .cw-plugin-default__facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--fx-dens-gap-md) var(--fx-dens-gap-xl); margin: 0; font-size: var(--fx-type-root-md) }

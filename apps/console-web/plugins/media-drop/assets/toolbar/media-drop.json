@@ -1,0 +1,93 @@
+{
+  "$axf": "asset@1",
+  "type": "toolbar",
+  "id": "media-drop",
+  "name": "Media Drop",
+  "version": "1.2.0",
+  "description": "The Media Drop page toolbar: read the files again, make a folder, open Voice Cut, open the page by itself in a browser tab, and pause, resume or clear the uploads.",
+  "author": "AmberX AXF",
+  "tags": [
+    "page",
+    "media-drop",
+    "media"
+  ],
+  "data": {
+    "scope": "view:media-drop",
+    "variant": "icons-labels",
+    "align": "start",
+    "showSearch": false,
+    "overflow": {
+      "when": "auto",
+      "keep": 2,
+      "label": "More"
+    },
+    "groups": [
+      {
+        "id": "files",
+        "label": "Files",
+        "items": [
+          {
+            "id": "refresh",
+            "icon": "refresh",
+            "label": "Refresh",
+            "action": "handler:mediadrop.refresh",
+            "priority": 300,
+            "overflow": "never"
+          },
+          {
+            "id": "new-folder",
+            "icon": "plus",
+            "label": "New folder",
+            "action": "handler:mediadrop.new-folder",
+            "priority": 280
+          },
+          {
+            "id": "voice-cut",
+            "icon": "cut",
+            "label": "Voice Cut",
+            "action": "handler:mediadrop.voice-cut",
+            "priority": 270
+          },
+          {
+            "id": "open-tab",
+            "icon": "external",
+            "label": "Pop out to a tab",
+            "action": "handler:mediadrop.open-tab",
+            "visibleWhen": "!standalone",
+            "priority": 240
+          }
+        ]
+      },
+      {
+        "id": "uploads",
+        "label": "Uploads",
+        "items": [
+          {
+            "id": "pause-all",
+            "icon": "pause",
+            "label": "Pause all",
+            "action": "handler:mediadrop.pause-all",
+            "visibleWhen": "uploading>0",
+            "priority": 260
+          },
+          {
+            "id": "resume-all",
+            "icon": "play",
+            "label": "Resume all",
+            "action": "handler:mediadrop.resume-all",
+            "visibleWhen": "stopped>0",
+            "priority": 250
+          },
+          {
+            "id": "tidy-finished",
+            "icon": "check",
+            "label": "Clear finished",
+            "action": "handler:mediadrop.tidy-finished",
+            "visibleWhen": "finished>0",
+            "priority": 200
+          }
+        ]
+      }
+    ]
+  }
+}
