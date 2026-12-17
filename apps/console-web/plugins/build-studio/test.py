@@ -460,7 +460,7 @@ def run_rules(mode: str) -> None:
           and b2["brief"].index("Step: Add a button") < b2["brief"].index("Files this step") < b2["brief"].index("Done means:"),
           "the brief template: rules, step, its files, then Done means with the step's own checks first")
     run0 = get("pipeline/running")
-    check(run0["running"] == [] and run0["control"]["cap"] == 1, "GET pipeline/running: nothing in the pipeline yet, with the brake")
+    check(run0["running"] == [] and run0["control"]["cap"] == M.CAP, "GET pipeline/running: nothing in the pipeline yet, with the brake")
     check(get(f"pipeline/groups?id={pid}")["groups"] == [[sid0]], "GET pipeline/groups: one build's parallel groups")
     want_b, want_s = ts_fields("QueuedBuild"), ts_fields("PipelineStep")
     nxt = get("pipeline/next")["next"][0]
@@ -628,13 +628,28 @@ def run_brake(mode: str) -> None:
     post("send", {"id": a["id"], "to": "queued"})
     post("send", {"id": b["id"], "to": "queued"})
     c = get("state")["control"]
-    check(c["cap"] == M.CAP == 1 and c["active"] == 0 and c["room"] == 1 and not c["paused"], "the cap is contract.json's (1), nothing running, room for one")
+    check(c["cap"] == M.CAP == 2 and (c["capMin"], c["capMax"], c["capDefault"]) == (1, 5, 2) and c["capLog"] == [] and c["active"] == 0 and c["room"] == 2 and not c["paused"],
+          "builds at once starts at contract.json's default (2, range 1 to 5), nothing running, room for two")
+    for bad in (0, 6, "x", True, None):
+        post("pipeline/cap", {"cap": bad}, 400)
+    check(get("state")["control"]["cap"] == 2 and get("state")["control"]["capLog"] == [], "builds at once: outside 1 to 5 (or not a number) is refused and changes nothing")
+    c = post("pipeline/cap", {"cap": 1, "why": "one at a time"})["control"]
+    lg = c["capLog"]
+    check(c["cap"] == 1 and c["room"] == 1 and len(lg) == 1 and lg[0]["from"] == 2 and lg[0]["to"] == 1 and lg[0]["at"] and lg[0]["why"] == "one at a time" and "by" in lg[0],
+          "builds at once: set to 1, logged with who, when, from and to")
     check([x["id"] for x in get("pipeline/next?limit=5")["next"]] == [a["id"]], "pipeline/next hands out no more than the cap, whatever the limit")
     post("pipeline/report", {"id": a["id"], "status": "building"})
     check(get("pipeline/next?limit=5")["next"] == [] and get("state")["control"]["room"] == 0, "full: pipeline/next hands out nothing")
     r = post("pipeline/report", {"id": b["id"], "status": "building"}, 409)
     check("full" in r["detail"] and get(f"item/{b['id']}")["item"]["status"] == "queued", "full: a report that starts a second build is refused")
     check(post("pipeline/report", {"id": b["id"], "status": "failed", "note": "gave up"})["item"]["status"] == "failed", "full: giving up on a queued build is still allowed")
+    c = post("pipeline/cap", {"cap": 2})["control"]
+    check(c["cap"] == 2 and c["room"] == 1 and len(c["capLog"]) == 2, "builds at once: raising it makes room on the next pass, no code change")
+    c = post("pipeline/cap", {"cap": 1})["control"]
+    check(c["cap"] == 1 and c["room"] == 0 and get(f"item/{a['id']}")["item"]["status"] == "building", "builds at once: lowering it never stops a running build")
+    p = post("pipeline/pause", {"why": "keeps the cap"})["control"]
+    post("pipeline/resume")
+    check(p["cap"] == 1 and len(get("state")["control"]["capLog"]) == 3, "pause and resume keep builds at once and its log")
     post("recall", {"id": b["id"]})
     post("send", {"id": b["id"], "to": "queued"})
     p = post("pipeline/pause", {"why": "testing the brake"})["control"]
@@ -654,6 +669,13 @@ def run_brake(mode: str) -> None:
     check(r["understood"] and r["control"]["paused"] and get("state")["control"]["why"] == "said: Pause the pipeline", "voice: pause the pipeline")
     r = post("say", {"text": "resume the pipeline"})
     check(r["understood"] and not r["control"]["paused"], "voice: resume the pipeline")
+    r = post("say", {"text": "Set builds at once to 2."})
+    check(r["understood"] and r["control"]["cap"] == 2 and r["control"]["capLog"][-1]["why"] == "said: Set builds at once to 2" and "2" in r["say"], "voice: set builds at once to 2")
+    r = post("say", {"text": "set builds at once to three"})
+    check(r["understood"] and r["control"]["cap"] == 3, "voice: a number said as a word")
+    post("say", {"text": "set builds at once to 9"}, 400)
+    check(get("state")["control"]["cap"] == 3, "voice: outside the range is refused")
+    post("pipeline/cap", {"cap": 1})
     post("pipeline/report", {"id": b["id"], "status": "failed", "note": "make room"})
     c = post("add", {"title": "Fix cap", "steps": ["one"]})["item"]
     post("send", {"id": c["id"], "to": "queued"})
@@ -677,8 +699,56 @@ def run_brake(mode: str) -> None:
     check(post("pipeline/report", {"id": c["id"], "status": "failed", "note": "fix cap reached"})["item"]["status"] == "failed", "fix cap: the build is reported failed instead")
     doc = (HERE / "PIPELINE.md").read_text()
     check(f"`fixCap` is {M.FIX_CAP}" in doc, "PIPELINE.md states contract.json's fixCap")
-    check(f"`cap` is {M.CAP}" in doc and "pipeline/pause" in doc, "PIPELINE.md states the cap contract.json sets and the pause routes")
+    check(f"`cap` is {M.CAP} by default, from {M.CAP_MIN} to {M.CAP_MAX}" in doc and "pipeline/pause" in doc and "pipeline/cap" in doc,
+          "PIPELINE.md states the cap's default and range from contract.json, the pause routes and the cap route")
 
+
+
+def run_side_by_side(mode: str) -> None:
+    """Builds at once on the driver's passes: two run side by side, a third waits; lowering never stops a running build,
+    raising makes room on the next pass; every change is logged; pause still stops every start."""
+    print(f"\nBuild Studio (builds at once: side by side, {mode})")
+    fresh(mode)
+    ids = []
+    for t in ("Side A", "Side B", "Side C"):
+        it = post("add", {"title": t, "steps": ["one"]})["item"]
+        post("send", {"id": it["id"], "to": "queued"})
+        ids.append(it["id"])
+    a, b, c = ids
+    check(get("state")["control"]["cap"] == 2, "side by side: the limit starts at 2")
+    nxt = [x["id"] for x in get("pipeline/next?limit=5")["next"]]
+    check(nxt == [a, b], "side by side: a pass at limit 2 hands out the first two queued builds, not the third")
+    for i in (a, b):
+        check(post("pipeline/report", {"id": i, "status": "building"})["item"]["status"] == "building", "side by side: a queued build starts within the limit")
+    st = get("state")["control"]
+    check(st["active"] == 2 and st["room"] == 0 and get("pipeline/next?limit=5")["next"] == [], "side by side: two run, the next pass hands out nothing")
+    r = post("pipeline/report", {"id": c, "status": "building"}, 409)
+    check("full" in r["detail"] and get(f"item/{c}")["item"]["status"] == "queued", "side by side: the third waits (a start report is refused)")
+    st = post("pipeline/cap", {"cap": 1, "why": "lower while two run"})["control"]
+    check(st["cap"] == 1 and st["active"] == 2 and st["room"] == 0
+          and [get(f"item/{i}")["item"]["status"] for i in (a, b, c)] == ["building", "building", "queued"],
+          "lowering to 1 while two run stops neither and starts nothing")
+    check(get("pipeline/next?limit=5")["next"] == [], "lowered: the next pass starts nothing new")
+    post("pipeline/report", {"id": a, "status": "built"})
+    post("pipeline/report", {"id": a, "status": "landing"})
+    post("pipeline/report", {"id": a, "status": "landed"})
+    check(get("state")["control"]["active"] == 1 and get("pipeline/next")["next"] == [], "lowered: one finished, one still runs at limit 1, the third still waits")
+    st = post("pipeline/cap", {"cap": 2, "why": "raise again"})["control"]
+    check(st["room"] == 1 and [x["id"] for x in get("pipeline/next?limit=5")["next"]] == [c], "raising it lets the next queued build start on the next pass")
+    lg = get("state")["control"]["capLog"]
+    check([(e["from"], e["to"], e["why"]) for e in lg] == [(2, 1, "lower while two run"), (1, 2, "raise again")] and all(e["at"] for e in lg),
+          "each change is in the record (from, to, when, why)")
+    post("pipeline/cap", {"cap": 2})
+    check(len(get("state")["control"]["capLog"]) == 2, "setting the same value again adds nothing to the record")
+    post("pipeline/pause", {"why": "side by side"})
+    post("pipeline/cap", {"cap": 5})
+    st = get("state")["control"]
+    check(st["paused"] and st["cap"] == 5 and st["room"] == 0 and get("pipeline/next?limit=5")["next"] == [], "pause still stops every start, whatever the limit")
+    r = post("pipeline/report", {"id": c, "status": "building"}, 409)
+    check("paused" in r["detail"], "paused: a start report is refused even with room under the limit")
+    post("pipeline/resume")
+    check(post("pipeline/report", {"id": c, "status": "building"})["item"]["status"] == "building", "resume: the waiting build starts")
+    check(BS.BuildStudioService().control()["cap"] == 5, "build-studio@1 control() reads the same setting the route wrote")
 
 
 def run_brake_ui() -> None:
@@ -702,7 +772,15 @@ def run_brake_ui() -> None:
     check("brake.paused" in o and "brake.why" in o and "brake.by" in o and "brake.cap" in o and "brake.fixCap" in o and "brake.room" in o,
           "the Orchestrator banner shows the brake: who paused, when and why, or how many run of the cap, and the fix cap")
     st = get("state")
-    check(isinstance(st.get("control"), dict) and {"paused", "why", "by", "at", "cap", "fixCap", "room"} <= set(st["control"]),
+    idx, orch = web["index.tsx"], web["orchestrator.tsx"]
+    act = idx[idx.index("'build-studio.builds-at-once'"):][:600]
+    tgt = orch[orch.index("setting:build-studio.builds-at-once"):][:1200]
+    check("setBuildsAtOnce(" in act and "set: (value)" in tgt and "setBuildsAtOnce(v)" in tgt and "onChange={(v) => void setBuildsAtOnce(v)}" in orch
+          and "getStore().state?.control?.cap" in tgt,
+          "the command (action and control target) and the Build Studio picker change the same setting (setBuildsAtOnce → pipeline/cap) and read it back from the brake")
+    check("op('pipeline/cap'" in web["api.ts"] and "'build-studio.builds-at-once'" in web["index.tsx"] and "setting:build-studio.builds-at-once" in o and "brake.capLog" in o,
+          "builds at once: the page's picker, a console-control target and action, through the server's pipeline/cap")
+    check(isinstance(st.get("control"), dict) and {"paused", "why", "by", "at", "cap", "capMin", "capMax", "capDefault", "capLog", "fixCap", "room"} <= set(st["control"]),
           "GET state carries control with every field the banner reads")
 
 
@@ -920,6 +998,7 @@ for mode in ("local", "cutover"):
     run_framework_rules(mode)
     run_apps(mode)
     run_brake(mode)
+    run_side_by_side(mode)
 run_brake_ui()
 run_type_app_ui()
 run_by_app_ui()
