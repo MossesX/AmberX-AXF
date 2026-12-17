@@ -118,3 +118,28 @@ One line per round of the automatic pipeline build-out loop (spec `/root/axf-arc
   (toolbar asset, checked while paused, stays out of More on a phone), the banner shows who paused, when and why or
   active / cap / room and the fix cap, and pause / resume are console-control actions too.
   Build Studio test.py `run_brake_ui` locks it. PR #1199. <!-- axf-plugin:pipeline-v1 -->
+- 2026-12-17 jam fix (Fable, build `p-96427b00`): built into the driver, not a rule. `collect` no longer reports a
+  crashed or failed step failed: `server/jam.py` re-runs it in a fresh session (try 2 and 3 on Fable with the failure
+  and the last log tail), then a Fable fix run (it reads the failures and the fix library when there is one), then one
+  more run; the try shows in the step's result in Build Studio; stages are git refs in the build's worktree
+  (`refs/pv1-jam/<step>/<stage>`), no data file. Only then the driver reports the build failed (`fail_blocked`), which
+  frees the line, and the next queued build starts in the same pass. A failed launch is tried three passes. Alerts
+  (`drive.py tell`): one per build and reason (`pipeline-v1:stuck:<id>:<reason>`), banner at once with what the driver
+  is doing, every channel at 15 min, and the axHub tool in `AXF_PIPELINE_ALERT_TOOL` when the phone has been offline
+  over 30 min. Open for Brett: axHub has no text or mail service yet, so that variable is unset and an offline phone
+  gets the banner alert "Pipeline alerts can't reach the phone" instead. test.py covers each line. <!-- axf-plugin:pipeline-v1 -->
+- 2026-12-17 a dead login is not a crash (Fable, build `p-96427b00`). Why: on Dec 16 the hulu0241 login ended ("this
+  login reached its time limit and cannot be renewed"), step 1 of Notes & Tasks died in 4 seconds, the driver called it
+  a crash and the line was held over 21 hours. Two causes: `claude-workers.mjs hit` did not know that message (its
+  AUTH_RE does now), and the driver had no notion of a login. Now `collect` (and `collect-fix`) ask the router first:
+  a run that ended on a sign-in failure marks the account out (`limit <name> --kind auth`, until 10 min after the dead
+  run, never extended by later passes), counts no try and runs the same stage again on the account the routing gives
+  next for the same model (the one build account, else the router's pick, else the console's account). With none left
+  the build waits: its note and the step's result say which account needs a sign-in, nothing behind it is taken or
+  failed, `run-step` and `fix-pr` launch nothing onto a login known to be dead, and when the account's time out is
+  over the run starts again by itself (a dead login ends in seconds and costs nothing; a live one carries on). One
+  alert per account (`pipeline-v1:signin:<account>`, error = every channel, opens Claude accounts), raised once and
+  resolved when the launcher's events show the account working again. No data file: the step's result text and the
+  router's own limits are the record. Not done: the alert opens the Claude accounts page (that account's Sign in
+  button is there), it does not start the sign-in itself, since starting one is Brett's held call; and a sign-in is
+  noticed at the next try (within 10 minutes), not at once. <!-- axf-plugin:pipeline-v1 -->

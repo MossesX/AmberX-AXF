@@ -115,8 +115,17 @@ VPS host from a cron line (every 2 minutes, under flock), because the hands (git
 with the host's logins) are there and not in the console container; it reads `pipeline/next`, `pipeline/running` and
 `pipeline/groups`, reports through `pipeline/report`, and posts what each pass did to the plugin, so
 `pipeline/status` (the Orchestrator's banner) shows the adapter, its state (`ready`, `working`, `stuck`, `paused`,
-`off`) and the driver's last pass. A build that can't move **holds the line** (the cap keeps the queue behind it) and
-Brett gets one alert for it; nothing is skipped. The brake above is unchanged and is the only thing that decides how
+`off`) and the driver's last pass. **A crashed step never holds the line:** a step whose run crashed or failed re-runs
+by itself in a fresh session (3 tries, the second and third on Fable with the failure and the last log tail; the try
+is shown in the step's result), then a Fable fix run reads the failures and one more run follows; only then is the
+step failed and the build reported `failed`, which frees the line for the next queued build. **A dead login is not a crash:** a run that ends on a sign-in failure uses no
+try; the step runs again on the next account the routing allows for the same model, or the build waits (its status
+says which account needs a sign-in), nothing behind it is failed, Brett is told once which account to sign in, and the
+step runs again by itself when the account is back. Anything else that can't
+move (CI silent, a PR that won't land) **holds the line** (the cap keeps the queue behind it); nothing is skipped.
+Never silent: one alert per build and stuck reason, in the banner at once with what the driver is already doing, on
+every channel once it is 15 minutes old, and by an axHub text or mail tool when the phone has been offline over 30
+minutes. The brake above is unchanged and is the only thing that decides how
 much runs. To install another pipeline instead: a plugin whose server part calls
 `plugin_services.provide("build-pipeline@1", adapter, folder)` with `status() / accept(item) / recall(item)`, and that
 reports through the route above.

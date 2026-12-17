@@ -73,7 +73,9 @@ const DAY = 24 * HOUR;
 /** No reset time in the message: 5 hours (the shortest subscription window). A dead login gets another try sooner. */
 const COOLDOWN = { usage: 5 * HOUR, auth: 10 * 60e3 };
 const LIMIT_RE = /hit your (?:weekly |daily |session |5-hour )?limit|usage limit reached|out of credits|credit balance is too low/i;
-const AUTH_RE = /invalid api key|please run \/login|oauth token (?:has )?expired|authentication_error|not logged in/i;
+// "Failed to authenticate: this login reached its time limit and cannot be renewed" (Dec 17 2026: an expired login
+// read as a plain crash and held the pipeline for 21 hours)
+const AUTH_RE = /invalid api key|please run \/login|oauth token (?:has )?expired|authentication_error|authentication_failed|not logged in|failed to authenticate|login reached its time limit|cannot be renewed/i;
 
 const readJson = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 
