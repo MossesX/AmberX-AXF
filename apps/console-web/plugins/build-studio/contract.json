@@ -40,8 +40,8 @@
     "description": "The one template for a step's brief (server/pipeline.py step_brief): the rules, the step, the files it may touch, then 'Done means' = the step's own checks first, then these defaults. A step is done only when every line holds.",
     "doneMeans": [
       "Only the files this step lists changed (or, if it lists none, only what the step text needs).",
-      "The plugin or app tests that cover those files pass, and nothing that passed before fails now.",
-      "Every rule above is kept; anything a rule's check enforces still passes.",
+      "The plugin or app tests that cover those files pass (`node framework/cli/ci-scope.mjs tests --run` runs exactly what CI runs for this change; never a whole-repo sweep), and nothing that passed before fails now.",
+      "Every rule above is kept; anything a rule's check enforces still passes (`node framework/cli/framework-rules.mjs check` runs the framework rules' checks for this change and names any rule it breaks).",
       "The result says in one or two lines what changed and how it was tested."
     ]
   },
@@ -82,6 +82,8 @@
     { "id": "all",    "label": "All builds",    "help": "Every build reads it." },
     { "id": "ui",     "label": "UI builds",     "help": "Builds that add or change anything on screen." },
     { "id": "server", "label": "Server builds", "help": "Builds that change a server part, a route or a service." },
-    { "id": "data",   "label": "Data builds",   "help": "Builds that change tables, stores or what is kept." }
+    { "id": "data",   "label": "Data builds",   "help": "Builds that change tables, stores or what is kept." },
+    { "id": "app",    "label": "Apps",          "help": "Builds that make or change an app (framework rules use it)." },
+    { "id": "plugin", "label": "Plugins",       "help": "Builds that make or change a console plugin (framework rules use it)." }
   ]
 }

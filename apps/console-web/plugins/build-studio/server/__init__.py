@@ -532,8 +532,8 @@ async def rule_undo(request: Request) -> dict[str, Any]:
 
 @router.post("/rules-seed")
 async def rules_seed(request: Request) -> dict[str, Any]:
-    """Add Build Studio's seed rule ("Every action is a command") if it was never seeded. Idempotent: a second run adds
-    nothing, and a seeded rule that was deleted stays deleted."""
+    """Bring in the framework rules (framework/schemas/framework-rules.json) never brought in. The store does this on
+    every load, so this only answers what is new; idempotent, and a framework rule that was deleted stays deleted."""
     by = _by(request)
     out = _write(lambda d: {"added": [r["id"] for r in R.seed(d, by)], "rules": len(d["rules"])}, by)
     return {**out, "say": f"Seeded {len(out['added'])} rule{'' if len(out['added']) == 1 else 's'}." if out["added"] else "Already seeded; nothing added."}

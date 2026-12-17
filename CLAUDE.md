@@ -72,6 +72,7 @@ node framework/cli/persist.mjs                      # where shared data is read 
 node framework/cli/project.mjs validate --all       # every project manifest (also: list, rules, init, schema)
 node framework/cli/claude-project.mjs [dir] --dry-run --yes   # what claude-project would do in a folder
 node framework/spec/check-project-fixtures.mjs      # JS validator vs reference fixtures
+node framework/cli/axf.mjs rules [list|show|brief --scope ui|checks|run|validate|check]   # the framework's own rules (framework/schemas/framework-rules.json); `check` = the rules a change breaks, named in plain words (CI names them too)
 node framework/cli/rebake.mjs [status|apply <app>]  # apps whose baked src/axf is behind the framework; re-bake one
 node framework/cli/watch-live.mjs targets|list      # Watch live: apps this checkout touches / live previews (axf focus <app> [route] [selector])
 claude-sync status                                  # Claude files + shared data sync with the hub

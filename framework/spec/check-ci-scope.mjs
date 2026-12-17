@@ -1,6 +1,7 @@
 // ci-scope@1 self-test (build rule ci-only-what-changed): the path → part map on sample file lists, the modes (a build's
 // branch, main after a merge with the switch off and on, code with no green run), the runOnMainAfterMerge switch read,
-// written and copied to GitHub (never committed), the light checks, and the workflow wiring (every heavy job waits on ci-scope and reads its
+// written and copied to GitHub (never committed), the light checks, the tests in scope (ci-checks.mjs entries by the
+// paths they cover, console plugins and the plugins that need them; one pick for CI and a build's test step), and the workflow wiring (every heavy job waits on ci-scope and reads its
 // part), and the changed-file list on shallow and partial clones (merge-base diff, two-dot fallback, unreadable =
 // everything, nothing fetched or deepened). Run: node framework/spec/check-ci-scope.mjs
 import assert from 'node:assert/strict';
@@ -12,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import {
   PARTS, CODE_PARTS, FLAG_KEY, FLAG_REL, FLAG_VAR, partsOf, partsFor, partsOutputs, readFlag, ciFlag, flagFile, writeFlag, flagText, setFlag, mirrorFlag, mirroredFlag, testedCandidates,
   scopeFor, sameCode, lightCommands, touchedPlugins, diffFiles, diffEnds, changedFiles,
+  TEST_JOBS, PLUGINS_REL, loadChecks, pluginGraph, pluginsToTest, testScope, testOutputs, testCommands, pluginTestCommands, workflowPluginSteps, pluginStepIf,
 } from '../cli/ci-scope.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -271,6 +273,99 @@ await t('light checks: validators always, console type-check, the touched plugin
   assert.equal(scopeFor(['apps/console-web/x.ts']).console, true);
 });
 
+// ------------------------------------------------------------------ tests in scope (framework/cli/ci-checks.mjs + console plugins)
+
+const CHECKS = await loadChecks();
+const GRAPH = pluginGraph();
+const scope = (files) => testScope(files, { checks: CHECKS, graph: GRAPH });
+// a synthetic plugin graph: b needs a's capability, c needs b by id, d stands alone
+const G = [
+  { folder: 'a', id: 'x.a', caps: ['cap-a@1'], needs: [] },
+  { folder: 'b', id: 'x.b', caps: ['cap-b@1'], needs: ['service:cap-a@1'] },
+  { folder: 'c', id: 'x.c', caps: [], needs: ['plugin:x.b'] },
+  { folder: 'd', id: 'x.d', caps: [], needs: ['cap-z@1'] },
+  { folder: 'e', id: 'x.e', caps: [], needs: ['cap-b@1'] },   // an entry without the service: prefix still counts
+];
+
+await t('ci-checks registry: unique ids, a known job, a command, paths that exist, no console plugin named', () => {
+  assert.ok(CHECKS.length > 100, `${CHECKS.length} checks`);
+  const ids = CHECKS.map((c) => c.id);
+  assert.equal(new Set(ids).size, ids.length, 'ids are unique');
+  const tracked = spawnSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 256 << 20 }).stdout.split('\n');
+  for (const c of CHECKS) {
+    assert.ok(/^[a-z0-9][a-z0-9-]*$/.test(c.id), `id ${c.id}`);
+    assert.ok(TEST_JOBS.includes(c.job), `${c.id}: job ${c.job}`);
+    assert.ok(typeof c.run === 'string' && c.run.trim(), `${c.id}: run`);
+    assert.ok(Array.isArray(c.paths) && c.paths.length, `${c.id}: paths`);
+    for (const p of c.paths) {
+      assert.ok(tracked.some((f) => f.startsWith(p)), `${c.id}: no tracked file starts with ${p}`);
+      assert.doesNotMatch(p, new RegExp(`^${PLUGINS_REL}/[^/]+`), `${c.id}: names a plugin folder (${p}); plugin tests are found in the plugin's folder`);
+    }
+    assert.doesNotMatch(c.run, new RegExp(`${PLUGINS_REL}/[a-z]`), `${c.id}: runs a plugin's file; that is a plugin step`);
+  }
+  for (const s of ['framework/cli/axf.mjs validate --framework', 'framework/cli/tracker.mjs --check', 'framework/cli/check-theme.mjs']) assert.ok(CHECKS.some((c) => c.always && c.run.includes(s)), `${s} runs on every code change`);
+});
+await t('plugin graph: dependents through provides / requires / optional, transitively, with and without the service: prefix', () => {
+  assert.deepEqual(pluginsToTest(['a'], G), ['a', 'b', 'c', 'e']);
+  assert.deepEqual(pluginsToTest(['b'], G), ['b', 'c', 'e']);
+  assert.deepEqual(pluginsToTest(['d'], G), ['d']);
+  assert.deepEqual(pluginsToTest([], G), []);
+  assert.ok(GRAPH.length > 20 && GRAPH.every((p) => p.folder && !p.folder.startsWith('_')), 'the real graph reads every plugin.json');
+  // the real graph: a plugin that provides a capability brings in every plugin needing it
+  const provider = GRAPH.find((p) => p.caps.some((c) => GRAPH.some((q) => q.needs.some((e) => e.replace(/^service:/, '') === c))));
+  assert.ok(provider, 'some plugin provides a capability another needs');
+  const needers = GRAPH.filter((q) => q.needs.some((e) => provider.caps.includes(e.replace(/^service:/, '')))).map((q) => q.folder);
+  for (const q of needers) assert.ok(pluginsToTest([provider.folder], GRAPH).includes(q), `${q} needs ${provider.folder}`);
+});
+await t('one plugin changed: only that plugin\'s and its dependents\' tests, the checks that cover plugins, never every plugin', () => {
+  const lone = GRAPH.find((p) => pluginsToTest([p.folder], GRAPH).length === 1);
+  assert.ok(lone, 'a plugin nothing needs');
+  const s = scope([`${PLUGINS_REL}/${lone.folder}/web/index.tsx`, `${PLUGINS_REL}/${lone.folder}/server/routes.py`]);
+  assert.equal(s.all, false, s.why);
+  assert.deepEqual(s.plugins, [lone.folder]);
+  assert.deepEqual(s.touchedPlugins, [lone.folder]);
+  for (const id of ['axf-data-postgres', 'init-templates', 'deploy-dryrun-host-services']) assert.ok(!s.checks.engine.includes(id), `${id} does not run for a plugin change`);
+  for (const c of CHECKS.filter((x) => x.always)) assert.ok(s.checks[c.job].includes(c.id), `${c.id} (always) runs`);
+  assert.ok(s.checks.engine.length < CHECKS.filter((c) => c.job === 'engine').length, 'the sweep is cut down');
+  const o = testOutputs(s);
+  assert.equal(o.plugins, ` ${lone.folder} `);
+  const cmds = testCommands({ job: 'plugins', plugins: o.plugins, checks: CHECKS, folders: GRAPH.map((p) => p.folder), exists: (p) => /\/test\.py$/.test(p) });
+  assert.deepEqual(cmds.map((c) => c.run), [`python3 ${PLUGINS_REL}/${lone.folder}/test.py`]);
+  // a provider brings its dependents in
+  const prov = GRAPH.find((p) => pluginsToTest([p.folder], GRAPH).length > 1);
+  assert.deepEqual(scope([`${PLUGINS_REL}/${prov.folder}/plugin.json`]).plugins, pluginsToTest([prov.folder], GRAPH));
+});
+await t('shared framework code, CI itself, an unknown path or no file list: everything', () => {
+  for (const f of ['framework/core/engines/x.ts', 'framework/react/x.tsx', 'framework/ui/axf.css', 'framework/schemas/asset-types.json', 'framework/libs/x/a.ts', 'framework/assets/theme/x.json', 'framework/spec/fixtures/a.json', '.github/workflows/android.yml']) {
+    const s = scope([`${PLUGINS_REL}/x/a.ts`, f]);
+    assert.equal(s.all, true, f); assert.equal(s.plugins, '*'); assert.deepEqual(testOutputs(s), { 'engine-checks': '*', 'console-checks': '*', plugins: '*' });
+  }
+  const u = scope(['somewhere/new/tool.mjs']);
+  assert.equal(u.all, true); assert.deepEqual(u.unknown, ['somewhere/new/tool.mjs']);
+  assert.equal(scope(null).all, true); assert.equal(scope(['*']).all, true);
+  const all = testCommands({ job: 'engine', engine: '*', checks: CHECKS });
+  assert.equal(all.length, CHECKS.filter((c) => c.job === 'engine').length, '* runs every engine check');
+});
+await t('a change outside the plugins: the checks covering it and every plugin\'s tests; docs only: nothing', () => {
+  const s = scope(['deploy/host-services/axf-hostd.mjs']);
+  assert.equal(s.all, false, s.why);
+  assert.equal(s.plugins, '*');
+  assert.ok(s.checks.engine.includes('deploy-host-services-test-hostd'));
+  assert.ok(!s.checks.engine.includes('axf-data-postgres'));
+  const d = scope(['_claude/THREADS.md', 'README.md', 'docs/guide.md']);
+  assert.deepEqual([d.all, d.checks.engine, d.checks.console, d.plugins], [false, [], [], []]);
+  assert.deepEqual(testOutputs(d), { 'engine-checks': '', 'console-checks': '', plugins: '' });
+  assert.deepEqual(testOutputs(s, { mode: 'main-skip' }), { 'engine-checks': '', 'console-checks': '', plugins: '' });
+  assert.deepEqual(testOutputs(s, { mode: 'everything' }), { 'engine-checks': '*', 'console-checks': '*', plugins: '*' });
+  // the plugin template is no plugin of its own: it counts as outside, so every plugin's tests run
+  assert.equal(scope([`${PLUGINS_REL}/_template/web/index.tsx`]).plugins, '*');
+});
+await t('plugin tests are found in the folder: test.py, toolbar.test.mjs, test.mts (what CI ran by glob)', () => {
+  const has = new Set([`${PLUGINS_REL}/p/test.py`, `${PLUGINS_REL}/p/toolbar.test.mjs`, `${PLUGINS_REL}/p/test.mts`]);
+  assert.deepEqual(pluginTestCommands('p', { exists: (f) => has.has(f) }).map((c) => c.run), [`python3 ${PLUGINS_REL}/p/test.py`, `node ${PLUGINS_REL}/p/toolbar.test.mjs`, `node --experimental-strip-types ${PLUGINS_REL}/p/test.mts`]);
+  assert.deepEqual(pluginTestCommands('q', { exists: () => false }), []);
+});
+
 // ------------------------------------------------------------------ the workflow
 
 const y = readFileSync(join(ROOT, '.github/workflows/android.yml'), 'utf8');
@@ -300,6 +395,43 @@ await t('android.yml: every heavy job waits on ci-scope and runs only on its par
   // Gradle runs nowhere else
   for (const id of ['cheap', 'light', 'engine', 'console']) assert.doesNotMatch(job(id), /assembleDebug|publishToMavenLocal|gradle [a-z:]/i, `${id} runs no Gradle`);
   assert.match(job('android'), /assembleDebug/); assert.match(job('android'), /publishToMavenLocal/);
+});
+await t('android.yml: the jobs run the tests ci-scope picked, the same pick as a build\'s test step', () => {
+  const b = job('ci-scope');
+  for (const k of ['engine-checks', 'console-checks', 'plugins']) assert.match(b, new RegExp(`\\n      ${k}: \\$\\{\\{ steps\\.s\\.outputs\\.${k} \\}\\}`), `output ${k}`);
+  assert.ok(job('engine').includes('node framework/cli/ci-scope.mjs run --job engine --ids "${{ needs.ci-scope.outputs.engine-checks }}"'));
+  assert.ok(job('console').includes('node framework/cli/ci-scope.mjs run --job console --ids "${{ needs.ci-scope.outputs.console-checks }}"'));
+  assert.ok(job('console').includes('node framework/cli/ci-scope.mjs run --job plugins --plugins "${{ needs.ci-scope.outputs.plugins }}"'));
+  // nothing of the registry runs twice: no workflow step repeats a registry command
+  for (const c of CHECKS.filter((x) => !x.run.includes('\n'))) assert.ok(!new RegExp(`\\n\\s+(- )?run: ${c.run.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*(#|\\n)`).test(job(c.job)), `${c.id} is also a workflow step`);
+  // no glob over every plugin's tests is left in the workflow
+  assert.doesNotMatch(y, /plugins\/\[!_\]\*\//);
+  // every plugin step: run on one line, and either the plugin-scope condition or none (runs always), nothing else,
+  // so the build's test step (which reads them from here) picks exactly what CI runs
+  const steps = workflowPluginSteps(y);
+  assert.ok(steps.length >= 10, `${steps.length} plugin steps`);
+  for (const s of steps) assert.ok(s.scoped || s.if === '', `line ${s.line}: a plugin step's if must be ${pluginStepIf(s.folder)} or none (has ${s.if})`);
+  const marked = y.split('\n').filter((l) => /^\s+(- )?run: .*axf-plugin:/.test(l)).length;
+  assert.equal(steps.length, marked, 'every marked run line is a step the test step reads');
+  // the test step = CI: for one plugin, run-mode commands (the jobs) plus the scoped workflow steps CI runs by if:
+  const folder = steps.find((s) => s.scoped).folder;
+  const o = testOutputs(scope([`${PLUGINS_REL}/${folder}/web/x.tsx`]));
+  const local = testCommands({ job: 'all', engine: o['engine-checks'], console: o['console-checks'], plugins: o.plugins, checks: CHECKS, workflow: y, folders: GRAPH.map((p) => p.folder) });
+  const ci = [...testCommands({ job: 'engine', engine: o['engine-checks'], checks: CHECKS }), ...testCommands({ job: 'console', console: o['console-checks'], checks: CHECKS }), ...testCommands({ job: 'plugins', plugins: o.plugins, checks: CHECKS, folders: GRAPH.map((p) => p.folder) })];
+  const ciSteps = steps.filter((s) => s.if === '' || o.plugins.includes(` ${s.folder} `)).map((s) => s.run);
+  assert.deepEqual(local.map((c) => c.run).sort(), [...ci.map((c) => c.run), ...ciSteps].sort());
+});
+await t('ci-scope.mjs tests: the CLI picks what testScope picks (a build\'s test step)', () => {
+  const lone = GRAPH.find((p) => pluginsToTest([p.folder], GRAPH).length === 1);
+  const f = `${PLUGINS_REL}/${lone.folder}/web/x.tsx`;
+  const r = spawnSync(process.execPath, [CLI, 'tests', '--json', f], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const j = JSON.parse(r.stdout);
+  const s = scope([f]);
+  assert.deepEqual([j.all, j.plugins, j.checks], [s.all, s.plugins, s.checks]);
+  const l = spawnSync(process.execPath, [CLI, 'tests', f], { encoding: 'utf8' });
+  assert.equal(l.status, 0, l.stderr);
+  assert.ok(!l.stdout.split('\n').some((x) => x.startsWith('init-templates\t')), 'a plugin change does not init every template');
 });
 await t('android.yml: the always-on cheap checks stay light (Node only) and hold validate, tracker --check and this check', () => {
   const b = job('cheap');

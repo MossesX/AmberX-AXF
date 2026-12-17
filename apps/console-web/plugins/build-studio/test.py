@@ -31,6 +31,12 @@ sys.path.insert(0, str(REPO / "services/axf-data"))
 tok = TMP / "tokens.json"
 tok.write_text(json.dumps({"tokens": [{"id": "c", "sub": "svc:console", "sha256": hashlib.sha256(b"t").hexdigest(), "grants": {"*": ["admin"]}}]}))
 os.environ["AXF_DATA_TOKENS_FILE"] = str(tok)
+# the framework rules the store brings in: one rule (the real file's "Every action is a command") unless a test writes more
+FW_RULES = TMP / "framework-rules.json"
+FW_REAL = json.loads((REPO / "framework/schemas/framework-rules.json").read_text())
+FW_ONE = [r for r in FW_REAL["rules"] if r["id"] == "every-action-is-a-command"]
+FW_RULES.write_text(json.dumps({**FW_REAL, "rules": FW_ONE}))
+os.environ["AXF_FRAMEWORK_RULES"] = str(FW_RULES)
 
 import data_store as ds  # noqa: E402
 import main as axf_data  # noqa: E402
@@ -153,8 +159,8 @@ def run_suite(mode: str) -> None:
     r = post("send", {"id": a["id"], "to": "pending"})
     check(r["item"]["status"] == "pending" and r["item"]["sentAt"], "planned → pending")
     r = post("send", {"id": a["id"], "to": "queued"})
-    check(r["item"]["status"] == "queued" and r["item"]["build"]["pipeline"]["note"] == PIPE.WAITING and r["item"]["build"]["pipeline"]["adapter"] == "none",
-          "pending → queued; with no pipeline on it waits: Waiting for pipeline")
+    check(r["item"]["status"] == "queued" and r["item"]["build"]["pipeline"]["note"] == PIPE.WAITING + " · 1 rule in every step's brief" and r["item"]["build"]["pipeline"]["adapter"] == "none",
+          "pending → queued; with no pipeline on it waits: Waiting for pipeline (with the framework rule its steps will carry)")
     post("send", {"id": a["id"], "to": "queued"}, 409)
     post("step-add", {"id": b["id"], "title": "Only step"})
     r = post("send", {"id": b["id"], "to": "queued", "emergency": True})
@@ -365,14 +371,16 @@ def run_rules(mode: str) -> None:
     print(f"\nBuild Studio rules ({mode})")
     fresh(mode)
     st = get("state")
-    check(st["rules"] == [] and st["ruleUndo"] == 0 and [x["id"] for x in st["ruleScopes"]][:4] == ["all", "ui", "server", "data"], "an older store has no rules yet; the scopes come from the contract")
+    check([r["id"] for r in st["rules"]] == ["every-action-is-a-command"] and st["ruleUndo"] == 0 and [x["id"] for x in st["ruleScopes"]][:4] == ["all", "ui", "server", "data"],
+          "an older store already lists the framework rules (one list); the scopes come from the contract")
     r = post("rules-seed")
-    check(r["added"] == ["r-every-action-is-a-command"], "seed adds exactly one rule")
+    check(r["added"] == [], "seed adds nothing: the store brought the framework rules in when it loaded")
     rules = get("rules")["rules"]
     seed = rules[0]
     check(len(rules) == 1 and seed["title"] == "Every action is a command" and seed["appliesTo"] == ["ui"] and seed["on"] and seed["order"] == 1
           and seed["text"].startswith("Every action on every screen (buttons, right-click items, toolbar items, menu items, row actions) is registered as a console-control@1 command")
-          and seed["text"].endswith("A build that adds UI adds the commands with it.") and seed["updatedBy"] == "Brett", "the seeded rule: title, text, UI builds, on, who")
+          and seed["text"].endswith("A build that adds UI adds the commands with it.") and seed["source"] == "framework" and seed["checks"] == FW_ONE[0]["checks"]
+          and seed["edited"] == [] and seed["createdBy"] == "framework-rules.json", "the framework rule: title, text, UI builds, on, its checks, who")
     check(post("rules-seed")["added"] == [] and len(get("rules")["rules"]) == 1, "seeding again adds nothing (idempotent)")
     a = post("rule-add", {"title": "Server rule", "text": "line one\nline two", "why": "because", "appliesTo": ["server"]})["rule"]
     b = post("rule-add", {"title": "Every build rule", "text": "always"})["rule"]
@@ -403,7 +411,7 @@ def run_rules(mode: str) -> None:
     check(plugin_services.get("build-studio@1").rules(["ui"]) == ui, "build-studio@1 rules(scopes) is the same one read")
     gone = post("rule-remove", {"id": "every action is a command"})["rule"]
     check(len(get("rules")["rules"]) == 3 and get("state")["ruleUndo"] == 1, "delete a rule (undo list grows)")
-    check(post("rules-seed")["added"] == [] and all(x["id"] != gone["id"] for x in get("rules")["rules"]), "a deleted seed rule stays deleted when seeding runs again")
+    check(post("rules-seed")["added"] == [] and all(x["id"] != gone["id"] for x in get("rules")["rules"]), "a deleted framework rule stays deleted when the store loads again")
     back = post("rule-undo")["rule"]
     check(back["id"] == gone["id"] and back["order"] == 2, "undo brings the rule back where it was")
     post("rule-undo", status=404)
@@ -830,6 +838,65 @@ def run_type_app_commands() -> None:
         post("remove", {"id": pid})
 
 
+def run_rules_tab_commands() -> None:
+    """Every control on the Rules tab is a command (voice, REST, MCP): the actions by name, and the boxes, the On switch
+    and the Applies to checkboxes as console-control targets the tab registers."""
+    print("\nBuild Studio (Rules tab controls as commands)")
+    index = (HERE / "web/index.tsx").read_text()
+    rules = (HERE / "web/rules.tsx").read_text()
+    inv_file = HERE.parent.parent / "src/control/inventory.json"   # generated and never committed: checked when it is there
+    inv = inv_file.read_text() if inv_file.exists() else None
+    for a in ("tab", "new-rule", "rule-add", "rule-select", "rule-close", "rule-menu", "rule-on", "rule-scope", "rule-edit",
+              "rule-move", "rule-remove", "rule-undo", "rule-copy", "rules-show-off", "sort", "col"):
+        check(f"actions.register('build-studio.{a}'," in index and (inv is None or f'"build-studio.{a}"' in inv), f"build-studio.{a}: a registered console-control action")
+    check("ruleDraft.get().trim()" in index and "useSyncExternalStore(ruleDraft.subscribe, ruleDraft.get)" in rules,
+          "the new-rule box, its target and build-studio.rule-add share one draft")
+    for t in ("'new-rule'", "'rule-on'", "'rule-title'", "'rule-text'", "'rule-why'", "`rule-applies-${x.id}`"):
+        check(f"fieldTarget({t}," in rules, f"setting:build-studio.{t.strip(chr(39)).strip('`')}: a console-control target on the Rules tab")
+    check(rules.count("useControlTargets(") == 2 and "address: `setting:build-studio.${id}`" in rules and "can: ['state', 'set', 'focus', 'open']" in rules,
+          "the Rules tab registers its fields as setting targets (state, set, focus, open)")
+    check(rules.count("axp-bs-editor-on") >= 2 and "textarea.axp-bs-editor-f${i}" in rules
+          and all(f'className="axp-bs-editor-f{i}"' in rules or f'axp-bs-editor-f{i}"' in rules for i in (1, 2, 3)),
+          "each target finds the control it names (the On switch, the Title, Rule and Why boxes)")
+
+
+def run_framework_rules(mode: str) -> None:
+    """One list: the Rules tab manages the framework rules (framework-rules.json). A field edited here keeps its value
+    when the file changes, the rest follows the file; a new file rule comes in after its neighbour; a deleted one stays
+    deleted; Build Studio's old seed row becomes the framework rule; the pipeline reads the same rows."""
+    print(f"\nBuild Studio framework rules, one list ({mode})")
+    two = [{**FW_ONE[0]}, {"id": "fw-two", "title": "Second", "text": "two", "on": True, "appliesTo": ["server"], "checks": ["check-x"], "why": "w"}]
+    FW_RULES.write_text(json.dumps({**FW_REAL, "rules": two}))
+    try:
+        fresh(mode)
+        own = post("rule-add", {"title": "Mine", "text": "my rule"})["rule"]
+        check([r["id"] for r in get("rules")["rules"]] == ["every-action-is-a-command", "fw-two", own["id"]] and get("rules")["rules"][2]["source"] == "",
+              "the framework rules in file order, then the ones added here")
+        off = post("rule-on", {"id": "fw-two", "on": False})["rule"]
+        e = post("rule-edit", {"id": "every-action-is-a-command", "patch": {"text": "Brett's words"}})["rule"]
+        check(off["edited"] == ["on"] and e["edited"] == ["text"] and e["updatedBy"] == "Brett", "a change here marks the field as edited, with who")
+        two[0] = {**two[0], "text": "new file text", "title": "New file title"}
+        two[1] = {**two[1], "text": "two, reworded", "on": True, "checks": ["check-y"]}
+        two.insert(1, {"id": "fw-new", "title": "New one", "text": "n", "on": True, "appliesTo": ["all"], "checks": ["check-z"], "why": "w"})
+        FW_RULES.write_text(json.dumps({**FW_REAL, "rules": two}))
+        rs = {r["id"]: r for r in get("rules")["rules"]}
+        check(rs["every-action-is-a-command"]["text"] == "Brett's words" and rs["every-action-is-a-command"]["title"] == "New file title",
+              "the file changed: an edited field keeps the console's value, an unedited one follows the file")
+        check(rs["fw-two"]["on"] is False and rs["fw-two"]["text"] == "two, reworded" and rs["fw-two"]["checks"] == ["check-y"], "off stays off; the checks always come from the file")
+        check([r["id"] for r in get("rules")["rules"]] == ["every-action-is-a-command", "fw-new", "fw-two", own["id"]], "a new file rule comes in after the rule before it in the file")
+        check([x["id"] for x in BS.R.rules_for(STORE.get().load(), ["ui"])] == ["every-action-is-a-command", "fw-new", own["id"]], "the pipeline reads the same list (an off rule never counts)")
+        post("rule-remove", {"id": "fw-new"})
+        check(all(r["id"] != "fw-new" for r in get("rules")["rules"]), "a deleted framework rule stays deleted when the store loads again")
+        check(post("rule-undo")["rule"]["id"] == "fw-new" and get("rules")["rules"][1]["id"] == "fw-new", "undo brings it back where it was")
+    finally:
+        FW_RULES.write_text(json.dumps({**FW_REAL, "rules": FW_ONE}))
+    old = {"rules": [{"id": "r-every-action-is-a-command", "title": "Every action is a command", "text": "old", "appliesTo": ["ui"], "on": False}],
+           "rulesSeeded": ["r-every-action-is-a-command"]}
+    d = BS.R.normalize({}, old)
+    check([r["id"] for r in d["rules"]] == ["every-action-is-a-command"] and d["rules"][0]["on"] is False and d["rules"][0]["source"] == "framework"
+          and d["rules"][0]["text"] == FW_ONE[0]["text"], "Build Studio's old seed row becomes the framework rule (turned off stays off)")
+
+
 def run_real_counts() -> None:
     """The import's counts on the real files (on the VPS, where they are; skipped elsewhere)."""
     files = {"live": "/projects/amberx-axf/_data/plan-studio-2/tree.json", "plan-tree-272": "/root/axf-archive/plan-tree-default-20261211.json",
@@ -850,12 +917,14 @@ run_contract_lock()
 for mode in ("local", "cutover"):
     run_suite(mode)
     run_rules(mode)
+    run_framework_rules(mode)
     run_apps(mode)
     run_brake(mode)
 run_brake_ui()
 run_type_app_ui()
 run_by_app_ui()
 run_type_app_commands()
+run_rules_tab_commands()
 run_real_counts()
 print(f"\nBuild Studio: {'all ok' if not fails else f'{fails} failed'}")
 sys.exit(1 if fails else 0)

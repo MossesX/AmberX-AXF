@@ -1,0 +1,163 @@
+{
+  "$axf": "framework-rules@1",
+  "description": "The framework's own rules: one file, read by the framework's own commands (framework/core/framework-rules.mjs; CLI `node framework/cli/framework-rules.mjs` or `axf rules`; CI `node framework/spec/check-framework-rules.mjs`). Each rule: id (stable slug), title, text (what a build must do), on (only rules that are on count), appliesTo (all | ui | app | plugin | server | data; an open list of short slugs), checks (ids of framework/cli/ci-checks.mjs entries that enforce it; `axf rules run <id>` runs them), why (who said it, when, and what broke), early (optional: { <check id>: command } run instead of that check right after a file is written; {plugin} = each touched plugin folder). Enforced by `axf rules check` (the change's files → scopes → the rules that are on → their checks; a failure names the rule in plain words), by the PostToolUse hook in .claude/settings.json as soon as a build writes a file (`--hook`: cheap checks only), and by CI's sweep, which names the rule a failed check enforces. The order is the rule order. Build Studio → Rules manages these same rules as one list with Brett's own (each is brought into its table once; a field edited there keeps its value, the rest follows this file; the pipeline reads that list); this file stays the shipped defaults and what CI checks.",
+  "scopes": [
+    {
+      "id": "all",
+      "label": "Every build"
+    },
+    {
+      "id": "ui",
+      "label": "UI builds"
+    },
+    {
+      "id": "app",
+      "label": "Apps"
+    },
+    {
+      "id": "plugin",
+      "label": "Plugins"
+    },
+    {
+      "id": "server",
+      "label": "Server builds"
+    },
+    {
+      "id": "data",
+      "label": "Data builds"
+    }
+  ],
+  "rules": [
+    {
+      "id": "framework-engines-only",
+      "title": "Framework engines only",
+      "text": "Everything visible is built from the framework's engines and controls (web: Button, fx-btn, fx-chip, TabGroup, Container…; Kotlin: AxfButton, AxfTextField…), never raw or hand-styled controls. A plugin's or app's CSS may lay things out but never restyles a control.",
+      "on": true,
+      "appliesTo": [
+        "ui"
+      ],
+      "checks": [
+        "check-controls",
+        "check-plugin-pages",
+        "check-chrome-assets"
+      ],
+      "why": "Brett, Oct 22 and Oct 31 2026: plugins inherit the app's style, and handwritten code conforms to the hot-swappable asset system; swapping any asset must restyle the code with no edits."
+    },
+    {
+      "id": "token-driven-styling",
+      "title": "Token-driven styling, nothing hard-coded",
+      "text": "Every visual value (colour, transparency, spacing, font, size, radius, border width, layout) comes from an asset through the engines' tokens (--fx-*; Kotlin Axf.colors / type / space / shapes). No hard-coded px, rem, em or colour values, no var() fallbacks; translucent colours mix with --fx-opacity-* tokens.",
+      "on": true,
+      "appliesTo": [
+        "ui"
+      ],
+      "checks": [
+        "check-theme",
+        "check-conform",
+        "check-component-tokens",
+        "check-layout-tokens",
+        "check-scale"
+      ],
+      "why": "Brett, Oct 30 and Oct 31 2026: everything in the UI is an asset, and an asset change reaches every app."
+    },
+    {
+      "id": "light-and-dark-themes",
+      "title": "Light and dark themes",
+      "text": "Every skin ships a light and a dark colour theme, and every UI reads correctly in both: the full token set in each, every text token at WCAG AA on bg and surface.",
+      "on": true,
+      "appliesTo": [
+        "ui"
+      ],
+      "checks": [
+        "check-skin-modes",
+        "check-theme-contrast"
+      ],
+      "why": "Brett, Nov 13 2026: \"every skin needs a light and dark\" (skin-modes@1)."
+    },
+    {
+      "id": "framework-default-theme",
+      "title": "The framework default theme",
+      "text": "A new app or UI starts on the framework's default theme and skin from framework/assets (the shared default every app ships), and its look comes from axHub's appearance document; it never ships a look of its own that bypasses them.",
+      "on": true,
+      "appliesTo": [
+        "ui",
+        "app"
+      ],
+      "checks": [
+        "check-skin",
+        "check-appearance",
+        "shared-assets-check"
+      ],
+      "why": "Brett, Nov 1 and Nov 4 2026: the look comes from axHub only, every app ships every shareable asset, and Restore to default puts an app back on the default."
+    },
+    {
+      "id": "landing-and-settings-screens",
+      "title": "Landing and settings screens",
+      "text": "Every app the build engine compiles ships a landing / loading screen and a settings interface (lib-settings) by default, and every settings interface has the level toolbar (Simple / Basic / Developer / Administrator).",
+      "on": true,
+      "appliesTo": [
+        "app"
+      ],
+      "checks": [
+        "check-app-defaults",
+        "check-settings-iface",
+        "check-settings-ui"
+      ],
+      "why": "Brett, Oct 28 2026 and the build rule app-defaults: every app gets a landing screen and a settings interface by default."
+    },
+    {
+      "id": "app-menu-only-what-it-needs",
+      "title": "An app menu with only what the app needs",
+      "text": "Every app ships its own default app menu and nav (default-<app>-appmenu / -nav), named in its manifest, holding only the entries that app needs: no shared or other apps' menus, no dead entries, and every page reachable from it.",
+      "on": true,
+      "appliesTo": [
+        "app"
+      ],
+      "checks": [
+        "check-app-menus",
+        "check-app-menus-runtime",
+        "check-app-menu",
+        "console-scripts-menu-reach"
+      ],
+      "why": "app-menus@1: every app owns its menu; an app menu carries what the app does, not the framework's whole catalogue."
+    },
+    {
+      "id": "every-action-is-a-command",
+      "title": "Every action is a command",
+      "text": "Every action on every screen (buttons, right-click items, toolbar items, menu items, row actions) is registered as a console-control@1 command with an address, so it can be done by voice, REST and MCP, not only by tapping. A build that adds UI adds the commands with it.",
+      "on": true,
+      "appliesTo": [
+        "ui"
+      ],
+      "checks": [
+        "check-action-commands",
+        "check-console-control",
+        "check-page-toolbar-voice"
+      ],
+      "why": "Brett, Dec 12 2026 (voice): every action reachable by voice, like Build Studio's right-click actions."
+    },
+    {
+      "id": "plugins-live-in-their-own-folder",
+      "title": "Plugins live in their own folder",
+      "text": "Every file a plugin needs stays inside its own plugin folder; it never edits a shared console or framework file by hand (vite config, server Dockerfile, requirements, plugins README). Anything the console must know about it is added by install.mjs and removed by uninstall.mjs, and the two are exact opposites, so uninstalling leaves nothing behind. A line install.mjs adds to a shared file names the plugin's folder and carries the marker axf-plugin:<folder>.",
+      "on": true,
+      "appliesTo": [
+        "plugin"
+      ],
+      "checks": [
+        "check-plugin-own-folder",
+        "plugin-lifecycle"
+      ],
+      "early": {
+        "plugin-lifecycle": "node framework/cli/plugin-lifecycle.mjs check {plugin}"
+      },
+      "sharedFiles": [
+        "apps/console-web/vite.config.ts",
+        "apps/console-web/server/Dockerfile",
+        "apps/console-web/server/requirements.txt",
+        "apps/console-web/plugins/README.md"
+      ],
+      "why": "Brett, Dec 15 2026, 1:09 PM Eastern (voice), after Media Drop broke it by editing shared console files by hand. Lives in the framework, not the Build Studio rule store, which stays slim."
+    }
+  ]
+}

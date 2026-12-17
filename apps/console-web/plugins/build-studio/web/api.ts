@@ -58,6 +58,9 @@ export interface Pipeline { id: string; label?: string; built: boolean; state: s
 /** One row of the rules table (server/rules.py): only rules that are on reach a build, in this order. */
 export interface Rule {
   id: string; title: string; text: string; why: string; appliesTo: string[]; on: boolean;
+  /** 'framework' = one of framework/schemas/framework-rules.json's rules (one list: the pipeline reads these rows); '' = added here */
+  source: '' | 'framework'; /** the CI checks that enforce it (a framework rule's, from the file) */ checks: string[];
+  /** fields changed here on a framework rule; the rest follow the file */ edited: string[];
   createdAt: string; createdBy: string; updatedAt: string; updatedBy: string; order: number; scopeLabels: string[];
 }
 /** One row of the app list (server/apps.py): an app a plan can be built in; `id` is what a plan's `app` holds. */

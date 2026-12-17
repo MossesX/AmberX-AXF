@@ -225,6 +225,6 @@ eq(JSON.stringify(fx.skins), frozenSkins, "the skins' own data is never written 
 }
 
 /* ---- wired into CI ---- */
-ok(readFileSync(join(root, '../.github/workflows/android.yml'), 'utf8').includes('framework/spec/check-skin-switch.mts'), 'CI runs this check');
+ok([join(root, '../.github/workflows/android.yml'), join(root, 'cli/ci-checks.mjs')].some((f) => readFileSync(f, 'utf8').includes('framework/spec/check-skin-switch.mts')), 'CI runs this check (the workflow or its check registry)');
 
 console.log(`check-skin-switch: ${n} checks passed`);

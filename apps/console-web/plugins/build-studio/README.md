@@ -118,7 +118,7 @@ adds nothing. Counts on Dec 12 2026: live 100 plans (+3 loose items), 272 (+1), 
 
 Brett, Dec 12 2026: "I want to build the rules in a table." Few rules; he adds the rest himself.
 
-- One row per rule: id, title, the rule text, why, applies to (`all`, `ui`, `server`, `data` — contract.json →
+- One row per rule: id, title, the rule text, why, applies to (`all`, `ui`, `server`, `data`, `app`, `plugin` — contract.json →
   `ruleScopes`, an open list), on / off, order (its place in the table), created / updated (Eastern in the page) and who
   changed it last. **Only rules that are on count.**
 - A plan says what kind of build it is (`scopes`, in the plan editor or the plan's right-click → Kind of build); it
@@ -127,5 +127,11 @@ Brett, Dec 12 2026: "I want to build the rules in a table." Few rules; he adds t
   `rules/brief`, `rule-add`, `rule-edit`, `rule-on`, `rule-scope`, `rule-move`, `rule-remove`, `rule-undo`,
   `rules-seed`), console-control functions `build-studio.rule-*` / `build-studio.new-rule` / `build-studio.tab:rules`, and
   voice ("new rule X", "turn off rule X", "delete rule X", "undo rule").
-- The seed: exactly one rule, "Every action is a command" (UI builds), added by `POST rules-seed` (idempotent; a deleted
-  seed rule stays deleted). Its CI check: `node framework/cli/check-action-commands.mjs`.
+- **One list (Dec 17 2026):** the Rules tab manages the framework rules themselves. Every rule in
+  `framework/schemas/framework-rules.json` is brought into the table when the store loads (once each; a deleted one stays
+  deleted, undo brings it back; `POST rules-seed` answers what is new). A framework row shows *From: Framework*, the CI
+  checks that enforce it (always the file's) and which fields were edited here: an edited field keeps the console's
+  value when the file changes, the rest follows the file. Rules added here sit in the same list. The pipeline reads only
+  this list (`rules_for`), so the brief and the table never disagree. Build Studio's old seed row
+  (`r-every-action-is-a-command`) becomes the framework rule `every-action-is-a-command`, off staying off. CI
+  (`framework-rules.mjs check`) still runs the file's checks.

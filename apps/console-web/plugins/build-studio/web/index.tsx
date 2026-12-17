@@ -12,7 +12,8 @@ import {
   addRule, moveRule, removeRule, ruleById, ruleOn, ruleScope, ruleText, setShowOff, undoRule, editRule, TABS,
   pausePipeline, resumePipeline, api, NONE, clearPlanFilter, togglePlanFilter, addFeature, setByApp, toggleAppOpen, type ArchiveFull, type Tab,
 } from './api';
-import { GRIDS, lastText } from './ctxmenu';
+import { GRIDS, lastText, openMenuFor } from './ctxmenu';
+import { ruleDraft } from './rules';
 import { ConfirmDeleteDialog, MoveStepDialog, BuildStudioPage } from './page';
 import { appMenu } from './menu';
 import './build-studio.css';
@@ -146,7 +147,14 @@ export const plugin: AxfWebLibrary = {
     actions.register('build-studio.rule-remove', ([ref = '']) => { const r = rule(ref); if (r) void removeRule(r.id); }, { label: 'Build Studio: delete a rule (undo brings it back)' });
     actions.register('build-studio.rule-undo', () => void undoRule(), { label: 'Build Studio: bring back the last deleted rule', params: false });
     actions.register('build-studio.rule-copy', ([ref = '']) => { const r = rule(ref); if (r) void copyText(ruleText(r), 'Copied the rule.'); }, { label: 'Build Studio: copy a rule as text', searchable: false });
-    actions.register('build-studio.rules-show-off', ([how = '']) => setShowOff(how === 'on' ? true : how === 'off' ? false : undefined), { label: 'Build Studio: list the rules that are off too (on, off, or flip)' });
+    actions.register('build-studio.rule-close', () => patchStore({ rule: null }), { label: 'Build Studio: close the rule editor', params: false });
+    actions.register('build-studio.rule-menu', ([ref = '']) => {
+      const r = rule(ref); if (!r) return;
+      rt.navigate(VIEW); patchStore({ tab: 'rules', rule: r.id });
+      setTimeout(() => { const b = document.querySelector<HTMLElement>(`[data-bs-ctx="rule|${CSS.escape(r.id)}"] .axp-bs-editor__head [aria-label="Everything you can do to this rule"]`); if (b) openMenuFor(b); }, 50);
+    }, { label: 'Build Studio: open everything you can do to a rule (its menu)', searchable: false });
+    actions.register('build-studio.rule-add', () => { const t = ruleDraft.get().trim(); if (t) { ruleDraft.set(''); void addRule({ title: t }); } else rt.toast('Type the new rule\'s title first (or say "new rule" with its title).', 'warning', TITLE); }, { label: 'Build Studio: add the rule typed in the new-rule box', params: false });
+    actions.register('build-studio.rules-show-off',([how = '']) => setShowOff(how === 'on' ? true : how === 'off' ? false : undefined), { label: 'Build Studio: list the rules that are off too (on, off, or flip)' });
 
     // the brake: pause / resume the pipeline (the cap is contract.json's, raised only by a PR)
     actions.register('build-studio.pipeline-pause', ([why = '']) => void pausePipeline(why), { label: 'Build Studio: pause the pipeline (nothing new starts; why optional)' });
