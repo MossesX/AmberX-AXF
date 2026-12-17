@@ -1,9 +1,10 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AccountView, AppShell, AssetStudio, installLibraries, useRuntime, type ViewMap } from './axf/react';
 import { library as settingsLibrary } from './axf/libs/settings';
 import { toolbarsLibrary } from './axf/libs/toolbars';
 import { dialogs } from './dialogs';
 import { Home } from './views/Home';
+import { Loading } from './views/Loading';
 import { Components } from './views/Components';
 
 /** Views the shell can show. Navigation-menu assets reference these ids. */
@@ -25,5 +26,9 @@ const libraries = [settingsLibrary, toolbarsLibrary];
 export function App() {
   const rt = useRuntime();
   const contributed = useMemo(() => installLibraries(rt, libraries), [rt]);
+  // App shell: the loading screen shows until the first frame after the libraries are in, then the landing screen.
+  const [ready, setReady] = useState(false);
+  useEffect(() => { const f = requestAnimationFrame(() => setReady(true)); return () => cancelAnimationFrame(f); }, []);
+  if (!ready) return <Loading />;
   return <AppShell views={{ ...contributed.views, ...views }} dialogs={{ ...contributed.dialogs, ...dialogs }} tabs={contributed.tabs} />;
 }

@@ -1,13 +1,24 @@
 """Build Studio's rules table (build-rules in Build Studio, Brett, Dec 12 2026: "I want to build the rules in a table."):
-the few rules every build reads. Pure functions over the store document; no I/O (store.py reads and writes it).
+the rules every build reads. Pure functions over the store document; no I/O except reading the framework rules file
+(store.py reads and writes the document).
+
+**One list (pipeline-v1, Dec 17 2026):** the Rules tab manages the framework rules themselves. The framework's own rules
+(framework/schemas/framework-rules.json, framework-rules@1: the shipped defaults and the checks CI runs for each) are
+brought into this table whenever the store loads (`sync_framework`), each once; Brett's own rules sit in the same list.
+A framework rule row carries `source: "framework"`, its `checks` (always the file's) and `edited` (the fields changed in
+the console): a field nobody edited follows the file, an edited one keeps the console's value. A framework rule that was
+deleted here stays deleted (its id is remembered in `rulesSeeded`); undo brings it back. The pipeline reads this list
+and nothing else (`rules_for`).
 
 The rules live in the same store document as the plans (plugins/build-studio/store.json), one row each in the axf-data
-table `build_studio_rules`; their own undo list `ruleUndo` and the ids already seeded `rulesSeeded` sit in store_heads:
+table `build_studio_rules`; their own undo list `ruleUndo` and the ids already brought in `rulesSeeded` sit in store_heads:
 
-    rules: [ { id, title, text, why, appliesTo: [scope…], on, createdAt, createdBy, updatedAt, updatedBy } ]
+    rules: [ { id, title, text, why, appliesTo: [scope…], on, source ("framework" | ""), checks: [ci-checks id…],
+               edited: [field…], createdAt, createdBy, updatedAt, updatedBy } ]
 
 The list order is the rule order (1 = first in every brief). Scopes come from contract.json → ruleScopes ("all" = every
-build; "ui", "server", "data", …); the list is open: any short slug is a scope, the contract only names the known ones.
+build; "ui", "app", "plugin", "server", "data", …); the list is open: any short slug is a scope, the contract only names
+the known ones.
 
 **One read function:** `rules_for(doc, scopes)` is what a build reads (only rules that are on, in order, for the build's
 scopes). The pipeline gets them through it (pipeline.py `for_pipeline`), the capability build-studio@1 `rules(scopes)`
@@ -15,7 +26,10 @@ and the route `GET rules/brief`; nothing else copies the rules.
 """
 from __future__ import annotations
 
+import json
+import os
 import re
+from pathlib import Path
 from typing import Any
 
 from . import model as M
@@ -26,19 +40,32 @@ ALL = "all"
 SCOPE_RE = re.compile(r"^[a-z][a-z0-9-]{0,30}$")
 UNDO_MAX = 30
 RULE_FIELDS = ("title", "text", "why", "appliesTo", "on")
+FROM_FILE = ("title", "text", "why", "appliesTo", "on")   # what a framework rule takes from the file until edited here
 
-# The one rule Build Studio seeds (Brett, Dec 12 2026); he adds the rest himself. A seeded id is remembered in
-# `rulesSeeded`, so seeding again never brings back a rule he deleted.
-SEED = [{
-    "id": "r-every-action-is-a-command",
-    "title": "Every action is a command",
-    "text": ("Every action on every screen (buttons, right-click items, toolbar items, menu items, row actions) is registered "
-             "as a console-control@1 command with an address, so it can be done by voice, REST and MCP, not only by tapping. "
-             "A build that adds UI adds the commands with it."),
-    "why": ("Brett, Dec 12 2026 (voice): every action reachable by voice, like Build Studio's right-click actions. "
-            "CI: framework/cli/check-action-commands.mjs fails a menu or row action with no registered command."),
-    "appliesTo": ["ui"],
-}]
+FRAMEWORK = "framework"
+FRAMEWORK_BY = "framework-rules.json"
+FRAMEWORK_AT = "2026-12-17T00:00:00.000Z"   # a framework rule's dates until someone edits it (the day the lists became one)
+# Build Studio's own seed before the lists became one; its row becomes the framework rule of the same meaning.
+OLD_SEED = {"r-every-action-is-a-command": "every-action-is-a-command"}
+
+
+def framework_file() -> Path:
+    """framework/schemas/framework-rules.json in this checkout (AXF_FRAMEWORK_RULES names another file, for tests)."""
+    if os.environ.get("AXF_FRAMEWORK_RULES"):
+        return Path(os.environ["AXF_FRAMEWORK_RULES"])
+    root = os.environ.get("AXF_ROOT")
+    if root and (Path(root) / "framework/schemas/framework-rules.json").is_file():
+        return Path(root) / "framework/schemas/framework-rules.json"
+    return Path(__file__).resolve().parents[5] / "framework/schemas/framework-rules.json"
+
+
+def framework_rules() -> list[dict]:
+    """The framework's rules as the file holds them, in order ([] when the file can't be read: nothing is brought in)."""
+    try:
+        doc = json.loads(framework_file().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [r for r in doc.get("rules") or [] if isinstance(r, dict) and isinstance(r.get("id"), str) and r["id"]]
 
 
 def scopes_of(v: Any) -> list[str]:
@@ -56,6 +83,8 @@ def norm_rule(r: dict) -> dict:
     at = r.get("createdAt") or M.now()
     return {**r, "id": r["id"] if isinstance(r.get("id"), str) and r["id"] else M.new_id("r"), "title": M._text(r.get("title"), M.TITLE_MAX) or "Untitled rule",
             "text": M._text(r.get("text")), "why": M._text(r.get("why"), 4000), "appliesTo": scopes_of(r.get("appliesTo")), "on": r.get("on") is not False,
+            "source": FRAMEWORK if r.get("source") == FRAMEWORK else "", "checks": [str(c) for c in r.get("checks") or [] if isinstance(c, str) and c],
+            "edited": [f for f in RULE_FIELDS if f in (r.get("edited") or [])],
             "createdAt": at, "createdBy": M._text(r.get("createdBy"), 120), "updatedAt": r.get("updatedAt") or at, "updatedBy": M._text(r.get("updatedBy"), 120)}
 
 
@@ -70,7 +99,54 @@ def normalize(doc: dict, src: dict) -> dict:
     doc["rules"] = rules
     doc["ruleUndo"] = [u for u in src.get("ruleUndo") or [] if isinstance(u, dict) and isinstance(u.get("rule"), dict)][-UNDO_MAX:]
     doc["rulesSeeded"] = [str(x) for x in src.get("rulesSeeded") or [] if isinstance(x, str)]
+    sync_framework(doc)
     return doc
+
+
+def _from_file(fr: dict, r: dict | None = None) -> dict:
+    """A framework rule row: the file's fields, except the ones edited here (`r` = the row as it stands)."""
+    base = {"title": fr.get("title"), "text": fr.get("text"), "why": fr.get("why"), "appliesTo": fr.get("appliesTo"), "on": fr.get("on") is not False}
+    if r is None:
+        return norm_rule({"id": fr["id"], **base, "source": FRAMEWORK, "checks": fr.get("checks") or [], "edited": [],
+                          "createdAt": FRAMEWORK_AT, "createdBy": FRAMEWORK_BY, "updatedAt": FRAMEWORK_AT, "updatedBy": FRAMEWORK_BY})
+    keep = set(r.get("edited") or [])
+    return norm_rule({**r, **{k: v for k, v in base.items() if k not in keep}, "source": FRAMEWORK, "checks": fr.get("checks") or []})
+
+
+def sync_framework(doc: dict, files: list[dict] | None = None) -> list[dict]:
+    """Bring the framework rules into the list: a rule never brought in is added after the framework rule before it in
+    the file (each once: a deleted one stays deleted), and a row already here takes the file's fields it hasn't edited
+    (and always its checks). Returns the rows added."""
+    fw = framework_rules() if files is None else files
+    if not fw:
+        return []
+    ids = {r["id"] for r in fw}
+    rules = doc["rules"]
+    # Build Studio's old seed row becomes the framework rule (its on / off kept as an edit when it was turned off)
+    for old, new in OLD_SEED.items():
+        i = next((k for k, x in enumerate(rules) if x["id"] == old), None)
+        if i is not None and new in ids and all(x["id"] != new for x in rules):
+            r = rules[i]
+            rules[i] = {**r, "id": new, "source": FRAMEWORK, "edited": [] if r.get("on") is not False else ["on"]}
+            doc["rulesSeeded"] = [x for x in doc["rulesSeeded"] if x != old] + [old, new]
+    added = []
+    prev: str | None = None
+    for fr in fw:
+        k = next((n for n, x in enumerate(rules) if x["id"] == fr["id"]), None)
+        if k is not None:
+            if rules[k].get("source") == FRAMEWORK:
+                rules[k] = _from_file(fr, rules[k])
+        elif fr["id"] not in doc["rulesSeeded"]:
+            at = next((n + 1 for n, x in enumerate(rules) if x["id"] == prev), 0) if prev else \
+                next((n for n, x in enumerate(rules) if x.get("source") == FRAMEWORK), 0)
+            r = _from_file(fr)
+            rules.insert(at, r)
+            added.append(r)
+        if fr["id"] not in doc["rulesSeeded"]:
+            doc["rulesSeeded"].append(fr["id"])
+        if any(x["id"] == fr["id"] for x in rules):
+            prev = fr["id"]
+    return added
 
 
 # ── finding a rule ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -140,6 +216,8 @@ def edit(doc: dict, ref: Any, patch: dict, by: str = "") -> dict:
         r["appliesTo"] = _check_scopes(patch["appliesTo"])
     if "on" in patch:
         r["on"] = bool(patch["on"])
+    if r.get("source") == FRAMEWORK:   # an edited field keeps the console's value when the file changes
+        r["edited"] = [f for f in RULE_FIELDS if f in r.get("edited", []) or f in patch]
     r["updatedAt"], r["updatedBy"] = M.now(), M._text(by, 120)
     return r
 
@@ -196,16 +274,9 @@ def undo(doc: dict, by: str = "") -> dict:
 
 
 def seed(doc: dict, by: str = "build-studio seed") -> list[dict]:
-    """Add the seed rules that were never seeded (idempotent: a second run adds nothing, and a seeded rule Brett deleted
-    stays deleted)."""
-    added = []
-    for s in SEED:
-        if s["id"] in doc["rulesSeeded"]:
-            continue
-        if not any(x["id"] == s["id"] for x in doc["rules"]):
-            added.append(add(doc, s["title"], s["text"], why=s["why"], applies_to=s["appliesTo"], by=by, rule_id=s["id"]))
-        doc["rulesSeeded"].append(s["id"])
-    return added
+    """Bring in the framework rules never brought in (framework/schemas/framework-rules.json). The store already does
+    this on every load, so this answers what is new since; idempotent, and a deleted framework rule stays deleted."""
+    return sync_framework(doc)
 
 
 # ── the one read: what a build gets ───────────────────────────────────────────────────────────────────────────────────

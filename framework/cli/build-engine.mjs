@@ -32,6 +32,8 @@ import { applyOptions, readOptions, resolveOptions } from './build-options.mjs';
 import { enforceDefaults } from './build-defaults.mjs';
 import { PROJECT_MANIFEST_FILE, checkProject, requireProject } from './project.mjs';
 import { writeCopies as writeChromeSettingsCopies } from './chrome-settings.mjs';
+import { APP_MENU_KINDS, APP_MENU_LABELS, menuDefaultId } from '../core/engines/app-menus-rules.mjs';
+import { failureMessage, loadRules, rulesFor } from '../core/framework-rules.mjs';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -623,6 +625,10 @@ export function init({ dir, name = 'AXF App', id, template = 'react-ts', targets
     if (copies.bad.length) throw new Error(`chrome settings copies: ${copies.bad.join('; ')}`);
   }
 
+  // app-menus@1: a web app ships its own locked default nav + app menu (default-<app>-nav / -appmenu), copied from
+  // the shared default it would otherwise point at; the manifest names them. Android twin deferred (PORTING.md).
+  const ownMenus = tpl.kind === 'web-app' ? writeOwnMenus(join(dest, tpl.assetsDir), appId, name, { ...defaults, ...(bp?.defaults ?? {}), ...picks }, log) : {};
+
   log('• writing axf.manifest.json');
   const manifest = {
     $axf: 'manifest@1',
@@ -631,7 +637,7 @@ export function init({ dir, name = 'AXF App', id, template = 'react-ts', targets
     initializedAt: new Date().toISOString(),
     targets,
     startView: bp?.screens?.[0]?.id ?? 'home',
-    defaults: { ...defaults, ...(bp?.defaults ?? {}), ...picks },
+    defaults: { ...defaults, ...(bp?.defaults ?? {}), ...picks, ...ownMenus },
     hidden: hiddenSlots,
     ...(dev ? { developer: dev } : {}),
     options: buildOptions,
@@ -677,6 +683,135 @@ export function init({ dir, name = 'AXF App', id, template = 'react-ts', targets
   if (appDefs.missing.length) throw new Error(`Initialized app is missing an app default:\n${appDefs.missing.map((x) => `  ${x.need}: ${x.message}`).join('\n')}`);
   assetConformance(dest, log);
   return { dir: dest, manifest: installed.length ? readJson(join(dest, 'axf.manifest.json')) : manifest, assets: assets.length, bakedFiles: Object.keys(files).length, libraries: installed.map((i) => ({ library: i.library, config: i.config })), report, next: tpl.next };
+}
+
+/** Writes an app's own default nav + app menu (app-menus@1) into `assetsDir`; returns `{ <type>: <own id> }`. */
+function writeOwnMenus(assetsDir, appId, label, picked, log = () => {}) {
+  const out = {};
+  for (const [kind, type] of Object.entries(APP_MENU_KINDS)) {
+    const id = menuDefaultId(appId, kind);
+    const srcFile = join(assetsDir, type, `${picked[type]}.json`);
+    if (!existsSync(srcFile)) throw new Error(`app-menus@1: no ${type} "${picked[type]}" to copy into ${id}`);
+    const src = readJson(srcFile);
+    const asset = {
+      $axf: 'asset@1', type, id,
+      name: `${label} ${APP_MENU_LABELS[kind]} (default)`,
+      version: '1.0.0',
+      description: `${label}'s own default ${APP_MENU_LABELS[kind]}, locked until another one built for ${appId} is picked (app-menus@1). Started from "${src.id}".`,
+      author: src.author ?? 'AmberX AXF',
+      tags: [...new Set(['default', 'app-menus@1', `app:${appId}`, ...(Array.isArray(src.tags) ? src.tags : [])])],
+      data: { ...src.data, builtFor: `app:${appId}` },
+    };
+    // axf-data: not data (build-time generator: the new app's own menu assets)
+    writeFileSync(join(assetsDir, type, `${id}.json`), JSON.stringify(asset, null, 2) + '\n');
+    out[type] = id;
+  }
+  log(`• writing ${Object.keys(out).length} own default menu(s) (app-menus@1)`);
+  return out;
+}
+
+/* ------------------------------------------------------------------ */
+/* create-app: every new app is born with the app shell                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The app shell every app made by `axf create-app` has (framework-rules: landing-and-settings-screens,
+ * app-menu-only-what-it-needs, light-and-dark-themes, framework-default-theme, every-action-is-a-command):
+ *   landing    manifest startView is a view the app registers      loading   a loading screen (src/views/Loading.tsx)
+ *   settings   lib-settings installed                              appMenu   its own default app menu + nav, named in the manifest
+ *   themes     the default colour theme and its light / dark pair (theme-switch) both ship
+ *   commands   a voice-command registry (src/commands.ts) registered at start-up
+ */
+/** The template that carries the app shell (Android twin deferred: framework/spec/PORTING.md). */
+export const APP_SHELL_TEMPLATE = 'react-ts';
+export const APP_SHELL_NEEDS = Object.freeze(['landing', 'loading', 'settings', 'appMenu', 'themes', 'commands']);
+
+export function appShellReport(dir) {
+  const root = resolve(dir);
+  const base = appDefaultsReport(root);
+  if (!base.applies) return { ...base, needs: APP_SHELL_NEEDS };
+  const m = readJson(join(root, 'axf.manifest.json'));
+  const tpl = templateInfo(m.framework?.template ?? 'react-ts');
+  if (tpl.kind !== 'web-app') return { ...base, applies: false, why: `the app shell template is web only (${tpl.kind}: Android twin deferred)`, needs: APP_SHELL_NEEDS };
+  const missing = [...base.missing];
+  const src = (f) => { const p = join(root, 'src', f); return existsSync(p) ? readFileSync(p, 'utf8') : ''; };
+  const assets = join(root, tpl.assetsDir);
+  const has = (type, id) => typeof id === 'string' && existsSync(join(assets, type, `${id}.json`));
+  const d = m.defaults ?? {};
+  if (!/data-axf-shell="loading"/.test(src('views/Loading.tsx')) || !/<Loading\s*\/>/.test(src('App.tsx'))) missing.push({ need: 'loading', message: 'no loading screen (src/views/Loading.tsx shown by App.tsx)' });
+  for (const [kind, type] of Object.entries(APP_MENU_KINDS)) {
+    const id = menuDefaultId(m.app?.id ?? '', kind);
+    if (d[type] !== id || !has(type, id)) missing.push({ need: 'appMenu', message: `manifest defaults["${type}"] is not the app's own ${id}` });
+  }
+  const sw = has('theme-switch', d['theme-switch']) ? readJson(join(assets, 'theme-switch', `${d['theme-switch']}.json`)).data ?? {} : {};
+  if (!has('color-theme', d['color-theme']) || !has('color-theme', sw.light) || !has('color-theme', sw.dark) || ![sw.light, sw.dark].includes(d['color-theme'])) missing.push({ need: 'themes', message: `default colour theme "${d['color-theme']}" has no light / dark pair (theme-switch "${d['theme-switch']}")` });
+  if (!/export const commands\b/.test(src('commands.ts')) || !/registerCommands\(/.test(src('main.tsx'))) missing.push({ need: 'commands', message: 'no voice-command registry (src/commands.ts registered in main.tsx)' });
+  return { ...base, missing, needs: APP_SHELL_NEEDS };
+}
+
+/** `axf create-app`: init on the app-shell template (react-ts), refused unless the new app has the whole shell. */
+export function createApp(opts) {
+  const template = opts.template ?? APP_SHELL_TEMPLATE;
+  if (template !== APP_SHELL_TEMPLATE) throw new Error(`create-app builds from the app-shell template "${APP_SHELL_TEMPLATE}" (other templates: axf init --template ${template})`);
+  const res = init({ ...opts, template });
+  const shell = appShellReport(res.dir);
+  if (shell.missing.length) throw new Error(`New app is missing part of the app shell:\n${shell.missing.map((x) => `  ${x.need}: ${x.message}`).join('\n')}`);
+  return { ...res, shell };
+}
+
+/* ------------------------------------------------------------------ */
+/* framework rules on one app (framework-rules@1)                       */
+/* ------------------------------------------------------------------ */
+
+const runCheck = (script, dir) => {
+  const r = spawnSync(process.execPath, [join(FRAMEWORK_DIR, script), dir], { encoding: 'utf8' });
+  return r.status === 0 ? [] : [(r.stdout || r.stderr || `${script} failed`).trim().split('\n').filter((l) => /\S/.test(l)).slice(0, 6).join('\n    ')];
+};
+const shellMissing = (shell, ...needs) => shell.missing.filter((x) => needs.includes(x.need)).map((x) => `${x.need}: ${x.message}`);
+
+/**
+ * What each framework rule (framework/schemas/framework-rules.json, by id) checks on ONE app folder: the repo-wide CI
+ * checks a rule names scan the repo; these answer the same question for an app made by `axf create-app` anywhere.
+ * Each probe returns its findings ([] = kept). A rule without a probe here is not checked on an app (open list).
+ */
+export const APP_RULE_PROBES = Object.freeze({
+  'framework-engines-only': ({ root }) => runCheck('cli/check-controls.mjs', join(root, 'src')),
+  'token-driven-styling': ({ root }) => runCheck('cli/check-theme.mjs', root),
+  'light-and-dark-themes': ({ shell }) => shellMissing(shell, 'themes'),
+  'framework-default-theme': ({ manifest }) => {
+    const d = manifest.defaults ?? {};
+    return ['color-theme', 'theme-switch'].filter((t) => d[t] !== defaults[t]).map((t) => `manifest defaults["${t}"] is "${d[t]}", not the framework default "${defaults[t]}"`);
+  },
+  'landing-and-settings-screens': ({ shell }) => shellMissing(shell, 'landing', 'loading', 'settings'),
+  'app-menu-only-what-it-needs': ({ shell }) => shellMissing(shell, 'appMenu'),
+  'every-action-is-a-command': ({ root, shell }) => {
+    const out = shellMissing(shell, 'commands');
+    const read = (f) => { const p = join(root, 'src', f); return existsSync(p) ? readFileSync(p, 'utf8') : ''; };
+    const cmds = new Set([...read('commands.ts').matchAll(/\baction:\s*['"]([^'"]+)['"]/g)].map((m) => m[1]));
+    for (const m of read('actions.ts').matchAll(/\bon\(\s*['"]([^'"]+)['"]/g))
+      if (!cmds.has(m[1])) out.push(`action "${m[1]}" (src/actions.ts) has no command in src/commands.ts`);
+    return out;
+  },
+});
+
+/**
+ * Every framework rule that is on and covers an app (scopes all / ui / app) and has an app probe, run on `dir`:
+ * { applies, rules: [{ rule, n, title, ok, findings, message? }], broken: [...], ok }. `doc` = a rules document
+ * (default: the file), so a rule switched off is not enforced. `message` is failureMessage's plain words.
+ */
+export function appRulesReport(dir, { doc = loadRules() } = {}) {
+  const root = resolve(dir);
+  const shell = appShellReport(root);
+  if (!shell.applies) return { dir: root, applies: false, why: shell.why, rules: [], broken: [], ok: true };
+  const manifest = readJson(join(root, 'axf.manifest.json'));
+  const ctx = { root, shell, manifest };
+  const rules = rulesFor(doc, ['ui', 'app']).filter((r) => APP_RULE_PROBES[r.id]).map((r) => {
+    const findings = APP_RULE_PROBES[r.id](ctx);
+    const item = { rule: r.id, n: r.n, title: r.title, text: r.text, check: `app-rules:${r.id}`, what: 'on this app', run: `node framework/cli/axf.mjs app-rules ${dir}` };
+    return { rule: r.id, n: r.n, title: r.title, ok: !findings.length, findings, ...(findings.length ? { message: failureMessage(item, findings.join('; ')) } : {}) };
+  });
+  const broken = rules.filter((r) => !r.ok);
+  return { dir: root, applies: true, app: manifest.app?.id ?? '', rules, broken, ok: !broken.length };
 }
 
 /**

@@ -11,6 +11,11 @@
  *                                                                                   and its copy, the repo variable AXF_CI_RUN_ON_MAIN
  *   node framework/cli/ci-scope.mjs files <file>…                                   the light-check scope of these paths (JSON)
  *   node framework/cli/ci-scope.mjs light [--run]                                   the light checks for this change (or run them)
+ *   node framework/cli/ci-scope.mjs tests [--run] [--json] [--job engine|console|plugins|all] [--base <ref> | --range <a>..<b> | <file>…]
+ *                                                                                   the tests this change needs (against origin/main, plus
+ *                                                                                   uncommitted files), or run them: a build's own test step
+ *   node framework/cli/ci-scope.mjs run --job engine|console|plugins [--ids "<ids>|*"] [--plugins "<folders>|*"]
+ *                                                                                   CI: run the selection the ci-scope job put in its outputs
  *
  * When the workflow runs at all (Brett, Nov 28 2026): a push to main, or a workflow_dispatch. It has
  * no pull_request trigger: a branch gets its CI run by a workflow_dispatch on that branch.
@@ -36,7 +41,7 @@
  * or diff git cannot read counts as everything changed, so a shallow clone can never hide a check.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -320,6 +325,193 @@ export function lightCommands(files, { exists = () => false, list = () => [] } =
   return cmds;
 }
 
+// ------------------------------------------------------------------ tests in scope (one source for CI and a build's test step)
+
+/*
+ * Which tests a change runs (Brett Dec 16 2026: "test only what changed"). Parts above decide which jobs run; this
+ * decides what runs inside them:
+ *   checks   the entries of framework/cli/ci-checks.mjs (the Build engine sweep and the console job's web/Python
+ *            tests) whose paths a changed file starts with, plus the `always` scanners on any code change;
+ *   plugins  the console plugins whose own tests run: the ones the change touches plus every plugin that needs them
+ *            (plugin.json requires / optional against provides), transitively. A change outside the plugins (console
+ *            app, framework tools, deploy …) runs every plugin's tests, since any of them may use it.
+ * Everything runs when a changed file is shared framework code or CI itself (SHARED), when a code path is listed by no
+ * check and is no plugin file (an unknown path is never skipped), or when there is no file list at all.
+ */
+export const SHARED = Object.freeze([/^\.github\//, /^framework\/(core|react|ui|schemas|libs|assets)\//, /^framework\/spec\/fixtures\//]);
+export const PLUGINS_REL = 'apps/console-web/plugins';
+/** The jobs whose checks come from the registry. */
+export const TEST_JOBS = Object.freeze(['engine', 'console']);
+
+/** The check registry (framework/cli/ci-checks.mjs) of a checkout. */
+export async function loadChecks(root = ROOT) {
+  const { pathToFileURL } = await import('node:url');
+  return (await import(pathToFileURL(join(root, 'framework/cli/ci-checks.mjs')).href)).CHECKS;
+}
+
+/** The plugin graph of a checkout: [{ folder, id, caps: [capability…], needs: [entry…] }] read from every plugin.json. */
+export function pluginGraph({ root = ROOT, list } = {}) {
+  const dir = join(root, PLUGINS_REL);
+  let names = list;
+  if (!names) { try { names = readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); } catch { names = []; } }
+  const out = [];
+  for (const folder of names.filter((n) => !n.startsWith('_') && !n.startsWith('.')).sort()) {
+    let m; try { m = JSON.parse(readFileSync(join(dir, folder, 'plugin.json'), 'utf8')); } catch { continue; }
+    const strip = (e) => String(e).replace(/^service:/, '');
+    out.push({
+      folder, id: String(m.id || ''),
+      caps: (m.provides || []).filter((p) => /^service:/.test(p)).map(strip),
+      needs: [...(m.requires || []), ...(m.optional || [])].map(String),
+    });
+  }
+  return out;
+}
+
+/** The plugins whose tests a change to `touched` runs: those plugins and every plugin needing one of them, transitively. */
+export function pluginsToTest(touched, graph = []) {
+  const by = new Map(graph.map((p) => [p.folder, p]));
+  const seen = new Set(touched);
+  const queue = [...touched];
+  while (queue.length) {
+    const p = by.get(queue.shift());
+    if (!p) continue;
+    const mine = new Set([...p.caps, ...(p.id ? [`plugin:${p.id}`] : [])]);
+    for (const q of graph) {
+      if (seen.has(q.folder)) continue;
+      if (q.needs.some((e) => mine.has(e) || mine.has(e.replace(/^service:/, '')))) { seen.add(q.folder); queue.push(q.folder); }
+    }
+  }
+  return [...seen].sort();
+}
+
+const covers = (check, f) => (check.paths || []).some((p) => f.startsWith(p));
+const isDoc = (f) => { const n = partsOf(f); return Array.isArray(n) && n.length === 0; };
+
+/**
+ * The tests a change runs: { all, why, checks: { engine: '*' | [id…], console: '*' | [id…] }, plugins: '*' | [folder…],
+ * touchedPlugins, unknown: [path…] }. files: the changed paths (null or ['*'] = unknown: everything).
+ */
+export function testScope(files, { checks = [], graph = [] } = {}) {
+  const everything = (why) => ({ all: true, why, checks: Object.fromEntries(TEST_JOBS.map((j) => [j, '*'])), plugins: '*', touchedPlugins: [], unknown: [] });
+  if (!files || files[0] === '*') return everything('no list of changed files');
+  const list = files.map(clean).filter(Boolean);
+  const picked = new Set(); const touched = new Set(); const unknown = [];
+  let code = false; let outsidePlugins = false;
+  for (const f of list) {
+    if (SHARED.some((re) => re.test(f))) return everything(`shared code: ${f}`);
+    if (isDoc(f)) continue;
+    code = true;
+    const m = f.match(new RegExp(`^${PLUGINS_REL}/([^/]+)/`));
+    const inPlugin = m && !m[1].startsWith('_') && !m[1].startsWith('.');
+    if (inPlugin) touched.add(m[1]); else outsidePlugins = true;
+    const hits = checks.filter((c) => covers(c, f));
+    hits.forEach((c) => picked.add(c.id));
+    if (!hits.length && !inPlugin) unknown.push(f);
+  }
+  if (unknown.length) return { ...everything(`no check lists ${unknown[0]}${unknown.length > 1 ? ` (+${unknown.length - 1} more)` : ''}`), unknown };
+  if (code) checks.filter((c) => c.always).forEach((c) => picked.add(c.id));
+  const byJob = Object.fromEntries(TEST_JOBS.map((j) => [j, checks.filter((c) => c.job === j && picked.has(c.id)).map((c) => c.id)]));
+  const plugins = outsidePlugins ? '*' : pluginsToTest([...touched], graph);
+  return { all: false, why: outsidePlugins ? 'code outside the console plugins: every plugin\'s tests' : `${touched.size} plugin(s) changed`, checks: byJob, plugins, touchedPlugins: [...touched].sort(), unknown: [] };
+}
+
+/** One plugin's own tests, found in its folder (the same files CI ran by glob): test.py, toolbar.test.mjs, test.mts. */
+export function pluginTestCommands(folder, { exists = (p) => existsSync(join(ROOT, p)) } = {}) {
+  const dir = `${PLUGINS_REL}/${folder}`;
+  const out = [];
+  if (exists(`${dir}/test.py`)) out.push({ id: `plugin:${folder}:test.py`, run: `python3 ${dir}/test.py` });
+  if (exists(`${dir}/toolbar.test.mjs`)) out.push({ id: `plugin:${folder}:toolbar.test.mjs`, run: `node ${dir}/toolbar.test.mjs` });
+  if (exists(`${dir}/test.mts`)) out.push({ id: `plugin:${folder}:test.mts`, run: `node --experimental-strip-types ${dir}/test.mts` });
+  return out;
+}
+
+/** The plugin-scope condition every plugin's own workflow step carries (`run: … # axf-plugin:<folder>`). */
+export const pluginStepIf = (folder) => `\${{ needs.ci-scope.outputs.plugins == '*' || contains(needs.ci-scope.outputs.plugins, ' ${folder} ') }}`;
+
+/**
+ * The plugin steps of the workflow: every single-line `run:` marked `# axf-plugin:<folder>` in the engine and console
+ * jobs, with its `if:` ({ folder, run, scoped, line }). scoped = it carries pluginStepIf(folder); unscoped ones run always.
+ */
+export function workflowPluginSteps(text) {
+  const lines = String(text).split('\n');
+  const out = []; let job = ''; let step = null;
+  const flush = () => { if (step?.run && step.folder && TEST_JOBS.includes(job)) out.push({ ...step, job }); };
+  lines.forEach((l, i) => {
+    let m;
+    if ((m = l.match(/^  ([a-z][\w-]*):\s*$/))) { flush(); step = null; job = m[1]; return; }
+    if (/^      - /.test(l)) { flush(); step = { if: '', run: '', folder: '', line: i + 1 }; }
+    if (!step) return;
+    if ((m = l.match(/^      (?:- |  )if: (.+)$/))) step.if = m[1].trim();
+    if ((m = l.match(/^      (?:- |  )run: (?!\|)(.+?)\s+#\s*axf-plugin:([\w-]+)\s*$/))) { step.run = m[1].replace(/\s+#\s.*$/, '').trim(); step.folder = m[2]; }
+  });
+  flush();
+  return out.map((s) => ({ folder: s.folder, job: s.job, run: s.run, line: s.line, scoped: s.if === pluginStepIf(s.folder), if: s.if }));
+}
+
+/** The GitHub Actions outputs of a scope: engine-checks, console-checks ('*' | ids, space separated), plugins ('*' | ' a b ' | ''). */
+export function testOutputs(scope, { mode = 'full' } = {}) {
+  if (mode === 'main-skip') return { 'engine-checks': '', 'console-checks': '', plugins: '' };
+  if (mode === 'everything') return { 'engine-checks': '*', 'console-checks': '*', plugins: '*' };
+  const ids = (v) => (v === '*' ? '*' : v.join(' '));
+  return {
+    'engine-checks': ids(scope.checks.engine),
+    'console-checks': ids(scope.checks.console),
+    plugins: scope.plugins === '*' ? '*' : scope.plugins.length ? ` ${scope.plugins.join(' ')} ` : '',
+  };
+}
+
+/** Parse an output back: '*' → '*', else the list of words. */
+const words = (v) => (String(v ?? '').trim() === '*' ? '*' : String(v ?? '').split(/\s+/).filter(Boolean));
+
+/**
+ * The commands a scope runs, in order: [{ id, job, run }]. job: engine | console | plugins | all. For `plugins` (and
+ * `all`): each plugin's own tests (pluginTestCommands) and the workflow's plugin steps (workflowPluginSteps) in scope.
+ */
+export function testCommands({ job = 'all', checks = [], engine = '*', console: con = '*', plugins = '*', workflow = '', exists, folders = [] } = {}) {
+  const out = [];
+  const pick = (j, sel) => { const s = words(sel); for (const c of checks.filter((x) => x.job === j)) if (s === '*' || s.includes(c.id)) out.push({ id: c.id, job: j, run: c.run }); };
+  if (job === 'engine' || job === 'all') pick('engine', engine);
+  if (job === 'plugins' || job === 'all') {
+    const p = words(plugins);
+    const inScope = (f) => p === '*' || p.includes(f);
+    for (const f of (p === '*' ? folders : p)) for (const c of pluginTestCommands(f, exists ? { exists } : undefined)) out.push({ ...c, job: 'plugins' });
+    for (const s of workflowPluginSteps(workflow)) if (!s.scoped || inScope(s.folder)) out.push({ id: `step:${s.folder}:${s.line}`, job: 'plugins', run: s.run });
+  }
+  if (job === 'console' || job === 'all') pick('console', con);
+  return out;
+}
+
+/**
+ * The framework rules (framework/schemas/framework-rules.json, rules that are on) a failed check enforces, one plain
+ * line each, so CI says which rule the change broke, the same words `axf rules check` uses. [] when none or unreadable.
+ */
+export function brokenRules(checkId, root = ROOT) {
+  try {
+    const doc = JSON.parse(readFileSync(join(root, 'framework/schemas/framework-rules.json'), 'utf8'));
+    return (doc.rules || []).map((r, i) => ({ ...r, n: i + 1 })).filter((r) => r.on && (r.checks || []).includes(checkId))
+      .map((r) => `${checkId} enforces rule ${r.n}, "${r.title}" (${r.id}): ${r.text}`);
+  } catch { return []; }
+}
+
+/** Run commands one after another (bash -eo pipefail, repo root); every one runs, failures are listed at the end. */
+function runAll(cmds, { root = ROOT } = {}) {
+  const failed = [];
+  for (const c of cmds) {
+    console.log(`::group::${c.id}`); console.log(`== ${c.run.split('\n')[0]}${c.run.includes('\n') ? ' …' : ''}`);
+    const t0 = Date.now();
+    const r = spawnSync('bash', ['-eo', 'pipefail', '-c', c.run], { cwd: root, stdio: 'inherit', env: process.env });
+    console.log('::endgroup::');
+    const s = ((Date.now() - t0) / 1000).toFixed(1);
+    if (r.status !== 0) {
+      failed.push(c.id);
+      console.log(`::error::${c.id} failed (${s}s): ${c.run.split('\n')[0]}`);
+      for (const line of brokenRules(c.id, root)) console.log(`::error::${line}`);
+    } else console.log(`ok ${c.id} (${s}s)`);
+  }
+  console.log(`ci-scope: ${cmds.length - failed.length}/${cmds.length} passed${failed.length ? `; failed: ${failed.join(', ')}` : ''}`);
+  return failed;
+}
+
 // ------------------------------------------------------------------ IO (CI only)
 
 // GIT_NO_LAZY_FETCH: a partial clone (blob:none) answers from what it holds; a missing object is an error, never a download
@@ -422,6 +614,10 @@ async function main(argv) {
       const tested = onMain && !runOnMain ? (await mergeTested({ before })).tested : false;
       const o = partsOutputs({ event, ref, files, runOnMain, tested });
       for (const [k, v] of Object.entries(o)) console.log(`${k}=${v}`);
+      // the tests inside the jobs (ci-checks.mjs entries and console plugins): the same pick as `tests` on a build's checkout
+      const scope = testScope(files, { checks: await loadChecks(), graph: pluginGraph() });
+      for (const [k, v] of Object.entries(testOutputs(scope, { mode: o.mode }))) console.log(`${k}=${v}`);
+      console.error(`ci-scope: tests ${scope.all ? `everything (${scope.why})` : `${scope.why}; engine ${scope.checks.engine.length}, console ${scope.checks.console.length} check(s); plugins ${scope.plugins === '*' ? 'all' : scope.plugins.join(' ') || 'none'}`}`);
       if (onMain) console.error(`ci-scope: ${FLAG_KEY} is ${runOnMain ? 'on' : 'off'}${runOnMain ? '' : `; this code ${tested ? 'already has a green run' : 'has no green run on record'}`}`);
       return say(o, files[0] === '*' ? {} : partsFor(files).why, files);
     }
@@ -456,6 +652,37 @@ async function main(argv) {
     if (!r.ok) process.exitCode = 1;
     return;
   }
+  if (cmd === 'tests' || cmd === 'run') {
+    const checks = await loadChecks();
+    const workflow = (() => { try { return readFileSync(join(ROOT, '.github/workflows/android.yml'), 'utf8'); } catch { return ''; } })();
+    const graph = pluginGraph();
+    const folders = graph.map((p) => p.folder);
+    let sel;
+    if (cmd === 'run') {   // CI: the job's selection comes from the ci-scope job's outputs
+      sel = { job: opt('job', 'all'), engine: opt('ids', '*'), console: opt('ids', '*'), plugins: opt('plugins', '*') };
+    } else {               // a build's test step (or by hand): what this checkout changed against main, committed or not
+      const VALUED = ['--range', '--base', '--job'];
+      let files = rest.filter((x, i) => !x.startsWith('--') && !VALUED.includes(rest[i - 1]));
+      if (!files.length) {
+        const [a, b] = (opt('range') || `${opt('base', 'origin/main')}...HEAD`).split(/\.{2,3}/);
+        const d = diffFiles(a, b || 'HEAD');
+        const wt = [...lines(git(['diff', '--name-only', '--no-renames', 'HEAD']).out), ...lines(git(['ls-files', '--others', '--exclude-standard']).out)];
+        files = d.files ? [...new Set([...d.files, ...wt])] : null;
+        if (!d.files) console.error(`ci-scope: ${d.how}: everything`);
+      }
+      const scope = testScope(files, { checks, graph });
+      const o = testOutputs(scope);
+      sel = { job: opt('job', 'all'), engine: o['engine-checks'], console: o['console-checks'], plugins: o.plugins };
+      console.error(`ci-scope: ${files ? files.length : 'no'} changed file(s); ${scope.all ? `everything (${scope.why})` : scope.why}`);
+      if (argv.includes('--json')) { console.log(JSON.stringify({ ...scope, files })); if (!argv.includes('--run')) return; }
+    }
+    // CI runs the workflow's own plugin steps itself; a build's test step runs them here
+    const cmds = testCommands({ ...sel, checks, workflow: cmd === 'tests' ? workflow : '', folders });
+    if (cmd === 'tests' && !argv.includes('--run')) { for (const c of cmds) console.log(`${c.id}\t${c.run.split('\n')[0]}`); return; }
+    if (!cmds.length) { console.log(`ci-scope: no ${sel.job === 'all' ? '' : `${sel.job} `}tests in scope for this change`); return; }
+    if (runAll(cmds).length) process.exitCode = 1;
+    return;
+  }
   if (cmd === 'light') {
     const files = changedFiles({ event: 'pull_request', ref: '' }) || [];
     const cmds = lightCommands(files, { exists: (p) => existsSync(join(ROOT, p)), list: (d) => { try { return lines(git(['ls-files', d]).out).filter((f) => !f.slice(d.length + 1).includes('/') || /\/land\//.test(f)).map((f) => f.slice(d.length + 1)); } catch { return []; } } });
@@ -467,7 +694,7 @@ async function main(argv) {
     }
     return;
   }
-  console.log('usage: ci-scope.mjs parts --event <e> --ref <r> [--before <sha>] [--base <sha>] [--head <sha>] | parts --range <a>..<b> | parts <file>… | flag [get] [--mirror] | flag set <on|off> [--no-mirror] | flag sync | files <file>… | light [--run]');
+  console.log('usage: ci-scope.mjs parts --event <e> --ref <r> [--before <sha>] [--base <sha>] [--head <sha>] | parts --range <a>..<b> | parts <file>… | flag [get] [--mirror] | flag set <on|off> [--no-mirror] | flag sync | files <file>… | light [--run] | tests [--run] [--json] [--job <j>] [--base <ref> | --range <a>..<b> | <file>…] | run --job <j> [--ids <ids>] [--plugins <folders>]');
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

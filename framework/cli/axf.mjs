@@ -43,6 +43,15 @@
  *                               add a library to an app: interactive wizard asks for the required parameters,
  *                               then writes manifest + gradle + App.kt + a generated <Name>Setup.kt
  *   axf host <list|status|restart|start|stop|run|action|mode|rollback|logs|settings> …   the console's host services
+ *   axf create-app <dir> [--name "My App"] [--id x] [--boilerplate b] [--libraries a,b] [--developer]
+ *                               a new web app from the app-shell template: landing + loading screen, settings, its own
+ *                               app menu and nav, light / dark on the default theme, a voice-command registry; refused
+ *                               unless the new app has all of it (react-ts; Android twin deferred)
+ *   axf app-shell [dir] [--json]  which parts of the app shell an app has (exit 1 when one is missing)
+ *   axf app-rules [dir] [--json]  the framework rules that are on, checked on one app (exit 1 naming each broken rule)
+ *   axf rules [list|show <ref>|brief [--scope ui,app]|checks <ref>|run <ref>|validate|check [<file>…] [--early] [--hook]] [--json]   the framework's own rules
+ *                               (framework/schemas/framework-rules.json; same as node framework/cli/framework-rules.mjs)
+ *                               `check` enforces them on a change: a broken rule that is on fails in plain words, naming the rule
  *   axf ci-scope parts <file>… | parts --range <a>..<b> | flag [get] [--mirror] | flag set <on|off> [--no-mirror] | flag sync   which CI parts a change touches, and the VPS switch runOnMainAfterMerge (same as node framework/cli/ci-scope.mjs)
  *                               (framework/cli/host-services.mjs: the host API socket, else loopback, else the console REST)
  *   axf control <op> <target> …  control@1 (framework/spec/CONTROL.md): tokens, AmberX items/lists, plans, builds
@@ -70,7 +79,7 @@ import { importUiLibrary, listPortedKits } from './ui-port.mjs';
 import { compileLibrary, listLibraryTemplates, newLibrary, portLibrary, removeLibrary } from './library-templates.mjs';
 import { installLibrary, installScript, libraryInfo, listLibraries, wizard } from './libraries.mjs';
 import { OPTIONS, describeOptions, pickOptions } from './build-options.mjs';
-import { FRAMEWORK_DIR, FRAMEWORK_VERSION, appOptions, init, listBoilerplates, listModules, listTemplates, loadAssets, newAsset, newDemoApp, newModule, spec, validateApp, writeSchemas } from './build-engine.mjs';
+import { APP_SHELL_NEEDS, FRAMEWORK_DIR, FRAMEWORK_VERSION, appOptions, appRulesReport, appShellReport, createApp, init, listBoilerplates, listModules, listTemplates, loadAssets, newAsset, newDemoApp, newModule, spec, validateApp, writeSchemas } from './build-engine.mjs';
 import { checkProject } from './project.mjs';
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -130,7 +139,7 @@ if (cmd === 'voice') {
 // plugin commands (control@1 plugins domain): `axf plugins [plugin]`, `axf plugin <plugin> <command> …`, and
 // `axf <plugin> <command> …` for any console plugin whose folder isn't an axf command; they go to the plugin that
 // provides plugin-commands@1 (never by folder name).
-const AXF_COMMANDS = new Set(['init', 'claude-project', 'project', 'options', 'validate', 'list', 'new-asset', 'dev', 'focus', 'import-ui', 'ported-kits', 'library-templates', 'new-library', 'compile-library', 'port-library', 'remove-library', 'libraries', 'install', 'boilerplates', 'serve', 'templates', 'new-module', 'new-demo', 'modules', 'repo', 'shot', 'schemas']);
+const AXF_COMMANDS = new Set(['init', 'create-app', 'app-shell', 'app-rules', 'claude-project', 'project', 'options', 'validate', 'list', 'new-asset', 'dev', 'focus', 'import-ui', 'ported-kits', 'library-templates', 'new-library', 'compile-library', 'port-library', 'remove-library', 'libraries', 'install', 'boilerplates', 'serve', 'templates', 'new-module', 'new-demo', 'modules', 'repo', 'shot', 'schemas']);
 {
   const { readdirSync, readFileSync: readText, existsSync: exists } = await import('node:fs');
   const { join: joinPath } = await import('node:path');
@@ -234,6 +243,51 @@ try {
       console.log(`\n  cd ${relative(process.cwd(), res.dir) || '.'} && ${res.next || 'npm install && npm run dev'}\n`);
       break;
     }
+    case 'create-app': {
+      if (!args[0]) throw new Error('Usage: axf create-app <dir> [--name "My App"] [--id x] [--boilerplate b] [--libraries a,b]');
+      console.log(c.b(`AmberX AXF ${FRAMEWORK_VERSION} — creating app ${args[0]} from the app-shell template`));
+      const res = createApp({
+        dir: args[0],
+        name: flags.name ?? 'AXF App',
+        id: flags.id,
+        boilerplate: flags.boilerplate,
+        developer: flags.developer,
+        options: pickOptions(flags),
+        project: {
+          ...(flags.repo ? { owner: String(flags.repo).split('/')[0], repoName: String(flags.repo).split('/')[1] } : {}),
+          ...(flags.description ? { description: String(flags.description) } : {}),
+        },
+        libraries: flags.libraries ? String(flags.libraries).split(',').map((l) => ({ library: l.trim(), params: {} })) : [],
+        log: (m) => console.log(c.dim(m)),
+      });
+      console.log(c.ok(`\n✓ ${res.manifest.app.name} (${res.manifest.app.id}) created with the app shell: ${res.shell.needs.join(', ')}`));
+      printReport(res.report);
+      console.log(`\n  cd ${relative(process.cwd(), res.dir) || '.'} && ${res.next || 'npm install && npm run dev'}\n`);
+      break;
+    }
+    case 'app-shell': {
+      const r = appShellReport(args[0] ?? '.');
+      if (flags.json) console.log(JSON.stringify(r, null, 2));
+      else if (!r.applies) console.log(c.dim(`app shell does not apply: ${r.why}`));
+      else {
+        const miss = new Set(r.missing.map((x) => x.need));
+        for (const n of APP_SHELL_NEEDS) console.log(`${miss.has(n) ? c.bad('✗') : c.ok('✓')} ${n}`);
+        for (const x of r.missing) console.log(c.bad(`  ${x.need}: ${x.message}`));
+      }
+      process.exitCode = r.applies && r.missing.length ? 1 : 0;
+      break;
+    }
+    case 'app-rules': {
+      const r = appRulesReport(args[0] ?? '.');
+      if (flags.json) console.log(JSON.stringify(r, null, 2));
+      else if (!r.applies) console.log(c.dim(`framework rules on an app do not apply: ${r.why}`));
+      else {
+        for (const x of r.rules) console.log(`${x.ok ? c.ok('✓') : c.bad('✗')} ${x.n}. ${x.title}`);
+        for (const x of r.broken) console.error(c.bad(x.message));
+      }
+      process.exitCode = r.applies && !r.ok ? 1 : 0;
+      break;
+    }
     case 'claude-project': {
       const { run } = await import('./claude-project.mjs');
       await run(process.argv.slice(3));
@@ -250,6 +304,13 @@ try {
       // CI scope (ci-scope@1): delegates to framework/cli/ci-scope.mjs (parts of a change, the runOnMainAfterMerge switch).
       const { spawnSync } = await import('node:child_process');
       const r = spawnSync(process.execPath, [join(FRAMEWORK_DIR, 'cli/ci-scope.mjs'), ...process.argv.slice(3)], { stdio: 'inherit' });
+      process.exitCode = r.status ?? 1;
+      break;
+    }
+    case 'rules': {
+      // Framework rules (framework-rules@1): delegates to framework/cli/framework-rules.mjs.
+      const { spawnSync } = await import('node:child_process');
+      const r = spawnSync(process.execPath, [join(FRAMEWORK_DIR, 'cli/framework-rules.mjs'), ...process.argv.slice(3)], { stdio: 'inherit' });
       process.exitCode = r.status ?? 1;
       break;
     }
