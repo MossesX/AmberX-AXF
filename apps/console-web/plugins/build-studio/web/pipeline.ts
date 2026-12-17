@@ -48,9 +48,14 @@ export interface PipelineStep {
 }
 
 /** The brake (`control` in `state` and `pipeline/next`; server model.control): while paused nothing new starts, and at
- *  most `cap` builds (contract.json → pipelineControl.cap) are in the pipeline at once; `room` = how many more may start;
+ *  most `cap` builds are in the pipeline at once (builds at once: a Build Studio setting, POST pipeline/cap, within
+ *  contract.json's `capMin`..`capMax`, default `capDefault`; every change in `capLog`); `room` = how many more may start;
  *  `fixCap` = how many fix PRs one build may get. */
-export interface PipelineControl { paused: boolean; why: string; by: string; at: string; cap: number; fixCap: number; active: number; room: number }
+export interface CapChange { from: number; to: number; by: string; at: string; why: string }
+export interface PipelineControl {
+  paused: boolean; why: string; by: string; at: string; cap: number; capDefault: number; capMin: number; capMax: number; capLog: CapChange[];
+  fixCap: number; active: number; room: number;
+}
 
 /** The statuses only the pipeline may set (contract.json → pipeline). */
 export type PipelineStatusId = Exclude<Status, 'planned' | 'pending'>;

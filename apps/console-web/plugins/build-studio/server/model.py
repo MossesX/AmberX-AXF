@@ -6,7 +6,7 @@ The store document (plugins/build-studio/store.json; axf-data rows: build_studio
     { $axf: "build-studio-store@1", rev, undo: [ { kind: plan|step, at, by, index, plan?, item } ], items: [ Item ],
       rules: [ Rule ], ruleUndo: [ … ], rulesSeeded: [ id ],         (the rules table: rules.py)
       apps: [ App ], appsSeeded: [ id ],                             (the app list: apps.py)
-      control: { paused, why, by, at } }                             (the brake: set_paused / control)
+      control: { paused, why, by, at, cap?, capLog } }              (the brake: set_paused / set_cap / control)
 
 An Item is a plan and, once sent, the build it becomes (the same row, moved along by `status`):
 
@@ -48,7 +48,10 @@ APPS_KNOWN: list[dict] = CONTRACT["apps"]["known"]
 APP_FOLDERS: list[str] = CONTRACT["apps"]["folders"]
 EDITABLE = NOT_STARTED | {"failed"}
 CONTROL = CONTRACT["pipelineControl"]
-CAP = max(1, int(CONTROL["cap"]))
+CAP_MIN = max(1, int(CONTROL["cap"]["min"]))
+CAP_MAX = max(CAP_MIN, int(CONTROL["cap"]["max"]))
+CAP = min(CAP_MAX, max(CAP_MIN, int(CONTROL["cap"]["default"])))   # the default; the setting on the store wins (control)
+CAP_LOG_MAX = 50
 STARTS = set(CONTROL["starts"])
 FIX_CAP = max(1, int(CONTROL.get("fixCap", 3)))
 IN_PIPELINE = {s["id"] for s in CONTRACT["statuses"] if s["stage"] == "pipeline"}
@@ -583,24 +586,70 @@ def nudge_queue(doc: dict, ref: Any, delta: int) -> dict:
     return it
 
 
-# ── the brake: pause switch and cap (contract.json → pipelineControl) ──────────────────────────────────────────────────
+# ── the brake: pause switch and cap (contract.json → pipelineControl: the cap's default and range) ─────────────────────
+
+def _cap_value(v: Any) -> int | None:
+    """A stored or asked-for cap as a whole number in contract.json's range; None when it isn't one."""
+    if isinstance(v, bool):
+        return None
+    try:
+        n = int(str(v).strip()) if not isinstance(v, int) else v
+    except (TypeError, ValueError):
+        return None
+    return n if CAP_MIN <= n <= CAP_MAX else None
+
+
+def _cap_log(v: Any) -> list[dict]:
+    out = []
+    for e in v if isinstance(v, list) else []:
+        if isinstance(e, dict) and _cap_value(e.get("to")) is not None:
+            out.append({"from": _cap_value(e.get("from")) or CAP, "to": _cap_value(e.get("to")), "by": _text(e.get("by"), 120),
+                        "at": _text(e.get("at"), 40), "why": _text(e.get("why"), 400)})
+    return out[-CAP_LOG_MAX:]
+
 
 def norm_control(c: Any) -> dict:
     c = c if isinstance(c, dict) else {}
-    return {"paused": bool(c.get("paused")), "why": _text(c.get("why"), 400), "by": _text(c.get("by"), 120), "at": _text(c.get("at"), 40)}
+    out = {"paused": bool(c.get("paused")), "why": _text(c.get("why"), 400), "by": _text(c.get("by"), 120), "at": _text(c.get("at"), 40)}
+    if _cap_value(c.get("cap")) is not None:   # unset = contract.json's default
+        out["cap"] = _cap_value(c.get("cap"))
+    out["capLog"] = _cap_log(c.get("capLog"))
+    return out
 
 
 def control(doc: dict) -> dict:
-    """The brake as the page and the pipeline see it: paused (who, when, why), the cap, how many builds are in the
-    pipeline now and how many more may start (`room`)."""
+    """The brake as the page and the pipeline see it: paused (who, when, why), the cap (the Build Studio setting, else
+    contract.json's default) with its range and change log, how many builds are in the pipeline now and how many more
+    may start (`room`). Read on every pass, so a new cap takes effect on the driver's next pass."""
     c = norm_control(doc.get("control"))
+    cap = c.pop("cap", CAP)
+    log = c.pop("capLog")
     active = sum(1 for it in doc["items"] if it["status"] in IN_PIPELINE)
-    return {**c, "cap": CAP, "fixCap": FIX_CAP, "active": active, "room": 0 if c["paused"] else max(0, CAP - active)}
+    return {**c, "cap": cap, "capDefault": CAP, "capMin": CAP_MIN, "capMax": CAP_MAX, "capLog": log, "fixCap": FIX_CAP,
+            "active": active, "room": 0 if c["paused"] else max(0, cap - active)}
 
 
 def set_paused(doc: dict, paused: bool, *, by: str = "", why: str = "") -> dict:
-    """Pause or resume the pipeline. Pausing stops new builds starting; builds already started carry on reporting."""
-    doc["control"] = {"paused": bool(paused), "why": _text(why, 400), "by": _text(by, 120), "at": now()}
+    """Pause or resume the pipeline. Pausing stops new builds starting; builds already started carry on reporting.
+    The cap and its log are kept."""
+    keep = norm_control(doc.get("control"))
+    doc["control"] = {**{k: keep[k] for k in ("cap", "capLog") if k in keep},
+                      "paused": bool(paused), "why": _text(why, 400), "by": _text(by, 120), "at": now()}
+    return control(doc)
+
+
+def set_cap(doc: dict, cap: Any, *, by: str = "", why: str = "") -> dict:
+    """How many builds may be in the pipeline at once (contract.json's range). Lowering it never stops a build already
+    running: the queue just waits until enough finish. Every change is logged: who, when, from, to (and why)."""
+    n = _cap_value(cap)
+    if n is None:
+        raise Refused(f"builds at once is a whole number from {CAP_MIN} to {CAP_MAX}", "invalid")
+    c = norm_control(doc.get("control"))
+    old = c.get("cap", CAP)
+    if n != old:
+        c["capLog"] = (c["capLog"] + [{"from": old, "to": n, "by": _text(by, 120), "at": now(), "why": _text(why, 400)}])[-CAP_LOG_MAX:]
+    c["cap"] = n
+    doc["control"] = c
     return control(doc)
 
 

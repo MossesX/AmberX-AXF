@@ -79,8 +79,13 @@ is a line in the item's history (who, when, why).
 
 Build Studio holds the brake, not the pipeline (`model.control`, `contract.json` → `pipelineControl`):
 
-- **Cap.** At most `cap` builds are in the pipeline (any `pipeline`-stage status) at once. `cap` is 1. It lives in
-  contract.json, so raising it is a reviewed change in a PR, never a tool call.
+- **Cap (builds at once).** At most `cap` builds are in the pipeline (any `pipeline`-stage status) at once. It is a
+  Build Studio setting kept on the store: the Orchestrator's *Builds at once* picker beside the brake, `POST
+  pipeline/cap` `{cap, why?}` (MCP `build-studio_pipeline-cap`), the console-control target
+  `view:build-studio/setting:build-studio.builds-at-once` and action `build-studio.builds-at-once:<n>`, voice "set builds
+  at once to 2". contract.json keeps only the default and the range: `cap` is 2 by default, from 1 to 5. The driver
+  reads it on its next pass; lowering it never stops a running build, the queue just waits until enough finish. Every
+  change is logged on the brake (`capLog`: who, when, from, to, why).
 - **Fix cap.** One build gets at most `fixCap` fix PRs (`fixCap` is 3, contract.json). A report carrying one more new
   `fixPr` is refused (409); the pipeline reports the build `failed` instead of trying forever. A fix attempt that ended
   with no PR (its run failed or changed nothing) is reported as a `fixPr` with no `number` and `state: "abandoned"`: it

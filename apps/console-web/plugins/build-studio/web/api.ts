@@ -305,11 +305,13 @@ export const say = (text: string) => op('say', { text }, { archive: true });
 
 /* ---------------------------------------------------------------- the brake (server pipeline/pause | pipeline/resume) */
 
-/** Pause the pipeline: nothing new starts (builds already started keep reporting). Raising the cap stays a PR (contract.json). */
+/** Pause the pipeline: nothing new starts (builds already started keep reporting). */
 export const pausePipeline = (why = '') => op('pipeline/pause', { why: why || 'paused from Build Studio' });
 export const resumePipeline = () => op('pipeline/resume', {});
 /** The Orchestrator toolbar's Pause the pipeline toggle: paused → resume, else pause. */
 export const toggleBrake = () => (store.state?.control?.paused ? resumePipeline() : pausePipeline());
+/** Builds at once (server pipeline/cap): 1 to 5; the driver's next pass uses it, running builds are never stopped. */
+export const setBuildsAtOnce = (cap: number | string, why = '') => op('pipeline/cap', { cap: Number(cap), why: why || 'set from Build Studio' });
 
 /* ---------------------------------------------------------------- the rules table (each is the server route of the same name) */
 

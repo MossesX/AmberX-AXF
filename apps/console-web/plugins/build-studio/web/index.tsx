@@ -10,7 +10,7 @@ import {
   DIALOGS, FOLDER, ID, TITLE, VIEW, addPlan, addStep, archivePlan, archiveSend, archiveStep, bindRuntime, byId, copyText, duplicatePlan, editPlan, editStep, getStore,
   movePlan, moveStep, openArchiveRow, patchStore, planText, queueMove, recall, reload, reloadArchive, removePlan, removeStep, say, send, toggleFilter, toggleStep, undo, unarchive,
   addRule, moveRule, removeRule, ruleById, ruleOn, ruleScope, ruleText, setShowOff, undoRule, editRule, TABS,
-  pausePipeline, resumePipeline, api, NONE, clearPlanFilter, togglePlanFilter, addFeature, setByApp, toggleAppOpen, type ArchiveFull, type Tab,
+  pausePipeline, resumePipeline, setBuildsAtOnce, api, NONE, clearPlanFilter, togglePlanFilter, addFeature, setByApp, toggleAppOpen, type ArchiveFull, type Tab,
 } from './api';
 import { GRIDS, lastText, openMenuFor } from './ctxmenu';
 import { ruleDraft } from './rules';
@@ -156,9 +156,10 @@ export const plugin: AxfWebLibrary = {
     actions.register('build-studio.rule-add', () => { const t = ruleDraft.get().trim(); if (t) { ruleDraft.set(''); void addRule({ title: t }); } else rt.toast('Type the new rule\'s title first (or say "new rule" with its title).', 'warning', TITLE); }, { label: 'Build Studio: add the rule typed in the new-rule box', params: false });
     actions.register('build-studio.rules-show-off',([how = '']) => setShowOff(how === 'on' ? true : how === 'off' ? false : undefined), { label: 'Build Studio: list the rules that are off too (on, off, or flip)' });
 
-    // the brake: pause / resume the pipeline (the cap is contract.json's, raised only by a PR)
+    // the brake: pause / resume the pipeline, and builds at once (a setting: 1 to 5, contract.json keeps the default and range)
     actions.register('build-studio.pipeline-pause', ([why = '']) => void pausePipeline(why), { label: 'Build Studio: pause the pipeline (nothing new starts; why optional)' });
     actions.register('build-studio.pipeline-resume', () => void resumePipeline(), { label: 'Build Studio: resume the pipeline', params: false });
+    actions.register('build-studio.builds-at-once', ([n = '', why = '']) => { const c = getStore().state?.control; const v = Number(n); if (!Number.isInteger(v) || (c && (v < c.capMin || v > c.capMax))) rt.toast(`Builds at once is a whole number from ${c?.capMin ?? 1} to ${c?.capMax ?? 5}.`, 'warning', TITLE); else void setBuildsAtOnce(v, why); }, { label: 'Build Studio: set how many builds run at once (1 to 5; running builds are never stopped)' });
 
     // voice: one sentence → the change it means (the server's `say`, the same parser MCP and REST use)
     actions.register('build-studio.say', ([text = '']) => { if (text) void say(text); }, { label: 'Build Studio: say a plan command (new plan X, queue X, archive X, …)' });

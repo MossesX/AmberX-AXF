@@ -12,7 +12,7 @@ routes, so a click, a voice command and an agent all go through one set of rules
   POST   archive-item | unarchive | archive-send ; DELETE archive/{id}        the archive (moves are one transaction)
   POST   import                                                               the one-time archive import (idempotent)
   POST   pipeline/report                                                      the pipeline's reports (PIPELINE.md)
-  POST   pipeline/pause | pipeline/resume                                     the brake (cap: contract.json → pipelineControl)
+  POST   pipeline/pause | pipeline/resume | pipeline/cap                      the brake: pause, builds at once (range: contract.json)
   GET    rules | rules/brief                                                  the rules table; what a build reads
   POST   rule-add | rule-edit | rule-on | rule-scope | rule-move | rule-remove | rule-undo | rules-seed   the rules
   GET    apps                                                                 the app list (apps.py): id, name, description
@@ -194,9 +194,22 @@ async def pipeline_pause(request: Request) -> dict[str, Any]:
 
 @router.post("/pipeline/resume")
 async def pipeline_resume(request: Request) -> dict[str, Any]:
-    """Resume the pipeline: queued builds may start again, up to the cap (contract.json → pipelineControl.cap)."""
+    """Resume the pipeline: queued builds may start again, up to the cap (builds at once, pipeline/cap)."""
     b, by = await _body(request), _by(request)
     return _write(lambda d: {"control": M.set_paused(d, False, by=by, why=b.get("why") or "")}, by, "The pipeline is running again.")
+
+
+def _cap_say(c: dict) -> str:
+    return f"Builds at once: {c['cap']}. {c['active']} running now{', the queue waits until enough finish' if c['active'] > c['cap'] else ''}."
+
+
+@router.post("/pipeline/cap")
+async def pipeline_cap(request: Request) -> dict[str, Any]:
+    """Set how many builds may run at once: {cap (1 to 5, contract.json → pipelineControl.cap), why?}. Takes effect on
+    the driver's next pass; lowering it never stops a running build (the queue just waits). Logged: who, when, from, to."""
+    b, by = await _body(request), _by(request)
+    r = _write(lambda d: {"control": M.set_cap(d, b.get("cap"), by=by, why=b.get("why") or "")}, by)
+    return {**r, "say": _cap_say(r["control"])}
 
 
 # ── plans ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -584,6 +597,8 @@ async def app_remove(request: Request) -> dict[str, Any]:
 SAY = [
     (r"^(?:pause|stop|hold) (?:the )?pipeline$", "pause"),
     (r"^(?:resume|restart|unpause|start) (?:the )?pipeline$", "resume"),
+    (r"^(?:set|change|make) (?:the )?(?:builds at once|builds at a time|pipeline (?:cap|limit)|build limit) (?:to )?(?P<cap>\w+)$"
+     r"|^(?:run|allow) (?P<cap2>\w+) builds? at (?:once|a time)$", "cap"),
     (r"^(?:new|add|make|create) (?:a )?plan (?:called |named )?(?P<title>.+)$", "add"),
     (r"^add (?:a )?feature (?P<title>.+) to (?P<app>.+)$", "add-feature"),
     (r"^(?:new|add|make|create) (?:a |an )?(?P<type>fix|feature|new app) (?:for|in) (?P<app>.+?) (?:called|named) (?P<title>.+)$", "add"),
@@ -605,6 +620,9 @@ SAY = [
     (r"^undo$", "undo"),
     (r"^undo (?:the )?rule$", "rule-undo"),
 ]
+
+
+_NUMBERS = {"one": "1", "two": "2", "three": "3", "four": "4", "five": "5"}
 
 
 def _say_type(word: str | None) -> str | None:
@@ -637,7 +655,7 @@ async def say(request: Request) -> dict[str, Any]:
     """One spoken sentence → the change it means: new plan X, new fix / feature / new app X (for <app> called X),
     add feature X to <app>, set the type of X to fix, set the app of X to <app>, add step Y to X, send X to pending / queued, queue X,
     send X as an emergency, recall X, archive X, unarchive X, rename X to Y, mark step N of X done, remove X, undo;
-    new rule X, turn on / off rule X, delete rule X, undo rule; pause / resume the pipeline."""
+    new rule X, turn on / off rule X, delete rule X, undo rule; pause / resume the pipeline; set builds at once to N."""
     b, by = await _body(request), _by(request)
     text = " ".join(str(b.get("text") or "").strip().rstrip(".!?").split())
     low = text.lower()
@@ -650,6 +668,11 @@ async def say(request: Request) -> dict[str, Any]:
         if op in ("pause", "resume"):
             r = _write(lambda d: {"control": M.set_paused(d, op == "pause", by=by, why="said: " + text)}, by)
             return {**r, "understood": True, "say": "The pipeline is paused: nothing new starts." if op == "pause" else "The pipeline is running again."}
+        if op == "cap":
+            word = (g.get("cap") or g.get("cap2") or "").lower()
+            n = _NUMBERS.get(word, word)
+            r = _write(lambda d: {"control": M.set_cap(d, n, by=by, why="said: " + text)}, by)
+            return {**r, "understood": True, "say": _cap_say(r["control"])}
         if op == "add-feature":
             # "add feature X to <app>": only when the last words name an app on the app list; else it is a feature called all of it
             try:
@@ -745,7 +768,7 @@ class BuildStudioService:
         return [P.for_pipeline(_view(it), doc) for it in doc["items"] if it["status"] in M.IN_PIPELINE]
 
     def control(self) -> dict:
-        """The brake: {paused, why, by, at, cap, active, room}."""
+        """The brake: {paused, why, by, at, cap, capDefault, capMin, capMax, capLog, fixCap, active, room}."""
         return M.control(get().load())
 
     def rules(self, scopes: list[str] | None = None) -> list[dict]:

@@ -254,13 +254,19 @@
         "route": "POST /pipeline/resume",
         "id": "pipeline-resume",
         "title": "Resume the pipeline, up to the cap",
-        "description": "Resume the pipeline: queued builds may start again, up to the cap (contract.json → pipelineControl.cap)."
+        "description": "Resume the pipeline: queued builds may start again, up to the cap (builds at once, pipeline/cap)."
+      },
+      {
+        "route": "POST /pipeline/cap",
+        "id": "pipeline-cap",
+        "title": "Set how many builds run at once (1 to 5)",
+        "description": "Set how many builds may be in the pipeline at once: {cap (1 to 5; default 2, contract.json → pipelineControl.cap), why?}. Takes effect on the driver's next pass; lowering it never stops a running build, the queue just waits. Every change is logged (who, when, from, to)."
       },
       {
         "route": "POST /say",
         "id": "say",
         "title": "One spoken sentence → the change it means",
-        "description": "One spoken sentence → the change it means: new plan X, new fix / feature / new app X (for <app> called X), add feature X to <app>, set the type of X to fix, set the app of X to <app>, add step Y to X, send X to pending / queued, queue X, send X as an emergency, recall X, archive X, unarchive X, rename X to Y, mark step N of X done, remove X, undo; new rule X, turn on / off rule X, delete rule X, undo rule."
+        "description": "One spoken sentence → the change it means: new plan X, new fix / feature / new app X (for <app> called X), add feature X to <app>, set the type of X to fix, set the app of X to <app>, add step Y to X, send X to pending / queued, queue X, send X as an emergency, recall X, archive X, unarchive X, rename X to Y, mark step N of X done, remove X, undo; new rule X, turn on / off rule X, delete rule X, undo rule; pause / resume the pipeline; set builds at once to N."
       },
       {
         "route": "GET /rules",

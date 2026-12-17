@@ -108,6 +108,7 @@ def item(i: str) -> dict:
 
 
 print("\nPipeline v1 (adapter + splitter, scratch store)")
+bs("POST", "pipeline/cap", {"cap": 1, "why": "these checks run one build at a time"})  # builds at once is a Build Studio setting (default 2)
 
 # 1. the swap: off = Build Studio's stub answers; on = this adapter
 st = bs("GET", "pipeline/status")

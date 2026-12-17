@@ -7,9 +7,10 @@
  * which adapter answers, its state (ready, working, stuck, paused, off) and what its driver did last.
  */
 import { useMemo } from 'react';
-import { Button, IconButton, ModelBadge, Note, PageToolbar, safeHref } from '@console/axf/react';
+import { Button, IconButton, ModelBadge, Note, PageToolbar, SelectField, safeHref, useControlTargets, type ControlTargetDef } from '@console/axf/react';
 import { DataGrid, type GridColumn } from '@console/axf/libs/datagrid';
-import { STATUS, STUDIO_MOVES, byId, patchStore, queueMove, recall, send, useStudio, type Item, type Status } from './api';
+import { STATUS, STUDIO_MOVES, byId, getStore, patchStore, queueMove, recall, send, setBuildsAtOnce, useStudio, type Item, type Status } from './api';
+import type { PipelineControl } from './pipeline';
 import { GRIDS, openMenuFor } from './ctxmenu';
 import { Cell, DateCell, StatusBadge, W, ago, sortBy, span, stamp, ts, useGridPrefs, useTick } from './parts';
 
@@ -77,9 +78,10 @@ export function OrchestratorTab() {
         {brake && (
           <Note tone={brake.paused ? 'warning' : 'info'}>
             {brake.paused ? `Brake on: paused${brake.by ? ` by ${brake.by}` : ''}${brake.at ? ` ${stamp(brake.at)}` : ''}${brake.why ? ` (${brake.why})` : ''}. Nothing new starts; builds already started keep going.`
-              : `Brake off: ${brake.active} of ${brake.cap} build${brake.cap === 1 ? '' : 's'} at a time in the pipeline, ${brake.room} free.`} Up to {brake.fixCap} fix PRs per build. Pause or resume from the toolbar; the caps change only by a PR (contract.json).
+              : `Brake off: ${brake.active} of ${brake.cap} build${brake.cap === 1 ? '' : 's'} at a time in the pipeline, ${brake.room} free.`} Up to {brake.fixCap} fix PRs per build. Pause or resume from the toolbar.
           </Note>
         )}
+        {brake && <BuildsAtOnce brake={brake} />}
         <div className="axp-bs-gridwrap">
           <DataGrid<Item> id={ORCH_GRID} label="Orchestrator: builds" columns={cols} rowId={(r) => r.id} rowLabel={(r) => r.title}
             groups={[{ id: 'builds', title: `${builds.length} build${builds.length === 1 ? '' : 's'}${prefs.sort ? '' : ' · in pipeline order'} · ${queue.length} queued`, rows: ordered, groups: [], fixed: true }]}
@@ -91,6 +93,31 @@ export function OrchestratorTab() {
         </div>
       </section>
       {cur && <aside className="axp-bs-side" aria-label="Build details"><BuildDrawer it={cur} pos={qpos(cur.id)} /></aside>}
+    </div>
+  );
+}
+
+/** Builds at once, beside the brake: running of limit, the picker (contract.json's range) and the last change. The same
+ *  setting is the console-control target `view:build-studio/setting:build-studio.builds-at-once`, the action
+ *  `build-studio.builds-at-once:<n>`, the server's POST pipeline/cap and voice "set builds at once to 2". */
+function BuildsAtOnce({ brake }: { brake: PipelineControl }) {
+  const range = Array.from({ length: brake.capMax - brake.capMin + 1 }, (_, i) => String(brake.capMin + i));
+  const target: ControlTargetDef = {
+    address: 'setting:build-studio.builds-at-once', kind: 'setting', label: 'Builds at once', detail: 'Build Studio · Orchestrator · the brake',
+    icon: 'layers', keywords: ['build studio', 'builds at once', 'pipeline cap', 'build limit', 'pipeline limit', 'how many builds'], can: ['state', 'set', 'focus', 'open'],
+    element: () => (typeof document === 'undefined' ? null : document.querySelector('.axp-bs-cap select')),
+    get: () => String(getStore().state?.control?.cap ?? brake.cap),
+    set: (value) => { const v = String(value ?? '').trim(); if (!range.includes(v)) return `Builds at once takes ${range.join(', ')}`; void setBuildsAtOnce(v); return undefined; },
+    state: () => ({ type: 'choice', options: range }),
+  };
+  useControlTargets([target], 'builds-at-once');
+  const last = brake.capLog[brake.capLog.length - 1];
+  return (
+    <div className="axp-bs-new axp-bs-cap" data-bs-ctx="bg|orchestrator">
+      <SelectField label={`Builds at once (${brake.active} running of ${brake.cap})`} value={String(brake.cap)}
+        options={range.map((n) => ({ value: n, label: `${n}${Number(n) === brake.capDefault ? ' (default)' : ''}` }))}
+        hint={`${brake.active > brake.cap ? 'Over the limit: nothing new starts until enough finish; running builds are never stopped. ' : ''}${last ? `Changed from ${last.from} to ${last.to}${last.by ? ` by ${last.by}` : ''} ${stamp(last.at)}.` : `The default, ${brake.capDefault}. Takes effect on the pipeline's next pass.`}`}
+        onChange={(v) => void setBuildsAtOnce(v)} />
     </div>
   );
 }
