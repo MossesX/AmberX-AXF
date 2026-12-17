@@ -10,7 +10,12 @@ for a building build (read through `build-studio@1.running()`), which steps run 
 step's brief, deploy/claude-headless.sh on Opus or Fable only) and starts nothing; `finish_step()` reports a step
 done | failed with the files from its worktree's diff, failing a step that touched files outside its list.
 `run_step()` launches one step the runner plan says runs now (exactly the launch plan, refused while the brake is on),
-reports it running, and `collect()` reports every running step whose headless run has ended (finish_step).
+reports it running, and `collect()` reports every running step whose headless run has ended (finish_step), and re-runs the ones that crashed or
+failed instead of reporting them failed (server/jam.py, the jam fix: three tries, a Fable fix run, one more run);
+`fail_blocked()` reports a build failed once a step of it is failed for good, which frees the line.
+A dead login is not a crash: a run that ended on a sign-in failure uses no try; it runs again on the next account the
+routing allows for the same model, or the build waits (its note says which account needs a sign-in) and runs again by
+itself when the account is back (`_login_dead`, server/jam.py); nothing behind it is failed.
 
 What it never does: write Build Studio's store (it only reports, through `build-studio@1.report`), read the rules table
 (every build arrives with its rules and step briefs), name Build Studio's folder, or start anything by itself. There is
@@ -29,7 +34,8 @@ when Brett says so (it frees the line; he re-plans it).
 
 The pieces still only run when called. The **driver** (server/driver.py, run on the VPS host by drive.py from a cron
 line that deploy/host.sh installs) calls them in order every two minutes, so a queued build moves on its own; it posts
-what each pass did to `POST driver` (kept in memory here) and Build Studio's pipeline status shows it. The hands (git,
+what each pass did to `POST driver` (kept in memory here) and Build Studio's pipeline status shows it (what is
+stuck, what is fixing itself). The hands (git,
 gh, headless runs) need the host: in the console container they answer refused with why (launcher.host_ready).
 """
 from __future__ import annotations
@@ -43,7 +49,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 import time
 
-from . import fixer, launcher, prci
+from . import fixer, jam, launcher, prci
 from .runner import plan_steps
 
 router = APIRouter()
@@ -168,6 +174,35 @@ def finish_step(item_id: str, step_id: str, since: str, ok: bool = True, result:
     return out
 
 
+def _needs(accounts: list[str]) -> str:
+    return " and ".join(f"{a} needs a sign-in" for a in accounts)
+
+
+def _login_dead(wt: Path, plan: dict[str, Any], end: dict[str, Any], paused: bool) -> dict[str, Any] | None:
+    """A run that ended on a dead login (jam.dead_login), handled: the account is marked out, no try is counted, and
+    the same run starts again on the next account the routing allows for its model, or it waits. None = the run ended
+    on something else. Returns {state: again | wait | paused | held, account, accounts: [who needs a sign-in], note,
+    on?: the account it runs on now, kind?: moved (another account) | probe (the same one, its time out being over)}."""
+    acct = jam.dead_login(wt, plan["name"], end)
+    if not acct:
+        return None
+    g = jam.account_for(plan["modelId"])
+    if acct not in g["needs"] and jam.mark_out(acct, end, wt / f"{plan['name']}.log"):
+        g = jam.account_for(plan["modelId"])
+    out = {"account": acct, "accounts": [acct] if g["go"] else (g["needs"] or [acct])}
+    if not g["go"]:
+        return {**out, "state": "wait", "note": f"waiting for an account: {_needs(out['accounts'])} (its login ended and can't renew itself; {g['why']}). "
+                                                "No try was used; it runs again by itself when the account is back"}
+    if paused:
+        return {**out, "state": "paused", "note": f"{_needs([acct])}; it runs again on another account once the pipeline is resumed"}
+    try:
+        jam.again(plan, end)
+    except (RuntimeError, OSError, ValueError) as e:
+        return {**out, "state": "held", "note": f"{_needs([acct])}; the run could not start again, trying on the next pass: {str(e)[:200]}"}
+    on = g["account"]
+    return {**out, "state": "again", "on": on, "kind": "probe" if on in ("", acct) else "moved", "note": (f"trying {acct} again, its login was dead" if on in ("", acct) else f"running again on {on}: {_needs([acct])}") + " (no try was used)"}
+
+
 def run_step(item_id: str = "", step_id: str = "", by: str = "pipeline-v1") -> dict[str, Any]:
     """Launch one step: only one the runner plan says runs now (default its first), never while the brake is on. Reports
     the step running first (a refused report starts nothing), then runs the launch plan; a launch that fails is reported
@@ -191,26 +226,45 @@ def run_step(item_id: str = "", step_id: str = "", by: str = "pipeline-v1") -> d
         lp = launcher.launch_plan(b, step_id)
     except ValueError as e:
         return {"ok": False, "id": b["id"], "state": "refused", "note": str(e)}
+    g = jam.account_for(lp["modelId"])
+    if not g["go"]:  # the account it would land on needs a sign-in: nothing starts, nothing fails, it waits
+        note = f"waiting for an account: {_needs(g['needs'])} ({g['why']}). It starts by itself when the account is back"
+        if next((x.get("result") or "" for x in b.get("steps") or [] if x["id"] == step_id), "") != note[:500]:
+            try:
+                s.report({"id": b["id"], "note": note, "steps": [{"id": step_id, "status": "todo", "result": note[:500]}]}, by)
+            except Exception:  # noqa: BLE001 — the answer says it either way
+                pass
+        return {"ok": True, "id": b["id"], "step": step_id, "state": "account", "accounts": g["needs"], "note": note}
     try:
-        s.report({"id": b["id"], "steps": [{"id": step_id, "status": "running", "result": f"started on {lp['model']} as {lp['name']}"}]}, by)
+        s.report({"id": b["id"], "steps": [{"id": step_id, "status": "running", "result": f"{jam.label('t1')}: started on {lp['model']} as {lp['name']}"}]}, by)
     except Exception as e:  # noqa: BLE001 — refused: nothing starts
         return {"ok": False, "id": b["id"], "state": "refused", "note": _refusal(e)}
     try:
         run = launcher.start_step(lp)
     except (RuntimeError, OSError) as e:
-        s.report({"id": b["id"], "steps": [{"id": step_id, "status": "failed", "result": f"launch failed: {e}"[:500]}]}, by)
-        return {"ok": False, "id": b["id"], "step": step_id, "state": "failed", "note": f"launch failed: {e}"}
+        # jam fix: a launch that failed is tried again on the next pass, and reported failed only after the third
+        n = jam.launch_try(next((x.get("result") or "" for x in b.get("steps") or [] if x["id"] == step_id), ""))
+        last = n >= jam.TRIES
+        note = f"launch failed (try {n} of {jam.TRIES}){'' if last else ', trying again on the next pass'}: {e}"
+        s.report({"id": b["id"], "steps": [{"id": step_id, "status": "failed" if last else "todo", "result": note[:500]}]}, by)
+        return {"ok": True, "id": b["id"], "step": step_id, "state": "failed" if last else "retry", "try": n, "note": note}
     return {"ok": True, "id": b["id"], "step": step_id, "state": "started", "model": lp["model"], "branch": lp["branch"],
             "since": run["since"], "name": run["name"], "note": f"started {lp['name']} on {lp['model']} in {lp['worktree']}"}
 
 
 def collect(item_id: str = "", by: str = "pipeline-v1") -> dict[str, Any]:
-    """Report every running step (of one build, else every building build) whose headless run has ended: exit 0 = done
-    unless the diff says otherwise (finish_step), anything else failed. A running step with no start ref here was not
-    launched by this plugin and is left alone. Returns {ok, finished: [...], waiting: [...]}."""
+    """Report every running step (of one build, else every building build) whose headless run has ended, and re-run
+    the ones that did not make it (server/jam.py, the jam fix). A run that ended 0 with a clean diff is reported done
+    (finish_step). One that crashed or failed is not reported failed: the step re-runs in a fresh session on Fable with
+    the failure and the last log tail (tries 2 and 3), then a Fable fix run, then one more run; only when that one fails
+    too is the step reported failed. While it is being re-run the step stays running and its result says the try.
+    While paused nothing is re-run (the step waits). A run that ended on a dead login uses no try: the same stage runs
+    again on another account, or waits for one (`accounts` / `account` on its entry say who needs a sign-in). A running step with no start ref here was not launched by this
+    plugin and is left alone. Returns {ok, finished: [...], retried: [...], waiting: [...]}."""
     s = studio()
     builds = [b for b in s.running() if b.get("status") == "building" and (not item_id or b["id"] == item_id)]
-    finished, waiting = [], []
+    finished, retried, waiting = [], [], []
+    paused = bool(s.control().get("paused")) if builds else False
     for b in builds:
         wt = launcher.data_dir() / "worktrees" / b["id"]
         for st in b.get("steps") or []:
@@ -220,17 +274,94 @@ def collect(item_id: str = "", by: str = "pipeline-v1") -> dict[str, Any]:
             if not since:
                 continue
             lp = launcher.launch_plan(b, st["id"])
-            brief = Path(lp["briefFile"])
-            end = launcher.run_end(lp["name"], brief.stat().st_mtime if brief.exists() else 0)
+            stage = jam.stage_of(wt, st["id"])
+            name, brief = jam.run_name(lp["name"], stage), jam.brief_file(lp["briefFile"], stage)
+            here = {"id": b["id"], "step": st["id"], "name": name, "stage": stage, "try": jam.label(stage)}
+            end = launcher.run_end(name, brief.stat().st_mtime if brief.exists() else 0)
             if end is None:
-                waiting.append({"id": b["id"], "step": st["id"], "name": lp["name"]})
+                on = jam.waits_on(st.get("result") or "", brief.stat().st_mtime if brief.exists() else 0)
+                waiting.append({**here, "quietS": int(jam.quiet_s(wt, name)), "why": st.get("result") or "",
+                                **({"accounts": [on["account"]], "account": on["state"]} if on else {})})
                 continue
             code = end.get("exit")
-            r = finish_step(b["id"], st["id"], since, ok=code == 0, result="" if code == 0 else f"the run ended with exit {code} ({end.get('kind') or 'crash'})", by=by)
-            finished.append({"id": b["id"], "step": st["id"], "exit": code, "status": ((r.get("report") or {}).get("steps") or [{}])[0].get("status"),
-                             "ok": r.get("ok"), **({"refused": r["refused"]} if r.get("refused") else {})})
-    return {"ok": True, "finished": finished, "waiting": waiting,
-            "note": f"{len(finished)} finished, {len(waiting)} still running" if finished or waiting else "no launched step is running"}
+            dl = _login_dead(wt, jam.stage_plan(b, st["id"], stage, since), end, paused) if code else None
+            if dl:  # a dead login is not a crash: no try is counted, the same stage runs again or waits for an account
+                acc = {"accounts": dl["accounts"], "account": dl.get("kind") or dl["state"]}
+                if dl["state"] == "again":
+                    note = f"{jam.label(stage)}{'' if stage == 't1' else ' on ' + jam.MODEL}: {dl['note']}"
+                    out = {**here, **acc, "exit": code, "why": note, "note": note}
+                    try:
+                        s.report({"id": b["id"], "note": note[:400], "steps": [{"id": st["id"], "status": "running", "result": note[:500]}]}, by)
+                    except Exception as e:  # noqa: BLE001
+                        out.update(refused=_refusal(e))
+                    retried.append(out)
+                    continue
+                if dl["state"] == "wait" and (st.get("result") or "") != dl["note"][:500]:
+                    try:
+                        s.report({"id": b["id"], "note": dl["note"][:400], "steps": [{"id": st["id"], "status": "running", "result": dl["note"][:500]}]}, by)
+                    except Exception:  # noqa: BLE001 — said again on the next pass
+                        pass
+                waiting.append({**here, **acc, "why": dl["note"], **({"held": "paused" if dl["state"] == "paused" else dl["note"]} if dl["state"] != "wait" else {})})
+                continue
+            why = ""  # why this run did not finish the step ('' = it did, or it was the fix run: the step runs next)
+            if stage != "fix":
+                r = finish_step(b["id"], st["id"], since, ok=code == 0, result="" if code == 0 else f"the run ended with exit {code} ({end.get('kind') or 'crash'})", dry_run=True, by=by)
+                rep = r.get("report") or {"id": b["id"], "steps": [{"id": st["id"], "status": "failed", "result": r.get("note") or "the step could not be read"}]}
+                sr = rep["steps"][0]
+                nxt = jam.next_stage(stage)
+                if sr["status"] == "done" or nxt is None:
+                    sr["result"] = ((f"{jam.label(stage)}: " if sr["status"] == "done" or stage == "t1" else
+                                     f"failed after {jam.TRIES} tries, a fix run and a re-run: ") + sr["result"])[:500]
+                    out = {**here, "exit": code, "status": sr["status"], "ok": True}
+                    try:
+                        s.report(rep, by)
+                    except Exception as e:  # noqa: BLE001 — a refused report is answered, not raised
+                        out.update(ok=False, refused=_refusal(e))
+                    finished.append(out)
+                    continue
+                why = sr["result"]
+            nxt = jam.next_stage(stage)
+            if paused:
+                waiting.append({**here, "held": "paused", "why": why or "the fix run ended"})
+                continue
+            what = f"{jam.label(nxt)} on {jam.MODEL}"
+            try:
+                run = jam.start(b, st["id"], nxt, why or f"the fix run ended with exit {code}", since)
+            except (RuntimeError, OSError, ValueError) as e:
+                waiting.append({**here, "held": f"{what} could not start, trying again on the next pass: {str(e)[:200]}", "why": why})
+                continue
+            note = f"{what}: {'the fix run ended' if stage == 'fix' else '' + jam.label(stage) + ' failed'}" + (f" ({why})" if why else "")
+            out = {**here, "exit": code, "next": nxt, "try": jam.label(nxt), "name": run["name"], "why": why, "note": note}
+            try:
+                s.report({"id": b["id"], "steps": [{"id": st["id"], "status": "running", "result": note[:500]}]}, by)
+            except Exception as e:  # noqa: BLE001
+                out.update(refused=_refusal(e))
+            retried.append(out)
+    return {"ok": True, "finished": finished, "retried": retried, "waiting": waiting,
+            "note": f"{len(finished)} finished, {len(retried)} re-run, {len(waiting)} still running" if finished or retried or waiting else "no launched step is running"}
+
+
+def fail_blocked(item_id: str, by: str = "pipeline-v1") -> dict[str, Any]:
+    """Report a building build failed when a step of it is failed (the runner plan says blocked). A step is only
+    reported failed after the whole jam-fix ladder (collect), so there is nothing left to try: failed frees the line
+    and the next queued build starts. Refused while paused. Returns {ok, id, state: failed | none | refused, note}."""
+    s = studio()
+    b = _building(s, item_id) if item_id else None
+    if b is None:
+        return {"ok": True, "state": "none", "note": f"{item_id or '(no id)'} is not building"}
+    plan = plan_steps(s.parallel_groups(b["id"]), b.get("steps") or [])
+    if plan["state"] != "blocked":
+        return {"ok": True, "id": b["id"], "state": "none", "note": f"no step of {b['id']} is failed ({plan['note']})"}
+    c = s.control()
+    if c.get("paused"):
+        return {"ok": False, "id": b["id"], "state": "refused", "note": f"paused{': ' + c['why'] if c.get('why') else ''}: nothing is reported failed"}
+    failed = [x for x in b.get("steps") or [] if x["id"] in plan["failed"]]
+    note = "; ".join(f"step {x.get('title') or x['id']}: {x.get('result') or 'failed'}" for x in failed)[:400]
+    try:
+        s.report({"id": b["id"], "status": "failed", "note": note}, by)
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "id": b["id"], "state": "refused", "note": _refusal(e)}
+    return {"ok": True, "id": b["id"], "state": "failed", "note": note}
 
 
 def _in(s: Any, status: str, item_id: str) -> dict[str, Any] | None:
@@ -368,6 +499,10 @@ def fix_pr(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1") ->
     if dry_run:
         return {"ok": True, "id": b["id"], "state": "plan", "dryRun": True, **view, "failing": failing, "brief": plan["brief"],
                 "note": f"would launch fix {n} of {cap} on {plan['model']} on {plan['branch']}"}
+    g = jam.account_for(plan["modelId"])
+    if not g["go"]:  # the account the fix would land on needs a sign-in: no attempt is used, it waits
+        return {"ok": True, "id": b["id"], "state": "account", "attempt": n, "accounts": g["needs"], "account": "wait",
+                "note": f"fix {n}: waiting for an account: {_needs(g['needs'])} ({g['why']}). It starts by itself when the account is back"}
     try:
         started = launcher.start_step(plan)
     except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
@@ -411,6 +546,15 @@ def collect_fix(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1
     code = end.get("exit")
     wt = Path(plan["worktree"])
     out: dict[str, Any] = {"ok": True, "id": b["id"], "attempt": n, "exit": code, "branch": plan["branch"], "dryRun": dry_run}
+    dl = None if dry_run or not code else _login_dead(wt, {**plan, "since": since}, end, False)
+    if dl:  # a dead login is not an abandoned attempt: the same fix runs again on another account, or waits for one
+        note = f"fix {n}: {dl['note']}"
+        if dl["state"] == "again":
+            try:
+                s.report({"id": b["id"], "note": note[:400]}, by)
+            except Exception:  # noqa: BLE001
+                pass
+        return {**out, "state": "started" if dl["state"] == "again" else "account", "accounts": dl["accounts"], "account": dl.get("kind") or dl["state"], "note": note}
     why = f"the fix run ended with exit {code} ({end.get('kind') or 'crash'})" if code != 0 else ""
     if not why:
         try:
@@ -559,9 +703,11 @@ DRIVER_SILENT_S = 10 * 60
 
 
 def driver_seen(p: dict[str, Any]) -> dict[str, Any]:
-    keep = {k: p.get(k) for k in ("at", "did", "stuck", "note", "paused", "host") if k in p}
+    keep = {k: p.get(k) for k in ("at", "did", "stuck", "fixing", "signin", "note", "paused", "host") if k in p}
     keep["did"] = [str(x)[:300] for x in (keep.get("did") or [])][:20]
-    keep["stuck"] = [{k: str(v)[:300] for k, v in x.items() if k in ("id", "title", "why")} for x in (keep.get("stuck") or []) if isinstance(x, dict)][:10]
+    keep["stuck"] = [{k: str(v)[:300] for k, v in x.items() if k in ("id", "title", "why", "doing")} for x in (keep.get("stuck") or []) if isinstance(x, dict)][:10]
+    keep["fixing"] = [{k: str(v)[:300] for k, v in x.items() if k in ("id", "title", "why", "doing")} for x in (keep.get("fixing") or []) if isinstance(x, dict)][:10]
+    keep["signin"] = [{k: str(v)[:300] for k, v in x.items() if k in ("id", "title", "account", "state", "why", "doing")} for x in (keep.get("signin") or []) if isinstance(x, dict)][:10]
     keep["seenAt"] = time.time()
     DRIVER.clear()
     DRIVER.update(keep)
@@ -582,7 +728,7 @@ class Adapter:
     id = "pipeline-v1"
     label = "Pipeline v1"
     built = True
-    PARTS = ["splitter", "runner plan", "step launch", "step finish", "pr", "ci watch", "fix run", "fix pr", "fix merge", "lander", "driver"]
+    PARTS = ["splitter", "runner plan", "step launch", "step finish", "jam fix", "pr", "ci watch", "fix run", "fix pr", "fix merge", "lander", "driver"]
 
     def status(self) -> dict[str, Any]:
         try:
@@ -602,6 +748,12 @@ class Adapter:
                 drv = f"the driver has been silent for {ago // 60} min (cron on the VPS: deploy/host.sh)"
             elif d.get("stuck"):
                 drv += ". Stuck, holding the line: " + "; ".join(f"{x.get('title') or x.get('id')}: {x.get('why')}" for x in d["stuck"])
+            held = [x for x in d.get("signin") or [] if x.get("state") == "wait"]
+            if held and ago <= DRIVER_SILENT_S:  # the line waits for a sign-in: nothing is failed, nothing else starts
+                state = "stuck"
+                drv += ". Waiting for an account: " + "; ".join(f"{x.get('title') or x.get('id')}: {x.get('why')}" for x in held)
+            if d.get("fixing") and ago <= DRIVER_SILENT_S:
+                drv += ". Fixing itself: " + "; ".join(f"{x.get('title') or x.get('id')}: {x.get('doing')}" for x in d["fixing"])
         if c.get("paused"):
             state = "paused"
         return {"id": self.id, "label": self.label, "built": True, "state": state, "parts": self.PARTS, "driver": d,
@@ -763,7 +915,7 @@ async def route_give_up(request: Request) -> dict[str, Any]:
 
 @router.post("/driver")
 async def route_driver(request: Request) -> dict[str, Any]:
-    """What the driver's last pass on the host did: {at, did: [..], stuck: [{id, title, why}], note?, paused?, host?}."""
+    """What the driver's last pass on the host did: {at, did: [..], stuck: [{id, title, why}], fixing?, signin?, note?, paused?, host?}."""
     return {"ok": True, "driver": driver_seen(await _body(request))}
 
 

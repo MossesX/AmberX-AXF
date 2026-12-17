@@ -6,7 +6,7 @@
   "kind": "module",
   "apiLevel": 1,
   "author": "Brett",
-  "description": "The live pipeline for Build Studio (build-pipeline@1, Build Studio's PIPELINE.md). Its driver on the VPS host (drive.py, every 2 minutes from the cron line deploy/host.sh installs) calls the pieces in order so a queued build moves on its own: split-next takes the head of the queue when Build Studio's brake allows (pause, cap 1), run-step launches the current group's steps (headless Claude in the build's own worktree, Opus or Fable only), collect reports ended runs, open-pr opens one PR when every step is done, check-ci reads its CI, fix-pr launches a fix run on red (at most Build Studio's fixCap, 3, then the build is reported failed), collect-fix opens the fix's own stacked PR, merge-fix merges a green fix into the build's branch, land merges the green PR into main and cleans up. A build that can't move holds the line and Brett gets one alert for it; give-up reports it failed when he says so. Every move is a Build Studio report; it never writes Build Studio's store. In the console the pieces that need git, gh or a headless run answer refused (they run on the host).",
+  "description": "The live pipeline for Build Studio (build-pipeline@1, Build Studio's PIPELINE.md). Its driver on the VPS host (drive.py, every 2 minutes from the cron line deploy/host.sh installs) calls the pieces in order so a queued build moves on its own: split-next takes the head of the queue when Build Studio's brake allows (pause, cap 1), run-step launches the current group's steps (headless Claude in the build's own worktree, Opus or Fable only), collect reports ended runs, open-pr opens one PR when every step is done, check-ci reads its CI, fix-pr launches a fix run on red (at most Build Studio's fixCap, 3, then the build is reported failed), collect-fix opens the fix's own stacked PR, merge-fix merges a green fix into the build's branch, land merges the green PR into main and cleans up. Jam fix: a step whose run crashed or failed re-runs by itself in a fresh session (3 tries, the second and third on Fable with the failure and the last log tail, the try shown on the step), then a Fable fix run and one more run; only then is the build reported failed, which frees the line for the next queued build. A dead login is not a crash: a run that ends on a sign-in failure uses no try, the step runs again on the next account the routing allows for the same model, or the build waits for one (nothing behind it is failed, one alert says which account needs a sign-in, and it runs again by itself when the account is back). Anything else that can't move holds the line. Never silent: one alert per build and stuck reason, a banner line at first, every channel once it is 15 minutes old, and an axHub text or mail tool (AXF_PIPELINE_ALERT_TOOL) when the phone has been offline over 30 minutes; give-up reports a build failed when Brett says so. Every move is a Build Studio report; it never writes Build Studio's store. In the console the pieces that need git, gh or a headless run answer refused (they run on the host).",
   "targets": [
     "axf-console"
   ],
@@ -44,7 +44,7 @@
         "route": "GET /status",
         "id": "status",
         "title": "What the pipeline says now (driver's last pass, the brake)",
-        "description": "What the pipeline says now: its parts, the driver's last pass on the VPS (what it did, what is stuck) and Build Studio's brake (paused, running of cap, fix cap).",
+        "description": "What the pipeline says now: its parts, the driver's last pass on the VPS (what it did, what is stuck, what is fixing itself, which account needs a sign-in) and Build Studio's brake (paused, running of cap, fix cap).",
         "readOnly": true
       },
       {
@@ -77,13 +77,13 @@
         "route": "POST /run-step",
         "id": "run-step",
         "title": "Launch one step of a building build (headless Claude in the build's worktree)",
-        "description": "Launch one step the runner plan says runs now: {id?, step?} (default the first building build and its first step to run). Refused while Build Studio's brake is paused, for a step that does not run now, or for a model other than Opus or Fable. Makes the build's worktree once (off origin/main, branch claude/pv1-<id>), writes the step's brief, keeps the start commit, reports the step running and starts deploy/claude-headless.sh detached."
+        "description": "Launch one step the runner plan says runs now: {id?, step?} (default the first building build and its first step to run). Refused while Build Studio's brake is paused, for a step that does not run now, or for a model other than Opus or Fable. Makes the build's worktree once (off origin/main, branch claude/pv1-<id>), writes the step's brief, keeps the start commit, reports the step running and starts deploy/claude-headless.sh detached. A launch that fails before a session starts is tried again on the next pass (3 tries), then the step is reported failed."
       },
       {
         "route": "POST /collect",
         "id": "collect",
-        "title": "Report launched steps whose headless run has ended",
-        "description": "Report every launched step still running whose headless run has ended (the launcher's session-end line): {id?} (default every building build). Exit 0 = done with its files from the worktree diff (files outside its list fail it), anything else failed. Steps it did not launch are left alone."
+        "title": "Report launched steps whose run has ended; re-run the ones that crashed",
+        "description": "Report every launched step still running whose headless run has ended (the launcher's session-end line): {id?} (default every building build). Exit 0 = done with its files from the worktree diff (files outside its list fail the run). A run that crashed or failed is not reported failed: the step re-runs in a fresh session on Fable with the failure and the last log tail (try 2 and 3 of 3, shown on the step), then a Fable fix run, then one more run; only when that fails too is the step reported failed. A run that ended on a dead login uses no try: the same run starts again on another account, or the step waits for one. Nothing is re-run while paused. Steps it did not launch are left alone."
       },
       {
         "route": "POST /open-pr",
@@ -131,7 +131,7 @@
         "route": "POST /driver",
         "id": "driver",
         "title": "What the driver's last pass did (posted by the driver)",
-        "description": "The driver on the VPS host posts each pass here: {at, did, stuck, note, paused, host}. Kept in memory and shown in Build Studio's pipeline status."
+        "description": "The driver on the VPS host posts each pass here: {at, did, stuck, fixing, signin, note, paused, host}. Kept in memory and shown in Build Studio's pipeline status."
       }
     ]
   },

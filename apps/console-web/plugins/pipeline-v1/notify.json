@@ -3,12 +3,15 @@
   "types": [
     {
       "id": "pipeline-v1.stuck",
-      "label": "Pipeline build stuck",
+      "label": "Pipeline build stuck or fixing itself",
       "group": "builds",
       "app": "console",
       "source": "Pipeline v1",
-      "description": "A build in the pipeline can't move (a step failed, a run or CI has gone quiet too long, a merge was refused). It holds the line until it moves again or is given up; the alert resolves itself when it moves.",
-      "match": { "source": "pipeline-v1", "keyPrefix": "pipeline-v1:stuck:" }
+      "description": "A build in the pipeline can't move, or a step of it crashed and is being re-run (3 tries, a fix run, one more run). One alert per build and reason: a banner line at first that says what the driver is already doing, a push on every channel once it is 15 minutes old. It resolves itself when the build moves.",
+      "match": {
+        "source": "pipeline-v1",
+        "keyPrefix": "pipeline-v1:stuck:"
+      }
     },
     {
       "id": "pipeline-v1.landed",
@@ -17,7 +20,10 @@
       "app": "console",
       "source": "Pipeline v1",
       "description": "A build went all the way through the pipeline and its PR merged into main.",
-      "match": { "source": "pipeline-v1", "keyPrefix": "pipeline-v1:landed:" }
+      "match": {
+        "source": "pipeline-v1",
+        "keyPrefix": "pipeline-v1:landed:"
+      }
     },
     {
       "id": "pipeline-v1.failed",
@@ -25,8 +31,35 @@
       "group": "builds",
       "app": "console",
       "source": "Pipeline v1",
-      "description": "CI stayed red after the fix cap (Build Studio's fixCap), so the pipeline reported the build failed.",
-      "match": { "source": "pipeline-v1", "keyPrefix": "pipeline-v1:failed:" }
+      "description": "The pipeline reported a build failed: a step still failed after its 3 tries, the fix run and the re-run, or CI stayed red after the fix cap (Build Studio's fixCap). The line is free and the next queued build starts.",
+      "match": {
+        "source": "pipeline-v1",
+        "keyPrefix": "pipeline-v1:failed:"
+      }
+    },
+    {
+      "id": "pipeline-v1.signin",
+      "label": "Claude account needs a sign-in",
+      "group": "builds",
+      "app": "console",
+      "source": "Pipeline v1",
+      "description": "A pipeline run ended on a dead login (the account's login ended and can't renew itself). Told once per account, on every channel: which account, which build waits on it or moved to another account, and it opens Claude accounts for the sign-in. No try is used and nothing is failed; the step runs again by itself when the account is back, and the alert resolves then.",
+      "match": {
+        "source": "pipeline-v1",
+        "keyPrefix": "pipeline-v1:signin:"
+      }
+    },
+    {
+      "id": "pipeline-v1.unreachable",
+      "label": "Pipeline alerts can't reach the phone",
+      "group": "builds",
+      "app": "console",
+      "source": "Pipeline v1",
+      "description": "A build has been stuck over 15 minutes, the phone has been offline over 30 minutes (or none is paired) and the alert could not go out another way: no axHub text or mail tool is set for the driver (AXF_PIPELINE_ALERT_TOOL), or it refused.",
+      "match": {
+        "source": "pipeline-v1",
+        "keyPrefix": "pipeline-v1:unreachable"
+      }
     }
   ]
 }

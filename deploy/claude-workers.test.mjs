@@ -48,6 +48,7 @@ ok(X.parseReset('no time here', now) === 0 && X.parseReset('resets Foo 3, 2am', 
 console.log('what stopped a run');
 ok(X.hitOf("You've hit your weekly limit", 0) === 'usage', 'a limit');
 ok(X.hitOf('Invalid API key · please run /login', 1) === 'auth', 'a dead login on a failed exit');
+ok(X.hitOf('Failed to authenticate: this login reached its time limit and cannot be renewed. Run `claude auth login` to sign in again', 1) === 'auth', 'a login past its time limit is a dead login');
 ok(X.hitOf('the docs say: please run /login', 0) === '', 'those words in a run that finished are nothing');
 ok(X.hitOf('all done', 1) === '', 'a plain failure is not a limit');
 

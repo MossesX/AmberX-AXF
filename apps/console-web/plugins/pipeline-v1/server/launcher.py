@@ -160,7 +160,7 @@ def start_step(plan: dict[str, Any]) -> dict[str, Any]:
             raise RuntimeError(f"{' '.join(argv[3:5])} failed: {out.stderr.strip()[:200]}")
     wt = Path(plan["worktree"])
     exclude_own_files(wt)
-    since = _git(wt, "rev-parse", "HEAD")[0]
+    since = plan.get("since") or _git(wt, "rev-parse", "HEAD")[0]  # a re-run (server/jam.py) keeps the first try's start
     _git(wt, "update-ref", start_ref(plan["step"]), since)
     brief = Path(plan["briefFile"])
     brief.parent.mkdir(parents=True, exist_ok=True)
