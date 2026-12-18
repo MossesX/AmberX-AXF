@@ -922,6 +922,77 @@ def _pick(doc: dict, lane: str, room: int, em_room: int, limit: int | None = Non
     return out, held
 
 
+# ── two step runs on the same files (contract.json → pipelineControl.stepFiles) ──────────────────────────────────────
+
+FILES_TAKEN = "a step on the same files is running or due first"   # how a step start that would share files is refused
+
+
+def _order(doc: dict) -> dict[str, tuple]:
+    """Where each build stands in the pipeline: an emergency send first, then the one that started first (then the
+    store's order, so two builds never tie)."""
+    return {it["id"]: (not it.get("emergency"), it.get("startedAt") or "~", n) for n, it in enumerate(doc["items"])}
+
+
+def due_steps(it: dict) -> list[dict]:
+    """The steps of a build that run now or are next: its running steps, and the `todo` steps of its current group
+    (the first group with a step not done or skipped; none while a step in it has failed). What the runner would start."""
+    steps = it.get("steps") or []
+    by_id = {s["id"]: s for s in steps}
+    running = [s for s in steps if s.get("status") == "running"]
+    for g in parallel_groups(steps):
+        sts = [by_id[x] for x in g if x in by_id]
+        if all(s.get("status") in ("done", "skipped") for s in sts):
+            continue
+        if any(s.get("status") == "failed" for s in sts):
+            return running
+        return running + [s for s in sts if (s.get("status") or "todo") == "todo"]
+    return running
+
+
+def step_waits(doc: dict, item_id: str, step_ids: list[str], files: dict[str, list[str]] | None = None) -> list[dict]:
+    """The steps of a build that may not start now because a run on the same files is going or due first: two step
+    runs never touch the same file at once, and steps on the same files run one after another, in order. A step waits
+    on (1) a running step that lists a file it lists (or a folder holding it), in any build that lands (its own
+    included), (2) a step of a build ahead of it (_order) that is due now (due_steps) and meets its files, so a later
+    build never jumps an earlier one on the same files, and (3) a step listed before it in the same start that meets
+    its files. A step that lists no files can't be told and is never held (its build's groups already run it alone).
+    A test build that never lands holds nothing and is never held. `files` = {step id: files} a start report lists with
+    it (they count instead of the step's own). [] = every step may start.
+    Each wait: {step, title, waitingOn: [{id, title, step, stepTitle, status, files}]}."""
+    it = find(doc, item_id)
+    if not lands(it):
+        return []
+    mine = {s["id"]: s for s in it.get("steps") or []}
+    rank = _order(doc)
+    others = [o for lane in LANES for o in active_in(doc, lane) if o["id"] != it["id"] and lands(o)]
+    out: list[dict] = []
+    starting: list[dict] = []
+    for sid in step_ids:
+        st = mine.get(sid)
+        if st and files and isinstance(files.get(sid), list):
+            st = {**st, "files": [str(f) for f in files[sid] if str(f).strip()]}
+        if not st or not st.get("files"):
+            continue
+        fs = set(st["files"])
+        on: list[tuple[dict, dict]] = [(it, s) for s in it.get("steps") or [] if s["id"] != sid and s.get("status") == "running"]
+        for o in others:
+            on += [(o, s) for s in (due_steps(o) if rank[o["id"]] < rank[it["id"]] and not o.get("stop") else [s for s in o.get("steps") or [] if s.get("status") == "running"])]
+        on += [(it, s) for s in starting]
+        hits = [{"id": o["id"], "title": o["title"], "step": s["id"], "stepTitle": s.get("title") or "", "status": s.get("status") or "todo",
+                 "files": sorted(common(fs, s.get("files") or []))[:20]} for o, s in on if s.get("files") and common(fs, s["files"])]
+        if hits:
+            out.append({"step": sid, "title": st.get("title") or "", "waitingOn": hits})
+        else:
+            starting.append(st)
+    return out
+
+
+def waits_text(w: dict) -> str:
+    """One wait (step_waits) in plain words."""
+    return f"step {w['title'] or w['step']!r} waits for " + ", ".join(
+        f"{x['stepTitle'] or x['step']!r} of {x['title']!r} ({x['status']}; {', '.join(x['files'][:3])})" for x in w["waitingOn"][:3])
+
+
 def take(doc: dict, lane: str = "live", limit: int = 1) -> list[dict]:
     """The queued builds the pipeline may start now in one lane, in queue order: up to `room` under builds at once, and
     (live only) an emergency send that finds every slot full still starts in the emergency lane (contract.json →
@@ -990,6 +1061,10 @@ def pipeline_report(doc: dict, report: dict, by: str = "pipeline") -> dict:
         if len(starting) > sl["free"]:
             raise Refused(f"every step slot is taken ({sl['used']} of {sl['total']} step runs going); step {', '.join(map(str, starting))} of "
                           f"{it['title']!r} starts once a slot is free", "conflict")
+        # never two runs on the same file at once (contract.json → pipelineControl.stepFiles)
+        listed = {sr["id"]: sr["files"] for sr in report.get("steps") or [] if isinstance(sr, dict) and isinstance(sr.get("files"), list)}
+        if (w := step_waits(doc, it["id"], starting, listed)):
+            raise Refused(f"{FILES_TAKEN}: " + "; ".join(waits_text(x) for x in w), "conflict")
     at = now()
     b = dict(it.get("build") or {})
     to = report.get("status")

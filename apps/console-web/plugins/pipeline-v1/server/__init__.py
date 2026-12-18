@@ -319,6 +319,24 @@ def _login_dead(wt: Path, plan: dict[str, Any], end: dict[str, Any], paused: boo
 SLOTS_TAKEN = "every step slot is taken"   # how Build Studio refuses a step start with no free step slot
 
 
+FILES_TAKEN = "a step on the same files is running or due first"   # how Build Studio refuses a step start that shares files
+
+
+def _files_busy(s: Any, bid: str, step_id: str) -> dict[str, Any] | None:
+    """Never two step runs on the same file at once (Build Studio's step_waits): None when the step may start (or this
+    Build Studio can't tell), else the answer that says it waits its turn: a run on the same files is going, or due
+    first in a build ahead of it. Never a failure, no try used: it starts on a later pass, once that run is over."""
+    if not hasattr(s, "step_waits"):
+        return None
+    w = s.step_waits(bid, [step_id])
+    if not w:
+        return None
+    on = w[0].get("waitingOn") or []
+    what = ", ".join(f"{x.get('stepTitle') or x.get('step')!r} of {x.get('title')!r} ({x.get('status')})" for x in on[:3])
+    return {"ok": True, "id": bid, "step": step_id, "state": "files", "waitingOn": on,
+            "note": f"{FILES_TAKEN}: waits for {what} on {', '.join(sorted({f for x in on for f in x.get('files') or []})[:3])}; it starts once that run is over"}
+
+
 def _slots_full(c: dict[str, Any], bid: str, step_id: str) -> dict[str, Any] | None:
     """The step slots (Build Studio's brake → stepSlots: step runs at once across every build, both lanes): None when
     a slot is free (or this Build Studio has no step slots), else the answer that says the step waits its turn. Never a
@@ -334,8 +352,10 @@ def run_step(item_id: str = "", step_id: str = "", by: str = "pipeline-v1") -> d
     """Launch one step: only one the runner plan says runs now (default its first), never while the brake is on. Reports
     the step running first (a refused report starts nothing), then runs the launch plan; a launch that fails is reported
     failed. A step starts only in a free step slot (Build Studio's stepSlots, across every build): with none free it
-    answers state `slots` and starts nothing (no try used, nothing reported; it starts on a later pass). Returns {ok, id,
-    step, state: started | slots | refused | none | <plan state>, since, name, model}."""
+    answers state `slots` and starts nothing (no try used, nothing reported; it starts on a later pass). Never two runs on
+    the same file at once: while a step on the same files runs (any build) or is due first in a build ahead (Build
+    Studio's step_waits) it answers state `files` the same way. Returns {ok, id, step, state: started | slots | files |
+    refused | none | <plan state>, since, name, model}."""
     s = studio()
     b = _building(s, item_id)
     if b is None:
@@ -353,6 +373,8 @@ def run_step(item_id: str = "", step_id: str = "", by: str = "pipeline-v1") -> d
         return {"ok": False, "id": b["id"], "state": "refused", "note": f"{step_id} does not run now ({plan['note']})"}
     if (full := _slots_full(c, b["id"], step_id)):
         return full
+    if (busy := _files_busy(s, b["id"], step_id)):
+        return busy
     try:
         lp = launcher.launch_plan(b, step_id)
     except ValueError as e:
@@ -378,6 +400,8 @@ def run_step(item_id: str = "", step_id: str = "", by: str = "pipeline-v1") -> d
     except Exception as e:  # noqa: BLE001 — refused: nothing starts
         if _refusal(e).startswith(SLOTS_TAKEN):   # another run took the last slot first: the step waits its turn
             return {"ok": True, "id": b["id"], "step": step_id, "state": "slots", "note": _refusal(e)}
+        if _refusal(e).startswith(FILES_TAKEN):   # another run started on the same files first: the step waits its turn
+            return {"ok": True, "id": b["id"], "step": step_id, "state": "files", "note": _refusal(e)}
         return {"ok": False, "id": b["id"], "state": "refused", "note": _refusal(e)}
     try:
         run = launcher.start_step(lp)

@@ -106,6 +106,15 @@ Build Studio holds the brake, not the pipeline (`model.control`, `contract.json`
   (Pipeline v1's `run_step` answers `slots`: no try used, never stuck). Lowering it never stops a running step. The
   brake's `stepSlots` = {total, used, free, over, slots: what is in each (build, lane, step) or empty, log}; the
   Orchestrator shows slots used of the total and each slot's build and step.
+- **Never two step runs on the same file at once.** Steps that touch the same files run one after another, in order,
+  across every build that lands (`model.step_waits`, `build-studio@1.step_waits(id, steps)`, contract.json →
+  `pipelineControl.stepFiles`). A step that lists a file (or a folder holding it) waits while a step that meets it is
+  running in any build (its own included), or is due now (running, or a todo step of its current group) in a build
+  ahead of it (an emergency send first, then the one that started first), so a later build never jumps an earlier one.
+  This covers what the build-level hold can't see: the splitter fills a step's files after its build has started. A
+  start report for such a step is refused (409, `a step on the same files is running or due first`); Pipeline v1's
+  `run_step` asks first and answers `files` (no try used, nothing reported, it starts on a later pass). A step that
+  lists no files can't be told and is never held; a test build that never lands holds nothing.
 - **Fix cap.** One build gets at most `fixCap` fix PRs (`fixCap` is 3, contract.json). A report carrying one more new
   `fixPr` is refused (409); the pipeline reports the build `failed` instead of trying forever. A fix attempt that ended
   with no PR (its run failed or changed nothing) is reported as a `fixPr` with no `number` and `state: "abandoned"`: it

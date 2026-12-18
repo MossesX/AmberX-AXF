@@ -856,6 +856,80 @@ def run_step_slots(mode: str) -> None:
     check(BS.BuildStudioService().control()["stepSlots"]["total"] == 6, "build-studio@1 control() reads the same setting the route wrote")
 
 
+def run_step_files(mode: str) -> None:
+    """Never two step runs on the same file at once (contract.json → pipelineControl.stepFiles): the splitter fills a
+    step's files after its build has started, so two running builds can share files; a step start on a file a running
+    step lists (or a folder holding it) is refused, so is one on a file a build ahead of it is due to work on next;
+    steps elsewhere, fileless steps and plain test builds go."""
+    print(f"\nBuild Studio (step files, {mode})")
+    fresh(mode)
+    post("pipeline/cap", {"cap": 5})
+
+    def build(title: str, n: int) -> dict:
+        it = post("add", {"title": title, "steps": [f"step {k}" for k in range(1, n + 1)]})["item"]
+        post("send", {"id": it["id"], "to": "queued"})
+        return it
+
+    a, b = build("Files A", 2), build("Files B", 3)
+    for it in (a, b):
+        post("pipeline/report", {"id": it["id"], "status": "building"})
+    a1, a2 = [x["id"] for x in a["steps"]]
+    b1, b2, b3 = [x["id"] for x in b["steps"]]
+    # the splitter's guesses, reported after both builds started (the build-level hold never saw them)
+    post("pipeline/report", {"id": a["id"], "steps": [{"id": a1, "status": "todo", "files": ["plugins/p/"], "filesFrom": "splitter"},
+                                                      {"id": a2, "status": "todo", "files": ["plugins/q/x.py"], "filesFrom": "splitter"}]})
+    post("pipeline/report", {"id": b["id"], "steps": [{"id": b1, "status": "todo", "files": ["plugins/r/"], "filesFrom": "splitter"},
+                                                      {"id": b2, "status": "todo", "files": ["plugins/p/y.py"], "filesFrom": "splitter"},
+                                                      {"id": b3, "status": "todo", "files": ["plugins/s/"], "filesFrom": "splitter"}]})
+    post("pipeline/report", {"id": a["id"], "steps": [{"id": a1, "status": "running"}]})
+    r = post("pipeline/report", {"id": b["id"], "steps": [{"id": b2, "status": "running"}]}, 409)
+    check(M.FILES_TAKEN in r["detail"] and "plugins/p/y.py" in r["detail"] and get(f"item/{b['id']}")["item"]["steps"][1]["status"] == "todo",
+          "a step on a file inside a folder a running step of another build lists is refused (409), naming the file; nothing changes")
+    w = BS.BuildStudioService().step_waits(b["id"], [b1, b2, b3])
+    check([x["step"] for x in w] == [b2] and w[0]["waitingOn"][0]["id"] == a["id"] and w[0]["waitingOn"][0]["step"] == a1
+          and w[0]["waitingOn"][0]["status"] == "running", "build-studio@1.step_waits names the step that waits, on what, and lets the others go")
+    check(post("pipeline/report", {"id": b["id"], "steps": [{"id": b1, "status": "running"}]})["item"]["steps"][0]["status"] == "running",
+          "a step on files nobody runs starts side by side with the other build's step")
+    r = post("pipeline/report", {"id": a["id"], "steps": [{"id": a2, "status": "running", "files": ["plugins/r/z.py"]}]}, 409)
+    check(M.FILES_TAKEN in r["detail"], "the build ahead waits too while a later build's step runs on its files (never two runs at once)")
+    post("pipeline/report", {"id": a["id"], "steps": [{"id": a2, "status": "todo", "files": ["plugins/q/x.py"]}]})
+    post("pipeline/report", {"id": a["id"], "steps": [{"id": a1, "status": "done", "result": "ok"}]})
+    check(post("pipeline/report", {"id": b["id"], "steps": [{"id": b2, "status": "running"}]})["item"]["steps"][1]["status"] == "running",
+          "the run on those files is over: the waiting step starts")
+    # in order: a later build never jumps an earlier one that is due on the same files
+    c = build("Files C", 1)
+    post("pipeline/report", {"id": c["id"], "status": "building"})
+    c1 = c["steps"][0]["id"]
+    post("pipeline/report", {"id": c["id"], "steps": [{"id": c1, "status": "todo", "files": ["plugins/q/"], "filesFrom": "splitter"}]})
+    r = post("pipeline/report", {"id": c["id"], "steps": [{"id": c1, "status": "running"}]}, 409)
+    check("due first" in r["detail"] and "todo" in r["detail"] and M.step_waits(STORE.get().load(), c["id"], [c1])[0]["waitingOn"][0]["step"] == a2,
+          "a later build's step waits for an earlier build's step that is due on the same files, even before that one runs")
+    check(M.step_waits(STORE.get().load(), a["id"], [a2]) == [], "the earlier build's due step is never held by the later one waiting on it")
+    post("pipeline/report", {"id": a["id"], "steps": [{"id": a2, "status": "running"}]})
+    post("pipeline/report", {"id": a["id"], "steps": [{"id": a2, "status": "done"}]})
+    check(post("pipeline/report", {"id": c["id"], "steps": [{"id": c1, "status": "running"}]})["item"]["steps"][0]["status"] == "running",
+          "the earlier build's step on those files is done: the later one starts")
+    # one start of two steps on one file in one report: the second waits
+    d = build("Files D", 2)
+    post("pipeline/report", {"id": d["id"], "status": "building"})
+    d1, d2 = [x["id"] for x in d["steps"]]
+    post("pipeline/report", {"id": d["id"], "steps": [{"id": d1, "status": "todo", "files": ["t/one.py"]}, {"id": d2, "status": "todo", "files": ["t/one.py"]}]})
+    r = post("pipeline/report", {"id": d["id"], "steps": [{"id": d1, "status": "running"}, {"id": d2, "status": "running"}]}, 409)
+    check(M.FILES_TAKEN in r["detail"] and get(f"item/{d['id']}")["item"]["status"] == "building" and all(x["status"] == "todo" for x in get(f"item/{d['id']}")["item"]["steps"]), "two steps on one file started in one report: refused whole")
+    # fileless steps and plain test builds are never held
+    e = build("Files E", 1)
+    post("pipeline/report", {"id": e["id"], "status": "building"})
+    check(post("pipeline/report", {"id": e["id"], "steps": [{"id": e["steps"][0]["id"], "status": "running"}]})["item"]["steps"][0]["status"] == "running",
+          "a step that lists no files is never held")
+    t = post("add", {"title": "Files T", "steps": [{"title": "s", "files": ["plugins/q/"]}]})["item"]
+    post("send", {"id": t["id"], "to": "queued", "lane": "test"})
+    post("pipeline/report", {"id": t["id"], "status": "building"})
+    check(post("pipeline/report", {"id": t["id"], "steps": [{"id": t["steps"][0]["id"], "status": "running"}]})["item"]["steps"][0]["status"] == "running",
+          "a plain test build never lands: it neither holds a file nor waits on one")
+    check(M.CONTROL["stepFiles"]["description"] and "Never two step runs on the same file at once" in (HERE / "PIPELINE.md").read_text(),
+          "the rule is in contract.json and PIPELINE.md")
+
+
 def run_same_files(mode: str) -> None:
     """Two builds fighting over the same files (contract.json → pipelineControl.sameFiles): with two builds at once, a
     queued build that lists a file a running build lists is held, the next one that touches none of them goes past it
@@ -1411,6 +1485,7 @@ for mode in ("local", "cutover"):
     run_brake(mode)
     run_side_by_side(mode)
     run_step_slots(mode)
+    run_step_files(mode)
     run_emergency_lane(mode)
     run_same_files(mode)
     run_test_lane(mode)

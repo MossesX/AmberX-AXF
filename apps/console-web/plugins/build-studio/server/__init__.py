@@ -889,6 +889,11 @@ class BuildStudioService:
     def parallel_groups(self, item_id: str) -> list[list[str]]:
         return M.parallel_groups(M.find(get().load(), item_id)["steps"])
 
+    def step_waits(self, item_id: str, step_ids: list[str]) -> list[dict]:
+        """The steps of a build that may not start now: a run on the same files is going, or due first in a build ahead
+        of it ({step, title, waitingOn: [...]}; [] = they may start). A start report for one of them is refused (409)."""
+        return M.step_waits(get().load(), item_id, list(step_ids or []))
+
 
 class PlansService:
     """plans@1: "put it in a plan for later" (park) is a new planned plan; list / get read Build Studio's plans."""

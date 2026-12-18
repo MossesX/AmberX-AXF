@@ -358,6 +358,17 @@ full = PV._slots_full({"stepSlots": {"total": 6, "used": 6, "free": 0}}, d["id"]
 check(full and full["ok"] and full["state"] == "slots" and full["note"].startswith(PV.SLOTS_TAKEN) and "6 of 6" in full["note"]
       and PV._slots_full({"stepSlots": {"total": 6, "used": 5, "free": 1}}, d["id"], d1) is None and PV._slots_full({}, d["id"], d1) is None,
       "step slots: with none free a step waits its turn (state slots, ok: never a failure or a stuck build); a free slot or no slots = it may start")
+class _Busy:   # a Build Studio whose step_waits says the step waits on another build's running step
+    def step_waits(self, bid, ids):
+        return [{"step": ids[0], "title": "edit m", "waitingOn": [{"id": "pX", "title": "Other", "step": "sX", "stepTitle": "other step", "status": "running", "files": ["m.py"]}]}]
+
+
+busy = PV._files_busy(_Busy(), d["id"], d1)
+check(busy and busy["ok"] and busy["state"] == "files" and busy["note"].startswith(PV.FILES_TAKEN) and "'other step' of 'Other'" in busy["note"]
+      and "m.py" in busy["note"] and PV._files_busy(object(), d["id"], d1) is None and PV._files_busy(PV.studio(), d["id"], d1) is None,
+      "same files: a step on a file another run holds waits its turn (state files, ok: no try used); free files or no step_waits = it may start")
+check(PV.FILES_TAKEN == BS.M.FILES_TAKEN,
+      "Pipeline v1 knows Build Studio's same-files refusal word for word")
 sl = bs("GET", "state")["control"]["stepSlots"]
 check(sl["total"] == 6 and sl["used"] == 0 and sl["free"] == 6, "step slots: Build Studio's brake says six free before any step runs")
 check(pv("collect", {})["note"] == "no launched step is running", "collect: nothing launched = nothing to report")
