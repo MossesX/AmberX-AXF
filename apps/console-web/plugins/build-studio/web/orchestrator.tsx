@@ -9,8 +9,8 @@
 import { useMemo } from 'react';
 import { Button, IconButton, ModelBadge, Note, PageToolbar, SelectField, safeHref, useControlTargets, type ControlTargetDef } from '@console/axf/react';
 import { DataGrid, type GridColumn } from '@console/axf/libs/datagrid';
-import { STATUS, STUDIO_MOVES, byId, getStore, patchStore, queueMove, recall, send, setBuildsAtOnce, useStudio, type Item, type Status } from './api';
-import type { PipelineControl } from './pipeline';
+import { STATUS, STUDIO_MOVES, byId, getStore, patchStore, queueMove, recall, send, setBuildsAtOnce, setStepSlots, useStudio, type Item, type Status } from './api';
+import type { PipelineControl, StepSlots as Slots } from './pipeline';
 import { GRIDS, openMenuFor } from './ctxmenu';
 import { Cell, DateCell, StatusBadge, W, ago, sortBy, span, stamp, ts, useGridPrefs, useTick } from './parts';
 
@@ -82,6 +82,7 @@ export function OrchestratorTab() {
           </Note>
         )}
         {brake && <BuildsAtOnce brake={brake} />}
+        {brake?.stepSlots && <StepSlots slots={brake.stepSlots} />}
         <div className="axp-bs-gridwrap">
           <DataGrid<Item> id={ORCH_GRID} label="Orchestrator: builds" columns={cols} rowId={(r) => r.id} rowLabel={(r) => r.title}
             groups={[{ id: 'builds', title: `${builds.length} build${builds.length === 1 ? '' : 's'}${prefs.sort ? '' : ' · in pipeline order'} · ${queue.length} queued`, rows: ordered, groups: [], fixed: true }]}
@@ -118,6 +119,50 @@ function BuildsAtOnce({ brake }: { brake: PipelineControl }) {
         options={range.map((n) => ({ value: n, label: `${n}${Number(n) === brake.capDefault ? ' (default)' : ''}` }))}
         hint={`${brake.active > brake.cap ? 'Over the limit: nothing new starts until enough finish; running builds are never stopped. ' : ''}${last ? `Changed from ${last.from} to ${last.to}${last.by ? ` by ${last.by}` : ''} ${stamp(last.at)}.` : `The default, ${brake.capDefault}. Takes effect on the pipeline's next pass.`}`}
         onChange={(v) => void setBuildsAtOnce(v)} />
+    </div>
+  );
+}
+
+/** Step slots, under builds at once: slots used of the total, the picker (contract.json's range) and what is in each
+ *  slot (the build, its lane and the step running there; tap one for the build's details). The same setting is the
+ *  console-control target `view:build-studio/setting:build-studio.step-slots`, the action `build-studio.step-slots:<n>`,
+ *  the server's POST pipeline/step-slots and voice "set step slots to 6". */
+function StepSlots({ slots }: { slots: Slots }) {
+  const range = Array.from({ length: slots.max - slots.min + 1 }, (_, i) => String(slots.min + i));
+  const target: ControlTargetDef = {
+    address: 'setting:build-studio.step-slots', kind: 'setting', label: 'Step slots', detail: 'Build Studio · Orchestrator · the brake',
+    icon: 'layers', keywords: ['build studio', 'step slots', 'steps at once', 'step runs at once', 'parallel steps', 'how many steps'], can: ['state', 'set', 'focus', 'open'],
+    element: () => (typeof document === 'undefined' ? null : document.querySelector('.axp-bs-slots select')),
+    get: () => String(getStore().state?.control?.stepSlots?.total ?? slots.total),
+    set: (value) => { const v = String(value ?? '').trim(); if (!range.includes(v)) return `Step slots takes ${range.join(', ')}`; void setStepSlots(v); return undefined; },
+    state: () => ({ type: 'choice', options: range }),
+  };
+  useControlTargets([target], 'step-slots');
+  const last = slots.log[slots.log.length - 1];
+  return (
+    <div className="axp-bs-slots" data-bs-ctx="bg|orchestrator">
+      <div className="axp-bs-new">
+        <SelectField label={`Step slots (${slots.used} used of ${slots.total})`} value={String(slots.total)}
+          options={range.map((n) => ({ value: n, label: `${n}${Number(n) === slots.default ? ' (default)' : ''}` }))}
+          hint={`Step runs at once across every build. ${slots.over ? 'Over the limit: no step starts until enough finish; running steps are never stopped. ' : ''}${last ? `Changed from ${last.from} to ${last.to}${last.by ? ` by ${last.by}` : ''} ${stamp(last.at)}.` : `The default, ${slots.default}.`}`}
+          onChange={(v) => void setStepSlots(v)} />
+      </div>
+      <ol className="axp-bs-slotlist" aria-label={`Step slots: ${slots.used} used of ${slots.total}`}>
+        {slots.slots.map((sl) => sl.empty ? (
+          <li key={sl.slot} className="axp-bs-slot is-empty"><span className="axp-bs-step__n">{sl.slot}</span><span className="axp-bs-muted">Free</span></li>
+        ) : (
+          <li key={sl.slot} className="axp-bs-slot" data-bs-ctx={`bstep|${sl.id}|${sl.step}`}>
+            <span className="axp-bs-step__n">{sl.slot}</span>
+            <Button tone="quiet" size="sm" className="axp-bs-slot__build"
+              title={sl.result || `Open ${sl.title}`} onClick={() => patchStore({ tab: 'orchestrator', build: sl.id })}>
+              {sl.title} · step {sl.n}: {sl.stepTitle}
+            </Button>
+            {sl.lane === 'test' && <span className="axp-bs-badge" data-tone="muted">test lane</span>}
+            {sl.model && <ModelBadge model={sl.model} compact />}
+            <span className="axp-bs-muted">{sl.since ? ago(sl.since) : ''}</span>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }

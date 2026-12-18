@@ -62,6 +62,10 @@ CAP_MIN = max(1, int(CONTROL["cap"]["min"]))
 CAP_MAX = max(CAP_MIN, int(CONTROL["cap"]["max"]))
 CAP = min(CAP_MAX, max(CAP_MIN, int(CONTROL["cap"]["default"])))   # the default; the setting on the store wins (control)
 CAP_LOG_MAX = 50
+SLOTS_CFG = CONTROL["stepSlots"]
+SLOTS_MIN = max(1, int(SLOTS_CFG["min"]))
+SLOTS_MAX = max(SLOTS_MIN, int(SLOTS_CFG["max"]))
+SLOTS = min(SLOTS_MAX, max(SLOTS_MIN, int(SLOTS_CFG["default"])))   # the default; the setting on the store wins (step_slots)
 STARTS = set(CONTROL["starts"])
 FIX_CAP = max(1, int(CONTROL.get("fixCap", 3)))
 EMERGENCY_SLOTS = max(0, int((CONTROL.get("emergency") or {}).get("slots", 0)))   # extra live slots only emergency sends use
@@ -767,11 +771,23 @@ def _cap_value(v: Any) -> int | None:
     return n if CAP_MIN <= n <= CAP_MAX else None
 
 
-def _cap_log(v: Any) -> list[dict]:
+def _slots_value(v: Any) -> int | None:
+    """A stored or asked-for number of step slots as a whole number in contract.json's range; None when it isn't one."""
+    if isinstance(v, bool):
+        return None
+    try:
+        n = int(str(v).strip()) if not isinstance(v, int) else v
+    except (TypeError, ValueError):
+        return None
+    return n if SLOTS_MIN <= n <= SLOTS_MAX else None
+
+
+def _cap_log(v: Any, value: Any = None, default: int = CAP) -> list[dict]:
+    value = value or _cap_value
     out = []
     for e in v if isinstance(v, list) else []:
-        if isinstance(e, dict) and _cap_value(e.get("to")) is not None:
-            out.append({"from": _cap_value(e.get("from")) or CAP, "to": _cap_value(e.get("to")), "by": _text(e.get("by"), 120),
+        if isinstance(e, dict) and value(e.get("to")) is not None:
+            out.append({"from": value(e.get("from")) or default, "to": value(e.get("to")), "by": _text(e.get("by"), 120),
                         "at": _text(e.get("at"), 40), "why": _text(e.get("why"), 400)})
     return out[-CAP_LOG_MAX:]
 
@@ -782,7 +798,37 @@ def norm_control(c: Any) -> dict:
     if _cap_value(c.get("cap")) is not None:   # unset = contract.json's default
         out["cap"] = _cap_value(c.get("cap"))
     out["capLog"] = _cap_log(c.get("capLog"))
+    if _slots_value(c.get("stepSlots")) is not None:   # unset = contract.json's default
+        out["stepSlots"] = _slots_value(c.get("stepSlots"))
+    out["stepSlotsLog"] = _cap_log(c.get("stepSlotsLog"), _slots_value, SLOTS)
     return out
+
+
+def step_runs(doc: dict) -> list[dict]:
+    """Every step run going now, across every build in the pipeline (both lanes): a step reported `running` (its
+    jam-fix tries included: one run at a time per step). Oldest first: {id, title, lane, step, stepTitle, n, since, model, result}."""
+    out = []
+    for it in doc["items"]:
+        if it["status"] not in IN_PIPELINE:
+            continue
+        for n, st in enumerate(it.get("steps") or [], 1):
+            if st.get("status") == "running":
+                out.append({"id": it["id"], "title": it["title"], "lane": lane_of(it), "step": st["id"], "stepTitle": st.get("title") or "",
+                            "n": n, "since": st.get("updatedAt") or "", "model": st.get("model") or "", "result": _text(st.get("result"), 300)})
+    return sorted(out, key=lambda r: r["since"])
+
+
+def step_slots(doc: dict) -> dict:
+    """The step slots (contract.json → pipelineControl.stepSlots): `total` = the Build Studio setting (else the default),
+    `used` = step runs going now across every build and lane, `free`, `over` (lowered under what runs: nothing new starts
+    until enough finish), and `slots` = one row per slot, what is in it ({slot, id, title, lane, step, stepTitle, n, since,
+    model, result}) or {slot, empty: true}; plus the range, the default and the change log."""
+    c = norm_control(doc.get("control"))
+    total = c.get("stepSlots", SLOTS)
+    runs = step_runs(doc)
+    rows = [{"slot": i, **r} for i, r in enumerate(runs, 1)] + [{"slot": i, "empty": True} for i in range(len(runs) + 1, total + 1)]
+    return {"total": total, "default": SLOTS, "min": SLOTS_MIN, "max": SLOTS_MAX, "used": len(runs), "free": max(0, total - len(runs)),
+            "over": len(runs) > total, "slots": rows, "log": c["stepSlotsLog"]}
 
 
 def norm_pause(c: Any) -> dict:
@@ -800,17 +846,18 @@ def control(doc: dict, lane: str = "live") -> dict:
         active = len(active_in(doc, "test"))
         room = 0 if c["paused"] else max(0, TEST_CAP - active)
         return {**c, "lane": "test", "cap": TEST_CAP, "capDefault": TEST_CAP, "capMin": TEST_CAP, "capMax": TEST_CAP, "capLog": [],
-                "fixCap": TEST_FIX_CAP, "active": active, "room": room,
+                "fixCap": TEST_FIX_CAP, "active": active, "room": room, "stepSlots": step_slots(doc),
                 "startable": len(_pick(doc, "test", room, room)[0]), "held": _pick(doc, "test", 10 ** 6, 10 ** 6)[1]}
     c = norm_control(doc.get("control"))
     cap = c.pop("cap", CAP)
     log = c.pop("capLog")
+    c.pop("stepSlots", None), c.pop("stepSlotsLog", None)   # shown whole as `stepSlots` (step_slots)
     running = active_in(doc, "live")
     active = len(running)
     room = 0 if c["paused"] else max(0, cap - active)
     em_room = 0 if c["paused"] else max(0, cap + EMERGENCY_SLOTS - active)
     return {**c, "lane": "live", "cap": cap, "capDefault": CAP, "capMin": CAP_MIN, "capMax": CAP_MAX, "capLog": log, "fixCap": FIX_CAP,
-            "active": active, "room": room, "emergencySlots": EMERGENCY_SLOTS,
+            "active": active, "room": room, "stepSlots": step_slots(doc), "emergencySlots": EMERGENCY_SLOTS,
             "emergencyActive": sum(1 for it in running if it.get("emergencyLane")), "emergencyRoom": em_room,
             "startable": len(_pick(doc, "live", room, em_room)[0]), "held": _pick(doc, "live", 10 ** 6, 10 ** 6)[1]}
 
@@ -889,7 +936,7 @@ def set_paused(doc: dict, paused: bool, *, by: str = "", why: str = "", lane: st
         doc.setdefault("laneControl", {})["test"] = {"paused": bool(paused), "why": _text(why, 400), "by": _text(by, 120), "at": now()}
         return control(doc, "test")
     keep = norm_control(doc.get("control"))
-    doc["control"] = {**{k: keep[k] for k in ("cap", "capLog") if k in keep},
+    doc["control"] = {**{k: keep[k] for k in ("cap", "capLog", "stepSlots", "stepSlotsLog") if k in keep},
                       "paused": bool(paused), "why": _text(why, 400), "by": _text(by, 120), "at": now()}
     return control(doc)
 
@@ -909,6 +956,21 @@ def set_cap(doc: dict, cap: Any, *, by: str = "", why: str = "") -> dict:
     return control(doc)
 
 
+def set_step_slots(doc: dict, slots: Any, *, by: str = "", why: str = "") -> dict:
+    """How many step runs may go at once across every build (contract.json → pipelineControl.stepSlots's range).
+    Lowering it never stops a running step: nothing new starts until enough finish. Every change is logged."""
+    n = _slots_value(slots)
+    if n is None:
+        raise Refused(f"step slots is a whole number from {SLOTS_MIN} to {SLOTS_MAX}", "invalid")
+    c = norm_control(doc.get("control"))
+    old = c.get("stepSlots", SLOTS)
+    if n != old:
+        c["stepSlotsLog"] = (c["stepSlotsLog"] + [{"from": old, "to": n, "by": _text(by, 120), "at": now(), "why": _text(why, 400)}])[-CAP_LOG_MAX:]
+    c["stepSlots"] = n
+    doc["control"] = c
+    return control(doc)
+
+
 # ── the pipeline's side: what it reports (only the pipeline moves these statuses) ─────────────────────────────────────
 
 def pipeline_report(doc: dict, report: dict, by: str = "pipeline") -> dict:
@@ -919,6 +981,13 @@ def pipeline_report(doc: dict, report: dict, by: str = "pipeline") -> dict:
     if not isinstance(report, dict):
         raise Refused("a report is an object", "invalid")
     it = find(doc, report.get("id"))
+    starting = [sr.get("id") for sr in report.get("steps") or [] if isinstance(sr, dict) and sr.get("status") == "running"
+                and next((s for s in it.get("steps") or [] if s["id"] == sr.get("id")), {}).get("status") != "running"]
+    if starting:   # a step run starts only in a free step slot (contract.json → pipelineControl.stepSlots)
+        sl = step_slots(doc)
+        if len(starting) > sl["free"]:
+            raise Refused(f"every step slot is taken ({sl['used']} of {sl['total']} step runs going); step {', '.join(map(str, starting))} of "
+                          f"{it['title']!r} starts once a slot is free", "conflict")
     at = now()
     b = dict(it.get("build") or {})
     to = report.get("status")

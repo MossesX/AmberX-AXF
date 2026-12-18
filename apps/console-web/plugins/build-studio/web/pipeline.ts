@@ -70,9 +70,21 @@ export interface PipelineControl {
   /** queued builds held because they list a file a build in the pipeline (or one held ahead of them) lists
    *  (contract.json → pipelineControl.sameFiles); each starts once what it waits on is over */
   held?: HeldBuild[];
+  /** step slots (contract.json → pipelineControl.stepSlots): step runs at once in total across every build, both lanes;
+   *  the same numbers on either lane's brake */
+  stepSlots?: StepSlots;
   /** which lane's brake this is (pipeline/next?lane=, pipeline/running?lane=); the test lane's cap is fixed in contract.json */
   lane?: Lane;
 }
+
+/** One step slot: the step run in it, or empty. */
+export type StepSlot = { slot: number; empty: true } | {
+  slot: number; empty?: false; id: string; title: string; lane: Lane; step: string; stepTitle: string; n: number; since: string; model: string; result: string;
+};
+/** The step slots (server model.step_slots): `total` = the setting (POST pipeline/step-slots, `min`..`max`, default
+ *  `default`), `used` of them taken, `free`, `over` = lowered under what runs (nothing new starts until enough finish),
+ *  `slots` = what is in each, `log` = every change. */
+export interface StepSlots { total: number; default: number; min: number; max: number; used: number; free: number; over: boolean; slots: StepSlot[]; log: CapChange[] }
 
 /** A queued build held off the same files as another build (PipelineControl.held). */
 export interface HeldBuild {

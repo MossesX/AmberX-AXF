@@ -300,10 +300,18 @@ check(pv("run-step", {"id": d["id"], "step": d2})["state"] == "refused" and item
 bs("POST", "pipeline/pause", {"why": "launch test"})
 check(pv("run-step", {"id": d["id"]})["state"] == "refused" and not (TMP / "pv1/worktrees" / d["id"]).exists(), "run-step: nothing starts while paused")
 bs("POST", "pipeline/resume", {})
+full = PV._slots_full({"stepSlots": {"total": 6, "used": 6, "free": 0}}, d["id"], d1)
+check(full and full["ok"] and full["state"] == "slots" and full["note"].startswith(PV.SLOTS_TAKEN) and "6 of 6" in full["note"]
+      and PV._slots_full({"stepSlots": {"total": 6, "used": 5, "free": 1}}, d["id"], d1) is None and PV._slots_full({}, d["id"], d1) is None,
+      "step slots: with none free a step waits its turn (state slots, ok: never a failure or a stuck build); a free slot or no slots = it may start")
+sl = bs("GET", "state")["control"]["stepSlots"]
+check(sl["total"] == 6 and sl["used"] == 0 and sl["free"] == 6, "step slots: Build Studio's brake says six free before any step runs")
 check(pv("collect", {})["note"] == "no launched step is running", "collect: nothing launched = nothing to report")
 r = pv("run-step", {"id": d["id"]})
 wd = TMP / "pv1/worktrees" / d["id"]
 check(r["state"] == "started" and r["step"] == d1 and r["model"] == "opus" and item(d["id"])["steps"][0]["status"] == "running", f"run-step: the plan's first step started on Opus and is reported running ({r.get('note')})")
+sl = bs("GET", "state")["control"]["stepSlots"]
+check(sl["used"] == 1 and sl["slots"][0]["id"] == d["id"] and sl["slots"][0]["step"] == d1, "step slots: the started step holds slot 1 of 6 (the brake says which build and step)")
 check(wd.is_dir() and sh("rev-parse", "--abbrev-ref", "HEAD", cwd=wd) == f"claude/pv1-{d['id']}" and sh("rev-parse", f"refs/pv1/{d1}", cwd=wd) == r["since"], "run-step: the build's worktree off origin/main on its branch; the start commit kept as refs/pv1/<step>")
 for _ in range(100):
     if (HD / "events.jsonl").exists():

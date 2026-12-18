@@ -298,10 +298,26 @@ def _login_dead(wt: Path, plan: dict[str, Any], end: dict[str, Any], paused: boo
     return {**out, "state": "again", "on": on, "kind": "probe" if on in ("", acct) else "moved", "note": (again_note if on in ("", acct) else f"running again on {on}: {_needs([acct], outs)}") + " (no try was used)"}
 
 
+SLOTS_TAKEN = "every step slot is taken"   # how Build Studio refuses a step start with no free step slot
+
+
+def _slots_full(c: dict[str, Any], bid: str, step_id: str) -> dict[str, Any] | None:
+    """The step slots (Build Studio's brake → stepSlots: step runs at once across every build, both lanes): None when
+    a slot is free (or this Build Studio has no step slots), else the answer that says the step waits its turn. Never a
+    failure, never a stuck build: the step starts on a later pass, once a run anywhere ends."""
+    sl = c.get("stepSlots")
+    if not isinstance(sl, dict) or int(sl.get("free", 1)) > 0:
+        return None
+    return {"ok": True, "id": bid, "step": step_id, "state": "slots",
+            "note": f"{SLOTS_TAKEN} ({sl.get('used')} of {sl.get('total')} step runs going); it starts once a slot is free"}
+
+
 def run_step(item_id: str = "", step_id: str = "", by: str = "pipeline-v1") -> dict[str, Any]:
     """Launch one step: only one the runner plan says runs now (default its first), never while the brake is on. Reports
     the step running first (a refused report starts nothing), then runs the launch plan; a launch that fails is reported
-    failed. Returns {ok, id, step, state: started | refused | none | <plan state>, since, name, model}."""
+    failed. A step starts only in a free step slot (Build Studio's stepSlots, across every build): with none free it
+    answers state `slots` and starts nothing (no try used, nothing reported; it starts on a later pass). Returns {ok, id,
+    step, state: started | slots | refused | none | <plan state>, since, name, model}."""
     s = studio()
     b = _building(s, item_id)
     if b is None:
@@ -317,6 +333,8 @@ def run_step(item_id: str = "", step_id: str = "", by: str = "pipeline-v1") -> d
     step_id = step_id or plan["run"][0]
     if step_id not in plan["run"]:
         return {"ok": False, "id": b["id"], "state": "refused", "note": f"{step_id} does not run now ({plan['note']})"}
+    if (full := _slots_full(c, b["id"], step_id)):
+        return full
     try:
         lp = launcher.launch_plan(b, step_id)
     except ValueError as e:
@@ -340,6 +358,8 @@ def run_step(item_id: str = "", step_id: str = "", by: str = "pipeline-v1") -> d
     try:
         s.report({"id": b["id"], "steps": [{"id": step_id, "status": "running", "result": f"{jam.label('t1')}: started on {lp['model']} as {lp['name']}"}]}, by)
     except Exception as e:  # noqa: BLE001 — refused: nothing starts
+        if _refusal(e).startswith(SLOTS_TAKEN):   # another run took the last slot first: the step waits its turn
+            return {"ok": True, "id": b["id"], "step": step_id, "state": "slots", "note": _refusal(e)}
         return {"ok": False, "id": b["id"], "state": "refused", "note": _refusal(e)}
     try:
         run = launcher.start_step(lp)

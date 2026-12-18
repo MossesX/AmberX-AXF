@@ -33,6 +33,10 @@
     "description": "The brake on the pipeline (model.room): while paused, pipeline/next hands out nothing and a report that starts a build (queued -> splitting or building) is refused; builds already started keep reporting. How many builds may be in the pipeline at once is a Build Studio setting kept on the store (POST pipeline/cap, the Orchestrator's Builds at once picker, voice 'set builds at once to 2'); this file keeps only its default and the allowed range (`cap`: default, min, max). Lowering it never stops a running build, the queue just waits. Every change is recorded (who, when, from, to). `fixCap` = how many fix PRs one build may get; a report with one more is refused (report the build failed instead).",
     "cap": { "default": 2, "min": 1, "max": 5 },
     "fixCap": 3,
+    "stepSlots": {
+      "description": "Step slots: how many step runs (a step's headless run, its jam-fix tries included) may run at once in total across every build in the pipeline, both lanes. A Build Studio setting kept on the store (POST pipeline/step-slots, the Orchestrator's Step slots picker, voice 'set step slots to 6'); this file keeps only its default and range. A report that would start one more step run than there are free slots is refused (409), so the pipeline starts a step only when a slot is free and the step waits its turn otherwise. Lowering it never stops a running step: nothing new starts until enough finish. Every change is recorded (who, when, from, to). The brake's `stepSlots` says slots used of the total and what is in each.",
+      "default": 6, "min": 1, "max": 12
+    },
     "starts": ["splitting", "building"],
     "emergency": {
       "description": "The emergency lane (live line only): an emergency send that finds every slot full still starts right away in one of these extra slots past builds at once (model.take; the build carries emergencyLane: true while it holds one). Only emergency sends may use them; the rest of the queue waits for builds at once as before, and pause still stops every start.",

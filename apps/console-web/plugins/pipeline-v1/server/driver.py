@@ -7,8 +7,9 @@ host). It never writes Build Studio's store and never decides anything the piece
 Order, per build already in the pipeline (Build Studio's cap is 1, so normally one):
 
     splitting  -> report building with its groups (a split cut off half way)
-    building   -> collect ended step runs; then the runner plan: run the current group's todo steps, or open the PR
-                  when every step is done
+    building   -> collect ended step runs; then the runner plan: run the current group's todo steps (each only in a
+                  free step slot: Build Studio's stepSlots, across every build; with none free it waits its turn), or
+                  open the PR when every step is done
     testing    -> a green fix PR is merged in (merge_fix), else the CI is read (check_ci: green -> built, red -> fix-pr)
     fix-pr     -> an ended fix run becomes its own PR (collect_fix), else the next fix run starts (fix_pr; past the
                   fix cap the build is reported failed)
@@ -324,11 +325,15 @@ def _drive(pv: Any, now: float | None, lane: str) -> dict[str, Any]:
         f"{len(stuck)} stuck, holding the line" if stuck else f"waiting for an account ({', '.join(f'{a} is out on its usage limit' if a in limited else f'{a} needs a sign-in' for a in waiting)})" if waiting else (f"{len(fixing)} fixing itself" if fixing else (f"{c.get('active', 0)} of {c.get('cap')} running" if c.get("active") else "idle")))
     if c.get("held") and not c.get("paused"):
         note += "; " + "; ".join(f"{h['title']} held: {h['why']}" for h in c["held"][:3])
+    sl = c.get("stepSlots") if isinstance(c.get("stepSlots"), dict) else None
+    if sl and not sl.get("free"):   # step slots: step runs at once across every build; full = steps wait their turn
+        note += f"; step slots full ({sl.get('used')} of {sl.get('total')}): steps wait their turn"
     if thr.get("on"):
         note += f"; throttled: {thr.get('runs', 0)} run{'' if thr.get('runs') == 1 else 's'} slowed evenly (load {thr.get('perCpu')} per CPU), nothing killed"
     return {"at": datetime.fromtimestamp(now, timezone.utc).isoformat().replace("+00:00", "Z"), "lane": lane, "did": did,
             "stuck": list(stuck.values()), "fixing": list(fixing.values()), "signin": list(signin.values()), "events": events, "paused": bool(c.get("paused")), "note": note,
-            **({"throttle": thr} if thr else {})}
+            **({"throttle": thr} if thr else {}),
+            **({"stepSlots": {k: sl.get(k) for k in ("total", "used", "free")}} if sl else {})}
 
 
 def _throttle(pv: Any, did: list[str]) -> dict[str, Any]:

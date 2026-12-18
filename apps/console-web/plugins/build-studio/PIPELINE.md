@@ -97,6 +97,15 @@ Build Studio holds the brake, not the pipeline (`model.control`, `contract.json`
   at once to 2". contract.json keeps only the default and the range: `cap` is 2 by default, from 1 to 5. The driver
   reads it on its next pass; lowering it never stops a running build, the queue just waits until enough finish. Every
   change is logged on the brake (`capLog`: who, when, from, to, why).
+- **Step slots.** At most `stepSlots` step runs go at once in total across every build in the pipeline, both lanes
+  (a step's jam-fix tries reuse its slot). A Build Studio setting kept on the store: the Orchestrator's *Step slots*
+  picker under builds at once, `POST pipeline/step-slots` `{slots, why?}` (MCP `build-studio_pipeline-step-slots`), the
+  console-control target `view:build-studio/setting:build-studio.step-slots` and action `build-studio.step-slots:<n>`,
+  voice "set step slots to 6". contract.json keeps the default (6) and the range (1 to 12). A report that would start
+  more step runs than there are free slots is refused (409); the pipeline checks first and the step waits its turn
+  (Pipeline v1's `run_step` answers `slots`: no try used, never stuck). Lowering it never stops a running step. The
+  brake's `stepSlots` = {total, used, free, over, slots: what is in each (build, lane, step) or empty, log}; the
+  Orchestrator shows slots used of the total and each slot's build and step.
 - **Fix cap.** One build gets at most `fixCap` fix PRs (`fixCap` is 3, contract.json). A report carrying one more new
   `fixPr` is refused (409); the pipeline reports the build `failed` instead of trying forever. A fix attempt that ended
   with no PR (its run failed or changed nothing) is reported as a `fixPr` with no `number` and `state: "abandoned"`: it
