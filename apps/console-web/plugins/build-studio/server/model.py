@@ -339,6 +339,7 @@ def norm_step(s: dict) -> dict:
     return {**s, "id": s.get("id") if isinstance(s.get("id"), str) and s.get("id") else new_id("s"), "title": _text(s.get("title"), TITLE_MAX) or "Untitled step",
             "text": _text(s.get("text")), "done": done or status == "done", "status": "done" if done and status == "todo" else status,
             "model": s.get("model") if s.get("model") in MODELS else "", "files": [str(f)[:300] for f in s.get("files") or []][:200],
+            "filesFrom": "splitter" if s.get("filesFrom") == "splitter" else "plan",
             "checks": _checks(s.get("checks")), "result": _text(s.get("result"), 4000), "createdAt": at, "updatedAt": s.get("updatedAt") or at}
 
 
@@ -556,6 +557,7 @@ def edit_step(doc: dict, ref: Any, step: Any, patch: dict) -> tuple[dict, dict]:
         st["model"] = patch["model"]
     if "files" in patch:
         st["files"] = [str(f)[:300] for f in patch["files"] or [] if str(f).strip()][:200]
+        st["filesFrom"] = "plan"   # a person listed them: the splitter never guesses over them
     if "checks" in patch:
         if not isinstance(patch["checks"], list):
             raise Refused("checks is a list of 'Done means' lines", "invalid")
@@ -885,7 +887,7 @@ def holders(doc: dict, but: str = "") -> list[tuple[dict, set[str]]]:
 
 
 def _clash(fs: set[str], claimed: list[tuple[dict, set[str]]]) -> list[dict]:
-    return [{"id": o["id"], "title": o["title"], "status": o["status"], "files": sorted(fs & ofs)[:20]} for o, ofs in claimed if fs & ofs]
+    return [{"id": o["id"], "title": o["title"], "status": o["status"], "files": sorted(common(fs, ofs))[:20]} for o, ofs in claimed if common(fs, ofs)]
 
 
 def _pick(doc: dict, lane: str, room: int, em_room: int, limit: int | None = None) -> tuple[list[dict], list[dict]]:
@@ -1059,6 +1061,8 @@ def pipeline_report(doc: dict, report: dict, by: str = "pipeline") -> dict:
             st["result"] = _text(sr["result"], 4000)
         if "files" in sr:
             st["files"] = [str(f)[:300] for f in sr["files"] or []][:200]
+        if sr.get("filesFrom") in ("plan", "splitter"):
+            st["filesFrom"] = sr["filesFrom"]
         st["updatedAt"] = at
     if report.get("note"):
         b["pipeline"] = {**(b.get("pipeline") or {}), "note": _text(report["note"], 400), "at": at}
@@ -1090,9 +1094,22 @@ def _log_report(doc: dict, it: dict, report: dict, by: str) -> None:
         _log(doc, it, "note", _text(report["note"], 400), by)
 
 
+def _meets(a: str, b: str) -> bool:
+    """Two listed paths meet: the same file, or one is a folder (ends in '/') the other is in."""
+    return a == b or (a.endswith("/") and b.startswith(a)) or (b.endswith("/") and a.startswith(b))
+
+
+def common(a: set[str] | list[str], b: set[str] | list[str]) -> set[str]:
+    """The entries of `a` that meet an entry of `b` (a file both list, or a file of one inside a folder of the other).
+    Empty = the two touch nothing in common."""
+    bs = set(b)
+    return {x for x in a if x in bs or any(_meets(x, y) for y in bs)}
+
+
 def parallel_groups(steps: list[dict]) -> list[list[str]]:
     """Steps split into groups that can run side by side: two steps that touch the same file never share a group
-    (and keep their order across groups). A step with no files listed runs alone, after the groups before it."""
+    (and keep their order across groups). A folder listed (ending in '/', how the pipeline's splitter lists a plugin it
+    expects a step to work in) meets every file in it. A step with no files listed runs alone, after the groups before it."""
     groups: list[tuple[set, list[str]]] = []
     placed: dict[str, int] = {}
     for st in steps:
@@ -1102,9 +1119,9 @@ def parallel_groups(steps: list[dict]) -> list[list[str]]:
             placed[st["id"]] = len(groups) - 1
             continue
         # the first group after every group that holds one of its files (or a fileless step) it must follow
-        floor = max([n for n, (fs, _ids) in enumerate(groups) if fs & files or "*" in fs] + [-1]) + 1
+        floor = max([n for n, (fs, _ids) in enumerate(groups) if "*" in fs or common(fs, files)] + [-1]) + 1
         for n in range(floor, len(groups)):
-            if not (groups[n][0] & files) and "*" not in groups[n][0]:
+            if "*" not in groups[n][0] and not common(groups[n][0], files):
                 groups[n][0].update(files)
                 groups[n][1].append(st["id"])
                 break
@@ -1116,7 +1133,7 @@ def parallel_groups(steps: list[dict]) -> list[list[str]]:
 def retest_steps(steps: list[dict], touched: list[str]) -> list[dict]:
     """A fix PR retests only the steps whose files it touches (no files listed = it can't tell, so it retests that one)."""
     t = set(touched or [])
-    return [s for s in steps if not s.get("files") or t & set(s.get("files") or [])]
+    return [s for s in steps if not s.get("files") or common(t, s.get("files") or [])]
 
 
 # ── the archive row ───────────────────────────────────────────────────────────────────────────────────────────────────

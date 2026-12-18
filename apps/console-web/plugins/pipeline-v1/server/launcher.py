@@ -134,13 +134,17 @@ def finish_step(item: dict[str, Any], step_id: str, worktree: str | Path, since:
     bid, step = _ids(item, step_id)
     changed = changed_files(Path(worktree), since)
     own = list(step.get("files") or [])
+    beyond: list[str] = []
     if own:
-        allowed = set(own)
+        allowed = list(own)
         for s in item.get("steps") or []:
             if s.get("id") in (siblings or []):
-                allowed |= set(s.get("files") or [])
-        outside = [f for f in changed if f not in allowed]
-        files = [f for f in changed if f in own]
+                allowed += list(s.get("files") or [])
+        outside = [f for f in changed if not _within(f, allowed)]
+        files = [f for f in changed if _within(f, own)]
+        if step.get("filesFrom") == "splitter":   # the splitter's guess, not the plan's list: more is allowed, and said
+            beyond, outside = outside, []
+            files += beyond
     else:
         outside, files = [], changed
     if not ok:
@@ -149,7 +153,14 @@ def finish_step(item: dict[str, Any], step_id: str, worktree: str | Path, since:
         status, res = "failed", f"touched files outside its list: {', '.join(outside[:10])}" + (" …" if len(outside) > 10 else "")
     else:
         status, res = "done", result or (f"changed {len(files)} file{'' if len(files) == 1 else 's'}" if files else "changed nothing")
+        if beyond:
+            res += f" (also worked beyond the splitter's guess: {', '.join(beyond[:5])}" + (" …)" if len(beyond) > 5 else ")")
     return {"id": bid, "steps": [{"id": step_id, "status": status, "result": res[:500], "files": files}], "outside": outside}
+
+
+def _within(f: str, listed: list[str]) -> bool:
+    """A changed file is on a step's list: listed itself, or inside a listed folder (ending in '/')."""
+    return any(f == x or (x.endswith("/") and f.startswith(x)) for x in listed)
 
 
 def start_ref(step_id: str) -> str:

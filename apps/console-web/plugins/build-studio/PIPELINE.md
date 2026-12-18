@@ -137,7 +137,14 @@ Build Studio holds the brake, not the pipeline (`model.control`, `contract.json`
 
 1. **Parallel steps never touch the same file.** Steps are split into groups that run side by side; two steps that list
    the same file are never in one group, order is kept across groups, and a step that lists no files runs alone
-   (`model.parallel_groups`, `build-studio@1.parallel_groups(id)`; tested in `test.py`).
+   (`model.parallel_groups`, `build-studio@1.parallel_groups(id)`; tested in `test.py`). A listed folder (ending in `/`)
+   meets every file inside it. **Before a build starts the splitter works out where each step that lists no files will
+   work** (Pipeline v1 `server/splitter.py`: repo paths the step names, and console plugins it names by name or folder,
+   as the whole plugin folder) and reports them with the `splitting` move as the step's `files` with `filesFrom:
+   "splitter"` (a plan's own list is `filesFrom: "plan"`; a person editing a step's files makes them the plan's again).
+   Steps that share nothing then run side by side, every step of the current group at once, one step slot each; a
+   step it can't place still runs alone. Going beyond a splitter guess never fails a step (the result says so); going
+   beyond a plan's own list does.
 2. **A fix goes out as its own PR.** CI red on a build's PR → the pipeline opens a fix PR (report `fixPr`), the build
    moves to `fix-pr`, and the fix PR is listed on the build with its own number and state.
 3. **Retest only what a fix touches.** Build Studio works out which steps a fix PR retests: the steps whose `files` meet

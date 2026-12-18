@@ -48,6 +48,10 @@ export type StepStatus = 'todo' | 'running' | 'done' | 'failed' | 'skipped';
  *  or declared and not sent). */
 export interface PipelineStep {
   id: string; title: string; text: string; model: string; files: string[];
+  /** who listed `files`: 'plan' = the plan (a person or the planner; a step touching anything else fails), 'splitter' =
+   *  the pipeline's splitter worked them out from the step's text before the build started (a file or a folder ending
+   *  in '/'; touching more is allowed and reported) */
+  filesFrom: 'plan' | 'splitter';
   /** the step's own "done means" lines (set with step-edit), listed before the contract's defaults */
   checks: string[];
   status: StepStatus; done: boolean; result: string; createdAt: string; updatedAt: string;

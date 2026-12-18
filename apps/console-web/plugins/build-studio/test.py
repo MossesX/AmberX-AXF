@@ -584,6 +584,21 @@ def run_pure() -> None:
     check(M.parallel_groups([{"id": "x", "files": ["a", "a"]}, {"id": "y", "files": ["a"]}]) == [["x"], ["y"]],
           "a file listed twice in one step still keeps the next step that lists it out of its group")
     check([s["id"] for s in M.retest_steps(steps, ["b"])] == ["s1", "s3", "s4"], "a fix retests only the steps whose files it touches")
+    # folders (how the pipeline's splitter lists a plugin a step works in): a folder meets every file inside it
+    fsteps = [{"id": "p", "files": ["plugins/a/"]}, {"id": "q", "files": ["plugins/b/"]}, {"id": "r", "files": ["plugins/a/x.py"]},
+              {"id": "t", "files": ["plugins/ab.py"]}, {"id": "u", "files": ["plugins/"]}]
+    check(M.parallel_groups(fsteps) == [["p", "q", "t"], ["r"], ["u"]],
+          "parallel groups: steps in different folders run side by side; a file inside a folder another step lists waits for it; a parent folder meets both")
+    check(M.common({"plugins/a/x.py", "z"}, ["plugins/a/"]) == {"plugins/a/x.py"} and not M.common({"plugins/ab.py"}, ["plugins/a/"]),
+          "a folder meets the files inside it, never a name that only starts the same")
+    check([s["id"] for s in M.retest_steps(fsteps, ["plugins/b/y.py"])] == ["q", "u"], "a fix retests the steps whose folders hold a file it touches")
+    d = M.empty()
+    pl = M.add_plan(d, "Guessed")
+    pl, st = M.add_step(d, pl["id"], "one")
+    check(st["filesFrom"] == "plan", "a step's files are the plan's unless the splitter worked them out")
+    st["files"], st["filesFrom"] = ["plugins/a/"], "splitter"
+    _pl, st = M.edit_step(d, pl["id"], st["id"], {"files": ["x.py"]})
+    check(st["files"] == ["x.py"] and st["filesFrom"] == "plan", "a person editing a step's files makes them the plan's again")
     check(set(M.STUDIO_MOVES) <= set(M.STATUSES) and all(t in M.STATUSES for v in M.PIPELINE_MOVES.values() for t in v), "every status in the contract is known")
     check(not set(M.STUDIO_MOVES.get("planned", [])) & {"splitting", "building", "landed"}, "a person never moves a plan into a pipeline status")
     check(not hasattr(PIPE, "StubAdapter") and not hasattr(PIPE, "STUB"), "there is no stub adapter")

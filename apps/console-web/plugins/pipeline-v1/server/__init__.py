@@ -2,9 +2,11 @@
 
 Contract: Build Studio's PIPELINE.md. This plugin provides `build-pipeline@1` (status / accept / recall) and, so far,
 only the **splitter**: `split_next()` takes the head of the queue from `build-studio@1.next(1)` (Build Studio's brake
-decides: nothing while paused, nothing past the cap), asks `build-studio@1.parallel_groups(id)` for the groups (steps
-that share a file never share a group, order kept, a step with no files runs alone) and reports
-`queued -> splitting -> building` with the groups in the note. `next_steps()` is the runner's plan (server/runner.py):
+decides: nothing while paused, nothing past the cap), works out where each step that lists no files will work
+(server/splitter.py: paths and plugins its text names) and reports those as the steps' files (`filesFrom: "splitter"`)
+with `queued -> splitting`, then asks `build-studio@1.parallel_groups(id)` for the groups (steps that share a file
+never share a group, order kept, a step it still can't place runs alone) and reports `building` with the groups in
+the note. `next_steps()` is the runner's plan (server/runner.py):
 for a building build (read through `build-studio@1.running()`), which steps run now; it answers and starts nothing.
 `launch_plan()` (server/launcher.py) says exactly what launching a step would run (worktree per build off main, the
 step's brief, deploy/claude-headless.sh on Opus or Fable only) and starts nothing; `finish_step()` reports a step
@@ -73,7 +75,7 @@ import time
 from contextlib import contextmanager
 from typing import Iterator
 
-from . import fixer, jam, launcher, prci, throttle
+from . import fixer, jam, launcher, prci, splitter, throttle
 from .runner import plan_steps
 
 router = APIRouter()
@@ -173,21 +175,37 @@ def split_next(dry_run: bool = False, by: str = "pipeline-v1") -> dict[str, Any]
             return out
         out["reports"].append({"status": "failed", "now": (r.get("item") or {}).get("status")})
         return out
-    groups = s.parallel_groups(item["id"])
-    note = groups_note(groups, item.get("steps") or [])
-    out: dict[str, Any] = {"ok": True, "took": item["id"], "title": item.get("title", ""), "groups": groups, "note": note,
+    steps = item.get("steps") or []
+    # the splitter's guess: where each step that lists no files will work (server/splitter.py), reported with the
+    # splitting move so Build Studio groups the steps by it (steps that share nothing run side by side)
+    found = splitter.guesses(steps, launcher.root())
+    status = {x["id"]: x.get("status") or "todo" for x in steps}
+    guessed = [{"id": g["id"], "status": status[g["id"]], "files": g["files"], "filesFrom": "splitter"} for g in found]
+    out: dict[str, Any] = {"ok": True, "took": item["id"], "title": item.get("title", ""), "files": {g["id"]: g["files"] for g in found},
                            "rules": [r["id"] for r in item.get("rules") or []], "dryRun": dry_run, "reports": []}
-    if dry_run:
+    if dry_run:   # nothing reported: the groups are Build Studio's as the plan lists them now (the guesses not in yet)
+        groups = s.parallel_groups(item["id"])
+        return {**out, "groups": groups, "note": groups_note(groups, steps)}
+    n = len(steps)
+    told = sum(1 for g in found if g["files"])
+    first = {"id": item["id"], "status": "splitting", **({"steps": guessed} if guessed else {}),
+             "note": f"splitting {n} step{'' if n == 1 else 's'} by the files they touch"
+                     + (f" (worked out where {told} of them work)" if told else "")}
+    try:
+        r = s.report(first, by)
+    except Exception as e:  # noqa: BLE001 — a refused report (409: paused, full, a bad move) stops the split here
+        out.update(ok=False, refused=_refusal(e), groups=[], note="")
         return out
-    n = len(item.get("steps") or [])
-    for rep in ({"id": item["id"], "status": "splitting", "note": f"splitting {n} step{'' if n == 1 else 's'} by the files they touch"},
-                {"id": item["id"], "status": "building", "note": note}):
-        try:
-            r = s.report(rep, by)
-        except Exception as e:  # noqa: BLE001 — a refused report (409: paused, full, a bad move) stops the split here
-            out.update(ok=False, refused=_refusal(e))
-            return out
-        out["reports"].append({"status": rep["status"], "now": (r.get("item") or {}).get("status")})
+    out["reports"].append({"status": "splitting", "now": (r.get("item") or {}).get("status")})
+    groups = s.parallel_groups(item["id"])
+    note = groups_note(groups, steps)
+    out.update(groups=groups, note=note)
+    try:
+        r = s.report({"id": item["id"], "status": "building", "note": note}, by)
+    except Exception as e:  # noqa: BLE001 — the driver finishes a split cut off here on its next pass
+        out.update(ok=False, refused=_refusal(e))
+        return out
+    out["reports"].append({"status": "building", "now": (r.get("item") or {}).get("status")})
     return out
 
 
