@@ -153,7 +153,7 @@ function StepSlots({ slots }: { slots: Slots }) {
         ) : (
           <li key={sl.slot} className="axp-bs-slot" data-bs-ctx={`bstep|${sl.id}|${sl.step}`}>
             <span className="axp-bs-step__n">{sl.slot}</span>
-            <Button tone="quiet" size="sm" className="axp-bs-slot__build"
+            <Button tone="quiet" size="sm" className="axp-bs-slot__build" data-help="build-studio.step-slot" aria-label={`Open ${sl.title}, the build in step slot ${sl.slot}`}
               title={sl.result || `Open ${sl.title}`} onClick={() => patchStore({ tab: 'orchestrator', build: sl.id })}>
               {sl.title} · step {sl.n}: {sl.stepTitle}
             </Button>
