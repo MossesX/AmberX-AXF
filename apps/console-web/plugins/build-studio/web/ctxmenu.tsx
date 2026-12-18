@@ -13,6 +13,7 @@ import type { MenuItem } from '@console/axf/core';
 import { MenuList, MenuScroll, useMenuFit, useRuntime } from '@console/axf/react';
 import { buildKey, contributedItems, stepKey } from './anim';
 import { slotNow } from './slots';
+import { columnsChanged } from './parts';
 import { openSteps } from './steprows';
 import { MODELS, NONE, PRIORITIES, RULE_SCOPES, STATUSES, STUDIO_MOVES, TYPES, appOptions, byId, getStore, ruleById, type FilterDim, type Item, type Rule, type Status } from './api';
 
@@ -163,7 +164,11 @@ function backgroundMenu(tab: string): Entry[] {
   const s = getStore();
   if (tab === 'plans') return groups([item('new', 'New plan', 'plus', act('new-plan'))], s.state?.undo ? [item('undo', `Undo: bring back ${s.state.undoLabel || 'the last removal'}`, 'undo', act('undo'))] : [], [...sub('sliders', 'Show', 'sliders', filterItems('plans')), ...sub('f-type', 'Only the type', 'list', planFilterItems('type')), ...sub('f-app', 'Only the app', 'box', planFilterItems('app')),
     item('by-app', s.byApp ? 'Back to the flat list' : 'By app', s.byApp ? 'list' : 'box', act('by-app', s.byApp ? 'off' : 'on'))], [item('reload', 'Reload', 'refresh', act('reload'))]);
-  if (tab === 'orchestrator') return groups(sub('sliders', 'Show', 'sliders', filterItems('orchestrator')), [item('reload', 'Reload', 'refresh', act('reload'))]);
+  if (tab === 'orchestrator') {
+    const g = GRIDS.get(ORCH);
+    return groups([...sub('sliders', 'Show', 'sliders', filterItems('orchestrator')), ...columnsSub(ORCH)],
+      g?.sort ? [item('unsort', 'Default order (by status)', 'list', act('sort', ORCH, g.sort.col, 'none'))] : [], [item('reload', 'Reload', 'refresh', act('reload'))]);
+  }
   if (tab === 'rules') return groups([item('new', 'New rule', 'plus', act('new-rule'))], s.state?.ruleUndo ? [item('undo', `Undo: bring back ${s.state.ruleUndoLabel || 'the last deleted rule'}`, 'undo', act('rule-undo'))] : [],
     [item('off', s.showOff ? 'Hide the rules that are off' : 'Show the rules that are off too', s.showOff ? 'check' : 'minus', act('rules-show-off'))], [item('reload', 'Reload', 'refresh', act('reload'))]);
   const q = s.query;
@@ -175,19 +180,31 @@ function backgroundMenu(tab: string): Entry[] {
   );
 }
 
+const ORCH = 'build-studio.orchestrator';
+
+/** A grid's Columns submenu: every column that can be hidden with a check mark, then Show all and Reset (when they'd change something). */
+function columnsSub(grid: string): Entry[] {
+  const g = GRIDS.get(grid);
+  if (!g) return [];
+  const can = g.columns.filter((x) => !x.fixed);
+  const hidden = can.filter((x) => g.hidden.includes(x.id));
+  const extra = [...(hidden.length ? [item('all', `Show all columns (${hidden.length} hidden)`, 'eye', act('col', grid, '*', 'all'))] : []),
+    ...(columnsChanged(grid, g.hidden) ? [item('reset', 'Reset columns', 'undo', act('col', grid, '*', 'reset'))] : [])];
+  return sub('cols', 'Columns', 'layout', [...can.map((x) => item(`c-${x.id}`, x.label, g.hidden.includes(x.id) ? 'minus' : 'check', act('col', grid, x.id, 'toggle'))),
+    ...(extra.length ? [sep('cols-sep'), ...extra] : [])]);
+}
+
 function columnMenu(grid: string, col: string): Entry[] {
   const g = GRIDS.get(grid);
   const c = g?.columns.find((x) => x.id === col);
   if (!g) return [];
   const sorted = g.sort?.col === col ? g.sort.dir : 0;
-  const hidden = g.columns.filter((x) => !x.fixed && g.hidden.includes(x.id));
+  const dflt = grid === ORCH ? 'Default order (by status)' : 'Default order';
   return groups(
     c?.sortable ? [...(sorted !== 1 ? [item('asc', `Sort by ${c.label}, A→Z / oldest first`, 'chevron-up', act('sort', grid, col, 'asc'))] : []),
       ...(sorted !== -1 ? [item('desc', `Sort by ${c.label}, Z→A / newest first`, 'chevron-down', act('sort', grid, col, 'desc'))] : []),
-      ...(g.sort ? [item('unsort', 'Original order', 'list', act('sort', grid, col, 'none'))] : [])] : [],
-    [...(c && !c.fixed ? [item('hide', `Hide ${c.label}`, 'minus', act('col', grid, col, 'hide'))] : []),
-      ...sub('cols', 'Columns', 'layout', g.columns.filter((x) => !x.fixed).map((x) => item(`c-${x.id}`, x.label, g.hidden.includes(x.id) ? 'minus' : 'check', act('col', grid, x.id, 'toggle')))),
-      ...(hidden.length ? [item('all', `Show every column (${hidden.length} hidden)`, 'eye', act('col', grid, '*', 'all'))] : [])],
+      ...(g.sort ? [item('unsort', dflt, 'list', act('sort', grid, col, 'none'))] : [])] : g.sort ? [item('unsort', dflt, 'list', act('sort', grid, g.sort.col, 'none'))] : [],
+    [...(c && !c.fixed ? [item('hide', `Hide ${c.label}`, 'minus', act('col', grid, col, 'hide'))] : []), ...columnsSub(grid)],
   );
 }
 

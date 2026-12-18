@@ -140,3 +140,6 @@ textarea.axp-bs-autotext.axp-bs-step__text { font-size: var(--fx-type-scale-sm);
 .axp-bs-flash { outline: calc(var(--fx-border-w) * 2) solid var(--fx-accent); outline-offset: calc(var(--fx-border-w) * -2); }
 @media (prefers-reduced-motion: no-preference) { .axp-bs-flash { animation: axp-bs-flash calc(var(--fx-anim-sweep-dur) * 1.5) var(--fx-anim-ease) 3; } }
 [data-fx-motion='reduced'] .axp-bs-flash { animation: none; }
+/* the Orchestrator's expanded row: when the build was queued, started and finished (Eastern) */
+.axp-bs-times { margin: 0; display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-md); color: var(--fx-muted); font-size: var(--fx-type-scale-sm); }
+.axp-bs-times__item > b { color: var(--fx-text); }

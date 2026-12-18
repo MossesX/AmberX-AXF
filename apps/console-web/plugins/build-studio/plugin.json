@@ -390,6 +390,7 @@
       "--fx-space",
       "--fx-success",
       "--fx-surface",
+      "--fx-text",
       "--fx-type-scale-lg",
       "--fx-type-scale-md",
       "--fx-type-scale-sm",

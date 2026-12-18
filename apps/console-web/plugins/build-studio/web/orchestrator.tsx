@@ -16,12 +16,12 @@ import { Cell, DateCell, StatusBadge, W, ago, sortBy, span, stamp, ts, useGridPr
 import { animProvider, buildKey, ensureAnimations, paintGridRows } from './anim';
 import { SlotBadge, useAnimations } from './slots';
 import { StepGrid } from './steps';
+import { ORDER_WORDS, defaultOrder, shortStamp, statusRank, timesLine } from './orchorder';
 
 export const ORCH_GRID = 'build-studio.orchestrator';
 const STAGE: Record<string, (it: Item) => boolean> = {
   pending: (it) => it.status === 'pending', queued: (it) => it.status === 'queued', pipeline: (it) => it.stage === 'pipeline', done: (it) => it.stage === 'done',
 };
-const ORDER: Record<string, number> = Object.fromEntries(['queued', 'splitting', 'building', 'testing', 'fix-pr', 'built', 'landing', 'pending', 'landed', 'failed'].map((s, i) => [s, i]));
 const cap = (m: string) => (m ? m[0]!.toUpperCase() + m.slice(1) : '');
 
 /** How long a build has been at it: queued → waiting since sent; in the pipeline → since it started; done → how long it took. */
@@ -50,8 +50,10 @@ export function OrchestratorTab() {
     { id: 'title', label: 'Build', width: W(76, 62), fixed: true, sortable: true, sortValue: (r) => r.title.toLowerCase(),
       render: (r) => <Cell head={r.title} a={qpos(r.id) >= 0 ? `#${qpos(r.id) + 1} in the queue${r.emergency ? ' · emergency' : ''}` : r.id}
         b={r.build?.pipeline?.note || (r.status === 'queued' ? 'Waiting for pipeline' : STATUS[r.status]?.help)} /> },
-    { id: 'status', label: 'Status', width: W(30), sortable: true, sortValue: (r) => ORDER[r.status] ?? 99,
+    { id: 'status', label: 'Status', width: W(30), sortable: true, sortValue: (r) => statusRank(r.status),
       render: (r) => <Cell head={<StatusBadge status={r.status} emergency={r.emergency} />} a={`since ${stamp(r.statusAt)}`} b={r.build?.pipeline?.adapter ? `adapter: ${r.build.pipeline.adapter}` : ' '} /> },
+    { id: 'when', label: 'Date and time', width: W(30), sortable: true, sortValue: (r) => ts(r.statusAt),
+      render: (r) => <Cell head={shortStamp(r.statusAt)} a={`${STATUS[r.status]?.label ?? r.status} since then`} b={ago(r.statusAt) || ' '} title={`Entered ${STATUS[r.status]?.label ?? r.status} ${stamp(r.statusAt)}`} /> },
     { id: 'model', label: 'Model', width: W(20), sortable: true, sortValue: (r) => r.model,
       render: (r) => <Cell head={r.model ? <ModelBadge model={r.model} compact /> : 'Any'} a={r.priority || 'no priority'} b={[...new Set(r.steps.map((x) => x.model).filter(Boolean))].map(cap).join(', ') || ' '} /> },
     { id: 'steps', label: 'Steps', width: W(22), sortable: true, sortValue: (r) => r.steps.length ? r.stepsDone / r.steps.length : 0,
@@ -68,9 +70,10 @@ export function OrchestratorTab() {
     { id: 'updated', label: 'Updated', width: W(30), sortable: true, sortValue: (r) => ts(r.updatedAt), render: (r) => <DateCell iso={r.updatedAt} /> },
   ], [queue, now]); // eslint-disable-line react-hooks/exhaustive-deps
   GRIDS.set(ORCH_GRID, { label: 'Orchestrator', columns: cols, hidden: prefs.hidden, sort: prefs.sort });
-  // pipeline order by default: the queue as the pipeline takes it, then what's running, then the rest
+  // by status by default (building, testing, merging, queued, pending, then the rest; queue order inside a status),
+  // live as builds move; a column header sorts by that column until "Default order" puts it back
   const ordered = useMemo(() => prefs.sort ? sortBy(builds, prefs.sort, cols.find((c) => c.id === prefs.sort?.col)?.sortValue)
-    : [...builds].sort((a, b) => (ORDER[a.status] ?? 99) - (ORDER[b.status] ?? 99) || (qpos(a.id) - qpos(b.id)) || ts(b.statusAt) - ts(a.statusAt)), [builds, prefs.sort, cols]); // eslint-disable-line react-hooks/exhaustive-deps
+    : defaultOrder(builds, queue), [builds, queue, prefs.sort, cols]);
   const cur = s.build ? byId(s.build) : null;
   const rt = useRuntime();
   const gridRef = useRef<HTMLDivElement>(null);
@@ -96,11 +99,11 @@ export function OrchestratorTab() {
         {brake?.stepSlots && <StepSlots slots={brake.stepSlots} />}
         <div className="axp-bs-gridwrap" ref={gridRef}>
           <DataGrid<Item> id={ORCH_GRID} label="Orchestrator: builds" columns={cols} rowId={(r) => r.id} rowLabel={(r) => r.title}
-            groups={[{ id: 'builds', title: `${builds.length} build${builds.length === 1 ? '' : 's'}${prefs.sort ? '' : ' · in pipeline order'} · ${queue.length} queued`, rows: ordered, groups: [], fixed: true }]}
+            groups={[{ id: 'builds', title: `${builds.length} build${builds.length === 1 ? '' : 's'}${prefs.sort ? '' : ` · by status (${ORDER_WORDS})`} · ${queue.length} queued`, rows: ordered, groups: [], fixed: true }]}
             hidden={prefs.hidden} onToggleColumn={prefs.toggle} onShowAll={prefs.showAll} sort={prefs.sort} onSort={prefs.cycle}
             rowTone={(r) => r.tone} selected={s.build} rowCtx={(r) => ({ target: 'bs-build', payload: r.id })}
             onRowClick={(r) => patchStore({ build: s.build === r.id ? null : r.id })}
-            expanded={s.expanded} onToggleExpand={(id) => patchStore({ expanded: s.expanded.includes(id) ? s.expanded.filter((x) => x !== id) : [...s.expanded, id] })} renderDetail={(r) => <BuildSteps it={r} />}
+            expanded={s.expanded} onToggleExpand={(id) => patchStore({ expanded: s.expanded.includes(id) ? s.expanded.filter((x) => x !== id) : [...s.expanded, id] })} renderDetail={(r) => <><BuildTimes it={r} /><BuildSteps it={r} /></>}
             empty={<div className="fx-empty">No builds with the statuses picked on the toolbar. Send a plan to pending or queued from the Plans tab.</div>} />
         </div>
       </section>
@@ -164,6 +167,11 @@ function StepSlots({ slots }: { slots: Slots }) {
       </ul>
     </div>
   );
+}
+
+/** An expanded row's times, Eastern: when the build was queued, started and finished. */
+function BuildTimes({ it }: { it: Item }) {
+  return <p className="axp-bs-times">{timesLine(it).map((x) => <span key={x.id} className="axp-bs-times__item"><b>{x.label}</b> {x.text}</span>)}</p>;
 }
 
 /** A build's steps: expandable two-line rows (steps.tsx), under its row and in the drawer. */

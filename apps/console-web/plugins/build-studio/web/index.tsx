@@ -13,6 +13,7 @@ import {
   pausePipeline, resumePipeline, setBuildsAtOnce, setStepSlots, api, NONE, clearPlanFilter, togglePlanFilter, addFeature, setByApp, toggleAppOpen, toggleStepRow, setStepRows, showStepRow, type ArchiveFull, type Tab,
 } from './api';
 import { GRIDS, lastText, openMenuFor } from './ctxmenu';
+import { nextHidden } from './orchorder';
 import { ruleDraft } from './rules';
 import { ConfirmDeleteDialog, MoveStepDialog, BuildStudioPage } from './page';
 import { appMenu } from './menu';
@@ -136,7 +137,8 @@ export const plugin: AxfWebLibrary = {
     actions.register('build-studio.col', ([grid = '', col = '', how = '']) => {
       const key = `build-studio.grid.${grid.replace(/^build-studio\./, '')}.hidden`;
       const hidden = GRIDS.get(grid)?.hidden ?? (rt.settings.get(key) as string[] | undefined) ?? [];
-      rt.settings.set(key, how === 'all' ? [] : how === 'hide' || (how === 'toggle' && !hidden.includes(col)) ? [...new Set([...hidden, col])] : hidden.filter((x) => x !== col));
+      if (how === 'reset') { rt.settings.clear(key); return; } // back to the grid's default columns
+      rt.settings.set(key, nextHidden(hidden, col, how));
     }, { label: 'Build Studio: hide or show a grid column (hide, show, toggle, all)', searchable: false });
     actions.register('build-studio.text', ([what = '']) => {
       const el = lastText(); if (!el) return;

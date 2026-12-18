@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ANIM_SERVICE, MENUS_SERVICE, animAttrs, animProvider, buildKey, contributeMenu, contributedItems, paintGridRows, provideMenus, stepKey } from './web/anim.ts';
 import { slotView, slotViews } from './web/slotinfo.ts';
+import { STATUS_ORDER, defaultOrder, hiddenDiffers, nextHidden, queuedAt, shortStamp, statusRank, timesLine } from './web/orchorder.ts';
 import { BIT_TONES, STEP_TONE, findStep, openKey, openSteps, rowClick, setAll, setOpen, slotOf, stepBits, stepStatus } from './web/steprows.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -144,5 +145,50 @@ const tones = [...new Set([...BIT_TONES, ...Object.values(STEP_TONE)])];
 check(tones.every((t) => new RegExp(`\\.axp-bs-bit\\[data-tone='${t}'\\] \\{ color: var\\(--fx-[a-z-]+\\); \\}`).test(css)), `every info tone is a theme token (${tones.join(', ')})`);
 const rowCss = css.slice(css.indexOf('/* steps as expandable rows'), css.indexOf('.axp-bs-stepdetail__list'));
 check(rowCss.length > 0 && !/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|\d+px|\d+rem|var\(--[a-z-]+,/.test(rowCss), 'step row styles: no literal colour, size or var() fallback');
+
+/* ---------------------------------------------------------------- the Orchestrator table: status order, date and time, columns */
+console.log('orchestrator table');
+const B = (id: string, status: string, statusAt = '2026-12-18T12:00:00Z', queueRank?: number) => ({ id, status, statusAt, queueRank });
+let orows = [B('p1', 'pending'), B('q2', 'queued'), B('l1', 'landed'), B('t1', 'testing'), B('m1', 'landing'), B('b1', 'building'), B('q1', 'queued'), B('f1', 'failed'), B('x1', 'stopping'), B('sp', 'splitting'), B('fx', 'fix-pr'), B('bt', 'built')];
+const order = (rs: typeof orows, q: string[] = ['q1', 'q2']) => defaultOrder(rs, q).map((r) => r.id).join(' ');
+check(order(orows) === 'sp b1 t1 fx bt m1 q1 q2 p1 x1 f1 l1', `default order: building, testing, merging, queued, pending, then the rest (${order(orows)})`);
+check(defaultOrder(orows, []).map((r) => r.status).filter((x) => ['building', 'testing', 'landing', 'queued', 'pending'].includes(x)).join() === 'building,testing,landing,queued,queued,pending', 'the five named groups come top to bottom');
+check(order([B('q2', 'queued'), B('q1', 'queued'), B('q3', 'queued', '2026-12-18T10:00:00Z', 9), B('q4', 'queued', '2026-12-18T09:00:00Z', 2)]) === 'q1 q2 q4 q3', 'inside a status: queue order (the queue list, then queue rank)');
+check(statusRank('recalled') > statusRank('pending') && statusRank('something-new') >= STATUS_ORDER.length, 'stopping, failed, landed, recalled and unknown statuses go after pending');
+// live: a status change moves the row on the next render (the grid recomputes from the items)
+orows = orows.map((r) => (r.id === 'q1' ? { ...r, status: 'building' } : r.id === 't1' ? { ...r, status: 'built' } : r));
+check(order(orows, ['q2']) === 'sp b1 q1 fx t1 bt m1 q2 p1 x1 f1 l1', `live reorder: a queued build that starts jumps to building; a tested one drops to merging (${order(orows, ['q2'])})`);
+check(orows.length === 12 && orows[1].id === 'q2', 'the default order never changes the array it gets');
+// a column header sorts by that column (status both ways), and "Default order" (sort none) puts it back
+const orchSrc = readFileSync(join(HERE, 'web/orchestrator.tsx'), 'utf8');
+check(/prefs\.sort \? sortBy\(builds, prefs\.sort,/.test(orchSrc) && /\n\s*: defaultOrder\(builds, queue\)/.test(orchSrc) && /id: 'status'[^\n]*sortable: true, sortValue: \(r\) => statusRank\(r\.status\)/.test(orchSrc),
+  'a header sort wins while set; no sort = the default status order; Status sorts by the same rank both ways');
+const sortedDesc = [...orows].sort((a, b) => (statusRank(a.status) - statusRank(b.status)) * -1).map((r) => r.status);
+check(sortedDesc[0] === 'landed' && sortedDesc[sortedDesc.length - 1] === 'splitting', 'Status sorted the other way puts the rest first and building last');
+const ctxSrc = readFileSync(join(HERE, 'web/ctxmenu.tsx'), 'utf8');
+check(/'Default order \(by status\)'/.test(ctxSrc) && /act\('sort', ORCH, g\.sort\.col, 'none'\)/.test(ctxSrc), '"Default order" is on the header and the table menu while a column sort is on');
+// the date and time column: Eastern, short, sortable
+check(shortStamp('2026-12-18T21:17:00Z') === 'Dec 18, 4:17 PM' && shortStamp('') === '—' && shortStamp('nope') === '—', `date and time reads "Dec 18, 4:17 PM" in Eastern (${shortStamp('2026-12-18T21:17:00Z')})`);
+check(/id: 'when', label: 'Date and time'[^\n]*sortable: true, sortValue: \(r\) => ts\(r\.statusAt\)/.test(orchSrc) && /shortStamp\(r\.statusAt\)/.test(orchSrc), 'the Date and time column shows when the build entered its status and sorts by it');
+const hist = { sentAt: '2026-12-18T14:00:00Z', startedAt: '2026-12-18T15:00:00Z', finishedAt: '', history: [{ to: 'pending', at: '2026-12-18T13:00:00Z' }, { to: 'queued', at: '2026-12-18T14:05:00Z' }] };
+check(queuedAt(hist) === '2026-12-18T14:05:00Z' && queuedAt({ sentAt: 'x' }) === 'x', 'queued at = the last move to queued, else when it was sent');
+check(timesLine(hist).map((x) => `${x.label} ${x.text}`).join(' · ') === 'Queued Dec 18, 9:05 AM · Started Dec 18, 10:00 AM · Finished —', 'an expanded row shows queued, started and finished in Eastern');
+check(/renderDetail=\{\(r\) => <><BuildTimes it=\{r\} \/>/.test(orchSrc), 'the expanded row renders those times above its steps');
+// show / hide columns from the menu, remembered across a reload (the settings store round-trips through storage)
+let store: Record<string, unknown> = {};
+const reloadStore = () => { store = JSON.parse(JSON.stringify(store)); };
+const key = 'build-studio.grid.orchestrator.hidden';
+const dHidden = ['created', 'updated'];
+const hiddenNow = () => (store[key] as string[] | undefined) ?? dHidden;
+store[key] = nextHidden(hiddenNow(), 'model', 'toggle'); reloadStore();
+check(hiddenNow().includes('model'), 'hide a column from the Columns submenu; it stays hidden after a reload');
+store[key] = nextHidden(hiddenNow(), 'model', 'toggle'); reloadStore();
+check(!hiddenNow().includes('model') && hiddenNow().join() === dHidden.join(), 'tap it again: shown again, and still shown after a reload');
+store[key] = nextHidden(hiddenNow(), 'when', 'hide');
+check(hiddenDiffers(dHidden, hiddenNow()) && nextHidden(hiddenNow(), '*', 'all').length === 0, 'Show all columns clears every hidden one; Reset is offered once they differ from the defaults');
+delete store[key]; reloadStore();
+check(hiddenNow().join() === dHidden.join() && !hiddenDiffers(dHidden, hiddenNow()), 'Reset columns clears the setting: back to the defaults (and no Reset offered then)');
+check(/sub\('cols', 'Columns'/.test(ctxSrc) && /Show all columns/.test(ctxSrc) && /'Reset columns'/.test(ctxSrc) && /columnsSub\(ORCH\)/.test(ctxSrc) && /how === 'reset'\) \{ rt\.settings\.clear\(key\)/.test(readFileSync(join(HERE, 'web/index.tsx'), 'utf8')),
+  'the Columns submenu (check marks, Show all, Reset) is on every header and the Orchestrator table; each item is a build-studio.col command');
 
 console.log(`build-studio self-test: ${ok} checks passed`);
