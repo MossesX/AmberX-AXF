@@ -49,9 +49,12 @@ export type StepStatus = 'todo' | 'running' | 'done' | 'failed' | 'skipped';
 export interface PipelineStep {
   id: string; title: string; text: string; model: string; files: string[];
   /** who listed `files`: 'plan' = the plan (a person or the planner; a step touching anything else fails), 'splitter' =
-   *  the pipeline's splitter worked them out from the step's text before the build started (a file or a folder ending
-   *  in '/'; touching more is allowed and reported) */
+   *  the pipeline's splitter worked them out before the build started (actual files, or new files the step creates,
+   *  from the step's text or the splitter's model pass; touching more is allowed and reported) */
   filesFrom: 'plan' | 'splitter';
+  /** the steps (ids) whose work this one needs first, whatever the files: the splitter's wait-for-a-step (the fixer
+   *  after the fix store); the groups put it after every group holding one of them */
+  after: string[];
   /** the step's own "done means" lines (set with step-edit), listed before the contract's defaults */
   checks: string[];
   status: StepStatus; done: boolean; result: string; createdAt: string; updatedAt: string;

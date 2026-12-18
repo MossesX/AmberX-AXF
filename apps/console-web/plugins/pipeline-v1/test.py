@@ -42,7 +42,7 @@ REPO = HERE.parents[3]
 PLUGINS = HERE.parent
 TMP = Path(tempfile.mkdtemp(prefix="axf-pipeline-v1-test-"))
 os.environ.update(AXF_STATE=str(TMP / "console/state.json"), AXHUB_PROJECTS_DIR=str(TMP / "projects"), AXF_DATA_NO_APP="1",
-                  AXF_PIPELINE_V1_DIR=str(TMP / "pv1"))
+                  AXF_PIPELINE_V1_DIR=str(TMP / "pv1"), AXF_PIPELINE_SPLITTER="off")
 sys.path.insert(0, str(REPO / "apps/console-web/server"))
 sys.path.insert(0, str(REPO / "services/axf-data"))
 
@@ -82,6 +82,7 @@ BS = load(STUDIO_DIR, "studio_for_pipeline_v1_test")
 enabled = {"pipeline-v1": False}
 plugin_services.configure(lambda f: enabled.get(f, True))
 PV = load(HERE, "pipeline_v1_test")
+BS_MODEL = sys.modules["axf_console_plugins.studio_for_pipeline_v1_test.model"]
 TH = sys.modules["axf_console_plugins.pipeline_v1_test.throttle"]
 TH_CHECK = TH.check
 TH.check = lambda: {"on": False, "runs": 0, "note": "load normal (test)"}  # never renice this host's real runs from a test
@@ -265,43 +266,105 @@ check(pv("split-next", {}, 503).get("detail", "").startswith("build-studio@1 is 
 check(PV.ADAPTER.status()["state"] == "error", "Build Studio off: status says so")
 enabled[STUDIO_DIR.name] = True
 
-# 6a. the splitter works out where steps that list no files will work, so the ones that share nothing run side by side
+# 6a. the splitter (the old orchestrator's splitter, ported): actual files per step, never folders; a quick model pass
+# when the words can't tell; same folder is not a clash; wait-for-a-step; a split log
 SP = sys.modules["axf_console_plugins.pipeline_v1_test.splitter"]
 GR = TMP / "guess-repo"
 for folder, name in (("alpha-board", "Alpha Board"), ("beta-tool", "Beta"), ("notes", "Notes")):
     (GR / SP.PLUGINS / folder / "server").mkdir(parents=True)
+    (GR / SP.PLUGINS / folder / "web").mkdir(parents=True)
     (GR / SP.PLUGINS / folder / "plugin.json").write_text(json.dumps({"name": name}))
     (GR / SP.PLUGINS / folder / "server/model.py").write_text("x\n")
+    (GR / SP.PLUGINS / folder / "web/page.tsx").write_text("x\n")
 (GR / "framework/cli").mkdir(parents=True)
 (GR / "framework/cli/tool.mjs").write_text("x\n")
 AB, BT = f"{SP.PLUGINS}/alpha-board/", f"{SP.PLUGINS}/beta-tool/"
-check(SP.guess({"title": "Alpha Board: a new row", "text": "change server/model.py"}, GR) == [AB],
-      "guess: a plugin named by its name is its whole folder; a path written inside it is covered by it")
-check(SP.guess({"title": "Fix the beta tool", "text": ""}, GR) == [BT], "guess: a plugin named by its folder (dashes as spaces)")
-check(SP.guess({"title": "Notes", "text": "`framework/cli/tool.mjs` and framework/cli/ and docs/nowhere.md."}, GR) == ["framework/cli/tool.mjs", "framework/cli/"],
-      "guess: paths that exist are listed (a folder ends in '/'), paths that don't are dropped, a one-word plugin name tells nothing")
-check(SP.guess({"title": "Make it faster", "text": "../etc/passwd"}, GR) == [], "guess: nothing to go on = [] (the step still runs alone)")
-g1 = SP.guesses([{"id": "x", "title": "Alpha Board", "files": ["own.py"]}, {"id": "y", "title": "Alpha Board", "files": ["old/"], "filesFrom": "splitter"},
-                 {"id": "z", "title": "Beta tool"}], GR)
-check([x["id"] for x in g1] == ["y", "z"] and g1[0]["files"] == [AB], "guesses: a plan's own files are kept; the splitter only fills empty steps (or its own guess again)")
+NO_MODEL = lambda _p, _r: ("", "no model here (test)")  # noqa: E731
+# ported as they were: pathsIn, rulesDeps, splitDeps, answerJson
+check(SP.paths_in("in `framework/cli/x.mjs` and/or deploy/lander/, 3/4 and app.py.") == ["framework/cli/x.mjs", "deploy/lander/", "app.py"],
+      "paths_in (old pathsIn): file paths, folders and file names; a bare word pair like and/or or 3/4 is not a path")
+rows = [{"text": "Make the store", "files": ["a.py"]}, {"text": "Then wire it in", "files": []}, {"text": "Read what step 1 makes", "files": []},
+        {"text": "Other work", "files": ["a.py"]}, {"text": "Independent", "files": ["b.py"]}]
+check(SP.rules_deps(rows) == [[], [0], [0], [0], []], "rules_deps (old rulesDeps): it names a step, carries on (Then …), or changes the same file; the rest are independent")
+pr: list[str] = []
+check(SP.split_deps(["s1", 2, "s3", "s9"], 2, 4, pr) == [0, 1] and len(pr) == 1 and SP.split_deps(["s4"], 2, 4, pr) == [] and "later step" in pr[-1],
+      "split_deps (old splitDeps): earlier steps only, itself dropped, unknown and later ids are problems")
+check(SP.answer_json('sure: {"steps": []} done') == {"steps": []} and SP.answer_json("no") is None, "answer_json (old answerJson): the JSON object inside the answer")
+# actual files, never folders
+sc = [AB]
+check(SP.resolve("server/model.py", GR, sc) == (f"{AB}server/model.py", "file") and SP.resolve(f"{AB}server/", GR, sc) == (f"{AB}server/", "folder")
+      and SP.resolve("server/store.py", GR, sc) == (f"{AB}server/store.py", "new") and SP.resolve("page.tsx", GR, sc) == (f"{AB}web/page.tsx", "file")
+      and SP.resolve("../etc/passwd", GR, sc) == ("", "") and SP.resolve("nowhere/x.py", GR, sc) == ("", ""),
+      "resolve: a repo file, a path inside a named plugin, a new file in an existing folder, a bare name found once; folders are places, not files; outside paths dropped")
+r0 = SP.split({"title": "Words only", "steps": [
+    {"id": "a", "title": "Alpha Board: rows", "text": "change server/model.py"},
+    {"id": "b", "title": "Alpha Board: page", "text": f"edit `{AB}web/page.tsx` and {AB}web/"},
+    {"id": "c", "title": "Something vague"},
+    {"id": "d", "title": "Own list", "files": ["keep/me.py"]}]}, GR, asker=NO_MODEL)
+check([x["files"] for x in r0["steps"]] == [[f"{AB}server/model.py"], [f"{AB}web/page.tsx"], [], ["keep/me.py"]]
+      and [x["filesFrom"] for x in r0["steps"]] == ["splitter", "splitter", "splitter", "plan"],
+      "split, words only: each step gets the actual files its words name (a folder never), a plan's own list is kept")
+check(r0["model"]["asked"] and r0["model"]["error"] and r0["by"] == "rules", "split: a step the words can't place asks the model pass; when it can't answer the step keeps no files (runs alone)")
+check(SP.split({"steps": [{"id": "a", "title": "framework/cli/tool.mjs"}]}, GR, asker=lambda _p, _r: (_ for _ in ()).throw(AssertionError("asked")))["model"]["asked"] is False,
+      "split: no model pass when the words place every step (quick)")
+seen: list[str] = []
+ANSWER = {"steps": [{"step": "s1", "files": [f"{AB}server/store.py", AB], "dependsOn": [], "why": "the store"},
+                    {"step": "s2", "files": [f"{AB}server/model.py"], "dependsOn": ["s1"], "why": "the fixer uses the store"},
+                    {"step": "s3", "files": [f"{BT}server/model.py", "../x.py"], "dependsOn": [], "why": ""},
+                    {"step": "s4", "files": [f"{AB}web/page.tsx"], "dependsOn": [], "why": ""}]}
+r1 = SP.split({"title": "Alpha Board and Beta tool", "steps": [{"id": "a", "title": "A store"}, {"id": "b", "title": "A fixer"},
+                                                                {"id": "c", "title": "A switch"}, {"id": "d", "title": "A page"}]},
+              GR, asker=lambda p, _r: (seen.append(p), (json.dumps(ANSWER), ""))[1])
+check(r1["by"] == "rules+model" and [x["files"] for x in r1["steps"]] == [[f"{AB}server/store.py"], [f"{AB}server/model.py"], [f"{BT}server/model.py"], [f"{AB}web/page.tsx"]]
+      and r1["model"]["dropped"] == {"a": [AB], "c": ["../x.py"]},
+      "model pass: its files are checked like the words (folders and outside paths dropped, new files in existing folders kept)")
+check(r1["steps"][1]["after"] == ["a"] and all(not x["after"] for i, x in enumerate(r1["steps"]) if i != 1), "model pass: wait-for-a-step (the fixer after the store)")
+check(bool(seen) and ( SP.DEPENDS_RULE in seen[0] and f"{AB}server/model.py" in seen[0] and "never a whole folder" in seen[0]),
+      "model pass prompt: the old dependency rule, the real file list of the plugins named, files never folders")
+st1 = [{**s, "files": x["files"], "after": x["after"]} for s, x in zip([{"id": "a"}, {"id": "b"}, {"id": "c"}, {"id": "d"}], r1["steps"])]
+g1 = BS_MODEL.parallel_groups(st1)
+check(g1 == [["a", "c", "d"], ["b"]], f"groups: same folder is not a clash (a, d in one plugin side by side); b waits for a's work ({g1})")
+log1 = SP.explain(g1, st1, r1)
+check(any(l.startswith("round 1: step 1, 3, 4 side by side") for l in log1) and any("step 2 (round 2)" in l and "waits for step 1's work (the fixer uses the store)" in l for l in log1)
+      and any("dropped from the model's list" in l for l in log1), "split log: rounds, each step's files and why it waits")
+check(SP.split({"steps": [{"id": "a", "title": "x"}]}, GR, asker=lambda _p, _r: ('{"steps":[{"files":[],"dependsOn":["s2"]}]}', ""))["model"]["error"],
+      "model pass: an answer that names a later or unknown step is not used")
+# the recorded split of plan p-8b5fe014 (18 steps; the answer Fable gave, replayed): a few rounds, several slots at once, fixer after the fix store
+FX = json.loads((HERE / "test-split-fixture.json").read_text().replace("<studio>/", f"{SP.PLUGINS}/{STUDIO_DIR.name}/"))
+rf = SP.split(FX["item"], REPO, asker=lambda _p, _r: (json.dumps(FX["answer"]), ""))
+stf = [{**s, "files": x["files"], "after": x["after"]} for s, x in zip(FX["item"]["steps"], rf["steps"])]
+gf = BS_MODEL.parallel_groups(stf)
+ids = [s["id"] for s in FX["item"]["steps"]]
+rnd = {x: n for n, g in enumerate(gf) for x in g}
+check(rf["by"] == "rules+model" and all(x["files"] and not any(f.endswith("/") for f in x["files"]) for x in rf["steps"]),
+      "p-8b5fe014: every step has actual files (no folders, none empty)")
+check(len(gf) <= 10 and sum(1 for g in gf if len(g) > 1) >= 4 and max(map(len, gf)) >= 3,
+      f"p-8b5fe014: a few rounds that fill several slots at once ({[len(g) for g in gf]})")
+check(rnd[ids[2]] > rnd[ids[1]] and ids[1] in rf["steps"][2]["after"], "p-8b5fe014: the fixer (step 3) runs after the fix store (step 2)")
+check(rnd[ids[17]] == 0 and rnd[ids[0]] == 0, "p-8b5fe014: unrelated work (step 18, step 1) starts at once")
+# the whole split through the route: files and after reported, groups, the split log on the build and its history
 os.environ["AXF_PIPELINE_REPO"] = str(GR)
-e = bs("POST", "add", {"title": "Side by side", "steps": [{"title": "Alpha Board: rows"}, {"title": "Beta tool: a switch"},
-                                                         {"title": "Alpha Board: help"}, {"title": "Something vague"}]})["item"]
+(TMP / "answer.json").write_text(json.dumps(ANSWER))
+os.environ["AXF_PIPELINE_SPLITTER"] = f"cat {TMP / 'answer.json'}"
+e = bs("POST", "add", {"title": "Side by side", "steps": [{"title": "Alpha Board: a store"}, {"title": "Alpha Board: the fixer"},
+                                                         {"title": "Beta tool: a switch"}, {"title": "Alpha Board: page"}]})["item"]
 e1, e2, e3, e4 = [x["id"] for x in e["steps"]]
 bs("POST", "send", {"id": e["id"], "to": "queued"})
 r = pv("split-next", {"dryRun": True})
-check(r["took"] == e["id"] and r["files"] == {e1: [AB], e2: [BT], e3: [AB], e4: []} and r["reports"] == [] and all(not x["files"] for x in item(e["id"])["steps"]),
-      "dry run: says what it worked out, reports nothing")
+check(r["took"] == e["id"] and r["reports"] == [] and all(not x["files"] for x in item(e["id"])["steps"]), "dry run: says what the words tell, reports nothing")
 r = pv("split-next", {})
 it = item(e["id"])
-check(r["ok"] and it["status"] == "building" and [x["files"] for x in it["steps"]] == [[AB], [BT], [AB], []]
-      and [x["filesFrom"] for x in it["steps"]] == ["splitter"] * 4 and "worked out where 3 of them work" in json.dumps(it.get("history")),
-      "split: the guesses are reported on the steps (filesFrom splitter) with the splitting move")
-check(r["groups"] == [[e1, e2], [e3], [e4]] and r["note"] == "split into 3 groups: [1, 2] then [3] then [4]",
-      f"split: steps that work in different plugins share a group and run side by side; one plugin's steps keep their order ({r['note']})")
-check(pv("next-steps", {"id": e["id"]})["run"] == [e1, e2], "runner plan: both steps of the group run now, side by side (one slot each)")
+check(r["ok"] and it["status"] == "building" and [x["files"] for x in it["steps"]] == [[f"{AB}server/store.py"], [f"{AB}server/model.py"], [f"{BT}server/model.py"], [f"{AB}web/page.tsx"]]
+      and [x["filesFrom"] for x in it["steps"]] == ["splitter"] * 4 and it["steps"][1]["after"] == [e1],
+      "split: actual files (filesFrom splitter) and wait-for-a-step (after) are reported with the splitting move")
+check(r["groups"] == [[e1, e3, e4], [e2]] and r["note"] == "split into 2 groups: [1, 3, 4] then [2]",
+      f"split: one plugin's steps on different files run side by side; the fixer waits for the store ({r['note']})")
+check(it["build"]["split"]["how"] == "rules+model" and any("waits for step 1's work" in l for l in it["build"]["split"]["lines"])
+      and "Split log:" in it["history"][-1]["why"], "split log: on the build (build.split) and on the history line of the building move")
+check(pv("next-steps", {"id": e["id"]})["run"] == [e1, e3, e4], "runner plan: the first round runs side by side (one slot each)")
 brief = next(x for x in PV.studio().running() if x["id"] == e["id"])["steps"][0]["brief"]
-check("Where the splitter expects this step to work" in brief and AB in brief, "the brief says where the splitter expects the step to work")
+check("Where the splitter expects this step to work" in brief and f"{AB}server/store.py" in brief, "the brief lists the step's files")
+os.environ["AXF_PIPELINE_SPLITTER"] = "off"
 wg = TMP / "guess-wt"
 wg.mkdir()
 gitg = lambda *xs: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(wg), *xs], capture_output=True, text=True, check=True).stdout.strip()  # noqa: E731
@@ -309,13 +372,12 @@ import subprocess
 gitg("init", "-q"); (wg / "r.md").write_text("r\n"); gitg("add", "-A"); gitg("commit", "-qm", "start")
 sg = gitg("rev-parse", "HEAD")
 (wg / "alpha.py").write_text("a\n"); (wg / "r.md").write_text("r2\n")
-it["steps"][0]["files"] = [AB]
-(wg / SP.PLUGINS / "alpha-board").mkdir(parents=True); (wg / SP.PLUGINS / "alpha-board/x.py").write_text("x\n")
-r = LN.finish_step(it, e1, wg, sg, siblings=[e2])
-check(r["steps"][0]["status"] == "done" and r["outside"] == [] and f"{AB}x.py" in r["steps"][0]["files"] and "r.md" in r["steps"][0]["files"]
-      and "beyond the splitter's guess" in r["steps"][0]["result"], "finish: a step working beyond the splitter's guess is done, and says so (only a plan's list is a hard limit)")
+(wg / SP.PLUGINS / "alpha-board/server").mkdir(parents=True); (wg / SP.PLUGINS / "alpha-board/server/store.py").write_text("x\n")
+r = LN.finish_step(it, e1, wg, sg, siblings=[e3])
+check(r["steps"][0]["status"] == "done" and r["outside"] == [] and f"{AB}server/store.py" in r["steps"][0]["files"] and "r.md" in r["steps"][0]["files"]
+      and "beyond the splitter's guess" in r["steps"][0]["result"], "finish: a step working beyond the splitter's files is done, and says so (only a plan's list is a hard limit)")
 pl = dict(it, steps=[dict(it["steps"][0], filesFrom="plan"), *it["steps"][1:]])
-check(LN.finish_step(pl, e1, wg, sg, siblings=[e2])["steps"][0]["status"] == "failed", "finish: the same files beyond a plan's own list still fail it")
+check(LN.finish_step(pl, e1, wg, sg, siblings=[e3])["steps"][0]["status"] == "failed", "finish: the same files beyond a plan's own list still fail it")
 bs("POST", "pipeline/report", {"id": e["id"], "status": "failed", "note": "test over"})
 del os.environ["AXF_PIPELINE_REPO"]
 

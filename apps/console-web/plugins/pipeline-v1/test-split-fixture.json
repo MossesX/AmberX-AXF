@@ -1,0 +1,379 @@
+{
+ "about": "Pipeline v1 test fixture (not data): plan p-8b5fe014 (18 steps) as Build Studio held it on Dec 18 2026, and the answer the splitter's model pass (Fable) gave for it, recorded so test.py replays the split without a model call. Paths in Build Studio's own folder are written <studio>/ (test.py fills in the folder of the plugin that provides build-studio@1: a plugin never names another's folder).",
+ "item": {
+  "id": "p-8b5fe014",
+  "title": "Fix Library + test lane for failed builds + Testing tab + Build Studio nav menu (one build)",
+  "notes": "Brett, Dec 15 2026 (voice): every time a build or CI fails, record why it failed and what fixed it, in one store. A failure keeps every fix that ever worked for it, ranked by how likely each is to work. When CI fails, the pipeline launches a new fix session on its own and NEVER stops until the PR lands green: no 3-try limit, no telling Brett a CI didn't land. Before each try it checks what has already been tried for this failure (in this build and in the store) so it never repeats an attempt, and tries something different each time. Every attempt, failed or not, is stored so future builds know what to try and what not to. CI fixes run on Fable (his Nov 19 rule). Fully automatic.",
+  "steps": [
+   {
+    "id": "s-d63e338b",
+    "title": "Failure fingerprint: when a CI check or build step fails, save a fingerprint (which check, the key error lines with paths, numbers and ids stripped out, files touched) plus the build, PR, time and full log link.",
+    "text": "",
+    "files": [],
+    "status": "todo"
+   },
+   {
+    "id": "s-ebf6e8a7",
+    "title": "Fix store: one table of fingerprints, each with every fix that turned it green (what was changed, a short why, the diff summary), counting tries and wins so each fix has a success rate. Similar fingerprints get matched, not just exact ones.",
+    "text": "",
+    "files": [],
+    "status": "todo"
+   },
+   {
+    "id": "s-7aed3872",
+    "title": "Fix run uses the store first: before writing a new fix, the fix run looks up the fingerprint and tries known fixes in order of success rate; each try updates the counts. Only when none work does it work out a new fix, and a new fix that turns CI green gets added under that fingerprint.",
+    "text": "",
+    "files": [],
+    "status": "todo"
+   },
+   {
+    "id": "s-ca4dcaf2",
+    "title": "Never stop until green: remove the 3-try fix limit; each fix run is a new session the pipeline launches itself, on Fable",
+    "text": "",
+    "files": [],
+    "status": "todo"
+   },
+   {
+    "id": "s-adc7ae77",
+    "title": "Fix Library as a section inside the Testing tab (not its own tab): every failure with its fixes, success rates and the builds it hit; search and filter; mark a fix bad so it is never tried again. Every control a command (voice, REST, MCP).",
+    "text": "Brett, Dec 18 2026 (voice): Build Studio is getting too many tabs. One Testing tab, and the Fix Library lives inside it as a section, not a second tab.",
+    "files": [],
+    "status": "todo"
+   },
+   {
+    "id": "s-e2a3dc23",
+    "title": "A failed build goes to the test lane by itself: the pipeline driver writes up what broke, sends a repro to the test lane, the test lane fixes it and proves the fix, and the failure and its fix go in the fix store",
+    "text": "Brett, Dec 18 2026 (voice): \"If a build fails, it will write something up to send to the test lane, that will run it through the test lane and then repair it.\" Lives in the pipeline (pipeline-v1's driver in the console, on the VPS), not in the framework. The test lane is on main since PR #1213 (cap 1, its own log); its log shows 0 real runs so far.",
+    "files": [],
+    "status": "todo"
+   },
+   {
+    "id": "s-4a7ea7a9",
+    "title": "Testing tab in Build Studio next to the other tabs: every test-lane run from the test log, newest first, with its state (running, built, failed, landed, recalled)",
+    "text": "Brett, Dec 18 2026 (voice): \"on the Build Studio, let's add a testing tab. So we can see everything, manage everything running through the testing.\" Then: do it all in one plan with the Fix Library.\n\nAlready built but never landed: a Tester tab (<studio>/web/tester.tsx, toolbar build-studio-tester.json) from 'Wire the Tester' (p-9d1dec0a), branch claude/pv1-p-9d1dec0a, PR #1200 still open, suspended Dec 15. Read it and reuse what still fits today's main instead of starting from nothing.",
+    "files": [],
+    "status": "todo"
+   },
+   {
+    "id": "s-053e49f9",
+    "title": "Testing tab: a timeline per run: status moves, what broke, what the pipeline did, fix PRs, CI, cost and time",
+    "text": "",
+    "files": [],
+    "status": "todo"
+   },
+   {
+    "id": "s-7a764c9f",
+    "title": "Testing tab: live view of what is running in the test lane right now and what is waiting for it",
+    "text": "",
+    "files": [],
+    "status": "todo"
+   },
+   {
+    "id": "s-c9f6a7e8",
+    "title": "Testing tab: manage the lane from the tab: send a plan to the test lane, the land switch per build, pause and resume the test lane, stop or recall a running test build",
+    "text": "",
+    "files": [],
+    "status": "todo"
+   },
+   {
+    "id": "s-d7638741",
+    "title": "Testing tab: every control is a command (voice, REST, MCP); token-driven, light and dark, phone first; tests for the runs list, timeline, live view and each manage action",
+    "text": "",
+    "files": [],
+    "status": "todo"
+   },
+   {
+    "id": "s-ae6aef6a",
+    "title": "Nav menu: replace Build Studio's tab group with a navigation menu laid out across the top like a toolbar, inside Build Studio's own screen: each main area is a nav item with a drop-down submenu",
+    "text": "Brett, Dec 18 2026 (voice): Build Studio is turning into a lot of tabs. \"We're not doing a toolbar, we're doing a nav menu\" that looks like a toolbar, \"so I can have like cool drop downs and stuff\". It is a real nav menu (the framework's nav menu, driven by the nav settings: styles, animations, icons), not a toolbar component. Then: \"I want it all one build.\"\n\nRelated: the plan 'UI Review options: Build Studio nav menu' (p-42e976b6) was going to mock up four nav options to pick from; its option 2 was a top bar with dropdown submenus. This order picks that direction.",
+    "files": [],
+    "status": "todo"
+   },
+   {
+    "id": "s-abdd8477",
+    "title": "Nav menu: every screen that is a tab today is reachable from a submenu item; nothing is lost; related screens are grouped under one nav item (Testing holds the test-lane runs and the Fix Library)",
+    "text": "",
+    "files": [],
+    "status": "todo"
+   },
+   {
+    "id": "s-b8f26b2f",
+    "title": "Nav menu: shows where you are (active item and sub-item) and live counts on its items",
+    "text": "",
+    "files": [],
+    "status": "todo"
+   },
+   {
+    "id": "s-a0d9e656",
+    "title": "Nav menu: phone first: submenus open without being cut off and work by touch; token-driven, light and dark",
+    "text": "",
+    "files": [],
+    "status": "todo"
+   },
+   {
+    "id": "s-b3757843",
+    "title": "Nav menu: every nav item and submenu item is a command (voice, REST, MCP); the old tab commands and addresses keep working; tests for every old tab reachable, active state, counts, phone and wide",
+    "text": "",
+    "files": [],
+    "status": "todo"
+   },
+   {
+    "id": "s-e95694f7",
+    "title": "Tests and CI green: fingerprinting is stable across runs, known fix tried first, ranking updates, new fix gets added, bad fix never retried.",
+    "text": "",
+    "files": [],
+    "status": "todo"
+   },
+   {
+    "id": "s-7c1fb006",
+    "title": "Orchestrator tab: step slot badges + slots dialog",
+    "text": "Bring back the step slot badges on Build Studio's Orchestrator tab: one badge per step slot (6 by default, follows the step slots setting), all in one row across. A free slot reads 'free'; a busy slot scrolls what it's doing across the badge (ticker). Tapping any badge opens a dialog listing every slot, with the tapped slot's row already expanded. Tapping any row in the dialog expands it to show everything about that process: build and step, what it's doing, how far along, progress, timings. Use framework engines only, token-driven styling, light and dark themes.",
+    "files": [],
+    "status": "todo"
+   }
+  ]
+ },
+ "answer": {
+  "steps": [
+   {
+    "step": "s1",
+    "files": [
+     "apps/console-web/plugins/pipeline-v1/server/fingerprint.py",
+     "apps/console-web/plugins/pipeline-v1/server/prci.py"
+    ],
+    "dependsOn": [],
+    "why": "New fingerprint module, saved from the CI check code when a check or build step fails; needs nothing."
+   },
+   {
+    "step": "s2",
+    "files": [
+     "apps/console-web/plugins/pipeline-v1/server/fixstore.py"
+    ],
+    "dependsOn": [
+     "s1"
+    ],
+    "why": "New fix store table with tries, wins and similar matching; keyed on the fingerprint s1 makes."
+   },
+   {
+    "step": "s3",
+    "files": [
+     "apps/console-web/plugins/pipeline-v1/server/fixer.py"
+    ],
+    "dependsOn": [
+     "s1",
+     "s2"
+    ],
+    "why": "Fix run looks up known fixes first and updates the counts; uses s1's fingerprint and s2's fix store."
+   },
+   {
+    "step": "s4",
+    "files": [
+     "apps/console-web/plugins/pipeline-v1/server/fixer.py",
+     "apps/console-web/plugins/pipeline-v1/server/driver.py",
+     "apps/console-web/plugins/pipeline-v1/server/launcher.py",
+     "apps/console-web/plugins/pipeline-v1/assets/settings/default-pipeline-v1.json"
+    ],
+    "dependsOn": [
+     "s3"
+    ],
+    "why": "Removes the 3-try limit and launches each fix run as a new Fable session; builds on s3's fix run in fixer.py."
+   },
+   {
+    "step": "s5",
+    "files": [
+     "<studio>/web/fixlibrary.tsx",
+     "<studio>/web/fixlibrary.css",
+     "<studio>/server/fixlibrary.py",
+     "<studio>/server/__init__.py",
+     "<studio>/web/api.ts",
+     "<studio>/plugin.json",
+     "apps/console-web/plugins/pipeline-v1/server/fixstore.py"
+    ],
+    "dependsOn": [
+     "s2"
+    ],
+    "why": "Fix Library section component, its API and commands, and the mark-bad flag in the store; reads s2's fix store."
+   },
+   {
+    "step": "s6",
+    "files": [
+     "apps/console-web/plugins/pipeline-v1/server/driver.py",
+     "apps/console-web/plugins/pipeline-v1/server/repro.py"
+    ],
+    "dependsOn": [
+     "s1",
+     "s2",
+     "s4"
+    ],
+    "why": "Driver writes up a failed build and sends a repro to the test lane; uses s1's fingerprint and s2's store, and follows s4 in driver.py."
+   },
+   {
+    "step": "s7",
+    "files": [
+     "<studio>/web/tester.tsx",
+     "<studio>/web/tester.css",
+     "<studio>/assets/toolbar/build-studio-tester.json",
+     "<studio>/server/tester.py",
+     "<studio>/server/__init__.py",
+     "<studio>/web/api.ts",
+     "<studio>/web/page.tsx",
+     "<studio>/web/index.tsx",
+     "<studio>/plugin.json"
+    ],
+    "dependsOn": [
+     "s5"
+    ],
+    "why": "Testing tab with the runs list from the test log; mounts s5's Fix Library section inside it."
+   },
+   {
+    "step": "s8",
+    "files": [
+     "<studio>/web/tester.tsx",
+     "<studio>/web/tester.css",
+     "<studio>/server/tester.py",
+     "<studio>/web/api.ts"
+    ],
+    "dependsOn": [
+     "s7"
+    ],
+    "why": "Per-run timeline; builds on s7's Testing tab and runs API."
+   },
+   {
+    "step": "s9",
+    "files": [
+     "<studio>/web/tester.tsx",
+     "<studio>/web/tester.css",
+     "<studio>/server/tester.py",
+     "<studio>/web/api.ts"
+    ],
+    "dependsOn": [
+     "s8"
+    ],
+    "why": "Live view of running and waiting test builds; builds on s7's Testing tab and follows s8 in the same files."
+   },
+   {
+    "step": "s10",
+    "files": [
+     "<studio>/web/tester.tsx",
+     "<studio>/web/tester.css",
+     "<studio>/server/tester.py",
+     "<studio>/web/api.ts"
+    ],
+    "dependsOn": [
+     "s9"
+    ],
+    "why": "Manage actions (send plan, land switch, pause/resume, stop/recall); builds on s7's Testing tab and follows s9 in the same files."
+   },
+   {
+    "step": "s11",
+    "files": [
+     "<studio>/web/tester.tsx",
+     "<studio>/web/tester.css",
+     "<studio>/plugin.json",
+     "<studio>/contract.json",
+     "<studio>/help.json",
+     "<studio>/test.py"
+    ],
+    "dependsOn": [
+     "s7",
+     "s8",
+     "s9",
+     "s10"
+    ],
+    "why": "Commands, theming and tests for the Testing tab; covers the runs list, timeline, live view and manage actions from s7-s10."
+   },
+   {
+    "step": "s12",
+    "files": [
+     "<studio>/web/nav.tsx",
+     "<studio>/web/nav.css",
+     "<studio>/web/page.tsx",
+     "<studio>/web/index.tsx",
+     "<studio>/web/menu.ts",
+     "<studio>/assets/settings/default-build-studio.json"
+    ],
+    "dependsOn": [
+     "s7"
+    ],
+    "why": "Replaces the tab group with the framework nav menu; the tab group it replaces includes s7's Testing tab in page.tsx and index.tsx."
+   },
+   {
+    "step": "s13",
+    "files": [
+     "<studio>/web/nav.tsx",
+     "<studio>/web/page.tsx",
+     "<studio>/web/menu.ts"
+    ],
+    "dependsOn": [
+     "s5",
+     "s7",
+     "s12"
+    ],
+    "why": "Every old tab becomes a submenu item, grouped; uses s12's nav menu, and Testing holds s7's runs and s5's Fix Library."
+   },
+   {
+    "step": "s14",
+    "files": [
+     "<studio>/web/nav.tsx"
+    ],
+    "dependsOn": [
+     "s13"
+    ],
+    "why": "Active item, sub-item and live counts; builds on s13's nav items."
+   },
+   {
+    "step": "s15",
+    "files": [
+     "<studio>/web/nav.tsx",
+     "<studio>/web/nav.css"
+    ],
+    "dependsOn": [
+     "s14"
+    ],
+    "why": "Phone-first submenus, touch, light and dark; builds on the nav menu and follows s14 in nav.tsx."
+   },
+   {
+    "step": "s16",
+    "files": [
+     "<studio>/web/nav.tsx",
+     "<studio>/web/menu.ts",
+     "<studio>/plugin.json",
+     "<studio>/contract.json",
+     "<studio>/help.json",
+     "<studio>/test.py"
+    ],
+    "dependsOn": [
+     "s11",
+     "s13",
+     "s14",
+     "s15"
+    ],
+    "why": "Nav commands, old tab commands kept, nav tests; tests s13-s15's nav and follows s11 in plugin.json, contract.json, help.json and test.py."
+   },
+   {
+    "step": "s17",
+    "files": [
+     "apps/console-web/plugins/pipeline-v1/test.py"
+    ],
+    "dependsOn": [
+     "s1",
+     "s2",
+     "s3",
+     "s4",
+     "s5"
+    ],
+    "why": "Pipeline tests for fingerprint, store, known-fix-first, ranking and bad fix; tests the code from s1-s4 and s5's mark-bad flag."
+   },
+   {
+    "step": "s18",
+    "files": [
+     "<studio>/web/orchestrator.tsx",
+     "<studio>/web/slots.tsx",
+     "<studio>/web/slots.css"
+    ],
+    "dependsOn": [],
+    "why": "Step slot badges and slots dialog on the Orchestrator tab, in its own files; needs nothing."
+   }
+  ]
+ }
+}

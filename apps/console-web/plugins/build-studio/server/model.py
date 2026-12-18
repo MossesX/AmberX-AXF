@@ -332,6 +332,14 @@ def _checks(v: Any) -> list[str]:
     return out[:CHECKS_MAX]
 
 
+AFTER_MAX = 20
+
+
+def _after(v: Any) -> list[str]:
+    """The steps a step waits for (their work, whatever the files): step ids the pipeline's splitter reported."""
+    return list(dict.fromkeys(str(x)[:80] for x in (v if isinstance(v, list) else []) if isinstance(x, str) and x.strip()))[:AFTER_MAX]
+
+
 def norm_step(s: dict) -> dict:
     at = s.get("createdAt") or now()
     done = bool(s.get("done"))
@@ -339,7 +347,7 @@ def norm_step(s: dict) -> dict:
     return {**s, "id": s.get("id") if isinstance(s.get("id"), str) and s.get("id") else new_id("s"), "title": _text(s.get("title"), TITLE_MAX) or "Untitled step",
             "text": _text(s.get("text")), "done": done or status == "done", "status": "done" if done and status == "todo" else status,
             "model": s.get("model") if s.get("model") in MODELS else "", "files": [str(f)[:300] for f in s.get("files") or []][:200],
-            "filesFrom": "splitter" if s.get("filesFrom") == "splitter" else "plan",
+            "filesFrom": "splitter" if s.get("filesFrom") == "splitter" else "plan", "after": _after(s.get("after")),
             "checks": _checks(s.get("checks")), "result": _text(s.get("result"), 4000), "createdAt": at, "updatedAt": s.get("updatedAt") or at}
 
 
@@ -1072,11 +1080,29 @@ def set_step_slots(doc: dict, slots: Any, *, by: str = "", why: str = "") -> dic
 
 # ── the pipeline's side: what it reports (only the pipeline moves these statuses) ─────────────────────────────────────
 
+SPLIT_LINES_MAX = 120
+SPLIT_LINE_MAX = 300
+
+
+def _split_of(report: dict) -> dict | None:
+    """A report's split log ({how, lines}), cleaned, or None."""
+    sp = report.get("split")
+    if not isinstance(sp, dict):
+        return None
+    return {"how": _text(sp.get("how"), 40), "lines": [_text(x, SPLIT_LINE_MAX) for x in sp.get("lines") or [] if isinstance(x, str)][:SPLIT_LINES_MAX]}
+
+
+def split_log_text(split: dict | None) -> str:
+    """The split log as it is added to the history line of the move that reports it (shown in Plans and the drawer)."""
+    lines = (split or {}).get("lines") or []
+    return _text("\nSplit log:\n" + "\n".join(lines), 6000) if lines else ""
+
+
 def pipeline_report(doc: dict, report: dict, by: str = "pipeline") -> dict:
     """One report from the pipeline adapter (PIPELINE.md → Reports): a status change, step results, CI, PRs, merges.
 
     { id, status?, note?, branch?, pr?: { number, url, base?, stackedOn? }, ci?: { state, url? },
-      steps?: [ { id, status, result?, files? } ], fixPr?: { number, url, touches: [files], state? }, merged?: { sha?, at? } }"""
+      steps?: [ { id, status, result?, files?, filesFrom?, after? } ], split?: { how, lines: [str] }, fixPr?: { number, url, touches: [files], state? }, merged?: { sha?, at? } }"""
     if not isinstance(report, dict):
         raise Refused("a report is an object", "invalid")
     it = find(doc, report.get("id"))
@@ -1132,7 +1158,7 @@ def pipeline_report(doc: dict, report: dict, by: str = "pipeline") -> dict:
         if to not in IN_PIPELINE:
             it["emergencyLane"] = False
             it.pop("stop", None)   # reported failed while being stopped: over, nothing more to stop
-        _history(it, frm, to, by, _text(report.get("note"), 400) or f"pipeline: {to}")
+        _history(it, frm, to, by, (_text(report.get("note"), 400) or f"pipeline: {to}") + split_log_text(_split_of(report)))
         moved_to = (frm, to)
     for k in ("branch",):
         if report.get(k):
@@ -1156,6 +1182,8 @@ def pipeline_report(doc: dict, report: dict, by: str = "pipeline") -> dict:
         b["fixPrs"] = known + [entry]
     if isinstance(report.get("merged"), dict):
         b["merged"] = {"sha": _text(report["merged"].get("sha"), 80), "at": report["merged"].get("at") or at}
+    if _split_of(report):   # the split log: each step's files and why steps run together or apart
+        b["split"] = {"at": at, "by": _text(by, 120), **_split_of(report)}
     for sr in report.get("steps") or []:
         _i, st = find_step(it, sr.get("id"))
         if sr.get("status") not in STEP_STATUSES:
@@ -1167,6 +1195,8 @@ def pipeline_report(doc: dict, report: dict, by: str = "pipeline") -> dict:
             st["files"] = [str(f)[:300] for f in sr["files"] or []][:200]
         if sr.get("filesFrom") in ("plan", "splitter"):
             st["filesFrom"] = sr["filesFrom"]
+        if "after" in sr:
+            st["after"] = [x for x in _after(sr["after"]) if x != st["id"]]
         st["updatedAt"] = at
     if report.get("note"):
         b["pipeline"] = {**(b.get("pipeline") or {}), "note": _text(report["note"], 400), "at": at}
@@ -1213,24 +1243,29 @@ def common(a: set[str] | list[str], b: set[str] | list[str]) -> set[str]:
 def parallel_groups(steps: list[dict]) -> list[list[str]]:
     """Steps split into groups that can run side by side: two steps that touch the same file never share a group
     (and keep their order across groups). A folder listed (ending in '/', how the pipeline's splitter lists a plugin it
-    expects a step to work in) meets every file in it. A step with no files listed runs alone, after the groups before it."""
+    expects a step to work in) meets every file in it. A step with no files listed runs alone, after the groups before it.
+    A step that lists `after` (the steps whose work it needs) goes in a group after every group holding one of them."""
     groups: list[tuple[set, list[str]]] = []
     placed: dict[str, int] = {}
     for st in steps:
         files = set(st.get("files") or [])
+        # a step that needs another step's work (`after`, the splitter's wait-for-a-step) goes after the group holding it
+        need = max([placed[a] for a in st.get("after") or [] if a in placed] + [-1]) + 1
         if not files:
             groups.append(({"*"}, [st["id"]]))
             placed[st["id"]] = len(groups) - 1
             continue
         # the first group after every group that holds one of its files (or a fileless step) it must follow
-        floor = max([n for n, (fs, _ids) in enumerate(groups) if "*" in fs or common(fs, files)] + [-1]) + 1
+        floor = max([n for n, (fs, _ids) in enumerate(groups) if "*" in fs or common(fs, files)] + [need - 1]) + 1
         for n in range(floor, len(groups)):
             if "*" not in groups[n][0] and not common(groups[n][0], files):
                 groups[n][0].update(files)
                 groups[n][1].append(st["id"])
+                placed[st["id"]] = n
                 break
         else:
             groups.append((set(files), [st["id"]]))
+            placed[st["id"]] = len(groups) - 1
     return [ids for _fs, ids in groups]
 
 
