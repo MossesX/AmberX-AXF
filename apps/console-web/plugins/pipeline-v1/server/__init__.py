@@ -337,22 +337,35 @@ def _files_busy(s: Any, bid: str, step_id: str) -> dict[str, Any] | None:
             "note": f"{FILES_TAKEN}: waits for {what} on {', '.join(sorted({f for x in on for f in x.get('files') or []})[:3])}; it starts once that run is over"}
 
 
-def _slots_full(c: dict[str, Any], bid: str, step_id: str) -> dict[str, Any] | None:
+SLOTS_AHEAD = "the free step slots go to builds ahead in line first"   # how Build Studio refuses a later build's step past what is left
+
+
+def _slots_full(c: dict[str, Any], bid: str, step_id: str, s: Any = None) -> dict[str, Any] | None:
     """The step slots (Build Studio's brake → stepSlots: step runs at once across every build, both lanes): None when
-    a slot is free (or this Build Studio has no step slots), else the answer that says the step waits its turn. Never a
-    failure, never a stuck build: the step starts on a later pass, once a run anywhere ends."""
+    a slot is free for this build (or this Build Studio has no step slots), else the answer that says the step waits
+    its turn. The first build in line gets slots first: a later build takes only the slots left once the builds ahead
+    of it have started their due steps (Build Studio's step_slots(id) → freeFor). Never a failure, never a stuck build:
+    the step starts on a later pass, once a run anywhere ends or the builds ahead have theirs."""
     sl = c.get("stepSlots")
-    if not isinstance(sl, dict) or int(sl.get("free", 1)) > 0:
+    if not isinstance(sl, dict):
         return None
-    return {"ok": True, "id": bid, "step": step_id, "state": "slots",
-            "note": f"{SLOTS_TAKEN} ({sl.get('used')} of {sl.get('total')} step runs going); it starts once a slot is free"}
+    if int(sl.get("free", 1)) <= 0:
+        return {"ok": True, "id": bid, "step": step_id, "state": "slots",
+                "note": f"{SLOTS_TAKEN} ({sl.get('used')} of {sl.get('total')} step runs going); it starts once a slot is free"}
+    mine = s.step_slots(bid) if s is not None and hasattr(s, "step_slots") else {}
+    if not isinstance(mine, dict) or int(mine.get("freeFor", 1)) > 0:
+        return None
+    ahead = ", ".join(f"{a.get('title')!r} ({a.get('due')})" for a in (mine.get("ahead") or [])[:3])
+    return {"ok": True, "id": bid, "step": step_id, "state": "slots", "ahead": mine.get("ahead") or [],
+            "note": f"{SLOTS_AHEAD}: {mine.get('free')} free, kept for {ahead}; it starts once a slot is left over"}
 
 
 def run_step(item_id: str = "", step_id: str = "", by: str = "pipeline-v1") -> dict[str, Any]:
     """Launch one step: only one the runner plan says runs now (default its first), never while the brake is on. Reports
     the step running first (a refused report starts nothing), then runs the launch plan; a launch that fails is reported
-    failed. A step starts only in a free step slot (Build Studio's stepSlots, across every build): with none free it
-    answers state `slots` and starts nothing (no try used, nothing reported; it starts on a later pass). Never two runs on
+    failed. A step starts only in a free step slot (Build Studio's stepSlots, across every build; the first build in line
+    gets slots first, a later one takes what is left): with none free for it it answers state `slots` and starts
+    nothing (no try used, nothing reported; it starts on a later pass). Never two runs on
     the same file at once: while a step on the same files runs (any build) or is due first in a build ahead (Build
     Studio's step_waits) it answers state `files` the same way. Returns {ok, id, step, state: started | slots | files |
     refused | none | <plan state>, since, name, model}."""
@@ -371,7 +384,7 @@ def run_step(item_id: str = "", step_id: str = "", by: str = "pipeline-v1") -> d
     step_id = step_id or plan["run"][0]
     if step_id not in plan["run"]:
         return {"ok": False, "id": b["id"], "state": "refused", "note": f"{step_id} does not run now ({plan['note']})"}
-    if (full := _slots_full(c, b["id"], step_id)):
+    if (full := _slots_full(c, b["id"], step_id, s)):
         return full
     if (busy := _files_busy(s, b["id"], step_id)):
         return busy
@@ -398,7 +411,7 @@ def run_step(item_id: str = "", step_id: str = "", by: str = "pipeline-v1") -> d
     try:
         s.report({"id": b["id"], "steps": [{"id": step_id, "status": "running", "result": f"{jam.label('t1')}: started on {lp['model']} as {lp['name']}"}]}, by)
     except Exception as e:  # noqa: BLE001 — refused: nothing starts
-        if _refusal(e).startswith(SLOTS_TAKEN):   # another run took the last slot first: the step waits its turn
+        if _refusal(e).startswith((SLOTS_TAKEN, SLOTS_AHEAD)):   # another run took the last slot first, or a build ahead gets it: the step waits its turn
             return {"ok": True, "id": b["id"], "step": step_id, "state": "slots", "note": _refusal(e)}
         if _refusal(e).startswith(FILES_TAKEN):   # another run started on the same files first: the step waits its turn
             return {"ok": True, "id": b["id"], "step": step_id, "state": "files", "note": _refusal(e)}

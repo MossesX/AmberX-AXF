@@ -889,6 +889,11 @@ class BuildStudioService:
     def parallel_groups(self, item_id: str) -> list[list[str]]:
         return M.parallel_groups(M.find(get().load(), item_id)["steps"])
 
+    def step_slots(self, item_id: str = "") -> dict:
+        """The step slots (control()'s stepSlots); with `item_id` also what that build may take: the slots left once
+        the builds ahead of it in line have taken theirs ({ahead, reserved, freeFor}). A start report past freeFor is refused (409)."""
+        return M.step_slots(get().load(), item_id)
+
     def step_waits(self, item_id: str, step_ids: list[str]) -> list[dict]:
         """The steps of a build that may not start now: a run on the same files is going, or due first in a build ahead
         of it ({step, title, waitingOn: [...]}; [] = they may start). A start report for one of them is refused (409)."""

@@ -106,6 +106,12 @@ Build Studio holds the brake, not the pipeline (`model.control`, `contract.json`
   (Pipeline v1's `run_step` answers `slots`: no try used, never stuck). Lowering it never stops a running step. The
   brake's `stepSlots` = {total, used, free, over, slots: what is in each (build, lane, step) or empty, log}; the
   Orchestrator shows slots used of the total and each slot's build and step.
+- **Slots go in line order.** With two builds at once, the first build in line (an emergency send first, then the one
+  that started first) gets step slots first; the second takes what is free. A later build's step starts only in a slot
+  left over once every build ahead of it has started its due steps (`todo` steps of its current group that no
+  same-files wait holds; a build being stopped keeps none). A report past that is refused (409, "the free step slots go
+  to builds ahead in line first"); Pipeline v1 asks first (`build-studio@1.step_slots(id)` → `freeFor`, with `ahead` and
+  `reserved`) and answers `slots` the same way. The first build never waits on a later one.
 - **Never two step runs on the same file at once.** Steps that touch the same files run one after another, in order,
   across every build that lands (`model.step_waits`, `build-studio@1.step_waits(id, steps)`, contract.json →
   `pipelineControl.stepFiles`). A step that lists a file (or a folder holding it) waits while a step that meets it is

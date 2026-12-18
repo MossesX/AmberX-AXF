@@ -358,6 +358,19 @@ full = PV._slots_full({"stepSlots": {"total": 6, "used": 6, "free": 0}}, d["id"]
 check(full and full["ok"] and full["state"] == "slots" and full["note"].startswith(PV.SLOTS_TAKEN) and "6 of 6" in full["note"]
       and PV._slots_full({"stepSlots": {"total": 6, "used": 5, "free": 1}}, d["id"], d1) is None and PV._slots_full({}, d["id"], d1) is None,
       "step slots: with none free a step waits its turn (state slots, ok: never a failure or a stuck build); a free slot or no slots = it may start")
+class _Ahead:   # a Build Studio whose builds ahead in line keep the one free slot
+    def step_slots(self, bid):
+        return {"free": 1, "freeFor": 0, "reserved": 1, "ahead": [{"id": "pA", "title": "First", "due": 1, "steps": ["sA"]}]}
+
+
+ah = PV._slots_full({"stepSlots": {"total": 6, "used": 5, "free": 1}}, d["id"], d1, _Ahead())
+check(ah and ah["ok"] and ah["state"] == "slots" and ah["note"].startswith(PV.SLOTS_AHEAD) and "'First' (1)" in ah["note"] and ah["ahead"][0]["id"] == "pA"
+      and PV._slots_full({"stepSlots": {"total": 6, "used": 5, "free": 1}}, d["id"], d1, object()) is None
+      and PV._slots_full({"stepSlots": {"total": 6, "used": 5, "free": 1}}, d["id"], d1, PV.studio()) is None
+      and PV.SLOTS_AHEAD == BS.M.SLOTS_AHEAD,
+      "step slots in line order: a free slot kept for a build ahead = the later build's step waits its turn (state slots); nothing ahead = it may start")
+
+
 class _Busy:   # a Build Studio whose step_waits says the step waits on another build's running step
     def step_waits(self, bid, ids):
         return [{"step": ids[0], "title": "edit m", "waitingOn": [{"id": "pX", "title": "Other", "step": "sX", "stepTitle": "other step", "status": "running", "files": ["m.py"]}]}]

@@ -820,17 +820,42 @@ def step_runs(doc: dict) -> list[dict]:
     return sorted(out, key=lambda r: r["since"])
 
 
-def step_slots(doc: dict) -> dict:
+def step_slots(doc: dict, item_id: str = "") -> dict:
     """The step slots (contract.json → pipelineControl.stepSlots): `total` = the Build Studio setting (else the default),
     `used` = step runs going now across every build and lane, `free`, `over` (lowered under what runs: nothing new starts
     until enough finish), and `slots` = one row per slot, what is in it ({slot, id, title, lane, step, stepTitle, n, since,
-    model, result}) or {slot, empty: true}; plus the range, the default and the change log."""
+    model, result}) or {slot, empty: true}; plus the range, the default and the change log. With `item_id` also what
+    that build may take (contract.json → pipelineControl.stepSlots.order): `ahead` (slots_ahead), `reserved` (their due
+    steps) and `freeFor` = free minus reserved."""
     c = norm_control(doc.get("control"))
     total = c.get("stepSlots", SLOTS)
     runs = step_runs(doc)
     rows = [{"slot": i, **r} for i, r in enumerate(runs, 1)] + [{"slot": i, "empty": True} for i in range(len(runs) + 1, total + 1)]
-    return {"total": total, "default": SLOTS, "min": SLOTS_MIN, "max": SLOTS_MAX, "used": len(runs), "free": max(0, total - len(runs)),
-            "over": len(runs) > total, "slots": rows, "log": c["stepSlotsLog"]}
+    out = {"total": total, "default": SLOTS, "min": SLOTS_MIN, "max": SLOTS_MAX, "used": len(runs), "free": max(0, total - len(runs)),
+           "over": len(runs) > total, "slots": rows, "log": c["stepSlotsLog"]}
+    if item_id:   # what this build may take: the free slots left once the builds ahead of it have taken theirs
+        ahead = slots_ahead(doc, item_id)
+        out |= {"id": item_id, "ahead": ahead, "reserved": sum(a["due"] for a in ahead), "freeFor": max(0, out["free"] - sum(a["due"] for a in ahead))}
+    return out
+
+
+def slots_ahead(doc: dict, item_id: str) -> list[dict]:
+    """The builds ahead of one build in line (_order: an emergency send first, then the one that started first) that
+    have steps due to start now: building, not asked to stop, with `todo` steps in their current group (due_steps) that
+    nothing else holds (step_waits). Each gets a step slot before this build may take one, so the first build in line
+    gets slots first and a later build takes only what is left. [{id, title, due, steps}]."""
+    rank = _order(doc)
+    me = find(doc, item_id)
+    out = []
+    for o in sorted((o for lane in LANES for o in active_in(doc, lane)), key=lambda o: rank[o["id"]]):
+        if o["id"] == me["id"] or rank[o["id"]] >= rank[me["id"]] or o["status"] != "building" or o.get("stop"):
+            continue
+        todo = [s["id"] for s in due_steps(o) if (s.get("status") or "todo") == "todo"]
+        held = {w["step"] for w in step_waits(doc, o["id"], todo)} if todo else set()
+        todo = [x for x in todo if x not in held]
+        if todo:
+            out.append({"id": o["id"], "title": o["title"], "due": len(todo), "steps": todo})
+    return out
 
 
 def norm_pause(c: Any) -> dict:
@@ -925,6 +950,7 @@ def _pick(doc: dict, lane: str, room: int, em_room: int, limit: int | None = Non
 # ── two step runs on the same files (contract.json → pipelineControl.stepFiles) ──────────────────────────────────────
 
 FILES_TAKEN = "a step on the same files is running or due first"   # how a step start that would share files is refused
+SLOTS_AHEAD = "the free step slots go to builds ahead in line first"   # how a later build's step start past what is left is refused
 
 
 def _order(doc: dict) -> dict[str, tuple]:
@@ -1057,10 +1083,13 @@ def pipeline_report(doc: dict, report: dict, by: str = "pipeline") -> dict:
     starting = [sr.get("id") for sr in report.get("steps") or [] if isinstance(sr, dict) and sr.get("status") == "running"
                 and next((s for s in it.get("steps") or [] if s["id"] == sr.get("id")), {}).get("status") != "running"]
     if starting:   # a step run starts only in a free step slot (contract.json → pipelineControl.stepSlots)
-        sl = step_slots(doc)
+        sl = step_slots(doc, it["id"])
         if len(starting) > sl["free"]:
             raise Refused(f"every step slot is taken ({sl['used']} of {sl['total']} step runs going); step {', '.join(map(str, starting))} of "
                           f"{it['title']!r} starts once a slot is free", "conflict")
+        if len(starting) > sl["freeFor"]:   # the first build in line gets slots first; a later one takes what is left
+            raise Refused(f"{SLOTS_AHEAD} ({sl['free']} free, {sl['reserved']} kept for " + ", ".join(f"{a['title']!r} ({a['due']})" for a in sl["ahead"][:3])
+                          + f"); step {', '.join(map(str, starting))} of {it['title']!r} starts once a slot is left over", "conflict")
         # never two runs on the same file at once (contract.json → pipelineControl.stepFiles)
         listed = {sr["id"]: sr["files"] for sr in report.get("steps") or [] if isinstance(sr, dict) and isinstance(sr.get("files"), list)}
         if (w := step_waits(doc, it["id"], starting, listed)):
