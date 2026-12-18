@@ -367,6 +367,8 @@
     "$axf": "token-registry@1",
     "uses": [
       "--fx-accent",
+      "--fx-anim-ease",
+      "--fx-anim-sweep-dur",
       "--fx-border",
       "--fx-border-w",
       "--fx-danger",

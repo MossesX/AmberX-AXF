@@ -64,9 +64,6 @@ textarea.axp-bs-autotext.axp-bs-title { font-size: var(--fx-type-scale-md); font
 .axp-bs-step, .axp-bs-buildstep { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto; gap: var(--fx-dens-gap-md); align-items: start; padding: var(--fx-dens-gap-md) 0; border-bottom: var(--fx-border-w) solid var(--fx-border); position: relative; }
 .axp-bs-buildstep { grid-template-columns: auto minmax(0, 1fr) auto auto; }
 .axp-bs-slots { display: flex; flex-direction: column; gap: var(--fx-dens-gap-md); min-width: 0; }
-.axp-bs-slotlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; min-width: 0; }
-.axp-bs-slot { display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-md); align-items: center; min-width: 0; padding: var(--fx-dens-gap-sm) 0; border-bottom: var(--fx-border-w) solid var(--fx-border); }
-.axp-bs-slot__build { min-width: 0; max-width: 100%; text-align: start; white-space: normal; }
 .axp-bs-step.is-done .axp-bs-step__title-ro, .axp-bs-step.is-done textarea.axp-bs-autotext.axp-bs-step__title { text-decoration: line-through; color: var(--fx-muted); }
 .axp-bs-step[data-axf-over='before'] { box-shadow: inset 0 calc(var(--fx-border-w) * 3) 0 var(--fx-accent); }
 .axp-bs-step[data-axf-over='after'] { box-shadow: inset 0 calc(var(--fx-border-w) * -3) 0 var(--fx-accent); }
@@ -93,3 +90,37 @@ textarea.axp-bs-autotext.axp-bs-step__text { font-size: var(--fx-type-scale-sm);
 .axp-bs-scopes { display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-sm) var(--fx-dens-gap-lg); margin: 0; padding: var(--fx-dens-gap-md); border: var(--fx-border-w) solid var(--fx-border); border-radius: var(--fx-radius-md); min-width: 0; }
 .axp-bs-scopes > legend { font-size: var(--fx-type-scale-sm); color: var(--fx-muted); padding-inline: var(--fx-dens-gap-xs); }
 .axp-bs-scopes > .axp-bs-muted { flex-basis: 100%; margin: 0; }
+
+/* step slot badges: one per slot, all in one row across; a busy one scrolls what it is doing (ticker). The animation of
+   each status comes from the status-animations provider's own stylesheet (anim.ts); nothing here animates a status. */
+.axp-bs-slotbadges { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--fx-dens-gap-sm); min-width: 0; }
+.axp-bs-slotbadge { display: flex; min-width: 0; }
+.axp-bs-slotbadge__btn { width: 100%; min-width: 0; justify-content: flex-start; overflow: hidden; }
+.axp-bs-slotbadge__n { flex: 0 0 auto; font-weight: var(--fx-type-weights-strong); }
+.axp-bs-slotbadge__free { color: var(--fx-muted); }
+.axp-bs-ticker { flex: 1 1 auto; min-width: 0; overflow: hidden; display: block; text-align: start; }
+.axp-bs-ticker__track { display: inline-flex; white-space: nowrap; }
+.axp-bs-ticker__text { padding-inline-end: calc(var(--fx-space) * 4); }
+@keyframes axp-bs-ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: no-preference) {
+  .axp-bs-ticker__track { animation: axp-bs-ticker calc(var(--fx-anim-sweep-dur) * var(--axp-bs-ticker-len) / 5) linear infinite; }
+  .axp-bs-slotbadge__btn:hover .axp-bs-ticker__track, .axp-bs-slotbadge__btn:focus-visible .axp-bs-ticker__track { animation-play-state: paused; }
+}
+/* reduced motion: the words stand still and wrap (never cut off) */
+[data-fx-motion='reduced'] .axp-bs-ticker__track { animation: none; white-space: normal; }
+[data-fx-motion='reduced'] .axp-bs-ticker__text[aria-hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .axp-bs-ticker__track { white-space: normal; }
+  .axp-bs-ticker__text[aria-hidden] { display: none; }
+}
+
+/* the slots dialog: the tapped slot's row flashes a few times when it opens */
+.axp-bs-slotsdlg { min-width: min(calc(var(--fx-space) * 160), 92vw); }
+.axp-bs-slotdetail { display: flex; flex-direction: column; gap: var(--fx-dens-gap-md); padding: var(--fx-dens-gap-sm) 0; min-width: 0; }
+@keyframes axp-bs-flash {
+  0%, 50%, 100% { outline-width: 0; }
+  25%, 75% { outline-width: calc(var(--fx-border-w) * 3); }
+}
+.axp-bs-flash { outline: calc(var(--fx-border-w) * 2) solid var(--fx-accent); outline-offset: calc(var(--fx-border-w) * -2); }
+@media (prefers-reduced-motion: no-preference) { .axp-bs-flash { animation: axp-bs-flash calc(var(--fx-anim-sweep-dur) * 1.5) var(--fx-anim-ease) 3; } }
+[data-fx-motion='reduced'] .axp-bs-flash { animation: none; }

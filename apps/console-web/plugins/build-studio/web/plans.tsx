@@ -5,7 +5,7 @@
  * with undo). Right-click or long-press anything for what can be done to that one thing (ctxmenu.tsx). The toolbar's
  * By app toggle swaps the grid for the apps, each opening to its plans and builds (byapp.tsx).
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button, Checkbox, Icon, IconButton, Note, PageToolbar, SelectField, TextField, useRuntime } from '@console/axf/react';
 import { DataGrid, type GridColumn } from '@console/axf/libs/datagrid';
 import { registerZone, startDrag } from '@console/axf/libs/dnd';
@@ -15,6 +15,8 @@ import {
 } from './api';
 import { GRIDS, act, openMenuFor } from './ctxmenu';
 import { ByApp } from './byapp';
+import { buildKey, paintGridRows } from './anim';
+import { useAnimations } from './slots';
 import { AutoText, Cell, DateCell, Draft, StatusBadge, W, excerpt, sortBy, stamp, ts, useGridPrefs } from './parts';
 
 export const PLANS_GRID = 'build-studio.plans';
@@ -72,6 +74,10 @@ export function PlansTab() {
   GRIDS.set(PLANS_GRID, { label: 'Plans', columns: cols, hidden: prefs.hidden, sort: prefs.sort });
   const sorted = useMemo(() => sortBy(rows, prefs.sort, cols.find((c) => c.id === prefs.sort?.col)?.sortValue), [rows, prefs.sort, cols]);
   const cur = s.selected ? byId(s.selected) : null;
+  // every row animates as its status (anim.ts; plain rows when no status-animations provider answers)
+  const gridRef = useRef<HTMLDivElement>(null);
+  useAnimations();
+  useLayoutEffect(() => paintGridRows(gridRef.current, PLANS_GRID, (id) => { const it = byId(id); return it ? buildKey(it.status) : null; }));
 
   return (
     <div className={`axp-bs-split ${cur ? 'has-side' : ''}`}>
@@ -79,7 +85,7 @@ export function PlansTab() {
         <PageToolbar view="build-studio" slot="plans" label="Plans actions" className="axp-bs-toolbar" />
         <NewPlan />
         {s.state && !items.length && <Note tone="info">Plans is empty: everything from before lives in the Archive tab. Type a title above to start a plan (it starts as planned).</Note>}
-        <div className="axp-bs-gridwrap">
+        <div className="axp-bs-gridwrap" ref={gridRef}>
           {s.byApp ? <ByApp narrowed={narrowed} /> : <DataGrid<Item> id={PLANS_GRID} label="Plans" columns={cols} rowId={(r) => r.id} rowLabel={(r) => r.title}
             groups={[{ id: 'plans', title: `${rows.length} of ${items.length} plan${items.length === 1 ? '' : 's'}${narrowed ? ` · only ${narrowed}` : ''}${prefs.sort ? ` · sorted by ${cols.find((c) => c.id === prefs.sort!.col)?.label.toLowerCase()}` : ''}`, rows: sorted, groups: [], fixed: true }]}
             hidden={prefs.hidden} onToggleColumn={prefs.toggle} onShowAll={prefs.showAll} sort={prefs.sort} onSort={prefs.cycle}

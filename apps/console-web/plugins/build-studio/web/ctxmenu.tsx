@@ -11,6 +11,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { MenuItem } from '@console/axf/core';
 import { MenuList, MenuScroll, useMenuFit, useRuntime } from '@console/axf/react';
+import { buildKey, contributedItems, stepKey } from './anim';
+import { slotNow } from './slots';
 import { MODELS, NONE, PRIORITIES, RULE_SCOPES, STATUSES, STUDIO_MOVES, TYPES, appOptions, byId, getStore, ruleById, type FilterDim, type Item, type Rule, type Status } from './api';
 
 const enc = encodeURIComponent;
@@ -194,6 +196,29 @@ function textMenu(el: HTMLTextAreaElement | HTMLInputElement): Entry[] {
   );
 }
 
+/** A step slot (its badge or its row in the slots dialog): open it in the dialog, fold it, open its build. */
+function slotMenu(n: number, inDialog: boolean): Entry[] {
+  const v = slotNow(n);
+  if (!v) return [];
+  return groups(
+    [inDialog ? item('slot-fold', 'Open or fold this slot', 'chevron-down', act('slot-expand', n)) : item('slots', 'Every slot (this one open)', 'layers', act('slots', n))],
+    v.free ? [] : [item('slot-build', `Open ${v.title}`, 'info', act('slot-build', n))],
+  );
+}
+
+/** Items other plugins add for what was clicked (anim.ts: build-studio.menus@1 and the animations provider). */
+const statusOf = (kind: string, a: string, b: string): string | null => {
+  if (kind === 'plan' || kind === 'build') { const it = byId(a); return it ? buildKey(it.status) : null; }
+  if (kind === 'step' || kind === 'bstep') { const st = byId(a)?.steps.find((x) => x.id === b); return st ? stepKey(st.status) : null; }
+  if (kind === 'slot') return slotNow(Number(a))?.status ?? null;
+  return null;
+};
+function withContributions(own: Entry[], kind: string, a: string, b: string): Entry[] {
+  const status = statusOf(kind, a, b);
+  const extra = (status ? contributedItems({ kind: 'status', status }) : kind === 'bg' ? contributedItems({ kind: 'page', page: a }) : []) as Entry[];
+  return extra.length ? groups(own, extra) : own;
+}
+
 const TABS: [string, string, string][] = [['plans', 'Plans', 'branch'], ['orchestrator', 'Orchestrator', 'layers'], ['archive', 'Archive', 'box'], ['rules', 'Rules', 'shield']];
 
 /** The menu for the element under the pointer (the closest target wins). */
@@ -205,17 +230,22 @@ export function menuFor(el: Element): Entry[] {
   // a page element names its target (`data-bs-ctx="plan|<id>"`); a grid row names it through the grid (`bs-plan` + payload)
   const own = el.closest('[data-bs-ctx], [data-fx-ctx-target^="bs-"]');
   const t = !own ? '' : own.hasAttribute('data-bs-ctx') ? own.getAttribute('data-bs-ctx') ?? '' : `${own.getAttribute('data-fx-ctx-target')!.slice(3)}|${own.getAttribute('data-fx-ctx-payload') ?? ''}`;
-  const [kind, a = '', b = ''] = t.split('|');
+  const [kind = '', a = '', b = ''] = t.split('|');
+  return withContributions(ownMenu(kind, a, b, el), kind, a, b);
+}
+
+function ownMenu(kind: string, a: string, b: string, el: Element): Entry[] {
   switch (kind) {
     case 'plan': { const it = byId(a); return it ? planMenu(it, 'plans') : []; }
     case 'build': { const it = byId(a); return it ? planMenu(it, 'orchestrator') : []; }
     case 'step': { const it = byId(a); return it ? stepMenu(it, b, 'plans') : []; }
     case 'bstep': { const it = byId(a); return it ? stepMenu(it, b, 'orchestrator') : []; }
+    case 'slot': return slotMenu(Number(a), !!el.closest('.axp-bs-slotsdlg'));
     case 'archive': return archiveMenu(a, b);
     case 'app': return appMenu(a);
     case 'rule': { const r = ruleById(a); return r ? ruleMenu(r) : []; }
     case 'tabs': return TABS.filter(([id]) => id !== getStore().tab).map(([id, label, icon]) => item(`tab-${id}`, `Go to ${label}`, icon, act('tab', id)));
-    case 'bg': return backgroundMenu(a);
+    case 'bg': return a === 'slots' ? [] : backgroundMenu(a);
     default: return [];
   }
 }

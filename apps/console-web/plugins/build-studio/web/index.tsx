@@ -16,6 +16,8 @@ import { GRIDS, lastText, openMenuFor } from './ctxmenu';
 import { ruleDraft } from './rules';
 import { ConfirmDeleteDialog, MoveStepDialog, BuildStudioPage } from './page';
 import { appMenu } from './menu';
+import { provideMenus } from './anim';
+import { SLOTS_DIALOG, SlotsDialog, focusSlot, slotNow, toggleSlot } from './slots';
 import './build-studio.css';
 
 const d = (v = '') => { try { return decodeURIComponent(v); } catch { return v; } };
@@ -29,6 +31,8 @@ export const plugin: AxfWebLibrary = {
   builtWith: { model: 'opus', builtAt: '2026-12-12' },
   register(rt) {
     bindRuntime(rt);
+    // Build Studio's menus take other plugins' items (anim.ts, build-studio.menus@1)
+    provideMenus();
     const need = (id: string) => { const it = byId(id); if (!it) rt.toast(`No plan ${id || '(none named)'} in Build Studio.`, 'warning', TITLE); return it; };
     const find = (ref: string) => {
       const it = byId(ref);
@@ -162,11 +166,18 @@ export const plugin: AxfWebLibrary = {
     actions.register('build-studio.builds-at-once', ([n = '', why = '']) => { const c = getStore().state?.control; const v = Number(n); if (!Number.isInteger(v) || (c && (v < c.capMin || v > c.capMax))) rt.toast(`Builds at once is a whole number from ${c?.capMin ?? 1} to ${c?.capMax ?? 5}.`, 'warning', TITLE); else void setBuildsAtOnce(v, why); }, { label: 'Build Studio: set how many builds run at once (1 to 5; running builds are never stopped)' });
     actions.register('build-studio.step-slots', ([n = '', why = '']) => { const sl = getStore().state?.control?.stepSlots; const v = Number(n); if (!Number.isInteger(v) || (sl && (v < sl.min || v > sl.max))) rt.toast(`Step slots is a whole number from ${sl?.min ?? 1} to ${sl?.max ?? 12}.`, 'warning', TITLE); else void setStepSlots(v, why); }, { label: 'Build Studio: set how many step runs go at once across every build (1 to 12; running steps are never stopped)' });
 
+    // step slots: the badges on the Orchestrator tab and the slots dialog (slots.tsx); every tap is one of these
+    const slotNo = (n: string) => { const v = Number(n); const sl = getStore().state?.control?.stepSlots; if (!Number.isInteger(v) || v < 1 || (sl && v > sl.total)) { rt.toast(`No step slot ${n || '(none named)'}${sl ? `: slots are 1 to ${sl.total}` : ''}.`, 'warning', TITLE); return 0; } return v; };
+    actions.register('build-studio.slots', ([n = '']) => { const v = n ? slotNo(n) : 0; if (n && !v) return; rt.openDialog(SLOTS_DIALOG, v ? { slot: v } : {}); if (v) focusSlot(v); }, { label: 'Build Studio: open the step slots dialog (a slot number opens on that slot, expanded and flashing)', effect: 'navigate' });
+    actions.register('build-studio.slot-expand', ([n = '', how = 'flip']) => { const v = slotNo(n); if (v) toggleSlot(v, how === 'open' || how === 'closed' ? how : 'flip'); }, { label: 'Build Studio: open or fold a slot\'s row in the slots dialog (slot, open / closed / flip)', searchable: false });
+    actions.register('build-studio.slot-build', ([n = '']) => { const v = slotNo(n); const sv = v ? slotNow(v) : null; if (!v) return; if (!sv || sv.free) { rt.toast(`Step slot ${v} is free.`, 'info', TITLE); return; } rt.navigate(VIEW); patchStore({ tab: 'orchestrator', build: sv.id }); }, { label: 'Build Studio: open the build running in a step slot', effect: 'navigate' });
+
     // voice: one sentence → the change it means (the server's `say`, the same parser MCP and REST use)
     actions.register('build-studio.say', ([text = '']) => { if (text) void say(text); }, { label: 'Build Studio: say a plan command (new plan X, queue X, archive X, …)' });
   },
   dialogs: {
     [DIALOGS.moveStep]: { title: 'Move the step to another plan', icon: 'move', searchable: false, render: (props, close) => <MoveStepDialog props={props} close={close} /> },
+    [SLOTS_DIALOG]: { title: 'Step slots', icon: 'layers', searchable: false, render: (props, close) => <SlotsDialog props={props} close={close} /> },
     [DIALOGS.confirm]: { title: 'Delete forever', icon: 'trash', searchable: false, render: (props, close) => <ConfirmDeleteDialog props={props} close={close} /> },
   },
   views: { 'build-studio': { title: TITLE, icon: 'hammer', keywords: ['build studio', 'plan studio', 'plans', 'planning', 'orchestrator', 'builds', 'pipeline', 'queue', 'archive', 'steps', 'rules', 'build rules'], render: () => <BuildStudioPage /> } },

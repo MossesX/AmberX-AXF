@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Text
 import { Field, useRuntime } from '@console/axf/react';
 import type { GridSort } from '@console/axf/libs/datagrid';
 import { STATUS, type Status } from './api';
+import { animAttrs, buildKey } from './anim';
 
 /* ---------------------------------------------------------------- dates and times, always Eastern */
 
@@ -56,10 +57,11 @@ export function excerpt(text: string, n = 180): string {
   return t.length > n ? `${t.slice(0, n).replace(/\s+\S*$/, '')} … (${t.length - n} more characters)` : t;
 }
 
+/** A build's status badge; it animates as that status when a status-animations provider answers (anim.ts), plain otherwise. */
 export function StatusBadge({ status, emergency }: { status: Status | string; emergency?: boolean }) {
   const s = STATUS[status as Status];
   return (
-    <span className="axp-bs-badge" data-tone={s?.tone ?? 'muted'} title={s?.help}>
+    <span className="axp-bs-badge" data-tone={s?.tone ?? 'muted'} title={s?.help} {...animAttrs(buildKey(String(status)), 'badge')}>
       {emergency && <span className="axp-bs-badge__em" aria-label="Emergency">!</span>}
       {s?.label ?? status}
     </span>
