@@ -836,7 +836,10 @@ def run_step_slots(mode: str) -> None:
     r = post("pipeline/report", {"id": c["id"], "steps": [{"id": c["steps"][1]["id"], "status": "running"}, {"id": c["steps"][2]["id"], "status": "running"}]}, 409)
     check("every step slot is taken" in r["detail"], "a report starting more step runs than free slots is refused whole")
     lg = get("state")["control"]["stepSlots"]["log"]
-    check([(e["from"], e["to"], e["why"]) for e in lg] == [(6, 4, "lower while six run")] and lg[0]["at"], "every change is logged (from, to, when, why)")
+    check([(e["from"], e["to"], e["why"]) for e in lg] == [(6, 4, "lower while six run")] and lg[0]["at"] and lg[0]["by"],
+          "every change is logged (from, to, who, when, why)")
+    post("pipeline/step-slots", {"slots": 4, "why": "same again"})
+    check(len(get("state")["control"]["stepSlots"]["log"]) == 1, "setting the same number again logs nothing")
     post("pipeline/pause", {"why": "keeps the slots"})
     post("pipeline/resume")
     check(get("state")["control"]["stepSlots"]["total"] == 4 and len(get("state")["control"]["stepSlots"]["log"]) == 1, "pause and resume keep step slots and its log")
