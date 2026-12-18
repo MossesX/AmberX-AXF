@@ -1,0 +1,24 @@
+/* Status animations settings: layout only; every value is a token. The animations themselves are written by store.ts
+   (engine.buildCss) into one <style> element. Phone first: rows stack, option grids fold to one column. */
+.axp-sa { gap: var(--fx-dens-gap-md); }
+.axp-sa__top { gap: var(--fx-dens-gap-xl); align-items: flex-start; }
+.axp-sa__group { display: flex; flex-direction: column; gap: var(--fx-dens-gap-2xs); }
+.axp-sa__row { display: flex; flex-direction: column; border-bottom: var(--fx-border-w) solid var(--fx-border); }
+.axp-sa__row.is-off .axp-sa__sum { opacity: var(--fx-opacity-muted); }
+.axp-sa__line { display: flex; align-items: center; gap: var(--fx-dens-gap-sm); min-height: var(--fx-row-h); }
+.axp-sa__head { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--fx-dens-gap-md); text-align: start; cursor: pointer; }
+.axp-sa__preview { flex: 0 0 auto; display: inline-flex; align-items: center; padding: var(--fx-dens-gap-2xs) var(--fx-dens-gap-md); border-radius: var(--fx-radius-md); font-size: var(--fx-type-scale-xs); font-weight: var(--fx-type-weights-strong); white-space: nowrap; border: var(--fx-border-w) solid var(--axp-sa-tone); color: var(--axp-sa-tone); }
+.axp-sa__preview[data-tone='accent'] { --axp-sa-tone: var(--fx-accent); }
+.axp-sa__preview[data-tone='success'] { --axp-sa-tone: var(--fx-success); }
+.axp-sa__preview[data-tone='warning'] { --axp-sa-tone: var(--fx-warning); }
+.axp-sa__preview[data-tone='danger'] { --axp-sa-tone: var(--fx-danger); }
+.axp-sa__preview[data-tone='info'] { --axp-sa-tone: var(--fx-info); }
+.axp-sa__preview[data-tone='muted'] { --axp-sa-tone: var(--fx-muted); }
+.axp-sa__preview[data-tone='text'] { --axp-sa-tone: var(--fx-text); }
+.axp-sa__sum { flex: 1 1 auto; min-width: 0; font-size: var(--fx-type-scale-sm); color: var(--fx-muted); overflow-wrap: anywhere; }
+.axp-sa__body { display: flex; flex-direction: column; gap: var(--fx-dens-gap-sm); padding: 0 0 var(--fx-dens-gap-md) var(--fx-dens-gap-md); }
+.axp-sa__sections { display: flex; flex-direction: column; gap: var(--fx-dens-gap-sm); }
+.axp-sa__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--fx-space) * 28)), 1fr)); gap: var(--fx-dens-gap-sm) var(--fx-dens-gap-lg); }
+.axp-sa__opt { display: flex; flex-direction: column; gap: var(--fx-dens-gap-2xs); min-width: 0; }
+.axp-sa__hint { margin: 0; font-size: var(--fx-type-scale-xs); color: var(--fx-muted); }
+.axp-sa__ctx { position: fixed; }
