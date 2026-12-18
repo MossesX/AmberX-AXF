@@ -27,8 +27,18 @@ pipeline status) and tells Brett through the console's alert hub (`tell`). Never
   channel, per account (key `pipeline-v1:signin:<account>`): which account, what waits on it, and the alert opens Claude
   accounts, where that account's Sign in is. It is not repeated while the account stays dead, whatever runs or waits,
   and it resolves itself when the account has worked again (the launcher's own events).
+- an account at its usage limit (a run ended on a 5-hour, weekly or model limit; `signin` entries with `kind: usage`)
+  is told once per account as a warning (key `pipeline-v1:limit:<account>`): which account, until when, and what
+  moved or waits. Nothing needs a sign-in; it resolves itself the same way once the account has worked again.
 
+Each run makes two passes, one per lane: the live line (alerts as above), then the test lane (Build Studio's
+contract.json → lanes: its own queue, pause and slot; real builds that never land on main). The test lane's pass is
+posted with `lane: test` and raises no stuck alerts (every test run is recorded in Build Studio's test log instead);
+it only tells how a run ended (`tell_test`): one alert when a test build is reported failed (e.g. CI still red past the
+fix cap: every attempt, what is left for a look) or lands (key `pipeline-v1:test:<failed|landed>:<id>`).
 When the plugin is switched off in the console the pass does nothing (the routes answer 404).
+VPS under heavy load: each pass first runs the throttle (server/throttle.py): every pipeline run is slowed evenly (the
+same nice) and nothing is stopped or killed; the pass posts `throttle` and the pipeline status says it.
 
 Env: AXF_CONSOLE_URL (default http://127.0.0.1:<console port> is not assumed: https://console.amberxai.com),
 AXF_TOKEN (else read from AXF_CONSOLE_ENV, default /opt/axf/.axf-console/env), AXF_PIPELINE_V1_DIR (worktrees and
@@ -119,14 +129,14 @@ class RestStudio:
     def __init__(self) -> None:
         self.BS = f"plugins/{provider_of(self.contract)}"
 
-    def next(self, limit: int = 1) -> list[dict]:
-        return api("GET", f"{self.BS}/pipeline/next?limit={int(limit)}")["next"]
+    def next(self, limit: int = 1, lane: str = "live") -> list[dict]:
+        return api("GET", f"{self.BS}/pipeline/next?limit={int(limit)}&lane={lane}")["next"]
 
-    def running(self) -> list[dict]:
-        return api("GET", f"{self.BS}/pipeline/running")["running"]
+    def running(self, lane: str = "live") -> list[dict]:
+        return api("GET", f"{self.BS}/pipeline/running?lane={lane}")["running"]
 
-    def control(self) -> dict:
-        return api("GET", f"{self.BS}/pipeline/running")["control"]
+    def control(self, lane: str = "live") -> dict:
+        return api("GET", f"{self.BS}/pipeline/running?lane={lane}")["control"]
 
     def report(self, report: dict, by: str = "pipeline-v1") -> dict:
         return api("POST", f"{self.BS}/pipeline/report", report)
@@ -249,6 +259,14 @@ def tell_signin(out: dict, open_: dict, now: float, back=None) -> None:
         if x.get("account"):
             need.setdefault(x["account"], x)
     for acct, x in need.items():
+        if x.get("kind") == "usage":  # out on its usage limit: a warning, once; it comes back by itself at the reset
+            key = f"{SOURCE}:limit:{acct}"
+            if key not in open_:
+                alert("warning", key, f"Claude account {acct} is at its usage limit",
+                      f"{x.get('title') or x.get('id')}: {x.get('why') or ''}\nWhat the driver is doing: {x.get('doing') or 'the build waits'}\n"
+                      "Nothing needs a sign-in: it comes back by itself when the limit resets. To go sooner, add or free another account in Claude accounts.",
+                      "view:claude-accounts", {"account": acct})
+            continue
         key = f"{SOURCE}:signin:{acct}"
         if key in open_:
             continue
@@ -259,8 +277,9 @@ def tell_signin(out: dict, open_: dict, now: float, back=None) -> None:
         alert("error", key, title, body, "view:claude-accounts", {"account": acct, **({"otherWay": how} if how else {})})
     gone = []
     for key, a in open_.items():
-        acct = str(key)[len(f"{SOURCE}:signin:"):]
-        if str(key).startswith(f"{SOURCE}:signin:") and acct not in need and back is not None:
+        pre = next((p for p in (f"{SOURCE}:signin:", f"{SOURCE}:limit:") if str(key).startswith(p)), "")
+        acct = str(key)[len(pre):]
+        if pre and acct not in need and back is not None:
             try:
                 if back(acct, float(a.get("firstAt") or 0) / 1000):
                     gone.append(key)
@@ -322,6 +341,17 @@ def tell(out: dict, now: float | None = None, back=None) -> None:
             alert("error", f"{SOURCE}:failed:{e['id']}", title, body, meta={"otherWay": how} if how else None)
 
 
+def tell_test(out: dict) -> None:
+    """The test lane tells Brett only how a run ended (never stuck alerts: a drill holds nothing live): one alert per
+    test build reported failed (warning: what broke and why, e.g. the fix cap with every attempt) or landed (success)."""
+    for e in out.get("events") or []:
+        if e["kind"] == "failed":
+            alert("warning", f"{SOURCE}:test:failed:{e['id']}", f"Test lane: {e['title']} failed",
+                  f"{e['note']}\nThe test lane's slot is free and its next queued build starts; the whole run is in Build Studio's test log.")
+        elif e["kind"] == "landed":
+            alert("success", f"{SOURCE}:test:landed:{e['id']}", f"Test lane: {e['title']} landed on main", e["note"])
+
+
 def main(argv: list[str]) -> int:
     cmd = argv[0] if argv else "pass"
     try:
@@ -338,7 +368,8 @@ def main(argv: list[str]) -> int:
     pv, driver = load_pipeline()
     if cmd == "status":
         print(json.dumps({"control": RestStudio().control(), "running": [{k: b.get(k) for k in ("id", "title", "status")} for b in RestStudio().running()],
-                          "next": [{k: b.get(k) for k in ("id", "title")} for b in RestStudio().next(1)], "host": pv.launcher.host_ready() or "ready"}, indent=2))
+                          "next": [{k: b.get(k) for k in ("id", "title")} for b in RestStudio().next(1)], "host": pv.launcher.host_ready() or "ready",
+                          "test": {"control": RestStudio().control("test"), "running": [{k: b.get(k) for k in ("id", "title", "status")} for b in RestStudio().running("test")]}}, indent=2))
         return 0
     if cmd != "pass":
         print(__doc__)
@@ -351,18 +382,35 @@ def main(argv: list[str]) -> int:
         print(f"drive: {pv.launcher.host_ready()}", file=sys.stderr)
         return 1
     out = driver.drive(pv)
+    post(out)
+    tell(out, back=pv.jam.works_again)
+    print(json.dumps(out, default=str))
+    try:
+        test = driver.drive(pv, lane="test")  # the test lane: its own queue, pause and slot; recorded in the test log, alerts only how a run ended
+    except Refused as e:
+        print(f"drive: test lane pass skipped ({e.code}: {e.detail[:120]})", file=sys.stderr)
+        return 0
+    post(test, "test")
+    tell_test(test)
+    print(json.dumps(test, default=str))
+    return 0
+
+
+def post(out: dict, lane: str = "live") -> None:
+    """What one pass did, to the console (POST driver; the route takes 4 KB: the oldest lines go first)."""
     out["host"] = os.uname().nodename
     seen = {k: out[k] for k in ("at", "note", "paused", "host")} | {"did": [d[:240] for d in out["did"][-8:]]} | {
         k: [{f: str(x.get(f) or "")[:200] for f in ("id", "title", "account", "state", "why", "doing") if x.get(f)} for x in out[k][:3]] for k in ("stuck", "fixing", "signin")}
-    while len(json.dumps(seen)) > 3800 and seen["did"]:  # the route takes 4 KB: the oldest lines go first
+    if isinstance(out.get("throttle"), dict):
+        seen["throttle"] = {k: out["throttle"][k] for k in ("on", "perCpu", "memAvailPct", "runs", "note") if k in out["throttle"]}
+    if lane != "live":
+        seen["lane"] = lane
+    while len(json.dumps(seen)) > 3800 and seen["did"]:
         seen["did"].pop(0)
     try:
         api("POST", "plugins/pipeline-v1/driver", seen)
     except (Refused, OSError) as e:
-        print(f"drive: pass not posted ({e})", file=sys.stderr)
-    tell(out, back=pv.jam.works_again)
-    print(json.dumps(out, default=str))
-    return 0
+        print(f"drive: {lane} pass not posted ({e})", file=sys.stderr)
 
 
 if __name__ == "__main__":

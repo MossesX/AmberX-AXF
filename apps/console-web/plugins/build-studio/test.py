@@ -171,12 +171,13 @@ def run_suite(mode: str) -> None:
     post("send", {"id": a["id"], "to": "queued"})
     r = post("pipeline/report", {"id": a["id"], "status": "splitting", "note": "split into 2 groups"})
     check(r["item"]["status"] == "splitting" and r["item"]["startedAt"], "the pipeline moves queued → splitting")
-    post("recall", {"id": a["id"]}, 409)
+    post("recall", {"id": a["id"], "to": "queued"}, 400)
     post("send", {"id": a["id"], "to": "pending"}, 409)
     post("step-add", {"id": a["id"], "title": "Sneaky"}, 409)
     post("pipeline/report", {"id": a["id"], "status": "landed"}, 409)
     post("pipeline/report", {"id": a["id"], "status": "planned"}, 409)
-    check(get(f"item/{a['id']}")["item"]["status"] == "splitting", "started: recall, re-send, edits and illegal pipeline jumps are all refused")
+    check(get(f"item/{a['id']}")["item"]["status"] == "splitting" and not get(f"item/{a['id']}")["item"].get("stop"),
+          "started: a bad recall, re-send, edits, illegal pipeline jumps and a move back with no stop asked are all refused")
     s1 = get(f"item/{a['id']}")["item"]["steps"][0]["id"]
     r = post("pipeline/report", {"id": a["id"], "status": "building", "branch": "claude/x", "pr": {"number": 7, "url": "https://github.com/o/r/pull/7"},
                                  "steps": [{"id": s1, "status": "done", "result": "ok", "files": ["a.py"]}]})
@@ -557,6 +558,31 @@ def run_pure() -> None:
     clash = any(files[x] & files[y] for grp in g for i, x in enumerate(grp) for y in grp[i + 1:])
     check(g == [["s1", "s2"], ["s3"], ["s4"], ["s5", "s6"]] and sorted(flat) == sorted(files) and not clash,
           "parallel groups never share a file, keep order, and a fileless step runs alone")
+    # the proof: 2000 random plans (fixed seed, so a failure reproduces) and every invariant on each
+    import random
+    rng, bad = random.Random(20261217), []
+    pool = [f"f{n}" for n in range(8)]
+    for trial in range(2000):
+        n = rng.randint(0, 12)
+        plan = [{"id": f"s{i}", "files": rng.sample(pool, rng.choice([0, 1, 1, 2, 2, 3])) + ([pool[0]] if rng.random() < .05 else [])} for i in range(n)]
+        g = M.parallel_groups(plan)
+        at = {x: k for k, grp in enumerate(g) for x in grp}
+        fs = {s["id"]: set(s["files"]) for s in plan}
+        ids = [s["id"] for s in plan]
+        if sorted(x for grp in g for x in grp) != sorted(ids) or len(at) != len(ids):
+            bad.append((trial, "every step in exactly one group"))
+        if any(fs[x] & fs[y] for grp in g for i, x in enumerate(grp) for y in grp[i + 1:]):
+            bad.append((trial, "two steps in one group share a file"))
+        if any(not fs[x] and len(grp) > 1 for grp in g for x in grp):
+            bad.append((trial, "a fileless step shares its group"))
+        if any(at[a] >= at[b] for i, a in enumerate(ids) for b in ids[i + 1:] if fs[a] & fs[b] or not fs[a] or not fs[b]):
+            bad.append((trial, "a step runs before or beside an earlier step it shares a file with"))
+        if any(grp != sorted(grp, key=ids.index) for grp in g) or [] in g:
+            bad.append((trial, "a group is empty or out of plan order"))
+    check(not bad, f"2000 random plans: no group holds two steps that share a file, every step is in one group, conflicting "
+                   f"steps keep their order, fileless steps run alone ({bad[:3]})")
+    check(M.parallel_groups([{"id": "x", "files": ["a", "a"]}, {"id": "y", "files": ["a"]}]) == [["x"], ["y"]],
+          "a file listed twice in one step still keeps the next step that lists it out of its group")
     check([s["id"] for s in M.retest_steps(steps, ["b"])] == ["s1", "s3", "s4"], "a fix retests only the steps whose files it touches")
     check(set(M.STUDIO_MOVES) <= set(M.STATUSES) and all(t in M.STATUSES for v in M.PIPELINE_MOVES.values() for t in v), "every status in the contract is known")
     check(not set(M.STUDIO_MOVES.get("planned", [])) & {"splitting", "building", "landed"}, "a person never moves a plan into a pipeline status")
@@ -749,6 +775,307 @@ def run_side_by_side(mode: str) -> None:
     post("pipeline/resume")
     check(post("pipeline/report", {"id": c, "status": "building"})["item"]["status"] == "building", "resume: the waiting build starts")
     check(BS.BuildStudioService().control()["cap"] == 5, "build-studio@1 control() reads the same setting the route wrote")
+
+
+def run_same_files(mode: str) -> None:
+    """Two builds fighting over the same files (contract.json → pipelineControl.sameFiles): with two builds at once, a
+    queued build that lists a file a running build lists is held, the next one that touches none of them goes past it
+    (a later build touching the held one's files waits behind it), a start report for it is refused, and it starts the
+    moment the build it waits on is over. Emergency sends, fileless builds and plain test builds are never held."""
+    print(f"\nBuild Studio (same files, {mode})")
+    fresh(mode)
+    post("pipeline/cap", {"cap": 2, "why": "two side by side"})
+
+    def plan(title: str, *files: list[str]) -> str:
+        it = post("add", {"title": title, "steps": [{"title": f"step {n}", "files": f} for n, f in enumerate(files, 1)]})["item"]
+        post("send", {"id": it["id"], "to": "queued"})
+        return it["id"]
+
+    a = plan("Same A", ["x/shared.py"], ["x/a.py"])
+    b = plan("Same B", ["x/b.py", "x/shared.py"])
+    c = plan("Same C", ["x/b.py"])
+    d = plan("Same D", ["x/d.py"])
+    check([x["id"] for x in get("pipeline/next?limit=5")["next"]] == [a, d],
+          "two queued builds on one file are never handed out together: A and D go, B (A's file) and C (B's file) wait")
+    held = get("state")["control"]["held"]
+    check([h["id"] for h in held] == [b, c] and held[0]["waitingOn"][0]["id"] == a and held[0]["waitingOn"][0]["files"] == ["x/shared.py"]
+          and held[1]["waitingOn"][0]["id"] == b and "same files as" in held[0]["why"],
+          "the brake names each held build, what it waits on and which files")
+    post("pipeline/report", {"id": a, "status": "building"})
+    r = post("pipeline/report", {"id": b, "status": "building"}, 409)
+    check("same files" in r["detail"] and "x/shared.py" in r["detail"], "a start report for a held build is refused, naming the file")
+    st = get("state")["control"]
+    check(st["room"] == 1 and st["startable"] == 1 and [x["id"] for x in get("pipeline/next?limit=5")["next"]] == [d],
+          "a slot is free but the held build can't take it: D goes past it, startable counts only D")
+    post("pipeline/report", {"id": d, "status": "building"})
+    check(get("pipeline/next?limit=5")["next"] == [], "both slots taken")
+    # a running build's files grow as it reports: what a step touched and a fix PR's touches hold too
+    post("pipeline/report", {"id": d, "status": "fix-pr", "ci": {"state": "red"}, "fixPr": {"number": 901, "url": "u", "touches": ["x/e.py"]}})
+    e = plan("Same E", ["x/e.py"])
+    check(e in [h["id"] for h in get("state")["control"]["held"]], "a fix PR's touches hold its files too")
+    post("pipeline/report", {"id": a, "status": "failed", "note": "over"})
+    check([x["id"] for x in get("pipeline/next?limit=5")["next"]] == [b],
+          "A is over: B keeps its place and is first again; C still waits behind B (same file), never jumps it")
+    post("pipeline/report", {"id": b, "status": "building"})
+    check([h["id"] for h in get("state")["control"]["held"]] == [c, e], "C now waits on running B, E on D's fix")
+    # emergency sends and fileless builds are never held
+    em = post("add", {"title": "Same emergency", "steps": [{"title": "s", "files": ["x/b.py"]}]})["item"]
+    post("send", {"id": em["id"], "to": "queued", "emergency": True})
+    check([x["id"] for x in get("pipeline/next?limit=5")["next"]] == [em["id"]], "an emergency send on a held file still starts in the emergency lane")
+    post("pipeline/report", {"id": em["id"], "status": "building"})
+    post("pipeline/report", {"id": d, "status": "failed"})
+    post("pipeline/report", {"id": em["id"], "status": "failed"})
+    nf = post("add", {"title": "Same fileless", "steps": ["no files listed"]})["item"]
+    post("send", {"id": nf["id"], "to": "queued"})
+    st = get("state")["control"]
+    check([h["id"] for h in st["held"]] == [c] and [x["id"] for x in get("pipeline/next?limit=5")["next"]] == [e] and st["startable"] == 1,
+          "D over: E goes; a build that lists no files is never held (it waits only for a slot); C still waits on B")
+    # a plain test build never lands, so it neither holds a file nor is held by one
+    t = post("add", {"title": "Same test", "steps": [{"title": "s", "files": ["x/b.py"]}]})["item"]
+    post("send", {"id": t["id"], "to": "queued", "lane": "test"})
+    check([x["id"] for x in get("pipeline/next?lane=test")["next"]] == [t["id"]] and get("state")["testControl"]["held"] == [],
+          "a plain test build on a running build's file is not held (it never lands)")
+    post("recall", {"id": t["id"], "to": "planned"})
+    tl = post("add", {"title": "Same test land", "steps": [{"title": "s", "files": ["x/b.py"]}]})["item"]
+    post("send", {"id": tl["id"], "to": "queued", "lane": "test", "land": True})
+    check(get("pipeline/next?lane=test")["next"] == [] and get("state")["testControl"]["held"][0]["waitingOn"][0]["id"] == b,
+          "a test build that lands is held by a live build on the same file, across lanes (they would fight on main)")
+    post("pipeline/report", {"id": b, "status": "failed"})
+    check([x["id"] for x in get("pipeline/next?lane=test")["next"]] == [tl["id"]] and [x["id"] for x in get("pipeline/next?limit=5")["next"]] == [c, e],
+          "B over: the landing test build and C are both free again")
+    post("pipeline/report", {"id": tl["id"], "status": "building"})
+    r = post("pipeline/report", {"id": c, "status": "building"}, 409)
+    check("Same test land" in r["detail"] and [x["id"] for x in get("pipeline/next?limit=5")["next"]] == [e, nf["id"]],
+          "whichever starts first holds the file: C is refused and held behind the landing test build, E and the fileless one go")
+    check(M.CONTROL["sameFiles"]["description"] and "fighting over the same files" in (HERE / "PIPELINE.md").read_text(),
+          "the rule is in contract.json and PIPELINE.md")
+
+
+def run_stop(mode: str) -> None:
+    """Recall or stop a running build cleanly (contract.json → pipelineControl.stop): recall only asks; the build keeps
+    its status and slot until the pipeline reports it stopped and cleared, then it is back with nothing left on it."""
+    print(f"\nBuild Studio (recall a running build, {mode})")
+    fresh(mode)
+    a = post("add", {"title": "Stop A", "steps": [{"title": "one", "files": ["x/a.py"]}, "two"]})["item"]
+    b = post("add", {"title": "Stop B", "steps": [{"title": "one", "files": ["x/a.py"]}]})["item"]
+    for it in (a, b):
+        post("send", {"id": it["id"], "to": "queued", **({"emergency": True} if it is a else {})})
+    post("pipeline/report", {"id": a["id"], "status": "building"})
+    s1 = get(f"item/{a['id']}")["item"]["steps"][0]["id"]
+    post("pipeline/report", {"id": a["id"], "status": "fix-pr", "branch": f"claude/pv1-{a['id']}", "pr": {"number": 41, "url": "u"}, "ci": {"state": "red"},
+                             "steps": [{"id": s1, "status": "done", "result": "ok", "files": ["x/a.py"]}], "fixPr": {"number": 42, "url": "u", "touches": ["x/a.py"]}})
+    check(get(f"item/{a['id']}")["item"]["canStop"] and get("pipeline/next")["next"] == [] and get("state")["control"]["held"][0]["id"] == b["id"],
+          "a running build may be stopped (canStop); B is held on its file")
+    r = post("recall", {"id": a["id"], "why": "wrong plan"})
+    it = r["item"]
+    check(it["status"] == "fix-pr" and it["stop"]["to"] == "planned" and it["stop"]["from"] == "fix-pr" and it["stop"]["why"] == "wrong plan" and not it["canStop"]
+          and it["build"]["pr"]["number"] == 41 and "Stopping" in r["say"], "recall on a running build only asks: status, PR and slot kept, stop recorded")
+    check(get("state")["control"]["active"] == 1 and get("pipeline/next")["next"] == [], "while it stops it holds its slot and its files: nothing starts on them")
+    check(any(x["id"] == a["id"] and x.get("stop") for x in BS.BuildStudioService().running()), "the pipeline sees the stop on the running build")
+    post("recall", {"id": a["id"]}, 409)
+    for st in ("testing", "built", "building"):
+        post("pipeline/report", {"id": a["id"], "status": st}, 409)
+    post("pipeline/report", {"id": a["id"], "status": "pending"}, 409)
+    check(get(f"item/{a['id']}")["item"]["status"] == "fix-pr", "while stopping, the pipeline may only report it stopped (to where asked) or failed")
+    r = post("pipeline/report", {"id": a["id"], "status": "planned", "note": "stopped and cleared",
+                                 "stopped": {"stoppedRuns": ["axf-pv1-x-s1"], "closed": ["PR #41", "PR #42"], "removed": ["claude/pv1-x"]}})
+    it = r["item"]
+    check(it["status"] == "planned" and not it.get("stop") and not it["sentAt"] and not it["startedAt"] and not it.get("pr")
+          and all(st["status"] == "todo" and not st["done"] and not st["result"] for st in it["steps"])
+          and set(it["build"]) == {"stopped"} and it["build"]["stopped"]["pr"] == 41 and it["build"]["stopped"]["fixPrs"] == [42]
+          and it["build"]["stopped"]["closed"] == ["PR #41", "PR #42"] and it["build"]["stopped"]["from"] == "fix-pr",
+          "stopped: back to planned with every step to do, its PR, CI and fix PRs cleared, kept once in build.stopped")
+    check(get("state")["control"]["active"] == 0 and [x["id"] for x in get("pipeline/next")["next"]] == [b["id"]], "the slot and its files are free: B goes")
+    check(it["history"][-1]["from"] == "fix-pr" and it["history"][-1]["to"] == "planned", "the move is in the history")
+    # to pending, a failed report while stopping, never while landing
+    post("pipeline/report", {"id": b["id"], "status": "building"})
+    r = post("say", {"text": "stop Stop B to pending"})
+    check(r["understood"] and r["item"]["stop"]["to"] == "pending" and r["item"]["status"] == "building", "voice: stop X to pending asks the stop")
+    r = post("pipeline/report", {"id": b["id"], "status": "pending"})
+    check(r["item"]["status"] == "pending" and r["item"]["steps"][0]["status"] == "todo", "stopped to pending: ready to queue again")
+    post("send", {"id": b["id"], "to": "queued"})
+    post("pipeline/report", {"id": b["id"], "status": "building"})
+    post("recall", {"id": b["id"]})
+    r = post("pipeline/report", {"id": b["id"], "status": "failed", "note": "gave up"})
+    check(r["item"]["status"] == "failed" and not r["item"].get("stop"), "failed while stopping: over, the stop is dropped")
+    post("recall", {"id": b["id"]})
+    post("send", {"id": b["id"], "to": "queued"})
+    for st in ("building", "built", "landing"):
+        post("pipeline/report", {"id": b["id"], "status": st})
+    r = post("recall", {"id": b["id"]}, 409)
+    check("merged into main" in r["detail"] and not get(f"item/{b['id']}")["item"].get("stop"), "landing: the merge is under way, recall is refused")
+    # a test build: its run ends recalled
+    t = post("add", {"title": "Stop T", "steps": ["one"]})["item"]
+    post("send", {"id": t["id"], "to": "queued", "lane": "test"})
+    post("pipeline/report", {"id": t["id"], "status": "building"})
+    post("recall", {"id": t["id"]})
+    r = post("pipeline/report", {"id": t["id"], "status": "planned", "note": "stopped"})
+    run = get(f"test-log/{t['id']}-r1")
+    run = run.get("run", run)
+    check(r["item"]["status"] == "planned" and r["item"]["lane"] == "" and run["state"] == "recalled", "a stopped test build: its test-log run ends recalled")
+
+
+def run_emergency_lane(mode: str) -> None:
+    """An emergency send while every slot is full runs in the emergency lane right away (contract.json →
+    pipelineControl.emergency): one extra slot past builds at once, for emergency sends only; plain builds still wait,
+    pause still stops it, and the slot frees when the build is over."""
+    print(f"\nBuild Studio (emergency lane, {mode})")
+    fresh(mode)
+    ids = []
+    for t in ("Lane A", "Lane B", "Lane C"):
+        it = post("add", {"title": t, "steps": ["one"]})["item"]
+        post("send", {"id": it["id"], "to": "queued"})
+        ids.append(it["id"])
+    a, b, c = ids
+    for i in (a, b):
+        post("pipeline/report", {"id": i, "status": "building"})
+    st = get("state")["control"]
+    check(st["room"] == 0 and st["emergencySlots"] == M.EMERGENCY_SLOTS == 1 and st["emergencyRoom"] == 1 and st["startable"] == 0,
+          "every slot full: no room, the emergency lane has one slot, nothing plain may start")
+    check(get("pipeline/next?limit=5")["next"] == [], "full: a plain queued build is not handed out")
+    e = post("add", {"title": "Lane emergency", "steps": ["one"]})["item"]
+    post("send", {"id": e["id"], "to": "queued", "emergency": True})
+    st = get("state")["control"]
+    check(st["startable"] == 1 and [x["id"] for x in get("pipeline/next?limit=5")["next"]] == [e["id"]],
+          "emergency send while every slot is full: handed out at once, ahead of the waiting build")
+    check([x["id"] for x in BS.BuildStudioService().next(5)] == [e["id"]], "build-studio@1 next() hands out the same")
+    r = post("pipeline/report", {"id": e["id"], "status": "building"})["item"]
+    check(r["status"] == "building" and r["emergencyLane"], "the emergency build starts in the emergency lane")
+    st = get("state")["control"]
+    check(st["active"] == 3 and st["emergencyActive"] == 1 and st["emergencyRoom"] == 0 and st["startable"] == 0,
+          "the emergency lane's slot is taken: three run with builds at once at 2")
+    r = post("pipeline/report", {"id": c, "status": "building"}, 409)
+    check("full" in r["detail"], "a plain build never takes the emergency lane")
+    e2 = post("add", {"title": "Lane emergency two", "steps": ["one"]})["item"]
+    post("send", {"id": e2["id"], "to": "queued", "emergency": True})
+    check(get("pipeline/next?limit=5")["next"] == [] and "full" in post("pipeline/report", {"id": e2["id"], "status": "building"}, 409)["detail"],
+          "a second emergency waits while the emergency lane is taken")
+    post("pipeline/report", {"id": e["id"], "status": "failed", "note": "done with it"})
+    check(not get(f"item/{e['id']}")["item"]["emergencyLane"] and get("state")["control"]["emergencyRoom"] == 1,
+          "over: the build leaves the emergency lane and frees its slot")
+    post("pipeline/pause", {"why": "emergency lane"})
+    check(get("state")["control"]["startable"] == 0 and get("pipeline/next")["next"] == [], "pause still stops an emergency start")
+    post("pipeline/resume")
+    check([x["id"] for x in get("pipeline/next?limit=5")["next"]] == [e2["id"]], "resumed: the waiting emergency goes first")
+    post("pipeline/report", {"id": a, "status": "failed"})
+    r = post("pipeline/report", {"id": e2["id"], "status": "building"})["item"]
+    check(r["status"] == "building" and not r["emergencyLane"], "with room under builds at once an emergency takes a plain slot")
+    check(M.CONTROL["emergency"]["slots"] == M.EMERGENCY_SLOTS and "emergency lane" in (HERE / "PIPELINE.md").read_text(),
+          "the emergency lane's slots come from contract.json")
+
+
+def run_test_lane(mode: str) -> None:
+    """The test lane (contract.json → lanes): its own queue, pause and slot, separate from the live line; a test build is
+    over at built (frees its slot by itself, never lands); every run is a row in the test log with every report on it."""
+    print(f"\nBuild Studio (test lane, {mode})")
+    fresh(mode)
+    post("pipeline/cap", {"cap": 1, "why": "the live line holds one"})
+    live = post("add", {"title": "Live build", "steps": ["one"]})["item"]
+    live2 = post("add", {"title": "Live build two", "steps": ["one"]})["item"]
+    post("send", {"id": live["id"], "to": "queued"})
+    post("send", {"id": live2["id"], "to": "queued"})
+    post("pipeline/report", {"id": live["id"], "status": "building"})
+    check(get("state")["control"]["room"] == 0, "test lane: the live line is full (cap 1, one live build holds it)")
+    t1 = post("add", {"title": "Test build one", "steps": ["first", "second"]})["item"]
+    t2 = post("add", {"title": "Test build two", "steps": ["only"]})["item"]
+    post("send", {"id": t1["id"], "to": "pending", "lane": "test"}, 400)
+    post("send", {"id": t1["id"], "to": "queued", "lane": "nowhere"}, 400)
+    r = post("send", {"id": t1["id"], "to": "queued", "lane": "test"})
+    check(r["item"]["status"] == "queued" and r["item"]["lane"] == "test" and r["item"]["testRun"] == f"{t1['id']}-r1" and r["say"].startswith("Sent to the test lane"),
+          "send {to: queued, lane: test} queues it in the test lane and starts its first test run")
+    post("send", {"id": t2["id"], "to": "queued", "lane": "test"})
+    st = get("state")
+    check(st["queue"] == [live2["id"]] and st["testQueue"] == [t1["id"], t2["id"]], "the live queue and the test lane's queue never share a build")
+    check(get("pipeline/next?limit=5")["next"] == [] and [x["id"] for x in get("pipeline/next?limit=5&lane=test")["next"]] == [t1["id"]],
+          "live next hands out nothing (full); the test lane hands out its head, one slot of its own")
+    tc = st["testControl"]
+    check(tc["lane"] == "test" and tc["cap"] == M.TEST_CAP == 1 and tc["room"] == 1 and st["control"]["cap"] == 1 and st["control"]["active"] == 1,
+          "the test lane's slot is its own (cap from contract.json), never the live cap")
+    check(c.get(f"{API}/pipeline/next?lane=nowhere").status_code == 400, "an unknown lane is refused, never read as the live one")
+    svc = BS.BuildStudioService()
+    check([x["id"] for x in svc.next(5, lane="test")] == [t1["id"]] and svc.next(5) == [] and svc.control(lane="test")["room"] == 1,
+          "build-studio@1 next / control take the lane too")
+    post("pipeline/report", {"id": t1["id"], "status": "splitting", "note": "split into 1 group"})
+    post("pipeline/report", {"id": t1["id"], "status": "building", "note": "split into 1 group"})
+    check(get("state")["control"]["active"] == 1 and get("state")["testControl"]["active"] == 1, "a test build running takes the test slot, not a live one")
+    r = post("pipeline/report", {"id": t2["id"], "status": "building"}, 409)
+    check("test lane is full" in r["detail"], "the test lane's own cap: a second test build waits")
+    check([x["id"] for x in get("pipeline/running?lane=test")["running"]] == [t1["id"]] and [x["id"] for x in get("pipeline/running")["running"]] == [live["id"]],
+          "pipeline/running lists one lane's builds only")
+    p = post("pipeline/pause", {"why": "test lane only", "lane": "test"})["control"]
+    check(p["lane"] == "test" and p["paused"] and not get("state")["control"]["paused"], "pausing the test lane never pauses the live line")
+    check(post("say", {"text": "resume the test lane"})["control"]["paused"] is False and not get("state")["testControl"]["paused"], "voice: resume the test lane")
+    sid = t1["steps"][0]["id"]
+    post("pipeline/report", {"id": t1["id"], "steps": [{"id": sid, "status": "done", "result": "changed a.py", "files": ["a.py"]}]})
+    post("pipeline/report", {"id": t1["id"], "status": "testing", "branch": "claude/t1", "pr": {"number": 501, "url": "https://github.com/o/r/pull/501", "state": "open"}})
+    post("pipeline/report", {"id": t1["id"], "status": "fix-pr", "ci": {"state": "red", "url": "u"}, "fixPr": {"number": 502, "url": "u2", "touches": ["a.py"]}})
+    post("pipeline/report", {"id": t1["id"], "status": "testing", "fixPr": {"number": 502, "url": "u2", "touches": ["a.py"], "state": "merged"}})
+    r = post("pipeline/report", {"id": t1["id"], "status": "built", "ci": {"state": "green"}, "note": "CI green"})
+    check(r["item"]["status"] == "built" and r["item"]["finishedAt"] and not r["item"]["testRun"], "a test build is over at built")
+    tc = get("state")["testControl"]
+    check(tc["active"] == 0 and tc["room"] == 1 and [x["id"] for x in get("pipeline/next?lane=test")["next"]] == [t2["id"]]
+          and get("pipeline/running?lane=test")["running"] == [],
+          "a built test build frees the test lane's slot by itself: the next test build may start")
+    r = post("pipeline/report", {"id": t1["id"], "status": "landing"}, 409)
+    check("never lands" in r["detail"], "a test build never lands on main (landing is refused)")
+    check(get("state")["control"]["active"] == 1 and get("state")["queue"] == [live2["id"]], "the live line never moved while the test lane ran")
+    log = get("test-log")
+    check(log["total"] == 2 and {x["build"] for x in log["rows"]} == {t1["id"], t2["id"]}, "the test log has one run per test build sent")
+    run = get(f"test-log/{t1['id']}-r1")["run"]
+    kinds = [e["kind"] for e in run["events"]]
+    check(run["$axf"] == M.TEST_LOG_SCHEMA and run["state"] == "built" and run["startedBy"] == "Brett" and run["finishedAt"] and run["steps"] == 2,
+          "the run row: who sent it, when it started and ended, how it ended (built)")
+    check(kinds[0] == "sent" and kinds.count("status") == 6 and "step" in kinds and "pr" in kinds and kinds.count("ci") == 2 and kinds.count("fix") == 2,
+          f"every report is recorded: sent, each status move, the step, the PR, both CI reads, the fix PR opened and merged ({kinds})")
+    last = run["events"][-1]
+    check(last["kind"] == "status" and last["data"] == {"from": "testing", "to": "built"} and run["events"][-2]["kind"] == "ci",
+          "a report that ends the run records its CI first, then the move to built")
+    check(c.get(f"{API}/test-log/nothing-here").status_code == 404, "an unknown run is a 404")
+    # the live build is never in the log
+    post("pipeline/report", {"id": live["id"], "status": "testing"})
+    check(get("test-log")["total"] == 2 and not any(x["build"] == live["id"] for x in get("test-log")["rows"]), "a live build's reports are never in the test log")
+    # re-plan a built test build and send it again: a second run
+    it = get(f"item/{t1['id']}")["item"]
+    check(it["next"] == ["planned"], "a built test build can be re-planned")
+    r = post("recall", {"id": t1["id"]})
+    check(r["item"]["status"] == "planned" and r["item"]["lane"] == "", "re-planned: it leaves the test lane")
+    r = post("say", {"text": "send test build one to the test lane"})
+    check(r.get("understood") and r["item"]["lane"] == "test" and r["item"]["testRun"] == f"{t1['id']}-r2", "voice: send X to the test lane (a second run, its own row)")
+    r = post("recall", {"id": t1["id"]})
+    run2 = get(f"test-log/{t1['id']}-r2")["run"]
+    check(run2["state"] == "recalled" and [e["kind"] for e in run2["events"]] == ["sent", "recalled"] and get(f"test-log/{t1['id']}-r1")["run"]["state"] == "built",
+          "recalled before it started: the run ends recalled; the first run is untouched")
+    check([x["id"] for x in get("test-log?build=" + t1["id"])["rows"]] == [f"{t1['id']}-r2", f"{t1['id']}-r1"] and get("test-log?state=built")["total"] == 1,
+          "the test log filters by build and state, newest first")
+    post("send", {"id": t2["id"], "to": "queued"}, 409)
+    post("pipeline/report", {"id": t2["id"], "status": "building"})
+    r = post("pipeline/report", {"id": t2["id"], "status": "failed", "note": "a step failed"})
+    check(get(f"test-log/{t2['id']}-r1")["run"]["state"] == "failed" and get("state")["testControl"]["room"] == 1, "a failed test build ends its run failed and frees the slot")
+    # the happy-path drill: land: true lets a test build land (it holds its slot through built and landing)
+    t3 = post("add", {"title": "Drill build", "steps": ["only"]})["item"]
+    post("send", {"id": t3["id"], "to": "queued", "land": True}, 400)
+    r = post("send", {"id": t3["id"], "to": "queued", "lane": "test", "land": True})
+    check(r["item"]["testLand"] and r["say"].startswith("Sent to the test lane to land.") and get(f"test-log/{t3['id']}-r1")["run"]["events"][0]["data"]["land"] is True,
+          "send {lane: test, land: true}: marked to land, and the run says so")
+    for s in ("building", "testing", "built"):
+        post("pipeline/report", {"id": t3["id"], "status": s})
+    check(get("state")["testControl"]["active"] == 1 and get(f"item/{t3['id']}")["item"]["next"] != ["planned"],
+          "a test build sent to land is not over at built: it keeps the slot")
+    post("pipeline/report", {"id": t3["id"], "status": "landing"})
+    r = post("pipeline/report", {"id": t3["id"], "status": "landed", "merged": {"sha": "abc"}, "pr": {"number": 7, "state": "merged"}})
+    run3 = get(f"test-log/{t3['id']}-r1")["run"]
+    check(r["item"]["status"] == "landed" and r["item"]["finishedAt"] and get("state")["testControl"]["active"] == 0 and run3["state"] == "landed"
+          and "merged" in [e["kind"] for e in run3["events"]], "it lands: over at landed, the slot is free, the run ends landed with the merge")
+    post("recall", {"id": t3["id"]})
+    r = post("say", {"text": "send drill build to the test lane and land it"})
+    check(r.get("understood") and r["item"]["testLand"] and r["item"]["testRun"] == f"{t3['id']}-r2", "voice: send X to the test lane and land it (a second run)")
+    check(not post("recall", {"id": t3["id"]})["item"]["testLand"], "re-planned: the land mark goes with the lane")
+    if mode == "cutover":
+        rows = data.get("/v1/rows/build_studio_test_log", headers={"authorization": "Bearer t"}).json()
+        got = {r["id"]: r.get("state") for r in rows.get("rows") or rows.get("items") or []}
+        check(got.get(f"{t1['id']}-r1") == "built" and got.get(f"{t2['id']}-r1") == "failed", f"cutover: the test log is rows of the axf-data table build_studio_test_log ({got})")
+    doc = (HERE / "PIPELINE.md").read_text()
+    check("## 5. The test lane" in doc and "test-log" in doc and "lane=test" in doc, "PIPELINE.md documents the test lane, its routes and the test log")
 
 
 def run_brake_ui() -> None:
@@ -999,6 +1326,10 @@ for mode in ("local", "cutover"):
     run_apps(mode)
     run_brake(mode)
     run_side_by_side(mode)
+    run_emergency_lane(mode)
+    run_same_files(mode)
+    run_test_lane(mode)
+    run_stop(mode)
 run_brake_ui()
 run_type_app_ui()
 run_by_app_ui()

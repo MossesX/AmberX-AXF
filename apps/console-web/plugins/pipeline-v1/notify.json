@@ -38,6 +38,30 @@
       }
     },
     {
+      "id": "pipeline-v1.test",
+      "label": "Test lane build ended",
+      "group": "builds",
+      "app": "console",
+      "source": "Pipeline v1",
+      "description": "A build in the test lane ended: reported failed (a warning saying what broke, e.g. CI still red past the fix cap with every fix attempt and what is left for a look) or landed (the happy-path drill). The test lane raises no stuck alerts; the whole run is in Build Studio's test log.",
+      "match": {
+        "source": "pipeline-v1",
+        "keyPrefix": "pipeline-v1:test:"
+      }
+    },
+    {
+      "id": "pipeline-v1.limit",
+      "label": "Claude account at its usage limit",
+      "group": "builds",
+      "app": "console",
+      "source": "Pipeline v1",
+      "description": "A pipeline run ended on a usage limit (5-hour, weekly, a model's own, or out of credit). Told once per account as a warning: which account, until when, and which build moved to another account or waits. No try is used, nothing is failed and nothing is relaunched on that account before its reset (no spin); the alert resolves when the account has worked again.",
+      "match": {
+        "source": "pipeline-v1",
+        "keyPrefix": "pipeline-v1:limit:"
+      }
+    },
+    {
       "id": "pipeline-v1.signin",
       "label": "Claude account needs a sign-in",
       "group": "builds",

@@ -8,7 +8,9 @@
   `<data>/briefs/<build id>-<step id>.md`, and nothing else is handed over;
 - headless Claude through `deploy/claude-headless.sh` (a worker login, never an API key) with `--model` = the step's
   model, else the build's, else the policy default, and **only** a model the policy allows (Opus or Fable, read from
-  `framework/schemas/model-policy.json`): anything else is refused, never coerced down.
+  `framework/schemas/model-policy.json`): anything else is refused, never coerced down. A step with no brief is
+  refused too (the brief is all the run is given). `run_step` reports either refusal as the step **failed** (nothing
+  started, no try used), so the build fails with the reason instead of holding the line.
 
 `finish_step(item, step_id, worktree, since)` is the step's report (`steps: [{id, status, result, files}]`) worked out
 from the worktree's git diff since `since` (the commit the step started from) plus untracked files. The check: a step
@@ -94,6 +96,9 @@ def launch_plan(item: dict[str, Any], step_id: str) -> dict[str, Any]:
     prepare: [argv…], argv, cwd}. Pure apart from reading the policy and whether the worktree exists."""
     bid, step = _ids(item, step_id)
     model, model_id = pick_model(step, item)
+    if not str(step.get("brief") or "").strip():
+        raise ValueError(f"step {step.get('title') or step_id} has no brief: there is nothing to hand the run "
+                         "(Build Studio writes every step's brief when it hands the build over)")
     r, d = root(), data_dir()
     wt = d / "worktrees" / bid
     branch = f"claude/pv1-{bid}"
@@ -211,6 +216,30 @@ def cleanup(bid: str) -> list[str]:
             _git(r, "branch", "-D", br)
             out.append(br)
         except RuntimeError:
+            pass
+    return out
+
+
+def leftovers(bid: str) -> list[str]:
+    """What a build still has on this host after cleanup: its worktrees, local branches and brief files ([] = none)."""
+    if not ID_RE.match(bid or ""):
+        raise ValueError("a build id is required")
+    d, wts = data_dir(), data_dir() / "worktrees"
+    left = [str(w) for w in sorted([wts / bid, *wts.glob(f"{bid}-fix*")]) if w.exists()]
+    left += _git(root(), "branch", "--list", f"claude/pv1-{bid}", f"claude/pv1-{bid}-fix*", "--format=%(refname:short)")
+    return left + [str(f) for f in sorted((d / "briefs").glob(f"{bid}-*.md"))]
+
+
+def remove_briefs(bid: str) -> list[str]:
+    """Remove a build's brief files (<data>/briefs/<build id>-<step>.md, its jam-fix and fix-run briefs too)."""
+    if not ID_RE.match(bid or ""):
+        raise ValueError("a build id is required")
+    out = []
+    for f in sorted((data_dir() / "briefs").glob(f"{bid}-*.md")):
+        try:
+            f.unlink()
+            out.append(str(f))
+        except OSError:
             pass
     return out
 

@@ -12,7 +12,8 @@ Order, per build already in the pipeline (Build Studio's cap is 1, so normally o
     testing    -> a green fix PR is merged in (merge_fix), else the CI is read (check_ci: green -> built, red -> fix-pr)
     fix-pr     -> an ended fix run becomes its own PR (collect_fix), else the next fix run starts (fix_pr; past the
                   fix cap the build is reported failed)
-    built      -> land: merge the PR into main (landing -> landed)
+    built      -> land: merge the PR into main (landing -> landed); a PR that conflicts with main (main moved while
+                  the build ran) goes to fix-pr instead, where the fix run merges main in and resolves it
     landing    -> land carries on
 
 then, when the brake has room (not paused, under the cap), the head of the queue is split (split_next) and the pass
@@ -25,8 +26,9 @@ too is the step failed, and the driver then reports the **build failed** (`fail_
 next queued build is taken in the same pass.
 
 **Never skip a queued build, never silent.** Anything else that can't move holds the line (the cap keeps the queue
-waiting behind it) and is listed in `stuck`: a step that has run longer than STEP_MAX_S, a run that has written nothing
-for QUIET_MAX_S, a re-run that could not start, CI waiting longer than CI_MAX_S, or a piece that refused or failed
+waiting behind it) and is listed in `stuck`: a step that has run longer than STEP_MAX_S, a run still reported quiet for
+over QUIET_MAX_S (a fallback: `collect` stops a run that has written nothing for jam.HANG_S and re-runs it like a crash,
+so it is listed in `fixing`, never left waiting), a re-run that could not start, CI waiting longer than CI_MAX_S, or a piece that refused or failed
 (anything but a brake refusal). Every `stuck` and `fixing` entry is {id, title, why, reason, doing, since?}: `reason`
 is a short stable word for the cause (one alert per build and reason), `doing` says what the driver is already doing
 about it, `since` (epoch seconds) is when it began when the driver knows. drive.py tells Brett (STUCK_ALERT_S there).
@@ -35,8 +37,32 @@ again on the next account the routing allows for the same model, or the build wa
 listed in `signin` as {id, title, account, state: wait | moved | probe, why, doing}: `wait` holds the line (nothing
 behind it is taken, nothing is failed), `moved` runs on another account, `probe` is the first minutes of a run that
 tries the account again. drive.py tells Brett once per account which one needs a sign-in.
+**An account at its usage limit (5-hour, weekly, a model's own, out of credit) is handled the same way, and never
+spins:** no try is used, the run moves to another account free for its model or the build waits until the limit
+resets (jam.too_soon: never relaunched on the account that just hit it); its `signin` entries carry `kind: usage`, and
+drive.py tells Brett once per account that it is out and until when (a warning: nothing needs his hands).
+
+**GitHub trouble never fails a build and never forces anything.** A piece that failed on GitHub answers `github` =
+auth | rate | net | refused | gh | ci-none (server/prci.py classify; ci-none = check_ci dispatched CI again and still no
+run started). The build holds the line under reason `github-<kind>` (one alert per build and kind) with GITHUB[kind]
+saying what is being done and what Brett can do; every pass tries the same piece again from where it stopped (a pushed
+branch pushes as a no-op, a PR GitHub already made is found, never a second one), so it moves on by itself once GitHub
+answers.
 
 While paused only the reads run: ended step runs are collected and CI is read; nothing starts, merges or lands.
+
+**VPS under heavy load: the throttle slows every build evenly, nothing gets killed.** Each pass starts with
+`pv.throttle.check()` (server/throttle.py): when the load per CPU or the free memory crosses its line, every pipeline
+run (steps, jam-fix tries and fix runs, both lanes) is reniced to the same value, so they share what is left evenly and
+the console and apps come first; when it clears they are put back. While it is on, no run is stopped as hung and no
+"quiet" stuck alert is raised (a slowed run is expected to be quiet); nothing is paused, failed or held back. The pass
+carries `throttle` ({on, perCpu, memAvailPct, runs, note}) and says it in its note.
+
+**Lanes.** `drive(pv, lane=...)` is one pass over one lane (live, the default, or test), every piece working through
+`pv.use_lane(lane)`: that lane's queue, running builds and brake only. drive.py runs the live pass, then the test
+lane's. A test build is over at built (Build Studio stops listing it as running, so it frees the test lane's slot by
+itself and is never landed), unless it was sent with land: true: then it is landed like a live one; the live line never
+waits on the test lane, and the other way round.
 """
 from __future__ import annotations
 
@@ -69,7 +95,21 @@ def _doing(label: Any) -> str:
             "re-run fail, the build is reported failed and the next queued build starts")
 
 
+GITHUB = {
+    "net": "GitHub did not answer (a timeout, DNS or a GitHub outage); it tries again every pass and moves on by itself once GitHub answers",
+    "rate": "GitHub's shared API limit is spent; it tries again every pass and moves on by itself once the limit resets",
+    "auth": ("GitHub refused the login (the GitHub App token on the host is dead, expired or under-scoped); it tries again every pass. "
+             "The systems check's GitHub key check refreshes it, or reconnect it in Settings → Plugins → GitHub"),
+    "refused": ("GitHub refused the push (a protected branch, a pre-receive hook such as a file over the size limit, or the branch moved "
+                "on GitHub); nothing is force-pushed. It tries again every pass; look at the branch, or give up on the build in Build Studio"),
+    "ci-none": ("no CI run started for the PR's head even after CI was dispatched again; GitHub Actions may be off, the workflow "
+                "disabled or its runs refused at start. It reads CI every pass and moves on by itself once a run starts"),
+    "gh": "gh failed; it tries again every pass. " + WAITS,
+}
+
+
 BACK = "it runs again by itself when the account is back; nothing is failed and no try is used"
+LIMIT_BACK = "nothing is relaunched on it before then (no spin), nothing is failed and no try is used"
 
 
 def advance(pv: Any, b: dict[str, Any], paused: bool, now: float, did: list[str], stuck: dict[str, dict],
@@ -92,14 +132,22 @@ def advance(pv: Any, b: dict[str, Any], paused: bool, now: float, did: list[str]
         doing = {"wait": "the build waits for the account; " + BACK, "moved": "the run moved to another account on the same model; no try is used",
                  "probe": "the account is being tried again; no try is used"}[state]
         for a in x["accounts"]:
-            signin[f"{bid}:{a}"] = {"id": bid, "title": title, "account": a, "state": state, "why": f"{what}: {x.get('why') or x.get('note') or ''}"[:300], "doing": doing}
+            limit = (x.get("kinds") or {}).get(a) == "usage"
+            do = {"wait": "the build waits for the account's limit to reset or another account to be free for its model; " + LIMIT_BACK,
+                  "moved": "the run moved to another account on the same model, away from the account at its limit; no try is used",
+                  "probe": "the account's limit has reset and it is being tried again; no try is used"}[state] if limit else doing
+            signin[f"{bid}:{a}"] = {"id": bid, "title": title, "account": a, "state": state, "why": f"{what}: {x.get('why') or x.get('note') or ''}"[:300], "doing": do,
+                                    **({"kind": "usage"} if limit else {})}
         return True
 
     def call(name: str, fn: Callable[..., dict], *a: Any, **k: Any) -> dict[str, Any]:
         nonlocal moved
         r = fn(*a, **k) or {}
         state = r.get("state")
-        if _bad(r):
+        if _bad(r) and r.get("github") and not r.get("refused"):
+            kind = str(r["github"]) if r["github"] in GITHUB else "gh"
+            hold(f"github-{kind}", f"{name}: {r.get('note') or state}", GITHUB[kind])
+        elif _bad(r):
             hold(name, f"{name}: {r.get('refused') or r.get('note') or state}", "it tries again every pass; " + WAITS)
         elif state in ("started", "opened", "merged", "landed", "abandoned") or r.get("reported") or (name in ("fix-pr", "fail", "run-step") and state == "failed"):
             moved = True
@@ -107,6 +155,20 @@ def advance(pv: Any, b: dict[str, Any], paused: bool, now: float, did: list[str]
             if events is not None and ((name == "land" and state == "landed") or (name in ("fix-pr", "fail") and state == "failed")):
                 events.append({"kind": state, "id": bid, "title": title, "note": str(r.get("note") or "")[:300]})
         return r
+
+    if b.get("stop") and hasattr(pv, "stop"):   # recalled while running: stop and clear it, even while paused; nothing else
+        r = pv.stop(bid)
+        if r.get("state") == "stopped":
+            did.append(f"{title}: {r.get('note')}"[:300])
+            return True
+        if r.get("github") and not r.get("refused"):
+            kind = str(r["github"]) if r["github"] in GITHUB else "gh"
+            hold(f"github-{kind}", f"stop: {r.get('note')}", GITHUB[kind])
+        else:
+            hold("stop", f"stop: {r.get('refused') or r.get('note') or r.get('state')}", "it tries again every pass until nothing is left")
+        if r.get("stoppedRuns") or r.get("closed") or r.get("removed"):
+            did.append(f"{title}: stopping, part done ({r.get('note')})"[:300])
+        return False   # the rest waits for the next pass (another round now would only hit the same trouble)
 
     if st == "splitting":
         if paused:
@@ -143,7 +205,7 @@ def advance(pv: Any, b: dict[str, Any], paused: bool, now: float, did: list[str]
             elif w.get("stage") not in (None, "t1"):
                 fixing[bid] = {"id": bid, "title": title, "reason": f"step-{w.get('step')}", "why": f"step {step}: {w.get('why') or ''}"[:300],
                                "doing": "waiting to re-run it: the pipeline is paused" if w.get("held") else _doing(w.get("try"))}
-            if not w.get("held") and (w.get("quietS") or 0) > QUIET_MAX_S:
+            if not w.get("held") and not w.get("throttled") and (w.get("quietS") or 0) > QUIET_MAX_S:
                 hold(f"quiet-{w.get('step')}", f"step {step}: its run ({w.get('name')}) has written nothing for {int(w['quietS']) // 60} min",
                      "nothing yet: the run may be waiting for a Claude account or may have died without a word; look at it in the Terminal, or give up on the build",
                      now - float(w["quietS"]))
@@ -197,10 +259,26 @@ def advance(pv: Any, b: dict[str, Any], paused: bool, now: float, did: list[str]
     return False
 
 
-def drive(pv: Any, now: float | None = None) -> dict[str, Any]:
-    """One pass. Returns {at, did: [lines], stuck: [{id, title, why, reason, doing, since?}], fixing: [the same, for
-    builds the jam fix is working on], signin: [{id, title, account, state, why, doing}: accounts that need a sign-in],
-    events: [{kind: landed | failed, id, title, note}], paused, note}."""
+def drive(pv: Any, now: float | None = None, lane: str = "live") -> dict[str, Any]:
+    """One pass over one lane. Returns {at, lane, did: [lines], stuck: [{id, title, why, reason, doing, since?}], fixing:
+    [the same, for builds the jam fix is working on], signin: [{id, title, account, state, why, doing}: accounts that
+    need a sign-in], events: [{kind: landed | failed, id, title, note}], paused, note}."""
+    use = getattr(pv, "use_lane", None)
+    if use is None:
+        if lane != "live":
+            raise ValueError("this pipeline has no lanes")
+        return _drive(pv, now, lane)
+    with use(lane):
+        return _drive(pv, now, lane)
+
+
+def _emergency_head(s: Any) -> bool:
+    """Whether the build the brake hands out next is an emergency send (it never waits behind a stuck build)."""
+    nxt = s.next(1)
+    return bool(nxt and nxt[0].get("emergency"))
+
+
+def _drive(pv: Any, now: float | None, lane: str) -> dict[str, Any]:
     import time
     now = time.time() if now is None else now
     s = pv.studio()
@@ -209,7 +287,9 @@ def drive(pv: Any, now: float | None = None) -> dict[str, Any]:
     stuck: dict[str, dict] = {}
     fixing: dict[str, dict] = {}
     signin: dict[str, dict] = {}
+    limited: set[str] = set()
     paused = False
+    thr = _throttle(pv, did)
     for _ in range(PASSES):
         c = s.control()
         paused = bool(c.get("paused"))
@@ -222,9 +302,16 @@ def drive(pv: Any, now: float | None = None) -> dict[str, Any]:
             stuck.pop(b["id"], None), fixing.pop(b["id"], None)  # each round says afresh what holds this build
             moved = advance(pv, b, paused, now, did, stuck, events, fixing, signin) or moved
         waiting = sorted({x["account"] for x in signin.values() if x["state"] == "wait"})
-        if not paused and c.get("room", 0) > 0 and not stuck and not waiting:
+        limited = {x["account"] for x in signin.values() if x.get("kind") == "usage"}
+        # every slot full (or the line held by a stuck build): an emergency send at the head still starts at once, in
+        # the emergency lane (Build Studio's model.take; `startable` counts it)
+        if not paused and c.get("startable", c.get("room", 0)) > 0 and not waiting and (not stuck or _emergency_head(s)):
             r = pv.split_next()
-            if r.get("took") and r.get("ok"):
+            if r.get("took") and r.get("ok") and r.get("state") == "failed":   # an empty plan: failed at once, the line moves on
+                moved = True
+                did.append(f"{r.get('title') or r['took']}: failed from the queue, {r.get('note')}")
+                events.append({"kind": "failed", "id": r["took"], "title": r.get("title") or r["took"], "note": str(r.get("note") or "")[:300]})
+            elif r.get("took") and r.get("ok"):
                 moved = True
                 did.append(f"{r.get('title') or r['took']}: taken from the queue, {r.get('note')}")
             elif r.get("refused"):
@@ -234,6 +321,26 @@ def drive(pv: Any, now: float | None = None) -> dict[str, Any]:
             break
     c = s.control()
     note = ("paused" + (f": {c['why']}" if c.get("why") else "")) if c.get("paused") else (
-        f"{len(stuck)} stuck, holding the line" if stuck else f"waiting for an account ({', '.join(f'{a} needs a sign-in' for a in waiting)})" if waiting else (f"{len(fixing)} fixing itself" if fixing else (f"{c.get('active', 0)} of {c.get('cap')} running" if c.get("active") else "idle")))
-    return {"at": datetime.fromtimestamp(now, timezone.utc).isoformat().replace("+00:00", "Z"), "did": did,
-            "stuck": list(stuck.values()), "fixing": list(fixing.values()), "signin": list(signin.values()), "events": events, "paused": bool(c.get("paused")), "note": note}
+        f"{len(stuck)} stuck, holding the line" if stuck else f"waiting for an account ({', '.join(f'{a} is out on its usage limit' if a in limited else f'{a} needs a sign-in' for a in waiting)})" if waiting else (f"{len(fixing)} fixing itself" if fixing else (f"{c.get('active', 0)} of {c.get('cap')} running" if c.get("active") else "idle")))
+    if c.get("held") and not c.get("paused"):
+        note += "; " + "; ".join(f"{h['title']} held: {h['why']}" for h in c["held"][:3])
+    if thr.get("on"):
+        note += f"; throttled: {thr.get('runs', 0)} run{'' if thr.get('runs') == 1 else 's'} slowed evenly (load {thr.get('perCpu')} per CPU), nothing killed"
+    return {"at": datetime.fromtimestamp(now, timezone.utc).isoformat().replace("+00:00", "Z"), "lane": lane, "did": did,
+            "stuck": list(stuck.values()), "fixing": list(fixing.values()), "signin": list(signin.values()), "events": events, "paused": bool(c.get("paused")), "note": note,
+            **({"throttle": thr} if thr else {})}
+
+
+def _throttle(pv: Any, did: list[str]) -> dict[str, Any]:
+    """The heavy-load throttle's look for this pass (server/throttle.py), {} when the pipeline has none or it could not
+    read the host. A change (slowed or put back) is a line in `did`."""
+    t = getattr(pv, "throttle", None)
+    if t is None:
+        return {}
+    try:
+        r = t.check()
+    except Exception as e:  # noqa: BLE001 — never holds a pass: the runs just keep their speed
+        return {"on": False, "note": f"load not read ({str(e)[:120]})"}
+    if r.get("slowed") or r.get("restored"):
+        did.append(str(r.get("note") or "")[:240])
+    return r

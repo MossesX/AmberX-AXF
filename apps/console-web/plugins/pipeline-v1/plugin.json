@@ -128,6 +128,12 @@
         "description": "Report a build in the pipeline failed by hand: {id, why?}. A stuck build holds the line until it moves or Brett gives up on it; failed frees the line and he can re-plan it in Build Studio."
       },
       {
+        "route": "POST /stop",
+        "id": "stop",
+        "title": "Stop a recalled running build and clear what it left",
+        "description": "For a build recalled in Build Studio while running (it carries stop): {id?, dryRun?, lane?} (default the first one asked to stop). Stops its headless runs (steps, jam-fix tries, fix runs), closes every open PR from its branches with a comment (never merged), deletes its branches on origin and removes its worktrees, local branches and brief files, then reports it back to planned or pending. GitHub trouble or anything still there: nothing is reported and the next pass tries again. The driver runs it by itself, even while paused."
+      },
+      {
         "route": "POST /driver",
         "id": "driver",
         "title": "What the driver's last pass did (posted by the driver)",

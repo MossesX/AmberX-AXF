@@ -5,6 +5,12 @@
                                                      build_studio_rules + build_studio_apps, head in store_heads)
   archive  plugins/build-studio/archive/<id>.json   one key per archived plan, step or old build record
                                                      (axf-data: build_studio_archive, one row each)
+  test log plugins/build-studio/test-log/<run>.json one key per run of a test-lane build (build-studio-test-run@1:
+                                                     who sent it, every report, how it ended; axf-data:
+                                                     build_studio_test_log, one row per run, the events in extra)
+
+A change to a test-lane build leaves its events on the document (`_log`, model._log); save() writes them to their
+test-log rows in the same data-batch@1 write as the store document, so the log never misses or invents a move.
 
 Reading live data never reads the archive. A move between the two (archive, unarchive, send from the archive) is one
 data-batch@1 write: the store document and the archive key land together or not at all. One process lock serialises
@@ -26,6 +32,9 @@ FOLDER = "build-studio"
 STORE = "store.json"
 ARCHIVE_DIR = "archive"
 ARCHIVE_TABLE = "build_studio_archive"
+TEST_LOG_DIR = "test-log"
+TEST_LOG_TABLE = "build_studio_test_log"
+TEST_LOG_LIGHT = ("id", "build", "title", "lane", "state", "startedBy", "startedAt", "finishedAt", "updatedAt", "steps")
 LIGHT = ("id", "kind", "title", "status", "sourceSet", "sourceId", "archivedAt", "archivedBy", "reason", "plan")
 LOCK = threading.RLock()
 
@@ -44,8 +53,53 @@ class Store:
     def save(self, doc: dict) -> dict:
         doc["rev"] = int(doc.get("rev") or 0) + 1
         A.sync(doc)   # a 'new app' plan made or changed in this write adds its app with it
-        self.pd.write_json(STORE, doc, indent=1)
+        rows = self._log_rows(doc)
+        if rows:
+            ds.batch([{"op": "put", "path": self.pd.path(STORE), "data": doc}, *({"op": "put", "path": self._log_path(r["id"]), "data": r} for r in rows)])
+        else:
+            self.pd.write_json(STORE, doc, indent=1)
         return doc
+
+    # ── the test log ──
+    def _log_path(self, run_id: str):
+        return self.pd.path(f"{TEST_LOG_DIR}/{run_id}.json")
+
+    def _log_rows(self, doc: dict) -> list[dict]:
+        """The test-log rows this write changes (the events model._log left on the document), taken off the document."""
+        rows: dict[str, dict] = {}
+        for e in doc.pop("_log", None) or []:
+            if e["run"] not in rows and not e.get("start"):
+                rows[e["run"]] = self.test_log_get(e["run"]) or {}
+            rows[e["run"]] = M.test_log_row(rows.get(e["run"]), e)
+        return list(rows.values())
+
+    def test_log_get(self, run_id: str) -> dict | None:
+        if not run_id or "/" in run_id or run_id.startswith("."):
+            return None
+        r = ds.read_json(self._log_path(run_id), None)
+        return r if isinstance(r, dict) else None
+
+    def test_log_list(self, build: str = "", state: str = "", limit: int = 50) -> dict:
+        """Every test-lane run without its events (newest first): `build` id, `state`, at most `limit`."""
+        rows: list[dict] | None = None
+        if ds.remote_mode(self._log_path("probe")):
+            try:
+                rows = ds.rows_all(TEST_LOG_TABLE, fields=list(TEST_LOG_LIGHT), order="-startedAt")
+            except ds.DataStoreError:
+                rows = None
+        if rows is None:
+            rows = []
+            for rel in ds.list_files(self.pd.path(TEST_LOG_DIR)):
+                r = ds.read_json(self.pd.path(f"{TEST_LOG_DIR}/{rel}"), None)
+                if isinstance(r, dict) and r.get("id"):
+                    rows.append({**{k: r.get(k) for k in TEST_LOG_LIGHT if k in r}, "events": len(r.get("events") or [])})
+        rows = sorted(rows, key=lambda r: str(r.get("startedAt") or ""), reverse=True)
+        if build:
+            rows = [r for r in rows if r.get("build") == build]
+        if state:
+            rows = [r for r in rows if r.get("state") == state]
+        limit = max(1, min(int(limit or 50), 500))
+        return {"rows": rows[:limit], "total": len(rows)}
 
     @contextmanager
     def change(self) -> Iterator[dict]:
@@ -113,6 +167,7 @@ class Store:
             doc["rev"] = int(doc.get("rev") or 0) + 1
             A.sync(doc)
             ops.append({"op": "put", "path": self.pd.path(STORE), "data": doc})
+            ops += [{"op": "put", "path": self._log_path(r["id"]), "data": r} for r in self._log_rows(doc)]
         ops += [{"op": "put", "path": self._path(r["id"]), "data": r} for r in put]
         ops += [{"op": "delete", "path": self._path(i)} for i in delete]
         with LOCK:

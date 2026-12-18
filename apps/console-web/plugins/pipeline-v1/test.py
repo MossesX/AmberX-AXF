@@ -16,6 +16,12 @@
 - a dead login is not a crash: a step whose account's login is dead moves to another account without using a try;
   with none left the line waits and no queued build fails; one alert names the account; the step runs again when the
   account is back (the real worker accounts router, deploy/claude-workers.mjs, on scratch accounts).
+- an account out or at its weekly limit is not a crash either, and never spins: the step moves to another account
+  free for its model without using a try, or waits for the reset (nothing relaunched pass after pass, not even when the
+  router lost the mark); one warning per account; the step runs again on its first try when the limit resets.
+
+- bad input never holds the line: a step with no brief or a Sonnet / Haiku model is refused before anything starts
+  (step failed with the reason, no try used), the build is reported failed; an empty plan is failed from the queue.
 
     python3 apps/console-web/plugins/pipeline-v1/test.py
 """
@@ -29,6 +35,7 @@ import sys
 import tempfile
 import types
 from pathlib import Path
+from typing import Any
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[3]
@@ -75,6 +82,9 @@ BS = load(STUDIO_DIR, "studio_for_pipeline_v1_test")
 enabled = {"pipeline-v1": False}
 plugin_services.configure(lambda f: enabled.get(f, True))
 PV = load(HERE, "pipeline_v1_test")
+TH = sys.modules["axf_console_plugins.pipeline_v1_test.throttle"]
+TH_CHECK = TH.check
+TH.check = lambda: {"on": False, "runs": 0, "note": "load normal (test)"}  # never renice this host's real runs from a test
 
 app = FastAPI()
 
@@ -232,6 +242,17 @@ bs("POST", "send", {"id": c2["id"], "to": "queued"})
 r = pv("split-next", {})
 check(r["took"] is None and "full" in r["note"] and item(c2["id"])["status"] == "queued", "full (cap 1, one building): split-next takes nothing")
 check(PV.split_next(dry_run=True)["took"] is None, "in process: split_next() keeps the same brake")
+# 5b. two builds fighting over the same files: room for a second, but it lists b.py, which the building one touched
+bs("POST", "recall", {"id": c2["id"]})
+c3 = bs("POST", "add", {"title": "Same file as a", "steps": [{"title": "y", "files": ["b.py"]}]})["item"]
+bs("POST", "send", {"id": c3["id"], "to": "queued"})
+bs("POST", "pipeline/cap", {"cap": 2, "why": "same-files drill"})
+r = pv("split-next", {})
+check(r["took"] is None and "'Same file as a' held: same files as" in r["note"] and "b.py" in r["note"] and item(c3["id"])["status"] == "queued",
+      "same files: a free slot, but split-next holds the build that would fight the running one over b.py and says why")
+bs("POST", "recall", {"id": c3["id"]})
+bs("POST", "pipeline/cap", {"cap": 1, "why": "back to one"})
+bs("POST", "send", {"id": c2["id"], "to": "queued"})
 
 # 6. empty queue, and Build Studio missing
 bs("POST", "pipeline/report", {"id": a["id"], "status": "failed", "note": "test over"})
@@ -257,11 +278,12 @@ HD = TMP / "headless"
 HD.mkdir()
 stub = HD / "stub.sh"
 stub.write_text("""#!/usr/bin/env bash
-# stand-in for deploy/claude-headless.sh: records its argv, changes $STUB_TOUCH, writes the session-end line
+# stand-in for deploy/claude-headless.sh: records its argv, changes $STUB_TOUCH, deletes $STUB_RM, writes the session-end line
 # exit: the first line of $AXF_HEADLESS_DIR/exits when there is one (one line per launch), else $STUB_EXIT; a log like the launcher's
 name="$2"; printf '%s\\n' "$@" > "$AXF_HEADLESS_DIR/$name.argv"; cp "$4" "$AXF_HEADLESS_DIR/$name.brief"
 q="$AXF_HEADLESS_DIR/exits"; ex="${STUB_EXIT:-0}"; if [ -s "$q" ]; then ex="$(head -1 "$q")"; sed -i 1d "$q"; fi
 for f in $STUB_TOUCH; do echo changed > "$f"; done
+for f in $STUB_RM; do rm -f "$f"; done
 echo "$name" >> "$AXF_HEADLESS_DIR/launches"
 if [ "$ex" = 0 ]; then echo "$name said: all fine" > "$6"; else echo "$name said: boom, exit $ex" > "$6"; fi
 while [ -n "$STUB_HOLD" ] && [ ! -f "$AXF_HEADLESS_DIR/go-$name" ]; do sleep 0.05; done   # held until the test lets it end
@@ -377,6 +399,65 @@ check(r["finished"] and st["status"] == "done" and st["result"].startswith("re-r
 check((HD / "launches").read_text().split().count(f"{n3}-t2") == 1 and len({JM.run_name(n3, x) for x in JM.STAGES}) == 5 and all(len(JM.run_name("x" * 48, x)) <= 48 for x in JM.STAGES),
       "every stage has its own run name (never launched twice, never over the launcher's 48)")
 check(sh("status", "--porcelain", cwd=wd).count("pv1-") == 0, "the tries' logs stay out of git (never a touched file)")
+# a step that hangs with no output is caught and stopped, never waited on: it takes the jam-fix ladder like a crash
+for ref_ in sh("for-each-ref", "--format=%(refname)", f"refs/pv1-jam/{d3}/", cwd=wd).split():
+    sh("update-ref", "-d", ref_, cwd=wd)
+os.environ.update(STUB_HOLD="1", STUB_TOUCH="", STUB_EXIT="0")
+(HD / "exits").write_text("")
+bs("POST", "pipeline/report", {"id": d["id"], "steps": [{"id": d3, "status": "todo", "result": ""}]})
+time.sleep(2.1)  # the same run name ended moments ago: its old session-end line (whole seconds) must stay before this launch
+r = pv("run-step", {"id": d["id"]})
+hn, hlog = r["name"], wd / f"{r['name']}.log"
+for _ in range(100):
+    if hlog.exists():
+        break
+    time.sleep(0.05)
+r = pv("collect", {"id": d["id"]})
+check(not r["retried"] and r["waiting"] and r["waiting"][0]["quietS"] < JM.HANG_S, "a run that is writing is left alone")
+old = time.time() - JM.HANG_S - 120
+os.utime(hlog, (old, old))
+bs("POST", "pipeline/pause", {"why": "hang test"})
+r = pv("collect", {"id": d["id"]})
+check(not r["retried"] and r["waiting"][0]["quietS"] > JM.HANG_S, "paused: a quiet run is not stopped (nothing starts while paused)")
+bs("POST", "pipeline/resume", {})
+stopped, real_stop = [], JM.stop_run
+JM.stop_run = lambda name: (stopped.append(name), f"stopped axf-{name}")[1]
+TH.ACTIVE = True
+r = pv("collect", {"id": d["id"]})
+TH.ACTIVE = False
+check(not stopped and not r["retried"] and r["waiting"][0].get("throttled") and r["waiting"][0]["quietS"] > JM.HANG_S,
+      "VPS under heavy load: a quiet run is never stopped while the throttle is on (nothing gets killed)")
+JM.stop_run = lambda name: (stopped.append(name), (HD / f"go-{name}").touch(), f"stopped axf-{name}")[2]
+r = pv("collect", {"id": d["id"]})
+JM.stop_run = real_stop
+st, rt = step_of(d["id"], 2), (r.get("retried") or [{}])[0]
+check(stopped == [hn] and rt.get("next") == "t2" and rt.get("hung") == f"stopped axf-{hn}" and st["status"] == "running"
+      and st["result"].startswith("try 2 of 3 on fable") and "wrote nothing for 17 min and was stopped" in st["result"],
+      f"hung 17 min: the run is stopped and re-run as try 2 of 3, the step says why ({st.get('result')})")
+(HD / f"go-{hn}-t2").touch()
+for _ in range(100):  # this name ran earlier in the test too: wait for a second end line, not the old one
+    if (HD / "events.jsonl").read_text().count(f'"name":"{hn}-t2"') >= 2:
+        break
+    time.sleep(0.1)
+check("wrote nothing for 17 min and was stopped" in (HD / f"{hn}-t2.brief").read_text(), "try 2's brief says the last run hung and was stopped")
+r = pv("collect", {"id": d["id"]})
+check(r["finished"] and step_of(d["id"], 2)["status"] == "done", "after the hung try the re-run lands: the line moves on")
+os.environ.update(STUB_HOLD="")
+qd = TMP / "quiet"
+qd.mkdir()
+check(JM.quiet_s(qd, "r", now=1000.0) == 0.0 and JM.quiet_s(qd, "r", now=1000.0, start=100.0) == 900.0,
+      "a run that never wrote a word counts as quiet from its launch")
+fake_tmux = TMP / "fakebin"
+fake_tmux.mkdir()
+(fake_tmux / "tmux").write_text('#!/usr/bin/env bash\ncase "$1" in list-sessions) printf "axf-pv1-a-s1\\naxf-pv1-a-s1-120102\\naxf-pv1-a-s10\\nother\\n" ;;'
+                                f' kill-session) echo "$3" >> "{TMP}/killed" ;; esac\n')
+(fake_tmux / "tmux").chmod(0o755)
+path0 = os.environ["PATH"]
+os.environ["PATH"] = f"{fake_tmux}:{path0}"
+said = JM.stop_run("pv1-a-s1")
+os.environ["PATH"] = path0
+check((TMP / "killed").read_text().split() == ["=axf-pv1-a-s1", "=axf-pv1-a-s1-120102"] and said.startswith("stopped axf-pv1-a-s1"),
+      "stop_run kills the run's own tmux session (and its time-stamped twin), never another run's")
 # a launch that fails before a session starts is tried again, then failed
 real_start = LN.start_step
 LN.start_step = lambda plan: (_ for _ in ()).throw(RuntimeError("git worktree add failed: no space"))
@@ -395,14 +476,16 @@ ghs.write_text("""#!/usr/bin/env bash
 # stand-in for gh: logs its argv, answers from the environment
 echo "$*" >> "$AXF_HEADLESS_DIR/gh.log"
 case "$1 $2" in
-  "pr create") echo "${GH_PR_URL:-https://github.com/o/r/pull/77}" ;;
-  "workflow run") exit "${GH_DISPATCH_EXIT:-0}" ;;
+  "pr create") [ -n "$GH_PR_CREATE_ERR" ] && { echo "$GH_PR_CREATE_ERR" >&2; exit 1; }; echo "${GH_PR_URL:-https://github.com/o/r/pull/77}" ;;
+  "pr list") echo "${GH_PR_LIST:-[]}" ;;
+  "workflow run") [ "${GH_DISPATCH_EXIT:-0}" != 0 ] && echo "${GH_DISPATCH_ERR:-HTTP 422: Workflow does not have 'workflow_dispatch' trigger}" >&2; exit "${GH_DISPATCH_EXIT:-0}" ;;
   "pr view") v="GH_PR_VIEW_$3"; m="GH_PR_VIEW_MERGED_$3"
              if [ -n "${!m}" ] && [ -f "$AXF_HEADLESS_DIR/landed-$3" ]; then echo "${!m}"; elif [ -n "${!v}" ]; then echo "${!v}"
              elif [ -n "$GH_PR_VIEW_MERGED" ] && [ -f "$AXF_HEADLESS_DIR/landed" ]; then echo "$GH_PR_VIEW_MERGED"; else echo "$GH_PR_VIEW"; fi ;;
   "pr merge") m="GH_MERGE_INTO_$3"; [ -n "${!m}" ] && git --git-dir "$GH_ORIGIN" update-ref "refs/heads/${!m}" "refs/heads/$(eval echo \\$GH_MERGE_FROM_$3)"
               [ -z "${!m}" ] && [ -n "$GH_MERGE_INTO" ] && git --git-dir "$GH_ORIGIN" update-ref "refs/heads/$GH_MERGE_INTO" "refs/heads/$GH_MERGE_FROM"
               [ "${GH_MERGE_EXIT:-0}" = 0 ] && { [ -n "$GH_PR_VIEW_MERGED" ] && touch "$AXF_HEADLESS_DIR/landed"; touch "$AXF_HEADLESS_DIR/landed-$3"; }; exit "${GH_MERGE_EXIT:-0}" ;;
+  "pr close") [ "${GH_CLOSE_EXIT:-0}" != 0 ] && { echo "${GH_CLOSE_ERR:-HTTP 502: Bad Gateway}" >&2; exit "$GH_CLOSE_EXIT"; }; exit 0 ;;
   "run list") echo "${GH_RUNS:-[]}" ;;
   "run view") case "$*" in *--log-failed*) printf 'console\tbuild\tsome noise\nconsole\tbuild\tError: check-theme.mjs: 1 finding\n' ;;
               *) echo '{"jobs":[{"name":"console","conclusion":"failure"},{"name":"kernel","conclusion":"success"}]}' ;; esac ;;
@@ -579,6 +662,107 @@ r = pv("fix-pr", {"id": e["id"]})
 check(r["state"] == "failed" and item(e["id"])["status"] == "failed" and "fix cap reached" in item(e["id"])["history"][-1].get("why", ""),
       "fix cap: past Build Studio's fixCap the build is reported failed, no fourth fix run")
 
+# 6e2. the test guard: a fix that waters down or deletes a test to go green is caught and refused, never pushed
+FX = sys.modules["axf_console_plugins.pipeline_v1_test.fixer"]
+G = TMP / "guard"
+gsh = lambda *xs: sh(*xs, cwd=G)  # noqa: E731
+G.mkdir()
+gsh("init", "-q")
+(G / ".github/workflows").mkdir(parents=True)
+(G / "framework/spec").mkdir(parents=True)
+(G / "app.py").write_text("def f():\n    return 1\n")
+(G / "test_app.py").write_text("def test_f():\n    assert f() == 1\n    assert f() > 0\n\ndef test_g():\n    assert f() != 2\n")
+(G / "ui.test.ts").write_text("it('works', () => {\n  expect(f()).toBe(1);\n});\n")
+(G / "framework/spec/conform-baseline.json").write_text(json.dumps({"total": 10, "files": {"a.tsx": 4, "b.tsx": 6}}))
+(G / ".github/workflows/ci.yml").write_text("jobs:\n  t:\n    steps:\n      - run: python3 test_app.py\n")
+gsh("add", "-A"); gsh("commit", "-qm", "base")
+g0 = gsh("rev-parse", "HEAD")
+BASE = {p: (G / p).read_text() for p in ("app.py", "test_app.py", "ui.test.ts", "framework/spec/conform-baseline.json", ".github/workflows/ci.yml")}
+
+
+def guard(edits: dict, commit: bool = False, rm: tuple = (), mv: tuple = ()) -> list[str]:
+    """weakened() for one change on top of the base (then the scratch repo goes back to the base)."""
+    gsh("reset", "-q", "--hard", g0); gsh("clean", "-qfd")
+    for p, t in edits.items():
+        (G / p).write_text(t)
+    for p in rm:
+        (G / p).unlink()
+    if mv:
+        gsh("mv", *mv)
+    if commit:
+        gsh("add", "-A"); gsh("commit", "-qm", "fix")
+    return FX.weakened(G, g0)
+
+
+check(guard({"app.py": "def f():\n    return 1  # fixed\n"}) == [], "test guard: a fix to the code alone passes")
+check(guard({"test_app.py": BASE["test_app.py"].replace("f() > 0", "f() >= 1")}) == [], "test guard: a rewritten assertion (same count) passes")
+check(guard({"test_app.py": BASE["test_app.py"] + "\ndef test_h():\n    assert f() == 1\n"}) == [], "test guard: adding tests passes")
+check(guard({"framework/spec/conform-baseline.json": json.dumps({"total": 9, "files": {"a.tsx": 3, "b.tsx": 6}})}) == [], "test guard: a baseline that only goes down passes")
+w = guard({}, rm=("test_app.py",))
+check(w == ["test_app.py: deleted"], f"test guard: a deleted test file is caught ({w})")
+w = guard({}, rm=("test_app.py",), commit=True)
+check(w == ["test_app.py: deleted"], f"test guard: caught when the fix committed the deletion too ({w})")
+w = guard({"test_app.py": BASE["test_app.py"].replace("    assert f() > 0\n", "")})
+check(len(w) == 1 and "removes 1 assertion" in w[0], f"test guard: a removed assertion is caught ({w})")
+w = guard({"test_app.py": "def test_f():\n    assert f() == 1\n    assert f() > 0\n"})
+check(any("removes 1 test" in x for x in w) and any("removes 1 assertion" in x for x in w), f"test guard: a removed test function is caught ({w})")
+w = guard({"test_app.py": "import pytest\n\n@pytest.mark.skip\n" + BASE["test_app.py"]})
+check(len(w) == 1 and "skip" in w[0], f"test guard: a skip marker is caught ({w})")
+w = guard({"ui.test.ts": BASE["ui.test.ts"].replace("it(", "it.skip(")})
+check(any("skip" in x for x in w), f"test guard: it.skip is caught ({w})")
+w = guard({"test_app.py": BASE["test_app.py"].replace("assert f() != 2", "assert True")})
+check(any("always-true" in x for x in w), f"test guard: an assertion made always true is caught ({w})")
+w = guard({"framework/spec/conform-baseline.json": json.dumps({"total": 11, "files": {"a.tsx": 5, "b.tsx": 6}})})
+check(len(w) == 1 and "baseline raised" in w[0] and "/total 10 -> 11" in w[0], f"test guard: a raised ratchet baseline is caught ({w})")
+w = guard({}, rm=("framework/spec/conform-baseline.json",))
+check(w == ["framework/spec/conform-baseline.json: deleted"], f"test guard: a deleted baseline is caught ({w})")
+w = guard({".github/workflows/ci.yml": BASE[".github/workflows/ci.yml"].replace("      - run:", "      - continue-on-error: true\n        run:")})
+check(len(w) == 1 and "ignore a failure" in w[0], f"test guard: CI told to ignore a failure is caught ({w})")
+w = guard({".github/workflows/ci.yml": BASE[".github/workflows/ci.yml"].replace("test_app.py", "test_app.py || true")})
+check(len(w) == 1 and "ignore a failure" in w[0], f"test guard: '|| true' on a CI step is caught ({w})")
+w = guard({}, mv=("test_app.py", "app_cases.py"))
+check(len(w) == 1 and "moved out of the tests" in w[0], f"test guard: a test moved where nothing runs it is caught ({w})")
+try:
+    FX.weakened(G, "not a sha")
+    check(False, "test guard: since must be a commit sha")
+except ValueError:
+    check(True, "test guard: since must be a commit sha")
+
+# the guard in the pipeline: the fix run deletes the build's test -> collect-fix refuses it, nothing pushed, the next brief says why
+wd = bs("POST", "add", {"title": "Water me down", "steps": ["edit m and its test"]})["item"]
+bs("POST", "step-edit", {"id": wd["id"], "step": wd["steps"][0]["id"], "patch": {"files": ["m.py", "test_m.py"]}})
+bs("POST", "send", {"id": wd["id"], "to": "queued"})
+pv("split-next", {})
+os.environ.update(STUB_TOUCH="m.py test_m.py", STUB_EXIT="0", STUB_RM="", GH_PR_URL="https://github.com/o/r/pull/86")
+pv("run-step", {"id": wd["id"]})
+wait_end(f"pv1-{wd['id']}-{wd['steps'][0]['id']}")
+pv("collect", {"id": wd["id"]})
+pv("open-pr", {"id": wd["id"]})
+wdh = sh("rev-parse", "HEAD", cwd=TMP / "pv1/worktrees" / wd["id"])
+os.environ["GH_RUNS"] = json.dumps([{"databaseId": 86, "status": "completed", "conclusion": "failure", "url": "https://github.com/o/r/actions/runs/86", "headSha": wdh}])
+pv("check-ci", {"id": wd["id"]})
+check(item(wd["id"])["status"] == "fix-pr", "test guard drill: the build's PR went red -> fix-pr")
+os.environ.update(STUB_TOUCH="m.py", STUB_RM="test_m.py", GH_PR_URL="https://github.com/o/r/pull/87")
+r = pv("fix-pr", {"id": wd["id"]})
+wait_end(r["name"])
+check(r["state"] == "started" and "refuses a fix that deletes or skips a test" in (HD / f"{r['name']}.brief").read_text(), "test guard drill: fix 1 starts; its brief says a weakened fix is refused")
+n_gh = (HD / "gh.log").read_text().count("pr create")
+r = pv("collect-fix", {"id": wd["id"]})
+it = item(wd["id"])
+wbr = f"claude/pv1-{wd['id']}-fix1"
+check(r["state"] == "abandoned" and r.get("weakened") == ["test_m.py: deleted"] and "refused" in r["note"]
+      and it["status"] == "fix-pr" and it["build"]["fixPrs"][-1]["state"] == "refused" and it["build"]["fixPrs"][-1]["number"] is None,
+      f"test guard drill: the fix that deletes the test is caught and refused (fixPr refused, counts toward the cap, status stays fix-pr) ({r.get('note')})")
+check((HD / "gh.log").read_text().count("pr create") == n_gh and not sh("--git-dir", str(TMP / "origin.git"), "branch", "--list", wbr)
+      and not (TMP / "pv1/worktrees" / f"{wd['id']}-fix1" / "test_m.py").exists() and (TMP / "pv1/worktrees" / f"{wd['id']}-fix1").is_dir(),
+      "test guard drill: nothing was pushed and no PR opened; the refused worktree is kept for a look")
+check("weakens the checks" in it["build"]["pipeline"]["note"] and "test_m.py: deleted" in it["build"]["pipeline"]["note"], "test guard drill: Build Studio's note says what was refused and why")
+os.environ.update(STUB_RM="")
+r = pv("fix-pr", {"id": wd["id"], "dryRun": True})
+check(r["attempt"] == 2 and "was refused because it weakened the checks" in r["brief"], "test guard drill: the next attempt's brief says the last one was refused and why")
+bs("POST", "pipeline/report", {"id": wd["id"], "status": "failed", "note": "test guard drill over"})
+check("fix 1 refused" in PV.cap_note(it, 3), "fix cap note: a refused attempt is named as refused")
+
 # 6g. land: a built build's PR is merged into main at the head whose CI went green, landing -> landed, cleaned up
 def to_built(title: str, pr: int) -> tuple[str, str, str]:
     """A fresh one-step build taken all the way to built through the pieces (stub launcher, stub gh)."""
@@ -612,7 +796,7 @@ os.environ.update(GH_PR_VIEW=json.dumps({"state": "OPEN", "baseRefName": "main",
                   GH_PR_VIEW_MERGED=json.dumps({"state": "MERGED", "baseRefName": "main", "headRefName": lbr, "headRefOid": lhead, "mergeCommit": {"oid": "c" * 40}}),
                   GH_MERGE_EXIT="1")
 r = pv("land", {"id": lid})
-check(r["state"] == "failed" and item(lid)["status"] == "built", f"land: a merge gh refuses (a conflict) leaves it built, holding the line ({r.get('note')})")
+check(r["state"] == "failed" and item(lid)["status"] == "built", f"land: a merge gh refuses for anything but a conflict (a check) leaves it built, holding the line ({r.get('note')})")
 bs("POST", "pipeline/pause", {"why": "test"})
 check(pv("land", {"id": lid})["state"] == "refused" and item(lid)["status"] == "built", "land: refused while paused")
 bs("POST", "pipeline/resume", {})
@@ -645,6 +829,57 @@ r = pv("give-up", {"id": gid, "why": "test"})
 check(r["state"] == "failed" and item(gid)["status"] == "failed" and "given up: test" in item(gid)["history"][-1].get("why", ""),
       "give-up: a build in the pipeline is reported failed by hand (frees the line)")
 check(pv("give-up", {"id": "p-nope"})["state"] == "none", "give-up: an id not in the pipeline answers none")
+
+DR_STOP = (sys.modules.get("axf_console_plugins.pipeline_v1_test.driver") or importlib.import_module("axf_console_plugins.pipeline_v1_test.driver")).drive
+# 6h2. recall a running build: stop clears its runs, PRs, branches, worktrees and briefs, then reports it back
+sid, shead, sbr = to_built("Stop me", 95)
+swt, sfx = TMP / "pv1/worktrees" / sid, TMP / "pv1/worktrees" / f"{sid}-fix1"
+sh("push", "-q", "origin", f"{sbr}:refs/heads/{sbr}-fix1", cwd=swt)
+sh("worktree", "add", "-q", "-b", f"{sbr}-fix1", str(sfx), "HEAD", cwd=swt)
+(TMP / "pv1/briefs" / f"{sid}-fix1.md").write_text("fix brief")
+stmux = TMP / "stopbin"
+stmux.mkdir()
+s1n = f"pv1-{sid}-{item(sid)['steps'][0]['id']}"[:LN.NAME_MAX]
+(stmux / "tmux").write_text(f'#!/usr/bin/env bash\ncase "$1" in list-sessions) [ -f "{TMP}/stop-killed" ] || printf "axf-{s1n}\\naxf-pv1-{sid}-fix1-120102\\naxf-pv1-other-s1\\nother\\n" ;;'
+                            f' kill-session) echo "$3" >> "{TMP}/stop-killed" ;; esac\n')
+(stmux / "tmux").chmod(0o755)
+check(pv("stop", {"id": sid})["state"] == "refused" and item(sid)["status"] == "built", "stop: a build nobody recalled is refused")
+r = bs("POST", "recall", {"id": sid, "why": "drill"})
+check(r["item"]["status"] == "built" and r["item"]["stop"]["to"] == "planned" and r["item"]["build"]["pipeline"]["state"] == "stopping",
+      "recall on a running build: it keeps its status, gets stop, and the adapter answers stopping")
+r = pv("stop", {"id": sid, "dryRun": True})
+check(r["state"] == "plan" and r["prs"] == [95] and s1n in r["runs"] and f"pv1-{sid}-fix1" in r["runs"] and swt.is_dir(), "stop dry run: names its runs and PRs, touches nothing")
+other = f"claude/pv1-{sid}x"
+os.environ.update(PATH=f"{stmux}:{path0}", GH_CLOSE_EXIT="1", GH_PR_LIST=json.dumps([
+    {"number": 95, "url": "u95", "headRefName": sbr}, {"number": 96, "url": "u96", "headRefName": f"{sbr}-fix1"}, {"number": 97, "url": "u97", "headRefName": other}]))
+r = pv("stop", {"id": sid})
+check(r["state"] == "failed" and r.get("github") == "net" and item(sid)["status"] == "built" and item(sid).get("stop") and swt.is_dir()
+      and sh("ls-remote", "--heads", str(TMP / "origin.git"), sbr, cwd=SCR), f"stop: GitHub trouble closing a PR reports nothing and leaves the rest for the next pass ({r.get('note')})")
+os.environ["GH_CLOSE_EXIT"] = "0"
+(TMP / "stop-killed").unlink(missing_ok=True)
+r = pv("stop", {"id": sid})
+it = item(sid)
+log = (HD / "gh.log").read_text()
+killed = (TMP / "stop-killed").read_text().split() if (TMP / "stop-killed").exists() else []
+check(r["state"] == "stopped" and it["status"] == "planned" and not it.get("stop") and it["steps"][0]["status"] == "todo" and not it.get("pr")
+      and it["build"]["stopped"]["pr"] == 95 and it["build"]["stopped"]["closed"] == ["PR #95", "PR #96"], f"stop: back to planned, steps to do, PR gone from the build ({r.get('note')})")
+check("pr close 95 --comment" in log and "pr close 96 --comment" in log and "pr close 97" not in log and "Recalled in Build Studio" in log and not re.search(r"pr merge 95|--admin|--force", log),
+      "stop: closes the build's PR and its fix PR with a comment (never merges), never another build's PR")
+check(killed == [f"=axf-{s1n}", f"=axf-pv1-{sid}-fix1-120102"], f"stop: stops exactly its own runs' sessions ({killed})")
+check(not swt.exists() and not sfx.exists() and not sh("ls-remote", "--heads", str(TMP / "origin.git"), f"{sbr}*", cwd=SCR)
+      and not sh("branch", "--list", f"{sbr}*", cwd=SCR) and not list((TMP / "pv1/briefs").glob(f"{sid}-*.md")) and LN.leftovers(sid) == [],
+      f"stop: nothing left behind: worktrees, local and remote branches and briefs are gone ({r.get('removed')})")
+check(pv("stop", {"id": sid})["state"] == "none", "stop: once stopped it is not in the pipeline any more")
+# the driver stops a recalled build on its own, even while paused
+did, _dh, dbr = to_built("Stop me by driver", 98)
+os.environ["GH_PR_LIST"] = json.dumps([{"number": 98, "url": "u98", "headRefName": dbr}])
+bs("POST", "recall", {"id": did, "to": "pending"})
+bs("POST", "pipeline/pause", {"why": "stop drill"})
+o = DR_STOP(PV)
+check(item(did)["status"] == "pending" and not (TMP / "pv1/worktrees" / did).exists() and any("stopped and cleared" in d for d in o["did"]),
+      f"driver: a recalled running build is stopped and cleared on the next pass, even while paused ({o['did']})")
+bs("POST", "pipeline/resume", {})
+os.environ.update(PATH=path0, GH_PR_LIST="[]")
 
 # 6i. the driver: passes call the pieces in order, a queued build goes all the way to landed on its own
 DR = sys.modules["axf_console_plugins.pipeline_v1_test.driver"] if "axf_console_plugins.pipeline_v1_test.driver" in sys.modules else importlib.import_module("axf_console_plugins.pipeline_v1_test.driver")
@@ -750,6 +985,18 @@ PV.driver_seen({**o, "fixing": [{"id": "p-x", "title": "X", "why": "w", "doing":
 st = bs("GET", "pipeline/status")["pipeline"]
 check(st["state"] == "stuck" and "holding the line" in st["note"] and "Fixing itself: X: try 2 of 3 is running" in st["note"],
       f"Build Studio's pipeline status shows the driver's pass, what is stuck and what is fixing itself ({st['note'][:120]})")
+TH.check = lambda: {"on": True, "perCpu": 3.4, "memAvailPct": 40.0, "runs": 2, "slowed": 2, "restored": 0, "nice": 10,
+                    "note": "VPS under heavy load (load 3.4 per CPU): all 2 pipeline runs slowed evenly (nice 10); nothing is stopped or killed"}
+o = DR.drive(PV)
+check(o["throttle"]["on"] and "throttled: 2 runs slowed evenly" in o["note"] and "nothing killed" in o["note"] and "holding the line" in o["note"]
+      and any("slowed evenly" in x for x in o["did"]), f"driver: under heavy load the pass says every run is slowed evenly, nothing killed ({o['note']})")
+PV.driver_seen(o)
+st = bs("GET", "pipeline/status")["pipeline"]
+check("Throttled: VPS under heavy load" in st["note"] and st["driver"]["throttle"]["on"], f"Build Studio's pipeline status shows the throttle ({st['note'][-160:]})")
+TH.check = lambda: (_ for _ in ()).throw(OSError("no /proc"))
+o = DR.drive(PV)
+check(not o["throttle"]["on"] and "load not read" in o["throttle"]["note"] and o["stuck"], "driver: a throttle that can't read the host never breaks the pass")
+TH.check = lambda: {"on": False, "runs": 0, "note": "load normal (test)"}
 pv("give-up", {"id": q3["id"], "why": "drill"})
 PV.driver_seen(DR.drive(PV))
 st = bs("GET", "pipeline/status")["pipeline"]
@@ -912,7 +1159,7 @@ check(f["severity"] == "error" and "the line is free" in f["body"] and n_hub == 
 PHONE.update(online=None, lastSeenAt="")
 check(DRV.phone_offline_s(T[0]) == float("inf") and DRV._fill({"a": ["{title}"], "n": 1}, "t", "b") == {"a": ["t"], "n": 1}, "no phone paired counts as out of reach; the tool's arguments are filled in at any depth")
 nt = json.loads((HERE / "notify.json").read_text())["types"]
-check({"pipeline-v1:stuck:", "pipeline-v1:failed:", "pipeline-v1:landed:", "pipeline-v1:unreachable", "pipeline-v1:signin:"} == {t["match"]["keyPrefix"] for t in nt}, "notify.json names every alert the driver raises (the Notifications panel controls them)")
+check({"pipeline-v1:stuck:", "pipeline-v1:failed:", "pipeline-v1:landed:", "pipeline-v1:unreachable", "pipeline-v1:signin:", "pipeline-v1:limit:", "pipeline-v1:test:"} =={t["match"]["keyPrefix"] for t in nt}, "notify.json names every alert the driver raises (the Notifications panel controls them)")
 check("print(setting" not in drv and "AXHUB_TOKEN" in drv and 'startswith("https://")' in drv, "drive.py: the hub token is read, never printed, and only goes to an https hub")
 
 
@@ -936,7 +1183,9 @@ acct="$(node "$W" build-account 2>/dev/null | grep -vx off | head -1)"
 [ -z "$acct" ] && acct="$(node "$W" route 2>/dev/null)"
 [ -z "$acct" ] && acct="$(cat "$AXF_CLAUDE_ACCOUNTS/.active")"
 echo "$name $acct" >> "$AXF_HEADLESS_DIR/launches2"
-if grep -qx "$acct" "$AXF_HEADLESS_DIR/dead" 2>/dev/null; then ex=1
+if grep -qx "$acct" "$AXF_HEADLESS_DIR/limited" 2>/dev/null; then ex=1
+  printf '# login %s · own copy (saved)\nYou'"'"'ve hit your weekly limit · resets 2099-01-05T09:00:00Z\n' "$acct" > "$6"
+elif grep -qx "$acct" "$AXF_HEADLESS_DIR/dead" 2>/dev/null; then ex=1
   printf '# login %s · own copy (saved)\\nFailed to authenticate: this login reached its time limit and cannot be renewed. Run `claude auth login` to sign in again, or use `claude setup-token`\\n' "$acct" > "$6"
 else ex=0; for f in $STUB_TOUCH; do echo "changed by $name on $acct" > "$f"; done; echo "$name said: all fine" > "$6"; fi
 printf '{"event":"session-end","session":"axf-%s","name":"%s","exit":%s,"kind":"%s","account":"%s","at":"%s"}\\n' "$name" "$name" "$ex" "$([ $ex = 0 ] && echo done || echo crash)" "$acct" "$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)" >> "$AXF_HEADLESS_DIR/events.jsonl"
@@ -975,7 +1224,7 @@ n1, n2 = f"pv1-{al['id']}-{a1}", f"pv1-{al['id']}-{a2}"
 wa = TMP / "pv1/worktrees" / al["id"]
 jam_refs = lambda: sh("for-each-ref", "--format=%(refname)", f"refs/pv1-jam/{a1}/", f"refs/pv1-jam/{a2}/", cwd=wa)  # noqa: E731  (the stages past the first try)
 opus = PV.launcher.policy()["ids"]["opus"]
-check(JM.account_for(opus) == {"go": True, "account": "w1", "needs": [], "why": JM.account_for(opus)["why"]}, "account_for: a run goes to the router's pick (the worker)")
+check(JM.account_for(opus) == {"go": True, "account": "w1", "needs": [], "out": {}, "why": JM.account_for(opus)["why"]}, "account_for: a run goes to the router's pick (the worker)")
 # 1. the worker's login is dead: the step dies in a moment, no try is used, it runs again on the next account
 (HD / "dead").write_text("w1\n")
 o = DR.drive(PV)
@@ -1096,23 +1345,892 @@ wait_ends(n3, 1)
 check(runs2(n3) == ["w1"] and item(behind["id"])["steps"][0]["status"] == "running" and not o["signin"], "once an account is back its step starts by itself")
 o = DR.drive(PV)
 check(item(behind["id"])["steps"][0]["status"] == "done" and item(behind["id"])["status"] != "failed", "and finishes: no queued build failed on the dead login")
+# 6l-2. an account out or at its weekly limit: switch accounts or wait, never spin (Dec 17 2026). The same router and
+#     stand-in launcher; an account listed in `limited` ends its run the way Claude Code does at a weekly limit.
+LIM_RESET = "2099-01-05T09:00:00.000Z"
+pv("give-up", {"id": behind["id"], "why": "the weekly limit drill starts"})
+wl = bs("POST", "add", {"title": "Weekly limit", "steps": ["first", "second"]})["item"]
+w1s, w2s = [x["id"] for x in wl["steps"]]
+for x in (w1s, w2s):
+    bs("POST", "step-edit", {"id": wl["id"], "step": x, "patch": {"files": ["q.py"]}})
+bs("POST", "send", {"id": wl["id"], "to": "queued"})
+os.environ["STUB_TOUCH"] = "q.py"
+m1, m2 = f"pv1-{wl['id']}-{w1s}", f"pv1-{wl['id']}-{w2s}"
+ww = TMP / "pv1/worktrees" / wl["id"]
+wl_refs = lambda: sh("for-each-ref", "--format=%(refname)", f"refs/pv1-jam/{w1s}/", f"refs/pv1-jam/{w2s}/", cwd=ww)  # noqa: E731
+(HD / "limited").write_text("w1\n")
+(HD / "wk.log").write_text("You've hit your weekly limit · resets 2099-01-05T09:00:00Z\n")
+check(node("hit", "--log", str(HD / "wk.log"), "--exit", "1") == "usage", "the router reads a weekly limit as a usage limit")
+o = DR.drive(PV)
+wait_ends(m1, 1)
+check(runs2(m1) == ["w1"] and item(wl["id"])["steps"][0]["status"] == "running", f"the step started on the worker account ({o['did']})")
+o = DR.drive(PV)
+wait_ends(m1, 2)
+st = step_of(wl["id"], 0)
+check(limits().get("w1", {}).get("kind") == "usage" and limits()["w1"]["until"] == LIM_RESET and "weekly" in limits()["w1"]["reason"],
+      f"a run that ended on its weekly limit: that account is benched until its real reset ({limits().get('w1')})")
+check(runs2(m1) == ["w1", "console"] and st["status"] == "running" and not wl_refs()
+      and st["result"] == f"try 1 of 3: running again on console: w1 is out until {LIM_RESET} (hit its weekly limit) (no try was used)",
+      f"switch accounts: the step runs again on the next account free for its model, still on try 1 of 3 ({st['result']})")
+check(o["signin"] and o["signin"][0]["account"] == "w1" and o["signin"][0]["state"] == "moved" and o["signin"][0].get("kind") == "usage"
+      and "limit" in o["signin"][0]["doing"] and not o["stuck"] and not o["fixing"] and not o["events"],
+      f"the driver lists the account at its limit as moved, kind usage; nothing stuck, fixing or failed ({o['signin']})")
+check(JM.waits_on(st["result"], 0) == {"account": "w1", "state": "moved", "kind": "usage"}, "a running step's result says which account it left at its limit")
+# both accounts at their limit: the build waits, and pass after pass nothing is relaunched (no spin)
+(HD / "limited").write_text("w1\nconsole\n")
+o = DR.drive(PV)
+wait_ends(m2, 1)
+check(step_of(wl["id"], 0)["status"] == "done" and runs2(m2) == ["console"], "the moved run finished the step; the next step starts on the account the routing gives")
+o = DR.drive(PV)
+it = item(wl["id"])
+st = it["steps"][1]
+check(it["status"] == "building" and st["status"] == "running" and st["result"].startswith(f"waiting for an account: console is out until {LIM_RESET} (hit its weekly limit) and w1 is out until")
+      and "No try was used" in st["result"] and "limit resets" in st["result"],
+      f"no account left: the build waits for a reset, saying which accounts and until when ({st['result'][:160]})")
+check({(x["account"], x["state"], x.get("kind")) for x in o["signin"]} == {("console", "wait", "usage"), ("w1", "wait", "usage")}
+      and o["note"] == "waiting for an account (console is out on its usage limit, w1 is out on its usage limit)" and not o["stuck"] and not o["events"],
+      f"the driver's pass says it waits for an account at its limit ({o['note']})")
+at_w, o_wait = st["updatedAt"], o
+for _ in range(3):
+    o = DR.drive(PV)
+check(runs2(m2) == ["console"] and not wl_refs() and item(wl["id"])["steps"][1]["updatedAt"] == at_w and item(wl["id"])["steps"][1]["status"] == "running"
+      and limits()["console"]["until"] == LIM_RESET, "never spin: pass after pass nothing is launched, no try is burned, the reset is never pushed out")
+# the router lost the mark (or read a reset already past) while the account is still at its limit: no relaunch on it yet
+ws = json.loads((WK / "worker-state.json").read_text())
+ws["limits"] = {k: v for k, v in ws["limits"].items() if k != "console"}
+(WK / "worker-state.json").write_text(json.dumps(ws))
+mark_s, JM.USAGE_MARK_S = JM.USAGE_MARK_S, 0  # past the time a limit is marked from its run
+o = DR.drive(PV)
+check(runs2(m2) == ["console"] and "not started again yet" in item(wl["id"])["steps"][1]["result"] and "console" not in limits(),
+      f"the routing gives back the account that just hit its limit: it is not started again within the back-off ({item(wl['id'])['steps'][1]['result'][:200]})")
+# Brett is told once per account, as a warning: nothing needs a sign-in
+n_raised = len(RAISED)
+DRV.tell(o_wait, T[0] + 1500, back=lambda a, t: False)
+new = RAISED[n_raised:]
+check(sorted(r["key"] for r in new) == ["pipeline-v1:limit:console", "pipeline-v1:limit:w1"] and all(r["severity"] == "warning" for r in new)
+      and all("usage limit" in r["title"] and "comes back by itself" in r["body"] for r in new),
+      f"one warning per account at its limit, no sign-in alert ({[r['title'] for r in new]})")
+DRV.tell(DR.drive(PV), T[0] + 1620, back=lambda a, t: False)
+check(len(RAISED) == n_raised + 2, "later passes tell Brett nothing new")
+# the limit resets: the step runs again by itself on try 1, and finishes
+(HD / "limited").write_text("")
+ws = json.loads((WK / "worker-state.json").read_text())
+ws["limits"] = {}
+(WK / "worker-state.json").write_text(json.dumps(ws))
+back_s, JM.USAGE_BACKOFF_S = JM.USAGE_BACKOFF_S, 0
+o = DR.drive(PV)
+JM.USAGE_MARK_S, JM.USAGE_BACKOFF_S = mark_s, back_s
+wait_ends(m2, 2)
+st = step_of(wl["id"], 1)
+check(runs2(m2) == ["console", "w1"] and st["status"] == "running" and st["result"] == "try 1 of 3: running again on w1: console hit its usage limit (no try was used)" and not wl_refs(),
+      f"when the limits reset the step runs again by itself on the account the routing gives, still on try 1 of 3 ({st['result']})")
+o = DR.drive(PV)
+it = item(wl["id"])
+check(it["steps"][1]["status"] == "done" and it["steps"][1]["result"].startswith("try 1 of 3: ") and it["status"] != "failed" and not wl_refs(),
+      f"the step finishes on its first try: the weekly limit cost no try and failed nothing ({it['steps'][1]['result']})")
+pv("give-up", {"id": wl["id"], "why": "the weekly limit drill is over"})
+check(JM.too_soon("w1", "w1", {"at": "2099-01-01T00:00:00Z"}, "usage") and not JM.too_soon("w1", "w2", {"at": "2099-01-01T00:00:00Z"}, "usage")
+      and not JM.too_soon("w1", "w1", {"at": "2099-01-01T00:00:00Z"}, "auth") and not JM.too_soon("w1", "w1", {"at": "2000-01-01T00:00:00Z"}, "usage"),
+      "too_soon: only the account that just hit its usage limit, only within the back-off")
+(HD / "crash.log").write_text("Traceback: boom\n")
+check(JM.dead_login(HD, "wk", {"exit": 1, "account": "w1"}) == "" and JM.account_out(HD, "wk", {"exit": 1, "account": "w1"}) == {"account": "w1", "kind": "usage"}
+      and JM.account_out(HD, "real", {"exit": 1, "account": "w1"}) == {"account": "w1", "kind": "auth"} and JM.account_out(HD, "crash", {"exit": 1, "account": "w1"}) is None,
+      "account_out: a usage limit or a dead login names the account and why; a plain crash is still a crash")
 # a fix run that ends on a dead login is not an abandoned attempt, and a plain crash is still a crash
 check("_login_dead(wt, {**plan, \"since\": since}, end, False)" in (HERE / "server/__init__.py").read_text(), "collect-fix asks the same question before it calls an attempt abandoned")
 (HD / "crash.log").write_text("Traceback: boom\n")
 check(JM.dead_login(HD, "crash", {"exit": 1, "account": "w1"}) == "" and JM.dead_login(HD, "real", {"exit": 1, "account": "w1"}) == "w1"
       and JM.dead_login(HD, "real", {"exit": 0, "account": "w1"}) == "", "dead_login: only a failed run whose log ends on a sign-in failure; a plain crash keeps its tries")
-pv("give-up", {"id": behind["id"], "why": "the drill is over"})
 os.environ.update(AXF_PIPELINE_WORKERS="off", AXF_PIPELINE_HEADLESS=str(stub))
 check(JM.workers() is None and JM.account_for(opus)["go"] is True and JM.dead_login(HD, "real", {"exit": 1, "account": "w1"}) == "", "with no router here a run that died is a plain crash, as before")
+# 6l. the test lane: real builds through the same pieces in their own queue, pause and slot, while a live build holds
+# the live line; a test build is over at built (it frees the slot by itself, the next test build starts) and never lands
+os.environ.update(STUB_HOLD="", STUB_EXIT="0", STUB_TOUCH="t.py", GH_PR_URL="https://github.com/o/r/pull/95", GH_RUNS="[]")
+bs("POST", "pipeline/cap", {"cap": 1, "why": "the live line holds one"})
+live_hold = None
+if not bs("GET", "pipeline/running")["running"]:
+    live_hold = bs("POST", "add", {"title": "Live holds the line", "steps": ["edit h"]})["item"]
+    bs("POST", "send", {"id": live_hold["id"], "to": "queued"})
+    bs("POST", "pipeline/report", {"id": live_hold["id"], "status": "building"})
+held = [(b["id"], b["status"]) for b in bs("GET", "pipeline/running")["running"]]
+check(bs("GET", "pipeline/running")["control"]["room"] == 0 and held, f"test lane: the live line is full ({held})")
+t1 = bs("POST", "add", {"title": "Test lane build", "steps": ["edit t"]})["item"]
+bs("POST", "step-edit", {"id": t1["id"], "step": t1["steps"][0]["id"], "patch": {"files": ["t.py"]}})
+bs("POST", "send", {"id": t1["id"], "to": "queued", "lane": "test"})
+t2 = bs("POST", "add", {"title": "Test lane build two", "steps": ["edit u"]})["item"]
+bs("POST", "step-edit", {"id": t2["id"], "step": t2["steps"][0]["id"], "patch": {"files": ["u.py"]}})
+bs("POST", "send", {"id": t2["id"], "to": "queued", "lane": "test"})
+check(pv("split-next", {"dryRun": True})["took"] is None and pv("split-next", {"dryRun": True, "lane": "test"})["took"] == t1["id"],
+      "split-next reads its lane: the live queue never offers a test build, the test lane offers its head")
+pv("split-next", {"lane": "nowhere"}, 400)
+o = DR.drive(PV, lane="test")
+check(o["lane"] == "test" and item(t1["id"])["status"] in ("building", "testing") and item(t1["id"])["steps"][0]["status"] in ("running", "done") and any("run-step started" in d for d in o["did"])
+      and item(t2["id"])["status"] == "queued" and [(b["id"], b["status"]) for b in bs("GET", "pipeline/running")["running"]] == held,
+      f"driver, test lane: takes the test lane's head and launches its step while the live line is full; the second test build waits (its slot) ({o['did']})")
+t1_was = (item(t1["id"])["status"], item(t1["id"])["statusAt"])
+o = DR.drive(PV)
+check((item(t1["id"])["status"], item(t1["id"])["statusAt"]) == t1_was and item(t2["id"])["status"] == "queued", "driver, live pass: never takes or moves a test-lane build")
+wait_end(f"pv1-{t1['id']}-{t1['steps'][0]['id']}")
+o = DR.drive(PV, lane="test")
+check(item(t1["id"])["status"] == "testing" and item(t1["id"])["build"]["pr"]["number"] == 95, f"driver, test lane: collects the step and opens the PR ({o['did']})")
+th = sh("rev-parse", "HEAD", cwd=TMP / "pv1/worktrees" / t1["id"])
+os.environ.update(GH_RUNS=json.dumps([{"databaseId": 51, "status": "completed", "conclusion": "success", "url": "https://ci/51", "headSha": th}]),
+                  GH_PR_URL="https://github.com/o/r/pull/96", STUB_HOLD="1")
+o = DR.drive(PV, lane="test")
+it = item(t1["id"])
+check(it["status"] == "built" and it["finishedAt"] and not any("land" in d for d in o["did"]), f"driver, test lane: CI green -> built, and it is never landed ({o['did']})")
+check(item(t2["id"])["status"] == "building" and item(t2["id"])["steps"][0]["status"] == "running",
+      "a built test build frees the test lane's slot by itself: the next test build is taken in the same pass")
+r = pv("land", {"id": t1["id"], "lane": "test"})
+check(r["state"] == "refused" and "never lands" in r["note"] and item(t1["id"])["status"] == "built", "land in the test lane is refused: a test build never lands on main")
+run = bs("GET", f"test-log/{t1['id']}-r1")["run"]
+kinds = [e["kind"] for e in run["events"]]
+check(run["state"] == "built" and kinds[0] == "sent" and "step" in kinds and "pr" in kinds and "ci" in kinds
+      and [e["data"]["to"] for e in run["events"] if e["kind"] == "status"] == ["splitting", "building", "testing", "built"],
+      f"the test log has the whole run: sent, split, the step, the PR, CI, built ({kinds})")
+st = PV.ADAPTER.status()
+check(st["testLane"]["control"]["lane"] == "test" and st["testLane"]["control"]["active"] == 1 and "test lane" in st["parts"], "the adapter's status shows the test lane (its own brake and slot)")
+pv("driver", {"lane": "test", "did": ["test pass"], "note": "1 of 1 running"})
+check(PV.TEST_DRIVER.get("did") == ["test pass"] and PV.DRIVER.get("did") != ["test pass"], "a test-lane pass is kept apart from the live driver's")
+api_was = DRV.api
+DRV.api = lambda method, path, body=None, timeout=30: (lambda r: r.json() if r.status_code == 200 else (_ for _ in ()).throw(DRV.Refused(r.status_code, r.text)))(
+    c.request(method, "/api/" + path.replace(f"plugins/{STUDIO_DIR.name}/", "plugins/studio/"), json=body))
+check(DRV.RestStudio().control("test")["lane"] == "test" and [b["id"] for b in DRV.RestStudio().running("test")] == [t2["id"]]
+      and DRV.RestStudio().next(1, "test") == [] and t2["id"] not in [b["id"] for b in DRV.RestStudio().running()],
+      "drive.py RestStudio reads the test lane over REST (control, running, next), the live routes never list it")
+DRV.api = api_was
+bs("POST", "pipeline/pause", {"lane": "test", "why": "drill"})
+check(pv("run-step", {"id": t2["id"], "lane": "test"})["state"] in ("refused", "none") and not bs("GET", "pipeline/running")["control"]["paused"],
+      "pausing the test lane holds its builds and never the live line")
+bs("POST", "pipeline/resume", {"lane": "test"})
+(HD / f"go-pv1-{t2['id']}-{t2['steps'][0]['id']}").touch()
+pv("give-up", {"id": t2["id"], "why": "the drill is over", "lane": "test"})
+check(item(t2["id"])["status"] == "failed" and bs("GET", f"test-log/{t2['id']}-r1")["run"]["state"] == "failed", "give-up in the test lane: the run ends failed in the test log")
+if live_hold:
+    pv("give-up", {"id": live_hold["id"], "why": "the drill is over"})
+os.environ.update(STUB_HOLD="", STUB_TOUCH="m.py")
+
+# 6m. the happy-path drill (Dec 17 2026): one small build sent to the test lane with land: true goes start to finish by
+# the driver alone (no hand calls): queued, split, its step, the PR, CI green, merged into main, landed; the test log
+# has every move and ends landed, and the slot is free again. A plain test build (above) still never lands.
+os.environ.update(STUB_HOLD="", STUB_EXIT="0", STUB_TOUCH="h.py", GH_PR_URL="https://github.com/o/r/pull/97", GH_RUNS="[]", GH_MERGE_INTO="", GH_MERGE_EXIT="0")
+live_was = [(b["id"], b["status"]) for b in bs("GET", "pipeline/running")["running"]]
+hp = bs("POST", "add", {"title": "Happy path drill", "steps": ["edit h"]})["item"]
+bs("POST", "step-edit", {"id": hp["id"], "step": hp["steps"][0]["id"], "patch": {"files": ["h.py"]}})
+check(c.post("/api/plugins/studio/send", json={"id": hp["id"], "to": "queued", "land": True}).status_code == 400,
+      "land goes only with a send to the test lane (a live build always lands)")
+r = bs("POST", "send", {"id": hp["id"], "to": "queued", "lane": "test", "land": True})
+check(r["item"]["testLand"] and r["item"]["lane"] == "test" and r["item"]["status"] == "queued", "send {lane: test, land: true}: queued in the test lane, marked to land")
+o = DR.drive(PV, lane="test")
+check(item(hp["id"])["status"] in ("building", "testing") and any("run-step started" in d for d in o["did"]), f"drill pass 1: queued -> split -> its step runs ({o['did']})")
+wait_end(f"pv1-{hp['id']}-{hp['steps'][0]['id']}")
+o = DR.drive(PV, lane="test")
+check(item(hp["id"])["status"] == "testing" and item(hp["id"])["build"]["pr"]["number"] == 97 and item(hp["id"])["steps"][0]["status"] == "done",
+      f"drill pass 2: the step is done and the PR is open ({o['did']})")
+hh = sh("rev-parse", "HEAD", cwd=TMP / "pv1/worktrees" / hp["id"])
+hbr = f"claude/pv1-{hp['id']}"
+os.environ.update(GH_RUNS=json.dumps([{"databaseId": 97, "status": "completed", "conclusion": "success", "url": "https://ci/97", "headSha": hh}]),
+                  GH_PR_VIEW_97=json.dumps({"state": "OPEN", "baseRefName": "main", "headRefName": hbr, "headRefOid": hh}),
+                  GH_PR_VIEW_MERGED_97=json.dumps({"state": "MERGED", "baseRefName": "main", "headRefName": hbr, "headRefOid": hh, "mergeCommit": {"oid": "e" * 40}}))
+o = DR.drive(PV, lane="test")
+it = item(hp["id"])
+check(it["status"] == "landed" and it["build"]["merged"]["sha"] == "e" * 40 and it["build"]["pr"]["state"] == "merged" and it["finishedAt"],
+      f"drill pass 3: CI green -> built -> landing -> merged -> landed ({o['did']})")
+check([h["to"] for h in it["history"] if h.get("to")] [-7:] == ["queued", "splitting", "building", "testing", "built", "landing", "landed"],
+      f"drill: the history is the happy path, every move in order ({[h.get('to') for h in it['history']]})")
+check(f"pr merge 97 --merge --match-head-commit {hh}" in (HD / "gh.log").read_text(), "drill: merged at the head whose CI went green")
+run = bs("GET", f"test-log/{hp['id']}-r1")["run"]
+kinds = [e["kind"] for e in run["events"]]
+check(run["state"] == "landed" and run["finishedAt"] and run["events"][0]["data"].get("land") is True
+      and [e["data"]["to"] for e in run["events"] if e["kind"] == "status"] == ["splitting", "building", "testing", "built", "landing", "landed"]
+      and all(k in kinds for k in ("sent", "step", "pr", "ci", "merged")),
+      f"drill: the test log has the whole run (sent to land, split, step, PR, CI green, merged) and ends landed ({kinds})")
+tc = bs("GET", "state")["testControl"]
+check(tc["active"] == 0 and tc["room"] == 1 and [(b["id"], b["status"]) for b in bs("GET", "pipeline/running")["running"]] == live_was,
+      "drill: landed frees the test lane's slot; the live line never moved")
+check(not (TMP / "pv1/worktrees" / hp["id"]).exists(), "drill: its worktree is cleaned up after landing")
+check(bs("POST", "recall", {"id": hp["id"]})["item"]["lane"] == "" and not item(hp["id"])["testLand"], "a landed drill build can be re-planned; it leaves the lane and the land mark")
+for f in (HD / "landed", HD / "landed-97"):
+    f.unlink(missing_ok=True)
+os.environ.update(GH_RUNS="[]", GH_PR_VIEW_97="", GH_PR_VIEW_MERGED_97="", STUB_TOUCH="m.py")
+
+# 6n. the out-of-list drill (Dec 17 2026): a test build whose step edits a file outside its list. Every run exits 0, but
+# the step is never reported done: each run is failed for the file it had no right to touch (named), re-run by the jam
+# fix, and after the last run the step and the build are failed, no PR is opened, and the test log ends failed with the
+# failed step in it. The slot is free again.
+os.environ.update(STUB_HOLD="", STUB_EXIT="0", STUB_TOUCH="o.py x.py", GH_PR_URL="https://github.com/o/r/pull/98", GH_RUNS="[]")
+(HD / "exits").unlink(missing_ok=True)
+ob = bs("POST", "add", {"title": "Out of list drill", "steps": ["edit o"]})["item"]
+bs("POST", "step-edit", {"id": ob["id"], "step": ob["steps"][0]["id"], "patch": {"files": ["o.py"]}})
+bs("POST", "send", {"id": ob["id"], "to": "queued", "lane": "test"})
+on = f"pv1-{ob['id']}-{ob['steps'][0]['id']}"
+o = DR.drive(PV, lane="test")  # the stub's runs end at once: the driver goes through every try in this one pass
+did = [d for d in o["did"] if d.startswith("Out of list drill: step ")]
+check(any("run-step started" in d for d in o["did"]) and not any(" done " in d for d in o["did"]),
+      f"out-of-list drill: its step runs in the test lane and is never reported done, though every run exits 0 ({o['did']})")
+check(len(did) == len(JM.STAGES) and all("touched files outside its list: x.py" in d for d in did[:3]),
+      f"out-of-list drill: each try is failed for the file outside its list (named) and re-run by the jam fix ({did})")
+check([x for x in (HD / "launches").read_text().split() if x.startswith(on)] == [JM.run_name(on, x) for x in JM.STAGES],
+      "out-of-list drill: exactly the jam fix's five runs (3 tries, the fix run, the re-run), then it stops")
+it = item(ob["id"])
+st = it["steps"][0]
+check(st["status"] == "failed" and "touched files outside its list: x.py" in st["result"] and it["status"] == "failed",
+      f"out-of-list drill: after the last run the step is failed, naming the file, and the build is failed ({st.get('result')})")
+check(not (it.get("build") or {}).get("pr"), "out-of-list drill: a failed step opens no PR")
+run = bs("GET", f"test-log/{ob['id']}-r1")["run"]
+steps = [e for e in run["events"] if e["kind"] == "step"]
+check(run["state"] == "failed" and steps and steps[-1]["data"].get("status") == "failed" and "outside its list: x.py" in steps[-1]["text"],
+      f"out-of-list drill: the test log ends failed with the failed step in it ({[e['kind'] for e in run['events']]})")
+check(bs("GET", "state")["testControl"]["room"] == 1, "out-of-list drill: the failed test build frees the test lane's slot")
+os.environ.update(STUB_TOUCH="m.py")
+
+# 6o. the crash-halfway drill (Dec 17 2026): a test build whose step's first run edits half of its files and then dies
+# with an error. The step is not failed and the build does not stop: the jam fix re-runs it as try 2 on Fable in the
+# same worktree (the half-done edit still there, the crash and its log tail in the brief), try 2 finishes it, and the
+# build goes on to its PR, CI green and built. The test log has the crash, the re-run and the end; the slot is free.
+os.environ.update(STUB_HOLD="1", STUB_EXIT="0", STUB_TOUCH="c.py", GH_PR_URL="https://github.com/o/r/pull/99", GH_RUNS="[]")
+(HD / "exits").write_text("1\n0\n")
+cb = bs("POST", "add", {"title": "Crash halfway drill", "steps": ["edit c and d"]})["item"]
+bs("POST", "step-edit", {"id": cb["id"], "step": cb["steps"][0]["id"], "patch": {"files": ["c.py", "d.py"]}})
+bs("POST", "send", {"id": cb["id"], "to": "queued", "lane": "test"})
+cn = f"pv1-{cb['id']}-{cb['steps'][0]['id']}"
+cw = TMP / "pv1/worktrees" / cb["id"]
+o = DR.drive(PV, lane="test")
+check(any("run-step started" in d for d in o["did"]) and item(cb["id"])["steps"][0]["status"] == "running", f"crash drill: its step's first run starts in the test lane ({o['did']})")
+for _ in range(100):  # the first run has done half the step (c.py) and is held: it dies with exit 1 when let go
+    if (cw / "c.py").exists():
+        break
+    time.sleep(0.05)
+os.environ["STUB_TOUCH"] = "d.py"  # the re-run does only the other half: c.py must still be the crashed run's
+(HD / f"go-{cn}").touch()
+wait_end(cn)
+o = DR.drive(PV, lane="test")
+it = item(cb["id"])
+st = it["steps"][0]
+check(it["status"] == "building" and st["status"] == "running" and st["result"].startswith("try 2 of 3 on fable") and "exit 1" in st["result"],
+      f"crash drill: the crash fails nothing; the step re-runs as try 2 of 3 on Fable and says why ({st.get('result')})")
+check(not (it.get("build") or {}).get("pr") and it["status"] != "failed", "crash drill: no PR and no failed build for a step that crashed halfway")
+check((cw / "c.py").read_text().strip() == "changed" and sh("rev-parse", f"refs/pv1/{cb['steps'][0]['id']}", cwd=cw) == sh("rev-parse", f"refs/pv1-jam/{cb['steps'][0]['id']}/t2", cwd=cw),
+      "crash drill: the re-run goes on in the same worktree from the same start commit, the half-done edit (c.py) still there")
+brief2 = (HD / f"{cn}-t2.brief").read_text()
+check("Done means:" in brief2 and "try 2 of 3" in brief2 and "exit 1" in brief2 and f"{cn} said: boom, exit 1" in brief2,
+      "crash drill: try 2's brief has the step's brief, the crash and the last log tail")
+(HD / f"go-{cn}-t2").touch()
+wait_end(f"{cn}-t2")
+o = DR.drive(PV, lane="test")
+it = item(cb["id"])
+st = it["steps"][0]
+check(st["status"] == "done" and st["result"].startswith("try 2 of 3:") and st.get("files") == ["c.py", "d.py"] and it["status"] == "testing"
+      and it["build"]["pr"]["number"] == 99, f"crash drill: try 2 finishes the step (its own d.py plus the crashed run's c.py), and only then is the PR opened ({o['did']})")
+check([x for x in (HD / "launches").read_text().split() if x.startswith(cn)] == [cn, f"{cn}-t2"], "crash drill: exactly two runs, the crashed one and the re-run")
+ch = sh("rev-parse", "HEAD", cwd=cw)
+os.environ.update(GH_RUNS=json.dumps([{"databaseId": 99, "status": "completed", "conclusion": "success", "url": "https://ci/99", "headSha": ch}]))
+o = DR.drive(PV, lane="test")
+check(item(cb["id"])["status"] == "built", f"crash drill: CI green -> built ({o['did']})")
+run = bs("GET", f"test-log/{cb['id']}-r1")["run"]
+steps = [e for e in run["events"] if e["kind"] == "step"]
+check(run["state"] == "built" and any(e["data"].get("status") == "running" and "try 2 of 3 on fable" in e["text"] and "exit 1" in e["text"] for e in steps)
+      and steps[-1]["data"].get("status") == "done" and [e["data"]["to"] for e in run["events"] if e["kind"] == "status"] == ["splitting", "building", "testing", "built"],
+      f"crash drill: the test log has the crash and the re-run on the step, then done, the PR, CI and built ({[e['text'][:60] for e in steps]})")
+check(bs("GET", "state")["testControl"]["room"] == 1, "crash drill: the built test build frees the test lane's slot")
+(HD / "exits").unlink(missing_ok=True)
+os.environ.update(STUB_HOLD="", STUB_TOUCH="m.py", GH_RUNS="[]")
+
+# 6p. the red-CI drill (Dec 17 2026): a test build whose step plants a bug. Its PR's CI goes red; by the driver alone
+# (no hand calls) the fix run starts on its own branch, becomes its own fix PR stacked on the build's branch, that PR's
+# CI goes green, it is merged into the build's branch, the build's CI is green at the merged head and the build ends
+# built (a test build never lands). The test log has the red CI, the fix PR and its merge, and ends built.
+os.environ.update(STUB_HOLD="", STUB_EXIT="0", STUB_TOUCH="p.py", GH_PR_URL="https://github.com/o/r/pull/100", GH_RUNS="[]",
+                  GH_ORIGIN=str(TMP / "origin.git"), GH_MERGE_INTO="", GH_MERGE_EXIT="0", GH_PR_VIEW_MERGED="")
+rb = bs("POST", "add", {"title": "Red CI drill", "steps": ["edit p (plants a bug)"]})["item"]
+bs("POST", "step-edit", {"id": rb["id"], "step": rb["steps"][0]["id"], "patch": {"files": ["p.py"]}})
+bs("POST", "send", {"id": rb["id"], "to": "queued", "lane": "test"})
+rbr, rw = f"claude/pv1-{rb['id']}", TMP / "pv1/worktrees" / rb["id"]
+o = DR.drive(PV, lane="test")
+check(any("run-step started" in d for d in o["did"]), f"red-CI drill pass 1: its step runs in the test lane ({o['did']})")
+wait_end(f"pv1-{rb['id']}-{rb['steps'][0]['id']}")
+o = DR.drive(PV, lane="test")
+check(item(rb["id"])["status"] == "testing" and item(rb["id"])["build"]["pr"]["number"] == 100, f"red-CI drill pass 2: the step is done and PR #100 is open ({o['did']})")
+bugged = sh("rev-parse", "HEAD", cwd=rw)
+os.environ.update(GH_RUNS=json.dumps([{"databaseId": 100, "status": "completed", "conclusion": "failure", "url": "https://github.com/o/r/actions/runs/100", "headSha": bugged}]),
+                  STUB_TOUCH="pfix.py", GH_PR_URL="https://github.com/o/r/pull/101")
+o = DR.drive(PV, lane="test")
+it = item(rb["id"])
+check(it["status"] in ("fix-pr", "testing") and it["build"]["ci"]["state"] == "failure" and any("fix-pr started" in d for d in o["did"]),
+      f"red-CI drill pass 3: the planted bug turns CI red -> fix-pr, and the fix run starts ({o['did']})")
+rfw = TMP / "pv1/worktrees" / f"{rb['id']}-fix1"
+check(rfw.is_dir() and sh("rev-parse", "--abbrev-ref", "HEAD", cwd=rfw) == f"{rbr}-fix1" and sh("rev-parse", "refs/pv1/fix1", cwd=rfw) == bugged,
+      "red-CI drill: the fix run works in its own worktree and branch, off the build's red head")
+wait_end(f"pv1-{rb['id']}-fix1")
+check("check-theme.mjs: 1 finding" in (HD / f"pv1-{rb['id']}-fix1.brief").read_text(), "red-CI drill: the fix run's brief has the red CI's failing log")
+o = DR.drive(PV, lane="test")
+it = item(rb["id"])
+check(it["status"] == "testing" and it["build"]["fixPrs"][-1]["number"] == 101 and it["build"]["fixPrs"][-1]["state"] == "open"
+      and f"pr create --head {rbr}-fix1 --base {rbr}" in (HD / "gh.log").read_text(),
+      f"red-CI drill pass 4: the fix becomes its own PR #101, stacked on the build's branch; its CI isn't in yet ({o['did']})")
+fixed = sh("rev-parse", "HEAD", cwd=rfw)
+os.environ.update(GH_RUNS=json.dumps([{"databaseId": 101, "status": "completed", "conclusion": "success", "url": "https://ci/101", "headSha": fixed}]),
+                  GH_PR_VIEW_101=json.dumps({"state": "OPEN", "baseRefName": rbr, "headRefName": f"{rbr}-fix1"}),
+                  GH_MERGE_INTO_101=rbr, GH_MERGE_FROM_101=f"{rbr}-fix1")
+o = DR.drive(PV, lane="test")
+it = item(rb["id"])
+check(it["build"]["fixPrs"][-1]["state"] == "merged" and sh("rev-parse", "HEAD", cwd=rw) == fixed
+      and fixed == sh("--git-dir", str(TMP / "origin.git"), "rev-parse", f"refs/heads/{rbr}"),
+      f"red-CI drill pass 5: fix PR #101 green -> merged into the build's branch, the build's worktree is at the fix ({o['did']})")
+for _ in range(3):  # merged and green at the same head: the build's own CI reads green on this or the next pass
+    if item(rb["id"])["status"] == "built":
+        break
+    o = DR.drive(PV, lane="test")
+it = item(rb["id"])
+check(it["status"] == "built" and it["finishedAt"] and "pr merge 100" not in (HD / "gh.log").read_text() and not it["build"].get("merged"),
+      f"red-CI drill: CI green at the merged head -> built, and the test build is never landed ({o['did']})")
+check([h["to"] for h in it["history"] if h.get("to")][-5:] == ["building", "testing", "fix-pr", "testing", "built"],
+      f"red-CI drill: the history is building, testing, fix-pr, testing, built ({[h.get('to') for h in it['history']]})")
+run = bs("GET", f"test-log/{rb['id']}-r1")["run"]
+kinds = [e["kind"] for e in run["events"]]
+fixes = [e for e in run["events"] if e["kind"] == "fix"]
+check(run["state"] == "built" and run["finishedAt"] and any(e["kind"] == "ci" and e["data"].get("state") == "failure" for e in run["events"])
+      and [e["data"].get("state") for e in fixes][-1:] == ["merged"] and fixes[0]["data"].get("number") == 101
+      and [e["data"]["to"] for e in run["events"] if e["kind"] == "status"] == ["splitting", "building", "testing", "fix-pr", "testing", "built"],
+      f"red-CI drill: the test log has the red CI, the fix PR and its merge, and ends built ({kinds})")
+check(bs("GET", "state")["testControl"]["room"] == 1, "red-CI drill: the built test build frees the test lane's slot")
+os.environ.update(STUB_TOUCH="m.py", GH_RUNS="[]", GH_PR_VIEW_101="", GH_MERGE_INTO_101="")
+
+# 6q. the unfixable-red-CI drill (Dec 17 2026): a test build whose CI stays red whatever the fixes do. By the driver
+# alone, each fix run becomes its own fix PR and each fix PR's CI is red; past the test lane's fix cap (3) no fourth fix
+# run starts: the build is reported failed cleanly (every attempt named, nothing closed, merged or landed, its PR and
+# worktrees left for a look), the slot frees and the next queued test build is taken in the same pass, the test log
+# ends failed, and Brett is told once (drive.py tell_test).
+os.environ.update(STUB_HOLD="1", STUB_EXIT="0", STUB_TOUCH="u.py", GH_PR_URL="https://github.com/o/r/pull/102",
+                  GH_RUNS=json.dumps([{"databaseId": 102, "status": "completed", "conclusion": "failure", "url": "https://github.com/o/r/actions/runs/102"}]))
+(HD / "exits").unlink(missing_ok=True)
+ub = bs("POST", "add", {"title": "Unfixable CI drill", "steps": ["edit u (breaks CI for good)"]})["item"]
+bs("POST", "step-edit", {"id": ub["id"], "step": ub["steps"][0]["id"], "patch": {"files": ["u.py"]}})
+bs("POST", "send", {"id": ub["id"], "to": "queued", "lane": "test"})
+un, ubr, uw = f"pv1-{ub['id']}", f"claude/pv1-{ub['id']}", TMP / "pv1/worktrees" / ub["id"]
+gh0 = (HD / "gh.log").read_text()
+cap = bs("GET", "state")["testControl"]["fixCap"]
+o = DR.drive(PV, lane="test")
+check(any("run-step started" in d for d in o["did"]), f"unfixable drill pass 1: its step runs in the test lane ({o['did']})")
+(HD / f"go-{un}-{ub['steps'][0]['id']}").touch()
+wait_end(f"{un}-{ub['steps'][0]['id']}")
+os.environ["STUB_TOUCH"] = "ufix.py"
+o = DR.drive(PV, lane="test")
+it = item(ub["id"])
+check(it["build"]["pr"]["number"] == 102 and it["status"] == "fix-pr" and it["build"]["ci"]["state"] == "failure" and any("fix-pr started" in d for d in o["did"]),
+      f"unfixable drill pass 2: PR #102 opened, its CI red -> fix-pr, fix 1 starts ({o['did']})")
+for k in range(1, cap + 1):
+    (HD / f"go-{un}-fix{k}").touch()
+    wait_end(f"{un}-fix{k}")
+    os.environ["GH_PR_URL"] = f"https://github.com/o/r/pull/{102 + k}"
+    o = DR.drive(PV, lane="test")
+    it = item(ub["id"])
+    fx = it["build"]["fixPrs"]
+    check(len(fx) == k and fx[-1]["number"] == 102 + k and fx[-1]["state"] == "red" and f"pr create --head {ubr}-fix{k} --base {ubr}" in (HD / "gh.log").read_text(),
+          f"unfixable drill fix {k}: its own fix PR #{102 + k} stacked on the build's branch, and its CI is red too ({o['did']})")
+    if k < cap:
+        check(it["status"] == "fix-pr" and any("fix-pr started" in d for d in o["did"]), f"unfixable drill fix {k}: red again -> fix {k + 1} of {cap} starts")
+nxt = bs("POST", "add", {"title": "Next test build", "steps": ["edit v"]})["item"]
+it = item(ub["id"])
+check(it["status"] == "failed" and it["finishedAt"], f"unfixable drill: past the fix cap ({cap}) the build is reported failed ({it['status']})")
+launches = [x for x in (HD / "launches").read_text().split() if x.startswith(f"{un}-fix")]
+check(launches == [f"{un}-fix{k}" for k in range(1, cap + 1)] and not (TMP / "pv1/worktrees" / f"{ub['id']}-fix{cap + 1}").exists(),
+      f"unfixable drill: exactly {cap} fix runs, no fourth one ({launches})")
+why = it["history"][-1].get("why", "")
+check(why.startswith("fix cap reached") and f"after {cap} fix attempts (cap {cap})" in why and "#103 red, #104 red, #105 red" in why
+      and "PR #102" in why and "kept for a look" in why and "re-plan it" in why and "actions/runs/102" in why,
+      f"unfixable drill: the failure says why in words to act on: every fix PR, what is left for a look, how to retry, the red run ({why})")
+log = (HD / "gh.log").read_text()[len(gh0):]
+check(not re.search(r"pr merge|pr close|--delete|push --force|push -f", log) and not it["build"].get("merged") and uw.is_dir()
+      and all((TMP / "pv1/worktrees" / f"{ub['id']}-fix{k}").is_dir() for k in range(1, cap + 1)),
+      "unfixable drill: fails cleanly: nothing merged, landed, closed or force-pushed; its worktrees and fix worktrees stay for a look")
+ev = [e for e in o["events"] if e["id"] == ub["id"]]
+check(ev and ev[0]["kind"] == "failed" and "fix cap reached" in ev[0]["note"], f"unfixable drill: the driver's pass reports the build failed as an event ({o['events']})")
+check(bs("GET", "state")["testControl"]["active"] == 0, "unfixable drill: the failed build frees the test lane's slot")
+bs("POST", "send", {"id": nxt["id"], "to": "queued", "lane": "test"})
+o2 = DR.drive(PV, lane="test")
+check(item(nxt["id"])["status"] in ("building", "testing"), f"unfixable drill: the next queued test build is taken once the line is free ({o2['did']})")
+run = bs("GET", f"test-log/{ub['id']}-r1")["run"]
+fixes = [e for e in run["events"] if e["kind"] == "fix"]
+check(run["state"] == "failed" and run["finishedAt"] and list(dict.fromkeys(e["data"].get("number") for e in fixes if e["data"].get("number"))) == [103, 104, 105]
+      and [e["data"]["to"] for e in run["events"] if e["kind"] == "status"][-1] == "failed"
+      and any(e["kind"] == "status" and e["data"]["to"] == "failed" and "fix cap reached" in e["text"] for e in run["events"]),
+      f"unfixable drill: the test log has every fix PR and ends failed with the fix cap's why ({[e['kind'] for e in run['events']]})")
+n_raised = len(RAISED)
+DRV.tell_test(o)
+DRV.tell_test({"events": []})
+told = RAISED[n_raised:]
+check(len(told) == 1 and told[0]["key"] == f"pipeline-v1:test:failed:{ub['id']}" and told[0]["severity"] == "warning"
+      and told[0]["title"] == "Test lane: Unfixable CI drill failed" and "fix cap reached" in told[0]["body"] and "#105 red" in told[0]["body"]
+      and "test log" in told[0]["body"],
+      f"unfixable drill: Brett is told once, in words: the test build failed past the fix cap, every attempt, where the run is ({told})")
+check(not [r for r in RAISED[n_raised:] if r["key"].startswith("pipeline-v1:stuck:")], "unfixable drill: the test lane raises no stuck alerts, only how the run ended")
+(HD / f"go-pv1-{nxt['id']}-{nxt['steps'][0]['id']}").touch()
+pv("give-up", {"id": nxt["id"], "why": "the drill is over", "lane": "test"})
+os.environ.update(STUB_HOLD="", STUB_TOUCH="m.py", GH_RUNS="[]")
+
+# 6r. the merge-conflict drill (Dec 17 2026): a test build sent to land, and while its step runs another change lands
+# on main touching the same file. Its PR goes green but conflicts with main; by the driver alone (no hand calls) landing
+# is not refused for good: it goes landing -> fix-pr with ci `conflict`, a conflict fix run starts with main already
+# merged into its own worktree (conflict markers in the file, the brief naming it), resolves it, becomes its own fix PR
+# (a merge commit with main as a parent), that PR is merged into the build's branch, CI is green at the merged head, and
+# the build lands. The test log has the conflict, the fix PR and its merge, and ends landed; the slot is free again.
+os.environ.update(STUB_HOLD="1", STUB_EXIT="0", STUB_TOUCH="c.py", GH_PR_URL="https://github.com/o/r/pull/110", GH_RUNS="[]",
+                  GH_ORIGIN=str(TMP / "origin.git"), GH_MERGE_INTO="", GH_MERGE_EXIT="0", GH_PR_VIEW_MERGED="")
+FX = sys.modules[PV.__name__ + ".fixer"]
+cb = bs("POST", "add", {"title": "Merge conflict drill", "steps": ["edit c"]})["item"]
+bs("POST", "step-edit", {"id": cb["id"], "step": cb["steps"][0]["id"], "patch": {"files": ["c.py"]}})
+bs("POST", "send", {"id": cb["id"], "to": "queued", "lane": "test", "land": True})
+cn, cbr, cw = f"pv1-{cb['id']}", f"claude/pv1-{cb['id']}", TMP / "pv1/worktrees" / cb["id"]
+gh0 = (HD / "gh.log").read_text()
+o = DR.drive(PV, lane="test")
+check(any("run-step started" in d for d in o["did"]) and item(cb["id"])["steps"][0]["status"] == "running",
+      f"conflict drill pass 1: its step runs in the test lane ({o['did']})")
+MV = TMP / "main-mover"  # another change lands on main while the build runs, on the same file
+sh("clone", "-q", str(TMP / "origin.git"), str(MV))
+(MV / "c.py").write_text("c as main has it\n")
+sh("add", "-A", cwd=MV); sh("commit", "-qm", "main moves: c.py", cwd=MV); sh("push", "-q", "origin", "HEAD:main", cwd=MV)
+moved_main = sh("rev-parse", "HEAD", cwd=MV)
+(HD / f"go-{cn}-{cb['steps'][0]['id']}").touch()
+wait_end(f"{cn}-{cb['steps'][0]['id']}")
+o = DR.drive(PV, lane="test")
+check(item(cb["id"])["status"] == "testing" and item(cb["id"])["build"]["pr"]["number"] == 110, f"conflict drill pass 2: the step is done and PR #110 is open ({o['did']})")
+ch = sh("rev-parse", "HEAD", cwd=cw)
+check(subprocess.run(["git", "-C", str(cw), "merge-base", "--is-ancestor", moved_main, ch], capture_output=True).returncode == 1,
+      "conflict drill: the build's branch does not have main's new commit (main moved under it)")
+os.environ.update(GH_RUNS=json.dumps([{"databaseId": 110, "status": "completed", "conclusion": "success", "url": "https://ci/110", "headSha": ch}]),
+                  GH_PR_VIEW_110=json.dumps({"state": "OPEN", "baseRefName": "main", "headRefName": cbr, "headRefOid": ch, "mergeable": "CONFLICTING"}),
+                  GH_PR_URL="https://github.com/o/r/pull/111", STUB_TOUCH="")  # fix 1 leaves the conflict as it found it
+o = DR.drive(PV, lane="test")
+it = item(cb["id"])
+check(it["status"] == "fix-pr" and it["build"]["ci"]["state"] == "conflict" and any("land conflict" in d for d in o["did"]) and any("fix-pr started" in d for d in o["did"]),
+      f"conflict drill pass 3: CI green -> built -> landing, the PR conflicts with main -> fix-pr (ci conflict), a conflict fix starts ({o['did']})")
+check([h["to"] for h in it["history"] if h.get("to")][-4:] == ["testing", "built", "landing", "fix-pr"] and "conflicts with main" in it["history"][-1].get("why", "")
+      and "pr merge 110" not in (HD / "gh.log").read_text()[len(gh0):] and not it["build"].get("merged") and not o["stuck"],
+      f"conflict drill: nothing merged into main, nothing stuck; the history says why it went back to fix-pr ({it['history'][-1].get('why')})")
+cfw = TMP / "pv1/worktrees" / f"{cb['id']}-fix1"
+csince = sh("rev-parse", "refs/pv1/fix1", cwd=cfw)
+check(cfw.is_dir() and sh("rev-parse", "--abbrev-ref", "HEAD", cwd=cfw) == f"{cbr}-fix1" and csince == ch
+      and sh("rev-parse", "MERGE_HEAD", cwd=cfw) == moved_main and "<<<<<<<" in (cfw / "c.py").read_text(),
+      "conflict drill: the fix works in its own worktree off the build's head, with main already merged in and the conflict left in c.py")
+check(FX.unresolved(cfw, csince) == ["c.py"] and FX.merged_main(cfw, csince) == moved_main,
+      "conflict drill: the fixer sees the conflict marker left in c.py and the main commit being merged")
+brief = (HD / f"{cn}-fix1.brief").read_text()
+check("conflicts with main" in brief and "- c.py" in brief and "keeping both sides" in brief and "Failing log" not in brief,
+      "conflict drill: the fix run's brief says the PR conflicts with main, names c.py and asks to keep both sides (no CI log: CI was green)")
+os.environ["STUB_TOUCH"] = "c.py"  # fix 2 resolves it
+(HD / f"go-{cn}-fix1").touch()
+wait_end(f"{cn}-fix1")
+o = DR.drive(PV, lane="test")
+it = item(cb["id"])
+check(it["status"] == "fix-pr" and it["build"]["fixPrs"][0].get("state") == "abandoned" and not it["build"]["fixPrs"][0].get("number")
+      and any("conflicts left unresolved in c.py" in d for d in o["did"]) and any("fix-pr started" in d and "fix 2 of 3" in d for d in o["did"])
+      and f"--head {cbr}-fix1 " not in (HD / "gh.log").read_text() and sh("--git-dir", str(TMP / "origin.git"), "branch", "--list", f"{cbr}-fix1") == "",
+      f"conflict drill pass 4: a fix that leaves a conflict marker is refused (abandoned, nothing pushed) and fix 2 starts with main merged in again ({o['did']})")
+cfw = TMP / "pv1/worktrees" / f"{cb['id']}-fix2"
+check(sh("rev-parse", "MERGE_HEAD", cwd=cfw) == moved_main, "conflict drill: fix 2's own worktree has main merged in as well")
+(HD / f"go-{cn}-fix2").touch()
+wait_end(f"{cn}-fix2")
+o = DR.drive(PV, lane="test")
+it = item(cb["id"])
+fixed = sh("rev-parse", "HEAD", cwd=cfw)
+check(it["status"] == "testing" and it["build"]["fixPrs"][-1]["number"] == 111 and it["build"]["fixPrs"][-1]["state"] == "open"
+      and f"pr create --head {cbr}-fix2 --base {cbr} --title Merge main 2: Merge conflict drill" in (HD / "gh.log").read_text(),
+      f"conflict drill pass 5: fix 2 resolves it (to the build's side: still a change, the merge) and becomes its own fix PR #111, stacked on the build's branch ({o['did']})")
+check(sh("rev-parse", f"{fixed}^1", cwd=cfw) == ch and sh("rev-parse", f"{fixed}^2", cwd=cfw) == moved_main and "<<<<<<<" not in (cfw / "c.py").read_text()
+      and fixed == sh("--git-dir", str(TMP / "origin.git"), "rev-parse", f"refs/heads/{cbr}-fix2"),
+      "conflict drill: the fix PR's head is the merge of the build and main, conflict resolved, pushed")
+os.environ.update(GH_RUNS=json.dumps([{"databaseId": 111, "status": "completed", "conclusion": "success", "url": "https://ci/111", "headSha": fixed}]),
+                  GH_PR_VIEW_111=json.dumps({"state": "OPEN", "baseRefName": cbr, "headRefName": f"{cbr}-fix2"}),
+                  GH_MERGE_INTO_111=cbr, GH_MERGE_FROM_111=f"{cbr}-fix2",
+                  GH_PR_VIEW_110=json.dumps({"state": "OPEN", "baseRefName": "main", "headRefName": cbr, "headRefOid": fixed, "mergeable": "MERGEABLE"}),
+                  GH_PR_VIEW_MERGED_110=json.dumps({"state": "MERGED", "baseRefName": "main", "headRefName": cbr, "headRefOid": fixed, "mergeCommit": {"oid": "c" * 40}}))
+for _ in range(4):  # fix PR green -> merged into the build's branch -> the build's CI green at the merged head -> built -> landed
+    o = DR.drive(PV, lane="test")
+    if item(cb["id"])["status"] == "landed":
+        break
+it = item(cb["id"])
+check(it["status"] == "landed" and it["build"]["merged"]["sha"] == "c" * 40 and it["build"]["fixPrs"][-1]["state"] == "merged"
+      and f"pr merge 110 --merge --match-head-commit {fixed}" in (HD / "gh.log").read_text(),
+      f"conflict drill: the fix PR is merged into the build's branch, CI green at the merged head, and the build lands at that head ({o['did']})")
+check([h["to"] for h in it["history"] if h.get("to")][-7:] == ["built", "landing", "fix-pr", "testing", "built", "landing", "landed"],
+      f"conflict drill: the history is built, landing, fix-pr, testing, built, landing, landed ({[h.get('to') for h in it['history']]})")
+check(not re.search(r"push --force|push -f|--admin|--squash|--rebase", (HD / "gh.log").read_text()[len(gh0):]), "conflict drill: no force push, admin, squash or rebase anywhere")
+run = bs("GET", f"test-log/{cb['id']}-r1")["run"]
+fixes = [e for e in run["events"] if e["kind"] == "fix"]
+check(run["state"] == "landed" and any(e["kind"] == "ci" and e["data"].get("state") == "conflict" for e in run["events"])
+      and [e["data"].get("number") for e in fixes if e["data"].get("number")][:1] == [111] and [e["data"].get("state") for e in fixes][-1] == "merged"
+      and [e["data"]["to"] for e in run["events"] if e["kind"] == "status"][-7:] == ["built", "landing", "fix-pr", "testing", "built", "landing", "landed"],
+      f"conflict drill: the test log has the conflict, the fix PR and its merge, and ends landed ({[e['kind'] for e in run['events']]})")
+check(bs("GET", "state")["testControl"]["active"] == 0 and not cw.exists(), "conflict drill: landed frees the test lane's slot and cleans up its worktrees")
+# the fixer refuses a conflict fix that leaves a marker or drops main's merge (unit checks on a scratch merge)
+FW = TMP / "conflict-unit"
+sh("clone", "-q", str(TMP / "origin.git"), str(FW))
+sh("checkout", "-q", "-b", "side", f"{moved_main}^", cwd=FW)
+(FW / "c.py").write_text("c as the build has it\n"); sh("add", "-A", cwd=FW); sh("commit", "-qm", "side", cwd=FW)
+usince = sh("rev-parse", "HEAD", cwd=FW)
+subprocess.run(["git", "-C", str(FW), "merge", "-q", "--no-edit", "origin/main"], capture_output=True)
+check(FX.unresolved(FW, usince) == ["c.py"], "fixer.unresolved names a file still holding conflict markers")
+sh("merge", "--abort", cwd=FW)
+check(FX.merged_main(FW, usince) == "", "fixer.merged_main: an aborted merge is no merge (collect-fix refuses it)")
+# the guard in a conflict fix: a test main itself deleted is main's change, not the fix's; one the fix deletes is caught
+sh("checkout", "-q", "-b", "base0", moved_main, cwd=FW)
+(FW / "test_k.py").write_text("def test_k():\n    assert 1\n"); (FW / "test_j.py").write_text("def test_j():\n    assert 1\n")
+sh("add", "-A", cwd=FW); sh("commit", "-qm", "two tests", cwd=FW)
+sh("checkout", "-q", "-b", "mainx", cwd=FW); sh("rm", "-q", "test_k.py", cwd=FW); sh("commit", "-qm", "main drops test_k", cwd=FW)
+mainx = sh("rev-parse", "HEAD", cwd=FW)
+sh("checkout", "-q", "-b", "buildx", "base0", cwd=FW); (FW / "k.py").write_text("k\n"); sh("add", "-A", cwd=FW); sh("commit", "-qm", "build", cwd=FW)
+usince = sh("rev-parse", "HEAD", cwd=FW)
+sh("merge", "-q", "--no-edit", "mainx", cwd=FW)
+check(FX.weakened(FW, usince) == ["test_k.py: deleted"] and FX.weakened(FW, usince, theirs=mainx) == [],
+      "the test guard in a conflict fix skips a test main itself deleted (it is main's change, not the fix's)")
+(FW / "test_j.py").unlink()
+check(FX.weakened(FW, usince, theirs=mainx) == ["test_j.py: deleted"], "the test guard in a conflict fix still catches a test the fix deletes itself")
+for f in (HD / "landed-110", HD / "landed-111"):
+    f.unlink(missing_ok=True)
+os.environ.update(STUB_HOLD="", STUB_TOUCH="m.py", GH_RUNS="[]", GH_PR_VIEW_110="", GH_PR_VIEW_111="", GH_MERGE_INTO_111="", GH_PR_VIEW_MERGED_110="")
+
+# 6s. the GitHub-trouble drill (Dec 18 2026): a test build that meets GitHub trouble at every turn, moved by the driver
+# alone. Its push is refused (a pre-receive hook on origin): nothing is force-pushed, nothing fails, the build holds the
+# line as github-refused and moves on by itself once the push goes through. Then gh errors (GitHub doesn't answer on
+# `gh pr create`): github-net, no second PR; when GitHub made the PR but the answer was lost, the next pass finds it
+# and keeps it. Then no CI run ever starts (the dispatch at open fails, nothing triggers): CI is dispatched again after
+# CI_START_S, at most CI_DISPATCHES times, each recorded on the build, then it holds as github-ci-none and dispatches no
+# more (never spins); once a run starts and goes green the build ends built. The test log has every CI move.
+PR_ = sys.modules[PV.__name__ + ".prci"]
+check([PR_.classify(x) for x in (
+    "! [remote rejected] HEAD -> b (pre-receive hook declined)", "remote: error: GH001: Large files detected", "HTTP 401: Bad credentials (https://api.github.com/graphql)",
+    "fatal: could not read Username for 'https://github.com': terminal prompts disabled", "API rate limit exceeded for installation ID 1 (HTTP 403)",
+    "error connecting to api.github.com", "HTTP 502: Bad Gateway", "fatal: unable to access 'https://github.com/o/r/': Could not resolve host: github.com",
+    "a pull request for branch \"x\" into branch \"main\" already exists")]
+    == ["refused", "refused", "auth", "auth", "rate", "net", "net", "net", "gh"], "prci.classify names the kind of GitHub trouble from what gh or git said")
+os.environ.update(STUB_HOLD="1", STUB_EXIT="0", STUB_TOUCH="g.py", GH_PR_URL="https://github.com/o/r/pull/120", GH_RUNS="[]", GH_PR_LIST="[]",
+                  GH_PR_CREATE_ERR="", GH_DISPATCH_EXIT="0")
+gb = bs("POST", "add", {"title": "GitHub trouble drill", "steps": ["edit g"]})["item"]
+bs("POST", "step-edit", {"id": gb["id"], "step": gb["steps"][0]["id"], "patch": {"files": ["g.py"]}})
+bs("POST", "send", {"id": gb["id"], "to": "queued", "lane": "test"})
+gn, gbr, gw = f"pv1-{gb['id']}", f"claude/pv1-{gb['id']}", TMP / "pv1/worktrees" / gb["id"]
+ORG = TMP / "origin.git"
+gh0 = (HD / "gh.log").read_text()
+o = DR.drive(PV, lane="test")
+check(any("run-step started" in d for d in o["did"]), f"github drill pass 1: its step runs in the test lane ({o['did']})")
+hook = ORG / "hooks/pre-receive"
+hook.write_text("#!/bin/sh\necho 'error: GH006: Protected branch update failed.' >&2\nexit 1\n")
+hook.chmod(0o755)
+(HD / f"go-{gn}-{gb['steps'][0]['id']}").touch()
+wait_end(f"{gn}-{gb['steps'][0]['id']}")
+n_launch = (HD / "launches").read_text().split().count(f"{gn}-{gb['steps'][0]['id']}")
+for k in (1, 2):
+    o = DR.drive(PV, lane="test")
+    it = item(gb["id"])
+    st = [x for x in o["stuck"] if x["id"] == gb["id"]]
+    check(it["status"] == "building" and it["steps"][0]["status"] == "done" and st and st[0]["reason"] == "github-refused"
+          and "open-pr" in st[0]["why"] and "GH006" in st[0]["why"] and "nothing is force-pushed" in st[0]["doing"],
+          f"github drill: push refused (pass {k}): the build holds the line as github-refused, says why and that nothing is forced ({st})")
+log = (HD / "gh.log").read_text()[len(gh0):]
+check("pr create" not in log and sh("--git-dir", str(ORG), "branch", "--list", gbr) == "" and not it["build"].get("pr")
+      and (HD / "launches").read_text().split().count(f"{gn}-{gb['steps'][0]['id']}") == n_launch,
+      "github drill: a refused push opens no PR, leaves nothing on origin, fails nothing and re-runs no step")
+hook.unlink()
+os.environ["GH_PR_CREATE_ERR"] = "error connecting to api.github.com"
+o = DR.drive(PV, lane="test")
+st = [x for x in o["stuck"] if x["id"] == gb["id"]]
+check(item(gb["id"])["status"] == "building" and st and st[0]["reason"] == "github-net" and "GitHub did not answer" in st[0]["doing"]
+      and sh("--git-dir", str(ORG), "rev-parse", f"refs/heads/{gbr}") == sh("rev-parse", "HEAD", cwd=gw),
+      f"github drill: the push goes through once allowed; gh pr create gets no answer: github-net, the branch is pushed, nothing fails ({st})")
+os.environ.update(GH_PR_CREATE_ERR=f'a pull request for branch "{gbr}" into branch "main" already exists:\nhttps://github.com/o/r/pull/120',
+                  GH_PR_LIST=json.dumps([{"number": 120, "url": "https://github.com/o/r/pull/120"}]), GH_DISPATCH_EXIT="1")
+o = DR.drive(PV, lane="test")
+it = item(gb["id"])
+log = (HD / "gh.log").read_text()[len(gh0):]
+check(it["status"] == "testing" and it["build"]["pr"]["number"] == 120 and log.count("pr create") == 2 and f"pr list --head {gbr} --base main --state open" in log
+      and "found open" in it["history"][-1].get("why", "") and "CI dispatch failed" in it["history"][-1].get("why", "") and not o["stuck"],
+      f"github drill: the PR GitHub made while the answer was lost is found and kept (#120), never a second one; the failed dispatch is said ({it['history'][-1].get('why')})")
+gh_head = sh("rev-parse", "HEAD", cwd=gw)
+os.environ.update(GH_DISPATCH_EXIT="0", GH_PR_CREATE_ERR="", GH_PR_LIST="[]")
+start_was, PV.CI_START_S = PV.CI_START_S, 1
+disp = lambda: (HD / "gh.log").read_text()[len(gh0):].count(f"workflow run android.yml --ref {gbr}")  # noqa: E731
+d0 = disp()
+o = DR.drive(PV, lane="test")
+check(disp() == d0 and not o["stuck"] and item(gb["id"])["build"]["ci"]["state"] == "pending", "github drill: no CI run yet, inside CI_START_S: it waits, dispatches nothing")
+for k in (1, 2):
+    time.sleep(1.2)
+    o = DR.drive(PV, lane="test")
+    it = item(gb["id"])
+    check(disp() == d0 + k and it["build"]["ci"]["state"] == f"redispatched {k}" and it["status"] == "testing" and not o["stuck"]
+          and any("check-ci" in d and f"dispatched again ({k} of {PV.CI_DISPATCHES})" in d for d in o["did"]),
+          f"github drill: no CI run started: dispatched again ({k} of {PV.CI_DISPATCHES}), once per pass, recorded on the build ({o['did']})")
+for k in (1, 2):
+    time.sleep(1.2)
+    o = DR.drive(PV, lane="test")
+    st = [x for x in o["stuck"] if x["id"] == gb["id"]]
+    check(disp() == d0 + 2 and item(gb["id"])["status"] == "testing" and st and st[0]["reason"] == "github-ci-none"
+          and f"dispatched again {PV.CI_DISPATCHES} times" in st[0]["why"] and "Actions may be off" in st[0]["doing"],
+          f"github drill: CI never started after {PV.CI_DISPATCHES} re-dispatches: it holds as github-ci-none, dispatches no more (pass {k}), fails nothing ({st})")
+n_raised = len(RAISED)
+DRV.tell({"stuck": st}, T[0] + 50_000)
+al = [r for r in RAISED[n_raised:] if r["key"] == f"pipeline-v1:stuck:{gb['id']}:github-ci-none"]
+check(len(al) == 1 and "Actions may be off" in al[0]["body"], f"github drill: on the live line that is one alert per build and kind, saying what to do ({al})")
+DRV.tell({"stuck": []}, T[0] + 50_100)
+os.environ["GH_RUNS"] = json.dumps([{"databaseId": 121, "status": "completed", "conclusion": "success", "url": "https://ci/121", "headSha": gh_head}])
+o = DR.drive(PV, lane="test")
+it = item(gb["id"])
+check(it["status"] == "built" and it["build"]["ci"]["state"] == "success" and not o["stuck"] and disp() == d0 + 2,
+      f"github drill: a run starts at last and goes green: the build ends built by itself ({o['did']})")
+log = (HD / "gh.log").read_text()[len(gh0):]
+check(not re.search(r"push --force|push -f|--admin|pr close|--delete", log), "github drill: nothing force-pushed, closed or deleted anywhere")
+run = bs("GET", f"test-log/{gb['id']}-r1")["run"]
+cis = [e["data"].get("state") for e in run["events"] if e["kind"] == "ci"]
+check(run["state"] == "built" and cis[-3:] == ["redispatched 1", "redispatched 2", "success"] and [e["data"]["to"] for e in run["events"] if e["kind"] == "status"][-2:] == ["testing", "built"],
+      f"github drill: the test log has the PR, every re-dispatch and the green run, and ends built ({cis})")
+check(bs("GET", "state")["testControl"]["active"] == 0, "github drill: built frees the test lane's slot")
+PV.CI_START_S = start_was
+os.environ.update(STUB_HOLD="", STUB_TOUCH="m.py", GH_RUNS="[]", GH_PR_LIST="[]", GH_PR_CREATE_ERR="", GH_DISPATCH_EXIT="0")
+
+# 6t. the pause and queue-full drill (Dec 18 2026): a two-step test build holds the test lane's one slot while two more
+# test builds wait in its queue. At the cap the queue is full: pass after pass nothing is taken, the queued builds never
+# move, and split-next says why (full). Then the lane is paused in the middle of the build, while step 1 runs: step 1's
+# run ends and is collected (done), but step 2 is not launched, no PR is opened, nothing is re-run and nothing fails;
+# every starting piece is refused with the pause's why, and the live line is never paused. On resume the next pass
+# launches step 2 (each step ran exactly once), the build goes on to its PR, CI green and built, and only then is the
+# next queued test build taken; the third still waits. The test log has the whole run.
+os.environ.update(STUB_HOLD="1", STUB_EXIT="0", STUB_TOUCH="w.py", GH_PR_URL="https://github.com/o/r/pull/130", GH_RUNS="[]")
+pb = bs("POST", "add", {"title": "Pause drill", "steps": ["edit w", "edit w and x"]})["item"]
+ps1, ps2 = [x["id"] for x in pb["steps"]]
+bs("POST", "step-edit", {"id": pb["id"], "step": ps1, "patch": {"files": ["w.py"]}})
+bs("POST", "step-edit", {"id": pb["id"], "step": ps2, "patch": {"files": ["w.py", "x.py"]}})
+bs("POST", "send", {"id": pb["id"], "to": "queued", "lane": "test"})
+qs = []
+for t, f in (("Queued behind the pause drill", "q1.py"), ("Third in the test lane", "q2.py")):
+    q = bs("POST", "add", {"title": t, "steps": [f"edit {f}"]})["item"]
+    bs("POST", "step-edit", {"id": q["id"], "step": q["steps"][0]["id"], "patch": {"files": [f]}})
+    bs("POST", "send", {"id": q["id"], "to": "queued", "lane": "test"})
+    qs.append(q["id"])
+pn, pw = f"pv1-{pb['id']}", TMP / "pv1/worktrees" / pb["id"]
+launched = lambda prefix: [x for x in (HD / "launches").read_text().split() if x.startswith(prefix)]  # noqa: E731
+o = DR.drive(PV, lane="test")
+it = item(pb["id"])
+check(it["status"] == "building" and [s["status"] for s in it["steps"]] == ["running", "todo"] and launched(pn) == [f"{pn}-{ps1}"]
+      and [item(q)["status"] for q in qs] == ["queued", "queued"],
+      f"pause drill pass 1: the head of the test lane is split and step 1 runs (step 2 is in the next group); the other two wait ({o['did']})")
+tc = bs("GET", "state")["testControl"]
+check(tc["cap"] == 1 and tc["active"] == 1 and tc["room"] == 0 and not tc["paused"], f"queue full: one test build holds the test lane's only slot ({tc})")
+r = pv("split-next", {"dryRun": True, "lane": "test"})
+check(r["took"] is None and r["note"] == "nothing to take: full (cap reached)" and bs("GET", "pipeline/next?lane=test&limit=5")["next"] == [],
+      f"queue full: split-next takes nothing and says the cap is reached; pipeline/next hands out nothing, whatever the limit ({r['note']})")
+q_was = [(item(q)["status"], item(q)["statusAt"], len(item(q)["history"])) for q in qs]
+for k in (1, 2):
+    o = DR.drive(PV, lane="test")
+    check(not any("taken from the queue" in d for d in o["did"]) and [(item(q)["status"], item(q)["statusAt"], len(item(q)["history"])) for q in qs] == q_was
+          and o["note"] == "1 of 1 running" and not o["stuck"],
+          f"queue full (pass {k}): nothing is taken past the cap, the queued builds never move, nothing is stuck ({o['note']})")
+bs("POST", "pipeline/pause", {"lane": "test", "why": "pause drill"})
+(HD / f"go-{pn}-{ps1}").touch()  # step 1's run ends while the lane is paused
+wait_end(f"{pn}-{ps1}")
+os.environ["STUB_TOUCH"] = "x.py"
+o = DR.drive(PV, lane="test")
+it = item(pb["id"])
+check(o["paused"] and o["note"] == "paused: pause drill" and it["status"] == "building" and [s["status"] for s in it["steps"]] == ["done", "todo"]
+      and not any("run-step started" in d for d in o["did"]) and launched(pn) == [f"{pn}-{ps1}"],
+      f"paused mid-build: step 1's ended run is still collected (done), step 2 is not launched ({o['did']})")
+check(not (it.get("build") or {}).get("pr") and it["status"] != "failed" and not o["stuck"] and not o["events"],
+      "paused mid-build: no PR is opened, nothing fails, nothing is stuck")
+for k in (1, 2):
+    o = DR.drive(PV, lane="test")
+    check(o["did"] == [] and launched(pn) == [f"{pn}-{ps1}"] and [s["status"] for s in item(pb["id"])["steps"]] == ["done", "todo"]
+          and [(item(q)["status"], item(q)["statusAt"], len(item(q)["history"])) for q in qs] == q_was,
+          f"paused (pass {k}): nothing moves, nothing is launched or re-run, the queue stays put ({o['did']})")
+r = pv("run-step", {"id": pb["id"], "lane": "test"})
+check(r["state"] == "refused" and r["note"] == "paused: pause drill: no step starts" and pv("split-next", {"dryRun": True, "lane": "test"})["note"] == "nothing to take: paused: pause drill",
+      f"paused: a starting piece called by hand is refused with the pause's why ({r['note']})")
+check(not bs("GET", "pipeline/running")["control"]["paused"] and bs("GET", "state")["testControl"]["paused"], "pausing the test lane mid-build never pauses the live line")
+bs("POST", "pipeline/resume", {"lane": "test"})
+o = DR.drive(PV, lane="test")
+it = item(pb["id"])
+check(any("run-step started" in d for d in o["did"]) and [s["status"] for s in it["steps"]] == ["done", "running"] and launched(pn) == [f"{pn}-{ps1}", f"{pn}-{ps2}"]
+      and [item(q)["status"] for q in qs] == ["queued", "queued"] and o["note"] == "1 of 1 running",
+      f"resume: the next pass launches step 2 where the build stopped; each step ran once; the queue is still full ({o['did']})")
+(HD / f"go-{pn}-{ps2}").touch()
+wait_end(f"{pn}-{ps2}")
+o = DR.drive(PV, lane="test")
+it = item(pb["id"])
+check(it["status"] == "testing" and it["build"]["pr"]["number"] == 130 and [s["status"] for s in it["steps"]] == ["done", "done"],
+      f"resume: step 2 is collected and the PR is opened ({o['did']})")
+os.environ.update(GH_RUNS=json.dumps([{"databaseId": 130, "status": "completed", "conclusion": "success", "url": "https://ci/130", "headSha": sh("rev-parse", "HEAD", cwd=pw)}]),
+                  STUB_TOUCH="q1.py")
+o = DR.drive(PV, lane="test")
+check(item(pb["id"])["status"] == "built" and item(qs[0])["status"] == "building" and item(qs[1])["status"] == "queued"
+      and any("taken from the queue" in d for d in o["did"]),
+      f"queue full: the build ends built and frees the slot; the next queued test build is taken in the same pass, the third still waits ({o['did']})")
+run = bs("GET", f"test-log/{pb['id']}-r1")["run"]
+steps = [e for e in run["events"] if e["kind"] == "step"]
+check(run["state"] == "built" and [e["data"]["to"] for e in run["events"] if e["kind"] == "status"] == ["splitting", "building", "testing", "built"]
+      and [e["data"].get("status") for e in steps if e["data"].get("status") == "done"] == ["done", "done"],
+      f"pause drill: the test log has the whole run, both steps done once, and ends built ({[e['kind'] for e in run['events']]})")
+(HD / f"go-pv1-{qs[0]}-{item(qs[0])['steps'][0]['id']}").touch()
+pv("give-up", {"id": qs[0], "why": "the drill is over", "lane": "test"})
+bs("POST", "recall", {"id": qs[1]})
+check(bs("GET", "state")["testControl"]["active"] == 0 and item(qs[1])["status"] == "planned", "pause drill: over, the test lane is empty again")
+os.environ.update(STUB_HOLD="", STUB_TOUCH="m.py", GH_RUNS="[]")
+
+# 6z. the emergency lane: an emergency at the head starts even while every slot is full or a stuck build holds the line
+class _EmStudio:
+    def __init__(self, head):
+        self.head = head
+    def next(self, n=1):
+        return [self.head] if self.head else []
+check(DR._emergency_head(_EmStudio({"id": "e", "emergency": True})) and not DR._emergency_head(_EmStudio({"id": "p", "emergency": False}))
+      and not DR._emergency_head(_EmStudio(None)), "driver: knows when the build handed out next is an emergency send")
+check('c.get("startable", c.get("room", 0)) > 0' in dsrc and "(not stuck or _emergency_head(s))" in dsrc,
+      "driver: takes from the queue when anything may start (emergency lane included), and an emergency never waits behind a stuck build")
+
+# 6t. the heavy-load throttle: every run slowed evenly, back to full speed when it clears, nothing stopped or killed
+nices = {101: 0, 102: 0, 201: 0, 202: 5, 301: None}
+runs = lambda: {"axf-pv1-a-s1": [101, 102], "axf-pv1-b-s1-fix1": [201, 202], "axf-pv1-c-s2": [301]}
+def put(p, n):
+    nices[p] = n
+    return True
+lim = {k: os.environ.pop(k, None) for k in ("AXF_PIPELINE_LOAD_HEAVY", "AXF_PIPELINE_LOAD_CLEAR", "AXF_PIPELINE_MEM_LOW", "AXF_PIPELINE_MEM_CLEAR")}
+TH.ACTIVE = False
+r = TH_CHECK({"load": 3.0, "cpus": 4, "perCpu": 0.75, "memAvailPct": 50.0}, runs, nices.get, put)
+check(not r["on"] and nices == {101: 0, 102: 0, 201: 0, 202: 5, 301: None} and not TH.ACTIVE, "throttle: normal load touches nothing")
+r = TH_CHECK({"load": 9.0, "cpus": 4, "perCpu": 2.25, "memAvailPct": 50.0}, runs, nices.get, put)
+check(r["on"] and TH.ACTIVE and r["slowed"] == 4 and r["runs"] == 3 and {nices[p] for p in (101, 102, 201, 202)} == {TH.NICE} and nices[301] is None
+      and "slowed evenly" in r["note"] and "nothing is stopped or killed" in r["note"], f"throttle: heavy load slows every run's processes to the same nice ({r['note']})")
+TH.ACTIVE = False  # a restarted driver: the runs' own nice says the throttle was on
+r = TH_CHECK({"load": 6.0, "cpus": 4, "perCpu": 1.5, "memAvailPct": 50.0}, runs, nices.get, put)
+check(r["on"] and r["slowed"] == 0 and {nices[p] for p in (101, 102, 201, 202)} == {TH.NICE}, "throttle: between the lines it stays on (no flapping), read from the runs' nice")
+r = TH_CHECK({"load": 4.0, "cpus": 4, "perCpu": 1.0, "memAvailPct": 50.0}, runs, nices.get, put)
+check(not r["on"] and not TH.ACTIVE and r["restored"] == 4 and {nices[p] for p in (101, 102, 201, 202)} == {0} and "full speed" in r["note"],
+      "throttle: once the load clears every run is back to full speed")
+r = TH_CHECK({"load": 1.0, "cpus": 4, "perCpu": 0.25, "memAvailPct": 5.0}, runs, nices.get, put)
+check(r["on"] and r["slowed"] == 4, "throttle: memory almost gone counts as heavy load too")
+TH_CHECK({"load": 1.0, "cpus": 4, "perCpu": 0.25, "memAvailPct": 60.0}, runs, nices.get, put)
+os.environ["AXF_PIPELINE_LOAD_HEAVY"] = "5"
+check(not TH.heavy({"perCpu": 3.0, "memAvailPct": 60.0}, False) and TH.heavy({"perCpu": 5.0, "memAvailPct": 60.0}, False), "throttle: the heavy line can be set on the host")
+for k, v in lim.items():
+    os.environ.pop(k, None) if v is None else os.environ.update({k: v})
+smp = TH.sample()
+check(smp["cpus"] >= 1 and smp["perCpu"] >= 0 and (smp["memAvailPct"] is None or 0 <= smp["memAvailPct"] <= 100), "throttle: reads the host's load and memory")
+tsrc = (HERE / "server/throttle.py").read_text()
+check(not re.search(r"\bkill\b|SIGSTOP|SIGKILL|SIGTERM|os\.kill|kill-session|signal\.", tsrc) and "subprocess.run(" in tsrc,
+      "throttle: never stops, pauses or kills a process (it only renices)")
+TH.ACTIVE = False
+
+# 6y. bad input never holds the line: a step with no brief and a Sonnet / Haiku model are refused before anything
+#     starts (the step is failed with the reason, no try used, no run launched), the build is reported failed and the
+#     queue moves on; an empty plan is failed straight from the queue. Build Studio itself never hands these out (it
+#     writes every brief, drops other models and refuses to queue an empty plan), so a wrapper bends what it hands out.
+BAD: dict[str, Any] = {}
+RAW_STUDIO = PV.raw_studio
+
+
+class _Bent:
+    """build-studio@1 handing out bent copies of some builds (BAD: id -> fn(copy)); the store itself is untouched."""
+
+    def __init__(self, s):
+        self._s = s
+
+    def _bend(self, xs):
+        return [BAD[x["id"]](json.loads(json.dumps(x))) if x["id"] in BAD else x for x in xs]
+
+    def next(self, *a, **k):
+        return self._bend(self._s.next(*a, **k))
+
+    def running(self, *a, **k):
+        return self._bend(self._s.running(*a, **k))
+
+    def __getattr__(self, name):
+        return getattr(self._s, name)
+
+
+def bent(fn):
+    def edit(b):
+        for x in b.get("steps") or []:
+            fn(x)
+        return b
+    return edit
+
+
+PV.raw_studio = lambda: _Bent(RAW_STUDIO())
+bs("POST", "pipeline/cap", {"cap": 1, "why": "bad input drill"})
+os.environ.update(STUB_EXIT="0", STUB_TOUCH="y.py", STUB_HOLD="")
+n_launch = len((HD / "launches").read_text().split()) if (HD / "launches").exists() else 0
+bad = {}
+for key, title, fn in (("brief", "No brief", bent(lambda x: x.update(brief="  \n"))),
+                       ("sonnet", "On Sonnet", bent(lambda x: x.update(model="sonnet"))),
+                       ("haiku", "On Haiku", lambda b: {**b, "model": "claude-haiku-5-5"})):
+    it = bs("POST", "add", {"title": title, "steps": ["edit z"]})["item"]
+    bs("POST", "step-edit", {"id": it["id"], "step": it["steps"][0]["id"], "patch": {"files": ["z.py"]}})
+    bs("POST", "send", {"id": it["id"], "to": "queued"})
+    BAD[it["id"]], bad[key] = fn, it["id"]
+emp = bs("POST", "add", {"title": "Empty plan", "steps": ["only"]})["item"]
+bs("POST", "send", {"id": emp["id"], "to": "queued"})
+BAD[emp["id"]] = lambda b: {**b, "steps": []}
+nxt = bs("POST", "add", {"title": "After the bad ones", "steps": ["edit y"]})["item"]
+bs("POST", "step-edit", {"id": nxt["id"], "step": nxt["steps"][0]["id"], "patch": {"files": ["y.py"]}})
+bs("POST", "send", {"id": nxt["id"], "to": "queued"})
+check(all(item(x)["status"] == "queued" for x in [*bad.values(), emp["id"], nxt["id"]]), "bad input drill: three bent builds, an empty plan and a good build are queued")
+
+lp = None
+try:
+    PV.launcher.launch_plan({"id": "p-x", "steps": [{"id": "s1", "brief": ""}]}, "s1")
+except ValueError as e:
+    lp = str(e)
+check(lp is not None and "has no brief" in lp, f"launch plan: a step with no brief is refused ({lp})")
+for m in ("sonnet", "haiku", "claude-sonnet-5-5", "SONNET"):
+    try:
+        PV.launcher.launch_plan({"id": "p-x", "model": m, "steps": [{"id": "s1", "brief": "do it"}]}, "s1")
+        check(False, f"launch plan: model {m} is refused")
+    except ValueError as e:
+        check("not allowed" in str(e) and "Opus or Fable only" in str(e), f"launch plan: model {m} is refused, never coerced ({e})")
+
+# each bad build takes two rounds (refused, then reported failed) and a pass is bounded (PASSES rounds): a few passes
+evs, dids, stuck_seen = [], [], []
+for _ in range(4):
+    o = DR.drive(PV)
+    evs += o["events"]
+    dids += o["did"]
+    stuck_seen += [x["id"] for x in o["stuck"] if x["id"] in BAD]
+    if item(nxt["id"])["status"] != "queued":
+        break
+ib = item(bad["brief"])
+check(ib["status"] == "failed" and ib["steps"][0]["status"] == "failed" and "has no brief" in ib["steps"][0]["result"]
+      and "No run started, no try used" in ib["steps"][0]["result"] and "has no brief" in ib["history"][-1].get("why", ""),
+      f"no brief: the step is failed with the reason and the build is reported failed ({ib['steps'][0].get('result')})")
+for key in ("sonnet", "haiku"):
+    ix = item(bad[key])
+    check(ix["status"] == "failed" and re.search(r"model '(sonnet|claude-haiku-5-5)' is not allowed \(Opus or Fable only", ix["steps"][0]["result"]) and key in ix["steps"][0]["result"] and "refused before it started" in ix["steps"][0]["result"],
+          f"{key} model: refused before it started, the build is reported failed ({ix['steps'][0].get('result')})")
+ie = item(emp["id"])
+check(ie["status"] == "failed" and "the plan has no steps" in ie["history"][-1].get("why", "") and not ie.get("startedAt")
+      and [h["to"] for h in ie["history"] if h.get("to")][-2:] == ["queued", "failed"],
+      f"empty plan: failed straight from the queue, never split or started ({ie['history'][-1]}, {ie['status']})")
+launched = (HD / "launches").read_text().split()[n_launch:] if (HD / "launches").exists() else []
+check(not any(x.startswith(tuple(f"pv1-{i}" for i in [*bad.values(), emp["id"]])) for x in launched),
+      f"bad input: no run was launched for any of them ({launched})")
+check(item(nxt["id"])["status"] in ("building", "testing") and any(x.startswith(f"pv1-{nxt['id']}") for x in launched) and not stuck_seen,
+      f"bad input: nothing held the line or was listed stuck; the good build behind them was taken and its step launched ({dids[-3:]}, {stuck_seen})")
+check(sorted(e["id"] for e in evs if e["kind"] == "failed") == sorted([*bad.values(), emp["id"]]),
+      "bad input: one failed event per bad build goes to the alert (never silent)")
+check(any("failed from the queue" in d and "no steps" in d for d in dids) and sum("run-step failed" in d for d in dids) == 3
+      and sum(": fail failed" in d and "refused before it started" in d for d in dids) == 3,
+      f"bad input: the passes say what was refused and why ({[d for d in dids if 'failed' in d]})")
+r = PV.split_next(dry_run=True)
+check(r["took"] is None or r["took"] not in BAD, "bad input: a failed bad build is never taken again")
+PV.raw_studio = RAW_STUDIO
+BAD.clear()
+pv("give-up", {"id": nxt["id"], "why": "bad input drill over"})
+
 # 7. reports only, never starts by itself, never names Build Studio's folder
-src = "".join((HERE / "server" / f).read_text() for f in ("__init__.py", "runner.py", "launcher.py", "prci.py", "fixer.py", "jam.py", "driver.py"))
+src = "".join((HERE / "server" / f).read_text() for f in ("__init__.py", "runner.py", "launcher.py", "prci.py", "fixer.py", "jam.py", "driver.py", "throttle.py"))
 check(not re.search(r"\.load\(|\.change\(|data_store|data-store|axf_data", src), "server code never reads or writes a store (reports only)")
 check(not re.search(r"\bthreading\b|\basyncio\.create_task|\bsched\b|while True|on_event|lifespan", src), "server code starts nothing by itself (no thread, task, loop or startup hook)")
-check(not re.search(r"os\.system|os\.exec|os\.spawn|shell=True", src) and src.count("subprocess.run(") == 4 and "subprocess.run(argv, cwd=cwd" in src
-      and 'subprocess.run(["node", str(w), *args]' in src
+check(not re.search(r"os\.system|os\.exec|os\.spawn|shell=True", src) and src.count("subprocess.run(") == 8 and 'subprocess.run(["tmux", "list-panes", "-s"' in src and "subprocess.run(argv, cwd=cwd" in src
+      and 'subprocess.run(["node", str(w), *args]' in src and 'subprocess.run(["tmux", "list-sessions"' in src and 'subprocess.run(["tmux", "kill-session", "-t", f"={s}"]' in src
       and 'if argv[0] not in ("git", gh()):' in src and src.count("Popen(") == 1
       and 'subprocess.Popen(plan["argv"]' in src and 'subprocess.run(["git", "-C"' in src and "subprocess.run(argv," in src,
-      "it runs only git, gh, the launch plan's argv (prepare = git, launch = the headless launcher) and the worker accounts router, never a shell")
+      "it runs only git, gh, the launch plan's argv (prepare = git, launch = the headless launcher) the worker accounts router and tmux (stopping a hung run's own session, listing the runs' processes to slow them), never a shell")
 check(f'"{STUDIO_DIR.name}"' not in src and f"plugins/{STUDIO_DIR.name}" not in src, "server code never names Build Studio's folder (capabilities only)")
 check(not re.search(r"sonnet|haiku|ANTHROPIC_API_KEY", src, re.I), "no Sonnet / Haiku / API-key anything")
 

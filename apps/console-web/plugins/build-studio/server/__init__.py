@@ -6,13 +6,18 @@ routes, so a click, a voice command and an agent all go through one set of rules
 
   GET    state | item/{id} | queue | contract | archive | archive/{id} | pipeline/status | pipeline/next
   GET    pipeline/running | pipeline/groups                                  what a pipeline on another host reads
+  GET    test-log | test-log/{id}                                             the test lane's runs (one row per run, its events)
   POST   add | edit | remove | undo | duplicate | move                         plans
   POST   step-add | step-edit | step-remove | step-move | step-done           steps
-  POST   send | recall | queue-move                                           status: planned → pending | queued, recall
+  POST   send | recall | queue-move                                           status: planned → pending | queued (lane: live | test), recall
   POST   archive-item | unarchive | archive-send ; DELETE archive/{id}        the archive (moves are one transaction)
   POST   import                                                               the one-time archive import (idempotent)
   POST   pipeline/report                                                      the pipeline's reports (PIPELINE.md)
   POST   pipeline/pause | pipeline/resume | pipeline/cap                      the brake: pause, builds at once (range: contract.json)
+
+Lanes (contract.json → lanes): `pipeline/next`, `pipeline/running`, `pipeline/pause` and `pipeline/resume` take `lane`
+(live, the default, or test). The test lane is its own queue, pause and slot: real builds through the installed
+pipeline that never touch the live line and never land on main; every run is a row in the test log.
   GET    rules | rules/brief                                                  the rules table; what a build reads
   POST   rule-add | rule-edit | rule-on | rule-scope | rule-move | rule-remove | rule-undo | rules-seed   the rules
   GET    apps                                                                 the app list (apps.py): id, name, description
@@ -71,7 +76,8 @@ def _view(it: dict) -> dict:
     """An item as the page and the tools show it: the item plus what may be done to it now."""
     s = it["status"]
     return {**it, "label": M.STATUS[s]["label"], "tone": M.STATUS[s]["tone"], "stage": M.STATUS[s]["stage"],
-            "next": M.allowed_studio(s), "editable": s in M.EDITABLE, "stepsDone": sum(1 for x in it["steps"] if x["done"])}
+            "next": ["planned"] if s in M.ends_of(it) else M.allowed_studio(s), "editable": s in M.EDITABLE, "stepsDone": sum(1 for x in it["steps"] if x["done"]),
+            "canStop": s in M.IN_PIPELINE and s not in M.ends_of(it) and s not in M.STOP_NEVER and not it.get("stop")}
 
 
 def _write(fn, request_by: str, say: str = "") -> dict:
@@ -93,6 +99,7 @@ def _state() -> dict:
     doc = get().load()
     q = [it["id"] for it in M.queue(doc)]
     return {"ok": True, "rev": doc["rev"], "items": [_view(it) for it in doc["items"]], "queue": q, "counts": counts(doc),
+            "testQueue": [it["id"] for it in M.queue(doc, "test")], "testControl": M.control(doc, "test"),
             "undo": len(doc["undo"]), "undoLabel": (doc["undo"][-1]["item"].get("title", "") if doc["undo"] else ""), "pipeline": P.status(),
             "control": M.control(doc), **_rules_part(doc), "apps": [A.view(doc, a) for a in doc["apps"]]}
 
@@ -156,23 +163,51 @@ def pipeline_status() -> dict[str, Any]:
     return {"ok": True, "pipeline": P.status()}
 
 
+def _lane(v: Any) -> str:
+    try:
+        return M.lane_name(v)
+    except M.Refused as e:
+        raise _fail(e) from None
+
+
+def _next(doc: dict, limit: int, lane: str) -> list[dict]:
+    return [P.for_pipeline(_view(it), doc) for it in M.take(doc, lane, max(1, min(limit, 50)))]
+
+
 @router.get("/pipeline/next")
-def pipeline_next(limit: int = 1) -> dict[str, Any]:
-    """The head of the queue, what a pipeline takes next (emergency sends first), each build with the rules it must
-    follow (`rules`, and every step's `brief`)."""
+def pipeline_next(limit: int = 1, lane: str = "live") -> dict[str, Any]:
+    """The head of one lane's queue (`lane`: live, the default, or test), what a pipeline takes next (emergency sends
+    first), each build with the rules it must follow (`rules`, and every step's `brief`)."""
+    lane = _lane(lane)
     doc = get().load()
-    c = M.control(doc)
-    return {"ok": True, "control": c, "next": [P.for_pipeline(_view(it), doc) for it in M.queue(doc)[:min(max(1, min(limit, 50)), c["room"])]]}
+    return {"ok": True, "lane": lane, "control": M.control(doc, lane), "next": _next(doc, limit, lane)}
 
 
 @router.get("/pipeline/running")
-def pipeline_running() -> dict[str, Any]:
-    """The builds already in the pipeline (splitting … landing) as build-studio@1.running() hands them out (rules, step
-    briefs, step statuses and results), each with its parallel `groups`, plus the brake. What the pipeline's driver on
-    the host reads instead of the in-process capability."""
+def pipeline_running(lane: str = "live") -> dict[str, Any]:
+    """One lane's builds already in the pipeline (splitting … landing; a test build stops holding its slot at built) as
+    build-studio@1.running() hands them out (rules, step briefs, step statuses and results), each with its parallel
+    `groups`, plus that lane's brake. What the pipeline's driver on the host reads instead of the in-process capability."""
+    lane = _lane(lane)
     doc = get().load()
-    out = [{**P.for_pipeline(_view(it), doc), "groups": M.parallel_groups(it["steps"])} for it in doc["items"] if it["status"] in M.IN_PIPELINE]
-    return {"ok": True, "control": M.control(doc), "running": out}
+    out = [{**P.for_pipeline(_view(it), doc), "groups": M.parallel_groups(it["steps"])} for it in M.active_in(doc, lane)]
+    return {"ok": True, "lane": lane, "control": M.control(doc, lane), "running": out}
+
+
+@router.get("/test-log")
+def test_log(build: str = "", state: str = "", limit: int = 50) -> dict[str, Any]:
+    """The test lane's runs, newest first, without their events: `build` id, `state` (running, built, failed, landed,
+    recalled), at most `limit`. Every trip of a test-lane build through the pipeline is one run."""
+    return {"ok": True, **get().test_log_list(build=build, state=state, limit=limit), "states": M.CONTRACT["lanes"]["testLog"]["states"]}
+
+
+@router.get("/test-log/{id}")
+def test_log_one(id: str) -> dict[str, Any]:
+    """One test-lane run with every event: who sent it, each status move, step result, PR, CI read and fix PR, and how it ended."""
+    r = get().test_log_get(id)
+    if not r:
+        raise HTTPException(404, f"no test run {id!r}")
+    return {"ok": True, "run": r}
 
 
 @router.get("/pipeline/groups")
@@ -184,19 +219,26 @@ def pipeline_groups(id: str = "") -> dict[str, Any]:
         raise _fail(e) from None
 
 
+def _pause_say(lane: str, paused: bool) -> str:
+    where = "The test lane" if lane == "test" else "The pipeline"
+    return f"{where} is paused: nothing new starts there." if paused else f"{where} is running again."
+
+
 @router.post("/pipeline/pause")
 async def pipeline_pause(request: Request) -> dict[str, Any]:
-    """Pause the pipeline: {why?}. No new build starts (pipeline/next hands out nothing, a starting report is refused);
-    builds already started keep reporting."""
+    """Pause one lane: {why?, lane?: live (default) | test}. No new build starts there (pipeline/next hands out nothing,
+    a starting report is refused); builds already started keep reporting. The other lane is never touched."""
     b, by = await _body(request), _by(request)
-    return _write(lambda d: {"control": M.set_paused(d, True, by=by, why=b.get("why") or "")}, by, "The pipeline is paused: nothing new starts.")
+    lane = _lane(b.get("lane"))
+    return _write(lambda d: {"control": M.set_paused(d, True, by=by, why=b.get("why") or "", lane=lane)}, by, _pause_say(lane, True))
 
 
 @router.post("/pipeline/resume")
 async def pipeline_resume(request: Request) -> dict[str, Any]:
-    """Resume the pipeline: queued builds may start again, up to the cap (builds at once, pipeline/cap)."""
+    """Resume one lane: {why?, lane?: live (default) | test}: its queued builds may start again, up to its cap."""
     b, by = await _body(request), _by(request)
-    return _write(lambda d: {"control": M.set_paused(d, False, by=by, why=b.get("why") or "")}, by, "The pipeline is running again.")
+    lane = _lane(b.get("lane"))
+    return _write(lambda d: {"control": M.set_paused(d, False, by=by, why=b.get("why") or "", lane=lane)}, by, _pause_say(lane, False))
 
 
 def _cap_say(c: dict) -> str:
@@ -320,8 +362,8 @@ async def step_done(request: Request) -> dict[str, Any]:
 
 # ── status ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-def _send(d: dict, ref: Any, to: str, emergency: bool, by: str) -> dict:
-    it = M.send(d, ref, to, emergency=emergency, by=by)
+def _send(d: dict, ref: Any, to: str, emergency: bool, by: str, lane: str = "live", land: bool = False) -> dict:
+    it = M.send(d, ref, to, emergency=emergency, by=by, lane=lane, land=land)
     if to == "queued":
         P.hand_over(it, "accept", d)
     return it
@@ -329,25 +371,36 @@ def _send(d: dict, ref: Any, to: str, emergency: bool, by: str) -> dict:
 
 @router.post("/send")
 async def send(request: Request) -> dict[str, Any]:
-    """Send a plan on: {id, to: pending | queued, emergency? (queued at the front)}. planned → pending | queued, pending → queued."""
+    """Send a plan on: {id, to: pending | queued, emergency? (queued at the front), lane?: live (default) | test,
+    land? (test lane only)}. planned → pending | queued, pending → queued. `lane: test` queues it in the test lane: a
+    real build through the pipeline in its own queue and slot, never the live line, every run in the test log; it is
+    over at built and never lands on main, unless `land: true` (the happy-path drill), then it lands once CI is green."""
     b, by = await _body(request), _by(request)
-    to, em = str(b.get("to") or ""), bool(b.get("emergency"))
-    return _write(lambda d: {"item": _send(d, b.get("id"), to, em, by)}, by,
-                  "Queued at the front as an emergency." if em else f"Sent to {to}." + (f" {P.WAITING}." if to == "queued" and not P.status().get("built") else ""))
+    to, em, lane, land = str(b.get("to") or ""), bool(b.get("emergency")), _lane(b.get("lane")), bool(b.get("land"))
+    return _write(lambda d: {"item": _send(d, b.get("id"), to, em, by, lane, land)}, by,
+                  "Queued at the front as an emergency." if em else (("Sent to the test lane to land." if land else "Sent to the test lane.") if lane == "test" else f"Sent to {to}.")
+                  + (f" {P.WAITING}." if to == "queued" and not P.status().get("built") else ""))
+
+
+def _recall(d: dict, ref: Any, to: str, by: str, why: str = "") -> dict:
+    """recall on the store, and the pipeline told (adapter.recall) when it had the build: queued, or running (a stop)."""
+    frm = M.find(d, ref)["status"]
+    it = M.recall(d, ref, to, by=by, why=why)
+    if frm == "queued" or it.get("stop"):
+        P.hand_over(it, "recall")
+    return it
 
 
 @router.post("/recall")
 async def recall(request: Request) -> dict[str, Any]:
-    """Pull back anything not started: {id, to?: planned (default) | pending}; a failed build is re-planned."""
+    """Pull back anything not started: {id, to?: planned (default) | pending, why?}; a failed build is re-planned. A
+    running build is stopped cleanly: it gets `stop` and the pipeline stops its runs, closes its PRs, deletes its
+    branches and worktrees, then reports it back to `to` (contract.json → pipelineControl.stop)."""
     b, by = await _body(request), _by(request)
-
-    def run(d):
-        frm = M.find(d, b.get("id"))["status"]
-        it = M.recall(d, b.get("id"), str(b.get("to") or "planned"), by=by)
-        if frm == "queued":
-            P.hand_over(it, "recall")
-        return {"item": it}
-    return _write(run, by, "Recalled.")
+    out = _write(lambda d: {"item": _recall(d, b.get("id"), str(b.get("to") or "planned"), by, str(b.get("why") or ""))}, by, "Recalled.")
+    if (out.get("item") or {}).get("stop"):
+        out["say"] = "Stopping: the pipeline stops its runs and clears its PRs, branches and worktrees, then it is back to " + out["item"]["stop"]["to"] + "."
+    return out
 
 
 @router.post("/queue-move")
@@ -595,6 +648,10 @@ async def app_remove(request: Request) -> dict[str, Any]:
 # ── voice ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 SAY = [
+    (r"^(?:pause|stop|hold) (?:the )?test lane$", "test-pause"),
+    (r"^(?:resume|restart|unpause|start) (?:the )?test lane$", "test-resume"),
+    (r"^(?:send |queue )?(?P<plan>.+?) (?:to|in|into) the test lane and (?:land|merge) it$", "test-send-land"),
+    (r"^(?:send |queue )?(?P<plan>.+?) (?:to|in|into) the test lane$|^test (?P<plan2>.+?) in the test lane$", "test-send"),
     (r"^(?:pause|stop|hold) (?:the )?pipeline$", "pause"),
     (r"^(?:resume|restart|unpause|start) (?:the )?pipeline$", "resume"),
     (r"^(?:set|change|make) (?:the )?(?:builds at once|builds at a time|pipeline (?:cap|limit)|build limit) (?:to )?(?P<cap>\w+)$"
@@ -606,9 +663,9 @@ SAY = [
     (r"^(?:set|change) (?:the )?type of (?P<plan>.+?) to (?:a |an )?(?P<type>fix|feature|new app|none)$|^mark (?P<plan2>.+?) as (?:a |an )?(?P<type2>fix|feature|new app)$", "type"),
     (r"^(?:set|change) (?:the )?app of (?P<plan>.+?) to (?P<app>.+)$", "app"),
     (r"^add (?:a )?step (?P<step>.+?) to (?P<plan>.+)$", "step-add"),
+    (r"^(?:recall|stop) (?:the build )?(?P<plan>.+?)(?: to (?P<to>planned|pending))?$", "recall"),
     (r"^(?:send )?(?P<plan>.+?) (?:to the front|as (?:an )?emergency)$|^emergency (?:send )?(?P<plan2>.+)$", "emergency"),
     (r"^(?:send )?(?P<plan>.+?) to (?P<to>pending|queued|the queue)$|^queue (?P<plan2>.+)$", "send"),
-    (r"^recall (?P<plan>.+?)(?: to (?P<to>planned|pending))?$", "recall"),
     (r"^unarchive (?P<plan>.+)$", "unarchive"),
     (r"^archive (?P<plan>.+)$", "archive"),
     (r"^rename (?P<plan>.+?) to (?P<title>.+)$", "rename"),
@@ -654,8 +711,9 @@ def _app_name(app_id: str) -> str:
 async def say(request: Request) -> dict[str, Any]:
     """One spoken sentence → the change it means: new plan X, new fix / feature / new app X (for <app> called X),
     add feature X to <app>, set the type of X to fix, set the app of X to <app>, add step Y to X, send X to pending / queued, queue X,
-    send X as an emergency, recall X, archive X, unarchive X, rename X to Y, mark step N of X done, remove X, undo;
-    new rule X, turn on / off rule X, delete rule X, undo rule; pause / resume the pipeline; set builds at once to N."""
+    send X as an emergency, recall X (stop X when it is running), archive X, unarchive X, rename X to Y, mark step N of X done, remove X, undo;
+    new rule X, turn on / off rule X, delete rule X, undo rule; pause / resume the pipeline; set builds at once to N;
+    send X to the test lane (and land it), pause / resume the test lane."""
     b, by = await _body(request), _by(request)
     text = " ".join(str(b.get("text") or "").strip().rstrip(".!?").split())
     low = text.lower()
@@ -665,6 +723,12 @@ async def say(request: Request) -> dict[str, Any]:
             continue
         g = {k: (text[m.start(k):m.end(k)] if m.group(k) else None) for k in m.groupdict()}
         plan = g.get("plan") or g.get("plan2")
+        if op in ("test-pause", "test-resume"):
+            r = _write(lambda d: {"control": M.set_paused(d, op == "test-pause", by=by, why="said: " + text, lane="test")}, by)
+            return {**r, "understood": True, "say": _pause_say("test", op == "test-pause")}
+        if op in ("test-send", "test-send-land"):
+            r = _write(lambda d: {"item": _send(d, plan, "queued", False, by, "test", op == "test-send-land")}, by)
+            return {**r, "understood": True, "say": f"{r['item']['title']} is in the test lane's queue" + (", and lands once CI is green." if op == "test-send-land" else ".")}
         if op in ("pause", "resume"):
             r = _write(lambda d: {"control": M.set_paused(d, op == "pause", by=by, why="said: " + text)}, by)
             return {**r, "understood": True, "say": "The pipeline is paused: nothing new starts." if op == "pause" else "The pipeline is running again."}
@@ -702,7 +766,9 @@ async def say(request: Request) -> dict[str, Any]:
             r = _write(lambda d: {"item": _send(d, plan, to, op == "emergency", by)}, by)
             return {**r, "understood": True, "say": f"{r['item']['title']} is {to}{' at the front' if op == 'emergency' else ''}."}
         if op == "recall":
-            r = _write(lambda d: {"item": M.recall(d, plan, (g.get("to") or "planned").lower(), by=by)}, by)
+            r = _write(lambda d: {"item": _recall(d, plan, (g.get("to") or "planned").lower(), by)}, by)
+            if r["item"].get("stop"):
+                return {**r, "understood": True, "say": f"Stopping {r['item']['title']}: its runs, PRs, branches and worktrees go, then it is back to {r['item']['stop']['to']}."}
             return {**r, "understood": True, "say": f"Recalled {r['item']['title']}."}
         if op == "archive":
             doc = get().load()
@@ -756,20 +822,32 @@ class BuildStudioService:
     def state(self) -> dict:
         return _state()
 
-    def next(self, limit: int = 1) -> list[dict]:
-        """The builds the pipeline may start now: none while paused, at most the cap minus the builds already in it."""
+    def next(self, limit: int = 1, lane: str = "live") -> list[dict]:
+        """The builds the pipeline may start now in one lane (live or test): none while that lane is paused, at most its
+        cap minus its builds already in the pipeline, plus (live) an emergency send in the emergency lane when every
+        slot is full (model.take)."""
         doc = get().load()
-        return [P.for_pipeline(_view(it), doc) for it in M.queue(doc)[:min(limit, M.control(doc)["room"])]]
+        lane = M.lane_name(lane)
+        return [P.for_pipeline(_view(it), doc) for it in M.take(doc, lane, limit)]
 
-    def running(self) -> list[dict]:
-        """The builds already in the pipeline (splitting … landing), as the pipeline takes them (for_pipeline: rules,
-        step briefs, step statuses and results), so an adapter reads a running build without touching the store."""
+    def running(self, lane: str = "live") -> list[dict]:
+        """One lane's builds already in the pipeline (splitting … landing; a test build is over at built), as the
+        pipeline takes them (for_pipeline: rules, step briefs, step statuses and results), so an adapter reads a running
+        build without touching the store."""
         doc = get().load()
-        return [P.for_pipeline(_view(it), doc) for it in doc["items"] if it["status"] in M.IN_PIPELINE]
+        return [P.for_pipeline(_view(it), doc) for it in M.active_in(doc, M.lane_name(lane))]
 
-    def control(self) -> dict:
-        """The brake: {paused, why, by, at, cap, capDefault, capMin, capMax, capLog, fixCap, active, room}."""
-        return M.control(get().load())
+    def control(self, lane: str = "live") -> dict:
+        """One lane's brake: {lane, paused, why, by, at, cap, capDefault, capMin, capMax, capLog, fixCap, active, room,
+        startable; live also emergencySlots, emergencyActive, emergencyRoom}."""
+        return M.control(get().load(), M.lane_name(lane))
+
+    def test_log(self, build: str = "", state: str = "", limit: int = 50) -> dict:
+        """The test lane's runs, newest first (no events; test_run(id) has them)."""
+        return get().test_log_list(build=build, state=state, limit=limit)
+
+    def test_run(self, run_id: str) -> dict | None:
+        return get().test_log_get(run_id)
 
     def rules(self, scopes: list[str] | None = None) -> list[dict]:
         """The rules a build reads (on, in order, for these scopes): the one read function, rules.rules_for."""

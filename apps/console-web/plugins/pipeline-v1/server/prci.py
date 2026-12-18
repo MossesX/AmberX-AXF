@@ -10,7 +10,17 @@
   pull_request run (a failed dispatch is said in the note, not fatal).
 
 `ci_state(branch, head)` reads the latest `android.yml` run on the branch (`gh run list`): `waiting` when there is none
-yet, it is for an older commit or still running; `green`; or `red` with the failing jobs (`gh run view --json jobs`).
+yet, it is for an older commit or still running (`started: False` when no run for the head has started at all); `green`;
+or `red` with the failing jobs (`gh run view --json jobs`).
+
+**GitHub trouble (Dec 18 2026).** Every failed `gh` call and every failed git push / fetch / ls-remote raises
+`GitHubTrouble` (a RuntimeError, so every caller that catches RuntimeError still does) carrying `kind`, worked out from
+what gh or git said (`classify`): `auth` (a dead, expired or under-scoped token), `rate` (the shared API limit),
+`net` (GitHub did not answer: a timeout, DNS, a reset, a 5xx), `refused` (GitHub refused the push: non-fast-forward,
+a protected branch, a pre-receive hook such as GH001 for a large file) or `gh` (anything else). Nothing is ever
+force-pushed to get past a refusal. Opening a PR is idempotent across passes: when `gh pr create` fails (a PR for the
+branch already exists, or GitHub made it and the answer was lost) the open PR for the branch is looked up
+(`gh pr list --head`) and kept instead, so a half-done open-pr never opens a second PR.
 
 Every command is an argv list (never a shell): `git` and `gh` only. `AXF_PIPELINE_GH` points `gh` at another program
 (tests use a stub). `gh` uses its own login or `GH_TOKEN` from the environment (the GitHub App broker,
@@ -29,6 +39,40 @@ WORKFLOW = "android.yml"
 BASE = "main"
 PR_RE = re.compile(r"/pull/(\d+)\s*$")
 RED = {"failure", "cancelled", "timed_out", "startup_failure", "action_required"}
+CONFLICT_RE = re.compile(r"conflict|not mergeable", re.I)
+
+
+class GitHubTrouble(RuntimeError):
+    """A gh call or a git push / fetch / ls-remote failed. `kind` is auth | rate | net | refused | gh (classify)."""
+
+    def __init__(self, msg: str, kind: str = "gh"):
+        super().__init__(msg)
+        self.kind = kind
+
+
+TROUBLE = [  # first match wins: a 403 for the rate limit is `rate`, not `auth`
+    ("rate", re.compile(r"rate limit|secondary rate|abuse detection|HTTP 429|too many requests", re.I)),
+    ("refused", re.compile(r"\[rejected\]|\[remote rejected\]|pre-receive hook declined|GH00[1-9]|GH01\d|protected branch|non-fast-forward|"
+                           r"fetch first|push declined|exceeds GitHub's file size|updates were rejected", re.I)),
+    ("auth", re.compile(r"bad credentials|authentication (failed|required)|requires authentication|HTTP 40[13]\b|gh auth login|"
+                        r"could not read Username|invalid username or password|token (has )?expired|permission to \S+ denied|"
+                        r"returned error: 40[13]|resource not accessible", re.I)),
+    ("net", re.compile(r"timed out|timeout|could not resolve|connection (reset|refused|closed)|unable to access|HTTP 5\d\d|"
+                       r"returned error: 5\d\d|unexpected EOF|\bEOF\b|TLS|network is unreachable|error connecting to|"
+                       r"temporary failure|service unavailable|bad gateway", re.I)),
+]
+NET_GIT = ("push", "fetch", "ls-remote", "pull", "clone")
+
+
+def classify(text: str) -> str:
+    """What kind of GitHub trouble a gh or git error is: auth | rate | net | refused | gh."""
+    return next((k for k, rx in TROUBLE if rx.search(text or "")), "gh")
+
+
+class Conflict(RuntimeError):
+    """The build's PR can't be merged into main because main moved under it and the two conflict (GitHub says
+    mergeable CONFLICTING, or `gh pr merge` refuses for a merge conflict). land() reports it fix-pr: a conflict fix run
+    merges main into the build and resolves it (fixer.merge_main)."""
 
 
 def gh() -> str:
@@ -38,10 +82,58 @@ def gh() -> str:
 def _run(argv: list[str], cwd: Path, timeout: int = 120) -> str:
     if argv[0] not in ("git", gh()):
         raise RuntimeError(f"pipeline-v1 runs only git and gh, not {argv[0]}")
-    out = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+    remote = argv[0] == gh() or (len(argv) > 1 and argv[1] in NET_GIT)
+    try:
+        out = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired as e:
+        if remote:
+            raise GitHubTrouble(f"{' '.join(argv[:3])} timed out after {timeout} s", "net") from e
+        raise
+    except FileNotFoundError as e:
+        if argv[0] == gh():
+            raise GitHubTrouble(f"{argv[0]} is not installed here", "gh") from e
+        raise
     if out.returncode != 0:
-        raise RuntimeError(f"{' '.join(argv[:3])} failed: {(out.stderr or out.stdout).strip()[:300]}")
+        said = (out.stderr or out.stdout).strip()
+        msg = f"{' '.join(argv[:3])} failed: {said[:300]}"
+        if remote:
+            raise GitHubTrouble(msg, classify(said))
+        raise RuntimeError(msg)
     return out.stdout.strip()
+
+
+def find_pr(branch: str, base: str, cwd: Path) -> tuple[int, str] | None:
+    """The open PR from `branch` into `base`, if there is one (`gh pr list --head`): (number, url)."""
+    raw = _run([gh(), "pr", "list", "--head", branch, "--base", base, "--state", "open", "--json", "number,url", "--limit", "1"], cwd)
+    prs = json.loads(raw or "[]")
+    if prs and isinstance(prs[0].get("number"), int):
+        return prs[0]["number"], str(prs[0].get("url") or "")
+    return None
+
+
+def create_pr(branch: str, base: str, title: str, body_file: Path, cwd: Path) -> tuple[int, str, bool]:
+    """`gh pr create` once; when it fails, the open PR for the branch (one that already exists, or one GitHub made while
+    the answer was lost) is kept instead. Returns (number, url, created). Raises the create's own error when there is
+    none."""
+    try:
+        url = _run([gh(), "pr", "create", "--head", branch, "--base", base, "--title", title, "--body-file", str(body_file)], cwd).splitlines()[-1].strip()
+    except GitHubTrouble as e:
+        try:
+            found = find_pr(branch, base, cwd)
+        except (GitHubTrouble, ValueError):
+            found = None
+        if found:
+            return found[0], found[1], False
+        raise e
+    m = PR_RE.search(url)
+    if not m:
+        raise GitHubTrouble(f"gh pr create answered no PR url: {url[:200]}", "gh")
+    return int(m.group(1)), url, True
+
+
+def dispatch(branch: str, cwd: Path) -> None:
+    """Start android.yml on the branch (`gh workflow run`). Raises GitHubTrouble when gh refuses."""
+    _run([gh(), "workflow", "run", WORKFLOW, "--ref", branch], cwd)
 
 
 def pr_body(item: dict[str, Any]) -> str:
@@ -69,25 +161,22 @@ def open_pr(item: dict[str, Any], worktree: Path, body_file: Path) -> dict[str, 
         raise ValueError(f"{item['id']} has nothing on top of {BASE}: no PR to open")
     _run(["git", "push", "-q", "-u", "origin", f"HEAD:refs/heads/{branch}"], worktree)
     pr = (item.get("build") or {}).get("pr") or {}
-    created = False
+    created = found = False
     if isinstance(pr.get("number"), int):
         number, url = pr["number"], pr.get("url") or ""
     else:
         body_file.parent.mkdir(parents=True, exist_ok=True)
         body_file.write_text(pr_body(item))
-        url = _run([gh(), "pr", "create", "--head", branch, "--base", BASE, "--title", title, "--body-file", str(body_file)], worktree).splitlines()[-1].strip()
-        m = PR_RE.search(url)
-        if not m:
-            raise RuntimeError(f"gh pr create answered no PR url: {url[:200]}")
-        number, created = int(m.group(1)), True
+        number, url, created = create_pr(branch, BASE, title, body_file, worktree)
+        found = not created
     try:
-        _run([gh(), "workflow", "run", WORKFLOW, "--ref", branch], worktree)
+        dispatch(branch, worktree)
         dispatched = True
     except RuntimeError:
         dispatched = False
-    note = (f"PR #{number} {'opened' if created else 'updated'} ({ahead} commit{'' if ahead == 1 else 's'} on {branch}); "
+    note = (f"PR #{number} {'opened' if created else 'found open' if found else 'updated'} ({ahead} commit{'' if ahead == 1 else 's'} on {branch}); "
             + ("CI dispatched" if dispatched else "CI dispatch failed, check-ci waits for a run"))
-    return {"branch": branch, "number": number, "url": url, "created": created, "committed": committed, "dispatched": dispatched, "note": note}
+    return {"branch": branch, "number": number, "url": url, "created": created, "found": found, "committed": committed, "dispatched": dispatched, "note": note}
 
 
 def ci_state(branch: str, head: str, cwd: Path) -> dict[str, Any]:
@@ -96,10 +185,10 @@ def ci_state(branch: str, head: str, cwd: Path) -> dict[str, Any]:
                 "--json", "databaseId,status,conclusion,url,headSha"], cwd)
     runs = json.loads(raw or "[]")
     if not runs:
-        return {"state": "waiting", "note": f"no {WORKFLOW} run on {branch} yet"}
+        return {"state": "waiting", "started": False, "note": f"no {WORKFLOW} run on {branch} yet"}
     r = runs[0]
     if head and r.get("headSha") and r["headSha"] != head:
-        return {"state": "waiting", "url": r.get("url"), "note": f"the latest run is for an older commit ({r['headSha'][:8]}, head {head[:8]})"}
+        return {"state": "waiting", "started": False, "url": r.get("url"), "note": f"the latest run is for an older commit ({r['headSha'][:8]}, head {head[:8]})"}
     if r.get("status") != "completed":
         return {"state": "waiting", "url": r.get("url"), "run": r.get("databaseId"), "note": f"CI {r.get('status') or 'queued'}"}
     if r.get("conclusion") == "success":
@@ -120,7 +209,7 @@ def failed_log(run: str, cwd: Path) -> str:
     return _run([gh(), "run", "view", str(run), "--log-failed"], cwd, timeout=180)
 
 
-def open_fix_pr(item: dict[str, Any], n: int, worktree: Path, since: str, body_file: Path) -> dict[str, Any]:
+def open_fix_pr(item: dict[str, Any], n: int, worktree: Path, since: str, body_file: Path, conflict: bool = False) -> dict[str, Any]:
     """Open fix attempt n's own PR, stacked on the build's branch: commit what the fix run left (if anything), push
     `claude/pv1-<id>-fix<n>` (never a force push), `gh pr create --base claude/pv1-<id>`, dispatch CI once on it.
     Returns {branch, base, number, url, touches, committed, dispatched, note}. Raises ValueError when the run changed
@@ -128,9 +217,13 @@ def open_fix_pr(item: dict[str, Any], n: int, worktree: Path, since: str, body_f
     base = f"claude/pv1-{item['id']}"
     branch = f"{base}-fix{n}"
     pr = (item.get("build") or {}).get("pr") or {}
-    title = f"Fix CI {n}: {(item.get('title') or item['id']).strip()}"[:120]
+    title = f"{'Merge main' if conflict else 'Fix CI'} {n}: {(item.get('title') or item['id']).strip()}"[:120]
     committed = False
-    if _run(["git", "status", "--porcelain"], worktree):
+    try:  # a conflict fix's merge with main still in progress is committed even when its tree equals the build's
+        merging = bool(_run(["git", "rev-parse", "-q", "--verify", "MERGE_HEAD"], worktree))
+    except RuntimeError:
+        merging = False
+    if merging or _run(["git", "status", "--porcelain"], worktree):
         _run(["git", "add", "-A"], worktree)
         _run(["git", "commit", "-q", "-m", title], worktree)
         committed = True
@@ -141,20 +234,17 @@ def open_fix_pr(item: dict[str, Any], n: int, worktree: Path, since: str, body_f
     _run(["git", "push", "-q", "-u", "origin", f"HEAD:refs/heads/{branch}"], worktree)
     body_file.parent.mkdir(parents=True, exist_ok=True)
     body_file.write_text("\n".join([
-        f"Fix attempt {n} for build `{item['id']}` (PR #{pr.get('number', '?')}), made by the pipeline-v1 adapter after CI went red.",
+        f"Fix attempt {n} for build `{item['id']}` (PR #{pr.get('number', '?')}), made by the pipeline-v1 adapter "
+        + (f"after the PR conflicted with {BASE}: it merges {BASE} into the build and resolves the conflicts." if conflict else "after CI went red."),
         f"Stacked on `{base}`; merging it updates the build's PR.", "", "## Files", "", *[f"- `{f}`" for f in touches], "",
         "🤖 Generated with [Claude Code](https://claude.com/claude-code)", ""]))
-    url = _run([gh(), "pr", "create", "--head", branch, "--base", base, "--title", title, "--body-file", str(body_file)], worktree).splitlines()[-1].strip()
-    m = PR_RE.search(url)
-    if not m:
-        raise RuntimeError(f"gh pr create answered no PR url: {url[:200]}")
+    number, url, created = create_pr(branch, base, title, body_file, worktree)
     try:
-        _run([gh(), "workflow", "run", WORKFLOW, "--ref", branch], worktree)
+        dispatch(branch, worktree)
         dispatched = True
     except RuntimeError:
         dispatched = False
-    number = int(m.group(1))
-    note = (f"fix {n}: PR #{number} opened on {branch} (stacked on {base}, {len(touches)} file{'' if len(touches) == 1 else 's'}); "
+    note = (f"fix {n}: PR #{number} {'opened' if created else 'found open'} on {branch} (stacked on {base}, {len(touches)} file{'' if len(touches) == 1 else 's'}); "
             + ("CI dispatched" if dispatched else "CI dispatch failed, check-ci waits for a run"))
     return {"branch": branch, "base": base, "number": number, "url": url, "touches": touches, "committed": committed,
             "dispatched": dispatched, "note": note}
@@ -182,7 +272,7 @@ def merge_fix(item: dict[str, Any], n: int, fx: dict[str, Any], worktree: Path) 
     _run(["git", "merge", "-q", "--ff-only", f"origin/{branch}"], worktree)
     sha = _run(["git", "rev-parse", "HEAD"], worktree)
     try:
-        _run([gh(), "workflow", "run", WORKFLOW, "--ref", branch], worktree)
+        dispatch(branch, worktree)
         dispatched = True
     except RuntimeError:
         dispatched = False
@@ -196,9 +286,10 @@ def land(item: dict[str, Any], number: int, head: str, cwd: Path) -> dict[str, A
     the commit whose CI went green; one already merged is not merged twice), then `gh pr merge <n> --merge
     --match-head-commit <head>` (never --admin, squash, rebase or force: a PR that moved since CI ran is refused by
     GitHub), then `gh pr view` again for the merge commit. Returns {number, sha, alreadyMerged, note}. Raises ValueError
-    when the PR isn't the build's or isn't open, RuntimeError when gh refuses the merge (a conflict with main, a check)."""
+    when the PR isn't the build's or isn't open, Conflict when it conflicts with main (GitHub's `mergeable` is
+    CONFLICTING, or the merge is refused for a conflict), RuntimeError when gh refuses the merge for anything else."""
     branch = f"claude/pv1-{item['id']}"
-    fields = "state,baseRefName,headRefName,headRefOid,mergeCommit"
+    fields = "state,baseRefName,headRefName,headRefOid,mergeCommit,mergeable"
     view = json.loads(_run([gh(), "pr", "view", str(number), "--json", fields], cwd) or "{}")
     if view.get("baseRefName") != BASE or view.get("headRefName") != branch:
         raise ValueError(f"PR #{number} is not {branch} into {BASE} (base {view.get('baseRefName')!r}, head {view.get('headRefName')!r})")
@@ -209,7 +300,14 @@ def land(item: dict[str, Any], number: int, head: str, cwd: Path) -> dict[str, A
             raise ValueError(f"PR #{number} is {state.lower() or 'in no known state'}: nothing to land")
         if head and view.get("headRefOid") and view["headRefOid"] != head:
             raise ValueError(f"PR #{number} moved since CI went green (head {str(view['headRefOid'])[:8]}, tested {head[:8]})")
-        _run([gh(), "pr", "merge", str(number), "--merge", *(["--match-head-commit", head] if head else [])], cwd)
+        if str(view.get("mergeable") or "").upper() == "CONFLICTING":
+            raise Conflict(f"PR #{number} conflicts with {BASE}: {BASE} moved while the build ran")
+        try:
+            _run([gh(), "pr", "merge", str(number), "--merge", *(["--match-head-commit", head] if head else [])], cwd)
+        except RuntimeError as e:
+            if CONFLICT_RE.search(str(e)):
+                raise Conflict(f"PR #{number} conflicts with {BASE} ({str(e)[:200]})") from e
+            raise
         view = json.loads(_run([gh(), "pr", "view", str(number), "--json", fields], cwd) or "{}")
         if str(view.get("state") or "").upper() != "MERGED":
             raise RuntimeError(f"gh pr merge {number} answered, but the PR is {str(view.get('state') or '?').lower()}")
@@ -218,20 +316,48 @@ def land(item: dict[str, Any], number: int, head: str, cwd: Path) -> dict[str, A
     return {"number": number, "sha": sha, "alreadyMerged": already, "note": note}
 
 
-def delete_branches(item: dict[str, Any], cwd: Path) -> list[str]:
-    """After a build landed: delete its pushed branches on origin (the build's and its fix branches). Best effort."""
+def _mine(item: dict[str, Any], ref: str) -> bool:
+    """Whether a branch is this build's: its own (claude/pv1-<id>) or one of its fix branches (…-fix<n>)."""
     base = f"claude/pv1-{item['id']}"
+    return ref == base or re.fullmatch(rf"{re.escape(base)}-fix\d+", ref) is not None
+
+
+def remote_branches(item: dict[str, Any], cwd: Path) -> list[str]:
+    """The build's branches on origin (its own and its fix branches). Raises GitHubTrouble when origin can't be read."""
+    base = f"claude/pv1-{item['id']}"
+    refs = _run(["git", "ls-remote", "--heads", "origin", base, f"{base}-fix*"], cwd).splitlines()
+    return [r for r in (line.split("\t")[-1].removeprefix("refs/heads/") for line in refs) if _mine(item, r)]
+
+
+def delete_branches(item: dict[str, Any], cwd: Path, strict: bool = False) -> list[str]:
+    """Delete the build's pushed branches on origin (the build's and its fix branches). Best effort after a landing;
+    `strict` (a stop): any failure raises, so the caller tries again rather than leave a branch behind."""
     out = []
     try:
-        refs = _run(["git", "ls-remote", "--heads", "origin", base, f"{base}-fix*"], cwd).splitlines()
+        refs = remote_branches(item, cwd)
     except RuntimeError:
+        if strict:
+            raise
         return out
-    for line in refs:
-        ref = line.split("\t")[-1].removeprefix("refs/heads/")
-        if ref == base or ref.startswith(f"{base}-fix"):
-            try:
-                _run(["git", "push", "-q", "origin", "--delete", ref], cwd)
-                out.append(ref)
-            except RuntimeError:
-                pass
+    for ref in refs:
+        try:
+            _run(["git", "push", "-q", "origin", "--delete", ref], cwd)
+            out.append(ref)
+        except RuntimeError:
+            if strict:
+                raise
     return out
+
+
+def open_prs(item: dict[str, Any], cwd: Path) -> list[dict[str, Any]]:
+    """Every open PR whose head is one of the build's branches, whether Build Studio knows it or not (a PR made while
+    GitHub's answer was lost is found too): [{number, url, head}]. Raises GitHubTrouble when GitHub can't be read."""
+    raw = _run([gh(), "pr", "list", "--state", "open", "--search", f"head:claude/pv1-{item['id']}", "--json", "number,url,headRefName",
+                "--limit", "50"], cwd)
+    return [{"number": p["number"], "url": str(p.get("url") or ""), "head": p.get("headRefName")} for p in json.loads(raw or "[]")
+            if isinstance(p, dict) and isinstance(p.get("number"), int) and _mine(item, str(p.get("headRefName") or ""))]
+
+
+def close_pr(number: int, cwd: Path, why: str) -> None:
+    """Close one PR with a comment saying why (never merged, never --admin). Raises GitHubTrouble when GitHub refuses."""
+    _run([gh(), "pr", "close", str(int(number)), "--comment", why[:500]], cwd)

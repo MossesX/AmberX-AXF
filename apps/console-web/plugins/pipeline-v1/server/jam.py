@@ -10,6 +10,11 @@ The ladder for one step (STAGES, in order):
           keeps failing and repairs the cause in the build's worktree; it does not do the step
     t4    the step re-runs once more, with what the fix run said
 
+**A hung run is stopped, never waited on.** A run that has written nothing to its log or raw stream for HANG_S (or never
+wrote a word since it was launched) is stopped (`stop_run`: its tmux session is killed) and read as a run that ended
+with exit HUNG_EXIT, so it takes the same ladder as a crash: the next try starts with "it wrote nothing for n min and
+was stopped" as its failure. Not while the pipeline is paused, and not a run that waits for an account.
+
 Only a failed `t4` is reported as a failed step, and the driver then reports the build failed, which frees the line.
 Until then the step stays `running` in Build Studio and its result says which try it is on ("try 2 of 3 on fable: …").
 
@@ -30,6 +35,16 @@ own order). With no account left the step waits: its result says which account n
 and when the account's time out is over the stage runs again by itself (a dead login costs nothing and ends in
 seconds; a live one carries on). No data file here either: the step's result text says what it waits for (NEEDS_RE,
 AGAIN_RE) and the launcher's events say when an account works again (`works_again`).
+
+**An account out of usage is not a crash either, and never spins** (Dec 17 2026). When a run ends on a usage limit
+(`hit` says `usage`: its 5-hour, weekly or a model's own limit, or out of credit), `account_out` names the account the
+same way, kind `usage`: the router benches it until its real reset (`limit <name> --kind usage`, which reads the reset
+from the message or the run's rate_limit_event; a weekly limit with none named: a day), **no try is counted**, and the
+same stage runs again on another account the routing allows for the model, or waits until the reset. `account_for`
+treats every account out for that model (a sign-in or a limit) as out, so nothing is launched on one. Never a spin: a
+usage limit is marked only in the first USAGE_MARK_S after its run ended (a later pass never pushes the reset out), and
+a run is never started again on the account that just hit its limit within USAGE_BACKOFF_S of that run's end, even when
+the router lost the mark; it waits instead. The step's result says which account is out and until when (OUT_RE).
 """
 from __future__ import annotations
 
@@ -52,11 +67,16 @@ LOG_CHARS = 6000
 LAUNCH_RE = re.compile(r"^launch failed \(try (\d+) of \d+\)")
 FIX_LIBRARY = ["_claude/fix-library", "_claude/memory/docs/fix-library.md"]
 AUTH_WAIT_S = 10 * 60  # how long a dead login stays out before it gets another try (the router's own auth time out)
+USAGE_MARK_S = 15 * 60     # a usage limit is marked out only this soon after its run ended (never pushed out later)
+USAGE_BACKOFF_S = 30 * 60  # never start again on the account that just hit its limit sooner than this after the run
 PROBE_S = 5 * 60       # a run that is still going this long after its login was dead: the login works again
+HANG_S = 15 * 60       # a run that has written nothing this long is hung: it is stopped and counts as a failed try
+HUNG_EXIT = 124        # the exit a stopped hung run is read as (timeout's own code)
 ACCT = r"[a-z0-9][a-z0-9-]{0,31}"
 ACCT_RE = re.compile(f"^{ACCT}$")
 NEEDS_RE = re.compile(rf"\b({ACCT}) needs a sign-in")
 AGAIN_RE = re.compile(rf"\btrying ({ACCT}) again\b")
+OUT_RE = re.compile(rf"\b({ACCT}) (?:is out until|hit its usage limit)\b")
 
 
 def ref(step_id: str, stage: str) -> str:
@@ -105,15 +125,47 @@ def log_tail(wt: Path, name: str) -> str:
     return "\n".join(lines[-LOG_LINES:])[-LOG_CHARS:]
 
 
-def quiet_s(wt: Path, name: str, now: float | None = None) -> float:
-    """Seconds since a run last wrote to its log or its raw stream (0 when it has neither yet)."""
+def quiet_s(wt: Path, name: str, now: float | None = None, start: float = 0.0) -> float:
+    """Seconds since a run last wrote to its log or its raw stream. A run that has written neither yet counts from
+    `start` (when it was launched: its brief file's time), so one that never says a word is quiet too; 0 without it."""
     times = []
     for f in (wt / f"{name}.log", wt / f"{name}.jsonl"):
         try:
             times.append(f.stat().st_mtime)
         except OSError:
             pass
-    return max(0.0, (time.time() if now is None else now) - max(times)) if times else 0.0
+    last = max(times) if times else start
+    return max(0.0, (time.time() if now is None else now) - last) if last else 0.0
+
+
+def stop_run(name: str) -> str:
+    """Stop a hung run: kill its tmux session (the launcher's `axf-<name>`, or `axf-<name>-HHMMSS` when that name was
+    taken), which ends the claude process under it. Never touches another run's session. Returns what it did."""
+    import shutil
+    if not shutil.which("tmux"):
+        return "no tmux here: nothing to stop"
+    hit = stop_runs([name])
+    return f"stopped {', '.join(hit)}" if hit else "its session was already gone"
+
+
+def stop_runs(names: list[str]) -> list[str]:
+    """Stop every run of these names at once (one tmux read): the sessions `axf-<name>` / `axf-<name>-HHMMSS`, exactly
+    those and nothing else. Returns the sessions stopped ([] when none was running or there is no tmux)."""
+    import shutil
+    if not names or not shutil.which("tmux"):
+        return []
+    try:
+        out = subprocess.run(["tmux", "list-sessions", "-F", "#S"], capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    mine = re.compile(r"^axf-(" + "|".join(re.escape(n) for n in sorted(set(names))) + r")(-\d{6})?$")
+    hit = [x for x in out.stdout.split() if mine.match(x)]
+    for s in hit:
+        try:
+            subprocess.run(["tmux", "kill-session", "-t", f"={s}"], capture_output=True, timeout=20)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return hit
 
 
 def fix_library(wt: Path) -> list[str]:
@@ -246,15 +298,18 @@ def _at(iso: Any) -> float:
         return 0.0
 
 
-def dead_login(wt: Path, name: str, end: dict[str, Any]) -> str:
-    """The account whose login was dead when this run ended ('' = it ended on something else): the run failed, the
-    router reads a sign-in failure in its log, and the launcher's end line (or the log's login line) names the account."""
+def account_out(wt: Path, name: str, end: dict[str, Any]) -> dict[str, str] | None:
+    """The account that was out when this run ended, and why: {account, kind: auth (its login was dead) | usage (it hit
+    a usage limit: 5-hour, weekly, a model's own, or out of credit)}; None = the run ended on something else. The run
+    failed, the router reads the sign-in failure or the limit in its log, and the launcher's end line (or the log's
+    login line) names the account."""
     code = end.get("exit")
     if not code or workers() is None:
-        return ""
+        return None
     log = wt / f"{name}.log"
-    if _workers("hit", "--log", str(log), "--exit", str(code)) != "auth":
-        return ""
+    kind = _workers("hit", "--log", str(log), "--exit", str(code))
+    if kind not in ("auth", "usage"):
+        return None
     acct = str(end.get("account") or "")
     if not ACCT_RE.match(acct):
         try:
@@ -262,38 +317,112 @@ def dead_login(wt: Path, name: str, end: dict[str, Any]) -> str:
         except OSError:
             m = None
         acct = m.group(1) if m else ""
-    return acct
+    return {"account": acct, "kind": kind} if acct else None
+
+
+def dead_login(wt: Path, name: str, end: dict[str, Any]) -> str:
+    """The account whose login was dead when this run ended ('' = it ended on something else, a usage limit included)."""
+    o = account_out(wt, name, end)
+    return o["account"] if o and o["kind"] == "auth" else ""
+
+
+def _short(model_id: str) -> str:
+    """The policy's short name of a model id (fable, opus), the name the router's per-model limits use."""
+    try:
+        ids = launcher.policy().get("ids") or {}
+    except Exception:  # noqa: BLE001 — no policy: the id itself
+        ids = {}
+    return next((k for k, v in ids.items() if v == model_id), model_id)
+
+
+def _models() -> list[str]:
+    """The policy's short model names (a usage window named after one is that model's own limit)."""
+    try:
+        return list((launcher.policy().get("ids") or {}).keys())
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def _out_for(row: dict[str, Any], model: str) -> dict[str, str] | None:
+    """Whether an account is out for this model, the way the router's routing rows read it: its limit (a limit for one
+    model only does not hold back another), else a subscription with no usage left in its window. {kind, until, reason}."""
+    lim = row.get("limited") or {}
+    if lim and not (lim.get("models") and model not in lim["models"]):
+        return {"kind": str(lim.get("kind") or "usage"), "until": str(lim.get("until") or ""), "reason": str(lim.get("reason") or "")}
+    use = row.get("usage") or {}
+    win = str(use.get("window") or "")
+    if row.get("kind") == "subscription" and (row.get("usageLeft") if row.get("usageLeft") is not None else 1) <= 0:
+        own = next((m for m in _models() if m in win.lower()), "")
+        if not own or own == model:
+            return {"kind": "usage", "until": str(use.get("resetsAt") or ""), "reason": f"no usage left ({win or 'window'})"}
+    return None
+
+
+def say(accounts: list[str], out: dict[str, dict[str, str]] | None = None) -> str:
+    """Who is out, in words: 'w1 needs a sign-in' for a dead login, 'w2 is out until <reset> (hit its weekly limit)',
+    or 'w2 hit its usage limit' when its reset is not known (any more)."""
+    out = out or {}
+
+    def one(a: str) -> str:
+        o = out.get(a) or {}
+        if o.get("kind") == "usage":
+            if not o.get("until"):
+                return f"{a} hit its usage limit"
+            return f"{a} is out until {o['until']}" + (f" ({o['reason']})" if o.get("reason") else "")
+        return f"{a} needs a sign-in"
+    return " and ".join(one(a) for a in accounts)
 
 
 def account_for(model_id: str) -> dict[str, Any]:
     """The account a run on this model would get now, in the launcher's own order: the one build account when one is
-    picked, else the router's pick, else the console's account. Returns {go, account, needs: [accounts out on a dead
-    login], why}. go = False only when the account it would land on needs a sign-in (and the routing allows no other)."""
+    picked, else the router's pick, else the console's account. Returns {go, account, needs: [accounts out for this
+    model], out: {name: {kind: auth | usage, until, reason}}, why}. go = False only when the account it would land on
+    is out (a dead login or a usage limit) and the routing allows no other."""
     s = _json("status")
     if s is None:
-        return {"go": True, "account": "", "needs": [], "why": ""}
-    rows = [a for a in s.get("accounts") or [] if isinstance(a, dict)]
-    out = sorted(a["name"] for a in rows if (a.get("limited") or {}).get("kind") == "auth")
+        return {"go": True, "account": "", "needs": [], "out": {}, "why": ""}
+    model = _short(model_id)
+    rows = [a for a in s.get("accounts") or [] if isinstance(a, dict) and a.get("name")]
+    outs = {a["name"]: o for a in rows if (o := _out_for(a, model))}
+    out = sorted(outs)
     pick = str(s.get("buildAccount") or "")
     if pick:
-        return {"go": pick not in out, "account": pick, "needs": out, "why": f"{pick} is the one build account, so no other account takes over"}
+        return {"go": pick not in out, "account": pick, "needs": out, "out": outs, "why": f"{pick} is the one build account, so no other account takes over"}
     d = _json("test", "--model", model_id) or {}
-    if d.get("state") == "run" and d.get("account"):
-        return {"go": True, "account": str(d["account"]), "needs": out, "why": str(d.get("why") or "")}
+    if d.get("state") == "run" and d.get("account") and str(d["account"]) not in out:
+        return {"go": True, "account": str(d["account"]), "needs": out, "out": outs, "why": str(d.get("why") or "")}
     active = next((a["name"] for a in rows if a.get("active")), "")
-    return {"go": active not in out, "account": active, "needs": out,
+    return {"go": active not in out, "account": active, "needs": out, "out": outs,
             "why": f"the routing allows no other account for {model_id}" + (f" ({str(d['why'])[:160]})" if d.get("why") else "")}
 
 
-def mark_out(acct: str, end: dict[str, Any], log: Path, now: float | None = None) -> bool:
-    """Mark a dead login out (`limit <name> --kind auth`) until AUTH_WAIT_S after its run ended. The end is fixed by the
-    run, so marking again on a later pass never keeps the account out longer. False once that time is over."""
+def mark_out(acct: str, end: dict[str, Any], log: Path, now: float | None = None, kind: str = "auth") -> bool:
+    """Mark an account out. A dead login (`limit <name> --kind auth`): until AUTH_WAIT_S after its run ended. A usage
+    limit (`limit <name> --kind usage`, the router reads the real reset from the log and the run's stream): only in the
+    first USAGE_MARK_S after the run ended. Either way the end is fixed by the run, so marking again on a later pass
+    never keeps the account out longer. False once that time is over."""
     now = time.time() if now is None else now
-    until = (_at(end.get("at")) or now) + AUTH_WAIT_S
+    ended = _at(end.get("at")) or now
+    if kind == "usage":
+        if now >= ended + USAGE_MARK_S:
+            return False
+        raw = log.with_suffix(".jsonl")
+        _workers("limit", acct, "--kind", "usage", "--log", str(log), *(["--raw", str(raw)] if raw.is_file() else []))
+        return True
+    until = ended + AUTH_WAIT_S
     if now >= until:
         return False
     _workers("limit", acct, "--kind", "auth", "--until", str(int(until * 1000)), "--log", str(log))
     return True
+
+
+def too_soon(acct: str, on: str, end: dict[str, Any], kind: str, now: float | None = None) -> bool:
+    """Never a spin: a run is not started again on the account that just hit its usage limit (the routing gave it back,
+    e.g. the router lost the mark or read a reset already past) until USAGE_BACKOFF_S after that run ended."""
+    if kind != "usage" or on not in ("", acct):
+        return False
+    now = time.time() if now is None else now
+    return now < (_at(end.get("at")) or now) + USAGE_BACKOFF_S
 
 
 def again(plan_: dict[str, Any], end: dict[str, Any]) -> dict[str, Any]:
@@ -315,10 +444,13 @@ def stage_plan(item: dict[str, Any], step_id: str, stage: str, since: str) -> di
 
 def waits_on(result: str, started: float, now: float | None = None) -> dict[str, str] | None:
     """What a running step's result says about an account: {account, state: moved} while it runs on another account
-    because that one needs a sign-in, {account, state: probe} for the first PROBE_S of a run that tries it again."""
+    because that one needs a sign-in (kind: usage when it is out on a usage limit instead), {account, state: probe} for the first PROBE_S of a run that tries it again."""
     m = NEEDS_RE.search(result or "")
     if m:
         return {"account": m.group(1), "state": "moved"}
+    m = OUT_RE.search(result or "")
+    if m:
+        return {"account": m.group(1), "state": "moved", "kind": "usage"}
     m = AGAIN_RE.search(result or "")
     if m and (time.time() if now is None else now) - started < PROBE_S:
         return {"account": m.group(1), "state": "probe"}

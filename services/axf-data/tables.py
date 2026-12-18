@@ -907,7 +907,15 @@ BUILD_STUDIO_ARCHIVE = RecordTable('build_studio_archive', 'plugins', BS_ARCHIVE
                                    'the Build Studio archive (build-studio-archive@1, plugins/build-studio/archive/<id>.json): one row per archived plan, step or '
                                    'old build record, the whole item in extra; never read by what loads live data',
                                    r'^build-studio/archive/[^/]+\.json$')
-BUILD_STUDIO_TABLES = [BUILD_STUDIO, BUILD_STUDIO_ARCHIVE]
+# The test lane (Dec 17 2026): one row per run of a test-lane build (build-studio-test-run@1, plugins/build-studio/test-log/
+# <run>.json): who sent it, its state and when it started and ended; every event (status moves, steps, PR, CI, fix PRs) in extra.
+BS_TEST_LOG_COLS = [Col('schema', '$axf'), Col('id'), Col('build'), Col('title'), Col('lane'), Col('state'), Col('started_by', 'startedBy'),
+                    Col('started_at', 'startedAt'), Col('finished_at', 'finishedAt'), Col('updated_at', 'updatedAt')]
+BUILD_STUDIO_TEST_LOG = RecordTable('build_studio_test_log', 'plugins', BS_TEST_LOG_COLS,
+                                    'the Build Studio test log (build-studio-test-run@1, plugins/build-studio/test-log/<run>.json): one row per run of a '
+                                    'test-lane build through the real pipeline, with who sent it, its state and times; its events in extra',
+                                    r'^build-studio/test-log/[^/]+\.json$')
+BUILD_STUDIO_TABLES = [BUILD_STUDIO, BUILD_STUDIO_ARCHIVE, BUILD_STUDIO_TEST_LOG]
 
 TABLES: list = [UI_REVIEW, CONTROL, SETTINGS, PLANNER, NOTES, CATALOG_FEATURES, CATALOG_LIBRARIES, PROJECT_RULES, SESSIONS, CODEBASE_CHANGES,
                  ACCOUNT_SWITCHES, *RULE_SUPPORT_TABLES,
@@ -983,6 +991,7 @@ CREATE INDEX IF NOT EXISTS control_targets_address ON control_targets (address);
 CREATE INDEX IF NOT EXISTS planner_items_status ON planner_items (status);
 CREATE INDEX IF NOT EXISTS build_studio_archive_at ON build_studio_archive (archived_at);
 CREATE INDEX IF NOT EXISTS build_studio_archive_set ON build_studio_archive (source_set, kind);
+CREATE INDEX IF NOT EXISTS build_studio_test_log_started ON build_studio_test_log (started_at);
 CREATE INDEX IF NOT EXISTS plan_items_status ON plan_items (status);
 CREATE INDEX IF NOT EXISTS sessions_started ON sessions (started_at);
 CREATE INDEX IF NOT EXISTS codebase_changes_created ON codebase_changes (created_at);

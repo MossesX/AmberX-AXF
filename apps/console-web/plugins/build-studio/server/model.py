@@ -6,7 +6,8 @@ The store document (plugins/build-studio/store.json; axf-data rows: build_studio
     { $axf: "build-studio-store@1", rev, undo: [ { kind: plan|step, at, by, index, plan?, item } ], items: [ Item ],
       rules: [ Rule ], ruleUndo: [ … ], rulesSeeded: [ id ],         (the rules table: rules.py)
       apps: [ App ], appsSeeded: [ id ],                             (the app list: apps.py)
-      control: { paused, why, by, at, cap?, capLog } }              (the brake: set_paused / set_cap / control)
+      control: { paused, why, by, at, cap?, capLog },               (the live brake: set_paused / set_cap / control)
+      laneControl: { test: { paused, why, by, at } } }              (the test lane's own pause; its cap is contract.json's)
 
 An Item is a plan and, once sent, the build it becomes (the same row, moved along by `status`):
 
@@ -21,6 +22,15 @@ a plan is and what it is built in; blank = not said yet. A plan that has neither
 backfilled when the store loads: the type from its title, the app from the files it touches (infer_type / infer_app).
 
 Who may move the status is contract.json: `studio` (a person, REST, MCP, voice) and `pipeline` (the adapter's reports).
+
+Lanes (contract.json → lanes): an item with `lane: "test"` was sent to the test lane. It moves through the same statuses
+and the same pipeline, but in its own queue (`queue(doc, "test")`), under its own pause and fixed cap
+(`control(doc, "test")`); nothing in the live line ever counts or offers it, and the other way round. A test build is
+over at `built` (contract.json → lanes.test.ends: it holds no slot there and never lands), unless it was sent with
+`land: true` (`testLand`, lanes.test.land): then it goes on to land like a live build and is over at landed or failed,
+holding its slot until then (the happy-path drill: queued, split, steps, PR, CI green, merged). While it runs it carries
+`testRun` (the id of its row in the test log); every change to it adds an event to that row (`_log`, written by the
+store in the same write as the store document).
 """
 from __future__ import annotations
 
@@ -54,7 +64,19 @@ CAP = min(CAP_MAX, max(CAP_MIN, int(CONTROL["cap"]["default"])))   # the default
 CAP_LOG_MAX = 50
 STARTS = set(CONTROL["starts"])
 FIX_CAP = max(1, int(CONTROL.get("fixCap", 3)))
+EMERGENCY_SLOTS = max(0, int((CONTROL.get("emergency") or {}).get("slots", 0)))   # extra live slots only emergency sends use
 IN_PIPELINE = {s["id"] for s in CONTRACT["statuses"] if s["stage"] == "pipeline"}
+LANES = [x["id"] for x in CONTRACT["lanes"]["list"]]
+TEST = CONTRACT["lanes"]["test"]
+TEST_CAP = max(1, int(TEST["cap"]))
+TEST_FIX_CAP = max(1, int(TEST["fixCap"]))
+TEST_ENDS = set(TEST["ends"])
+STOP = CONTROL["stop"]
+STOP_TO = tuple(STOP["to"])                    # where a stopped build goes back to (planned | pending)
+STOP_NEVER = set(STOP["never"])                # in the pipeline but past pulling back (landing: the merge is under way)
+TEST_LAND_ENDS = set(TEST["land"]["ends"])
+TEST_LOG_SCHEMA = "build-studio-test-run@1"
+TEST_LOG_EVENTS_MAX = 400
 UNDO_MAX = 30
 HISTORY_MAX = 60
 TITLE_MAX = 300
@@ -192,7 +214,8 @@ def normalize(doc: Any) -> dict:
     """A store document with every field in place (an older or partial one is filled in, never rejected)."""
     d = doc if isinstance(doc, dict) else {}
     out = {"$axf": SCHEMA, "rev": int(d.get("rev") or 0), "undo": [u for u in d.get("undo") or [] if isinstance(u, dict)][-UNDO_MAX:], "items": [],
-           "control": norm_control(d.get("control"))}
+           "control": norm_control(d.get("control")),
+           "laneControl": {"test": norm_pause((d.get("laneControl") or {}).get("test") if isinstance(d.get("laneControl"), dict) else None)}}
     seen: set[str] = set()
     for it in d.get("items") or []:
         if not isinstance(it, dict) or not isinstance(it.get("id"), str) or it["id"] in seen:
@@ -215,12 +238,81 @@ def norm_item(it: dict) -> dict:
         "model": it.get("model") if it.get("model") in MODELS else "", "tags": [str(t)[:40] for t in it.get("tags") or [] if str(t).strip()][:20],
         "scopes": scopes(it.get("scopes")),
         "emergency": bool(it.get("emergency")), "queueRank": float(it.get("queueRank") or 0),
+        "emergencyLane": bool(it.get("emergencyLane")) and status in IN_PIPELINE,
         "createdAt": at, "updatedAt": it.get("updatedAt") or at, "statusAt": it.get("statusAt") or at,
         "sentAt": it.get("sentAt") or "", "startedAt": it.get("startedAt") or "", "finishedAt": it.get("finishedAt") or "",
         "by": _text(it.get("by"), 120), "steps": [norm_step(s) for s in it.get("steps") or [] if isinstance(s, dict)],
         "build": it.get("build") if isinstance(it.get("build"), dict) else {}, "history": [h for h in it.get("history") or [] if isinstance(h, dict)][-HISTORY_MAX:],
+        "lane": "test" if it.get("lane") == "test" else "", "testRun": _text(it.get("testRun"), 80) if it.get("lane") == "test" else "",
+        "testRuns": max(0, int(it.get("testRuns") or 0)), "testLand": bool(it.get("testLand")) and it.get("lane") == "test",
     }
+    item.pop("stop", None)
+    if isinstance(it.get("stop"), dict) and status in IN_PIPELINE and it["stop"].get("to") in STOP_TO:   # a stop asked (recall)
+        item["stop"] = {"to": it["stop"]["to"], "by": _text(it["stop"].get("by"), 120), "at": _text(it["stop"].get("at"), 40),
+                        "why": _text(it["stop"].get("why"), 400), "from": _text(it["stop"].get("from"), 40)}
     return item
+
+
+def lane_of(it: dict) -> str:
+    """Which lane an item is in (contract.json → lanes): "test" for one sent to the test lane, else "live"."""
+    return "test" if it.get("lane") == "test" else "live"
+
+
+def lane_name(lane: Any) -> str:
+    """A lane asked for by a caller; anything else is refused (an unknown lane never falls back to the live one)."""
+    v = str(lane or "live").strip().lower()
+    if v not in LANES:
+        raise Refused(f"lane is one of {', '.join(LANES)}", "invalid")
+    return v
+
+
+def ends_of(it: dict) -> set[str]:
+    """Where a test build is over (holds no slot, ends its test-log run): built for a plain test build, landed or failed
+    for one sent with land: true (contract.json → lanes.test.land). Empty for a live build."""
+    if lane_of(it) != "test":
+        return set()
+    return TEST_LAND_ENDS if it.get("testLand") else TEST_ENDS
+
+
+def in_lane(doc: dict, lane: str = "live") -> list[dict]:
+    return [it for it in doc["items"] if lane_of(it) == lane]
+
+
+def active_in(doc: dict, lane: str = "live") -> list[dict]:
+    """The builds that hold a slot in one lane: in the pipeline, and (test lane) not yet at one of its ends."""
+    return [it for it in in_lane(doc, lane) if it["status"] in IN_PIPELINE and it["status"] not in ends_of(it)]
+
+
+# ── the test log (contract.json → lanes.testLog): one row per run of a test build, events added as it moves ───────────
+
+def _log(doc: dict, it: dict, kind: str, text: str = "", by: str = "", data: dict | None = None, *, start: bool = False,
+         state: str = "") -> None:
+    """Record one event on the test build's current run (a new run when `start`); `state` ends the run (built, failed,
+    landed, recalled). Nothing for a live build. The store writes the rows with the store document (store.save)."""
+    if lane_of(it) != "test" or not (start or it.get("testRun")):
+        return   # a live build, or a test build whose run has ended: nothing to record
+    at = now()
+    if start:
+        it["testRuns"] = int(it.get("testRuns") or 0) + 1
+        it["testRun"] = f"{it['id']}-r{it['testRuns']}"
+    ev = {"at": at, "by": _text(by, 120), "kind": kind, "text": _text(text, 1000), **({"data": data} if data else {})}
+    doc.setdefault("_log", []).append({"run": it["testRun"], "build": it["id"], "title": it["title"], "start": start, "event": ev,
+                                       "state": state, "at": at, "by": _text(by, 120), "steps": len(it["steps"])})
+    if state:
+        it["testRun"] = ""
+
+
+def test_log_row(row: dict | None, entry: dict) -> dict:
+    """A test-log row (build-studio-test-run@1) with one more event: a new row when the entry starts a run."""
+    r = dict(row) if isinstance(row, dict) and not entry.get("start") else {
+        "$axf": TEST_LOG_SCHEMA, "id": entry["run"], "build": entry["build"], "title": entry["title"], "lane": "test", "state": "running",
+        "startedBy": entry["by"], "startedAt": entry["at"], "finishedAt": "", "steps": entry.get("steps", 0), "events": []}
+    r["title"] = entry["title"]
+    r["events"] = (list(r.get("events") or []) + [entry["event"]])[-TEST_LOG_EVENTS_MAX:]
+    if entry.get("state"):
+        r["state"], r["finishedAt"] = entry["state"], entry["at"]
+    r["updatedAt"] = entry["at"]
+    return r
 
 
 CHECKS_MAX = 20
@@ -508,13 +600,14 @@ def _history(it: dict, frm: str, to: str, by: str, why: str) -> None:
     it["history"] = (it["history"] + [{"at": now(), "by": by, "from": frm, "to": to, "why": why}])[-HISTORY_MAX:]
 
 
-def queue(doc: dict) -> list[dict]:
-    """The queue in the order the pipeline takes it: emergency sends first, then by queue rank (when it was queued)."""
-    return sorted([it for it in doc["items"] if it["status"] == "queued"], key=lambda it: (not it["emergency"], it["queueRank"]))
+def queue(doc: dict, lane: str = "live") -> list[dict]:
+    """One lane's queue in the order the pipeline takes it: emergency sends first, then by queue rank (when it was
+    queued). The live queue never holds a test-lane build, and the other way round."""
+    return sorted([it for it in in_lane(doc, lane) if it["status"] == "queued"], key=lambda it: (not it["emergency"], it["queueRank"]))
 
 
-def _rank(doc: dict, front: bool) -> float:
-    ranks = [it["queueRank"] for it in doc["items"] if it["status"] == "queued"]
+def _rank(doc: dict, front: bool, lane: str = "live") -> float:
+    ranks = [it["queueRank"] for it in in_lane(doc, lane) if it["status"] == "queued"]
     if not ranks:
         return 0.0
     return (min(ranks) - 1) if front else (max(ranks) + 1)
@@ -524,14 +617,24 @@ def allowed_studio(status: str) -> list[str]:
     return list(STUDIO_MOVES.get(status, []))
 
 
-def send(doc: dict, ref: Any, to: str, *, emergency: bool = False, by: str = "", why: str = "") -> dict:
-    """planned → pending | queued, pending → queued; `emergency` (queued only) puts it at the front of the queue."""
+def send(doc: dict, ref: Any, to: str, *, emergency: bool = False, by: str = "", why: str = "", lane: str = "live",
+         land: bool = False) -> dict:
+    """planned → pending | queued, pending → queued; `emergency` (queued only) puts it at the front of the queue.
+    `lane: "test"` (queued only) sends it to the test lane's queue instead of the live one (contract.json → lanes);
+    `land: true` (test lane only) lets that test build land on main once CI is green (lanes.test.land)."""
     it = find(doc, ref)
     frm = it["status"]
+    lane = lane_name(lane)
     if to not in ("pending", "queued"):
         raise Refused("send goes to pending or queued (recall brings it back to planned)", "invalid")
     if emergency and to != "queued":
         raise Refused("an emergency send goes straight to queued", "invalid")
+    if lane == "test" and to != "queued":
+        raise Refused("a send to the test lane goes straight to its queue (to: queued)", "invalid")
+    if land and lane != "test":
+        raise Refused("land goes with a send to the test lane (a live build always lands)", "invalid")
+    if frm == "queued" and lane != lane_of(it):
+        raise Refused(f"{it['title']!r} is already queued in the {lane_of(it)} lane: recall it first to move it to the {lane} lane", "conflict")
     if frm == to and not (to == "queued" and emergency and not it["emergency"]):
         raise Refused(f"{it['title']!r} is already {to}", "conflict")
     if frm != to and to not in allowed_studio(frm):
@@ -540,31 +643,96 @@ def send(doc: dict, ref: Any, to: str, *, emergency: bool = False, by: str = "",
         raise Refused(f"{it['title']!r} has no steps: add at least one before queueing it", "invalid")
     at = now()
     it["status"], it["statusAt"], it["sentAt"] = to, at, at
+    if frm != "queued":
+        it["lane"] = "test" if lane == "test" else ""
+        it["testLand"] = bool(land) and lane == "test"
     it["emergency"] = bool(emergency) if to == "queued" else False
-    it["queueRank"] = _rank(doc, emergency) if to == "queued" and (frm != "queued" or emergency) else (it["queueRank"] if to == "queued" else 0.0)
-    _history(it, frm, to, by, why or ("emergency: front of the queue" if emergency else f"sent to {to}"))
+    it["queueRank"] = _rank(doc, emergency, lane_of(it)) if to == "queued" and (frm != "queued" or emergency) else (it["queueRank"] if to == "queued" else 0.0)
+    say = why or ("emergency: front of the queue" if emergency else ("sent to the test lane to land" if it["testLand"] else "sent to the test lane") if lane_of(it) == "test" and frm != "queued" else f"sent to {to}")
+    _history(it, frm, to, by, say)
+    if frm != "queued":
+        _log(doc, it, "sent", say, by, {"steps": [s["title"] for s in it["steps"]], **({"land": True} if it["testLand"] else {})}, start=True)
     _touch(it)
     return it
 
 
 def recall(doc: dict, ref: Any, to: str = "planned", *, by: str = "", why: str = "") -> dict:
-    """Anything not started comes back (to planned, or queued → pending); a failed build is re-planned."""
+    """Anything not started comes back (to planned, or queued → pending); a failed build is re-planned. A build the
+    pipeline is running is asked to stop (`stop`, contract.json → pipelineControl.stop): it keeps its status and slot
+    until the pipeline has stopped its runs and cleared what it left (PRs, branches, worktrees) and reports it back."""
     it = find(doc, ref)
     frm = it["status"]
     if to not in ("planned", "pending"):
         raise Refused("recall goes to planned or pending", "invalid")
     if frm == to:
         raise Refused(f"{it['title']!r} is already {to}", "conflict")
-    if to not in allowed_studio(frm):
+    if frm in IN_PIPELINE and frm not in ends_of(it):
+        return ask_stop(doc, it, to, by=by, why=why)
+    if frm in ends_of(it) and to == "planned":
+        pass  # a test build is over at its ends (built when it never lands): it can be re-planned from any of them
+    elif to not in allowed_studio(frm):
         raise Refused(f"{it['title']!r} is {STATUS[frm]['label'].lower()}: it has started, so only the pipeline moves it now", "conflict")
     at = now()
     it["status"], it["statusAt"], it["emergency"], it["queueRank"] = to, at, False, 0.0
     if to == "planned":
         it["sentAt"] = ""
     pipe = (it.get("build") or {}).get("pipeline")
-    if pipe:
+    if pipe and frm == "queued":
         it["build"] = {**it["build"], "pipeline": {**pipe, "state": "recalled", "note": "Recalled before it started", "at": at}}
     _history(it, frm, to, by, why or f"recalled to {to}")
+    if it.get("testRun"):
+        _log(doc, it, "recalled", why or f"recalled to {to}", by, state="recalled")
+    if to == "planned":
+        it["lane"], it["testRun"], it["testLand"] = "", "", False
+    _touch(it)
+    return it
+
+
+def ask_stop(doc: dict, it: dict, to: str = "planned", *, by: str = "", why: str = "") -> dict:
+    """Ask the pipeline to stop a running build and bring it back to `to` (planned | pending). Nothing moves here: the
+    build keeps its status and its slot (so nothing else starts on its files) until the pipeline reports it stopped
+    (pipeline_report with status = stop.to). Refused while it is landing (the merge into main is under way)."""
+    frm = it["status"]
+    if frm in STOP_NEVER:
+        raise Refused(f"{it['title']!r} is {STATUS[frm]['label'].lower()}: its PR is being merged into main, so it can't be pulled back now", "conflict")
+    if to not in STOP_TO:
+        raise Refused(f"a running build goes back to {' or '.join(STOP_TO)}", "invalid")
+    if (it.get("stop") or {}).get("to") == to:
+        raise Refused(f"{it['title']!r} is already being stopped (asked by {it['stop'].get('by') or 'someone'} at {it['stop'].get('at')})", "conflict")
+    it["stop"] = {"to": to, "by": _text(by, 120), "at": now(), "why": _text(why, 400), "from": frm}
+    say = why or f"stop asked: back to {to} once its runs are stopped and its PRs, branches and worktrees are gone"
+    _history(it, frm, frm, by, say)
+    _log(doc, it, "note", say, by)
+    _touch(it)
+    return it
+
+
+def _stopped(doc: dict, it: dict, report: dict, by: str) -> dict:
+    """The pipeline's report that a build asked to stop is stopped and cleared: back to stop.to with its steps to do,
+    its PR, CI and fix PRs gone from the build (kept once in build.stopped: what it was and what was removed)."""
+    stop, frm, at = it["stop"], it["status"], now()
+    old = it.get("build") or {}
+    done = report.get("stopped") if isinstance(report.get("stopped"), dict) else {}
+    note = _text(report.get("note"), 400) or f"stopped and cleared: back to {stop['to']}"
+    it["status"], it["statusAt"] = stop["to"], at
+    it["emergency"], it["emergencyLane"], it["queueRank"], it["startedAt"], it["finishedAt"] = False, False, 0.0, "", ""
+    if stop["to"] == "planned":
+        it["sentAt"] = ""
+    for st in it["steps"]:
+        st["status"], st["done"], st["result"], st["updatedAt"] = "todo", False, "", at
+    it.pop("pr", None)
+    it["build"] = {"stopped": {"at": at, "by": stop.get("by") or by, "from": frm, "to": stop["to"], "why": stop.get("why") or "",
+                               "branch": _text(old.get("branch"), 200),
+                               "pr": (old.get("pr") or {}).get("number"),
+                               "fixPrs": [x.get("number") for x in old.get("fixPrs") or [] if isinstance(x.get("number"), int)],
+                               **{k: [_text(x, 300) for x in done.get(k) or []][:50] for k in ("stoppedRuns", "closed", "removed") if done.get(k)},
+                               "note": note}}
+    it.pop("stop", None)
+    _history(it, frm, stop["to"], by, note)
+    if it.get("testRun"):
+        _log(doc, it, "recalled", note, by, {"from": frm, **({k: done[k] for k in ("stoppedRuns", "closed", "removed") if done.get(k)})}, state="recalled")
+    if stop["to"] == "planned":
+        it["lane"], it["testRun"], it["testLand"] = "", "", False
     _touch(it)
     return it
 
@@ -574,7 +742,7 @@ def nudge_queue(doc: dict, ref: Any, delta: int) -> dict:
     it = find(doc, ref)
     if it["status"] != "queued":
         raise Refused(f"{it['title']!r} is not queued", "conflict")
-    q = [x for x in queue(doc) if x["emergency"] == it["emergency"]]
+    q = [x for x in queue(doc, lane_of(it)) if x["emergency"] == it["emergency"]]
     i = next(n for n, x in enumerate(q) if x["id"] == it["id"])
     j = i + (1 if delta > 0 else -1)
     if not 0 <= j < len(q):
@@ -617,21 +785,109 @@ def norm_control(c: Any) -> dict:
     return out
 
 
-def control(doc: dict) -> dict:
-    """The brake as the page and the pipeline see it: paused (who, when, why), the cap (the Build Studio setting, else
-    contract.json's default) with its range and change log, how many builds are in the pipeline now and how many more
-    may start (`room`). Read on every pass, so a new cap takes effect on the driver's next pass."""
+def norm_pause(c: Any) -> dict:
+    c = c if isinstance(c, dict) else {}
+    return {"paused": bool(c.get("paused")), "why": _text(c.get("why"), 400), "by": _text(c.get("by"), 120), "at": _text(c.get("at"), 40)}
+
+
+def control(doc: dict, lane: str = "live") -> dict:
+    """One lane's brake as the page and the pipeline see it: paused (who, when, why), the cap with its range and change
+    log, how many of that lane's builds are in the pipeline now and how many more may start (`room`). Live: the cap is
+    the Build Studio setting (else contract.json's default), read on every pass. Test lane: its own pause and the fixed
+    cap in contract.json → lanes.test; a test build at one of its ends (built) holds no slot. Lanes never share a slot."""
+    if lane == "test":
+        c = norm_pause((doc.get("laneControl") or {}).get("test"))
+        active = len(active_in(doc, "test"))
+        room = 0 if c["paused"] else max(0, TEST_CAP - active)
+        return {**c, "lane": "test", "cap": TEST_CAP, "capDefault": TEST_CAP, "capMin": TEST_CAP, "capMax": TEST_CAP, "capLog": [],
+                "fixCap": TEST_FIX_CAP, "active": active, "room": room,
+                "startable": len(_pick(doc, "test", room, room)[0]), "held": _pick(doc, "test", 10 ** 6, 10 ** 6)[1]}
     c = norm_control(doc.get("control"))
     cap = c.pop("cap", CAP)
     log = c.pop("capLog")
-    active = sum(1 for it in doc["items"] if it["status"] in IN_PIPELINE)
-    return {**c, "cap": cap, "capDefault": CAP, "capMin": CAP_MIN, "capMax": CAP_MAX, "capLog": log, "fixCap": FIX_CAP,
-            "active": active, "room": 0 if c["paused"] else max(0, cap - active)}
+    running = active_in(doc, "live")
+    active = len(running)
+    room = 0 if c["paused"] else max(0, cap - active)
+    em_room = 0 if c["paused"] else max(0, cap + EMERGENCY_SLOTS - active)
+    return {**c, "lane": "live", "cap": cap, "capDefault": CAP, "capMin": CAP_MIN, "capMax": CAP_MAX, "capLog": log, "fixCap": FIX_CAP,
+            "active": active, "room": room, "emergencySlots": EMERGENCY_SLOTS,
+            "emergencyActive": sum(1 for it in running if it.get("emergencyLane")), "emergencyRoom": em_room,
+            "startable": len(_pick(doc, "live", room, em_room)[0]), "held": _pick(doc, "live", 10 ** 6, 10 ** 6)[1]}
 
 
-def set_paused(doc: dict, paused: bool, *, by: str = "", why: str = "") -> dict:
-    """Pause or resume the pipeline. Pausing stops new builds starting; builds already started carry on reporting.
-    The cap and its log are kept."""
+# ── two builds fighting over the same files (contract.json → pipelineControl.sameFiles) ──────────────────────────────
+
+def lands(it: dict) -> bool:
+    """Whether a build ends up on main: every live build, and a test build sent with land: true. Only these can fight
+    over files (a plain test build never lands, so it never holds a file and is never held)."""
+    return lane_of(it) == "live" or bool(it.get("testLand"))
+
+
+def files_of(it: dict) -> set[str]:
+    """The files a build touches as far as Build Studio knows: every step's listed files (the plan's, then what each
+    step reported) and every fix PR's `touches`. Empty = it can't tell (no step lists a file yet)."""
+    fs = {f for s in it.get("steps") or [] for f in s.get("files") or [] if f}
+    fs |= {f for fx in (it.get("build") or {}).get("fixPrs") or [] for f in fx.get("touches") or [] if f}
+    return fs
+
+
+def holders(doc: dict, but: str = "") -> list[tuple[dict, set[str]]]:
+    """The builds in the pipeline (any lane) that land and list files: each holds its files until it is over."""
+    return [(it, files_of(it)) for lane in LANES for it in active_in(doc, lane)
+            if it["id"] != but and lands(it) and files_of(it)]
+
+
+def _clash(fs: set[str], claimed: list[tuple[dict, set[str]]]) -> list[dict]:
+    return [{"id": o["id"], "title": o["title"], "status": o["status"], "files": sorted(fs & ofs)[:20]} for o, ofs in claimed if fs & ofs]
+
+
+def _pick(doc: dict, lane: str, room: int, em_room: int, limit: int | None = None) -> tuple[list[dict], list[dict]]:
+    """The queued builds that may start now in one lane (queue order, under `room` / the emergency lane's `em_room`),
+    and the ones held because they would fight over files: a build that lists a file a build in the pipeline (or a
+    build held ahead of it in the queue) also lists waits, and the next build that touches none of them goes past it.
+    A held build keeps its place: it is first again the moment the build it waits on is over. Emergency sends and
+    builds that list no files are never held (the merge-conflict fix catches what slips through)."""
+    claimed = holders(doc)
+    out: list[dict] = []
+    held: list[dict] = []
+    for it in queue(doc, lane):
+        if limit is not None and len(out) >= max(0, limit):
+            break
+        fs = files_of(it) if lands(it) else set()
+        clash = _clash(fs, claimed) if fs and not it["emergency"] else []
+        if clash:
+            held.append({"id": it["id"], "title": it["title"], "waitingOn": clash,
+                         "why": "same files as " + ", ".join(f"{c['title']!r} ({', '.join(c['files'][:3])})" for c in clash)})
+            claimed.append((it, fs))   # it keeps its files: a later build touching them waits behind it, never jumps it
+            continue
+        if room > 0:
+            room -= 1
+        elif it["emergency"] and em_room > 0:
+            pass
+        else:
+            break
+        em_room -= 1
+        out.append(it)
+        if fs:
+            claimed.append((it, fs))
+    return out, held
+
+
+def take(doc: dict, lane: str = "live", limit: int = 1) -> list[dict]:
+    """The queued builds the pipeline may start now in one lane, in queue order: up to `room` under builds at once, and
+    (live only) an emergency send that finds every slot full still starts in the emergency lane (contract.json →
+    pipelineControl.emergency.slots extra slots past the cap, for emergency sends only). A plain build behind a full
+    line waits; a build that would fight a running one over the same files is held and the next one goes (_pick)."""
+    c = control(doc, lane)
+    return _pick(doc, lane, c["room"], c.get("emergencyRoom", c["room"]), limit)[0]
+
+
+def set_paused(doc: dict, paused: bool, *, by: str = "", why: str = "", lane: str = "live") -> dict:
+    """Pause or resume one lane. Pausing stops new builds starting there; builds already started carry on reporting.
+    The live cap and its log are kept; pausing one lane never touches the other."""
+    if lane_name(lane) == "test":
+        doc.setdefault("laneControl", {})["test"] = {"paused": bool(paused), "why": _text(why, 400), "by": _text(by, 120), "at": now()}
+        return control(doc, "test")
     keep = norm_control(doc.get("control"))
     doc["control"] = {**{k: keep[k] for k in ("cap", "capLog") if k in keep},
                       "paused": bool(paused), "why": _text(why, 400), "by": _text(by, 120), "at": now()}
@@ -666,22 +922,43 @@ def pipeline_report(doc: dict, report: dict, by: str = "pipeline") -> dict:
     at = now()
     b = dict(it.get("build") or {})
     to = report.get("status")
+    moved_to: tuple[str, str] | None = None
+    if to in STOP_TO:   # a build asked to stop (recall), stopped and cleared by the pipeline
+        if not (it.get("stop") and it["stop"]["to"] == to and it["status"] in IN_PIPELINE):
+            raise Refused(f"the pipeline can't move {it['title']!r} to {to}: only a build asked to stop (recall) goes back, to where it was asked", "conflict")
+        return _stopped(doc, it, report, by)
+    if to and it.get("stop") and to != "failed":
+        raise Refused(f"{it['title']!r} is being stopped (recall to {it['stop']['to']}): the pipeline only reports it stopped (status {it['stop']['to']}) or failed now", "conflict")
     if to:
         frm = it["status"]
         if to not in PIPELINE_MOVES.get(frm, []):
             raise Refused(f"the pipeline can't move {it['title']!r} from {frm} to {to} (allowed: {', '.join(PIPELINE_MOVES.get(frm, [])) or 'none'})", "conflict")
+        lane = lane_of(it)
+        if lane == "test" and to == "landing" and not it.get("testLand"):
+            raise Refused(f"{it['title']!r} is a test-lane build: it never lands on main (built is its end; send it with land: true to land it)", "conflict")
         if frm not in IN_PIPELINE and to in STARTS:
-            c = control(doc)
+            c = control(doc, lane)
+            where = "the test lane" if lane == "test" else "the pipeline"
             if c["paused"]:
-                raise Refused(f"the pipeline is paused{': ' + c['why'] if c['why'] else ''}; {it['title']!r} can't start until it is resumed", "conflict")
+                raise Refused(f"{where} is paused{': ' + c['why'] if c['why'] else ''}; {it['title']!r} can't start until it is resumed", "conflict")
             if c["room"] <= 0:
-                raise Refused(f"the pipeline is full ({c['active']} of {c['cap']} builds running); {it['title']!r} can't start yet", "conflict")
+                if not (it["emergency"] and c.get("emergencyRoom", 0) > 0):
+                    raise Refused(f"{where} is full ({c['active']} of {c['cap']} builds running); {it['title']!r} can't start yet", "conflict")
+                it["emergencyLane"] = True   # every slot full: an emergency send starts at once in the emergency lane
+            clash = _clash(files_of(it), holders(doc, but=it["id"])) if lands(it) and not it["emergency"] and files_of(it) else []
+            if clash:
+                raise Refused(f"{it['title']!r} touches the same files as " + ", ".join(f"{c['title']!r} ({', '.join(c['files'][:3])})" for c in clash)
+                              + ", which is in the pipeline; it starts once that build is over", "conflict")
         it["status"], it["statusAt"] = to, at
         if to in ("splitting", "building") and not it["startedAt"]:
             it["startedAt"] = at
-        if to in ("landed", "failed"):
+        if to in ("landed", "failed") or to in ends_of(it):
             it["finishedAt"] = at
+        if to not in IN_PIPELINE:
+            it["emergencyLane"] = False
+            it.pop("stop", None)   # reported failed while being stopped: over, nothing more to stop
         _history(it, frm, to, by, _text(report.get("note"), 400) or f"pipeline: {to}")
+        moved_to = (frm, to)
     for k in ("branch",):
         if report.get(k):
             b[k] = _text(report[k], 200)
@@ -696,7 +973,7 @@ def pipeline_report(doc: dict, report: dict, by: str = "pipeline") -> dict:
         fx = report["fixPr"]
         num = fx.get("number") if isinstance(fx.get("number"), int) else None  # no number = an abandoned attempt, never merged with another
         known = [x for x in b.get("fixPrs") or [] if num is None or x.get("number") != num]
-        if len(known) >= FIX_CAP:
+        if len(known) >= control(doc, lane_of(it))["fixCap"]:
             raise Refused(f"{it['title']!r} already had {len(known)} fix PRs (the cap, contract.json → pipelineControl.fixCap); report it failed instead", "conflict")
         touches = [str(f) for f in fx.get("touches") or []]
         entry = {"number": num, "url": _text(fx.get("url"), 400), "state": _text(fx.get("state") or "open", 40), "touches": touches,
@@ -716,9 +993,32 @@ def pipeline_report(doc: dict, report: dict, by: str = "pipeline") -> dict:
         st["updatedAt"] = at
     if report.get("note"):
         b["pipeline"] = {**(b.get("pipeline") or {}), "note": _text(report["note"], 400), "at": at}
+    _log_report(doc, it, report, by)
+    if moved_to:   # the status move last, so a report that ends the run records its steps, PR and CI first
+        _log(doc, it, "status", _text(report.get("note"), 400) or f"pipeline: {to}", by, {"from": moved_to[0], "to": moved_to[1]},
+             state=to if to in ends_of(it) else "")
     it["build"] = b
     _touch(it)
     return it
+
+
+def _log_report(doc: dict, it: dict, report: dict, by: str) -> None:
+    """The parts of a report on a test build beyond its status move, as test-log events (steps, PR, CI, fix PRs, merge)."""
+    for sr in report.get("steps") or []:
+        _log(doc, it, "step", f"step {sr.get('id')}: {sr.get('status')}" + (f": {_text(sr.get('result'), 300)}" if sr.get("result") else ""), by,
+             {k: sr[k] for k in ("id", "status", "files") if k in sr})
+    if isinstance(report.get("pr"), dict):
+        _log(doc, it, "pr", f"PR #{report['pr'].get('number')}", by, {k: report["pr"].get(k) for k in ("number", "url", "base", "state") if report["pr"].get(k) not in (None, "")})
+    if isinstance(report.get("ci"), dict):
+        _log(doc, it, "ci", f"CI {report['ci'].get('state')}", by, {k: _text(report["ci"].get(k), 400) for k in ("state", "url") if report["ci"].get(k)})
+    if isinstance(report.get("fixPr"), dict):
+        fx = report["fixPr"]
+        _log(doc, it, "fix", f"fix PR #{fx.get('number')} {fx.get('state') or 'open'}" if isinstance(fx.get("number"), int) else f"fix attempt {fx.get('state') or 'abandoned'}",
+             by, {k: fx.get(k) for k in ("number", "url", "state", "touches") if fx.get(k) not in (None, "")})
+    if isinstance(report.get("merged"), dict):
+        _log(doc, it, "merged", "merged", by, {"sha": _text(report["merged"].get("sha"), 80)})
+    if report.get("note") and not report.get("status"):
+        _log(doc, it, "note", _text(report["note"], 400), by)
 
 
 def parallel_groups(steps: list[dict]) -> list[list[str]]:
