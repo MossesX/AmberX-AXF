@@ -97,6 +97,30 @@ Build Studio holds the brake, not the pipeline (`model.control`, `contract.json`
   at once to 2". contract.json keeps only the default and the range: `cap` is 2 by default, from 1 to 5. The driver
   reads it on its next pass; lowering it never stops a running build, the queue just waits until enough finish. Every
   change is logged on the brake (`capLog`: who, when, from, to, why).
+- **Step slots.** At most `stepSlots` step runs go at once in total across every build in the pipeline, both lanes
+  (a step's jam-fix tries reuse its slot). A Build Studio setting kept on the store: the Orchestrator's *Step slots*
+  picker under builds at once, `POST pipeline/step-slots` `{slots, why?}` (MCP `build-studio_pipeline-step-slots`), the
+  console-control target `view:build-studio/setting:build-studio.step-slots` and action `build-studio.step-slots:<n>`,
+  voice "set step slots to 6". contract.json keeps the default (6) and the range (1 to 12). A report that would start
+  more step runs than there are free slots is refused (409); the pipeline checks first and the step waits its turn
+  (Pipeline v1's `run_step` answers `slots`: no try used, never stuck). Lowering it never stops a running step. The
+  brake's `stepSlots` = {total, used, free, over, slots: what is in each (build, lane, step) or empty, log}; the
+  Orchestrator shows slots used of the total and each slot's build and step.
+- **Slots go in line order.** With two builds at once, the first build in line (an emergency send first, then the one
+  that started first) gets step slots first; the second takes what is free. A later build's step starts only in a slot
+  left over once every build ahead of it has started its due steps (`todo` steps of its current group that no
+  same-files wait holds; a build being stopped keeps none). A report past that is refused (409, "the free step slots go
+  to builds ahead in line first"); Pipeline v1 asks first (`build-studio@1.step_slots(id)` → `freeFor`, with `ahead` and
+  `reserved`) and answers `slots` the same way. The first build never waits on a later one.
+- **Never two step runs on the same file at once.** Steps that touch the same files run one after another, in order,
+  across every build that lands (`model.step_waits`, `build-studio@1.step_waits(id, steps)`, contract.json →
+  `pipelineControl.stepFiles`). A step that lists a file (or a folder holding it) waits while a step that meets it is
+  running in any build (its own included), or is due now (running, or a todo step of its current group) in a build
+  ahead of it (an emergency send first, then the one that started first), so a later build never jumps an earlier one.
+  This covers what the build-level hold can't see: the splitter fills a step's files after its build has started. A
+  start report for such a step is refused (409, `a step on the same files is running or due first`); Pipeline v1's
+  `run_step` asks first and answers `files` (no try used, nothing reported, it starts on a later pass). A step that
+  lists no files can't be told and is never held; a test build that never lands holds nothing.
 - **Fix cap.** One build gets at most `fixCap` fix PRs (`fixCap` is 3, contract.json). A report carrying one more new
   `fixPr` is refused (409); the pipeline reports the build `failed` instead of trying forever. A fix attempt that ended
   with no PR (its run failed or changed nothing) is reported as a `fixPr` with no `number` and `state: "abandoned"`: it
@@ -128,7 +152,14 @@ Build Studio holds the brake, not the pipeline (`model.control`, `contract.json`
 
 1. **Parallel steps never touch the same file.** Steps are split into groups that run side by side; two steps that list
    the same file are never in one group, order is kept across groups, and a step that lists no files runs alone
-   (`model.parallel_groups`, `build-studio@1.parallel_groups(id)`; tested in `test.py`).
+   (`model.parallel_groups`, `build-studio@1.parallel_groups(id)`; tested in `test.py`). A listed folder (ending in `/`)
+   meets every file inside it. **Before a build starts the splitter works out where each step that lists no files will
+   work** (Pipeline v1 `server/splitter.py`: repo paths the step names, and console plugins it names by name or folder,
+   as the whole plugin folder) and reports them with the `splitting` move as the step's `files` with `filesFrom:
+   "splitter"` (a plan's own list is `filesFrom: "plan"`; a person editing a step's files makes them the plan's again).
+   Steps that share nothing then run side by side, every step of the current group at once, one step slot each; a
+   step it can't place still runs alone. Going beyond a splitter guess never fails a step (the result says so); going
+   beyond a plan's own list does.
 2. **A fix goes out as its own PR.** CI red on a build's PR → the pipeline opens a fix PR (report `fixPr`), the build
    moves to `fix-pr`, and the fix PR is listed on the build with its own number and state.
 3. **Retest only what a fix touches.** Build Studio works out which steps a fix PR retests: the steps whose `files` meet

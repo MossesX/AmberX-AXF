@@ -265,6 +265,60 @@ check(pv("split-next", {}, 503).get("detail", "").startswith("build-studio@1 is 
 check(PV.ADAPTER.status()["state"] == "error", "Build Studio off: status says so")
 enabled[STUDIO_DIR.name] = True
 
+# 6a. the splitter works out where steps that list no files will work, so the ones that share nothing run side by side
+SP = sys.modules["axf_console_plugins.pipeline_v1_test.splitter"]
+GR = TMP / "guess-repo"
+for folder, name in (("alpha-board", "Alpha Board"), ("beta-tool", "Beta"), ("notes", "Notes")):
+    (GR / SP.PLUGINS / folder / "server").mkdir(parents=True)
+    (GR / SP.PLUGINS / folder / "plugin.json").write_text(json.dumps({"name": name}))
+    (GR / SP.PLUGINS / folder / "server/model.py").write_text("x\n")
+(GR / "framework/cli").mkdir(parents=True)
+(GR / "framework/cli/tool.mjs").write_text("x\n")
+AB, BT = f"{SP.PLUGINS}/alpha-board/", f"{SP.PLUGINS}/beta-tool/"
+check(SP.guess({"title": "Alpha Board: a new row", "text": "change server/model.py"}, GR) == [AB],
+      "guess: a plugin named by its name is its whole folder; a path written inside it is covered by it")
+check(SP.guess({"title": "Fix the beta tool", "text": ""}, GR) == [BT], "guess: a plugin named by its folder (dashes as spaces)")
+check(SP.guess({"title": "Notes", "text": "`framework/cli/tool.mjs` and framework/cli/ and docs/nowhere.md."}, GR) == ["framework/cli/tool.mjs", "framework/cli/"],
+      "guess: paths that exist are listed (a folder ends in '/'), paths that don't are dropped, a one-word plugin name tells nothing")
+check(SP.guess({"title": "Make it faster", "text": "../etc/passwd"}, GR) == [], "guess: nothing to go on = [] (the step still runs alone)")
+g1 = SP.guesses([{"id": "x", "title": "Alpha Board", "files": ["own.py"]}, {"id": "y", "title": "Alpha Board", "files": ["old/"], "filesFrom": "splitter"},
+                 {"id": "z", "title": "Beta tool"}], GR)
+check([x["id"] for x in g1] == ["y", "z"] and g1[0]["files"] == [AB], "guesses: a plan's own files are kept; the splitter only fills empty steps (or its own guess again)")
+os.environ["AXF_PIPELINE_REPO"] = str(GR)
+e = bs("POST", "add", {"title": "Side by side", "steps": [{"title": "Alpha Board: rows"}, {"title": "Beta tool: a switch"},
+                                                         {"title": "Alpha Board: help"}, {"title": "Something vague"}]})["item"]
+e1, e2, e3, e4 = [x["id"] for x in e["steps"]]
+bs("POST", "send", {"id": e["id"], "to": "queued"})
+r = pv("split-next", {"dryRun": True})
+check(r["took"] == e["id"] and r["files"] == {e1: [AB], e2: [BT], e3: [AB], e4: []} and r["reports"] == [] and all(not x["files"] for x in item(e["id"])["steps"]),
+      "dry run: says what it worked out, reports nothing")
+r = pv("split-next", {})
+it = item(e["id"])
+check(r["ok"] and it["status"] == "building" and [x["files"] for x in it["steps"]] == [[AB], [BT], [AB], []]
+      and [x["filesFrom"] for x in it["steps"]] == ["splitter"] * 4 and "worked out where 3 of them work" in json.dumps(it.get("history")),
+      "split: the guesses are reported on the steps (filesFrom splitter) with the splitting move")
+check(r["groups"] == [[e1, e2], [e3], [e4]] and r["note"] == "split into 3 groups: [1, 2] then [3] then [4]",
+      f"split: steps that work in different plugins share a group and run side by side; one plugin's steps keep their order ({r['note']})")
+check(pv("next-steps", {"id": e["id"]})["run"] == [e1, e2], "runner plan: both steps of the group run now, side by side (one slot each)")
+brief = next(x for x in PV.studio().running() if x["id"] == e["id"])["steps"][0]["brief"]
+check("Where the splitter expects this step to work" in brief and AB in brief, "the brief says where the splitter expects the step to work")
+wg = TMP / "guess-wt"
+wg.mkdir()
+gitg = lambda *xs: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(wg), *xs], capture_output=True, text=True, check=True).stdout.strip()  # noqa: E731
+import subprocess
+gitg("init", "-q"); (wg / "r.md").write_text("r\n"); gitg("add", "-A"); gitg("commit", "-qm", "start")
+sg = gitg("rev-parse", "HEAD")
+(wg / "alpha.py").write_text("a\n"); (wg / "r.md").write_text("r2\n")
+it["steps"][0]["files"] = [AB]
+(wg / SP.PLUGINS / "alpha-board").mkdir(parents=True); (wg / SP.PLUGINS / "alpha-board/x.py").write_text("x\n")
+r = LN.finish_step(it, e1, wg, sg, siblings=[e2])
+check(r["steps"][0]["status"] == "done" and r["outside"] == [] and f"{AB}x.py" in r["steps"][0]["files"] and "r.md" in r["steps"][0]["files"]
+      and "beyond the splitter's guess" in r["steps"][0]["result"], "finish: a step working beyond the splitter's guess is done, and says so (only a plan's list is a hard limit)")
+pl = dict(it, steps=[dict(it["steps"][0], filesFrom="plan"), *it["steps"][1:]])
+check(LN.finish_step(pl, e1, wg, sg, siblings=[e2])["steps"][0]["status"] == "failed", "finish: the same files beyond a plan's own list still fail it")
+bs("POST", "pipeline/report", {"id": e["id"], "status": "failed", "note": "test over"})
+del os.environ["AXF_PIPELINE_REPO"]
+
 # 6b. the real launch (a stub launcher in a scratch repo with an origin) and collect (the run's session-end line)
 import subprocess
 import time
@@ -300,10 +354,42 @@ check(pv("run-step", {"id": d["id"], "step": d2})["state"] == "refused" and item
 bs("POST", "pipeline/pause", {"why": "launch test"})
 check(pv("run-step", {"id": d["id"]})["state"] == "refused" and not (TMP / "pv1/worktrees" / d["id"]).exists(), "run-step: nothing starts while paused")
 bs("POST", "pipeline/resume", {})
+full = PV._slots_full({"stepSlots": {"total": 6, "used": 6, "free": 0}}, d["id"], d1)
+check(full and full["ok"] and full["state"] == "slots" and full["note"].startswith(PV.SLOTS_TAKEN) and "6 of 6" in full["note"]
+      and PV._slots_full({"stepSlots": {"total": 6, "used": 5, "free": 1}}, d["id"], d1) is None and PV._slots_full({}, d["id"], d1) is None,
+      "step slots: with none free a step waits its turn (state slots, ok: never a failure or a stuck build); a free slot or no slots = it may start")
+class _Ahead:   # a Build Studio whose builds ahead in line keep the one free slot
+    def step_slots(self, bid):
+        return {"free": 1, "freeFor": 0, "reserved": 1, "ahead": [{"id": "pA", "title": "First", "due": 1, "steps": ["sA"]}]}
+
+
+ah = PV._slots_full({"stepSlots": {"total": 6, "used": 5, "free": 1}}, d["id"], d1, _Ahead())
+check(ah and ah["ok"] and ah["state"] == "slots" and ah["note"].startswith(PV.SLOTS_AHEAD) and "'First' (1)" in ah["note"] and ah["ahead"][0]["id"] == "pA"
+      and PV._slots_full({"stepSlots": {"total": 6, "used": 5, "free": 1}}, d["id"], d1, object()) is None
+      and PV._slots_full({"stepSlots": {"total": 6, "used": 5, "free": 1}}, d["id"], d1, PV.studio()) is None
+      and PV.SLOTS_AHEAD == BS.M.SLOTS_AHEAD,
+      "step slots in line order: a free slot kept for a build ahead = the later build's step waits its turn (state slots); nothing ahead = it may start")
+
+
+class _Busy:   # a Build Studio whose step_waits says the step waits on another build's running step
+    def step_waits(self, bid, ids):
+        return [{"step": ids[0], "title": "edit m", "waitingOn": [{"id": "pX", "title": "Other", "step": "sX", "stepTitle": "other step", "status": "running", "files": ["m.py"]}]}]
+
+
+busy = PV._files_busy(_Busy(), d["id"], d1)
+check(busy and busy["ok"] and busy["state"] == "files" and busy["note"].startswith(PV.FILES_TAKEN) and "'other step' of 'Other'" in busy["note"]
+      and "m.py" in busy["note"] and PV._files_busy(object(), d["id"], d1) is None and PV._files_busy(PV.studio(), d["id"], d1) is None,
+      "same files: a step on a file another run holds waits its turn (state files, ok: no try used); free files or no step_waits = it may start")
+check(PV.FILES_TAKEN == BS.M.FILES_TAKEN,
+      "Pipeline v1 knows Build Studio's same-files refusal word for word")
+sl = bs("GET", "state")["control"]["stepSlots"]
+check(sl["total"] == 6 and sl["used"] == 0 and sl["free"] == 6, "step slots: Build Studio's brake says six free before any step runs")
 check(pv("collect", {})["note"] == "no launched step is running", "collect: nothing launched = nothing to report")
 r = pv("run-step", {"id": d["id"]})
 wd = TMP / "pv1/worktrees" / d["id"]
 check(r["state"] == "started" and r["step"] == d1 and r["model"] == "opus" and item(d["id"])["steps"][0]["status"] == "running", f"run-step: the plan's first step started on Opus and is reported running ({r.get('note')})")
+sl = bs("GET", "state")["control"]["stepSlots"]
+check(sl["used"] == 1 and sl["slots"][0]["id"] == d["id"] and sl["slots"][0]["step"] == d1, "step slots: the started step holds slot 1 of 6 (the brake says which build and step)")
 check(wd.is_dir() and sh("rev-parse", "--abbrev-ref", "HEAD", cwd=wd) == f"claude/pv1-{d['id']}" and sh("rev-parse", f"refs/pv1/{d1}", cwd=wd) == r["since"], "run-step: the build's worktree off origin/main on its branch; the start commit kept as refs/pv1/<step>")
 for _ in range(100):
     if (HD / "events.jsonl").exists():

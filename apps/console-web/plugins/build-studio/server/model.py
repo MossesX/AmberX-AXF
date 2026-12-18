@@ -62,6 +62,10 @@ CAP_MIN = max(1, int(CONTROL["cap"]["min"]))
 CAP_MAX = max(CAP_MIN, int(CONTROL["cap"]["max"]))
 CAP = min(CAP_MAX, max(CAP_MIN, int(CONTROL["cap"]["default"])))   # the default; the setting on the store wins (control)
 CAP_LOG_MAX = 50
+SLOTS_CFG = CONTROL["stepSlots"]
+SLOTS_MIN = max(1, int(SLOTS_CFG["min"]))
+SLOTS_MAX = max(SLOTS_MIN, int(SLOTS_CFG["max"]))
+SLOTS = min(SLOTS_MAX, max(SLOTS_MIN, int(SLOTS_CFG["default"])))   # the default; the setting on the store wins (step_slots)
 STARTS = set(CONTROL["starts"])
 FIX_CAP = max(1, int(CONTROL.get("fixCap", 3)))
 EMERGENCY_SLOTS = max(0, int((CONTROL.get("emergency") or {}).get("slots", 0)))   # extra live slots only emergency sends use
@@ -335,6 +339,7 @@ def norm_step(s: dict) -> dict:
     return {**s, "id": s.get("id") if isinstance(s.get("id"), str) and s.get("id") else new_id("s"), "title": _text(s.get("title"), TITLE_MAX) or "Untitled step",
             "text": _text(s.get("text")), "done": done or status == "done", "status": "done" if done and status == "todo" else status,
             "model": s.get("model") if s.get("model") in MODELS else "", "files": [str(f)[:300] for f in s.get("files") or []][:200],
+            "filesFrom": "splitter" if s.get("filesFrom") == "splitter" else "plan",
             "checks": _checks(s.get("checks")), "result": _text(s.get("result"), 4000), "createdAt": at, "updatedAt": s.get("updatedAt") or at}
 
 
@@ -552,6 +557,7 @@ def edit_step(doc: dict, ref: Any, step: Any, patch: dict) -> tuple[dict, dict]:
         st["model"] = patch["model"]
     if "files" in patch:
         st["files"] = [str(f)[:300] for f in patch["files"] or [] if str(f).strip()][:200]
+        st["filesFrom"] = "plan"   # a person listed them: the splitter never guesses over them
     if "checks" in patch:
         if not isinstance(patch["checks"], list):
             raise Refused("checks is a list of 'Done means' lines", "invalid")
@@ -767,11 +773,23 @@ def _cap_value(v: Any) -> int | None:
     return n if CAP_MIN <= n <= CAP_MAX else None
 
 
-def _cap_log(v: Any) -> list[dict]:
+def _slots_value(v: Any) -> int | None:
+    """A stored or asked-for number of step slots as a whole number in contract.json's range; None when it isn't one."""
+    if isinstance(v, bool):
+        return None
+    try:
+        n = int(str(v).strip()) if not isinstance(v, int) else v
+    except (TypeError, ValueError):
+        return None
+    return n if SLOTS_MIN <= n <= SLOTS_MAX else None
+
+
+def _cap_log(v: Any, value: Any = None, default: int = CAP) -> list[dict]:
+    value = value or _cap_value
     out = []
     for e in v if isinstance(v, list) else []:
-        if isinstance(e, dict) and _cap_value(e.get("to")) is not None:
-            out.append({"from": _cap_value(e.get("from")) or CAP, "to": _cap_value(e.get("to")), "by": _text(e.get("by"), 120),
+        if isinstance(e, dict) and value(e.get("to")) is not None:
+            out.append({"from": value(e.get("from")) or default, "to": value(e.get("to")), "by": _text(e.get("by"), 120),
                         "at": _text(e.get("at"), 40), "why": _text(e.get("why"), 400)})
     return out[-CAP_LOG_MAX:]
 
@@ -782,6 +800,61 @@ def norm_control(c: Any) -> dict:
     if _cap_value(c.get("cap")) is not None:   # unset = contract.json's default
         out["cap"] = _cap_value(c.get("cap"))
     out["capLog"] = _cap_log(c.get("capLog"))
+    if _slots_value(c.get("stepSlots")) is not None:   # unset = contract.json's default
+        out["stepSlots"] = _slots_value(c.get("stepSlots"))
+    out["stepSlotsLog"] = _cap_log(c.get("stepSlotsLog"), _slots_value, SLOTS)
+    return out
+
+
+def step_runs(doc: dict) -> list[dict]:
+    """Every step run going now, across every build in the pipeline (both lanes): a step reported `running` (its
+    jam-fix tries included: one run at a time per step). Oldest first: {id, title, lane, step, stepTitle, n, since, model, result}."""
+    out = []
+    for it in doc["items"]:
+        if it["status"] not in IN_PIPELINE:
+            continue
+        for n, st in enumerate(it.get("steps") or [], 1):
+            if st.get("status") == "running":
+                out.append({"id": it["id"], "title": it["title"], "lane": lane_of(it), "step": st["id"], "stepTitle": st.get("title") or "",
+                            "n": n, "since": st.get("updatedAt") or "", "model": st.get("model") or "", "result": _text(st.get("result"), 300)})
+    return sorted(out, key=lambda r: r["since"])
+
+
+def step_slots(doc: dict, item_id: str = "") -> dict:
+    """The step slots (contract.json → pipelineControl.stepSlots): `total` = the Build Studio setting (else the default),
+    `used` = step runs going now across every build and lane, `free`, `over` (lowered under what runs: nothing new starts
+    until enough finish), and `slots` = one row per slot, what is in it ({slot, id, title, lane, step, stepTitle, n, since,
+    model, result}) or {slot, empty: true}; plus the range, the default and the change log. With `item_id` also what
+    that build may take (contract.json → pipelineControl.stepSlots.order): `ahead` (slots_ahead), `reserved` (their due
+    steps) and `freeFor` = free minus reserved."""
+    c = norm_control(doc.get("control"))
+    total = c.get("stepSlots", SLOTS)
+    runs = step_runs(doc)
+    rows = [{"slot": i, **r} for i, r in enumerate(runs, 1)] + [{"slot": i, "empty": True} for i in range(len(runs) + 1, total + 1)]
+    out = {"total": total, "default": SLOTS, "min": SLOTS_MIN, "max": SLOTS_MAX, "used": len(runs), "free": max(0, total - len(runs)),
+           "over": len(runs) > total, "slots": rows, "log": c["stepSlotsLog"]}
+    if item_id:   # what this build may take: the free slots left once the builds ahead of it have taken theirs
+        ahead = slots_ahead(doc, item_id)
+        out |= {"id": item_id, "ahead": ahead, "reserved": sum(a["due"] for a in ahead), "freeFor": max(0, out["free"] - sum(a["due"] for a in ahead))}
+    return out
+
+
+def slots_ahead(doc: dict, item_id: str) -> list[dict]:
+    """The builds ahead of one build in line (_order: an emergency send first, then the one that started first) that
+    have steps due to start now: building, not asked to stop, with `todo` steps in their current group (due_steps) that
+    nothing else holds (step_waits). Each gets a step slot before this build may take one, so the first build in line
+    gets slots first and a later build takes only what is left. [{id, title, due, steps}]."""
+    rank = _order(doc)
+    me = find(doc, item_id)
+    out = []
+    for o in sorted((o for lane in LANES for o in active_in(doc, lane)), key=lambda o: rank[o["id"]]):
+        if o["id"] == me["id"] or rank[o["id"]] >= rank[me["id"]] or o["status"] != "building" or o.get("stop"):
+            continue
+        todo = [s["id"] for s in due_steps(o) if (s.get("status") or "todo") == "todo"]
+        held = {w["step"] for w in step_waits(doc, o["id"], todo)} if todo else set()
+        todo = [x for x in todo if x not in held]
+        if todo:
+            out.append({"id": o["id"], "title": o["title"], "due": len(todo), "steps": todo})
     return out
 
 
@@ -800,17 +873,18 @@ def control(doc: dict, lane: str = "live") -> dict:
         active = len(active_in(doc, "test"))
         room = 0 if c["paused"] else max(0, TEST_CAP - active)
         return {**c, "lane": "test", "cap": TEST_CAP, "capDefault": TEST_CAP, "capMin": TEST_CAP, "capMax": TEST_CAP, "capLog": [],
-                "fixCap": TEST_FIX_CAP, "active": active, "room": room,
+                "fixCap": TEST_FIX_CAP, "active": active, "room": room, "stepSlots": step_slots(doc),
                 "startable": len(_pick(doc, "test", room, room)[0]), "held": _pick(doc, "test", 10 ** 6, 10 ** 6)[1]}
     c = norm_control(doc.get("control"))
     cap = c.pop("cap", CAP)
     log = c.pop("capLog")
+    c.pop("stepSlots", None), c.pop("stepSlotsLog", None)   # shown whole as `stepSlots` (step_slots)
     running = active_in(doc, "live")
     active = len(running)
     room = 0 if c["paused"] else max(0, cap - active)
     em_room = 0 if c["paused"] else max(0, cap + EMERGENCY_SLOTS - active)
     return {**c, "lane": "live", "cap": cap, "capDefault": CAP, "capMin": CAP_MIN, "capMax": CAP_MAX, "capLog": log, "fixCap": FIX_CAP,
-            "active": active, "room": room, "emergencySlots": EMERGENCY_SLOTS,
+            "active": active, "room": room, "stepSlots": step_slots(doc), "emergencySlots": EMERGENCY_SLOTS,
             "emergencyActive": sum(1 for it in running if it.get("emergencyLane")), "emergencyRoom": em_room,
             "startable": len(_pick(doc, "live", room, em_room)[0]), "held": _pick(doc, "live", 10 ** 6, 10 ** 6)[1]}
 
@@ -838,7 +912,7 @@ def holders(doc: dict, but: str = "") -> list[tuple[dict, set[str]]]:
 
 
 def _clash(fs: set[str], claimed: list[tuple[dict, set[str]]]) -> list[dict]:
-    return [{"id": o["id"], "title": o["title"], "status": o["status"], "files": sorted(fs & ofs)[:20]} for o, ofs in claimed if fs & ofs]
+    return [{"id": o["id"], "title": o["title"], "status": o["status"], "files": sorted(common(fs, ofs))[:20]} for o, ofs in claimed if common(fs, ofs)]
 
 
 def _pick(doc: dict, lane: str, room: int, em_room: int, limit: int | None = None) -> tuple[list[dict], list[dict]]:
@@ -873,6 +947,78 @@ def _pick(doc: dict, lane: str, room: int, em_room: int, limit: int | None = Non
     return out, held
 
 
+# ── two step runs on the same files (contract.json → pipelineControl.stepFiles) ──────────────────────────────────────
+
+FILES_TAKEN = "a step on the same files is running or due first"   # how a step start that would share files is refused
+SLOTS_AHEAD = "the free step slots go to builds ahead in line first"   # how a later build's step start past what is left is refused
+
+
+def _order(doc: dict) -> dict[str, tuple]:
+    """Where each build stands in the pipeline: an emergency send first, then the one that started first (then the
+    store's order, so two builds never tie)."""
+    return {it["id"]: (not it.get("emergency"), it.get("startedAt") or "~", n) for n, it in enumerate(doc["items"])}
+
+
+def due_steps(it: dict) -> list[dict]:
+    """The steps of a build that run now or are next: its running steps, and the `todo` steps of its current group
+    (the first group with a step not done or skipped; none while a step in it has failed). What the runner would start."""
+    steps = it.get("steps") or []
+    by_id = {s["id"]: s for s in steps}
+    running = [s for s in steps if s.get("status") == "running"]
+    for g in parallel_groups(steps):
+        sts = [by_id[x] for x in g if x in by_id]
+        if all(s.get("status") in ("done", "skipped") for s in sts):
+            continue
+        if any(s.get("status") == "failed" for s in sts):
+            return running
+        return running + [s for s in sts if (s.get("status") or "todo") == "todo"]
+    return running
+
+
+def step_waits(doc: dict, item_id: str, step_ids: list[str], files: dict[str, list[str]] | None = None) -> list[dict]:
+    """The steps of a build that may not start now because a run on the same files is going or due first: two step
+    runs never touch the same file at once, and steps on the same files run one after another, in order. A step waits
+    on (1) a running step that lists a file it lists (or a folder holding it), in any build that lands (its own
+    included), (2) a step of a build ahead of it (_order) that is due now (due_steps) and meets its files, so a later
+    build never jumps an earlier one on the same files, and (3) a step listed before it in the same start that meets
+    its files. A step that lists no files can't be told and is never held (its build's groups already run it alone).
+    A test build that never lands holds nothing and is never held. `files` = {step id: files} a start report lists with
+    it (they count instead of the step's own). [] = every step may start.
+    Each wait: {step, title, waitingOn: [{id, title, step, stepTitle, status, files}]}."""
+    it = find(doc, item_id)
+    if not lands(it):
+        return []
+    mine = {s["id"]: s for s in it.get("steps") or []}
+    rank = _order(doc)
+    others = [o for lane in LANES for o in active_in(doc, lane) if o["id"] != it["id"] and lands(o)]
+    out: list[dict] = []
+    starting: list[dict] = []
+    for sid in step_ids:
+        st = mine.get(sid)
+        if st and files and isinstance(files.get(sid), list):
+            st = {**st, "files": [str(f) for f in files[sid] if str(f).strip()]}
+        if not st or not st.get("files"):
+            continue
+        fs = set(st["files"])
+        on: list[tuple[dict, dict]] = [(it, s) for s in it.get("steps") or [] if s["id"] != sid and s.get("status") == "running"]
+        for o in others:
+            on += [(o, s) for s in (due_steps(o) if rank[o["id"]] < rank[it["id"]] and not o.get("stop") else [s for s in o.get("steps") or [] if s.get("status") == "running"])]
+        on += [(it, s) for s in starting]
+        hits = [{"id": o["id"], "title": o["title"], "step": s["id"], "stepTitle": s.get("title") or "", "status": s.get("status") or "todo",
+                 "files": sorted(common(fs, s.get("files") or []))[:20]} for o, s in on if s.get("files") and common(fs, s["files"])]
+        if hits:
+            out.append({"step": sid, "title": st.get("title") or "", "waitingOn": hits})
+        else:
+            starting.append(st)
+    return out
+
+
+def waits_text(w: dict) -> str:
+    """One wait (step_waits) in plain words."""
+    return f"step {w['title'] or w['step']!r} waits for " + ", ".join(
+        f"{x['stepTitle'] or x['step']!r} of {x['title']!r} ({x['status']}; {', '.join(x['files'][:3])})" for x in w["waitingOn"][:3])
+
+
 def take(doc: dict, lane: str = "live", limit: int = 1) -> list[dict]:
     """The queued builds the pipeline may start now in one lane, in queue order: up to `room` under builds at once, and
     (live only) an emergency send that finds every slot full still starts in the emergency lane (contract.json →
@@ -889,7 +1035,7 @@ def set_paused(doc: dict, paused: bool, *, by: str = "", why: str = "", lane: st
         doc.setdefault("laneControl", {})["test"] = {"paused": bool(paused), "why": _text(why, 400), "by": _text(by, 120), "at": now()}
         return control(doc, "test")
     keep = norm_control(doc.get("control"))
-    doc["control"] = {**{k: keep[k] for k in ("cap", "capLog") if k in keep},
+    doc["control"] = {**{k: keep[k] for k in ("cap", "capLog", "stepSlots", "stepSlotsLog") if k in keep},
                       "paused": bool(paused), "why": _text(why, 400), "by": _text(by, 120), "at": now()}
     return control(doc)
 
@@ -909,6 +1055,21 @@ def set_cap(doc: dict, cap: Any, *, by: str = "", why: str = "") -> dict:
     return control(doc)
 
 
+def set_step_slots(doc: dict, slots: Any, *, by: str = "", why: str = "") -> dict:
+    """How many step runs may go at once across every build (contract.json → pipelineControl.stepSlots's range).
+    Lowering it never stops a running step: nothing new starts until enough finish. Every change is logged."""
+    n = _slots_value(slots)
+    if n is None:
+        raise Refused(f"step slots is a whole number from {SLOTS_MIN} to {SLOTS_MAX}", "invalid")
+    c = norm_control(doc.get("control"))
+    old = c.get("stepSlots", SLOTS)
+    if n != old:
+        c["stepSlotsLog"] = (c["stepSlotsLog"] + [{"from": old, "to": n, "by": _text(by, 120), "at": now(), "why": _text(why, 400)}])[-CAP_LOG_MAX:]
+    c["stepSlots"] = n
+    doc["control"] = c
+    return control(doc)
+
+
 # ── the pipeline's side: what it reports (only the pipeline moves these statuses) ─────────────────────────────────────
 
 def pipeline_report(doc: dict, report: dict, by: str = "pipeline") -> dict:
@@ -919,6 +1080,20 @@ def pipeline_report(doc: dict, report: dict, by: str = "pipeline") -> dict:
     if not isinstance(report, dict):
         raise Refused("a report is an object", "invalid")
     it = find(doc, report.get("id"))
+    starting = [sr.get("id") for sr in report.get("steps") or [] if isinstance(sr, dict) and sr.get("status") == "running"
+                and next((s for s in it.get("steps") or [] if s["id"] == sr.get("id")), {}).get("status") != "running"]
+    if starting:   # a step run starts only in a free step slot (contract.json → pipelineControl.stepSlots)
+        sl = step_slots(doc, it["id"])
+        if len(starting) > sl["free"]:
+            raise Refused(f"every step slot is taken ({sl['used']} of {sl['total']} step runs going); step {', '.join(map(str, starting))} of "
+                          f"{it['title']!r} starts once a slot is free", "conflict")
+        if len(starting) > sl["freeFor"]:   # the first build in line gets slots first; a later one takes what is left
+            raise Refused(f"{SLOTS_AHEAD} ({sl['free']} free, {sl['reserved']} kept for " + ", ".join(f"{a['title']!r} ({a['due']})" for a in sl["ahead"][:3])
+                          + f"); step {', '.join(map(str, starting))} of {it['title']!r} starts once a slot is left over", "conflict")
+        # never two runs on the same file at once (contract.json → pipelineControl.stepFiles)
+        listed = {sr["id"]: sr["files"] for sr in report.get("steps") or [] if isinstance(sr, dict) and isinstance(sr.get("files"), list)}
+        if (w := step_waits(doc, it["id"], starting, listed)):
+            raise Refused(f"{FILES_TAKEN}: " + "; ".join(waits_text(x) for x in w), "conflict")
     at = now()
     b = dict(it.get("build") or {})
     to = report.get("status")
@@ -990,6 +1165,8 @@ def pipeline_report(doc: dict, report: dict, by: str = "pipeline") -> dict:
             st["result"] = _text(sr["result"], 4000)
         if "files" in sr:
             st["files"] = [str(f)[:300] for f in sr["files"] or []][:200]
+        if sr.get("filesFrom") in ("plan", "splitter"):
+            st["filesFrom"] = sr["filesFrom"]
         st["updatedAt"] = at
     if report.get("note"):
         b["pipeline"] = {**(b.get("pipeline") or {}), "note": _text(report["note"], 400), "at": at}
@@ -1021,9 +1198,22 @@ def _log_report(doc: dict, it: dict, report: dict, by: str) -> None:
         _log(doc, it, "note", _text(report["note"], 400), by)
 
 
+def _meets(a: str, b: str) -> bool:
+    """Two listed paths meet: the same file, or one is a folder (ends in '/') the other is in."""
+    return a == b or (a.endswith("/") and b.startswith(a)) or (b.endswith("/") and a.startswith(b))
+
+
+def common(a: set[str] | list[str], b: set[str] | list[str]) -> set[str]:
+    """The entries of `a` that meet an entry of `b` (a file both list, or a file of one inside a folder of the other).
+    Empty = the two touch nothing in common."""
+    bs = set(b)
+    return {x for x in a if x in bs or any(_meets(x, y) for y in bs)}
+
+
 def parallel_groups(steps: list[dict]) -> list[list[str]]:
     """Steps split into groups that can run side by side: two steps that touch the same file never share a group
-    (and keep their order across groups). A step with no files listed runs alone, after the groups before it."""
+    (and keep their order across groups). A folder listed (ending in '/', how the pipeline's splitter lists a plugin it
+    expects a step to work in) meets every file in it. A step with no files listed runs alone, after the groups before it."""
     groups: list[tuple[set, list[str]]] = []
     placed: dict[str, int] = {}
     for st in steps:
@@ -1033,9 +1223,9 @@ def parallel_groups(steps: list[dict]) -> list[list[str]]:
             placed[st["id"]] = len(groups) - 1
             continue
         # the first group after every group that holds one of its files (or a fileless step) it must follow
-        floor = max([n for n, (fs, _ids) in enumerate(groups) if fs & files or "*" in fs] + [-1]) + 1
+        floor = max([n for n, (fs, _ids) in enumerate(groups) if "*" in fs or common(fs, files)] + [-1]) + 1
         for n in range(floor, len(groups)):
-            if not (groups[n][0] & files) and "*" not in groups[n][0]:
+            if "*" not in groups[n][0] and not common(groups[n][0], files):
                 groups[n][0].update(files)
                 groups[n][1].append(st["id"])
                 break
@@ -1047,7 +1237,7 @@ def parallel_groups(steps: list[dict]) -> list[list[str]]:
 def retest_steps(steps: list[dict], touched: list[str]) -> list[dict]:
     """A fix PR retests only the steps whose files it touches (no files listed = it can't tell, so it retests that one)."""
     t = set(touched or [])
-    return [s for s in steps if not s.get("files") or t & set(s.get("files") or [])]
+    return [s for s in steps if not s.get("files") or common(t, s.get("files") or [])]
 
 
 # ── the archive row ───────────────────────────────────────────────────────────────────────────────────────────────────

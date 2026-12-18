@@ -10,7 +10,7 @@ import {
   DIALOGS, FOLDER, ID, TITLE, VIEW, addPlan, addStep, archivePlan, archiveSend, archiveStep, bindRuntime, byId, copyText, duplicatePlan, editPlan, editStep, getStore,
   movePlan, moveStep, openArchiveRow, patchStore, planText, queueMove, recall, reload, reloadArchive, removePlan, removeStep, say, send, toggleFilter, toggleStep, undo, unarchive,
   addRule, moveRule, removeRule, ruleById, ruleOn, ruleScope, ruleText, setShowOff, undoRule, editRule, TABS,
-  pausePipeline, resumePipeline, setBuildsAtOnce, api, NONE, clearPlanFilter, togglePlanFilter, addFeature, setByApp, toggleAppOpen, type ArchiveFull, type Tab,
+  pausePipeline, resumePipeline, setBuildsAtOnce, setStepSlots, api, NONE, clearPlanFilter, togglePlanFilter, addFeature, setByApp, toggleAppOpen, type ArchiveFull, type Tab,
 } from './api';
 import { GRIDS, lastText, openMenuFor } from './ctxmenu';
 import { ruleDraft } from './rules';
@@ -160,6 +160,7 @@ export const plugin: AxfWebLibrary = {
     actions.register('build-studio.pipeline-pause', ([why = '']) => void pausePipeline(why), { label: 'Build Studio: pause the pipeline (nothing new starts; why optional)' });
     actions.register('build-studio.pipeline-resume', () => void resumePipeline(), { label: 'Build Studio: resume the pipeline', params: false });
     actions.register('build-studio.builds-at-once', ([n = '', why = '']) => { const c = getStore().state?.control; const v = Number(n); if (!Number.isInteger(v) || (c && (v < c.capMin || v > c.capMax))) rt.toast(`Builds at once is a whole number from ${c?.capMin ?? 1} to ${c?.capMax ?? 5}.`, 'warning', TITLE); else void setBuildsAtOnce(v, why); }, { label: 'Build Studio: set how many builds run at once (1 to 5; running builds are never stopped)' });
+    actions.register('build-studio.step-slots', ([n = '', why = '']) => { const sl = getStore().state?.control?.stepSlots; const v = Number(n); if (!Number.isInteger(v) || (sl && (v < sl.min || v > sl.max))) rt.toast(`Step slots is a whole number from ${sl?.min ?? 1} to ${sl?.max ?? 12}.`, 'warning', TITLE); else void setStepSlots(v, why); }, { label: 'Build Studio: set how many step runs go at once across every build (1 to 12; running steps are never stopped)' });
 
     // voice: one sentence → the change it means (the server's `say`, the same parser MCP and REST use)
     actions.register('build-studio.say', ([text = '']) => { if (text) void say(text); }, { label: 'Build Studio: say a plan command (new plan X, queue X, archive X, …)' });

@@ -78,7 +78,9 @@ def step_brief(rules_text: str, step: dict[str, Any]) -> str:
     (numbered). The pipeline puts this in front of whoever builds the step, and nothing else."""
     files = step.get("files") or []
     parts = [rules_text, f"Step: {step.get('title', '')}", step.get("text") or "",
-             ("Files this step may touch:\n" + "\n".join(f"- {f}" for f in files)) if files else "",
+             ((("Where the splitter expects this step to work (worked out from the step's text; it runs side by side with "
+                "steps that work elsewhere, so stay inside these where you can):\n") if step.get("filesFrom") == "splitter"
+               else "Files this step may touch:\n") + "\n".join(f"- {f}" for f in files)) if files else "",
              "Done means:\n" + "\n".join(f"{i}. {c}" for i, c in enumerate(done_means(step), 1))]
     return "\n\n".join(x for x in parts if x)
 

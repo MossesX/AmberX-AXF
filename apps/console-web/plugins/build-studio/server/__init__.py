@@ -14,6 +14,7 @@ routes, so a click, a voice command and an agent all go through one set of rules
   POST   import                                                               the one-time archive import (idempotent)
   POST   pipeline/report                                                      the pipeline's reports (PIPELINE.md)
   POST   pipeline/pause | pipeline/resume | pipeline/cap                      the brake: pause, builds at once (range: contract.json)
+  POST   pipeline/step-slots                                                  step slots: step runs at once across every build
 
 Lanes (contract.json → lanes): `pipeline/next`, `pipeline/running`, `pipeline/pause` and `pipeline/resume` take `lane`
 (live, the default, or test). The test lane is its own queue, pause and slot: real builds through the installed
@@ -252,6 +253,22 @@ async def pipeline_cap(request: Request) -> dict[str, Any]:
     b, by = await _body(request), _by(request)
     r = _write(lambda d: {"control": M.set_cap(d, b.get("cap"), by=by, why=b.get("why") or "")}, by)
     return {**r, "say": _cap_say(r["control"])}
+
+
+def _slots_say(c: dict) -> str:
+    sl = c["stepSlots"]
+    return (f"Step slots: {sl['total']}. {sl['used']} step run{'' if sl['used'] == 1 else 's'} going now"
+            f"{', nothing new starts until enough finish' if sl['over'] else ''}.")
+
+
+@router.post("/pipeline/step-slots")
+async def pipeline_step_slots(request: Request) -> dict[str, Any]:
+    """Set how many step runs may go at once in total across every build, both lanes: {slots (1 to 12, contract.json →
+    pipelineControl.stepSlots; default 6), why?}. A step starts only in a free slot; lowering it never stops a running
+    step. Logged: who, when, from, to."""
+    b, by = await _body(request), _by(request)
+    r = _write(lambda d: {"control": M.set_step_slots(d, b.get("slots"), by=by, why=b.get("why") or "")}, by)
+    return {**r, "say": _slots_say(r["control"])}
 
 
 # ── plans ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -656,6 +673,8 @@ SAY = [
     (r"^(?:resume|restart|unpause|start) (?:the )?pipeline$", "resume"),
     (r"^(?:set|change|make) (?:the )?(?:builds at once|builds at a time|pipeline (?:cap|limit)|build limit) (?:to )?(?P<cap>\w+)$"
      r"|^(?:run|allow) (?P<cap2>\w+) builds? at (?:once|a time)$", "cap"),
+    (r"^(?:set|change|make) (?:the )?(?:step slots|steps at once|step runs at once) (?:to )?(?P<slots>\w+)$"
+     r"|^(?:run|allow) (?P<slots2>\w+) step(?: run)?s? at (?:once|a time)$", "slots"),
     (r"^(?:new|add|make|create) (?:a )?plan (?:called |named )?(?P<title>.+)$", "add"),
     (r"^add (?:a )?feature (?P<title>.+) to (?P<app>.+)$", "add-feature"),
     (r"^(?:new|add|make|create) (?:a |an )?(?P<type>fix|feature|new app) (?:for|in) (?P<app>.+?) (?:called|named) (?P<title>.+)$", "add"),
@@ -679,7 +698,8 @@ SAY = [
 ]
 
 
-_NUMBERS = {"one": "1", "two": "2", "three": "3", "four": "4", "five": "5"}
+_NUMBERS = {"one": "1", "two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9",
+            "ten": "10", "eleven": "11", "twelve": "12"}
 
 
 def _say_type(word: str | None) -> str | None:
@@ -713,7 +733,7 @@ async def say(request: Request) -> dict[str, Any]:
     add feature X to <app>, set the type of X to fix, set the app of X to <app>, add step Y to X, send X to pending / queued, queue X,
     send X as an emergency, recall X (stop X when it is running), archive X, unarchive X, rename X to Y, mark step N of X done, remove X, undo;
     new rule X, turn on / off rule X, delete rule X, undo rule; pause / resume the pipeline; set builds at once to N;
-    send X to the test lane (and land it), pause / resume the test lane."""
+    set step slots to N; send X to the test lane (and land it), pause / resume the test lane."""
     b, by = await _body(request), _by(request)
     text = " ".join(str(b.get("text") or "").strip().rstrip(".!?").split())
     low = text.lower()
@@ -737,6 +757,11 @@ async def say(request: Request) -> dict[str, Any]:
             n = _NUMBERS.get(word, word)
             r = _write(lambda d: {"control": M.set_cap(d, n, by=by, why="said: " + text)}, by)
             return {**r, "understood": True, "say": _cap_say(r["control"])}
+        if op == "slots":
+            word = (g.get("slots") or g.get("slots2") or "").lower()
+            n = _NUMBERS.get(word, word)
+            r = _write(lambda d: {"control": M.set_step_slots(d, n, by=by, why="said: " + text)}, by)
+            return {**r, "understood": True, "say": _slots_say(r["control"])}
         if op == "add-feature":
             # "add feature X to <app>": only when the last words name an app on the app list; else it is a feature called all of it
             try:
@@ -839,7 +864,8 @@ class BuildStudioService:
 
     def control(self, lane: str = "live") -> dict:
         """One lane's brake: {lane, paused, why, by, at, cap, capDefault, capMin, capMax, capLog, fixCap, active, room,
-        startable; live also emergencySlots, emergencyActive, emergencyRoom}."""
+        startable, stepSlots (step runs at once across every build: total, used, free, over, slots, log); live also
+        emergencySlots, emergencyActive, emergencyRoom}."""
         return M.control(get().load(), M.lane_name(lane))
 
     def test_log(self, build: str = "", state: str = "", limit: int = 50) -> dict:
@@ -862,6 +888,16 @@ class BuildStudioService:
 
     def parallel_groups(self, item_id: str) -> list[list[str]]:
         return M.parallel_groups(M.find(get().load(), item_id)["steps"])
+
+    def step_slots(self, item_id: str = "") -> dict:
+        """The step slots (control()'s stepSlots); with `item_id` also what that build may take: the slots left once
+        the builds ahead of it in line have taken theirs ({ahead, reserved, freeFor}). A start report past freeFor is refused (409)."""
+        return M.step_slots(get().load(), item_id)
+
+    def step_waits(self, item_id: str, step_ids: list[str]) -> list[dict]:
+        """The steps of a build that may not start now: a run on the same files is going, or due first in a build ahead
+        of it ({step, title, waitingOn: [...]}; [] = they may start). A start report for one of them is refused (409)."""
+        return M.step_waits(get().load(), item_id, list(step_ids or []))
 
 
 class PlansService:

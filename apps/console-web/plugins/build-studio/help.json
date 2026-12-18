@@ -221,6 +221,12 @@
         "title": "Build details",
         "text": "Opens this build in the Orchestrator with its timeline, steps and PR.",
         "kind": "button"
+      },
+      {
+        "target": "build-studio.step-slot",
+        "title": "Step slot",
+        "text": "One of the step slots: the build and the step running in it right now. Tap it to open that build in the Orchestrator. Up to the Step slots setting (6 by default) step runs go at once across every build; a step waits its turn when they are all taken.",
+        "kind": "button"
       }
     ],
     "intros": []

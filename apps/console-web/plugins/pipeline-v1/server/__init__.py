@@ -2,9 +2,11 @@
 
 Contract: Build Studio's PIPELINE.md. This plugin provides `build-pipeline@1` (status / accept / recall) and, so far,
 only the **splitter**: `split_next()` takes the head of the queue from `build-studio@1.next(1)` (Build Studio's brake
-decides: nothing while paused, nothing past the cap), asks `build-studio@1.parallel_groups(id)` for the groups (steps
-that share a file never share a group, order kept, a step with no files runs alone) and reports
-`queued -> splitting -> building` with the groups in the note. `next_steps()` is the runner's plan (server/runner.py):
+decides: nothing while paused, nothing past the cap), works out where each step that lists no files will work
+(server/splitter.py: paths and plugins its text names) and reports those as the steps' files (`filesFrom: "splitter"`)
+with `queued -> splitting`, then asks `build-studio@1.parallel_groups(id)` for the groups (steps that share a file
+never share a group, order kept, a step it still can't place runs alone) and reports `building` with the groups in
+the note. `next_steps()` is the runner's plan (server/runner.py):
 for a building build (read through `build-studio@1.running()`), which steps run now; it answers and starts nothing.
 `launch_plan()` (server/launcher.py) says exactly what launching a step would run (worktree per build off main, the
 step's brief, deploy/claude-headless.sh on Opus or Fable only) and starts nothing; `finish_step()` reports a step
@@ -73,7 +75,7 @@ import time
 from contextlib import contextmanager
 from typing import Iterator
 
-from . import fixer, jam, launcher, prci, throttle
+from . import fixer, jam, launcher, prci, splitter, throttle
 from .runner import plan_steps
 
 router = APIRouter()
@@ -173,21 +175,37 @@ def split_next(dry_run: bool = False, by: str = "pipeline-v1") -> dict[str, Any]
             return out
         out["reports"].append({"status": "failed", "now": (r.get("item") or {}).get("status")})
         return out
-    groups = s.parallel_groups(item["id"])
-    note = groups_note(groups, item.get("steps") or [])
-    out: dict[str, Any] = {"ok": True, "took": item["id"], "title": item.get("title", ""), "groups": groups, "note": note,
+    steps = item.get("steps") or []
+    # the splitter's guess: where each step that lists no files will work (server/splitter.py), reported with the
+    # splitting move so Build Studio groups the steps by it (steps that share nothing run side by side)
+    found = splitter.guesses(steps, launcher.root())
+    status = {x["id"]: x.get("status") or "todo" for x in steps}
+    guessed = [{"id": g["id"], "status": status[g["id"]], "files": g["files"], "filesFrom": "splitter"} for g in found]
+    out: dict[str, Any] = {"ok": True, "took": item["id"], "title": item.get("title", ""), "files": {g["id"]: g["files"] for g in found},
                            "rules": [r["id"] for r in item.get("rules") or []], "dryRun": dry_run, "reports": []}
-    if dry_run:
+    if dry_run:   # nothing reported: the groups are Build Studio's as the plan lists them now (the guesses not in yet)
+        groups = s.parallel_groups(item["id"])
+        return {**out, "groups": groups, "note": groups_note(groups, steps)}
+    n = len(steps)
+    told = sum(1 for g in found if g["files"])
+    first = {"id": item["id"], "status": "splitting", **({"steps": guessed} if guessed else {}),
+             "note": f"splitting {n} step{'' if n == 1 else 's'} by the files they touch"
+                     + (f" (worked out where {told} of them work)" if told else "")}
+    try:
+        r = s.report(first, by)
+    except Exception as e:  # noqa: BLE001 — a refused report (409: paused, full, a bad move) stops the split here
+        out.update(ok=False, refused=_refusal(e), groups=[], note="")
         return out
-    n = len(item.get("steps") or [])
-    for rep in ({"id": item["id"], "status": "splitting", "note": f"splitting {n} step{'' if n == 1 else 's'} by the files they touch"},
-                {"id": item["id"], "status": "building", "note": note}):
-        try:
-            r = s.report(rep, by)
-        except Exception as e:  # noqa: BLE001 — a refused report (409: paused, full, a bad move) stops the split here
-            out.update(ok=False, refused=_refusal(e))
-            return out
-        out["reports"].append({"status": rep["status"], "now": (r.get("item") or {}).get("status")})
+    out["reports"].append({"status": "splitting", "now": (r.get("item") or {}).get("status")})
+    groups = s.parallel_groups(item["id"])
+    note = groups_note(groups, steps)
+    out.update(groups=groups, note=note)
+    try:
+        r = s.report({"id": item["id"], "status": "building", "note": note}, by)
+    except Exception as e:  # noqa: BLE001 — the driver finishes a split cut off here on its next pass
+        out.update(ok=False, refused=_refusal(e))
+        return out
+    out["reports"].append({"status": "building", "now": (r.get("item") or {}).get("status")})
     return out
 
 
@@ -298,10 +316,59 @@ def _login_dead(wt: Path, plan: dict[str, Any], end: dict[str, Any], paused: boo
     return {**out, "state": "again", "on": on, "kind": "probe" if on in ("", acct) else "moved", "note": (again_note if on in ("", acct) else f"running again on {on}: {_needs([acct], outs)}") + " (no try was used)"}
 
 
+SLOTS_TAKEN = "every step slot is taken"   # how Build Studio refuses a step start with no free step slot
+
+
+FILES_TAKEN = "a step on the same files is running or due first"   # how Build Studio refuses a step start that shares files
+
+
+def _files_busy(s: Any, bid: str, step_id: str) -> dict[str, Any] | None:
+    """Never two step runs on the same file at once (Build Studio's step_waits): None when the step may start (or this
+    Build Studio can't tell), else the answer that says it waits its turn: a run on the same files is going, or due
+    first in a build ahead of it. Never a failure, no try used: it starts on a later pass, once that run is over."""
+    if not hasattr(s, "step_waits"):
+        return None
+    w = s.step_waits(bid, [step_id])
+    if not w:
+        return None
+    on = w[0].get("waitingOn") or []
+    what = ", ".join(f"{x.get('stepTitle') or x.get('step')!r} of {x.get('title')!r} ({x.get('status')})" for x in on[:3])
+    return {"ok": True, "id": bid, "step": step_id, "state": "files", "waitingOn": on,
+            "note": f"{FILES_TAKEN}: waits for {what} on {', '.join(sorted({f for x in on for f in x.get('files') or []})[:3])}; it starts once that run is over"}
+
+
+SLOTS_AHEAD = "the free step slots go to builds ahead in line first"   # how Build Studio refuses a later build's step past what is left
+
+
+def _slots_full(c: dict[str, Any], bid: str, step_id: str, s: Any = None) -> dict[str, Any] | None:
+    """The step slots (Build Studio's brake → stepSlots: step runs at once across every build, both lanes): None when
+    a slot is free for this build (or this Build Studio has no step slots), else the answer that says the step waits
+    its turn. The first build in line gets slots first: a later build takes only the slots left once the builds ahead
+    of it have started their due steps (Build Studio's step_slots(id) → freeFor). Never a failure, never a stuck build:
+    the step starts on a later pass, once a run anywhere ends or the builds ahead have theirs."""
+    sl = c.get("stepSlots")
+    if not isinstance(sl, dict):
+        return None
+    if int(sl.get("free", 1)) <= 0:
+        return {"ok": True, "id": bid, "step": step_id, "state": "slots",
+                "note": f"{SLOTS_TAKEN} ({sl.get('used')} of {sl.get('total')} step runs going); it starts once a slot is free"}
+    mine = s.step_slots(bid) if s is not None and hasattr(s, "step_slots") else {}
+    if not isinstance(mine, dict) or int(mine.get("freeFor", 1)) > 0:
+        return None
+    ahead = ", ".join(f"{a.get('title')!r} ({a.get('due')})" for a in (mine.get("ahead") or [])[:3])
+    return {"ok": True, "id": bid, "step": step_id, "state": "slots", "ahead": mine.get("ahead") or [],
+            "note": f"{SLOTS_AHEAD}: {mine.get('free')} free, kept for {ahead}; it starts once a slot is left over"}
+
+
 def run_step(item_id: str = "", step_id: str = "", by: str = "pipeline-v1") -> dict[str, Any]:
     """Launch one step: only one the runner plan says runs now (default its first), never while the brake is on. Reports
     the step running first (a refused report starts nothing), then runs the launch plan; a launch that fails is reported
-    failed. Returns {ok, id, step, state: started | refused | none | <plan state>, since, name, model}."""
+    failed. A step starts only in a free step slot (Build Studio's stepSlots, across every build; the first build in line
+    gets slots first, a later one takes what is left): with none free for it it answers state `slots` and starts
+    nothing (no try used, nothing reported; it starts on a later pass). Never two runs on
+    the same file at once: while a step on the same files runs (any build) or is due first in a build ahead (Build
+    Studio's step_waits) it answers state `files` the same way. Returns {ok, id, step, state: started | slots | files |
+    refused | none | <plan state>, since, name, model}."""
     s = studio()
     b = _building(s, item_id)
     if b is None:
@@ -317,6 +384,10 @@ def run_step(item_id: str = "", step_id: str = "", by: str = "pipeline-v1") -> d
     step_id = step_id or plan["run"][0]
     if step_id not in plan["run"]:
         return {"ok": False, "id": b["id"], "state": "refused", "note": f"{step_id} does not run now ({plan['note']})"}
+    if (full := _slots_full(c, b["id"], step_id, s)):
+        return full
+    if (busy := _files_busy(s, b["id"], step_id)):
+        return busy
     try:
         lp = launcher.launch_plan(b, step_id)
     except ValueError as e:
@@ -340,6 +411,10 @@ def run_step(item_id: str = "", step_id: str = "", by: str = "pipeline-v1") -> d
     try:
         s.report({"id": b["id"], "steps": [{"id": step_id, "status": "running", "result": f"{jam.label('t1')}: started on {lp['model']} as {lp['name']}"}]}, by)
     except Exception as e:  # noqa: BLE001 — refused: nothing starts
+        if _refusal(e).startswith((SLOTS_TAKEN, SLOTS_AHEAD)):   # another run took the last slot first, or a build ahead gets it: the step waits its turn
+            return {"ok": True, "id": b["id"], "step": step_id, "state": "slots", "note": _refusal(e)}
+        if _refusal(e).startswith(FILES_TAKEN):   # another run started on the same files first: the step waits its turn
+            return {"ok": True, "id": b["id"], "step": step_id, "state": "files", "note": _refusal(e)}
         return {"ok": False, "id": b["id"], "state": "refused", "note": _refusal(e)}
     try:
         run = launcher.start_step(lp)

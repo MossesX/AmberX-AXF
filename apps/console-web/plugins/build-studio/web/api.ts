@@ -314,6 +314,9 @@ export const resumePipeline = () => op('pipeline/resume', {});
 export const toggleBrake = () => (store.state?.control?.paused ? resumePipeline() : pausePipeline());
 /** Builds at once (server pipeline/cap): 1 to 5; the driver's next pass uses it, running builds are never stopped. */
 export const setBuildsAtOnce = (cap: number | string, why = '') => op('pipeline/cap', { cap: Number(cap), why: why || 'set from Build Studio' });
+/** Step slots (server pipeline/step-slots): how many step runs go at once across every build, 1 to 12 (default 6); a
+ *  step starts only in a free slot, lowering it never stops a running step. */
+export const setStepSlots = (slots: number | string, why = '') => op('pipeline/step-slots', { slots: Number(slots), why: why || 'set from Build Studio' });
 
 /* ---------------------------------------------------------------- the rules table (each is the server route of the same name) */
 

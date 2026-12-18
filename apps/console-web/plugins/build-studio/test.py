@@ -584,6 +584,21 @@ def run_pure() -> None:
     check(M.parallel_groups([{"id": "x", "files": ["a", "a"]}, {"id": "y", "files": ["a"]}]) == [["x"], ["y"]],
           "a file listed twice in one step still keeps the next step that lists it out of its group")
     check([s["id"] for s in M.retest_steps(steps, ["b"])] == ["s1", "s3", "s4"], "a fix retests only the steps whose files it touches")
+    # folders (how the pipeline's splitter lists a plugin a step works in): a folder meets every file inside it
+    fsteps = [{"id": "p", "files": ["plugins/a/"]}, {"id": "q", "files": ["plugins/b/"]}, {"id": "r", "files": ["plugins/a/x.py"]},
+              {"id": "t", "files": ["plugins/ab.py"]}, {"id": "u", "files": ["plugins/"]}]
+    check(M.parallel_groups(fsteps) == [["p", "q", "t"], ["r"], ["u"]],
+          "parallel groups: steps in different folders run side by side; a file inside a folder another step lists waits for it; a parent folder meets both")
+    check(M.common({"plugins/a/x.py", "z"}, ["plugins/a/"]) == {"plugins/a/x.py"} and not M.common({"plugins/ab.py"}, ["plugins/a/"]),
+          "a folder meets the files inside it, never a name that only starts the same")
+    check([s["id"] for s in M.retest_steps(fsteps, ["plugins/b/y.py"])] == ["q", "u"], "a fix retests the steps whose folders hold a file it touches")
+    d = M.empty()
+    pl = M.add_plan(d, "Guessed")
+    pl, st = M.add_step(d, pl["id"], "one")
+    check(st["filesFrom"] == "plan", "a step's files are the plan's unless the splitter worked them out")
+    st["files"], st["filesFrom"] = ["plugins/a/"], "splitter"
+    _pl, st = M.edit_step(d, pl["id"], st["id"], {"files": ["x.py"]})
+    check(st["files"] == ["x.py"] and st["filesFrom"] == "plan", "a person editing a step's files makes them the plan's again")
     check(set(M.STUDIO_MOVES) <= set(M.STATUSES) and all(t in M.STATUSES for v in M.PIPELINE_MOVES.values() for t in v), "every status in the contract is known")
     check(not set(M.STUDIO_MOVES.get("planned", [])) & {"splitting", "building", "landed"}, "a person never moves a plan into a pipeline status")
     check(not hasattr(PIPE, "StubAdapter") and not hasattr(PIPE, "STUB"), "there is no stub adapter")
@@ -775,6 +790,198 @@ def run_side_by_side(mode: str) -> None:
     post("pipeline/resume")
     check(post("pipeline/report", {"id": c, "status": "building"})["item"]["status"] == "building", "resume: the waiting build starts")
     check(BS.BuildStudioService().control()["cap"] == 5, "build-studio@1 control() reads the same setting the route wrote")
+
+
+def run_step_slots(mode: str) -> None:
+    """Step slots (contract.json → pipelineControl.stepSlots): step runs at once in total across every build, both
+    lanes; a setting (default 6); a step start past the last free slot is refused; the brake says what is in each slot."""
+    print(f"\nBuild Studio (step slots, {mode})")
+    fresh(mode)
+    post("pipeline/cap", {"cap": 5})
+    builds = []
+    for t in ("Slot A", "Slot B", "Slot C"):
+        it = post("add", {"title": t, "steps": ["one", "two", "three"]})["item"]
+        post("send", {"id": it["id"], "to": "queued"})
+        post("pipeline/report", {"id": it["id"], "status": "building"})
+        builds.append(get(f"item/{it['id']}")["item"])
+    a, b, c = builds
+    sl = get("state")["control"]["stepSlots"]
+    check(sl["total"] == M.SLOTS == 6 and (sl["min"], sl["max"], sl["default"]) == (1, 12, 6) and sl["used"] == 0 and sl["free"] == 6
+          and len(sl["slots"]) == 6 and all(x.get("empty") for x in sl["slots"]) and sl["log"] == [],
+          "step slots start at contract.json's default (6, range 1 to 12), all six free")
+    for bad in (0, 13, "x", True, None):
+        post("pipeline/step-slots", {"slots": bad}, 400)
+    check(get("state")["control"]["stepSlots"]["total"] == 6, "step slots: outside 1 to 12 (or not a number) is refused and changes nothing")
+    for it in (a, b):
+        post("pipeline/report", {"id": it["id"], "steps": [{"id": st["id"], "status": "running", "result": "go"} for st in it["steps"]]})
+    sl = get("state")["control"]["stepSlots"]
+    check(sl["used"] == 6 and sl["free"] == 0 and not sl["over"] and [x["slot"] for x in sl["slots"]] == [1, 2, 3, 4, 5, 6]
+          and {x["id"] for x in sl["slots"]} == {a["id"], b["id"]} and all(x["step"] and x["title"] and x["n"] and x["lane"] == "live" for x in sl["slots"]),
+          "six step runs across two builds fill the six slots; each slot says the build, the step and its lane")
+    r = post("pipeline/report", {"id": c["id"], "steps": [{"id": c["steps"][0]["id"], "status": "running"}]}, 409)
+    check("every step slot is taken" in r["detail"] and get(f"item/{c['id']}")["item"]["steps"][0]["status"] == "todo",
+          "full: a seventh step run is refused (409) and nothing changes; the step waits its turn")
+    again = post("pipeline/report", {"id": a["id"], "steps": [{"id": a["steps"][0]["id"], "status": "running", "result": "try 2"}]})
+    check(again["item"]["steps"][0]["result"] == "try 2", "full: a running step reported running again (a jam-fix try) keeps its slot, never refused")
+    sl = post("pipeline/step-slots", {"slots": 4, "why": "lower while six run"})["control"]["stepSlots"]
+    check(sl["total"] == 4 and sl["used"] == 6 and sl["over"] and sl["free"] == 0 and len(sl["slots"]) == 6
+          and all(st["status"] == "running" for it in (a, b) for st in get(f"item/{it['id']}")["item"]["steps"]),
+          "lowering to 4 while six run stops none of them: over the limit, nothing new starts")
+    post("pipeline/report", {"id": a["id"], "steps": [{"id": st["id"], "status": "done", "result": "ok"} for st in a["steps"]]})
+    sl = get("state")["control"]["stepSlots"]
+    check(sl["used"] == 3 and sl["free"] == 1 and not sl["over"] and len(sl["slots"]) == 4 and sl["slots"][3].get("empty"),
+          "three finished: 3 used of 4, one slot free and shown empty")
+    check(post("pipeline/report", {"id": c["id"], "steps": [{"id": c["steps"][0]["id"], "status": "running"}]})["item"]["steps"][0]["status"] == "running",
+          "a free slot: the waiting step starts")
+    r = post("pipeline/report", {"id": c["id"], "steps": [{"id": c["steps"][1]["id"], "status": "running"}, {"id": c["steps"][2]["id"], "status": "running"}]}, 409)
+    check("every step slot is taken" in r["detail"], "a report starting more step runs than free slots is refused whole")
+    lg = get("state")["control"]["stepSlots"]["log"]
+    check([(e["from"], e["to"], e["why"]) for e in lg] == [(6, 4, "lower while six run")] and lg[0]["at"] and lg[0]["by"],
+          "every change is logged (from, to, who, when, why)")
+    post("pipeline/step-slots", {"slots": 4, "why": "same again"})
+    check(len(get("state")["control"]["stepSlots"]["log"]) == 1, "setting the same number again logs nothing")
+    post("pipeline/pause", {"why": "keeps the slots"})
+    post("pipeline/resume")
+    check(get("state")["control"]["stepSlots"]["total"] == 4 and len(get("state")["control"]["stepSlots"]["log"]) == 1, "pause and resume keep step slots and its log")
+    r = post("say", {"text": "Set step slots to six."})
+    check(r["understood"] and r["control"]["stepSlots"]["total"] == 6 and r["control"]["stepSlots"]["log"][-1]["why"] == "said: Set step slots to six" and "6" in r["say"],
+          "voice: set step slots to six")
+    post("say", {"text": "set step slots to 20"}, 400)
+    check(get("state")["control"]["stepSlots"]["total"] == 6, "voice: outside the range is refused")
+    t = post("add", {"title": "Slot T", "steps": ["one"]})["item"]
+    post("send", {"id": t["id"], "to": "queued", "lane": "test"})
+    post("pipeline/report", {"id": t["id"], "status": "building"})
+    post("pipeline/report", {"id": t["id"], "steps": [{"id": t["steps"][0]["id"], "status": "running"}]})
+    st = get("state")
+    check(st["control"]["stepSlots"]["used"] == 5 and st["testControl"]["stepSlots"]["used"] == 5
+          and any(x.get("lane") == "test" for x in st["control"]["stepSlots"]["slots"]),
+          "a test-lane step run takes a slot too: one total across every build, the same on both brakes")
+    check(BS.BuildStudioService().control()["stepSlots"]["total"] == 6, "build-studio@1 control() reads the same setting the route wrote")
+
+
+def run_step_slots_order(mode: str) -> None:
+    """Two builds at once share the step slots in line order (contract.json → pipelineControl.stepSlots.order): the
+    first build in line gets slots first; the second starts a step only in a slot left over."""
+    print(f"\nBuild Studio (step slots in line order, {mode})")
+    fresh(mode)
+    post("pipeline/cap", {"cap": 5})
+
+    def build(title: str, files: list[str]) -> dict:
+        it = post("add", {"title": title, "steps": [f"step {k}" for k in range(1, len(files) + 1)]})["item"]
+        post("send", {"id": it["id"], "to": "queued"})
+        post("pipeline/report", {"id": it["id"], "status": "building"})
+        post("pipeline/report", {"id": it["id"], "steps": [{"id": st["id"], "status": "todo", "files": [f]} for st, f in zip(it["steps"], files)]})
+        return get(f"item/{it['id']}")["item"]
+
+    a = build("Order A", ["a/1.py", "a/2.py", "a/3.py"])
+    b = build("Order B", ["b/1.py", "b/2.py", "b/3.py"])
+    a1, a2, a3 = [x["id"] for x in a["steps"]]
+    b1, b2, b3 = [x["id"] for x in b["steps"]]
+    post("pipeline/step-slots", {"slots": 4})
+    sl = BS.BuildStudioService().step_slots(b["id"])
+    check(sl["free"] == 4 and sl["reserved"] == 3 and sl["freeFor"] == 1 and [x["id"] for x in sl["ahead"]] == [a["id"]] and sl["ahead"][0]["steps"] == [a1, a2, a3],
+          "the second build may take only what the first leaves: 4 free, 3 kept for the first build's due steps, 1 for it")
+    check(BS.BuildStudioService().step_slots(a["id"])["freeFor"] == 4 and BS.BuildStudioService().step_slots(a["id"])["ahead"] == [],
+          "the first build in line has every free slot; nothing is ahead of it")
+    r = post("pipeline/report", {"id": b["id"], "steps": [{"id": b1, "status": "running"}, {"id": b2, "status": "running"}]}, 409)
+    check(M.SLOTS_AHEAD in r["detail"] and "'Order A' (3)" in r["detail"] and all(x["status"] == "todo" for x in get(f"item/{b['id']}")["item"]["steps"]),
+          "the second build starting two steps with one left over is refused (409), naming the build ahead; nothing changes")
+    check(post("pipeline/report", {"id": b["id"], "steps": [{"id": b1, "status": "running"}]})["item"]["steps"][0]["status"] == "running",
+          "the second build starts a step in the slot left over")
+    sl = BS.BuildStudioService().step_slots(b["id"])
+    check(sl["free"] == 3 and sl["freeFor"] == 0, "now every free slot is kept for the first build")
+    r = post("pipeline/report", {"id": b["id"], "steps": [{"id": b2, "status": "running"}]}, 409)
+    check(M.SLOTS_AHEAD in r["detail"], "the second build waits while the first has due steps for every free slot")
+    check(all(x["status"] == "running" for x in post("pipeline/report", {"id": a["id"], "steps": [{"id": x, "status": "running"} for x in (a1, a2, a3)]})["item"]["steps"]),
+          "the first build takes its slots, never held by the later one")
+    post("pipeline/report", {"id": a["id"], "steps": [{"id": a1, "status": "done", "result": "ok"}]})
+    check(BS.BuildStudioService().step_slots(b["id"])["freeFor"] == 1 and post("pipeline/report", {"id": b["id"], "steps": [{"id": b2, "status": "running"}]})["item"]["steps"][1]["status"] == "running",
+          "the first build has nothing more due: the slot it freed goes to the second build")
+    # a step of the build ahead that waits on files keeps no slot
+    c = build("Order C", ["c/1.py"])
+    post("pipeline/report", {"id": a["id"], "steps": [{"id": a2, "status": "done"}]})
+    post("pipeline/report", {"id": b["id"], "steps": [{"id": b3, "status": "todo", "files": ["a/3.py"]}]})
+    check([w["step"] for w in M.step_waits(STORE.get().load(), b["id"], [b3])] == [b3], "the second build's due step waits on the first build's running step on a/3.py")
+    sl = BS.BuildStudioService().step_slots(c["id"])
+    check(sl["free"] == 1 and sl["reserved"] == 0 and sl["freeFor"] == 1 and sl["ahead"] == [],
+          "a due step of a build ahead that waits on files keeps no slot: the third build may take the free one")
+    post("recall", {"id": b["id"]})
+    check(BS.BuildStudioService().step_slots(c["id"])["ahead"] == [], "a build ahead being stopped keeps no slots")
+
+
+def run_step_files(mode: str) -> None:
+    """Never two step runs on the same file at once (contract.json → pipelineControl.stepFiles): the splitter fills a
+    step's files after its build has started, so two running builds can share files; a step start on a file a running
+    step lists (or a folder holding it) is refused, so is one on a file a build ahead of it is due to work on next;
+    steps elsewhere, fileless steps and plain test builds go."""
+    print(f"\nBuild Studio (step files, {mode})")
+    fresh(mode)
+    post("pipeline/cap", {"cap": 5})
+    post("pipeline/step-slots", {"slots": 12})   # room for every build's due steps: this checks files, not slots (run_step_slots_order)
+
+    def build(title: str, n: int) -> dict:
+        it = post("add", {"title": title, "steps": [f"step {k}" for k in range(1, n + 1)]})["item"]
+        post("send", {"id": it["id"], "to": "queued"})
+        return it
+
+    a, b = build("Files A", 2), build("Files B", 3)
+    for it in (a, b):
+        post("pipeline/report", {"id": it["id"], "status": "building"})
+    a1, a2 = [x["id"] for x in a["steps"]]
+    b1, b2, b3 = [x["id"] for x in b["steps"]]
+    # the splitter's guesses, reported after both builds started (the build-level hold never saw them)
+    post("pipeline/report", {"id": a["id"], "steps": [{"id": a1, "status": "todo", "files": ["plugins/p/"], "filesFrom": "splitter"},
+                                                      {"id": a2, "status": "todo", "files": ["plugins/q/x.py"], "filesFrom": "splitter"}]})
+    post("pipeline/report", {"id": b["id"], "steps": [{"id": b1, "status": "todo", "files": ["plugins/r/"], "filesFrom": "splitter"},
+                                                      {"id": b2, "status": "todo", "files": ["plugins/p/y.py"], "filesFrom": "splitter"},
+                                                      {"id": b3, "status": "todo", "files": ["plugins/s/"], "filesFrom": "splitter"}]})
+    post("pipeline/report", {"id": a["id"], "steps": [{"id": a1, "status": "running"}]})
+    r = post("pipeline/report", {"id": b["id"], "steps": [{"id": b2, "status": "running"}]}, 409)
+    check(M.FILES_TAKEN in r["detail"] and "plugins/p/y.py" in r["detail"] and get(f"item/{b['id']}")["item"]["steps"][1]["status"] == "todo",
+          "a step on a file inside a folder a running step of another build lists is refused (409), naming the file; nothing changes")
+    w = BS.BuildStudioService().step_waits(b["id"], [b1, b2, b3])
+    check([x["step"] for x in w] == [b2] and w[0]["waitingOn"][0]["id"] == a["id"] and w[0]["waitingOn"][0]["step"] == a1
+          and w[0]["waitingOn"][0]["status"] == "running", "build-studio@1.step_waits names the step that waits, on what, and lets the others go")
+    check(post("pipeline/report", {"id": b["id"], "steps": [{"id": b1, "status": "running"}]})["item"]["steps"][0]["status"] == "running",
+          "a step on files nobody runs starts side by side with the other build's step")
+    r = post("pipeline/report", {"id": a["id"], "steps": [{"id": a2, "status": "running", "files": ["plugins/r/z.py"]}]}, 409)
+    check(M.FILES_TAKEN in r["detail"], "the build ahead waits too while a later build's step runs on its files (never two runs at once)")
+    post("pipeline/report", {"id": a["id"], "steps": [{"id": a2, "status": "todo", "files": ["plugins/q/x.py"]}]})
+    post("pipeline/report", {"id": a["id"], "steps": [{"id": a1, "status": "done", "result": "ok"}]})
+    check(post("pipeline/report", {"id": b["id"], "steps": [{"id": b2, "status": "running"}]})["item"]["steps"][1]["status"] == "running",
+          "the run on those files is over: the waiting step starts")
+    # in order: a later build never jumps an earlier one that is due on the same files
+    c = build("Files C", 1)
+    post("pipeline/report", {"id": c["id"], "status": "building"})
+    c1 = c["steps"][0]["id"]
+    post("pipeline/report", {"id": c["id"], "steps": [{"id": c1, "status": "todo", "files": ["plugins/q/"], "filesFrom": "splitter"}]})
+    r = post("pipeline/report", {"id": c["id"], "steps": [{"id": c1, "status": "running"}]}, 409)
+    check("due first" in r["detail"] and "todo" in r["detail"] and M.step_waits(STORE.get().load(), c["id"], [c1])[0]["waitingOn"][0]["step"] == a2,
+          "a later build's step waits for an earlier build's step that is due on the same files, even before that one runs")
+    check(M.step_waits(STORE.get().load(), a["id"], [a2]) == [], "the earlier build's due step is never held by the later one waiting on it")
+    post("pipeline/report", {"id": a["id"], "steps": [{"id": a2, "status": "running"}]})
+    post("pipeline/report", {"id": a["id"], "steps": [{"id": a2, "status": "done"}]})
+    check(post("pipeline/report", {"id": c["id"], "steps": [{"id": c1, "status": "running"}]})["item"]["steps"][0]["status"] == "running",
+          "the earlier build's step on those files is done: the later one starts")
+    # one start of two steps on one file in one report: the second waits
+    d = build("Files D", 2)
+    post("pipeline/report", {"id": d["id"], "status": "building"})
+    d1, d2 = [x["id"] for x in d["steps"]]
+    post("pipeline/report", {"id": d["id"], "steps": [{"id": d1, "status": "todo", "files": ["t/one.py"]}, {"id": d2, "status": "todo", "files": ["t/one.py"]}]})
+    r = post("pipeline/report", {"id": d["id"], "steps": [{"id": d1, "status": "running"}, {"id": d2, "status": "running"}]}, 409)
+    check(M.FILES_TAKEN in r["detail"] and get(f"item/{d['id']}")["item"]["status"] == "building" and all(x["status"] == "todo" for x in get(f"item/{d['id']}")["item"]["steps"]), "two steps on one file started in one report: refused whole")
+    # fileless steps and plain test builds are never held
+    e = build("Files E", 1)
+    post("pipeline/report", {"id": e["id"], "status": "building"})
+    check(post("pipeline/report", {"id": e["id"], "steps": [{"id": e["steps"][0]["id"], "status": "running"}]})["item"]["steps"][0]["status"] == "running",
+          "a step that lists no files is never held")
+    t = post("add", {"title": "Files T", "steps": [{"title": "s", "files": ["plugins/q/"]}]})["item"]
+    post("send", {"id": t["id"], "to": "queued", "lane": "test"})
+    post("pipeline/report", {"id": t["id"], "status": "building"})
+    check(post("pipeline/report", {"id": t["id"], "steps": [{"id": t["steps"][0]["id"], "status": "running"}]})["item"]["steps"][0]["status"] == "running",
+          "a plain test build never lands: it neither holds a file nor waits on one")
+    check(M.CONTROL["stepFiles"]["description"] and "Never two step runs on the same file at once" in (HERE / "PIPELINE.md").read_text(),
+          "the rule is in contract.json and PIPELINE.md")
 
 
 def run_same_files(mode: str) -> None:
@@ -1107,7 +1314,12 @@ def run_brake_ui() -> None:
           "the command (action and control target) and the Build Studio picker change the same setting (setBuildsAtOnce → pipeline/cap) and read it back from the brake")
     check("op('pipeline/cap'" in web["api.ts"] and "'build-studio.builds-at-once'" in web["index.tsx"] and "setting:build-studio.builds-at-once" in o and "brake.capLog" in o,
           "builds at once: the page's picker, a console-control target and action, through the server's pipeline/cap")
-    check(isinstance(st.get("control"), dict) and {"paused", "why", "by", "at", "cap", "capMin", "capMax", "capDefault", "capLog", "fixCap", "room"} <= set(st["control"]),
+    act = idx[idx.index("'build-studio.step-slots'"):][:600]
+    tgt = orch[orch.index("setting:build-studio.step-slots"):][:1200]
+    check("setStepSlots(" in act and "setStepSlots(v)" in tgt and "onChange={(v) => void setStepSlots(v)}" in orch and "getStore().state?.control?.stepSlots?.total" in tgt
+          and "op('pipeline/step-slots'" in web["api.ts"] and "slots.used} used of ${slots.total}" in orch and "slots.slots.map" in orch,
+          "step slots: the picker, a console-control target and action through pipeline/step-slots; the page shows slots used of the total and what is in each")
+    check(isinstance(st.get("control"), dict) and {"paused", "why", "by", "at", "cap", "capMin", "capMax", "capDefault", "capLog", "fixCap", "room", "stepSlots"} <= set(st["control"]),
           "GET state carries control with every field the banner reads")
 
 
@@ -1326,6 +1538,9 @@ for mode in ("local", "cutover"):
     run_apps(mode)
     run_brake(mode)
     run_side_by_side(mode)
+    run_step_slots(mode)
+    run_step_slots_order(mode)
+    run_step_files(mode)
     run_emergency_lane(mode)
     run_same_files(mode)
     run_test_lane(mode)
