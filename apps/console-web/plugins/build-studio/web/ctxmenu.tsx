@@ -13,6 +13,7 @@ import type { MenuItem } from '@console/axf/core';
 import { MenuList, MenuScroll, useMenuFit, useRuntime } from '@console/axf/react';
 import { buildKey, contributedItems, stepKey } from './anim';
 import { slotNow } from './slots';
+import { openSteps } from './steprows';
 import { MODELS, NONE, PRIORITIES, RULE_SCOPES, STATUSES, STUDIO_MOVES, TYPES, appOptions, byId, getStore, ruleById, type FilterDim, type Item, type Rule, type Status } from './api';
 
 const enc = encodeURIComponent;
@@ -83,12 +84,20 @@ function stepMenu(it: Item, stepId: string, where: 'plans' | 'orchestrator'): En
   const i = it.steps.findIndex((s) => s.id === stepId);
   const st = it.steps[i];
   if (!st) return [];
+  // the step's row: open or close it, or every row of this plan / build (steps.tsx)
+  const open = openSteps(getStore().stepsOpen, it.id);
+  const rows = sub('rows', 'Rows', 'list', [
+    open.includes(st.id) ? item('row-close', 'Collapse this step', 'chevron-up', act('step-row', it.id, st.id, 'closed')) : item('row-open', 'Expand this step', 'chevron-down', act('step-row', it.id, st.id, 'open')),
+    ...(open.length < it.steps.length ? [item('rows-open', 'Expand all steps', 'chevron-down', act('steps-rows', it.id, 'open'))] : []),
+    ...(open.length ? [item('rows-close', 'Collapse all steps', 'chevron-up', act('steps-rows', it.id, 'closed'))] : []),
+  ]);
   if (!it.editable || where === 'orchestrator') {
-    return groups([item('copy-step', 'Copy text', 'copy', act('copy-step', it.id, st.id))],
+    return groups(rows, [item('copy-step', 'Copy text', 'copy', act('copy-step', it.id, st.id))],
       it.editable ? [item('edit-in-plans', 'Edit in Plans', 'edit', act('select', it.id))] : [item('details', 'Build details', 'info', act('details', it.id))]);
   }
   const others = (getStore().state?.items ?? []).filter((x) => x.id !== it.id && x.editable);
   return groups(
+    rows,
     [item('edit', 'Edit', 'edit', act('step-edit', it.id, st.id)), item('done', st.done ? 'Mark not done' : 'Mark done', st.done ? 'minus' : 'check-circle', act('step-done', it.id, st.id))],
     sub('add', 'Add a step', 'plus', [item('above', 'Above this one', 'chevron-up', act('step-add', it.id, 'before', st.id)), item('below', 'Below this one', 'chevron-down', act('step-add', it.id, 'after', st.id))]),
     sub('move', 'Move', 'move', [...(i > 0 ? [item('up', 'Up', 'chevron-up', act('step-move', it.id, st.id, -1))] : []),

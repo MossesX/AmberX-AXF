@@ -13,8 +13,9 @@ import { STATUS, STUDIO_MOVES, byId, getStore, patchStore, queueMove, recall, se
 import type { PipelineControl, StepSlots as Slots } from './pipeline';
 import { GRIDS, openMenuFor } from './ctxmenu';
 import { Cell, DateCell, StatusBadge, W, ago, sortBy, span, stamp, ts, useGridPrefs, useTick } from './parts';
-import { animAttrs, animProvider, buildKey, ensureAnimations, paintGridRows, stepKey } from './anim';
+import { animProvider, buildKey, ensureAnimations, paintGridRows } from './anim';
 import { SlotBadge, useAnimations } from './slots';
+import { StepGrid } from './steps';
 
 export const ORCH_GRID = 'build-studio.orchestrator';
 const STAGE: Record<string, (it: Item) => boolean> = {
@@ -165,25 +166,10 @@ function StepSlots({ slots }: { slots: Slots }) {
   );
 }
 
-/** A build's steps under its row: number, title (wrapped), status, model, result. */
-export function BuildSteps({ it }: { it: Item }) {
+/** A build's steps: expandable two-line rows (steps.tsx), under its row and in the drawer. */
+export function BuildSteps({ it, where = 'orchestrator' }: { it: Item; where?: 'orchestrator' | 'drawer' }) {
   if (!it.steps.length) return <p className="axp-bs-muted">No steps.</p>;
-  return (
-    <ol className="axp-bs-buildsteps">
-      {it.steps.map((st, i) => (
-        <li key={st.id} className={`axp-bs-buildstep is-${st.status}`} data-bs-ctx={`bstep|${it.id}|${st.id}`}>
-          <span className="axp-bs-step__n">{i + 1}</span>
-          <div className="axp-bs-step__body">
-            <div className="axp-bs-step__title-ro">{st.title}</div>
-            {st.text && <div className="axp-bs-prose axp-bs-muted">{st.text}</div>}
-            {st.result && <div className="axp-bs-prose">{st.result}</div>}
-          </div>
-          <span className="axp-bs-badge" data-tone={st.status === 'done' ? 'success' : st.status === 'failed' ? 'danger' : st.status === 'running' ? 'accent' : 'muted'} {...animAttrs(stepKey(st.status), 'badge')}>{st.status}</span>
-          {st.model && <ModelBadge model={st.model} compact />}
-        </li>
-      ))}
-    </ol>
-  );
+  return <StepGrid it={it} where={where} />;
 }
 
 /** The detail drawer: what the build is, where it is, what can be done to it now, and its whole timeline. */
@@ -222,7 +208,7 @@ export function BuildDrawer({ it, pos }: { it: Item; pos: number }) {
         <dt>Finished</dt><dd>{it.finishedAt ? stamp(it.finishedAt) : '—'}</dd>
       </dl>
       <h3 className="axp-bs-h3">Steps <span className="axp-bs-muted">{it.stepsDone}/{it.steps.length} done</span></h3>
-      <BuildSteps it={it} />
+      <BuildSteps it={it} where="drawer" />
       <h3 className="axp-bs-h3">Timeline</h3>
       <ol className="axp-bs-timeline">{[...it.history].reverse().map((h, i) => <li key={i}><b>{h.from || 'new'} → {h.to}</b> · {stamp(h.at)}{h.by ? ` · ${h.by}` : ''}{h.why ? <div className="axp-bs-muted">{h.why}</div> : null}</li>)}</ol>
     </div>

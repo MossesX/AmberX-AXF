@@ -6,21 +6,20 @@
  * By app toggle swaps the grid for the apps, each opening to its plans and builds (byapp.tsx).
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Button, Checkbox, Icon, IconButton, Note, PageToolbar, SelectField, TextField, useRuntime } from '@console/axf/react';
+import { Button, Checkbox, IconButton, Note, PageToolbar, SelectField, TextField, useRuntime } from '@console/axf/react';
 import { DataGrid, type GridColumn } from '@console/axf/libs/datagrid';
-import { registerZone, startDrag } from '@console/axf/libs/dnd';
 import {
-  ID, MODELS, NONE, PRIORITIES, RULE_SCOPES, STUDIO_MOVES, TYPES, addPlan, appLabel, appOptions, appSlug, passesPlanFilter, typeLabel, addStep, archivePlan, byId, editPlan, editStep, moveStep, movePlan, patchStore, recall, removeStep, send, toggleStep, useStudio,
-  type Item, type PlanFilter, type Status, type Step,
+  ID, MODELS, NONE, PRIORITIES, RULE_SCOPES, STUDIO_MOVES, TYPES, addPlan, appLabel, appOptions, appSlug, passesPlanFilter, typeLabel, addStep, archivePlan, byId, editPlan, movePlan, patchStore, recall, send, useStudio,
+  type Item, type PlanFilter, type Status,
 } from './api';
 import { GRIDS, act, openMenuFor } from './ctxmenu';
 import { ByApp } from './byapp';
 import { buildKey, paintGridRows } from './anim';
 import { useAnimations } from './slots';
+import { StepGrid } from './steps';
 import { AutoText, Cell, DateCell, Draft, StatusBadge, W, excerpt, sortBy, stamp, ts, useGridPrefs } from './parts';
 
 export const PLANS_GRID = 'build-studio.plans';
-const STEP_ZONE = 'axp-build-studio-steps';
 const STAGE_FILTER: Record<string, (it: Item) => boolean> = {
   planned: (it) => it.status === 'planned', pending: (it) => it.status === 'pending', queued: (it) => it.status === 'queued',
   pipeline: (it) => it.stage === 'pipeline', done: (it) => it.stage === 'done',
@@ -238,29 +237,13 @@ export function PlanEditor({ it }: { it: Item }) {
 /* ---------------------------------------------------------------- steps */
 
 export function Steps({ it }: { it: Item }) {
-  const s = useStudio();
   const ed = it.editable;
   const [title, setTitle] = useState('');
-  useEffect(() => registerZone(STEP_ZONE, {
-    accepts: (d, t) => d.kind === 'build-studio-step' && d.id !== t,
-    positions: () => ['before', 'after'],
-    drop: (d, t, pos) => {
-      const [fromPlan, step] = d.id.split('|') as [string, string];
-      const [toPlan, onto] = t.split('|') as [string, string];
-      const dest = byId(toPlan); if (!dest) return;
-      const list = dest.steps.map((x) => x.id).filter((x) => x !== step);
-      const at = Math.max(0, list.indexOf(onto) + (pos === 'after' ? 1 : 0));
-      void moveStep(fromPlan, step, fromPlan === toPlan ? { index: at } : { to: toPlan, index: at });
-    },
-  }), []);
   const go = () => { const t = title.trim(); if (!t) return; setTitle(''); void addStep(it.id, { title: t, at: 'end' }); };
   return (
     <section className="axp-bs-steps" aria-label="Steps">
-      <h3 className="axp-bs-h3">Steps <span className="axp-bs-muted">{it.stepsDone}/{it.steps.length} done{ed ? ' · drag the grip or Alt+↑ / Alt+↓ to reorder' : ''}</span></h3>
-      {!it.steps.length && <p className="axp-bs-muted">No steps yet.</p>}
-      <ol className="axp-bs-steplist">
-        {it.steps.map((st, i) => <StepRow key={st.id} it={it} st={st} n={i} editing={s.editStep === st.id} />)}
-      </ol>
+      <h3 className="axp-bs-h3">Steps <span className="axp-bs-muted">{it.stepsDone}/{it.steps.length} done{ed ? ' · drag a row or Alt+↑ / Alt+↓ in an open step to reorder' : ''}</span></h3>
+      {it.steps.length ? <StepGrid it={it} where="plans" /> : <p className="axp-bs-muted">No steps yet.</p>}
       {ed && (
         <div className="axp-bs-new axp-bs-new--step">
           <AutoText value={title} onChange={setTitle} placeholder="Add a step at the end: type it, Enter adds it" aria-label="New step"
@@ -269,50 +252,5 @@ export function Steps({ it }: { it: Item }) {
         </div>
       )}
     </section>
-  );
-}
-
-function StepRow({ it, st, n, editing }: { it: Item; st: Step; n: number; editing: boolean }) {
-  const rt = useRuntime();
-  const ed = it.editable;
-  const ref = useRef<HTMLLIElement>(null);
-  useEffect(() => {
-    if (!editing) return;
-    ref.current?.querySelector('textarea')?.focus();
-    ref.current?.scrollIntoView({ block: 'nearest' });
-    patchStore({ editStep: null });
-  }, [editing]);
-  return (
-    <li ref={ref} className={`axp-bs-step ${st.done ? 'is-done' : ''}`} data-bs-ctx={`step|${it.id}|${st.id}`} data-axf-drop={ed ? STEP_ZONE : undefined} data-axf-drop-id={`${it.id}|${st.id}`}
-      onKeyDown={(e) => {
-        if (!ed || !e.altKey) return;
-        if (e.key === 'ArrowUp' && n > 0) { e.preventDefault(); void moveStep(it.id, st.id, { delta: -1 }).then(() => patchStore({ editStep: st.id })); }
-        if (e.key === 'ArrowDown' && n < it.steps.length - 1) { e.preventDefault(); void moveStep(it.id, st.id, { delta: 1 }).then(() => patchStore({ editStep: st.id })); }
-        if (e.key === 'Enter') { e.preventDefault(); void addStep(it.id, { title: 'New step', after: st.id }); }
-      }}>
-      {ed && <span className="axf-dnd-grip axp-bs-grip" aria-hidden="true" onPointerDown={(e) => startDrag(e, { kind: 'build-studio-step', id: `${it.id}|${st.id}`, label: st.title, icon: 'list' })}><Icon name="grip" size={14} /></span>}
-      <span className="axp-bs-step__n">{n + 1}</span>
-      <Checkbox label="" title={st.done ? 'Done (tap for not done)' : 'Mark done'} checked={st.done} disabled={!ed} onChange={() => void toggleStep(it.id, st.id)} />
-      <div className="axp-bs-step__body">
-        {ed ? <Draft value={st.title} placeholder="Step title" onSave={(v) => { if (v.trim()) void editStep(it.id, st.id, { title: v }); }} className="axp-bs-step__title" />
-          : <div className="axp-bs-step__title-ro">{st.title}</div>}
-        {ed ? <Draft value={st.text} placeholder="Details (optional): what to change, files, how to check it" onSave={(v) => void editStep(it.id, st.id, { text: v })} className="axp-bs-step__text" />
-          : st.text && <div className="axp-bs-prose">{st.text}</div>}
-        <div className="axp-bs-step__meta">
-          {st.model && <span>{cap(st.model)}</span>}
-          {st.status !== 'todo' && st.status !== 'done' && <span>{st.status}</span>}
-          {st.files.length > 0 && <span>{st.files.length} file{st.files.length === 1 ? '' : 's'}</span>}
-          {st.result && <span className="axp-bs-prose">{st.result}</span>}
-        </div>
-      </div>
-      {ed && (
-        <span className="axp-bs-step__tools" data-axf-not-toolbar="one step row's own inline controls (the row is the target; its menu has the rest)">
-          <IconButton icon="chevron-up" label="Move up" disabled={n === 0} onClick={() => void moveStep(it.id, st.id, { delta: -1 })} />
-          <IconButton icon="chevron-down" label="Move down" disabled={n === it.steps.length - 1} onClick={() => void moveStep(it.id, st.id, { delta: 1 })} />
-          <IconButton icon="trash" label="Remove (undo brings it back)" onClick={() => { void removeStep(it.id, st.id); rt.closeContext(); }} />
-          <IconButton icon="more" label="More for this step" onClick={(e) => openMenuFor(e.currentTarget)} />
-        </span>
-      )}
-    </li>
   );
 }

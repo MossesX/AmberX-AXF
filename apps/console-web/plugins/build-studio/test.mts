@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ANIM_SERVICE, MENUS_SERVICE, animAttrs, animProvider, buildKey, contributeMenu, contributedItems, paintGridRows, provideMenus, stepKey } from './web/anim.ts';
 import { slotView, slotViews } from './web/slotinfo.ts';
+import { BIT_TONES, STEP_TONE, findStep, openKey, openSteps, rowClick, setAll, setOpen, slotOf, stepBits, stepStatus } from './web/steprows.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 let ok = 0;
@@ -95,5 +96,53 @@ off();
 check(svc.items({ kind: 'status', status: 'build:queued' }).length === 0, 'removing a contribution leaves nothing behind');
 stop();
 check(!(MENUS_SERVICE in g.__axfWebServices), 'the contribution point goes with Build Studio');
+
+/* ---------------------------------------------------------------- steps as expandable rows (steprows.ts, steps.tsx) */
+const plan = {
+  id: 'p1', title: 'Steps as rows', steps: [
+    { id: 's1', title: 'Write the engine', text: 'Pure functions first.', done: true, status: 'done', model: 'fable', files: ['web/steprows.ts', 'test.mts'], checks: ['tests pass'], result: 'Engine and tests landed, all green.', createdAt: '2026-12-18T10:00:00Z', updatedAt: '2026-12-18T11:00:00Z' },
+    { id: 's2', title: 'Draw the rows', text: '', done: false, status: 'running', model: 'opus', files: [], checks: [], result: '', createdAt: '2026-12-18T10:00:00Z', updatedAt: '2026-12-18T11:30:00Z' },
+    { id: 's3', title: 'Hook up voice', text: 'show step 3 of X', done: false, status: 'failed', model: '', files: ['web/index.tsx'], checks: [], result: 'Typecheck failed on index.tsx', createdAt: '2026-12-18T10:00:00Z', updatedAt: '2026-12-18T11:40:00Z' },
+    { id: 's4', title: 'Shots', text: 'Desktop and phone.', done: false, status: 'todo', model: '', files: [], checks: [], result: '', createdAt: '2026-12-18T10:00:00Z', updatedAt: '2026-12-18T10:00:00Z' },
+  ],
+};
+// collapsed by default: nothing open, and the second line is pieces with a tone each
+let open: string[] = [];
+check(openSteps(open, 'p1').length === 0, 'steps start collapsed (no row open)');
+const b1 = stepBits(plan.steps[0], { now });
+check(b1[0].id === 'status' && b1[0].tone === 'success' && b1.some((b) => b.id === 'model' && b.text === 'Fable') && b1.some((b) => b.id === 'files' && b.text === '2 files')
+  && b1.some((b) => b.id === 'checks' && b.text === '1 check') && b1.some((b) => b.id === 'result' && b.tone === 'success'), `a done step's info line: ${b1.map((b) => `${b.id}=${b.text}`).join(' · ')}`);
+const sl = slotOf([{ slot: 2, id: 'p1', step: 's2', since: '2026-12-18T12:05:30Z', lane: 'live' }, { slot: 3, empty: true }], 'p1', 's2');
+const b2 = stepBits(plan.steps[1], { slot: sl, now });
+check(b2[0].tone === 'accent' && b2.some((b) => b.id === 'slot' && b.text === 'slot 2') && b2.some((b) => b.id === 'time' && b.text === 'running 4m 30s'), 'a running step says its slot and how long it has run');
+check(stepBits(plan.steps[2], { now }).find((b) => b.id === 'result')?.tone === 'danger' && stepBits(plan.steps[3], { now }).some((b) => b.id === 'text' && b.tone === 'muted'), "a failed step's result is in the error tone; a step to do shows the start of its text");
+check(new Set(b1.map((b) => b.tone)).size >= 3, 'the info line mixes several colours (tones), one per kind of piece');
+check(stepStatus({ status: 'todo', done: true }) === 'done' && stepStatus({ status: 'running', done: false }) === 'running', 'a step ticked done reads done');
+// tap expands; a second tap collapses; focus (a programmatic click) only opens
+open = rowClick(open, 'p1', 's2', false);
+check(openSteps(open, 'p1').join() === 's2', 'a tap on a row expands it');
+open = rowClick(open, 'p1', 's2', false);
+check(openSteps(open, 'p1').length === 0, 'a second tap collapses it');
+open = rowClick(open, 'p1', 's3', true); open = rowClick(open, 'p1', 's3', true);
+check(openSteps(open, 'p1').join() === 's3', 'focus opens a row and never folds an open one');
+// expand all / collapse all, without touching another plan's rows
+open = setOpen(open, 'p2', 's1', true);
+open = setAll(open, plan, true);
+check(openSteps(open, 'p1').length === 4 && open.includes(openKey('p2', 's1')), 'Expand all opens every step of that plan only');
+open = setAll(open, plan, false);
+check(openSteps(open, 'p1').length === 0 && openSteps(open, 'p2').join() === 's1', 'Collapse all closes every step of that plan only');
+// focus / voice finds the right step: by number, id or words
+check(findStep(plan, '3')?.id === 's3' && findStep(plan, 'step 3')?.id === 's3' && findStep(plan, 's2')?.id === 's2' && findStep(plan, 'voice')?.id === 's3' && findStep(plan, '9') === null,
+  '"show step 3 of X" finds step 3 (by number, id or words)');
+// the focus path in the grid: a programmatic click only opens; the console-control step address is the grid's rowKind
+const stepsSrc = readFileSync(join(HERE, 'web/steps.tsx'), 'utf8');
+check(/rowKind="step"/.test(stepsSrc) && /clickStepRow\(it\.id, st\.id, e\.detail === 0\)/.test(stepsSrc) && /renderDetail=/.test(stepsSrc),
+  "steps are the framework grid's expandable step rows (…/row:<build>/step:<id>), and focus's click opens the right one");
+// colours come from tokens: every tone has a rule reading a --fx-* token, and the row styles hold no literal colour
+const css = readFileSync(join(HERE, 'web/build-studio.css'), 'utf8');
+const tones = [...new Set([...BIT_TONES, ...Object.values(STEP_TONE)])];
+check(tones.every((t) => new RegExp(`\\.axp-bs-bit\\[data-tone='${t}'\\] \\{ color: var\\(--fx-[a-z-]+\\); \\}`).test(css)), `every info tone is a theme token (${tones.join(', ')})`);
+const rowCss = css.slice(css.indexOf('/* steps as expandable rows'), css.indexOf('.axp-bs-stepdetail__list'));
+check(rowCss.length > 0 && !/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|\d+px|\d+rem|var\(--[a-z-]+,/.test(rowCss), 'step row styles: no literal colour, size or var() fallback');
 
 console.log(`build-studio self-test: ${ok} checks passed`);
