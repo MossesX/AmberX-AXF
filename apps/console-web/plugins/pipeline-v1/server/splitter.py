@@ -4,7 +4,7 @@ Build Studio groups steps by the files they list (`build-studio@1.parallel_group
 side, a step that lists none runs alone). A plan's steps often list no files, so every step ran alone, one after another.
 Before a build starts, `guess(step, repo)` reads the step's title and text and lists where it will work:
 
-- **paths it names** that exist in the repo (`framework/cli/axf.mjs`, `apps/console-web/plugins/ui-review/`): a file as
+- **paths it names** that exist in the repo (`framework/cli/axf.mjs`, `framework/core/engines/`): a file as
   itself, a folder as `folder/` (it meets every file inside). A path written relative to a plugin it names
   (`server/model.py` beside "Build Studio") is read inside that plugin.
 - **plugins it names**: a console plugin's name (`Build Studio`, `Pipeline v1`, `UI Review`) or folder (`build-studio`,
