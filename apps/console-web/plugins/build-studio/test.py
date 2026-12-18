@@ -592,6 +592,15 @@ def run_pure() -> None:
     check(M.common({"plugins/a/x.py", "z"}, ["plugins/a/"]) == {"plugins/a/x.py"} and not M.common({"plugins/ab.py"}, ["plugins/a/"]),
           "a folder meets the files inside it, never a name that only starts the same")
     check([s["id"] for s in M.retest_steps(fsteps, ["plugins/b/y.py"])] == ["q", "u"], "a fix retests the steps whose folders hold a file it touches")
+    # wait-for-a-step: a step that needs another's work (`after`) goes after the group holding it, whatever the files
+    asteps = [{"id": "st", "files": ["p/store.py"]}, {"id": "ui", "files": ["p/ui.tsx"]}, {"id": "fx", "files": ["p/fixer.py"], "after": ["st"]},
+              {"id": "lone", "files": []}, {"id": "late", "files": ["p/late.py"], "after": ["lone", "gone"]}]
+    check(M.parallel_groups(asteps) == [["st", "ui"], ["fx"], ["lone"], ["late"]],
+          "parallel groups: a step goes after the steps whose work it needs (after), same-folder steps on other files run side by side; an unknown id is ignored")
+    check(M.parallel_groups([{"id": "a", "files": ["x"], "after": ["b"]}, {"id": "b", "files": ["y"]}]) == [["a", "b"]],
+          "parallel groups: `after` only ever holds a step behind earlier steps (plan order wins)")
+    check(M.norm_step({"title": "t", "after": ["s1", 3, "", "s1"]})["after"] == ["s1"] and M.norm_step({"title": "t"})["after"] == [],
+          "a step's `after` is a clean list of step ids")
     d = M.empty()
     pl = M.add_plan(d, "Guessed")
     pl, st = M.add_step(d, pl["id"], "one")

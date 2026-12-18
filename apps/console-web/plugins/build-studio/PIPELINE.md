@@ -153,10 +153,17 @@ Build Studio holds the brake, not the pipeline (`model.control`, `contract.json`
 1. **Parallel steps never touch the same file.** Steps are split into groups that run side by side; two steps that list
    the same file are never in one group, order is kept across groups, and a step that lists no files runs alone
    (`model.parallel_groups`, `build-studio@1.parallel_groups(id)`; tested in `test.py`). A listed folder (ending in `/`)
-   meets every file inside it. **Before a build starts the splitter works out where each step that lists no files will
-   work** (Pipeline v1 `server/splitter.py`: repo paths the step names, and console plugins it names by name or folder,
-   as the whole plugin folder) and reports them with the `splitting` move as the step's `files` with `filesFrom:
-   "splitter"` (a plan's own list is `filesFrom: "plan"`; a person editing a step's files makes them the plan's again).
+   meets every file inside it. **Before a build starts the splitter works out the actual files each step that lists no files will
+   change** (Pipeline v1 `server/splitter.py`, ported from the old orchestrator's splitter: repo files the step's words
+   name, read inside the plugins the step or plan names, then one quick model pass for the steps the words can't place,
+   given the real file list of those plugins; never a whole folder, a new file a step creates counts as its own) and
+   reports them with the `splitting` move as the step's `files` with `filesFrom: "splitter"` (a plan's own list is
+   `filesFrom: "plan"`; a person editing a step's files makes them the plan's again). **Same folder is not a clash**:
+   steps wait on each other only when they list the same file. **Wait-for-a-step**: the splitter also reports each
+   step's `after`, the earlier steps whose work it needs (it names them, carries on from them, changes a file they
+   change, or the model pass says it uses what they make, e.g. the fixer after the fix store); the groups put it after
+   every group holding one of them. **The split log** (`build.split.lines`, also on the history line of the
+   `building` move): each round, each step's files and where they came from, and why it runs where it does.
    Steps that share nothing then run side by side, every step of the current group at once, one step slot each; a
    step it can't place still runs alone. Going beyond a splitter guess never fails a step (the result says so); going
    beyond a plan's own list does.
