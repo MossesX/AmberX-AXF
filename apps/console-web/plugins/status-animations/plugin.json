@@ -1,0 +1,137 @@
+{
+  "$axf": "plugin@1",
+  "id": "ai.amberx.axf.console.status-animations",
+  "name": "Status animations",
+  "version": "0.1.0",
+  "kind": "module",
+  "apiLevel": 1,
+  "author": "Brett",
+  "description": "The animation of every pipeline build status and step status, configurable to the max: per status the animation (from a library of 16), speed, easing, delay, repeat, direction, intensity, colour and glow from theme tokens, a still look, and where it plays (status badges, slots dialog rows, grid rows), plus global defaults the statuses inherit. Defaults are the old orchestrator's status styles mapped onto today's statuses, every one different; a pick that makes two statuses look the same is refused. Honors the console's Animations switch and reduced motion. Other plugins read it through the capability axf.status-animations@1 (web/client.ts): their badges and rows animate and their menus show Animation settings only while this plugin is installed and on.",
+  "targets": [
+    "axf-console"
+  ],
+  "provides": [
+    "settings-tab:status-animations",
+    "service:status-animations@1",
+    "service:axf.status-animations@1"
+  ],
+  "scopes": [
+    "ROUTES"
+  ],
+  "enabledByDefault": true,
+  "optional": [
+    "build-studio@1"
+  ],
+  "banner": false,
+  "tabable": false,
+  "lifecycle": {
+    "$axf": "plugin-lifecycle@1",
+    "dataDir": ".axf-console/plugins/status-animations",
+    "env": [],
+    "mentions": []
+  },
+  "commands": {
+    "$axf": "plugin-commands@1",
+    "auto": true,
+    "items": [
+      {
+        "route": "GET /state",
+        "id": "state",
+        "title": "Every status with its animation, the global defaults, the options and the libraries",
+        "description": "Every pipeline build status and step status with its animation (effective values, own changes, what it inherits), the global defaults, every option (section, kind, range), the libraries (animations, colours, easings, directions, surfaces, presets) and any two statuses that look the same.",
+        "readOnly": true
+      },
+      {
+        "route": "GET /status/{id}",
+        "id": "status",
+        "title": "One status's animation (build:building, step:running…)",
+        "description": "One status's animation: its effective values, what Brett changed and what it inherits from the global defaults.",
+        "readOnly": true
+      },
+      {
+        "route": "POST /set",
+        "id": "set",
+        "title": "Change options of one status's animation",
+        "description": "Change options of one status: {status, patch: {effect?, speed?, easing?, delay?, repeat?, direction?, tone?, intensity?, glow?, glowTone?, tint?, edge?, bold?, italic?, dim?, badge?, dialog?, grid?, on?}}; null on an inherited option goes back to the global default. A pick that makes it look exactly like another status is refused (409)."
+      },
+      {
+        "route": "POST /global",
+        "id": "global",
+        "title": "Change the global defaults every status follows",
+        "description": "Change the global defaults: {patch: {on?, preview?, speed?, easing?, delay?, repeat?, direction?, intensity?, glow?, glowTone?, badge?, dialog?, grid?}}. Statuses that don't set an option of their own follow these."
+      },
+      {
+        "route": "POST /on",
+        "id": "on",
+        "title": "Turn a status's animation (or every one) on or off",
+        "description": "Turn a status's animation on or off: {status?, on?} (no `on` flips it; no status = every animation at once)."
+      },
+      {
+        "route": "POST /reset",
+        "id": "reset",
+        "title": "Reset one status's animation, or every status and the defaults",
+        "description": "Reset one status to its default animation: {status}; no status resets every status and the global defaults."
+      },
+      {
+        "route": "POST /swap",
+        "id": "swap",
+        "title": "Swap two statuses' animations",
+        "description": "Swap two statuses' animations: {a, b}."
+      },
+      {
+        "route": "POST /apply",
+        "id": "apply",
+        "title": "Copy one section of a status's animation to other statuses",
+        "description": "Copy one section of a status to others: {from, section: motion | look | still | where | all, to: [ids] | all}. A target it would make look exactly like another status is skipped and named in `refused`."
+      },
+      {
+        "route": "POST /preset",
+        "id": "preset",
+        "title": "Give a status a preset from the library",
+        "description": "A status takes a preset from the library: {status, preset}. Refused (409) when another status already looks like it."
+      },
+      {
+        "route": "POST /statuses",
+        "id": "statuses",
+        "title": "Name statuses a pipeline knows that the defaults don't",
+        "description": "Statuses a pipeline knows that the defaults don't: {statuses: [{id: 'build:<id>' | 'step:<id>', label?, group?, tone?}]}. Each new one gets its own animation, different from every other."
+      }
+    ]
+  },
+  "tokens": {
+    "$axf": "token-registry@1",
+    "uses": [
+      "--fx-accent",
+      "--fx-anim-ease",
+      "--fx-anim-pop-ease",
+      "--fx-anim-sweep-dur",
+      "--fx-border",
+      "--fx-border-w",
+      "--fx-danger",
+      "--fx-dens-gap-2xs",
+      "--fx-dens-gap-lg",
+      "--fx-dens-gap-md",
+      "--fx-dens-gap-sm",
+      "--fx-dens-gap-xl",
+      "--fx-info",
+      "--fx-muted",
+      "--fx-opacity-muted",
+      "--fx-radius-md",
+      "--fx-row-h",
+      "--fx-space",
+      "--fx-success",
+      "--fx-text",
+      "--fx-type-scale-sm",
+      "--fx-type-scale-xs",
+      "--fx-type-weights-strong",
+      "--fx-warning"
+    ],
+    "defines": []
+  },
+  "builtWith": {
+    "model": "opus",
+    "builtAt": "2026-12-18"
+  },
+  "help": "help.json",
+  "opens": false
+}

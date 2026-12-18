@@ -11,6 +11,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { MenuItem } from '@console/axf/core';
 import { MenuList, MenuScroll, useMenuFit, useRuntime } from '@console/axf/react';
+import { buildKey, contributedItems, stepKey } from './anim';
+import { slotNow } from './slots';
+import { columnsChanged } from './parts';
+import { openSteps } from './steprows';
 import { MODELS, NONE, PRIORITIES, RULE_SCOPES, STATUSES, STUDIO_MOVES, TYPES, appOptions, byId, getStore, ruleById, type FilterDim, type Item, type Rule, type Status } from './api';
 
 const enc = encodeURIComponent;
@@ -81,12 +85,20 @@ function stepMenu(it: Item, stepId: string, where: 'plans' | 'orchestrator'): En
   const i = it.steps.findIndex((s) => s.id === stepId);
   const st = it.steps[i];
   if (!st) return [];
+  // the step's row: open or close it, or every row of this plan / build (steps.tsx)
+  const open = openSteps(getStore().stepsOpen, it.id);
+  const rows = sub('rows', 'Rows', 'list', [
+    open.includes(st.id) ? item('row-close', 'Collapse this step', 'chevron-up', act('step-row', it.id, st.id, 'closed')) : item('row-open', 'Expand this step', 'chevron-down', act('step-row', it.id, st.id, 'open')),
+    ...(open.length < it.steps.length ? [item('rows-open', 'Expand all steps', 'chevron-down', act('steps-rows', it.id, 'open'))] : []),
+    ...(open.length ? [item('rows-close', 'Collapse all steps', 'chevron-up', act('steps-rows', it.id, 'closed'))] : []),
+  ]);
   if (!it.editable || where === 'orchestrator') {
-    return groups([item('copy-step', 'Copy text', 'copy', act('copy-step', it.id, st.id))],
+    return groups(rows, [item('copy-step', 'Copy text', 'copy', act('copy-step', it.id, st.id))],
       it.editable ? [item('edit-in-plans', 'Edit in Plans', 'edit', act('select', it.id))] : [item('details', 'Build details', 'info', act('details', it.id))]);
   }
   const others = (getStore().state?.items ?? []).filter((x) => x.id !== it.id && x.editable);
   return groups(
+    rows,
     [item('edit', 'Edit', 'edit', act('step-edit', it.id, st.id)), item('done', st.done ? 'Mark not done' : 'Mark done', st.done ? 'minus' : 'check-circle', act('step-done', it.id, st.id))],
     sub('add', 'Add a step', 'plus', [item('above', 'Above this one', 'chevron-up', act('step-add', it.id, 'before', st.id)), item('below', 'Below this one', 'chevron-down', act('step-add', it.id, 'after', st.id))]),
     sub('move', 'Move', 'move', [...(i > 0 ? [item('up', 'Up', 'chevron-up', act('step-move', it.id, st.id, -1))] : []),
@@ -152,7 +164,11 @@ function backgroundMenu(tab: string): Entry[] {
   const s = getStore();
   if (tab === 'plans') return groups([item('new', 'New plan', 'plus', act('new-plan'))], s.state?.undo ? [item('undo', `Undo: bring back ${s.state.undoLabel || 'the last removal'}`, 'undo', act('undo'))] : [], [...sub('sliders', 'Show', 'sliders', filterItems('plans')), ...sub('f-type', 'Only the type', 'list', planFilterItems('type')), ...sub('f-app', 'Only the app', 'box', planFilterItems('app')),
     item('by-app', s.byApp ? 'Back to the flat list' : 'By app', s.byApp ? 'list' : 'box', act('by-app', s.byApp ? 'off' : 'on'))], [item('reload', 'Reload', 'refresh', act('reload'))]);
-  if (tab === 'orchestrator') return groups(sub('sliders', 'Show', 'sliders', filterItems('orchestrator')), [item('reload', 'Reload', 'refresh', act('reload'))]);
+  if (tab === 'orchestrator') {
+    const g = GRIDS.get(ORCH);
+    return groups([...sub('sliders', 'Show', 'sliders', filterItems('orchestrator')), ...columnsSub(ORCH)],
+      g?.sort ? [item('unsort', 'Default order (by status)', 'list', act('sort', ORCH, g.sort.col, 'none'))] : [], [item('reload', 'Reload', 'refresh', act('reload'))]);
+  }
   if (tab === 'rules') return groups([item('new', 'New rule', 'plus', act('new-rule'))], s.state?.ruleUndo ? [item('undo', `Undo: bring back ${s.state.ruleUndoLabel || 'the last deleted rule'}`, 'undo', act('rule-undo'))] : [],
     [item('off', s.showOff ? 'Hide the rules that are off' : 'Show the rules that are off too', s.showOff ? 'check' : 'minus', act('rules-show-off'))], [item('reload', 'Reload', 'refresh', act('reload'))]);
   const q = s.query;
@@ -164,19 +180,31 @@ function backgroundMenu(tab: string): Entry[] {
   );
 }
 
+const ORCH = 'build-studio.orchestrator';
+
+/** A grid's Columns submenu: every column that can be hidden with a check mark, then Show all and Reset (when they'd change something). */
+function columnsSub(grid: string): Entry[] {
+  const g = GRIDS.get(grid);
+  if (!g) return [];
+  const can = g.columns.filter((x) => !x.fixed);
+  const hidden = can.filter((x) => g.hidden.includes(x.id));
+  const extra = [...(hidden.length ? [item('all', `Show all columns (${hidden.length} hidden)`, 'eye', act('col', grid, '*', 'all'))] : []),
+    ...(columnsChanged(grid, g.hidden) ? [item('reset', 'Reset columns', 'undo', act('col', grid, '*', 'reset'))] : [])];
+  return sub('cols', 'Columns', 'layout', [...can.map((x) => item(`c-${x.id}`, x.label, g.hidden.includes(x.id) ? 'minus' : 'check', act('col', grid, x.id, 'toggle'))),
+    ...(extra.length ? [sep('cols-sep'), ...extra] : [])]);
+}
+
 function columnMenu(grid: string, col: string): Entry[] {
   const g = GRIDS.get(grid);
   const c = g?.columns.find((x) => x.id === col);
   if (!g) return [];
   const sorted = g.sort?.col === col ? g.sort.dir : 0;
-  const hidden = g.columns.filter((x) => !x.fixed && g.hidden.includes(x.id));
+  const dflt = grid === ORCH ? 'Default order (by status)' : 'Default order';
   return groups(
     c?.sortable ? [...(sorted !== 1 ? [item('asc', `Sort by ${c.label}, A→Z / oldest first`, 'chevron-up', act('sort', grid, col, 'asc'))] : []),
       ...(sorted !== -1 ? [item('desc', `Sort by ${c.label}, Z→A / newest first`, 'chevron-down', act('sort', grid, col, 'desc'))] : []),
-      ...(g.sort ? [item('unsort', 'Original order', 'list', act('sort', grid, col, 'none'))] : [])] : [],
-    [...(c && !c.fixed ? [item('hide', `Hide ${c.label}`, 'minus', act('col', grid, col, 'hide'))] : []),
-      ...sub('cols', 'Columns', 'layout', g.columns.filter((x) => !x.fixed).map((x) => item(`c-${x.id}`, x.label, g.hidden.includes(x.id) ? 'minus' : 'check', act('col', grid, x.id, 'toggle')))),
-      ...(hidden.length ? [item('all', `Show every column (${hidden.length} hidden)`, 'eye', act('col', grid, '*', 'all'))] : [])],
+      ...(g.sort ? [item('unsort', dflt, 'list', act('sort', grid, col, 'none'))] : [])] : g.sort ? [item('unsort', dflt, 'list', act('sort', grid, g.sort.col, 'none'))] : [],
+    [...(c && !c.fixed ? [item('hide', `Hide ${c.label}`, 'minus', act('col', grid, col, 'hide'))] : []), ...columnsSub(grid)],
   );
 }
 
@@ -194,6 +222,29 @@ function textMenu(el: HTMLTextAreaElement | HTMLInputElement): Entry[] {
   );
 }
 
+/** A step slot (its badge or its row in the slots dialog): open it in the dialog, fold it, open its build. */
+function slotMenu(n: number, inDialog: boolean): Entry[] {
+  const v = slotNow(n);
+  if (!v) return [];
+  return groups(
+    [inDialog ? item('slot-fold', 'Open or fold this slot', 'chevron-down', act('slot-expand', n)) : item('slots', 'Every slot (this one open)', 'layers', act('slots', n))],
+    v.free ? [] : [item('slot-build', `Open ${v.title}`, 'info', act('slot-build', n))],
+  );
+}
+
+/** Items other plugins add for what was clicked (anim.ts: build-studio.menus@1 and the animations provider). */
+const statusOf = (kind: string, a: string, b: string): string | null => {
+  if (kind === 'plan' || kind === 'build') { const it = byId(a); return it ? buildKey(it.status) : null; }
+  if (kind === 'step' || kind === 'bstep') { const st = byId(a)?.steps.find((x) => x.id === b); return st ? stepKey(st.status) : null; }
+  if (kind === 'slot') return slotNow(Number(a))?.status ?? null;
+  return null;
+};
+function withContributions(own: Entry[], kind: string, a: string, b: string): Entry[] {
+  const status = statusOf(kind, a, b);
+  const extra = (status ? contributedItems({ kind: 'status', status }) : kind === 'bg' ? contributedItems({ kind: 'page', page: a }) : []) as Entry[];
+  return extra.length ? groups(own, extra) : own;
+}
+
 const TABS: [string, string, string][] = [['plans', 'Plans', 'branch'], ['orchestrator', 'Orchestrator', 'layers'], ['archive', 'Archive', 'box'], ['rules', 'Rules', 'shield']];
 
 /** The menu for the element under the pointer (the closest target wins). */
@@ -205,17 +256,22 @@ export function menuFor(el: Element): Entry[] {
   // a page element names its target (`data-bs-ctx="plan|<id>"`); a grid row names it through the grid (`bs-plan` + payload)
   const own = el.closest('[data-bs-ctx], [data-fx-ctx-target^="bs-"]');
   const t = !own ? '' : own.hasAttribute('data-bs-ctx') ? own.getAttribute('data-bs-ctx') ?? '' : `${own.getAttribute('data-fx-ctx-target')!.slice(3)}|${own.getAttribute('data-fx-ctx-payload') ?? ''}`;
-  const [kind, a = '', b = ''] = t.split('|');
+  const [kind = '', a = '', b = ''] = t.split('|');
+  return withContributions(ownMenu(kind, a, b, el), kind, a, b);
+}
+
+function ownMenu(kind: string, a: string, b: string, el: Element): Entry[] {
   switch (kind) {
     case 'plan': { const it = byId(a); return it ? planMenu(it, 'plans') : []; }
     case 'build': { const it = byId(a); return it ? planMenu(it, 'orchestrator') : []; }
     case 'step': { const it = byId(a); return it ? stepMenu(it, b, 'plans') : []; }
     case 'bstep': { const it = byId(a); return it ? stepMenu(it, b, 'orchestrator') : []; }
+    case 'slot': return slotMenu(Number(a), !!el.closest('.axp-bs-slotsdlg'));
     case 'archive': return archiveMenu(a, b);
     case 'app': return appMenu(a);
     case 'rule': { const r = ruleById(a); return r ? ruleMenu(r) : []; }
     case 'tabs': return TABS.filter(([id]) => id !== getStore().tab).map(([id, label, icon]) => item(`tab-${id}`, `Go to ${label}`, icon, act('tab', id)));
-    case 'bg': return backgroundMenu(a);
+    case 'bg': return a === 'slots' ? [] : backgroundMenu(a);
     default: return [];
   }
 }

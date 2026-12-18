@@ -225,7 +225,13 @@
       {
         "target": "build-studio.step-slot",
         "title": "Step slot",
-        "text": "One of the step slots: the build and the step running in it right now. Tap it to open that build in the Orchestrator. Up to the Step slots setting (6 by default) step runs go at once across every build; a step waits its turn when they are all taken.",
+        "text": "One badge per step slot, all in one row. A free slot reads 'free'; a busy one scrolls what is going on in it (the build, the step, what it is doing, how long it has run, steps done) and plays its status's animation. Tap it for the slots dialog, opened on this slot. Up to the Step slots setting (6 by default) step runs go at once across every build.",
+        "kind": "button"
+      },
+      {
+        "target": "build-studio.slot-open-build",
+        "title": "Open the build",
+        "text": "In the slots dialog: closes it and opens the build running in this slot in the Orchestrator, with its details beside the grid.",
         "kind": "button"
       }
     ],

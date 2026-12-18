@@ -3,7 +3,7 @@
  * toolbar (assets/toolbar), inside the page's own context-menu root (ctxmenu.tsx). Also the two dialogs the menu opens:
  * move a step to another plan, and delete an archive row forever.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Note, SelectField, TabGroup, usePublishPageState, useRuntime, useToolbarHandlers } from '@console/axf/react';
 import { DragLayer } from '@console/axf/libs/dnd';
 import { NONE, STATUS, TITLE, TYPES, VIEW, appOptions, archiveDelete, byId, moveStep, patchStore, reload, reloadArchive, setShowOff, toggleBrake, toggleFilter, undo, undoRule, useStudio, type Tab } from './api';
@@ -21,6 +21,8 @@ export function BuildStudioPage() {
   const items = s.state?.items ?? [];
   const n = (f: (st: string) => boolean) => items.filter((i) => f(i.status)).length;
   const inPipe = n((st) => STATUS[st as keyof typeof STATUS]?.stage === 'pipeline');
+  // open step rows stay open while Build Studio is on screen, and start collapsed the next time it opens
+  useEffect(() => () => patchStore({ stepsOpen: [], stepFocus: null }), []);
   usePublishPageState(VIEW, {
     undo: s.state?.undo ?? 0, loaded: !!s.state,
     filter: { plans: Object.fromEntries(PLAN_FILTERS.map((f) => [f, s.filters.plans.includes(f)])), orchestrator: Object.fromEntries(ORCH_FILTERS.map((f) => [f, s.filters.orchestrator.includes(f)])),

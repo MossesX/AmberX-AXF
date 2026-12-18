@@ -6,19 +6,22 @@
  * The pipeline is the adapter that provides build-pipeline@1 (Pipeline v1, PIPELINE.md); the banner on top always says
  * which adapter answers, its state (ready, working, stuck, paused, off) and what its driver did last.
  */
-import { useMemo } from 'react';
-import { Button, IconButton, ModelBadge, Note, PageToolbar, SelectField, safeHref, useControlTargets, type ControlTargetDef } from '@console/axf/react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { Button, IconButton, ModelBadge, Note, PageToolbar, SelectField, safeHref, useControlTargets, useRuntime, type ControlTargetDef } from '@console/axf/react';
 import { DataGrid, type GridColumn } from '@console/axf/libs/datagrid';
 import { STATUS, STUDIO_MOVES, byId, getStore, patchStore, queueMove, recall, send, setBuildsAtOnce, setStepSlots, useStudio, type Item, type Status } from './api';
 import type { PipelineControl, StepSlots as Slots } from './pipeline';
 import { GRIDS, openMenuFor } from './ctxmenu';
 import { Cell, DateCell, StatusBadge, W, ago, sortBy, span, stamp, ts, useGridPrefs, useTick } from './parts';
+import { animProvider, buildKey, ensureAnimations, paintGridRows } from './anim';
+import { SlotBadge, useAnimations } from './slots';
+import { StepGrid } from './steps';
+import { ORDER_WORDS, defaultOrder, shortStamp, statusRank, timesLine } from './orchorder';
 
 export const ORCH_GRID = 'build-studio.orchestrator';
 const STAGE: Record<string, (it: Item) => boolean> = {
   pending: (it) => it.status === 'pending', queued: (it) => it.status === 'queued', pipeline: (it) => it.stage === 'pipeline', done: (it) => it.stage === 'done',
 };
-const ORDER: Record<string, number> = Object.fromEntries(['queued', 'splitting', 'building', 'testing', 'fix-pr', 'built', 'landing', 'pending', 'landed', 'failed'].map((s, i) => [s, i]));
 const cap = (m: string) => (m ? m[0]!.toUpperCase() + m.slice(1) : '');
 
 /** How long a build has been at it: queued → waiting since sent; in the pipeline → since it started; done → how long it took. */
@@ -47,8 +50,10 @@ export function OrchestratorTab() {
     { id: 'title', label: 'Build', width: W(76, 62), fixed: true, sortable: true, sortValue: (r) => r.title.toLowerCase(),
       render: (r) => <Cell head={r.title} a={qpos(r.id) >= 0 ? `#${qpos(r.id) + 1} in the queue${r.emergency ? ' · emergency' : ''}` : r.id}
         b={r.build?.pipeline?.note || (r.status === 'queued' ? 'Waiting for pipeline' : STATUS[r.status]?.help)} /> },
-    { id: 'status', label: 'Status', width: W(30), sortable: true, sortValue: (r) => ORDER[r.status] ?? 99,
+    { id: 'status', label: 'Status', width: W(30), sortable: true, sortValue: (r) => statusRank(r.status),
       render: (r) => <Cell head={<StatusBadge status={r.status} emergency={r.emergency} />} a={`since ${stamp(r.statusAt)}`} b={r.build?.pipeline?.adapter ? `adapter: ${r.build.pipeline.adapter}` : ' '} /> },
+    { id: 'when', label: 'Date and time', width: W(30), sortable: true, sortValue: (r) => ts(r.statusAt),
+      render: (r) => <Cell head={shortStamp(r.statusAt)} a={`${STATUS[r.status]?.label ?? r.status} since then`} b={ago(r.statusAt) || ' '} title={`Entered ${STATUS[r.status]?.label ?? r.status} ${stamp(r.statusAt)}`} /> },
     { id: 'model', label: 'Model', width: W(20), sortable: true, sortValue: (r) => r.model,
       render: (r) => <Cell head={r.model ? <ModelBadge model={r.model} compact /> : 'Any'} a={r.priority || 'no priority'} b={[...new Set(r.steps.map((x) => x.model).filter(Boolean))].map(cap).join(', ') || ' '} /> },
     { id: 'steps', label: 'Steps', width: W(22), sortable: true, sortValue: (r) => r.steps.length ? r.stepsDone / r.steps.length : 0,
@@ -65,10 +70,19 @@ export function OrchestratorTab() {
     { id: 'updated', label: 'Updated', width: W(30), sortable: true, sortValue: (r) => ts(r.updatedAt), render: (r) => <DateCell iso={r.updatedAt} /> },
   ], [queue, now]); // eslint-disable-line react-hooks/exhaustive-deps
   GRIDS.set(ORCH_GRID, { label: 'Orchestrator', columns: cols, hidden: prefs.hidden, sort: prefs.sort });
-  // pipeline order by default: the queue as the pipeline takes it, then what's running, then the rest
+  // by status by default (building, testing, merging, queued, pending, then the rest; queue order inside a status),
+  // live as builds move; a column header sorts by that column until "Default order" puts it back
   const ordered = useMemo(() => prefs.sort ? sortBy(builds, prefs.sort, cols.find((c) => c.id === prefs.sort?.col)?.sortValue)
-    : [...builds].sort((a, b) => (ORDER[a.status] ?? 99) - (ORDER[b.status] ?? 99) || (qpos(a.id) - qpos(b.id)) || ts(b.statusAt) - ts(a.statusAt)), [builds, prefs.sort, cols]); // eslint-disable-line react-hooks/exhaustive-deps
+    : defaultOrder(builds, queue), [builds, queue, prefs.sort, cols]);
   const cur = s.build ? byId(s.build) : null;
+  const rt = useRuntime();
+  const gridRef = useRef<HTMLDivElement>(null);
+  useAnimations();
+  useEffect(() => ensureAnimations(rt), [rt]);
+  // where statuses play, for the animations provider's "Show where it plays" (nothing when no provider answers)
+  useEffect(() => animProvider()?.registerJump({ id: 'build-studio.orchestrator', label: 'Build Studio · Orchestrator', jump: () => rt.dispatch('build-studio.tab:orchestrator') }), [rt, !!animProvider()]); // eslint-disable-line react-hooks/exhaustive-deps
+  // every row animates as its build's status
+  useLayoutEffect(() => paintGridRows(gridRef.current, ORCH_GRID, (id) => { const it = byId(id); return it ? buildKey(it.status) : null; }));
 
   return (
     <div className={`axp-bs-split ${cur ? 'has-side' : ''}`}>
@@ -83,13 +97,13 @@ export function OrchestratorTab() {
         )}
         {brake && <BuildsAtOnce brake={brake} />}
         {brake?.stepSlots && <StepSlots slots={brake.stepSlots} />}
-        <div className="axp-bs-gridwrap">
+        <div className="axp-bs-gridwrap" ref={gridRef}>
           <DataGrid<Item> id={ORCH_GRID} label="Orchestrator: builds" columns={cols} rowId={(r) => r.id} rowLabel={(r) => r.title}
-            groups={[{ id: 'builds', title: `${builds.length} build${builds.length === 1 ? '' : 's'}${prefs.sort ? '' : ' · in pipeline order'} · ${queue.length} queued`, rows: ordered, groups: [], fixed: true }]}
+            groups={[{ id: 'builds', title: `${builds.length} build${builds.length === 1 ? '' : 's'}${prefs.sort ? '' : ` · by status (${ORDER_WORDS})`} · ${queue.length} queued`, rows: ordered, groups: [], fixed: true }]}
             hidden={prefs.hidden} onToggleColumn={prefs.toggle} onShowAll={prefs.showAll} sort={prefs.sort} onSort={prefs.cycle}
             rowTone={(r) => r.tone} selected={s.build} rowCtx={(r) => ({ target: 'bs-build', payload: r.id })}
             onRowClick={(r) => patchStore({ build: s.build === r.id ? null : r.id })}
-            expanded={s.expanded} onToggleExpand={(id) => patchStore({ expanded: s.expanded.includes(id) ? s.expanded.filter((x) => x !== id) : [...s.expanded, id] })} renderDetail={(r) => <BuildSteps it={r} />}
+            expanded={s.expanded} onToggleExpand={(id) => patchStore({ expanded: s.expanded.includes(id) ? s.expanded.filter((x) => x !== id) : [...s.expanded, id] })} renderDetail={(r) => <><BuildTimes it={r} /><BuildSteps it={r} /></>}
             empty={<div className="fx-empty">No builds with the statuses picked on the toolbar. Send a plan to pending or queued from the Plans tab.</div>} />
         </div>
       </section>
@@ -138,6 +152,7 @@ function StepSlots({ slots }: { slots: Slots }) {
     state: () => ({ type: 'choice', options: range }),
   };
   useControlTargets([target], 'step-slots');
+  const rt = useRuntime();
   const last = slots.log[slots.log.length - 1];
   return (
     <div className="axp-bs-slots" data-bs-ctx="bg|orchestrator">
@@ -147,45 +162,22 @@ function StepSlots({ slots }: { slots: Slots }) {
           hint={`Step runs at once across every build. ${slots.over ? 'Over the limit: no step starts until enough finish; running steps are never stopped. ' : ''}${last ? `Changed from ${last.from} to ${last.to}${last.by ? ` by ${last.by}` : ''} ${stamp(last.at)}.` : `The default, ${slots.default}.`}`}
           onChange={(v) => void setStepSlots(v)} />
       </div>
-      <ol className="axp-bs-slotlist" aria-label={`Step slots: ${slots.used} used of ${slots.total}`}>
-        {slots.slots.map((sl) => sl.empty ? (
-          <li key={sl.slot} className="axp-bs-slot is-empty"><span className="axp-bs-step__n">{sl.slot}</span><span className="axp-bs-muted">Free</span></li>
-        ) : (
-          <li key={sl.slot} className="axp-bs-slot" data-bs-ctx={`bstep|${sl.id}|${sl.step}`}>
-            <span className="axp-bs-step__n">{sl.slot}</span>
-            <Button tone="quiet" size="sm" className="axp-bs-slot__build" data-help="build-studio.step-slot" aria-label={`Open ${sl.title}, the build in step slot ${sl.slot}`}
-              title={sl.result || `Open ${sl.title}`} onClick={() => patchStore({ tab: 'orchestrator', build: sl.id })}>
-              {sl.title} · step {sl.n}: {sl.stepTitle}
-            </Button>
-            {sl.lane === 'test' && <span className="axp-bs-badge" data-tone="muted">test lane</span>}
-            {sl.model && <ModelBadge model={sl.model} compact />}
-            <span className="axp-bs-muted">{sl.since ? ago(sl.since) : ''}</span>
-          </li>
-        ))}
-      </ol>
+      <ul className="axp-bs-slotbadges" role="list" aria-label={`Step slots: ${slots.used} used of ${slots.total}`} data-bs-ctx="bg|orchestrator">
+        {slots.slots.map((sl) => <SlotBadge key={sl.slot} sl={sl} onOpen={(n) => rt.dispatch(`build-studio.slots:${n}`)} />)}
+      </ul>
     </div>
   );
 }
 
-/** A build's steps under its row: number, title (wrapped), status, model, result. */
-export function BuildSteps({ it }: { it: Item }) {
+/** An expanded row's times, Eastern: when the build was queued, started and finished. */
+function BuildTimes({ it }: { it: Item }) {
+  return <p className="axp-bs-times">{timesLine(it).map((x) => <span key={x.id} className="axp-bs-times__item"><b>{x.label}</b> {x.text}</span>)}</p>;
+}
+
+/** A build's steps: expandable two-line rows (steps.tsx), under its row and in the drawer. */
+export function BuildSteps({ it, where = 'orchestrator' }: { it: Item; where?: 'orchestrator' | 'drawer' }) {
   if (!it.steps.length) return <p className="axp-bs-muted">No steps.</p>;
-  return (
-    <ol className="axp-bs-buildsteps">
-      {it.steps.map((st, i) => (
-        <li key={st.id} className={`axp-bs-buildstep is-${st.status}`} data-bs-ctx={`bstep|${it.id}|${st.id}`}>
-          <span className="axp-bs-step__n">{i + 1}</span>
-          <div className="axp-bs-step__body">
-            <div className="axp-bs-step__title-ro">{st.title}</div>
-            {st.text && <div className="axp-bs-prose axp-bs-muted">{st.text}</div>}
-            {st.result && <div className="axp-bs-prose">{st.result}</div>}
-          </div>
-          <span className="axp-bs-badge" data-tone={st.status === 'done' ? 'success' : st.status === 'failed' ? 'danger' : st.status === 'running' ? 'accent' : 'muted'}>{st.status}</span>
-          {st.model && <ModelBadge model={st.model} compact />}
-        </li>
-      ))}
-    </ol>
-  );
+  return <StepGrid it={it} where={where} />;
 }
 
 /** The detail drawer: what the build is, where it is, what can be done to it now, and its whole timeline. */
@@ -224,7 +216,7 @@ export function BuildDrawer({ it, pos }: { it: Item; pos: number }) {
         <dt>Finished</dt><dd>{it.finishedAt ? stamp(it.finishedAt) : '—'}</dd>
       </dl>
       <h3 className="axp-bs-h3">Steps <span className="axp-bs-muted">{it.stepsDone}/{it.steps.length} done</span></h3>
-      <BuildSteps it={it} />
+      <BuildSteps it={it} where="drawer" />
       <h3 className="axp-bs-h3">Timeline</h3>
       <ol className="axp-bs-timeline">{[...it.history].reverse().map((h, i) => <li key={i}><b>{h.from || 'new'} → {h.to}</b> · {stamp(h.at)}{h.by ? ` · ${h.by}` : ''}{h.why ? <div className="axp-bs-muted">{h.why}</div> : null}</li>)}</ol>
     </div>

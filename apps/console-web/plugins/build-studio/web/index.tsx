@@ -10,12 +10,16 @@ import {
   DIALOGS, FOLDER, ID, TITLE, VIEW, addPlan, addStep, archivePlan, archiveSend, archiveStep, bindRuntime, byId, copyText, duplicatePlan, editPlan, editStep, getStore,
   movePlan, moveStep, openArchiveRow, patchStore, planText, queueMove, recall, reload, reloadArchive, removePlan, removeStep, say, send, toggleFilter, toggleStep, undo, unarchive,
   addRule, moveRule, removeRule, ruleById, ruleOn, ruleScope, ruleText, setShowOff, undoRule, editRule, TABS,
-  pausePipeline, resumePipeline, setBuildsAtOnce, setStepSlots, api, NONE, clearPlanFilter, togglePlanFilter, addFeature, setByApp, toggleAppOpen, type ArchiveFull, type Tab,
+  pausePipeline, resumePipeline, setBuildsAtOnce, setStepSlots, api, NONE, clearPlanFilter, togglePlanFilter, addFeature, setByApp, toggleAppOpen, toggleStepRow, setStepRows, showStepRow, type ArchiveFull, type Tab,
 } from './api';
 import { GRIDS, lastText, openMenuFor } from './ctxmenu';
+import { nextHidden } from './orchorder';
 import { ruleDraft } from './rules';
 import { ConfirmDeleteDialog, MoveStepDialog, BuildStudioPage } from './page';
 import { appMenu } from './menu';
+import { provideMenus } from './anim';
+import { findStep } from './steprows';
+import { SLOTS_DIALOG, SlotsDialog, focusSlot, slotNow, toggleSlot } from './slots';
 import './build-studio.css';
 
 const d = (v = '') => { try { return decodeURIComponent(v); } catch { return v; } };
@@ -29,6 +33,8 @@ export const plugin: AxfWebLibrary = {
   builtWith: { model: 'opus', builtAt: '2026-12-12' },
   register(rt) {
     bindRuntime(rt);
+    // Build Studio's menus take other plugins' items (anim.ts, build-studio.menus@1)
+    provideMenus();
     const need = (id: string) => { const it = byId(id); if (!it) rt.toast(`No plan ${id || '(none named)'} in Build Studio.`, 'warning', TITLE); return it; };
     const find = (ref: string) => {
       const it = byId(ref);
@@ -98,6 +104,22 @@ export const plugin: AxfWebLibrary = {
     actions.register('build-studio.step-model', ([id = '', step = '', m = '']) => { if (need(id)) void editStep(id, step, { model: m === 'any' ? '' : m }); }, { label: 'Build Studio: set a step\'s model', searchable: false });
     actions.register('build-studio.step-remove', ([id = '', step = '']) => { if (need(id)) void removeStep(id, step); }, { label: 'Build Studio: remove a step (undo brings it back)', searchable: false });
     actions.register('build-studio.step-archive', ([id = '', step = '']) => { if (need(id)) void archiveStep(id, step); }, { label: 'Build Studio: archive one step', searchable: false });
+    // steps as expandable rows (steps.tsx): open / close one, expand all / collapse all, show one (opens and scrolls to it)
+    actions.register('build-studio.step-row', ([id = '', step = '', how = '']) => {
+      const it = need(id); if (!it) return;
+      const st = findStep(it, step); if (!st) { rt.toast(`No step ${step || '(none named)'} in ${it.title}.`, 'warning', TITLE); return; }
+      toggleStepRow(it.id, st.id, how === 'open' || how === 'on' ? true : how === 'closed' || how === 'off' ? false : undefined);
+    }, { label: 'Build Studio: open or close one step\'s row (a plan or build, a step number or id; open, closed or flip)', searchable: false });
+    actions.register('build-studio.steps-rows', ([id = '', how = 'open']) => { if (need(id)) setStepRows(id, !(how === 'closed' || how === 'off' || how === 'collapse')); }, { label: 'Build Studio: expand all or collapse all of a plan\'s or build\'s steps (open or closed)', searchable: false });
+    actions.register('build-studio.step-show', ([ref = '', step = '']) => {
+      rt.navigate(VIEW);
+      void reload().then(() => {
+        const it = find(ref); if (!it) { rt.toast(`No plan or build ${ref || '(none named)'} in Build Studio.`, 'warning', TITLE); return; }
+        const st = findStep(it, step); if (!st) { rt.toast(`No step ${step || '(none named)'} in ${it.title}.`, 'warning', TITLE); return; }
+        patchStore(it.stage === 'plan' ? { tab: 'plans', selected: it.id } : { tab: 'orchestrator', build: it.id });
+        showStepRow(it.id, st.id);
+      });
+    }, { label: 'Build Studio: show one step of a plan or build (opens its row and scrolls to it: "show step 3 of <plan>")', effect: 'navigate' });
     actions.register('build-studio.copy-step', ([id = '', step = '']) => { const st = byId(id)?.steps.find((x) => x.id === step); if (st) void copyText(`${st.title}${st.text ? `\n\n${st.text}` : ''}`, 'Copied the step.'); }, { label: 'Build Studio: copy a step as text', searchable: false });
 
     // the archive
@@ -115,7 +137,8 @@ export const plugin: AxfWebLibrary = {
     actions.register('build-studio.col', ([grid = '', col = '', how = '']) => {
       const key = `build-studio.grid.${grid.replace(/^build-studio\./, '')}.hidden`;
       const hidden = GRIDS.get(grid)?.hidden ?? (rt.settings.get(key) as string[] | undefined) ?? [];
-      rt.settings.set(key, how === 'all' ? [] : how === 'hide' || (how === 'toggle' && !hidden.includes(col)) ? [...new Set([...hidden, col])] : hidden.filter((x) => x !== col));
+      if (how === 'reset') { rt.settings.clear(key); return; } // back to the grid's default columns
+      rt.settings.set(key, nextHidden(hidden, col, how));
     }, { label: 'Build Studio: hide or show a grid column (hide, show, toggle, all)', searchable: false });
     actions.register('build-studio.text', ([what = '']) => {
       const el = lastText(); if (!el) return;
@@ -162,11 +185,18 @@ export const plugin: AxfWebLibrary = {
     actions.register('build-studio.builds-at-once', ([n = '', why = '']) => { const c = getStore().state?.control; const v = Number(n); if (!Number.isInteger(v) || (c && (v < c.capMin || v > c.capMax))) rt.toast(`Builds at once is a whole number from ${c?.capMin ?? 1} to ${c?.capMax ?? 5}.`, 'warning', TITLE); else void setBuildsAtOnce(v, why); }, { label: 'Build Studio: set how many builds run at once (1 to 5; running builds are never stopped)' });
     actions.register('build-studio.step-slots', ([n = '', why = '']) => { const sl = getStore().state?.control?.stepSlots; const v = Number(n); if (!Number.isInteger(v) || (sl && (v < sl.min || v > sl.max))) rt.toast(`Step slots is a whole number from ${sl?.min ?? 1} to ${sl?.max ?? 12}.`, 'warning', TITLE); else void setStepSlots(v, why); }, { label: 'Build Studio: set how many step runs go at once across every build (1 to 12; running steps are never stopped)' });
 
+    // step slots: the badges on the Orchestrator tab and the slots dialog (slots.tsx); every tap is one of these
+    const slotNo = (n: string) => { const v = Number(n); const sl = getStore().state?.control?.stepSlots; if (!Number.isInteger(v) || v < 1 || (sl && v > sl.total)) { rt.toast(`No step slot ${n || '(none named)'}${sl ? `: slots are 1 to ${sl.total}` : ''}.`, 'warning', TITLE); return 0; } return v; };
+    actions.register('build-studio.slots', ([n = '']) => { const v = n ? slotNo(n) : 0; if (n && !v) return; rt.openDialog(SLOTS_DIALOG, v ? { slot: v } : {}); if (v) focusSlot(v); }, { label: 'Build Studio: open the step slots dialog (a slot number opens on that slot, expanded and flashing)', effect: 'navigate' });
+    actions.register('build-studio.slot-expand', ([n = '', how = 'flip']) => { const v = slotNo(n); if (v) toggleSlot(v, how === 'open' || how === 'closed' ? how : 'flip'); }, { label: 'Build Studio: open or fold a slot\'s row in the slots dialog (slot, open / closed / flip)', searchable: false });
+    actions.register('build-studio.slot-build', ([n = '']) => { const v = slotNo(n); const sv = v ? slotNow(v) : null; if (!v) return; if (!sv || sv.free) { rt.toast(`Step slot ${v} is free.`, 'info', TITLE); return; } rt.navigate(VIEW); patchStore({ tab: 'orchestrator', build: sv.id }); }, { label: 'Build Studio: open the build running in a step slot', effect: 'navigate' });
+
     // voice: one sentence → the change it means (the server's `say`, the same parser MCP and REST use)
     actions.register('build-studio.say', ([text = '']) => { if (text) void say(text); }, { label: 'Build Studio: say a plan command (new plan X, queue X, archive X, …)' });
   },
   dialogs: {
     [DIALOGS.moveStep]: { title: 'Move the step to another plan', icon: 'move', searchable: false, render: (props, close) => <MoveStepDialog props={props} close={close} /> },
+    [SLOTS_DIALOG]: { title: 'Step slots', icon: 'layers', searchable: false, render: (props, close) => <SlotsDialog props={props} close={close} /> },
     [DIALOGS.confirm]: { title: 'Delete forever', icon: 'trash', searchable: false, render: (props, close) => <ConfirmDeleteDialog props={props} close={close} /> },
   },
   views: { 'build-studio': { title: TITLE, icon: 'hammer', keywords: ['build studio', 'plan studio', 'plans', 'planning', 'orchestrator', 'builds', 'pipeline', 'queue', 'archive', 'steps', 'rules', 'build rules'], render: () => <BuildStudioPage /> } },

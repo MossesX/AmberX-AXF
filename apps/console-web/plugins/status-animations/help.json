@@ -1,0 +1,131 @@
+{
+  "$axf": "asset@1",
+  "type": "help",
+  "id": "status-animations-help",
+  "name": "Status animations help",
+  "version": "0.1.0",
+  "description": "Help mode entries for the Status animations plugin (help@1).",
+  "author": "Brett",
+  "tags": [
+    "help"
+  ],
+  "data": {
+    "scope": "plugin:status-animations",
+    "entries": [
+      {
+        "target": "action:status-animations.open",
+        "kind": "menu-item",
+        "title": "Status animations",
+        "text": "Opens Settings → Plugins → Status animations: one row per build and step status with its live preview. Saying \"open status animations\" does the same."
+      },
+      {
+        "target": "status-animations",
+        "kind": "tab",
+        "title": "Status animations",
+        "text": "Every pipeline build status and step status with its animation. Tap a row to open its options; right-click or long-press it for preview, copy and paste, apply to others, swap, presets, reset and where it plays."
+      },
+      {
+        "target": "status-animations.on",
+        "kind": "toggle",
+        "title": "Status animations",
+        "text": "Turns every status animation on or off at once. The console's Animations switch (Settings → Appearance) and reduced motion stop them too."
+      },
+      {
+        "target": "status-animations.preview",
+        "kind": "toggle",
+        "title": "Live previews",
+        "text": "Plays every row's preview here. Off, the previews stay still until you tap a row's Preview."
+      },
+      {
+        "target": "status-animations.effect",
+        "kind": "field",
+        "title": "Animation",
+        "text": "What moves: pulse, blink, breathe, glow, ring, sweep, shimmer, stripes, fill, edge bar, flash, heartbeat, shake, bob, underline, or none (only the still look). No two statuses may look exactly the same."
+      },
+      {
+        "target": "status-animations.speed",
+        "kind": "slider",
+        "title": "Speed",
+        "text": "How fast it plays: 100 is the theme's pace, 200 twice as fast. It follows the theme's motion speed."
+      },
+      {
+        "target": "status-animations.easing",
+        "kind": "field",
+        "title": "Easing",
+        "text": "How it speeds up and slows down within a cycle: the theme's easing, linear, ease in / out, pop or steps."
+      },
+      {
+        "target": "status-animations.delay",
+        "kind": "slider",
+        "title": "Delay",
+        "text": "How long it waits before starting, as a share of one cycle."
+      },
+      {
+        "target": "status-animations.repeat",
+        "kind": "slider",
+        "title": "Repeat",
+        "text": "How many times it plays; 0 plays it for as long as the status lasts."
+      },
+      {
+        "target": "status-animations.direction",
+        "kind": "field",
+        "title": "Direction",
+        "text": "Forwards, backwards, or back and forth."
+      },
+      {
+        "target": "status-animations.tone",
+        "kind": "field",
+        "title": "Colour",
+        "text": "The theme colour it uses (accent, success, warning, danger, info, muted, text): it follows every theme, light and dark."
+      },
+      {
+        "target": "status-animations.intensity",
+        "kind": "slider",
+        "title": "Intensity",
+        "text": "How strong the animation is, 0 to 100."
+      },
+      {
+        "target": "status-animations.glow",
+        "kind": "toggle",
+        "title": "Glow",
+        "text": "A soft glow around it, in its own colour or another theme colour."
+      },
+      {
+        "target": "status-animations.tint",
+        "kind": "slider",
+        "title": "Still look",
+        "text": "What stays while it rests and under reduced motion: a background tint, an edge bar, bold, italic or dimmed text."
+      },
+      {
+        "target": "status-animations.badge",
+        "kind": "toggle",
+        "title": "Where it plays",
+        "text": "The surfaces it plays on: status badges, slots dialog rows and grid rows."
+      },
+      {
+        "target": "use-the-default",
+        "title": "Use the default",
+        "text": "Puts this option back on the global default (Defaults every status follows), so the status follows it again.",
+        "kind": "button"
+      },
+      {
+        "target": "live-previews",
+        "title": "Live previews",
+        "text": "Plays every row's preview here. Off, the previews stay still until you tap a row's Preview.",
+        "kind": "toggle"
+      },
+      {
+        "target": "reset-every-status",
+        "title": "Reset every status",
+        "text": "Puts every status and the global defaults back on the shipped animations (the old orchestrator's looks, every one different). Asks first.",
+        "kind": "button"
+      },
+      {
+        "target": "action:status-animations.reset-all",
+        "title": "Reset every status and the defaults",
+        "text": "Puts every status and the global defaults back on the shipped animations (the old orchestrator's looks, every one different). Asks first.",
+        "kind": "menu-item"
+      }
+    ]
+  }
+}

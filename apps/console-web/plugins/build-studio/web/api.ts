@@ -8,6 +8,7 @@ import { pluginApi } from '@console/plugins';
 import type { AxfRuntime } from '@console/axf/core';
 import contract from '../contract.json';
 import type { PipelineControl } from './pipeline';
+import { openKey, rowClick, setAll, setOpen } from './steprows';
 
 export const FOLDER = 'build-studio';
 export const VIEW = 'build-studio';
@@ -98,11 +99,15 @@ interface Store {
   rule: string | null; showOff: boolean;
   editStep: string | null;
   expanded: string[];
+  /** step rows that are open (steprows.ts openKey `<plan>|<step>`); kept while Build Studio is on screen */
+  stepsOpen: string[];
+  /** a step to scroll to once its row is drawn (focus / voice "show step 3 of X") */
+  stepFocus: string | null;
 }
 let store: Store = {
   state: null, error: '', busy: false, tab: 'plans', selected: null, build: null,
   archive: null, archiveError: '', query: { q: '', source: '', kind: '', limit: 100 }, openRow: null,
-  filters: { plans: ['planned', 'pending'], orchestrator: ['pending', 'queued', 'pipeline'] }, planFilter: { type: [], app: [] }, byApp: false, appsOpen: [], rule: null, showOff: true, editStep: null, expanded: [],
+  filters: { plans: ['planned', 'pending'], orchestrator: ['pending', 'queued', 'pipeline'] }, planFilter: { type: [], app: [] }, byApp: false, appsOpen: [], rule: null, showOff: true, editStep: null, expanded: [], stepsOpen: [], stepFocus: null,
 };
 const subs = new Set<() => void>();
 const set = (p: Partial<Store>) => { store = { ...store, ...p }; subs.forEach((f) => f()); };
@@ -259,6 +264,17 @@ export function useStudio(): Store {
 }
 export const ruleById = (id: string | null | undefined) => (id ? store.state?.rules.find((r) => r.id === id) ?? null : null);
 export const byId = (id: string | null | undefined) => (id ? store.state?.items.find((i) => i.id === id) ?? null : null);
+
+/* ---------------------------------------------------------------- step rows: open, close, all (steprows.ts) */
+
+/** Open or close one step row (`on` undefined = flip). */
+export const toggleStepRow = (item: string, step: string, on?: boolean) => set({ stepsOpen: setOpen(store.stepsOpen, item, step, on) });
+/** A tap on a step row flips it; focus (a programmatic click) only opens it. */
+export const clickStepRow = (item: string, step: string, programmatic: boolean) => set({ stepsOpen: rowClick(store.stepsOpen, item, step, programmatic) });
+/** Expand all or collapse all of one plan's or build's steps. */
+export function setStepRows(item: string, on: boolean) { const it = byId(item); if (it) set({ stepsOpen: setAll(store.stepsOpen, it, on) }); }
+/** Open one step's row and scroll to it once it is drawn (the row reads `stepFocus`). */
+export const showStepRow = (item: string, step: string) => set({ stepsOpen: setOpen(store.stepsOpen, item, step, true), stepFocus: openKey(item, step) });
 
 /* ---------------------------------------------------------------- writes */
 

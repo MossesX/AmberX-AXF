@@ -7,6 +7,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Text
 import { Field, useRuntime } from '@console/axf/react';
 import type { GridSort } from '@console/axf/libs/datagrid';
 import { STATUS, type Status } from './api';
+import { animAttrs, buildKey } from './anim';
+import { hiddenDiffers } from './orchorder';
 
 /* ---------------------------------------------------------------- dates and times, always Eastern */
 
@@ -56,10 +58,11 @@ export function excerpt(text: string, n = 180): string {
   return t.length > n ? `${t.slice(0, n).replace(/\s+\S*$/, '')} … (${t.length - n} more characters)` : t;
 }
 
+/** A build's status badge; it animates as that status when a status-animations provider answers (anim.ts), plain otherwise. */
 export function StatusBadge({ status, emergency }: { status: Status | string; emergency?: boolean }) {
   const s = STATUS[status as Status];
   return (
-    <span className="axp-bs-badge" data-tone={s?.tone ?? 'muted'} title={s?.help}>
+    <span className="axp-bs-badge" data-tone={s?.tone ?? 'muted'} title={s?.help} {...animAttrs(buildKey(String(status)), 'badge')}>
       {emergency && <span className="axp-bs-badge__em" aria-label="Emergency">!</span>}
       {s?.label ?? status}
     </span>
@@ -109,9 +112,17 @@ export function Draft({ value, onSave, label, hint, placeholder, className }: { 
 
 export interface GridPrefs { hidden: string[]; sort: GridSort; toggle: (col: string, show?: boolean) => void; showAll: () => void; setSort: (s: GridSort) => void; cycle: (col: string | null) => void }
 
+/** Each grid's default hidden columns (by its short name, e.g. `orchestrator`), for "Reset columns". */
+export const GRID_DEFAULTS = new Map<string, { hidden: string[] }>();
+/** A grid's short name (`build-studio.orchestrator` → `orchestrator`), the part its settings keys use. */
+export const gridName = (grid: string) => grid.replace(/^build-studio\./, '');
+/** True when a grid's hidden columns differ from its defaults (so "Reset columns" would change something). */
+export const columnsChanged = (grid: string, hidden: string[]) => hiddenDiffers(GRID_DEFAULTS.get(gridName(grid))?.hidden ?? [], hidden);
+
 /** Hidden columns and the sort of one grid, remembered in settings (per device, like every view choice). */
 export function useGridPrefs(grid: string, defaults: { hidden?: string[]; sort?: GridSort } = {}): GridPrefs {
   const rt = useRuntime();
+  GRID_DEFAULTS.set(grid, { hidden: defaults.hidden ?? [] });
   const hk = `build-studio.grid.${grid}.hidden`, sk = `build-studio.grid.${grid}.sort`;
   const read = () => {
     const h = rt.settings.get(hk), s = rt.settings.get(sk);

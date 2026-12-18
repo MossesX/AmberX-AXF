@@ -1523,6 +1523,62 @@ def run_framework_rules(mode: str) -> None:
           and d["rules"][0]["text"] == FW_ONE[0]["text"], "Build Studio's old seed row becomes the framework rule (turned off stays off)")
 
 
+def run_slot_badges() -> None:
+    """Step slot badges and the slots dialog (Build Studio's own code; the animations come from whichever plugin provides
+    axf.status-animations@1): test.mts checks what each badge says, every status animating on badges, dialog rows and
+    grid rows, menu contributions, and plain badges with no animation items while no provider answers. These checks
+    hold the page to it: the dialog opens on the tapped slot expanded, focused and flashing, every tap is an action, and
+    no animation item is hard-coded in Build Studio."""
+    import re
+    import shutil
+    import subprocess
+    print("\nBuild Studio (step slot badges, slots dialog, status animations)")
+    web = {f: (HERE / "web" / f).read_text() for f in ("slots.tsx", "slotinfo.ts", "anim.ts", "orchestrator.tsx", "ctxmenu.tsx", "index.tsx", "parts.tsx", "plans.tsx", "build-studio.css")}
+    o, sl, idx, cm = web["orchestrator.tsx"], web["slots.tsx"], web["index.tsx"], web["ctxmenu.tsx"]
+    check("slots.slots.map((sl) => <SlotBadge" in o and 'className="axp-bs-slotbadges"' in o and "grid-auto-flow: column" in web["build-studio.css"],
+          "one badge per step slot (follows the Step slots setting), all in one row across")
+    check("<Ticker text={v.ticker} />" in sl and "'free'" in web["slotinfo.ts"] and "@keyframes axp-bs-ticker" in web["build-studio.css"]
+          and "[data-fx-motion='reduced'] .axp-bs-ticker__track { animation: none" in web["build-studio.css"],
+          "a free badge reads 'free'; a busy one scrolls what it is doing (ticker), still and wrapped under reduced motion")
+    check("rt.dispatch(`build-studio.slots:${n}`)" in o and "rt.openDialog(SLOTS_DIALOG, v ? { slot: v } : {}); if (v) focusSlot(v);" in idx,
+          "tapping a badge is the action build-studio.slots:<n>: it opens the slots dialog on that slot")
+    check("<DataGrid<SlotView> id={SLOTS_GRID}" in sl and "expanded={u.open.map(String)}" in sl and "renderDetail={(v) => <SlotDetail" in sl
+          and "onRowClick={(v) => { toggleSlot(v.slot)" in sl,
+          "the dialog is the framework grid with expanding rows; tapping a row opens everything about that process")
+    focus = sl[sl.index("export function focusSlot"):][:200]
+    check("open: ui.open.includes(n) ? ui.open : [...ui.open, n], focus: n, flashAt: Date.now()" in focus
+          and "scrollIntoView(" in sl and "row.focus(" in sl and "row.classList.add('axp-bs-flash')" in sl
+          and "axp-bs-flash calc(var(--fx-anim-sweep-dur) * 1.5) var(--fx-anim-ease) 3" in web["build-studio.css"],
+          "the tapped slot's row is already open, scrolled into view, focused and flashes three times")
+    detail = sl[sl.index("function SlotDetail"):sl.index("export function SlotsDialog")]
+    check(all(w in detail for w in ("<dt>Build</dt>", "<dt>Step</dt>", "<dt>Doing</dt>", "<dt>Progress</dt>", "<Meter", "<dt>Step running</dt>", "<dt>Build started</dt>")),
+          "an open row shows the build and step, what it is doing, how far along (progress) and the timings")
+    for a in ("build-studio.slots", "build-studio.slot-expand", "build-studio.slot-build"):
+        check(f"actions.register('{a}'," in idx, f"{a} is a console-control action (REST, MCP, voice, Ctrl+K)")
+    check("case 'slot': return slotMenu(" in cm and "act('slot-expand', n)" in cm and "act('slot-build', n)" in cm and "act('slots', n)" in cm,
+          "a badge's and a dialog row's right-click: only what works on that slot, each an action")
+    check("{...animAttrs(v.status, 'badge')}" in sl and "{...animAttrs(buildKey(String(status)), 'badge')}" in web["parts.tsx"]
+          and "paintGridRows(ref.current, SLOTS_GRID" in sl and "'dialog')" in sl and "paintGridRows(gridRef.current, ORCH_GRID" in o and "paintGridRows(gridRef.current, PLANS_GRID" in web["plans.tsx"],
+          "badges, slots-dialog rows and both grids animate through the provider (anim.ts), never their own animation")
+    check("return withContributions(ownMenu(kind, a, b, el), kind, a, b);" in cm and "contributedItems({ kind: 'status', status })" in cm and "contributedItems({ kind: 'page', page: a })" in cm,
+          "Build Studio's menus take other plugins' items (the animations provider's included) through one contribution point")
+    own = "\n".join(web[f] for f in ("slots.tsx", "orchestrator.tsx", "ctxmenu.tsx", "index.tsx", "parts.tsx", "plans.tsx", "anim.ts"))
+    prov = "status" + "-animations"   # the provider's folder, as data (Build Studio never names it)
+    check(not re.search(rf"Animation settings|Animations…|{prov}\.(open|set|on|preview)|plugins/{prov}", own),
+          "no animation menu item, action or folder is hard-coded in Build Studio (they come and go with the provider)")
+    check("@keyframes" not in web["build-studio.css"].split("step slot badges")[0] and "data-axf-anim" not in web["build-studio.css"],
+          "Build Studio draws no status animation of its own (only the ticker and the flash)")
+    mts = HERE / "test.mts"
+    node = shutil.which("node")
+    major = int(subprocess.run([node, "--version"], capture_output=True, text=True).stdout.strip().lstrip("v").split(".")[0]) if node else 0
+    cmd = [node, "--experimental-strip-types", str(mts)] if node and major >= 22 else (["npx", "-y", "tsx", str(mts)] if shutil.which("npx") else None)
+    if cmd:
+        res = subprocess.run(cmd, cwd=str(REPO), capture_output=True, text=True, timeout=300)
+        check(res.returncode == 0, f"test.mts passes ({(res.stderr or res.stdout).strip()[-300:]})")
+    else:
+        print("  - test.mts skipped: no node")
+
+
 def run_real_counts() -> None:
     """The import's counts on the real files (on the VPS, where they are; skipped elsewhere)."""
     files = {"live": "/projects/amberx-axf/_data/plan-studio-2/tree.json", "plan-tree-272": "/root/axf-archive/plan-tree-default-20261211.json",
@@ -1559,6 +1615,7 @@ run_type_app_ui()
 run_by_app_ui()
 run_type_app_commands()
 run_rules_tab_commands()
+run_slot_badges()
 run_real_counts()
 print(f"\nBuild Studio: {'all ok' if not fails else f'{fails} failed'}")
 sys.exit(1 if fails else 0)
