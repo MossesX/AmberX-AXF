@@ -32,6 +32,13 @@ export interface QueuedBuild {
    *  touch, then `Done means:` = `doneMeans` numbered (the step's own `checks` first, then contract.json → stepBrief.doneMeans).
    *  It is what whoever builds the step is given. */
   steps: PipelineStep[];
+  /** the lane it is in (contract.json → lanes): 'test' = sent to the test lane (its own queue, pause and slot; over at
+   *  built, never landed); '' = the live line */
+  lane?: '' | 'test';
+  /** while a test build runs: its row in the test log (GET test-log/{id}); testRuns = how many runs it has had */
+  testRun?: string; testRuns?: number;
+  /** a test build sent with land: true (contract.json → lanes.test.land): it lands like a live build, over at landed or failed */
+  testLand?: boolean;
 }
 
 /** The step statuses (contract.json → stepStatuses; test.py fails if they drift). */
@@ -55,6 +62,32 @@ export interface CapChange { from: number; to: number; by: string; at: string; w
 export interface PipelineControl {
   paused: boolean; why: string; by: string; at: string; cap: number; capDefault: number; capMin: number; capMax: number; capLog: CapChange[];
   fixCap: number; active: number; room: number;
+  /** how many may start now, the emergency lane included (an emergency send that finds every slot full) */
+  startable?: number;
+  /** live only: the emergency lane (contract.json → pipelineControl.emergency): extra slots past `cap` that only
+   *  emergency sends take, how many are taken, and how many more builds may run counting them */
+  emergencySlots?: number; emergencyActive?: number; emergencyRoom?: number;
+  /** queued builds held because they list a file a build in the pipeline (or one held ahead of them) lists
+   *  (contract.json → pipelineControl.sameFiles); each starts once what it waits on is over */
+  held?: HeldBuild[];
+  /** which lane's brake this is (pipeline/next?lane=, pipeline/running?lane=); the test lane's cap is fixed in contract.json */
+  lane?: Lane;
+}
+
+/** A queued build held off the same files as another build (PipelineControl.held). */
+export interface HeldBuild {
+  id: string; title: string; why: string;
+  waitingOn: { id: string; title: string; status: string; files: string[] }[];
+}
+
+/** The lanes (contract.json → lanes): the live line and the test lane never share a queue, a brake or a slot. */
+export type Lane = 'live' | 'test';
+
+/** One run of a test-lane build in the test log (GET test-log/{id}; build-studio-test-run@1). */
+export interface TestRunEvent { at: string; by: string; kind: string; text: string; data?: Record<string, unknown> }
+export interface TestRun {
+  id: string; build: string; title: string; lane: 'test'; state: 'running' | 'built' | 'failed' | 'landed' | 'recalled';
+  startedBy: string; startedAt: string; finishedAt: string; updatedAt: string; steps: number; events: TestRunEvent[];
 }
 
 /** The statuses only the pipeline may set (contract.json → pipeline). */

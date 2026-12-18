@@ -44,6 +44,17 @@ field `QueuedBuild` / `PipelineStep` doesn't declare (or the other way round). C
 - **Hand-over.** When a build reaches `queued` (or is re-sent as an emergency) Build Studio calls `adapter.accept(item)`;
   when a person recalls it before it starts, `adapter.recall(item)`. What the adapter answers (`{ state, note }`) is kept
   on the item as `build.pipeline` and shown in the Orchestrator.
+- **Recall or stop a running build** (`contract.json` → `pipelineControl.stop`). `POST recall` `{id, to?: planned |
+  pending, why?}` on a build in the pipeline (voice "recall X" / "stop X") moves nothing: the build gets `stop` `{to, by,
+  at, why, from}` (`canStop` on the item says it may be asked), keeps its status and its slot (nothing else starts on its
+  files), and `adapter.recall(item)` is told (it answers `stopping`). The pipeline then stops its headless runs, closes
+  every open PR from its branches (never merged), deletes its branches on origin and removes its worktrees, local
+  branches and brief files; only once nothing is left does it report `status` = `stop.to` with `stopped` `{stoppedRuns,
+  closed, removed}`. Build Studio puts the build back there with every step to do and its PR, CI and fix PRs cleared
+  (kept once in `build.stopped`); a test build's run ends `recalled`. While asked to stop, a report may only move it to
+  `stop.to` or `failed` (anything else is refused, 409), and a move to planned or pending without a stop asked is refused.
+  Never while `landing` (the merge into main is under way). Pipeline v1: `POST stop` / `stop()`, run by its driver on
+  every pass, even while paused; GitHub trouble or anything still there reports nothing and the next pass tries again.
 
 ## 2. What the pipeline reports
 
@@ -90,6 +101,22 @@ Build Studio holds the brake, not the pipeline (`model.control`, `contract.json`
   `fixPr` is refused (409); the pipeline reports the build `failed` instead of trying forever. A fix attempt that ended
   with no PR (its run failed or changed nothing) is reported as a `fixPr` with no `number` and `state: "abandoned"`: it
   is its own entry and counts toward the cap.
+- **The emergency lane.** An emergency send that finds every live slot full still starts right away: the live line has
+  `pipelineControl.emergency.slots` (1, contract.json) extra slots past builds at once that only emergency sends may
+  take (`model.take`). `pipeline/next` hands it out ahead of the waiting queue, its start report is accepted and the
+  build carries `emergencyLane: true` until it is over (landed, failed or recalled), then the slot is free again. A
+  plain build never takes it and a second emergency waits while it is taken. The brake shows `emergencySlots`,
+  `emergencyActive`, `emergencyRoom` and `startable` (how many may start now, emergency lane included); the driver
+  starts an emergency at the head even while a stuck build holds the line. Pause still stops it.
+- **Two builds fighting over the same files.** With more than one build at once, two builds that edit the same files
+  would race to main. A queued build that lists a file a build in the pipeline lists (its steps' `files` and its fix
+  PRs' `touches`; any lane, only builds that land on main) is held: `pipeline/next` hands out the next queued build
+  that touches none of them instead, and a later build touching a held build's files waits behind it, never jumps it.
+  The held build keeps its place and is handed out the moment the build it waits on is over (landed, failed or
+  recalled). A start report for it is refused (409). The brake shows `held` (each held build, what it waits on and
+  which files) and `startable` counts only what may really start. Emergency sends and builds whose steps list no files
+  are never held; if they clash anyway the merge-conflict fix below sorts it (contract.json →
+  `pipelineControl.sameFiles`).
 - **Pause.** `POST pipeline/pause` `{why?}` / `POST pipeline/resume` (voice "pause the pipeline" / "resume the pipeline");
   kept on the store with who, when and why, shown as `control` in `state` and `pipeline/next`.
 - **Enforced, not asked.** `pipeline/next` (and `build-studio@1.next`) hands out nothing while paused and at most
@@ -134,3 +161,137 @@ minutes. The brake above is unchanged and is the only thing that decides how
 much runs. To install another pipeline instead: a plugin whose server part calls
 `plugin_services.provide("build-pipeline@1", adapter, folder)` with `status() / accept(item) / recall(item)`, and that
 reports through the route above.
+
+## 5. The test lane
+
+A second lane beside the live line (`contract.json` → `lanes`), so real builds can be tested through the real pipeline
+while the live line is busy. Lanes never share a queue, a brake or a slot.
+
+- **Sending.** `POST send` `{id, to: "queued", lane: "test"}` (voice "send X to the test lane") queues a plan in the
+  test lane instead of the live queue. The item keeps `lane: "test"` while it is there; re-planning it takes it out.
+- **Its own queue, pause and slot.** `GET pipeline/next?lane=test` and `GET pipeline/running?lane=test` (in process
+  `build-studio@1.next(n, lane="test")`, `.running(lane="test")`, `.control(lane="test")`) read only the test lane; the
+  live routes never list a test build. `POST pipeline/pause` / `pipeline/resume` with `{lane: "test"}` (voice "pause the
+  test lane") pause it alone. Its cap is fixed in `contract.json` → `lanes.test.cap` (1), never the live Builds at once
+  setting; its fix cap is `lanes.test.fixCap`.
+- **Over at built.** A test build is over at `built` (`lanes.test.ends`): it stops holding the test lane's slot by
+  itself, the next test build may start, and a report that would move it to `landing` is refused (409): a test build
+  never lands on main. It can be re-planned from any of its ends.
+- **The happy-path drill.** `POST send` `{id, to: "queued", lane: "test", land: true}` (voice "send X to the test lane
+  and land it") marks it `testLand`: that one test build goes all the way like a live one (queued, split, steps, PR,
+  CI green, merged into main, landed), in the test lane's own queue and slot, which it holds until it is landed or failed
+  (`lanes.test.land.ends`). Pipeline v1's `land` refuses any other test build. Its run in the test log ends `landed`
+  with the merge.
+- **The pipeline.** Pipeline v1 works on the lane its caller names (`lane` in each route's body, `use_lane()` in
+  process); its driver on the host runs the live pass, then a test-lane pass (`driver.drive(pv, lane="test")`), posted
+  with `lane: "test"` and shown as `testLane` in the adapter's status. The test lane raises no stuck alerts; it only
+  tells Brett how a run ended (one alert when a test build is reported failed or lands).
+- **The unfixable-red-CI drill.** A test build whose CI stays red through every fix: each fix run becomes its own fix
+  PR, each fix PR's CI is red, and past the test lane's fix cap (`lanes.test.fixCap`, 3) no fourth fix run starts: the
+  build is reported failed with every attempt named and what is left for a look (its PR, fix PRs, branches and
+  worktrees, nothing closed or deleted), the slot is free for the next test build, the test log ends `failed`, and
+  Brett gets one alert saying so.
+- **The merge-conflict drill.** A build whose PR conflicts with main because main moved while it ran (a test build
+  sent with land: true, or any live build): CI goes green and it reaches built, but landing finds the PR `CONFLICTING`
+  and, instead of holding the line, reports landing -> fix-pr with `ci.state: conflict`. The next fix run is a conflict
+  fix: its own branch and worktree off the build's head with origin/main already merged in (the conflicts left in the
+  files, the brief naming them and saying to keep both sides). Collect-fix refuses it (abandoned, nothing pushed, it
+  counts toward the fix cap) when main is not merged in or a conflict marker is left, and the test guard skips what only
+  takes main's side. Otherwise the merge is committed and goes out as its own fix PR stacked on the build's branch; once
+  green it is merged in, CI runs at the merged head and the build lands. Nothing is force-pushed or rebased; past the
+  fix cap the build is reported failed saying it still conflicts with main.
+- **The GitHub-trouble drill.** GitHub trouble never fails a build and never forces anything. A refused push (a
+  protected branch, a pre-receive hook), a gh call GitHub doesn't answer, a dead login or a spent rate limit: the piece
+  answers failed with `github` = `refused | net | auth | rate | gh`, nothing is reported, the build holds the line under
+  reason `github-<kind>` saying what is being done, and every pass tries again from where it stopped (a pushed branch
+  pushes as a no-op; a PR GitHub made while the answer was lost is found with `gh pr list --head` and kept, never a
+  second one). A CI run that never starts: no run for the head 10 minutes after the PR opened (or after the last
+  dispatch) gets CI dispatched again, at most twice, each reported as `ci.state` `redispatched <n>` (so it is in the
+  test log); after that it holds as `github-ci-none` (Actions off, the workflow disabled) and dispatches no more. A run
+  that starts later is read as usual and the build moves on by itself.
+- **The test log.** Every trip of a test build through the pipeline is one run, recorded in the axf-data table
+  `build_studio_test_log` (key `plugins/build-studio/test-log/<build>-r<n>.json`, `build-studio-test-run@1`): who
+  sent it and when, then an event for every report on it (each status move with from and to, every step result, the PR,
+  every CI read, every fix PR, the merge, notes), and how it ended (`built`, `failed`, `landed` or `recalled`). The
+  events are written in the same data-batch@1 write as the store document, so the log never misses or invents a move.
+  `GET test-log?build=&state=&limit=` lists runs (newest first, no events); `GET test-log/{id}` is one run with every
+  event (in process `build-studio@1.test_log()`, `.test_run(id)`).
+
+## 6. What the drills found (Dec 17–18 2026)
+
+Every failure the Pipeline v1 drills turned up, what happened, and the rule or check that now handles it. Each check
+named here is a case in Pipeline v1's own `test.py` (pv1) or Build Studio's `test.py` (bs), both run by CI for these
+plugins. Drills that found nothing broken say so; their check stays as a guard.
+
+- **No test lane; a built test build kept its slot.** There was no test lane on main (the Dec 12 hand build that
+  started one was shut down before it landed), and in that hand build a test build at `built` kept holding the lane's
+  slot, so the next test build never started. Now: `contract.json` → `lanes.test` (own queue, pause, cap 1, fix cap),
+  and a test build is over at `lanes.test.ends` (`built`), where it holds no slot and `land` refuses it. Check: pv1 6l
+  ("the built test build frees the test lane's slot"), and the same line in every drill below.
+- **Happy path: a test build could not land.** With the lane built, a test build was refused at `land`, so the
+  start-to-finish drill could not reach main. Now: `land: true` marks it `testLand` (`lanes.test.land`); only that
+  build lands, holding its slot until landed or failed. Check: pv1 6m (history in order, merged at the green head,
+  worktree removed, slot free).
+- **Parallel steps sharing a file: nothing broken.** `parallel_groups` already kept two steps that share a file out of
+  one group. Check: bs, 2000 random plans plus a file listed twice in one step.
+- **A step edits a file outside its list: nothing broken in the guard; it was not visible.** Every run of that step
+  exits 0, and the step is still failed for the file (named) on every try, then the build fails with no PR. Before the
+  test log, nothing recorded which file. Check: pv1 6n (exactly the jam fix's five runs, then failed, test log ends failed).
+- **A run crashes halfway: the step result lost the reason.** A crashed run's result said only "exit N (crash)".
+  Now the launcher's own end note is kept, the re-run (try 2, Fable) works on in the same worktree with the crash and log
+  tail in its brief, and only then is the PR opened. Check: pv1 6o (exactly two runs, then built).
+- **A run hangs with no output: it waited until the 'quiet' alert.** A silent run was only listed as stuck after
+  `QUIET_MAX_S`; nothing stopped it. Now `jam.HANG_S` (15 min, counted from launch when it never wrote a word) stops
+  its tmux session (`stop_run`, that run only) and reads it as exit `HUNG_EXIT` (124), so it takes the crash ladder.
+  Never while paused, waiting for an account, or throttled. Check: pv1 hang cases ("hung 17 min: … re-run as try 2").
+- **Red CI on a planted bug: nothing broken.** The fix run, stacked fix PR, merge into the build's branch and built
+  all worked by the driver alone. Check: pv1 6p.
+- **Unfixable red CI: the failure did not say what was left.** The fix-cap failure named no fix PR and nothing left
+  for a look, and a test build's end raised no alert (the test lane raises no stuck alerts). Now past the fix cap (3 in
+  the test lane) no fourth fix starts, the build is failed with every fix PR named and what is left for a look, the slot
+  is freed, and one alert says how it ended. Check: pv1 6q ("Test lane: … failed", "fix cap reached").
+- **A fix watered down a test to go green.** Nothing read a fix's change before it was pushed. Now the test guard
+  (`fixer.weakened`) refuses a fix that deletes, moves or skips a test, removes assertions, raises or deletes a
+  `*baseline*.json`, or tells CI to ignore failure; the attempt counts toward the cap, nothing is pushed, and the next
+  brief says why. Check: pv1 "test guard drill".
+- **Merge conflict with main: landing held the line for good.** `land` reported a conflicting PR landing → built and
+  the build held the line; nothing fixed it. Now `land` reports landing → fix-pr with `ci.state: conflict`; the conflict fix runs with main
+  already merged in, and collect-fix refuses it when main is not merged or a conflict marker is left. Nothing is
+  force-pushed or rebased. Check: pv1 6r.
+- **Claude account at its weekly limit: tries were burnt and the run spun.** A usage limit counted as a crash (three
+  tries, a fix run, a re-run, failed step). Then the drill's own step failed three times as "exit 75 (crash)" although
+  its work was done: its closing summary used the words "usage limit reached" / "out of credit", and the limit detector
+  read the model's own words in the stream's `result` line as a real limit. Now a limit costs no try, benches the account
+  until its real reset (marked once, within `USAGE_MARK_S`), never relaunches on that account within `USAGE_BACKOFF_S`,
+  and sends one alert per account (its `notify.json`, type `limit`); `cliLines` in
+  `framework/core/claude-limit-detect.mjs` drops a non-error result that repeats the model's last message. Checks: pv1
+  6l-2 (switch, wait, no spin, one warning, resume) and `framework/spec/check-account-switch.mjs` (two new fixture
+  cases: a clean summary with the words is not a limit; a synthetic limit after the model spoke still is).
+- **GitHub trouble stalled builds.** A refused push or a gh timeout raised a bare RuntimeError: the build sat in
+  `stuck` with the raw error and no kind or advice. A PR GitHub made while its answer was lost was not looked up, and a
+  CI run that never started (dispatched once only) left check-ci waiting until `CI_MAX_S`. Now every one answers `github` = `refused | net | auth | rate | gh |
+  ci-none`, holds the line under `github-<kind>` with what is being done, and retries from where it stopped (an
+  existing PR is found, never opened twice; CI is dispatched again at most twice). Check: pv1 6s.
+- **Pause mid-build and queue full: nothing broken.** At the cap nothing is taken and split-next says why; paused, a
+  running step is collected but nothing new launches, and resume carries on. Check: pv1 6t (pause and queue-full).
+- **Emergency send with every slot full: it waited.** An emergency had no slot past the cap. Now
+  `pipelineControl.emergency.slots` (1) is a slot only emergency sends may take, handed out ahead of the queue, even
+  while a stuck build holds the line. Check: pv1 6z, bs emergency cases.
+- **Heavy VPS load: nothing slowed builds, and a slowed run would have been stopped as hung.** Now `throttle.check()`
+  renices every pipeline run to the same value (10) under heavy load and back to 0 when it clears; while on, the hang
+  stop and the 'quiet' alert are held. Nothing is killed or paused. Check: pv1 heavy-load throttle cases.
+- **Two builds over the same files raced to main.** With two builds at once, a queued build touching a running build's
+  files was handed out anyway. Now it is held (`pipelineControl.sameFiles`), the next non-clashing build goes past it,
+  and its start report is refused (409). Check: bs `run_same_files`, pv1 5b.
+- **Recall of a running build left things behind.** Recall only worked before a build started. Now `POST recall` on a
+  running build asks for `stop`: the pipeline stops its runs, closes its open PRs, deletes its branches, worktrees and
+  briefs, and only then reports it back to planned or pending. Never while landing. Check: bs recall/stop cases, pv1
+  stop drill.
+- **Bad input held the line.** A step with no brief, or a Sonnet / Haiku model, was refused by `run_step` on every
+  pass (state `refused`, the build stuck); an empty plan was split into nothing and sat in the pipeline. Now the launcher refuses both before anything starts (no
+  try used), the step and build are failed with the reason, and an empty plan is failed straight from the queue. Check:
+  pv1 6y.
+- **One environment gap, not a pipeline failure.** The full `ci-scope tests --run` sweep had 5 failures on this host
+  (`deploy-helpers`, phone-connect `test.mts`, `token-control`, `check-chrome-interface-tab`, `wall-users`). None is in
+  this build's files; they come from missing host tools (pip, jsdom, Node strip-types) or fail on clean main too. CI
+  runs them in its own environment.

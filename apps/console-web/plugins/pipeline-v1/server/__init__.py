@@ -30,13 +30,33 @@ is open `check_ci()` reads the fix branch's CI; `merge_fix()` merges a green fix
 --merge, the build's worktree fast-forwarded, CI dispatched once) and reports it merged, so check_ci reads the build
 branch again. `land()` merges a built build's PR into main (built -> landing -> landed, gh pr merge --merge
 --match-head-commit, never admin) and removes its worktrees and branches; `give_up()` reports a stuck build failed
-when Brett says so (it frees the line; he re-plans it).
+when Brett says so (it frees the line; he re-plans it). `stop()` stops a running build Build Studio was asked to pull
+back (recall: `stop` on it): its runs stopped, its PRs closed, its branches, worktrees and briefs removed, nothing left
+behind, then it reports the build back to planned or pending.
 
 The pieces still only run when called. The **driver** (server/driver.py, run on the VPS host by drive.py from a cron
 line that deploy/host.sh installs) calls them in order every two minutes, so a queued build moves on its own; it posts
 what each pass did to `POST driver` (kept in memory here) and Build Studio's pipeline status shows it (what is
 stuck, what is fixing itself). The hands (git,
 gh, headless runs) need the host: in the console container they answer refused with why (launcher.host_ready).
+
+**Lanes** (Build Studio's contract.json → lanes): every piece works on one lane, `live` (the default) or `test`, read from
+the body's `lane` (or `use_lane()` in process): `studio()` is build-studio@1 seen through that lane only (its queue,
+its running builds, its brake). The test lane is the same real pipeline (real worktrees, headless runs, PRs and CI) in
+its own queue, pause and slot, so test builds run while live builds hold the live line; a test build is over at built
+(it frees its slot by itself and `land()` refuses it: it never lands on main), unless it was sent with `land: true`
+(`testLand`, the happy-path drill): then it lands like a live one. The driver runs one pass per lane.
+
+**GitHub trouble** (Dec 18 2026): a gh error or a refused push never fails a build and never forces anything. The piece
+answers `failed` with `github` = the kind of trouble (prci.classify: auth | rate | net | refused | gh) and its own
+words; nothing moves, and the next pass tries again from where it stopped (a pushed branch is pushed again as a no-op,
+a PR GitHub already made is found and kept, never a second one). The driver holds the line on it with a reason per kind
+and says what to do (driver.GITHUB). **A CI run that never starts** (the PR's push started no run and the dispatch was
+lost or refused): once no run for the head has started CI_START_S after the PR opened (or after the last dispatch),
+check_ci dispatches android.yml again, at most CI_DISPATCHES times, each recorded on the build as `ci.state`
+`redispatched <n>` (so it survives passes and shows in the test log); after that it answers failed with `github:
+ci-none` and the driver holds the line saying Actions may be off or the workflow disabled. A run that starts later is
+read as usual.
 """
 from __future__ import annotations
 
@@ -47,9 +67,13 @@ from typing import Any
 import plugin_services
 from fastapi import APIRouter, HTTPException, Request
 
+import contextvars
+import re
 import time
+from contextlib import contextmanager
+from typing import Iterator
 
-from . import fixer, jam, launcher, prci
+from . import fixer, jam, launcher, prci, throttle
 from .runner import plan_steps
 
 router = APIRouter()
@@ -58,11 +82,51 @@ CAPABILITY = "build-pipeline@1"
 STUDIO = "build-studio@1"
 
 
-def studio() -> Any:
+LANES = ("live", "test")
+LANE: contextvars.ContextVar[str] = contextvars.ContextVar("pipeline_v1_lane", default="live")
+
+
+@contextmanager
+def use_lane(lane: str) -> Iterator[str]:
+    """Every studio() call inside works on this lane (live or test)."""
+    if lane not in LANES:
+        raise ValueError(f"lane is one of {', '.join(LANES)}")
+    tok = LANE.set(lane)
+    try:
+        yield lane
+    finally:
+        LANE.reset(tok)
+
+
+class _Lane:
+    """build-studio@1 seen through one lane: the queue, the running builds and the brake are that lane's only."""
+
+    def __init__(self, s: Any, lane: str):
+        self._s, self.lane = s, lane
+
+    def next(self, limit: int = 1) -> list[dict]:
+        return self._s.next(limit, lane=self.lane)
+
+    def running(self) -> list[dict]:
+        return self._s.running(lane=self.lane)
+
+    def control(self) -> dict:
+        return self._s.control(lane=self.lane)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._s, name)
+
+
+def raw_studio() -> Any:
     s = plugin_services.get(STUDIO)
     if s is None or not all(hasattr(s, m) for m in ("next", "running", "report", "parallel_groups", "control")):
         raise RuntimeError("build-studio@1 is not available (Build Studio is off or not installed)")
     return s
+
+
+def studio() -> Any:
+    """build-studio@1 through the current lane (use_lane; live by default)."""
+    return _Lane(raw_studio(), LANE.get())
 
 
 def _refusal(e: Exception) -> str:
@@ -89,9 +153,26 @@ def split_next(dry_run: bool = False, by: str = "pipeline-v1") -> dict[str, Any]
     nxt = s.next(1)
     if not nxt:
         c = s.control()
-        why = f"paused{': ' + c['why'] if c.get('why') else ''}" if c.get("paused") else ("full (cap reached)" if not c.get("room") else "the queue is empty")
+        held = c.get("held") or []
+        why = f"paused{': ' + c['why'] if c.get('why') else ''}" if c.get("paused") else ("full (cap reached)" if not c.get("room") else
+              "; ".join(f"{h['title']!r} held: {h['why']}" for h in held[:3]) if held else "the queue is empty")
         return {"ok": True, "took": None, "note": f"nothing to take: {why}", "control": c}
     item = nxt[0]
+    if not item.get("steps"):
+        # an empty plan: nothing to build. It is reported failed straight from the queue (never split, never held), so
+        # the line moves on and Build Studio shows why
+        note = "the plan has no steps: nothing to build (add steps in Build Studio and send it again)"
+        out = {"ok": True, "took": item["id"], "title": item.get("title", ""), "state": "failed", "groups": [], "note": note,
+               "dryRun": dry_run, "reports": []}
+        if dry_run:
+            return out
+        try:
+            r = s.report({"id": item["id"], "status": "failed", "note": note}, by)
+        except Exception as e:  # noqa: BLE001
+            out.update(ok=False, refused=_refusal(e))
+            return out
+        out["reports"].append({"status": "failed", "now": (r.get("item") or {}).get("status")})
+        return out
     groups = s.parallel_groups(item["id"])
     note = groups_note(groups, item.get("steps") or [])
     out: dict[str, Any] = {"ok": True, "took": item["id"], "title": item.get("title", ""), "groups": groups, "note": note,
@@ -174,33 +255,47 @@ def finish_step(item_id: str, step_id: str, since: str, ok: bool = True, result:
     return out
 
 
-def _needs(accounts: list[str]) -> str:
-    return " and ".join(f"{a} needs a sign-in" for a in accounts)
+def _needs(accounts: list[str], out: dict[str, dict[str, str]] | None = None) -> str:
+    return jam.say(accounts, out)
+
+
+def _kinds(g: dict[str, Any]) -> dict[str, str]:
+    """{account: auth | usage} for the accounts an account_for answer says are out."""
+    return {a: (g.get("out") or {}).get(a, {}).get("kind") or "auth" for a in g.get("needs") or []}
 
 
 def _login_dead(wt: Path, plan: dict[str, Any], end: dict[str, Any], paused: bool) -> dict[str, Any] | None:
-    """A run that ended on a dead login (jam.dead_login), handled: the account is marked out, no try is counted, and
-    the same run starts again on the next account the routing allows for its model, or it waits. None = the run ended
-    on something else. Returns {state: again | wait | paused | held, account, accounts: [who needs a sign-in], note,
-    on?: the account it runs on now, kind?: moved (another account) | probe (the same one, its time out being over)}."""
-    acct = jam.dead_login(wt, plan["name"], end)
-    if not acct:
+    """A run that ended with its account out (jam.account_out): a dead login, or a usage limit (5-hour, weekly, a
+    model's own, out of credit), handled: the account is marked out (a limit until its real reset), no try is counted,
+    and the same run starts again on the next account the routing allows for its model, or it waits. Never a spin: a
+    run is not started again on the account that just hit its limit (jam.too_soon). None = the run ended on something
+    else. Returns {state: again | wait | paused | held, account, accounts: [who is out], kinds: {account: auth | usage},
+    note, on?: the account it runs on now, kind?: moved (another account) | probe (the same one, its time out being over)}."""
+    hit = jam.account_out(wt, plan["name"], end)
+    if not hit:
         return None
+    acct, kind = hit["account"], hit["kind"]
     g = jam.account_for(plan["modelId"])
-    if acct not in g["needs"] and jam.mark_out(acct, end, wt / f"{plan['name']}.log"):
+    if acct not in g["needs"] and jam.mark_out(acct, end, wt / f"{plan['name']}.log", kind=kind):
         g = jam.account_for(plan["modelId"])
-    out = {"account": acct, "accounts": [acct] if g["go"] else (g["needs"] or [acct])}
-    if not g["go"]:
-        return {**out, "state": "wait", "note": f"waiting for an account: {_needs(out['accounts'])} (its login ended and can't renew itself; {g['why']}). "
-                                                "No try was used; it runs again by itself when the account is back"}
+    outs = {**g.get("out", {})}
+    outs.setdefault(acct, {"kind": kind, "until": "", "reason": ""})
+    soon = g["go"] and jam.too_soon(acct, g["account"], end, kind)
+    out = {"account": acct, "accounts": [acct] if g["go"] else (g["needs"] or [acct]), "kinds": {a: outs.get(a, {}).get("kind") or "auth" for a in ([acct] if g["go"] else (g["needs"] or [acct]))}}
+    back = "it runs again by itself when the account is back" if kind == "auth" else "it runs again by itself on the first account free for its model, or when the limit resets"
+    if not g["go"] or soon:
+        why = "its login ended and can't renew itself" if kind == "auth" else "it hit its usage limit"
+        tail = f"{g['why']}" + ("; the routing gave back the account that just hit its limit, so it is not started again yet" if soon else "")
+        return {**out, "state": "wait", "note": f"waiting for an account: {_needs(out['accounts'], outs)} ({why}; {tail}). No try was used; {back}"}
     if paused:
-        return {**out, "state": "paused", "note": f"{_needs([acct])}; it runs again on another account once the pipeline is resumed"}
+        return {**out, "state": "paused", "note": f"{_needs([acct], outs)}; it runs again on another account once the pipeline is resumed"}
     try:
         jam.again(plan, end)
     except (RuntimeError, OSError, ValueError) as e:
-        return {**out, "state": "held", "note": f"{_needs([acct])}; the run could not start again, trying on the next pass: {str(e)[:200]}"}
+        return {**out, "state": "held", "note": f"{_needs([acct], outs)}; the run could not start again, trying on the next pass: {str(e)[:200]}"}
     on = g["account"]
-    return {**out, "state": "again", "on": on, "kind": "probe" if on in ("", acct) else "moved", "note": (f"trying {acct} again, its login was dead" if on in ("", acct) else f"running again on {on}: {_needs([acct])}") + " (no try was used)"}
+    again_note = f"trying {acct} again, its login was dead" if kind == "auth" else f"trying {acct} again, its limit has reset"
+    return {**out, "state": "again", "on": on, "kind": "probe" if on in ("", acct) else "moved", "note": (again_note if on in ("", acct) else f"running again on {on}: {_needs([acct], outs)}") + " (no try was used)"}
 
 
 def run_step(item_id: str = "", step_id: str = "", by: str = "pipeline-v1") -> dict[str, Any]:
@@ -225,16 +320,23 @@ def run_step(item_id: str = "", step_id: str = "", by: str = "pipeline-v1") -> d
     try:
         lp = launcher.launch_plan(b, step_id)
     except ValueError as e:
-        return {"ok": False, "id": b["id"], "state": "refused", "note": str(e)}
+        # bad input (a model the policy refuses, no brief): no run starts and no try is used; the step is failed with
+        # the reason, so the next pass reports the build failed (fail_blocked) and the line moves on
+        note = f"refused before it started: {e}. No run started, no try used"
+        try:
+            s.report({"id": b["id"], "steps": [{"id": step_id, "status": "failed", "result": note[:500]}]}, by)
+        except Exception as e2:  # noqa: BLE001 — refused report: answered, tried again next pass
+            return {"ok": False, "id": b["id"], "state": "refused", "note": f"{e}; {_refusal(e2)}"}
+        return {"ok": True, "id": b["id"], "step": step_id, "state": "failed", "bad": True, "note": note}
     g = jam.account_for(lp["modelId"])
     if not g["go"]:  # the account it would land on needs a sign-in: nothing starts, nothing fails, it waits
-        note = f"waiting for an account: {_needs(g['needs'])} ({g['why']}). It starts by itself when the account is back"
+        note = f"waiting for an account: {_needs(g['needs'], g.get('out'))} ({g['why']}). It starts by itself when the account is back"
         if next((x.get("result") or "" for x in b.get("steps") or [] if x["id"] == step_id), "") != note[:500]:
             try:
                 s.report({"id": b["id"], "note": note, "steps": [{"id": step_id, "status": "todo", "result": note[:500]}]}, by)
             except Exception:  # noqa: BLE001 — the answer says it either way
                 pass
-        return {"ok": True, "id": b["id"], "step": step_id, "state": "account", "accounts": g["needs"], "note": note}
+        return {"ok": True, "id": b["id"], "step": step_id, "state": "account", "accounts": g["needs"], "kinds": _kinds(g), "note": note}
     try:
         s.report({"id": b["id"], "steps": [{"id": step_id, "status": "running", "result": f"{jam.label('t1')}: started on {lp['model']} as {lp['name']}"}]}, by)
     except Exception as e:  # noqa: BLE001 — refused: nothing starts
@@ -258,7 +360,10 @@ def collect(item_id: str = "", by: str = "pipeline-v1") -> dict[str, Any]:
     (finish_step). One that crashed or failed is not reported failed: the step re-runs in a fresh session on Fable with
     the failure and the last log tail (tries 2 and 3), then a Fable fix run, then one more run; only when that one fails
     too is the step reported failed. While it is being re-run the step stays running and its result says the try.
-    While paused nothing is re-run (the step waits). A run that ended on a dead login uses no try: the same stage runs
+    While paused nothing is re-run (the step waits). A run that has written nothing for jam.HANG_S (or never wrote a word
+    since it was launched) is hung: it is stopped (jam.stop_run) and read as a failed run, so it takes the same ladder
+    (never while the VPS is under heavy load: server/throttle.py slows every run evenly and nothing is stopped then)
+    and never holds the line (its entry carries `hung` = what was stopped). A run that ended on a dead login uses no try: the same stage runs
     again on another account, or waits for one (`accounts` / `account` on its entry say who needs a sign-in). A running step with no start ref here was not launched by this
     plugin and is left alone. Returns {ok, finished: [...], retried: [...], waiting: [...]}."""
     s = studio()
@@ -277,16 +382,22 @@ def collect(item_id: str = "", by: str = "pipeline-v1") -> dict[str, Any]:
             stage = jam.stage_of(wt, st["id"])
             name, brief = jam.run_name(lp["name"], stage), jam.brief_file(lp["briefFile"], stage)
             here = {"id": b["id"], "step": st["id"], "name": name, "stage": stage, "try": jam.label(stage)}
-            end = launcher.run_end(name, brief.stat().st_mtime if brief.exists() else 0)
+            launched = brief.stat().st_mtime if brief.exists() else 0
+            end = launcher.run_end(name, launched)
             if end is None:
-                on = jam.waits_on(st.get("result") or "", brief.stat().st_mtime if brief.exists() else 0)
-                waiting.append({**here, "quietS": int(jam.quiet_s(wt, name)), "why": st.get("result") or "",
-                                **({"accounts": [on["account"]], "account": on["state"]} if on else {})})
-                continue
+                on = jam.waits_on(st.get("result") or "", launched)
+                quiet = jam.quiet_s(wt, name, start=launched)
+                if on or paused or throttle.ACTIVE or quiet <= jam.HANG_S:  # throttled: a slowed run is never stopped
+                    waiting.append({**here, "quietS": int(quiet), "why": st.get("result") or "", **({"throttled": True} if throttle.ACTIVE else {}),
+                                    **({"accounts": [on["account"]], "account": on["state"], "kinds": {on["account"]: on.get("kind") or "auth"}} if on else {})})
+                    continue
+                # a hung run is stopped, never waited on: it is read as a failed run and takes the jam-fix ladder
+                end = {"exit": jam.HUNG_EXIT, "kind": "hung", "stopped": jam.stop_run(name),
+                       "note": f"the run wrote nothing for {int(quiet) // 60} min and was stopped"}
             code = end.get("exit")
-            dl = _login_dead(wt, jam.stage_plan(b, st["id"], stage, since), end, paused) if code else None
+            dl = _login_dead(wt, jam.stage_plan(b, st["id"], stage, since), end, paused) if code and end.get("kind") != "hung" else None
             if dl:  # a dead login is not a crash: no try is counted, the same stage runs again or waits for an account
-                acc = {"accounts": dl["accounts"], "account": dl.get("kind") or dl["state"]}
+                acc = {"accounts": dl["accounts"], "kinds": dl.get("kinds") or {}, "account": dl.get("kind") or dl["state"]}
                 if dl["state"] == "again":
                     note = f"{jam.label(stage)}{'' if stage == 't1' else ' on ' + jam.MODEL}: {dl['note']}"
                     out = {**here, **acc, "exit": code, "why": note, "note": note}
@@ -304,8 +415,10 @@ def collect(item_id: str = "", by: str = "pipeline-v1") -> dict[str, Any]:
                 waiting.append({**here, **acc, "why": dl["note"], **({"held": "paused" if dl["state"] == "paused" else dl["note"]} if dl["state"] != "wait" else {})})
                 continue
             why = ""  # why this run did not finish the step ('' = it did, or it was the fix run: the step runs next)
+            if end.get("kind") == "hung":
+                here["hung"] = end["stopped"]
             if stage != "fix":
-                r = finish_step(b["id"], st["id"], since, ok=code == 0, result="" if code == 0 else f"the run ended with exit {code} ({end.get('kind') or 'crash'})", dry_run=True, by=by)
+                r = finish_step(b["id"], st["id"], since, ok=code == 0, result="" if code == 0 else end.get("note") or f"the run ended with exit {code} ({end.get('kind') or 'crash'})", dry_run=True, by=by)
                 rep = r.get("report") or {"id": b["id"], "steps": [{"id": st["id"], "status": "failed", "result": r.get("note") or "the step could not be read"}]}
                 sr = rep["steps"][0]
                 nxt = jam.next_stage(stage)
@@ -326,11 +439,11 @@ def collect(item_id: str = "", by: str = "pipeline-v1") -> dict[str, Any]:
                 continue
             what = f"{jam.label(nxt)} on {jam.MODEL}"
             try:
-                run = jam.start(b, st["id"], nxt, why or f"the fix run ended with exit {code}", since)
+                run = jam.start(b, st["id"], nxt, why or end.get("note") or f"the fix run ended with exit {code}", since)
             except (RuntimeError, OSError, ValueError) as e:
                 waiting.append({**here, "held": f"{what} could not start, trying again on the next pass: {str(e)[:200]}", "why": why})
                 continue
-            note = f"{what}: {'the fix run ended' if stage == 'fix' else '' + jam.label(stage) + ' failed'}" + (f" ({why})" if why else "")
+            note = f"{what}: {('the fix run hung' if end.get('kind') == 'hung' else 'the fix run ended') if stage == 'fix' else '' + jam.label(stage) + ' failed'}" + (f" ({why or end.get('note') or ''})" if why or end.get("note") else "")
             out = {**here, "exit": code, "next": nxt, "try": jam.label(nxt), "name": run["name"], "why": why, "note": note}
             try:
                 s.report({"id": b["id"], "steps": [{"id": st["id"], "status": "running", "result": note[:500]}]}, by)
@@ -362,6 +475,57 @@ def fail_blocked(item_id: str, by: str = "pipeline-v1") -> dict[str, Any]:
     except Exception as e:  # noqa: BLE001
         return {"ok": False, "id": b["id"], "state": "refused", "note": _refusal(e)}
     return {"ok": True, "id": b["id"], "state": "failed", "note": note}
+
+
+CI_START_S = 10 * 60   # no run for the head this long after the PR opened (or the last dispatch): dispatch again
+CI_DISPATCHES = 2      # re-dispatches before the driver is told CI never started
+REDISPATCHED = "redispatched"
+
+
+def _gh(e: BaseException) -> dict[str, Any]:
+    """The GitHub-trouble kind of a failed piece's error, for its answer (driver.GITHUB)."""
+    if isinstance(e, prci.GitHubTrouble):
+        return {"github": e.kind}
+    if isinstance(e, subprocess.TimeoutExpired):
+        return {"github": "net"}
+    return {}
+
+
+def _since(iso: str) -> float:
+    from datetime import datetime
+    try:
+        return time.time() - datetime.fromisoformat(str(iso).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return 0.0
+
+
+def _ci_never(s: Any, b: dict[str, Any], branch: str, head: str, cwd: Path, ci: dict[str, Any], by: str) -> dict[str, Any]:
+    """No CI run for the head has started: wait CI_START_S, then dispatch again (at most CI_DISPATCHES times, each one
+    recorded on the build as ci.state `redispatched <n>`), then answer failed with github `ci-none`."""
+    cur = (b.get("build") or {}).get("ci") or {}
+    m = re.fullmatch(rf"{REDISPATCHED} (\d+)", str(cur.get("state") or ""))
+    n = int(m.group(1)) if m else 0
+    fx = ((b.get("build") or {}).get("fixPrs") or [{}])[-1]
+    # since the newest of: testing began, the last dispatch, the last fix PR move (a merged fix moves the head)
+    age = min(_since(x) for x in (b.get("statusAt"), cur.get("at") if m else None, fx.get("at")) if x) if (b.get("statusAt") or m or fx.get("at")) else 0.0
+    out = {"ok": True, "id": b["id"], **ci}
+    if age < CI_START_S:
+        return out
+    mins = int(age // 60)
+    if n >= CI_DISPATCHES:
+        return {**out, "ok": False, "state": "failed", "github": "ci-none", "dispatches": n,
+                "note": (f"no CI run started on {branch} for {head[:8]}: CI was dispatched again {n} times after the PR opened, "
+                         f"and nothing for {mins} min since the last; GitHub Actions may be off, the workflow disabled or every run refused at start")}
+    try:
+        prci.dispatch(branch, cwd)
+    except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
+        return {**out, "ok": False, "state": "failed", **(_gh(e) or {"github": "gh"}), "note": f"no CI run started on {branch} in {mins} min and the dispatch failed: {str(e)[:300]}"}
+    note = f"no CI run started on {branch} for {head[:8]} in {mins} min: CI dispatched again ({n + 1} of {CI_DISPATCHES})"
+    try:
+        s.report({"id": b["id"], "note": note, "ci": {"state": f"{REDISPATCHED} {n + 1}", "url": cur.get("url") or ""}}, by)
+    except Exception as e:  # noqa: BLE001
+        return {**out, "ok": False, "state": "failed", "note": f"{note}; the report was refused: {_refusal(e)}", "refused": _refusal(e)}
+    return {**out, "state": "dispatched", "dispatches": n + 1, "reported": f"CI {REDISPATCHED} {n + 1}", "note": note}
 
 
 def _in(s: Any, status: str, item_id: str) -> dict[str, Any] | None:
@@ -396,7 +560,7 @@ def open_pr(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1") -
     except ValueError as e:
         return {"ok": False, "id": b["id"], "state": "refused", "note": str(e)}
     except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
-        return {"ok": False, "id": b["id"], "state": "failed", "note": str(e)[:300]}
+        return {"ok": False, "id": b["id"], "state": "failed", **_gh(e), "note": str(e)[:300]}
     rep = {"id": b["id"], "status": "testing", "branch": pr["branch"], "note": pr["note"],
            "pr": {"number": pr["number"], "url": pr["url"], "base": prci.BASE}, "ci": {"state": "pending"}}
     out = {"ok": True, "id": b["id"], "state": "opened", **pr}
@@ -430,9 +594,11 @@ def check_ci(item_id: str = "", by: str = "pipeline-v1") -> dict[str, Any]:
         head = launcher._git(wt, "rev-parse", "HEAD")[0] if wt.is_dir() else ""
         ci = prci.ci_state(branch, head, cwd)
     except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as e:
-        return {"ok": False, "id": b["id"], "state": "failed", "note": f"could not read CI: {str(e)[:300]}"}
+        return {"ok": False, "id": b["id"], "state": "failed", **_gh(e), "note": f"could not read CI: {str(e)[:300]}"}
     out = {"ok": True, "id": b["id"], **ci}
     if ci["state"] == "waiting":
+        if ci.get("started") is False and head and not s.control().get("paused"):
+            return _ci_never(s, b, branch, head, cwd, ci, by)
         return out
     pr = (b.get("build") or {}).get("pr") or {}
     tag = f"PR #{pr['number']} " if pr.get("number") else ""
@@ -453,11 +619,27 @@ def check_ci(item_id: str = "", by: str = "pipeline-v1") -> dict[str, Any]:
     return out
 
 
+def cap_note(b: dict[str, Any], cap: int) -> str:
+    """Why a build past the fix cap is reported failed, in words Brett can act on: every fix attempt and how it ended,
+    the PR and branches left for a look (nothing is closed or deleted), how to try again, and the last red CI run."""
+    bld = b.get("build") or {}
+    fixes = [f"#{f['number']} {f.get('state') or 'red'}" if isinstance(f.get("number"), int) else f"fix {i} {f.get('state') or 'abandoned'}"
+             for i, f in enumerate(bld.get("fixPrs") or [], 1)]
+    pr = bld.get("pr") or {}
+    url = (bld.get("ci") or {}).get("url") or ""
+    still = f"still conflicts with {prci.BASE}" if fixer.is_conflict(b) else "CI still red"
+    return (f"fix cap reached: {still} after {len(fixes)} fix attempts (cap {cap}): {', '.join(fixes) or 'none'}. No more fix runs; "
+            f"{'PR #' + str(pr['number']) if isinstance(pr.get('number'), int) else 'its PR'} and its fix PRs stay open and its branches "
+            f"and worktrees are kept for a look; re-plan it in Build Studio to try again." + (f" Last red CI: {url}" if url else ""))[:400]
+
+
 def fix_pr(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1") -> dict[str, Any]:
     """Launch ONE fix run for a build in fix-pr (server/fixer.py): attempt n = its fix PRs + 1 on its own branch and
     worktree off the build's branch, the fix brief (rules, failing jobs, log tail, Done means) as the only hand-over.
     Refused while paused; an attempt already launched is answered, never launched twice; past Build Studio's fixCap the
-    build is reported failed. dry_run: the plan and the brief, nothing run or reported."""
+    build is reported failed. A build in fix-pr for a conflict with main (fixer.is_conflict) gets a conflict fix: main is
+    merged into the fix worktree before the run starts (fixer.merge_main, conflicts left in the files) and the brief names
+    the conflicted files (fixer.conflict_brief). dry_run: the plan and the brief, nothing run or reported."""
     s = studio()
     b = _in(s, "fix-pr", item_id)
     if b is None:
@@ -468,8 +650,8 @@ def fix_pr(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1") ->
     cap = int(c.get("fixCap") or 3)
     n = len((b.get("build") or {}).get("fixPrs") or []) + 1
     if n > cap:
-        note = f"fix cap reached: {n - 1} fix PRs (cap {cap}), CI still red"
-        out = {"ok": True, "id": b["id"], "state": "failed", "attempt": n, "cap": cap, "note": note, "dryRun": dry_run}
+        note = cap_note(b, cap)
+        out = {"ok": True, "id": b["id"], "state": "failed", "attempt": n, "cap": cap, "reason": "fix-cap", "note": note, "dryRun": dry_run}
         if not dry_run:
             try:
                 s.report({"id": b["id"], "status": "failed", "note": note}, by)
@@ -487,28 +669,36 @@ def fix_pr(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1") ->
         end = launcher.run_end(plan["name"], Path(plan["briefFile"]).stat().st_mtime if Path(plan["briefFile"]).exists() else 0)
         return {"ok": True, "id": b["id"], "state": "ended" if end else "running", "attempt": n, "name": plan["name"], "since": since,
                 "branch": plan["branch"], "note": f"fix {n} was launched as {plan['name']}" + (f" and ended (exit {end.get('exit')})" if end else " and is still running")}
-    run, failing, log = fixer.run_id(((b.get("build") or {}).get("ci") or {}).get("url") or ""), [], ""
+    conflict = fixer.is_conflict(b)
+    run, failing, log = ("" if conflict else fixer.run_id(((b.get("build") or {}).get("ci") or {}).get("url") or "")), [], ""
     if run:
         try:
             failing = prci.failing_jobs(run, launcher.root())
             log = prci.failed_log(run, launcher.root())
         except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as e:
             log = f"(could not read the CI log: {str(e)[:200]})"
-    plan["brief"] = fixer.fix_brief(b, n, cap, failing, log)
+    plan["brief"] = fixer.conflict_brief(b, n, cap, ["(named once the merge runs)"], "") if conflict else fixer.fix_brief(b, n, cap, failing, log)
     view = {k: plan[k] for k in ("attempt", "model", "branch", "base", "worktree", "briefFile", "name", "argv")}
     if dry_run:
-        return {"ok": True, "id": b["id"], "state": "plan", "dryRun": True, **view, "failing": failing, "brief": plan["brief"],
-                "note": f"would launch fix {n} of {cap} on {plan['model']} on {plan['branch']}"}
+        return {"ok": True, "id": b["id"], "state": "plan", "dryRun": True, **view, "failing": failing, "brief": plan["brief"], "conflict": conflict,
+                "note": f"would {'merge ' + prci.BASE + ' in and ' if conflict else ''}launch fix {n} of {cap} on {plan['model']} on {plan['branch']}"}
     g = jam.account_for(plan["modelId"])
     if not g["go"]:  # the account the fix would land on needs a sign-in: no attempt is used, it waits
-        return {"ok": True, "id": b["id"], "state": "account", "attempt": n, "accounts": g["needs"], "account": "wait",
-                "note": f"fix {n}: waiting for an account: {_needs(g['needs'])} ({g['why']}). It starts by itself when the account is back"}
+        return {"ok": True, "id": b["id"], "state": "account", "attempt": n, "accounts": g["needs"], "kinds": _kinds(g), "account": "wait",
+                "note": f"fix {n}: waiting for an account: {_needs(g['needs'], g.get('out'))} ({g['why']}). It starts by itself when the account is back"}
+    merged: dict[str, Any] = {}
     try:
+        if conflict:  # main is merged into the fix worktree first; the run resolves what git could not
+            merged = fixer.merge_main(plan)
+            plan.update(prepare=[], since=merged["since"], brief=fixer.conflict_brief(b, n, cap, merged["conflicted"], merged["main"]))
         started = launcher.start_step(plan)
     except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
-        return {"ok": False, "id": b["id"], "state": "failed", "attempt": n, "note": f"fix launch failed: {str(e)[:300]}"}
-    note = f"fix {n} of {cap} started on {plan['model']} as {plan['name']} (branch {plan['branch']})"
-    out = {"ok": True, "id": b["id"], "state": "started", **view, "failing": failing, "since": started["since"], "note": note}
+        return {"ok": False, "id": b["id"], "state": "failed", "attempt": n, **_gh(e), "note": f"fix launch failed: {str(e)[:300]}"}
+    what = (f"merge {prci.BASE} in ({len(merged['conflicted'])} conflicted file{'' if len(merged['conflicted']) == 1 else 's'}: "
+            f"{', '.join(merged['conflicted'][:5]) or 'none'}); " if conflict else "")
+    note = f"fix {n} of {cap} started on {plan['model']} as {plan['name']} (branch {plan['branch']})" + (f": {what.rstrip('; ')}" if what else "")
+    out = {"ok": True, "id": b["id"], "state": "started", **view, "failing": failing, "since": started["since"], "note": note[:400],
+           **({"conflict": True, "conflicted": merged["conflicted"], "main": merged["main"]} if conflict else {})}
     try:
         s.report({"id": b["id"], "note": note}, by)
     except Exception as e:  # noqa: BLE001
@@ -521,6 +711,9 @@ def collect_fix(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1
     changes -> commit, push claude/pv1-<id>-fix<n>, open its own PR stacked on the build's branch, dispatch CI once,
     report the fixPr (Build Studio works out what it retests) and fix-pr -> testing; a run that failed or changed nothing
     -> report the attempt abandoned (a fixPr with no number, it counts toward the cap; the next fix-pr is attempt n+1).
+    A run whose change weakens the checks (fixer.weakened: a test deleted or skipped, assertions removed, a baseline
+    raised, CI told to ignore a failure) is refused the same way (fixPr state `refused`, `weakened` = what it did):
+    nothing is pushed, and the next attempt's brief says why.
     Refused while paused; a run still going waits. dry_run: say what would happen, run no git push / gh, report nothing."""
     s = studio()
     b = _in(s, "fix-pr", item_id)
@@ -554,31 +747,49 @@ def collect_fix(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1
                 s.report({"id": b["id"], "note": note[:400]}, by)
             except Exception:  # noqa: BLE001
                 pass
-        return {**out, "state": "started" if dl["state"] == "again" else "account", "accounts": dl["accounts"], "account": dl.get("kind") or dl["state"], "note": note}
+        return {**out, "state": "started" if dl["state"] == "again" else "account", "accounts": dl["accounts"], "kinds": dl.get("kinds") or {}, "account": dl.get("kind") or dl["state"], "note": note}
     why = f"the fix run ended with exit {code} ({end.get('kind') or 'crash'})" if code != 0 else ""
-    if not why:
+    theirs = ""
+    if not why and fixer.is_conflict(b):  # a conflict fix: main must be merged in and every conflict resolved
+        try:
+            theirs = fixer.merged_main(wt, since)
+            left = fixer.unresolved(wt, since) if theirs else []
+        except (RuntimeError, ValueError, OSError) as e:
+            return {**out, "ok": False, "state": "failed", "note": f"could not read fix {n}'s merge: {str(e)[:300]}"}
+        if not theirs:
+            why = f"{prci.BASE} is not merged in (the merge was aborted or undone)"
+        elif left:
+            why = f"conflicts left unresolved in {', '.join(left[:5])}{', …' if len(left) > 5 else ''}"
+    if not why and not theirs:  # a merge with main is a change even when every conflict was resolved to the build's side
         try:
             if not launcher.changed_files(wt, since):
                 why = "the fix run changed nothing"
         except (RuntimeError, ValueError) as e:
             return {**out, "ok": False, "state": "failed", "note": f"could not read fix {n}'s worktree: {str(e)[:300]}"}
-    if why:
-        note = f"fix {n} abandoned: {why}"
-        out.update(state="abandoned", note=note)
+    found: list[str] = []
+    if not why:
+        try:
+            found = fixer.weakened(wt, since, theirs)
+        except (RuntimeError, ValueError, OSError) as e:
+            return {**out, "ok": False, "state": "failed", "note": f"could not read fix {n}'s change for the test guard: {str(e)[:300]}"}
+    if why or found:
+        # a fix that weakens the checks to go green is refused: never pushed, counted toward the cap like an abandoned one
+        note = fixer.guard_note(n, found) if found else f"fix {n} abandoned: {why}"
+        out.update(state="abandoned", note=note, **({"weakened": found} if found else {}))
         if not dry_run:
             try:
-                s.report({"id": b["id"], "note": note, "fixPr": {"state": "abandoned", "touches": []}}, by)
+                s.report({"id": b["id"], "note": note, "fixPr": {"state": fixer.REFUSED if found else "abandoned", "touches": []}}, by)
             except Exception as e:  # noqa: BLE001 — refused (the cap): the next fix-pr reports the build failed
                 out.update(ok=False, refused=_refusal(e))
         return out
     if dry_run:
         return {**out, "state": "plan", "note": f"would commit fix {n}, push {plan['branch']}, open its PR stacked on claude/pv1-{b['id']} and dispatch CI once"}
     try:
-        pr = prci.open_fix_pr(b, n, wt, since, launcher.data_dir() / "briefs" / f"{b['id']}-fix{n}-pr.md")
+        pr = prci.open_fix_pr(b, n, wt, since, launcher.data_dir() / "briefs" / f"{b['id']}-fix{n}-pr.md", conflict=bool(theirs))
     except ValueError as e:
         return {**out, "ok": False, "state": "refused", "note": str(e)}
     except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
-        return {**out, "ok": False, "state": "failed", "note": str(e)[:300]}
+        return {**out, "ok": False, "state": "failed", **_gh(e), "note": str(e)[:300]}
     out.update(state="opened", **pr)
     try:
         s.report({"id": b["id"], "status": "testing", "note": pr["note"],
@@ -618,7 +829,7 @@ def merge_fix(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1")
     except ValueError as e:
         return {"ok": False, "id": b["id"], "state": "refused", "fix": n, "note": str(e)[:300]}
     except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
-        return {"ok": False, "id": b["id"], "state": "failed", "fix": n, "note": str(e)[:300]}
+        return {"ok": False, "id": b["id"], "state": "failed", "fix": n, **_gh(e), "note": str(e)[:300]}
     out = {"ok": True, "id": b["id"], "state": "merged", "fix": n, **m}
     try:
         s.report({"id": b["id"], "note": m["note"], "ci": {"state": "pending", "url": ""},
@@ -631,11 +842,17 @@ def merge_fix(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1")
 def land(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1") -> dict[str, Any]:
     """Land a built build: report built -> landing, merge its PR into main (prci.land: gh pr merge --merge
     --match-head-commit at the head whose CI went green, never admin), report landing -> landed with the merge commit,
-    then remove its worktrees and branches. A build already landing (a pass cut off half way) carries on. A merge gh
-    refuses (a conflict with main, the PR moved) reports landing -> built with why, and the build holds the line until
-    Brett looks. Refused while paused. dry_run: say what would happen."""
+    then remove its worktrees and branches. A build already landing (a pass cut off half way) carries on. A PR that
+    conflicts with main (main moved while the build ran: prci.Conflict) reports landing -> fix-pr with ci.state
+    `conflict`: the next fix run merges main into the build and resolves it (fixer.merge_main), its fix PR is merged into
+    the build's branch like any fix, CI runs again and the build lands once green. Any other refusal (the PR moved, a
+    check) reports landing -> built with why, and the build holds the line until Brett looks. Refused while paused, and in the test lane for a test build that was not sent with land: true (a test
+    build never lands on main unless the drill says so: built is its end). dry_run: say what would happen."""
     s = studio()
     b = _in(s, "landing", item_id) or _in(s, "built", item_id)
+    if LANE.get() == "test" and not (b and b.get("testLand")):
+        return {"ok": False, "id": item_id or (b or {}).get("id"), "state": "refused",
+                "note": "the test lane never lands on main: a test build is over at built (send it with land: true to land it)"}
     if b is None:
         return {"ok": True, "state": "none", "note": f"{item_id} is not built" if item_id else "no build is built"}
     c = s.control()
@@ -661,13 +878,20 @@ def land(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1") -> d
             return {"ok": False, "id": b["id"], "state": "refused", "note": _refusal(e)}
     try:
         m = prci.land(b, pr["number"], head, cwd)
+    except prci.Conflict as e:
+        note = f"{str(e)[:300]}; a fix run merges {prci.BASE} in and resolves the conflict"
+        try:
+            s.report({"id": b["id"], "status": "fix-pr", "note": note, "ci": {"state": fixer.CONFLICT, "url": ""}}, by)
+        except Exception as e2:  # noqa: BLE001
+            return {"ok": False, "id": b["id"], "state": "failed", "note": f"{note}; the move to fix-pr was refused: {_refusal(e2)}"}
+        return {"ok": True, "id": b["id"], "state": "conflict", "reported": "fix-pr", "note": note}
     except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as e:
         why = f"PR #{pr['number']} did not land: {str(e)[:300]}"
         try:
             s.report({"id": b["id"], "status": "built", "note": why}, by)
         except Exception:  # noqa: BLE001
             pass
-        return {"ok": False, "id": b["id"], "state": "failed", "note": why}
+        return {"ok": False, "id": b["id"], "state": "failed", **_gh(e), "note": why}
     out: dict[str, Any] = {"ok": True, "id": b["id"], "state": "landed", **m}
     try:
         s.report({"id": b["id"], "status": "landed", "note": m["note"], "merged": {"sha": m["sha"]},
@@ -696,22 +920,107 @@ def give_up(item_id: str, why: str = "", by: str = "pipeline-v1") -> dict[str, A
     return {"ok": True, "id": b["id"], "state": "failed", "note": note}
 
 
+FIX_NAMES = 10   # fix-run names tried when stopping a build (fix1 … fix10: above any fix cap, abandoned attempts included)
+
+
+def run_names(b: dict[str, Any]) -> list[str]:
+    """Every headless run name a build can have: each step's run and its jam-fix stages, and its fix runs."""
+    bid = b["id"]
+    names = []
+    for st in b.get("steps") or []:
+        base = f"pv1-{bid}-{st.get('id')}"[:launcher.NAME_MAX]
+        names += [jam.run_name(base, stage) for stage in jam.STAGES]
+    names += [f"pv1-{bid}-{fixer.fix_step(n)}"[:launcher.NAME_MAX] for n in range(1, FIX_NAMES + 1)]
+    return names
+
+
+def stop(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1") -> dict[str, Any]:
+    """Stop a running build Build Studio was asked to pull back (recall: `stop` on the build) and leave nothing behind:
+    its headless runs stopped (steps, jam-fix tries, fix runs: their tmux sessions, exactly those), every open PR from its
+    branches closed with a comment (never merged), its branches deleted on origin, its worktrees, local branches and brief
+    files removed. Only once nothing is left does it report the build back (status = stop.to, with `stopped`: what was
+    stopped, closed and removed). GitHub trouble or anything still there: nothing is reported, the answer says what is
+    left and the next pass tries again from where it stopped (every part is a no-op once done). Works while paused (it
+    frees the line); never touches another build's runs, PRs, branches or worktrees. No id = the first build asked to stop."""
+    s = studio()
+    run = s.running()
+    b = next((x for x in run if x["id"] == item_id), None) if item_id else next((x for x in run if x.get("stop")), None)
+    if b is None:
+        return {"ok": True, "state": "none", "note": f"{item_id} is not in the pipeline" if item_id else "no build is asked to stop"}
+    if not b.get("stop"):
+        return {"ok": False, "id": b["id"], "state": "refused", "note": f"{b['id']} is not asked to stop (recall it in Build Studio)"}
+    to, names = b["stop"]["to"], run_names(b)
+    known = [n for n in [((b.get("build") or {}).get("pr") or {}).get("number"),
+                         *[x.get("number") for x in (b.get("build") or {}).get("fixPrs") or [] if x.get("state") in ("open", "green", "red")]] if isinstance(n, int)]
+    if dry_run:
+        return {"ok": True, "id": b["id"], "state": "plan", "dryRun": True, "to": to, "runs": names, "prs": known,
+                "note": f"would stop its runs, close its open PRs ({', '.join(f'#{n}' for n in known) or 'none known'}, and any other from its branches), "
+                        f"delete its branches on origin, remove its worktrees, local branches and briefs, then report it back to {to}"}
+    if (nh := _no_hands(b["id"])):
+        return nh
+    stopped = jam.stop_runs(names)
+    r = launcher.root()
+    why = f"Recalled in Build Studio{' by ' + b['stop']['by'] if b['stop'].get('by') else ''}{': ' + b['stop']['why'] if b['stop'].get('why') else ''}; closed without merging."
+    closed: list[str] = []
+    try:
+        for pr in prci.open_prs(b, r):
+            prci.close_pr(pr["number"], r, why)
+            closed.append(f"PR #{pr['number']}")
+        removed = prci.delete_branches(b, r, strict=True)
+    except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
+        return {"ok": False, "id": b["id"], "state": "failed", **_gh(e), "stoppedRuns": stopped, "closed": closed,
+                "note": f"stopping: {str(e)[:300]}; nothing reported, the next pass tries again"}
+    try:
+        removed += launcher.cleanup(b["id"]) + launcher.remove_briefs(b["id"])
+        left = launcher.leftovers(b["id"]) + [f"session {x}" for x in jam.stop_runs(names)]
+        left += [f"branch {x} on origin" for x in prci.remote_branches(b, r)]
+    except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
+        return {"ok": False, "id": b["id"], "state": "failed", **_gh(e), "stoppedRuns": stopped, "closed": closed, "removed": removed,
+                "note": f"stopping: {str(e)[:300]}; nothing reported, the next pass tries again"}
+    if left:
+        return {"ok": False, "id": b["id"], "state": "failed", "stoppedRuns": stopped, "closed": closed, "removed": removed, "left": left,
+                "note": f"stopping: still there: {', '.join(left)[:300]}; nothing reported, the next pass tries again"}
+    note = (f"stopped and cleared: {len(stopped)} run{'' if len(stopped) == 1 else 's'} stopped, "
+            f"{', '.join(closed) + ' closed' if closed else 'no open PR'}, {len(removed)} branch{'' if len(removed) == 1 else 'es'}/worktree{'' if len(removed) == 1 else 's'}/brief{'' if len(removed) == 1 else 's'} removed; back to {to}")
+    out = {"ok": True, "id": b["id"], "state": "stopped", "to": to, "stoppedRuns": stopped, "closed": closed, "removed": removed, "note": note}
+    try:
+        s.report({"id": b["id"], "status": to, "note": note, "stopped": {"stoppedRuns": stopped, "closed": closed, "removed": removed}}, by)
+    except Exception as e:  # noqa: BLE001 — everything is gone; the report tries again next pass (a stop is idempotent)
+        out.update(ok=False, state="failed", refused=_refusal(e))
+    return out
+
+
 # What the driver's last pass did (posted by drive.py on the host; memory only, never a file: the moves themselves are
 # in Build Studio's store).
-DRIVER: dict[str, Any] = {}
+DRIVER: dict[str, Any] = {}        # the live lane's last pass
+TEST_DRIVER: dict[str, Any] = {}   # the test lane's last pass
 DRIVER_SILENT_S = 10 * 60
 
 
-def driver_seen(p: dict[str, Any]) -> dict[str, Any]:
+def driver_seen(p: dict[str, Any], lane: str = "live") -> dict[str, Any]:
     keep = {k: p.get(k) for k in ("at", "did", "stuck", "fixing", "signin", "note", "paused", "host") if k in p}
+    if isinstance(p.get("throttle"), dict):  # the host's load and whether the throttle slowed the runs (server/throttle.py)
+        keep["throttle"] = {k: p["throttle"][k] for k in ("on", "perCpu", "memAvailPct", "runs", "note") if k in p["throttle"]}
     keep["did"] = [str(x)[:300] for x in (keep.get("did") or [])][:20]
     keep["stuck"] = [{k: str(v)[:300] for k, v in x.items() if k in ("id", "title", "why", "doing")} for x in (keep.get("stuck") or []) if isinstance(x, dict)][:10]
     keep["fixing"] = [{k: str(v)[:300] for k, v in x.items() if k in ("id", "title", "why", "doing")} for x in (keep.get("fixing") or []) if isinstance(x, dict)][:10]
-    keep["signin"] = [{k: str(v)[:300] for k, v in x.items() if k in ("id", "title", "account", "state", "why", "doing")} for x in (keep.get("signin") or []) if isinstance(x, dict)][:10]
+    keep["signin"] = [{k: str(v)[:300] for k, v in x.items() if k in ("id", "title", "account", "state", "why", "doing", "kind")} for x in (keep.get("signin") or []) if isinstance(x, dict)][:10]
     keep["seenAt"] = time.time()
-    DRIVER.clear()
-    DRIVER.update(keep)
-    return dict(DRIVER)
+    d = TEST_DRIVER if lane == "test" else DRIVER
+    d.clear()
+    d.update(keep)
+    return dict(d)
+
+
+def test_lane_status() -> dict[str, Any]:
+    """The test lane as the pipeline sees it: its brake (own pause and slot) and the driver's last pass there."""
+    with use_lane("test"):
+        c = studio().control()
+    d = dict(TEST_DRIVER)
+    last = "no pass yet" if not d else f"last pass {int(time.time() - float(d.get('seenAt') or 0)) // 60} min ago: {'; '.join(d.get('did') or []) or 'nothing to do'}"
+    state = "paused" if c.get("paused") else ("stuck" if d.get("stuck") else "working" if c.get("active") else "ready")
+    return {"lane": "test", "state": state, "control": c, "driver": d,
+            "note": f"Test lane: {c.get('active', 0)} of {c.get('cap')} running" + (" (paused)" if c.get("paused") else "") + f"; {last}."}
 
 
 def open_fix(b: dict[str, Any]) -> tuple[int, dict[str, Any]] | None:
@@ -728,7 +1037,7 @@ class Adapter:
     id = "pipeline-v1"
     label = "Pipeline v1"
     built = True
-    PARTS = ["splitter", "runner plan", "step launch", "step finish", "jam fix", "pr", "ci watch", "fix run", "fix pr", "fix merge", "lander", "driver"]
+    PARTS = ["splitter", "runner plan", "step launch", "step finish", "jam fix", "pr", "ci watch", "fix run", "fix pr", "fix merge", "lander", "driver", "test lane", "stop"]
 
     def status(self) -> dict[str, Any]:
         try:
@@ -754,10 +1063,16 @@ class Adapter:
                 drv += ". Waiting for an account: " + "; ".join(f"{x.get('title') or x.get('id')}: {x.get('why')}" for x in held)
             if d.get("fixing") and ago <= DRIVER_SILENT_S:
                 drv += ". Fixing itself: " + "; ".join(f"{x.get('title') or x.get('id')}: {x.get('doing')}" for x in d["fixing"])
+            if (d.get("throttle") or {}).get("on") and ago <= DRIVER_SILENT_S:
+                drv += f". Throttled: {d['throttle'].get('note')}"
         if c.get("paused"):
             state = "paused"
+        try:
+            test = test_lane_status()
+        except (RuntimeError, TypeError) as e:   # a Build Studio without lanes
+            test = {"lane": "test", "state": "error", "note": f"no test lane: {str(e)[:200]}"}
         return {"id": self.id, "label": self.label, "built": True, "state": state, "parts": self.PARTS, "driver": d,
-                "control": c, "note": f"{drv}. Brake: {brake}."}
+                "control": c, "testLane": test, "note": f"{drv}. Brake: {brake}."}
 
     def accept(self, item: dict[str, Any]) -> dict[str, Any]:
         rules = item.get("rules") or []
@@ -765,6 +1080,8 @@ class Adapter:
                 "note": f"Accepted ({len(item.get('steps') or [])} steps, {len(rules)} rules); the driver takes it when the brake allows."}
 
     def recall(self, item: dict[str, Any]) -> dict[str, Any]:
+        if item.get("stop"):   # a running build: the driver on the host stops it (stop) on its next pass
+            return {"ok": True, "state": "stopping", "note": "Stopping: on its next pass the driver stops its runs, closes its PRs, deletes its branches and worktrees, then reports it back"}
         return {"ok": True, "state": "recalled", "note": "Recalled before it was split"}
 
 
@@ -787,6 +1104,13 @@ async def _body(request: Request) -> dict[str, Any]:
     return b
 
 
+def _lane(b: dict[str, Any]) -> str:
+    lane = str(b.get("lane") or "live")
+    if lane not in LANES:
+        raise HTTPException(400, f"lane is one of {', '.join(LANES)}")
+    return lane
+
+
 @router.get("/status")
 def route_status() -> dict[str, Any]:
     return {"ok": True, **ADAPTER.status()}
@@ -797,7 +1121,8 @@ async def route_split_next(request: Request) -> dict[str, Any]:
     b = await _body(request)
     u = getattr(request.state, "axf_user", None)
     try:
-        return split_next(bool(b.get("dryRun")), by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
+        with use_lane(_lane(b)):
+            return split_next(bool(b.get("dryRun")), by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
     except RuntimeError as e:
         raise HTTPException(503, str(e)) from None
 
@@ -806,7 +1131,8 @@ async def route_split_next(request: Request) -> dict[str, Any]:
 async def route_launch_plan(request: Request) -> dict[str, Any]:
     b = await _body(request)
     try:
-        return launch_plan(str(b.get("id") or "")[:80], str(b.get("step") or "")[:80])
+        with use_lane(_lane(b)):
+            return launch_plan(str(b.get("id") or "")[:80], str(b.get("step") or "")[:80])
     except RuntimeError as e:
         raise HTTPException(503, str(e)) from None
 
@@ -816,9 +1142,10 @@ async def route_finish_step(request: Request) -> dict[str, Any]:
     b = await _body(request)
     u = getattr(request.state, "axf_user", None)
     try:
-        return finish_step(str(b.get("id") or "")[:80], str(b.get("step") or "")[:80], str(b.get("since") or "")[:40],
-                           ok=b.get("ok", True) is not False, result=str(b.get("result") or "")[:500],
-                           dry_run=bool(b.get("dryRun")), by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
+        with use_lane(_lane(b)):
+            return finish_step(str(b.get("id") or "")[:80], str(b.get("step") or "")[:80], str(b.get("since") or "")[:40],
+                               ok=b.get("ok", True) is not False, result=str(b.get("result") or "")[:500],
+                               dry_run=bool(b.get("dryRun")), by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
     except RuntimeError as e:
         raise HTTPException(503, str(e)) from None
 
@@ -828,7 +1155,8 @@ async def route_run_step(request: Request) -> dict[str, Any]:
     b = await _body(request)
     u = getattr(request.state, "axf_user", None)
     try:
-        return run_step(str(b.get("id") or "")[:80], str(b.get("step") or "")[:80], by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
+        with use_lane(_lane(b)):
+            return run_step(str(b.get("id") or "")[:80], str(b.get("step") or "")[:80], by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
     except RuntimeError as e:
         raise HTTPException(503, str(e)) from None
 
@@ -838,7 +1166,8 @@ async def route_collect(request: Request) -> dict[str, Any]:
     b = await _body(request)
     u = getattr(request.state, "axf_user", None)
     try:
-        return collect(str(b.get("id") or "")[:80], by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
+        with use_lane(_lane(b)):
+            return collect(str(b.get("id") or "")[:80], by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
     except RuntimeError as e:
         raise HTTPException(503, str(e)) from None
 
@@ -848,7 +1177,8 @@ async def route_open_pr(request: Request) -> dict[str, Any]:
     b = await _body(request)
     u = getattr(request.state, "axf_user", None)
     try:
-        return open_pr(str(b.get("id") or "")[:80], bool(b.get("dryRun")), by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
+        with use_lane(_lane(b)):
+            return open_pr(str(b.get("id") or "")[:80], bool(b.get("dryRun")), by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
     except RuntimeError as e:
         raise HTTPException(503, str(e)) from None
 
@@ -858,7 +1188,8 @@ async def route_check_ci(request: Request) -> dict[str, Any]:
     b = await _body(request)
     u = getattr(request.state, "axf_user", None)
     try:
-        return check_ci(str(b.get("id") or "")[:80], by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
+        with use_lane(_lane(b)):
+            return check_ci(str(b.get("id") or "")[:80], by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
     except RuntimeError as e:
         raise HTTPException(503, str(e)) from None
 
@@ -868,7 +1199,8 @@ async def route_fix_pr(request: Request) -> dict[str, Any]:
     b = await _body(request)
     u = getattr(request.state, "axf_user", None)
     try:
-        return fix_pr(str(b.get("id") or "")[:80], bool(b.get("dryRun")), by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
+        with use_lane(_lane(b)):
+            return fix_pr(str(b.get("id") or "")[:80], bool(b.get("dryRun")), by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
     except RuntimeError as e:
         raise HTTPException(503, str(e)) from None
 
@@ -878,7 +1210,8 @@ async def route_collect_fix(request: Request) -> dict[str, Any]:
     b = await _body(request)
     u = getattr(request.state, "axf_user", None)
     try:
-        return collect_fix(str(b.get("id") or "")[:80], bool(b.get("dryRun")), by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
+        with use_lane(_lane(b)):
+            return collect_fix(str(b.get("id") or "")[:80], bool(b.get("dryRun")), by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
     except RuntimeError as e:
         raise HTTPException(503, str(e)) from None
 
@@ -888,7 +1221,8 @@ async def route_merge_fix(request: Request) -> dict[str, Any]:
     b = await _body(request)
     u = getattr(request.state, "axf_user", None)
     try:
-        return merge_fix(str(b.get("id") or "")[:80], bool(b.get("dryRun")), by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
+        with use_lane(_lane(b)):
+            return merge_fix(str(b.get("id") or "")[:80], bool(b.get("dryRun")), by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
     except RuntimeError as e:
         raise HTTPException(503, str(e)) from None
 
@@ -898,7 +1232,8 @@ async def route_land(request: Request) -> dict[str, Any]:
     b = await _body(request)
     u = getattr(request.state, "axf_user", None)
     try:
-        return land(str(b.get("id") or "")[:80], bool(b.get("dryRun")), by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
+        with use_lane(_lane(b)):
+            return land(str(b.get("id") or "")[:80], bool(b.get("dryRun")), by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
     except RuntimeError as e:
         raise HTTPException(503, str(e)) from None
 
@@ -908,22 +1243,38 @@ async def route_give_up(request: Request) -> dict[str, Any]:
     b = await _body(request)
     u = getattr(request.state, "axf_user", None)
     try:
-        return give_up(str(b.get("id") or "")[:80], str(b.get("why") or "")[:300], by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
+        with use_lane(_lane(b)):
+            return give_up(str(b.get("id") or "")[:80], str(b.get("why") or "")[:300], by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
+    except RuntimeError as e:
+        raise HTTPException(503, str(e)) from None
+
+
+@router.post("/stop")
+async def route_stop(request: Request) -> dict[str, Any]:
+    """Stop a build Build Studio was asked to pull back and clear what it left: {id?, dryRun?, lane?} (stop)."""
+    b = await _body(request)
+    u = getattr(request.state, "axf_user", None)
+    try:
+        with use_lane(_lane(b)):
+            return stop(str(b.get("id") or "")[:80], bool(b.get("dryRun")), by=f"pipeline-v1 ({getattr(u, 'name', '') or 'console'})")
     except RuntimeError as e:
         raise HTTPException(503, str(e)) from None
 
 
 @router.post("/driver")
 async def route_driver(request: Request) -> dict[str, Any]:
-    """What the driver's last pass on the host did: {at, did: [..], stuck: [{id, title, why}], fixing?, signin?, note?, paused?, host?}."""
-    return {"ok": True, "driver": driver_seen(await _body(request))}
+    """What the driver's last pass on the host did: {at, did: [..], stuck: [{id, title, why}], fixing?, signin?, note?, paused?, host?,
+    lane?: live (default) | test}."""
+    b = await _body(request)
+    return {"ok": True, "lane": _lane(b), "driver": driver_seen(b, _lane(b))}
 
 
 @router.post("/next-steps")
 async def route_next_steps(request: Request) -> dict[str, Any]:
     b = await _body(request)
     try:
-        return next_steps(str(b.get("id") or "")[:80])
+        with use_lane(_lane(b)):
+            return next_steps(str(b.get("id") or "")[:80])
     except RuntimeError as e:
         raise HTTPException(503, str(e)) from None
 

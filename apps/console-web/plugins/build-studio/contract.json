@@ -33,7 +33,39 @@
     "description": "The brake on the pipeline (model.room): while paused, pipeline/next hands out nothing and a report that starts a build (queued -> splitting or building) is refused; builds already started keep reporting. How many builds may be in the pipeline at once is a Build Studio setting kept on the store (POST pipeline/cap, the Orchestrator's Builds at once picker, voice 'set builds at once to 2'); this file keeps only its default and the allowed range (`cap`: default, min, max). Lowering it never stops a running build, the queue just waits. Every change is recorded (who, when, from, to). `fixCap` = how many fix PRs one build may get; a report with one more is refused (report the build failed instead).",
     "cap": { "default": 2, "min": 1, "max": 5 },
     "fixCap": 3,
-    "starts": ["splitting", "building"]
+    "starts": ["splitting", "building"],
+    "emergency": {
+      "description": "The emergency lane (live line only): an emergency send that finds every slot full still starts right away in one of these extra slots past builds at once (model.take; the build carries emergencyLane: true while it holds one). Only emergency sends may use them; the rest of the queue waits for builds at once as before, and pause still stops every start.",
+      "slots": 1
+    },
+    "sameFiles": {
+      "description": "Two builds never fight over the same files (model._pick, model.files_of): a queued build that lists a file a build in the pipeline lists (its steps' files and its fix PRs' touches, any lane, only builds that land on main) is held and the next queued build that touches none of them starts instead; a later build touching a held build's files waits behind it, never jumps it. A held build keeps its place and starts the moment the build it waits on is over. A start report for a held build is refused (409). `held` on the brake lists each held build, what it waits on and which files. Emergency sends and builds that list no files are never held (the merge-conflict fix catches what slips through)."
+    },
+    "stop": {
+      "description": "Recall or stop a running build (POST recall {id, to?} on a build in the pipeline; voice 'recall X' / 'stop X'). Build Studio only asks: the build gets `stop` {to, by, at, why, from} and keeps its status and slot (nothing else starts on its files) while the pipeline stops its headless runs (steps, jam-fix tries, fix runs), closes its open PR and fix PRs, deletes its branches on origin and removes its worktrees, local branches and brief files. Then the pipeline reports status = stop.to (and `stopped` {stoppedRuns, closed, removed}): the build is back there with every step to do, its PR, CI and fix PRs cleared from the build and kept once in build.stopped. While asked to stop the pipeline may only report it stopped or failed; any other move is refused. Never while landing (the merge into main is under way).",
+      "to": ["planned", "pending"],
+      "never": ["landing"]
+    }
+  },
+  "lanes": {
+    "description": "Lanes never share a queue, a brake or a slot (model.control(doc, lane)). `live` is the queue every plan goes to by default, under pipelineControl (its cap is the Builds at once setting). `test` is the test lane: a plan sent there (send {to: queued, lane: test}) is a real build through the installed pipeline (real worktrees, headless runs, PRs and CI) in its own queue, under its own pause and its own fixed cap, so test builds run while live builds hold the live line. A test build never lands on main: `ends` are where it is over and holds no slot (built is its end; a report that would move it to landing is refused). Every trip of a test build through the pipeline is one row in the test log (axf-data table build_studio_test_log, plugins/build-studio/test-log/<run>.json): who sent it, every report (status, steps, PR, CI, fix PRs) and how it ended.",
+    "list": [
+      { "id": "live", "label": "Live queue", "help": "The pipeline's live line: plans sent to queued. Builds at once is its setting." },
+      { "id": "test", "label": "Test lane", "help": "Real builds through the real pipeline, separate from the live queue: its own queue, pause and slot. Test builds never land on main; every run is recorded in the test log." }
+    ],
+    "test": {
+      "cap": 1,
+      "fixCap": 3,
+      "ends": ["built", "landed", "failed"],
+      "land": {
+        "description": "A test build sent with land: true (send {to: queued, lane: test, land: true}; voice 'send X to the test lane and land it') is the happy-path drill: it goes all the way like a live build (queued, split, steps, PR, CI green, merged into main, landed) in the test lane's own queue and slot, holding the slot until one of these ends. Without it a test build never lands.",
+        "ends": ["landed", "failed"]
+      }
+    },
+    "testLog": {
+      "states": ["running", "built", "failed", "landed", "recalled"],
+      "eventKinds": ["sent", "status", "step", "pr", "ci", "fix", "merged", "note", "recalled"]
+    }
   },
   "stepStatuses": ["todo", "running", "done", "failed", "skipped"],
   "stepBrief": {

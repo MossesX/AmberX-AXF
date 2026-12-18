@@ -2098,6 +2098,32 @@
       }
     },
     {
+      "name": "stream-json: a clean run whose closing summary says the words is not a limit",
+      "exit": 0,
+      "stdout": "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-fable-5-2\",\"content\":[{\"type\":\"text\",\"text\":\"Done: a run that is out of credit or says usage limit reached now waits.\"}]}}\n{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\":\"Done: a run that is out of credit or says usage limit reached now waits.\"}",
+      "stderr": "",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "none",
+        "resetAt": "",
+        "model": "",
+        "match": ""
+      }
+    },
+    {
+      "name": "stream-json: a limit that ended the turn after the model spoke is still a limit",
+      "exit": 0,
+      "stdout": "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-fable-5-2\",\"content\":[{\"type\":\"text\",\"text\":\"Working on it.\"}]}}\n{\"type\":\"assistant\",\"message\":{\"model\":\"<synthetic>\",\"content\":[{\"type\":\"text\",\"text\":\"You've hit your weekly limit ∙ resets Dec 1, 3am (UTC)\"}]}}\n{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\":\"You've hit your weekly limit ∙ resets Dec 1, 3am (UTC)\"}",
+      "stderr": "",
+      "now": "2026-11-30T10:00:00.000Z",
+      "result": {
+        "kind": "usage-limit",
+        "resetAt": "2026-12-01T03:00:00.000Z",
+        "model": "",
+        "match": "You've hit your weekly limit ∙ resets Dec 1, 3am (UTC)"
+      }
+    },
+    {
       "name": "stream-json: a tool result with the words is not a limit",
       "exit": 1,
       "stdout": "{\"type\":\"user\",\"message\":{\"content\":[{\"type\":\"tool_result\",\"content\":\"Credit balance is too low\"}]}}",

@@ -53,6 +53,8 @@ export interface Item {
   emergency: boolean; queueRank: number; createdAt: string; updatedAt: string; statusAt: string; sentAt: string; startedAt: string; finishedAt: string; by: string;
   steps: Step[]; build: Build; history: History[]; pr?: number;
   label: string; tone: string; stage: StatusDef['stage']; next: Status[]; editable: boolean; stepsDone: number;
+  /** recall on a running build: the pipeline stops it, clears its PRs, branches and worktrees, then reports it back to `to` */
+  stop?: { to: 'planned' | 'pending'; by: string; at: string; why: string; from: string }; /** recall may stop it now (running, not landing) */ canStop?: boolean;
 }
 export interface Pipeline { id: string; label?: string; built: boolean; state: string; note: string }
 /** One row of the rules table (server/rules.py): only rules that are on reach a build, in this order. */
