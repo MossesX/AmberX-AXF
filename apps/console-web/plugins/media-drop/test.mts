@@ -2,7 +2,10 @@
 /**
  * Self-test for Media Drop's pure parts (web/core.ts): names, kinds, how sizes read, the file list, and the upload
  * queue against a stand-in server that drops connections, refuses pieces at the wrong place and forgets uploads, and
- * the Voice Cut tool against a stand-in server (listen once, re-plan on a moved choice, cut, stop, fail, forget).
+ * the Voice Cut tool against a stand-in server (listen once, re-plan on a moved choice, cut, stop, fail, forget), and
+ * the tools (web/tools.ts): which files a tool takes, its settings, the Run tool menu items and the Tools tab's store,
+ * including that a tool whose plugin was uninstalled is gone from the menu and the tab, and Voice Clean's presets
+ * (web/voiceclean.ts): picking one fills the settings, a moved setting makes it Custom, save, delete, and a run that keeps one.
  * Run: node --experimental-strip-types apps/console-web/plugins/media-drop/test.mts   (or npx -y tsx …)
  */
 import {
@@ -343,6 +346,271 @@ const idle = async (n = 12) => { for (let i = 0; i < n; i++) await tick(); };
   const ups = [{ key: 'inbox/a.mp4:10', folder: 'inbox', name: 'a.mp4', state: 'sending' }, { key: 'clips/a.mp4:20', folder: 'clips', name: 'a.mp4', state: 'paused' }, { key: 'inbox/b.mov:5', folder: 'inbox', name: 'b.mov', state: 'done' }] as never[];
   eq([uploadsNamed(ups, 'A.MP4').length, uploadsNamed(ups, 'clips/a.mp4').length, uploadsNamed(ups, 'inbox-b-mov-5').length, uploadsNamed(ups, '').length, uploadsNamed(ups, 'c.mp4').length], [2, 1, 1, 0, 0], 'an upload by name, by folder/name or by the id in its buttons');
   eq(['pause', 'resume', 'cancel'].map((v) => ups.map((u) => uploadCan(u, v as never))), [[true, false, false], [false, true, false], [true, true, false]], 'a command can do to an upload what its row offers');
+}
+
+// tools (web/tools.ts): which files a tool takes, its settings, the Run tool menu, and the store behind the Tools tab
+{
+  const { TOOL_DIALOG, acceptsLabel, cleanValue, configurable, configureItems, configureLabel, createTools, declared, defaultsOf, jobSummary, outputLabel, runToolItems, settingNamed, settingsLine, takes, toolNamed, toolsFor, valueLabel } = await import('./web/tools.ts');
+  const tool = (id: string, name: string, accepts: string[], extra = {}) => ({ id, name, description: `${name} does it.`, icon: 'cut', accepts, settings: [], outputs: { kind: 'file', description: '' }, opens: '', owner: 'media-drop', runs: true, ...extra });
+  const cut = tool('voice-cut', 'Voice Cut', ['video/*', 'audio/*', '.mkv'], { opens: 'mediadrop.voice-cut', settings: [
+    { key: 'buffer', label: 'Buffer before and after', kind: 'number', default: 10, min: 0, max: 300, step: 1, unit: ' s' },
+    { key: 'mode', label: 'Mode', kind: 'choice', default: 'fast', options: [{ value: 'fast', label: 'Fast' }, { value: 'best', label: 'Best quality' }] },
+    { key: 'keep', label: 'Keep the sound', kind: 'toggle', default: true },
+    { key: 'note', label: 'Note', kind: 'text', default: '' }] });
+  const hash = tool('hash', 'Checksum', ['*'], { owner: 'other-plugin', outputs: { kind: 'text', description: '' } });
+  const shout = tool('shout', 'Shout', ['text/plain'], { owner: 'other-plugin' });
+  const all = [cut, hash, shout];
+  const f = (name: string, type: string, folder = 'clips') => ({ folder, name, type, size: 1, modified: '', path: `/x/${folder}/${name}` });
+  eq([takes(cut, f('a.mp4', 'video/mp4')), takes(cut, f('A.MKV', 'application/octet-stream')), takes(cut, f('a.pdf', 'application/pdf')), takes(shout, f('a.txt', 'text/plain')), takes(shout, f('a.md', 'text/markdown')), takes(hash, f('x', ''))],
+    [true, true, false, true, false, true], 'a tool takes a file by its type, by its ending, or any file');
+  eq([toolsFor(all, f('a.mp4', 'video/mp4')).map((t) => t.id), toolsFor(all, f('a.txt', 'text/plain')).map((t) => t.id)], [['voice-cut', 'hash'], ['hash', 'shout']], 'the tools that take a file, in the list\'s order');
+  eq(runToolItems(all, f('a.mp4', 'video/mp4')), [
+    { id: 'media-drop-file-tool-voice-cut', label: 'Voice Cut…', icon: 'cut', action: 'mediadrop.tool:voice-cut:clips/a.mp4' },
+    { id: 'media-drop-file-tool-hash', label: 'Checksum', icon: 'cut', action: 'mediadrop.tool-run:hash:clips/a.mp4' }], 'Run tool lists them: one with settings or its own screen opens ready (…), one with neither runs at once');
+  eq([runToolItems(all.filter((t) => t.owner !== 'other-plugin'), f('a.txt', 'text/plain')), runToolItems([], f('a.mp4', 'video/mp4'))], [[], []], 'a tool whose plugin is gone is not in the menu; no tool for a file = no items');
+  // settings open in a dialog, never on the screen: Configure items, the one line the screen shows, what a tool must declare
+  eq([TOOL_DIALOG, configurable(cut), configurable(hash), configureLabel(cut)], ['media-drop.tool-settings', true, false, 'Configure Voice Cut…'], 'a tool with settings is configured in the one tool settings dialog');
+  eq(configureItems(all, f('a.mp4', 'video/mp4')), [{ id: 'media-drop-tool-configure-voice-cut', label: 'Configure Voice Cut…', icon: 'settings', action: 'mediadrop.tool-configure:voice-cut:clips/a.mp4' }], 'a file\'s menu: Configure … for each tool that takes it and has settings, with the file picked');
+  eq([configureItems(all).map((i) => i.action), configureItems([hash, shout])], [['mediadrop.tool-configure:voice-cut'], []], 'no file: every tool with settings; a tool without settings has no Configure item');
+  eq([settingsLine(hash, {}), settingsLine(cut, defaultsOf(cut)), settingsLine(cut, { ...defaultsOf(cut), buffer: 25, keep: false }), settingsLine({ settings: [cut.settings[0]] }, {})],
+    ['No settings: it runs as it is.', 'All 4 settings are at their defaults.', '2 of 4 changed: Buffer before and after 25 s, Keep the sound Off.', 'Its one setting is at its default.'], 'the screen says how a tool is set up in one line, with no control');
+  const loose = tool('loose', 'Loose', ['*'], { owner: 'other-plugin', settings: [{ key: 'ok', label: 'Fine', kind: 'toggle', default: false }, { key: 'odd', label: 'Odd', kind: 'colour', default: '' }, { key: 'pick', label: 'Pick', kind: 'choice', default: '' }, { label: 'No key', kind: 'text', default: '' }, null] });
+  eq([declared(loose).settings.map((s) => s.key), declared(cut) === cut, declared({ ...hash, settings: undefined }).settings], [['ok'], true, []], 'a tool another plugin added has only the settings it declares in a form the dialog draws (a known kind, a key, options on a choice)');
+  eq([acceptsLabel(cut), acceptsLabel(hash), outputLabel(hash), outputLabel({ outputs: { kind: 'file', description: 'A cut clip.' } })], ['videos, recordings, .mkv', 'any file', 'Text.', 'A cut clip.'], 'what a tool takes and makes, in words');
+  eq([toolNamed(all, 'voice-cut')?.id, toolNamed(all, 'Voice Cut')?.id, toolNamed(all, 'voicecut')?.id, toolNamed(all, 'checksum')?.id, toolNamed(all, 'nope'), toolNamed(all, '')], ['voice-cut', 'voice-cut', 'voice-cut', 'hash', null, null], 'a tool by its id or its name, however it is typed');
+  eq([settingNamed(cut, 'buffer')?.key, settingNamed(cut, 'Keep the sound')?.key, settingNamed(cut, 'nope')], ['buffer', 'keep', null], 'a setting by its key or its label');
+  const [buffer, mode, keep, note] = cut.settings;
+  eq([cleanValue(buffer, '25'), cleanValue(buffer, 301), cleanValue(buffer, 'lots'), cleanValue(buffer, '')], [{ value: 25 }, { error: 'Buffer before and after goes from 0 to 300.' }, { error: 'Buffer before and after takes a number.' }, { error: 'Buffer before and after takes a number.' }], 'a number setting is read and kept in range');
+  eq([cleanValue(mode, 'best'), cleanValue(mode, 'Best quality'), cleanValue(mode, 'slow')], [{ value: 'best' }, { value: 'best' }, { error: 'Mode is one of: Fast, Best quality.' }], 'a choice by its value or its label');
+  eq([cleanValue(keep, 'off'), cleanValue(keep, true), cleanValue(keep, 'maybe'), cleanValue(note, 7)], [{ value: false }, { value: true }, { error: 'Keep the sound is on or off.' }, { value: '7' }], 'a toggle is on or off; text is taken as it is');
+  eq([defaultsOf(cut), valueLabel(buffer, 10), valueLabel(mode, 'best'), valueLabel(keep, false)], [{ buffer: 10, mode: 'fast', keep: true, note: '' }, '10 s', 'Best quality', 'Off'], 'defaults, and how values read');
+
+  // the store against a stand-in server
+  const server = { tools: all, log: [] as string[], jobs: new Map(), fail: '',
+    list: async () => server.tools,
+    run: async (id: string, folder: string, name: string, settings: unknown) => { server.log.push(`run ${id} ${folder}/${name} ${JSON.stringify(settings)}`); const j = { id: 'j1', tool: id, toolName: all.find((t) => t.id === id)!.name, folder, name, phase: 'running', progress: 0.2, message: 'Working' }; server.jobs.set('j1', j); return j; },
+    job: async (id: string) => { const j = server.jobs.get(id); return server.fail ? { ...j, phase: 'error', error: server.fail, message: server.fail } : { ...j, phase: 'done', progress: 1, message: 'Saved a_cut.mp4', files: [f('a_cut.mp4', 'video/mp4')] }; },
+    stop: async (id: string) => { server.log.push(`stop ${id}`); return { stopping: true }; } };
+  const saved: string[] = [];
+  const t = createTools({ server, onSaved: (files) => saved.push(...files.map((x) => x.name)), sleep: async () => {}, pollMs: 0 });
+  eq([t.get().tab, t.get().loaded, t.get().tool], ['files', false, ''], 'the store starts on the Files tab with nothing read');
+  await t.load();
+  eq([t.get().loaded, t.get().tools.length, t.get().tool, t.get().values.buffer, t.get().moved], [true, 3, 'voice-cut', 10, false], 'the list is read; the first tool is picked with its defaults');
+  await t.run();
+  eq([t.get().error, server.log], ['Pick a file first.', []], 'without a file nothing is sent');
+  t.show('voice-cut', 'clips/a.mp4');
+  eq([t.get().tab, t.get().file], ['tools', 'clips/a.mp4'], 'showing a tool with a file opens the Tools tab with both picked');
+  eq([t.set('buffer', '25'), t.set('buffer', 999), t.set('nope', 1), t.get().values.buffer, t.get().moved], ['', 'Buffer before and after goes from 0 to 300.', 'Pick a tool first.', 25, true], 'a setting moves when its value can be taken, and says why when not');
+  t.pick('hash'); t.pick('voice-cut');
+  eq([t.get().values.buffer, t.get().moved], [25, true], 'another tool and back keeps what was moved');
+  t.reset();
+  eq([t.get().values.buffer, t.get().moved], [10, false], 'defaults puts it back');
+  t.set('buffer', 5);
+  await t.run();
+  eq([server.log.at(-1), t.get().job?.phase, t.get().job?.files?.[0]?.name, saved, jobSummary(t.get().job!)], ['run voice-cut clips/a.mp4 {"buffer":5,"mode":"fast","keep":true,"note":""}', 'done', 'a_cut.mp4', ['a_cut.mp4'], 'Voice Cut saved a_cut.mp4 in clips.'], 'a run sends the tool, the file and this run\'s settings, follows the job and says what it made');
+  server.fail = 'No voice found.';
+  await t.run();
+  eq([t.get().job?.phase, t.get().error], ['error', 'No voice found.'], 'a failed job says why in plain words');
+  server.fail = '';
+  // the plugin that added two of the tools is uninstalled: the next read drops them, and the picked one with them
+  t.pick('shout'); t.set('nope', 1);
+  server.tools = all.filter((x) => x.owner !== 'other-plugin');
+  await t.load();
+  eq([t.get().tools.map((x) => x.id), t.get().tool], [['voice-cut'], 'voice-cut'], 'when a plugin is uninstalled its tools are gone on the next read, and a picked one is let go of');
+  server.tools = [];
+  await t.load();
+  eq([t.get().tools, t.get().tool, t.get().values], [[], '', {}], 'no tools at all leaves nothing picked');
+  t.setTab('files'); t.setTab('nope' as never);
+  eq(t.get().tab, 'files', 'only the page\'s own tabs can show');
+}
+
+// Voice Clean's presets (web/voiceclean.ts) on the tools store, against a stand-in server
+{
+  const { createTools } = await import('./web/tools.ts');
+  const { CUSTOM, cleanName, createVoiceClean, matches, presetKeys, presetNamed, settingsOf } = await import('./web/voiceclean.ts');
+  const settings = (names: string[]) => [
+    { key: 'preset', label: 'Preset', kind: 'choice', default: 'custom', options: [{ value: 'custom', label: 'Custom' }, ...names.map((n) => ({ value: n, label: n }))] },
+    { key: 'boost', label: 'Voice boost', kind: 'number', default: 2, min: 0.5, max: 6, step: 0.25 },
+    { key: 'loudness', label: 'Loudness', kind: 'choice', default: 'even', options: [{ value: 'even', label: 'Evened out' }, { value: 'podcast', label: 'Podcast' }] },
+    { key: 'cutGaps', label: 'Remove the parts with no voice', kind: 'toggle', default: false },
+    { key: 'savePreset', label: 'Save as preset', kind: 'text', default: '' }];
+  const clean = (names: string[]) => ({ id: 'voice-clean', name: 'Voice Clean', description: '', icon: 'mic', accepts: ['audio/*'], settings: settings(names), outputs: { kind: 'files', description: '' }, opens: '', owner: 'media-drop', runs: true });
+  const other = { ...clean([]), id: 'other', name: 'Other', settings: [] };
+  const server = { rows: [{ name: 'Loud music', settings: { boost: 4, loudness: 'podcast', cutGaps: false } }] as { name: string; settings: Record<string, unknown> }[], log: [] as string[], phase: 'done', keepOnRun: true,
+    list: async () => [clean(server.rows.map((r) => r.name)), other],
+    run: async (id: string, folder: string, name: string, given: Record<string, unknown>) => {
+      server.log.push(`run ${JSON.stringify(given)}`);
+      if (given.savePreset && server.keepOnRun) { const { preset: _p, savePreset, ...rest } = given; server.rows = [...server.rows.filter((r) => r.name !== savePreset), { name: String(savePreset), settings: rest }]; }
+      return { id: `j${server.log.length}`, tool: id, toolName: 'Voice Clean', folder, name, phase: 'queued', progress: 0, message: '' };
+    },
+    job: async (id: string) => ({ id, tool: 'voice-clean', toolName: 'Voice Clean', folder: 'a', name: 'b.opus', phase: server.phase, progress: 1, message: 'Saved', files: [] }),
+    stop: async () => ({ stopping: true }),
+    presets: async () => server.rows,
+    save: async (name: string, given: Record<string, unknown>) => { server.log.push(`save ${name} ${JSON.stringify(given)}`); const preset = { name, settings: given }; server.rows = [...server.rows.filter((r) => r.name.toLowerCase() !== name.toLowerCase()), preset]; return { preset, presets: server.rows }; },
+    remove: async (name: string) => { server.log.push(`remove ${name}`); server.rows = server.rows.filter((r) => r.name !== name); return { deleted: name, presets: server.rows }; } };
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  const t = createTools({ server, sleep: async () => {}, pollMs: 0 });
+  const v = createVoiceClean({ tools: t, server });
+  const tool = clean(['Loud music']);
+  eq([presetKeys(tool), settingsOf(tool, { boost: 3 }), matches(tool, { boost: 4, loudness: 'podcast' }, server.rows[0]), matches(tool, { boost: 4 }, server.rows[0]), presetNamed(server.rows, 'loud MUSIC')?.name, presetNamed(server.rows, 'x')],
+    [['boost', 'loudness', 'cutGaps'], { boost: 3, loudness: 'even', cutGaps: false }, true, false, 'Loud music', null], 'a preset holds every setting but the two about presets; the form matches one or not; a preset by its name however it is cased');
+  eq([cleanName('  Talk   show '), cleanName(''), cleanName('Custom'), 'error' in cleanName('x'.repeat(41))], [{ name: 'Talk show' }, { error: 'Give the preset a name.' }, { error: '"Custom" means the settings as they stand: pick another name.' }, true], 'a preset\'s name is tidied; none, custom and a long one are refused');
+  await v.refresh();
+  eq([t.get().tool, t.get().values.preset, v.presets().length], ['voice-clean', CUSTOM, 1], 'the presets are read; the form starts on Custom');
+  eq([t.set('preset', 'Loud music'), t.get().values], ['', { preset: 'Loud music', boost: 4, loudness: 'podcast', cutGaps: false, savePreset: '' }], 'picking a preset sets every other setting to it');
+  t.set('cutGaps', true);
+  eq([t.get().values.preset, t.get().values.boost, t.get().values.cutGaps], [CUSTOM, 4, true], 'moving a setting afterwards makes the choice Custom again and keeps the rest');
+  t.set('cutGaps', false); t.set('preset', 'loud music');
+  t.pick('other'); t.pick('voice-clean');
+  eq([t.get().values.preset, t.get().values.boost], ['Loud music', 4], 'a preset by any casing; another tool and back keeps it picked');
+  t.set('boost', 1.5);
+  eq(await v.save('  Talk   show '), { ok: true, message: 'Preset Talk show is saved.' }, 'save keeps what the form holds under a tidy name');
+  eq([server.log.at(-1), t.get().values.preset, t.current()?.settings[0].options?.map((o) => o.value)], ['save Talk show {"boost":1.5,"loudness":"podcast","cutGaps":false}', 'Talk show', ['custom', 'Loud music', 'Talk show']], 'the new preset is in the Preset choice and picked');
+  eq([await v.save(''), await v.save('custom'), server.rows.length], [{ ok: false, message: 'Give the preset a name.' }, { ok: false, message: '"custom" means the settings as they stand: pick another name.' }, 2], 'a name that can\'t be one saves nothing');
+  eq([await v.remove('talk show'), t.get().values.preset, t.get().values.boost, t.current()?.settings[0].options?.length], [{ ok: true, message: 'Preset Talk show is deleted.' }, CUSTOM, 1.5, 2], 'deleting the picked preset leaves the form as it was, on Custom, and takes it out of the choice');
+  eq([await v.remove('nope'), await v.remove(' ')], [{ ok: false, message: 'There is no preset nope.' }, { ok: false, message: 'Name the preset to delete.' }], 'a preset that is not there says so');
+  // a run that keeps its settings under a name
+  t.setFile('a/b.opus'); t.set('savePreset', 'From a run');
+  await t.run(); await tick(); await tick();
+  eq([server.log.at(-1), t.get().values.savePreset, t.get().values.preset, v.presets().map((x) => x.name)], ['run {"preset":"custom","boost":1.5,"loudness":"podcast","cutGaps":false,"savePreset":"From a run"}', '', 'From a run', ['Loud music', 'From a run']],
+    'Save as preset: the run carries the name, and once it is under way the form picks the new preset and the name empties');
+  server.keepOnRun = false; server.phase = 'error';
+  t.set('savePreset', 'Refused');
+  await t.run(); await tick(); await tick();
+  eq([t.get().values.savePreset, t.get().values.preset], ['Refused', 'From a run'], 'a name the server did not keep stays in its field');
+  t.set('savePreset', '');
+  // a preset deleted somewhere else: the next read lets go of it
+  server.rows = server.rows.filter((r) => r.name !== 'From a run');
+  await v.refresh();
+  eq([t.get().values.preset, t.get().values.boost], [CUSTOM, 1.5], 'a picked preset that is gone falls back to Custom, the settings stay');
+  v.stop();
+  t.set('preset', 'Loud music');
+  eq(t.get().values.boost, 1.5, 'once stopped it no longer follows the store');
+}
+
+// The two settings dialogs (Configure voice cut, Configure captions): the pure parts of web/voiceclean.ts and web/captions.ts
+{
+  const { createTools } = await import('./web/tools.ts');
+  const vcl = await import('./web/voiceclean.ts');
+  const cap = await import('./web/captions.ts');
+  const { fileMenu, sectionMenu } = await import('./web/menu.ts');
+  const { CUSTOM, SECTIONS, createVoiceClean, createVoiceCutSetup, grouped, changed, formatParts, parseParts, movePart, presetKeys, settingsOf } = vcl;
+  const num = (key: string, d: number) => ({ key, label: key, kind: 'number', default: d, min: 0, max: 100, step: 1 });
+  const mk = (id: string, name: string, names: string[], start: Record<string, unknown> = {}) => ({ id, name, description: '', icon: 'mic', accepts: ['audio/*', 'video/*'], outputs: { kind: 'files', description: '' }, opens: '', owner: 'media-drop', runs: true,
+    settings: [
+      { key: 'preset', label: 'Preset', kind: 'choice', default: 'custom', options: [{ value: 'custom', label: 'Custom' }, ...names.map((n) => ({ value: n, label: n }))] },
+      num('boost', 2), num('buffer', 10), num('threshold', 0), { key: 'cutGaps', label: 'Cut', kind: 'toggle', default: false },
+      { key: 'sections', label: 'Kept parts', kind: 'text', default: '' }, { key: 'size', label: 'Caption size', kind: 'choice', default: 'medium', options: [{ value: 'medium', label: 'Medium' }, { value: 'large', label: 'Large' }] },
+      { key: 'mystery', label: 'Not in a group', kind: 'toggle', default: false }, { key: 'savePreset', label: 'Save as preset', kind: 'text', default: '' },
+    ].map((x) => (x.key in start ? { ...x, default: start[x.key] } : x)) });   // the default preset is where every setting starts, as the server declares them
+  // each tool's presets are its own document on the server; the default preset is where the tool's settings start
+  const books: Record<string, { rows: { name: string; settings: Record<string, unknown>; default?: boolean }[] }> = { 'voice-clean': { rows: [] }, captions: { rows: [] } };
+  const first = (id: string) => books[id].rows.find((r) => r.default);
+  const toolsServer = {
+    list: async () => [mk('voice-cut', 'Voice Cut', []), ...(['voice-clean', 'captions'] as const).map((id) => mk(id, id === 'captions' ? 'Captions' : 'Voice Clean', books[id].rows.map((r) => r.name), first(id) ? { preset: first(id)!.name, ...first(id)!.settings } : {})), { ...mk('other', 'Other', []), settings: [num('x', 1)] }, { ...mk('bare', 'Bare', []), settings: [] }],
+    run: async () => ({ id: 'j', tool: 'voice-clean', toolName: 'Voice Clean', folder: 'a', name: 'b', phase: 'done', progress: 1, message: '' }), job: async () => { throw new Error('no'); }, stop: async () => ({}),
+  };
+  const presetServer = (id: string) => ({
+    presets: async () => books[id].rows,
+    save: async (name: string, settings: Record<string, unknown>) => { const was = books[id].rows.find((r) => r.name === name); const row = { name, settings, default: !!was?.default }; books[id].rows = [...books[id].rows.filter((r) => r.name !== name), row]; return { preset: row, presets: books[id].rows }; },
+    remove: async (name: string) => { books[id].rows = books[id].rows.filter((r) => r.name !== name); return { deleted: name, presets: books[id].rows }; },
+    rename: async (name: string, to: string) => { const row = books[id].rows.find((r) => r.name === name)!; row.name = to; return { preset: row, presets: books[id].rows }; },
+    setDefault: async (name: string) => { for (const r of books[id].rows) r.default = r.name === name; return { default: name, presets: books[id].rows }; },
+  });
+  const t = createTools({ server: toolsServer as never, sleep: async () => {}, pollMs: 0 });
+  const voice = createVoiceClean({ tools: t, server: presetServer('voice-clean') as never });
+  const caps = createVoiceClean({ tools: t, server: presetServer('captions') as never, toolId: 'captions', toolName: 'Captions' });
+  await t.load();
+  t.pick('voice-clean');
+  const tool = t.current()!;
+
+  // the groups of the dialog
+  const groups = grouped(tool, SECTIONS);
+  eq(groups.map((g) => [g.id, g.settings.map((x) => x.key)]), [['detection', ['buffer', 'threshold', 'sections']], ['level', ['boost']], ['output', ['cutGaps']], ['more', ['size', 'mystery']]],
+    'the dialog groups a tool\'s settings by section, in the tool\'s order; what is in no section shows under More, and the two preset settings are the preset bar\'s');
+  eq([SECTIONS.map((g) => g.title), cap.SECTIONS.map((g) => g.title)], [['Music removal', 'Voice detection', 'Cleanup', 'Voice level', 'Range', 'Output'], ['Transcription', 'Timing', 'Look of burned-in captions', 'Output', 'Voice Clean first']], 'the sections of Configure voice cut and of Configure captions');
+  check(new Set(SECTIONS.flatMap((g) => g.keys)).size === SECTIONS.flatMap((g) => g.keys).length && new Set(cap.SECTIONS.flatMap((g) => g.keys)).size === cap.SECTIONS.flatMap((g) => g.keys).length, 'no setting is in two sections');
+  t.set('boost', 4); t.set('cutGaps', true);
+  eq(groups.map((g) => changed(g.settings, t.get().values)), [0, 1, 1, 0], 'each section says how many of its settings were changed');
+
+  // presets: save, load, rename, the default, delete
+  eq([presetKeys(tool).includes('sections'), 'sections' in settingsOf(tool, { sections: '1-2' })], [false, false], 'the parts of one clip are never part of a preset');
+  eq(await voice.save('Podcast'), { ok: true, message: 'Preset Podcast is saved.' }, 'presets: the settings as they stand are saved under a name');
+  t.set('boost', 1);
+  eq([t.get().values.preset, voice.load('podcast'), t.get().values.boost, t.get().values.preset], [CUSTOM, { ok: true, message: 'Preset Podcast is loaded.' }, 4, 'Podcast'], 'presets: loading one by its name (however it is cased) sets every setting to it');
+  eq([voice.load('nope').ok, voice.load('custom'), t.get().values.preset, t.get().values.boost], [false, { ok: true, message: 'The settings as they stand.' }, CUSTOM, 4], 'presets: one that is not there says so; custom leaves the settings as they stand');
+  voice.load('Podcast');
+  eq([await voice.rename('podcast', 'My show'), t.get().values.preset, voice.presets().map((x) => x.name)], [{ ok: true, message: 'Preset Podcast is now My show.' }, 'My show', ['My show']], 'presets: a renamed preset stays the picked one');
+  eq([(await voice.rename('nope', 'X')).ok, (await voice.rename('My show', ' ')).ok, (await voice.rename('My show', 'custom')).ok], [false, false, false], 'presets: a rename of one that is not there, or to a name that can\'t be one, is refused');
+  eq(await voice.setDefault('my show'), { ok: true, message: 'Voice Clean starts from the preset My show from now on.' }, 'presets: one is made the default');
+  t.set('boost', 1); t.reset();
+  eq([t.get().values.boost, t.get().values.preset, t.get().moved], [4, 'My show', false], 'presets: Reset to default goes back to the default preset');
+  eq([(await voice.setDefault('nope')).ok, await voice.setDefault(''), t.get().values.preset, t.get().values.boost], [false, { ok: true, message: 'Voice Clean starts from its own settings again.' }, CUSTOM, 2], 'presets: no default again, and settings that were not moved start from the tool\'s own numbers');
+  t.pick('captions');
+  eq([caps.toolId, caps.load('My show').ok, await caps.save('Shorts'), caps.presets().map((x) => x.name), voice.presets().map((x) => x.name)], ['captions', false, { ok: true, message: 'Preset Shorts is saved.' }, ['Shorts'], ['My show']], 'Captions keeps its own presets, apart from Voice Clean\'s');
+  eq([voice.load('My show').ok, voice.load('My show').message], [false, 'Open Voice Clean\'s settings first.'], 'a preset is loaded into its own tool\'s settings only');
+  eq([await caps.remove('shorts'), caps.presets()], [{ ok: true, message: 'Preset Shorts is deleted.' }, []], 'presets: deleted by name');
+
+  // the buttons and menu items that open the dialogs: the same two from the Tools tab, a tool's card and a file's menu
+  const all = t.get().tools;
+  eq([cap.configureWord(all[0]), cap.configureWord(all[1]), cap.configureWord(all[2]), cap.configureWord(all[3])], ['Configure voice cut…', 'Configure voice cut…', 'Configure captions…', 'Configure Other…'], 'what opens a tool\'s settings says: Configure voice cut…, Configure captions…, or Configure <tool>…');
+  eq(cap.ownEntries(all).map((e) => [e.label, e.action]), [['Configure voice cut…', 'mediadrop.tool-configure:voice-clean'], ['Configure captions…', 'mediadrop.tool-configure:captions']], 'the Tools tab has the two buttons, one per dialog (Voice Cut and Voice Clean share one)');
+  const clip = { folder: 'clips', name: 'talk.mp4', type: 'video/mp4', size: 1, modified: '', path: '/x' };
+  const menu = fileMenu(clip as never, all).find((m) => m.id === 'media-drop-file-tool-settings') as { items: { label: string; action: string }[] };
+  eq(menu.items.map((m) => [m.label, m.action]), [['Configure voice cut…', 'mediadrop.tool-configure:voice-clean:clips/talk.mp4'], ['Configure captions…', 'mediadrop.tool-configure:captions:clips/talk.mp4'], ['Configure Other…', 'mediadrop.tool-configure:other:clips/talk.mp4']],
+    'a file\'s right-click menu has Configure voice cut… and Configure captions… under Tool settings, each with the file picked for the run; a tool with no settings has no item');
+  eq(fileMenu({ ...clip, name: 'notes.txt', type: 'text/plain' } as never, all).some((m) => m.id === 'media-drop-file-tool-settings'), false, 'a file no tool takes has no Tool settings');
+  eq(cap.configureEntries(all.filter((x) => x.id !== 'voice-clean')).map((e) => e.label), ['Configure captions…', 'Configure Other…'], 'without Voice Clean there is no Configure voice cut… (its dialog sets that tool up)');
+  eq([sectionMenu([{ id: 'tools', title: 'Tools', icon: 'sliders', folded: false }], 'tools', all[2])[0].label, sectionMenu([{ id: 'voice-cut', title: 'Voice Cut', icon: 'cut', folded: false }], 'voice-cut')[0].label], ['Configure captions…', 'Configure voice cut…'], 'the page\'s right-click menu says the same on the Tools and the Voice Cut containers');
+  eq([cap.OWN_DIALOGS['voice-cut'].dialog, cap.OWN_DIALOGS['voice-clean'].dialog, cap.OWN_DIALOGS.captions.dialog], ['media-drop.voice-cut-settings', 'media-drop.voice-cut-settings', 'media-drop.captions-settings'], 'the dialogs they open');
+
+  // the waveform: the parts a run keeps
+  eq([formatParts([{ start: 12.5, end: 40, on: true }, { start: 50, end: 52, on: false }, { start: 55.004, end: 80, on: true }]), parseParts(' 55-80,12.5-40;x,9-3 ')], ['12.5-40,55-80', [{ start: 12.5, end: 40, on: true }, { start: 55, end: 80, on: true }]], 'the kept parts are written start-end with commas between, and read back in order');
+  const three = [{ start: 10, end: 20, on: true }, { start: 30, end: 40, on: true }, { start: 50, end: 60, on: true }];
+  eq([movePart(three, 1, 'start', 5, 100)[1].start, movePart(three, 1, 'start', 39.95, 100)[1].start, movePart(three, 1, 'end', 99, 100)[1].end, movePart(three, 2, 'end', 999, 100)[2].end, movePart(three, 0, 'start', -5, 100)[0].start, movePart(three, 9, 'end', 1, 100)],
+    [20, 39.8, 50, 100, 0, three], 'a dragged edge stays inside the clip, clear of the parts next to it, and a part is never shorter than a fifth of a second');
+
+  t.pick('voice-clean'); t.setFile('clips/talk.mp4');
+  const calls: string[] = [];
+  let scans = 0;
+  const sound = { released: 0 };
+  const setup = createVoiceCutSetup({ sleep: async () => {}, pollMs: 0, write: (text) => { calls.push(`write ${text}`); t.set('sections', text); }, server: {
+    wave: async (folder, name) => { calls.push(`wave ${folder}/${name}`); return { peaks: [0, 0.5, 1], duration: 100 }; },
+    scan: async () => { scans++; return { id: 's1', phase: 'scanning', progress: 0.2, message: 'Listening for voice' }; },
+    scanJob: async () => ({ id: 's1', phase: 'done', progress: 1, message: 'Found' }),
+    plan: async (_f, _n, settings) => { calls.push(`plan buffer=${settings.buffer} sections=${JSON.stringify(settings.sections)}`); const b = Number(settings.buffer); return { duration: 100, segments: [[10 - b / 10, 20], [30, 40], [50, 60]], kept: 30, cut: 70 }; },
+    preview: async (_f, _n, settings, start) => { calls.push(`preview start=${start} sections=${settings.sections}`); return { id: 'p1', phase: 'running', progress: 0.5, message: 'Cleaning' }; },
+    previewJob: async () => ({ id: 'p1', phase: 'done', progress: 1, message: '30 seconds of the result', duration: 20, kind: 'cut' }),
+    stopPreview: async () => ({}),
+    previewSound: async (id) => ({ src: `blob:${id}`, release: () => { sound.released++; } }),
+  } });
+  const now = () => Object.fromEntries(Object.entries(t.get().values).filter(([k]) => k !== 'preset' && k !== 'savePreset'));
+  await setup.open('clips/talk.mp4');
+  eq([setup.get().peaks, setup.get().duration, setup.get().parts, t.get().values.sections], [[0, 0.5, 1], 100, [], ''], 'the waveform opens with the clip\'s loudness and no parts: the run would listen for the voice itself');
+  await setup.find(now());
+  eq([scans, setup.get().parts.map((p) => [p.start, p.end, p.on]), setup.get().heard, setup.get().edited, t.get().values.sections], [1, [[9, 20, true], [30, 40, true], [50, 60, true]], true, false, '9-20,30-40,50-60'],
+    'Find voice listens once and shows the parts; they are written to the run\'s settings, so the run keeps exactly what the waveform shows');
+  t.set('buffer', 20);
+  await setup.replan(now());
+  eq([scans, setup.get().parts[0].start, t.get().values.sections, calls.filter((c) => c.startsWith('plan')).at(-1)], [1, 8, '8-20,30-40,50-60', 'plan buffer=20 sections=""'], 'a detection setting that moves plans the parts again at once, without listening again and never from the parts by hand');
+  eq([setup.toggle(2), setup.get().parts[1].on, setup.get().edited, t.get().values.sections], ['', false, true, '8-20,50-60'], 'a part switched off is left out of the run');
+  setup.move(3, 'start', 45, false);
+  eq([setup.get().parts[2].start, t.get().values.sections], [45, '8-20,50-60'], 'a part being dragged moves on the waveform, and is written when it is let go');
+  setup.move(3, 'start', 44);
+  eq(t.get().values.sections, '8-20,44-60', 'the moved part is what the run keeps');
+  t.set('buffer', 0);
+  await setup.replan(now());
+  eq([setup.get().parts[0].start, t.get().values.sections], [8, '8-20,44-60'], 'parts changed by hand are no longer moved by the detection settings');
+  eq([setup.toggle(1), setup.toggle(3), setup.toggle(9), setup.get().parts.map((p) => p.on)], ['', 'One part has to stay: a cut with nothing kept is no cut.', 'There is no part 9.', [false, false, true]], 'the last part kept stays on');
+  await setup.preview(now());
+  eq([calls.filter((c) => c.startsWith('preview')), setup.get().preview?.phase, setup.get().sound], [['preview start=44 sections=44-60'], 'done', 'blob:p1'], '30 seconds of the result is made with the settings as they stand, from the first kept part, and plays when it is done');
+  await setup.find(now());
+  eq([setup.get().edited, setup.get().parts.every((p) => p.on), t.get().values.sections], [false, true, '10-20,30-40,50-60'], 'Find voice starts over');
+  await setup.open('clips/other.mp4');
+  eq([setup.get().parts, setup.get().sound, sound.released, t.get().values.sections, setup.get().file], [[], '', 1, '', 'clips/other.mp4'], 'another clip starts clean: no parts of the old one are kept, and its preview is let go of');
+  setup.forget();
+  eq([setup.get().file, setup.get().peaks], ['', []], 'and the waveform lets go of a clip');
+  voice.stop(); caps.stop();
 }
 
 console.log(`media-drop core: ${ok} checks passed`);

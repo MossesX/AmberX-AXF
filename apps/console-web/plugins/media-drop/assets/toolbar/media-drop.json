@@ -3,8 +3,8 @@
   "type": "toolbar",
   "id": "media-drop",
   "name": "Media Drop",
-  "version": "1.2.0",
-  "description": "The Media Drop page toolbar: read the files again, make a folder, open Voice Cut, open the page by itself in a browser tab, and pause, resume or clear the uploads.",
+  "version": "1.3.0",
+  "description": "The Media Drop page toolbar: read the files again, make a folder, open Voice Cut, open the page by itself in a browser tab, pause, resume or clear the uploads, and collapse or expand every container of the page.",
   "author": "AmberX AXF",
   "tags": [
     "page",
@@ -85,6 +85,28 @@
             "action": "handler:mediadrop.tidy-finished",
             "visibleWhen": "finished>0",
             "priority": 200
+          }
+        ]
+      },
+      {
+        "id": "sections",
+        "label": "Sections",
+        "items": [
+          {
+            "id": "collapse-all",
+            "icon": "chevron-up",
+            "label": "Collapse all",
+            "action": "handler:mediadrop.collapse-all",
+            "visibleWhen": "open>0",
+            "priority": 230
+          },
+          {
+            "id": "expand-all",
+            "icon": "chevron-down",
+            "label": "Expand all",
+            "action": "handler:mediadrop.expand-all",
+            "visibleWhen": "folded>0",
+            "priority": 220
           }
         ]
       }

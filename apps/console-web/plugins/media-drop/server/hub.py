@@ -2,7 +2,11 @@
 
 axHub routes to it the way it routes to its other downstream services: it forwards the MCP call with the console
 token as a bearer and lists the tools under the service's prefix (media.files_list, media.voice_cut_cut, …), so any
-Claude session that reaches axHub can list the files, read a file's facts, fetch a file and run Voice Cut. Nothing is
+Claude session that reaches axHub can list the files, read a file's facts, fetch a file, run Voice Cut and run any
+tool of the Tools tab (tools_list names them, with the files each takes and its settings; tool_run starts one: Voice
+Clean, server/voiceclean.py, is run that way, voice_clean_status / voice_clean_setup see to what it needs, and
+voice_clean_presets / voice_clean_preset_save / voice_clean_preset_delete keep its settings under a name; Captions,
+server/captions.py, is run that way too: tool captions). Nothing is
 kept in axHub: every call is answered here, by the same code the page and the console commands use. The service is
 described in hub-service.json; install.mjs registers it and uninstall.mjs removes it (outside.mjs).
 
@@ -25,8 +29,11 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 
+from . import captions
+from . import voiceclean as vclean
 from . import voicecut as vc
 from .store import StoreError
+from .tools import ToolError
 
 PROTOCOL = "2025-06-18"
 SERVICE_FILE = Path(__file__).resolve().parent.parent / "hub-service.json"
@@ -80,6 +87,26 @@ TOOLS: list[dict] = [
      "description": "Every Voice Cut job since the console started, newest first."},
     {"name": "voice_cut_stop", "inputSchema": _obj({"id": S}, ["id"]),
      "description": "Stop a Voice Cut job that is waiting or running. Nothing is saved; the clip is untouched."},
+    {"name": "voice_clean_status", "annotations": _RO, "inputSchema": _obj(),
+     "description": "Whether Voice Clean can run (ffmpeg, its own Python with demucs and faster-whisper, the models), what is missing, where its setup stands and the numbers it runs with. Voice Clean itself is run with tool_run, tool voice-clean."},
+    {"name": "voice_clean_setup", "inputSchema": _obj(),
+     "description": "Fetch what Voice Clean is missing into Media Drop's data folder (ffmpeg, a Python of its own with torch, demucs and faster-whisper, the models: about 2 GB, a few minutes). Starts in the background and answers the status; read voice_clean_status until setup.running is false. Changes nothing when all is there. A first run of the tool does the same by itself."},
+    {"name": "voice_clean_presets", "annotations": _RO, "inputSchema": _obj(),
+     "description": "Voice Clean's saved presets (name, settings, when saved), with every setting a preset holds (key, kind, default, limits) and the defaults. Run with one: tool_run, tool voice-clean, settings { preset: name }; every setting left out takes the preset's value."},
+    {"name": "voice_clean_preset_save", "inputSchema": _obj({"name": S, "settings": {"type": "object"}}, ["name"]),
+     "description": "Keep Voice Clean settings under a name as a preset: settings is { key: value } with the keys of voice_clean_presets (music removal, voice detection, cleanup, voice level, the range, what a run makes: musicRemoval, denoise, lowCut, highCut, boost, loudness, cutGaps, threshold, buffer, mergeGap, transcribe, model and the rest it lists); left-out ones are their defaults. A name that is taken is replaced."},
+    {"name": "voice_clean_preset_delete", "inputSchema": _obj({"name": S}, ["name"]),
+     "description": "Delete one of Voice Clean's presets by its name."},
+    {"name": "tools_list", "annotations": _RO, "inputSchema": _obj(_CLIP),
+     "description": "The tools that work on uploaded files (Voice Cut, Voice Clean, Captions, and any tool another plugin added): each with its id, name, the files it takes (accepts), its settings (key, kind, default, limits) and what it outputs. folder and name: only the tools that take that file."},
+    {"name": "tool_run", "inputSchema": _obj({"tool": S, **_CLIP, "settings": {"type": "object"}}, ["tool", "folder", "name"]),
+     "description": "Run a tool on a file: tool is its id from tools_list, settings is { key: value } (left-out ones take their defaults). Answers a job; read it with tool_job until its phase is done, then files are the files it made (each with its path), text and data what it found. The file itself is kept."},
+    {"name": "tool_job", "annotations": _RO, "inputSchema": _obj({"id": S}, ["id"]),
+     "description": "Where a tool job stands: phase (queued, running, done, error, cancelled), progress 0 to 1, a message and, when done, what it made."},
+    {"name": "tool_jobs", "annotations": _RO, "inputSchema": _obj(),
+     "description": "Every tool job since the console started, newest first."},
+    {"name": "tool_stop", "inputSchema": _obj({"id": S}, ["id"]),
+     "description": "Stop a tool job that is waiting or running."},
 ]
 NAMES = [t["name"] for t in TOOLS]
 
@@ -195,6 +222,36 @@ class Tools:
             ev.set()
         return {"id": id, "phase": j["phase"], "stopping": j["phase"] in self.api.LIVE}
 
+    def voice_clean_status(self) -> dict:
+        return vclean.status(self.api.data_dir())
+
+    def voice_clean_setup(self) -> dict:
+        return vclean.begin_setup(self.api)
+
+    def voice_clean_presets(self) -> dict:
+        return vclean.presets_view(self.api)
+
+    def voice_clean_preset_save(self, name: str, settings: dict | None = None) -> dict:
+        return vclean.keep_preset(self.api, name, settings)
+
+    def voice_clean_preset_delete(self, name: str) -> dict:
+        return vclean.drop_preset(self.api, name)
+
+    def tools_list(self, folder: str = "", name: str = "") -> dict:
+        return self.api.tools_api.list(folder, name)
+
+    def tool_run(self, tool: str, folder: str, name: str, settings: dict | None = None) -> dict:
+        return self.api.tools_api.run(tool, folder, name, settings)
+
+    def tool_job(self, id: str) -> dict:  # noqa: A002
+        return self.api.tools_api.job(id)
+
+    def tool_jobs(self) -> dict:
+        return self.api.tools_api.all_jobs()
+
+    def tool_stop(self, id: str) -> dict:  # noqa: A002
+        return self.api.tools_api.stop(id)
+
 
 def call(api: Any, name: str, args: dict[str, Any]) -> tuple[Any, bool]:
     """Run one tool: (what it answers, whether that is a refusal). A refusal is said in plain words, never raised."""
@@ -218,6 +275,10 @@ def call(api: Any, name: str, args: dict[str, Any]) -> tuple[Any, bool]:
         return {"error": d.get("message", str(d)) if isinstance(d, dict) else str(d), "status": e.status_code}, True
     except vc.VoiceCutError as e:
         return {"error": str(e), "status": 400}, True
+    except vclean.VoiceCleanError as e:
+        return {"error": str(e), "status": e.status}, True
+    except ToolError as e:
+        return {"error": e.message, "status": e.status}, True
     return {k: v for k, v in out.items() if k != "ok"}, False
 
 
@@ -226,7 +287,11 @@ def _rpc_error(mid: Any, code: int, message: str, status: int = 200) -> JSONResp
 
 
 def mount(router: APIRouter, api: Any) -> None:
-    """Add the service's routes to the plugin's router."""
+    """Add the service's routes to the plugin's router. This is the last thing the plugin's server does when it loads
+    (its registry of tools is there by now), so Voice Clean joins here (its tool and its routes), and Captions after it
+    (its tool)."""
+    vclean.mount(router, api)
+    captions.mount(router, api)
 
     @router.get("/hub")
     async def hub_service() -> dict:
@@ -256,7 +321,14 @@ def mount(router: APIRouter, api: Any) -> None:
                 "serverInfo": {"name": "media-drop", "version": m["version"]},
                 "instructions": "Media Drop: the files Brett uploaded for Claude. files_list finds them, file_info gives one file's facts, "
                                 "file_fetch hands over its bytes (or read its path on the same machine), and voice_cut_cut cuts a clip down "
-                                "to the parts where someone speaks (a job: poll voice_cut_job until its phase is done)."}
+                                "to the parts where someone speaks (a job: poll voice_cut_job until its phase is done). tools_list names every "
+                                "tool that works on a file and tool_run runs one (a job: poll tool_job). The tool voice-clean takes the voice out of "
+                                "a clip's music and noise, cleans it and writes down what was said; its settings (music removal, voice detection, cleanup, "
+                                "voice level, a range of the clip, which files it makes and how they are named, the transcript; tools_list has every "
+                                "one with its limits) can be kept as presets (voice_clean_presets) and a run names one with settings { preset: name }. "
+                                "The tool captions writes down what is said in a video: a transcript, captions files (.srt, .vtt, .ass) and a copy with "
+                                "the captions burned in (settings: transcription, timing, the look of the burned-in captions, the files it makes; "
+                                "cleanFirst runs Voice Clean first, with cleanPreset, and captions its video; preset names one of its own presets)."}
         elif method == "ping":
             result = {}
         elif method == "tools/list":

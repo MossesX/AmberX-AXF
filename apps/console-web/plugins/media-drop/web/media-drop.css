@@ -11,6 +11,12 @@
 .axp-media-drop__page.is-over .axp-media-drop__zone { border-color: var(--fx-accent); color: var(--fx-accent); background: color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-tint) * 100%), transparent); }
 .axp-media-drop__pickers { justify-content: center; }
 
+/* a container that folds: its header line is the tap target; folded, only that line is left (Drop files: a small bar) */
+.axp-media-drop__fold { min-width: 0; }
+.axp-media-drop__fold > .fx-card > .fx-card__head, .axp-media-drop__fold > * > .fx-card > .fx-card__head { cursor: pointer; }
+.axp-media-drop__fold .fx-card__head h3 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.axp-media-drop__drop .axp-media-drop__zone { padding: var(--fx-dens-gap-lg); }
+
 /* uploads */
 .axp-media-drop__uploads { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--fx-dens-gap-lg); }
 .axp-media-drop__upload { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xs); min-width: 0; }
@@ -30,22 +36,35 @@
 /* files */
 .axp-media-drop__newfolder { align-items: flex-end; margin-bottom: var(--fx-dens-gap-lg); }
 .axp-media-drop__filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--fx-row-h) * 4)), 1fr)); gap: var(--fx-dens-gap-md); margin-bottom: var(--fx-dens-gap-lg); }
-.axp-media-drop__files { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--fx-row-h) * 6)), 1fr)); gap: var(--fx-dens-gap-lg); }
-.axp-media-drop__file { display: flex; flex-direction: column; min-width: 0; border: var(--fx-border-w) solid var(--fx-border); border-radius: var(--fx-radius-md); background: var(--fx-surface); overflow: hidden; }
-.axp-media-drop__file.is-previewing { border-color: var(--fx-accent); }
-.axp-media-drop__file-body { display: flex; flex-direction: column; gap: var(--fx-dens-gap-2xs); padding: var(--fx-card-pad); min-width: 0; }
+/* the list: one row per original. Its line always shows; its thumbnail, its folder, the rest of its buttons and the files made of it only while it is open */
+.axp-media-drop__files, .axp-media-drop__versions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; min-width: 0; }
+.axp-media-drop__files { gap: var(--fx-dens-gap-md); }
+.axp-media-drop__group { min-width: 0; border: var(--fx-border-w) solid var(--fx-border); border-radius: var(--fx-radius-md); background: var(--fx-surface); overflow: hidden; }
+.axp-media-drop__file { display: flex; flex-direction: column; min-width: 0; }
+.axp-media-drop__file.is-previewing .axp-media-drop__name { color: var(--fx-accent); }
+.axp-media-drop__line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-sm) var(--fx-dens-gap-lg); padding: var(--fx-dens-gap-md) var(--fx-dens-gap-lg); min-width: 0; }
+.axp-media-drop__file.is-original > .axp-media-drop__line { cursor: pointer; }
+.axp-media-drop__line > .axp-media-drop__name { flex: 1 1 calc(var(--fx-row-h) * 4); }
+.axp-media-drop__line > :where(.fx-iconbtn, .fx-chip, .axp-media-drop__kind, .axp-media-drop__meta, .axp-media-drop__quick) { flex: none; }
+.axp-media-drop__kind { display: inline-flex; color: var(--fx-muted); }
+.axp-media-drop__meta { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.axp-media-drop__quick { margin-inline-start: auto; }
+.axp-media-drop__detail { display: flex; align-items: flex-start; gap: var(--fx-dens-gap-lg); padding: var(--fx-dens-gap-xs) var(--fx-dens-gap-lg) var(--fx-dens-gap-lg); min-width: 0; }
+.axp-media-drop__file-body { flex: 1 1 0; display: flex; flex-direction: column; gap: var(--fx-dens-gap-sm); min-width: 0; }
 .axp-media-drop__where { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.axp-media-drop__actions { margin-top: var(--fx-dens-gap-sm); }
-.axp-media-drop__thumb { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9; background: var(--fx-surface2); color: var(--fx-muted); overflow: hidden; }
+.axp-media-drop__thumb { position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: calc(var(--fx-row-h) * 5); aspect-ratio: 16 / 9; border-radius: var(--fx-radius-sm); background: var(--fx-surface2); color: var(--fx-muted); overflow: hidden; }
 .axp-media-drop__thumb img, .axp-media-drop__thumb video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 .axp-media-drop__badge { position: absolute; inset-block-end: var(--fx-dens-gap-sm); inset-inline-start: var(--fx-dens-gap-sm); display: inline-flex; padding: var(--fx-dens-gap-xs); border-radius: var(--fx-radius-sm); background: color-mix(in srgb, var(--fx-bg) calc(var(--fx-opacity-glass) * 100%), transparent); color: var(--fx-text); }
+/* the files made of an original: under it, set in, each with a smaller picture */
+.axp-media-drop__versions { background: var(--fx-surface2); }
+.axp-media-drop__versions > li { min-width: 0; padding-inline-start: var(--fx-row-h); border-top: var(--fx-border-w) solid var(--fx-border); }
+.axp-media-drop__versions .axp-media-drop__thumb { width: calc(var(--fx-row-h) * 3); background: var(--fx-surface); }
 
-/* a phone: one file per row with its picture beside it, and full-width buttons to pick from */
+/* a phone: full-width buttons to pick from; a file's name keeps a line to itself when the row is tight, the pictures are smaller */
 :where([data-fx-narrow]) .axp-media-drop__pickers { flex-direction: column; align-items: stretch; align-self: stretch; }
-:where([data-fx-narrow]) .axp-media-drop__files { grid-template-columns: minmax(0, 1fr); }
-:where([data-fx-narrow]) .axp-media-drop__file { flex-direction: row; }
-:where([data-fx-narrow]) .axp-media-drop__thumb { flex: none; width: calc(var(--fx-row-h) * 3); min-height: calc(var(--fx-row-h) * 3); aspect-ratio: auto; }
-:where([data-fx-narrow]) .axp-media-drop__file-body { flex: 1 1 0; }
+:where([data-fx-narrow]) .axp-media-drop__line > .axp-media-drop__name { flex-basis: 50%; }
+:where([data-fx-narrow]) .axp-media-drop__thumb { width: calc(var(--fx-row-h) * 3); }
+:where([data-fx-narrow]) .axp-media-drop__versions > li { padding-inline-start: var(--fx-dens-gap-xl); }
 
 /* by itself in its own browser tab (page mode): no console frame around it, so the page brings its own breathing room */
 :where(.fx-frame--page) .axp-media-drop__page { padding: var(--fx-dens-gap-lg); }
@@ -59,3 +78,23 @@
 .axp-media-drop__vc-sections { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-sm); }
 .axp-media-drop__vc .axp-media-drop__stage video { max-height: 45vh; }
 :where([data-fx-narrow]) .axp-media-drop__vc-sliders { grid-template-columns: minmax(0, 1fr); }
+
+/* Tools: what the picked tool is and makes. A tool's settings are only in its dialog (toolDialog.tsx), in the same grid as Voice Cut's numbers */
+.axp-media-drop__dialog { min-width: 0; }
+.axp-media-drop__dialog-foot { justify-content: flex-end; margin-top: var(--fx-dens-gap-md); }
+.axp-media-drop__tool-about { margin: 0; max-width: 80ch; color: var(--fx-text); }
+.axp-media-drop__tool-hint { margin: 0; max-width: 80ch; }
+.axp-media-drop__tool-text { display: block; overflow-wrap: anywhere; white-space: pre-wrap; }
+
+/* the two settings dialogs (Configure voice cut, Configure captions): the clip's sound with the parts a run keeps lit, and the caption's picture */
+.axp-media-drop__wave { position: relative; height: calc(var(--fx-row-h) * 2); border-radius: var(--fx-radius-sm); background: var(--fx-surface2); border: var(--fx-border-w) solid var(--fx-border); overflow: hidden; touch-action: pan-y; }
+.axp-media-drop__wave-shape { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--fx-muted); pointer-events: none; }
+.axp-media-drop__wave-shape path { stroke: currentColor; fill: none; vector-effect: non-scaling-stroke; }
+.axp-media-drop__wave-part { position: absolute; inset-block: 0; border-inline: var(--fx-border-w) solid var(--fx-border); background: color-mix(in srgb, var(--fx-muted) calc(var(--fx-opacity-tint) * 100%), transparent); cursor: pointer; }
+.axp-media-drop__wave-part.is-on { border-color: var(--fx-accent); background: color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-scrim) * 100%), transparent); }
+.axp-media-drop__wave-grip { position: absolute; inset-block: 0; width: var(--fx-dens-gap-lg); background: var(--fx-accent); opacity: var(--fx-opacity-muted); cursor: ew-resize; touch-action: none; }
+.axp-media-drop__wave-grip.is-start { inset-inline-start: 0; }
+.axp-media-drop__wave-grip.is-end { inset-inline-end: 0; }
+.axp-media-drop__caption-preview img { max-height: 50vh; }
+.axp-media-drop__dialog .axp-media-drop__filters { margin-bottom: 0; }
+.axp-media-drop__dialog .axp-media-drop__vc-sections li { display: inline-flex; align-items: center; gap: var(--fx-dens-gap-xs); }

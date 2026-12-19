@@ -1,6 +1,6 @@
 {
   "$axf": "axhub-downstream@1",
-  "note": "Media Drop as an axHub downstream (route only: axHub keeps the console token it already holds for the console's /mcp, never a file). axHub proxies POST to the url with that token as a bearer and lists the tools under the prefix, so any Claude session that reaches axHub can list the uploaded files, read a file's facts, fetch a file and run Voice Cut. This file is written by Media Drop's install.mjs and deleted by its uninstall.mjs; edit the plugin's hub-service.json, never this copy.",
+  "note": "Media Drop as an axHub downstream (route only: axHub keeps the console token it already holds for the console's /mcp, never a file). axHub proxies POST to the url with that token as a bearer and lists the tools under the prefix, so any Claude session that reaches axHub can list the uploaded files, read a file's facts, fetch a file, run Voice Cut and run the tools of the Tools tab (Voice Clean among them). This file is written by Media Drop's install.mjs and deleted by its uninstall.mjs; edit the plugin's hub-service.json, never this copy.",
   "id": "media-drop",
   "name": "Media Drop",
   "url": "http://axf-console:7090/api/plugins/media-drop/mcp",
@@ -9,8 +9,8 @@
   "network": "coolify",
   "prefix": "media",
   "health": "http://axf-console:7090/api/health",
-  "tools": ["media_status", "folders_list", "files_list", "file_info", "file_fetch", "voice_cut_status", "voice_cut_setup", "voice_cut_scan", "voice_cut_plan", "voice_cut_cut", "voice_cut_job", "voice_cut_jobs", "voice_cut_stop"],
-  "confirm": { "voice_cut_setup": "veto", "voice_cut_cut": "veto" },
+  "tools": ["media_status", "folders_list", "files_list", "file_info", "file_fetch", "voice_cut_status", "voice_cut_setup", "voice_cut_scan", "voice_cut_plan", "voice_cut_cut", "voice_cut_job", "voice_cut_jobs", "voice_cut_stop", "voice_clean_status", "voice_clean_setup", "voice_clean_presets", "voice_clean_preset_save", "voice_clean_preset_delete", "tools_list", "tool_run", "tool_job", "tool_jobs", "tool_stop"],
+  "confirm": { "voice_cut_setup": "veto", "voice_cut_cut": "veto", "voice_clean_setup": "veto", "voice_clean_preset_save": "veto", "voice_clean_preset_delete": "veto", "tool_run": "veto" },
   "stores": "nothing: every call is forwarded; the console answers from Media Drop's own data folder",
   "registeredAt": "deploy/axhub/media-drop.downstream.json"
 }

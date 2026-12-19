@@ -7,3 +7,8 @@ fastapi>=0.115
 # brings them). The voice model and ffmpeg are not Python packages: Voice Cut gets them into the data folder itself.
 numpy>=1.26
 onnxruntime>=1.17
+# Voice Clean (server/voiceclean.py, server/transcribe.py) adds nothing here on purpose: torch, torchaudio, demucs,
+# faster-whisper and soundfile are never installed into the console's Python. Voice Clean makes a Python of its own
+# (a venv in the plugin's data folder, voiceclean/venv) the first time and installs them there; the pinned list is
+# TORCH and PACKAGES in server/voiceclean.py (torch==2.5.1 and torchaudio==2.5.1 from PyTorch's CPU index,
+# demucs==4.0.1, faster-whisper==1.2.1, soundfile==0.14.0). Its optional gap cut uses Voice Cut's numpy and onnxruntime.

@@ -260,6 +260,291 @@
         "title": "Play a section",
         "text": "Plays this section of the clip, from its start to its end, so you can hear what would be kept.",
         "kind": "button"
+      },
+      {
+        "target": "action:mediadrop.tools",
+        "title": "Media Drop tools",
+        "text": "Opens Media Drop on its Tools tab: every tool that works on an uploaded file, with what it takes, its settings and what it makes.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "tools",
+        "title": "Tools",
+        "text": "On the page's tab row it shows the tools that work on an uploaded file. On a file's card it opens that file's Run tool menu: only the tools that take that file.",
+        "kind": "button",
+        "more": "Right-click a file (long-press on a phone) for the same menu. Media Drop ships Voice Cut, Voice Clean and Captions (a transcript, a captions file and a copy of the video with the captions burned in; it can run Voice Clean first); other plugins can add tools of their own, and a tool goes away when the plugin that added it is uninstalled or switched off."
+      },
+      {
+        "target": "files",
+        "title": "Files",
+        "text": "The drop zone and the files you uploaded: play, download, copy the path Claude reads, rename and delete.",
+        "kind": "tab"
+      },
+      {
+        "target": "tool",
+        "title": "Tool",
+        "text": "Which tool to run. Under it you see what the tool does, which files it takes and what it makes.",
+        "kind": "field"
+      },
+      {
+        "target": "file",
+        "title": "File",
+        "text": "The file the tool runs on. Only the files of this list that the tool takes are offered.",
+        "kind": "field"
+      },
+      {
+        "target": "run-tool",
+        "title": "Run tool",
+        "text": "Runs the picked tool on the picked file with the settings shown. What it makes lands next to the file; the file itself is kept.",
+        "kind": "button",
+        "more": "On a file's right-click menu, Run tool lists the tools that take that file. A tool with settings opens here ready to run; one without runs at once."
+      },
+      {
+        "target": "stop-tool",
+        "title": "Stop tool",
+        "text": "Stops the tool that is running. The file it was working on is untouched.",
+        "kind": "button"
+      },
+      {
+        "target": "open-its-screen",
+        "title": "Open its screen",
+        "text": "Some tools have a screen of their own with more to see, like Voice Cut's sections you can play. This opens it with the picked file.",
+        "kind": "button"
+      },
+      {
+        "target": "tool-defaults",
+        "title": "Tool defaults",
+        "text": "Puts the picked tool's settings back to the values it ships with.",
+        "kind": "button"
+      },
+      {
+        "target": "configure-voice-cut",
+        "title": "Configure voice cut…",
+        "text": "Opens the dialog with every voice cut setting: music removal, voice detection, cleanup, voice level, the range and what a run makes, with presets, a waveform of the parts a run keeps and 30 seconds of the result to hear. Nothing of it sits on the Media Drop screen.",
+        "kind": "button",
+        "more": "It is on the Tools tab, on the Voice Cut screen and on every file's right-click (long-press) menu under Tool settings. Each section starts closed and every setting already has a default that works, so Run works at once. The buffer, the merge gap and the sensitivity set here move the Voice Cut screen's three numbers too."
+      },
+      {
+        "target": "action:mediadrop.voice-cut-configure",
+        "title": "Configure voice cut",
+        "text": "Opens the Configure voice cut dialog, where every voice cut setting lives. Add folder/name to pick the clip a run works on.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "run-on",
+        "title": "Run on this file",
+        "text": "Closes the settings dialog and runs the tool on the picked file with the settings as they stand.",
+        "kind": "button"
+      },
+      {
+        "target": "open-it",
+        "title": "Open it",
+        "text": "Plays or shows the file the tool just made.",
+        "kind": "button"
+      },
+      {
+        "target": "copy-its-path",
+        "title": "Copy its path",
+        "text": "Copies the path Claude reads the new file at.",
+        "kind": "button"
+      },
+      {
+        "target": "action:mediadrop.tool-run",
+        "title": "Run a tool on a file",
+        "text": "Runs a tool on a file by name: the tool, then folder/name. With neither, it runs the tool and the file picked in the Tools tab.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:mediadrop.voice-clean-preset-save",
+        "title": "Save a Voice Clean preset",
+        "text": "Keeps Voice Clean's settings, as they stand in the Tools tab, under the name you give. The preset then shows in Voice Clean's Preset setting, where picking it sets everything to it.",
+        "more": "You can also type the name into Save as preset before a run: the run keeps its settings under it.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:mediadrop.voice-clean-preset-delete",
+        "title": "Delete a Voice Clean preset",
+        "text": "Deletes one of Voice Clean's presets by its name. Files made with it are untouched.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "configure-captions",
+        "title": "Configure captions…",
+        "kind": "button",
+        "text": "Opens the dialog with every caption setting: transcription, timing, the look of burned-in captions and which files a run makes, with a picture of a caption on a frame of the video.",
+        "more": "It is on the Tools tab and on every file's right-click (long-press) menu under Tool settings."
+      },
+      {
+        "target": "save-as-preset",
+        "title": "Save as preset…",
+        "kind": "button",
+        "text": "Keeps the settings as they stand under a name you type. The preset then shows in the Preset list, where picking it sets everything back to it.",
+        "more": "A name that is taken is replaced. The parts found for one clip are never kept in a preset."
+      },
+      {
+        "target": "set-as-default",
+        "title": "Set as default",
+        "kind": "button",
+        "text": "Makes the picked preset the one the settings start from. Reset to default then goes back to it, and a run that changes nothing uses it."
+      },
+      {
+        "target": "no-default",
+        "title": "No default",
+        "kind": "button",
+        "text": "Takes the default away from the preset that has it. The settings start from the tool's own numbers again; the preset itself is kept."
+      },
+      {
+        "target": "part",
+        "title": "Part",
+        "kind": "button",
+        "text": "One part of the clip where someone speaks, with its start and end. Tap it to leave it out of the cut, tap again to keep it. On the waveform, drag an edge of a part to move where it starts or ends.",
+        "more": "What the waveform shows is exactly what a run keeps. Once a part is changed by hand, the detection settings no longer move the parts; Find voice starts over."
+      },
+      {
+        "target": "switch-it-on",
+        "title": "Switch it on",
+        "kind": "button",
+        "text": "Turns on Remove the parts with no voice (in the Output section), so a run also makes the version cut down to the parts shown on the waveform."
+      },
+      {
+        "target": "preview-seconds",
+        "title": "Preview 30 seconds",
+        "kind": "button",
+        "text": "Makes 30 seconds of the result with the settings as they stand, from the first kept part, and plays it here. Nothing is saved next to the clip.",
+        "more": "It is made by the same run the tool does, so a run with these settings sounds the same. The first time, the voice tools are fetched, which takes a few minutes."
+      },
+      {
+        "target": "stop-preview",
+        "title": "Stop preview",
+        "kind": "button",
+        "text": "Stops making the 30 seconds. Nothing is kept."
+      },
+      {
+        "target": "frame-at",
+        "title": "Frame at",
+        "kind": "field",
+        "text": "The second of the clip the preview's frame is taken from. Empty takes one a tenth of the way in."
+      },
+      {
+        "target": "sample-words",
+        "title": "Sample words",
+        "kind": "field",
+        "text": "The words drawn on the preview's frame. Empty draws a sample sentence; type a long one to see how the captions wrap."
+      },
+      {
+        "target": "draw-the-preview-again",
+        "title": "Draw the preview again",
+        "kind": "button",
+        "text": "Draws the caption on the frame again with the settings as they stand. It also redraws by itself whenever a setting of the look changes."
+      },
+      {
+        "target": "action:mediadrop.captions-configure",
+        "title": "Configure captions",
+        "kind": "menu-item",
+        "text": "Opens the Configure captions dialog. Add folder/name to pick the file a run works on."
+      },
+      {
+        "target": "action:mediadrop.preset-load",
+        "title": "Load a preset",
+        "kind": "menu-item",
+        "text": "Sets the voice cut or the captions settings to a saved preset: say whose (voice cut or captions), then the preset's name. Custom leaves the settings as they stand."
+      },
+      {
+        "target": "action:mediadrop.preset-save",
+        "title": "Save a preset",
+        "kind": "menu-item",
+        "text": "Keeps the voice cut or the captions settings as they stand under a name: whose (voice cut or captions), then the name."
+      },
+      {
+        "target": "action:mediadrop.preset-rename",
+        "title": "Rename a preset",
+        "kind": "menu-item",
+        "text": "Gives a preset another name: whose (voice cut or captions), the preset, then the new name."
+      },
+      {
+        "target": "action:mediadrop.preset-delete",
+        "title": "Delete a preset",
+        "kind": "menu-item",
+        "text": "Deletes a voice cut or a captions preset by its name. Files made with it are untouched."
+      },
+      {
+        "target": "action:mediadrop.preset-default",
+        "title": "Make a preset the default",
+        "kind": "menu-item",
+        "text": "Makes a preset the one the settings start from: whose (voice cut or captions), then the preset's name. With no name there is no default."
+      },
+      {
+        "target": "action:mediadrop.preset-run",
+        "title": "Run with a preset",
+        "kind": "menu-item",
+        "text": "Runs voice cut or captions with a saved preset: whose, the preset, then folder/name of the file. With no file it runs on the one picked."
+      },
+      {
+        "target": "action:mediadrop.voice-cut-find-parts",
+        "title": "Find the parts with voice",
+        "kind": "menu-item",
+        "text": "Listens to the clip of the Configure voice cut dialog and shows the parts where someone speaks on its waveform."
+      },
+      {
+        "target": "action:mediadrop.voice-cut-part",
+        "title": "Leave a part out, or keep it",
+        "kind": "menu-item",
+        "text": "Leaves a found part out of the cut, or keeps it again: its number, counted from 1."
+      },
+      {
+        "target": "action:mediadrop.voice-cut-preview",
+        "title": "Preview 30 seconds of the result",
+        "kind": "menu-item",
+        "text": "Makes 30 seconds of the voice cut result with the settings as they stand, to hear before anything is saved."
+      },
+      {
+        "target": "action:mediadrop.voice-cut-preview-stop",
+        "title": "Stop the preview",
+        "kind": "menu-item",
+        "text": "Stops making the 30 seconds."
+      },
+      {
+        "target": "action:mediadrop.captions-preview",
+        "title": "Draw the captions preview again",
+        "kind": "menu-item",
+        "text": "Draws the picture of the Configure captions dialog again: a frame of the video with a caption on it, as a run would burn it in."
+      },
+      {
+        "target": "collapse-all",
+        "title": "Collapse all",
+        "text": "Folds every container on the page (Drop files, the uploads, Folders, Files, Voice Cut, Tools) down to its header line, so the screen is not filled. Which ones are folded is remembered.",
+        "kind": "button",
+        "more": "Tap a header line to open that container again. Folded, Drop files is a small bar that still takes a drop and has Choose files on it."
+      },
+      {
+        "target": "expand-all",
+        "title": "Expand all",
+        "text": "Opens every folded container on the page again.",
+        "kind": "button"
+      },
+      {
+        "target": "action:mediadrop.collapse-all",
+        "title": "Collapse all",
+        "text": "Folds every container on the Media Drop page down to its header line. Remembered until you open them again.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:mediadrop.expand-all",
+        "title": "Expand all",
+        "text": "Opens every folded container on the Media Drop page again.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:mediadrop.section",
+        "title": "Collapse or expand a container",
+        "text": "Folds one container of the Media Drop page (Drop files, the uploads, Folders, Files, Voice Cut, Tools or the preview) down to its header line, or opens it again. A tap on the container's header line does the same.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "sections",
+        "title": "Sections",
+        "text": "The containers on the Media Drop page: collapse all, expand all, or fold and open each one by name.",
+        "kind": "menu-item"
       }
     ]
   }
