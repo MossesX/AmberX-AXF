@@ -74,3 +74,31 @@ export function nextHidden(hidden: readonly string[], col: string, how: string):
 
 /** True when the hidden columns differ from the defaults (so "Reset columns" would change something). */
 export const hiddenDiffers = (defaults: readonly string[], hidden: readonly string[]) => defaults.length !== hidden.length || defaults.some((x) => !hidden.includes(x));
+
+/* ---------------------------------------------------------------- queue order (drag, Queue order submenu, front / back) */
+
+export interface QueueRow { id: string; emergency?: boolean }
+/** Where a queued build sits in its queue and the places it may take (1-based): emergency sends stay ahead of the rest,
+ *  so a build moves only inside its own group (the server's model.queue_places). null = not in this queue. */
+export interface QueuePlaces { place: number; size: number; first: number; last: number }
+export function queuePlaces(queue: readonly string[], rows: readonly QueueRow[], id: string): QueuePlaces | null {
+  const i = queue.indexOf(id);
+  if (i < 0) return null;
+  const em = new Set(rows.filter((r) => r.emergency).map((r) => r.id));
+  const ems = queue.filter((x) => em.has(x)).length;
+  const mine = em.has(id);
+  return { place: i + 1, size: queue.length, first: mine ? 1 : ems + 1, last: mine ? ems : queue.length };
+}
+
+/** The place a build dragged onto another queued build lands on (1-based), or null when the drop isn't a queue move
+ *  (either one isn't in the queue, or it lands outside the places it may take). */
+export function dropPlace(queue: readonly string[], rows: readonly QueueRow[], from: string, onto: string, pos: 'before' | 'after' | 'inside'): number | null {
+  const pl = queuePlaces(queue, rows, from);
+  if (!pl || from === onto || !queue.includes(onto)) return null;
+  const rest = queue.filter((x) => x !== from);
+  const at = rest.indexOf(onto) + (pos === 'after' ? 1 : 0) + 1;
+  return at >= pl.first && at <= pl.last && at !== pl.place ? at : null;
+}
+
+/** The Queue full pop-up's starting value: one past what is queued now (never under the limit + 1), in range. */
+export const raisedLimit = (q: { limit: number; count: number; max: number }) => Math.min(q.max, Math.max(q.limit, q.count) + 1);

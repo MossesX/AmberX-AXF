@@ -9,7 +9,8 @@ routes, so a click, a voice command and an agent all go through one set of rules
   GET    test-log | test-log/{id}                                             the test lane's runs (one row per run, its events)
   POST   add | edit | remove | undo | duplicate | move                         plans
   POST   step-add | step-edit | step-remove | step-move | step-done           steps
-  POST   send | recall | queue-move                                           status: planned → pending | queued (lane: live | test), recall
+  POST   send | recall | queue-move                                           status: planned → pending | queued (lane: live | test), recall; queue order
+  POST   pipeline/queue-limit                                                 the queue limit (a send past it is refused: Queue full)
   POST   archive-item | unarchive | archive-send ; DELETE archive/{id}        the archive (moves are one transaction)
   POST   import                                                               the one-time archive import (idempotent)
   POST   pipeline/report                                                      the pipeline's reports (PIPELINE.md)
@@ -554,8 +555,8 @@ async def step_done(request: Request) -> dict[str, Any]:
 
 # ── status ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-def _send(d: dict, ref: Any, to: str, emergency: bool, by: str, lane: str = "live", land: bool = False) -> dict:
-    it = M.send(d, ref, to, emergency=emergency, by=by, lane=lane, land=land)
+def _send(d: dict, ref: Any, to: str, emergency: bool, by: str, lane: str = "live", land: bool = False, limit: Any = None) -> dict:
+    it = M.send(d, ref, to, emergency=emergency, by=by, lane=lane, land=land, limit=limit)
     if to == "queued":
         P.hand_over(it, "accept", d)
     return it
@@ -566,10 +567,13 @@ async def send(request: Request) -> dict[str, Any]:
     """Send a plan on: {id, to: pending | queued, emergency? (queued at the front), lane?: live (default) | test,
     land? (test lane only)}. planned → pending | queued, pending → queued. `lane: test` queues it in the test lane: a
     real build through the pipeline in its own queue and slot, never the live line, every run in the test log; it is
-    over at built and never lands on main, unless `land: true` (the happy-path drill), then it lands once CI is green."""
+    over at built and never lands on main, unless `land: true` (the happy-path drill), then it lands once CI is green.
+    A send to the live queue past the queue limit is refused (409 'Queue full (N of N)…') and nothing is queued;
+    `limit` raises the queue limit to it first and queues the build in the same write (the pop-up's Raise and queue)."""
     b, by = await _body(request), _by(request)
     to, em, lane, land = str(b.get("to") or ""), bool(b.get("emergency")), _lane(b.get("lane")), bool(b.get("land"))
-    return _write(lambda d: {"item": _send(d, b.get("id"), to, em, by, lane, land)}, by,
+    limit = b.get("limit")
+    return _write(lambda d: {"item": _send(d, b.get("id"), to, em, by, lane, land, limit)}, by,
                   "Queued at the front as an emergency." if em else (("Sent to the test lane to land." if land else "Sent to the test lane.") if lane == "test" else f"Sent to {to}.")
                   + (f" {P.WAITING}." if to == "queued" and not P.status().get("built") else ""))
 
@@ -597,9 +601,39 @@ async def recall(request: Request) -> dict[str, Any]:
 
 @router.post("/queue-move")
 async def queue_move(request: Request) -> dict[str, Any]:
-    """One place earlier or later in the queue: {id, delta: -1 | 1}."""
+    """Move a queued build in its queue: {id, place (1 to N) | to: front | back | delta: -1 | 1}. Only a queued build
+    moves (one that has started is refused); emergency sends stay ahead of the rest. The pipeline takes the new order.
+    Logged on the build's history (who, when, from place, to place)."""
     b, by = await _body(request), _by(request)
-    return _write(lambda d: {"item": M.nudge_queue(d, b.get("id"), int(b.get("delta") or 0))}, by)
+    try:
+        delta = int(b.get("delta") or 0)
+    except (TypeError, ValueError):
+        delta = 0
+    r = _write(lambda d: {"item": M.move_queue(d, b.get("id"), b.get("place"), to=str(b.get("to") or ""), delta=delta, by=by)}, by)
+    return {**r, "say": _place_say(r["item"])}
+
+
+def _place_say(it: dict) -> str:
+    try:
+        pl = M.queue_places(get().load(), it["id"])
+    except M.Refused:
+        return f"{it['title']} moved."
+    return f"{it['title']} is number {pl['place']} of {pl['size']} in the queue."
+
+
+def _qlimit_say(c: dict) -> str:
+    q = c["queueLimit"]
+    return f"Queue limit: {q['limit']}. {q['count']} queued now" + (", the queue is full: new sends wait until it is under the limit." if q["full"] else ".")
+
+
+@router.post("/pipeline/queue-limit")
+async def pipeline_queue_limit(request: Request) -> dict[str, Any]:
+    """Set how many builds may sit in the live queue at once: {limit (1 to 100; default 20, contract.json →
+    pipelineControl.queueLimit), why?}. A send past it is refused (Queue full); lowering it never unqueues a build.
+    Logged: who, when, from, to."""
+    b, by = await _body(request), _by(request)
+    r = _write(lambda d: {"control": M.set_queue_limit(d, b.get("limit"), by=by, why=b.get("why") or "")}, by)
+    return {**r, "say": _qlimit_say(r["control"])}
 
 
 # ── the archive ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -840,6 +874,11 @@ async def app_remove(request: Request) -> dict[str, Any]:
 # ── voice ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 SAY = [
+    (r"^(?:set|change|make) (?:the )?queue (?:limit|size|cap) (?:to )?(?P<n>\w+)$", "queue-limit"),
+    (r"^(?:raise|increase) (?:the )?queue limit(?: to (?P<n>\w+))? and queue (?P<plan>.+)$", "queue-raise"),
+    (r"^(?:move|put) (?P<plan>.+?) (?:to |at )?(?:number |place |position |#)(?P<n>\w+) in (?:the )?queue$", "queue-place"),
+    (r"^(?:move|put) (?P<plan>.+?) (?:first|to the front of the queue|at the front of the queue)(?: in (?:the )?queue)?$", "queue-front"),
+    (r"^(?:move|put) (?P<plan>.+?) (?:last|to the back of the queue|at the back of the queue|to the end of the queue)(?: in (?:the )?queue)?$", "queue-back"),
     (r"^(?:pause|stop|hold) (?:the )?test lane$", "test-pause"),
     (r"^(?:resume|restart|unpause|start) (?:the )?test lane$", "test-resume"),
     (r"^(?:send |queue )?(?P<plan>.+?) (?:to|in|into) the test lane and (?:land|merge) it$", "test-send-land"),
@@ -925,7 +964,8 @@ async def say(request: Request) -> dict[str, Any]:
     new rule X, turn on / off rule X, delete rule X, undo rule; pause / resume the pipeline; set builds at once to N;
     set step slots to N; set the step time cap to N (minutes); set loop repeats / errors / stall to N; kill that step,
     let it run (the over-time step still waiting on an answer, asked last; else the one that has run longest); kill step N of X, let step N of X run; send X to the
-    test lane (and land it), pause / resume the test lane."""
+    test lane (and land it), pause / resume the test lane; move X to number N in the queue, put X first / last, set the
+    queue limit to N, raise the queue limit (to N) and queue X (a queue send past the limit says the queue is full)."""
     b, by = await _body(request), _by(request)
     text = " ".join(str(b.get("text") or "").strip().rstrip(".!?").split())
     low = text.lower()
@@ -935,6 +975,21 @@ async def say(request: Request) -> dict[str, Any]:
             continue
         g = {k: (text[m.start(k):m.end(k)] if m.group(k) else None) for k in m.groupdict()}
         plan = g.get("plan") or g.get("plan2")
+        if op == "queue-limit":
+            word = (g.get("n") or "").lower()
+            r = _write(lambda d: {"control": M.set_queue_limit(d, _NUMBERS.get(word, word), by=by, why="said: " + text)}, by)
+            return {**r, "understood": True, "say": _qlimit_say(r["control"])}
+        if op == "queue-raise":
+            word = (g.get("n") or "").lower()
+            ql = M.queue_limit(get().load())
+            n = _NUMBERS.get(word, word) if word else min(ql["max"], max(ql["limit"], ql["count"]) + 1)
+            r = _write(lambda d: {"item": _send(d, plan, "queued", False, by, limit=n)}, by)
+            return {**r, "understood": True, "say": f"Queue limit is {n} now, and {r['item']['title']} is queued."}
+        if op in ("queue-place", "queue-front", "queue-back"):
+            word = (g.get("n") or "").lower()
+            kw = {"place": _NUMBERS.get(word, word)} if op == "queue-place" else {"to": "front" if op == "queue-front" else "back"}
+            r = _write(lambda d: {"item": M.move_queue(d, plan, kw.get("place"), to=kw.get("to", ""), by=by)}, by)
+            return {**r, "understood": True, "say": _place_say(r["item"])}
         if op in ("test-pause", "test-resume"):
             r = _write(lambda d: {"control": M.set_paused(d, op == "test-pause", by=by, why="said: " + text, lane="test")}, by)
             return {**r, "understood": True, "say": _pause_say("test", op == "test-pause")}
@@ -1008,7 +1063,15 @@ async def say(request: Request) -> dict[str, Any]:
             return {**r, "understood": True, "say": f"Added the step to {r['item']['title']}."}
         if op in ("emergency", "send"):
             to = "queued" if op == "emergency" or (g.get("to") or "queued") != "pending" else "pending"
-            r = _write(lambda d: {"item": _send(d, plan, to, op == "emergency", by)}, by)
+            try:
+                r = _write(lambda d: {"item": _send(d, plan, to, op == "emergency", by)}, by)
+            except HTTPException as e:
+                if not str(e.detail).startswith(M.QUEUE_FULL):
+                    raise
+                ql = M.queue_limit(get().load())
+                return {"ok": False, "understood": True, "queueFull": ql,
+                        "say": f"The queue is full, {ql['count']} of {ql['limit']}, so {plan} wasn't queued. Want me to raise the limit? "
+                               f"Say: raise the queue limit and queue {plan}."}
             return {**r, "understood": True, "say": f"{r['item']['title']} is {to}{' at the front' if op == 'emergency' else ''}."}
         if op == "recall":
             r = _write(lambda d: {"item": _recall(d, plan, (g.get("to") or "planned").lower(), by)}, by)

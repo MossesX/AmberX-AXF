@@ -153,3 +153,10 @@ textarea.axp-bs-autotext.axp-bs-step__text { font-size: var(--fx-type-scale-sm);
 .axp-bs-picker__list { gap: var(--fx-dens-gap-sm); }
 .axp-bs-picker__row { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--fx-dens-gap-xs) var(--fx-dens-gap-md); min-width: 0; }
 .axp-bs-picker__hint { flex: 1 1 auto; min-width: 0; }
+
+/* the Queue full pop-up (queuefull.tsx): a little dialog, not a big one; the limit stepper in one row; phone first */
+.fx-dialog:has(.axp-bs-qfull) { width: min(calc(var(--fx-space) * 44), 100%); }
+.axp-bs-qfull { display: flex; flex-direction: column; gap: var(--fx-dens-gap-md); min-width: 0; }
+.axp-bs-qfull__head { margin: 0; color: var(--fx-text); }
+.axp-bs-qfull__step { display: flex; align-items: center; gap: var(--fx-dens-gap-md); }
+.axp-bs-qfull__n { min-width: calc(var(--fx-space) * 4); text-align: center; font-size: var(--fx-type-scale-lg); font-variant-numeric: tabular-nums; }

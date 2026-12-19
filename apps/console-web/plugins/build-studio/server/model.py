@@ -70,6 +70,11 @@ STEP_CAP_CFG = CONTROL["stepCap"]
 STEP_CAP_MIN = max(1, int(STEP_CAP_CFG["min"]))
 STEP_CAP_MAX = max(STEP_CAP_MIN, int(STEP_CAP_CFG["max"]))
 STEP_CAP = min(STEP_CAP_MAX, max(STEP_CAP_MIN, int(STEP_CAP_CFG["default"])))   # minutes; the setting on the store wins (step_cap)
+QLIMIT_CFG = CONTROL["queueLimit"]
+QLIMIT_MIN = max(1, int(QLIMIT_CFG["min"]))
+QLIMIT_MAX = max(QLIMIT_MIN, int(QLIMIT_CFG["max"]))
+QLIMIT = min(QLIMIT_MAX, max(QLIMIT_MIN, int(QLIMIT_CFG["default"])))   # the default; the setting on the store wins (queue_limit)
+QUEUE_FULL = "Queue full"   # how a send past the queue limit is refused (the page opens its Queue full pop-up on it)
 LOOP_CFG = CONTROL["loopCheck"]
 LOOP_KEYS = ("repeats", "errors", "stallMinutes")
 LOOP = {k: min(int(LOOP_CFG[k]["max"]), max(int(LOOP_CFG[k]["min"]), int(LOOP_CFG[k]["default"]))) for k in LOOP_KEYS}
@@ -639,8 +644,10 @@ def allowed_studio(status: str) -> list[str]:
 
 
 def send(doc: dict, ref: Any, to: str, *, emergency: bool = False, by: str = "", why: str = "", lane: str = "live",
-         land: bool = False) -> dict:
+         land: bool = False, limit: Any = None) -> dict:
     """planned → pending | queued, pending → queued; `emergency` (queued only) puts it at the front of the queue.
+    A send to the live queue that finds it full (queue_limit) is refused with QUEUE_FULL and nothing is queued; `limit`
+    sets the queue limit to it first (logged), so "Raise and queue" is one write.
     `lane: "test"` (queued only) sends it to the test lane's queue instead of the live one (contract.json → lanes);
     `land: true` (test lane only) lets that test build land on main once CI is green (lanes.test.land)."""
     it = find(doc, ref)
@@ -662,6 +669,12 @@ def send(doc: dict, ref: Any, to: str, *, emergency: bool = False, by: str = "",
         raise Refused(f"{it['title']!r} is {frm}: it can go to {', '.join(allowed_studio(frm)) or 'nothing from here (only the pipeline moves it)'}", "conflict")
     if to == "queued" and not it["steps"]:
         raise Refused(f"{it['title']!r} has no steps: add at least one before queueing it", "invalid")
+    if to == "queued" and frm != "queued" and lane == "live":
+        if limit is not None:
+            set_queue_limit(doc, limit, by=by, why=f"raised to queue {it['title']}")
+        ql = queue_limit(doc)
+        if ql["full"]:
+            raise Refused(f"{QUEUE_FULL} ({ql['count']} of {ql['limit']}): {it['title']!r} was not queued. Raise the queue limit to queue it.", "conflict")
     at = now()
     it["status"], it["statusAt"], it["sentAt"] = to, at, at
     if frm != "queued":
@@ -777,6 +790,49 @@ def nudge_queue(doc: dict, ref: Any, delta: int) -> dict:
     return it
 
 
+def queue_places(doc: dict, ref: Any) -> dict:
+    """Where a queued build sits and the places it may take (1-based, in its lane's whole queue): emergency sends stay
+    ahead of the rest, so a build moves only inside its own group. {place, size, first, last}."""
+    it = find(doc, ref)
+    if it["status"] != "queued":
+        raise Refused(f"{it['title']!r} is {it['status']}: only a queued build moves in the queue (one that has started can't)", "conflict")
+    q = queue(doc, lane_of(it))
+    ems = sum(1 for x in q if x["emergency"])
+    first, last = (1, ems) if it["emergency"] else (ems + 1, len(q))
+    return {"place": next(n for n, x in enumerate(q, 1) if x["id"] == it["id"]), "size": len(q), "first": first, "last": last}
+
+
+def move_queue(doc: dict, ref: Any, place: Any = None, *, to: str = "", delta: int = 0, by: str = "") -> dict:
+    """Move a queued build to a place in its lane's queue: `place` (1 to N), `to` front | back (of its group: emergency
+    sends stay ahead), or `delta` -1 | 1. The others shift; the pipeline takes them in the new order (queue). Logged on
+    the build's history (who, when, from place, to place)."""
+    it = find(doc, ref)
+    pl = queue_places(doc, it["id"])
+    if to:
+        if to not in ("front", "back"):
+            raise Refused("to is front or back", "invalid")
+        want = pl["first"] if to == "front" else pl["last"]
+    elif delta:
+        want = pl["place"] + (1 if delta > 0 else -1)
+    else:
+        want = _range_value(place, 1, max(1, pl["size"]))
+        if want is None:
+            raise Refused(f"place is a whole number from 1 to {pl['size']} (the builds in the queue)", "invalid")
+    if not pl["first"] <= want <= pl["last"]:
+        if delta:
+            return it
+        raise Refused(f"{it['title']!r} can take places {pl['first']} to {pl['last']}: " + ("emergency sends stay ahead of the rest" if not it["emergency"] else "an emergency send stays ahead of the rest"), "conflict")
+    if want == pl["place"]:
+        return it
+    q = [x for x in queue(doc, lane_of(it)) if x["id"] != it["id"]]
+    q.insert(want - 1, it)
+    for n, x in enumerate(q):   # one clean rank per place, in the new order
+        x["queueRank"] = float(n)
+    _history(it, "queued", "queued", by, f"queue place {pl['place']} → {want}")
+    _touch(it)
+    return it
+
+
 # ── the brake: pause switch and cap (contract.json → pipelineControl: the cap's default and range) ─────────────────────
 
 def _cap_value(v: Any) -> int | None:
@@ -826,6 +882,9 @@ def norm_control(c: Any) -> dict:
     lc = c.get("loopCheck") if isinstance(c.get("loopCheck"), dict) else {}
     out["loopCheck"] = {k: _loop_value(k, lc[k]) for k in LOOP_KEYS if _loop_value(k, lc.get(k)) is not None}
     out["loopCheckLog"] = _loop_log(c.get("loopCheckLog"))
+    if _qlimit_value(c.get("queueLimit")) is not None:   # unset = contract.json's default
+        out["queueLimit"] = _qlimit_value(c.get("queueLimit"))
+    out["queueLimitLog"] = _cap_log(c.get("queueLimitLog"), _qlimit_value, QLIMIT)
     return out
 
 
@@ -902,14 +961,15 @@ def control(doc: dict, lane: str = "live") -> dict:
     cap = c.pop("cap", CAP)
     log = c.pop("capLog")
     c.pop("stepSlots", None), c.pop("stepSlotsLog", None)   # shown whole as `stepSlots` (step_slots)
-    for k in ("stepCap", "stepCapLog", "loopCheck", "loopCheckLog"):
-        c.pop(k, None)   # shown whole as `stepCap` and `loopCheck` (step_cap, loop_check)
+    for k in ("stepCap", "stepCapLog", "loopCheck", "loopCheckLog", "queueLimit", "queueLimitLog"):
+        c.pop(k, None)   # shown whole as `stepCap`, `loopCheck` and `queueLimit` (step_cap, loop_check, queue_limit)
     running = active_in(doc, "live")
     active = len(running)
     room = 0 if c["paused"] else max(0, cap - active)
     em_room = 0 if c["paused"] else max(0, cap + EMERGENCY_SLOTS - active)
     return {**c, "lane": "live", "cap": cap, "capDefault": CAP, "capMin": CAP_MIN, "capMax": CAP_MAX, "capLog": log, "fixCap": FIX_CAP,
-            "active": active, "room": room, "stepSlots": step_slots(doc), "stepCap": step_cap(doc), "loopCheck": loop_check(doc), "emergencySlots": EMERGENCY_SLOTS,
+            "active": active, "room": room, "stepSlots": step_slots(doc), "stepCap": step_cap(doc), "loopCheck": loop_check(doc), "queueLimit": queue_limit(doc),
+            "emergencySlots": EMERGENCY_SLOTS,
             "emergencyActive": sum(1 for it in running if it.get("emergencyLane")), "emergencyRoom": em_room,
             "startable": len(_pick(doc, "live", room, em_room)[0]), "held": _pick(doc, "live", 10 ** 6, 10 ** 6)[1]}
 
@@ -1060,7 +1120,7 @@ def set_paused(doc: dict, paused: bool, *, by: str = "", why: str = "", lane: st
         doc.setdefault("laneControl", {})["test"] = {"paused": bool(paused), "why": _text(why, 400), "by": _text(by, 120), "at": now()}
         return control(doc, "test")
     keep = norm_control(doc.get("control"))
-    doc["control"] = {**{k: keep[k] for k in ("cap", "capLog", "stepSlots", "stepSlotsLog", "stepCap", "stepCapLog", "loopCheck", "loopCheckLog") if k in keep},
+    doc["control"] = {**{k: keep[k] for k in ("cap", "capLog", "stepSlots", "stepSlotsLog", "stepCap", "stepCapLog", "loopCheck", "loopCheckLog", "queueLimit", "queueLimitLog") if k in keep},
                       "paused": bool(paused), "why": _text(why, 400), "by": _text(by, 120), "at": now()}
     return control(doc)
 
@@ -1091,6 +1151,39 @@ def set_step_slots(doc: dict, slots: Any, *, by: str = "", why: str = "") -> dic
     if n != old:
         c["stepSlotsLog"] = (c["stepSlotsLog"] + [{"from": old, "to": n, "by": _text(by, 120), "at": now(), "why": _text(why, 400)}])[-CAP_LOG_MAX:]
     c["stepSlots"] = n
+    doc["control"] = c
+    return control(doc)
+
+
+# ── the queue limit (contract.json → pipelineControl.queueLimit) ───────────────────────────────────────────────────
+
+def _qlimit_value(v: Any) -> int | None:
+    """A stored or asked-for queue limit, in contract.json's range; None when it isn't one."""
+    return _range_value(v, QLIMIT_MIN, QLIMIT_MAX)
+
+
+def queue_limit(doc: dict) -> dict:
+    """The live queue's limit as the page reads it: {limit, default, min, max, choices, log, count (builds queued now),
+    full (count at or over the limit: a new send is refused), room}."""
+    c = norm_control(doc.get("control"))
+    n = c.get("queueLimit", QLIMIT)
+    count = len(queue(doc, "live"))
+    return {"limit": n, "default": QLIMIT, "min": QLIMIT_MIN, "max": QLIMIT_MAX,
+            "choices": [int(x) for x in QLIMIT_CFG.get("choices") or [] if _qlimit_value(x) is not None],
+            "log": c["queueLimitLog"], "count": count, "full": count >= n, "room": max(0, n - count)}
+
+
+def set_queue_limit(doc: dict, limit: Any, *, by: str = "", why: str = "") -> dict:
+    """How many builds may sit in the live queue at once (contract.json → pipelineControl.queueLimit's range). Lowering
+    it never unqueues a build: new sends wait until the queue is under it. Every change is logged: who, when, from, to."""
+    n = _qlimit_value(limit)
+    if n is None:
+        raise Refused(f"the queue limit is a whole number from {QLIMIT_MIN} to {QLIMIT_MAX}", "invalid")
+    c = norm_control(doc.get("control"))
+    old = c.get("queueLimit", QLIMIT)
+    if n != old:
+        c["queueLimitLog"] = (c["queueLimitLog"] + [{"from": old, "to": n, "by": _text(by, 120), "at": now(), "why": _text(why, 400)}])[-CAP_LOG_MAX:]
+    c["queueLimit"] = n
     doc["control"] = c
     return control(doc)
 

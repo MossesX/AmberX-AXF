@@ -9,14 +9,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Button, IconButton, ModelBadge, Note, PageToolbar, SelectField, safeHref, useControlTargets, useRuntime, type ControlTargetDef } from '@console/axf/react';
 import { DataGrid, type GridColumn } from '@console/axf/libs/datagrid';
-import { STATUS, STUDIO_MOVES, byId, getStore, patchStore, queueMove, recall, send, setBuildsAtOnce, setLoopCheck, setStepCap, setStepSlots, useStudio, type Item, type Status } from './api';
-import type { LoopCheck, LoopLimit, PipelineControl, StepCap, StepSlots as Slots } from './pipeline';
+import { STATUS, STUDIO_MOVES, byId, getStore, patchStore, queueMove, queueTo, recall, send, setBuildsAtOnce, setLoopCheck, setQueueLimit, setStepCap, setStepSlots, toast, useStudio, type Item, type Status } from './api';
+import type { LoopCheck, LoopLimit, PipelineControl, QueueLimit as QLimit, StepCap, StepSlots as Slots } from './pipeline';
 import { GRIDS, openMenuFor } from './ctxmenu';
 import { Cell, DateCell, StatusBadge, W, ago, sortBy, span, stamp, ts, useGridPrefs, useTick } from './parts';
 import { animProvider, buildKey, ensureAnimations, paintGridRows } from './anim';
 import { SlotBadge, useAnimations } from './slots';
 import { StepGrid } from './steps';
-import { ORDER_WORDS, defaultOrder, shortStamp, statusRank, timesLine } from './orchorder';
+import { ORDER_WORDS, defaultOrder, dropPlace, shortStamp, statusRank, timesLine } from './orchorder';
 
 export const ORCH_GRID = 'build-studio.orchestrator';
 const STAGE: Record<string, (it: Item) => boolean> = {
@@ -96,6 +96,7 @@ export function OrchestratorTab() {
           </Note>
         )}
         {brake && <BuildsAtOnce brake={brake} />}
+        {brake?.queueLimit && <QueueLimitPicker ql={brake.queueLimit} />}
         {brake?.stepSlots && <StepSlots slots={brake.stepSlots} />}
         {brake?.stepCap && <StepTimeCap cap={brake.stepCap} loop={brake.loopCheck} />}
         <div className="axp-bs-gridwrap" ref={gridRef}>
@@ -104,6 +105,15 @@ export function OrchestratorTab() {
             hidden={prefs.hidden} onToggleColumn={prefs.toggle} onShowAll={prefs.showAll} sort={prefs.sort} onSort={prefs.cycle}
             rowTone={(r) => r.tone} selected={s.build} rowCtx={(r) => ({ target: 'bs-build', payload: r.id })}
             onRowClick={(r) => patchStore({ build: s.build === r.id ? null : r.id })}
+            onMove={prefs.sort ? undefined : (from, to, pos) => {
+              // drag a queued build up or down the queue: the others shift and the pipeline takes the new order
+              if (from.kind !== 'row' || to.kind !== 'row') return;
+              const q = queue.includes(from.id) ? queue : s.state?.testQueue ?? [];
+              if (!q.includes(from.id)) { toast('Only a queued build moves in the queue.', 'warning'); return; }
+              const place = dropPlace(q, items, from.id, to.id, pos);
+              if (place) void queueTo(from.id, { place });
+              else if (!q.includes(to.id)) toast('Drop it on another queued build to change its place.', 'info');
+            }}
             expanded={s.expanded} onToggleExpand={(id) => patchStore({ expanded: s.expanded.includes(id) ? s.expanded.filter((x) => x !== id) : [...s.expanded, id] })} renderDetail={(r) => <><BuildTimes it={r} /><BuildSteps it={r} /></>}
             empty={<div className="fx-empty">No builds with the statuses picked on the toolbar. Send a plan to pending or queued from the Plans tab.</div>} />
         </div>
@@ -134,6 +144,32 @@ function BuildsAtOnce({ brake }: { brake: PipelineControl }) {
         options={range.map((n) => ({ value: n, label: `${n}${Number(n) === brake.capDefault ? ' (default)' : ''}` }))}
         hint={`${brake.active > brake.cap ? 'Over the limit: nothing new starts until enough finish; running builds are never stopped. ' : ''}${last ? `Changed from ${last.from} to ${last.to}${last.by ? ` by ${last.by}` : ''} ${stamp(last.at)}.` : `The default, ${brake.capDefault}. Takes effect on the pipeline's next pass.`}`}
         onChange={(v) => void setBuildsAtOnce(v)} />
+    </div>
+  );
+}
+
+/** Queue limit, beside builds at once: how many builds may sit in the queue at once, queued now of the limit, the picker
+ *  (contract.json's choices) and the last change. A send past it opens the small Queue full pop-up (queuefull.tsx). The
+ *  same setting is the console-control target `view:build-studio/setting:build-studio.queue-limit`, the action
+ *  `build-studio.queue-limit:<n>`, the server's POST pipeline/queue-limit and voice "set the queue limit to 3". */
+function QueueLimitPicker({ ql }: { ql: QLimit }) {
+  const range = choicesOf(ql.choices, ql.limit);
+  const target: ControlTargetDef = {
+    address: 'setting:build-studio.queue-limit', kind: 'setting', label: 'Queue limit', detail: 'Build Studio · Orchestrator · the queue',
+    icon: 'list', keywords: ['build studio', 'queue limit', 'queue size', 'queue full', 'how many queued', 'max queue'], can: ['state', 'set', 'focus', 'open'],
+    element: () => (typeof document === 'undefined' ? null : document.querySelector('.axp-bs-qlimit select')),
+    get: () => String(getStore().state?.control?.queueLimit?.limit ?? ql.limit),
+    set: (value) => { const v = Number(String(value ?? '').trim()); if (!Number.isInteger(v) || v < ql.min || v > ql.max) return `Queue limit takes ${ql.min} to ${ql.max}`; void setQueueLimit(v); return undefined; },
+    state: () => ({ type: 'choice', options: range }),
+  };
+  useControlTargets([target], 'queue-limit');
+  const last = ql.log[ql.log.length - 1];
+  return (
+    <div className="axp-bs-new axp-bs-qlimit" data-bs-ctx="bg|orchestrator">
+      <SelectField label={`Queue limit (${ql.count} queued of ${ql.limit})`} value={String(ql.limit)}
+        options={range.map((n) => ({ value: n, label: `${n}${Number(n) === ql.default ? ' (default)' : ''}` }))}
+        hint={`${ql.full ? 'Full: a new send to queued asks to raise it first. ' : ''}${last ? `Changed from ${last.from} to ${last.to}${last.by ? ` by ${last.by}` : ''} ${stamp(last.at)}.` : `The default, ${ql.default}.`} Lowering it never unqueues a build.`}
+        onChange={(v) => void setQueueLimit(v)} />
     </div>
   );
 }

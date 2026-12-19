@@ -257,6 +257,24 @@
         "title": "Customize the right-click Settings menu",
         "text": "Opens the picker: every setting from every settings screen Build Studio uses, in collapsible categories, with a check box next to each. The checked ones show as quick settings at the top of the Settings submenu on every right-click in Build Studio.",
         "kind": "button"
+      },
+      {
+        "target": "one-less",
+        "title": "One less",
+        "text": "Queue full pop-up: lowers the new queue limit by one (never under what is queued now plus one).",
+        "kind": "button"
+      },
+      {
+        "target": "one-more",
+        "title": "One more",
+        "text": "Queue full pop-up: raises the new queue limit by one (up to the most the queue limit allows).",
+        "kind": "button"
+      },
+      {
+        "target": "raise-and-queue",
+        "title": "Raise and queue",
+        "text": "Queue full pop-up: saves the new queue limit and queues the build in one go. Cancel leaves it unqueued.",
+        "kind": "button"
       }
     ],
     "intros": []

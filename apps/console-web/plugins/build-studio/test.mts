@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ANIM_SERVICE, MENUS_SERVICE, animAttrs, animProvider, buildKey, contributeMenu, contributedItems, paintGridRows, provideMenus, stepKey } from './web/anim.ts';
 import { slotView, slotViews } from './web/slotinfo.ts';
-import { STATUS_ORDER, defaultOrder, hiddenDiffers, nextHidden, queuedAt, shortStamp, statusRank, timesLine } from './web/orchorder.ts';
+import { STATUS_ORDER, defaultOrder, dropPlace, hiddenDiffers, nextHidden, queuePlaces, queuedAt, raisedLimit, shortStamp, statusRank, timesLine } from './web/orchorder.ts';
 import { QUICK, QUICK_DEFAULT, QUICK_GROUPS, allQuick, bindQuickSource, nextPicked, pickedQuick, quickById, quickEntry, registryQuick, screenLinks, settingsSubmenu, type QuickView } from './web/settingsmenu.tsx';
 import { BIT_TONES, STEP_TONE, findStep, openKey, openSteps, overTime, rowClick, runMarks, setAll, setOpen, slotOf, stepBits, stepStatus } from './web/steprows.ts';
 
@@ -256,5 +256,30 @@ check(QUICK_GROUPS.map((g) => g.id).join() === 'Build Studio,Orchestrator,Plan S
 const pickSrc = readFileSync(join(HERE, 'web/menupicker.tsx'), 'utf8');
 check(/collapsible/.test(pickSrc) && /<Checkbox/.test(pickSrc) && /getRevision/.test(pickSrc) && /QuickSettingsDialog \} from '\.\/menupicker'/.test(readFileSync(join(HERE, 'web/page.tsx'), 'utf8'))
   && /build-studio\.quick-settings/.test(readFileSync(join(HERE, 'web/orchestrator.tsx'), 'utf8')), 'the picker: collapsible categories, a check box each, redrawn when settings change; opened from the Orchestrator too');
+
+// queue control (Brett, Dec 18 2026): places, drag drops, the Queue full pop-up's start value, menu only on queued builds
+{
+  const qq = ['a', 'b', 'c', 'd'];
+  const rows = [{ id: 'a', emergency: true }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
+  const pb = queuePlaces(qq, rows, 'c')!;
+  check(pb.place === 3 && pb.size === 4 && pb.first === 2 && pb.last === 4, 'a plain build may take the places after the emergency sends');
+  const pa = queuePlaces(qq, rows, 'a')!;
+  check(pa.first === 1 && pa.last === 1 && queuePlaces(qq, rows, 'x') === null, 'an emergency send stays in its group; not queued = no places');
+  check(dropPlace(qq, rows, 'd', 'b', 'before') === 2 && dropPlace(qq, rows, 'b', 'd', 'after') === 4, 'a drag onto another queued build gives its new place');
+  check(dropPlace(qq, rows, 'd', 'a', 'before') === null && dropPlace(qq, rows, 'c', 'c', 'after') === null && dropPlace(qq, rows, 'c', 'b', 'after') === null && dropPlace(qq, rows, 'z', 'b', 'before') === null,
+    'no move: past an emergency send, onto itself, onto its own place, or a build not in the queue');
+  check(raisedLimit({ limit: 3, count: 3, max: 100 }) === 4 && raisedLimit({ limit: 2, count: 5, max: 100 }) === 6 && raisedLimit({ limit: 100, count: 100, max: 100 }) === 100,
+    'the pop-up starts one past what is queued, never past the max');
+  const ctxSrc = readFileSync(join(HERE, 'web/ctxmenu.tsx'), 'utf8');
+  check(/if \(it\.status !== 'queued' \|\| !state\) return \[\]/.test(ctxSrc) && /\.\.\.\(q \? queueOrderItems\(it\) : \[\]\)/.test(ctxSrc) && /Move to front/.test(ctxSrc) && /Move to back/.test(ctxSrc),
+    'Queue order (1 to N, Move to front / back) shows on queued builds only');
+  const qf = readFileSync(join(HERE, 'web/queuefull.tsx'), 'utf8');
+  const apiSrc = readFileSync(join(HERE, 'web/api.ts'), 'utf8');
+  check(/Queue full \(\{ql\.count\} of \{ql\.limit\}\)/.test(qf) && /Raise and queue/.test(qf) && /Cancel/.test(qf) && /build-studio\.queue-raise:/.test(qf)
+    && /queueLimit\?\.full\) \{ full\(\); return null; \}/.test(apiSrc) && /m\.startsWith\(QUEUE_FULL\)/.test(apiSrc), 'a full queue opens the small Queue full pop-up instead of queueing (state or the server\'s refusal)');
+  const orch = readFileSync(join(HERE, 'web/orchestrator.tsx'), 'utf8');
+  check(/onMove=/.test(orch) && /dropPlace\(/.test(orch) && /setting:build-studio\.queue-limit/.test(orch) && QUICK.some((x) => x.id === 'queue-limit'),
+    'drag reorders the queue; Queue limit is a console-control setting and in the Customize menu picker');
+}
 
 console.log(`build-studio self-test: ${ok} checks passed`);

@@ -15,7 +15,9 @@ export const FOLDER = 'build-studio';
 export const VIEW = 'build-studio';
 export const ID = 'ai.amberx.axf.console.build-studio';
 export const TITLE = 'Build Studio';
-export const DIALOGS = { moveStep: 'build-studio.move-step', confirm: 'build-studio.confirm' } as const;
+export const DIALOGS = { moveStep: 'build-studio.move-step', confirm: 'build-studio.confirm', queueFull: 'build-studio.queue-full' } as const;
+/** How the server refuses a send past the queue limit (model.QUEUE_FULL): the page opens the Queue full pop-up on it. */
+export const QUEUE_FULL = 'Queue full';
 export const api = pluginApi(FOLDER, TITLE, { unavailable: 'Build Studio is switched off or its server part is not running.' });
 
 export type Status = 'planned' | 'pending' | 'queued' | 'splitting' | 'building' | 'testing' | 'built' | 'fix-pr' | 'landing' | 'landed' | 'failed';
@@ -75,7 +77,7 @@ export interface AppRow {
   createdAt: string; createdBy: string; updatedAt: string; updatedBy: string; /** live plans that name it */ plans: number;
 }
 export interface State {
-  ok: boolean; rev: number; items: Item[]; queue: string[]; counts: Partial<Record<Status, number>>; undo: number; undoLabel: string; pipeline: Pipeline;
+  ok: boolean; rev: number; items: Item[]; queue: string[]; /** the test lane's queue, in order */ testQueue?: string[]; counts: Partial<Record<Status, number>>; undo: number; undoLabel: string; pipeline: Pipeline;
   /** the brake: pause switch and cap (pipeline.ts PipelineControl) */
   control?: PipelineControl;
   rules: Rule[]; ruleUndo: number; ruleUndoLabel: string; ruleScopes: RuleScope[];
@@ -317,7 +319,7 @@ export const showStepRow = (item: string, step: string) => set({ stepsOpen: setO
 export function toast(message: string, kind: 'success' | 'info' | 'warning' | 'danger' = 'success') { rt?.toast(message, kind, TITLE); }
 
 interface OpResult { ok: boolean; say?: string; item?: Item; step?: Step; row?: ArchiveRow; deleted?: string; rule?: Rule; added?: string[] }
-async function op(path: string, body: Record<string, unknown>, opts: { archive?: boolean; quiet?: boolean } = {}): Promise<OpResult | null> {
+async function op(path: string, body: Record<string, unknown>, opts: { archive?: boolean; quiet?: boolean; refused?: (message: string) => boolean } = {}): Promise<OpResult | null> {
   set({ busy: true });
   try {
     const r = await api.post<OpResult>(path, body);
@@ -326,7 +328,7 @@ async function op(path: string, body: Record<string, unknown>, opts: { archive?:
     if (!opts.quiet && r.say) toast(r.say, 'success');
     return r;
   } catch (e) {
-    toast((e as Error).message, 'danger');
+    if (!opts.refused?.((e as Error).message)) toast((e as Error).message, 'danger');
     return null;
   } finally { set({ busy: false }); }
 }
@@ -343,9 +345,20 @@ export const editStep = (id: string, step: string, patch: Partial<Pick<Step, 'ti
 export const removeStep = (id: string, step: string) => op('step-remove', { id, step });
 export const moveStep = (id: string, step: string, o: { to?: string; index?: number; delta?: number }) => op('step-move', { id, step, ...o }, { quiet: !o.to });
 export const toggleStep = (id: string, step: string) => op('step-done', { id, step }, { quiet: true });
-export const send = (id: string, to: 'pending' | 'queued', emergency = false) => op('send', { id, to, emergency });
+/** Send a plan on. A send to queued that finds the live queue full isn't sent: the small Queue full pop-up opens instead
+ *  (raise the limit and queue it, or cancel); the server's refusal opens it too when the page's state was behind. */
+export async function send(id: string, to: 'pending' | 'queued', emergency = false): Promise<OpResult | null> {
+  const it = byId(id);
+  const full = () => { rt?.openDialog(DIALOGS.queueFull, { id, emergency }); return true; };
+  if (to === 'queued' && it && it.status !== 'queued' && store.state?.control?.queueLimit?.full) { full(); return null; }
+  return op('send', { id, to, emergency }, { refused: (m) => m.startsWith(QUEUE_FULL) && full() });
+}
+/** The Queue full pop-up's Raise and queue: the new limit is saved and the build queued in one write (server send + limit). */
+export const sendRaised = (id: string, limit: number, emergency = false) => op('send', { id, to: 'queued', emergency, limit: Number(limit) });
 export const recall = (id: string, to: 'planned' | 'pending' = 'planned') => op('recall', { id, to });
 export const queueMove = (id: string, delta: -1 | 1) => op('queue-move', { id, delta }, { quiet: true });
+/** Move a queued build to a place in its queue (1 to N), or to its front / back (server queue-move); only queued builds move. */
+export const queueTo = (id: string, o: { place: number } | { to: 'front' | 'back' }) => op('queue-move', { id, ...o });
 export const archivePlan = (id: string, reason = '') => op('archive-item', { id, reason }, { archive: true }).then((r) => { if (r && store.selected === id) set({ selected: null }); return r; });
 export const archiveStep = (id: string, step: string) => op('archive-item', { id, step }, { archive: true });
 export const unarchive = (rowId: string) => op('unarchive', { id: rowId }, { archive: true }).then((r) => { if (r) set({ openRow: null }); return r; });
@@ -372,6 +385,9 @@ export const setStepSlots = (slots: number | string, why = '') => op('pipeline/s
 /** Step time cap (server pipeline/step-cap): minutes a step runs before Brett is asked Kill it / Keep going on his phone
  *  (5 to 240, default 30); a step is never stopped just for being over it. */
 export const setStepCap = (minutes: number | string, why = '') => op('pipeline/step-cap', { minutes: Number(minutes), why: why || 'set from Build Studio' });
+/** Queue limit (server pipeline/queue-limit): how many builds may sit in the queue at once (1 to 100, default 20); a send
+ *  past it is refused and the Queue full pop-up opens. Lowering it never unqueues a build. */
+export const setQueueLimit = (limit: number | string, why = '') => op('pipeline/queue-limit', { limit: Number(limit), why: why || 'set from Build Studio' });
 /** One loop-check limit (server pipeline/loop-check): repeats, errors or stallMinutes. */
 export const setLoopCheck = (limit: LoopLimit, n: number | string, why = '') => op('pipeline/loop-check', { [limit]: Number(n), why: why || 'set from Build Studio' });
 /** Kill it (server step-kill): the pipeline stops the running step; it takes its normal fix or retry path. */

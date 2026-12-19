@@ -77,6 +77,8 @@ export const QUICK: QuickSetting[] = [
     value: (v) => v.control?.stepSlots?.total ?? null, range: (v) => (v.control?.stepSlots ? { min: v.control.stepSlots.min, max: v.control.stepSlots.max } : null), set: (n) => act('step-slots', Number(n)) },
   { id: 'step-cap', label: 'Step time cap', icon: 'clock', kind: 'pick', group: 'Orchestrator', unit: 'min',
     value: (v) => v.control?.stepCap?.minutes ?? null, choices: (v) => v.control?.stepCap?.choices ?? [], set: (n) => act('step-cap', Number(n)) },
+  { id: 'queue-limit', label: 'Queue limit', icon: 'list', kind: 'pick', group: 'Orchestrator',
+    value: (v) => v.control?.queueLimit?.limit ?? null, choices: (v) => v.control?.queueLimit?.choices ?? [], set: (n) => act('queue-limit', Number(n)) },
   loop('repeats', 'Loop check: repeats', ''),
   loop('errors', 'Loop check: errors', ''),
   loop('stallMinutes', 'Loop check: stalled for', 'min'),

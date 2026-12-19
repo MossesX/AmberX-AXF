@@ -84,6 +84,8 @@ export interface PipelineControl {
   stepCap?: StepCap;
   /** the loop check's limits (contract.json → pipelineControl.loopCheck): the only time a step is stopped on its own */
   loopCheck?: LoopCheck;
+  /** live only: the queue limit (contract.json → pipelineControl.queueLimit): builds that may sit in the queue at once */
+  queueLimit?: QueueLimit;
   /** which lane's brake this is (pipeline/next?lane=, pipeline/running?lane=); the test lane's cap is fixed in contract.json */
   lane?: Lane;
 }
@@ -109,6 +111,10 @@ export type StepSlot = { slot: number; empty: true } | {
  *  `default`), `used` of them taken, `free`, `over` = lowered under what runs (nothing new starts until enough finish),
  *  `slots` = what is in each, `log` = every change. */
 export interface StepSlots { total: number; default: number; min: number; max: number; used: number; free: number; over: boolean; slots: StepSlot[]; log: CapChange[] }
+
+/** The queue limit (server model.queue_limit): `limit` = the setting (POST pipeline/queue-limit), its range and picker
+ *  choices; `count` queued now, `full` = a new send is refused (Queue full), `room`, `log` = every change. */
+export interface QueueLimit { limit: number; default: number; min: number; max: number; choices: number[]; log: CapChange[]; count: number; full: boolean; room: number }
 
 /** A queued build held off the same files as another build (PipelineControl.held). */
 export interface HeldBuild {

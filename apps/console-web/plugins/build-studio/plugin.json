@@ -192,7 +192,7 @@
         "route": "POST /send",
         "id": "send",
         "title": "Send a plan on",
-        "description": "Send a plan on: {id, to: pending | queued, emergency? (queued at the front)}. planned → pending | queued, pending → queued."
+        "description": "Send a plan on: {id, to: pending | queued, emergency? (queued at the front), limit? (raise the queue limit to this first)}. planned → pending | queued, pending → queued. A send to queued past the queue limit is refused (409 'Queue full (N of N)…') and nothing is queued."
       },
       {
         "route": "POST /recall",
@@ -203,8 +203,8 @@
       {
         "route": "POST /queue-move",
         "id": "queue-move",
-        "title": "One place earlier or later in the queue",
-        "description": "One place earlier or later in the queue: {id, delta: -1 | 1}."
+        "title": "Move a queued build in the queue (a place, front, back, earlier or later)",
+        "description": "Move a queued build in its queue: {id, place (1 to N) | to: front | back | delta: -1 | 1}. Only a queued build moves (one that has started is refused); emergency sends stay ahead of the rest. The pipeline takes the new order. Logged on the build's history (who, when, from place, to place)."
       },
       {
         "route": "POST /archive-item",
@@ -268,6 +268,12 @@
         "id": "pipeline-step-slots",
         "title": "Set how many step runs go at once (1 to 12)",
         "description": "Set the step slots: {slots (1 to 12; default 6, contract.json → pipelineControl.stepSlots), why?}, how many step runs may go at once in total across every build, both lanes. A step starts only in a free slot; lowering it never stops a running step. Every change is logged (who, when, from, to)."
+      },
+      {
+        "route": "POST /pipeline/queue-limit",
+        "id": "pipeline-queue-limit",
+        "title": "Set the queue limit (1 to 100)",
+        "description": "Set how many builds may sit in the live queue at once: {limit (1 to 100; default 20, contract.json → pipelineControl.queueLimit), why?}. A send to queued past it is refused (409 'Queue full (N of N)…') and nothing is queued; send with `limit` raises it and queues in one write. Lowering it never unqueues a build. Every change is logged (who, when, from, to)."
       },
       {
         "route": "POST /pipeline/step-cap",

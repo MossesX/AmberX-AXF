@@ -8,12 +8,13 @@ import type { AxfWebLibrary } from '@console/axf/react/library';
 import { PluginLifecyclePanel } from '@console/pluginLifecycle';
 import {
   DIALOGS, FOLDER, ID, TITLE, VIEW, addPlan, addStep, archivePlan, archiveSend, archiveStep, bindRuntime, byId, copyText, duplicatePlan, editPlan, editStep, getStore,
-  movePlan, moveStep, openArchiveRow, patchStore, planText, queueMove, recall, reload, reloadArchive, removePlan, removeStep, say, send, toggleFilter, toggleStep, undo, unarchive,
+  movePlan, moveStep, openArchiveRow, patchStore, planText, queueMove, recall, reload, reloadArchive, removePlan, removeStep, say, send, sendRaised, queueTo, setQueueLimit, toggleFilter, toggleStep, undo, unarchive,
   addRule, moveRule, removeRule, ruleById, ruleOn, ruleScope, ruleText, setShowOff, undoRule, editRule, TABS,
   pausePipeline, resumePipeline, setBuildsAtOnce, setStepSlots, setStepCap, setLoopCheck, killStep, keepStep, api, NONE, clearPlanFilter, togglePlanFilter, addFeature, setByApp, toggleAppOpen, toggleStepRow, setStepRows, showStepRow, setQuick, type ArchiveFull, type Tab,
 } from './api';
 import { GRIDS, lastText, openMenuFor } from './ctxmenu';
-import { nextHidden } from './orchorder';
+import { nextHidden, raisedLimit } from './orchorder';
+import { QueueFullDialog } from './queuefull';
 import { ruleDraft } from './rules';
 import { ConfirmDeleteDialog, MoveStepDialog, QuickSettingsDialog, BuildStudioPage } from './page';
 import { QUICK_DIALOG, quickById } from './settingsmenu';
@@ -80,6 +81,22 @@ export const plugin: AxfWebLibrary = {
     actions.register('build-studio.send', ([id = '', to = '']) => { if (need(id)) void send(id, to === 'pending' ? 'pending' : 'queued', to === 'emergency'); }, { label: 'Build Studio: send a plan to pending, queued or emergency', searchable: false });
     actions.register('build-studio.recall', ([id = '', to = 'planned']) => { if (need(id)) void recall(id, to === 'pending' ? 'pending' : 'planned'); }, { label: 'Build Studio: recall a plan (to planned or pending)', searchable: false });
     actions.register('build-studio.queue-move', ([id = '', delta = '']) => { if (need(id)) void queueMove(id, Number(delta) < 0 ? -1 : 1); }, { label: 'Build Studio: move a build earlier or later in the queue', searchable: false });
+    // queue control (Brett, Dec 18 2026): a place in the queue (1 to N), its front or back; the queue limit and its pop-up
+    actions.register('build-studio.queue-to', ([id = '', where = '']) => {
+      const it = need(id); if (!it) return;
+      if (it.status !== 'queued') { rt.toast(`${it.title} is ${it.status}: only a queued build moves in the queue.`, 'warning', TITLE); return; }
+      if (where === 'front' || where === 'back') { void queueTo(id, { to: where }); return; }
+      const v = Number(where);
+      if (!Number.isInteger(v) || v < 1) rt.toast('Queue order takes a place (1 to the builds in the queue), front or back.', 'warning', TITLE); else void queueTo(id, { place: v });
+    }, { label: 'Build Studio: move a queued build to a place in the queue (a number, front or back)', searchable: false });
+    actions.register('build-studio.queue-limit', ([n = '', why = '']) => { const ql = getStore().state?.control?.queueLimit; const v = Number(n); if (!Number.isInteger(v) || (ql && (v < ql.min || v > ql.max))) rt.toast(`The queue limit is a whole number from ${ql?.min ?? 1} to ${ql?.max ?? 100}.`, 'warning', TITLE); else void setQueueLimit(v, why); }, { label: 'Build Studio: set how many builds may sit in the queue at once (a send past it shows Queue full)' });
+    actions.register('build-studio.queue-raise', ([id = '', n = '', em = '']) => {
+      if (!need(id)) return;
+      const ql = getStore().state?.control?.queueLimit; const v = n ? Number(n) : ql ? raisedLimit(ql) : NaN;
+      if (!Number.isInteger(v) || (ql && (v < ql.min || v > ql.max))) { rt.toast(`The queue limit is a whole number from ${ql?.min ?? 1} to ${ql?.max ?? 100}.`, 'warning', TITLE); return; }
+      void sendRaised(id, v, em === 'emergency').then((r) => { if (r) rt.closeDialog(); });
+    }, { label: 'Build Studio: Queue full → raise the queue limit (to a number, else one more) and queue the build', searchable: false });
+    actions.register('build-studio.queue-full-cancel', () => rt.closeDialog(), { label: 'Build Studio: Queue full → cancel (the build stays unqueued)', params: false, searchable: false });
     actions.register('build-studio.filter', ([tab = 'plans', f = '', on = '']) => toggleFilter(tab === 'orchestrator' ? 'orchestrator' : 'plans', f, on === '' ? undefined : on === 'on'), { label: 'Build Studio: show or hide a status group' });
 
     const onOff = (how: string) => (how === 'on' ? true : how === 'off' ? false : undefined);
@@ -209,6 +226,7 @@ export const plugin: AxfWebLibrary = {
     [DIALOGS.moveStep]: { title: 'Move the step to another plan', icon: 'move', searchable: false, render: (props, close) => <MoveStepDialog props={props} close={close} /> },
     [SLOTS_DIALOG]: { title: 'Step slots', icon: 'layers', searchable: false, render: (props, close) => <SlotsDialog props={props} close={close} /> },
     [QUICK_DIALOG]: { title: 'Customize the Settings menu', icon: 'sliders', searchable: false, render: (_props, close) => <QuickSettingsDialog close={close} /> },
+    [DIALOGS.queueFull]: { title: 'Queue full', icon: 'alert', searchable: false, render: (props, close) => <QueueFullDialog props={props} close={close} /> },
     [DIALOGS.confirm]: { title: 'Delete forever', icon: 'trash', searchable: false, render: (props, close) => <ConfirmDeleteDialog props={props} close={close} /> },
   },
   views: { 'build-studio': { title: TITLE, icon: 'hammer', keywords: ['build studio', 'plan studio', 'plans', 'planning', 'orchestrator', 'builds', 'pipeline', 'queue', 'archive', 'steps', 'rules', 'build rules'], render: () => <BuildStudioPage /> } },

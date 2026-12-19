@@ -1783,6 +1783,75 @@ def run_real_counts() -> None:
         check(n == want[s] and len({r["id"] for r in rows}) == len(rows), f"{s}: {n} rows (want {want[s]}), ids unique")
 
 
+def run_queue_control(mode: str) -> None:
+    """Queue control (Brett, Dec 18 2026): a queued build moves to a place (1 to N), to the front or back, and the
+    pipeline takes the new order; only queued builds move; the queue limit refuses a send past it (Queue full), a send
+    with `limit` raises it and queues in one write; voice; every move and change logged."""
+    print(f"\nBuild Studio (queue control: order + limit, {mode})")
+    fresh(mode)
+    ids = [post("add", {"title": f"Q{n}", "steps": ["one"]})["item"]["id"] for n in range(1, 5)]
+    for i in ids:
+        post("send", {"id": i, "to": "queued"})
+    q = lambda: get("state")["queue"]  # noqa: E731
+    check(q() == ids, "four queued in the order they were sent")
+    r = post("queue-move", {"id": ids[3], "place": 2})
+    check(q() == [ids[0], ids[3], ids[1], ids[2]] and "number 2 of 4" in r["say"], "place 2: it moves there and the others shift")
+    h = get(f"item/{ids[3]}")["item"]["history"][-1]
+    check(h["why"] == "queue place 4 → 2" and h["at"] and "by" in h, "the move is logged: who, when, from place, to place")
+    check([x["id"] for x in get("pipeline/next?limit=5")["next"]][:2] == [ids[0], ids[3]], "the pipeline takes them in the new order")
+    post("queue-move", {"id": ids[2], "to": "front"})
+    check(q()[0] == ids[2], "to front")
+    post("queue-move", {"id": ids[2], "to": "back"})
+    check(q()[-1] == ids[2], "to back")
+    post("queue-move", {"id": ids[0], "delta": 1})
+    check(q()[:2] == [ids[3], ids[0]], "one later (delta) still works")
+    for bad in (0, 5, "x", None):
+        post("queue-move", {"id": ids[0], "place": bad}, 400)
+    check(get(f"item/{ids[0]}")["item"]["status"] == "queued", "a place outside 1 to N is refused")
+    post("send", {"id": ids[1], "to": "queued", "emergency": True})
+    check(q()[0] == ids[1], "an emergency send is at the front")
+    r = post("queue-move", {"id": ids[0], "place": 1}, 409)
+    check("emergency" in r["detail"] and q()[0] == ids[1], "a plain build can't jump an emergency send")
+    post("pipeline/report", {"id": ids[1], "status": "building"})
+    r = post("queue-move", {"id": ids[1], "place": 1}, 409)
+    check("only a queued build" in r["detail"], "a build that has started can't be moved")
+    # the queue limit
+    c = get("state")["control"]["queueLimit"]
+    check(c["limit"] == M.QLIMIT and c["count"] == 3 and not c["full"] and c["log"] == [], "queue limit starts at contract.json's default")
+    for bad in (0, M.QLIMIT_MAX + 1, "x", True):
+        post("pipeline/queue-limit", {"limit": bad}, 400)
+    c = post("pipeline/queue-limit", {"limit": 3, "why": "short queue"})["control"]["queueLimit"]
+    check(c["limit"] == 3 and c["full"] and c["log"][-1]["from"] == M.QLIMIT and c["log"][-1]["to"] == 3 and c["log"][-1]["why"] == "short queue",
+          "set to 3: logged with who, when, from and to; the queue is full")
+    x = post("add", {"title": "Q5", "steps": ["one"]})["item"]["id"]
+    r = post("send", {"id": x, "to": "queued"}, 409)
+    check(r["detail"].startswith(M.QUEUE_FULL + " (3 of 3)") and get(f"item/{x}")["item"]["status"] == "planned", "full: the send is refused (Queue full) and nothing is queued")
+    check(post("send", {"id": x, "to": "pending"})["item"]["status"] == "pending", "full: pending is not the queue, still allowed")
+    r = post("send", {"id": x, "to": "queued", "limit": 4})
+    c = get("state")["control"]["queueLimit"]
+    check(r["item"]["status"] == "queued" and c["limit"] == 4 and c["count"] == 4 and c["log"][-1]["to"] == 4, "Raise and queue: the limit is saved and the build queued in one write")
+    p = post("pipeline/pause", {"why": "keeps the limit"})["control"]
+    post("pipeline/resume")
+    check(get("state")["control"]["queueLimit"]["limit"] == 4, "pause and resume keep the queue limit")
+    y = post("add", {"title": "Q6", "steps": ["one"]})["item"]["id"]
+    post("send", {"id": y, "to": "queued", "lane": "test"})
+    check(get(f"item/{y}")["item"]["status"] == "queued", "the test lane isn't counted against the live queue limit")
+    z = post("add", {"title": "Voice six", "steps": ["one"]})["item"]["id"]
+    r = post("say", {"text": "queue Voice six"})
+    check(r["understood"] and r["ok"] is False and r["queueFull"]["full"] and "full" in r["say"] and "raise" in r["say"].lower()
+          and get(f"item/{z}")["item"]["status"] == "planned", "voice: a full queue says so and asks to raise the limit")
+    r = post("say", {"text": "raise the queue limit and queue Voice six"})
+    check(r["understood"] and get(f"item/{z}")["item"]["status"] == "queued" and get("state")["control"]["queueLimit"]["limit"] == 5, "voice: raise the queue limit and queue X")
+    r = post("say", {"text": "Set the queue limit to 8."})
+    check(r["understood"] and r["control"]["queueLimit"]["limit"] == 8, "voice: set the queue limit to 8")
+    r = post("say", {"text": "move Voice six to number 1 in the queue"})
+    check(r["understood"] and q()[0] == z, "voice: move X to number 1 in the queue")
+    r = post("say", {"text": "put Voice six last"})
+    check(r["understood"] and q()[-1] == z, "voice: put X last")
+    r = post("say", {"text": "put Voice six first"})
+    check(r["understood"] and q()[0] == z, "voice: put X first")
+
+
 run_pure()
 run_contract_lock()
 for mode in ("local", "cutover"):
@@ -1800,6 +1869,7 @@ for mode in ("local", "cutover"):
     run_same_files(mode)
     run_test_lane(mode)
     run_stop(mode)
+    run_queue_control(mode)
 run_brake_ui()
 run_time_cap_ui()
 run_type_app_ui()
