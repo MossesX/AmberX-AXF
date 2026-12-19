@@ -45,6 +45,7 @@ import { executeControl, describeAnswer, controlState } from '@console/control/e
 import { controlRegistry } from '@console/axf/react';
 import { REFRESH_PARAM, savePlaceNow, stripRefreshParam } from '@console/place/keepPlace';
 import { CAPTURE_TIMEOUT_MS, capturePage, painted, within } from './capture';
+import { shotLine } from './shotcheck.mjs';
 import { appMenu } from './menu';
 import './console-commands.css';
 import { CONSOLE_FIELD_TYPES, CONSOLE_HEARTBEAT_MS, consoleCatalogFrom, consoleFieldValue, consoleMessageErrors, consoleMessageLate, consoleShotState, type ConsoleHere, type ConsoleMessage } from '@console/axf/core/engines/console-commands.mjs';
@@ -254,7 +255,7 @@ async function runScreenshot(rt: AxfRuntime, m: ConsoleMessage, client: string):
   const up = await pluginFetch(FOLDER, `shot?client=${encodeURIComponent(client)}&id=${encodeURIComponent(m.id)}`, { method: 'POST', headers: { 'content-type': 'image/png' }, body: shot.blob });
   if (!up.ok) return [false, `the screenshot could not be uploaded (${up.status})`, {}];
   const state = consoleShotState(controlState(rt), hereOf(rt), { capture: shot.capture, width: shot.width, height: shot.height, scale: shot.scale });
-  return [true, `captured ${what || 'the screen'} (${shot.width}×${shot.height})`, { shot: true, width: shot.width, height: shot.height, scale: shot.scale, capture: shot.capture, state }];
+  return [true, shotLine(what, shot), { shot: true, width: shot.width, height: shot.height, scale: shot.scale, capture: shot.capture, ...(shot.note ? { note: shot.note } : {}), state }];
 }
 
 /** Run one message; → [ok, what happened]. */

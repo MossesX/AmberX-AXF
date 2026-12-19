@@ -4,6 +4,7 @@
  * On the phone (the console-droid shell) the image is the screen's real pixels, copied natively by the app (see
  * nativeFrame below), so scrolling panes, plugin content, grids, badges, open dialogs and menus and animations
  * mid-frame come out exactly as shown; optionally the whole scrolling pane, stitched from real frames. `capture: 'native'`.
+ * When the shell can't capture (no screenshot call, an error, a frame blank twice) the answer says why; no image is sent.
  *
  * Anywhere else (a desktop browser can't read its own pixels) it falls back to a re-render and says so
  * (`capture: 'page'` with a note): a small DOM-to-canvas capture, no library. The page is cloned
@@ -16,6 +17,7 @@
  * Password and secret inputs are never copied into the image.
  */
 import { CONSOLE_SHOT_MAX_BYTES, CONSOLE_SHOT_MAX_WIDTH } from '@console/axf/core/engines/console-commands.mjs';
+import { nativeFailure, shotPlan, shotProblem, type ShotPart } from './shotcheck.mjs';
 
 const XHTML = 'http://www.w3.org/1999/xhtml';
 const SKIP = new Set(['SCRIPT', 'NOSCRIPT', 'TEMPLATE', 'LINK', 'META']);
@@ -122,9 +124,44 @@ const toPng = (canvas: HTMLCanvasElement) => new Promise<Blob>((resolve, reject)
   }
 });
 
-/** Draw `src` (its `sw`×`sh` pixels) at `scale` and encode it, smaller until it is under the byte limit. */
-async function encode(src: CanvasImageSource, sw: number, sh: number, scale: number, bg: string, capture: CaptureKind, note?: string): Promise<Capture> {
-  for (;;) {
+/** A capture that came back blank or half-drawn where the page shows content: answered with why, never sent. */
+export class BlankShot extends Error {}
+
+/**
+ * What the page shows that a screenshot must not lose, in CSS pixels: the main pane and every open dialog, each
+ * flagged with whether it holds text or pictures (an empty pane may well be one flat colour).
+ */
+function contentParts(): ShotPart[] {
+  const out: ShotPart[] = [];
+  const add = (name: string, n: Element | null) => {
+    if (!(n instanceof HTMLElement)) return;
+    const r = n.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1 || getComputedStyle(n).visibility === 'hidden') return;
+    const content = (n.innerText ?? '').trim().length > 0 || !!n.querySelector('img, canvas, svg, video');
+    out.push({ name, x: r.left, y: r.top, w: r.width, h: r.height, content });
+  };
+  add('the main pane', document.querySelector('main, [role="main"]'));
+  document.querySelectorAll('[role="dialog"], [role="alertdialog"], dialog[open]').forEach((d, i, all) => add(all.length > 1 ? `dialog ${i + 1}` : 'the open dialog', d));
+  return out;
+}
+
+/** `parts` (CSS pixels) as image pixels of a capture of the region at (`x`, `y`) drawn `k` image pixels per CSS pixel. */
+const partsIn = (parts: ShotPart[], x: number, y: number, k: number): ShotPart[] => parts.map((p) => ({ ...p, x: (p.x - x) * k, y: (p.y - y) * k, w: p.w * k, h: p.h * k }));
+
+/** Throw BlankShot when the drawn canvas is blank where `parts` (canvas pixels) show content. */
+function checkDrawn(ctx: CanvasRenderingContext2D, w: number, h: number, parts: ShotPart[]): void {
+  let data: Uint8ClampedArray;
+  try { data = ctx.getImageData(0, 0, w, h).data; } catch { return; /* a tainted canvas: toPng says why */ }
+  const problem = shotProblem(data, w, h, parts);
+  if (problem) throw new BlankShot(problem);
+}
+
+/**
+ * Draw `src` (its `sw`×`sh` pixels) at `scale` and encode it, smaller until it is under the byte limit. `parts` (source
+ * pixels): checked on the first drawing, so a blank capture is refused before it is encoded.
+ */
+async function encode(src: CanvasImageSource, sw: number, sh: number, scale: number, bg: string, capture: CaptureKind, note?: string, parts: ShotPart[] = []): Promise<Capture> {
+  for (let first = true; ; first = false) {
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(sw * scale));
     canvas.height = Math.max(1, Math.round(sh * scale));
@@ -132,6 +169,7 @@ async function encode(src: CanvasImageSource, sw: number, sh: number, scale: num
     if (!ctx) throw new Error('this browser has no 2D canvas');
     if (bg) { ctx.fillStyle = bg; ctx.fillRect(0, 0, canvas.width, canvas.height); }
     ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
+    if (first) checkDrawn(ctx, canvas.width, canvas.height, partsIn(parts, 0, 0, canvas.width / sw));
     const blob = await toPng(canvas);
     if (blob.size <= CONSOLE_SHOT_MAX_BYTES) return { blob, width: canvas.width, height: canvas.height, scale: Math.round(scale * 100) / 100, capture, ...(note ? { note } : {}) };
     if (scale <= MIN_SCALE) throw new Error(`the screenshot stays over ${Math.round(CONSOLE_SHOT_MAX_BYTES / 1e6)} MB even small; capture one panel instead`);
@@ -211,9 +249,22 @@ function visibleRect(el: Element | null, vw: number, vh: number, what: string): 
   return { x, y, w, h };
 }
 
-/** The real pixels of the viewport, or the part `el` covers, scaled to at most CONSOLE_SHOT_MAX_WIDTH wide. */
+/**
+ * The real pixels of the viewport, or the part `el` covers, scaled to at most CONSOLE_SHOT_MAX_WIDTH wide. A frame that
+ * comes back blank where the page shows content (the WebView not drawn yet, mid-way through a transition) is taken
+ * once more after the next paint; blank twice is an error saying where.
+ */
 async function captureNative(el: Element | null, what: string, vw: number, vh: number, bg: string): Promise<Capture> {
+  try { return await captureNativeOnce(el, what, vw, vh, bg); } catch (e) {
+    if (!(e instanceof BlankShot)) throw e;
+    await painted(400);
+    return captureNativeOnce(el, what, vw, vh, bg);
+  }
+}
+
+async function captureNativeOnce(el: Element | null, what: string, vw: number, vh: number, bg: string): Promise<Capture> {
   const rect = visibleRect(el, vw, vh, what);
+  const parts = contentParts();
   const frame = await nativeFrame();
   try {
     const k = frame.width / vw; // image pixels per CSS pixel (the shell may have scaled it down)
@@ -223,7 +274,7 @@ async function captureNative(el: Element | null, what: string, vw: number, vh: n
     const ctx = crop.getContext('2d');
     if (!ctx) throw new Error('this browser has no 2D canvas');
     ctx.drawImage(frame, Math.round(rect.x * k), Math.round(rect.y * k), sw, sh, 0, 0, sw, sh);
-    return await encode(crop, sw, sh, Math.min(1, CONSOLE_SHOT_MAX_WIDTH / sw), bg, 'native');
+    return await encode(crop, sw, sh, Math.min(1, CONSOLE_SHOT_MAX_WIDTH / sw), bg, 'native', undefined, partsIn(parts, rect.x, rect.y, k));
   } finally { frame.close(); }
 }
 
@@ -290,25 +341,28 @@ export interface CaptureOptions {
  *
  * Inside the console app (console-droid) the shell hands over the screen's real pixels: `capture: 'native'`. In a
  * desktop browser the page can't read its own pixels, so it re-renders its own markup and says so: `capture: 'page'`
- * with a note, never a blank pane passed off as the screen. A shell that fails falls back to the re-render, noted.
+ * with a note. On the phone a failed native capture is an error saying why, never a re-render; and any capture that
+ * comes back blank where the main pane or an open dialog shows content is refused with where (shotcheck.mjs).
  */
 export async function capturePage(el: Element | null, what: string, opts: CaptureOptions = {}): Promise<Capture> {
   const vw = document.documentElement.clientWidth || window.innerWidth;
   const vh = document.documentElement.clientHeight || window.innerHeight;
   const bg = getComputedStyle(document.body).backgroundColor || getComputedStyle(document.documentElement).backgroundColor;
-  let shellError = '';
-  if (nativeCaptureAvailable()) {
+  const plan = shotPlan({ shell: onPhoneShell(), native: nativeCaptureAvailable() });
+  if (plan.error) throw new Error(nativeFailure(plan.error));
+  if (plan.kind === 'native') {
+    // on the phone only the real pixels go out: a re-render there drew panes blank, so a failure says why instead
     try { return await (opts.full ? captureNativeFull(el, what, vw, vh, bg) : captureNative(el, what, vw, vh, bg)); } catch (e) {
       const msg = String((e as Error)?.message ?? e);
       if (/not on screen/.test(msg)) throw e;
-      shellError = msg;
+      throw new Error(nativeFailure(msg));
     }
   }
-  const note = shellError
-    ? `the phone app could not capture the screen (${shellError}); this is a re-render of the page, not its real pixels`
-    : 'a desktop browser cannot read its own pixels; this is a re-render of the page, not its real pixels';
-  return capturePageRender(el, what, vw, vh, bg, note);
+  return capturePageRender(el, what, vw, vh, bg, 'a desktop browser cannot read its own pixels; this is a re-render of the page, not its real pixels');
 }
+
+/** Is this page inside the console app's shell on the phone (console-droid), with or without its screenshot call? */
+const onPhoneShell = (): boolean => !!shotHost();
 
 async function capturePageRender(el: Element | null, what: string, vw: number, vh: number, bg: string, note: string): Promise<Capture> {
   const { x, y, w, h } = visibleRect(el, vw, vh, what);
@@ -316,5 +370,5 @@ async function capturePageRender(el: Element | null, what: string, vw: number, v
   const img = await loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
   // a decoded image draws at once (some browsers fire onload before an SVG image can be drawn)
   try { await img.decode(); } catch { /* drawImage still works or the error below says why */ }
-  return encode(img, w, h, Math.min(window.devicePixelRatio || 1, CONSOLE_SHOT_MAX_WIDTH / w), bg, 'page', note);
+  return encode(img, w, h, Math.min(window.devicePixelRatio || 1, CONSOLE_SHOT_MAX_WIDTH / w), bg, 'page', note, partsIn(contentParts(), x, y, 1));
 }
