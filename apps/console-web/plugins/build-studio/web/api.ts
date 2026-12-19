@@ -108,7 +108,7 @@ interface Store {
   stepsOpen: string[];
   /** a step to scroll to once its row is drawn (focus / voice "show step 3 of X") */
   stepFocus: string | null;
-  /** the quick settings checked for the right-click Settings submenu, in order (settingsmenu.tsx; remembered per device) */
+  /** the quick settings checked for the right-click Settings submenu, in order (settingsmenu.ts; remembered per device) */
   quick: string[];
 }
 let store: Store = {

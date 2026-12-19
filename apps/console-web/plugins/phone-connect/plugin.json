@@ -761,7 +761,7 @@
     "builtAt": "2026-11-21"
   },
   "help": "help.json",
-  "opens": false,
+  "opens": "dialog",
   "cli": {
     "phone-connect": "phone-connect.mjs",
     "phone": "phone-connect.mjs",

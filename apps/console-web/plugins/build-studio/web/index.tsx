@@ -215,7 +215,7 @@ export const plugin: AxfWebLibrary = {
     actions.register('build-studio.slot-expand', ([n = '', how = 'flip']) => { const v = slotNo(n); if (v) toggleSlot(v, how === 'open' || how === 'closed' ? how : 'flip'); }, { label: 'Build Studio: open or fold a slot\'s row in the slots dialog (slot, open / closed / flip)', searchable: false });
     actions.register('build-studio.slot-build', ([n = '']) => { const v = slotNo(n); const sv = v ? slotNow(v) : null; if (!v) return; if (!sv || sv.free) { rt.toast(`Step slot ${v} is free.`, 'info', TITLE); return; } rt.navigate(VIEW); patchStore({ tab: 'orchestrator', build: sv.id }); }, { label: 'Build Studio: open the build running in a step slot', effect: 'navigate' });
 
-    // the right-click Settings submenu (settingsmenu.tsx): Customize menu opens the picker; a pick checks one quick setting
+    // the right-click Settings submenu (settingsmenu.ts): Customize menu opens the picker; a pick checks one quick setting
     actions.register('build-studio.quick-settings', () => rt.openDialog(QUICK_DIALOG), { label: 'Build Studio: customize the Settings submenu (pick its quick settings)', params: false });
     actions.register('build-studio.quick-pick', ([id = '', how = '']) => { if (id === 'reset') { setQuick('reset'); return; } if (!quickById(id)) { rt.toast(`No quick setting ${id || '(none named)'} in Build Studio.`, 'warning', TITLE); return; } setQuick(id, how === 'on' ? true : how === 'off' ? false : undefined); }, { label: 'Build Studio: show a quick setting in the Settings submenu or not (an id, or reset; on, off or flip)' });
 
