@@ -6,7 +6,7 @@
   "kind": "module",
   "apiLevel": 1,
   "author": "Brett",
-  "description": "Media Drop: upload clips and any other file from the phone or the computer so Claude can use them, with tools that work on them (first: Voice Cut, which cuts a long video down to its voice parts). Everything it needs is in this folder; whatever the console must know about it is added by install.mjs and taken away by uninstall.mjs (outside.mjs holds the list), so removing it leaves nothing behind. So far: the skeleton (settings, help, install and uninstall), the server for uploads (any file type and size, sent in pieces and picked up again after a break; folders; list, rename, delete, download) and the page, in the console or by itself in its own browser tab: drop files or folders, pick them from the phone (files, photos and videos, the camera), watch each upload with pause, carry on and try again, and see the files with thumbnails, play videos and recordings, download, copy the path Claude reads, rename and delete; and Voice Cut: pick a clip, set the buffer (10 s), the merge gap (10 s) and the sensitivity, see and play the sections where someone speaks, then cut and join them into one new file that lands next to the clip. Voice Cut gets the voice model and ffmpeg into its data folder itself when the machine has none. And the axHub service (media): any Claude session that reaches axHub can list the files, read a file's facts, fetch a file in pieces and run Voice Cut; install.mjs registers it and uninstall.mjs removes it. And voice control: every button, select, field and slider of the page and of Voice Cut is a console-control@1 command with an address (buttons, setting:mediadrop.<field>, the files and uploads as grids with rows) and an action by name (function:mediadrop.<x>), so voice, REST and MCP do what a tap does; only the commands that delete something ask for a confirm.",
+  "description": "Media Drop: upload clips and any other file from the phone or the computer so Claude can use them, with tools that work on them (first: Voice Cut, which cuts a long video down to its voice parts). Everything it needs is in this folder; whatever the console must know about it is added by install.mjs and taken away by uninstall.mjs (outside.mjs holds the list), so removing it leaves nothing behind. So far: the skeleton (settings, help, install and uninstall), the server for uploads (any file type and size, sent in pieces and picked up again after a break; folders; list, rename, delete, download) and the page, in the console or by itself in its own browser tab: drop files or folders, pick them from the phone (files, photos and videos, the camera), watch each upload with pause, carry on and try again, and see the files with thumbnails, play videos and recordings, download, copy the path Claude reads, rename and delete; and tools that work on a file, in a Tools tab and under Run tool on every file's right-click (long-press) menu: each tool says what it is called, which files it takes, its settings and what it outputs, and runs as a job; any other plugin adds its own through the capability axf.media-tools@1 (server/tools.py), and uninstalling or switching off that plugin removes its tools everywhere. The first tool is Voice Cut: pick a clip, set the buffer (10 s), the merge gap (10 s) and the sensitivity, see and play the sections where someone speaks, then cut and join them into one new file that lands next to the clip. Voice Cut gets the voice model and ffmpeg into its data folder itself when the machine has none. And the axHub service (media): any Claude session that reaches axHub can list the files, read a file's facts, fetch a file in pieces and run Voice Cut; install.mjs registers it and uninstall.mjs removes it. And voice control: every button, select, field and slider of the page and of Voice Cut is a console-control@1 command with an address (buttons, setting:mediadrop.<field>, the files and uploads as grids with rows) and an action by name (function:mediadrop.<x>), so voice, REST and MCP do what a tap does; only the commands that delete something ask for a confirm.",
   "targets": [
     "axf-console"
   ],
@@ -107,6 +107,39 @@
         "title": "One file's facts",
         "description": "A file's size, type, time, the path Claude reads it at and, for a clip or a recording, its length in seconds and whether it has video (folder, name; hash=true adds its SHA-256).",
         "readOnly": true
+      },
+      {
+        "route": "GET /tools",
+        "id": "tools",
+        "title": "List the tools",
+        "description": "The tools that work on an uploaded file (Voice Cut, and any tool another plugin added), each with its id, the files it takes, its settings and what it outputs (folder and name: only the tools that take that file).",
+        "readOnly": true
+      },
+      {
+        "route": "POST /tools/run",
+        "id": "tool-run",
+        "title": "Run a tool on a file",
+        "description": "Run a tool on a file (tool = its id, folder, name; settings = { key: value }, left-out ones take their defaults). Answers a job; read it with tool-job until its phase is done, then files are what it made. The file itself is kept."
+      },
+      {
+        "route": "GET /tools/jobs",
+        "id": "tool-jobs",
+        "title": "List the tool jobs",
+        "description": "Every tool job since the console started, newest first, each with its phase and progress.",
+        "readOnly": true
+      },
+      {
+        "route": "GET /tools/jobs/{jid}",
+        "id": "tool-job",
+        "title": "Where a tool job stands",
+        "description": "One tool job (jid): phase, progress, a message and, when it is done, the files it made with the path Claude reads them at.",
+        "readOnly": true
+      },
+      {
+        "route": "DELETE /tools/jobs/{jid}",
+        "id": "tool-stop",
+        "title": "Stop a tool job",
+        "description": "Stop a tool job that is waiting or running (jid)."
       },
       {
         "route": "GET /hub",

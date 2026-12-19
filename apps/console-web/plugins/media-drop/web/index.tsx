@@ -1,7 +1,8 @@
 /**
  * Media Drop console plugin (ai.amberx.axf.console.media-drop): its page (`view:media-drop`, in the console or by itself in its own browser tab), its
  * tab under Settings → Plugins (upload choices, Voice Cut defaults, install and uninstall), its entries in the Plugins
- * menu, and its actions (the page's and the Voice Cut tool's). Everything on the page is a console-control@1 command:
+ * menu, a file's right-click menu (menu.ts fileMenu, with Run tool listing the tools that take it), and its actions
+ * (the page's, the Tools tab's and the Voice Cut tool's). Everything on the page is a console-control@1 command:
  * every button is a target by itself (framework Button), every select, field and slider is one the page registers
  * (`setting:mediadrop.<x>`), and the actions below are the same things by name (`function:mediadrop.<x>`), for menus,
  * voice, REST and MCP. Their ids start with `mediadrop` in one word: the console asks for a confirm on any id that holds
@@ -12,11 +13,11 @@
 import type { AxfRuntime } from '@console/axf/core';
 import type { AxfWebLibrary } from '@console/axf/react/library';
 import { PluginLifecyclePanel } from '@console/pluginLifecycle';
-import { openStandalone, page } from './api';
+import { listedFiles, openStandalone, page, tools } from './api';
 import { voiceCut } from './voicecut';
-import { copyPath, download, fileNamed, makeFolder, remove, removeFolder, rename, upload } from './commands';
+import { askRemove, copyPath, download, fileNamed, makeFolder, remove, removeFolder, rename, runTool, setToolSetting, upload, useTool } from './commands';
 import { DEFAULTS, FOLDER, ID, KEYS, ON_EXISTS, ON_EXISTS_LABELS, PARALLEL_MAX, PARALLEL_MIN, SORTS, SORT_LABELS, TITLE, VIEW_ID, choiceNamed, cleanFolder, kindNamed, sortNamed, splitPath } from './core';
-import { appMenu } from './menu';
+import { FILE_CTX, appMenu, fileMenu } from './menu';
 import { MediaDropPage } from './page';
 import { uploader } from './uploader';
 
@@ -67,10 +68,39 @@ function registerActions(rt: AxfRuntime): void {
   rt.actions.register('mediadrop.file-download', ([...parts]) => void fileNamed(rt, parts.join(':')).then((f) => f && download(rt, f)), { label: 'Media Drop: download a file (folder/name)', params: true, effect: 'read' });
   rt.actions.register('mediadrop.file-path', ([...parts]) => void fileNamed(rt, parts.join(':')).then((f) => f && copyPath(rt, f)), { label: 'Media Drop: copy the path Claude reads a file at (folder/name)', params: true, effect: 'read' });
   rt.actions.register('mediadrop.file-rename', ([path = '', ...to]) => {
-    if (!to.join(':').trim()) { rt.toast('Give the file and its new name: folder/name, then the new name.', 'warning', TITLE); return; }
+    if (!path.trim()) { rt.toast('Give the file and its new name: folder/name, then the new name.', 'warning', TITLE); return; }
+    // no new name: the file's own New name field opens on its card, ready to type in
+    if (!to.join(':').trim()) { void fileNamed(rt, path).then((f) => { if (!f) return; tools.setTab('files'); if (page.get().folder && page.get().folder !== f.folder) page.setFolder(f.folder); page.setRenaming(path); open(); }); return; }
     void fileNamed(rt, path).then(async (f) => { if (f && await rename(rt, f, to.join(':'))) rt.toast(`${f.name} is now ${to.join(':')}.`, 'success', TITLE); });
-  }, { label: 'Media Drop: rename a file (folder/name, then the new name)', params: true, effect: 'write' });
+  }, { label: 'Media Drop: rename a file (folder/name, then the new name; no new name opens its New name field)', params: true, effect: 'write' });
   rt.actions.register('mediadrop.file-delete', ([...parts]) => void fileNamed(rt, parts.join(':')).then((f) => f && remove(rt, f)), { label: 'Media Drop: delete a file (folder/name)', params: true, effect: 'destructive' });
+  rt.actions.register('mediadrop.file-delete-ask', ([...parts]) => void fileNamed(rt, parts.join(':')).then((f) => f && askRemove(rt, f)), { label: 'Media Drop: delete a file after asking, as its right-click menu does (folder/name)', params: true, effect: 'destructive' });
+  // the tabs of the page, and the Tools tab: every control of it, by name
+  rt.actions.register('mediadrop.files', () => { tools.setTab('files'); open(); }, { label: 'Media Drop: show the Files tab', effect: 'navigate' });
+  rt.actions.register('mediadrop.tools', () => { tools.show(); open(); }, { label: 'Media Drop: show the Tools tab', effect: 'navigate' });
+  rt.actions.register('mediadrop.tool', ([name = '', ...parts]) => {
+    if (!name.trim()) { tools.show(); open(); return; }
+    void useTool(rt, name, parts.join(':')); // a file name may hold a colon
+  }, { label: 'Media Drop: show a tool ready to run (its name, then folder/name of the file; a tool with a screen of its own opens there)', params: true, effect: 'navigate' });
+  rt.actions.register('mediadrop.tool-file', ([...parts]) => {
+    const path = parts.join(':');
+    if (path && !splitPath(path)) { rt.toast('Name the file as folder/name.', 'warning', TITLE); return; }
+    if (!path) { tools.setFile(''); return; }
+    void fileNamed(rt, path).then((f) => { if (f) { tools.show(undefined, path); open(); } });
+  }, { label: 'Media Drop: pick the file a tool runs on (folder/name; none = no file)', params: true, effect: 'navigate' });
+  rt.actions.register('mediadrop.tool-set', ([name = '', ...value]) => {
+    if (!name.trim() || !value.join(':').trim()) { rt.toast('Give the setting and its value.', 'warning', TITLE); return; }
+    setToolSetting(rt, name, value.join(':'));
+  }, { label: 'Media Drop: change a setting of the picked tool for this run (the setting, then the value)', params: true, effect: 'write' });
+  rt.actions.register('mediadrop.tool-defaults', () => tools.reset(), { label: 'Media Drop: put the picked tool\'s settings back to its defaults', effect: 'write' });
+  rt.actions.register('mediadrop.tool-run', ([name = '', ...parts]) => void runTool(rt, name, parts.join(':')), { label: 'Media Drop: run a tool on a file (its name, then folder/name; none = the tool and the file picked in the Tools tab)', params: true, effect: 'write' });
+  rt.actions.register('mediadrop.tool-stop', () => void tools.stop(), { label: 'Media Drop: stop the tool that is running', effect: 'write' });
+  rt.actions.register('mediadrop.tools-refresh', () => void tools.load(), { label: 'Media Drop: read the list of tools again', effect: 'read' });
+  // a right-click (long-press) on a file card: only what works on that file, with the tools that take it under Run tool
+  rt.contextExtras.set(FILE_CTX, (_target, payload) => {
+    const file = listedFiles().find((f) => `${f.folder}/${f.name}` === payload);
+    return file ? fileMenu(file, tools.get().tools) : [];
+  });
   // one upload, named by its file name or folder/name
   rt.actions.register('mediadrop.upload-pause', ([...parts]) => { upload(rt, 'pause', parts.join(':')); }, { label: 'Media Drop: pause one upload (its file name)', params: true, effect: 'write' });
   rt.actions.register('mediadrop.upload-resume', ([...parts]) => { upload(rt, 'resume', parts.join(':')); }, { label: 'Media Drop: carry on with one upload, or try it again (its file name)', params: true, effect: 'write' });
@@ -112,7 +142,7 @@ export const plugin: AxfWebLibrary = {
   register: registerActions,
   appMenu,
   // literal id, title and icon: scripts/control-inventory.mjs and menu-reach read them
-  views: { 'media-drop': { title: 'Media Drop', icon: 'upload', keywords: ['upload', 'files', 'clips', 'videos', 'photos', 'camera roll', 'audio', 'drop', 'media', 'voice cut', 'cut silence'], render: () => <MediaDropPage /> } },
+  views: { 'media-drop': { title: 'Media Drop', icon: 'upload', keywords: ['upload', 'files', 'clips', 'videos', 'photos', 'camera roll', 'audio', 'drop', 'media', 'tools', 'run tool', 'voice cut', 'cut silence'], render: () => <MediaDropPage /> } },
   nav: { label: 'Docs & media', items: [{ id: 'media-drop', label: 'Media Drop', icon: 'upload', view: 'media-drop' }] },
   opens: 'main',
   settingsTabs: [{ id: FOLDER, label: 'Media Drop', icon: 'upload', parent: 'plugins', order: 58, description: 'Uploads for Claude and the tools that work on them: where uploads go, Voice Cut defaults, install and uninstall.' }],

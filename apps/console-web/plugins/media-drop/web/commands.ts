@@ -5,6 +5,7 @@
  *   files     download, copy the path Claude reads, rename, delete (a file is named folder/name)
  *   folders   make, delete with everything in it
  *   uploads   pause, resume (also "try again"), cancel one upload by name
+ *   tools     show a tool ready to run on a file (or open its own screen), run it, set one of its settings
  *
  * The page calls these from its buttons; index.tsx registers each as an action of its own (`function:mediadrop.<x>`).
  * Fields, selects and sliders are addressed too: `fieldTarget` makes the console-control target the page registers for
@@ -12,8 +13,9 @@
  */
 import type { AxfRuntime } from '@console/axf/core';
 import type { ControlTargetDef } from '@console/axf/react';
-import { createFolder, deleteFile, deleteFolder, downloadFile, listFiles, page, renameFile } from './api';
-import { TITLE, UPLOAD_VERBS, cleanFolder, cleanName, filePath, splitPath, uploadCan, uploadsNamed, type FileRow, type UploadVerb } from './core';
+import { createFolder, deleteFile, deleteFolder, downloadFile, listFiles, page, renameFile, tools } from './api';
+import { TITLE, UPLOAD_VERBS, VIEW_ID, cleanFolder, cleanName, filePath, splitPath, uploadCan, uploadsNamed, type FileRow, type UploadVerb } from './core';
+import { acceptsLabel, jobSummary, settingNamed, takes, toolNamed, valueLabel, type MediaTool } from './tools';
 import { uploader } from './uploader';
 
 const say = (e: unknown, fallback: string): string => (e instanceof Error && e.message ? e.message : fallback);
@@ -104,14 +106,87 @@ export function upload(rt: AxfRuntime, verb: UploadVerb, word: string): number {
   return can.length;
 }
 
+/** Delete a file after asking, the way its Delete button asks (a right-click item has no confirm of its own). */
+export function askRemove(rt: AxfRuntime, file: FileAt): Promise<boolean> {
+  if (rt.confirmDelete() && !globalThis.confirm?.(`Delete ${file.name}? It can't be brought back.`)) return Promise.resolve(false);
+  return remove(rt, file);
+}
+
+/* ---------- tools ---------- */
+
+/** The tool a command names, from the server's list (read first when it was not yet). Says so when there is none. */
+async function toolFor(rt: AxfRuntime, named: string): Promise<MediaTool | null> {
+  if (!tools.get().loaded) await tools.load();
+  const all = tools.get().tools;
+  const tool = named.trim() ? toolNamed(all, named) : tools.current();
+  if (!tool) rt.toast(named.trim() ? `There is no tool called ${named.trim()}.${all.length ? ` The tools: ${all.map((t) => t.name).join(', ')}.` : ''}` : 'Name the tool.', 'warning', TITLE);
+  return tool;
+}
+
+/** The file a tool command names (folder/name), checked against what the tool takes. '' = no file named. */
+async function fileFor(rt: AxfRuntime, tool: MediaTool, path: string): Promise<FileRow | null | ''> {
+  if (!path.trim()) return '';
+  const file = await fileNamed(rt, path);
+  if (!file) return null;
+  if (!takes(tool, file)) { rt.toast(`${tool.name} doesn't take ${file.name}. It takes ${acceptsLabel(tool)}.`, 'warning', TITLE); return null; }
+  // the Tools tab picks from the files the page lists: show the file's folder when another one shows
+  if (page.get().folder && page.get().folder !== file.folder) page.setFolder(file.folder);
+  return file;
+}
+
+/**
+ * Show a tool ready to run: the Tools tab with the tool (and the file, folder/name) picked, or the tool's own screen
+ * when it has one and a file is named. Answers true when it showed.
+ */
+export async function useTool(rt: AxfRuntime, named: string, path = ''): Promise<boolean> {
+  const tool = await toolFor(rt, named);
+  if (!tool) return false;
+  const file = await fileFor(rt, tool, path);
+  if (file === null) return false;
+  if (tool.opens && file) return rt.dispatch(`${tool.opens}:${filePath(file.folder, file.name)}`);
+  tools.show(tool.id, file ? filePath(file.folder, file.name) : undefined);
+  rt.navigate(VIEW_ID);
+  return true;
+}
+
+/** Run a tool on a file (none named: the tool and the file picked in the Tools tab) and say what it made. */
+export async function runTool(rt: AxfRuntime, named = '', path = ''): Promise<boolean> {
+  const tool = await toolFor(rt, named);
+  if (!tool) return false;
+  const file = await fileFor(rt, tool, path);
+  if (file === null) return false;
+  const at = file ? filePath(file.folder, file.name) : tools.get().file;
+  if (!tool.runs) return at ? rt.dispatch(`${tool.opens}:${at}`) : rt.dispatch(tool.opens);
+  if (tools.busy()) { rt.toast(`${tools.get().job?.toolName ?? 'A tool'} is still running. Stop it first, or wait.`, 'warning', TITLE); return false; }
+  tools.show(tool.id, file ? at : undefined);
+  rt.navigate(VIEW_ID);
+  await tools.run();
+  const { job, error } = tools.get();
+  if (error || !job) { rt.toast(error || 'The tool did not start.', 'danger', TITLE); return false; }
+  if (job.phase === 'done') { rt.feedback('success'); rt.toast(jobSummary(job), 'success', tool.name); }
+  return job.phase === 'done';
+}
+
+/** Change one setting of the picked tool for this run, by its key or its label. */
+export function setToolSetting(rt: AxfRuntime, name: string, value: string): boolean {
+  const tool = tools.current();
+  if (!tool) { rt.toast('Pick a tool first.', 'warning', TITLE); return false; }
+  const s = settingNamed(tool, name);
+  if (!s) { rt.toast(tool.settings.length ? `${tool.name} has no setting "${name}". It has: ${tool.settings.map((x) => x.label).join(', ')}.` : `${tool.name} has no settings.`, 'warning', TITLE); return false; }
+  const no = tools.set(s.key, value);
+  if (no) { rt.toast(no, 'warning', TITLE); return false; }
+  rt.toast(`${s.label}: ${valueLabel(s, tools.get().values[s.key]!)}.`, 'info', tool.name);
+  return true;
+}
+
 /* ---------- fields, selects and sliders as targets ---------- */
 
 export interface FieldSpec {
   /** the address id after `mediadrop.`: find, show, folder, voice-cut-buffer … */
   id: string;
   label: string;
-  type: 'text' | 'choice' | 'number';
-  get: () => string | number;
+  type: 'text' | 'choice' | 'number' | 'toggle';
+  get: () => string | number | boolean;
   /** change it the way typing or picking does; answer a sentence when the value can't be taken */
   set: (value: string) => string | void;
   options?: () => string[];
@@ -137,8 +212,8 @@ function fieldElement(label: string): Element | null {
 /** One field of the page as a console-control target (relative: the view's scope puts `view:media-drop/` in front). */
 export function fieldTarget(f: FieldSpec): ControlTargetDef {
   return {
-    address: `setting:mediadrop.${f.id}`, kind: 'setting', label: f.label, detail: `${TITLE} · ${f.type === 'choice' ? 'Choice' : f.type === 'number' ? 'Slider' : 'Field'}`,
-    icon: f.type === 'choice' ? 'list' : f.type === 'number' ? 'sliders' : 'edit', keywords: ['media drop', f.id, ...(f.keywords ?? [])],
+    address: `setting:mediadrop.${f.id}`, kind: 'setting', label: f.label, detail: `${TITLE} · ${f.type === 'choice' ? 'Choice' : f.type === 'number' ? 'Slider' : f.type === 'toggle' ? 'Switch' : 'Field'}`,
+    icon: f.type === 'choice' ? 'list' : f.type === 'number' ? 'sliders' : f.type === 'toggle' ? 'check' : 'edit', keywords: ['media drop', f.id, ...(f.keywords ?? [])],
     can: ['state', 'set', 'focus', 'open'],
     element: () => fieldElement(f.label),
     get: f.get,

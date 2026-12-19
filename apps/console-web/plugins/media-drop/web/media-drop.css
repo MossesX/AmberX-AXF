@@ -59,3 +59,8 @@
 .axp-media-drop__vc-sections { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-sm); }
 .axp-media-drop__vc .axp-media-drop__stage video { max-height: 45vh; }
 :where([data-fx-narrow]) .axp-media-drop__vc-sliders { grid-template-columns: minmax(0, 1fr); }
+
+/* Tools: what the picked tool is and makes; its settings sit in the same grid as Voice Cut's sliders */
+.axp-media-drop__tool-about { margin: 0; max-width: 80ch; color: var(--fx-text); }
+.axp-media-drop__tool-hint { margin: 0; max-width: 80ch; }
+.axp-media-drop__tool-text { display: block; overflow-wrap: anywhere; white-space: pre-wrap; }

@@ -2,7 +2,9 @@
 /**
  * Self-test for Media Drop's pure parts (web/core.ts): names, kinds, how sizes read, the file list, and the upload
  * queue against a stand-in server that drops connections, refuses pieces at the wrong place and forgets uploads, and
- * the Voice Cut tool against a stand-in server (listen once, re-plan on a moved choice, cut, stop, fail, forget).
+ * the Voice Cut tool against a stand-in server (listen once, re-plan on a moved choice, cut, stop, fail, forget), and
+ * the tools (web/tools.ts): which files a tool takes, its settings, the Run tool menu items and the Tools tab's store,
+ * including that a tool whose plugin was uninstalled is gone from the menu and the tab.
  * Run: node --experimental-strip-types apps/console-web/plugins/media-drop/test.mts   (or npx -y tsx …)
  */
 import {
@@ -343,6 +345,74 @@ const idle = async (n = 12) => { for (let i = 0; i < n; i++) await tick(); };
   const ups = [{ key: 'inbox/a.mp4:10', folder: 'inbox', name: 'a.mp4', state: 'sending' }, { key: 'clips/a.mp4:20', folder: 'clips', name: 'a.mp4', state: 'paused' }, { key: 'inbox/b.mov:5', folder: 'inbox', name: 'b.mov', state: 'done' }] as never[];
   eq([uploadsNamed(ups, 'A.MP4').length, uploadsNamed(ups, 'clips/a.mp4').length, uploadsNamed(ups, 'inbox-b-mov-5').length, uploadsNamed(ups, '').length, uploadsNamed(ups, 'c.mp4').length], [2, 1, 1, 0, 0], 'an upload by name, by folder/name or by the id in its buttons');
   eq(['pause', 'resume', 'cancel'].map((v) => ups.map((u) => uploadCan(u, v as never))), [[true, false, false], [false, true, false], [true, true, false]], 'a command can do to an upload what its row offers');
+}
+
+// tools (web/tools.ts): which files a tool takes, its settings, the Run tool menu, and the store behind the Tools tab
+{
+  const { acceptsLabel, cleanValue, createTools, defaultsOf, jobSummary, outputLabel, runToolItems, settingNamed, takes, toolNamed, toolsFor, valueLabel } = await import('./web/tools.ts');
+  const tool = (id: string, name: string, accepts: string[], extra = {}) => ({ id, name, description: `${name} does it.`, icon: 'cut', accepts, settings: [], outputs: { kind: 'file', description: '' }, opens: '', owner: 'media-drop', runs: true, ...extra });
+  const cut = tool('voice-cut', 'Voice Cut', ['video/*', 'audio/*', '.mkv'], { opens: 'mediadrop.voice-cut', settings: [
+    { key: 'buffer', label: 'Buffer before and after', kind: 'number', default: 10, min: 0, max: 300, step: 1, unit: ' s' },
+    { key: 'mode', label: 'Mode', kind: 'choice', default: 'fast', options: [{ value: 'fast', label: 'Fast' }, { value: 'best', label: 'Best quality' }] },
+    { key: 'keep', label: 'Keep the sound', kind: 'toggle', default: true },
+    { key: 'note', label: 'Note', kind: 'text', default: '' }] });
+  const hash = tool('hash', 'Checksum', ['*'], { owner: 'other-plugin', outputs: { kind: 'text', description: '' } });
+  const shout = tool('shout', 'Shout', ['text/plain'], { owner: 'other-plugin' });
+  const all = [cut, hash, shout];
+  const f = (name: string, type: string, folder = 'clips') => ({ folder, name, type, size: 1, modified: '', path: `/x/${folder}/${name}` });
+  eq([takes(cut, f('a.mp4', 'video/mp4')), takes(cut, f('A.MKV', 'application/octet-stream')), takes(cut, f('a.pdf', 'application/pdf')), takes(shout, f('a.txt', 'text/plain')), takes(shout, f('a.md', 'text/markdown')), takes(hash, f('x', ''))],
+    [true, true, false, true, false, true], 'a tool takes a file by its type, by its ending, or any file');
+  eq([toolsFor(all, f('a.mp4', 'video/mp4')).map((t) => t.id), toolsFor(all, f('a.txt', 'text/plain')).map((t) => t.id)], [['voice-cut', 'hash'], ['hash', 'shout']], 'the tools that take a file, in the list\'s order');
+  eq(runToolItems(all, f('a.mp4', 'video/mp4')), [
+    { id: 'media-drop-file-tool-voice-cut', label: 'Voice Cut…', icon: 'cut', action: 'mediadrop.tool:voice-cut:clips/a.mp4' },
+    { id: 'media-drop-file-tool-hash', label: 'Checksum', icon: 'cut', action: 'mediadrop.tool-run:hash:clips/a.mp4' }], 'Run tool lists them: one with settings or its own screen opens ready (…), one with neither runs at once');
+  eq([runToolItems(all.filter((t) => t.owner !== 'other-plugin'), f('a.txt', 'text/plain')), runToolItems([], f('a.mp4', 'video/mp4'))], [[], []], 'a tool whose plugin is gone is not in the menu; no tool for a file = no items');
+  eq([acceptsLabel(cut), acceptsLabel(hash), outputLabel(hash), outputLabel({ outputs: { kind: 'file', description: 'A cut clip.' } })], ['videos, recordings, .mkv', 'any file', 'Text.', 'A cut clip.'], 'what a tool takes and makes, in words');
+  eq([toolNamed(all, 'voice-cut')?.id, toolNamed(all, 'Voice Cut')?.id, toolNamed(all, 'voicecut')?.id, toolNamed(all, 'checksum')?.id, toolNamed(all, 'nope'), toolNamed(all, '')], ['voice-cut', 'voice-cut', 'voice-cut', 'hash', null, null], 'a tool by its id or its name, however it is typed');
+  eq([settingNamed(cut, 'buffer')?.key, settingNamed(cut, 'Keep the sound')?.key, settingNamed(cut, 'nope')], ['buffer', 'keep', null], 'a setting by its key or its label');
+  const [buffer, mode, keep, note] = cut.settings;
+  eq([cleanValue(buffer, '25'), cleanValue(buffer, 301), cleanValue(buffer, 'lots'), cleanValue(buffer, '')], [{ value: 25 }, { error: 'Buffer before and after goes from 0 to 300.' }, { error: 'Buffer before and after takes a number.' }, { error: 'Buffer before and after takes a number.' }], 'a number setting is read and kept in range');
+  eq([cleanValue(mode, 'best'), cleanValue(mode, 'Best quality'), cleanValue(mode, 'slow')], [{ value: 'best' }, { value: 'best' }, { error: 'Mode is one of: Fast, Best quality.' }], 'a choice by its value or its label');
+  eq([cleanValue(keep, 'off'), cleanValue(keep, true), cleanValue(keep, 'maybe'), cleanValue(note, 7)], [{ value: false }, { value: true }, { error: 'Keep the sound is on or off.' }, { value: '7' }], 'a toggle is on or off; text is taken as it is');
+  eq([defaultsOf(cut), valueLabel(buffer, 10), valueLabel(mode, 'best'), valueLabel(keep, false)], [{ buffer: 10, mode: 'fast', keep: true, note: '' }, '10 s', 'Best quality', 'Off'], 'defaults, and how values read');
+
+  // the store against a stand-in server
+  const server = { tools: all, log: [] as string[], jobs: new Map(), fail: '',
+    list: async () => server.tools,
+    run: async (id: string, folder: string, name: string, settings: unknown) => { server.log.push(`run ${id} ${folder}/${name} ${JSON.stringify(settings)}`); const j = { id: 'j1', tool: id, toolName: all.find((t) => t.id === id)!.name, folder, name, phase: 'running', progress: 0.2, message: 'Working' }; server.jobs.set('j1', j); return j; },
+    job: async (id: string) => { const j = server.jobs.get(id); return server.fail ? { ...j, phase: 'error', error: server.fail, message: server.fail } : { ...j, phase: 'done', progress: 1, message: 'Saved a_cut.mp4', files: [f('a_cut.mp4', 'video/mp4')] }; },
+    stop: async (id: string) => { server.log.push(`stop ${id}`); return { stopping: true }; } };
+  const saved: string[] = [];
+  const t = createTools({ server, onSaved: (files) => saved.push(...files.map((x) => x.name)), sleep: async () => {}, pollMs: 0 });
+  eq([t.get().tab, t.get().loaded, t.get().tool], ['files', false, ''], 'the store starts on the Files tab with nothing read');
+  await t.load();
+  eq([t.get().loaded, t.get().tools.length, t.get().tool, t.get().values.buffer, t.get().moved], [true, 3, 'voice-cut', 10, false], 'the list is read; the first tool is picked with its defaults');
+  await t.run();
+  eq([t.get().error, server.log], ['Pick a file first.', []], 'without a file nothing is sent');
+  t.show('voice-cut', 'clips/a.mp4');
+  eq([t.get().tab, t.get().file], ['tools', 'clips/a.mp4'], 'showing a tool with a file opens the Tools tab with both picked');
+  eq([t.set('buffer', '25'), t.set('buffer', 999), t.set('nope', 1), t.get().values.buffer, t.get().moved], ['', 'Buffer before and after goes from 0 to 300.', 'Pick a tool first.', 25, true], 'a setting moves when its value can be taken, and says why when not');
+  t.pick('hash'); t.pick('voice-cut');
+  eq([t.get().values.buffer, t.get().moved], [25, true], 'another tool and back keeps what was moved');
+  t.reset();
+  eq([t.get().values.buffer, t.get().moved], [10, false], 'defaults puts it back');
+  t.set('buffer', 5);
+  await t.run();
+  eq([server.log.at(-1), t.get().job?.phase, t.get().job?.files?.[0]?.name, saved, jobSummary(t.get().job!)], ['run voice-cut clips/a.mp4 {"buffer":5,"mode":"fast","keep":true,"note":""}', 'done', 'a_cut.mp4', ['a_cut.mp4'], 'Voice Cut saved a_cut.mp4 in clips.'], 'a run sends the tool, the file and this run\'s settings, follows the job and says what it made');
+  server.fail = 'No voice found.';
+  await t.run();
+  eq([t.get().job?.phase, t.get().error], ['error', 'No voice found.'], 'a failed job says why in plain words');
+  server.fail = '';
+  // the plugin that added two of the tools is uninstalled: the next read drops them, and the picked one with them
+  t.pick('shout'); t.set('nope', 1);
+  server.tools = all.filter((x) => x.owner !== 'other-plugin');
+  await t.load();
+  eq([t.get().tools.map((x) => x.id), t.get().tool], [['voice-cut'], 'voice-cut'], 'when a plugin is uninstalled its tools are gone on the next read, and a picked one is let go of');
+  server.tools = [];
+  await t.load();
+  eq([t.get().tools, t.get().tool, t.get().values], [[], '', {}], 'no tools at all leaves nothing picked');
+  t.setTab('files'); t.setTab('nope' as never);
+  eq(t.get().tab, 'files', 'only the page\'s own tabs can show');
 }
 
 console.log(`media-drop core: ${ok} checks passed`);

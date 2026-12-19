@@ -7,6 +7,9 @@
  *   files       the folder's files as cards with thumbnails; play a video or a recording, look at a picture, download,
  *               copy the path Claude reads it at, rename, delete
  *   Voice Cut   the tool that cuts a clip down to its voice parts (voicecutPanel.tsx), opened from the toolbar or a clip
+ *   tabs        Files (the drop zone and the files) and Tools (toolsPanel.tsx: every tool that works on a file, Media
+ *               Drop's own and the ones other plugins added). A right-click or a long-press on a file opens its own
+ *               menu (menu.ts fileMenu) with Run tool: the tools that take that file; the Tools button on a card opens it too
  *
  * The landing screen is what shows while the page loads and before anything was uploaded. The page also runs by itself
  * in its own browser tab (the console's page mode: only this page, no console around it; api.ts standaloneUrl), where the
@@ -16,11 +19,11 @@
  * upload and per file, and the same things run as actions by name (index.tsx) for menus, voice and remote callers.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type ReactNode } from 'react';
-import { Button, Chip, Container, Icon, Meter, Note, PageToolbar, SelectField, SkinScope, TextField, useControlTargets, usePublishPageState, useRuntime, useToolbarHandlers } from '@console/axf/react';
+import { Button, Chip, Container, Icon, Meter, Note, PageToolbar, SelectField, SkinScope, TabGroup, TextField, useControlTargets, usePublishPageState, useRuntime, useToolbarHandlers } from '@console/axf/react';
 import { EmptyState, LoadingSkeleton } from '@console/emptyState';
 import {
-  BLOB_PLAY_MAX, BLOB_THUMB_MAX, isStandalone, openStandalone, getStatus, hasSession, listFiles, listFolders, listUploads, page,
-  useMediaDropSettings, usePage, useSource, type Status,
+  BLOB_PLAY_MAX, BLOB_THUMB_MAX, isStandalone, openStandalone, getStatus, hasSession, listFiles, listFolders, listUploads, page, setListedFiles, tools,
+  useMediaDropSettings, usePage, useSource, useTools, type Status,
 } from './api';
 import {
   ID, KEYS, KINDS, KIND_ICONS, KIND_LABELS, SORTS, SORT_LABELS, STATE_LABELS, TITLE, VIEW_ID, canPreview, cleanFolder, cleanName, filePath, filterFiles, folderChoices,
@@ -30,6 +33,9 @@ import { copyPath, download, field, fieldTarget, makeFolder, remove, removeFolde
 import { uploadConfig, uploader } from './uploader';
 import { useVoiceCut, voiceCut } from './voicecut';
 import { VoiceCutPanel } from './voicecutPanel';
+import { FILE_CTX } from './menu';
+import { toolsFor, type Tab } from './tools';
+import { ToolsPanel } from './toolsPanel';
 import './media-drop.css';
 
 const useUploads = (): UploadView[] => useSyncExternalStore(uploader.subscribe, uploader.list);
@@ -177,12 +183,14 @@ function Uploads({ uploads }: { uploads: UploadView[] }) {
 
 /* ---------- files ---------- */
 
-function FileCard({ file, thumbnails, session, previewing }: { file: FileRow; thumbnails: boolean; session: boolean; previewing: boolean }) {
+function FileCard({ file, thumbnails, session, previewing, renaming, hasTools }: { file: FileRow; thumbnails: boolean; session: boolean; previewing: boolean; renaming: boolean; hasTools: boolean }) {
   const rt = useRuntime();
   const path = filePath(file.folder, file.name);
   const id = slug(path);
-  const [renaming, setRenaming] = useState(false);
+  // which card shows its New name field is the page's (so the file's menu and a command open it too)
+  const setRenaming = (on: boolean) => page.setRenaming(on ? path : '');
   const [name, setName] = useState(file.name);
+  useEffect(() => { if (renaming) setName(file.name); }, [renaming, file.name]);
   const [busy, setBusy] = useState(false);
   const playable = canPreview(file.type, file.name);
   const kind = kindOf(file.type, file.name);
@@ -196,7 +204,7 @@ function FileCard({ file, thumbnails, session, previewing }: { file: FileRow; th
   const label = `New name for ${file.name}`;
   useControlTargets(renaming ? [fieldTarget(field(`rename-${id}`, label, 'text', { get: () => name, set: (v) => setName(v), disabled: () => busy, keywords: ['rename', file.name] }))] : [], `${id}:${renaming}`);
   return (
-    <li className={`axp-media-drop__file${previewing ? ' is-previewing' : ''}`} data-axf-target={`grid:mediadrop-files/row:${id}`}>
+    <li className={`axp-media-drop__file${previewing ? ' is-previewing' : ''}`} data-axf-target={`grid:mediadrop-files/row:${id}`} data-fx-ctx-target={FILE_CTX} data-fx-ctx-payload={path}>
       <Thumb file={file} thumbnails={thumbnails} session={session} />
       <div className="axp-media-drop__file-body">
         {renaming ? (
@@ -216,6 +224,7 @@ function FileCard({ file, thumbnails, session, previewing }: { file: FileRow; th
               {playable && <Button size="sm" tone={previewing ? 'primary' : 'neutral'} icon={KIND_ICONS[kind]} id={`mediadrop-preview-${id}`} aria-label={`${kind === 'image' ? 'Look at' : 'Play'} ${file.name}`} aria-pressed={previewing} onClick={() => page.setPreview(previewing ? '' : path)}>{kind === 'image' ? 'View' : 'Play'}</Button>}
               <Button size="sm" icon="download" id={`mediadrop-download-${id}`} aria-label={`Download ${file.name}`} onClick={() => void download(rt, file)}>Get</Button>
               {voiceCuttable(file.type, file.name) && <Button size="sm" icon="cut" id={`mediadrop-voice-cut-${id}`} aria-label={`Voice Cut ${file.name}`} onClick={() => voiceCut.show(path)}>Voice Cut</Button>}
+              {hasTools && <Button size="sm" icon="sliders" id={`mediadrop-tools-${id}`} aria-label={`Run a tool on ${file.name}`} aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); rt.openContext(r.left, r.bottom, FILE_CTX, path); }}>Tools</Button>}
               <Button size="sm" icon="copy" id={`mediadrop-copy-path-${id}`} aria-label={`Copy the path of ${file.name}`} onClick={() => copyPath(rt, file)}>Path</Button>
               <Button size="sm" icon="edit" id={`mediadrop-rename-${id}`} aria-label={`Rename ${file.name}`} onClick={() => { setName(file.name); setRenaming(true); }}>Rename</Button>
               <Button size="sm" tone="danger" icon="trash" id={`mediadrop-delete-${id}`} aria-label={`Delete ${file.name}`} busy={busy} confirm={`Delete ${file.name}? It can't be brought back.`} onClick={del}>Delete</Button>
@@ -237,6 +246,7 @@ export function MediaDropPage() {
   const s = useMediaDropSettings();
   const uploads = useUploads();
   const vc = useVoiceCut();
+  const tl = useTools();
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
   const [session, setSession] = useState(false);
@@ -255,11 +265,14 @@ export function MediaDropPage() {
     Promise.all([getStatus(), listFolders(), listFiles(p.folder), listUploads()]).then(([status, folders, files, unfinished]) => {
       if (gone) return;
       setData({ status, folders, files });
+      setListedFiles(files);
       setError('');
       uploader.setUnfinished(unfinished);
     }, (e: unknown) => { if (!gone) setError(say(e, 'Media Drop\'s server can\'t be reached.')); });
     return () => { gone = true; };
   }, [p.folder, p.tick]);
+  // the tools are read with the lists, so a tool whose plugin came or went shows (or is gone) on the next read
+  useEffect(() => { void tools.load(); }, [p.tick]);
   useEffect(() => {
     const again = () => { if (document.visibilityState === 'visible') page.refresh(); };
     window.addEventListener('focus', again);
@@ -309,8 +322,10 @@ export function MediaDropPage() {
   const storage = data?.status.storage;
   const landing = !!data && !storage?.files && !uploads.length;
 
+  const tab: Tab = tl.tab;
+  const onFiles = tab === 'files';
   // every select and field of the page by address (state reads it, set changes it): `setting:mediadrop.<id>`
-  const listed = !!data && !landing;
+  const listed = !!data && !landing && onFiles;
   const fields: FieldSpec[] = [
     ...(listed ? [
       field('folder', 'Folder', 'choice', { get: () => p.folder, options: () => ['', ...folders], keywords: ['show folder', 'every folder'],
@@ -321,7 +336,7 @@ export function MediaDropPage() {
         set: (v: string) => { const o = sortNamed(v); if (!o) return 'Order takes newest, oldest, name or largest'; rt.settings.set(KEYS.sort, o); } }),
       field('find', 'Find', 'text', { get: () => query, set: (v: string) => page.setQuery(v), keywords: ['search', 'filter', 'name'] }),
     ] : []),
-    ...(data && p.naming ? [field('folder-name', 'Folder name', 'text', { get: () => newFolder, set: (v: string) => page.setNewFolder(v), keywords: ['new folder'] })] : []),
+    ...(data && p.naming && onFiles ? [field('folder-name', 'Folder name', 'text', { get: () => newFolder, set: (v: string) => page.setNewFolder(v), keywords: ['new folder'] })] : []),
   ];
   useControlTargets(fields.map(fieldTarget), fields.map((f) => f.id).join('|'));
 
@@ -390,6 +405,13 @@ export function MediaDropPage() {
       )}
 
       {data && (
+        <TabGroup<Tab> id="media-drop.tabs" label="Media Drop sections" value={tab} onChange={(v) => tools.setTab(v)} tabs={[
+          { value: 'files', label: 'Files', icon: 'folder', badge: storage?.files ?? 0 },
+          { value: 'tools', label: 'Tools', icon: 'sliders', badge: tl.tools.length },
+        ]} />
+      )}
+
+      {data && onFiles && (
         <section className={`axp-media-drop__zone${landing ? ' is-landing' : ''}`} aria-label="Upload" data-axf-target="panel:media-drop.drop-zone">
           <Icon name="upload" size={landing ? 40 : 24} />
           {landing ? (
@@ -407,11 +429,13 @@ export function MediaDropPage() {
 
       <Uploads uploads={uploads} />
 
+      {data && !onFiles && <ToolsPanel files={data.files} />}
+
       {data && vc.open && <VoiceCutPanel files={data.files} defaults={s.voiceCut} />}
 
       {previewed && <Preview file={previewed} onClose={() => page.setPreview('')} />}
 
-      {data && landing && p.naming && (
+      {data && landing && p.naming && onFiles && (
         <div className="fx-row fx-row--wrap axp-media-drop__newfolder">
           <TextField label="Folder name" value={newFolder} onChange={page.setNewFolder} placeholder="clips/december" hint="A slash makes a folder inside a folder." />
           <Button size="sm" tone="primary" icon="check" id="mediadrop-new-folder-make" disabled={!newFolder.trim()} onClick={() => void makeFolder(rt, newFolder)}>Make folder</Button>
@@ -419,7 +443,7 @@ export function MediaDropPage() {
         </div>
       )}
 
-      {data && !landing && (
+      {data && !landing && onFiles && (
         <div data-axf-target="panel:media-drop.files">
           <Container title={p.folder ? `Files in ${p.folder}` : 'Files'} icon="folder" actions={p.folder ? (
             <Button size="sm" tone="danger" icon="trash" id="mediadrop-delete-folder" confirm={`Delete the folder ${p.folder}${current?.files ? ` and the ${current.files} file${current.files === 1 ? '' : 's'} in it` : ''}? It can't be brought back.`} onClick={() => void removeFolder(rt, p.folder)}>Delete folder</Button>
@@ -439,7 +463,7 @@ export function MediaDropPage() {
             </div>
             {shown.length ? (
               <ul className="axp-media-drop__files" aria-label="Files" data-axf-target="grid:mediadrop-files">
-                {shown.map((f) => <FileCard key={`${filePath(f.folder, f.name)}:${f.modified}`} file={f} thumbnails={s.thumbnails} session={session} previewing={p.preview === filePath(f.folder, f.name)} />)}
+                {shown.map((f) => <FileCard key={`${filePath(f.folder, f.name)}:${f.modified}`} file={f} thumbnails={s.thumbnails} session={session} previewing={p.preview === filePath(f.folder, f.name)} renaming={p.renaming === filePath(f.folder, f.name)} hasTools={toolsFor(tl.tools, f).length > 0} />)}
               </ul>
             ) : data.files.length ? (
               <EmptyState icon="search" compact action={{ label: 'Show everything', icon: 'x', onClick: () => page.showEverything() }}>Nothing here matches.</EmptyState>

@@ -260,6 +260,80 @@
         "title": "Play a section",
         "text": "Plays this section of the clip, from its start to its end, so you can hear what would be kept.",
         "kind": "button"
+      },
+      {
+        "target": "action:mediadrop.tools",
+        "title": "Media Drop tools",
+        "text": "Opens Media Drop on its Tools tab: every tool that works on an uploaded file, with what it takes, its settings and what it makes.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "tools",
+        "title": "Tools",
+        "text": "On the page's tab row it shows the tools that work on an uploaded file. On a file's card it opens that file's Run tool menu: only the tools that take that file.",
+        "kind": "button",
+        "more": "Right-click a file (long-press on a phone) for the same menu. Media Drop ships Voice Cut; other plugins can add tools of their own, and a tool goes away when the plugin that added it is uninstalled or switched off."
+      },
+      {
+        "target": "files",
+        "title": "Files",
+        "text": "The drop zone and the files you uploaded: play, download, copy the path Claude reads, rename and delete.",
+        "kind": "tab"
+      },
+      {
+        "target": "tool",
+        "title": "Tool",
+        "text": "Which tool to run. Under it you see what the tool does, which files it takes and what it makes.",
+        "kind": "field"
+      },
+      {
+        "target": "file",
+        "title": "File",
+        "text": "The file the tool runs on. Only the files of this list that the tool takes are offered.",
+        "kind": "field"
+      },
+      {
+        "target": "run-tool",
+        "title": "Run tool",
+        "text": "Runs the picked tool on the picked file with the settings shown. What it makes lands next to the file; the file itself is kept.",
+        "kind": "button",
+        "more": "On a file's right-click menu, Run tool lists the tools that take that file. A tool with settings opens here ready to run; one without runs at once."
+      },
+      {
+        "target": "stop-tool",
+        "title": "Stop tool",
+        "text": "Stops the tool that is running. The file it was working on is untouched.",
+        "kind": "button"
+      },
+      {
+        "target": "open-its-screen",
+        "title": "Open its screen",
+        "text": "Some tools have a screen of their own with more to see, like Voice Cut's sections you can play. This opens it with the picked file.",
+        "kind": "button"
+      },
+      {
+        "target": "tool-defaults",
+        "title": "Tool defaults",
+        "text": "Puts the picked tool's settings back to the values it ships with.",
+        "kind": "button"
+      },
+      {
+        "target": "open-it",
+        "title": "Open it",
+        "text": "Plays or shows the file the tool just made.",
+        "kind": "button"
+      },
+      {
+        "target": "copy-its-path",
+        "title": "Copy its path",
+        "text": "Copies the path Claude reads the new file at.",
+        "kind": "button"
+      },
+      {
+        "target": "action:mediadrop.tool-run",
+        "title": "Run a tool on a file",
+        "text": "Runs a tool on a file by name: the tool, then folder/name. With neither, it runs the tool and the file picked in the Tools tab.",
+        "kind": "menu-item"
       }
     ]
   }

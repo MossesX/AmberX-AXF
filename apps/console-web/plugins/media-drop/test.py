@@ -8,7 +8,8 @@ twice); a 2 GB file (past 2^31 bytes, with a break on the way, checked byte for 
 Range) of files; folders (make, rename, delete, delete with files); names that would leave the store; uploads that
 went stale; that nothing is written but the files themselves; that the routes are only reachable through the
 console's login; Voice Cut, on made clips and on a real one with speech over music (on a machine without ffmpeg the
-test gets it the way the console does; in CI a skipped run is a failure); and the axHub service (the MCP endpoint and every tool: list, info, fetch, Voice Cut).
+test gets it the way the console does; in CI a skipped run is a failure); the axHub service (the MCP endpoint and every tool: list, info, fetch, Voice Cut); and the tools (the registry other plugins add their tools to, a run as a job, refusals, Stop, the same through
+the axHub service, and that a plugin's tools are gone once it is switched off or uninstalled).
 
     python3 apps/console-web/plugins/media-drop/test.py
 """
@@ -395,7 +396,7 @@ try:
     main_py = (HERE.parent.parent / "server" / "main.py").read_text(encoding="utf-8")
     ok("dependencies=[Depends(_plugin_auth(" in main_py and "Depends(_plugin_guard(folder.name))" in main_py, "the console mounts plugin routers behind its login and the enabled check")
     src = "".join(p.read_text(encoding="utf-8") for p in (HERE / "server").glob("*.py"))
-    stdlib = set(sys.stdlib_module_names) | {"fastapi", "starlette", "console_context"}
+    stdlib = set(sys.stdlib_module_names) | {"fastapi", "starlette", "console_context", "plugin_services"}  # the last two are the console's own
     imported = {ln.split()[1].split(".")[0] for ln in src.splitlines() if ln.startswith(("import ", "from ")) and not ln.startswith("from .")}
     declared = {ln.split(">=")[0].split("==")[0].strip() for ln in (HERE / "requirements.txt").read_text().splitlines() if ln.strip() and not ln.startswith("#")}
     lazy = {ln.split()[1].split(".")[0] for ln in src.splitlines() if ln.startswith(("    import ", "        import ")) } - stdlib
@@ -660,6 +661,126 @@ try:
     h = c.get("/p/hub").json()
     ok(h["service"]["id"] == "media-drop" and h["service"]["prefix"] == "media" and [t["name"] for t in h["tools"]] == hub.NAMES and h["registered"] is (REPO / svc["registeredAt"]).is_file(),
        "hub: the console route says what axHub is told, lists the tools and whether the service is registered", h["service"])
+
+    # ── tools (server/tools.py): the registry other plugins add to, runs as jobs, and that a plugin's tools go with it ──
+    import plugin_services
+
+    tools_mod = sys.modules[spec.name + ".tools"]
+    reg = plugin_services.get("axf.media-tools@1")
+    ok(reg is mod.TOOLS and reg.version == 1 and c.get("/p/status").json()["parts"]["tools"] is True, "tools: Media Drop provides the capability other plugins add their tools through")
+    listed = c.get("/p/tools").json()["tools"]
+    ok([t["id"] for t in listed] == ["voice-cut"] and listed[0]["owner"] == "media-drop" and listed[0]["opens"] == "mediadrop.voice-cut" and listed[0]["runs"] is True and "run" not in listed[0]
+       and [s["key"] for s in listed[0]["settings"]] == ["buffer", "mergeGap", "threshold"] and listed[0]["outputs"]["kind"] == "file" and "video/*" in listed[0]["accepts"],
+       "tools: Voice Cut is the first tool, with the files it takes, its settings and what it outputs", listed)
+    (DATA / "tools").mkdir(parents=True, exist_ok=True)
+    (DATA / "tools" / "note.txt").write_text("hello", encoding="utf-8")
+    (DATA / "tools" / "clip.mp4").write_bytes(b"\x00" * 64)
+
+    def shout(ctx):
+        ctx.progress(0.5, "Half way")
+        name = ctx.free_name("note.txt")
+        text = ctx.path.read_text(encoding="utf-8") * int(ctx.settings["times"])
+        (ctx.out_dir / name).write_text(text.upper() if ctx.settings["loud"] else text, encoding="utf-8")
+        return {"files": [name], "text": f"{ctx.settings['style']} x{int(ctx.settings['times'])}", "data": {"letters": len(text)}}
+
+    def slow(ctx):
+        while not ctx.cancelled():
+            time.sleep(0.02)
+        raise tools_mod.ToolCancelled()
+
+    def broken(ctx):
+        raise RuntimeError("boom")
+
+    OTHER = "other-plugin"
+    reg.register({"id": "shout", "name": "Shout", "description": "Writes the text again, louder.", "icon": "mic", "accepts": ["text/*"], "outputs": {"kind": "file", "description": "A new text file next to it."}, "run": shout,
+                  "settings": [{"key": "times", "label": "Times", "kind": "number", "default": 2, "min": 1, "max": 5, "step": 1},
+                               {"key": "loud", "label": "Loud", "kind": "toggle", "default": True},
+                               {"key": "style", "label": "Style", "kind": "choice", "default": "plain", "options": ["plain", {"value": "fancy", "label": "Fancy"}]}]}, OTHER)
+    reg.register({"id": "slow", "name": "Slow", "accepts": ["*"], "outputs": {"kind": "none"}, "run": slow}, OTHER)
+    reg.register({"id": "broken", "name": "Broken", "accepts": [".txt"], "outputs": {"kind": "text"}, "run": broken}, OTHER)
+    ok(reg.register({"id": "slow", "name": "Slow", "accepts": ["*"], "outputs": {"kind": "none"}, "run": slow}, OTHER) == "slow" and [t["id"] for t in c.get("/p/tools").json()["tools"]] == ["voice-cut", "broken", "shout", "slow"],
+       "tools: another plugin adds its own through the capability (adding one twice changes nothing more)")
+    ok([t["id"] for t in c.get("/p/tools", params={"folder": "tools", "name": "note.txt"}).json()["tools"]] == ["broken", "shout", "slow"]
+       and [t["id"] for t in c.get("/p/tools", params={"folder": "tools", "name": "clip.mp4"}).json()["tools"]] == ["voice-cut", "slow"]
+       and c.get("/p/tools", params={"folder": "tools", "name": "gone.txt"}).status_code == 404,
+       "tools: for one file, only the tools that take it (by type, by ending, or any file)")
+    bad_specs = [({"name": "No id", "run": shout}, OTHER), ({"id": "Bad Id", "run": shout}, OTHER), ({"id": "no-run"}, OTHER), ({"id": "no-owner", "run": shout}, ""),
+                 ({"id": "twice", "run": shout, "settings": [{"key": "a", "kind": "text"}, {"key": "a", "kind": "text"}]}, OTHER), ({"id": "kind", "run": shout, "settings": [{"key": "a", "kind": "colour"}]}, OTHER),
+                 ({"id": "empty", "run": shout, "settings": [{"key": "a", "kind": "choice"}]}, OTHER), ({"id": "shout", "run": shout}, "third-plugin")]
+    refused = 0
+    for bad_spec, owner in bad_specs:
+        try:
+            reg.register(bad_spec, owner)
+        except ValueError:
+            refused += 1
+    ok(refused == len(bad_specs) and len(reg.tools()) == 4, "tools: a tool without an id, code, an owner or sound settings, or with an id another plugin holds, is refused")
+
+    def tool_wait(job: dict) -> dict:
+        for _ in range(600):
+            job = c.get(f"/p/tools/jobs/{job['id']}").json()
+            if job["phase"] not in ("queued", "running"):
+                return job
+            time.sleep(0.02)
+        raise SystemExit("FAIL: a tool job never finished")
+
+    r = c.post("/p/tools/run", json={"tool": "shout", "folder": "tools", "name": "note.txt", "settings": {"times": "3", "style": "fancy"}})
+    j = tool_wait(r.json())
+    ok(r.status_code == 200 and j["phase"] == "done" and j["progress"] == 1.0 and j["settings"] == {"times": 3.0, "loud": True, "style": "fancy"} and [f["name"] for f in j["files"]] == ["note (2).txt"]
+       and Path(j["files"][0]["path"]).read_text() == "HELLOHELLOHELLO" and j["text"] == "fancy x3" and j["data"] == {"letters": 15} and (DATA / "tools" / "note.txt").read_text() == "hello",
+       "tools: a run is a job with this run's settings (defaults filled in); what it made lands next to the file with its path, the file is kept", j)
+    run = lambda **b: c.post("/p/tools/run", json=b)  # noqa: E731
+    codes = [run(tool="nope", folder="tools", name="note.txt").status_code, run(folder="tools", name="note.txt").status_code, run(tool="shout", folder="tools", name="clip.mp4").status_code,
+             run(tool="shout", folder="tools", name="gone.txt").status_code, run(tool="shout", folder="..", name="x").status_code, run(tool="shout", folder="tools", name="note.txt", settings={"times": 9}).status_code,
+             run(tool="shout", folder="tools", name="note.txt", settings={"times": "lots"}).status_code, run(tool="shout", folder="tools", name="note.txt", settings={"volume": 1}).status_code,
+             run(tool="shout", folder="tools", name="note.txt", settings={"style": "odd"}).status_code, run(tool="shout", folder="tools", name="note.txt", settings={"loud": "maybe"}).status_code,
+             run(tool="shout", folder="tools", name="note.txt", settings=[1]).status_code, run(tool="voice-cut", folder="tools", name="note.txt").status_code, c.get("/p/tools/jobs/nope").status_code]
+    said = run(tool="shout", folder="tools", name="clip.mp4").json()["detail"]
+    ok(codes == [404, 400, 415, 404, 400, 400, 400, 400, 400, 400, 400, 415, 404] and "doesn't take clip.mp4" in said and sorted(p.name for p in (DATA / "tools").iterdir()) == ["clip.mp4", "note (2).txt", "note.txt"],
+       "tools: an unknown tool, a file it doesn't take, a missing file, a name outside the store and settings out of range are refused in plain words, and nothing is written", codes)
+    j = run(tool="slow", folder="tools", name="clip.mp4").json()
+    stop = c.request("DELETE", f"/p/tools/jobs/{j['id']}").json()
+    j = tool_wait(j)
+    ok(stop["stopping"] is True and j["phase"] == "cancelled" and c.request("DELETE", f"/p/tools/jobs/{j['id']}").json()["stopping"] is False, "tools: Stop ends a running job; a finished one has nothing to stop", j)
+    j = tool_wait(run(tool="broken", folder="tools", name="note.txt").json())
+    ok(j["phase"] == "error" and j["error"] == "RuntimeError: boom" and c.get("/p/status").status_code == 200, "tools: a tool that breaks ends its job with what broke; the server carries on", j)
+    jobs = c.get("/p/tools/jobs").json()["jobs"]
+    ok([x["tool"] for x in jobs[:3]] == ["broken", "slow", "shout"] and all("_" not in k[:1] for x in jobs for k in x), "tools: every job since the console started, newest first")
+    # the same through the axHub service
+    out, bad = tool("tools_list")
+    per, _ = tool("tools_list", folder="tools", name="note.txt")
+    ok(not bad and [t["id"] for t in out["tools"]] == ["voice-cut", "broken", "shout", "slow"] and [t["id"] for t in per["tools"]] == ["broken", "shout", "slow"], "hub tools_list: every tool, or the ones that take a file")
+    hj, bad = tool("tool_run", tool="shout", folder="tools", name="note.txt", settings={"loud": False})
+    for _ in range(600):
+        hj, _ = tool("tool_job", id=hj["id"])
+        if hj["phase"] not in ("queued", "running"):
+            break
+        time.sleep(0.02)
+    ok(not bad and hj["phase"] == "done" and hj["files"][0]["name"] == "note (3).txt" and Path(hj["files"][0]["path"]).read_text() == "hellohello", "hub tool_run and tool_job: a tool runs on a file and says what it made", hj)
+    refusals = [tool("tool_run", tool="shout", folder="tools", name="clip.mp4"), tool("tool_run", tool="nope", folder="tools", name="note.txt"), tool("tool_run", folder="tools", name="note.txt"),
+                tool("tool_run", tool="shout", folder="tools", name="note.txt", settings={"times": 0}), tool("tool_job", id="nope"), tool("tool_stop", id="nope")]
+    ok(all(b and o.get("error") for o, b in refusals) and tool("tool_stop", id=hj["id"])[0]["stopping"] is False and len(tool("tool_jobs")[0]["jobs"]) >= 4, "hub: tool refusals are said in plain words; tool_stop and tool_jobs answer", [o for o, _ in refusals])
+    # Voice Cut through the same door
+    if c.get("/p/voicecut/status").json()["ready"]:
+        shutil.copy(HERE / "testdata" / "speech.opus", DATA / "tools" / "speech.opus")
+        j = tool_wait(run(tool="voice-cut", folder="tools", name="speech.opus", settings={"buffer": 0.2, "mergeGap": 0.5}).json())
+        ok(j["phase"] == "done" and [f["name"] for f in j["files"]] == ["speech_cut.m4a"] and Path(j["files"][0]["path"]).is_file() and j["data"]["plan"]["segments"] and (DATA / "tools" / "speech.opus").is_file(),
+           "tools: Voice Cut runs as a tool like any other: the joined file lands next to the clip", j)
+    else:
+        j = tool_wait(run(tool="voice-cut", folder="tools", name="clip.mp4").json())
+        ok(j["phase"] == "error" and "Voice Cut needs" in j["error"], "tools: Voice Cut as a tool says what it needs when the machine lacks it", j)
+        print("# skipped: Voice Cut run as a tool (same needs as above)")
+    # the other plugin is switched off (what an uninstall does first): its tools are gone everywhere, at once
+    cx.set_context(plugin_enabled=lambda folder: folder != OTHER)
+    ok([t["id"] for t in c.get("/p/tools").json()["tools"]] == ["voice-cut"] and c.get("/p/tools", params={"folder": "tools", "name": "note.txt"}).json()["tools"] == []
+       and run(tool="shout", folder="tools", name="note.txt").status_code == 404 and [t["id"] for t in tool("tools_list")[0]["tools"]] == ["voice-cut"] and tool("tool_run", tool="shout", folder="tools", name="note.txt")[1],
+       "uninstall: a plugin that is switched off or removed takes its tools out of the list, the per-file list, the runs and the axHub service")
+    cx.set_context(plugin_enabled=lambda folder: True)
+    ok(len(c.get("/p/tools").json()["tools"]) == 4, "tools: switched back on, its tools are back")
+    reg.unregister_owner(OTHER)
+    ok([t["id"] for t in c.get("/p/tools").json()["tools"]] == ["voice-cut"] and reg.owners() == ["media-drop"] and reg.get("shout") is None, "uninstall: unregister_owner drops every tool of a plugin for good; nothing of it is left")
+    ok(reg.register({"id": "shout", "name": "Shout again", "run": shout}, "third-plugin") == "shout" and reg.get("shout")["owner"] == "third-plugin", "tools: an id is free again once the plugin that held it is gone")
+    reg.unregister("shout")
+    ok(plugin_services.get("axf.media-tools@1") is reg and not (TMP / "data" / "tools.json").exists() and not list((TMP / "data").glob("*.json*")), "tools: the registry and the jobs live in memory; nothing but files is written")
 finally:
     shutil.rmtree(TMP, ignore_errors=True)
 

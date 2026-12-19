@@ -2,7 +2,8 @@
 
 axHub routes to it the way it routes to its other downstream services: it forwards the MCP call with the console
 token as a bearer and lists the tools under the service's prefix (media.files_list, media.voice_cut_cut, …), so any
-Claude session that reaches axHub can list the files, read a file's facts, fetch a file and run Voice Cut. Nothing is
+Claude session that reaches axHub can list the files, read a file's facts, fetch a file, run Voice Cut and run any
+tool of the Tools tab (tools_list names them, with the files each takes and its settings; tool_run starts one). Nothing is
 kept in axHub: every call is answered here, by the same code the page and the console commands use. The service is
 described in hub-service.json; install.mjs registers it and uninstall.mjs removes it (outside.mjs).
 
@@ -27,6 +28,7 @@ from starlette.concurrency import run_in_threadpool
 
 from . import voicecut as vc
 from .store import StoreError
+from .tools import ToolError
 
 PROTOCOL = "2025-06-18"
 SERVICE_FILE = Path(__file__).resolve().parent.parent / "hub-service.json"
@@ -80,6 +82,16 @@ TOOLS: list[dict] = [
      "description": "Every Voice Cut job since the console started, newest first."},
     {"name": "voice_cut_stop", "inputSchema": _obj({"id": S}, ["id"]),
      "description": "Stop a Voice Cut job that is waiting or running. Nothing is saved; the clip is untouched."},
+    {"name": "tools_list", "annotations": _RO, "inputSchema": _obj(_CLIP),
+     "description": "The tools that work on uploaded files (Voice Cut, and any tool another plugin added): each with its id, name, the files it takes (accepts), its settings (key, kind, default, limits) and what it outputs. folder and name: only the tools that take that file."},
+    {"name": "tool_run", "inputSchema": _obj({"tool": S, **_CLIP, "settings": {"type": "object"}}, ["tool", "folder", "name"]),
+     "description": "Run a tool on a file: tool is its id from tools_list, settings is { key: value } (left-out ones take their defaults). Answers a job; read it with tool_job until its phase is done, then files are the files it made (each with its path), text and data what it found. The file itself is kept."},
+    {"name": "tool_job", "annotations": _RO, "inputSchema": _obj({"id": S}, ["id"]),
+     "description": "Where a tool job stands: phase (queued, running, done, error, cancelled), progress 0 to 1, a message and, when done, what it made."},
+    {"name": "tool_jobs", "annotations": _RO, "inputSchema": _obj(),
+     "description": "Every tool job since the console started, newest first."},
+    {"name": "tool_stop", "inputSchema": _obj({"id": S}, ["id"]),
+     "description": "Stop a tool job that is waiting or running."},
 ]
 NAMES = [t["name"] for t in TOOLS]
 
@@ -195,6 +207,21 @@ class Tools:
             ev.set()
         return {"id": id, "phase": j["phase"], "stopping": j["phase"] in self.api.LIVE}
 
+    def tools_list(self, folder: str = "", name: str = "") -> dict:
+        return self.api.tools_api.list(folder, name)
+
+    def tool_run(self, tool: str, folder: str, name: str, settings: dict | None = None) -> dict:
+        return self.api.tools_api.run(tool, folder, name, settings)
+
+    def tool_job(self, id: str) -> dict:  # noqa: A002
+        return self.api.tools_api.job(id)
+
+    def tool_jobs(self) -> dict:
+        return self.api.tools_api.all_jobs()
+
+    def tool_stop(self, id: str) -> dict:  # noqa: A002
+        return self.api.tools_api.stop(id)
+
 
 def call(api: Any, name: str, args: dict[str, Any]) -> tuple[Any, bool]:
     """Run one tool: (what it answers, whether that is a refusal). A refusal is said in plain words, never raised."""
@@ -218,6 +245,8 @@ def call(api: Any, name: str, args: dict[str, Any]) -> tuple[Any, bool]:
         return {"error": d.get("message", str(d)) if isinstance(d, dict) else str(d), "status": e.status_code}, True
     except vc.VoiceCutError as e:
         return {"error": str(e), "status": 400}, True
+    except ToolError as e:
+        return {"error": e.message, "status": e.status}, True
     return {k: v for k, v in out.items() if k != "ok"}, False
 
 
@@ -256,7 +285,8 @@ def mount(router: APIRouter, api: Any) -> None:
                 "serverInfo": {"name": "media-drop", "version": m["version"]},
                 "instructions": "Media Drop: the files Brett uploaded for Claude. files_list finds them, file_info gives one file's facts, "
                                 "file_fetch hands over its bytes (or read its path on the same machine), and voice_cut_cut cuts a clip down "
-                                "to the parts where someone speaks (a job: poll voice_cut_job until its phase is done)."}
+                                "to the parts where someone speaks (a job: poll voice_cut_job until its phase is done). tools_list names every "
+                                "tool that works on a file and tool_run runs one (a job: poll tool_job)."}
         elif method == "ping":
             result = {}
         elif method == "tools/list":

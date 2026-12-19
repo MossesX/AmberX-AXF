@@ -5,6 +5,8 @@
  *   pieces   one piece of a file sent with its progress reported as it goes (sendPiece)
  *   media    where a thumbnail or a player reads a file from (mediaSource)
  *   voiceCut the Voice Cut routes: what it needs, listen (scan), the plan, cut and join, a job, stop
+ *   tools    the tools routes (the list, run, a job, stop) and the one tools store behind the Tools tab and the Run tool
+ *            menu (tools.ts createTools); it lives outside the page, so a run carries on while another screen shows
  *   page     the small store behind the page: which folder shows, what is previewed, when to read again, and the
  *            requests actions send it (open a picker), so a button, a menu item and a remote command do the same thing
  */
@@ -17,6 +19,7 @@ import {
   FOLDER, KEYS, TITLE, VIEW_ID, filePath, readRefusal, readSettings, readVoiceCutDefaults,
   type FileRow, type FolderRow, type Kind, type MediaDropSettings, type VoiceCutChoices, type VoiceCutJob, type VoiceCutOptions, type VoiceCutPlan, type VoiceCutStatus,
 } from './core';
+import { createTools, type MediaTool, type ToolJob, type ToolValue, type ToolsState } from './tools';
 
 const api = pluginApi(FOLDER, TITLE);
 const url = (path: string): string => `/api/plugins/${FOLDER}/${path.replace(/^\/+/, '')}`;
@@ -140,6 +143,20 @@ export const voiceCutApi = {
   stop: (id: string) => api.del<{ stopping: boolean }>(`voicecut/jobs/${encodeURIComponent(id)}`),
 };
 
+/* ---------- tools ---------- */
+
+export const toolsApi = {
+  list: async (): Promise<MediaTool[]> => (await api.call<{ tools: MediaTool[] }>('tools')).tools ?? [],
+  run: (tool: string, folder: string, name: string, settings: Record<string, ToolValue>) => api.post<ToolJob>('tools/run', { tool, folder, name, settings }),
+  job: (id: string) => api.call<ToolJob>(`tools/jobs/${encodeURIComponent(id)}`),
+  stop: (id: string) => api.del<{ stopping: boolean }>(`tools/jobs/${encodeURIComponent(id)}`),
+};
+
+/** The files the page lists right now: what a right-click on a file card and a command naming a file are answered from. */
+let listed: FileRow[] = [];
+export const listedFiles = (): FileRow[] => listed;
+export const setListedFiles = (files: FileRow[]): void => { listed = files; };
+
 /* ---------- by itself, in its own browser tab ---------- */
 
 /** The page mode marker's host name for a tab Brett opened himself (embed@1 page mode: one page, no console around it). */
@@ -172,9 +189,11 @@ export interface PageState {
   query: string;
   /** the Show filter: one kind of file, or '' for everything */
   kind: Kind | '';
+  /** "folder/name" of the file whose new-name field shows, or '' */
+  renaming: string;
 }
 
-let state: PageState = { folder: '', preview: '', tick: 0, pick: null, naming: false, newFolder: '', query: '', kind: '' };
+let state: PageState = { folder: '', preview: '', tick: 0, pick: null, naming: false, newFolder: '', query: '', kind: '', renaming: '' };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<PageState>) => { state = { ...state, ...patch }; for (const l of listeners) l(); };
 
@@ -191,9 +210,14 @@ export const page = {
   setQuery: (query: string) => set({ query }),
   setKind: (kind: Kind | '') => set({ kind }),
   showEverything: () => set({ query: '', kind: '' }),
+  setRenaming: (path: string) => set({ renaming: path }),
 };
 
 export const usePage = (): PageState => useSyncExternalStore(page.subscribe, page.get);
+
+/** The one tools store: the list from the server, the tab, the tool and the file picked, this run's settings, its job. */
+export const tools = createTools({ server: toolsApi, onSaved: () => page.refresh() });
+export const useTools = (): ToolsState => useSyncExternalStore(tools.subscribe, tools.get);
 
 /** The upload and list choices and the numbers Voice Cut starts from, live: a change in Settings shows on the page at once. */
 export function useMediaDropSettings(): MediaDropSettings & { voiceCut: VoiceCutChoices } {

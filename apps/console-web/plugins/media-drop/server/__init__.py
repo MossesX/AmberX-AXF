@@ -26,6 +26,11 @@ answers 404 while the plugin is disabled; the console adds both checks when it m
   GET    voicecut/jobs/{jid}        one job: phase, progress, the plan, the saved file
   DELETE voicecut/jobs/{jid}        stop a job
   GET    files/info                 one file's facts                  folder, name, hash (also its SHA-256)
+  GET    tools                      the tools (server/tools.py)       folder + name: only the ones that take that file
+  POST   tools/run                  job: run a tool on a file         { tool, folder, name, settings? }
+  GET    tools/jobs                 every tool job since the console started, newest first
+  GET    tools/jobs/{jid}           one tool job: phase, progress, what it made
+  DELETE tools/jobs/{jid}           stop a tool job
   GET    hub                        the axHub service: what axHub is told, its tools, whether it is registered
   POST   mcp                        the axHub service's MCP endpoint (server/hub.py): the tools any session calls
 
@@ -41,6 +46,11 @@ Listening is the slow part and runs as a background job, one at a time; what it 
 preview answers at once when buffer, merge gap or threshold move (plan), and Cut does not listen twice. buffer and
 mergeGap are seconds (10 and 10 to start), threshold is 0.05 to 0.95 (lower finds quieter voices). Jobs live in
 memory only: a console restart forgets them, the files stay.
+
+Tools (server/tools.py) work on an uploaded file: each says what it is called, which files it takes, its settings and
+what it outputs, and runs as a job. Voice Cut is the first. Any other plugin adds its own through the capability
+axf.media-tools@1 (register(tool, owner)); a tool is listed only while the plugin that added it is installed and
+switched on, so uninstalling that plugin removes its tools everywhere.
 
 Files are plain files on disk (server/store.py), in the plugin's data folder, where Claude reads them by path:
   AXF_MEDIA_DROP_DIR        the data folder (default <repo>/.axf-console/plugins/media-drop)
@@ -66,8 +76,10 @@ from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
 
 import console_context as cx
+import plugin_services
 
 from . import hub
+from . import tools as media_tools
 from . import voicecut as vc
 from .store import MAX_CHUNK_BYTES, Store, StoreError
 
@@ -77,7 +89,7 @@ FOLDER = "media-drop"
 _MANIFEST = Path(__file__).resolve().parent.parent / "plugin.json"
 
 # The parts of Media Drop and whether each is built yet; a part turns true in the step that builds it.
-PARTS: dict[str, bool] = {"uploads": True, "voiceCut": True, "hubService": True}
+PARTS: dict[str, bool] = {"uploads": True, "voiceCut": True, "hubService": True, "tools": True}
 
 WRITE_BUFFER_BYTES = 1024 * 1024  # a piece goes to disk in writes of about this size, off the event loop
 
@@ -522,6 +534,16 @@ async def voicecut_stop(jid: str) -> dict:
     if ev:
         ev.set()
     return {"ok": True, "id": jid, "phase": j["phase"], "stopping": j["phase"] in LIVE}
+
+
+# ── tools ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+# The registry other plugins add their tools to (capability axf.media-tools@1), and Media Drop's own first tool.
+
+TOOLS = media_tools.Registry(enabled=lambda folder: folder == FOLDER or cx.plugin_enabled(folder))
+tools_api = media_tools.Api(sys.modules[__name__], TOOLS)
+TOOLS.register(media_tools.voice_cut_tool(sys.modules[__name__]), FOLDER)
+plugin_services.provide(media_tools.CAPABILITY, TOOLS, FOLDER)
+media_tools.mount(router, sys.modules[__name__], tools_api)
 
 
 # ── the axHub service ───────────────────────────────────────────────────────────────────────────────────────────────
