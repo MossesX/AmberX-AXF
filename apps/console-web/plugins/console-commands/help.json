@@ -15,7 +15,7 @@
       {
         "target": "console-commands",
         "title": "Console commands settings",
-        "text": "Lets a Claude session (Amber), the REST API or the CLI open screens, dialogs and settings tabs in this console, run its actions and go back. Opening only moves the screen; an action that changes data still needs its own permission, and one that deletes or resets needs a confirm."
+        "text": "Lets a Claude session (Amber), the REST API or the CLI open screens, dialogs and settings tabs in this console, run its actions and go back. Opening only moves the screen; an action that changes data still needs its own permission, and one that deletes or resets needs a confirm. Screenshots say how they were taken: on the phone always the app's real screen pixels (native capture); a desktop browser sends a re-render of the page. A capture that fails or comes back blank where the screen shows content answers with why instead of an image."
       },
       {
         "target": "console-commands.enabled",

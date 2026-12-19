@@ -546,8 +546,12 @@ def shot_console(cid: str) -> None:
                 if m["op"] == "screenshot" and shot_mode["upload"]:
                     up = client.post(f"/api/console/shot?client={cid}&id={m['id']}", content=PNG, headers={"content-type": "image/png"})
                     shot_mode["upload_status"] = up.status_code
-                client.post("/api/console/ack", json={"client": cid, "id": m["id"], "ok": True, "message": "captured the screen (800×600)",
-                                                      "result": {"shot": True, "width": 800, "height": 600, "scale": 1, "capture": m.get("address") or m.get("selector") or "page", "state": STATE}})
+                if m["op"] == "screenshot" and shot_mode.get("fail"):
+                    # the phone's native capture failed: the console says why and sends no image (never a re-render)
+                    client.post("/api/console/ack", json={"client": cid, "id": m["id"], "ok": False, "message": shot_mode["fail"], "result": {"state": STATE}})
+                    continue
+                client.post("/api/console/ack", json={"client": cid, "id": m["id"], "ok": True, "message": "captured the screen (800×600, native capture)",
+                                                      "result": {"shot": True, "width": 800, "height": 600, "scale": 1, "capture": shot_mode.get("capture", "native"), "state": STATE}})
     threading.Thread(target=loop, daemon=True).start()
 
 
@@ -563,6 +567,7 @@ import base64  # noqa: E402
 eq(base64.b64decode(j["images"][0]["data"]), PNG, "the answer carries the PNG")
 eq((j["images"][0]["client"], j["images"][0]["width"], j["images"][0]["mime"]), ("shot-0001", 800, "image/png"), "with its console, size and type")
 eq(j["state"], STATE, "and the screen state: screen, tabs, dialog, selection, scroll")
+eq(j["images"][0].get("capture"), "native", "and which kind of capture it is (the phone's real pixels)")
 eq(list(cc.SHOT_DIR.glob("*")), [], "the upload is deleted once the answer has read it")
 r = client.post("/api/console/screenshot", json={"address": "view:settings", "selector": "#main"})
 eq(r.status_code, 422, "a selector and an address together are refused")
@@ -574,6 +579,12 @@ shot_mode["upload"] = False
 j = client.post("/api/console/screenshot", json={}).json()
 eq((j.get("status"), j.get("images")), ("failed", []), "an ack without an uploaded image is failed, not delivered")
 shot_mode["upload"] = True
+shot_mode["fail"] = "the phone's real screen capture failed (the capture came back blank in the main pane, which shows content on screen); no image was sent"
+j = client.post("/api/console/screenshot", json={}).json()
+eq((j.get("status"), j.get("images")), ("failed", []), "a failed native capture is failed, with no image")
+ok("blank in the main pane" in str(j.get("message")), f"and the answer says why ({j.get('message')})")
+shot_mode.pop("fail")
+eq(list(cc.SHOT_DIR.glob("*")), [], "a failed capture leaves no upload behind")
 # a capture slower than one live try (LIVE_TRY_S): the console says it is working, the server waits for it
 cc.SHOT_WORK_S = 4.0
 shot_mode.update(working=True, delay=cc.LIVE_TRY_S * 2.5)

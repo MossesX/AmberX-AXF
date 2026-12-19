@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 process.env.AXF_CONSOLE_COMMANDS_DATA_DIR = mkdtempSync(join(tmpdir(), 'cc-'));
 const { commandFromArgv, formatAnswer, formatShotState, runConsole, saveShots, sendOverlay, sendToConsole, confirmSalt } = await import('./console.mjs');
+const { inkOf, nativeFailure, shotLine, shotPlan, shotProblem, SHOT_MIN_INK } = await import('./web/shotcheck.mjs');
 
 let n = 0;
 const t = (name, fn) => { fn(); n++; };
@@ -131,9 +132,69 @@ t('screenshot: CLI words, saved image, one-line state', () => {
   assert.ok(!('data' in r.images[0]), 'the image data is dropped from what is printed');
   const line = formatAnswer(r);
   assert.ok(line.startsWith('✓ screenshot →') && line.includes('800×600'), line);
+  assert.ok(formatAnswer({ ...r, images: [{ ...r.images[0], capture: 'native' }] }).includes('800×600 (native capture)'), 'the answer says which kind of capture came back');
+  assert.ok(formatAnswer({ ...r, images: [{ ...r.images[0], capture: 'page' }] }).includes('(re-render of the page)'));
   assert.equal(formatShotState(r.state), 'screen Settings (settings) · tabs settings.tabs=appearance · dialog asset-json · selection grid:q/row:b1 · scroll 50%');
   assert.ok(formatAnswer({ ...r, images: [], status: 'failed', message: 'not on the screen' }).startsWith('✗ screenshot: not on the screen'));
   assert.ok(formatAnswer({ ...r, images: [], status: 'pending', queued: true }).startsWith('pending: screenshot'));
+});
+
+/**
+ * A fake screen, W×H RGBA, laid out like Build Studio's Orchestrator tab on the phone: a banner across the top, the
+ * tab row, and the middle pane (the orchestrator table) below. `ink` draws text-like strokes into a rectangle.
+ */
+const W = 360, H = 640;
+const screen = (bg = [20, 22, 28]) => { const d = new Uint8ClampedArray(W * H * 4); for (let i = 0; i < W * H; i++) d.set([...bg, 255], i * 4); return d; };
+const ink = (d, x0, y0, x1, y1, c = [230, 230, 235]) => { for (let y = y0; y < y1; y += 4) for (let x = x0; x < x1; x++) if ((x >> 2) % 3) d.set([...c, 255], (y * W + x) * 4); };
+const BANNER = { name: 'the banner', x: 0, y: 0, w: W, h: 56, content: true };
+const MIDDLE = { name: 'the main pane', x: 0, y: 104, w: W, h: 536, content: true };
+const DIALOG = { name: 'the open dialog', x: 30, y: 200, w: 300, h: 240, content: true };
+
+t('screenshot: the Orchestrator tab\'s middle pane is in the shot, never blank', () => {
+  const drawn = screen();
+  ink(drawn, 8, 8, 300, 48); ink(drawn, 8, 64, 340, 96); ink(drawn, 12, 120, 340, 600);
+  assert.equal(shotProblem(drawn, W, H, [BANNER, MIDDLE]), '', 'a drawn orchestrator table passes');
+  assert.ok(inkOf(drawn, W, H, MIDDLE).ink >= SHOT_MIN_INK, 'its rows are ink in the middle pane');
+  // the old re-render: banner and tab row drawn, the middle pane one flat colour
+  const blank = screen();
+  ink(blank, 8, 8, 300, 48); ink(blank, 8, 64, 340, 96);
+  const why = shotProblem(blank, W, H, [BANNER, MIDDLE]);
+  assert.match(why, /blank in the main pane/, 'a blank middle pane is refused, saying where');
+  // half-drawn: only the pane's border and one corner stroke (under the ink floor) made it
+  const half = screen();
+  ink(half, 8, 8, 300, 48);
+  for (let x = 0; x < W; x++) half.set([90, 90, 90, 255], (104 * W + x) * 4);
+  half.set([200, 200, 200, 255], (300 * W + 100) * 4);
+  assert.match(shotProblem(half, W, H, [BANNER, MIDDLE]), /main pane/, 'a border and a speck are not content');
+  // an empty pane (nothing to show) may be flat: only parts the page says hold content are checked
+  assert.equal(shotProblem(blank, W, H, [BANNER, { ...MIDDLE, content: false }]), '');
+  assert.match(shotProblem(screen(), W, H, []), /one flat colour/, 'a frame with nothing drawn at all is refused');
+  assert.match(shotProblem(new Uint8ClampedArray(4), W, H, []), /no pixels/);
+});
+
+t('screenshot: an open dialog shows in the shot', () => {
+  const withDialog = screen();
+  ink(withDialog, 12, 120, 340, 600);
+  for (let y = DIALOG.y; y < DIALOG.y + DIALOG.h; y++) for (let x = DIALOG.x; x < DIALOG.x + DIALOG.w; x++) withDialog.set([44, 46, 56, 255], (y * W + x) * 4);
+  ink(withDialog, DIALOG.x + 12, DIALOG.y + 12, DIALOG.x + DIALOG.w - 12, DIALOG.y + 80);
+  assert.equal(shotProblem(withDialog, W, H, [MIDDLE, DIALOG]), '', 'the dialog\'s text is in the image');
+  const lost = screen();
+  ink(lost, 12, 120, 340, 600);
+  for (let y = DIALOG.y; y < DIALOG.y + DIALOG.h; y++) for (let x = DIALOG.x; x < DIALOG.x + DIALOG.w; x++) lost.set([44, 46, 56, 255], (y * W + x) * 4);
+  assert.match(shotProblem(lost, W, H, [MIDDLE, DIALOG]), /blank in the open dialog/, 'a dialog drawn as an empty box is refused');
+});
+
+t('screenshot: native on the phone, says which kind, and why when it fails', () => {
+  assert.deepEqual(shotPlan({ shell: true, native: true }), { kind: 'native' }, 'the phone shell: the real pixels');
+  assert.equal(shotPlan({ shell: false, native: false }).kind, 'page', 'a desktop browser: a re-render');
+  const old = shotPlan({ shell: true, native: false });
+  assert.ok(old.kind === 'native' && /no screenshot call/.test(old.error), 'a phone shell with no screenshot call errors, never re-renders');
+  assert.match(nativeFailure('the phone app took longer than 6 s'), /real screen capture failed \(the phone app took longer than 6 s\); no image was sent/);
+  assert.equal(shotLine('', { width: 360, height: 640, capture: 'native' }), 'captured the screen (360×640, native capture)');
+  assert.match(shotLine('view:build-studio', { width: 1600, height: 900, capture: 'page', note: 'a desktop browser cannot read its own pixels' }), /re-render of the page\): a desktop browser/);
+  const src = readFileSync(fileURLToPath(new URL('./web/capture.ts', import.meta.url)), 'utf8');
+  assert.ok(src.includes('shotPlan(') && src.includes('nativeFailure(') && src.includes('shotProblem('), 'the capture uses these checks');
+  assert.ok(!/re-render[^\n]*\(\$\{shellError\}/.test(src) && !src.includes('shellError'), 'no fallback to a re-render after a failed native capture');
 });
 
 console.log(`✓ console-commands: ${n} tests passed`);

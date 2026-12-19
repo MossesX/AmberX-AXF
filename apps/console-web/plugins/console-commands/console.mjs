@@ -156,10 +156,13 @@ export function saveShots(r, out = '') {
   return paths;
 }
 
+/** Which kind of capture an image is, in words: the phone's real pixels, or a desktop re-render of the page. */
+export const shotKind = (capture) => (capture === 'native' ? 'native capture' : capture === 'page' ? 're-render of the page' : String(capture));
+
 /** An answer as a person reads it. */
 export function formatAnswer(r) {
   if (r.ok && r.action === 'screenshot' && r.target === 'console.nav') {
-    const files = (r.images ?? []).map((i) => `${i.file ?? '(not saved)'} ${i.width ?? '?'}×${i.height ?? '?'}`);
+    const files = (r.images ?? []).map((i) => `${i.file ?? '(not saved)'} ${i.width ?? '?'}×${i.height ?? '?'}${i.capture ? ` (${shotKind(i.capture)})` : ''}`);
     if (r.status === 'pending' || r.queued) return `pending: screenshot — ${r.message ?? 'no console answered yet'}`;
     if (!files.length) return `✗ screenshot: ${r.message || (r.delivered ?? []).map((d) => d.message).join(' · ') || 'no image came back'}`;
     return `✓ screenshot → ${files.join(' · ')}\n${formatShotState(r.state)}`;
