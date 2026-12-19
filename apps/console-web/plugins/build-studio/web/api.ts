@@ -9,6 +9,7 @@ import type { AxfRuntime } from '@console/axf/core';
 import contract from '../contract.json';
 import type { LoopLimit, PipelineControl, StepKill, StepOverTime } from './pipeline';
 import { openKey, rowClick, setAll, setOpen } from './steprows';
+import { QUICK_KEY, nextPicked, pickedQuick } from './settingsmenu';
 
 export const FOLDER = 'build-studio';
 export const VIEW = 'build-studio';
@@ -105,11 +106,13 @@ interface Store {
   stepsOpen: string[];
   /** a step to scroll to once its row is drawn (focus / voice "show step 3 of X") */
   stepFocus: string | null;
+  /** the quick settings checked for the right-click Settings submenu, in order (settingsmenu.tsx; remembered per device) */
+  quick: string[];
 }
 let store: Store = {
   state: null, error: '', busy: false, tab: 'plans', selected: null, build: null,
   archive: null, archiveError: '', query: { q: '', source: '', kind: '', limit: 100 }, openRow: null,
-  filters: { plans: ['planned', 'pending'], orchestrator: ['pending', 'queued', 'pipeline'] }, planFilter: { type: [], app: [] }, byApp: false, appsOpen: [], rule: null, showOff: true, editStep: null, expanded: [], stepsOpen: [], stepFocus: null,
+  filters: { plans: ['planned', 'pending'], orchestrator: ['pending', 'queued', 'pipeline'] }, planFilter: { type: [], app: [] }, byApp: false, appsOpen: [], rule: null, showOff: true, editStep: null, expanded: [], stepsOpen: [], stepFocus: null, quick: pickedQuick(undefined),
 };
 const subs = new Set<() => void>();
 const set = (p: Partial<Store>) => { store = { ...store, ...p }; subs.forEach((f) => f()); };
@@ -121,8 +124,16 @@ export const bindRuntime = (r: AxfRuntime) => {
   const read = (tab: 'plans' | 'orchestrator') => { const v = r.settings.get(`build-studio.filters.${tab}`); return Array.isArray(v) ? (v as string[]) : store.filters[tab]; };
   const picked = (dim: FilterDim) => { const v = r.settings.get(`build-studio.filters.plans.${dim}`); return Array.isArray(v) ? (v as unknown[]).map(String) : []; };
   set({ filters: { plans: read('plans'), orchestrator: read('orchestrator') }, planFilter: { type: picked('type'), app: picked('app') },
-    byApp: r.settings.get('build-studio.plans.byApp') === true, appsOpen: ((v) => (Array.isArray(v) ? (v as unknown[]).map(String) : []))(r.settings.get('build-studio.plans.appsOpen')), showOff: r.settings.get('build-studio.rules.showOff') !== false });
+    byApp: r.settings.get('build-studio.plans.byApp') === true, appsOpen: ((v) => (Array.isArray(v) ? (v as unknown[]).map(String) : []))(r.settings.get('build-studio.plans.appsOpen')), showOff: r.settings.get('build-studio.rules.showOff') !== false,
+    quick: pickedQuick(r.settings.get(QUICK_KEY)) });
 };
+
+/** Check or uncheck a quick setting for the Settings submenu (`reset` = back to the default list). */
+export function setQuick(id: string, on?: boolean) {
+  const next = id === 'reset' ? pickedQuick(undefined) : nextPicked(store.quick, id, on);
+  set({ quick: next });
+  if (id === 'reset') rt?.settings.clear(QUICK_KEY); else rt?.settings.set(QUICK_KEY, next);
+}
 
 /** List the rules that are off too, or only the ones that are on (remembered per device). */
 export function setShowOff(on?: boolean) {

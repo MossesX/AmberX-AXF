@@ -15,6 +15,7 @@
     "settings-tab:build-studio",
     "dialog:build-studio.move-step",
     "dialog:build-studio.confirm",
+    "dialog:build-studio.quick-settings",
     "service:build-studio@1",
     "service:plans@1"
   ],

@@ -10,12 +10,13 @@ import {
   DIALOGS, FOLDER, ID, TITLE, VIEW, addPlan, addStep, archivePlan, archiveSend, archiveStep, bindRuntime, byId, copyText, duplicatePlan, editPlan, editStep, getStore,
   movePlan, moveStep, openArchiveRow, patchStore, planText, queueMove, recall, reload, reloadArchive, removePlan, removeStep, say, send, toggleFilter, toggleStep, undo, unarchive,
   addRule, moveRule, removeRule, ruleById, ruleOn, ruleScope, ruleText, setShowOff, undoRule, editRule, TABS,
-  pausePipeline, resumePipeline, setBuildsAtOnce, setStepSlots, setStepCap, setLoopCheck, killStep, keepStep, api, NONE, clearPlanFilter, togglePlanFilter, addFeature, setByApp, toggleAppOpen, toggleStepRow, setStepRows, showStepRow, type ArchiveFull, type Tab,
+  pausePipeline, resumePipeline, setBuildsAtOnce, setStepSlots, setStepCap, setLoopCheck, killStep, keepStep, api, NONE, clearPlanFilter, togglePlanFilter, addFeature, setByApp, toggleAppOpen, toggleStepRow, setStepRows, showStepRow, setQuick, type ArchiveFull, type Tab,
 } from './api';
 import { GRIDS, lastText, openMenuFor } from './ctxmenu';
 import { nextHidden } from './orchorder';
 import { ruleDraft } from './rules';
-import { ConfirmDeleteDialog, MoveStepDialog, BuildStudioPage } from './page';
+import { ConfirmDeleteDialog, MoveStepDialog, QuickSettingsDialog, BuildStudioPage } from './page';
+import { QUICK_DIALOG, quickById } from './settingsmenu';
 import { appMenu } from './menu';
 import { provideMenus } from './anim';
 import { findStep } from './steprows';
@@ -197,12 +198,17 @@ export const plugin: AxfWebLibrary = {
     actions.register('build-studio.slot-expand', ([n = '', how = 'flip']) => { const v = slotNo(n); if (v) toggleSlot(v, how === 'open' || how === 'closed' ? how : 'flip'); }, { label: 'Build Studio: open or fold a slot\'s row in the slots dialog (slot, open / closed / flip)', searchable: false });
     actions.register('build-studio.slot-build', ([n = '']) => { const v = slotNo(n); const sv = v ? slotNow(v) : null; if (!v) return; if (!sv || sv.free) { rt.toast(`Step slot ${v} is free.`, 'info', TITLE); return; } rt.navigate(VIEW); patchStore({ tab: 'orchestrator', build: sv.id }); }, { label: 'Build Studio: open the build running in a step slot', effect: 'navigate' });
 
+    // the right-click Settings submenu (settingsmenu.tsx): Customize menu opens the picker; a pick checks one quick setting
+    actions.register('build-studio.quick-settings', () => rt.openDialog(QUICK_DIALOG), { label: 'Build Studio: customize the Settings submenu (pick its quick settings)', params: false });
+    actions.register('build-studio.quick-pick', ([id = '', how = '']) => { if (id === 'reset') { setQuick('reset'); return; } if (!quickById(id)) { rt.toast(`No quick setting ${id || '(none named)'} in Build Studio.`, 'warning', TITLE); return; } setQuick(id, how === 'on' ? true : how === 'off' ? false : undefined); }, { label: 'Build Studio: show a quick setting in the Settings submenu or not (an id, or reset; on, off or flip)' });
+
     // voice: one sentence → the change it means (the server's `say`, the same parser MCP and REST use)
     actions.register('build-studio.say', ([text = '']) => { if (text) void say(text); }, { label: 'Build Studio: say a plan command (new plan X, queue X, archive X, …)' });
   },
   dialogs: {
     [DIALOGS.moveStep]: { title: 'Move the step to another plan', icon: 'move', searchable: false, render: (props, close) => <MoveStepDialog props={props} close={close} /> },
     [SLOTS_DIALOG]: { title: 'Step slots', icon: 'layers', searchable: false, render: (props, close) => <SlotsDialog props={props} close={close} /> },
+    [QUICK_DIALOG]: { title: 'Customize the Settings menu', icon: 'sliders', searchable: false, render: (_props, close) => <QuickSettingsDialog close={close} /> },
     [DIALOGS.confirm]: { title: 'Delete forever', icon: 'trash', searchable: false, render: (props, close) => <ConfirmDeleteDialog props={props} close={close} /> },
   },
   views: { 'build-studio': { title: TITLE, icon: 'hammer', keywords: ['build studio', 'plan studio', 'plans', 'planning', 'orchestrator', 'builds', 'pipeline', 'queue', 'archive', 'steps', 'rules', 'build rules'], render: () => <BuildStudioPage /> } },

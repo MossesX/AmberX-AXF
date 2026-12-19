@@ -15,6 +15,7 @@ import { buildKey, contributedItems, stepKey } from './anim';
 import { slotNow } from './slots';
 import { columnsChanged } from './parts';
 import { openSteps, overTime } from './steprows';
+import { settingsSubmenu } from './settingsmenu';
 import { MODELS, NONE, PRIORITIES, RULE_SCOPES, STATUSES, STUDIO_MOVES, TYPES, appOptions, byId, getStore, ruleById, type FilterDim, type Item, type Rule, type Status } from './api';
 
 const enc = encodeURIComponent;
@@ -253,8 +254,18 @@ function withContributions(own: Entry[], kind: string, a: string, b: string): En
 
 const TABS: [string, string, string][] = [['plans', 'Plans', 'branch'], ['orchestrator', 'Orchestrator', 'layers'], ['archive', 'Archive', 'box'], ['rules', 'Rules', 'shield']];
 
-/** The menu for the element under the pointer (the closest target wins). */
+/** The Settings submenu every menu ends with (settingsmenu.tsx): the quick settings picked, the settings screens, Customize menu. */
+function settingsGroup(): Entry[] {
+  const s = getStore();
+  return [settingsSubmenu({ tab: s.tab, control: s.state?.control, showOff: s.showOff, byApp: s.byApp, pipeline: s.state?.pipeline }, s.quick)];
+}
+
+/** The menu for the element under the pointer (the closest target wins), with the Settings submenu last. */
 export function menuFor(el: Element): Entry[] {
+  return groups(targetMenu(el), settingsGroup());
+}
+
+function targetMenu(el: Element): Entry[] {
   const text = el.closest(TEXT) as HTMLTextAreaElement | HTMLInputElement | null;
   if (text) return textMenu(text);
   const head = el.closest('[data-fx-ctx-target^="axf-grid-header:"]');

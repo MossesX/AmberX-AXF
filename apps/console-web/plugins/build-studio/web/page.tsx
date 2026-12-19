@@ -4,10 +4,11 @@
  * move a step to another plan, and delete an archive row forever.
  */
 import { useEffect, useState } from 'react';
-import { Button, Note, SelectField, TabGroup, usePublishPageState, useRuntime, useToolbarHandlers } from '@console/axf/react';
+import { Button, Container, Note, SelectField, Switch, TabGroup, usePublishPageState, useRuntime, useToolbarHandlers } from '@console/axf/react';
 import { DragLayer } from '@console/axf/libs/dnd';
-import { NONE, STATUS, TITLE, TYPES, VIEW, appOptions, archiveDelete, byId, moveStep, patchStore, reload, reloadArchive, setShowOff, toggleBrake, toggleFilter, undo, undoRule, useStudio, type Tab } from './api';
+import { NONE, STATUS, TITLE, TYPES, VIEW, appOptions, archiveDelete, byId, moveStep, patchStore, reload, reloadArchive, setQuick, setShowOff, toggleBrake, toggleFilter, undo, undoRule, useStudio, type Tab } from './api';
 import { ContextRoot } from './ctxmenu';
+import { QUICK, QUICK_DEFAULT } from './settingsmenu';
 import { ArchiveTab } from './archive';
 import { OrchestratorTab } from './orchestrator';
 import { PlansTab } from './plans';
@@ -111,6 +112,34 @@ export function ConfirmDeleteDialog({ props, close }: { props: Record<string, un
       <div className="axp-bs-actions">
         <Button tone="danger" icon="trash" onClick={() => { void archiveDelete(id); close(); rt.closeContext(); }}>Delete forever</Button>
         <Button onClick={close}>Keep it</Button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Customize menu (the last item of the right-click Settings submenu): check the quick settings the menu shows at its top,
+ * each changeable right there. Every switch is the command `build-studio.quick-pick:<id>:on|off`.
+ */
+export function QuickSettingsDialog({ close }: { close: () => void }) {
+  const s = useStudio();
+  const groups = [...new Set(QUICK.map((q) => q.group))];
+  const isDefault = s.quick.join() === QUICK_DEFAULT.join();
+  return (
+    <div className="fx-stack">
+      <p className="fx-muted">Checked settings show at the top of Settings on every right-click in Build Studio, in the order you check them, and change right there.</p>
+      {groups.map((g) => (
+        <Container key={g} title={g}>
+          <div className="fx-stack">
+            {QUICK.filter((q) => q.group === g).map((q) => (
+              <Switch key={q.id} label={q.label} checked={s.quick.includes(q.id)} onChange={(on) => setQuick(q.id, on)} />
+            ))}
+          </div>
+        </Container>
+      ))}
+      <div className="axp-bs-actions">
+        <Button tone="primary" icon="check" onClick={close}>Done</Button>
+        {!isDefault && <Button icon="undo" onClick={() => setQuick('reset')}>Back to the default</Button>}
       </div>
     </div>
   );
