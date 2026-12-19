@@ -1,7 +1,7 @@
 {
   "$axf": "page-toolbar-voice@1",
   "note": "One AmberX phrase per page toolbar button and the address it reaches (framework/spec/check-page-toolbar-voice.mts --write).",
-  "count": 129,
+  "count": 131,
   "phrases": [
     {
       "phrase": "press clear filters on the build studio: archive toolbar",
@@ -449,6 +449,20 @@
       "toolbar": "media-drop",
       "button": "tidy-finished",
       "address": "toolbar:media-drop/button:tidy-finished",
+      "asset": "media-drop"
+    },
+    {
+      "phrase": "press collapse all on the media drop toolbar",
+      "toolbar": "media-drop",
+      "button": "collapse-all",
+      "address": "toolbar:media-drop/button:collapse-all",
+      "asset": "media-drop"
+    },
+    {
+      "phrase": "press expand all on the media drop toolbar",
+      "toolbar": "media-drop",
+      "button": "expand-all",
+      "address": "toolbar:media-drop/button:expand-all",
       "asset": "media-drop"
     },
     {

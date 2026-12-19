@@ -5,7 +5,12 @@
  *   files     download, copy the path Claude reads, rename, delete (a file is named folder/name)
  *   folders   make, delete with everything in it
  *   uploads   pause, resume (also "try again"), cancel one upload by name
- *   tools     show a tool ready to run on a file (or open its own screen), run it, set one of its settings
+ *   tools     show a tool ready to run on a file (or open its own screen), run it, open its settings in their dialog
+ *             (the only place a tool's settings show: Configure voice cut, Configure captions, or the one tool
+ *             settings dialog every other tool shares), set one of them by name
+ *   presets   Voice Cut's and Captions' settings kept under a name: load, save, rename, delete, make the default,
+ *             and run with one
+ *   sections  fold a container of the page to its header line or open it again, one or all, remembered
  *
  * The page calls these from its buttons; index.tsx registers each as an action of its own (`function:mediadrop.<x>`).
  * Fields, selects and sliders are addressed too: `fieldTarget` makes the console-control target the page registers for
@@ -13,9 +18,12 @@
  */
 import type { AxfRuntime } from '@console/axf/core';
 import type { ControlTargetDef } from '@console/axf/react';
-import { createFolder, deleteFile, deleteFolder, downloadFile, listFiles, page, renameFile, tools } from './api';
+import { captionPresets, createFolder, deleteFile, deleteFolder, downloadFile, listFiles, page, renameFile, tools, voiceClean } from './api';
+import { OWN_DIALOGS } from './captions';
+import { PRESET_KEY, SAVE_KEY, TOOL_ID as VOICE_CLEAN, type PresetSettings, type VoiceClean } from './voiceclean';
+import { voiceCutSetup } from './voicecut';
 import { TITLE, UPLOAD_VERBS, VIEW_ID, cleanFolder, cleanName, filePath, splitPath, uploadCan, uploadsNamed, type FileRow, type UploadVerb } from './core';
-import { acceptsLabel, jobSummary, settingNamed, takes, toolNamed, valueLabel, type MediaTool } from './tools';
+import { TOOL_DIALOG, acceptsLabel, configurable, jobSummary, settingNamed, takes, toolNamed, valueLabel, type MediaTool } from './tools';
 import { uploader } from './uploader';
 
 const say = (e: unknown, fallback: string): string => (e instanceof Error && e.message ? e.message : fallback);
@@ -167,6 +175,113 @@ export async function runTool(rt: AxfRuntime, named = '', path = ''): Promise<bo
   return job.phase === 'done';
 }
 
+export { VOICE_CUT_DIALOG } from './voiceclean';
+export { CAPTIONS_DIALOG, configureEntries, configureWord, ownEntries } from './captions';
+
+/**
+ * Open a tool's settings in their dialog (none named: the tool picked in the Tools tab), with the file (folder/name)
+ * picked for the run when one is given: Configure voice cut for Voice Clean (and for the Voice Cut screen),
+ * Configure captions for Captions, the tool settings dialog for every other tool. Answers true when the dialog opened.
+ */
+export async function configureTool(rt: AxfRuntime, named = '', path = ''): Promise<boolean> {
+  const asked = await toolFor(rt, named);
+  if (!asked) return false;
+  // a tool with a dialog of its own: the dialog sets up the tool it is for (Voice Cut's is Voice Clean's)
+  const own = OWN_DIALOGS[asked.id];
+  const tool = own ? tools.get().tools.find((t) => t.id === own.tool) ?? asked : asked;
+  if (own && tool.id !== own.tool) { rt.toast(`${own.label.replace('…', '')} needs the tool ${own.tool}, which is not here.`, 'warning', TITLE); return false; }
+  if (!configurable(tool)) { rt.toast(`${tool.name} has no settings: it runs as it is.`, 'info', TITLE); return false; }
+  if (tools.busy() && tools.get().tool !== tool.id) { rt.toast(`${tools.get().job?.toolName ?? 'A tool'} is still running. Stop it first, or wait.`, 'warning', TITLE); return false; }
+  const file = await fileFor(rt, tool, path);
+  if (file === null) return false;
+  tools.pick(tool.id);
+  if (file) tools.setFile(filePath(file.folder, file.name));
+  rt.openDialog(own ? own.dialog : TOOL_DIALOG, { tool: tool.id });
+  return true;
+}
+
+/** Open the Configure voice cut dialog, with the clip (folder/name) picked for the run when one is given. */
+export const configureVoiceCut = (rt: AxfRuntime, path = ''): Promise<boolean> => configureTool(rt, 'voice-clean', path);
+
+/** Open the Configure captions dialog, with the file (folder/name) picked for the run when one is given. */
+export const configureCaptions = (rt: AxfRuntime, path = ''): Promise<boolean> => configureTool(rt, 'captions', path);
+
+/* ---------- the waveform of Configure voice cut: the parts a run keeps, and 30 seconds of the result ---------- */
+
+/** Voice Clean's settings as they stand, for the waveform (null, said in a toast, while another tool is the one set up). */
+function voiceCutSettings(rt: AxfRuntime): PresetSettings | null {
+  const s = tools.get();
+  if (s.tool !== VOICE_CLEAN || !splitPath(s.file)) { rt.toast('Open Configure voice cut on a file first.', 'warning', TITLE); return null; }
+  return Object.fromEntries(Object.entries(s.values).filter(([k]) => k !== PRESET_KEY && k !== SAVE_KEY));
+}
+
+/** Find voice: listen to the clip of the Configure voice cut dialog and show the parts a run would keep. */
+export async function findParts(rt: AxfRuntime): Promise<boolean> {
+  const settings = voiceCutSettings(rt);
+  if (!settings) return false;
+  await voiceCutSetup.open(tools.get().file);
+  await voiceCutSetup.find(settings);
+  return !voiceCutSetup.get().error;
+}
+
+/** Leave a found part out of the cut, or keep it again (its number from 1). */
+export function togglePart(rt: AxfRuntime, n: number): boolean {
+  const no = voiceCutSetup.get().parts.length ? voiceCutSetup.toggle(n) : 'Find voice first.';
+  if (no) rt.toast(no, 'warning', TITLE);
+  return !no;
+}
+
+/** Make 30 seconds of the result with the settings as they stand, to hear before anything is saved. */
+export async function previewVoiceCut(rt: AxfRuntime): Promise<boolean> {
+  const settings = voiceCutSettings(rt);
+  if (!settings) return false;
+  await voiceCutSetup.open(tools.get().file);
+  await voiceCutSetup.preview(settings);
+  const { preview: job, error } = voiceCutSetup.get();
+  if (error) rt.toast(error, 'danger', TITLE);
+  return job?.phase === 'done';
+}
+
+/* ---------- presets: Voice Cut's and Captions' settings under a name ---------- */
+
+/** The presets a command means: "voice cut" (also voice clean) or "captions". Says so when it is neither. */
+export function presetsNamed(rt: AxfRuntime, word: string): VoiceClean | null {
+  const w = word.toLowerCase().replace(/[^a-z]/g, '');
+  const hit = /^voice(cut|clean)?$/.test(w) ? voiceClean : /^captions?$/.test(w) ? captionPresets : null;
+  if (!hit) rt.toast(word.trim() ? `Presets are kept for voice cut and for captions, not for "${word.trim()}".` : 'Say whose preset: voice cut or captions.', 'warning', TITLE);
+  return hit;
+}
+
+export type PresetVerb = 'load' | 'save' | 'rename' | 'delete' | 'default';
+
+/**
+ * One preset command: load a preset into the settings, save the settings as they stand under a name, rename one,
+ * delete one, or make one the default (no name: no default). The tool is made the picked one first, so the settings
+ * a preset is loaded into or saved from are its own. Answers true when it worked; says what happened either way.
+ */
+export async function preset(rt: AxfRuntime, verb: PresetVerb, whose: string, name: string, to = ''): Promise<boolean> {
+  const book = presetsNamed(rt, whose);
+  if (!book) return false;
+  if (!tools.get().loaded) await tools.load();
+  if (verb === 'load' || verb === 'save') {
+    if (tools.busy() && tools.get().tool !== book.toolId) { rt.toast(`${tools.get().job?.toolName ?? 'A tool'} is still running. Stop it first, or wait.`, 'warning', TITLE); return false; }
+    tools.pick(book.toolId);
+    await book.refresh();
+  }
+  const said = verb === 'load' ? book.load(name) : verb === 'save' ? await book.save(name) : verb === 'rename' ? await book.rename(name, to) : verb === 'delete' ? await book.remove(name) : await book.setDefault(name);
+  rt.toast(said.message, said.ok ? 'success' : 'warning', TITLE);
+  return said.ok;
+}
+
+/** Run Voice Cut or Captions on a file (folder/name; none: the file picked) with a preset: load it, then run. */
+export async function runWithPreset(rt: AxfRuntime, whose: string, name: string, path = ''): Promise<boolean> {
+  const book = presetsNamed(rt, whose);
+  if (!book) return false;
+  if (!name.trim()) { rt.toast('Name the preset to run with.', 'warning', TITLE); return false; }
+  if (!(await preset(rt, 'load', whose, name))) return false;
+  return runTool(rt, book.toolId, path);
+}
+
 /** Change one setting of the picked tool for this run, by its key or its label. */
 export function setToolSetting(rt: AxfRuntime, name: string, value: string): boolean {
   const tool = tools.current();
@@ -230,4 +345,63 @@ export function fieldTarget(f: FieldSpec): ControlTargetDef {
     isDisabled: () => !!f.disabled?.(),
     state: () => ({ type: f.type, ...(f.options ? { options: f.options() } : {}), ...(f.min !== undefined ? { min: f.min } : {}), ...(f.max !== undefined ? { max: f.max } : {}), ...(f.step !== undefined ? { step: f.step } : {}) }),
   };
+}
+
+/* ---------- sections: every container of the page folds to its header line ---------- */
+
+/** The containers of the page, in the order they show. A folded one is only its header line. */
+export const SECTIONS = [
+  { id: 'drop', title: 'Drop files', icon: 'upload' },
+  { id: 'uploads', title: 'Uploads', icon: 'upload' },
+  { id: 'tools', title: 'Tools', icon: 'sliders' },
+  { id: 'voice-cut', title: 'Voice Cut', icon: 'cut' },
+  { id: 'preview', title: 'Preview', icon: 'eye' },
+  { id: 'folders', title: 'Folders', icon: 'folder' },
+  { id: 'files', title: 'Files', icon: 'folder' },
+] as const;
+export type SectionId = (typeof SECTIONS)[number]['id'];
+
+/** Where the folded sections are remembered (their ids, comma separated), so the page comes back the way it was left. */
+export const SECTIONS_KEY = 'media-drop.sections.folded';
+
+/** The sections on screen right now (the page keeps it), so "all" and the menu reach only what shows. */
+export const sections: { shown: SectionId[] } = { shown: [] };
+
+export function foldedSections(rt: AxfRuntime): SectionId[] {
+  let saved: unknown;
+  try { saved = rt.settings.get(SECTIONS_KEY); } catch { saved = ''; }
+  const ids = String(saved ?? '').split(',');
+  return SECTIONS.map((s) => s.id).filter((id) => ids.includes(id));
+}
+
+/** Fold (or open) these sections and remember it. */
+export function setFolded(rt: AxfRuntime, ids: readonly SectionId[], folded: boolean): void {
+  const now = new Set(foldedSections(rt));
+  for (const id of ids) { if (folded) now.add(id); else now.delete(id); }
+  rt.settings.set(SECTIONS_KEY, SECTIONS.map((s) => s.id).filter((id) => now.has(id)).join(','));
+}
+
+/** The section a command names: its id or its title ("files", "drop files", "voice cut"). */
+export function sectionNamed(word: string): SectionId | null {
+  const w = word.trim().toLowerCase().replace(/[\s_]+/g, '-');
+  const hit = SECTIONS.find((s) => s.id === w || s.title.toLowerCase().replace(/\s+/g, '-') === w) ?? (w === 'drop-zone' || w === 'upload' ? SECTIONS[0] : undefined);
+  return hit ? hit.id : null;
+}
+
+/** Fold one section by name: how = collapse, expand, or nothing to flip it. Answers true when it did. */
+export function foldSection(rt: AxfRuntime, word: string, how = ''): boolean {
+  const id = sectionNamed(word);
+  if (!id) { rt.toast(word.trim() ? `There is no section called ${word.trim()}. The sections: ${SECTIONS.map((s) => s.title).join(', ')}.` : 'Name the section.', 'warning', TITLE); return false; }
+  const h = how.trim().toLowerCase();
+  const to = /^(collapse|close|fold|hide|shut)$/.test(h) ? true : /^(expand|open|unfold|show)$/.test(h) ? false : h ? null : !foldedSections(rt).includes(id);
+  if (to === null) { rt.toast(`A section takes collapse or expand, not "${how.trim()}".`, 'warning', TITLE); return false; }
+  setFolded(rt, [id], to);
+  return true;
+}
+
+/** Fold (or open) every section on screen; none on screen (the page is closed) = all of them. Answers how many. */
+export function foldAll(rt: AxfRuntime, folded: boolean): number {
+  const ids = sections.shown.length ? sections.shown : SECTIONS.map((s) => s.id);
+  setFolded(rt, ids, folded);
+  return ids.length;
 }

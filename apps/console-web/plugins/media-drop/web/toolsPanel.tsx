@@ -5,35 +5,22 @@
  * Nothing here knows a tool by name: the list comes from the server (server/tools.py), where Media Drop registers its
  * own first tool and any other plugin adds its own through the capability axf.media-tools@1. A tool is listed only
  * while the plugin that added it is installed and switched on, so uninstalling that plugin takes its tools out of this
- * tab and out of every file's Run tool menu. The settings form is drawn from what the tool declares (number, choice,
- * toggle, text). A thin view of the one tools store (api.ts `tools`): every button calls it, and so do the actions of
- * the same names (index.tsx), so a tap, a menu item, voice and a remote command do the same thing. Framework controls
- * and tokens only. The Tool and File selects and every setting are console-control targets (`setting:mediadrop.tool`,
- * `.tool-file`, `.tool-set-<key>`: state reads them, set changes them).
+ * tab and out of every file's Run tool menu. A tool's settings are not on this screen: the tab says in one line how
+ * the tool is set up, and its Configure button (and the Configure item of the right-click / long-press menu) opens
+ * them in a dialog: the tool settings dialog (toolDialog.tsx), drawn from what the tool declares, or the dialog of
+ * its own a tool has (commands.ts ownEntries lists those; their buttons are also at the top of the tab, whichever
+ * tool is picked). A thin view of the one tools
+ * store (api.ts `tools`): every button calls it, and so do the actions of the same names (index.tsx), so a tap, a menu
+ * item, voice and a remote command do the same thing. Framework controls and tokens only. The Tool and File selects
+ * are console-control targets (`setting:mediadrop.tool`, `.tool-file`: state reads them, set changes them).
  */
 import { useMemo } from 'react';
-import { Button, Chip, Container, Meter, Note, SelectField, Slider, Switch, TextField, useControlTargets, useRuntime } from '@console/axf/react';
+import { Button, Chip, Container, Meter, Note, SelectField, useControlTargets, useRuntime } from '@console/axf/react';
 import { EmptyState, LoadingSkeleton } from '@console/emptyState';
 import { page, tools, useTools } from './api';
-import { FOLDER, canPreview, filePath, formatBytes, kindOf, slug, type FileRow } from './core';
-import { copyPath, field, fieldTarget, runTool, type FieldSpec } from './commands';
-import { acceptsLabel, jobSummary, outputLabel, toolBusy, toolsFor, type ToolSetting, type ToolValue } from './tools';
-
-/** One setting of the picked tool, drawn from its kind. */
-function SettingControl({ s, value, disabled }: { s: ToolSetting; value: ToolValue; disabled: boolean }) {
-  const set = (v: unknown) => { tools.set(s.key, v); };
-  if (s.kind === 'toggle') return <Switch label={s.label} checked={value === true} onChange={set} disabled={disabled} hint={s.description} />;
-  if (s.kind === 'choice') return <SelectField label={s.label} value={String(value)} options={s.options ?? []} onChange={set} disabled={disabled} hint={s.description} />;
-  if (s.kind === 'number' && s.min !== undefined && s.max !== undefined) {
-    return (
-      <div className="fx-stack fx-stack--sm">
-        <Slider label={s.label} value={Number(value)} onChange={set} min={s.min} max={s.max} step={s.step ?? 1} unit={s.unit ?? ''} />
-        {s.description && <p className="fx-small fx-muted axp-media-drop__tool-hint">{s.description}</p>}
-      </div>
-    );
-  }
-  return <TextField label={s.label} value={String(value)} onChange={set} disabled={disabled} hint={s.description} type={s.kind === 'number' ? 'number' : 'text'} />;
-}
+import { FOLDER, canPreview, filePath, formatBytes, kindOf, type FileRow } from './core';
+import { configureTool, configureWord, copyPath, field, fieldTarget, ownEntries, runTool, type FieldSpec } from './commands';
+import { acceptsLabel, configurable, jobSummary, outputLabel, settingsLine, toolBusy, toolsFor } from './tools';
 
 export function ToolsPanel({ files }: { files: FileRow[] }) {
   const rt = useRuntime();
@@ -45,28 +32,31 @@ export function ToolsPanel({ files }: { files: FileRow[] }) {
   const busy = toolBusy(t.job);
   const job = t.job && tool && t.job.tool === tool.id ? t.job : null;
   const pct = job ? Math.round(job.progress * 100) : 0;
+  // the tools with a settings dialog of their own: one button each, whichever tool is picked (the file picked goes with it)
+  const own = useMemo(() => ownEntries(t.tools), [t.tools]);
 
-  // the selects and every setting by address, while they show
+  // the two selects by address, while they show (a tool's settings are targets of its dialog)
   const fields: FieldSpec[] = tool ? [
     field('tool', 'Tool', 'choice', { get: () => t.tool, options: () => t.tools.map((x) => x.id), disabled: () => busy, keywords: ['tools', 'run tool', ...t.tools.map((x) => x.name)],
       set: (v) => { const hit = t.tools.find((x) => x.id === v || x.name.toLowerCase() === v.toLowerCase()); if (!hit) return `There is no tool ${v}`; tools.pick(hit.id); } }),
     field('tool-file', 'File', 'choice', { get: () => (file ? t.file : ''), options: () => ['', ...paths], disabled: () => busy, keywords: ['tools', 'run tool', 'file'],
       set: (v) => { const hit = !v ? '' : paths.find((x) => x === v) ?? paths.find((x) => x.toLowerCase().endsWith(`/${v.toLowerCase()}`)); if (hit === undefined) return `${tool.name} takes no file ${v} in this list`; tools.setFile(hit); } }),
-    ...tool.settings.map((s) => field(`tool-set-${slug(s.key)}`, s.label, s.kind === 'toggle' ? 'toggle' : s.kind === 'choice' ? 'choice' : s.kind === 'number' ? 'number' : 'text', {
-      get: () => t.values[s.key] ?? s.default, set: (v) => tools.set(s.key, v), disabled: () => busy, keywords: ['tools', tool.name, s.key],
-      ...(s.kind === 'choice' ? { options: () => (s.options ?? []).map((o) => o.value) } : {}), ...(s.min !== undefined ? { min: s.min } : {}), ...(s.max !== undefined ? { max: s.max } : {}), ...(s.step !== undefined ? { step: s.step } : {}),
-    })),
   ] : [];
   useControlTargets(fields.map(fieldTarget), fields.map((f) => f.id).join('|'));
 
   return (
     <div data-axf-target="panel:media-drop.tools">
-      <Container title="Tools" icon="sliders" className="axp-media-drop__tools">
+      <Container title="Tools" icon="sliders" collapsible className="axp-media-drop__tools">
         <div className="fx-stack">
           <p className="fx-muted axp-media-drop__vc-lead">Tools work on a file you uploaded. Pick a tool and a file, set it up and run it. What it makes lands next to the file, and the file itself is kept.</p>
           {t.error && <Note tone="danger">{t.error}</Note>}
           {!t.loaded && <LoadingSkeleton rows={3} label="Loading the tools" />}
           {t.loaded && !t.tools.length && !t.error && <EmptyState icon="sliders" compact>No tools here yet.</EmptyState>}
+          {own.length > 0 && (
+            <div className="fx-row fx-row--tight fx-row--wrap" data-axf-target="panel:media-drop.tool-dialogs">
+              {own.map((e) => <Button key={e.tool} icon={e.icon} id={`mediadrop-configure-${e.tool}`} aria-haspopup="dialog" onClick={() => void configureTool(rt, e.tool, tool && tool.id === e.tool ? t.file : '')}>{e.label}</Button>)}
+            </div>
+          )}
 
           {tool && (
             <>
@@ -86,17 +76,13 @@ export function ToolsPanel({ files }: { files: FileRow[] }) {
                 <Note tone="info">No file in this list that {tool.name} takes ({acceptsLabel(tool)}). Upload one, or show the folder it is in.</Note>
               )}
 
-              {tool.settings.length > 0 && (
-                <div className="axp-media-drop__vc-sliders" data-axf-target="panel:media-drop.tool-settings">
-                  {tool.settings.map((s) => <SettingControl key={s.key} s={s} value={t.values[s.key] ?? s.default} disabled={busy} />)}
-                </div>
-              )}
+              <p className="fx-small fx-muted axp-media-drop__tool-hint" data-axf-target="panel:media-drop.tool-setup">{settingsLine(tool, t.values)}</p>
 
               <div className="fx-row fx-row--tight fx-row--wrap">
                 {tool.runs && <Button tone="primary" icon="play" id="mediadrop-tool-run" disabled={!file || busy} onClick={() => void runTool(rt)}>Run tool</Button>}
                 {busy && <Button icon="x" id="mediadrop-tool-stop" onClick={() => void tools.stop()}>Stop tool</Button>}
                 {tool.opens && <Button tone={tool.runs ? 'neutral' : 'primary'} icon="external" id="mediadrop-tool-open" disabled={busy} onClick={() => rt.dispatch(file ? `${tool.opens}:${t.file}` : tool.opens)}>Open its screen</Button>}
-                {tool.settings.length > 0 && <Button tone="quiet" icon="sliders" id="mediadrop-tool-defaults" disabled={busy || !t.moved} onClick={() => tools.reset()}>Tool defaults</Button>}
+                {configurable(tool) && <Button icon="settings" id="mediadrop-tool-configure" aria-haspopup="dialog" onClick={() => void configureTool(rt, tool.id)}>{configureWord(tool)}</Button>}
               </div>
 
               {job && busy && (

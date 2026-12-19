@@ -6,6 +6,13 @@
  * The list comes from the server every time, so a tool another plugin added shows here while that plugin is installed
  * and switched on, and is gone from the tab, the menu and the commands as soon as it is not. Nothing here knows any
  * tool by name. No React and no console imports: test.mts runs this file as it is.
+ *
+ * Settings: a tool's settings are only the ones it declares (media-tool@1 `settings`: number, choice, toggle, text).
+ * They are never drawn on the Media Drop screen: the screen says how the tool is set up in one line (settingsLine) and
+ * its Configure button or menu item (configureItems) opens them in the one settings dialog (TOOL_DIALOG,
+ * toolDialog.tsx). That holds for a tool another plugin added too: what it declares is what the dialog shows, a
+ * setting it does not declare in that form is not shown anywhere (declared), and there is no other place on this
+ * screen a tool can put a control.
  */
 import type { FileRow } from './core';
 
@@ -54,6 +61,44 @@ export function takes(tool: Pick<MediaTool, 'accepts'>, file: Pick<FileRow, 'typ
   const type = (file.type ?? '').toLowerCase();
   const name = (file.name ?? '').toLowerCase();
   return tool.accepts.some((a) => a === '*' || a === '*/*' || (a.startsWith('.') ? name.endsWith(a) : a.endsWith('/*') ? type.startsWith(a.slice(0, -1)) : a === type));
+}
+
+/** The dialog every tool's settings open in (props: { tool: its id }). */
+export const TOOL_DIALOG = 'media-drop.tool-settings';
+
+const KINDS: ToolSetting['kind'][] = ['number', 'choice', 'toggle', 'text'];
+/** True when a setting is declared the way the dialog draws it: a key, a known kind, and options when it is a choice. */
+export const drawable = (s: ToolSetting | null | undefined): s is ToolSetting => !!s && typeof s.key === 'string' && s.key !== '' && KINDS.includes(s.kind) && (s.kind !== 'choice' || (s.options?.length ?? 0) > 0);
+
+/**
+ * A tool as the page takes it from the contribution point: its settings are the declared ones the dialog can draw.
+ * One that declares none (or none in that form) has no settings here. Answers the same object when nothing was dropped.
+ */
+export function declared(tool: MediaTool): MediaTool {
+  const given = Array.isArray(tool.settings) ? tool.settings : [];
+  const settings = given.filter(drawable);
+  return given === tool.settings && settings.length === given.length ? tool : { ...tool, settings };
+}
+
+/** True when the tool has settings to open in the dialog. */
+export const configurable = (tool: Pick<MediaTool, 'settings'>): boolean => tool.settings.length > 0;
+
+/** What the button and the menu item that open a tool's settings say. */
+export const configureLabel = (tool: Pick<MediaTool, 'name'>): string => `Configure ${tool.name}…`;
+
+/** The Configure items of a menu: one per tool that has settings (for a file: only the tools that take it, with the file picked for the run). */
+export function configureItems(tools: MediaTool[], file?: Pick<FileRow, 'type' | 'name' | 'folder'>): { id: string; label: string; icon: string; action: string }[] {
+  return (file ? toolsFor(tools, file) : tools).filter(configurable).map((t) => ({ id: `media-drop-tool-configure-${t.id}`, label: configureLabel(t), icon: 'settings', action: `mediadrop.tool-configure:${t.id}${file ? `:${file.folder}/${file.name}` : ''}` }));
+}
+
+/** How a tool is set up, in one line for the screen: its defaults, or what was moved off them. */
+export function settingsLine(tool: Pick<MediaTool, 'settings'>, values: Record<string, ToolValue>): string {
+  const n = tool.settings.length;
+  if (!n) return 'No settings: it runs as it is.';
+  const moved = tool.settings.filter((s) => values[s.key] !== undefined && values[s.key] !== s.default);
+  if (!moved.length) return n === 1 ? 'Its one setting is at its default.' : `All ${n} settings are at their defaults.`;
+  const said = moved.slice(0, 4).map((s) => `${s.label} ${valueLabel(s, values[s.key]!)}`.trim());
+  return `${moved.length} of ${n} changed: ${said.join(', ')}${moved.length > said.length ? ` and ${moved.length - said.length} more` : ''}.`;
 }
 
 /** The tools that take a file, in the server's order. */
@@ -234,7 +279,7 @@ export function createTools(opts: ToolsOptions): ToolsStore {
     setTab(tab) { if (TABS.includes(tab) && tab !== state.tab) set({ tab }); },
     async load() {
       try {
-        const tools = await opts.server.list();
+        const tools = (await opts.server.list()).map(declared);
         const ids = new Set(tools.map((t) => t.id));
         for (const id of Object.keys(moved)) if (!ids.has(id)) delete moved[id];
         const tool = tools.find((t) => t.id === state.tool) ?? tools[0] ?? null;

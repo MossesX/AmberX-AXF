@@ -346,8 +346,16 @@ def clean_options(body: dict[str, Any]) -> dict[str, float]:
 def plan(probs, duration: float, opts: dict[str, float]) -> dict[str, Any]:
     """The prototype's pipeline: hits → merged by the gap → widened by the buffer → overlaps joined."""
     dur = duration if duration > 0 else len(probs) * STEP
-    hits = merge(find_hits(probs, opts["threshold"], opts["minHit"]), opts["mergeGap"])
-    segs = merge([[max(0.0, s - opts["buffer"]), min(dur, e + opts["buffer"])] for s, e in hits], 0.0)
+    # two numbers a caller may add (Voice Cut's dialog): minSilence, a pause shorter than this is not a pause (the
+    # speech on both sides is one hit), and bufferAfter, a buffer after the speech that differs from the one before
+    quiet = float(opts.get("minSilence") or 0.0)
+    after = opts.get("bufferAfter")
+    after = opts["buffer"] if after is None else float(after)
+    runs = find_hits(probs, opts["threshold"], 0.0 if quiet > 0 else opts["minHit"])
+    if quiet > 0:
+        runs = [(s, e) for s, e in merge(runs, quiet) if e - s >= opts["minHit"]]
+    hits = merge(runs, opts["mergeGap"])
+    segs = merge([[max(0.0, s - opts["buffer"]), min(dur, e + after)] for s, e in hits], 0.0)
     segs = [[round(s, 3), round(e, 3)] for s, e in segs if e > s]
     kept = sum(e - s for s, e in segs)
     return {"duration": round(dur, 3), "hits": [[round(s, 3), round(e, 3)] for s, e in hits], "segments": segs,
@@ -368,10 +376,25 @@ def output_name(name: str, has_video: bool, taken: Callable[[str], bool]) -> str
     return cand
 
 
+def part_fades(i: int, count: int, length: float, sound: dict[str, Any] | None) -> str:
+    """The fades of one kept part, as an ffmpeg audio filter ('' when it has none): fadeIn at its start and fadeOut
+    at its end, and at a join half the crossfade on each side (the sound dips out of one part and into the next)."""
+    sound = sound or {}
+    half = float(sound.get("crossfade") or 0.0) / 2
+    fin = min(length / 2, max(float(sound.get("fadeIn") or 0.0), half if i > 0 else 0.0))
+    fout = min(length / 2, max(float(sound.get("fadeOut") or 0.0), half if i < count - 1 else 0.0))
+    parts = ([f"afade=t=in:st=0:d={fin:.3f}"] if fin > 0 else []) + ([f"afade=t=out:st={max(0.0, length - fout):.3f}:d={fout:.3f}"] if fout > 0 else [])
+    return ",".join(parts)
+
+
 def cut_and_join(src: Path, segs: list[list[float]], out: Path, has_video: bool, work: Path,
-                 progress: Callable[[float], None] | None = None, cancelled: Callable[[], bool] | None = None) -> Path:
-    """Each section re-encoded on its own (exact cuts, matching streams), then joined without re-encoding."""
+                 progress: Callable[[float], None] | None = None, cancelled: Callable[[], bool] | None = None,
+                 sound: dict[str, Any] | None = None) -> Path:
+    """Each section re-encoded on its own (exact cuts, matching streams), then joined without re-encoding.
+    sound: { fadeIn, fadeOut, crossfade (seconds), crf, bitrate } for a caller that sets them (none: the cut as it
+    always was)."""
     f = _need_ffmpeg()
+    crf, bitrate = str((sound or {}).get("crf") or 20), str((sound or {}).get("bitrate") or "192k")
     tmp = Path(tempfile.mkdtemp(prefix="voicecut_", dir=str(work)))
     try:
         parts = []
@@ -382,8 +405,10 @@ def cut_and_join(src: Path, segs: list[list[float]], out: Path, has_video: bool,
                 raise Cancelled()
             part = tmp / f"part{i:04d}{'.mp4' if has_video else '.m4a'}"
             cmd = [f, "-v", "error", "-nostdin", "-y", "-ss", f"{s:.3f}", "-i", str(src), "-t", f"{e - s:.3f}"]
-            cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p"] if has_video else ["-vn"]
-            cmd += ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", str(part)]
+            cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", crf, "-pix_fmt", "yuv420p"] if has_video else ["-vn"]
+            fades = part_fades(i, len(segs), e - s, sound)
+            cmd += ["-af", fades] if fades else []
+            cmd += ["-c:a", "aac", "-b:a", bitrate, "-ar", "48000", str(part)]
             _run(cmd)
             parts.append(part)
             done += e - s

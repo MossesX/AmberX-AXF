@@ -2,11 +2,11 @@
   "$axf": "plugin@1",
   "id": "ai.amberx.axf.console.media-drop",
   "name": "Media Drop",
-  "version": "0.5.0",
+  "version": "0.7.0",
   "kind": "module",
   "apiLevel": 1,
   "author": "Brett",
-  "description": "Media Drop: upload clips and any other file from the phone or the computer so Claude can use them, with tools that work on them (first: Voice Cut, which cuts a long video down to its voice parts). Everything it needs is in this folder; whatever the console must know about it is added by install.mjs and taken away by uninstall.mjs (outside.mjs holds the list), so removing it leaves nothing behind. So far: the skeleton (settings, help, install and uninstall), the server for uploads (any file type and size, sent in pieces and picked up again after a break; folders; list, rename, delete, download) and the page, in the console or by itself in its own browser tab: drop files or folders, pick them from the phone (files, photos and videos, the camera), watch each upload with pause, carry on and try again, and see the files with thumbnails, play videos and recordings, download, copy the path Claude reads, rename and delete; and tools that work on a file, in a Tools tab and under Run tool on every file's right-click (long-press) menu: each tool says what it is called, which files it takes, its settings and what it outputs, and runs as a job; any other plugin adds its own through the capability axf.media-tools@1 (server/tools.py), and uninstalling or switching off that plugin removes its tools everywhere. The first tool is Voice Cut: pick a clip, set the buffer (10 s), the merge gap (10 s) and the sensitivity, see and play the sections where someone speaks, then cut and join them into one new file that lands next to the clip. Voice Cut gets the voice model and ffmpeg into its data folder itself when the machine has none. And the axHub service (media): any Claude session that reaches axHub can list the files, read a file's facts, fetch a file in pieces and run Voice Cut; install.mjs registers it and uninstall.mjs removes it. And voice control: every button, select, field and slider of the page and of Voice Cut is a console-control@1 command with an address (buttons, setting:mediadrop.<field>, the files and uploads as grids with rows) and an action by name (function:mediadrop.<x>), so voice, REST and MCP do what a tap does; only the commands that delete something ask for a confirm.",
+  "description": "Media Drop: upload clips and any other file from the phone or the computer so Claude can use them, with tools that work on them (first: Voice Cut, which cuts a long video down to its voice parts). Everything it needs is in this folder; whatever the console must know about it is added by install.mjs and taken away by uninstall.mjs (outside.mjs holds the list), so removing it leaves nothing behind. So far: the skeleton (settings, help, install and uninstall), the server for uploads (any file type and size, sent in pieces and picked up again after a break; folders; list, rename, delete, download) and the page, in the console or by itself in its own browser tab: drop files or folders, pick them from the phone (files, photos and videos, the camera), watch each upload with pause, carry on and try again, and see the files with thumbnails, play videos and recordings, download, copy the path Claude reads, rename and delete; and tools that work on a file, in a Tools tab and under Run tool on every file's right-click (long-press) menu: each tool says what it is called, which files it takes, its settings and what it outputs, and runs as a job; any other plugin adds its own through the capability axf.media-tools@1 (server/tools.py), and uninstalling or switching off that plugin removes its tools everywhere. The first tool is Voice Cut: pick a clip, set the buffer (10 s), the merge gap (10 s) and the sensitivity, see and play the sections where someone speaks, then cut and join them into one new file that lands next to the clip. Voice Cut gets the voice model and ffmpeg into its data folder itself when the machine has none. The second tool is Voice Clean (server/voiceclean.py, the pipeline Claude first ran by hand, kept as a tool): it splits the voice from the music (demucs, on the CPU), cleans and boosts it, and on request cuts out the parts with no voice and writes a transcript with times and [unclear] marks; it saves the clean voice, a voice-only copy of the video, the cut version and the transcript next to the clip. What it needs (ffmpeg, a Python of its own with torch, demucs and faster-whisper, the models) goes into the data folder the first time, never into the console's Python: install.mjs starts that on the console and a first run gets whatever is missing. And Captions (server/captions.py), a third tool: it writes down what is said in a video with the transcript step of Voice Clean (faster-whisper, the medium model) and makes a transcript, a captions file (.srt) and a copy of the video with the captions burned in (ffmpeg's subtitles filter); its settings are the caption size, the position and whether the burned-in copy is made, and it runs on its own or after Voice Clean in one go (Run Voice Clean first, with a preset). It uses Voice Clean's ffmpeg and Python and fetches a font into the data folder the first time. And the axHub service (media): any Claude session that reaches axHub can list the files, read a file's facts, fetch a file in pieces and run Voice Cut; install.mjs registers it and uninstall.mjs removes it. And voice control: every button, select, field and slider of the page and of Voice Cut is a console-control@1 command with an address (buttons, setting:mediadrop.<field>, the files and uploads as grids with rows) and an action by name (function:mediadrop.<x>), so voice, REST and MCP do what a tap does; only the commands that delete something ask for a confirm.",
   "targets": [
     "axf-console"
   ],
@@ -33,7 +33,8 @@
       "AXF_MEDIA_DROP_HOST_DIR",
       "AXF_FFMPEG",
       "AXF_FFPROBE",
-      "AXF_VOICECUT_MODEL"
+      "AXF_VOICECUT_MODEL",
+      "AXF_VOICECLEAN_PYTHON"
     ],
     "mentions": [
       "deploy/axhub/media-drop.downstream.json"
@@ -112,7 +113,7 @@
         "route": "GET /tools",
         "id": "tools",
         "title": "List the tools",
-        "description": "The tools that work on an uploaded file (Voice Cut, and any tool another plugin added), each with its id, the files it takes, its settings and what it outputs (folder and name: only the tools that take that file).",
+        "description": "The tools that work on an uploaded file (Voice Cut, Voice Clean, Captions, and any tool another plugin added), each with its id, the files it takes, its settings and what it outputs (folder and name: only the tools that take that file).",
         "readOnly": true
       },
       {
@@ -236,6 +237,128 @@
         "id": "voice-cut-stop",
         "title": "Stop a Voice Cut job",
         "description": "Stop a Voice Cut job that is waiting or running (jid). Nothing is saved; the clip is untouched."
+      },
+      {
+        "route": "GET /voiceclean/status",
+        "id": "voice-clean-status",
+        "title": "Can Voice Clean run here",
+        "description": "Whether Voice Clean has what it needs (ffmpeg, its own Python with demucs and faster-whisper, the models), what is missing, where its setup stands and the numbers it runs with. Voice Clean itself is run with tool-run, tool voice-clean.",
+        "readOnly": true
+      },
+      {
+        "route": "POST /voiceclean/setup",
+        "id": "voice-clean-setup",
+        "title": "Get what Voice Clean is missing",
+        "description": "Fetch ffmpeg, a Python of its own with torch, demucs and faster-whisper, and the models into Media Drop's data folder (about 2 GB, a few minutes, in the background; read voice-clean-status until its setup is no longer running). Changes nothing when all is there. A first run of the tool does the same by itself."
+      },
+      {
+        "route": "GET /voiceclean/presets",
+        "id": "voice-clean-presets",
+        "title": "Voice Clean's presets",
+        "description": "Voice Clean's saved presets (name, settings, when saved), with every setting a preset holds (key, kind, default, limits) and the defaults. A run names one with tool-run, tool voice-clean, settings { preset: name }.",
+        "readOnly": true
+      },
+      {
+        "route": "POST /voiceclean/presets",
+        "id": "voice-clean-preset-save",
+        "title": "Save a Voice Clean preset",
+        "description": "Keep Voice Clean settings under a name as a preset: name, and settings { key: value } (music removal, voice detection, cleanup, voice level, the range, what a run makes, the transcript); left-out ones are their defaults. A name that is taken is replaced. The parts of one clip (sections) are never kept."
+      },
+      {
+        "route": "DELETE /voiceclean/presets",
+        "id": "voice-clean-preset-delete",
+        "title": "Delete a Voice Clean preset",
+        "description": "Delete one of Voice Clean's presets by its name."
+      },
+      {
+        "route": "POST /voiceclean/presets/rename",
+        "id": "voice-clean-preset-rename",
+        "title": "Rename a Voice Clean preset",
+        "description": "Give one of Voice Clean's presets (the presets of the Configure voice cut dialog) another name: name, to. A name another preset has is refused."
+      },
+      {
+        "route": "POST /voiceclean/presets/default",
+        "id": "voice-clean-preset-default",
+        "title": "Make a Voice Clean preset the default",
+        "description": "Make a preset the one Voice Clean's settings start from: name. With no name there is no default and the tool starts from its own numbers. Reset to default goes back to the default preset, and a run that gives no settings uses it."
+      },
+      {
+        "route": "POST /voiceclean/wave",
+        "id": "voice-clean-wave",
+        "title": "A clip's loudness over time",
+        "readOnly": true,
+        "description": "How loud a clip is over time, as numbers from 0 to 1 (folder, name, bins: how many, 400 when left out), with its length. The waveform of the Configure voice cut dialog."
+      },
+      {
+        "route": "POST /voiceclean/plan",
+        "id": "voice-clean-plan",
+        "title": "The parts a voice cut would keep",
+        "readOnly": true,
+        "description": "The parts of a clip a run with these settings would keep (folder, name, settings { key: value }), at once: every voice detection setting and the range count. The clip must have been listened to first (voice-cut-scan). A run keeps exactly these parts when they are given back to it as the setting sections (start-end in seconds, commas between)."
+      },
+      {
+        "route": "POST /voiceclean/preview",
+        "id": "voice-clean-preview",
+        "title": "Preview 30 seconds of a voice cut",
+        "description": "Start 30 seconds of the result with these settings (folder, name, settings, start: the second it begins at): the tool's own run on that stretch of the clip. Answers a job; read it with voice-clean-preview-job. Nothing lands next to the clip."
+      },
+      {
+        "route": "GET /voiceclean/preview/{pid}",
+        "id": "voice-clean-preview-job",
+        "title": "A voice cut preview",
+        "readOnly": true,
+        "description": "Where a preview stands: phase (queued, running, done, error, cancelled), progress 0 to 1 and, when done, how long the sound is and whether it is the cut or the clean voice."
+      },
+      {
+        "route": "GET /voiceclean/preview/{pid}/audio",
+        "id": "voice-clean-preview-audio",
+        "title": "A voice cut preview's sound",
+        "readOnly": true,
+        "description": "The sound of a finished preview (an .m4a), to play."
+      },
+      {
+        "route": "DELETE /voiceclean/preview/{pid}",
+        "id": "voice-clean-preview-stop",
+        "title": "Stop a voice cut preview",
+        "description": "Stop a preview that is waiting or running. Nothing is kept."
+      },
+      {
+        "route": "GET /captions/presets",
+        "id": "captions-presets",
+        "title": "Captions' presets",
+        "readOnly": true,
+        "description": "Captions' saved presets (name, settings, when saved, which is the default), with every setting a preset holds (key, kind, default, limits) and the defaults. A run names one with tool-run, tool captions, settings { preset: name }."
+      },
+      {
+        "route": "POST /captions/presets",
+        "id": "captions-preset-save",
+        "title": "Save a Captions preset",
+        "description": "Keep Captions settings under a name as a preset: name, and settings { key: value } (transcription, timing, the look of burned-in captions, which files a run makes); left-out ones are their defaults. A name that is taken is replaced."
+      },
+      {
+        "route": "DELETE /captions/presets",
+        "id": "captions-preset-delete",
+        "title": "Delete a Captions preset",
+        "description": "Delete one of Captions' presets by its name. Files made with it are untouched."
+      },
+      {
+        "route": "POST /captions/presets/rename",
+        "id": "captions-preset-rename",
+        "title": "Rename a Captions preset",
+        "description": "Give one of Captions' presets another name: name, to. A name another preset has is refused."
+      },
+      {
+        "route": "POST /captions/presets/default",
+        "id": "captions-preset-default",
+        "title": "Make a Captions preset the default",
+        "description": "Make a preset the one Captions' settings start from: name. With no name there is no default."
+      },
+      {
+        "route": "POST /captions/preview",
+        "id": "captions-preview",
+        "title": "Preview a caption on a frame",
+        "readOnly": true,
+        "description": "A frame of a clip with a caption drawn on it the way a run with these settings would burn it in (folder, name, settings, at: the second of the clip, text: the words). Answers a PNG. A recording is drawn on black."
       }
     ]
   },
@@ -246,8 +369,6 @@
       "--fx-bg",
       "--fx-border",
       "--fx-border-w",
-      "--fx-card-pad",
-      "--fx-dens-gap-2xs",
       "--fx-dens-gap-4xl",
       "--fx-dens-gap-lg",
       "--fx-dens-gap-md",
@@ -257,6 +378,7 @@
       "--fx-muted",
       "--fx-opacity-glass",
       "--fx-opacity-muted",
+      "--fx-opacity-scrim",
       "--fx-opacity-tint",
       "--fx-radius-lg",
       "--fx-radius-md",
