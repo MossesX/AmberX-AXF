@@ -9,8 +9,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Button, IconButton, ModelBadge, Note, PageToolbar, SelectField, safeHref, useControlTargets, useRuntime, type ControlTargetDef } from '@console/axf/react';
 import { DataGrid, type GridColumn } from '@console/axf/libs/datagrid';
-import { STATUS, STUDIO_MOVES, byId, getStore, patchStore, queueMove, recall, send, setBuildsAtOnce, setStepSlots, useStudio, type Item, type Status } from './api';
-import type { PipelineControl, StepSlots as Slots } from './pipeline';
+import { STATUS, STUDIO_MOVES, byId, getStore, patchStore, queueMove, recall, send, setBuildsAtOnce, setLoopCheck, setStepCap, setStepSlots, useStudio, type Item, type Status } from './api';
+import type { LoopCheck, LoopLimit, PipelineControl, StepCap, StepSlots as Slots } from './pipeline';
 import { GRIDS, openMenuFor } from './ctxmenu';
 import { Cell, DateCell, StatusBadge, W, ago, sortBy, span, stamp, ts, useGridPrefs, useTick } from './parts';
 import { animProvider, buildKey, ensureAnimations, paintGridRows } from './anim';
@@ -97,6 +97,7 @@ export function OrchestratorTab() {
         )}
         {brake && <BuildsAtOnce brake={brake} />}
         {brake?.stepSlots && <StepSlots slots={brake.stepSlots} />}
+        {brake?.stepCap && <StepTimeCap cap={brake.stepCap} loop={brake.loopCheck} />}
         <div className="axp-bs-gridwrap" ref={gridRef}>
           <DataGrid<Item> id={ORCH_GRID} label="Orchestrator: builds" columns={cols} rowId={(r) => r.id} rowLabel={(r) => r.title}
             groups={[{ id: 'builds', title: `${builds.length} build${builds.length === 1 ? '' : 's'}${prefs.sort ? '' : ` · by status (${ORDER_WORDS})`} · ${queue.length} queued`, rows: ordered, groups: [], fixed: true }]}
@@ -165,6 +166,79 @@ function StepSlots({ slots }: { slots: Slots }) {
       <ul className="axp-bs-slotbadges" role="list" aria-label={`Step slots: ${slots.used} used of ${slots.total}`} data-bs-ctx="bg|orchestrator">
         {slots.slots.map((sl) => <SlotBadge key={sl.slot} sl={sl} onOpen={(n) => rt.dispatch(`build-studio.slots:${n}`)} />)}
       </ul>
+    </div>
+  );
+}
+
+/** A picker's choices: contract.json's list, plus the value set now when it isn't one of them. */
+const choicesOf = (list: number[], now: number) => [...new Set([...list, now])].sort((a, b) => a - b).map(String);
+
+/**
+ * Step time cap, next to step slots (Brett, Dec 18 2026: "I don't want to kill it unless it's like stuck in some kind of
+ * nasty loop."): minutes a step runs before Brett gets a Kill it / Keep going pop-up on his phone, and the steps over it
+ * now; then the loop check's three limits (the only time a step is stopped on its own). Each is a console-control
+ * setting (`setting:build-studio.step-time-cap`, `setting:build-studio.loop-<limit>`), the actions
+ * `build-studio.step-cap:<n>` / `build-studio.loop-check:<limit>:<n>`, POST pipeline/step-cap | pipeline/loop-check and
+ * voice ("set the step time cap to 45", "set loop repeats to 6"); every change is logged on the brake.
+ */
+function StepTimeCap({ cap, loop }: { cap: StepCap; loop?: LoopCheck }) {
+  const range = choicesOf(cap.choices, cap.minutes);
+  const LIMITS: LoopLimit[] = ['repeats', 'errors', 'stallMinutes'];
+  const addr = (k: LoopLimit) => `setting:build-studio.loop-${k === 'stallMinutes' ? 'stall' : k}`;
+  const targets: ControlTargetDef[] = [{
+    address: 'setting:build-studio.step-time-cap', kind: 'setting', label: 'Step time cap', detail: 'Build Studio · Orchestrator · the brake',
+    icon: 'clock', keywords: ['build studio', 'step time cap', 'step time limit', 'step timeout', 'over time', 'kill it', 'keep going', 'minutes'], can: ['state', 'set', 'focus', 'open'],
+    element: () => (typeof document === 'undefined' ? null : document.querySelector('.axp-bs-timecap__cap select')),
+    get: () => String(getStore().state?.control?.stepCap?.minutes ?? cap.minutes),
+    set: (value) => { const v = Number(String(value ?? '').trim()); if (!Number.isInteger(v) || v < cap.min || v > cap.max) return `Step time cap takes ${cap.min} to ${cap.max} minutes`; void setStepCap(v); return undefined; },
+    state: () => ({ type: 'choice', options: range }),
+  }, ...(loop ? LIMITS.map((k): ControlTargetDef => {
+    const d = loop.limits[k];
+    const opts = choicesOf(d.choices, loop[k]);
+    return {
+      address: addr(k), kind: 'setting', label: `Loop check: ${d.label}`, detail: 'Build Studio · Orchestrator · the loop check',
+      icon: 'refresh', keywords: ['build studio', 'loop check', 'stuck in a loop', 'stuck step', k === 'stallMinutes' ? 'no progress' : k], can: ['state', 'set', 'focus', 'open'],
+      element: () => (typeof document === 'undefined' ? null : document.querySelector(`.axp-bs-timecap__${k} select`)),
+      get: () => String(getStore().state?.control?.loopCheck?.[k] ?? loop[k]),
+      set: (value) => { const v = Number(String(value ?? '').trim()); if (!Number.isInteger(v) || v < d.min || v > d.max) return `${d.label} takes ${d.min} to ${d.max}`; void setLoopCheck(k, v); return undefined; },
+      state: () => ({ type: 'choice', options: opts }),
+    };
+  }) : [])];
+  useControlTargets(targets, 'step-time-cap');
+  const last = cap.log[cap.log.length - 1];
+  const lastLoop = loop?.log[loop.log.length - 1];
+  return (
+    <div className="axp-bs-timecap" data-bs-ctx="bg|orchestrator">
+      <div className="axp-bs-new axp-bs-timecap__cap">
+        <SelectField label={`Step time cap (${cap.over.length} over it now)`} value={String(cap.minutes)}
+          options={range.map((n) => ({ value: n, label: `${n} min${Number(n) === cap.default ? ' (default)' : ''}` }))}
+          hint={`A step past it gets a Kill it / Keep going pop-up on your phone; it is never stopped just for being over time. ${last ? `Changed from ${last.from} to ${last.to}${last.by ? ` by ${last.by}` : ''} ${stamp(last.at)}.` : `The default, ${cap.default} min.`}`}
+          onChange={(v) => void setStepCap(v)} />
+      </div>
+      {loop && (
+        <div className="axp-bs-new" aria-label="Loop check">
+          {LIMITS.map((k) => {
+            const d = loop.limits[k];
+            return (
+              <span key={k} className={`axp-bs-timecap__${k}`}>
+                <SelectField label={`Loop check: ${d.label}`} value={String(loop[k])}
+                  options={choicesOf(d.choices, loop[k]).map((n) => ({ value: n, label: `${n}${Number(n) === d.default ? ' (default)' : ''}` }))}
+                  onChange={(v) => void setLoopCheck(k, v)} />
+              </span>
+            );
+          })}
+        </div>
+      )}
+      {loop && <p className="axp-bs-muted">Only a loop stops a step on its own: the same thing {loop.repeats} times in a row, the same error {loop.errors} times, or no new file changes or commits for {loop.stallMinutes} min. {lastLoop ? `Last change: ${loop.limits[lastLoop.limit]?.label ?? lastLoop.limit} ${lastLoop.from} → ${lastLoop.to}${lastLoop.by ? ` by ${lastLoop.by}` : ''} ${stamp(lastLoop.at)}.` : ''}</p>}
+      {cap.over.length > 0 && (
+        <ul className="axp-bs-timecap__over" aria-label="Steps over the time cap">
+          {cap.over.map((o) => (
+            <li key={`${o.id}|${o.step}`} className="axp-bs-bit" data-tone={o.kill ? 'danger' : 'warning'} data-bs-ctx={`bstep|${o.id}|${o.step}`}>
+              {o.title} · step {o.n} {o.stepTitle}: over time, {o.minutes} min of {o.cap}{o.kill ? ' · being stopped' : o.answer === 'keep' ? ' · keep going' : o.asks ? ' · asked on the phone' : ''}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

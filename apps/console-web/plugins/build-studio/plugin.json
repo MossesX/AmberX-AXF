@@ -269,10 +269,46 @@
         "description": "Set the step slots: {slots (1 to 12; default 6, contract.json → pipelineControl.stepSlots), why?}, how many step runs may go at once in total across every build, both lanes. A step starts only in a free slot; lowering it never stops a running step. Every change is logged (who, when, from, to)."
       },
       {
+        "route": "POST /pipeline/step-cap",
+        "id": "pipeline-step-cap",
+        "title": "Set the step time cap (5 to 240 minutes)",
+        "description": "Set the step time cap: {minutes (5 to 240; default 30, contract.json → pipelineControl.stepCap), why?}. A step running past it is marked over time, logged, and Brett is asked on his phone (Kill it / Keep going); it is never stopped just for being over time. Every change is logged (who, when, from, to)."
+      },
+      {
+        "route": "POST /pipeline/loop-check",
+        "id": "pipeline-loop-check",
+        "title": "Set the loop check's limits",
+        "description": "Set the loop check's limits: {repeats? (the same thing in a row, 2 to 50; default 5), errors? (the same error, 2 to 20; default 3), stallMinutes? (no new file changes or commits, 10 to 480; default 60), why?}. A step that hits one is stopped, marked Stuck in a loop, and Brett gets a phone pop-up. Each changed limit is logged."
+      },
+      {
+        "route": "POST /step-kill",
+        "id": "step-kill",
+        "title": "Kill a running step (it takes its normal fix or retry path)",
+        "description": "Kill it: {id, step, why?}: ask the pipeline to stop a running step; the pipeline stops the run and reports it failed, and the step takes its normal fix or retry path. Logged on the build (who, when, why)."
+      },
+      {
+        "route": "POST /step-keep",
+        "id": "step-keep",
+        "title": "Keep going: let a step over its time cap run",
+        "description": "Keep going: {id, step}: a step over its time cap keeps running, and Brett is asked again after another cap's worth of time."
+      },
+      {
+        "route": "POST /pipeline/time-check",
+        "id": "pipeline-time-check",
+        "title": "Run the time cap and loop check pass now",
+        "description": "Run the clock's pass now (the server runs it every minute): steps over the time cap are marked and asked about on Brett's phone, steps stuck in a loop are stopped. {at?} (ISO time)."
+      },
+      {
+        "route": "GET /pipeline/kills",
+        "id": "pipeline-kills",
+        "title": "The running steps asked to stop",
+        "description": "The running steps asked to stop (Kill it, or the loop check): the pipeline stops each run and reports the step failed."
+      },
+      {
         "route": "POST /say",
         "id": "say",
         "title": "One spoken sentence → the change it means",
-        "description": "One spoken sentence → the change it means: new plan X, new fix / feature / new app X (for <app> called X), add feature X to <app>, set the type of X to fix, set the app of X to <app>, add step Y to X, send X to pending / queued, queue X, send X as an emergency, recall X, archive X, unarchive X, rename X to Y, mark step N of X done, remove X, undo; new rule X, turn on / off rule X, delete rule X, undo rule; pause / resume the pipeline; set builds at once to N; set step slots to N."
+        "description": "One spoken sentence → the change it means: new plan X, new fix / feature / new app X (for <app> called X), add feature X to <app>, set the type of X to fix, set the app of X to <app>, add step Y to X, send X to pending / queued, queue X, send X as an emergency, recall X, archive X, unarchive X, rename X to Y, mark step N of X done, remove X, undo; new rule X, turn on / off rule X, delete rule X, undo rule; pause / resume the pipeline; set builds at once to N; set step slots to N; set the step time cap to N; set loop repeats / errors / stall to N; kill that step, let it run; kill step N of X, let step N of X run."
       },
       {
         "route": "GET /rules",

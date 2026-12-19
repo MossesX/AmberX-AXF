@@ -14,7 +14,7 @@ import { MenuList, MenuScroll, useMenuFit, useRuntime } from '@console/axf/react
 import { buildKey, contributedItems, stepKey } from './anim';
 import { slotNow } from './slots';
 import { columnsChanged } from './parts';
-import { openSteps } from './steprows';
+import { openSteps, overTime } from './steprows';
 import { MODELS, NONE, PRIORITIES, RULE_SCOPES, STATUSES, STUDIO_MOVES, TYPES, appOptions, byId, getStore, ruleById, type FilterDim, type Item, type Rule, type Status } from './api';
 
 const enc = encodeURIComponent;
@@ -92,8 +92,14 @@ function stepMenu(it: Item, stepId: string, where: 'plans' | 'orchestrator'): En
     ...(open.length < it.steps.length ? [item('rows-open', 'Expand all steps', 'chevron-down', act('steps-rows', it.id, 'open'))] : []),
     ...(open.length ? [item('rows-close', 'Collapse all steps', 'chevron-up', act('steps-rows', it.id, 'closed'))] : []),
   ]);
+  // a running step: Kill it, and Keep going once it is over the time cap (the same as the phone pop-up and voice)
+  const capMin = getStore().state?.control?.stepCap?.minutes;
+  const run = st.status === 'running' && !st.kill ? sub('run', 'This run', 'clock', [
+    item('kill', 'Kill it (normal fix or retry path)', 'x', act('step-kill', it.id, st.id)),
+    ...(overTime(st, capMin) !== null ? [item('keep', 'Keep going (ask again a cap later)', 'play', act('step-keep', it.id, st.id))] : []),
+  ]) : [];
   if (!it.editable || where === 'orchestrator') {
-    return groups(rows, [item('copy-step', 'Copy text', 'copy', act('copy-step', it.id, st.id))],
+    return groups(run, rows, [item('copy-step', 'Copy text', 'copy', act('copy-step', it.id, st.id))],
       it.editable ? [item('edit-in-plans', 'Edit in Plans', 'edit', act('select', it.id))] : [item('details', 'Build details', 'info', act('details', it.id))]);
   }
   const others = (getStore().state?.items ?? []).filter((x) => x.id !== it.id && x.editable);

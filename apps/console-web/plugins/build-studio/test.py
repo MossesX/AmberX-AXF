@@ -25,7 +25,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[3]
 TMP = Path(tempfile.mkdtemp(prefix="axf-build-studio-test-"))
-os.environ.update(AXF_STATE=str(TMP / "console/state.json"), AXHUB_PROJECTS_DIR=str(TMP / "projects"), AXF_DATA_NO_APP="1")
+os.environ.update(AXF_STATE=str(TMP / "console/state.json"), AXHUB_PROJECTS_DIR=str(TMP / "projects"), AXF_DATA_NO_APP="1", AXF_BUILD_STUDIO_CLOCK="off")
 sys.path.insert(0, str(REPO / "apps/console-web/server"))
 sys.path.insert(0, str(REPO / "services/axf-data"))
 tok = TMP / "tokens.json"
@@ -801,6 +801,168 @@ def run_side_by_side(mode: str) -> None:
     check(BS.BuildStudioService().control()["cap"] == 5, "build-studio@1 control() reads the same setting the route wrote")
 
 
+def run_time_cap(mode: str) -> None:
+    """The step time cap and the loop check (contract.json → pipelineControl.stepCap, loopCheck): a step over the cap is
+    marked, logged and asked about on Brett's phone (Kill it / Keep going), never stopped for it; Keep going asks again a
+    cap later; Kill it asks the pipeline to stop it (its normal fix or retry path); only a loop stops a step on its own."""
+    from datetime import datetime, timedelta, timezone
+    print(f"\nBuild Studio (step time cap + loop check, {mode})")
+    fresh(mode)
+
+    class Phone:
+        def __init__(self):
+            self.asked, self.answers = [], {}
+
+        def ask(self, spec, by=None, on_answer=None, device_id=""):
+            pid = f"p{len(self.asked) + 1}"
+            self.asked.append({**spec, "id": pid, "by": by})
+            if on_answer:
+                self.answers[pid] = on_answer
+            return {"id": pid, "state": "open", **spec}
+
+    class Pipe:
+        id, label, built = "kill-spy", "Kill spy", True
+
+        def __init__(self):
+            self.killed = []
+
+        def status(self):
+            return {"id": self.id, "built": True, "state": "on", "note": ""}
+
+        def accept(self, item):
+            return {"ok": True, "state": "accepted", "note": ""}
+
+        def recall(self, item):
+            return {"ok": True, "state": "recalled", "note": ""}
+
+        def kill_step(self, k):
+            self.killed.append(k)
+
+    phone, pipe = Phone(), Pipe()
+    plugin_services.provide("axf.popup@1", phone, "fake-phone")
+    plugin_services.provide("build-pipeline@1", pipe, "kill-spy")
+    try:
+        c0 = get("state")["control"]
+        sc, lc = c0["stepCap"], c0["loopCheck"]
+        check(sc["minutes"] == M.STEP_CAP == 30 and (sc["min"], sc["max"], sc["default"]) == (5, 240, 30) and 30 in sc["choices"] and sc["log"] == [] and sc["over"] == []
+              and (lc["repeats"], lc["errors"], lc["stallMinutes"]) == (5, 3, 60) and set(lc["limits"]) == {"repeats", "errors", "stallMinutes"} and lc["stuck"] == [],
+              "the step time cap starts at contract.json's default (30 min, 5 to 240); the loop check at 5 repeats, 3 errors, 60 min")
+        for bad in (4, 241, "x", True, None):
+            post("pipeline/step-cap", {"minutes": bad}, 400)
+        post("pipeline/loop-check", {"repeats": 1}, 400)
+        post("pipeline/loop-check", {"repeats": 6, "errors": 99}, 400)
+        post("pipeline/loop-check", {}, 400)
+        c1 = get("state")["control"]
+        check(c1["stepCap"]["minutes"] == 30 and c1["loopCheck"]["repeats"] == 5 and not c1["loopCheck"]["log"], "out of range (or nothing named) is refused whole and changes nothing")
+        r = post("pipeline/step-cap", {"minutes": 45, "why": "longer steps today"})
+        check(r["control"]["stepCap"]["minutes"] == 45 and [(e["from"], e["to"], e["why"]) for e in r["control"]["stepCap"]["log"]] == [(30, 45, "longer steps today")]
+              and r["control"]["stepCap"]["log"][0]["by"] and r["control"]["stepCap"]["log"][0]["at"] and "45 min" in r["say"], "set the step time cap: logged who, when, from, to, why")
+        post("pipeline/step-cap", {"minutes": 45})
+        check(len(get("state")["control"]["stepCap"]["log"]) == 1, "the same cap again logs nothing")
+        r = post("pipeline/loop-check", {"repeats": 6, "why": "a bit more room"})
+        check(r["control"]["loopCheck"]["repeats"] == 6 and [(e["limit"], e["from"], e["to"]) for e in r["control"]["loopCheck"]["log"]] == [("repeats", 5, 6)],
+              "set a loop-check limit: logged which limit, from, to")
+        post("pipeline/pause")
+        post("pipeline/resume")
+        c2 = get("state")["control"]
+        check(c2["stepCap"]["minutes"] == 45 and c2["loopCheck"]["repeats"] == 6 and get("state")["testControl"]["stepCap"]["minutes"] == 45,
+              "pause and resume keep the time cap and loop limits; both lanes read the same")
+
+        it = post("add", {"title": "Cap A", "steps": ["long one", "loopy", "erring", "stalling", "quiet"]})["item"]
+        post("send", {"id": it["id"], "to": "queued"})
+        post("pipeline/report", {"id": it["id"], "status": "building"})
+        s1, s2, s3, s4, s5 = [x["id"] for x in it["steps"]]
+        post("pipeline/report", {"id": it["id"], "steps": [{"id": s1, "status": "running"}]})
+        st = get(f"item/{it['id']}")["item"]["steps"][0]
+        check(bool(st.get("runAt")) and st["watch"]["repeats"] == 0 and "overtime" not in st, "a step that starts running gets runAt and a fresh watch")
+        t0 = datetime.fromisoformat(st["runAt"].replace("Z", "+00:00"))
+        at = lambda m: (t0 + timedelta(minutes=m)).astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        check(post("pipeline/time-check", {"at": at(10)})["did"] == [] and not phone.asked, "under the cap: nothing asked")
+        r = post("pipeline/time-check", {"at": at(46)})
+        st = get(f"item/{it['id']}")["item"]["steps"][0]
+        check(len(r["did"]) == 1 and r["did"][0]["kind"] == "ask" and r["did"][0]["minutes"] == 46 and len(phone.asked) == 1 and phone.asked[0]["preset"] == "step-cap"
+              and phone.asked[0]["ref"] == f"{it['id']}|{s1}" and "Cap A" in phone.asked[0]["message"] and "long one" in phone.asked[0]["message"] and "46 min" in phone.asked[0]["message"],
+              "past the cap: one pop-up on the phone (preset step-cap) with the build, the step and how long it has run")
+        check(st["status"] == "running" and "kill" not in st and st["overtime"]["asks"] == 1 and st["overtime"]["popup"] == "p1" and st["overtime"]["nextAt"] == at(91)
+              and any("over its time cap" in h["why"] for h in get(f"item/{it['id']}")["item"]["history"]),
+              "it is marked over time and logged, keeps running (never stopped for being over time); the next ask is a cap later")
+        check(post("pipeline/time-check", {"at": at(60)})["did"] == [] and len(phone.asked) == 1, "asked once per cap: no second pop-up before then")
+        ov = get("state")["control"]["stepCap"]["over"]
+        check(len(ov) == 1 and ov[0]["step"] == s1 and ov[0]["asks"] == 1, "the brake lists the steps over the cap")
+        phone.answers["p1"]({"ref": f"{it['id']}|{s1}", "answer": {"how": "timeout", "button": "keep-going", "by": {"kind": "timeout"}}})
+        check(get(f"item/{it['id']}")["item"]["steps"][0]["overtime"]["answer"] == "", "no answer (the pop-up timed out): nothing changes, it keeps running")
+        r = post("pipeline/time-check", {"at": at(92)})
+        check(len(r["did"]) == 1 and r["did"][0]["asks"] == 2 and len(phone.asked) == 2, "a cap after the last ask: asked again")
+        phone.answers["p2"]({"ref": f"{it['id']}|{s1}", "answer": {"how": "tap", "button": "keep-going", "by": {"kind": "person", "who": "Brett"}}})
+        st = get(f"item/{it['id']}")["item"]["steps"][0]
+        check(st["overtime"]["answer"] == "keep" and st["overtime"]["answeredBy"] == "Brett" and st["status"] == "running" and "kill" not in st,
+              "Keep going (his tap): it keeps running, logged who answered")
+        post("step-keep", {"id": it["id"], "step": s2}, 409)
+        phone.answers["p2"]({"ref": f"{it['id']}|{s1}", "answer": {"how": "tap", "button": "kill", "by": {"kind": "person", "who": "Brett"}}})
+        st = get(f"item/{it['id']}")["item"]["steps"][0]
+        check(st["kill"]["reason"] == "asked" and st["kill"]["by"] == "Brett" and st["kill"]["via"] == "phone" and st["status"] == "running"
+              and pipe.killed and pipe.killed[-1]["step"] == s1 and [k["step"] for k in get("pipeline/kills")["kills"]] == [s1]
+              and [k["step"] for k in BS.BuildStudioService().kills()] == [s1],
+              "Kill it (his tap): the step is asked to stop; the pipeline is told (kill_step) and pipeline/kills lists it until it stops")
+        post("step-kill", {"id": it["id"], "step": s1}, 409)
+        run = BS.BuildStudioService().running()[0]
+        check(run["steps"][0]["kill"]["reason"] == "asked", "the pipeline reads the kill on the step it runs (build-studio@1 running())")
+        post("pipeline/report", {"id": it["id"], "steps": [{"id": s1, "status": "failed", "result": "killed: over time"}]})
+        st = get(f"item/{it['id']}")["item"]["steps"][0]
+        check(st["status"] == "failed" and not any(k in st for k in ("kill", "overtime", "watch")) and get("pipeline/kills")["kills"] == []
+              and any("stopped (failed)" in h["why"] for h in get(f"item/{it['id']}")["item"]["history"]),
+              "the pipeline reports it failed (its normal fix or retry path): the kill and the over-time mark are done")
+        post("pipeline/report", {"id": it["id"], "steps": [{"id": s1, "status": "running", "result": "retry"}]})
+        st = get(f"item/{it['id']}")["item"]["steps"][0]
+        check(st["status"] == "running" and st["runAt"] != at(0) and "overtime" not in st, "a retry is a new run: runAt starts again")
+
+        n0 = len(phone.asked)
+        for i in range(6):
+            post("pipeline/report", {"id": it["id"], "steps": [{"id": s2, "status": "running", "doing": "running the same test"}]})
+        st = get(f"item/{it['id']}")["item"]["steps"][1]
+        check(st["kill"]["reason"] == "loop" and "same thing 6 times" in st["stuck"]["what"] and "running the same test" in st["stuck"]["what"]
+              and phone.asked[n0]["preset"] == "loop-stopped" and "Stuck in a loop" in phone.asked[n0]["message"],
+              "the same thing 6 times in a row (the limit): stopped, marked Stuck in a loop with what it repeated, and a phone pop-up")
+        post("pipeline/report", {"id": it["id"], "steps": [{"id": s2, "status": "failed"}]})
+        st = get(f"item/{it['id']}")["item"]["steps"][1]
+        check("kill" not in st and st["stuck"]["what"] and any(x["step"] == s2 for x in get("state")["control"]["loopCheck"]["stuck"]),
+              "once it stops, 'Stuck in a loop' stays to read (the loop check lists it)")
+        for e in ("ImportError: x", "ImportError: x", "ImportError: x"):
+            post("pipeline/report", {"id": it["id"], "steps": [{"id": s3, "status": "running", "error": e}]})
+        st = get(f"item/{it['id']}")["item"]["steps"][2]
+        check(st.get("kill", {}).get("reason") == "loop" and "same error 3 times" in st["stuck"]["what"], "the same error 3 times: stuck in a loop, stopped")
+        post("pipeline/report", {"id": it["id"], "steps": [{"id": s4, "status": "running", "progress": {"commits": 1}}, {"id": s5, "status": "running"}]})
+        r4 = get(f"item/{it['id']}")["item"]["steps"][3]
+        t4 = datetime.fromisoformat(r4["runAt"].replace("Z", "+00:00"))
+        at4 = lambda m: (t4 + timedelta(minutes=m)).astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        post("pipeline/report", {"id": it["id"], "steps": [{"id": s4, "status": "running", "progress": {"commits": 2}}]})
+        check("kill" not in get(f"item/{it['id']}")["item"]["steps"][3], "real progress (a new commit) is no loop")
+        post("pipeline/time-check", {"at": at4(70)})
+        st4, st5 = get(f"item/{it['id']}")["item"]["steps"][3:5]
+        check(st4.get("kill", {}).get("reason") == "loop" and "no real progress" in st4["stuck"]["what"], "no new file changes or commits for the stall limit: stuck, stopped")
+        check("kill" not in st5 and st5["overtime"]["asks"] == 1, "a run that never reports progress can't be told: over the cap it is only asked about, never stopped")
+
+        r = post("say", {"text": "Set the step time cap to 20 minutes."})
+        check(r["understood"] and r["control"]["stepCap"]["minutes"] == 20 and r["control"]["stepCap"]["log"][-1]["why"].startswith("said:"), "voice: set the step time cap to 20")
+        r = post("say", {"text": "set loop errors to 4"})
+        check(r["understood"] and r["control"]["loopCheck"]["errors"] == 4, "voice: set loop errors to 4")
+        post("pipeline/report", {"id": it["id"], "steps": [{"id": s1, "status": "done"}]})
+        r = post("say", {"text": "let it run"})
+        check(r["understood"] and get(f"item/{it['id']}")["item"]["steps"][4]["overtime"]["answer"] == "keep", "voice: let it run (the over-time step that has run longest)")
+        r = post("say", {"text": "Kill that step"})
+        st5 = get(f"item/{it['id']}")["item"]["steps"][4]
+        check(r["understood"] and st5["kill"]["reason"] == "asked" and st5["kill"]["via"] == "voice", "voice: kill that step")
+        post("pipeline/report", {"id": it["id"], "steps": [{"id": s5, "status": "running", "result": "again"}]})
+        post("pipeline/report", {"id": it["id"], "steps": [{"id": s5, "status": "failed"}]})
+        post("pipeline/report", {"id": it["id"], "steps": [{"id": s5, "status": "running"}]})
+        r = post("say", {"text": "kill step 5 of Cap A"})
+        check(r["understood"] and get(f"item/{it['id']}")["item"]["steps"][4]["kill"]["via"] == "voice", "voice: kill step 5 of Cap A")
+        post("say", {"text": "kill that step"}, 409)
+    finally:
+        plugin_services.withdraw("fake-phone")
+        plugin_services.withdraw("kill-spy")
+
+
 def run_step_slots(mode: str) -> None:
     """Step slots (contract.json → pipelineControl.stepSlots): step runs at once in total across every build, both
     lanes; a setting (default 6); a step start past the last free slot is refused; the brake says what is in each slot."""
@@ -1332,6 +1494,33 @@ def run_brake_ui() -> None:
           "GET state carries control with every field the banner reads")
 
 
+def run_time_cap_ui() -> None:
+    """The step time cap and loop check on the page: pickers beside step slots that are console-control settings, the
+    actions and the step's menu (Kill it / Keep going), the row's Over time / Stuck in a loop marks, all through the
+    same server routes; the commands are MCP tools (plugin.json)."""
+    print("\nBuild Studio (step time cap + loop check in the page)")
+    web = {f: (HERE / "web" / f).read_text() for f in ("api.ts", "index.tsx", "orchestrator.tsx", "steps.tsx", "steprows.ts", "ctxmenu.tsx")}
+    o, idx = web["orchestrator.tsx"], web["index.tsx"]
+    check("op('pipeline/step-cap'" in web["api.ts"] and "op('pipeline/loop-check'" in web["api.ts"] and "op('step-kill'" in web["api.ts"] and "op('step-keep'" in web["api.ts"],
+          "the page's ops are the server's routes (pipeline/step-cap, pipeline/loop-check, step-kill, step-keep)")
+    check(o.index("<StepSlots slots=") < o.index("<StepTimeCap cap=") and "setting:build-studio.step-time-cap" in o and "setting:build-studio.loop-" in o
+          and "onChange={(v) => void setStepCap(v)}" in o and "onChange={(v) => void setLoopCheck(k, v)}" in o and "kind: 'setting'" in o[o.index("StepTimeCap({"):],
+          "Step time cap sits right after step slots; it and the loop limits are console-control settings (the Customize picker lists them)")
+    for a in ("build-studio.step-cap", "build-studio.loop-check", "build-studio.step-kill", "build-studio.step-keep"):
+        check(f"'{a}'" in idx, f"{a} is a console-control action (REST, MCP, voice, Ctrl+K)")
+    m = web["ctxmenu.tsx"]
+    check("act('step-kill', it.id, st.id)" in m and "act('step-keep', it.id, st.id)" in m and "st.status === 'running' && !st.kill" in m,
+          "the step's right-click menu has Kill it (running) and Keep going (over the cap) in a This run submenu")
+    check("runMarks(" in web["steprows.ts"] and "Over time" in web["steprows.ts"] and "Stuck in a loop" in web["steprows.ts"] and "capMin" in web["steps.tsx"]
+          and "<RunMarks " in web["steps.tsx"], "a step's row shows Over time (how long of the cap) and Stuck in a loop (what it repeated)")
+    cmds = {c["route"] for c in json.loads((HERE / "plugin.json").read_text())["commands"]["items"]}
+    check({"POST /pipeline/step-cap", "POST /pipeline/loop-check", "POST /step-kill", "POST /step-keep", "POST /pipeline/time-check", "GET /pipeline/kills"} <= cmds,
+          "every new route is a command (MCP tool, REST, axf CLI)")
+    ct = M.CONTRACT["pipelineControl"]
+    check(ct["stepCap"]["default"] == 30 and ct["stepCap"]["default"] in ct["stepCap"]["choices"] and all(ct["loopCheck"][k]["default"] in ct["loopCheck"][k]["choices"] for k in M.LOOP_KEYS),
+          "contract.json: the cap is 30 min by default and every default is one of its picker's choices")
+
+
 def run_type_app_ui() -> None:
     """Type and App on the Plans tab: pickers on the new-plan row and in the editor, toolbar filters that combine, and a
     console-control action for every one of them (Build Studio rule: every action is a command)."""
@@ -1604,6 +1793,7 @@ for mode in ("local", "cutover"):
     run_brake(mode)
     run_side_by_side(mode)
     run_step_slots(mode)
+    run_time_cap(mode)
     run_step_slots_order(mode)
     run_step_files(mode)
     run_emergency_lane(mode)
@@ -1611,6 +1801,7 @@ for mode in ("local", "cutover"):
     run_test_lane(mode)
     run_stop(mode)
 run_brake_ui()
+run_time_cap_ui()
 run_type_app_ui()
 run_by_app_ui()
 run_type_app_commands()

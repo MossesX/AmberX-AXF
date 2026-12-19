@@ -11,12 +11,12 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { Button, Checkbox, IconButton, ModelBadge, escapeSelector, useRuntime } from '@console/axf/react';
 import { DataGrid, type GridColumn } from '@console/axf/libs/datagrid';
-import { addStep, clickStepRow, editStep, moveStep, patchStore, removeStep, setStepRows, toggleStep, toggleStepRow, useStudio, type Item, type Step } from './api';
+import { addStep, clickStepRow, editStep, keepStep, killStep, moveStep, patchStore, removeStep, setStepRows, toggleStep, toggleStepRow, useStudio, type Item, type Step } from './api';
 import { openMenuFor } from './ctxmenu';
 import { animAttrs, paintGridRows, stepKey } from './anim';
 import { useAnimations } from './slots';
 import { Draft, stamp, useTick } from './parts';
-import { STEP_TONE, openSteps, slotOf, stepBits, stepStatus } from './steprows';
+import { STEP_TONE, overTime, openSteps, slotOf, stepBits, stepStatus, took } from './steprows';
 
 type Where = 'plans' | 'orchestrator' | 'drawer';
 /** The grid id of one plan's or build's steps in one place (the editor, the build's row, the build drawer). */
@@ -27,6 +27,7 @@ export function StepGrid({ it, where }: { it: Item; where: Where }) {
   const rt = useRuntime();
   const ed = where === 'plans' && it.editable;
   const slots = s.state?.control?.stepSlots?.slots;
+  const capMin = s.state?.control?.stepCap?.minutes;
   const running = it.steps.some((st) => st.status === 'running');
   const now = useTick(running ? 1000 : 60000);
   const open = openSteps(s.stepsOpen, it.id);
@@ -53,7 +54,7 @@ export function StepGrid({ it, where }: { it: Item; where: Where }) {
     id: 'step', label: 'Step', width: 'minmax(0, 1fr)', fixed: true,
     render: (st) => {
       const status = stepStatus(st);
-      const bits = stepBits(st, { slot: slotOf(slots, it.id, st.id), now });
+      const bits = stepBits(st, { slot: slotOf(slots, it.id, st.id), now, capMin });
       return (
         <span className="axp-bs-steprow">
           <span className="axp-bs-steprow__head">
@@ -128,6 +129,7 @@ function StepDetail({ it, st, n, ed, editing, now, onRemoved }: { it: Item; st: 
           {st.text && <div className="axp-bs-prose axp-bs-muted">{st.text}</div>}
         </>
       )}
+      <RunMarks it={it} st={st} n={n} now={now} capMin={s.state?.control?.stepCap?.minutes} />
       {st.result && <><h4 className="axp-bs-h4">Result</h4><div className="axp-bs-prose axp-bs-bit" data-tone={stepBits(st).find((b) => b.id === 'result')?.tone ?? 'muted'}>{st.result}</div></>}
       {st.files.length > 0 && <><h4 className="axp-bs-h4">Files ({st.files.length})</h4><ul className="axp-bs-stepdetail__list axp-bs-mono">{st.files.map((f) => <li key={f}>{f}</li>)}</ul></>}
       {!!st.checks?.length && <><h4 className="axp-bs-h4">Checks ({st.checks.length})</h4><ul className="axp-bs-stepdetail__list">{st.checks.map((c, i) => <li key={i}>{c}</li>)}</ul></>}
@@ -150,3 +152,32 @@ function StepDetail({ it, st, n, ed, editing, now, onRemoved }: { it: Item; st: 
   );
 }
 
+
+/**
+ * An open running step's time-cap and loop marks: over time (how long of the cap, when Brett was asked and what he
+ * said) with Kill it / Keep going (the same as the pop-up on his phone, the row's menu and voice "kill that step" /
+ * "let it run"), being stopped, or stuck in a loop with what it kept repeating. Never stops a step by itself.
+ */
+function RunMarks({ it, st, n, now, capMin }: { it: Item; st: Step; n: number; now: number; capMin?: number }) {
+  const over = overTime(st, capMin, now);
+  const running = st.status === 'running';
+  if (over === null && !st.kill && !st.stuck) return null;
+  return (
+    <div className="axp-bs-runmarks" data-bs-ctx={`bstep|${it.id}|${st.id}`}>
+      {over !== null && (
+        <p className="axp-bs-bit" data-tone="warning" data-bit="overtime">
+          Over time: running {took(over)}, the cap is {capMin} min.{st.overtime?.askedAt ? ` Asked on the phone ${stamp(st.overtime.askedAt)}${st.overtime.asks > 1 ? ` (${st.overtime.asks} times)` : ''}.` : ''}
+          {st.overtime?.answer === 'keep' ? ` Keep going${st.overtime.answeredBy ? ` (${st.overtime.answeredBy})` : ''}; asked again ${stamp(st.overtime.nextAt)}.` : ' No answer keeps it running.'}
+        </p>
+      )}
+      {st.kill && running && <p className="axp-bs-bit" data-tone="danger" data-bit="kill">Being stopped{st.kill.reason === 'loop' ? ': stuck in a loop' : ` (Kill it${st.kill.by ? `, ${st.kill.by}` : ''}${st.kill.via ? ` from ${st.kill.via}` : ''})`} {stamp(st.kill.at)}. It goes to its normal fix or retry path.</p>}
+      {st.stuck && <p className="axp-bs-bit" data-tone="danger" data-bit="stuck">Stuck in a loop {stamp(st.stuck.at)}: {st.stuck.what}</p>}
+      {running && !st.kill && (
+        <span className="axp-bs-actions">
+          <Button size="sm" tone="danger" icon="x" confirm={`Kill step ${n} of ${it.title}? It goes to its normal fix or retry path.`} onClick={() => void killStep(it.id, st.id)}>Kill it</Button>
+          {over !== null && <Button size="sm" icon="play" onClick={() => void keepStep(it.id, st.id)}>Keep going</Button>}
+        </span>
+      )}
+    </div>
+  );
+}

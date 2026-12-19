@@ -106,6 +106,25 @@ Build Studio holds the brake, not the pipeline (`model.control`, `contract.json`
   (Pipeline v1's `run_step` answers `slots`: no try used, never stuck). Lowering it never stops a running step. The
   brake's `stepSlots` = {total, used, free, over, slots: what is in each (build, lane, step) or empty, log}; the
   Orchestrator shows slots used of the total and each slot's build and step.
+- **Step time cap.** A step run past `stepCap` minutes (default 30, 5 to 240; the Orchestrator's *Step time cap*
+  picker next to step slots, `POST pipeline/step-cap` `{minutes, why?}`, voice "set the step time cap to 45") is marked
+  over time (`overtime` on the step: since, asks, askedAt, nextAt, answer), logged on the build, and Brett gets a
+  pop-up on his phone (popup@1 preset `step-cap`: the build, the step, how long it has run; *Kill it* / *Keep going*).
+  It is **never stopped just for being over time**: no answer keeps it running; *Keep going* (`POST step-keep`,
+  right-click, voice "let it run") asks again a cap later. *Kill it* (`POST step-kill`, the phone, right-click, voice
+  "kill that step") sets the step's `kill` = {reason: asked | loop, what, by, at, via}. **The pipeline stops a step
+  whose `kill` is set** (it is on the step in `running()` and listed by `build-studio@1.kills()` / `GET
+  pipeline/kills`; an adapter with `kill_step({id, step, reason, what, by})` is also told at once) and reports it
+  `failed`, so it takes its normal fix or retry path. Build Studio runs the clock's pass every minute (`POST
+  pipeline/time-check` runs it now).
+- **Loop check.** The only time a step is stopped on its own. A step report may carry `doing` (what it is doing
+  now), `error` (the error it hit) and `progress` ({files, commits, sha}: new file changes or commits). The same
+  `doing` `repeats` times in a row (default 5), the same `error` `errors` times (default 3), or a run that reports
+  `progress` but shows none new for `stallMinutes` (default 60) is stuck in a loop: its `kill` is set (reason loop),
+  it is marked `stuck` = {what it kept repeating, at}, logged, and Brett gets a phone pop-up (preset `loop-stopped`).
+  A run that never reports `progress` can't be told and is never stopped for that. The limits are settings (`POST
+  pipeline/loop-check` `{repeats?, errors?, stallMinutes?}`, the Orchestrator's Loop check pickers, voice "set loop
+  repeats to 6"), every change logged.
 - **Slots go in line order.** With two builds at once, the first build in line (an emergency send first, then the one
   that started first) gets step slots first; the second takes what is free. A later build's step starts only in a slot
   left over once every build ahead of it has started its due steps (`todo` steps of its current group that no

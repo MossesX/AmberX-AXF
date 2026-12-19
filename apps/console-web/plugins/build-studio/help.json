@@ -233,6 +233,18 @@
         "title": "Open the build",
         "text": "In the slots dialog: closes it and opens the build running in this slot in the Orchestrator, with its details beside the grid.",
         "kind": "button"
+      },
+      {
+        "target": "kill-it",
+        "title": "Kill it",
+        "text": "On a running step: asks the pipeline to stop this run. The step is reported failed and takes its normal fix or retry path. The same as Kill it on the phone pop-up, the step's right-click menu and voice 'kill that step'.",
+        "kind": "button"
+      },
+      {
+        "target": "keep-going",
+        "title": "Keep going",
+        "text": "On a step over its time cap: lets it run, and asks again on your phone after another cap's worth of time. No answer keeps it running too; a step is never stopped just for being over time.",
+        "kind": "button"
       }
     ],
     "intros": []

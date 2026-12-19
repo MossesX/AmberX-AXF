@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { ANIM_SERVICE, MENUS_SERVICE, animAttrs, animProvider, buildKey, contributeMenu, contributedItems, paintGridRows, provideMenus, stepKey } from './web/anim.ts';
 import { slotView, slotViews } from './web/slotinfo.ts';
 import { STATUS_ORDER, defaultOrder, hiddenDiffers, nextHidden, queuedAt, shortStamp, statusRank, timesLine } from './web/orchorder.ts';
-import { BIT_TONES, STEP_TONE, findStep, openKey, openSteps, rowClick, setAll, setOpen, slotOf, stepBits, stepStatus } from './web/steprows.ts';
+import { BIT_TONES, STEP_TONE, findStep, openKey, openSteps, overTime, rowClick, runMarks, setAll, setOpen, slotOf, stepBits, stepStatus } from './web/steprows.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 let ok = 0;
@@ -117,6 +117,17 @@ const sl = slotOf([{ slot: 2, id: 'p1', step: 's2', since: '2026-12-18T12:05:30Z
 const b2 = stepBits(plan.steps[1], { slot: sl, now });
 check(b2[0].tone === 'accent' && b2.some((b) => b.id === 'slot' && b.text === 'slot 2') && b2.some((b) => b.id === 'time' && b.text === 'running 4m 30s'), 'a running step says its slot and how long it has run');
 check(stepBits(plan.steps[2], { now }).find((b) => b.id === 'result')?.tone === 'danger' && stepBits(plan.steps[3], { now }).some((b) => b.id === 'text' && b.tone === 'muted'), "a failed step's result is in the error tone; a step to do shows the start of its text");
+// the step time cap (a step is only marked and asked about, never stopped for it) and the loop marks
+const runAt = new Date(now - 46 * 60000).toISOString();
+const long = { ...plan.steps[1], runAt };
+check(overTime(long, 30, now) !== null && overTime(long, 60, now) === null && overTime({ ...long, status: 'done' }, 30, now) === null && overTime(long, undefined, now) === null,
+  'over time = running past the cap since its run started; a done step or an unknown cap never is');
+const ob = stepBits(long, { now, capMin: 30 });
+check(ob[1]?.id === 'overtime' && ob[1].tone === 'warning' && ob[1].text.startsWith('Over time · 46m') && ob[1].text.includes('of 30m'), `an over-time step's row says so right after its status: ${ob[1]?.text}`);
+check(runMarks({ ...long, overtime: { since: runAt, asks: 1, askedAt: runAt, nextAt: runAt, answer: 'keep' } }, 30, now)[0].text.endsWith('keep going'), 'Keep going shows on the mark');
+check(runMarks({ ...long, kill: { reason: 'loop', what: 'x', by: 'loop check', at: runAt, via: '' } }, 120, now).map((b) => b.id).join() === 'kill'
+  && runMarks({ ...plan.steps[2], stuck: { what: 'hit the same error 3 times: ImportError', at: runAt } }, 30, now).some((b) => b.id === 'stuck' && b.tone === 'danger' && b.text.includes('Stuck in a loop: hit the same error')),
+  'a step being stopped says so; one stuck in a loop says what it kept repeating');
 check(new Set(b1.map((b) => b.tone)).size >= 3, 'the info line mixes several colours (tones), one per kind of piece');
 check(stepStatus({ status: 'todo', done: true }) === 'done' && stepStatus({ status: 'running', done: false }) === 'running', 'a step ticked done reads done');
 // tap expands; a second tap collapses; focus (a programmatic click) only opens

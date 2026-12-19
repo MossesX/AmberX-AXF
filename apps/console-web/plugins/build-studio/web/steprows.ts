@@ -44,13 +44,35 @@ export function slotOf(slots: readonly StepSlot[] | undefined, build: string, st
 }
 
 /**
- * The collapsed row's second line, in order: status words, the slot and lane it runs in, how long it has run (or when it
+ * How long a running step is past the time cap (ms; null = it isn't): over `capMin` minutes since its run started, or
+ * already marked over time by the server's clock. Never a reason to stop it: only the loop check stops a step.
+ */
+export function overTime(st: Pick<Step, 'status' | 'runAt' | 'updatedAt' | 'overtime'>, capMin: number | undefined, now = Date.now()): number | null {
+  if (st.status !== 'running' || !capMin) return null;
+  const from = ok(st.runAt) ? Date.parse(st.runAt!) : ok(st.updatedAt) ? Date.parse(st.updatedAt) : NaN;
+  if (!Number.isFinite(from)) return st.overtime ? 0 : null;
+  const ran = now - from;
+  return ran >= capMin * 60000 || st.overtime ? ran : null;
+}
+
+/** The run marks as words: over time (how long of the cap, Brett's answer), being stopped, stuck in a loop. */
+export function runMarks(st: Step, capMin: number | undefined, now = Date.now()): StepBit[] {
+  const out: StepBit[] = [];
+  const over = overTime(st, capMin, now);
+  if (over !== null) out.push({ id: 'overtime', text: `Over time · ${took(over)} of ${capMin}m${st.overtime?.answer === 'keep' ? ' · keep going' : ''}`, tone: 'warning' });
+  if (st.kill && st.status === 'running') out.push({ id: 'kill', text: st.kill.reason === 'loop' ? 'Stopping: stuck in a loop' : `Stopping (Kill it${st.kill.by ? `, ${st.kill.by}` : ''})`, tone: 'danger' });
+  else if (st.stuck) out.push({ id: 'stuck', text: `Stuck in a loop: ${lead(st.stuck.what, 70)}`, tone: 'danger' });
+  return out;
+}
+
+/**
+ * The collapsed row's second line, in order: status words, the run marks (over time, stopping, stuck in a loop), the slot and lane it runs in, how long it has run (or when it
  * last changed), model, files touched, its own checks, and the start of its result. Empty pieces are left out.
  */
-export function stepBits(st: Step, o: { slot?: Extract<StepSlot, { id: string }> | null; now?: number } = {}): StepBit[] {
+export function stepBits(st: Step, o: { slot?: Extract<StepSlot, { id: string }> | null; now?: number; capMin?: number } = {}): StepBit[] {
   const now = o.now ?? Date.now();
   const status = stepStatus(st);
-  const out: StepBit[] = [{ id: 'status', text: STATUS_WORDS[status] ?? status, tone: STEP_TONE[status] ?? 'muted' }];
+  const out: StepBit[] = [{ id: 'status', text: STATUS_WORDS[status] ?? status, tone: STEP_TONE[status] ?? 'muted' }, ...runMarks(st, o.capMin, now)];
   if (o.slot) out.push({ id: 'slot', text: `slot ${o.slot.slot}${o.slot.lane === 'test' ? ' · test lane' : ''}`, tone: 'accent' });
   if (o.slot && ok(o.slot.since)) out.push({ id: 'time', text: `running ${took(now - Date.parse(o.slot.since))}`, tone: 'muted' });
   else if (ok(st.updatedAt) && status !== 'todo') out.push({ id: 'time', text: `${status === 'running' ? 'since' : 'changed'} ${took(now - Date.parse(st.updatedAt))} ago`, tone: 'muted' });

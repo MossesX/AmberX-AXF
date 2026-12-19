@@ -63,6 +63,11 @@ textarea.axp-bs-autotext.axp-bs-title { font-size: var(--fx-type-scale-md); font
 .axp-bs-buildsteps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; min-width: 0; }
 .axp-bs-buildstep { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: var(--fx-dens-gap-md); align-items: start; padding: var(--fx-dens-gap-md) 0; border-bottom: var(--fx-border-w) solid var(--fx-border); position: relative; }
 .axp-bs-slots { display: flex; flex-direction: column; gap: var(--fx-dens-gap-md); min-width: 0; }
+/* step time cap + loop check, beside step slots (orchestrator.tsx StepTimeCap); over-time / stuck marks on a step (steps.tsx RunMarks) */
+.axp-bs-timecap { display: flex; flex-direction: column; gap: var(--fx-dens-gap-md); min-width: 0; }
+.axp-bs-timecap__over { display: flex; flex-direction: column; gap: var(--fx-dens-gap-2xs); margin: 0; padding: 0; list-style: none; min-width: 0; }
+.axp-bs-runmarks { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xs); min-width: 0; }
+.axp-bs-runmarks > p { margin: 0; overflow-wrap: anywhere; }
 .axp-bs-step__n { color: var(--fx-muted); font-size: var(--fx-type-scale-sm); font-variant-numeric: tabular-nums; }
 .axp-bs-step__body { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xs); min-width: 0; }
 textarea.axp-bs-autotext.axp-bs-step__title { font-weight: var(--fx-type-weights-medium); }

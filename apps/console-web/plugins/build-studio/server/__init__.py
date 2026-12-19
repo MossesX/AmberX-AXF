@@ -15,6 +15,9 @@ routes, so a click, a voice command and an agent all go through one set of rules
   POST   pipeline/report                                                      the pipeline's reports (PIPELINE.md)
   POST   pipeline/pause | pipeline/resume | pipeline/cap                      the brake: pause, builds at once (range: contract.json)
   POST   pipeline/step-slots                                                  step slots: step runs at once across every build
+  POST   pipeline/step-cap | pipeline/loop-check                              the step time cap; the loop check's limits
+  POST   step-kill | step-keep | pipeline/time-check                          Kill it / Keep going on a running step; the clock's pass now
+  GET    pipeline/kills                                                       the running steps asked to stop (what the pipeline stops)
 
 Lanes (contract.json → lanes): `pipeline/next`, `pipeline/running`, `pipeline/pause` and `pipeline/resume` take `lane`
 (live, the default, or test). The test lane is its own queue, pause and slot: real builds through the installed
@@ -32,7 +35,10 @@ with none switched on queued builds wait.
 from __future__ import annotations
 
 import json
+import os
 import re
+import threading
+import time
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
@@ -86,8 +92,10 @@ def _write(fn, request_by: str, say: str = "") -> dict:
     try:
         with get().change() as doc:
             out = fn(doc)
+            notes = doc.pop("_notify", None) or []
     except M.Refused as e:
         raise _fail(e) from None
+    _dispatch(notes)
     if isinstance(out, dict) and "item" in out and isinstance(out["item"], dict) and out["item"].get("kind") == "plan":
         out["item"] = _view(out["item"])
     if isinstance(out, dict) and isinstance(out.get("rule"), dict) and isinstance(out.get("doc"), dict):
@@ -269,6 +277,173 @@ async def pipeline_step_slots(request: Request) -> dict[str, Any]:
     b, by = await _body(request), _by(request)
     r = _write(lambda d: {"control": M.set_step_slots(d, b.get("slots"), by=by, why=b.get("why") or "")}, by)
     return {**r, "say": _slots_say(r["control"])}
+
+
+# ── the step time cap and the loop check (model.py; contract.json → pipelineControl.stepCap, loopCheck) ───────────────
+
+POPUP = "axf.popup@1"
+POPUP_SOURCE = "build-studio.step-cap"
+
+
+def _cap_time_say(c: dict) -> str:
+    sc = c["stepCap"]
+    n = len(sc["over"])
+    return f"Step time cap: {sc['minutes']} min. {n} step{'' if n == 1 else 's'} over it now" + (": you get asked on your phone, nothing is stopped for it." if n else ".")
+
+
+def _loop_say(c: dict) -> str:
+    lc = c["loopCheck"]
+    return (f"Loop check: stopped after the same thing {lc['repeats']} times in a row, the same error {lc['errors']} times, "
+            f"or no progress for {lc['stallMinutes']} min.")
+
+
+def _step_say(it: dict, step: Any, what: str) -> str:
+    i, st = M.find_step(it, step)
+    return f"Step {i + 1} of {it['title']} ({st['title']}): {what}"
+
+
+def _popup_answer(rec: dict) -> None:
+    """Brett's tap on a step-cap pop-up: Kill it stops the step; Keep going lets it run another cap. No answer (the
+    pop-up timed out) = it keeps running; the next ask comes a cap after the last one."""
+    a = rec.get("answer") or {}
+    if a.get("how") != "tap":
+        return
+    item_id, _, step = str(rec.get("ref") or "").partition("|")
+    who = str((a.get("by") or {}).get("who") or "Brett")[:120]
+    try:
+        if a.get("button") == "kill":
+            _write(lambda d: {"item": M.step_kill(d, item_id, step, by=who, why="Kill it (phone)", via="phone")}, who)
+        elif a.get("button") == "keep-going":
+            _write(lambda d: {"item": M.step_keep(d, item_id, step, by=who, via="phone")}, who)
+    except HTTPException:
+        pass   # the step ended (or was stopped) before the tap: nothing left to do
+
+
+def _phone(n: dict) -> str:
+    """Raise the pop-up on Brett's phone for one over-time ask or loop stop; '' when Phone Connect isn't there."""
+    cap = plugin_services.get(POPUP)
+    if cap is None or not hasattr(cap, "ask"):
+        return ""
+    clip = lambda t, k: t if len(t) <= k else t[:k - 1].rstrip() + "…"   # noqa: E731 — the phone's pop-up takes 600 characters
+    where = f"{clip(n['title'], 120)} · step {n['n']}: {clip(n['stepTitle'], 120)}"
+    if n["kind"] == "ask":
+        spec = {"preset": "step-cap", "message": clip(f"{where}. Running {n['minutes']} min (cap {n['cap']} min). Keep going asks again in {n['cap']} min; no answer keeps it running.", 600),
+                "source": POPUP_SOURCE, "ref": f"{n['id']}|{n['step']}"}
+        rec = cap.ask(spec, by={"kind": "service", "who": FOLDER, "via": "console"}, on_answer=_popup_answer)
+    else:
+        spec = {"preset": "loop-stopped", "title": "Step stuck in a loop: stopped", "message": clip(f"{where}. Stuck in a loop: {clip(n.get('what') or '', 240)}. It goes to its normal fix or retry path.", 600),
+                "source": POPUP_SOURCE, "ref": f"{n['id']}|{n['step']}"}
+        rec = cap.ask(spec, by={"kind": "service", "who": FOLDER, "via": "console"})
+    return str((rec or {}).get("id") or "")
+
+
+def _tell_pipeline(n: dict) -> None:
+    """A step asked to stop: the pipeline reads the step's `kill` on its next pass; one that offers kill_step is told now."""
+    a = P.adapter()
+    if a is not None and hasattr(a, "kill_step"):
+        a.kill_step({"id": n["id"], "step": n["step"], "reason": n.get("reason") or n["kind"], "what": n.get("what") or "", "by": n.get("by") or ""})
+
+
+def _dispatch(notes: list[dict]) -> None:
+    """What a write left to tell (model._notify): over-time asks and loop stops go to Brett's phone (popup@1), stops go
+    to the pipeline. Never raises into the write that made them (it is already saved)."""
+    for n in notes:
+        try:
+            if n["kind"] in ("ask", "loop"):
+                pid = _phone(n)
+                if pid and n["kind"] == "ask":
+                    def keep_id(d, n=n, pid=pid):
+                        it = M.find(d, n["id"])
+                        _i, st = M.find_step(it, n["step"])
+                        if isinstance(st.get("overtime"), dict):
+                            st["overtime"]["popup"] = pid
+                        return {}
+                    with get().change() as d:
+                        keep_id(d)
+            if n["kind"] in ("kill", "loop"):
+                _tell_pipeline(n)
+        except Exception:  # noqa: BLE001 — a missing phone or a broken adapter never undoes the saved change
+            pass
+
+
+@router.post("/pipeline/step-cap")
+async def pipeline_step_cap(request: Request) -> dict[str, Any]:
+    """Set the step time cap: {minutes (5 to 240; default 30, contract.json → pipelineControl.stepCap), why?}. A step
+    running past it is marked over time and Brett is asked on his phone (Kill it / Keep going); it is never stopped just
+    for being over time. Logged: who, when, from, to."""
+    b, by = await _body(request), _by(request)
+    r = _write(lambda d: {"control": M.set_step_cap(d, b.get("minutes"), by=by, why=b.get("why") or "")}, by)
+    return {**r, "say": _cap_time_say(r["control"])}
+
+
+@router.post("/pipeline/loop-check")
+async def pipeline_loop_check(request: Request) -> dict[str, Any]:
+    """Set the loop check's limits: {repeats? (the same thing in a row, 2 to 50; default 5), errors? (the same error,
+    2 to 20; default 3), stallMinutes? (no new file changes or commits, 10 to 480; default 60), why?}. A step that hits
+    one is stopped, marked 'Stuck in a loop' and Brett gets a phone pop-up. Each changed limit is logged."""
+    b, by = await _body(request), _by(request)
+    r = _write(lambda d: {"control": M.set_loop_check(d, {k: b[k] for k in M.LOOP_KEYS if k in b}, by=by, why=b.get("why") or "")}, by)
+    return {**r, "say": _loop_say(r["control"])}
+
+
+@router.post("/step-kill")
+async def step_kill(request: Request) -> dict[str, Any]:
+    """Kill it: {id, step, why?}: ask the pipeline to stop a running step; it reports the step failed and the step takes
+    its normal fix or retry path. Logged on the build (who, when, why)."""
+    b, by = await _body(request), _by(request)
+    r = _write(lambda d: {"item": M.step_kill(d, b.get("id"), b.get("step"), by=by, why=b.get("why") or "", via=str(b.get("via") or "console"))}, by)
+    return {**r, "say": _step_say(r["item"], b.get("step"), "asked to stop. It goes to its normal fix or retry path.")}
+
+
+@router.post("/step-keep")
+async def step_keep(request: Request) -> dict[str, Any]:
+    """Keep going: {id, step}: a step over its time cap keeps running; Brett is asked again after another cap."""
+    b, by = await _body(request), _by(request)
+    r = _write(lambda d: {"item": M.step_keep(d, b.get("id"), b.get("step"), by=by, via=str(b.get("via") or "console"))}, by)
+    return {**r, "say": _step_say(r["item"], b.get("step"), f"keeps going; asked again in {M.control(get().load())['stepCap']['minutes']} min.")}
+
+
+@router.post("/pipeline/time-check")
+async def pipeline_time_check(request: Request) -> dict[str, Any]:
+    """Run the clock's pass now (the server runs it every minute): over-time steps are marked and asked about, stuck
+    ones stopped. {at?} (ISO time; for tests). Returns what it did."""
+    b, by = await _body(request), _by(request)
+    r = _write(lambda d: {"did": M.time_check(d, str(b.get("at") or ""))}, by)
+    return {**r, "say": f"{len(r['did'])} step{'' if len(r['did']) == 1 else 's'} asked about or stopped."}
+
+
+@router.get("/pipeline/kills")
+def pipeline_kills() -> dict[str, Any]:
+    """The running steps asked to stop (Kill it, or the loop check): the pipeline stops each run and reports it failed."""
+    return {"ok": True, "kills": M.kills(get().load())}
+
+
+TICK_SECONDS = 60
+_ticking = threading.Event()
+
+
+def _tick_once() -> None:
+    doc = get().load()
+    if not M.time_check(doc):   # nothing to ask or stop: write nothing
+        return
+    _write(lambda d: {"did": M.time_check(d)}, "time cap")
+
+
+def _ticker() -> None:
+    while True:
+        time.sleep(TICK_SECONDS)
+        try:
+            _tick_once()
+        except Exception:  # noqa: BLE001 — the clock never dies on one bad pass
+            pass
+
+
+def start_clock() -> None:
+    """The clock: time_check every minute in this server (one thread, started once; AXF_BUILD_STUDIO_CLOCK=off for tests,
+    which run the same pass through POST pipeline/time-check)."""
+    if not _ticking.is_set() and os.environ.get("AXF_BUILD_STUDIO_CLOCK", "on") != "off":
+        _ticking.set()
+        threading.Thread(target=_ticker, name="build-studio-time-cap", daemon=True).start()
 
 
 # ── plans ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -675,6 +850,12 @@ SAY = [
      r"|^(?:run|allow) (?P<cap2>\w+) builds? at (?:once|a time)$", "cap"),
     (r"^(?:set|change|make) (?:the )?(?:step slots|steps at once|step runs at once) (?:to )?(?P<slots>\w+)$"
      r"|^(?:run|allow) (?P<slots2>\w+) step(?: run)?s? at (?:once|a time)$", "slots"),
+    (r"^(?:set|change|make) (?:the )?(?:step )?time (?:cap|limit) (?:to )?(?P<mins>\w+)(?: min(?:ute)?s?)?$", "step-cap"),
+    (r"^(?:set|change|make) (?:the )?loop (?P<limit>repeats|errors|stall|stall minutes|no progress) (?:to )?(?P<n>\w+)(?: min(?:ute)?s?| times)?$", "loop-check"),
+    (r"^(?:kill|stop) (?:that|this|the) step$|^kill it$", "kill-that"),
+    (r"^(?:let (?:it|that step|this step) (?:run|keep going)|keep (?:it )?going)$", "keep-that"),
+    (r"^(?:kill|stop) step (?P<step>.+?) (?:of|in) (?P<plan>.+)$", "kill-step"),
+    (r"^let step (?P<step>.+?) (?:of|in) (?P<plan>.+?) (?:run|keep going)$", "keep-step"),
     (r"^(?:new|add|make|create) (?:a )?plan (?:called |named )?(?P<title>.+)$", "add"),
     (r"^add (?:a )?feature (?P<title>.+) to (?P<app>.+)$", "add-feature"),
     (r"^(?:new|add|make|create) (?:a |an )?(?P<type>fix|feature|new app) (?:for|in) (?P<app>.+?) (?:called|named) (?P<title>.+)$", "add"),
@@ -727,13 +908,24 @@ def _app_name(app_id: str) -> str:
     return a["name"] if a else app_id
 
 
+def _step_ref(d: dict, plan: Any, step: Any) -> str:
+    """A spoken step (its number, id or title words) as its id in one build."""
+    it = M.find(d, plan)
+    s = str(step or "").strip()
+    if s.isdigit() and 1 <= int(s) <= len(it["steps"]):
+        return it["steps"][int(s) - 1]["id"]
+    return M.find_step(it, s)[1]["id"]
+
+
 @router.post("/say")
 async def say(request: Request) -> dict[str, Any]:
     """One spoken sentence → the change it means: new plan X, new fix / feature / new app X (for <app> called X),
     add feature X to <app>, set the type of X to fix, set the app of X to <app>, add step Y to X, send X to pending / queued, queue X,
     send X as an emergency, recall X (stop X when it is running), archive X, unarchive X, rename X to Y, mark step N of X done, remove X, undo;
     new rule X, turn on / off rule X, delete rule X, undo rule; pause / resume the pipeline; set builds at once to N;
-    set step slots to N; send X to the test lane (and land it), pause / resume the test lane."""
+    set step slots to N; set the step time cap to N (minutes); set loop repeats / errors / stall to N; kill that step,
+    let it run (the over-time step still waiting on an answer, asked last; else the one that has run longest); kill step N of X, let step N of X run; send X to the
+    test lane (and land it), pause / resume the test lane."""
     b, by = await _body(request), _by(request)
     text = " ".join(str(b.get("text") or "").strip().rstrip(".!?").split())
     low = text.lower()
@@ -762,6 +954,34 @@ async def say(request: Request) -> dict[str, Any]:
             n = _NUMBERS.get(word, word)
             r = _write(lambda d: {"control": M.set_step_slots(d, n, by=by, why="said: " + text)}, by)
             return {**r, "understood": True, "say": _slots_say(r["control"])}
+        if op == "step-cap":
+            word = (g.get("mins") or "").lower()
+            r = _write(lambda d: {"control": M.set_step_cap(d, _NUMBERS.get(word, word), by=by, why="said: " + text)}, by)
+            return {**r, "understood": True, "say": _cap_time_say(r["control"])}
+        if op == "loop-check":
+            key = {"repeats": "repeats", "errors": "errors"}.get((g.get("limit") or "").lower(), "stallMinutes")
+            word = (g.get("n") or "").lower()
+            r = _write(lambda d: {"control": M.set_loop_check(d, {key: _NUMBERS.get(word, word)}, by=by, why="said: " + text)}, by)
+            return {**r, "understood": True, "say": _loop_say(r["control"])}
+        if op in ("kill-that", "keep-that"):
+            over = [o for o in M.over_time(get().load()) if not o.get("kill")]
+            if not over:
+                raise HTTPException(409, "no step is over its time cap right now; say kill step N of a build")
+            # "that step": the one still waiting on an answer (asked last), else the one that has run longest
+            waiting = sorted((o for o in over if o["asks"] and not o["answer"]), key=lambda o: o["askedAt"], reverse=True)
+            o = waiting[0] if waiting else sorted(over, key=lambda o: o["runAt"])[0]
+            if op == "kill-that":
+                r = _write(lambda d: {"item": M.step_kill(d, o["id"], o["step"], by=by, why="said: " + text, via="voice")}, by)
+                return {**r, "understood": True, "say": _step_say(r["item"], o["step"], "asked to stop. It goes to its normal fix or retry path.")}
+            r = _write(lambda d: {"item": M.step_keep(d, o["id"], o["step"], by=by, via="voice")}, by)
+            return {**r, "understood": True, "say": _step_say(r["item"], o["step"], "keeps going.")}
+        if op in ("kill-step", "keep-step"):
+            step = _NUMBERS.get((g.get("step") or "").lower(), g.get("step"))
+            if op == "kill-step":
+                r = _write(lambda d: {"item": M.step_kill(d, plan, _step_ref(d, plan, step), by=by, why="said: " + text, via="voice")}, by)
+                return {**r, "understood": True, "say": f"Asked step {step} of {r['item']['title']} to stop. It goes to its normal fix or retry path."}
+            r = _write(lambda d: {"item": M.step_keep(d, plan, _step_ref(d, plan, step), by=by, via="voice")}, by)
+            return {**r, "understood": True, "say": f"Step {step} of {r['item']['title']} keeps going."}
         if op == "add-feature":
             # "add feature X to <app>": only when the last words name an app on the app list; else it is a feature called all of it
             try:
@@ -894,6 +1114,19 @@ class BuildStudioService:
         the builds ahead of it in line have taken theirs ({ahead, reserved, freeFor}). A start report past freeFor is refused (409)."""
         return M.step_slots(get().load(), item_id)
 
+    def kills(self) -> list[dict]:
+        """The running steps asked to stop (Kill it, or the loop check): stop each run and report the step failed (its
+        normal fix or retry path). The same is on each step as `kill` in running()."""
+        return M.kills(get().load())
+
+    def step_cap(self) -> dict:
+        """The step time cap (minutes, range, log, the steps over it now)."""
+        return M.step_cap(get().load())
+
+    def loop_check(self) -> dict:
+        """The loop check's limits (repeats, errors, stallMinutes), their ranges, log and the steps stuck now."""
+        return M.loop_check(get().load())
+
     def step_waits(self, item_id: str, step_ids: list[str]) -> list[dict]:
         """The steps of a build that may not start now: a run on the same files is going, or due first in a build ahead
         of it ({step, title, waitingOn: [...]}; [] = they may start). A start report for one of them is refused (409)."""
@@ -917,4 +1150,5 @@ class PlansService:
 
 
 plugin_services.provide("build-studio@1", BuildStudioService(), FOLDER)
+start_clock()
 plugin_services.provide("plans@1", PlansService(), FOLDER)

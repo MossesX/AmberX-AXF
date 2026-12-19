@@ -7,7 +7,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { pluginApi } from '@console/plugins';
 import type { AxfRuntime } from '@console/axf/core';
 import contract from '../contract.json';
-import type { PipelineControl } from './pipeline';
+import type { LoopLimit, PipelineControl, StepKill, StepOverTime } from './pipeline';
 import { openKey, rowClick, setAll, setOpen } from './steprows';
 
 export const FOLDER = 'build-studio';
@@ -40,7 +40,9 @@ export const typeLabel = (id: string) => TYPES.find((x) => x.id === id)?.label ?
 export const NONE = 'none';
 export const scopeLabel = (id: string) => RULE_SCOPES.find((x) => x.id === id)?.label ?? id;
 
-export interface Step { id: string; title: string; text: string; done: boolean; status: string; model: string; files: string[]; /** the step's own 'Done means' lines (the brief adds contract.json → stepBrief.doneMeans after them) */ checks?: string[]; result: string; createdAt: string; updatedAt: string }
+export interface Step { id: string; title: string; text: string; done: boolean; status: string; model: string; files: string[]; /** the step's own 'Done means' lines (the brief adds contract.json → stepBrief.doneMeans after them) */ checks?: string[]; result: string; createdAt: string; updatedAt: string;
+  /** when this run started; over the time cap; asked to stop; marked stuck in a loop (server model.step_watch / time_check) */
+  runAt?: string; overtime?: StepOverTime; kill?: StepKill; stuck?: { what: string; at: string } }
 export interface History { at: string; by: string; from: string; to: string; why: string }
 export interface Build {
   pipeline?: { adapter?: string; state?: string; note?: string; at?: string };
@@ -333,6 +335,15 @@ export const setBuildsAtOnce = (cap: number | string, why = '') => op('pipeline/
 /** Step slots (server pipeline/step-slots): how many step runs go at once across every build, 1 to 12 (default 6); a
  *  step starts only in a free slot, lowering it never stops a running step. */
 export const setStepSlots = (slots: number | string, why = '') => op('pipeline/step-slots', { slots: Number(slots), why: why || 'set from Build Studio' });
+/** Step time cap (server pipeline/step-cap): minutes a step runs before Brett is asked Kill it / Keep going on his phone
+ *  (5 to 240, default 30); a step is never stopped just for being over it. */
+export const setStepCap = (minutes: number | string, why = '') => op('pipeline/step-cap', { minutes: Number(minutes), why: why || 'set from Build Studio' });
+/** One loop-check limit (server pipeline/loop-check): repeats, errors or stallMinutes. */
+export const setLoopCheck = (limit: LoopLimit, n: number | string, why = '') => op('pipeline/loop-check', { [limit]: Number(n), why: why || 'set from Build Studio' });
+/** Kill it (server step-kill): the pipeline stops the running step; it takes its normal fix or retry path. */
+export const killStep = (id: string, step: string, why = '') => op('step-kill', { id, step, why: why || 'Kill it (Build Studio)' });
+/** Keep going (server step-keep): a step over its time cap runs on; asked again a cap later. */
+export const keepStep = (id: string, step: string) => op('step-keep', { id, step });
 
 /* ---------------------------------------------------------------- the rules table (each is the server route of the same name) */
 
