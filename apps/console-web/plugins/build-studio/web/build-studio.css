@@ -148,3 +148,8 @@ textarea.axp-bs-autotext.axp-bs-step__text { font-size: var(--fx-type-scale-sm);
 /* the Orchestrator's expanded row: when the build was queued, started and finished (Eastern) */
 .axp-bs-times { margin: 0; display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-md); color: var(--fx-muted); font-size: var(--fx-type-scale-sm); }
 .axp-bs-times__item > b { color: var(--fx-text); }
+
+/* Customize menu picker (menupicker.tsx): one row per setting, its check box and what it is now; phone first, wraps */
+.axp-bs-picker__list { gap: var(--fx-dens-gap-sm); }
+.axp-bs-picker__row { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--fx-dens-gap-xs) var(--fx-dens-gap-md); min-width: 0; }
+.axp-bs-picker__hint { flex: 1 1 auto; min-width: 0; }

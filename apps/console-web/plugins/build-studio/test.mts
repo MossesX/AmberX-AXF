@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { ANIM_SERVICE, MENUS_SERVICE, animAttrs, animProvider, buildKey, contributeMenu, contributedItems, paintGridRows, provideMenus, stepKey } from './web/anim.ts';
 import { slotView, slotViews } from './web/slotinfo.ts';
 import { STATUS_ORDER, defaultOrder, hiddenDiffers, nextHidden, queuedAt, shortStamp, statusRank, timesLine } from './web/orchorder.ts';
-import { QUICK, QUICK_DEFAULT, nextPicked, pickedQuick, quickEntry, screenLinks, settingsSubmenu, type QuickView } from './web/settingsmenu.tsx';
+import { QUICK, QUICK_DEFAULT, QUICK_GROUPS, allQuick, bindQuickSource, nextPicked, pickedQuick, quickById, quickEntry, registryQuick, screenLinks, settingsSubmenu, type QuickView } from './web/settingsmenu.tsx';
 import { BIT_TONES, STEP_TONE, findStep, openKey, openSteps, overTime, rowClick, runMarks, setAll, setOpen, slotOf, stepBits, stepStatus } from './web/steprows.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -231,5 +231,30 @@ check(nextPicked(['a'], 'nope').join() === 'a' && nextPicked(QUICK_DEFAULT, 'by-
 check(/settingsGroup\(\)/.test(ctxSrc) && /groups\(targetMenu\(el\), settingsGroup\(\)\)/.test(ctxSrc), 'every Build Studio right-click menu ends with the Settings submenu');
 const idxSrc = readFileSync(join(HERE, 'web/index.tsx'), 'utf8');
 check(/'build-studio\.quick-settings'/.test(idxSrc) && /'build-studio\.quick-pick'/.test(idxSrc) && /\[QUICK_DIALOG\]/.test(idxSrc), 'Customize menu and each pick are commands; the picker is a dialog');
+
+// the Customize menu picker: every setting from every screen Build Studio uses, read from the registry (new ones on their own)
+const vals: Record<string, unknown> = { 'build-studio.sound': true, 'pipeline-v1.tries': 3, 'pipeline-v1.lane': 'live', 'build-studio.note': 'x' };
+const src = { tabs: ['build-studio'], pipeline: 'pipeline-v1', get: (k: string) => vals[k] ?? null, groups: [
+  { id: 'g1', label: 'Studio', tab: 'build-studio', settings: [{ key: 'build-studio.sound', label: 'Sound', kind: 'toggle' }, { key: 'build-studio.head', label: 'H', kind: 'section' }] },
+  { id: 'g2', label: 'Pipe', tab: 'pipeline-v1', settings: [{ key: 'pipeline-v1.tries', label: 'Tries', kind: 'number', min: 1, max: 5 }, { key: 'pipeline-v1.lane', label: 'Lane', kind: 'choice', options: [{ value: 'live', label: 'Live' }, { value: 'test', label: 'Test' }] }] },
+  { id: 'g3', label: 'Elsewhere', tab: 'general', module: 'build-studio', settings: [{ key: 'build-studio.note', label: 'Note', kind: 'text' }] },
+  { id: 'g4', label: 'Other plugin', tab: 'general', module: 'other', settings: [{ key: 'other.x', label: 'X', kind: 'toggle' }] },
+] } as unknown as Parameters<typeof registryQuick>[0];
+const reg = registryQuick(src);
+check(reg.map((q) => `${q.group}:${q.id}:${q.kind}`).join() === 'Build Studio:set:build-studio.sound:switch,Pipeline:set:pipeline-v1.tries:number,Pipeline:set:pipeline-v1.lane:pick,Plugin:set:build-studio.note:open',
+  `registered settings: Build Studio's tab, the pipeline's, what the plugin adds elsewhere; no headings, no other plugin's (${reg.map((q) => q.id).join()})`);
+check(quickEntry(reg[0]!, qv)[0]!.action === 'settings.set:build-studio.sound:false' && quickEntry(reg[1]!, qv)[0]!.items![0]!.action === 'settings.set:pipeline-v1.tries:4'
+  && quickEntry(reg[2]!, qv)[0]!.label === 'Lane: Live' && quickEntry(reg[2]!, qv)[0]!.items!.map((x) => x.action).join() === 'settings.set:pipeline-v1.lane:test'
+  && quickEntry(reg[3]!, qv)[0]!.action === 'settings.open:general', 'each changes in place through settings.set (a switch flips, a number steps, a choice lists the others), the rest opens its screen');
+bindQuickSource(() => registryQuick(src));
+check(allQuick().length === QUICK.length + reg.length && !!quickById('set:pipeline-v1.lane') && settingsSubmenu(qv, ['set:build-studio.sound']).items![0]!.id === 'q-set:build-studio.sound',
+  'the picker offers them all and a checked one shows in the Settings submenu');
+check(pickedQuick(['set:gone.later', 'nope']).join() === 'set:gone.later' && nextPicked([], 'set:x').join() === 'set:x', 'a registered pick is kept even while its plugin is off');
+bindQuickSource(null);
+check(QUICK_GROUPS.map((g) => g.id).join() === 'Build Studio,Orchestrator,Plan Studio,Rules,Plugin,Pipeline' && QUICK.every((q) => QUICK_GROUPS.some((g) => g.id === q.group)),
+  'the picker\'s categories: every settings screen Build Studio uses');
+const pickSrc = readFileSync(join(HERE, 'web/menupicker.tsx'), 'utf8');
+check(/collapsible/.test(pickSrc) && /<Checkbox/.test(pickSrc) && /getRevision/.test(pickSrc) && /QuickSettingsDialog \} from '\.\/menupicker'/.test(readFileSync(join(HERE, 'web/page.tsx'), 'utf8'))
+  && /build-studio\.quick-settings/.test(readFileSync(join(HERE, 'web/orchestrator.tsx'), 'utf8')), 'the picker: collapsible categories, a check box each, redrawn when settings change; opened from the Orchestrator too');
 
 console.log(`build-studio self-test: ${ok} checks passed`);

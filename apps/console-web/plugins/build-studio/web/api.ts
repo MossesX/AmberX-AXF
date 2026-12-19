@@ -9,7 +9,7 @@ import type { AxfRuntime } from '@console/axf/core';
 import contract from '../contract.json';
 import type { LoopLimit, PipelineControl, StepKill, StepOverTime } from './pipeline';
 import { openKey, rowClick, setAll, setOpen } from './steprows';
-import { QUICK_KEY, nextPicked, pickedQuick } from './settingsmenu';
+import { QUICK_KEY, bindQuickSource, nextPicked, pickedQuick, registryQuick, type SettingsSource } from './settingsmenu';
 
 export const FOLDER = 'build-studio';
 export const VIEW = 'build-studio';
@@ -126,13 +126,36 @@ export const bindRuntime = (r: AxfRuntime) => {
   set({ filters: { plans: read('plans'), orchestrator: read('orchestrator') }, planFilter: { type: picked('type'), app: picked('app') },
     byApp: r.settings.get('build-studio.plans.byApp') === true, appsOpen: ((v) => (Array.isArray(v) ? (v as unknown[]).map(String) : []))(r.settings.get('build-studio.plans.appsOpen')), showOff: r.settings.get('build-studio.rules.showOff') !== false,
     quick: pickedQuick(r.settings.get(QUICK_KEY)) });
+  bindQuickSource(() => registryQuick(settingsSource(r)));
 };
 
+/** Every settings group registered now, for the Customize menu picker (menupicker.tsx), read fresh each time. */
+export function settingsSource(r: AxfRuntime): SettingsSource {
+  const tabs = ['general', ...r.settings.listTabs().map((t) => t.id)];
+  const groups = [...new Map(tabs.flatMap((t) => r.settings.groupsIn(t)).map((g) => [g.id, g])).values()];
+  const own = [FOLDER, ...r.settings.subTabs(FOLDER).map((t) => t.id)];
+  return { groups, tabs: own, pipeline: store.state?.pipeline?.id ?? '', get: (k) => r.settings.get(k) };
+}
+
+/** Who changed the Settings submenu, when and what (newest last, the last 20; shown in the picker, also on the terminal). */
+export const QUICK_LOG_KEY = 'build-studio.menu.quick.log';
+export const quickLog = (): string[] => { const v = rt?.settings.get(QUICK_LOG_KEY); return Array.isArray(v) ? (v as unknown[]).map(String) : []; };
+function logQuick(what: string, via: string) {
+  if (!rt) return;
+  const who = rt.boundPrincipal()?.label || 'this device';
+  const line = `${new Date().toISOString()} · ${who} · ${what}${via ? ` · ${via}` : ''}`;
+  rt.settings.set(QUICK_LOG_KEY, [...quickLog(), line].slice(-20));
+  rt.terminal.log(FOLDER, `Settings submenu: ${what} (${who}${via ? `, ${via}` : ''})`);
+}
+
 /** Check or uncheck a quick setting for the Settings submenu (`reset` = back to the default list). */
-export function setQuick(id: string, on?: boolean) {
+export function setQuick(id: string, on?: boolean, via = '') {
   const next = id === 'reset' ? pickedQuick(undefined) : nextPicked(store.quick, id, on);
+  if (id !== 'reset' && next.join() === store.quick.join()) return;
+  const what = id === 'reset' ? 'back to the default' : `${next.includes(id) ? 'checked' : 'unchecked'} ${id}`;
   set({ quick: next });
   if (id === 'reset') rt?.settings.clear(QUICK_KEY); else rt?.settings.set(QUICK_KEY, next);
+  logQuick(what, via);
 }
 
 /** List the rules that are off too, or only the ones that are on (remembered per device). */

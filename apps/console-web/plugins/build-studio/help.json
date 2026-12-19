@@ -251,6 +251,12 @@
         "title": "Back to the default",
         "text": "Puts the quick settings at the top of the right-click Settings menu back to the default four: Pipeline paused, Builds at once, Step slots and Step time cap.",
         "kind": "button"
+      },
+      {
+        "target": "customize-the-right-click-settings-menu",
+        "title": "Customize the right-click Settings menu",
+        "text": "Opens the picker: every setting from every settings screen Build Studio uses, in collapsible categories, with a check box next to each. The checked ones show as quick settings at the top of the Settings submenu on every right-click in Build Studio.",
+        "kind": "button"
       }
     ],
     "intros": []

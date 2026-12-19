@@ -10,7 +10,7 @@
  * Pure data (no runtime, no React): ctxmenu.tsx feeds it the live state and the picked ids; test.mts runs it as is. Every
  * item is a registered action, so each is also a console-control@1 command (REST, MCP, `axf console`, voice).
  */
-import type { MenuItem } from '@console/axf/core';
+import type { MenuItem, SettingSpec } from '@console/axf/core';
 import type { PipelineControl } from './pipeline';
 
 /** The picker dialog (page.tsx QuickSettingsDialog) and the settings key that holds what was checked, in order. */
@@ -29,19 +29,34 @@ export interface QuickView {
   pipeline?: { id: string; label?: string };
 }
 
-export type QuickKind = 'switch' | 'number' | 'pick';
+/** `open` = a setting no menu item can change in place (text, colour, a list…): the menu links to its settings screen. */
+export type QuickKind = 'switch' | 'number' | 'pick' | 'open';
+/** The picker's categories: every settings screen Build Studio uses, in this order (an open list). */
+export type QuickGroup = 'Build Studio' | 'Orchestrator' | 'Plan Studio' | 'Rules' | 'Plugin' | 'Pipeline';
+export const QUICK_GROUPS: { id: QuickGroup; icon: string; about: string }[] = [
+  { id: 'Build Studio', icon: 'hammer', about: 'Build Studio\'s own settings tab (Settings → Plugins → Build Studio).' },
+  { id: 'Orchestrator', icon: 'layers', about: 'The brake, builds at once, step slots, the step time cap and the loop check.' },
+  { id: 'Plan Studio', icon: 'branch', about: 'How the plans list is shown.' },
+  { id: 'Rules', icon: 'shield', about: 'The rules every build reads.' },
+  { id: 'Plugin', icon: 'package', about: 'Settings Build Studio adds to other settings screens.' },
+  { id: 'Pipeline', icon: 'shuffle', about: 'The settings of the pipeline plugin answering now.' },
+];
+export type QuickValue = boolean | number | string;
 export interface QuickSetting {
   id: string; label: string; icon: string; kind: QuickKind;
   /** where it lives (the picker groups by it) */
-  group: 'Orchestrator' | 'Plans' | 'Rules';
+  group: QuickGroup;
+  /** one line for the picker (a registered setting's description) */
+  about?: string;
   /** the value now; null = not known yet (the state hasn't loaded), the item is left out */
-  value: (v: QuickView) => boolean | number | null;
-  /** numbers: the range; pickers: the choices */
+  value: (v: QuickView) => QuickValue | null;
+  /** numbers: the range; pickers: the choices (and how each reads) */
   range?: (v: QuickView) => { min: number; max: number } | null;
-  choices?: (v: QuickView) => number[];
+  choices?: (v: QuickView) => (number | string)[];
+  choiceLabel?: (c: number | string) => string;
   unit?: string;
-  /** the command that sets it to `to` */
-  set: (to: boolean | number) => string;
+  /** the command that sets it to `to` (`open`: the command that opens its settings screen) */
+  set: (to: QuickValue) => string;
 }
 
 const enc = encodeURIComponent;
@@ -65,21 +80,81 @@ export const QUICK: QuickSetting[] = [
   loop('repeats', 'Loop check: repeats', ''),
   loop('errors', 'Loop check: errors', ''),
   loop('stallMinutes', 'Loop check: stalled for', 'min'),
-  { id: 'by-app', label: 'Plans by app', icon: 'box', kind: 'switch', group: 'Plans',
+  { id: 'by-app', label: 'Plans by app', icon: 'box', kind: 'switch', group: 'Plan Studio',
     value: (v) => v.byApp, set: (on) => act('by-app', on ? 'on' : 'off') },
   { id: 'rules-show-off', label: 'List the rules that are off', icon: 'shield', kind: 'switch', group: 'Rules',
     value: (v) => v.showOff, set: (on) => act('rules-show-off', on ? 'on' : 'off') },
 ];
-export const quickById = (id: string) => QUICK.find((q) => q.id === id);
+
+/**
+ * Every setting registered on a settings screen Build Studio uses, read from the settings registry each time (so a
+ * setting added later shows up in the picker and the menu on its own). Ids are `set:<key>`; each changes through the
+ * console's `settings.set:<key>:<value>` command, or opens its screen when no menu item can change it in place.
+ */
+export const SET_PREFIX = 'set:';
+export interface SettingsSource {
+  /** every registered group, wherever it sits */
+  groups: { id: string; label: string; tab?: string; module?: string; settings: SettingSpec[] }[];
+  /** Build Studio's settings tab and its sub-tabs */
+  tabs: string[];
+  /** the plugin providing build-pipeline@1 now ('' / 'none' = none) */
+  pipeline?: string;
+  /** a setting's value now */
+  get: (key: string) => unknown;
+}
+const FOLDER = 'build-studio';
+function categoryOf(g: SettingsSource['groups'][number], src: SettingsSource): QuickGroup | null {
+  const tab = g.tab ?? 'general';
+  const pipe = src.pipeline && src.pipeline !== 'none' ? src.pipeline : '';
+  if (src.tabs.includes(tab)) return 'Build Studio';
+  if (pipe && (tab === pipe || g.module === pipe)) return 'Pipeline';
+  if (g.module === FOLDER) return 'Plugin';
+  return null;
+}
+export function registryQuick(src: SettingsSource): QuickSetting[] {
+  const out: QuickSetting[] = [];
+  const seen = new Set<string>();
+  for (const g of src.groups) {
+    const group = categoryOf(g, src);
+    if (!group) continue;
+    const tab = g.tab ?? 'general';
+    for (const sp of g.settings) {
+      if (sp.kind === 'section' || seen.has(sp.key)) continue;
+      seen.add(sp.key);
+      const base = { id: SET_PREFIX + sp.key, label: sp.label, icon: sp.icon || 'settings', group, about: sp.description || g.label };
+      const now = () => src.get(sp.key);
+      const setTo = (to: QuickValue) => `settings.set:${sp.key}:${String(to)}`;
+      if (sp.kind === 'toggle') out.push({ ...base, kind: 'switch', value: () => now() === true, set: setTo });
+      else if ((sp.kind === 'number' || sp.kind === 'slider') && typeof sp.min === 'number' && typeof sp.max === 'number' && (sp.step ?? 1) === 1) {
+        const { min, max } = sp as { min: number; max: number };
+        out.push({ ...base, kind: 'number', value: () => { const n = Number(now()); return Number.isFinite(n) ? n : null; }, range: () => ({ min, max }), set: setTo });
+      } else if (sp.kind === 'choice' && sp.options?.length) {
+        const opts = sp.options;
+        out.push({ ...base, kind: 'pick', value: () => (now() === null || now() === undefined ? null : String(now())), choices: () => opts.map((o) => o.value),
+          choiceLabel: (c) => opts.find((o) => o.value === String(c))?.label ?? String(c), set: setTo });
+      } else out.push({ ...base, kind: 'open', value: () => true, set: () => `settings.open:${tab}` });
+    }
+  }
+  return out;
+}
+
+/** Where the registered settings come from (api.ts binds the runtime's registry; tests and a page with none: nothing). */
+let live: (() => QuickSetting[]) | null = null;
+export const bindQuickSource = (src: (() => QuickSetting[]) | null) => { live = src; };
+/** Every setting the picker offers now: Build Studio's own controls, then everything registered on its screens. */
+export const allQuick = (): QuickSetting[] => [...QUICK, ...(live?.() ?? [])];
+export const quickById = (id: string) => QUICK.find((q) => q.id === id) ?? (id.startsWith(SET_PREFIX) ? live?.().find((q) => q.id === id) : undefined);
+/** A pick can be kept: one of Build Studio's own, or a registered setting (kept even while its plugin is off). */
+const keepable = (id: string) => !!QUICK.find((q) => q.id === id) || (id.startsWith(SET_PREFIX) && id.length > SET_PREFIX.length);
 
 /** The picked ids as stored (unknown ones dropped, no repeats); nothing stored yet = the default. */
 export function pickedQuick(stored: unknown): string[] {
   if (!Array.isArray(stored)) return [...QUICK_DEFAULT];
-  return [...new Set(stored.map(String))].filter((id) => !!quickById(id));
+  return [...new Set(stored.map(String))].filter(keepable);
 }
 /** Check or uncheck one in the picker (a new one goes last, so the menu keeps the order things were picked in). */
 export function nextPicked(picked: string[], id: string, on?: boolean): string[] {
-  if (!quickById(id)) return picked;
+  if (!keepable(id)) return picked;
   const has = picked.includes(id);
   const want = on ?? !has;
   return want ? (has ? picked : [...picked, id]) : picked.filter((x) => x !== id);
@@ -87,7 +162,7 @@ export function nextPicked(picked: string[], id: string, on?: boolean): string[]
 
 const item = (id: string, label: string, icon: string, action: string): MenuItem => ({ id, label, icon, action });
 const sep = (id: string): MenuItem => ({ id, separator: true });
-const show = (n: number, unit?: string) => `${n}${unit ? ` ${unit}` : ''}`;
+const show = (n: number | string, unit?: string) => `${n}${unit ? ` ${unit}` : ''}`;
 
 /** One quick setting as menu entries: a switch is one item, a number or a picker a submenu of the values it can take. */
 export function quickEntry(q: QuickSetting, v: QuickView): MenuItem[] {
@@ -95,6 +170,7 @@ export function quickEntry(q: QuickSetting, v: QuickView): MenuItem[] {
   if (now === null) return [];
   const id = `q-${q.id}`;
   if (q.kind === 'switch') return [item(id, `${q.label}: ${now ? 'on' : 'off'}`, now ? 'check' : 'minus', q.set(!now))];
+  if (q.kind === 'open') return [item(id, `${q.label}…`, q.icon, q.set(true))];
   const n = Number(now);
   let opts: MenuItem[] = [];
   if (q.kind === 'number') {
@@ -104,7 +180,9 @@ export function quickEntry(q: QuickSetting, v: QuickView): MenuItem[] {
     const others = r.max - r.min <= 12 ? Array.from({ length: r.max - r.min + 1 }, (_, i) => r.min + i).filter((x) => x !== n && Math.abs(x - n) > 1) : [];
     opts = [...steps, ...(steps.length && others.length ? [sep(`${id}-sep`)] : []), ...others.map((x) => item(`${id}-${x}`, show(x, q.unit), q.icon, q.set(x)))];
   } else {
-    opts = (q.choices?.(v) ?? []).filter((x) => x !== n).map((x) => item(`${id}-${x}`, show(x, q.unit), q.icon, q.set(x)));
+    const name = (x: number | string) => (q.choiceLabel ? q.choiceLabel(x) : show(x, q.unit));
+    opts = (q.choices?.(v) ?? []).filter((x) => String(x) !== String(now)).map((x) => item(`${id}-${x}`, name(x), q.icon, q.set(x)));
+    return opts.length ? [{ id, label: `${q.label}: ${name(typeof now === 'number' ? now : String(now))}`, icon: q.icon, items: opts }] : [];
   }
   return opts.length ? [{ id, label: `${q.label}: ${show(n, q.unit)}`, icon: q.icon, items: opts }] : [];
 }

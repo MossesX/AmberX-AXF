@@ -182,6 +182,7 @@ const choicesOf = (list: number[], now: number) => [...new Set([...list, now])].
  * voice ("set the step time cap to 45", "set loop repeats to 6"); every change is logged on the brake.
  */
 function StepTimeCap({ cap, loop }: { cap: StepCap; loop?: LoopCheck }) {
+  const rt = useRuntime();
   const range = choicesOf(cap.choices, cap.minutes);
   const LIMITS: LoopLimit[] = ['repeats', 'errors', 'stallMinutes'];
   const addr = (k: LoopLimit) => `setting:build-studio.loop-${k === 'stallMinutes' ? 'stall' : k}`;
@@ -229,6 +230,9 @@ function StepTimeCap({ cap, loop }: { cap: StepCap; loop?: LoopCheck }) {
           })}
         </div>
       )}
+      <div className="axp-bs-actions">
+        <Button icon="sliders" onClick={() => rt.dispatch('build-studio.quick-settings')}>Customize the right-click Settings menu…</Button>
+      </div>
       {loop && <p className="axp-bs-muted">Only a loop stops a step on its own: the same thing {loop.repeats} times in a row, the same error {loop.errors} times, or no new file changes or commits for {loop.stallMinutes} min. {lastLoop ? `Last change: ${loop.limits[lastLoop.limit]?.label ?? lastLoop.limit} ${lastLoop.from} → ${lastLoop.to}${lastLoop.by ? ` by ${lastLoop.by}` : ''} ${stamp(lastLoop.at)}.` : ''}</p>}
       {cap.over.length > 0 && (
         <ul className="axp-bs-timecap__over" aria-label="Steps over the time cap">
