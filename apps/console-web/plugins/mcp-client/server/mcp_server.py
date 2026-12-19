@@ -295,6 +295,14 @@ def _bearer(request: Request) -> str:
 NO_STORE = {"cache-control": "no-store", "pragma": "no-cache"}
 
 
+@router.post("/hello")
+async def device_hello() -> JSONResponse:
+    """The paired-device hello every plugin with device routes answers. This plugin pairs no device (ChatGPT signs in
+    through OAuth at chatgpt/mcp), so a device token is refused with a wire error, never the wall's bare 401."""
+    return JSONResponse({"error": {"code": "denied", "message": "no device pairs with this plugin: ChatGPT connects through OAuth at chatgpt/mcp"}},
+                        status_code=403, headers=NO_STORE)
+
+
 @router.post("/chatgpt/mcp")
 async def mcp_post(request: Request) -> Response:
     base = base_url(request)
