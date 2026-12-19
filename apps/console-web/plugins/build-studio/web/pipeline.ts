@@ -80,9 +80,28 @@ export interface PipelineControl {
   /** step slots (contract.json → pipelineControl.stepSlots): step runs at once in total across every build, both lanes;
    *  the same numbers on either lane's brake */
   stepSlots?: StepSlots;
+  /** the step time cap (contract.json → pipelineControl.stepCap): minutes a step runs before Brett is asked about it */
+  stepCap?: StepCap;
+  /** the loop check's limits (contract.json → pipelineControl.loopCheck): the only time a step is stopped on its own */
+  loopCheck?: LoopCheck;
+  /** live only: the queue limit (contract.json → pipelineControl.queueLimit): builds that may sit in the queue at once */
+  queueLimit?: QueueLimit;
   /** which lane's brake this is (pipeline/next?lane=, pipeline/running?lane=); the test lane's cap is fixed in contract.json */
   lane?: Lane;
 }
+
+/** A step running past the time cap (server model.over_time). */
+export interface OverTime { id: string; title: string; step: string; n: number; stepTitle: string; runAt: string; minutes: number; cap: number; asks: number; askedAt: string; answer: '' | 'keep' | 'kill'; kill?: StepKill }
+/** The step time cap (server model.step_cap): `minutes` = the setting (POST pipeline/step-cap), its range and picker choices. */
+export interface StepCap { minutes: number; default: number; min: number; max: number; choices: number[]; log: CapChange[]; over: OverTime[] }
+export type LoopLimit = 'repeats' | 'errors' | 'stallMinutes';
+export interface LoopLimitDef { label: string; default: number; min: number; max: number; choices: number[] }
+/** The loop check (server model.loop_check): its three limits (POST pipeline/loop-check), ranges, log and the steps stuck now. */
+export interface LoopCheck { repeats: number; errors: number; stallMinutes: number; limits: Record<LoopLimit, LoopLimitDef>; log: (CapChange & { limit: LoopLimit })[]; stuck: { id: string; title: string; step: string; n: number; stepTitle: string; what: string; at: string }[] }
+/** A step asked to stop (Kill it, or the loop check): the pipeline stops the run and reports it failed. */
+export interface StepKill { reason: 'asked' | 'loop'; what: string; by: string; at: string; via: string }
+/** A step over its time cap (the clock's pass): when it went over, how often Brett was asked and his last answer. */
+export interface StepOverTime { since: string; asks: number; askedAt: string; nextAt: string; answer: '' | 'keep' | 'kill'; answeredBy?: string; answeredAt?: string; popup?: string }
 
 /** One step slot: the step run in it, or empty. */
 export type StepSlot = { slot: number; empty: true } | {
@@ -92,6 +111,10 @@ export type StepSlot = { slot: number; empty: true } | {
  *  `default`), `used` of them taken, `free`, `over` = lowered under what runs (nothing new starts until enough finish),
  *  `slots` = what is in each, `log` = every change. */
 export interface StepSlots { total: number; default: number; min: number; max: number; used: number; free: number; over: boolean; slots: StepSlot[]; log: CapChange[] }
+
+/** The queue limit (server model.queue_limit): `limit` = the setting (POST pipeline/queue-limit), its range and picker
+ *  choices; `count` queued now, `full` = a new send is refused (Queue full), `room`, `log` = every change. */
+export interface QueueLimit { limit: number; default: number; min: number; max: number; choices: number[]; log: CapChange[]; count: number; full: boolean; room: number }
 
 /** A queued build held off the same files as another build (PipelineControl.held). */
 export interface HeldBuild {

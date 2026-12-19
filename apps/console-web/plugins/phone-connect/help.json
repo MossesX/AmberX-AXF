@@ -100,6 +100,11 @@
         "title": "Quality",
         "text": "The resolution the background video recorder records at: 720p, 1080p or 4K. Higher quality makes larger files.",
         "kind": "field"
+      },
+      {
+        "target": "dialog:phone-connect.popup",
+        "title": "Phone pop-up",
+        "text": "A question a feature sent to your phone, with its own buttons. Tap one to answer; it goes straight back to whoever asked. With no answer before the time runs out, the pop-up's default is used. Approvals and vetoes are still decided on the phone's approval prompt."
       }
     ],
     "intros": []

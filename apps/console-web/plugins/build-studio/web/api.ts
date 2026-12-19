@@ -7,14 +7,17 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { pluginApi } from '@console/plugins';
 import type { AxfRuntime } from '@console/axf/core';
 import contract from '../contract.json';
-import type { PipelineControl } from './pipeline';
+import type { LoopLimit, PipelineControl, StepKill, StepOverTime } from './pipeline';
 import { openKey, rowClick, setAll, setOpen } from './steprows';
+import { QUICK_KEY, bindQuickSource, nextPicked, pickedQuick, registryQuick, type SettingsSource } from './settingsmenu';
 
 export const FOLDER = 'build-studio';
 export const VIEW = 'build-studio';
 export const ID = 'ai.amberx.axf.console.build-studio';
 export const TITLE = 'Build Studio';
-export const DIALOGS = { moveStep: 'build-studio.move-step', confirm: 'build-studio.confirm' } as const;
+export const DIALOGS = { moveStep: 'build-studio.move-step', confirm: 'build-studio.confirm', queueFull: 'build-studio.queue-full' } as const;
+/** How the server refuses a send past the queue limit (model.QUEUE_FULL): the page opens the Queue full pop-up on it. */
+export const QUEUE_FULL = 'Queue full';
 export const api = pluginApi(FOLDER, TITLE, { unavailable: 'Build Studio is switched off or its server part is not running.' });
 
 export type Status = 'planned' | 'pending' | 'queued' | 'splitting' | 'building' | 'testing' | 'built' | 'fix-pr' | 'landing' | 'landed' | 'failed';
@@ -40,7 +43,9 @@ export const typeLabel = (id: string) => TYPES.find((x) => x.id === id)?.label ?
 export const NONE = 'none';
 export const scopeLabel = (id: string) => RULE_SCOPES.find((x) => x.id === id)?.label ?? id;
 
-export interface Step { id: string; title: string; text: string; done: boolean; status: string; model: string; files: string[]; /** the step's own 'Done means' lines (the brief adds contract.json → stepBrief.doneMeans after them) */ checks?: string[]; result: string; createdAt: string; updatedAt: string }
+export interface Step { id: string; title: string; text: string; done: boolean; status: string; model: string; files: string[]; /** the step's own 'Done means' lines (the brief adds contract.json → stepBrief.doneMeans after them) */ checks?: string[]; result: string; createdAt: string; updatedAt: string;
+  /** when this run started; over the time cap; asked to stop; marked stuck in a loop (server model.step_watch / time_check) */
+  runAt?: string; overtime?: StepOverTime; kill?: StepKill; stuck?: { what: string; at: string } }
 export interface History { at: string; by: string; from: string; to: string; why: string }
 export interface Build {
   pipeline?: { adapter?: string; state?: string; note?: string; at?: string };
@@ -72,7 +77,7 @@ export interface AppRow {
   createdAt: string; createdBy: string; updatedAt: string; updatedBy: string; /** live plans that name it */ plans: number;
 }
 export interface State {
-  ok: boolean; rev: number; items: Item[]; queue: string[]; counts: Partial<Record<Status, number>>; undo: number; undoLabel: string; pipeline: Pipeline;
+  ok: boolean; rev: number; items: Item[]; queue: string[]; /** the test lane's queue, in order */ testQueue?: string[]; counts: Partial<Record<Status, number>>; undo: number; undoLabel: string; pipeline: Pipeline;
   /** the brake: pause switch and cap (pipeline.ts PipelineControl) */
   control?: PipelineControl;
   rules: Rule[]; ruleUndo: number; ruleUndoLabel: string; ruleScopes: RuleScope[];
@@ -103,11 +108,13 @@ interface Store {
   stepsOpen: string[];
   /** a step to scroll to once its row is drawn (focus / voice "show step 3 of X") */
   stepFocus: string | null;
+  /** the quick settings checked for the right-click Settings submenu, in order (settingsmenu.ts; remembered per device) */
+  quick: string[];
 }
 let store: Store = {
   state: null, error: '', busy: false, tab: 'plans', selected: null, build: null,
   archive: null, archiveError: '', query: { q: '', source: '', kind: '', limit: 100 }, openRow: null,
-  filters: { plans: ['planned', 'pending'], orchestrator: ['pending', 'queued', 'pipeline'] }, planFilter: { type: [], app: [] }, byApp: false, appsOpen: [], rule: null, showOff: true, editStep: null, expanded: [], stepsOpen: [], stepFocus: null,
+  filters: { plans: ['planned', 'pending'], orchestrator: ['pending', 'queued', 'pipeline'] }, planFilter: { type: [], app: [] }, byApp: false, appsOpen: [], rule: null, showOff: true, editStep: null, expanded: [], stepsOpen: [], stepFocus: null, quick: pickedQuick(undefined),
 };
 const subs = new Set<() => void>();
 const set = (p: Partial<Store>) => { store = { ...store, ...p }; subs.forEach((f) => f()); };
@@ -119,8 +126,39 @@ export const bindRuntime = (r: AxfRuntime) => {
   const read = (tab: 'plans' | 'orchestrator') => { const v = r.settings.get(`build-studio.filters.${tab}`); return Array.isArray(v) ? (v as string[]) : store.filters[tab]; };
   const picked = (dim: FilterDim) => { const v = r.settings.get(`build-studio.filters.plans.${dim}`); return Array.isArray(v) ? (v as unknown[]).map(String) : []; };
   set({ filters: { plans: read('plans'), orchestrator: read('orchestrator') }, planFilter: { type: picked('type'), app: picked('app') },
-    byApp: r.settings.get('build-studio.plans.byApp') === true, appsOpen: ((v) => (Array.isArray(v) ? (v as unknown[]).map(String) : []))(r.settings.get('build-studio.plans.appsOpen')), showOff: r.settings.get('build-studio.rules.showOff') !== false });
+    byApp: r.settings.get('build-studio.plans.byApp') === true, appsOpen: ((v) => (Array.isArray(v) ? (v as unknown[]).map(String) : []))(r.settings.get('build-studio.plans.appsOpen')), showOff: r.settings.get('build-studio.rules.showOff') !== false,
+    quick: pickedQuick(r.settings.get(QUICK_KEY)) });
+  bindQuickSource(() => registryQuick(settingsSource(r)));
 };
+
+/** Every settings group registered now, for the Customize menu picker (menupicker.tsx), read fresh each time. */
+export function settingsSource(r: AxfRuntime): SettingsSource {
+  const tabs = ['general', ...r.settings.listTabs().map((t) => t.id)];
+  const groups = [...new Map(tabs.flatMap((t) => r.settings.groupsIn(t)).map((g) => [g.id, g])).values()];
+  const own = [FOLDER, ...r.settings.subTabs(FOLDER).map((t) => t.id)];
+  return { groups, tabs: own, pipeline: store.state?.pipeline?.id ?? '', get: (k) => r.settings.get(k) };
+}
+
+/** Who changed the Settings submenu, when and what (newest last, the last 20; shown in the picker, also on the terminal). */
+export const QUICK_LOG_KEY = 'build-studio.menu.quick.log';
+export const quickLog = (): string[] => { const v = rt?.settings.get(QUICK_LOG_KEY); return Array.isArray(v) ? (v as unknown[]).map(String) : []; };
+function logQuick(what: string, via: string) {
+  if (!rt) return;
+  const who = rt.boundPrincipal()?.label || 'this device';
+  const line = `${new Date().toISOString()} · ${who} · ${what}${via ? ` · ${via}` : ''}`;
+  rt.settings.set(QUICK_LOG_KEY, [...quickLog(), line].slice(-20));
+  rt.terminal.log(FOLDER, `Settings submenu: ${what} (${who}${via ? `, ${via}` : ''})`);
+}
+
+/** Check or uncheck a quick setting for the Settings submenu (`reset` = back to the default list). */
+export function setQuick(id: string, on?: boolean, via = '') {
+  const next = id === 'reset' ? pickedQuick(undefined) : nextPicked(store.quick, id, on);
+  if (id !== 'reset' && next.join() === store.quick.join()) return;
+  const what = id === 'reset' ? 'back to the default' : `${next.includes(id) ? 'checked' : 'unchecked'} ${id}`;
+  set({ quick: next });
+  if (id === 'reset') rt?.settings.clear(QUICK_KEY); else rt?.settings.set(QUICK_KEY, next);
+  logQuick(what, via);
+}
 
 /** List the rules that are off too, or only the ones that are on (remembered per device). */
 export function setShowOff(on?: boolean) {
@@ -281,7 +319,7 @@ export const showStepRow = (item: string, step: string) => set({ stepsOpen: setO
 export function toast(message: string, kind: 'success' | 'info' | 'warning' | 'danger' = 'success') { rt?.toast(message, kind, TITLE); }
 
 interface OpResult { ok: boolean; say?: string; item?: Item; step?: Step; row?: ArchiveRow; deleted?: string; rule?: Rule; added?: string[] }
-async function op(path: string, body: Record<string, unknown>, opts: { archive?: boolean; quiet?: boolean } = {}): Promise<OpResult | null> {
+async function op(path: string, body: Record<string, unknown>, opts: { archive?: boolean; quiet?: boolean; refused?: (message: string) => boolean } = {}): Promise<OpResult | null> {
   set({ busy: true });
   try {
     const r = await api.post<OpResult>(path, body);
@@ -290,7 +328,7 @@ async function op(path: string, body: Record<string, unknown>, opts: { archive?:
     if (!opts.quiet && r.say) toast(r.say, 'success');
     return r;
   } catch (e) {
-    toast((e as Error).message, 'danger');
+    if (!opts.refused?.((e as Error).message)) toast((e as Error).message, 'danger');
     return null;
   } finally { set({ busy: false }); }
 }
@@ -307,9 +345,20 @@ export const editStep = (id: string, step: string, patch: Partial<Pick<Step, 'ti
 export const removeStep = (id: string, step: string) => op('step-remove', { id, step });
 export const moveStep = (id: string, step: string, o: { to?: string; index?: number; delta?: number }) => op('step-move', { id, step, ...o }, { quiet: !o.to });
 export const toggleStep = (id: string, step: string) => op('step-done', { id, step }, { quiet: true });
-export const send = (id: string, to: 'pending' | 'queued', emergency = false) => op('send', { id, to, emergency });
+/** Send a plan on. A send to queued that finds the live queue full isn't sent: the small Queue full pop-up opens instead
+ *  (raise the limit and queue it, or cancel); the server's refusal opens it too when the page's state was behind. */
+export async function send(id: string, to: 'pending' | 'queued', emergency = false): Promise<OpResult | null> {
+  const it = byId(id);
+  const full = () => { rt?.openDialog(DIALOGS.queueFull, { id, emergency }); return true; };
+  if (to === 'queued' && it && it.status !== 'queued' && store.state?.control?.queueLimit?.full) { full(); return null; }
+  return op('send', { id, to, emergency }, { refused: (m) => m.startsWith(QUEUE_FULL) && full() });
+}
+/** The Queue full pop-up's Raise and queue: the new limit is saved and the build queued in one write (server send + limit). */
+export const sendRaised = (id: string, limit: number, emergency = false) => op('send', { id, to: 'queued', emergency, limit: Number(limit) });
 export const recall = (id: string, to: 'planned' | 'pending' = 'planned') => op('recall', { id, to });
 export const queueMove = (id: string, delta: -1 | 1) => op('queue-move', { id, delta }, { quiet: true });
+/** Move a queued build to a place in its queue (1 to N), or to its front / back (server queue-move); only queued builds move. */
+export const queueTo = (id: string, o: { place: number } | { to: 'front' | 'back' }) => op('queue-move', { id, ...o });
 export const archivePlan = (id: string, reason = '') => op('archive-item', { id, reason }, { archive: true }).then((r) => { if (r && store.selected === id) set({ selected: null }); return r; });
 export const archiveStep = (id: string, step: string) => op('archive-item', { id, step }, { archive: true });
 export const unarchive = (rowId: string) => op('unarchive', { id: rowId }, { archive: true }).then((r) => { if (r) set({ openRow: null }); return r; });
@@ -333,6 +382,18 @@ export const setBuildsAtOnce = (cap: number | string, why = '') => op('pipeline/
 /** Step slots (server pipeline/step-slots): how many step runs go at once across every build, 1 to 12 (default 6); a
  *  step starts only in a free slot, lowering it never stops a running step. */
 export const setStepSlots = (slots: number | string, why = '') => op('pipeline/step-slots', { slots: Number(slots), why: why || 'set from Build Studio' });
+/** Step time cap (server pipeline/step-cap): minutes a step runs before Brett is asked Kill it / Keep going on his phone
+ *  (5 to 240, default 30); a step is never stopped just for being over it. */
+export const setStepCap = (minutes: number | string, why = '') => op('pipeline/step-cap', { minutes: Number(minutes), why: why || 'set from Build Studio' });
+/** Queue limit (server pipeline/queue-limit): how many builds may sit in the queue at once (1 to 100, default 20); a send
+ *  past it is refused and the Queue full pop-up opens. Lowering it never unqueues a build. */
+export const setQueueLimit = (limit: number | string, why = '') => op('pipeline/queue-limit', { limit: Number(limit), why: why || 'set from Build Studio' });
+/** One loop-check limit (server pipeline/loop-check): repeats, errors or stallMinutes. */
+export const setLoopCheck = (limit: LoopLimit, n: number | string, why = '') => op('pipeline/loop-check', { [limit]: Number(n), why: why || 'set from Build Studio' });
+/** Kill it (server step-kill): the pipeline stops the running step; it takes its normal fix or retry path. */
+export const killStep = (id: string, step: string, why = '') => op('step-kill', { id, step, why: why || 'Kill it (Build Studio)' });
+/** Keep going (server step-keep): a step over its time cap runs on; asked again a cap later. */
+export const keepStep = (id: string, step: string) => op('step-keep', { id, step });
 
 /* ---------------------------------------------------------------- the rules table (each is the server route of the same name) */
 

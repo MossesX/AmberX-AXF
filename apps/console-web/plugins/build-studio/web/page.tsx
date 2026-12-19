@@ -115,3 +115,6 @@ export function ConfirmDeleteDialog({ props, close }: { props: Record<string, un
     </div>
   );
 }
+
+/** Customize menu (the last item of the right-click Settings submenu): the picker lives in menupicker.tsx. */
+export { MenuPickerDialog as QuickSettingsDialog } from './menupicker';

@@ -21,7 +21,12 @@ Console routes (console token or the wall's signed-in admin; `person` = the wall
   GET    presence                   is a phone paired and online, when did it last check in (MCP phone_status)
   GET    status                     presence, link, pairing, features, recorder, the approvals watcher
   GET    state                      status + devices + settings + recent commands + the console-control addresses
-  GET    settings · POST settings {features: {open_url|notify|approval|recorder|voice: bool}}
+  GET    settings · POST settings {features: {open_url|notify|approval|recorder|voice|popup|follow: bool}}
+  POST   popups {title, message?, details?, buttons:[{id,label,style?}], default?, timeoutSeconds?, source?, ref?, preset?}
+                                    raise a pop-up on the phone (popup@1, popups.py); custom kind only
+  GET    popups?state= · popups/{id}?wait=<s>   pop-ups with their delivery and answer (wait ≤ 60 s for the tap)
+  POST   popups/{id}/answer {button}  Brett's tap in the console's pop-up page                  person only
+  POST   popups/{id}/cancel          the raiser takes its question back
 
 Device routes (device_router, /api/plugins/phone-connect/device/…, no console token: `Authorization: Bearer tok_…` and
 `X-AXPP: axpp@1` on every call):
@@ -31,6 +36,9 @@ Device routes (device_router, /api/plugins/phone-connect/device/…, no console 
 
 A device token the console refuses is answered with a wire error whose `detail.reason` is "pair": the phone stops
 retrying with it (engine `linkVerdict`) and shows "Disconnected: tap to re-pair"; `status.link` says the same here.
+
+Capability axf.popup@1 (plugin_services): ask(spec, on_answer=?), get(), wait(), cancel(), list(); presets step-cap,
+loop-stopped, confirm. No method answers a pop-up.
 
 Capability axf.phone@1 (plugin_services): status(), presence(), available(), send(), open_url(), notify(), approval(),
 follow(), command(). Approve / deny / shelve are on none of these: an approval prompt is decided only by Brett's tap
@@ -50,6 +58,7 @@ import plugin_services
 
 from . import approvals
 from . import engine as E
+from . import popups
 from . import service as svc
 
 router = APIRouter()
@@ -265,6 +274,40 @@ async def post_settings(request: Request) -> Any:
     return {"ok": True, **S.save_settings(await body(request))}
 
 
+# ---- pop-ups (popup@1): any feature asks Brett something on the phone and gets his tap back
+
+@router.post("/popups")
+async def post_popup(request: Request) -> Any:
+    b = await body(request)
+    return answer(lambda: {"ok": True, "popup": popups.raise_popup(b, actor(request), str(b.pop("deviceId", "") or ""))})
+
+
+@router.get("/popups")
+def get_popups(state: str = "", limit: int = 50) -> Any:
+    return answer(lambda: {"ok": True, "popups": popups.popups(state if state in popups.STATES else "", max(1, min(limit, 200))), "presets": popups.PRESETS})
+
+
+@router.get("/popups/{pid}")
+async def get_popup(pid: str, wait: int = 0) -> Any:
+    """?wait=<seconds> (≤ 60) holds until the pop-up is answered, expired or cancelled."""
+    try:
+        return {"ok": True, "popup": await run_in_threadpool(popups.wait, pid, wait)}
+    except svc.PhoneError as e:
+        return JSONResponse({"ok": False, "error": e.err}, status_code=HTTP.get(e.err["code"], 400))
+
+
+@router.post("/popups/{pid}/answer")
+async def post_popup_answer(pid: str, request: Request) -> Any:
+    """personOnly: Brett's own tap in the console's pop-up page. The console token is refused."""
+    b = await body(request)
+    return answer(lambda: {"ok": True, "popup": popups.answer(pid, b.get("button"), actor(request))})
+
+
+@router.post("/popups/{pid}/cancel")
+def post_popup_cancel(pid: str, request: Request) -> Any:
+    return answer(lambda: {"ok": True, "popup": popups.cancel(pid, actor(request))})
+
+
 # ---- the phone's link (device_router: no console token, the device token on every call)
 
 def _token(headers: Any) -> str:
@@ -368,5 +411,6 @@ device_router.include_router(overlay_menu.device_router)
 # ---- capability
 
 plugin_services.provide("axf.phone@1", svc.PhoneCapability(), folder="phone-connect")
+plugin_services.provide("axf.popup@1", popups.PopupCapability(), folder="phone-connect")
 svc.ensure_health()
 approvals.start()

@@ -66,6 +66,18 @@ SLOTS_CFG = CONTROL["stepSlots"]
 SLOTS_MIN = max(1, int(SLOTS_CFG["min"]))
 SLOTS_MAX = max(SLOTS_MIN, int(SLOTS_CFG["max"]))
 SLOTS = min(SLOTS_MAX, max(SLOTS_MIN, int(SLOTS_CFG["default"])))   # the default; the setting on the store wins (step_slots)
+STEP_CAP_CFG = CONTROL["stepCap"]
+STEP_CAP_MIN = max(1, int(STEP_CAP_CFG["min"]))
+STEP_CAP_MAX = max(STEP_CAP_MIN, int(STEP_CAP_CFG["max"]))
+STEP_CAP = min(STEP_CAP_MAX, max(STEP_CAP_MIN, int(STEP_CAP_CFG["default"])))   # minutes; the setting on the store wins (step_cap)
+QLIMIT_CFG = CONTROL["queueLimit"]
+QLIMIT_MIN = max(1, int(QLIMIT_CFG["min"]))
+QLIMIT_MAX = max(QLIMIT_MIN, int(QLIMIT_CFG["max"]))
+QLIMIT = min(QLIMIT_MAX, max(QLIMIT_MIN, int(QLIMIT_CFG["default"])))   # the default; the setting on the store wins (queue_limit)
+QUEUE_FULL = "Queue full"   # how a send past the queue limit is refused (the page opens its Queue full pop-up on it)
+LOOP_CFG = CONTROL["loopCheck"]
+LOOP_KEYS = ("repeats", "errors", "stallMinutes")
+LOOP = {k: min(int(LOOP_CFG[k]["max"]), max(int(LOOP_CFG[k]["min"]), int(LOOP_CFG[k]["default"]))) for k in LOOP_KEYS}
 STARTS = set(CONTROL["starts"])
 FIX_CAP = max(1, int(CONTROL.get("fixCap", 3)))
 EMERGENCY_SLOTS = max(0, int((CONTROL.get("emergency") or {}).get("slots", 0)))   # extra live slots only emergency sends use
@@ -632,8 +644,10 @@ def allowed_studio(status: str) -> list[str]:
 
 
 def send(doc: dict, ref: Any, to: str, *, emergency: bool = False, by: str = "", why: str = "", lane: str = "live",
-         land: bool = False) -> dict:
+         land: bool = False, limit: Any = None) -> dict:
     """planned → pending | queued, pending → queued; `emergency` (queued only) puts it at the front of the queue.
+    A send to the live queue that finds it full (queue_limit) is refused with QUEUE_FULL and nothing is queued; `limit`
+    sets the queue limit to it first (logged), so "Raise and queue" is one write.
     `lane: "test"` (queued only) sends it to the test lane's queue instead of the live one (contract.json → lanes);
     `land: true` (test lane only) lets that test build land on main once CI is green (lanes.test.land)."""
     it = find(doc, ref)
@@ -655,6 +669,12 @@ def send(doc: dict, ref: Any, to: str, *, emergency: bool = False, by: str = "",
         raise Refused(f"{it['title']!r} is {frm}: it can go to {', '.join(allowed_studio(frm)) or 'nothing from here (only the pipeline moves it)'}", "conflict")
     if to == "queued" and not it["steps"]:
         raise Refused(f"{it['title']!r} has no steps: add at least one before queueing it", "invalid")
+    if to == "queued" and frm != "queued" and lane == "live":
+        if limit is not None:
+            set_queue_limit(doc, limit, by=by, why=f"raised to queue {it['title']}")
+        ql = queue_limit(doc)
+        if ql["full"]:
+            raise Refused(f"{QUEUE_FULL} ({ql['count']} of {ql['limit']}): {it['title']!r} was not queued. Raise the queue limit to queue it.", "conflict")
     at = now()
     it["status"], it["statusAt"], it["sentAt"] = to, at, at
     if frm != "queued":
@@ -734,6 +754,8 @@ def _stopped(doc: dict, it: dict, report: dict, by: str) -> dict:
         it["sentAt"] = ""
     for st in it["steps"]:
         st["status"], st["done"], st["result"], st["updatedAt"] = "todo", False, "", at
+        for k in ("runAt", "overtime", "kill", "watch", "stuck"):
+            st.pop(k, None)
     it.pop("pr", None)
     it["build"] = {"stopped": {"at": at, "by": stop.get("by") or by, "from": frm, "to": stop["to"], "why": stop.get("why") or "",
                                "branch": _text(old.get("branch"), 200),
@@ -764,6 +786,49 @@ def nudge_queue(doc: dict, ref: Any, delta: int) -> dict:
     it["queueRank"], q[j]["queueRank"] = q[j]["queueRank"], it["queueRank"]
     if it["queueRank"] == q[j]["queueRank"]:
         it["queueRank"] += 0.5 if delta > 0 else -0.5
+    _touch(it)
+    return it
+
+
+def queue_places(doc: dict, ref: Any) -> dict:
+    """Where a queued build sits and the places it may take (1-based, in its lane's whole queue): emergency sends stay
+    ahead of the rest, so a build moves only inside its own group. {place, size, first, last}."""
+    it = find(doc, ref)
+    if it["status"] != "queued":
+        raise Refused(f"{it['title']!r} is {it['status']}: only a queued build moves in the queue (one that has started can't)", "conflict")
+    q = queue(doc, lane_of(it))
+    ems = sum(1 for x in q if x["emergency"])
+    first, last = (1, ems) if it["emergency"] else (ems + 1, len(q))
+    return {"place": next(n for n, x in enumerate(q, 1) if x["id"] == it["id"]), "size": len(q), "first": first, "last": last}
+
+
+def move_queue(doc: dict, ref: Any, place: Any = None, *, to: str = "", delta: int = 0, by: str = "") -> dict:
+    """Move a queued build to a place in its lane's queue: `place` (1 to N), `to` front | back (of its group: emergency
+    sends stay ahead), or `delta` -1 | 1. The others shift; the pipeline takes them in the new order (queue). Logged on
+    the build's history (who, when, from place, to place)."""
+    it = find(doc, ref)
+    pl = queue_places(doc, it["id"])
+    if to:
+        if to not in ("front", "back"):
+            raise Refused("to is front or back", "invalid")
+        want = pl["first"] if to == "front" else pl["last"]
+    elif delta:
+        want = pl["place"] + (1 if delta > 0 else -1)
+    else:
+        want = _range_value(place, 1, max(1, pl["size"]))
+        if want is None:
+            raise Refused(f"place is a whole number from 1 to {pl['size']} (the builds in the queue)", "invalid")
+    if not pl["first"] <= want <= pl["last"]:
+        if delta:
+            return it
+        raise Refused(f"{it['title']!r} can take places {pl['first']} to {pl['last']}: " + ("emergency sends stay ahead of the rest" if not it["emergency"] else "an emergency send stays ahead of the rest"), "conflict")
+    if want == pl["place"]:
+        return it
+    q = [x for x in queue(doc, lane_of(it)) if x["id"] != it["id"]]
+    q.insert(want - 1, it)
+    for n, x in enumerate(q):   # one clean rank per place, in the new order
+        x["queueRank"] = float(n)
+    _history(it, "queued", "queued", by, f"queue place {pl['place']} → {want}")
     _touch(it)
     return it
 
@@ -811,6 +876,15 @@ def norm_control(c: Any) -> dict:
     if _slots_value(c.get("stepSlots")) is not None:   # unset = contract.json's default
         out["stepSlots"] = _slots_value(c.get("stepSlots"))
     out["stepSlotsLog"] = _cap_log(c.get("stepSlotsLog"), _slots_value, SLOTS)
+    if _step_cap_value(c.get("stepCap")) is not None:   # unset = contract.json's default
+        out["stepCap"] = _step_cap_value(c.get("stepCap"))
+    out["stepCapLog"] = _cap_log(c.get("stepCapLog"), _step_cap_value, STEP_CAP)
+    lc = c.get("loopCheck") if isinstance(c.get("loopCheck"), dict) else {}
+    out["loopCheck"] = {k: _loop_value(k, lc[k]) for k in LOOP_KEYS if _loop_value(k, lc.get(k)) is not None}
+    out["loopCheckLog"] = _loop_log(c.get("loopCheckLog"))
+    if _qlimit_value(c.get("queueLimit")) is not None:   # unset = contract.json's default
+        out["queueLimit"] = _qlimit_value(c.get("queueLimit"))
+    out["queueLimitLog"] = _cap_log(c.get("queueLimitLog"), _qlimit_value, QLIMIT)
     return out
 
 
@@ -824,7 +898,7 @@ def step_runs(doc: dict) -> list[dict]:
         for n, st in enumerate(it.get("steps") or [], 1):
             if st.get("status") == "running":
                 out.append({"id": it["id"], "title": it["title"], "lane": lane_of(it), "step": st["id"], "stepTitle": st.get("title") or "",
-                            "n": n, "since": st.get("updatedAt") or "", "model": st.get("model") or "", "result": _text(st.get("result"), 300)})
+                            "n": n, "since": st.get("runAt") or st.get("updatedAt") or "", "model": st.get("model") or "", "result": _text(st.get("result"), 300)})
     return sorted(out, key=lambda r: r["since"])
 
 
@@ -881,18 +955,21 @@ def control(doc: dict, lane: str = "live") -> dict:
         active = len(active_in(doc, "test"))
         room = 0 if c["paused"] else max(0, TEST_CAP - active)
         return {**c, "lane": "test", "cap": TEST_CAP, "capDefault": TEST_CAP, "capMin": TEST_CAP, "capMax": TEST_CAP, "capLog": [],
-                "fixCap": TEST_FIX_CAP, "active": active, "room": room, "stepSlots": step_slots(doc),
+                "fixCap": TEST_FIX_CAP, "active": active, "room": room, "stepSlots": step_slots(doc), "stepCap": step_cap(doc), "loopCheck": loop_check(doc),
                 "startable": len(_pick(doc, "test", room, room)[0]), "held": _pick(doc, "test", 10 ** 6, 10 ** 6)[1]}
     c = norm_control(doc.get("control"))
     cap = c.pop("cap", CAP)
     log = c.pop("capLog")
     c.pop("stepSlots", None), c.pop("stepSlotsLog", None)   # shown whole as `stepSlots` (step_slots)
+    for k in ("stepCap", "stepCapLog", "loopCheck", "loopCheckLog", "queueLimit", "queueLimitLog"):
+        c.pop(k, None)   # shown whole as `stepCap`, `loopCheck` and `queueLimit` (step_cap, loop_check, queue_limit)
     running = active_in(doc, "live")
     active = len(running)
     room = 0 if c["paused"] else max(0, cap - active)
     em_room = 0 if c["paused"] else max(0, cap + EMERGENCY_SLOTS - active)
     return {**c, "lane": "live", "cap": cap, "capDefault": CAP, "capMin": CAP_MIN, "capMax": CAP_MAX, "capLog": log, "fixCap": FIX_CAP,
-            "active": active, "room": room, "stepSlots": step_slots(doc), "emergencySlots": EMERGENCY_SLOTS,
+            "active": active, "room": room, "stepSlots": step_slots(doc), "stepCap": step_cap(doc), "loopCheck": loop_check(doc), "queueLimit": queue_limit(doc),
+            "emergencySlots": EMERGENCY_SLOTS,
             "emergencyActive": sum(1 for it in running if it.get("emergencyLane")), "emergencyRoom": em_room,
             "startable": len(_pick(doc, "live", room, em_room)[0]), "held": _pick(doc, "live", 10 ** 6, 10 ** 6)[1]}
 
@@ -1043,7 +1120,7 @@ def set_paused(doc: dict, paused: bool, *, by: str = "", why: str = "", lane: st
         doc.setdefault("laneControl", {})["test"] = {"paused": bool(paused), "why": _text(why, 400), "by": _text(by, 120), "at": now()}
         return control(doc, "test")
     keep = norm_control(doc.get("control"))
-    doc["control"] = {**{k: keep[k] for k in ("cap", "capLog", "stepSlots", "stepSlotsLog") if k in keep},
+    doc["control"] = {**{k: keep[k] for k in ("cap", "capLog", "stepSlots", "stepSlotsLog", "stepCap", "stepCapLog", "loopCheck", "loopCheckLog", "queueLimit", "queueLimitLog") if k in keep},
                       "paused": bool(paused), "why": _text(why, 400), "by": _text(by, 120), "at": now()}
     return control(doc)
 
@@ -1076,6 +1153,340 @@ def set_step_slots(doc: dict, slots: Any, *, by: str = "", why: str = "") -> dic
     c["stepSlots"] = n
     doc["control"] = c
     return control(doc)
+
+
+# ── the queue limit (contract.json → pipelineControl.queueLimit) ───────────────────────────────────────────────────
+
+def _qlimit_value(v: Any) -> int | None:
+    """A stored or asked-for queue limit, in contract.json's range; None when it isn't one."""
+    return _range_value(v, QLIMIT_MIN, QLIMIT_MAX)
+
+
+def queue_limit(doc: dict) -> dict:
+    """The live queue's limit as the page reads it: {limit, default, min, max, choices, log, count (builds queued now),
+    full (count at or over the limit: a new send is refused), room}."""
+    c = norm_control(doc.get("control"))
+    n = c.get("queueLimit", QLIMIT)
+    count = len(queue(doc, "live"))
+    return {"limit": n, "default": QLIMIT, "min": QLIMIT_MIN, "max": QLIMIT_MAX,
+            "choices": [int(x) for x in QLIMIT_CFG.get("choices") or [] if _qlimit_value(x) is not None],
+            "log": c["queueLimitLog"], "count": count, "full": count >= n, "room": max(0, n - count)}
+
+
+def set_queue_limit(doc: dict, limit: Any, *, by: str = "", why: str = "") -> dict:
+    """How many builds may sit in the live queue at once (contract.json → pipelineControl.queueLimit's range). Lowering
+    it never unqueues a build: new sends wait until the queue is under it. Every change is logged: who, when, from, to."""
+    n = _qlimit_value(limit)
+    if n is None:
+        raise Refused(f"the queue limit is a whole number from {QLIMIT_MIN} to {QLIMIT_MAX}", "invalid")
+    c = norm_control(doc.get("control"))
+    old = c.get("queueLimit", QLIMIT)
+    if n != old:
+        c["queueLimitLog"] = (c["queueLimitLog"] + [{"from": old, "to": n, "by": _text(by, 120), "at": now(), "why": _text(why, 400)}])[-CAP_LOG_MAX:]
+    c["queueLimit"] = n
+    doc["control"] = c
+    return control(doc)
+
+
+# ── the step time cap and the loop check (contract.json → pipelineControl.stepCap, loopCheck) ────────────────────────
+#
+# Brett, Dec 18 2026: "I don't want to kill it unless it's like stuck in some kind of nasty loop." A step past the cap is
+# only marked and asked about (a pop-up on his phone: Kill it / Keep going; no answer = it keeps running). A step is
+# stopped on its own only when the loop check finds it stuck. Stopping is the step's `kill` (what the pipeline reads:
+# it stops the run and reports the step failed, and the step takes its normal fix or retry path).
+#
+# On a running step:  runAt      when this run started (the report that moved it to running)
+#                     overtime   {since, asks, askedAt, nextAt, answer: "" | keep | kill, answeredBy, answeredAt, popup}
+#                     watch      {last, repeats, error, errors, progress, progressAt}   what the loop check has seen
+#                     kill       {reason: asked | loop, what, by, at, via}               asked to stop, until it stops
+# On any step:        stuck      {what, at}   'Stuck in a loop' and what it kept repeating (cleared when it runs again)
+#
+# Anything the page or Brett's phone must hear about is put on doc["_notify"] ({kind: ask | loop | kill, …}); the
+# server takes it off after the write and raises the pop-up (popup@1) or tells the pipeline (no I/O here).
+
+KILL_REASONS = ("asked", "loop")
+
+
+def _range_value(v: Any, lo: int, hi: int) -> int | None:
+    if isinstance(v, bool):
+        return None
+    try:
+        n = int(str(v).strip()) if not isinstance(v, int) else v
+    except (TypeError, ValueError):
+        return None
+    return n if lo <= n <= hi else None
+
+
+def _step_cap_value(v: Any) -> int | None:
+    """A stored or asked-for step time cap in minutes, in contract.json's range; None when it isn't one."""
+    return _range_value(v, STEP_CAP_MIN, STEP_CAP_MAX)
+
+
+def _loop_value(key: str, v: Any) -> int | None:
+    """One loop-check limit (repeats, errors, stallMinutes) in contract.json's range; None when it isn't one."""
+    if key not in LOOP_KEYS:
+        return None
+    return _range_value(v, int(LOOP_CFG[key]["min"]), int(LOOP_CFG[key]["max"]))
+
+
+def _loop_log(v: Any) -> list[dict]:
+    out = []
+    for e in v if isinstance(v, list) else []:
+        if isinstance(e, dict) and e.get("limit") in LOOP_KEYS and _loop_value(e["limit"], e.get("to")) is not None:
+            out.append({"limit": e["limit"], "from": _loop_value(e["limit"], e.get("from")) or LOOP[e["limit"]], "to": _loop_value(e["limit"], e["to"]),
+                        "by": _text(e.get("by"), 120), "at": _text(e.get("at"), 40), "why": _text(e.get("why"), 400)})
+    return out[-CAP_LOG_MAX:]
+
+
+def step_cap(doc: dict) -> dict:
+    """The step time cap as the page reads it: {minutes, default, min, max, choices, log, over: [over_time rows]}."""
+    c = norm_control(doc.get("control"))
+    return {"minutes": c.get("stepCap", STEP_CAP), "default": STEP_CAP, "min": STEP_CAP_MIN, "max": STEP_CAP_MAX,
+            "choices": [int(x) for x in STEP_CAP_CFG.get("choices") or [] if _step_cap_value(x) is not None], "log": c["stepCapLog"], "over": over_time(doc)}
+
+
+def loop_check(doc: dict) -> dict:
+    """The loop check's limits as the page reads them: {repeats, errors, stallMinutes, limits: {key: {label, default,
+    min, max, choices}}, log, stuck: [steps marked stuck in a loop]}."""
+    c = norm_control(doc.get("control"))
+    vals = {k: c["loopCheck"].get(k, LOOP[k]) for k in LOOP_KEYS}
+    limits = {k: {"label": LOOP_CFG[k].get("label") or k, "default": LOOP[k], "min": int(LOOP_CFG[k]["min"]), "max": int(LOOP_CFG[k]["max"]),
+                  "choices": [int(x) for x in LOOP_CFG[k].get("choices") or [] if _loop_value(k, x) is not None]} for k in LOOP_KEYS}
+    stuck = [{"id": it["id"], "title": it["title"], "step": st["id"], "n": n, "stepTitle": st["title"], **st["stuck"]}
+             for it in doc["items"] for n, st in enumerate(it.get("steps") or [], 1) if isinstance(st.get("stuck"), dict)]
+    return {**vals, "limits": limits, "log": c["loopCheckLog"], "stuck": stuck}
+
+
+def set_step_cap(doc: dict, minutes: Any, *, by: str = "", why: str = "") -> dict:
+    """How long a step may run before Brett is asked about it (minutes, contract.json → pipelineControl.stepCap's
+    range). A step already asked about is asked again on its own schedule (a cap after his last answer). Logged."""
+    n = _step_cap_value(minutes)
+    if n is None:
+        raise Refused(f"the step time cap is a whole number of minutes from {STEP_CAP_MIN} to {STEP_CAP_MAX}", "invalid")
+    c = norm_control(doc.get("control"))
+    old = c.get("stepCap", STEP_CAP)
+    if n != old:
+        c["stepCapLog"] = (c["stepCapLog"] + [{"from": old, "to": n, "by": _text(by, 120), "at": now(), "why": _text(why, 400)}])[-CAP_LOG_MAX:]
+    c["stepCap"] = n
+    doc["control"] = c
+    return control(doc)
+
+
+def set_loop_check(doc: dict, patch: Any, *, by: str = "", why: str = "") -> dict:
+    """Change one or more loop-check limits: {repeats?, errors?, stallMinutes?} (contract.json → pipelineControl.loopCheck
+    ranges). Refused whole when any is outside its range. Every changed limit is logged (which, from, to, who, when)."""
+    if not isinstance(patch, dict) or not any(k in patch for k in LOOP_KEYS):
+        raise Refused(f"say which loop-check limit to set: {', '.join(LOOP_KEYS)}", "invalid")
+    c = norm_control(doc.get("control"))
+    new = {}
+    for k in LOOP_KEYS:
+        if k in patch:
+            n = _loop_value(k, patch[k])
+            if n is None:
+                raise Refused(f"the loop check's {LOOP_CFG[k].get('label') or k} is a whole number from {LOOP_CFG[k]['min']} to {LOOP_CFG[k]['max']}", "invalid")
+            new[k] = n
+    at = now()
+    for k, n in new.items():
+        old = c["loopCheck"].get(k, LOOP[k])
+        if n != old:
+            c["loopCheckLog"] = (c["loopCheckLog"] + [{"limit": k, "from": old, "to": n, "by": _text(by, 120), "at": at, "why": _text(why, 400)}])[-CAP_LOG_MAX:]
+        c["loopCheck"][k] = n
+    doc["control"] = c
+    return control(doc)
+
+
+def _ms(iso: Any) -> float | None:
+    try:
+        return datetime.fromisoformat(str(iso).replace("Z", "+00:00")).timestamp() * 1000
+    except (TypeError, ValueError):
+        return None
+
+
+def _iso(ms: float) -> str:
+    return datetime.fromtimestamp(ms / 1000, timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def _mins(ms: float) -> int:
+    return max(0, int(ms // 60000))
+
+
+def ran_for(st: dict, at_ms: float | None = None) -> float:
+    """How long a running step's current run has gone (ms): from runAt (else its last change)."""
+    start = _ms(st.get("runAt")) or _ms(st.get("updatedAt"))
+    t = at_ms if at_ms is not None else _ms(now())
+    return max(0.0, (t or 0) - (start or t or 0))
+
+
+def over_time(doc: dict, at_ms: float | None = None) -> list[dict]:
+    """Every running step past the step time cap (or already marked over time by the clock's pass): {id, title, step, n,
+    stepTitle, runAt, minutes, cap, asks, answer, kill}."""
+    cap = norm_control(doc.get("control")).get("stepCap", STEP_CAP)
+    out = []
+    for it in doc["items"]:
+        if it["status"] not in IN_PIPELINE:
+            continue
+        for n, st in enumerate(it.get("steps") or [], 1):
+            if st.get("status") == "running" and (isinstance(st.get("overtime"), dict) or ran_for(st, at_ms) >= cap * 60000):
+                ot = st.get("overtime") or {}
+                out.append({"id": it["id"], "title": it["title"], "step": st["id"], "n": n, "stepTitle": st.get("title") or "", "runAt": st.get("runAt") or st.get("updatedAt") or "",
+                            "minutes": _mins(ran_for(st, at_ms)), "cap": cap, "asks": int(ot.get("asks") or 0), "askedAt": ot.get("askedAt") or "", "answer": ot.get("answer") or "",
+                            **({"kill": st["kill"]} if isinstance(st.get("kill"), dict) else {})})
+    return out
+
+
+def _notify(doc: dict, kind: str, it: dict, st: dict, **extra: Any) -> None:
+    n = next((i for i, x in enumerate(it.get("steps") or [], 1) if x["id"] == st["id"]), 0)
+    doc.setdefault("_notify", []).append({"kind": kind, "id": it["id"], "title": it["title"], "step": st["id"], "n": n, "stepTitle": st.get("title") or "", **extra})
+
+
+def _step_line(it: dict, st: dict, by: str, text: str) -> None:
+    """One line in the build's history (and its test-log run) about one step: logged who / when / what."""
+    _history(it, it["status"], it["status"], by, text)
+
+
+def _running_step(doc: dict, ref: Any, step: Any) -> tuple[dict, dict, int]:
+    it = find(doc, ref)
+    i, st = find_step(it, step)
+    if it["status"] not in IN_PIPELINE or st.get("status") != "running":
+        raise Refused(f"step {i + 1} of {it['title']!r} isn't running", "conflict")
+    return it, st, i + 1
+
+
+def step_kill(doc: dict, ref: Any, step: Any, *, by: str = "", why: str = "", via: str = "", reason: str = "asked", what: str = "") -> dict:
+    """Ask the pipeline to stop one running step (Kill it): the step's `kill`, which the pipeline reads; it stops the
+    run and reports the step failed, and the step takes its normal fix or retry path. Refused when it isn't running or
+    is already being stopped."""
+    it, st, n = _running_step(doc, ref, step)
+    if isinstance(st.get("kill"), dict):
+        raise Refused(f"step {n} of {it['title']!r} is already being stopped (asked by {st['kill'].get('by') or 'someone'} at {st['kill'].get('at')})", "conflict")
+    at = now()
+    reason = reason if reason in KILL_REASONS else "asked"
+    st["kill"] = {"reason": reason, "what": _text(what or why, 400), "by": _text(by, 120), "at": at, "via": _text(via, 40)}
+    if reason == "asked" and isinstance(st.get("overtime"), dict):
+        st["overtime"] = {**st["overtime"], "answer": "kill", "answeredBy": _text(by, 120), "answeredAt": at}
+    mins = _mins(ran_for(st))
+    say = (f"step {n} ({st['title']}) stopped: stuck in a loop: {_text(what, 300)}" if reason == "loop"
+           else f"step {n} ({st['title']}) asked to stop after {mins} min{': ' + _text(why, 300) if why else ''}")
+    _step_line(it, st, by, say)
+    _log(doc, it, "step", say, by, {"id": st["id"], "kill": reason})
+    _notify(doc, "kill", it, st, reason=reason, what=_text(what or why, 400), minutes=mins, by=_text(by, 120))
+    _touch(it)
+    return it
+
+
+def step_keep(doc: dict, ref: Any, step: Any, *, by: str = "", via: str = "") -> dict:
+    """Keep going: let a step that is over its time cap run, and ask again after another cap's worth of time."""
+    it, st, n = _running_step(doc, ref, step)
+    cap = norm_control(doc.get("control")).get("stepCap", STEP_CAP)
+    if ran_for(st) < cap * 60000 and not isinstance(st.get("overtime"), dict):
+        raise Refused(f"step {n} of {it['title']!r} has run {_mins(ran_for(st))} min, under the {cap} min cap: nothing to keep going", "conflict")
+    if isinstance(st.get("kill"), dict):
+        raise Refused(f"step {n} of {it['title']!r} is already being stopped", "conflict")
+    at = now()
+    ot = st.get("overtime") if isinstance(st.get("overtime"), dict) else {"since": at, "asks": 0}
+    st["overtime"] = {**ot, "answer": "keep", "answeredBy": _text(by, 120), "answeredAt": at, "nextAt": _iso((_ms(at) or 0) + cap * 60000)}
+    say = f"step {n} ({st['title']}) over its {cap} min cap: keep going (asked again in {cap} min)"
+    _step_line(it, st, by, say)
+    _log(doc, it, "step", say, by, {"id": st["id"], "overtime": "keep"})
+    _touch(it)
+    return it
+
+
+def _loop_stop(doc: dict, it: dict, st: dict, what: str, by: str = "loop check") -> None:
+    if isinstance(st.get("kill"), dict):
+        return
+    at = now()
+    st["stuck"] = {"what": _text(what, 400), "at": at}
+    step_kill(doc, it["id"], st["id"], by=by, reason="loop", what=what, via="loop check")
+    doc["_notify"][-1]["kind"] = "loop"
+
+
+def _progress_key(p: Any) -> str:
+    if isinstance(p, dict):
+        return json.dumps({k: p[k] for k in sorted(p) if k in ("files", "commits", "sha", "changed")}, sort_keys=True, default=str)[:400]
+    return _text(p, 400) if p not in (None, "") else ""
+
+
+def step_watch(doc: dict, it: dict, st: dict, sr: dict, was: str, at: str) -> None:
+    """What one step report means for the time cap and the loop check (called by pipeline_report for every step in a
+    report). Moving into running starts a run (runAt, a fresh watch, no marks); leaving running ends it (the kill, the
+    over-time ask and the watch are done; 'Stuck in a loop' stays to read). While it runs, the report's `doing` (what
+    it is doing now), `error` and `progress` ({files, commits, sha}) are what the loop check counts."""
+    if st["status"] == "running" and was != "running":
+        st["runAt"] = at
+        st["watch"] = {"last": "", "repeats": 0, "error": "", "errors": 0, "progress": "", "progressAt": at}
+        for k in ("overtime", "kill", "stuck"):
+            st.pop(k, None)
+    if st["status"] != "running":
+        if isinstance(st.get("kill"), dict) and was == "running":
+            _step_line(it, st, "pipeline", f"step {next((i for i, x in enumerate(it['steps'], 1) if x is st), 0)} ({st['title']}) stopped ({st['status']})")
+        for k in ("overtime", "kill", "watch"):
+            st.pop(k, None)
+        return
+    w = st.get("watch") if isinstance(st.get("watch"), dict) else {"last": "", "repeats": 0, "error": "", "errors": 0, "progress": "", "progressAt": st.get("runAt") or at}
+    lim = {**LOOP, **norm_control(doc.get("control"))["loopCheck"]}
+    pk = _progress_key(sr.get("progress"))
+    if pk and pk != w.get("progress"):   # real progress: new file changes or commits
+        w.update(progress=pk, progressAt=at, repeats=0, errors=0, last="", error="")
+    act = " ".join(_text(sr.get("doing"), 400).split())   # only what the pipeline says it is doing (a re-sent result is no loop)
+    if act:
+        w["repeats"], w["last"] = (int(w.get("repeats") or 0) + 1, act) if act == w.get("last") else (1, act)
+    err = " ".join(_text(sr.get("error"), 400).split())
+    if err:
+        w["errors"], w["error"] = (int(w.get("errors") or 0) + 1, err) if err == w.get("error") else (1, err)
+    st["watch"] = w
+    if w["repeats"] >= lim["repeats"]:
+        _loop_stop(doc, it, st, f"kept doing the same thing {w['repeats']} times in a row: {w['last']}")
+    elif w["errors"] >= lim["errors"]:
+        _loop_stop(doc, it, st, f"hit the same error {w['errors']} times: {w['error']}")
+
+
+def time_check(doc: dict, at: str = "") -> list[dict]:
+    """The clock's pass over every running step (the server runs it every minute, and on POST pipeline/time-check):
+    a step with no real progress for the loop check's stallMinutes is stopped as stuck in a loop (only a run whose
+    reports carry `progress`: one that never says can't be told and is never stopped for it); a step past the step
+    time cap is marked over time and Brett is asked (once, then a cap after each answer or ask; never while it is
+    being stopped). Never stops a step for being over time. Returns what it did ([{kind, id, step, …}])."""
+    at = at or now()
+    t = _ms(at) or 0
+    c = norm_control(doc.get("control"))
+    cap = c.get("stepCap", STEP_CAP)
+    stall = c["loopCheck"].get("stallMinutes", LOOP["stallMinutes"])
+    before = len(doc.get("_notify") or [])
+    for it in doc["items"]:
+        if it["status"] not in IN_PIPELINE:
+            continue
+        for st in it.get("steps") or []:
+            if st.get("status") != "running" or isinstance(st.get("kill"), dict):
+                continue
+            w = st.get("watch") if isinstance(st.get("watch"), dict) else {}
+            # no progress: only for a run whose reports carry `progress` (one that never says can't be told, never stopped)
+            quiet = t - (_ms(w.get("progressAt")) or t) if w.get("progress") else 0
+            if quiet >= stall * 60000:
+                _loop_stop(doc, it, st, f"no real progress (no new file changes or commits) for {_mins(quiet)} min")
+                continue
+            ran = ran_for(st, t)
+            if ran < cap * 60000:
+                continue
+            ot = st.get("overtime") if isinstance(st.get("overtime"), dict) else None
+            if ot and (_ms(ot.get("nextAt")) or 0) > t:
+                continue
+            asks = int((ot or {}).get("asks") or 0) + 1
+            st["overtime"] = {**(ot or {"since": at}), "asks": asks, "askedAt": at, "nextAt": _iso(t + cap * 60000), "answer": ""}
+            n = next(i for i, x in enumerate(it["steps"], 1) if x is st)
+            say = f"step {n} ({st['title']}) over its time cap: running {_mins(ran)} min of {cap}" + (f" (asked {asks} times)" if asks > 1 else "")
+            _step_line(it, st, "time cap", say)
+            _log(doc, it, "step", say, "time cap", {"id": st["id"], "overtime": asks})
+            _notify(doc, "ask", it, st, minutes=_mins(ran), cap=cap, asks=asks)
+            _touch(it)
+    return list((doc.get("_notify") or [])[before:])
+
+
+def kills(doc: dict) -> list[dict]:
+    """Every running step asked to stop (what the pipeline must stop now): [{id, title, step, n, stepTitle, reason, what, by, at}]."""
+    return [{"id": it["id"], "title": it["title"], "step": st["id"], "n": n, "stepTitle": st.get("title") or "", **st["kill"]}
+            for it in doc["items"] if it["status"] in IN_PIPELINE for n, st in enumerate(it.get("steps") or [], 1)
+            if st.get("status") == "running" and isinstance(st.get("kill"), dict)]
 
 
 # ── the pipeline's side: what it reports (only the pipeline moves these statuses) ─────────────────────────────────────
@@ -1188,6 +1599,7 @@ def pipeline_report(doc: dict, report: dict, by: str = "pipeline") -> dict:
         _i, st = find_step(it, sr.get("id"))
         if sr.get("status") not in STEP_STATUSES:
             raise Refused(f"step status is one of {', '.join(STEP_STATUSES)}", "invalid")
+        was = st.get("status")
         st["status"], st["done"] = sr["status"], sr["status"] == "done"
         if "result" in sr:
             st["result"] = _text(sr["result"], 4000)
@@ -1198,6 +1610,7 @@ def pipeline_report(doc: dict, report: dict, by: str = "pipeline") -> dict:
         if "after" in sr:
             st["after"] = [x for x in _after(sr["after"]) if x != st["id"]]
         st["updatedAt"] = at
+        step_watch(doc, it, st, sr, was, at)   # the time cap and the loop check (contract.json → pipelineControl.stepCap, loopCheck)
     if report.get("note"):
         b["pipeline"] = {**(b.get("pipeline") or {}), "note": _text(report["note"], 400), "at": at}
     _log_report(doc, it, report, by)

@@ -12,8 +12,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ANIM_SERVICE, MENUS_SERVICE, animAttrs, animProvider, buildKey, contributeMenu, contributedItems, paintGridRows, provideMenus, stepKey } from './web/anim.ts';
 import { slotView, slotViews } from './web/slotinfo.ts';
-import { STATUS_ORDER, defaultOrder, hiddenDiffers, nextHidden, queuedAt, shortStamp, statusRank, timesLine } from './web/orchorder.ts';
-import { BIT_TONES, STEP_TONE, findStep, openKey, openSteps, rowClick, setAll, setOpen, slotOf, stepBits, stepStatus } from './web/steprows.ts';
+import { STATUS_ORDER, defaultOrder, dropPlace, hiddenDiffers, nextHidden, queuePlaces, queuedAt, raisedLimit, shortStamp, statusRank, timesLine } from './web/orchorder.ts';
+import { QUICK, QUICK_DEFAULT, QUICK_GROUPS, allQuick, bindQuickSource, nextPicked, pickedQuick, quickById, quickEntry, registryQuick, screenLinks, settingsSubmenu, type QuickView } from './web/settingsmenu.ts';
+import { BIT_TONES, STEP_TONE, findStep, openKey, openSteps, overTime, rowClick, runMarks, setAll, setOpen, slotOf, stepBits, stepStatus } from './web/steprows.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 let ok = 0;
@@ -117,6 +118,17 @@ const sl = slotOf([{ slot: 2, id: 'p1', step: 's2', since: '2026-12-18T12:05:30Z
 const b2 = stepBits(plan.steps[1], { slot: sl, now });
 check(b2[0].tone === 'accent' && b2.some((b) => b.id === 'slot' && b.text === 'slot 2') && b2.some((b) => b.id === 'time' && b.text === 'running 4m 30s'), 'a running step says its slot and how long it has run');
 check(stepBits(plan.steps[2], { now }).find((b) => b.id === 'result')?.tone === 'danger' && stepBits(plan.steps[3], { now }).some((b) => b.id === 'text' && b.tone === 'muted'), "a failed step's result is in the error tone; a step to do shows the start of its text");
+// the step time cap (a step is only marked and asked about, never stopped for it) and the loop marks
+const runAt = new Date(now - 46 * 60000).toISOString();
+const long = { ...plan.steps[1], runAt };
+check(overTime(long, 30, now) !== null && overTime(long, 60, now) === null && overTime({ ...long, status: 'done' }, 30, now) === null && overTime(long, undefined, now) === null,
+  'over time = running past the cap since its run started; a done step or an unknown cap never is');
+const ob = stepBits(long, { now, capMin: 30 });
+check(ob[1]?.id === 'overtime' && ob[1].tone === 'warning' && ob[1].text.startsWith('Over time · 46m') && ob[1].text.includes('of 30m'), `an over-time step's row says so right after its status: ${ob[1]?.text}`);
+check(runMarks({ ...long, overtime: { since: runAt, asks: 1, askedAt: runAt, nextAt: runAt, answer: 'keep' } }, 30, now)[0].text.endsWith('keep going'), 'Keep going shows on the mark');
+check(runMarks({ ...long, kill: { reason: 'loop', what: 'x', by: 'loop check', at: runAt, via: '' } }, 120, now).map((b) => b.id).join() === 'kill'
+  && runMarks({ ...plan.steps[2], stuck: { what: 'hit the same error 3 times: ImportError', at: runAt } }, 30, now).some((b) => b.id === 'stuck' && b.tone === 'danger' && b.text.includes('Stuck in a loop: hit the same error')),
+  'a step being stopped says so; one stuck in a loop says what it kept repeating');
 check(new Set(b1.map((b) => b.tone)).size >= 3, 'the info line mixes several colours (tones), one per kind of piece');
 check(stepStatus({ status: 'todo', done: true }) === 'done' && stepStatus({ status: 'running', done: false }) === 'running', 'a step ticked done reads done');
 // tap expands; a second tap collapses; focus (a programmatic click) only opens
@@ -190,5 +202,84 @@ delete store[key]; reloadStore();
 check(hiddenNow().join() === dHidden.join() && !hiddenDiffers(dHidden, hiddenNow()), 'Reset columns clears the setting: back to the defaults (and no Reset offered then)');
 check(/sub\('cols', 'Columns'/.test(ctxSrc) && /Show all columns/.test(ctxSrc) && /'Reset columns'/.test(ctxSrc) && /columnsSub\(ORCH\)/.test(ctxSrc) && /how === 'reset'\) \{ rt\.settings\.clear\(key\)/.test(readFileSync(join(HERE, 'web/index.tsx'), 'utf8')),
   'the Columns submenu (check marks, Show all, Reset) is on every header and the Orchestrator table; each item is a build-studio.col command');
+
+// the right-click Settings submenu: picked quick settings on top, the settings screens, Customize menu always last
+const ctl = { paused: false, cap: 2, capMin: 1, capMax: 5, stepSlots: { total: 4, min: 1, max: 12 }, stepCap: { minutes: 30, choices: [15, 30, 60] },
+  loopCheck: { repeats: 3, errors: 5, stallMinutes: 20, limits: { repeats: { choices: [2, 3, 5] }, errors: { choices: [3, 5] }, stallMinutes: { choices: [10, 20, 30] } } } } as unknown as QuickView['control'];
+const qv: QuickView = { tab: 'plans', control: ctl, showOff: true, byApp: false, pipeline: { id: 'pipeline-v1', label: 'Pipeline v1' } };
+const sm = settingsSubmenu(qv, pickedQuick(undefined));
+const smIds = (sm.items ?? []).map((x) => x.id);
+check(sm.label === 'Settings' && smIds.slice(0, 4).join() === 'q-pipeline-paused,q-builds-at-once,q-step-slots,q-step-cap' && smIds[smIds.length - 1] === 'customize'
+  && sm.items!.at(-1)!.action === 'build-studio.quick-settings' && sm.items!.at(-2)!.separator === true, `Settings: the default quick settings, then the screens, Customize menu last (${smIds.join()})`);
+check(settingsSubmenu({ ...qv, control: undefined }, ['builds-at-once']).items!.map((x) => x.id)[0] === 's-build-studio' && settingsSubmenu(qv, []).items!.at(-1)!.id === 'customize',
+  'nothing picked (or nothing known yet): no quick part, no leading divider, Customize menu still there');
+const paused = quickEntry(QUICK.find((q) => q.id === 'pipeline-paused')!, qv)[0]!;
+check(paused.label === 'Pipeline paused: off' && paused.action === 'build-studio.pipeline-pause', 'a switch flips in one tap (paused off → pause)');
+const bao = quickEntry(QUICK.find((q) => q.id === 'builds-at-once')!, qv)[0]!;
+check(bao.label === 'Builds at once: 2' && bao.items![0]!.action === 'build-studio.builds-at-once:3' && bao.items![1]!.action === 'build-studio.builds-at-once:1'
+  && bao.items!.filter((x) => !x.separator).every((x) => x.action !== 'build-studio.builds-at-once:2'), 'a number: One more, One less, then the other values (never the one it has)');
+const top = quickEntry(QUICK.find((q) => q.id === 'builds-at-once')!, { ...qv, control: { ...ctl!, cap: 5 } })[0]!;
+check(!top.items!.some((x) => x.id.endsWith('-more')), 'no One more at the top of the range');
+const capQ = quickEntry(QUICK.find((q) => q.id === 'step-cap')!, qv)[0]!;
+check(capQ.label === 'Step time cap: 30 min' && capQ.items!.map((x) => x.action).join() === 'build-studio.step-cap:15,build-studio.step-cap:60', 'a picker lists its other choices');
+check(quickEntry(QUICK.find((q) => q.id === 'loop-stall')!, qv)[0]!.items![0]!.action === 'build-studio.loop-check:stallMinutes:10', 'loop-check pickers set their own limit');
+const links = screenLinks(qv).map((x) => x.action);
+check(links.includes('settings.open:build-studio') && links.includes('build-studio.tab:orchestrator') && links.includes('build-studio.tab:rules') && !links.includes('build-studio.tab:plans')
+  && links.includes('plugin-manager.open:build-studio') && links.includes('plugin.settings.open:pipeline-v1') && screenLinks({ ...qv, pipeline: { id: 'none' } }).at(-1)!.action === 'settings.open:plugins', 'the screens: Build Studio, Orchestrator, Plan Studio, rules, plugin, pipeline (not the tab already open; the pipeline is whichever plugin answers, Plugins when none does)');
+check(nextPicked(['a'], 'nope').join() === 'a' && nextPicked(QUICK_DEFAULT, 'by-app').at(-1) === 'by-app' && !nextPicked(QUICK_DEFAULT, 'step-cap').includes('step-cap')
+  && pickedQuick(['by-app', 'by-app', 'gone']).join() === 'by-app' && pickedQuick([]).length === 0, 'the picker: a new pick goes last, unknown and repeated ids are dropped, an empty pick stays empty');
+check(/settingsGroup\(\)/.test(ctxSrc) && /groups\(targetMenu\(el\), settingsGroup\(\)\)/.test(ctxSrc), 'every Build Studio right-click menu ends with the Settings submenu');
+const idxSrc = readFileSync(join(HERE, 'web/index.tsx'), 'utf8');
+check(/'build-studio\.quick-settings'/.test(idxSrc) && /'build-studio\.quick-pick'/.test(idxSrc) && /\[QUICK_DIALOG\]/.test(idxSrc), 'Customize menu and each pick are commands; the picker is a dialog');
+
+// the Customize menu picker: every setting from every screen Build Studio uses, read from the registry (new ones on their own)
+const vals: Record<string, unknown> = { 'build-studio.sound': true, 'pipeline-v1.tries': 3, 'pipeline-v1.lane': 'live', 'build-studio.note': 'x' };
+const src = { tabs: ['build-studio'], pipeline: 'pipeline-v1', get: (k: string) => vals[k] ?? null, groups: [
+  { id: 'g1', label: 'Studio', tab: 'build-studio', settings: [{ key: 'build-studio.sound', label: 'Sound', kind: 'toggle' }, { key: 'build-studio.head', label: 'H', kind: 'section' }] },
+  { id: 'g2', label: 'Pipe', tab: 'pipeline-v1', settings: [{ key: 'pipeline-v1.tries', label: 'Tries', kind: 'number', min: 1, max: 5 }, { key: 'pipeline-v1.lane', label: 'Lane', kind: 'choice', options: [{ value: 'live', label: 'Live' }, { value: 'test', label: 'Test' }] }] },
+  { id: 'g3', label: 'Elsewhere', tab: 'general', module: 'build-studio', settings: [{ key: 'build-studio.note', label: 'Note', kind: 'text' }] },
+  { id: 'g4', label: 'Other plugin', tab: 'general', module: 'other', settings: [{ key: 'other.x', label: 'X', kind: 'toggle' }] },
+] } as unknown as Parameters<typeof registryQuick>[0];
+const reg = registryQuick(src);
+check(reg.map((q) => `${q.group}:${q.id}:${q.kind}`).join() === 'Build Studio:set:build-studio.sound:switch,Pipeline:set:pipeline-v1.tries:number,Pipeline:set:pipeline-v1.lane:pick,Plugin:set:build-studio.note:open',
+  `registered settings: Build Studio's tab, the pipeline's, what the plugin adds elsewhere; no headings, no other plugin's (${reg.map((q) => q.id).join()})`);
+check(quickEntry(reg[0]!, qv)[0]!.action === 'settings.set:build-studio.sound:false' && quickEntry(reg[1]!, qv)[0]!.items![0]!.action === 'settings.set:pipeline-v1.tries:4'
+  && quickEntry(reg[2]!, qv)[0]!.label === 'Lane: Live' && quickEntry(reg[2]!, qv)[0]!.items!.map((x) => x.action).join() === 'settings.set:pipeline-v1.lane:test'
+  && quickEntry(reg[3]!, qv)[0]!.action === 'settings.open:general', 'each changes in place through settings.set (a switch flips, a number steps, a choice lists the others), the rest opens its screen');
+bindQuickSource(() => registryQuick(src));
+check(allQuick().length === QUICK.length + reg.length && !!quickById('set:pipeline-v1.lane') && settingsSubmenu(qv, ['set:build-studio.sound']).items![0]!.id === 'q-set:build-studio.sound',
+  'the picker offers them all and a checked one shows in the Settings submenu');
+check(pickedQuick(['set:gone.later', 'nope']).join() === 'set:gone.later' && nextPicked([], 'set:x').join() === 'set:x', 'a registered pick is kept even while its plugin is off');
+bindQuickSource(null);
+check(QUICK_GROUPS.map((g) => g.id).join() === 'Build Studio,Orchestrator,Plan Studio,Rules,Plugin,Pipeline' && QUICK.every((q) => QUICK_GROUPS.some((g) => g.id === q.group)),
+  'the picker\'s categories: every settings screen Build Studio uses');
+const pickSrc = readFileSync(join(HERE, 'web/menupicker.tsx'), 'utf8');
+check(/collapsible/.test(pickSrc) && /<Checkbox/.test(pickSrc) && /getRevision/.test(pickSrc) && /QuickSettingsDialog \} from '\.\/menupicker'/.test(readFileSync(join(HERE, 'web/page.tsx'), 'utf8'))
+  && /build-studio\.quick-settings/.test(readFileSync(join(HERE, 'web/orchestrator.tsx'), 'utf8')), 'the picker: collapsible categories, a check box each, redrawn when settings change; opened from the Orchestrator too');
+
+// queue control (Brett, Dec 18 2026): places, drag drops, the Queue full pop-up's start value, menu only on queued builds
+{
+  const qq = ['a', 'b', 'c', 'd'];
+  const rows = [{ id: 'a', emergency: true }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
+  const pb = queuePlaces(qq, rows, 'c')!;
+  check(pb.place === 3 && pb.size === 4 && pb.first === 2 && pb.last === 4, 'a plain build may take the places after the emergency sends');
+  const pa = queuePlaces(qq, rows, 'a')!;
+  check(pa.first === 1 && pa.last === 1 && queuePlaces(qq, rows, 'x') === null, 'an emergency send stays in its group; not queued = no places');
+  check(dropPlace(qq, rows, 'd', 'b', 'before') === 2 && dropPlace(qq, rows, 'b', 'd', 'after') === 4, 'a drag onto another queued build gives its new place');
+  check(dropPlace(qq, rows, 'd', 'a', 'before') === null && dropPlace(qq, rows, 'c', 'c', 'after') === null && dropPlace(qq, rows, 'c', 'b', 'after') === null && dropPlace(qq, rows, 'z', 'b', 'before') === null,
+    'no move: past an emergency send, onto itself, onto its own place, or a build not in the queue');
+  check(raisedLimit({ limit: 3, count: 3, max: 100 }) === 4 && raisedLimit({ limit: 2, count: 5, max: 100 }) === 6 && raisedLimit({ limit: 100, count: 100, max: 100 }) === 100,
+    'the pop-up starts one past what is queued, never past the max');
+  const ctxSrc = readFileSync(join(HERE, 'web/ctxmenu.tsx'), 'utf8');
+  check(/if \(it\.status !== 'queued' \|\| !state\) return \[\]/.test(ctxSrc) && /\.\.\.\(q \? queueOrderItems\(it\) : \[\]\)/.test(ctxSrc) && /Move to front/.test(ctxSrc) && /Move to back/.test(ctxSrc),
+    'Queue order (1 to N, Move to front / back) shows on queued builds only');
+  const qf = readFileSync(join(HERE, 'web/queuefull.tsx'), 'utf8');
+  const apiSrc = readFileSync(join(HERE, 'web/api.ts'), 'utf8');
+  check(/Queue full \(\{ql\.count\} of \{ql\.limit\}\)/.test(qf) && /Raise and queue/.test(qf) && /Cancel/.test(qf) && /build-studio\.queue-raise:/.test(qf)
+    && /queueLimit\?\.full\) \{ full\(\); return null; \}/.test(apiSrc) && /m\.startsWith\(QUEUE_FULL\)/.test(apiSrc), 'a full queue opens the small Queue full pop-up instead of queueing (state or the server\'s refusal)');
+  const orch = readFileSync(join(HERE, 'web/orchestrator.tsx'), 'utf8');
+  check(/onMove=/.test(orch) && /dropPlace\(/.test(orch) && /setting:build-studio\.queue-limit/.test(orch) && QUICK.some((x) => x.id === 'queue-limit'),
+    'drag reorders the queue; Queue limit is a console-control setting and in the Customize menu picker');
+}
 
 console.log(`build-studio self-test: ${ok} checks passed`);

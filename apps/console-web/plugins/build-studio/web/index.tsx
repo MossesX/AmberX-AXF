@@ -8,14 +8,16 @@ import type { AxfWebLibrary } from '@console/axf/react/library';
 import { PluginLifecyclePanel } from '@console/pluginLifecycle';
 import {
   DIALOGS, FOLDER, ID, TITLE, VIEW, addPlan, addStep, archivePlan, archiveSend, archiveStep, bindRuntime, byId, copyText, duplicatePlan, editPlan, editStep, getStore,
-  movePlan, moveStep, openArchiveRow, patchStore, planText, queueMove, recall, reload, reloadArchive, removePlan, removeStep, say, send, toggleFilter, toggleStep, undo, unarchive,
+  movePlan, moveStep, openArchiveRow, patchStore, planText, queueMove, recall, reload, reloadArchive, removePlan, removeStep, say, send, sendRaised, queueTo, setQueueLimit, toggleFilter, toggleStep, undo, unarchive,
   addRule, moveRule, removeRule, ruleById, ruleOn, ruleScope, ruleText, setShowOff, undoRule, editRule, TABS,
-  pausePipeline, resumePipeline, setBuildsAtOnce, setStepSlots, api, NONE, clearPlanFilter, togglePlanFilter, addFeature, setByApp, toggleAppOpen, toggleStepRow, setStepRows, showStepRow, type ArchiveFull, type Tab,
+  pausePipeline, resumePipeline, setBuildsAtOnce, setStepSlots, setStepCap, setLoopCheck, killStep, keepStep, api, NONE, clearPlanFilter, togglePlanFilter, addFeature, setByApp, toggleAppOpen, toggleStepRow, setStepRows, showStepRow, setQuick, type ArchiveFull, type Tab,
 } from './api';
 import { GRIDS, lastText, openMenuFor } from './ctxmenu';
-import { nextHidden } from './orchorder';
+import { nextHidden, raisedLimit } from './orchorder';
+import { QueueFullDialog } from './queuefull';
 import { ruleDraft } from './rules';
-import { ConfirmDeleteDialog, MoveStepDialog, BuildStudioPage } from './page';
+import { ConfirmDeleteDialog, MoveStepDialog, QuickSettingsDialog, BuildStudioPage } from './page';
+import { QUICK_DIALOG, quickById } from './settingsmenu';
 import { appMenu } from './menu';
 import { provideMenus } from './anim';
 import { findStep } from './steprows';
@@ -79,6 +81,22 @@ export const plugin: AxfWebLibrary = {
     actions.register('build-studio.send', ([id = '', to = '']) => { if (need(id)) void send(id, to === 'pending' ? 'pending' : 'queued', to === 'emergency'); }, { label: 'Build Studio: send a plan to pending, queued or emergency', searchable: false });
     actions.register('build-studio.recall', ([id = '', to = 'planned']) => { if (need(id)) void recall(id, to === 'pending' ? 'pending' : 'planned'); }, { label: 'Build Studio: recall a plan (to planned or pending)', searchable: false });
     actions.register('build-studio.queue-move', ([id = '', delta = '']) => { if (need(id)) void queueMove(id, Number(delta) < 0 ? -1 : 1); }, { label: 'Build Studio: move a build earlier or later in the queue', searchable: false });
+    // queue control (Brett, Dec 18 2026): a place in the queue (1 to N), its front or back; the queue limit and its pop-up
+    actions.register('build-studio.queue-to', ([id = '', where = '']) => {
+      const it = need(id); if (!it) return;
+      if (it.status !== 'queued') { rt.toast(`${it.title} is ${it.status}: only a queued build moves in the queue.`, 'warning', TITLE); return; }
+      if (where === 'front' || where === 'back') { void queueTo(id, { to: where }); return; }
+      const v = Number(where);
+      if (!Number.isInteger(v) || v < 1) rt.toast('Queue order takes a place (1 to the builds in the queue), front or back.', 'warning', TITLE); else void queueTo(id, { place: v });
+    }, { label: 'Build Studio: move a queued build to a place in the queue (a number, front or back)', searchable: false });
+    actions.register('build-studio.queue-limit', ([n = '', why = '']) => { const ql = getStore().state?.control?.queueLimit; const v = Number(n); if (!Number.isInteger(v) || (ql && (v < ql.min || v > ql.max))) rt.toast(`The queue limit is a whole number from ${ql?.min ?? 1} to ${ql?.max ?? 100}.`, 'warning', TITLE); else void setQueueLimit(v, why); }, { label: 'Build Studio: set how many builds may sit in the queue at once (a send past it shows Queue full)' });
+    actions.register('build-studio.queue-raise', ([id = '', n = '', em = '']) => {
+      if (!need(id)) return;
+      const ql = getStore().state?.control?.queueLimit; const v = n ? Number(n) : ql ? raisedLimit(ql) : NaN;
+      if (!Number.isInteger(v) || (ql && (v < ql.min || v > ql.max))) { rt.toast(`The queue limit is a whole number from ${ql?.min ?? 1} to ${ql?.max ?? 100}.`, 'warning', TITLE); return; }
+      void sendRaised(id, v, em === 'emergency').then((r) => { if (r) rt.closeDialog(); });
+    }, { label: 'Build Studio: Queue full → raise the queue limit (to a number, else one more) and queue the build', searchable: false });
+    actions.register('build-studio.queue-full-cancel', () => rt.closeDialog(), { label: 'Build Studio: Queue full → cancel (the build stays unqueued)', params: false, searchable: false });
     actions.register('build-studio.filter', ([tab = 'plans', f = '', on = '']) => toggleFilter(tab === 'orchestrator' ? 'orchestrator' : 'plans', f, on === '' ? undefined : on === 'on'), { label: 'Build Studio: show or hide a status group' });
 
     const onOff = (how: string) => (how === 'on' ? true : how === 'off' ? false : undefined);
@@ -183,6 +201,12 @@ export const plugin: AxfWebLibrary = {
     actions.register('build-studio.pipeline-pause', ([why = '']) => void pausePipeline(why), { label: 'Build Studio: pause the pipeline (nothing new starts; why optional)' });
     actions.register('build-studio.pipeline-resume', () => void resumePipeline(), { label: 'Build Studio: resume the pipeline', params: false });
     actions.register('build-studio.builds-at-once', ([n = '', why = '']) => { const c = getStore().state?.control; const v = Number(n); if (!Number.isInteger(v) || (c && (v < c.capMin || v > c.capMax))) rt.toast(`Builds at once is a whole number from ${c?.capMin ?? 1} to ${c?.capMax ?? 5}.`, 'warning', TITLE); else void setBuildsAtOnce(v, why); }, { label: 'Build Studio: set how many builds run at once (1 to 5; running builds are never stopped)' });
+    // the step time cap and the loop check (Orchestrator → beside step slots); Kill it / Keep going on a running step
+    actions.register('build-studio.step-cap', ([n = '', why = '']) => { const sc = getStore().state?.control?.stepCap; const v = Number(n); if (!Number.isInteger(v) || (sc && (v < sc.min || v > sc.max))) rt.toast(`The step time cap is a whole number of minutes from ${sc?.min ?? 5} to ${sc?.max ?? 240}.`, 'warning', TITLE); else void setStepCap(v, why); }, { label: 'Build Studio: set the step time cap in minutes (a step past it is asked about on the phone, never stopped for it)' });
+    actions.register('build-studio.loop-check', ([limit = '', n = '', why = '']) => { const lc = getStore().state?.control?.loopCheck; const key = (['repeats', 'errors', 'stallMinutes'] as const).find((k) => k.toLowerCase() === limit.toLowerCase()); const d = key && lc?.limits[key]; const v = Number(n); if (!key || !Number.isInteger(v) || (d && (v < d.min || v > d.max))) rt.toast('Loop check: repeats, errors or stallMinutes, then a whole number in its range.', 'warning', TITLE); else void setLoopCheck(key, v, why); }, { label: 'Build Studio: set a loop-check limit (repeats, errors or stallMinutes, then the number)' });
+    const runStep = (id: string, step: string) => { const it = byId(id); const st = it?.steps.find((x) => x.id === step) ?? (it ? findStep(it, step) : null); if (!it || !st) { rt.toast(`No step ${step || '(none named)'} in that build.`, 'warning', TITLE); return null; } return { it, st }; };
+    actions.register('build-studio.step-kill', ([id = '', step = '', why = '']) => { const r = runStep(id, step); if (r) void killStep(r.it.id, r.st.id, why); }, { label: 'Build Studio: Kill it: stop a running step (it goes to its normal fix or retry path)' });
+    actions.register('build-studio.step-keep', ([id = '', step = '']) => { const r = runStep(id, step); if (r) void keepStep(r.it.id, r.st.id); }, { label: 'Build Studio: Keep going: let a step over its time cap run (asked again a cap later)' });
     actions.register('build-studio.step-slots', ([n = '', why = '']) => { const sl = getStore().state?.control?.stepSlots; const v = Number(n); if (!Number.isInteger(v) || (sl && (v < sl.min || v > sl.max))) rt.toast(`Step slots is a whole number from ${sl?.min ?? 1} to ${sl?.max ?? 12}.`, 'warning', TITLE); else void setStepSlots(v, why); }, { label: 'Build Studio: set how many step runs go at once across every build (1 to 12; running steps are never stopped)' });
 
     // step slots: the badges on the Orchestrator tab and the slots dialog (slots.tsx); every tap is one of these
@@ -191,12 +215,18 @@ export const plugin: AxfWebLibrary = {
     actions.register('build-studio.slot-expand', ([n = '', how = 'flip']) => { const v = slotNo(n); if (v) toggleSlot(v, how === 'open' || how === 'closed' ? how : 'flip'); }, { label: 'Build Studio: open or fold a slot\'s row in the slots dialog (slot, open / closed / flip)', searchable: false });
     actions.register('build-studio.slot-build', ([n = '']) => { const v = slotNo(n); const sv = v ? slotNow(v) : null; if (!v) return; if (!sv || sv.free) { rt.toast(`Step slot ${v} is free.`, 'info', TITLE); return; } rt.navigate(VIEW); patchStore({ tab: 'orchestrator', build: sv.id }); }, { label: 'Build Studio: open the build running in a step slot', effect: 'navigate' });
 
+    // the right-click Settings submenu (settingsmenu.ts): Customize menu opens the picker; a pick checks one quick setting
+    actions.register('build-studio.quick-settings', () => rt.openDialog(QUICK_DIALOG), { label: 'Build Studio: customize the Settings submenu (pick its quick settings)', params: false });
+    actions.register('build-studio.quick-pick', ([id = '', how = '']) => { if (id === 'reset') { setQuick('reset'); return; } if (!quickById(id)) { rt.toast(`No quick setting ${id || '(none named)'} in Build Studio.`, 'warning', TITLE); return; } setQuick(id, how === 'on' ? true : how === 'off' ? false : undefined); }, { label: 'Build Studio: show a quick setting in the Settings submenu or not (an id, or reset; on, off or flip)' });
+
     // voice: one sentence → the change it means (the server's `say`, the same parser MCP and REST use)
     actions.register('build-studio.say', ([text = '']) => { if (text) void say(text); }, { label: 'Build Studio: say a plan command (new plan X, queue X, archive X, …)' });
   },
   dialogs: {
     [DIALOGS.moveStep]: { title: 'Move the step to another plan', icon: 'move', searchable: false, render: (props, close) => <MoveStepDialog props={props} close={close} /> },
     [SLOTS_DIALOG]: { title: 'Step slots', icon: 'layers', searchable: false, render: (props, close) => <SlotsDialog props={props} close={close} /> },
+    [QUICK_DIALOG]: { title: 'Customize the Settings menu', icon: 'sliders', searchable: false, render: (_props, close) => <QuickSettingsDialog close={close} /> },
+    [DIALOGS.queueFull]: { title: 'Queue full', icon: 'alert', searchable: false, render: (props, close) => <QueueFullDialog props={props} close={close} /> },
     [DIALOGS.confirm]: { title: 'Delete forever', icon: 'trash', searchable: false, render: (props, close) => <ConfirmDeleteDialog props={props} close={close} /> },
   },
   views: { 'build-studio': { title: TITLE, icon: 'hammer', keywords: ['build studio', 'plan studio', 'plans', 'planning', 'orchestrator', 'builds', 'pipeline', 'queue', 'archive', 'steps', 'rules', 'build rules'], render: () => <BuildStudioPage /> } },

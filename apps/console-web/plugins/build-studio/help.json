@@ -233,6 +233,48 @@
         "title": "Open the build",
         "text": "In the slots dialog: closes it and opens the build running in this slot in the Orchestrator, with its details beside the grid.",
         "kind": "button"
+      },
+      {
+        "target": "kill-it",
+        "title": "Kill it",
+        "text": "On a running step: asks the pipeline to stop this run. The step is reported failed and takes its normal fix or retry path. The same as Kill it on the phone pop-up, the step's right-click menu and voice 'kill that step'.",
+        "kind": "button"
+      },
+      {
+        "target": "keep-going",
+        "title": "Keep going",
+        "text": "On a step over its time cap: lets it run, and asks again on your phone after another cap's worth of time. No answer keeps it running too; a step is never stopped just for being over time.",
+        "kind": "button"
+      },
+      {
+        "target": "back-to-the-default",
+        "title": "Back to the default",
+        "text": "Puts the quick settings at the top of the right-click Settings menu back to the default four: Pipeline paused, Builds at once, Step slots and Step time cap.",
+        "kind": "button"
+      },
+      {
+        "target": "customize-the-right-click-settings-menu",
+        "title": "Customize the right-click Settings menu",
+        "text": "Opens the picker: every setting from every settings screen Build Studio uses, in collapsible categories, with a check box next to each. The checked ones show as quick settings at the top of the Settings submenu on every right-click in Build Studio.",
+        "kind": "button"
+      },
+      {
+        "target": "one-less",
+        "title": "One less",
+        "text": "Queue full pop-up: lowers the new queue limit by one (never under what is queued now plus one).",
+        "kind": "button"
+      },
+      {
+        "target": "one-more",
+        "title": "One more",
+        "text": "Queue full pop-up: raises the new queue limit by one (up to the most the queue limit allows).",
+        "kind": "button"
+      },
+      {
+        "target": "raise-and-queue",
+        "title": "Raise and queue",
+        "text": "Queue full pop-up: saves the new queue limit and queues the build in one go. Cancel leaves it unqueued.",
+        "kind": "button"
       }
     ],
     "intros": []

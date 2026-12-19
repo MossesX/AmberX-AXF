@@ -466,6 +466,12 @@ def take_reply(d: dict, msg: dict, at: str = "") -> dict[str, Any]:
     out: dict[str, Any] = {"ok": True, "status": c["status"]}
     if r["stage"] == "done" and r["ok"] and c["command"] == "approval" and isinstance(r.get("data"), dict) and "decision" in r["data"]:
         out["relay"] = relay_decision(c, r, at)
+    if r["stage"] == "done":
+        from . import popups  # popup@1: a pop-up's command finished (its answer, or why it never showed)
+        try:
+            popups.from_phone(c, r, out.get("relay"), at)
+        except Exception:  # noqa: BLE001 — recording the pop-up never undoes the phone's reply
+            pass
     return out
 
 

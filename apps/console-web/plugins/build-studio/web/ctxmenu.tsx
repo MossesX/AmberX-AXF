@@ -14,7 +14,9 @@ import { MenuList, MenuScroll, useMenuFit, useRuntime } from '@console/axf/react
 import { buildKey, contributedItems, stepKey } from './anim';
 import { slotNow } from './slots';
 import { columnsChanged } from './parts';
-import { openSteps } from './steprows';
+import { queuePlaces } from './orchorder';
+import { openSteps, overTime } from './steprows';
+import { settingsSubmenu } from './settingsmenu';
 import { MODELS, NONE, PRIORITIES, RULE_SCOPES, STATUSES, STUDIO_MOVES, TYPES, appOptions, byId, getStore, ruleById, type FilterDim, type Item, type Rule, type Status } from './api';
 
 const enc = encodeURIComponent;
@@ -57,6 +59,24 @@ function recallItems(it: Item): Entry[] {
   ];
 }
 
+/**
+ * A queued build's Queue order submenu (Brett, Dec 18 2026; same idea as Group order): the places 1 to N it may take
+ * (N = builds in its queue; emergency sends stay ahead of the rest, so only its own group's places are listed), its
+ * place checked, then Move to front / Move to back when it isn't there already. Only on queued builds.
+ */
+export function queueOrderItems(it: Pick<Item, 'id' | 'status'>, state = getStore().state): Entry[] {
+  if (it.status !== 'queued' || !state) return [];
+  const live = state.queue.includes(it.id);
+  const pl = queuePlaces(live ? state.queue : state.testQueue ?? [], state.items, it.id);
+  if (!pl || pl.size < 2) return [];
+  const nums = Array.from({ length: pl.last - pl.first + 1 }, (_, i) => pl.first + i)
+    .map((n) => item(`q-${n}`, `${n}${n === pl.place ? ' (now)' : ''}`, n === pl.place ? 'check' : 'list', act('queue-to', it.id, n)));
+  return sub('queue', 'Queue order', 'list', groups(nums, [
+    ...(pl.place > pl.first ? [item('q-front', 'Move to front', 'chevron-up', act('queue-to', it.id, 'front'))] : []),
+    ...(pl.place < pl.last ? [item('q-back', 'Move to back', 'chevron-down', act('queue-to', it.id, 'back'))] : []),
+  ]));
+}
+
 function planMenu(it: Item, where: 'plans' | 'orchestrator'): Entry[] {
   const ed = it.editable;
   const q = it.status === 'queued';
@@ -65,7 +85,7 @@ function planMenu(it: Item, where: 'plans' | 'orchestrator'): Entry[] {
       ...(where === 'orchestrator' && ed ? [item('edit', 'Edit in Plans', 'edit', act('select', it.id))] : []),
       ...(where === 'plans' && it.stage !== 'plan' ? [item('details', 'Show in the Orchestrator', 'layers', act('details', it.id))] : [])],
     [...sub('arrow-right', 'Send to…', 'arrow-right', sendItems(it)), ...sub('recall', 'Recall', 'undo', recallItems(it)),
-      ...(q ? sub('queue', 'Queue order', 'list', [item('q-up', 'Earlier', 'chevron-up', act('queue-move', it.id, -1)), item('q-down', 'Later', 'chevron-down', act('queue-move', it.id, 1))]) : [])],
+      ...(q ? queueOrderItems(it) : [])],
     ed ? [item('add-step', 'Add a step', 'plus', act('step-add', it.id, 'end')),
       ...sub('type', 'Type', 'list', [...TYPES.map((t) => ({ id: t.id, label: t.label })), { id: NONE, label: 'Not set' }].filter((t) => t.id !== (it.type || NONE)).map((t) => item(`t-${t.id}`, t.label, 'list', act('type', it.id, t.id)))),
       ...sub('app', 'App', 'box', [...appOptions(), { id: NONE, label: 'Not set' }].filter((a) => a.id !== (it.app || NONE)).map((a) => item(`a-${a.id}`, a.label, 'box', act('app', it.id, a.id)))),
@@ -92,8 +112,14 @@ function stepMenu(it: Item, stepId: string, where: 'plans' | 'orchestrator'): En
     ...(open.length < it.steps.length ? [item('rows-open', 'Expand all steps', 'chevron-down', act('steps-rows', it.id, 'open'))] : []),
     ...(open.length ? [item('rows-close', 'Collapse all steps', 'chevron-up', act('steps-rows', it.id, 'closed'))] : []),
   ]);
+  // a running step: Kill it, and Keep going once it is over the time cap (the same as the phone pop-up and voice)
+  const capMin = getStore().state?.control?.stepCap?.minutes;
+  const run = st.status === 'running' && !st.kill ? sub('run', 'This run', 'clock', [
+    item('kill', 'Kill it (normal fix or retry path)', 'x', act('step-kill', it.id, st.id)),
+    ...(overTime(st, capMin) !== null ? [item('keep', 'Keep going (ask again a cap later)', 'play', act('step-keep', it.id, st.id))] : []),
+  ]) : [];
   if (!it.editable || where === 'orchestrator') {
-    return groups(rows, [item('copy-step', 'Copy text', 'copy', act('copy-step', it.id, st.id))],
+    return groups(run, rows, [item('copy-step', 'Copy text', 'copy', act('copy-step', it.id, st.id))],
       it.editable ? [item('edit-in-plans', 'Edit in Plans', 'edit', act('select', it.id))] : [item('details', 'Build details', 'info', act('details', it.id))]);
   }
   const others = (getStore().state?.items ?? []).filter((x) => x.id !== it.id && x.editable);
@@ -247,8 +273,18 @@ function withContributions(own: Entry[], kind: string, a: string, b: string): En
 
 const TABS: [string, string, string][] = [['plans', 'Plans', 'branch'], ['orchestrator', 'Orchestrator', 'layers'], ['archive', 'Archive', 'box'], ['rules', 'Rules', 'shield']];
 
-/** The menu for the element under the pointer (the closest target wins). */
+/** The Settings submenu every menu ends with (settingsmenu.ts): the quick settings picked, the settings screens, Customize menu. */
+function settingsGroup(): Entry[] {
+  const s = getStore();
+  return [settingsSubmenu({ tab: s.tab, control: s.state?.control, showOff: s.showOff, byApp: s.byApp, pipeline: s.state?.pipeline }, s.quick)];
+}
+
+/** The menu for the element under the pointer (the closest target wins), with the Settings submenu last. */
 export function menuFor(el: Element): Entry[] {
+  return groups(targetMenu(el), settingsGroup());
+}
+
+function targetMenu(el: Element): Entry[] {
   const text = el.closest(TEXT) as HTMLTextAreaElement | HTMLInputElement | null;
   if (text) return textMenu(text);
   const head = el.closest('[data-fx-ctx-target^="axf-grid-header:"]');
