@@ -1,0 +1,23 @@
+{
+  "$axf": "asset@1",
+  "type": "settings",
+  "id": "mcp-client-landing",
+  "name": "Landing page settings",
+  "version": "1.0.0",
+  "description": "The settings interface of the MCP client plugin's landing page (James's hub start page): the addresses the console opens on it, shown as the Landing page panel of Settings → Plugins → MCP servers. The page itself is edited on the page.",
+  "author": "AmberX AXF",
+  "tags": [
+    "settings-iface@1",
+    "plugin",
+    "landing"
+  ],
+  "data": {
+    "layout": "tabs-top",
+    "header": "compact",
+    "search": false,
+    "descriptions": true,
+    "hide": [],
+    "levelOf": {},
+    "builtFor": "plugin:mcp-client"
+  }
+}

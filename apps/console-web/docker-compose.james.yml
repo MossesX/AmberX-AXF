@@ -1,0 +1,89 @@
+# James's own axHub at https://james.amberxai.com: a second, fully separate hub on the same VPS.
+#
+# It runs the same axHub server image as Brett's hub (axhub.amberxai.com) behind the same Coolify Traefik proxy
+# (letsencrypt HTTPS, http -> https redirect), but shares nothing with it:
+#   - its own container (axhub-james), its own router names (axhub-james*), no host port published
+#   - its own data volume (accounts, sessions, vault, approvals, jobs) and its own projects volume
+#   - its own login: the first admin is James's account, created from AXHUB_ADMIN_USER / AXHUB_ADMIN_PASSWORD only
+#     while the hub has no account yet (and must be changed at the first sign-in); Brett's accounts don't exist here
+#   - its own secrets (vault key, wall secret, MCP token, OAuth client secret), generated fresh for this hub and kept
+#     in an env file outside the repo; no Hostinger token, no push topic, no GitHub token, no link to Brett's services
+#
+# Run on the VPS (as root), never with Brett's hub env:
+#   install -d -m 0700 /etc/axf/axhub-james
+#   cp apps/console-web/james.env.example /etc/axf/axhub-james/james.env && chmod 600 /etc/axf/axhub-james/james.env
+#   # fill in every CHANGE_ME (see james.env.example for how to generate each secret)
+#   docker compose -f apps/console-web/docker-compose.james.yml --env-file /etc/axf/axhub-james/james.env up -d
+#
+# DNS: james.amberxai.com is an A record to the VPS like the other app subdomains (logged in the DNS log).
+# Coolify: the stack can also be added as a Coolify "Docker Compose" resource with this file and the same env;
+# the labels below are what Coolify's Traefik reads either way.
+name: axhub-james
+
+services:
+  hub:
+    # The axHub server image (MossesX/axHub, packages/server). Same build Brett's hub runs; set by the operator,
+    # e.g. a tag of the image Coolify built for the main hub, or one built from the axHub repo.
+    image: ${JAMES_AXHUB_IMAGE:?set JAMES_AXHUB_IMAGE in james.env}
+    container_name: axhub-james
+    restart: unless-stopped
+    command: ["node", "--disable-warning=ExperimentalWarning", "packages/server/dist/main.js"]
+    working_dir: /app
+    env_file:
+      - ${JAMES_ENV_FILE:-/etc/axf/axhub-james/james.env}
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "8080"
+      AXHUB_PUBLIC_URL: https://${JAMES_DOMAIN:?set JAMES_DOMAIN in james.env}
+      AXHUB_DATA_DIR: /app/data
+      AXHUB_PROJECTS_ROOT: /projects
+      AXHUB_TRUST_PROXY: "1"
+      AXHUB_SECURE_COOKIES: "on"
+      # Host-only cookies: a session on james.amberxai.com is never sent to (or read from) Brett's hub.
+      AXHUB_COOKIE_DOMAIN: ""
+      AXHUB_ALLOWED_ORIGINS: https://${JAMES_DOMAIN}
+      AXHUB_AUTH_REDIRECT_HOSTS: ${JAMES_DOMAIN}
+      AXHUB_WALL_USER_HOSTS: ${JAMES_DOMAIN}
+    volumes:
+      - james-data:/app/data
+      - james-projects:/projects
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://127.0.0.1:8080/healthz >/dev/null || curl -fs http://127.0.0.1:8080/healthz >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+    networks:
+      - proxy
+    stop_grace_period: 25s
+    security_opt:
+      - no-new-privileges:true
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: ${JAMES_PROXY_NETWORK:-coolify}
+      traefik.http.routers.axhub-james.rule: Host(`${JAMES_DOMAIN}`)
+      traefik.http.routers.axhub-james.entrypoints: https
+      traefik.http.routers.axhub-james.tls: "true"
+      traefik.http.routers.axhub-james.tls.certresolver: letsencrypt
+      traefik.http.routers.axhub-james.middlewares: axhub-james-gzip
+      traefik.http.routers.axhub-james-http.rule: Host(`${JAMES_DOMAIN}`)
+      traefik.http.routers.axhub-james-http.entrypoints: http
+      traefik.http.routers.axhub-james-http.middlewares: axhub-james-https
+      traefik.http.middlewares.axhub-james-https.redirectscheme.scheme: https
+      traefik.http.middlewares.axhub-james-https.redirectscheme.permanent: "true"
+      traefik.http.middlewares.axhub-james-gzip.compress: "true"
+      traefik.http.services.axhub-james.loadbalancer.server.port: "8080"
+
+networks:
+  # Coolify's Traefik network (usually "coolify"); the only way in.
+  proxy:
+    name: ${JAMES_PROXY_NETWORK:-coolify}
+    external: true
+
+volumes:
+  # James's own storage; never Brett's jghx…-axhub-data / -axhub-projects volumes.
+  james-data:
+    name: axhub-james-data
+  james-projects:
+    name: axhub-james-projects
