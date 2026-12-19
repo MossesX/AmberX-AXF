@@ -273,7 +273,7 @@ function withContributions(own: Entry[], kind: string, a: string, b: string): En
 
 const TABS: [string, string, string][] = [['plans', 'Plans', 'branch'], ['orchestrator', 'Orchestrator', 'layers'], ['archive', 'Archive', 'box'], ['rules', 'Rules', 'shield']];
 
-/** The Settings submenu every menu ends with (settingsmenu.tsx): the quick settings picked, the settings screens, Customize menu. */
+/** The Settings submenu every menu ends with (settingsmenu.ts): the quick settings picked, the settings screens, Customize menu. */
 function settingsGroup(): Entry[] {
   const s = getStore();
   return [settingsSubmenu({ tab: s.tab, control: s.state?.control, showOff: s.showOff, byApp: s.byApp, pipeline: s.state?.pipeline }, s.quick)];

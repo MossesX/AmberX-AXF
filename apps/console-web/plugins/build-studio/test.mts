@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { ANIM_SERVICE, MENUS_SERVICE, animAttrs, animProvider, buildKey, contributeMenu, contributedItems, paintGridRows, provideMenus, stepKey } from './web/anim.ts';
 import { slotView, slotViews } from './web/slotinfo.ts';
 import { STATUS_ORDER, defaultOrder, dropPlace, hiddenDiffers, nextHidden, queuePlaces, queuedAt, raisedLimit, shortStamp, statusRank, timesLine } from './web/orchorder.ts';
-import { QUICK, QUICK_DEFAULT, QUICK_GROUPS, allQuick, bindQuickSource, nextPicked, pickedQuick, quickById, quickEntry, registryQuick, screenLinks, settingsSubmenu, type QuickView } from './web/settingsmenu.tsx';
+import { QUICK, QUICK_DEFAULT, QUICK_GROUPS, allQuick, bindQuickSource, nextPicked, pickedQuick, quickById, quickEntry, registryQuick, screenLinks, settingsSubmenu, type QuickView } from './web/settingsmenu.ts';
 import { BIT_TONES, STEP_TONE, findStep, openKey, openSteps, overTime, rowClick, runMarks, setAll, setOpen, slotOf, stepBits, stepStatus } from './web/steprows.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
