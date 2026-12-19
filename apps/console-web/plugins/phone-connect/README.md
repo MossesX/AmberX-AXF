@@ -20,13 +20,27 @@ Also (build phone-connect-popups, Nov 21 2026):
 - **Follow Amber on the phone.** `axf.phone@1` `follow(address)`; the `follow` feature switch, on by default.
 - **`GET presence` (MCP `phone_status`).** Paired, online, last check-in, and whether the link needs a re-pair.
 
+Also (build phone-popups, Dec 19 2026): **pop-ups** (popup@1, `server/popups.py`). Any feature asks Brett something on
+the phone with its own title, message, details and buttons (1–6, each a label and a framework Button tone), a `default`
+and `timeoutSeconds`, and gets his tap back: capability `axf.popup@1` (`ask(spec, on_answer=…)`, `get`, `wait`,
+`cancel`, `list`), REST `POST popups` / `GET popups[/{id}?wait=]` / `POST popups/{id}/cancel`, MCP
+`phone_connect_popup` / `phone_connect_popup_get`. Presets: `step-cap` (Kill it / Keep going), `loop-stopped`, `confirm`.
+- Approvals and vetoes are pop-ups too: the watcher raises each through the library, the phone gets the same
+  approval.show as before and Brett's tap still goes through the relay; the pop-up records it.
+- A custom pop-up reaches the phone as a high-priority notification (`phone-connect.popup`) that opens it in the
+  console (`phone.popup:<id>`, `web/Popup.tsx`); the tap there is the answer (personOnly). Deferred gap: a native
+  `popup.show` wire command in the Phone Connect app (Android on hold); `deliver()` is the one place it plugs in.
+- No answer by `expiresAt` = the default, answered by `timeout` (no default = `expired`); the watcher thread sweeps.
+- Every raise, answer, timeout and cancel is a log line (who, when, what). Feature switch `popup`.
+
 Rules:
 - A pairing code is claimed only with Brett's own hub sign-in (personOnly). A session may issue a code, never claim one.
+- A pop-up is answered only by Brett's own tap; a session may raise one, never answer it.
 - An approval prompt on the phone is decided only by Brett's tap there; the decision goes through the approvals-banner
   relay with his hub session. No REST route, MCP tool, CLI command or voice phrase approves, denies or shelves.
 - `recorder.start` is confirm-policy and needs Android's own capture consent on the phone.
 
 Data: `.axf-console/plugins/phone-connect` → data-store@1 namespace `phone` (`devices/`, `pairings/`, `commands/`,
-`settings.json`, `link.json`, `approvals.json`, `log.jsonl`).
+`popups/`, `settings.json`, `link.json`, `approvals.json`, `log.jsonl`).
 
 How each feature is reached (UI · REST · MCP · CLI · voice) is listed in `_claude/builds/reports/rebuild-fresh-main-phone-connect-small.md`.

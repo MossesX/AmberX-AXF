@@ -6,6 +6,7 @@
     settings.json             per-feature switches (Settings → Plugins → Phone Connect)
     link.json                 the last device token the console refused (when, how often, why): "disconnected, re-pair"
     approvals.json            which waiting axHub approvals were already pushed to the phone (one prompt per approval)
+    popups/<id>.json          popup@1: every pop-up raised on the phone, its buttons, delivery and answer (popups.py)
     log.jsonl                 one line per issue, claim, revoke, command, ack, result, error (never a token)
 """
 from __future__ import annotations
@@ -26,6 +27,7 @@ FEATURES: dict[str, dict[str, Any]] = {
     "approval": {"label": "Approval prompts", "description": "Approvals and veto countdowns float over whatever is on the phone's screen with Approve and Deny on them (and as a notification); only your tap there decides."},
     "recorder": {"label": "Audio recorder", "description": "Start, stop and read the phone's audio-output recorder (a start always asks you first)."},
     "voice": {"label": "Voice line", "description": "The console assistant may say a line or listen once through the phone."},
+    "popup": {"label": "Pop-ups", "description": "Features may ask you something on the phone with their own text and buttons (a step over its time cap, a loop that stopped); your tap is the answer, no answer = the pop-up's default."},
     "follow": {"label": "Follow Amber on the phone", "description": "When Follow Amber is on and Amber shows a screen, the console also comes to the front on the phone at that screen."},
 }
 FEATURE_OF = {"open_url": "open_url", "notify": "notify", "approval": "approval", "recorder.start": "recorder",
@@ -229,6 +231,27 @@ def save_approvals(v: dict[str, Any]) -> dict[str, Any]:
     with LOCK:
         _pd().write_json("approvals.json", v)
     return v
+
+
+# ---- pop-ups (popup@1, popups.py)
+
+def popup(pid: str) -> dict | None:
+    if not pid or not all(ch.isalnum() or ch == "-" for ch in pid):
+        return None
+    p = _pd().read_json(f"popups/{pid}.json", None)
+    return p if isinstance(p, dict) else None
+
+
+def popups(limit: int = 50) -> list[dict]:
+    """The pop-ups, newest first."""
+    out = [p for p in (popup(i) for i in _list("popups")) if p]
+    return sorted(out, key=lambda p: p.get("at") or "", reverse=True)[:limit]
+
+
+def save_popup(p: dict) -> dict:
+    with LOCK:
+        _pd().write_json(f"popups/{p['id']}.json", p)
+    return p
 
 
 def log(entry: dict[str, Any]) -> None:

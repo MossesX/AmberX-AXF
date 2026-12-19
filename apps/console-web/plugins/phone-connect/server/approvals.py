@@ -10,6 +10,9 @@ Nothing here decides. The command only *shows* the prompt (phone-connect@1: a co
 decision is Brett's tap on the phone, arriving over the device token and checked personOnly by the engine before the
 relay passes it to the hub (service.take_reply → relay_decision).
 
+Each approval is a pop-up (popup@1, popups.py): `from_feed` makes its spec, `raise_popup` sends the same approval.show
+the phone has always had and records it; the tap still goes through the relay, and the pop-up records the answer.
+
 One prompt per approval: `approvals.json` remembers what was pushed. A prompt whose command failed before Brett saw it
 (the phone dropped off, the ttl ran out) is sent again while the approval still waits, at most MAX_PUSHES times.
 """
@@ -21,6 +24,7 @@ import time
 from typing import Any
 
 from . import engine as E
+from . import popups as P
 from . import service as svc
 from . import store as S
 
@@ -28,40 +32,19 @@ POLL_S = 5.0  # the same beat the console banner reads the feed at (lib-approval
 MAX_PUSHES = 3
 FORGET_S = 86400  # an approval gone from the feed this long is dropped from approvals.json
 BY = {"kind": "service", "who": "approvals", "via": "hub"}
-# the hub's words → the prompt's actions (phone-connect@1 APPROVAL_ACTIONS); the relay maps them back
-PLAIN_ACTIONS = {"approve": "approve", "decline": "deny", "deny": "deny"}
-VETO_ACTIONS = {"deny": "deny", "approve-now": "approve", "shelve": "shelve"}
+# the hub's words → the prompt's actions live in popups.py now (popup@1): an approval is one kind of pop-up
+PLAIN_ACTIONS = P.PLAIN_ACTIONS
+VETO_ACTIONS = P.VETO_ACTIONS
 
 
 def arguments(item: dict[str, Any]) -> dict[str, Any]:
-    """One feed item (approvals-relay@1 `pending()`) → the `approval` command's arguments."""
-    veto = item.get("kind") == "veto"
-    words = VETO_ACTIONS if veto else PLAIN_ACTIONS
-    actions = list(dict.fromkeys(words[a] for a in item.get("actions") or [] if a in words)) or (["deny"] if veto else ["approve", "deny"])
-    args: dict[str, Any] = {"approvalId": item["id"], "kind": "veto" if veto else "approval", "actions": actions}
-    for k, cap in (("tool", "tool"), ("title", "title"), ("summary", "summary")):
-        v = str(item.get(k) or "").strip()[: E.LIMITS[cap]]
-        if v:
-            args[k] = v
-    left = item.get("secondsLeft")
-    if veto and isinstance(left, int) and not isinstance(left, bool) and 0 < left <= 86400:
-        args["secondsLeft"] = left
-    rev = item.get("rev")
-    if isinstance(rev, int) and not isinstance(rev, bool) and 0 <= rev <= E.LIMITS["revMax"]:
-        args["rev"] = rev
-    return args
+    """One feed item (approvals-relay@1 `pending()`) → the `approval` command's arguments (through its pop-up)."""
+    return P.approval_arguments(P.from_feed(item))
 
 
 def ttl(item: dict[str, Any], at: str) -> int:
     """How long the prompt may be answered: a running countdown's seconds, else until the approval expires (≤ 1 h)."""
-    top = E.LIMITS["ttlMax"]
-    left = item.get("secondsLeft")
-    if item.get("kind") == "veto" and not item.get("shelved") and isinstance(left, int) and left > 0:
-        return max(1, min(left, top))
-    exp = item.get("expiresAt")
-    if E.is_timestamp(exp):
-        return max(1, min(int((E.ms(exp) - E.ms(at)) / 1000), top))
-    return top
+    return P._ttl(item, at)  # noqa: SLF001
 
 
 def tick(at: str = "") -> dict[str, Any]:
@@ -95,11 +78,15 @@ def tick(at: str = "") -> dict[str, Any]:
                 rec["seenAt"] = at
                 continue
             try:
-                r = svc.send("approval", arguments(i), BY, d["deviceId"], ttl=ttl(i, at), at=at)
+                p = P.raise_popup(P.from_feed(i, at), BY, d["deviceId"], at=at)
             except svc.PhoneError as e:
-                errors.append(e.err["message"])  # offline, feature off, an old app: tried again on the next pass
+                errors.append(e.err["message"])
                 continue
-            pushed[i["id"]] = {"at": at, "seenAt": at, "commandId": r["id"], "kind": i.get("kind", "approval"), "pushes": int((rec or {}).get("pushes") or 0) + 1}
+            if not p["delivery"].get("ok"):
+                errors.append(p["delivery"]["message"])  # offline, feature off, an old app: tried again on the next pass
+                P.cancel(p["id"], BY, at)
+                continue
+            pushed[i["id"]] = {"at": at, "seenAt": at, "commandId": p["delivery"]["commandId"], "popupId": p["id"], "kind": i.get("kind", "approval"), "pushes": int((rec or {}).get("pushes") or 0) + 1}
             pushed_now.append(i["id"])
         for aid in [a for a, rec in pushed.items() if a not in waiting and (E.ms(at) - E.ms(rec.get("seenAt") or rec["at"])) / 1000 > FORGET_S]:
             del pushed[aid]
@@ -149,6 +136,7 @@ def _run() -> None:
         try:
             if _enabled():
                 tick()
+                P.sweep()  # pop-ups past their time fall back to their default, read or not
         except Exception:  # noqa: BLE001 — the watcher outlives any one bad pass
             time.sleep(POLL_S)
 

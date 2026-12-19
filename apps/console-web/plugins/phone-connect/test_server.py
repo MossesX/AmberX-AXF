@@ -458,6 +458,11 @@ r = cl.post(f"{P}/device/answer", json={"protocol": "axpp@1", "kind": "result", 
 check("the app can't approve by itself (no tap)", r.json()["error"]["code"], "denied")
 r = cl.post(f"{P}/device/answer", json={"protocol": "axpp@1", "kind": "result", "correlationId": w1["id"], "payload": {"decision": "approve"}, "by": {"kind": "person", "tap": TAP}}, headers=DEVH4).json()
 ok("Brett's Approve tap on the notification is relayed with the hub's revision", r["relay"]["ok"] and relayed[-1]["approvalId"] == A1 and relayed[-1]["decision"] == "approve" and relayed[-1]["rev"] == 4 and relayed[-1]["auth"] == "device")
+from axf_console_plugins.phone_connect import popups as PU  # noqa: E402
+_p1 = S.popup(S.approvals()["pushed"][A1]["popupId"])
+ok("popup@1: the approval is a pop-up, its tap recorded with the relay's answer", _p1["kind"] == "approval" and _p1["state"] == "answered"
+   and _p1["answer"]["button"] == "approve" and _p1["answer"]["how"] == "tap" and _p1["answer"]["relay"]["ok"] and c1["correlationId"] == f"popup:{_p1['id']}")
+check("popup@1: the veto pop-up has the prompt's buttons", [b["id"] for b in S.popup(S.approvals()["pushed"][A2]["popupId"])["buttons"]], ["deny", "approve", "shelve"])
 r = cl.post(f"{P}/device/answer", json={"protocol": "axpp@1", "kind": "result", "correlationId": w2["id"], "payload": {"decision": "deny"}, "by": {"kind": "person", "tap": TAP}}, headers=DEVH4).json()
 ok("Deny on a veto countdown is relayed as a veto deny", r["relay"]["ok"] and relayed[-1]["prompt"] == "veto" and relayed[-1]["decision"] == "deny")
 feed["items"] = [{"id": "33333333-3333-4333-8333-333333333333", "kind": "approval", "tool": "vps.run", "summary": "x", "actions": ["approve", "decline"]}]
@@ -489,3 +494,55 @@ plugin_services.withdraw("approvals-banner")
 check("no relay plugin: unavailable, said plainly", AP.tick()["code"], "unavailable")
 ok("the watcher stays off in the self-test", AP.start() is False)
 check("feed items map to prompt actions", (AP.arguments({"id": A1, "kind": "veto", "actions": []})["actions"], AP.arguments({"id": A1, "kind": "approval", "actions": ["decline"]})["actions"]), (["deny"], ["deny"]))
+
+# ---- popup@1: any feature raises a pop-up with its own text and buttons and gets Brett's tap back
+while cl.get(f"{P}/device/next", headers=DEVH4).status_code == 200:
+    pass
+SPEC = {"title": "Step over its time cap", "message": "s3 ran 40 min of its 30.", "details": "build pv1 · step s3",
+        "buttons": [{"id": "kill", "label": "Kill it", "style": "danger"}, {"id": "keep-going", "label": "Keep going", "style": "primary"}],
+        "default": "keep-going", "timeoutSeconds": 300, "source": "time-cap"}
+r = cl.post(f"{P}/popups", json=SPEC, headers=SESSION).json()
+pop = r["popup"]
+ok("a session raises a custom pop-up", r["ok"] and pop["state"] == "open" and pop["kind"] == "custom" and pop["from"]["who"] == "axf-build-test" and pop["delivery"]["ok"])
+w = cl.get(f"{P}/device/next", headers=DEVH4).json()
+check("it reaches the phone as a high-priority notification that opens the pop-up",
+      (w["payload"]["tool"], w["payload"]["arguments"]["title"], w["payload"]["arguments"]["priority"], w["payload"]["arguments"]["notifyId"], w["payload"]["arguments"]["url"]),
+      ("notify.show", "Step over its time cap", "high", "phone-connect.popup", pop["page"]))
+ok("the page is the console's own phone.popup action", pop["page"].endswith(f"/?axf-open=phone.popup:{pop['id']}"))
+check("its buttons are its own", [(b["id"], b["label"], b["style"]) for b in cl.get(f"{P}/popups/{pop['id']}").json()["popup"]["buttons"]], [("kill", "Kill it", "danger"), ("keep-going", "Keep going", "primary")])
+r = cl.post(f"{P}/popups/{pop['id']}/answer", json={"button": "kill"}, headers=SESSION)
+check("a session can never answer a pop-up", (r.status_code, r.json()["error"]["code"]), (403, "denied"))
+r = cl.post(f"{P}/popups/{pop['id']}/answer", json={"button": "nope"}, headers=PERSON)
+check("only one of its buttons", r.json()["error"]["code"], "validation")
+got_back: list = []
+cap = plugin_services.get("axf.popup@1")
+pop2 = cap.ask(SPEC, on_answer=got_back.append)
+r = cl.post(f"{P}/popups/{pop2['id']}/answer", json={"button": "kill"}, headers=PERSON).json()
+ok("Brett's tap is the answer, handed back to whoever asked", r["popup"]["answer"]["button"] == "kill" and r["popup"]["answer"]["how"] == "tap" and got_back and got_back[0]["answer"]["button"] == "kill")
+check("wait returns it at once once answered", cap.wait(pop2["id"], 5)["state"], "answered")
+check("answered twice = refused", cl.post(f"{P}/popups/{pop2['id']}/answer", json={"button": "kill"}, headers=PERSON).json()["error"]["code"], "expired")
+later = E.iso(E.ms(pop["expiresAt"]) + 1000)
+t = PU.get(pop["id"], later)
+ok("no answer in time = the default, answered by the timeout", t["state"] == "answered" and t["answer"] == {"button": "keep-going", "how": "timeout", "by": {"kind": "timeout"}, "at": later})
+nod = cap.ask({**SPEC, "default": "", "timeoutSeconds": 1})
+gone: list = []
+PU._waiting[nod["id"]] = gone.append  # noqa: SLF001
+check("no default: expired after the sweep, the callback still told", (PU.sweep(E.iso(E.ms(nod["expiresAt"]) + 1)) >= 1, PU.get(nod["id"])["state"], gone[0]["state"] if gone else None), (True, "expired", "expired"))
+ok("preset step-cap: Kill it / Keep going", [b["label"] for b in cap.ask({"preset": "step-cap", "message": "s2 over"})["buttons"]] == ["Kill it", "Keep going"])
+ok("preset loop-stopped", cap.ask({"preset": "loop-stopped", "message": "the build loop stopped"})["title"] == "Loop stopped")
+for bad, why in (({**SPEC, "buttons": []}, "no buttons"), ({**SPEC, "default": "maybe"}, "default not a button"), ({**SPEC, "title": ""}, "no title"),
+                 ({**SPEC, "buttons": [{"id": "a", "label": "A", "style": "pink"}]}, "unknown style"), ({**SPEC, "kind": "approval"}, "approval from a session")):
+    check(f"refused: {why}", cl.post(f"{P}/popups", json=bad, headers=SESSION).json()["error"]["code"], "validation" if why != "approval from a session" else "validation")
+r = cl.post(f"{P}/popups", json={**SPEC, "kind": "veto", "approval": {"approvalId": A1}}, headers=SESSION)
+check("only the approvals watcher raises approval / veto pop-ups", r.json()["error"]["code"], "denied")
+ap = PU.raise_popup(PU.from_feed({"id": A1, "kind": "approval", "actions": ["approve"]}), AP.BY)
+check("an approval pop-up is never answered from the console", cl.post(f"{P}/popups/{ap['id']}/answer", json={"button": "approve"}, headers=PERSON).json()["error"]["code"], "denied")
+ok("no route sends a decision to the relay from a pop-up", all(x["approvalId"] != A1 or x["decision"] == "approve" for x in relayed))
+c = cap.ask(SPEC)
+check("the raiser may take its question back", cl.post(f"{P}/popups/{c['id']}/cancel", headers=SESSION).json()["popup"]["state"], "cancelled")
+cl.post(f"{P}/settings", json={"features": {"popup": False}}, headers=PERSON)
+check("Pop-ups switched off: refused", cl.post(f"{P}/popups", json=SPEC, headers=SESSION).json()["error"]["code"], "denied")
+cl.post(f"{P}/settings", json={"features": {"popup": True}}, headers=PERSON)
+ops = [x["op"] for x in S.read_log(400)]
+ok("every pop-up and answer is logged", all(o in ops for o in ("popup-raise", "popup-answer", "popup-timeout", "popup-cancel")))
+ok("GET popups lists them with the presets", len(cl.get(f"{P}/popups").json()["popups"]) >= 5 and "step-cap" in cl.get(f"{P}/popups").json()["presets"])

@@ -9,6 +9,7 @@ import { appMenu } from './menu';
 import { phone, type Device } from './client';
 import { panels, showInPanel } from './settings';
 import { LOOK_KEY, OVERLAY_VIEW, OverlayMenuView } from './OverlayMenuView';
+import { POPUP_DIALOG, PopupDialog } from './Popup';
 
 export const TAB = 'phone-connect';
 
@@ -20,6 +21,8 @@ export const plugin: AxfWebLibrary = {
   register(rt) {
     const open = () => rt.dispatch(`plugin.settings.open:${TAB}`);
     registerActions(rt, open);
+    // phone.popup:<id> — the page the phone's pop-up notification opens (popup@1): the pop-up in a framework dialog
+    rt.actions.register('phone.popup', ([id = '']) => { if (id) rt.openDialog(POPUP_DIALOG, { id }); }, { label: 'Show a phone pop-up (phone.popup:<id>)', params: true, searchable: false });
     // console_show / console_open row:device/<id> and Ctrl+K: every known phone is a loaded item that opens its row
     let known: Device[] = [];
     const refresh = async () => { const r = await phone<{ devices?: Device[] }>('devices'); if (r.devices) known = r.devices; };
@@ -32,6 +35,7 @@ export const plugin: AxfWebLibrary = {
   },
   settingsTabs: [{ id: TAB, label: 'Phone Connect', icon: 'smartphone', order: 30, parent: 'plugins', description: 'Pair the Phone Connect app, see and revoke phones, switch phone features on or off, recent commands.' }],
   settingsPanels: panels,
+  dialogs: { [POPUP_DIALOG]: { title: 'Phone pop-up', icon: 'smartphone', searchable: false, render: (p, close) => <PopupDialog id={typeof p.id === 'string' ? p.id : ''} close={close} /> } },
   // Overlay menu (overlay-menu@1): the phone overlay's drop-down, driven from the console
   views: { [OVERLAY_VIEW]: { title: 'Overlay menu', icon: 'smartphone', keywords: ['phone', 'overlay', 'mic', 'mute', 'call record', 'background video', 'background audio', 'recorder'], render: () => <OverlayMenuView /> } },
   nav: { label: 'Docs & media', items: [{ id: OVERLAY_VIEW, label: 'Overlay menu', icon: 'smartphone', view: OVERLAY_VIEW }] },

@@ -23,7 +23,10 @@
     "action:phone.say",
     "action:phone.tab",
     "action:phone.device",
-    "action:phone.voice"
+    "action:phone.voice",
+    "service:axf.popup@1",
+    "action:phone.popup",
+    "dialog:phone-connect.popup"
   ],
   "scopes": [
     "ROUTES"
@@ -213,6 +216,37 @@
         "id": "set-features",
         "title": "Switch phone features on or off: {features: {open_url|notify|approval|recorder|voice|follow: bool}}",
         "description": "Switches phone features on or off ({features: {open_url, notify, approval, recorder, voice, follow: true or false}}). A feature that is off refuses its commands; follow off keeps Follow Amber on the console only."
+      },
+      {
+        "route": "POST /popups",
+        "id": "popup",
+        "tool": "phone_connect_popup",
+        "title": "Raise a pop-up on Brett's phone with its own title, message and buttons; his tap comes back (no answer = the default)",
+        "description": "Raises a pop-up (popup@1) on the paired phone: title, message, details, buttons [{id, label, style primary|neutral|danger|success|ghost|quiet}], default (the button used when nobody answers) and timeoutSeconds, or a preset (step-cap: Kill it / Keep going, loop-stopped, confirm). It reaches the phone as a high-priority notification that opens the pop-up in the console; Brett's tap there is the answer. Read it back with phone_connect_popup_get (wait=<s>). A session raises pop-ups, never answers them."
+      },
+      {
+        "route": "GET /popups",
+        "id": "popups",
+        "readOnly": true,
+        "title": "Pop-ups raised on the phone, newest first, with their delivery and answer (state=open|answered|expired|cancelled) and the presets",
+        "description": "Lists the pop-ups raised on the phone with who raised them, when, their buttons, how they were delivered and the answer (the button, tap or timeout, when). Filter with state=open, answered, expired or cancelled."
+      },
+      {
+        "route": "GET /popups/{pid}",
+        "id": "popup-get",
+        "readOnly": true,
+        "title": "One pop-up with its answer (wait=<s> holds until Brett answers or it times out, up to 60 s)",
+        "description": "Reads one pop-up: open, answered (which button, by a tap or by the timeout using its default), expired or cancelled. With wait=<seconds> the call holds until it is answered or the wait runs out."
+      },
+      {
+        "route": "POST /popups/{pid}/cancel",
+        "id": "popup-cancel",
+        "title": "Take a pop-up back (the question no longer matters); no answer is recorded",
+        "description": "Cancels an open pop-up the caller raised, for example when the step it asked about finished anyway. The pop-up closes with no answer."
+      },
+      {
+        "route": "POST /popups/{pid}/answer",
+        "skip": "a pop-up is answered only by Brett's own tap in its page (personOnly); a session can raise one, never answer it"
       },
       {
         "route": "POST /pair/confirm",
@@ -717,6 +751,7 @@
       "--fx-text",
       "--fx-type-eyebrow-tracking",
       "--fx-type-scale-2xl",
+      "--fx-type-scale-lg",
       "--fx-type-scale-sm"
     ],
     "defines": []

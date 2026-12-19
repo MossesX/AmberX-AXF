@@ -70,6 +70,16 @@
       "description": "A recorder on the phone overlay menu could not start or stopped early, with the reason (no permission, needs a tap on the phone, capture prompt not answered, no call, microphone or camera busy, storage full, Android stopped the service).",
       "match": { "source": "phone-connect", "keyPrefix": "phone-connect:overlay:failed:" },
       "priority": "default"
+    },
+    {
+      "id": "phone-connect.popup",
+      "label": "Pop-up on the phone",
+      "group": "phone",
+      "app": "console",
+      "source": "Phone Connect",
+      "description": "A feature asks you something on the phone with its own buttons (popup@1: a step over its time cap, a loop that stopped). Tapping it opens the pop-up; no answer = its default.",
+      "match": { "source": "phone-connect", "keyPrefix": "phone-connect:popup:" },
+      "priority": "high"
     }
   ]
 }

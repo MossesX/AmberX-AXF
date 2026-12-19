@@ -8,3 +8,12 @@
 .axp-phone__name { flex: 1 1 14em; min-width: 0; overflow-wrap: anywhere; }
 .axp-phone__meta { color: var(--fx-muted); font-size: var(--fx-type-scale-sm); overflow-wrap: anywhere; }
 .axp-phone__field { flex: 1 1 14em; min-width: 0; }
+/* Phone pop-up (popup@1, Popup.tsx): phone first, one column; buttons fill the width on a narrow screen. */
+.axp-popup { display: flex; flex-direction: column; gap: var(--fx-dens-gap-md); min-width: 0; }
+.axp-popup__title { font-size: var(--fx-type-scale-lg); color: var(--fx-text); overflow-wrap: anywhere; }
+.axp-popup__message { margin: 0; color: var(--fx-text); overflow-wrap: anywhere; white-space: pre-line; }
+.axp-popup__details { margin: 0; color: var(--fx-muted); font-size: var(--fx-type-scale-sm); overflow-wrap: anywhere; white-space: pre-line; }
+.axp-popup__muted { margin: 0; color: var(--fx-muted); font-size: var(--fx-type-scale-sm); }
+.axp-popup__outcome { margin: 0; color: var(--fx-text); }
+.axp-popup__buttons { display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-sm); }
+.axp-popup__buttons > * { flex: 1 1 auto; }
