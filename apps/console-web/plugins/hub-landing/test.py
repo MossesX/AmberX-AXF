@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Self-test for James's landing page: defaults, partial saves, theme colours only, links, pictures, reset, the page\nhe edited before the split, the page with Files turned off, and (after James's first login) Brett's admin login and password reset, the login slow-down,\nfiles on disk, the storage cap and a real backup restore.
+"""Self-test for James's landing page: defaults, partial saves, theme colours only, links, pictures, reset, the page\nhe edited before the split, the page with Files turned off, and (after James's first login) Brett's admin login and password reset, the login slow-down,\nfiles on disk, the storage cap, a real backup restore and James's hub as its own app (no Dev Console application menu).
 
     python3 apps/console-web/plugins/hub-landing/test.py
 """
@@ -242,6 +242,54 @@ check(_d.returncode == 0 and "--env-file /nonexistent/james.env build --no-cache
       and "--env-file /nonexistent/james.env up -d --force-recreate" in _d.stderr
       and _d.stderr.index("build --no-cache") < _d.stderr.index("up -d --force-recreate"),
       "install.mjs --james-web --no-cache builds the pages image from nothing first, then starts both containers again")
+
+# ── James's hub is its own app (assets/james-app.json, hub-app@1): no Dev Console application menu ───────────────────
+print("james's hub is its own app")
+_app = json.loads((HERE / "assets" / "james-app.json").read_text(encoding="utf-8"))
+_menu = _app["appMenu"]["asset"]
+check(_app["$axf"] == "hub-app@1" and _app["id"] == "axhub-james-web", "the app config names James's pages container as its own app")
+check(_app["appMenu"]["show"] is False and _app["appMenu"]["contributions"] is False, "no application menu bar and no plugin's application-menu items")
+check(_menu["type"] == "app-menu" and _menu["id"] != "default-console-web-appmenu" and _menu["data"]["menus"] == [], "its application menu is its own asset, with no menus and no items")
+check(_app["navMenu"] == "kept" and _app["contextMenu"] == "kept", "the nav menu and the right-click (long-press) menus stay")
+check(_app["console"] is None and all(x not in json.dumps(_app).lower() for x in ("console.amberxai.com", "axhub.amberxai.com", "nav:", "settings.open")),
+      "nothing in it points at Brett's console or opens one of its screens")
+check(_app["admin"]["settingsTab"] == "hub-landing" and "settingsTabs: [{ id: FOLDER" in (WEB / "index.tsx").read_text(), "the admin panel's tab is still the plugin's own")
+check("      AXF_HUB_APP: james-app\n" in _c, "James's pages container names that app config")
+# the open route the page reads it from: the config in James's container, null in Brett's console
+_dapp = FastAPI()
+_dapp.include_router(landing_pkg.device_router, prefix="/api/plugins/hub-landing/device")
+_dc = TestClient(_dapp)
+os.environ.pop("AXF_HUB_APP", None)
+check(_dc.get("/api/plugins/hub-landing/device/app").json() == {"app": None}, "a console with no app config (Brett's) answers null and stays the Dev Console")
+os.environ["AXF_HUB_APP"] = "james-app"
+_r = _dc.get("/api/plugins/hub-landing/device/app")
+check(_r.status_code == 200 and _r.json()["app"] == _app and _r.headers["cache-control"] == "no-store", "James's container hands the page its app config, with no token and no session")
+for _bad in ("../plugin", "james-hub.compose", "nope", "JAMES-APP"):
+    os.environ["AXF_HUB_APP"] = _bad
+    check(_dc.get("/api/plugins/hub-landing/device/app").json() == {"app": None}, f"a name that is not an app config in assets/ ({_bad}) is no app, never another file")
+os.environ.pop("AXF_HUB_APP", None)
+# the web side, read the way CI reads it
+_appts = (WEB / "app.ts").read_text()
+check("startHubApp(rt)" in (WEB / "index.tsx").read_text() and "'/api/plugins/hub-landing/device/app'" in _appts, "the plugin asks which app it is when it starts")
+check("for (const c of rt.appMenuContributed()) rt.removeAppMenuItems(c.id)" in _appts and "rt.subscribe(hold)" in _appts,
+      "every plugin's application-menu items are taken off, also ones added later")
+check("rt.registry.register(menu, 'app', 'hub-landing')" in _appts and "['app-menu'] = menu.id" in _appts and "rt.swapAll({ 'app-menu': menu.id })" in _appts,
+      "the app's own application menu is its default and its pick, so the Dev Console's is never the one in use")
+check("picks < MAX_PICKS" in _appts, "putting it back is capped, so it can never loop")
+check("APP_ATTR = 'data-axp-hub-app'" in _appts and ":root[data-axp-hub-app] .fx-frame > .fx-frame__menubar { display: none }" in css and "import './shell.css'" in _appts,
+      "no application menu bar on any page of James's app, launcher or not")
+check("nav-menu" not in _appts and "context-menu" not in _appts and "removeContextItems" not in _appts and "removeNavSection" not in _appts,
+      "the nav menu and the right-click menus are not touched")
+check("if (!app) " not in _appts and "if (app) applyHubApp(rt, app)" in _appts, "with no app config nothing is changed: Brett's console keeps its application menu")
+# the installer refuses to bring the pages up as the Dev Console
+_js = ("import { jamesAppProblem, JAMES_APP } from " + json.dumps((HERE / "install.mjs").as_uri()) + ";"
+       "import { writeFileSync, mkdtempSync } from 'node:fs'; import { join } from 'node:path'; import { tmpdir } from 'node:os';"
+       "const d = mkdtempSync(join(tmpdir(), 'hub-app-')); const bad = join(d, 'bad.json'); const yml = join(d, 'c.yml');"
+       "writeFileSync(bad, JSON.stringify({ $axf: 'hub-app@1', appMenu: { show: true, contributions: false, asset: { data: { menus: [] } } } })); writeFileSync(yml, 'services:\\n');"
+       "console.log(JSON.stringify({ name: JAMES_APP, ok: jamesAppProblem(), menu: !!jamesAppProblem({ appFile: bad }), missing: !!jamesAppProblem({ appFile: join(d, 'none.json') }), compose: !!jamesAppProblem({ compose: yml }) }));")
+_d = _sp.run(["node", "--input-type=module", "-e", _js], capture_output=True, text=True, cwd=REPO, timeout=60)
+check(_d.returncode == 0 and json.loads(_d.stdout) == {"name": "james-app", "ok": "", "menu": True, "missing": True, "compose": True},
+      "install.mjs --james-web stops when the app config is missing, has an application menu, or the compose file doesn't name it")
 
 # ── Brett's admin login (Dec 20 2026): admin / admin, a new password right then, an access log only admin sees ─────
 print("admin login and access log")

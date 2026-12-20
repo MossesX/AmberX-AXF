@@ -8,6 +8,8 @@
 # Separate from Brett's stack, on purpose:
 #   - the hub service comes from apps/console-web/docker-compose.james.yml (included below, unchanged)
 #   - the web container has its own name, image tag, routers (axhub-james-web*), data volume and console token
+#   - it is its own app (AXF_HUB_APP: james-app = assets/james-app.json): it never uses the Dev Console's application
+#     menu or any plugin's application-menu items; the nav menu is its only menu bar, right-click menus stay
 #   - its wall is James's hub (/auth/verify on his domain, signed with his hub's AXHUB_WALL_SECRET); it never talks to
 #     Brett's hub, console or data server: no data-server address (data stays local, in its own volume), no repo
 #     credentials, no host folder, no Docker socket, no published port
@@ -59,6 +61,9 @@ services:
       # Sign-ins this container passes on to the hub go straight to the hub's container (same stack, same network), so
       # the hub sees the visitor's own address and the sign-in route below is never crossed twice.
       AXF_WALL_HUB_DIRECT: http://axhub-james:8080
+      # Its own app, not the Dev Console (assets/james-app.json, hub-app@1): no application menu and no plugin's
+      # application-menu items, the nav menu is the only menu bar, nothing points at Brett's console.
+      AXF_HUB_APP: james-app
       # No shared data from Brett's hub (/projects isn't mounted either); console data stays in this container's volume.
       AXF_DATA_DIR: "off"
     volumes:

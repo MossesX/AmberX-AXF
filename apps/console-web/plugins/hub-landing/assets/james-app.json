@@ -1,0 +1,30 @@
+{
+  "$axf": "hub-app@1",
+  "id": "axhub-james-web",
+  "name": "James's hub",
+  "description": "The app config of James's pages container (axhub-james-web, assets/james-hub.compose.yml). The container is built from the Dev Console's code but is its own app: it never uses the Dev Console's application menu or any plugin's application-menu items, the navigation menu is its only menu bar, right-click (long-press) menus stay, and nothing in it points at Brett's console. The container names this file in AXF_HUB_APP; the page reads it from the plugin's open route (device/app) and web/app.ts applies it.",
+  "appMenu": {
+    "show": false,
+    "contributions": false,
+    "asset": {
+      "$axf": "asset@1",
+      "type": "app-menu",
+      "id": "james-hub-appmenu",
+      "name": "James's hub application menu (none)",
+      "version": "1.0.0",
+      "description": "James's hub has no application menu: no menus and no items. It takes the place of the Dev Console's application menu in his pages container, so none of the Dev Console's menu entries exist there.",
+      "author": "AmberX AXF",
+      "tags": ["james", "hub-app"],
+      "data": {
+        "menus": [],
+        "builtFor": "app:console-web"
+      }
+    }
+  },
+  "navMenu": "kept",
+  "contextMenu": "kept",
+  "console": null,
+  "admin": {
+    "settingsTab": "hub-landing"
+  }
+}

@@ -6,6 +6,8 @@
  *   node install.mjs --james-web [--dry-run]    on the VPS (root): bring up James's stack at james.amberxai.com, his hub
  *                                               AND his pages container (axhub-james-web), from assets/james-hub.compose.yml.
  *                                               Adds JAMES_WEB_TOKEN to his env file when missing (never printed).
+ *                                               The pages container runs as its own app (assets/james-app.json,
+ *                                               named by AXF_HUB_APP in the compose file): no application menu.
  *                                               --no-cache (a redeploy after a merge): builds the pages image again
  *                                               from nothing and starts BOTH containers again, the hub included, so
  *                                               neither keeps running old code.
@@ -31,6 +33,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const JAMES_COMPOSE = join(HERE, 'assets', 'james-hub.compose.yml');
+/** The app config James's pages container runs as (hub-app@1); the compose file names it in AXF_HUB_APP. */
+export const JAMES_APP = 'james-app';
+export const JAMES_APP_FILE = join(HERE, 'assets', `${JAMES_APP}.json`);
 export const JAMES_WEB_CONTAINER = 'axhub-james-web';
 export const JAMES_WEB_IMAGE = 'axhub-james-web:latest';
 export const JAMES_WEB_VOLUME = 'axhub-james-web-data';
@@ -55,6 +60,17 @@ export function jamesBuildArgs(envFile) {
   return ['compose', '-f', JAMES_COMPOSE, '--env-file', envFile, 'build', '--no-cache', '--pull'];
 }
 
+/** Why James's pages can't come up as their own app, or '' when the app config and the compose file agree. */
+export function jamesAppProblem({ appFile = JAMES_APP_FILE, compose = JAMES_COMPOSE } = {}) {
+  let app;
+  try { app = JSON.parse(readFileSync(appFile, 'utf8')); } catch { return `No app config at ${appFile}: James's pages would come up as the Dev Console.`; }
+  if (app.$axf !== 'hub-app@1' || app.appMenu?.show !== false || app.appMenu?.contributions !== false || (app.appMenu?.asset?.data?.menus ?? [0]).length) {
+    return `${appFile} must be a hub-app@1 with no application menu (appMenu.show and contributions false, no menus).`;
+  }
+  if (!new RegExp(`^\\s*AXF_HUB_APP: ${JAMES_APP}\\s*$`, 'm').test(readFileSync(compose, 'utf8'))) return `${compose} doesn't name the app config (AXF_HUB_APP: ${JAMES_APP}).`;
+  return '';
+}
+
 function docker(args, opts = {}) {
   return spawnSync('docker', args, { stdio: opts.quiet ? 'ignore' : 'inherit', env: { ...process.env, ...(opts.env || {}) } });
 }
@@ -63,7 +79,9 @@ export function installJamesWeb({ dryRun = false, noCache = false, env = process
   const envFile = jamesEnvFile(env);
   const cmd = ['docker', ...jamesComposeArgs(envFile, { noCache })].join(' ');
   const build = noCache ? ['docker', ...jamesBuildArgs(envFile)].join(' ') : '';
-  if (dryRun) { if (build) say(`would run: ${build}`); say(`would run: ${cmd}`); return 0; }
+  const appProblem = jamesAppProblem();
+  if (appProblem) { say(appProblem); return 1; }
+  if (dryRun) { if (build) say(`would run: ${build}`); say(`would run: ${cmd}`); say(`the pages run as their own app: ${JAMES_APP} (no application menu)`); return 0; }
   if (process.getuid && process.getuid() !== 0) { say('Run this as root on the VPS.'); return 1; }
   if (!existsSync(envFile)) { say(`No env file at ${envFile}: set up James's hub first (apps/console-web/james.env.example).`); return 1; }
   if (docker(['version'], { quiet: true }).status !== 0) { say('Docker is required.'); return 1; }
