@@ -479,6 +479,18 @@ class FakeHub(http.server.BaseHTTPRequestHandler):
 
     def _go(self):
         n = int(self.headers.get("content-length") or 0)
+        if self.path == "/auth/login" and self.command == "POST":  # the hub's own sign-in form (front door)
+            f = {k: v[0] for k, v in __import__("urllib.parse").parse.parse_qs(self.rfile.read(n).decode()).items()}
+            hub_calls.append(("POST", "/auth/login", {"username": f.get("username", ""), "origin": self.headers.get("origin", "")}))
+            u = next((x for x in HUB_USERS.values() if x["username"] == f.get("username", "").lower() and x["password"] == f.get("password")), None)
+            self.send_response(303)
+            if u:
+                HUB_SESSIONS[f"front-{u['id']}"] = u["id"]
+                self.send_header("set-cookie", f"axhub_session=front-{u['id']}; Path=/; HttpOnly; SameSite=Lax")
+            self.send_header("location", ("/auth/first" if u.get("mustChangePassword") else "/") if u else "/auth/login?err=bad")
+            self.send_header("content-length", "0")
+            self.end_headers()
+            return
         body = json.loads(self.rfile.read(n)) if n else {}
         cookie = (self.headers.get("cookie") or "").split("axhub_session=", 1)[-1].split(";")[0]
         uid = HUB_SESSIONS.get(cookie)
@@ -554,6 +566,37 @@ b2 = TestClient(app)
 r = b2.post(A + "/login", json={"username": "admin", "password": "brett-admin-pw"})
 check(r.json()["signedIn"] is True and b2.get(L).status_code == 200, "with James's two-step on, Brett's admin login still gets in without any code")
 check(b2.post(TS + "/turn-off", json={"username": "james"}).json()["on"] is False and not lg.is_on("james"), "Brett's admin login turns James's two-step off (lost phone)")
+# One front-door sign-in box (Dec 20 2026, "I just want it to work in the same field."): James's and Brett's admin login.
+FD = L + "/front-door"
+lg.throttle.ok("front-door|testclient")
+d = TestClient(app)
+check(d.get(FD).json()["signedIn"] is False, "a new browser at the front door is signed in as nobody")
+r = d.post(FD + "/login", json={"username": "admin", "password": "brett-admin-pw"})
+check(r.status_code == 200 and r.json()["as"] == "admin" and r.json()["signedIn"] is True and d.get(FD).json()["as"] == "admin",
+      "the admin login typed in the same box signs Brett in as admin")
+check(not any(x[1] == "/auth/login" for x in hub_calls), "the admin login is never sent to the hub")
+check(d.get(A + "/log").status_code == 200 and d.get(L).status_code == 200, "signed in from the front door, the admin log and the page open")
+HUB_USERS["u-james"].update(password="james-own-pw", mustChangePassword=False)  # he picked his own after the reset
+jd = TestClient(app)
+r = jd.post(FD + "/login", json={"username": "James", "password": "james-own-pw"})
+check(r.status_code == 200 and r.json()["as"] == "hub" and r.json()["user"] == "james" and r.json()["next"] == "", "James's own login in the same box signs him in on his hub")
+fd = jd.get(FD).json()
+check(jd.cookies.get("axhub_session") == "front-u-james" and fd["as"] == "hub" and fd["user"] == "james", "this browser carries the hub's own session after it")
+check(any(x[1] == "/auth/login" and x[2]["username"] == "James" and x[2]["origin"] == os.environ["AXF_MCP_HUB_URL"] for x in hub_calls),
+      "James's sign-in is posted to the hub's own form with the hub's Origin")
+check(TestClient(app).post(FD + "/login", json={"username": "james", "password": "wrong"}).status_code == 401, "a wrong password for James is refused")
+check(TestClient(app).post(FD + "/login", json={"username": "admin", "password": "wrong"}).status_code == 401, "a wrong admin password is refused")
+check(TestClient(app).post(FD + "/login", json={"username": "", "password": ""}).status_code == 400, "an empty box asks for the name and password")
+HUB_USERS["u-james"]["mustChangePassword"] = True
+r = TestClient(app).post(FD + "/login", json={"username": "james", "password": "james-own-pw"}).json()
+check(r["as"] == "hub" and r["next"].endswith("/auth/first"), "a temporary password sends James on to the hub's own choose-a-password page")
+HUB_USERS["u-james"]["mustChangePassword"] = False
+rows = d.get(A + "/log").json()["log"]
+check(any(x["event"] == "login-failed" and "front door" in x["detail"] for x in rows) and all("james-own-pw" not in json.dumps(x) for x in rows),
+      "a wrong front-door try is in the access log, never the password")
+web_landing = (HERE / "web" / "landing.tsx").read_text()
+check("landing/front-door/login" in web_landing and "mcplanding.sign-in" in web_landing and "if (step === 'door') return <FrontDoor" in web_landing,
+      "the page draws the one sign-in box and registers its Sign in as a command")
 hsrv.shutdown()
 os.environ.pop("AXF_MCP_HUB_URL", None)
 
