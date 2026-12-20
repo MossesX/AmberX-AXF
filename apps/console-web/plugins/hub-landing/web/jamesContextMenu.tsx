@@ -16,6 +16,9 @@
  *     actions, on a banner item fix / open / dismiss, on empty space the page's own actions and then his pages and his
  *     start screen. Only actions that exist and work right now are listed; a delete asks first, in the same box.
  *
+ *   - its own voice commands (jamesCommands.ts): everything on his pages can be said, by its own name, and nothing of
+ *     the Dev Console's. Something that deletes asks first in the same box as a delete in the menu (askFirst).
+ *
  * The menu is the framework's (MenuList in the engine's context-menu box); james.css only hides. In Brett's console
  * the page is never marked, so nothing here runs and the component draws nothing.
  */
@@ -24,6 +27,7 @@ import type { AssetType, AxfRuntime, MenuItem } from '@console/axf/core';
 import { MenuList, MenuScroll, useMenuFit, useRuntime } from '@console/axf/react';
 import jamesApp from '../assets/james-app.json';
 import { APP_ATTR } from './app';
+import { startJamesCommands } from './jamesCommands';
 import { onPluginList, pluginOn } from './jamesSettings';
 import { menuForSpot, spotAt, type Spot, type SpotItem } from './jamesSpots';
 import { shellPages } from './shell';
@@ -95,6 +99,8 @@ export function applyJamesApp(rt: AxfRuntime): void {
   onPluginList(hold);
   // a delete in the menu asks first; voice, REST and MCP run the real command (it carries its own effect: destructive)
   rt.actions.register(ASK_ACTION, ([id = '']) => { asking?.(id); }, { label: "James's right-click menu: ask before a delete (the item's id)", params: true, effect: 'navigate' });
+  // everything in his app can be said (his own command list); a delete by voice asks in the menu's question box
+  startJamesCommands(rt, { ask: askFirst });
   for (const fn of watchers) fn();
   rt.terminal.log('libraries', `${jamesApp.name}: no banner, no widgets, no toolbar, its own look (${skin || 'its own themes'}) and its own right-click menu`);
 }
@@ -163,6 +169,17 @@ interface Open { x: number; y: number; spot: Spot }
 interface Ask { x: number; y: number; text: string; action: string }
 
 let asking: ((id: string) => void) | null = null;
+let askingFor: ((text: string, action: string) => void) | null = null;
+
+/**
+ * Ask before a command that deletes, in the menu's own question box (Yes, do it / No, keep it), for a delete that did
+ * not come from the menu (a voice command). false = the box is not on the page, so nothing was asked and nothing runs.
+ */
+export function askFirst(text: string, action: string): boolean {
+  if (!askingFor) return false;
+  askingFor(text, action);
+  return true;
+}
 
 /** James's own right-click (long-press) menu. Draws nothing, and listens to nothing, outside James's app. */
 export function JamesContextMenu() {
@@ -178,7 +195,9 @@ export function JamesContextMenu() {
   useEffect(() => {
     if (!on) return;
     asking = (id) => { const a = asks.current.get(id); if (a) setAsk({ ...last.current, ...a }); };
-    return () => { asking = null; };
+    // a delete asked for by voice: no pointer, so the question opens in the upper middle of the page
+    askingFor = (text, action) => { setAt(null); setAsk({ x: Math.round(window.innerWidth / 2), y: Math.round(window.innerHeight / 3), text, action }); };
+    return () => { asking = null; askingFor = null; };
   }, [on]);
 
   useEffect(() => {

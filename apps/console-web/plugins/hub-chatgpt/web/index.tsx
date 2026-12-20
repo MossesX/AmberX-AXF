@@ -36,6 +36,27 @@ export async function chatgptBannerCheck(rt: AxfRuntime): Promise<void> {
   else post({ id: NOT_CONNECTED, kind: 'needs', title: "ChatGPT isn't connected", text: 'Connect it so ChatGPT can search and read your files.', fix: 'mcpchatgpt.open', fixLabel: 'Connect' });
 }
 
+/*
+ * What James can say for ChatGPT goes to his hub's own command list (the landing plugin's one call: `mcpjames.voice`
+ * with this plugin's commands as the payload). The list asks through this plugin's own `mcpchatgpt.voice-commands`
+ * command, so nothing here runs where there is no list (Brett's console, or the landing plugin switched off). Every
+ * button of the setup page can be said by its own name already; these are the names that work from any page.
+ */
+export const VOICE_COMMANDS = [
+  { say: ['chatgpt', 'chatgpt setup', 'open chatgpt setup'], run: 'mcpchatgpt.open' },
+  { say: ['connect chatgpt', 'make a connect code'], run: 'mcpchatgpt.code' },
+  { say: ['copy the server address', 'copy the chatgpt address'], run: 'mcpchatgpt.copy-url' },
+  { say: ['refresh chatgpt', 'read the chatgpt setup again'], run: 'mcpchatgpt.refresh' },
+  { say: ['is chatgpt connected', 'check chatgpt'], run: 'mcpchatgpt.banner-check' },
+  { say: ['disconnect {a}', 'disconnect chatgpt app {a}'], run: 'mcpchatgpt.disconnect:{a}', risky: true },
+];
+
+function registerVoiceCommands(rt: AxfRuntime): void {
+  rt.actions.register('mcpchatgpt.voice-commands', () => {
+    if (rt.actions.get('mcpjames.voice')) rt.dispatch('mcpjames.voice', { payload: JSON.stringify({ plugin: FOLDER, commands: VOICE_COMMANDS }) });
+  }, { label: "ChatGPT: tell the hub's command list what James can say for it", effect: 'read' });
+}
+
 function registerBannerCheck(rt: AxfRuntime): void {
   rt.actions.register('mcpchatgpt.banner-check', () => void chatgptBannerCheck(rt), { label: "ChatGPT: tell the hub's banner whether it is connected", effect: 'read' });
 }
@@ -44,7 +65,7 @@ export const plugin: AxfWebLibrary = {
   id: 'ai.amberx.axf.console.hub-chatgpt',
   label: 'ChatGPT connector',
   version: '1.0.0',
-  register: (rt) => { registerChatgptActions(rt); registerBannerCheck(rt); },
+  register: (rt) => { registerChatgptActions(rt); registerBannerCheck(rt); registerVoiceCommands(rt); },
   appMenu,
   // design-ok: no page head. The pages moved unchanged from the MCP client plugin (Dec 2026 split: same pages for
   // James); adding page heads is a visible change that goes through UI Review as its own build.

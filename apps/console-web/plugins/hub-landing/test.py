@@ -1578,4 +1578,174 @@ rsrv.shutdown()
 for k in ("AXF_JAMES_BACKUP_URL", "AXF_JAMES_BACKUP_TOKEN"):
     os.environ.pop(k, None)
 
+
+# ── everything in James's app is voice controlled (Brett, Dec 20 2026: "Make sure everything is voice controlled.") ──
+print("everything in James's app can be said (jamesCommands.ts):")
+import re as _vre  # noqa: E402
+_VOICE_OWN = ("hub-landing", "hub-files", "hub-gallery", "hub-chatgpt", "hub-themes", "hub-banner", "hub-widgets", "hub-amber", "mcp-client")
+check(set(_VOICE_OWN) == set(json.loads((HERE / "assets" / "james-app.json").read_text())["plugins"]["own"]), "the sweep covers every plugin of James's app")
+_vsrc = {f: "".join(x.read_text() for x in sorted((HERE.parent / f / "web").glob("*.ts*"))) for f in _VOICE_OWN}
+# every command his plugins register, read from their code: id, label, whether it takes words, what it does
+_vacts = []
+for _f, _text in _vsrc.items():
+    _parts = _vre.split(r"(?=actions\.register\()", _text)
+    for _chunk in _parts[1:]:
+        _m = _vre.match(r"actions\.register\('([a-z0-9.-]+)'", _chunk)
+        if not _m:
+            continue
+        _lab = _vre.search(r"label: (?:'((?:[^'\\]|\\.)*)'|\"((?:[^\"\\]|\\.)*)\")", _chunk)
+        _eff = _vre.search(r"effect: '(\w+)'", _chunk)
+        _vacts.append({"id": _m.group(1), "meta": {"label": (_lab.group(1) or _lab.group(2)) if _lab else "", "params": "params: true" in _chunk.split("\n  rt.actions.register(")[0][:900], "effect": _eff.group(1) if _eff else ""}})
+check(len(_vacts) > 100 and {"mcpfiles.file-delete", "mcpgallery.share-album", "hubbanner.fix", "hubthemes.pick", "mcpdesktop.home", "mcplanding.view-as-james", "mcplanding.back-to-admin", "mcpjames.say"} <= {a["id"] for a in _vacts},
+      f"the commands of his plugins are read from their code ({len(_vacts)})")
+_voice_mts = r"""
+import { readFileSync } from 'node:fs';
+import * as V from '__WEB__/jamesCommands.ts';
+type N = V.VoiceNode & { children: N[]; parentElement: N | null; clicks: number; focused: number };
+function el(tagName: string, attrs: Record<string, string> = {}, kids: (N | string)[] = []): N {
+  const n: N = {
+    tagName: tagName.toUpperCase(), id: attrs.id ?? '', children: [], parentElement: null, clicks: 0, focused: 0,
+    getAttribute: (a) => (a in attrs ? attrs[a]! : null),
+    get textContent() { return kids.map((k) => (typeof k === 'string' ? k : k.textContent)).join(''); },
+    click() { n.clicks++; }, focus() { n.focused++; },
+  };
+  for (const k of kids) if (typeof k !== 'string') { k.parentElement = n; n.children.push(k); }
+  return n;
+}
+const btn = (label: string, attrs: Record<string, string> = {}) => el('button', attrs, [el('span', {}, [label])]);
+// his app, drawn the way the real pages draw: the same addresses, ids and framework controls
+const file = (name: string, slug: string) => el('li', { 'data-axf-target': `row:mcpfiles/${slug}` }, [el('strong', {}, [name]), btn('Download', { id: `mcpfiles-download-${slug}` }), btn('Delete', { id: `mcpfiles-delete-${slug}`, class: 'fx-btn fx-btn--danger' })]);
+const filesPage = el('div', { 'data-axf-target': 'panel:mcpfiles.page' }, [btn('Upload files', { id: 'mcpfiles-upload' }), el('label', {}, ['Find files', el('input', { type: 'search' })]), el('input', { type: 'hidden', name: 'csrf' }),
+  el('ul', {}, [file('report: final.pdf', 'report-final-pdf'), file('notes.txt', 'notes-txt')])]);
+const photo = el('li', { 'data-axf-target': 'row:mcpgallery/beach-jpg' }, [el('button', { 'aria-label': 'Show beach.jpg' }, [el('img', { alt: 'beach.jpg' })]), btn('Share link')]);
+const album = el('li', { 'data-axf-target': 'row:mcpgallery/album-a1' }, [el('button', { 'aria-label': 'Summer: 3 photos' }, [el('strong', {}, ['Summer'])])]);
+const galleryPage = el('div', { 'data-axf-target': 'panel:mcpgallery.page' }, [btn('Albums', { id: 'mcpgallery-back' }), btn('Select', { id: 'mcpgallery-select' }), el('ul', {}, [photo, album])]);
+const bannerItem = (slug: string, title: string, fix: string) => el('div', {}, [el('strong', {}, [title]), ...(fix ? [btn(fix, { id: `hubbanner-fix-${slug}` })] : []), btn('Dismiss', { id: `hubbanner-dismiss-${slug}` })]);
+const banner = el('div', { 'data-axf-target': 'panel:hubbanner.items' }, [bannerItem('server', "The server isn't answering", 'Try again'), bannerItem('gallery', 'New: Gallery', 'Open'), bannerItem('storage', 'Storage is almost full', '')]);
+const tabs = el('div', { role: 'tablist', 'aria-label': 'Settings' }, ["James's hub", 'Plugins', 'Files', 'Gallery', 'Themes', 'Banner'].map((t) => el('button', { role: 'tab' }, [t])));
+const launcher = el('div', { role: 'radiogroup', 'aria-label': 'Your hub opens on' }, ['Landing page', 'Desktop', 'Shell'].map((t) => el('button', { role: 'radio' }, [t])));
+const themes = el('div', { 'data-axf-target': 'panel:hubthemes.picker' }, ['Ocean', 'Forest', 'Paper'].map((t) => el('button', { 'aria-pressed': 'false', 'aria-label': `Use the ${t} theme` }, [el('span', { 'aria-hidden': 'true' }, ['Aa'])])));
+const settings = el('div', { role: 'dialog' }, [tabs, launcher, themes, el('label', {}, ['Announce new things', el('input', { type: 'checkbox', role: 'switch' })]), btn('Edit the landing page', { id: 'mcpjames-edit-landing' }), btn('Files', { id: 'mcpjames-plugin-hub-files' })]);
+const desk = el('div', { 'data-axp-hub-launcher': 'desktop' }, [el('ul', { 'data-axp-desk-area': 'grid' }, [el('li', { 'data-axp-desk-icon': 'photos', 'data-axp-desk-editing': 'no' }, [el('button', {}, [el('span', { class: 'axp-hub-landing-desk-label' }, ['Photos'])])])])]);
+const admin = el('div', { 'data-axf-target': 'panel:mcplanding.view-as' }, [btn('View as James', { id: 'mcplanding-view-as-james' })]);
+const bar = el('div', { role: 'region', 'aria-label': 'Viewing as James' }, [btn('Back to admin', { id: 'mcplanding-back-to-admin' })]);
+const ask = el('div', { 'data-axp-hub-ctx': 'ask', role: 'alertdialog' }, [el('button', { role: 'menuitem' }, ['Yes, do it']), el('button', { role: 'menuitem' }, ['No, keep it'])]);
+const hiddenBtn = el('div', { hidden: '' }, [btn('Secret')]);
+const page = el('body', {}, [bar, banner, el('div', { 'data-axp-hub-launcher': 'shell' }, [el('a', { href: '#files' }, ['Files page']), filesPage, galleryPage]), desk, settings, admin, ask, hiddenBtn]);
+
+const res: Record<string, unknown> = {};
+const all = V.clickables(page) as N[];
+const pc = V.pageCommands(page);
+res.clickable = all.length;
+res.unnamed = pc.unnamed.length;
+res.names = pc.commands.map((c) => c.say[0]);
+res.aliases = pc.commands.flatMap((c) => c.say.slice(1));
+res.everyClickableHasOne = all.every((n) => pc.commands.some((c) => c.node === n));
+res.uniqueNames = new Set(pc.commands.map((c) => V.norm(c.say[0]!))).size === pc.commands.length && new Set(pc.commands.map((c) => c.id)).size === pc.commands.length;
+// saying each command presses that very thing, once: the same as tapping it
+res.sayPresses = pc.commands.every((c) => {
+  const m = V.match(c.say[0]!, pc.commands);
+  if (!m || m.command.node !== c.node) return false;
+  const n = c.node as N; const before = n.clicks + n.focused;
+  return V.press(n) && n.clicks + n.focused === before + 1;
+});
+res.onlyThatOne = all.reduce((sum, n) => sum + n.clicks + n.focused, 0) === pc.commands.length;
+res.risky = pc.commands.filter((c) => c.risky).map((c) => c.say[0]);
+res.confirms = pc.commands.filter((c) => c.confirms).map((c) => c.say[0]);
+const said = (t: string) => { const m = V.match(t, pc.commands); return m ? m.command.say[0] : null; };
+res.loose = [said('Hey Amber, download the report'), said('dismiss storage'), said('try again'), said('please open Summer'), said('back to admin'), said('view as james'), said('use the ocean theme'), said('desktop'), said('announce new things'), said('find files')];
+// something clickable with no name is what the sweep finds
+const bad = el('body', {}, [btn('Fine'), el('button', { id: 'icon-only' }, [el('svg', {}, [])]), el('a', {}, ['not a link'])]);
+res.sweepFinds = V.pageCommands(bad).unnamed.map((n) => n.id);
+// his own plugins' commands
+const acts = JSON.parse(readFileSync(process.argv[2]!, 'utf8')) as V.ActionInfo[];
+const chat = (await import('__CHATGPT__')).VOICE_COMMANDS as V.Declared[];
+const ctx: V.ListContext = { themes: [{ id: 'hub-ocean', name: 'Ocean' }, { id: 'james-hub-night', name: 'Night' }], tabs: [{ id: 'james-plugin-hub-files', label: 'Files' }, { id: 'james-hub', label: "James's hub" }], widgets: [{ id: 'hubclock', label: 'Clock' }], declared: { 'hub-chatgpt': chat } };
+const console_ = [{ id: 'nav', meta: { label: 'Go to a view', params: true } }, { id: 'builds.open', meta: { label: 'Open builds' } }, { id: 'app.settings', meta: { label: 'Settings' } }, { id: 'control.press', meta: { label: 'Press a button', params: true } }, { id: 'settings.open', meta: { label: 'Open settings', params: true } }];
+const list = V.commandList([...acts, ...console_], ctx);
+res.commands = list.length;
+res.notOwn = list.map((c) => (c.run ?? '').split(':')[0]!).filter((id) => !V.isOwn(id) && id !== 'settings.open');
+res.unnamedCommands = V.unnamedCommands(acts, ctx);
+res.unnamedWithoutPlugin = V.unnamedCommands(acts, { ...ctx, declared: {} });
+const run = (t: string) => { const m = V.match(t, list, ctx); return m ? `${V.runOf(m)}${m.command.risky ? ' (asks)' : ''}` : null; };
+res.run = Object.fromEntries(['open builds', 'what can I say', 'view as James', 'back to admin', 'start on the desktop', 'use theme Ocean', 'ocean theme', 'open settings files', 'files settings',
+  'rename file a.txt to b.txt', 'delete file report: final.pdf', 'set title to Hello there', 'move beach.jpg to album Summer', 'hide the clock widget', 'reset the landing page', 'connect chatgpt', 'disconnect Work laptop',
+  'dismiss everything', 'next photo', 'check again', 'Hey Amber, please pin photos', 'follow amber off', 'use theme Nope'].map((t) => [t, run(t)]));
+// a plugin that is off: its commands are not in the list
+const off = V.commandList(acts.filter((a) => !a.id.startsWith('mcpfiles.')), ctx);
+res.filesOff = off.filter((c) => (c.run ?? '').startsWith('mcpfiles.')).length;
+res.keys = [V.keyOf('Turn it off'), V.keyOf('Delete report.pdf'), V.keyOf('Lock')];
+console.log(JSON.stringify(res));
+"""
+_vdir = Path(tempfile.mkdtemp(prefix="james-voice-"))
+(_vdir / "acts.json").write_text(json.dumps(_vacts))
+# the ChatGPT plugin's declared commands, without its page: the list only (the constant, as the plugin wrote it)
+_chat_src = (HERE.parent / "hub-chatgpt" / "web" / "index.tsx").read_text()
+_vc = _vre.search(r"export const VOICE_COMMANDS = \[.*?\n\];", _chat_src, _vre.S)
+check(bool(_vc), "the ChatGPT plugin declares what James can say for it")
+(_vdir / "chatgpt.ts").write_text(_vc.group(0) if _vc else "export const VOICE_COMMANDS = [];")
+(_vdir / "voice.mts").write_text(_voice_mts.replace("__WEB__", str(HERE / "web")).replace("__CHATGPT__", str(_vdir / "chatgpt.ts")))
+_vr = _sp.run([_npx, "-y", "tsx", str(_vdir / "voice.mts"), str(_vdir / "acts.json")], capture_output=True, text=True, cwd=REPO, timeout=300) if _npx else None
+_v = json.loads(_vr.stdout) if _vr and _vr.returncode == 0 else {}
+check(bool(_v), "the voice sweep runs" + ("" if _v else f": {(_vr.stderr if _vr else 'no npx')[-600:]}"))
+check(_v["unnamed"] == 0 and _v["everyClickableHasOne"] and _v["clickable"] == len(_v["names"]) >= 30,
+      f"the sweep finds no clickable thing in James's app without a voice command ({_v['clickable']} things: buttons, tabs, switches, links, fields, menu items)")
+check(_v["uniqueNames"], "every command on the page has its own name and its own key")
+check(_v["sayPresses"] and _v["onlyThatOne"], "saying each command presses that very thing, once: the same as tapping it (a field gets the cursor)")
+for _n in ("Download report: final.pdf", "Delete notes.txt", "Show beach.jpg", "Summer: 3 photos", "Try again The server isn't answering", "Open New: Gallery", "Dismiss Storage is almost full",
+           "Plugins", "Themes", "Desktop", "Use the Ocean theme", "Announce new things", "Find files", "View as James", "Back to admin", "Photos", "Files page", "Yes, do it"):
+    check(_n in _v["names"], f"can be said: {_n}")
+check("Secret" not in _v["names"] and "csrf" not in _v["names"], "nothing hidden is in the list")
+check(_v["names"].count("Dismiss The server isn't answering") == 1 and "Dismiss" not in _v["names"] + _v["aliases"] and "Try again" in _v["aliases"],
+      "inside a thing the name carries the thing (each banner item's own Dismiss); a short name alone stays only while one thing has it")
+check(_v["loose"] == ["Download report: final.pdf", "Dismiss Storage is almost full", "Try again The server isn't answering", "Summer: 3 photos", "Back to admin", "View as James", "Use the Ocean theme", "Desktop", "Announce new things", "Find files"],
+      f"said loosely it is still the right one: {_v['loose']}")
+check(set(_v["risky"]) == {"Delete report: final.pdf", "Delete notes.txt"} and _v["confirms"] == ["Yes, do it", "No, keep it"], "a delete asks first; the question's Yes is pressed as it is")
+check(_v["sweepFinds"] == ["icon-only"], "a button with no name is what the sweep finds (a link that goes nowhere is not a control)")
+check(_v["unnamedCommands"] == [], f"every command of his own plugins can be said: {_v['unnamedCommands']}")
+check(_v["unnamedWithoutPlugin"] == ["mcpchatgpt.disconnect"], "a plugin's commands that take words are named by the plugin itself (ChatGPT declares its own)")
+check(_v["notOwn"] == [] and _v["run"]["open builds"] is None, "his list holds only his own plugins' commands: none of the Dev Console's can be said")
+_run = _v["run"]
+check(_run["view as James"] == "mcplanding.view-as-james" and _run["back to admin"] == "mcplanding.back-to-admin", "View as James and Back to admin can be said")
+check(_run["start on the desktop"] == "mcpdesktop.home:desktop" and _run["use theme Ocean"] == "hubthemes.pick:hub-ocean" == _run["ocean theme"] and _run["use theme Nope"] is None
+      and _run["open settings files"] == "settings.open:james-plugin-hub-files" == _run["files settings"] and _run["hide the clock widget"] == "hubwidgets.hide:hubclock",
+      "the launcher switch, a theme by its name, a settings tab by its name and a widget by its name can be said")
+check(_run["rename file a.txt to b.txt"] == "mcpfiles.file-rename:a.txt:b.txt" and _run["set title to Hello there"] == "mcplanding.set-title:Hello there" and _run["move beach.jpg to album Summer"] == "mcpgallery.move:beach.jpg:Summer"
+      and _run["Hey Amber, please pin photos"] == "mcpdesktop.pin:photos", "commands that take words get exactly the words he said")
+check(_run["delete file report: final.pdf"] == "mcpfiles.file-delete:report: final.pdf (asks)" and _run["reset the landing page"] == "mcplanding.reset (asks)" and _run["disconnect Work laptop"] == "mcpchatgpt.disconnect:Work laptop (asks)",
+      "what deletes, resets or disconnects asks first")
+check(_run["connect chatgpt"] == "mcpchatgpt.code" and _run["what can I say"] == "mcpjames.commands" and _run["dismiss everything"] == "hubbanner.dismiss" and _run["next photo"] == "mcpgallery.next"
+      and _run["check again"] == "hubbanner.check" and _run["follow amber off"] == "hubamber.off", "short names run his plugins' commands")
+check(_v["filesOff"] == 0, "a plugin that is off takes its commands out of the list")
+check(all(_vre.fullmatch(r"k[0-9a-f]+", k) for k in _v["keys"]), "a command's key is hex: it never spells a word")
+_jc = (WEB / "jamesCommands.ts").read_text()
+_jx2 = (WEB / "jamesContextMenu.tsx").read_text()
+check("startJamesCommands(rt, { ask: askFirst })" in _jx2 and _jx2.index("startJamesCommands(rt") > _jx2.index("export function applyJamesApp"), "the command list starts with James's app only: nothing of it in Brett's console")
+check("host.ask(" in _jc and "effect: c.confirms ? 'destructive' : c.risky ? 'navigate' : 'write'" in _jc and "export function askFirst(" in _jx2,
+      "by voice a delete asks in his app's own question box, and its Yes is marked destructive so the mic never presses it")
+check("rt.actions.register(`${SAY_PREFIX}${key}`" in _jc and "new MutationObserver(soon)" in _jc, "every name that can be said right now is a command for the mic, and the list follows the page")
+check(not _vre.search(r"from '(?!\./jamesSpots')[^']+'", _vre.sub(r"import type [^\n]+\n", "", _jc)), "the command list imports nothing of the Dev Console's")
+check("rt.actions.register('mcpchatgpt.voice-commands'" in _chat_src and "rt.dispatch('mcpjames.voice'" in _chat_src and "hub-landing" not in _chat_src.split("registerVoiceCommands")[1][:600],
+      "a plugin registers its commands through the list's one call (never by folder name), so a plugin he builds does the same")
+# every framework button in his plugins has words or a label, so the page sweep can name it
+_nameless = [f"{f}: {m.group(0)[:70]}" for f, t in _vsrc.items() for m in _vre.finditer(r"<IconButton\b[^>]*?>", t, _vre.S) if "label=" not in m.group(0)]
+check(_nameless == [], f"every icon button in his plugins carries a label: {_nameless}")
+
+# ── no application menu on any page of James's app, for James or the admin login; nothing links to Brett's console ──
+# james-web.test.mts runs the console's real runtime with James's app config in force and fails when a menu shows.
+print("no application menu shows in James's app (james-web.test.mts):")
+_jw = _sp.run([_npx, "-y", "tsx", str(HERE / "james-web.test.mts")], capture_output=True, text=True, cwd=REPO, timeout=300) if _npx else None
+_jw_out = (_jw.stdout if _jw else "").strip().splitlines()
+check(bool(_jw) and _jw.returncode == 0 and bool(_jw_out) and _jw_out[-1].startswith("ok: "),
+      "no application menu shows, none comes back, and nothing links to Brett's console" + ("" if _jw and _jw.returncode == 0 else f": {((_jw.stdout + _jw.stderr) if _jw else 'no npx')[-900:]}"))
+for _line in ("the probe would see one in James's app", "no application menu shows", "does not bring it back", "its menu is what the probe reports: the check above would fail", "none names Brett's console or hub"):
+    check(any(_line in x and "✓" in x for x in _jw_out), f"it checked: {_line}")
+# James and the admin login are handed the same app config: the route reads no session, so the admin's pages have no menu either
+os.environ["AXF_HUB_APP"] = "james-app"
+_as = {"james": {"axhub_session": "s"}, "admin": {"axp_hub_landing_admin": "a"}, "viewing as James": {"axp_hub_landing_admin": "a", "axp_hub_landing_view": "v"}, "nobody": {}}
+for _who, _cookies in _as.items():
+    _r = _dc.get("/api/plugins/hub-landing/device/app", headers={"cookie": "; ".join(f"{k}={v}" for k, v in _cookies.items())} if _cookies else {})
+    check(_r.status_code == 200 and _r.json()["app"]["appMenu"] == _app["appMenu"] and "app-menu" in _r.json()["app"]["hidden"], f"the app config with no application menu is the same for {_who}")
+os.environ.pop("AXF_HUB_APP", None)
+
 print(f"ok: {ok} checks")

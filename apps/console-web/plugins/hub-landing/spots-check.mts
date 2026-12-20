@@ -1,3 +1,4 @@
+// @ts-nocheck: a Node test, not part of the console's build
 /*
  * James's right-click menu, spot by spot (test.py runs this with tsx): a fake page is built the way the real pages draw
  * (the same console-control addresses and framework button ids), each kind of spot is "clicked", and the menu that

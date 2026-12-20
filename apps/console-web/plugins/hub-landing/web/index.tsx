@@ -19,6 +19,8 @@ import { VIEW_AS_SLOT, ViewAsJamesBar, registerViewAsActions } from './viewAsJam
  * the Dev Console's settings interface: his app has its own (jamesSettings.tsx): one tab with what matters to his app and a
  * Plugins section with one tab for every installed plugin. Nothing of Brett's is in it: no admin login, no admin
  * password. Its page, nav entry, menu entries, commands and settings tab are its own, so turning it off removes them all.
+ * Everything in it is voice controlled through its own command list (jamesCommands.ts, started with his app): every
+ * button, tab, setting and menu item by its own name, his plugins' commands, and none of the Dev Console's.
  * Brett sees all of it from his admin panel with View as James (viewAsJames.tsx): James's app as James sees it,
  * read-only, with Back to admin above every page.
  */

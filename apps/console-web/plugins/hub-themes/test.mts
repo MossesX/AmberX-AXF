@@ -1,3 +1,4 @@
+// @ts-nocheck: a Node test, not part of the console's build
 /**
  * Self-test for the pure part of James's themes (web/pick.ts): which shipped assets are his themes, their order, and
  * which saved pick holds.   node --experimental-strip-types apps/console-web/plugins/hub-themes/test.mts
