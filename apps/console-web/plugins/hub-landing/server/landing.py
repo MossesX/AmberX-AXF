@@ -6,6 +6,11 @@ plugin at /api/plugins/hub-landing/landing/.
   POST   landing/reset        back to the defaults
   GET    landing/picture      the logo, the picture or the wallpaper (which = logo | picture | wallpaper), from Files
   GET    landing/files        James's files and the storage line (sort, limit), for the page and its pickers
+  GET    landing/access       who keeps access to the hub (no lockout) and, for a hub admin, its accounts
+  POST   landing/access/reset-password   a hub admin (Brett) sets James a temporary password (server/password_reset.py)
+
+No lockout (Brett, Dec 20 2026): the page never holds or changes access. Brett keeps his admin login, axHub and the
+console keep theirs, and James's first sign-in only asks him to pick his own password; if he forgets it, Brett resets it.
 
 The page (mcp-landing@1):
   title, text               the heading and the words under it
@@ -40,12 +45,15 @@ from fastapi.responses import FileResponse
 import data_store
 
 from .hub_files import F
+from .password_reset import ACCESS
+from .password_reset import router as _access_router
 
 FOLDER = "hub-landing"
 # Where James's hub kept its data before it was split into plugins (Dec 2026): read once, then moved here.
 MOVED_FROM = "mcp-client"  # axf-not-plugin:mcp-client (an old data folder name, not a plugin reference)
 
 router = APIRouter()
+router.include_router(_access_router)
 
 DOC = "landing.json"
 SCHEMA = "mcp-landing@1"
@@ -331,7 +339,7 @@ def _choices() -> dict[str, Any]:
 
 @router.get("/landing")
 def get_landing() -> dict[str, Any]:
-    return {"landing": read_landing(), "defaults": DEFAULT_PAGE, "choices": _choices()}
+    return {"landing": read_landing(), "defaults": DEFAULT_PAGE, "choices": _choices(), "access": ACCESS}
 
 
 @router.put("/landing")
