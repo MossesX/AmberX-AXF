@@ -417,7 +417,42 @@ ok("an app at the current version is not outdated", DEV["appVersion"] == "1.0.0"
 S.save_device({**S.device(DEV["deviceId"]), "appVersion": "0.2.0"})
 hp = svc.health_probe()
 ok("an old app turns the systems check amber with where to get the new one", svc.presence()["appOutdated"] is True and hp["status"] == "warn" and "axHub → Apps" in hp["details"][0])
-check("version compare is by number, and an unknown version counts as old", [svc.app_outdated({"appVersion": v}) for v in ("0.3.0", "0.10.0", "0.2.9", "", "dev")], [False, False, True, True, True])
+import tempfile  # noqa: E402
+_cat = Path(tempfile.mkdtemp(prefix="axf-app-catalog-"))
+os.environ["AXF_APP_CATALOG"] = str(_cat)  # app-catalog@1: where main's CI build of the app is filed for axHub → Apps
+
+
+def publish(version: str) -> None:
+    (_cat / "catalog.json").write_text(json.dumps({"$axf": "app-catalog@1", "apps": [{"project": "phone-connect", "name": "Phone Connect", "latest": {"version": version, "build": 7, "builtAt": E.now_iso()}}]}), "utf-8")
+
+
+check("version compare is by number, and an unknown version counts as old", [svc.app_outdated({"appVersion": v}) for v in (svc.APP_VERSION, "0.10.0", "0.3.9", "", "dev")], [False, False, True, True, True])
+check("the console's app version is the one the app is built with",
+      (svc.APP_VERSION in (HERE.parents[2] / "phone-connect/app/build.gradle.kts").read_text("utf-8").split("versionName")[1].split("\n")[0],
+       f'APP_VERSION = "{svc.APP_VERSION}"' in (HERE.parents[2] / "phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/link/PhoneLink.kt").read_text("utf-8")), (True, True))
+rel = svc.app_release()
+check("nothing published yet: the release is this console's version, not ready to download", (rel["version"], rel["published"], rel["ready"]), (svc.APP_VERSION, "", False))
+S.save_device({**S.device(DEV["deviceId"]), "appVersion": "0.3.0"})
+hp = svc.health_probe()
+ok("an older phone before the download is there: warned, told it is coming, no install link sent",
+   hp["status"] == "warn" and "not on axHub → Apps yet" in hp["details"][0] and svc.offer_update(S.device(DEV["deviceId"])) is None)
+dv = next(d for d in cl.get(f"{P}/devices").json()["devices"] if d["deviceId"] == DEV["deviceId"])
+check("the phone's row says its version, the current one and that it is behind", (dv["appVersion"], dv["appLatest"], dv["appOutdated"]), ("0.3.0", svc.APP_VERSION, True))
+publish(svc.APP_VERSION)
+r = svc.offer_update(S.device(DEV["deviceId"]))
+sent = S.command(r["id"]) if r else {}
+ok("published: the phone gets the install link as a notification that opens axHub → Apps",
+   bool(r) and r["ok"] and sent["command"] == "notify" and sent["arguments"]["url"] == svc.APP_URL and svc.APP_VERSION in sent["arguments"]["title"] and svc.app_release()["ready"] is True)
+ok("the link is sent once per version", svc.offer_update(S.device(DEV["deviceId"])) is None)
+for _c in S.commands(DEV["deviceId"], limit=1000, open_only=True):  # the notification and its pop-up: off the queue, the tests below take the next call
+    svc._finish(_c, E.wire_error("timeout", "test: taken off the queue"), E.now_iso())  # noqa: SLF001
+ok("the systems check now says where to get it", "axHub → Apps → Phone Connect → Download" in svc.health_probe()["details"][0])
+check("status carries the release", cl.get(f"{P}/status").json()["app"]["version"], svc.APP_VERSION)
+S.save_device({**S.device(DEV["deviceId"]), "appVersion": svc.APP_VERSION})
+ok("a phone on the current version: no warning, nothing sent", svc.presence()["appOutdated"] is False and svc.offer_update(S.device(DEV["deviceId"])) is None)
+publish("9.9.0")
+check("a newer build in the catalog is the one to be on", (svc.app_release()["version"], svc.app_outdated(S.device(DEV["deviceId"]))), ("9.9.0", True))
+os.environ["AXF_APP_CATALOG"] = "off"
 S.save_device({**S.device(DEV["deviceId"]), "appVersion": "1.0.0"})
 
 # ---- open a page and bring it to the front (MCP phone_open_url)

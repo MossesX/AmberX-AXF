@@ -84,6 +84,24 @@ How an approval reaches the phone today (traced Dec 20 2026, for the approvals-i
   in the overlay only (its page decides through his signed-in browser) and sits in the notifications row; the native
   approval prompt is left out, since its tap needs the owner sign-in. With the sign-in set, nothing changes.
 
+Releases (Dec 20 2026, app 0.4.0: the bubble's web panel, pop-ups as a floating card, the overlay settings and feature map):
+- **One version, three places, bumped together:** `versionName` in `apps/phone-connect/app/build.gradle.kts`, `APP_VERSION`
+  in the app's `link/PhoneLink.kt` (what the phone says in its hello) and `APP_VERSION` in `server/service.py` (what the
+  console expects). `test.py` fails when they differ.
+- **Build and publish:** nothing is built by hand. The merge to main runs `android.yml`: it builds the APK signed with
+  the stable key (the run number is the `versionCode`, so it installs over the last one), bundles it in `app-apks`, and
+  the console files it in the app catalog (app-catalog@1). Brett installs from axHub → Apps → Phone Connect → Download
+  (https://axhub.amberxai.com/apps), the same place as every release before.
+- **The install link goes to the phone by itself:** on a hello from a paired phone whose app is older, once the catalog
+  holds this version or newer, the console sends one notification ("Phone Connect 0.4.0 is ready: tap to install") whose
+  tap opens the Apps page (`offer_update`; once per version, held for a phone that is away; notification type
+  `phone-connect.direct`). Before the download is there nothing is sent.
+- **The console shows it:** Settings → Plugins → Phone Connect → Phones: each phone's chip says `app 0.4.0 · up to date`
+  or `app 0.3.0 · update to 0.4.0`, with a note and a **Send install link** button (the `open-url` route: REST
+  `POST open-url`, MCP `phone_open_url`). `GET status` carries `app` = `{version, published,
+  ready, url, where}`, each device `appLatest` / `appOutdated`, `GET presence` `appOutdated` / `appLatest`. The systems
+  check (health@1 `phone-connect`) turns amber for an older app and says where to get the new one.
+
 Rules:
 - A pairing code is claimed only with Brett's own hub sign-in (personOnly). A session may issue a code, never claim one.
 - A pop-up is answered only by Brett's own tap; a session may raise one, never answer it.

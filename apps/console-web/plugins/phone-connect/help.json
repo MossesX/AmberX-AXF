@@ -66,6 +66,12 @@
         "kind": "button"
       },
       {
+        "target": "send-install-link",
+        "title": "Send install link",
+        "text": "Shown when this phone runs an older Phone Connect app than the current one and the new build is on axHub. Opens the axHub Apps page on the phone, where Download installs the new app over the old one; the phone keeps its pairing.",
+        "kind": "button"
+      },
+      {
         "target": "layout-of-this-tab",
         "title": "Layout of this tab",
         "text": "How this tab is laid out: four tabs, one page with every section, or the paired phone on top with Features and Activity as tabs below.",
