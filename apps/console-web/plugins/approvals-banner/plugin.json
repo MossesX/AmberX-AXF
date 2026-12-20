@@ -37,7 +37,8 @@
     "auto": true,
     "items": [
       { "route": "POST /decide", "skip": "a person's tap or own voice only: it needs the signed-in browser's hub session, no session may ever call it" },
-      { "route": "GET /relay", "skip": "the browser's own probe" }
+      { "route": "GET /relay", "skip": "the browser's own probe" },
+      { "route": "POST /seen", "skip": "the signed-in browser hands on the feed it just read; only that browser, never a session" }
     ]
   },
   "builtWith": {

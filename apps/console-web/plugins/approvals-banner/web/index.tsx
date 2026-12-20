@@ -40,7 +40,7 @@ import { ALARM_KEYS, START_AT, TONES, VIBRATIONS, ALARM_DEFAULTS, NOTICE_DEFAULT
 import { act, actResult, AlarmPanel, syncNativeAlarm, VetoButtons, VetoScreen, watch, type VetoDeps } from './veto';
 import { approvalsHost, ApprovalDetailsPanel, ApprovalRow, setApprovalsHost } from '@console/axf/libs/approvals/react';
 import { pluginFetch, pluginProviding } from '@console/plugins';
-import { relayHosts, type RelayPost } from './relay';
+import { feedTee, relayHosts, type RelayPost, type SeenPost } from './relay';
 import { approvalExpandKey, detailsOfItem, fetchApprovals, heldDecisions, registerApprovalsLookup, type ApprovalDecision, type ApprovalItem, type DecideResult } from '@console/axf/libs/approvals';
 import { decidedState, decisionButtons } from '@console/axf/libs/approvals/menu';
 import type { MenuActResult, MenuItem } from '@console/axf/core';
@@ -138,6 +138,9 @@ const relayPost: RelayPost = async (body) => {
   const r = await pluginFetch(FOLDER, 'decide', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(RELAY_TIMEOUT_MS) });
   return { status: r.status, json: await r.json().catch(() => null) };
 };
+/** The browser's feed read, handed to the server for the phone's overlay (relay.ts feedTee). */
+const seenPost: SeenPost = (body) => pluginFetch(FOLDER, 'seen', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(RELAY_TIMEOUT_MS) });
+const feedFetch = feedTee(seenPost);
 let relayOn = false;
 /** Why this browser can't decide in place ('' = it can, or not known yet); shown under the buttons. */
 let relayReason = '';
@@ -194,7 +197,7 @@ export async function checkNow(): Promise<void> {
     // lib-approvals over lib-hub: the browser's own hub session (credentials included), redirects refused, reply capped,
     // links checked; held commands (countdown + Deny) split off the calls waiting for an approval; each item keeps its
     // feed entry for the expanded row (who asked, timeline).
-    const a = await fetchApprovals(hub);
+    const a = await fetchApprovals(hub, { fetch: feedFetch });
     const ok = a.status === 'ok';
     const items = ok ? a.items : [];
     const held = items.flatMap((i) => (i.kind === 'held' && i.veto ? [i.veto] : []));

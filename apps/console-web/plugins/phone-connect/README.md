@@ -59,6 +59,31 @@ console-overlay@1 hand-off) is retired.
   code may depend on them.
 - **Approvals on the phone** are Phone Connect's own prompt (above); the old app's approvals bar is not a second one.
 
+How an approval reaches the phone today (traced Dec 20 2026, for the approvals-in-the-overlay build):
+- **Console banner (works).** axHub holds the call (e.g. `axhub.pass_grant`); the console page reads the feed from
+  Brett's own browser session (lib-approvals, every 5 s) and the approvals banner (`approvals-banner/web/index.tsx`,
+  `popup.ts`, `veto.tsx`) pops it with Approve / Deny / Shelve; the tap goes through the approvals
+  banner's own `decide` route. The Approvals screen (`axhub-approvals`) lists the same feed. Follow Amber
+  only navigates (`to_phone` → `axf.phone@1 follow`); it never carries an approval. `approvals-banner/web/overlay.ts`
+  is the retired AmberX app's floating bar, not Phone Connect's overlay.
+- **Phone Connect overlay (wired, idle live).** The only path into the overlay is the server watcher
+  (`server/approvals.py` `tick`): approvals-relay@1 `pending(owner)` → `popups.from_feed` → `popups.raise_popup` →
+  `deliver` (the `approval` command plus `_pop`: `open_url` of the pop-up page `where: overlay`), and the overlay
+  menu's notifications list (`overlay_menu._notes`, from `popups.popups()`, `decides: hub`). On the live console
+  `status.approvals` is `{watching: false, code: no_credential}` and `status.hubSignIn.set` is false: the relay has no
+  owner sign-in, so `pending()` sees nothing and every approval lands only in the console banner.
+- **The hook.** An approval enters the overlay only through `raise_popup(from_feed(item))` inside `approvals.tick`;
+  its one gate is the relay's read (`approvals-banner/server` `pending` → `owner_pending`, needing
+  `AXF_HUB_RELAY_USER` / `AXF_HUB_RELAY_PASSWORD`, set by Brett in Features → axHub sign-in). Feeding the overlay
+  needs either that sign-in or a second feed into the same hook (e.g. the browser's already-read feed handed to
+  `axf.popup@1` through a capability, never by naming this folder); everything after the hook (dedupe in
+  `approvals.json`, re-push, close when decided elsewhere, the relay-only decision) is already in place.
+- **Now (Dec 20 2026): the browser feeds it.** Every feed read of Brett's console browser is handed to the approvals
+  banner's server (`POST seen`, his admin browser on the console's own pages only); approvals-relay@1 `pending()`
+  answers with that read (`via: "browser"`, fresh 15 s) when the console has no owner sign-in. Such an approval pops
+  in the overlay only (its page decides through his signed-in browser) and sits in the notifications row; the native
+  approval prompt is left out, since its tap needs the owner sign-in. With the sign-in set, nothing changes.
+
 Rules:
 - A pairing code is claimed only with Brett's own hub sign-in (personOnly). A session may issue a code, never claim one.
 - A pop-up is answered only by Brett's own tap; a session may raise one, never answer it.

@@ -16,6 +16,7 @@
 import type { VetoActionResult, VetoAction, VetoHost } from '@console/axf/libs/hub/veto';
 import type { ApprovalDecision, ApprovalItem, DecideResult } from '@console/axf/libs/approvals';
 import type { ApprovalsHost } from '@console/axf/libs/approvals/react';
+import type { HubFetch } from '@console/axf/libs/hub/hub';
 
 export type RelayAction = VetoAction | 'approve' | 'decline';
 /** How the decision was made and carried: a tap through the browser's or the owner's hub session, or his voice. */
@@ -98,4 +99,29 @@ export function relayHosts(post: RelayPost): { veto: VetoHost; approvals: Approv
     return { ok: r.ok, message: r.ok ? `${d === 'approve' ? (item.kind === 'held' ? 'Approved, running now' : 'Approved') : 'Denied'}: ${item.title}` : (r.message ?? FAILED) };
   };
   return { veto: { act }, approvals: { frame: false, decide } };
+}
+
+/** POST <plugin>/seen with the feed reply this browser just read (approvals-relay@1 `pending` reads it). */
+export type SeenPost = (body: { feed: unknown }) => Promise<unknown>;
+/** The server's cap on a feed reply (server/__init__.py FEED_MAX_BYTES). */
+export const FEED_MAX_BYTES = 262_144;
+
+/**
+ * Brett, Dec 20 2026: every approval and veto pops in the phone's overlay. The console server can't read the hub's
+ * feed without its owner sign-in, but this browser reads it every few seconds anyway, so every reply it gets is also
+ * handed to the server (`seen`), which shows what waits in Phone Connect's overlay. It only shows: deciding stays the
+ * tap above. A copy that fails is dropped (the next read sends again) and never changes what the banner reads.
+ */
+export function feedTee(seen: SeenPost, f: HubFetch = (u, i) => fetch(u, i)): HubFetch {
+  return async (input, init) => {
+    const r = await f(input, init);
+    if (r.status === 200 && r.type !== 'opaqueredirect') {
+      void r.clone().text().then((t) => {
+        if (t.length > FEED_MAX_BYTES) return;
+        const feed: unknown = JSON.parse(t);
+        if (feed && typeof feed === 'object') return seen({ feed });
+      }).catch(() => { /* the copy is extra */ });
+    }
+    return r;
+  };
 }

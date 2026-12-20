@@ -653,6 +653,20 @@ AP.tick()
 ok("gone from axHub's feed = its pop-up closes, saying it was decided elsewhere", S.popup(_gp)["state"] == "cancelled" and S.popup(_gp)["gone"] is True and S.approvals()["pushed"][A4]["closed"] is True)
 while cl.get(f"{P}/device/next", headers=DEVH4).status_code == 200:
     pass
+# read by Brett's console browser (no owner sign-in on the console): it pops in the overlay only, never the native prompt
+A5 = "55555555-5555-4555-8555-555555555555"
+feed = {"ok": True, "via": "browser", "items": [{"id": A5, "kind": "veto", "tool": "vps.run", "title": "Prune volumes", "secondsLeft": 70, "actions": ["deny", "approve-now"]}]}
+t = AP.tick()
+ok("a browser-read held call is pushed, said so", t["pushed"] == [A5] and t["via"] == "browser")
+_bp = S.popup(S.approvals()["pushed"][A5]["popupId"])
+ok("its pop-up is in the overlay, with Deny and Approve", _bp["delivery"]["how"] == "overlay" and _bp["delivery"]["ok"] and [b["id"] for b in _bp["buttons"]] == ["deny", "approve"])
+_ws = []
+while (_r := cl.get(f"{P}/device/next", headers=DEVH4)).status_code == 200:
+    _ws.append(_r.json()["payload"])
+ok("the phone gets the overlay page, not the approval prompt", [w["tool"] for w in _ws] == ["browser.open"] and "phone.popup" in str(_ws[0]["arguments"]))
+ok("it is on the overlay's notifications list, waiting", any(n["id"] == _bp["id"] and n["waiting"] for n in sys.modules["axf_console_plugins.phone_connect.overlay_menu"].notifications()["items"]))
+feed = {"ok": True, "items": []}
+AP.tick()
 
 # ---- the console's axHub owner sign-in: set by Brett's own tap in settings, kept in the credential store only
 import credentials  # noqa: E402

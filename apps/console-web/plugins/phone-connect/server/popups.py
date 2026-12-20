@@ -19,7 +19,9 @@ How a pop-up reaches the phone:
   Deny, and for a veto its countdown with Deny (and Approve now / Shelve when the hub offers them). A tap there is
   decided by the hub through the console's approvals relay in his own signed-in browser (the same path as the
   console's banner; this module never decides), and the page then records the tap and the hub's answer here
-  (`answer` with `relay`, personOnly). A tap the hub did not take leaves the pop-up open with why.
+  (`answer` with `relay`, personOnly). A tap the hub did not take leaves the pop-up open with why. An approval read
+  through Brett's console browser (the console has no owner sign-in, `approval.feed` = browser) pops in the overlay
+  only: the phone's native prompt would need that sign-in to reach the hub, the overlay's page does not.
 - **custom**: a high-priority `notify` that opens the console's pop-up (`phone.popup:<id>` → web/Popup.tsx, a
   framework dialog, phone first), and the same page opened in the phone's overlay at once (`open_url`, where overlay).
   His tap there, with his own signed-in browser (personOnly), is the answer. A native `popup.show` wire command for
@@ -194,6 +196,8 @@ def from_feed(item: dict[str, Any], at: str = "") -> dict[str, Any]:
     rev = item.get("rev")
     if isinstance(rev, int) and not isinstance(rev, bool) and 0 <= rev <= E.LIMITS["revMax"]:
         ap["rev"] = rev
+    if item.get("via") == "browser":
+        ap["feed"] = "browser"  # read by his console browser: the overlay decides it, the native prompt could not
     title = ap.get("title") or ap.get("tool") or ("Held call" if veto else "Approval waiting")
     spec: dict[str, Any] = {"kind": "veto" if veto else "approval", "title": title[: LIMITS["title"]], "approval": ap, "source": "approvals",
                             "buttons": [{"id": a, **APPROVAL_BUTTONS[a]} for a in actions],
@@ -269,6 +273,9 @@ def deliver(rec: dict[str, Any], device_id: str = "", at: str = "", hold: bool =
     at = at or svc.now()
     ttl = min(rec["timeoutSeconds"], E.LIMITS["ttlMax"])
     try:
+        if rec["kind"] in ("approval", "veto") and (rec.get("approval") or {}).get("feed") == "browser":
+            r = _pop(rec, device_id, at)
+            return {"ok": True, "commandId": r["id"], "how": "overlay"}
         if rec["kind"] in ("approval", "veto"):
             r = svc.send("approval", approval_arguments(rec), by, device_id, correlation_id=f"popup:{rec['id']}", ttl=ttl, at=at)
             out: dict[str, Any] = {"ok": True, "commandId": r["id"], "how": "approval"}
@@ -387,7 +394,7 @@ def from_phone(c: dict[str, Any], r: dict[str, Any], relay: dict[str, Any] | Non
         over = {"ok": bool(r.get("ok")), "commandId": c["id"], **({"how": str(data.get("how") or "")[:40]} if r.get("ok") else {"code": err.get("code", ""), "message": err.get("message", "")})}
         was = rec.get("delivery") or {}
         now_ = {**was, "overlay": over}
-        if rec.get("kind") == "alert":
+        if rec.get("kind") == "alert" or (rec.get("delivery") or {}).get("how") == "overlay":
             now_ = {**now_, "ok": over["ok"], **({} if over["ok"] else {"code": over["code"], "message": over["message"]})}
         S.save_popup({**rec, "delivery": now_, "updatedAt": at})
     elif not r.get("ok"):

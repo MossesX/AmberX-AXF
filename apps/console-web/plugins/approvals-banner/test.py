@@ -336,6 +336,25 @@ srv.OWNER.cookie = ""
 ok(srv.PhoneTapRelay().pending("brett")["code"] == "unreachable", "pending: hub down says so")
 user_env = os.environ.pop("AXF_HUB_RELAY_USER")
 ok(srv.PhoneTapRelay().pending("brett")["code"] == "no_credential", "pending: nothing without the owner sign-in")
+# the browser's own read stands in (Brett, Dec 20 2026: approvals pop in the phone's overlay with no owner sign-in)
+who[0] = user
+ok(c.post("/seen", json={"feed": FEED}, headers=ORIGIN).status_code == 403, "seen: a wall user (or the console token) is refused")
+who[0] = admin
+ok(c.post("/seen", json={"feed": FEED}, headers={"origin": "https://evil.example.test"}).status_code == 403, "seen: another origin refused")
+ok(c.post("/seen", content="feed=x", headers={**ORIGIN, "content-type": "application/x-www-form-urlencoded"}).status_code == 415, "seen: a form post refused")
+ok(c.post("/seen", json={"feed": {"signedIn": False}}, headers=ORIGIN).json()["ok"] is False, "seen: a signed-out reply is not a feed")
+n = len(seen)
+r = c.post("/seen", json={"feed": FEED}, headers=ORIGIN).json()
+ok(r == {"ok": True, "count": 2}, f"seen: the browser's read is kept {r}")
+p = srv.PhoneTapRelay().pending("brett")
+ok(p["ok"] and p["via"] == "browser" and [i["id"] for i in p["items"]] == [ID, HELD] and p["items"][1]["actions"] == ["deny", "approve-now", "shelve"], f"pending: the browser's read, normalised the same way {p}")
+ok(len(seen) == n, "seen + pending without the sign-in never call the hub")
+os.environ["AXF_HUB_RELAY_OWNERS"] = "someone-else"
+ok(srv.PhoneTapRelay().pending("brett")["code"] == "no_credential", "pending: the browser's read is only for a named owner's phone")
+del os.environ["AXF_HUB_RELAY_OWNERS"]
+ok(srv.browser_feed("brett", now=srv.time.time() + srv.BROWSER_FRESH_S + 1) is None, "pending: a read older than its fresh window shows nothing")
+srv._seen.clear()
+ok(srv.PhoneTapRelay().pending("brett")["code"] == "no_credential", "pending: no browser reading = nothing")
 os.environ["AXF_HUB_RELAY_USER"] = user_env
 ok(not any(getattr(rt, "path", "").endswith(("pending", "feed")) for rt in srv.router.routes), "pending is not a route")
 

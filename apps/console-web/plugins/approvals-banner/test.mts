@@ -1,7 +1,7 @@
 // @ts-nocheck: a Node test, not part of the console's build
 /** Approvals (veto) banner self-test: the alarm model. node --experimental-strip-types apps/console-web/plugins/approvals-banner/test.mts */
 import assert from 'node:assert/strict';
-import { HEARD_MAX, relayAction, relayDecide, relayHosts, relayVoiceDecide, viaLabel } from './web/relay.ts';
+import { feedTee, FEED_MAX_BYTES, HEARD_MAX, relayAction, relayDecide, relayHosts, relayVoiceDecide, viaLabel } from './web/relay.ts';
 import { nextPopup, vetoGone } from './web/popup.ts';
 import { migrateOverlay, OVERLAY_DEFAULTS, OVERLAY_KEYS as O, overlayBridge, overlayConfig, overlayItems, overlayUrlAllowed, overlayVerbUrl, parseOverlayChange, parseOverlayVerb, readsFeed, RETIRED_KEYS as R, viewTarget } from './web/overlay.ts';
 import { ALARM_DEFAULTS, ALARM_KEYS as K, NOTICE_DEFAULTS, noticeConfig, alarmConfig, alarmDue, alarmLength, nativeAlarmConfig, ringingAt, soundAllowed, startSeconds, START_AT, TONES, tonesOf, VIBRATIONS, volumeAt } from './web/alarm.ts';
@@ -297,4 +297,24 @@ console.log(`✓ approvals-banner: ${n} checks passed`);
   assert.equal(viewTarget(undefined, ['a', 'b']), 'a');
   assert.equal(viewTarget(undefined, []), null);
   console.log('ok readsFeed, viewTarget');
+}
+
+/* ---- the browser's feed read is handed on for the phone's overlay (feedTee) */
+{
+  const handed: unknown[] = [];
+  const seen = async (b: unknown) => { handed.push(b); };
+  const reply = (status: number, body: string) => async () => new Response(status === 200 ? body : null, { status });
+  const feed = { signedIn: true, admin: true, pending: [{ id: ID }] };
+  const r = await feedTee(seen, reply(200, JSON.stringify(feed)))('https://hub/x', {});
+  assert.deepEqual(await r.json(), feed); // the banner still reads the reply itself
+  await new Promise((f) => setTimeout(f, 10));
+  assert.deepEqual(handed, [{ feed }]);
+  await feedTee(seen, reply(401, ''))('https://hub/x', {});
+  await feedTee(seen, reply(200, 'not json'))('https://hub/x', {});
+  await feedTee(seen, reply(200, JSON.stringify({ x: 'y'.repeat(FEED_MAX_BYTES) })))('https://hub/x', {});
+  const failing = feedTee(async () => { throw new Error('down'); }, reply(200, JSON.stringify(feed)));
+  assert.equal((await failing('https://hub/x', {})).status, 200); // a copy that fails never touches the read
+  await new Promise((f) => setTimeout(f, 10));
+  assert.equal(handed.length, 1);
+  console.log('ok feedTee');
 }

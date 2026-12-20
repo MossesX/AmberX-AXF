@@ -8,6 +8,7 @@ sent, and the answer goes back to the tap. The hub records it as Brett's (`web:<
   GET  relay                    {ok, relay}: can this browser decide through the relay right now?
   POST decide {id, action, rev?, via?, heard?}   action: approve | decline | deny | approve-now | shelve
                                                 via: "voice" with `heard` (the words he said), rule 27
+  POST seen {feed}               the hub's approvals feed reply this browser just read (approvals-relay@1 `pending`)
 
 What keeps it Brett's own tap, never a session's:
   - only a browser the wall signed in as a hub admin: the console token (every Claude session, MCP, CLI, AmberX's server
@@ -446,23 +447,78 @@ def owner_pending(hub: str, cred: tuple[str, str], client: httpx.Client, owner: 
     return r
 
 
+# The browser's own read (Brett, Dec 20 2026: every approval and veto pops in the phone's overlay). Without the owner
+# sign-in the console server can't read the feed, but Brett's signed-in console browser reads it every 5 s anyway (the
+# banner). Each read is handed here (`POST seen`, his admin browser on the console's own pages only, the same rules as a
+# tap) and normalised by the same `feed_items`; `pending()` uses it while it is fresh. It only *shows* what waits: a
+# decision still goes only through his own tap (the relay above), and a stale or missing read shows nothing.
+
+BROWSER_FRESH_S = 15.0  # three of the banner's 5 s reads: older and the browser stopped reading (closed, hidden)
+_seen: dict[str, Any] = {}
+_seen_lock = threading.Lock()
+
+
+def take_browser_feed(c: wall.Caller, body: Any, now: float | None = None) -> dict[str, Any]:
+    """One feed reply the admin browser read from the hub → kept for `pending()`. → {ok, count} or {ok: False, message}."""
+    if not owner_may(c):
+        return {"ok": False, "code": "not_owner", "message": f"{c.name} isn't one of the console's approval owners (AXF_HUB_RELAY_OWNERS)."}
+    if not isinstance(body, dict) or body.get("signedIn") is False or body.get("admin") is False or not isinstance(body.get("pending", []), list):
+        return {"ok": False, "code": "validation", "message": "Not the hub's approvals feed."}
+    items = feed_items(body)
+    with _seen_lock:
+        _seen.clear()
+        _seen.update({"at": time.time() if now is None else now, "by": c.name, "items": items})
+    return {"ok": True, "count": len(items)}
+
+
+def browser_feed(owner: str = "", now: float | None = None) -> dict[str, Any] | None:
+    """The browser's last read while fresh (and for this phone's owner), else None."""
+    with _seen_lock:
+        seen = dict(_seen)
+    if not seen or ((time.time() if now is None else now) - float(seen["at"])) > BROWSER_FRESH_S:
+        return None
+    if owner and not owner_may(wall.Caller(str(owner)[:80], "admin", frozenset(), "session")):
+        return None
+    return {"ok": True, "items": [dict(i) for i in seen["items"]], "via": "browser", "by": seen["by"]}
+
+
+@router.post("/seen")
+async def post_seen(request: Request) -> dict[str, Any]:
+    c = _admin_browser(request)
+    if not wall.same_origin(request):
+        raise HTTPException(403, "Only from the console's own pages")
+    if "application/json" not in (request.headers.get("content-type") or ""):
+        raise HTTPException(415, "Send JSON")
+    raw = await request.body()
+    if len(raw) > FEED_MAX_BYTES + 64:
+        raise HTTPException(413, "The feed is too large")
+    try:
+        b = json.loads(raw or b"{}")
+    except ValueError:
+        raise HTTPException(400, "Send JSON") from None
+    return take_browser_feed(c, (b if isinstance(b, dict) else {}).get("feed"))
+
+
 class PhoneTapRelay:
     version = "approvals-relay@1"
 
     def pending(self, owner: str = "", client: httpx.Client | None = None) -> dict[str, Any]:
         """What waits on the hub right now: {ok, items} or {ok: False, code, message}. Read only, server side only
         (no route, MCP tool or CLI command reaches it), with the console's owner sign-in and the same owner rule as a
-        tap: `owner` is the paired phone's owner."""
+        tap: `owner` is the paired phone's owner. Without that sign-in (or when it can't read), Brett's console
+        browser's last read stands in while it is fresh (`via: "browser"`, `POST seen`)."""
         hub, cred = hub_base(), owner_credential()
         if not hub or not cred or not owner_may(wall.Caller(str(owner or "")[:80], "admin", frozenset(), "session")):
-            return {"ok": False, "code": "no_credential", "message": "The console has no axHub owner sign-in (AXF_HUB_RELAY_USER / AXF_HUB_RELAY_PASSWORD), so it can't read what waits on axHub."}
+            return browser_feed(owner) or {"ok": False, "code": "no_credential", "message": "The console has no axHub owner sign-in (AXF_HUB_RELAY_USER / AXF_HUB_RELAY_PASSWORD) and no console browser is reading the feed, so it can't see what waits on axHub."}
         try:
             if client is not None:
-                return owner_pending(hub, cred, client)
-            with httpx.Client(timeout=TIMEOUT_S, follow_redirects=False) as c:
-                return owner_pending(hub, cred, c)
+                r = owner_pending(hub, cred, client)
+            else:
+                with httpx.Client(timeout=TIMEOUT_S, follow_redirects=False) as c:
+                    r = owner_pending(hub, cred, c)
         except httpx.HTTPError as e:
-            return {"ok": False, "code": "unreachable", "message": f"Couldn't reach axHub ({type(e).__name__})."}
+            r = {"ok": False, "code": "unreachable", "message": f"Couldn't reach axHub ({type(e).__name__})."}
+        return r if r.get("ok") else (browser_feed(owner) or r)
 
     def decide_from_phone_tap(self, tap: dict[str, Any], client: httpx.Client | None = None) -> dict[str, Any]:
         why = phone_tap_errors(tap)
