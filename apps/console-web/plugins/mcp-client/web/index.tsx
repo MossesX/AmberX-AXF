@@ -3,6 +3,7 @@ import { createMcpLibrary, type McpCallResult, type McpConnected, type McpHost, 
 import { pluginApi } from '@console/plugins';
 import { PluginLifecyclePanel } from '@console/pluginLifecycle';
 import { appMenu } from './menu';
+import { ACCOUNT_TITLE, ACCOUNT_VIEW, AccountSettingsPanel, ChangePasswordPage, registerAccountActions } from './change-password';
 
 /*
  * MCP client plugin (Fable rebuild, Oct 20 2026): the console's host for the framework's MCP client library
@@ -62,9 +63,14 @@ const host: McpHost = {
 const lib = createMcpLibrary({ host, envAuth: true, navLabel: 'AI & agents', permissions: { MANAGE: 'dev.tools', CALL: 'dev.tools', WRITE: 'dev.tools', DESTRUCTIVE: 'dev.tools' } });
 
 // James's hub (Files, Gallery and share links, Landing page, ChatGPT connector) moved to plugins of its own in
-// Dec 2026 (hub-files, hub-gallery, hub-landing, hub-chatgpt): this plugin is the MCP client only.
+// Dec 2026 (hub-files, hub-gallery, hub-landing, hub-chatgpt): this plugin is the MCP client, plus James's Change
+// password page (change-password.tsx, server/account.py, through his hub's own account API).
 export const plugin: AxfWebLibrary = {
   ...lib,
+  register: (rt) => { lib.register?.(rt); registerAccountActions(rt); },
+  // literal id, title and icon: scripts/control-inventory.mjs and menu-reach read them
+  views: { ...lib.views, 'mcp-account': { title: 'Change password', icon: 'key', keywords: ['password', 'change password', 'new password', 'account', 'sign in', 'login', 'security'], render: () => <ChangePasswordPage /> } },
+  nav: { label: lib.nav?.label, items: [...(lib.nav?.items ?? []), { id: ACCOUNT_VIEW, label: ACCOUNT_TITLE, icon: 'key', view: ACCOUNT_VIEW }] },
   id: ID, // the plugin's id (plugin.json); the library id stays the module name for its views/settings
   label: 'MCP client',
   version: '0.4.0',
@@ -72,6 +78,7 @@ export const plugin: AxfWebLibrary = {
   settingsTabs: lib.settingsTabs?.map((t) => ({ ...t, parent: 'plugins' })),
   settingsPanels: [
     ...(lib.settingsPanels ?? []),
+    { id: 'mcp-client.account', tab: 'mcp', title: 'Your account: change password', icon: 'key', order: 50, render: () => <AccountSettingsPanel /> },
     { id: 'mcp-client.lifecycle', tab: 'mcp', title: 'Install & uninstall', icon: 'package', order: 90, render: () => <PluginLifecyclePanel folder={FOLDER} /> },
   ],
 };

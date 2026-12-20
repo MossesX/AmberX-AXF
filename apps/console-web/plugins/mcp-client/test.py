@@ -132,4 +132,114 @@ del os.environ["AXF_MCP_SERVERS"]
 legacy_default = mod._file()
 check(legacy_default.name == "mcp-servers.json" and ".axf-console" in str(legacy_default), "default file lives under .axf-console")
 
+
+print("change password (James's account, through his hub)")
+import secrets as _secrets  # noqa: E402
+
+
+class FakeHub(BaseHTTPRequestHandler):
+    """axHub's JSON account API as James's hub answers it: sessions by cookie, CSRF per session, own-origin writes."""
+    users: dict[str, dict] = {}
+    sessions: dict[str, str] = {}
+
+    def log_message(self, *a):
+        pass
+
+    def _json(self, status, obj):
+        raw = json.dumps(obj).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def _who(self):
+        for part in (self.headers.get("Cookie") or "").split(";"):
+            k, _, v = part.strip().partition("=")
+            if k == "axhub_session" and v in FakeHub.sessions:
+                return v, FakeHub.users[FakeHub.sessions[v]]
+        return None, None
+
+    def do_GET(self):
+        tok, u = self._who()
+        if self.path == "/auth/api/session":
+            if not u:
+                return self._json(200, {"signedIn": False})
+            return self._json(200, {"signedIn": True, "user": {"username": u["username"], "name": "James", "passwordChangedAt": u["changed"]},
+                                    "csrf": "csrf-" + tok, **({"mustChangePassword": True} if u["must"] else {})})
+        if self.path == "/auth/api/account":
+            if not u:
+                return self._json(401, {"error": {"code": "denied", "message": "Not signed in."}})
+            mine = [t for t, n in FakeHub.sessions.items() if n == u["username"]]
+            return self._json(200, {"passwordMin": 8, "browsers": [{"id": t, "current": t == tok} for t in mine]})
+        self._json(404, {})
+
+    def do_POST(self):
+        tok, u = self._who()
+        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+        if self.path != "/auth/api/account/password":
+            return self._json(404, {})
+        if not u:
+            return self._json(401, {"error": {"code": "denied", "message": "Not signed in."}})
+        if self.headers.get("Origin") != HUB or self.headers.get("X-Axhub-Csrf") != "csrf-" + tok:
+            return self._json(403, {"error": {"code": "denied", "message": "Only from the hub's own pages."}})
+        if body.get("current") != u["password"]:
+            return self._json(400, {"error": {"code": "badCurrent", "message": "Current password is wrong."}})
+        if body.get("password") != body.get("confirm"):
+            return self._json(400, {"error": {"code": "mismatch", "message": "The new passwords don't match."}})
+        u.update(password=body["password"], must=False, changed="2026-12-20T10:00:00Z")
+        for t in [t for t, n in FakeHub.sessions.items() if n == u["username"] and t != tok]:
+            del FakeHub.sessions[t]  # every other browser is signed out
+        self._json(200, {"ok": True, "message": "Password changed. Other browsers were signed out."})
+
+
+def hub_signin(user, password):
+    u = FakeHub.users.get(user)
+    if not u or u["password"] != password:
+        return None
+    t = _secrets.token_hex(8)
+    FakeHub.sessions[t] = user
+    return t
+
+
+hub_srv = ThreadingHTTPServer(("127.0.0.1", 0), FakeHub)
+threading.Thread(target=hub_srv.serve_forever, daemon=True).start()
+HUB = f"http://127.0.0.1:{hub_srv.server_address[1]}"
+os.environ["AXF_MCP_HUB_URL"] = HUB
+FakeHub.users["james"] = {"username": "james", "password": "password", "must": True, "changed": "2026-12-19T09:00:00Z"}
+phone = hub_signin("james", "password")
+laptop = hub_signin("james", "password")
+check(phone and laptop, "fake hub: James signs in with his temporary first password on two browsers")
+anon = TestClient(app)
+check(anon.get("/p/account").status_code == 401 and anon.post("/p/account/password", json={"current": "password", "password": "longenough1", "confirm": "longenough1"}).status_code == 401,
+      "no hub session: the account and the change are refused")
+me = TestClient(app, cookies={"axhub_session": phone})
+a = me.get("/p/account")
+check(a.status_code == 200 and a.json()["username"] == "james" and a.json()["mustChangePassword"] and a.json()["passwordMin"] == 8 and a.json()["otherBrowsers"] == 1
+      and a.json()["hubAccountUrl"] == HUB + "/auth/account", "the page reads who is signed in, the first-sign-in change still due, the hub's minimum and the other browser")
+r = me.post("/p/account/password", json={"current": "wrong-one", "password": "James-new-pass-1", "confirm": "James-new-pass-1"})
+check(r.status_code == 400 and "Current password is wrong" in r.json()["detail"] and FakeHub.users["james"]["password"] == "password", "a wrong current password is refused and nothing changes")
+check(me.post("/p/account/password", json={"current": "password", "password": "James-new-pass-1", "confirm": "James-new-pass-2"}).status_code == 400, "new passwords that don't match are refused")
+check(me.post("/p/account/password", json={"current": "password", "password": "short", "confirm": "short"}).status_code == 400, "a new password under the minimum is refused")
+check(me.post("/p/account/password", json={"current": "password", "password": "password", "confirm": "password"}).status_code == 400, "the same password again is refused")
+check(me.post("/p/account/password", json={"current": "", "password": "James-new-pass-1", "confirm": "James-new-pass-1"}).status_code == 400, "an empty current password is refused")
+r = me.post("/p/account/password", json={"current": "password", "password": "James-new-pass-1", "confirm": "James-new-pass-1"})
+check(r.status_code == 200 and r.json()["ok"] and "signed out" in r.json()["message"], "the right current password saves the new one at once")
+check(hub_signin("james", "password") is None, "the old password stops working")
+newer = hub_signin("james", "James-new-pass-1")
+check(newer is not None, "the new password works")
+check(laptop not in FakeHub.sessions and phone in FakeHub.sessions, "his other browsers are signed out, this one stays signed in")
+check(me.get("/p/account").json()["mustChangePassword"] is False, "the first-sign-in change is done")
+r = me.post("/p/account/password", json={"current": "James-new-pass-1", "password": "James-third-pass", "confirm": "James-third-pass"})
+check(r.status_code == 200 and hub_signin("james", "James-third-pass") and not hub_signin("james", "James-new-pass-1"), "and he can change it again any time after the first-login change")
+check(newer not in FakeHub.sessions, "a second change signs out the browser signed in after the first")
+check("James-third-pass" not in json.dumps(list(mod._LOG)), "no password lands in the plugin's call log")
+gone = TestClient(app, cookies={"axhub_session": "ended-session"})
+check(gone.post("/p/account/password", json={"current": "x", "password": "James-fourth-pass", "confirm": "James-fourth-pass"}).status_code == 401, "an ended hub session is refused")
+hub_srv.shutdown()
+hub_srv.server_close()
+check(me.get("/p/account").status_code == 502, "a hub that doesn't answer is said plainly (502)")
+os.environ["AXF_MCP_HUB_URL"] = "javascript:alert(1)"
+check(me.get("/p/account").status_code == 500, "a hub address that isn't an origin is refused")
+del os.environ["AXF_MCP_HUB_URL"]
 print(f"ok: {ok} checks")

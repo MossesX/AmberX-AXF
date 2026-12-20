@@ -193,3 +193,11 @@ async def get_prompt(sid: str, body: PromptIn) -> dict[str, Any]:
 @router.get("/log")
 def call_log() -> dict[str, Any]:
     return {"items": list(_LOG)}
+
+
+# ---------------------------------------------------------------- James's account (server/account.py)
+# Change password any time: carries the browser's own hub session to his hub's account API; the hub keeps the password.
+
+from .account import router as _account_router  # noqa: E402
+
+router.include_router(_account_router)

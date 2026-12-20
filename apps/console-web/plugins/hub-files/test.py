@@ -199,13 +199,14 @@ check(plugin_services.get("axf.hub-files@1") is not None and (DATA / "files" / "
 print("each page belongs to one plugin")
 import re  # noqa: E402
 
-OWN = {"hub-files": ["mcp-files"], "hub-landing": ["mcp-landing"], "hub-gallery": ["mcp-gallery", "mcp-shares"], "hub-chatgpt": ["mcp-chatgpt"], OLD: []}
+OWN = {"hub-files": ["mcp-files"], "hub-landing": ["mcp-landing"], "hub-gallery": ["mcp-gallery", "mcp-shares"], "hub-chatgpt": ["mcp-chatgpt"], OLD: ["mcp-account"]}
+TAB = {OLD: "mcp"}  # mcp-client keeps its settings tab id `mcp`; its Change password page (James's account) stayed there
 for folder, views in OWN.items():
     web = HERE.parent / folder / "web"
     idx, menu = (web / "index.tsx").read_text(), (web / "menu.ts").read_text()
     mine = set(re.findall(r"'(mcp-[a-z]+)': \{ title:", idx))
     check(mine == set(views), f"{folder} declares exactly its own pages ({', '.join(views) or 'MCP servers only'})")
-    check(all(f"nav:{v}" in menu for v in views) and all(f"settings.open:{folder}" in menu for _ in views[:1]), f"{folder}'s menu opens its pages and its own settings tab")
+    check(all(f"nav:{v}" in menu for v in views) and all(f"settings.open:{TAB.get(folder, folder)}" in menu for _ in views[:1]), f"{folder}'s menu opens its pages and its own settings tab")
     for other in OWN:
         if other != folder:
             check(not any(f"nav:{v}" in (HERE.parent / other / "web" / "menu.ts").read_text() for v in views), f"{other}'s menu has no entry for {folder}'s pages")
