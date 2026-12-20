@@ -384,6 +384,12 @@
         "title": "Back to admin",
         "text": "Stops viewing as James and goes back to the admin panel. It sits above every page while you view his app.",
         "kind": "button"
+      },
+      {
+        "target": "sign-in-again",
+        "title": "Sign in again",
+        "text": "Your sign-in has ended, so nothing on the page can be opened or saved. This opens the sign-in page; sign in and you are back where you were.",
+        "kind": "button"
       }
     ],
     "intros": []

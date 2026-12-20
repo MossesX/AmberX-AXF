@@ -1264,6 +1264,72 @@ check("registerViewAsActions(rt)" in _index and "rt.actions.register('mcplanding
       "both are commands too (voice, REST, MCP)")
 check("ViewAsJames" not in (HERE / "web" / "jamesSettings.tsx").read_text() and "view-as" not in (HERE / "assets" / "james-app.json").read_text(),
       "nothing of it is in James's own settings or menus")
+
+# ── Desktop and Shell open after a fresh login (Brett, Dec 20 2026, on James's site: "Click on desktop or shell. It
+# says landing token required."). The words were the page's own for a 401: the browser's sign-in was gone (the admin
+# login had signed out) and the page kept in memory still drew the Show switch, so the wall refused every pick. ─────
+print("desktop and shell open after a fresh login:")
+_desk = (HERE / "web" / "desktop.tsx").read_text()
+_land = (HERE / "web" / "landing.tsx").read_text()
+
+
+def as_james(b, method, path, **kw):
+    """One request of James's browser the way his hub's wall passes it on: signed in on the hub, let in as his hub's admin."""
+    signed = {"x-auth-user": "james", "x-auth-role": "admin", "x-auth-perms": "", "x-auth-via": "session",
+              "x-auth-sig": _fw.sign("w" * 40, "james", "admin", "", WALL_HOST, int(__import__("time").time())), "origin": f"https://{WALL_HOST}"}
+    return b.request(method, path, headers=signed, **kw)
+
+
+home_before = through_wall(again, "GET", WP).json()["landing"]["home"]
+fresh = browser()
+r = fresh.post(WL, content="username=james&password=james-own-pw&rd=%2F", headers=FORM)
+check(r.status_code == 303 and r.headers["location"] == "/" and "axhub_session=" in r.headers["set-cookie"], "James signs in afresh on his hub's sign-in page")
+fresh.cookies.set("axhub_session", r.headers["set-cookie"].split("axhub_session=", 1)[1].split(";")[0])
+check(as_james(fresh, "GET", WP).status_code == 200 and as_james(fresh, "GET", WP + "/front-door").json()["as"] == "hub", "his page opens: no token asked")
+for pick, name in (("desktop", "Desktop"), ("shell", "Shell"), ("landing", "the landing page")):
+    r = as_james(fresh, "PUT", WP, json={"home": pick})
+    check(r.status_code == 200 and r.json()["landing"]["home"] == pick and as_james(fresh, "GET", WP).json()["landing"]["home"] == pick,
+          f"James picks {name} on the Show switch: it opens and stays picked (no token error)" + ("" if r.status_code == 200 else f": {r.status_code} {r.text[:200]}"))
+as_james(fresh, "PUT", WP, json={"home": "desktop"})  # what James left picked
+# the admin login, through View as James: both open in his browser, read-only (nothing of James's is saved)
+vj = browser()
+r = vj.post(WL, content="username=admin&password=wall-admin-pw", headers=FORM)
+check(r.status_code == 303 and through_wall(vj, "POST", WP + "/admin/view-as").status_code == 200, "the admin login signs in afresh and opens View as James")
+seen_page = through_wall(vj, "GET", WP)
+check(seen_page.status_code == 200 and seen_page.json()["landing"]["home"] == "desktop" and through_wall(vj, "GET", WP + "/admin").json()["viewing"] is True,
+      "the view opens on what James picked (the desktop), and the page knows it is a view")
+tries = [through_wall(vj, "PUT", WP, json={"home": pick}) for pick in ("shell", "landing", "desktop")]
+check(all(x.status_code == 403 and x.json()["detail"] == aa.READ_ONLY for x in tries) and as_james(fresh, "GET", WP).json()["landing"]["home"] == "desktop",
+      "a pick saved from the view would be refused as read-only (never a token error), and James's own pick is untouched")
+_set_home = _desk.split("export async function setHome")[1].split("\nasync function")[0]
+check("if (await viewingAs.load())" in _set_home and "landingPage.show(home)" in _set_home and _set_home.index("landingPage.show(home)") < _set_home.index("saveNow(")
+      and "import { viewingAs } from './viewAsJames';" in _desk,
+      "so while viewing as James the Show switch opens Desktop and Shell in that browser only: nothing is sent, nothing is refused")
+check("let shownHome: Home | null = null;" in _land and "const l = shown(r.landing);" in _land and "show(home: Home): boolean {" in _land
+      and "saved: (l: Landing, keepEditing = false) => { shownHome = null;" in _land,
+      "the launcher picked in the view stays on screen when the page is read again, and a real save ends it")
+check("onChange={(v) => { setBusy(true); void setHome(rt, v as Home).finally(() => setBusy(false)); }}" in _desk
+      and all(f"<HomeSwitch where={w} />" in t for w, t in (('"landing"', _land), ("{where}", _land), ('"desktop"', _desk))),
+      "the Show switch is still on the landing page, the desktop and in settings, and still picks among the three")
+# signed out (the sign-in ended, or the admin login signed out): the sign-in page, never "Console token required"
+check(through_wall(vj, "POST", WP + "/admin/logout").status_code == 200 and ask(vj, "PUT", WP).status_code == 302 and vj.put(WP, json={"home": "shell"}).status_code == 401
+      and as_james(fresh, "GET", WP).json()["landing"]["home"] == "desktop",
+      "after the admin login signs out that browser is let in nowhere: a pick from a page still on screen is refused")
+check("(e as { status?: number } | null)?.status === 401 && typeof document !== 'undefined' && document.documentElement.hasAttribute(APP_ATTR)" in _land
+      and "import { APP_ATTR } from './app';" in _land and "export const APP_ATTR = 'data-axp-hub-app';" in (HERE / "web" / "app.ts").read_text(),
+      "in a hub's own app a 401 is a sign-in that ended, not a missing console token (Brett's console keeps its own words)")
+_save_now = _land.split("export async function saveNow")[1].split("\nexport async function saveDraft")[0]
+check("if (signInEnded(e)) { rt.toast(SIGNED_OUT, 'warning', SIGN_IN_TITLE); signInAgain(); return false; }" in _save_now
+      and _save_now.index("signInEnded(e)") < _save_now.index("couldn\\'t be saved") and "window.location.assign('/');" in _land.split("export function signInAgain")[1].split("\n}")[0],
+      "a pick made after the sign-in ended says so and opens the sign-in page")
+_check_fn = _land.split("export function LandingPage()")[1].split("function LandingPageBody")[0]
+check("if (signInEnded(e)) { adminOnly.set(false); setStep('ended'); signInAgain(); return; }" in _check_fn and "if (step === 'ended') return <SignedOut />;" in _check_fn
+      and _check_fn.index("if (step === 'ended')") < _check_fn.index("return <LandingPageBody />"),
+      "signed out, the page kept in memory is not drawn again (no Show switch to be refused): the sign-in page opens")
+check("REOPEN_EVERY_MS" in _land.split("export function signInAgain")[1].split("\n}")[0] and 'id="mcplanding-sign-in-again"' in _land
+      and "rt.actions.register('mcplanding.sign-in-again'" in _land and "rt.dispatch('mcplanding.sign-in-again')" in _land,
+      "opening the sign-in page can never loop, and Sign in again is a button and a command (voice, REST, MCP)")
+as_james(fresh, "PUT", WP, json={"home": home_before})
 lg.throttle.ok("front-door|203.0.113.44")
 
 async def _skip_wait(_s):

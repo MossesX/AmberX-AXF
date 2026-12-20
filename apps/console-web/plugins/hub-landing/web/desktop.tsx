@@ -16,6 +16,7 @@ import { Button, Container, Icon, Meter, Note, SelectField, Switch, TextField, u
 import { FILES_VIEW, capBytes, capGb, filesOn, formatBytes, jamesApi, type FileRow, type JamesGallery, type JamesStatus } from './hubFiles';
 import { ACCENTS, LANDING_VIEW, LINK_ICONS, landingApi, landingPage, saveNow, type Accent, type Landing } from './landing';
 import { LAUNCHER_ATTR } from './shell';
+import { viewingAs } from './viewAsJames';
 import './desktop.css';
 
 export const DESKTOP_TITLE = 'Desktop';
@@ -94,9 +95,19 @@ async function saveDesktop(rt: AxfRuntime, d: Desktop, done: string): Promise<bo
   if (ok && desk.draft) setDesk({ draft: clone(savedDesktop() ?? d) });
   return ok;
 }
-/** Picks what the page shows: the landing page, the desktop or the shell (saved, so it stays picked). */
+const HOME_SHOWS: Record<Home, string> = { landing: 'The landing page shows.', desktop: 'The desktop shows.', shell: 'The shell shows: everything in one screen.' };
+/**
+ * Picks what the page shows: the landing page, the desktop or the shell (saved, so it stays picked). While Brett's
+ * admin login is viewing as James (read-only) the pick opens in this browser only and nothing of James's is saved.
+ */
 export async function setHome(rt: AxfRuntime, home: Home): Promise<boolean> {
-  return saveNow(rt, { home } as Partial<Landing>, home === 'desktop' ? 'The desktop shows.' : home === 'shell' ? 'The shell shows: everything in one screen.' : 'The landing page shows.');
+  if (await viewingAs.load()) {
+    if (!landingPage.get().saved) await landingPage.load();
+    if (!landingPage.show(home)) return false;
+    rt.toast(`${HOME_SHOWS[home]} Viewing as James: his own pick is not changed.`, 'info', DESKTOP_TITLE);
+    return true;
+  }
+  return saveNow(rt, { home } as Partial<Landing>, HOME_SHOWS[home]);
 }
 async function editIcons(rt: AxfRuntime, fn: (d: Desktop) => string | void, done: string | (() => string)): Promise<boolean> {
   const cur = await currentDesktop();
