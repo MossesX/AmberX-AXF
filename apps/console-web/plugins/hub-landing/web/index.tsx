@@ -8,6 +8,7 @@ import { JAMES_CTX_SLOT, JamesContextMenu, startJamesApp } from './jamesContextM
 import { startJamesSettings } from './jamesSettings';
 import { appMenu } from './menu';
 import { LANDING_TITLE, LANDING_VIEW, LandingPage, LandingSettingsPanel, registerLandingActions } from './landing';
+import { VIEW_AS_SLOT, ViewAsJamesBar, registerViewAsActions } from './viewAsJames';
 
 /*
  * James's landing page (split out of the MCP client plugin, Dec 2026): the page his hub opens on, which he edits
@@ -18,6 +19,8 @@ import { LANDING_TITLE, LANDING_VIEW, LandingPage, LandingSettingsPanel, registe
  * the Dev Console's settings interface: his app has its own (jamesSettings.tsx): one tab with what matters to his app and a
  * Plugins section with one tab for every installed plugin. Nothing of Brett's is in it: no admin login, no admin
  * password. Its page, nav entry, menu entries, commands and settings tab are its own, so turning it off removes them all.
+ * Brett sees all of it from his admin panel with View as James (viewAsJames.tsx): James's app as James sees it,
+ * read-only, with Back to admin above every page.
  */
 
 const FOLDER = 'hub-landing';
@@ -31,9 +34,10 @@ export const plugin: AxfWebLibrary = {
   // startJamesSettings: and no Dev Console plugin and its own settings interface (jamesSettings.tsx): his own tab and a
   // Plugins section with one tab per installed plugin. The settings tab and panels below are Brett's console's: in
   // James's app every one of them is taken off (the app config names none of them for his settings).
-  register: (rt) => { registerLandingActions(rt); startHubApp(rt); startJamesApp(rt); startJamesSettings(rt); },
+  register: (rt) => { registerLandingActions(rt); registerViewAsActions(rt); startHubApp(rt); startJamesApp(rt); startJamesSettings(rt); },
   // James's own right-click menu sits over the page frame; it draws nothing outside James's app.
-  slots: { [JAMES_CTX_SLOT]: [{ id: 'hub-landing.james-context', render: () => <JamesContextMenu /> }] },
+  // View as James: while Brett's admin login is viewing James's app (read-only), Back to admin sits above every page.
+  slots: { [JAMES_CTX_SLOT]: [{ id: 'hub-landing.james-context', render: () => <JamesContextMenu /> }], [VIEW_AS_SLOT]: [{ id: 'hub-landing.view-as-james', render: () => <ViewAsJamesBar /> }] },
   appMenu,
   // design-ok: no page head. The landing page is James's own start page: its title, text and picture are what he
   // set on it, so the console's page head would sit on top of his page (moved unchanged in the Dec 2026 split).

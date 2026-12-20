@@ -1101,7 +1101,7 @@ def browser():
 
 def through_wall(b, method, path, **kw):
     """One request the way the proxy sends it: ask the wall first, pass its signed headers on (a client's own are stripped)."""
-    v = b.get(WV, headers={"x-forwarded-host": WALL_HOST, "x-forwarded-uri": path})
+    v = b.get(WV, headers={"x-forwarded-host": WALL_HOST, "x-forwarded-uri": path, "x-forwarded-method": method})
     if v.status_code != 200:
         return v
     return b.request(method, path, headers={**{k: v.headers[k] for k in ("x-auth-user", "x-auth-role", "x-auth-perms", "x-auth-via", "x-auth-sig")},
@@ -1175,6 +1175,86 @@ both = browser()
 both.post(WL, content="username=admin&password=wall-admin-pw", headers=FORM)
 both.cookies.set("axhub_session", "james-hub-cookie")
 check(both.get(WV, headers={"x-forwarded-host": WALL_HOST}).status_code == 302, "with a hub session in the browser the wall question is the hub's, never answered here")
+
+# ── View as James: the admin panel's button opens his app as he sees it, read-only ──────────────────────────────────
+print("view as James (read-only):")
+XA = ("x-auth-user", "x-auth-role", "x-auth-perms", "x-auth-via", "x-auth-sig")
+ask = lambda b, method, path, **h: b.get(WV, headers={"x-forwarded-host": WALL_HOST, "x-forwarded-uri": path, "x-forwarded-method": method, **h})  # noqa: E731
+caller = lambda v: _wall.wall_caller({**{k: v.headers.get(k, "") for k in XA}, "host": WALL_HOST})  # noqa: E731
+HF = "/api/plugins/any-other-plugin/files"  # the wall asks no plugin: any plugin's routes are refused the same way
+check(TestClient(app).post(A + "/view-as").status_code == 403 and through_wall(browser(), "POST", WP + "/admin/view-as").status_code == 302,
+      "only the admin login can start it: anyone else is refused, or sent to the hub's sign-in page")
+va = browser()
+va.post(WL, content="username=admin&password=wall-admin-pw", headers=FORM)
+page_before = through_wall(va, "GET", WP).json()["landing"]
+calls_before = len(hub_calls)
+check(through_wall(va, "GET", WP + "/files").status_code == 403 and caller(ask(va, "GET", "/")).admin is False, "before it starts the admin login is walled as ever")
+r = through_wall(va, "POST", WP + "/admin/view-as")
+check(r.status_code == 200 and r.json() == {"viewing": True, "readOnly": True, "seconds": aa.VIEW_S} and "HttpOnly" in r.headers["set-cookie"]
+      and va.cookies.get(aa.VIEW_COOKIE), "View as James starts from the admin panel: a signed view cookie the page's scripts can't read")
+who = caller(ask(va, "GET", "/"))
+check(who is not None and who.admin is True and who.name == "admin", "the wall now lets that browser in the way it lets James in, so every page of his app opens")
+fd = through_wall(va, "GET", WP + "/front-door").json()
+check(fd["as"] == "hub" and fd["signedIn"] is True and fd["viewing"] is True and through_wall(va, "GET", WP + "/admin").json()["viewing"] is True,
+      "the page draws James's page, not the admin panel, and knows it is a view")
+f = through_wall(va, "GET", WP + "/files")
+check(f.status_code == 200 and any(x["name"] == "me.png" for x in f.json()["files"]) and through_wall(va, "GET", WP).json()["landing"] == page_before
+      and through_wall(va, "GET", WP + "/picture").status_code != 403, "it reads what James reads: his page, his files and storage line, his pictures")
+changes = [("PUT", WP, {"title": "Changed by the admin"}), ("POST", WP + "/reset", {}), ("POST", WP + "/two-step/turn-off", {"username": "james"}),
+           ("POST", WP + "/access/reset-password", {"username": "james", "password": "x" * 12, "confirm": "x" * 12}),
+           ("PUT", HF + "/settings", {"quotaBytes": 1}), ("POST", HF + "/uploads", {"name": "x.txt", "size": 1}), ("DELETE", HF + "/me.png", None),
+           ("PATCH", "/api/plugins/any-other-plugin/albums/a1", {"name": "x"}), ("POST", "/api/plugins/any-other-plugin/setup", {}), ("POST", "/api/ws-ticket", {})]
+got = [through_wall(va, m, path, **({"json": body} if body is not None else {})) for m, path, body in changes]
+check(all(x.status_code == 403 and x.json()["detail"] == aa.READ_ONLY for x in got),
+      "every request that would change something is refused at the wall, in this plugin and every other one (Files, any other plugin, the console itself)")
+check(ask(va, "GET", HF + "/ws", upgrade="websocket").status_code == 403 and va.get(WV, headers={"x-forwarded-host": WALL_HOST, "x-forwarded-uri": "/"}).status_code == 403,
+      "a live socket is not a read, and a request the proxy names no method for is taken as a change")
+signed = {**{k: ask(va, "GET", "/").headers[k] for k in XA}, "origin": f"https://{WALL_HOST}"}
+direct = [va.put(WP, headers=signed, json={"title": "Changed by the admin"}), va.post(WP + "/reset", headers=signed, json={}),
+          va.put("/api/plugins/hub-landing/james/storage", headers=signed, json={"quotaBytes": 1})]
+check(all(x.status_code == 403 and x.json()["detail"] == aa.READ_ONLY for x in direct), "past the wall the page's own routes refuse a change too")
+check(through_wall(va, "GET", WP).json()["landing"] == page_before and (DATA / "files" / "me.png").read_bytes() == b"\x89PNG", "nothing of James's changed")
+check(len(hub_calls) == calls_before and not va.cookies.get(lg.HUB_COOKIE) and "axhub_session" not in json.dumps([dict(x.headers) for x in got + [r]]),
+      "James's own sign-in is never used, made or ended: nothing here can sign him out")
+check(through_wall(va, "GET", WP + "/admin/log").status_code == 200, "the access log still opens for the admin login")
+r = through_wall(va, "POST", WP + "/admin/view-as/stop")
+check(r.status_code == 200 and r.json() == {"viewing": False} and not va.cookies.get(aa.VIEW_COOKIE), "Back to admin ends the view")
+check(through_wall(va, "GET", WP + "/front-door").json()["as"] == "admin" and through_wall(va, "GET", WP + "/files").status_code == 403
+      and caller(ask(va, "GET", "/")).admin is False and caller(ask(va, "GET", "/")).perms == frozenset({"console.plugin.hub-landing"}),
+      "and he is on the admin panel again, walled as before")
+details = [x["detail"] for x in through_wall(va, "GET", WP + "/admin/log").json()["log"] if x["event"] == "action"]
+check("view as James: started (read-only)" in details and "view as James: back to admin" in details
+      and any(d.startswith(f"view as James: refused PUT {HF}/settings") for d in details)
+      and any(d.startswith("view as James: refused PUT /api/plugins/hub-landing/landing") for d in details),
+      "starting it, leaving it and every refused change is in the admin access log")
+through_wall(va, "POST", WP + "/admin/view-as")
+old_view = va.cookies.get(aa.VIEW_COOKIE)
+check(through_wall(va, "POST", WP + "/admin/logout").status_code == 200 and not va.cookies.get(aa.VIEW_COOKIE) and ask(va, "GET", "/").status_code == 302,
+      "signing the admin login out while viewing is allowed and ends both")
+lone = browser()
+lone.cookies.set(aa.VIEW_COOKIE, old_view)
+check(ask(lone, "GET", "/").status_code == 302, "a view cookie without the admin session opens nothing")
+forged = browser()
+forged.post(WL, content="username=admin&password=wall-admin-pw", headers=FORM)
+forged.cookies.set(aa.VIEW_COOKIE, "bm90LXJlYWw.0000")
+check(caller(ask(forged, "GET", "/")).admin is False and through_wall(forged, "GET", WP + "/files").status_code == 403, "a made-up view cookie is not a view: still walled")
+again = browser()
+again.post(WL, content="username=admin&password=wall-admin-pw", headers=FORM)
+check(through_wall(again, "POST", WP + "/admin/view-as").status_code == 200 and again.cookies.get(aa.VIEW_COOKIE)
+      and again.post(WL, content="username=admin&password=wall-admin-pw", headers=FORM).status_code == 303 and not again.cookies.get(aa.VIEW_COOKIE)
+      and through_wall(again, "GET", WP + "/front-door").json()["as"] == "admin", "a new admin sign-in starts on the admin panel, not in the view")
+_view = (HERE / "web" / "viewAsJames.tsx").read_text()
+_index = (HERE / "web" / "index.tsx").read_text()
+_admin = (HERE / "web" / "adminLog.tsx").read_text()
+check("<ViewAsJamesPanel />" in _admin.split("export function AdminHome")[1] and 'id="mcplanding-view-as-james"' in _view and ">View as James</Button>" in _view,
+      "the admin panel has the View as James button")
+check("[VIEW_AS_SLOT]: [{ id: 'hub-landing.view-as-james', render: () => <ViewAsJamesBar /> }]" in _index and "VIEW_AS_SLOT = 'app.frame.top'" in _view
+      and 'id="mcplanding-back-to-admin"' in _view and ">Back to admin</Button>" in _view and "if (!on) return null;" in _view,
+      "while viewing, Back to admin sits above every page of his app, and nowhere else")
+check("registerViewAsActions(rt)" in _index and "rt.actions.register('mcplanding.view-as-james'" in _view and "rt.actions.register('mcplanding.back-to-admin'" in _view,
+      "both are commands too (voice, REST, MCP)")
+check("ViewAsJames" not in (HERE / "web" / "jamesSettings.tsx").read_text() and "view-as" not in (HERE / "assets" / "james-app.json").read_text(),
+      "nothing of it is in James's own settings or menus")
 lg.throttle.ok("front-door|203.0.113.44")
 
 async def _skip_wait(_s):

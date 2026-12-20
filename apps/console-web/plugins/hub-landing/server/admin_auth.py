@@ -12,6 +12,22 @@ which only this login can read. The log is never turned off or cleared.
                                 the ticket, later with the current password), then signs in
   POST landing/admin/logout     ends this browser's admin session
   GET  landing/admin/log        the access log, newest first (admin session only; James's view never gets it)
+  POST landing/admin/view-as        start viewing as James (admin session only), read-only
+  POST landing/admin/view-as/stop   back to the admin panel
+
+View as James (Brett, Dec 20 2026, voice: "I need to be able to access everything he sees. Like, I need to press a
+button and open his app as he will see it."). The admin login is walled off from James's pages (server/hub_files.py);
+this is the one disclosed way through, and it only reads. Starting it gives this browser a signed, short-lived view
+cookie beside its admin session (VIEW_COOKIE), and while both are good:
+
+  - the wall (server/login_guard.py, wall_verify) lets the browser in the way it lets James in, so every page of his
+    app opens with his data and his look, and refuses every request that is not a read (view_wall): nothing James has
+    can be changed, in this plugin or any other, and nothing signs James in or out (his own hub session is never
+    used, made or ended: the browser has none);
+  - this plugin's own routes refuse changes too (audit), and its wall on James's files is lifted for reads only;
+  - the only changes the browser can still make are leaving the view and signing the admin login out (VIEW_ALLOWED).
+
+Starting, leaving and every refused change is a line in the admin access log.
 
 The same login also works from the page's one front-door sign-in box (server/login_guard.py, landing/front-door):
 when the name and password typed there are the admin login's, it signs in here through login() below. So does the
@@ -49,6 +65,13 @@ PASSWORD_MIN = 10
 ITERATIONS = 200_000
 SESSION_S = 12 * 3600
 TICKET_S = 10 * 60
+VIEW_COOKIE = "axp_hub_landing_view"  # viewing as James (read-only); only counts beside a good admin session
+VIEW_S = 2 * 3600
+SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
+ROUTES = f"/api/plugins/{FOLDER}"
+# The only changes a browser viewing as James can make: leave the view, or sign the admin login out.
+VIEW_ALLOWED = ("/landing/admin/view-as/stop", "/landing/admin/logout")
+READ_ONLY = "Viewing as James is read-only: nothing of his is changed. Go back to admin to change something."
 TRIES = 5            # failed sign-ins from one address within TRY_WINDOW_S …
 TRY_WINDOW_S = 600   # … slow that address down for the rest of the window (never locks the account)
 
@@ -141,6 +164,39 @@ def is_admin(request: Request) -> bool:
     return _verify(request.cookies.get(COOKIE, ""), "session")
 
 
+def viewing(request: Request) -> bool:
+    """True while this browser is viewing as James: a good admin session and a good view cookie, both."""
+    token = request.cookies.get(VIEW_COOKIE, "")
+    return bool(token) and is_admin(request) and _verify(token, "view")
+
+
+def view_refusal(method: str, path: str) -> str:
+    """Why a request made while viewing as James is refused ('' = it only reads, or it leaves the view)."""
+    if (method or "").upper() in SAFE_METHODS:
+        return ""
+    if any((path or "").split("?", 1)[0].rstrip("/").endswith(p) for p in VIEW_ALLOWED):
+        return ""
+    return READ_ONLY
+
+
+def view_wall(request: Request) -> str | None:
+    """The wall's question (server/login_guard.py, wall_verify) for a browser viewing as James. None = it is not
+    viewing; '' = let it in as James is let in; anything else = refuse the request, with these words. The proxy names
+    the request it is asking about (X-Forwarded-Method, X-Forwarded-Uri); without a method it is taken as a change."""
+    if not viewing(request):
+        return None
+    method = (request.headers.get("x-forwarded-method") or "").split(",")[0].strip().upper()
+    uri = request.headers.get("x-forwarded-uri") or "/"
+    path = uri.split("?", 1)[0].rstrip("/")
+    # a live socket is a way to send changes, so it is not a read
+    socket = "websocket" in (request.headers.get("upgrade") or "").lower()
+    allowed = method == "POST" and path in tuple(ROUTES + p for p in VIEW_ALLOWED)
+    if method in SAFE_METHODS and not socket or allowed:
+        return ""
+    _log(request, "action", False, f"view as James: refused {method or '?'} {path[:200]} (read-only)")
+    return READ_ONLY
+
+
 def first_ticket(request: Request) -> str:
     """This browser's first-sign-in ticket (it typed admin / admin and owes a new password), '' when it has none."""
     token = request.cookies.get(FIRST_COOKIE, "")
@@ -183,11 +239,18 @@ def _session_cookie(request: Request, response: Response, doc: dict[str, Any]) -
     response.set_cookie(COOKIE, _sign(doc, "session", SESSION_S), max_age=SESSION_S, httponly=True, samesite="strict",
                         secure=_https(request), path="/")
     response.delete_cookie(FIRST_COOKIE, path="/")
+    response.delete_cookie(VIEW_COOKIE, path="/")  # a new admin sign-in starts on the admin panel
 
 
 def audit(request: Request) -> None:
-    """A dependency on the page's routes: a change made while signed in as admin is an admin action, so it is logged."""
-    if request.method in ("GET", "HEAD", "OPTIONS") or "/landing/admin" in request.url.path or "/landing/front-door" in request.url.path:
+    """A dependency on the page's routes: a change made while signed in as admin is an admin action, so it is logged.
+    While the browser is viewing as James nothing is changed at all: every change here is refused and logged."""
+    if request.method in SAFE_METHODS:
+        return
+    if viewing(request) and view_refusal(request.method, request.url.path):
+        _log(request, "action", False, f"view as James: refused {request.method} {request.url.path} (read-only)")
+        raise HTTPException(403, READ_ONLY)
+    if "/landing/admin" in request.url.path or "/landing/front-door" in request.url.path:
         return
     if is_admin(request):
         _log(request, "action", True, f"{request.method} {request.url.path}")
@@ -197,7 +260,24 @@ def audit(request: Request) -> None:
 
 def status(request: Request) -> dict[str, Any]:
     signed = is_admin(request)
-    return {"signedIn": signed, "user": USER if signed else "", "firstLogin": first_login(), "passwordMin": PASSWORD_MIN}
+    return {"signedIn": signed, "user": USER if signed else "", "firstLogin": first_login(), "passwordMin": PASSWORD_MIN,
+            "viewing": signed and viewing(request)}
+
+
+def view_start(request: Request, response: Response) -> dict[str, Any]:
+    if not is_admin(request):
+        raise AdminError(403, "Sign in as admin to view James's app.")
+    response.set_cookie(VIEW_COOKIE, _sign(_doc(), "view", VIEW_S), max_age=VIEW_S, httponly=True, samesite="strict",
+                        secure=_https(request), path="/")
+    _log(request, "action", True, "view as James: started (read-only)")
+    return {"viewing": True, "readOnly": True, "seconds": VIEW_S}
+
+
+def view_stop(request: Request, response: Response) -> dict[str, Any]:
+    if viewing(request):
+        _log(request, "action", True, "view as James: back to admin")
+    response.delete_cookie(VIEW_COOKIE, path="/")
+    return {"viewing": False}
 
 
 def login(request: Request, response: Response, username: str, password: str) -> dict[str, Any]:
@@ -248,6 +328,7 @@ def logout(request: Request, response: Response) -> dict[str, Any]:
         _log(request, "logout", True, "signed out")
     response.delete_cookie(COOKIE, path="/")
     response.delete_cookie(FIRST_COOKIE, path="/")
+    response.delete_cookie(VIEW_COOKIE, path="/")
     return {"signedIn": False}
 
 
@@ -303,3 +384,13 @@ def post_logout(request: Request, response: Response) -> dict[str, Any]:
 @router.get("/landing/admin/log")
 def get_log(request: Request, limit: int = 500) -> dict[str, Any]:
     return _run(read_log, request, limit)
+
+
+@router.post("/landing/admin/view-as")
+def post_view_as(request: Request, response: Response) -> dict[str, Any]:
+    return _run(view_start, request, response)
+
+
+@router.post("/landing/admin/view-as/stop")
+def post_view_stop(request: Request, response: Response) -> dict[str, Any]:
+    return view_stop(request, response)
