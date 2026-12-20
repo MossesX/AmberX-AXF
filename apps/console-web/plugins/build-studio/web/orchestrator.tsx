@@ -14,7 +14,7 @@ import type { LoopCheck, LoopLimit, PipelineControl, QueueLimit as QLimit, StepC
 import { GRIDS, openMenuFor } from './ctxmenu';
 import { Cell, DateCell, StatusBadge, W, ago, sortBy, span, stamp, ts, useGridPrefs, useTick } from './parts';
 import { animProvider, buildKey, ensureAnimations, paintGridRows } from './anim';
-import { SlotBadge, useAnimations } from './slots';
+import { SlotBadge, useAnimations, useSlotsLive } from './slots';
 import { StepGrid } from './steps';
 import { ORDER_WORDS, defaultOrder, dropPlace, shortStamp, statusRank, timesLine } from './orchorder';
 
@@ -191,6 +191,7 @@ function StepSlots({ slots }: { slots: Slots }) {
     state: () => ({ type: 'choice', options: range }),
   };
   useControlTargets([target], 'step-slots');
+  useSlotsLive();
   const rt = useRuntime();
   const last = slots.log[slots.log.length - 1];
   return (

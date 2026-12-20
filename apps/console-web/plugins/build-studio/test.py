@@ -1080,6 +1080,54 @@ def run_step_slots_order(mode: str) -> None:
     check(BS.BuildStudioService().step_slots(c["id"])["ahead"] == [], "a build ahead being stopped keeps no slots")
 
 
+def run_step_slots_rows(mode: str) -> None:
+    """What the slot badges read (state → control.stepSlots.slots): with two or more builds running, every row names its
+    own build and step, never collapsed onto one build; a slot freeing up reads free, and refilling it with another
+    build's step shows that build in it."""
+    print(f"\nBuild Studio (step slot rows across builds, {mode})")
+    fresh(mode)
+    post("pipeline/cap", {"cap": 5})
+    post("pipeline/step-slots", {"slots": 6})   # room for every due step: this checks what the rows say, not line order (run_step_slots_order)
+
+    def build(title: str, n: int) -> dict:
+        it = post("add", {"title": title, "steps": [f"{title} step {k}" for k in range(1, n + 1)]})["item"]
+        post("send", {"id": it["id"], "to": "queued"})
+        post("pipeline/report", {"id": it["id"], "status": "building"})
+        post("pipeline/report", {"id": it["id"], "steps": [{"id": st["id"], "status": "todo", "files": [f"{it['id']}/{k}.py"]} for k, st in enumerate(it["steps"])]})
+        return get(f"item/{it['id']}")["item"]
+
+    def run(it: dict, k: int, status: str = "running") -> None:
+        post("pipeline/report", {"id": it["id"], "steps": [{"id": it["steps"][k]["id"], "status": status, **({"result": "ok"} if status == "done" else {})}]})
+
+    def busy() -> list[tuple]:
+        rows = get("state")["control"]["stepSlots"]["slots"]
+        return [("free",) if r.get("empty") else (r["id"], r["step"], r["n"], r["title"]) for r in rows]
+
+    a, b = build("Rows A", 3), build("Rows B", 2)
+    run(a, 0)
+    run(b, 0)
+    run(a, 1)
+    rows = busy()
+    check(rows == [(a["id"], a["steps"][0]["id"], 1, "Rows A"), (b["id"], b["steps"][0]["id"], 1, "Rows B"), (a["id"], a["steps"][1]["id"], 2, "Rows A")] + [("free",)] * 3,
+          f"two builds running: each slot names its own build and step, oldest first, the rest free: {rows}")
+    check(len({r[0] for r in rows if r != ("free",)}) == 2, "the busy slots are not collapsed onto one build")
+    run(b, 0, "done")
+    rows = busy()
+    check(rows == [(a["id"], a["steps"][0]["id"], 1, "Rows A"), (a["id"], a["steps"][1]["id"], 2, "Rows A")] + [("free",)] * 4
+          and get("state")["control"]["stepSlots"]["used"] == 2,
+          f"a step finishing frees its slot: the others keep their own build and step, the rest read free: {rows}")
+    c = build("Rows C", 2)
+    run(c, 1)
+    rows = busy()
+    check(rows[2] == (c["id"], c["steps"][1]["id"], 2, "Rows C") and rows[3:] == [("free",)] * 3 and rows[:2] == [(a["id"], a["steps"][0]["id"], 1, "Rows A"), (a["id"], a["steps"][1]["id"], 2, "Rows A")],
+          f"the freed slot refills with another build: it shows that build and its step, nothing left from the one before: {rows}")
+    run(b, 1)
+    run(a, 0, "done")
+    rows = busy()
+    check([r[0] for r in rows] == [a["id"], c["id"], b["id"]] + ["free"] * 3 and rows[2][2] == 2,
+          f"a build that finished a step earlier comes back into a slot with its new step: {rows}")
+
+
 def run_step_files(mode: str) -> None:
     """Never two step runs on the same file at once (contract.json → pipelineControl.stepFiles): the splitter fills a
     step's files after its build has started, so two running builds can share files; a step start on a file a running
@@ -1991,6 +2039,7 @@ for mode in ("local", "cutover"):
     run_step_slots(mode)
     run_time_cap(mode)
     run_step_slots_order(mode)
+    run_step_slots_rows(mode)
     run_step_files(mode)
     run_emergency_lane(mode)
     run_same_files(mode)

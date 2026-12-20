@@ -272,7 +272,7 @@ export async function reload(): Promise<void> {
     try {
       const r = await api.call<State>('state');
       if (!r.ok) throw new Error('no data');
-      const next = JSON.stringify([r.rev, r.items, r.pipeline, r.rules, r.apps]);
+      const next = JSON.stringify([r.rev, r.items, r.pipeline, r.control, r.rules, r.apps]);   // control too: the step slots' used / free and who sits where
       if (next !== wire || !store.state) { wire = next; set({ state: r, error: '' }); } else if (store.error) set({ error: '' });
     } catch (e) { set({ error: (e as Error).message }); } finally { loading = null; }
   })();
