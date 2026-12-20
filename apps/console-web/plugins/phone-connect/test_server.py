@@ -820,6 +820,13 @@ plugin_services.get("axf.phone@1").push_alert({"source": "builds", "severity": "
 check("console active: an alert hub alert makes no pop-up and no second bell alert (it is in the bell already)",
       (len(_alert_popups()), len(raised), [t for t in _drain() if t == "browser.open"]), (n2, nr, []))
 ok("its skip says why", "console is open" in [x for x in S.read_log(50) if x["op"] == "popup-skip"][-1]["why"])
+# the alert that started it (Dec 20 2026): a Claude token refresh popped while Brett was in the console
+plugin_services.get("axf.phone@1").push_alert({"source": "claude-login", "key": "claude-login:refresh:ok:acct-1", "severity": "info",
+                                               "title": "Claude token refreshed and saved"}, "claude-login.refresh", "")
+plugin_services.get("axf.phone@1").push_alert({"source": "claude-login", "key": "claude-login:refresh:ok:acct-1", "severity": "info",
+                                               "title": "Claude token refreshed and saved"}, "claude-login.refresh", "", overlay_only=True)
+check("console active: a token-refresh alert pops nowhere and stays in the bell only (no second alert)",
+      (len(_alert_popups()), len(raised), [t for t in _drain() if t == "browser.open"]), (n2, nr, []))
 cl.post(f"{P}/notify", json={"title": "Direct while at the console"}, headers=SESSION)
 check("a direct notification goes into the bell, no pop-up", (len(_alert_popups()), raised[-1]["title"], raised[-1]["key"].startswith("phone-connect:notify:"), "browser.open" in _drain()),
       (n2, "Direct while at the console", True, False))
