@@ -231,3 +231,11 @@ router.include_router(_gallery.router)
 router.include_router(_share.router)
 _chatgpt.router.include_router(_gallery.device_router)
 _chatgpt.router.include_router(_share.device_router)
+
+
+# ---------------------------------------------------------------- James's account (server/account.py)
+# Change password any time: carries the browser's own hub session to his hub's account API; the hub keeps the password.
+
+from .account import router as _account_router  # noqa: E402
+
+router.include_router(_account_router)
