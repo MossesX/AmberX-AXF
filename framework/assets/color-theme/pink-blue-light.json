@@ -1,0 +1,35 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "pink-blue-light",
+  "name": "Pink Blue Light",
+  "version": "1.0.0",
+  "description": "Soft light theme with a pink accent as the main colour and blue for info and secondary highlights.",
+  "author": "AmberX AXF",
+  "tags": [
+    "light",
+    "pink",
+    "blue"
+  ],
+  "data": {
+    "scheme": "light",
+    "tokens": {
+      "bg": "#fbf6f9",
+      "surface": "#ffffff",
+      "surface2": "#fdf9fb",
+      "surface3": "#f3e8ef",
+      "text": "#25141e",
+      "muted": "#755b6a",
+      "border": "#e9d8e2",
+      "accent": "#c2185b",
+      "accentText": "#ffffff",
+      "accentSoft": "rgba(194,24,91,0.10)",
+      "danger": "#c62828",
+      "success": "#17724a",
+      "warning": "#8a590d",
+      "info": "#1f5fc4",
+      "focus": "#1f5fc4",
+      "shadow": "rgba(60,20,45,0.12)"
+    }
+  }
+}

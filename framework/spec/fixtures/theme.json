@@ -413,6 +413,24 @@
     "--fx-focus": "#702dbe",
     "--fx-shadow": "rgba(36,21,50,0.12)"
   },
+  "color-theme:pink-blue-light": {
+    "--fx-bg": "#fbf6f9",
+    "--fx-surface": "#ffffff",
+    "--fx-surface2": "#fdf9fb",
+    "--fx-surface3": "#f3e8ef",
+    "--fx-text": "#25141e",
+    "--fx-muted": "#755b6a",
+    "--fx-border": "#e9d8e2",
+    "--fx-accent": "#c2185b",
+    "--fx-accent-text": "#ffffff",
+    "--fx-accent-soft": "rgba(194,24,91,0.10)",
+    "--fx-danger": "#c62828",
+    "--fx-success": "#17724a",
+    "--fx-warning": "#8a590d",
+    "--fx-info": "#1f5fc4",
+    "--fx-focus": "#1f5fc4",
+    "--fx-shadow": "rgba(60,20,45,0.12)"
+  },
   "color-theme:plum-noir": {
     "--fx-bg": "#120d14",
     "--fx-surface": "#1b131e",

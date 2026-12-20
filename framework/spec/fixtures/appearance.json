@@ -488,6 +488,17 @@
       "ok": "#1d7c50",
       "scheme": "light"
     },
+    "pink-blue-light": {
+      "bg": "#fbf6f9",
+      "fg": "#25141e",
+      "muted": "#755b6a",
+      "card": "#ffffff",
+      "line": "#e9d8e2",
+      "accent": "#c2185b",
+      "danger": "#c62828",
+      "ok": "#17724a",
+      "scheme": "light"
+    },
     "plum-noir": {
       "bg": "#120d14",
       "fg": "#ebe3ed",
