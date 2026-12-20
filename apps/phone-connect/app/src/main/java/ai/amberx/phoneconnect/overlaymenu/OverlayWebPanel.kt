@@ -28,6 +28,7 @@ import ai.amberx.axf.phoneconnect.watch.ConsoleOverlay
 import ai.amberx.axf.phoneconnect.watch.Pages
 import ai.amberx.axf.platform.AxfApplication
 import ai.amberx.axf.ui.theme.AxfTheme
+import ai.amberx.phoneconnect.overlay.OverlayFeatures
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -56,6 +57,10 @@ import java.util.concurrent.TimeUnit
  * panel's own page is the one loaded. A tap on a notification's button (`…/act`) is sent as Brett's tap only when a
  * finger really touched the panel just before ([TAP_WINDOW_MS]) and the phone is unlocked; the tap id is made here.
  *
+ * Which of its pieces the panel is for comes from the overlay's feature map ([OverlayFeatures]): it shows the features
+ * that run as web ([SECTIONS]). With none of them on the web side there is no panel; a piece that runs natively is
+ * named to the page in [NATIVE_QUERY], so it leaves that piece to the app.
+ *
  * The bubble adds the panel with [attach] each time it draws its drop-down and takes it off by redrawing; the page
  * stays loaded while the bubble is on screen (folded, it still reads now and then, so [unseen] stays right for the
  * bubble's badge) and goes with it ([release]). Main thread, like the bubble.
@@ -70,6 +75,10 @@ object OverlayWebPanel {
     private const val CALL_TIMEOUT_S = 15L
     /** The panel's share of the screen height, in percent. */
     private const val HEIGHT_PERCENT = 45
+    /** The features whose web version is a piece of this panel. */
+    val SECTIONS = listOf(OverlayFeatures.NOTIFICATIONS, OverlayFeatures.APPROVALS)
+    /** The address parameter naming the pieces the app shows natively (comma-separated feature ids); absent when none. */
+    const val NATIVE_QUERY = "axf-overlay-native"
 
     private val ID = Regex("^[A-Za-z0-9_-]{1,40}$")
     /** The only addresses the page may reach, all under the plugin's device routes: method → path. */
@@ -89,6 +98,8 @@ object OverlayWebPanel {
     private var web: WebView? = null
     private var status: TextView? = null
     private var origin: String? = null
+    /** The page this panel was built for ([panelUrl]); it changes with the console and with the feature map. */
+    private var panel: String? = null
     private var broken = false
     /** The panel's own page is what the WebView shows right now (set on the main thread, read by the bridge). */
     @Volatile private var pageOurs = false
@@ -104,17 +115,25 @@ object OverlayWebPanel {
     fun allowed(method: String?, path: String?): Boolean =
         method != null && path != null && ALLOWED.any { (m, p) -> m == method && p.matches(path) }
 
+    /** The panel's page for the console at [origin] with [native] pieces left to the app. */
+    fun panelUrl(origin: String, native: List<String>): String =
+        ConsoleOverlay.panelUrl(origin) + if (native.isEmpty()) "" else "&$NATIVE_QUERY=${native.joinToString(",")}"
+
     /**
      * Puts the panel at the top of [parent] (the bubble's drop-down), [width] pixels wide. False when there is none to
-     * show: the phone is not paired, or it has no WebView. The same loaded page is reused from one call to the next.
+     * show: no feature of the panel runs as web, the phone is not paired, or it has no WebView. The same loaded page is reused from one call to the next.
      */
     fun attach(ctx: Context, parent: ViewGroup, width: Int): Boolean {
         val app = ctx.applicationContext
         val store = runCatching { PhoneStore(app) }.getOrNull()?.takeIf { it.paired } ?: run { release(); return false }
         val o = LinkRules.normalizeOrigin(store.origin) ?: run { release(); return false }
-        if (host == null || origin != o) {
+        // the feature map decides: only what runs as web is shown here, and with nothing on the web side there is no panel
+        val native = SECTIONS.filter { OverlayFeatures.native(app, it) }
+        if (native.size == SECTIONS.size) { release(); return false }
+        val url = panelUrl(o, native)
+        if (host == null || panel != url) {
             release()
-            if (!build(app, o)) return false
+            if (!build(app, o, url)) return false
             load(store)
         } else if (broken) load(store)
         val h = host ?: return false
@@ -132,7 +151,7 @@ object OverlayWebPanel {
     fun release() {
         fold()
         web?.let { w -> runCatching { w.removeJavascriptInterface(BRIDGE); w.stopLoading(); w.destroy() } }
-        host = null; web = null; status = null; origin = null; broken = false; pageOurs = false
+        host = null; web = null; status = null; origin = null; panel = null; broken = false; pageOurs = false
         badge(0)
     }
 
@@ -141,10 +160,9 @@ object OverlayWebPanel {
 
     private fun px(ctx: Context, dp: Float): Int = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, dp, ctx.resources.displayMetrics).toInt()
 
-    private fun build(app: Context, o: String): Boolean {
+    private fun build(app: Context, o: String, panel: String): Boolean {
         val t = theme(app) ?: return false
         val w = runCatching { ConsoleOverlay.webView(app) }.getOrElse { Log.w(TAG, "no WebView on this phone: ${it.javaClass.simpleName}"); return false }
-        val panel = ConsoleOverlay.panelUrl(o)
         w.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (!request.isForMainFrame) return true // the panel frames nothing
@@ -199,19 +217,20 @@ object OverlayWebPanel {
             addView(s, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(w, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         }
-        host = h; web = w; status = s; origin = o
+        host = h; web = w; status = s; origin = o; this.panel = panel
         return true
     }
 
     private fun load(store: PhoneStore) {
         val w = web ?: return
         val o = origin ?: return
+        val url = panel ?: return
         broken = false
         pageOurs = false
         show("Loading your notifications…")
         // without the sign-in the wall answers with its sign-in page, which fail() turns into words
         runCatching { ConsoleOverlay.signIn(o, store.hub) }
-        w.loadUrl(ConsoleOverlay.panelUrl(o))
+        w.loadUrl(url)
     }
 
     /** [text] above the page, or the page alone when null. */

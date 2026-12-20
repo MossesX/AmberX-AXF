@@ -27,6 +27,7 @@ import ai.amberx.axf.phoneconnect.link.LinkRules
 import ai.amberx.axf.phoneconnect.link.PhoneStore
 import ai.amberx.axf.platform.AxfApplication
 import ai.amberx.axf.ui.theme.AxfTheme
+import ai.amberx.phoneconnect.overlay.OverlayFeatures
 import org.json.JSONObject
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -48,6 +49,11 @@ import java.util.concurrent.TimeUnit
  * caller goes on as before (the page in the browser, or a tap-to-open notification), and what was already shown
  * natively stays, the approval's own card with Approve and Deny ([ApprovalOverlay]) and its notification, an alert's
  * notification. When the web card does come up for an approval, it takes the native card's place (one card, not two).
+ *
+ * Whether a pop-up comes up as this card at all is the overlay's feature map's call ([OverlayFeatures]): with pop-ups
+ * switched to native [open] answers null straight away, and with approvals switched to native a pop-up that carries an
+ * approval leaves it to the native card (the page says which approval it shows in [Bridge.ready]); both go the same way
+ * as a web piece that can't load.
  *
  * Like the native card: Android does not draw this window over the lock screen, a touch while the phone is locked is
  * swallowed, and a touch that reaches the page through another app's window is dropped (filterTouchesWhenObscured).
@@ -113,6 +119,7 @@ object PopupOverlay {
     fun open(ctx: Context, url: String): JSONObject? {
         val app = ctx.applicationContext
         if (Looper.myLooper() == Looper.getMainLooper() || !allowed(app)) return null
+        if (!OverlayFeatures.web(app, OverlayFeatures.POPUPS)) return null // pop-ups are native on this phone
         val store = runCatching { PhoneStore(app) }.getOrNull()?.takeIf { it.paired } ?: return null
         val origin = LinkRules.normalizeOrigin(store.origin) ?: return null
         val id = popupId(origin, url) ?: return null
@@ -213,6 +220,8 @@ object PopupOverlay {
     /** Main thread. The page says the pop-up is on it: the card goes on screen. */
     private fun show(app: Context, card: Card, approvalId: String) {
         if (cards[card.id] !== card || card.failed != null) return
+        // approvals are native on this phone: the native card keeps Approve / Deny, this one does not come up beside it
+        if (!card.shown && LinkRules.isUuid(approvalId) && !OverlayFeatures.web(app, OverlayFeatures.APPROVALS)) { fail(card, "approvals-native"); return }
         val first = !card.shown
         if (first) {
             val wm = app.getSystemService(WindowManager::class.java) ?: run { fail(card, "no-window"); return }
