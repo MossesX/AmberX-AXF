@@ -48,7 +48,8 @@ def device_view(d: dict, at: str = "") -> dict[str, Any]:
     tok = d.get("token")
     return {**{k: v for k, v in d.items() if k != "token"},
             "token": {"prefix": tok.get("prefix"), "issuedAt": tok.get("issuedAt"), "rotatedAt": tok.get("rotatedAt")} if isinstance(tok, dict) else None,
-            "online": E.is_online(d, at), "presence": E.presence(d, at)}
+            "online": E.is_online(d, at), "presence": E.presence(d, at),
+            "appLatest": app_release()["version"], "appOutdated": d.get("state") == "paired" and app_outdated(d)}
 
 
 def pairing_view(p: dict | None, at: str = "") -> dict[str, Any] | None:
@@ -508,6 +509,7 @@ def hello(d: dict, body: dict, at: str = "") -> dict[str, Any]:
     _resolve_offline(nd)
     clear_rejection()
     retire_stale(at)
+    offer_update(nd, at)
     return {"ok": True, "deviceId": nd["deviceId"], "watch": nd["watch"], "urlPolicy": nd["urlPolicy"], "features": S.settings()["features"],
             "rotate": bool(nd.get("rotateRequested")), "hub": E.HUB, "link": E.LINK}
 
@@ -764,7 +766,7 @@ def status(at: str = "") -> dict[str, Any]:
             "presence": E.presence(d, at) if d else "not paired", "online": E.is_online(d, at) if d else False,
             "devices": len(S.devices()), "pairing": pairing_view(current_pairing(at), at), "features": S.settings()["features"],
             "link": link_state(d, at), "lastSeenAt": (d or {}).get("lastSeenAt", ""), "approvals": _approvals_last(), "hubSignIn": hub_signin(),
-            "recorder": rec or {"running": False}, "origin": origin(),
+            "recorder": rec or {"running": False}, "origin": origin(), "app": app_release(),
             "consoleActive": S.console_active()}  # a console window is active: pop-ups go to the bell, not the phone
 
 
@@ -788,7 +790,7 @@ def presence(at: str = "") -> dict[str, Any]:
             "presence": E.presence(d, at) if d else "not paired", "lastSeenAt": seen_at,
             "lastSeenAgo": E.ago(seen_at, at) if E.is_timestamp(seen_at) else "",
             "device": {k: d.get(k) for k in ("deviceId", "name", "appVersion", "capabilities")} if d else None,
-            "link": link_state(d, at), "features": feats, "appOutdated": app_outdated(d),
+            "link": link_state(d, at), "features": feats, "appOutdated": app_outdated(d), "appLatest": app_release()["version"],
             "canOpenPages": bool(d) and E.is_online(d, at) and feats.get("open_url", True) and "open-url@1" in (d.get("capabilities") or [])}
 
 
@@ -1012,21 +1014,66 @@ OFFLINE_RED_S = 600  # paired and watched, but silent this long = red
 # Paired, not watched, and silent this long = red as well: every phone push fails while it is offline, so after a day
 # nothing has told its owner anything (Dec 6 2026: ten days of pipeline alerts went to a phone that was offline).
 OFFLINE_SILENT_RED_S = 24 * 3600
-# The first app build that opens the console straight on the phone (the tap-to-open notification only as the fallback,
-# and it says so) and floats a held approval over the screen with Approve / Deny on it. An older app still works, but
-# a console wake arrives as a notification to tap and approvals only as a notification.
-MIN_APP = "0.3.0"
-APP_WHERE = "axHub → Apps → Phone Connect → Download (https://axhub.amberxai.com/apps)"
+# The Phone Connect app this console is built with: apps/phone-connect/app/build.gradle.kts `versionName` (and the
+# `APP_VERSION` the app says in its hello). Bump the three together. A phone on an older one still works, but it lacks
+# what the newer app added (0.3.0: the console opens by itself and approvals float on screen; 0.4.0: the bubble's web
+# panel, pop-ups as a floating card, the overlay settings and feature map), so the console says so and offers the update.
+APP_VERSION = "0.4.0"
+APP_PROJECT = "phone-connect"  # its project name in the app catalog (app-catalog@1)
+APP_URL = "https://axhub.amberxai.com/apps"
+APP_WHERE = f"axHub → Apps → Phone Connect → Download ({APP_URL})"
+UPDATE_NOTIFY_ID = "phone-connect.direct"
+
+
+def _ver(v: Any) -> tuple[int, ...]:
+    """A version as numbers ("0.10.0" > "0.9.1"); unknown or odd = () = older than everything."""
+    try:
+        return tuple(int(x) for x in str(v or "").split("-")[0].split("."))
+    except ValueError:
+        return ()
+
+
+def app_release() -> dict[str, Any]:
+    """The Phone Connect app to be on: {version, published, ready, build, builtAt, url, where}. `published` is what
+    the app catalog holds (main's CI builds the signed APK, the console files it under axHub → Apps); `ready` = the
+    download there is this version or newer, so a link to it installs the right one. Read only; no catalog = not ready."""
+    pub: dict[str, Any] = {}
+    try:
+        import json
+        import app_catalog  # the console server's module (app-catalog@1); absent in a bare test = nothing published
+        folder = app_catalog.default_dir()
+        cat = json.loads((folder / "catalog.json").read_text("utf-8")) if folder else {}
+        app = next((a for a in cat.get("apps", []) if isinstance(a, dict) and a.get("project") == APP_PROJECT), None)
+        pub = app.get("latest") if app and isinstance(app.get("latest"), dict) else {}
+    except Exception:  # noqa: BLE001 — no catalog, or a damaged one: nothing is published as far as this goes
+        pub = {}
+    published = str(pub.get("version") or "")
+    version = published if _ver(published) > _ver(APP_VERSION) else APP_VERSION
+    return {"version": version, "published": published, "ready": bool(published) and _ver(published) >= _ver(version),
+            "build": pub.get("build"), "builtAt": pub.get("builtAt") or "", "url": APP_URL, "where": APP_WHERE}
 
 
 def app_outdated(d: dict | None) -> bool:
-    """Is this phone's app older than MIN_APP? Unknown or odd versions count as old."""
-    def parts(v: Any) -> tuple[int, ...]:
-        try:
-            return tuple(int(x) for x in str(v or "").split("-")[0].split("."))
-        except ValueError:
-            return ()
-    return bool(d) and parts(d.get("appVersion")) < parts(MIN_APP)
+    """Is this phone's app older than the current one? Unknown or odd versions count as old."""
+    return bool(d) and _ver(d.get("appVersion")) < _ver(app_release()["version"])
+
+
+def offer_update(d: dict, at: str = "") -> dict[str, Any] | None:
+    """Send the phone the install link, once per version: a notification whose tap opens axHub → Apps. Only when the
+    phone's app is older and the new one is really there to download. Called on every hello; never raises."""
+    try:
+        rel = app_release()
+        if d.get("state") != "paired" or not rel["ready"] or not app_outdated(d):
+            return None
+        ref = f"app-update:{rel['version']}"
+        if any(c.get("correlationId") == ref for c in S.commands(d["deviceId"], limit=1000)):
+            return None  # already offered (commands are kept KEEP_DAYS: a phone still behind after that hears it again)
+        return send("notify", {"kind": "fyi", "title": f"Phone Connect {rel['version']} is ready: tap to install",
+                               "body": f"This phone runs {d.get('appVersion') or 'an older one'}. Download it from axHub → Apps and install it over the old one; it keeps its pairing.",
+                               "url": APP_URL, "notifyId": UPDATE_NOTIFY_ID},
+                    {"kind": "service", "who": "phone-connect", "via": "console"}, d["deviceId"], correlation_id=ref, at=at, hold=True)
+    except Exception:  # noqa: BLE001 — an offer that can't go out never breaks the phone's hello
+        return None
 
 
 def health_probe(at: str = "") -> dict[str, Any]:
@@ -1048,8 +1095,12 @@ def health_probe(at: str = "") -> dict[str, Any]:
     d = sorted(paired, key=lambda x: x.get("lastSeenAt") or "", reverse=True)[0]
     if E.is_online(d, at):
         if app_outdated(d):
-            return {"status": "warn", "summary": f"{d['name']} runs Phone Connect {d.get('appVersion') or '?'}: update it to {MIN_APP} or newer so the console opens by itself (no notification to tap) and approvals float on screen with Approve / Deny.",
-                    "details": [f"On the phone: {APP_WHERE}, install it over the old one.", "Open Phone Connect once afterwards; it keeps its pairing."],
+            rel = app_release()
+            return {"status": "warn", "summary": f"{d['name']} runs Phone Connect {d.get('appVersion') or '?'}, older than {rel['version']}: update it so the phone has everything this console sends it (the overlay bubble's panel, floating pop-ups, approvals with Approve / Deny).",
+                    "details": [f"On the phone: {APP_WHERE}, install it over the old one." if rel["ready"]
+                                else f"{rel['version']} is not on axHub → Apps yet (it lands with the next green build of main); the phone gets the install link by itself when it is.",
+                                "Open Phone Connect once afterwards; it keeps its pairing.",
+                                "Or: Settings → Plugins → Phone Connect → Phones → Send install link."],
                     "link": f"row:device/{d['deviceId']}"}
         return {"status": "ok", "summary": f"{d['name']} is online (Phone Connect).", "details": []}
     silent = (E.ms(at) - E.ms(d["lastSeenAt"])) / 1000 if E.is_timestamp(d.get("lastSeenAt")) else 1e9
@@ -1095,7 +1146,7 @@ def ensure_health() -> bool:
         reg.register({"id": HEALTH_ID, "label": "Phone Connect (phone paired and online)", "service": "phone", "order": 45, "severity": "error",  # an offline phone can be red (a check filed as warn is capped at amber)
                       "run": lambda: health_probe(),
                       "breaks": "Without a paired, online phone, notifications, approval prompts on the phone, open-a-page and the audio recorder can't reach you.",
-                      "instructions": [f"Install or update the Phone Connect app ({MIN_APP} or newer) on the phone: {APP_WHERE}.",
+                      "instructions": [f"Install or update the Phone Connect app ({APP_VERSION} or newer) on the phone: {APP_WHERE}.",
                                        "Settings → Plugins → Phone Connect → New code (or Re-pair when it says disconnected).",
                                        "Open the Phone Connect app, sign in to axHub when it asks, type the code, tap Pair.", "Switch Watch on so the link stays open.",
                                        "For pages that come to the front by themselves: in the app, tap Allow opening pages in front."],

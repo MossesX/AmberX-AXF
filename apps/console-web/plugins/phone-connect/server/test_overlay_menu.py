@@ -23,6 +23,10 @@
    settings save keeps the look; presets load (a whole look, or only the colours), save under a name, are replaced by
    the same name and deleted (never a built-in one); Reset to default does one group or everything.
 7. The routes are read statically by plugin commands, each with a description.
+8. Reaching the phone: every answer that carries settings has `flat`, every menu and look setting and the bubble switch
+   as the app's own `phoneConnect.*` keys; a save pushes one `overlay.settings.sync` (never two waiting), the phone
+   collects it on its long poll; Show / Hide bubble is saved and sends overlay.bubble.show / .hide; the phone's report
+   of what it cannot draw natively yet shows on the look.
 Data goes to a temp folder. The contract snapshot is read from AXF_OVERLAY_MENU_SNAPSHOT / AXF_OVERLAY_MENU_FIXTURE or
 the repo; on a branch that does not have the snapshot yet the test says so and passes.
 """
@@ -462,6 +466,52 @@ check("reset to default: everything, saved presets stay", (r["reset"], r["change
 r = cl.post(f"{P}/device/overlay-menu/state", json=report(svc.now()), headers=PHONE).json()
 check("the phone's state report is answered with the look too", r["overlay"]["look"]["shape"], "bubble")
 
+# ---- 8. reaching the phone
+
+r = cl.get(f"{P}/device/overlay-menu/settings", headers=PHONE).json()
+look_keys = {f"{PRE}.{rel}" for rel in OM.LOOK}
+ok("flat: every look setting, every menu setting and the bubble switch as the app's keys",
+   look_keys <= set(r["flat"]) and set(REG["settings"]) <= set(r["flat"]) and r["flat"]["phoneConnect.overlayMenu.bubble"] is True)
+ok("flat: only the app's namespace, plain values", all(k.startswith("phoneConnect.") for k in r["flat"]) and isinstance(r["flat"]["phoneConnect.overlayMenu.items"], list))
+while cl.get(f"{P}/device/next?wait=0", headers=PHONE).status_code == 200:
+    pass  # the syncs the look changes above queued
+r = cl.put(L, json={"look.shape": "pill"}, headers=PERSON).json()
+ok("a look save pushes a sync to the phone", r["pushed"]["sent"] is True and r["pushed"].get("already") is not True)
+first = r["pushed"]["id"]
+r = cl.put(L, json={"colors.background": "danger"}, headers=PERSON).json()
+check("a second save while one waits does not queue another", (r["pushed"]["sent"], r["pushed"]["id"], r["pushed"].get("already")), (True, first, True))
+call = cl.get(f"{P}/device/next", headers=PHONE).json()
+check("the phone collects the sync on its long poll", (call["id"], call["payload"]), (first, {"tool": "overlay.settings.sync", "arguments": {}}))
+cl.post(f"{P}/device/answer", json={"protocol": "axpp@1", "kind": "result", "correlationId": first, "payload": {"applied": 3}}, headers=PHONE)
+r = cl.get(f"{P}/device/overlay-menu/settings", headers=PHONE).json()
+check("…and pulls what changed", (r["flat"][f"{PRE}.look.shape"], r["flat"][f"{PRE}.colors.background"]), ("pill", "danger"))
+r = cl.put(f"{M}/settings", json={"bgVideo": {"fps": "60"}}, headers=PERSON).json()
+ok("a menu settings save pushes too", r["pushed"]["sent"] is True and r["pushed"]["id"] != first)
+cl.get(f"{P}/device/next", headers=PHONE)
+r = cl.post(f"{L}/presets/quiet/apply", headers=PERSON).json()
+ok("loading a preset pushes", r["pushed"]["sent"] is True)
+cl.get(f"{P}/device/next", headers=PHONE)
+r = cl.post(f"{L}/reset", headers=PERSON).json()
+ok("a reset pushes", r["pushed"]["sent"] is True)
+cl.get(f"{P}/device/next", headers=PHONE)
+
+B = f"{M}/bubble"
+r = cl.put(B, json={"shown": False}, headers=SESSION).json()
+check("hide the bubble: saved and sent", (r["shown"], r["pushed"]["sent"], cl.get(f"{M}/settings").json()["bubble"], cl.get(M).json()["bubble"]), (False, True, False, False))
+check("the phone gets overlay.bubble.hide", cl.get(f"{P}/device/next", headers=PHONE).json()["payload"]["tool"], "overlay.bubble.hide")
+check("the phone's settings carry it", cl.get(f"{P}/device/overlay-menu/settings", headers=PHONE).json()["flat"]["phoneConnect.overlayMenu.bubble"], False)
+r = cl.put(B, json={"shown": True}, headers=SESSION).json()
+check("show it again", (r["shown"], cl.get(f"{P}/device/next", headers=PHONE).json()["payload"]["tool"]), (True, "overlay.bubble.show"))
+a = cl.put(B, json={"shown": "yes"}, headers=SESSION)
+check("shown must be true or false", (a.status_code, a.json()["error"]["code"]), (422, "validation"))
+cl.put(L, json={"look.opacity": 70}, headers=PERSON)
+check("a look save keeps the bubble switch", cl.get(f"{M}/settings").json()["bubble"], True)
+cl.get(f"{P}/device/next", headers=PHONE)
+
+r = cl.post(f"{P}/device/overlay-menu/state", json={"state": report(svc.now()), "overlay": {"notYet": ["look.blur", "look.nope", 3]}}, headers=PHONE).json()
+ok("the state report is answered with the flat keys", r["ok"] and r["flat"][f"{PRE}.look.opacity"] == 70)
+check("the look says which settings the phone cannot draw yet (known keys only)", cl.get(L).json()["phone"]["notYet"], ["look.blur"])
+
 # ---- 7. plugin commands read the routes statically
 
 js = ("import { scanPythonRoutes } from './framework/core/engines/plugin-commands.mjs'; import { readFileSync } from 'node:fs';"
@@ -469,14 +519,15 @@ js = ("import { scanPythonRoutes } from './framework/core/engines/plugin-command
       "console.log(JSON.stringify({ routes: r.routes.map((x) => [x.method, x.path, !!x.doc, x.body]), unread: r.unread.length }));")
 try:
     out = json.loads(subprocess.run(["node", "--input-type=module", "-e", js], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
-    check("the seventeen routes are read statically, each with a description", out, {"unread": 0, "routes": [
+    check("the eighteen routes are read statically, each with a description", out, {"unread": 0, "routes": [
         ["GET", "/overlay-menu", True, False], ["GET", "/overlay-menu/settings", True, False], ["PUT", "/overlay-menu/settings", True, True],
         ["POST", "/overlay-menu/state", True, True], ["POST", "/overlay-menu/command", True, True], ["GET", "/overlay-menu/capabilities", True, False],
         ["GET", "/overlay-menu/notifications", True, False], ["POST", "/overlay-menu/notifications/seen", True, True],
         ["POST", "/overlay-menu/notifications/clear", True, False], ["POST", "/overlay-menu/notifications/{nid}/dismiss", True, False],
         ["GET", "/overlay-menu/look", True, False], ["PUT", "/overlay-menu/look", True, True], ["POST", "/overlay-menu/look/reset", True, True],
         ["GET", "/overlay-menu/look/presets", True, False], ["POST", "/overlay-menu/look/presets", True, True],
-        ["POST", "/overlay-menu/look/presets/{pid}/apply", True, False], ["POST", "/overlay-menu/look/presets/{pid}/delete", True, False]]})
+        ["POST", "/overlay-menu/look/presets/{pid}/apply", True, False], ["POST", "/overlay-menu/look/presets/{pid}/delete", True, False],
+        ["PUT", "/overlay-menu/bubble", True, True]]})
 except FileNotFoundError:
     print("overlay-menu: node is not here, the static route read is left out")
 

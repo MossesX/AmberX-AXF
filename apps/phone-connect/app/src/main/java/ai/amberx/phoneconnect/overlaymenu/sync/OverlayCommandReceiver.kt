@@ -22,6 +22,8 @@ import org.json.JSONObject
  * | overlay.bg-video.start / stop | BG_VIDEO_START / _STOP |
  * | overlay.bg-audio.start / stop | BG_AUDIO_START / _STOP |
  * | overlay.menu.status | (none) the live state of every item |
+ * | overlay.settings.sync | (none) the console's settings changed: pull them and restyle the bubble |
+ * | overlay.bubble.show / hide | (none) the console's Show bubble switch: bring the bubble back, or put it away |
  *
  * The answer's `state` carries the whole menu (`overlay-menu@1`), so the console sees `starting` at once; the item's
  * own report (on / error / its file) follows through [OverlayStateReporter]. An optional `settings` argument (flat
@@ -42,6 +44,9 @@ object OverlayCommandReceiver {
     )
     const val MENU_OPEN = "overlay.menu.open"
     const val MENU_STATUS = "overlay.menu.status"
+    const val SETTINGS_SYNC = "overlay.settings.sync"
+    const val BUBBLE_SHOW = "overlay.bubble.show"
+    const val BUBBLE_HIDE = "overlay.bubble.hide"
 
     @Volatile private var registered = false
 
@@ -58,6 +63,22 @@ object OverlayCommandReceiver {
             Outcome.Done(JSONObject().put("opened", true), menuState())
         }
         Commands.register(MENU_STATUS) { _, _, _ -> Outcome.Done(OverlayMenuState.snapshot(), menuState()) }
+        Commands.register(SETTINGS_SYNC) { ctx, _, _ ->
+            if (!OverlayStateReporter.fetch(ctx)) return@register Outcome.Failed("unavailable", "The phone could not read the overlay settings from the console.")
+            Outcome.Done(JSONObject().put("applied", true).put("showing", OverlayBubble.showing), menuState())
+        }
+        Commands.register(BUBBLE_SHOW) { ctx, _, _ ->
+            OverlayMenuPrefs.setBubbleOn(ctx, true)
+            if (!OverlayBubble.allowed(ctx)) return@register Outcome.Failed("consent_required",
+                "Phone Connect may not display over other apps: allow it on the phone to show the bubble.")
+            if (!OverlayBubble.showAgain(ctx)) return@register Outcome.Failed("unavailable", "The bubble could not be shown yet: open Phone Connect once and try again.")
+            Outcome.Done(JSONObject().put("shown", true), menuState())
+        }
+        Commands.register(BUBBLE_HIDE) { ctx, _, _ ->
+            OverlayMenuPrefs.setBubbleOn(ctx, false)
+            OverlayBubble.hide()
+            Outcome.Done(JSONObject().put("shown", false), menuState())
+        }
         for ((tool, route) in ROUTES) {
             val (id, verb) = route
             Commands.register(tool) { ctx, _, args ->

@@ -28,6 +28,12 @@
  * (PUT overlay-menu/look). Addresses: `setting:phoneConnect.overlay.<group>.<name>`,
  * `section:phone-connect.overlay.<group>`, buttons `overlay.settings.reset`, `overlay.settings.reset.<group>`,
  * `overlay.settings.preset.save`, `overlay.settings.preset.delete`.
+ *
+ * Reaching the phone (Brett, Dec 20 2026: "None of the overlay settings do anything."): every save above is pushed to
+ * the paired phone (`pushed` in the answer; it pulls on connect too), and the status line says whether it went. A row
+ * the phone says it cannot draw natively yet (`phone.notYet`) says so. `BubbleSwitch` (`setting:phoneConnect.overlayMenu.bubble`,
+ * PUT overlay-menu/bubble) shows or hides the bubble on the phone, here and at the top of the dialog; voice, MCP and
+ * `axf overlay-menu bubble show|hide` reach the same route.
  */
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { SETTINGS_LEVEL_LABEL, SETTINGS_LEVELS } from '@console/axf/core';
@@ -159,6 +165,33 @@ const moved = (items: OverlayMenuItem[], i: number, by: -1 | 1): OverlayMenuItem
   return next;
 };
 
+/** What a save answered about reaching the phone. */
+export interface Pushed { sent: boolean; why?: string; held?: boolean; already?: boolean }
+export const pushedText = (p: Pushed | undefined): string =>
+  !p ? '' : p.sent ? (p.held ? 'Sent: the phone picks it up when it next checks in.' : 'Sent to the phone.') : `Not on the phone yet: ${p.why || 'it is not reachable'}. It gets it when it connects.`;
+
+const BUBBLE_ROUTE = 'overlay-menu/bubble';
+
+/** Show bubble / Hide bubble on the phone: brings a hidden bubble back without force-stopping the app. */
+export function BubbleSwitch() {
+  const [shown, setShown] = useState<boolean | null>(null);
+  const [msg, setMsg] = useState('');
+  useEffect(() => { void phone<{ bubble?: boolean }>(ROUTE).then((r) => setShown(r.error ? null : r.bubble !== false)).catch(() => setShown(null)); }, []);
+  const set = async (on: boolean) => {
+    setShown(on); setMsg('Saving…');
+    const r = await phone<{ shown?: boolean; pushed?: Pushed }>(BUBBLE_ROUTE, { shown: on }, 'PUT').catch(() => ({ error: { message: 'The console did not answer.' } }) as { error: { message: string }; shown?: boolean; pushed?: Pushed });
+    if (r.error) { setShown(!on); setMsg(`Not saved: ${r.error.message}`); return; }
+    setMsg(pushedText(r.pushed));
+  };
+  if (shown === null) return null;
+  return (
+    <div className={P} data-axf-level="simple" data-axf-setting={`${KEY}.bubble`} data-axf-target={`setting:${KEY}.bubble`}>
+      <Switch label="Show the bubble on the phone" hint="Off hides it; on brings it back, no need to force-stop the app." checked={shown} onChange={(on) => void set(on)} />
+      {msg && <span className={`${P}__meta`} role="status">{msg}</span>}
+    </div>
+  );
+}
+
 export function OverlayMenuSettingsPanel() {
   const rt = useRuntime();
   const [s, setS] = useState<OverlayMenuSettings | null>(null);
@@ -183,7 +216,7 @@ export function OverlayMenuSettingsPanel() {
     setS(next); setMsg('Saving…');
     const r = await phone(ROUTE, next, 'PUT');
     if (r.error) { setMsg(''); setFailed(`Not saved: ${r.error.message}`); await load(); return; }
-    setFailed(''); setMsg('Saved'); setS(normOverlaySettings(isObj(r.settings) || Array.isArray(r.items) ? r : next));
+    setFailed(''); setMsg(`Saved. ${pushedText((r as { pushed?: Pushed }).pushed)}`.trim()); setS(normOverlaySettings(isObj(r.settings) || Array.isArray(r.items) ? r : next));
   };
 
   if (!s) return failed ? <Note tone="warning">The overlay menu settings did not load: {failed}</Note> : <p className={`${P}__muted`}>Loading…</p>;
@@ -229,6 +262,7 @@ export function OverlayMenuSettingsPanel() {
         <Button id="overlay.settings.open" size="sm" icon="sliders" title="The overlay's look, colors, position, animations and behavior. Holding the overlay opens the same." onClick={() => rt.openDialog(OVERLAY_SETTINGS_DIALOG)}>Overlay settings</Button>
         <span className={`${P}__meta`}>Hold the overlay to open them: its look, colors, position, animations and behavior.</span>
       </div>
+      <BubbleSwitch />
 
       <Setting relPath="items" level="simple" at={at}>
         <Section title="Menu items">
@@ -276,6 +310,10 @@ export interface LookPreset { id: string; label: string; scope: 'all' | 'colors'
 export interface LookAnswer {
   prefix: string; flat: Record<string, unknown>; catalog: Record<string, LookDef>; groups: { id: string; label: string; icon: string }[];
   presets: LookPreset[]; preset: string;
+  /** What the paired phone said it cannot draw natively yet, by `group.name`. */
+  phone?: { paired: boolean; notYet: string[]; reportedAt: string };
+  /** Whether the last save reached the phone. */
+  pushed?: Pushed;
 }
 export interface LookState { look: LookAnswer | null; error: string; saving: boolean }
 
@@ -392,7 +430,13 @@ function LookControl({ def, look, at }: { def: LookDef; look: LookAnswer; at: Le
   else if (def.type === 'color') control = <LookColor def={def} value={String(value ?? '')} set={set} />;
   else if (def.type === 'word') control = <LookWord def={def} value={String(value ?? '')} set={set} />;
   else control = <SelectField label={def.label} hint={def.hint || undefined} value={String(value ?? '')} options={(def.values ?? []).map((v) => ({ value: v, label: words(v) }))} onChange={set} />;
-  return <div className={`${OV}__setting`} data-kind={def.type} data-axf-level={def.level} data-axf-setting={def.key} data-axf-target={`setting:${def.key}`} data-changed={value !== def.default}>{control}</div>;
+  const notYet = look.phone?.notYet.includes(def.path);
+  return (
+    <div className={`${OV}__setting`} data-kind={def.type} data-axf-level={def.level} data-axf-setting={def.key} data-axf-target={`setting:${def.key}`} data-changed={value !== def.default}>
+      {control}
+      {notYet && <span className={`${P}__meta`}>This phone cannot draw this one yet: the console's preview shows it.</span>}
+    </div>
+  );
 }
 
 /** Which quick tools the drop-down shows and their order: the menu's own item list (phoneConnect.overlayMenu.items). */
@@ -437,8 +481,9 @@ export function OverlayLookDialog() {
     <div className={`${P} ${OV}__dialog`} data-axf-target="section:phone-connect.overlay-settings">
       <div className={`${P}__line`}>
         <Segmented<Level> size="sm" label="Level" value={at ?? 'administrator'} options={SETTINGS_LEVELS.map((l) => ({ value: l as Level, label: SETTINGS_LEVEL_LABEL[l] }))} onChange={(l) => rt.settings.set(SETTINGS_LEVEL_KEY, l)} />
-        <span className={`${P}__meta`} role="status">{saving ? 'Saving…' : `${changed.length} changed from the default. Every change shows on the overlay at once.`}</span>
+        <span className={`${P}__meta`} role="status">{saving ? 'Saving…' : `${changed.length} changed from the default. ${pushedText(look.pushed) || 'Every change goes to the phone.'}`}</span>
       </div>
+      <BubbleSwitch />
       {error && <Note tone="warning">{error}</Note>}
 
       <div data-axf-target="section:phone-connect.overlay.presets">

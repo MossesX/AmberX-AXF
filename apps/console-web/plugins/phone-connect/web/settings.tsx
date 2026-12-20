@@ -2,6 +2,8 @@
  * Settings → Plugins → Phone Connect: pair a phone (one-time code), the paired phones (presence, watch, url policy,
  * revoke / forget: the owner's taps), per-feature switches, and the recent commands. Every value comes from the server
  * (GET status / devices / settings / commands); every button calls the same route as MCP phone_connect_* and `axf phone`.
+ * Each paired phone shows its app version against the current one; an older one is warned about with a Send install link
+ * button (the open-url route, the Apps page on axHub).
  * A phone whose key the console refused shows as "disconnected" with a Re-pair button (status.link, server/service.py).
  * Addresses (console-control@1): the tab row `tab-group:phone-connect.tabs`, rows `row:device/<id>` and `row:command/<id>`,
  * switches `setting:phone-connect.feature.<name>`; buttons register themselves through the framework Button.
@@ -71,8 +73,20 @@ function PairPane({ st, reload }: { st: Status | null; reload: () => Promise<voi
   );
 }
 
-function DeviceRow({ d, reload }: { d: Device; reload: () => Promise<void> }) {
+/** A phone as the server shows it: its app version next to the current one (server/service.py `app_release`). */
+type PhoneRow = Device & { appLatest?: string; appOutdated?: boolean };
+interface AppRelease { version: string; published: string; ready: boolean; url: string; where: string }
+
+function DeviceRow({ d, app, reload }: { d: PhoneRow; app: AppRelease | null; reload: () => Promise<void> }) {
   const [msg, setMsg] = useState('');
+  const [sending, setSending] = useState(false);
+  const sendLink = async () => {
+    if (!app) return;
+    setSending(true);
+    const r = await phone<{ message?: string }>('open-url', { url: app.url, deviceId: d.deviceId });
+    setSending(false);
+    setMsg(r.error ? r.error.message : `Install link sent. ${r.message ?? ''}`);
+  };
   const [allow, setAllow] = useState(d.urlPolicy.allowlist.join(', '));
   const act = async (path: string, body: unknown = {}) => {
     const r = await phone(`devices/${encodeURIComponent(d.deviceId)}/${path}`, body);
@@ -86,7 +100,23 @@ function DeviceRow({ d, reload }: { d: Device; reload: () => Promise<void> }) {
         <b className={`${P}__name`}>{d.name}</b>
         <Chip tone={tone(d)}>{d.presence}</Chip>
         {rec?.running && <Chip tone="accent">recording</Chip>}
+        {d.state === 'paired' && d.appLatest && (d.appOutdated
+          ? <Chip tone="warning">app {d.appVersion || '?'} · update to {d.appLatest}</Chip>
+          : <Chip tone="success">app {d.appVersion} · up to date</Chip>)}
       </div>
+      {d.state === 'paired' && d.appOutdated && app && (
+        <Note tone="warning">
+          This phone runs Phone Connect {d.appVersion || 'an unknown version'}; the current one is {app.version}.{' '}
+          {app.ready
+            ? `Get it from ${app.where} and install it over the old one; it keeps its pairing.`
+            : `${app.version} is not on axHub → Apps yet (it lands with the next green build of main); the phone gets the install link by itself when it is.`}
+        </Note>
+      )}
+      {d.state === 'paired' && d.appOutdated && app?.ready && (
+        <div className={`${P}__line`}>
+          <Button size="sm" tone="primary" icon="download" busy={sending} disabled={!d.online} onClick={() => void sendLink()}>Send install link</Button>
+        </div>
+      )}
       <div className={`${P}__meta`}>{d.deviceId} · app {d.appVersion || '?'} · paired {when(d.pairedAt)} · last seen {when(d.lastSeenAt)}{d.token ? ` · token ${d.token.prefix}…` : ''}</div>
       {d.state === 'paired' && (
         <>
@@ -117,13 +147,13 @@ function DeviceRow({ d, reload }: { d: Device; reload: () => Promise<void> }) {
   );
 }
 
-function PhonesPane({ reload }: { reload: () => Promise<void> }) {
-  const [list, setList] = useState<Device[] | null>(null);
-  const load = useCallback(async () => { const r = await phone<{ devices: Device[] }>('devices'); setList(r.devices ?? []); await reload(); }, [reload]);
+function PhonesPane({ app, reload }: { app: AppRelease | null; reload: () => Promise<void> }) {
+  const [list, setList] = useState<PhoneRow[] | null>(null);
+  const load = useCallback(async () => { const r = await phone<{ devices: PhoneRow[] }>('devices'); setList(r.devices ?? []); await reload(); }, [reload]);
   useEffect(() => { void load(); const t = setInterval(() => { if (document.visibilityState === 'visible') void load(); }, POLL_MS); return () => clearInterval(t); }, [load]);
   if (!list) return <p className={`${P}__muted`}>Loading…</p>;
   if (!list.length) return <p className={`${P}__muted`}>No phone is paired yet. Open Pair for a code.</p>;
-  return <div>{list.map((d) => <DeviceRow key={d.deviceId} d={d} reload={load} />)}</div>;
+  return <div>{list.map((d) => <DeviceRow key={d.deviceId} d={d} app={app} reload={load} />)}</div>;
 }
 
 /** The console's axHub owner sign-in as the server tells it: set or not, as whom, from where. Never the password. */
@@ -245,7 +275,7 @@ export function PhoneConnectPanel() {
     globalThis.addEventListener(SHOW_EVENT, take);
     return () => globalThis.removeEventListener(SHOW_EVENT, take);
   }, []);
-  const pane = (t: Tab) => (t === 'pair' ? <PairPane st={st} reload={reload} /> : t === 'phones' ? <PhonesPane reload={reload} /> : t === 'features' ? <FeaturesPane st={st} /> : <ActivityPane />);
+  const pane = (t: Tab) => (t === 'pair' ? <PairPane st={st} reload={reload} /> : t === 'phones' ? <PhonesPane app={(st as (Status & { app?: AppRelease }) | null)?.app ?? null} reload={reload} /> : t === 'features' ? <FeaturesPane st={st} /> : <ActivityPane />);
   const link = st?.link;
   const [repairing, setRepairing] = useState(false);
   // "tap to re-pair": a fresh code, shown on the Pair tab; the phone's own screen says the same and waits for it

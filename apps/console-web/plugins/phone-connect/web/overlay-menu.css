@@ -43,6 +43,13 @@
 .axp-phone-connect-overlay__noticebody p { margin: 0; }
 .axp-phone-connect-overlay__noticeact { display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-sm); padding-inline-start: var(--fx-dens-gap-md); }
 
+/* the overlay panel: the notifications as a page of their own, what the phone bubble's drop-down shows in its web panel */
+.axp-phone-connect-overlay__panel { min-width: 0; padding: var(--fx-dens-gap-sm); }
+.axp-phone-connect-overlay__spring { flex: 1 1 0; min-width: 0; }
+.axp-phone-connect-overlay__section { display: flex; flex-direction: column; min-width: 0; }
+.axp-phone-connect-overlay__section > p { margin: 0; padding-bottom: var(--fx-dens-gap-sm); }
+.axp-phone-connect-overlay__sectionhead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-sm); min-width: 0; padding-bottom: var(--fx-dens-gap-xs); }
+
 /* the overlay itself, drawn from its settings (overlay-look@1). Enums pick a rule here; the colours and numbers are the
    stage's own variables (--axp-ov-*), set from the settings: theme tokens, or a colour of his own. */
 .axp-phone-connect-overlay__stage { display: flex; min-width: 0; min-height: calc(var(--fx-row-h) * 7); padding: var(--axp-ov-margin); overflow: hidden; border: var(--fx-border-w) dashed var(--fx-border); border-radius: var(--fx-radius-md); background: var(--fx-bg); --axp-ov-margin: var(--fx-dens-gap-sm); --axp-ov-size: calc(var(--fx-row-h) * 1.25); }

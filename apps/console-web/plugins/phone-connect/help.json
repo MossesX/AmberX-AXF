@@ -66,6 +66,12 @@
         "kind": "button"
       },
       {
+        "target": "send-install-link",
+        "title": "Send install link",
+        "text": "Shown when this phone runs an older Phone Connect app than the current one and the new build is on axHub. Opens the axHub Apps page on the phone, where Download installs the new app over the old one; the phone keeps its pairing.",
+        "kind": "button"
+      },
+      {
         "target": "layout-of-this-tab",
         "title": "Layout of this tab",
         "text": "How this tab is laid out: four tabs, one page with every section, or the paired phone on top with Features and Activity as tabs below.",
@@ -203,10 +209,22 @@
         "text": "A question a feature sent to your phone, with its own buttons. Tap one to answer; it goes straight back to whoever asked. With no answer before the time runs out, the pop-up's default is used. Approvals and vetoes are still decided on the phone's approval prompt."
       },
       {
+        "target": "hide",
+        "title": "Hide",
+        "text": "Takes the pop-up card off your phone's screen without answering it. It still waits: you find it in the bubble's notifications, and an approval keeps its prompt and notification.",
+        "kind": "button"
+      },
+      {
         "target": "overlay-settings",
         "title": "Overlay settings",
         "text": "Opens the overlay's own settings: its look (shape, size, icon, opacity, corners, background, blur, border, shadow, light or dark, skin), colors, position, animations and behavior, with presets and Reset to default. Holding the overlay opens the same dialog; a short tap still drops its menu down. Every change shows on the overlay at once and reaches the phone with its settings.",
         "kind": "button"
+      },
+      {
+        "target": "show-the-bubble-on-the-phone",
+        "title": "Show the bubble on the phone",
+        "text": "Puts the Phone Connect bubble on the paired phone's screen, or takes it away. Switching it back on brings a hidden bubble back at once, even one hidden from its own menu, with no need to force-stop the app. Voice, MCP and axf overlay-menu bubble show|hide do the same.",
+        "kind": "toggle"
       },
       {
         "target": "the-overlay",

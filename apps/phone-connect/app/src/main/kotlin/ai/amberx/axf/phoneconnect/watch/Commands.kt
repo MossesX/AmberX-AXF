@@ -46,6 +46,9 @@ object Commands {
             val where = args.optString("where", "overlay")
             val mayStart = foreground() || Pages.mayStartFromBackground(ctx)
             if (LinkRules.wantsOverlay(where)) {
+                // a console pop-up (alert, approval, veto): a floating web card over whatever is on screen; null = it
+                // could not come up (or this is no pop-up page), and the page opens the usual way below
+                PopupOverlay.open(ctx, url)?.let { return@register Outcome.Done(it) }
                 val console = ConsoleOverlay.open(ctx, url, where)
                 console.json?.let { return@register Outcome.Done(it) }
                 // the console app may not come to the front by itself, but this app may start it

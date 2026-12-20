@@ -26,11 +26,14 @@ Console routes (mounted on the plugin's router, /api/plugins/phone-connect/…):
   POST overlay-menu/look/presets {name}              save the look as it is now under a name
   POST overlay-menu/look/presets/{id}/apply          load a preset
   POST overlay-menu/look/presets/{id}/delete         remove a saved preset (a built-in one stays)
+  PUT  overlay-menu/bubble {shown}  show or hide the bubble on the phone (a hidden bubble comes back without
+                                    force-stopping the app)
 
 Device routes (the plugin's device_router, /api/plugins/phone-connect/device/…: the address a phone reaches with only
 its device token):
   POST overlay-menu/state           the same report
-  GET  overlay-menu/settings        the settings the phone's menu draws from, with `overlay`: the overlay's look and feel
+  GET  overlay-menu/settings        the settings the phone's menu draws from, with `overlay`: the overlay's look and feel,
+                                    and `flat`: every one of them as the flat `phoneConnect.*` keys the app stores
   GET  overlay-menu/notifications · POST …/seen · POST …/{id}/dismiss · POST …/clear    the same list for the phone's menu
   POST overlay-menu/notifications/{id}/act {button, by: {kind: person, tap}}   Brett's tap on a notification's button
                                     in the phone's own menu (a custom or alert one; approvals and vetoes are decided
@@ -62,6 +65,14 @@ holding the overlay opens the Overlay settings dialog; a short press still drops
 row of LOOK below (`phoneConnect.overlay.<group>.<name>`, groups look / colors / position / animations / behavior), a
 colour is a theme token name (it follows light and dark) or a #rrggbb of his own, and the phone reads them all with its
 settings. Which quick tools show and their order stays `phoneConnect.overlayMenu.items`.
+
+Reaching the phone (Brett, Dec 20 2026: "None of the overlay settings do anything."): the app stores only flat
+`phoneConnect.*` keys, so every answer that carries settings to it has `flat` (`phone_flat()`: the menu settings, every
+look setting as `phoneConnect.overlay.<group>.<name>` and the bubble switch `phoneConnect.overlayMenu.bubble`). A save
+(menu settings, look, reset, a preset loaded, the bubble switch) pushes `overlay.settings.sync` to the paired phone
+(held for a phone that is only idle, one at a time), and the app pulls GET device/overlay-menu/settings on it and each
+time its link comes up. The bubble switch also sends `overlay.bubble.show` / `overlay.bubble.hide`. A phone reports in
+its state report (`overlay.notYet`) the look settings it cannot draw natively yet; the dialog says so on those rows.
 """
 # ruff: noqa: N803 — deviceId is the query parameter's name on the wire
 from __future__ import annotations
@@ -124,8 +135,21 @@ def register() -> bool:
         E.COMMANDS.setdefault(name, {"label": c["label"], "policy": c["policy"], "capability": cap, "wire": name, "ttl": TTL.get(c["policy"], 30),
                                      "required": [], "arguments": {k: {"enum": list(a["enum"])} for k, a in c["arguments"].items()}})
         E.FORBIDDEN_ARGUMENTS.setdefault(name, list(REG["forbiddenArguments"]))
+    for name, c in PUSH_COMMANDS.items():
+        E.COMMANDS.setdefault(name, {"label": c["label"], "policy": "allow", "capability": cap, "wire": name, "ttl": PUSH_TTL, "required": [], "arguments": {}})
+        E.FORBIDDEN_ARGUMENTS.setdefault(name, list(REG["forbiddenArguments"]))
     return True
 
+
+# Commands the console pushes by itself (not overlay-menu@1 contract commands, so not sent through POST …/command):
+SYNC = "overlay.settings.sync"
+PUSH_COMMANDS = {
+    SYNC: {"label": "Send the overlay settings to the phone"},
+    "overlay.bubble.show": {"label": "Show the Phone Connect bubble"},
+    "overlay.bubble.hide": {"label": "Hide the Phone Connect bubble"},
+}
+PUSH_TTL = 120
+BUBBLE_KEY, BUBBLE_ROW = "phoneConnect.overlayMenu.bubble", "bubble"
 
 register()
 
@@ -288,7 +312,7 @@ def settings_view() -> dict[str, Any]:
     s = settings()
     return {"ok": True, "$axf": SETTINGS_TAG, "prefix": r["settingsPrefix"], "settings": s, "flat": flat_settings(s),
             "catalog": r["settings"], "items": {iid: {k: d[k] for k in ("id", "label", "kind", "icon")} for iid, d in r["items"].items()},
-            "callRecord": r["callRecord"]}
+            "callRecord": r["callRecord"], "bubble": bubble_shown(), "phone": phone_sync()}
 
 
 # ---- the overlay itself: its look and feel (overlay-look@1), what the Overlay settings dialog changes
@@ -502,7 +526,7 @@ def _settings_doc() -> dict[str, Any]:
 def _look_rows() -> dict[str, Any]:
     """The look's keys of the settings row as they are stored now (a menu-settings save keeps them)."""
     doc = _settings_doc()
-    return {k: doc[k] for k in (LOOK_KEY, PRESETS_KEY, PRESET_KEY) if k in doc}
+    return {k: doc[k] for k in (LOOK_KEY, PRESETS_KEY, PRESET_KEY, BUBBLE_ROW) if k in doc}
 
 
 def look() -> dict[str, Any]:
@@ -540,7 +564,8 @@ def look_view() -> dict[str, Any]:
     preset = doc.get(PRESET_KEY) if isinstance(doc.get(PRESET_KEY), str) else ""
     return {"ok": True, "$axf": LOOK_TAG, "prefix": LOOK_PREFIX, "settings": look_nested(flat), "flat": {f"{LOOK_PREFIX}.{rel}": v for rel, v in flat.items()},
             "catalog": {d["key"]: d for d in LOOK.values()}, "groups": LOOK_GROUPS, "colorTokens": COLOR_TOKENS, "presets": presets(), "preset": preset,
-            "changed": sorted(rel for rel, v in flat.items() if v != LOOK_DEFAULTS[rel]), "updatedAt": _stamp(doc.get("updatedAt"))}
+            "changed": sorted(rel for rel, v in flat.items() if v != LOOK_DEFAULTS[rel]), "updatedAt": _stamp(doc.get("updatedAt")),
+            "bubble": bubble_shown(), "phone": phone_sync()}
 
 
 def save_look(patch: Any, by: dict[str, Any], at: str = "") -> dict[str, Any]:
@@ -555,7 +580,7 @@ def save_look(patch: Any, by: dict[str, Any], at: str = "") -> dict[str, Any]:
     with S.LOCK:
         doc = _settings_doc()
         _write_look(doc, {**norm_look(doc.get(LOOK_KEY)), **flat}, "", by, at, "overlay-menu.look", keys=sorted(flat))
-    return look_view()
+    return {**look_view(), "pushed": push(by, at)}
 
 
 def reset_look(group: Any, by: dict[str, Any], at: str = "") -> dict[str, Any]:
@@ -569,7 +594,7 @@ def reset_look(group: Any, by: dict[str, Any], at: str = "") -> dict[str, Any]:
         cur = norm_look(doc.get(LOOK_KEY))
         _write_look(doc, {rel: LOOK_DEFAULTS[rel] if not group or LOOK[rel]["group"] == group else v for rel, v in cur.items()},
                     "" if group else "default", by, at, "overlay-menu.look.reset", group=group)
-    return {**look_view(), "reset": group or "all"}
+    return {**look_view(), "reset": group or "all", "pushed": push(by, at)}
 
 
 def _preset_id(name: str) -> str:
@@ -612,7 +637,7 @@ def apply_preset(pid: str, by: dict[str, Any], at: str = "") -> dict[str, Any]:
         doc = _settings_doc()
         flat = {**norm_look(doc.get(LOOK_KEY)), **p["values"]} if p["scope"] == "colors" else norm_look(p["values"])
         _write_look(doc, flat, pid, by, at, "overlay-menu.look.preset.apply", name=pid)
-    return {**look_view(), "applied": pid}
+    return {**look_view(), "applied": pid, "pushed": push(by, at)}
 
 
 def delete_preset(pid: str, by: dict[str, Any], at: str = "") -> dict[str, Any]:
@@ -627,6 +652,65 @@ def delete_preset(pid: str, by: dict[str, Any], at: str = "") -> dict[str, Any]:
         preset = doc.get(PRESET_KEY) if isinstance(doc.get(PRESET_KEY), str) and doc.get(PRESET_KEY) != pid else ""
         _write_look({**doc, PRESETS_KEY: rows}, norm_look(doc.get(LOOK_KEY)), preset, by, at, "overlay-menu.look.preset.delete", name=pid)
     return {**look_view(), "deleted": pid}
+
+
+# ---- reaching the phone: the flat keys it stores, the push, the bubble switch
+
+
+def bubble_shown() -> bool:
+    """The console's Show bubble switch (default on)."""
+    v = _settings_doc().get(BUBBLE_ROW)
+    return v if isinstance(v, bool) else True
+
+
+def phone_flat() -> dict[str, Any]:
+    """Everything the phone stores, as its flat `phoneConnect.*` keys: the menu settings, every look setting and the
+    bubble switch. What OverlayMenuPrefs.applySettings takes as it is."""
+    out = flat_settings(settings())
+    out.update({f"{LOOK_PREFIX}.{rel}": v for rel, v in look().items()})
+    out[BUBBLE_KEY] = bubble_shown()
+    return out
+
+
+def phone_sync() -> dict[str, Any]:
+    """What the paired phone said it cannot draw natively yet (from its last state report), and when it reported."""
+    d = svc.default_device()
+    row = S._pd().read_json(_state_file(d["deviceId"]), None) if d else None
+    ov = row.get("overlay") if _obj(row) and _obj(row.get("overlay")) else {}
+    not_yet = [k for k in ov.get("notYet") or [] if isinstance(k, str) and k in LOOK]
+    return {"paired": bool(d), "notYet": not_yet, "reportedAt": _stamp((row or {}).get("receivedAt")) if _obj(row) else ""}
+
+
+def push(by: dict[str, Any], at: str = "", command: str = SYNC) -> dict[str, Any]:
+    """Tell the paired phone its settings changed (`overlay.settings.sync`: it pulls them), or show / hide its bubble.
+    Never raises: a phone that is not paired, lacks the menu or is away pulls the settings when its link comes up.
+    A sync already waiting for the phone is not queued twice."""
+    d = svc.default_device()
+    if not d:
+        return {"sent": False, "why": "no phone is paired"}
+    if REG is None or REG["capability"] not in (d.get("capabilities") or []):
+        return {"sent": False, "why": f"{d.get('name') or 'the phone'} has no overlay menu: install the current Phone Connect"}
+    if command == SYNC:
+        waiting = next((c for c in S.commands(d["deviceId"], limit=100, open_only=True) if c.get("command") == SYNC and c.get("status") == "queued"), None)
+        if waiting:
+            return {"sent": True, "id": waiting["id"], "already": True}
+    try:
+        out = svc.send(command, {}, by, d["deviceId"], at=at, hold=True)
+    except svc.PhoneError as e:
+        return {"sent": False, "why": e.err.get("message", ""), "code": e.err.get("code", "")}
+    return {"sent": True, "id": out["id"], **({"held": True} if out.get("held") else {})}
+
+
+def set_bubble(shown: Any, by: dict[str, Any], at: str = "") -> dict[str, Any]:
+    """The Show bubble switch: saved (the phone reads it with its settings) and sent to the phone at once."""
+    at = at or svc.now()
+    if not isinstance(shown, bool):
+        svc.fail("validation", "shown must be true (show the bubble) or false (hide it)", {"fields": ["shown"]})
+    with S.LOCK:
+        doc = _settings_doc()
+        S._pd().write_json(SETTINGS_FILE, {"$axf": SETTINGS_TAG, **doc, BUBBLE_ROW: shown, "updatedAt": at, "updatedBy": str(by.get("who") or "")[:160]})
+    S.log({"at": at, "op": "overlay-menu.bubble", "ok": True, "shown": shown, "from": by})
+    return {"ok": True, "$axf": "overlay-bubble@1", "shown": shown, "pushed": push(by, at, "overlay.bubble.show" if shown else "overlay.bubble.hide")}
 
 
 # ---- state
@@ -737,10 +821,12 @@ def take_state(d: dict, body: Any, at: str = "") -> dict[str, Any]:
     if errors:
         svc.fail("validation", "; ".join(e["message"] for e in errors[:8]), {"fields": [e["path"] for e in errors]})
     st = norm_state(raw)
+    ov = body.get("overlay") if _obj(body) and _obj(body.get("overlay")) else {}
+    not_yet = sorted({k for k in (ov.get("notYet") if isinstance(ov.get("notYet"), list) else []) if isinstance(k, str) and k in LOOK})
     with S.LOCK:
-        S._pd().write_json(_state_file(d["deviceId"]), {**st, "deviceId": d["deviceId"], "receivedAt": at})
+        S._pd().write_json(_state_file(d["deviceId"]), {**st, "deviceId": d["deviceId"], "receivedAt": at, "overlay": {"notYet": not_yet}})
         S.save_device(E.seen(S.device(d["deviceId"]) or d, at, {reg()["capability"]: st}))
-    return {"ok": True, "at": at, "state": st, "settings": settings(), "overlay": look_nested(look()), "notifications": notes_row(at)}
+    return {"ok": True, "at": at, "state": st, "settings": settings(), "overlay": look_nested(look()), "flat": phone_flat(), "notifications": notes_row(at)}
 
 
 def live_state(d: dict | None) -> dict[str, Any]:
@@ -800,7 +886,7 @@ def menu(device_id: str = "", at: str = "") -> dict[str, Any]:
                       "commands": _command_names(df["id"]), "excludes": list(df.get("excludes") or [])})
     return {"ok": True, "$axf": "overlay-menu-view@1", "at": at, "phone": phone, "reported": live["reported"], "stale": not phone["online"],
             "stateAt": live["state"]["at"], "receivedAt": live["receivedAt"], "source": live["source"], "open": live["state"]["open"],
-            "notifications": notes_row(at), "items": items, "settings": s}
+            "notifications": notes_row(at), "items": items, "settings": s, "bubble": bubble_shown()}
 
 
 def capabilities(at: str = "") -> dict[str, Any]:
@@ -1071,7 +1157,7 @@ async def put_overlay_menu_settings(request: Request) -> Any:
 
     def run() -> dict[str, Any]:
         save_settings(patch, who)
-        return settings_view()
+        return {**settings_view(), "pushed": push(who)}
     return _answer(run)
 
 
@@ -1190,6 +1276,15 @@ def post_overlay_menu_look_preset_delete(pid: str, request: Request) -> Any:
     return _answer(lambda: delete_preset(pid, who))
 
 
+@router.put("/overlay-menu/bubble")
+async def put_overlay_menu_bubble(request: Request) -> Any:
+    """Show or hide the Phone Connect bubble on the phone ({"shown": true} or {"shown": false}); a hidden bubble comes back without force-stopping the app."""
+    b = await _body(request)
+    b = b if isinstance(b, dict) else {}
+    who = _actor(request)
+    return _answer(lambda: set_bubble(b.get("shown"), who))
+
+
 # The phone's own addresses (no console token). Registered without decorators on purpose: they are not console
 # commands, and the same report is already declared above for the command registry.
 
@@ -1201,7 +1296,7 @@ async def device_post_state(request: Request) -> Any:
 def device_get_settings(request: Request) -> Any:
     def run() -> dict[str, Any]:
         _device(request)
-        return {"ok": True, "$axf": SETTINGS_TAG, "settings": settings(), "flat": flat_settings(settings()), "overlay": look_nested(look())}
+        return {"ok": True, "$axf": SETTINGS_TAG, "settings": settings(), "flat": phone_flat(), "overlay": look_nested(look())}
     return _answer(run)
 
 
