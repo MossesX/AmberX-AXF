@@ -10,7 +10,7 @@ import { phone, phoneBeacon, type Device } from './client';
 import { panels, showInPanel } from './settings';
 import { LOOK_KEY, OVERLAY_PANEL_VIEW, OVERLAY_VIEW, OverlayMenuView, OverlayPanel } from './OverlayMenuView';
 import { OVERLAY_SETTINGS_DIALOG, OverlayLookDialog } from './OverlayMenuSettings';
-import { POPUP_DIALOG, PopupDialog } from './Popup';
+import { POPUP_CARD_VIEW, POPUP_DIALOG, PopupCard, PopupDialog } from './Popup';
 
 export const TAB = 'phone-connect';
 
@@ -26,6 +26,7 @@ export const PRESENCE_MS = 15000;
 export function consoleActive(doc: Pick<Document, 'visibilityState' | 'hasFocus'>, search: string): boolean {
   if (/[?&]axf-open=phone\.popup(%3A|:)/i.test(search)) return false;
   if (new RegExp(`[?&]axf-embed-page=view(%3A|:)${OVERLAY_PANEL_VIEW}(&|$)`, 'i').test(search) || 'AxfPhoneLink' in globalThis) return false;
+  if ('AxfPhonePopup' in globalThis) return false; // the phone's floating pop-up card (Popup.tsx PopupCard): itself what pops
   return doc.visibilityState === 'visible' && doc.hasFocus();
 }
 
@@ -79,7 +80,8 @@ export const plugin: AxfWebLibrary = {
   },
   // Overlay menu (overlay-menu@1): the phone overlay's drop-down, driven from the console
   // the overlay panel is the phone bubble's web panel (page mode): a view, never a nav entry
-  views: { [OVERLAY_PANEL_VIEW]: { title: 'Overlay panel', icon: 'bell', keywords: ['phone', 'overlay', 'panel', 'notifications', 'approvals', 'veto', 'missed'], render: () => <OverlayPanel /> }, [OVERLAY_VIEW]: { title: 'Overlay menu', icon: 'smartphone', keywords: ['phone', 'overlay', 'mic', 'mute', 'call record', 'background video', 'background audio', 'recorder'], render: () => <OverlayMenuView /> } },
+  // the pop-up card is the phone's floating card (page mode): a view, never a nav entry
+  views: { [POPUP_CARD_VIEW]: { title: 'Phone pop-up card', icon: 'smartphone', keywords: ['phone', 'pop-up', 'popup', 'card', 'overlay', 'alert', 'approval', 'veto'], render: () => <PopupCard /> }, [OVERLAY_PANEL_VIEW]: { title: 'Overlay panel', icon: 'bell', keywords: ['phone', 'overlay', 'panel', 'notifications', 'approvals', 'veto', 'missed'], render: () => <OverlayPanel /> }, [OVERLAY_VIEW]: { title: 'Overlay menu', icon: 'smartphone', keywords: ['phone', 'overlay', 'mic', 'mute', 'call record', 'background video', 'background audio', 'recorder'], render: () => <OverlayMenuView /> } },
   nav: { label: 'Docs & media', items: [{ id: OVERLAY_VIEW, label: 'Overlay menu', icon: 'smartphone', view: OVERLAY_VIEW }] },
   settings: [{
     id: 'phone-connect.overlay-menu', label: 'Overlay menu', icon: 'smartphone', tab: TAB, settings: [

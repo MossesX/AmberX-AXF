@@ -39,6 +39,16 @@ How a pop-up reaches the phone:
   off but another of those on pops in the overlay without a system notification (service.send `overlay_only`). Only
   this module makes them; no route or tool raises one.
 
+Over any app (Brett, Dec 20 2026): the Phone Connect app shows every one of these overlay pop-ups (alert, approval,
+veto, custom) as a floating web card over whatever is on the phone's screen ("display over other apps"), no console
+page or app needing to be open on the phone. The command is the same `open_url` on `page(id)`; the app knows its own
+console's pop-up page, loads the card for that id (`card(id)`: the console in page mode on the pop-up card view,
+web/Popup.tsx → PopupCard) and answers `how: popup-card` (`CARD_HOW`) once the pop-up is really on the card. Approve /
+Deny / a veto's Deny work from the card the same way as in the page: the hub decides, the card records it here. When
+the web piece can't load there (the console is down, the wall wants a sign-in the app does not hold) the app falls
+back by itself: the native approval prompt with Approve and Deny (approval.show, sent beside the overlay) and the
+notification stay, and the page opens the old way (`how`: direct / notification). `delivery.overlay.how` says which.
+
 While the console is open and active (a console window visible and focused, store.console_active; Brett, Dec 20
 2026) nothing pops, neither in the phone's overlay nor in the console: the alert goes to the alerts list (bell) only
 (`to_bell`, and `for_notify` before it makes an alert pop-up). An approval or veto is in the console's approvals
@@ -70,6 +80,10 @@ STATES = ("open", "answered", "expired", "cancelled")
 LIMITS = {"title": E.LIMITS["title"], "message": E.LIMITS["body"], "details": E.LIMITS["summary"], "label": 40,
           "buttons": 6, "source": 120, "ref": 160, "timeoutMin": 1, "timeoutMax": 86400, "timeoutDefault": 600}
 NOTIFY_ID = "phone-connect.popup"
+CARD_VIEW = "phone-connect-popup-card"  # the console view the phone's floating card shows (web/Popup.tsx POPUP_CARD_VIEW)
+CARD_QUERY = "axf-popup"  # the address parameter that names the card's pop-up
+CARD_HOW = "popup-card"  # the phone's `how` when the pop-up came up as its floating web card (PopupOverlay.kt)
+EMBED_HOST = "phone-connect"  # embed@1: the host the Phone Connect app marks the console pages it shows with
 APPROVALS_BY = "approvals"  # the only raiser allowed to make approval / veto pop-ups
 ALERTS_BY = {"kind": "service", "who": "phone-connect", "via": "console"}  # who alert pop-ups are from (for_notify)
 ANSWERED_HERE = ("custom", "alert")  # kinds Brett answers in the console's pop-up; the rest on the approval prompt
@@ -276,6 +290,12 @@ def raise_popup(spec: Any, by: dict[str, Any], device_id: str = "", at: str = ""
 def page(pid: str) -> str:
     """The console's own pop-up page for one pop-up (the console action phone.popup:<id>)."""
     return f"{svc.origin()}/?axf-open={quote(f'phone.popup:{pid}', safe=':')}"
+
+
+def card(pid: str) -> str:
+    """The phone's floating card for one pop-up: the console in page mode, the pop-up card view alone, the id in the
+    address. The Phone Connect app builds this same address from the id in `page(id)` (it never loads a link as given)."""
+    return f"{svc.origin()}/?axf-embed={EMBED_HOST}&axf-embed-page=view:{CARD_VIEW}&{CARD_QUERY}={quote(pid, safe='')}"
 
 
 def deliver(rec: dict[str, Any], device_id: str = "", at: str = "", hold: bool = False) -> dict[str, Any]:
@@ -501,6 +521,11 @@ def sweep(at: str = "") -> int:
 def view(rec: dict[str, Any]) -> dict[str, Any]:
     v = {k: rec[k] for k in rec if k != "approval"}
     v["page"] = page(rec["id"])
+    v["card"] = card(rec["id"])
+    # how it came up on the phone, once the phone said: its floating web card, or one of the fallbacks
+    how = ((rec.get("delivery") or {}).get("overlay") or {}).get("how")
+    if how:
+        v["shownAs"] = "card" if how == CARD_HOW else "fallback"
     if isinstance(rec.get("approval"), dict):
         # what its pop-up needs to send the tap to the hub: which approval, its revision, and where it is on axHub
         ap = rec["approval"]

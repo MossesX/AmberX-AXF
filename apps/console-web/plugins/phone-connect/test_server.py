@@ -591,6 +591,12 @@ check("it reaches the phone through the overlay path, its page in the overlay (n
       ("browser.open", pop["page"], "overlay", "overlay"))
 check("and nothing else is queued for it", cl.get(f"{P}/device/next", headers=DEVH4).status_code, 204)
 ok("the page is the console's own phone.popup action", pop["page"].endswith(f"/?axf-open=phone.popup:{pop['id']}"))
+check("its floating card on the phone is the console's pop-up card view in page mode, named by its id", pop["card"],
+      f"{pop['page'].split('/?')[0]}/?axf-embed=phone-connect&axf-embed-page=view:phone-connect-popup-card&axf-popup={pop['id']}")
+_rec = dict(PU.get(pop["id"]))
+check("shown as the card once the phone says so, as a fallback when it opened another way, unsaid until it answers",
+      [PU.view({**_rec, "delivery": {"ok": True, "how": "overlay", "overlay": {"ok": True, "how": h}}}).get("shownAs") for h in (PU.CARD_HOW, "direct", "notification", "")],
+      ["card", "fallback", "fallback", None])
 check("its buttons are its own", [(b["id"], b["label"], b["style"]) for b in cl.get(f"{P}/popups/{pop['id']}").json()["popup"]["buttons"]], [("kill", "Kill it", "danger"), ("keep-going", "Keep going", "primary")])
 r = cl.post(f"{P}/popups/{pop['id']}/answer", json={"button": "kill"}, headers=SESSION)
 check("a session can never answer a pop-up", (r.status_code, r.json()["error"]["code"]), (403, "denied"))

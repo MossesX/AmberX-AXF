@@ -12,8 +12,16 @@
  * Every notification the console sends the phone is a pop-up too (kind `alert`): the phone's overlay opens this page
  * on it with its title, body and buttons (the notification type's own commands, Open for its link, OK). A button
  * with a target opens it after the tap is recorded; with more alert pop-ups waiting, the next one shows.
+ *
+ * The floating card (Brett, Dec 20 2026): the Phone Connect app shows the same pop-up as a web card over whatever is
+ * on the phone's screen (PopupOverlay.kt, "display over other apps"). It loads the console in page mode on the view
+ * `POPUP_CARD_VIEW` with the pop-up's id in the address (`cardUrl`), and `PopupCard` draws the pop-up there with no
+ * dialog around it. The card talks to the app through `window.AxfPhonePopup` (`PhonePopupBridge`): `ready` once the
+ * pop-up is on the page (only then does the app put the card on screen), `size` for the card's height, `close` when it
+ * is hidden or done, `failed` when the pop-up can't be read (the app then falls back to its native prompt and the
+ * notification). Approve / Deny / the veto's Deny go the same way as in the dialog: the hub decides.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, Note, useRuntime } from '@console/axf/react';
 import type { AxfRuntime } from '@console/axf/core';
 import { formatCountdown, vetoHost, type VetoAction } from '@console/axf/libs/hub/veto';
@@ -23,6 +31,12 @@ import { phone, type WireError } from './client';
 import './phone-connect.css';
 
 export const POPUP_DIALOG = 'phone-connect.popup';
+/** The console view the phone's floating card shows in page mode (PopupOverlay.kt `CARD_VIEW`). */
+export const POPUP_CARD_VIEW = 'phone-connect-popup-card';
+/** The address parameter that names the card's pop-up (PopupOverlay.kt `CARD_QUERY`; server/popups.py `card`). */
+export const POPUP_CARD_QUERY = 'axf-popup';
+/** How long a finished card keeps showing what happened before it leaves (LinkRules.kt `OUTCOME_SHOWN_MS`). */
+export const CARD_OUTCOME_MS = 4000;
 
 export type PopupStyle = 'primary' | 'neutral' | 'danger' | 'success' | 'ghost' | 'quiet';
 export interface PopupButton { id: string; label: string; style: PopupStyle; target?: string }
@@ -87,6 +101,39 @@ export function openTarget(rt: AxfRuntime, target: string): void {
   else globalThis.open(target, '_blank', 'noopener,noreferrer');
 }
 
+/**
+ * The Phone Connect app's side of the floating card (PopupOverlay.kt `Bridge`), found on `window` only inside it.
+ * `ready`: the pop-up is on the page (its kind, and the approval it shows, if any). `size`: the card's height in CSS
+ * pixels. `close`: take the card off the screen. `failed`: the pop-up could not be read; the app falls back.
+ */
+export interface PhonePopupBridge { ready(kind: string, approvalId: string): void; size(height: number): void; close(): void; failed(why: string): void }
+export function phonePopup(): PhonePopupBridge | null {
+  const b = (globalThis as { AxfPhonePopup?: PhonePopupBridge }).AxfPhonePopup;
+  return b && typeof b.ready === 'function' && typeof b.close === 'function' ? b : null;
+}
+
+/** The floating card's page for one pop-up: the console in page mode, that one view, the pop-up's id in the address. */
+export function cardUrl(origin: string, id: string, host = 'phone-connect'): string {
+  return `${origin.replace(/\/+$/, '')}/?axf-embed=${host}&axf-embed-page=view:${POPUP_CARD_VIEW}&${POPUP_CARD_QUERY}=${encodeURIComponent(id)}`;
+}
+/** The pop-up a card page is for (its address' `axf-popup`); '' when the address names none. */
+export function cardPopupId(search: string): string {
+  const id = new URLSearchParams(search).get(POPUP_CARD_QUERY) ?? '';
+  return /^[A-Za-z0-9-]{1,64}$/.test(id) ? id : '';
+}
+/** A button's target as a page the phone opens in its browser: a link as it is, else the console's deep link for it. */
+export function targetPage(target: string, origin: string): string {
+  if (/^https?:\/\//.test(target)) return target;
+  return `${origin}/?axf-open=${encodeURIComponent(target.startsWith('settings:') ? `settings.open:${target.slice(9)}` : target)}`;
+}
+
+/**
+ * Where a pop-up is shown, when that is not the console's dialog: the phone's floating card passes one, so the pop-up
+ * tells it when it is on the page (`shown`, again on every change), when it can't be read (`failed`), opens a button's
+ * target its own way (`open`) and gets a Hide button while it still waits (`hide`).
+ */
+export interface PopupHost { shown?: (p: Popup) => void; failed?: (why: string) => void; open?: (target: string) => void; hide?: () => void }
+
 /** The other alert pop-ups still open, oldest first (the one to show next is the first). */
 export function waiting(all: Popup[], current: string): Popup[] {
   return all.filter((x) => x.kind === 'alert' && x.state === 'open' && x.id !== current).sort((a, b) => a.at.localeCompare(b.at));
@@ -108,7 +155,7 @@ export function outcome(p: Popup): string {
   return p.answer ? `Answered: ${label(p.answer.button)}.` : '';
 }
 
-export function PopupDialog({ id: first, close }: { id: string; close: () => void }) {
+export function PopupDialog({ id: first, close, host }: { id: string; close: () => void; host?: PopupHost }) {
   const rt = useRuntime();
   const [id, setId] = useState(first);
   const [p, setP] = useState<Popup | null>(null);
@@ -117,7 +164,13 @@ export function PopupDialog({ id: first, close }: { id: string; close: () => voi
   const [busy, setBusy] = useState('');
   const [tried, setTried] = useState<PopupRelay | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const hostRef = useRef(host);
+  hostRef.current = host;
+  const seen = useRef(false);
   useEffect(() => { setId(first); }, [first]);
+  // the host hears of the pop-up once it is on the page and on every change; of a pop-up that can't be read, once
+  useEffect(() => { if (p) { seen.current = true; hostRef.current?.shown?.(p); } }, [p]);
+  useEffect(() => { if (err && !seen.current) hostRef.current?.failed?.(err.message); }, [err]);
   useEffect(() => {
     let live = true;
     const load = async () => {
@@ -154,7 +207,7 @@ export function PopupDialog({ id: first, close }: { id: string; close: () => voi
     if (r.popup) setP(r.popup);
     if (r.popup?.kind !== 'alert') return;
     // an alert's button does what it says once the tap is recorded; the rest stay in their notifications
-    if (b.target) { close(); openTarget(rt, b.target); } else next();
+    if (b.target && host?.open) { host.open(b.target); close(); } else if (b.target) { close(); openTarget(rt, b.target); } else next();
   };
   if (!p) return <div className="axp-popup"><p className="axp-popup__muted">{err ? err.message : 'Loading…'}</p></div>;
   const open = p.state === 'open';
@@ -183,7 +236,53 @@ export function PopupDialog({ id: first, close }: { id: string; close: () => voi
           <Button key={b.id} tone={b.style} busy={busy === b.id} disabled={!!busy} onClick={() => void tap(b)}>{b.label}</Button>
         )) : <Button tone="neutral" onClick={next}>{more.length ? 'Next alert' : 'Close'}</Button>}
         {deciding && open && tried && p.approval?.hubPage ? <Button tone="ghost" icon="external" onClick={openHub}>Open on axHub</Button> : null}
+        {open && host?.hide ? <Button id="phone.popup.hide" tone="quiet" disabled={!!busy} title="Takes the card off the screen. It still waits in your notifications." onClick={host.hide}>Hide</Button> : null}
       </div>
+    </div>
+  );
+}
+
+/**
+ * The phone's floating card: one pop-up on a page of its own (page mode, `cardUrl`), drawn over whatever is on the
+ * phone's screen by the Phone Connect app. Inside the app it reports to `window.AxfPhonePopup`; opened anywhere else
+ * (a browser tab) it is the same pop-up with nothing to report to.
+ */
+export function PopupCard() {
+  const id = cardPopupId(globalThis.location.search);
+  const box = useRef<HTMLDivElement | null>(null);
+  const told = useRef(false);
+  const leave = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const close = () => { try { phonePopup()?.close(); } catch { /* not in the app */ } };
+  useEffect(() => {
+    if (!id) { try { phonePopup()?.failed('This card names no pop-up.'); } catch { /* not in the app */ } }
+    return () => { if (leave.current) clearTimeout(leave.current); };
+  }, [id]);
+  // the app sizes the card to what the pop-up needs
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const tell = () => { const r = el.getBoundingClientRect(); try { phonePopup()?.size(Math.ceil(r.bottom + r.top)); } catch { /* not in the app */ } };
+    const ro = new ResizeObserver(tell);
+    ro.observe(el);
+    tell();
+    return () => ro.disconnect();
+  }, [id]);
+  const host: PopupHost = {
+    shown: (p) => {
+      try { phonePopup()?.ready(p.kind, p.approval?.approvalId ?? ''); } catch { /* not in the app */ }
+      told.current = true;
+      // answered, expired or taken back: it says what happened, then leaves by itself
+      if (p.state !== 'open' && !leave.current) leave.current = setTimeout(close, CARD_OUTCOME_MS);
+      if (p.state === 'open' && leave.current) { clearTimeout(leave.current); leave.current = null; } // the next alert took its place
+    },
+    failed: (why) => { if (!told.current) { try { phonePopup()?.failed(why); } catch { /* not in the app */ } } },
+    // a target is a page: the app opens it in the browser, in front (the card never turns into another page)
+    open: (target) => globalThis.location.assign(targetPage(target, globalThis.location.origin)),
+    hide: close,
+  };
+  return (
+    <div ref={box} className="axp-popup" data-axf-target={`view:${POPUP_CARD_VIEW}`}>
+      {id ? <PopupDialog id={id} close={close} host={host} /> : <Note tone="warning">This card names no pop-up.</Note>}
     </div>
   );
 }

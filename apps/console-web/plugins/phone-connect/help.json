@@ -203,6 +203,12 @@
         "text": "A question a feature sent to your phone, with its own buttons. Tap one to answer; it goes straight back to whoever asked. With no answer before the time runs out, the pop-up's default is used. Approvals and vetoes are still decided on the phone's approval prompt."
       },
       {
+        "target": "hide",
+        "title": "Hide",
+        "text": "Takes the pop-up card off your phone's screen without answering it. It still waits: you find it in the bubble's notifications, and an approval keeps its prompt and notification.",
+        "kind": "button"
+      },
+      {
         "target": "overlay-settings",
         "title": "Overlay settings",
         "text": "Opens the overlay's own settings: its look (shape, size, icon, opacity, corners, background, blur, border, shadow, light or dark, skin), colors, position, animations and behavior, with presets and Reset to default. Holding the overlay opens the same dialog; a short tap still drops its menu down. Every change shows on the overlay at once and reaches the phone with its settings.",
