@@ -15,7 +15,9 @@ import { LANDING_TITLE, LANDING_VIEW, LandingPage, LandingSettingsPanel, registe
  * desktop launcher he can flip to instead (desktop.tsx). In his pages container the app is his own (app.ts,
  * jamesContextMenu.tsx, assets/james-app.json): no application menu, no top banner, no widgets, no toolbar, its own
  * look and its own right-click menu; none of the Dev Console's assets. No Dev Console plugin runs there and none of
- * the Dev Console's settings interface: its settings are one small tab of its own (jamesSettings.tsx). Its page, nav entry, menu entries, commands and settings tab are its own, so turning it off removes them all.
+ * the Dev Console's settings interface: his app has its own (jamesSettings.tsx): one tab with what matters to his app and a
+ * Plugins section with one tab for every installed plugin. Nothing of Brett's is in it: no admin login, no admin
+ * password. Its page, nav entry, menu entries, commands and settings tab are its own, so turning it off removes them all.
  */
 
 const FOLDER = 'hub-landing';
@@ -26,8 +28,9 @@ export const plugin: AxfWebLibrary = {
   version: '1.0.0',
   // startHubApp: in James's pages container the app is his own (assets/james-app.json), so no application menu there.
   // startJamesApp: and no banner, widgets or toolbar, its own look and its own right-click menu (jamesContextMenu.tsx).
-  // startJamesSettings: and no Dev Console plugin and no Dev Console settings tab, one small settings tab of its own
-  // (jamesSettings.tsx). The settings tab and panels below are Brett's console's; in James's app they are taken off.
+  // startJamesSettings: and no Dev Console plugin and its own settings interface (jamesSettings.tsx): his own tab and a
+  // Plugins section with one tab per installed plugin. The settings tab and panels below are Brett's console's: in
+  // James's app every one of them is taken off (the app config names none of them for his settings).
   register: (rt) => { registerLandingActions(rt); startHubApp(rt); startJamesApp(rt); startJamesSettings(rt); },
   // James's own right-click menu sits over the page frame; it draws nothing outside James's app.
   slots: { [JAMES_CTX_SLOT]: [{ id: 'hub-landing.james-context', render: () => <JamesContextMenu /> }] },
@@ -41,6 +44,7 @@ export const plugin: AxfWebLibrary = {
   settingsPanels: [
     { id: 'hub-landing.page', tab: FOLDER, title: 'Landing page', icon: 'home', order: 10, render: () => <LandingSettingsPanel /> },
     // Brett's disclosed admin login (admin / admin, a new password on the first sign-in); its access log shows only to it.
+    // Brett's console only: James's settings never carry it (jamesSettings.tsx), so his login cannot reach the admin password.
     { id: 'hub-landing.admin', tab: FOLDER, title: 'Admin login', icon: 'shield', order: 50, render: () => <AdminPanel /> },
     { id: 'hub-landing.james', tab: FOLDER, title: "James's hub", icon: 'user', order: 20, render: () => <JamesHubPanel /> },
     // James's nightly backups (plain .tar.gz on the VPS, not encrypted), restored from here (server/backup.py).

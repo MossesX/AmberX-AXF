@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Self-test for James's landing page: defaults, partial saves, theme colours only, links, pictures, reset, the page\nhe edited before the split, the page with Files turned off, and (after James's first login) Brett's admin login and password reset, the login slow-down,\nfiles on disk, the storage cap, a real backup restore and James's hub as its own app (no Dev Console application menu, assets, plugins or settings).
+"""Self-test for James's landing page: defaults, partial saves, theme colours only, links, pictures, reset, the page\nhe edited before the split, the page with Files turned off, and (after James's first login) Brett's admin login and password reset, the login slow-down,\nfiles on disk, the storage cap, a real backup restore and James's hub as its own app (no Dev Console application menu, assets, plugins or settings; its own settings interface with a tab per installed plugin and no admin password).
 
     python3 apps/console-web/plugins/hub-landing/test.py
 """
@@ -468,30 +468,165 @@ check(_gc.get("/api/plugins/hub-landing/landing/admin").status_code == 200 and _
       "the admin login and the sign-in wall still answer")
 _cx.PLUGINS, _cx.plugin_enabled, _cx.set_plugin_enabled, _cx.log = _was
 os.environ.pop("AXF_HUB_APP", None)
-# its own settings: one small tab, drawn through its own settings asset; none of the Dev Console's
+# its own settings interface (Brett, Dec 20 2026: "Build its own settings interface with stuff that's only relative to his
+# app. But the settings interface will have a section for plugins that has a tab for every plugin."), none of the Dev Console's
 _st = _app["settings"]
 _sa = _las[("settings", _st["asset"])]
-check(_st["console"] is False and _st["tab"]["id"] == "james-hub" and _look["defaults"]["settings"] == _st["asset"] and _sa["data"]["builtFor"] == "app:axhub-james-web",
-      "the app config carries the app's own settings: one tab, its own settings asset as the default, no Dev Console settings")
+check(_st["console"] is False and _st["tab"]["id"] == "james-hub" and _look["defaults"]["settings"] == _st["asset"] and _sa["data"]["builtFor"] == "app",
+      "the app config carries the app's own settings: its own tab, its own settings asset (built for the app's settings page) as the default, no Dev Console settings")
+check(_sa["data"].get("levels") is True and _sa["data"].get("defaultLevel") == "simple" and _sa["data"]["levelOf"] == {} and _sa["data"]["hide"] == [],
+      "its settings asset turns the level toolbar on (Simple / Basic / Developer / Administrator), and everything of his shows at Simple")
 _tabs_everywhere = {"appearance", "plugins", "general", "hub-landing", "theme-manager", "console"}
-check(_st["tab"]["id"] not in _tabs_everywhere and all(x not in json.dumps(_st).lower() for x in ("theme", "appearance", "skin", "console.amberxai")),
-      "its tab is not one of the Dev Console's and names no theme, appearance or skin")
+_sp_ = _st["plugins"]
+check(_st["tab"]["id"] not in _tabs_everywhere and _sp_["tab"]["id"] not in _tabs_everywhere and all(x not in json.dumps(_st).lower() for x in ("theme", "appearance", "skin", "console.amberxai")),
+      "its tab and its Plugins section are not the Dev Console's and name no theme, appearance or skin")
+check(sorted(_sp_["tabs"]) == sorted(_own) and all(t["label"] and t["icon"] and t["about"] and t["from"] and isinstance(t["panels"], list) for t in _sp_["tabs"].values()),
+      "the Plugins section names one tab for every one of his plugins (what it is called, what it is for), and no other")
+# the plugin sections it takes are real ones, and none is Brett's (admin login and password, backups, deploy, install)
+_web_of = {f: "".join(x.read_text() for x in sorted((HERE.parent / f / "web").glob("*.tsx"))) for f in _own}
+_named = [(f, pid) for f, t in _sp_["tabs"].items() for pid in t["panels"]]
+check(all(f"id: '{pid}'" in _web_of[f] for f, pid in _named), "every plugin section named for James is a section that plugin really has")
+_not_his = ("admin", "lifecycle", "backup", "hub-landing.james", "storage", "servers")
+check(_named == [("mcp-client", "mcp-client.account")] and not any(x in pid for _, pid in _named for x in _not_his),
+      "the only plugin section taken is his own change-password form: no admin login or admin password, no backups, no install or uninstall")
+check(all(not t.get("open") or t["open"].split(":")[0] in ("mcplanding.edit", "mcpshell.go") for t in _sp_["tabs"].values()) and "admin" not in json.dumps([_st["tab"], _sp_["tab"], _sp_["tabs"]]).lower(),
+      "a plugin tab's button runs one of James's own commands, and nothing James reads there says admin")
 _js_ = (WEB / "jamesSettings.tsx").read_text()
 _idx = (WEB / "index.tsx").read_text()
 check("startJamesApp(rt); startJamesSettings(rt); }" in _idx and "root.getAttribute(APP_ATTR) === jamesApp.id" in _js_ and "import jamesApp from '../assets/james-app.json'" in _js_,
       "the page applies it only once it is marked as James's app (never in Brett's console)")
-check("for (const t of s.listTabs()) {" in _js_ and "if (OWN_TABS.has(t.id)) continue;" in _js_ and "for (const p of s.panelsIn(t.id)) s.removePanel(p.id);" in _js_ and "s.removeTab(t.id);" in _js_,
-      "every settings tab and section that is not the app's own is taken off: Appearance and its theme pickers, the console's tabs, every plugin's tab")
-check("rt.settings.subscribe(hold)" in _js_ and "if (inForce) { holdSettings(rt); return; }" in _js_, "also a tab or section added later (plugins install after the first paint)")
-check("removeGroup" not in _js_ and "settings.set(" not in _js_ and "settings.clear(" not in _js_, "only the interface goes: no saved value and no engine default is changed")
-check("s.addTab({ id: tab.id, label: tab.label, icon: tab.icon" in _js_ and "<LandingSettingsPanel where=\"james\" />" in _js_ and "<JamesPluginsPanel />" in _js_,
-      "the one tab it keeps is its own: his start screen and what is in his hub")
-check("rt.openDialog(SETTINGS_TAB_DIALOG, { tab: JAMES_SETTINGS_TAB })" in _js_ and all(f"rt.actions.register('{a}', open" in _js_ for a in ("settings.open", "mcplanding.settings", "mcpjames.settings")),
-      "every way into settings (a command, voice, a plugin page's gear) opens James's own tab, in the framework's settings dialog with its level toolbar")
-check("p.enabled && JAMES_PLUGINS.includes(p.folder)" in _js_ and "post(" not in _js_ and "/enabled" not in _js_, "the list in his settings shows only his own plugins and switches nothing")
+check("removeGroup" not in _js_ and "settings.clear(" not in _js_ and _js_.count("settings.set(") == 1 and "rt.settings.set(LAST_TAB, tab)" in _js_,
+      "only the interface goes: no engine default is changed (the one value written is which tab the settings last showed)")
+check("post(" not in _js_ and "/enabled" not in _js_ and "adminLog" not in _js_.split("*/", 1)[1] and "AdminPanel" not in _js_ and "LandingSettingsPanel" not in _js_,
+      "his settings switch no plugin on or off and draw nothing of the admin login or of the console's landing-page settings")
 check("reloads >= MAX_RELOADS" in _js_ and "globalThis.dispatchEvent(new Event(PLUGINS_CHANGED))" in _js_ and "await fetch(APP_URL" in _js_,
       "a page that started with a Dev Console plugin installed has the container switch them off and reads the list again, once")
 check(not _re.search(r"style=|\d+(px|rem|em)\b|#[0-9a-fA-F]{3,8}\b|var\(|<button|<input|<select", _js_), "its settings are framework controls and engine classes only: no sizes, colours or raw controls")
+check(all(f'id="{b}"' in _js_ for b in ("mcpjames-edit-landing", "mcpjames-edit-desktop")) and "id={`mcpjames-plugin-${p.folder}`}" in _js_ and "id={`mcpjames-plugin-open-${folder}`}" in _js_
+      and all(f"'{a}'" in (WEB / "landing.tsx").read_text() + (WEB / "desktop.tsx").read_text() + (WEB / "shell.tsx").read_text() for a in ("mcplanding.edit", "mcpdesktop.edit", "mcpshell.go")),
+      "every button in his settings has an id and runs a registered command (also by voice, REST and MCP)")
+# the real thing: jamesSettings.tsx itself, run over the framework's own settings registry (bundled with the console's
+# esbuild; only what draws is stubbed), on a registry filled the way Brett's console fills it
+_harness = r"""import { build } from 'esbuild';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+const web = resolve('plugins/hub-landing/web');
+const core = resolve('src/axf/core');
+const virtual = {
+  entry: `export * from ${JSON.stringify(join(web, 'jamesSettings.tsx'))}; export { SettingsRegistry } from ${JSON.stringify(join(core, 'settings.ts'))}; export { validateAsset } from ${JSON.stringify(join(core, 'validate.ts'))}; export { normalizeSettingsUi } from ${JSON.stringify(join(core, 'engines/settingsui.ts'))};`,
+  '@console/axf/core': `export { SETTINGS_ALL_DIALOG } from ${JSON.stringify(join(core, 'engines/settingsopen.ts'))};`,
+  '@console/axf/react': 'export const Button = () => null; export const Note = () => null; export const useRuntime = () => globalThis.__rt;',
+  '@console/emptyState': 'export const LoadingSkeleton = () => null;',
+  '@console/plugins': "export const PLUGINS_CHANGED = 'axf:plugins-changed'; export const fetchPluginStatus = async () => globalThis.__status;",
+  './app': "export const APP_ATTR = 'data-axp-hub-app';",
+  './desktop': 'export const HomeSwitch = () => null;',
+  './landing': 'export const landingPage = { load: async () => null };',
+};
+const out = join(mkdtempSync(join(tmpdir(), 'james-settings-')), 'bundle.mjs');
+await build({
+  entryPoints: ['entry'], bundle: true, format: 'esm', platform: 'node', jsx: 'automatic', outfile: out, logLevel: 'silent',
+  banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
+  plugins: [{ name: 'stubs', setup(b) {
+    b.onResolve({ filter: /.*/ }, (a) => (a.path in virtual ? { path: a.path, namespace: 'stub' } : null));
+    b.onLoad({ filter: /.*/, namespace: 'stub' }, (a) => ({ contents: virtual[a.path], loader: 'ts', resolveDir: process.cwd() }));
+  } }],
+});
+const m = await import(pathToFileURL(out).href);
+const bus = new EventTarget();
+globalThis.addEventListener = bus.addEventListener.bind(bus);
+globalThis.dispatchEvent = bus.dispatchEvent.bind(bus);
+globalThis.fetch = async () => ({ ok: true, json: async () => ({}) });
+const own = m.JAMES_PLUGINS;
+const status = (off = []) => [...own.map((folder) => ({ folder, id: `id.${folder}`, enabled: !off.includes(folder), version: '1.0.0' })), { folder: 'build-studio', id: 'id.build-studio', enabled: false }];
+const s = new m.SettingsRegistry('james-settings-test');
+const opened = [];
+const actions = new Map();
+const rt = { settings: s, libraries: [], terminal: { log() {} }, actions: { register: (id, fn) => actions.set(id, fn) }, openDialog: (id, p) => opened.push([id, p]), closeDialog() {}, dispatch() { return true; } };
+// the settings Brett's console has: its own tabs, and every plugin's console tab with all of its sections
+const consoleSettings = () => {
+  for (const [id, order] of [['appearance', 10], ['general', 20], ['account', 30], ['plugins', 40], ['about', 90]]) s.addTab({ id, label: id, icon: 'settings', order, module: 'ai.amberx.axf.settings' });
+  s.addPanel({ id: 'axf.plugins.libraries', tab: 'plugins', title: 'Installed plugins and libraries', module: 'ai.amberx.axf.settings', render: () => null });
+  s.addPanel({ id: 'axf.appearance.design', tab: 'appearance', title: 'Skin', module: 'ai.amberx.axf.settings', render: () => null });
+  const plugin = (tab, panels) => { s.addTab({ id: tab, label: tab, icon: 'box', order: 60, parent: 'plugins', module: `id.${tab}` }); for (const [id, title] of panels) s.addPanel({ id, tab, title, module: `id.${tab}`, render: () => null }); };
+  plugin('hub-landing', [['hub-landing.page', 'Landing page'], ['hub-landing.admin', 'Admin login'], ['hub-landing.james', "James's hub"], ['hub-landing.backups', "James's backups"], ['hub-landing.lifecycle', 'Install & uninstall']]);
+  plugin('hub-files', [['hub-files.storage', 'File storage'], ['hub-files.lifecycle', 'Install & uninstall']]);
+  plugin('hub-gallery', [['hub-gallery.lifecycle', 'Install & uninstall']]);
+  plugin('hub-chatgpt', [['hub-chatgpt.lifecycle', 'Install & uninstall']]);
+  plugin('mcp', [['mcp.servers', 'MCP servers'], ['mcp-client.account', 'Your account: change password'], ['mcp-client.lifecycle', 'Install & uninstall']]);
+  plugin('build-studio', [['build-studio.rules', 'Rules']]);
+};
+const snap = () => {
+  const tabs = s.listTabs();
+  return { top: s.topTabs().map((t) => t.id), sub: Object.fromEntries(s.topTabs().map((t) => [t.id, s.subTabs(t.id).map((x) => x.id)])), labels: Object.fromEntries(tabs.map((t) => [t.id, t.label])),
+    panels: Object.fromEntries(tabs.map((t) => [t.id, s.panelsIn(t.id).map((p) => p.id)])), titles: tabs.flatMap((t) => s.panelsIn(t.id).map((p) => p.title)) };
+};
+const tick = () => new Promise((r) => setTimeout(r, 5));
+const res = { own, section: m.JAMES_PLUGINS_TAB, appTab: m.JAMES_SETTINGS_TAB, tabOf: Object.fromEntries(own.map((f) => [f, m.jamesPluginTab(f)])) };
+consoleSettings();
+globalThis.__status = status();
+m.applyJamesSettings(rt);
+res.before = snap(); // the plugin list has not answered yet
+await tick();
+res.all = snap();
+consoleSettings(); // the libraries install again (plugins install after the first paint): everything comes back, and goes again
+res.again = snap();
+s.addPanel({ id: 'late.admin', tab: m.jamesPluginTab('hub-landing'), title: 'Admin password', module: 'id.someone', render: () => null });
+res.late = snap();
+globalThis.__status = status(['hub-gallery']);
+globalThis.dispatchEvent(new Event('axf:plugins-changed'));
+await tick();
+res.off = snap();
+globalThis.__status = status();
+globalThis.dispatchEvent(new Event('axf:plugins-changed'));
+await tick();
+res.on = snap();
+const st = status(); const stOff = status(['hub-files']);
+res.pure = { all: m.jamesTabs(st).map((t) => [t.id, t.parent ?? '']), none: m.jamesTabs(null).map((t) => t.id), installed: m.installedPlugins(st).map((p) => p.folder) };
+res.tabFor = { none: m.jamesTabFor(undefined, st), console: m.jamesTabFor('appearance', st), consolePlugins: m.jamesTabFor('plugins', st), folder: m.jamesTabFor('hub-files', st), consoleTab: m.jamesTabFor('mcp', st), admin: m.jamesTabFor('hub-landing.admin', st), off: m.jamesTabFor('hub-files', stOff), section: m.jamesTabFor(m.JAMES_PLUGINS_TAB, st) };
+actions.get('settings.open')(['hub-landing']);
+actions.get('settings.open')(['appearance']);
+actions.get('mcpjames.settings')([]);
+const app = JSON.parse(readFileSync(join(web, '../assets/james-app.json'), 'utf8'));
+res.invalid = [app.appMenu.asset, app.contextMenu.asset, ...app.look.assets].map((a) => [`${a.type}/${a.id}`, m.validateAsset(a)]).filter(([, r]) => !r.ok).map(([id, r]) => [id, r.errors]);
+const ui = m.normalizeSettingsUi(app.look.assets.find((a) => a.type === 'settings').data);
+res.ui = { levels: ui.levels, defaultLevel: ui.defaultLevel, layout: ui.layout, search: ui.search };
+res.opened = opened; res.lastTab = s.get('axf.settings.lastTab'); res.actions = [...actions.keys()];
+console.log(JSON.stringify(res));
+"""
+_d = _sp.run(["node", "--input-type=module", "-e", _harness], capture_output=True, text=True, cwd=REPO / "apps" / "console-web", timeout=180)
+check(_d.returncode == 0, "jamesSettings.tsx runs over the framework's settings registry" + ("" if _d.returncode == 0 else f": {_d.stderr[-600:]}"))
+_r = json.loads(_d.stdout)
+check(_r["invalid"] == [], "every asset of his app (menus, colours, style, layout, skin, settings) passes the framework's own validator, so the page can register it" + (f": {_r['invalid']}" if _r["invalid"] else ""))
+check(_r["ui"] == {"levels": True, "defaultLevel": "simple", "layout": "tabs-top", "search": False}, "the settings engine reads his settings asset as: level toolbar on, starting at Simple, tabs on top")
+_sec, _apptab, _tab_of = _r["section"], _r["appTab"], _r["tabOf"]
+_every = [_tab_of[f] for f in _own]
+def _admin_free(s):  # nothing James can reach in settings is the admin login or sets its password
+    ids = [pid for ps in s["panels"].values() for pid in ps]
+    return not any("admin" in x.lower() for x in ids + s["titles"] + list(s["labels"].values()) + list(s["labels"]))
+check(_r["before"]["top"] == [_apptab, _sec] and _r["before"]["sub"][_sec] == [] and _r["before"]["panels"] == {_apptab: ["hub-landing.james.start"], _sec: ["hub-landing.james.plugins"]},
+      "at once, before the plugin list answers: only his own tab and the Plugins section; every Dev Console tab and section is gone")
+check(_r["all"]["top"] == [_apptab, _sec] and _r["all"]["sub"] == {_apptab: [], _sec: _every} and len(set(_every)) == len(_own),
+      "every installed plugin has exactly one tab, under Plugins, in his plugins' order; no other tab exists")
+check(all(_r["all"]["panels"][_tab_of[f]] == [f"hub-landing.james.plugin.{f}"] + _sp_["tabs"][f]["panels"] for f in _own),
+      "each plugin's tab shows what the plugin is for and only the sections named for James (his change-password form waited for its tab)")
+check(_r["all"]["labels"] == {_apptab: _st["tab"]["label"], _sec: "Plugins", **{_tab_of[f]: _sp_["tabs"][f]["label"] for f in _own}}, "the tabs carry the names the app config gives them")
+check(all(_admin_free(_r[k]) for k in ("before", "all", "again", "late", "off", "on")) and "Your account: change password" in _r["all"]["titles"],
+      "no admin password setting is reachable from James's settings at any point (his own password still is)")
+check(_r["again"] == _r["all"], "when the libraries install again (every console tab and section comes back) they all go again, and nothing is doubled")
+check(_r["late"] == _r["all"], "a section someone adds to one of his tabs later (an admin password section) is taken off too")
+_less = [t for t in _every if t != _tab_of["hub-gallery"]]
+check(_r["off"]["sub"][_sec] == _less and _tab_of["hub-gallery"] not in _r["off"]["panels"] and _tab_of["hub-gallery"] not in _r["off"]["labels"],
+      "turning a plugin off removes its tab (and its sections); every other plugin keeps its one tab")
+check(_r["on"] == _r["all"], "turning it on again brings its one tab back")
+check(_r["pure"]["all"] == [[_apptab, ""], [_sec, ""]] + [[t, _sec] for t in _every] and _r["pure"]["none"] == [_apptab, _sec] and _r["pure"]["installed"] == _own,
+      "the tab list is worked out from the plugin list alone: a plugin that is not his (or is off) never gets a tab")
+_tf = _r["tabFor"]
+check(_tf == {"none": _apptab, "console": _apptab, "consolePlugins": _sec, "folder": _tab_of["hub-files"], "consoleTab": _tab_of["mcp-client"], "admin": _apptab, "off": _apptab, "section": _sec},
+      "asked for a tab: one of his plugins (by name or by its console tab) opens that plugin's tab, the console's Plugins opens his, anything else (Appearance, the admin login) his own tab")
+check(_r["actions"] == ["settings.open", "mcplanding.settings", "mcpjames.settings"] and _r["opened"] == [["axf.settings.all", {}]] * 3 and _r["lastTab"] == _apptab,
+      "every way into settings (a command, voice, a plugin page's gear) opens James's settings interface, the framework's own with its level toolbar")
 check(":root[data-axp-hub-app] .cw-plugin-host__bar { display: none }" in _jcss, "no Dev Console settings gear above his pages")
 # the installer: refuses an app config that lets Dev Console plugins or settings in, and checks the running container
 _js = ("import { jamesAppProblem, jamesPluginsProblem, holdJamesPlugins, JAMES_APP_FILE, JAMES_APP_URL } from " + json.dumps((HERE / "install.mjs").as_uri()) + ";"
