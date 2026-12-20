@@ -220,4 +220,21 @@ _r = _j.loads(_u.stdout.strip().splitlines()[-1]) if _u.returncode == 0 and _u.s
 check(_r.get("ok") is True and _r.get("dry") is True and _r.get("stale") == [], "uninstalling hub-landing would leave no stale reference anywhere")
 check(any("would delete apps/console-web/plugins/hub-landing/" in line for line in _r.get("log", [])), "and would take its whole folder (its page, nav and menu entries, commands, help and settings)")
 
+# ── James's pages container (assets/james-hub.compose.yml): his own, wired only to his hub ─────────────────────────
+print("james's pages container")
+_c = (HERE / "assets" / "james-hub.compose.yml").read_text(encoding="utf-8")
+check("../../../docker-compose.james.yml" in _c and "name: axhub-james\n" in _c, "one stack with James's hub (his compose is included, same project)")
+check("container_name: axhub-james-web" in _c and "name: axhub-james-web-data" in _c, "its own container and its own data volume")
+check("AXF_WALL_HUB: https://${JAMES_DOMAIN" in _c and "AXF_MCP_HUB_URL: https://${JAMES_DOMAIN}" in _c and "${AXHUB_WALL_SECRET:?" in _c, "its wall, look and password page are James's hub, signed with his hub's wall secret")
+check("${JAMES_WEB_TOKEN:?" in _c, "it never runs without a console token")
+_lower = _c.lower()
+check(all(x not in _lower for x in ("axhub.amberxai.com", "console.amberxai.com", "axf_data_url", "jghx", "/var/run/docker.sock", "ports:", "/root/hub", "github_token")),
+      "nothing points at Brett's hub, console, data server or volumes; no host port, no Docker socket, no GitHub token")
+check("PathPrefix(`/api/`)" in _c and "Path(`/`)" in _c and "PathPrefix(`/auth" not in _c and "PathPrefix(`/oauth" not in _c and "PathPrefix(`/data" not in _c,
+      "it takes the console's paths on his domain and leaves /auth, /oauth and /data to the hub")
+check("axhub-james-web-device.middlewares: axhub-james-web-strip\n" in _c, "share links and the ChatGPT connector skip the wall but still strip X-Auth-*")
+_d = _sp.run(["node", str(HERE / "install.mjs"), "--james-web", "--dry-run"], capture_output=True, text=True, cwd=REPO, timeout=60,
+             env={**os.environ, "JAMES_ENV_FILE": "/nonexistent/james.env"})
+check(_d.returncode == 0 and "james-hub.compose.yml --env-file /nonexistent/james.env up -d --build" in _d.stderr, "install.mjs --james-web --dry-run names the one command that brings both containers up")
+
 print(f"ok: {ok} checks")
