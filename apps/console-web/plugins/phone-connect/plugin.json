@@ -6,7 +6,7 @@
   "kind": "module",
   "apiLevel": 1,
   "author": "Brett",
-  "description": "Pairs the Phone Connect companion app (phone-connect@1) with this console and sends it work: open a page, show a notification, show an approval prompt, start / stop / ask the audio-output recorder, say a line or listen once. Pairing is a one-time code from Settings → Plugins → Phone Connect claimed on the phone with your own hub sign-in; the phone then holds a device token you can revoke at any time. Approvals shown on the phone are decided only by your own tap there (personOnly): no session, agent, MCP tool, CLI or voice phrase can approve or deny. New axHub approvals and veto countdowns pop up on the phone with Approve and Deny, console open or not; Follow Amber also brings the console to the front on the phone. Every action is reachable four ways: REST /api/plugins/phone-connect/…, MCP phone_connect_* (plus phone_open_url and phone_status), `axf phone …` and voice (phone.*). Replaces the AmberX app for push, open-url and the recorder.",
+  "description": "Pairs the Phone Connect companion app (phone-connect@1) with this console and sends it work: open a page, show a notification, show an approval prompt, start / stop / ask the audio-output recorder, say a line or listen once. Pairing is a one-time code from Settings → Plugins → Phone Connect claimed on the phone with your own hub sign-in; the phone then holds a device token you can revoke at any time. Approvals shown on the phone are decided only by your own tap there (personOnly): no session, agent, MCP tool, CLI or voice phrase can approve or deny. New axHub approvals and veto countdowns pop up on the phone with Approve and Deny, console open or not; Follow Amber also brings the console to the front on the phone. Every action is reachable four ways: REST /api/plugins/phone-connect/…, MCP phone_connect_* (plus phone_open_url and phone_status), `axf phone …` and voice (phone.*). Replaces the AmberX app for push, open-url and the recorder, and the old AXF Console app (console-droid, archived at tag archive/console-droid-2026-12-20): Phone Connect's bubble and drop-down menu are the phone's one overlay.",
   "targets": [
     "axf-console"
   ],
@@ -141,7 +141,7 @@
             }
           }
         },
-        "output": "{ok, opened (true only when the phone says it is on screen), notified (only the tap-to-open notification), how: direct|console-overlay|console-app|notification, why: no-permission|launch-failed, status, id, message}",
+        "output": "{ok, opened (true only when the phone says it is on screen), notified (only the tap-to-open notification), how: direct|notification (console-overlay|console-app only from a phone that still has the retired console app), why: no-permission|launch-failed, status, id, message}",
         "navigate": true
       },
       {

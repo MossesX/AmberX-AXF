@@ -33,6 +33,21 @@ and `timeoutSeconds`, and gets his tap back: capability `axf.popup@1` (`ask(spec
 - No answer by `expiresAt` = the default, answered by `timeout` (no default = `expired`); the watcher thread sweeps.
 - Every raise, answer, timeout and cancel is a log line (who, when, what). Feature switch `popup`.
 
+Also (Dec 20 2026): **the old console app is folded into Phone Connect; one overlay only.** Phone Connect's bubble and
+its drop-down menu (overlay-menu@1) are the phone's one overlay, and its interface is the one that stays. The separate
+AXF Console app (`apps/console-droid`: the WebView shell with its own floating toolbar, overlay@1 and the
+console-overlay@1 hand-off) is retired.
+- **Archived first, for a later harvest:** tag `archive/console-droid-2026-12-20` holds the app as it last stood
+  (`git show archive/console-droid-2026-12-20:apps/console-droid/OVERLAY.md`). Nothing was harvested yet: its approvals
+  bar, safe-area handling and four-slot console split are there to take from.
+- **Console pages open from Phone Connect itself:** `open-url`, Follow Amber and the console wake bring the page up in
+  the browser, in front (`how: direct`, or `notification` when Android blocks the start). `where: overlay` still means
+  "the console page, in front"; it no longer needs a second app.
+- **The old wire words stay readable:** a phone that still has the old app installed may answer
+  `how: console-overlay` or `how: console-app` until that app is uninstalled; the console reads both as opened. No new
+  code may depend on them.
+- **Approvals on the phone** are Phone Connect's own prompt (above); the old app's approvals bar is not a second one.
+
 Rules:
 - A pairing code is claimed only with Brett's own hub sign-in (personOnly). A session may issue a code, never claim one.
 - A pop-up is answered only by Brett's own tap; a session may raise one, never answer it.
