@@ -4,6 +4,7 @@ import { AdminPanel } from './adminLog';
 import { startHubApp } from './app';
 import { BackupsPanel } from './backups';
 import { JamesHubPanel } from './desktop';
+import { JAMES_CTX_SLOT, JamesContextMenu, startJamesApp } from './jamesContextMenu';
 import { appMenu } from './menu';
 import { LANDING_TITLE, LANDING_VIEW, LandingPage, LandingSettingsPanel, registerLandingActions } from './landing';
 
@@ -11,7 +12,8 @@ import { LANDING_TITLE, LANDING_VIEW, LandingPage, LandingSettingsPanel, registe
  * James's landing page (split out of the MCP client plugin, Dec 2026): the page his hub opens on, which he edits
  * himself on the page (title, text, theme colours, logo and picture from his Files, links and sections), or the
  * desktop launcher he can flip to instead (desktop.tsx). In his pages container the app is his own (app.ts,
- * assets/james-app.json): no application menu, the nav menu is the only menu bar. Its page, nav entry, menu entries, commands and settings tab are its own, so turning it off removes them all.
+ * jamesContextMenu.tsx, assets/james-app.json): no application menu, no top banner, no widgets, no toolbar, its own
+ * look and its own right-click menu; none of the Dev Console's assets. Its page, nav entry, menu entries, commands and settings tab are its own, so turning it off removes them all.
  */
 
 const FOLDER = 'hub-landing';
@@ -21,7 +23,10 @@ export const plugin: AxfWebLibrary = {
   label: 'Landing page',
   version: '1.0.0',
   // startHubApp: in James's pages container the app is his own (assets/james-app.json), so no application menu there.
-  register: (rt) => { registerLandingActions(rt); startHubApp(rt); },
+  // startJamesApp: and no banner, widgets or toolbar, its own look and its own right-click menu (jamesContextMenu.tsx).
+  register: (rt) => { registerLandingActions(rt); startHubApp(rt); startJamesApp(rt); },
+  // James's own right-click menu sits over the page frame; it draws nothing outside James's app.
+  slots: { [JAMES_CTX_SLOT]: [{ id: 'hub-landing.james-context', render: () => <JamesContextMenu /> }] },
   appMenu,
   // design-ok: no page head. The landing page is James's own start page: its title, text and picture are what he
   // set on it, so the console's page head would sit on top of his page (moved unchanged in the Dec 2026 split).

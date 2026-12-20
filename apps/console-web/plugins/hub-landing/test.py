@@ -250,7 +250,7 @@ _menu = _app["appMenu"]["asset"]
 check(_app["$axf"] == "hub-app@1" and _app["id"] == "axhub-james-web", "the app config names James's pages container as its own app")
 check(_app["appMenu"]["show"] is False and _app["appMenu"]["contributions"] is False, "no application menu bar and no plugin's application-menu items")
 check(_menu["type"] == "app-menu" and _menu["id"] != "default-console-web-appmenu" and _menu["data"]["menus"] == [], "its application menu is its own asset, with no menus and no items")
-check(_app["navMenu"] == "kept" and _app["contextMenu"] == "kept", "the nav menu and the right-click (long-press) menus stay")
+check(_app["navMenu"] == "kept" and _app["contextMenu"]["own"] is True, "the nav menu stays, and the right-click (long-press) menu is the app's own")
 check(_app["console"] is None and all(x not in json.dumps(_app).lower() for x in ("console.amberxai.com", "axhub.amberxai.com", "nav:", "settings.open")),
       "nothing in it points at Brett's console or opens one of its screens")
 check(_app["admin"]["settingsTab"] == "hub-landing" and "settingsTabs: [{ id: FOLDER" in (WEB / "index.tsx").read_text(), "the admin panel's tab is still the plugin's own")
@@ -279,7 +279,7 @@ check("picks < MAX_PICKS" in _appts, "putting it back is capped, so it can never
 check("APP_ATTR = 'data-axp-hub-app'" in _appts and ":root[data-axp-hub-app] .fx-frame > .fx-frame__menubar { display: none }" in css and "import './shell.css'" in _appts,
       "no application menu bar on any page of James's app, launcher or not")
 check("nav-menu" not in _appts and "context-menu" not in _appts and "removeContextItems" not in _appts and "removeNavSection" not in _appts,
-      "the nav menu and the right-click menus are not touched")
+      "app.ts itself only takes the application menu off (the rest of James's app is jamesContextMenu.tsx)")
 check("if (!app) " not in _appts and "if (app) applyHubApp(rt, app)" in _appts, "with no app config nothing is changed: Brett's console keeps its application menu")
 # the installer refuses to bring the pages up as the Dev Console
 _js = ("import { jamesAppProblem, JAMES_APP } from " + json.dumps((HERE / "install.mjs").as_uri()) + ";"
@@ -290,6 +290,120 @@ _js = ("import { jamesAppProblem, JAMES_APP } from " + json.dumps((HERE / "insta
 _d = _sp.run(["node", "--input-type=module", "-e", _js], capture_output=True, text=True, cwd=REPO, timeout=60)
 check(_d.returncode == 0 and json.loads(_d.stdout) == {"name": "james-app", "ok": "", "menu": True, "missing": True, "compose": True},
       "install.mjs --james-web stops when the app config is missing, has an application menu, or the compose file doesn't name it")
+
+# ── James's app uses none of the Dev Console's assets (Brett, Dec 20 2026): no banner, widgets or toolbar, its own ──
+# ── right-click menu and its own look ──────────────────────────────────────────────────────────────────────────────
+print("james's app uses none of the dev console's assets")
+_jx = (WEB / "jamesContextMenu.tsx").read_text()
+_jcss = (WEB / "james.css").read_text()
+_idx = (WEB / "index.tsx").read_text()
+_ctx = _app["contextMenu"]["asset"]
+_look = _app["look"]
+_las = {(a["type"], a["id"]): a for a in _look["assets"]}
+check(_app["banner"] == {"show": False, "plugins": False} and _app["widgets"] is False and _app["toolbar"] == {"show": False},
+      "the app config switches the top banner, plugin banners, widgets and the toolbar off")
+check(set(_app["hidden"]) == {"app-menu", "toolbar", "context-menu", "banner"}, "the Dev Console's application menu, toolbar, context menu and banner are hidden slots of the app")
+check(_ctx["type"] == "context-menu" and _ctx["id"] == "james-hub-context" and _ctx["data"]["contributions"] is False and _ctx["data"]["search"] is False,
+      "its right-click menu is its own asset: no plugin contributions, no search of the console")
+
+
+def _actions(items):
+    for i in items:
+        if i.get("items"):
+            yield from _actions(i["items"])
+        elif i.get("action"):
+            yield i["action"]
+
+
+_acts = sorted({a for t in _ctx["data"]["targets"].values() for a in _actions(t)})
+check(_acts and all(a.split(":")[0].startswith(("mcplanding.", "mcpdesktop.", "mcpshell.")) for a in _acts),
+      "every item of the menu is one of James's own actions (landing page, desktop, shell): nothing of the Dev Console or its plugins")
+_reg = "".join((WEB / f).read_text() for f in ("landing.tsx", "desktop.tsx", "shell.tsx"))
+check(all(f"rt.actions.register('{a.split(':')[0]}'" in _reg for a in _acts), "every item runs a registered command of this plugin (voice, REST and MCP reach the same ones)")
+check(set(_ctx["data"]["targets"]) == {"default", "landing", "desktop", "shell"} and all(f"[LAUNCHER_ATTR]: '{t}'" in _reg for t in ("landing", "desktop", "shell")),
+      "each launcher has its own items, picked by the launcher that was clicked")
+check(all(i.get("items") for i in _ctx["data"]["targets"]["default"]), "the items every page shares are grouped in submenus (Open, Start screen)")
+# its own look: a skin with a light and a dark colour theme, a style theme and a layout, made for this app only
+_skin = _las[("skin", _look["skin"])]["data"]
+_fw = REPO / "framework" / "assets"
+_cw = REPO / "apps" / "console-web" / "src"
+for (_t, _i), _a in list(_las.items()) + [(("context-menu", _ctx["id"]), _ctx)]:
+    check(_a["$axf"] == "asset@1" and "james" in _a["tags"] and not any((d / _t / f"{_i}.json").exists() for d in (_fw, _cw / "assets", _cw / "axf" / "assets")),
+          f"{_t}/{_i} is a new asset made for James's app only (not one the framework or the Dev Console ships)")
+check(("color-theme", _skin["colorThemes"]["light"]) in _las and ("color-theme", _skin["colorThemes"]["dark"]) in _las
+      and _las[("color-theme", _skin["colorThemes"]["light"])]["data"]["scheme"] == "light" and _las[("color-theme", _skin["colorThemes"]["dark"])]["data"]["scheme"] == "dark",
+      "the skin ships a light and a dark colour theme of its own")
+check(("style-theme", _skin["styleTheme"]) in _las and ("layout", _skin["layoutTheme"]) in _las and _skin["assets"] == {"app-menu": _menu["id"], "context-menu": _ctx["id"]},
+      "the skin's style, layout, application menu and right-click menu are the app's own assets, and it names no banner, toolbar or widget")
+check(_skin["extras"]["hidden"] == {"banner": True, "toolbar": True, "app-menu": True, "context-menu": True}, "the skin hides the banner, the toolbar, the application menu and the Dev Console's context menu")
+_lay = _las[("layout", _skin["layoutTheme"])]["data"]
+check(_lay["showMenubar"] is False and _lay["showToolbar"] is False and _lay["showStatusbar"] is False and _lay["inspector"] == "none", "its layout has no menu bar, no toolbar, no status bar and no side panel")
+check(all((t, i) in _las or (t, i) == ("context-menu", _ctx["id"]) for t, i in _look["defaults"].items()), "every default of the look is one of the app's own assets")
+
+
+def _lum(h):
+    c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+
+def _ratio(a, b):
+    la, lb = sorted((_lum(a), _lum(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+_need = {"bg", "surface", "surface2", "surface3", "text", "muted", "border", "accent", "accentText", "accentSoft", "danger", "success", "warning", "info", "focus", "shadow"}
+for _mode in ("light", "dark"):
+    _tk = _las[("color-theme", _skin["colorThemes"][_mode])]["data"]["tokens"]
+    check(set(_tk) == _need, f"the {_mode} colour theme carries the full token set")
+    check(all(_ratio(_tk[f], _tk[b]) >= 4.5 for f in ("text", "muted", "danger", "success", "warning", "info") for b in ("bg", "surface")) and _ratio(_tk["accentText"], _tk["accent"]) >= 4.5,
+          f"every text colour of the {_mode} theme reads at WCAG AA on the background and the surface")
+# the framework's own validator takes every one of them (the same check the registry runs when the page registers them)
+_js = ("import { validateAsset } from " + json.dumps((REPO / "framework" / "cli" / "build-engine.mjs").as_uri()) + ";"
+       "import { readFileSync } from 'node:fs';"
+       "const app = JSON.parse(readFileSync(" + json.dumps(str(HERE / "assets" / "james-app.json")) + ", 'utf8'));"
+       "const bad = [app.appMenu.asset, app.contextMenu.asset, ...app.look.assets].map((a) => [a.type + '/' + a.id, validateAsset(a)]).filter(([, r]) => !r.ok);"
+       "console.log(JSON.stringify(bad));")
+_d = _sp.run(["node", "--input-type=module", "-e", _js], capture_output=True, text=True, cwd=REPO, timeout=60)
+check(_d.returncode == 0 and json.loads(_d.stdout) == [], "every asset of James's app is a valid asset@1 of its type")
+# the web side: applied only on a page app.ts marked as James's app, from the same app config
+check("import jamesApp from '../assets/james-app.json'" in _jx and "root.getAttribute(APP_ATTR) !== jamesApp.id" in _jx and "startHubApp(rt); startJamesApp(rt);" in _idx,
+      "the page applies it only once it is marked as James's app (never in Brett's console)")
+check("rt.detachFromHost(host, `${w.type}:${w.id}`)" in _jx and "WIDGET_HOSTS = ['banner', 'toolbar']" in _jx and "rt.subscribe(hold)" in _jx,
+      "every widget a plugin attaches to the banner or the toolbar is taken off, also ones attached later")
+check("manifest.hidden = [...new Set([...(manifest.hidden ?? []), ...jamesApp.hidden])]" in _jx and "rt.setSlotHidden(t as AssetType, true)" in _jx,
+      "the banner, toolbar, application menu and the Dev Console's context menu are hidden by the app's own default, and a saved choice to show one is put back")
+check("rt.registry.register(a, 'app', 'hub-landing')" in _jx and "defaults[t] = id" in _jx and "rt.useSkin(true, skin)" in _jx and "rt.swapAll(back)" in _jx,
+      "its own skin, themes, style and layout are registered, are its defaults and its picks: a Dev Console skin or asset picked instead is put back")
+check(all(f"{n} < MAX_FIXES" in _jx for n in ("skins", "picks", "hides")) and "detaches >= MAX_DETACHES" in _jx, "putting things back is capped, so it can never loop")
+check("document.addEventListener('contextmenu', onCtx, true)" in _jx and "e.stopPropagation();" in _jx and "interaction.longPressMs" in _jx,
+      "right-click and long-press open James's menu only: the click never reaches the Dev Console's menu or a plugin's")
+check("rt.contributedContext" not in _jx and "contextExtras" not in _jx and "useAsset" not in _jx and "ContextMenuHost" not in _jx,
+      "the menu reads only the app's own asset: no plugin contributions, no Dev Console extras")
+check("if (!known.has(name)) return false;" in _jx and "return pages.has(args.join(':'));" in _jx and "return args[0] !== target;" in _jx,
+      "only items that work on what was clicked are listed (no unregistered action, no page that is off, not the start screen already showing)")
+check("<MenuList items={items}" in _jx and 'className="fx-ctx fx-popover"' in _jx, "the menu is drawn with the framework's menu list in the engine's context-menu box")
+check("if (!on || !at) return null;" in _jx and "if (!on) return;" in _jx, "outside James's app the menu draws nothing and listens to nothing")
+check("slots: { [JAMES_CTX_SLOT]: [{ id: 'hub-landing.james-context'" in _idx, "the menu is a contribution of this plugin (a slot), so turning the plugin off takes it away")
+for _sel, _what in ((".fx-frame > .fx-banner", "top banner"), (".fx-frame > .fx-frame-banners", "plugin banners"), (".fx-shell > .fx-region--toolbar", "toolbar"), (".fx-ctx:not([data-axp-hub-ctx])", "Dev Console context menu")):
+    check(f":root[data-axp-hub-app] {_sel}" in _jcss, f"no {_what} on any page of James's app, whatever a saved choice says")
+check("import './james.css'" in _jx and not _re.search(r"\d+(px|rem|em)\b|#[0-9a-fA-F]{3,8}\b|var\(", _jcss) and set(_re.findall(r"\{([^}]*)\}", _jcss)) == {" display: none "},
+      "james.css only hides: no sizes, no colours, no restyled control")
+# the installer refuses to bring the pages up with any of the Dev Console's chrome
+_js = ("import { jamesAppProblem, JAMES_APP_FILE } from " + json.dumps((HERE / "install.mjs").as_uri()) + ";"
+       "import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs'; import { join } from 'node:path'; import { tmpdir } from 'node:os';"
+       "const d = mkdtempSync(join(tmpdir(), 'hub-app-')); const good = () => JSON.parse(readFileSync(JAMES_APP_FILE, 'utf8')); let n = 0;"
+       "const bad = (edit) => { const a = good(); edit(a); const f = join(d, `${n++}.json`); writeFileSync(f, JSON.stringify(a)); return !!jamesAppProblem({ appFile: f }); };"
+       "console.log(JSON.stringify({ ok: jamesAppProblem(),"
+       " banner: bad((a) => { a.banner.show = true; }), plugins: bad((a) => { a.banner.plugins = true; }), widgets: bad((a) => { a.widgets = true; }), toolbar: bad((a) => { a.toolbar.show = true; }),"
+       " kept: bad((a) => { a.contextMenu = 'kept'; }), contributions: bad((a) => { a.contextMenu.asset.data.contributions = true; }), search: bad((a) => { a.contextMenu.asset.data.search = 'Search anywhere'; }),"
+       " noLook: bad((a) => { delete a.look; }), oneTheme: bad((a) => { a.look.assets = a.look.assets.filter((x) => x.id !== 'james-hub-day'); }),"
+       " consoleTheme: bad((a) => { a.look.defaults['color-theme'] = 'hub-night'; }), shown: bad((a) => { a.hidden = ['app-menu']; }) }));")
+_d = _sp.run(["node", "--input-type=module", "-e", _js], capture_output=True, text=True, cwd=REPO, timeout=60)
+_res = json.loads(_d.stdout) if _d.returncode == 0 else {}
+check(_res.pop("ok", None) == "" and len(_res) == 11 and all(_res.values()),
+      "install.mjs --james-web stops when the app config shows a banner, widgets or a toolbar, keeps the Dev Console's context menu, or has no look of its own")
+check("no application menu, banner, widgets or toolbar; its own look and right-click menu" in (HERE / "install.mjs").read_text(), "the installer says what the pages run as")
 
 # ── Brett's admin login (Dec 20 2026): admin / admin, a new password right then, an access log only admin sees ─────
 print("admin login and access log")

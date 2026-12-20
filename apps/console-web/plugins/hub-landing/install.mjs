@@ -67,6 +67,22 @@ export function jamesAppProblem({ appFile = JAMES_APP_FILE, compose = JAMES_COMP
   if (app.$axf !== 'hub-app@1' || app.appMenu?.show !== false || app.appMenu?.contributions !== false || (app.appMenu?.asset?.data?.menus ?? [0]).length) {
     return `${appFile} must be a hub-app@1 with no application menu (appMenu.show and contributions false, no menus).`;
   }
+  // None of the Dev Console's assets: no banner, no widgets, no toolbar, its own right-click menu and its own look.
+  if (app.banner?.show !== false || app.banner?.plugins !== false || app.widgets !== false || app.toolbar?.show !== false) {
+    return `${appFile} must switch the Dev Console's banner, plugin banners, widgets and toolbar off (banner.show, banner.plugins, widgets, toolbar.show: false).`;
+  }
+  const ctx = app.contextMenu?.asset;
+  if (app.contextMenu?.own !== true || ctx?.type !== 'context-menu' || ctx?.data?.contributions !== false || ctx?.data?.search !== false || !(ctx?.data?.targets?.default ?? []).length) {
+    return `${appFile} must carry the app's own right-click menu (contextMenu.own, a context-menu asset with its own items, no contributions, no console search).`;
+  }
+  const lookAssets = app.look?.assets ?? [];
+  const lookHas = (type, id) => lookAssets.some((a) => a?.$axf === 'asset@1' && a.type === type && a.id === id);
+  const skin = lookAssets.find((a) => a?.type === 'skin' && a.id === app.look?.skin)?.data;
+  if (!skin || !lookHas('color-theme', skin.colorThemes?.light) || !lookHas('color-theme', skin.colorThemes?.dark) || !lookHas('style-theme', skin.styleTheme) || !lookHas('layout', skin.layoutTheme)
+    || Object.entries(app.look?.defaults ?? {}).some(([t, id]) => !lookHas(t, id) && !(t === 'context-menu' && id === ctx.id))) {
+    return `${appFile} must carry the app's own look (look.skin with a light and a dark colour theme, a style theme and a layout, all in look.assets).`;
+  }
+  for (const t of ['app-menu', 'toolbar', 'context-menu', 'banner']) if (!(app.hidden ?? []).includes(t)) return `${appFile} must hide the Dev Console's ${t} (hidden).`;
   if (!new RegExp(`^\\s*AXF_HUB_APP: ${JAMES_APP}\\s*$`, 'm').test(readFileSync(compose, 'utf8'))) return `${compose} doesn't name the app config (AXF_HUB_APP: ${JAMES_APP}).`;
   return '';
 }
@@ -81,7 +97,7 @@ export function installJamesWeb({ dryRun = false, noCache = false, env = process
   const build = noCache ? ['docker', ...jamesBuildArgs(envFile)].join(' ') : '';
   const appProblem = jamesAppProblem();
   if (appProblem) { say(appProblem); return 1; }
-  if (dryRun) { if (build) say(`would run: ${build}`); say(`would run: ${cmd}`); say(`the pages run as their own app: ${JAMES_APP} (no application menu)`); return 0; }
+  if (dryRun) { if (build) say(`would run: ${build}`); say(`would run: ${cmd}`); say(`the pages run as their own app: ${JAMES_APP} (no application menu, banner, widgets or toolbar; its own look and right-click menu)`); return 0; }
   if (process.getuid && process.getuid() !== 0) { say('Run this as root on the VPS.'); return 1; }
   if (!existsSync(envFile)) { say(`No env file at ${envFile}: set up James's hub first (apps/console-web/james.env.example).`); return 1; }
   if (docker(['version'], { quiet: true }).status !== 0) { say('Docker is required.'); return 1; }
