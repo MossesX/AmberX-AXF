@@ -22,18 +22,22 @@ How a pop-up reaches the phone:
   (`answer` with `relay`, personOnly). A tap the hub did not take leaves the pop-up open with why. An approval read
   through Brett's console browser (the console has no owner sign-in, `approval.feed` = browser) pops in the overlay
   only: the phone's native prompt would need that sign-in to reach the hub, the overlay's page does not.
-- **custom**: a high-priority `notify` that opens the console's pop-up (`phone.popup:<id>` → web/Popup.tsx, a
-  framework dialog, phone first), and the same page opened in the phone's overlay at once (`open_url`, where overlay).
-  His tap there, with his own signed-in browser (personOnly), is the answer. A native `popup.show` wire command for
-  the Phone Connect app is a deferred gap (Android is on hold): when it lands, `deliver` sends it instead and the
-  answer path stays the same.
+- **custom**: the console's pop-up page (`phone.popup:<id>` → web/Popup.tsx, a framework dialog, phone first)
+  opened in the phone's overlay (`open_url`, where overlay), the same overlay path every alert takes. The old way, a
+  high-priority `notify` whose tap opens that page, is only the fallback for when the overlay command can't be
+  queued (Open pages switched off, say). His tap there, with his own signed-in browser (personOnly), is the answer. A
+  native `popup.show` wire command for the Phone Connect app is a deferred gap (Android is on hold): when it lands,
+  `deliver` sends it instead and the answer path stays the same.
 - **alert** (Brett, Dec 20 2026: every alert pops in the overlay, not only as a system notification): every `notify`
   the console sends to the phone (the alert hub's pushes and direct notifications, whatever their type) also gets a
   pop-up with its title, body and buttons, opened in the phone's overlay (`for_notify`, called by service.send). Its
   buttons are the notification type's own commands from the Notifications panel, Open for its link, and OK. It obeys
-  the Notifications panel, asked again when the pop-up is made (`alert_gate`): the type's Phone push channel off =
-  no pop-up; low priority = the banner only; quiet hours hold all but urgent; the priority also says how long it
-  stays up (`ALERT_STAY`). Only this module makes them; no route or tool raises one.
+  the Notifications panel, asked again when the pop-up is made (`alert_gate`): a type pops when any channel that
+  means "tell Brett" is on for it (`OVERLAY_CHANNELS`: Phone push, Console pop-up, Web push / ntfy), so console
+  alerts and ntfy alerts take the same overlay path; every one off = no pop-up; low priority = the banner only;
+  quiet hours hold all but urgent; the priority also says how long it stays up (`ALERT_STAY`). A type with Phone push
+  off but another of those on pops in the overlay without a system notification (service.send `overlay_only`). Only
+  this module makes them; no route or tool raises one.
 
 No answer by `expiresAt` = the `default` button, answered by `timeout` (none = `expired`). Every raise, delivery,
 answer and timeout is a line in the log (who, when, what). A session can raise a pop-up but never answer one, and no
@@ -64,6 +68,9 @@ APPROVALS_BY = "approvals"  # the only raiser allowed to make approval / veto po
 ALERTS_BY = {"kind": "service", "who": "phone-connect", "via": "console"}  # who alert pop-ups are from (for_notify)
 ANSWERED_HERE = ("custom", "alert")  # kinds Brett answers in the console's pop-up; the rest on the approval prompt
 PHONE_CHANNEL = "amberx"  # the Notifications panel's Phone push channel
+# every Notifications panel channel that pops a type in the phone's overlay: Phone push, the console's own pop-up and
+# web push / ntfy all take the one overlay path (the old console-only pop-up and an ntfy-only alert never reached it)
+OVERLAY_CHANNELS = (PHONE_CHANNEL, "popup", "webpush")
 PRIORITIES = ("low", "normal", "high", "urgent")  # the Notifications panel's priorities
 # how long an alert pop-up stays up by its panel priority (seconds); low never reaches the phone at all
 ALERT_STAY = {"normal": 600, "high": 1800, "urgent": E.LIMITS["ttlMax"]}
@@ -266,9 +273,10 @@ def page(pid: str) -> str:
 
 
 def deliver(rec: dict[str, Any], device_id: str = "", at: str = "", hold: bool = False) -> dict[str, Any]:
-    """Send it to the phone: approval.show for approvals and vetoes; for a custom pop-up a high-priority notification
-    that opens it, and the pop-up itself in the phone's overlay; for an alert pop-up the overlay only (its notification
-    is the one that made it). Never raises: says what happened."""
+    """Send it to the phone: approval.show for approvals and vetoes (with the overlay beside it); for a custom or alert
+    pop-up the phone's overlay (an alert's notification is the one that made it). A custom pop-up whose overlay can't
+    be queued falls back to the old path: a high-priority notification that opens its page. Never raises: says what
+    happened."""
     by = rec["from"]
     at = at or svc.now()
     ttl = min(rec["timeoutSeconds"], E.LIMITS["ttlMax"])
@@ -287,19 +295,23 @@ def deliver(rec: dict[str, Any], device_id: str = "", at: str = "", hold: bool =
         if rec["kind"] == "alert":
             r = _pop(rec, device_id, at, hold)
             return {"ok": True, "commandId": r["id"], "how": "overlay", **({"held": True} if r.get("held") else {})}
-        body = rec.get("message") or ""
-        args = {"kind": "alert", "title": rec["title"][: E.LIMITS["title"]], "notifyId": NOTIFY_ID, "priority": "high", "url": page(rec["id"])}
-        if body:
-            args["body"] = body[: E.LIMITS["body"]]
-        r = svc.send("notify", args, by, device_id, correlation_id=f"popup:{rec['id']}", ttl=ttl, at=at)
     except svc.PhoneError as e:
         return {"ok": False, "code": e.err["code"], "message": e.err["message"], "how": "console"}
-    out = {"ok": True, "commandId": r["id"], "how": "notification"}
-    try:  # the notification is on its way; the overlay is the pop-up in front without a tap, when the phone can
-        out["overlay"] = {"ok": True, "commandId": _pop(rec, device_id, at)["id"]}
+    try:  # custom: the overlay path, like every alert
+        r = _pop(rec, device_id, at, hold)
+        return {"ok": True, "commandId": r["id"], "how": "overlay", **({"held": True} if r.get("held") else {})}
     except svc.PhoneError as e:
-        out["overlay"] = {"ok": False, "code": e.err["code"], "message": e.err["message"]}
-    return out
+        over = {"ok": False, "code": e.err["code"], "message": e.err["message"]}
+    # the overlay could not be queued: the old path, a notification whose tap opens the same page
+    body = rec.get("message") or ""
+    args = {"kind": "alert", "title": rec["title"][: E.LIMITS["title"]], "notifyId": NOTIFY_ID, "priority": "high", "url": page(rec["id"])}
+    if body:
+        args["body"] = body[: E.LIMITS["body"]]
+    try:
+        r = svc.send("notify", args, by, device_id, correlation_id=f"popup:{rec['id']}", ttl=ttl, at=at)
+    except svc.PhoneError as e:
+        return {"ok": False, "code": e.err["code"], "message": e.err["message"], "how": "console", "overlay": over}
+    return {"ok": True, "commandId": r["id"], "how": "notification", "overlay": over}
 
 
 def _pop(rec: dict[str, Any], device_id: str = "", at: str = "", hold: bool = False) -> dict[str, Any]:
@@ -480,8 +492,9 @@ def view(rec: dict[str, Any]) -> dict[str, Any]:
 
 def alert_gate(notify_id: str, title: str = "", link: str = "") -> dict[str, Any]:
     """What the Notifications panel says about popping this notification type on the phone right now:
-    {show, why, priority, actions}. Its Phone push channel, its priority (low = the banner only) and quiet hours
-    (all but urgent held) decide; `actions` are the type's own command buttons. With no Notifications panel
+    {show, why, priority, actions}. Its channels (any of OVERLAY_CHANNELS on: Phone push, Console pop-up, Web push /
+    ntfy), its priority (low = the banner only) and quiet hours (all but urgent held) decide; `actions` are the type's
+    own command buttons. With no Notifications panel
     installed (or one that can't answer) it shows, as a normal-priority pop-up: the notification itself was let through."""
     out: dict[str, Any] = {"show": True, "why": "", "priority": "normal", "actions": []}
     if notify_id in NO_POPUP:
@@ -496,10 +509,15 @@ def alert_gate(notify_id: str, title: str = "", link: str = "") -> dict[str, Any
         return out
     pri = v.get("priority") if v.get("priority") in PRIORITIES else "normal"
     out = {**out, "priority": pri, "actions": [a for a in v.get("actions") or [] if isinstance(a, dict)]}
-    if (v.get("channels") or {}).get(PHONE_CHANNEL):
+    chans = v.get("channels") or {}
+    if chans.get(PHONE_CHANNEL):
+        return out
+    # the panel already weighed quiet hours and priority into Phone push; the other channels it may leave on, so the
+    # same two rules are kept here before they pop the overlay
+    if not v.get("held") and pri != "low" and any(chans.get(ch) for ch in OVERLAY_CHANNELS):
         return out
     why = ("held for quiet hours (only urgent types pop then)" if v.get("held") else "low priority: the banner only" if pri == "low"
-           else "Phone push is off for this type in Settings → Plugins → Notifications")
+           else "Phone push is off for this type (and Console pop-up and Web push / ntfy with it) in Settings → Plugins → Notifications")
     return {**out, "show": False, "why": why}
 
 

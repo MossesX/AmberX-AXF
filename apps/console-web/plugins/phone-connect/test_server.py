@@ -586,9 +586,10 @@ r = cl.post(f"{P}/popups", json=SPEC, headers=SESSION).json()
 pop = r["popup"]
 ok("a session raises a custom pop-up", r["ok"] and pop["state"] == "open" and pop["kind"] == "custom" and pop["from"]["who"] == "axf-build-test" and pop["delivery"]["ok"])
 w = cl.get(f"{P}/device/next", headers=DEVH4).json()
-check("it reaches the phone as a high-priority notification that opens the pop-up",
-      (w["payload"]["tool"], w["payload"]["arguments"]["title"], w["payload"]["arguments"]["priority"], w["payload"]["arguments"]["notifyId"], w["payload"]["arguments"]["url"]),
-      ("notify.show", "Step over its time cap", "high", "phone-connect.popup", pop["page"]))
+check("it reaches the phone through the overlay path, its page in the overlay (no notification first)",
+      (w["payload"]["tool"], w["payload"]["arguments"]["url"], w["payload"]["arguments"]["where"], pop["delivery"]["how"]),
+      ("browser.open", pop["page"], "overlay", "overlay"))
+check("and nothing else is queued for it", cl.get(f"{P}/device/next", headers=DEVH4).status_code, 204)
 ok("the page is the console's own phone.popup action", pop["page"].endswith(f"/?axf-open=phone.popup:{pop['id']}"))
 check("its buttons are its own", [(b["id"], b["label"], b["style"]) for b in cl.get(f"{P}/popups/{pop['id']}").json()["popup"]["buttons"]], [("kill", "Kill it", "danger"), ("keep-going", "Keep going", "primary")])
 r = cl.post(f"{P}/popups/{pop['id']}/answer", json={"button": "kill"}, headers=SESSION)
@@ -795,8 +796,36 @@ cp = cl.post(f"{P}/popups", json=SPEC, headers=SESSION).json()["popup"]
 kinds = []
 while (w := cl.get(f"{P}/device/next", headers=DEVH4)).status_code == 200:
     kinds.append((w.json()["payload"]["tool"], w.json()["payload"]["arguments"].get("url")))
-check("a custom pop-up opens in the overlay as well as its notification, and makes no second pop-up", (kinds, len(_alert_popups())),
-      ([("notify.show", cp["page"]), ("browser.open", cp["page"])], n1))
+check("a custom pop-up opens in the overlay only, and makes no second pop-up", (kinds, len(_alert_popups())),
+      ([("browser.open", cp["page"])], n1))
+# the overlay can't be queued (Open pages off): the old path, a notification that opens the same page, is the fallback
+cl.post(f"{P}/settings", json={"features": {"open_url": False}}, headers=PERSON)
+fb = cl.post(f"{P}/popups", json=SPEC, headers=SESSION).json()["popup"]
+kinds = []
+while (w := cl.get(f"{P}/device/next", headers=DEVH4)).status_code == 200:
+    kinds.append((w.json()["payload"]["tool"], w.json()["payload"]["arguments"].get("url")))
+ok("overlay unreachable: the notification that opens it, and why the overlay was skipped",
+   kinds == [("notify.show", fb["page"])] and fb["delivery"]["how"] == "notification" and fb["delivery"]["overlay"]["ok"] is False)
+cl.post(f"{P}/settings", json={"features": {"open_url": True}}, headers=PERSON)
+# console alerts and ntfy alike: a type with Phone push off but the console pop-up or web push / ntfy on pops in the
+# overlay only, and with every one of those off it is refused as before
+Panel.types["ntfy.only"] = {"priority": "normal", "off": True, "also": "webpush"}
+Panel.types["console.popup"] = {"priority": "normal", "off": True, "also": "popup"}
+_view, _allowed = Panel.view, Panel.allowed
+Panel.allowed = lambda self, tid, ch: not self.types.get(tid, {}).get("off") or self.types.get(tid, {}).get("also") == ch
+Panel.view = lambda self, items, phone=False: [{**v, "notify": {**v["notify"], "channels": {**v["notify"]["channels"], **({self.types[v["meta"]["notifyType"]]["also"]: True} if self.types.get(v["meta"]["notifyType"], {}).get("also") else {})}}}
+                                               for v in _view(self, items, phone)]
+for nid in ("ntfy.only", "console.popup"):
+    r = svc.send("notify", {"kind": "fyi", "title": f"via {nid}", "notifyId": nid}, {"kind": "session", "who": "t", "via": "mcp"})
+    got = []
+    while (w := cl.get(f"{P}/device/next", headers=DEVH4)).status_code == 200:
+        got.append(w.json()["payload"]["tool"])
+    op = next(p for p in _alert_popups() if p["title"] == f"via {nid}")
+    ok(f"{nid}: Phone push off, still pops in the overlay without a system notification",
+       r["ok"] and r.get("overlayOnly") and r["command"]["command"] == "open_url" and got == ["browser.open"] and op["delivery"]["ok"])
+check("every overlay channel off: refused as before", cl.post(f"{P}/notify", json={"title": "x", "notifyId": "muted.type"}, headers=SESSION).json()["error"]["code"], "denied")
+Panel.view, Panel.allowed = _view, _allowed
+del Panel.types["ntfy.only"], Panel.types["console.popup"]
 old = E.iso(E.ms(E.now_iso()) + (PU.ALERT_KEEP_S + 7200) * 1000)
 PU.sweep(old)  # the open ones close by themselves …
 PU.sweep(E.iso(E.ms(old) + (PU.ALERT_KEEP_S + 60) * 1000))  # … and a day after that they are gone
@@ -989,7 +1018,7 @@ ok("the console's server decided nothing: no decision went to the relay from her
 by_kind = {}
 for p in S.popups(1000):
     d = p.get("delivery") or {}
-    cid = d.get("commandId") if p["kind"] == "alert" else (d.get("overlay") or {}).get("commandId")
+    cid = d.get("commandId") if d.get("how") == "overlay" else (d.get("overlay") or {}).get("commandId")
     c = S.command(cid) if cid else None
     if c:
         by_kind.setdefault(p["kind"], set()).add((c["command"], c["arguments"]["where"], c["arguments"]["url"] == PU.page(p["id"]), c["correlationId"] == f"popup:{p['id']}"))
