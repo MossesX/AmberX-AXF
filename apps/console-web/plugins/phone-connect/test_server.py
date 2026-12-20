@@ -416,10 +416,10 @@ check("presence over the capability", plugin_services.get("axf.phone@1").presenc
 ok("an app at the current version is not outdated", DEV["appVersion"] == "1.0.0" and svc.presence()["appOutdated"] is False and svc.health_probe()["status"] == "ok")
 S.save_device({**S.device(DEV["deviceId"]), "appVersion": "0.2.0"})
 hp = svc.health_probe()
-ok("an old app turns the systems check amber with where to get the new one", svc.presence()["appOutdated"] is True and hp["status"] == "warn" and "axHub → Apps" in hp["details"][0])
+ok("an old app turns the systems check amber with where to get the new one", svc.presence()["appOutdated"] is True and hp["status"] == "warn" and "the console's Apps page" in hp["details"][0])
 import tempfile  # noqa: E402
 _cat = Path(tempfile.mkdtemp(prefix="axf-app-catalog-"))
-os.environ["AXF_APP_CATALOG"] = str(_cat)  # app-catalog@1: where main's CI build of the app is filed for axHub → Apps
+os.environ["AXF_APP_CATALOG"] = str(_cat)  # app-catalog@1: where main's CI build of the app is filed for the console's Apps page
 
 
 def publish(version: str) -> None:
@@ -435,18 +435,18 @@ check("nothing published yet: the release is this console's version, not ready t
 S.save_device({**S.device(DEV["deviceId"]), "appVersion": "0.3.0"})
 hp = svc.health_probe()
 ok("an older phone before the download is there: warned, told it is coming, no install link sent",
-   hp["status"] == "warn" and "not on axHub → Apps yet" in hp["details"][0] and svc.offer_update(S.device(DEV["deviceId"])) is None)
+   hp["status"] == "warn" and "not on the console's Apps page yet" in hp["details"][0] and svc.offer_update(S.device(DEV["deviceId"])) is None)
 dv = next(d for d in cl.get(f"{P}/devices").json()["devices"] if d["deviceId"] == DEV["deviceId"])
 check("the phone's row says its version, the current one and that it is behind", (dv["appVersion"], dv["appLatest"], dv["appOutdated"]), ("0.3.0", svc.APP_VERSION, True))
 publish(svc.APP_VERSION)
 r = svc.offer_update(S.device(DEV["deviceId"]))
 sent = S.command(r["id"]) if r else {}
-ok("published: the phone gets the install link as a notification that opens axHub → Apps",
-   bool(r) and r["ok"] and sent["command"] == "notify" and sent["arguments"]["url"] == svc.APP_URL and svc.APP_VERSION in sent["arguments"]["title"] and svc.app_release()["ready"] is True)
+ok("published: the phone gets the install link as a notification that opens the console's Apps page",
+   bool(r) and r["ok"] and sent["command"] == "notify" and sent["arguments"]["url"] == svc.app_url() == "https://console.amberxai.com/?axf-open=view:axhub-apps" and svc.APP_VERSION in sent["arguments"]["title"] and svc.app_release()["ready"] is True)
 ok("the link is sent once per version", svc.offer_update(S.device(DEV["deviceId"])) is None)
 for _c in S.commands(DEV["deviceId"], limit=1000, open_only=True):  # the notification and its pop-up: off the queue, the tests below take the next call
     svc._finish(_c, E.wire_error("timeout", "test: taken off the queue"), E.now_iso())  # noqa: SLF001
-ok("the systems check now says where to get it", "axHub → Apps → Phone Connect → Download" in svc.health_probe()["details"][0])
+ok("the systems check now says where to get it", "the console's Apps page → Phone Connect → Download" in svc.health_probe()["details"][0])
 check("status carries the release", cl.get(f"{P}/status").json()["app"]["version"], svc.APP_VERSION)
 S.save_device({**S.device(DEV["deviceId"]), "appVersion": svc.APP_VERSION})
 ok("a phone on the current version: no warning, nothing sent", svc.presence()["appOutdated"] is False and svc.offer_update(S.device(DEV["deviceId"])) is None)
@@ -482,7 +482,8 @@ t = phone_answers({"opened": True, "how": "direct", "browser": "chrome"})
 r = cl.post(f"{P}/open-url", json={"url": "https://axhub.amberxai.com/auth/admin/approvals"}, headers=SESSION).json()
 t.join(5)
 ok("open-url: the phone opened it in front", r["ok"] and r["opened"] and r["how"] == "direct" and r["status"] == "done" and "in front" in r["message"])
-check("open-url: Chrome by default, straight to the browser", got[-1]["payload"], {"tool": "browser.open", "arguments": {"url": "https://axhub.amberxai.com/auth/admin/approvals", "where": "browser", "browser": "chrome"}})
+check("open-url: Chrome by default, straight to the browser; the hub's approvals page opens as the console's Approvals screen", got[-1]["payload"],
+      {"tool": "browser.open", "arguments": {"url": "https://console.amberxai.com/?axf-open=view:axhub-approvals", "where": "browser", "browser": "chrome"}})
 t = phone_answers({"opened": True, "how": "notification"})
 r = cl.post(f"{P}/open-url", json={"url": "https://console.amberxai.com/?x=1", "browser": "default"}, headers=SESSION).json()
 t.join(5)
@@ -664,7 +665,26 @@ _over = S.command(ap["delivery"]["overlay"]["commandId"])
 ok("an approval pop-up also opens in the phone's overlay, next to its prompt", ap["delivery"]["how"] == "approval" and ap["delivery"]["overlay"]["ok"]
    and _over["command"] == "open_url" and (_over["arguments"]["url"], _over["arguments"]["where"]) == (PU.page(ap["id"]), "overlay") and _over["correlationId"] == f"popup:{ap['id']}")
 _v = cl.get(f"{P}/popups/{ap['id']}").json()["popup"]
-ok("its page gets which approval to decide and where it is on axHub, nothing more", _v["approval"] == {"approvalId": A1, "hubPage": "https://axhub.amberxai.com/auth/admin/approvals"} and _v["page"] == PU.page(ap["id"]))
+ok("its page gets which approval to decide and its request page in the console's Approvals screen (never the hub's UI), nothing more",
+   _v["approval"] == {"approvalId": A1, "hubPage": f"https://console.amberxai.com/?axf-open=hub.review:{A1}"} and _v["page"] == PU.page(ap["id"]))
+# every link to one of the hub's pages opens the same page in the console; everything else is left as given
+_C, _H = "https://console.amberxai.com", "https://axhub.amberxai.com"
+for _u, _want in ((f"{_H}/auth/admin/approvals", f"{_C}/?axf-open=view:axhub-approvals"), (f"{_H}/auth/admin/approvals/", f"{_C}/?axf-open=view:axhub-approvals"),
+                  (f"{_H}/auth/admin/approvals/{A1}", f"{_C}/?axf-open=hub.review:{A1}"), (f"{_H}/auth/admin/approvals/{A1}?do=deny", f"{_C}/#/approvals/{A1}?do=deny"),
+                  (f"{_H}/auth/admin/approvals/log", f"{_C}/?axf-open=view:axhub-approvals-log"), (f"{_H}/auth/admin/approvals/log?pass=any", f"{_C}/#/approvals/log?pass=any"),
+                  (f"{_H}/#/approvals/{A1}", f"{_C}/#/approvals/{A1}"), (f"{_H}/#/account", f"{_C}/#/account"), (f"{_H}/auth/account", f"{_C}/#/account"), (f"{_H}/apps", f"{_C}/?axf-open=view:axhub-apps"), (f"{_H}/apps/", f"{_C}/?axf-open=view:axhub-apps"),
+                  (f"{_H}/handoff/20261220-101500-ab12", f"{_C}/#/handoff/20261220-101500-ab12"),
+                  # not pages: the feed, a download, another site, a look-alike host, a link with user info, not https
+                  (f"{_H}/auth/admin/approvals.json", None), (f"{_H}/auth/admin/approvals/log.json", None), (f"{_H}/apps.json", None), (f"{_H}/apps/download/phone-connect/phone-connect.apk", None), (f"{_H}/#/nowhere", None),
+                  (f"{_C}/?axf-open=view:builds", None), (f"https://axhub.amberxai.com.evil.example/auth/admin/approvals", None),
+                  (f"https://x@axhub.amberxai.com/auth/admin/approvals", None), ("http://axhub.amberxai.com/auth/admin/approvals", None), ("", None)):
+    check(f"console_link: {_u or '(empty)'}", PU.console_link(_u), _want or _u)
+check("console_link: not text", PU.console_link(None), None)
+_n1 = svc.send("notify", {"kind": "fyi", "title": "Approve the deploy", "url": f"{_H}/auth/admin/approvals/{A1}", "notifyId": "phone-connect.direct"}, AP.BY)
+check("a notification's approvalUrl reaches the phone as the console's request page", S.command(_n1["id"])["arguments"]["url"], f"{_C}/?axf-open=hub.review:{A1}")
+_g = {"priority": "normal", "actions": [{"label": "Review", "target": f"{_H}/auth/admin/approvals/{A1}", "kind": "approve"}]}
+check("an alert pop-up's buttons open the console's Approvals screen", [b.get("target") for b in PU.alert_spec({"title": "t", "url": f"{_H}/auth/admin/approvals"}, _g)["buttons"]],
+      [f"{_C}/?axf-open=hub.review:{A1}", f"{_C}/?axf-open=view:axhub-approvals", None])
 check("a tap with no answer from the hub decides nothing", cl.post(f"{P}/popups/{ap['id']}/answer", json={"button": "approve"}, headers=PERSON).json()["error"]["code"], "denied")
 check("a session never records a decision, whatever it says the hub answered", cl.post(f"{P}/popups/{ap['id']}/answer", json={"button": "approve", "relay": {"ok": True, "state": "approved"}}, headers=SESSION).json()["error"]["code"], "denied")
 _n = len(relayed)
