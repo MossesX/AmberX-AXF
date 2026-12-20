@@ -37,5 +37,11 @@ export const appMenu: NonNullable<AxfWebLibrary['appMenu']> = [
       { id: 'chatgpt-code', label: 'Make a connect code', icon: 'key', action: 'mcpchatgpt.code' },
       { id: 'chatgpt-copy', label: 'Copy the MCP server address', icon: 'copy', action: 'mcpchatgpt.copy-url' },
     ],
+  }, {
+    id: 'account', label: 'Your account', icon: 'user',
+    items: [
+      { id: 'account-password', label: 'Change password', icon: 'key', action: 'nav:mcp-account' },
+      { id: 'account-settings', label: 'Account settings', icon: 'settings', action: 'settings.open:mcp' },
+    ],
   }] },
 ];
