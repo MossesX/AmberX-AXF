@@ -17,7 +17,8 @@ and ChatGPT parts are the `mcp-client` console plugin.
    ```
    Fill in every `CHANGE_ME`. Each secret is new for this hub and never copied from Brett's `~/hub/.env` or the main
    axHub's Coolify env. Generate each one with
-   `openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 48`.
+   `openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 48`, except `AXHUB_VAULT_KEY`, which must decode to
+   exactly 32 bytes: `openssl rand -base64 32` (the hub won't start with any other length).
    Set `JAMES_AXHUB_IMAGE` to the axHub server image tag (the same build Brett's hub runs).
 3. **Start it:**
    ```bash
