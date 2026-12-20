@@ -15,7 +15,9 @@ import type { AxfRuntime } from '@console/axf/core';
 import { Button, Container, Icon, Meter, Note, SelectField, Switch, TextField, useControlTargets, useRuntime, type ControlTargetDef } from '@console/axf/react';
 import { FILES_VIEW, capBytes, capGb, filesOn, formatBytes, jamesApi, type FileRow, type JamesGallery, type JamesStatus } from './hubFiles';
 import { ACCENTS, LANDING_VIEW, LINK_ICONS, landingApi, landingPage, saveNow, type Accent, type Landing } from './landing';
+import { DESK_EDITING_ATTR, DESK_ICON_ATTR } from './jamesSpots';
 import { LAUNCHER_ATTR } from './shell';
+import { viewingAs } from './viewAsJames';
 import './desktop.css';
 
 export const DESKTOP_TITLE = 'Desktop';
@@ -94,9 +96,19 @@ async function saveDesktop(rt: AxfRuntime, d: Desktop, done: string): Promise<bo
   if (ok && desk.draft) setDesk({ draft: clone(savedDesktop() ?? d) });
   return ok;
 }
-/** Picks what the page shows: the landing page, the desktop or the shell (saved, so it stays picked). */
+const HOME_SHOWS: Record<Home, string> = { landing: 'The landing page shows.', desktop: 'The desktop shows.', shell: 'The shell shows: everything in one screen.' };
+/**
+ * Picks what the page shows: the landing page, the desktop or the shell (saved, so it stays picked). While Brett's
+ * admin login is viewing as James (read-only) the pick opens in this browser only and nothing of James's is saved.
+ */
 export async function setHome(rt: AxfRuntime, home: Home): Promise<boolean> {
-  return saveNow(rt, { home } as Partial<Landing>, home === 'desktop' ? 'The desktop shows.' : home === 'shell' ? 'The shell shows: everything in one screen.' : 'The landing page shows.');
+  if (await viewingAs.load()) {
+    if (!landingPage.get().saved) await landingPage.load();
+    if (!landingPage.show(home)) return false;
+    rt.toast(`${HOME_SHOWS[home]} Viewing as James: his own pick is not changed.`, 'info', DESKTOP_TITLE);
+    return true;
+  }
+  return saveNow(rt, { home } as Partial<Landing>, HOME_SHOWS[home]);
 }
 async function editIcons(rt: AxfRuntime, fn: (d: Desktop) => string | void, done: string | (() => string)): Promise<boolean> {
   const cur = await currentDesktop();
@@ -127,6 +139,14 @@ export function registerDesktopActions(rt: AxfRuntime): void {
     open(); void setHome(rt, h);
   }, { label: 'Pick what James sees: landing, desktop or shell', params: true, effect: 'write' });
   rt.actions.register('mcpdesktop.edit', () => { open(); void currentDesktop().then((d) => { if (d) setDesk({ editing: true, draft: clone(d) }); }); }, { label: 'Desktop: edit it (names, colours, pins, links, wallpaper)', effect: 'navigate' });
+  rt.actions.register('mcpdesktop.edit-icon', ([...w]) => {
+    open();
+    void currentDesktop().then((d) => {
+      const x = d && findIcon(d, w.join(':'));
+      if (!d || !x) { rt.toast(`No icon "${w.join(':')}" on the desktop.`, 'warning', DESKTOP_TITLE); return; }
+      setDesk(desk.editing && desk.draft ? { selected: x.id } : { editing: true, draft: clone(d), selected: x.id });
+    });
+  }, { label: 'Desktop: edit one icon (its name): opens the editor on it', params: true, effect: 'navigate' });
   rt.actions.register('mcpdesktop.done', () => setDesk({ editing: false, draft: null, selected: '' }), { label: 'Desktop: stop editing', effect: 'navigate' });
   rt.actions.register('mcpdesktop.launch', ([...w]) => {
     void currentDesktop().then((d) => { const x = d && findIcon(d, w.join(':')); if (!x) { rt.toast(`No icon "${w.join(':')}" on the desktop.`, 'warning', DESKTOP_TITLE); return; } launch(rt, x.to); });
@@ -255,7 +275,7 @@ function Tile({ x, rt, d, drag, setDrag, editing, selected, onPlace }: TileProps
   const dragging = drag?.id === x.id && drag.moved;
   const target = drag?.moved && drag.id !== x.id && drag.over ? d.icons.filter((i) => i.id !== drag.id)[drag.over.index]?.id === x.id : false;
   return (
-    <li className={`axp-hub-landing-desk-cell${editing ? ' is-editing' : ''}${dragging ? ' is-dragging' : ''}${target ? ' is-drop-before' : ''}${selected ? ' is-selected' : ''}`} data-axp-desk-icon={x.id}>
+    <li className={`axp-hub-landing-desk-cell${editing ? ' is-editing' : ''}${dragging ? ' is-dragging' : ''}${target ? ' is-drop-before' : ''}${selected ? ' is-selected' : ''}`} {...{ [DESK_ICON_ATTR]: x.id, [DESK_EDITING_ATTR]: editing ? 'yes' : 'no' }}>
       <Button tone="quiet" id={`mcpdesktop-icon-${x.id}`} aria-label={editing ? `Edit ${x.label}` : `Open ${x.label}`} title={`${x.label} (drag to arrange; Alt+arrows move it)`}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => update(null)} onKeyDown={key}
         onClick={() => { if (dragged.current) { dragged.current = false; return; } if (editing) setDesk({ selected: selected ? '' : x.id }); else launch(rt, x.to); }}>

@@ -90,11 +90,13 @@ Releases (Dec 20 2026, app 0.4.0: the bubble's web panel, pop-ups as a floating 
   console expects). `test.py` fails when they differ.
 - **Build and publish:** nothing is built by hand. The merge to main runs `android.yml`: it builds the APK signed with
   the stable key (the run number is the `versionCode`, so it installs over the last one), bundles it in `app-apks`, and
-  the console files it in the app catalog (app-catalog@1). Brett installs from axHub → Apps → Phone Connect → Download
-  (https://axhub.amberxai.com/apps), the same place as every release before.
+  the console files it in the app catalog (app-catalog@1). Brett installs from the console's Apps page → Phone Connect →
+  Download (`https://console.amberxai.com/?axf-open=view:axhub-apps`, `app_url()`); nothing points at the hub's old
+  `/apps` page any more, and a stale link to it sent to the phone opens the console's page (`console_link`). CI keeps
+  publishing the catalog and the APKs where it always did.
 - **The install link goes to the phone by itself:** on a hello from a paired phone whose app is older, once the catalog
   holds this version or newer, the console sends one notification ("Phone Connect 0.4.0 is ready: tap to install") whose
-  tap opens the Apps page (`offer_update`; once per version, held for a phone that is away; notification type
+  tap opens the console's Apps page (`offer_update`; once per version, held for a phone that is away; notification type
   `phone-connect.direct`). Before the download is there nothing is sent.
 - **The console shows it:** Settings → Plugins → Phone Connect → Phones: each phone's chip says `app 0.4.0 · up to date`
   or `app 0.3.0 · update to 0.4.0`, with a note and a **Send install link** button (the `open-url` route: REST

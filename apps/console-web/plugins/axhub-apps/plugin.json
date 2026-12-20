@@ -1,29 +1,64 @@
 {
   "$axf": "plugin@1",
   "id": "ai.amberx.axf.console.axhub-apps",
-  "name": "axHub apps",
-  "version": "0.1.0",
+  "name": "Apps",
+  "version": "0.2.0",
   "kind": "module",
   "apiLevel": 1,
   "author": "Brett",
-  "description": "The hub's app catalog inside the console: every app the framework's CI has built, with the latest build, earlier builds, sizes, times and a download link each (the download is the hub's own path, so the hub decides who may), read through the console's hub-pages relay. Module axHub (the hub's own pages inside the console, folded from apps/axhub-web Nov 20 2026). Only a wall admin's browser may use it; uninstalling it removes only these pages.",
+  "description": "The console's Apps page: every app the framework's CI has built, from the console's own copy of the app catalog (apps.json + the APKs), the app built last first, with name, version, build number and build time, and earlier builds. Download hands the phone the APK from the console itself through a short-lived ticket address, so opening the finished download installs it; the page needs nothing from the hub's web UI. Uninstalling it removes only this page and its routes.",
   "targets": [
     "axf-console"
   ],
   "provides": [
     "view:axhub-apps",
-    "action:axhub-apps.open"
+    "action:axhub-apps.open",
+    "action:axhub-apps.refresh",
+    "action:axhub-apps.download"
   ],
   "optional": [],
-  "scopes": [],
+  "scopes": [
+    "ROUTES"
+  ],
   "enabledByDefault": true,
   "commands": {
     "$axf": "plugin-commands@1",
-    "auto": true
+    "auto": true,
+    "items": [
+      {
+        "route": "GET /catalog",
+        "id": "catalog",
+        "title": "App catalog",
+        "readOnly": true,
+        "description": "Every app CI has built, the app built last first: name, project, latest build (version, build number, build time, size, file) and earlier builds."
+      },
+      {
+        "route": "POST /ticket",
+        "id": "download-link",
+        "title": "Download link for an app",
+        "description": "A short-lived download address (10 minutes) for one build of one app: project, and file for an earlier build (none = the latest). Opening it on the phone downloads the APK; opening the finished download installs it.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "project": {
+              "type": "string",
+              "description": "The app's project name, e.g. phone-connect"
+            },
+            "file": {
+              "type": "string",
+              "description": "An earlier build's file name from the catalog; leave out for the latest"
+            }
+          },
+          "required": [
+            "project"
+          ]
+        }
+      }
+    ]
   },
   "builtWith": {
-    "model": "opus",
-    "builtAt": "2026-11-20"
+    "model": "fable",
+    "builtAt": "2026-12-20"
   },
   "tabable": {
     "view": "axhub-apps",
@@ -43,8 +78,9 @@
   "opens": "main",
   "settingsTab": {
     "default": true,
-    "label": "axHub apps",
+    "label": "Apps",
     "icon": "download",
     "order": 73
-  }
+  },
+  "deviceRoutes": true
 }

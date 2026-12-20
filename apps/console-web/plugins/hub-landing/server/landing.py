@@ -11,6 +11,9 @@ plugin at /api/plugins/hub-landing/landing/.
   *      james/…              Brett's console reaching James's hub: his files, galleries, page and storage cap
                               (server/hub_files.py, james_router)
 
+  POST   landing/admin/view-as   Brett's admin login opens James's app as James sees it, read-only (server/
+                              admin_auth.py: while it is on, every change on these routes is refused; view-as/stop ends it)
+
   GET    landing/two-step     James's two-step sign-in and the login slow-down (server/login_guard.py; start, turn-on,
                               verify, turn-off), and admin/login behind the same slow-down-then-pause throttle
 

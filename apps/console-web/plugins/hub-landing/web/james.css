@@ -1,0 +1,14 @@
+/*
+ * James's app (jamesContextMenu.tsx, assets/james-app.json; Brett, Dec 20 2026): none of the Dev Console's chrome on
+ * any of his pages. The app's own defaults and skin already hide these slots; these rules keep them off the page
+ * whatever a saved choice says. Hiding only: nothing here sizes, colours or restyles anything.
+ */
+/* No top banner (its widgets go with it) and no plugin banners. */
+:root[data-axp-hub-app] .fx-frame > .fx-banner,
+:root[data-axp-hub-app] .fx-frame > .fx-frame-banners { display: none }
+/* No toolbar (its widgets go with it). */
+:root[data-axp-hub-app] .fx-shell > .fx-region--toolbar { display: none }
+/* The only right-click menu is James's own: the Dev Console's menu box never shows. */
+:root[data-axp-hub-app] .fx-ctx:not([data-axp-hub-ctx]) { display: none }
+/* No Dev Console settings gear above his pages (it names Settings → Plugins, which his app does not have). */
+:root[data-axp-hub-app] .cw-plugin-host__bar { display: none }

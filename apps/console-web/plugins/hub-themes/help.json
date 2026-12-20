@@ -1,0 +1,42 @@
+{
+  "$axf": "asset@1",
+  "type": "help",
+  "id": "hub-themes-help",
+  "name": "Themes (James's hub) help",
+  "version": "1.0.0",
+  "description": "Help mode entries for the colour theme picker of James's hub.",
+  "author": "AmberX AXF",
+  "tags": [
+    "help"
+  ],
+  "data": {
+    "scope": "plugin:hub-themes",
+    "entries": [
+      {
+        "target": "panel:hubthemes.picker",
+        "title": "Colour theme",
+        "text": "Pick the colours of your whole hub from 20 ready-made themes, 10 light and 10 dark. Your pick is saved and stays after a reload.",
+        "kind": "control"
+      },
+      {
+        "target": "hubthemes-default",
+        "title": "Default",
+        "text": "Goes back to your hub's own colours.",
+        "kind": "button"
+      },
+      {
+        "target": "action:hubthemes.pick",
+        "title": "Use a colour theme",
+        "text": "Puts one of the 20 themes on every page of your hub.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:hubthemes.default",
+        "title": "Default colours",
+        "text": "Puts your hub's own colours back on.",
+        "kind": "menu-item"
+      }
+    ],
+    "intros": []
+  }
+}

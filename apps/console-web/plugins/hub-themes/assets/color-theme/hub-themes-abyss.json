@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "hub-themes-abyss",
+  "name": "Abyss (dark)",
+  "version": "1.0.0",
+  "description": "Deep sea teal with an aqua accent. One of the ready-made colour themes of James's hub (hub-themes plugin), made for his app only.",
+  "author": "AmberX AXF",
+  "tags": [
+    "james",
+    "hub-app",
+    "app:axhub-james-web",
+    "hub-themes",
+    "dark"
+  ],
+  "data": {
+    "scheme": "dark",
+    "tokens": {
+      "bg": "#0b1519",
+      "surface": "#0f1f24",
+      "surface2": "#14282e",
+      "surface3": "#1c3740",
+      "text": "#eaeef0",
+      "muted": "#adbdc2",
+      "border": "#22434f",
+      "accent": "#55dbe7",
+      "accentText": "#0b0c0e",
+      "accentSoft": "rgba(85,219,231,0.16)",
+      "danger": "#e97067",
+      "success": "#74dca8",
+      "warning": "#f2bc5f",
+      "info": "#63a8ee",
+      "focus": "#55dbe7",
+      "shadow": "rgba(0,0,0,0.5)"
+    }
+  }
+}

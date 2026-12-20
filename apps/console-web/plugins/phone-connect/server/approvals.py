@@ -61,7 +61,7 @@ def tick(at: str = "") -> dict[str, Any]:
         return _note({"ok": True, "watching": False, "message": "Approval prompts are switched off."}, at)
     d = svc.default_device()
     if not d or not E.is_online(d, at):
-        return _note({"ok": True, "watching": False, "message": "No phone is online, so approvals wait in the console and on axHub."}, at)
+        return _note({"ok": True, "watching": False, "message": "No phone is online, so approvals wait in the console's Approvals screen."}, at)
     relay = svc._relay()  # noqa: SLF001
     if relay is None or not hasattr(relay, "pending"):
         return _note({"ok": False, "watching": False, "code": "unavailable", "message": "The approvals banner plugin is off, so the console can't read what waits on axHub."}, at)
@@ -106,7 +106,7 @@ def tick(at: str = "") -> dict[str, Any]:
         S.save_approvals({"pushed": pushed})
     for aid in pushed_now:
         S.log({"at": at, "op": "approval-push", "approvalId": aid})
-    return _note({"ok": not errors, "watching": True, "via": via, "waiting": len(items), "pushed": pushed_now,
+    return _note({"ok": not errors, "watching": True, "via": via, "waiting": len(items), "pushed": pushed_now, "page": P.approvals_page(),
                   "message": errors[0] if errors else f"{len(items)} waiting on axHub, {len(pushed_now)} new on the phone."}, at)
 
 
