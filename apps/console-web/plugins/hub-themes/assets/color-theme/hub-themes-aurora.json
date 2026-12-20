@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "hub-themes-aurora",
+  "name": "Aurora (dark)",
+  "version": "1.0.0",
+  "description": "Night violet with a green aurora accent. One of the ready-made colour themes of James's hub (hub-themes plugin), made for his app only.",
+  "author": "AmberX AXF",
+  "tags": [
+    "james",
+    "hub-app",
+    "app:axhub-james-web",
+    "hub-themes",
+    "dark"
+  ],
+  "data": {
+    "scheme": "dark",
+    "tokens": {
+      "bg": "#0e0c17",
+      "surface": "#141221",
+      "surface2": "#1b172b",
+      "surface3": "#25203c",
+      "text": "#ebeaf0",
+      "muted": "#b0adc2",
+      "border": "#2d2749",
+      "accent": "#5ae2b5",
+      "accentText": "#0b0c0e",
+      "accentSoft": "rgba(90,226,181,0.16)",
+      "danger": "#e97067",
+      "success": "#74dca8",
+      "warning": "#f2bc5f",
+      "info": "#63a8ee",
+      "focus": "#5ae2b5",
+      "shadow": "rgba(0,0,0,0.5)"
+    }
+  }
+}

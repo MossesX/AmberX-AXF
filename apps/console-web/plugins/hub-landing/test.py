@@ -409,8 +409,8 @@ check("no application menu, banner, widgets or toolbar; its own look, right-clic
 # ── James's app runs no Dev Console plugin and none of its settings interface (Brett, Dec 20 2026) ─────────────────
 print("james's app has only its own plugins and its own settings")
 _own = _app["plugins"]["own"]
-check(_app["plugins"]["others"] is False and _own == ["hub-landing", "hub-files", "hub-gallery", "hub-chatgpt", "mcp-client"],
-      "the app config names James's own plugins (landing / desktop / shell, files, gallery, ChatGPT setup, change password) and switches every other one off")
+check(_app["plugins"]["others"] is False and _own == ["hub-landing", "hub-files", "hub-gallery", "hub-chatgpt", "hub-themes", "mcp-client"],
+      "the app config names James's own plugins (landing / desktop / shell, files, gallery, ChatGPT setup, themes, change password) and switches every other one off")
 check(all((HERE.parent / f / "plugin.json").exists() for f in _own), "every one of them is a plugin in the image")
 _views = {v for f in _own for v in json.loads((HERE.parent / f / "plugin.json").read_text())["provides"] if v.startswith("view:")}
 check({"view:mcp-landing", "view:mcp-files", "view:mcp-gallery", "view:mcp-shares", "view:mcp-chatgpt", "view:mcp-account"} <= _views,
@@ -478,8 +478,16 @@ check(_sa["data"].get("levels") is True and _sa["data"].get("defaultLevel") == "
       "its settings asset turns the level toolbar on (Simple / Basic / Developer / Administrator), and everything of his shows at Simple")
 _tabs_everywhere = {"appearance", "plugins", "general", "hub-landing", "theme-manager", "console"}
 _sp_ = _st["plugins"]
-check(_st["tab"]["id"] not in _tabs_everywhere and _sp_["tab"]["id"] not in _tabs_everywhere and all(x not in json.dumps(_st).lower() for x in ("theme", "appearance", "skin", "console.amberxai")),
-      "its tab and its Plugins section are not the Dev Console's and name no theme, appearance or skin")
+# the only colours in his settings are his own Themes plugin's tab (hub-themes), never the Dev Console's pickers
+_st_but_themes = {**_st, "plugins": {**_st["plugins"], "tabs": {f: t for f, t in _st["plugins"]["tabs"].items() if f != "hub-themes"}}}
+check(_st["tab"]["id"] not in _tabs_everywhere and _sp_["tab"]["id"] not in _tabs_everywhere and all(x not in json.dumps(_st_but_themes).lower() for x in ("theme", "appearance", "skin", "console.amberxai")),
+      "its tab and its Plugins section are not the Dev Console's and name no theme, appearance or skin (but his own Themes plugin's tab)")
+_tt = _st["plugins"]["tabs"]["hub-themes"]
+check(_tt["from"] == "hub-themes" and _tt["panels"] == ["hub-themes.picker"] and "open" not in _tt,
+      "his Themes tab takes only the plugin's colour theme picker (no install and uninstall, no Dev Console theme manager)")
+_lf = _app["look"]["from"]
+check(list(_lf) == ["color-theme"] and _lf["color-theme"]["plugins"] == ["hub-themes"] and _lf["color-theme"]["tag"] == "app:axhub-james-web",
+      "the app takes only colour themes from its own plugins: tagged for his app, from the Themes plugin")
 check(sorted(_sp_["tabs"]) == sorted(_own) and all(t["label"] and t["icon"] and t["about"] and t["from"] and isinstance(t["panels"], list) for t in _sp_["tabs"].values()),
       "the Plugins section names one tab for every one of his plugins (what it is called, what it is for), and no other")
 # the plugin sections it takes are real ones, and none is Brett's (admin login and password, backups, deploy, install)
@@ -487,8 +495,8 @@ _web_of = {f: "".join(x.read_text() for x in sorted((HERE.parent / f / "web").gl
 _named = [(f, pid) for f, t in _sp_["tabs"].items() for pid in t["panels"]]
 check(all(f"id: '{pid}'" in _web_of[f] for f, pid in _named), "every plugin section named for James is a section that plugin really has")
 _not_his = ("admin", "lifecycle", "backup", "hub-landing.james", "storage", "servers")
-check(_named == [("mcp-client", "mcp-client.account")] and not any(x in pid for _, pid in _named for x in _not_his),
-      "the only plugin section taken is his own change-password form: no admin login or admin password, no backups, no install or uninstall")
+check(_named == [("hub-themes", "hub-themes.picker"), ("mcp-client", "mcp-client.account")] and not any(x in pid for _, pid in _named for x in _not_his),
+      "the only plugin sections taken are his colour theme picker and his own change-password form: no admin login or admin password, no backups, no install or uninstall")
 check(all(not t.get("open") or t["open"].split(":")[0] in ("mcplanding.edit", "mcpshell.go") for t in _sp_["tabs"].values()) and "admin" not in json.dumps([_st["tab"], _sp_["tab"], _sp_["tabs"]]).lower(),
       "a plugin tab's button runs one of James's own commands, and nothing James reads there says admin")
 _js_ = (WEB / "jamesSettings.tsx").read_text()
@@ -554,6 +562,7 @@ const consoleSettings = () => {
   plugin('hub-files', [['hub-files.storage', 'File storage'], ['hub-files.lifecycle', 'Install & uninstall']]);
   plugin('hub-gallery', [['hub-gallery.lifecycle', 'Install & uninstall']]);
   plugin('hub-chatgpt', [['hub-chatgpt.lifecycle', 'Install & uninstall']]);
+  plugin('hub-themes', [['hub-themes.picker', 'Colour theme'], ['hub-themes.lifecycle', 'Install & uninstall']]);
   plugin('mcp', [['mcp.servers', 'MCP servers'], ['mcp-client.account', 'Your account: change password'], ['mcp-client.lifecycle', 'Install & uninstall']]);
   plugin('build-studio', [['build-studio.rules', 'Rules']]);
 };

@@ -22,6 +22,7 @@ import type { AssetType, AxfRuntime, MenuItem } from '@console/axf/core';
 import { MenuList, MenuScroll, useMenuFit, useRuntime } from '@console/axf/react';
 import jamesApp from '../assets/james-app.json';
 import { APP_ATTR } from './app';
+import { onPluginList, pluginOn } from './jamesSettings';
 import { LAUNCHER_ATTR, shellPages } from './shell';
 import './james.css';
 
@@ -33,7 +34,9 @@ export const JAMES_CTX_SLOT = 'app.frame.cover';
 interface AssetDoc { type: string; id: string; data: Record<string, unknown> }
 const CTX = jamesApp.contextMenu.asset as unknown as AssetDoc;
 const CTX_DATA = CTX.data as { showIcons?: boolean; showShortcuts?: boolean; targets: Record<string, MenuItem[]> };
-const LOOK = jamesApp.look as unknown as { skin: string; defaults: Record<string, string>; assets: AssetDoc[] };
+/** `from`: asset types the app also takes from its own plugins (a tag for the app, registered by a plugin that is on). */
+interface LookFrom { plugins: string[]; tag: string }
+const LOOK = jamesApp.look as unknown as { skin: string; defaults: Record<string, string>; from?: Record<string, LookFrom>; assets: AssetDoc[] };
 /** Widget hosts whose attachments are taken off (the banner's and the toolbar's widgets). */
 const WIDGET_HOSTS = ['banner', 'toolbar'] as const;
 /** Caps on putting things back, so two parts that disagree can never loop. */
@@ -78,15 +81,31 @@ export function applyJamesApp(rt: AxfRuntime): void {
       if (skin && may && rt.skinAt().id !== skin && skins < MAX_FIXES) { skins++; rt.useSkin(true, skin); }
       const active = rt.getState().active as Record<string, string | undefined>;
       const back: Record<string, string> = {};
-      for (const [t, id] of Object.entries(LOOK.defaults)) if (own[t]?.includes(id) && !own[t].includes(active[t] ?? '')) back[t] = id;
+      for (const [t, id] of Object.entries(LOOK.defaults)) if (own[t]?.includes(id) && !own[t].includes(active[t] ?? '') && !fromPlugin(rt, t, active[t])) back[t] = id;
       if (Object.keys(back).length && picks < MAX_FIXES) { picks++; rt.swapAll(back); }
       for (const t of jamesApp.hidden) if (rt.can('assets.swap') && !rt.slotHidden(t as AssetType) && hides < MAX_FIXES) { hides++; rt.setSlotHidden(t as AssetType, true); }
     } finally { busy = false; }
   };
   hold();
   rt.subscribe(hold);
+  // a plugin switched off: what it gave the app (look.from) is no longer the app's own, so the default goes back on
+  onPluginList(hold);
   for (const fn of watchers) fn();
   rt.terminal.log('libraries', `${jamesApp.name}: no banner, no widgets, no toolbar, its own look (${skin || 'its own themes'}) and its own right-click menu`);
+}
+
+/**
+ * An asset the app takes from one of its own plugins (look.from): tagged for the app and registered by a plugin the
+ * app names that is switched on. While the plugin list is still being read it counts, so a reload never drops a pick
+ * before the list says the plugin is off.
+ */
+export function fromPlugin(rt: AxfRuntime, type: string, id: string | undefined): boolean {
+  const rule = LOOK.from?.[type];
+  if (!rule || !id) return false;
+  const a = rt.registry.list(type as AssetType).find((x) => x.id === id) as ({ tags?: string[]; __origin?: string } & AssetDoc) | undefined;
+  const origin = a?.__origin;
+  if (!a || !origin || !a.tags?.includes(rule.tag) || !rule.plugins.includes(origin)) return false;
+  return pluginOn(origin) !== false;
 }
 
 let started = false;

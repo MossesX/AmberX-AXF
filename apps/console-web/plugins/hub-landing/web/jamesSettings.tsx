@@ -81,6 +81,14 @@ const pluginList = {
 };
 const usePluginList = (): PluginStatus[] | null | undefined => useSyncExternalStore(pluginList.subscribe, pluginList.get);
 
+/** Is one of James's plugins switched on right now? undefined while the plugin list hasn't been read yet (or didn't load). */
+export function pluginOn(folder: string): boolean | undefined {
+  const list = pluginList.get();
+  return list ? list.some((p) => p.folder === folder && p.enabled) : undefined;
+}
+/** Call `fn` whenever the plugin list is read again (a plugin switched on or off). */
+export const onPluginList = (fn: () => void): (() => void) => pluginList.subscribe(fn);
+
 /* ---------- what the tabs show ---------- */
 
 /** Runs one of James's own commands from a settings button: the settings dialog closes, the page it opens shows. */
