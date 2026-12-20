@@ -59,7 +59,20 @@ export interface PipelineStep {
   checks: string[];
   status: StepStatus; done: boolean; result: string; createdAt: string; updatedAt: string;
   doneMeans: string[]; brief: string;
+  /** model assignment (Dec 19 2026): `model` above is the model the step runs on (never blank): its pick by hand, else
+   *  the build's pick, else the splitter's own pick. `modelPick` = what was picked by hand for the step ('' = nothing),
+   *  `modelFrom` = who decided, `modelWhy` = the reason in words; `runsOn` = the same with the splitter's suggestion. */
+  modelPick: string; modelFrom: ModelSource; modelWhy: string; runsOn: StepModel;
 }
+
+/** Who decided a step's model: `step` = picked by hand for the step, `build` = the build's pick (its default), `auto` =
+ *  the splitter (model-policy@1's word list over the step's title and text; server model.advise_model). */
+export type ModelSource = 'step' | 'build' | 'auto';
+/** The model one step runs on and why (server model.step_model). `suggested` is always the splitter's own pick. */
+export interface StepModel { model: string; source: ModelSource; why: string; suggested: string; suggestedWhy: string }
+/** The build's line of the Model dialog (server model.build_model): `model` = the pick by hand ('' = the splitter picks
+ *  per step), `suggestedWhy` = how many steps the splitter gives Fable, `runs` = steps per model as they stand. */
+export interface BuildModels { model: string; source: 'build' | 'auto'; suggested: string; suggestedWhy: string; runs: Record<string, number> }
 
 /** The brake (`control` in `state` and `pipeline/next`; server model.control): while paused nothing new starts, and at
  *  most `cap` builds are in the pipeline at once (builds at once: a Build Studio setting, POST pipeline/cap, within

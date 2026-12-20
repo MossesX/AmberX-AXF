@@ -127,6 +127,21 @@ if server_tests.exists():
     exec(compile(server_tests.read_text(), str(server_tests), "exec"), ns)  # noqa: S102 — our own test file
     passed += ns.get("_passed", 0)
 
+# ---- the overlay menu (overlay-menu@1): its own two test files, each in its own process and data folder -------------------
+
+import subprocess  # noqa: E402
+
+OWN_ENV = ("AXF_STATE", "AXF_PLUGINS_DATA_DIR", "AXF_PHONE_CONNECT_ORIGIN", "AXF_PHONE_CONNECT_APPROVALS")  # each file sets its own
+for part in ("test_overlay_menu.py", "server/test_overlay_menu.py"):
+    run = subprocess.run([sys.executable, str(HERE / part)], capture_output=True, text=True, timeout=600,
+                         env={k: v for k, v in os.environ.items() if k not in OWN_ENV})
+    said = (run.stdout.strip().splitlines() or [""])[-1]
+    if run.returncode == 0 and ("checks passed" in said or "skipped" in said):
+        passed += 1
+        print(f"  {part}: {said}")
+    else:
+        failed.append(f"{part} (exit {run.returncode})\n{(run.stdout + run.stderr).strip()[-3000:]}")
+
 if failed:
     print(f"phone-connect: {len(failed)} FAILED, {passed} passed")
     for f in failed:

@@ -126,8 +126,54 @@ function PhonesPane({ reload }: { reload: () => Promise<void> }) {
   return <div>{list.map((d) => <DeviceRow key={d.deviceId} d={d} reload={load} />)}</div>;
 }
 
-type FeatureSettings = { features: Record<string, boolean>; catalog: Record<string, Feature>; layout?: string };
+/** The console's axHub owner sign-in as the server tells it: set or not, as whom, from where. Never the password. */
+interface HubSignInState { set: boolean; user: string; source: '' | 'settings' | 'env'; canSave: boolean }
+type FeatureSettings = { features: Record<string, boolean>; catalog: Record<string, Feature>; layout?: string; hubSignIn?: HubSignInState };
 const layoutOf = (s: FeatureSettings) => s.layout ?? 'tabs';
+
+/**
+ * The console's axHub owner sign-in: what the approvals watcher reads the hub with, so approvals waiting on axHub reach
+ * the phone with no console open. Typed here by Brett only (the server takes it from his signed-in browser, never a
+ * session); it goes to the console's credential store and is never sent back: only whether it is set, and as whom.
+ */
+function HubSignIn({ value, reload }: { value?: HubSignInState; reload: () => Promise<void> }) {
+  const [user, setUser] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState('');
+  const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
+  const send = async (what: 'save' | 'clear') => {
+    setBusy(what);
+    const r = await phone<{ hubSignIn?: HubSignInState & { message?: string } }>('settings', { hubSignIn: what === 'clear' ? { clear: true } : { user, password } });
+    setBusy('');
+    setPassword('');
+    setMsg(r.error ? { text: r.error.message, ok: false } : { text: r.hubSignIn?.message ?? 'Saved.', ok: true });
+    if (!r.error) setUser('');
+    await reload();
+  };
+  return (
+    <div className={P}>
+      <h3 className="fx-eyebrow">axHub sign-in</h3>
+      <div className={`${P}__line`}>
+        <Chip tone={value?.set ? 'success' : 'warning'}>{value?.set ? `Signed in as ${value.user}` : 'Not set'}</Chip>
+        {value?.set && value.source === 'env' ? <span className={`${P}__muted`}>From the console's own env file.</span> : null}
+      </div>
+      <p className={`${P}__muted`}>The console reads what waits on axHub with this axHub admin account, so approvals and veto countdowns pop on your phone with no console open. Only you can set it, here; it is kept in the console's credential store and never shown again.</p>
+      {value?.canSave === false ? <Note tone="warning">This console has no credential store, so it can't be saved here.</Note> : (
+        <>
+          <TextField className={`${P}__field`} label="axHub user" value={user} onChange={setUser} autoComplete="username" name="axhub-relay-user" placeholder={value?.set ? value.user : 'an axHub admin account'} />
+          <TextField className={`${P}__field`} label="Password" type="password" value={password} onChange={setPassword} autoComplete="current-password" name="axhub-relay-password" />
+          <div className={`${P}__line`}>
+            <Button tone="primary" icon="check" busy={busy === 'save'} disabled={!!busy || !user.trim() || !password} onClick={() => void send('save')}>Save sign-in</Button>
+            {value?.set && value.source === 'settings' ? (
+              <Button tone="ghost" icon="x" busy={busy === 'clear'} disabled={!!busy} confirm="Remove the console's axHub sign-in? New approvals stop reaching the phone." onClick={() => void send('clear')}>Remove</Button>
+            ) : null}
+          </div>
+        </>
+      )}
+      {msg ? <Note tone={msg.ok ? 'success' : 'warning'}>{msg.text}</Note> : null}
+    </div>
+  );
+}
 
 function FeaturesPane({ st }: { st: Status | null }) {
   const [s, setS] = useState<FeatureSettings | null>(null);
@@ -148,6 +194,7 @@ function FeaturesPane({ st }: { st: Status | null }) {
           onChange={async (layout) => { await phone('settings', { layout }); await load(); }} />
       </div>
       {s.features.approval !== false && watcher && !watcher.ok && <Note tone="warning">New approvals are not reaching the phone: {watcher.message}</Note>}
+      <HubSignIn value={s.hubSignIn} reload={load} />
       <p className={`${P}__muted`}>New axHub approvals and veto countdowns pop up on the phone with Approve and Deny, also while no console is open. Approve and Deny are never commands: an approval on the phone is decided only by your tap there.</p>
     </div>
   );

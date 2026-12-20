@@ -7,7 +7,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { pluginApi } from '@console/plugins';
 import type { AxfRuntime } from '@console/axf/core';
 import contract from '../contract.json';
-import type { LoopLimit, PipelineControl, StepKill, StepOverTime } from './pipeline';
+import type { BuildModels, LoopLimit, PipelineControl, StepKill, StepModel, StepOverTime } from './pipeline';
 import { openKey, rowClick, setAll, setOpen } from './steprows';
 import { QUICK_KEY, bindQuickSource, nextPicked, pickedQuick, registryQuick, type SettingsSource } from './settingsmenu';
 
@@ -15,7 +15,7 @@ export const FOLDER = 'build-studio';
 export const VIEW = 'build-studio';
 export const ID = 'ai.amberx.axf.console.build-studio';
 export const TITLE = 'Build Studio';
-export const DIALOGS = { moveStep: 'build-studio.move-step', confirm: 'build-studio.confirm', queueFull: 'build-studio.queue-full' } as const;
+export const DIALOGS = { moveStep: 'build-studio.move-step', confirm: 'build-studio.confirm', queueFull: 'build-studio.queue-full', models: 'build-studio.models' } as const;
 /** How the server refuses a send past the queue limit (model.QUEUE_FULL): the page opens the Queue full pop-up on it. */
 export const QUEUE_FULL = 'Queue full';
 export const api = pluginApi(FOLDER, TITLE, { unavailable: 'Build Studio is switched off or its server part is not running.' });
@@ -45,7 +45,9 @@ export const scopeLabel = (id: string) => RULE_SCOPES.find((x) => x.id === id)?.
 
 export interface Step { id: string; title: string; text: string; done: boolean; status: string; model: string; files: string[]; /** the step's own 'Done means' lines (the brief adds contract.json → stepBrief.doneMeans after them) */ checks?: string[]; result: string; createdAt: string; updatedAt: string;
   /** when this run started; over the time cap; asked to stop; marked stuck in a loop (server model.step_watch / time_check) */
-  runAt?: string; overtime?: StepOverTime; kill?: StepKill; stuck?: { what: string; at: string } }
+  runAt?: string; overtime?: StepOverTime; kill?: StepKill; stuck?: { what: string; at: string };
+  /** `model` above is the pick made by hand ('' = none); this is the model the step runs on, who decided and why (server model.step_model) */
+  runsOn?: StepModel }
 export interface History { at: string; by: string; from: string; to: string; why: string }
 export interface Build {
   pipeline?: { adapter?: string; state?: string; note?: string; at?: string };
@@ -61,6 +63,9 @@ export interface Item {
   label: string; tone: string; stage: StatusDef['stage']; next: Status[]; editable: boolean; stepsDone: number;
   /** recall on a running build: the pipeline stops it, clears its PRs, branches and worktrees, then reports it back to `to` */
   stop?: { to: 'planned' | 'pending'; by: string; at: string; why: string; from: string }; /** recall may stop it now (running, not landing) */ canStop?: boolean;
+  /** model assignment: `model` above is the build's pick by hand ('' = the splitter picks per step); the build's line of
+   *  the Model dialog, and whether models can still be assigned (not once it is landing or landed) */
+  models?: BuildModels; canAssign?: boolean; /** the pipeline's splitter has been over it: assigning models splits it again */ wasSplit?: boolean;
 }
 export interface Pipeline { id: string; label?: string; built: boolean; state: string; note: string }
 /** One row of the rules table (server/rules.py): only rules that are on reach a build, in this order. */
@@ -345,6 +350,10 @@ export const editStep = (id: string, step: string, patch: Partial<Pick<Step, 'ti
 export const removeStep = (id: string, step: string) => op('step-remove', { id, step });
 export const moveStep = (id: string, step: string, o: { to?: string; index?: number; delta?: number }) => op('step-move', { id, step, ...o }, { quiet: !o.to });
 export const toggleStep = (id: string, step: string) => op('step-done', { id, step }, { quiet: true });
+/** Assign models by hand (server models-assign): `build` = the default for the whole build, `steps` = {step id: model};
+ *  a model is fable, opus or auto (no pick: the splitter decides). A step's pick wins over the build's, any pick by
+ *  hand wins over the splitter's, and a build that was already split is split again with the assignments. */
+export const assignModels = (id: string, o: { build?: string; steps?: Record<string, string> }) => op('models-assign', { id, ...o });
 /** Send a plan on. A send to queued that finds the live queue full isn't sent: the small Queue full pop-up opens instead
  *  (raise the limit and queue it, or cancel); the server's refusal opens it too when the page's state was behind. */
 export async function send(id: string, to: 'pending' | 'queued', emergency = false): Promise<OpResult | null> {

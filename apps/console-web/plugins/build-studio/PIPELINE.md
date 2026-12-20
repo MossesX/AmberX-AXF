@@ -25,6 +25,21 @@ field `QueuedBuild` / `PipelineStep` doesn't declare (or the other way round). C
 - **The build.** One item: `{ id, title, notes, priority, model, scopes, rules, steps: [{ id, title, text, model, files, brief }], … }`.
   Steps carry the `files` they are expected to touch (filled in by the planner or by the pipeline's splitter). `rules` and
   every step's `brief` are the **rules part** (below).
+- **The model of every step.** Every step the pipeline takes carries the model it runs on, never a blank (model
+  assignment, Dec 19 2026; `model.step_model`): `model` = the pick made by hand for the step, else the pick made by hand
+  for the whole build (the build's own `model`, its default), else **the splitter's own pick**: model-policy@1's one
+  word list (`framework/schemas/model-policy.json` → `work`) read over the step's title and text (a Fable word → Fable,
+  else an Opus word → Opus, else unsure → Fable). `modelFrom` says who decided (`step` | `build` | `auto`), `modelWhy`
+  the reason, `modelPick` what was picked by hand for the step (`""` = nothing), `runsOn` the same with the splitter's
+  suggestion. Models are assigned by hand in the Model dialog (right-click a plan, a build or a step → Model
+  assignment), `POST models-assign {id, build?, steps?: {step: model}}` (fable | opus | auto), `GET models?id=` and by
+  voice. A step that is running or has run keeps its model; nothing is assigned once a build is landing or landed.
+  **Re-split:** when models are assigned on a build that was already split, Build Studio splits it again with them:
+  the split record's model lines are made again (`build.split.models`, `build.split.resplits`, `resplitAt`,
+  `resplitBy`; the splitter's own files and wait-for lines stay), the history says so, `build.resplit` = `{at, by, n,
+  why}` stays on the build until the pipeline's splitter reports a split again, and an adapter that offers
+  `resplit(item)` is told at once. Every step still to run is launched on its assigned model either way, because the
+  pipeline reads the steps fresh (`running()`) before each launch.
 - **The rules.** Build Studio's Rules tab is the rules table every build reads (`server/rules.py`; axf-data table
   `build_studio_rules`, one row per rule). Every build the adapter sees, from `accept(item)` and from `pipeline/next`,
   carries:
@@ -182,7 +197,8 @@ Build Studio holds the brake, not the pipeline (`model.control`, `contract.json`
    step's `after`, the earlier steps whose work it needs (it names them, carries on from them, changes a file they
    change, or the model pass says it uses what they make, e.g. the fixer after the fix store); the groups put it after
    every group holding one of them. **The split log** (`build.split.lines`, also on the history line of the
-   `building` move): each round, each step's files and where they came from, and why it runs where it does.
+   `building` move): each round, each step's files and where they came from, and why it runs where it does, then
+   one line per step with the model it runs on and why (`step N model: …`, added by Build Studio; `build.split.models`).
    Steps that share nothing then run side by side, every step of the current group at once, one step slot each; a
    step it can't place still runs alone. Going beyond a splitter guess never fails a step (the result says so); going
    beyond a plan's own list does.

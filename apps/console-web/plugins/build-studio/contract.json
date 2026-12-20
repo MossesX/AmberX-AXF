@@ -127,6 +127,13 @@
     ]
   },
   "models": ["", "fable", "opus"],
+  "modelAssignment": {
+    "description": "Which model a step runs on (Brett, Dec 19 2026; server/model.py step_model, assign_models). `models` above are the picks a person can make: \"\" = no pick (auto). Order: the step's own pick, else the build's pick (the default for the build), else the splitter's pick = model-policy@1's word list (framework/schemas/model-policy.json → work) over the step's title and text: a Fable word → Fable, else an Opus word → Opus, else unsure → Fable. The pipeline takes every step with `model` already worked out (never blank), `modelFrom` and `modelWhy`. Assigning on a build that was already split splits it again with the assignments (build.split.models, resplits; build.resplit until the pipeline's splitter reports a split again).",
+    "order": ["step", "build", "auto"],
+    "auto": ["", "auto", "any", "none"],
+    "locked": ["running", "done", "skipped"],
+    "closed": ["landing", "landed"]
+  },
   "sourceSets": [
     { "id": "live",              "label": "Plan Studio (live, Dec 4 set)" },
     { "id": "plan-tree-272",     "label": "Plan tree, 272 plans (Dec 11 default)" },

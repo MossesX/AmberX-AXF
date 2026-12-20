@@ -13,7 +13,8 @@ An Item is a plan and, once sent, the build it becomes (the same row, moved alon
 
     { id, kind: "plan", title, notes, status, type, app, priority, model, tags, scopes, emergency, queueRank,
       createdAt, updatedAt, statusAt, sentAt, startedAt, finishedAt, by,
-      steps: [ { id, title, text, done, status, model, files, result, createdAt, updatedAt } ],
+      steps: [ { id, title, text, done, status, model, files, result, createdAt, updatedAt } ],   (model = a pick by hand; "" = the
+                                                                                 build's pick, else the splitter's: step_model)
       build: { pipeline: { adapter, state, note, at }, branch, pr, prUrl, ci: { state, url, at }, fixPrs: [ … ], mergeQueue: … },
       history: [ { at, by, from, to, why } ] }
 
@@ -898,7 +899,7 @@ def step_runs(doc: dict) -> list[dict]:
         for n, st in enumerate(it.get("steps") or [], 1):
             if st.get("status") == "running":
                 out.append({"id": it["id"], "title": it["title"], "lane": lane_of(it), "step": st["id"], "stepTitle": st.get("title") or "",
-                            "n": n, "since": st.get("runAt") or st.get("updatedAt") or "", "model": st.get("model") or "", "result": _text(st.get("result"), 300)})
+                            "n": n, "since": st.get("runAt") or st.get("updatedAt") or "", "model": step_model(it, st)["model"], "result": _text(st.get("result"), 300)})
     return sorted(out, key=lambda r: r["since"])
 
 
@@ -1569,7 +1570,8 @@ def pipeline_report(doc: dict, report: dict, by: str = "pipeline") -> dict:
         if to not in IN_PIPELINE:
             it["emergencyLane"] = False
             it.pop("stop", None)   # reported failed while being stopped: over, nothing more to stop
-        _history(it, frm, to, by, (_text(report.get("note"), 400) or f"pipeline: {to}") + split_log_text(_split_of(report)))
+        sp_r = _split_of(report)   # the split log, with the model each step runs on (model_lines) after the splitter's own lines
+        _history(it, frm, to, by, (_text(report.get("note"), 400) or f"pipeline: {to}") + split_log_text({**sp_r, "lines": sp_r["lines"] + model_lines(it)} if sp_r else None))
         moved_to = (frm, to)
     for k in ("branch",):
         if report.get(k):
@@ -1611,6 +1613,9 @@ def pipeline_report(doc: dict, report: dict, by: str = "pipeline") -> dict:
             st["after"] = [x for x in _after(sr["after"]) if x != st["id"]]
         st["updatedAt"] = at
         step_watch(doc, it, st, sr, was, at)   # the time cap and the loop check (contract.json → pipelineControl.stepCap, loopCheck)
+    if _split_of(report) or (moved_to and moved_to[1] == "splitting"):   # the split: the model each step runs on, and why
+        _split_models(it, b, at, by)
+        b.pop("resplit", None)   # a fresh split from the pipeline's splitter answers a re-split asked before it
     if report.get("note"):
         b["pipeline"] = {**(b.get("pipeline") or {}), "note": _text(report["note"], 400), "at": at}
     _log_report(doc, it, report, by)
@@ -1686,6 +1691,188 @@ def retest_steps(steps: list[dict], touched: list[str]) -> list[dict]:
     """A fix PR retests only the steps whose files it touches (no files listed = it can't tell, so it retests that one)."""
     t = set(touched or [])
     return [s for s in steps if not s.get("files") or common(t, s.get("files") or [])]
+
+
+# ── model assignment (Brett, Dec 19 2026): the splitter picks Fable or Opus per step; a pick by hand wins ─────────────
+#
+# A step's `model` and a build's `model` are picks made by hand ("" = none). With no pick the step runs on the splitter's
+# own pick: model-policy@1's one word list (framework/schemas/model-policy.json → work; the same rule as the framework's
+# workModel) read over the step's title and text: a Fable word → Fable, else an Opus word → Opus, else unsure → Fable.
+# Order: the step's pick, else the build's pick (the default for the build), else the splitter's pick.
+
+POLICY_FILE = Path(__file__).resolve().parents[5] / "framework/schemas/model-policy.json"
+MODEL_AUTO = tuple(CONTRACT["modelAssignment"]["auto"])       # how a caller says "no pick by hand: the splitter decides"
+MODEL_LOCKED = tuple(CONTRACT["modelAssignment"]["locked"])   # a step that is running or has run keeps the model it ran on
+MODEL_CLOSED = tuple(CONTRACT["modelAssignment"]["closed"])   # nothing left to run: no assignment
+_policy_cache: dict | None = None
+
+
+def model_policy() -> dict:
+    """model-policy@1 (a contract file, read only, read once): the two word lists, what unsure means and the labels."""
+    global _policy_cache
+    if _policy_cache is None:
+        try:
+            pol = json.loads(POLICY_FILE.read_text("utf-8"))
+        except (OSError, ValueError):
+            pol = {}
+        work = pol.get("work") if isinstance(pol.get("work"), dict) else {}
+        hi, lo = pol.get("foundation") or "fable", pol.get("default") or "opus"
+        word_re = lambda words: re.compile(r"(?<![\w-])(?:" + "|".join(words) + r")(?![\w-])", re.I) if words else None  # noqa: E731
+        _policy_cache = {"fable": hi, "opus": lo, "unsure": work.get("unsure") or hi, "labels": pol.get("labels") or {},
+                         "fableRe": word_re(work.get("fable") or []), "opusRe": word_re(work.get("opus") or [])}
+    return _policy_cache
+
+
+def model_label(m: str) -> str:
+    """A model as it is said: the policy's label ("Fable 5.2"), else its name with a capital."""
+    return str(model_policy()["labels"].get(m) or (m[:1].upper() + m[1:] if m else "the splitter's pick"))
+
+
+def advise_model(step: dict) -> dict:
+    """The splitter's pick for one step, with the reason: {model, why, word}. The step's title and text decide."""
+    pol = model_policy()
+    text = f"{step.get('title') or ''}\n{step.get('text') or ''}"
+    f = pol["fableRe"].search(text) if pol["fableRe"] else None
+    o = None if f or not pol["opusRe"] else pol["opusRe"].search(text)
+    if f:
+        return {"model": pol["fable"], "why": f'"{f.group(0).lower()}" might need {model_label(pol["fable"])}', "word": f.group(0).lower()}
+    if o:
+        return {"model": pol["opus"], "why": f'"{o.group(0).lower()}" clearly doesn\'t need {model_label(pol["fable"])}', "word": o.group(0).lower()}
+    return {"model": pol["unsure"], "why": f"nothing in the step says it is simple work: unsure, so {model_label(pol['unsure'])}", "word": ""}
+
+
+def step_model(it: dict, st: dict) -> dict:
+    """The model one step runs on and why: {model, source: step | build | auto, why, suggested, suggestedWhy}. `suggested`
+    is always the splitter's own pick, so a pick by hand still shows what it would have been."""
+    a = advise_model(st)
+    if st.get("model"):
+        return {"model": st["model"], "source": "step", "why": "picked by hand for this step", "suggested": a["model"], "suggestedWhy": a["why"]}
+    if it.get("model"):
+        return {"model": it["model"], "source": "build", "why": f"the build is set to {model_label(it['model'])}", "suggested": a["model"], "suggestedWhy": a["why"]}
+    return {"model": a["model"], "source": "auto", "why": a["why"], "suggested": a["model"], "suggestedWhy": a["why"]}
+
+
+def build_model(it: dict) -> dict:
+    """The build's own line of the Model dialog: {model (the pick by hand, "" = none), source: build | auto, suggested,
+    suggestedWhy, runs: {model: steps}}. Suggested = the splitter picks per step; the reason says how many steps it
+    would give Fable and which."""
+    pol = model_policy()
+    steps = it.get("steps") or []
+    hi = [n for n, st in enumerate(steps, 1) if advise_model(st)["model"] == pol["fable"]]
+    runs: dict[str, int] = {}
+    for st in steps:
+        m = step_model(it, st)["model"]
+        runs[m] = runs.get(m, 0) + 1
+    if not steps:
+        why = "no steps yet: the splitter picks a model for each step once there are some"
+    elif hi:
+        why = (f"{len(hi)} of {len(steps)} step{'' if len(steps) == 1 else 's'} might need {model_label(pol['fable'])} "
+               f"(step{'' if len(hi) == 1 else 's'} {', '.join(map(str, hi[:12]))}{'…' if len(hi) > 12 else ''}); the rest run on {model_label(pol['opus'])}")
+    else:
+        why = f"no step needs {model_label(pol['fable'])}: every step runs on {model_label(pol['opus'])}"
+    return {"model": it.get("model") or "", "source": "build" if it.get("model") else "auto", "suggested": "", "suggestedWhy": why, "runs": runs}
+
+
+def model_lines(it: dict) -> list[str]:
+    """The split log's model lines: one per step, the model it runs on and why."""
+    out = []
+    for n, st in enumerate(it.get("steps") or [], 1):
+        m = step_model(it, st)
+        tail = m["why"] if m["source"] == "auto" else f"{m['why']}; the splitter's pick was {model_label(m['suggested'])}: {m['suggestedWhy']}"
+        out.append(_text(f"step {n} model: {model_label(m['model'])} ({'the splitter' if m['source'] == 'auto' else 'by hand'}: {tail})", SPLIT_LINE_MAX))
+    return out
+
+
+def was_split(it: dict) -> bool:
+    """Whether the pipeline's splitter has been over this build (its split log is on it, or it is past splitting)."""
+    return bool((it.get("build") or {}).get("split")) or it["status"] in IN_PIPELINE
+
+
+def _split_models(it: dict, b: dict, at: str, by: str, *, again: bool = False) -> None:
+    """Put every step's model (and why) on the build's split record; `again` = a re-split after models were assigned by
+    hand: the model lines are made again from the assignments, the files and wait-for lines the splitter reported stay,
+    and the record says who re-split it and when. The parallel groups are always worked out from the steps as they are."""
+    sp = dict(b.get("split") or {"at": at, "by": _text(by, 120), "how": "", "lines": []})
+    lines = [ln for ln in sp.get("lines") or [] if not re.match(r"^(?:step \d+ model: |re-split )", ln)]
+    sp["models"] = [{"step": st["id"], **{k: v for k, v in step_model(it, st).items() if k in ("model", "source", "why")}} for st in it.get("steps") or []]
+    if again:
+        sp["resplits"] = int(sp.get("resplits") or 0) + 1
+        sp["resplitAt"], sp["resplitBy"] = at, _text(by, 120)
+        lines.append(_text(f"re-split {sp['resplits']} ({at}, {by or 'console'}): models assigned by hand taken into account", SPLIT_LINE_MAX))
+    sp["lines"] = lines + model_lines(it)
+    b["split"] = sp
+
+
+def _model_word(v: Any) -> str:
+    """A model as a caller names it → "" (the splitter decides), fable or opus; anything else is refused."""
+    m = str(v if v is not None else "").strip().lower()
+    if m in MODEL_AUTO:
+        return ""
+    if m not in MODELS:
+        raise Refused(f"model is one of {', '.join(x or 'auto' for x in MODELS)} (never Sonnet or Haiku)", "invalid")
+    return m
+
+
+def assign_models(doc: dict, ref: Any, *, build: Any = None, steps: Any = None, by: str = "") -> dict:
+    """Assign models by hand (the Model dialog; REST, MCP, voice): `build` = the default for the whole build, `steps` =
+    {step (id, number or words): model} for single steps; a model is fable, opus or auto (no pick: the splitter
+    decides). A step's pick wins over the build's, and any pick by hand wins over the splitter's. Works on a plan and on
+    a build in the pipeline (not once it is landing or landed); a step that is running or has run keeps its model.
+    When the build was already split, it is split again with the assignments (the split record's model lines and the
+    history say so; the pipeline launches every step still to run on its model now).
+    → {item, changed: [words], resplit: bool}"""
+    it = find(doc, ref)
+    if it["status"] in MODEL_CLOSED:
+        raise Refused(f"{it['title']!r} is {STATUS[it['status']]['label'].lower()}: nothing is left to run, so there is no model to assign", "conflict")
+    if steps is not None and not isinstance(steps, dict):
+        raise Refused("steps is an object: {step id or number: fable | opus | auto}", "invalid")
+    changed: list[str] = []
+    picks: list[tuple[int, dict, str]] = []
+    for sref, word in (steps or {}).items():   # every pick is checked before anything changes
+        i, st = find_step(it, sref)
+        m = _model_word(word)
+        if m == (st.get("model") or ""):
+            continue
+        if it["status"] in IN_PIPELINE and st.get("status") in MODEL_LOCKED:
+            raise Refused(f"step {i + 1} of {it['title']!r} {'is running' if st['status'] == 'running' else 'has already run'} "
+                          f"on {model_label(step_model(it, st)['model'])}: its model can't change now"
+                          + (" (Kill it first: its next run takes the new model)" if st["status"] == "running" else ""), "conflict")
+        picks.append((i, st, m))
+    at = now()
+    if build is not None:
+        m = _model_word(build)
+        if m != (it.get("model") or ""):
+            it["model"] = m
+            changed.append(f"the build → {model_label(m) if m else 'the splitter picks per step'}")
+    for i, st, m in picks:
+        st["model"], st["updatedAt"] = m, at
+        changed.append(f"step {i + 1} → {model_label(m) if m else 'no pick of its own (' + model_label(step_model(it, st)['model']) + ')'}")
+    resplit = bool(changed) and was_split(it)
+    if changed:
+        say = "model assignment: " + "; ".join(changed)
+        if resplit:
+            b = dict(it.get("build") or {})
+            _split_models(it, b, at, by, again=True)
+            b["resplit"] = {"at": at, "by": _text(by, 120), "n": b["split"]["resplits"], "why": _text(say, 400)}
+            it["build"] = b
+            say += f"\nRe-split {b['split']['resplits']} with the assigned models:\n" + "\n".join(model_lines(it))
+        _history(it, it["status"], it["status"], by, _text(say, 6000))
+        _log(doc, it, "models", _text(say, 1000), by, {"resplit": resplit})
+        if resplit:
+            doc.setdefault("_notify", []).append({"kind": "resplit", "id": it["id"], "title": it["title"], "by": _text(by, 120)})
+        _touch(it)
+    return {"item": it, "changed": changed, "resplit": resplit}
+
+
+def models_view(it: dict) -> dict:
+    """What the Model dialog shows for one plan or build: the build's line and every step's
+    ({id, n, title, status, locked, model, source, why, pick (by hand, "" = none), suggested, suggestedWhy})."""
+    closed = it["status"] in MODEL_CLOSED
+    return {"id": it["id"], "title": it["title"], "status": it["status"], "closed": closed, "split": was_split(it),
+            "resplits": int(((it.get("build") or {}).get("split") or {}).get("resplits") or 0), "build": build_model(it),
+            "steps": [{"id": st["id"], "n": n, "title": st["title"], "status": st.get("status") or "todo", "pick": st.get("model") or "",
+                       "locked": closed or (it["status"] in IN_PIPELINE and st.get("status") in MODEL_LOCKED), **step_model(it, st)}
+                      for n, st in enumerate(it.get("steps") or [], 1)]}
 
 
 # ── the archive row ───────────────────────────────────────────────────────────────────────────────────────────────────

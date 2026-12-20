@@ -33,7 +33,17 @@
       "phoneConnect.overlayMenu.callRecord.mode",
       "phoneConnect.overlayMenu.bgVideo.camera",
       "phoneConnect.overlayMenu.bgVideo.quality",
-      "phoneConnect.overlayMenu.bgAudio.micToo"
+      "phoneConnect.overlayMenu.bgVideo.fps",
+      "phoneConnect.overlayMenu.bgVideo.bitrate",
+      "phoneConnect.overlayMenu.bgVideo.orientation",
+      "phoneConnect.overlayMenu.bgVideo.recordMic",
+      "phoneConnect.overlayMenu.bgVideo.saveLocation",
+      "phoneConnect.overlayMenu.bgVideo.maxLength",
+      "phoneConnect.overlayMenu.bgAudio.micToo",
+      "phoneConnect.overlayMenu.bgAudio.quality",
+      "phoneConnect.overlayMenu.bgAudio.format",
+      "phoneConnect.overlayMenu.bgAudio.saveLocation",
+      "phoneConnect.overlayMenu.bgAudio.maxLength"
     ],
     "intents": [
       "ai.amberx.phoneconnect.overlay.MENU_OPEN",
@@ -73,14 +83,24 @@
         }
       ],
       "callRecord": {
-        "mode": "speaker-mic"
+        "mode": "both-sides"
       },
       "bgVideo": {
         "camera": "back",
-        "quality": "1080p"
+        "quality": "1080p",
+        "fps": "30",
+        "bitrate": "auto",
+        "orientation": "auto",
+        "recordMic": true,
+        "saveLocation": "media-drop",
+        "maxLength": "off"
       },
       "bgAudio": {
-        "micToo": true
+        "micToo": true,
+        "quality": "high",
+        "format": "m4a",
+        "saveLocation": "media-drop",
+        "maxLength": "off"
       }
     },
     "flat": {
@@ -102,10 +122,20 @@
           "shown": true
         }
       ],
-      "phoneConnect.overlayMenu.callRecord.mode": "speaker-mic",
+      "phoneConnect.overlayMenu.callRecord.mode": "both-sides",
       "phoneConnect.overlayMenu.bgVideo.camera": "back",
       "phoneConnect.overlayMenu.bgVideo.quality": "1080p",
-      "phoneConnect.overlayMenu.bgAudio.micToo": true
+      "phoneConnect.overlayMenu.bgVideo.fps": "30",
+      "phoneConnect.overlayMenu.bgVideo.bitrate": "auto",
+      "phoneConnect.overlayMenu.bgVideo.orientation": "auto",
+      "phoneConnect.overlayMenu.bgVideo.recordMic": true,
+      "phoneConnect.overlayMenu.bgVideo.saveLocation": "media-drop",
+      "phoneConnect.overlayMenu.bgVideo.maxLength": "off",
+      "phoneConnect.overlayMenu.bgAudio.micToo": true,
+      "phoneConnect.overlayMenu.bgAudio.quality": "high",
+      "phoneConnect.overlayMenu.bgAudio.format": "m4a",
+      "phoneConnect.overlayMenu.bgAudio.saveLocation": "media-drop",
+      "phoneConnect.overlayMenu.bgAudio.maxLength": "off"
     },
     "state": {
       "$axf": "overlay-menu@1",
@@ -166,14 +196,24 @@
           }
         ],
         "callRecord": {
-          "mode": "speaker-mic"
+          "mode": "both-sides"
         },
         "bgVideo": {
           "camera": "back",
-          "quality": "1080p"
+          "quality": "1080p",
+          "fps": "30",
+          "bitrate": "auto",
+          "orientation": "auto",
+          "recordMic": true,
+          "saveLocation": "media-drop",
+          "maxLength": "off"
         },
         "bgAudio": {
-          "micToo": true
+          "micToo": true,
+          "quality": "high",
+          "format": "m4a",
+          "saveLocation": "media-drop",
+          "maxLength": "off"
         }
       },
       "flat": {
@@ -195,10 +235,20 @@
             "shown": true
           }
         ],
-        "phoneConnect.overlayMenu.callRecord.mode": "speaker-mic",
+        "phoneConnect.overlayMenu.callRecord.mode": "both-sides",
         "phoneConnect.overlayMenu.bgVideo.camera": "back",
         "phoneConnect.overlayMenu.bgVideo.quality": "1080p",
-        "phoneConnect.overlayMenu.bgAudio.micToo": true
+        "phoneConnect.overlayMenu.bgVideo.fps": "30",
+        "phoneConnect.overlayMenu.bgVideo.bitrate": "auto",
+        "phoneConnect.overlayMenu.bgVideo.orientation": "auto",
+        "phoneConnect.overlayMenu.bgVideo.recordMic": true,
+        "phoneConnect.overlayMenu.bgVideo.saveLocation": "media-drop",
+        "phoneConnect.overlayMenu.bgVideo.maxLength": "off",
+        "phoneConnect.overlayMenu.bgAudio.micToo": true,
+        "phoneConnect.overlayMenu.bgAudio.quality": "high",
+        "phoneConnect.overlayMenu.bgAudio.format": "m4a",
+        "phoneConnect.overlayMenu.bgAudio.saveLocation": "media-drop",
+        "phoneConnect.overlayMenu.bgAudio.maxLength": "off"
       }
     },
     {
@@ -235,14 +285,24 @@
           }
         ],
         "callRecord": {
-          "mode": "speaker-mic"
+          "mode": "both-sides"
         },
         "bgVideo": {
           "camera": "back",
-          "quality": "1080p"
+          "quality": "1080p",
+          "fps": "30",
+          "bitrate": "auto",
+          "orientation": "auto",
+          "recordMic": true,
+          "saveLocation": "media-drop",
+          "maxLength": "off"
         },
         "bgAudio": {
-          "micToo": true
+          "micToo": true,
+          "quality": "high",
+          "format": "m4a",
+          "saveLocation": "media-drop",
+          "maxLength": "off"
         }
       },
       "flat": {
@@ -264,10 +324,20 @@
             "shown": true
           }
         ],
-        "phoneConnect.overlayMenu.callRecord.mode": "speaker-mic",
+        "phoneConnect.overlayMenu.callRecord.mode": "both-sides",
         "phoneConnect.overlayMenu.bgVideo.camera": "back",
         "phoneConnect.overlayMenu.bgVideo.quality": "1080p",
-        "phoneConnect.overlayMenu.bgAudio.micToo": true
+        "phoneConnect.overlayMenu.bgVideo.fps": "30",
+        "phoneConnect.overlayMenu.bgVideo.bitrate": "auto",
+        "phoneConnect.overlayMenu.bgVideo.orientation": "auto",
+        "phoneConnect.overlayMenu.bgVideo.recordMic": true,
+        "phoneConnect.overlayMenu.bgVideo.saveLocation": "media-drop",
+        "phoneConnect.overlayMenu.bgVideo.maxLength": "off",
+        "phoneConnect.overlayMenu.bgAudio.micToo": true,
+        "phoneConnect.overlayMenu.bgAudio.quality": "high",
+        "phoneConnect.overlayMenu.bgAudio.format": "m4a",
+        "phoneConnect.overlayMenu.bgAudio.saveLocation": "media-drop",
+        "phoneConnect.overlayMenu.bgAudio.maxLength": "off"
       }
     },
     {
@@ -300,14 +370,24 @@
           }
         ],
         "callRecord": {
-          "mode": "speaker-mic"
+          "mode": "both-sides"
         },
         "bgVideo": {
           "camera": "back",
-          "quality": "1080p"
+          "quality": "1080p",
+          "fps": "30",
+          "bitrate": "auto",
+          "orientation": "auto",
+          "recordMic": true,
+          "saveLocation": "media-drop",
+          "maxLength": "off"
         },
         "bgAudio": {
-          "micToo": true
+          "micToo": true,
+          "quality": "high",
+          "format": "m4a",
+          "saveLocation": "media-drop",
+          "maxLength": "off"
         }
       },
       "flat": {
@@ -329,10 +409,20 @@
             "shown": true
           }
         ],
-        "phoneConnect.overlayMenu.callRecord.mode": "speaker-mic",
+        "phoneConnect.overlayMenu.callRecord.mode": "both-sides",
         "phoneConnect.overlayMenu.bgVideo.camera": "back",
         "phoneConnect.overlayMenu.bgVideo.quality": "1080p",
-        "phoneConnect.overlayMenu.bgAudio.micToo": true
+        "phoneConnect.overlayMenu.bgVideo.fps": "30",
+        "phoneConnect.overlayMenu.bgVideo.bitrate": "auto",
+        "phoneConnect.overlayMenu.bgVideo.orientation": "auto",
+        "phoneConnect.overlayMenu.bgVideo.recordMic": true,
+        "phoneConnect.overlayMenu.bgVideo.saveLocation": "media-drop",
+        "phoneConnect.overlayMenu.bgVideo.maxLength": "off",
+        "phoneConnect.overlayMenu.bgAudio.micToo": true,
+        "phoneConnect.overlayMenu.bgAudio.quality": "high",
+        "phoneConnect.overlayMenu.bgAudio.format": "m4a",
+        "phoneConnect.overlayMenu.bgAudio.saveLocation": "media-drop",
+        "phoneConnect.overlayMenu.bgAudio.maxLength": "off"
       }
     },
     {
@@ -373,14 +463,24 @@
           }
         ],
         "callRecord": {
-          "mode": "speaker-mic"
+          "mode": "both-sides"
         },
         "bgVideo": {
           "camera": "back",
-          "quality": "1080p"
+          "quality": "1080p",
+          "fps": "30",
+          "bitrate": "auto",
+          "orientation": "auto",
+          "recordMic": true,
+          "saveLocation": "media-drop",
+          "maxLength": "off"
         },
         "bgAudio": {
-          "micToo": true
+          "micToo": true,
+          "quality": "high",
+          "format": "m4a",
+          "saveLocation": "media-drop",
+          "maxLength": "off"
         }
       },
       "flat": {
@@ -406,24 +506,44 @@
             "shown": true
           }
         ],
-        "phoneConnect.overlayMenu.callRecord.mode": "speaker-mic",
+        "phoneConnect.overlayMenu.callRecord.mode": "both-sides",
         "phoneConnect.overlayMenu.bgVideo.camera": "back",
         "phoneConnect.overlayMenu.bgVideo.quality": "1080p",
-        "phoneConnect.overlayMenu.bgAudio.micToo": true
+        "phoneConnect.overlayMenu.bgVideo.fps": "30",
+        "phoneConnect.overlayMenu.bgVideo.bitrate": "auto",
+        "phoneConnect.overlayMenu.bgVideo.orientation": "auto",
+        "phoneConnect.overlayMenu.bgVideo.recordMic": true,
+        "phoneConnect.overlayMenu.bgVideo.saveLocation": "media-drop",
+        "phoneConnect.overlayMenu.bgVideo.maxLength": "off",
+        "phoneConnect.overlayMenu.bgAudio.micToo": true,
+        "phoneConnect.overlayMenu.bgAudio.quality": "high",
+        "phoneConnect.overlayMenu.bgAudio.format": "m4a",
+        "phoneConnect.overlayMenu.bgAudio.saveLocation": "media-drop",
+        "phoneConnect.overlayMenu.bgAudio.maxLength": "off"
       }
     },
     {
       "name": "every option set",
       "input": {
         "callRecord": {
-          "mode": "open-samsung-recorder"
+          "mode": "speaker-mic"
         },
         "bgVideo": {
           "camera": "front",
-          "quality": "4k"
+          "quality": "4k",
+          "fps": "60",
+          "bitrate": "high",
+          "orientation": "landscape",
+          "recordMic": false,
+          "saveLocation": "media-drop",
+          "maxLength": "15m"
         },
         "bgAudio": {
-          "micToo": false
+          "micToo": false,
+          "quality": "low",
+          "format": "wav",
+          "saveLocation": "media-drop",
+          "maxLength": "30m"
         }
       },
       "result": {
@@ -446,14 +566,24 @@
           }
         ],
         "callRecord": {
-          "mode": "open-samsung-recorder"
+          "mode": "speaker-mic"
         },
         "bgVideo": {
           "camera": "front",
-          "quality": "4k"
+          "quality": "4k",
+          "fps": "60",
+          "bitrate": "high",
+          "orientation": "landscape",
+          "recordMic": false,
+          "saveLocation": "media-drop",
+          "maxLength": "15m"
         },
         "bgAudio": {
-          "micToo": false
+          "micToo": false,
+          "quality": "low",
+          "format": "wav",
+          "saveLocation": "media-drop",
+          "maxLength": "30m"
         }
       },
       "flat": {
@@ -475,18 +605,30 @@
             "shown": true
           }
         ],
-        "phoneConnect.overlayMenu.callRecord.mode": "open-samsung-recorder",
+        "phoneConnect.overlayMenu.callRecord.mode": "speaker-mic",
         "phoneConnect.overlayMenu.bgVideo.camera": "front",
         "phoneConnect.overlayMenu.bgVideo.quality": "4k",
-        "phoneConnect.overlayMenu.bgAudio.micToo": false
+        "phoneConnect.overlayMenu.bgVideo.fps": "60",
+        "phoneConnect.overlayMenu.bgVideo.bitrate": "high",
+        "phoneConnect.overlayMenu.bgVideo.orientation": "landscape",
+        "phoneConnect.overlayMenu.bgVideo.recordMic": false,
+        "phoneConnect.overlayMenu.bgVideo.saveLocation": "media-drop",
+        "phoneConnect.overlayMenu.bgVideo.maxLength": "15m",
+        "phoneConnect.overlayMenu.bgAudio.micToo": false,
+        "phoneConnect.overlayMenu.bgAudio.quality": "low",
+        "phoneConnect.overlayMenu.bgAudio.format": "wav",
+        "phoneConnect.overlayMenu.bgAudio.saveLocation": "media-drop",
+        "phoneConnect.overlayMenu.bgAudio.maxLength": "30m"
       }
     },
     {
       "name": "flat full keys",
       "input": {
-        "phoneConnect.overlayMenu.callRecord.mode": "open-samsung-recorder",
+        "phoneConnect.overlayMenu.callRecord.mode": "speaker-mic",
         "phoneConnect.overlayMenu.bgVideo.camera": "front",
+        "phoneConnect.overlayMenu.bgVideo.fps": "24",
         "phoneConnect.overlayMenu.bgAudio.micToo": false,
+        "phoneConnect.overlayMenu.bgAudio.format": "opus",
         "phoneConnect.overlayMenu.items": [
           {
             "id": "bg-video",
@@ -514,14 +656,24 @@
           }
         ],
         "callRecord": {
-          "mode": "open-samsung-recorder"
+          "mode": "speaker-mic"
         },
         "bgVideo": {
           "camera": "front",
-          "quality": "1080p"
+          "quality": "1080p",
+          "fps": "24",
+          "bitrate": "auto",
+          "orientation": "auto",
+          "recordMic": true,
+          "saveLocation": "media-drop",
+          "maxLength": "off"
         },
         "bgAudio": {
-          "micToo": false
+          "micToo": false,
+          "quality": "high",
+          "format": "opus",
+          "saveLocation": "media-drop",
+          "maxLength": "off"
         }
       },
       "flat": {
@@ -543,10 +695,20 @@
             "shown": true
           }
         ],
-        "phoneConnect.overlayMenu.callRecord.mode": "open-samsung-recorder",
+        "phoneConnect.overlayMenu.callRecord.mode": "speaker-mic",
         "phoneConnect.overlayMenu.bgVideo.camera": "front",
         "phoneConnect.overlayMenu.bgVideo.quality": "1080p",
-        "phoneConnect.overlayMenu.bgAudio.micToo": false
+        "phoneConnect.overlayMenu.bgVideo.fps": "24",
+        "phoneConnect.overlayMenu.bgVideo.bitrate": "auto",
+        "phoneConnect.overlayMenu.bgVideo.orientation": "auto",
+        "phoneConnect.overlayMenu.bgVideo.recordMic": true,
+        "phoneConnect.overlayMenu.bgVideo.saveLocation": "media-drop",
+        "phoneConnect.overlayMenu.bgVideo.maxLength": "off",
+        "phoneConnect.overlayMenu.bgAudio.micToo": false,
+        "phoneConnect.overlayMenu.bgAudio.quality": "high",
+        "phoneConnect.overlayMenu.bgAudio.format": "opus",
+        "phoneConnect.overlayMenu.bgAudio.saveLocation": "media-drop",
+        "phoneConnect.overlayMenu.bgAudio.maxLength": "off"
       }
     },
     {
@@ -557,10 +719,13 @@
         },
         "bgVideo": {
           "camera": "wide",
-          "quality": "8k"
+          "quality": "8k",
+          "fps": "120",
+          "orientation": "tilted"
         },
         "bgAudio": {
-          "micToo": "yes"
+          "micToo": "yes",
+          "format": "flac"
         },
         "items": "all"
       },
@@ -584,14 +749,24 @@
           }
         ],
         "callRecord": {
-          "mode": "speaker-mic"
+          "mode": "both-sides"
         },
         "bgVideo": {
           "camera": "back",
-          "quality": "1080p"
+          "quality": "1080p",
+          "fps": "30",
+          "bitrate": "auto",
+          "orientation": "auto",
+          "recordMic": true,
+          "saveLocation": "media-drop",
+          "maxLength": "off"
         },
         "bgAudio": {
-          "micToo": true
+          "micToo": true,
+          "quality": "high",
+          "format": "m4a",
+          "saveLocation": "media-drop",
+          "maxLength": "off"
         }
       },
       "flat": {
@@ -613,10 +788,20 @@
             "shown": true
           }
         ],
-        "phoneConnect.overlayMenu.callRecord.mode": "speaker-mic",
+        "phoneConnect.overlayMenu.callRecord.mode": "both-sides",
         "phoneConnect.overlayMenu.bgVideo.camera": "back",
         "phoneConnect.overlayMenu.bgVideo.quality": "1080p",
-        "phoneConnect.overlayMenu.bgAudio.micToo": true
+        "phoneConnect.overlayMenu.bgVideo.fps": "30",
+        "phoneConnect.overlayMenu.bgVideo.bitrate": "auto",
+        "phoneConnect.overlayMenu.bgVideo.orientation": "auto",
+        "phoneConnect.overlayMenu.bgVideo.recordMic": true,
+        "phoneConnect.overlayMenu.bgVideo.saveLocation": "media-drop",
+        "phoneConnect.overlayMenu.bgVideo.maxLength": "off",
+        "phoneConnect.overlayMenu.bgAudio.micToo": true,
+        "phoneConnect.overlayMenu.bgAudio.quality": "high",
+        "phoneConnect.overlayMenu.bgAudio.format": "m4a",
+        "phoneConnect.overlayMenu.bgAudio.saveLocation": "media-drop",
+        "phoneConnect.overlayMenu.bgAudio.maxLength": "off"
       }
     }
   ],
@@ -663,7 +848,7 @@
           }
         ],
         "callRecord": {
-          "mode": "both-sides"
+          "mode": "cube-acr"
         },
         "bgAudio": {
           "micToo": 1
@@ -684,7 +869,7 @@
         },
         {
           "path": "callRecord.mode",
-          "message": "callRecord.mode must be one of speaker-mic, open-samsung-recorder"
+          "message": "callRecord.mode must be one of both-sides, speaker-mic"
         },
         {
           "path": "bgAudio.micToo",
@@ -1263,7 +1448,7 @@
             "state": "unavailable",
             "since": "2026-12-06T15:00:00Z",
             "file": "",
-            "reason": "samsung-recorder-missing"
+            "reason": "no-call"
           },
           {
             "id": "bg-video",
@@ -1933,8 +2118,71 @@
       }
     },
     {
-      "name": "call record, default mode: speaker and mic",
+      "name": "call record, default mode: both sides via our capture",
       "command": "overlay.call-record.start",
+      "state": {
+        "$axf": "overlay-menu@1",
+        "at": "2026-12-06T15:00:05Z",
+        "open": false,
+        "items": [
+          {
+            "id": "mic-mute",
+            "state": "off",
+            "since": "2026-12-06T15:00:00Z",
+            "file": "",
+            "reason": ""
+          },
+          {
+            "id": "call-record",
+            "state": "off",
+            "since": "2026-12-06T15:00:00Z",
+            "file": "",
+            "reason": ""
+          },
+          {
+            "id": "bg-video",
+            "state": "off",
+            "since": "2026-12-06T15:00:00Z",
+            "file": "",
+            "reason": ""
+          },
+          {
+            "id": "bg-audio",
+            "state": "off",
+            "since": "2026-12-06T15:00:00Z",
+            "file": "",
+            "reason": ""
+          }
+        ]
+      },
+      "result": {
+        "do": "start",
+        "item": "call-record",
+        "intent": "ai.amberx.phoneconnect.overlay.CALL_RECORD_START",
+        "options": {
+          "mode": "both-sides"
+        },
+        "foreground": {
+          "serviceTypes": [
+            "microphone"
+          ],
+          "permissions": [
+            "RECORD_AUDIO",
+            "FOREGROUND_SERVICE_MICROPHONE",
+            "POST_NOTIFICATIONS"
+          ],
+          "notification": true
+        }
+      }
+    },
+    {
+      "name": "call record, speaker-mic setting: a normal start in that mode",
+      "command": "overlay.call-record.start",
+      "settings": {
+        "callRecord": {
+          "mode": "speaker-mic"
+        }
+      },
       "state": {
         "$axf": "overlay-menu@1",
         "at": "2026-12-06T15:00:05Z",
@@ -1991,62 +2239,14 @@
       }
     },
     {
-      "name": "call record, Samsung mode: open the call screen, nothing starts here",
-      "command": "overlay.call-record.start",
-      "settings": {
-        "callRecord": {
-          "mode": "open-samsung-recorder"
-        }
-      },
-      "state": {
-        "$axf": "overlay-menu@1",
-        "at": "2026-12-06T15:00:05Z",
-        "open": false,
-        "items": [
-          {
-            "id": "mic-mute",
-            "state": "off",
-            "since": "2026-12-06T15:00:00Z",
-            "file": "",
-            "reason": ""
-          },
-          {
-            "id": "call-record",
-            "state": "off",
-            "since": "2026-12-06T15:00:00Z",
-            "file": "",
-            "reason": ""
-          },
-          {
-            "id": "bg-video",
-            "state": "off",
-            "since": "2026-12-06T15:00:00Z",
-            "file": "",
-            "reason": ""
-          },
-          {
-            "id": "bg-audio",
-            "state": "off",
-            "since": "2026-12-06T15:00:00Z",
-            "file": "",
-            "reason": ""
-          }
-        ]
-      },
-      "result": {
-        "do": "open-samsung-recorder",
-        "item": "call-record"
-      }
-    },
-    {
       "name": "call record, the command picks the mode over the setting",
       "command": "overlay.call-record.start",
       "args": {
-        "mode": "speaker-mic"
+        "mode": "both-sides"
       },
       "settings": {
         "callRecord": {
-          "mode": "open-samsung-recorder"
+          "mode": "speaker-mic"
         }
       },
       "state": {
@@ -2089,7 +2289,7 @@
         "item": "call-record",
         "intent": "ai.amberx.phoneconnect.overlay.CALL_RECORD_START",
         "options": {
-          "mode": "speaker-mic"
+          "mode": "both-sides"
         },
         "foreground": {
           "serviceTypes": [
@@ -2292,7 +2492,13 @@
         "intent": "ai.amberx.phoneconnect.overlay.BG_VIDEO_START",
         "options": {
           "camera": "front",
-          "quality": "720p"
+          "quality": "720p",
+          "fps": "30",
+          "bitrate": "auto",
+          "orientation": "auto",
+          "recordMic": true,
+          "saveLocation": "media-drop",
+          "maxLength": "off"
         },
         "foreground": {
           "serviceTypes": [
@@ -2357,7 +2563,13 @@
         "intent": "ai.amberx.phoneconnect.overlay.BG_VIDEO_START",
         "options": {
           "camera": "back",
-          "quality": "4k"
+          "quality": "4k",
+          "fps": "30",
+          "bitrate": "auto",
+          "orientation": "auto",
+          "recordMic": true,
+          "saveLocation": "media-drop",
+          "maxLength": "off"
         },
         "foreground": {
           "serviceTypes": [
@@ -2419,7 +2631,13 @@
         "intent": "ai.amberx.phoneconnect.overlay.BG_VIDEO_START",
         "options": {
           "camera": "back",
-          "quality": "1080p"
+          "quality": "1080p",
+          "fps": "30",
+          "bitrate": "auto",
+          "orientation": "auto",
+          "recordMic": true,
+          "saveLocation": "media-drop",
+          "maxLength": "off"
         },
         "foreground": {
           "serviceTypes": [
@@ -2525,7 +2743,13 @@
         "intent": "ai.amberx.phoneconnect.overlay.BG_VIDEO_START",
         "options": {
           "camera": "back",
-          "quality": "1080p"
+          "quality": "1080p",
+          "fps": "30",
+          "bitrate": "auto",
+          "orientation": "auto",
+          "recordMic": true,
+          "saveLocation": "media-drop",
+          "maxLength": "off"
         },
         "foreground": {
           "serviceTypes": [
@@ -2631,6 +2855,10 @@
         "intent": "ai.amberx.phoneconnect.overlay.BG_AUDIO_START",
         "options": {
           "micToo": true,
+          "quality": "high",
+          "format": "m4a",
+          "saveLocation": "media-drop",
+          "maxLength": "off",
           "engine": "recorder@1"
         },
         "foreground": {
@@ -2697,6 +2925,10 @@
         "intent": "ai.amberx.phoneconnect.overlay.BG_AUDIO_START",
         "options": {
           "micToo": false,
+          "quality": "high",
+          "format": "m4a",
+          "saveLocation": "media-drop",
+          "maxLength": "off",
           "engine": "recorder@1"
         },
         "foreground": {
@@ -3079,6 +3311,10 @@
         "intent": "ai.amberx.phoneconnect.overlay.BG_AUDIO_START",
         "options": {
           "micToo": true,
+          "quality": "high",
+          "format": "m4a",
+          "saveLocation": "media-drop",
+          "maxLength": "off",
           "engine": "recorder@1"
         },
         "foreground": {

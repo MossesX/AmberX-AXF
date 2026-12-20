@@ -6,33 +6,33 @@
     {
       "id": "rows",
       "label": "Rows",
-      "notes": "One line per item in a single panel: icon, name and state chip, then since when, the last file and the reason in plain words, with the item's one button at the end of the line. The phone's name and online chip sit above with Open menu on phone and Refresh; the call-record note is its own panel below. Reads like the menu on the phone and keeps all four on one screen; the default. Phone: each line wraps, button under the text.",
+      "notes": "One line per item in a single panel: icon, name and state chip, then since when, the last file and the reason in plain words, with the item's one button at the end of the line. The phone's name and online chip sit above with Open menu on phone and Refresh; the call-record note is its own panel below. Reads like the menu on the phone and keeps all four on one screen; the default. Phone: each line wraps, button under the text. Notifications sit at the very top as one more line with a badge of how many are not seen; a tap drops the list down in place, newest first with Eastern times, each one a line that expands to its full text with its own buttons (Approve / Deny, a veto's countdown with Deny) right there.",
       "shots": ["overlay-menu-rows-desktop.png", "overlay-menu-rows-phone.png"],
       "data": {
         "variant": "panel", "header": "plain", "padding": "sm", "elevation": 0, "collapsible": false,
-        "overlayMenu": { "look": "rows", "settingKey": "phone-connect.overlayMenu.look", "view": "view:phone-connect-overlay-menu", "shows": "list rows: item, state chip, since, file, reason, button" },
+        "overlayMenu": { "look": "rows", "notifications": {"position": "top", "badge": "unseen", "expands": "in place", "order": "newest first", "timeZone": "America/New_York", "actions": "inline", "target": "row:overlay/notifications"}, "settingKey": "phone-connect.overlayMenu.look", "view": "view:phone-connect-overlay-menu", "shows": "list rows: item, state chip, since, file, reason, button" },
         "builtFor": "plugin:phone-connect"
       }
     },
     {
       "id": "cards",
       "label": "Cards",
-      "notes": "One card per item in a grid (four across on a desktop): name and state chip on top, since / file / reason stacked under it, the button at the bottom of the card. The most room per item, and a later menu item is one more card. Phone: one card per row, so the four fill about a screen.",
+      "notes": "One card per item in a grid (four across on a desktop): name and state chip on top, since / file / reason stacked under it, the button at the bottom of the card. The most room per item, and a later menu item is one more card. Phone: one card per row, so the four fill about a screen. Notifications sit at the very top as a full-width card with a badge of how many are not seen; a tap drops the list down inside it, newest first with Eastern times, each one a line that expands to its full text with its own buttons (Approve / Deny, a veto's countdown with Deny) right there.",
       "shots": ["overlay-menu-cards-desktop.png", "overlay-menu-cards-phone.png"],
       "data": {
         "variant": "card", "header": "plain", "padding": "sm", "elevation": 1, "collapsible": false,
-        "overlayMenu": { "look": "cards", "settingKey": "phone-connect.overlayMenu.look", "view": "view:phone-connect-overlay-menu", "shows": "card grid: item, state chip, since, file, reason, button" },
+        "overlayMenu": { "look": "cards", "notifications": {"position": "top", "badge": "unseen", "expands": "in place", "order": "newest first", "timeZone": "America/New_York", "actions": "inline", "target": "row:overlay/notifications"}, "settingKey": "phone-connect.overlayMenu.look", "view": "view:phone-connect-overlay-menu", "shows": "card grid: item, state chip, since, file, reason, button" },
         "builtFor": "plugin:phone-connect"
       }
     },
     {
       "id": "remote",
       "label": "Remote pad",
-      "notes": "The four buttons side by side in one pad at the top of the panel, like a remote for the phone's menu, with the read-only state list (chip, since, file, reason) under it. Fastest to hit: every button is in the same place whatever the state. Phone: the pad wraps to two rows, the list stacks under it.",
+      "notes": "The four buttons side by side in one pad at the top of the panel, like a remote for the phone's menu, with the read-only state list (chip, since, file, reason) under it. Fastest to hit: every button is in the same place whatever the state. Phone: the pad wraps to two rows, the list stacks under it. Notifications sit at the very top, above the pad, as one line with a badge of how many are not seen; a tap drops the list down in place, newest first with Eastern times, each one a line that expands to its full text with its own buttons (Approve / Deny, a veto's countdown with Deny) right there.",
       "shots": ["overlay-menu-remote-desktop.png", "overlay-menu-remote-phone.png"],
       "data": {
         "variant": "panel", "header": "plain", "padding": "sm", "elevation": 0, "collapsible": false,
-        "overlayMenu": { "look": "remote", "settingKey": "phone-connect.overlayMenu.look", "view": "view:phone-connect-overlay-menu", "shows": "button pad (toolbar) over a state list" },
+        "overlayMenu": { "look": "remote", "notifications": {"position": "top", "badge": "unseen", "expands": "in place", "order": "newest first", "timeZone": "America/New_York", "actions": "inline", "target": "row:overlay/notifications"}, "settingKey": "phone-connect.overlayMenu.look", "view": "view:phone-connect-overlay-menu", "shows": "button pad (toolbar) over a state list" },
         "builtFor": "plugin:phone-connect"
       }
     }

@@ -26,3 +26,93 @@
 
 /* remote: the four buttons in one pad, like the menu on the phone, the state list under it */
 .axp-phone-connect-overlay__pad { display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-sm); padding-bottom: var(--fx-dens-gap-md); border-bottom: var(--fx-border-w) solid var(--fx-border); }
+
+/* notifications: the row at the top of the menu, above the items; its list drops down in place */
+.axp-phone-connect-overlay__notes { display: flex; flex-direction: column; min-width: 0; padding-bottom: var(--fx-dens-gap-sm); border-bottom: var(--fx-border-w) solid var(--fx-border); }
+.axp-phone-connect-overlay__card > .axp-phone-connect-overlay__notes { padding-bottom: 0; border-bottom: 0; }
+.axp-phone-connect-overlay__noteshead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-sm); min-width: 0; }
+.axp-phone-connect-overlay__notestoggle { flex: 0 1 auto; }
+.axp-phone-connect-overlay__noteshead > .fx-icon { margin-inline-end: auto; }
+.axp-phone-connect-overlay__noteslist { display: flex; flex-direction: column; min-width: 0; padding-top: var(--fx-dens-gap-sm); }
+.axp-phone-connect-overlay__notice { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xs); min-width: 0; padding: var(--fx-dens-gap-sm) 0; border-top: var(--fx-border-w) solid var(--fx-border); }
+.axp-phone-connect-overlay__noticehead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-xs) var(--fx-dens-gap-sm); min-width: 0; }
+.axp-phone-connect-overlay__noticeline { flex: 1 1 12em; min-width: 0; justify-content: flex-start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.axp-phone-connect-overlay__noticeline.is-open { white-space: normal; overflow-wrap: anywhere; text-align: start; }
+.axp-phone-connect-overlay__noticetime { color: var(--fx-muted); font-size: var(--fx-type-scale-sm); white-space: nowrap; }
+.axp-phone-connect-overlay__noticebody { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xs); min-width: 0; padding-inline-start: var(--fx-dens-gap-md); overflow-wrap: anywhere; white-space: pre-line; }
+.axp-phone-connect-overlay__noticebody p { margin: 0; }
+.axp-phone-connect-overlay__noticeact { display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-sm); padding-inline-start: var(--fx-dens-gap-md); }
+
+/* the overlay itself, drawn from its settings (overlay-look@1). Enums pick a rule here; the colours and numbers are the
+   stage's own variables (--axp-ov-*), set from the settings: theme tokens, or a colour of his own. */
+.axp-phone-connect-overlay__stage { display: flex; min-width: 0; min-height: calc(var(--fx-row-h) * 7); padding: var(--axp-ov-margin); overflow: hidden; border: var(--fx-border-w) dashed var(--fx-border); border-radius: var(--fx-radius-md); background: var(--fx-bg); --axp-ov-margin: var(--fx-dens-gap-sm); --axp-ov-size: calc(var(--fx-row-h) * 1.25); }
+.axp-phone-connect-overlay__stage[data-margin="none"] { --axp-ov-margin: 0; }
+.axp-phone-connect-overlay__stage[data-margin="medium"] { --axp-ov-margin: var(--fx-dens-gap-md); }
+.axp-phone-connect-overlay__stage[data-margin="large"] { --axp-ov-margin: var(--fx-dens-gap-xl); }
+.axp-phone-connect-overlay__stage[data-anchor^="top"] { align-items: flex-start; }
+.axp-phone-connect-overlay__stage[data-anchor="left"], .axp-phone-connect-overlay__stage[data-anchor="right"] { align-items: center; }
+.axp-phone-connect-overlay__stage[data-anchor^="bottom"] { align-items: flex-end; }
+.axp-phone-connect-overlay__stage[data-anchor$="left"] { justify-content: flex-start; }
+.axp-phone-connect-overlay__stage[data-anchor="top"], .axp-phone-connect-overlay__stage[data-anchor="bottom"] { justify-content: center; }
+.axp-phone-connect-overlay__stage[data-anchor$="right"] { justify-content: flex-end; }
+.axp-phone-connect-overlay__overlay { display: flex; flex-direction: column; align-items: inherit; gap: var(--fx-dens-gap-xs); min-width: 0; max-width: 100%; }
+.axp-phone-connect-overlay__stage[data-anchor$="left"] .axp-phone-connect-overlay__overlay { align-items: flex-start; }
+.axp-phone-connect-overlay__stage[data-anchor$="right"] .axp-phone-connect-overlay__overlay { align-items: flex-end; }
+.axp-phone-connect-overlay__stage[data-anchor="top"] .axp-phone-connect-overlay__overlay, .axp-phone-connect-overlay__stage[data-anchor="bottom"] .axp-phone-connect-overlay__overlay { align-items: center; }
+.axp-phone-connect-overlay__stage[data-side="above"] .axp-phone-connect-overlay__overlay, .axp-phone-connect-overlay__stage[data-side="auto"][data-anchor^="bottom"] .axp-phone-connect-overlay__overlay { flex-direction: column-reverse; }
+.axp-phone-connect-overlay__stage[data-side="right"] .axp-phone-connect-overlay__overlay { flex-direction: row; align-items: flex-start; }
+.axp-phone-connect-overlay__stage[data-side="left"] .axp-phone-connect-overlay__overlay { flex-direction: row-reverse; align-items: flex-start; }
+
+.axp-phone-connect-overlay__bubble { position: relative; display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: var(--fx-dens-gap-xs); box-sizing: border-box; min-width: var(--axp-ov-size); height: var(--axp-ov-size); margin: 0; padding: 0; border: 0 solid var(--axp-ov-border); border-radius: 999px; background: var(--axp-ov-bg); color: var(--axp-ov-icon); font: inherit; opacity: var(--axp-ov-alpha); cursor: pointer; user-select: none; -webkit-touch-callout: none; transition: opacity var(--fx-motion) var(--fx-ease); }
+.axp-phone-connect-overlay__bubble:focus-visible { outline: calc(var(--fx-border-w) * 2) solid var(--fx-focus); outline-offset: calc(var(--fx-border-w) * 2); }
+.axp-phone-connect-overlay__bubble[data-size="small"] { --axp-ov-size: var(--fx-row-h); }
+.axp-phone-connect-overlay__bubble[data-size="large"] { --axp-ov-size: calc(var(--fx-row-h) * 1.6); }
+.axp-phone-connect-overlay__bubble[data-size="huge"] { --axp-ov-size: calc(var(--fx-row-h) * 2); }
+.axp-phone-connect-overlay__bubble[data-shape="bubble"] { width: var(--axp-ov-size); }
+.axp-phone-connect-overlay__bubble[data-shape="pill"] { height: calc(var(--axp-ov-size) * 0.75); min-width: calc(var(--axp-ov-size) * 2); padding-inline: var(--fx-dens-gap-md); }
+.axp-phone-connect-overlay__bubble[data-shape="bar"] { height: calc(var(--axp-ov-size) * 0.5); min-width: calc(var(--axp-ov-size) * 4); padding-inline: var(--fx-dens-gap-md); }
+.axp-phone-connect-overlay__bubble[data-rounding="square"] { border-radius: 0; }
+.axp-phone-connect-overlay__bubble[data-rounding="soft"] { border-radius: var(--fx-radius-sm); }
+.axp-phone-connect-overlay__bubble[data-rounding="round"] { border-radius: var(--fx-radius-lg); }
+.axp-phone-connect-overlay__bubble[data-border="thin"] { border-width: var(--fx-border-w); }
+.axp-phone-connect-overlay__bubble[data-border="thick"] { border-width: calc(var(--fx-border-w) * 3); }
+.axp-phone-connect-overlay__bubble[data-shadow="soft"] { box-shadow: var(--fx-shadow-sm); }
+.axp-phone-connect-overlay__bubble[data-shadow="strong"] { box-shadow: var(--fx-shadow-lg); }
+.axp-phone-connect-overlay__bubble[data-background="glass"] { background: color-mix(in srgb, var(--axp-ov-bg) calc(var(--fx-opacity-glass) * 100%), transparent); backdrop-filter: blur(calc(var(--fx-border-w) * var(--axp-ov-blur))); }
+.axp-phone-connect-overlay__bubble[data-background="gradient"] { background: linear-gradient(135deg, var(--axp-ov-bg), var(--axp-ov-accent)); }
+.axp-phone-connect-overlay__bubble[data-background="outline"] { background: transparent; color: var(--axp-ov-bg); border-color: var(--axp-ov-bg); }
+.axp-phone-connect-overlay__bubble[data-background="outline"][data-border="none"] { border-width: var(--fx-border-w); }
+.axp-phone-connect-overlay__badge { display: inline-flex; align-items: center; justify-content: center; min-width: var(--fx-type-root-md); padding-inline: var(--fx-dens-gap-xs); border-radius: 999px; background: var(--axp-ov-badge); color: var(--axp-ov-badge-text); font-size: var(--fx-type-scale-xs); line-height: var(--fx-type-root-md); }
+.axp-phone-connect-overlay__bubble > .axp-phone-connect-overlay__badge { position: absolute; inset-block-start: calc(var(--fx-dens-gap-xs) * -1); inset-inline-end: calc(var(--fx-dens-gap-xs) * -1); }
+.axp-phone-connect-overlay__dot { position: absolute; inset-block-end: 0; inset-inline-end: 0; width: var(--fx-dens-gap-sm); height: var(--fx-dens-gap-sm); border-radius: 999px; background: var(--axp-ov-dot); }
+.axp-phone-connect-overlay__badge[data-pulse="true"], .axp-phone-connect-overlay__dot[data-pulse="true"] { animation: axp-phone-connect-overlay-pulse calc(var(--fx-motion) * 6) var(--fx-ease) infinite alternate; }
+
+.axp-phone-connect-overlay__drop { display: flex; flex-direction: column; box-sizing: border-box; min-width: 0; width: 18em; max-width: 100%; padding: var(--fx-dens-gap-xs) var(--fx-dens-gap-sm); border: var(--fx-border-w) solid var(--axp-ov-menu-border); border-radius: var(--fx-radius-md); background: var(--axp-ov-menu-bg); color: var(--axp-ov-menu-text); box-shadow: var(--fx-shadow-sm); --axp-ov-row: var(--fx-row-h); animation: axp-phone-connect-overlay-slide calc(var(--fx-motion) * var(--axp-ov-speed)) var(--fx-ease) both; }
+.axp-phone-connect-overlay__drop[data-width="compact"] { width: 13em; }
+.axp-phone-connect-overlay__drop[data-width="wide"] { width: 24em; }
+.axp-phone-connect-overlay__drop[data-width="full"] { width: 100%; align-self: stretch; }
+.axp-phone-connect-overlay__drop[data-density="compact"] { --axp-ov-row: calc(var(--fx-row-h) * 0.8); }
+.axp-phone-connect-overlay__drop[data-density="roomy"] { --axp-ov-row: calc(var(--fx-row-h) * 1.3); }
+.axp-phone-connect-overlay__drop[data-anim="none"] { animation: none; }
+.axp-phone-connect-overlay__drop[data-anim="fade"] { animation-name: axp-phone-connect-overlay-fade; }
+.axp-phone-connect-overlay__drop[data-anim="scale"] { animation-name: axp-phone-connect-overlay-scale; }
+.axp-phone-connect-overlay__drop[data-anim="bounce"] { animation-name: axp-phone-connect-overlay-bounce; animation-duration: calc(var(--fx-motion) * var(--axp-ov-speed) * 2); }
+.axp-phone-connect-overlay__tool { display: flex; align-items: center; gap: var(--fx-dens-gap-sm); min-width: 0; min-height: var(--axp-ov-row); border-bottom: var(--fx-border-w) solid var(--axp-ov-menu-border); }
+.axp-phone-connect-overlay__tool:last-child { border-bottom: 0; }
+.axp-phone-connect-overlay__tool > .fx-icon { color: var(--axp-ov-menu-muted); }
+.axp-phone-connect-overlay__tool[data-on="true"], .axp-phone-connect-overlay__tool[data-on="true"] > .fx-icon { color: var(--axp-ov-accent); }
+.axp-phone-connect-overlay__toolname { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.axp-phone-connect-overlay__toolbtn { flex: 0 0 auto; padding-inline: var(--fx-dens-gap-sm); border-radius: var(--fx-radius-sm); background: var(--axp-ov-button); color: var(--axp-ov-button-text); font-size: var(--fx-type-scale-sm); }
+@keyframes axp-phone-connect-overlay-fade { from { opacity: 0; } }
+@keyframes axp-phone-connect-overlay-slide { from { opacity: 0; transform: translateY(calc(var(--fx-dens-gap-md) * -1)); } }
+@keyframes axp-phone-connect-overlay-scale { from { opacity: 0; transform: scale(0.8); } }
+@keyframes axp-phone-connect-overlay-bounce { 0% { opacity: 0; transform: translateY(calc(var(--fx-dens-gap-xl) * -1)); } 60% { opacity: 1; transform: translateY(var(--fx-dens-gap-xs)); } 80% { transform: translateY(calc(var(--fx-dens-gap-xs) * -1)); } 100% { transform: none; } }
+@keyframes axp-phone-connect-overlay-pulse { to { opacity: var(--fx-opacity-muted); } }
+@media (prefers-reduced-motion: reduce) { .axp-phone-connect-overlay__drop, .axp-phone-connect-overlay__badge, .axp-phone-connect-overlay__dot { animation: none; } }
+
+/* the Overlay settings dialog: its sections stack, each one's settings sit in columns that fold to one on a phone */
+.axp-phone-connect-overlay__dialog { display: flex; flex-direction: column; gap: var(--fx-dens-gap-md); min-width: 0; }
+.axp-phone-connect-overlay__settings { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17em), 1fr)); gap: var(--fx-dens-gap-md) var(--fx-dens-gap-lg); align-items: start; min-width: 0; }
+.axp-phone-connect-overlay__setting { min-width: 0; }
+.axp-phone-connect-overlay__setting[data-kind="color"] { grid-column: span 2; }
+:where([data-fx-narrow], [data-fx-small], [data-fx-tiny]) .axp-phone-connect-overlay__setting[data-kind="color"] { grid-column: auto; }

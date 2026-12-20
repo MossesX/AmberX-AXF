@@ -24,3 +24,7 @@ assert.throws(() => request(['open']));
 assert.throws(() => request(['approve']));
 for (const w of ['approve', 'deny', 'decide', 'shelve']) assert.ok(!cliWords.includes(w), `no ${w} word`);
 console.log(`phone-connect cli: ${cases.length + 3} checks passed`);
+
+// The overlay menu's CLI (overlay-menu.mjs): its own test file, run here so CI runs it with the plugin's tests.
+// It throws (or exits non-zero) on a failed check and prints its own count.
+await import('./overlay-menu.test.mjs');

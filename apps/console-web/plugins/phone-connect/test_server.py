@@ -211,6 +211,86 @@ check("a direct notification asks axf.notify@1 first", cl.post(f"{P}/notify", js
 ok("the alert hub's own pushes were checked already", cap.push_alert({"source": "x", "severity": "error", "title": "t"}, "phone-connect.direct")["ok"])
 plugin_services.withdraw("notify-control")
 
+# ---- alerts while the phone is not polling: held for its next check-in, every send in the journal, old pairings retired
+import datetime  # noqa: E402
+
+LIVE = "phone-0123456789abcdef"
+ALERTS = {"kind": "service", "who": "alerts", "via": "console"}
+
+
+def _at(seconds: float) -> str:
+    return (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(seconds=seconds)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
+
+def _journal(cid: str = "") -> list:
+    return [x for x in S.read_log(400) if not cid or x.get("id") == cid]
+
+
+NOTE = {"kind": "alert", "title": "CI red on main", "notifyId": "ci.failed", "priority": "high"}
+AWAY = _at(600)  # ten minutes on: the phone has not polled for longer than HUB.onlineSeconds
+try:
+    svc.send("notify", NOTE, ALERTS, at=AWAY)
+    refused = ""
+except svc.PhoneError as e:
+    refused = e.err["code"]
+check("any other sender is still refused while the phone is not polling", refused, "offline")
+last = S.read_log(1)[0]
+ok("the refusal is in the journal as failed, with why", last["outcome"] == "failed" and last["code"] == "offline" and "offline" in last["why"] and last["notifyId"] == "ci.failed")
+r = svc.send("notify", NOTE, ALERTS, at=AWAY, hold=True)
+held = S.command(r["id"])
+ok("an alert for a phone that is not polling is held, not refused", r["ok"] and r["held"] and held["status"] == "queued" and held["held"] is True and held["ttl"] == svc.HOLD_TTL_S)
+line = _journal(r["id"])[-1]
+ok("the journal says held and why", line["op"] == "command" and line["outcome"] == "held" and "offline" in line["why"] and "checks in" in line["why"])
+w = svc.next_call(S.device(LIVE), _at(1500))
+check("the held alert goes out on the phone's next check-in", (w["id"], w["payload"]["tool"]), (r["id"], "notify.show"))
+check("the phone shows it", cl.post(f"{P}/device/answer", json={"protocol": "axpp@1", "kind": "result", "correlationId": r["id"], "payload": {"shown": True}}, headers=DEVH).json()["status"], "done")
+line = _journal(r["id"])[-1]
+ok("the journal says delivered", line["op"] == "delivery" and line["outcome"] == "delivered" and line["held"] is True and line["notifyId"] == "ci.failed")
+cl.post(f"{P}/device/hello", json={}, headers=DEVH)
+r = cap.push_alert({"source": "ci", "severity": "error", "title": "CI red on main"}, "ci.failed")
+ok("with the phone polling the alert hub's push is queued as before", r["ok"] and "held" not in r and S.command(r["id"])["ttl"] == 60 and _journal(r["id"])[-1]["outcome"] == "queued")
+svc.sweep(_at(120))
+r = svc.send("notify", NOTE, ALERTS, at=AWAY, hold=True)
+svc.sweep(_at(600 + svc.HOLD_TTL_S + 5))
+line = _journal(r["id"])[-1]
+ok("a held alert the phone never came back for fails after its hour, and the journal says why",
+   S.command(r["id"])["status"] == "failed" and line["outcome"] == "failed" and line["code"] == "timeout" and "did not collect" in line["why"])
+ids = [svc.send("notify", {**NOTE, "title": f"alert {i}"}, ALERTS, at=_at(600 + i), hold=True)["id"] for i in range(svc.HOLD_MAX + 2)]
+waiting = [x for x in S.commands(LIVE, limit=1000, open_only=True) if x.get("held")]
+ok("at most HOLD_MAX alerts wait for a phone: the oldest give way to the newest",
+   len(waiting) == svc.HOLD_MAX and S.command(ids[0])["status"] == "failed" and S.command(ids[1])["status"] == "failed" and S.command(ids[-1])["status"] == "queued"
+   and "dropped" in _journal(ids[0])[-1]["why"])
+svc.sweep(_at(700 + svc.HOLD_TTL_S))
+
+live = S.device(LIVE)
+OLD_TOKEN = "tok_" + "a" * 32
+
+
+def _old(device_id: str, paired_days: float, seen_days: float | None, token: str = "") -> dict:
+    return S.save_device({**live, "deviceId": device_id, "pairedAt": _at(-paired_days * 86400), "lastSeenAt": _at(-seen_days * 86400) if seen_days is not None else "",
+                          "token": {**live["token"], "hash": E.sha256hex(token or "tok_" + device_id[-4:] * 8)}})
+
+
+_old("phone-00000000000000a1", 30, 12, OLD_TOKEN)
+_old("phone-00000000000000a2", 40, None)
+_old("phone-00000000000000a3", 5, 2)
+cl.post(f"{P}/device/hello", json={}, headers=DEVH)  # the phone in use checks in: the old pairings are retired there
+a1, a2, a3 = (S.device(f"phone-00000000000000a{i}") for i in (1, 2, 3))
+ok("pairings a newer one replaced are archived, not deleted", all(d and d["state"] == "revoked" and d["token"] is None and d["archived"]["by"]["who"] == "phone-connect" for d in (a1, a2)))
+ok("the archive note says why", "last seen 12 days ago" in a1["archived"]["why"] and "never seen" in a2["archived"]["why"] and LIVE in a1["archived"]["why"])
+ok("a pairing seen inside the week is left alone, and so is the phone in use", a3["state"] == "paired" and "archived" not in a3 and S.device(LIVE)["state"] == "paired")
+check("the archive lists them", sorted(d["deviceId"] for d in S.archived()), ["phone-00000000000000a1", "phone-00000000000000a2"])
+check("only live pairings are targets", sorted(d["deviceId"] for d in S.paired()), ["phone-00000000000000a3", LIVE])
+check("sends go to the phone in use", svc.default_device()["deviceId"], LIVE)
+ok("each archive is in the journal", [x["deviceId"] for x in S.read_log(400) if x.get("op") == "archive"] == ["phone-00000000000000a3"[:-1] + "1", "phone-00000000000000a3"[:-1] + "2"])
+check("nothing more to retire", svc.retire_stale(), [])
+e = cl.post(f"{P}/device/hello", json={}, headers={**DEVH, "authorization": f"Bearer {OLD_TOKEN}"}).json()["error"]
+ok("a retired phone is told to pair again", e["code"] == "revoked" and "retired" in e["message"] and e["detail"]["reason"] == "pair")
+for i in (1, 2, 3):
+    S.forget_device(f"phone-00000000000000a{i}")
+cl.post(f"{P}/device/hello", json={}, headers=DEVH)
+check("the phone in use is online again", svc.status()["link"]["state"], "connected")
+
 # ---- s14 state + addresses
 stt = cl.get(f"{P}/state").json()
 ok("state carries status, devices, settings and commands", stt["$axf"] == "phone-connect-state@1" and stt["devices"] and "features" in stt["settings"] and isinstance(stt["commands"], list))
@@ -472,8 +552,9 @@ t3 = AP.tick()
 ok("phone offline: the hub is not even asked, nothing is marked pushed", t3["watching"] is False and len(asked) == n and "33333333-3333-4333-8333-333333333333" not in S.approvals()["pushed"])
 cl.post(f"{P}/device/hello", json={}, headers=DEVH4)
 check("back online: the waiting approval is pushed then", AP.tick()["pushed"], ["33333333-3333-4333-8333-333333333333"])
-w3 = cl.get(f"{P}/device/next", headers=DEVH4).json()
-svc._finish(S.command(w3["id"]), E.wire_error("timeout", "no answer"), E.now_iso())
+cl.get(f"{P}/device/next", headers=DEVH4).json()
+# the approval prompt itself (the queue also holds each approval's overlay pop-up now)
+svc._finish(S.command(S.approvals()["pushed"]["33333333-3333-4333-8333-333333333333"]["commandId"]), E.wire_error("timeout", "no answer"), E.now_iso())
 cl.post(f"{P}/device/hello", json={}, headers=DEVH4)
 check("a prompt that timed out unanswered is shown again while it still waits", AP.tick()["pushed"], ["33333333-3333-4333-8333-333333333333"])
 for _ in range(AP.MAX_PUSHES):
@@ -536,8 +617,102 @@ for bad, why in (({**SPEC, "buttons": []}, "no buttons"), ({**SPEC, "default": "
 r = cl.post(f"{P}/popups", json={**SPEC, "kind": "veto", "approval": {"approvalId": A1}}, headers=SESSION)
 check("only the approvals watcher raises approval / veto pop-ups", r.json()["error"]["code"], "denied")
 ap = PU.raise_popup(PU.from_feed({"id": A1, "kind": "approval", "actions": ["approve"]}), AP.BY)
-check("an approval pop-up is never answered from the console", cl.post(f"{P}/popups/{ap['id']}/answer", json={"button": "approve"}, headers=PERSON).json()["error"]["code"], "denied")
-ok("no route sends a decision to the relay from a pop-up", all(x["approvalId"] != A1 or x["decision"] == "approve" for x in relayed))
+# approvals and vetoes pop in the overlay; the tap there is decided by the hub (the page's relay seam), then recorded here
+_over = S.command(ap["delivery"]["overlay"]["commandId"])
+ok("an approval pop-up also opens in the phone's overlay, next to its prompt", ap["delivery"]["how"] == "approval" and ap["delivery"]["overlay"]["ok"]
+   and _over["command"] == "open_url" and (_over["arguments"]["url"], _over["arguments"]["where"]) == (PU.page(ap["id"]), "overlay") and _over["correlationId"] == f"popup:{ap['id']}")
+_v = cl.get(f"{P}/popups/{ap['id']}").json()["popup"]
+ok("its page gets which approval to decide and where it is on axHub, nothing more", _v["approval"] == {"approvalId": A1, "hubPage": "https://axhub.amberxai.com/auth/admin/approvals"} and _v["page"] == PU.page(ap["id"]))
+check("a tap with no answer from the hub decides nothing", cl.post(f"{P}/popups/{ap['id']}/answer", json={"button": "approve"}, headers=PERSON).json()["error"]["code"], "denied")
+check("a session never records a decision, whatever it says the hub answered", cl.post(f"{P}/popups/{ap['id']}/answer", json={"button": "approve", "relay": {"ok": True, "state": "approved"}}, headers=SESSION).json()["error"]["code"], "denied")
+_n = len(relayed)
+r = cl.post(f"{P}/popups/{ap['id']}/answer", json={"button": "approve", "relay": {"ok": False, "code": "no_seam", "message": "can't sign that", "secret": "x"}}, headers=PERSON).json()["popup"]
+ok("a tap the hub did not take leaves the pop-up open, with why", r["state"] == "open" and r["answer"] is None and r["lastTry"]["relay"] == {"ok": False, "code": "no_seam", "message": "can't sign that"})
+check("a button the pop-up does not have is refused", cl.post(f"{P}/popups/{ap['id']}/answer", json={"button": "shelve", "relay": {"ok": True}}, headers=PERSON).json()["error"]["code"], "validation")
+r = cl.post(f"{P}/popups/{ap['id']}/answer", json={"button": "approve", "relay": {"ok": True, "state": "approved", "message": "Approved"}}, headers=PERSON).json()["popup"]
+ok("Brett's Approve in the pop-up is recorded with the hub's answer", r["state"] == "answered" and r["answer"]["button"] == "approve" and r["answer"]["by"] == {"kind": "person", "who": "brett", "via": "console"}
+   and r["answer"]["relay"] == {"ok": True, "state": "approved", "message": "Approved"})
+ok("the server never decides for the pop-up: nothing went to the phone-tap relay", len(relayed) == _n)
+vp = PU.raise_popup(PU.from_feed({"id": A2, "kind": "veto", "secondsLeft": 61, "actions": ["deny", "approve-now", "shelve"], "rev": 2}), AP.BY)
+r = cl.post(f"{P}/popups/{vp['id']}/answer", json={"button": "deny", "relay": {"ok": True, "state": "denied"}}, headers=PERSON).json()["popup"]
+ok("Deny on a veto pop-up before its countdown ends is recorded as denied", vp["approval"]["rev"] == 2 and vp["timeoutSeconds"] == 61 and vp["delivery"]["overlay"]["ok"]
+   and r["state"] == "answered" and r["answer"]["button"] == "deny" and r["answer"]["relay"]["state"] == "denied")
+_ops = [e.get("op") for e in S.read_log(400)]
+ok("a failed try and the decision are both logged", "popup-try" in _ops and "popup-answer" in _ops)
+# an approval decided somewhere else (axHub, the console, the countdown) closes its pop-up
+A4 = "44444444-4444-4444-8444-444444444444"
+_was_relay = plugin_services.get("approvals-relay@1")
+plugin_services.withdraw("approvals-banner")
+plugin_services.provide("approvals-relay@1", FeedRelay(), folder="approvals-banner")
+feed = {"ok": True, "items": [{"id": A4, "kind": "veto", "tool": "vps.run", "title": "Prune images", "secondsLeft": 80, "actions": ["deny"]}]}
+cl.post(f"{P}/device/hello", json={}, headers=DEVH4)
+check("a new held call is pushed", AP.tick()["pushed"], [A4])
+_gp = S.approvals()["pushed"][A4]["popupId"]
+feed["items"] = []
+AP.tick()
+ok("gone from axHub's feed = its pop-up closes, saying it was decided elsewhere", S.popup(_gp)["state"] == "cancelled" and S.popup(_gp)["gone"] is True and S.approvals()["pushed"][A4]["closed"] is True)
+while cl.get(f"{P}/device/next", headers=DEVH4).status_code == 200:
+    pass
+
+# ---- the console's axHub owner sign-in: set by Brett's own tap in settings, kept in the credential store only
+import credentials  # noqa: E402
+import tempfile  # noqa: E402
+
+_was_store = credentials.STORE
+for _k in (svc.HUB_USER_KEY, svc.HUB_PASSWORD_KEY):
+    os.environ.pop(_k, None)
+credentials.STORE = credentials.CredStore(Path(tempfile.mkdtemp()) / "secrets.env")
+SECRET = "pw-not-for-logs-123"
+
+
+class NoSignIn(FakeRelay):
+    code = "no_credential"
+
+    def pending(self, owner=""):
+        if not (os.environ.get(svc.HUB_USER_KEY) and os.environ.get(svc.HUB_PASSWORD_KEY)):
+            return {"ok": False, "code": "no_credential", "message": "The console has no axHub owner sign-in."}
+        if os.environ[svc.HUB_PASSWORD_KEY] != SECRET:
+            return {"ok": False, "code": self.code, "message": "axHub refused the console's sign-in."}
+        return {"ok": True, "items": []}
+
+
+plugin_services.withdraw("approvals-banner")
+plugin_services.provide("approvals-relay@1", NoSignIn(), folder="approvals-banner")
+t = AP.tick()
+ok("no owner sign-in: the watcher says so and where to set it", t["ok"] is False and t["code"] == "no_credential" and "Settings → Plugins → Phone Connect" in t["message"])
+check("settings say it is not set", cl.get(f"{P}/settings").json()["hubSignIn"], {"set": False, "user": "", "source": "", "canSave": True})
+r = cl.post(f"{P}/settings", json={"hubSignIn": {"user": "console-relay", "password": SECRET}}, headers=SESSION)
+ok("a session can't set the sign-in", r.status_code == 403 and r.json()["error"]["code"] == "denied" and not credentials.STORE.read() and svc.HUB_USER_KEY not in os.environ)
+for bad in ({"user": "", "password": SECRET}, {"user": "two words", "password": SECRET}, {"user": "console-relay", "password": ""}, {"user": "console-relay", "password": "a\nb"}, {"user": "console-relay"}):
+    check(f"refused: {sorted(bad.items())[-1][0]} {bad.get('user')!r}", cl.post(f"{P}/settings", json={"hubSignIn": bad}, headers=PERSON).json()["error"]["code"], "validation")
+NoSignIn.code = "owner_refused"
+r = cl.post(f"{P}/settings", json={"hubSignIn": {"user": "console-relay", "password": "wrong"}}, headers=PERSON)
+ok("a sign-in axHub refuses is not saved", r.json()["error"]["code"] == "denied" and "Not saved" in r.json()["error"]["message"] and not credentials.STORE.read() and svc.HUB_PASSWORD_KEY not in os.environ)
+r = cl.post(f"{P}/settings", json={"hubSignIn": {"user": " console-relay ", "password": SECRET}}, headers=PERSON)
+j = r.json()
+ok("Brett's own tap saves it, tried against axHub at once", j["ok"] and j["hubSignIn"]["set"] and j["hubSignIn"]["user"] == "console-relay" and j["hubSignIn"]["source"] == "settings" and j["hubSignIn"]["tried"] is True)
+ok("it is in the console's credential store and its environment, where the relay reads it",
+   credentials.STORE.read() == {svc.HUB_USER_KEY: "console-relay", svc.HUB_PASSWORD_KEY: SECRET} and os.environ[svc.HUB_PASSWORD_KEY] == SECRET)
+ok("the password is never sent back, logged or kept in plugin data", SECRET not in r.text and SECRET not in cl.get(f"{P}/settings").text and SECRET not in cl.get(f"{P}/status").text
+   and SECRET not in json.dumps(S.read_log(400)) and SECRET not in json.dumps(S.settings()))
+t = AP.tick()
+ok("with the sign-in set the watcher reads axHub again", t["ok"] and t["watching"] and cl.get(f"{P}/status").json()["hubSignIn"]["set"] is True)
+NoSignIn.code = "unreachable"
+r = cl.post(f"{P}/settings", json={"hubSignIn": {"user": "console-relay", "password": "new-one"}}, headers=PERSON).json()
+ok("axHub not answering is no refusal: saved, and it says it could not be tried", r["ok"] and r["hubSignIn"]["tried"] is None and "could not be tried" in r["hubSignIn"]["message"])
+ok("a session can't remove it", cl.post(f"{P}/settings", json={"hubSignIn": {"clear": True}}, headers=SESSION).json()["error"]["code"] == "denied" and credentials.STORE.read())
+r = cl.post(f"{P}/settings", json={"hubSignIn": {"clear": True}}, headers=PERSON).json()
+ok("Brett removes it: gone from the store and the environment", r["hubSignIn"]["set"] is False and not credentials.STORE.read() and svc.HUB_USER_KEY not in os.environ)
+os.environ[svc.HUB_USER_KEY], os.environ[svc.HUB_PASSWORD_KEY] = "from-env", SECRET
+check("a sign-in from the installer's env file shows as that", cl.get(f"{P}/settings").json()["hubSignIn"], {"set": True, "user": "from-env", "source": "env", "canSave": True})
+check("and is not removed from settings", cl.post(f"{P}/settings", json={"hubSignIn": {"clear": True}}, headers=PERSON).json()["error"]["code"], "denied")
+ok("the feature switches still save beside it", cl.post(f"{P}/settings", json={"features": {"follow": True}}, headers=SESSION).json()["features"]["follow"] is True)
+for _k in (svc.HUB_USER_KEY, svc.HUB_PASSWORD_KEY):
+    os.environ.pop(_k, None)
+credentials.STORE = _was_store
+plugin_services.withdraw("approvals-banner")
+if _was_relay is not None:
+    plugin_services.provide("approvals-relay@1", _was_relay, folder="approvals-banner")
 c = cap.ask(SPEC)
 check("the raiser may take its question back", cl.post(f"{P}/popups/{c['id']}/cancel", headers=SESSION).json()["popup"]["state"], "cancelled")
 cl.post(f"{P}/settings", json={"features": {"popup": False}}, headers=PERSON)
@@ -546,3 +721,275 @@ cl.post(f"{P}/settings", json={"features": {"popup": True}}, headers=PERSON)
 ops = [x["op"] for x in S.read_log(400)]
 ok("every pop-up and answer is logged", all(o in ops for o in ("popup-raise", "popup-answer", "popup-timeout", "popup-cancel")))
 ok("GET popups lists them with the presets", len(cl.get(f"{P}/popups").json()["popups"]) >= 5 and "step-cap" in cl.get(f"{P}/popups").json()["presets"])
+
+# ---- every alert pops in the overlay (popup@1 kind alert): title, body, its buttons, under the Notifications panel
+while cl.get(f"{P}/device/next", headers=DEVH4).status_code == 200:
+    pass
+
+
+def _alert_popups() -> list:
+    return [p for p in S.popups(1000) if p.get("kind") == "alert"]
+
+
+class Panel:
+    """axf.notify@1 as the Notifications panel answers: per type its Phone push channel, priority, quiet hold, buttons."""
+    types = {"ci.failed": {"priority": "high", "actions": [{"label": "Rerun CI", "kind": "console", "target": "builds.rerun", "icon": "refresh"}]},
+             "phone-connect.direct": {"priority": "normal"}, "chat.reply": {"priority": "low", "off": True},
+             "night.note": {"priority": "normal", "held": True}, "muted.type": {"priority": "normal", "off": True}}
+
+    def allowed(self, type_id, channel):
+        return True
+
+    def view(self, items, phone=False):
+        t = self.types.get(items[0]["meta"]["notifyType"], {"priority": "normal"})
+        on = not t.get("off") and not t.get("held")
+        return [{**items[0], "notify": {"type": items[0]["meta"]["notifyType"], "priority": t["priority"], "channels": {"banner": True, "amberx": on},
+                                       "held": bool(t.get("held")), "actions": t.get("actions", [])}}]
+
+
+plugin_services.provide("axf.notify@1", Panel(), folder="notify-control")
+n0 = len(_alert_popups())
+r = plugin_services.get("axf.phone@1").push_alert({"source": "builds", "severity": "error", "title": "CI went red", "body": "android.yml failed on main"}, "ci.failed", f"{svc.origin()}/?axf-open=view:builds")
+ap = next(p for p in _alert_popups() if p["title"] == "CI went red")
+ok("an alert is a pop-up too: the same title and body", len(_alert_popups()) == n0 + 1 and ap["message"] == "android.yml failed on main" and ap["state"] == "open" and ap["alert"]["notifyId"] == "ci.failed")
+check("its buttons: the type's own commands, Open for its link, OK", [(b["id"], b["label"], b.get("target", "")) for b in ap["buttons"]],
+      [("rerun-ci", "Rerun CI", "builds.rerun"), ("open", "Open", f"{svc.origin()}/?axf-open=view:builds"), ("ok", "OK", "")])
+check("the panel's priority says how long it stays up", (ap["alert"]["priority"], ap["timeoutSeconds"]), ("high", PU.ALERT_STAY["high"]))
+w1 = cl.get(f"{P}/device/next", headers=DEVH4).json()
+w2 = cl.get(f"{P}/device/next", headers=DEVH4).json()
+check("the phone gets the notification, then the pop-up in its overlay", (w1["id"], w1["payload"]["tool"], w2["payload"]["tool"], w2["payload"]["arguments"]),
+      (r["id"], "notify.show", "browser.open", {"url": PU.page(ap["id"]), "where": "overlay", "browser": "default"}))
+cl.post(f"{P}/device/answer", json={"protocol": "axpp@1", "kind": "result", "correlationId": w2["id"], "payload": {"opened": True, "how": "console-overlay"}}, headers=DEVH4)
+check("the pop-up records how the overlay showed it", S.popup(ap["id"])["delivery"]["overlay"], {"ok": True, "commandId": w2["id"], "how": "console-overlay"})
+check("a session never answers it", cl.post(f"{P}/popups/{ap['id']}/answer", json={"button": "ok"}, headers=SESSION).json()["error"]["code"], "denied")
+check("Brett's tap on one of its buttons is the answer", cl.post(f"{P}/popups/{ap['id']}/answer", json={"button": "rerun-ci"}, headers=PERSON).json()["popup"]["answer"]["button"], "rerun-ci")
+check("no route or tool raises an alert pop-up", cl.post(f"{P}/popups", json={"kind": "alert", "title": "x", "buttons": [{"id": "ok", "label": "OK"}], "alert": {}}, headers=SESSION).json()["error"]["code"], "denied")
+r = cl.post(f"{P}/notify", json={"title": "Build landed"}, headers=SESSION).json()
+dp = next(p for p in _alert_popups() if p["title"] == "Build landed")
+check("a direct notification pops too, with OK only, normal priority", ([b["id"] for b in dp["buttons"]], dp["buttons"][0]["style"], dp["timeoutSeconds"]), (["ok"], "primary", PU.ALERT_STAY["normal"]))
+n1 = len(_alert_popups())
+for nid, why in (("muted.type", "Phone push is off"), ("chat.reply", "low priority"), ("night.note", "quiet hours"), ("phone-connect.offline", "phone's own link")):
+    svc.send("notify", {"kind": "fyi", "title": f"no pop {nid}", "notifyId": nid}, ALERTS)
+    last = [x for x in S.read_log(50) if x["op"] == "popup-skip"][-1]
+    ok(f"no pop-up: {why}", len(_alert_popups()) == n1 and last["notifyId"] == nid and why in last["why"])
+cl.post(f"{P}/settings", json={"features": {"popup": False}}, headers=PERSON)
+ok("Pop-ups switched off: the notification still goes, nothing pops", svc.send("notify", {"kind": "fyi", "title": "quiet", "notifyId": "ci.failed"}, ALERTS)["ok"] and len(_alert_popups()) == n1)
+cl.post(f"{P}/settings", json={"features": {"popup": True}}, headers=PERSON)
+while cl.get(f"{P}/device/next", headers=DEVH4).status_code == 200:
+    pass
+cp = cl.post(f"{P}/popups", json=SPEC, headers=SESSION).json()["popup"]
+kinds = []
+while (w := cl.get(f"{P}/device/next", headers=DEVH4)).status_code == 200:
+    kinds.append((w.json()["payload"]["tool"], w.json()["payload"]["arguments"].get("url")))
+check("a custom pop-up opens in the overlay as well as its notification, and makes no second pop-up", (kinds, len(_alert_popups())),
+      ([("notify.show", cp["page"]), ("browser.open", cp["page"])], n1))
+old = E.iso(E.ms(E.now_iso()) + (PU.ALERT_KEEP_S + 7200) * 1000)
+PU.sweep(old)  # the open ones close by themselves …
+PU.sweep(E.iso(E.ms(old) + (PU.ALERT_KEEP_S + 60) * 1000))  # … and a day after that they are gone
+ok("finished alert pop-ups are dropped after a day, the others kept", not _alert_popups() and S.popup(cp["id"]) is not None)
+plugin_services.withdraw("notify-control")
+
+# ---- acceptance: what the phone's one overlay has to do, end to end -----------------------------------------------------
+# 1. a test alert of every notification type shows in the overlay within seconds while the phone is online
+# 2. alerts raised while it is offline are queued, and show (and count on the badge) when it reconnects
+# 3. approvals and vetoes are approved / denied from the overlay (the hub decides, never the console or a session)
+# 4. there is one overlay: one address every pop-up opens at, one capability, one Notifications row
+# 5. the phone's badge count and drop-down are the console's, and a change on either side shows on the other
+OMN = f"{P}/overlay-menu/notifications"  # the console's list
+DN = f"{P}/device/overlay-menu/notifications"  # the same list, as the phone's menu reads it (device token)
+WITHIN_S = 5.0  # "within seconds": the whole trip per alert, raised → queued for the overlay → on the phone's list
+NOTIFY_FILES = sorted(f for f in HERE.parent.glob("*/notify.json") if not f.parent.name.startswith("_"))
+EVERY_TYPE = [{**t, "plugin": f.parent.name} for f in NOTIFY_FILES for t in json.loads(f.read_text())["types"]]
+# a type limited to the open console's own channels (a sound, a browser pop-up) never leaves the browser
+PHONE_TYPES = [t for t in EVERY_TYPE if t.get("only") is None or PU.PHONE_CHANNEL in t["only"]]
+
+# the only types that stay a plain notification: they are about the phone's own link and pop-ups (a pop-up about a pop-up)
+STAY_NOTIFICATIONS = ["phone-connect.command-failed", "phone-connect.offline", "phone-connect.popup"]
+
+
+class EveryType(Panel):
+    """The Notifications panel with Phone push on for every type, at the type's own priority (a test alert of each)."""
+
+    def view(self, items, phone=False):
+        tid = items[0]["meta"]["notifyType"]
+        t = next((x for x in EVERY_TYPE if x["id"] == tid), {})
+        return [{**items[0], "notify": {"type": tid, "priority": "high" if t.get("priority") == "high" else "normal",
+                                       "channels": {"banner": True, PU.PHONE_CHANNEL: True}, "held": False, "actions": []}}]
+
+
+def _drain() -> list:
+    """Everything waiting for the phone, as it collects it."""
+    got = []
+    while (w := cl.get(f"{P}/device/next", headers=DEVH4)).status_code == 200:
+        got.append(w.json())
+    return got
+
+
+def _same_list(a: dict, b: dict) -> bool:
+    """Two reads of the notifications list say the same: the badge counts, the order, every row as drawn."""
+    def strip(v: dict) -> dict:
+        rows = [{k: x for k, x in n.items() if k != "secondsLeft"} for n in v["items"]]  # a veto's countdown ticks between two reads
+        return {**{k: v[k] for k in ("$axf", "id", "label", "icon", "position", "count", "unseen", "waiting", "timeZone")}, "items": rows}
+    return strip(a) == strip(b)
+
+
+def _test_alert(t: dict) -> dict:
+    """One type's test alert, as the Notifications panel's Test button raises it through the alert hub's phone channel."""
+    return cap.push_alert({"source": "notify-test", "severity": "warning", "title": f"Test: {t['label']}"[:200],
+                           "body": "Sent from the Notifications panel. It clears by itself."}, t["id"], f"{svc.origin()}/?axf-open=view:notify-control")
+
+
+plugin_services.provide("axf.notify@1", EveryType(), folder="notify-control")
+cap = plugin_services.get("axf.phone@1")
+cl.post(f"{P}/device/hello", json={}, headers=DEVH4)
+_drain()
+ok("the registry is read: every plugin's notify.json, with types that reach the phone", len(NOTIFY_FILES) >= 2 and len(PHONE_TYPES) >= 20
+   and any(t["id"] == "phone-connect.direct" for t in PHONE_TYPES) and len({t["id"] for t in EVERY_TYPE}) == len(EVERY_TYPE))
+start = cl.get(DN, headers=DEVH4).json()
+ok("the phone reads its list with its device token only", start["ok"] and start["position"] == "top" and cl.get(DN, headers=SESSION).status_code >= 400)
+
+# 1. every type, the phone online
+wrong: list = []
+popped: list = []
+stayed: list = []
+slowest = 0.0
+for t in PHONE_TYPES:
+    t0 = _time.monotonic()
+    before = {p["id"] for p in _alert_popups()}
+    r = _test_alert(t)
+    calls = _drain()
+    row = cl.get(DN, headers=DEVH4).json()
+    slowest = max(slowest, _time.monotonic() - t0)
+    new = [p for p in _alert_popups() if p["id"] not in before]
+    if not r.get("ok") or r.get("held") or not calls or (calls[0]["id"], calls[0]["payload"]["tool"], calls[0]["payload"]["arguments"]["notifyId"]) != (r["id"], "notify.show", t["id"]):
+        wrong.append(f"{t['id']}: the notification did not go out at once")
+        continue
+    if not new:
+        stayed.append(t["id"])
+        if len(calls) != 1:
+            wrong.append(f"{t['id']}: stays a notification, but {len(calls)} calls went to the phone")
+        continue
+    popped.append(t["id"])
+    p = new[0]
+    opens = [c for c in calls if c["payload"]["tool"] == "browser.open"]
+    note = next((n for n in row["items"] if n["id"] == p["id"]), None)
+    if len(new) != 1 or len(calls) != 2 or len(opens) != 1:
+        wrong.append(f"{t['id']}: {len(new)} pop-ups, {len(calls)} calls, {len(opens)} overlay opens (one of each, and its notification)")
+    elif opens[0]["payload"]["arguments"] != {"url": PU.page(p["id"]), "where": "overlay", "browser": "default"}:
+        wrong.append(f"{t['id']}: the pop-up did not open in the overlay: {opens[0]['payload']['arguments']}")
+    elif (p["state"], p["kind"], p["title"], p["alert"]["notifyId"], p["delivery"].get("how"), p["delivery"].get("held")) != ("open", "alert", f"Test: {t['label']}"[:200], t["id"], "overlay", None):
+        wrong.append(f"{t['id']}: the pop-up is not this alert's: {p['state']} {p['title']!r} {p['alert']} {p['delivery']}")
+    elif not note or note["seen"] or not note["open"] or note["title"] != p["title"] or [b["id"] for b in note["buttons"]] != ["open", "ok"] or row["items"][0]["id"] != p["id"]:
+        wrong.append(f"{t['id']}: not at the top of the phone's Notifications list, unseen, with Open and OK")
+check("a test alert of every type shows in the overlay while the phone is online", wrong, [])
+check("every type that reaches the phone pops, except the ones about the phone's own link and pop-ups", (sorted(stayed), len(popped)), (STAY_NOTIFICATIONS, len(PHONE_TYPES) - len(STAY_NOTIFICATIONS)))
+ok(f"…within seconds (slowest {slowest:.2f} s)", slowest < WITHIN_S)
+online = cl.get(DN, headers=DEVH4).json()
+check("the badge counts every one of them", (online["count"] - start["count"], online["unseen"] - start["unseen"], online["waiting"] - start["waiting"]), (len(popped), len(popped), 0))
+
+# 5. the phone's badge and drop-down are the console's
+console = cl.get(OMN).json()
+ok("the phone's list is the console's list: the same counts, order, rows and buttons", _same_list(online, console) and len(console["items"]) == min(console["count"], 50))
+row = cl.get(f"{P}/overlay-menu").json()["notifications"]
+check("the badge on the menu's Notifications row is that count", row, {"id": "notifications", "label": "Notifications", "icon": "bell", "position": "top",
+                                                                    "count": console["count"], "unseen": console["unseen"], "waiting": console["waiting"]})
+two = [n["id"] for n in online["items"][:2]]
+r = cl.post(f"{DN}/seen", json={"ids": two}, headers=DEVH4).json()
+console = cl.get(OMN).json()
+ok("seen on the phone: the console's badge goes down with it", r["marked"] == 2 and console["unseen"] == online["unseen"] - 2 and all(n["seen"] for n in console["items"] if n["id"] in two))
+r = cl.post(f"{OMN}/{two[0]}/dismiss", headers=PERSON).json()
+phone = cl.get(DN, headers=DEVH4).json()
+ok("dismissed in the console: gone from the phone's drop-down", r["dismissed"] == two[0] and phone["count"] == online["count"] - 1 and two[0] not in [n["id"] for n in phone["items"]]
+   and _same_list(phone, cl.get(OMN).json()))
+TAP5 = {"kind": "person", "tap": "5a4b3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c1d"}
+r = cl.post(f"{DN}/{two[1]}/act", json={"button": "ok", "by": TAP5}, headers=DEVH4).json()
+ok("Brett's tap on OK in the phone's drop-down shows as answered in the console", r["ok"] and r["notification"]["state"] == "answered"
+   and next(n for n in cl.get(OMN).json()["items"] if n["id"] == two[1])["outcome"] == "OK.")
+r = cl.post(f"{OMN}/seen", json={}, headers=PERSON).json()
+phone = cl.get(DN, headers=DEVH4).json()
+ok("all seen in the console: the phone's badge is 0 too, the list still there", r["unseen"] == 0 and phone["unseen"] == 0 and phone["count"] == online["count"] - 1)
+r = cl.post(f"{DN}/clear", headers=DEVH4).json()
+ok("clear all on the phone clears the console's list, keeping what still waits for an answer", r["cleared"] >= len(popped) - 1 and r["count"] == r["kept"] == r["waiting"]
+   and _same_list(cl.get(DN, headers=DEVH4).json(), cl.get(OMN).json()))
+base = cl.get(OMN).json()
+
+# 2. the phone offline: queued, then shown and counted when it reconnects
+_drain()
+S.save_device({**S.device(DEV["deviceId"]), "lastSeenAt": E.iso(E.ms(E.now_iso()) - 20 * 60_000)})
+check("the phone stopped polling", svc.presence()["online"], False)
+AWAY_TYPES = [t for t in PHONE_TYPES if t["id"] not in STAY_NOTIFICATIONS][:6]
+sent = [_test_alert(t) for t in AWAY_TYPES]
+ok("alerts raised while the phone is offline are held for it, not refused", all(r["ok"] and r.get("held") and S.command(r["id"])["status"] == "queued" and S.command(r["id"])["held"] for r in sent))
+held_pops = [p for p in _alert_popups() if p["state"] == "open" and p["delivery"].get("held")]
+ok("each one's pop-up waits with it, kept as long as its notification", sorted(p["alert"]["notifyId"] for p in held_pops) == sorted(t["id"] for t in AWAY_TYPES)
+   and all(p["timeoutSeconds"] >= svc.HOLD_TTL_S and S.command(p["delivery"]["commandId"])["held"] for p in held_pops))
+check("nothing of them reached the phone yet", [c["id"] for c in S.commands(DEV["deviceId"], limit=1000, open_only=True) if c.get("held") and c.get("status") != "queued"], [])
+ok("an alert that is not from the alert hub is still refused offline", cl.post(f"{P}/notify", json={"title": "x"}, headers=SESSION).json()["error"]["code"] == "offline")
+t0 = _time.monotonic()
+ok("the phone reconnects", cl.post(f"{P}/device/hello", json={}, headers=DEVH4).json()["ok"] and svc.presence()["online"])
+calls = _drain()
+back = cl.get(DN, headers=DEVH4).json()
+took = _time.monotonic() - t0
+check("on reconnect it collects every queued alert", sorted(c["id"] for c in calls if c["payload"]["tool"] == "notify.show"), sorted(r["id"] for r in sent))
+check("…and each one's pop-up opens in the overlay", sorted(c["payload"]["arguments"]["url"] for c in calls if c["payload"]["tool"] == "browser.open"), sorted(PU.page(p["id"]) for p in held_pops))
+check("nothing else was waiting, and nothing is left queued", (len(calls), [c["id"] for c in S.commands(DEV["deviceId"], limit=1000, open_only=True) if c.get("status") == "queued"]), (2 * len(sent), []))
+check("they show on the phone's list and count on its badge", (back["count"] - base["count"], back["unseen"] - base["unseen"], sorted(n["id"] for n in back["items"] if not n["seen"])),
+      (len(sent), len(sent), sorted(p["id"] for p in held_pops)))
+ok(f"…within seconds of reconnecting ({took:.2f} s), the same on the console", took < WITHIN_S and _same_list(back, cl.get(OMN).json()))
+for c in calls:
+    cl.post(f"{P}/device/answer", json={"protocol": "axpp@1", "kind": "result", "correlationId": c["id"], "payload": {"shown": True} if c["payload"]["tool"] == "notify.show" else {"opened": True, "how": "direct"}}, headers=DEVH4)
+ok("the journal says each was held, then delivered", all([x["outcome"] for x in _journal(r["id"]) if x.get("outcome")] == ["held", "delivered"] for r in sent))
+check("each pop-up records that the overlay showed it", sorted({(S.popup(p["id"])["delivery"].get("overlay") or {}).get("how", "") for p in held_pops}), ["direct"])
+
+# 3. approvals and vetoes, approved and denied from the overlay
+A5, A6 = "55555555-5555-4555-8555-555555555555", "66666666-6666-4666-8666-666666666666"
+_n = len(relayed)
+pa = PU.raise_popup(PU.from_feed({"id": A5, "kind": "approval", "tool": "github.merge_pr", "title": "Merge PR 1225", "summary": "squash into main", "actions": ["approve", "decline"], "rev": 1}), AP.BY)
+pv = PU.raise_popup(PU.from_feed({"id": A6, "kind": "veto", "tool": "vps.run", "title": "Prune images", "summary": "docker image prune -f", "secondsLeft": 85, "actions": ["deny", "approve-now", "shelve"], "rev": 1}), AP.BY)
+calls = _drain()
+check("each is on its way to the phone twice: its approval prompt and its pop-up in the overlay", sorted((c["payload"]["tool"], c["payload"]["arguments"].get("approvalId") or c["payload"]["arguments"].get("url")) for c in calls),
+      sorted([("approval.show", A5), ("approval.show", A6), ("browser.open", PU.page(pa["id"])), ("browser.open", PU.page(pv["id"]))]))
+rows = {n["id"]: n for n in cl.get(DN, headers=DEVH4).json()["items"]}
+check("in the drop-down: Approve and Deny on the approval, the veto's countdown with Deny, both decided through the hub",
+      ([b["id"] for b in rows[pa["id"]]["buttons"]], [b["id"] for b in rows[pv["id"]]["buttons"]], rows[pa["id"]]["decides"], rows[pv["id"]]["decides"], rows[pa["id"]]["waiting"], 0 < rows[pv["id"]]["secondsLeft"] <= 85),
+      (["approve", "deny"], ["deny", "approve", "shelve"], "hub", "hub", True, True))
+check("the pop-up's page is told which approval the hub decides", cl.get(f"{P}/popups/{pa['id']}").json()["popup"]["approval"]["approvalId"], A5)
+waiting = cl.get(OMN).json()["waiting"]
+for who, body in ((SESSION, {"button": "approve", "relay": {"ok": True, "state": "approved"}}), (PERSON, {"button": "approve"})):
+    check("no decision without Brett's own tap and the hub's answer", cl.post(f"{P}/popups/{pa['id']}/answer", json=body, headers=who).json()["error"]["code"], "denied")
+r = cl.post(f"{DN}/{pa['id']}/act", json={"button": "approve", "by": TAP5}, headers=DEVH4)
+ok("the drop-down's own tap route never decides one either", r.status_code == 403 and S.popup(pa["id"])["state"] == "open")
+r = cl.post(f"{P}/popups/{pa['id']}/answer", json={"button": "approve", "relay": {"ok": True, "state": "approved", "message": "Approved"}}, headers=PERSON).json()["popup"]
+ok("Approve from the overlay: recorded with the hub's answer", r["state"] == "answered" and r["answer"]["button"] == "approve" and r["answer"]["relay"]["state"] == "approved" and r["answer"]["by"]["kind"] == "person")
+r = cl.post(f"{P}/popups/{pv['id']}/answer", json={"button": "deny", "relay": {"ok": True, "state": "denied", "message": "Denied"}}, headers=PERSON).json()["popup"]
+ok("Deny from the overlay, before the veto's countdown ends", r["state"] == "answered" and r["answer"]["button"] == "deny" and r["answer"]["relay"]["state"] == "denied")
+check("a decided one cannot be decided again", cl.post(f"{P}/popups/{pa['id']}/answer", json={"button": "deny", "relay": {"ok": True, "state": "denied"}}, headers=PERSON).json()["ok"], False)
+after = cl.get(DN, headers=DEVH4).json()
+rows = {n["id"]: n for n in after["items"]}
+check("the drop-down shows what became of each, with no buttons left, on the phone and the console alike",
+      (rows[pa["id"]]["outcome"], rows[pv["id"]]["outcome"], rows[pa["id"]]["buttons"], rows[pv["id"]]["buttons"], after["waiting"], _same_list(after, cl.get(OMN).json())),
+      ("Approve: axHub took it.", "Deny: axHub took it.", [], [], waiting - 2, True))
+ok("the console's server decided nothing: no decision went to the relay from here", len(relayed) == _n)
+
+# 4. one overlay
+by_kind = {}
+for p in S.popups(1000):
+    d = p.get("delivery") or {}
+    cid = d.get("commandId") if p["kind"] == "alert" else (d.get("overlay") or {}).get("commandId")
+    c = S.command(cid) if cid else None
+    if c:
+        by_kind.setdefault(p["kind"], set()).add((c["command"], c["arguments"]["where"], c["arguments"]["url"] == PU.page(p["id"]), c["correlationId"] == f"popup:{p['id']}"))
+check("every kind of pop-up opens the same way, at the one overlay address", {k: sorted(v) for k, v in sorted(by_kind.items())}, {k: [("open_url", "overlay", True, True)] for k in sorted(PU.KINDS)})
+OM = sys.modules["axf_console_plugins.phone_connect.overlay_menu"]
+PE = sys.modules["axf_console_plugins.phone_connect.engine"]  # the link tables the server runs on (the overlay menu adds its own to them)
+if OM.REG is not None:
+    check("one overlay capability on the link, and every overlay.* command is its own", ([c for c in PE.CAPABILITIES if "overlay" in c], sorted({PE.COMMANDS[n]["capability"] for n in PE.COMMANDS if n.startswith("overlay")})),
+          ([OM.REG["capability"]], [OM.REG["capability"]]))
+tools = sorted({w for c in PE.COMMANDS.values() for w in ([c["wire"]] if isinstance(c["wire"], str) else c["wire"].values())})
+ok("nothing the console sends the phone is addressed to a second app or overlay", not [x for x in tools if "console" in x] and PE.COMMANDS["open_url"]["arguments"]["where"]["enum"].count("overlay") == 1 and len(tools) >= len(E.COMMANDS))
+ok("an answer in the retired app's words still reads as opened, nothing more", svc.opened_how({"command": "open_url", "status": "done", "result": {"ok": True, "data": {"opened": True, "how": "console-overlay"}}})["opened"] is True)
+menu = cl.get(f"{P}/overlay-menu").json()
+ok("one menu, one Notifications row, one list behind it", isinstance(menu["notifications"], dict) and menu["notifications"]["id"] == "notifications"
+   and not [i for i in menu["items"] if i["id"] == "notifications"] and cl.get(DN, headers=DEVH4).json()["$axf"] == cl.get(OMN).json()["$axf"] == OM.NOTES_TAG)
+check("one alert makes one pop-up", len({p["id"] for p in _alert_popups()}), len(_alert_popups()))
+plugin_services.withdraw("notify-control")

@@ -72,8 +72,11 @@ def pick_model(step: dict[str, Any], item: dict[str, Any]) -> tuple[str, str]:
     """(model, claude model id). Raises ValueError for a model the policy does not allow."""
     pol = policy()
     m = (step.get("model") or item.get("model") or pol["default"]).strip().lower()
-    if m not in pol["allowed"]:
-        raise ValueError(f"model {m!r} is not allowed (Opus or Fable only: {', '.join(pol['allowed'])})")
+    # Build Studio hands every step over with its own model (model assignment); a build whose own model is not
+    # allowed is still refused, whatever its steps say
+    for x in (m, (item.get("model") or "").strip().lower()):
+        if x and x not in pol["allowed"]:
+            raise ValueError(f"model {x!r} is not allowed (Opus or Fable only: {', '.join(pol['allowed'])})")
     return m, pol["ids"][m]
 
 

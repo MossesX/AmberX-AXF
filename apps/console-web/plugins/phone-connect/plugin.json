@@ -6,7 +6,7 @@
   "kind": "module",
   "apiLevel": 1,
   "author": "Brett",
-  "description": "Pairs the Phone Connect companion app (phone-connect@1) with this console and sends it work: open a page, show a notification, show an approval prompt, start / stop / ask the audio-output recorder, say a line or listen once. Pairing is a one-time code from Settings → Plugins → Phone Connect claimed on the phone with your own hub sign-in; the phone then holds a device token you can revoke at any time. Approvals shown on the phone are decided only by your own tap there (personOnly): no session, agent, MCP tool, CLI or voice phrase can approve or deny. New axHub approvals and veto countdowns pop up on the phone with Approve and Deny, console open or not; Follow Amber also brings the console to the front on the phone. Every action is reachable four ways: REST /api/plugins/phone-connect/…, MCP phone_connect_* (plus phone_open_url and phone_status), `axf phone …` and voice (phone.*). Replaces the AmberX app for push, open-url and the recorder.",
+  "description": "Pairs the Phone Connect companion app (phone-connect@1) with this console and sends it work: open a page, show a notification, show an approval prompt, start / stop / ask the audio-output recorder, say a line or listen once. Pairing is a one-time code from Settings → Plugins → Phone Connect claimed on the phone with your own hub sign-in; the phone then holds a device token you can revoke at any time. Approvals shown on the phone are decided only by your own tap there (personOnly): no session, agent, MCP tool, CLI or voice phrase can approve or deny. New axHub approvals and veto countdowns pop up on the phone with Approve and Deny, console open or not; Follow Amber also brings the console to the front on the phone. Every action is reachable four ways: REST /api/plugins/phone-connect/…, MCP phone_connect_* (plus phone_open_url and phone_status), `axf phone …` and voice (phone.*). Replaces the AmberX app for push, open-url and the recorder, and the old AXF Console app (console-droid, archived at tag archive/console-droid-2026-12-20): Phone Connect's bubble and drop-down menu are the phone's one overlay.",
   "targets": [
     "axf-console"
   ],
@@ -141,7 +141,7 @@
             }
           }
         },
-        "output": "{ok, opened (true only when the phone says it is on screen), notified (only the tap-to-open notification), how: direct|console-overlay|console-app|notification, why: no-permission|launch-failed, status, id, message}",
+        "output": "{ok, opened (true only when the phone says it is on screen), notified (only the tap-to-open notification), how: direct|notification (console-overlay|console-app only from a phone that still has the retired console app), why: no-permission|launch-failed, status, id, message}",
         "navigate": true
       },
       {
@@ -336,14 +336,14 @@
             "arguments": {
               "type": "object",
               "additionalProperties": false,
-              "description": "only for a start: call-record takes mode, bg-video takes camera and quality",
+              "description": "only for a start: call-record takes mode, bg-video takes camera, quality, fps, bitrate and orientation (the mic track is a setting, never an argument)",
               "properties": {
                 "mode": {
                   "enum": [
-                    "speaker-mic",
-                    "open-samsung-recorder"
+                    "both-sides",
+                    "speaker-mic"
                   ],
-                  "description": "overrides the call-record mode setting for this recording"
+                  "description": "overrides the call-record mode setting for this recording (both-sides = our own capture, no outside app)"
                 },
                 "camera": {
                   "enum": [
@@ -358,7 +358,31 @@
                     "1080p",
                     "4k"
                   ],
-                  "description": "overrides the quality setting for this recording"
+                  "description": "overrides the background-video resolution setting for this recording"
+                },
+                "fps": {
+                  "enum": [
+                    "24",
+                    "30",
+                    "60"
+                  ],
+                  "description": "overrides the background-video frame-rate setting for this recording"
+                },
+                "bitrate": {
+                  "enum": [
+                    "auto",
+                    "low",
+                    "high"
+                  ],
+                  "description": "overrides the background-video quality (bitrate) setting for this recording"
+                },
+                "orientation": {
+                  "enum": [
+                    "auto",
+                    "portrait",
+                    "landscape"
+                  ],
+                  "description": "overrides the background-video orientation setting for this recording"
                 }
               }
             },
@@ -368,7 +392,7 @@
             }
           }
         },
-        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|open-samsung-recorder|none|refuse, item, reason}} or error {code, message} (phone offline says so)",
+        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|none|refuse, item, reason}} or error {code, message} (phone offline says so)",
         "voice": [
           "open the overlay menu",
           "open overlay menu",
@@ -435,7 +459,7 @@
             }
           }
         },
-        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|open-samsung-recorder|none|refuse, item, reason}} or error {code, message} (phone offline says so)"
+        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|none|refuse, item, reason}} or error {code, message} (phone offline says so)"
       },
       {
         "route": "POST /overlay-menu/command",
@@ -463,7 +487,7 @@
             }
           }
         },
-        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|open-samsung-recorder|none|refuse, item, reason}} or error {code, message} (phone offline says so)"
+        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|none|refuse, item, reason}} or error {code, message} (phone offline says so)"
       },
       {
         "route": "POST /overlay-menu/command",
@@ -491,7 +515,7 @@
             }
           }
         },
-        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|open-samsung-recorder|none|refuse, item, reason}} or error {code, message} (phone offline says so)"
+        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|none|refuse, item, reason}} or error {code, message} (phone offline says so)"
       },
       {
         "route": "POST /overlay-menu/command",
@@ -517,7 +541,7 @@
             }
           }
         },
-        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|open-samsung-recorder|none|refuse, item, reason}} or error {code, message} (phone offline says so)"
+        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|none|refuse, item, reason}} or error {code, message} (phone offline says so)"
       },
       {
         "route": "POST /overlay-menu/command",
@@ -527,7 +551,7 @@
           "command": "overlay.call-record.start"
         },
         "title": "Record this call",
-        "description": "Starts the call recorder. It records Brett's voice, and the other person only while the call is on speakerphone (the microphone hears the speaker); Android never gives an app the call stream. Mode open-samsung-recorder only brings Samsung's own in-call recorder forward. With no call in progress it answers unavailable (no-call). Sent from the console, the API, MCP, the CLI or voice, the phone asks Brett first; a tap on the phone's own menu is never asked again. Say: \"record this call\", \"record the call\", \"start call recording\", \"start recording the call\".",
+        "description": "Starts the call recorder. In the default both-sides mode our own AmberX call-capture helper on the phone records Brett's voice and the other person together into one file — no Cube ACR, no Samsung recorder, no tone to the other side — and it lands in Media Drop; turn the helper on on the phone. The speaker-mic fallback records the other person only on speakerphone. Android never gives an app the raw call stream. With no call in progress it answers unavailable (no-call). Sent from the console, the API, MCP, the CLI or voice, the phone asks Brett first; a tap on the phone's own menu is never asked again. Say: \"record this call\", \"record the call\", \"start call recording\", \"start recording the call\".",
         "voice": [
           "record this call",
           "record the call",
@@ -544,10 +568,10 @@
               "properties": {
                 "mode": {
                   "enum": [
-                    "speaker-mic",
-                    "open-samsung-recorder"
+                    "both-sides",
+                    "speaker-mic"
                   ],
-                  "description": "overrides the call-record mode setting for this recording"
+                  "description": "overrides the call-record mode setting for this recording (both-sides = our own capture, no outside app)"
                 }
               }
             },
@@ -557,7 +581,7 @@
             }
           }
         },
-        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|open-samsung-recorder|none|refuse, item, reason}} or error {code, message} (phone offline says so)"
+        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|none|refuse, item, reason}} or error {code, message} (phone offline says so)"
       },
       {
         "route": "POST /overlay-menu/command",
@@ -583,7 +607,7 @@
             }
           }
         },
-        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|open-samsung-recorder|none|refuse, item, reason}} or error {code, message} (phone offline says so)"
+        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|none|refuse, item, reason}} or error {code, message} (phone offline says so)"
       },
       {
         "route": "POST /overlay-menu/command",
@@ -631,7 +655,7 @@
             }
           }
         },
-        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|open-samsung-recorder|none|refuse, item, reason}} or error {code, message} (phone offline says so)"
+        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|none|refuse, item, reason}} or error {code, message} (phone offline says so)"
       },
       {
         "route": "POST /overlay-menu/command",
@@ -657,7 +681,7 @@
             }
           }
         },
-        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|open-samsung-recorder|none|refuse, item, reason}} or error {code, message} (phone offline says so)"
+        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|none|refuse, item, reason}} or error {code, message} (phone offline says so)"
       },
       {
         "route": "POST /overlay-menu/command",
@@ -684,7 +708,7 @@
             }
           }
         },
-        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|open-samsung-recorder|none|refuse, item, reason}} or error {code, message} (phone offline says so)"
+        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|none|refuse, item, reason}} or error {code, message} (phone offline says so)"
       },
       {
         "route": "POST /overlay-menu/command",
@@ -710,14 +734,14 @@
             }
           }
         },
-        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|open-samsung-recorder|none|refuse, item, reason}} or error {code, message} (phone offline says so)"
+        "output": "{ok, command: {id, command, status}, plan: {do: open-menu|start|stop|none|refuse, item, reason}} or error {code, message} (phone offline says so)"
       },
       {
         "route": "GET /overlay-menu/settings",
         "id": "overlay-settings",
         "readOnly": true,
         "title": "Overlay menu settings: which items show and their order, call-record mode, video camera and quality, \"Record my mic too\"",
-        "description": "Reads the overlay menu settings (phoneConnect.overlayMenu.*): the item list with its order and which rows show, callRecord.mode (speaker-mic or open-samsung-recorder), bgVideo.camera, bgVideo.quality and bgAudio.micToo."
+        "description": "Reads the overlay menu settings (phoneConnect.overlayMenu.*): the item list with its order and which rows show, callRecord.mode (both-sides or speaker-mic), the background-video settings (camera, quality, fps, bitrate, orientation, recordMic, saveLocation, maxLength) and the background-audio settings (micToo, quality, format, saveLocation, maxLength)."
       },
       {
         "route": "PUT /overlay-menu/settings",
@@ -739,20 +763,35 @@
   "tokens": {
     "$axf": "token-registry@1",
     "uses": [
+      "--fx-bg",
       "--fx-border",
       "--fx-border-w",
+      "--fx-dens-gap-lg",
       "--fx-dens-gap-md",
       "--fx-dens-gap-sm",
+      "--fx-dens-gap-xl",
       "--fx-dens-gap-xs",
+      "--fx-ease",
+      "--fx-focus",
       "--fx-font-mono",
+      "--fx-motion",
       "--fx-muted",
+      "--fx-opacity-glass",
+      "--fx-opacity-muted",
+      "--fx-radius-lg",
       "--fx-radius-md",
+      "--fx-radius-sm",
+      "--fx-row-h",
+      "--fx-shadow-lg",
+      "--fx-shadow-sm",
       "--fx-surface2",
       "--fx-text",
       "--fx-type-eyebrow-tracking",
+      "--fx-type-root-md",
       "--fx-type-scale-2xl",
       "--fx-type-scale-lg",
-      "--fx-type-scale-sm"
+      "--fx-type-scale-sm",
+      "--fx-type-scale-xs"
     ],
     "defines": []
   },

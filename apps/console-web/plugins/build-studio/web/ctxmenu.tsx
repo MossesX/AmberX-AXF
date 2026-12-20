@@ -15,7 +15,7 @@ import { buildKey, contributedItems, stepKey } from './anim';
 import { slotNow } from './slots';
 import { columnsChanged } from './parts';
 import { queuePlaces } from './orchorder';
-import { openSteps, overTime } from './steprows';
+import { modelMenu, openSteps, overTime } from './steprows';
 import { settingsSubmenu } from './settingsmenu';
 import { MODELS, NONE, PRIORITIES, RULE_SCOPES, STATUSES, STUDIO_MOVES, TYPES, appOptions, byId, getStore, ruleById, type FilterDim, type Item, type Rule, type Status } from './api';
 
@@ -77,6 +77,17 @@ export function queueOrderItems(it: Pick<Item, 'id' | 'status'>, state = getStor
   ]));
 }
 
+/**
+ * Model assignment (Brett, Dec 19 2026), on a plan, a build and every step of either: the Model dialog (every step with
+ * the splitter's pick and why; "Select for entire build" / "Select for step"), then the quick picks for what was
+ * clicked. Not offered once nothing is left to run (landing, landed), and no quick pick for a step that is running or
+ * has run (it keeps its model).
+ */
+export function modelItems(it: Pick<Item, 'id' | 'model' | 'stage' | 'canAssign'>, st?: Pick<Item['steps'][number], 'id' | 'model' | 'status'>): Entry[] {
+  const [open, ...picks] = modelMenu(it, st, MODELS).map((e) => item(e.id, e.label, e.icon, e.action));
+  return open ? sub('models', 'Model assignment', 'sparkles', groups([open], picks)) : [];
+}
+
 function planMenu(it: Item, where: 'plans' | 'orchestrator'): Entry[] {
   const ed = it.editable;
   const q = it.status === 'queued';
@@ -86,11 +97,11 @@ function planMenu(it: Item, where: 'plans' | 'orchestrator'): Entry[] {
       ...(where === 'plans' && it.stage !== 'plan' ? [item('details', 'Show in the Orchestrator', 'layers', act('details', it.id))] : [])],
     [...sub('arrow-right', 'Send to…', 'arrow-right', sendItems(it)), ...sub('recall', 'Recall', 'undo', recallItems(it)),
       ...(q ? queueOrderItems(it) : [])],
+    modelItems(it),
     ed ? [item('add-step', 'Add a step', 'plus', act('step-add', it.id, 'end')),
       ...sub('type', 'Type', 'list', [...TYPES.map((t) => ({ id: t.id, label: t.label })), { id: NONE, label: 'Not set' }].filter((t) => t.id !== (it.type || NONE)).map((t) => item(`t-${t.id}`, t.label, 'list', act('type', it.id, t.id)))),
       ...sub('app', 'App', 'box', [...appOptions(), { id: NONE, label: 'Not set' }].filter((a) => a.id !== (it.app || NONE)).map((a) => item(`a-${a.id}`, a.label, 'box', act('app', it.id, a.id)))),
       ...sub('priority', 'Priority', 'star', PRIORITIES.filter((p) => p !== it.priority).map((p) => item(`p-${p || 'none'}`, p || 'No priority', 'star', act('priority', it.id, p || 'none')))),
-      ...sub('model', 'Model', 'sparkles', MODELS.filter((m) => m !== it.model).map((m) => item(`m-${m || 'any'}`, m ? m[0]!.toUpperCase() + m.slice(1) : 'Any model', 'sparkles', act('model', it.id, m || 'any')))),
       ...sub('kind', 'Kind of build (rules it reads)', 'shield', RULE_SCOPES.filter((x) => x.id !== 'all').map((x) => item(`k-${x.id}`, x.label, it.scopes.includes(x.id) ? 'check' : 'minus', act('scope', it.id, x.id))))] : [],
     where === 'plans' ? sub('move', 'Move', 'move', [item('up', 'Up', 'chevron-up', act('plan-move', it.id, -1)), item('down', 'Down', 'chevron-down', act('plan-move', it.id, 1)),
       item('top', 'To the top', 'chevron-up', act('plan-move', it.id, 'top')), item('bottom', 'To the bottom', 'chevron-down', act('plan-move', it.id, 'bottom'))]) : [],
@@ -119,7 +130,7 @@ function stepMenu(it: Item, stepId: string, where: 'plans' | 'orchestrator'): En
     ...(overTime(st, capMin) !== null ? [item('keep', 'Keep going (ask again a cap later)', 'play', act('step-keep', it.id, st.id))] : []),
   ]) : [];
   if (!it.editable || where === 'orchestrator') {
-    return groups(run, rows, [item('copy-step', 'Copy text', 'copy', act('copy-step', it.id, st.id))],
+    return groups(run, rows, modelItems(it, st), [item('copy-step', 'Copy text', 'copy', act('copy-step', it.id, st.id))],
       it.editable ? [item('edit-in-plans', 'Edit in Plans', 'edit', act('select', it.id))] : [item('details', 'Build details', 'info', act('details', it.id))]);
   }
   const others = (getStore().state?.items ?? []).filter((x) => x.id !== it.id && x.editable);
@@ -130,7 +141,7 @@ function stepMenu(it: Item, stepId: string, where: 'plans' | 'orchestrator'): En
     sub('move', 'Move', 'move', [...(i > 0 ? [item('up', 'Up', 'chevron-up', act('step-move', it.id, st.id, -1))] : []),
       ...(i < it.steps.length - 1 ? [item('down', 'Down', 'chevron-down', act('step-move', it.id, st.id, 1))] : []),
       ...(others.length ? [item('to-plan', 'To another plan…', 'move', act('step-move-to', it.id, st.id))] : [])]),
-    sub('model', 'Model', 'sparkles', MODELS.filter((m) => m !== st.model).map((m) => item(`m-${m || 'any'}`, m ? m[0]!.toUpperCase() + m.slice(1) : 'Any model', 'sparkles', act('step-model', it.id, st.id, m || 'any')))),
+    modelItems(it, st),
     [item('copy-step', 'Copy text', 'copy', act('copy-step', it.id, st.id))],
     [item('archive-step', 'Archive this step', 'box', act('step-archive', it.id, st.id)), item('remove-step', 'Remove (undo brings it back)', 'trash', act('step-remove', it.id, st.id))],
   );

@@ -160,3 +160,13 @@ textarea.axp-bs-autotext.axp-bs-step__text { font-size: var(--fx-type-scale-sm);
 .axp-bs-qfull__head { margin: 0; color: var(--fx-text); }
 .axp-bs-qfull__step { display: flex; align-items: center; gap: var(--fx-dens-gap-md); }
 .axp-bs-qfull__n { min-width: calc(var(--fx-space) * 4); text-align: center; font-size: var(--fx-type-scale-lg); font-variant-numeric: tabular-nums; }
+
+/* model assignment: the steps' Model column and the Model dialog (layout only; every control is the framework's) */
+.axp-bs-stepmodel { display: flex; flex-direction: column; align-items: flex-start; gap: var(--fx-dens-gap-2xs); min-width: 0; font-size: var(--fx-type-scale-xs); }
+.axp-bs-models { min-width: 0; }
+.axp-bs-models__steps { display: flex; flex-direction: column; gap: var(--fx-dens-gap-sm); margin: 0; padding: 0; list-style: none; min-width: 0; }
+.axp-bs-models__step { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xs); min-width: 0; padding: var(--fx-dens-gap-sm) var(--fx-dens-gap-md); border: var(--fx-border-w) solid var(--fx-border); border-radius: var(--fx-radius-md); }
+.axp-bs-models__step.is-focus, .axp-bs-models__step[data-changed] { border-color: var(--fx-accent); }
+.axp-bs-models__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-sm); min-width: 0; }
+.axp-bs-models__title { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font-weight: var(--fx-type-weights-medium); }
+.axp-bs-models__why { margin: 0; }

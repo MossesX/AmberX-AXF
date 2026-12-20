@@ -50,9 +50,25 @@ export const INTENT_PREFIX = 'ai.amberx.phoneconnect.overlay.';
 export const MENU_OPEN_INTENT = `${INTENT_PREFIX}MENU_OPEN`;
 
 export const SETTINGS_PREFIX = 'phoneConnect.overlayMenu';
-export const CALL_RECORD_MODES = Object.freeze(['speaker-mic', 'open-samsung-recorder']);
+/**
+ * Call-record modes. `both-sides` is ours: our own call-capture helper (a companion accessibility/VoIP capture
+ * service in the phone app) records Brett's voice and the far side together into one file — no Cube ACR, no QBaseER,
+ * no Samsung in-call recorder, no in-call tone to the other side. `speaker-mic` is the fallback that needs no helper.
+ */
+export const CALL_RECORD_MODES = Object.freeze(['both-sides', 'speaker-mic']);
 export const CAMERAS = Object.freeze(['back', 'front']);
+/** Background-video resolution presets (the `quality` setting). */
 export const QUALITIES = Object.freeze(['720p', '1080p', '4k']);
+export const VIDEO_FPS = Object.freeze(['24', '30', '60']);
+export const VIDEO_BITRATES = Object.freeze(['auto', 'low', 'high']);
+export const ORIENTATIONS = Object.freeze(['auto', 'portrait', 'landscape']);
+export const AUDIO_QUALITIES = Object.freeze(['low', 'high']);
+export const AUDIO_FORMATS = Object.freeze(['m4a', 'wav', 'opus']);
+/** Where a recording is saved. Everything lands in Media Drop today; the list stays open for later destinations. */
+export const SAVE_LOCATIONS = Object.freeze(['media-drop']);
+/** Auto-split a long recording into parts of this length (`off` = one file). */
+export const VIDEO_SPLITS = Object.freeze(['off', '5m', '15m', '30m', '1h']);
+export const AUDIO_SPLITS = Object.freeze(['off', '15m', '30m', '1h']);
 
 /**
  * The item registry. Open: a later option is one more entry here (and in the spec); nothing else lists the ids.
@@ -76,12 +92,14 @@ export const ITEMS = Object.freeze({
   'bg-video': {
     id: 'bg-video', label: 'Background video', onLabel: 'Recording video', kind: 'recorder', command: 'bg-video', icon: 'video',
     foreground: { serviceTypes: ['camera', 'microphone'], permissions: ['CAMERA', 'RECORD_AUDIO', 'FOREGROUND_SERVICE_CAMERA', 'FOREGROUND_SERVICE_MICROPHONE', 'POST_NOTIFICATIONS'], notification: true },
-    engine: 'bg-video', excludes: [], settings: ['bgVideo.camera', 'bgVideo.quality'],
+    engine: 'bg-video', excludes: [],
+    settings: ['bgVideo.camera', 'bgVideo.quality', 'bgVideo.fps', 'bgVideo.bitrate', 'bgVideo.orientation', 'bgVideo.recordMic', 'bgVideo.saveLocation', 'bgVideo.maxLength'],
   },
   'bg-audio': {
     id: 'bg-audio', label: 'Background audio', onLabel: 'Recording audio', kind: 'recorder', command: 'bg-audio', icon: 'waveform',
     foreground: { serviceTypes: ['mediaProjection', 'microphone'], permissions: ['RECORD_AUDIO', 'FOREGROUND_SERVICE_MEDIA_PROJECTION', 'FOREGROUND_SERVICE_MICROPHONE', 'POST_NOTIFICATIONS'], notification: true },
-    engine: 'recorder@1', excludes: ['call-record'], settings: ['bgAudio.micToo'],
+    engine: 'recorder@1', excludes: ['call-record'],
+    settings: ['bgAudio.micToo', 'bgAudio.quality', 'bgAudio.format', 'bgAudio.saveLocation', 'bgAudio.maxLength'],
   },
 });
 export const ITEM_IDS = Object.freeze(Object.keys(ITEMS));
@@ -94,7 +112,7 @@ export const REASONS = Object.freeze({
   'needs-phone-tap': { label: 'Android only lets this start from a tap on the phone', caution: false },
   'consent-required': { label: 'Android\'s capture prompt needs a yes on the phone', caution: false },
   'no-call': { label: 'No phone call is in progress', caution: false },
-  'samsung-recorder-missing': { label: 'This firmware has no Samsung in-call recorder', caution: false },
+  'helper-off': { label: 'Turn on the AmberX call-capture helper on the phone to record both sides', caution: false },
   busy: { label: 'Another recording holds the microphone', caution: false },
   'camera-busy': { label: 'Another app holds the camera', caution: false },
   'storage-full': { label: 'The phone is out of storage', caution: false },
@@ -104,6 +122,7 @@ export const REASONS = Object.freeze({
   'speaker-off': { label: 'Speakerphone is off: only your own voice is being recorded', caution: true },
   'mic-muted': { label: 'The mic is muted: the mic track is silent', caution: true },
   'media-only': { label: 'Mic track is off: only what the phone plays is being recorded', caution: true },
+  'far-side-dropped': { label: 'The far side is not being captured: only your own voice is on the recording', caution: true },
 });
 
 /**
@@ -112,23 +131,22 @@ export const REASONS = Object.freeze({
  */
 export const CALL_RECORD = Object.freeze({
   modes: {
-    'speaker-mic': {
-      label: 'Speaker and mic',
-      records: 'Your voice, and the other person only while the call is on speakerphone (the mic hears the speaker).',
-      cannot: 'With speakerphone off, on the earpiece, a headset or Bluetooth, the other person is not recorded. The call stream itself is never recorded.',
+    'both-sides': {
+      label: 'Both sides (our capture)',
+      records: 'Both sides: your voice and the other person, captured by our own AmberX call-capture helper on the phone and merged into one file. No Cube ACR, no Samsung recorder, no in-call tone to the other side; the file is ours and lands in Media Drop.',
+      cannot: 'The AmberX call-capture helper must be turned on on the phone (an accessibility/companion capture service); until it is, the item reports `helper-off`. On some firmware the far side can drop out mid-call, shown as the caution `far-side-dropped`.',
       producesFile: true,
     },
-    'open-samsung-recorder': {
-      label: 'Samsung\'s call recorder',
-      records: 'Both sides, by Samsung\'s own recorder in the Phone app, where this firmware has it. You tap Record there.',
-      cannot: 'The button only brings the call screen forward. It cannot press Record, cannot tell whether Samsung is recording and never gets the file (it stays in Samsung\'s Recordings).',
-      producesFile: false,
+    'speaker-mic': {
+      label: 'Speaker and mic',
+      records: 'Your voice, and the other person only while the call is on speakerphone (the mic hears the speaker). The fallback that needs no helper.',
+      cannot: 'With speakerphone off, on the earpiece, a headset or Bluetooth, the other person is not recorded. The caution `speaker-off` is shown and clears when the speaker comes on.',
+      producesFile: true,
     },
   },
   never: [
-    'Recording the call stream directly: Android reserves it for system apps.',
+    'Tapping the raw call stream: Android reserves the call-audio sources for system apps. Our helper captures the far side through its own accessibility/VoIP capture route, never the reserved stream.',
     'Recording a call through screen or media capture: Android leaves call audio out of both.',
-    'An accessibility-service route: not built and not promised.',
   ],
 });
 
@@ -145,7 +163,7 @@ export const COMMANDS = Object.freeze({
   'overlay.mic.toggle': { label: 'Mute or unmute the microphone', item: 'mic-mute', verb: 'toggle', policy: 'allow', intent: `${INTENT_PREFIX}MIC_MUTE_TOGGLE`, arguments: none },
   'overlay.call-record.start': { label: 'Start recording the call', item: 'call-record', verb: 'start', policy: 'confirm', intent: `${INTENT_PREFIX}CALL_RECORD_START`, arguments: { mode: { enum: CALL_RECORD_MODES, setting: 'callRecord.mode' } } },
   'overlay.call-record.stop': { label: 'Stop recording the call', item: 'call-record', verb: 'stop', policy: 'allow', intent: `${INTENT_PREFIX}CALL_RECORD_STOP`, arguments: none },
-  'overlay.bg-video.start': { label: 'Start the background video recorder', item: 'bg-video', verb: 'start', policy: 'confirm', intent: `${INTENT_PREFIX}BG_VIDEO_START`, arguments: { camera: { enum: CAMERAS, setting: 'bgVideo.camera' }, quality: { enum: QUALITIES, setting: 'bgVideo.quality' } } },
+  'overlay.bg-video.start': { label: 'Start the background video recorder', item: 'bg-video', verb: 'start', policy: 'confirm', intent: `${INTENT_PREFIX}BG_VIDEO_START`, arguments: { camera: { enum: CAMERAS, setting: 'bgVideo.camera' }, quality: { enum: QUALITIES, setting: 'bgVideo.quality' }, fps: { enum: VIDEO_FPS, setting: 'bgVideo.fps' }, bitrate: { enum: VIDEO_BITRATES, setting: 'bgVideo.bitrate' }, orientation: { enum: ORIENTATIONS, setting: 'bgVideo.orientation' } } },
   'overlay.bg-video.stop': { label: 'Stop the background video recorder', item: 'bg-video', verb: 'stop', policy: 'allow', intent: `${INTENT_PREFIX}BG_VIDEO_STOP`, arguments: none },
   'overlay.bg-audio.start': { label: 'Start the background audio recorder', item: 'bg-audio', verb: 'start', policy: 'confirm', intent: `${INTENT_PREFIX}BG_AUDIO_START`, arguments: none },
   'overlay.bg-audio.stop': { label: 'Stop the background audio recorder', item: 'bg-audio', verb: 'stop', policy: 'allow', intent: `${INTENT_PREFIX}BG_AUDIO_STOP`, arguments: none },
@@ -154,18 +172,36 @@ export const COMMAND_NAMES = Object.freeze(Object.keys(COMMANDS));
 /** Keys no command may carry: the mic track is Brett's setting, never a caller's argument (as phone-connect@1 recorder.start). */
 export const FORBIDDEN_ARGUMENTS = Object.freeze(['mic', 'micToo']);
 
-/** The settings, keyed by their full name. `items` is the order and which rows show. */
+/**
+ * The settings, keyed by their full name. `items` is the order and which rows show; every other entry is one
+ * configurable value of a recorder (its `path` nests it under the recorder, its `type` is `enum` or `boolean`).
+ * The engine reads this catalog generically: adding a row here makes the setting storable, validatable, shown in the
+ * menu's settings and (when a command declares it) overridable per recording — no other code changes.
+ */
 export const SETTINGS = Object.freeze({
   [`${SETTINGS_PREFIX}.items`]: { path: 'items', type: 'items', label: 'Menu items', default: ITEM_IDS.map((id) => ({ id, shown: true })) },
-  [`${SETTINGS_PREFIX}.callRecord.mode`]: { path: 'callRecord.mode', type: 'enum', values: CALL_RECORD_MODES, label: 'Call record', default: 'speaker-mic' },
+  // Record call
+  [`${SETTINGS_PREFIX}.callRecord.mode`]: { path: 'callRecord.mode', type: 'enum', values: CALL_RECORD_MODES, label: 'How Record call records', default: 'both-sides' },
+  // Background video
   [`${SETTINGS_PREFIX}.bgVideo.camera`]: { path: 'bgVideo.camera', type: 'enum', values: CAMERAS, label: 'Background video camera', default: 'back' },
-  [`${SETTINGS_PREFIX}.bgVideo.quality`]: { path: 'bgVideo.quality', type: 'enum', values: QUALITIES, label: 'Background video quality', default: '1080p' },
+  [`${SETTINGS_PREFIX}.bgVideo.quality`]: { path: 'bgVideo.quality', type: 'enum', values: QUALITIES, label: 'Background video resolution', default: '1080p' },
+  [`${SETTINGS_PREFIX}.bgVideo.fps`]: { path: 'bgVideo.fps', type: 'enum', values: VIDEO_FPS, label: 'Background video frame rate', default: '30' },
+  [`${SETTINGS_PREFIX}.bgVideo.bitrate`]: { path: 'bgVideo.bitrate', type: 'enum', values: VIDEO_BITRATES, label: 'Background video quality (bitrate)', default: 'auto' },
+  [`${SETTINGS_PREFIX}.bgVideo.orientation`]: { path: 'bgVideo.orientation', type: 'enum', values: ORIENTATIONS, label: 'Background video orientation', default: 'auto' },
+  [`${SETTINGS_PREFIX}.bgVideo.recordMic`]: { path: 'bgVideo.recordMic', type: 'boolean', label: 'Record the mic with the video', default: true },
+  [`${SETTINGS_PREFIX}.bgVideo.saveLocation`]: { path: 'bgVideo.saveLocation', type: 'enum', values: SAVE_LOCATIONS, label: 'Background video saves to', default: 'media-drop' },
+  [`${SETTINGS_PREFIX}.bgVideo.maxLength`]: { path: 'bgVideo.maxLength', type: 'enum', values: VIDEO_SPLITS, label: 'Background video max length / split', default: 'off' },
+  // Background audio
   [`${SETTINGS_PREFIX}.bgAudio.micToo`]: { path: 'bgAudio.micToo', type: 'boolean', label: 'Record my mic too', default: true },
+  [`${SETTINGS_PREFIX}.bgAudio.quality`]: { path: 'bgAudio.quality', type: 'enum', values: AUDIO_QUALITIES, label: 'Background audio quality (bitrate)', default: 'high' },
+  [`${SETTINGS_PREFIX}.bgAudio.format`]: { path: 'bgAudio.format', type: 'enum', values: AUDIO_FORMATS, label: 'Background audio format', default: 'm4a' },
+  [`${SETTINGS_PREFIX}.bgAudio.saveLocation`]: { path: 'bgAudio.saveLocation', type: 'enum', values: SAVE_LOCATIONS, label: 'Background audio saves to', default: 'media-drop' },
+  [`${SETTINGS_PREFIX}.bgAudio.maxLength`]: { path: 'bgAudio.maxLength', type: 'enum', values: AUDIO_SPLITS, label: 'Background audio max length / split', default: 'off' },
 });
 export const SETTING_KEYS = Object.freeze(Object.keys(SETTINGS));
 
 /** What `plan` can answer. */
-export const PLAN_ACTIONS = Object.freeze(['open-menu', 'start', 'stop', 'open-samsung-recorder', 'none', 'refuse']);
+export const PLAN_ACTIONS = Object.freeze(['open-menu', 'start', 'stop', 'none', 'refuse']);
 /** The events of the item state machine (`applyEvent`). */
 export const EVENTS = Object.freeze(['start', 'started', 'stop', 'stopped', 'fail', 'unavailable', 'available', 'caution']);
 
@@ -222,12 +258,20 @@ export function intentActions() {
 /* ------------------------------------------------------------------ */
 
 const dig = (o, path) => path.split('.').reduce((a, k) => (isObj(a) ? a[k] : undefined), o);
+/** Set `path` (dotted) on `o`, making the intermediate objects. Returns `o`. */
+const setPath = (o, path, value) => {
+  const keys = path.split('.'); let cur = o;
+  for (let i = 0; i < keys.length - 1; i++) { if (!isObj(cur[keys[i]])) cur[keys[i]] = {}; cur = cur[keys[i]]; }
+  cur[keys[keys.length - 1]] = value; return o;
+};
 
 /**
- * The full settings object from whatever is stored: `{ items, callRecord: { mode }, bgVideo: { camera, quality },
- * bgAudio: { micToo } }`. Accepts the nested object (under phoneConnect.overlayMenu) or flat full keys.
- * Item rows keep their order; a row for an unregistered id is kept when it fits the pattern (a later option written by
- * a newer build); a repeated id counts once; registered items missing from the list are appended, shown.
+ * The full settings object from whatever is stored, built generically from the SETTINGS catalog:
+ * `{ items, callRecord: { mode }, bgVideo: { camera, quality, fps, bitrate, orientation, recordMic, saveLocation,
+ * maxLength }, bgAudio: { micToo, quality, format, saveLocation, maxLength } }`. Accepts the nested object (under
+ * phoneConnect.overlayMenu) or flat full keys. Item rows keep their order; a row for an unregistered id is kept when
+ * it fits the pattern (a later option written by a newer build); a repeated id counts once; registered items missing
+ * from the list are appended, shown. Adding a SETTINGS row extends this object with no edit here.
  */
 export function normSettings(raw) {
   const src = isObj(raw) ? raw : {};
@@ -240,12 +284,9 @@ export function normSettings(raw) {
     seen.add(id); items.push({ id, shown: !(isObj(row) && row.shown === false) });
   }
   for (const id of ITEM_IDS) if (!seen.has(id)) items.push({ id, shown: true });
-  return {
-    items,
-    callRecord: { mode: pick(`${SETTINGS_PREFIX}.callRecord.mode`) },
-    bgVideo: { camera: pick(`${SETTINGS_PREFIX}.bgVideo.camera`), quality: pick(`${SETTINGS_PREFIX}.bgVideo.quality`) },
-    bgAudio: { micToo: pick(`${SETTINGS_PREFIX}.bgAudio.micToo`) },
-  };
+  const out = { items };
+  for (const key of SETTING_KEYS) { const s = SETTINGS[key]; if (s.type === 'items') continue; setPath(out, s.path, pick(key)); }
+  return out;
 }
 
 /** The same settings as flat full keys (what a settings store that keys by name holds). */
@@ -395,7 +436,6 @@ export function argumentErrors(command, args) {
  *   { do: 'open-menu' }
  *   { do: 'start', item, intent, options, foreground }   options: the item's settings with the command's overrides
  *   { do: 'stop', item, intent }
- *   { do: 'open-samsung-recorder', item }                 call-record in that mode: bring the call screen forward
  *   { do: 'none', item, why }                             already there (start while on or starting, stop while off)
  *   { do: 'refuse', item, reason, errors? }               unknown command, bad arguments, unavailable, or busy
  * A toggle becomes start or stop from the item's state. A start clears an earlier error.
@@ -414,11 +454,17 @@ export function plan(command, args, settings, state) {
   if (cur.state === 'unavailable') return { do: 'refuse', item: c.item, reason: cur.reason };
   if (running) return { do: 'none', item: c.item, why: 'already-on' };
   const a = isObj(args) ? args : {};
-  let options = {};
-  if (c.item === 'call-record') options = { mode: a.mode ?? s.callRecord.mode };
-  else if (c.item === 'bg-video') options = { camera: a.camera ?? s.bgVideo.camera, quality: a.quality ?? s.bgVideo.quality };
-  else if (c.item === 'bg-audio') options = { micToo: s.bgAudio.micToo, engine: def.engine };
-  if (c.item === 'call-record' && options.mode === 'open-samsung-recorder') return { do: 'open-samsung-recorder', item: c.item };
+  // Options = the item's settings resolved, with any command argument overriding the one it names. The mic track is
+  // never an option a command sets (MIC RULE): a recorder's mic setting still rides as an option, sourced from the
+  // setting only, under a name that is not `mic`.
+  const options = {};
+  const argFor = (settingPath) => Object.entries(c.arguments).find(([, ad]) => ad.setting === settingPath)?.[0];
+  for (const settingPath of def.settings) {
+    const seg = settingPath.split('.').pop();
+    const argName = argFor(settingPath);
+    options[seg] = argName && a[argName] !== undefined ? a[argName] : dig(s, settingPath);
+  }
+  if (c.item === 'bg-audio') options.engine = def.engine;
   const clash = def.excludes.find((id) => { const o = all.items.find((r) => r.id === id); return o && (o.state === 'on' || o.state === 'starting'); });
   if (clash) return { do: 'refuse', item: c.item, reason: 'busy', errors: [err('item', `${clash} is recording: stop it first`)] };
   return { do: 'start', item: c.item, intent: intentAction(c.item, 'start'), options, foreground: def.foreground };
@@ -478,7 +524,16 @@ export function jsonSchemas() {
       reason: { anyOf: [{ const: '' }, { type: 'string', pattern: PATTERNS.reason, maxLength: LIMITS.reason }], examples: Object.keys(REASONS), description: 'Required on error and unavailable; on `on` only a caution word.' },
     },
   };
-  const en = (key) => ({ enum: [...SETTINGS[key].values], default: SETTINGS[key].default });
+  const leaf = (s) => (s.type === 'boolean' ? { type: 'boolean', default: s.default } : { enum: [...s.values], default: s.default });
+  // Group every non-items setting under the first segment of its path (callRecord, bgVideo, bgAudio …).
+  const settingsProps = {
+    items: { type: 'array', maxItems: LIMITS.items, default: SETTINGS[`${SETTINGS_PREFIX}.items`].default, items: { type: 'object', required: ['id', 'shown'], properties: { id: { type: 'string', pattern: PATTERNS.item, maxLength: LIMITS.item }, shown: { type: 'boolean' } } } },
+  };
+  for (const key of SETTING_KEYS) {
+    const s = SETTINGS[key]; if (s.type === 'items') continue;
+    const [group, name] = s.path.split('.');
+    (settingsProps[group] ??= { type: 'object', properties: {} }).properties[name] = leaf(s);
+  }
   return {
     state: {
       $schema: 'https://json-schema.org/draft/2020-12/schema', $id: 'https://amberx.ai/axf/schemas/overlay-menu-state.json',
@@ -490,12 +545,7 @@ export function jsonSchemas() {
       $schema: 'https://json-schema.org/draft/2020-12/schema', $id: 'https://amberx.ai/axf/schemas/overlay-menu-settings.json',
       title: `overlay-menu@1: the settings under ${SETTINGS_PREFIX}`,
       type: 'object', additionalProperties: true,
-      properties: {
-        items: { type: 'array', maxItems: LIMITS.items, default: SETTINGS[`${SETTINGS_PREFIX}.items`].default, items: { type: 'object', required: ['id', 'shown'], properties: { id: { type: 'string', pattern: PATTERNS.item, maxLength: LIMITS.item }, shown: { type: 'boolean' } } } },
-        callRecord: { type: 'object', properties: { mode: en(`${SETTINGS_PREFIX}.callRecord.mode`) } },
-        bgVideo: { type: 'object', properties: { camera: en(`${SETTINGS_PREFIX}.bgVideo.camera`), quality: en(`${SETTINGS_PREFIX}.bgVideo.quality`) } },
-        bgAudio: { type: 'object', properties: { micToo: { type: 'boolean', default: true } } },
-      },
+      properties: settingsProps,
     },
   };
 }
@@ -507,6 +557,8 @@ export function registry() {
     patterns: PATTERNS, limits: LIMITS, items: ITEMS, reasons: REASONS, commands: COMMANDS, forbiddenArguments: FORBIDDEN_ARGUMENTS,
     intentPrefix: INTENT_PREFIX, menuOpenIntent: MENU_OPEN_INTENT, intents: intentActions(),
     settingsPrefix: SETTINGS_PREFIX, settings: SETTINGS, callRecordModes: CALL_RECORD_MODES, cameras: CAMERAS, qualities: QUALITIES,
+    videoFps: VIDEO_FPS, videoBitrates: VIDEO_BITRATES, orientations: ORIENTATIONS, audioQualities: AUDIO_QUALITIES,
+    audioFormats: AUDIO_FORMATS, saveLocations: SAVE_LOCATIONS, videoSplits: VIDEO_SPLITS, audioSplits: AUDIO_SPLITS,
     callRecord: CALL_RECORD, planActions: PLAN_ACTIONS, events: EVENTS, voice: VOICE, schemas: jsonSchemas(),
   }));
 }

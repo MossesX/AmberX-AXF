@@ -5,7 +5,7 @@
  "name": "overlay-menu: Remote pad",
  "version": "0.1.0",
  "author": "UI Review choices",
- "description": "The four buttons side by side in one pad at the top of the panel, like a remote for the phone's menu, with the read-only state list (chip, since, file, reason) under it. Fastest to hit: every button is in the same place whatever the state. Phone: the pad wraps to two rows, the list stacks under it.",
+ "description": "The four buttons side by side in one pad at the top of the panel, like a remote for the phone's menu, with the read-only state list (chip, since, file, reason) under it. Fastest to hit: every button is in the same place whatever the state. Phone: the pad wraps to two rows, the list stacks under it. Notifications sit at the very top, above the pad, as one line with a badge of how many are not seen; a tap drops the list down in place, newest first with Eastern times, each one a line that expands to its full text with its own buttons (Approve / Deny, a veto's countdown with Deny) right there.",
  "tags": [
   "ui-choice",
   "choice-set:overlay-menu",
@@ -19,6 +19,7 @@
   "collapsible": false,
   "overlayMenu": {
    "look": "remote",
+   "notifications": {"position": "top", "badge": "unseen", "expands": "in place", "order": "newest first", "timeZone": "America/New_York", "actions": "inline", "target": "row:overlay/notifications"},
    "settingKey": "phone-connect.overlayMenu.look",
    "view": "view:phone-connect-overlay-menu",
    "shows": "button pad (toolbar) over a state list"

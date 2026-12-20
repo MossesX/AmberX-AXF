@@ -252,7 +252,8 @@ def note(alert: dict[str, Any], v: dict[str, Any]) -> None:
             last["at"] = int(time.time() * 1000)
             return
         _recent.appendleft({"at": int(time.time() * 1000), "key": key[:200], "type": v["type"], "label": v["label"], "title": str(alert.get("title") or "")[:200],
-                            "severity": alert.get("severity") or "info", "allow": v["allow"], "channels": used, "why": v["why"], "count": 1})
+                            "severity": alert.get("severity") or "info", "allow": v["allow"], "channels": used, "why": v["why"], "count": 1,
+                            "phone": C.phone_push(v, str(alert.get("severity") or "info"))})
 
 
 class Notify:

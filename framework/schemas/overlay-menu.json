@@ -98,7 +98,13 @@
       "excludes": [],
       "settings": [
         "bgVideo.camera",
-        "bgVideo.quality"
+        "bgVideo.quality",
+        "bgVideo.fps",
+        "bgVideo.bitrate",
+        "bgVideo.orientation",
+        "bgVideo.recordMic",
+        "bgVideo.saveLocation",
+        "bgVideo.maxLength"
       ]
     },
     "bg-audio": {
@@ -126,7 +132,11 @@
         "call-record"
       ],
       "settings": [
-        "bgAudio.micToo"
+        "bgAudio.micToo",
+        "bgAudio.quality",
+        "bgAudio.format",
+        "bgAudio.saveLocation",
+        "bgAudio.maxLength"
       ]
     }
   },
@@ -147,8 +157,8 @@
       "label": "No phone call is in progress",
       "caution": false
     },
-    "samsung-recorder-missing": {
-      "label": "This firmware has no Samsung in-call recorder",
+    "helper-off": {
+      "label": "Turn on the AmberX call-capture helper on the phone to record both sides",
       "caution": false
     },
     "busy": {
@@ -185,6 +195,10 @@
     },
     "media-only": {
       "label": "Mic track is off: only what the phone plays is being recorded",
+      "caution": true
+    },
+    "far-side-dropped": {
+      "label": "The far side is not being captured: only your own voice is on the recording",
       "caution": true
     }
   },
@@ -230,8 +244,8 @@
       "arguments": {
         "mode": {
           "enum": [
-            "speaker-mic",
-            "open-samsung-recorder"
+            "both-sides",
+            "speaker-mic"
           ],
           "setting": "callRecord.mode"
         }
@@ -266,6 +280,30 @@
             "4k"
           ],
           "setting": "bgVideo.quality"
+        },
+        "fps": {
+          "enum": [
+            "24",
+            "30",
+            "60"
+          ],
+          "setting": "bgVideo.fps"
+        },
+        "bitrate": {
+          "enum": [
+            "auto",
+            "low",
+            "high"
+          ],
+          "setting": "bgVideo.bitrate"
+        },
+        "orientation": {
+          "enum": [
+            "auto",
+            "portrait",
+            "landscape"
+          ],
+          "setting": "bgVideo.orientation"
         }
       }
     },
@@ -344,11 +382,11 @@
       "path": "callRecord.mode",
       "type": "enum",
       "values": [
-        "speaker-mic",
-        "open-samsung-recorder"
+        "both-sides",
+        "speaker-mic"
       ],
-      "label": "Call record",
-      "default": "speaker-mic"
+      "label": "How Record call records",
+      "default": "both-sides"
     },
     "phoneConnect.overlayMenu.bgVideo.camera": {
       "path": "bgVideo.camera",
@@ -368,19 +406,122 @@
         "1080p",
         "4k"
       ],
-      "label": "Background video quality",
+      "label": "Background video resolution",
       "default": "1080p"
+    },
+    "phoneConnect.overlayMenu.bgVideo.fps": {
+      "path": "bgVideo.fps",
+      "type": "enum",
+      "values": [
+        "24",
+        "30",
+        "60"
+      ],
+      "label": "Background video frame rate",
+      "default": "30"
+    },
+    "phoneConnect.overlayMenu.bgVideo.bitrate": {
+      "path": "bgVideo.bitrate",
+      "type": "enum",
+      "values": [
+        "auto",
+        "low",
+        "high"
+      ],
+      "label": "Background video quality (bitrate)",
+      "default": "auto"
+    },
+    "phoneConnect.overlayMenu.bgVideo.orientation": {
+      "path": "bgVideo.orientation",
+      "type": "enum",
+      "values": [
+        "auto",
+        "portrait",
+        "landscape"
+      ],
+      "label": "Background video orientation",
+      "default": "auto"
+    },
+    "phoneConnect.overlayMenu.bgVideo.recordMic": {
+      "path": "bgVideo.recordMic",
+      "type": "boolean",
+      "label": "Record the mic with the video",
+      "default": true
+    },
+    "phoneConnect.overlayMenu.bgVideo.saveLocation": {
+      "path": "bgVideo.saveLocation",
+      "type": "enum",
+      "values": [
+        "media-drop"
+      ],
+      "label": "Background video saves to",
+      "default": "media-drop"
+    },
+    "phoneConnect.overlayMenu.bgVideo.maxLength": {
+      "path": "bgVideo.maxLength",
+      "type": "enum",
+      "values": [
+        "off",
+        "5m",
+        "15m",
+        "30m",
+        "1h"
+      ],
+      "label": "Background video max length / split",
+      "default": "off"
     },
     "phoneConnect.overlayMenu.bgAudio.micToo": {
       "path": "bgAudio.micToo",
       "type": "boolean",
       "label": "Record my mic too",
       "default": true
+    },
+    "phoneConnect.overlayMenu.bgAudio.quality": {
+      "path": "bgAudio.quality",
+      "type": "enum",
+      "values": [
+        "low",
+        "high"
+      ],
+      "label": "Background audio quality (bitrate)",
+      "default": "high"
+    },
+    "phoneConnect.overlayMenu.bgAudio.format": {
+      "path": "bgAudio.format",
+      "type": "enum",
+      "values": [
+        "m4a",
+        "wav",
+        "opus"
+      ],
+      "label": "Background audio format",
+      "default": "m4a"
+    },
+    "phoneConnect.overlayMenu.bgAudio.saveLocation": {
+      "path": "bgAudio.saveLocation",
+      "type": "enum",
+      "values": [
+        "media-drop"
+      ],
+      "label": "Background audio saves to",
+      "default": "media-drop"
+    },
+    "phoneConnect.overlayMenu.bgAudio.maxLength": {
+      "path": "bgAudio.maxLength",
+      "type": "enum",
+      "values": [
+        "off",
+        "15m",
+        "30m",
+        "1h"
+      ],
+      "label": "Background audio max length / split",
+      "default": "off"
     }
   },
   "callRecordModes": [
-    "speaker-mic",
-    "open-samsung-recorder"
+    "both-sides",
+    "speaker-mic"
   ],
   "cameras": [
     "back",
@@ -391,32 +532,70 @@
     "1080p",
     "4k"
   ],
+  "videoFps": [
+    "24",
+    "30",
+    "60"
+  ],
+  "videoBitrates": [
+    "auto",
+    "low",
+    "high"
+  ],
+  "orientations": [
+    "auto",
+    "portrait",
+    "landscape"
+  ],
+  "audioQualities": [
+    "low",
+    "high"
+  ],
+  "audioFormats": [
+    "m4a",
+    "wav",
+    "opus"
+  ],
+  "saveLocations": [
+    "media-drop"
+  ],
+  "videoSplits": [
+    "off",
+    "5m",
+    "15m",
+    "30m",
+    "1h"
+  ],
+  "audioSplits": [
+    "off",
+    "15m",
+    "30m",
+    "1h"
+  ],
   "callRecord": {
     "modes": {
-      "speaker-mic": {
-        "label": "Speaker and mic",
-        "records": "Your voice, and the other person only while the call is on speakerphone (the mic hears the speaker).",
-        "cannot": "With speakerphone off, on the earpiece, a headset or Bluetooth, the other person is not recorded. The call stream itself is never recorded.",
+      "both-sides": {
+        "label": "Both sides (our capture)",
+        "records": "Both sides: your voice and the other person, captured by our own AmberX call-capture helper on the phone and merged into one file. No Cube ACR, no Samsung recorder, no in-call tone to the other side; the file is ours and lands in Media Drop.",
+        "cannot": "The AmberX call-capture helper must be turned on on the phone (an accessibility/companion capture service); until it is, the item reports `helper-off`. On some firmware the far side can drop out mid-call, shown as the caution `far-side-dropped`.",
         "producesFile": true
       },
-      "open-samsung-recorder": {
-        "label": "Samsung's call recorder",
-        "records": "Both sides, by Samsung's own recorder in the Phone app, where this firmware has it. You tap Record there.",
-        "cannot": "The button only brings the call screen forward. It cannot press Record, cannot tell whether Samsung is recording and never gets the file (it stays in Samsung's Recordings).",
-        "producesFile": false
+      "speaker-mic": {
+        "label": "Speaker and mic",
+        "records": "Your voice, and the other person only while the call is on speakerphone (the mic hears the speaker). The fallback that needs no helper.",
+        "cannot": "With speakerphone off, on the earpiece, a headset or Bluetooth, the other person is not recorded. The caution `speaker-off` is shown and clears when the speaker comes on.",
+        "producesFile": true
       }
     },
     "never": [
-      "Recording the call stream directly: Android reserves it for system apps.",
-      "Recording a call through screen or media capture: Android leaves call audio out of both.",
-      "An accessibility-service route: not built and not promised."
+      "Tapping the raw call stream: Android reserves the call-audio sources for system apps. Our helper captures the far side through its own accessibility/VoIP capture route, never the reserved stream.",
+      "Recording a call through screen or media capture: Android leaves call audio out of both."
     ]
   },
   "planActions": [
     "open-menu",
     "start",
     "stop",
-    "open-samsung-recorder",
     "none",
     "refuse"
   ],
@@ -581,7 +760,7 @@
                   "needs-phone-tap",
                   "consent-required",
                   "no-call",
-                  "samsung-recorder-missing",
+                  "helper-off",
                   "busy",
                   "camera-busy",
                   "storage-full",
@@ -590,7 +769,8 @@
                   "failed",
                   "speaker-off",
                   "mic-muted",
-                  "media-only"
+                  "media-only",
+                  "far-side-dropped"
                 ],
                 "description": "Required on error and unavailable; on `on` only a caution word."
               }
@@ -650,10 +830,10 @@
           "properties": {
             "mode": {
               "enum": [
-                "speaker-mic",
-                "open-samsung-recorder"
+                "both-sides",
+                "speaker-mic"
               ],
-              "default": "speaker-mic"
+              "default": "both-sides"
             }
           }
         },
@@ -674,6 +854,50 @@
                 "4k"
               ],
               "default": "1080p"
+            },
+            "fps": {
+              "enum": [
+                "24",
+                "30",
+                "60"
+              ],
+              "default": "30"
+            },
+            "bitrate": {
+              "enum": [
+                "auto",
+                "low",
+                "high"
+              ],
+              "default": "auto"
+            },
+            "orientation": {
+              "enum": [
+                "auto",
+                "portrait",
+                "landscape"
+              ],
+              "default": "auto"
+            },
+            "recordMic": {
+              "type": "boolean",
+              "default": true
+            },
+            "saveLocation": {
+              "enum": [
+                "media-drop"
+              ],
+              "default": "media-drop"
+            },
+            "maxLength": {
+              "enum": [
+                "off",
+                "5m",
+                "15m",
+                "30m",
+                "1h"
+              ],
+              "default": "off"
             }
           }
         },
@@ -683,6 +907,36 @@
             "micToo": {
               "type": "boolean",
               "default": true
+            },
+            "quality": {
+              "enum": [
+                "low",
+                "high"
+              ],
+              "default": "high"
+            },
+            "format": {
+              "enum": [
+                "m4a",
+                "wav",
+                "opus"
+              ],
+              "default": "m4a"
+            },
+            "saveLocation": {
+              "enum": [
+                "media-drop"
+              ],
+              "default": "media-drop"
+            },
+            "maxLength": {
+              "enum": [
+                "off",
+                "15m",
+                "30m",
+                "1h"
+              ],
+              "default": "off"
             }
           }
         }

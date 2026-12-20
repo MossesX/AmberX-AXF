@@ -5,7 +5,7 @@
  "name": "overlay-menu: Cards",
  "version": "0.1.0",
  "author": "UI Review choices",
- "description": "One card per item in a grid (four across on a desktop): name and state chip on top, since / file / reason stacked under it, the button at the bottom of the card. The most room per item, and a later menu item is one more card. Phone: one card per row, so the four fill about a screen.",
+ "description": "One card per item in a grid (four across on a desktop): name and state chip on top, since / file / reason stacked under it, the button at the bottom of the card. The most room per item, and a later menu item is one more card. Phone: one card per row, so the four fill about a screen. Notifications sit at the very top as a full-width card with a badge of how many are not seen; a tap drops the list down inside it, newest first with Eastern times, each one a line that expands to its full text with its own buttons (Approve / Deny, a veto's countdown with Deny) right there.",
  "tags": [
   "ui-choice",
   "choice-set:overlay-menu",
@@ -19,6 +19,7 @@
   "collapsible": false,
   "overlayMenu": {
    "look": "cards",
+   "notifications": {"position": "top", "badge": "unseen", "expands": "in place", "order": "newest first", "timeZone": "America/New_York", "actions": "inline", "target": "row:overlay/notifications"},
    "settingKey": "phone-connect.overlayMenu.look",
    "view": "view:phone-connect-overlay-menu",
    "shows": "card grid: item, state chip, since, file, reason, button"
