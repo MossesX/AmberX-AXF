@@ -1,0 +1,14 @@
+/*
+ * James's shell (shell.tsx). Layout only, theme tokens only, axp-hub-landing prefix: the bar on top, the dropdown under
+ * a nav group, the drawer on the phone and the main area. The nav items, menus and buttons are the framework's
+ * (fx-nav, fx-menu, fx-popover, fx-iconbtn); nothing here restyles them.
+ */
+.axp-hub-landing-shell { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xl); min-width: 0 }
+.axp-hub-landing-shell-bar { position: relative; display: flex; align-items: center; min-width: 0; border-bottom: var(--fx-border-w) solid var(--fx-border) }
+.axp-hub-landing-shell-bar > .fx-nav { height: auto; flex: 1 1 auto; min-width: 0 }
+.axp-hub-landing-shell-group { position: relative }
+.axp-hub-landing-shell-drop { position: absolute; top: 100%; left: 0; min-width: calc(var(--fx-row-h) * 6); padding: var(--fx-dens-gap-md) }
+.axp-hub-landing-shell-drawer { position: absolute; top: 100%; left: 0; width: min(calc(var(--fx-row-h) * 9), 100%); max-height: 70vh; overflow: auto; padding: var(--fx-dens-gap-md) }
+.axp-hub-landing-shell-main { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xl); min-width: 0 }
+/* No application menu bar on James's launchers (landing page, desktop, shell; Brett, Dec 18 2026): the nav menu is the only menu bar. */
+.fx-frame:has([data-axp-hub-launcher]) > .fx-frame__menubar { display: none }

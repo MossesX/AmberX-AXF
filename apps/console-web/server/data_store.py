@@ -822,6 +822,31 @@ class PluginData:
     def key(self, rel: str) -> str | None:
         return key_for(self.path(rel))
 
+    def read_json_moved(self, rel: str, default: Any, moved_from: str) -> Any:
+        """read_json for a document that lived in another plugin data folder before a plugin was split or renamed.
+        The first read that finds it only in the old folder copies it here. The old copy stays until that folder is
+        uninstalled, so nothing is lost if this plugin is turned off again."""
+        if exists(self.path(rel)):
+            return self.read_json(rel, default)
+        before = PluginData(moved_from)
+        if not exists(before.path(rel)):
+            return self.read_json(rel, default)
+        old = before.read_json(rel, None)
+        if old is None:
+            return self.read_json(rel, default)
+        self.write_json(rel, old)
+        return old
+
+    def move_dir_from(self, rel: str, moved_from: str) -> Path:
+        """A folder of this plugin's data (blobs, not documents) that lived in another plugin data folder before a split:
+        moved here once, while it isn't here yet. Answers the folder's path here."""
+        here = self.path(rel)
+        old = PluginData(moved_from).path(rel)
+        if not here.exists() and old.is_dir():
+            here.parent.mkdir(parents=True, exist_ok=True)
+            old.rename(here)
+        return here
+
 
 def plugin(folder: str) -> PluginData:
     return PluginData(folder)
