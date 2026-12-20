@@ -236,6 +236,12 @@ check("axhub-james-web-device.middlewares: axhub-james-web-strip\n" in _c, "shar
 _d = _sp.run(["node", str(HERE / "install.mjs"), "--james-web", "--dry-run"], capture_output=True, text=True, cwd=REPO, timeout=60,
              env={**os.environ, "JAMES_ENV_FILE": "/nonexistent/james.env"})
 check(_d.returncode == 0 and "james-hub.compose.yml --env-file /nonexistent/james.env up -d --build" in _d.stderr, "install.mjs --james-web --dry-run names the one command that brings both containers up")
+_d = _sp.run(["node", str(HERE / "install.mjs"), "--james-web", "--no-cache", "--dry-run"], capture_output=True, text=True, cwd=REPO, timeout=60,
+             env={**os.environ, "JAMES_ENV_FILE": "/nonexistent/james.env"})
+check(_d.returncode == 0 and "--env-file /nonexistent/james.env build --no-cache --pull" in _d.stderr
+      and "--env-file /nonexistent/james.env up -d --force-recreate" in _d.stderr
+      and _d.stderr.index("build --no-cache") < _d.stderr.index("up -d --force-recreate"),
+      "install.mjs --james-web --no-cache builds the pages image from nothing first, then starts both containers again")
 
 # ── Brett's admin login (Dec 20 2026): admin / admin, a new password right then, an access log only admin sees ─────
 print("admin login and access log")
