@@ -798,6 +798,43 @@ while (w := cl.get(f"{P}/device/next", headers=DEVH4)).status_code == 200:
     kinds.append((w.json()["payload"]["tool"], w.json()["payload"]["arguments"].get("url")))
 check("a custom pop-up opens in the overlay only, and makes no second pop-up", (kinds, len(_alert_popups())),
       ([("browser.open", cp["page"])], n1))
+
+
+# ---- console presence: while a console window is active nothing pops anywhere; the alert goes to the bell only
+def _drain() -> list:
+    out = []
+    while (w := cl.get(f"{P}/device/next", headers=DEVH4)).status_code == 200:
+        out.append(w.json()["payload"]["tool"])
+    return out
+
+
+_drain()
+S.forget_console()
+ok("no console window heard from: the console is not active", not S.console_active() and cl.get(f"{P}/status").json()["consoleActive"] is False)
+r = cl.post(f"{P}/settings", json={"consolePresence": {"client": "win-a", "active": True}}, headers=PERSON).json()
+ok("a window's heartbeat makes the console active, and is no setting", r["ok"] and "consolePresence" not in r and S.console_active()
+   and cl.get(f"{P}/status").json()["consoleActive"] is True and "consolePresence" not in json.dumps(S.settings()))
+ok("a window not heard from for its time is not active any more", not S.console_active(_time.monotonic() + S.CONSOLE_TTL_S + 1))
+n2, nr = len(_alert_popups()), len(raised)
+plugin_services.get("axf.phone@1").push_alert({"source": "builds", "severity": "error", "title": "Red while at the console"}, "ci.failed", "")
+check("console active: an alert hub alert makes no pop-up and no second bell alert (it is in the bell already)",
+      (len(_alert_popups()), len(raised), [t for t in _drain() if t == "browser.open"]), (n2, nr, []))
+ok("its skip says why", "console is open" in [x for x in S.read_log(50) if x["op"] == "popup-skip"][-1]["why"])
+cl.post(f"{P}/notify", json={"title": "Direct while at the console"}, headers=SESSION)
+check("a direct notification goes into the bell, no pop-up", (len(_alert_popups()), raised[-1]["title"], raised[-1]["key"].startswith("phone-connect:notify:"), "browser.open" in _drain()),
+      (n2, "Direct while at the console", True, False))
+cq = cl.post(f"{P}/popups", json=SPEC, headers=SESSION).json()["popup"]
+check("a custom pop-up is a bell alert that opens its page, nothing goes to the phone",
+      (cq["state"], cq["delivery"]["how"], raised[-1]["key"], raised[-1]["link"], _drain()), ("open", "bell", f"phone-connect:popup:{cq['id']}", cq["page"], []))
+aq = PU.raise_popup(PU.from_feed({"id": "a-at-console", "kind": "approval", "actions": ["approve"]}), AP.BY)
+check("an approval pops neither on the phone nor in the overlay (the console's approvals banner has it)", (aq["delivery"]["how"], aq["delivery"]["ok"], _drain()), ("bell", True, []))
+nr2 = len(raised)
+svc.send("notify", {"kind": "fyi", "title": "Only overlay at the console", "notifyId": "ci.failed"}, SESSION, overlay_only=True)
+check("an overlay-only notification goes to the bell only", (len(_alert_popups()), len(raised), _drain()), (n2, nr2 + 1, []))
+cl.post(f"{P}/settings", json={"consolePresence": {"client": "win-a", "active": False}}, headers=PERSON)
+ok("the window's last word (hidden, blurred, closed): not active", not S.console_active())
+plugin_services.get("axf.phone@1").push_alert({"source": "builds", "severity": "error", "title": "Red away from the console"}, "ci.failed", "")
+check("console not active: the alert pops in the phone's overlay again", (len(_alert_popups()), "browser.open" in _drain()), (n2 + 1, True))
 # the overlay can't be queued (Open pages off): the old path, a notification that opens the same page, is the fallback
 cl.post(f"{P}/settings", json={"features": {"open_url": False}}, headers=PERSON)
 fb = cl.post(f"{P}/popups", json=SPEC, headers=SESSION).json()["popup"]

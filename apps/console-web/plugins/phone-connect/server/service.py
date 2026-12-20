@@ -205,11 +205,16 @@ def _log_delivery(c: dict, at: str, outcome: str, why: str = "", **more: Any) ->
            "deviceId": c.get("deviceId", ""), "from": c.get("from"), **({"notifyId": args["notifyId"]} if args.get("notifyId") else {}), **more})
 
 
-def _alert(kind: str, ref: str, text: str, severity: str = "info") -> None:
+def _alert(kind: str, ref: str, text: str, severity: str = "info", body: str = "", link: str = "") -> None:
     """Into the console's alert hub (it asks axf.notify@1 first); source phone-connect, key phone-connect:<kind>:<ref>."""
     try:
         import console_context as cx
-        cx.raise_alert({"source": "phone-connect", "key": f"phone-connect:{kind}:{ref}", "title": text[:160], "severity": severity})
+        a = {"source": "phone-connect", "key": f"phone-connect:{kind}:{ref}", "title": text[:160], "severity": severity}
+        if body:
+            a["body"] = body[:1000]
+        if link:
+            a["link"] = link[:500]
+        cx.raise_alert(a)
     except Exception:  # noqa: BLE001 — an alert that can't be raised never stops the call
         pass
 
@@ -335,6 +340,9 @@ def _overlay_only(rec: dict, by: dict, d: dict, note: dict, hold: bool, held: st
     from . import popups
     p = popups.for_notify(rec, hold=hold, at=at)
     pop = p.get("popup") or {}
+    if p.get("bell"):  # the console is open: it is in the bell, nothing goes to the phone
+        S.log({"at": at, "op": "command", "ok": True, "outcome": "bell", "id": rec["id"], "command": "notify", "deviceId": d["deviceId"], "from": by, **note, "why": p.get("why", "")})
+        return {"ok": True, "id": "", "overlayOnly": True, "bell": True, "popupId": "", "message": p.get("why", "")}
     cid = (pop.get("delivery") or {}).get("commandId") or ""
     oc = S.command(cid) if cid else None
     if not oc:
@@ -756,7 +764,8 @@ def status(at: str = "") -> dict[str, Any]:
             "presence": E.presence(d, at) if d else "not paired", "online": E.is_online(d, at) if d else False,
             "devices": len(S.devices()), "pairing": pairing_view(current_pairing(at), at), "features": S.settings()["features"],
             "link": link_state(d, at), "lastSeenAt": (d or {}).get("lastSeenAt", ""), "approvals": _approvals_last(), "hubSignIn": hub_signin(),
-            "recorder": rec or {"running": False}, "origin": origin()}
+            "recorder": rec or {"running": False}, "origin": origin(),
+            "consoleActive": S.console_active()}  # a console window is active: pop-ups go to the bell, not the phone
 
 
 def _approvals_last() -> dict[str, Any]:

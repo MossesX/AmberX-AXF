@@ -39,6 +39,12 @@ How a pop-up reaches the phone:
   off but another of those on pops in the overlay without a system notification (service.send `overlay_only`). Only
   this module makes them; no route or tool raises one.
 
+While the console is open and active (a console window visible and focused, store.console_active; Brett, Dec 20
+2026) nothing pops, neither in the phone's overlay nor in the console: the alert goes to the alerts list (bell) only
+(`to_bell`, and `for_notify` before it makes an alert pop-up). An approval or veto is in the console's approvals
+banner already; a custom pop-up is a bell alert whose link opens its page. With no console active it pops in the
+phone's overlay as above.
+
 No answer by `expiresAt` = the `default` button, answered by `timeout` (none = `expired`). Every raise, delivery,
 answer and timeout is a line in the log (who, when, what). A session can raise a pop-up but never answer one, and no
 route, tool or command answers an approval or veto pop-up: those are decided only by Brett's tap on the phone.
@@ -279,6 +285,8 @@ def deliver(rec: dict[str, Any], device_id: str = "", at: str = "", hold: bool =
     happened."""
     by = rec["from"]
     at = at or svc.now()
+    if S.console_active():
+        return to_bell(rec)
     ttl = min(rec["timeoutSeconds"], E.LIMITS["ttlMax"])
     try:
         if rec["kind"] in ("approval", "veto") and (rec.get("approval") or {}).get("feed") == "browser":
@@ -312,6 +320,18 @@ def deliver(rec: dict[str, Any], device_id: str = "", at: str = "", hold: bool =
     except svc.PhoneError as e:
         return {"ok": False, "code": e.err["code"], "message": e.err["message"], "how": "console", "overlay": over}
     return {"ok": True, "commandId": r["id"], "how": "notification", "overlay": over}
+
+
+CONSOLE_OPEN = "the console is open: it is in the alerts list (bell) instead of popping"
+
+
+def to_bell(rec: dict[str, Any]) -> dict[str, Any]:
+    """The console is active (store.console_active): nothing pops, on the phone or in the console. A custom pop-up
+    becomes a bell alert whose link opens its page in the console, where his tap is still the answer; an approval or
+    veto is already in the console's approvals banner, so nothing more is raised for it. Never raises."""
+    if rec["kind"] in ANSWERED_HERE:
+        svc._alert("popup", rec["id"], rec["title"], "info", body=str(rec.get("message") or ""), link=page(rec["id"]))  # noqa: SLF001
+    return {"ok": True, "commandId": "", "how": "bell", "consoleActive": True, "message": CONSOLE_OPEN}
 
 
 def _pop(rec: dict[str, Any], device_id: str = "", at: str = "", hold: bool = False) -> dict[str, Any]:
@@ -562,6 +582,13 @@ def for_notify(c: dict[str, Any], hold: bool = False, at: str = "") -> dict[str,
         nid = str(args.get("notifyId") or "")
         if str(c.get("correlationId") or "").startswith("popup:"):
             return {"shown": False, "why": "it is a pop-up's own notification"}
+        if S.console_active():
+            # the alert hub's own pushes are already in the bell; a direct notification is put there
+            if (c.get("from") or {}).get("who") != "alerts":
+                svc._alert("notify", str(c.get("id") or nid), str(args.get("title") or "Phone notification"), "info",  # noqa: SLF001
+                           body=str(args.get("body") or ""), link=str(args.get("url") or ""))
+            S.log({"at": at, "op": "popup-skip", "notifyId": nid, "command": c.get("id", ""), "why": CONSOLE_OPEN})
+            return {"shown": False, "why": CONSOLE_OPEN, "bell": True}
         if not S.feature("popup"):
             why = f"{S.FEATURES['popup']['label']} is switched off in Settings → Plugins → Phone Connect"
         else:

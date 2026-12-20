@@ -19,7 +19,7 @@ export interface Watcher { ok: boolean; watching: boolean; message: string; at: 
 export interface Status {
   ok: boolean; paired: boolean; presence: string; online: boolean; device: Device | null; devices: number; pairing: Pairing | null;
   link?: Link; approvals?: Watcher; lastSeenAt?: string;
-  features: Record<string, boolean>; recorder: { running?: boolean; session?: string; since?: string; parts?: number; mic?: boolean }; origin: string;
+  features: Record<string, boolean>; consoleActive?: boolean; recorder: { running?: boolean; session?: string; since?: string; parts?: number; mic?: boolean }; origin: string;
 }
 export interface Feature { label: string; description: string }
 
@@ -30,4 +30,8 @@ export async function phone<T = Record<string, unknown>>(path: string, body?: un
   } catch {
     return { ok: false, error: { code: 'unexpected', message: `The console answered ${r.status}.`, retryable: false } } as T & { ok?: boolean; error?: WireError };
   }
+}
+/** A last word as the page goes away (keepalive: it still goes out while the window closes). Never throws. */
+export function phoneBeacon(path: string, body: unknown): void {
+  try { void api.fetch(path, { method: 'POST', body: JSON.stringify(body), keepalive: true }).catch(() => undefined); } catch { /* the page is going */ }
 }
