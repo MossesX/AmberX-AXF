@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "hub-themes-midnight",
+  "name": "Midnight (dark)",
+  "version": "1.0.0",
+  "description": "Deep navy with a bright blue accent. One of the ready-made colour themes of James's hub (hub-themes plugin), made for his app only.",
+  "author": "AmberX AXF",
+  "tags": [
+    "james",
+    "hub-app",
+    "app:axhub-james-web",
+    "hub-themes",
+    "dark"
+  ],
+  "data": {
+    "scheme": "dark",
+    "tokens": {
+      "bg": "#0c0f17",
+      "surface": "#121621",
+      "surface2": "#171c2b",
+      "surface3": "#20273c",
+      "text": "#eaecf0",
+      "muted": "#adb2c2",
+      "border": "#273049",
+      "accent": "#4790f5",
+      "accentText": "#0b0c0e",
+      "accentSoft": "rgba(71,144,245,0.16)",
+      "danger": "#e97067",
+      "success": "#74dca8",
+      "warning": "#f2bc5f",
+      "info": "#63a8ee",
+      "focus": "#4790f5",
+      "shadow": "rgba(0,0,0,0.5)"
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "hub-themes-forest",
+  "name": "Forest (dark)",
+  "version": "1.0.0",
+  "description": "Deep forest green with a leaf accent. One of the ready-made colour themes of James's hub (hub-themes plugin), made for his app only.",
+  "author": "AmberX AXF",
+  "tags": [
+    "james",
+    "hub-app",
+    "app:axhub-james-web",
+    "hub-themes",
+    "dark"
+  ],
+  "data": {
+    "scheme": "dark",
+    "tokens": {
+      "bg": "#0d1612",
+      "surface": "#13201a",
+      "surface2": "#192921",
+      "surface3": "#22392e",
+      "text": "#eaf0ed",
+      "muted": "#adc2b8",
+      "border": "#2a4638",
+      "accent": "#64d894",
+      "accentText": "#0b0c0e",
+      "accentSoft": "rgba(100,216,148,0.16)",
+      "danger": "#e97067",
+      "success": "#74dca8",
+      "warning": "#f2bc5f",
+      "info": "#63a8ee",
+      "focus": "#64d894",
+      "shadow": "rgba(0,0,0,0.5)"
+    }
+  }
+}

@@ -1,4 +1,8 @@
-/** Application-menu entries this plugin adds (pure data: also read by apps/console-web/scripts/menu-reach.mts). */
+/**
+ * Application-menu entries this plugin adds (pure data: also read by apps/console-web/scripts/menu-reach.mts).
+ * Brett's console only: in James's pages container the app config (assets/james-app.json, app.ts) takes every
+ * application-menu contribution off, these included, so nothing there opens a menu of the Dev Console.
+ */
 import type { AxfWebLibrary } from '@console/axf/react/library';
 
 export const appMenu: NonNullable<AxfWebLibrary['appMenu']> = [

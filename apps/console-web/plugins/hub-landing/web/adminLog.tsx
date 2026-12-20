@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { Button, Chip, Container, Note, TextField, useRuntime } from '@console/axf/react';
 import { LoadingSkeleton } from '@console/emptyState';
 import { pluginApi } from '@console/plugins';
+import { ViewAsJamesPanel } from './viewAsJames';
 
 const FOLDER = 'hub-landing';
 const TITLE = 'Admin login';
@@ -21,6 +22,7 @@ const say = (e: unknown, fallback: string): string => (e instanceof Error && e.m
  * Walled (Brett, Dec 20 2026: "Keep it walled"): while this browser is signed in only with the admin login (no hub
  * session of its own), the landing page shows AdminHome instead of James's page, and the shell draws none of James's
  * pages. The server refuses James's files and galleries to the admin login too (server/hub_files.py, admin_wall).
+ * The one way through is View as James (viewAsJames.tsx): his app as he sees it, read-only, from a button here.
  */
 let adminOnlyNow = false;
 const adminListeners = new Set<() => void>();
@@ -31,7 +33,7 @@ export const adminOnly = {
 };
 export const useAdminOnly = (): boolean => useSyncExternalStore(adminOnly.subscribe, adminOnly.get);
 
-export interface AdminStatus { signedIn: boolean; user: string; firstLogin: boolean; passwordMin: number }
+export interface AdminStatus { signedIn: boolean; user: string; firstLogin: boolean; passwordMin: number; viewing?: boolean }
 export interface AccessLine { at: string; event: string; user: string; ok: boolean; detail: string; ip: string; agent: string }
 interface LoginAnswer { signedIn: boolean; mustChange: boolean; ticket?: string; passwordMin?: number }
 
@@ -212,11 +214,13 @@ function ResetJames() {
   );
 }
 
-/** Where the admin login lands on James's hub: the admin panel only (log, admin password, James's password reset). */
+/** Where the admin login lands on James's hub: the admin panel only (log, admin password, James's password reset),
+ * and the View as James button, which opens his app as he sees it, read-only. */
 export function AdminHome({ done }: { done: () => void }) {
   return (
     <div className="fx-stack fx-stack--lg" data-axf-target="panel:mcplanding.admin-home">
-      <Note>Signed in as admin. This is the admin panel: James's files and galleries aren't shown here. Sign out to see the sign-in box again.</Note>
+      <Note>Signed in as admin. This is the admin panel: James's files and galleries aren't shown here. View as James opens his app as he sees it, read-only. Sign out to see the sign-in box again.</Note>
+      <ViewAsJamesPanel />
       <Container title={TITLE} icon="shield"><AdminPanel onSignedOut={done} /></Container>
       <ResetJames />
     </div>

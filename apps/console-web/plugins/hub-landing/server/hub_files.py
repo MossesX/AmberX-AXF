@@ -49,7 +49,7 @@ from starlette.concurrency import run_in_threadpool
 
 import plugin_services
 
-from .admin_auth import is_admin
+from .admin_auth import is_admin, viewing
 from .password_reset import COOKIE as HUB_COOKIE
 
 CAPABILITY = "axf.hub-files@1"
@@ -63,8 +63,9 @@ WALLED = "The admin login opens only the admin panel. James's files and gallerie
 def admin_only(request: Request) -> bool:
     """Signed in with Brett's admin login and no hub session of its own (James's or a hub account's). The caller the
     admin wall let in (server/login_guard.py, a wall *user*) is that login whatever cookies the browser carries: Brett's
-    own hub sets its session cookie for every amberxai.com name, so one in the jar is no session on this hub."""
-    if not is_admin(request):
+    own hub sets its session cookie for every amberxai.com name, so one in the jar is no session on this hub. Not while
+    it is viewing as James (server/admin_auth.py): that view reads what James sees, and every change in it is refused."""
+    if not is_admin(request) or viewing(request):
         return False
     c = getattr(request.state, "axf_user", None)
     if c is not None and not getattr(c, "admin", False):

@@ -1,0 +1,84 @@
+{
+  "$axf": "asset@1",
+  "type": "help",
+  "id": "hub-widgets-help",
+  "name": "Widgets (James's hub) help",
+  "version": "1.0.0",
+  "description": "Help mode entries for the widgets bar of James's hub.",
+  "author": "AmberX AXF",
+  "tags": [
+    "help"
+  ],
+  "data": {
+    "scope": "plugin:hub-widgets",
+    "entries": [
+      {
+        "target": "panel:hubwidgets.bar",
+        "title": "Widgets",
+        "text": "The bar at the top of your hub: the time, the date, whether your server and your axHub answer, and Follow Amber.",
+        "kind": "control"
+      },
+      {
+        "target": "widget:hubwidgets.clock",
+        "title": "Clock",
+        "text": "The time on this device. Switch to a 24-hour clock in the Widgets settings.",
+        "kind": "control"
+      },
+      {
+        "target": "widget:hubwidgets.date",
+        "title": "Date",
+        "text": "Today's date.",
+        "kind": "control"
+      },
+      {
+        "target": "hubwidgets-vps",
+        "title": "Server",
+        "text": "Green when your hub's server is answering, red when it isn't. Tap it to check again.",
+        "kind": "button"
+      },
+      {
+        "target": "hubwidgets-axhub",
+        "title": "axHub",
+        "text": "Green when your axHub (sign-in, files, MCP) is answering, red when it isn't. Tap it to check again.",
+        "kind": "button"
+      },
+      {
+        "target": "panel:hubwidgets.settings",
+        "title": "Widgets settings",
+        "text": "Switch any widget off or on, and pick a 24-hour clock.",
+        "kind": "control"
+      },
+      {
+        "target": "hour-clock",
+        "title": "24-hour clock",
+        "text": "Off: 3:05 PM. On: 15:05.",
+        "kind": "toggle"
+      },
+      {
+        "target": "check-connections-again",
+        "title": "Check connections again",
+        "text": "Asks your server and your axHub again right now.",
+        "kind": "button"
+      },
+      {
+        "target": "action:hubwidgets.show",
+        "title": "Show a widget",
+        "text": "Shows one widget again (clock, date, vps, axhub, or a plugin's widget).",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:hubwidgets.hide",
+        "title": "Hide a widget",
+        "text": "Hides one widget (clock, date, vps, axhub, or a plugin's widget).",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:hubwidgets.check",
+        "title": "Check connections",
+        "text": "Asks your server and your axHub again right now.",
+        "kind": "menu-item"
+      }
+    ],
+    "intros": []
+  }
+}

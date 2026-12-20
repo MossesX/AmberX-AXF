@@ -1,0 +1,78 @@
+{
+  "$axf": "asset@1",
+  "type": "help",
+  "id": "hub-amber-help",
+  "name": "Follow Amber (James's hub) help",
+  "version": "1.0.0",
+  "description": "Help mode entries for Follow Amber in James's hub.",
+  "author": "AmberX AXF",
+  "tags": [
+    "help"
+  ],
+  "data": {
+    "scope": "plugin:hub-amber",
+    "entries": [
+      {
+        "target": "widget:hubamber.widget",
+        "title": "Follow Amber",
+        "text": "The switch turns Follow Amber on or off; the mic talks to Amber. The dot shows when she is listening or talking.",
+        "kind": "control"
+      },
+      {
+        "target": "hubamber-mic",
+        "title": "Talk to Amber",
+        "text": "Tap and say what you want: \"open my photos\", \"open files\", \"check again\". Tap again to stop.",
+        "kind": "button"
+      },
+      {
+        "target": "panel:hubamber.settings",
+        "title": "Follow Amber settings",
+        "text": "Turn Follow Amber on or off, and choose whether Amber talks back out loud.",
+        "kind": "control"
+      },
+      {
+        "target": "follow-amber",
+        "title": "Follow Amber",
+        "text": "On: whatever Amber names opens in your hub, the mic listens, and what waits for your OK shows at the top.",
+        "kind": "toggle"
+      },
+      {
+        "target": "amber-talks-back",
+        "title": "Amber talks back",
+        "text": "On: Amber answers out loud. Off: she answers in a note only.",
+        "kind": "toggle"
+      },
+      {
+        "target": "talk-to-amber",
+        "title": "Talk to Amber",
+        "text": "Starts listening to what you say.",
+        "kind": "button"
+      },
+      {
+        "target": "action:hubamber.toggle",
+        "title": "Follow Amber on or off",
+        "text": "Turns Follow Amber on or off.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:hubamber.listen",
+        "title": "Talk to Amber",
+        "text": "Starts listening to what you say.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:hubamber.show",
+        "title": "Show a screen",
+        "text": "Opens one of your screens Amber names, highlighted.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:hubamber.approval",
+        "title": "Open a waiting approval",
+        "text": "Opens something waiting for your OK on your hub's own page, where you decide.",
+        "kind": "menu-item"
+      }
+    ],
+    "intros": []
+  }
+}

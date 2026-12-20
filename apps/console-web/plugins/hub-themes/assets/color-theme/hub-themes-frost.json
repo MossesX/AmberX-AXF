@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "hub-themes-frost",
+  "name": "Frost (dark)",
+  "version": "1.0.0",
+  "description": "Cold blue-grey with an icy accent. One of the ready-made colour themes of James's hub (hub-themes plugin), made for his app only.",
+  "author": "AmberX AXF",
+  "tags": [
+    "james",
+    "hub-app",
+    "app:axhub-james-web",
+    "hub-themes",
+    "dark"
+  ],
+  "data": {
+    "scheme": "dark",
+    "tokens": {
+      "bg": "#0f1115",
+      "surface": "#15191e",
+      "surface2": "#1b2027",
+      "surface3": "#262d36",
+      "text": "#eaedf0",
+      "muted": "#adb6c2",
+      "border": "#2e3642",
+      "accent": "#6eaecf",
+      "accentText": "#0b0c0e",
+      "accentSoft": "rgba(110,174,207,0.16)",
+      "danger": "#e97067",
+      "success": "#74dca8",
+      "warning": "#f2bc5f",
+      "info": "#63a8ee",
+      "focus": "#6eaecf",
+      "shadow": "rgba(0,0,0,0.5)"
+    }
+  }
+}

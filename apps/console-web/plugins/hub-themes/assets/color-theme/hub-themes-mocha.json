@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "hub-themes-mocha",
+  "name": "Mocha (dark)",
+  "version": "1.0.0",
+  "description": "Coffee brown with a caramel accent. One of the ready-made colour themes of James's hub (hub-themes plugin), made for his app only.",
+  "author": "AmberX AXF",
+  "tags": [
+    "james",
+    "hub-app",
+    "app:axhub-james-web",
+    "hub-themes",
+    "dark"
+  ],
+  "data": {
+    "scheme": "dark",
+    "tokens": {
+      "bg": "#16120e",
+      "surface": "#1f1914",
+      "surface2": "#28211a",
+      "surface3": "#382d24",
+      "text": "#f0edea",
+      "muted": "#c2b7ad",
+      "border": "#44372c",
+      "accent": "#dda95f",
+      "accentText": "#0b0c0e",
+      "accentSoft": "rgba(221,169,95,0.16)",
+      "danger": "#e97067",
+      "success": "#74dca8",
+      "warning": "#f2bc5f",
+      "info": "#63a8ee",
+      "focus": "#dda95f",
+      "shadow": "rgba(0,0,0,0.5)"
+    }
+  }
+}

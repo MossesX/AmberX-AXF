@@ -2,9 +2,9 @@
   "$axf": "asset@1",
   "type": "help",
   "id": "axhub-apps-help",
-  "name": "axHub apps help",
-  "version": "0.1.0",
-  "description": "axHub apps's Help mode entries (help@1), moved from the axHub web app's help when it folded into the console.",
+  "name": "Apps help",
+  "version": "0.2.0",
+  "description": "The Apps page's Help mode entries (help@1).",
   "author": "Brett",
   "tags": [
     "help"
@@ -15,23 +15,26 @@
       {
         "target": "view:axhub-apps",
         "title": "Apps",
-        "text": "Your apps on the hub, each with its page.",
+        "text": "Every app CI has built, newest first, with its version, build number and build time.",
         "kind": "screen"
       },
       {
-        "target": "hub-page",
-        "title": "Hub page",
-        "text": "Opens this app's page on the hub."
+        "target": "refresh",
+        "title": "Refresh",
+        "text": "Reads the app catalog again.",
+        "kind": "button"
       },
       {
-        "target": "apps-page",
-        "title": "Apps page",
-        "text": "Opens the app's own page."
+        "target": "download",
+        "title": "Download",
+        "text": "Downloads this build to this device. Open the finished download to install it.",
+        "kind": "button"
       },
       {
-        "target": "sign-in-to-axhub",
-        "title": "Sign in to axHub",
-        "text": "Signs you in, so approvals and your look show here."
+        "target": "earlier-builds",
+        "title": "Earlier builds",
+        "text": "Shows or hides this app's earlier builds, each with its own Download.",
+        "kind": "button"
       }
     ]
   }

@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "hub-themes-sand",
+  "name": "Sand (light)",
+  "version": "1.0.0",
+  "description": "Sunny sand with an amber accent. One of the ready-made colour themes of James's hub (hub-themes plugin), made for his app only.",
+  "author": "AmberX AXF",
+  "tags": [
+    "james",
+    "hub-app",
+    "app:axhub-james-web",
+    "hub-themes",
+    "light"
+  ],
+  "data": {
+    "scheme": "light",
+    "tokens": {
+      "bg": "#f9f8f3",
+      "surface": "#fefefd",
+      "surface2": "#fcfbf8",
+      "surface3": "#eeeadd",
+      "text": "#1d1b16",
+      "muted": "#6f6852",
+      "border": "#e8e2cf",
+      "accent": "#aa5c0e",
+      "accentText": "#ffffff",
+      "accentSoft": "rgba(170,92,14,0.10)",
+      "danger": "#b32419",
+      "success": "#207e4f",
+      "warning": "#99660c",
+      "info": "#1466b8",
+      "focus": "#aa5c0e",
+      "shadow": "rgba(16,24,40,0.08)"
+    }
+  }
+}

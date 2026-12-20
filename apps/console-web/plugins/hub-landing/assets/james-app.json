@@ -1,0 +1,778 @@
+{
+  "$axf": "hub-app@1",
+  "id": "axhub-james-web",
+  "name": "James's hub",
+  "description": "The app config of James's pages container (axhub-james-web, assets/james-hub.compose.yml). The container is built from the Dev Console's code but is its own app, and it uses none of the Dev Console's assets: no top banner and no plugin banners of the Dev Console (the only banner is the app's own, from its Banner plugin, and it shows only when something needs James), none of the Dev Console's widgets (his widgets bar is his own, from its Widgets plugin: clock, date, his hub's server and axHub connection, and his own Follow Amber switch and mic), no toolbar, no application menu and no plugin's application-menu items on any page. Its right-click (long-press) menu is its own (contextMenu.asset, drawn by web/jamesContextMenu.tsx): only James's own actions, nothing from the Dev Console or its plugins. Its look is its own too (look.assets: a skin with a light and a dark colour theme, a style theme and a layout made for this app only), so changing a Dev Console skin or asset never changes it; colour themes tagged for this app by one of its own plugins that is switched on (look.from) count as its own too, so James picks his colours from the Themes plugin. The navigation menu stays and nothing in it points at Brett's console. The container names this file in AXF_HUB_APP; the page reads it from the plugin's open route (device/app); web/app.ts applies the application menu and web/jamesContextMenu.tsx the rest. It runs no Dev Console plugin (plugins.own are the only plugins switched on in the container) and none of the Dev Console's settings interface: its settings interface is its own (drawn through the settings asset in look.assets, with the level toolbar): one tab with what matters to his app (settings.tab), and a Plugins section with exactly one tab for every plugin installed in his hub (settings.plugins), each showing only that plugin's own part for James. A plugin that is switched off has no tab. Nothing of Brett's is in it: no admin login, no admin password, no install or uninstall.",
+  "scope": "app:axhub-james-web",
+  "banner": {
+    "show": false,
+    "plugins": false
+  },
+  "widgets": false,
+  "toolbar": {
+    "show": false
+  },
+  "hidden": [
+    "app-menu",
+    "toolbar",
+    "context-menu",
+    "banner"
+  ],
+  "appMenu": {
+    "show": false,
+    "contributions": false,
+    "asset": {
+      "$axf": "asset@1",
+      "type": "app-menu",
+      "id": "james-hub-appmenu",
+      "name": "James's hub application menu (none)",
+      "version": "1.0.0",
+      "description": "James's hub has no application menu: no menus and no items. It takes the place of the Dev Console's application menu in his pages container, so none of the Dev Console's menu entries exist there.",
+      "author": "AmberX AXF",
+      "tags": [
+        "james",
+        "hub-app"
+      ],
+      "data": {
+        "menus": [],
+        "builtFor": "app:console-web"
+      }
+    }
+  },
+  "contextMenu": {
+    "own": true,
+    "contributions": false,
+    "targetAttr": "data-axp-hub-launcher",
+    "asset": {
+      "$axf": "asset@1",
+      "type": "context-menu",
+      "id": "james-hub-context",
+      "name": "James's hub right-click menu",
+      "version": "1.1.0",
+      "description": "The right-click (long-press) menu of James's hub, made for his app only. It shows only what works at the exact spot clicked: on a file its file actions, on a photo or video its gallery actions, on an album its album actions, in the full-screen viewer the viewer's, on a desktop icon that icon's actions, on a banner item fix / open / dismiss, and on empty space the page's own actions, then his pages and his start screen. No Dev Console entries, no plugin contributions, no search of the console.",
+      "author": "AmberX AXF",
+      "tags": [
+        "james",
+        "hub-app"
+      ],
+      "data": {
+        "variant": "compact",
+        "showIcons": true,
+        "showShortcuts": false,
+        "contributions": false,
+        "search": false,
+        "builtFor": "app:axhub-james-web",
+        "targets": {
+          "default": [
+            {
+              "id": "go",
+              "label": "Open",
+              "icon": "chevron-right",
+              "items": [
+                {
+                  "id": "go-files",
+                  "label": "Files",
+                  "icon": "folder",
+                  "action": "mcpshell.go:files"
+                },
+                {
+                  "id": "go-photos",
+                  "label": "Photos",
+                  "icon": "grid",
+                  "action": "mcpshell.go:photos"
+                },
+                {
+                  "id": "go-videos",
+                  "label": "Videos",
+                  "icon": "play",
+                  "action": "mcpshell.go:videos"
+                },
+                {
+                  "id": "go-chatgpt",
+                  "label": "ChatGPT setup",
+                  "icon": "sparkles",
+                  "action": "mcpshell.go:chatgpt"
+                },
+                {
+                  "id": "go-settings",
+                  "label": "Settings",
+                  "icon": "settings",
+                  "action": "mcpshell.go:settings"
+                }
+              ]
+            },
+            {
+              "id": "start",
+              "label": "Start screen",
+              "icon": "home",
+              "items": [
+                {
+                  "id": "start-landing",
+                  "label": "Landing page",
+                  "icon": "home",
+                  "action": "mcpdesktop.home:landing"
+                },
+                {
+                  "id": "start-desktop",
+                  "label": "Desktop",
+                  "icon": "grid",
+                  "action": "mcpdesktop.home:desktop"
+                },
+                {
+                  "id": "start-shell",
+                  "label": "Shell",
+                  "icon": "layers",
+                  "action": "mcpdesktop.home:shell"
+                }
+              ]
+            }
+          ],
+          "landing": [
+            {
+              "id": "landing-edit",
+              "label": "Edit this page",
+              "icon": "edit",
+              "action": "mcplanding.edit"
+            },
+            {
+              "id": "landing-refresh",
+              "label": "Read the page again",
+              "icon": "refresh",
+              "action": "mcplanding.refresh"
+            }
+          ],
+          "desktop": [
+            {
+              "id": "desktop-edit",
+              "label": "Edit the desktop",
+              "icon": "edit",
+              "action": "mcpdesktop.edit"
+            }
+          ],
+          "shell": [
+            {
+              "id": "shell-menu",
+              "label": "Open or close the menu",
+              "icon": "list",
+              "action": "mcpshell.menu"
+            },
+            {
+              "id": "shell-where",
+              "label": "Which page is this?",
+              "icon": "info",
+              "action": "mcpshell.where"
+            }
+          ],
+          "file": [
+            {
+              "id": "file-download",
+              "label": "Download",
+              "icon": "download",
+              "action": "mcpfiles.file-download:{name}"
+            },
+            {
+              "id": "file-delete",
+              "label": "Delete",
+              "icon": "trash",
+              "action": "mcpfiles.file-delete:{name}",
+              "confirm": "Delete {name}? It can't be brought back."
+            }
+          ],
+          "media": [
+            {
+              "id": "media-view",
+              "label": "Show full screen",
+              "icon": "maximize",
+              "action": "mcpgallery.view:{name}"
+            },
+            {
+              "id": "media-share",
+              "label": "Share link",
+              "icon": "external",
+              "action": "mcpgallery.share-file:{name}",
+              "when": [
+                "shareable"
+              ]
+            },
+            {
+              "id": "media-select",
+              "label": "Select photos and videos",
+              "icon": "check",
+              "action": "mcpgallery.select"
+            }
+          ],
+          "album": [
+            {
+              "id": "album-open",
+              "label": "Open",
+              "icon": "chevron-right",
+              "action": "mcpgallery.album:{name}"
+            },
+            {
+              "id": "album-share",
+              "label": "Share link",
+              "icon": "external",
+              "action": "mcpgallery.share-album:{name}",
+              "when": [
+                "shareable"
+              ]
+            },
+            {
+              "id": "album-move",
+              "label": "Move",
+              "icon": "move",
+              "items": [
+                {
+                  "id": "album-earlier",
+                  "label": "Earlier in the list",
+                  "icon": "chevron-left",
+                  "action": "mcpgallery.album-earlier:{name}"
+                },
+                {
+                  "id": "album-later",
+                  "label": "Later in the list",
+                  "icon": "chevron-right",
+                  "action": "mcpgallery.album-later:{name}"
+                }
+              ]
+            },
+            {
+              "id": "album-delete",
+              "label": "Delete album",
+              "icon": "trash",
+              "action": "mcpgallery.delete-album:{name}",
+              "confirm": "Delete the album {name}? Its photos and videos go back to Unsorted."
+            }
+          ],
+          "viewer": [
+            {
+              "id": "viewer-previous",
+              "label": "Previous",
+              "icon": "chevron-left",
+              "action": "mcpgallery.previous",
+              "when": [
+                "many"
+              ]
+            },
+            {
+              "id": "viewer-next",
+              "label": "Next",
+              "icon": "chevron-right",
+              "action": "mcpgallery.next",
+              "when": [
+                "many"
+              ]
+            },
+            {
+              "id": "viewer-share",
+              "label": "Share link",
+              "icon": "external",
+              "action": "mcpgallery.share-file:{name}",
+              "when": [
+                "shareable"
+              ]
+            },
+            {
+              "id": "viewer-close",
+              "label": "Close",
+              "icon": "x",
+              "action": "mcpgallery.close-viewer"
+            }
+          ],
+          "icon": [
+            {
+              "id": "icon-open",
+              "label": "Open",
+              "icon": "chevron-right",
+              "action": "mcpdesktop.launch:{id}",
+              "when": [
+                "using"
+              ]
+            },
+            {
+              "id": "icon-pin",
+              "label": "Pin to the dock",
+              "icon": "layers",
+              "action": "mcpdesktop.pin:{id}",
+              "when": [
+                "using",
+                "unpinned"
+              ]
+            },
+            {
+              "id": "icon-unpin",
+              "label": "Take off the dock",
+              "icon": "grid",
+              "action": "mcpdesktop.unpin:{id}",
+              "when": [
+                "using",
+                "pinned"
+              ]
+            },
+            {
+              "id": "icon-edit",
+              "label": "Edit this icon",
+              "icon": "edit",
+              "action": "mcpdesktop.edit-icon:{id}"
+            },
+            {
+              "id": "icon-remove",
+              "label": "Remove from the desktop",
+              "icon": "trash",
+              "action": "mcpdesktop.remove:{id}",
+              "when": [
+                "using"
+              ],
+              "confirm": "Remove {name} from the desktop?"
+            }
+          ],
+          "banner": [
+            {
+              "id": "banner-fix",
+              "label": "{fixLabel}",
+              "icon": "chevron-right",
+              "action": "control.press:button:hubbanner-fix-{slug}",
+              "when": [
+                "fix"
+              ]
+            },
+            {
+              "id": "banner-dismiss",
+              "label": "Dismiss",
+              "icon": "x",
+              "action": "control.press:button:hubbanner-dismiss-{slug}"
+            }
+          ],
+          "files-page": [
+            {
+              "id": "files-upload",
+              "label": "Upload files",
+              "icon": "upload",
+              "action": "mcpfiles.upload"
+            },
+            {
+              "id": "files-refresh",
+              "label": "Read the list again",
+              "icon": "refresh",
+              "action": "mcpfiles.refresh"
+            }
+          ],
+          "gallery-page": [
+            {
+              "id": "gallery-show",
+              "label": "Show",
+              "icon": "grid",
+              "items": [
+                {
+                  "id": "gallery-photos",
+                  "label": "Photos",
+                  "icon": "grid",
+                  "action": "mcpgallery.photos"
+                },
+                {
+                  "id": "gallery-videos",
+                  "label": "Videos",
+                  "icon": "play",
+                  "action": "mcpgallery.videos"
+                },
+                {
+                  "id": "gallery-albums",
+                  "label": "Back to the albums",
+                  "icon": "arrow-left",
+                  "action": "mcpgallery.albums",
+                  "when": [
+                    "album-open"
+                  ]
+                },
+                {
+                  "id": "gallery-links",
+                  "label": "Every share link",
+                  "icon": "external",
+                  "action": "mcpgallery.links"
+                }
+              ]
+            },
+            {
+              "id": "gallery-select",
+              "label": "Select photos and videos",
+              "icon": "check",
+              "action": "mcpgallery.select",
+              "when": [
+                "selectable"
+              ]
+            },
+            {
+              "id": "gallery-new-album",
+              "label": "New album",
+              "icon": "folder",
+              "action": "mcpgallery.new-album",
+              "when": [
+                "albums"
+              ]
+            },
+            {
+              "id": "gallery-refresh",
+              "label": "Read it again",
+              "icon": "refresh",
+              "action": "mcpgallery.refresh"
+            }
+          ],
+          "shares-page": [
+            {
+              "id": "shares-refresh",
+              "label": "Read the list again",
+              "icon": "refresh",
+              "action": "mcpshare.refresh"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "look": {
+    "scope": "app:axhub-james-web",
+    "skin": "james-hub",
+    "defaults": {
+      "color-theme": "james-hub-night",
+      "style-theme": "james-hub",
+      "layout": "james-hub",
+      "context-menu": "james-hub-context",
+      "settings": "james-hub"
+    },
+    "from": {
+      "color-theme": {
+        "plugins": [
+          "hub-themes"
+        ],
+        "tag": "app:axhub-james-web",
+        "why": "The Themes plugin (hub-themes) ships James's 20 ready-made colour themes, 10 light and 10 dark. A colour theme counts as the app's own only while the plugin that registered it is switched on, so turning the plugin off puts the app back on its default theme."
+      }
+    },
+    "assets": [
+      {
+        "$axf": "asset@1",
+        "type": "color-theme",
+        "id": "james-hub-night",
+        "name": "James's hub Night",
+        "version": "1.0.0",
+        "description": "The dark colours of James's hub, made for his app only: graphite neutrals, an amber accent and clear status colours that read on a phone at night.",
+        "author": "AmberX AXF",
+        "tags": [
+          "james",
+          "hub-app",
+          "dark"
+        ],
+        "data": {
+          "scheme": "dark",
+          "tokens": {
+            "bg": "#0f1012",
+            "surface": "#16181b",
+            "surface2": "#1c1f23",
+            "surface3": "#262a2f",
+            "text": "#ebedf0",
+            "muted": "#9aa1ab",
+            "border": "#2b3036",
+            "accent": "#f5a524",
+            "accentText": "#1a1205",
+            "accentSoft": "rgba(245,165,36,0.14)",
+            "danger": "#f06a6a",
+            "success": "#3fcf8e",
+            "warning": "#f5c04a",
+            "info": "#5aaefc",
+            "focus": "#f5a524",
+            "shadow": "rgba(0,0,0,0.5)"
+          }
+        }
+      },
+      {
+        "$axf": "asset@1",
+        "type": "color-theme",
+        "id": "james-hub-day",
+        "name": "James's hub Day",
+        "version": "1.0.0",
+        "description": "The light colours of James's hub, made for his app only: quiet warm greys, a deep amber accent and status colours that stay readable in daylight.",
+        "author": "AmberX AXF",
+        "tags": [
+          "james",
+          "hub-app",
+          "light"
+        ],
+        "data": {
+          "scheme": "light",
+          "tokens": {
+            "bg": "#f6f6f4",
+            "surface": "#ffffff",
+            "surface2": "#fafaf8",
+            "surface3": "#e8e8e3",
+            "text": "#17181b",
+            "muted": "#5c626c",
+            "border": "#e2e2dc",
+            "accent": "#a34a06",
+            "accentText": "#ffffff",
+            "accentSoft": "rgba(163,74,6,0.09)",
+            "danger": "#c62a1f",
+            "success": "#117a52",
+            "warning": "#a8480a",
+            "info": "#0b68c4",
+            "focus": "#a34a06",
+            "shadow": "rgba(16,24,40,0.08)"
+          }
+        }
+      },
+      {
+        "$axf": "asset@1",
+        "type": "style-theme",
+        "id": "james-hub",
+        "name": "James's hub",
+        "version": "1.0.0",
+        "description": "The style of James's hub, made for his app only: Inter at 13 px, compact density, small corners, hairline borders, flat shadows, fast motion. Phone-first and tight.",
+        "author": "AmberX AXF",
+        "tags": [
+          "james",
+          "hub-app"
+        ],
+        "data": {
+          "fontFamily": "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif",
+          "fontDisplay": "'Inter', system-ui, sans-serif",
+          "fontMono": "'JetBrains Mono', 'Fira Code', ui-monospace, monospace",
+          "fontSize": 13,
+          "radius": {
+            "sm": 4,
+            "md": 8,
+            "lg": 12
+          },
+          "space": 7,
+          "borderWidth": 1,
+          "shadow": {
+            "sm": "0 1px 1px var(--fx-shadow)",
+            "md": "0 1px 3px var(--fx-shadow), 0 4px 10px var(--fx-shadow)",
+            "lg": "0 10px 30px var(--fx-shadow)"
+          },
+          "density": "compact",
+          "motion": 120,
+          "blur": 8,
+          "headingWeight": 600,
+          "tracking": -0.01,
+          "opacityDisabled": 0.4,
+          "opacityMuted": 0.66,
+          "opacityHover": 0.06,
+          "opacityTint": 0.1,
+          "opacityScrim": 0.45,
+          "opacityGlass": 0.88,
+          "wrapGroups": true
+        }
+      },
+      {
+        "$axf": "asset@1",
+        "type": "layout",
+        "id": "james-hub",
+        "name": "James's hub",
+        "version": "1.0.0",
+        "description": "The layout of James's hub, made for his app only: the navigation as top tabs over one calm column. No menu bar, no toolbar, no status bar, no side panels.",
+        "author": "AmberX AXF",
+        "tags": [
+          "james",
+          "hub-app"
+        ],
+        "data": {
+          "nav": "top",
+          "navWidth": 0,
+          "showMenubar": false,
+          "showToolbar": false,
+          "toolbarPosition": "top",
+          "showStatusbar": false,
+          "inspector": "none",
+          "inspectorWidth": 0,
+          "contentMaxWidth": 920
+        }
+      },
+      {
+        "$axf": "asset@1",
+        "type": "skin",
+        "id": "james-hub",
+        "name": "James's hub",
+        "version": "1.0.0",
+        "description": "The skin of James's hub, made for his app only: its own layout, style, light and dark colours, its own (empty) application menu and its own right-click menu. No banner, no toolbar, no widgets.",
+        "author": "AmberX AXF",
+        "tags": [
+          "james",
+          "hub-app",
+          "skin"
+        ],
+        "data": {
+          "layoutTheme": "james-hub",
+          "colorTheme": "james-hub-night",
+          "colorThemes": {
+            "light": "james-hub-day",
+            "dark": "james-hub-night"
+          },
+          "styleTheme": "james-hub",
+          "assets": {
+            "app-menu": "james-hub-appmenu",
+            "context-menu": "james-hub-context"
+          },
+          "preview": {
+            "caption": "James's hub: one calm column, amber on graphite, nothing of the Dev Console."
+          },
+          "extras": {
+            "spacing": "tight",
+            "hidden": {
+              "banner": true,
+              "toolbar": true,
+              "app-menu": true,
+              "context-menu": true
+            }
+          }
+        }
+      },
+      {
+        "$axf": "asset@1",
+        "type": "settings",
+        "id": "james-hub",
+        "name": "James's hub settings",
+        "version": "1.0.0",
+        "description": "The settings interface of James's hub, made for his app only: one tab with his start screen, and a Plugins section with one tab for every plugin installed in his hub. Simple / Basic / Developer / Administrator toolbar on top; everything of his shows at Simple. Nothing carried over from the Dev Console.",
+        "author": "AmberX AXF",
+        "tags": [
+          "james",
+          "hub-app"
+        ],
+        "data": {
+          "layout": "tabs-top",
+          "header": "compact",
+          "search": false,
+          "descriptions": true,
+          "hide": [],
+          "levels": true,
+          "defaultLevel": "simple",
+          "levelOf": {},
+          "builtFor": "app"
+        }
+      }
+    ]
+  },
+  "navMenu": "kept",
+  "console": null,
+  "plugins": {
+    "own": [
+      "hub-landing",
+      "hub-files",
+      "hub-gallery",
+      "hub-chatgpt",
+      "hub-themes",
+      "hub-banner",
+      "hub-widgets",
+      "hub-amber",
+      "mcp-client"
+    ],
+    "others": false,
+    "why": "James's own hub plugins: his start screens (landing page, desktop, shell), Files, Gallery, ChatGPT setup, Themes (his colour themes), Banner (shows only when something needs him), Widgets (his own widgets bar: clock, date, server and axHub connection), Follow Amber (his own copy: Amber opens his screens, he talks to her with the mic, his approvals show at the top) and Change password. Every other plugin in the image is a Dev Console plugin and is switched off in this container."
+  },
+  "settings": {
+    "console": false,
+    "tab": {
+      "id": "james-hub",
+      "label": "James's hub",
+      "icon": "home",
+      "description": "What your hub opens on."
+    },
+    "plugins": {
+      "tab": {
+        "id": "james-plugins",
+        "label": "Plugins",
+        "icon": "package",
+        "description": "Everything installed in your hub, one tab each."
+      },
+      "tabPrefix": "james-plugin-",
+      "tabs": {
+        "hub-landing": {
+          "label": "Start screens",
+          "icon": "home",
+          "from": "hub-landing",
+          "panels": [],
+          "about": "Your landing page, your desktop and your shell: the three screens your hub can open on.",
+          "open": "mcplanding.edit",
+          "openLabel": "Edit the landing page"
+        },
+        "hub-files": {
+          "label": "Files",
+          "icon": "folder",
+          "from": "hub-files",
+          "panels": [],
+          "about": "Your files: upload them, sort them into folders and get them back.",
+          "open": "mcpshell.go:files",
+          "openLabel": "Open Files"
+        },
+        "hub-gallery": {
+          "label": "Gallery",
+          "icon": "grid",
+          "from": "hub-gallery",
+          "panels": [],
+          "about": "Your photos and videos, your albums and the links you share them with.",
+          "open": "mcpshell.go:photos",
+          "openLabel": "Open Photos"
+        },
+        "hub-chatgpt": {
+          "label": "ChatGPT",
+          "icon": "sparkles",
+          "from": "hub-chatgpt",
+          "panels": [],
+          "about": "Lets ChatGPT search and read your files once you connect it.",
+          "open": "mcpshell.go:chatgpt",
+          "openLabel": "Open ChatGPT setup"
+        },
+        "hub-themes": {
+          "label": "Themes",
+          "icon": "palette",
+          "from": "hub-themes",
+          "panels": [
+            "hub-themes.picker"
+          ],
+          "about": "The colours of your whole hub: pick one of 20 ready-made themes, 10 light and 10 dark, or go back to the default."
+        },
+        "hub-banner": {
+          "label": "Banner",
+          "icon": "bell",
+          "from": "hub-banner",
+          "panels": [
+            "hub-banner.settings"
+          ],
+          "about": "The bar at the top of your hub. It shows only when something needs you: a missing key or sign-in, something broken, or something new."
+        },
+        "hub-widgets": {
+          "label": "Widgets",
+          "icon": "layout",
+          "from": "hub-widgets",
+          "panels": [
+            "hub-widgets.settings"
+          ],
+          "about": "The bar at the top of your hub: the time, the date, whether your server and your axHub answer, and Follow Amber. Switch off any widget you don't want."
+        },
+        "hub-amber": {
+          "label": "Follow Amber",
+          "icon": "mic",
+          "from": "hub-amber",
+          "panels": [
+            "hub-amber.settings"
+          ],
+          "about": "Talk to Amber with the mic: she opens your screens and runs what you ask, and shows you what waits for your OK."
+        },
+        "mcp-client": {
+          "label": "Password",
+          "icon": "key",
+          "from": "mcp",
+          "panels": [
+            "mcp-client.account"
+          ],
+          "about": "Change the password you sign in to your hub with."
+        }
+      },
+      "why": "One tab per installed plugin, made by the app. A plugin's tab shows what the app wrote about it and only the plugin sections named here (panels); every other section a plugin brings (install and uninstall, Brett's admin login and its password, backups, his deploy panel, storage limits, developer tools) is left out."
+    },
+    "asset": "james-hub"
+  },
+  "admin": {
+    "panel": "mcplanding.admin-home",
+    "where": "the landing page, after the admin sign-in"
+  }
+}

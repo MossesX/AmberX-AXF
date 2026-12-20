@@ -1,0 +1,72 @@
+{
+  "$axf": "asset@1",
+  "type": "help",
+  "id": "hub-banner-help",
+  "name": "Banner (James's hub) help",
+  "version": "1.0.0",
+  "description": "Help mode entries for the banner of James's hub.",
+  "author": "AmberX AXF",
+  "tags": [
+    "help"
+  ],
+  "data": {
+    "scope": "plugin:hub-banner",
+    "entries": [
+      {
+        "target": "panel:hubbanner.items",
+        "title": "Needs you",
+        "text": "Shows only when something needs you: a key or sign-in that is missing, something that is broken, or something new in your hub. Nothing to show means no banner.",
+        "kind": "control"
+      },
+      {
+        "target": "panel:hubbanner.settings",
+        "title": "Banner settings",
+        "text": "Choose whether new things are announced, and bring back the items you dismissed.",
+        "kind": "control"
+      },
+      {
+        "target": "tell-me-what-is-new",
+        "title": "Tell me what is new",
+        "text": "On: a new plugin in your hub is announced once at the top. Off: only missing keys and broken things show.",
+        "kind": "toggle"
+      },
+      {
+        "target": "show-dismissed-again",
+        "title": "Show dismissed again",
+        "text": "Brings back every item you dismissed that still needs you.",
+        "kind": "button"
+      },
+      {
+        "target": "check-again",
+        "title": "Check again",
+        "text": "Looks again at what needs you right now.",
+        "kind": "button"
+      },
+      {
+        "target": "action:hubbanner.fix",
+        "title": "Fix it",
+        "text": "Opens the place where the item is fixed, the same as its button.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:hubbanner.dismiss",
+        "title": "Dismiss",
+        "text": "Hides one item, or all of them.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:hubbanner.check",
+        "title": "Check again",
+        "text": "Looks again at what needs you right now.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:hubbanner.restore",
+        "title": "Show dismissed again",
+        "text": "Brings back every item you dismissed that still needs you.",
+        "kind": "menu-item"
+      }
+    ],
+    "intros": []
+  }
+}

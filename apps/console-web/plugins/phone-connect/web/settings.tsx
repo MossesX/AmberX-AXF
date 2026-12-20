@@ -3,7 +3,7 @@
  * revoke / forget: the owner's taps), per-feature switches, and the recent commands. Every value comes from the server
  * (GET status / devices / settings / commands); every button calls the same route as MCP phone_connect_* and `axf phone`.
  * Each paired phone shows its app version against the current one; an older one is warned about with a Send install link
- * button (the open-url route, the Apps page on axHub).
+ * button (the open-url route, the console's Apps page).
  * A phone whose key the console refused shows as "disconnected" with a Re-pair button (status.link, server/service.py).
  * Addresses (console-control@1): the tab row `tab-group:phone-connect.tabs`, rows `row:device/<id>` and `row:command/<id>`,
  * switches `setting:phone-connect.feature.<name>`; buttons register themselves through the framework Button.
@@ -109,7 +109,7 @@ function DeviceRow({ d, app, reload }: { d: PhoneRow; app: AppRelease | null; re
           This phone runs Phone Connect {d.appVersion || 'an unknown version'}; the current one is {app.version}.{' '}
           {app.ready
             ? `Get it from ${app.where} and install it over the old one; it keeps its pairing.`
-            : `${app.version} is not on axHub → Apps yet (it lands with the next green build of main); the phone gets the install link by itself when it is.`}
+            : `${app.version} is not on the console's Apps page yet (it lands with the next green build of main); the phone gets the install link by itself when it is.`}
         </Note>
       )}
       {d.state === 'paired' && d.appOutdated && app?.ready && (
