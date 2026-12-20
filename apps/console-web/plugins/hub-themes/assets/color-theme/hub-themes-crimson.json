@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "hub-themes-crimson",
+  "name": "Crimson (dark)",
+  "version": "1.0.0",
+  "description": "Dark wine with a crimson accent. One of the ready-made colour themes of James's hub (hub-themes plugin), made for his app only.",
+  "author": "AmberX AXF",
+  "tags": [
+    "james",
+    "hub-app",
+    "app:axhub-james-web",
+    "hub-themes",
+    "dark"
+  ],
+  "data": {
+    "scheme": "dark",
+    "tokens": {
+      "bg": "#160d0f",
+      "surface": "#201315",
+      "surface2": "#29191c",
+      "surface3": "#392226",
+      "text": "#f0eaeb",
+      "muted": "#c2adb0",
+      "border": "#462a2f",
+      "accent": "#ec5165",
+      "accentText": "#0b0c0e",
+      "accentSoft": "rgba(236,81,101,0.16)",
+      "danger": "#e97067",
+      "success": "#74dca8",
+      "warning": "#f2bc5f",
+      "info": "#63a8ee",
+      "focus": "#ec5165",
+      "shadow": "rgba(0,0,0,0.5)"
+    }
+  }
+}

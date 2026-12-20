@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "hub-themes-ember",
+  "name": "Ember (dark)",
+  "version": "1.0.0",
+  "description": "Warm coal with an ember-orange accent. One of the ready-made colour themes of James's hub (hub-themes plugin), made for his app only.",
+  "author": "AmberX AXF",
+  "tags": [
+    "james",
+    "hub-app",
+    "app:axhub-james-web",
+    "hub-themes",
+    "dark"
+  ],
+  "data": {
+    "scheme": "dark",
+    "tokens": {
+      "bg": "#15100e",
+      "surface": "#1f1714",
+      "surface2": "#281e1b",
+      "surface3": "#372925",
+      "text": "#f0ecea",
+      "muted": "#c2b2ad",
+      "border": "#43322d",
+      "accent": "#f57b47",
+      "accentText": "#0b0c0e",
+      "accentSoft": "rgba(245,123,71,0.16)",
+      "danger": "#e97067",
+      "success": "#74dca8",
+      "warning": "#f2bc5f",
+      "info": "#63a8ee",
+      "focus": "#f57b47",
+      "shadow": "rgba(0,0,0,0.5)"
+    }
+  }
+}

@@ -24,6 +24,7 @@ import { FILES_VIEW, filesOn, formatBytes, type FileRow, type Storage } from './
 import { DesktopPage, HomeSwitch, registerDesktopActions, setHome, type Desktop, type Home } from './desktop';
 import { LAUNCHER_ATTR, ShellPage, registerShellActions } from './shell';
 import { AdminHome, adminApi, adminOnly } from './adminLog';
+import { APP_ATTR } from './app';
 
 export const LANDING_VIEW = 'mcp-landing';
 export const LANDING_TITLE = 'Landing page';
@@ -44,6 +45,7 @@ const ACCENT_LABELS: Record<Accent, string> = { accent: 'Theme colour', info: 'B
 const BACKGROUND_LABELS: Record<Background, string> = { plain: 'Plain', surface: 'Card', tint: 'Tinted with the colour' };
 const SECTION_LABELS: Record<SectionId, string> = { welcome: 'Title and text', picture: 'Picture', links: 'Links', files: 'Latest files', storage: 'Storage used' };
 const MAX_LINKS = 12;
+const SIGN_IN_TITLE = 'Sign in';
 
 export interface LandingLink { id: string; label: string; icon: string; to: string; show: boolean }
 export interface Landing {
@@ -70,13 +72,19 @@ const listeners = new Set<() => void>();
 const set = (patch: Partial<PageState>) => { state = { ...state, ...patch }; for (const l of listeners) l(); };
 const clone = (l: Landing): Landing => JSON.parse(JSON.stringify(l)) as Landing;
 let loading: Promise<Landing | null> | null = null;
+/**
+ * The launcher shown in this browser only (View as James is read-only, so the pick is never saved there): it stays
+ * over what the server says, also when the page is read again, until the page is loaded anew.
+ */
+let shownHome: Home | null = null;
+const shown = (l: Landing): Landing => (shownHome && l.home !== shownHome ? { ...l, home: shownHome } : l);
 
 export const landingPage = {
   get: (): PageState => state,
   subscribe: (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; },
   load(): Promise<Landing | null> {
     loading ??= landingApi.get().then(
-      (r) => { set({ saved: r.landing, draft: state.editing && state.draft ? state.draft : null, error: '', tick: state.tick + 1 }); return r.landing; },
+      (r) => { const l = shown(r.landing); set({ saved: l, draft: state.editing && state.draft ? state.draft : null, error: '', tick: state.tick + 1 }); return l; },
       (e: unknown) => { set({ error: say(e, 'The landing page couldn\'t be read.') }); return null; },
     ).finally(() => { loading = null; });
     return loading;
@@ -84,14 +92,47 @@ export const landingPage = {
   edit: () => { if (state.saved) set({ editing: true, draft: state.draft ?? clone(state.saved) }); },
   discard: () => set({ editing: false, draft: null }),
   change: (fn: (d: Landing) => void) => { if (!state.draft) return; const d = clone(state.draft); fn(d); set({ draft: d }); },
-  saved: (l: Landing, keepEditing = false) => set({ saved: l, draft: keepEditing ? clone(l) : null, editing: keepEditing, tick: state.tick + 1 }),
+  saved: (l: Landing, keepEditing = false) => { shownHome = null; set({ saved: l, draft: keepEditing ? clone(l) : null, editing: keepEditing, tick: state.tick + 1 }); },
+  /** Show a launcher without saving it (View as James): false when the page hasn't been read yet. */
+  show(home: Home): boolean {
+    if (!state.saved) return false;
+    shownHome = home;
+    set({ saved: shown(state.saved), draft: null, editing: false, tick: state.tick + 1 });
+    return true;
+  },
 };
 const usePage = (): PageState => useSyncExternalStore(landingPage.subscribe, landingPage.get);
 
 /* ---------- commands: what buttons, menus, voice and remote callers run ---------- */
 
+/**
+ * In a hub's own app (James's: app.ts puts APP_ATTR on the page) nobody holds a console token: the hub's sign-in wall
+ * is what lets the browser in. A 401 there means the sign-in is gone (it ended, or the admin login signed out), never
+ * a missing token, so the page says so and opens the wall's sign-in page instead of asking for a token.
+ */
+const SIGNED_OUT = 'Your sign-in has ended. Sign in again to carry on.';
+const REOPENED = 'axp-hub-landing.reopened';
+const REOPEN_EVERY_MS = 30_000;
+export function signInEnded(e: unknown): boolean {
+  return (e as { status?: number } | null)?.status === 401 && typeof document !== 'undefined' && document.documentElement.hasAttribute(APP_ATTR);
+}
+/** Open the app again from the start, so the wall shows its sign-in page. At most once in a while: it can never loop. */
+export function signInAgain(force = false): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const last = Number(window.sessionStorage.getItem(REOPENED) ?? 0);
+    if (!force && Date.now() - last < REOPEN_EVERY_MS) return false;
+    window.sessionStorage.setItem(REOPENED, String(Date.now()));
+  } catch { /* storage unavailable: the page is opened again all the same */ }
+  window.location.assign('/');
+  return true;
+}
+
 export async function saveNow(rt: AxfRuntime, patch: Partial<Landing>, done: string, keepEditing = false): Promise<boolean> {
-  try { const r = await landingApi.save(patch); landingPage.saved(r.landing, keepEditing); rt.toast(done, 'success', LANDING_TITLE); return true; } catch (e) { rt.toast(say(e, 'The landing page couldn\'t be saved.'), 'danger', LANDING_TITLE); return false; }
+  try { const r = await landingApi.save(patch); landingPage.saved(r.landing, keepEditing); rt.toast(done, 'success', LANDING_TITLE); return true; } catch (e) {
+    if (signInEnded(e)) { rt.toast(SIGNED_OUT, 'warning', SIGN_IN_TITLE); signInAgain(); return false; }
+    rt.toast(say(e, 'The landing page couldn\'t be saved.'), 'danger', LANDING_TITLE); return false;
+  }
 }
 export async function saveDraft(rt: AxfRuntime): Promise<boolean> {
   const d = state.draft;
@@ -186,6 +227,7 @@ export function registerLandingActions(rt: AxfRuntime): void {
     if (frontDoor.submit) frontDoor.submit();
     else { open(); rt.toast('Type your user name and password on the sign-in box first.', 'info', SIGN_IN_TITLE); }
   }, { label: 'Landing page: sign in with the user name and password typed in the sign-in box (James or admin)', effect: 'write' });
+  rt.actions.register('mcplanding.sign-in-again', () => void signInAgain(true), { label: "Landing page: open the sign-in page again (after the sign-in ended)", effect: 'navigate' });
   rt.actions.register('mcplanding.settings', () => rt.dispatch('settings.open:hub-landing'), { label: 'Open the landing page settings', effect: 'navigate' });
   registerDesktopActions(rt);
   registerShellActions(rt, setHome);
@@ -472,7 +514,6 @@ export function TwoStepSetup() {
 
 /* ---------- the front door: one sign-in box for James's hub login and Brett's admin login ---------- */
 
-const SIGN_IN_TITLE = 'Sign in';
 export interface FrontDoorStatus { signedIn: boolean; as: 'admin' | 'hub' | ''; user: string; firstLogin: boolean; passwordMin: number; mustChange?: boolean; ticket?: string }
 interface FrontDoorAnswer { as: 'admin' | 'hub'; signedIn: boolean; mustChange?: boolean; ticket?: string; next?: string }
 export const frontDoorApi = {
@@ -550,7 +591,7 @@ function FrontDoor({ min, first = '', done }: { min: number; first?: string; don
 /* ---------- the page ---------- */
 
 export function LandingPage() {
-  const [step, setStep] = useState<'checking' | 'door' | 'admin' | 'ask' | 'ok'>('checking');
+  const [step, setStep] = useState<'checking' | 'door' | 'admin' | 'ask' | 'ok' | 'ended'>('checking');
   const [min, setMin] = useState(0);
   const [first, setFirst] = useState('');
   const check = useCallback(() => {
@@ -562,14 +603,33 @@ export function LandingPage() {
       if (d.as === 'admin') setStep('admin'); // walled: the admin login lands on the admin panel, never James's page
       else if (!d.signedIn && (d.mustChange || await onLandingHost())) setStep('door');
       else await twoStep();
-    }, () => twoStep());
+    }, (e: unknown) => {
+      // Signed out of a hub's app (the sign-in ended, or the admin login signed out): never the page kept in memory,
+      // whose buttons the wall would refuse one by one. The wall's sign-in page opens instead.
+      if (signInEnded(e)) { adminOnly.set(false); setStep('ended'); signInAgain(); return; }
+      return twoStep();
+    });
   }, []);
   useEffect(check, [check]);
   if (step === 'checking') return <LoadingSkeleton rows={4} label="Loading the landing page" />;
   if (step === 'door') return <FrontDoor key={first} min={min} first={first} done={check} />;
   if (step === 'admin') return <AdminHome done={check} />;
   if (step === 'ask') return <TwoStepPrompt done={() => setStep('ok')} />;
+  if (step === 'ended') return <SignedOut />;
   return <LandingPageBody />;
+}
+
+/** Shown when the sign-in is gone and the sign-in page didn't open by itself. */
+function SignedOut() {
+  const rt = useRuntime();
+  return (
+    <div className="fx-stack" data-axf-target="panel:mcplanding.signed-out">
+      <Note tone="warning" icon="user">{SIGNED_OUT}</Note>
+      <div className="fx-row fx-row--wrap">
+        <Button tone="primary" icon="user" id="mcplanding-sign-in-again" onClick={() => rt.dispatch('mcplanding.sign-in-again')}>Sign in again</Button>
+      </div>
+    </div>
+  );
 }
 
 function LandingPageBody() {

@@ -43,7 +43,9 @@ strangers out without keeping Brett out."). Two parts, mounted with the landing 
                            instead of the hub. A good admin session is let in as a signed wall *user* named admin
                            holding only console.plugin.hub-landing, so the console opens this plugin's routes for it
                            and nothing else (no files, no terminal, no other plugin); anything else is sent to the
-                           hub's sign-in page and the dead cookies are dropped.
+                           hub's sign-in page and the dead cookies are dropped. While that browser is viewing as
+                           James (server/admin_auth.py, view_wall) it is let in as James is, for reads only: any
+                           request that would change something is refused right here with 403.
 
    Only that minted admin caller is taken as a wall user here (gate): a hub user granted the plugin gets nothing, and
    before the new password is set the browser reaches the sign-in routes and the page document only.
@@ -82,7 +84,7 @@ from .admin_auth import PASSWORD_MIN as ADMIN_PASSWORD_MIN
 from .admin_auth import USER as ADMIN_USER
 from .admin_auth import COOKIE as ADMIN_COOKIE
 from .admin_auth import FIRST_COOKIE as ADMIN_FIRST_COOKIE
-from .admin_auth import AdminError, LoginIn, first_login, first_ticket, is_admin
+from .admin_auth import AdminError, LoginIn, first_login, first_ticket, is_admin, view_wall, viewing
 from .admin_auth import login as admin_login
 from .admin_auth import matches as admin_matches
 from .password_reset import COOKIE as HUB_COOKIE
@@ -556,6 +558,10 @@ def hub_sign_in(request: Request, username: str, password: str) -> dict[str, Any
 
 def front_door_status(request: Request) -> dict[str, Any]:
     admin = is_admin(request)
+    if admin and viewing(request):
+        # Viewing as James (server/admin_auth.py): the page draws what James's sign-in draws, never the admin panel.
+        return {"$axf": "hub-front-door@1", "signedIn": True, "as": "hub", "user": "", "viewing": True,
+                "firstLogin": first_login(), "passwordMin": ADMIN_PASSWORD_MIN}
     user = "" if admin else hub_user(request)
     out = {"$axf": "hub-front-door@1", "signedIn": admin or bool(user), "as": "admin" if admin else "hub" if user else "",
            "user": ADMIN_USER if admin else user, "firstLogin": first_login(), "passwordMin": ADMIN_PASSWORD_MIN}
@@ -658,6 +664,15 @@ async def post_wall_login(request: Request) -> Response:
 def wall_verify(request: Request) -> Response:
     """The proxy's wall question for a browser with the admin cookie and no hub session (see the compose file)."""
     host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",")[0].strip()
+    view = view_wall(request) if wall.trusted() and not request.cookies.get(HUB_COOKIE) else None
+    if view:  # viewing as James and this request would change something: refused here, before any plugin sees it
+        return JSONResponse({"detail": view}, status_code=403, headers={"cache-control": "no-store"})
+    if view == "":
+        # Viewing as James: let in the way James is (his hub's admin), so every page of his app opens. Reads only: the
+        # branch above refused everything else, for this plugin and every other one.
+        sig = wall_sign(wall.WALL.secret(), WALL_USER, "admin", "", host, int(time.time()))
+        return Response(status_code=200, headers={"X-Auth-User": WALL_USER, "X-Auth-Role": "admin", "X-Auth-Perms": "",
+                                                  "X-Auth-Via": "session", "X-Auth-Sig": sig})
     if wall.trusted() and not request.cookies.get(HUB_COOKIE) and (is_admin(request) or first_ticket(request)):
         sig = wall_sign(wall.WALL.secret(), WALL_USER, "user", WALL_PERM, host, int(time.time()))
         return Response(status_code=200, headers={"X-Auth-User": WALL_USER, "X-Auth-Role": "user", "X-Auth-Perms": WALL_PERM,

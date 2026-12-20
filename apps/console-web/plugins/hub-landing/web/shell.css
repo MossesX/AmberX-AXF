@@ -12,3 +12,5 @@
 .axp-hub-landing-shell-main { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xl); min-width: 0 }
 /* No application menu bar on James's launchers (landing page, desktop, shell; Brett, Dec 18 2026): the nav menu is the only menu bar. */
 .fx-frame:has([data-axp-hub-launcher]) > .fx-frame__menubar { display: none }
+/* James's hub as its own app (app.ts, assets/james-app.json): no application menu bar on any page, launcher or not. */
+:root[data-axp-hub-app] .fx-frame > .fx-frame__menubar { display: none }

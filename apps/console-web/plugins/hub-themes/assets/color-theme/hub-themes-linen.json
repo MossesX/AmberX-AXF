@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "hub-themes-linen",
+  "name": "Linen (light)",
+  "version": "1.0.0",
+  "description": "Warm off-white with a terracotta accent. One of the ready-made colour themes of James's hub (hub-themes plugin), made for his app only.",
+  "author": "AmberX AXF",
+  "tags": [
+    "james",
+    "hub-app",
+    "app:axhub-james-web",
+    "hub-themes",
+    "light"
+  ],
+  "data": {
+    "scheme": "light",
+    "tokens": {
+      "bg": "#f8f6f4",
+      "surface": "#fefefe",
+      "surface2": "#fbfaf9",
+      "surface3": "#ece7df",
+      "text": "#1d1a16",
+      "muted": "#6f6352",
+      "border": "#e4ddd2",
+      "accent": "#b94f1a",
+      "accentText": "#ffffff",
+      "accentSoft": "rgba(185,79,26,0.10)",
+      "danger": "#b32419",
+      "success": "#207e4f",
+      "warning": "#97640c",
+      "info": "#1466b8",
+      "focus": "#b94f1a",
+      "shadow": "rgba(16,24,40,0.08)"
+    }
+  }
+}

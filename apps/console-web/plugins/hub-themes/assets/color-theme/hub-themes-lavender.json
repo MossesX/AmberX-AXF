@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "hub-themes-lavender",
+  "name": "Lavender (light)",
+  "version": "1.0.0",
+  "description": "Light lilac with a violet accent. One of the ready-made colour themes of James's hub (hub-themes plugin), made for his app only.",
+  "author": "AmberX AXF",
+  "tags": [
+    "james",
+    "hub-app",
+    "app:axhub-james-web",
+    "hub-themes",
+    "light"
+  ],
+  "data": {
+    "scheme": "light",
+    "tokens": {
+      "bg": "#f6f3f9",
+      "surface": "#fefdfe",
+      "surface2": "#faf8fc",
+      "surface3": "#e4ddee",
+      "text": "#19161d",
+      "muted": "#5e526f",
+      "border": "#d9cfe8",
+      "accent": "#5a2bab",
+      "accentText": "#ffffff",
+      "accentSoft": "rgba(90,43,171,0.10)",
+      "danger": "#b32419",
+      "success": "#1f7c4e",
+      "warning": "#97640c",
+      "info": "#1466b8",
+      "focus": "#5a2bab",
+      "shadow": "rgba(16,24,40,0.08)"
+    }
+  }
+}
