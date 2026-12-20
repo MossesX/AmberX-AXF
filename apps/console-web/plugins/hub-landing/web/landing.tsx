@@ -554,7 +554,14 @@ function FrontDoor({ min, first = '', done }: { min: number; first?: string; don
   };
   const setAdminPassword = async () => {
     setBusy(true); setErr('');
-    try { await adminApi.password({ ticket, password: pw1, confirm: pw2 }); rt.toast('Admin password set. You are signed in as admin.', 'success', SIGN_IN_TITLE); done(); } catch (e) { setErr(say(e, 'The admin password wasn\'t set.')); }
+    try { await adminApi.password({ ticket, password: pw1, confirm: pw2 }); rt.toast('Admin password set. You are signed in as admin.', 'success', SIGN_IN_TITLE); done(); return; } catch (e) {
+      setErr(say(e, 'The admin password wasn\'t set.'));
+      // The first-sign-in ticket lasts ten minutes. When it has run out, this form can't work any more: back to the
+      // sign-in box, with the reason still on screen. (And when the password was set after all, on to the admin panel.)
+      const now = await frontDoorApi.get().catch(() => null);
+      if (now?.as === 'admin') { done(); return; }
+      if (now && !now.mustChange) { setPw1(''); setPw2(''); setTicket(''); }
+    }
     setBusy(false);
   };
   useEffect(() => { frontDoor.submit = () => void signIn(); return () => { frontDoor.submit = null; }; });
