@@ -20,6 +20,7 @@
 #     form's POST /auth/login comes here first (the admin login signs in, anything else goes on to the hub untouched),
 #     and a browser carrying the admin cookie and no hub session asks this container, not the hub, at the wall. It is
 #     let in as a wall user holding this plugin only, so it reaches the admin panel and none of James's files
+#     (the proxy reads the hub's look for it, see the axhub-james-web-look router: the pages don't start without it)
 #
 # Bring both containers up (or redeploy after a pull), on the VPS as root:
 #   node apps/console-web/plugins/hub-landing/install.mjs --james-web
@@ -112,6 +113,19 @@ services:
       traefik.http.routers.axhub-james-web-admin.middlewares: axhub-james-web-strip,axhub-james-web-adminwall
       traefik.http.middlewares.axhub-james-web-adminwall.forwardauth.address: http://axhub-james-web:7090/api/plugins/hub-landing/device/wall/verify
       traefik.http.middlewares.axhub-james-web-adminwall.forwardauth.authResponseHeaders: X-Auth-User,X-Auth-Role,X-Auth-Perms,X-Auth-Via,X-Auth-Sig
+      # The look, for that same browser: the pages only start once the hub's look answers, and the hub gives it to a hub
+      # session or its own token, never to the admin cookie. So the proxy asks the pages container whether the admin
+      # session is good, then reads the look from the hub with the hub's token. GET only, the look documents and their
+      # live feed only; the token stays in the proxy and never reaches the browser or the pages container.
+      traefik.http.routers.axhub-james-web-look.rule: Host(`${JAMES_DOMAIN}`) && Method(`GET`) && (Path(`/data/shared/settings/appearance.json`) || PathRegexp(`^/data/shared/settings/looks/[a-z0-9-]+\.json$$`) || (Path(`/data-events`) && QueryRegexp(`watch`, `^shared/settings/(appearance|looks/[a-z0-9-]+)\.json$$`))) && HeaderRegexp(`Cookie`, `(^|; *)axp_hub_landing_admin(_first)?=`) && !HeaderRegexp(`Cookie`, `(^|; *)axhub_session=`)
+      traefik.http.routers.axhub-james-web-look.priority: "1300"
+      traefik.http.routers.axhub-james-web-look.entrypoints: https
+      traefik.http.routers.axhub-james-web-look.tls: "true"
+      traefik.http.routers.axhub-james-web-look.tls.certresolver: letsencrypt
+      traefik.http.routers.axhub-james-web-look.service: axhub-james
+      traefik.http.routers.axhub-james-web-look.middlewares: axhub-james-web-strip,axhub-james-web-lookwall,axhub-james-web-looktoken
+      traefik.http.middlewares.axhub-james-web-lookwall.forwardauth.address: http://axhub-james-web:7090/api/plugins/hub-landing/device/wall/verify
+      traefik.http.middlewares.axhub-james-web-looktoken.headers.customrequestheaders.Authorization: Bearer ${AXHUB_MCP_TOKEN:?set AXHUB_MCP_TOKEN in james.env}
       # Share links and the ChatGPT connector: no hub session (visitors and ChatGPT have none), headers still stripped.
       traefik.http.routers.axhub-james-web-device.rule: Host(`${JAMES_DOMAIN}`) && PathRegexp(`^/api/plugins/[a-z0-9-]+/device/`)
       traefik.http.routers.axhub-james-web-device.priority: "1100"

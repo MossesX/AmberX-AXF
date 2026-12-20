@@ -786,6 +786,16 @@ check(f"HeaderRegexp(`Cookie`, `(^|; *){aa.COOKIE}(_first)?=`) && !HeaderRegexp(
       and "axhub-james-web-admin.middlewares: axhub-james-web-strip,axhub-james-web-adminwall\n" in _c
       and "axhub-james-web-wall.forwardauth.address: https://${JAMES_DOMAIN}/auth/verify" in _c,
       "only a browser with the admin cookie and no hub session asks the pages container at the wall; everyone else keeps the hub's wall")
+_look = next(l for l in _c.splitlines() if "routers.axhub-james-web-look.rule:" in l)
+check("Method(`GET`)" in _look and "Path(`/data/shared/settings/appearance.json`)" in _look and "QueryRegexp(`watch`, `^shared/settings/(appearance|looks/[a-z0-9-]+)\\.json$$`)" in _look
+      and f"HeaderRegexp(`Cookie`, `(^|; *){aa.COOKIE}(_first)?=`) && !HeaderRegexp(`Cookie`, `(^|; *){lg.HUB_COOKIE}=`)" in _look
+      and "PathPrefix" not in _look and "axhub-james-web-look.service: axhub-james\n" in _c
+      and "axhub-james-web-look.middlewares: axhub-james-web-strip,axhub-james-web-lookwall,axhub-james-web-looktoken\n" in _c
+      and "lookwall.forwardauth.address: http://axhub-james-web:7090/api/plugins/hub-landing/device/wall/verify\n" in _c
+      and "lookwall.forwardauth.authResponseHeaders" not in _c
+      and "looktoken.headers.customrequestheaders.Authorization: Bearer ${AXHUB_MCP_TOKEN:?" in _c
+      and "AXHUB_MCP_TOKEN" not in _c.split("    environment:")[1].split("    volumes:")[0],
+      "the admin login's pages get the hub's look: read only, the look documents only, after the pages container said the admin session is good; the hub's token stays in the proxy")
 check("AXF_WALL_HUB_DIRECT: http://axhub-james:8080\n" in _c and "container_name: axhub-james\n" in (HERE.parents[1] / "docker-compose.james.yml").read_text()
       and 'PORT: "8080"' in (HERE.parents[1] / "docker-compose.james.yml").read_text(), "sign-ins passed on go straight to James's hub container")
 web_landing = (HERE / "web" / "landing.tsx").read_text()
