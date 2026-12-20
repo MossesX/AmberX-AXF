@@ -39,11 +39,17 @@ strangers out without keeping Brett out."). Two parts, mounted with the landing 
                            sign Brett in here (admin / admin the first time: the page that opens next asks for his new
                            password) and send him to "/", the admin panel; anything else goes to the hub untouched,
                            straight to its container, and the hub's own answer goes back to the browser as it came.
-  GET  device/wall/verify  the wall for a browser that carries the admin cookie and no hub session: the proxy asks here
-                           instead of the hub. A good admin session is let in as a signed wall *user* named admin
-                           holding only console.plugin.hub-landing, so the console opens this plugin's routes for it
-                           and nothing else (no files, no terminal, no other plugin); anything else is sent to the
-                           hub's sign-in page and the dead cookies are dropped.
+  GET  device/wall/verify  the wall for a browser that carries the admin cookie: the proxy asks here instead of the
+                           hub. A good admin session with no session on this hub is let in as a signed wall *user*
+                           named admin holding only console.plugin.hub-landing, so the console opens this plugin's
+                           routes for it and nothing else (no files, no terminal, no other plugin). A browser that is
+                           signed in on this hub gets the hub's own wall answer, asked from here and passed back as it
+                           came; anything else is sent to the hub's sign-in page and the dead cookies are dropped.
+
+   "No session on this hub" is asked of the hub, never read off the cookie jar (Dec 20 2026, the real cause of admin /
+   admin bouncing back to the sign-in page on Brett's phone): Brett's own hub sets its `axhub_session` cookie for every
+   amberxai.com name, so his browser carries one to James's domain too. It is no session here, and it must not close
+   the admin path.
 
    Only that minted admin caller is taken as a wall user here (gate): a hub user granted the plugin gets nothing, and
    before the new password is set the browser reaches the sign-in routes and the page document only.
@@ -289,8 +295,12 @@ def hub_user(request: Request, fresh: bool = False) -> str:
         return hit[0]
     try:
         _o, _c, s = _session(request)
-    except ResetError:
+    except ResetError as e:
         _who.pop(cid, None)
+        if e.status == 401:  # the hub said this cookie is no session of its own (ended, or another hub's): remembered too
+            if len(_who) > 500:
+                _who.clear()
+            _who[cid] = ("", time.time() + WHO_CACHE_S)
         return ""
     u = s.get("user")
     name = str((u.get("username") if isinstance(u, dict) else None) or s.get("username") or "").strip().lower()
@@ -298,6 +308,12 @@ def hub_user(request: Request, fresh: bool = False) -> str:
         _who.clear()
     _who[cid] = (name, time.time() + WHO_CACHE_S)
     return name
+
+
+def hub_session(request: Request) -> bool:
+    """True when this browser is signed in on this hub. A cookie alone doesn't say so: Brett's own hub sets its session
+    cookie for every amberxai.com name, so his browser carries one here that this hub has never heard of."""
+    return bool(request.cookies.get(HUB_COOKIE)) and bool(hub_user(request))
 
 
 def _sign(d: dict[str, Any], claims: dict[str, Any]) -> str:
@@ -348,7 +364,7 @@ def gate(request: Request) -> None:
     if c is not None and not getattr(c, "admin", False):
         # A wall *user* here is only ever Brett's admin login, let in by wall_verify below. Anyone else is refused, and
         # until the new password is set the browser gets the sign-in routes and the page document, nothing more.
-        if getattr(c, "name", "") != WALL_USER or request.cookies.get(HUB_COOKIE):
+        if getattr(c, "name", "") != WALL_USER or hub_session(request):
             raise HTTPException(403, "Admins only.")
         if not is_admin(request) and not (first_ticket(request) and (sign_in or (request.method == "GET" and path.endswith("/landing")))):
             raise HTTPException(403, "Sign in as admin first.")
@@ -655,18 +671,63 @@ async def post_wall_login(request: Request) -> Response:
     return _hub_answer(status, headers, body)
 
 
+_WALL_ASK = ("cookie", "accept", "user-agent", "x-forwarded-method", "x-forwarded-proto", "x-forwarded-host", "x-forwarded-uri", "x-forwarded-for")
+_WALL_ANSWER = ("x-auth-user", "x-auth-role", "x-auth-perms", "x-auth-via", "x-auth-sig", "location", "content-type")
+HUB_WALL = "/auth/verify?user_paths=/"   # the hub's own wall question, as the proxy asks it for the pages
+
+
+def _hub_wall(request: Request) -> Response | None:
+    """The hub's own answer to the wall question for this browser (its 200 and signed headers, or its way to the
+    sign-in page), passed back as it came. None when the hub can't be asked."""
+    try:
+        origin = hub_origin(request)
+    except ResetError:
+        return None
+    direct = os.environ.get("AXF_WALL_HUB_DIRECT", "").strip().rstrip("/")
+    if direct and not _DIRECT.match(direct):
+        return None
+    req = urllib.request.Request((direct or origin) + HUB_WALL, method="GET")
+    for name in _WALL_ASK:
+        if request.headers.get(name):
+            req.add_header(name.title(), request.headers[name])
+    if direct:
+        req.add_header("Host", urllib.parse.urlsplit(origin).netloc)
+    try:
+        with _opener.open(req, timeout=HUB_TIMEOUT) as r:
+            status, headers, body = r.status, r.headers, r.read(HUB_BODY_MAX)
+    except urllib.error.HTTPError as e:
+        status, headers, body = e.code, e.headers, e.read(HUB_BODY_MAX)
+    except (urllib.error.URLError, OSError):
+        return None
+    if status >= 500:
+        return None
+    out = Response(content=body, status_code=status)
+    for name in _WALL_ANSWER:
+        if headers.get(name):
+            out.headers[name] = headers[name]
+    for line in headers.get_all("Set-Cookie") or []:
+        out.headers.append("set-cookie", line)
+    return out
+
+
 def wall_verify(request: Request) -> Response:
-    """The proxy's wall question for a browser with the admin cookie and no hub session (see the compose file)."""
+    """The proxy's wall question for a browser with the admin cookie (see the compose file). The admin login is let in
+    when this browser has no session on this hub; a cookie from another hub (Brett's own, set for every amberxai.com
+    name) is not one. A browser that is signed in here keeps the hub's wall: its answer is fetched and passed back."""
     host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",")[0].strip()
-    if wall.trusted() and not request.cookies.get(HUB_COOKIE) and (is_admin(request) or first_ticket(request)):
+    admin = is_admin(request) or bool(first_ticket(request))
+    if wall.trusted() and admin and not hub_session(request):
         sig = wall_sign(wall.WALL.secret(), WALL_USER, "user", WALL_PERM, host, int(time.time()))
         return Response(status_code=200, headers={"X-Auth-User": WALL_USER, "X-Auth-Role": "user", "X-Auth-Perms": WALL_PERM,
                                                   "X-Auth-Via": "session", "X-Auth-Sig": sig})
-    uri = request.headers.get("x-forwarded-uri") or "/"
-    back = RedirectResponse("/auth/login?rd=" + urllib.parse.quote(uri if uri.startswith("/") and not uri.startswith("//") else "/", safe=""),
-                            status_code=302)
-    back.delete_cookie(ADMIN_COOKIE, path="/")
-    back.delete_cookie(ADMIN_FIRST_COOKIE, path="/")
+    back = _hub_wall(request) if request.cookies.get(HUB_COOKIE) else None
+    if back is None:
+        uri = request.headers.get("x-forwarded-uri") or "/"
+        back = RedirectResponse("/auth/login?rd=" + urllib.parse.quote(uri if uri.startswith("/") and not uri.startswith("//") else "/", safe=""),
+                                status_code=302)
+    if not admin:
+        back.delete_cookie(ADMIN_COOKIE, path="/")
+        back.delete_cookie(ADMIN_FIRST_COOKIE, path="/")
     return back
 
 

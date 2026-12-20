@@ -61,8 +61,15 @@ WALLED = "The admin login opens only the admin panel. James's files and gallerie
 
 
 def admin_only(request: Request) -> bool:
-    """Signed in with Brett's admin login and no hub session of its own (James's or a hub account's)."""
-    return not request.cookies.get(HUB_COOKIE) and is_admin(request)
+    """Signed in with Brett's admin login and no hub session of its own (James's or a hub account's). The caller the
+    admin wall let in (server/login_guard.py, a wall *user*) is that login whatever cookies the browser carries: Brett's
+    own hub sets its session cookie for every amberxai.com name, so one in the jar is no session on this hub."""
+    if not is_admin(request):
+        return False
+    c = getattr(request.state, "axf_user", None)
+    if c is not None and not getattr(c, "admin", False):
+        return True
+    return not request.cookies.get(HUB_COOKIE)
 
 
 def admin_wall(request: Request) -> None:

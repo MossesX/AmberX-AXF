@@ -18,8 +18,8 @@
 #     the console answers them without its token by design (plugin.json "deviceRoutes": true) and checks them itself
 #   - Brett's admin login works from the first page, the hub's sign-in page (server/login_guard.py, part 4): the
 #     form's POST /auth/login comes here first (the admin login signs in, anything else goes on to the hub untouched),
-#     and a browser carrying the admin cookie and no hub session asks this container, not the hub, at the wall. It is
-#     let in as a wall user holding this plugin only, so it reaches the admin panel and none of James's files
+#     and a browser carrying the admin cookie asks this container, not the hub, at the wall. With no session on this
+#     hub it is let in as a wall user holding this plugin only, so it reaches the admin panel and none of James's files
 #     (the proxy reads the hub's look for it, see the axhub-james-web-look router: the pages don't start without it)
 #
 # Bring both containers up (or redeploy after a pull), on the VPS as root:
@@ -102,9 +102,12 @@ services:
       traefik.http.routers.axhub-james-web-login.service: axhub-james-web
       traefik.http.routers.axhub-james-web-login.middlewares: axhub-james-web-strip,axhub-james-web-login
       traefik.http.middlewares.axhub-james-web-login.replacepath.path: /api/plugins/hub-landing/device/wall/login
-      # Signed in with the admin login and not on the hub (admin cookie, no hub session): the wall question goes to this
-      # container, which lets a good admin session in to the admin panel only. Every other browser keeps the hub's wall.
-      traefik.http.routers.axhub-james-web-admin.rule: Host(`${JAMES_DOMAIN}`) && (Path(`/`) || Path(`/index.html`) || Path(`/alerts-sw.js`) || PathPrefix(`/assets/`) || PathPrefix(`/api/`) || PathPrefix(`/plan-media/`)) && HeaderRegexp(`Cookie`, `(^|; *)axp_hub_landing_admin(_first)?=`) && !HeaderRegexp(`Cookie`, `(^|; *)axhub_session=`)
+      # A browser carrying the admin cookie: the wall question goes to this container, which lets a good admin session
+      # in to the admin panel only, and asks the hub itself for a browser that is signed in on this hub (the hub's own
+      # answer goes back unchanged). Whether a hub session is there is never read off the cookie here: Brett's own hub
+      # sets axhub_session for every amberxai.com name, so his browser always carries one, and it is no session on
+      # James's hub. Every browser without the admin cookie keeps the hub's wall.
+      traefik.http.routers.axhub-james-web-admin.rule: Host(`${JAMES_DOMAIN}`) && (Path(`/`) || Path(`/index.html`) || Path(`/alerts-sw.js`) || PathPrefix(`/assets/`) || PathPrefix(`/api/`) || PathPrefix(`/plan-media/`)) && HeaderRegexp(`Cookie`, `(^|; *)axp_hub_landing_admin(_first)?=`)
       traefik.http.routers.axhub-james-web-admin.priority: "1050"
       traefik.http.routers.axhub-james-web-admin.entrypoints: https
       traefik.http.routers.axhub-james-web-admin.tls: "true"
@@ -117,7 +120,7 @@ services:
       # session or its own token, never to the admin cookie. So the proxy asks the pages container whether the admin
       # session is good, then reads the look from the hub with the hub's token. GET only, the look documents and their
       # live feed only; the token stays in the proxy and never reaches the browser or the pages container.
-      traefik.http.routers.axhub-james-web-look.rule: Host(`${JAMES_DOMAIN}`) && Method(`GET`) && (Path(`/data/shared/settings/appearance.json`) || PathRegexp(`^/data/shared/settings/looks/[a-z0-9-]+\.json$$`) || (Path(`/data-events`) && QueryRegexp(`watch`, `^shared/settings/(appearance|looks/[a-z0-9-]+)\.json$$`))) && HeaderRegexp(`Cookie`, `(^|; *)axp_hub_landing_admin(_first)?=`) && !HeaderRegexp(`Cookie`, `(^|; *)axhub_session=`)
+      traefik.http.routers.axhub-james-web-look.rule: Host(`${JAMES_DOMAIN}`) && Method(`GET`) && (Path(`/data/shared/settings/appearance.json`) || PathRegexp(`^/data/shared/settings/looks/[a-z0-9-]+\.json$$`) || (Path(`/data-events`) && QueryRegexp(`watch`, `^shared/settings/(appearance|looks/[a-z0-9-]+)\.json$$`))) && HeaderRegexp(`Cookie`, `(^|; *)axp_hub_landing_admin(_first)?=`)
       traefik.http.routers.axhub-james-web-look.priority: "1300"
       traefik.http.routers.axhub-james-web-look.entrypoints: https
       traefik.http.routers.axhub-james-web-look.tls: "true"

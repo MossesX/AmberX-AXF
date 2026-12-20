@@ -171,6 +171,8 @@ def _check_new(password: str, confirm: str) -> None:
         raise AdminError(400, "The new passwords don't match.")
     if len(password) < PASSWORD_MIN:
         raise AdminError(400, f"The admin password needs at least {PASSWORD_MIN} characters.")
+    if password != password.strip():  # a phone keyboard's stray space would make the password impossible to type again
+        raise AdminError(400, "The admin password can't start or end with a space.")
     if password.strip().lower() in (FIRST_PASSWORD, USER):
         raise AdminError(400, "Pick a password of your own, not admin.")
 

@@ -503,6 +503,17 @@ class FakeHub(http.server.BaseHTTPRequestHandler):
         uid = HUB_SESSIONS.get(cookie)
         me = HUB_USERS.get(uid or "")
         hub_calls.append((self.command, self.path, {**body, "csrf": self.headers.get("x-axhub-csrf", "")}))
+        if self.path.startswith("/auth/verify"):  # the hub's own wall: its signed-in answer, or the way to its sign-in page
+            self.send_response(200 if me else 302)
+            if me:
+                self.send_header("x-auth-user", me["username"])
+                self.send_header("x-auth-role", me["role"])
+                self.send_header("x-auth-sig", f"hub-signed-{uid}")
+            else:
+                self.send_header("location", "/auth/login?rd=" + __import__("urllib.parse").parse.quote(self.headers.get("x-forwarded-uri") or "/", safe=""))
+            self.send_header("content-length", "0")
+            self.end_headers()
+            return
         if self.path == "/auth/api/session":
             return self._answer(200, {"signedIn": bool(me), "user": {"username": me["username"]} if me else None, "csrf": f"csrf-{uid}"})
         if not me:
@@ -762,7 +773,64 @@ check(v.status_code == 302 and "axp_hub_landing_admin=" in v.headers["set-cookie
 both = browser()
 both.post(WL, content="username=admin&password=wall-admin-pw", headers=FORM)
 both.cookies.set("axhub_session", "james-hub-cookie")
-check(both.get(WV, headers={"x-forwarded-host": WALL_HOST}).status_code == 302, "with a hub session in the browser the wall question is the hub's, never answered here")
+v = both.get(WV, headers={"x-forwarded-host": WALL_HOST, "x-forwarded-uri": "/"})
+check(v.status_code == 200 and v.headers["x-auth-user"] == "james" and v.headers["x-auth-sig"] == "hub-signed-u-james" and both.cookies.get("axp_hub_landing_admin"),
+      "with a session on this hub in the browser the wall answer is the hub's own, fetched and passed back as it came")
+gone = browser()
+gone.cookies.set("axhub_session", "ended-hub-session")
+gone.cookies.set("axp_hub_landing_admin", "not.a-real-session")
+v = gone.get(WV, headers={"x-forwarded-host": WALL_HOST, "x-forwarded-uri": "/api/me"})
+check(v.status_code == 302 and v.headers["location"] == "/auth/login?rd=%2Fapi%2Fme" and "axp_hub_landing_admin=" in v.headers["set-cookie"],
+      "a dead hub cookie with a dead admin cookie gets the hub's way to its sign-in page, and the dead admin cookie is dropped")
+
+# The real cause of admin / admin bouncing back to the sign-in page on Brett's phone (Dec 20 2026): his own hub sets its
+# session cookie for every amberxai.com name, so his browser carries an axhub_session to James's domain that James's
+# hub has never heard of. It is no session here and must not close the admin path anywhere on the way.
+lg.throttle.ok("front-door|203.0.113.44")
+admin_file.unlink()  # a brand-new admin login again
+ph = browser()
+ph.cookies.set("axhub_session", "bretts-own-hub-session")  # from Brett's hub, unknown to this one
+v = ph.get(WV, headers={"x-forwarded-host": WALL_HOST, "x-forwarded-uri": "/"})
+check(v.status_code == 302 and v.headers["location"].startswith("/auth/login"), "that browser is signed in nowhere here: it gets the hub's sign-in page")
+r = ph.post(WL, content="username=admin&password=admin&rd=%2F", headers=FORM)
+check(r.status_code == 303 and r.headers["location"] == "/" and ph.cookies.get("axp_hub_landing_admin_first"), "admin / admin from that box is taken with the other hub's cookie in the browser")
+v = ph.get(WV, headers={"x-forwarded-host": WALL_HOST, "x-forwarded-uri": "/"})
+check(v.status_code == 200 and v.headers["x-auth-user"] == "admin" and v.headers["x-auth-perms"] == "console.plugin.hub-landing",
+      "and the wall lets it in: another hub's cookie is not a session on this hub")
+session_asks = sum(1 for c in hub_calls if c[1] == "/auth/api/session")
+for _ in range(5):
+    ph.get(WV, headers={"x-forwarded-host": WALL_HOST, "x-forwarded-uri": "/assets/x.js"})
+check(sum(1 for c in hub_calls if c[1] == "/auth/api/session") == session_asks, "the hub is asked about that cookie once, not on every request")
+fdp = through_wall(ph, "GET", WP + "/front-door").json()
+check(fdp["signedIn"] is False and fdp["mustChange"] is True and fdp["ticket"] and fdp["passwordMin"] == 10, "the page opens on the new-password form right away")
+check(through_wall(ph, "GET", WP).status_code == 200 and through_wall(ph, "GET", WP + "/files").status_code == 403, "with the page document and nothing of James's")
+for bad, why in (("short", "10 characters"), ("admin", "10 characters"), ("Admin     ", "space"), ("    admin ", "space"), (" long-enough-pw", "space")):
+    x = through_wall(ph, "POST", WP + "/admin/password", json={"ticket": fdp["ticket"], "password": bad, "confirm": bad})
+    check(x.status_code == 400 and why in x.json()["detail"] and not ph.cookies.get("axp_hub_landing_admin"), f"a new password like {bad!r} is refused in plain words")
+x = through_wall(ph, "POST", WP + "/admin/password", json={"ticket": fdp["ticket"], "password": "phone-admin-pw", "confirm": "phone-admin-pX"})
+check(x.status_code == 400 and "don't match" in x.json()["detail"], "two different new passwords are refused in plain words")
+s = through_wall(ph, "POST", WP + "/admin/password", json={"ticket": fdp["ticket"], "password": "phone admin+pw&1", "confirm": "phone admin+pw&1"})
+check(s.status_code == 200 and s.json()["signedIn"] is True and ph.cookies.get("axp_hub_landing_admin") and not ph.cookies.get("axp_hub_landing_admin_first"),
+      "setting it signs him in as admin")
+check(through_wall(ph, "GET", WP + "/front-door").json()["as"] == "admin" and through_wall(ph, "GET", WP + "/admin/log").status_code == 200
+      and through_wall(ph, "GET", WP + "/admin").json()["signedIn"] is True, "straight into the admin panel: the access log opens")
+check(all(through_wall(ph, "GET", q).status_code == 403 for q in (WP + "/files", WP + "/picture", "/api/plugins/hub-landing/james/files", "/api/plugins/hub-landing/james/backups")),
+      "walled all the same: the other hub's cookie opens none of James's files, galleries or backups")
+check(through_wall(ph, "POST", WP + "/admin/logout").status_code == 200, "he signs out")
+ph2 = browser()
+ph2.cookies.set("axhub_session", "bretts-own-hub-session")
+r = ph2.post(WL, content="username=admin&password=phone+admin%2Bpw%261&rd=%2F", headers=FORM)
+check(r.status_code == 303 and r.headers["location"] == "/" and ph2.cookies.get("axp_hub_landing_admin"), "after that his own admin password signs him in from the same box")
+check(ph2.get(WV, headers={"x-forwarded-host": WALL_HOST, "x-forwarded-uri": "/"}).status_code == 200
+      and through_wall(ph2, "GET", WP + "/front-door").json()["as"] == "admin" and through_wall(ph2, "GET", WP + "/admin/log").status_code == 200,
+      "and lands on the admin panel again")
+r = browser().post(WL, content="username=admin&password=admin", headers=FORM)
+check(r.status_code == 303 and r.headers["location"] == "/auth/login?err=bad", "admin / admin no longer works once his own password is set")
+admin_file.unlink()
+through_wall(w1, "GET", WP + "/front-door")  # (re-made below with the password the rest of this file uses)
+_n = browser()
+_n.post(WL, content="username=admin&password=admin", headers=FORM)
+check(through_wall(_n, "POST", WP + "/admin/password", json={"password": "wall-admin-pw", "confirm": "wall-admin-pw"}).status_code == 200, "the ticket in the browser's cookie is enough to set the password")
 lg.throttle.ok("front-door|203.0.113.44")
 
 async def _skip_wait(_s):
@@ -781,14 +849,14 @@ _c = (HERE / "assets" / "james-hub.compose.yml").read_text(encoding="utf-8")
 check("Path(`/auth/login`) && Method(`POST`) && !HeaderRegexp(`X-Axf-Wall-Relay`" in _c and "replacepath.path: /api/plugins/hub-landing/device/wall/login\n" in _c
       and "axhub-james-web-login.middlewares: axhub-james-web-strip,axhub-james-web-login\n" in _c,
       "the proxy hands only the hub's sign-in form to the pages container, X-Auth-* stripped, and never a sign-in the container passed on")
-check(f"HeaderRegexp(`Cookie`, `(^|; *){aa.COOKIE}(_first)?=`) && !HeaderRegexp(`Cookie`, `(^|; *){lg.HUB_COOKIE}=`)" in _c and aa.FIRST_COOKIE == aa.COOKIE + "_first"
+check(f"HeaderRegexp(`Cookie`, `(^|; *){aa.COOKIE}(_first)?=`)" in _c and not any(lg.HUB_COOKIE in l for l in _c.splitlines() if ".rule:" in l) and aa.FIRST_COOKIE == aa.COOKIE + "_first"
       and "adminwall.forwardauth.address: http://axhub-james-web:7090/api/plugins/hub-landing/device/wall/verify\n" in _c
       and "axhub-james-web-admin.middlewares: axhub-james-web-strip,axhub-james-web-adminwall\n" in _c
       and "axhub-james-web-wall.forwardauth.address: https://${JAMES_DOMAIN}/auth/verify" in _c,
-      "only a browser with the admin cookie and no hub session asks the pages container at the wall; everyone else keeps the hub's wall")
+      "a browser with the admin cookie asks the pages container at the wall, whatever hub cookie it carries (never judged by the proxy); everyone else keeps the hub's wall")
 _look = next(l for l in _c.splitlines() if "routers.axhub-james-web-look.rule:" in l)
 check("Method(`GET`)" in _look and "Path(`/data/shared/settings/appearance.json`)" in _look and "QueryRegexp(`watch`, `^shared/settings/(appearance|looks/[a-z0-9-]+)\\.json$$`)" in _look
-      and f"HeaderRegexp(`Cookie`, `(^|; *){aa.COOKIE}(_first)?=`) && !HeaderRegexp(`Cookie`, `(^|; *){lg.HUB_COOKIE}=`)" in _look
+      and f"HeaderRegexp(`Cookie`, `(^|; *){aa.COOKIE}(_first)?=`)" in _look and "axhub_session" not in _look
       and "PathPrefix" not in _look and "axhub-james-web-look.service: axhub-james\n" in _c
       and "axhub-james-web-look.middlewares: axhub-james-web-strip,axhub-james-web-lookwall,axhub-james-web-looktoken\n" in _c
       and "lookwall.forwardauth.address: http://axhub-james-web:7090/api/plugins/hub-landing/device/wall/verify\n" in _c
