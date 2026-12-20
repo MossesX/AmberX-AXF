@@ -63,6 +63,30 @@ check(v.label === 's3/4 · Add the thing' && v.ticker.startsWith(v.label), `a bu
   check(vs[0].short.length <= 32 && vs[0].short.endsWith('…') && vs[0].aria.includes(long) && vs[2].id === 'b2' && vs[2].total === 2 && vs[0].total === 8,
     'a long build title is cut on the badge but read out whole, and each slot counts its own build\'s steps');
 }
+{ // a slot freeing up and refilling with another build: each read of the pipeline gives fresh views, nothing kept from before
+  const mk = (id: string, title: string, n: number) => ({ ...item, id, title, stepsDone: 0, steps: Array.from({ length: n }, (_, i) => ({ id: `${id}s${i + 1}`, status: 'running', title: `${title} ${i + 1}`, files: [] })) });
+  const builds = { pa: mk('pa', 'Build A', 3), pb: mk('pb', 'Build B', 2), pc: mk('pc', 'Build C', 4) } as Record<string, typeof item>;
+  const run = (slot: number, id: string, n: number) => ({ slot, id, title: builds[id].title, lane: 'live', step: `${id}s${n}`, stepTitle: `${builds[id].title} ${n}`, n, since: '2026-12-18T12:00:00Z', model: 'opus', result: '' });
+  const look = (rows: Array<Record<string, unknown>>) => slotViews(rows as never, (id) => builds[id] ?? null, now).map((x) => (x.free ? 'free' : `${x.id}:${x.step}:${x.label}`));
+  const t0 = look([run(1, 'pa', 1), run(2, 'pb', 1), run(3, 'pa', 2), { slot: 4, empty: true }]);
+  check(t0.join('|') === 'pa:pas1:s1/3 · Build A|pb:pbs1:s1/2 · Build B|pa:pas2:s2/3 · Build A|free', `two builds at once: each slot its own build and step: ${t0.join(', ')}`);
+  const t1 = look([run(1, 'pa', 1), run(2, 'pa', 2), { slot: 3, empty: true }, { slot: 4, empty: true }]);
+  check(t1.join('|') === 'pa:pas1:s1/3 · Build A|pa:pas2:s2/3 · Build A|free|free', `B's step finishes: its slot reads free, nothing of B is left: ${t1.join(', ')}`);
+  const t2 = look([run(1, 'pa', 1), run(2, 'pa', 2), run(3, 'pc', 4), { slot: 4, empty: true }]);
+  const v3 = slotViews([run(3, 'pc', 4)] as never, (id) => builds[id] ?? null, now)[0];
+  check(t2[2] === 'pc:pcs4:s4/4 · Build C' && v3.total === 4 && v3.aria.includes('Build C') && !v3.aria.includes('Build A') && t2[3] === 'free',
+    `the freed slot refills with another build: it says that build, its step and its own step count: ${t2[2]}`);
+}
+{ // the badges re-read the pipeline: the reload notices control changes (who sits in which slot), the badges and dialog stay live
+  const fs = await import('node:fs');
+  const api = fs.readFileSync(new URL('./web/api.ts', import.meta.url), 'utf8');
+  const sl = fs.readFileSync(new URL('./web/slots.tsx', import.meta.url), 'utf8');
+  const orch = fs.readFileSync(new URL('./web/orchestrator.tsx', import.meta.url), 'utf8');
+  check(/JSON\.stringify\(\[r\.rev, r\.items, r\.pipeline, r\.control,/.test(api), 'a reload that only moves the step slots still re-renders (control is in what it compares)');
+  check(sl.includes('setInterval(read, ms)') && /SlotsDialog[\s\S]*useSlotsLive\(\)/.test(sl) && /function StepSlots[\s\S]*useSlotsLive\(\)/.test(orch)
+    && orch.includes('<SlotBadge key={sl.slot} sl={sl}'),
+    'the badge row and the slots dialog re-read the pipeline while on screen; each badge is keyed by its slot and drawn from that slot\'s row');
+}
 
 /* ---------------------------------------------------------------- no provider: plain badges, no animation menu items */
 delete g.__axfWebServices?.[ANIM_SERVICE];
