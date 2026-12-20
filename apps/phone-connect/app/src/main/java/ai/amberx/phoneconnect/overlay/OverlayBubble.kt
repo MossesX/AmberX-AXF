@@ -27,6 +27,7 @@ import ai.amberx.phoneconnect.overlaymenu.OverlayIntents
 import ai.amberx.phoneconnect.overlaymenu.OverlayMenu
 import ai.amberx.phoneconnect.overlaymenu.OverlayMenuPrefs
 import ai.amberx.phoneconnect.overlaymenu.OverlayMenuState
+import ai.amberx.phoneconnect.overlaymenu.OverlayWebPanel
 import kotlin.math.abs
 
 /**
@@ -196,6 +197,8 @@ object OverlayBubble {
         m.elevation = px(ctx, t.elevation(3).value).toFloat()
         m.setPadding(one, one, one, one)
         val width = (ctx.resources.displayMetrics.widthPixels * 3) / 4
+        // the console's overlay pieces (notifications, approvals, vetoes) in a web panel above the rows; none when unpaired
+        OverlayWebPanel.attach(ctx, m, width)
         for (item in OverlayMenuPrefs.shownItems(ctx)) {
             val s = OverlayMenuState.get(item.id)
             val (chipBg, chipFg) = when (s.state) {
@@ -249,6 +252,7 @@ object OverlayBubble {
         val host = root ?: return
         runCatching { host.context.getSystemService(WindowManager::class.java)?.removeView(host) }
         root = null; params = null; bubble = null; menu = null; expanded = false
+        OverlayWebPanel.release()
     }
 
     /** The status bar / cutout height, so the bubble starts below them. */

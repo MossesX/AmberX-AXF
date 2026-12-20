@@ -26,12 +26,23 @@
  * `button:overlay.<mic|call-record|bg-video|bg-audio>.toggle`, `button:overlay.menu.open`, `button:overlay.refresh`;
  * notifications: `row:overlay/notifications`, `button:overlay.notifications.toggle`, `button:overlay.notifications.clear`,
  * each one `row:overlay/notification/<id>` with `button:overlay.notification.<id>.expand`, `.dismiss` and `.<its button id>`.
+ *
+ * The overlay panel (`OverlayPanel`, view `phone-connect-overlay-panel`) is the same notifications as one page of their
+ * own: what the Phone Connect bubble's drop-down shows in its web panel (apps/phone-connect OverlayWebPanel loads the
+ * console in page mode, `?axf-embed=phone-connect&axf-embed-page=view:phone-connect-overlay-panel`). The missed count
+ * is its badge; what waits for Brett (approvals with Approve / Deny, vetoes with their countdown and Deny) is listed
+ * first, every other notification under it. Inside the phone's web panel the list, seen, dismiss, clear and a tap on a
+ * notification's own button go over the Phone Connect link (`window.AxfPhoneLink`, the device routes; the link token
+ * stays in the app and is never given to the page); an approval or veto is still decided by the hub's deciding seams.
+ * Addresses: `view:phone-connect-overlay-panel`, `row:overlay-panel/waiting`, `row:overlay-panel/notifications`,
+ * `button:overlay.panel.refresh`, `button:overlay.panel.clear`, each one `row:overlay-panel/notification/<id>` with
+ * `button:overlay.panel.notification.<id>.expand`, `.dismiss` and `.<its button id>`.
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { Button, Chip, Container, Icon, IconButton, Note, PageToolbar, usePublishPageState, useRuntime, useToolbarHandlers } from '@console/axf/react';
 import { formatCountdown, vetoHost } from '@console/axf/libs/hub/veto';
 import { approvalsHost } from '@console/axf/libs/approvals/react';
-import { phone } from './client';
+import { phone, type WireError } from './client';
 import { colorCss, lookValue, overlayLook, OVERLAY_SETTINGS_DIALOG, useOverlayLook } from './OverlayMenuSettings';
 import { decide, openTarget, type Popup, type PopupApproval, type PopupButton, type PopupRelay } from './Popup';
 import './overlay-menu.css';
@@ -71,6 +82,50 @@ export function noticePopup(n: Notice): Popup {
 }
 /** Seconds left on an open veto's countdown. */
 export const secondsLeft = (n: Notice, now: number) => Math.max(0, Math.round((Date.parse(n.expiresAt) - now) / 1000));
+
+const OFFLINE: WireError = { code: 'offline', message: 'The console did not answer.', retryable: true };
+type Answer<T> = T & { ok?: boolean; error?: WireError };
+
+/**
+ * The Phone Connect app's link, lent to the page it shows in the bubble's web panel (OverlayWebPanel.kt). `request`
+ * sends one call to this plugin's device routes with the phone's link token, which never leaves the app; the answer
+ * comes back as a `LINK_EVENT` with the same id. `badge` tells the bubble how many notifications were missed.
+ */
+export interface PhoneLinkBridge { request(id: string, method: string, path: string, body: string): void; badge?(unseen: number): void }
+export const LINK_EVENT = 'axf-phone-link';
+export const LINK_TIMEOUT_MS = 20000;
+export function phoneLink(): PhoneLinkBridge | null {
+  const b = (globalThis as { AxfPhoneLink?: PhoneLinkBridge }).AxfPhoneLink;
+  return b && typeof b.request === 'function' ? b : null;
+}
+let linkSeq = 0;
+/** One call over the phone's link. Never throws: no answer in time is the offline wire error. */
+export function viaLink<T>(b: PhoneLinkBridge, path: string, body?: unknown): Promise<Answer<T>> {
+  return new Promise((resolve) => {
+    const id = `link-${++linkSeq}`;
+    const end = (a: Answer<T>) => { clearTimeout(timer); globalThis.removeEventListener(LINK_EVENT, heard); resolve(a); };
+    const heard = (e: Event) => {
+      const d = (e as CustomEvent<{ id?: string; body?: string }>).detail;
+      if (d?.id !== id) return;
+      let a: Answer<T>;
+      try { a = JSON.parse(d.body || '') as Answer<T>; } catch { a = { ok: false, error: { ...OFFLINE, code: 'unexpected', message: 'The phone link answered something unreadable.' } } as Answer<T>; }
+      end(a);
+    };
+    const timer = setTimeout(() => end({ ok: false, error: OFFLINE } as Answer<T>), LINK_TIMEOUT_MS);
+    globalThis.addEventListener(LINK_EVENT, heard);
+    try { b.request(id, body === undefined ? 'GET' : 'POST', path, body === undefined ? '' : JSON.stringify(body)); } catch { end({ ok: false, error: OFFLINE } as Answer<T>); }
+  });
+}
+/** A button's target as a console page (what the phone opens in its browser): a link as it is, else the console's deep link for it. */
+export function targetUrl(target: string, origin: string): string {
+  if (/^https?:\/\//.test(target)) return target;
+  return `${origin}/?axf-open=${encodeURIComponent(target.startsWith('settings:') ? `settings.open:${target.slice(9)}` : target)}`;
+}
+/** One overlay-menu call: over the phone's link inside its web panel, else the console's own route. Never throws. */
+export function menuCall<T>(path: string, body?: unknown): Promise<Answer<T>> {
+  const b = phoneLink();
+  return (b ? viaLink<T>(b, `overlay-menu/${path}`, body) : phone<T>(`overlay-menu/${path}`, body)).catch(() => ({ ok: false, error: OFFLINE }) as Answer<T>);
+}
 
 /** What the console needs to draw a known item; the names and command words are the contract's (OVERLAY-MENU.md). */
 interface Known { label: string; onLabel: string; icon: string; command: string; kind: 'switch' | 'recorder'; start: string; stop: string; what: string }
@@ -189,24 +244,26 @@ function NoticeChip({ n, now }: { n: Notice; now: number }) {
 }
 
 interface NoticeRowProps {
+  /** the address stem of its row and buttons: `overlay` in the menu screen, `overlay-panel` / `overlay.panel` in the panel */
+  rows?: string; ns?: string;
   n: Notice; now: number; fresh: boolean; expanded: boolean; busy: string; problem: string;
   toggle: (id: string) => void; press: (n: Notice, b: PopupButton) => void; dismiss: (n: Notice) => void;
 }
 
 /** One notification: a line that expands to its full text; its own buttons right there while it is open. */
-function NoticeRow({ n, now, fresh, expanded, busy, problem, toggle, press, dismiss }: NoticeRowProps) {
+function NoticeRow({ rows = 'overlay', ns = 'overlay', n, now, fresh, expanded, busy, problem, toggle, press, dismiss }: NoticeRowProps) {
   const more = !!(n.text || n.details || n.outcome);
   return (
-    <div className={`${P}__notice${fresh ? ' is-new' : ''}`} data-axf-target={`row:overlay/notification/${n.id}`} data-kind={n.kind} data-state={n.state}>
+    <div className={`${P}__notice${fresh ? ' is-new' : ''}`} data-axf-target={`row:${rows}/notification/${n.id}`} data-kind={n.kind} data-state={n.state}>
       <div className={`${P}__noticehead`}>
-        <Button id={`overlay.notification.${n.id}.expand`} className={`${P}__noticeline${expanded ? ' is-open' : ''}`} tone="quiet" icon={expanded ? 'chevron-down' : 'chevron-right'}
+        <Button id={`${ns}.notification.${n.id}.expand`} className={`${P}__noticeline${expanded ? ' is-open' : ''}`} tone="quiet" icon={expanded ? 'chevron-down' : 'chevron-right'}
           aria-expanded={expanded} disabled={!more} title={expanded ? 'Show less' : 'Show all of it'} onClick={() => toggle(n.id)}>
           {n.line}
         </Button>
         {fresh && <Chip tone="accent">new</Chip>}
         <NoticeChip n={n} now={now} />
         <span className={`${P}__noticetime`}>{n.time}</span>
-        {!n.waiting && <IconButton id={`overlay.notification.${n.id}.dismiss`} icon="x" label="Dismiss" disabled={!!busy} onClick={() => dismiss(n)} />}
+        {!n.waiting && <IconButton id={`${ns}.notification.${n.id}.dismiss`} icon="x" label="Dismiss" disabled={!!busy} onClick={() => dismiss(n)} />}
       </div>
       {expanded && (
         <div className={`${P}__noticebody`}>
@@ -220,10 +277,160 @@ function NoticeRow({ n, now, fresh, expanded, busy, problem, toggle, press, dism
       {n.open && n.buttons.length > 0 && (
         <div className={`${P}__noticeact`} role="group" aria-label={`${n.title}: actions`}>
           {n.buttons.map((b) => (
-            <Button key={b.id} id={`overlay.notification.${n.id}.${b.id}`} size="sm" tone={b.style} busy={busy === `${n.id}:${b.id}`} disabled={!!busy} onClick={() => press(n, b)}>{b.label}</Button>
+            <Button key={b.id} id={`${ns}.notification.${n.id}.${b.id}`} size="sm" tone={b.style} busy={busy === `${n.id}:${b.id}`} disabled={!!busy} onClick={() => press(n, b)}>{b.label}</Button>
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * The notifications behind the row and the panel: the list, the badge, and what a tap does. `open` = the list is on
+ * screen: being there is seeing them (the badge goes down; the ones that were new stay marked until `settle`), and an
+ * open veto's countdown moves every second. Problems are said on the row they are about, anything else through `say`.
+ */
+export function useNotices(open: boolean, say: (text: string) => void) {
+  const rt = useRuntime();
+  const [notes, setNotes] = useState<NotesAnswer | null>(null);
+  const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const [busy, setBusy] = useState('');
+  const [problems, setProblems] = useState<Record<string, string>>({});
+  const [now, setNow] = useState(() => Date.now());
+  const list = notes?.items ?? [];
+
+  const load = useCallback(async () => {
+    const n = await menuCall<NotesAnswer>('notifications');
+    if (!n.error) setNotes(n);
+    setNow(Date.now());
+    return !n.error;
+  }, []);
+  /** One notifications call; its answer is the list as it stands now. A refusal is said on the row it was about. */
+  const call = async (path: string, about = '') => {
+    const r = await menuCall<NotesAnswer>(path, {});
+    if (r.error) { if (about) setProblems((p) => ({ ...p, [about]: r.error!.message })); else say(r.error.message); } else setNotes(r);
+  };
+  const news = open ? list.filter((n) => !n.seen).map((n) => n.id).join(' ') : '';
+  useEffect(() => {
+    if (!news) return;
+    const ids = news.split(' ');
+    setFresh((was) => new Set([...was, ...ids]));
+    void menuCall<NotesAnswer>('notifications/seen', { ids }).then((r) => { if (!r.error) setNotes(r); });
+  }, [news]);
+  // an open veto's countdown moves every second while the list is open (the reads stay on their slower beat)
+  const counting = open && list.some((n) => n.kind === 'veto' && n.open);
+  useEffect(() => {
+    if (!counting) return undefined;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [counting]);
+
+  const dismiss = async (n: Notice) => {
+    setBusy(`${n.id}:dismiss`);
+    await call(`notifications/${encodeURIComponent(n.id)}/dismiss`, n.id);
+    setBusy('');
+  };
+  const clearAll = async () => {
+    setBusy('clear');
+    await call('notifications/clear');
+    setBusy('');
+  };
+  /**
+   * A tap on a notification's own button: decided by the hub for an approval or veto, else the tap is the answer
+   * (over the phone's link inside its web panel, where the app vouches for the tap; else his signed-in browser).
+   */
+  const press = async (n: Notice, b: PopupButton) => {
+    setBusy(`${n.id}:${b.id}`);
+    let relay: PopupRelay | undefined;
+    if (n.decides === 'hub') relay = await decide(noticePopup(n), b.id, { vetoAct: vetoHost().act, approvalDecide: approvalsHost().decide });
+    const link = n.decides === 'tap' ? phoneLink() : null;
+    const r = link
+      ? await viaLink<{ target?: string }>(link, `overlay-menu/notifications/${encodeURIComponent(n.id)}/act`, { button: b.id })
+      : await phone<{ target?: string }>(`popups/${encodeURIComponent(n.id)}/answer`, { button: b.id, ...(relay ? { relay } : {}) }).catch(() => ({ ok: false, error: OFFLINE }) as Answer<{ target?: string }>);
+    const problem = r.error ? r.error.message : relay && !relay.ok ? relay.message || 'axHub did not take it. Nothing was decided.' : '';
+    setProblems((p) => ({ ...p, [n.id]: problem }));
+    setBusy('');
+    await load();
+    if (problem || n.decides !== 'tap' || !b.target) return;
+    // inside the phone's web panel a target is a page: the app opens it in the browser, in front (the panel stays the panel)
+    if (link) globalThis.location.assign(targetUrl(b.target, globalThis.location.origin)); else openTarget(rt, b.target);
+  };
+  return {
+    notes, list, unseen: notes?.unseen ?? 0, waiting: notes?.waiting ?? 0, now, fresh, expanded, busy, problems, load,
+    /** the list was closed: nothing is "new" any more */
+    settle: () => setFresh(new Set()),
+    toggle: (id: string) => setExpanded((was) => { const next = new Set(was); if (!next.delete(id)) next.add(id); return next; }),
+    press: (n: Notice, b: PopupButton) => void press(n, b), dismiss: (n: Notice) => void dismiss(n), clearAll: () => void clearAll(),
+  };
+}
+
+export const OVERLAY_PANEL_VIEW = 'phone-connect-overlay-panel';
+/** Folded away the panel still reads now and then, so the bubble's badge stays right. */
+const PANEL_IDLE_MS = 30000;
+
+function useVisible(): boolean {
+  return useSyncExternalStore(
+    (fn) => { document.addEventListener('visibilitychange', fn); return () => document.removeEventListener('visibilitychange', fn); },
+    () => document.visibilityState === 'visible', () => true);
+}
+
+/**
+ * The overlay panel: what the phone bubble's drop-down shows in its web panel. The missed count on top, then what waits
+ * for Brett (approvals: Approve / Deny; vetoes: the countdown and Deny), then every other notification, newest first.
+ */
+export function OverlayPanel() {
+  const visible = useVisible();
+  const [msg, setMsg] = useState('');
+  const nx = useNotices(visible, setMsg);
+  const { load } = nx;
+  useEffect(() => {
+    void load();
+    const t = setInterval(() => void load(), visible ? POLL_MS : PANEL_IDLE_MS);
+    return () => clearInterval(t);
+  }, [load, visible]);
+  // the bubble's badge: how many he has not seen; while the panel is open they count as seen
+  useEffect(() => { try { phoneLink()?.badge?.(nx.unseen); } catch { /* an older app: no badge */ } }, [nx.unseen]);
+  usePublishPageState(OVERLAY_PANEL_VIEW, { notifications: nx.unseen, waiting: nx.waiting });
+
+  const waiting = nx.list.filter((n) => n.waiting && n.decides === 'hub');
+  const rest = nx.list.filter((n) => !(n.waiting && n.decides === 'hub'));
+  const row = (n: Notice) => (
+    <NoticeRow key={n.id} rows="overlay-panel" ns="overlay.panel" n={n} now={nx.now} fresh={nx.fresh.has(n.id)} expanded={nx.expanded.has(n.id)} busy={nx.busy}
+      problem={nx.problems[n.id] ?? ''} toggle={nx.toggle} press={nx.press} dismiss={nx.dismiss} />
+  );
+  return (
+    <div className={`fx-stack ${P} ${P}__panel`} data-axf-target={`view:${OVERLAY_PANEL_VIEW}`} aria-busy={!nx.notes}>
+      <div className={`${P}__noteshead`}>
+        <Icon name="bell" />
+        <b className={`${P}__name`}>Notifications</b>
+        {nx.unseen > 0 && <Chip tone="accent"><span aria-label={`${nx.unseen} missed`}>{nx.unseen} missed</span></Chip>}
+        <span className={`${P}__spring`} />
+        {rest.some((n) => !n.waiting) && (
+          <Button id="overlay.panel.clear" size="sm" tone="quiet" icon="trash" busy={nx.busy === 'clear'} disabled={!!nx.busy}
+            confirm="Clear every notification from the list? The ones still waiting for your answer stay." onClick={nx.clearAll}>
+            Clear all
+          </Button>
+        )}
+        <IconButton id="overlay.panel.refresh" icon="refresh" label="Refresh" onClick={() => void load()} />
+      </div>
+      {msg && <Note tone="warning">{msg}</Note>}
+
+      <section className={`${P}__section`} data-axf-target="row:overlay-panel/waiting" aria-label="Waiting for you">
+        <div className={`${P}__sectionhead`}>
+          <b>Waiting for you</b>
+          {waiting.length > 0 && <Chip tone="warning">{waiting.length}</Chip>}
+        </div>
+        {waiting.length === 0 && <p className="fx-muted">{nx.notes ? 'No approval or veto is waiting.' : 'Loading…'}</p>}
+        {waiting.map(row)}
+      </section>
+
+      <section className={`${P}__section`} data-axf-target="row:overlay-panel/notifications" aria-label="Notifications">
+        <div className={`${P}__sectionhead`}><b>Everything else</b></div>
+        {rest.length === 0 && <p className="fx-muted">{nx.notes ? 'Nothing here. New notifications show up at the top.' : 'Loading…'}</p>}
+        {rest.map(row)}
+        {(nx.notes?.count ?? 0) > nx.list.length && <p className="fx-muted">Showing the newest {nx.list.length} of {nx.notes?.count}.</p>}
+      </section>
     </div>
   );
 }
@@ -315,23 +522,19 @@ export function OverlayMenuView() {
   const [msg, setMsg] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null);
   const [busy, setBusy] = useState('');
   const [now, setNow] = useState(() => Date.now());
-  const [notes, setNotes] = useState<NotesAnswer | null>(null);
   const [notesOpen, setNotesOpen] = useState(false);
-  const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
-  const [noteBusy, setNoteBusy] = useState('');
-  const [problems, setProblems] = useState<Record<string, string>>({});
+  const nx = useNotices(notesOpen, (text) => setMsg({ tone: 'warning', text }));
+  const loadNotes = nx.load;
 
   const load = useCallback(async () => {
-    const [r, n] = await Promise.all([
-      phone<MenuAnswer>('overlay-menu').catch(() => ({ error: { code: 'offline', message: 'The console did not answer.', retryable: true } }) as Awaited<ReturnType<typeof phone<MenuAnswer>>>),
-      phone<NotesAnswer>('overlay-menu/notifications').catch(() => null),
+    const [r] = await Promise.all([
+      phone<MenuAnswer>('overlay-menu').catch(() => ({ ok: false, error: OFFLINE }) as Answer<MenuAnswer>),
+      loadNotes(),
     ]);
     if (r.error) setErr(r.error.message); else { setMenu(r); setErr(''); }
-    if (n && !n.error) setNotes(n);
     setNow(Date.now());
     void overlayLook.load(); // a change made by voice, MCP or the CLI redraws the overlay too
-  }, []);
+  }, [loadNotes]);
   useEffect(() => {
     void load();
     void phone<CapsAnswer>('capabilities').then((r) => { if (!r.error) setCaps(r); }).catch(() => undefined);
@@ -341,7 +544,7 @@ export function OverlayMenuView() {
 
   const run = async (id: string, command: string, sent: string) => {
     setBusy(id);
-    const r = await phone<{ message?: string }>('overlay-menu/command', { command }).catch(() => ({ error: { code: 'offline', message: 'The console did not answer.', retryable: true } }) as Awaited<ReturnType<typeof phone<{ message?: string }>>>);
+    const r = await phone<{ message?: string }>('overlay-menu/command', { command }).catch(() => ({ ok: false, error: OFFLINE }) as Answer<{ message?: string }>);
     setMsg(r.error ? { tone: 'warning', text: r.error.message } : { tone: 'info', text: r.message || sent });
     setBusy('');
     await load();
@@ -354,56 +557,9 @@ export function OverlayMenuView() {
   const openMenu = () => void run('menu', 'overlay.menu.open', 'The menu is open on the phone.');
   const openSettings = useCallback(() => rt.openDialog(OVERLAY_SETTINGS_DIALOG), [rt]);
 
-  // ---- notifications: the row at the top
-  const list = notes?.items ?? [];
-  const unseen = notes?.unseen ?? 0;
-  /** One notifications call; its answer is the list as it stands now. A refusal is said on the row it was about. */
-  const noteCall = async (path: string, about = '') => {
-    const r = await phone<NotesAnswer>(path, {}).catch(() => ({ error: { code: 'offline', message: 'The console did not answer.', retryable: true } }) as Awaited<ReturnType<typeof phone<NotesAnswer>>>);
-    if (r.error) { if (about) setProblems((p) => ({ ...p, [about]: r.error!.message })); else setMsg({ tone: 'warning', text: r.error.message }); } else setNotes(r);
-    return !r.error;
-  };
-  const toggleNotes = () => { if (notesOpen) setFresh(new Set()); setNotesOpen(!notesOpen); };
-  // the list being open is seeing them (the ones there, and any that arrive while it is open): the badge goes down,
-  // and the ones that were new stay marked "new" until it is closed
-  const news = notesOpen ? list.filter((n) => !n.seen).map((n) => n.id).join(' ') : '';
-  useEffect(() => {
-    if (!news) return;
-    const ids = news.split(' ');
-    setFresh((was) => new Set([...was, ...ids]));
-    void phone<NotesAnswer>('overlay-menu/notifications/seen', { ids }).then((r) => { if (!r.error) setNotes(r); }).catch(() => undefined);
-  }, [news]);
-  const toggleNotice = (id: string) => setExpanded((was) => { const next = new Set(was); if (!next.delete(id)) next.add(id); return next; });
-  const dismiss = async (n: Notice) => {
-    setNoteBusy(`${n.id}:dismiss`);
-    await noteCall(`overlay-menu/notifications/${encodeURIComponent(n.id)}/dismiss`, n.id);
-    setNoteBusy('');
-  };
-  const clearAll = async () => {
-    setNoteBusy('clear');
-    await noteCall('overlay-menu/notifications/clear');
-    setNoteBusy('');
-  };
-  /** A tap on a notification's own button: decided by the hub for an approval or veto, else the tap is the answer. */
-  const press = async (n: Notice, b: PopupButton) => {
-    setNoteBusy(`${n.id}:${b.id}`);
-    let relay: PopupRelay | undefined;
-    if (n.decides === 'hub') relay = await decide(noticePopup(n), b.id, { vetoAct: vetoHost().act, approvalDecide: approvalsHost().decide });
-    const r = await phone<{ popup?: Popup }>(`popups/${encodeURIComponent(n.id)}/answer`, { button: b.id, ...(relay ? { relay } : {}) })
-      .catch(() => ({ error: { code: 'offline', message: 'The console did not answer.', retryable: true } }) as Awaited<ReturnType<typeof phone<{ popup?: Popup }>>>);
-    const problem = r.error ? r.error.message : relay && !relay.ok ? relay.message || 'axHub did not take it. Nothing was decided.' : '';
-    setProblems((p) => ({ ...p, [n.id]: problem }));
-    setNoteBusy('');
-    await load();
-    if (!problem && n.decides === 'tap' && b.target) openTarget(rt, b.target);
-  };
-  // an open veto's countdown moves every second while the list is open (the reads stay on their slower beat)
-  const counting = notesOpen && list.some((n) => n.kind === 'veto' && n.open);
-  useEffect(() => {
-    if (!counting) return undefined;
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [counting]);
+  // ---- notifications: the row at the top (useNotices)
+  const { notes, list, unseen } = nx;
+  const toggleNotes = () => { if (notesOpen) nx.settle(); setNotesOpen(!notesOpen); };
 
   const who = menu?.device ?? menu?.phone ?? null;
   const online = !!(menu?.online ?? who?.online);
@@ -430,8 +586,8 @@ export function OverlayMenuView() {
         {!!notes?.waiting && <Chip tone="warning">{notes.waiting} waiting for you</Chip>}
         <Icon name={notesOpen ? 'chevron-up' : 'chevron-down'} />
         {notesOpen && list.some((n) => !n.waiting) && (
-          <Button id="overlay.notifications.clear" size="sm" tone="quiet" icon="trash" busy={noteBusy === 'clear'} disabled={!!noteBusy}
-            confirm="Clear every notification from the list? The ones still waiting for your answer stay." onClick={() => void clearAll()}>
+          <Button id="overlay.notifications.clear" size="sm" tone="quiet" icon="trash" busy={nx.busy === 'clear'} disabled={!!nx.busy}
+            confirm="Clear every notification from the list? The ones still waiting for your answer stay." onClick={nx.clearAll}>
             Clear all
           </Button>
         )}
@@ -440,8 +596,8 @@ export function OverlayMenuView() {
         <div className={`${P}__noteslist`}>
           {list.length === 0 && <p className="fx-muted">{notes ? 'Nothing here. New notifications, approvals and vetoes show up at the top.' : 'Loading…'}</p>}
           {list.map((n) => (
-            <NoticeRow key={n.id} n={n} now={now} fresh={fresh.has(n.id)} expanded={expanded.has(n.id)} busy={noteBusy} problem={problems[n.id] ?? ''}
-              toggle={toggleNotice} press={(x, b) => void press(x, b)} dismiss={(x) => void dismiss(x)} />
+            <NoticeRow key={n.id} n={n} now={nx.now} fresh={nx.fresh.has(n.id)} expanded={nx.expanded.has(n.id)} busy={nx.busy} problem={nx.problems[n.id] ?? ''}
+              toggle={nx.toggle} press={nx.press} dismiss={nx.dismiss} />
           ))}
           {(notes?.count ?? 0) > list.length && <p className="fx-muted">Showing the newest {list.length} of {notes?.count}.</p>}
         </div>

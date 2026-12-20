@@ -8,7 +8,7 @@ import { registerActions } from './actions';
 import { appMenu } from './menu';
 import { phone, phoneBeacon, type Device } from './client';
 import { panels, showInPanel } from './settings';
-import { LOOK_KEY, OVERLAY_VIEW, OverlayMenuView } from './OverlayMenuView';
+import { LOOK_KEY, OVERLAY_PANEL_VIEW, OVERLAY_VIEW, OverlayMenuView, OverlayPanel } from './OverlayMenuView';
 import { OVERLAY_SETTINGS_DIALOG, OverlayLookDialog } from './OverlayMenuSettings';
 import { POPUP_DIALOG, PopupDialog } from './Popup';
 
@@ -19,11 +19,13 @@ export const PRESENCE_MS = 15000;
 
 /**
  * Console presence: is this window the console Brett is looking at? Visible and focused, and not the phone overlay's
- * pop-up page (`?axf-open=phone.popup:<id>`, which is itself what pops). While one window is, the server sends no
- * pop-up anywhere: the alert goes to the bell (server/popups.py → to_bell).
+ * pop-up page (`?axf-open=phone.popup:<id>`, which is itself what pops) nor the phone bubble's web panel (the overlay
+ * panel in page mode, `axf-embed-page=view:phone-connect-overlay-panel`, or any page the Phone Connect app's link is
+ * lent to). While one window is, the server sends no pop-up anywhere: the alert goes to the bell (server/popups.py → to_bell).
  */
 export function consoleActive(doc: Pick<Document, 'visibilityState' | 'hasFocus'>, search: string): boolean {
   if (/[?&]axf-open=phone\.popup(%3A|:)/i.test(search)) return false;
+  if (new RegExp(`[?&]axf-embed-page=view(%3A|:)${OVERLAY_PANEL_VIEW}(&|$)`, 'i').test(search) || 'AxfPhoneLink' in globalThis) return false;
   return doc.visibilityState === 'visible' && doc.hasFocus();
 }
 
@@ -76,7 +78,8 @@ export const plugin: AxfWebLibrary = {
     [OVERLAY_SETTINGS_DIALOG]: { title: 'Overlay settings', icon: 'sliders', size: 'wide', render: () => <OverlayLookDialog /> },
   },
   // Overlay menu (overlay-menu@1): the phone overlay's drop-down, driven from the console
-  views: { [OVERLAY_VIEW]: { title: 'Overlay menu', icon: 'smartphone', keywords: ['phone', 'overlay', 'mic', 'mute', 'call record', 'background video', 'background audio', 'recorder'], render: () => <OverlayMenuView /> } },
+  // the overlay panel is the phone bubble's web panel (page mode): a view, never a nav entry
+  views: { [OVERLAY_PANEL_VIEW]: { title: 'Overlay panel', icon: 'bell', keywords: ['phone', 'overlay', 'panel', 'notifications', 'approvals', 'veto', 'missed'], render: () => <OverlayPanel /> }, [OVERLAY_VIEW]: { title: 'Overlay menu', icon: 'smartphone', keywords: ['phone', 'overlay', 'mic', 'mute', 'call record', 'background video', 'background audio', 'recorder'], render: () => <OverlayMenuView /> } },
   nav: { label: 'Docs & media', items: [{ id: OVERLAY_VIEW, label: 'Overlay menu', icon: 'smartphone', view: OVERLAY_VIEW }] },
   settings: [{
     id: 'phone-connect.overlay-menu', label: 'Overlay menu', icon: 'smartphone', tab: TAB, settings: [
