@@ -26,6 +26,12 @@ AXF_JAMES_WEB_TOKEN (or the AXF_TOKEN / JAMES_WEB_TOKEN line in the file AXF_JAM
 JAMES_WEB_TOKEN; AXF_JAMES_WEB_URL (default http://axhub-james-web:7090); AXF_JAMES_PUBLIC_URL (default
 https://james.amberxai.com), where Brett signs in with his own admin login. Only the paths above are relayed; the token
 never leaves the server and is never logged.
+
+The admin login is walled off from James's files (Brett, Dec 20 2026: "Keep it walled"): a browser signed in only with
+Brett's admin login (server/admin_auth.py, the front door's admin answer) and no hub session of its own reaches the
+admin panel (access log, admin password, resetting James's password) and the page document, never James's files,
+pictures, galleries, storage or backups. ``admin_wall`` refuses those routes for it (server/__init__.py puts it on
+every route of the plugin); James's own sign-in and Brett's console token are unchanged.
 """
 from __future__ import annotations
 
@@ -38,12 +44,31 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
 import plugin_services
 
+from .admin_auth import is_admin
+from .password_reset import COOKIE as HUB_COOKIE
+
 CAPABILITY = "axf.hub-files@1"
+
+# James's data under this plugin: his latest files and pictures on the page, and everything james/… (files, gallery,
+# landing relay, storage, backups). The admin login alone never reaches these.
+JAMES_DATA = re.compile(r"/(?:landing/(?:files|picture)|james)(?:/|$)")
+WALLED = "The admin login opens only the admin panel. James's files and galleries aren't reachable from it."
+
+
+def admin_only(request: Request) -> bool:
+    """Signed in with Brett's admin login and no hub session of its own (James's or a hub account's)."""
+    return not request.cookies.get(HUB_COOKIE) and is_admin(request)
+
+
+def admin_wall(request: Request) -> None:
+    """A dependency on every route of the plugin: the admin path never reaches James's files or galleries."""
+    if JAMES_DATA.search(request.url.path) and admin_only(request):
+        raise HTTPException(403, WALLED)
 
 
 class FilesOff(HTTPException):

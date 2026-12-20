@@ -23,7 +23,7 @@ import { pluginApi } from '@console/plugins';
 import { FILES_VIEW, filesOn, formatBytes, type FileRow, type Storage } from './hubFiles';
 import { DesktopPage, HomeSwitch, registerDesktopActions, setHome, type Desktop, type Home } from './desktop';
 import { LAUNCHER_ATTR, ShellPage, registerShellActions } from './shell';
-import { adminApi } from './adminLog';
+import { AdminHome, adminApi, adminOnly } from './adminLog';
 
 export const LANDING_VIEW = 'mcp-landing';
 export const LANDING_TITLE = 'Landing page';
@@ -550,19 +550,22 @@ function FrontDoor({ min, done }: { min: number; done: () => void }) {
 /* ---------- the page ---------- */
 
 export function LandingPage() {
-  const [step, setStep] = useState<'checking' | 'door' | 'ask' | 'ok'>('checking');
+  const [step, setStep] = useState<'checking' | 'door' | 'admin' | 'ask' | 'ok'>('checking');
   const [min, setMin] = useState(0);
   const check = useCallback(() => {
     const twoStep = () => twoStepApi.get().then((s) => setStep(s.verified ? 'ok' : 'ask')).catch(() => setStep('ok'));
     void frontDoorApi.get().then(async (d) => {
       setMin(d.passwordMin);
-      if (!d.signedIn && await onLandingHost()) setStep('door');
+      adminOnly.set(d.as === 'admin');
+      if (d.as === 'admin') setStep('admin'); // walled: the admin login lands on the admin panel, never James's page
+      else if (!d.signedIn && await onLandingHost()) setStep('door');
       else await twoStep();
     }, () => twoStep());
   }, []);
   useEffect(check, [check]);
   if (step === 'checking') return <LoadingSkeleton rows={4} label="Loading the landing page" />;
   if (step === 'door') return <FrontDoor min={min} done={check} />;
+  if (step === 'admin') return <AdminHome done={check} />;
   if (step === 'ask') return <TwoStepPrompt done={() => setStep('ok')} />;
   return <LandingPageBody />;
 }

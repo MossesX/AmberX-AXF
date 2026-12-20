@@ -576,6 +576,20 @@ check(r.status_code == 200 and r.json()["as"] == "admin" and r.json()["signedIn"
       "the admin login typed in the same box signs Brett in as admin")
 check(not any(x[1] == "/auth/login" for x in hub_calls), "the admin login is never sent to the hub")
 check(d.get(A + "/log").status_code == 200 and d.get(L).status_code == 200, "signed in from the front door, the admin log and the page open")
+# Walled (Dec 20 2026): the admin login alone never reaches James's files, pictures, galleries, storage or backups.
+walled = [d.get(L + "/files"), d.get(L + "/picture"), d.get("/p/james"), d.get("/p/james/files"), d.get("/p/james/gallery"),
+          d.get("/p/james/backups"), d.put("/p/james/storage", json={"quotaBytes": 0})]
+check(all(x.status_code == 403 and "admin panel" in x.json()["detail"] for x in walled),
+      "signed in only as admin, James's files, pictures, galleries, storage and backups are refused")
+check(d.get(L + "/access").status_code == 200 and d.post(L + "/access/reset-password", json={"username": "james", "password": "x" * 9, "confirm": "x" * 9}).status_code == 401,
+      "the admin panel's reset form reaches the hub, which still decides (no hub session here = refused)")
+check(TestClient(app).get(L + "/files").status_code != 403 and jb.get(L + "/files").status_code != 403,
+      "without the admin login (console token, James's own hub session) nothing is walled")
+web_landing = (HERE / "web" / "landing.tsx").read_text()
+check("if (d.as === 'admin') setStep('admin')" in web_landing and "if (step === 'admin') return <AdminHome" in web_landing
+      and "<LandingPageBody" not in (HERE / "web" / "adminLog.tsx").read_text(),
+      "the page lands the admin login on the admin panel, never James's page")
+check("if (walled) return" in (HERE / "web" / "shell.tsx").read_text(), "the shell draws none of James's pages for the admin login")
 HUB_USERS["u-james"].update(password="james-own-pw", mustChangePassword=False)  # he picked his own after the reset
 jd = TestClient(app)
 r = jd.post(FD + "/login", json={"username": "James", "password": "james-own-pw"})
