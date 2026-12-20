@@ -43,6 +43,26 @@ check(v.status === 'step:running' && v.buildStatus === 'build:building' && v.pct
   'a busy slot knows its step status, build status, progress and files (the dialog row shows them)');
 check(slotView({ ...slots[0], result: 'tests green, opening the PR' }, item, now).doing === 'tests green, opening the PR', "the step's own latest result wins over the pipeline note");
 check(slotView({ ...slots[0], lane: 'test' }, item, now).ticker.includes('test lane'), 'a test-lane slot says so');
+check(v.label === 's3/4 · Add the thing' && v.ticker.startsWith(v.label), `a busy badge leads with its step, then its build: "${v.label}"`);
+{ // several builds at once: every slot says its own build and step, the free ones say free, nothing borrowed from slot 1
+  const long = "James's hub access: Brett keeps full access (no lockout, no encryption), basic login protection and nightly backups";
+  const other = { ...item, id: 'b2', title: 'Slot ticker shows every running build', stepsDone: 0, steps: [{ id: 't1', status: 'running', title: 'Trace it', files: [] }, { id: 't2', status: 'todo', files: [] }] };
+  const big = { ...item, id: 'b3', title: long, stepsDone: 5, steps: Array.from({ length: 8 }, (_, i) => ({ id: `j${i + 1}`, status: i === 5 || i === 6 ? 'running' : i < 5 ? 'done' : 'todo', title: `J${i + 1}`, files: [] })) };
+  const many = [
+    { slot: 1, id: 'b3', title: long, lane: 'live', step: 'j6', stepTitle: 'J6', n: 6, since: '2026-12-18T12:00:00Z', model: 'opus', result: '' },
+    { slot: 2, id: 'b3', title: long, lane: 'live', step: 'j7', stepTitle: 'J7', n: 7, since: '2026-12-18T12:01:00Z', model: 'opus', result: '' },
+    { slot: 3, id: 'b2', title: other.title, lane: 'live', step: 't1', stepTitle: 'Trace it', n: 1, since: '2026-12-18T12:02:00Z', model: 'opus', result: '' },
+    { slot: 4, empty: true }, { slot: 5, empty: true },
+  ];
+  const all = { b2: other, b3: big } as Record<string, typeof item>;
+  const vs = slotViews(many, (id) => all[id] ?? null, now);
+  check(vs.length === 5 && vs.filter((x) => !x.free).length === 3 && vs.slice(3).every((x) => x.free && x.label === 'free' && x.id === ''),
+    'every running step has its own slot and the rest read free');
+  check(vs[0].label.startsWith('s6/8 · ') && vs[1].label.startsWith('s7/8 · ') && vs[2].label === 's1/2 · Slot ticker shows every…' && new Set(vs.slice(0, 3).map((x) => x.label)).size === 3,
+    `each busy slot leads with its own step and build: ${vs.slice(0, 3).map((x) => `"${x.label}"`).join(', ')}`);
+  check(vs[0].short.length <= 32 && vs[0].short.endsWith('…') && vs[0].aria.includes(long) && vs[2].id === 'b2' && vs[2].total === 2 && vs[0].total === 8,
+    'a long build title is cut on the badge but read out whole, and each slot counts its own build\'s steps');
+}
 
 /* ---------------------------------------------------------------- no provider: plain badges, no animation menu items */
 delete g.__axfWebServices?.[ANIM_SERVICE];

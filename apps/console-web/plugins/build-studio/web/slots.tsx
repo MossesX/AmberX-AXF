@@ -14,7 +14,7 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useSyncExternalStore } from 'react';
 import { Button, Meter, ModelBadge, useRuntime } from '@console/axf/react';
 import { DataGrid, type GridColumn } from '@console/axf/libs/datagrid';
-import { byId, getStore, useStudio } from './api';
+import { byId, getStore, reload, useStudio } from './api';
 import type { StepSlot } from './pipeline';
 import { animAttrs, onAnimations, paintGridRows } from './anim';
 import { slotView, slotViews, type SlotView } from './slotinfo';
@@ -53,13 +53,27 @@ export function useAnimations() {
   useEffect(() => onAnimations(bump), []);
 }
 
+/** How often the slots re-read the pipeline while they are on screen (the rest of Build Studio reads every 15 s). */
+export const SLOTS_LIVE_MS = 5000;
+/** Keeps the slots live while they are on screen: a step that starts or finishes shows within a few seconds, and
+ *  coming back to the tab reads at once. Nothing runs while the page is hidden. */
+export function useSlotsLive(ms = SLOTS_LIVE_MS) {
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const read = () => { if (document.visibilityState === 'visible') void reload(); };
+    const t = setInterval(read, ms);
+    document.addEventListener('visibilitychange', read);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', read); };
+  }, [ms]);
+}
+
 /* ---------------------------------------------------------------- the badges */
 
 /** One badge: the slot number, then "free" or what it is doing, scrolling across. */
 export function SlotBadge({ sl, onOpen }: { sl: StepSlot; onOpen: (n: number) => void }) {
   const now = useTick(1000);
   const v = slotView(sl, sl.empty ? null : byId(sl.id), now);
-  const words = v.free ? `Step slot ${v.slot}: free` : `Step slot ${v.slot}: ${v.title}, step ${v.n}`;
+  const words = v.aria;
   return (
     <li className={`axp-bs-slotbadge ${v.free ? 'is-free' : 'is-busy'}`} data-bs-ctx={`slot|${v.slot}`}>
       <Button size="sm" tone={v.free ? 'quiet' : 'neutral'} id={`build-studio-slot-${v.slot}`} className="axp-bs-slotbadge__btn" data-help="build-studio.step-slot"
@@ -88,7 +102,7 @@ export function Ticker({ text }: { text: string }) {
 const cols: GridColumn<SlotView>[] = [
   { id: 'slot', label: 'Slot', width: W(10, 14), fixed: true, render: (v) => <Cell head={String(v.slot)} a={v.free ? 'free' : v.lane === 'test' ? 'test lane' : 'busy'} /> },
   { id: 'doing', label: 'What it is doing', width: W(60, 56), fixed: true,
-    render: (v) => (v.free ? <Cell head="Free" a="Waiting for the next step to start" /> : <Cell head={`${v.title} · step ${v.n}: ${v.stepTitle}`} a={v.doing} b={v.note && v.note !== v.doing ? v.note : ' '} />) },
+    render: (v) => (v.free ? <Cell head="Free" a="Waiting for the next step to start" /> : <Cell head={`Step ${v.n}${v.total ? ` of ${v.total}` : ''} · ${v.short}`} a={v.stepTitle || v.doing} b={v.doing !== v.stepTitle ? v.doing : ' '} />) },
   { id: 'progress', label: 'Progress', width: W(22), render: (v) => (v.free ? <Cell head="—" /> : (
     <Cell head={`${v.done}/${v.total} steps`} a={<Meter value={v.pct} small active label={`${v.pct}%`} />} b={`${v.pct}% done`} />)) },
   { id: 'time', label: 'Time', width: W(26), render: (v) => (v.free ? <Cell head="—" /> : <SlotTime v={v} />) },
@@ -132,6 +146,7 @@ export function SlotsDialog({ props, close }: { props: Record<string, unknown>; 
   const now = useTick(1000);
   const u = useSlotsUi();
   useAnimations();
+  useSlotsLive();
   const ref = useRef<HTMLDivElement>(null);
   const slots = s.state?.control?.stepSlots;
   const views = slotViews(slots?.slots ?? [], byId, now);
