@@ -481,7 +481,8 @@ class FakeHub(http.server.BaseHTTPRequestHandler):
         n = int(self.headers.get("content-length") or 0)
         if self.path == "/auth/login" and self.command == "POST":  # the hub's own sign-in form (front door)
             f = {k: v[0] for k, v in __import__("urllib.parse").parse.parse_qs(self.rfile.read(n).decode()).items()}
-            hub_calls.append(("POST", "/auth/login", {"username": f.get("username", ""), "origin": self.headers.get("origin", "")}))
+            hub_calls.append(("POST", "/auth/login", {"username": f.get("username", ""), "origin": self.headers.get("origin", ""), "host": self.headers.get("host", ""),
+                                                      "for": self.headers.get("x-forwarded-for", ""), "relay": self.headers.get("x-axf-wall-relay", ""), "rd": f.get("rd", "")}))
             u = next((x for x in HUB_USERS.values() if x["username"] == f.get("username", "").lower() and x["password"] == f.get("password")), None)
             self.send_response(303)
             if u:
@@ -645,6 +646,147 @@ j2 = TestClient(app)
 check(j2.post(FD + "/login", json={"username": "james", "password": "james-own-pw"}).json()["as"] == "hub" and j2.get(L).json() == page_console,
       "James signed in through the front door gets the same landing page as before")
 check("<LandingPageBody" in web_landing or "LandingPageBody" in (HERE / "web" / "shell.tsx").read_text(), "the landing page body is still drawn for James")
+# The first page on James's domain is the hub's sign-in wall, not the landing page: Brett's admin login works from it.
+# The proxy hands the hub's form (POST /auth/login) and the wall question of an admin-cookie browser to the plugin's
+# device routes; the console then sees the admin login as a signed wall *user* holding this plugin only.
+print("admin login from the hub's sign-in wall")
+import wall as _wall  # noqa: E402
+
+aa = sys.modules["axf_console_plugins.hub_landing.admin_auth"]
+from fastapi import Depends, HTTPException, Request  # noqa: E402
+
+WALL_HOST = "james.example.test"
+fake_hub = os.environ["AXF_MCP_HUB_URL"]
+os.environ.update(AXF_TRUST_WALL="1", AXF_WALL_SECRET="w" * 40, AXF_WALL_HUB_DIRECT=fake_hub, AXF_MCP_HUB_URL=f"https://{WALL_HOST}")
+
+
+def console_auth(request: Request) -> None:
+    """The console's own plugin auth (main.py _plugin_auth) for a browser behind the wall: signed headers or nothing."""
+    who = _wall.wall_caller(request.headers)
+    if not who or not _wall.plugin_granted(who, "hub-landing", frozenset(), frozenset({"hub-landing"}) if manifest.get("userGrantable") else frozenset()):
+        raise HTTPException(401, "console token required")
+    request.state.axf_user = who
+
+
+manifest = json.loads((HERE / "plugin.json").read_text())
+check(manifest.get("deviceRoutes") is True and manifest.get("userGrantable") is True, "the plugin's sign-in routes need no console token, and its routes can be opened for one wall user")
+wapp = FastAPI()
+wapp.include_router(landing_pkg.router, prefix="/api/plugins/hub-landing", dependencies=[Depends(console_auth)])
+wapp.include_router(landing_pkg.device_router, prefix="/api/plugins/hub-landing/device")
+WL, WV, WP = "/api/plugins/hub-landing/device/wall/login", "/api/plugins/hub-landing/device/wall/verify", "/api/plugins/hub-landing/landing"
+FORM = {"content-type": "application/x-www-form-urlencoded", "x-forwarded-for": "203.0.113.44", "x-forwarded-proto": "https"}
+
+
+def browser():
+    return TestClient(wapp, base_url=f"https://{WALL_HOST}", follow_redirects=False)
+
+
+def through_wall(b, method, path, **kw):
+    """One request the way the proxy sends it: ask the wall first, pass its signed headers on (a client's own are stripped)."""
+    v = b.get(WV, headers={"x-forwarded-host": WALL_HOST, "x-forwarded-uri": path})
+    if v.status_code != 200:
+        return v
+    return b.request(method, path, headers={**{k: v.headers[k] for k in ("x-auth-user", "x-auth-role", "x-auth-perms", "x-auth-via", "x-auth-sig")},
+                                            "origin": f"https://{WALL_HOST}"}, **kw)
+
+
+lg.throttle.ok("front-door|203.0.113.44")
+admin_file.unlink()  # a brand-new admin login again
+w1 = browser()
+v = w1.get(WV, headers={"x-forwarded-host": WALL_HOST, "x-forwarded-uri": "/api/me?x=1"})
+check(v.status_code == 302 and v.headers["location"] == "/auth/login?rd=%2Fapi%2Fme%3Fx%3D1", "without the admin login the wall sends the browser to the hub's sign-in page")
+check(w1.get(WP).status_code == 401, "and the console itself answers nothing without signed wall headers")
+calls_before = len(hub_calls)
+r = w1.post(WL, content="username=admin&password=admin&rd=%2F", headers=FORM)
+check(r.status_code == 303 and r.headers["location"] == "/" and w1.cookies.get("axp_hub_landing_admin_first") and not w1.cookies.get("axp_hub_landing_admin"),
+      "admin / admin on the hub's sign-in page is taken and sent to the page, with no admin session yet")
+check(len(hub_calls) == calls_before, "admin / admin typed there is never sent to the hub")
+v = w1.get(WV, headers={"x-forwarded-host": WALL_HOST, "x-forwarded-uri": "/"})
+who = _wall.wall_caller({**{k: v.headers.get(k, "") for k in ("x-auth-user", "x-auth-role", "x-auth-perms", "x-auth-via", "x-auth-sig")}, "host": WALL_HOST})
+check(v.status_code == 200 and who is not None and who.name == "admin" and who.admin is False and who.perms == frozenset({"console.plugin.hub-landing"}),
+      "the wall lets that browser in as a signed wall user holding this plugin only, never a console admin")
+check(_wall.wall_caller({**{k: v.headers.get(k, "") for k in ("x-auth-user", "x-auth-role", "x-auth-perms", "x-auth-via", "x-auth-sig")}, "host": "other.example.test"}) is None,
+      "its signature is for James's domain only")
+fd1 = through_wall(w1, "GET", WP + "/front-door").json()
+check(fd1["signedIn"] is False and fd1["mustChange"] is True and fd1["ticket"], "the page that opens knows the new admin password is owed right now")
+check(through_wall(w1, "GET", WP).status_code == 200 and all(through_wall(w1, "GET", p).status_code == 403 for p in (WP + "/admin/log", WP + "/files", WP + "/access", "/api/plugins/hub-landing/james/files"))
+      and through_wall(w1, "PUT", WP, json={"title": "x"}).status_code == 403,
+      "before the new password is set it reaches the sign-in routes and the page document, nothing else")
+check(through_wall(w1, "POST", WP + "/admin/password", json={"ticket": fd1["ticket"], "password": "admin", "confirm": "admin"}).status_code == 400, "admin is refused as the new password")
+s = through_wall(w1, "POST", WP + "/admin/password", json={"ticket": fd1["ticket"], "password": "wall-admin-pw", "confirm": "wall-admin-pw"})
+check(s.status_code == 200 and s.json()["signedIn"] is True and w1.cookies.get("axp_hub_landing_admin") and not w1.cookies.get("axp_hub_landing_admin_first"),
+      "the forced new password signs him in as admin and the first-sign-in ticket is gone")
+check(through_wall(w1, "GET", WP + "/front-door").json()["as"] == "admin" and through_wall(w1, "GET", WP + "/admin/log").status_code == 200,
+      "he lands on the admin panel: the access log opens")
+r = browser().post(WL, content="username=admin&password=admin", headers=FORM)
+check(r.status_code == 303 and r.headers["location"] == "/auth/login?err=bad" and hub_calls[-1][2]["username"] == "admin",
+      "admin / admin stops working there once his password is set (the hub, which has no such account, refuses it)")
+w2 = browser()
+r = w2.post(WL, content="username=Admin&password=wall-admin-pw&rd=%2Fsomewhere", headers=FORM)
+check(r.status_code == 303 and r.headers["location"] == "/" and w2.cookies.get("axp_hub_landing_admin"), "his own password on the hub's sign-in page signs him straight in")
+check(through_wall(w2, "GET", WP + "/front-door").json()["as"] == "admin" and through_wall(w2, "GET", WP + "/admin/log").status_code == 200
+      and through_wall(w2, "GET", WP + "/access").status_code == 200, "and opens the admin panel: access log and accounts")
+check(all(through_wall(w2, "GET", p).status_code == 403 for p in (WP + "/files", WP + "/picture", "/api/plugins/hub-landing/james/files", "/api/plugins/hub-landing/james/backups")),
+      "walled: from the hub's sign-in page too, the admin login never reaches James's files, galleries or backups")
+rows = through_wall(w2, "GET", WP + "/admin/log").json()["log"]
+check(any(x["event"] == "login" and x["ok"] and x["ip"] == "203.0.113.44" for x in rows) and any(x["event"] == "login-failed" and "hub sign-in page" in x["detail"] for x in rows)
+      and "wall-admin-pw" not in json.dumps(rows), "every sign-in there, good or bad, is in the access log with its address, never the password")
+check(through_wall(w2, "POST", WP + "/admin/logout").status_code == 200 and w2.get(WV, headers={"x-forwarded-host": WALL_HOST}).status_code == 302,
+      "signing out ends it: the wall sends that browser back to the hub's sign-in page")
+# everyone else's sign-in on that page is the hub's, untouched
+wj = browser()
+r = wj.post(WL, content="username=james&password=james-own-pw&rd=%2Fgallery", headers={**FORM, "cookie": "pref=1"})
+last = hub_calls[-1][2]
+check(r.status_code == 303 and r.headers["location"] == "/" and "axhub_session=front-u-james" in r.headers["set-cookie"],
+      "James's sign-in on the same page gets the hub's own answer: its redirect and its session cookie")
+check(last == {"username": "james", "origin": f"https://{WALL_HOST}", "host": WALL_HOST, "for": "203.0.113.44", "relay": "1", "rd": "/gallery"},
+      "it reached the hub's container as the form sent it, under the hub's own address, with James's address and the no-loop mark")
+r = browser().post(WL, content="username=james&password=wrong", headers=FORM)
+check(r.status_code == 303 and r.headers["location"] == "/auth/login?err=bad" and "set-cookie" not in r.headers, "a wrong password for James is the hub's to refuse, shown on its own page")
+# a hub user who was granted the plugin is not the admin login
+import axf_server.wall as _fw  # noqa: E402
+_sig = lambda name, perms: {"x-auth-user": name, "x-auth-role": "user", "x-auth-perms": perms, "x-auth-via": "session", "host": WALL_HOST,  # noqa: E731
+                            "x-auth-sig": _fw.sign("w" * 40, name, "user", perms, WALL_HOST, int(__import__("time").time()))}
+check(browser().get(WP, headers=_sig("sam", "console.plugin.hub-landing")).status_code == 403 and browser().get(WP, headers=_sig("admin", "console.plugin.hub-landing")).status_code == 403,
+      "a hub user granted this plugin, even one named admin, gets nothing without the admin login's own session")
+stale = browser()
+stale.cookies.set("axp_hub_landing_admin", "not.a-real-session")
+v = stale.get(WV, headers={"x-forwarded-host": WALL_HOST, "x-forwarded-uri": "/"})
+check(v.status_code == 302 and "axp_hub_landing_admin=" in v.headers["set-cookie"] and "Max-Age=0" in v.headers["set-cookie"], "a dead admin cookie is dropped and the browser goes back to the hub's sign-in page")
+both = browser()
+both.post(WL, content="username=admin&password=wall-admin-pw", headers=FORM)
+both.cookies.set("axhub_session", "james-hub-cookie")
+check(both.get(WV, headers={"x-forwarded-host": WALL_HOST}).status_code == 302, "with a hub session in the browser the wall question is the hub's, never answered here")
+lg.throttle.ok("front-door|203.0.113.44")
+
+async def _skip_wait(_s):
+    return None
+
+
+lg.asyncio = types.SimpleNamespace(sleep=_skip_wait)  # the slow-down's waits, skipped here (timed further down)
+where = [browser().post(WL, content="username=admin&password=guess", headers=FORM).headers["location"] for _ in range(lg.PAUSE_AT + 1)]
+lg.asyncio = __import__("asyncio")
+check(where[:lg.PAUSE_AT] == ["/auth/login?err=bad"] * lg.PAUSE_AT and where[-1] == "/auth/login?err=busy",
+      "wrong admin passwords typed there are slowed down, then that address is paused; the account is never locked")
+lg.throttle.ok("front-door|203.0.113.44")
+r = browser().post(WL, content="username=admin&password=wall-admin-pw", headers=FORM)
+check(r.status_code == 303 and r.headers["location"] == "/", "and the right password still gets in afterwards")
+_c = (HERE / "assets" / "james-hub.compose.yml").read_text(encoding="utf-8")
+check("Path(`/auth/login`) && Method(`POST`) && !HeaderRegexp(`X-Axf-Wall-Relay`" in _c and "replacepath.path: /api/plugins/hub-landing/device/wall/login\n" in _c
+      and "axhub-james-web-login.middlewares: axhub-james-web-strip,axhub-james-web-login\n" in _c,
+      "the proxy hands only the hub's sign-in form to the pages container, X-Auth-* stripped, and never a sign-in the container passed on")
+check(f"HeaderRegexp(`Cookie`, `(^|; *){aa.COOKIE}(_first)?=`) && !HeaderRegexp(`Cookie`, `(^|; *){lg.HUB_COOKIE}=`)" in _c and aa.FIRST_COOKIE == aa.COOKIE + "_first"
+      and "adminwall.forwardauth.address: http://axhub-james-web:7090/api/plugins/hub-landing/device/wall/verify\n" in _c
+      and "axhub-james-web-admin.middlewares: axhub-james-web-strip,axhub-james-web-adminwall\n" in _c
+      and "axhub-james-web-wall.forwardauth.address: https://${JAMES_DOMAIN}/auth/verify" in _c,
+      "only a browser with the admin cookie and no hub session asks the pages container at the wall; everyone else keeps the hub's wall")
+check("AXF_WALL_HUB_DIRECT: http://axhub-james:8080\n" in _c and "container_name: axhub-james\n" in (HERE.parents[1] / "docker-compose.james.yml").read_text()
+      and 'PORT: "8080"' in (HERE.parents[1] / "docker-compose.james.yml").read_text(), "sign-ins passed on go straight to James's hub container")
+web_landing = (HERE / "web" / "landing.tsx").read_text()
+check("useState(first)" in web_landing and "d.mustChange" in web_landing, "the page opens on the new-password form when admin / admin came from the hub's sign-in page")
+for k in ("AXF_TRUST_WALL", "AXF_WALL_SECRET", "AXF_WALL_HUB_DIRECT"):
+    os.environ.pop(k, None)
+admin_file.write_text(admin_saved)  # back to the admin login the earlier checks set
 hsrv.shutdown()
 os.environ.pop("AXF_MCP_HUB_URL", None)
 

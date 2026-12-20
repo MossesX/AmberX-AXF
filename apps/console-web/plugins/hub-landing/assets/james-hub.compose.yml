@@ -16,6 +16,10 @@
 #     stay with the hub
 #   - share links and the ChatGPT connector (/api/plugins/<plugin>/device/…) are reachable without a hub session:
 #     the console answers them without its token by design (plugin.json "deviceRoutes": true) and checks them itself
+#   - Brett's admin login works from the first page, the hub's sign-in page (server/login_guard.py, part 4): the
+#     form's POST /auth/login comes here first (the admin login signs in, anything else goes on to the hub untouched),
+#     and a browser carrying the admin cookie and no hub session asks this container, not the hub, at the wall. It is
+#     let in as a wall user holding this plugin only, so it reaches the admin panel and none of James's files
 #
 # Bring both containers up (or redeploy after a pull), on the VPS as root:
 #   node apps/console-web/plugins/hub-landing/install.mjs --james-web
@@ -51,6 +55,9 @@ services:
       AXF_WALL_HUB: https://${JAMES_DOMAIN:?set JAMES_DOMAIN in james.env}
       AXF_MCP_HUB_URL: https://${JAMES_DOMAIN}
       AXF_MCP_PUBLIC_URL: https://${JAMES_DOMAIN}
+      # Sign-ins this container passes on to the hub go straight to the hub's container (same stack, same network), so
+      # the hub sees the visitor's own address and the sign-in route below is never crossed twice.
+      AXF_WALL_HUB_DIRECT: http://axhub-james:8080
       # No shared data from Brett's hub (/projects isn't mounted either); console data stays in this container's volume.
       AXF_DATA_DIR: "off"
     volumes:
@@ -84,6 +91,27 @@ services:
       traefik.http.middlewares.axhub-james-web-strip.headers.customrequestheaders.X-Auth-Sig: ""
       traefik.http.middlewares.axhub-james-web-wall.forwardauth.address: https://${JAMES_DOMAIN}/auth/verify?user_paths=/
       traefik.http.middlewares.axhub-james-web-wall.forwardauth.authResponseHeaders: X-Auth-User,X-Auth-Role,X-Auth-Perms,X-Auth-Via,X-Auth-Sig
+      # The hub's sign-in form: Brett's admin login is taken here, every other sign-in is passed to the hub as it came.
+      # A sign-in this container itself posts to the hub (X-Axf-Wall-Relay) is never handed back to it.
+      traefik.http.routers.axhub-james-web-login.rule: Host(`${JAMES_DOMAIN}`) && Path(`/auth/login`) && Method(`POST`) && !HeaderRegexp(`X-Axf-Wall-Relay`, `.+`)
+      traefik.http.routers.axhub-james-web-login.priority: "1200"
+      traefik.http.routers.axhub-james-web-login.entrypoints: https
+      traefik.http.routers.axhub-james-web-login.tls: "true"
+      traefik.http.routers.axhub-james-web-login.tls.certresolver: letsencrypt
+      traefik.http.routers.axhub-james-web-login.service: axhub-james-web
+      traefik.http.routers.axhub-james-web-login.middlewares: axhub-james-web-strip,axhub-james-web-login
+      traefik.http.middlewares.axhub-james-web-login.replacepath.path: /api/plugins/hub-landing/device/wall/login
+      # Signed in with the admin login and not on the hub (admin cookie, no hub session): the wall question goes to this
+      # container, which lets a good admin session in to the admin panel only. Every other browser keeps the hub's wall.
+      traefik.http.routers.axhub-james-web-admin.rule: Host(`${JAMES_DOMAIN}`) && (Path(`/`) || Path(`/index.html`) || Path(`/alerts-sw.js`) || PathPrefix(`/assets/`) || PathPrefix(`/api/`) || PathPrefix(`/plan-media/`)) && HeaderRegexp(`Cookie`, `(^|; *)axp_hub_landing_admin(_first)?=`) && !HeaderRegexp(`Cookie`, `(^|; *)axhub_session=`)
+      traefik.http.routers.axhub-james-web-admin.priority: "1050"
+      traefik.http.routers.axhub-james-web-admin.entrypoints: https
+      traefik.http.routers.axhub-james-web-admin.tls: "true"
+      traefik.http.routers.axhub-james-web-admin.tls.certresolver: letsencrypt
+      traefik.http.routers.axhub-james-web-admin.service: axhub-james-web
+      traefik.http.routers.axhub-james-web-admin.middlewares: axhub-james-web-strip,axhub-james-web-adminwall
+      traefik.http.middlewares.axhub-james-web-adminwall.forwardauth.address: http://axhub-james-web:7090/api/plugins/hub-landing/device/wall/verify
+      traefik.http.middlewares.axhub-james-web-adminwall.forwardauth.authResponseHeaders: X-Auth-User,X-Auth-Role,X-Auth-Perms,X-Auth-Via,X-Auth-Sig
       # Share links and the ChatGPT connector: no hub session (visitors and ChatGPT have none), headers still stripped.
       traefik.http.routers.axhub-james-web-device.rule: Host(`${JAMES_DOMAIN}`) && PathRegexp(`^/api/plugins/[a-z0-9-]+/device/`)
       traefik.http.routers.axhub-james-web-device.priority: "1100"
