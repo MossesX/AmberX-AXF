@@ -8,6 +8,9 @@
  *                                               Adds JAMES_WEB_TOKEN to his env file when missing (never printed).
  *                                               The pages container runs as its own app (assets/james-app.json,
  *                                               named by AXF_HUB_APP in the compose file): no application menu.
+ *                                               No Dev Console plugin runs there: once it is up the container is
+ *                                               asked which app it is, which switches every plugin that is not
+ *                                               James's own off (plugins.own), and that is checked.
  *                                               --no-cache (a redeploy after a merge): builds the pages image again
  *                                               from nothing and starts BOTH containers again, the hub included, so
  *                                               neither keeps running old code.
@@ -61,7 +64,7 @@ export function jamesBuildArgs(envFile) {
 }
 
 /** Why James's pages can't come up as their own app, or '' when the app config and the compose file agree. */
-export function jamesAppProblem({ appFile = JAMES_APP_FILE, compose = JAMES_COMPOSE } = {}) {
+export function jamesAppProblem({ appFile = JAMES_APP_FILE, compose = JAMES_COMPOSE, pluginsDir = dirname(HERE) } = {}) {
   let app;
   try { app = JSON.parse(readFileSync(appFile, 'utf8')); } catch { return `No app config at ${appFile}: James's pages would come up as the Dev Console.`; }
   if (app.$axf !== 'hub-app@1' || app.appMenu?.show !== false || app.appMenu?.contributions !== false || (app.appMenu?.asset?.data?.menus ?? [0]).length) {
@@ -82,6 +85,16 @@ export function jamesAppProblem({ appFile = JAMES_APP_FILE, compose = JAMES_COMP
     || Object.entries(app.look?.defaults ?? {}).some(([t, id]) => !lookHas(t, id) && !(t === 'context-menu' && id === ctx.id))) {
     return `${appFile} must carry the app's own look (look.skin with a light and a dark colour theme, a style theme and a layout, all in look.assets).`;
   }
+  // No Dev Console plugin: only the app's own plugins, each one a plugin folder next to this one.
+  const own = app.plugins?.own;
+  if (app.plugins?.others !== false || !Array.isArray(own) || !own.includes('hub-landing') || own.some((f) => typeof f !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(f) || !existsSync(join(pluginsDir, f, 'plugin.json')))) {
+    return `${appFile} must name the app's own plugins and switch every other one off (plugins.own: plugin folders, this one included; plugins.others: false).`;
+  }
+  // None of the Dev Console's settings interface: one tab of its own, drawn through its own settings asset.
+  const st = app.settings;
+  if (st?.console !== false || typeof st?.tab?.id !== 'string' || !st.tab.id || !st.tab.label || !lookHas('settings', st.asset) || app.look?.defaults?.settings !== st.asset) {
+    return `${appFile} must carry the app's own settings (settings.console: false, settings.tab, and settings.asset: a settings asset in look.assets that is the app's default).`;
+  }
   for (const t of ['app-menu', 'toolbar', 'context-menu', 'banner']) if (!(app.hidden ?? []).includes(t)) return `${appFile} must hide the Dev Console's ${t} (hidden).`;
   if (!new RegExp(`^\\s*AXF_HUB_APP: ${JAMES_APP}\\s*$`, 'm').test(readFileSync(compose, 'utf8'))) return `${compose} doesn't name the app config (AXF_HUB_APP: ${JAMES_APP}).`;
   return '';
@@ -91,13 +104,44 @@ function docker(args, opts = {}) {
   return spawnSync('docker', args, { stdio: opts.quiet ? 'ignore' : 'inherit', env: { ...process.env, ...(opts.env || {}) } });
 }
 
+/** The address inside the pages container that says which app it is; asking it switches every other plugin off. */
+export const JAMES_APP_URL = 'http://127.0.0.1:7090/api/plugins/hub-landing/device/app';
+
+/** What the container answered about its plugins: '' when only the app's own are on, else what is wrong. */
+export function jamesPluginsProblem(answer, own) {
+  const p = answer?.plugins;
+  if (answer?.app?.$axf !== 'hub-app@1' || !p || !Array.isArray(p.on) || !Array.isArray(p.switchedOff)) return "the pages container didn't say which app it is";
+  const extra = p.on.filter((f) => !own.includes(f));
+  return extra.length ? `plugins that are not the app's own are still on: ${extra.join(', ')}` : '';
+}
+
+/**
+ * After the pages are up: ask the container which app it is (server/app_config.py switches every plugin that is not
+ * the app's own off right then) and check only James's own plugins are on. It waits for the container to answer.
+ */
+export function holdJamesPlugins({ tries = 30, waitMs = 3000, run = (args) => spawnSync('docker', args, { encoding: 'utf8' }), appFile = JAMES_APP_FILE } = {}) {
+  const own = JSON.parse(readFileSync(appFile, 'utf8')).plugins.own;
+  let why = 'no answer';
+  for (let i = 0; i < tries; i++) {
+    const r = run(['exec', JAMES_WEB_CONTAINER, 'curl', '-fs', JAMES_APP_URL]);
+    if (r.status === 0) {
+      let answer = null;
+      try { answer = JSON.parse(r.stdout); } catch { /* not the app's answer yet */ }
+      why = jamesPluginsProblem(answer, own);
+      if (!why) return { ok: true, on: answer.plugins.on, switchedOff: answer.plugins.switchedOff };
+    }
+    if (i < tries - 1 && waitMs > 0) spawnSync('sleep', [String(waitMs / 1000)]);
+  }
+  return { ok: false, why };
+}
+
 export function installJamesWeb({ dryRun = false, noCache = false, env = process.env } = {}) {
   const envFile = jamesEnvFile(env);
   const cmd = ['docker', ...jamesComposeArgs(envFile, { noCache })].join(' ');
   const build = noCache ? ['docker', ...jamesBuildArgs(envFile)].join(' ') : '';
   const appProblem = jamesAppProblem();
   if (appProblem) { say(appProblem); return 1; }
-  if (dryRun) { if (build) say(`would run: ${build}`); say(`would run: ${cmd}`); say(`the pages run as their own app: ${JAMES_APP} (no application menu, banner, widgets or toolbar; its own look and right-click menu)`); return 0; }
+  if (dryRun) { if (build) say(`would run: ${build}`); say(`would run: ${cmd}`); say(`the pages run as their own app: ${JAMES_APP} (no application menu, banner, widgets or toolbar; its own look, right-click menu and settings; no Dev Console plugin)`); say(`would run: docker exec ${JAMES_WEB_CONTAINER} curl -fs ${JAMES_APP_URL} (switches every plugin that is not James's own off and checks it)`); return 0; }
   if (process.getuid && process.getuid() !== 0) { say('Run this as root on the VPS.'); return 1; }
   if (!existsSync(envFile)) { say(`No env file at ${envFile}: set up James's hub first (apps/console-web/james.env.example).`); return 1; }
   if (docker(['version'], { quiet: true }).status !== 0) { say('Docker is required.'); return 1; }
@@ -119,6 +163,9 @@ export function installJamesWeb({ dryRun = false, noCache = false, env = process
   const r = docker(jamesComposeArgs(envFile, { noCache }), { env: { JAMES_ENV_FILE: envFile } });
   if (r.status !== 0) { say('docker compose failed (see above).'); return r.status || 1; }
   say(`${JAMES_WEB_CONTAINER} is up; James's pages answer on his domain once it's healthy.`);
+  const held = holdJamesPlugins();
+  if (!held.ok) { say(`couldn't check that only James's own plugins run (${held.why}); the pages switch the others off the first time one is opened.`); return 1; }
+  say(`only James's own plugins run there (${held.on.join(', ')})${held.switchedOff.length ? `; switched off ${held.switchedOff.length} Dev Console plugins` : ''}; no Dev Console settings tab`);
   return 0;
 }
 

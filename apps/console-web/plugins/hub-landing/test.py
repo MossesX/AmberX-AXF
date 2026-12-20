@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Self-test for James's landing page: defaults, partial saves, theme colours only, links, pictures, reset, the page\nhe edited before the split, the page with Files turned off, and (after James's first login) Brett's admin login and password reset, the login slow-down,\nfiles on disk, the storage cap, a real backup restore and James's hub as its own app (no Dev Console application menu).
+"""Self-test for James's landing page: defaults, partial saves, theme colours only, links, pictures, reset, the page\nhe edited before the split, the page with Files turned off, and (after James's first login) Brett's admin login and password reset, the login slow-down,\nfiles on disk, the storage cap, a real backup restore and James's hub as its own app (no Dev Console application menu, assets, plugins or settings).
 
     python3 apps/console-web/plugins/hub-landing/test.py
 """
@@ -253,7 +253,8 @@ check(_menu["type"] == "app-menu" and _menu["id"] != "default-console-web-appmen
 check(_app["navMenu"] == "kept" and _app["contextMenu"]["own"] is True, "the nav menu stays, and the right-click (long-press) menu is the app's own")
 check(_app["console"] is None and all(x not in json.dumps(_app).lower() for x in ("console.amberxai.com", "axhub.amberxai.com", "nav:", "settings.open")),
       "nothing in it points at Brett's console or opens one of its screens")
-check(_app["admin"]["settingsTab"] == "hub-landing" and "settingsTabs: [{ id: FOLDER" in (WEB / "index.tsx").read_text(), "the admin panel's tab is still the plugin's own")
+check(_app["admin"]["panel"] == "mcplanding.admin-home" and 'data-axf-target="panel:mcplanding.admin-home"' in (WEB / "adminLog.tsx").read_text()
+      and "if (step === 'admin') return <AdminHome done={check} />;" in (WEB / "landing.tsx").read_text(), "Brett's admin panel is where the admin sign-in lands, on the landing page (no settings tab needed)")
 check("      AXF_HUB_APP: james-app\n" in _c, "James's pages container names that app config")
 # the open route the page reads it from: the config in James's container, null in Brett's console
 _dapp = FastAPI()
@@ -403,7 +404,121 @@ _d = _sp.run(["node", "--input-type=module", "-e", _js], capture_output=True, te
 _res = json.loads(_d.stdout) if _d.returncode == 0 else {}
 check(_res.pop("ok", None) == "" and len(_res) == 11 and all(_res.values()),
       "install.mjs --james-web stops when the app config shows a banner, widgets or a toolbar, keeps the Dev Console's context menu, or has no look of its own")
-check("no application menu, banner, widgets or toolbar; its own look and right-click menu" in (HERE / "install.mjs").read_text(), "the installer says what the pages run as")
+check("no application menu, banner, widgets or toolbar; its own look, right-click menu and settings; no Dev Console plugin" in (HERE / "install.mjs").read_text(), "the installer says what the pages run as")
+
+# ── James's app runs no Dev Console plugin and none of its settings interface (Brett, Dec 20 2026) ─────────────────
+print("james's app has only its own plugins and its own settings")
+_own = _app["plugins"]["own"]
+check(_app["plugins"]["others"] is False and _own == ["hub-landing", "hub-files", "hub-gallery", "hub-chatgpt", "mcp-client"],
+      "the app config names James's own plugins (landing / desktop / shell, files, gallery, ChatGPT setup, change password) and switches every other one off")
+check(all((HERE.parent / f / "plugin.json").exists() for f in _own), "every one of them is a plugin in the image")
+_views = {v for f in _own for v in json.loads((HERE.parent / f / "plugin.json").read_text())["provides"] if v.startswith("view:")}
+check({"view:mcp-landing", "view:mcp-files", "view:mcp-gallery", "view:mcp-shares", "view:mcp-chatgpt", "view:mcp-account"} <= _views,
+      "his landing page, files, gallery, share links, ChatGPT setup and change password are all pages of those plugins")
+# the container switches the others off: the console's own switch, driven by the app config
+import console_context as _cx  # noqa: E402
+_acfg = sys.modules["axf_console_plugins.hub_landing.app_config"]
+_all = sorted(d.name for d in HERE.parent.iterdir() if (d / "plugin.json").exists() and not d.name.startswith("_"))
+_state = {f: True for f in _all}
+_logs: list[str] = []
+_was = (_cx.PLUGINS, _cx.plugin_enabled, _cx.set_plugin_enabled, _cx.log)
+_cx.PLUGINS = {f: {"folder": f} for f in _all}
+_cx.plugin_enabled = lambda f: _state.get(f, False)
+_cx.set_plugin_enabled = lambda f, on: _state.__setitem__(f, bool(on))
+_cx.log = lambda ch, text, *a, **k: _logs.append(text)
+check(len(_all) > len(_own) and all(x in _all for x in ("build-studio", "theme-manager", "console-terminal", "phone-connect", "plugin-manager", "skin-gallery")),
+      "the image holds the Dev Console's plugins too (Build Studio, skins, assets, terminal, Phone Connect and the rest)")
+os.environ.pop("AXF_HUB_APP", None)
+check(_dc.get("/api/plugins/hub-landing/device/app").json() == {"app": None} and all(_state.values()), "Brett's console (no app config) switches nothing off: every plugin stays as it is")
+check(_acfg.hold_plugins(None) is None and _acfg.hold_plugins({**_app, "plugins": {"own": _own, "others": True}}) is None and all(_state.values()),
+      "an app config that doesn't limit plugins touches none")
+os.environ["AXF_HUB_APP"] = "james-app"
+_r = _dc.get("/api/plugins/hub-landing/device/app").json()
+check(sorted(f for f, on in _state.items() if on) == sorted(_own), "in James's container the plugin list shows only his own hub plugins switched on")
+check(_r["plugins"]["on"] == _own and sorted(_r["plugins"]["switchedOff"]) == sorted(set(_all) - set(_own)) and _r["app"] == _app,
+      "the container says which plugins run and which Dev Console plugins it switched off just now")
+check(len(_logs) == 1 and "switched off" in _logs[0] and "build-studio" in _logs[0], "it is logged once, in plain words")
+_r = _dc.get("/api/plugins/hub-landing/device/app").json()
+check(_r["plugins"] == {"on": _own, "switchedOff": []} and len(_logs) == 1, "asked again, nothing more is switched (and nothing logged)")
+_state["build-studio"] = True
+_state["hub-gallery"] = False
+_r = _dc.get("/api/plugins/hub-landing/device/app").json()
+check(_r["plugins"]["switchedOff"] == ["build-studio"] and _state["build-studio"] is False, "a Dev Console plugin switched on again is switched off the next time a page opens")
+check("hub-gallery" not in _r["plugins"]["on"] and _state["hub-gallery"] is False, "one of his own that he switched off stays off (nothing is switched on for him)")
+_state["hub-gallery"] = True
+# the real plugin routes: a plugin that is off answers 404 like any plugin that is off, his own keep working
+_guard = FastAPI()
+def _on(folder):  # the console's own guard (main.py _plugin_guard)
+    def dep():
+        if not _cx.plugin_enabled(folder):
+            raise __import__("fastapi").HTTPException(404, f"plugin {folder} is disabled")
+    return dep
+from fastapi import Depends as _Dep  # noqa: E402
+_other = sorted(set(_all) - set(_own))[0]  # any Dev Console plugin
+_guard.include_router(files_pkg.router, prefix="/g/files", dependencies=[_Dep(_on(_own[1]))])
+_guard.include_router(landing_pkg.router, prefix="/api/plugins/hub-landing", dependencies=[_Dep(_on("hub-landing"))])
+_guard.include_router(landing_pkg.device_router, prefix="/api/plugins/hub-landing/device", dependencies=[_Dep(_on("hub-landing"))])
+_gr = __import__("fastapi").APIRouter()
+_gr.add_api_route("/builds", lambda: {"ok": True})
+_guard.include_router(_gr, prefix="/g/other", dependencies=[_Dep(_on(_other))])
+_gc = TestClient(_guard)
+check(_state[_other] is False and _gc.get("/g/other/builds").status_code == 404, "a Dev Console plugin's routes (so its commands and data) are gone in James's container")
+check(_gc.get("/g/files/files").status_code == 200 and _gc.get("/api/plugins/hub-landing/landing").status_code == 200, "his files and his landing page still answer")
+check(_gc.get("/api/plugins/hub-landing/landing/admin").status_code == 200 and _gc.post("/api/plugins/hub-landing/device/wall/login", data={}).status_code != 404,
+      "the admin login and the sign-in wall still answer")
+_cx.PLUGINS, _cx.plugin_enabled, _cx.set_plugin_enabled, _cx.log = _was
+os.environ.pop("AXF_HUB_APP", None)
+# its own settings: one small tab, drawn through its own settings asset; none of the Dev Console's
+_st = _app["settings"]
+_sa = _las[("settings", _st["asset"])]
+check(_st["console"] is False and _st["tab"]["id"] == "james-hub" and _look["defaults"]["settings"] == _st["asset"] and _sa["data"]["builtFor"] == "app:axhub-james-web",
+      "the app config carries the app's own settings: one tab, its own settings asset as the default, no Dev Console settings")
+_tabs_everywhere = {"appearance", "plugins", "general", "hub-landing", "theme-manager", "console"}
+check(_st["tab"]["id"] not in _tabs_everywhere and all(x not in json.dumps(_st).lower() for x in ("theme", "appearance", "skin", "console.amberxai")),
+      "its tab is not one of the Dev Console's and names no theme, appearance or skin")
+_js_ = (WEB / "jamesSettings.tsx").read_text()
+_idx = (WEB / "index.tsx").read_text()
+check("startJamesApp(rt); startJamesSettings(rt); }" in _idx and "root.getAttribute(APP_ATTR) === jamesApp.id" in _js_ and "import jamesApp from '../assets/james-app.json'" in _js_,
+      "the page applies it only once it is marked as James's app (never in Brett's console)")
+check("for (const t of s.listTabs()) {" in _js_ and "if (OWN_TABS.has(t.id)) continue;" in _js_ and "for (const p of s.panelsIn(t.id)) s.removePanel(p.id);" in _js_ and "s.removeTab(t.id);" in _js_,
+      "every settings tab and section that is not the app's own is taken off: Appearance and its theme pickers, the console's tabs, every plugin's tab")
+check("rt.settings.subscribe(hold)" in _js_ and "if (inForce) { holdSettings(rt); return; }" in _js_, "also a tab or section added later (plugins install after the first paint)")
+check("removeGroup" not in _js_ and "settings.set(" not in _js_ and "settings.clear(" not in _js_, "only the interface goes: no saved value and no engine default is changed")
+check("s.addTab({ id: tab.id, label: tab.label, icon: tab.icon" in _js_ and "<LandingSettingsPanel where=\"james\" />" in _js_ and "<JamesPluginsPanel />" in _js_,
+      "the one tab it keeps is its own: his start screen and what is in his hub")
+check("rt.openDialog(SETTINGS_TAB_DIALOG, { tab: JAMES_SETTINGS_TAB })" in _js_ and all(f"rt.actions.register('{a}', open" in _js_ for a in ("settings.open", "mcplanding.settings", "mcpjames.settings")),
+      "every way into settings (a command, voice, a plugin page's gear) opens James's own tab, in the framework's settings dialog with its level toolbar")
+check("p.enabled && JAMES_PLUGINS.includes(p.folder)" in _js_ and "post(" not in _js_ and "/enabled" not in _js_, "the list in his settings shows only his own plugins and switches nothing")
+check("reloads >= MAX_RELOADS" in _js_ and "globalThis.dispatchEvent(new Event(PLUGINS_CHANGED))" in _js_ and "await fetch(APP_URL" in _js_,
+      "a page that started with a Dev Console plugin installed has the container switch them off and reads the list again, once")
+check(not _re.search(r"style=|\d+(px|rem|em)\b|#[0-9a-fA-F]{3,8}\b|var\(|<button|<input|<select", _js_), "its settings are framework controls and engine classes only: no sizes, colours or raw controls")
+check(":root[data-axp-hub-app] .cw-plugin-host__bar { display: none }" in _jcss, "no Dev Console settings gear above his pages")
+# the installer: refuses an app config that lets Dev Console plugins or settings in, and checks the running container
+_js = ("import { jamesAppProblem, jamesPluginsProblem, holdJamesPlugins, JAMES_APP_FILE, JAMES_APP_URL } from " + json.dumps((HERE / "install.mjs").as_uri()) + ";"
+       "import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs'; import { join } from 'node:path'; import { tmpdir } from 'node:os';"
+       "const d = mkdtempSync(join(tmpdir(), 'hub-app-')); const good = () => JSON.parse(readFileSync(JAMES_APP_FILE, 'utf8')); let n = 0;"
+       "const bad = (edit) => { const a = good(); edit(a); const f = join(d, `${n++}.json`); writeFileSync(f, JSON.stringify(a)); return !!jamesAppProblem({ appFile: f }); };"
+       "const own = good().plugins.own; const app = { $axf: 'hub-app@1' }; const calls = [];"
+       "const answers = [{ status: 1, stdout: '' }, { status: 0, stdout: JSON.stringify({ app, plugins: { on: [...own, 'build-studio'], switchedOff: [] } }) }, { status: 0, stdout: JSON.stringify({ app, plugins: { on: own, switchedOff: ['build-studio'] } }) }];"
+       "const held = holdJamesPlugins({ tries: 5, waitMs: 0, run: (args) => { calls.push(args.join(' ')); return answers[calls.length - 1]; } });"
+       "console.log(JSON.stringify({ ok: jamesAppProblem(),"
+       " others: bad((a) => { a.plugins.others = true; }), noPlugins: bad((a) => { delete a.plugins; }), stranger: bad((a) => { a.plugins.own.push('no-such-plugin'); }), noLanding: bad((a) => { a.plugins.own = a.plugins.own.filter((f) => f !== 'hub-landing'); }),"
+       " console: bad((a) => { a.settings.console = true; }), noSettings: bad((a) => { delete a.settings; }), noTab: bad((a) => { delete a.settings.tab; }),"
+       " noAsset: bad((a) => { a.look.assets = a.look.assets.filter((x) => x.type !== 'settings'); }), notDefault: bad((a) => { delete a.look.defaults.settings; }),"
+       " dev: jamesPluginsProblem({ app, plugins: { on: [...own, 'theme-manager'], switchedOff: [] } }, own), silent: !!jamesPluginsProblem({ app: null }, own), clean: jamesPluginsProblem({ app, plugins: { on: own, switchedOff: [] } }, own),"
+       " held, calls: calls.length, call: calls[0] === `exec axhub-james-web curl -fs ${JAMES_APP_URL}`,"
+       " never: holdJamesPlugins({ tries: 2, waitMs: 0, run: () => ({ status: 1, stdout: '' }) }) }));")
+_d = _sp.run(["node", "--input-type=module", "-e", _js], capture_output=True, text=True, cwd=REPO, timeout=60)
+_o = json.loads(_d.stdout) if _d.returncode == 0 else {"err": _d.stderr[-400:]}
+check(_o.get("ok") == "" and all(_o[k] is True for k in ("others", "noPlugins", "stranger", "noLanding")),
+      "install.mjs --james-web stops when the app config lets other plugins run, names a plugin that isn't there, or leaves the landing page out" + (f": {_o['err']}" if "err" in _o else ""))
+check(all(_o[k] is True for k in ("console", "noSettings", "noTab", "noAsset", "notDefault")), "and when it has no settings of its own (its tab, its settings asset as the default) or keeps the Dev Console's")
+check("theme-manager" in _o["dev"] and _o["silent"] is True and _o["clean"] == "", "a container that still runs a Dev Console plugin, or doesn't say which app it is, fails the installer's check")
+check(_o["held"] == {"ok": True, "on": _own, "switchedOff": ["build-studio"]} and _o["calls"] == 3 and _o["call"] is True and _o["never"] == {"ok": False, "why": "no answer"},
+      "after the pages are up the installer asks the container (waiting until it answers) and passes only when just James's own plugins are on")
+_d = _sp.run(["node", str(HERE / "install.mjs"), "--james-web", "--dry-run"], capture_output=True, text=True, cwd=REPO, timeout=60)
+check(_d.returncode == 0 and "no Dev Console plugin" in _d.stderr and "docker exec axhub-james-web curl -fs http://127.0.0.1:7090/api/plugins/hub-landing/device/app" in _d.stderr,
+      "the dry run says the pages run no Dev Console plugin and how that is checked")
 
 # ── Brett's admin login (Dec 20 2026): admin / admin, a new password right then, an access log only admin sees ─────
 print("admin login and access log")

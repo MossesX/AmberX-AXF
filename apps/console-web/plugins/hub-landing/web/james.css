@@ -10,3 +10,5 @@
 :root[data-axp-hub-app] .fx-shell > .fx-region--toolbar { display: none }
 /* The only right-click menu is James's own: the Dev Console's menu box never shows. */
 :root[data-axp-hub-app] .fx-ctx:not([data-axp-hub-ctx]) { display: none }
+/* No Dev Console settings gear above his pages (it names Settings → Plugins, which his app does not have). */
+:root[data-axp-hub-app] .cw-plugin-host__bar { display: none }

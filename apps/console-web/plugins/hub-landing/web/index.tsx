@@ -5,6 +5,7 @@ import { startHubApp } from './app';
 import { BackupsPanel } from './backups';
 import { JamesHubPanel } from './desktop';
 import { JAMES_CTX_SLOT, JamesContextMenu, startJamesApp } from './jamesContextMenu';
+import { startJamesSettings } from './jamesSettings';
 import { appMenu } from './menu';
 import { LANDING_TITLE, LANDING_VIEW, LandingPage, LandingSettingsPanel, registerLandingActions } from './landing';
 
@@ -13,7 +14,8 @@ import { LANDING_TITLE, LANDING_VIEW, LandingPage, LandingSettingsPanel, registe
  * himself on the page (title, text, theme colours, logo and picture from his Files, links and sections), or the
  * desktop launcher he can flip to instead (desktop.tsx). In his pages container the app is his own (app.ts,
  * jamesContextMenu.tsx, assets/james-app.json): no application menu, no top banner, no widgets, no toolbar, its own
- * look and its own right-click menu; none of the Dev Console's assets. Its page, nav entry, menu entries, commands and settings tab are its own, so turning it off removes them all.
+ * look and its own right-click menu; none of the Dev Console's assets. No Dev Console plugin runs there and none of
+ * the Dev Console's settings interface: its settings are one small tab of its own (jamesSettings.tsx). Its page, nav entry, menu entries, commands and settings tab are its own, so turning it off removes them all.
  */
 
 const FOLDER = 'hub-landing';
@@ -24,7 +26,9 @@ export const plugin: AxfWebLibrary = {
   version: '1.0.0',
   // startHubApp: in James's pages container the app is his own (assets/james-app.json), so no application menu there.
   // startJamesApp: and no banner, widgets or toolbar, its own look and its own right-click menu (jamesContextMenu.tsx).
-  register: (rt) => { registerLandingActions(rt); startHubApp(rt); startJamesApp(rt); },
+  // startJamesSettings: and no Dev Console plugin and no Dev Console settings tab, one small settings tab of its own
+  // (jamesSettings.tsx). The settings tab and panels below are Brett's console's; in James's app they are taken off.
+  register: (rt) => { registerLandingActions(rt); startHubApp(rt); startJamesApp(rt); startJamesSettings(rt); },
   // James's own right-click menu sits over the page frame; it draws nothing outside James's app.
   slots: { [JAMES_CTX_SLOT]: [{ id: 'hub-landing.james-context', render: () => <JamesContextMenu /> }] },
   appMenu,
