@@ -318,7 +318,7 @@ def approvals_page(approval_id: Any = "") -> str:
 
 def console_link(url: Any) -> Any:
     """A link to one of the hub's own pages (an approval's page or `approvalUrl`, the approvals list or log, the
-    account page, a handoff, any `#/<route>` of the old hub web app) → the same page in the console, so nothing sent
+    account page, the Apps page, a handoff, any `#/<route>` of the old hub web app) → the same page in the console, so nothing sent
     to the phone needs the hub's UI. The hub's files and feeds (`.json`, downloads, sign-in) and every other link are
     returned as given. Never raises."""
     if not isinstance(url, str) or not url.startswith("https://"):
@@ -339,6 +339,8 @@ def console_link(url: Any) -> Any:
         if path.startswith(f"{APPROVALS_PATH}/") and RE_APPROVAL_ID.match(path[len(APPROVALS_PATH) + 1:]):
             aid = path[len(APPROVALS_PATH) + 1:]
             return f"{svc.origin()}/#/approvals/{aid}{q}" if q else approvals_page(aid)  # `?do=` keeps its pick
+        if path == "/apps" and not q:
+            return svc.app_url()  # the hub's old Apps page; its files (/apps/download/…, apps.json) stay as given
         if path == "/auth/account":
             return f"{svc.origin()}/#/account"
         if path == "/handoff" or (path.startswith("/handoff/") and RE_RUN_ID.match(path[9:])):

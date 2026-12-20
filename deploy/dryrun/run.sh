@@ -13,6 +13,8 @@ cp -a "$REPO/." "$STATE/axf"
 cp "$INST" "$STATE/axf/deploy/install-console.sh"
 # the host doctor is not part of what is compared (it reads this machine); replace it with a logger
 printf '#!/usr/bin/env bash\necho "=== console-doctor $*" >> "$HARNESS_LOG"\n' > "$STATE/axf/deploy/console-doctor.sh"
+# the axHub web UI retirement writes into the real proxy folder: not part of what is compared either
+printf '#!/usr/bin/env bash\necho "=== axhub-web-retire $*" >> "$HARNESS_LOG"\n' > "$STATE/axf/deploy/axhub-web-retire.sh"
 mkdir -p "$STATE/axf/.git" "$STATE/axf/.axf-console"
 for v in "$@"; do case "$v" in PRE_WALL=*) echo "${v#PRE_WALL=}" > "$STATE/axf/.axf-console/wall";; PRE_SECRET=*) printf '%s' "${v#PRE_SECRET=}" > "$STATE/axf/.axf-console/wall-secret"; chmod 600 "$STATE/axf/.axf-console/wall-secret";; PRE_WALL_USERS=*) echo "${v#PRE_WALL_USERS=}" > "$STATE/axf/.axf-console/wall-users";; esac; done
 printf 'AXF_TOKEN=tok123tok123tok123tok123tok12345\nGITHUB_TOKEN=ghp_fake\nDOMAIN=console.amberxai.com\n' > "$STATE/axf/.axf-console/env"

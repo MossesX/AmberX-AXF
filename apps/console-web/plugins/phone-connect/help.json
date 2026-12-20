@@ -68,7 +68,7 @@
       {
         "target": "send-install-link",
         "title": "Send install link",
-        "text": "Shown when this phone runs an older Phone Connect app than the current one and the new build is on axHub. Opens the axHub Apps page on the phone, where Download installs the new app over the old one; the phone keeps its pairing.",
+        "text": "Shown when this phone runs an older Phone Connect app than the current one and the new build is on the console's Apps page. Opens that page on the phone, where Download installs the new app over the old one; the phone keeps its pairing.",
         "kind": "button"
       },
       {

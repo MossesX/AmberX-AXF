@@ -285,6 +285,12 @@ axf_cron_file axf-claude-token-save "* * * * * root T=$DIR/deploy/claude-token-s
 axf_cron_file axf-console-nightly "* * * * * root N=$DIR/deploy/console-nightly.mjs; [ -f \$N ] && DIR=$DIR NAME=$NAME flock -n /run/axf-console-nightly.lock node \$N run >> /var/log/axf-console-nightly.log 2>&1"
 # Host report for the console's systems check (mosh, Claude Code, cron, Docker…): every 15 minutes, report only.
 axf_cron_file axf-doctor "*/15 * * * * root DIR=$DIR NAME=$NAME bash $DIR/deploy/console-doctor.sh --report >/dev/null 2>&1"
+# The axHub web UI is retired (Dec 20 2026): its pages are console screens, so the hub's page addresses open this
+# console and the old axhub-web container, update script and cron come off the host. The hub itself is not touched.
+# Safe to re-run; a redirect that doesn't answer is taken away again and leaves everything as it was.
+if axf_coolify_proxy_running && [ -f "$DIR/deploy/axhub-web-retire.sh" ]; then
+  CONSOLE_DOMAIN="$DOMAIN" bash "$DIR/deploy/axhub-web-retire.sh" </dev/null || say "axHub web UI not retired yet (see above); the systems check keeps showing it"
+fi
 DIR="$DIR" NAME="$NAME" bash "$DIR/deploy/console-doctor.sh" --report </dev/null || true
 
 # deploy-log@1: what is live on the console now

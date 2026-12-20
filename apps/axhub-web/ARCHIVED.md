@@ -28,11 +28,17 @@ The last live version is commit `001611f987760f132367cb92ed40436102224d8b` (main
 longer builds or tests it, and no catalog plugin installs into it. Restore it from that commit with
 `git checkout 001611f987760f132367cb92ed40436102224d8b -- apps/axhub-web`.
 
-## Retire on the VPS
+## Retired on the VPS (Dec 20 2026)
 
-The systems check shows **axHub web app retired (VPS clean-up)** until the container is gone:
-`bash /opt/axf/deploy/console-doctor.sh --fix host-axhub-web-retired` (or `docker rm -f axhub-web && rm -f
-/etc/cron.d/axhub-web /usr/local/bin/axhub-web-update`). Rollback: `bash /opt/axf/apps/axhub-web/deploy/install.sh`.
+The web UI is off the VPS and its web addresses open the console: `deploy/axhub-web-retire.sh`, which the console's
+own deploy runs (and `bash /opt/axf/deploy/console-doctor.sh --fix host-axhub-web-retired`). It adds one redirect to
+the proxy (GET `/` and `/index.html` on the hub's host go to the console; the hub already sends its page paths to
+`/#/<route>`, the browser keeps that part and the console opens the same page from it), checks that it answers, then
+removes the `axhub-web` container, its image, update script and cron. The hub itself is not touched: `/mcp`, sign-in,
+approvals, jobs, data feeds, OAuth and downloads answer as before. The systems check shows **axHub web UI retired**
+amber until both halves are done.
+
+Rollback: `bash /opt/axf/deploy/axhub-web-retire.sh --undo`, then `bash /opt/axf/apps/axhub-web/deploy/install.sh`.
 
 Deleting this folder from the repo is a follow-up: about 60 framework files still list it (schemas' app lists, shared
 assets, fixtures, a Kotlin conformance test), and those are contract changes for their own step.
