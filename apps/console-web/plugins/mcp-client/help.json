@@ -1,0 +1,48 @@
+{
+  "$axf": "asset@1",
+  "type": "help",
+  "id": "mcp-client-help",
+  "name": "MCP client help",
+  "version": "0.1.0",
+  "description": "Help mode entries for the MCP client plugin's Change password page (James's hub account).",
+  "author": "AmberX AXF",
+  "tags": [
+    "help"
+  ],
+  "data": {
+    "scope": "plugin:mcp-client",
+    "entries": [
+      {
+        "target": "change-password",
+        "title": "Change password",
+        "text": "Saves your new hub password at once. You stay signed in here; every other browser and phone is signed out and needs the new password.",
+        "kind": "button"
+      },
+      {
+        "target": "current-password",
+        "title": "Current password",
+        "text": "The password you sign in to your hub with now. A wrong one is refused and nothing changes.",
+        "kind": "field"
+      },
+      {
+        "target": "new-password",
+        "title": "New password",
+        "text": "The password you want from now on: at least 8 characters, 12 or more is better, and not the same as the current one.",
+        "kind": "field"
+      },
+      {
+        "target": "new-password-again",
+        "title": "New password again",
+        "text": "Type the new password once more, so a typo can't lock you out.",
+        "kind": "field"
+      },
+      {
+        "target": "try-again",
+        "title": "Try again",
+        "text": "Reads your account from your hub again, for example after you signed in again.",
+        "kind": "button"
+      }
+    ],
+    "intros": []
+  }
+}

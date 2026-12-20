@@ -6,12 +6,13 @@
   "kind": "module",
   "apiLevel": 1,
   "author": "Brett",
-  "description": "Connect the console to other MCP servers (Streamable HTTP) through the framework's MCP client library (ai.amberx.axf.mcp): browse their tools, resources and prompts, call tools, and keep a call log. Servers are managed in Settings → Plugins → MCP servers; tokens stay on the console server. James's hub (Files, Gallery and share links, Landing page, ChatGPT connector) moved to plugins of its own in Dec 2026.",
+  "description": "Connect the console to other MCP servers (Streamable HTTP) through the framework's MCP client library (ai.amberx.axf.mcp): browse their tools, resources and prompts, call tools, and keep a call log. Servers are managed in Settings → Plugins → MCP servers; tokens stay on the console server. James's hub (Files, Gallery and share links, Landing page, ChatGPT connector) moved to plugins of its own in Dec 2026. Also a Change password page for James's hub account (his menu and his settings), through his hub's own account API.",
   "targets": [
     "axf-console"
   ],
   "provides": [
     "view:mcp",
+    "view:mcp-account",
     "settings-tab:mcp"
   ],
   "scopes": [
@@ -27,7 +28,8 @@
     "dataDir": ".axf-console/plugins/mcp-client",
     "env": [
       "AXF_MCP_SERVERS",
-      "AXF_MCP_TIMEOUT"
+      "AXF_MCP_TIMEOUT",
+      "AXF_MCP_HUB_URL"
     ],
     "mentions": [
       "CLAUDE.md",
