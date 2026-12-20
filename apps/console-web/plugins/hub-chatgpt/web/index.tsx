@@ -1,7 +1,8 @@
+import type { AxfRuntime } from '@console/axf/core';
 import type { AxfWebLibrary } from '@console/axf/react/library';
 import { PluginLifecyclePanel } from '@console/pluginLifecycle';
 import { appMenu } from './menu';
-import { CHATGPT_TITLE, CHATGPT_VIEW, ChatgptSetupPage, registerChatgptActions } from './chatgpt-setup';
+import { CHATGPT_TITLE, CHATGPT_VIEW, ChatgptSetupPage, chatgptApi, registerChatgptActions } from './chatgpt-setup';
 
 /*
  * The ChatGPT connector for James's hub (split out of the MCP client plugin, Dec 2026): a ChatGPT-compatible MCP
@@ -12,11 +13,38 @@ import { CHATGPT_TITLE, CHATGPT_VIEW, ChatgptSetupPage, registerChatgptActions }
 
 const FOLDER = 'hub-chatgpt';
 
+/*
+ * What ChatGPT needs from James goes to his hub's banner (the Banner plugin's one call: `hubbanner.post` with the item
+ * as the payload, `hubbanner.clear:<id>` when it is fixed). The banner asks through this plugin's own
+ * `mcpchatgpt.banner-check` command when it starts, so nothing here runs where there is no banner (Brett's console, or
+ * the Banner plugin switched off): not connected yet = an item with a Connect button; the connector not answering = a
+ * broken item.
+ */
+const NOT_CONNECTED = 'hub-chatgpt.connect';
+const NOT_ANSWERING = 'hub-chatgpt.down';
+
+export async function chatgptBannerCheck(rt: AxfRuntime): Promise<void> {
+  if (!rt.actions.get('hubbanner.post')) return;
+  const post = (item: Record<string, string>) => rt.dispatch('hubbanner.post', { payload: JSON.stringify({ ...item, plugin: FOLDER }) });
+  let connected: boolean;
+  try { connected = (await chatgptApi.setup()).connections.some((c) => c.connected); } catch {
+    post({ id: NOT_ANSWERING, kind: 'broken', title: "The ChatGPT connector isn't answering", text: "ChatGPT can't read your files until it is back.", fix: 'mcpchatgpt.banner-check', fixLabel: 'Try again' });
+    return;
+  }
+  rt.dispatch(`hubbanner.clear:${NOT_ANSWERING}`);
+  if (connected) rt.dispatch(`hubbanner.clear:${NOT_CONNECTED}`);
+  else post({ id: NOT_CONNECTED, kind: 'needs', title: "ChatGPT isn't connected", text: 'Connect it so ChatGPT can search and read your files.', fix: 'mcpchatgpt.open', fixLabel: 'Connect' });
+}
+
+function registerBannerCheck(rt: AxfRuntime): void {
+  rt.actions.register('mcpchatgpt.banner-check', () => void chatgptBannerCheck(rt), { label: "ChatGPT: tell the hub's banner whether it is connected", effect: 'read' });
+}
+
 export const plugin: AxfWebLibrary = {
   id: 'ai.amberx.axf.console.hub-chatgpt',
   label: 'ChatGPT connector',
   version: '1.0.0',
-  register: (rt) => { registerChatgptActions(rt); },
+  register: (rt) => { registerChatgptActions(rt); registerBannerCheck(rt); },
   appMenu,
   // design-ok: no page head. The pages moved unchanged from the MCP client plugin (Dec 2026 split: same pages for
   // James); adding page heads is a visible change that goes through UI Review as its own build.

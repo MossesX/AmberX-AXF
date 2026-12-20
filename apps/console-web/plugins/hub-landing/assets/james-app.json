@@ -2,7 +2,7 @@
   "$axf": "hub-app@1",
   "id": "axhub-james-web",
   "name": "James's hub",
-  "description": "The app config of James's pages container (axhub-james-web, assets/james-hub.compose.yml). The container is built from the Dev Console's code but is its own app, and it uses none of the Dev Console's assets: no top banner and no plugin banners, no widgets, no toolbar, no application menu and no plugin's application-menu items on any page. Its right-click (long-press) menu is its own (contextMenu.asset, drawn by web/jamesContextMenu.tsx): only James's own actions, nothing from the Dev Console or its plugins. Its look is its own too (look.assets: a skin with a light and a dark colour theme, a style theme and a layout made for this app only), so changing a Dev Console skin or asset never changes it; colour themes tagged for this app by one of its own plugins that is switched on (look.from) count as its own too, so James picks his colours from the Themes plugin. The navigation menu stays and nothing in it points at Brett's console. The container names this file in AXF_HUB_APP; the page reads it from the plugin's open route (device/app); web/app.ts applies the application menu and web/jamesContextMenu.tsx the rest. It runs no Dev Console plugin (plugins.own are the only plugins switched on in the container) and none of the Dev Console's settings interface: its settings interface is its own (drawn through the settings asset in look.assets, with the level toolbar): one tab with what matters to his app (settings.tab), and a Plugins section with exactly one tab for every plugin installed in his hub (settings.plugins), each showing only that plugin's own part for James. A plugin that is switched off has no tab. Nothing of Brett's is in it: no admin login, no admin password, no install or uninstall.",
+  "description": "The app config of James's pages container (axhub-james-web, assets/james-hub.compose.yml). The container is built from the Dev Console's code but is its own app, and it uses none of the Dev Console's assets: no top banner and no plugin banners of the Dev Console (the only banner is the app's own, from its Banner plugin, and it shows only when something needs James), no widgets, no toolbar, no application menu and no plugin's application-menu items on any page. Its right-click (long-press) menu is its own (contextMenu.asset, drawn by web/jamesContextMenu.tsx): only James's own actions, nothing from the Dev Console or its plugins. Its look is its own too (look.assets: a skin with a light and a dark colour theme, a style theme and a layout made for this app only), so changing a Dev Console skin or asset never changes it; colour themes tagged for this app by one of its own plugins that is switched on (look.from) count as its own too, so James picks his colours from the Themes plugin. The navigation menu stays and nothing in it points at Brett's console. The container names this file in AXF_HUB_APP; the page reads it from the plugin's open route (device/app); web/app.ts applies the application menu and web/jamesContextMenu.tsx the rest. It runs no Dev Console plugin (plugins.own are the only plugins switched on in the container) and none of the Dev Console's settings interface: its settings interface is its own (drawn through the settings asset in look.assets, with the level toolbar): one tab with what matters to his app (settings.tab), and a Plugins section with exactly one tab for every plugin installed in his hub (settings.plugins), each showing only that plugin's own part for James. A plugin that is switched off has no tab. Nothing of Brett's is in it: no admin login, no admin password, no install or uninstall.",
   "scope": "app:axhub-james-web",
   "banner": {
     "show": false,
@@ -398,10 +398,11 @@
       "hub-gallery",
       "hub-chatgpt",
       "hub-themes",
+      "hub-banner",
       "mcp-client"
     ],
     "others": false,
-    "why": "James's own hub plugins: his start screens (landing page, desktop, shell), Files, Gallery, ChatGPT setup, Themes (his colour themes) and Change password. Every other plugin in the image is a Dev Console plugin and is switched off in this container."
+    "why": "James's own hub plugins: his start screens (landing page, desktop, shell), Files, Gallery, ChatGPT setup, Themes (his colour themes), Banner (shows only when something needs him) and Change password. Every other plugin in the image is a Dev Console plugin and is switched off in this container."
   },
   "settings": {
     "console": false,
@@ -464,6 +465,15 @@
             "hub-themes.picker"
           ],
           "about": "The colours of your whole hub: pick one of 20 ready-made themes, 10 light and 10 dark, or go back to the default."
+        },
+        "hub-banner": {
+          "label": "Banner",
+          "icon": "bell",
+          "from": "hub-banner",
+          "panels": [
+            "hub-banner.settings"
+          ],
+          "about": "The bar at the top of your hub. It shows only when something needs you: a missing key or sign-in, something broken, or something new."
         },
         "mcp-client": {
           "label": "Password",
