@@ -19,6 +19,17 @@ strangers out without keeping Brett out."). Two parts, mounted with the landing 
   POST landing/two-step/verify     { code } (or a recovery code): this hub sign-in passes step two
   POST landing/two-step/turn-off   { code } (James) or { username } (Brett's admin login)
 
+3. One front-door sign-in box (Brett, Dec 20 2026, voice: "I just want it to work in the same field."). The page's
+   one login form takes James's hub login and Brett's admin login alike: when the name and password are the admin
+   login's (server/admin_auth.py: admin / admin the first time, his own password after) it signs Brett in as admin
+   right there; anything else is James's (or any hub account's) sign-in, posted to the hub's own /auth/login form from
+   the server, and the hub's session cookie is handed to this browser, so the wall and the accounts stay axHub's.
+   Wrong tries count once, behind the same slow-down-then-pause throttle (kind "front-door").
+
+  GET  landing/front-door          { signedIn, as: admin | hub | "", user, firstLogin, passwordMin } for this browser
+  POST landing/front-door/login    { username, password } → { as: "admin", signedIn, mustChange, ticket? }
+                                   or { as: "hub", signedIn, user, next? } (next = the hub's choose-a-password page)
+
 The secret and the hashed recovery codes are kept through the data layer (data-store@1), never logged. Every try is a
 line in the admin access log (server/access_log.py), without the code.
 """
@@ -30,9 +41,12 @@ import hashlib
 import hmac
 import json
 import secrets
+import re
 import struct
 import time
+import urllib.error
 import urllib.parse
+import urllib.request
 from typing import Any, Callable
 
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -42,10 +56,13 @@ from starlette.concurrency import run_in_threadpool
 import data_store
 
 from . import access_log
-from .admin_auth import AdminError, LoginIn, is_admin
+from .admin_auth import PASSWORD_MIN as ADMIN_PASSWORD_MIN
+from .admin_auth import USER as ADMIN_USER
+from .admin_auth import AdminError, LoginIn, first_login, is_admin
 from .admin_auth import login as admin_login
+from .admin_auth import matches as admin_matches
 from .password_reset import COOKIE as HUB_COOKIE
-from .password_reset import ResetError, _session
+from .password_reset import ResetError, _session, hub_origin
 
 FOLDER = "hub-landing"
 DOC = "two-step.json"
@@ -302,7 +319,7 @@ def gate(request: Request) -> None:
     """A dependency on the page's routes: with two-step on, nothing but the sign-in routes answers until the code is given.
     Requests without a hub session (the console's token, axHub's tools) and Brett's admin login pass as before."""
     path = request.url.path
-    if "/landing/two-step" in path or "/landing/admin" in path or request.method == "OPTIONS":
+    if any(p in path for p in ("/landing/two-step", "/landing/admin", "/landing/front-door")) or request.method == "OPTIONS":
         return
     if not request.cookies.get(HUB_COOKIE):
         return
@@ -432,6 +449,84 @@ def turn_off(request: Request, response: Response, code: str, username: str) -> 
     return {"on": False, "user": name}
 
 
+# ── 3. the front door: one sign-in box for James's hub login and Brett's admin login ─────────────────────────────
+
+HUB_COOKIE_RE = re.compile(rf"(?:^|,\s*){HUB_COOKIE}=([^;,\s]+)")
+HUB_TIMEOUT = 10.0
+WRONG = "That user name and password don't match."
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):  # noqa: D401 - the hub's 303 is the answer, never followed
+        return None
+
+
+_opener = urllib.request.build_opener(_NoRedirect)
+
+
+def hub_sign_in(request: Request, username: str, password: str) -> dict[str, Any]:
+    """The hub's own sign-in form (POST /auth/login), posted from the server with the hub's Origin, as the console's
+    hub relay does. → { ok, cookies (the hub's Set-Cookie lines), cookie, next } or { ok: False, status, message }."""
+    try:
+        origin = hub_origin(request)
+    except ResetError as e:
+        return {"ok": False, "status": e.status, "message": e.message}
+    data = urllib.parse.urlencode({"username": username, "password": password, "rd": "/"}).encode()
+    req = urllib.request.Request(origin + "/auth/login", data=data, method="POST")
+    req.add_header("Content-Type", "application/x-www-form-urlencoded")
+    req.add_header("Accept", "text/html")
+    req.add_header("Origin", origin)
+    req.add_header("X-Forwarded-For", address(request))
+    try:
+        with _opener.open(req, timeout=HUB_TIMEOUT) as r:
+            status, headers = r.status, r.headers
+    except urllib.error.HTTPError as e:
+        status, headers = e.code, e.headers
+    except (urllib.error.URLError, OSError) as e:
+        return {"ok": False, "status": 502, "message": f"The hub didn't answer ({getattr(e, 'reason', e)}). Try again in a minute."}
+    lines = [v for v in (headers.get_all("Set-Cookie") or []) if v]
+    cookie = next((m.group(1) for v in lines for m in [HUB_COOKIE_RE.search(v)] if m), "")
+    where = headers.get("Location") or ""
+    if cookie and status in (302, 303):
+        nxt = ""
+        if "/auth/first" in where:  # the hub's temporary-password flow: James picks his own password there
+            nxt = where if where.startswith(origin + "/") else origin + where if where.startswith("/") else ""
+        return {"ok": True, "cookies": lines, "cookie": cookie, "next": nxt}
+    if "err=busy" in where or status == 429:
+        return {"ok": False, "status": 429, "message": "The hub is slowing sign-ins down right now. Try again in a minute."}
+    return {"ok": False, "status": 401, "message": WRONG}
+
+
+def front_door_status(request: Request) -> dict[str, Any]:
+    admin = is_admin(request)
+    user = "" if admin else hub_user(request)
+    return {"$axf": "hub-front-door@1", "signedIn": admin or bool(user), "as": "admin" if admin else "hub" if user else "",
+            "user": ADMIN_USER if admin else user, "firstLogin": first_login(), "passwordMin": ADMIN_PASSWORD_MIN}
+
+
+def front_door_login(request: Request, response: Response, username: str, password: str) -> dict[str, Any]:
+    """Brett's admin login when the name and password are its own, else the hub's sign-in. One wrong try counts once."""
+    name = (username or "").strip()
+    if not name or not password:
+        raise GuardError(400, "Type your user name and password.")
+    if admin_matches(name, password):
+        try:
+            out = admin_login(request, response, name, password)  # its own access-log lines, unchanged
+        except AdminError as e:
+            raise GuardError(e.status, e.message) from None
+        return {"as": "admin", **out}
+    hub = hub_sign_in(request, name, password)
+    if not hub["ok"]:
+        if hub["status"] == 401:
+            access_log.record("login-failed", name.lower(), False, "front door: wrong user name or password", address(request),
+                              request.headers.get("user-agent", ""))
+        raise GuardError(hub["status"], hub["message"])
+    for line in hub["cookies"]:
+        response.headers.append("set-cookie", line)
+    _who.pop(_cookie_id(hub["cookie"]), None)
+    return {"as": "hub", "signedIn": True, "user": name.lower(), "next": hub["next"]}
+
+
 # ── routes ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 def _http(e: GuardError) -> HTTPException:
@@ -453,6 +548,21 @@ async def post_admin_login(request: Request, response: Response, body: LoginIn) 
         raise _http(e) from None
     except AdminError as e:
         raise HTTPException(e.status, e.message) from None
+
+
+@router.get("/landing/front-door")
+async def get_front_door(request: Request) -> dict[str, Any]:
+    return await run_in_threadpool(front_door_status, request)
+
+
+@router.post("/landing/front-door/login")
+async def post_front_door(request: Request, response: Response, body: LoginIn) -> dict[str, Any]:
+    """The page's one sign-in box: Brett's admin login or James's hub login, from the same two fields."""
+    try:
+        return await guarded(request, "front-door", lambda: front_door_login(request, response, body.username, body.password),
+                             lambda e: isinstance(e, GuardError) and e.status == 401)
+    except GuardError as e:
+        raise _http(e) from None
 
 
 class CodeIn(BaseModel):

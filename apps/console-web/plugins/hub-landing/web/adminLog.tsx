@@ -7,7 +7,7 @@
  *
  * Framework controls and engine classes only (Button, Container, Note, TextField, Chip; fx-row, fx-stack, fx-table).
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { Button, Chip, Container, Note, TextField, useRuntime } from '@console/axf/react';
 import { LoadingSkeleton } from '@console/emptyState';
 import { pluginApi } from '@console/plugins';
@@ -16,6 +16,20 @@ const FOLDER = 'hub-landing';
 const TITLE = 'Admin login';
 const api = pluginApi(FOLDER, 'The landing page', { tokenHome: 'Home → Console token' });
 const say = (e: unknown, fallback: string): string => (e instanceof Error && e.message ? e.message : fallback);
+
+/**
+ * Walled (Brett, Dec 20 2026: "Keep it walled"): while this browser is signed in only with the admin login (no hub
+ * session of its own), the landing page shows AdminHome instead of James's page, and the shell draws none of James's
+ * pages. The server refuses James's files and galleries to the admin login too (server/hub_files.py, admin_wall).
+ */
+let adminOnlyNow = false;
+const adminListeners = new Set<() => void>();
+export const adminOnly = {
+  get: (): boolean => adminOnlyNow,
+  set: (v: boolean): void => { if (v === adminOnlyNow) return; adminOnlyNow = v; for (const l of adminListeners) l(); },
+  subscribe: (l: () => void) => { adminListeners.add(l); return () => { adminListeners.delete(l); }; },
+};
+export const useAdminOnly = (): boolean => useSyncExternalStore(adminOnly.subscribe, adminOnly.get);
 
 export interface AdminStatus { signedIn: boolean; user: string; firstLogin: boolean; passwordMin: number }
 export interface AccessLine { at: string; event: string; user: string; ok: boolean; detail: string; ip: string; agent: string }
@@ -27,7 +41,10 @@ export const adminApi = {
   password: (body: { ticket?: string; current?: string; password: string; confirm: string }) => api.post<AdminStatus>('landing/admin/password', body),
   logout: () => api.post<{ signedIn: boolean }>('landing/admin/logout', {}),
   log: (limit = 500) => api.call<{ log: AccessLine[] }>(`landing/admin/log?limit=${limit}`),
+  access: () => api.call<AccessAnswer>('landing/access'),
+  resetPassword: (body: { username: string; password: string; confirm: string }) => api.post<{ ok: boolean; message: string }>('landing/access/reset-password', body),
 };
+interface AccessAnswer { admin: boolean; accounts: { username: string; resettable: boolean }[] | null; tempPasswordMin?: number }
 
 /** The new-password form: on the first sign-in (with its ticket) or later (with the current password). */
 function NewPassword({ ticket, min, onDone, onCancel }: { ticket?: string; min: number; onDone: () => void; onCancel?: () => void }) {
@@ -95,7 +112,7 @@ function AccessLog() {
   );
 }
 
-export function AdminPanel() {
+export function AdminPanel({ onSignedOut }: { onSignedOut?: () => void } = {}) {
   const rt = useRuntime();
   const [st, setSt] = useState<AdminStatus | null>(null);
   const [error, setError] = useState('');
@@ -121,6 +138,7 @@ export function AdminPanel() {
   const signOut = async () => {
     try { await adminApi.logout(); } catch { /* the cookie ends anyway at its expiry */ }
     setChanging(false); await load();
+    onSignedOut?.();
   };
   const done = () => { setTicket(''); setChanging(false); void load(); };
   if (error && !st) return <Note tone="danger">{error}</Note>;
@@ -148,6 +166,59 @@ export function AdminPanel() {
       </div>
       {changing && <NewPassword min={st.passwordMin} onDone={done} onCancel={() => setChanging(false)} />}
       <AccessLog />
+    </div>
+  );
+}
+
+/**
+ * Resetting James's password from the admin panel: a temporary password he changes at his next sign-in. The hub
+ * decides who may (server/password_reset.py carries this browser's own hub session); without a hub admin session
+ * here it says so instead of drawing a form that can't work.
+ */
+function ResetJames() {
+  const rt = useRuntime();
+  const [acc, setAcc] = useState<AccessAnswer | null>(null);
+  const [who, setWho] = useState('james');
+  const [pw, setPw] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => { void adminApi.access().then(setAcc, () => setAcc({ admin: false, accounts: null })); }, []);
+  const reset = async () => {
+    setBusy(true); setError('');
+    try {
+      const r = await adminApi.resetPassword({ username: who.trim(), password: pw, confirm });
+      setPw(''); setConfirm('');
+      rt.toast(r.message, 'success', TITLE);
+    } catch (e) { setError(say(e, 'The password wasn\'t reset.')); }
+    setBusy(false);
+  };
+  const names = (acc?.accounts ?? []).filter((a) => a.resettable).map((a) => a.username);
+  return (
+    <Container title="Reset James's password" icon="key">
+      {!acc && <LoadingSkeleton rows={2} label="Loading the hub's accounts" />}
+      {acc && !acc.admin && <Note>Resetting a password needs a hub admin sign-in on this browser as well: the hub checks that itself. Sign in on the hub with your own hub account, then come back here.</Note>}
+      {acc?.admin && (
+        <form className="fx-stack" aria-label="Reset a password" onSubmit={(e) => { e.preventDefault(); void reset(); }}>
+          <TextField label="Account" value={who} onChange={setWho} hint={names.length ? `Can be reset: ${names.join(', ')}` : undefined} />
+          <TextField label="Temporary password" type="password" value={pw} onChange={setPw} autoComplete="new-password" hint={`At least ${acc.tempPasswordMin ?? 8} characters; they pick their own at the next sign-in.`} />
+          <TextField label="Temporary password again" type="password" value={confirm} onChange={setConfirm} autoComplete="new-password" error={error || undefined} />
+          <div className="fx-row fx-row--wrap">
+            <Button type="submit" tone="primary" icon="key" id="hub-landing-admin-reset-password" busy={busy} disabled={!who.trim() || !pw || !confirm}>Reset password</Button>
+          </div>
+        </form>
+      )}
+    </Container>
+  );
+}
+
+/** Where the admin login lands on James's hub: the admin panel only (log, admin password, James's password reset). */
+export function AdminHome({ done }: { done: () => void }) {
+  return (
+    <div className="fx-stack fx-stack--lg" data-axf-target="panel:mcplanding.admin-home">
+      <Note>Signed in as admin. This is the admin panel: James's files and galleries aren't shown here. Sign out to see the sign-in box again.</Note>
+      <Container title={TITLE} icon="shield"><AdminPanel onSignedOut={done} /></Container>
+      <ResetJames />
     </div>
   );
 }

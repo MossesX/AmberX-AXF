@@ -13,6 +13,9 @@ which only this login can read. The log is never turned off or cleared.
   POST landing/admin/logout     ends this browser's admin session
   GET  landing/admin/log        the access log, newest first (admin session only; James's view never gets it)
 
+The same login also works from the page's one front-door sign-in box (server/login_guard.py, landing/front-door):
+when the name and password typed there are the admin login's, it signs in here through login() below.
+
 The password is stored as a salted PBKDF2 hash through the data layer, never in clear and never logged. The session
 is an HttpOnly cookie signed with a key kept beside the hash; a password change ends every earlier session.
 """
@@ -125,6 +128,12 @@ def _verify(token: str, purpose: str) -> bool:
             and int(claims.get("exp") or 0) > time.time() and int(claims.get("v") or 0) == int(doc.get("version") or 0))
 
 
+def matches(username: str, password: str) -> bool:
+    """True when the name and password are the admin login's (admin / admin the first time, then his own). Logs nothing:
+    the front door (server/login_guard.py) asks this first, then signs in through login(), which logs."""
+    return (username or "").strip().lower() == USER and _password_ok(_doc(), password or "")
+
+
 def is_admin(request: Request) -> bool:
     return _verify(request.cookies.get(COOKIE, ""), "session")
 
@@ -165,7 +174,7 @@ def _session_cookie(request: Request, response: Response, doc: dict[str, Any]) -
 
 def audit(request: Request) -> None:
     """A dependency on the page's routes: a change made while signed in as admin is an admin action, so it is logged."""
-    if request.method in ("GET", "HEAD", "OPTIONS") or "/landing/admin" in request.url.path:
+    if request.method in ("GET", "HEAD", "OPTIONS") or "/landing/admin" in request.url.path or "/landing/front-door" in request.url.path:
         return
     if is_admin(request):
         _log(request, "action", True, f"{request.method} {request.url.path}")

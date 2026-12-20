@@ -348,6 +348,30 @@
         "title": "Turn off for",
         "text": "Brett's admin login only: turns two-step sign-in off for that account, for when its phone and recovery codes are lost.",
         "kind": "button"
+      },
+      {
+        "target": "account",
+        "title": "Account",
+        "text": "Whose password to reset on this hub, usually james. Admin accounts can't be reset from here.",
+        "kind": "field"
+      },
+      {
+        "target": "temporary-password",
+        "title": "Temporary password",
+        "text": "A temporary password for that account. They pick their own at their next sign-in.",
+        "kind": "field"
+      },
+      {
+        "target": "temporary-password-again",
+        "title": "Temporary password again",
+        "text": "Type the temporary password once more, so a typo can't slip in.",
+        "kind": "field"
+      },
+      {
+        "target": "reset-password",
+        "title": "Reset password",
+        "text": "Sets the temporary password on the hub. The hub checks that you're signed in there as a hub admin.",
+        "kind": "button"
       }
     ],
     "intros": []

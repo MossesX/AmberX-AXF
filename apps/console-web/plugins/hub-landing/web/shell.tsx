@@ -16,6 +16,7 @@ import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import type { AxfRuntime, MenuItem } from '@console/axf/core';
 import { Icon, IconButton, MenuList, Note, useAxfState, useRuntime } from '@console/axf/react';
 import { LANDING_VIEW, LandingSettingsPanel, landingPage, type Landing } from './landing';
+import { useAdminOnly } from './adminLog';
 import './shell.css';
 
 export const SHELL_TITLE = 'Shell';
@@ -220,8 +221,11 @@ export function ShellPage() {
   const pages = shellPages(rt);
   const page = pages.find((p) => p.id === s.page) ?? pages[0];
   const narrow = 'data-fx-narrow' in rt.viewportAttrs();
+  const walled = useAdminOnly();
   // the first page shows at once (Photos and Videos run their command when picked)
   useEffect(() => { if (page && !shell.mounted.includes(keyOf(page))) setShell({ page: page.id, mounted: mount(keyOf(page)) }); }, [page]);
+  // walled: signed in only as admin, the shell draws none of James's pages (Files, Media, ChatGPT, Settings)
+  if (walled) return <Note>Signed in as admin: James's pages aren't shown to the admin login. Open the landing page for the admin panel.</Note>;
   if (!page) return <Note tone="warning">Nothing to show in the shell yet: Files, the Gallery and the ChatGPT setup are all off.</Note>;
   const entries = navEntries(pages);
   const showing = keyOf(page);

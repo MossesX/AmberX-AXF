@@ -10,6 +10,10 @@
  * TextField, SelectField, Switch, Container, Meter, Note; fx-row, fx-stack), phone first. Every button is a
  * console-control@1 target by itself, every field one this page registers (`setting:mcplanding.<id>`), and every
  * action is a command by name (`function:mcplanding.<x>`, registerLandingActions).
+ *
+ * The front door (Brett, Dec 20 2026: "I just want it to work in the same field."): on James's own address, a browser
+ * signed in neither on his hub nor as admin gets one sign-in box. Its two fields take James's hub login and Brett's
+ * admin login alike (server/login_guard.py, landing/front-door): no second tab, link or screen.
  */
 import { useCallback, useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import type { AxfRuntime } from '@console/axf/core';
@@ -19,6 +23,7 @@ import { pluginApi } from '@console/plugins';
 import { FILES_VIEW, filesOn, formatBytes, type FileRow, type Storage } from './hubFiles';
 import { DesktopPage, HomeSwitch, registerDesktopActions, setHome, type Desktop, type Home } from './desktop';
 import { LAUNCHER_ATTR, ShellPage, registerShellActions } from './shell';
+import { AdminHome, adminApi, adminOnly } from './adminLog';
 
 export const LANDING_VIEW = 'mcp-landing';
 export const LANDING_TITLE = 'Landing page';
@@ -177,6 +182,10 @@ export function registerLandingActions(rt: AxfRuntime): void {
       void saveNow(rt, { links: l.links.filter((x) => x !== link) }, `${link.label} removed.`);
     });
   }, { label: 'Landing page: remove a link (its name)', params: true, effect: 'destructive' });
+  rt.actions.register('mcplanding.sign-in', () => {
+    if (frontDoor.submit) frontDoor.submit();
+    else { open(); rt.toast('Type your user name and password on the sign-in box first.', 'info', SIGN_IN_TITLE); }
+  }, { label: 'Landing page: sign in with the user name and password typed in the sign-in box (James or admin)', effect: 'write' });
   rt.actions.register('mcplanding.settings', () => rt.dispatch('settings.open:hub-landing'), { label: 'Open the landing page settings', effect: 'navigate' });
   registerDesktopActions(rt);
   registerShellActions(rt, setHome);
@@ -461,12 +470,102 @@ export function TwoStepSetup() {
   );
 }
 
+/* ---------- the front door: one sign-in box for James's hub login and Brett's admin login ---------- */
+
+const SIGN_IN_TITLE = 'Sign in';
+export interface FrontDoorStatus { signedIn: boolean; as: 'admin' | 'hub' | ''; user: string; firstLogin: boolean; passwordMin: number }
+interface FrontDoorAnswer { as: 'admin' | 'hub'; signedIn: boolean; mustChange?: boolean; ticket?: string; next?: string }
+export const frontDoorApi = {
+  get: () => api.call<FrontDoorStatus>('landing/front-door'),
+  login: (username: string, password: string) => api.post<FrontDoorAnswer>('landing/front-door/login', { username, password }),
+};
+/** What the sign-in command runs: the box on screen sets it, so voice, REST and MCP press the same Sign in. */
+const frontDoor: { submit: (() => void) | null } = { submit: null };
+
+/** True on one of the landing page's own addresses (james.amberxai.com by default), where the front door shows. */
+async function onLandingHost(): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  const l = await landingPage.load();
+  return !!l && l.openOn.hosts.includes(window.location.hostname.toLowerCase());
+}
+
+function FrontDoor({ min, done }: { min: number; done: () => void }) {
+  const rt = useRuntime();
+  const [user, setUser] = useState('');
+  const [pw, setPw] = useState('');
+  const [ticket, setTicket] = useState('');
+  const [pw1, setPw1] = useState('');
+  const [pw2, setPw2] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const signIn = async () => {
+    if (busy || !user.trim() || !pw) return;
+    setBusy(true); setErr('');
+    try {
+      const r = await frontDoorApi.login(user.trim(), pw);
+      setPw('');
+      if (r.as === 'admin' && r.mustChange && r.ticket) { setTicket(r.ticket); setBusy(false); return; }
+      if (r.as === 'hub') { window.location.assign(r.next || window.location.href); return; } // the wall reads the new hub session
+      rt.toast('Signed in as admin.', 'success', SIGN_IN_TITLE);
+      done();
+    } catch (e) { setErr(say(e, 'That user name and password don\'t match.')); }
+    setBusy(false);
+  };
+  const setAdminPassword = async () => {
+    setBusy(true); setErr('');
+    try { await adminApi.password({ ticket, password: pw1, confirm: pw2 }); rt.toast('Admin password set. You are signed in as admin.', 'success', SIGN_IN_TITLE); done(); } catch (e) { setErr(say(e, 'The admin password wasn\'t set.')); }
+    setBusy(false);
+  };
+  useEffect(() => { frontDoor.submit = () => void signIn(); return () => { frontDoor.submit = null; }; });
+  useControlTargets([
+    fieldTarget('front-door-user', 'Sign in: user name', () => user, (v) => { if (!v) return 'Give a user name'; setUser(v); }),
+  ], 'front-door');
+  return (
+    <div className="fx-stack fx-stack--lg" data-axf-target="panel:mcplanding.front-door">
+      <Container title={SIGN_IN_TITLE} icon="user">
+        {!ticket && (
+          <form className="fx-stack" aria-label={SIGN_IN_TITLE} onSubmit={(e) => { e.preventDefault(); void signIn(); }}>
+            <TextField label="User name" value={user} onChange={setUser} autoFocus autoComplete="username" />
+            <TextField label="Password" type="password" value={pw} onChange={setPw} autoComplete="current-password" error={err || undefined} />
+            <div className="fx-row fx-row--wrap">
+              <Button type="submit" tone="primary" icon="user" id="mcplanding-front-door-sign-in" busy={busy} disabled={!user.trim() || !pw}>Sign in</Button>
+            </div>
+          </form>
+        )}
+        {ticket && (
+          <form className="fx-stack" aria-label="Set the admin password" onSubmit={(e) => { e.preventDefault(); void setAdminPassword(); }}>
+            <Note tone="warning">First admin sign-in: set your own admin password now. admin / admin stops working once it is set.</Note>
+            <TextField label="New admin password" type="password" value={pw1} onChange={setPw1} autoFocus autoComplete="new-password" hint={`At least ${min} characters, not admin.`} />
+            <TextField label="New admin password again" type="password" value={pw2} onChange={setPw2} autoComplete="new-password" error={err || undefined} />
+            <div className="fx-row fx-row--wrap">
+              <Button type="submit" tone="primary" icon="check" id="mcplanding-front-door-admin-password" busy={busy} disabled={!pw1 || !pw2}>Set admin password</Button>
+            </div>
+          </form>
+        )}
+      </Container>
+    </div>
+  );
+}
+
 /* ---------- the page ---------- */
 
 export function LandingPage() {
-  const [step, setStep] = useState<'checking' | 'ask' | 'ok'>('checking');
-  useEffect(() => { void twoStepApi.get().then((s) => setStep(s.verified ? 'ok' : 'ask')).catch(() => setStep('ok')); }, []);
+  const [step, setStep] = useState<'checking' | 'door' | 'admin' | 'ask' | 'ok'>('checking');
+  const [min, setMin] = useState(0);
+  const check = useCallback(() => {
+    const twoStep = () => twoStepApi.get().then((s) => setStep(s.verified ? 'ok' : 'ask')).catch(() => setStep('ok'));
+    void frontDoorApi.get().then(async (d) => {
+      setMin(d.passwordMin);
+      adminOnly.set(d.as === 'admin');
+      if (d.as === 'admin') setStep('admin'); // walled: the admin login lands on the admin panel, never James's page
+      else if (!d.signedIn && await onLandingHost()) setStep('door');
+      else await twoStep();
+    }, () => twoStep());
+  }, []);
+  useEffect(check, [check]);
   if (step === 'checking') return <LoadingSkeleton rows={4} label="Loading the landing page" />;
+  if (step === 'door') return <FrontDoor min={min} done={check} />;
+  if (step === 'admin') return <AdminHome done={check} />;
   if (step === 'ask') return <TwoStepPrompt done={() => setStep('ok')} />;
   return <LandingPageBody />;
 }
