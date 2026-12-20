@@ -1,0 +1,192 @@
+{
+  "$axf": "asset@1",
+  "type": "help",
+  "id": "hub-gallery-help",
+  "name": "Gallery help",
+  "version": "1.0.0",
+  "description": "Help mode entries for James's Gallery and its share links.",
+  "author": "AmberX AXF",
+  "tags": [
+    "help"
+  ],
+  "data": {
+    "scope": "plugin:hub-gallery",
+    "entries": [
+      {
+        "target": "album-name",
+        "title": "Album name",
+        "text": "The album's name, as it shows on its tile. Each album has its own name.",
+        "kind": "field"
+      },
+      {
+        "target": "private",
+        "title": "Private",
+        "text": "A private album is seen only in your console and can't be shared. Turning an album private stops every link to it at once.",
+        "kind": "toggle"
+      },
+      {
+        "target": "pin-optional",
+        "title": "PIN (optional)",
+        "text": "4 to 12 digits. With a PIN, a private album stays locked, even in your console, until the PIN is typed.",
+        "kind": "field"
+      },
+      {
+        "target": "make-the-album",
+        "title": "Make the album",
+        "text": "Makes the new album. Then open an album, press Select and move photos or videos into it.",
+        "kind": "button"
+      },
+      {
+        "target": "earlier-in-the-list",
+        "title": "Earlier in the list",
+        "text": "Moves this album one place earlier in the albums list.",
+        "kind": "button"
+      },
+      {
+        "target": "later-in-the-list",
+        "title": "Later in the list",
+        "text": "Moves this album one place later in the albums list.",
+        "kind": "button"
+      },
+      {
+        "target": "remove-the-pin",
+        "title": "Remove the PIN",
+        "text": "Takes the PIN off this album. It stays private, but opens without the PIN.",
+        "kind": "button"
+      },
+      {
+        "target": "delete-the-album",
+        "title": "Delete the album",
+        "text": "Deletes the album. Its photos and videos stay in Files and go back to Unsorted; links to it stop working.",
+        "kind": "button"
+      },
+      {
+        "target": "share-link",
+        "title": "Share link",
+        "text": "Makes a link to this album, or to this one photo or video: open to anyone with the link, or with a password, and an optional expiry date.",
+        "kind": "button"
+      },
+      {
+        "target": "full-screen",
+        "title": "Full screen",
+        "text": "Shows the photo or video on the whole screen. Swipe or use the arrow keys to go to the next one.",
+        "kind": "button"
+      },
+      {
+        "target": "albums",
+        "title": "Albums",
+        "text": "Back to the list of albums.",
+        "kind": "button"
+      },
+      {
+        "target": "album-settings",
+        "title": "Album settings",
+        "text": "Rename this album, move it in the list, make it private, set its PIN or delete it.",
+        "kind": "button"
+      },
+      {
+        "target": "new-album",
+        "title": "New album",
+        "text": "Makes a new album, private or not.",
+        "kind": "button"
+      },
+      {
+        "target": "lock-again",
+        "title": "Lock again",
+        "text": "Locks every private album you opened with its PIN again.",
+        "kind": "button"
+      },
+      {
+        "target": "share-links",
+        "title": "Share links",
+        "text": "Every share link you made: copy it again, turn it off or on, or delete it.",
+        "kind": "button"
+      },
+      {
+        "target": "upload-photos-and-videos",
+        "title": "Upload photos and videos",
+        "text": "Choose photos and videos to upload. They land in Unsorted until you move them into an album.",
+        "kind": "button"
+      },
+      {
+        "target": "files",
+        "title": "Files",
+        "text": "Opens the Files page, where every uploaded file is listed.",
+        "kind": "button"
+      },
+      {
+        "target": "view:mcp-gallery",
+        "title": "Gallery",
+        "text": "Your photos and videos in albums: Photos and Videos tabs, a full-screen viewer, private albums and share links.",
+        "kind": "screen"
+      },
+      {
+        "target": "view:mcp-shares",
+        "title": "Share links",
+        "text": "Every share link you made to an album or a photo or video, whether it still works, and a switch to turn each one off.",
+        "kind": "screen"
+      },
+      {
+        "target": "action:mcpgallery.photos",
+        "title": "Photos",
+        "text": "Opens the Gallery on the photos.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:mcpgallery.videos",
+        "title": "Videos",
+        "text": "Opens the Gallery on the videos.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:mcpgallery.new-album",
+        "title": "New album",
+        "text": "Opens the Gallery with the new album form.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "make-another",
+        "title": "Make another",
+        "text": "Makes one more link to the same album or file, with its own password and expiry.",
+        "kind": "button"
+      },
+      {
+        "target": "needs-a-password",
+        "title": "Needs a password",
+        "text": "Off: anyone with the link can open it. On: they also need the password you set.",
+        "kind": "toggle"
+      },
+      {
+        "target": "link-password",
+        "title": "Link password",
+        "text": "The password the link asks for. At least 4 characters; send it separately from the link.",
+        "kind": "field"
+      },
+      {
+        "target": "expires-on",
+        "title": "Expires on",
+        "text": "The link stops working after this day. Leave it empty and it never expires.",
+        "kind": "field"
+      },
+      {
+        "target": "link-name",
+        "title": "Link name",
+        "text": "A name only you see, to tell your links apart (who it's for).",
+        "kind": "field"
+      },
+      {
+        "target": "make-the-link",
+        "title": "Make the link",
+        "text": "Makes the link and copies it, ready to paste.",
+        "kind": "button"
+      },
+      {
+        "target": "gallery",
+        "title": "Gallery",
+        "text": "Opens the Gallery.",
+        "kind": "button"
+      }
+    ],
+    "intros": []
+  }
+}

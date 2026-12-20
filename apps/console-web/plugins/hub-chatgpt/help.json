@@ -1,0 +1,66 @@
+{
+  "$axf": "asset@1",
+  "type": "help",
+  "id": "hub-chatgpt-help",
+  "name": "ChatGPT connector help",
+  "version": "1.0.0",
+  "description": "Help mode entries for the ChatGPT setup page.",
+  "author": "AmberX AXF",
+  "tags": [
+    "help"
+  ],
+  "data": {
+    "scope": "plugin:hub-chatgpt",
+    "entries": [
+      {
+        "target": "read-the-setup-again",
+        "title": "Refresh",
+        "text": "Reads the ChatGPT setup again: the address, what the endpoint can read and the connected apps.",
+        "kind": "button"
+      },
+      {
+        "target": "copy-the-address",
+        "title": "Copy the address",
+        "text": "Copies the MCP server URL. Paste it into ChatGPT when you create the connector (Settings, Apps & Connectors, Create).",
+        "kind": "button"
+      },
+      {
+        "target": "make-a-connect-code",
+        "title": "Make a connect code",
+        "text": "Makes a one-time code that lets one app connect to your files. Type it on the sign-in page ChatGPT opens. It works once and runs out after 15 minutes.",
+        "kind": "button"
+      },
+      {
+        "target": "disconnect",
+        "title": "Disconnect",
+        "text": "Ends this app's connection: its tokens stop working at once and it can't read your files until it is connected again with a new code.",
+        "kind": "button"
+      },
+      {
+        "target": "view:mcp-chatgpt",
+        "title": "ChatGPT",
+        "text": "Connect ChatGPT to the files in Files. ChatGPT can list, search and read them (text from PDFs, Word, spreadsheets and slides too), never change or delete them.",
+        "kind": "screen"
+      },
+      {
+        "target": "action:mcpchatgpt.code",
+        "title": "Make a connect code",
+        "text": "Opens the ChatGPT setup and makes a one-time connect code to type on ChatGPT's sign-in page.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:mcpchatgpt.copy-url",
+        "title": "Copy the MCP server address",
+        "text": "Copies the address ChatGPT connects to, to paste in as the connector's MCP server URL.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "chatgpt-connector",
+        "title": "ChatGPT connector",
+        "text": "Settings for the ChatGPT connector over your Files: install it, or uninstall it and everything it added.",
+        "kind": "tab"
+      }
+    ],
+    "intros": []
+  }
+}

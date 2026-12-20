@@ -1,0 +1,216 @@
+{
+  "$axf": "asset@1",
+  "type": "help",
+  "id": "hub-landing-help",
+  "name": "Landing page help",
+  "version": "1.0.0",
+  "description": "Help mode entries for James's landing page and its settings.",
+  "author": "AmberX AXF",
+  "tags": [
+    "help"
+  ],
+  "data": {
+    "scope": "plugin:hub-landing",
+    "entries": [
+      {
+        "target": "view:mcp-landing",
+        "title": "Landing page",
+        "text": "The page James's hub opens on. Tap Edit page to change its title, text, colour, logo, picture, links and which sections show; it saves on this hub only.",
+        "kind": "screen"
+      },
+      {
+        "target": "all-files",
+        "title": "All files",
+        "text": "Opens the Files page with every file kept on this hub.",
+        "kind": "button"
+      },
+      {
+        "target": "goes-to",
+        "title": "Goes to",
+        "text": "Where the link goes: a screen of this hub (like view:mcp-files) or a web address starting with https://.",
+        "kind": "field"
+      },
+      {
+        "target": "background",
+        "title": "Background",
+        "text": "The backdrop behind the title: plain, a card, or tinted with the page's colour. It follows the theme, light and dark.",
+        "kind": "field"
+      },
+      {
+        "target": "logo",
+        "title": "Logo",
+        "text": "A picture from your Files shown beside the title. None shows no logo.",
+        "kind": "field"
+      },
+      {
+        "target": "picture",
+        "title": "Picture",
+        "text": "A picture from your Files shown under the title. None shows no picture.",
+        "kind": "field"
+      },
+      {
+        "target": "upload-a-picture",
+        "title": "Upload a picture",
+        "text": "Opens the Files page and the file picker, so a new picture can be used as the logo or the picture.",
+        "kind": "button"
+      },
+      {
+        "target": "add-a-link",
+        "title": "Add a link",
+        "text": "Adds a new link to the page. Give it a label and where it goes, then save.",
+        "kind": "button"
+      },
+      {
+        "target": "edit-page",
+        "title": "Edit page",
+        "text": "Opens the editor on the landing page. Changes show straight away and are kept once you tap Save.",
+        "kind": "button"
+      },
+      {
+        "target": "open-on-these-addresses",
+        "title": "Open on these addresses",
+        "text": "Host names, separated by commas. When the hub is opened at one of them it starts on the landing page.",
+        "kind": "field"
+      },
+      {
+        "target": "open-on-the-landing-page-everywhere",
+        "title": "Open on the landing page everywhere",
+        "text": "Starts on the landing page whatever address the hub is opened at.",
+        "kind": "toggle"
+      },
+      {
+        "target": "save-landing-page-settings",
+        "title": "Save landing page settings",
+        "text": "Saves the addresses the hub opens on the landing page at.",
+        "kind": "button"
+      },
+      {
+        "target": "edit-the-landing-page",
+        "title": "Edit the landing page",
+        "text": "Opens the landing page with its editor open.",
+        "kind": "button"
+      },
+      {
+        "target": "action:mcplanding.edit",
+        "title": "Edit the landing page",
+        "text": "Opens the landing page with its editor open.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "landing-page",
+        "title": "Landing page",
+        "text": "Settings for the landing page: the addresses the hub opens on it, and installing or uninstalling it.",
+        "kind": "tab"
+      },
+      {
+        "target": "show",
+        "title": "Show",
+        "text": "What the hub opens on: the landing page, the desktop (app icons over a wallpaper) or the shell (a menu that opens Files, Photos, Videos, ChatGPT setup and Settings in one screen). It is kept once picked. The same choice is on every launcher and in Settings → Plugins → Landing page.",
+        "kind": "field"
+      },
+      {
+        "target": "edit-desktop",
+        "title": "Edit desktop",
+        "text": "Opens the desktop editor: tap an icon to rename, recolour, pin or remove it, add links and pick the wallpaper. Changes are kept once you tap Save.",
+        "kind": "button"
+      },
+      {
+        "target": "panel:mcpdesktop.screen",
+        "title": "Desktop",
+        "text": "Tap an icon to open it. Drag icons with the mouse to arrange them (on a phone, tap Edit desktop first); drop one on the dock at the bottom to pin it, or back on the grid to unpin it. Alt + arrow keys move the focused icon.",
+        "kind": "card"
+      },
+      {
+        "target": "wallpaper",
+        "title": "Wallpaper",
+        "text": "A theme colour (it follows light and dark) or a picture from your Files.",
+        "kind": "field"
+      },
+      {
+        "target": "opens",
+        "title": "Opens",
+        "text": "What the icon opens: a screen of this hub (view:mcp-files), a command (action:mcpgallery.photos) or a web address starting with https://.",
+        "kind": "field"
+      },
+      {
+        "target": "reset-the-desktop",
+        "title": "Reset the desktop",
+        "text": "Puts the desktop back to its default icons and wallpaper.",
+        "kind": "button"
+      },
+      {
+        "target": "action:mcpdesktop.toggle",
+        "title": "Next launcher (landing page, desktop, shell)",
+        "text": "Switches the hub's home to the next launcher: landing page, desktop, shell.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:mcpdesktop.edit",
+        "title": "Edit the desktop",
+        "text": "Opens the desktop with its editor open.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "wallpaper-colour",
+        "title": "Wallpaper colour",
+        "text": "The theme colour the desktop's wallpaper is tinted with. It follows the theme, light and dark.",
+        "kind": "field"
+      },
+      {
+        "target": "wallpaper-picture",
+        "title": "Wallpaper picture",
+        "text": "A picture from your Files shown behind the desktop's icons.",
+        "kind": "field"
+      },
+      {
+        "target": "panel:mcpshell.page",
+        "title": "Shell",
+        "text": "Everything in one screen: pick a page in the menu (the bar on top, or the menu button on a phone) and it opens below without leaving. Pages keep where you were when you switch back. Media holds Photos and Videos.",
+        "kind": "screen"
+      },
+      {
+        "target": "button:mcpshell.menu",
+        "title": "Menu",
+        "text": "Opens the shell menu on a phone: Files, Media (Photos, Videos), ChatGPT setup and Settings.",
+        "kind": "button"
+      },
+      {
+        "target": "button:mcpshell.media",
+        "title": "Media",
+        "text": "Opens Photos and Videos; the one you pick opens in the shell.",
+        "kind": "button"
+      },
+      {
+        "target": "action:mcpshell.open",
+        "title": "Show the shell",
+        "text": "Makes the shell the hub's home and opens it.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:mcpshell.go:files",
+        "title": "Files in the shell",
+        "text": "Opens the shell (making it the hub's home) with the Files page in its main area.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:mcpshell.go:photos",
+        "title": "Photos in the shell",
+        "text": "Opens the shell (making it the hub's home) with the photos in the Gallery in its main area.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:mcpshell.go:videos",
+        "title": "Videos in the shell",
+        "text": "Opens the shell (making it the hub's home) with the videos in the Gallery in its main area.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:mcpshell.go:chatgpt",
+        "title": "ChatGPT setup in the shell",
+        "text": "Opens the shell (making it the hub's home) with the ChatGPT setup page in its main area.",
+        "kind": "menu-item"
+      }
+    ],
+    "intros": []
+  }
+}

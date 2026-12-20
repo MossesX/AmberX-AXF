@@ -1,0 +1,60 @@
+{
+  "$axf": "asset@1",
+  "type": "help",
+  "id": "hub-files-help",
+  "name": "Files help",
+  "version": "1.0.0",
+  "description": "Help mode entries for James's Files: the Files page, uploads and the storage settings.",
+  "author": "AmberX AXF",
+  "tags": [
+    "help"
+  ],
+  "data": {
+    "scope": "plugin:hub-files",
+    "entries": [
+      {
+        "target": "keep-the-old-name",
+        "title": "Keep the old name",
+        "text": "Closes the rename field and leaves the file's name as it was.",
+        "kind": "button"
+      },
+      {
+        "target": "carry-on-with-all",
+        "title": "Carry on with all",
+        "text": "Restarts every paused or failed upload. Each one goes on from the last byte the server got.",
+        "kind": "button"
+      },
+      {
+        "target": "storage-quota-gb",
+        "title": "Storage quota (GB)",
+        "text": "The most space uploaded files may take, in GB. Uploads that would go over it are refused before they start. 0 means no quota, only the disk's free space.",
+        "kind": "field"
+      },
+      {
+        "target": "warn-when-this-full",
+        "title": "Warn when this full (%)",
+        "text": "How full storage gets, in percent, before the Files page shows a warning, so there is time to clear space before uploads stop.",
+        "kind": "field"
+      },
+      {
+        "target": "save-storage-settings",
+        "title": "Save storage settings",
+        "text": "Saves the quota and the warning point on the console server. The Files page uses them straight away.",
+        "kind": "button"
+      },
+      {
+        "target": "view:mcp-files",
+        "title": "Files",
+        "text": "Files kept on this hub: upload files of any size from the phone or the browser, then find, sort, rename, download and delete them. The storage line shows how much of the quota is used.",
+        "kind": "screen"
+      },
+      {
+        "target": "action:mcpfiles.upload",
+        "title": "Upload files",
+        "text": "Opens the Files page and the file picker. Big files go up in pieces and carry on by themselves after a dropped connection.",
+        "kind": "menu-item"
+      }
+    ],
+    "intros": []
+  }
+}

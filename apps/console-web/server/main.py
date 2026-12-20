@@ -1271,6 +1271,12 @@ def load_plugins() -> None:
                 if device_router is not None and m.get("deviceRoutes") is True:
                     app.include_router(device_router, prefix=f"/api/plugins/{folder.name}/device", dependencies=[Depends(_plugin_guard(folder.name))])
                     DEVICE_ROUTE_PREFIXES.add(f"/api/plugins/{folder.name}/device/")
+                    # "deviceRouteAliases": older folder names (a plugin split or renamed) whose device addresses
+                    # (share links, connector URLs) must keep answering. Same router, same guard: this plugin's.
+                    for alias in m.get("deviceRouteAliases") or []:
+                        if isinstance(alias, str) and _re.match(r"^[a-z0-9][a-z0-9-]*$", alias) and alias != folder.name:
+                            app.include_router(device_router, prefix=f"/api/plugins/{alias}/device", dependencies=[Depends(_plugin_guard(folder.name))])
+                            DEVICE_ROUTE_PREFIXES.add(f"/api/plugins/{alias}/device/")
                 info["server"] = "loaded"
             log("plugins", f"{info.get('name', folder.name)} {info.get('version', '')} loaded ({info['server']} server)")
         except Exception as e:  # noqa: BLE001 — one bad plugin must not stop the console

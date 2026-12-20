@@ -2,21 +2,16 @@
   "$axf": "plugin@1",
   "id": "ai.amberx.axf.console.mcp-client",
   "name": "MCP client",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "kind": "module",
   "apiLevel": 1,
   "author": "Brett",
-  "description": "Connect the console to other MCP servers (Streamable HTTP) through the framework's MCP client library (ai.amberx.axf.mcp): browse their tools, resources and prompts, call tools, and keep a call log. Servers are managed in Settings → Plugins → MCP servers; tokens stay on the console server. Also keeps files for James's hub: resumable uploads of any size from phone and browser, a Files page to see, rename, sort, search and delete them, and a disk quota with a warning before it is full. And James's landing page: the page his hub opens on, which he edits himself on the page (title, text, theme colours, logo and picture from his Files, links and sections). And a ChatGPT-compatible MCP endpoint over those files (remote MCP with OAuth, the way ChatGPT connectors connect): list, search and read them in pieces, with text pulled out of PDFs, Word, spreadsheets, slides and pictures where possible; set up on the ChatGPT page. And James's photo and video gallery: albums he makes, renames, reorders and deletes, private albums locked with an optional PIN, and share links (open or with a password, optional expiry) to an album or a single photo or video, each of which he can turn off. And a Change password page for James's hub account (his menu and his settings), through his hub's own account API.",
+  "description": "Connect the console to other MCP servers (Streamable HTTP) through the framework's MCP client library (ai.amberx.axf.mcp): browse their tools, resources and prompts, call tools, and keep a call log. Servers are managed in Settings → Plugins → MCP servers; tokens stay on the console server. James's hub (Files, Gallery and share links, Landing page, ChatGPT connector) moved to plugins of its own in Dec 2026. Also a Change password page for James's hub account (his menu and his settings), through his hub's own account API.",
   "targets": [
     "axf-console"
   ],
   "provides": [
     "view:mcp",
-    "view:mcp-files",
-    "view:mcp-landing",
-    "view:mcp-chatgpt",
-    "view:mcp-gallery",
-    "view:mcp-shares",
     "view:mcp-account",
     "settings-tab:mcp"
   ],
@@ -28,15 +23,12 @@
   "optional": [],
   "banner": false,
   "tabable": false,
-  "deviceRoutes": true,
   "lifecycle": {
     "$axf": "plugin-lifecycle@1",
     "dataDir": ".axf-console/plugins/mcp-client",
     "env": [
       "AXF_MCP_SERVERS",
       "AXF_MCP_TIMEOUT",
-      "AXF_MCP_FILES_DIR",
-      "AXF_MCP_PUBLIC_URL",
       "AXF_MCP_HUB_URL"
     ],
     "mentions": [
