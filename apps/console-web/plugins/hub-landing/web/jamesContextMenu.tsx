@@ -11,8 +11,10 @@
  *     (look.assets). They are registered here, they are the app's defaults and its picks, and a pick that is not one
  *     of them is put back, so changing a Dev Console skin or asset never changes James's app
  *   - its own right-click (long-press) menu: the Dev Console's context menu is hidden (nothing of it opens, no plugin
- *     items, no console search) and <JamesContextMenu> draws the app's own menu asset: what works on the launcher that
- *     was clicked, then his pages and his start screen. Only actions that exist and work right now are listed.
+ *     items, no console search) and <JamesContextMenu> draws the app's own menu asset for the exact spot clicked
+ *     (jamesSpots.ts): on a file its file actions, on a photo or video its gallery actions, on a desktop icon its icon
+ *     actions, on a banner item fix / open / dismiss, on empty space the page's own actions and then his pages and his
+ *     start screen. Only actions that exist and work right now are listed; a delete asks first, in the same box.
  *
  * The menu is the framework's (MenuList in the engine's context-menu box); james.css only hides. In Brett's console
  * the page is never marked, so nothing here runs and the component draws nothing.
@@ -23,7 +25,8 @@ import { MenuList, MenuScroll, useMenuFit, useRuntime } from '@console/axf/react
 import jamesApp from '../assets/james-app.json';
 import { APP_ATTR } from './app';
 import { onPluginList, pluginOn } from './jamesSettings';
-import { LAUNCHER_ATTR, shellPages } from './shell';
+import { menuForSpot, spotAt, type Spot, type SpotItem } from './jamesSpots';
+import { shellPages } from './shell';
 import './james.css';
 
 /** The attribute James's own menu box carries (its value: what was clicked); james.css lets only this box show. */
@@ -33,7 +36,7 @@ export const JAMES_CTX_SLOT = 'app.frame.cover';
 
 interface AssetDoc { type: string; id: string; data: Record<string, unknown> }
 const CTX = jamesApp.contextMenu.asset as unknown as AssetDoc;
-const CTX_DATA = CTX.data as { showIcons?: boolean; showShortcuts?: boolean; targets: Record<string, MenuItem[]> };
+const CTX_DATA = CTX.data as { showIcons?: boolean; showShortcuts?: boolean; targets: Record<string, SpotItem[]> };
 /** `from`: asset types the app also takes from its own plugins (a tag for the app, registered by a plugin that is on). */
 interface LookFrom { plugins: string[]; tag: string }
 const LOOK = jamesApp.look as unknown as { skin: string; defaults: Record<string, string>; from?: Record<string, LookFrom>; assets: AssetDoc[] };
@@ -90,6 +93,8 @@ export function applyJamesApp(rt: AxfRuntime): void {
   rt.subscribe(hold);
   // a plugin switched off: what it gave the app (look.from) is no longer the app's own, so the default goes back on
   onPluginList(hold);
+  // a delete in the menu asks first; voice, REST and MCP run the real command (it carries its own effect: destructive)
+  rt.actions.register(ASK_ACTION, ([id = '']) => { asking?.(id); }, { label: "James's right-click menu: ask before a delete (the item's id)", params: true, effect: 'navigate' });
   for (const fn of watchers) fn();
   rt.terminal.log('libraries', `${jamesApp.name}: no banner, no widgets, no toolbar, its own look (${skin || 'its own themes'}) and its own right-click menu`);
 }
@@ -128,44 +133,59 @@ export function startJamesApp(rt: AxfRuntime): void {
   check();
 }
 
+/** The command a delete in the menu runs first: it asks (in the same box) before the real one runs. */
+export const ASK_ACTION = 'hubctx.ask';
+
 /**
- * The menu for what was clicked: `target` is the launcher under the pointer (landing, desktop, shell) or `default`.
- * Only items that work there: an action that is not registered, a page that is switched off and the start screen
- * already on screen are left out, and a submenu with nothing left goes with them.
+ * The menu for what was clicked (jamesSpots.ts): on a file, a photo or video, an album, the viewer, a desktop icon or a
+ * banner item only that thing's actions; on empty space the page's own, then his pages and his start screen. Only
+ * items that work there: an action that is not registered (its plugin is off), a page that is switched off and the
+ * start screen already on screen are left out, and a submenu with nothing left goes with them.
  */
-export function jamesMenuFor(rt: AxfRuntime, target: string): MenuItem[] {
+export function jamesMenuFor(rt: AxfRuntime, spot: Spot): SpotItem[] {
   const known = new Set(rt.actions.list().map((a) => a.id));
   const pages = new Set(shellPages(rt).map((p) => p.id));
-  const works = (action: string): boolean => {
-    const [name = '', ...args] = action.split(':');
-    if (!known.has(name)) return false;
-    if (name === 'mcpshell.go') return pages.has(args.join(':'));
-    if (name === 'mcpdesktop.home') return args[0] !== target;
-    return true;
-  };
-  const keep = (items: MenuItem[]): MenuItem[] => items.flatMap((i) => {
-    if (i.items) { const kids = keep(i.items); return kids.length ? [{ ...i, items: kids }] : []; }
-    return i.action && works(i.action) ? [i] : [];
-  });
-  const here = target !== 'default' ? keep(CTX_DATA.targets[target] ?? []) : [];
-  const everywhere = keep(CTX_DATA.targets.default ?? []);
-  return here.length && everywhere.length ? [...here, { id: 'james-sep', separator: true }, ...everywhere] : [...here, ...everywhere];
+  return menuForSpot(CTX_DATA.targets, spot, { known, pages });
 }
 
-interface Open { x: number; y: number; target: string }
+/** A delete asks first (the behaviour theme says whether deletes ask): its item runs the ask, which shows the question. */
+function withAsk(rt: AxfRuntime, items: SpotItem[], asks: Map<string, { text: string; action: string }>): MenuItem[] {
+  return items.map((i) => {
+    if (i.items) return { ...i, items: withAsk(rt, i.items, asks) };
+    const { confirm, ...rest } = i;
+    if (!confirm || !i.action || !rt.confirmDelete()) return rest;
+    asks.set(i.id, { text: confirm, action: i.action });
+    return { ...rest, action: `${ASK_ACTION}:${i.id}` };
+  });
+}
+
+interface Open { x: number; y: number; spot: Spot }
+interface Ask { x: number; y: number; text: string; action: string }
+
+let asking: ((id: string) => void) | null = null;
 
 /** James's own right-click (long-press) menu. Draws nothing, and listens to nothing, outside James's app. */
 export function JamesContextMenu() {
   const rt = useRuntime();
   const on = useSyncExternalStore(watch, () => inForce, () => false);
   const [at, setAt] = useState<Open | null>(null);
+  const [ask, setAsk] = useState<Ask | null>(null);
+  const asks = useRef(new Map<string, { text: string; action: string }>());
+  const last = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const ref = useRef<HTMLDivElement>(null);
+
+  // the ask a delete runs: the question opens where the menu was
+  useEffect(() => {
+    if (!on) return;
+    asking = (id) => { const a = asks.current.get(id); if (a) setAsk({ ...last.current, ...a }); };
+    return () => { asking = null; };
+  }, [on]);
 
   useEffect(() => {
     if (!on) return;
     // typing fields keep the browser's own menu (paste, spelling); the menu itself is not a target
     const skip = (t: Element | null) => !t?.closest || !!t.closest(`input, textarea, [contenteditable="true"], [${JAMES_CTX_ATTR}]`);
-    const open = (t: Element, x: number, y: number) => setAt({ x, y, target: t.closest(`[${LAUNCHER_ATTR}]`)?.getAttribute(LAUNCHER_ATTR) || 'default' });
+    const open = (t: Element, x: number, y: number) => { setAsk(null); setAt({ x, y, spot: spotAt(t) }); };
     let timer: ReturnType<typeof setTimeout> | undefined;
     let start: { x: number; y: number } | null = null;
     const onCtx = (e: MouseEvent) => {
@@ -180,7 +200,7 @@ export function JamesContextMenu() {
     };
     const onDown = (e: PointerEvent) => {
       const t = e.target as Element | null;
-      if (!t?.closest?.(`[${JAMES_CTX_ATTR}]`)) setAt(null);
+      if (!t?.closest?.(`[${JAMES_CTX_ATTR}]`)) { setAt(null); setAsk(null); }
       if (e.pointerType !== 'touch' || skip(t)) return;
       start = { x: e.clientX, y: e.clientY };
       timer = setTimeout(() => open(t!, e.clientX, e.clientY), rt.behavior().interaction.longPressMs);
@@ -191,8 +211,8 @@ export function JamesContextMenu() {
       clearTimeout(timer);
       start = null;
     };
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setAt(null); };
-    const close = () => setAt(null);
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setAt(null); setAsk(null); } };
+    const close = () => { setAt(null); setAsk(null); };
     document.addEventListener('contextmenu', onCtx, true);
     document.addEventListener('pointerdown', onDown, true);
     document.addEventListener('pointermove', cancel, true);
@@ -216,15 +236,27 @@ export function JamesContextMenu() {
   }, [rt, on]);
 
   // on screen: below-right of the pointer, flipped or shifted to fit (menu-fit@1), like every framework menu
-  useMenuFit(ref, 'point', () => at && { left: at.x, right: at.x, top: at.y, bottom: at.y }, {}, [at]);
+  const box = at ?? ask;
+  useMenuFit(ref, 'point', () => box && { left: box.x, right: box.x, top: box.y, bottom: box.y }, {}, [at, ask]);
 
-  if (!on || !at) return null;
-  const items = jamesMenuFor(rt, at.target);
+  if (!on || !box) return null;
+  if (ask) {
+    const items: MenuItem[] = [{ id: 'ask-yes', label: 'Yes, do it', icon: 'check', action: ask.action }, { id: 'ask-no', label: 'No, keep it', icon: 'x' }];
+    return (
+      <div ref={ref} className="fx-ctx fx-popover" role="alertdialog" aria-label={ask.text} {...{ [JAMES_CTX_ATTR]: 'ask' }} style={{ left: ask.x, top: ask.y }} onContextMenu={(e) => e.preventDefault()}>
+        <p className="fx-small">{ask.text}</p>
+        <MenuList items={items} onDone={() => setAsk(null)} showIcons={CTX_DATA.showIcons !== false} showShortcuts={false} />
+      </div>
+    );
+  }
+  if (!at) return null;
+  asks.current.clear();
+  const items = withAsk(rt, jamesMenuFor(rt, at.spot), asks.current);
   if (!items.length) return null;
   return (
-    <div ref={ref} className="fx-ctx fx-popover" {...{ [JAMES_CTX_ATTR]: at.target }} style={{ left: at.x, top: at.y }} onContextMenu={(e) => e.preventDefault()}>
+    <div ref={ref} className="fx-ctx fx-popover" {...{ [JAMES_CTX_ATTR]: at.spot.target }} style={{ left: at.x, top: at.y }} onContextMenu={(e) => e.preventDefault()}>
       <MenuScroll box={ref}>
-        <MenuList items={items} onDone={() => setAt(null)} showIcons={CTX_DATA.showIcons !== false} showShortcuts={CTX_DATA.showShortcuts === true} />
+        <MenuList items={items} onDone={() => { last.current = { x: at.x, y: at.y }; setAt(null); }} showIcons={CTX_DATA.showIcons !== false} showShortcuts={CTX_DATA.showShortcuts === true} />
       </MenuScroll>
     </div>
   );

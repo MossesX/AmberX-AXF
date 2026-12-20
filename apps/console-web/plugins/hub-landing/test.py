@@ -308,6 +308,13 @@ check(_ctx["type"] == "context-menu" and _ctx["id"] == "james-hub-context" and _
       "its right-click menu is its own asset: no plugin contributions, no search of the console")
 
 
+def _actions_items(items):
+    for i in items:
+        yield i
+        if i.get("items"):
+            yield from _actions_items(i["items"])
+
+
 def _actions(items):
     for i in items:
         if i.get("items"):
@@ -317,13 +324,28 @@ def _actions(items):
 
 
 _acts = sorted({a for t in _ctx["data"]["targets"].values() for a in _actions(t)})
-check(_acts and all(a.split(":")[0].startswith(("mcplanding.", "mcpdesktop.", "mcpshell.")) for a in _acts),
-      "every item of the menu is one of James's own actions (landing page, desktop, shell): nothing of the Dev Console or its plugins")
+# every item is a command of one of James's own plugins (or, for a banner item, a press on that item's own button)
+_OWNER = {"mcplanding.": "hub-landing", "mcpdesktop.": "hub-landing", "mcpshell.": "hub-landing", "mcpfiles.": "hub-files", "mcpgallery.": "hub-gallery", "mcpshare.": "hub-gallery"}
+_owner = lambda a: next((f for pre, f in _OWNER.items() if a.startswith(pre)), None)  # noqa: E731
+_banner_acts = [a for a in _acts if a.startswith("control.press:")]
+check(_acts and all(_owner(a) or a.startswith("control.press:button:hubbanner-") for a in _acts),
+      "every item of the menu is an action of James's own plugins (landing page, desktop, shell, files, gallery, banner): nothing of the Dev Console")
+_reg_of = {f: "".join(x.read_text() for x in sorted((HERE.parent / f / "web").glob("*.ts*"))) for f in set(_OWNER.values())}
+check(all(f"rt.actions.register('{a.split(':')[0]}'" in _reg_of[_owner(a)] for a in _acts if _owner(a)),
+      "every item runs a registered command of the plugin that owns it (voice, REST and MCP reach the same ones)")
+_bsrc = (HERE.parent / "hub-banner" / "web" / "banner.tsx").read_text()
+check(sorted(_banner_acts) == ["control.press:button:hubbanner-dismiss-{slug}", "control.press:button:hubbanner-fix-{slug}"]
+      and "id={`hubbanner-fix-${slug(item.id)}`}" in _bsrc and "id={`hubbanner-dismiss-${slug(item.id)}`}" in _bsrc,
+      "a banner item's Fix / Open and Dismiss press that item's own framework buttons (console-control press, a voice command too)")
 _reg = "".join((WEB / f).read_text() for f in ("landing.tsx", "desktop.tsx", "shell.tsx"))
-check(all(f"rt.actions.register('{a.split(':')[0]}'" in _reg for a in _acts), "every item runs a registered command of this plugin (voice, REST and MCP reach the same ones)")
-check(set(_ctx["data"]["targets"]) == {"default", "landing", "desktop", "shell"} and all(f"[LAUNCHER_ATTR]: '{t}'" in _reg for t in ("landing", "desktop", "shell")),
-      "each launcher has its own items, picked by the launcher that was clicked")
-check(all(i.get("items") for i in _ctx["data"]["targets"]["default"]), "the items every page shares are grouped in submenus (Open, Start screen)")
+check(set(_ctx["data"]["targets"]) == {"default", "landing", "desktop", "shell", "file", "media", "album", "viewer", "icon", "banner", "files-page", "gallery-page", "shares-page"}
+      and all(f"[LAUNCHER_ATTR]: '{t}'" in _reg for t in ("landing", "desktop", "shell")),
+      "each kind of spot has its own items: a file, a photo or video, an album, the viewer, a desktop icon, a banner item, each page and each launcher")
+check(all(i.get("items") for i in _ctx["data"]["targets"]["default"]) and any(i.get("items") for i in _ctx["data"]["targets"]["album"]) and any(i.get("items") for i in _ctx["data"]["targets"]["gallery-page"]),
+      "related items are grouped in submenus (Open, Start screen, an album's Move, the gallery's Show)")
+_icons_src = (REPO / "apps" / "console-web" / "src" / "axf" / "react" / "components" / "Icon.tsx").read_text()
+check(all(_re.search(rf"^\s*'?{_re.escape(i['icon'])}'?\s*:", _icons_src, _re.M) for t in _ctx["data"]["targets"].values() for i in _actions_items(t)),
+      "every item's icon is one the framework draws")
 # its own look: a skin with a light and a dark colour theme, a style theme and a layout, made for this app only
 _skin = _las[("skin", _look["skin"])]["data"]
 _fw = REPO / "framework" / "assets"
@@ -381,10 +403,59 @@ check("document.addEventListener('contextmenu', onCtx, true)" in _jx and "e.stop
       "right-click and long-press open James's menu only: the click never reaches the Dev Console's menu or a plugin's")
 check("rt.contributedContext" not in _jx and "contextExtras" not in _jx and "useAsset" not in _jx and "ContextMenuHost" not in _jx,
       "the menu reads only the app's own asset: no plugin contributions, no Dev Console extras")
-check("if (!known.has(name)) return false;" in _jx and "return pages.has(args.join(':'));" in _jx and "return args[0] !== target;" in _jx,
+_jsp = (WEB / "jamesSpots.ts").read_text()
+check("if (!ctx.known.has(name)) return false;" in _jsp and "return ctx.pages.has(args.join(':'));" in _jsp and "return args[0] !== spot.launcher;" in _jsp,
       "only items that work on what was clicked are listed (no unregistered action, no page that is off, not the start screen already showing)")
+# clicking each kind of spot (spots-check.mts: a page drawn the way the real ones are) shows only its own actions
+print("james's right-click menu shows only what works at the spot clicked")
+import shutil as _shutil  # noqa: E402
+_npx = _shutil.which("npx")
+_r = _sp.run([_npx, "-y", "tsx", str(HERE / "spots-check.mts")], capture_output=True, text=True, cwd=REPO, timeout=300) if _npx else None
+_sc = json.loads(_r.stdout) if _r and _r.returncode == 0 else {}
+check(bool(_sc), "the spot check runs" + ("" if _sc else f": {(_r.stderr if _r else 'no npx')[-400:]}"))
+_on = _sc.get("on", {})
+_its = lambda k, m=_on: m.get(k, {}).get("items", [])  # noqa: E731
+_acts_at = lambda k, m=_on: [x.split(" = ")[1].split(" (")[0] for x in _its(k, m) if " = " in x]  # noqa: E731
+_THINGS = {"file": "mcpfiles.file-", "photo": "mcpgallery.", "video": "mcpgallery.", "viewer": "mcpgallery.", "private-photo": "mcpgallery.", "album": "mcpgallery.",
+           "private-album": "mcpgallery.", "desk-icon": "mcpdesktop.", "dock-icon": "mcpdesktop.", "editing-icon": "mcpdesktop.", "banner-broken": "control.press:button:hubbanner-",
+           "banner-new": "control.press:button:hubbanner-", "banner-plain": "control.press:button:hubbanner-"}
+check(all(_acts_at(k) and all(a.startswith(pre) for a in _acts_at(k)) and "|" not in _its(k) and not any(x.endswith(">") and x.startswith(("Open>", "Start screen>")) for x in _its(k)) for k, pre in _THINGS.items()),
+      "on a thing (a file, a photo or video, an album, the viewer, a desktop icon, a banner item) the menu is that thing's actions only: no page items, no Open or Start screen")
+check(_acts_at("file") == ["mcpfiles.file-download:report: final.pdf", "mcpfiles.file-delete:report: final.pdf"] and "Delete = mcpfiles.file-delete:report: final.pdf (asks)" in _its("file"),
+      "on a file: Download and Delete for that very file (its full name, a colon included), and Delete asks first")
+check(_acts_at("photo") == ["mcpgallery.view:beach.jpg", "mcpgallery.share-file:beach.jpg", "mcpgallery.select"] and _acts_at("video")[0] == "mcpgallery.view:party.mp4"
+      and _acts_at("private-photo") == ["mcpgallery.view:secret.jpg", "mcpgallery.select"],
+      "on a photo or video: its gallery actions; in a private album there is no Share link (it can't run there)")
+check(_acts_at("viewer") == ["mcpgallery.previous", "mcpgallery.next", "mcpgallery.share-file:beach.jpg", "mcpgallery.close-viewer"],
+      "in the full-screen viewer: previous, next, share and close for the one on screen")
+check("mcpgallery.share-album:Summer" in _acts_at("album") and not any("share" in a for a in _acts_at("private-album")) and "  Earlier in the list = mcpgallery.album-earlier:Summer" in _its("album"),
+      "on an album: open, share (not a private one), move in a submenu, delete")
+check(_acts_at("desk-icon") == ["mcpdesktop.launch:files", "mcpdesktop.pin:files", "mcpdesktop.edit-icon:files", "mcpdesktop.remove:files"]
+      and "mcpdesktop.unpin:photos" in _acts_at("dock-icon") and "mcpdesktop.pin:photos" not in _acts_at("dock-icon") and _acts_at("editing-icon") == ["mcpdesktop.edit-icon:videos"],
+      "on a desktop icon: open, pin or unpin (whichever it isn't), edit, remove; while editing only Edit this icon")
+check(_its("banner-broken") == ["Try again = control.press:button:hubbanner-fix-hub-banner-server", "Dismiss = control.press:button:hubbanner-dismiss-hub-banner-server"]
+      and _its("banner-new")[0].startswith("Open = ") and _acts_at("banner-plain") == ["control.press:button:hubbanner-dismiss-hub-banner-storage"],
+      "on a banner item: its own Fix / Try again / Open (named as its button) and Dismiss; an item with no fix offers Dismiss only")
+check(_on.get("banner-gap", {}).get("target") == "default" and _on.get("nowhere", {}).get("target") == "default", "between banner items and on nothing in particular, the app-wide items only")
+check(_acts_at("files-page")[:2] == ["mcpfiles.upload", "mcpfiles.refresh"] and "|" in _its("files-page") and "Open>" in _its("files-page")
+      and "mcpgallery.albums" in _acts_at("gallery-album") and "mcpgallery.new-album" not in _acts_at("gallery-album") and "mcpgallery.new-album" in _acts_at("gallery-albums") and "mcpgallery.albums" not in _acts_at("gallery-albums")
+      and _acts_at("shell")[:2] == ["mcpshell.menu", "mcpshell.where"] and _acts_at("desktop")[0] == "mcpdesktop.edit" and _acts_at("landing")[0] == "mcplanding.edit",
+      "on empty space: the page's own actions (Files, Gallery with an album open or the album list, shell, desktop, landing page), then his pages and his start screen")
+check("mcpdesktop.home:desktop" not in _acts_at("desktop") and "mcpdesktop.home:landing" not in _acts_at("landing") and "mcpdesktop.home:shell" not in _acts_at("shell"),
+      "the start screen already showing is not offered")
+_off = _sc.get("filesOff", {})
+_goff = _sc.get("galleryOff", {})
+check(_its("file", _off) == [] and not any(a.startswith("mcpfiles.") or a == "mcpshell.go:files" for k in _off for a in _acts_at(k, _off)),
+      "the Files plugin off takes its items with it: nothing on a file, no Files actions or Files page anywhere")
+check(all(_its(k, _goff) == [] for k in ("photo", "video", "viewer", "album")) and not any(a.startswith("mcpgallery.") for k in _goff for a in _acts_at(k, _goff)),
+      "the Gallery plugin off takes its items with it")
+_menu_tsx = (WEB / "jamesContextMenu.tsx").read_text()
+check("spot: spotAt(t)" in _menu_tsx and "menuForSpot(CTX_DATA.targets, spot, { known, pages })" in _menu_tsx and "rt.confirmDelete()" in _menu_tsx and f"rt.actions.register(ASK_ACTION" in _menu_tsx,
+      "the page's menu reads the spot under the pointer and the same menu; a delete asks first when the behaviour theme says deletes ask")
+check("rt.actions.register('mcpdesktop.edit-icon'" in _reg and "[DESK_ICON_ATTR]: x.id, [DESK_EDITING_ATTR]: editing ? 'yes' : 'no'" in _reg,
+      "a desktop icon says which icon it is and whether the desktop is being edited; Edit this icon is a command too")
 check("<MenuList items={items}" in _jx and 'className="fx-ctx fx-popover"' in _jx, "the menu is drawn with the framework's menu list in the engine's context-menu box")
-check("if (!on || !at) return null;" in _jx and "if (!on) return;" in _jx, "outside James's app the menu draws nothing and listens to nothing")
+check("if (!on || !box) return null;" in _jx and "if (!on) return;" in _jx, "outside James's app the menu draws nothing and listens to nothing")
 check("slots: { [JAMES_CTX_SLOT]: [{ id: 'hub-landing.james-context'" in _idx, "the menu is a contribution of this plugin (a slot), so turning the plugin off takes it away")
 for _sel, _what in ((".fx-frame > .fx-banner", "top banner"), (".fx-frame > .fx-frame-banners", "plugin banners"), (".fx-shell > .fx-region--toolbar", "toolbar"), (".fx-ctx:not([data-axp-hub-ctx])", "Dev Console context menu")):
     check(f":root[data-axp-hub-app] {_sel}" in _jcss, f"no {_what} on any page of James's app, whatever a saved choice says")
@@ -409,8 +480,8 @@ check("no application menu, banner, widgets or toolbar; its own look, right-clic
 # ── James's app runs no Dev Console plugin and none of its settings interface (Brett, Dec 20 2026) ─────────────────
 print("james's app has only its own plugins and its own settings")
 _own = _app["plugins"]["own"]
-check(_app["plugins"]["others"] is False and _own == ["hub-landing", "hub-files", "hub-gallery", "hub-chatgpt", "hub-themes", "mcp-client"],
-      "the app config names James's own plugins (landing / desktop / shell, files, gallery, ChatGPT setup, themes, change password) and switches every other one off")
+check(_app["plugins"]["others"] is False and _own == ["hub-landing", "hub-files", "hub-gallery", "hub-chatgpt", "hub-themes", "hub-banner", "hub-widgets", "hub-amber", "mcp-client"],
+      "the app config names James's own plugins (landing / desktop / shell, files, gallery, ChatGPT setup, themes, banner, widgets, Follow Amber, change password) and switches every other one off")
 check(all((HERE.parent / f / "plugin.json").exists() for f in _own), "every one of them is a plugin in the image")
 _views = {v for f in _own for v in json.loads((HERE.parent / f / "plugin.json").read_text())["provides"] if v.startswith("view:")}
 check({"view:mcp-landing", "view:mcp-files", "view:mcp-gallery", "view:mcp-shares", "view:mcp-chatgpt", "view:mcp-account"} <= _views,
@@ -495,8 +566,8 @@ _web_of = {f: "".join(x.read_text() for x in sorted((HERE.parent / f / "web").gl
 _named = [(f, pid) for f, t in _sp_["tabs"].items() for pid in t["panels"]]
 check(all(f"id: '{pid}'" in _web_of[f] for f, pid in _named), "every plugin section named for James is a section that plugin really has")
 _not_his = ("admin", "lifecycle", "backup", "hub-landing.james", "storage", "servers")
-check(_named == [("hub-themes", "hub-themes.picker"), ("mcp-client", "mcp-client.account")] and not any(x in pid for _, pid in _named for x in _not_his),
-      "the only plugin sections taken are his colour theme picker and his own change-password form: no admin login or admin password, no backups, no install or uninstall")
+check(_named == [("hub-themes", "hub-themes.picker"), ("hub-banner", "hub-banner.settings"), ("hub-widgets", "hub-widgets.settings"), ("hub-amber", "hub-amber.settings"), ("mcp-client", "mcp-client.account")] and not any(x in pid for _, pid in _named for x in _not_his),
+      "the only plugin sections taken are his colour theme picker, his banner's, widgets' and Follow Amber's settings and his own change-password form: no admin login or admin password, no backups, no install or uninstall")
 check(all(not t.get("open") or t["open"].split(":")[0] in ("mcplanding.edit", "mcpshell.go") for t in _sp_["tabs"].values()) and "admin" not in json.dumps([_st["tab"], _sp_["tab"], _sp_["tabs"]]).lower(),
       "a plugin tab's button runs one of James's own commands, and nothing James reads there says admin")
 _js_ = (WEB / "jamesSettings.tsx").read_text()
@@ -563,6 +634,9 @@ const consoleSettings = () => {
   plugin('hub-gallery', [['hub-gallery.lifecycle', 'Install & uninstall']]);
   plugin('hub-chatgpt', [['hub-chatgpt.lifecycle', 'Install & uninstall']]);
   plugin('hub-themes', [['hub-themes.picker', 'Colour theme'], ['hub-themes.lifecycle', 'Install & uninstall']]);
+  plugin('hub-banner', [['hub-banner.settings', 'Banner'], ['hub-banner.lifecycle', 'Install & uninstall']]);
+  plugin('hub-widgets', [['hub-widgets.settings', 'Widgets'], ['hub-widgets.lifecycle', 'Install & uninstall']]);
+  plugin('hub-amber', [['hub-amber.settings', 'Follow Amber'], ['hub-amber.lifecycle', 'Install & uninstall']]);
   plugin('mcp', [['mcp.servers', 'MCP servers'], ['mcp-client.account', 'Your account: change password'], ['mcp-client.lifecycle', 'Install & uninstall']]);
   plugin('build-studio', [['build-studio.rules', 'Rules']]);
 };
