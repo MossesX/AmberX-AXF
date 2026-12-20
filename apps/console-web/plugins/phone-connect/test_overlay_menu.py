@@ -289,6 +289,10 @@ check("…and the last good state stays", item(body(cl.get(OM)), "mic-mute").get
 
 # ---- every command is queued on the Phone Connect link and reaches the phone as that tool ------------------------------
 
+# a settings save pushes overlay.settings.sync to the phone (the app pulls its settings on it): collect those first
+while (w := cl.get(f"{P}/device/next", headers=DEVH)).status_code == 200:
+    check("only settings syncs wait before the commands", (body(w).get("payload") or {}).get("tool"), "overlay.settings.sync")
+
 for name in COMMANDS:
     r = cl.post(f"{OM}/command", json={"command": name}, headers=SESSION)
     j = body(r)

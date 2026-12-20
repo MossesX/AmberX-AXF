@@ -21,6 +21,8 @@
  *   axf overlay-menu look reset [look|colors|position|animations|behavior]   Reset to default: one group, or everything
  *   axf overlay-menu look presets                        the presets: built-in looks and colour sets, and the saved ones
  *   axf overlay-menu look preset save <name> | apply <id> | delete <id>
+ *   axf overlay-menu bubble show | hide                  bring the bubble back on the phone, or put it away
+ *                                                        (no force-stop of the app needed)
  *   axf overlay-menu capabilities                        what call record can and cannot record
  *   axf overlay-menu settings                            item order, call-record mode, camera, quality, mic track
  * Add --device <id> for one phone, --json for the raw answer. Also runs directly:
@@ -33,10 +35,10 @@
  */
 import { pathToFileURL } from 'node:url';
 
-export const cliWords = ['status', 'open', 'mute', 'unmute', 'toggle', 'call-record', 'bg-video', 'bg-audio', 'notifications', 'look', 'capabilities', 'settings', 'help'];
+export const cliWords = ['status', 'open', 'mute', 'unmute', 'toggle', 'call-record', 'bg-video', 'bg-audio', 'notifications', 'look', 'bubble', 'capabilities', 'settings', 'help'];
 
 const BASE = '/api/plugins/phone-connect/overlay-menu';
-const USAGE = 'axf overlay-menu status | open | mute | unmute | toggle | call-record start|stop | bg-video start|stop | bg-audio start|stop | notifications [seen [id …] | dismiss <id> | clear] | look [set <key> <value> … | reset [group] | presets | preset save <name>|apply <id>|delete <id>] | capabilities | settings';
+const USAGE = 'axf overlay-menu status | open | mute | unmute | toggle | call-record start|stop | bg-video start|stop | bg-audio start|stop | notifications [seen [id …] | dismiss <id> | clear] | look [set <key> <value> … | reset [group] | presets | preset save <name>|apply <id>|delete <id>] | bubble show|hide | capabilities | settings';
 
 /** The overlay-menu@1 command names this CLI sends (framework/core/overlay-menu.mjs COMMANDS). */
 export const COMMANDS = Object.freeze([
@@ -113,6 +115,10 @@ export function request(argv) {
       }
       throw new Error(LOOK_USAGE);
     }
+    case 'bubble': {
+      if ((verb !== 'show' && verb !== 'hide') || args.length > 2) throw new Error('axf overlay-menu bubble show|hide');
+      return { method: 'PUT', path: '/bubble', body: { shown: verb === 'show' } };
+    }
     case 'open': return send('overlay.menu.open');
     case 'mute': return send('overlay.mic.mute');
     case 'unmute': return send('overlay.mic.unmute');
@@ -154,6 +160,7 @@ export function say(r) {
     const head = `Notifications: ${r.unseen ?? 0} not seen, ${r.count ?? 0} in all${r.waiting ? `, ${r.waiting} waiting for an answer` : ''}`;
     return `${did}${head}\n${(r.items || []).map(noteLine).join('\n') || 'none'}`;
   }
+  if (r.$axf === 'overlay-bubble@1') return `bubble ${r.shown ? 'shown' : 'hidden'}: ${r.pushed?.sent ? 'sent to the phone' : `the phone picks it up when it connects${r.pushed?.why ? ` (${r.pushed.why})` : ''}`}`;
   if (r.$axf === 'overlay-look-presets@1') return (r.presets || []).map(presetLine(r.preset)).join('\n') || 'no presets';
   if (r.$axf === 'overlay-look@1') {
     const did = r.reset ? `reset ${r.reset === 'all' ? 'everything' : r.reset} to default\n` : r.applied ? `loaded preset ${r.applied}\n` : r.saved ? `saved preset ${r.saved}\n` : r.deleted ? `deleted preset ${r.deleted}\n` : '';

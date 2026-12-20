@@ -257,6 +257,18 @@ try {
     eq(r.reqs.length, 0, `${argv.join(' ')} sends nothing`);
   }
 
+  // ---- bubble: show / hide it on the phone ------------------------------------------------------------------------------
+  for (const [verb, shown, says] of [['show', true, /bubble shown: sent to the phone/], ['hide', false, /bubble hidden: sent to the phone/]]) {
+    answer = { status: 200, body: { ok: true, $axf: 'overlay-bubble@1', shown, pushed: { sent: true, id: 'c-1' } } };
+    const r = await one(['bubble', verb]);
+    eq([r.code, r.reqs[0].method, r.reqs[0].path, r.reqs[0].body], [0, 'PUT', `${BASE}/bubble`, { shown }], `bubble ${verb} PUTs /overlay-menu/bubble`);
+    yes(says.test(r.stdout), `bubble ${verb} says what happened`);
+  }
+  for (const argv of [['bubble'], ['bubble', 'toggle'], ['bubble', 'show', 'now']]) {
+    const r = await one(argv);
+    yes(r.code !== 0 && r.reqs.length === 0, `${argv.join(' ')} is refused and sends nothing`);
+  }
+
   // ---- a refused answer (phone offline) fails the run and says so -------------------------------------------------------
   answer = { status: 409, body: { ok: false, error: { code: 'offline', message: 'Phone offline: open Phone Connect on the phone and try again.', retryable: true } } };
   {

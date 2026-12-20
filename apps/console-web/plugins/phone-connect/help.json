@@ -215,6 +215,12 @@
         "kind": "button"
       },
       {
+        "target": "show-the-bubble-on-the-phone",
+        "title": "Show the bubble on the phone",
+        "text": "Puts the Phone Connect bubble on the paired phone's screen, or takes it away. Switching it back on brings a hidden bubble back at once, even one hidden from its own menu, with no need to force-stop the app. Voice, MCP and axf overlay-menu bubble show|hide do the same.",
+        "kind": "toggle"
+      },
+      {
         "target": "the-overlay",
         "title": "The overlay",
         "text": "The phone's overlay, drawn from its settings. Tap it to drop its menu down, as on the phone. Hold it (or right-click it) to open Overlay settings."

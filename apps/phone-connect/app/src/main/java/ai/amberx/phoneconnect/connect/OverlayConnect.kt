@@ -26,7 +26,8 @@ import kotlinx.coroutines.withContext
 /**
  * Ties the overlay menu to the Phone Connect link, once per process:
  * - the console's `overlay.*` commands join the watch's command registry ([OverlayCommandReceiver]);
- * - the items' state broadcasts are heard and reported to the console ([OverlayStateReporter]);
+ * - the items' state broadcasts are heard and reported to the console ([OverlayStateReporter]), and the console's
+ *   overlay settings are pulled each time the link comes up;
  * - the bubble shows while the link is up (paired, the watch on, "display over other apps" allowed) and goes when
  *   the phone is unpaired, refused or the watch is switched off.
  */
@@ -67,7 +68,10 @@ object OverlayConnect {
     private suspend fun follow(ctx: Context, status: String) {
         val up = (status == CONNECTED || status.startsWith(OFFLINE) || status == CONNECTING) && status != LinkState.DISCONNECTED
         val linked = up && withContext(Dispatchers.IO) { runCatching { PhoneStore(ctx).let { it.paired && it.watch } }.getOrDefault(false) }
-        if (status == CONNECTED && !wasConnected) OverlayBubble.allowAgain()
+        if (status == CONNECTED && !wasConnected) {
+            OverlayBubble.allowAgain()
+            OverlayStateReporter.pull(ctx) // the console's overlay settings, fresh each time the link comes up
+        }
         wasConnected = status == CONNECTED
         if (!linked) { if (OverlayBubble.showing) OverlayBubble.hide(); return }
         if (!OverlayBubble.showing && !OverlayBubble.show(ctx)) Log.d("OverlayConnect", "bubble not shown yet (permission, switched off or no theme)")
