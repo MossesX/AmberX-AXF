@@ -205,11 +205,16 @@ def _log_delivery(c: dict, at: str, outcome: str, why: str = "", **more: Any) ->
            "deviceId": c.get("deviceId", ""), "from": c.get("from"), **({"notifyId": args["notifyId"]} if args.get("notifyId") else {}), **more})
 
 
-def _alert(kind: str, ref: str, text: str, severity: str = "info") -> None:
+def _alert(kind: str, ref: str, text: str, severity: str = "info", body: str = "", link: str = "") -> None:
     """Into the console's alert hub (it asks axf.notify@1 first); source phone-connect, key phone-connect:<kind>:<ref>."""
     try:
         import console_context as cx
-        cx.raise_alert({"source": "phone-connect", "key": f"phone-connect:{kind}:{ref}", "title": text[:160], "severity": severity})
+        a = {"source": "phone-connect", "key": f"phone-connect:{kind}:{ref}", "title": text[:160], "severity": severity}
+        if body:
+            a["body"] = body[:1000]
+        if link:
+            a["link"] = link[:500]
+        cx.raise_alert(a)
     except Exception:  # noqa: BLE001 — an alert that can't be raised never stops the call
         pass
 
@@ -261,12 +266,16 @@ HOLD_MAX = 20  # held alerts per phone; past it the oldest gives way (a phone ba
 
 
 def send(command: str, arguments: dict | None, by: dict, device_id: str = "", approval_id: str = "", correlation_id: str = "",
-         ttl: Any = None, at: str = "", hold: bool = False) -> dict[str, Any]:
+         ttl: Any = None, at: str = "", hold: bool = False, overlay_only: bool = False) -> dict[str, Any]:
     """Queue one command for a phone after every dispatch check (PHONE-CONNECT.md → Dispatch). Never carries a decision.
 
     `hold` (the alert hub's pushes): a paired phone that is only not polling right now is not a refusal. The command
     waits up to HOLD_TTL_S and goes out on the phone's next check-in. Refusing it lost every alert raised while the
-    phone's link was idle (Dec 10–19 2026: about 250 alerts answered `offline` and were never sent again)."""
+    phone's link was idle (Dec 10–19 2026: about 250 alerts answered `offline` and were never sent again).
+
+    `overlay_only` (a `notify`): no system notification, only its pop-up in the phone's overlay (popup@1). A direct
+    notification whose type has Phone push off but the Console pop-up or Web push / ntfy channel on takes this path by
+    itself: every notification type reaches Brett through the one overlay, not the old console-only pop-up."""
     at = at or now()
     d = S.device(device_id) if device_id else default_device()
     by = by if isinstance(by, dict) and by.get("kind") in E.FROM_KINDS else {"kind": "session", "who": "unknown", "via": "console"}
@@ -291,8 +300,11 @@ def send(command: str, arguments: dict | None, by: dict, device_id: str = "", ap
     if c["command"] == "notify" and not (by.get("kind") == "service" and by.get("who") == "alerts"):
         # every notification asks axf.notify@1 first (the alert hub already did for its own pushes)
         gate = _notify_gate()
-        if gate is not None and not gate.allowed(c["arguments"]["notifyId"], "amberx"):
-            refuse(E.wire_error("denied", f"{c['arguments']['notifyId']} is switched off for the phone in Settings → Plugins → Notifications"), **note)
+        nid = c["arguments"]["notifyId"]
+        if gate is not None and not gate.allowed(nid, "amberx"):
+            if str(correlation_id or "").startswith("popup:") or not any(gate.allowed(nid, ch) for ch in OVERLAY_ALSO):
+                refuse(E.wire_error("denied", f"{nid} is switched off for the phone in Settings → Plugins → Notifications"), **note)
+            overlay_only = True  # Phone push off, the console pop-up or ntfy on: the overlay is where it shows
     e = E.dispatch_errors(c, d, at, origin=origin())
     held = ""
     if e and hold and e["code"] == "offline":
@@ -301,6 +313,8 @@ def send(command: str, arguments: dict | None, by: dict, device_id: str = "", ap
     if e:
         refuse(e, **note)
     rec = {**c, "status": "queued", "results": [], "updatedAt": at, **({"held": True} if held else {}), **({"deprecated": m["deprecated"]} if m["deprecated"] else {})}
+    if c["command"] == "notify" and overlay_only:
+        return _overlay_only(rec, by, d, note, hold, held, at)
     with S.LOCK:
         if held:
             waiting = sorted((x for x in S.commands(d["deviceId"], limit=1000, open_only=True) if x.get("held") and x.get("status") == "queued"), key=lambda x: x["at"])
@@ -313,6 +327,32 @@ def send(command: str, arguments: dict | None, by: dict, device_id: str = "", ap
         from . import popups  # popup@1: every notification also pops in the phone's overlay, under the Notifications panel
         popups.for_notify(rec, hold=hold, at=at)  # never raises; the notification above is already queued
     return {"ok": True, "id": c["id"], "command": command_view(rec), **({"held": True, "message": held} if held else {}), **({"deprecated": m["deprecated"]} if m["deprecated"] else {})}
+
+
+# the Notifications panel's channels, besides Phone push, that still reach Brett through the phone's overlay
+# (popups.OVERLAY_CHANNELS without Phone push: the console's own pop-up and web push / ntfy)
+OVERLAY_ALSO = ("popup", "webpush")
+
+
+def _overlay_only(rec: dict, by: dict, d: dict, note: dict, hold: bool, held: str, at: str) -> dict[str, Any]:
+    """A `notify` that shows only as its pop-up in the phone's overlay: the notification itself is never queued, its
+    pop-up's overlay command is what the caller gets back (id, command). Refused, logged, when it can't pop."""
+    from . import popups
+    p = popups.for_notify(rec, hold=hold, at=at)
+    pop = p.get("popup") or {}
+    if p.get("bell"):  # the console is open: it is in the bell, nothing goes to the phone
+        S.log({"at": at, "op": "command", "ok": True, "outcome": "bell", "id": rec["id"], "command": "notify", "deviceId": d["deviceId"], "from": by, **note, "why": p.get("why", "")})
+        return {"ok": True, "id": "", "overlayOnly": True, "bell": True, "popupId": "", "message": p.get("why", "")}
+    cid = (pop.get("delivery") or {}).get("commandId") or ""
+    oc = S.command(cid) if cid else None
+    if not oc:
+        err = E.wire_error("denied", f"{rec['arguments']['notifyId']} could not pop in the phone's overlay: {p.get('why') or 'no overlay'}"[:300])
+        S.log({"at": at, "op": "command", "ok": False, "outcome": "failed", "why": err["message"], "command": "notify", "deviceId": d["deviceId"], "code": err["code"], "from": by, **note})
+        raise PhoneError(err)
+    S.log({"at": at, "op": "command", "ok": True, "outcome": "overlay", "id": oc["id"], "command": "notify", "deviceId": d["deviceId"], "from": by, **note,
+           "why": "shown in the phone's overlay only (Phone push is off for this type, another of its channels is on)"})
+    return {"ok": True, "id": oc["id"], "command": command_view(oc), "overlayOnly": True, "popupId": pop.get("id", ""),
+            **({"held": True, "message": held} if held else {})}
 
 
 def command_view(c: dict) -> dict[str, Any]:
@@ -724,7 +764,8 @@ def status(at: str = "") -> dict[str, Any]:
             "presence": E.presence(d, at) if d else "not paired", "online": E.is_online(d, at) if d else False,
             "devices": len(S.devices()), "pairing": pairing_view(current_pairing(at), at), "features": S.settings()["features"],
             "link": link_state(d, at), "lastSeenAt": (d or {}).get("lastSeenAt", ""), "approvals": _approvals_last(), "hubSignIn": hub_signin(),
-            "recorder": rec or {"running": False}, "origin": origin()}
+            "recorder": rec or {"running": False}, "origin": origin(),
+            "consoleActive": S.console_active()}  # a console window is active: pop-ups go to the bell, not the phone
 
 
 def _approvals_last() -> dict[str, Any]:
@@ -946,8 +987,10 @@ class PhoneCapability:
                 "recorder.stop": "Phone Connect stopped the recorder", "recorder.status": json_text(data)}[cmd]
         return {"ok": True, "output": text, "command": c, "data": data, **({"opened": opened} if opened else {})}
 
-    def push_alert(self, alert: dict[str, Any], notify_id: str = "", url: str = "") -> dict[str, Any]:
-        """The alert hub's phone channel: one console alert (it already passed axf.notify@1) as a phone notification."""
+    def push_alert(self, alert: dict[str, Any], notify_id: str = "", url: str = "", overlay_only: bool = False) -> dict[str, Any]:
+        """The alert hub's phone channel: one console alert (it already passed axf.notify@1) as a phone notification
+        and its pop-up in the overlay. `overlay_only`: an alert whose type has Phone push off but the Console pop-up or
+        Web push / ntfy on, shown in the phone's overlay only (no system notification)."""
         sev = str(alert.get("severity") or "info")
         kind = "alert" if sev in ("error", "critical") else "fix" if str(alert.get("source") or "").startswith(("fix", "build")) else "fyi"
         d = default_device()
@@ -959,7 +1002,7 @@ class PhoneCapability:
         if link:
             args["url"] = link
         # held, not refused, when the phone is only not polling right now: it goes out on its next check-in
-        return send("notify", args, {"kind": "service", "who": "alerts", "via": "console"}, hold=True)
+        return send("notify", args, {"kind": "service", "who": "alerts", "via": "console"}, hold=True, overlay_only=overlay_only)
 
 
 # ---- systems check (health@1): "Phone offline / not paired" with an auto-fix that re-sends the pairing notice

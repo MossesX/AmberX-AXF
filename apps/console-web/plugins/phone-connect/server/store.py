@@ -200,6 +200,13 @@ def settings() -> dict[str, Any]:
 
 
 def save_settings(patch: dict[str, Any]) -> dict[str, Any]:
+    """Per-key switches. A `consolePresence` key is the console's heartbeat, not a setting (see note_console): it is
+    taken out first, kept in memory only, and a patch holding nothing else writes nothing."""
+    if isinstance(patch, dict) and "consolePresence" in patch:
+        note_console(patch.get("consolePresence"))
+        patch = {k: v for k, v in patch.items() if k != "consolePresence"}
+        if not patch:
+            return settings()
     with LOCK:
         cur = settings()
         feats = patch.get("features") if isinstance(patch.get("features"), dict) else {}
@@ -219,6 +226,40 @@ def feature_on(command_name: str) -> bool:
 def feature(key: str) -> bool:
     """A feature switch by its own key (the ones that are not one command: `follow`)."""
     return settings()["features"].get(key, True)
+
+
+# ---- console presence: is Brett looking at the console right now? (Brett, Dec 20 2026)
+# Every open console window (web/index.tsx) reports itself while it is visible and focused, and again when it stops
+# being so. While one is active, pop-ups don't pop (no phone overlay): the alert goes to the bell only. Kept in memory
+# on purpose: it is live state, not data, and a console server that restarted knows of no window = pop-ups pop.
+
+CONSOLE_TTL_S = 45  # a window not heard from this long is not active (it reports every 15 s while it is)
+_console: dict[str, tuple[bool, float]] = {}  # window id → (active, when it said so, monotonic)
+
+
+def note_console(v: Any, now_s: float | None = None) -> bool:
+    """One window's heartbeat: {client: <window id>, active: bool}. Returns whether the console counts as active now."""
+    if isinstance(v, dict):
+        cid = str(v.get("client") or "")[:64]
+        if cid:
+            with LOCK:
+                _console[cid] = (v.get("active") is True, time.monotonic() if now_s is None else now_s)
+                if len(_console) > 64:  # windows that went away without a last word
+                    for k, _ in sorted(_console.items(), key=lambda kv: kv[1][1])[: len(_console) - 64]:
+                        _console.pop(k, None)
+    return console_active(now_s)
+
+
+def console_active(now_s: float | None = None) -> bool:
+    """True while any console window said it is visible and focused within CONSOLE_TTL_S."""
+    t = time.monotonic() if now_s is None else now_s
+    with LOCK:
+        return any(on and t - at <= CONSOLE_TTL_S for on, at in _console.values())
+
+
+def forget_console() -> None:
+    with LOCK:
+        _console.clear()
 
 
 # ---- link (the last refused device token) + approvals already pushed

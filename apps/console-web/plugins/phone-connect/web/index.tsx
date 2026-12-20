@@ -6,13 +6,46 @@ import type { AxfWebLibrary } from '@console/axf/react/library';
 import { addLoadedSource, type LoadedItem } from '@console/control/search';
 import { registerActions } from './actions';
 import { appMenu } from './menu';
-import { phone, type Device } from './client';
+import { phone, phoneBeacon, type Device } from './client';
 import { panels, showInPanel } from './settings';
 import { LOOK_KEY, OVERLAY_VIEW, OverlayMenuView } from './OverlayMenuView';
 import { OVERLAY_SETTINGS_DIALOG, OverlayLookDialog } from './OverlayMenuSettings';
 import { POPUP_DIALOG, PopupDialog } from './Popup';
 
 export const TAB = 'phone-connect';
+
+/** How often an active console window says so (the server forgets a window after 45 s without a word). */
+export const PRESENCE_MS = 15000;
+
+/**
+ * Console presence: is this window the console Brett is looking at? Visible and focused, and not the phone overlay's
+ * pop-up page (`?axf-open=phone.popup:<id>`, which is itself what pops). While one window is, the server sends no
+ * pop-up anywhere: the alert goes to the bell (server/popups.py → to_bell).
+ */
+export function consoleActive(doc: Pick<Document, 'visibilityState' | 'hasFocus'>, search: string): boolean {
+  if (/[?&]axf-open=phone\.popup(%3A|:)/i.test(search)) return false;
+  return doc.visibilityState === 'visible' && doc.hasFocus();
+}
+
+function reportPresence(): void {
+  const client = Math.random().toString(36).slice(2, 12);
+  let last: boolean | null = null;
+  let at = 0;
+  const beat = (force = false) => {
+    const active = consoleActive(document, globalThis.location.search);
+    // a heartbeat while active; one last word when it stops being so (an inactive window needs no beat)
+    if (!force && active === last && (!active || Date.now() - at < PRESENCE_MS - 1000)) return;
+    last = active; at = Date.now();
+    void phone('settings', { consolePresence: { client, active } }).catch(() => undefined);
+  };
+  beat(true);
+  setInterval(() => beat(), PRESENCE_MS);
+  const now = () => beat();
+  document.addEventListener('visibilitychange', now);
+  globalThis.addEventListener('focus', now);
+  globalThis.addEventListener('blur', now);
+  globalThis.addEventListener('pagehide', () => phoneBeacon('settings', { consolePresence: { client, active: false } }));
+}
 
 export const plugin: AxfWebLibrary = {
   id: 'ai.amberx.axf.console.phone-connect',
@@ -29,6 +62,7 @@ export const plugin: AxfWebLibrary = {
     const refresh = async () => { const r = await phone<{ devices?: Device[] }>('devices'); if (r.devices) known = r.devices; };
     void refresh().catch(() => undefined);
     setInterval(() => { if (document.visibilityState === 'visible') void refresh().catch(() => undefined); }, 60000);
+    reportPresence();
     addLoadedSource('phone-connect', (): LoadedItem[] => known.map((d) => ({
       address: `row:device/${d.deviceId}`, kind: 'row', label: d.name, detail: `Phone · ${d.presence}`, icon: 'smartphone', keywords: ['phone', d.deviceId],
       open: () => { open(); showInPanel('phones', d.deviceId); },
