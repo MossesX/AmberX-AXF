@@ -12,8 +12,8 @@
  */
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import type { AxfRuntime } from '@console/axf/core';
-import { Button, Container, Icon, Note, SelectField, Switch, TextField, useControlTargets, useRuntime, type ControlTargetDef } from '@console/axf/react';
-import { FILES_VIEW, filesOn } from './hubFiles';
+import { Button, Container, Icon, Meter, Note, SelectField, Switch, TextField, useControlTargets, useRuntime, type ControlTargetDef } from '@console/axf/react';
+import { FILES_VIEW, capBytes, capGb, filesOn, formatBytes, jamesApi, type FileRow, type JamesGallery, type JamesStatus } from './hubFiles';
 import { ACCENTS, LANDING_VIEW, LINK_ICONS, landingApi, landingPage, saveNow, type Accent, type Landing } from './landing';
 import { LAUNCHER_ATTR } from './shell';
 import './desktop.css';
@@ -407,6 +407,119 @@ export function DesktopPage() {
           {dock.length === 0 && <li className="axp-hub-landing-desk-empty fx-small">Drop an icon here to pin it.</li>}
         </ul>
       </div>
+    </div>
+  );
+}
+
+/* ---------- Brett's console: James's hub (server/hub_files.py, james_router) ---------- */
+
+const JAMES = "James's hub";
+
+/**
+ * Brett opens James's hub from his own console: its storage (used, cap, free disk) with the cap and warning level he
+ * can change, the latest files, the galleries and what the page shows, all read live from James's pages container
+ * with its own console token, so nothing waits on a password or a code from James. Open James's hub goes to his
+ * domain, where Brett signs in with his own admin login.
+ */
+export function JamesHubPanel() {
+  const rt = useRuntime();
+  const [st, setSt] = useState<JamesStatus | null>(null);
+  const [files, setFiles] = useState<FileRow[] | null>(null);
+  const [gallery, setGallery] = useState<JamesGallery | null>(null);
+  const [page, setPage] = useState<{ title: string; home: Home } | null>(null);
+  const [cap, setCap] = useState('');
+  const [warn, setWarn] = useState('');
+  const [title, setTitle] = useState('');
+  const [problem, setProblem] = useState('');
+  const [busy, setBusy] = useState('');
+  const load = async () => {
+    setBusy('load'); setProblem('');
+    try {
+      const s = await jamesApi.status();
+      setSt(s);
+      if (s.storage) { setCap(capGb(s.storage.quota)); setWarn(String(s.storage.warnPercent)); }
+      if (s.configured && s.reachable && !s.error) {
+        const [f, g, l] = await Promise.allSettled([jamesApi.files('newest'), jamesApi.gallery(), jamesApi.landing()]);
+        setFiles(f.status === 'fulfilled' ? f.value.files.slice(0, 8) : null);
+        setGallery(g.status === 'fulfilled' ? g.value : null);
+        if (l.status === 'fulfilled') { const p = { title: String(l.value.landing.title ?? ''), home: (l.value.landing.home ?? 'landing') as Home }; setPage(p); setTitle(p.title); }
+      }
+    } catch (e) { setProblem(say(e, "James's hub couldn't be read.")); }
+    setBusy('');
+  };
+  useEffect(() => { void load(); }, []);
+  const saveCap = async () => {
+    const q = capBytes(cap); const w = Number.parseInt(warn, 10);
+    if (q === null) { rt.toast('The cap is a number of GB (empty = no cap).', 'warning', JAMES); return; }
+    if (!Number.isFinite(w) || w < 1 || w > 100) { rt.toast('The warning level is a percent from 1 to 100.', 'warning', JAMES); return; }
+    setBusy('cap');
+    try { const r = await jamesApi.setStorage({ quotaBytes: q, warnPercent: w }); setSt((s) => (s ? { ...s, storage: r.storage } : s)); rt.toast(q ? `James's storage cap is ${formatBytes(q)}.` : "James's storage has no cap now.", 'success', JAMES); }
+    catch (e) { rt.toast(say(e, "The cap couldn't be saved."), 'danger', JAMES); }
+    setBusy('');
+  };
+  const savePage = async (patch: { title?: string; home?: Home }, done: string) => {
+    setBusy('page');
+    try { const r = await jamesApi.saveLanding(patch); setPage({ title: String(r.landing.title ?? ''), home: (r.landing.home ?? 'landing') as Home }); setTitle(String(r.landing.title ?? '')); rt.toast(done, 'success', JAMES); }
+    catch (e) { rt.toast(say(e, "James's page couldn't be saved."), 'danger', JAMES); }
+    setBusy('');
+  };
+  useControlTargets([
+    fieldTarget('james-cap', "James's storage cap (GB)", () => cap, (v) => setCap(v)),
+    fieldTarget('james-warn', "James's storage warning (%)", () => warn, (v) => setWarn(v)),
+    fieldTarget('james-title', "James's page title", () => title, (v) => setTitle(v)),
+    fieldTarget('james-home', 'What James sees', () => page?.home ?? '', (v) => { if (!(HOMES as readonly string[]).includes(v)) return `It shows ${HOMES.join(', ')}`; void savePage({ home: v as Home }, `James sees the ${HOME_LABELS[v as Home].toLowerCase()}.`); }, () => [...HOMES]),
+  ], `james-hub|${page?.home ?? ''}`);
+  const s = st?.storage;
+  const live = !!st?.configured && !!st.reachable && !st.error;
+  return (
+    <div className="fx-stack" data-axf-target="panel:mcpdesktop.james">
+      <div className="fx-row fx-row--tight fx-row--wrap">
+        <Button size="sm" tone="primary" icon="external" id="mcpdesktop-james-open" disabled={!st} onClick={() => { if (st) window.open(st.url, '_blank', 'noopener,noreferrer'); }}>Open James's hub</Button>
+        <Button size="sm" icon="refresh" id="mcpdesktop-james-refresh" busy={busy === 'load'} onClick={() => void load()}>Refresh</Button>
+      </div>
+      {problem && <Note tone="danger">{problem}</Note>}
+      {st && !live && <Note tone={st.configured ? 'danger' : 'info'}>{st.error ?? "James's hub didn't answer."}</Note>}
+      {!st && !problem && <p className="fx-small fx-muted">Reading James's hub…</p>}
+      {live && s && (
+        <Container title="Storage" icon="cloud">
+          <div className="fx-stack">
+            <p className="fx-small">{formatBytes(s.used)} used{s.quota ? ` of ${formatBytes(s.quota)}` : ' (no cap)'} · {s.files} files · {formatBytes(s.free)} free on the disk</p>
+            {s.quota > 0 && <Meter value={Math.min(100, (s.used / s.quota) * 100)} done={false} label={`James's storage used: ${Math.round((s.used / s.quota) * 100)}%`} />}
+            {s.level !== 'ok' && <Note tone={s.level === 'full' ? 'danger' : 'warning'}>{s.level === 'full' ? 'His storage is full: new uploads are refused.' : `His storage is past ${s.warnPercent}%.`}</Note>}
+            <div className="fx-row fx-row--wrap">
+              <TextField label="Storage cap (GB)" value={cap} onChange={setCap} hint="Empty = no cap." />
+              <TextField label="Warn at (%)" value={warn} onChange={setWarn} />
+            </div>
+            <div className="fx-row fx-row--wrap">
+              <Button size="sm" icon="check" id="mcpdesktop-james-cap-save" busy={busy === 'cap'} onClick={() => void saveCap()}>Save the cap</Button>
+            </div>
+          </div>
+        </Container>
+      )}
+      {live && (
+        <Container title="Latest files" icon="folder">
+          {files === null ? <p className="fx-small fx-muted">His files couldn't be read (is Files on in his hub?).</p>
+            : files.length === 0 ? <p className="fx-small fx-muted">No files yet.</p>
+            : <ul className="fx-stack" aria-label="James's latest files">{files.map((f) => <li key={f.name} className="fx-row fx-row--between fx-small"><span><Icon name="file" /> {f.name}</span><span className="fx-muted">{formatBytes(f.size)}</span></li>)}</ul>}
+        </Container>
+      )}
+      {live && (
+        <Container title="Galleries" icon="grid">
+          {gallery === null ? <p className="fx-small fx-muted">His galleries couldn't be read (is the gallery on in his hub?).</p>
+            : <ul className="fx-stack" aria-label="James's galleries">{[gallery.unsorted, ...gallery.albums].map((a) => <li key={a.id} className="fx-row fx-row--between fx-small"><span><Icon name={a.locked ? 'lock' : 'layers'} /> {a.name}</span><span className="fx-muted">{a.locked ? 'locked with his PIN' : `${a.count ?? 0} items`}</span></li>)}</ul>}
+        </Container>
+      )}
+      {live && page && (
+        <Container title="His page" icon="home">
+          <div className="fx-stack">
+            <SelectField label="What James sees" value={page.home} disabled={busy === 'page'} options={HOMES.map((h) => ({ value: h, label: HOME_LABELS[h] }))} onChange={(v) => void savePage({ home: v as Home }, `James sees the ${HOME_LABELS[v as Home].toLowerCase()}.`)} />
+            <TextField label="Page title" value={title} onChange={setTitle} />
+            <div className="fx-row fx-row--wrap">
+              <Button size="sm" icon="check" id="mcpdesktop-james-title-save" busy={busy === 'page'} disabled={!title.trim() || title === page.title} onClick={() => void savePage({ title: title.trim() }, "James's page title saved.")}>Save the title</Button>
+            </div>
+          </div>
+        </Container>
+      )}
     </div>
   );
 }

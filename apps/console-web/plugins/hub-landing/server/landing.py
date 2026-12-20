@@ -8,9 +8,16 @@ plugin at /api/plugins/hub-landing/landing/.
   GET    landing/files        James's files and the storage line (sort, limit), for the page and its pickers
   GET    landing/access       who keeps access to the hub (no lockout) and, for a hub admin, its accounts
   POST   landing/access/reset-password   a hub admin (Brett) sets James a temporary password (server/password_reset.py)
+  *      james/…              Brett's console reaching James's hub: his files, galleries, page and storage cap
+                              (server/hub_files.py, james_router)
+
+  GET    landing/two-step     James's two-step sign-in and the login slow-down (server/login_guard.py; start, turn-on,
+                              verify, turn-off), and admin/login behind the same slow-down-then-pause throttle
 
 No lockout (Brett, Dec 20 2026): the page never holds or changes access. Brett keeps his admin login, axHub and the
 console keep theirs, and James's first sign-in only asks him to pick his own password; if he forgets it, Brett resets it.
+Login protection (Dec 20 2026, no access code): wrong passwords and codes slow down, then pause that address (never an
+account), and James can turn on a two-step code for his own sign-in; Brett's admin login never needs it.
 
 The page (mcp-landing@1):
   title, text               the heading and the words under it
@@ -39,12 +46,16 @@ import re
 import time
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 
 import data_store
 
-from .hub_files import F
+from .admin_auth import audit
+from .admin_auth import router as _admin_router
+from .hub_files import F, james_router
+from .login_guard import gate as login_gate
+from .login_guard import router as _guard_router
 from .password_reset import ACCESS
 from .password_reset import router as _access_router
 
@@ -52,8 +63,17 @@ FOLDER = "hub-landing"
 # Where James's hub kept its data before it was split into plugins (Dec 2026): read once, then moved here.
 MOVED_FROM = "mcp-client"  # axf-not-plugin:mcp-client (an old data folder name, not a plugin reference)
 
-router = APIRouter()
+# Every change made while signed in as admin is written to the admin access log (admin_auth.audit); with James's
+# two-step sign-in on, the page's routes wait for his code (login_guard.gate).
+router = APIRouter(dependencies=[Depends(audit), Depends(login_gate)])
 router.include_router(_access_router)
+router.include_router(james_router)
+# Before the admin router: its admin/login answers here first, behind the slow-down-then-pause throttle.
+router.include_router(_guard_router)
+router.include_router(_admin_router)
+
+# Said on the page's access policy, so the admin login is never a hidden one.
+ADMIN = {"login": "admin", "firstPassword": "admin, changed on the first sign-in", "log": "every admin sign-in and action, seen only by the admin login"}
 
 DOC = "landing.json"
 SCHEMA = "mcp-landing@1"
@@ -339,7 +359,7 @@ def _choices() -> dict[str, Any]:
 
 @router.get("/landing")
 def get_landing() -> dict[str, Any]:
-    return {"landing": read_landing(), "defaults": DEFAULT_PAGE, "choices": _choices(), "access": ACCESS}
+    return {"landing": read_landing(), "defaults": DEFAULT_PAGE, "choices": _choices(), "access": {**ACCESS, "admin": ADMIN}}
 
 
 @router.put("/landing")

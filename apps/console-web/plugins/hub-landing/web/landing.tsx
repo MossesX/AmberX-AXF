@@ -368,9 +368,110 @@ function LandingEditor({ d }: { d: Landing }) {
   );
 }
 
+/* ---------- two-step sign-in (server/login_guard.py): the code prompt, and the set-up James turns on himself ---------- */
+
+export interface TwoStep { user: string; on: boolean; pending: boolean; verified: boolean; recoveryLeft: number; admin: boolean; users?: { username: string; on: boolean }[] }
+export const twoStepApi = {
+  get: () => api.call<TwoStep>('landing/two-step'),
+  start: () => api.post<{ secret: string; uri: string }>('landing/two-step/start', {}),
+  turnOn: (code: string) => api.post<{ on: boolean; recovery: string[] }>('landing/two-step/turn-on', { code }),
+  verify: (code: string) => api.post<{ verified: boolean; usedRecovery?: boolean; recoveryLeft?: number }>('landing/two-step/verify', { code }),
+  turnOff: (code: string, username = '') => api.post<{ on: boolean }>('landing/two-step/turn-off', { code, username }),
+};
+
+/** The second step: asked once per hub sign-in when James has two-step on. Wrong codes slow down, then pause. */
+function TwoStepPrompt({ done }: { done: () => void }) {
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const go = async () => {
+    setBusy(true); setErr('');
+    try { await twoStepApi.verify(code.trim()); done(); } catch (e) { setErr(say(e, 'That code was not accepted.')); }
+    setBusy(false);
+  };
+  return (
+    <Container title="Two-step sign-in" icon="shield">
+      <div className="fx-stack" data-axf-target="panel:mcplanding.twostep-prompt">
+        <Note>Type the 6-digit code from your authenticator app, or one of your recovery codes.</Note>
+        <TextField label="Code" value={code} onChange={setCode} autoFocus autoComplete="one-time-code" mono error={err || undefined} />
+        <div className="fx-row fx-row--wrap">
+          <Button tone="primary" icon="check" id="mcplanding-twostep-verify" busy={busy} disabled={!code.trim()} onClick={() => void go()}>Continue</Button>
+        </div>
+      </div>
+    </Container>
+  );
+}
+
+/** Turn two-step sign-in on or off for the signed-in hub account (James), and, for Brett's admin login, off for him. */
+export function TwoStepSetup() {
+  const rt = useRuntime();
+  const [s, setS] = useState<TwoStep | null>(null);
+  const [setup, setSetup] = useState<{ secret: string; uri: string } | null>(null);
+  const [recovery, setRecovery] = useState<string[] | null>(null);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const load = useCallback(() => { void twoStepApi.get().then(setS).catch((e) => setErr(say(e, 'Two-step sign-in is not reachable.'))); }, []);
+  useEffect(load, [load]);
+  const run = async (fn: () => Promise<void>) => { setBusy(true); setErr(''); try { await fn(); } catch (e) { setErr(say(e, 'That did not work.')); } setBusy(false); load(); };
+  if (!s) return err ? <Note tone="danger">{err}</Note> : <LoadingSkeleton rows={2} label="Loading two-step sign-in" />;
+  return (
+    <Container title="Two-step sign-in" icon="shield">
+      <div className="fx-stack" data-axf-target="panel:mcplanding.twostep">
+        {!s.user && !s.admin && <Note>Sign in on the hub to set up two-step sign-in for your account.</Note>}
+        {s.user && (s.on
+          ? <Note tone="success">On for {s.user}: each new sign-in asks for a code from your app. {s.recoveryLeft} recovery codes left.</Note>
+          : <Note>Off for {s.user}. Turn it on to be asked for a code from an authenticator app after your password.</Note>)}
+        {recovery && (
+          <Note tone="warning">Keep these recovery codes somewhere safe; each one works once if you lose your phone: <span className="fx-mono">{recovery.join('  ')}</span></Note>
+        )}
+        {s.user && !s.on && !setup && (
+          <div className="fx-row fx-row--wrap">
+            <Button tone="primary" icon="shield" id="mcplanding-twostep-start" busy={busy} onClick={() => void run(async () => { setSetup(await twoStepApi.start()); })}>Turn on two-step sign-in</Button>
+          </div>
+        )}
+        {s.user && !s.on && setup && (
+          <>
+            <Note>Add this key to your authenticator app (or open the link on your phone), then type the code it shows.</Note>
+            <TextField label="Key" value={setup.secret} onChange={() => undefined} mono hint={<a href={setup.uri}>Open in the authenticator app</a>} />
+            <TextField label="Code from the app" value={code} onChange={setCode} autoComplete="one-time-code" mono />
+            <div className="fx-row fx-row--wrap">
+              <Button tone="primary" icon="check" id="mcplanding-twostep-on" busy={busy} disabled={!code.trim()} onClick={() => void run(async () => { const r = await twoStepApi.turnOn(code.trim()); setRecovery(r.recovery); setSetup(null); setCode(''); rt.toast('Two-step sign-in is on.', 'success', 'Two-step sign-in'); })}>Turn on</Button>
+              <Button icon="x" id="mcplanding-twostep-cancel" onClick={() => { setSetup(null); setCode(''); }}>Cancel</Button>
+            </div>
+          </>
+        )}
+        {s.user && s.on && (
+          <>
+            <TextField label="Code to turn it off" value={code} onChange={setCode} autoComplete="one-time-code" mono hint="A code from your app, or a recovery code." />
+            <div className="fx-row fx-row--wrap">
+              <Button tone="danger" icon="x" id="mcplanding-twostep-off" busy={busy} disabled={!code.trim()} confirm="Turn two-step sign-in off? Your password alone will sign you in." onClick={() => void run(async () => { await twoStepApi.turnOff(code.trim()); setCode(''); setRecovery(null); })}>Turn off</Button>
+            </div>
+          </>
+        )}
+        {s.admin && (s.users ?? []).filter((u) => u.on).map((u) => (
+          <div key={u.username} className="fx-row fx-row--between fx-row--wrap">
+            <span>{u.username}: two-step on</span>
+            <Button size="sm" tone="danger" icon="x" id={`mcplanding-twostep-admin-off-${u.username}`} busy={busy} confirm={`Turn two-step sign-in off for ${u.username}? Use this when they lost their phone and their recovery codes.`} onClick={() => void run(async () => { await twoStepApi.turnOff('', u.username); })}>Turn off for {u.username}</Button>
+          </div>
+        ))}
+        {err && <Note tone="danger">{err}</Note>}
+      </div>
+    </Container>
+  );
+}
+
 /* ---------- the page ---------- */
 
 export function LandingPage() {
+  const [step, setStep] = useState<'checking' | 'ask' | 'ok'>('checking');
+  useEffect(() => { void twoStepApi.get().then((s) => setStep(s.verified ? 'ok' : 'ask')).catch(() => setStep('ok')); }, []);
+  if (step === 'checking') return <LoadingSkeleton rows={4} label="Loading the landing page" />;
+  if (step === 'ask') return <TwoStepPrompt done={() => setStep('ok')} />;
+  return <LandingPageBody />;
+}
+
+function LandingPageBody() {
   const p = usePage();
   useEffect(() => { void landingPage.load(); }, []);
   const l = p.editing && p.draft ? p.draft : p.saved;
@@ -387,6 +488,7 @@ export function LandingPage() {
         </div>
       )}
       {p.editing && p.draft && <LandingEditor d={p.draft} />}
+      {p.editing && <TwoStepSetup />}
       <LandingView l={l} />
     </div>
   );

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Self-test for James's landing page: defaults, partial saves, theme colours only, links, pictures, reset, the page\nhe edited before the split, and the page with Files turned off.
+"""Self-test for James's landing page: defaults, partial saves, theme colours only, links, pictures, reset, the page\nhe edited before the split, the page with Files turned off, and (after James's first login) Brett's admin login and password reset, the login slow-down,\nfiles on disk, the storage cap and a real backup restore.
 
     python3 apps/console-web/plugins/hub-landing/test.py
 """
@@ -236,5 +236,456 @@ check("axhub-james-web-device.middlewares: axhub-james-web-strip\n" in _c, "shar
 _d = _sp.run(["node", str(HERE / "install.mjs"), "--james-web", "--dry-run"], capture_output=True, text=True, cwd=REPO, timeout=60,
              env={**os.environ, "JAMES_ENV_FILE": "/nonexistent/james.env"})
 check(_d.returncode == 0 and "james-hub.compose.yml --env-file /nonexistent/james.env up -d --build" in _d.stderr, "install.mjs --james-web --dry-run names the one command that brings both containers up")
+
+# ── Brett's admin login (Dec 20 2026): admin / admin, a new password right then, an access log only admin sees ─────
+print("admin login and access log")
+A = L + "/admin"
+james = TestClient(app)  # James's own browser: never signs in as admin
+st = c.get(A).json()
+check(st["firstLogin"] is True and st["signedIn"] is False, "before the first sign-in the admin login is on its starting password")
+check(c.get(A + "/log").status_code == 403, "signed out, the access log is refused")
+r = c.post(A + "/login", json={"username": "admin", "password": "wrong"})
+check(r.status_code == 401, "a wrong password is refused")
+r = c.post(A + "/login", json={"username": "admin", "password": "admin"}).json()
+check(r["mustChange"] is True and r["signedIn"] is False and r["ticket"], "first sign-in with admin / admin asks for a new password right then")
+check(c.get(A + "/log").status_code == 403, "admin / admin alone doesn't open the log: the new password comes first")
+check(c.post(A + "/password", json={"ticket": r["ticket"], "password": "admin", "confirm": "admin"}).status_code == 400, "the new password can't be admin")
+check(c.post(A + "/password", json={"ticket": r["ticket"], "password": "short", "confirm": "short"}).status_code == 400, "the new password is long enough")
+check(c.post(A + "/password", json={"ticket": "forged.x", "password": "brett-admin-pw", "confirm": "brett-admin-pw"}).status_code == 401, "a forged ticket is refused")
+s = c.post(A + "/password", json={"ticket": r["ticket"], "password": "brett-admin-pw", "confirm": "brett-admin-pw"})
+check(s.status_code == 200 and s.json()["signedIn"] is True, "the new admin password is set and signs him in")
+check(c.get(A).json()["signedIn"] is True and c.get(A).json()["firstLogin"] is False, "he is signed in as admin")
+stored = (DATA / "plugins" / "hub-landing" / "admin.json").read_text()
+check("brett-admin-pw" not in stored and '"hash"' in stored, "the password is stored only as a hash")
+c.post(A + "/logout")
+check(c.get(A).json()["signedIn"] is False, "sign out ends the admin session")
+check(c.post(A + "/login", json={"username": "admin", "password": "admin"}).status_code == 401, "admin / admin stops working once his password is set")
+r = c.post(A + "/login", json={"username": "admin", "password": "brett-admin-pw"}).json()
+check(r["signedIn"] is True and r["mustChange"] is False, "admin gets in with his own password after that, any time")
+c.put(L, json={"title": "Fixed by Brett"})
+log = c.get(A + "/log")
+check(log.status_code == 200, "signed in as admin, the access log opens")
+rows = log.json()["log"]
+events = [x["event"] for x in rows]
+check(events.count("login") >= 2 and "login-failed" in events and "password-set" in events and "logout" in events, "every admin sign-in, failed try, password change and sign-out is in the log")
+check(any(x["event"] == "action" and "PUT" in x["detail"] for x in rows), "an admin change to the page is logged as an admin action")
+check(all("brett-admin-pw" not in json.dumps(x) and "\"admin\"" not in x["detail"] for x in rows), "no password is ever written to the log")
+check(james.get(A).json()["signedIn"] is False and james.get(A + "/log").status_code == 403, "James's own view never gets the log")
+jg = james.get(L).json()
+check(isinstance(jg["access"]["admin"]["log"], str) and "admin-access" not in json.dumps(jg) and "login-failed" not in json.dumps(jg), "James's page says the log exists but carries none of its lines")
+check(c.get(L).json()["access"]["admin"]["login"] == "admin", "the admin login is disclosed on the access policy")
+j = c.put(L, json={"title": "James's hub"})
+check(j.status_code == 200, "and admin can still edit the page")
+c.post(A + "/logout")
+c.post(A + "/login", json={"username": "admin", "password": "brett-admin-pw"})
+n = len(c.get(A + "/log").json()["log"])
+james.put(L, json={"title": "James edits"})
+check(len(c.get(A + "/log").json()["log"]) == n + 1, "James's own edits aren't admin actions (only the log-viewed line is new)")
+web_admin = (HERE / "web" / "adminLog.tsx").read_text()
+check("{changing && <NewPassword" in web_admin and "<AccessLog />" in web_admin and web_admin.index("if (!st.signedIn)") < web_admin.index("<AccessLog />"),
+      "the web panel draws the log only once signed in as admin")
+check(not any(r in __import__("re").sub(r"\s+", " ", (HERE / "server" / "access_log.py").read_text()) for r in ("def clear", "def delete", "def remove", "@router")),
+      "the access log has no clear, delete or route of its own")
+c.post(A + "/logout")
+
+print("Brett's console reaching James's hub (james_router):")
+import http.server  # noqa: E402
+import threading  # noqa: E402
+
+JAMES_TOKEN = "james-web-token-for-tests"
+FILES_AT = f"/api/plugins/{Path(files_pkg.__file__).parent.parent.name}/"  # Files' routes on James's container
+seen: list[tuple[str, str, str]] = []
+FAKE_STORAGE = {"files": 3, "stored": 300, "pending": 0, "used": 300, "quota": 1000, "warnPercent": 80, "left": 700, "level": "ok", "free": 5000}
+
+
+class FakeJames(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a):  # noqa: D401
+        pass
+
+    def _answer(self, code, body):
+        raw = json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("content-type", "application/json")
+        self.send_header("content-length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def _go(self):
+        n = int(self.headers.get("content-length") or 0)
+        body = json.loads(self.rfile.read(n)) if n else None
+        seen.append((self.command, self.path, self.headers.get("authorization", "")))
+        if self.headers.get("authorization") != f"Bearer {JAMES_TOKEN}":
+            return self._answer(401, {"detail": "console token required"})
+        p = self.path.split("?")[0].replace(FILES_AT, "files:", 1)
+        if p == "files:files/storage":
+            return self._answer(200, FAKE_STORAGE)
+        if p == "files:files":
+            return self._answer(200, {"files": [{"name": "a.jpg", "size": 100, "modified": "", "type": "image/jpeg"}], "storage": FAKE_STORAGE})
+        if p == "files:files/settings" and self.command == "PUT":
+            FAKE_STORAGE["quota"] = body.get("quotaBytes", FAKE_STORAGE["quota"])
+            return self._answer(200, {"quotaBytes": FAKE_STORAGE["quota"], "warnPercent": 80})
+        if p.startswith("/api/plugins/") and p.endswith("/gallery"):  # the gallery plugin's overview
+            return self._answer(200, {"albums": [{"id": "x", "name": "Trip", "count": 2, "locked": False}], "unsorted": {"id": "unsorted", "name": "Unsorted", "count": 1}})
+        if p == "/api/plugins/hub-landing/landing":
+            return self._answer(200, {"landing": {"title": (body or {}).get("title", "James's hub"), "home": "desktop"}})
+        return self._answer(404, {"detail": "no such route"})
+
+    do_GET = do_PUT = _go
+
+
+srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeJames)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+JB = "/p/james"
+for k in ("AXF_JAMES_WEB_TOKEN", "AXF_JAMES_WEB_TOKEN_FILE"):
+    os.environ.pop(k, None)
+os.environ["AXF_JAMES_WEB_URL"] = f"http://127.0.0.1:{srv.server_address[1]}"
+r = c.get(JB).json()
+check(r["configured"] is False and "AXF_JAMES_WEB_TOKEN" in r["error"] and r["url"] == "https://james.amberxai.com", "with no token it says how to connect, and names his hub's address")
+check(c.get(JB + "/files").status_code == 503 and not seen, "with no token nothing is sent to James's hub")
+tokfile = DATA / "james.env"
+tokfile.write_text(f"JAMES_DOMAIN=james.amberxai.com\nJAMES_WEB_TOKEN={JAMES_TOKEN}\n")
+os.environ["AXF_JAMES_WEB_TOKEN_FILE"] = str(tokfile)
+r = c.get(JB).json()
+check(r["configured"] and r["reachable"] and r["storage"]["quota"] == 1000 and r["storage"]["free"] == 5000, "connected: his storage cap and free disk come from his own Files")
+check(all(a == f"Bearer {JAMES_TOKEN}" for _, _, a in seen), "every call carries his container's token (no password or code from James)")
+check(JAMES_TOKEN not in json.dumps(r), "the token never comes back to the browser")
+check(c.get(JB + "/files?sort=name").json()["files"][0]["name"] == "a.jpg" and "sort=name" in seen[-1][1], "Brett sees his files")
+check(c.get(JB + "/gallery").json()["albums"][0]["name"] == "Trip", "Brett sees his galleries")
+check(c.get(JB + "/landing").json()["landing"]["home"] == "desktop", "Brett reads his page")
+check(c.put(JB + "/landing", json={"title": "Fixed"}).json()["landing"]["title"] == "Fixed", "Brett updates his page")
+r = c.put(JB + "/storage", json={"quotaBytes": 2000, "ignored": 1})
+check(r.status_code == 200 and r.json()["storage"]["quota"] == 2000, "Brett sets his storage cap and gets the new storage line back")
+check(c.put(JB + "/storage", json={}).status_code == 400, "a cap change with nothing in it is refused")
+hf = sys.modules["axf_console_plugins.hub_landing.hub_files"]
+try:
+    hf._relay("POST", "hub-files/files/one")
+    check(False, "an unlisted path is refused")
+except Exception as e:  # noqa: BLE001
+    check(getattr(e, "status_code", 0) == 400, "an unlisted path (deletes, uploads, anything else) is never relayed")
+os.environ["AXF_JAMES_WEB_TOKEN"] = "wrong"
+r = c.get(JB).json()
+check(r["reachable"] and "doesn't match" in r["error"], "a wrong token says so in plain words")
+os.environ["AXF_JAMES_WEB_URL"] = "http://127.0.0.1:1"
+os.environ["AXF_JAMES_WEB_TOKEN"] = JAMES_TOKEN
+r = c.get(JB).json()
+check(r["reachable"] is False and "axhub-james-web" in r["error"], "his container down says so, with what to check")
+srv.shutdown()
+for k in ("AXF_JAMES_WEB_TOKEN", "AXF_JAMES_WEB_TOKEN_FILE", "AXF_JAMES_WEB_URL"):
+    os.environ.pop(k, None)
+
+print("James's nightly backups (server/backup.py + install.mjs), not encrypted:")
+bk = sys.modules["axf_console_plugins.hub_landing.backup"]
+BDIR = DATA / "backups"
+(BDIR / "requests").mkdir(parents=True)
+for n in ("james-20261218-033000-nightly.tar.gz", "james-20261219-033000-nightly.tar.gz", "james-20261219-120000-manual.tar.gz", "not-a-backup.tar.gz"):
+    (BDIR / n).write_bytes(b"x" * 10)
+(BDIR / "backup.log").write_text("2026-12-19T03:30:05Z ok backup nightly james-20261219-033000-nightly.tar.gz 0.0 MB\n")
+BTOKEN = "james-backup-token-for-tests"
+bsrv = bk.make_server(BDIR, BTOKEN, host="127.0.0.1", port=0)
+threading.Thread(target=bsrv.serve_forever, daemon=True).start()
+JK = "/p/james/backups"
+for k in ("AXF_JAMES_BACKUP_TOKEN", "AXF_JAMES_BACKUP_TOKEN_FILE", "AXF_JAMES_WEB_TOKEN_FILE"):
+    os.environ.pop(k, None)
+os.environ["AXF_JAMES_BACKUP_URL"] = f"http://127.0.0.1:{bsrv.server_address[1]}"
+r = c.get(JK).json()
+check(r["configured"] is False and "--james-backups" in r["error"] and r["encrypted"] is False, "with no token it says how to set backups up")
+check(c.post(JK + "/run").status_code == 503 and not (BDIR / "requests" / "request-backup").exists(), "with no token nothing is asked for")
+bfile = DATA / "backup.env"
+bfile.write_text(f"JAMES_BACKUP_TOKEN={BTOKEN}\n")
+os.environ["AXF_JAMES_BACKUP_TOKEN_FILE"] = str(bfile)
+r = c.get(JK).json()
+check(r["reachable"] and [b["name"] for b in r["backups"]] == ["james-20261219-120000-manual.tar.gz", "james-20261219-033000-nightly.tar.gz", "james-20261218-033000-nightly.tar.gz"],
+      "Brett sees every backup, newest first (other files ignored)")
+check(r["backups"][0]["kind"] == "manual" and r["backups"][0]["at"] == "2026-12-19T12:00:00Z" and r["backups"][0]["size"] == 10 and r["encrypted"] is False, "with its kind, time and size; plain, not encrypted")
+check(r["log"][0].startswith("2026-12-19T03:30:05Z ok backup nightly") and BTOKEN not in json.dumps(r), "the VPS's last lines show; the token never comes back")
+check(c.post(JK + "/run").status_code == 200 and (BDIR / "requests" / "request-backup").exists() and c.get(JK).json()["pending"]["backup"] is True, "Back up now queues one for the VPS")
+check(c.post(JK + "/restore", json={"name": "james-20261219-033000-nightly.tar.gz"}).status_code == 428, "a restore without confirm = its name is refused")
+check(c.post(JK + "/restore", json={"name": "../etc/passwd", "confirm": "../etc/passwd"}).status_code == 400, "a restore of something that isn't a backup name is refused")
+check(c.post(JK + "/restore", json={"name": "james-20200101-000000-nightly.tar.gz", "confirm": "james-20200101-000000-nightly.tar.gz"}).status_code == 404, "a backup that isn't there → 404")
+nm = "james-20261219-033000-nightly.tar.gz"
+r = c.post(JK + "/restore", json={"name": nm, "confirm": nm})
+check(r.status_code == 200 and (BDIR / "requests" / "request-restore").read_text().strip() == nm and r.json()["pending"]["restore"] == nm, "a confirmed restore is queued for the VPS (the sidecar never restores itself)")
+check(c.post(JK + "/restore", json={"name": nm, "confirm": nm}).status_code == 409, "a second restore while one waits is refused")
+os.environ["AXF_JAMES_BACKUP_TOKEN"] = "wrong"
+check("doesn't match" in c.get(JK).json()["error"], "a wrong token says so")
+os.environ.pop("AXF_JAMES_BACKUP_TOKEN")
+os.environ["AXF_JAMES_BACKUP_URL"] = "http://127.0.0.1:1"
+r = c.get(JK).json()
+check(r["reachable"] is False and "axhub-james-backup" in r["error"], "the sidecar down says so, with what to check")
+bsrv.shutdown()
+for k in ("AXF_JAMES_BACKUP_TOKEN_FILE", "AXF_JAMES_BACKUP_URL"):
+    os.environ.pop(k, None)
+_bsrc = (HERE / "server" / "backup.py").read_text()
+check(not any(x in _bsrc for x in ("subprocess", "import shutil", "unlink(", "rmtree", "os.remove", "Fernet", "cryptography")),
+      "the sidecar/console side runs nothing and deletes nothing (only install.mjs on the VPS does), and nothing is encrypted")
+_bp = _sp.run([sys.executable, "-I", "-c", "import sys, runpy; sys.modules['fastapi'] = None; m = runpy.run_path(sys.argv[1]); assert m['APIRouter'] is None and callable(m['make_server'])",
+               str(HERE / "server" / "backup.py")], capture_output=True, text=True, timeout=60)
+check(_bp.returncode == 0, "backup.py loads with the standard library alone (the sidecar's python image, no FastAPI)" + ("" if _bp.returncode == 0 else f": {_bp.stderr[-300:]}"))
+_js = r"""
+const m = await import(process.argv[1]);
+const at = new Date('2026-12-20T03:31:00Z');
+const names = [...Array(16)].map((_, i) => `james-202612${String(i + 1).padStart(2, '0')}-033000-nightly.tar.gz`).concat(['james-20261219-120000-manual.tar.gz']);
+const said = [];
+const err = console.error; console.error = (x) => said.push(String(x));
+m.removeJamesBackups({ dryRun: true, cronFile: '/nonexistent/cron' });
+m.installJamesBackups({ dryRun: true, env: { JAMES_BACKUP_DIR: '/b', JAMES_BACKUP_ENV_FILE: '/b.env' } });
+console.error = err;
+console.log(JSON.stringify({
+  name: m.backupName('nightly', at), due: m.nightlyDue([], at), early: m.nightlyDue([], new Date('2026-12-20T03:00:00Z')),
+  done: m.nightlyDue(['james-20261220-033100-nightly.tar.gz'], new Date('2026-12-20T09:00:00Z')),
+  prune: m.pruneList(names), ok: m.archiveMembersOk(['./', './hub-data/', './hub-data/axhub.db', './web-data/x']),
+  bad: [m.archiveMembersOk(['./etc/passwd']), m.archiveMembersOk(['./hub-data/../../etc']), m.archiveMembersOk(['/hub-data/x']), m.archiveMembersOk([])],
+  cron: m.cronFileText('/opt/axf/x'), sidecar: m.sidecarArgs({ dir: '/b', envFile: '/b.env', network: 'coolify', here: '/h' }), said,
+}));
+"""
+_jr = _sp.run(["node", "--input-type=module", "-e", _js, (HERE / "install.mjs").as_uri()], capture_output=True, text=True, timeout=60, cwd=REPO)
+check(_jr.returncode == 0, "install.mjs's backup helpers load" + ("" if _jr.returncode == 0 else f": {_jr.stderr[-400:]}"))
+J = json.loads(_jr.stdout)
+check(J["name"] == "james-20261220-033100-nightly.tar.gz" and J["due"] and not J["early"] and not J["done"], "one nightly a day, from 03:30 UTC, named like backup.py reads")
+check(J["prune"] == ["james-20261202-033000-nightly.tar.gz", "james-20261201-033000-nightly.tar.gz"], "14 nightly are kept, the oldest go; a manual one isn't counted with them")
+check(J["ok"] and not any(J["bad"]), "a restore takes only archives whose every member is one of James's three parts (no .., no absolute paths)")
+check("* * * * * root flock -n" in J["cron"] and "/opt/axf/x/install.mjs --james-backup-tick" in J["cron"], "cron runs the tick every minute, one at a time")
+_sa = J["sidecar"]
+check("axf.plugin=hub-landing" in _sa and "/b:/backups:ro" in _sa and "/b/requests:/backups/requests" in _sa and "--read-only" in _sa
+      and not any("docker.sock" in a for a in _sa) and _sa[-4:] == ["python", "-I", "/app/backup.py", "serve"],
+      "the sidecar: labelled as this plugin's, backups read-only, only requests/ writable, no Docker socket")
+check(any("would remove /nonexistent/cron and container axhub-james-backup" in x and "kept" in x for x in J["said"]), "uninstall --all removes the cron file and the sidecar (backups kept unless --james-backups-data)")
+_ui = (HERE / "web" / "backups.tsx").read_text()
+check("confirm={`Restore James's hub" in _ui and "backupApi.restore" in _ui and "confirm: name" in _ui, "the console's Restore button asks first and sends confirm = the name")
+_un = (HERE / "uninstall.mjs").read_text()
+check("removeJamesBackups(" in _un and "--james-backups-data" in _un, "uninstall.mjs --all calls removeJamesBackups")
+
+# ── after James's first login: Brett keeps his admin login and resets James's password (no lockout) ───────────────
+print("after James's first login (a stand-in for axHub's accounts):")
+HUB_USERS = {
+    "u-brett": {"id": "u-brett", "username": "brett", "name": "Brett", "role": "admin", "password": "brett-hub-pw", "mustChangePassword": False},
+    "u-james": {"id": "u-james", "username": "james", "name": "James", "role": "user", "password": "temp-james", "mustChangePassword": True},
+}
+HUB_SESSIONS = {"brett-hub-cookie": "u-brett"}
+hub_calls: list[tuple[str, str, dict]] = []
+
+
+class FakeHub(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a):  # noqa: D401
+        pass
+
+    def _answer(self, code, body):
+        raw = json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("content-type", "application/json")
+        self.send_header("content-length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def _go(self):
+        n = int(self.headers.get("content-length") or 0)
+        body = json.loads(self.rfile.read(n)) if n else {}
+        cookie = (self.headers.get("cookie") or "").split("axhub_session=", 1)[-1].split(";")[0]
+        uid = HUB_SESSIONS.get(cookie)
+        me = HUB_USERS.get(uid or "")
+        hub_calls.append((self.command, self.path, {**body, "csrf": self.headers.get("x-axhub-csrf", "")}))
+        if self.path == "/auth/api/session":
+            return self._answer(200, {"signedIn": bool(me), "user": {"username": me["username"]} if me else None, "csrf": f"csrf-{uid}"})
+        if not me:
+            return self._answer(401, {"error": {"message": "sign in"}})
+        if self.path == "/auth/api/users" and self.command == "GET":
+            if me["role"] != "admin":
+                return self._answer(403, {"error": {"message": "admins only"}})
+            return self._answer(200, {"users": [{k: v for k, v in u.items() if k != "password"} for u in HUB_USERS.values()], "you": uid, "tempPasswordMin": 8})
+        if self.path.startswith("/auth/api/users/") and self.command == "POST":
+            if me["role"] != "admin" or self.headers.get("x-axhub-csrf") != f"csrf-{uid}":
+                return self._answer(403, {"error": {"message": "admins only, from the hub's own page"}})
+            u = HUB_USERS[self.path.rsplit("/", 1)[1]]
+            u["password"], u["mustChangePassword"] = body["password"], True
+            return self._answer(200, {"ok": True})
+        return self._answer(404, {"error": {"message": "no such route"}})
+
+    do_GET = do_POST = _go
+
+
+hsrv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeHub)
+threading.Thread(target=hsrv.serve_forever, daemon=True).start()
+os.environ["AXF_MCP_HUB_URL"] = f"http://127.0.0.1:{hsrv.server_address[1]}"
+# James signs in for the first time with the temporary password and picks his own (axHub's flow): a hub session of his.
+HUB_USERS["u-james"].update(password="james-own-pw", mustChangePassword=False)
+HUB_SESSIONS["james-hub-cookie"] = "u-james"
+jb = TestClient(app)
+jb.cookies.set("axhub_session", "james-hub-cookie")
+check(jb.get(L).status_code == 200 and jb.get(L + "/access").json()["admin"] is False, "James is signed in on his hub: his page opens, and he isn't a hub admin")
+brett = TestClient(app)  # Brett's own browser
+r = brett.post(A + "/login", json={"username": "admin", "password": "brett-admin-pw"})
+check(r.status_code == 200 and r.json()["signedIn"] is True and brett.get(A + "/log").status_code == 200, "after James's first login Brett's admin login still works, log included")
+check(HUB_USERS["u-brett"]["role"] == "admin" and HUB_USERS["u-brett"]["password"] == "brett-hub-pw" and not any(c[0] == "POST" and "u-brett" in c[1] for c in hub_calls),
+      "nothing touched Brett's hub account: still an admin, same password")
+pol = jb.get(L).json()["access"]
+check(pol["lockout"] is False and pol["firstLoginLock"] is False and pol["encryption"] is False and {k["who"] for k in pol["keeps"]} == {"brett", "axhub", "console"},
+      "the page's policy: no lockout, no first-login lock, no encryption; Brett, axHub and the console keep access")
+brett.cookies.set("axhub_session", "brett-hub-cookie")
+acc = brett.get(L + "/access").json()
+rows = {a["username"]: a for a in acc["accounts"]}
+check(acc["admin"] is True and rows["james"]["resettable"] is True and rows["brett"]["resettable"] is False and acc["admins"] == ["brett"],
+      "Brett, as a hub admin, sees the accounts: James's can be reset, admin ones can't")
+RP = L + "/access/reset-password"
+check(jb.post(RP, json={"username": "james", "password": "new-temp-pw", "confirm": "new-temp-pw"}).status_code == 403, "James can't reset passwords (only a hub admin)")
+check(TestClient(app).post(RP, json={"username": "james", "password": "new-temp-pw", "confirm": "new-temp-pw"}).status_code == 401, "signed out of the hub, a reset is refused")
+check(brett.post(RP, json={"username": "brett", "password": "new-temp-pw", "confirm": "new-temp-pw"}).status_code == 400, "Brett's own account isn't reset from here (nobody locks Brett out)")
+check(brett.post(RP, json={"username": "james", "password": "new-temp-pw", "confirm": "other-pw-x"}).status_code == 400, "the two passwords must match")
+check(brett.post(RP, json={"username": "james", "password": "short", "confirm": "short"}).status_code == 400, "the temporary password is at least the hub's minimum")
+check(brett.post(RP, json={"username": "nobody", "password": "new-temp-pw", "confirm": "new-temp-pw"}).status_code == 404, "an account that isn't there → 404")
+r = brett.post(RP, json={"username": "James", "password": "new-temp-pw", "confirm": "new-temp-pw"})
+check(r.status_code == 200 and r.json()["username"] == "james" and HUB_USERS["u-james"]["password"] == "new-temp-pw" and HUB_USERS["u-james"]["mustChangePassword"] is True,
+      "Brett resets James's password: a temporary one he changes at his next sign-in")
+check(hub_calls[-1][2]["csrf"] == "csrf-u-brett" and "new-temp-pw" not in json.dumps(r.json()), "the reset goes to the hub with Brett's own session and CSRF; the password isn't echoed back")
+check(all("new-temp-pw" not in json.dumps(x) for x in brett.get(A + "/log").json()["log"]), "no reset password is written to the access log")
+check(brett.post(A + "/login", json={"username": "admin", "password": "brett-admin-pw"}).json()["signedIn"] is True, "after the reset Brett's admin login still works")
+
+# James turns on his two-step code: his own page waits for it, Brett's admin login never does and can turn it off.
+lg = sys.modules["axf_console_plugins.hub_landing.login_guard"]
+TS = L + "/two-step"
+sec = jb.post(TS + "/start").json()["secret"]
+import time as _time  # noqa: E402
+on = jb.post(TS + "/turn-on", json={"code": lg.code_at(sec, int(_time.time() // lg.STEP_S))})
+check(on.status_code == 200 and on.json()["on"] is True and len(on.json()["recovery"]) == lg.RECOVERY, "James turns on two-step sign-in and gets his recovery codes")
+j2 = TestClient(app)
+j2.cookies.set("axhub_session", "james-hub-cookie")
+check(j2.get(L).status_code == 403 and j2.get(TS).json()["verified"] is False, "a new browser of James's waits for his code")
+check(j2.post(TS + "/verify", json={"code": on.json()["recovery"][0]}).status_code == 200 and j2.get(L).status_code == 200, "a recovery code lets him in")
+b2 = TestClient(app)
+r = b2.post(A + "/login", json={"username": "admin", "password": "brett-admin-pw"})
+check(r.json()["signedIn"] is True and b2.get(L).status_code == 200, "with James's two-step on, Brett's admin login still gets in without any code")
+check(b2.post(TS + "/turn-off", json={"username": "james"}).json()["on"] is False and not lg.is_on("james"), "Brett's admin login turns James's two-step off (lost phone)")
+hsrv.shutdown()
+os.environ.pop("AXF_MCP_HUB_URL", None)
+
+# ── wrong passwords slow down, then pause that address; never the account ─────────────────────────────────────────
+print("wrong passwords slow down:")
+waits: list[float] = []
+
+
+async def _no_wait(s):
+    waits.append(s)
+
+
+lg.asyncio = types.SimpleNamespace(sleep=_no_wait)  # record the waits instead of sitting through them
+lg.throttle.ok("admin|203.0.113.7")
+bad = {"X-Forwarded-For": "203.0.113.7"}
+codes = [TestClient(app).post(A + "/login", json={"username": "admin", "password": "wrong-guess"}, headers=bad).status_code for _ in range(5)]
+check(codes == [401] * 5 and waits == [1.0, 2.0], "the first 3 wrong passwords cost nothing, then each waits longer (1 s, 2 s, …)")
+r = TestClient(app).post(A + "/login", json={"username": "admin", "password": "wrong-guess"}, headers=bad)
+check(r.status_code == 429 and waits[-1] == 4.0, "after that this address is told to wait, and still waits before the answer")
+r = TestClient(app).post(A + "/login", json={"username": "admin", "password": "brett-admin-pw"}, headers={"X-Forwarded-For": "198.51.100.9"})
+check(r.status_code == 200 and r.json()["signedIn"] is True, "Brett from his own address gets straight in: the account is never locked")
+check(any(x["event"] == "login-failed" and x["ip"] == "203.0.113.7" for x in brett.get(A + "/log").json()["log"]), "the wrong tries are in the access log with their address")
+clock = [1000.0]
+t = lg.Throttle(clock=lambda: clock[0])
+for _ in range(lg.PAUSE_AT):
+    t.fail("k")
+try:
+    t.check("k")
+    check(False, "paused after PAUSE_AT wrong tries")
+except lg.GuardError as e:
+    check(e.status == 429 and e.retry_after > 0, f"after {lg.PAUSE_AT} wrong tries the address is paused (429 with Retry-After)")
+clock[0] += lg.PAUSE_S + 1
+check(t.check("k") == 0.0, "the pause ends by itself")
+for _ in range(4):
+    t.fail("k")
+check(t.delay("k") == 2.0 and (t.ok("k") or t.delay("k") == 0.0), "a right answer clears the count")
+lg.asyncio = __import__("asyncio")
+
+# ── files on disk are plain files Brett can open; the storage cap still holds ─────────────────────────────────────
+print("files on disk and the storage cap:")
+u = c.post(F + "/uploads", json={"name": "notes.txt", "size": 11}).json()
+c.put(f"{F}/uploads/{u['id']}?offset=0", content=b"hello james")
+check((DATA / "files" / "notes.txt").read_bytes() == b"hello james" and (DATA / "files" / "me.png").read_bytes() == b"\x89PNG",
+      "James's files are normal files on disk, readable as they were uploaded (no encryption)")
+check(c.put(F + "/settings", json={"quotaBytes": 20, "warnPercent": 50}).json() == {"quotaBytes": 20, "warnPercent": 50}, "a storage cap is set")
+s = c.get(F + "/storage").json()
+check(s["used"] == 15 and s["quota"] == 20 and s["left"] == 5 and s["level"] == "warn", "the storage line counts what is used and warns past the warning point")
+r = c.post(F + "/uploads", json={"name": "big.bin", "size": 6})
+check(r.status_code == 507, "a file bigger than what is left under the cap is refused")
+check(c.post(F + "/uploads", json={"name": "tiny.bin", "size": 5}).status_code == 200, "one that fits is taken")
+check(c.get(F + "/storage").json()["level"] == "full", "at the cap the storage line says full")
+check(c.put(F + "/settings", json={"quotaBytes": -1}).status_code == 400, "a negative cap is refused")
+check(c.put(F + "/settings", json={"quotaBytes": 0}).status_code == 200 and c.post(F + "/uploads", json={"name": "big.bin", "size": 6}).status_code == 200, "0 = no cap")
+
+# ── a backup really restores: install.mjs's tick, run against a stand-in docker that runs tar on local folders ────────
+print("a backup restores (install.mjs --james-backup-tick):")
+FAKE = DATA / "fakebin"
+FAKE.mkdir()
+VOLS = DATA / "vols"
+DOCKER_LOG = DATA / "docker.log"
+(FAKE / "docker").write_text(f"""#!{sys.executable}
+import os, re, shutil, subprocess, sys, tempfile
+VOLS, LOG = {str(VOLS)!r}, {str(DOCKER_LOG)!r}
+a = sys.argv[1:]
+open(LOG, "a").write(" ".join(a) + "\\n")
+if a[:2] == ["volume", "inspect"]:
+    sys.exit(0 if os.path.isdir(os.path.join(VOLS, a[2])) else 1)
+if a[:2] == ["container", "inspect"]:
+    print("true"); sys.exit(0)
+if a[0] in ("pause", "unpause", "stop", "start", "rm"):
+    sys.exit(0)
+if a[0] != "run":
+    sys.exit(2)
+i, mounts = 1, []
+while a[i].startswith("-"):
+    if a[i] == "-v":
+        src, dst, *ro = a[i + 1].split(":")
+        mounts.append((src if src.startswith("/") else os.path.join(VOLS, src), dst, bool(ro)))
+        i += 2
+    elif a[i] in ("--network",):
+        i += 2
+    else:
+        i += 1
+cmd = a[i + 1:]
+root = tempfile.mkdtemp()
+for src, dst, ro in mounts:
+    shutil.copytree(src, root + dst, dirs_exist_ok=True)
+fix = lambda s: re.sub(r"(?<![\\w.])/(src|dst|in|out)(?=/|\\b)", lambda m: root + m.group(0), s)
+r = subprocess.run([fix(x) for x in cmd], capture_output=True, text=True)
+sys.stdout.write(r.stdout.replace(root, "")); sys.stderr.write(r.stderr.replace(root, ""))
+for src, dst, ro in mounts:
+    if not ro:
+        for x in os.listdir(src):
+            p = os.path.join(src, x); shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
+        shutil.copytree(root + dst, src, dirs_exist_ok=True)
+sys.exit(r.returncode)
+""")
+(FAKE / "docker").chmod(0o755)
+for vol, rel, text in (("axhub-james-data", "axhub.db", "accounts v1"), ("axhub-james-projects", "notes/today.md", "note v1"), ("axhub-james-web-data", "files/store/me.png", "photo v1")):
+    (VOLS / vol / rel).parent.mkdir(parents=True, exist_ok=True)
+    (VOLS / vol / rel).write_text(text)
+RDIR = DATA / "restore-backups"
+benv = {**os.environ, "PATH": f"{FAKE}:{os.environ['PATH']}", "JAMES_BACKUP_DIR": str(RDIR)}
+tick = lambda: _sp.run(["node", str(HERE / "install.mjs"), "--james-backup-tick"], capture_output=True, text=True, cwd=REPO, timeout=120, env=benv)  # noqa: E731
+(RDIR / "requests").mkdir(parents=True)
+(RDIR / "requests" / "request-backup").write_text("")
+t1 = tick()
+made = sorted(p.name for p in RDIR.glob("james-*-manual.tar.gz"))
+check(t1.returncode == 0 and len(made) == 1, "Back up now: the tick makes one manual backup" + ("" if t1.returncode == 0 else f": {t1.stderr[-400:]}"))
+for vol, rel, text in (("axhub-james-data", "axhub.db", "accounts v2"), ("axhub-james-projects", "notes/today.md", "note v2"), ("axhub-james-web-data", "files/store/me.png", "photo v2")):
+    (VOLS / vol / rel).write_text(text)
+(VOLS / "axhub-james-web-data" / "files" / "store" / "later.txt").write_text("made after the backup")
+rsrv = bk.make_server(RDIR, BTOKEN, host="127.0.0.1", port=0)
+threading.Thread(target=rsrv.serve_forever, daemon=True).start()
+os.environ["AXF_JAMES_BACKUP_URL"] = f"http://127.0.0.1:{rsrv.server_address[1]}"
+os.environ["AXF_JAMES_BACKUP_TOKEN"] = BTOKEN
+check(c.post(JK + "/restore", json={"name": made[0], "confirm": made[0]}).status_code == 200, "Brett's console queues the restore")
+open(DOCKER_LOG, "w").close()
+t2 = tick()
+check(t2.returncode == 0 and not (RDIR / "requests" / "request-restore").exists(), "the tick restores it" + ("" if t2.returncode == 0 else f": {t2.stderr[-400:]}"))
+check((VOLS / "axhub-james-data" / "axhub.db").read_text() == "accounts v1" and (VOLS / "axhub-james-projects" / "notes" / "today.md").read_text() == "note v1"
+      and (VOLS / "axhub-james-web-data" / "files" / "store" / "me.png").read_text() == "photo v1", "his accounts, notes and files are back as they were in the backup")
+check(not (VOLS / "axhub-james-web-data" / "files" / "store" / "later.txt").exists(), "a file made after the backup is gone (each part is replaced, not merged)")
+before = sorted(p.name for p in RDIR.glob("james-*-before-restore.tar.gz"))
+check(len(before) == 1, "what was there before the restore was backed up first")
+dl = DOCKER_LOG.read_text()
+check(dl.index("stop -t 25 axhub-james-web") < dl.index("tar xzf") < dl.index("start axhub-james-web"), "his containers are stopped for the restore and started again")
+ov = c.get(JK).json()
+check(ov["pending"]["restore"] is None, "the console sees no restore waiting any more")
+check(any(" ok restore " + made[0] in x for x in ov["log"]), "and the VPS's log line says it restored")
+rsrv.shutdown()
+for k in ("AXF_JAMES_BACKUP_URL", "AXF_JAMES_BACKUP_TOKEN"):
+    os.environ.pop(k, None)
 
 print(f"ok: {ok} checks")

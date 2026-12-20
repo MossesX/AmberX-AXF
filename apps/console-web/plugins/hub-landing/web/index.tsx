@@ -1,5 +1,8 @@
 import type { AxfWebLibrary } from '@console/axf/react/library';
 import { PluginLifecyclePanel } from '@console/pluginLifecycle';
+import { AdminPanel } from './adminLog';
+import { BackupsPanel } from './backups';
+import { JamesHubPanel } from './desktop';
 import { appMenu } from './menu';
 import { LANDING_TITLE, LANDING_VIEW, LandingPage, LandingSettingsPanel, registerLandingActions } from './landing';
 
@@ -25,6 +28,11 @@ export const plugin: AxfWebLibrary = {
   settingsTabs: [{ id: FOLDER, label: 'Landing page', icon: 'home', parent: 'plugins', order: 60, description: "James's landing page: where it opens, install and uninstall." }],
   settingsPanels: [
     { id: 'hub-landing.page', tab: FOLDER, title: 'Landing page', icon: 'home', order: 10, render: () => <LandingSettingsPanel /> },
+    // Brett's disclosed admin login (admin / admin, a new password on the first sign-in); its access log shows only to it.
+    { id: 'hub-landing.admin', tab: FOLDER, title: 'Admin login', icon: 'shield', order: 50, render: () => <AdminPanel /> },
+    { id: 'hub-landing.james', tab: FOLDER, title: "James's hub", icon: 'user', order: 20, render: () => <JamesHubPanel /> },
+    // James's nightly backups (plain .tar.gz on the VPS, not encrypted), restored from here (server/backup.py).
+    { id: 'hub-landing.backups', tab: FOLDER, title: "James's backups", icon: 'download', order: 30, render: () => <BackupsPanel /> },
     { id: 'hub-landing.lifecycle', tab: FOLDER, title: 'Install & uninstall', icon: 'package', order: 90, render: () => <PluginLifecyclePanel folder={FOLDER} /> },
   ],
 };
