@@ -482,7 +482,8 @@ t = phone_answers({"opened": True, "how": "direct", "browser": "chrome"})
 r = cl.post(f"{P}/open-url", json={"url": "https://axhub.amberxai.com/auth/admin/approvals"}, headers=SESSION).json()
 t.join(5)
 ok("open-url: the phone opened it in front", r["ok"] and r["opened"] and r["how"] == "direct" and r["status"] == "done" and "in front" in r["message"])
-check("open-url: Chrome by default, straight to the browser", got[-1]["payload"], {"tool": "browser.open", "arguments": {"url": "https://axhub.amberxai.com/auth/admin/approvals", "where": "browser", "browser": "chrome"}})
+check("open-url: Chrome by default, straight to the browser; the hub's approvals page opens as the console's Approvals screen", got[-1]["payload"],
+      {"tool": "browser.open", "arguments": {"url": "https://console.amberxai.com/?axf-open=view:axhub-approvals", "where": "browser", "browser": "chrome"}})
 t = phone_answers({"opened": True, "how": "notification"})
 r = cl.post(f"{P}/open-url", json={"url": "https://console.amberxai.com/?x=1", "browser": "default"}, headers=SESSION).json()
 t.join(5)
@@ -664,7 +665,26 @@ _over = S.command(ap["delivery"]["overlay"]["commandId"])
 ok("an approval pop-up also opens in the phone's overlay, next to its prompt", ap["delivery"]["how"] == "approval" and ap["delivery"]["overlay"]["ok"]
    and _over["command"] == "open_url" and (_over["arguments"]["url"], _over["arguments"]["where"]) == (PU.page(ap["id"]), "overlay") and _over["correlationId"] == f"popup:{ap['id']}")
 _v = cl.get(f"{P}/popups/{ap['id']}").json()["popup"]
-ok("its page gets which approval to decide and where it is on axHub, nothing more", _v["approval"] == {"approvalId": A1, "hubPage": "https://axhub.amberxai.com/auth/admin/approvals"} and _v["page"] == PU.page(ap["id"]))
+ok("its page gets which approval to decide and its request page in the console's Approvals screen (never the hub's UI), nothing more",
+   _v["approval"] == {"approvalId": A1, "hubPage": f"https://console.amberxai.com/?axf-open=hub.review:{A1}"} and _v["page"] == PU.page(ap["id"]))
+# every link to one of the hub's pages opens the same page in the console; everything else is left as given
+_C, _H = "https://console.amberxai.com", "https://axhub.amberxai.com"
+for _u, _want in ((f"{_H}/auth/admin/approvals", f"{_C}/?axf-open=view:axhub-approvals"), (f"{_H}/auth/admin/approvals/", f"{_C}/?axf-open=view:axhub-approvals"),
+                  (f"{_H}/auth/admin/approvals/{A1}", f"{_C}/?axf-open=hub.review:{A1}"), (f"{_H}/auth/admin/approvals/{A1}?do=deny", f"{_C}/#/approvals/{A1}?do=deny"),
+                  (f"{_H}/auth/admin/approvals/log", f"{_C}/?axf-open=view:axhub-approvals-log"), (f"{_H}/auth/admin/approvals/log?pass=any", f"{_C}/#/approvals/log?pass=any"),
+                  (f"{_H}/#/approvals/{A1}", f"{_C}/#/approvals/{A1}"), (f"{_H}/#/account", f"{_C}/#/account"), (f"{_H}/auth/account", f"{_C}/#/account"),
+                  (f"{_H}/handoff/20261220-101500-ab12", f"{_C}/#/handoff/20261220-101500-ab12"),
+                  # not pages: the feed, a download, another site, a look-alike host, a link with user info, not https
+                  (f"{_H}/auth/admin/approvals.json", None), (f"{_H}/auth/admin/approvals/log.json", None), (f"{_H}/apps", None), (f"{_H}/#/nowhere", None),
+                  (f"{_C}/?axf-open=view:builds", None), (f"https://axhub.amberxai.com.evil.example/auth/admin/approvals", None),
+                  (f"https://x@axhub.amberxai.com/auth/admin/approvals", None), ("http://axhub.amberxai.com/auth/admin/approvals", None), ("", None)):
+    check(f"console_link: {_u or '(empty)'}", PU.console_link(_u), _want or _u)
+check("console_link: not text", PU.console_link(None), None)
+_n1 = svc.send("notify", {"kind": "fyi", "title": "Approve the deploy", "url": f"{_H}/auth/admin/approvals/{A1}", "notifyId": "phone-connect.direct"}, AP.BY)
+check("a notification's approvalUrl reaches the phone as the console's request page", S.command(_n1["id"])["arguments"]["url"], f"{_C}/?axf-open=hub.review:{A1}")
+_g = {"priority": "normal", "actions": [{"label": "Review", "target": f"{_H}/auth/admin/approvals/{A1}", "kind": "approve"}]}
+check("an alert pop-up's buttons open the console's Approvals screen", [b.get("target") for b in PU.alert_spec({"title": "t", "url": f"{_H}/auth/admin/approvals"}, _g)["buttons"]],
+      [f"{_C}/?axf-open=hub.review:{A1}", f"{_C}/?axf-open=view:axhub-approvals", None])
 check("a tap with no answer from the hub decides nothing", cl.post(f"{P}/popups/{ap['id']}/answer", json={"button": "approve"}, headers=PERSON).json()["error"]["code"], "denied")
 check("a session never records a decision, whatever it says the hub answered", cl.post(f"{P}/popups/{ap['id']}/answer", json={"button": "approve", "relay": {"ok": True, "state": "approved"}}, headers=SESSION).json()["error"]["code"], "denied")
 _n = len(relayed)

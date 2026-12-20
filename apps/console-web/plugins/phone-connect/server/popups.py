@@ -65,7 +65,7 @@ import re
 import threading
 import time
 from typing import Any, Callable
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import data_store
 
@@ -228,7 +228,7 @@ def from_feed(item: dict[str, Any], at: str = "") -> dict[str, Any]:
     title = ap.get("title") or ap.get("tool") or ("Held call" if veto else "Approval waiting")
     spec: dict[str, Any] = {"kind": "veto" if veto else "approval", "title": title[: LIMITS["title"]], "approval": ap, "source": "approvals",
                             "buttons": [{"id": a, **APPROVAL_BUTTONS[a]} for a in actions],
-                            # no tap on a veto = the countdown runs it; no tap on an approval = it stays waiting on axHub
+                            # no tap on a veto = the countdown runs it; no tap on an approval = it stays waiting (the console's Approvals screen lists it)
                             "default": "", "timeoutSeconds": _ttl(item, at or svc.now())}
     if ap.get("summary"):
         spec["message"] = ap["summary"]
@@ -290,6 +290,62 @@ def raise_popup(spec: Any, by: dict[str, Any], device_id: str = "", at: str = ""
 def page(pid: str) -> str:
     """The console's own pop-up page for one pop-up (the console action phone.popup:<id>)."""
     return f"{svc.origin()}/?axf-open={quote(f'phone.popup:{pid}', safe=':')}"
+
+
+# ---- the hub's pages are the console's now: a link to one opens the same page in the console
+
+# the hub's `#/<route>` addresses the console answers itself (the console's hub pages follow the same hash on load)
+HUB_ROUTES = ("approvals", "handoff", "account", "users", "apps", "passes", "go-pass", "hub")
+RE_HUB_HASH = re.compile(rf"^/(?:{'|'.join(HUB_ROUTES)})(?:[/?].*)?$")
+RE_APPROVAL_ID = re.compile(r"^[0-9a-f-]{36}$")  # the id the console's request page takes
+RE_RUN_ID = re.compile(r"^\d{8}-\d{6}-[a-z0-9]{4}$")  # a handoff run
+APPROVALS_PATH = "/auth/admin/approvals"  # the hub's old approvals pages: the list, /log, /<id>
+APPROVALS_VIEW = "view:axhub-approvals"  # control@1 addresses of the console's Approvals screen and its log
+APPROVALS_LOG_VIEW = "view:axhub-approvals-log"
+REVIEW_ACTION = "hub.review"  # the console action that opens one request's page (hub.review:<id>)
+
+
+def _open(target: str) -> str:
+    return f"{svc.origin()}/?axf-open={quote(target, safe=':')}"
+
+
+def approvals_page(approval_id: Any = "") -> str:
+    """The console's Approvals screen, or one request's page there when its id is given."""
+    if isinstance(approval_id, str) and RE_APPROVAL_ID.match(approval_id):
+        return _open(f"{REVIEW_ACTION}:{approval_id}")
+    return _open(APPROVALS_VIEW)
+
+
+def console_link(url: Any) -> Any:
+    """A link to one of the hub's own pages (an approval's page or `approvalUrl`, the approvals list or log, the
+    account page, a handoff, any `#/<route>` of the old hub web app) → the same page in the console, so nothing sent
+    to the phone needs the hub's UI. The hub's files and feeds (`.json`, downloads, sign-in) and every other link are
+    returned as given. Never raises."""
+    if not isinstance(url, str) or not url.startswith("https://"):
+        return url
+    try:
+        u = urlsplit(url)
+        hub = urlsplit(svc.hub_base())
+        if (u.hostname or "").lower() != (hub.hostname or "").lower() or u.port not in (None, 443) or u.username or u.password:
+            return url
+        path = re.sub(r"/+$", "", u.path)
+        if path == "" and RE_HUB_HASH.match(u.fragment):
+            return f"{svc.origin()}/#{u.fragment}"
+        q = f"?{u.query}" if u.query else ""
+        if path == APPROVALS_PATH:
+            return f"{svc.origin()}/#/approvals{q}" if q else approvals_page()
+        if path == f"{APPROVALS_PATH}/log":
+            return f"{svc.origin()}/#/approvals/log{q}" if q else _open(APPROVALS_LOG_VIEW)
+        if path.startswith(f"{APPROVALS_PATH}/") and RE_APPROVAL_ID.match(path[len(APPROVALS_PATH) + 1:]):
+            aid = path[len(APPROVALS_PATH) + 1:]
+            return f"{svc.origin()}/#/approvals/{aid}{q}" if q else approvals_page(aid)  # `?do=` keeps its pick
+        if path == "/auth/account":
+            return f"{svc.origin()}/#/account"
+        if path == "/handoff" or (path.startswith("/handoff/") and RE_RUN_ID.match(path[9:])):
+            return f"{svc.origin()}/#{path}{q}"
+    except ValueError:
+        pass
+    return url
 
 
 def card(pid: str) -> str:
@@ -395,7 +451,7 @@ def answer(pid: str, button: Any, by: dict[str, Any], at: str = "", relay: Any =
 
     A custom or alert pop-up: the tap is the answer. An approval or veto pop-up: the hub decided it (his tap went
     through the console's approvals relay in that same browser) and `relay` is what the hub answered; this records it.
-    A decision the hub did not take is logged and the pop-up stays open, so he can tap again or open it on axHub."""
+    A decision the hub did not take is logged and the pop-up stays open, so he can tap again or open it in the console's Approvals screen."""
     at = at or svc.now()
     if not isinstance(by, dict) or by.get("kind") != "person":
         _fail("denied", "a pop-up is answered only by Brett's own tap; a session can raise one, never answer it")
@@ -403,7 +459,7 @@ def answer(pid: str, button: Any, by: dict[str, Any], at: str = "", relay: Any =
         rec = get(pid, at)
         decided = rec["kind"] not in ANSWERED_HERE
         if decided and not isinstance(relay, dict):
-            _fail("denied", "an approval or veto is decided by axHub: tap Approve or Deny in its pop-up, on the phone's approval prompt, or on axHub")
+            _fail("denied", "an approval or veto is decided by axHub: tap Approve or Deny in its pop-up, on the phone's approval prompt, or in the console's Approvals screen")
         if rec["state"] != "open":
             _fail("expired", f"this pop-up is already {rec['state']}")
         if button not in [b["id"] for b in rec["buttons"]]:
@@ -527,9 +583,10 @@ def view(rec: dict[str, Any]) -> dict[str, Any]:
     if how:
         v["shownAs"] = "card" if how == CARD_HOW else "fallback"
     if isinstance(rec.get("approval"), dict):
-        # what its pop-up needs to send the tap to the hub: which approval, its revision, and where it is on axHub
+        # what its pop-up needs to send the tap to the hub: which approval, its revision, and where its own page is:
+        # the request in the console's Approvals screen (`hubPage` is the name the pop-up page reads; never the hub's UI)
         ap = rec["approval"]
-        v["approval"] = {**{k: ap[k] for k in ("approvalId", "tool", "rev") if k in ap}, "hubPage": f"{svc.hub_base()}/auth/admin/approvals"}
+        v["approval"] = {**{k: ap[k] for k in ("approvalId", "tool", "rev") if k in ap}, "hubPage": approvals_page(ap.get("approvalId"))}
     return v
 
 
@@ -578,10 +635,10 @@ def alert_spec(args: dict[str, Any], gate: dict[str, Any], held: bool = False) -
     """One notification's arguments → its pop-up: the same title and body, and its buttons: the type's commands from
     the Notifications panel, Open (its link) when it has one, then OK. No answer = it closes by itself."""
     pri = gate["priority"] if gate.get("priority") in ALERT_STAY else "high" if args.get("priority") == "high" else "normal"
-    link = str(args.get("url") or "")
+    link = console_link(str(args.get("url") or ""))  # an approval link opens the console's Approvals screen
     buttons: list[dict[str, Any]] = []
     for a in gate.get("actions") or []:
-        label, target = str(a.get("label") or "").strip()[: LIMITS["label"]], str(a.get("target") or "")[: E.LIMITS["url"]]
+        label, target = str(a.get("label") or "").strip()[: LIMITS["label"]], console_link(str(a.get("target") or ""))[: E.LIMITS["url"]]
         if not label or not target or len(buttons) >= ALERT_BUTTONS:
             continue
         buttons.append({"id": _button_id(label, [b["id"] for b in buttons] + ["open", "ok"]), "label": label,

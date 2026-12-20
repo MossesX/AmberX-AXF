@@ -290,6 +290,9 @@ def send(command: str, arguments: dict | None, by: dict, device_id: str = "", ap
         refuse(E.wire_error("not_found", f"no device {device_id}"))
     if not d:
         refuse(E.wire_error("unpaired", "no phone is paired: open Settings → Plugins → Phone Connect for a code"))
+    if command in ("notify", "open_url") and isinstance(arguments, dict) and isinstance(arguments.get("url"), str):
+        from . import popups  # a link to one of the hub's pages (an approvalUrl) opens the same page in the console
+        arguments = {**arguments, "url": popups.console_link(arguments["url"])}
     m = E.make_command(command=command, arguments=arguments or {}, deviceId=d["deviceId"], from_=by, id=new_id(), at=at,
                        approvalId=approval_id or "", correlationId=(correlation_id or "")[:160], ttl=ttl)
     if not m["ok"]:
