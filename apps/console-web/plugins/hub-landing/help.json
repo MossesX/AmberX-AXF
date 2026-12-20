@@ -209,6 +209,145 @@
         "title": "ChatGPT setup in the shell",
         "text": "Opens the shell (making it the hub's home) with the ChatGPT setup page in its main area.",
         "kind": "menu-item"
+      },
+      {
+        "target": "current-admin-password",
+        "title": "Current admin password",
+        "text": "Your current admin password, needed to change it.",
+        "kind": "field"
+      },
+      {
+        "target": "new-admin-password",
+        "title": "New admin password",
+        "text": "The new admin password: at least 10 characters and not admin. It replaces admin / admin on the first sign-in.",
+        "kind": "field"
+      },
+      {
+        "target": "new-admin-password-again",
+        "title": "New admin password again",
+        "text": "The new admin password once more, so a typo can't lock it.",
+        "kind": "field"
+      },
+      {
+        "target": "set-admin-password",
+        "title": "Set admin password",
+        "text": "Saves the new admin password and signs you in as admin. admin / admin stops working once it is set.",
+        "kind": "button"
+      },
+      {
+        "target": "user-name",
+        "title": "User name",
+        "text": "The admin login's user name: admin.",
+        "kind": "field"
+      },
+      {
+        "target": "sign-in-as-admin",
+        "title": "Sign in as admin",
+        "text": "Signs in with Brett's admin login. The first time it is admin / admin and asks for a new password right away. Every sign-in is written to the admin access log.",
+        "kind": "button"
+      },
+      {
+        "target": "change-admin-password",
+        "title": "Change admin password",
+        "text": "Opens the form to change the admin password (needs the current one). Earlier admin sessions end.",
+        "kind": "button"
+      },
+      {
+        "target": "back-up-now",
+        "title": "Back up now",
+        "text": "Asks the VPS for a backup of James's hub right now (his accounts, files, galleries and pages, as a plain archive, not encrypted). The VPS takes it within a minute; it also backs up every night at 03:30 UTC.",
+        "kind": "button"
+      },
+      {
+        "target": "open-jamess-hub",
+        "title": "Open James's hub",
+        "text": "Opens james's hub. Part of Landing page.",
+        "kind": "button",
+        "draft": true
+      },
+      {
+        "target": "storage-cap-gb",
+        "title": "Storage cap (GB)",
+        "text": "Where you set “Storage cap (GB)”. Change it and the app uses the new value. Part of Landing page.",
+        "kind": "field",
+        "draft": true
+      },
+      {
+        "target": "warn-at",
+        "title": "Warn at (%)",
+        "text": "Where you set “Warn at (%)”. Change it and the app uses the new value. Part of Landing page.",
+        "kind": "field",
+        "draft": true
+      },
+      {
+        "target": "save-the-cap",
+        "title": "Save the cap",
+        "text": "Saves the cap. Nothing is kept until you tap it. Part of Landing page.",
+        "kind": "button",
+        "draft": true
+      },
+      {
+        "target": "what-james-sees",
+        "title": "What James sees",
+        "text": "Where you set “What James sees”. Change it and the app uses the new value. Part of Landing page.",
+        "kind": "field",
+        "draft": true
+      },
+      {
+        "target": "page-title",
+        "title": "Page title",
+        "text": "Where you set “Page title”. Change it and the app uses the new value. Part of Landing page.",
+        "kind": "field",
+        "draft": true
+      },
+      {
+        "target": "save-the-title",
+        "title": "Save the title",
+        "text": "Saves the title. Nothing is kept until you tap it. Part of Landing page.",
+        "kind": "button",
+        "draft": true
+      },
+      {
+        "target": "turn-on-two-step-sign-in",
+        "title": "Turn on two-step sign-in",
+        "text": "Starts setting up a second step for your hub sign-in: after your password, a 6-digit code from an authenticator app. Nothing changes until you type the first code.",
+        "kind": "button"
+      },
+      {
+        "target": "key",
+        "title": "Key",
+        "text": "The secret to add to your authenticator app (Google Authenticator, Microsoft Authenticator, 1Password and the like). Keep it to yourself.",
+        "kind": "field"
+      },
+      {
+        "target": "open-in-the-authenticator-app",
+        "title": "Open in the authenticator app",
+        "text": "Opens the key in the authenticator app on this phone, so you don't have to type it.",
+        "kind": "link"
+      },
+      {
+        "target": "code-from-the-app",
+        "title": "Code from the app",
+        "text": "The 6 digits your authenticator app shows now. A right code turns two-step sign-in on and shows your recovery codes once.",
+        "kind": "field"
+      },
+      {
+        "target": "turn-on",
+        "title": "Turn on",
+        "text": "Turns two-step sign-in on with the code you typed and shows 8 recovery codes, each good once if you lose your phone.",
+        "kind": "button"
+      },
+      {
+        "target": "code-to-turn-it-off",
+        "title": "Code to turn it off",
+        "text": "A code from your app, or a recovery code, so only you can turn two-step sign-in off. Wrong codes slow down, then pause for a while.",
+        "kind": "field"
+      },
+      {
+        "target": "turn-off-for",
+        "title": "Turn off for",
+        "text": "Brett's admin login only: turns two-step sign-in off for that account, for when its phone and recovery codes are lost.",
+        "kind": "button"
       }
     ],
     "intros": []

@@ -18,6 +18,8 @@ export const appMenu: NonNullable<AxfWebLibrary['appMenu']> = [
         { id: 'shell-videos', label: 'Videos in the shell', icon: 'play', action: 'mcpshell.go:videos' },
         { id: 'shell-chatgpt', label: 'ChatGPT setup in the shell', icon: 'sparkles', action: 'mcpshell.go:chatgpt' },
       ] },
+      { id: 'landing-admin', label: 'Admin login and access log', icon: 'shield', action: 'settings.open:hub-landing' },
+      { id: 'landing-backups', label: "James's backups", icon: 'download', action: 'settings.open:hub-landing' },
       { id: 'landing-settings', label: 'Landing page settings', icon: 'settings', action: 'settings.open:hub-landing' },
     ],
   }] },

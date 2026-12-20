@@ -1,0 +1,108 @@
+# James's whole stack at https://james.amberxai.com: his axHub (axhub-james) AND his pages (axhub-james-web).
+#
+# Without a web container James's hub answers "/" with "axHub's pages aren't running" (503): the hub only serves
+# sign-in, OAuth, its data feeds and MCP. His pages (the landing page, Files, the gallery and its share links, ChatGPT
+# setup, Change password) are console views of the hub-* plugins, so his web container is a Dev Console built from the
+# current checkout of main, run against HIS hub only. Brett's hub does the same with its axhub-web container.
+#
+# Separate from Brett's stack, on purpose:
+#   - the hub service comes from apps/console-web/docker-compose.james.yml (included below, unchanged)
+#   - the web container has its own name, image tag, routers (axhub-james-web*), data volume and console token
+#   - its wall is James's hub (/auth/verify on his domain, signed with his hub's AXHUB_WALL_SECRET); it never talks to
+#     Brett's hub, console or data server: no data-server address (data stays local, in its own volume), no repo
+#     credentials, no host folder, no Docker socket, no published port
+#   - it takes only the console's own paths on James's domain (/, /index.html, /alerts-sw.js, /assets/, /api/,
+#     /plan-media/) above the hub's catch-all router; /auth, /oauth, /data, /apps, /handoff, /axpp, /mcp, /healthz
+#     stay with the hub
+#   - share links and the ChatGPT connector (/api/plugins/<plugin>/device/…) are reachable without a hub session:
+#     the console answers them without its token by design (plugin.json "deviceRoutes": true) and checks them itself
+#
+# Bring both containers up (or redeploy after a pull), on the VPS as root:
+#   node apps/console-web/plugins/hub-landing/install.mjs --james-web
+# which adds JAMES_WEB_TOKEN to the env file when it's missing (never printed) and runs:
+#   docker compose -f apps/console-web/plugins/hub-landing/assets/james-hub.compose.yml \
+#     --env-file /etc/axf/axhub-james/james.env up -d --build
+# Remove the web container again: node apps/console-web/plugins/hub-landing/uninstall.mjs --all (the hub stays).
+name: axhub-james
+
+include:
+  - path: ../../../docker-compose.james.yml
+    env_file: ${JAMES_ENV_FILE:-/etc/axf/axhub-james/james.env}
+
+services:
+  web:
+    # Built from this checkout (repo root as context, the console's own Dockerfile); tagged for James so a cleanup of
+    # Brett's axf-console image never removes it. JAMES_WEB_IMAGE picks another tag.
+    build:
+      context: ../../../../..
+      dockerfile: apps/console-web/server/Dockerfile
+    image: ${JAMES_WEB_IMAGE:-axhub-james-web:latest}
+    container_name: axhub-james-web
+    restart: unless-stopped
+    depends_on:
+      - hub
+    environment:
+      # The console token: required, or the console would run open to anything on the proxy network.
+      AXF_TOKEN: ${JAMES_WEB_TOKEN:?set JAMES_WEB_TOKEN in james.env (install.mjs --james-web makes one)}
+      AXF_TOKEN_FILE: /axf/.axf-console/env
+      # James's hub is the wall, the look's source and the hub the Change password page talks to.
+      AXF_TRUST_WALL: "1"
+      AXF_WALL_SECRET: ${AXHUB_WALL_SECRET:?set AXHUB_WALL_SECRET in james.env}
+      AXF_WALL_HUB: https://${JAMES_DOMAIN:?set JAMES_DOMAIN in james.env}
+      AXF_MCP_HUB_URL: https://${JAMES_DOMAIN}
+      AXF_MCP_PUBLIC_URL: https://${JAMES_DOMAIN}
+      # No shared data from Brett's hub (/projects isn't mounted either); console data stays in this container's volume.
+      AXF_DATA_DIR: "off"
+    volumes:
+      - james-web-data:/axf/.axf-console
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://127.0.0.1:7090/api/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 5
+    networks:
+      - proxy
+    stop_grace_period: 25s
+    security_opt:
+      - no-new-privileges:true
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: ${JAMES_PROXY_NETWORK:-coolify}
+      # The pages: James signs in on his hub first (forwardAuth), strip blanks any X-Auth-* a client sent.
+      traefik.http.routers.axhub-james-web.rule: Host(`${JAMES_DOMAIN}`) && (Path(`/`) || Path(`/index.html`) || Path(`/alerts-sw.js`) || PathPrefix(`/assets/`) || PathPrefix(`/api/`) || PathPrefix(`/plan-media/`))
+      traefik.http.routers.axhub-james-web.priority: "1000"
+      traefik.http.routers.axhub-james-web.entrypoints: https
+      traefik.http.routers.axhub-james-web.tls: "true"
+      traefik.http.routers.axhub-james-web.tls.certresolver: letsencrypt
+      traefik.http.routers.axhub-james-web.service: axhub-james-web
+      traefik.http.routers.axhub-james-web.middlewares: axhub-james-web-strip,axhub-james-web-wall
+      traefik.http.middlewares.axhub-james-web-strip.headers.customrequestheaders.X-Auth-User: ""
+      traefik.http.middlewares.axhub-james-web-strip.headers.customrequestheaders.X-Auth-Role: ""
+      traefik.http.middlewares.axhub-james-web-strip.headers.customrequestheaders.X-Auth-Perms: ""
+      traefik.http.middlewares.axhub-james-web-strip.headers.customrequestheaders.X-Auth-Via: ""
+      traefik.http.middlewares.axhub-james-web-strip.headers.customrequestheaders.X-Auth-Sig: ""
+      traefik.http.middlewares.axhub-james-web-wall.forwardauth.address: https://${JAMES_DOMAIN}/auth/verify?user_paths=/
+      traefik.http.middlewares.axhub-james-web-wall.forwardauth.authResponseHeaders: X-Auth-User,X-Auth-Role,X-Auth-Perms,X-Auth-Via,X-Auth-Sig
+      # Share links and the ChatGPT connector: no hub session (visitors and ChatGPT have none), headers still stripped.
+      traefik.http.routers.axhub-james-web-device.rule: Host(`${JAMES_DOMAIN}`) && PathRegexp(`^/api/plugins/[a-z0-9-]+/device/`)
+      traefik.http.routers.axhub-james-web-device.priority: "1100"
+      traefik.http.routers.axhub-james-web-device.entrypoints: https
+      traefik.http.routers.axhub-james-web-device.tls: "true"
+      traefik.http.routers.axhub-james-web-device.tls.certresolver: letsencrypt
+      traefik.http.routers.axhub-james-web-device.service: axhub-james-web
+      traefik.http.routers.axhub-james-web-device.middlewares: axhub-james-web-strip
+      # http -> https for the same paths (the hub's own http router redirects the rest).
+      traefik.http.routers.axhub-james-web-http.rule: Host(`${JAMES_DOMAIN}`) && (Path(`/`) || Path(`/index.html`) || PathPrefix(`/assets/`) || PathPrefix(`/api/`))
+      traefik.http.routers.axhub-james-web-http.priority: "1000"
+      traefik.http.routers.axhub-james-web-http.entrypoints: http
+      traefik.http.routers.axhub-james-web-http.service: axhub-james-web
+      traefik.http.routers.axhub-james-web-http.middlewares: axhub-james-web-https
+      traefik.http.middlewares.axhub-james-web-https.redirectscheme.scheme: https
+      traefik.http.middlewares.axhub-james-web-https.redirectscheme.permanent: "true"
+      traefik.http.services.axhub-james-web.loadbalancer.server.port: "7090"
+
+volumes:
+  # James's console data (landing page, Files, gallery, ChatGPT connector state); never Brett's .axf-console.
+  james-web-data:
+    name: axhub-james-web-data
