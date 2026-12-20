@@ -16,9 +16,12 @@ the phone has always had and records it; the tap still goes through the relay, a
 One prompt per approval: `approvals.json` remembers what was pushed. A prompt whose command failed before Brett saw it
 (the phone dropped off, the ttl ran out) is sent again while the approval still waits, at most MAX_PUSHES times.
 
-Reading the feed needs the console's axHub owner sign-in. Without one the watcher sees nothing (`no_credential`, shown
-in the settings tab); Brett sets it there with his own tap (service.set_hub_signin: the console's credential store,
-never plugin data or chat), and the next pass reads the hub.
+Reading the feed needs the console's axHub owner sign-in, or (Brett, Dec 20 2026: every approval and veto pops in the
+phone's overlay) Brett's console browser reading it: the approvals relay then answers with that browser's last read
+(`via: "browser"`, fresh for a few seconds). Such an approval pops only in the overlay (its page decides through his
+own signed-in browser); the phone's native prompt is left out, since its tap needs the owner sign-in to reach the hub.
+With neither the watcher sees nothing (`no_credential`, shown in the settings tab); Brett sets the sign-in there with
+his own tap (service.set_hub_signin: the console's credential store, never plugin data or chat).
 """
 from __future__ import annotations
 
@@ -69,7 +72,8 @@ def tick(at: str = "") -> dict[str, Any]:
         feed = {"ok": False, "code": "unexpected", "message": f"The approvals relay failed ({type(e).__name__})."}
     if not feed.get("ok"):
         return _note({"ok": False, "watching": False, "code": feed.get("code", "unexpected"), "message": _why(feed)}, at)
-    items = [i for i in feed.get("items") or [] if isinstance(i, dict) and E.is_uuid(i.get("id"))]
+    via = "browser" if feed.get("via") == "browser" else "owner"
+    items = [{**i, "via": via} for i in feed.get("items") or [] if isinstance(i, dict) and E.is_uuid(i.get("id"))]
     pushed_now: list[str] = []
     errors: list[str] = []
     with S.LOCK:
@@ -102,14 +106,15 @@ def tick(at: str = "") -> dict[str, Any]:
         S.save_approvals({"pushed": pushed})
     for aid in pushed_now:
         S.log({"at": at, "op": "approval-push", "approvalId": aid})
-    return _note({"ok": not errors, "watching": True, "waiting": len(items), "pushed": pushed_now,
+    return _note({"ok": not errors, "watching": True, "via": via, "waiting": len(items), "pushed": pushed_now,
                   "message": errors[0] if errors else f"{len(items)} waiting on axHub, {len(pushed_now)} new on the phone."}, at)
 
 
 def _why(feed: dict[str, Any]) -> str:
     """Why the feed could not be read, with where to fix it when it is the missing sign-in."""
     if feed.get("code") == "no_credential":
-        return f"The console has no axHub owner sign-in, so it can't see what waits on axHub. Set it in {svc.SIGNIN_WHERE} (axHub sign-in)."
+        return ("The console has no axHub owner sign-in and no console browser is reading the approvals, so it can't see what waits on axHub. "
+                f"Open the console in your browser, or set the sign-in in {svc.SIGNIN_WHERE} (axHub sign-in).")
     return str(feed.get("message") or "The hub's approvals could not be read.")[:300]
 
 

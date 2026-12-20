@@ -78,6 +78,11 @@ How an approval reaches the phone today (traced Dec 20 2026, for the approvals-i
   needs either that sign-in or a second feed into the same hook (e.g. the browser's already-read feed handed to
   `axf.popup@1` through a capability, never by naming this folder); everything after the hook (dedupe in
   `approvals.json`, re-push, close when decided elsewhere, the relay-only decision) is already in place.
+- **Now (Dec 20 2026): the browser feeds it.** Every feed read of Brett's console browser is handed to the approvals
+  banner's server (`POST seen`, his admin browser on the console's own pages only); approvals-relay@1 `pending()`
+  answers with that read (`via: "browser"`, fresh 15 s) when the console has no owner sign-in. Such an approval pops
+  in the overlay only (its page decides through his signed-in browser) and sits in the notifications row; the native
+  approval prompt is left out, since its tap needs the owner sign-in. With the sign-in set, nothing changes.
 
 Rules:
 - A pairing code is claimed only with Brett's own hub sign-in (personOnly). A session may issue a code, never claim one.
