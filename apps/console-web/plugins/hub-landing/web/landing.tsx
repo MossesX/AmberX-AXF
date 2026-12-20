@@ -473,7 +473,7 @@ export function TwoStepSetup() {
 /* ---------- the front door: one sign-in box for James's hub login and Brett's admin login ---------- */
 
 const SIGN_IN_TITLE = 'Sign in';
-export interface FrontDoorStatus { signedIn: boolean; as: 'admin' | 'hub' | ''; user: string; firstLogin: boolean; passwordMin: number }
+export interface FrontDoorStatus { signedIn: boolean; as: 'admin' | 'hub' | ''; user: string; firstLogin: boolean; passwordMin: number; mustChange?: boolean; ticket?: string }
 interface FrontDoorAnswer { as: 'admin' | 'hub'; signedIn: boolean; mustChange?: boolean; ticket?: string; next?: string }
 export const frontDoorApi = {
   get: () => api.call<FrontDoorStatus>('landing/front-door'),
@@ -489,11 +489,11 @@ async function onLandingHost(): Promise<boolean> {
   return !!l && l.openOn.hosts.includes(window.location.hostname.toLowerCase());
 }
 
-function FrontDoor({ min, done }: { min: number; done: () => void }) {
+function FrontDoor({ min, first = '', done }: { min: number; first?: string; done: () => void }) {
   const rt = useRuntime();
   const [user, setUser] = useState('');
   const [pw, setPw] = useState('');
-  const [ticket, setTicket] = useState('');
+  const [ticket, setTicket] = useState(first); // set already when admin / admin was typed on the hub's sign-in page
   const [pw1, setPw1] = useState('');
   const [pw2, setPw2] = useState('');
   const [busy, setBusy] = useState(false);
@@ -552,19 +552,21 @@ function FrontDoor({ min, done }: { min: number; done: () => void }) {
 export function LandingPage() {
   const [step, setStep] = useState<'checking' | 'door' | 'admin' | 'ask' | 'ok'>('checking');
   const [min, setMin] = useState(0);
+  const [first, setFirst] = useState('');
   const check = useCallback(() => {
     const twoStep = () => twoStepApi.get().then((s) => setStep(s.verified ? 'ok' : 'ask')).catch(() => setStep('ok'));
     void frontDoorApi.get().then(async (d) => {
       setMin(d.passwordMin);
       adminOnly.set(d.as === 'admin');
+      setFirst(d.mustChange && d.ticket ? d.ticket : '');
       if (d.as === 'admin') setStep('admin'); // walled: the admin login lands on the admin panel, never James's page
-      else if (!d.signedIn && await onLandingHost()) setStep('door');
+      else if (!d.signedIn && (d.mustChange || await onLandingHost())) setStep('door');
       else await twoStep();
     }, () => twoStep());
   }, []);
   useEffect(check, [check]);
   if (step === 'checking') return <LoadingSkeleton rows={4} label="Loading the landing page" />;
-  if (step === 'door') return <FrontDoor min={min} done={check} />;
+  if (step === 'door') return <FrontDoor key={first} min={min} first={first} done={check} />;
   if (step === 'admin') return <AdminHome done={check} />;
   if (step === 'ask') return <TwoStepPrompt done={() => setStep('ok')} />;
   return <LandingPageBody />;

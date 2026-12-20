@@ -18,6 +18,8 @@
     "ROUTES"
   ],
   "enabledByDefault": true,
+  "deviceRoutes": true,
+  "userGrantable": true,
   "optional": [
     "service:axf.hub-files@1"
   ],

@@ -14,7 +14,9 @@ which only this login can read. The log is never turned off or cleared.
   GET  landing/admin/log        the access log, newest first (admin session only; James's view never gets it)
 
 The same login also works from the page's one front-door sign-in box (server/login_guard.py, landing/front-door):
-when the name and password typed there are the admin login's, it signs in here through login() below.
+when the name and password typed there are the admin login's, it signs in here through login() below. So does the
+hub's own sign-in page on James's domain (login_guard.py, device/wall/login): the first sign-in there leaves its
+ticket in a short HttpOnly cookie (FIRST_COOKIE), so the page that opens next asks for the new password right away.
 
 The password is stored as a salted PBKDF2 hash through the data layer, never in clear and never logged. The session
 is an HttpOnly cookie signed with a key kept beside the hash; a password change ends every earlier session.
@@ -42,6 +44,7 @@ SCHEMA = "hub-admin@1"
 USER = "admin"
 FIRST_PASSWORD = "admin"
 COOKIE = "axp_hub_landing_admin"
+FIRST_COOKIE = "axp_hub_landing_admin_first"  # the first-sign-in ticket, until the new password is set
 PASSWORD_MIN = 10
 ITERATIONS = 200_000
 SESSION_S = 12 * 3600
@@ -138,6 +141,12 @@ def is_admin(request: Request) -> bool:
     return _verify(request.cookies.get(COOKIE, ""), "session")
 
 
+def first_ticket(request: Request) -> str:
+    """This browser's first-sign-in ticket (it typed admin / admin and owes a new password), '' when it has none."""
+    token = request.cookies.get(FIRST_COOKIE, "")
+    return token if token and first_login() and _verify(token, "first") else ""
+
+
 # ── helpers ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 def _who(request: Request) -> tuple[str, str]:
@@ -166,10 +175,14 @@ def _check_new(password: str, confirm: str) -> None:
         raise AdminError(400, "Pick a password of your own, not admin.")
 
 
+def _https(request: Request) -> bool:
+    return (request.headers.get("x-forwarded-proto") or request.url.scheme).split(",")[0].strip() == "https"
+
+
 def _session_cookie(request: Request, response: Response, doc: dict[str, Any]) -> None:
-    https = (request.headers.get("x-forwarded-proto") or request.url.scheme).split(",")[0].strip() == "https"
     response.set_cookie(COOKIE, _sign(doc, "session", SESSION_S), max_age=SESSION_S, httponly=True, samesite="strict",
-                        secure=https, path="/")
+                        secure=_https(request), path="/")
+    response.delete_cookie(FIRST_COOKIE, path="/")
 
 
 def audit(request: Request) -> None:
@@ -201,7 +214,9 @@ def login(request: Request, response: Response, username: str, password: str) ->
     _fails.pop(ip, None)
     if not isinstance(doc.get("hash"), str):
         _log(request, "login", True, "first sign-in with the starting password: a new password is required now")
-        return {"signedIn": False, "mustChange": True, "ticket": _sign(doc, "first", TICKET_S), "passwordMin": PASSWORD_MIN}
+        ticket = _sign(doc, "first", TICKET_S)
+        response.set_cookie(FIRST_COOKIE, ticket, max_age=TICKET_S, httponly=True, samesite="strict", secure=_https(request), path="/")
+        return {"signedIn": False, "mustChange": True, "ticket": ticket, "passwordMin": PASSWORD_MIN}
     _session_cookie(request, response, doc)
     _log(request, "login", True, "signed in")
     return {"signedIn": True, "mustChange": False, "user": USER}
@@ -211,7 +226,7 @@ def set_password(request: Request, response: Response, ticket: str, current: str
     doc = _doc()
     first = not isinstance(doc.get("hash"), str)
     if first:
-        if not _verify(ticket or "", "first"):
+        if not _verify(ticket or request.cookies.get(FIRST_COOKIE, ""), "first"):
             _log(request, "password-set", False, "first-sign-in ticket missing or expired")
             raise AdminError(401, "Sign in with admin / admin first; the new password is set right after.")
     elif not (is_admin(request) and _password_ok(doc, current or "")):
@@ -232,6 +247,7 @@ def logout(request: Request, response: Response) -> dict[str, Any]:
     if is_admin(request):
         _log(request, "logout", True, "signed out")
     response.delete_cookie(COOKIE, path="/")
+    response.delete_cookie(FIRST_COOKIE, path="/")
     return {"signedIn": False}
 
 

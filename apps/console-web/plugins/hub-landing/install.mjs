@@ -6,6 +6,9 @@
  *   node install.mjs --james-web [--dry-run]    on the VPS (root): bring up James's stack at james.amberxai.com, his hub
  *                                               AND his pages container (axhub-james-web), from assets/james-hub.compose.yml.
  *                                               Adds JAMES_WEB_TOKEN to his env file when missing (never printed).
+ *                                               --no-cache (a redeploy after a merge): builds the pages image again
+ *                                               from nothing and starts BOTH containers again, the hub included, so
+ *                                               neither keeps running old code.
  *
  *   node install.mjs --james-backups [--dry-run]  on the VPS (root): James's nightly backups (plain .tar.gz, not
  *                                               encrypted) in JAMES_BACKUP_DIR (default /var/backups/axhub-james):
@@ -41,18 +44,26 @@ export function hasEnvValue(text, key) {
 }
 
 /** The docker compose command that brings James's whole stack up (hub + pages). */
-export function jamesComposeArgs(envFile) {
-  return ['compose', '-f', JAMES_COMPOSE, '--env-file', envFile, 'up', '-d', '--build'];
+export function jamesComposeArgs(envFile, { noCache = false } = {}) {
+  const up = ['compose', '-f', JAMES_COMPOSE, '--env-file', envFile, 'up', '-d'];
+  // After a no-cache build the image is already new; --force-recreate starts the hub's container again too.
+  return noCache ? [...up, '--force-recreate'] : [...up, '--build'];
+}
+
+/** The build a --no-cache redeploy runs first: every layer of the pages image again, base image pulled fresh. */
+export function jamesBuildArgs(envFile) {
+  return ['compose', '-f', JAMES_COMPOSE, '--env-file', envFile, 'build', '--no-cache', '--pull'];
 }
 
 function docker(args, opts = {}) {
   return spawnSync('docker', args, { stdio: opts.quiet ? 'ignore' : 'inherit', env: { ...process.env, ...(opts.env || {}) } });
 }
 
-export function installJamesWeb({ dryRun = false, env = process.env } = {}) {
+export function installJamesWeb({ dryRun = false, noCache = false, env = process.env } = {}) {
   const envFile = jamesEnvFile(env);
-  const cmd = ['docker', ...jamesComposeArgs(envFile)].join(' ');
-  if (dryRun) { say(`would run: ${cmd}`); return 0; }
+  const cmd = ['docker', ...jamesComposeArgs(envFile, { noCache })].join(' ');
+  const build = noCache ? ['docker', ...jamesBuildArgs(envFile)].join(' ') : '';
+  if (dryRun) { if (build) say(`would run: ${build}`); say(`would run: ${cmd}`); return 0; }
   if (process.getuid && process.getuid() !== 0) { say('Run this as root on the VPS.'); return 1; }
   if (!existsSync(envFile)) { say(`No env file at ${envFile}: set up James's hub first (apps/console-web/james.env.example).`); return 1; }
   if (docker(['version'], { quiet: true }).status !== 0) { say('Docker is required.'); return 1; }
@@ -64,8 +75,14 @@ export function installJamesWeb({ dryRun = false, env = process.env } = {}) {
     chmodSync(envFile, 0o600);
     say(`made JAMES_WEB_TOKEN in ${envFile} (not shown)`);
   }
+  if (noCache) {
+    say(`building James's pages image from nothing: ${build}`);
+    const b = docker(jamesBuildArgs(envFile), { env: { JAMES_ENV_FILE: envFile } });
+    // Nothing was stopped yet: a failed build leaves both containers running as they were.
+    if (b.status !== 0) { say('docker compose build failed (see above); the running containers were not touched.'); return b.status || 1; }
+  }
   say(`bringing up James's hub and pages: ${cmd}`);
-  const r = docker(jamesComposeArgs(envFile), { env: { JAMES_ENV_FILE: envFile } });
+  const r = docker(jamesComposeArgs(envFile, { noCache }), { env: { JAMES_ENV_FILE: envFile } });
   if (r.status !== 0) { say('docker compose failed (see above).'); return r.status || 1; }
   say(`${JAMES_WEB_CONTAINER} is up; James's pages answer on his domain once it's healthy.`);
   return 0;
@@ -278,7 +295,7 @@ export function removeJamesBackups({ dryRun = false, keepData = true, env = proc
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const args = process.argv.slice(2);
   if (args.includes('--james-web')) {
-    process.exit(installJamesWeb({ dryRun: args.includes('--dry-run') }));
+    process.exit(installJamesWeb({ dryRun: args.includes('--dry-run'), noCache: args.includes('--no-cache') }));
   }
   if (args.includes('--james-backups')) process.exit(installJamesBackups({ dryRun: args.includes('--dry-run') }));
   if (args.includes('--james-backup-tick')) process.exit(jamesBackupTick());

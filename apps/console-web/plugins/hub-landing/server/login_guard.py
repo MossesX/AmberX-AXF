@@ -30,6 +30,24 @@ strangers out without keeping Brett out."). Two parts, mounted with the landing 
   POST landing/front-door/login    { username, password } → { as: "admin", signedIn, mustChange, ticket? }
                                    or { as: "hub", signedIn, user, next? } (next = the hub's choose-a-password page)
 
+4. The hub's own sign-in page takes Brett's admin login too (Brett, Dec 20 2026: the admin login has to work from the
+   first page). On James's domain the first page a signed-out browser gets is the hub's sign-in wall, not this page, so
+   the proxy (assets/james-hub.compose.yml) hands two things to this container, on routes that need no console token
+   (device_router, plugin.json "deviceRoutes"):
+
+  POST device/wall/login   the hub's sign-in form (POST /auth/login on his domain). The admin login's name and password
+                           sign Brett in here (admin / admin the first time: the page that opens next asks for his new
+                           password) and send him to "/", the admin panel; anything else goes to the hub untouched,
+                           straight to its container, and the hub's own answer goes back to the browser as it came.
+  GET  device/wall/verify  the wall for a browser that carries the admin cookie and no hub session: the proxy asks here
+                           instead of the hub. A good admin session is let in as a signed wall *user* named admin
+                           holding only console.plugin.hub-landing, so the console opens this plugin's routes for it
+                           and nothing else (no files, no terminal, no other plugin); anything else is sent to the
+                           hub's sign-in page and the dead cookies are dropped.
+
+   Only that minted admin caller is taken as a wall user here (gate): a hub user granted the plugin gets nothing, and
+   before the new password is set the browser reaches the sign-in routes and the page document only.
+
 The secret and the hashed recovery codes are kept through the data layer (data-store@1), never logged. Every try is a
 line in the admin access log (server/access_log.py), without the code.
 """
@@ -40,8 +58,9 @@ import base64
 import hashlib
 import hmac
 import json
-import secrets
+import os
 import re
+import secrets
 import struct
 import time
 import urllib.error
@@ -50,15 +69,20 @@ import urllib.request
 from typing import Any, Callable
 
 from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
 import data_store
+import wall  # the console's face of the wall (AXF_WALL_SECRET, AXF_TRUST_WALL); puts framework/python on the path
+from axf_server.wall import sign as wall_sign
 
 from . import access_log
 from .admin_auth import PASSWORD_MIN as ADMIN_PASSWORD_MIN
 from .admin_auth import USER as ADMIN_USER
-from .admin_auth import AdminError, LoginIn, first_login, is_admin
+from .admin_auth import COOKIE as ADMIN_COOKIE
+from .admin_auth import FIRST_COOKIE as ADMIN_FIRST_COOKIE
+from .admin_auth import AdminError, LoginIn, first_login, first_ticket, is_admin
 from .admin_auth import login as admin_login
 from .admin_auth import matches as admin_matches
 from .password_reset import COOKIE as HUB_COOKIE
@@ -319,7 +343,16 @@ def gate(request: Request) -> None:
     """A dependency on the page's routes: with two-step on, nothing but the sign-in routes answers until the code is given.
     Requests without a hub session (the console's token, axHub's tools) and Brett's admin login pass as before."""
     path = request.url.path
-    if any(p in path for p in ("/landing/two-step", "/landing/admin", "/landing/front-door")) or request.method == "OPTIONS":
+    sign_in = any(p in path for p in ("/landing/two-step", "/landing/admin", "/landing/front-door"))
+    c = getattr(request.state, "axf_user", None)
+    if c is not None and not getattr(c, "admin", False):
+        # A wall *user* here is only ever Brett's admin login, let in by wall_verify below. Anyone else is refused, and
+        # until the new password is set the browser gets the sign-in routes and the page document, nothing more.
+        if getattr(c, "name", "") != WALL_USER or request.cookies.get(HUB_COOKIE):
+            raise HTTPException(403, "Admins only.")
+        if not is_admin(request) and not (first_ticket(request) and (sign_in or (request.method == "GET" and path.endswith("/landing")))):
+            raise HTTPException(403, "Sign in as admin first.")
+    if sign_in or request.method == "OPTIONS":
         return
     if not request.cookies.get(HUB_COOKIE):
         return
@@ -454,6 +487,8 @@ def turn_off(request: Request, response: Response, code: str, username: str) -> 
 HUB_COOKIE_RE = re.compile(rf"(?:^|,\s*){HUB_COOKIE}=([^;,\s]+)")
 HUB_TIMEOUT = 10.0
 WRONG = "That user name and password don't match."
+RELAY_HEADER = "X-Axf-Wall-Relay"  # on every sign-in this server posts to the hub: the proxy never hands it back here
+_DIRECT = re.compile(r"^https?://[A-Za-z0-9.-]+(?::\d{1,5})?$")
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -464,24 +499,46 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 _opener = urllib.request.build_opener(_NoRedirect)
 
 
+def _post_hub_login(request: Request, body: bytes, browser: bool = False) -> tuple[int, Any, bytes]:
+    """POST the hub's sign-in form → (status, headers, body). With AXF_WALL_HUB_DIRECT set (James's stack) it goes
+    straight to the hub's container under the hub's public Host, so the hub sees the visitor's own address and the
+    proxy's sign-in route is never crossed twice; otherwise to the hub's public address. `browser` passes the
+    visitor's own cookies and headers along (the hub's form posted through this server)."""
+    origin = hub_origin(request)
+    direct = os.environ.get("AXF_WALL_HUB_DIRECT", "").strip().rstrip("/")
+    if direct and not _DIRECT.match(direct):
+        raise ResetError(500, "AXF_WALL_HUB_DIRECT must be an address like http://axhub-james:8080.")
+    req = urllib.request.Request((direct or origin) + "/auth/login", data=body, method="POST")
+    req.add_header("Content-Type", (browser and request.headers.get("content-type")) or "application/x-www-form-urlencoded")
+    req.add_header("Accept", (browser and request.headers.get("accept")) or "text/html")
+    req.add_header("Origin", origin)
+    req.add_header("X-Forwarded-For", address(request))
+    req.add_header(RELAY_HEADER, "1")
+    if direct:
+        host = urllib.parse.urlsplit(origin)
+        req.add_header("Host", host.netloc)
+        req.add_header("X-Forwarded-Host", host.netloc)
+        req.add_header("X-Forwarded-Proto", host.scheme)
+    if browser:
+        for name in ("cookie", "user-agent", "accept-language", "referer"):
+            if request.headers.get(name):
+                req.add_header(name.title(), request.headers[name])
+    try:
+        with _opener.open(req, timeout=HUB_TIMEOUT) as r:
+            return r.status, r.headers, r.read(HUB_BODY_MAX)
+    except urllib.error.HTTPError as e:
+        return e.code, e.headers, e.read(HUB_BODY_MAX)
+
+
 def hub_sign_in(request: Request, username: str, password: str) -> dict[str, Any]:
     """The hub's own sign-in form (POST /auth/login), posted from the server with the hub's Origin, as the console's
     hub relay does. → { ok, cookies (the hub's Set-Cookie lines), cookie, next } or { ok: False, status, message }."""
+    data = urllib.parse.urlencode({"username": username, "password": password, "rd": "/"}).encode()
     try:
         origin = hub_origin(request)
+        status, headers, _body = _post_hub_login(request, data)
     except ResetError as e:
         return {"ok": False, "status": e.status, "message": e.message}
-    data = urllib.parse.urlencode({"username": username, "password": password, "rd": "/"}).encode()
-    req = urllib.request.Request(origin + "/auth/login", data=data, method="POST")
-    req.add_header("Content-Type", "application/x-www-form-urlencoded")
-    req.add_header("Accept", "text/html")
-    req.add_header("Origin", origin)
-    req.add_header("X-Forwarded-For", address(request))
-    try:
-        with _opener.open(req, timeout=HUB_TIMEOUT) as r:
-            status, headers = r.status, r.headers
-    except urllib.error.HTTPError as e:
-        status, headers = e.code, e.headers
     except (urllib.error.URLError, OSError) as e:
         return {"ok": False, "status": 502, "message": f"The hub didn't answer ({getattr(e, 'reason', e)}). Try again in a minute."}
     lines = [v for v in (headers.get_all("Set-Cookie") or []) if v]
@@ -500,8 +557,12 @@ def hub_sign_in(request: Request, username: str, password: str) -> dict[str, Any
 def front_door_status(request: Request) -> dict[str, Any]:
     admin = is_admin(request)
     user = "" if admin else hub_user(request)
-    return {"$axf": "hub-front-door@1", "signedIn": admin or bool(user), "as": "admin" if admin else "hub" if user else "",
-            "user": ADMIN_USER if admin else user, "firstLogin": first_login(), "passwordMin": ADMIN_PASSWORD_MIN}
+    out = {"$axf": "hub-front-door@1", "signedIn": admin or bool(user), "as": "admin" if admin else "hub" if user else "",
+           "user": ADMIN_USER if admin else user, "firstLogin": first_login(), "passwordMin": ADMIN_PASSWORD_MIN}
+    ticket = "" if admin or user else first_ticket(request)
+    if ticket:  # admin / admin was typed on the hub's sign-in page: the new password is owed right now
+        out.update(mustChange=True, ticket=ticket)
+    return out
 
 
 def front_door_login(request: Request, response: Response, username: str, password: str) -> dict[str, Any]:
@@ -525,6 +586,102 @@ def front_door_login(request: Request, response: Response, username: str, passwo
         response.headers.append("set-cookie", line)
     _who.pop(_cookie_id(hub["cookie"]), None)
     return {"as": "hub", "signedIn": True, "user": name.lower(), "next": hub["next"]}
+
+
+# ── 4. the hub's own sign-in page: Brett's admin login from the first page ───────────────────────────────────────────
+
+WALL_USER = ADMIN_USER                   # who the admin login is to the console: a wall *user*, never a wall admin
+WALL_PERM = f"console.plugin.{FOLDER}"   # the one thing it holds: this plugin's routes ("userGrantable" in plugin.json)
+HUB_BODY_MAX = 512 * 1024
+FORM_MAX = 16 * 1024
+HOME = "/"                               # where the admin login lands: the page, which draws only the admin panel for it
+BUSY = "/auth/login?err=busy"            # the hub's own "sign-ins are slowed down" page
+_PASS_BACK = ("content-type", "location", "cache-control")
+
+device_router = APIRouter()
+
+
+def _hub_answer(status: int, headers: Any, body: bytes) -> Response:
+    """The hub's answer to its own form, handed to the browser as it came (its redirect, its cookies, its page)."""
+    out = Response(content=body, status_code=status)
+    for name in _PASS_BACK:
+        if headers.get(name):
+            out.headers[name] = headers[name]
+    for line in headers.get_all("Set-Cookie") or []:
+        out.headers.append("set-cookie", line)
+    return out
+
+
+def _field(form: dict[str, list[str]], name: str) -> str:
+    return (form.get(name) or [""])[0]
+
+
+@device_router.post("/wall/login")
+async def post_wall_login(request: Request) -> Response:
+    """The hub's sign-in form on James's domain. Brett's admin login signs in here and lands on the admin panel; every
+    other name and password is the hub's to judge, and its answer goes back unchanged."""
+    raw = await request.body()
+    if len(raw) > FORM_MAX:
+        return PlainTextResponse("That sign-in form is too large.", status_code=413)
+    form = urllib.parse.parse_qs(raw.decode("utf-8", "replace"), keep_blank_values=True)
+    name, password = _field(form, "username").strip(), _field(form, "password")
+    as_admin = name.lower() == ADMIN_USER
+    key = f"front-door|{address(request)}"
+    if as_admin:  # the admin name is slowed down and paused here; every other name by the hub itself
+        try:
+            wait = throttle.check(key)
+        except GuardError:
+            return RedirectResponse(BUSY, status_code=303)
+        if wait:
+            await asyncio.sleep(wait)
+        if await run_in_threadpool(admin_matches, name, password):
+            go = RedirectResponse(HOME, status_code=303)
+            try:
+                await run_in_threadpool(admin_login, request, go, name, password)  # cookies + its own access-log lines
+            except AdminError:
+                return RedirectResponse(BUSY, status_code=303)
+            throttle.ok(key)
+            return go
+    try:
+        status, headers, body = await run_in_threadpool(_post_hub_login, request, raw, True)
+    except ResetError as e:
+        return PlainTextResponse(e.message, status_code=e.status)
+    except (urllib.error.URLError, OSError) as e:
+        return PlainTextResponse(f"The hub didn't answer ({getattr(e, 'reason', e)}). Try again in a minute.", status_code=502)
+    if as_admin and not any(HUB_COOKIE_RE.search(v) for v in headers.get_all("Set-Cookie") or []):
+        throttle.fail(key)
+        access_log.record("login-failed", ADMIN_USER, False, "hub sign-in page: wrong user name or password", address(request),
+                          request.headers.get("user-agent", ""))
+    return _hub_answer(status, headers, body)
+
+
+def wall_verify(request: Request) -> Response:
+    """The proxy's wall question for a browser with the admin cookie and no hub session (see the compose file)."""
+    host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",")[0].strip()
+    if wall.trusted() and not request.cookies.get(HUB_COOKIE) and (is_admin(request) or first_ticket(request)):
+        sig = wall_sign(wall.WALL.secret(), WALL_USER, "user", WALL_PERM, host, int(time.time()))
+        return Response(status_code=200, headers={"X-Auth-User": WALL_USER, "X-Auth-Role": "user", "X-Auth-Perms": WALL_PERM,
+                                                  "X-Auth-Via": "session", "X-Auth-Sig": sig})
+    uri = request.headers.get("x-forwarded-uri") or "/"
+    back = RedirectResponse("/auth/login?rd=" + urllib.parse.quote(uri if uri.startswith("/") and not uri.startswith("//") else "/", safe=""),
+                            status_code=302)
+    back.delete_cookie(ADMIN_COOKIE, path="/")
+    back.delete_cookie(ADMIN_FIRST_COOKIE, path="/")
+    return back
+
+
+@device_router.post("/hello")
+async def device_hello() -> JSONResponse:
+    """The paired-device hello every plugin with device routes answers. This plugin pairs no device (its device routes
+    are the hub's sign-in form and the admin wall, which check the login themselves), so a device token is refused with
+    a wire error, never the wall's bare 401."""
+    return JSONResponse({"error": {"code": "denied", "message": "no device pairs with this plugin: its sign-in routes check the login themselves"}},
+                        status_code=403, headers={"cache-control": "no-store", "pragma": "no-cache"})
+
+
+@device_router.api_route("/wall/verify", methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"])
+async def any_wall_verify(request: Request) -> Response:
+    return await run_in_threadpool(wall_verify, request)
 
 
 # ── routes ─────────────────────────────────────────────────────────────────────────────────────────────────────────
