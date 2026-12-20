@@ -611,6 +611,40 @@ check(any(x["event"] == "login-failed" and "front door" in x["detail"] for x in 
 web_landing = (HERE / "web" / "landing.tsx").read_text()
 check("landing/front-door/login" in web_landing and "mcplanding.sign-in" in web_landing and "if (step === 'door') return <FrontDoor" in web_landing,
       "the page draws the one sign-in box and registers its Sign in as a command")
+# The front door end to end: a brand-new admin login (admin / admin) forces a new password from the same box, a wrong
+# name is refused, the admin answer stays walled, and the landing page itself is unchanged by any of it.
+print("front door end to end")
+lg.throttle.ok("front-door|testclient")
+admin_file = DATA / "plugins" / "hub-landing" / "admin.json"
+admin_saved = admin_file.read_text()
+admin_file.unlink()
+f1 = TestClient(app)
+calls_before = len(hub_calls)
+check(f1.get(FD).json()["firstLogin"] is True, "a fresh admin login is on its starting password at the front door")
+r = f1.post(FD + "/login", json={"username": "admin", "password": "admin"})
+check(r.status_code == 200 and r.json()["as"] == "admin" and r.json()["mustChange"] is True and r.json()["signedIn"] is False and r.json()["ticket"],
+      "admin / admin in the front-door box asks for a new admin password right then")
+check(f1.get(FD).json()["signedIn"] is False and f1.get(A + "/log").status_code == 403, "admin / admin alone signs nobody in until the new password is set")
+check(not any(x[1] == "/auth/login" for x in hub_calls[calls_before:]), "admin / admin is never sent to the hub")
+s = f1.post(A + "/password", json={"ticket": r.json()["ticket"], "password": "front-door-pw", "confirm": "front-door-pw"})
+check(s.status_code == 200 and s.json()["signedIn"] is True and f1.get(FD).json()["as"] == "admin", "the forced new password signs him in as admin")
+check(TestClient(app).post(FD + "/login", json={"username": "admin", "password": "admin"}).status_code == 401, "admin / admin stops working at the front door once his password is set")
+f2 = TestClient(app)
+r = f2.post(FD + "/login", json={"username": "admin", "password": "front-door-pw"})
+check(r.status_code == 200 and r.json()["as"] == "admin" and r.json()["mustChange"] is False and r.json()["signedIn"] is True, "his own admin password signs in from the same box after that")
+check(all(f2.get(p).status_code == 403 for p in (L + "/files", L + "/picture", "/p/james/files", "/p/james/gallery")),
+      "signed in as admin from the front door, James's files and galleries stay out of reach")
+lg.throttle.ok("front-door|testclient")
+bad = TestClient(app)
+check(bad.post(FD + "/login", json={"username": "nobody", "password": "nothing"}).status_code == 401 and bad.get(FD).json()["signedIn"] is False
+      and not bad.cookies.get("axhub_session"), "a name nobody has is refused and leaves the browser signed in as nobody")
+admin_file.write_text(admin_saved)  # back to the admin login the earlier checks set
+lg.throttle.ok("front-door|testclient")
+page_console = TestClient(app).get(L).json()
+j2 = TestClient(app)
+check(j2.post(FD + "/login", json={"username": "james", "password": "james-own-pw"}).json()["as"] == "hub" and j2.get(L).json() == page_console,
+      "James signed in through the front door gets the same landing page as before")
+check("<LandingPageBody" in web_landing or "LandingPageBody" in (HERE / "web" / "shell.tsx").read_text(), "the landing page body is still drawn for James")
 hsrv.shutdown()
 os.environ.pop("AXF_MCP_HUB_URL", None)
 
