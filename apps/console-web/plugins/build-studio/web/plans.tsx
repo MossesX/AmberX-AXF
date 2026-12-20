@@ -25,7 +25,7 @@ const STAGE_FILTER: Record<string, (it: Item) => boolean> = {
   pipeline: (it) => it.stage === 'pipeline', done: (it) => it.stage === 'done',
 };
 const PRIORITY_AT: Record<string, number> = { P0: 0, P1: 1, P2: 2, P3: 3, '': 9 };
-const cap = (m: string) => (m ? m[0]!.toUpperCase() + m.slice(1) : 'Any model');
+const cap = (m: string) => (m ? m[0]!.toUpperCase() + m.slice(1) : 'Splitter picks');
 
 /** The live list behind the Plans toolbar's App group (assets/toolbar/build-studio-plans.json → groups[].provider). */
 export const APPS_PROVIDER = 'build-studio.apps';
@@ -195,7 +195,7 @@ export function PlanEditor({ it }: { it: Item }) {
       {ed && (
         <div className="axp-bs-row2">
           <SelectField label="Priority" value={it.priority} options={PRIORITIES.map((p) => ({ value: p, label: p || 'None' }))} onChange={(v) => void editPlan(it.id, { priority: v })} />
-          <SelectField label="Model" value={it.model} options={MODELS.map((m) => ({ value: m, label: cap(m) }))} onChange={(v) => void editPlan(it.id, { model: v })} />
+          <SelectField label="Model for the entire build" hint={it.models?.suggestedWhy ? `Splitter picks: ${it.models.suggestedWhy}. Right-click the plan or a step → Model assignment for each step.` : undefined} value={it.model} options={MODELS.map((m) => ({ value: m, label: cap(m) }))} onChange={(v) => void editPlan(it.id, { model: v })} />
         </div>
       )}
       {ed && (

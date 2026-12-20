@@ -5,7 +5,7 @@
  "name": "overlay-menu: Rows",
  "version": "0.1.0",
  "author": "UI Review choices",
- "description": "One line per item in a single panel: icon, name and state chip, then since when, the last file and the reason in plain words, with the item's one button at the end of the line. The phone's name and online chip sit above with Open menu on phone and Refresh; the call-record note is its own panel below. Reads like the menu on the phone and keeps all four on one screen; the default. Phone: each line wraps, button under the text.",
+ "description": "One line per item in a single panel: icon, name and state chip, then since when, the last file and the reason in plain words, with the item's one button at the end of the line. The phone's name and online chip sit above with Open menu on phone and Refresh; the call-record note is its own panel below. Reads like the menu on the phone and keeps all four on one screen; the default. Phone: each line wraps, button under the text. Notifications sit at the very top as one more line with a badge of how many are not seen; a tap drops the list down in place, newest first with Eastern times, each one a line that expands to its full text with its own buttons (Approve / Deny, a veto's countdown with Deny) right there.",
  "tags": [
   "ui-choice",
   "choice-set:overlay-menu",
@@ -19,6 +19,7 @@
   "collapsible": false,
   "overlayMenu": {
    "look": "rows",
+   "notifications": {"position": "top", "badge": "unseen", "expands": "in place", "order": "newest first", "timeZone": "America/New_York", "actions": "inline", "target": "row:overlay/notifications"},
    "settingKey": "phone-connect.overlayMenu.look",
    "view": "view:phone-connect-overlay-menu",
    "shows": "list rows: item, state chip, since, file, reason, button"

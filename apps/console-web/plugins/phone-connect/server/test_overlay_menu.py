@@ -12,7 +12,17 @@
    its answer updates the live state; unknown commands, bad and forbidden arguments, an unpaired phone, a phone without
    the menu and an offline phone ("Phone offline: …") are each refused; a recorder start needs a confirm (Brett's own
    console, or an approvalId).
-5. The routes are read statically by plugin commands, each with a description.
+5. Notifications: the row sits at the top of the menu with its badge count; the list is newest first with Eastern
+   times, one line collapsed and the full text expanded, and each one's own buttons (Approve / Deny, a veto's countdown
+   with Deny, an alert's and a question's buttons); seen, dismiss and clear all bring the count down; one still waiting
+   for an answer cannot be dismissed or cleared away; a tap in the phone's menu answers a question or an alert, never
+   an approval or veto; no session answers anything.
+6. The overlay's own settings (overlay-look@1, what holding the overlay opens): every setting has a default and a
+   catalog row in one of the five groups; each one changes by a nested object, `group.name` or its flat full key, is
+   saved in the settings row and reaches the phone with its settings; bad values and unknown keys are refused; a menu
+   settings save keeps the look; presets load (a whole look, or only the colours), save under a name, are replaced by
+   the same name and deleted (never a built-in one); Reset to default does one group or everything.
+7. The routes are read statically by plugin commands, each with a description.
 Data goes to a temp folder. The contract snapshot is read from AXF_OVERLAY_MENU_SNAPSHOT / AXF_OVERLAY_MENU_FIXTURE or
 the repo; on a branch that does not have the snapshot yet the test says so and passes.
 """
@@ -128,6 +138,7 @@ DEV = {"deviceId": "phone-0123456789abcdef", "name": "samsung SM-S948B", "app": 
 
 r = cl.get(M).json()
 check("no phone: four items, all off", [(i["id"], i["state"], i["shown"]) for i in r["items"]], [(i, "off", True) for i in ITEMS])
+check("no phone: the Notifications row is at the top, nothing in it", r["notifications"], {"id": "notifications", "label": "Notifications", "icon": "bell", "position": "top", "count": 0, "unseen": 0, "waiting": 0})
 check("no phone: presence", (r["phone"]["paired"], r["phone"]["online"], r["reported"], r["stale"]), (False, False, False, True))
 check("each item names its commands", r["items"][0]["commands"], {"start": "overlay.mic.mute", "stop": "overlay.mic.unmute", "toggle": "overlay.mic.toggle"})
 check("a recorder has start and stop", r["items"][1]["commands"], {"start": "overlay.call-record.start", "stop": "overlay.call-record.stop"})
@@ -135,15 +146,20 @@ r = cl.post(f"{M}/command", json={"command": "overlay.mic.mute"}, headers=SESSIO
 check("no phone: a command is refused unpaired", (r.status_code, r.json()["error"]["code"]), (409, "unpaired"))
 
 r = cl.get(f"{M}/settings").json()
-check("settings: the defaults", r["settings"], {"items": [{"id": i, "shown": True} for i in ITEMS], "callRecord": {"mode": "speaker-mic"},
-                                                "bgVideo": {"camera": "back", "quality": "1080p"}, "bgAudio": {"micToo": True}})
-ok("settings: flat keys and the catalog", r["flat"]["phoneConnect.overlayMenu.bgAudio.micToo"] is True and "phoneConnect.overlayMenu.callRecord.mode" in r["catalog"])
-r = cl.put(f"{M}/settings", json={"callRecord": {"mode": "open-samsung-recorder"}, "items": [{"id": "bg-audio", "shown": True}, {"id": "bg-video", "shown": False}, {"id": "later-option", "shown": True}]}, headers=PERSON).json()
-check("settings: nested change, order kept, missing items appended, an unknown id kept", (r["settings"]["callRecord"]["mode"], r["settings"]["items"]),
-      ("open-samsung-recorder", [{"id": "bg-audio", "shown": True}, {"id": "bg-video", "shown": False}, {"id": "later-option", "shown": True}, {"id": "mic-mute", "shown": True}, {"id": "call-record", "shown": True}]))
-r = cl.put(f"{M}/settings", json={"phoneConnect.overlayMenu.bgVideo.quality": "4k", "settings": None, "bgAudio": {"micToo": False}}, headers=SESSION).json()
-check("settings: flat key change, the rest stay", (r["settings"]["bgVideo"], r["settings"]["bgAudio"], r["settings"]["callRecord"]["mode"], r["settings"]["items"][0]["id"]),
-      ({"camera": "back", "quality": "4k"}, {"micToo": False}, "open-samsung-recorder", "bg-audio"))
+check("settings: the defaults, built from the whole catalog", r["settings"], OM.norm_settings({}))
+ok("settings: call record defaults to both-sides (our own capture)", r["settings"]["callRecord"]["mode"] == "both-sides")
+ok("settings: the new per-recorder settings are there with their defaults",
+   (r["settings"]["bgVideo"]["fps"], r["settings"]["bgVideo"]["recordMic"], r["settings"]["bgVideo"]["maxLength"],
+    r["settings"]["bgAudio"]["format"], r["settings"]["bgAudio"]["quality"]) == ("30", True, "off", "m4a", "high"))
+ok("settings: flat keys and the catalog carry every setting",
+   r["flat"]["phoneConnect.overlayMenu.bgAudio.micToo"] is True
+   and all(k in r["catalog"] for k in ("phoneConnect.overlayMenu.callRecord.mode", "phoneConnect.overlayMenu.bgVideo.fps", "phoneConnect.overlayMenu.bgAudio.format")))
+r = cl.put(f"{M}/settings", json={"callRecord": {"mode": "speaker-mic"}, "bgVideo": {"fps": "60", "orientation": "landscape"}, "items": [{"id": "bg-audio", "shown": True}, {"id": "bg-video", "shown": False}, {"id": "later-option", "shown": True}]}, headers=PERSON).json()
+check("settings: nested change, order kept, missing items appended, an unknown id kept", (r["settings"]["callRecord"]["mode"], r["settings"]["bgVideo"]["fps"], r["settings"]["bgVideo"]["orientation"], r["settings"]["items"]),
+      ("speaker-mic", "60", "landscape", [{"id": "bg-audio", "shown": True}, {"id": "bg-video", "shown": False}, {"id": "later-option", "shown": True}, {"id": "mic-mute", "shown": True}, {"id": "call-record", "shown": True}]))
+r = cl.put(f"{M}/settings", json={"phoneConnect.overlayMenu.bgVideo.quality": "4k", "phoneConnect.overlayMenu.bgAudio.format": "wav", "settings": None, "bgAudio": {"micToo": False}}, headers=SESSION).json()
+check("settings: flat key change, the rest stay", (r["settings"]["bgVideo"]["quality"], r["settings"]["bgVideo"]["fps"], r["settings"]["bgAudio"]["micToo"], r["settings"]["bgAudio"]["format"], r["settings"]["callRecord"]["mode"], r["settings"]["items"][0]["id"]),
+      ("4k", "60", False, "wav", "speaker-mic", "bg-audio"))
 r = cl.put(f"{M}/settings", json={"bgVideo": {"camera": "side"}, "bgAudio": {"micToo": "yes"}}, headers=PERSON)
 check("settings: bad values are refused", (r.status_code, r.json()["error"]["code"], r.json()["error"]["detail"]["fields"]), (422, "validation", ["bgVideo.camera", "bgAudio.micToo"]))
 check("settings: a refused change changes nothing", cl.get(f"{M}/settings").json()["settings"]["bgVideo"]["camera"], "back")
@@ -152,14 +168,15 @@ ok("settings are one record under the plugin's data, stamped", row["$axf"] == "o
 r = cl.get(M).json()
 check("the menu follows the settings' order and shown flags; an unknown id is not drawn", [(i["id"], i["shown"]) for i in r["items"]],
       [("bg-audio", True), ("bg-video", False), ("mic-mute", True), ("call-record", True)])
-cl.put(f"{M}/settings", json={"items": [{"id": i, "shown": True} for i in ITEMS], "callRecord": {"mode": "speaker-mic"}, "bgVideo": {"quality": "1080p"}, "bgAudio": {"micToo": True}}, headers=PERSON)
+cl.put(f"{M}/settings", json=OM.norm_settings({}), headers=PERSON)  # back to the defaults for the rest of the run
 
 r = cl.get(f"{M}/capabilities").json()
-ok("capabilities: the plain call-record statement", "your own voice" in r["callRecord"]["statement"] and "only while the call is on speakerphone" in r["callRecord"]["statement"])
+ok("capabilities: the plain call-record statement names our own capture, no outside app", "our own" in r["callRecord"]["statement"].lower() and "media drop" in r["callRecord"]["statement"].lower() and "cube" in r["callRecord"]["statement"].lower())
 check("capabilities: the mode in force and the contract's words", (r["callRecord"]["mode"], r["callRecord"]["records"], r["callRecord"]["never"]),
-      ("speaker-mic", REG["callRecord"]["modes"]["speaker-mic"]["records"], REG["callRecord"]["never"]))
+      ("both-sides", REG["callRecord"]["modes"]["both-sides"]["records"], REG["callRecord"]["never"]))
 check("capabilities: recorder starts are confirm, the rest allow", {n: c["policy"] for n, c in r["commands"].items()}, {n: c["policy"] for n, c in REG["commands"].items()})
 ok("capabilities: background audio is the existing recorder", r["bgAudio"]["engine"] == "recorder@1" and r["bgAudio"]["micToo"] is True)
+ok("capabilities: background video lists its settings", set(REG["items"]["bg-video"]["settings"]) >= {"bgVideo.fps", "bgVideo.bitrate", "bgVideo.orientation", "bgVideo.recordMic", "bgVideo.saveLocation", "bgVideo.maxLength"})
 
 # ---- pair a phone that has the menu
 
@@ -188,7 +205,7 @@ check("the console token cannot report a state", (r.status_code, r.json()["error
 r = cl.post(f"{M}/state", json=st, headers={"authorization": "Bearer tok_" + "x" * 32, "x-axpp": "axpp@1"})
 ok("a wrong device token cannot report a state", r.status_code in (401, 403, 404, 409, 410) and r.json()["ok"] is False)
 r = cl.post(f"{M}/state", json=st, headers=PHONE).json()
-ok("the paired phone reports; the answer carries the settings", r["ok"] and r["state"]["items"][1]["state"] == "on" and r["settings"]["callRecord"]["mode"] == "speaker-mic")
+ok("the paired phone reports; the answer carries the settings", r["ok"] and r["state"]["items"][1]["state"] == "on" and r["settings"]["callRecord"]["mode"] == "both-sides")
 r = cl.get(M).json()
 by = {i["id"]: i for i in r["items"]}
 check("live state: call record on with its file and caution", (by["call-record"]["state"], by["call-record"]["file"], by["call-record"]["reason"], by["call-record"]["caution"], by["call-record"]["label"]),
@@ -207,7 +224,7 @@ ok("the device address takes the same report ({state} wrapper too)", r["ok"] and
 r = cl.post(f"{P}/device/overlay-menu/state", json=report(AT2), headers=SESSION)
 ok("the device address refuses a caller without a device token", r.status_code >= 400)
 r = cl.get(f"{P}/device/overlay-menu/settings", headers=PHONE).json()
-ok("the phone reads the settings its menu draws from", r["ok"] and r["settings"]["bgAudio"]["micToo"] is True and r["flat"]["phoneConnect.overlayMenu.callRecord.mode"] == "speaker-mic")
+ok("the phone reads the settings its menu draws from", r["ok"] and r["settings"]["bgAudio"]["micToo"] is True and r["flat"]["phoneConnect.overlayMenu.callRecord.mode"] == "both-sides")
 check("GET names one phone by id; an unknown one is not found", (cl.get(f"{M}?deviceId={DEV['deviceId']}").json()["phone"]["deviceId"], cl.get(f"{M}?deviceId=phone-ffffffffffffffff").status_code), (DEV["deviceId"], 404))
 
 # ---- 4. commands
@@ -249,6 +266,88 @@ ok("a stop never asks", r["ok"] and r["policy"] == "allow")
 r = cl.post(f"{M}/command", json={"command": "overlay.menu.open", "wait": 0.3}, headers=SESSION).json()
 ok("wait holds for the answer and returns the command as it stands", r["ok"] and r["command"]["status"] in ("queued", "sent") and r["item"] == "")
 
+# ---- 5. notifications: the row at the top of the menu
+
+PO = sys.modules["axf_console_plugins.phone_connect.popups"]
+AP = sys.modules["axf_console_plugins.phone_connect.approvals"]
+N = f"{M}/notifications"
+check("Eastern time, winter and summer", (OM.eastern("2026-12-19T20:42:00.000Z"), OM.eastern("2026-07-04T16:05:00.000Z"), OM.eastern("nope")), ("Dec 19, 3:42 PM ET", "Jul 4, 12:05 PM ET", ""))
+T0 = E.ms(svc.now())
+ap = PO.raise_popup(PO.from_feed({"id": "0b6f6c1e-58a1-4a53-9f0c-2f1d3c4b5a69", "kind": "approval", "actions": ["approve", "decline"], "tool": "github.merge",
+                                  "title": "Merge PR 1224", "summary": "Merges the pull request into main.\nIt was reviewed."}, E.iso(T0 - 4000)), AP.BY, DEV["deviceId"], at=E.iso(T0 - 4000))
+ve = PO.raise_popup(PO.from_feed({"id": "1c7a7d2f-69b2-4b64-8a1d-3a2e4d5c6b7a", "kind": "veto", "actions": ["deny", "approve-now", "shelve"], "tool": "vps.run",
+                                  "title": "Restart the console", "summary": "docker restart axf-console", "secondsLeft": 90}, E.iso(T0 - 3000)), AP.BY, DEV["deviceId"], at=E.iso(T0 - 3000))
+r = cl.post(f"{P}/popups", json={"title": "Step over its time cap", "message": "s3 ran 40 min of 30.", "details": "Build overlay-notifications, step s3.\nStarted 2:10 PM.",
+                                 "buttons": [{"id": "kill", "label": "Kill it", "style": "danger"}, {"id": "keep-going", "label": "Keep going", "style": "primary"}], "default": "keep-going"}, headers=SESSION).json()
+ok("a question is raised", r.get("ok") and r["popup"]["state"] == "open")
+cu = r["popup"]
+import time as _time  # noqa: E402
+_time.sleep(0.01)
+r = cl.post(f"{P}/notify", json={"kind": "fyi", "title": "Build finished", "body": "overlay-notifications landed on main.", "url": "https://console.test/?axf-open=view:builds"}, headers=SESSION).json()
+ok("a notification is sent", r.get("ok"))
+r = cl.get(N).json()
+al = next((n for n in r["items"] if n["kind"] == "alert"), None)
+ok("every notification the phone was sent is on the list", al is not None and al["title"] == "Build finished")
+check("the list: newest first, with the row's place and its counts", ([n["id"] for n in r["items"]], r["position"], r["label"], r["count"], r["unseen"], r["waiting"], r["timeZone"]),
+      ([al["id"], cu["id"], ve["id"], ap["id"]], "top", "Notifications", 4, 4, 3, "America/New_York"))
+by = {n["id"]: n for n in r["items"]}
+ok("each one carries its time in Eastern", all(n["time"] == OM.eastern(n["at"]) and n["time"].endswith(" ET") for n in r["items"]))
+check("an approval: Approve and Deny right there, decided through the hub", ([(b["id"], b["label"]) for b in by[ap["id"]]["buttons"]], by[ap["id"]]["decides"], by[ap["id"]]["approval"]["approvalId"], by[ap["id"]]["waiting"]),
+      ([("approve", "Approve"), ("deny", "Deny")], "hub", "0b6f6c1e-58a1-4a53-9f0c-2f1d3c4b5a69", True))
+ok("a veto: its countdown with Deny (and Approve, Shelve when the hub offers them)", [b["id"] for b in by[ve["id"]]["buttons"]] == ["deny", "approve", "shelve"]
+   and 0 < by[ve["id"]]["secondsLeft"] <= 90 and by[ve["id"]]["decides"] == "hub")
+check("a question: its own buttons", ([b["id"] for b in by[cu["id"]]["buttons"]], by[cu["id"]]["decides"]), (["kill", "keep-going"], "tap"))
+check("an alert: Open for its link, then OK", [(b["id"], b.get("target", "")) for b in al["buttons"]], [("open", "https://console.test/?axf-open=view:builds"), ("ok", "")])
+check("collapsed it is one line; expanded, its full text and details", (by[ap["id"]]["line"], by[ap["id"]]["text"], by[cu["id"]]["details"]),
+      ("Merge PR 1224", "Merges the pull request into main.\nIt was reviewed.", "Build overlay-notifications, step s3.\nStarted 2:10 PM."))
+check("the menu's row carries the badge", cl.get(M).json()["notifications"], {"id": "notifications", "label": "Notifications", "icon": "bell", "position": "top", "count": 4, "unseen": 4, "waiting": 3})
+check("the list can be cut short; the counts stay whole", (lambda x: (len(x["items"]), x["count"]))(cl.get(f"{N}?limit=2").json()), (2, 4))
+
+r = cl.post(f"{N}/seen", json={"ids": [al["id"]]}, headers=SESSION).json()
+check("seen: one, and the count goes down", (r["marked"], r["unseen"], next(n["seen"] for n in r["items"] if n["id"] == al["id"])), (1, 3, True))
+r = cl.post(f"{N}/seen", json={"ids": "all"}, headers=SESSION)
+check("seen: ids is a list", (r.status_code, r.json()["error"]["code"]), (422, "validation"))
+r = cl.post(f"{N}/seen", json={}, headers=PERSON).json()
+check("seen: all of them", (r["marked"], r["unseen"], r["count"]), (3, 0, 4))
+check("seen twice changes nothing", cl.post(f"{N}/seen", json={}, headers=PERSON).json()["marked"], 0)
+
+r = cl.post(f"{N}/{ap['id']}/dismiss", headers=PERSON)
+ok("one still waiting for an answer cannot be dismissed", r.status_code == 403 and "answer it first" in r.json()["error"]["message"])
+check("an unknown one", cl.post(f"{N}/nope/dismiss", headers=PERSON).status_code, 404)
+r = cl.post(f"{P}/popups/{cu['id']}/answer", json={"button": "kill"}, headers=SESSION)
+check("a session cannot press a notification's button", (r.status_code, r.json()["error"]["code"]), (403, "denied"))
+
+DN = f"{P}/device/overlay-menu/notifications"
+TAP = {"kind": "person", "tap": "7d3e2f1a-4b5c-4d6e-8f70-1a2b3c4d5e6f"}
+r = cl.get(DN, headers=PHONE).json()
+check("the phone reads the same list for its menu", (r["ok"], r["count"], r["position"]), (True, 4, "top"))
+ok("…only with its device token", cl.get(DN, headers=SESSION).status_code >= 400)
+r = cl.post(f"{DN}/{cu['id']}/act", json={"button": "kill"}, headers=PHONE)
+check("the phone: a press without Brett's tap is refused", (r.status_code, r.json()["error"]["code"]), (403, "denied"))
+r = cl.post(f"{DN}/{ap['id']}/act", json={"button": "approve", "by": TAP}, headers=PHONE)
+ok("the phone: an approval is never decided here", r.status_code == 403 and "approval prompt" in r.json()["error"]["message"] and S.popup(ap["id"])["state"] == "open")
+r = cl.post(f"{DN}/{cu['id']}/act", json={"button": "later", "by": TAP}, headers=PHONE)
+check("the phone: only one of its buttons", (r.status_code, r.json()["error"]["code"]), (422, "validation"))
+r = cl.post(f"{DN}/{cu['id']}/act", json={"button": "kill", "by": TAP}, headers=PHONE).json()
+rec = S.popup(cu["id"])
+ok("the phone: Brett's tap on a question's button is the answer", r["ok"] and r["notification"]["state"] == "answered" and r["notification"]["buttons"] == []
+   and r["notification"]["outcome"] == "Kill it." and r["waiting"] == 2 and (rec["answer"]["button"], rec["answer"]["how"], rec["answer"]["by"]["via"]) == ("kill", "tap", "phone"))
+r = cl.post(f"{DN}/{cu['id']}/act", json={"button": "kill", "by": TAP}, headers=PHONE)
+check("…once", (r.status_code, r.json()["error"]["code"]), (410, "expired"))
+r = cl.post(f"{DN}/{al['id']}/act", json={"button": "open", "by": TAP}, headers=PHONE).json()
+check("the phone: an alert's Open answers it and names where to go", (r["notification"]["state"], r["target"]), ("answered", "https://console.test/?axf-open=view:builds"))
+
+r = cl.post(f"{N}/{cu['id']}/dismiss", headers=SESSION).json()
+check("dismiss: an answered one leaves the list", (r["dismissed"], r["count"], [n["id"] for n in r["items"]]), (cu["id"], 3, [al["id"], ve["id"], ap["id"]]))
+r = cl.post(f"{DN}/clear", headers=PHONE).json()
+check("clear all: the ones still waiting for an answer stay", (r["cleared"], r["kept"], sorted(n["id"] for n in r["items"])), (1, 2, sorted([ve["id"], ap["id"]])))
+PO.gone(ap["id"])
+r = cl.post(f"{N}/clear", headers=PERSON).json()
+check("clear all: one decided somewhere else goes too", (r["cleared"], r["count"], r["items"][0]["id"]), (1, 1, ve["id"]))
+ok("nothing was deleted: a cleared pop-up keeps its record", S.popup(al["id"])["dismissedAt"] and S.popup(al["id"])["state"] == "answered")
+r = cl.post(f"{P}/device/overlay-menu/state", json=report(svc.now()), headers=PHONE).json()
+check("the phone's state report is answered with the row's badge", (r["notifications"]["count"], r["notifications"]["unseen"], r["notifications"]["position"]), (1, 0, "top"))
+
 d = S.device(DEV["deviceId"])
 S.save_device({**d, "capabilities": [c for c in d["capabilities"] if c != CAP]})
 r = cl.post(f"{M}/command", json={"command": "overlay.mic.mute"}, headers=SESSION)
@@ -261,16 +360,123 @@ ok("an offline phone: a clear error, nothing queued", r.status_code == 409 and r
 r = cl.get(M).json()
 check("offline: the last states, marked stale", (r["phone"]["online"], r["stale"], r["reported"]), (False, True, True))
 
-# ---- 5. plugin commands read the routes statically
+# ---- 6. the overlay's own settings: look, colors, position, animations, behavior; presets; reset
+
+L = f"{M}/look"
+PRE = "phoneConnect.overlay"
+r = cl.get(L).json()
+check("look: the five groups, in order", [g["id"] for g in r["groups"]], ["look", "colors", "position", "animations", "behavior"])
+ok("look: tons of settings, each with a label, a level, a default that fits and its group",
+   len(r["catalog"]) >= 45 and all(d["label"] and d["level"] in ("simple", "basic", "developer", "administrator") and d["group"] in [g["id"] for g in r["groups"]]
+                                   and k == f"{PRE}.{d['path']}" and not OM._look_value_error(d, d["default"]) for k, d in r["catalog"].items()))
+ok("look: every group has settings", all(any(d["group"] == g["id"] for d in r["catalog"].values()) for g in r["groups"]))
+check("look: the defaults before anything is saved", (r["settings"]["look"]["shape"], r["settings"]["colors"]["background"], r["settings"]["behavior"]["longPressAction"],
+      r["flat"][f"{PRE}.look.opacity"], r["changed"], r["preset"]), ("bubble", "accent", "settings", 90, [], ""))
+for name in ("shape", "size", "icon", "opacity", "rounding", "background", "blur", "border", "shadow", "mode", "skin"):
+    ok(f"look.{name} is a setting", f"{PRE}.look.{name}" in r["catalog"])
+for rel in ("position.anchor", "position.snap", "position.perOrientation", "position.drag", "position.menuSide", "animations.enabled", "animations.open", "animations.close",
+            "animations.speed", "animations.bounce", "animations.badgePulse", "behavior.startAs", "behavior.autoHide", "behavior.idleAfter", "behavior.tapAction",
+            "behavior.longPressAction", "behavior.haptics", "behavior.recordingDot", "colors.background", "colors.menuText", "colors.badge", "colors.button", "colors.accent"):
+    ok(f"{rel} is a setting", f"{PRE}.{rel}" in r["catalog"])
+
+
+def fits(d: dict) -> object:
+    """A value other than the default that fits the setting."""
+    if d["type"] == "boolean":
+        return not d["default"]
+    if d["type"] == "enum":
+        return next(v for v in d["values"] if v != d["default"])
+    if d["type"] == "number":
+        return d["min"] if d["default"] != d["min"] else d["max"]
+    if d["type"] == "color":
+        return "#12ab9F" if d["default"] != "info" else "muted"
+    return "midnight-glass"
+
+
+moved = 0
+for key, d in r["catalog"].items():
+    v = fits(d)
+    a = cl.put(L, json={key: v}, headers=SESSION).json()
+    moved += a.get("ok") is True and a["flat"][key] == v and OM._dig(a["settings"], d["path"]) == v and a["changed"] == [d["path"]]
+    cl.put(L, json={d["path"]: d["default"]}, headers=SESSION)
+check("look: every single setting changes by its command and is read back", moved, len(r["catalog"]))
+r = cl.put(L, json={"look": {"shape": "pill", "opacity": 75}, "colors.background": "surface", f"{PRE}.animations.speed": "fast"}, headers=PERSON).json()
+check("look: nested, group.name and flat full keys in one change; the rest stay", (r["settings"]["look"]["shape"], r["settings"]["look"]["opacity"], r["settings"]["colors"]["background"],
+      r["settings"]["animations"]["speed"], r["settings"]["look"]["size"], r["changed"]), ("pill", 75, "surface", "fast", "medium", ["animations.speed", "colors.background", "look.opacity", "look.shape"]))
+row = json.loads((TMP / "plugins/phone-connect/overlay-menu/settings.json").read_text())
+ok("look: saved in the settings row, next to the menu's settings", row["overlay"]["look"]["shape"] == "pill" and row["$axf"] == "overlay-menu-settings@1" and isinstance(row["items"], list))
+for bad, fields in (({"look.shape": "triangle"}, ["look.shape"]), ({"look.opacity": 5}, ["look.opacity"]), ({"look.opacity": 72}, ["look.opacity"]), ({"look.opacity": True}, ["look.opacity"]),
+                    ({"colors.badge": "pink"}, ["colors.badge"]), ({"colors.badge": "#12"}, ["colors.badge"]), ({"animations": {"enabled": "yes"}}, ["animations.enabled"]),
+                    ({"look.sparkle": True}, ["look.sparkle"]), ({"behavior": {"selfDestruct": True}}, ["behavior.selfDestruct"]), ({"look.skin": "No Spaces!"}, ["look.skin"]), ({}, [""])):
+    a = cl.put(L, json=bad, headers=SESSION)
+    check(f"look: {json.dumps(bad)} is refused", (a.status_code, a.json()["error"]["code"], a.json()["error"]["detail"]["fields"]), (422, "validation", fields))
+check("look: a refused change changes nothing", cl.get(L).json()["settings"]["look"]["shape"], "pill")
+cl.put(f"{M}/settings", json={"bgVideo": {"fps": "24"}}, headers=PERSON)
+check("look: a menu settings save keeps it", (cl.get(L).json()["settings"]["look"]["shape"], cl.get(f"{M}/settings").json()["settings"]["bgVideo"]["fps"]), ("pill", "24"))
+cl.put(f"{M}/settings", json={"bgVideo": {"fps": "30"}}, headers=PERSON)
+r = cl.get(f"{P}/device/overlay-menu/settings", headers=PHONE).json()
+check("look: the phone reads it with its settings", (r["overlay"]["look"]["shape"], r["overlay"]["colors"]["background"], r["overlay"]["behavior"]["longPressAction"], r["overlay"]["behavior"]["longPressMs"]),
+      ("pill", "surface", "settings", 500))
+ok("look: the phone's address needs the device token", cl.get(f"{P}/device/overlay-menu/settings").status_code >= 400)
+
+r = cl.get(f"{L}/presets").json()
+check("presets: the built-in looks and colour sets", [(p["id"], p["scope"], p["builtin"]) for p in r["presets"]],
+      [("default", "all", True), ("glass-pill", "all", True), ("edge-bar", "all", True), ("quiet", "all", True), ("loud", "all", True),
+       ("colors-theme", "colors", True), ("colors-mono", "colors", True), ("colors-contrast", "colors", True), ("colors-signal", "colors", True)])
+ok("presets: every built-in value fits its setting", all(not OM._look_value_error(OM.LOOK[k], v) for p in OM.BUILTIN_PRESETS for k, v in p["values"].items()))
+r = cl.post(f"{L}/presets", json={"name": "  My  Pill "}, headers=PERSON).json()
+check("presets: save the look as it is under a name", (r["saved"], r["preset"], [(p["id"], p["label"], p["values"]["look.shape"]) for p in r["presets"] if not p["builtin"]]),
+      ("my-pill", "my-pill", [("my-pill", "My Pill", "pill")]))
+r = cl.put(L, json={"look.shape": "bar"}, headers=PERSON).json()
+check("presets: a change by hand drops the loaded mark", r["preset"], "")
+r = cl.post(f"{L}/presets/colors-mono/apply", headers=SESSION).json()
+check("presets: a colour set changes only the colours", (r["applied"], r["preset"], r["settings"]["colors"]["background"], r["settings"]["colors"]["button"], r["settings"]["look"]["shape"], r["settings"]["look"]["opacity"]),
+      ("colors-mono", "colors-mono", "surface", "text", "bar", 75))
+r = cl.post(f"{L}/presets/loud/apply", headers=SESSION).json()
+check("presets: a whole look replaces every setting", (r["settings"]["look"]["size"], r["settings"]["colors"]["background"], r["settings"]["look"]["shape"], r["settings"]["animations"]["speed"], r["settings"]["colors"]["button"]),
+      ("huge", "danger", "bubble", "normal", "accent"))
+r = cl.post(f"{L}/presets/my-pill/apply", headers=PERSON).json()
+check("presets: a saved one loads back exactly what was saved", (r["preset"], r["settings"]["look"]["shape"], r["settings"]["look"]["opacity"], r["settings"]["colors"]["background"], r["settings"]["animations"]["speed"]),
+      ("my-pill", "pill", 75, "surface", "fast"))
+cl.put(L, json={"look.shape": "bar"}, headers=PERSON)
+r = cl.post(f"{L}/presets", json={"name": "my pill"}, headers=PERSON).json()
+check("presets: the same name again replaces it", [(p["id"], p["values"]["look.shape"]) for p in r["presets"] if not p["builtin"]], [("my-pill", "bar")])
+for body, code, status in (({"name": ""}, "validation", 422), ({"name": "Default"}, "validation", 422), ({}, "validation", 422)):
+    a = cl.post(f"{L}/presets", json=body, headers=PERSON)
+    check(f"presets: saving {json.dumps(body)} is refused", (a.status_code, a.json()["error"]["code"]), (status, code))
+a = cl.post(f"{L}/presets/nope/apply", headers=SESSION)
+check("presets: an unknown one is not found", (a.status_code, a.json()["error"]["code"]), (404, "not_found"))
+a = cl.post(f"{L}/presets/loud/delete", headers=PERSON)
+check("presets: a built-in one cannot be deleted", (a.status_code, a.json()["error"]["code"]), (403, "denied"))
+r = cl.post(f"{L}/presets/my-pill/delete", headers=PERSON).json()
+check("presets: a saved one is deleted, the look stays", (r["deleted"], [p["id"] for p in r["presets"] if not p["builtin"]], r["settings"]["look"]["shape"]), ("my-pill", [], "bar"))
+
+r = cl.post(f"{L}/reset", json={"group": "colors"}, headers=SESSION).json()
+check("reset: one group goes back, the others stay", (r["reset"], r["settings"]["colors"]["background"], r["settings"]["look"]["shape"], r["settings"]["animations"]["speed"]), ("colors", "accent", "bar", "fast"))
+a = cl.post(f"{L}/reset", json={"group": "sounds"}, headers=SESSION)
+check("reset: an unknown group is refused", (a.status_code, a.json()["error"]["code"]), (422, "validation"))
+cl.post(f"{L}/presets", json={"name": "Keep me"}, headers=PERSON)
+r = cl.post(f"{L}/reset", headers=PERSON).json()
+check("reset to default: everything, saved presets stay", (r["reset"], r["changed"], r["preset"], r["settings"] == OM.look_nested(OM.LOOK_DEFAULTS), [p["id"] for p in r["presets"] if not p["builtin"]]),
+      ("all", [], "default", True, ["keep-me"]))
+r = cl.post(f"{P}/device/overlay-menu/state", json=report(svc.now()), headers=PHONE).json()
+check("the phone's state report is answered with the look too", r["overlay"]["look"]["shape"], "bubble")
+
+# ---- 7. plugin commands read the routes statically
 
 js = ("import { scanPythonRoutes } from './framework/core/engines/plugin-commands.mjs'; import { readFileSync } from 'node:fs';"
       f"const r = scanPythonRoutes(readFileSync({json.dumps(str(HERE / 'overlay_menu.py'))}, 'utf8'), 'server/overlay_menu.py');"
       "console.log(JSON.stringify({ routes: r.routes.map((x) => [x.method, x.path, !!x.doc, x.body]), unread: r.unread.length }));")
 try:
     out = json.loads(subprocess.run(["node", "--input-type=module", "-e", js], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
-    check("the six routes are read statically, each with a description", out, {"unread": 0, "routes": [
+    check("the seventeen routes are read statically, each with a description", out, {"unread": 0, "routes": [
         ["GET", "/overlay-menu", True, False], ["GET", "/overlay-menu/settings", True, False], ["PUT", "/overlay-menu/settings", True, True],
-        ["POST", "/overlay-menu/state", True, True], ["POST", "/overlay-menu/command", True, True], ["GET", "/overlay-menu/capabilities", True, False]]})
+        ["POST", "/overlay-menu/state", True, True], ["POST", "/overlay-menu/command", True, True], ["GET", "/overlay-menu/capabilities", True, False],
+        ["GET", "/overlay-menu/notifications", True, False], ["POST", "/overlay-menu/notifications/seen", True, True],
+        ["POST", "/overlay-menu/notifications/clear", True, False], ["POST", "/overlay-menu/notifications/{nid}/dismiss", True, False],
+        ["GET", "/overlay-menu/look", True, False], ["PUT", "/overlay-menu/look", True, True], ["POST", "/overlay-menu/look/reset", True, True],
+        ["GET", "/overlay-menu/look/presets", True, False], ["POST", "/overlay-menu/look/presets", True, True],
+        ["POST", "/overlay-menu/look/presets/{pid}/apply", True, False], ["POST", "/overlay-menu/look/presets/{pid}/delete", True, False]]})
 except FileNotFoundError:
     print("overlay-menu: node is not here, the static route read is left out")
 

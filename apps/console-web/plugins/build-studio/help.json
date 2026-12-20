@@ -129,7 +129,7 @@
       {
         "target": "more-for-this-step",
         "title": "More for this step",
-        "text": "Opens the step's menu: add a step above or below, move it, mark it done, set its model, archive or remove it.",
+        "text": "Opens the step's menu: add a step above or below, move it, mark it done, Model assignment (the Model dialog, or a quick pick for this step), archive or remove it.",
         "kind": "button"
       },
       {
@@ -271,10 +271,29 @@
         "kind": "button"
       },
       {
+        "target": "action:build-studio.models",
+        "title": "Model assignment",
+        "text": "Opens the Model dialog for a plan or build: every step with the model the splitter suggests (Fable or Opus) and why. 'Select for entire build' sets the default for the build, 'Select for step' one step's own model. A pick by hand wins over the splitter's, and a step's pick over the build's.",
+        "more": "Also under right-click or long-press on a plan, a build or any step → Model assignment. If the build was already split, Assign sends it back to the splitter and splits it again with your picks. A step that is running or has run keeps its model. By voice: 'use fable for step 3 of X', 'set the model of X to opus', 'let the splitter pick for X'.",
+        "kind": "button"
+      },
+      {
+        "target": "assign",
+        "title": "Assign",
+        "text": "Model dialog: saves the picks you made (for the entire build and for single steps) in one go. A build that was already split is split again with them; a step that is running or has run keeps its model.",
+        "kind": "button"
+      },
+      {
         "target": "raise-and-queue",
         "title": "Raise and queue",
         "text": "Queue full pop-up: saves the new queue limit and queues the build in one go. Cancel leaves it unqueued.",
         "kind": "button"
+      },
+      {
+        "target": "model-for-the-entire-build",
+        "title": "Model for the entire build",
+        "text": "The model every step of this plan or build runs on unless a step has its own pick. 'Splitter picks' leaves it to the splitter, which gives each step Fable or Opus from what the step says. In the Model dialog the pick is saved with Assign; in the plan editor it is saved at once.",
+        "kind": "field"
       }
     ],
     "intros": []

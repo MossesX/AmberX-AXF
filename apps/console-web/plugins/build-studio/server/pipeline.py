@@ -11,6 +11,12 @@ Build Studio owns the queue; a pipeline is one adapter:
 and it reports back through Build Studio's `pipeline/report` route (or `build-studio@1.report(...)` in process): status
 changes, step results, CI, PRs, fix PRs, merges (model.pipeline_report checks every move against contract.json).
 
+Every step the adapter sees carries the **model** it runs on (`model`: the pick made by hand for the step, else the
+build's, else the splitter's own pick from model-policy@1's word list; `modelFrom` step | build | auto, `modelWhy`), so
+the launcher never falls back to one model for the whole build. An adapter that offers `resplit(item)` is told when
+models were assigned by hand on a build it has already split (model.assign_models); one that doesn't reads the new
+models on its next pass, as it reads everything else.
+
 Every build the adapter sees carries the **rules** it must follow (for_pipeline): `rules` (the on rules for the build's
 scopes, in order, read through rules.rules_for, the one read function) and, on every step, `brief` = those rules + the
 step's own text. The adapter never reads the rules table itself.
@@ -26,6 +32,7 @@ from typing import Any, Protocol
 
 import plugin_services
 
+from . import model as M
 from . import rules as R
 from .model import CONTRACT as M_CONTRACT
 
@@ -93,7 +100,11 @@ def for_pipeline(item: dict[str, Any], doc: dict[str, Any]) -> dict[str, Any]:
     head = R.brief(rules)
     out = copy.deepcopy(item)
     out["rules"] = rules
-    for st in out.get("steps") or []:
+    for st, src in zip(out.get("steps") or [], item.get("steps") or []):
+        # the model the step runs on: its pick by hand, else the build's, else the splitter's own pick (model.step_model);
+        # `modelPick` keeps what was picked by hand ("" = none), `modelFrom` who decided and `modelWhy` the reason
+        m = M.step_model(item, src)
+        st.update(modelPick=src.get("model") or "", model=m["model"], modelFrom=m["source"], modelWhy=m["why"])
         st["doneMeans"] = done_means(st)
         st["brief"] = step_brief(head, st)
     return out

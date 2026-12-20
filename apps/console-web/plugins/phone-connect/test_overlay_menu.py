@@ -188,7 +188,7 @@ check("GET capabilities answers", r.status_code, 200)
 ok("capabilities: call record names the speaker", "speaker" in txt)
 ok("capabilities: says what it cannot record", any(w in txt for w in ("cannot", "can't", "can not", "does not", "not recorded")))
 ok("capabilities: Brett's own voice is recorded", "voice" in txt or "microphone" in txt or "mic" in txt)
-ok("capabilities: names Samsung's recorder mode", "samsung" in txt)
+ok("capabilities: Record call captures both sides with our own helper, no outside app", "both" in txt and ("our own" in txt or "helper" in txt) and "cube" in txt)
 ok("capabilities: screen-off recording names the notification", "notification" in txt or "foreground" in txt)
 
 r = cl.post(f"{OM}/command", json={"command": "overlay.mic.mute"}, headers=SESSION)
@@ -214,16 +214,18 @@ check("nothing queued yet", cl.get(f"{P}/device/next", headers=DEVH).status_code
 r = cl.get(f"{OM}/settings")
 s0 = settings_of(body(r))
 check("GET settings answers", r.status_code, 200)
-check("default call record mode", setting(s0, "callRecord.mode"), "speaker-mic")
+check("default call record mode: both sides (our own capture)", setting(s0, "callRecord.mode"), "both-sides")
 check("default background video camera", setting(s0, "bgVideo.camera"), "back")
-check("default background video quality", setting(s0, "bgVideo.quality"), "1080p")
+check("default background video resolution", setting(s0, "bgVideo.quality"), "1080p")
+check("default background video frame rate", setting(s0, "bgVideo.fps"), "30")
+check("default background audio format", setting(s0, "bgAudio.format"), "m4a")
 check("background audio records the mic too by default", setting(s0, "bgAudio.micToo"), True)
 check("default rows: the four items, all shown", [(x["id"], x.get("shown", True)) for x in items_of(s0)][:4],
       [(i, True) for i in ITEM_IDS])
 
 NEW = {"items": [{"id": "bg-audio", "shown": True}, {"id": "mic-mute", "shown": False}, {"id": "flashlight", "shown": True}],
-       "callRecord": {"mode": "open-samsung-recorder"}, "bgVideo": {"camera": "front", "quality": "4k"},
-       "bgAudio": {"micToo": False}}
+       "callRecord": {"mode": "speaker-mic"}, "bgVideo": {"camera": "front", "quality": "4k", "fps": "60", "orientation": "landscape"},
+       "bgAudio": {"micToo": False, "format": "wav"}}
 r = cl.put(f"{OM}/settings", json=NEW, headers=PERSON)
 check("PUT settings saves", (r.status_code, body(r).get("ok", True)), (200, True))
 s1 = settings_of(body(cl.get(f"{OM}/settings")))
@@ -233,14 +235,17 @@ ok("an item id the console does not know is kept", "flashlight" in ids)
 check("…in its place", ids.index("flashlight") if "flashlight" in ids else -1, 2)
 ok("registered items the list lacked are appended", all(i in ids for i in ITEM_IDS))
 check("hidden stays hidden", next((x.get("shown") for x in items_of(s1) if x["id"] == "mic-mute"), None), False)
-check("call record mode round trips", setting(s1, "callRecord.mode"), "open-samsung-recorder")
+check("call record mode round trips", setting(s1, "callRecord.mode"), "speaker-mic")
 check("camera round trips", setting(s1, "bgVideo.camera"), "front")
-check("quality round trips", setting(s1, "bgVideo.quality"), "4k")
+check("resolution round trips", setting(s1, "bgVideo.quality"), "4k")
+check("frame rate round trips", setting(s1, "bgVideo.fps"), "60")
+check("orientation round trips", setting(s1, "bgVideo.orientation"), "landscape")
+check("audio format round trips", setting(s1, "bgAudio.format"), "wav")
 check("mic-too round trips", setting(s1, "bgAudio.micToo"), False)
 
 r = cl.put(f"{OM}/settings", json={"callRecord": {"mode": "line-in"}}, headers=PERSON)
 ok("a call record mode outside the list is refused", r.status_code >= 400 or body(r).get("ok") is False)
-check("…and nothing changed", setting(settings_of(body(cl.get(f"{OM}/settings"))), "callRecord.mode"), "open-samsung-recorder")
+check("…and nothing changed", setting(settings_of(body(cl.get(f"{OM}/settings"))), "callRecord.mode"), "speaker-mic")
 cl.put(f"{OM}/settings", json={**NEW, "callRecord": {"mode": "speaker-mic"}, "bgAudio": {"micToo": True}}, headers=PERSON)
 
 # ---- state from the phone ---------------------------------------------------------------------------------------------
@@ -305,12 +310,12 @@ for name in COMMANDS:
                                             "payload": {"state": STATE}}, headers=DEVH)
 check("each command was sent once", cl.get(f"{P}/device/next", headers=DEVH).status_code, 204)
 
-r = cl.post(f"{OM}/command", json={"command": "overlay.call-record.start", "arguments": {"mode": "open-samsung-recorder"},
+r = cl.post(f"{OM}/command", json={"command": "overlay.call-record.start", "arguments": {"mode": "both-sides"},
                                    "approvalId": APPROVAL}, headers=SESSION)
 j = body(r)
 ok("call record start may carry the mode", j.get("ok") is True)
 w = body(cl.get(f"{P}/device/next", headers=DEVH))
-ok("…and the phone gets it", "open-samsung-recorder" in json.dumps(w))
+ok("…and the phone gets it", "both-sides" in json.dumps(w))
 if w.get("id"):
     cl.post(f"{P}/device/answer", json={"protocol": "axpp@1", "kind": "result", "correlationId": w["id"], "payload": {}}, headers=DEVH)
 

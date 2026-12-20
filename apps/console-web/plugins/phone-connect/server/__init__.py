@@ -265,13 +265,17 @@ def get_state() -> dict[str, Any]:
 @router.get("/settings")
 def get_settings() -> dict[str, Any]:
     from . import store as S
-    return {"ok": True, **S.settings(), "catalog": S.FEATURES}
+    return {"ok": True, **S.settings(), "catalog": S.FEATURES, "hubSignIn": svc.hub_signin()}
 
 
 @router.post("/settings")
 async def post_settings(request: Request) -> Any:
     from . import store as S
-    return {"ok": True, **S.save_settings(await body(request))}
+    b = await body(request)
+    if "hubSignIn" not in b:
+        return {"ok": True, **S.save_settings(b)}
+    # the console's axHub owner sign-in: personOnly (Brett's own signed-in browser), never the console token
+    return answer(lambda: {"ok": True, "hubSignIn": svc.set_hub_signin(b["hubSignIn"], actor(request)), **S.save_settings(b)})
 
 
 # ---- pop-ups (popup@1): any feature asks Brett something on the phone and gets his tap back
@@ -298,9 +302,10 @@ async def get_popup(pid: str, wait: int = 0) -> Any:
 
 @router.post("/popups/{pid}/answer")
 async def post_popup_answer(pid: str, request: Request) -> Any:
-    """personOnly: Brett's own tap in the console's pop-up page. The console token is refused."""
+    """personOnly: Brett's own tap in the console's pop-up page. The console token is refused. An approval or veto
+    pop-up also carries `relay`: what the hub answered his tap (it was decided through the approvals relay)."""
     b = await body(request)
-    return answer(lambda: {"ok": True, "popup": popups.answer(pid, b.get("button"), actor(request))})
+    return answer(lambda: {"ok": True, "popup": popups.answer(pid, b.get("button"), actor(request), relay=b.get("relay"))})
 
 
 @router.post("/popups/{pid}/cancel")

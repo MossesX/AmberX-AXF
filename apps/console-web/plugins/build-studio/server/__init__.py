@@ -85,6 +85,8 @@ def _view(it: dict) -> dict:
     s = it["status"]
     return {**it, "label": M.STATUS[s]["label"], "tone": M.STATUS[s]["tone"], "stage": M.STATUS[s]["stage"],
             "next": ["planned"] if s in M.ends_of(it) else M.allowed_studio(s), "editable": s in M.EDITABLE, "stepsDone": sum(1 for x in it["steps"] if x["done"]),
+            # model assignment: the model every step runs on and why (a pick by hand, else the splitter's), and the build's line
+            "steps": [{**x, "runsOn": M.step_model(it, x)} for x in it["steps"]], "models": M.build_model(it), "canAssign": s not in M.MODEL_CLOSED, "wasSplit": M.was_split(it),
             "canStop": s in M.IN_PIPELINE and s not in M.ends_of(it) and s not in M.STOP_NEVER and not it.get("stop")}
 
 
@@ -363,6 +365,10 @@ def _dispatch(notes: list[dict]) -> None:
                         keep_id(d)
             if n["kind"] in ("kill", "loop"):
                 _tell_pipeline(n)
+            if n["kind"] == "resplit":   # models assigned by hand on a build already split: an adapter that re-splits is told now
+                a = P.adapter()
+                if a is not None and hasattr(a, "resplit"):
+                    a.resplit(P.for_pipeline(_view(M.find(get().load(), n["id"])), get().load()))
         except Exception:  # noqa: BLE001 — a missing phone or a broken adapter never undoes the saved change
             pass
 
@@ -551,6 +557,38 @@ async def step_done(request: Request) -> dict[str, Any]:
         it, st = M.edit_step(d, it["id"], cur["id"], {"done": (not cur["done"]) if b.get("done") is None else bool(b.get("done"))})
         return {"item": it, "step": st}
     return _write(run, by)
+
+
+# ── model assignment (model.assign_models): the splitter picks per step; a pick by hand wins ──────────────────────────
+
+def _models_say(r: dict) -> str:
+    it = r["item"]
+    if not r["changed"]:
+        return f"Nothing changed: {it['title']} already had those models."
+    return ("Assigned: " + "; ".join(r["changed"]) + "."
+            + (f" {it['title']} was already split, so it was split again with the assigned models." if r["resplit"] else ""))
+
+
+@router.get("/models")
+def models(id: str = "") -> dict[str, Any]:
+    """The Model dialog's data for one plan or build (`id`: its id or words of its title): the build's pick and, for
+    every step, the model it runs on, who decided (step = picked by hand, build = the build's pick, auto = the
+    splitter), the splitter's suggestion and why."""
+    try:
+        return {"ok": True, **M.models_view(M.find(get().load(), id))}
+    except M.Refused as e:
+        raise _fail(e) from None
+
+
+@router.post("/models-assign")
+async def models_assign(request: Request) -> dict[str, Any]:
+    """Assign models by hand: {id, build?: fable | opus | auto, steps?: {step id, number or words: fable | opus | auto}}.
+    `build` is the default for the whole build, a step's pick overrides it, and any pick by hand wins over the
+    splitter's own pick (auto = no pick: the splitter decides). A build that was already split is split again with
+    the assignments; a step that is running or has run keeps its model."""
+    b, by = await _body(request), _by(request)
+    r = _write(lambda d: M.assign_models(d, b.get("id"), build=b.get("build"), steps=b.get("steps"), by=by), by)
+    return {**r, "models": M.models_view(r["item"]), "say": _models_say(r)}
 
 
 # ── status ────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -895,6 +933,10 @@ SAY = [
     (r"^(?:let (?:it|that step|this step) (?:run|keep going)|keep (?:it )?going)$", "keep-that"),
     (r"^(?:kill|stop) step (?P<step>.+?) (?:of|in) (?P<plan>.+)$", "kill-step"),
     (r"^let step (?P<step>.+?) (?:of|in) (?P<plan>.+?) (?:run|keep going)$", "keep-step"),
+    (r"^(?:set|change) (?:the )?model (?:of|for) step (?P<step>.+?) (?:of|in) (?P<plan>.+?) to (?P<model>fable|opus|auto|automatic)$"
+     r"|^use (?P<model2>fable|opus|auto|automatic) for step (?P<step2>.+?) (?:of|in) (?P<plan2>.+)$", "step-model"),
+    (r"^(?:set|change) (?:the )?model (?:of|for) (?P<plan>.+?) to (?P<model>fable|opus|auto|automatic)$"
+     r"|^use (?P<model2>fable|opus|auto|automatic) for (?P<plan2>.+)$|^let the splitter pick (?:the models? )?for (?P<plan3>.+)$", "model"),
     (r"^(?:new|add|make|create) (?:a )?plan (?:called |named )?(?P<title>.+)$", "add"),
     (r"^add (?:a )?feature (?P<title>.+) to (?P<app>.+)$", "add-feature"),
     (r"^(?:new|add|make|create) (?:a |an )?(?P<type>fix|feature|new app) (?:for|in) (?P<app>.+?) (?:called|named) (?P<title>.+)$", "add"),
@@ -965,7 +1007,9 @@ async def say(request: Request) -> dict[str, Any]:
     set step slots to N; set the step time cap to N (minutes); set loop repeats / errors / stall to N; kill that step,
     let it run (the over-time step still waiting on an answer, asked last; else the one that has run longest); kill step N of X, let step N of X run; send X to the
     test lane (and land it), pause / resume the test lane; move X to number N in the queue, put X first / last, set the
-    queue limit to N, raise the queue limit (to N) and queue X (a queue send past the limit says the queue is full)."""
+    queue limit to N, raise the queue limit (to N) and queue X (a queue send past the limit says the queue is full);
+    set the model of X to fable / opus / auto, use fable for step N of X, let the splitter pick for X (model assignment:
+    a build already split is split again with it)."""
     b, by = await _body(request), _by(request)
     text = " ".join(str(b.get("text") or "").strip().rstrip(".!?").split())
     low = text.lower()
@@ -975,6 +1019,15 @@ async def say(request: Request) -> dict[str, Any]:
             continue
         g = {k: (text[m.start(k):m.end(k)] if m.group(k) else None) for k in m.groupdict()}
         plan = g.get("plan") or g.get("plan2")
+        if op in ("model", "step-model"):
+            plan = plan or g.get("plan3")
+            word = (g.get("model") or g.get("model2") or "auto").lower().replace("automatic", "auto")
+            if op == "model":
+                r = _write(lambda d: M.assign_models(d, plan, build=word, by=by), by)
+            else:
+                step = g.get("step") or g.get("step2") or ""
+                r = _write(lambda d: M.assign_models(d, plan, steps={_step_ref(d, plan, _NUMBERS.get(step.lower(), step)): word}, by=by), by)
+            return {**r, "understood": True, "say": _models_say(r)}
         if op == "queue-limit":
             word = (g.get("n") or "").lower()
             r = _write(lambda d: {"control": M.set_queue_limit(d, _NUMBERS.get(word, word), by=by, why="said: " + text)}, by)

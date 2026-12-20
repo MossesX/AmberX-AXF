@@ -1852,6 +1852,133 @@ def run_queue_control(mode: str) -> None:
     check(r["understood"] and q()[0] == z, "voice: put X first")
 
 
+def run_models(mode: str) -> None:
+    """Model assignment (Brett, Dec 19 2026): the splitter picks Fable or Opus per step (model-policy@1's word list) with
+    the reason; the Model dialog's data lists every step; a pick for the whole build is the default, a step's pick
+    overrides it, a pick by hand wins over the splitter's; the pipeline takes every step with the model it runs on;
+    assigning after a split splits the build again with the assignments; voice."""
+    print(f"\nBuild Studio (model assignment, {mode})")
+    fresh(mode)
+    pol = json.loads((REPO / "framework/schemas/model-policy.json").read_text())
+    check(M.advise_model({"title": "Rename the labels"})["model"] == "opus" and M.advise_model({"title": "Change the schema"})["model"] == "fable"
+          and M.advise_model({"title": "Do the thing"})["model"] == pol["work"]["unsure"] and M.advise_model({"title": "Tidy", "text": "then debug the crash"})["model"] == "fable",
+          "the splitter's pick is model-policy@1's word list over the step's title and text: a Fable word, else an Opus word, else unsure")
+    it = post("add", {"title": "Models plan", "steps": [{"title": "Rename the labels", "files": ["m/a.tsx"]}, {"title": "Change the schema", "files": ["m/b.json"]},
+                                                         {"title": "Wire the page", "files": ["m/c.tsx"]}]})["item"]
+    pid, (s1, s2, s3) = it["id"], [x["id"] for x in it["steps"]]
+    check(it["model"] == "" and [x["model"] for x in it["steps"]] == ["", "", ""], "a new plan and its steps have no model picked by hand")
+    check([(x["runsOn"]["model"], x["runsOn"]["source"]) for x in it["steps"]] == [("opus", "auto"), ("fable", "auto"), ("fable", "auto")]
+          and all(x["runsOn"]["why"] for x in it["steps"]), "every step shows the model the splitter picks for it and why (its Model column)")
+    mv = get(f"models?id={pid}")
+    check([x["id"] for x in mv["steps"]] == [s1, s2, s3] and all(x["suggested"] and x["suggestedWhy"] and x["n"] == i for i, x in enumerate(mv["steps"], 1))
+          and "2 of 3 steps might need" in mv["build"]["suggestedWhy"] and mv["build"]["runs"] == {"opus": 1, "fable": 2} and mv["split"] is False,
+          "GET models: the dialog lists every step of the build with the suggested model and why, and the same for the whole build")
+    check(get("models?id=Models plan")["id"] == pid and c.get(f"{API}/models?id=nope-nothing").status_code == 404, "GET models finds the build by words; an unknown one is 404")
+    nxt = PIPE.for_pipeline(get(f"item/{pid}")["item"], STORE.get().load())
+    check([(x["model"], x["modelFrom"], x["modelPick"]) for x in nxt["steps"]] == [("opus", "auto", ""), ("fable", "auto", ""), ("fable", "auto", "")]
+          and all(x["modelWhy"] for x in nxt["steps"]), "the pipeline takes every step with the model it runs on (never blank), who decided and why")
+    # a pick for the whole build: the default for every step
+    r = post("models-assign", {"id": pid, "build": "opus"})
+    check(r["item"]["model"] == "opus" and [(x["model"], x["source"]) for x in r["models"]["steps"]] == [("opus", "build")] * 3 and r["resplit"] is False
+          and r["models"]["steps"][1]["suggested"] == "fable", "a pick for the whole build is the default for every step and wins over the splitter's pick (still shown as suggested)")
+    # a pick for one step overrides it
+    r = post("models-assign", {"id": pid, "steps": {"2": "fable"}})
+    st = r["models"]["steps"]
+    check(st[1]["pick"] == "fable" and (st[1]["model"], st[1]["source"]) == ("fable", "step") and (st[0]["model"], st[0]["source"]) == ("opus", "build")
+          and r["changed"] == ["step 2 → Fable 5.2"] and get(f"item/{pid}")["item"]["steps"][1]["model"] == "fable", "a pick for one step (by number) overrides the build's pick and is saved on the step")
+    check(post("models-assign", {"id": pid, "steps": {"2": "fable"}})["changed"] == [] and "Nothing changed" in post("models-assign", {"id": pid, "build": "opus"})["say"], "assigning what is already set changes nothing")
+    check("never Sonnet" in post("models-assign", {"id": pid, "build": "sonnet"}, 400)["detail"] and post("models-assign", {"id": pid, "steps": {"9": "opus"}}, 404)["detail"]
+          and post("models-assign", {"id": pid, "steps": ["x"]}, 400)["detail"], "refused: a model that is not Fable or Opus, a step that isn't there, steps that isn't an object")
+    r = post("models-assign", {"id": pid, "build": "auto", "steps": {s2: "auto"}})
+    check(r["item"]["model"] == "" and [(x["model"], x["source"]) for x in r["models"]["steps"]] == [("opus", "auto"), ("fable", "auto"), ("fable", "auto")],
+          "auto clears a pick by hand: the splitter decides again")
+    hist = get(f"item/{pid}")["item"]["history"]
+    check(sum(1 for h in hist if h["why"].startswith("model assignment:")) == 3 and all(h["by"] == "Brett" for h in hist[-3:]), "every assignment is in the build's history (who, when, what)")
+    # hand picks made before the split are honored by it
+    post("models-assign", {"id": pid, "steps": {s1: "fable"}})
+    post("send", {"id": pid, "to": "queued"})
+    check([x["model"] for x in get("pipeline/next")["next"][0]["steps"]] == ["fable", "fable", "fable"], "pipeline/next: the queued build's steps carry the model each runs on, the pick by hand included")
+    post("pipeline/report", {"id": pid, "status": "splitting"})
+    b = post("pipeline/report", {"id": pid, "status": "building", "note": "split into 1 group", "split": {"how": "rules", "lines": ["group 1: steps 1, 2, 3"]}})["item"]
+    sp = b["build"]["split"]
+    check([(m["step"], m["model"], m["source"]) for m in sp["models"]] == [(s1, "fable", "step"), (s2, "fable", "auto"), (s3, "fable", "auto")]
+          and sp["lines"][0] == "group 1: steps 1, 2, 3" and sp["lines"][1].startswith("step 1 model: Fable 5.2 (by hand") and "the splitter" in sp["lines"][2]
+          and "step 3 model:" in b["history"][-1]["why"] and b["wasSplit"] is True and "resplits" not in sp,
+          "the split records the model every step runs on and why (the split log and the history), after the splitter's own lines")
+    # assigning after the split: the build is split again with the assignments
+    class Splits:
+        id, label, built, seen = "splits", "Splits", True, []
+        def status(self): return {"id": "splits", "built": True, "state": "running", "note": ""}  # noqa: E704
+        def accept(self, item): return {"ok": True, "state": "taken", "note": ""}  # noqa: E704
+        def recall(self, item): return {"ok": True, "state": "recalled", "note": ""}  # noqa: E704
+        def resplit(self, item): self.seen.append([(x["id"], x["model"], x["modelFrom"]) for x in item["steps"]])  # noqa: E704
+    Splits.seen = []
+    plugin_services.provide("build-pipeline@1", Splits(), "fake-splits")
+    post("pipeline/report", {"id": pid, "steps": [{"id": s1, "status": "running"}]})
+    r = post("models-assign", {"id": pid, "build": "opus", "steps": {s3: "fable"}})
+    sp = r["item"]["build"]["split"]
+    check(r["resplit"] is True and sp["resplits"] == 1 and sp["resplitBy"] == "Brett" and r["item"]["build"]["resplit"]["n"] == 1 and "split again" in r["say"]
+          and [(m["model"], m["source"]) for m in sp["models"]] == [("fable", "step"), ("opus", "build"), ("fable", "step")]
+          and sp["lines"][0] == "group 1: steps 1, 2, 3" and sum(1 for ln in sp["lines"] if ln.startswith("step ")) == 3 and any(ln.startswith("re-split 1 ") for ln in sp["lines"])
+          and "Re-split 1 with the assigned models" in r["item"]["history"][-1]["why"],
+          "assigning after the split re-splits the build: the split record is made again with the assigned models (the splitter's files lines kept), logged in the history")
+    check(Splits.seen == [[(s1, "fable", "step"), (s2, "opus", "build"), (s3, "fable", "step")]], "a pipeline that offers resplit is told at once, with the assigned models on the steps")
+    run = get("pipeline/running")["running"][0]
+    check([(x["model"], x["modelFrom"]) for x in run["steps"]] == [("fable", "step"), ("opus", "build"), ("fable", "step")] and run["groups"] == [[s1, s2, s3]],
+          "after the re-split the pipeline reads every step still to run with its assigned model (the launcher runs it on that)")
+    check(get("state")["control"]["stepSlots"]["slots"][0]["model"] == "fable", "a step slot shows the model its step runs on")
+    r = post("models-assign", {"id": pid, "steps": {s1: "opus"}}, 409)
+    check("is running" in r["detail"] and "Kill it first" in r["detail"] and get(f"item/{pid}")["item"]["steps"][0]["model"] == "fable", "a running step keeps its model (refused, nothing changed)")
+    post("pipeline/report", {"id": pid, "steps": [{"id": s1, "status": "done"}]})
+    check("has already run" in post("models-assign", {"id": pid, "steps": {s1: "opus"}}, 409)["detail"], "a step that has run keeps its model")
+    r = post("models-assign", {"id": pid, "steps": {s2: "fable"}})
+    check(r["resplit"] and r["item"]["build"]["split"]["resplits"] == 2 and len(Splits.seen) == 2 and get(f"models?id={pid}")["resplits"] == 2 and get(f"models?id={pid}")["steps"][0]["locked"] is True,
+          "each assignment after the split re-splits once; the dialog marks the steps whose model can't change")
+    # voice
+    r = post("say", {"text": "use opus for step 3 of Models plan"})
+    check(r["understood"] and r["item"]["steps"][2]["model"] == "opus" and "split again" in r["say"], "voice: use opus for step 3 of X")
+    r = post("say", {"text": "set the model of Models plan to fable"})
+    check(r["understood"] and r["item"]["model"] == "fable", "voice: set the model of X to fable")
+    r = post("say", {"text": "let the splitter pick for Models plan"})
+    check(r["understood"] and r["item"]["model"] == "", "voice: let the splitter pick for X (no pick for the whole build)")
+    r = post("say", {"text": "set the model for step two of Models plan to auto"})
+    check(r["understood"] and r["item"]["steps"][1]["model"] == "", "voice: set the model for step two of X to auto")
+    # a fresh split from the pipeline's own splitter answers the re-split asked
+    check("resplit" in get(f"item/{pid}")["item"]["build"], "the re-split asked stays on the build until the pipeline's splitter reports a split")
+    post("pipeline/report", {"id": pid, "split": {"how": "rules", "lines": ["group 1: steps 1, 2, 3"]}})
+    b = get(f"item/{pid}")["item"]["build"]
+    check("resplit" not in b and len(b["split"]["models"]) == 3 and "resplits" not in b["split"], "a split reported by the pipeline's splitter clears it and records the models again")
+    # nothing left to run: closed
+    for sid in (s2, s3):
+        post("pipeline/report", {"id": pid, "steps": [{"id": sid, "status": "running"}]})
+        post("pipeline/report", {"id": pid, "steps": [{"id": sid, "status": "done"}]})
+    for to in ("testing", "built", "landing"):
+        post("pipeline/report", {"id": pid, "status": to})
+    check("nothing is left to run" in post("models-assign", {"id": pid, "build": "opus"}, 409)["detail"] and get(f"item/{pid}")["item"]["canAssign"] is False
+          and get(f"models?id={pid}")["closed"] is True, "a build that is landing or landed takes no assignment")
+    plugin_services.withdraw("fake-splits")
+    # a plan never split: no re-split; the old step-edit and edit routes still set a pick by hand
+    p2 = post("add", {"title": "Plain plan", "steps": ["Fix the typos"]})["item"]
+    check(post("models-assign", {"id": p2["id"], "steps": {"1": "fable"}})["resplit"] is False and post("step-edit", {"id": p2["id"], "step": "1", "patch": {"model": "opus"}})["step"]["model"] == "opus"
+          and post("edit", {"id": p2["id"], "patch": {"model": "fable"}})["item"]["model"] == "fable", "a plan that was never split is not re-split; the editor's own model fields still set a pick by hand")
+
+
+def run_models_ui() -> None:
+    """Model assignment in the page: the menu on a build and on a step, the dialog, every tap a command, saved through the
+    one route."""
+    print("\nBuild Studio (model assignment in the page)")
+    web = {f: (HERE / "web" / f).read_text() for f in ("api.ts", "index.tsx", "ctxmenu.tsx", "steps.tsx", "steprows.ts", "orchestrator.tsx")}
+    check("op('models-assign', { id, ...o })" in web["api.ts"] and "assignModels(mui.id" in web["steps.tsx"] and "void assignModels(it.id, { build: v })" in web["index.tsx"]
+          and "void assignModels(it.id, { steps: { [st.id]: v } })" in web["index.tsx"], "the dialog's Assign, the menu's quick picks and the actions all save through the server's models-assign route")
+    pj = json.loads((HERE / "plugin.json").read_text())
+    routes = {x["route"] for x in pj["commands"]["items"]}
+    check({"GET /models", "POST /models-assign"} <= routes and "dialog:build-studio.models" in pj["provides"], "plugin.json lists the two routes (REST and MCP tools) and the dialog")
+    check("modelMenu(it, st, MODELS)" in web["ctxmenu.tsx"] and "actOf('models', it.id" in web["steprows.ts"], "the menu's Model assignment entries come from one tested builder")
+    check("r.models?.runs" in web["orchestrator.tsx"] and "'Splitter picks'" in web["orchestrator.tsx"], "the Orchestrator's Model column says the build's pick, else that the splitter picks, and the steps per model")
+    hp = (HERE / "help.json").read_text()
+    check("Model assignment" in hp and "build-studio.models" in hp, "help covers the Model dialog")
+
+
 run_pure()
 run_contract_lock()
 for mode in ("local", "cutover"):
@@ -1870,6 +1997,8 @@ for mode in ("local", "cutover"):
     run_test_lane(mode)
     run_stop(mode)
     run_queue_control(mode)
+    run_models(mode)
+run_models_ui()
 run_brake_ui()
 run_time_cap_ui()
 run_type_app_ui()

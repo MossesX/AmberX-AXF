@@ -35,29 +35,28 @@ steps that build the link.
 
 ## What call record can and cannot do (S26 Ultra)
 
-Brett tried Samsung's screen recorder with the mic on and it did not record the call. That is Android, not a setting:
+Record call captures **both sides with no outside app** — no Cube ACR, no QBaseER, no Samsung in-call recorder. Because
+Phone Connect is sideloaded (not on the Play Store), it is not held by the Play policy that limits Cube. We build our
+own helper: an **AmberX call-capture helper** in the phone app (a companion accessibility/VoIP capture service) that
+hears the far side and merges it with the microphone into one file, the same trick Cube's helper does, written from
+scratch. No in-call tone is played to the other side. The recording is ours and lands in Media Drop. Start and stop are
+in step with the overlay's Record call.
 
-- **Android gives an ordinary app neither side of the call stream.** The call audio sources are reserved for system
-  apps. No permission Brett can grant changes that.
-- **Screen and media capture leave call audio out.** The same capture the Audio Output Recorder uses for media is
-  silent for a phone call, by design.
-
-So the button offers two modes (`phoneConnect.overlayMenu.callRecord.mode`), and says which is in force:
+The button offers two modes (`phoneConnect.overlayMenu.callRecord.mode`), and says which is in force:
 
 | Mode | What gets recorded | What does not |
 | --- | --- | --- |
-| `speaker-mic` (default) | Brett's voice, and the other person **only while the call is on speakerphone**: the microphone hears the speaker. The file is ours. | With speakerphone off (earpiece, headset, Bluetooth) the other person is not recorded. The recording then runs with the caution `speaker-off`, shown on the row, and the caution clears when the speaker comes on. Quality is a room recording, not a line recording. |
-| `open-samsung-recorder` | Both sides, by Samsung's own in-call recorder in the Phone app, **where the firmware has it**. Brett taps Record there. | The button only brings the call screen forward. It cannot press Record, cannot tell whether Samsung is recording and never gets the file (it stays in Samsung's Recordings). The item stays `off`. Where the firmware has no in-call recorder the item is `unavailable` with `samsung-recorder-missing`. |
+| `both-sides` (default) | Both sides: Brett's voice and the other person, captured by our own AmberX call-capture helper and merged into one file. No Cube, no Samsung, no in-call tone; the file is ours. | The helper must be turned on on the phone; until it is, the item is `unavailable` with `helper-off`. On some firmware the far side can drop out mid-call — shown as the caution `far-side-dropped` — and the recording keeps Brett's own voice. |
+| `speaker-mic` | Brett's voice, and the other person **only while the call is on speakerphone**: the microphone hears the speaker. The fallback that needs no helper. | With speakerphone off (earpiece, headset, Bluetooth) the other person is not recorded. The recording runs with the caution `speaker-off`, shown on the row, and the caution clears when the speaker comes on. |
 
-Not offered, and not promised: recording the call stream directly, recording a call through screen or media capture,
-and an **accessibility-service route**. The same words live in the engine (`CALL_RECORD`) so the phone menu and the
-console settings show Brett one text.
+Still not tapped, and not promised: the **raw call stream** (Android reserves the call-audio sources for system apps;
+our helper captures the far side through its own accessibility/VoIP capture route, never the reserved stream) and
+recording a call through screen or media capture. The same words live in the engine (`CALL_RECORD`) so the phone menu
+and the console settings show Brett one text.
 
-With no call in progress the item is `unavailable` with `no-call` in either mode.
-
-To verify on the device before the phone step calls it done: whether this S26 Ultra firmware shows Samsung's Record
-button in a call, and whether Android keeps the microphone open to our service during a call on speakerphone (some
-firmware silences a second microphone user during a call; if it does, `speaker-mic` reports `error` with `busy`).
+With no call in progress the item is `unavailable` with `no-call` in either mode. Target device: the S26 Ultra
+(SM-S948U1); expect it to take iteration to reliably catch the far side on that firmware (if Android silences a second
+microphone user on a call, `speaker-mic` reports `error` with `busy`).
 
 ## Recording with the screen off
 
@@ -115,8 +114,8 @@ One record for the whole menu (`normState`, `validateState`; JSON Schema in the 
 - `reason`: a word. Required on `error` and `unavailable`; on `on` only a caution word; empty on `off` and `starting`.
 
 Reason words (an open list, `REASONS`): `no-permission`, `needs-phone-tap`, `consent-required`, `no-call`,
-`samsung-recorder-missing`, `busy`, `camera-busy`, `storage-full`, `service-killed`, `not-supported`, `failed`; the
-cautions `speaker-off`, `mic-muted`, `media-only`.
+`helper-off`, `busy`, `camera-busy`, `storage-full`, `service-killed`, `not-supported`, `failed`; the
+cautions `speaker-off`, `mic-muted`, `media-only`, `far-side-dropped`.
 
 Every registered item is always in the list, in registry order; a later item a newer phone reports is kept after them.
 The state machine is `applyEvent(itemState, event, at)` with events start, started, caution, stop, stopped, fail,
@@ -125,7 +124,8 @@ unavailable, available; the fixture's `events` cases are the transitions every p
 ## Commands
 
 One command, the same on REST, MCP, CLI and voice. `plan(command, arguments, settings, state)` answers what the phone
-does (`open-menu`, `start`, `stop`, `open-samsung-recorder`, `none` when it is already there, `refuse`).
+does (`open-menu`, `start`, `stop`, `none` when it is already there, `refuse`). A start carries `options`: the item's
+settings resolved, with any command argument overriding the one it names (the mic track is never set by a command).
 
 | Command | Arguments | Policy | Intent action |
 | --- | --- | --- | --- |
@@ -135,7 +135,7 @@ does (`open-menu`, `start`, `stop`, `open-samsung-recorder`, `none` when it is a
 | `overlay.mic.toggle` | none | allow | `ai.amberx.phoneconnect.overlay.MIC_MUTE_TOGGLE` |
 | `overlay.call-record.start` | `mode` (optional, overrides the setting) | **confirm** | `ai.amberx.phoneconnect.overlay.CALL_RECORD_START` |
 | `overlay.call-record.stop` | none | allow | `ai.amberx.phoneconnect.overlay.CALL_RECORD_STOP` |
-| `overlay.bg-video.start` | `camera`, `quality` (optional, override the settings) | **confirm** | `ai.amberx.phoneconnect.overlay.BG_VIDEO_START` |
+| `overlay.bg-video.start` | `camera`, `quality`, `fps`, `bitrate`, `orientation` (optional, override the settings) | **confirm** | `ai.amberx.phoneconnect.overlay.BG_VIDEO_START` |
 | `overlay.bg-video.stop` | none | allow | `ai.amberx.phoneconnect.overlay.BG_VIDEO_STOP` |
 | `overlay.bg-audio.start` | none | **confirm** | `ai.amberx.phoneconnect.overlay.BG_AUDIO_START` |
 | `overlay.bg-audio.stop` | none | allow | `ai.amberx.phoneconnect.overlay.BG_AUDIO_STOP` |
@@ -157,21 +157,40 @@ bare "record" or "stop" starts and stops nothing.
 
 ## Settings (Phone Connect)
 
+Every value a recorder has is one row in the engine's `SETTINGS` catalog, so the menu's settings, the stored shape, the
+validator and the per-recording command overrides are all read from one place — adding a row is the only change needed
+to add a setting.
+
 | Key | Values | Default |
 | --- | --- | --- |
 | `phoneConnect.overlayMenu.items` | a list of `{ id, shown }`: the order of the rows and which show | the four items, all shown |
-| `phoneConnect.overlayMenu.callRecord.mode` | `speaker-mic` · `open-samsung-recorder` | `speaker-mic` |
+| `phoneConnect.overlayMenu.callRecord.mode` | `both-sides` · `speaker-mic` | `both-sides` |
 | `phoneConnect.overlayMenu.bgVideo.camera` | back · front | back |
-| `phoneConnect.overlayMenu.bgVideo.quality` | `720p` · `1080p` · `4k` | `1080p` |
+| `phoneConnect.overlayMenu.bgVideo.quality` | `720p` · `1080p` · `4k` (resolution) | `1080p` |
+| `phoneConnect.overlayMenu.bgVideo.fps` | 24 · 30 · 60 | 30 |
+| `phoneConnect.overlayMenu.bgVideo.bitrate` | auto · low · high (quality) | auto |
+| `phoneConnect.overlayMenu.bgVideo.orientation` | auto · portrait · landscape | auto |
+| `phoneConnect.overlayMenu.bgVideo.recordMic` | true · false (record the mic with the video) | true |
+| `phoneConnect.overlayMenu.bgVideo.saveLocation` | `media-drop` | `media-drop` |
+| `phoneConnect.overlayMenu.bgVideo.maxLength` | off · 5m · 15m · 30m · 1h (split long recordings) | off |
 | `phoneConnect.overlayMenu.bgAudio.micToo` | true · false ("Record my mic too") | true |
+| `phoneConnect.overlayMenu.bgAudio.quality` | low · high (bitrate) | high |
+| `phoneConnect.overlayMenu.bgAudio.format` | `m4a` · `wav` · `opus` | `m4a` |
+| `phoneConnect.overlayMenu.bgAudio.saveLocation` | `media-drop` | `media-drop` |
+| `phoneConnect.overlayMenu.bgAudio.maxLength` | off · 15m · 30m · 1h (split long recordings) | off |
 
-`normSettings` fills the defaults, keeps the stored order, appends any registered item the list lacks (so a new option
-shows up without a migration) and keeps a row for an id it does not know. It reads the nested object or the flat keys.
-`menuRows(settings, state)` is the list the menu draws.
+`saveLocation` is `media-drop` on both recorders today (every recording lands in Media Drop); the value list stays open
+for later destinations. `normSettings` fills the defaults, keeps the stored order, appends any registered item the list
+lacks (so a new option shows up without a migration) and keeps a row for an id it does not know. It reads the nested
+object or the flat keys. `menuRows(settings, state)` is the list the menu draws.
 
 ## Decisions made here
 
-- `speaker-mic` is the default call-record mode: it is the one that works on every firmware and gives us the file.
+- `both-sides` is the default call-record mode: our own helper captures both sides with no outside app, which is what
+  Brett asked for; `speaker-mic` stays as the no-helper fallback.
+- Background video and background audio each carry their own settings (camera, resolution, fps, bitrate, orientation,
+  mic, save location, max length / split for video; quality, format, save location, max length / split, plus the mic
+  track for audio), every one a `SETTINGS` row read generically.
 - Remote recorder starts are `confirm`; stops are `allow`.
 - `call-record` and `bg-audio` exclude each other; `bg-video` does not.
 - `bgAudio.micToo` defaults on for the menu item only. The Audio Output Recorder's own switch stays opt-in for a

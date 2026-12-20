@@ -15,10 +15,23 @@ How a pop-up reaches the phone:
 - **approval / veto** (only the approvals watcher raises these, approvals.py): the `approval` command the phone has
   always shown (phone-connect@1 approval.show), same arguments, same look. Brett's tap on the phone is the decision;
   it goes through the approvals relay exactly as before (service.take_reply → relay_decision) and is recorded here.
+  It also pops in the phone's overlay (Brett, Dec 20 2026): the console's pop-up page (web/Popup.tsx) with Approve and
+  Deny, and for a veto its countdown with Deny (and Approve now / Shelve when the hub offers them). A tap there is
+  decided by the hub through the console's approvals relay in his own signed-in browser (the same path as the
+  console's banner; this module never decides), and the page then records the tap and the hub's answer here
+  (`answer` with `relay`, personOnly). A tap the hub did not take leaves the pop-up open with why.
 - **custom**: a high-priority `notify` that opens the console's pop-up (`phone.popup:<id>` → web/Popup.tsx, a
-  framework dialog, phone first). His tap there, with his own signed-in browser (personOnly), is the answer. A native
-  `popup.show` wire command for the Phone Connect app is a deferred gap (Android is on hold): when it lands, `deliver`
-  sends it instead and the answer path stays the same.
+  framework dialog, phone first), and the same page opened in the phone's overlay at once (`open_url`, where overlay).
+  His tap there, with his own signed-in browser (personOnly), is the answer. A native `popup.show` wire command for
+  the Phone Connect app is a deferred gap (Android is on hold): when it lands, `deliver` sends it instead and the
+  answer path stays the same.
+- **alert** (Brett, Dec 20 2026: every alert pops in the overlay, not only as a system notification): every `notify`
+  the console sends to the phone (the alert hub's pushes and direct notifications, whatever their type) also gets a
+  pop-up with its title, body and buttons, opened in the phone's overlay (`for_notify`, called by service.send). Its
+  buttons are the notification type's own commands from the Notifications panel, Open for its link, and OK. It obeys
+  the Notifications panel, asked again when the pop-up is made (`alert_gate`): the type's Phone push channel off =
+  no pop-up; low priority = the banner only; quiet hours hold all but urgent; the priority also says how long it
+  stays up (`ALERT_STAY`). Only this module makes them; no route or tool raises one.
 
 No answer by `expiresAt` = the `default` button, answered by `timeout` (none = `expired`). Every raise, delivery,
 answer and timeout is a line in the log (who, when, what). A session can raise a pop-up but never answer one, and no
@@ -32,18 +45,30 @@ import time
 from typing import Any, Callable
 from urllib.parse import quote
 
+import data_store
+
 from . import engine as E
 from . import service as svc
 from . import store as S
 
 TAG = "popup@1"
-KINDS = ("custom", "approval", "veto")
+KINDS = ("custom", "approval", "veto", "alert")
 STYLES = ("primary", "neutral", "danger", "success", "ghost", "quiet")  # the framework Button tones
 STATES = ("open", "answered", "expired", "cancelled")
 LIMITS = {"title": E.LIMITS["title"], "message": E.LIMITS["body"], "details": E.LIMITS["summary"], "label": 40,
           "buttons": 6, "source": 120, "ref": 160, "timeoutMin": 1, "timeoutMax": 86400, "timeoutDefault": 600}
 NOTIFY_ID = "phone-connect.popup"
 APPROVALS_BY = "approvals"  # the only raiser allowed to make approval / veto pop-ups
+ALERTS_BY = {"kind": "service", "who": "phone-connect", "via": "console"}  # who alert pop-ups are from (for_notify)
+ANSWERED_HERE = ("custom", "alert")  # kinds Brett answers in the console's pop-up; the rest on the approval prompt
+PHONE_CHANNEL = "amberx"  # the Notifications panel's Phone push channel
+PRIORITIES = ("low", "normal", "high", "urgent")  # the Notifications panel's priorities
+# how long an alert pop-up stays up by its panel priority (seconds); low never reaches the phone at all
+ALERT_STAY = {"normal": 600, "high": 1800, "urgent": E.LIMITS["ttlMax"]}
+ALERT_BUTTONS = 4  # the type's own commands shown on an alert pop-up (Open and OK come after them)
+ALERT_KEEP_S = 86400  # a finished alert pop-up is kept a day, then dropped by the sweep
+# the phone's own delivery troubles never pop: a pop-up that failed to open would raise the alert that pops again
+NO_POPUP = ("phone-connect.command-failed", "phone-connect.offline", NOTIFY_ID)
 RE_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 
 # Ready-made pop-ups for this plan's notices; the caller fills `message` (and may override anything).
@@ -77,7 +102,7 @@ def errors(spec: Any) -> list[str]:
         return ["a pop-up is an object"]
     out: list[str] = []
     for k in spec:
-        if k not in ("kind", "title", "message", "details", "buttons", "default", "timeoutSeconds", "source", "ref", "approval", "preset", "url"):
+        if k not in ("kind", "title", "message", "details", "buttons", "default", "timeoutSeconds", "source", "ref", "approval", "preset", "url", "alert"):
             out.append(f"a pop-up does not take {k}")
     if spec.get("kind", "custom") not in KINDS:
         out.append(f"kind is one of {', '.join(KINDS)}")
@@ -105,9 +130,12 @@ def errors(spec: Any) -> list[str]:
             out.append(f"buttons[{i}].label is text up to {LIMITS['label']} characters")
         if b.get("style", "neutral") not in STYLES:
             out.append(f"buttons[{i}].style is one of {', '.join(STYLES)}")
-        extra = [k for k in b if k not in ("id", "label", "style")]
+        extra = [k for k in b if k not in ("id", "label", "style") and not (k == "target" and spec.get("kind") == "alert")]
         if extra:
             out.append(f"buttons[{i}] does not take {', '.join(extra)}")
+        tg = b.get("target")
+        if tg is not None and (not isinstance(tg, str) or not tg or len(tg) > E.LIMITS["url"]):
+            out.append(f"buttons[{i}].target is text up to {E.LIMITS['url']} characters")
     d = spec.get("default")
     if d not in (None, "") and d not in ids:
         out.append("default is one of the buttons' ids (or empty: no answer = expired)")
@@ -116,6 +144,10 @@ def errors(spec: Any) -> list[str]:
         out.append(f"timeoutSeconds is a whole number {LIMITS['timeoutMin']}–{LIMITS['timeoutMax']}")
     if spec.get("kind") in ("approval", "veto") and not isinstance(spec.get("approval"), dict):
         out.append("an approval pop-up carries the approval it shows")
+    if spec.get("kind") == "alert" and not isinstance(spec.get("alert"), dict):
+        out.append("an alert pop-up carries the notification it shows")
+    if spec.get("kind") != "alert" and "alert" in spec:
+        out.append("only an alert pop-up takes alert")
     return out
 
 
@@ -132,7 +164,8 @@ def normal(spec: dict[str, Any]) -> dict[str, Any]:
     """Fill the defaults: kind custom, every button a style, the timeout."""
     out = {k: v for k, v in spec.items() if v is not None}
     out["kind"] = out.get("kind") or "custom"
-    out["buttons"] = [{"id": b["id"], "label": b["label"].strip(), "style": b.get("style") or "neutral"} for b in spec["buttons"]]
+    out["buttons"] = [{"id": b["id"], "label": b["label"].strip(), "style": b.get("style") or "neutral", **({"target": b["target"]} if b.get("target") else {})}
+                      for b in spec["buttons"]]
     out["default"] = spec.get("default") or ""
     out["timeoutSeconds"] = spec.get("timeoutSeconds") or LIMITS["timeoutDefault"]
     out["title"] = spec["title"].strip()
@@ -195,7 +228,7 @@ def approval_arguments(spec: dict[str, Any]) -> dict[str, Any]:
 
 # ---- raise, deliver, answer, time out
 
-def raise_popup(spec: Any, by: dict[str, Any], device_id: str = "", at: str = "") -> dict[str, Any]:
+def raise_popup(spec: Any, by: dict[str, Any], device_id: str = "", at: str = "", hold: bool = False) -> dict[str, Any]:
     """Make a pop-up and send it to the phone. Raises PopupError on a bad spec; a phone that can't be reached is no
     error: the pop-up still waits in the console (Brett can answer it there) and falls back to its default in time."""
     at = at or svc.now()
@@ -207,14 +240,16 @@ def raise_popup(spec: Any, by: dict[str, Any], device_id: str = "", at: str = ""
         _fail("validation", "; ".join(errs))
     spec = normal(spec)
     by = by if isinstance(by, dict) and by.get("kind") in E.FROM_KINDS else {"kind": "session", "who": "unknown", "via": "console"}
-    if spec["kind"] != "custom" and not (by.get("kind") == "service" and by.get("who") == APPROVALS_BY):
+    if spec["kind"] == "alert" and by is not ALERTS_BY:
+        _fail("denied", "an alert pop-up is made from its notification: send the notification (phone.notify) and it pops by itself")
+    if spec["kind"] in ("approval", "veto") and not (by.get("kind") == "service" and by.get("who") == APPROVALS_BY):
         _fail("denied", "approval and veto pop-ups come only from the approvals watcher; raise a custom pop-up")
-    if spec["kind"] == "custom" and not S.feature("popup"):
+    if spec["kind"] in ANSWERED_HERE and not S.feature("popup"):
         _fail("denied", f"{S.FEATURES['popup']['label']} is switched off in Settings → Plugins → Phone Connect")
     pid = svc.new_id()
     rec: dict[str, Any] = {"$axf": TAG, "id": pid, "at": at, "from": by, **spec, "state": "open",
                            "expiresAt": E.iso(E.ms(at) + spec["timeoutSeconds"] * 1000), "answer": None, "delivery": None, "updatedAt": at}
-    rec["delivery"] = deliver(rec, device_id, at)
+    rec["delivery"] = deliver(rec, device_id, at, hold)
     S.save_popup(rec)
     S.log({"at": at, "op": "popup-raise", "id": pid, "kind": rec["kind"], "title": rec["title"], "buttons": [b["id"] for b in rec["buttons"]],
            "default": rec["default"], "from": by, "delivered": bool(rec["delivery"].get("ok"))})
@@ -226,23 +261,44 @@ def page(pid: str) -> str:
     return f"{svc.origin()}/?axf-open={quote(f'phone.popup:{pid}', safe=':')}"
 
 
-def deliver(rec: dict[str, Any], device_id: str = "", at: str = "") -> dict[str, Any]:
-    """Send it to the phone: approval.show for approvals and vetoes, a high-priority notification that opens the pop-up
-    for the rest. Never raises: says what happened."""
+def deliver(rec: dict[str, Any], device_id: str = "", at: str = "", hold: bool = False) -> dict[str, Any]:
+    """Send it to the phone: approval.show for approvals and vetoes; for a custom pop-up a high-priority notification
+    that opens it, and the pop-up itself in the phone's overlay; for an alert pop-up the overlay only (its notification
+    is the one that made it). Never raises: says what happened."""
     by = rec["from"]
+    at = at or svc.now()
+    ttl = min(rec["timeoutSeconds"], E.LIMITS["ttlMax"])
     try:
         if rec["kind"] in ("approval", "veto"):
-            r = svc.send("approval", approval_arguments(rec), by, device_id, correlation_id=f"popup:{rec['id']}",
-                         ttl=min(rec["timeoutSeconds"], E.LIMITS["ttlMax"]), at=at)
-        else:
-            body = rec.get("message") or ""
-            args = {"kind": "alert", "title": rec["title"][: E.LIMITS["title"]], "notifyId": NOTIFY_ID, "priority": "high", "url": page(rec["id"])}
-            if body:
-                args["body"] = body[: E.LIMITS["body"]]
-            r = svc.send("notify", args, by, device_id, correlation_id=f"popup:{rec['id']}", ttl=min(rec["timeoutSeconds"], E.LIMITS["ttlMax"]), at=at)
+            r = svc.send("approval", approval_arguments(rec), by, device_id, correlation_id=f"popup:{rec['id']}", ttl=ttl, at=at)
+            out: dict[str, Any] = {"ok": True, "commandId": r["id"], "how": "approval"}
+            try:  # the prompt is on its way; the same approval in the overlay, with Approve / Deny in front of him
+                out["overlay"] = {"ok": True, "commandId": _pop(rec, device_id, at)["id"]}
+            except svc.PhoneError as e:
+                out["overlay"] = {"ok": False, "code": e.err["code"], "message": e.err["message"]}
+            return out
+        if rec["kind"] == "alert":
+            r = _pop(rec, device_id, at, hold)
+            return {"ok": True, "commandId": r["id"], "how": "overlay", **({"held": True} if r.get("held") else {})}
+        body = rec.get("message") or ""
+        args = {"kind": "alert", "title": rec["title"][: E.LIMITS["title"]], "notifyId": NOTIFY_ID, "priority": "high", "url": page(rec["id"])}
+        if body:
+            args["body"] = body[: E.LIMITS["body"]]
+        r = svc.send("notify", args, by, device_id, correlation_id=f"popup:{rec['id']}", ttl=ttl, at=at)
     except svc.PhoneError as e:
         return {"ok": False, "code": e.err["code"], "message": e.err["message"], "how": "console"}
-    return {"ok": True, "commandId": r["id"], "how": "approval" if rec["kind"] != "custom" else "notification"}
+    out = {"ok": True, "commandId": r["id"], "how": "notification"}
+    try:  # the notification is on its way; the overlay is the pop-up in front without a tap, when the phone can
+        out["overlay"] = {"ok": True, "commandId": _pop(rec, device_id, at)["id"]}
+    except svc.PhoneError as e:
+        out["overlay"] = {"ok": False, "code": e.err["code"], "message": e.err["message"]}
+    return out
+
+
+def _pop(rec: dict[str, Any], device_id: str = "", at: str = "", hold: bool = False) -> dict[str, Any]:
+    """Open the pop-up's page in the phone's overlay (queued just after the notification that goes with it)."""
+    return svc.send("open_url", {"url": page(rec["id"]), "where": "overlay"}, rec["from"], device_id, correlation_id=f"popup:{rec['id']}",
+                    at=E.iso(E.ms(at or svc.now()) + 1), hold=hold)
 
 
 def settle(rec: dict[str, Any], at: str = "") -> dict[str, Any]:
@@ -260,20 +316,47 @@ def settle(rec: dict[str, Any], at: str = "") -> dict[str, Any]:
     return rec
 
 
-def answer(pid: str, button: Any, by: dict[str, Any], at: str = "") -> dict[str, Any]:
-    """Brett's tap on a custom pop-up (personOnly: his own signed-in browser, never the console token)."""
+RELAY_STATES = ("approved", "approved-now", "declined", "denied", "shelved")  # what the hub may say a decision became
+
+
+def _relay_said(relay: Any) -> dict[str, Any]:
+    """What the pop-up page reports of the hub's answer to his tap, cut to what is kept: {ok, state?, code?, message?}."""
+    relay = relay if isinstance(relay, dict) else {}
+    out: dict[str, Any] = {"ok": relay.get("ok") is True}
+    if relay.get("state") in RELAY_STATES:
+        out["state"] = relay["state"]
+    for k, cap in (("code", 40), ("message", 300)):
+        if isinstance(relay.get(k), str) and relay[k]:
+            out[k] = relay[k][:cap]
+    return out
+
+
+def answer(pid: str, button: Any, by: dict[str, Any], at: str = "", relay: Any = None) -> dict[str, Any]:
+    """Brett's tap on a pop-up (personOnly: his own signed-in browser, never the console token).
+
+    A custom or alert pop-up: the tap is the answer. An approval or veto pop-up: the hub decided it (his tap went
+    through the console's approvals relay in that same browser) and `relay` is what the hub answered; this records it.
+    A decision the hub did not take is logged and the pop-up stays open, so he can tap again or open it on axHub."""
     at = at or svc.now()
     if not isinstance(by, dict) or by.get("kind") != "person":
         _fail("denied", "a pop-up is answered only by Brett's own tap; a session can raise one, never answer it")
     with S.LOCK:
         rec = get(pid, at)
-        if rec["kind"] != "custom":
-            _fail("denied", "an approval or veto is decided only by your tap on the phone's approval prompt (or on axHub)")
+        decided = rec["kind"] not in ANSWERED_HERE
+        if decided and not isinstance(relay, dict):
+            _fail("denied", "an approval or veto is decided by axHub: tap Approve or Deny in its pop-up, on the phone's approval prompt, or on axHub")
         if rec["state"] != "open":
             _fail("expired", f"this pop-up is already {rec['state']}")
         if button not in [b["id"] for b in rec["buttons"]]:
             _fail("validation", f"button is one of {', '.join(b['id'] for b in rec['buttons'])}")
-        rec = {**rec, "state": "answered", "answer": {"button": button, "how": "tap", "by": {"kind": "person", "who": str(by.get("who") or "")[:160], "via": by.get("via", "console")}, "at": at}, "updatedAt": at}
+        who = {"kind": "person", "who": str(by.get("who") or "")[:160], "via": by.get("via", "console")}
+        said = _relay_said(relay) if decided else None
+        if said is not None and not said["ok"]:
+            rec = {**rec, "lastTry": {"button": button, "at": at, "by": who, "relay": said}, "updatedAt": at}
+            S.save_popup(rec)
+            S.log({"at": at, "op": "popup-try", "id": pid, "kind": rec["kind"], "button": button, "by": who, "code": said.get("code", "")})
+            return view(rec)
+        rec = {**rec, "state": "answered", "answer": {"button": button, "how": "tap", "by": who, "at": at, **({"relay": said} if said else {})}, "updatedAt": at}
         S.save_popup(rec)
     S.log({"at": at, "op": "popup-answer", "id": pid, "kind": rec["kind"], "button": button, "by": rec["answer"]["by"]})
     _fire(rec)
@@ -297,8 +380,33 @@ def from_phone(c: dict[str, Any], r: dict[str, Any], relay: dict[str, Any] | Non
         S.save_popup(rec)
         S.log({"at": at, "op": "popup-answer", "id": rec["id"], "kind": rec["kind"], "button": data["decision"], "by": {"kind": "person", "via": "phone"}})
         _fire(rec)
+    elif c["command"] == "open_url":
+        # the overlay's own answer: how the page came up (console-overlay, console-app, notification …) or why not.
+        # An alert pop-up is only the overlay, so this is its delivery; a custom one still has its notification.
+        err = r.get("error") or {}
+        over = {"ok": bool(r.get("ok")), "commandId": c["id"], **({"how": str(data.get("how") or "")[:40]} if r.get("ok") else {"code": err.get("code", ""), "message": err.get("message", "")})}
+        was = rec.get("delivery") or {}
+        now_ = {**was, "overlay": over}
+        if rec.get("kind") == "alert":
+            now_ = {**now_, "ok": over["ok"], **({} if over["ok"] else {"code": over["code"], "message": over["message"]})}
+        S.save_popup({**rec, "delivery": now_, "updatedAt": at})
     elif not r.get("ok"):
         S.save_popup({**rec, "delivery": {**(rec.get("delivery") or {}), "ok": False, "code": (r.get("error") or {}).get("code", ""), "message": (r.get("error") or {}).get("message", "")}, "updatedAt": at})
+
+
+def gone(pid: str, at: str = "") -> bool:
+    """The approval left axHub's feed with its pop-up still open (decided on axHub or in the console, or the countdown
+    ran it): the pop-up closes, saying so. True when it closed one."""
+    at = at or svc.now()
+    with S.LOCK:
+        rec = S.popup(pid)
+        if not rec or rec.get("state") != "open" or rec.get("kind") not in ("approval", "veto"):
+            return False
+        rec = {**rec, "state": "cancelled", "gone": True, "updatedAt": at}
+        S.save_popup(rec)
+    S.log({"at": at, "op": "popup-gone", "id": pid, "kind": rec["kind"]})
+    _fire(rec)
+    return True
 
 
 def cancel(pid: str, by: dict[str, Any], at: str = "") -> dict[str, Any]:
@@ -337,19 +445,111 @@ def popups(state: str = "", limit: int = 50, at: str = "") -> list[dict[str, Any
 
 
 def sweep(at: str = "") -> int:
-    """Time out every open pop-up past its time (the watcher thread runs it), so callbacks fire with no one reading."""
+    """Time out every open pop-up past its time (the watcher thread runs it), so callbacks fire with no one reading.
+    Finished alert pop-ups are dropped after ALERT_KEEP_S: every notification makes one, so they are not kept for good."""
     n = 0
-    for p in S.popups(200):
-        if p.get("state") == "open" and settle(p, at).get("state") != "open":
-            n += 1
+    t = E.ms(at or svc.now())
+    for p in S.popups(100000):
+        if p.get("state") == "open":
+            if settle(p, at).get("state") != "open":
+                n += 1
+        elif p.get("kind") == "alert" and t - E.ms(p.get("updatedAt") or p["at"]) > ALERT_KEEP_S * 1000:
+            with S.LOCK:
+                data_store.remove(S._pd().path(f"popups/{p['id']}.json"))  # noqa: SLF001 — the pop-ups' own folder
     return n
 
 
 def view(rec: dict[str, Any]) -> dict[str, Any]:
     v = {k: rec[k] for k in rec if k != "approval"}
-    if rec.get("kind") == "custom":
-        v["page"] = page(rec["id"])
+    v["page"] = page(rec["id"])
+    if isinstance(rec.get("approval"), dict):
+        # what its pop-up needs to send the tap to the hub: which approval, its revision, and where it is on axHub
+        ap = rec["approval"]
+        v["approval"] = {**{k: ap[k] for k in ("approvalId", "tool", "rev") if k in ap}, "hubPage": f"{svc.hub_base()}/auth/admin/approvals"}
     return v
+
+
+# ---- every notification is a pop-up too (kind alert), under the Notifications panel
+
+def alert_gate(notify_id: str, title: str = "", link: str = "") -> dict[str, Any]:
+    """What the Notifications panel says about popping this notification type on the phone right now:
+    {show, why, priority, actions}. Its Phone push channel, its priority (low = the banner only) and quiet hours
+    (all but urgent held) decide; `actions` are the type's own command buttons. With no Notifications panel
+    installed (or one that can't answer) it shows, as a normal-priority pop-up: the notification itself was let through."""
+    out: dict[str, Any] = {"show": True, "why": "", "priority": "normal", "actions": []}
+    if notify_id in NO_POPUP:
+        return {**out, "show": False, "why": "about the phone's own link or pop-ups: it stays a notification"}
+    gate = svc._notify_gate()  # noqa: SLF001 — the one place this plugin looks the panel up
+    if gate is None:
+        return out
+    try:
+        seen = gate.view([{"source": S.FOLDER, "key": "", "title": title, "link": link, "meta": {"notifyType": notify_id}}])
+        v = seen[0]["notify"] if seen else {}
+    except Exception:  # noqa: BLE001 — a panel that can't answer never stops an alert the hub already let through
+        return out
+    pri = v.get("priority") if v.get("priority") in PRIORITIES else "normal"
+    out = {**out, "priority": pri, "actions": [a for a in v.get("actions") or [] if isinstance(a, dict)]}
+    if (v.get("channels") or {}).get(PHONE_CHANNEL):
+        return out
+    why = ("held for quiet hours (only urgent types pop then)" if v.get("held") else "low priority: the banner only" if pri == "low"
+           else "Phone push is off for this type in Settings → Plugins → Notifications")
+    return {**out, "show": False, "why": why}
+
+
+def _button_id(label: str, taken: list[str]) -> str:
+    base = re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-")[:32] or "do"
+    bid, n = base, 2
+    while bid in taken:
+        bid, n = f"{base}-{n}", n + 1
+    return bid
+
+
+def alert_spec(args: dict[str, Any], gate: dict[str, Any], held: bool = False) -> dict[str, Any]:
+    """One notification's arguments → its pop-up: the same title and body, and its buttons: the type's commands from
+    the Notifications panel, Open (its link) when it has one, then OK. No answer = it closes by itself."""
+    pri = gate["priority"] if gate.get("priority") in ALERT_STAY else "high" if args.get("priority") == "high" else "normal"
+    link = str(args.get("url") or "")
+    buttons: list[dict[str, Any]] = []
+    for a in gate.get("actions") or []:
+        label, target = str(a.get("label") or "").strip()[: LIMITS["label"]], str(a.get("target") or "")[: E.LIMITS["url"]]
+        if not label or not target or len(buttons) >= ALERT_BUTTONS:
+            continue
+        buttons.append({"id": _button_id(label, [b["id"] for b in buttons] + ["open", "ok"]), "label": label,
+                        "style": "success" if a.get("kind") == "approve" else "neutral", "target": target})
+    if link and not any(b["target"] == link for b in buttons):
+        buttons.append({"id": "open", "label": "Open", "style": "primary", "target": link})
+    buttons.append({"id": "ok", "label": "OK", "style": "neutral" if len(buttons) else "primary"})
+    spec: dict[str, Any] = {"kind": "alert", "title": str(args.get("title") or "Console alert")[: LIMITS["title"]], "buttons": buttons, "default": "",
+                            # one held for a phone that is away stays as long as its notification is kept for it
+                            "timeoutSeconds": max(ALERT_STAY[pri], svc.HOLD_TTL_S) if held else ALERT_STAY[pri], "source": "alerts",
+                            "alert": {"notifyId": str(args.get("notifyId") or "")[: E.LIMITS["tool"]], "kind": str(args.get("kind") or "fyi"), "priority": pri}}
+    if args.get("body"):
+        spec["message"] = str(args["body"])[: LIMITS["message"]]
+    return spec
+
+
+def for_notify(c: dict[str, Any], hold: bool = False, at: str = "") -> dict[str, Any]:
+    """service.send hands every `notify` it queued here: the same notification as a pop-up in the phone's overlay
+    (title, body, its buttons). {shown, why, popup?}; never raises, and never touches the notification itself."""
+    at = at or svc.now()
+    try:
+        args = c.get("arguments") if isinstance(c.get("arguments"), dict) else {}
+        nid = str(args.get("notifyId") or "")
+        if str(c.get("correlationId") or "").startswith("popup:"):
+            return {"shown": False, "why": "it is a pop-up's own notification"}
+        if not S.feature("popup"):
+            why = f"{S.FEATURES['popup']['label']} is switched off in Settings → Plugins → Phone Connect"
+        else:
+            gate = alert_gate(nid, str(args.get("title") or ""), str(args.get("url") or ""))
+            why = "" if gate["show"] else gate["why"]
+        if why:
+            S.log({"at": at, "op": "popup-skip", "notifyId": nid, "command": c.get("id", ""), "why": why})
+            return {"shown": False, "why": why}
+        rec = raise_popup(alert_spec(args, gate, bool(c.get("held"))), ALERTS_BY, str(c.get("deviceId") or ""), at, hold=hold)
+        return {"shown": bool(rec["delivery"].get("ok")), "why": "" if rec["delivery"].get("ok") else str(rec["delivery"].get("message") or ""), "popup": rec}
+    except Exception as e:  # noqa: BLE001 — the pop-up is extra: the notification already went
+        S.log({"at": at, "op": "popup-skip", "command": c.get("id", ""), "why": f"could not make the pop-up: {e}"[:300]})
+        return {"shown": False, "why": str(e)[:300]}
 
 
 # ---- answers handed back in process (the raiser's callback)

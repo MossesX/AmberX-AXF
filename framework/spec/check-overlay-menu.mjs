@@ -39,15 +39,15 @@ const SETTINGS = [
   { name: 'an order with one row hidden; the missing items are appended', input: { items: [{ id: 'bg-audio', shown: true }, { id: 'mic-mute', shown: false }] } },
   { name: 'ids as plain words, a repeat and a bad id', input: { items: ['call-record', 'call-record', 'Not An Id', 'mic-mute'] } },
   { name: 'a later option is kept in place', input: { items: [{ id: 'flashlight', shown: true }, { id: 'mic-mute', shown: true }] } },
-  { name: 'every option set', input: { callRecord: { mode: 'open-samsung-recorder' }, bgVideo: { camera: 'front', quality: '4k' }, bgAudio: { micToo: false } } },
-  { name: 'flat full keys', input: { 'phoneConnect.overlayMenu.callRecord.mode': 'open-samsung-recorder', 'phoneConnect.overlayMenu.bgVideo.camera': 'front', 'phoneConnect.overlayMenu.bgAudio.micToo': false, 'phoneConnect.overlayMenu.items': [{ id: 'bg-video', shown: false }] } },
-  { name: 'unknown values fall back to the defaults', input: { callRecord: { mode: 'accessibility' }, bgVideo: { camera: 'wide', quality: '8k' }, bgAudio: { micToo: 'yes' }, items: 'all' } },
+  { name: 'every option set', input: { callRecord: { mode: 'speaker-mic' }, bgVideo: { camera: 'front', quality: '4k', fps: '60', bitrate: 'high', orientation: 'landscape', recordMic: false, saveLocation: 'media-drop', maxLength: '15m' }, bgAudio: { micToo: false, quality: 'low', format: 'wav', saveLocation: 'media-drop', maxLength: '30m' } } },
+  { name: 'flat full keys', input: { 'phoneConnect.overlayMenu.callRecord.mode': 'speaker-mic', 'phoneConnect.overlayMenu.bgVideo.camera': 'front', 'phoneConnect.overlayMenu.bgVideo.fps': '24', 'phoneConnect.overlayMenu.bgAudio.micToo': false, 'phoneConnect.overlayMenu.bgAudio.format': 'opus', 'phoneConnect.overlayMenu.items': [{ id: 'bg-video', shown: false }] } },
+  { name: 'unknown values fall back to the defaults', input: { callRecord: { mode: 'accessibility' }, bgVideo: { camera: 'wide', quality: '8k', fps: '120', orientation: 'tilted' }, bgAudio: { micToo: 'yes', format: 'flac' }, items: 'all' } },
 ];
 
 const SETTINGS_ERRORS = [
   { name: 'a good object', input: { items: [{ id: 'mic-mute', shown: true }], bgVideo: { camera: 'back' } } },
   { name: 'not an object', input: [] },
-  { name: 'bad rows and values', input: { items: [{ id: 'mic-mute' }, { id: 'mic-mute', shown: true }, { id: 'X', shown: true }], callRecord: { mode: 'both-sides' }, bgAudio: { micToo: 1 } } },
+  { name: 'bad rows and values', input: { items: [{ id: 'mic-mute' }, { id: 'mic-mute', shown: true }, { id: 'X', shown: true }], callRecord: { mode: 'cube-acr' }, bgAudio: { micToo: 1 } } },
 ];
 
 const STATES = [
@@ -64,7 +64,7 @@ const STATES = [
 const STATE_ERRORS = [
   { name: 'a valid report', input: ALL_OFF },
   { name: 'valid: recording with a caution', input: with_(item('call-record', 'on', { reason: 'speaker-off', file: 'recordings/call.m4a' })) },
-  { name: 'valid: unavailable with its reason', input: with_(item('call-record', 'unavailable', { reason: 'samsung-recorder-missing' })) },
+  { name: 'valid: unavailable with its reason', input: with_(item('call-record', 'unavailable', { reason: 'no-call' })) },
   { name: 'not an object', input: null },
   { name: 'the frame fields', input: { items: [] } },
   { name: 'an item is missing', input: st(item('mic-mute', 'off'), item('call-record', 'off'), item('bg-video', 'off')) },
@@ -76,7 +76,7 @@ const STATE_ERRORS = [
 ];
 
 const DEFAULTS = undefined;
-const SAMSUNG = { callRecord: { mode: 'open-samsung-recorder' } };
+const SPEAKER = { callRecord: { mode: 'speaker-mic' } };
 const PLANS = [
   { name: 'open the menu', command: 'overlay.menu.open', state: ALL_OFF },
   { name: 'mute', command: 'overlay.mic.mute', state: ALL_OFF },
@@ -85,9 +85,9 @@ const PLANS = [
   { name: 'unmute while not muted: nothing to do', command: 'overlay.mic.unmute', state: ALL_OFF },
   { name: 'toggle from off mutes', command: 'overlay.mic.toggle', state: ALL_OFF },
   { name: 'toggle from on unmutes', command: 'overlay.mic.toggle', state: with_(item('mic-mute', 'on')) },
-  { name: 'call record, default mode: speaker and mic', command: 'overlay.call-record.start', state: ALL_OFF },
-  { name: 'call record, Samsung mode: open the call screen, nothing starts here', command: 'overlay.call-record.start', settings: SAMSUNG, state: ALL_OFF },
-  { name: 'call record, the command picks the mode over the setting', command: 'overlay.call-record.start', args: { mode: 'speaker-mic' }, settings: SAMSUNG, state: ALL_OFF },
+  { name: 'call record, default mode: both sides via our capture', command: 'overlay.call-record.start', state: ALL_OFF },
+  { name: 'call record, speaker-mic setting: a normal start in that mode', command: 'overlay.call-record.start', settings: SPEAKER, state: ALL_OFF },
+  { name: 'call record, the command picks the mode over the setting', command: 'overlay.call-record.start', args: { mode: 'both-sides' }, settings: SPEAKER, state: ALL_OFF },
   { name: 'call record while unavailable is refused with its reason', command: 'overlay.call-record.start', state: with_(item('call-record', 'unavailable', { reason: 'no-call' })) },
   { name: 'call record while bg-audio records: busy', command: 'overlay.call-record.start', state: with_(item('bg-audio', 'on', { file: 'a.m4a' })) },
   { name: 'call record stop', command: 'overlay.call-record.stop', state: with_(item('call-record', 'on', { file: 'c.m4a' })) },
@@ -176,10 +176,14 @@ eq(M.COMMAND_NAMES, [
   'overlay.bg-audio.start', 'overlay.bg-audio.stop',
 ], 'the commands');
 eq(M.SETTING_KEYS, [
-  'phoneConnect.overlayMenu.items', 'phoneConnect.overlayMenu.callRecord.mode', 'phoneConnect.overlayMenu.bgVideo.camera',
-  'phoneConnect.overlayMenu.bgVideo.quality', 'phoneConnect.overlayMenu.bgAudio.micToo',
+  'phoneConnect.overlayMenu.items', 'phoneConnect.overlayMenu.callRecord.mode',
+  'phoneConnect.overlayMenu.bgVideo.camera', 'phoneConnect.overlayMenu.bgVideo.quality', 'phoneConnect.overlayMenu.bgVideo.fps',
+  'phoneConnect.overlayMenu.bgVideo.bitrate', 'phoneConnect.overlayMenu.bgVideo.orientation', 'phoneConnect.overlayMenu.bgVideo.recordMic',
+  'phoneConnect.overlayMenu.bgVideo.saveLocation', 'phoneConnect.overlayMenu.bgVideo.maxLength',
+  'phoneConnect.overlayMenu.bgAudio.micToo', 'phoneConnect.overlayMenu.bgAudio.quality', 'phoneConnect.overlayMenu.bgAudio.format',
+  'phoneConnect.overlayMenu.bgAudio.saveLocation', 'phoneConnect.overlayMenu.bgAudio.maxLength',
 ], 'the settings keys');
-eq(M.CALL_RECORD_MODES, ['speaker-mic', 'open-samsung-recorder'], 'the call-record modes');
+eq(M.CALL_RECORD_MODES, ['both-sides', 'speaker-mic'], 'the call-record modes');
 eq(M.CAMERAS, ['back', 'front'], 'the cameras');
 eq(M.SETTINGS['phoneConnect.overlayMenu.bgAudio.micToo'].default, true, 'bgAudio.micToo is on by default');
 eq(M.intentActions(), [
@@ -276,7 +280,6 @@ for (const c of want.plans) {
   }
   if (r.item === 'bg-audio' && r.do === 'start') eq([r.options.engine, r.options.micToo], ['recorder@1', M.normSettings(c.settings).bgAudio.micToo], `${c.name}: REUSE RULE: recorder@1, mic from the setting only`);
   if (c.args && M.FORBIDDEN_ARGUMENTS.some((k) => k in c.args)) eq(r.do, 'refuse', `${c.name}: MIC RULE: refused`);
-  if (r.do === 'open-samsung-recorder') ok(!('intent' in r) && !('foreground' in r), `${c.name}: nothing of ours starts in Samsung mode`);
 }
 for (const d of M.PLAN_ACTIONS) ok(want.plans.some((c) => c.result.do === d), `the fixture covers plan ${d}`);
 for (const e of M.EVENTS) ok(EVENTS.some((c) => c.events.some((x) => x?.type === e)), `the fixture covers event ${e}`);

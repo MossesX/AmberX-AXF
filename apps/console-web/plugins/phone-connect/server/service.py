@@ -115,6 +115,7 @@ def pair_confirm(hello: dict, person: dict | None, at: str = "") -> dict[str, An
         S.save_device(r["device"])
     S.log({"at": at, "op": "claim", "ok": True, "deviceId": r["device"]["deviceId"], "by": person})
     clear_rejection()
+    retire_stale(at)
     _alert("pair", r["device"]["deviceId"], f"{r['device']['name']} is paired with the console", "info")
     return {"ok": True, "token": r["token"], "device": device_view(r["device"], at), "origin": origin(), "link": E.LINK, "hub": E.HUB}
 
@@ -193,7 +194,15 @@ def _finish(c: dict, error: dict, at: str) -> dict:
     res = {"$axf": E.FRAMES["result"], "id": c["id"], "deviceId": c["deviceId"], "command": c["command"], "at": at, "stage": "done", "ok": False, "error": error}
     c = {**c, "status": "failed", "results": [*(c.get("results") or []), res], "updatedAt": at}
     S.save_command(c)
+    _log_delivery(c, at, "failed", str(error.get("message") or error.get("code") or ""), code=str(error.get("code") or ""))
     return c
+
+
+def _log_delivery(c: dict, at: str, outcome: str, why: str = "", **more: Any) -> None:
+    """One journal line per send and per ending: outcome queued | held | delivered | failed, and why in plain words."""
+    args = c.get("arguments") if isinstance(c.get("arguments"), dict) else {}
+    S.log({"at": at, "op": "delivery", "outcome": outcome, "why": why[:300], "id": c.get("id", ""), "command": c.get("command", ""),
+           "deviceId": c.get("deviceId", ""), "from": c.get("from"), **({"notifyId": args["notifyId"]} if args.get("notifyId") else {}), **more})
 
 
 def _alert(kind: str, ref: str, text: str, severity: str = "info") -> None:
@@ -217,36 +226,93 @@ def default_device() -> dict | None:
     return ps[0] if ps else None
 
 
+STALE_DAYS = 7  # a pairing silent this long, with a newer pairing in use, is an old install: it is retired
+
+
+def retire_stale(at: str = "") -> list[str]:
+    """Archive the pairings a newer one replaced, so only the live phone is a target: every paired phone other than
+    the one in use that was paired before it and has been silent for STALE_DAYS (or was never seen). Archived, not
+    deleted: the record stays (state revoked, `archived` says when and why) and pairing that phone again brings it
+    back. The phone in use is never touched, so with one pairing this does nothing."""
+    at = at or now()
+    out: list[str] = []
+    with S.LOCK:
+        live = default_device()
+        if not live or not E.is_timestamp(live.get("lastSeenAt")):
+            return out
+        for d in S.paired():
+            if d["deviceId"] == live["deviceId"] or (d.get("pairedAt") or "") >= (live.get("pairedAt") or ""):
+                continue
+            seen_at = d.get("lastSeenAt") or ""
+            silent_s = (E.ms(at) - E.ms(seen_at)) / 1000 if E.is_timestamp(seen_at) else float("inf")
+            if silent_s < STALE_DAYS * 86400:
+                continue
+            why = (f"last seen {E.ago(seen_at, at)}" if E.is_timestamp(seen_at) else "never seen") + f"; {live['name']} ({live['deviceId']}) paired after it and is the phone in use"
+            S.archive_device(d, why, {"kind": "service", "who": "phone-connect", "via": "console"}, at)
+            for c in S.commands(d["deviceId"], limit=1000, open_only=True):
+                _finish(c, E.wire_error("revoked", f"{d['name']} was retired ({why}); pair it again to use it"), at)
+            S.log({"at": at, "op": "archive", "deviceId": d["deviceId"], "why": why, "keptLive": live["deviceId"]})
+            out.append(d["deviceId"])
+    return out
+
+
+HOLD_TTL_S = E.LIMITS["ttlMax"]  # how long an alert waits for a phone that is not polling right now
+HOLD_MAX = 20  # held alerts per phone; past it the oldest gives way (a phone back after a day gets the latest, not a flood)
+
+
 def send(command: str, arguments: dict | None, by: dict, device_id: str = "", approval_id: str = "", correlation_id: str = "",
-         ttl: Any = None, at: str = "") -> dict[str, Any]:
-    """Queue one command for a phone after every dispatch check (PHONE-CONNECT.md → Dispatch). Never carries a decision."""
+         ttl: Any = None, at: str = "", hold: bool = False) -> dict[str, Any]:
+    """Queue one command for a phone after every dispatch check (PHONE-CONNECT.md → Dispatch). Never carries a decision.
+
+    `hold` (the alert hub's pushes): a paired phone that is only not polling right now is not a refusal. The command
+    waits up to HOLD_TTL_S and goes out on the phone's next check-in. Refusing it lost every alert raised while the
+    phone's link was idle (Dec 10–19 2026: about 250 alerts answered `offline` and were never sent again)."""
     at = at or now()
     d = S.device(device_id) if device_id else default_device()
-    if device_id and not d:
-        fail("not_found", f"no device {device_id}")
-    if not d:
-        fail("unpaired", "no phone is paired: open Settings → Plugins → Phone Connect for a code")
     by = by if isinstance(by, dict) and by.get("kind") in E.FROM_KINDS else {"kind": "session", "who": "unknown", "via": "console"}
+
+    def refuse(err: dict, **more: Any) -> None:
+        S.log({"at": at, "op": "command", "ok": False, "outcome": "failed", "why": str(err.get("message") or "")[:300], "command": str(command)[:60],
+               "deviceId": (d or {}).get("deviceId", device_id), "code": err["code"], "from": by, **more})
+        raise PhoneError(err)
+
+    if device_id and not d:
+        refuse(E.wire_error("not_found", f"no device {device_id}"))
+    if not d:
+        refuse(E.wire_error("unpaired", "no phone is paired: open Settings → Plugins → Phone Connect for a code"))
     m = E.make_command(command=command, arguments=arguments or {}, deviceId=d["deviceId"], from_=by, id=new_id(), at=at,
                        approvalId=approval_id or "", correlationId=(correlation_id or "")[:160], ttl=ttl)
     if not m["ok"]:
-        raise PhoneError(m["error"])
+        refuse(m["error"])
     c = m["command"]
+    note = {"notifyId": c["arguments"]["notifyId"]} if c["command"] == "notify" else {}
     if not S.feature_on(c["command"]):
-        fail("denied", f"{S.FEATURES[S.FEATURE_OF[c['command']]]['label']} is switched off in Settings → Plugins → Phone Connect")
+        refuse(E.wire_error("denied", f"{S.FEATURES[S.FEATURE_OF[c['command']]]['label']} is switched off in Settings → Plugins → Phone Connect"), **note)
     if c["command"] == "notify" and not (by.get("kind") == "service" and by.get("who") == "alerts"):
         # every notification asks axf.notify@1 first (the alert hub already did for its own pushes)
         gate = _notify_gate()
         if gate is not None and not gate.allowed(c["arguments"]["notifyId"], "amberx"):
-            fail("denied", f"{c['arguments']['notifyId']} is switched off for the phone in Settings → Plugins → Notifications")
+            refuse(E.wire_error("denied", f"{c['arguments']['notifyId']} is switched off for the phone in Settings → Plugins → Notifications"), **note)
     e = E.dispatch_errors(c, d, at, origin=origin())
+    held = ""
+    if e and hold and e["code"] == "offline":
+        held, e = e["message"], None
+        c = {**c, "ttl": HOLD_TTL_S}
     if e:
-        S.log({"at": at, "op": "command", "ok": False, "command": c["command"], "deviceId": d["deviceId"], "code": e["code"], "from": by})
-        raise PhoneError(e)
-    rec = {**c, "status": "queued", "results": [], "updatedAt": at, **({"deprecated": m["deprecated"]} if m["deprecated"] else {})}
-    S.save_command(rec)
-    S.log({"at": at, "op": "command", "ok": True, "id": c["id"], "command": c["command"], "deviceId": d["deviceId"], "from": by})
-    return {"ok": True, "id": c["id"], "command": command_view(rec), **({"deprecated": m["deprecated"]} if m["deprecated"] else {})}
+        refuse(e, **note)
+    rec = {**c, "status": "queued", "results": [], "updatedAt": at, **({"held": True} if held else {}), **({"deprecated": m["deprecated"]} if m["deprecated"] else {})}
+    with S.LOCK:
+        if held:
+            waiting = sorted((x for x in S.commands(d["deviceId"], limit=1000, open_only=True) if x.get("held") and x.get("status") == "queued"), key=lambda x: x["at"])
+            for x in waiting[: max(0, len(waiting) - HOLD_MAX + 1)]:
+                _finish(x, E.wire_error("timeout", f"dropped while the phone was away: more than {HOLD_MAX} newer alerts were waiting for it"), at)
+        S.save_command(rec)
+    S.log({"at": at, "op": "command", "ok": True, "outcome": "held" if held else "queued", "id": c["id"], "command": c["command"], "deviceId": d["deviceId"], "from": by, **note,
+           **({"why": f"{held} It goes out when the phone checks in (kept {HOLD_TTL_S // 60} min)."[:300]} if held else {})})
+    if c["command"] == "notify":
+        from . import popups  # popup@1: every notification also pops in the phone's overlay, under the Notifications panel
+        popups.for_notify(rec, hold=hold, at=at)  # never raises; the notification above is already queued
+    return {"ok": True, "id": c["id"], "command": command_view(rec), **({"held": True, "message": held} if held else {}), **({"deprecated": m["deprecated"]} if m["deprecated"] else {})}
 
 
 def command_view(c: dict) -> dict[str, Any]:
@@ -380,7 +446,7 @@ def device_by_token(token: str) -> dict:
         if d.get("revokedHash") == h:
             last = d
     if last:
-        raise PhoneError(E.wire_error("revoked", f"{last['name']} was revoked; pair it again"))
+        raise PhoneError(E.wire_error("revoked", f"{last['name']} was retired (an old pairing); pair it again" if last.get("archived") else f"{last['name']} was revoked; pair it again"))
     raise PhoneError(E.wire_error("denied", "bad device token"))
 
 
@@ -401,6 +467,7 @@ def hello(d: dict, body: dict, at: str = "") -> dict[str, Any]:
     S.save_device(nd)
     _resolve_offline(nd)
     clear_rejection()
+    retire_stale(at)
     return {"ok": True, "deviceId": nd["deviceId"], "watch": nd["watch"], "urlPolicy": nd["urlPolicy"], "features": S.settings()["features"],
             "rotate": bool(nd.get("rotateRequested")), "hub": E.HUB, "link": E.LINK}
 
@@ -463,6 +530,10 @@ def take_reply(d: dict, msg: dict, at: str = "") -> dict[str, Any]:
             _alert("failed", c["id"], f"Phone: {c['command']} failed: {r['error']['message']}"[:160], "warning")
     S.save_command(c)
     S.log({"at": at, "op": r["stage"], "id": c["id"], "command": c["command"], "ok": r["ok"]})
+    if r["stage"] == "done":
+        waited = max(0, int((E.ms(at) - E.ms(c["at"])) / 1000))
+        _log_delivery(c, at, "delivered" if r["ok"] else "failed", "" if r["ok"] else str((r.get("error") or {}).get("message") or "the phone answered with an error"),
+                      waitedS=waited, **({"held": True} if c.get("held") else {}), **({} if r["ok"] else {"code": str((r.get("error") or {}).get("code") or "")}))
     out: dict[str, Any] = {"ok": True, "status": c["status"]}
     if r["stage"] == "done" and r["ok"] and c["command"] == "approval" and isinstance(r.get("data"), dict) and "decision" in r["data"]:
         out["relay"] = relay_decision(c, r, at)
@@ -511,6 +582,12 @@ def _notify_gate() -> Any:
     return plugin_services.get("axf.notify@1")
 
 
+def hub_base() -> str:
+    """The hub the console's wall signs in with (https only), where an approval's own page is."""
+    hub = (os.environ.get("AXF_WALL_HUB") or "https://axhub.amberxai.com").strip().rstrip("/")
+    return hub if hub.startswith("https://") else "https://axhub.amberxai.com"
+
+
 def _relay() -> Any:
     import plugin_services
     return plugin_services.get("approvals-relay@1")
@@ -545,6 +622,100 @@ def voice_in(d: dict, text: Any, at: str = "") -> dict[str, Any]:
 
 # ---- status (what every surface reads)
 
+# ---- the console's axHub owner sign-in (what the approvals relay reads the hub with)
+#
+# The approvals watcher reads what waits on axHub through the relay (approvals-relay@1), and the relay signs in to the
+# hub as an owner account it takes from the console's environment. With none set the watcher saw nothing, so no
+# approval ever reached the phone (Dec 20 2026: `no_credential` on every pass). Brett sets it here, in Settings →
+# Plugins → Phone Connect, with his own tap: it goes into the console's credential store (server/credentials.py:
+# secrets.env, 0600, loaded into the environment at start and on save), never into plugin data, a log, a reply or chat.
+
+HUB_USER_KEY = "AXF_HUB_RELAY_USER"
+HUB_PASSWORD_KEY = "AXF_HUB_RELAY_PASSWORD"
+HUB_USER_MAX = 80
+HUB_PASSWORD_MAX = 256
+# answers of a try that mean the sign-in itself is wrong (never saved); anything else is the hub or the network
+HUB_REFUSED = ("owner_refused", "owner_password", "not_admin")
+SIGNIN_WHERE = "Settings → Plugins → Phone Connect → Features"
+
+
+def _cred_store() -> Any:
+    try:
+        import credentials  # core console module
+        return credentials.STORE
+    except Exception:  # noqa: BLE001 — outside the console there is no credential store
+        return None
+
+
+def hub_signin() -> dict[str, Any]:
+    """Is the console's axHub owner sign-in set, as whom, and from where (never the password)."""
+    user = (os.environ.get(HUB_USER_KEY) or "").strip()
+    on = bool(user and os.environ.get(HUB_PASSWORD_KEY))
+    store = _cred_store()
+    saved = store.read() if store is not None else {}
+    here = bool(saved.get(HUB_USER_KEY) and saved.get(HUB_PASSWORD_KEY))
+    return {"set": on, "user": user if on else "", "source": ("settings" if here else "env") if on else "", "canSave": store is not None}
+
+
+def _try_hub_signin(who: str) -> dict[str, Any]:
+    """Read what waits on axHub once with the sign-in now in place: {ok, code, message} (ok None = could not be tried)."""
+    relay = _relay()
+    if relay is None or not hasattr(relay, "pending"):
+        return {"ok": None, "code": "unavailable", "message": "The approvals banner plugin is off, so the sign-in could not be tried."}
+    d = default_device()
+    owner = (d.get("owner") or {}).get("who", "") if d and isinstance(d.get("owner"), dict) else ""
+    try:
+        r = relay.pending(owner or who)
+    except Exception as e:  # noqa: BLE001
+        return {"ok": None, "code": "unexpected", "message": f"The approvals relay failed ({type(e).__name__})."}
+    if r.get("ok"):
+        return {"ok": True, "code": "", "message": f"axHub took the sign-in: {len(r.get('items') or [])} waiting right now."}
+    return {"ok": False if r.get("code") in HUB_REFUSED else None, "code": str(r.get("code") or "unexpected"), "message": str(r.get("message") or "axHub could not be read.")[:300]}
+
+
+def set_hub_signin(patch: Any, by: dict, at: str = "") -> dict[str, Any]:
+    """Save ({user, password}) or remove ({clear: true}) the console's axHub owner sign-in. personOnly: Brett's own
+    signed-in browser; the console token, a session or an agent is refused. A sign-in the hub refuses is not saved."""
+    at = at or now()
+    if not isinstance(by, dict) or by.get("kind") != "person":
+        fail("denied", f"the console's axHub sign-in is set only by Brett's own tap in {SIGNIN_WHERE} (never a session, never in chat)")
+    store = _cred_store()
+    if store is None:
+        fail("unavailable", "this console has no credential store, so the sign-in can't be saved here")
+    patch = patch if isinstance(patch, dict) else {}
+    who = str(by.get("who") or "")[:160]
+    with S.LOCK:
+        saved = store.read()
+        before = {k: (saved.get(k), os.environ.get(k)) for k in (HUB_USER_KEY, HUB_PASSWORD_KEY)}
+        if patch.get("clear") is True:
+            if hub_signin()["source"] == "env":
+                fail("denied", "this sign-in comes from the console's own env file (the installer), not from settings: remove it there")
+            for k in before:
+                store.clear(k)
+            S.log({"at": at, "op": "hub-signin", "set": False, "by": by})
+            return {**hub_signin(), "message": "The console's axHub sign-in was removed. New approvals no longer reach the phone."}
+        user, password = patch.get("user"), patch.get("password")
+        if not isinstance(user, str) or not (0 < len(user.strip()) <= HUB_USER_MAX) or any(c.isspace() or ord(c) < 32 for c in user.strip()):
+            fail("validation", f"user is the axHub account's name (up to {HUB_USER_MAX} characters, no spaces)")
+        if not isinstance(password, str) or not (0 < len(password) <= HUB_PASSWORD_MAX) or password != password.strip() or any(ord(c) < 32 for c in password):
+            fail("validation", f"password is that account's password (up to {HUB_PASSWORD_MAX} characters, no line breaks, no space at either end)")
+        store.set(HUB_USER_KEY, user.strip())
+        store.set(HUB_PASSWORD_KEY, password)
+        tried = _try_hub_signin(who)
+        if tried["ok"] is False:
+            for k, (was_saved, was_env) in before.items():  # back to exactly what was there
+                if was_saved:
+                    store.set(k, was_saved)
+                else:
+                    store.clear(k)
+                if was_env and not was_saved:
+                    os.environ[k] = was_env
+            S.log({"at": at, "op": "hub-signin", "set": False, "refused": tried["code"], "by": by})
+            fail("denied", f"Not saved: {tried['message']}")
+        S.log({"at": at, "op": "hub-signin", "set": True, "user": user.strip(), "tried": tried["ok"], "code": tried["code"], "by": by})
+    return {**hub_signin(), "tried": tried["ok"], "message": tried["message"] if tried["ok"] else f"Saved. It could not be tried yet: {tried['message']}"}
+
+
 def status(at: str = "") -> dict[str, Any]:
     at = at or now()
     d = default_device()
@@ -552,7 +723,7 @@ def status(at: str = "") -> dict[str, Any]:
     return {"ok": True, "$axf": "phone-connect-status@1", "at": at, "paired": bool(d), "device": device_view(d, at) if d else None,
             "presence": E.presence(d, at) if d else "not paired", "online": E.is_online(d, at) if d else False,
             "devices": len(S.devices()), "pairing": pairing_view(current_pairing(at), at), "features": S.settings()["features"],
-            "link": link_state(d, at), "lastSeenAt": (d or {}).get("lastSeenAt", ""), "approvals": _approvals_last(),
+            "link": link_state(d, at), "lastSeenAt": (d or {}).get("lastSeenAt", ""), "approvals": _approvals_last(), "hubSignIn": hub_signin(),
             "recorder": rec or {"running": False}, "origin": origin()}
 
 
@@ -781,8 +952,14 @@ class PhoneCapability:
         kind = "alert" if sev in ("error", "critical") else "fix" if str(alert.get("source") or "").startswith(("fix", "build")) else "fyi"
         d = default_device()
         link = url if url.startswith("https://") and d and not E.url_errors(url, d, origin()) else ""
-        return self.notify(kind, str(alert.get("title") or "Console alert"), str(alert.get("body") or ""), notify_id=(notify_id or "phone-connect.direct")[: E.LIMITS["tool"]],
-                           url=link, priority="high" if sev in ("error", "critical") else "normal", by={"kind": "service", "who": "alerts", "via": "console"})
+        args = {"kind": kind, "title": str(alert.get("title") or "Console alert")[: E.LIMITS["title"]], "notifyId": (notify_id or "phone-connect.direct")[: E.LIMITS["tool"]],
+                "priority": "high" if sev in ("error", "critical") else "normal"}
+        if alert.get("body"):
+            args["body"] = str(alert["body"])[: E.LIMITS["body"]]
+        if link:
+            args["url"] = link
+        # held, not refused, when the phone is only not polling right now: it goes out on its next check-in
+        return send("notify", args, {"kind": "service", "who": "alerts", "via": "console"}, hold=True)
 
 
 # ---- systems check (health@1): "Phone offline / not paired" with an auto-fix that re-sends the pairing notice
@@ -811,6 +988,7 @@ def app_outdated(d: dict | None) -> bool:
 
 def health_probe(at: str = "") -> dict[str, Any]:
     at = at or now()
+    retire_stale(at)  # old pairings a newer one replaced are archived here, so the check and every send see one phone
     paired = S.paired()
     ls = link_state(default_device(), at)
     if ls["state"] == "disconnected":

@@ -170,6 +170,26 @@ def decide(t: dict[str, Any], cfg: dict[str, Any], settings: dict[str, Any], qui
     return {**base, "allow": bool(used), "channels": on, "held": held, "why": why}
 
 
+PHONE_CHANNEL = "amberx"  # the Phone push channel (Phone Connect)
+PHONE_EVENTS = ("new", "reopened", "escalated")
+PHONE_LOUD = ("warning", "error", "critical")
+
+
+def phone_push(v: dict[str, Any], severity: str, event: str = "", paired: bool | None = None) -> dict[str, Any]:
+    """Will this alert really be pushed to the phone, and if not, why? The same test the alert hub makes before it
+    hands an alert to Phone Connect, in plain words for the recent list: a verdict with the Phone push channel on is
+    still not a push when the alert is a repeat or is quieter than a warning and its type is not promoted."""
+    if v.get("allow") is False or not (v.get("channels") or {}).get(PHONE_CHANNEL):
+        return {"send": False, "why": str(v.get("why") or "Phone push is off for this type")}
+    if event and event not in PHONE_EVENTS:  # "" = not known yet (asked before the hub filed the alert)
+        return {"send": False, "why": "Already raised: the phone is told once, when an alert is new, comes back or gets worse"}
+    if severity not in PHONE_LOUD and not v.get("promote"):
+        return {"send": False, "why": f"The phone gets warnings and worse; this is {severity or 'info'} and its type is not set to push"}
+    if paired is False:
+        return {"send": False, "why": "No phone is paired with Phone Connect"}
+    return {"send": True, "why": "Handed to Phone Connect when it is new, back or worse (its journal says delivered, held or failed)"}
+
+
 def clean_patch(t: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:
     """A panel change for one type, checked. Raises ValueError with a plain message."""
     if t["enforced"] in FIXED:

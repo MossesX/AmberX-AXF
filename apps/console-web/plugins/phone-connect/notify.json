@@ -77,7 +77,7 @@
       "group": "phone",
       "app": "console",
       "source": "Phone Connect",
-      "description": "A feature asks you something on the phone with its own buttons (popup@1: a step over its time cap, a loop that stopped). Tapping it opens the pop-up; no answer = its default.",
+      "description": "A feature asks you something on the phone with its own buttons (popup@1: a step over its time cap, a loop that stopped). It pops in the phone's overlay and as a notification that opens it; no answer = its default. Every other notification pops in the overlay too, under its own type's Phone push channel, priority and quiet hours here.",
       "match": { "source": "phone-connect", "keyPrefix": "phone-connect:popup:" },
       "priority": "high"
     }

@@ -9,6 +9,7 @@ import { appMenu } from './menu';
 import { phone, type Device } from './client';
 import { panels, showInPanel } from './settings';
 import { LOOK_KEY, OVERLAY_VIEW, OverlayMenuView } from './OverlayMenuView';
+import { OVERLAY_SETTINGS_DIALOG, OverlayLookDialog } from './OverlayMenuSettings';
 import { POPUP_DIALOG, PopupDialog } from './Popup';
 
 export const TAB = 'phone-connect';
@@ -35,7 +36,11 @@ export const plugin: AxfWebLibrary = {
   },
   settingsTabs: [{ id: TAB, label: 'Phone Connect', icon: 'smartphone', order: 30, parent: 'plugins', description: 'Pair the Phone Connect app, see and revoke phones, switch phone features on or off, recent commands.' }],
   settingsPanels: panels,
-  dialogs: { [POPUP_DIALOG]: { title: 'Phone pop-up', icon: 'smartphone', searchable: false, render: (p, close) => <PopupDialog id={typeof p.id === 'string' ? p.id : ''} close={close} /> } },
+  dialogs: {
+    [POPUP_DIALOG]: { title: 'Phone pop-up', icon: 'smartphone', searchable: false, render: (p, close) => <PopupDialog id={typeof p.id === 'string' ? p.id : ''} close={close} /> },
+    // Overlay settings: what holding the overlay opens (its look, colors, position, animations, behavior; presets; reset)
+    [OVERLAY_SETTINGS_DIALOG]: { title: 'Overlay settings', icon: 'sliders', size: 'wide', render: () => <OverlayLookDialog /> },
+  },
   // Overlay menu (overlay-menu@1): the phone overlay's drop-down, driven from the console
   views: { [OVERLAY_VIEW]: { title: 'Overlay menu', icon: 'smartphone', keywords: ['phone', 'overlay', 'mic', 'mute', 'call record', 'background video', 'background audio', 'recorder'], render: () => <OverlayMenuView /> } },
   nav: { label: 'Docs & media', items: [{ id: OVERLAY_VIEW, label: 'Overlay menu', icon: 'smartphone', view: OVERLAY_VIEW }] },

@@ -8,15 +8,15 @@
  * on screen; focusing a step (console-control `…/step:<id>`, `build-studio.step-show`, voice "show step 3 of X") opens
  * its row and scrolls to it.
  */
-import { useEffect, useLayoutEffect, useRef } from 'react';
-import { Button, Checkbox, IconButton, ModelBadge, escapeSelector, useRuntime } from '@console/axf/react';
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { Button, Checkbox, IconButton, ModelBadge, Note, SelectField, TabGroup, escapeSelector, useRuntime } from '@console/axf/react';
 import { DataGrid, type GridColumn } from '@console/axf/libs/datagrid';
-import { addStep, clickStepRow, editStep, keepStep, killStep, moveStep, patchStore, removeStep, setStepRows, toggleStep, toggleStepRow, useStudio, type Item, type Step } from './api';
+import { MODELS, addStep, assignModels, byId, clickStepRow, editStep, keepStep, killStep, moveStep, patchStore, removeStep, setStepRows, toggleStep, toggleStepRow, useStudio, type Item, type Step } from './api';
 import { openMenuFor } from './ctxmenu';
 import { animAttrs, paintGridRows, stepKey } from './anim';
 import { useAnimations } from './slots';
-import { Draft, stamp, useTick } from './parts';
-import { STEP_TONE, overTime, openSteps, slotOf, stepBits, stepStatus, took } from './steprows';
+import { Draft, W, stamp, useTick } from './parts';
+import { AUTO, SOURCE_WORDS, STEP_TONE, draftCount, draftModel, findStep, modelLocked, modelName, overTime, openSteps, slotOf, stagePick, stepBits, stepStatus, took, type ModelDraft } from './steprows';
 
 type Where = 'plans' | 'orchestrator' | 'drawer';
 /** The grid id of one plan's or build's steps in one place (the editor, the build's row, the build drawer). */
@@ -68,6 +68,15 @@ export function StepGrid({ it, where }: { it: Item; where: Where }) {
         </span>
       );
     },
+  }, {
+    // the Model column: the model the step runs on and who decided (picked by hand, the build's pick, the splitter's pick)
+    id: 'model', label: 'Model', width: W(24, 28),
+    render: (st) => (
+      <span className="axp-bs-stepmodel" title={st.runsOn ? `${st.runsOn.why}${st.runsOn.source === 'auto' ? '' : `. The splitter's pick: ${modelName(st.runsOn.suggested)} (${st.runsOn.suggestedWhy})`}` : undefined}>
+        {st.runsOn?.model || st.model ? <ModelBadge model={st.runsOn?.model || st.model} compact /> : <span className="axp-bs-muted">Not set</span>}
+        {st.runsOn && <span className="axp-bs-bit" data-tone={st.runsOn.source === 'auto' ? 'muted' : 'accent'}>{SOURCE_WORDS[st.runsOn.source]}</span>}
+      </span>
+    ),
   }];
 
   const done = it.steps.filter((x) => stepStatus(x) === 'done').length;
@@ -135,7 +144,8 @@ function StepDetail({ it, st, n, ed, editing, now, onRemoved }: { it: Item; st: 
       {!!st.checks?.length && <><h4 className="axp-bs-h4">Checks ({st.checks.length})</h4><ul className="axp-bs-stepdetail__list">{st.checks.map((c, i) => <li key={i}>{c}</li>)}</ul></>}
       <dl className="axp-bs-meta">
         <dt>Status</dt><dd>{stepStatus(st)}{slot ? ` · slot ${slot.slot}${slot.lane === 'test' ? ' (test lane)' : ''}` : ''}</dd>
-        {st.model && <><dt>Model</dt><dd><ModelBadge model={st.model} compact /></dd></>}
+        {(st.runsOn?.model || st.model) && <><dt>Model</dt><dd><ModelBadge model={st.runsOn?.model || st.model} compact />{st.runsOn ? ` ${SOURCE_WORDS[st.runsOn.source]}: ${st.runsOn.why}` : ''}</dd></>}
+        {st.runsOn && st.runsOn.source !== 'auto' && <><dt>Splitter's pick</dt><dd>{modelName(st.runsOn.suggested)}: {st.runsOn.suggestedWhy}</dd></>}
         {slot?.since && <><dt>Running since</dt><dd>{stamp(slot.since)} ({stepBits(st, { slot, now }).find((b) => b.id === 'time')?.text})</dd></>}
         <dt>Created</dt><dd>{stamp(st.createdAt)}</dd>
         <dt>Changed</dt><dd>{stamp(st.updatedAt)}</dd>
@@ -178,6 +188,105 @@ function RunMarks({ it, st, n, now, capMin }: { it: Item; st: Step; n: number; n
           {over !== null && <Button size="sm" icon="play" onClick={() => void keepStep(it.id, st.id)}>Keep going</Button>}
         </span>
       )}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- the Model dialog (model assignment) */
+
+/**
+ * Model assignment (Brett, Dec 19 2026): the splitter picks Fable or Opus for every step; this dialog shows each pick
+ * with its reason and lets him assign by hand. "Select for entire build" sets the build's default, "Select for step"
+ * one step's own model; a step's pick wins over the build's, and any pick by hand wins over the splitter's. Picks are
+ * staged here and sent together with Assign (one write: server models-assign), so a build that was already split is
+ * split again once, with all of them. Every control is a registered action (index.tsx: build-studio.models,
+ * models-scope, models-pick, models-apply, models-cancel), so voice, REST and MCP do the same as a tap.
+ */
+type Scope = 'build' | 'step';
+interface ModelsUi extends ModelDraft { scope: Scope; focus: string }
+let mui: ModelsUi = { id: '', steps: {}, scope: 'build', focus: '' };
+const msubs = new Set<() => void>();
+const setMui = (p: ModelsUi) => { mui = p; msubs.forEach((f) => f()); };
+export const getModelsUi = () => mui;
+const useModelsUi = () => useSyncExternalStore((f) => { msubs.add(f); return () => { msubs.delete(f); }; }, getModelsUi, getModelsUi);
+
+/** Start the dialog on one plan or build: nothing staged; opened from a step it shows "Select for step" on that step. */
+export function startModels(it: Pick<Item, 'id' | 'steps'>, step = '') {
+  const st = step ? findStep(it, step) : null;
+  setMui({ id: it.id, steps: {}, scope: st ? 'step' : 'build', focus: st?.id ?? '' });
+}
+export const setModelsScope = (scope: string) => setMui({ ...mui, scope: scope === 'step' ? 'step' : 'build' });
+/** Stage one pick: `target` = build, or a step (its id, number or words); `model` = fable, opus or auto. False = no such step or model. */
+export function pickModel(target: string, model: string): boolean {
+  const it = byId(mui.id);
+  const m = (model || AUTO).toLowerCase();
+  if (!it || !(m === AUTO || MODELS.includes(m)) || (target !== 'build' && !findStep(it, target))) return false;
+  setMui(stagePick(mui, it, target, m) as ModelsUi);   // the draft is this dialog's own state: scope and focus ride along
+  return true;
+}
+/** Assign what is staged (one write; the server re-splits a build that was already split). Resolves true when it was saved. */
+export async function applyModels(): Promise<boolean> {
+  if (!mui.id || !draftCount(mui)) return false;
+  const r = await assignModels(mui.id, { ...(mui.build !== undefined ? { build: mui.build } : {}), ...(Object.keys(mui.steps).length ? { steps: mui.steps } : {}) });
+  if (r) setMui({ ...mui, steps: {}, build: undefined });
+  return !!r;
+}
+
+export function ModelDialog({ props, close }: { props: Record<string, unknown>; close: () => void }) {
+  const s = useStudio();
+  const d = useModelsUi();
+  const it = s.state?.items.find((x) => x.id === (d.id || String(props.id ?? ''))) ?? null;
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (d.focus) ref.current?.querySelector(`[data-bs-model-step="${escapeSelector(d.focus)}"]`)?.scrollIntoView({ block: 'nearest' }); }, [d.focus, d.scope]);
+  if (!it) return <Note tone="warning">That plan or build is gone.</Note>;
+  const closed = it.canAssign === false;
+  const n = draftCount(d);
+  const split = !!it.wasSplit;
+  const buildNow = d.build ?? (it.model || AUTO);
+  const opts = (auto: string) => [{ value: AUTO, label: auto }, ...MODELS.filter(Boolean).map((m) => ({ value: m, label: modelName(m) }))];
+  return (
+    <div ref={ref} className="fx-stack axp-bs-models" data-bs-models={it.id}>
+      <p className="axp-bs-muted"><b>{it.title}</b> · {it.label.toLowerCase()} · {it.steps.length} step{it.steps.length === 1 ? '' : 's'}. The splitter picks a model for every step; a pick you make here wins over it.</p>
+      {closed && <Note tone="info">This build is {it.label.toLowerCase()}: nothing is left to run, so its models can't change.</Note>}
+      <TabGroup<Scope> id="build-studio.models.scope" label="Model assignment" value={d.scope} onChange={setModelsScope}
+        tabs={[{ value: 'build', label: 'Select for entire build', icon: 'layers' }, { value: 'step', label: 'Select for step', icon: 'list', badge: it.steps.length }]} />
+      {d.scope === 'build' && (
+        <div className="axp-bs-models__build">
+          <SelectField label="Model for the entire build" value={buildNow} disabled={closed} options={opts('Splitter picks for each step (suggested)')} onChange={(v) => pickModel('build', v)}
+            hint={`Suggested: let the splitter pick for each step${it.models?.suggestedWhy ? ` (${it.models.suggestedWhy})` : ''}. A model picked here is the default for every step that has no pick of its own.`} />
+        </div>
+      )}
+      <ul className="axp-bs-models__steps" aria-label={`Steps of ${it.title}`}>
+        {it.steps.map((st, i) => {
+          const locked = modelLocked(it, st);
+          const now = draftModel(d, it, st);
+          const own = d.steps[st.id] ?? (st.model || AUTO);
+          const inherit = buildNow === AUTO ? `Splitter's pick (${modelName(st.runsOn?.suggested ?? '')})` : `The build's pick (${modelName(buildNow)})`;
+          return (
+            <li key={st.id} className={`axp-bs-models__step ${d.focus === st.id ? 'is-focus' : ''}`} data-bs-model-step={st.id} data-changed={d.steps[st.id] !== undefined || (d.build !== undefined && own === AUTO) ? '' : undefined}>
+              <span className="axp-bs-models__head">
+                <span className="axp-bs-step__n">{i + 1}</span>
+                <span className="axp-bs-models__title">{st.title || 'Untitled step'}</span>
+                {now.model ? <ModelBadge model={now.model} compact /> : null}
+                <span className="axp-bs-bit" data-tone={now.source === 'auto' ? 'muted' : 'accent'}>{SOURCE_WORDS[now.source]}</span>
+              </span>
+              <span className="axp-bs-models__why axp-bs-muted">Suggested: <b>{modelName(st.runsOn?.suggested ?? '')}</b>{st.runsOn?.suggestedWhy ? `, because ${st.runsOn.suggestedWhy}` : ''}.</span>
+              {d.scope === 'step' && (
+                <SelectField label={`Model for step ${i + 1}`} value={own} disabled={locked} options={opts(inherit)} onChange={(v) => pickModel(st.id, v)}
+                  hint={locked && !closed ? `This step ${st.status === 'running' ? 'is running' : 'has already run'}: it keeps its model.` : undefined} />
+              )}
+            </li>
+          );
+        })}
+        {!it.steps.length && <li className="fx-empty">No steps yet.</li>}
+      </ul>
+      {split && !closed && n > 0 && <Note tone="info">This build was already split: Assign sends it back to the splitter and splits it again with your picks.</Note>}
+      <div className="axp-bs-actions">
+        <Button tone="primary" icon="sparkles" disabled={!n || closed || s.busy} onClick={() => void applyModels().then((ok) => { if (ok) close(); })}>
+          {n ? `Assign ${n} pick${n === 1 ? '' : 's'}${split ? ' and re-split' : ''}` : 'Assign'}
+        </Button>
+        <Button onClick={close}>{n ? 'Cancel' : 'Close'}</Button>
+      </div>
     </div>
   );
 }

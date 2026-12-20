@@ -7,10 +7,10 @@
 import type { AxfWebLibrary } from '@console/axf/react/library';
 import { PluginLifecyclePanel } from '@console/pluginLifecycle';
 import {
-  DIALOGS, FOLDER, ID, TITLE, VIEW, addPlan, addStep, archivePlan, archiveSend, archiveStep, bindRuntime, byId, copyText, duplicatePlan, editPlan, editStep, getStore,
-  movePlan, moveStep, openArchiveRow, patchStore, planText, queueMove, recall, reload, reloadArchive, removePlan, removeStep, say, send, sendRaised, queueTo, setQueueLimit, toggleFilter, toggleStep, undo, unarchive,
+  DIALOGS, FOLDER, ID, TITLE, VIEW, addPlan, addStep, archivePlan, archiveSend, archiveStep, bindRuntime, byId, copyText, duplicatePlan, editPlan, getStore,
+  assignModels, movePlan, moveStep, openArchiveRow, patchStore, planText, queueMove, recall, reload, reloadArchive, removePlan, removeStep, say, send, sendRaised, queueTo, setQueueLimit, toggleFilter, toggleStep, undo, unarchive,
   addRule, moveRule, removeRule, ruleById, ruleOn, ruleScope, ruleText, setShowOff, undoRule, editRule, TABS,
-  pausePipeline, resumePipeline, setBuildsAtOnce, setStepSlots, setStepCap, setLoopCheck, killStep, keepStep, api, NONE, clearPlanFilter, togglePlanFilter, addFeature, setByApp, toggleAppOpen, toggleStepRow, setStepRows, showStepRow, setQuick, type ArchiveFull, type Tab,
+  MODELS, pausePipeline, resumePipeline, setBuildsAtOnce, setStepSlots, setStepCap, setLoopCheck, killStep, keepStep, api, NONE, clearPlanFilter, togglePlanFilter, addFeature, setByApp, toggleAppOpen, toggleStepRow, setStepRows, showStepRow, setQuick, type ArchiveFull, type Tab,
 } from './api';
 import { GRIDS, lastText, openMenuFor } from './ctxmenu';
 import { nextHidden, raisedLimit } from './orchorder';
@@ -20,7 +20,8 @@ import { ConfirmDeleteDialog, MoveStepDialog, QuickSettingsDialog, BuildStudioPa
 import { QUICK_DIALOG, quickById } from './settingsmenu';
 import { appMenu } from './menu';
 import { provideMenus } from './anim';
-import { findStep } from './steprows';
+import { AUTO, findStep } from './steprows';
+import { ModelDialog, applyModels, getModelsUi, pickModel, setModelsScope, startModels } from './steps';
 import { SLOTS_DIALOG, SlotsDialog, focusSlot, slotNow, toggleSlot } from './slots';
 import './build-studio.css';
 
@@ -44,6 +45,11 @@ export const plugin: AxfWebLibrary = {
       const w = ref.toLowerCase().split(/\s+/).filter(Boolean);
       return getStore().state?.items.find((x) => w.every((t) => x.title.toLowerCase().includes(t))) ?? null;
     };
+    // model assignment (Brett, Dec 19 2026): the splitter picks Fable or Opus per step; these assign by hand. A step's
+    // pick wins over the build's, any pick by hand over the splitter's; a build already split is split again with it.
+    const modelWord = (m: string) => { const v = (m || AUTO).toLowerCase(); return v === 'any' || v === 'none' || v === 'automatic' ? AUTO : v; };
+    const modelOk = (m: string) => { if (m === AUTO || MODELS.includes(m)) return true; rt.toast('A model is fable, opus or auto (the splitter picks). Never Sonnet or Haiku.', 'warning', TITLE); return false; };
+    const planOf = (ref: string) => { const it = find(ref); if (!it) rt.toast(`No plan or build ${ref || '(none named)'} in Build Studio.`, 'warning', TITLE); return it; };
     // every action is literal here so the console-control inventory knows it before the page loads (REST, MCP, voice)
     const actions = { register: (id: string, fn: (args: string[]) => unknown, meta: Record<string, unknown>) => rt.actions.register(id, (args: string[]) => fn((args ?? []).map((a) => d(a))), { params: true, ...meta } as never) };
 
@@ -66,7 +72,7 @@ export const plugin: AxfWebLibrary = {
       void movePlan(id, how === 'top' ? { index: 0 } : how === 'bottom' ? { index: n } : { delta: Number(how) || 0 });
     }, { label: 'Build Studio: move a plan (-1, 1, top, bottom)', searchable: false });
     actions.register('build-studio.priority', ([id = '', p = '']) => { if (need(id)) void editPlan(id, { priority: p === 'none' ? '' : p }); }, { label: 'Build Studio: set a plan\'s priority', searchable: false });
-    actions.register('build-studio.model', ([id = '', m = '']) => { if (need(id)) void editPlan(id, { model: m === 'any' ? '' : m }); }, { label: 'Build Studio: set a plan\'s model', searchable: false });
+    actions.register('build-studio.model', ([ref = '', m = '']) => { const it = planOf(ref); const v = modelWord(m); if (it && modelOk(v)) void assignModels(it.id, { build: v }); }, { label: 'Build Studio: set the model for an entire plan or build (id or words; fable, opus or auto = the splitter picks per step)' });
     actions.register('build-studio.type', ([id = '', t = '']) => { if (need(id)) void editPlan(id, { type: t === NONE ? '' : t }); }, { label: 'Build Studio: set a plan\'s type (fix, feature, new-app, none)', searchable: false });
     actions.register('build-studio.app', ([id = '', a = '']) => { if (need(id)) void editPlan(id, { app: a === NONE ? '' : a }); }, { label: 'Build Studio: set a plan\'s app (framework, console, an app name, none)', searchable: false });
     actions.register('build-studio.scope', ([id = '', scope = '', how = '']) => {
@@ -119,7 +125,11 @@ export const plugin: AxfWebLibrary = {
     actions.register('build-studio.step-done', ([id = '', step = '']) => { if (need(id)) void toggleStep(id, step); }, { label: 'Build Studio: mark a step done or not done', searchable: false });
     actions.register('build-studio.step-move', ([id = '', step = '', delta = '']) => { if (need(id)) void moveStep(id, step, { delta: Number(delta) < 0 ? -1 : 1 }); }, { label: 'Build Studio: move a step up or down', searchable: false });
     actions.register('build-studio.step-move-to', ([id = '', step = '', to = '']) => { if (!need(id)) return; if (to) void moveStep(id, step, { to }); else rt.openDialog(DIALOGS.moveStep, { plan: id, step }); }, { label: 'Build Studio: move a step to another plan', searchable: false });
-    actions.register('build-studio.step-model', ([id = '', step = '', m = '']) => { if (need(id)) void editStep(id, step, { model: m === 'any' ? '' : m }); }, { label: 'Build Studio: set a step\'s model', searchable: false });
+    actions.register('build-studio.step-model', ([ref = '', step = '', m = '']) => {
+      const it = planOf(ref); if (!it) return;
+      const st = findStep(it, step); if (!st) { rt.toast(`No step ${step || '(none named)'} in ${it.title}.`, 'warning', TITLE); return; }
+      const v = modelWord(m); if (modelOk(v)) void assignModels(it.id, { steps: { [st.id]: v } });
+    }, { label: 'Build Studio: set the model for one step (a plan or build, a step number or id; fable, opus or auto = no pick of its own)' });
     actions.register('build-studio.step-remove', ([id = '', step = '']) => { if (need(id)) void removeStep(id, step); }, { label: 'Build Studio: remove a step (undo brings it back)', searchable: false });
     actions.register('build-studio.step-archive', ([id = '', step = '']) => { if (need(id)) void archiveStep(id, step); }, { label: 'Build Studio: archive one step', searchable: false });
     // steps as expandable rows (steps.tsx): open / close one, expand all / collapse all, show one (opens and scrolls to it)
@@ -221,11 +231,24 @@ export const plugin: AxfWebLibrary = {
 
     // voice: one sentence → the change it means (the server's `say`, the same parser MCP and REST use)
     actions.register('build-studio.say', ([text = '']) => { if (text) void say(text); }, { label: 'Build Studio: say a plan command (new plan X, queue X, archive X, …)' });
+
+    // the Model dialog (steps.tsx): open it on a plan, a build or one step; stage picks; assign them
+    actions.register('build-studio.models', ([ref = '', step = '']) => {
+      void reload().then(() => { const it = planOf(ref); if (!it) return; startModels(it, step); rt.openDialog(DIALOGS.models, { id: it.id, ...(step ? { step } : {}) }); });
+    }, { label: 'Build Studio: open the Model dialog of a plan or build (every step with the suggested model and why; a step number opens on that step)', effect: 'navigate' });
+    actions.register('build-studio.models-scope', ([scope = 'build']) => setModelsScope(scope), { label: 'Build Studio: Model dialog → Select for entire build, or Select for step (build or step)', searchable: false });
+    actions.register('build-studio.models-pick', ([target = '', m = '']) => {
+      if (!getModelsUi().id) { rt.toast('Open the Model dialog first (build-studio.models), or set a model directly with build-studio.model / step-model.', 'warning', TITLE); return; }
+      const v = modelWord(m); if (modelOk(v) && !pickModel(target || 'build', v)) rt.toast(`No step ${target} in that build.`, 'warning', TITLE);
+    }, { label: 'Build Studio: Model dialog → pick a model for the entire build or one step (build or a step number or id; fable, opus or auto)', searchable: false });
+    actions.register('build-studio.models-apply', () => { if (!getModelsUi().id) return; void applyModels().then((ok) => { if (ok) rt.closeDialog(); }); }, { label: 'Build Studio: Model dialog → assign the picks (a build already split is split again with them)', params: false, searchable: false });
+    actions.register('build-studio.models-cancel', () => rt.closeDialog(), { label: 'Build Studio: Model dialog → cancel (nothing is assigned)', params: false, searchable: false });
   },
   dialogs: {
     [DIALOGS.moveStep]: { title: 'Move the step to another plan', icon: 'move', searchable: false, render: (props, close) => <MoveStepDialog props={props} close={close} /> },
     [SLOTS_DIALOG]: { title: 'Step slots', icon: 'layers', searchable: false, render: (props, close) => <SlotsDialog props={props} close={close} /> },
     [QUICK_DIALOG]: { title: 'Customize the Settings menu', icon: 'sliders', searchable: false, render: (_props, close) => <QuickSettingsDialog close={close} /> },
+    [DIALOGS.models]: { title: 'Model assignment', icon: 'sparkles', searchable: false, render: (props, close) => <ModelDialog props={props} close={close} /> },
     [DIALOGS.queueFull]: { title: 'Queue full', icon: 'alert', searchable: false, render: (props, close) => <QueueFullDialog props={props} close={close} /> },
     [DIALOGS.confirm]: { title: 'Delete forever', icon: 'trash', searchable: false, render: (props, close) => <ConfirmDeleteDialog props={props} close={close} /> },
   },

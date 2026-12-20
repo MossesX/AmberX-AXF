@@ -194,8 +194,13 @@ r = pv("launch-plan", {"id": a["id"]})
 check(r["state"] == "wait" and "argv" not in r, "launch-plan: nothing to launch while group 1 waits on a running step")
 r = pv("launch-plan", {"id": a["id"], "step": s2})
 wt = TMP / "pv1/worktrees" / a["id"]
-check(r["state"] == "plan" and r["model"] == "opus" and r["argv"][r["argv"].index("--model") + 1] == "claude-opus-5-5"
-      and r["argv"][r["argv"].index("--model"):] == ["--model", "claude-opus-5-5", *LN.CLAUDE_ARGS], "launch-plan: no model on the plan = the policy default (Opus), by its full id")
+# no model picked by hand: Build Studio hands every step over with the splitter's own pick (model assignment, Dec 19
+# 2026): model-policy@1's word list over the step's words; a step that says nothing either way is unsure = Fable
+POLICY = json.loads((REPO / "framework/schemas/model-policy.json").read_text())
+AUTO_MODEL = POLICY["work"]["unsure"]
+AUTO_ID = POLICY["ids"][AUTO_MODEL]
+check(r["state"] == "plan" and r["model"] == AUTO_MODEL and r["argv"][r["argv"].index("--model") + 1] == AUTO_ID
+      and r["argv"][r["argv"].index("--model"):] == ["--model", AUTO_ID, *LN.CLAUDE_ARGS], "launch-plan: no model picked by hand = the splitter's pick for the step (unsure, so Fable), by its full id")
 check("--permission-mode" in r["argv"] and "acceptEdits" in r["argv"] and '{"disableAllHooks":true}' in r["argv"] and len(r["name"]) <= 48,
       "launch-plan: a step can edit (acceptEdits + file and shell tools), the sync hook is off (no _claude files poured in), name ≤ 48 (the launcher's cut)")
 check(r["argv"][1].endswith("deploy/claude-headless.sh") and r["argv"][r["argv"].index("--brief") + 1] == r["briefFile"], "launch-plan: headless Claude through deploy/claude-headless.sh, the brief file as --brief")
@@ -449,7 +454,7 @@ check(sl["total"] == 6 and sl["used"] == 0 and sl["free"] == 6, "step slots: Bui
 check(pv("collect", {})["note"] == "no launched step is running", "collect: nothing launched = nothing to report")
 r = pv("run-step", {"id": d["id"]})
 wd = TMP / "pv1/worktrees" / d["id"]
-check(r["state"] == "started" and r["step"] == d1 and r["model"] == "opus" and item(d["id"])["steps"][0]["status"] == "running", f"run-step: the plan's first step started on Opus and is reported running ({r.get('note')})")
+check(r["state"] == "started" and r["step"] == d1 and r["model"] == AUTO_MODEL and item(d["id"])["steps"][0]["status"] == "running", f"run-step: the plan's first step started on the splitter's pick and is reported running ({r.get('note')})")
 sl = bs("GET", "state")["control"]["stepSlots"]
 check(sl["used"] == 1 and sl["slots"][0]["id"] == d["id"] and sl["slots"][0]["step"] == d1, "step slots: the started step holds slot 1 of 6 (the brake says which build and step)")
 check(wd.is_dir() and sh("rev-parse", "--abbrev-ref", "HEAD", cwd=wd) == f"claude/pv1-{d['id']}" and sh("rev-parse", f"refs/pv1/{d1}", cwd=wd) == r["since"], "run-step: the build's worktree off origin/main on its branch; the start commit kept as refs/pv1/<step>")
@@ -458,7 +463,7 @@ for _ in range(100):
         break
     time.sleep(0.1)
 argv = (HD / f"{r['name']}.argv").read_text().split("\n") if (HD / f"{r['name']}.argv").exists() else []
-check(argv[:2] == ["--name", r["name"]] and "--model" in argv and argv[argv.index("--model") + 1] == "claude-opus-5-5", "the launcher got exactly the launch plan's argv (Opus by full id)")
+check(argv[:2] == ["--name", r["name"]] and "--model" in argv and argv[argv.index("--model") + 1] == AUTO_ID, "the launcher got exactly the launch plan's argv (the step's model by full id)")
 check("Done means:" in (HD / f"{r['name']}.brief").read_text(), "the launcher got the step's brief file")
 r = pv("collect", {})
 st = item(d["id"])["steps"][0]

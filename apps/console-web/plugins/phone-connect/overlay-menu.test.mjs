@@ -8,6 +8,11 @@
  * its overlay.* command), the console token from the environment as a Bearer header, command names equal to
  * framework/core/overlay-menu.mjs COMMANDS when that engine is present (else the names fixed by the build), no command
  * carrying `mic` / `micToo`, bad lines refused without a request, and a refused answer (phone offline) failing the run.
+ * Notifications: the list is GET /overlay-menu/notifications and prints the count not seen and each one with its
+ * Eastern time and buttons; seen, dismiss and clear post to their routes; no line presses a notification's button.
+ * The overlay's own settings (`look`): the read is GET /overlay-menu/look and prints every setting; `look set` PUTs the
+ * keys with typed values (true / false, numbers, words); reset, presets and preset save / apply / delete go to their
+ * routes; a bad line sends nothing.
  */
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
@@ -135,12 +140,114 @@ try {
   }
   eq(sent.size, ACTIONS.length, 'every action line maps to its own command');
 
+  // ---- per-recorder start overrides: each setting is configurable from the command line too --------------------------
+  {
+    const r = await one(['call-record', 'start', '--mode', 'both-sides']);
+    eq([r.code, r.reqs[0].body?.command, r.reqs[0].body?.arguments], [0, 'overlay.call-record.start', { mode: 'both-sides' }], 'call-record start --mode both-sides rides along (our own capture)');
+  }
+  {
+    const r = await one(['bg-video', 'start', '--camera', 'front', '--quality', '720p', '--fps', '60', '--bitrate', 'high', '--orientation', 'landscape']);
+    eq([r.code, r.reqs[0].body?.command], [0, 'overlay.bg-video.start'], 'bg-video start with overrides exits 0');
+    eq(r.reqs[0].body?.arguments, { camera: 'front', quality: '720p', fps: '60', bitrate: 'high', orientation: 'landscape' }, 'bg-video start carries camera, quality, fps, bitrate and orientation');
+    yes(!('mic' in (r.reqs[0].body?.arguments || {})) && !('recordMic' in (r.reqs[0].body?.arguments || {})), 'bg-video start never carries the mic track: it is a setting');
+  }
+  for (const argv of [['bg-video', 'start', '--fps', '120'], ['call-record', 'start', '--mode', 'open-samsung-recorder'], ['bg-video', 'start', '--recordMic', 'false']]) {
+    const r = await one(argv);
+    yes(r.code !== 0, `${argv.join(' ')}: a value outside the contract is refused`);
+    eq(r.reqs.length, 0, `${argv.join(' ')} sends nothing`);
+  }
+
   let optional = 0;
   for (const [argv, command] of OPTIONAL) {
     const r = await one(argv);
     if (r.code !== 0 || !r.reqs.length) continue; // not offered by this CLI
     eq([r.reqs[0].method, r.reqs[0].path, r.reqs[0].body?.command], ['POST', `${BASE}/command`, command], `${argv.join(' ')} sends ${command}`);
     optional++;
+  }
+
+  // ---- notifications: the row at the top of the menu ------------------------------------------------------------------
+  const NOTES = {
+    ok: true, $axf: 'overlay-menu-notifications@1', label: 'Notifications', position: 'top', count: 2, unseen: 1, waiting: 1, items: [
+      { id: 'n-2', kind: 'veto', title: 'Restart the console', line: 'Restart the console', time: 'Dec 19, 3:42 PM ET', open: true, waiting: true, seen: false, secondsLeft: 61,
+        buttons: [{ id: 'deny', label: 'Deny' }, { id: 'approve', label: 'Approve' }], outcome: '' },
+      { id: 'n-1', kind: 'alert', title: 'Build finished', line: 'Build finished', time: 'Dec 19, 3:40 PM ET', open: false, waiting: false, seen: true, buttons: [], outcome: 'OK.' },
+    ],
+  };
+  {
+    answer = { status: 200, body: NOTES };
+    const r = await one(['notifications']);
+    eq(r.code, 0, `notifications exits 0 (stderr: ${r.stderr.slice(0, 300)})`);
+    eq([r.reqs.length, r.reqs[0].method, r.reqs[0].path, r.reqs[0].query], [1, 'GET', `${BASE}/notifications`, ''], 'notifications reads GET /overlay-menu/notifications');
+    yes(/1 not seen, 2 in all, 1 waiting/.test(r.stdout), 'the count not seen leads');
+    const lines = r.stdout.trim().split('\n');
+    yes(lines[1].startsWith('•') && /Dec 19, 3:42 PM ET/.test(lines[1]) && /runs in 61 s/.test(lines[1]) && /Deny \/ Approve/.test(lines[1]) && lines[1].endsWith('n-2'), 'an open veto: not seen, its Eastern time, its countdown, its buttons, its id');
+    yes(!lines[2].startsWith('•') && /\(OK\.\)/.test(lines[2]), 'a finished one: seen, and what became of it');
+    answer = { status: 200, body: NOTES };
+    const l = await one(['notifications', '--limit', '5']);
+    eq([l.code, l.reqs[0].path, l.reqs[0].query], [0, `${BASE}/notifications`, '?limit=5'], '--limit rides along');
+  }
+  for (const [argv, path, body, said] of [
+    [['notifications', 'seen'], '/notifications/seen', {}, { ...NOTES, unseen: 0, marked: 1 }],
+    [['notifications', 'seen', 'n-2', 'n-1'], '/notifications/seen', { ids: ['n-2', 'n-1'] }, { ...NOTES, unseen: 0, marked: 1 }],
+    [['notifications', 'dismiss', 'n-1'], '/notifications/n-1/dismiss', {}, { ...NOTES, dismissed: 'n-1' }],
+    [['notifications', 'clear'], '/notifications/clear', {}, { ...NOTES, cleared: 1, kept: 1 }],
+  ]) {
+    answer = { status: 200, body: said };
+    const r = await one(argv);
+    const line = argv.join(' ');
+    eq([r.code, r.reqs.length], [0, 1], `${line} exits 0 with one request (stderr: ${r.stderr.slice(0, 300)})`);
+    eq([r.reqs[0].method, r.reqs[0].path, r.reqs[0].body], ['POST', `${BASE}${path}`, body], `${line} posts to ${path}`);
+    eq(r.reqs[0].auth, `Bearer ${TOKEN}`, `${line} sends the console token`);
+    yes(/marked 1 seen|dismissed n-1|cleared 1, 1 still waiting/.test(r.stdout), `${line} says what it did`);
+  }
+  for (const argv of [['notifications', 'dismiss'], ['notifications', 'dismiss', 'a', 'b'], ['notifications', 'clear', 'n-1'], ['notifications', 'approve', 'n-2'],
+    ['notifications', 'act', 'n-2', 'deny'], ['notifications', '--limit', 'lots']]) {
+    const r = await one(argv);
+    yes(r.code !== 0, `${argv.join(' ')} exits non-zero`);
+    eq(r.reqs.length, 0, `${argv.join(' ')} sends nothing: no line presses a notification's button`);
+  }
+
+  // ---- look: the overlay's own settings (what holding the overlay opens) -------------------------------------------------
+  const LOOK = {
+    ok: true, $axf: 'overlay-look@1', preset: '', changed: ['look.shape'],
+    catalog: { 'phoneConnect.overlay.look.shape': { key: 'phoneConnect.overlay.look.shape', path: 'look.shape' }, 'phoneConnect.overlay.behavior.haptics': { key: 'phoneConnect.overlay.behavior.haptics', path: 'behavior.haptics' } },
+    flat: { 'phoneConnect.overlay.look.shape': 'pill', 'phoneConnect.overlay.behavior.haptics': true },
+  };
+  {
+    answer = { status: 200, body: LOOK };
+    const r = await one(['look']);
+    eq([r.code, r.reqs.length, r.reqs[0].method, r.reqs[0].path], [0, 1, 'GET', `${BASE}/look`], 'look reads GET /overlay-menu/look');
+    const lines = r.stdout.trim().split('\n');
+    yes(/1 changed from the default/.test(lines[0]) && /^• look\.shape\s+pill$/.test(lines[1]) && /^\s+behavior\.haptics\s+true$/.test(lines[2]), 'every setting with its value, a changed one marked');
+    answer = { status: 200, body: { ok: true, $axf: 'overlay-look-presets@1', preset: 'loud', presets: [{ id: 'loud', label: 'Loud', scope: 'all', builtin: true }, { id: 'colors-mono', label: 'Mono', scope: 'colors', builtin: true }, { id: 'mine', label: 'Mine', scope: 'all', builtin: false }] } };
+    const p = await one(['look', 'presets']);
+    eq([p.code, p.reqs[0].method, p.reqs[0].path], [0, 'GET', `${BASE}/look/presets`], 'look presets reads GET /overlay-menu/look/presets');
+    const pl = p.stdout.trimEnd().split('\n');
+    yes(pl[0].startsWith('• loud') && /colours only/.test(pl[1]) && /\(saved\)/.test(pl[2]), 'the loaded preset is marked, a colour set and a saved one are said');
+  }
+  for (const [argv, method, path, body, said, says] of [
+    [['look', 'set', 'look.shape', 'pill'], 'PUT', '/look', { 'look.shape': 'pill' }, LOOK, /Overlay settings/],
+    [['look', 'set', 'look.opacity', '75', 'behavior.haptics', 'false', 'colors.background', 'accent', 'behavior.idleAfter', '5s'], 'PUT', '/look',
+      { 'look.opacity': 75, 'behavior.haptics': false, 'colors.background': 'accent', 'behavior.idleAfter': '5s' }, LOOK, /Overlay settings/],
+    [['look', 'reset'], 'POST', '/look/reset', {}, { ...LOOK, reset: 'all' }, /reset everything to default/],
+    [['look', 'reset', 'colors'], 'POST', '/look/reset', { group: 'colors' }, { ...LOOK, reset: 'colors' }, /reset colors to default/],
+    [['look', 'preset', 'save', 'My', 'pill'], 'POST', '/look/presets', { name: 'My pill' }, { ...LOOK, saved: 'my-pill', preset: 'my-pill' }, /saved preset my-pill/],
+    [['look', 'preset', 'apply', 'glass-pill'], 'POST', '/look/presets/glass-pill/apply', {}, { ...LOOK, applied: 'glass-pill', preset: 'glass-pill' }, /loaded preset glass-pill/],
+    [['look', 'preset', 'delete', 'my-pill'], 'POST', '/look/presets/my-pill/delete', {}, { ...LOOK, deleted: 'my-pill' }, /deleted preset my-pill/],
+  ]) {
+    answer = { status: 200, body: said };
+    const r = await one(argv);
+    const line = argv.join(' ');
+    eq([r.code, r.reqs.length], [0, 1], `${line} exits 0 with one request (stderr: ${r.stderr.slice(0, 300)})`);
+    eq([r.reqs[0].method, r.reqs[0].path, r.reqs[0].body], [method, `${BASE}${path}`, body], `${line} goes to ${method} ${path}`);
+    eq(r.reqs[0].auth, `Bearer ${TOKEN}`, `${line} sends the console token`);
+    yes(says.test(r.stdout), `${line} says what it did`);
+  }
+  for (const argv of [['look', 'set'], ['look', 'set', 'look.shape'], ['look', 'set', 'shape', 'pill'], ['look', 'reset', 'sounds'], ['look', 'reset', 'look', 'colors'],
+    ['look', 'preset'], ['look', 'preset', 'save'], ['look', 'preset', 'apply'], ['look', 'preset', 'apply', 'a', 'b'], ['look', 'presets', 'x'], ['look', 'wipe']]) {
+    const r = await one(argv);
+    yes(r.code !== 0, `${argv.join(' ')} exits non-zero`);
+    eq(r.reqs.length, 0, `${argv.join(' ')} sends nothing`);
   }
 
   // ---- bad lines: refused, nothing sent ---------------------------------------------------------------------------------

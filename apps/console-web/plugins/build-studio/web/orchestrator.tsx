@@ -55,7 +55,9 @@ export function OrchestratorTab() {
     { id: 'when', label: 'Date and time', width: W(30), sortable: true, sortValue: (r) => ts(r.statusAt),
       render: (r) => <Cell head={shortStamp(r.statusAt)} a={`${STATUS[r.status]?.label ?? r.status} since then`} b={ago(r.statusAt) || ' '} title={`Entered ${STATUS[r.status]?.label ?? r.status} ${stamp(r.statusAt)}`} /> },
     { id: 'model', label: 'Model', width: W(20), sortable: true, sortValue: (r) => r.model,
-      render: (r) => <Cell head={r.model ? <ModelBadge model={r.model} compact /> : 'Any'} a={r.priority || 'no priority'} b={[...new Set(r.steps.map((x) => x.model).filter(Boolean))].map(cap).join(', ') || ' '} /> },
+      // the build's pick by hand (else the splitter picks per step), then how many steps run on each model as they stand
+      render: (r) => <Cell head={r.model ? <ModelBadge model={r.model} compact /> : 'Splitter picks'} a={Object.entries(r.models?.runs ?? {}).map(([m, n]) => `${n} ${cap(m)}`).join(' · ') || 'no steps'}
+        b={(() => { const n = r.steps.filter((x) => x.model).length; return n ? `${n} step${n === 1 ? '' : 's'} picked by hand` : r.priority || ' '; })()} /> },
     { id: 'steps', label: 'Steps', width: W(22), sortable: true, sortValue: (r) => r.steps.length ? r.stepsDone / r.steps.length : 0,
       render: (r) => <Cell head={`${r.stepsDone}/${r.steps.length}`} a={`${r.steps.filter((x) => x.status === 'running').length} running`} b={`${r.steps.filter((x) => x.status === 'failed').length} failed`} /> },
     { id: 'timer', label: 'Timer', width: W(24), sortable: true, sortValue: (r) => ts(r.startedAt || r.sentAt || r.statusAt),

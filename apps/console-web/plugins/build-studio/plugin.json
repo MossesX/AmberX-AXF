@@ -16,6 +16,7 @@
     "dialog:build-studio.move-step",
     "dialog:build-studio.confirm",
     "dialog:build-studio.quick-settings",
+    "dialog:build-studio.models",
     "service:build-studio@1",
     "service:plans@1"
   ],
@@ -187,6 +188,19 @@
         "id": "step-done",
         "title": "Mark a step done or not",
         "description": "Mark a step done or not: {id, step, done?} (no `done` toggles it)."
+      },
+      {
+        "route": "GET /models",
+        "id": "models",
+        "title": "The Model dialog's data for one plan or build",
+        "description": "The Model dialog's data for one plan or build (`id`: its id or words of its title): the build's pick and, for every step, the model it runs on, who decided (step = picked by hand, build = the build's pick, auto = the splitter), the splitter's suggestion and why.",
+        "readOnly": true
+      },
+      {
+        "route": "POST /models-assign",
+        "id": "models-assign",
+        "title": "Assign models by hand",
+        "description": "Assign models by hand: {id, build?: fable | opus | auto, steps?: {step id, number or words: fable | opus | auto}}. `build` is the default for the whole build, a step's pick overrides it, and any pick by hand wins over the splitter's own pick (auto = no pick: the splitter decides). A build that was already split is split again with the assignments; a step that is running or has run keeps its model."
       },
       {
         "route": "POST /send",

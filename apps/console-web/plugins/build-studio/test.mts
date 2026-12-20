@@ -14,7 +14,7 @@ import { ANIM_SERVICE, MENUS_SERVICE, animAttrs, animProvider, buildKey, contrib
 import { slotView, slotViews } from './web/slotinfo.ts';
 import { STATUS_ORDER, defaultOrder, dropPlace, hiddenDiffers, nextHidden, queuePlaces, queuedAt, raisedLimit, shortStamp, statusRank, timesLine } from './web/orchorder.ts';
 import { QUICK, QUICK_DEFAULT, QUICK_GROUPS, allQuick, bindQuickSource, nextPicked, pickedQuick, quickById, quickEntry, registryQuick, screenLinks, settingsSubmenu, type QuickView } from './web/settingsmenu.ts';
-import { BIT_TONES, STEP_TONE, findStep, openKey, openSteps, overTime, rowClick, runMarks, setAll, setOpen, slotOf, stepBits, stepStatus } from './web/steprows.ts';
+import { AUTO, BIT_TONES, STEP_TONE, draftCount, draftModel, findStep, modelLocked, modelMenu, modelText, openKey, openSteps, overTime, rowClick, runMarks, setAll, setOpen, slotOf, stagePick, stepBits, stepStatus } from './web/steprows.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 let ok = 0;
@@ -280,6 +280,56 @@ check(/collapsible/.test(pickSrc) && /<Checkbox/.test(pickSrc) && /getRevision/.
   const orch = readFileSync(join(HERE, 'web/orchestrator.tsx'), 'utf8');
   check(/onMove=/.test(orch) && /dropPlace\(/.test(orch) && /setting:build-studio\.queue-limit/.test(orch) && QUICK.some((x) => x.id === 'queue-limit'),
     'drag reorders the queue; Queue limit is a console-control setting and in the Customize menu picker');
+}
+
+// model assignment (Brett, Dec 19 2026): the context menu on a build and on a step opens the Model dialog; the dialog
+// lists every step with the suggested model and why; picks are staged, a pick by hand wins over the splitter's
+{
+  const auto = (model: string, why: string) => ({ model, source: 'auto', why, suggested: model, suggestedWhy: why });
+  const b = {
+    id: 'b9', title: 'Models', model: '', stage: 'pipeline', canAssign: true, steps: [
+      { id: 's1', title: 'Rename the labels', status: 'done', model: '', runsOn: auto('opus', '"renam" clearly doesn\'t need Fable') },
+      { id: 's2', title: 'Change the schema', status: 'running', model: '', runsOn: auto('fable', '"schema" might need Fable') },
+      { id: 's3', title: 'Wire the page', status: 'todo', model: '', runsOn: auto('fable', 'unsure, so Fable') },
+    ],
+  };
+  const onBuild = modelMenu(b);
+  check(onBuild[0].action === 'build-studio.models:b9' && onBuild.slice(1).map((e) => e.action).join() === 'build-studio.model:b9:fable,build-studio.model:b9:opus',
+    'context menu on a build: Model assignment opens the Model dialog for that build, then the entire-build picks');
+  const onStep = modelMenu(b, b.steps[2]);
+  check(onStep[0].action === 'build-studio.models:b9:s3' && onStep.slice(1).map((e) => e.action).join() === 'build-studio.step-model:b9:s3:fable,build-studio.step-model:b9:s3:opus',
+    'context menu on a step: Model assignment opens the Model dialog on that step of its build, then that step\'s picks');
+  check(modelMenu(b, b.steps[1]).length === 1 && modelMenu(b, b.steps[0]).length === 1 && modelLocked(b, b.steps[1]) && !modelLocked({ ...b, stage: 'plan' }, b.steps[0]),
+    'a step that is running or has run offers the dialog only (it keeps its model); a plan\'s steps are never locked');
+  check(modelMenu({ ...b, canAssign: false }).length === 0 && modelMenu({ ...b, canAssign: false }, b.steps[2]).length === 0, 'nothing left to run (landing, landed): no Model assignment in the menu');
+  check(modelMenu({ ...b, model: 'opus' }).slice(1).map((e) => e.id).join() === 'm-auto,m-fable', 'the pick already set is not offered again; auto (the splitter picks) is, once a model is set by hand');
+  const ctx = readFileSync(join(HERE, 'web/ctxmenu.tsx'), 'utf8');
+  const idx = readFileSync(join(HERE, 'web/index.tsx'), 'utf8');
+  const dlg = readFileSync(join(HERE, 'web/steps.tsx'), 'utf8');
+  check(/sub\('models', 'Model assignment'/.test(ctx) && (ctx.match(/modelItems\(it\)/g) ?? []).length === 1 && (ctx.match(/modelItems\(it, st\)/g) ?? []).length === 2,
+    'the Model assignment submenu is on a plan or build, on a plan\'s step and on a build\'s step (Plans and the Orchestrator)');
+  check(/actions\.register\('build-studio\.models',/.test(idx) && /startModels\(it, step\); rt\.openDialog\(DIALOGS\.models/.test(idx) && /\[DIALOGS\.models\]: \{ title: 'Model assignment'/.test(idx),
+    'build-studio.models opens the Model dialog (a registered dialog) on the build clicked, or the build of the step clicked');
+  check(['build-studio.model', 'build-studio.step-model', 'build-studio.models-scope', 'build-studio.models-pick', 'build-studio.models-apply', 'build-studio.models-cancel'].every((a) => idx.includes(`actions.register('${a}',`)),
+    'every tap in the dialog and the menu is a registered action (voice, REST, MCP)');
+  check(/label: 'Select for entire build'/.test(dlg) && /label: 'Select for step'/.test(dlg) && /<TabGroup<Scope> id="build-studio\.models\.scope"/.test(dlg) && /it\.steps\.map\(\(st, i\)/.test(dlg)
+    && /Suggested: <b>\{modelName\(st\.runsOn\?\.suggested/.test(dlg) && /st\.runsOn\.suggestedWhy/.test(dlg) && /it\.models\?\.suggestedWhy/.test(dlg),
+    'the dialog has Select for entire build and Select for step, lists every step, and shows the suggested model and why for each and for the build');
+  check(/id: 'model', label: 'Model'/.test(dlg) && /SOURCE_WORDS\[st\.runsOn\.source\]/.test(dlg), 'each step\'s Model column shows the model it runs on and who decided');
+  // staging picks: what Assign will send
+  let d = { id: 'b9', steps: {} as Record<string, string> } as { id: string; build?: string; steps: Record<string, string> };
+  check(draftCount(d) === 0 && draftModel(d, b, b.steps[2]).model === 'fable' && draftModel(d, b, b.steps[2]).source === 'auto', 'nothing picked: every step runs on the splitter\'s pick');
+  d = stagePick(d, b, 'build', 'opus');
+  check(d.build === 'opus' && draftCount(d) === 1 && b.steps.every((st) => draftModel(d, b, st).model === 'opus' && draftModel(d, b, st).source === 'build'), 'a pick for the entire build is the default for every step');
+  d = stagePick(d, b, '3', 'fable');
+  check(d.steps.s3 === 'fable' && draftCount(d) === 2 && draftModel(d, b, b.steps[2]).model === 'fable' && draftModel(d, b, b.steps[2]).source === 'step' && draftModel(d, b, b.steps[0]).model === 'opus',
+    'a pick for one step (by its number) overrides the build\'s pick; the other steps keep the build\'s');
+  d = stagePick(stagePick(d, b, 's3', AUTO), b, 'build', AUTO);
+  check(draftCount(d) === 0 && d.build === undefined, 'picking what is already saved again stages nothing (Assign sends only real changes)');
+  check(stagePick(d, b, 'nope', 'opus') === d, 'a step that is not in the build stages nothing');
+  check(modelText({ model: '', runsOn: { ...b.steps[1].runsOn, source: 'auto' } }) === 'Fable · splitter\'s pick' && modelText({ model: 'opus', runsOn: { model: 'opus', source: 'step', why: '', suggested: 'fable', suggestedWhy: '' } }) === 'Opus · picked for this step'
+    && stepBits({ ...plan.steps[3], runsOn: { model: 'opus', source: 'build', why: '', suggested: 'fable', suggestedWhy: '' } }, { now }).some((x) => x.id === 'model' && x.text === 'Opus · the build\'s pick' && x.tone === 'accent'),
+    'a step row says the model it runs on and who decided: the splitter, the build\'s pick or a pick for this step');
 }
 
 console.log(`build-studio self-test: ${ok} checks passed`);

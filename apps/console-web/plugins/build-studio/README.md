@@ -29,6 +29,19 @@ plug-in. The pipeline, Plan Studio, and the orchestrator, one plug-in."). Replac
 - The namespace starts in `local` mode like every new one; cut it over with
   `node framework/cli/data-mode.mjs set plugins/build-studio cutover` once axf-data has the tables.
 
+## Model assignment
+
+The splitter picks **Fable or Opus for every step** (Brett, Dec 19 2026): model-policy@1's one word list read over the
+step's title and text, Fable wherever the step might need it (`model.py` → `advise_model`, `step_model`). A pick made by
+hand wins: for one step (`step.model`), else for the whole build (`item.model`, the build's default), else the
+splitter's pick. Right-click or long-press a plan, a build or any step → **Model assignment** → the Model dialog:
+"Select for entire build" and "Select for step", every step listed with the suggested model and why. Assigning on a
+build that was already split splits it again with the assignments (PIPELINE.md §1). The same through REST and MCP
+(`GET models`, `POST models-assign`), the actions `build-studio.models`, `build-studio.model`, `build-studio.step-model`
+(and `models-scope` / `models-pick` / `models-apply` / `models-cancel` for the open dialog), and voice ("use fable for
+step 3 of X", "set the model of X to opus", "let the splitter pick for X"). Every step's Model column says the model it
+runs on and who decided.
+
 ## Type and App
 
 Every plan carries a **type** (`fix`, `feature`, `new-app`; contract.json → `types`) and an **app** (`framework`,

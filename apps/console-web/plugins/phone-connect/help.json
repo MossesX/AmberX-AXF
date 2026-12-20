@@ -78,33 +78,176 @@
         "kind": "button"
       },
       {
+        "target": "axhub-user",
+        "title": "axHub user",
+        "text": "The axHub admin account the console signs in to axHub with to read what waits for you, so approvals and veto countdowns pop up on your phone with no console open. Only you can set it, here.",
+        "kind": "field"
+      },
+      {
+        "target": "password",
+        "title": "Password",
+        "text": "That axHub account's password. It is kept in the console's credential store on the server and never shown again, logged or sent anywhere but axHub.",
+        "kind": "field"
+      },
+      {
+        "target": "save-sign-in",
+        "title": "Save sign-in",
+        "text": "Tries the axHub sign-in against axHub and saves it when axHub takes it. A sign-in axHub refuses is not saved. Once saved, new approvals reach the phone within a few seconds.",
+        "kind": "button"
+      },
+      {
         "target": "open-phone-menu",
         "title": "Open phone menu",
         "text": "Drops the overlay menu down on the paired phone, showing mic mute, call record, background video and background audio. Greyed out while the phone is offline.",
         "kind": "button"
       },
       {
-        "target": "how-the-record-call-button-records",
-        "title": "How the Record call button records",
-        "text": "How the overlay's Record call button records a call: speaker plus mic (the phone records its own mic while the call plays on the speaker) or opening Samsung's call recorder. The notes below say what each way records and what it cannot.",
+        "target": "notifications",
+        "title": "Notifications",
+        "text": "The row at the top of the overlay menu. The badge is how many you have not seen. Tap it to drop the list down, newest first, times in Eastern; opening it marks them seen. Tap a notification to read all of it. Its own buttons are right there: Approve or Deny on an approval, the countdown with Deny on a veto, a question's own answers.",
+        "kind": "button"
+      },
+      {
+        "target": "clear-all",
+        "title": "Clear all",
+        "text": "Takes every notification off the list. The ones still waiting for your answer (an approval, a running veto, an open question) stay until you answer them.",
+        "kind": "button"
+      },
+      {
+        "target": "dismiss",
+        "title": "Dismiss",
+        "text": "Takes this one notification off the list. It is not shown on one that still waits for your answer.",
+        "kind": "button"
+      },
+      {
+        "target": "how-record-call-records",
+        "title": "How Record call records",
+        "text": "How the overlay's Record call button records a call. Both sides (our capture) is the default: our own AmberX call-capture helper on the phone records your voice and the other person together into one file — no Cube ACR, no Samsung recorder, no tone to the other side — and the file lands in Media Drop. Turn the helper on on the phone. Speaker and mic is the fallback that needs no helper: it records the other side only on speakerphone. The notes below say what each way records and what it cannot.",
         "kind": "field"
       },
       {
-        "target": "camera",
-        "title": "Camera",
+        "target": "background-video-camera",
+        "title": "Background video camera",
         "text": "Which camera the background video recorder uses: back or front.",
         "kind": "field"
       },
       {
-        "target": "quality",
-        "title": "Quality",
-        "text": "The resolution the background video recorder records at: 720p, 1080p or 4K. Higher quality makes larger files.",
+        "target": "background-video-resolution",
+        "title": "Background video resolution",
+        "text": "The resolution the background video recorder records at: 720p, 1080p or 4K. Higher resolution makes larger files.",
+        "kind": "field"
+      },
+      {
+        "target": "background-video-frame-rate",
+        "title": "Background video frame rate",
+        "text": "Frames per second for background video: 24, 30 or 60. Higher is smoother and makes larger files.",
+        "kind": "field"
+      },
+      {
+        "target": "background-video-quality-bitrate",
+        "title": "Background video quality (bitrate)",
+        "text": "How hard the background video recorder compresses: auto, low or high. High keeps more detail in larger files.",
+        "kind": "field"
+      },
+      {
+        "target": "background-video-orientation",
+        "title": "Background video orientation",
+        "text": "How the background video is oriented: auto (follow the phone), portrait or landscape.",
+        "kind": "field"
+      },
+      {
+        "target": "record-the-mic-with-the-video",
+        "title": "Record the mic with the video",
+        "text": "On: the background video records your microphone too. Off: video only. Only this switch sets it; no command can.",
+        "kind": "toggle"
+      },
+      {
+        "target": "background-video-saves-to",
+        "title": "Background video saves to",
+        "text": "Where background video recordings are saved. They land in Media Drop.",
+        "kind": "field"
+      },
+      {
+        "target": "background-video-max-length-split",
+        "title": "Background video max length / split",
+        "text": "Split a long background video into parts of this length, or off for one file: 5m, 15m, 30m or 1h.",
+        "kind": "field"
+      },
+      {
+        "target": "background-audio-quality-bitrate",
+        "title": "Background audio quality (bitrate)",
+        "text": "How hard the background audio recorder compresses: low or high. High keeps more detail in larger files.",
+        "kind": "field"
+      },
+      {
+        "target": "background-audio-format",
+        "title": "Background audio format",
+        "text": "The file format the background audio recorder writes: m4a, wav or opus.",
+        "kind": "field"
+      },
+      {
+        "target": "background-audio-saves-to",
+        "title": "Background audio saves to",
+        "text": "Where background audio recordings are saved. They land in Media Drop.",
+        "kind": "field"
+      },
+      {
+        "target": "background-audio-max-length-split",
+        "title": "Background audio max length / split",
+        "text": "Split a long background audio recording into parts of this length, or off for one file: 15m, 30m or 1h.",
         "kind": "field"
       },
       {
         "target": "dialog:phone-connect.popup",
         "title": "Phone pop-up",
         "text": "A question a feature sent to your phone, with its own buttons. Tap one to answer; it goes straight back to whoever asked. With no answer before the time runs out, the pop-up's default is used. Approvals and vetoes are still decided on the phone's approval prompt."
+      },
+      {
+        "target": "overlay-settings",
+        "title": "Overlay settings",
+        "text": "Opens the overlay's own settings: its look (shape, size, icon, opacity, corners, background, blur, border, shadow, light or dark, skin), colors, position, animations and behavior, with presets and Reset to default. Holding the overlay opens the same dialog; a short tap still drops its menu down. Every change shows on the overlay at once and reaches the phone with its settings.",
+        "kind": "button"
+      },
+      {
+        "target": "the-overlay",
+        "title": "The overlay",
+        "text": "The phone's overlay, drawn from its settings. Tap it to drop its menu down, as on the phone. Hold it (or right-click it) to open Overlay settings."
+      },
+      {
+        "target": "preset",
+        "title": "Preset",
+        "text": "Loads a preset. A whole look replaces every overlay setting; a colour set (colors only) changes just the colors. Built-in ones are always there; the ones you saved are marked (saved). \"My own mix\" means the settings were changed by hand since a preset was loaded.",
+        "kind": "field"
+      },
+      {
+        "target": "save-this-look-as",
+        "title": "Save this look as",
+        "text": "The name for a new preset. Saving under a name you already used replaces that preset. A built-in preset's name cannot be used.",
+        "kind": "field"
+      },
+      {
+        "target": "save-preset",
+        "title": "Save preset",
+        "text": "Saves every overlay setting as it is now under the name in the box, so you can load it back later. Up to 24 saved presets.",
+        "kind": "button"
+      },
+      {
+        "target": "delete-preset",
+        "title": "Delete preset",
+        "text": "Deletes the saved preset that is loaded now. The overlay keeps its look. Built-in presets cannot be deleted.",
+        "kind": "button"
+      },
+      {
+        "target": "reset-to-default",
+        "title": "Reset to default",
+        "text": "Puts every overlay setting back to its default, after a confirm. Saved presets stay. Each section has its own Reset for just that section.",
+        "kind": "button"
+      },
+      {
+        "target": "reset",
+        "title": "Reset",
+        "text": "Puts this section's settings back to their defaults, after a confirm. The other sections and your saved presets stay as they are.",
+        "kind": "button"
       }
     ],
     "intros": []

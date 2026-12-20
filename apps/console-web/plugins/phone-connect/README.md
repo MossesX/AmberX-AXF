@@ -17,6 +17,17 @@ Also (build phone-connect-popups, Nov 21 2026):
   approvals-relay@1 `pending()` every 5 s while a phone is online, and pushes each new approval or veto countdown once.
   It works with no console open. Needs the relay's owner sign-in (`AXF_HUB_RELAY_USER` / `AXF_HUB_RELAY_PASSWORD`);
   `status.approvals` says what the last pass did.
+- **The axHub sign-in is set in settings** (Dec 20 2026). Without it the watcher sees nothing (`no_credential`). Brett
+  types an axHub admin account in Settings → Plugins → Phone Connect → Features → axHub sign-in; `POST settings
+  {hubSignIn: {user, password}}` takes it only from his own signed-in browser (personOnly, never the console token),
+  tries it against axHub, and keeps it in the console's credential store (`secrets.env`, 0600, loaded into the
+  environment). A sign-in axHub refuses is not saved; the password is never returned, logged or put in plugin data.
+  `status.hubSignIn` / `GET settings` say `{set, user, source}`; `{hubSignIn: {clear: true}}` removes it.
+- **Approvals and vetoes pop in the overlay** (Dec 20 2026). Each one also opens the console's pop-up page in the
+  phone's overlay: Approve / Deny, and for a veto its live countdown with Deny (Approve now and Shelve when the hub
+  offers them). The tap is decided by axHub through the console's deciding seams in his own browser (the approvals
+  relay), then recorded on the pop-up (`POST popups/{id}/answer {button, relay}`, personOnly); a tap the hub did not
+  take leaves it open with why and an Open on axHub button. An approval decided elsewhere closes its pop-up.
 - **Follow Amber on the phone.** `axf.phone@1` `follow(address)`; the `follow` feature switch, on by default.
 - **`GET presence` (MCP `phone_status`).** Paired, online, last check-in, and whether the link needs a re-pair.
 

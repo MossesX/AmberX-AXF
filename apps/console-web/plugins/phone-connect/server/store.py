@@ -91,6 +91,19 @@ def paired() -> list[dict]:
     return [d for d in devices() if d.get("state") == "paired"]
 
 
+def archive_device(d: dict, why: str, by: dict, at: str) -> dict:
+    """Retire a pairing without deleting it: the record stays in place (name, history, capability state) with its key
+    switched off and an `archived` note, so it shows as retired and is never a target again. The dead key's hash stays
+    so that phone is told to pair again (`revoked`), not treated as a stranger."""
+    tok = d.get("token") if isinstance(d.get("token"), dict) else {}
+    return save_device({**d, "state": "revoked", "token": None, "revokedAt": at, "updatedAt": at,
+                        "revokedHash": tok.get("hash") or d.get("revokedHash", ""), "archived": {"at": at, "why": why, "by": by}})
+
+
+def archived() -> list[dict]:
+    return [d for d in devices() if isinstance(d.get("archived"), dict)]
+
+
 # ---- pairings
 
 def pairing(code: str) -> dict | None:
@@ -252,6 +265,19 @@ def save_popup(p: dict) -> dict:
     with LOCK:
         _pd().write_json(f"popups/{p['id']}.json", p)
     return p
+
+
+def mark_popups(ids: list[str], field: str, at: str) -> list[str]:
+    """Stamp `field` (seenAt / dismissedAt: the overlay menu's Notifications list) on the pop-ups that lack it, each
+    read again under the lock so an answer saved meanwhile is kept. The ids it stamped."""
+    done: list[str] = []
+    with LOCK:
+        for pid in ids:
+            p = popup(pid)
+            if p and not p.get(field):
+                save_popup({**p, field: at})
+                done.append(pid)
+    return done
 
 
 def log(entry: dict[str, Any]) -> None:
