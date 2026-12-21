@@ -49,3 +49,16 @@ behind `james` displays as "Admin").
    own 10-minute `axp_hub_landing_admin_first` cookie, so every hub-backed save after sign-in
    (`PUT /data/shared/settings/looks/axf-console.json`) gets 401 and the console APIs answer 403. The
    new-password screen shows; whether it saves was not tried on live.
+
+## p-9d0e29a4's fix (16307e46a): live, and not the cause (checked 12:10 UTC)
+
+- Merged into this build. Live in **axhub-james-web**: the served bundle `/opt/axf-console-dist/assets/index-CgFDVKo1.js`
+  carries the fix's new strings (container built 04:21 UTC). **axhub-james** is the axHub server (no console bundle);
+  the fix doesn't apply there.
+- It did not cause or worsen the break. It only changes where the landing page opens on the client
+  (`rt.navigateHere` = a state set, no save) and what shows when the sign-in check fails.
+- The `PUT /data/shared/settings/looks/axf-console.json` 401s come from the console's app-look save on every page
+  load that has no `axhub_session`, including loads **before** any sign-in (04:22:18 and 11:50:54, ahead of the
+  sign-ins at 04:22:53 and 11:50:56). They follow from the missing hub session (admin path above), not from landing.tsx.
+- The single `GET /auth/first` → 303 (06:48:10) is the axHub server's own route; it did not recur in the 04:22 or
+  11:50–11:52 sign-ins, all 200.
