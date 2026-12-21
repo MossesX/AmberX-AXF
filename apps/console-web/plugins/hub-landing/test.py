@@ -1298,6 +1298,18 @@ for _ in range(5):
 check(sum(1 for c in hub_calls if c[1] == "/auth/api/session") == session_asks, "the hub is asked about that cookie once, not on every request")
 fdp = through_wall(ph, "GET", WP + "/front-door").json()
 check(fdp["signedIn"] is False and fdp["mustChange"] is True and fdp["ticket"] and fdp["passwordMin"] == 10, "the page opens on the new-password form right away")
+
+# The same two cookies on James's sign-in (Dec 21 2026): after james / password his browser carries this hub's own session
+# and Brett's hub's cookie under the one name, in either order. The page reads the one that is a session here, so he is
+# signed in, never sent back to the sign-in page.
+HUB_SESSIONS["james-beside-brett"] = "u-james"
+_wall_origin, os.environ["AXF_MCP_HUB_URL"] = os.environ["AXF_MCP_HUB_URL"], fake_hub  # the session is asked of the hub itself
+for order in (("bretts-own-hub-session", "james-beside-brett"), ("james-beside-brett", "bretts-own-hub-session")):
+    two = TestClient(app)
+    d = two.get(FD, headers={"cookie": "; ".join(f"axhub_session={c}" for c in order)}).json()
+    check(d["signedIn"] is True and d["as"] == "hub" and d["user"] == "james",
+          f"James is signed in with another hub's cookie beside his own ({'that one' if order[0].startswith('brett') else 'his own'} first)")
+os.environ["AXF_MCP_HUB_URL"] = _wall_origin
 check(through_wall(ph, "GET", WP).status_code == 200 and through_wall(ph, "GET", WP + "/files").status_code == 403, "with the page document and nothing of James's")
 for bad, why in (("short", "10 characters"), ("admin", "10 characters"), ("Admin     ", "space"), ("    admin ", "space"), (" long-enough-pw", "space")):
     x = through_wall(ph, "POST", WP + "/admin/password", json={"ticket": fdp["ticket"], "password": bad, "confirm": bad})

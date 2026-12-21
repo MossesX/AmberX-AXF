@@ -62,3 +62,20 @@ behind `james` displays as "Admin").
   sign-ins at 04:22:53 and 11:50:56). They follow from the missing hub session (admin path above), not from landing.tsx.
 - The single `GET /auth/first` → 303 (06:48:10) is the axHub server's own route; it did not recur in the 04:22 or
   11:50–11:52 sign-ins, all 200.
+
+## The real cause and the fix (12:45 UTC)
+
+- **Two `axhub_session` cookies.** Brett's main hub sets its session cookie for all of `.amberxai.com`
+  (`AXHUB_COOKIE_DOMAIN`), so a browser signed in there (his phone) also sends it to james.amberxai.com,
+  beside James's hub's own cookie, and sends the older one first. axHub's `cookieValue` read only the first,
+  so right after james / password set the session, `/auth/first` and the wall saw Brett's foreign cookie and sent
+  the browser back to `/auth/login` (the 06:48:10 POST 303 → GET `/auth/first` 303 in 1 ms). A clean headless
+  browser has no foreign cookie, which is why today's runs saw 200s. The console side (`password_reset._session`,
+  `login_guard.hub_user`) read only one too (Starlette: the last).
+- **axHub** (MossesX/axHub#53): every value is tried; the one that is a session on this hub wins (`/auth/first`,
+  the wall, OAuth consent, sign-out). James's hub needs a rebuild after it merges.
+- **hub-landing** (this build): `hub_cookies()` collects every value and `_session` asks the hub about each one, so
+  the front door, two-step and password pages see James as signed in whatever the order.
+- admin / admin already survives the foreign cookie (test "the real cause of admin / admin bouncing back"): the
+  new-password form shows, and setting it lands on the admin panel. The 401 look saves are the console's own
+  background save without a hub session, harmless and unchanged.
