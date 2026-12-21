@@ -106,13 +106,32 @@ def _message(out: dict[str, Any], fallback: str) -> str:
 def _session(request: Request) -> tuple[str, str, dict[str, Any]]:
     """(hub origin, session cookie, the hub's session answer); 401 when this browser isn't signed in on the hub."""
     origin = hub_origin(request)
-    cookie = request.cookies.get(COOKIE, "")
-    if not cookie:
+    cookies = hub_cookies(request)
+    if not cookies:
         raise ResetError(401, f"Sign in on the hub first ({origin}/auth/login).")
-    status, s = _hub(origin, "GET", "/auth/api/session", cookie)
-    if status != 200 or not s.get("signedIn"):
-        raise ResetError(401, f"The hub session has ended. Sign in again at {origin}/auth/login.")
-    return origin, cookie, s
+    for cookie in cookies:
+        status, s = _hub(origin, "GET", "/auth/api/session", cookie)
+        if status == 200 and s.get("signedIn"):
+            return origin, cookie, s
+    raise ResetError(401, f"The hub session has ended. Sign in again at {origin}/auth/login.")
+
+
+HUB_COOKIES_MAX = 4
+
+
+def hub_cookies(request: Request) -> list[str]:
+    """Every hub session cookie this browser sent, the one the framework reads first. A browser can send two: Brett's own
+    hub sets its session cookie for every amberxai.com name, so beside this hub's own (host-only) cookie his browser also
+    carries one this hub has never heard of, under the same name and in no fixed order. Reading just one of them signed
+    a fresh sign-in straight out again (Dec 21 2026: james / password, then /auth/first went back to the sign-in page)."""
+    first = request.cookies.get(COOKIE, "")
+    out = [first] if first else []
+    for part in (request.headers.get("cookie") or "").split(";"):
+        name, sep, value = part.partition("=")
+        value = value.strip()
+        if sep and name.strip() == COOKIE and value and value not in out:
+            out.append(value)
+    return out[:HUB_COOKIES_MAX]
 
 
 def _users(origin: str, cookie: str) -> dict[str, Any] | None:

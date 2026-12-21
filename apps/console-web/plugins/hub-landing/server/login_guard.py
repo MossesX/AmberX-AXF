@@ -94,7 +94,7 @@ from .admin_auth import AdminError, LoginIn, first_login, first_ticket, is_admin
 from .admin_auth import login as admin_login
 from .admin_auth import matches as admin_matches
 from .password_reset import COOKIE as HUB_COOKIE
-from .password_reset import ResetError, _session, hub_origin
+from .password_reset import ResetError, _session, hub_cookies, hub_origin
 
 FOLDER = "hub-landing"
 DOC = "two-step.json"
@@ -288,10 +288,10 @@ def _cookie_id(cookie: str) -> str:
 
 def hub_user(request: Request, fresh: bool = False) -> str:
     """The hub account this browser is signed in as ('' when it isn't, or the hub can't say)."""
-    cookie = request.cookies.get(HUB_COOKIE, "")
-    if not cookie:
+    cookies = hub_cookies(request)  # all of them: another hub's cookie can come under the same name
+    if not cookies:
         return ""
-    cid = _cookie_id(cookie)
+    cid = _cookie_id("|".join(cookies))
     hit = _who.get(cid)
     if hit and not fresh and hit[1] > time.time():
         return hit[0]
