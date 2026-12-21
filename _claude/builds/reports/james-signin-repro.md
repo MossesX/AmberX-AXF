@@ -79,3 +79,25 @@ behind `james` displays as "Admin").
 - admin / admin already survives the foreign cookie (test "the real cause of admin / admin bouncing back"): the
   new-password form shows, and setting it lands on the admin panel. The 401 look saves are the console's own
   background save without a hub session, harmless and unchanged.
+
+## Live click-through, passwords submitted (13:35 UTC)
+
+Fresh headless Chromium per sign-in (Playwright, Pixel 7 = phone width) on https://james.amberxai.com, throwaway
+passwords generated in the run and never written down. Both accounts were put back afterwards (below).
+
+| # | Check | Result |
+|---|-------|--------|
+| 1 | admin / admin shows the new-password form | pass: "First admin sign-in: set your own admin password now…" |
+| 2 | setting it lands on the admin panel | pass: `POST landing/admin/password` 200, "Signed in as admin. This is the admin panel…" |
+| 3 | the new admin password works on the next sign-in (new browser) | pass: straight to the admin panel, no new-password form |
+| 4 | admin / admin stops working after that | pass: `/auth/login?err=wrong`, "Wrong username or password." |
+| 5 | james / password asks for a new password | pass: `/auth/first`, "Pick a new password: yours was set by someone else." |
+| 6 | saving it gets James in | pass: `POST /auth/first` 303 → `/`, his console (landing page, clock, banner) |
+| 7 | a wrong password is still refused | pass: "Wrong username or password." (the hub's wording for an invalid sign-in) |
+
+Put back after the run, checked live again with a fresh browser (sign-in only, nothing submitted):
+- **james**: `axhub users passwd james --temporary` with `password` → state "new password due"; james / password
+  shows the new-password page again. Its 3-day temporary window now counts from 13:35 UTC Dec 21.
+- **admin**: `plugins/hub-landing/admin.json` restored from the copy taken before the run
+  (`admin.json.bak-livetest-20261221`, no hash), version bumped to 4 so the test's admin sessions are void;
+  admin / admin shows the first-sign-in form again.
