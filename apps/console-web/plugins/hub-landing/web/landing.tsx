@@ -164,21 +164,45 @@ const linkId = (label: string, taken: string[]): string => {
 };
 const toOf = (raw: string): string => (raw.startsWith('view:') || raw.startsWith('https://') ? raw : raw.startsWith('http://') ? `https://${raw.slice(7)}` : raw.includes('.') ? `https://${raw}` : `view:${raw}`);
 
-/** Opens the landing page at start when the console runs on one of its hosts (james.amberxai.com by default). */
+/** True in a hub's own app (James's: app.ts marks the page), where the landing page is the app's start page. */
+const inHubApp = (): boolean => typeof document !== 'undefined' && document.documentElement.hasAttribute(APP_ATTR);
+
+/**
+ * Open the landing page. Where it is the start page (James's app, or the console reached at one of its addresses) it
+ * opens in the main area, past the plugin's "Opens in" pick: a start page in a floating window sits over the Dev
+ * Console home, and on a phone the sign-in box and the admin's new-password form read as nothing having happened
+ * (Dec 21 2026: James's container had "Opens in: window" stored, so admin / admin seemed to do nothing).
+ */
+export function openLanding(rt: AxfRuntime, startPage = inHubApp()): void {
+  if (startPage) rt.navigateHere(LANDING_VIEW);
+  else rt.navigate(LANDING_VIEW);
+}
+
+/**
+ * Opens the landing page at start when the console runs on one of its hosts (james.amberxai.com by default), and
+ * whenever this browser owes the admin's new password (admin / admin was just typed on the hub's sign-in page), also
+ * when the page document can't be read: the new-password form must show right away.
+ */
 let startChecked = false;
 function openAtStart(rt: AxfRuntime): void {
   if (startChecked || typeof window === 'undefined') return;
   startChecked = true;
   const start = rt.manifest.startView ?? 'home';
-  void landingPage.load().then((l) => {
-    if (!l) return;
+  void Promise.all([landingPage.load(), frontDoorApi.get().catch(() => null)]).then(([l, door]) => {
     const host = window.location.hostname.toLowerCase();
-    if ((l.openOn.everywhere || l.openOn.hosts.includes(host)) && rt.getState().view === start) rt.navigate(LANDING_VIEW);
+    const here = !!l && (l.openOn.everywhere || l.openOn.hosts.includes(host));
+    const owed = !!door?.mustChange;
+    if (!here && !owed) {
+      // James's app with no page to open: say why instead of leaving the Dev Console's home on screen.
+      if (!l && inHubApp()) rt.toast(state.error || 'The landing page couldn\'t be read.', 'danger', LANDING_TITLE);
+      return;
+    }
+    if (rt.getState().view === start || owed) openLanding(rt, true);
   });
 }
 
 export function registerLandingActions(rt: AxfRuntime): void {
-  const open = () => rt.navigate(LANDING_VIEW);
+  const open = () => openLanding(rt);
   const sectionOrLink = async (word: string, show: boolean) => {
     const l = await current();
     if (!l) return;
@@ -598,9 +622,10 @@ function FrontDoor({ min, first = '', done }: { min: number; first?: string; don
 /* ---------- the page ---------- */
 
 export function LandingPage() {
-  const [step, setStep] = useState<'checking' | 'door' | 'admin' | 'ask' | 'ok' | 'ended'>('checking');
+  const [step, setStep] = useState<'checking' | 'door' | 'admin' | 'ask' | 'ok' | 'ended' | 'failed'>('checking');
   const [min, setMin] = useState(0);
   const [first, setFirst] = useState('');
+  const [failed, setFailed] = useState('');
   const check = useCallback(() => {
     const twoStep = () => twoStepApi.get().then((s) => setStep(s.verified ? 'ok' : 'ask')).catch(() => setStep('ok'));
     void frontDoorApi.get().then(async (d) => {
@@ -614,6 +639,9 @@ export function LandingPage() {
       // Signed out of a hub's app (the sign-in ended, or the admin login signed out): never the page kept in memory,
       // whose buttons the wall would refuse one by one. The wall's sign-in page opens instead.
       if (signInEnded(e)) { adminOnly.set(false); setStep('ended'); signInAgain(); return; }
+      // In a hub's app the sign-in check is what decides the page: when it fails, say why (never a blank or the
+      // wrong page), with the way back to the sign-in page. Elsewhere (Brett's console) the page shows as before.
+      if (inHubApp()) { adminOnly.set(false); setFailed(`Your sign-in couldn't be checked: ${say(e, 'the hub didn\'t answer')}`); setStep('failed'); return; }
       return twoStep();
     });
   }, []);
@@ -623,15 +651,16 @@ export function LandingPage() {
   if (step === 'admin') return <AdminHome done={check} />;
   if (step === 'ask') return <TwoStepPrompt done={() => setStep('ok')} />;
   if (step === 'ended') return <SignedOut />;
+  if (step === 'failed') return <SignedOut message={failed} />;
   return <LandingPageBody />;
 }
 
-/** Shown when the sign-in is gone and the sign-in page didn't open by itself. */
-function SignedOut() {
+/** Shown when the sign-in is gone (or couldn't be checked) and the sign-in page didn't open by itself. */
+function SignedOut({ message = SIGNED_OUT }: { message?: string }) {
   const rt = useRuntime();
   return (
     <div className="fx-stack" data-axf-target="panel:mcplanding.signed-out">
-      <Note tone="warning" icon="user">{SIGNED_OUT}</Note>
+      <Note tone="warning" icon="user">{message}</Note>
       <div className="fx-row fx-row--wrap">
         <Button tone="primary" icon="user" id="mcplanding-sign-in-again" onClick={() => rt.dispatch('mcplanding.sign-in-again')}>Sign in again</Button>
       </div>
