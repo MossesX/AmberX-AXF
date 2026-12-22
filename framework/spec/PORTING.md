@@ -400,3 +400,5 @@ work): no Android app talks to the VPS host directly; AmberX only receives the h
 Kotlin reader is needed (a Host services card in AmberX), it ports `serviceState`, `toHostError` and `summary` and replays
 the `states`, `calls`, `healthItems` and `adopted` blocks of the fixture (adopted schedules: `adopted`, `cron`,
 `health.freshness`).
+
+**control-registry@1 (Dec 22 2026, web only).** `framework/core/engines/control-registry.mjs` lists every UI element kind, down to a text span, with its React control, its engine-styled class, its skin style source and its Compose twin (CI: `framework/spec/check-control-registry.mjs`). New web controls in `framework/react/components/Text.tsx`: `Text`, `Heading`, `Label`, `Eyebrow`, `Link`, `Divider`, `Badge`, `Table`, `TableRow`, `TableCell` (Text, Heading, Eyebrow, Divider and Badge mirror the existing AxfText / AxfHeading / AxfEyebrow / AxfDivider / AxfBadge). **Kotlin twins deferred** (Android on hold), the entries with `kotlin: null`: label, link, color-field, table, table-row, table-cell, gauge, meter, tab-group.

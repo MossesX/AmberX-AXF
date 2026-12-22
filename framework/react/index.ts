@@ -5,6 +5,7 @@ export { ModelBadge, modelLabel, modelFamily } from './components/ModelBadge';
 export { HubSkinLockArea, HubSkinLockNote, askHubSkinOverride, useHubSkinLocked } from './components/HubSkinLock';
 export { Switch, Checkbox, ColorField, Field, TextField, SelectField, ChoiceGrid, Note, Section, LibraryParamField, type SwitchProps, type CheckboxProps, type ColorFieldProps, type FieldProps, type TextFieldProps, type SelectFieldProps, type SelectOption, type ChoiceGridProps, type Choice, type NoteProps, type NoteTone, type SectionProps, type LibraryParamFieldProps } from './components/Forms';
 export { Markdown, safeHref, type MarkdownProps } from './components/Markdown';
+export { Text, Heading, Label, Eyebrow, Link, Divider, Badge, Table, TableRow, TableCell, type TextProps, type TextTone } from './components/Text';
 export { Icon, ICON_NAMES } from './components/Icon';
 export { MenuList, MenuSub, MenuScroll } from './components/MenuList';
 export { useMenuFit, fitMenuEl, menuViewBox, focusMenuItem, installMenuFit } from './components/menuFit';
