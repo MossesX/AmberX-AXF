@@ -86,13 +86,13 @@ class CallRecordService : Service() {
         val mode = CallRecordPrefs.mode(this, override)
         if (mode == CallRecordPrefs.MODE_SAMSUNG) { openSamsung(); quit(); return }
         if (!CallAudio(this).callActive()) {
-            CallRecordState.set(this, CallRecordState.UNAVAILABLE, getString(R.string.callrecord_reason_no_call), newMode = mode, word = "no-call"); quit(); return
+            CallRecordState.unavailableForNow(this, getString(R.string.callrecord_reason_no_call), mode, word = "no-call"); quit(); return
         }
         if (mode == CallRecordPrefs.MODE_BOTH_SIDES && !CallCaptureHelper.enabled(this)) {
             // only Brett can switch an accessibility service on: his own tap on the menu takes him to the switch
             val opened = fromMenu && CallCaptureHelper.openSettings(this)
-            CallRecordState.set(this, CallRecordState.UNAVAILABLE,
-                getString(if (opened) R.string.callrecord_reason_helper_off_opened else R.string.callrecord_reason_helper_off), newMode = mode, word = "helper-off")
+            CallRecordState.unavailableForNow(this,
+                getString(if (opened) R.string.callrecord_reason_helper_off_opened else R.string.callrecord_reason_helper_off), mode, word = "helper-off")
             quit(); return
         }
         recordMic(mode)

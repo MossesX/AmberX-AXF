@@ -2,6 +2,8 @@ package ai.amberx.phoneconnect.callrecord
 
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 
 /**
  * Overlay menu item `call-record` (overlay-menu@1): its live state and the STATE broadcast every change sends.
@@ -34,6 +36,22 @@ object CallRecordState {
     @Volatile var word: String = ""; private set
 
     val running: Boolean get() = state == ON || state == STARTING
+
+    private val main = Handler(Looper.getMainLooper())
+
+    /**
+     * "Not now" is not "never": a press with no call up, or with the helper off, answers `unavailable` with its reason,
+     * and a little later the item is `off` again. The console greys out an unavailable item, so without this one early
+     * press would leave Record call greyed out there until the app restarted.
+     */
+    fun unavailableForNow(ctx: Context, reason: String, mode: String, word: String) {
+        val app = ctx.applicationContext
+        set(app, UNAVAILABLE, reason, newMode = mode, word = word)
+        main.removeCallbacksAndMessages(null)
+        main.postDelayed({ if (state == UNAVAILABLE && this.word == word) set(app, OFF, "") }, SHOWN_MS)
+    }
+
+    private const val SHOWN_MS = 20_000L
 
     /** The helper was switched on or off: an item that was waiting on it (`helper-off`) is ready again. */
     fun helperChanged(ctx: Context) {
