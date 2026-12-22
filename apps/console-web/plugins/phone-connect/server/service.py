@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 from . import engine as E
 from . import store as S
 from . import axhub_auth as A
+from . import voice as V
 
 
 class PhoneError(Exception):
@@ -568,7 +569,8 @@ def hello(d: dict, body: dict, at: str = "") -> dict[str, Any]:
     return {"ok": True, "deviceId": nd["deviceId"], "watch": nd["watch"], "urlPolicy": nd["urlPolicy"], "features": S.settings()["features"],
             "rotate": bool(nd.get("rotateRequested")) and not A.signed(nd), "hub": E.HUB, "link": E.LINK,
             # 2.0: how this phone signs in and what it keeps (nothing), and every site it is connected to
-            "signIn": {**A.policy(S.sign_in()), "as": A.view(nd)}, "sites": sites()}
+            "signIn": {**A.policy(S.sign_in()), "as": A.view(nd)}, "sites": sites(),
+            "voice": {k: v for k, v in V.summary().items() if k != "list"}}  # what can be said: how many, where, a few to try
 
 
 # The phone's long poll asks for its next call every second. Marking the phone seen (a file write) and sweeping every
@@ -703,23 +705,79 @@ def _resolve_offline(d: dict) -> None:
         pass
 
 
-def voice_in(d: dict, text: Any, at: str = "") -> dict[str, Any]:
-    """A phrase Brett spoke on the phone (an Android voice intent) → the open console runs it as phone.voice:<phrase>
-    (console-commands@1, owner audience). Never a decision: approve / deny are not console actions."""
+def voice_in(d: dict, text: Any, at: str = "", front: Any = "") -> dict[str, Any]:
+    """A phrase Brett spoke on the phone (an Android voice intent). A command the shell or one of its apps registered
+    (voice.py, through axf.phone@1 `register_commands`) runs here and now; anything else goes to the open console,
+    which runs it as phone.voice:<phrase> (console-commands@1, owner audience), so every console command stays
+    reachable too. Never a decision: approve / deny are not voice commands and not console actions."""
     at = at or now()
     if not S.feature_on("voice"):
         fail("denied", "Voice is switched off in Settings → Plugins → Phone Connect")
     t = str(text or "").strip()[: E.LIMITS["text"]]
     if not t:
         fail("validation", "say something first")
+    who = (d.get("owner") or {}).get("who", "phone") if isinstance(d.get("owner"), dict) else "phone"
+    v = voice_run(t, by={"kind": "service", "who": f"phone:{who}"[:160], "via": "voice"}, device=d, front=front)
+    if v is not None:
+        S.log({"at": at, "op": "voice-in", "deviceId": d["deviceId"], "ok": bool(v.get("ok")), "handled": "command",
+               "command": (v.get("command") or {}).get("id", ""), "site": (v.get("command") or {}).get("site", "")})
+        return {"ok": True, "sent": t, "handled": "command", "say": v.get("say", ""), "voice": v}
     import plugin_services
     cc = plugin_services.get("console-commands@1")
     if cc is None:
         fail("unavailable", "The console commands plugin is off, so the phrase can't reach the console.")
-    who = (d.get("owner") or {}).get("who", "phone") if isinstance(d.get("owner"), dict) else "phone"
     r = cc.run({"op": "act", "target": "console.actions", "path": "phone.voice", "action": "run", "input": {"args": [t]}, "by": f"phone:{who}"}, by=f"phone:{who}")
-    S.log({"at": at, "op": "voice-in", "deviceId": d["deviceId"], "ok": bool(r.get("ok", True))})
-    return {"ok": True, "sent": t, "console": {k: r.get(k) for k in ("ok", "status", "message") if k in r}}
+    S.log({"at": at, "op": "voice-in", "deviceId": d["deviceId"], "ok": bool(r.get("ok", True)), "handled": "console"})
+    return {"ok": True, "sent": t, "handled": "console", "console": {k: r.get(k) for k in ("ok", "status", "message") if k in r}}
+
+
+# ---- voice control (Phone Connect 2.0): the commands the shell and its apps registered, run by a spoken phrase
+
+def _voice_open(by: dict, device_id: str = "") -> Any:
+    """How a registered command with `open` runs: the phone opens that site at the address (the site must have said
+    where it lives through `register_site`; one that did not answers not available and nothing is sent)."""
+    def open_there(site: str, address: str) -> dict[str, Any]:
+        base = site_origin(site)
+        if not base:
+            return {"ok": False, "available": False, "message": f"{site[:40]} is not available: it has not said where it lives (register_site)"}
+        from urllib.parse import quote
+        url = f"{base}/?axf-open={quote(address[:500], safe=':/=.,_-')}"
+        try:
+            r = send("open_url", {"url": url}, by, device_id)
+        except PhoneError as e:
+            return {"ok": False, "code": e.err["code"], "message": e.err["message"]}
+        return {"ok": True, "id": r["id"], "url": url}
+    return open_there
+
+
+def voice_run(text: Any, by: dict | None = None, device: dict | None = None, front: Any = "") -> dict[str, Any] | None:
+    """Run a spoken phrase against the registered commands (voice.py). None = nothing registered fits. A line worth
+    hearing (a question back, a result, a refusal) is also said on the phone when its voice is on; a page that opened
+    is its own answer."""
+    by = by or {"kind": "service", "who": "voice", "via": "voice"}
+    did = (device or {}).get("deviceId", "")
+    v = V.run(text, by=str(by.get("who") or "phone"), opener=_voice_open(by, did), who=did or str(by.get("who") or "phone"), front=front)
+    opened = bool(v and v.get("ok") and (v.get("result") or {}).get("url"))
+    if v and v.get("say") and device and not opened and "voice@1" in (device.get("capabilities") or []):
+        try:
+            v["said"] = send("voice", {"mode": "say", "text": v["say"][: E.LIMITS["text"]]}, {"kind": "service", "who": "voice", "via": "voice"}, did)["id"]
+        except PhoneError:
+            pass  # the answer still goes back on the phone's own request
+    return v
+
+
+def register_commands(site: Any, commands: Any, run: Any = None, title: Any = "", by: Any = "") -> dict[str, Any]:
+    """The shell or an app hands over its commands for voice (voice.py says what a command is). Its title defaults to
+    the one it registered its site under."""
+    try:
+        return V.register(site, commands, run, title or (_sites.get(str(site or "").strip()) or {}).get("title", ""), by)
+    except V.VoiceError as e:
+        fail(e.code, e.message, e.detail)
+        raise  # unreachable: fail raises
+
+
+def unregister_commands(site: Any) -> dict[str, Any]:
+    return V.unregister(site)
 
 
 # ---- status (what every surface reads)
@@ -828,6 +886,7 @@ def status(at: str = "") -> dict[str, Any]:
             "link": link_state(d, at), "lastSeenAt": (d or {}).get("lastSeenAt", ""), "approvals": _approvals_last(), "hubSignIn": hub_signin(),
             "recorder": rec or {"running": False}, "origin": origin(), "app": app_release(),
             "version": version(), "sites": sites(),  # Phone Connect 2.0: its own version, and every site it opens pages in
+            "voice": {**V.summary(), "on": S.feature_on("voice")},  # every command that can be said on the phone
             "signIn": sign_in_view(d), "storage": A.storage(),  # how phones sign in (axHub) and where the records are
             "consoleActive": S.console_active()}  # a console window is active: pop-ups go to the bell, not the phone
 
@@ -925,6 +984,7 @@ def register_site(site_id: Any, site_origin: Any, title: Any = "", by: Any = "")
 
 def unregister_site(site_id: Any) -> dict[str, Any]:
     """What a plugin calls when it is switched off or uninstalled: its site is gone at once. Unknown = nothing to do."""
+    V.unregister(site_id)  # and its voice commands with it: nothing of a plugin that is gone can still be said
     return {"ok": True, "removed": _sites.pop(str(site_id or "").strip(), None) is not None}
 
 
@@ -1103,6 +1163,23 @@ class PhoneCapability:
 
     def unregister_site(self, site_id: str) -> dict[str, Any]:
         return unregister_site(site_id)
+
+    # voice control: the shell and its apps hand over their commands, and each can then be said on the phone (voice.py)
+    def register_commands(self, site_id: str, commands: list[dict[str, Any]], *, run: Any = None, title: str = "", by: str = "") -> dict[str, Any]:
+        return register_commands(site_id, commands, run, title, by)
+
+    def unregister_commands(self, site_id: str) -> dict[str, Any]:
+        return unregister_commands(site_id)
+
+    def voice_commands(self, site_id: str = "") -> list[dict[str, Any]]:
+        return V.commands(site_id)
+
+    def voice_run(self, text: str, *, by: dict | None = None, front: str = "") -> dict[str, Any] | None:
+        """Run a phrase as if it was said on the phone (a session, a test): None when no registered command fits.
+        Refused while Voice is switched off, like the phone's own."""
+        if not S.feature_on("voice"):
+            fail("denied", "Voice is switched off in Settings → Plugins → Phone Connect")
+        return voice_run(text, by=by, device=default_device(), front=front)
 
     # axHub tool names that the console answers from the paired phone first (callers keep their names). recorder_start
     # is not here: its approval is the hub's (decision #108); the hub's adapter relays it with the approvalId.

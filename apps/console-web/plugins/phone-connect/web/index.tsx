@@ -6,6 +6,7 @@ import type { AxfWebLibrary } from '@console/axf/react/library';
 import { addLoadedSource, type LoadedItem } from '@console/control/search';
 import { registerActions } from './actions';
 import { appMenu } from './menu';
+import { registerVoice } from './voice';
 import { phone, phoneBeacon, type Device } from './client';
 import { panels, showInPanel } from './settings';
 import { LOOK_KEY, OVERLAY_PANEL_VIEW, OVERLAY_VIEW, OverlayMenuView, OverlayPanel } from './OverlayMenuView';
@@ -58,6 +59,7 @@ export const plugin: AxfWebLibrary = {
   register(rt) {
     const open = () => rt.dispatch(`plugin.settings.open:${TAB}`);
     registerActions(rt, open);
+    registerVoice(rt); // voice control: what can be said on the phone, as loaded items and phone.voice (after registerActions: it takes phone.voice over)
     // phone.popup:<id> — the page the phone's pop-up notification opens (popup@1): the pop-up in a framework dialog
     rt.actions.register('phone.popup', ([id = '']) => { if (id) rt.openDialog(POPUP_DIALOG, { id }); }, { label: 'Show a phone pop-up (phone.popup:<id>)', params: true, searchable: false });
     // console_show / console_open row:device/<id> and Ctrl+K: every known phone is a loaded item that opens its row

@@ -132,7 +132,7 @@ if server_tests.exists():
 import subprocess  # noqa: E402
 
 OWN_ENV = ("AXF_STATE", "AXF_PLUGINS_DATA_DIR", "AXF_PHONE_CONNECT_ORIGIN", "AXF_PHONE_CONNECT_APPROVALS")  # each file sets its own
-for part in ("test_overlay_menu.py", "server/test_overlay_menu.py", "test_recorders.py"):
+for part in ("test_overlay_menu.py", "server/test_overlay_menu.py", "test_recorders.py", "test_voice.py"):
     run = subprocess.run([sys.executable, str(HERE / part)], capture_output=True, text=True, timeout=600,
                          env={k: v for k, v in os.environ.items() if k not in OWN_ENV})
     said = (run.stdout.strip().splitlines() or [""])[-1]

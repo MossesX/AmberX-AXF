@@ -18,6 +18,12 @@
         "text": "Pair the Phone Connect app, see and revoke paired phones, and switch each phone feature on or off."
       },
       {
+        "target": "action:phone.voice",
+        "title": "Voice commands",
+        "text": "Says how many commands can be said on the phone, which apps they come from and a few to try. Every command the shell and its apps register can be said there; a deleting one asks for a yes first, and approving or denying is never a voice command.",
+        "kind": "menu-item"
+      },
+      {
         "target": "new-code",
         "title": "New code",
         "text": "Makes a new one-time pairing code (10 minutes, single use) and cancels the old one. Type it in the Phone Connect app; your own axHub sign-in there claims it.",
