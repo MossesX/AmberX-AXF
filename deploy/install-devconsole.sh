@@ -144,8 +144,8 @@ elif [ "${#WALL_SECRET}" -ge 32 ]; then say "Sign-in wall: on ($WALL_HUB, hub ad
 else fail "No wall secret (32 characters or more): pass the hub's AXHUB_WALL_SECRET once as AXF_WALL_SECRET='…', or switch the wall off with AXF_WALL=off."; fi
 
 # 5. DNS: reported, never changed here (the record was made once; see the header).
-SERVER_IP="$(curl -fsS -4 --max-time 10 https://ifconfig.me 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}')"
-DNS_IP="$(getent ahostsv4 "$DOMAIN" 2>/dev/null | awk 'NR==1{print $1}')"
+SERVER_IP="$(curl -fsS -4 --max-time 10 https://ifconfig.me 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}' || true)"
+DNS_IP="$(getent ahostsv4 "$DOMAIN" 2>/dev/null | awk 'NR==1{print $1}' || true)"   # no record yet is not an error
 if [ -n "$DNS_IP" ] && [ "$DNS_IP" = "$SERVER_IP" ]; then say "DNS: $DOMAIN -> $DNS_IP (this server)."
 else say "DNS: $DOMAIN points to '${DNS_IP:-nothing}' but this server is ${SERVER_IP:-unknown}. HTTPS starts once the A record points here (the DNS step is in this script's header)."; fi
 

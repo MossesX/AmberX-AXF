@@ -61,7 +61,7 @@ cat > "$T/stubs/curl" <<'STUB'
 echo "=== curl $*" >> "$CALLS"
 case "$*" in *ifconfig.me*) echo 203.0.113.7 ;; *http_code*) printf 401 ;; *) exit 7 ;; esac
 STUB
-printf '#!/usr/bin/env bash\necho "203.0.113.7 STREAM $2"\n' > "$T/stubs/getent"
+printf '#!/usr/bin/env bash\n[ "${FAKE_DNS:-1}" = 1 ] || exit 2\necho "203.0.113.7 STREAM $2"\n' > "$T/stubs/getent"
 printf '#!/usr/bin/env bash\nexit 0\n' > "$T/stubs/sleep"
 chmod +x "$T/stubs/"*
 
@@ -96,6 +96,9 @@ inst -- --check || fail "--check failed with everything in place"
 called "[build]" && fail "--check built the image"
 [ ! -e "$E" ] && [ ! -e "$T/cron/devconsole" ] && [ ! -e "$T/fake/sql" ] || fail "--check wrote files"
 ok "--check reads only"
+inst FAKE_DNS=0 -- --check || fail "--check failed because the DNS record is not there yet"
+grep -q "points to 'nothing'" "$T/out.log" || fail "no DNS record: not said"
+ok "no DNS record yet: said, not an error (the container can be up before the record)"
 
 # 2. The install.
 inst -- || fail "install exited non-zero"
