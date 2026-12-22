@@ -21,11 +21,21 @@
  * exports as a skin asset (asset@1 `skin`): the mapped tokens ride the skin's `extras.settings` as control@1 token
  * overrides (engines/control-tokens.mjs), so applying the skin applies the edits everywhere.
  *
+ * token-map@1 (Build Studio rule "Every theme covers every token in the map", Dec 22 2026) is the COMPLETE map: every
+ * styling case of every UI element (alternating rows, header, hover, selected, focused, disabled, error, empty and
+ * loading states, borders, dividers, scrollbars, shadows, focus rings, selection, tones), generated from one
+ * declarative table (TOKEN_MAP: element → part → property × state) and merged with the registry document, so a theme
+ * can be held to "fills every token, light and dark" and a UI to "styled only by tokens in the map" (tokenMap,
+ * tokenMapGaps, tokenMapCoverage, tokenMapErrors below; engines/skin-coverage.mjs and the CI checks read them).
+ *
  * Pure (no IO, no DOM); the CLI, the CI check, the console plugin (web + Python twin for voice) and the tests share it.
  * Kotlin twin deferred (Android on hold, spec/PORTING.md).
  */
 
+import { CONTROL_ELEMENTS } from './control-registry.mjs';
+
 export const TOKEN_REGISTRY_FRAME = 'token-registry@1';
+export const TOKEN_MAP_FRAME = 'token-map@1';
 export const SKIN_SNAPSHOT_FRAME = 'skin-snapshot@1';
 export const TOKEN_MANIFEST_FRAME = TOKEN_REGISTRY_FRAME;
 
@@ -35,7 +45,7 @@ export const TOKEN_AREAS = ['layout', 'style', 'colour', 'behaviour'];
 export const TOKEN_LEVELS = ['basic', 'pro', 'advanced'];
 export const LEVEL_RANK = { basic: 0, pro: 1, advanced: 2 };
 /** The interaction state a token styles (`any` = not state-bound). Append-only. */
-export const TOKEN_STATES = ['any', 'idle', 'hover', 'active', 'selected', 'focus', 'pressed', 'disabled', 'open', 'on', 'off', 'checked'];
+export const TOKEN_STATES = ['any', 'idle', 'hover', 'active', 'selected', 'focus', 'pressed', 'disabled', 'open', 'on', 'off', 'checked', 'alt', 'error', 'empty', 'loading', 'readonly', 'dragging', 'drop', 'visited', 'indeterminate'];
 /** Which scheme it is for: a colour theme is light or dark; most tokens are `both`. */
 export const TOKEN_SCHEMES = ['both', 'light', 'dark'];
 /** Snapshot kinds: the default skin at the root, an edit, a revert (a new snapshot that copies an old state), an import. */
@@ -61,11 +71,14 @@ export const TOKEN_ELEMENTS = {
   btn: 'button', iconbtn: 'icon-button', slider: 'slider', seg: 'segmented', chip: 'chip', tab: 'tab-group', tabs: 'tab-group',
   grid: 'grid', table: 'grid', row: 'grid', card: 'container', container: 'container', dialog: 'dialog', popover: 'popup', popup: 'popup',
   menu: 'context-menu', menubar: 'app-menu', nav: 'nav-menu', navs: 'nav-style', toolbar: 'toolbar', banner: 'banner', window: 'window',
-  input: 'field', field: 'field', select: 'field', badge: 'badge', gauge: 'gauge', meter: 'meter', avatar: 'avatar', progress: 'progress',
+  input: 'field', field: 'field', select: 'select', form: 'form-field', badge: 'badge', gauge: 'gauge', meter: 'meter', avatar: 'avatar', progress: 'progress',
   status: 'status', clock: 'clock', counter: 'counter', link: 'link', label: 'label', divider: 'divider', spacer: 'spacer', note: 'note',
   layout: 'layout', type: 'typography', dens: 'density', size: 'sizing', opacity: 'transparency', backdrop: 'transparency', shadow: 'surface',
-  radius: 'surface', font: 'typography', heading: 'typography', tracking: 'typography', motion: 'motion', scrim: 'transparency', icon: 'icon',
+  radius: 'surface', font: 'typography', heading: 'heading', tracking: 'typography', motion: 'motion', scrim: 'transparency', icon: 'icon',
   search: 'search-bar', logo: 'logo', toast: 'toast', settings: 'settings', agent: 'agent-card', help: 'help', focus: 'focus-ring',
+  text: 'text', eyebrow: 'eyebrow', kbd: 'code', md: 'markdown', check: 'checkbox', switch: 'switch', colorfield: 'color-field', choice: 'choice-grid',
+  section: 'section', dcard: 'card', list: 'list', tree: 'tree', tooltip: 'tooltip', scrollbar: 'scrollbar', selection: 'selection', skeleton: 'skeleton',
+  spinner: 'spinner', waiting: 'waiting', blank: 'empty-state',
 };
 /** Plain words for the element types (the description reads "Button: …"). */
 export const ELEMENT_LABELS = {
@@ -75,8 +88,13 @@ export const ELEMENT_LABELS = {
   status: 'Status', clock: 'Clock', counter: 'Counter', link: 'Link', label: 'Label', divider: 'Divider', spacer: 'Spacer', note: 'Note', layout: 'Layout',
   typography: 'Text', density: 'Density', sizing: 'Sizing', transparency: 'Transparency', surface: 'Surface', motion: 'Motion', icon: 'Icon', 'search-bar': 'Search bar',
   logo: 'Logo', toast: 'Toast', settings: 'Settings', 'agent-card': 'Agent card', help: 'Help', 'focus-ring': 'Focus ring', palette: 'Colour palette', page: 'Page',
+  select: 'Select', 'form-field': 'Form field', text: 'Text', heading: 'Heading', eyebrow: 'Eyebrow', code: 'Keyboard key', markdown: 'Rich text', checkbox: 'Checkbox', switch: 'Switch', 'color-field': 'Colour field',
+  'choice-grid': 'Choice grid', section: 'Section', card: 'Data card', list: 'List', tree: 'Tree', tooltip: 'Tooltip', scrollbar: 'Scrollbar', selection: 'Text selection',
+  skeleton: 'Loading placeholder', spinner: 'Spinner', waiting: 'Waiting', 'empty-state': 'Empty state',
 };
-const STATE_WORDS = { hover: 'hover', active: 'active', selected: 'selected', focus: 'focus', pressed: 'pressed', disabled: 'disabled', open: 'open', on: 'on', off: 'off', checked: 'checked', idle: 'idle' };
+const STATE_WORDS = { hover: 'hover', active: 'active', selected: 'selected', focus: 'focus', pressed: 'pressed', disabled: 'disabled', open: 'open', on: 'on', off: 'off', checked: 'checked', idle: 'idle', alt: 'alt', error: 'error', empty: 'empty', loading: 'loading', readonly: 'readonly', dragging: 'dragging', drop: 'drop', visited: 'visited', indeterminate: 'indeterminate' };
+/** How the states added with token-map@1 read in a sentence (the older ones read "when <state>"). */
+const STATE_PHRASES = { alt: 'on alternating rows', error: 'when in error', empty: 'when empty', loading: 'while loading', readonly: 'when read-only', dragging: 'while dragged', drop: 'as a drop target', visited: 'when visited', indeterminate: 'when indeterminate' };
 const COLOUR_WORDS = new Set(['bg', 'background', 'color', 'colour', 'text', 'ink', 'fill', 'stroke', 'border', 'accent', 'surface', 'surface2', 'surface3', 'muted', 'success', 'warning', 'danger', 'info', 'scrim', 'tint', 'glow', 'ring', 'line', 'lines', 'overlay', 'wash', 'soft', 'brand']);
 /** Hand-written sentences for the tokens every skin touches (the name alone reads poorly for these). */
 export const TOKEN_DESCRIPTIONS = {
@@ -111,6 +129,7 @@ const PLAIN = {
   indicator: 'active indicator', ring: 'focus ring', surface: 'surface', surface2: 'second surface', surface3: 'third surface', muted: 'muted text', accent: 'accent', soft: 'soft wash', scrim: 'scrim',
   success: 'success colour', warning: 'warning colour', danger: 'danger colour', info: 'info colour', display: 'display font', mono: 'monospace font', tracking: 'letter spacing', heading: 'heading',
   row: 'row', per: 'per', max: 'maximum', min: 'minimum', content: 'content', nav: 'navigation', inspector: 'inspector', edge: 'edge', dens: 'density', type: 'type',
+  case: 'letter case', decoration: 'underline', offset: 'offset', indent: 'indent', opt: 'option', sep: 'separator', btn: 'button', alt: 'alternating',
 };
 
 /** The part of a name after `--fx-`, split into words. */
@@ -122,7 +141,8 @@ export function classifyToken(name, colourKeys = []) {
   const [head, ...rest] = words;
   const paletteSet = new Set(colourKeys.map((k) => kebab(k)));
   const bare = words.join('-');
-  let element = TOKEN_ELEMENTS[head] ?? (paletteSet.has(bare) || COLOUR_WORDS.has(head) ? 'palette' : 'page');
+  // `text` alone is the palette's text colour; with more words it is the Text control's own token
+  let element = (head === 'text' && (!rest.length || paletteSet.has(bare)) ? undefined : TOKEN_ELEMENTS[head]) ?? (paletteSet.has(bare) || COLOUR_WORDS.has(head) ? 'palette' : 'page');
   if (head === 'opacity' || head === 'backdrop') element = 'transparency';
   if (head === 'grid' && (rest[0] === 'areas' || rest[0] === 'cols' || rest[0] === 'rows')) element = 'layout';
   // area
@@ -150,7 +170,7 @@ export function describeToken(name, element, state = 'any') {
   const el = ELEMENT_LABELS[element] ?? 'Page';
   let body = words.filter((w) => !(w in TOKEN_ELEMENTS && words[0] === w) && !STATE_WORDS[w]).map((w) => PLAIN[w] ?? w).join(' ');
   if (!body) body = PLAIN[words[0]] ?? words[0] ?? 'value';
-  const when = state !== 'any' ? ` when ${state}` : '';
+  const when = state !== 'any' ? ` ${STATE_PHRASES[state] ?? `when ${state}`}` : '';
   return `${el}: ${body}${when}.`.replace(/\s+/g, ' ');
 }
 
@@ -300,6 +320,422 @@ export function tokenSet(name, { colourKeys = [], styleFields = {}, layoutFields
   const sc = scaleFields[bare];
   if (sc) return { target: `tokens.${sc.type}`, path: sc.path };
   return null;
+}
+
+/* ================================================================== token-map@1: every styling case of every element */
+
+/**
+ * The properties a map token can style: the area it acts in, the value kind (component-tokens@1 kinds plus `font`,
+ * `time` and `keyword`) and the plain words the description uses. Append-only.
+ */
+export const TOKEN_MAP_PROPS = Object.freeze({
+  bg: { area: 'colour', kind: 'colour', plain: 'background' },
+  text: { area: 'colour', kind: 'colour', plain: 'text colour' },
+  border: { area: 'colour', kind: 'colour', plain: 'border colour' },
+  color: { area: 'colour', kind: 'colour', plain: 'colour' },
+  fill: { area: 'colour', kind: 'colour', plain: 'fill colour' },
+  ring: { area: 'colour', kind: 'colour', plain: 'focus ring colour' },
+  'border-w': { area: 'style', kind: 'length', plain: 'border width' },
+  radius: { area: 'style', kind: 'length', plain: 'corner radius' },
+  shadow: { area: 'style', kind: 'shadow', plain: 'shadow' },
+  opacity: { area: 'style', kind: 'opacity', plain: 'transparency' },
+  font: { area: 'style', kind: 'font', plain: 'font' },
+  'font-size': { area: 'style', kind: 'length', plain: 'text size' },
+  weight: { area: 'style', kind: 'number', plain: 'font weight' },
+  'line-height': { area: 'style', kind: 'number', plain: 'line height' },
+  tracking: { area: 'style', kind: 'length', plain: 'letter spacing' },
+  case: { area: 'style', kind: 'keyword', plain: 'letter case' },
+  decoration: { area: 'style', kind: 'keyword', plain: 'underline' },
+  offset: { area: 'style', kind: 'length', plain: 'offset' },
+  px: { area: 'layout', kind: 'length', plain: 'horizontal padding' },
+  py: { area: 'layout', kind: 'length', plain: 'vertical padding' },
+  pad: { area: 'layout', kind: 'length', plain: 'padding' },
+  gap: { area: 'layout', kind: 'length', plain: 'gap' },
+  h: { area: 'layout', kind: 'length', plain: 'height' },
+  w: { area: 'layout', kind: 'length', plain: 'width' },
+  size: { area: 'layout', kind: 'length', plain: 'size' },
+  indent: { area: 'layout', kind: 'length', plain: 'indent' },
+  motion: { area: 'behaviour', kind: 'time', plain: 'transition time' },
+});
+
+/** Which asset fills a map token, by its area: what "every theme fills every token" is checked against. */
+export const TOKEN_MAP_FILLS = Object.freeze({ colour: 'color-theme', style: 'style-theme', layout: 'style-theme', behaviour: 'behavior-theme' });
+
+/** The tones a status-bearing element comes in (parts of that name carry the tone's colours). */
+export const TOKEN_MAP_TONES = Object.freeze(['accent', 'success', 'warning', 'danger', 'info']);
+
+/** What a state restyles unless a part says otherwise (`hover(bg,text)`): only the properties the part itself has, plus the ones in STATE_ADDS. */
+const STATE_PROPS = {
+  alt: ['bg', 'text'], empty: ['text', 'color'], visited: ['text'], focus: ['border'], loading: ['bg', 'text'],
+  disabled: ['bg', 'text', 'border', 'color', 'fill'],
+};
+const STATE_DEFAULT = ['bg', 'text', 'border', 'color', 'fill'];
+/** Properties a state always brings, whatever the part has. */
+const STATE_ADDS = { focus: ['ring'], disabled: ['opacity'], dragging: ['shadow', 'opacity'], loading: ['opacity'] };
+
+/** What every selectable row (grid, list, tree) answers to. */
+const ROW_STATES = 'alt hover pressed selected focus disabled dragging drop error';
+const TONES = Object.fromEntries(TOKEN_MAP_TONES.map((t) => [t, 'bg text border']));
+const tones = (props, list = TOKEN_MAP_TONES) => Object.fromEntries(list.map((t) => [t, props]));
+
+/**
+ * THE MAP. element → { prefix, parts, rename? }. A part is "<properties> | <states>"; the part '' is the element itself,
+ * a named part is a piece of it (header, row, thumb…) or a variant / tone (primary, danger…). A state is a name from
+ * TOKEN_STATES, restyling the part's own colour properties, or `state(prop,prop)` to say which. The token of a case is
+ *
+ *     --fx-<prefix>[-<part>][-<state>]-<property>
+ *
+ * the same shape the grid and tab families already use (row + alt + bg, header + bg, active + text). `rename` keeps a
+ * name that was registered before the map under another spelling. Adding an element, a part, a state or a property
+ * here adds its tokens to the map: nothing else lists them.
+ */
+export const TOKEN_MAP = Object.freeze({
+  // ---- text
+  text: { prefix: 'text', parts: { '': 'font font-size weight line-height tracking | disabled(text,opacity)', muted: 'text', strong: 'text weight', ...tones('text') } },
+  heading: { prefix: 'heading', parts: { '': 'text font tracking line-height', sub: 'text' } },
+  label: { prefix: 'label', parts: { '': 'text font-size weight tracking | disabled error', required: 'text' } },
+  eyebrow: { prefix: 'eyebrow', parts: { '': 'text font-size weight tracking case' } },
+  link: { prefix: 'link', parts: { '': 'text weight decoration | hover pressed visited focus disabled' } },
+  code: { prefix: 'kbd', parts: { '': 'bg text border border-w radius shadow font font-size px py' } },
+  markdown: { prefix: 'md', parts: { '': 'text gap', heading: 'text', link: 'text | hover', code: 'bg text border radius', quote: 'bg text border', rule: 'color', table: 'border', 'table-header': 'bg text', 'table-row': 'bg | alt' } },
+  icon: { prefix: 'icon', parts: { '': 'color size | active disabled', ...tones('color') } },
+  // ---- actions
+  button: {
+    prefix: 'btn',
+    parts: {
+      '': 'bg text border border-w radius shadow px py gap h font font-size weight tracking case motion | hover pressed selected focus disabled loading',
+      primary: 'bg text border | hover pressed disabled', danger: 'bg text border | hover pressed disabled', ghost: 'bg text border | hover pressed disabled',
+      icon: 'color size', spinner: 'color',
+    },
+  },
+  'icon-button': { prefix: 'iconbtn', parts: { '': 'bg text border border-w radius size | hover pressed selected focus disabled loading', icon: 'size' } },
+  segmented: { prefix: 'seg', parts: { '': 'bg border border-w radius pad gap | disabled', opt: 'bg text border radius px py font-size weight | hover pressed selected focus disabled' } },
+  chip: { prefix: 'chip', parts: { '': 'bg text border border-w radius px py gap h font-size weight | hover pressed selected focus disabled', ...TONES, close: 'color | hover' } },
+  // ---- inputs
+  field: {
+    prefix: 'input',
+    parts: {
+      '': 'bg text border border-w radius shadow px py h font font-size | hover focus disabled readonly error',
+      placeholder: 'text', caret: 'color', icon: 'color', clear: 'color | hover',
+    },
+  },
+  select: { prefix: 'select', parts: { '': 'bg text border | hover focus open disabled error', arrow: 'color', list: 'bg border radius shadow pad', opt: 'bg text px py | hover selected focus disabled', group: 'text font-size' } },
+  checkbox: { prefix: 'check', parts: { '': 'bg border border-w radius size | hover checked indeterminate focus disabled error', mark: 'color | disabled', label: 'text | disabled' } },
+  switch: { prefix: 'switch', parts: { '': 'bg border border-w radius | on off hover focus disabled', thumb: 'bg border shadow size | on disabled' } },
+  slider: { prefix: 'slider', parts: { '': 'gap | disabled(opacity)', track: 'bg h radius', fill: 'bg | disabled', thumb: 'bg border border-w shadow radius size | hover pressed focus disabled', tick: 'color', value: 'text font-size' } },
+  'color-field': { prefix: 'colorfield', parts: { '': 'gap | focus disabled(opacity)', swatch: 'border border-w radius size' } },
+  'form-field': { prefix: 'form', parts: { '': 'gap | disabled(opacity)', label: 'text font-size weight', hint: 'text font-size', message: 'text font-size | error', required: 'text' } },
+  'choice-grid': { prefix: 'choice', parts: { '': 'gap', opt: 'bg text border border-w radius shadow pad | hover pressed selected focus disabled', check: 'color' } },
+  // ---- layout
+  container: { prefix: 'card', parts: { '': 'bg text border border-w radius shadow pad gap | hover selected focus disabled dragging drop loading empty', header: 'bg text border px py font-size weight', title: 'text', footer: 'bg text border px py' } },
+  section: { prefix: 'section', parts: { '': 'bg text border pad gap', header: 'text border font-size weight | hover open', hint: 'text' } },
+  divider: { prefix: 'divider', parts: { '': 'color size gap', label: 'text font-size' } },
+  card: { prefix: 'dcard', parts: { '': 'bg text border border-w radius shadow pad gap | hover pressed selected focus disabled loading empty', title: 'text font-size weight', meta: 'text font-size', value: 'text font-size weight' } },
+  // ---- data
+  grid: {
+    prefix: 'grid',
+    rename: { 'row-hover-bg': 'hover-bg', 'row-hover-text': 'hover-text', 'row-selected-bg': 'selected-bg', 'row-selected-text': 'selected-text', 'row-selected-border': 'selected-border', 'row-focus-ring': 'focus-ring', 'row-disabled-opacity': 'disabled-opacity', 'row-h': 'row-height', 'cell-px': 'cell-pad-x', 'cell-py': 'cell-pad-y' },
+    parts: {
+      '': 'bg text border border-w radius shadow font-size opacity | empty(bg,text,color) loading(bg,text,opacity) error(bg,text,border)',
+      header: 'bg text border border-w weight font-size h px py | hover pressed active focus',
+      row: `bg text border h | ${ROW_STATES} open`,
+      cell: 'px py border | hover selected(bg,text,border) active(bg,border) focus error(bg,text,border) disabled(text) readonly(bg,text)',
+      line: 'color size', 'group-header': 'bg text weight | hover', footer: 'bg text border weight', summary: 'bg text',
+      sort: 'color | active', resize: 'color | hover dragging(color)', sticky: 'bg shadow', skeleton: 'bg', check: 'color', pager: 'bg text border',
+    },
+  },
+  list: { prefix: 'list', parts: { '': 'bg text border radius gap | empty loading error(text)', row: `bg text border h px py | ${ROW_STATES}`, divider: 'color', meta: 'text font-size', header: 'bg text font-size weight', icon: 'color' } },
+  tree: { prefix: 'tree', parts: { '': 'bg text indent | empty loading', row: `bg text h px | ${ROW_STATES} open`, twisty: 'color | hover', guide: 'color', icon: 'color' } },
+  badge: { prefix: 'badge', parts: { '': 'bg text border border-w radius px py font-size weight', ...TONES } },
+  gauge: { prefix: 'gauge', parts: { '': 'size', track: 'bg', fill: 'bg', value: 'text font-size weight', label: 'text', ...tones('fill', ['success', 'warning', 'danger']) } },
+  meter: { prefix: 'meter', parts: { '': 'h radius', track: 'bg', fill: 'bg', value: 'text', label: 'text', ...tones('fill', ['success', 'warning', 'danger']) } },
+  progress: { prefix: 'progress', parts: { '': 'h radius | indeterminate(fill)', track: 'bg', fill: 'bg', value: 'text', ...tones('fill', ['success', 'warning', 'danger']) } },
+  avatar: { prefix: 'avatar', parts: { '': 'bg text border border-w radius size font-size', status: 'border', ...tones('fill', ['success', 'warning', 'danger']) } },
+  // ---- chrome
+  'tab-group': {
+    prefix: 'tab',
+    parts: {
+      '': 'bg text border px py gap font-size weight opacity | hover pressed active focus disabled dragging',
+      bar: 'bg border', indicator: 'color size', badge: 'bg text | active', close: 'text | hover(bg,text)', more: 'text | hover(bg,text) open(bg,text)', panel: 'bg border pad',
+    },
+  },
+  toolbar: { prefix: 'toolbar', parts: { '': 'bg text border border-w shadow radius h px py gap', btn: 'bg text border radius | hover pressed selected active focus disabled', sep: 'color', label: 'text font-size' } },
+  'context-menu': {
+    prefix: 'menu',
+    parts: {
+      '': 'bg text border border-w radius shadow pad gap',
+      item: 'bg text radius h px font-size | hover pressed selected checked open focus disabled',
+      danger: 'text | hover(bg,text)', sep: 'color', header: 'text font-size', shortcut: 'text', icon: 'color', check: 'color', arrow: 'color',
+    },
+  },
+  'app-menu': { prefix: 'menubar', parts: { '': 'bg text border h gap', item: 'bg text radius px | hover open focus disabled' } },
+  'nav-menu': {
+    prefix: 'nav',
+    parts: {
+      '': 'bg text border w pad gap',
+      item: 'bg text border radius h px py font-size weight | hover pressed active open focus disabled',
+      icon: 'color size | active', badge: 'bg text', group: 'text font-size', indicator: 'color size', sub: 'bg indent',
+    },
+  },
+  banner: { prefix: 'banner', parts: { '': 'bg text border border-w shadow h px gap', title: 'text weight', ...TONES } },
+  status: { prefix: 'status', parts: { '': 'bg text border h px gap font-size', item: 'bg text | hover', ...tones('text', ['success', 'warning', 'danger', 'info']) } },
+  'search-bar': {
+    prefix: 'search',
+    parts: {
+      '': 'bg text border border-w radius shadow h px font-size | hover focus open disabled loading empty',
+      placeholder: 'text', icon: 'color', clear: 'color | hover', results: 'bg border radius shadow', result: 'bg text | hover selected', match: 'bg text',
+    },
+  },
+  window: { prefix: 'window', parts: { '': 'bg border border-w radius shadow | active(border,shadow) dragging', title: 'bg text h font-size | active', controls: 'color | hover(bg,color)', handle: 'color | hover' } },
+  settings: { prefix: 'settings', parts: { '': 'bg text gap', group: 'bg border radius pad', 'group-title': 'text font-size weight', row: 'bg text border py gap | hover focus disabled', hint: 'text', value: 'text' } },
+  // ---- overlays
+  dialog: { prefix: 'dialog', parts: { '': 'bg text border border-w radius shadow w pad gap | dragging', header: 'bg text border px py', title: 'text font-size weight', footer: 'bg border px py gap', close: 'color | hover(bg,color)' } },
+  popup: { prefix: 'popover', parts: { '': 'bg text border border-w radius shadow pad', arrow: 'bg border', title: 'text weight' } },
+  tooltip: { prefix: 'tooltip', parts: { '': 'bg text border radius shadow px py font-size w' } },
+  toast: { prefix: 'toast', parts: { '': 'bg text border border-w radius shadow px py gap w', title: 'text weight', action: 'text | hover', close: 'color | hover', ...TONES } },
+  // ---- feedback
+  note: { prefix: 'note', parts: { '': 'bg text border border-w radius px py gap', title: 'text weight', icon: 'color', ...TONES } },
+  waiting: { prefix: 'waiting', parts: { '': 'bg text gap' } },
+  spinner: { prefix: 'spinner', parts: { '': 'color size motion', track: 'color' } },
+  skeleton: { prefix: 'skeleton', parts: { '': 'bg radius motion', shine: 'color' } },
+  'empty-state': { prefix: 'blank', parts: { '': 'text pad gap', icon: 'color size', title: 'text font-size weight', action: 'text' } },
+  // ---- everywhere
+  scrollbar: { prefix: 'scrollbar', rename: { w: 'width' }, parts: { '': 'color w', track: 'bg border', thumb: 'bg border radius | hover pressed', corner: 'bg' } },
+  'focus-ring': { prefix: 'focus', parts: { '': 'w offset shadow' } },
+  selection: { prefix: 'selection', parts: { '': 'bg text' } },
+  // ---- widgets (banner / status / toolbar attachables)
+  clock: { prefix: 'clock', parts: { '': 'bg text border radius font font-size' } },
+  counter: { prefix: 'counter', parts: { '': 'bg text border radius font-size weight' } },
+  logo: { prefix: 'logo', parts: { '': 'color size' } },
+  'agent-card': { prefix: 'agent', parts: { '': 'bg text border radius shadow pad | hover selected focus disabled', name: 'text weight', role: 'text' } },
+  help: { prefix: 'help', parts: { '': 'bg text border radius shadow pad', title: 'text weight', link: 'text | hover' } },
+});
+
+/** Control kinds (control-registry@1) drawn by another element's tokens: the three table controls share the grid's. */
+export const TOKEN_MAP_CONTROL_ELEMENTS = Object.freeze({ table: 'grid', 'table-row': 'grid', 'table-cell': 'grid', 'text-field': 'field', field: 'form-field', menu: 'context-menu', menubar: 'app-menu', 'status-bar': 'status', search: 'search-bar' });
+
+/** The map element whose tokens style a control kind. */
+export const mapElementOf = (controlKind) => { const e = TOKEN_MAP_CONTROL_ELEMENTS[controlKind] ?? controlKind; return TOKEN_MAP[e] ? e : null; };
+
+/** The cases a data element (grid, list, tree) must cover, and what any element that reacts to the pointer must also have. */
+export const TOKEN_MAP_REQUIRED = Object.freeze({ data: ['alt', 'hover', 'selected', 'focus', 'disabled', 'empty', 'loading'], interactive: ['focus', 'disabled'] });
+const DATA_ELEMENTS = ['grid', 'list', 'tree'];
+
+const words = (s) => String(s ?? '').trim().split(/\s+/).filter(Boolean);
+
+/** One part's spec, parsed: { props, states: { state → props } }. */
+export function parseMapPart(spec) {
+  const [base, statePart = ''] = String(spec ?? '').split('|');
+  const props = words(base);
+  const states = {};
+  for (const m of statePart.matchAll(/([a-z]+)(?:\(([^)]*)\))?/g)) {
+    const own = m[2] !== undefined ? m[2].split(',').map((x) => x.trim()).filter(Boolean) : null;
+    let list = own ?? (STATE_PROPS[m[1]] ?? STATE_DEFAULT).filter((p) => props.includes(p));
+    if (!own && !list.length) list = props.filter((p) => TOKEN_MAP_PROPS[p]?.area === 'colour');
+    states[m[1]] = [...new Set([...list, ...(own ? [] : STATE_ADDS[m[1]] ?? [])])];
+  }
+  return { props, states };
+}
+
+/** The token of one case: `--fx-<prefix>[-<part>][-<state>]-<prop>` (the element's `rename` keeps an older spelling). */
+export function mapTokenId(element, part, state, prop) {
+  const spec = TOKEN_MAP[element];
+  if (!spec) return '';
+  const suffix = [part, state === 'any' ? '' : state, prop].filter(Boolean).join('-');
+  return `--fx-${spec.prefix}-${spec.rename?.[suffix] ?? suffix}`;
+}
+
+/**
+ * Where a theme generator starts a token from: `token` = a core token (bare name) and `mix` = the transparency token
+ * it is mixed with when it is a wash. A hint for drafting a theme's own value, never a fallback: a theme fills the token.
+ */
+export function mapTokenSeed(part, state, prop) {
+  const kind = TOKEN_MAP_PROPS[prop];
+  if (!kind) return null;
+  const tone = TOKEN_MAP_TONES.includes(part) ? part : part === 'primary' ? 'accent' : '';
+  if (kind.area === 'colour') {
+    if (prop === 'ring') return { token: 'focus' };
+    if (state === 'error') return prop === 'bg' ? { token: 'danger', mix: 'opacity-tint' } : { token: 'danger' };
+    if (state === 'disabled') return prop === 'bg' ? { token: 'surface2' } : prop === 'border' ? { token: 'border' } : { token: 'muted' };
+    if (state === 'focus' && prop === 'border') return { token: 'focus' };
+    if (tone) {
+      if (part === 'primary') return prop === 'text' ? { token: 'accent-text' } : { token: 'accent' };
+      return prop === 'bg' ? { token: tone, mix: 'opacity-tint' } : { token: tone };
+    }
+    if (prop === 'bg') {
+      if (['selected', 'active', 'checked', 'on', 'drop', 'open'].includes(state)) return { token: 'accent-soft' };
+      if (state === 'pressed') return { token: 'surface3' };
+      if (['hover', 'alt', 'readonly', 'loading', 'dragging'].includes(state) || ['header', 'footer', 'track', 'skeleton'].includes(part)) return { token: 'surface2' };
+      if (part === 'fill' || part === 'match') return { token: 'accent' };
+      return { token: 'surface' };
+    }
+    if (prop === 'border') return ['selected', 'active', 'checked', 'on', 'drop'].includes(state) ? { token: 'accent' } : { token: 'border' };
+    if (prop === 'fill') return { token: 'accent' };
+    if (prop === 'text' || prop === 'color') {
+      if (state === 'visited' || part === 'link' || part === 'action' || part === 'indicator') return { token: 'accent' };
+      if (state === 'empty' || state === 'loading' || ['muted', 'placeholder', 'hint', 'meta', 'shortcut', 'group', 'label', 'sep', 'line', 'divider', 'guide', 'rule', 'tick'].includes(part)) return prop === 'color' && ['sep', 'line', 'divider', 'guide', 'rule'].includes(part) ? { token: 'border' } : { token: 'muted' };
+      if (part === 'danger' || part === 'required') return { token: 'danger' };
+      return { token: 'text' };
+    }
+  }
+  const STYLE = { 'border-w': 'border-w', radius: 'radius-md', shadow: 'shadow-sm', font: 'font', 'font-size': 'font-size', tracking: 'tracking', motion: 'motion', px: 'space', py: 'space', pad: 'space', gap: 'space', indent: 'space' };
+  if (prop === 'opacity') return state === 'disabled' ? { token: 'opacity-disabled' } : state === 'loading' ? { token: 'opacity-muted' } : null;
+  return STYLE[prop] ? { token: STYLE[prop] } : null;
+}
+
+const PART_WORDS = { opt: 'option', sep: 'separator', btn: 'button', sub: 'submenu', 'group-header': 'group header', 'group-title': 'group title', 'table-header': 'table header', 'table-row': 'table row', twisty: 'expander', blank: '' };
+
+let MAP_CACHE = null;
+
+/** Every case the table generates, sorted by id: the map before the registry is merged in. */
+function generatedMap() {
+  if (MAP_CACHE) return MAP_CACHE;
+  const out = new Map();
+  for (const [element, spec] of Object.entries(TOKEN_MAP)) {
+    const label = ELEMENT_LABELS[element] ?? element;
+    for (const [part, raw] of Object.entries(spec.parts)) {
+      const { props, states } = parseMapPart(raw);
+      const cases = [...props.map((prop) => ['any', prop]), ...Object.entries(states).flatMap(([state, list]) => list.map((prop) => [state, prop]))];
+      for (const [state, prop] of cases) {
+        const id = mapTokenId(element, part, state, prop);
+        const kind = TOKEN_MAP_PROPS[prop] ?? { area: 'style', kind: 'keyword', plain: prop };
+        const when = state === 'any' ? '' : ` ${STATE_PHRASES[state] ?? `when ${state}`}`;
+        const seed = mapTokenSeed(part, state, prop);
+        out.set(id, Object.freeze({
+          id, element, part, prop, state, area: kind.area, kind: kind.kind, scheme: 'both',
+          level: (part === '' && state === 'any') || ['hover', 'selected', 'active', 'alt'].includes(state) ? 'pro' : 'advanced',
+          description: `${label}: ${[PART_WORDS[part] ?? part.replace(/-/g, ' '), kind.plain].filter(Boolean).join(' ')}${when}.`,
+          fills: TOKEN_MAP_FILLS[kind.area], ...(seed ? { seed: Object.freeze(seed) } : {}), source: TOKEN_MAP_FRAME,
+        }));
+      }
+    }
+  }
+  MAP_CACHE = Object.freeze([...out.values()].sort((a, b) => a.id.localeCompare(b.id)));
+  return MAP_CACHE;
+}
+
+/**
+ * THE COMPLETE MAP: every generated case plus every token the registry document lists (`registered` = its `tokens`),
+ * one entry per id, sorted. A registered token keeps its own classification, description, default and source and
+ * gains the map's part / property / kind when the table generates it too; `registered` / `generated` say where an
+ * entry comes from. With no registry the map is the generated cases alone.
+ */
+export function tokenMap({ registered = [] } = {}) {
+  const gen = generatedMap();
+  if (!registered.length) return gen.map((e) => ({ ...e, generated: true, registered: false }));
+  const byId = new Map(gen.map((e) => [e.id, { ...e, generated: true, registered: false }]));
+  for (const raw of registered) {
+    const t = normalizeToken(raw);
+    if (!t) continue;
+    const g = byId.get(t.id);
+    const kind = t.area === 'colour' ? 'colour' : t.area === 'behaviour' ? 'time' : 'length';
+    byId.set(t.id, g ? { ...g, ...t, registered: true } : { ...t, part: '', prop: '', kind, fills: TOKEN_MAP_FILLS[t.area], generated: false, registered: true });
+  }
+  return [...byId.values()].sort((a, b) => a.id.localeCompare(b.id));
+}
+
+/** The ids of the map (generated cases, plus the registry's when given). */
+export const tokenMapIds = (opts) => tokenMap(opts).map((e) => e.id);
+
+/** Is this token in the map? `entries` = a tokenMap() result (default: the generated cases). */
+export function inTokenMap(id, entries) {
+  return (entries ?? generatedMap()).some((e) => e.id === id);
+}
+
+/** One element's cases, grouped the way an editor lists them: part → state → entries. */
+export function tokenMapOf(element, entries) {
+  const out = {};
+  for (const e of entries ?? generatedMap()) if (e.element === element) ((out[e.part ?? ''] ??= {})[e.state] ??= []).push(e);
+  return out;
+}
+
+/** Counts by element, area, state and filling asset. */
+export function tokenMapSummary(entries) {
+  const list = entries ?? generatedMap();
+  const count = (k) => list.reduce((m, t) => ((m[t[k]] = (m[t[k]] ?? 0) + 1), m), {});
+  return { total: list.length, elements: count('element'), areas: count('area'), states: count('state'), fills: count('fills') };
+}
+
+/** A theme's values keyed any way they are written (`--fx-grid-row-alt-bg`, `grid-row-alt-bg`, `gridRowAltBg`) → by token id. */
+export function themeTokenIds(values) {
+  const out = {};
+  for (const [k, v] of Object.entries(isObj(values) ? values : {})) {
+    const id = k.startsWith('--fx-') ? k : `--fx-${kebab(k)}`;
+    if (TOKEN_ID.test(id)) out[id] = v;
+  }
+  return out;
+}
+
+/**
+ * What a theme leaves open. `values` = the tokens it fills (any key spelling); `fills` narrows the map to the tokens
+ * that kind of asset must fill (`color-theme`, `style-theme`, `behavior-theme`); `entries` = a tokenMap() result
+ * (default: the generated cases). `missing` = map tokens with no value (an empty string is no value: no gaps, no
+ * fallbacks, so a `var(…, fallback)` value is reported under `fallbacks`); `unknown` = tokens the theme sets that the
+ * map does not have. Run it once for the light and once for the dark theme of a skin.
+ */
+export function tokenMapGaps(values, { fills = '', entries } = {}) {
+  const have = themeTokenIds(values);
+  const list = (entries ?? generatedMap()).filter((e) => !fills || e.fills === fills);
+  const ids = new Set((entries ?? generatedMap()).map((e) => e.id));
+  const filled = (v) => SCALAR(v) && String(v).trim() !== '';
+  const missing = list.filter((e) => !filled(have[e.id])).map((e) => e.id);
+  const fallbacks = list.filter((e) => filled(have[e.id]) && /var\(\s*--[a-z0-9-]+\s*,/.test(String(have[e.id]))).map((e) => e.id);
+  const unknown = Object.keys(have).filter((id) => !ids.has(id)).sort();
+  return { ok: !missing.length && !fallbacks.length && !unknown.length, total: list.length, filled: list.length - missing.length, missing, fallbacks, unknown };
+}
+
+/** The registry against the map: `unmapped` = registered tokens the map does not have, `unregistered` = map tokens the registry does not list yet. */
+export function tokenMapCoverage(registeredIds, entries) {
+  const reg = new Set(registeredIds);
+  const map = new Set((entries ?? generatedMap()).map((e) => e.id));
+  return { unmapped: [...reg].filter((id) => !map.has(id)).sort(), unregistered: [...map].filter((id) => !reg.has(id)).sort() };
+}
+
+/** Tokens a UI reads that are not in the map (`used` = { id → [files] }, `prefixes` = run-time name prefixes, as registryCoverage). */
+export function tokenMapStrays(used, entries, prefixes = []) {
+  const map = new Set((entries ?? generatedMap()).map((e) => e.id));
+  return Object.entries(used).filter(([id]) => !map.has(id) && !prefixes.some((p) => id.startsWith(p))).map(([id, files]) => ({ id, files: [...files].slice(0, 5) })).sort((a, b) => a.id.localeCompare(b.id));
+}
+
+/**
+ * What is wrong with the map itself (empty = sound): a bad id, an unknown property or state, two cases on one token,
+ * two elements on one prefix, a name the classifier reads as another element or state, a control kind
+ * (control-registry@1) with no element in the map, a data element without its required cases, an element that
+ * itself answers to the pointer with no focus or disabled case.
+ */
+export function tokenMapErrors({ controls = CONTROL_ELEMENTS.map((c) => c.kind) } = {}) {
+  const errors = [];
+  const seen = new Map(); const prefixes = new Map();
+  for (const [element, spec] of Object.entries(TOKEN_MAP)) {
+    if (prefixes.has(spec.prefix)) errors.push(`${element}: prefix "${spec.prefix}" is ${prefixes.get(spec.prefix)}'s`);
+    prefixes.set(spec.prefix, element);
+    if (TOKEN_ELEMENTS[spec.prefix] !== element) errors.push(`${element}: TOKEN_ELEMENTS does not read the prefix "${spec.prefix}" as ${element}`);
+    if (!ELEMENT_LABELS[element]) errors.push(`${element}: no plain label in ELEMENT_LABELS`);
+    const all = new Set(); const root = Object.keys(parseMapPart(spec.parts[''] ?? '').states);
+    for (const [part, raw] of Object.entries(spec.parts)) {
+      const { props, states } = parseMapPart(raw);
+      if (!/^([a-z0-9]+(-[a-z0-9]+)*)?$/.test(part)) errors.push(`${element}: part "${part}" is not lower-case kebab`);
+      if (part in STATE_WORDS) errors.push(`${element}: part "${part}" reads as a state`);
+      if (!props.length && !Object.keys(states).length) errors.push(`${element}${part ? `.${part}` : ''}: no properties`);
+      for (const p of [...props, ...Object.values(states).flat()]) if (!TOKEN_MAP_PROPS[p]) errors.push(`${element}${part ? `.${part}` : ''}: unknown property "${p}"`);
+      for (const [state, list] of Object.entries(states)) {
+        all.add(state);
+        if (!TOKEN_STATES.includes(state)) errors.push(`${element}${part ? `.${part}` : ''}: unknown state "${state}"`);
+        if (!list.length) errors.push(`${element}${part ? `.${part}` : ''}: state "${state}" restyles nothing`);
+      }
+      for (const [state, prop] of [...props.map((p) => ['any', p]), ...Object.entries(states).flatMap(([s, l]) => l.map((p) => [s, p]))]) {
+        const id = mapTokenId(element, part, state, prop);
+        const key = `${element}${part ? `.${part}` : ''}${state === 'any' ? '' : `:${state}`} ${prop}`;
+        if (!TOKEN_ID.test(id)) errors.push(`${key}: "${id}" is not a --fx-* token`);
+        else if (seen.has(id)) errors.push(`${key}: ${id} is also ${seen.get(id)}`);
+        seen.set(id, key);
+      }
+    }
+    if (DATA_ELEMENTS.includes(element)) for (const s of TOKEN_MAP_REQUIRED.data) if (!all.has(s)) errors.push(`${element}: a data element needs the "${s}" case`);
+    if (root.includes('hover') || root.includes('pressed')) for (const s of TOKEN_MAP_REQUIRED.interactive) if (!root.includes(s)) errors.push(`${element}: reacts to the pointer but has no "${s}" case`);
+  }
+  for (const kind of controls) if (!mapElementOf(kind)) errors.push(`control "${kind}" (control-registry@1) has no element in the token map`);
+  return errors;
 }
 
 /* ================================================================== skin-snapshot@1 */
