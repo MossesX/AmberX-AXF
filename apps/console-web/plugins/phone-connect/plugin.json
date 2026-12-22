@@ -2,7 +2,7 @@
   "$axf": "plugin@1",
   "id": "ai.amberx.axf.console.phone-connect",
   "name": "Phone Connect",
-  "version": "0.2.0",
+  "version": "2.0.0",
   "kind": "module",
   "apiLevel": 1,
   "author": "Brett",

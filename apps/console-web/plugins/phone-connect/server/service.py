@@ -7,9 +7,11 @@ from __future__ import annotations
 
 import time
 import os
+import re
 import secrets
 import uuid
 from typing import Any
+from urllib.parse import urlsplit
 
 from . import engine as E
 from . import store as S
@@ -770,6 +772,7 @@ def status(at: str = "") -> dict[str, Any]:
             "devices": len(S.devices()), "pairing": pairing_view(current_pairing(at), at), "features": S.settings()["features"],
             "link": link_state(d, at), "lastSeenAt": (d or {}).get("lastSeenAt", ""), "approvals": _approvals_last(), "hubSignIn": hub_signin(),
             "recorder": rec or {"running": False}, "origin": origin(), "app": app_release(),
+            "version": version(), "sites": sites(),  # Phone Connect 2.0: its own version, and every site it opens pages in
             "consoleActive": S.console_active()}  # a console window is active: pop-ups go to the bell, not the phone
 
 
@@ -795,6 +798,79 @@ def presence(at: str = "") -> dict[str, Any]:
             "device": {k: d.get(k) for k in ("deviceId", "name", "appVersion", "capabilities")} if d else None,
             "link": link_state(d, at), "features": feats, "appOutdated": app_outdated(d), "appLatest": app_release()["version"],
             "canOpenPages": bool(d) and E.is_online(d, at) and feats.get("open_url", True) and "open-url@1" in (d.get("capabilities") or [])}
+
+
+# ---- Phone Connect 2.0: its version, and the sites it opens pages in
+#
+# 2.0 is the same Phone Connect: the same link (phone-connect@1), the same phone app, the same interface. What it adds
+# is how it picks up what lands after it. Until now the only place it could bring to the front was this console
+# (`origin()`). The AmberX shell and each app on it say where they live through axf.phone@1 `register_site` when their
+# server part loads (never by naming this plugin), and from then on Follow Amber and every caller can open a screen
+# there. Nothing registered = exactly today's behaviour. The list is built in memory at start, like the health
+# registry: it is not data, so nothing is stored and a plugin that is gone is not in it after a restart.
+
+CONSOLE_SITE = "console"
+SITE_ID = re.compile(r"^[a-z][a-z0-9-]{1,39}$", re.ASCII)
+SITE_TITLE_MAX = 60
+SITES_MAX = 50
+_sites: dict[str, dict[str, Any]] = {}
+
+
+def version() -> str:
+    """This plugin's version, read from its manifest (plugin.json) so there is one place to bump."""
+    global _version
+    if _version is None:
+        try:
+            import json
+            from pathlib import Path
+            _version = str(json.loads((Path(__file__).resolve().parents[1] / "plugin.json").read_text("utf-8")).get("version") or "")
+        except Exception:  # noqa: BLE001 — a missing manifest never breaks status
+            _version = ""
+    return _version
+
+
+_version: str | None = None
+
+
+def sites() -> list[dict[str, Any]]:
+    """Every site the phone can be sent to: this console first (always there), then what registered, by id."""
+    return [{"id": CONSOLE_SITE, "title": "Dev Console", "origin": origin(), "default": True, "by": ""},
+            *({**_sites[k], "default": False} for k in sorted(_sites))]
+
+
+def register_site(site_id: Any, site_origin: Any, title: Any = "", by: Any = "") -> dict[str, Any]:
+    """The shell or an app says where it lives: an https origin on one of the own sites (never a path, a port trick or
+    user info), under a short id. Registering the same id again replaces it. The console's own id is never taken."""
+    sid = str(site_id or "").strip()
+    if not SITE_ID.match(sid) or sid == CONSOLE_SITE:
+        fail("validation", f'a site id is 2 to 40 lower-case letters, digits or dashes, and never "{CONSOLE_SITE}"', {"id": sid[:60]})
+    o = str(site_origin or "").strip().rstrip("/")
+    try:
+        scheme, host, userinfo = E._host(o)
+        bare = urlsplit(o)
+    except ValueError:
+        fail("validation", "a site's origin is an https address, e.g. https://amberx.amberxai.com")
+    if scheme != "https:" or userinfo or bare.path or bare.query or bare.fragment:
+        fail("validation", "a site's origin is https://<host> and nothing after it")
+    if not E.own_site(host):
+        fail("denied", f"{host} is not on one of this console's own sites, so the phone is never sent there", {"host": host})
+    if sid not in _sites and len(_sites) >= SITES_MAX:
+        fail("validation", f"no more than {SITES_MAX} sites")
+    _sites[sid] = {"id": sid, "title": (str(title or "").strip() or sid)[:SITE_TITLE_MAX], "origin": f"https://{host}", "by": str(by or "")[:80]}
+    return {"ok": True, "site": {**_sites[sid], "default": False}}
+
+
+def unregister_site(site_id: Any) -> dict[str, Any]:
+    """What a plugin calls when it is switched off or uninstalled: its site is gone at once. Unknown = nothing to do."""
+    return {"ok": True, "removed": _sites.pop(str(site_id or "").strip(), None) is not None}
+
+
+def site_origin(site_id: Any = "") -> str:
+    """Where a site lives: '' or "console" = this console; an id nobody registered = '' (the caller says not available)."""
+    sid = str(site_id or "").strip()
+    if not sid or sid == CONSOLE_SITE:
+        return origin()
+    return (_sites.get(sid) or {}).get("origin", "")
 
 
 # ---- open a page and bring it to the front (MCP `phone_open_url`)
@@ -932,24 +1008,38 @@ class PhoneCapability:
     def presence(self) -> dict[str, Any]:
         return presence()
 
-    def follow(self, address: str, *, by: dict | None = None) -> dict[str, Any]:
+    def follow(self, address: str, *, by: dict | None = None, site: str = "") -> dict[str, Any]:
         """Follow Amber on the phone: bring the console to the front there at a console-control@1 address (or an
         action deep link such as `hub.review:<id>`). A no-op when the switch is off or no phone is online. Only ever
-        opens the console's own page; never raises."""
+        opens the console's own page, or, with `site`, the same address on a registered site (the AmberX shell, an
+        app on it); a site nobody registered answers not available. Never raises."""
         address = str(address or "").strip()[:500]
         if not address:
             return {"ok": False, "shown": False, "message": "nothing to show"}
+        base = site_origin(site)
+        if not base:
+            return {"ok": False, "shown": False, "available": False, "message": f"{str(site)[:40]} is not available: nothing by that name has registered with Phone Connect"}
         if not S.feature("follow"):
             return {"ok": True, "shown": False, "message": "Follow Amber on the phone is off (Settings → Plugins → Phone Connect → Features)"}
         if not self.available():
             return {"ok": True, "shown": False, "message": f"the phone is {status()['presence']}"}
         from urllib.parse import quote
-        url = f"{origin()}/?axf-open={quote(address, safe=':/=.,_-')}"
+        url = f"{base}/?axf-open={quote(address, safe=':/=.,_-')}"
         try:
             r = send("open_url", {"url": url}, by or {"kind": "service", "who": "follow", "via": "console"})
         except PhoneError as e:
             return {"ok": False, "shown": False, "message": e.err["message"], "error": e.err}
-        return {"ok": True, "shown": True, "id": r["id"], "url": url, "message": "the phone is opening the console there"}
+        return {"ok": True, "shown": True, "id": r["id"], "url": url, "message": "the phone is opening the console there" if base == origin() else f"the phone is opening {site} there"}
+
+    # Phone Connect 2.0: the AmberX shell and its apps say where they live, so the phone can be sent there (see `sites`)
+    def sites(self) -> list[dict[str, Any]]:
+        return sites()
+
+    def register_site(self, site_id: str, origin: str, *, title: str = "", by: str = "") -> dict[str, Any]:  # noqa: A002
+        return register_site(site_id, origin, title, by)
+
+    def unregister_site(self, site_id: str) -> dict[str, Any]:
+        return unregister_site(site_id)
 
     # axHub tool names that the console answers from the paired phone first (callers keep their names). recorder_start
     # is not here: its approval is the hub's (decision #108); the hub's adapter relays it with the approvalId.

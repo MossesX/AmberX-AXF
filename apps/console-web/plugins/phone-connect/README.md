@@ -3,6 +3,22 @@
 The console side of the Phone Connect companion app (`apps/phone-connect`). Contract: `framework/spec/PHONE-CONNECT.md`
 (phone-connect@1); reference engine `framework/core/phone-connect.mjs`; inventory `_claude/memory/docs/phone-connect.md`.
 
+**Phone Connect 2.0 (Dec 22 2026).** The same Phone Connect: everything below, the same link (phone-connect@1), the
+same phone app (0.4.0, no new install) and the same interface. It does not wait for the AmberX shell or Dev Console
+2.0; it runs against what is live today, approvals included (`status.approvals`: `watching: true`).
+- **Its version is in one place:** `plugin.json` `version`, which `status.version` reads.
+- **It picks up the shell and its apps as they land.** The only place it could bring to the front was this console.
+  Now a site says where it lives through the capability, when its server part loads:
+  `plugin_services.get("axf.phone@1").register_site("<id>", "https://<host>", title="…", by="<who>")`, and
+  `unregister_site("<id>")` when it is switched off. `status.sites` lists them (the console first, always);
+  `follow(address, site="<id>")` opens that screen there. Rules: an https origin on one of the own sites
+  (`ownSites` in `framework/schemas/phone-connect.json`), nothing after the host; the id `console` is never taken; a
+  site nobody registered answers not available and sends nothing. The list is built in memory at start (like the
+  health registry), so nothing is stored and nothing of a removed plugin is left. Opening a page on any own site
+  (`open-url`) already worked and still does, and what Brett says on the phone still runs through the console's
+  commands, where the shell's and every app's commands are registered.
+- Nothing registered = exactly what it did before.
+
 What it does: issues pairing codes, keeps the paired phones (device records with a hashed device token), queues commands
 for them (`open_url`, `notify`, `approval`, `recorder.start|stop|status`, `voice`), takes the phone's ack and result, and
 provides capability `axf.phone@1` so other plugins reach the phone without naming this one.

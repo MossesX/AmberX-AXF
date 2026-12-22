@@ -538,6 +538,32 @@ ok("follow: its switch off sends nothing", r["ok"] and r["shown"] is False and l
 cl.post(f"{P}/settings", json={"features": {"follow": True}}, headers=PERSON)
 check("follow: nothing to show", capf.follow("")["shown"], False)
 
+# ---- Phone Connect 2.0: its version, and the sites it opens pages in (the AmberX shell and its apps register theirs)
+st = cl.get(f"{P}/status").json()
+check("2.0: status says the plugin's own version, the one in its manifest", (st["version"], st["version"].split(".")[0]), (json.loads((HERE / "plugin.json").read_text("utf-8"))["version"], "2"))
+check("2.0: with nothing registered the console is the only site", [(x["id"], x["origin"], x["default"]) for x in st["sites"]], [("console", svc.origin(), True)])
+r = capf.follow("view:home", site="amberx")
+ok("2.0: a site nobody registered answers not available and sends nothing", r["ok"] is False and r["shown"] is False and r["available"] is False and "id" not in r)
+check("2.0: the shell registers where it lives", capf.register_site("amberx", "https://amberx.amberxai.com/", title="AmberX", by="shell")["site"],
+      {"id": "amberx", "title": "AmberX", "origin": "https://amberx.amberxai.com", "by": "shell", "default": False})
+check("2.0: status lists it after the console", [x["id"] for x in cl.get(f"{P}/status").json()["sites"]], ["console", "amberx"])
+r = capf.follow("view:home", site="amberx")
+ok("2.0: follow opens that screen on the shell", r["shown"] and S.command(r["id"])["arguments"]["url"] == "https://amberx.amberxai.com/?axf-open=view:home")
+ok("2.0: no site named = the console, as before", capf.follow("view:builds")["url"].startswith(f"{svc.origin()}/?axf-open="))
+for bad, code in ((("console", "https://amberx.amberxai.com"), "validation"), (("Bad Id", "https://amberx.amberxai.com"), "validation"),
+                  (("evil", "https://evil.example"), "denied"), (("evil", "https://amberxai.com.evil.example"), "denied"),
+                  (("plain", "http://amberx.amberxai.com"), "validation"), (("path", "https://amberx.amberxai.com/x"), "validation"),
+                  (("user", "https://a:b@amberx.amberxai.com"), "validation"), (("junk", "not a url"), "validation")):
+    try:
+        capf.register_site(*bad)
+        got = "accepted"
+    except svc.PhoneError as e:
+        got = e.err["code"]
+    check(f"2.0: a site at {bad[1]} as {bad[0]!r} is refused", got, code)
+check("2.0: a refused site is not listed", [x["id"] for x in capf.sites()], ["console", "amberx"])
+check("2.0: a plugin that goes takes its site with it", (capf.unregister_site("amberx")["removed"], capf.unregister_site("amberx")["removed"], [x["id"] for x in capf.sites()]), (True, False, ["console"]))
+ok("2.0: and the phone is no longer sent there", capf.follow("view:home", site="amberx")["shown"] is False)
+
 # ---- approvals pop up on the phone, console closed (the watcher's tick; approvals-relay@1 pending + phone tap)
 A1, A2 = "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"
 feed = {"ok": True, "items": [
