@@ -8,7 +8,7 @@
  *
  *   - a reader that is not in `STILL_READS` below names a retired type            → fails
  *   - a reader in `STILL_READS` names one more often than its recorded count      → fails
- *   - a retired type gets registered again, or gains files outside the archive    → fails
+ *   - a retired type gets registered again, or gains files outside the archive    → fails (baked copies: --strict)
  *   - the archive is not sound (a retired file left without an archived copy)     → fails
  *   - `STILL_READS` / `STILL_LEFT` holds an entry that is no longer true          → fails (lower it in the same change)
  *
@@ -81,6 +81,23 @@ export function retiredReads(text) {
   return out;
 }
 
+/**
+ * Console plugins are recorded as one total, never by folder: framework code names no plugin (plugin-lifecycle@1,
+ * a plugin must be removable with nothing left behind). A plugin that starts reading a retired type raises the total.
+ */
+const PLUGINS = 'apps/console-web/plugins/';
+export const PLUGINS_KEY = `${PLUGINS}*`;
+/** `found` with every plugin file folded into the one plugins entry: { key: { type: count } } and { key: [file…] }. */
+export function grouped(found) {
+  const reads = {}; const files = {};
+  for (const [file, r] of Object.entries(found)) {
+    const key = file.startsWith(PLUGINS) ? PLUGINS_KEY : file;
+    reads[key] ??= {}; (files[key] ??= []).push(file);
+    for (const [type, n] of Object.entries(r)) reads[key][type] = (reads[key][type] ?? 0) + n;
+  }
+  return { reads, files };
+}
+
 const total = (reads) => Object.values(reads).reduce((a, b) => a + b, 0);
 
 /**
@@ -89,20 +106,26 @@ const total = (reads) => Object.values(reads).reduce((a, b) => a + b, 0);
  */
 export function readerProblems(found, still = {}, { strict = false } = {}) {
   const out = [];
-  for (const [file, reads] of Object.entries(found)) {
+  if (strict) { for (const [file, reads] of Object.entries(found)) out.push(...lookReadProblems(file, Object.keys(reads))); return out.sort(); }
+  const g = grouped(found);
+  for (const [file, reads] of Object.entries(g.reads)) {
     const n = total(reads);
     const types = Object.keys(reads);
-    if (strict || !(file in still)) out.push(...lookReadProblems(file, types));
-    else if (n > still[file]) out.push(`${file}: reads retired asset types ${n} times, it was ${still[file]} when they were retired (${types.join(', ')}); the count only comes down`);
+    if (!(file in still)) for (const one of g.files[file]) out.push(...lookReadProblems(one, Object.keys(found[one])));
+    else if (n > still[file]) out.push(`${file}: reads retired asset types ${n} times, it was ${still[file]} when they were retired (${types.join(', ')}${file === PLUGINS_KEY ? `; in ${g.files[file].join(', ')}` : ''}); the count only comes down`);
   }
-  if (!strict) for (const [file, n] of Object.entries(still)) {
-    const now = found[file] ? total(found[file]) : 0;
+  for (const [file, n] of Object.entries(still)) {
+    const now = g.reads[file] ? total(g.reads[file]) : 0;
     if (now < n) out.push(`${file}: now reads retired asset types ${now} times, STILL_READS says ${n}; ${now ? `lower it to ${now}` : 'take it out of STILL_READS'} (run with --baseline)`);
   }
   return out.sort();
 }
 
-/** The same for what is still to archive: `left` and `still` = { type: { registered, files, baked } }. */
+/**
+ * The same for what is still to archive: `left` = { type: { registered, files, baked } }, `still` = { type:
+ * { registered, files } }. Baked copies are not recorded: a re-bake makes and drops them with the framework's own
+ * files, so they are reported and only fail under --strict.
+ */
 export function leftProblems(left, still = {}, { strict = false } = {}) {
   const out = [];
   const zero = { registered: false, files: 0, baked: 0 };
@@ -111,32 +134,27 @@ export function leftProblems(left, still = {}, { strict = false } = {}) {
     const was = strict ? zero : { ...zero, ...still[type] };
     if (now.registered && !was.registered) out.push(`${type}: is a registered asset type (framework/schemas/asset-types.json); it is retired, a look is a skin plus a colour theme`);
     if (now.files > was.files) out.push(`${type}: ${now.files} files outside the archive, ${was.files} allowed; archive them under ${RETIRED_ARCHIVE_ROOT}/${type}/ or do not add them`);
-    if (now.baked > was.baked) out.push(`${type}: ${now.baked} baked copies in apps, ${was.baked} allowed; an app does not bake a retired type`);
+    if (strict && now.baked) out.push(`${type}: ${now.baked} baked copies in apps; an app does not bake a retired type (re-bake it)`);
     if (strict) continue;
     if (!now.registered && was.registered) out.push(`${type}: left the registry, STILL_LEFT still says registered; set it to false (run with --baseline)`);
     if (now.files < was.files) out.push(`${type}: ${now.files} files left to archive, STILL_LEFT says ${was.files}; lower it (run with --baseline)`);
-    if (now.baked < was.baked) out.push(`${type}: ${now.baked} baked copies left, STILL_LEFT says ${was.baked}; lower it (run with --baseline)`);
   }
   return out;
 }
 
 /* ------------------------------------------------------------------ what is still to move (only ever comes down) */
 
-/** Retired types still registered, their files not yet archived, and their baked copies in apps. */
+/** Retired types still registered and their files not yet archived. */
 export const STILL_LEFT = /* @still-left */ {
-  'design-package': { registered: true, files: 139, baked: 155 },
-  'style-package': { registered: true, files: 131, baked: 145 },
+  'design-package': { registered: true, files: 139 },
+  'style-package': { registered: true, files: 131 },
 } /* @end */;
 
 /** Readers that named a retired type when the types were retired: file → times it names one. */
 export const STILL_READS = /* @still-reads */ {
   'apps/axhub-web/axf.manifest.json': 1,
   'apps/console-web/axf.manifest.json': 1,
-  'apps/console-web/plugins/glossary-index/web/designer.tsx': 2,
-  'apps/console-web/plugins/skin-gallery/web/SkinsScreen.tsx': 1,
-  'apps/console-web/plugins/skin-gallery/web/api.ts': 1,
-  'apps/console-web/plugins/token-control/lib/tokens.mjs': 3,
-  'apps/console-web/plugins/token-control/test.mjs': 1,
+  'apps/console-web/plugins/*': 8,
   'apps/console-web/scripts/menu-reach.mts': 2,
   'apps/demo/axf.manifest.json': 1,
   'apps/expenses/src/packs/axs-studio.ts': 1,
@@ -192,7 +210,7 @@ same(retiredReads("{ type: 'trim', id }  load('assets/trim/soft.json')  'trim@1'
 same(retiredReads("name.trim(); fixture['trim']; const trimmed = trimAlerts(list, 4); // trim the list"), {}, 'trimming a string is not a trim asset');
 same(retiredReads("rt.active('skin'); rt.active('color-theme'); const skinPackage = 1;"), {}, 'a skin and a colour theme are the look');
 
-ok(isReader('framework/react/AppShell.tsx') && isReader('apps/console-web/plugins/theme-manager/plugin.json') && isReader('apps/demo/axf.manifest.json'), 'code and manifests are readers');
+ok(isReader('framework/react/AppShell.tsx') && isReader(`${PLUGINS}a-plugin/plugin.json`) && isReader('apps/demo/axf.manifest.json'), 'code and manifests are readers');
 ok(!isReader('apps/demo/src/axf/core/runtime.ts') && !isReader('apps/phone-connect/app/src/main/assets/axf/assets/skin/soft.json'), 'a baked copy is not a reader');
 ok(!isReader('framework/core/engines/designpackage.ts') && !isReader('framework/assets/style-package/soft.json'), 'a file a retired type owns is counted as a file to archive, not a reader');
 ok(!isReader(`${RETIRED_ARCHIVE_ROOT}/design-package/framework/core/engines/designpackage.ts`), 'the archive is not a reader');
@@ -205,13 +223,18 @@ same(readerProblems(one, { 'a.ts': 2 }), [], 'a recorded reader at its count pas
 ok(/only comes down/.test(readerProblems(one, { 'a.ts': 1 })[0] ?? ''), 'a recorded reader that reads more fails');
 ok(/lower it to 2/.test(readerProblems(one, { 'a.ts': 5 })[0] ?? ''), 'a recorded count that is too high fails');
 ok(/take it out/.test(readerProblems({}, { 'a.ts': 5 })[0] ?? ''), 'a recorded reader that stopped reading must leave the list');
+const plug = { [`${PLUGINS}one/web/a.tsx`]: { 'design-package': 2 }, [`${PLUGINS}two/b.mjs`]: { 'style-package': 1 } };
+same(readerProblems(plug, { [PLUGINS_KEY]: 3 }), [], 'console plugins are recorded as one total');
+ok(readerProblems(plug, { [PLUGINS_KEY]: 2 }).length === 1 && /one\/web\/a\.tsx, .*two\/b\.mjs/.test(readerProblems(plug, { [PLUGINS_KEY]: 2 })[0]), 'a plugin that starts reading a retired type raises the total, and the plugins are named');
+ok(readerProblems(plug, {}).length === 2 && readerProblems(plug, { [PLUGINS_KEY]: 3 }, { strict: true }).length === 2, 'unrecorded or strict: each plugin file fails by name');
 ok(readerProblems(one, { 'a.ts': 2 }, { strict: true }).length === 1, 'strict: a recorded reader fails too');
 
 const left = { 'design-package': { registered: true, files: 3, baked: 9 } };
 same(leftProblems(left, left), [], 'what is recorded as left passes');
-ok(leftProblems(left, {}).length === 3, 'a retired type that is registered, has files and baked copies fails on each');
+ok(leftProblems(left, {}).length === 2, 'a retired type that is registered again or has files outside the archive fails on each');
 ok(leftProblems({ trim: { registered: false, files: 1, baked: 0 } }, left).some((l) => /^trim: 1 files outside the archive/.test(l)), 'a new file of a retired type fails');
-ok(leftProblems({}, left).length === 3, 'a recorded count that is too high fails');
+ok(leftProblems({}, left).length === 2, 'a recorded count that is too high fails');
+same(leftProblems({ 'design-package': { registered: true, files: 3, baked: 400 } }, left), [], 'baked copies come and go with a re-bake: reported, not recorded');
 ok(leftProblems(left, left, { strict: true }).length === 3 && leftProblems({}, left, { strict: true }).length === 0, 'strict: anything left fails, nothing left passes');
 
 /* ------------------------------------------------------------------ the repo */
@@ -250,9 +273,9 @@ if (args.has('--list')) {
 if (args.has('--baseline')) {
   const q = (s) => `'${s}'`;
   console.log('export const STILL_LEFT = /* @still-left */ {');
-  for (const [type, l] of Object.entries(leftNow)) console.log(`  ${q(type)}: { registered: ${l.registered}, files: ${l.files}, baked: ${l.baked} },`);
+  for (const [type, l] of Object.entries(leftNow)) console.log(`  ${q(type)}: { registered: ${l.registered}, files: ${l.files} },`);
   console.log('} /* @end */;\n\nexport const STILL_READS = /* @still-reads */ {');
-  for (const [file, reads] of Object.entries(found).sort()) console.log(`  ${q(file)}: ${total(reads)},`);
+  for (const [file, reads] of Object.entries(grouped(found).reads).sort()) console.log(`  ${q(file)}: ${total(reads)},`);
   console.log('} /* @end */;');
   process.exit(0);
 }
