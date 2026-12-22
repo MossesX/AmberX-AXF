@@ -1110,8 +1110,10 @@ OFFLINE_SILENT_RED_S = 24 * 3600
 # The Phone Connect app this console is built with: apps/phone-connect/app/build.gradle.kts `versionName` (and the
 # `APP_VERSION` the app says in its hello). Bump the three together. A phone on an older one still works, but it lacks
 # what the newer app added (0.3.0: the console opens by itself and approvals float on screen; 0.4.0: the bubble's web
-# panel, pop-ups as a floating card, the overlay settings and feature map), so the console says so and offers the update.
-APP_VERSION = "0.4.0"
+# panel, pop-ups as a floating card, the overlay settings and feature map; 0.4.1: the recorders work, since the app now
+# reports overlay-menu@1, the video and audio recorder report the contract's states, and Record call has its call-capture
+# helper), so the console says so and offers the update.
+APP_VERSION = "0.4.1"
 APP_PROJECT = "phone-connect"  # its project name in the app catalog (app-catalog@1)
 APPS_VIEW = "view:axhub-apps"  # control@1 address of the console's Apps page (the console's own copy of the app catalog)
 UPDATE_NOTIFY_ID = "phone-connect.direct"

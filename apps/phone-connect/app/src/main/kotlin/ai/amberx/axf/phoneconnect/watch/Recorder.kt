@@ -5,6 +5,7 @@ import android.content.Intent
 import ai.amberx.axf.phoneconnect.recorder.RecordService
 import ai.amberx.axf.phoneconnect.recorder.RecordSession
 import ai.amberx.axf.phoneconnect.recorder.RecordStartActivity
+import ai.amberx.phoneconnect.callrecord.CallCaptureHelper
 import org.json.JSONObject
 
 /**
@@ -13,7 +14,9 @@ import org.json.JSONObject
  * on a no). Never the microphone from a command.
  */
 object Recorder {
+    /** What the phone tells the console when it says hello: the audio recorder, and whether the call-capture helper is on. */
     fun state(ctx: Context): JSONObject? = JSONObject().put("recorder@1", RecordSession.state())
+        .put("call-capture@1", CallCaptureHelper.state(ctx))
 
     fun register() {
         Commands.register("recorder.start") { ctx, id, a ->

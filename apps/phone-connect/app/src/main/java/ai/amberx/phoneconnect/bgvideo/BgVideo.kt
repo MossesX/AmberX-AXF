@@ -34,13 +34,57 @@ object BgVideo {
     const val EXTRA_FILE = "file"
     const val ITEM = "bg-video"
 
-    const val STATE_RECORDING = "recording"
-    const val STATE_STOPPED = "stopped"
+    const val EXTRA_WORD = "word"
+
+    /** The contract's states (overlay-menu@1): the menu and the console drop any other word. */
+    const val STATE_RECORDING = "on"
+    const val STATE_STOPPED = "off"
     const val STATE_ERROR = "error"
 
-    /** Prefs (the app's default SharedPreferences file): camera back|front, quality low|medium|high|max. */
-    const val PREF_CAMERA = "phoneConnect.bgVideo.camera"
-    const val PREF_QUALITY = "phoneConnect.bgVideo.quality"
+    /**
+     * Settings, in the app's default SharedPreferences file under the keys the console sends
+     * (`phoneConnect.overlayMenu.bgVideo.<name>`): camera back|front, quality 720p|1080p|4k, fps 24|30|60, bitrate
+     * auto|low|high, orientation auto|portrait|landscape, recordMic, maxLength off|5m|15m|30m|1h (the length of a part).
+     * A command's own argument (an intent extra of the same name) wins for that one recording.
+     */
+    const val PREF = "phoneConnect.overlayMenu.bgVideo."
+    /** The keys the first build read; the console never wrote them. Read as a fallback only. */
+    private const val PREF_OLD = "phoneConnect.bgVideo."
+    const val PREF_CAMERA = PREF + "camera"
+    const val PREF_QUALITY = PREF + "quality"
+
+    /** One setting: the command's extra, else the console's key, else the old key, else [fallback]. */
+    fun setting(ctx: Context, name: String, fallback: String, intent: Intent? = null): String {
+        intent?.getStringExtra(name)?.takeIf { it.isNotBlank() }?.let { return it }
+        val p = prefs(ctx)
+        for (key in listOf(PREF + name, PREF_OLD + name)) {
+            val v = runCatching { p.all[key] }.getOrNull() ?: continue
+            return v.toString()
+        }
+        return fallback
+    }
+
+    fun fps(ctx: Context, intent: Intent? = null): Int = setting(ctx, "fps", "30", intent).toIntOrNull()?.takeIf { it in listOf(24, 30, 60) } ?: 30
+
+    /** The bit rate for [q]: `low` halves it, `high` adds half again, `auto` keeps the quality's own. */
+    fun bitRate(ctx: Context, q: Quality, intent: Intent? = null): Int = when (setting(ctx, "bitrate", "auto", intent)) {
+        "low" -> q.bitRate / 2
+        "high" -> q.bitRate * 3 / 2
+        else -> q.bitRate
+    }
+
+    fun recordMic(ctx: Context): Boolean = setting(ctx, "recordMic", "true") != "false"
+
+    /** How long one part runs: the max length / split setting, 30 minutes when it is off. */
+    fun partMs(ctx: Context): Long = when (setting(ctx, "maxLength", "off")) {
+        "5m" -> 5L * 60 * 1000
+        "15m" -> 15L * 60 * 1000
+        "1h" -> 60L * 60 * 1000
+        else -> PART_MS
+    }
+
+    /** portrait | landscape | auto (auto follows how the camera sits in the phone, which is portrait). */
+    fun orientation(ctx: Context, intent: Intent? = null): String = setting(ctx, "orientation", "auto", intent)
 
     /** The AXF Console app hosts the floating overlay; it hears the state broadcast too. */
     private const val CONSOLE_PACKAGE = "ai.amberx.consoleapp"
@@ -60,12 +104,12 @@ object BgVideo {
     fun prefs(ctx: Context): SharedPreferences =
         ctx.applicationContext.getSharedPreferences("${ctx.packageName}_preferences", Context.MODE_PRIVATE)
 
-    fun front(ctx: Context): Boolean = prefs(ctx).getString(PREF_CAMERA, "back").equals("front", ignoreCase = true)
+    fun front(ctx: Context, intent: Intent? = null): Boolean = setting(ctx, "camera", "back", intent).equals("front", ignoreCase = true)
 
     /** Target short side in pixels and video bit rate for the quality pref; unknown values fall back to high (1080p). */
     data class Quality(val shortSide: Int, val bitRate: Int)
 
-    fun quality(ctx: Context): Quality = quality(prefs(ctx).getString(PREF_QUALITY, "high"))
+    fun quality(ctx: Context, intent: Intent? = null): Quality = quality(setting(ctx, "quality", "1080p", intent))
 
     fun quality(name: String?): Quality = when (name?.lowercase(Locale.US)) {
         "low", "sd", "480p" -> Quality(480, 2_500_000)
@@ -102,14 +146,14 @@ object BgVideo {
             return
         }
         if (active) { if (running) broadcast(app, STATE_RECORDING, "", file); return }
-        refusal(app)?.let { broadcast(app, STATE_ERROR, it, ""); return }
+        refusal(app)?.let { broadcast(app, STATE_ERROR, it, "", if (granted(app, Manifest.permission.CAMERA)) "needs-phone-tap" else "no-permission"); return }
         val i = Intent(app, BackgroundVideoService::class.java).setAction(ACTION_START)
         try {
             ContextCompat.startForegroundService(app, i)
         } catch (e: IllegalStateException) { // ForegroundServiceStartNotAllowedException (Android 12+) is one
-            broadcast(app, STATE_ERROR, app.getString(R.string.bgvideo_refused_foreground), "")
+            broadcast(app, STATE_ERROR, app.getString(R.string.bgvideo_refused_foreground), "", "needs-phone-tap")
         } catch (e: SecurityException) {
-            broadcast(app, STATE_ERROR, app.getString(R.string.bgvideo_refused_foreground), "")
+            broadcast(app, STATE_ERROR, app.getString(R.string.bgvideo_refused_foreground), "", "needs-phone-tap")
         }
     }
 
@@ -133,12 +177,12 @@ object BgVideo {
         return info.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_PERCEPTIBLE
     }
 
-    /** item = bg-video state to this app and to the console app that hosts the overlay. */
-    fun broadcast(ctx: Context, state: String, reason: String, file: String) {
+    /** item = bg-video state to this app and to the console app that hosts the overlay; [word] is the contract's reason word. */
+    fun broadcast(ctx: Context, state: String, reason: String, file: String, word: String = "") {
         for (pkg in listOf(ctx.packageName, CONSOLE_PACKAGE)) {
             val i = Intent(ACTION_STATE).setPackage(pkg)
                 .putExtra(EXTRA_ITEM, ITEM).putExtra(EXTRA_STATE, state)
-                .putExtra(EXTRA_REASON, reason).putExtra(EXTRA_FILE, file)
+                .putExtra(EXTRA_REASON, reason).putExtra(EXTRA_FILE, file).putExtra(EXTRA_WORD, word)
             runCatching { ctx.sendBroadcast(i) }
         }
     }

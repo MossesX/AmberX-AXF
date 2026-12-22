@@ -28,17 +28,24 @@ import java.util.Locale
 
 /**
  * Call record button (overlay menu item `call-record`). Android gives ordinary apps neither side of the call stream, and
- * screen/media capture leaves call audio out, so this offers two modes (setting `phoneConnect.callRecord.mode`):
+ * screen/media capture leaves call audio out, so this records the microphone in one of the contract's two modes
+ * (setting `phoneConnect.overlayMenu.callRecord.mode`, or the command's `mode` for one press):
  *
- *  - `speaker-mic`: turns the speaker on when a call is up and records the microphone (VOICE_RECOGNITION, then MIC) to
- *    `Call - <yyyy-MM-dd HH-mm>.m4a`. Brett's voice always; the other side only as heard through the speaker. The
- *    finished file joins the Audio Output Recorder's folder and goes to axHub through its [Uploader].
- *  - `open-samsung-recorder`: brings up the in-call screen, where Samsung's own recorder (both sides) has its button.
- *    Reports `unavailable` when no call is up or the screen cannot be opened.
+ *  - `both-sides` (default): needs our own call-capture helper ([CallCaptureHelper], an accessibility service Brett
+ *    switches on once). With it Android keeps the microphone open during the call, so the recording carries his voice
+ *    and the other person without the speakerphone. Helper off: `unavailable` (`helper-off`), and a tap on the phone's
+ *    own menu opens the accessibility settings where it is switched on.
+ *  - `speaker-mic`: the fallback without the helper. Turns the speaker on and records the microphone: Brett's voice
+ *    always, the other side only as heard through the speaker (`speaker-off` when the speaker did not come on).
+ *
+ * Both write `Call - <yyyy-MM-dd HH-mm>.m4a` (VOICE_RECOGNITION, then MIC); the finished file joins the Audio Output
+ * Recorder's folder and goes to axHub through its [Uploader]. With no call up the item answers `unavailable`
+ * (`no-call`). A recording that goes silent during the call is flagged `far-side-dropped`.
+ * `open-samsung-recorder` (an older saved setting) still brings up the in-call screen with Samsung's own button.
  *
  * Foreground service, type microphone, with a visible notification and a Stop action, so it keeps recording with the
  * screen off. Actions: ai.amberx.phoneconnect.overlay.CALL_RECORD_TOGGLE | _START | _STOP. Every change sends
- * ai.amberx.phoneconnect.overlay.STATE (item=call-record, state, reason, file). No accessibility service.
+ * ai.amberx.phoneconnect.overlay.STATE (item=call-record, state, reason, file, word = the contract's reason word).
  */
 class CallRecordService : Service() {
     private var recorder: MediaRecorder? = null
@@ -47,6 +54,8 @@ class CallRecordService : Service() {
     private var name = ""
     private var audio: CallAudio? = null
     private var speakerReason = ""
+    private var speakerWord = ""
+    private var bothSides = false
     private var silentSeconds = 0
     private val main = Handler(Looper.getMainLooper())
 
@@ -56,10 +65,11 @@ class CallRecordService : Service() {
         // Every start through startForegroundService must reach startForeground(), even a Stop with nothing running.
         if (!goForeground(if (recorder != null) CallRecordState.reason else getString(R.string.callrecord_note_text))) return START_NOT_STICKY
         val override = intent?.getStringExtra(CallRecordState.EXTRA_MODE)
+        val fromMenu = intent?.getStringExtra("source") != "console"
         when (intent?.action) {
-            ACTION_START -> start(override)
+            ACTION_START -> start(override, fromMenu)
             ACTION_STOP -> stop()
-            ACTION_TOGGLE -> if (recorder != null) stop() else start(override)
+            ACTION_TOGGLE -> if (recorder != null) stop() else start(override, fromMenu)
             else -> if (recorder == null) quit()
         }
         return START_NOT_STICKY
@@ -71,10 +81,20 @@ class CallRecordService : Service() {
         super.onDestroy()
     }
 
-    private fun start(override: String?) {
-        if (recorder != null) { CallRecordState.set(this, CallRecordState.ON, CallRecordState.reason, CallRecordState.file); return }
+    private fun start(override: String?, fromMenu: Boolean) {
+        if (recorder != null) { CallRecordState.set(this, CallRecordState.ON, CallRecordState.reason, CallRecordState.file, word = CallRecordState.word); return }
         val mode = CallRecordPrefs.mode(this, override)
         if (mode == CallRecordPrefs.MODE_SAMSUNG) { openSamsung(); quit(); return }
+        if (!CallAudio(this).callActive()) {
+            CallRecordState.set(this, CallRecordState.UNAVAILABLE, getString(R.string.callrecord_reason_no_call), newMode = mode, word = "no-call"); quit(); return
+        }
+        if (mode == CallRecordPrefs.MODE_BOTH_SIDES && !CallCaptureHelper.enabled(this)) {
+            // only Brett can switch an accessibility service on: his own tap on the menu takes him to the switch
+            val opened = fromMenu && CallCaptureHelper.openSettings(this)
+            CallRecordState.set(this, CallRecordState.UNAVAILABLE,
+                getString(if (opened) R.string.callrecord_reason_helper_off_opened else R.string.callrecord_reason_helper_off), newMode = mode, word = "helper-off")
+            quit(); return
+        }
         recordMic(mode)
     }
 
@@ -90,15 +110,16 @@ class CallRecordService : Service() {
 
     private fun recordMic(mode: String) {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            CallRecordState.set(this, CallRecordState.ERROR, getString(R.string.callrecord_reason_no_mic_permission), newMode = mode); quit(); return
+            CallRecordState.set(this, CallRecordState.ERROR, getString(R.string.callrecord_reason_no_mic_permission), newMode = mode, word = "no-permission"); quit(); return
         }
-        CallRecordState.set(this, CallRecordState.STARTING, getString(R.string.callrecord_limits), newMode = mode)
+        CallRecordState.set(this, CallRecordState.STARTING, "", newMode = mode)
         val a = CallAudio(this).also { audio = it }
-        val inCall = a.callActive()
+        bothSides = mode == CallRecordPrefs.MODE_BOTH_SIDES
+        speakerWord = ""
         speakerReason = when {
-            !inCall -> getString(R.string.callrecord_reason_on_no_call)
+            bothSides -> getString(R.string.callrecord_reason_on_both_sides) // the helper keeps the mic open: no speaker needed
             a.speakerOn() -> getString(R.string.callrecord_reason_on_call)
-            else -> getString(R.string.callrecord_reason_speaker_refused)
+            else -> { speakerWord = "speaker-off"; getString(R.string.callrecord_reason_speaker_refused) }
         }
         startedAt = System.currentTimeMillis()
         name = "Call - " + SimpleDateFormat("yyyy-MM-dd HH-mm", Locale.US).format(Date(startedAt))
@@ -107,11 +128,11 @@ class CallRecordService : Service() {
         val rec = SOURCES.firstNotNullOfOrNull { open(it, file) }
         if (rec == null) {
             a.restoreSpeaker(); audio = null; file.delete()
-            CallRecordState.set(this, CallRecordState.ERROR, getString(R.string.callrecord_reason_mic_busy), newMode = mode); quit(); return
+            CallRecordState.set(this, CallRecordState.ERROR, getString(R.string.callrecord_reason_mic_busy), newMode = mode, word = "busy"); quit(); return
         }
         recorder = rec; working = file; silentSeconds = 0
         notifyText(speakerReason)
-        CallRecordState.set(this, CallRecordState.ON, speakerReason, file.name, mode)
+        CallRecordState.set(this, CallRecordState.ON, speakerReason, file.name, mode, speakerWord)
         main.postDelayed(watch, 1000)
     }
 
@@ -140,11 +161,11 @@ class CallRecordService : Service() {
             val amp = runCatching { r.maxAmplitude }.getOrDefault(0)
             if (amp == 0 && audio?.callActive() == true) silentSeconds++ else silentSeconds = 0
             val f = working?.name ?: ""
+            val silent = getString(if (bothSides) R.string.callrecord_reason_silent_helper else R.string.callrecord_reason_silent)
             if (silentSeconds == SILENT_LIMIT) {
-                val why = getString(R.string.callrecord_reason_silent)
-                notifyText(why); CallRecordState.set(this@CallRecordService, CallRecordState.ON, why, f)
-            } else if (silentSeconds == 0 && CallRecordState.reason == getString(R.string.callrecord_reason_silent)) {
-                notifyText(speakerReason); CallRecordState.set(this@CallRecordService, CallRecordState.ON, speakerReason, f)
+                notifyText(silent); CallRecordState.set(this@CallRecordService, CallRecordState.ON, silent, f, word = "far-side-dropped")
+            } else if (silentSeconds == 0 && CallRecordState.reason == silent) {
+                notifyText(speakerReason); CallRecordState.set(this@CallRecordService, CallRecordState.ON, speakerReason, f, word = speakerWord)
             }
             main.postDelayed(this, 1000)
         }
@@ -189,7 +210,8 @@ class CallRecordService : Service() {
         if (!f.renameTo(dest)) { f.copyTo(dest); f.delete() }
         val meta = JSONObject().put("file", dest.name).put("part", 1)
             .put("startedAt", RecordService.iso(startedAt)).put("endedAt", RecordService.iso(endedAt)).put("durationMs", endedAt - startedAt)
-            .put("session", dest.nameWithoutExtension).put("group", "Calls").put("note", getString(R.string.callrecord_limits))
+            .put("session", dest.nameWithoutExtension).put("group", "Calls")
+            .put("note", getString(if (bothSides) R.string.callrecord_note_both_sides else R.string.callrecord_limits))
         File(dir, "${dest.name}.json").writeText(meta.toString())
         Uploader.kick(this)
         dest
@@ -200,7 +222,7 @@ class CallRecordService : Service() {
         val type = if (Build.VERSION.SDK_INT >= 30) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
         return runCatching { ServiceCompat.startForeground(this, NOTE, note(text), type); true }.getOrElse {
             // Android 14+ refuses a microphone service started from the background ("while-in-use" rule).
-            CallRecordState.set(this, CallRecordState.ERROR, getString(R.string.callrecord_reason_background))
+            CallRecordState.set(this, CallRecordState.ERROR, getString(R.string.callrecord_reason_background), word = "needs-phone-tap")
             stopSelf(); false
         }
     }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The call-capture helper (callrecord/CallCaptureHelper.kt). It asks for nothing: no window content, no events worth
+     the name (Android requires one event type; announcements are the rarest), no gestures, no key filtering. Being
+     switched on is all Record call needs from it. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeAnnouncement"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:canRetrieveWindowContent="false"
+    android:description="@string/callcapture_description"
+    android:notificationTimeout="1000"
+    android:summary="@string/callcapture_summary" />

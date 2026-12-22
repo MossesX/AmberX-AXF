@@ -20,6 +20,7 @@
     "action:phone.url",
     "action:phone.notify",
     "action:phone.recorder",
+    "action:phone.recorders",
     "action:phone.say",
     "action:phone.tab",
     "action:phone.device",
@@ -746,6 +747,31 @@
       {
         "route": "PUT /overlay-menu/settings",
         "skip": "the overlay menu settings turn the camera and the mic track on: Brett's own switches in Settings → Plugins → Phone Connect, never a session's"
+      },
+      {
+        "route": "GET /recorders",
+        "id": "recorders",
+        "readOnly": true,
+        "title": "Are the phone's recorders ready: the call, video and audio recorder, and what blocks each",
+        "description": "Reads the call recorder, the video recorder and the audio recorder in one answer: each one's live state, whether it is ready to record, and when it is not, exactly what is in the way and how to clear it (no phone paired, a Phone Connect app that does not report the overlay menu, the phone offline, the call-capture helper off, a permission, another recording holding the microphone). Starts nothing. Say: \"are the recorders ready\", \"check the recorders\", \"recorder status\", \"why can't I record\".",
+        "voice": [
+          "are the recorders ready",
+          "check the recorders",
+          "recorder status",
+          "why can't I record"
+        ]
+      },
+      {
+        "route": "GET /recorders/helper",
+        "id": "recorders-helper",
+        "readOnly": true,
+        "title": "The call-capture helper: on or off, and how to turn it on",
+        "description": "Reads the call-capture helper Record call needs to record both sides: whether the phone reports it on, whether the current call-record mode needs it, and the steps to switch it on in Android's accessibility settings (only Brett can switch it on, on the phone). Say: \"is the call helper on\", \"check the call helper\", \"how do I record both sides\".",
+        "voice": [
+          "is the call helper on",
+          "check the call helper",
+          "how do I record both sides"
+        ]
       },
       {
         "route": "GET /overlay-menu/capabilities",

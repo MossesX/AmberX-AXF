@@ -100,6 +100,30 @@ How an approval reaches the phone today (traced Dec 20 2026, for the approvals-i
   in the overlay only (its page decides through his signed-in browser) and sits in the notifications row; the native
   approval prompt is left out, since its tap needs the owner sign-in. With the sign-in set, nothing changes.
 
+Recorders (Dec 22 2026, app 0.4.1; `server/recorders.py`, `server/call_recorder_helper.py`, `test_recorders.py`):
+the call recorder, the video recorder ("Background video") and the audio recorder ("Background audio") could not be
+started from the console at all, and two of them never showed as running on the phone. Causes, all in the app
+(`apps/phone-connect`): it never reported the capability `overlay-menu@1`, so the link refused every `overlay.*`
+command ("install the current app") before it reached the phone; the video and audio recorders reported `recording` /
+`idle` / `stopped`, which the menu and the console drop; they read settings under keys the console never writes; the
+camera permission was never asked for; call record and background video shared one notification id; and Record call's
+default mode (`both-sides`) needs a call-capture helper the app did not have. App 0.4.1 fixes each and adds the helper
+(`CallCaptureHelper`, an accessibility service named "Phone Connect call capture": while it is on Android keeps the
+microphone open during a call; it asks for no window content and no gestures; only Brett can switch it on, in Android
+settings → Accessibility → Installed apps). The console side only reads:
+
+- `GET recorders` (MCP `phone-connect_recorders`, action `phone.recorders`, voice "are the recorders ready"): each
+  recorder's state, whether it is ready, and each blocker as `{code, message, fix}` (`unpaired`, `app-old`, `offline`,
+  `helper-off`, `helper-unknown`, `busy`, or the contract's reason word the recorder reported).
+- `GET recorders/helper` (voice "is the call helper on"): the helper on or off, needed or not, the steps.
+- Starting and stopping stays `POST overlay-menu/command` (confirm policy on a start), the phone's own menu and the
+  voice phrases; `phone.recorders:<call|video|audio>:<start|stop>` is the same call from Ctrl+K.
+
+What is still Android's: the raw call stream is reserved for system apps, so how clearly the other person comes through
+the helper depends on the phone's firmware (the menu flags `far-side-dropped` when the recording goes silent, and the
+speaker brings it back); a camera or microphone recording starts only from a tap on the phone unless the app is on
+screen (`needs-phone-tap`); background audio needs Android's "record or cast" yes on every start.
+
 Releases (Dec 20 2026, app 0.4.0: the bubble's web panel, pop-ups as a floating card, the overlay settings and feature map):
 - **One version, three places, bumped together:** `versionName` in `apps/phone-connect/app/build.gradle.kts`, `APP_VERSION`
   in the app's `link/PhoneLink.kt` (what the phone says in its hello) and `APP_VERSION` in `server/service.py` (what the

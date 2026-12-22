@@ -57,6 +57,22 @@ export function registerActions(rt: AxfRuntime, open: () => void): void {
     const r = await phone<{ recorder?: { running?: boolean; session?: string } }>('recorder/status');
     say(r.error ? r.error.message : r.recorder?.running ? `Recording: ${r.recorder.session ?? ''}` : 'The recorder is stopped');
   }, { label: 'Phone recorder: status, stop, start (phone.recorder:<status|stop|start>)', params: true });
+  // phone.recorders — the call, video and audio recorder in one line: ready, recording, or what is in the way and its fix.
+  // phone.recorders:<call|video|audio>:<start|stop> drives one through overlay-menu@1's command route (a start from
+  // Brett's own console is his confirm; the phone's Android prompts still appear there).
+  rt.actions.register('phone.recorders', async ([which = '', verb = '']) => {
+    type Rec = { id: string; label: string; ready: boolean; recording: boolean; commands: Record<string, string>; blockers: { message: string; fix: string }[] };
+    const r = await phone<{ summary?: string; recorders?: Rec[] }>('recorders');
+    if (r.error) { say(r.error.message, 'warning'); return; }
+    const one = (r.recorders ?? []).find((x) => x.id === which);
+    if (!one) { say(r.summary ?? 'No answer from the recorders', (r.recorders ?? []).every((x) => x.ready) ? 'success' : 'warning'); return; }
+    if (verb !== 'start' && verb !== 'stop') {
+      say(one.recording ? `${one.label}: recording` : one.ready ? `${one.label}: ready` : `${one.label}: ${one.blockers[0]?.message ?? 'not ready'} ${one.blockers[0]?.fix ?? ''}`, one.ready ? 'success' : 'warning');
+      return;
+    }
+    if (verb === 'start' && !one.ready) { say(`${one.label}: ${one.blockers[0]?.message ?? 'not ready'} ${one.blockers[0]?.fix ?? ''}`, 'warning'); return; }
+    done(await phone('overlay-menu/command', { command: one.commands[verb] }), verb === 'start' ? `${one.label}: starting on your phone` : `${one.label}: stopping`);
+  }, { label: 'Phone recorders: are they ready, or start / stop one (phone.recorders[:<call|video|audio>[:<start|stop>]])', params: true });
   // phone.voice:<phrase> — a phrase spoken on the phone, run like Ctrl+K: the best match opens (screens, tabs, rows) or
   // runs (console actions). Approve / deny are never console actions, so no phrase can decide.
   rt.actions.register('phone.voice', async (args) => {

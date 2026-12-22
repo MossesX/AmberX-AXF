@@ -4,13 +4,23 @@
     <string name="callrecord_label">Call record</string>
     <string name="callrecord_channel">Call recording</string>
     <string name="callrecord_note_title">Recording the call</string>
-    <string name="callrecord_note_text">Your voice is recorded. The other side is only heard through the speaker.</string>
+    <string name="callrecord_note_text">Recording the call.</string>
     <string name="callrecord_note_stop">Stop</string>
 
     <!-- What the button can and cannot do (also used as the state reason). -->
     <string name="callrecord_limits">Android does not give apps the call audio. This records the microphone: your voice always, the other side only through the speaker.</string>
     <string name="callrecord_reason_on_call">Recording the mic with the speaker on: your voice, and the other side through the speaker.</string>
-    <string name="callrecord_reason_on_no_call">No call is active. Recording the mic only.</string>
+    <string name="callrecord_reason_no_call">No call is in progress. Press Record call during a call.</string>
+    <string name="callrecord_reason_on_both_sides">Recording both sides of the call.</string>
+    <string name="callrecord_note_both_sides">Recorded with the Phone Connect call-capture helper: your voice and the other person, without the speakerphone.</string>
+    <string name="callrecord_reason_helper_off">Recording both sides needs the call-capture helper. On the phone: Settings, Accessibility, Installed apps, Phone Connect call capture, turn it on. Then press Record call again.</string>
+    <string name="callrecord_reason_helper_off_opened">Turn on \"Phone Connect call capture\" in the accessibility settings that just opened (under Installed apps), then press Record call again.</string>
+    <string name="callrecord_reason_silent_helper">The recording has gone silent: this phone is not passing the call to the helper right now. Turn the speaker on to keep the other side on the recording.</string>
+
+    <!-- The call-capture helper (CallCaptureHelper, an accessibility service). Shown by Android in its accessibility settings. -->
+    <string name="callcapture_label">Phone Connect call capture</string>
+    <string name="callcapture_summary">Lets Record call hear both sides of a phone call.</string>
+    <string name="callcapture_description">Lets Phone Connect keep recording during a phone call when you press Record call, so the recording has your voice and the other person. Android mutes the microphone for apps during calls unless a helper like this one is on.\n\nIt reads nothing on your screen, sees no other apps and presses nothing: it only has to be switched on. A recording starts only when you press Record call, and a notification shows while it runs.</string>
     <string name="callrecord_reason_speaker_refused">Recording the mic. The speaker did not turn on, so the other side may not be heard. Turn the speaker on in the call.</string>
     <string name="callrecord_reason_silent">The mic is giving silence during the call. Android blocks the mic for apps during some calls. Use Samsung\'s record button on the call screen instead.</string>
     <string name="callrecord_reason_saved_upload">Saved %1$s. It uploads to axHub when the phone is signed in.</string>
