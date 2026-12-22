@@ -1,0 +1,201 @@
+# The AmberX plugin contract (amberx-plugin@1)
+
+This is the only way a plugin plugs into AmberX, for the shell and for every app built on it. There is no second
+way in: a plugin that breaks one rule here is not loaded, and the build that ships it fails.
+
+| What | Where |
+| --- | --- |
+| The rules | this file |
+| The same rules as code, and the checks | `amberx-plugin-contract.ts` (`CONTRACT_RULES`, `checkPlugin`, `checkPlugins`) |
+| How plugins talk | `amberx-plugin-bus.ts` (`createPluginBus`) |
+| Loading, turning off, uninstalling | `amberx-plugin-loader.ts` (`createPluginLoader`) |
+| The test that holds all of it | `amberx-plugin-contract.test.ts` |
+
+Each rule below has an id. Every finding of a check names the id of the rule it breaks.
+
+## The rules
+
+### `folder`: one folder
+
+A plugin is one folder. The folder's name is the plugin's id (lower case letters, digits and dashes; `amberx` is
+the shell's own). Every file the plugin needs is inside that folder. Its code starts in `index.ts`, or in the file
+of the folder its manifest names as `entry`. The same plugin is never there twice.
+
+### `manifest`: the manifest
+
+The folder holds `plugin.json`. It says everything the plugin adds to the shell, and holds nothing the contract
+does not name.
+
+```json
+{
+  "$axf": "amberx-plugin@1",
+  "id": "timer",
+  "label": "Timer",
+  "version": "1.0.0",
+  "icon": "clock",
+  "nav": { "label": "Timers", "command": "show", "group": "Tools" },
+  "commands": [
+    { "id": "show", "label": "Show the timers", "phrases": ["show the timers", "my timers"] },
+    { "id": "start", "label": "Start a timer", "phrases": ["start a timer for *"] }
+  ],
+  "settings": [
+    { "key": "minutes", "label": "Default minutes", "type": "number", "default": 5, "level": "basic" }
+  ],
+  "tables": [{ "id": "timers", "label": "Timers" }],
+  "events": [{ "id": "started", "label": "A timer started" }]
+}
+```
+
+| Key | Required | What it is |
+| --- | --- | --- |
+| `$axf` | yes | `amberx-plugin@1` |
+| `id` | yes | the folder's name |
+| `label` | yes | its name on screen and when spoken |
+| `version` | yes | its version |
+| `description` | no | one line about it |
+| `icon` | no | an icon name |
+| `app` | no | the id of the app it belongs to. With none it stands as its own app on the desktop. A plugin of an app leaves when the app does |
+| `entry` | no | the code file of its folder it starts in (`index.ts` when not given) |
+| `nav` | no | its navigation entry (rule `nav`) |
+| `commands` | no | its actions (rule `commands`) |
+| `settings` | no | its settings (rule `settings`) |
+| `tables` | no | its data tables (rule `tables`) |
+| `events` | no | the events it emits (rule `events`) |
+| `builtWith` | no | the model that built it and when |
+
+Any other key is refused.
+
+### `nav`: nav entry
+
+A plugin has one navigation entry at most: `label`, and `command`, the local id of one of its own commands, which
+opens it. `icon` and `group` (the submenu it sits in) are optional. The shell lists the entry while the plugin is
+loaded and drops it when the plugin leaves. A plugin never adds itself to a menu any other way.
+
+### `commands`: commands
+
+Every action of a plugin is a command in its manifest: `id` (lower case letters, digits, dots and dashes), `label`,
+and optionally `phrases` (what is said to run it; the label when none is given; ` *` takes the words that follow),
+`address` (its console-control@1 address; `function:<plugin id>.<id>` when not given) and `group`.
+
+The shell registers each as `<plugin id>.<id>`. A registered command runs the same way by a tap, by voice from the
+phone, by REST and by MCP. The plugin's code exports what each command runs, and only that:
+
+```ts
+import type { PluginModule } from '<framework>/core/amberx-plugin-contract';
+
+export const commands: PluginModule['commands'] = {
+  show: async (_args, ctx) => ({ timers: await ctx.table('timers').rows() }),
+  start: async (args, ctx) => { /* ... */ },
+};
+```
+
+A command in the manifest with nothing to run, or code for a command the manifest does not name, is refused.
+Optional `start(ctx)` and `stop()` run when the plugin is loaded and when it leaves.
+
+### `settings`: settings
+
+Every setting of a plugin is in its manifest: `key`, `label`, `type` (`boolean`, `number`, `text` or `choice` with
+`options`), `default` (of that type) and optionally `level` (`simple`, `basic`, `developer` or `administrator`;
+`basic` when not given), which is the level of the settings toolbar it shows from.
+
+A plugin ships no settings screen and stores no setting. The shell keeps them on axHub and makes three commands for
+every plugin that has settings, so each one works by voice too:
+
+| Command | What it does |
+| --- | --- |
+| `<plugin id>.settings` | shows every setting with its value and level |
+| `<plugin id>.settings.set` | changes one (`key` and `value`, or said: "set timer default minutes to 12") |
+| `<plugin id>.settings.reset` | puts one, or all of them, back to the default |
+
+A plugin reads and changes its own settings through `ctx.settings`. Every change is told to everyone as the event
+`<plugin id>.settings.changed`. Command and event ids starting with `settings` are the shell's.
+
+### `tables`: data tables
+
+Every data table of a plugin is in its manifest: `id` and `label`. `ctx.table('<id>')` gives it the rows of that
+table (`get`, `put`, `delete`, `rows`). A table the manifest does not name is refused, and there is no way to reach
+another plugin's table. The rows live in the plugin's own part of the store on axHub (`plugins/<plugin id>`).
+
+### `events`: events
+
+The events a plugin tells others about are in its manifest: `id` and `label`. `ctx.emit('<id>', data)` sends one;
+everyone hears it as `<plugin id>.<id>`, so a plugin can never send an event in another's name. Once a manifest
+names any event, the plugin may emit only the ones it names.
+
+### `code`: its own code only
+
+A plugin imports nothing from outside its folder:
+
+- no other plugin's code
+- none of the shell's own files (`amberx-shell`, `amberx-engines`, `amberx-desktop`, `amberx-plugin-loader`,
+  `amberx-plugin-contract`, `amberx-plugin-bus`) and no engine: the engines come from `ctx.engines`
+- no import worked out at run time, which nobody can check
+
+Two exceptions: a types-only import of the contract (`import type … from '…/amberx-plugin-contract'`), and the
+packages the host allows every plugin (the framework's controls).
+
+### `storage`: nothing stored by itself
+
+A plugin stores nothing by itself: no file, no browser storage, no cookie. Its data is its settings and its tables,
+and both are on axHub. Credentials are never a plugin's to keep.
+
+### `alone`: on its own
+
+A plugin names no other plugin as something it needs (`dependsOn`, `requires`, `dependencies` and the like are
+refused). Any plugin can be missing, and every plugin has to work when the others are.
+
+### `talk`: through the shell only
+
+A plugin gets one thing, its context, and it is the whole of what it can reach:
+
+| | |
+| --- | --- |
+| `ctx.id` | its id |
+| `ctx.engines` | the shell's engines |
+| `ctx.settings` | its settings |
+| `ctx.table(id)` | one of its tables |
+| `ctx.run(command, args)` | run a registered command, its own or another's, by its full id |
+| `ctx.on(event, fn)` | listen to an event by its full name |
+| `ctx.emit(event, data)` | send one of its own events |
+
+`run`, `on` and `emit` are the plugin's bus, and the bus is the only way plugins talk:
+
+- **A plugin that is not there answers `not_available`.** `ctx.run` always answers and never throws:
+  `{ ok: false, code: 'not_available' }` when nothing is registered under that id, `failed` when the command broke,
+  `invalid` when it was asked wrongly. The caller carries on. Listening to an event of a plugin that is not there is
+  allowed and hears nothing.
+- **Only data crosses.** What a command is given, what it answers and what an event carries are copied as plain
+  data: text, numbers, on/off, lists and plain objects of those. A function or any other object is refused on the
+  way out and left out on the way in, so two plugins never share an object and one can never call into another's
+  code.
+- **A listener's trouble is its own.** A listener that throws stops nobody else from hearing the event.
+- **A plugin that left is silent.** When a plugin is turned off its bus closes: its listeners are gone, `run`
+  answers `not_available`, `on` and `emit` do nothing.
+
+### `gone`: nothing left behind
+
+Turning a plugin off removes everything it added: its commands, its spoken phrases, its listeners, its nav entry and
+its tile. Its saved data stays for when it comes back. Uninstalling it removes all of that and every setting and
+table row it ever saved. `loader.leftovers(id)` says what of a plugin is still there; after an uninstall it is
+empty.
+
+## The check
+
+`checkPlugins(folders)` reads every plugin folder (its manifest and the text of its code, running nothing) and
+answers `ok: false` with one line per finding, `<folder>: [<rule id>] <what is wrong>`. The loader runs the same
+check before it loads a folder, and loads nothing that has a finding.
+
+```bash
+npx -y tsx framework/core/amberx-plugin-contract.test.ts
+```
+
+The test fails when a rule above is not enforced, when this file and `CONTRACT_RULES` do not name the same rules,
+and when any `amberx-plugin@1` folder in the repo (`apps/*/plugins/*`, or the folders in `AMBERX_PLUGIN_DIRS`)
+breaks the contract.
+
+## Changing the contract
+
+The contract is `amberx-plugin@1`. Adding an optional manifest key or a rule that every existing plugin already
+keeps stays `@1`: add it to `CONTRACT_RULES` or `MANIFEST_KEYS`, to this file and to the test in the same change.
+Anything that would refuse a plugin that loads today is `amberx-plugin@2`. The Kotlin twin is deferred while Android
+is on hold (`framework/spec/PORTING.md`).
