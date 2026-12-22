@@ -1,0 +1,16 @@
+# Build context for apps/devconsole/Dockerfile is the REPO ROOT, so these patterns are root-relative. BuildKit reads a
+# Dockerfile's own ignore file before the repo's, so only what the image needs is sent: the host, the shell and its
+# engines (framework/core) and the schemas they read. No env file, data folder or secret can reach the image.
+*
+!apps/devconsole/package.json
+!apps/devconsole/package-lock.json
+!apps/devconsole/server
+!framework/core
+!framework/schemas
+
+**/node_modules
+**/*.test.ts
+**/*.test.mjs
+**/.env
+**/.env.*
+**/*.env

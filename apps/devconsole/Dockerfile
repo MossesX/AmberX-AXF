@@ -1,0 +1,38 @@
+# The AmberX shell in its own container (devconsole.amberxai.com): framework/core's shell behind a small Node host
+# on :7310. Not the old console (axf-console): nothing of it is used or changed.
+#
+# Build context is the repo root (the shell and its engines are framework/core, its schemas framework/schemas):
+#   docker build -f apps/devconsole/Dockerfile -t devconsole:latest .
+# deploy/install-devconsole.sh does that and runs it behind Coolify's Traefik and axHub's sign-in wall.
+#
+# The image holds code only: no data, no settings, no credentials. Everything the shell saves is a row in Postgres;
+# the database address and the wall secret come from the environment at run time. It declares no volume, and the
+# installer runs it with a read-only file system, so nothing can be stored in the container.
+
+# ---- 1. build: bundle the host and the shell into one file ----
+FROM node:22-bookworm-slim AS build
+WORKDIR /src/apps/devconsole
+COPY apps/devconsole/package.json apps/devconsole/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY framework/core /src/framework/core
+COPY framework/schemas /src/framework/schemas
+COPY apps/devconsole/server ./server
+RUN npm run build
+
+# ---- 2. run: the bundle and the Postgres client, nothing else ----
+FROM node:22-bookworm-slim AS run
+ENV NODE_ENV=production \
+    PORT=7310
+WORKDIR /app
+COPY apps/devconsole/package.json apps/devconsole/package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
+COPY --from=build /src/apps/devconsole/dist/host.mjs ./host.mjs
+
+USER node
+EXPOSE 7310
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=70s --retries=3 \
+    CMD ["node", "-e", "fetch('http://127.0.0.1:' + (process.env.PORT || 7310) + '/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+
+# Behind Traefik on the Docker network only (no published port).
+CMD ["node", "host.mjs"]
