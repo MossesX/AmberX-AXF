@@ -20,6 +20,12 @@
  * `amberx-db.ts`: the tables of `amberx-db-schema.sql`), or its own view of axHub's Postgres (`store`: data-store@1
  * `ownerStore`). With neither the shell still runs; anything that would save answers `not_available`.
  *
+ * Nobody signs into the shell: you sign into axHub (`auth`, `amberx-auth.ts`). The shell has no sign-in screen and
+ * takes no password; it asks axHub who is signed in, and that one answer signs the person into the shell and every
+ * app on it (`ctx.user()`), so no app asks again. Signed out of axHub is signed out of all of them: every command but
+ * the sign-in ones answers `not_signed_in`, the open app is closed and the desktop shows no tile. A host that already
+ * lets only a signed-in hub session through (the wall) may give no `auth`; then the shell asks nobody.
+ *
  * Pure: no DOM, no React. A port draws the desktop from `shell.desktop()` with the framework's controls and the skin.
  * The old console does not use this file. Kotlin twin deferred (Android on hold, spec/PORTING.md).
  */
@@ -29,6 +35,7 @@ import {
 } from './amberx-desktop';
 import { ENGINE_HOST, type EngineHost } from './amberx-engines';
 import type { AmberxDb } from './amberx-db';
+import { AUTH_COMMANDS, AUTH_WHERE, type AmberxAuth, type AuthPerson, type AuthState } from './amberx-auth';
 
 // The database is its own file; the shell hands its types on, so the plugin loader reaches it through the shell.
 export type { AmberxDb, AmberxSql, DbStore } from './amberx-db';
@@ -38,10 +45,10 @@ export const SHELL_FRAME = 'amberx-shell@1';
 export const SHELL_ID = 'amberx';
 /** The shell's part of the store on axHub. An app or plugin gets `plugins/<its id>`. */
 export const SHELL_STORE_OWNER = 'plugins/amberx-shell';
-export const SHELL_CODES = Object.freeze(['not_available', 'invalid', 'failed'] as const);
+export const SHELL_CODES = Object.freeze(['not_available', 'invalid', 'failed', 'not_signed_in'] as const);
 export type ShellCode = (typeof SHELL_CODES)[number];
 /** What the shell tells everyone about (`shell.on`). Apps and plugins may emit their own, named `<their id>.<event>`. */
-export const SHELL_EVENTS = Object.freeze(['app.installed', 'app.uninstalled', 'app.opened', 'desktop.shown', 'desktop.changed'] as const);
+export const SHELL_EVENTS = Object.freeze(['app.installed', 'app.uninstalled', 'app.opened', 'desktop.shown', 'desktop.changed', 'signed.in', 'signed.out'] as const);
 
 const ID_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const COMMAND_RE = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/;
@@ -108,6 +115,8 @@ export interface ShellContext {
   readonly engines: EngineHost;
   /** its own part of the store on axHub; every call answers `not_available` when there is no store */
   readonly store: ShellStore;
+  /** who is signed in, as axHub says: the shell's sign-in is every app's, so an app never asks for one of its own */
+  user(): AuthPerson | null;
   /** run any registered command (its own or another's) */
   run(command: string, args?: Record<string, unknown>): Promise<ShellResult>;
   /** listen to an event; the listener is removed when this app is uninstalled */
@@ -123,6 +132,10 @@ export interface AmberxShell {
   readonly engines: EngineHost;
   /** the shell's database (Postgres on axHub), or null when the host gave none */
   readonly db: AmberxDb | null;
+  /** the sign-in through axHub, or null when the host gave none (it lets only a signed-in hub session through itself) */
+  readonly auth: AmberxAuth | null;
+  /** who is signed in, asked of axHub; with no `auth` the shell asks nobody and answers null */
+  session(): Promise<AuthState | null>;
   /** the screens the shell owns: the desktop, and only the desktop */
   screens(): string[];
   /** what is on screen: the desktop (`app: null`) or an app, which draws its own screens */
@@ -186,9 +199,10 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /* ================================================================== the shell */
 
-export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreSource; engines?: EngineHost } = {}): AmberxShell {
+export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreSource; engines?: EngineHost; auth?: AmberxAuth | null } = {}): AmberxShell {
   const engines = o.engines ?? ENGINE_HOST;
   const db = o.db ?? null;
+  const auth = o.auth ?? null;
   // one way to save: the database's tables, or the view of axHub's Postgres the host gave instead
   const source: ShellStoreSource | null = db ? (owner) => db.store(owner) : o.store ?? null;
   // the shell uses its own engines like everyone else: phrases are cleaned and addresses checked by the framework's
@@ -228,6 +242,7 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
 
   const contextOf = (id: string): ShellContext => Object.freeze({
     id, engines, store: storeOf(id === SHELL_ID ? SHELL_STORE_OWNER : `plugins/${id}`),
+    user: () => auth?.person() ?? null,
     run: (command: string, args?: Record<string, unknown>) => run(command, args),
     on: (event: string, fn: (data: unknown) => void) => on(id, event, fn),
     emit: (event: string, data?: unknown) => emit(`${id}.${event}`, data),
@@ -277,6 +292,42 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
     const runIt = desktopRuns[c.id];
     if (!runIt) throw new ShellError('invalid', `desktop command "${c.id}" has nothing to run`);
     register(SHELL_ID, { id: c.id, label: c.label, phrases: c.phrases, address: c.address, group: c.group, run: runIt }, c.id);
+  }
+
+  /* Sign-in: axHub's, never the shell's own. Only a shell that was given the way to axHub has these commands. */
+  const openCommands = new Set<string>();
+  const signedOut = (command?: string) => {
+    const url = auth?.signInUrl();
+    return shellFailure('not_signed_in', `Sign in on axHub first${url ? `: ${url}` : '.'}`, command);
+  };
+  if (auth) {
+    const told = (s: AuthState) => ({ signedIn: s.signedIn, where: AUTH_WHERE, ...(s.person ? { user: s.person.user, name: s.person.name, role: s.person.role } : {}) });
+    const authRuns: Record<(typeof AUTH_COMMANDS)[number]['id'], ShellCommandSpec['run']> = {
+      'sign-in': async (args) => {
+        // the shell takes no user name or password: they are typed on axHub and nowhere else
+        if (args.password !== undefined || args.user !== undefined) throw new ShellError('invalid', 'The shell takes no user name or password: sign in on axHub.');
+        const s = await auth.check(true);
+        const url = auth.signInUrl();
+        return { ...told(s), ...(s.signedIn || !url ? {} : { url }) };
+      },
+      'sign-out': async () => {
+        const r = await auth.signOut();
+        if (!r.ok) throw new ShellError(r.code === 'not_available' ? 'not_available' : 'failed', r.message);
+        return { signedIn: false, where: AUTH_WHERE, ...(r.url ? { url: r.url } : {}) };
+      },
+      who: async () => told(await auth.check()),
+    };
+    for (const c of AUTH_COMMANDS) {
+      const id = `${SHELL_ID}.${c.id}`;
+      register(SHELL_ID, { id, label: c.label, phrases: c.phrases, group: c.group, run: authRuns[c.id] }, id);
+      if (c.open) openCommands.add(id);
+    }
+    auth.on((s) => {
+      if (s.signedIn) { emit('signed.in', { user: s.person!.user, name: s.person!.name, role: s.person!.role }); return; }
+      // signed out of axHub is signed out of the shell and of every app: whatever was open is closed
+      active = null;
+      emit('signed.out', {});
+    });
   }
 
   const removeOwner = (owner: string) => {
@@ -333,6 +384,8 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
   async function run(command: string, args: Record<string, unknown> = {}): Promise<ShellResult> {
     const c = commands.get(command);
     if (!c) return shellFailure('not_available', `command "${command}" is not available`, command);
+    // axHub is asked before anything runs: signed out there is signed out here, for the shell and every app
+    if (auth && !openCommands.has(command) && !(await auth.check()).signedIn) return signedOut(command);
     try {
       return success(command, await c.run(args ?? {}, contextOf(c.owner)));
     } catch (e) {
@@ -382,7 +435,8 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
   }
 
   return Object.freeze({
-    frame: SHELL_FRAME, engines, db,
+    frame: SHELL_FRAME, engines, db, auth,
+    session: async () => (auth ? auth.check() : null),
     screens: () => [DESKTOP_SCREEN],
     state: (): ReturnType<AmberxShell['state']> => ({ screen: active ? 'app' : DESKTOP_SCREEN, app: active }),
     install, uninstall,
@@ -390,6 +444,7 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
     commands: (owner?: string) => [...commands.values()].filter((c) => !owner || c.owner === owner).map(({ run: _run, ...c }) => c).sort((a, b) => a.id.localeCompare(b.id)),
     run, match, voice,
     on: (event: string, fn: (data: unknown) => void) => on('', event, fn),
-    desktop: async () => desktopModel(installed(), await arrangement()),
+    // signed out, the desktop has nothing on it: no app is shown to somebody axHub does not know
+    desktop: async () => (auth && !(await auth.check()).signedIn ? desktopModel([], emptyArrangement()) : desktopModel(installed(), await arrangement())),
   });
 }
