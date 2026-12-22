@@ -3,6 +3,40 @@
 The console side of the Phone Connect companion app (`apps/phone-connect`). Contract: `framework/spec/PHONE-CONNECT.md`
 (phone-connect@1); reference engine `framework/core/phone-connect.mjs`; inventory `_claude/memory/docs/phone-connect.md`.
 
+**Phone Connect 2.0 (Dec 22 2026).** The same Phone Connect: everything below, the same link (phone-connect@1), the
+same phone app (0.4.0, no new install) and the same interface. It does not wait for the AmberX shell or Dev Console
+2.0; it runs against what is live today, approvals included (`status.approvals`: `watching: true`).
+- **Its version is in one place:** `plugin.json` `version`, which `status.version` reads.
+- **It picks up the shell and its apps as they land.** The only place it could bring to the front was this console.
+  Now a site says where it lives through the capability, when its server part loads:
+  `plugin_services.get("axf.phone@1").register_site("<id>", "https://<host>", title="…", by="<who>")`, and
+  `unregister_site("<id>")` when it is switched off. `status.sites` lists them (the console first, always);
+  `follow(address, site="<id>")` opens that screen there. Rules: an https origin on one of the own sites
+  (`ownSites` in `framework/schemas/phone-connect.json`), nothing after the host; the id `console` is never taken; a
+  site nobody registered answers not available and sends nothing. The list is built in memory at start (like the
+  health registry), so nothing is stored and nothing of a removed plugin is left. Opening a page on any own site
+  (`open-url`) already worked and still does, and what Brett says on the phone still runs through the console's
+  commands, where the shell's and every app's commands are registered.
+- Nothing registered = exactly what it did before.
+
+**It signs in through axHub (Dec 22 2026, `server/axhub_auth.py`, phone-signin@1).** A phone that asks for it when it
+pairs (`device.signIn: "axhub"` in the claim) gets no device key and none is made: its record has `token: null` and
+`auth: {kind: "axhub", user, since}`. On every call of the link it shows its axHub sign-in instead,
+`Authorization: Bearer axs_<deviceId>.<axhub_session>`, and the console asks axHub who that is
+(`GET <hub>/auth/api/session`): signed in, an admin, and the account that paired the phone, or the call is refused.
+- **Nothing is kept on the phone, and nothing of the sign-in is kept here.** No key, hash or session is written;
+  axHub's answer stands for a minute in memory. Signing out on axHub ends the link within that minute, an open
+  socket or long poll included. The claim and every hello carry the policy (`signIn`: where to sign in, `keeps: []`,
+  settings come from hello) and `sites`, every site the phone is connected to (the console, the shell, its apps).
+- **A refused sign-in is not a refused key:** `denied` with `detail.reason: "signin"` and `signInUrl` (the phone shows
+  Sign in, not Re-pair); axHub unreachable = `unavailable`, retryable, nothing ends.
+- **Setting `signIn`** (`POST settings {signIn: "either" | "axhub"}`, Features → How a phone signs in): `either`
+  (default) also takes the device key of an app that has not moved yet; `axhub` refuses every device key and hands
+  out no new one. `status.signIn` says the mode and how the phone in use signs in; `status.storage` says where the
+  records are (axHub's database once the `phone` data is cut over in the data store).
+- **Still open:** the phone app (0.4.1) pairs with a device key until an app build sends the sign-in; and the
+  console's own axHub owner sign-in for the approvals watcher (below) is still kept in the console's credential store.
+
 What it does: issues pairing codes, keeps the paired phones (device records with a hashed device token), queues commands
 for them (`open_url`, `notify`, `approval`, `recorder.start|stop|status`, `voice`), takes the phone's ack and result, and
 provides capability `axf.phone@1` so other plugins reach the phone without naming this one.
@@ -83,6 +117,30 @@ How an approval reaches the phone today (traced Dec 20 2026, for the approvals-i
   answers with that read (`via: "browser"`, fresh 15 s) when the console has no owner sign-in. Such an approval pops
   in the overlay only (its page decides through his signed-in browser) and sits in the notifications row; the native
   approval prompt is left out, since its tap needs the owner sign-in. With the sign-in set, nothing changes.
+
+Recorders (Dec 22 2026, app 0.4.1; `server/recorders.py`, `server/call_recorder_helper.py`, `test_recorders.py`):
+the call recorder, the video recorder ("Background video") and the audio recorder ("Background audio") could not be
+started from the console at all, and two of them never showed as running on the phone. Causes, all in the app
+(`apps/phone-connect`): it never reported the capability `overlay-menu@1`, so the link refused every `overlay.*`
+command ("install the current app") before it reached the phone; the video and audio recorders reported `recording` /
+`idle` / `stopped`, which the menu and the console drop; they read settings under keys the console never writes; the
+camera permission was never asked for; call record and background video shared one notification id; and Record call's
+default mode (`both-sides`) needs a call-capture helper the app did not have. App 0.4.1 fixes each and adds the helper
+(`CallCaptureHelper`, an accessibility service named "Phone Connect call capture": while it is on Android keeps the
+microphone open during a call; it asks for no window content and no gestures; only Brett can switch it on, in Android
+settings → Accessibility → Installed apps). The console side only reads:
+
+- `GET recorders` (MCP `phone-connect_recorders`, action `phone.recorders`, voice "are the recorders ready"): each
+  recorder's state, whether it is ready, and each blocker as `{code, message, fix}` (`unpaired`, `app-old`, `offline`,
+  `helper-off`, `helper-unknown`, `busy`, or the contract's reason word the recorder reported).
+- `GET recorders/helper` (voice "is the call helper on"): the helper on or off, needed or not, the steps.
+- Starting and stopping stays `POST overlay-menu/command` (confirm policy on a start), the phone's own menu and the
+  voice phrases; `phone.recorders:<call|video|audio>:<start|stop>` is the same call from Ctrl+K.
+
+What is still Android's: the raw call stream is reserved for system apps, so how clearly the other person comes through
+the helper depends on the phone's firmware (the menu flags `far-side-dropped` when the recording goes silent, and the
+speaker brings it back); a camera or microphone recording starts only from a tap on the phone unless the app is on
+screen (`needs-phone-tap`); background audio needs Android's "record or cast" yes on every start.
 
 Releases (Dec 20 2026, app 0.4.0: the bubble's web panel, pop-ups as a floating card, the overlay settings and feature map):
 - **One version, three places, bumped together:** `versionName` in `apps/phone-connect/app/build.gradle.kts`, `APP_VERSION`

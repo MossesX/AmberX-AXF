@@ -3,11 +3,14 @@
     devices/<deviceId>.json   phone-device@1
     pairings/<code>.json      phone-pairing@1
     commands/<id>.json        phone-command@1 + {"results": [phone-result@1 …], "status": queued|sent|acked|done|failed}
-    settings.json             per-feature switches (Settings → Plugins → Phone Connect)
+    settings.json             per-feature switches, the tab's layout and how a phone signs in (Settings → Plugins → Phone Connect)
     link.json                 the last device token the console refused (when, how often, why): "disconnected, re-pair"
     approvals.json            which waiting axHub approvals were already pushed to the phone (one prompt per approval)
     popups/<id>.json          popup@1: every pop-up raised on the phone, its buttons, delivery and answer (popups.py)
     log.jsonl                 one line per issue, claim, revoke, command, ack, result, error (never a token)
+
+A phone that signs in through axHub (axhub_auth.py) has no key in its device record: `token` is null and `auth` says
+how it signs in ({kind: "axhub", user, since}). No sign-in, session or password is ever written here.
 """
 from __future__ import annotations
 
@@ -189,6 +192,9 @@ def drop_command(cid: str) -> bool:
 # ---- settings + log
 
 LAYOUTS = ("tabs", "stacked", "split")  # the settings tab's layout (UI Review choice phone-connect-settings)
+# How a phone signs in (axhub_auth.py): either = a device key or the axHub sign-in; axhub = the axHub sign-in only
+# (a device key is then refused and no new one is ever made).
+SIGN_INS = ("either", "axhub")
 
 
 def settings() -> dict[str, Any]:
@@ -196,7 +202,8 @@ def settings() -> dict[str, Any]:
     s = s if isinstance(s, dict) else {}
     feats = s.get("features") if isinstance(s.get("features"), dict) else {}
     layout = s.get("layout") if s.get("layout") in LAYOUTS else LAYOUTS[0]
-    return {"features": {k: feats.get(k) is not False for k in FEATURES}, "layout": layout}
+    sign_in = s.get("signIn") if s.get("signIn") in SIGN_INS else SIGN_INS[0]
+    return {"features": {k: feats.get(k) is not False for k in FEATURES}, "layout": layout, "signIn": sign_in}
 
 
 def save_settings(patch: dict[str, Any]) -> dict[str, Any]:
@@ -215,12 +222,19 @@ def save_settings(patch: dict[str, Any]) -> dict[str, Any]:
                 cur["features"][k] = v
         if patch.get("layout") in LAYOUTS:
             cur["layout"] = patch["layout"]
+        if patch.get("signIn") in SIGN_INS:
+            cur["signIn"] = patch["signIn"]
         _pd().write_json("settings.json", cur)
     return cur
 
 
 def feature_on(command_name: str) -> bool:
     return settings()["features"].get(FEATURE_OF.get(command_name, ""), True)
+
+
+def sign_in() -> str:
+    """How a phone signs in: `either` or `axhub` (axHub sign-in only)."""
+    return settings()["signIn"]
 
 
 def feature(key: str) -> bool:

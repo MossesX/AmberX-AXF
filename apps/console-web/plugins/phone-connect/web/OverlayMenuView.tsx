@@ -3,9 +3,12 @@
  * menu on the phone overlay. Four items today (mic mute, call record, background video, background audio), each with
  * its live state, when it entered it, its last file and one button; a later item the phone reports shows as one more row.
  *
- * Everything comes from the server: GET overlay-menu (state + whether the phone is online), GET capabilities (what the
- * call-record button can and cannot record), POST overlay-menu/command { command } for every button, the same command
- * names as MCP, the CLI and voice. A recorder start sent from here is `confirm`: the phone asks first.
+ * Everything comes from the server: GET overlay-menu (state + whether the phone is online), GET overlay-menu/capabilities
+ * (what the call-record button can and cannot record), POST overlay-menu/command { command } for every button, the same
+ * command names as MCP, the CLI and voice. A recorder start sent from here is `confirm`: the phone asks first.
+ * The answer is read as server/overlay_menu.py `menu` gives it: `phone` (paired, online, presence, capable), `reported`,
+ * `open`, `stateAt` and `items`. A phone whose app has no overlay menu yet (`capable: false`) and a phone that has not
+ * reported its menu yet are each said plainly, and their buttons are off instead of failing on a press.
  *
  * Notifications sit at the very top, above the items (Brett, Dec 19 2026): one row with a badge of how many he has
  * not seen; a tap expands the list in place, newest first, times in Eastern. Each notification is one line that
@@ -54,17 +57,31 @@ export type Look = (typeof LOOKS)[number];
 
 const P = 'axp-phone-connect-overlay';
 const POLL_MS = 5000;
+/** How long a button's command waits for the phone's answer (seconds), so the row shows the new state at once. */
+const SEND_WAIT_S = 4;
 
 type ItemState = 'off' | 'starting' | 'on' | 'error' | 'unavailable';
 interface Item { id: string; state: ItemState; since: string; file: string; reason: string; label?: string; reasonLabel?: string; shown?: boolean }
-interface PhoneRef { name?: string; online?: boolean; presence?: string }
+interface PhoneRef { name?: string; online?: boolean; presence?: string; paired?: boolean; capable?: boolean }
 interface MenuAnswer {
   online?: boolean; presence?: string; supported?: boolean; device?: PhoneRef | null; phone?: PhoneRef | null;
+  /** the phone has reported its menu at least once; `stateAt` = when; `open` = its drop-down is down right now */
+  reported?: boolean; stateAt?: string; open?: boolean;
   state?: { at?: string; open?: boolean; items?: Item[] } | null; items?: Item[];
 }
 interface ModeText { label?: string; records?: string; cannot?: string }
 interface CapsAnswer {
-  callRecord?: { mode?: string; note?: string; records?: string; cannot?: string; modes?: Record<string, ModeText>; never?: string[] } | null;
+  callRecord?: { mode?: string; statement?: string; note?: string; records?: string; cannot?: string; modes?: Record<string, ModeText>; never?: string[] } | null;
+}
+/** What the phone link says about the menu, read from either answer shape (the server's own, or an older one). */
+export function menuFacts(menu: MenuAnswer | null) {
+  const who = menu?.phone ?? menu?.device ?? null;
+  const paired = !!menu && who?.paired !== false && !!(who?.name || who?.paired);
+  const online = !!(menu?.online ?? who?.online);
+  /** false only when the server says this phone's app has no overlay menu */
+  const capable = !(paired && (who?.capable === false || menu?.supported === false));
+  const reported = menu?.reported ?? !!menu?.state;
+  return { who, paired, online, capable, reported, open: !!(menu?.open ?? menu?.state?.open), at: menu?.stateAt || menu?.state?.at || '', usable: paired && online && capable };
 }
 
 /** One notification of the menu's Notifications row (server/overlay_menu.py note_view): a pop-up, as a list row. */
@@ -184,8 +201,9 @@ function useLook(): Look {
   return (LOOKS as readonly string[]).includes(String(v)) ? (v as Look) : 'rows';
 }
 
-function StateChip({ it }: { it: Item }) {
+function StateChip({ it, unknown }: { it: Item; unknown?: boolean }) {
   const k = known(it);
+  if (unknown) return <Chip>Not reported</Chip>;
   if (it.state === 'on') return <Chip tone={k.kind === 'switch' ? 'warning' : 'accent'}>{k.onLabel}</Chip>;
   if (it.state === 'starting') return <Chip tone="accent">Starting…</Chip>;
   if (it.state === 'error') return <Chip tone="danger">Error</Chip>;
@@ -207,6 +225,7 @@ function Meta({ it, now }: { it: Item; now: number }) {
   );
 }
 
+/** `online` = the phone can take the press now: paired, online and its app has the overlay menu. */
 function ItemButton({ it, online, busy, send }: { it: Item; online: boolean; busy: string; send: (it: Item) => void }) {
   const k = known(it);
   const on = running(it);
@@ -220,14 +239,14 @@ function ItemButton({ it, online, busy, send }: { it: Item; online: boolean; bus
   );
 }
 
-function Row({ it, now, children }: { it: Item; now: number; children?: ReactNode }) {
+function Row({ it, now, unknown, children }: { it: Item; now: number; unknown?: boolean; children?: ReactNode }) {
   const k = known(it);
   return (
-    <div className={`${P}__row${it.state === 'unavailable' ? ' is-unavailable' : ''}`} data-axf-target={`row:overlay/${it.id}`} data-state={it.state}>
+    <div className={`${P}__row${it.state === 'unavailable' ? ' is-unavailable' : ''}`} data-axf-target={`row:overlay/${it.id}`} data-state={unknown ? 'unknown' : it.state}>
       <div className={`${P}__head`}>
         <Icon name={k.icon} />
         <b className={`${P}__name`}>{k.label}</b>
-        <StateChip it={it} />
+        <StateChip it={it} unknown={unknown} />
       </div>
       <Meta it={it} now={now} />
       {children && <div className={`${P}__act`}>{children}</div>}
@@ -537,15 +556,18 @@ export function OverlayMenuView() {
   }, [loadNotes]);
   useEffect(() => {
     void load();
-    void phone<CapsAnswer>('capabilities').then((r) => { if (!r.error) setCaps(r); }).catch(() => undefined);
+    void phone<CapsAnswer>('overlay-menu/capabilities').then((r) => { if (!r.error && r.callRecord !== undefined) setCaps(r); }).catch(() => undefined);
     const t = setInterval(() => { if (document.visibilityState === 'visible') void load(); }, POLL_MS);
     return () => clearInterval(t);
   }, [load]);
 
   const run = async (id: string, command: string, sent: string) => {
     setBusy(id);
-    const r = await phone<{ message?: string }>('overlay-menu/command', { command }).catch(() => ({ ok: false, error: OFFLINE }) as Answer<{ message?: string }>);
-    setMsg(r.error ? { tone: 'warning', text: r.error.message } : { tone: 'info', text: r.message || sent });
+    type Sent = { message?: string; command?: { status?: string; error?: { message?: string } | null; result?: { error?: { message?: string } | null } | null } };
+    const r = await phone<Sent>('overlay-menu/command', { command, wait: SEND_WAIT_S }).catch(() => ({ ok: false, error: OFFLINE }) as Answer<Sent>);
+    // the phone's own refusal (it took the command and could not do it) is said as it is, never as "sent"
+    const refused = !r.error && (r.command?.status === 'failed' || r.command?.status === 'expired') ? r.command?.result?.error?.message || r.command?.error?.message || 'The phone did not do it.' : '';
+    setMsg(r.error ? { tone: 'warning', text: r.error.message } : refused ? { tone: 'warning', text: refused } : { tone: 'info', text: r.message || sent });
     setBusy('');
     await load();
   };
@@ -561,9 +583,11 @@ export function OverlayMenuView() {
   const { notes, list, unseen } = nx;
   const toggleNotes = () => { if (notesOpen) nx.settle(); setNotesOpen(!notesOpen); };
 
-  const who = menu?.device ?? menu?.phone ?? null;
-  const online = !!(menu?.online ?? who?.online);
-  usePublishPageState(OVERLAY_VIEW, { online, look, notifications: unseen });
+  const facts = menuFacts(menu);
+  const { who, online, usable } = facts;
+  /** paired and able, but the phone has not sent its menu yet: the states below are not known, not "off" */
+  const unknown = !!menu && facts.paired && facts.capable && !facts.reported;
+  usePublishPageState(OVERLAY_VIEW, { online, usable, look, notifications: unseen, capable: facts.capable, reported: facts.reported, menuOpen: facts.open });
   useToolbarHandlers(OVERLAY_VIEW, {
     'overlay.menu.open': () => { openMenu(); return { sent: 'overlay.menu.open' }; },
     'overlay.refresh': () => { void load(); return { refreshed: true }; },
@@ -572,8 +596,9 @@ export function OverlayMenuView() {
   const items = rowsOf(menu?.state?.items ?? menu?.items);
   const cr = caps?.callRecord ?? null;
   const mode = cr?.mode ? cr.modes?.[cr.mode] : undefined;
-  const records = cr?.records ?? mode?.records ?? (cr?.note ? '' : CALL_NOTE.records);
-  const cannot = cr?.cannot ?? mode?.cannot ?? (cr?.note ? '' : CALL_NOTE.cannot);
+  const statement = cr?.statement ?? cr?.note ?? '';
+  const records = cr?.records ?? mode?.records ?? (statement ? '' : CALL_NOTE.records);
+  const cannot = cr?.cannot ?? mode?.cannot ?? (statement ? '' : CALL_NOTE.cannot);
 
   const notesBlock = (
     <div className={`${P}__notes`} data-axf-target="row:overlay/notifications" data-open={notesOpen}>
@@ -617,14 +642,14 @@ export function OverlayMenuView() {
 
       <div className={`${P}__phone`} data-axf-target="row:overlay/phone">
         <Icon name="smartphone" />
-        <b className={`${P}__name`}>{who?.name || (menu ? 'No phone paired' : 'Phone')}</b>
+        <b className={`${P}__name`}>{(facts.paired && who?.name) || (menu ? 'No phone paired' : 'Phone')}</b>
         <Chip tone={!menu ? undefined : online ? 'success' : 'warning'}>{!menu ? '…' : menu.presence ?? who?.presence ?? (online ? 'online' : 'offline')}</Chip>
-        {menu?.state?.open && <Chip tone="accent">menu open</Chip>}
+        {facts.open && <Chip tone="accent">menu open</Chip>}
       </div>
       {/* the page toolbar asset (assets/toolbar/phone-connect-overlay-menu.json); the same two buttons by hand until it is loaded */}
       <PageToolbar view={OVERLAY_VIEW} label="Overlay menu actions" className={`${P}__bar`} fallback={(
         <div className={`${P}__bar`} role="toolbar" aria-label="Overlay menu actions">
-          <Button id="overlay.menu.open" size="sm" icon="chevron-down" disabled={!online} busy={busy === 'menu'} onClick={openMenu}>Open phone menu</Button>
+          <Button id="overlay.menu.open" size="sm" icon="chevron-down" disabled={!usable} busy={busy === 'menu'} onClick={openMenu}>Open phone menu</Button>
           <Button id="overlay.refresh" size="sm" tone="ghost" icon="refresh" onClick={() => void load()}>Refresh</Button>
         </div>
       )} />
@@ -635,8 +660,10 @@ export function OverlayMenuView() {
       </Container>
 
       {err && <Note tone="warning">{err}</Note>}
-      {menu && !online && <Note tone="warning">The phone is offline, so the buttons wait. This is the last state it reported{menu.state?.at ? ` (${clock(menu.state.at)})` : ''}.</Note>}
-      {menu?.supported === false && <Note tone="info">This phone build does not have the overlay menu yet. Update the Phone Connect app.</Note>}
+      {menu && !facts.paired && <Note tone="info">No phone is paired, so there is nothing to send these to. Pair the Phone Connect app in Settings → Plugins → Phone Connect.</Note>}
+      {menu && facts.paired && !online && <Note tone="warning">The phone is offline, so the buttons wait. {facts.reported ? `This is the last state it reported${facts.at ? ` (${clock(facts.at)})` : ''}.` : 'It has not reported its menu yet.'}</Note>}
+      {menu && !facts.capable && <Note tone="warning">This phone's Phone Connect app does not have the overlay menu yet, so the buttons are off. Update the Phone Connect app on the phone; the notifications below still work.</Note>}
+      {unknown && online && <Note tone="info">The phone has not reported its overlay menu yet, so what is on or off is not known. A press still goes to the phone.</Note>}
       {msg && <Note tone={msg.tone}>{msg.text}</Note>}
 
       {look === 'cards' && <Container className={`${P}__card`}>{notesBlock}</Container>}
@@ -644,7 +671,7 @@ export function OverlayMenuView() {
         <div className={`${P}__grid`}>
           {items.map((it) => (
             <Container key={it.id} className={`${P}__card`}>
-              <Row it={it} now={now}><ItemButton it={it} online={online} busy={busy} send={send} /></Row>
+              <Row it={it} now={now} unknown={unknown}><ItemButton it={it} online={usable} busy={busy} send={send} /></Row>
             </Container>
           ))}
         </div>
@@ -652,24 +679,24 @@ export function OverlayMenuView() {
         <Container title="On the phone's overlay" icon="smartphone">
           {notesBlock}
           <div className={`${P}__pad`} role="toolbar" aria-label="Overlay menu items">
-            {items.map((it) => <ItemButton key={it.id} it={it} online={online} busy={busy} send={send} />)}
+            {items.map((it) => <ItemButton key={it.id} it={it} online={usable} busy={busy} send={send} />)}
           </div>
           <div className={`${P}__list`}>
-            {items.map((it) => <Row key={it.id} it={it} now={now} />)}
+            {items.map((it) => <Row key={it.id} it={it} now={now} unknown={unknown} />)}
           </div>
         </Container>
       ) : (
         <Container title="On the phone's overlay" icon="smartphone">
           {notesBlock}
           <div className={`${P}__list`}>
-            {items.map((it) => <Row key={it.id} it={it} now={now}><ItemButton it={it} online={online} busy={busy} send={send} /></Row>)}
+            {items.map((it) => <Row key={it.id} it={it} now={now} unknown={unknown}><ItemButton it={it} online={usable} busy={busy} send={send} /></Row>)}
           </div>
         </Container>
       )}
 
       <Container title="What Record call can and cannot record" icon="info">
         <div className={`${P}__note`} data-axf-target="row:overlay/call-record-note">
-          {cr?.note && <p>{cr.note}</p>}
+          {statement && <p>{statement}</p>}
           {records && <p><b>Records:</b> {records}</p>}
           {cannot && <p><b>Does not record:</b> {cannot}</p>}
           {!!cr?.never?.length && <ul>{cr.never.map((n) => <li key={n}>{n}</li>)}</ul>}

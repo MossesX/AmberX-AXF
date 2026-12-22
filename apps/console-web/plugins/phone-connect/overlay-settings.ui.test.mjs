@@ -8,6 +8,10 @@
  * settings; holding it opens the Overlay settings dialog (and is not a tap) with its collapsible sections; every kind
  * of setting (choice, slider, switch, theme colour, a colour of his own) redraws the overlay at once and is saved by its
  * key; a preset saves under a name, a built-in one loads the whole look, the saved one loads back; Reset to default.
+ * The Overlay menu screen reads the server's own answer (server/overlay_menu.py `menu` and `capabilities`): the Record
+ * call note is the server's statement, read from overlay-menu/capabilities; "menu open" shows while the phone's
+ * drop-down is down; a phone whose app has no overlay menu yet is said plainly and its buttons are off; a phone that has
+ * not reported its menu yet shows "Not reported", never a made-up "Off".
  * The mocked server keeps the settings the way server/overlay_menu.py does (its own test covers the real one).
  * Skips, saying so, where the built console or Playwright is not there.
  */
@@ -44,6 +48,7 @@ if (OUT) mkdirSync(OUT, { recursive: true });
 const shot = (page, name) => (OUT ? page.screenshot({ path: join(OUT, name) }) : undefined);
 const server = spawn('npx', ['vite', 'preview', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'], { cwd: APP, stdio: 'ignore' });
 process.on('exit', () => { try { server.kill('SIGTERM'); } catch { /* gone */ } });
+const STATEMENT = 'Record call captures both sides with our own call-capture helper.';
 const OWN = `#${'12ab9f'}`; // a colour of his own, as the picker gives it
 let checks = 0; const yes = (c, m) => { assert.ok(c, m); checks++; }; const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
 let browser;
@@ -56,6 +61,8 @@ try {
     // the mocked server: the look as one flat map, presets, reset (as server/overlay_menu.py answers)
     const defaults = Object.fromEntries(Object.values(base.catalog).map((d) => [d.key, d.default]));
     let flat = { ...defaults }; let preset = ''; const saved = {}; const puts = [];
+    // what the phone link says, as server/overlay_menu.py `menu` answers it (no top-level `online`, no `state`)
+    let link = { capable: true, reported: true, open: false }; const paths = [];
     const view = (more = {}) => ({ ...base, flat, preset, presets: [...base.presets, ...Object.values(saved)], ...more });
     const ctx = await browser.newContext({ viewport, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: mobile ? 2 : 1 });
     const page = await ctx.newPage();
@@ -66,10 +73,12 @@ try {
       const P = '/api/plugins/phone-connect/'; const L = `${P}overlay-menu/look`;
       const body = () => { try { return r.request().postDataJSON() ?? {}; } catch { return {}; } };
       if (u.pathname === '/api/me') return json(ME);
-      if (u.pathname === `${P}overlay-menu`) return json({ ...MENU, phone: { ...MENU.phone, paired: true, online: true, presence: 'online', name: 'samsung SM-S948U' }, online: true, notifications: { count: 3, unseen: 2 } });
+      if (u.pathname.startsWith(P)) paths.push(u.pathname.slice(P.length));
+      if (u.pathname === `${P}overlay-menu`) { const { online: _top, ...menu } = MENU; return json({ ...menu, phone: { ...MENU.phone, paired: true, online: true, presence: 'online', capable: link.capable, name: 'samsung SM-S948U' }, reported: link.reported, open: link.open, stateAt: link.reported ? '2026-12-22T15:00:00.000Z' : '', notifications: { count: 3, unseen: 2 } }); }
       if (u.pathname === `${P}overlay-menu/notifications`) return json({ ok: true, count: 0, unseen: 2, waiting: 0, items: [] });
       if (u.pathname === `${P}overlay-menu/settings`) return json(SETTINGS);
-      if (u.pathname === `${P}capabilities`) return json({ ok: true, callRecord: null });
+      if (u.pathname === `${P}overlay-menu/capabilities`) return json({ ok: true, callRecord: { statement: STATEMENT, mode: 'both-sides', records: 'Both sides.', cannot: 'The helper must be on.', modes: {}, never: [] } });
+      if (u.pathname === `${P}capabilities`) return r.fulfill({ status: 404, contentType: 'application/json', body: '{"detail":"Not Found"}' }); // no such route on the server
       if (u.pathname === L && m === 'GET') return json(view());
       if (u.pathname === L && m === 'PUT') { const b = body(); puts.push(b); for (const [k, v] of Object.entries(b)) flat[`${base.prefix}.${k}`] = v; preset = ''; return json(view()); }
       if (u.pathname === `${L}/reset`) { const g = body().group; for (const d of Object.values(base.catalog)) if (!g || d.group === g) flat[d.key] = d.default; preset = g ? '' : 'default'; return json(view({ reset: g || 'all' })); }
@@ -94,6 +103,26 @@ try {
     const attr = (n) => bubble.getAttribute(n);
     const cssVar = (n) => page.locator('.axp-phone-connect-overlay__stage').evaluate((el, name) => el.style.getPropertyValue(name), n);
     await shot(page, `overlay-preview-${device}.png`);
+
+    // the screen reads the server's own answer
+    const screen = page.locator('[data-axf-target="view:phone-connect-overlay-menu"]');
+    const item = (id) => screen.locator(`[id="overlay.${id}.toggle"]`).first();
+    const refresh = async () => { await page.evaluate(() => window.axfConsoleControl({ verb: 'open', address: 'view:phone-connect-overlay-menu' })); await screen.locator('[role="toolbar"] button[aria-label="Refresh"]').first().click(); if (mobile) await screen.locator('[role="toolbar"] button[aria-label="Refresh"]').first().click().catch(() => undefined); await sleep(700); };
+    await page.waitForFunction((t) => document.querySelector('[data-axf-target="row:overlay/call-record-note"]')?.textContent?.includes(t), STATEMENT, { timeout: 8000 }).catch(() => undefined);
+    yes((await screen.locator('[data-axf-target="row:overlay/call-record-note"]').textContent()).includes(STATEMENT), `${device}: the Record call note is the server's statement`);
+    yes(paths.includes('overlay-menu/capabilities') && !paths.includes('capabilities'), `${device}: capabilities is read from overlay-menu/capabilities`);
+    eq([await screen.locator('[data-axf-target="row:overlay/phone"]').textContent().then((t) => t.includes('menu open')), await item('mic').isDisabled(), await screen.locator('[data-axf-target="row:overlay/mic-mute"]').getAttribute('data-state')], [false, false, 'off'], `${device}: a phone with the menu: buttons on, states as reported`);
+    link = { capable: true, reported: true, open: true }; await refresh();
+    yes((await screen.locator('[data-axf-target="row:overlay/phone"]').textContent()).includes('menu open'), `${device}: "menu open" shows while the phone's drop-down is down`);
+    link = { capable: true, reported: false, open: false }; await refresh();
+    eq([await screen.locator('[data-axf-target="row:overlay/mic-mute"]').getAttribute('data-state'), await item('mic').isDisabled(), /has not reported its overlay menu yet/.test(await screen.textContent())], ['unknown', false, true], `${device}: nothing reported yet is said, never shown as Off`);
+    link = { capable: false, reported: false, open: false }; await refresh();
+    yes(/does not have the overlay menu yet/.test(await screen.textContent()) && /Update the Phone Connect app/.test(await screen.textContent()), `${device}: an older phone app is said plainly`);
+    eq(await Promise.all(['mic', 'call-record', 'bg-video', 'bg-audio'].map((id) => item(id).isDisabled())), [true, true, true, true], `${device}: its item buttons are off`);
+    yes(await screen.locator('[role="toolbar"] button[aria-label="Open phone menu"]').first().isDisabled(), `${device}: Open phone menu is off too`);
+    await shot(page, `overlay-old-app-${device}.png`);
+    link = { capable: true, reported: true, open: false }; await refresh();
+    eq(await item('mic').isDisabled(), false, `${device}: back on a phone with the menu the buttons are on`);
 
     // a short press drops the menu down (and does not open the settings)
     eq(await page.locator('.axp-phone-connect-overlay__drop').count(), 0, `${device}: starts collapsed`);

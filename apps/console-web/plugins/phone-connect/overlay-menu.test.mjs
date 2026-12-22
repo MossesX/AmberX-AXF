@@ -122,6 +122,34 @@ try {
     eq(r.reqs[0].auth, `Bearer ${TOKEN}`, 'status sends the console token from the environment');
     yes(/mic-mute|mute/i.test(r.stdout), 'status prints the items');
   }
+  {
+    // status as server/overlay_menu.py `menu` answers it: the phone, whether its menu is down, and what stops it
+    const row = (id, name, more = {}) => ({ id, name, label: name, state: 'off', since: '', file: '', reason: '', ...more });
+    const items = [row('mic-mute', 'Mute mic'), row('call-record', 'Record call', { state: 'on', label: 'Recording call', since: '2026-12-22T15:00:00.000Z', file: 'call-1.m4a' })];
+    const menu = (phone, more = {}) => ({ ok: true, $axf: 'overlay-menu-view@1', phone: { paired: true, online: true, presence: 'online', capable: true, name: 'samsung SM-S948U1', ...phone }, reported: true, open: false, items, ...more });
+    answer = { status: 200, body: menu({}, { open: true }) };
+    let r = await one(['status']);
+    yes(/^phone: samsung SM-S948U1, online, menu open$/m.test(r.stdout) && /Recording call\s+on\s+since .*call-1\.m4a/.test(r.stdout) && !/!/.test(r.stdout), `status: the phone, its open menu and the live states (${r.stdout})`);
+    answer = { status: 200, body: menu({ capable: false }, { reported: false }) };
+    r = await one(['status']);
+    yes(/does not have the overlay menu yet: update the app/.test(r.stdout), 'status: a phone whose app has no overlay menu is said plainly');
+    yes(/Mute mic\s+not reported/.test(r.stdout) && !/\bon\b\s+since/.test(r.stdout), 'status: with nothing reported no state is made up');
+    answer = { status: 200, body: menu({}, { reported: false }) };
+    r = await one(['status']);
+    yes(/has not reported its overlay menu yet/.test(r.stdout) && /Record call\s+not reported/.test(r.stdout), 'status: a phone that has not reported yet is said too');
+    answer = { status: 200, body: menu({ paired: false, online: false, presence: 'not paired', capable: false, name: '' }, { reported: false }) };
+    r = await one(['status']);
+    yes(/^phone: not paired/m.test(r.stdout) && !/does not have the overlay menu/.test(r.stdout), 'status: no phone paired is its own line');
+    // capabilities: what Record call records, in the server's words (its `items` are not states and are never printed as such)
+    answer = { status: 200, body: { ok: true, $axf: 'overlay-menu-capabilities@1', phone: { paired: true, online: true, presence: 'online', capable: true, name: 'samsung SM-S948U1' },
+      callRecord: { statement: 'Record call captures both sides.', mode: 'both-sides', records: 'Both sides.', cannot: 'The helper must be on.', never: ['The raw call stream.'] },
+      screenOff: 'A foreground service with Stop.', bgAudio: { note: 'The two-track recorder.' }, items: [{ id: 'mic-mute', label: 'Mute mic', kind: 'switch' }] } };
+    r = await one(['capabilities']);
+    eq([r.code, r.reqs[0].method, r.reqs[0].path], [0, 'GET', `${BASE}/capabilities`], 'capabilities reads GET /overlay-menu/capabilities');
+    yes(['Record call (mode both-sides)', 'Record call captures both sides.', 'Records: Both sides.', 'Does not record: The helper must be on.', 'Never: The raw call stream.', 'A foreground service with Stop.', 'The two-track recorder.'].every((t) => r.stdout.includes(t)),
+      `capabilities prints the call-record statement (${r.stdout})`);
+    yes(!/Mute mic\s+off/.test(r.stdout), 'capabilities never prints its item list as states');
+  }
 
   const sent = new Set();
   for (const [argv, command] of ACTIONS) {

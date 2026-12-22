@@ -5,6 +5,8 @@
  * Each paired phone shows its app version against the current one; an older one is warned about with a Send install link
  * button (the open-url route, the console's Apps page).
  * A phone whose key the console refused shows as "disconnected" with a Re-pair button (status.link, server/service.py).
+ * Sign-in (2.0): each phone says how it signs in (through axHub, or with a device key); Features holds "How a phone signs
+ * in" (`setting:phone-connect.signIn`), where the records are, and the sites the phone is connected to.
  * Addresses (console-control@1): the tab row `tab-group:phone-connect.tabs`, rows `row:device/<id>` and `row:command/<id>`,
  * switches `setting:phone-connect.feature.<name>`; buttons register themselves through the framework Button.
  * The section 'Overlay menu' (the phone overlay's drop-down, overlay-menu@1) is its own panel: OverlayMenuSettings.tsx.
@@ -12,7 +14,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Chip, Container, Note, Section, SelectField, Switch, TabGroup, TextField } from '@console/axf/react';
 import { PluginLifecyclePanel } from '@console/pluginLifecycle';
-import { FOLDER, phone, type Device, type Feature, type Status } from './client';
+import { FOLDER, phone, type Device, type Feature, type SignInMode, type Status } from './client';
 import { OverlayMenuSettingsPanel } from './OverlayMenuSettings';
 import './phone-connect.css';
 
@@ -100,6 +102,9 @@ function DeviceRow({ d, app, reload }: { d: PhoneRow; app: AppRelease | null; re
         <b className={`${P}__name`}>{d.name}</b>
         <Chip tone={tone(d)}>{d.presence}</Chip>
         {rec?.running && <Chip tone="accent">recording</Chip>}
+        {d.state === 'paired' && d.signIn && (d.signIn.kind === 'axhub'
+          ? <Chip tone="success">axHub sign-in · {d.signIn.user}</Chip>
+          : <Chip>device key</Chip>)}
         {d.state === 'paired' && d.appLatest && (d.appOutdated
           ? <Chip tone="warning">app {d.appVersion || '?'} · update to {d.appLatest}</Chip>
           : <Chip tone="success">app {d.appVersion} · up to date</Chip>)}
@@ -158,7 +163,7 @@ function PhonesPane({ app, reload }: { app: AppRelease | null; reload: () => Pro
 
 /** The console's axHub owner sign-in as the server tells it: set or not, as whom, from where. Never the password. */
 interface HubSignInState { set: boolean; user: string; source: '' | 'settings' | 'env'; canSave: boolean }
-type FeatureSettings = { features: Record<string, boolean>; catalog: Record<string, Feature>; layout?: string; hubSignIn?: HubSignInState };
+type FeatureSettings = { features: Record<string, boolean>; catalog: Record<string, Feature>; layout?: string; signIn?: SignInMode; hubSignIn?: HubSignInState };
 const layoutOf = (s: FeatureSettings) => s.layout ?? 'tabs';
 
 /**
@@ -205,6 +210,38 @@ function HubSignIn({ value, reload }: { value?: HubSignInState; reload: () => Pr
   );
 }
 
+/**
+ * How a phone signs in (server/axhub_auth.py): through axHub, so the phone keeps no key and no data, or also with the
+ * device key an older app was paired with. Below it: where the records are, and every site the phone is connected to.
+ */
+function PhoneSignInBlock({ mode, st, onMode }: { mode: SignInMode; st: Status | null; onMode: (m: SignInMode) => Promise<void> }) {
+  const si = st?.signIn;
+  return (
+    <div className={P}>
+      <h3 className="fx-eyebrow">Phone sign-in</h3>
+      <div className={`${P}__line`}>
+        <Chip tone={si?.phone?.kind === 'axhub' ? 'success' : si?.phone ? 'warning' : undefined}>
+          {si?.phone?.kind === 'axhub' ? `Signed in through axHub as ${si.phone.user}` : si?.phone ? 'This phone still uses a device key' : 'No phone paired'}
+        </Chip>
+        {st?.storage ? <Chip tone={st.storage.onAxHub ? 'success' : undefined}>{st.storage.onAxHub ? 'Records on axHub' : 'Records moving to axHub'}</Chip> : null}
+      </div>
+      <div data-axf-target="setting:phone-connect.signIn">
+        <SelectField label="How a phone signs in" value={mode}
+          hint="Through axHub, the phone keeps no key and no data: your axHub sign-in is its proof, and signing out on axHub ends the link."
+          options={[{ value: 'either', label: 'axHub sign-in, or the device key of an older app' }, { value: 'axhub', label: 'axHub sign-in only (device keys stop working)' }]}
+          onChange={(m) => void onMode(m as SignInMode)} />
+      </div>
+      {st?.storage ? <p className={`${P}__muted`}>{st.storage.message}</p> : null}
+      {st?.sites?.length ? (
+        <div className={`${P}__line`} data-axf-target="row:phone-connect/sites">
+          <span className={`${P}__muted`}>Connected to</span>
+          {st.sites.map((s) => <Chip key={s.id}>{s.title}</Chip>)}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function FeaturesPane({ st }: { st: Status | null }) {
   const [s, setS] = useState<FeatureSettings | null>(null);
   const watcher = st?.approvals;
@@ -224,6 +261,7 @@ function FeaturesPane({ st }: { st: Status | null }) {
           onChange={async (layout) => { await phone('settings', { layout }); await load(); }} />
       </div>
       {s.features.approval !== false && watcher && !watcher.ok && <Note tone="warning">New approvals are not reaching the phone: {watcher.message}</Note>}
+      <PhoneSignInBlock mode={s.signIn ?? 'either'} st={st} onMode={async (signIn) => { await phone('settings', { signIn }); await load(); }} />
       <HubSignIn value={s.hubSignIn} reload={load} />
       <p className={`${P}__muted`}>New axHub approvals and veto countdowns pop up on the phone with Approve and Deny, also while no console is open. Approve and Deny are never commands: an approval on the phone is decided only by your tap there.</p>
     </div>

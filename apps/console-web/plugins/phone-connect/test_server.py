@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import os
+import re
 import sys
 import types
 from pathlib import Path
@@ -537,6 +538,32 @@ r = capf.follow("view:builds")
 ok("follow: its switch off sends nothing", r["ok"] and r["shown"] is False and len(S.commands(limit=500)) == n)
 cl.post(f"{P}/settings", json={"features": {"follow": True}}, headers=PERSON)
 check("follow: nothing to show", capf.follow("")["shown"], False)
+
+# ---- Phone Connect 2.0: its version, and the sites it opens pages in (the AmberX shell and its apps register theirs)
+st = cl.get(f"{P}/status").json()
+check("2.0: status says the plugin's own version, the one in its manifest", (st["version"], st["version"].split(".")[0]), (json.loads((HERE / "plugin.json").read_text("utf-8"))["version"], "2"))
+check("2.0: with nothing registered the console is the only site", [(x["id"], x["origin"], x["default"]) for x in st["sites"]], [("console", svc.origin(), True)])
+r = capf.follow("view:home", site="amberx")
+ok("2.0: a site nobody registered answers not available and sends nothing", r["ok"] is False and r["shown"] is False and r["available"] is False and "id" not in r)
+check("2.0: the shell registers where it lives", capf.register_site("amberx", "https://amberx.amberxai.com/", title="AmberX", by="shell")["site"],
+      {"id": "amberx", "title": "AmberX", "origin": "https://amberx.amberxai.com", "by": "shell", "default": False})
+check("2.0: status lists it after the console", [x["id"] for x in cl.get(f"{P}/status").json()["sites"]], ["console", "amberx"])
+r = capf.follow("view:home", site="amberx")
+ok("2.0: follow opens that screen on the shell", r["shown"] and S.command(r["id"])["arguments"]["url"] == "https://amberx.amberxai.com/?axf-open=view:home")
+ok("2.0: no site named = the console, as before", capf.follow("view:builds")["url"].startswith(f"{svc.origin()}/?axf-open="))
+for bad, code in ((("console", "https://amberx.amberxai.com"), "validation"), (("Bad Id", "https://amberx.amberxai.com"), "validation"),
+                  (("evil", "https://evil.example"), "denied"), (("evil", "https://amberxai.com.evil.example"), "denied"),
+                  (("plain", "http://amberx.amberxai.com"), "validation"), (("path", "https://amberx.amberxai.com/x"), "validation"),
+                  (("user", "https://a:b@amberx.amberxai.com"), "validation"), (("junk", "not a url"), "validation")):
+    try:
+        capf.register_site(*bad)
+        got = "accepted"
+    except svc.PhoneError as e:
+        got = e.err["code"]
+    check(f"2.0: a site at {bad[1]} as {bad[0]!r} is refused", got, code)
+check("2.0: a refused site is not listed", [x["id"] for x in capf.sites()], ["console", "amberx"])
+check("2.0: a plugin that goes takes its site with it", (capf.unregister_site("amberx")["removed"], capf.unregister_site("amberx")["removed"], [x["id"] for x in capf.sites()]), (True, False, ["console"]))
+ok("2.0: and the phone is no longer sent there", capf.follow("view:home", site="amberx")["shown"] is False)
 
 # ---- approvals pop up on the phone, console closed (the watcher's tick; approvals-relay@1 pending + phone tap)
 A1, A2 = "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"
@@ -1141,3 +1168,131 @@ ok("one menu, one Notifications row, one list behind it", isinstance(menu["notif
    and not [i for i in menu["items"] if i["id"] == "notifications"] and cl.get(DN, headers=DEVH4).json()["$axf"] == cl.get(OMN).json()["$axf"] == OM.NOTES_TAG)
 check("one alert makes one pop-up", len({p["id"] for p in _alert_popups()}), len(_alert_popups()))
 plugin_services.withdraw("notify-control")
+
+# ---- Phone Connect 2.0: the phone signs in through axHub (axhub_auth.py); no key, no data kept on the phone
+
+A = sys.modules["axf_console_plugins.phone_connect.axhub_auth"]
+os.environ["AXF_WALL_HUB"] = "https://hub.test"
+HUB_SESSION = "s3ssion-" + "a" * 40
+OTHER_SESSION = "s3ssion-" + "b" * 40
+USER_SESSION = "s3ssion-" + "c" * 40
+_hub = {"sessions": {HUB_SESSION: {"username": "brett", "role": "admin"}, OTHER_SESSION: {"username": "james", "role": "admin"}, USER_SESSION: {"username": "brett", "role": "user"}},
+        "asked": 0, "down": False}
+
+
+def _fake_hub(hub: str, session: str):
+    _hub["asked"] += 1
+    if _hub["down"]:
+        raise OSError("ConnectError")
+    u = _hub["sessions"].get(session)
+    if hub != "https://hub.test" or not u:
+        return 200, {"signedIn": False, "hub": hub, "loginUrl": f"{hub}/auth/login"}
+    return 200, {"signedIn": True, "hub": hub, "user": {**u, "disabled": False}, "admin": u["role"] == "admin", "csrf": "never-used-here"}
+
+
+A.FETCH = _fake_hub
+A.forget()
+SDEV = {**DEV, "deviceId": "phone-signin-0123456789", "name": "samsung SM-S948U", "appVersion": svc.APP_VERSION}
+SID = SDEV["deviceId"]
+SFILE = Path(TMP) / f"plugins/phone-connect/devices/{SID}.json"
+
+
+def _bearer(session: str, device_id: str = SID) -> dict:
+    return {"authorization": f"Bearer {A.bearer(device_id, session)}", "x-axpp": "axpp@1"}
+
+
+check("how a phone signs in is a setting, either way by default", cl.get(f"{P}/settings").json()["signIn"], "either")
+code = cl.post(f"{P}/pair/start", headers=SESSION).json()["pairing"]["code"]
+r = cl.post(f"{P}/pair/confirm", json={"code": code, "device": {**SDEV, "signIn": "axhub"}}, headers=SESSION)
+check("a session cannot claim for a phone that signs in through axHub either", (r.status_code, r.json()["error"]["code"]), (403, "denied"))
+j = cl.post(f"{P}/pair/confirm", json={"code": code, "device": {**SDEV, "signIn": "axhub"}}, headers=PERSON).json()
+ok("a phone that signs in through axHub is paired with no key: none is made, none is returned", j["ok"] and j["token"] is None and j["device"]["token"] is None and j["device"]["state"] == "paired")
+check("it says how it signs in, and that it keeps nothing", j["device"]["signIn"], {"kind": "axhub", "user": "brett", "since": j["device"]["signIn"]["since"], "keeps": []})
+ok("the claim tells the phone where to sign in and what to keep (nothing)", j["signIn"]["$axf"] == "phone-signin@1" and j["signIn"]["signInUrl"] == "https://hub.test/auth/login" and j["signIn"]["keeps"] == [] and j["signIn"]["store"] == "axhub")
+check("and every site it is connected to, the console first", [s["id"] for s in j["sites"]][0], "console")
+rec = json.loads(SFILE.read_text())
+ok("the record holds no key, no hash and no session: only how it signs in", rec["token"] is None and rec["auth"] == {"kind": "axhub", "user": "brett", "since": rec["auth"]["since"]} and "hash" not in SFILE.read_text())
+
+_hub["asked"] = 0
+r = cl.post(f"{P}/device/hello", json={"device": {"appVersion": svc.APP_VERSION}}, headers=_bearer(HUB_SESSION))
+h = r.json()
+ok("the phone greets with its axHub sign-in, no device key", r.status_code == 200 and h["ok"] and h["deviceId"] == SID and h["rotate"] is False)
+ok("hello carries the sign-in policy, how this phone signs in, and the sites", h["signIn"]["as"]["kind"] == "axhub" and h["signIn"]["keeps"] == [] and h["sites"][0]["id"] == "console" and "features" in h)
+check("the long poll works on the same sign-in", cl.get(f"{P}/device/next", headers=_bearer(HUB_SESSION)).status_code, 204)
+check("axHub was asked once: its yes stands for a minute, in memory", _hub["asked"], 1)
+cidS = svc.send("notify", {"kind": "fyi", "title": "signed in", "notifyId": "signin-test"}, {"kind": "session", "who": "t", "via": "console"}, SID)["id"]
+call = cl.get(f"{P}/device/next", headers=_bearer(HUB_SESSION)).json()
+check("a command reaches the signed-in phone", call.get("id"), cidS)
+r = cl.post(f"{P}/device/ack", json={"protocol": "axpp@1", "correlationId": cidS}, headers=_bearer(HUB_SESSION))
+check("and its ack is taken", r.status_code, 200)
+check("status says how the phone in use signs in", (cl.get(f"{P}/status").json()["signIn"]["phone"] or {}).get("kind"), "axhub")
+ok("status says where the records are and that the phone keeps none", cl.get(f"{P}/status").json()["storage"]["phoneKeeps"] == [] and "mode" in cl.get(f"{P}/status").json()["storage"])
+check("no key to rotate", cl.post(f"{P}/device/rotate", headers=_bearer(HUB_SESSION)).json()["error"]["code"], "invalid")
+
+r = cl.post(f"{P}/device/hello", json={}, headers=_bearer("s3ssion-" + "z" * 40))
+e = r.json()["error"]
+check("a sign-in axHub does not know is refused, and the phone is told to sign in (not to re-pair)", (r.status_code, e["code"], e["detail"]["reason"], e["detail"]["signInUrl"]), (403, "denied", "signin", "https://hub.test/auth/login"))
+check("another admin's sign-in does not speak for Brett's phone", cl.post(f"{P}/device/hello", json={}, headers=_bearer(OTHER_SESSION)).json()["error"]["detail"]["reason"], "signin")
+check("the same account without admin does not either", cl.post(f"{P}/device/hello", json={}, headers=_bearer(USER_SESSION)).json()["error"]["code"], "denied")
+check("a sign-in for a phone nobody paired", cl.post(f"{P}/device/hello", json={}, headers=_bearer(HUB_SESSION, "phone-ffffffffffffffff")).json()["error"]["code"], "unpaired")
+check("a malformed sign-in bearer", cl.post(f"{P}/device/hello", json={}, headers={"authorization": "Bearer axs_nope", "x-axpp": "axpp@1"}).json()["error"]["code"], "denied")
+ok("a refused sign-in is not a refused key: the link does not read as 'disconnected, re-pair'", not (S.link().get("rejected") or {}).get("prefix", "").startswith("axs_"))
+check("a phone paired with a key cannot switch to a sign-in without pairing again", cl.post(f"{P}/device/hello", json={}, headers=_bearer(HUB_SESSION, DEV["deviceId"])).json()["error"]["code"] in ("denied", "revoked", "unpaired"), True)
+
+# signing out on axHub ends the link, also one that stays open
+A.forget()
+_hub["down"] = True
+r = cl.post(f"{P}/device/hello", json={}, headers=_bearer(HUB_SESSION))
+check("axHub unreachable: retry later, nothing ends", (r.status_code, r.json()["error"]["code"], r.json()["error"]["retryable"]), (503, "unavailable", True))
+_hub["down"] = False
+check("back as soon as axHub answers", cl.post(f"{P}/device/hello", json={}, headers=_bearer(HUB_SESSION)).status_code, 200)
+dS = S.device(SID)
+svc.next_call(dS)  # raises when the link is ended
+ok("an open link keeps going while the sign-in stands", True)
+del _hub["sessions"][HUB_SESSION]
+A.forget()  # (a minute passes)
+try:
+    svc.next_call(dS)
+    ended = None
+except svc.PhoneError as x:
+    ended = x.err
+ok("signed out on axHub: the open link ends with 'sign in'", ended is not None and ended["code"] == "denied" and ended["detail"]["reason"] == "signin")
+check("and the next call is refused", cl.get(f"{P}/device/next", headers=_bearer(HUB_SESSION)).status_code, 403)
+_hub["sessions"][HUB_SESSION] = {"username": "brett", "role": "admin"}
+A.forget()
+check("signed in again: connected again, with no new pairing", cl.post(f"{P}/device/hello", json={}, headers=_bearer(HUB_SESSION)).status_code, 200)
+
+# axHub sign-in only: device keys stop working and no new one is made
+kj = pair_again()  # a phone with a device key (the older app)
+check("either: a device key still works", cl.post(f"{P}/device/hello", json={}, headers=kj).status_code, 200)
+check("a session may make sign-in stricter", cl.post(f"{P}/settings", json={"signIn": "axhub"}, headers=SESSION).json()["signIn"], "axhub")
+check("an unknown mode changes nothing", cl.post(f"{P}/settings", json={"signIn": "password"}, headers=SESSION).json()["signIn"], "axhub")
+e = cl.post(f"{P}/device/hello", json={}, headers=kj).json()["error"]
+check("axHub sign-in only: a device key is refused with 'sign in'", (e["code"], e["detail"]["reason"]), ("denied", "signin"))
+code = cl.post(f"{P}/pair/start", headers=SESSION).json()["pairing"]["code"]
+e = cl.post(f"{P}/pair/confirm", json={"code": code, "device": DEV}, headers=PERSON).json()["error"]
+ok("axHub sign-in only: no device key is handed out, and the code is not spent", e["detail"]["reason"] == "signin" and S.pairing(code)["state"] == "pending")
+check("the signed-in phone is untouched", cl.post(f"{P}/device/hello", json={}, headers=_bearer(HUB_SESSION)).status_code, 200)
+check("hello tells the phone the mode", cl.post(f"{P}/device/hello", json={}, headers=_bearer(HUB_SESSION)).json()["signIn"]["mode"], "axhub")
+cl.post(f"{P}/settings", json={"signIn": "either"}, headers=SESSION)
+cl.post(f"{P}/pair/cancel", headers=SESSION)
+
+# revoking works the same, and a revoked phone's sign-in no longer speaks for it
+check("the owner revokes a signed-in phone", cl.post(f"{P}/devices/{SID}/revoke", headers=PERSON).json()["device"]["state"], "revoked")
+check("its sign-in is then refused", cl.post(f"{P}/device/hello", json={}, headers=_bearer(HUB_SESSION)).json()["error"]["code"], "revoked")
+
+# nothing is stored anywhere but the console's data store (axHub): not on the phone's side of the contract, not in the
+# browser, not in a file of its own, and never a sign-in
+_data = "\n".join(f.read_text(errors="replace") for f in (Path(TMP) / "plugins/phone-connect").rglob("*") if f.is_file())
+ok("no axHub session was written to any record or log line", not [s for s in (HUB_SESSION, OTHER_SESSION, USER_SESSION) if s in _data] and "never-used-here" not in _data)
+_auth_src = (HERE / "server/axhub_auth.py").read_text()
+_writes = re.compile(r"\bopen\(|write_text|write_bytes|json\.dump|\.write_json|append_jsonl|credentials\.|os\.environ\[[^\]]+\]\s*=|sqlite|shelve|pickle")
+check("the sign-in module writes nothing anywhere", _writes.findall(_auth_src), [])
+_browser = re.compile(r"\b(localStorage|sessionStorage|indexedDB|document\.cookie|caches\.open)\b")
+check("the plugin's pages keep nothing in the browser", {f.name: _browser.findall(f.read_text()) for f in sorted((HERE / "web").glob("*.ts*")) if _browser.search(f.read_text())}, {})
+_srv = {f.name: f.read_text() for f in sorted((HERE / "server").glob("*.py")) if not f.name.startswith("test_")}
+_own_files = re.compile(r"\bopen\([^)]*[\"'][wa]b?[\"']|\.write_text\(|\.write_bytes\(|json\.dump\(")
+check("every record the server keeps goes through the data store, never a file of its own", {n: _own_files.findall(t) for n, t in _srv.items() if _own_files.search(t)}, {})
+ok("the phone is told to keep nothing, and to take its settings from hello", A.policy()["keeps"] == [] and A.policy()["settingsFrom"] == "hello" and A.storage()["phoneKeeps"] == [])
+A.FETCH = A._http_fetch  # noqa: SLF001
+A.forget()

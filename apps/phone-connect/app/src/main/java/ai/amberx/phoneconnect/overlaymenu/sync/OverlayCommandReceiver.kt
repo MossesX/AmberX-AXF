@@ -1,6 +1,8 @@
 package ai.amberx.phoneconnect.overlaymenu.sync
 
+import android.content.Context
 import ai.amberx.axf.phoneconnect.watch.Commands
+import ai.amberx.phoneconnect.callrecord.CallCaptureHelper
 import ai.amberx.axf.phoneconnect.watch.Outcome
 import ai.amberx.phoneconnect.overlay.OverlayBubble
 import ai.amberx.phoneconnect.overlaymenu.OverlayIntents
@@ -50,7 +52,9 @@ object OverlayCommandReceiver {
 
     @Volatile private var registered = false
 
-    private fun menuState(): JSONObject = JSONObject().put("overlay-menu@1", OverlayMenuState.snapshot())
+    /** The whole menu, and whether the call-capture helper is on, with every answer. */
+    private fun menuState(ctx: Context): JSONObject = JSONObject().put("overlay-menu@1", OverlayStateReporter.wire()) // the contract's form, reason words included
+        .put("call-capture@1", CallCaptureHelper.state(ctx))
 
     @Synchronized fun register() {
         if (registered) return
@@ -60,36 +64,36 @@ object OverlayCommandReceiver {
             if (!OverlayBubble.allowed(ctx)) return@register Outcome.Failed("consent_required",
                 "Phone Connect may not display over other apps: allow it on the phone to show the overlay menu.")
             if (!OverlayBubble.open(ctx)) return@register Outcome.Failed("unavailable", "The overlay menu could not be shown yet: open Phone Connect once and try again.")
-            Outcome.Done(JSONObject().put("opened", true), menuState())
+            Outcome.Done(JSONObject().put("opened", true), menuState(ctx))
         }
-        Commands.register(MENU_STATUS) { _, _, _ -> Outcome.Done(OverlayMenuState.snapshot(), menuState()) }
+        Commands.register(MENU_STATUS) { ctx, _, _ -> Outcome.Done(OverlayMenuState.snapshot(), menuState(ctx)) }
         Commands.register(SETTINGS_SYNC) { ctx, _, _ ->
             if (!OverlayStateReporter.fetch(ctx)) return@register Outcome.Failed("unavailable", "The phone could not read the overlay settings from the console.")
-            Outcome.Done(JSONObject().put("applied", true).put("showing", OverlayBubble.showing), menuState())
+            Outcome.Done(JSONObject().put("applied", true).put("showing", OverlayBubble.showing), menuState(ctx))
         }
         Commands.register(BUBBLE_SHOW) { ctx, _, _ ->
             OverlayMenuPrefs.setBubbleOn(ctx, true)
             if (!OverlayBubble.allowed(ctx)) return@register Outcome.Failed("consent_required",
                 "Phone Connect may not display over other apps: allow it on the phone to show the bubble.")
             if (!OverlayBubble.showAgain(ctx)) return@register Outcome.Failed("unavailable", "The bubble could not be shown yet: open Phone Connect once and try again.")
-            Outcome.Done(JSONObject().put("shown", true), menuState())
+            Outcome.Done(JSONObject().put("shown", true), menuState(ctx))
         }
         Commands.register(BUBBLE_HIDE) { ctx, _, _ ->
             OverlayMenuPrefs.setBubbleOn(ctx, false)
             OverlayBubble.hide()
-            Outcome.Done(JSONObject().put("shown", false), menuState())
+            Outcome.Done(JSONObject().put("shown", false), menuState(ctx))
         }
         for ((tool, route) in ROUTES) {
             val (id, verb) = route
             Commands.register(tool) { ctx, _, args ->
                 OverlayMenuPrefs.applySettings(ctx, args.optJSONObject("settings"))
                 val item = OverlayMenu.item(id) ?: return@register Outcome.Failed("not_found", "This app has no $id item.")
-                val sent = OverlayIntents.fire(ctx, item, verb, "console")
+                val sent = OverlayIntents.fire(ctx, item, verb, "console", args)
                 if (!sent.ok) return@register Outcome.Failed(
                     if (OverlayMenuState.get(id).state == OverlayMenu.UNAVAILABLE) "unavailable" else "denied",
                     sent.reason ?: "The phone could not run $tool.")
                 Outcome.Done(JSONObject().put("sent", true).put("item", id).put("action", sent.action)
-                    .put("item_state", OverlayMenuState.get(id).json(id)), menuState())
+                    .put("item_state", OverlayMenuState.get(id).json(id)), menuState(ctx))
             }
         }
     }

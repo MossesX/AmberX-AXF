@@ -113,11 +113,34 @@
                 <action android:name="ai.amberx.phoneconnect.overlay.MIC_MUTE_STOP" />
             </intent-filter>
         </receiver>
-        <!-- Call record: Brett's voice always; the other side only through the speaker (Android gives apps no call stream). -->
+        <!-- Call record: both sides with the call-capture helper on, else Brett's voice and the other side through the
+             speaker (Android gives apps no call stream). -->
         <service
             android:name="ai.amberx.phoneconnect.callrecord.CallRecordService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
+        <!-- The call-capture helper: an accessibility service Brett switches on himself in Android settings. While it
+             is on, Android keeps the microphone open for this app during a phone call. It asks for no window content
+             and no gestures (res/xml/call_capture_helper.xml); only the system may bind it. -->
+        <service
+            android:name="ai.amberx.phoneconnect.callrecord.CallCaptureHelper"
+            android:exported="true"
+            android:label="@string/callcapture_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/call_capture_helper" />
+        </service>
+        <!-- Asks Android for a recorder's camera / microphone permission when its menu row is pressed without it. -->
+        <activity
+            android:name="ai.amberx.phoneconnect.overlaymenu.OverlayPermissionActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <service
             android:name="ai.amberx.axf.phoneconnect.bgvideo.BackgroundVideoService"
             android:exported="false"

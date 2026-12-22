@@ -20,6 +20,7 @@ Console routes (console token or the wall's signed-in admin; `person` = the wall
                                     for the phone's answer: `how` = direct, or notification (one tap opens it)
   GET    presence                   is a phone paired and online, when did it last check in (MCP phone_status)
   GET    status                     presence, link, pairing, features, recorder, the approvals watcher
+  GET    recorders · recorders/helper   the call, video and audio recorder: ready or not, what blocks each, the helper
   GET    state                      status + devices + settings + recent commands + the console-control addresses
   GET    settings · POST settings {features: {open_url|notify|approval|recorder|voice|popup|follow: bool}}
   POST   popups {title, message?, details?, buttons:[{id,label,style?}], default?, timeoutSeconds?, source?, ref?, preset?}
@@ -411,6 +412,12 @@ from . import overlay_menu  # noqa: E402
 
 router.include_router(overlay_menu.router)
 device_router.include_router(overlay_menu.device_router)
+
+# ---- the recorders (recorders@1): are the call, video and audio recorder ready, and what is in the way (read only)
+
+from . import recorders  # noqa: E402
+
+router.include_router(recorders.router)
 
 
 # ---- capability

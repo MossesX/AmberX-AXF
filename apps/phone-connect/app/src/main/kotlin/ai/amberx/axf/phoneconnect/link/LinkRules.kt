@@ -21,7 +21,8 @@ object LinkRules {
     const val REJECT_LIMIT = 3
     const val RESTARTED = 404
     val DECISIONS = listOf("approve", "deny", "shelve")
-    val CAPABILITIES = listOf("open-url@1", "notify@1", "approvals@1", "recorder@1", "voice@1")
+    /** `overlay-menu@1`: the overlay menu and its recorders; without it the console refuses every overlay.* command. */
+    val CAPABILITIES = listOf("open-url@1", "notify@1", "approvals@1", "recorder@1", "voice@1", "overlay-menu@1")
     private val CODE = Regex("^[A-HJ-NP-Z2-9]{8}$")
     private val TOKEN = Regex("^tok_[A-Za-z0-9_-]{32}$")
     private val DEVICE = Regex("^[A-Za-z0-9_-]{8,64}$")

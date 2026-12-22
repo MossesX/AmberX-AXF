@@ -54,6 +54,9 @@ class BackgroundVideoService : Service() {
     private var size = Size(1920, 1080)
     private var bitRate = 12_000_000
     private var orientation = 90
+    private var fps = 30
+    private var partMs = BgVideo.PART_MS
+    private var wanted: Intent? = null
     @Volatile private var stopping = false
     /** Begun and not finished (covers the seconds before the camera runs); mirrored in [BgVideo.active]. */
     private var active: Boolean
@@ -71,18 +74,21 @@ class BackgroundVideoService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            BgVideo.ACTION_START -> if (!active) begin()
-            BgVideo.ACTION_STOP -> if (active) handler.post { finish(BgVideo.STATE_STOPPED, "") } else stopSelf()
-            BgVideo.ACTION_TOGGLE -> if (active) handler.post { finish(BgVideo.STATE_STOPPED, "") } else begin()
+            BgVideo.ACTION_START -> if (!active) begin(intent)
+            BgVideo.ACTION_STOP -> if (active) handler.post { finish(BgVideo.STATE_STOPPED, "") } else { BgVideo.broadcast(this, BgVideo.STATE_STOPPED, "", ""); stopSelf() }
+            BgVideo.ACTION_TOGGLE -> if (active) handler.post { finish(BgVideo.STATE_STOPPED, "") } else begin(intent)
             else -> if (!active) stopSelf()
         }
         return START_NOT_STICKY
     }
 
     /** Foreground first (Android needs it within seconds of the start), then the camera on the recorder thread. */
-    private fun begin() {
-        audio = BgVideo.granted(this, Manifest.permission.RECORD_AUDIO)
-        front = BgVideo.front(this)
+    private fun begin(intent: Intent?) {
+        wanted = intent
+        audio = BgVideo.recordMic(this) && BgVideo.granted(this, Manifest.permission.RECORD_AUDIO)
+        front = BgVideo.front(this, intent)
+        fps = BgVideo.fps(this, intent)
+        partMs = BgVideo.partMs(this)
         startedAt = System.currentTimeMillis()
         part = 1
         stopping = false
@@ -95,7 +101,9 @@ class BackgroundVideoService : Service() {
         } catch (e: RuntimeException) { // SecurityException / ForegroundServiceStartNotAllowedException: not in the foreground
             active = false
             stopping = true // nothing to close; onDestroy must not report a second state
-            BgVideo.broadcast(this, BgVideo.STATE_ERROR, getString(R.string.bgvideo_refused_foreground), "")
+            val camera = BgVideo.granted(this, Manifest.permission.CAMERA)
+            BgVideo.broadcast(this, BgVideo.STATE_ERROR, getString(if (camera) R.string.bgvideo_refused_foreground else R.string.bgvideo_refused_camera), "",
+                if (camera) "needs-phone-tap" else "no-permission")
             stopSelf()
             return
         }
@@ -107,19 +115,21 @@ class BackgroundVideoService : Service() {
         val cm = getSystemService(CameraManager::class.java)
         val facing = if (front) CameraCharacteristics.LENS_FACING_FRONT else CameraCharacteristics.LENS_FACING_BACK
         val id = runCatching { cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) == facing } }.getOrNull()
-        if (id == null) { finish(BgVideo.STATE_ERROR, getString(R.string.bgvideo_no_camera, if (front) "front" else "back")); return }
+        if (id == null) { finish(BgVideo.STATE_ERROR, getString(R.string.bgvideo_no_camera, if (front) "front" else "back"), "not-supported"); return }
         val chars = cm.getCameraCharacteristics(id)
-        val q = BgVideo.quality(this)
-        bitRate = q.bitRate
+        val q = BgVideo.quality(this, wanted)
+        bitRate = BgVideo.bitRate(this, q, wanted)
         size = pickSize(chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)?.getOutputSizes(MediaRecorder::class.java), q.shortSide)
-        orientation = chars.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
+        val sensor = chars.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
+        // the sensor's own angle is right for a phone held upright; landscape turns the picture a quarter back
+        orientation = if (BgVideo.orientation(this, wanted) == "landscape") (sensor + if (front) 90 else 270) % 360 else sensor
         surface = MediaCodec.createPersistentInputSurface()
         if (!startRecorder()) return
         try {
             cm.openCamera(id, object : CameraDevice.StateCallback() {
                 override fun onOpened(device: CameraDevice) { camera = device; startSession(device) }
-                override fun onDisconnected(device: CameraDevice) { device.close(); camera = null; finish(BgVideo.STATE_ERROR, getString(R.string.bgvideo_camera_busy)) }
-                override fun onError(device: CameraDevice, error: Int) { device.close(); camera = null; finish(BgVideo.STATE_ERROR, getString(R.string.bgvideo_camera_busy)) }
+                override fun onDisconnected(device: CameraDevice) { device.close(); camera = null; finish(BgVideo.STATE_ERROR, getString(R.string.bgvideo_camera_busy), "camera-busy") }
+                override fun onError(device: CameraDevice, error: Int) { device.close(); camera = null; finish(BgVideo.STATE_ERROR, getString(R.string.bgvideo_camera_busy), "camera-busy") }
             }, handler)
         } catch (e: Exception) {
             finish(BgVideo.STATE_ERROR, getString(R.string.bgvideo_failed, e.message ?: e.javaClass.simpleName))
@@ -136,7 +146,7 @@ class BackgroundVideoService : Service() {
                     try {
                         val req = device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD).apply {
                             addTarget(target)
-                            set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, Range(FPS, FPS))
+                            set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, Range(fps, fps))
                             set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
                         }.build()
                         s.setRepeatingRequest(req, null, handler)
@@ -160,8 +170,8 @@ class BackgroundVideoService : Service() {
         wake = runCatching { pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "phoneconnect:bg-video").apply { setReferenceCounted(false); acquire() } }.getOrNull()
         BgVideo.running = true
         BgVideo.since = startedAt
-        BgVideo.broadcast(this, BgVideo.STATE_RECORDING, if (audio) "" else getString(R.string.bgvideo_no_mic), BgVideo.file)
-        handler.postDelayed(rotate, BgVideo.PART_MS)
+        BgVideo.broadcast(this, BgVideo.STATE_RECORDING, if (audio || !BgVideo.recordMic(this)) "" else getString(R.string.bgvideo_no_mic), BgVideo.file)
+        handler.postDelayed(rotate, partMs)
     }
 
     /** A MediaRecorder on the persistent surface writing part [part]; false (and finished with the reason) when it fails. */
@@ -176,7 +186,7 @@ class BackgroundVideoService : Service() {
             r.setOutputFile(file.absolutePath)
             r.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
             r.setVideoEncodingBitRate(bitRate)
-            r.setVideoFrameRate(FPS)
+            r.setVideoFrameRate(fps)
             r.setVideoSize(size.width, size.height)
             if (audio) {
                 r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
@@ -206,7 +216,7 @@ class BackgroundVideoService : Service() {
         if (!startRecorder()) return
         notify(note())
         BgVideo.broadcast(this, BgVideo.STATE_RECORDING, "", BgVideo.file)
-        handler.postDelayed(rotate, BgVideo.PART_MS)
+        handler.postDelayed(rotate, partMs)
     }
 
     private fun closeRecorder() {
@@ -218,7 +228,7 @@ class BackgroundVideoService : Service() {
     }
 
     /** Stop everything (recorder thread only) and say why; [state] is stopped or error. */
-    private fun finish(state: String, reason: String) {
+    private fun finish(state: String, reason: String, word: String = "") {
         if (stopping) return
         stopping = true
         active = false
@@ -233,7 +243,7 @@ class BackgroundVideoService : Service() {
         BgVideo.running = false
         BgVideo.since = 0L
         BgVideo.file = ""
-        BgVideo.broadcast(this, state, reason, last)
+        BgVideo.broadcast(this, state, reason, last, word)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -277,8 +287,7 @@ class BackgroundVideoService : Service() {
 
     companion object {
         private const val CHANNEL = "phone-connect.bgvideo"
-        private const val NOTE = 7321
-        private const val FPS = 30
+        private const val NOTE = 7322 // its own id: call record uses 7321, and both may show at once
 
         /** The 16:9 size whose short side is [shortSide] (else the largest under it); never above 3840 wide. */
         fun pickSize(sizes: Array<Size>?, shortSide: Int): Size {

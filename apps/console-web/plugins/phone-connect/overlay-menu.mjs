@@ -142,6 +142,17 @@ export function request(argv) {
 
 const itemLine = (it) => `${String(it.label || it.id).padEnd(18)} ${it.state || 'off'}${it.reason ? ` (${it.reasonLabel || it.reason})` : ''}${it.since ? `  since ${it.since}` : ''}${it.file ? `  ${it.file}` : ''}`;
 
+/** The phone behind an answer: its presence, whether its drop-down is down, and what stops the menu from working. */
+const phoneLine = (r) => {
+  const p = r.phone;
+  if (!p) return '';
+  if (p.paired === false) return 'phone: not paired (pair the Phone Connect app in Settings → Plugins → Phone Connect)\n';
+  const head = `phone: ${p.name ? `${p.name}, ` : ''}${p.online === false ? 'offline' : p.presence || 'online'}${r.open ? ', menu open' : ''}`;
+  const why = p.capable === false ? '\n! this phone\'s Phone Connect app does not have the overlay menu yet: update the app on the phone (overlay commands are refused until then)'
+    : r.reported === false ? '\n! the phone has not reported its overlay menu yet: what is on or off is not known' : '';
+  return `${head}${why}\n`;
+};
+
 /** One notification: its time (Eastern), what it is, its one line; then what can be pressed, or what became of it. */
 const noteLine = (n) => {
   const what = n.kind === 'veto' && n.open ? `veto, runs in ${n.secondsLeft ?? 0} s` : n.kind;
@@ -168,9 +179,17 @@ export function say(r) {
     const lines = Object.values(r.catalog || {}).map((d) => `${changed.has(d.path) ? '•' : ' '} ${String(d.path).padEnd(28)} ${String(r.flat?.[d.key])}`);
     return `${did}Overlay settings${r.preset ? ` (preset ${r.preset})` : ''}: ${changed.size} changed from the default\n${lines.join('\n')}`;
   }
+  if (r.$axf === 'overlay-menu-capabilities@1') {
+    // what Record call can and cannot record, in the server's own words (never the item list: these are not states)
+    const c = r.callRecord || {};
+    const lines = [c.statement, c.records && `Records: ${c.records}`, c.cannot && `Does not record: ${c.cannot}`, ...(c.never || []).map((n) => `Never: ${n}`), r.screenOff, r.bgAudio?.note].filter(Boolean);
+    return `${phoneLine(r)}Record call${c.mode ? ` (mode ${c.mode})` : ''}\n${lines.join('\n') || 'nothing said'}`;
+  }
   if (Array.isArray(r.items)) {
-    const phone = r.phone ? `phone: ${r.phone.online === false ? 'offline' : r.phone.presence || 'online'}\n` : '';
-    return `${phone}${r.items.map(itemLine).join('\n') || 'no items'}`;
+    // a phone that has not reported its menu has no known states: say so instead of printing made-up "off" lines
+    const unknown = !!r.phone && r.phone.paired !== false && r.reported === false;
+    const items = unknown ? r.items.map((it) => `${String(it.name || it.label || it.id).padEnd(18)} not reported`) : r.items.map(itemLine);
+    return `${phoneLine(r)}${items.join('\n') || 'no items'}`;
   }
   if (r.command && typeof r.command === 'object') return `${r.command.command || 'command'} ${r.command.id || ''}: ${r.command.status || 'queued'}`.replace(/\s+:/, ':');
   if (typeof r.command === 'string') return `${r.command}: ${r.status || (r.queued ? 'queued' : 'sent')}${r.message ? ` (${r.message})` : ''}`;

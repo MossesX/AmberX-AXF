@@ -30,7 +30,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * with setPackage to this app, received here unexported). The state goes into [OverlayMenuState] (the bubble redraws),
  * and every change, also the menu's own `starting` / `unavailable`, goes to the console over the existing Phone Connect
  * link: the same console origin, device token and AXPP header as the watch, at
- * `POST /api/plugins/phone-connect/overlay-menu/state`. Changes in a burst go as one report with the whole menu.
+ * `POST /api/plugins/phone-connect/device/overlay-menu/state` (the phone's own address: the console's sign-in wall
+ * answers 401 on every other one). Changes in a burst go as one report with the whole menu.
  * A report that can't reach the console is not retried on its own: the next change and every overlay command's
  * answer carry the full state again.
  *
@@ -42,8 +43,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * whatever changed restyles the bubble at once ([OverlayBubble.restyle]).
  */
 object OverlayStateReporter {
-    const val PATH = "/overlay-menu/state"
-    const val SETTINGS_PATH = "/overlay-menu/settings"
+    // the device addresses: a walled console lets a phone's link token through only under /device/
+    const val PATH = "/device/overlay-menu/state"
+    const val SETTINGS_PATH = "/device/overlay-menu/settings"
     private val WORD = Regex("^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
     private val JSON = "application/json".toMediaType()
     private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "overlay-state").apply { isDaemon = true } }
@@ -55,10 +57,12 @@ object OverlayStateReporter {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != OverlayMenu.ACTION_STATE) return
             val id = intent.getStringExtra(OverlayMenu.X_ITEM)
-            val state = intent.getStringExtra(OverlayMenu.X_STATE)
+            // every recorder's own words (`recording`, `idle`, `stopped`) become the contract's states here
+            val state = OverlayMenu.normalState(intent.getStringExtra(OverlayMenu.X_STATE))
             // any well-formed id is kept: a newer item reports before this build's registry knows it
-            if (!OverlayMenu.isId(id) || state !in OverlayMenu.STATES) return
-            OverlayMenuState.set(id!!, state!!, intent.getStringExtra(OverlayMenu.X_REASON), intent.getStringExtra(OverlayMenu.X_FILE))
+            if (!OverlayMenu.isId(id) || state == null) return
+            OverlayMenuState.set(id!!, state, intent.getStringExtra(OverlayMenu.X_REASON), intent.getStringExtra(OverlayMenu.X_FILE),
+                intent.getStringExtra(OverlayMenu.X_WORD))
         }
     }
 
@@ -118,14 +122,17 @@ object OverlayStateReporter {
             val id = r.optString("id")
             val state = r.optString("state", OverlayMenu.OFF)
             val since = OverlayMenuState.get(id).since
-            val word = r.optString("reason").takeIf { WORD.matches(it) && it.length <= 40 } ?: ""
+            // the item's own reason word when it sent one; else its reason when that already is a word
+            val word = r.optString("word").takeIf { WORD.matches(it) && it.length <= 40 }
+                ?: r.optString("reason").takeIf { WORD.matches(it) && it.length <= 40 } ?: ""
             val reason = when (state) {
                 OverlayMenu.ERROR -> word.ifEmpty { "failed" }
                 OverlayMenu.UNAVAILABLE -> word.ifEmpty { "not-supported" }
                 OverlayMenu.ON -> word.takeIf { it in CAUTIONS } ?: ""
                 else -> ""
             }
-            val file = if (state == OverlayMenu.STARTING || state == OverlayMenu.UNAVAILABLE || id == OverlayMenu.MIC_MUTE) "" else r.optString("file").take(300)
+            // the console takes a file name, never the phone's folder path
+            val file = if (state == OverlayMenu.STARTING || state == OverlayMenu.UNAVAILABLE || id == OverlayMenu.MIC_MUTE) "" else r.optString("file").substringAfterLast('/').take(300)
             items.put(JSONObject().put("id", id).put("state", state).put("since", if (since > 0) r.optString("since") else "").put("file", file).put("reason", reason))
         }
         return JSONObject().put("\$axf", "overlay-menu@1").put("at", java.time.Instant.ofEpochMilli(System.currentTimeMillis()).toString()).put("open", OverlayBubble.expandedNow).put("items", items)
