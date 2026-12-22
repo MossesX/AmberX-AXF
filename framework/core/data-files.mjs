@@ -8,6 +8,7 @@
  *   import { readJson, writeJson, appendJsonl, readJsonSync, writeJsonSync, pluginData, keyFor } from '…/data-files.mjs';
  *   const doc = await readJson(path, fallback);          await writeJson(path, doc);     await appendJsonl(path, entry);
  *   const items = pluginData('ui-review');                await items.writeJson('items.json', doc);
+ *   const mine = pluginStore('my-plugin');             await mine.set('items/a1.json', item);   // the store only, no file
  *
  * Python twin: apps/console-web/server/data_store.py (same map, same modes). The map is
  * framework/schemas/data-store-paths.json; a path no rule maps stays a plain local file whatever the mode.
@@ -28,7 +29,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { DataStoreError, NAMESPACES, LIMITS, PATTERNS, canonical, createDataStore, etagOf, httpBackend, kindOfFile } from './data-store.mjs';
+import { DataStoreError, NAMESPACES, LIMITS, PATTERNS, canonical, createDataStore, etagOf, httpBackend, kindOfFile, ownerStore } from './data-store.mjs';
 import { clip } from './clip.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -466,7 +467,32 @@ export function sqliteUpload(file, db, { force = false } = {}) {
   }
 }
 
-/** A plugin's lifecycle dataDir through the layer: relative paths, same calls. */
+/**
+ * A plugin's part of the one store on axHub (axf-data, its Postgres), with no file behind it: every call goes to the
+ * store, whatever the namespace's mode, and nothing is written in the app, the shell or the plugin's folder.
+ *
+ *   const mine = pluginStore('my-plugin');
+ *   await mine.set('items/a1.json', item);   await mine.value('items/a1.json', null);   await mine.append('log.jsonl', [e]);
+ *
+ * The calls are ownerStore's (data-store.mjs). Where axf-data is not configured a call answers `unavailable`; nothing
+ * falls back to a file. A key that is still kept in a file (its namespace is listed as local, shadow or rolling back, or
+ * the file is there and nothing lists it) refuses writes with `read_only` until it is cut over, so the file and the
+ * store never hold two truths; reads always answer what the store has. Tests pass `store`.
+ */
+export function pluginStore(folder, { store, env = process.env } = {}) {
+  if (!FOLDER.test(String(folder || ''))) throw new DataStoreError('invalid_key', `bad plugin folder "${folder}"`);
+  const owner = Object.keys(NAMESPACES).find((ns) => NAMESPACES[ns].pluginFolder === folder) || `plugins/${folder}`;
+  const guard = (key) => {
+    const id = nsIdOf(key); const mode = modeOf(key, env);
+    if (mode === 'cutover') return;
+    const listed = !!modeDoc(env).namespaces?.[id];
+    if (!listed) { const f = pathForKey(key, env); if (!f || !existsSync(f)) return; }
+    throw new DataStoreError('read_only', mode === 'rollback' ? `${id} is rolling back: writes wait until it is local again` : `${key} is still kept in a file (${id} is ${mode}): cut it over before writing it on the store`);
+  };
+  return ownerStore(() => store || remoteStore(env), owner, { guard });
+}
+
+/** A plugin's lifecycle dataDir through the layer: relative paths, same calls. `store` is the same plugin on the one store, with no file (pluginStore). */
 export function pluginData(folder, env = process.env) {
   if (!FOLDER.test(String(folder || ''))) throw new DataStoreError('invalid_key', `bad plugin folder "${folder}"`);
   const dir = join(roots(env).plugins, folder);
@@ -477,6 +503,7 @@ export function pluginData(folder, env = process.env) {
     appendJsonl: (rel, e) => appendJsonl(path(rel), e), readText: (rel, fb) => readText(path(rel), fb), writeText: (rel, t) => writeText(path(rel), t),
     readJsonSync: (rel, fb) => readJsonSync(path(rel), fb), writeJsonSync: (rel, doc, indent) => writeJsonSync(path(rel), doc, indent), appendJsonlSync: (rel, e) => appendJsonlSync(path(rel), e),
     exists: (rel) => existsSync(path(rel)),
+    get store() { return pluginStore(folder, { env }); },
   };
 }
 export { canonical };
