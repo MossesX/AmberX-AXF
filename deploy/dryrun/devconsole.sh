@@ -1,0 +1,186 @@
+#!/usr/bin/env bash
+# Dry run of deploy/install-devconsole.sh: every mode against fake docker / git / curl / getent, with every file written
+# under a temp folder. Checks what the installer would do to this machine without doing any of it: the checks that
+# stop it, the database made once (password on stdin, never an argument), the env file (0600, kept across runs), the
+# container's arguments (Traefik labels, the wall in front, read-only, no published port, no volume, no secret in
+# argv), the data network join, the cron line, the deploy-log record, the --if-changed cron run, and that nothing of
+# the old console is stopped, removed, rebuilt or written. Nothing on this machine changes; no container is started.
+#   bash deploy/dryrun/devconsole.sh
+set -euo pipefail
+DIR="$(cd "$(dirname "$0")/../.." && pwd)"
+T="$(mktemp -d /tmp/axf-devconsole-dryrun.XXXXXX)"; trap 'rm -rf "$T"' EXIT
+N=0; ok() { N=$((N + 1)); echo "  ✓ $*"; }
+fail() { echo "  ✗ $*" >&2; [ ! -f "$T/out.log" ] || sed 's/^/      /' "$T/out.log" >&2; exit 1; }
+
+# A stand-in checkout: the real installer and deploy helpers, placeholders for the shell (the checks only look for files).
+mkdir -p "$T/axf/deploy" "$T/axf/framework/deploy" "$T/axf/framework/core" "$T/axf/apps/devconsole/server" "$T/axf/.axf-console" \
+  "$T/stubs" "$T/state" "$T/cron" "$T/fake"
+cp "$DIR/deploy/install-devconsole.sh" "$T/axf/deploy/"
+cp "$DIR/framework/deploy/axf-deploy.sh" "$T/axf/framework/deploy/"
+touch "$T/axf/apps/devconsole/Dockerfile" "$T/axf/apps/devconsole/server/main.ts" "$T/axf/framework/core/amberx-shell.ts"
+HUB_SECRET='hubhubhubhubhubhubhubhubhubhubhubhubhubhub'
+printf '%s\n' "$HUB_SECRET" > "$T/axf/.axf-console/wall-secret"
+
+# ---- the fakes. docker keeps the one container's state in $FAKE (running, labels); psql's stdin is kept in $FAKE/sql.
+cat > "$T/stubs/docker" <<'STUB'
+#!/usr/bin/env bash
+{ echo "=== docker"; for a in "$@"; do printf '  [%s]\n' "$a"; done; } >> "$CALLS"
+case "$1" in
+  ps) [ "${FAKE_COOLIFY:-1}" = 1 ] && echo coolify-proxy; exit 0 ;;
+  network) case "$2" in inspect) [ "${FAKE_DATA_NET:-1}" = 1 ] || exit 1 ;; esac; exit 0 ;;
+  build) echo "sha256:fake"; exit 0 ;;
+  create) : > "$FAKE/labels"; prev=""
+    for a in "$@"; do [ "$prev" = "-l" ] && echo "$a" >> "$FAKE/labels"; prev="$a"; done
+    echo created > "$FAKE/state"; exit 0 ;;
+  start) echo running > "$FAKE/state"; exit 0 ;;
+  stop|rm) rm -f "$FAKE/state" "$FAKE/labels"; exit 0 ;;
+  exec)
+    case "$*" in
+      *psql*) cat >> "$FAKE/sql"; exit 0 ;;
+      *createHmac*) echo "${FAKE_PROBE:-200 401 403}"; exit 0 ;;
+      *api/health*) exit "${FAKE_HEALTH:-0}" ;;
+    esac; exit 0 ;;
+  inspect)
+    case "$*" in
+      *coolify-proxy*'{{$k}} {{end}}'*) echo "coolify bridge " ;;
+      *coolify-proxy*) printf 'coolify\nbridge\n' ;;
+      *State.Running*axf-data-db*) [ "${FAKE_DB:-1}" = 1 ] && echo true || exit 1 ;;
+      *State.Running*) [ -f "$FAKE/state" ] || exit 1; [ "$(cat "$FAKE/state")" = running ] && echo true || echo false ;;
+      *axf.devconsole.key*) [ -f "$FAKE/labels" ] || exit 1; sed -n 's/^axf\.devconsole\.key=//p' "$FAKE/labels" ;;
+      *axf.sha*) [ -f "$FAKE/labels" ] || exit 1; sed -n 's/^axf\.sha=//p' "$FAKE/labels" ;;
+    esac; exit 0 ;;
+  *) exit 0 ;;
+esac
+STUB
+cat > "$T/stubs/git" <<'STUB'
+#!/usr/bin/env bash
+case "$*" in *"HEAD:framework/core"*) echo "${FAKE_TREE:-1111111111111111111111111111111111111111}" ;; *HEAD:*) echo 3333333333333333333333333333333333333333 ;; *rev-parse*) echo 0123456789abcdef0123456789abcdef01234567 ;; esac
+STUB
+cat > "$T/stubs/curl" <<'STUB'
+#!/usr/bin/env bash
+echo "=== curl $*" >> "$CALLS"
+case "$*" in *ifconfig.me*) echo 203.0.113.7 ;; *http_code*) printf 401 ;; *) exit 7 ;; esac
+STUB
+printf '#!/usr/bin/env bash\n[ "${FAKE_DNS:-1}" = 1 ] || exit 2\necho "203.0.113.7 STREAM $2"\n' > "$T/stubs/getent"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$T/stubs/sleep"
+chmod +x "$T/stubs/"*
+
+inst() {  # inst [ENV=VALUE …] -- [installer args…]: output in $T/out.log, docker/curl calls in $T/calls.log
+  local -a envs=(); while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do envs+=("$1"); shift; done; [ "$#" -eq 0 ] || shift
+  : > "$T/calls.log"
+  env -u AXF_WALL -u AXF_WALL_SECRET -u AXF_WALL_HUB -u DOMAIN -u NAME -u AXF_DEPLOY_WHO -u AXF_DATA_DB -u AXF_DATA_NET -u AXF_DATA_PG_ADMIN \
+    PATH="$T/stubs:$PATH" CALLS="$T/calls.log" FAKE="$T/fake" DEVCONSOLE_DRY=1 AXF_DIR="$T/axf" \
+    DEVCONSOLE_STATE_DIR="$T/state/devconsole" DEVCONSOLE_CRON_DIR="$T/cron" DEVCONSOLE_LOG="$T/update.log" DEVCONSOLE_HEALTH_WAIT=2 \
+    AXF_DEPLOY_LOG="$T/deploys.jsonl" "${envs[@]}" \
+    bash "$T/axf/deploy/install-devconsole.sh" "$@" > "$T/out.log" 2>&1
+}
+called() { grep -qF -- "$1" "$T/calls.log"; }
+E="$T/state/devconsole/env"
+
+# 1. The checks stop it before anything changes.
+if inst FAKE_COOLIFY=0 --; then fail "installed without Coolify's proxy"; fi
+grep -q "coolify-proxy) is not running" "$T/out.log" || fail "no proxy: not said"
+if inst FAKE_DATA_NET=0 --; then fail "installed without the axf-data network"; fi
+if inst FAKE_DB=0 --; then fail "installed without Postgres"; fi
+grep -q "Postgres (axf-data-db) is not running" "$T/out.log" || fail "no Postgres: not said"
+mv "$T/axf/.axf-console/wall-secret" "$T/wall-secret.away"
+if inst --; then fail "installed with the wall on and no wall secret"; fi
+grep -q "No wall secret" "$T/out.log" || fail "no wall secret: not said"
+if inst AXF_WALL_SECRET=tooshort --; then fail "installed with a wall secret under 32 characters"; fi
+mv "$T/wall-secret.away" "$T/axf/.axf-console/wall-secret"
+called "[build]" && fail "a failed check still built the image"
+[ ! -e "$E" ] && [ ! -e "$T/fake/sql" ] || fail "a failed check wrote the env file or made the database"
+ok "stops with nothing changed: no proxy, no data network, no Postgres, no wall secret"
+
+inst -- --check || fail "--check failed with everything in place"
+called "[build]" && fail "--check built the image"
+[ ! -e "$E" ] && [ ! -e "$T/cron/devconsole" ] && [ ! -e "$T/fake/sql" ] || fail "--check wrote files"
+ok "--check reads only"
+inst FAKE_DNS=0 -- --check || fail "--check failed because the DNS record is not there yet"
+grep -q "points to 'nothing'" "$T/out.log" || fail "no DNS record: not said"
+ok "no DNS record yet: said, not an error (the container can be up before the record)"
+
+# 2. The install.
+inst -- || fail "install exited non-zero"
+[ "$(stat -c %a "$E")" = 600 ] && [ "$(stat -c %a "$T/state/devconsole")" = 700 ] || fail "env file / state dir modes"
+grep -Eq '^AMBERX_DATABASE_URL=postgresql://amberx:[0-9a-f]{48}@axf-data-db:5432/amberx$' "$E" || fail "database address not in the env file"
+PW="$(sed -n 's/^AMBERX_DATABASE_URL=postgresql:\/\/amberx:\([0-9a-f]*\)@.*/\1/p' "$E")"
+grep -qxF "AMBERX_WALL_SECRET=$HUB_SECRET" "$E" || fail "the hub's wall secret not in the env file"
+grep -qx 'AMBERX_TRUST_WALL=1' "$E" && grep -qx 'PORT=7310' "$E" && grep -qx 'AMBERX_SHA=0123456789abcdef0123456789abcdef01234567' "$E" || fail "trust / port / sha lines"
+ok "env file: database address, the hub's wall secret, wall trusted, mode 600"
+grep -q "CREATE ROLE amberx LOGIN" "$T/fake/sql" && grep -qF "ALTER ROLE amberx WITH LOGIN PASSWORD '$PW'" "$T/fake/sql" \
+  && grep -q "CREATE DATABASE amberx OWNER amberx" "$T/fake/sql" && grep -q "REVOKE ALL ON DATABASE amberx FROM PUBLIC" "$T/fake/sql" || fail "database SQL"
+grep -qi "drop \|axfdata" "$T/fake/sql" && fail "the database SQL drops something or names the console's database"
+ok "database: its own role and database, made by SQL on stdin; nothing dropped, the console's database not named"
+for a in "[create]" "[--env-file]" "[$E]" "[--network]" "[coolify]" "[--restart]" "[unless-stopped]" "[--read-only]" "[--cap-drop]" "[ALL]" "[no-new-privileges]" \
+  "[traefik.enable=true]" "[traefik.http.routers.devconsole.rule=Host(\`devconsole.amberxai.com\`)]" \
+  "[traefik.http.routers.devconsole.tls.certresolver=letsencrypt]" "[traefik.http.services.devconsole.loadbalancer.server.port=7310]" \
+  "[traefik.http.routers.devconsole-http.middlewares=devconsole-https]" \
+  "[traefik.http.middlewares.devconsole-wall.forwardauth.address=https://axhub.amberxai.com/auth/verify]" \
+  "[traefik.http.routers.devconsole.middlewares=devconsole-strip,devconsole-wall]" "[traefik.http.middlewares.devconsole-strip.headers.customrequestheaders.X-Auth-Sig=]" \
+  "[axf.sha=0123456789abcdef0123456789abcdef01234567]"; do
+  called "$a" || fail "docker create: missing $a"
+done
+awk '/^=== docker/{n=0} /^  \[/{n++; if (n==1) c=($0=="  [create]")} c' "$T/calls.log" > "$T/create.log"
+grep -qx '  \[-p\]\|  \[--publish\]\|  \[-v\]\|  \[--volume\]\|  \[--mount\]\|  \[--tmpfs\]\|  \[-e\]\|  \[--env\]' "$T/create.log" && fail "docker create publishes a port, mounts something or passes -e"
+grep -q 'user_paths' "$T/calls.log" && fail "the wall lets signed-in non-admins through"
+ok "container: Coolify network, https router + redirect, port 7310, the wall on every path (admins only), read-only, no port, no volume"
+for s in "$PW" "$HUB_SECRET"; do
+  grep -qF -- "$s" "$T/calls.log" "$T/out.log" && fail "a secret value is in a docker argument or the output"
+done
+ok "no secret in any docker argument or in the output"
+order="$(grep -n '^\s*\[\(build\|stop\|create\|connect\|start\)\]$' "$T/calls.log" | sed 's/.*\[\(.*\)\]/\1/' | tr '\n' ' ')"
+[ "$order" = "build stop create connect start " ] || fail "order of docker calls: $order"
+called "[axf-data]" || fail "not joined to the axf-data network"
+ok "order: build, stop the old one, create, join axf-data, start"
+# The old console: its container is never an argument of stop / rm / create / build / start / exec, nothing is written into its folder.
+awk '/^=== docker/{cmd=""} /^  \[/{ if (cmd=="") cmd=$0; else if ($0 ~ /^  \[axf-console(:latest)?\]$/) bad=1 } END{exit bad?0:1}' "$T/calls.log" && fail "a docker command names the old console's container"
+[ "$(ls -A "$T/axf/.axf-console")" = wall-secret ] && [ "$(cat "$T/axf/.axf-console/wall-secret")" = "$HUB_SECRET" ] || fail "the old console's folder was written to"
+grep -v devconsole "$T/calls.log" | grep -q "console\.amberxai\.com" && fail "the old console's host name is used"
+ok "the old console: no docker command names it, its wall secret is only read, its folder is unchanged"
+grep -qxF "*/5 * * * * root bash $T/axf/deploy/install-devconsole.sh --if-changed >> $T/update.log 2>&1" "$T/cron/devconsole" || fail "cron line"
+[ "$(stat -c %a "$T/cron/devconsole")" = 644 ] || fail "cron mode"
+ok "cron: --if-changed every 5 minutes"
+[ "$(wc -l < "$T/deploys.jsonl")" = 1 ] || fail "deploy log: not one record"
+grep -q '"target":"devconsole","sha":"0123456789abcdef0123456789abcdef01234567".*"who":"install".*"state":"done"' "$T/deploys.jsonl" || fail "deploy-log record"
+ok "deploy-log@1: one record, target devconsole, done"
+
+# 3. Idempotent: the same run again keeps the database and writes the same env file.
+cp "$E" "$T/env.before"; cp "$T/fake/sql" "$T/sql.before"
+inst -- || fail "re-run exited non-zero"
+cmp -s "$E" "$T/env.before" || fail "re-run changed the env file"
+cmp -s "$T/fake/sql" "$T/sql.before" || fail "re-run sent SQL again (the password would change under the running container)"
+ok "re-run: same env file, Postgres not touched again"
+inst -- --check || fail "--check on the running container failed"
+grep -q "lets a signed hub admin in and nobody else" "$T/out.log" || fail "--check does not prove who gets in"
+if inst FAKE_PROBE="200 200 200" -- --check; then fail "--check passed a container that lets everybody in"; fi
+ok "--check: proves a signed admin gets in and nobody else; fails when anyone else does"
+
+# 4. A container that lets the wrong people in, or has no database, is a failed deploy.
+if inst FAKE_PROBE="200 200 200" --; then fail "an open container counted as installed"; fi
+grep -q '"state":"failed"' "$T/deploys.jsonl" || fail "an open container was not logged as failed"
+if inst FAKE_HEALTH=1 --; then fail "a container without its database counted as installed"; fi
+inst -- || fail "install after the failures exited non-zero"
+ok "failed deploys: everybody let in, or no database → non-zero and logged as failed"
+
+# 5. The wall switched off: no forwardAuth, the host trusts nobody; the choice is kept until switched back.
+inst AXF_WALL=off FAKE_PROBE="401 401 401" -- || fail "AXF_WALL=off exited non-zero"
+grep -q 'forwardauth' "$T/calls.log" && fail "AXF_WALL=off still put the wall in front"
+grep -qx 'AMBERX_TRUST_WALL=0' "$E" || fail "AXF_WALL=off: the host still trusts wall headers"
+inst FAKE_PROBE="401 401 401" -- || fail "re-run with the wall off exited non-zero"
+grep -qx 'AMBERX_TRUST_WALL=0' "$E" || fail "the wall choice was not kept"
+inst AXF_WALL=on -- || fail "AXF_WALL=on exited non-zero"
+grep -qx 'AMBERX_TRUST_WALL=1' "$E" && called "forwardauth" || fail "AXF_WALL=on did not bring the wall back"
+cmp -s "$E" "$T/env.before" || fail "switching the wall off and on changed the database address or the secret"
+ok "AXF_WALL=off: no wall, nobody trusted, kept; AXF_WALL=on brings it back"
+
+# 6. The cron run: nothing while the container runs this tree; an update when the tree moved or it is not running.
+inst -- --if-changed || fail "--if-changed exited non-zero"
+called "[build]" && fail "--if-changed rebuilt an unchanged shell"
+ok "--if-changed: unchanged and running → nothing"
+inst FAKE_TREE=2222222222222222222222222222222222222222 -- --if-changed || fail "--if-changed (new tree) exited non-zero"
+called "[build]" && called "[start]" || fail "--if-changed did not update a changed shell"
+grep -q '"who":"update"' "$T/deploys.jsonl" || fail "the cron's deploy is not logged as an update"
+cmp -s "$E" "$T/env.before" || fail "the cron run changed the env file"
+ok "--if-changed: framework/core moved → rebuilt, restarted, logged as an update, env kept"
+echo "✓ install-devconsole dry run: $N checks"

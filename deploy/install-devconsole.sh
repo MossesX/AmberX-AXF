@@ -1,0 +1,246 @@
+#!/usr/bin/env bash
+# The AmberX shell at devconsole.amberxai.com: install or update its own container (run as root from a checkout of
+# AmberX-AXF; safe to re-run, every step is idempotent). The old console (container axf-console, console.amberxai.com,
+# deploy/install-console.sh) is a different container on a different host name: this script never stops, rebuilds,
+# reconfigures or reads data from it, and shares no router, image, volume or database with it.
+#
+#   sudo bash deploy/install-devconsole.sh               check, build the image, (re)start the container, log the deploy
+#   sudo bash deploy/install-devconsole.sh --check       only the checks (proxy, database, wall, DNS, and, when the
+#                                                        container runs, who it lets in); changes nothing
+#   sudo bash deploy/install-devconsole.sh --if-changed  the 5-minute cron: the same as an install, but only when the
+#                                                        shell, its host or this script changed since the running container
+#
+# What it does:
+#   1. builds devconsole:latest from apps/devconsole/Dockerfile (context: the repo root): the shell and every engine
+#      of framework/core bundled with its small Node host (apps/devconsole/server), one process on :7310
+#   2. makes the shell's own database once: role `amberx` and database `amberx` in the data container's Postgres
+#      ($DB, the one axHub's data lives in), with a password made here. The amberx-db@1 tables are made by the host
+#      when it starts. Nothing in the console's database is read or changed.
+#   3. keeps the two secrets in $STATE_DIR/env (root only, 0600): the database address and axHub's wall secret
+#   4. runs the container `devconsole` on Coolify's network behind Coolify's Traefik (https://$DOMAIN, http→https
+#      redirect, Let's Encrypt) and behind axHub's sign-in wall (every path; hub admins only), joined to the internal
+#      `axf-data` network for Postgres. No published port, no volume, a read-only file system, no capabilities: the
+#      container cannot store anything, so everything the shell saves is a row in Postgres.
+#   5. waits for /api/health, proves a signed hub admin gets in and nobody else does, then appends one deploy-log@1
+#      record (target devconsole)
+#   6. installs /etc/cron.d/devconsole: every 5 minutes, re-run with --if-changed (the checkout itself is kept current
+#      by the console's update script; this never pulls)
+# The old container keeps serving until the new image has built; a failed build changes nothing.
+#
+# Environment (names only; no value is ever written to the repo, the log, the image or the container's labels):
+#   AXF_WALL=off|on        off = no sign-in wall in front (saved). The host then lets nobody in: it trusts only the
+#                          hub's signed headers, so only /api/health answers. on = back to the wall (the default).
+#   AXF_WALL_HUB           the hub that signs people in (https://axhub.amberxai.com)
+#   AXF_WALL_SECRET        replaces the saved wall secret. Not given: the hub's secret is read from the copy the old
+#                          console keeps ($DIR/.axf-console/wall-secret, read only), else what was saved before.
+#   DEVCONSOLE_STATE_DIR (/etc/devconsole)  DEVCONSOLE_CRON_DIR (/etc/cron.d)  AXF_DATA_NET (axf-data)
+#   AXF_DATA_DB (axf-data-db)  AXF_DATA_PG_ADMIN (axf)  AXF_DEPLOY_LOG
+#
+# DNS (done once, Dec 22 2026; nothing to do on a re-run): A record `devconsole` → 31.97.13.252 (the VPS), TTL 300, in
+# the amberxai.com zone at Hostinger. Should the record ever have to be made again: the Hostinger connector,
+# `dns_records_list` first, `dns_records_update` with `overwrite: false` (nothing else in the zone is touched), read
+# the zone back, then one line in the DNS log on axHub (project `shared`, area `data`, path `dns/log.md`). This script
+# only reads DNS: it reports where $DOMAIN points and never changes a record.
+#
+# Roll back:
+#   docker rm -f devconsole; rm -f /etc/cron.d/devconsole     ($STATE_DIR and the `amberx` database are kept)
+set -euo pipefail
+
+DIR="${AXF_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+# shellcheck source=framework/deploy/axf-deploy.sh
+. "$DIR/framework/deploy/axf-deploy.sh"
+
+DOMAIN="${DOMAIN:-devconsole.amberxai.com}"
+NAME="${NAME:-devconsole}"
+TARGET="devconsole"                                         # deploy-log@1 target (framework/core/deploy-log.mjs)
+R="devconsole"                                              # Traefik router name
+PORT=7310
+IMAGE="$NAME:latest"
+STATE_DIR="${DEVCONSOLE_STATE_DIR:-/etc/$NAME}"
+ENV_FILE="$STATE_DIR/env"
+WALL_FILE="$STATE_DIR/wall"
+CRON_DIR="${DEVCONSOLE_CRON_DIR:-/etc/cron.d}"
+DATA_NET="${AXF_DATA_NET:-axf-data}"
+DB="${AXF_DATA_DB:-axf-data-db}"
+PG_ADMIN="${AXF_DATA_PG_ADMIN:-axf}"
+PG_ROLE=amberx
+PG_DATABASE=amberx
+WALL_HUB="${AXF_WALL_HUB:-https://axhub.amberxai.com}"
+CONSOLE_WSEC="$DIR/.axf-console/wall-secret"                # the hub's wall secret as the old console keeps it: read only
+DEPLOY_LOG="${AXF_DEPLOY_LOG:-$DIR/.axf-console/deploys/log.jsonl}"
+LOG="${DEVCONSOLE_LOG:-/var/log/$NAME-update.log}"
+HEALTH_WAIT="${DEVCONSOLE_HEALTH_WAIT:-90}"
+
+MODE=install
+case "${1:-}" in --check) MODE=check ;; --if-changed) MODE=changed ;; "") ;; *) echo "Unknown option: $1" >&2; exit 2 ;; esac
+
+say() { echo -e "\033[1;33m[$NAME]\033[0m $*"; }
+die() { say "$*"; exit 1; }
+[ "$(id -u)" -eq 0 ] || [ -n "${DEVCONSOLE_DRY:-}" ] || die "Run this as root."
+type docker >/dev/null 2>&1 || die "Docker is not installed; this VPS runs Coolify, so something is wrong. Stopping."
+
+# What the running container was built from: the shell (framework/core + schemas), its host and this script.
+build_key() {
+  local a b c
+  a="$(git -C "$DIR" rev-parse HEAD:apps/devconsole 2>/dev/null || true)"
+  b="$(git -C "$DIR" rev-parse HEAD:framework/core 2>/dev/null || true)"
+  c="$(git -C "$DIR" rev-parse HEAD:framework/schemas 2>/dev/null || true)"
+  [ -n "$a" ] && [ -n "$b" ] && [ -n "$c" ] || return 0
+  printf '%s-%s\n' "$(printf '%s %s %s' "$a" "$b" "$c" | sha256sum | cut -c1-24)" "$(sha256sum "${BASH_SOURCE[0]}" | cut -c1-16)"
+}
+KEY="$(build_key)"
+SHA="$(git -C "$DIR" rev-parse HEAD 2>/dev/null || true)"
+
+if [ "$MODE" = changed ]; then
+  # One run at a time, and nothing to do while the container runs what the checkout holds.
+  [ -d "$STATE_DIR" ] || exit 0
+  exec 9> "$STATE_DIR/update.lock"
+  flock -n 9 || exit 0
+  running="$(docker inspect -f '{{.State.Running}}' "$NAME" 2>/dev/null || true)"
+  have="$(docker inspect -f '{{index .Config.Labels "axf.devconsole.key"}}' "$NAME" 2>/dev/null || true)"
+  if [ "$running" = true ] && [ -n "$KEY" ] && [ "$have" = "$KEY" ]; then exit 0; fi
+  export AXF_DEPLOY_WHO="${AXF_DEPLOY_WHO:-update}"
+  say "$(date -u +%Y-%m-%dT%H:%M:%SZ) the shell changed (or the container is not running): updating"
+fi
+
+# Asked inside the running container: a hub admin's signed session gets the shell, a signed-out caller and a signed-in
+# non-admin do not. The secret is read from the container's own environment, never passed as an argument.
+PROBE='
+const { createHmac } = require("node:crypto"); const http = require("node:http");
+const secret = (process.env.AMBERX_WALL_SECRET || "").trim(); const host = process.argv[1]; const port = process.env.PORT || 7310;
+const ask = (headers) => new Promise((done) => { const r = http.request({ host: "127.0.0.1", port, path: "/api/shell", headers: { host, ...headers } }, (res) => { res.resume(); res.on("end", () => done(res.statusCode)); }); r.on("error", () => done(0)); r.end(); });
+const session = (user, role, perms) => { const ts = Math.floor(Date.now() / 1000); const sig = "v1." + ts + "." + createHmac("sha256", secret).update(["v1", ts, user, role, perms, host.toLowerCase()].join("|")).digest("hex"); return { "x-auth-via": "session", "x-auth-user": user, "x-auth-role": role, "x-auth-perms": perms, "x-auth-sig": sig }; };
+(async () => { console.log([await ask(session("admin", "admin", "*")), await ask({}), await ask(session("someone", "user", ""))].join(" ")); })();
+'
+probe() { docker exec "$NAME" node -e "$PROBE" "$DOMAIN" 2>/dev/null || true; }
+
+# ---------------------------------------------------------------------------------------------------- checks
+
+problems=0
+fail() { say "NOT READY: $*"; problems=$((problems + 1)); }
+
+# 1. Coolify's Traefik owns 80/443; the shell sits behind it.
+NET=""
+if axf_coolify_proxy_running; then NET="$(axf_coolify_network)"; say "Coolify proxy is running (network $NET)."
+else fail "Coolify's proxy (coolify-proxy) is not running. Start it in Coolify, then re-run."; fi
+
+# 2. The shell and its host are in this checkout.
+[ -f "$DIR/apps/devconsole/Dockerfile" ] && [ -f "$DIR/apps/devconsole/server/main.ts" ] && [ -f "$DIR/framework/core/amberx-shell.ts" ] \
+  || fail "The shell is not complete in $DIR (apps/devconsole/Dockerfile, server/main.ts, framework/core/amberx-shell.ts). Update the checkout, then re-run."
+
+# 3. Postgres: the data container's, on its internal network.
+docker network inspect "$DATA_NET" >/dev/null 2>&1 || fail "The docker network $DATA_NET is not there. Run deploy/install-data.sh first."
+if [ "$(docker inspect -f '{{.State.Running}}' "$DB" 2>/dev/null || true)" = true ]; then say "Postgres: $DB is running."
+else fail "Postgres ($DB) is not running. Run deploy/install-data.sh first."; fi
+DB_URL="$(axf_env_value "$ENV_FILE" AMBERX_DATABASE_URL)"
+
+# 4. The wall: on unless switched off; its secret is the hub's (given now, else the old console's copy, else kept).
+WALL="${AXF_WALL:-$(cat "$WALL_FILE" 2>/dev/null || echo on)}"; [ "$WALL" = off ] || WALL=on
+WALL_SECRET="${AXF_WALL_SECRET:-}"
+[ -n "$WALL_SECRET" ] || { [ ! -s "$CONSOLE_WSEC" ] || WALL_SECRET="$(head -n1 "$CONSOLE_WSEC" | tr -d '\r\n')"; }
+[ -n "$WALL_SECRET" ] || WALL_SECRET="$(axf_env_value "$ENV_FILE" AMBERX_WALL_SECRET)"
+if [ "$WALL" = off ]; then say "Sign-in wall: switched off (AXF_WALL=off). Nobody is let in; only /api/health answers."
+elif [ "${#WALL_SECRET}" -ge 32 ]; then say "Sign-in wall: on ($WALL_HUB, hub admins only; secret found)."
+else fail "No wall secret (32 characters or more): pass the hub's AXHUB_WALL_SECRET once as AXF_WALL_SECRET='…', or switch the wall off with AXF_WALL=off."; fi
+
+# 5. DNS: reported, never changed here (the record was made once; see the header).
+SERVER_IP="$(curl -fsS -4 --max-time 10 https://ifconfig.me 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}' || true)"
+DNS_IP="$(getent ahostsv4 "$DOMAIN" 2>/dev/null | awk 'NR==1{print $1}' || true)"   # no record yet is not an error
+if [ -n "$DNS_IP" ] && [ "$DNS_IP" = "$SERVER_IP" ]; then say "DNS: $DOMAIN -> $DNS_IP (this server)."
+else say "DNS: $DOMAIN points to '${DNS_IP:-nothing}' but this server is ${SERVER_IP:-unknown}. HTTPS starts once the A record points here (the DNS step is in this script's header)."; fi
+
+if [ "$problems" -gt 0 ]; then die "Not installing ($problems check(s) failed). Nothing was changed."; fi
+if [ "$MODE" = check ]; then
+  if [ "$(docker inspect -f '{{.State.Running}}' "$NAME" 2>/dev/null || true)" = true ]; then
+    got="$(probe)"
+    case "$WALL:$got" in
+      "on:200 401 403") say "The container lets a signed hub admin in and nobody else (200 / 401 / 403)." ;;
+      "off:401 401 401") say "The container lets nobody in (the wall is off)." ;;
+      *) die "The running container answered '${got:-nothing}' to a signed admin / signed-out / signed-in non-admin (expected 200 401 403). Re-run without --check." ;;
+    esac
+  else say "The container $NAME is not running yet."; fi
+  say "Checks pass. Run without --check to install."
+  exit 0
+fi
+
+# ---------------------------------------------------------------------------------------------------- install
+
+# 1. The image. The running container is not touched until this has succeeded.
+say "Building $IMAGE"
+DOCKER_BUILDKIT=1 docker build -q -f "$DIR/apps/devconsole/Dockerfile" -t "$IMAGE" "$DIR" >/dev/null || die "docker build failed; the running container was left as it is."
+
+# 2. The shell's own database, made once. The password is made here, goes to Postgres on stdin (never an argument)
+#    and is kept only in the env file. A re-run keeps the saved address and changes nothing in Postgres.
+if [ -z "$DB_URL" ]; then
+  PG_PASSWORD="$(openssl rand -hex 24 2>/dev/null || head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+  case "$PG_PASSWORD" in *[!0-9a-f]*|"") die "Could not make a database password." ;; esac
+  docker exec -i "$DB" psql -q -X --set ON_ERROR_STOP=1 -U "$PG_ADMIN" -d postgres >/dev/null <<SQL || die "Could not make the $PG_DATABASE database in $DB. Nothing was started."
+DO \$\$ BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '$PG_ROLE') THEN CREATE ROLE $PG_ROLE LOGIN; END IF;
+END \$\$;
+ALTER ROLE $PG_ROLE WITH LOGIN PASSWORD '$PG_PASSWORD';
+SELECT 'CREATE DATABASE $PG_DATABASE OWNER $PG_ROLE' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '$PG_DATABASE') \gexec
+REVOKE ALL ON DATABASE $PG_DATABASE FROM PUBLIC;
+SQL
+  DB_URL="postgresql://$PG_ROLE:$PG_PASSWORD@$DB:5432/$PG_DATABASE"
+  say "Made the shell's database ($PG_DATABASE in $DB, its own role; the address is kept in $ENV_FILE)."
+fi
+
+# 3. The env file (0600 from the start) and the saved wall choice.
+mkdir -p "$STATE_DIR"; chmod 700 "$STATE_DIR"
+axf_save_choice "$WALL_FILE" "$WALL"
+TRUST=0; [ "$WALL" = off ] || TRUST=1
+(
+  umask 077
+  {
+    echo "# Written by deploy/install-devconsole.sh. Root only (0600): handed to the container with --env-file, never copied elsewhere."
+    printf 'AMBERX_DATABASE_URL=%s\n' "$DB_URL"
+    [ -z "$WALL_SECRET" ] || printf 'AMBERX_WALL_SECRET=%s\n' "$WALL_SECRET"
+    printf 'AMBERX_TRUST_WALL=%s\nAMBERX_SHA=%s\nPORT=%s\n' "$TRUST" "$SHA" "$PORT"
+  } > "$ENV_FILE.tmp"
+)
+chmod 600 "$ENV_FILE.tmp"; mv -f "$ENV_FILE.tmp" "$ENV_FILE"
+
+# 4. The container: created on Coolify's network with its Traefik labels (and the wall in front of every path),
+#    joined to the data network, then started. Nothing in it can be written to.
+FROM_SHA="$(docker inspect -f '{{index .Config.Labels "axf.sha"}}' "$NAME" 2>/dev/null || true)"
+RUN=(
+  --name "$NAME" --restart unless-stopped --network "$NET" --env-file "$ENV_FILE"
+  --read-only --cap-drop ALL --security-opt no-new-privileges --memory 512m --pids-limit 256
+  -l "axf.service=$NAME" -l "axf.sha=$SHA" -l "axf.devconsole.key=$KEY"
+)
+axf_router_labels RUN "$R" "$DOMAIN" "$PORT" "$NET"
+[ "$WALL" = off ] || axf_wall_labels RUN "$R" "$(axf_wall_verify_url "$WALL_HUB")"
+axf_stop_container "$NAME"
+docker create "${RUN[@]}" "$IMAGE" >/dev/null || die "docker create failed. Re-run once the cause is fixed (the old container is already stopped)."
+docker network connect "$DATA_NET" "$NAME" >/dev/null || die "Could not join $NAME to the $DATA_NET network; not started."
+docker start "$NAME" >/dev/null || die "docker start failed: docker logs $NAME"
+
+# 5. The 5-minute check for a newer shell in the checkout.
+if [ -d "$CRON_DIR" ]; then
+  printf '%s\n' "*/5 * * * * root bash $DIR/deploy/install-devconsole.sh --if-changed >> $LOG 2>&1" > "$CRON_DIR/$NAME"
+  chmod 644 "$CRON_DIR/$NAME"
+fi
+
+# 6. Health (with its database), who gets in, then the deploy log.
+STATE=failed
+for _ in $(seq 1 "$HEALTH_WAIT"); do
+  if docker exec "$NAME" node -e "fetch('http://127.0.0.1:$PORT/api/health').then((r) => r.json()).then((j) => process.exit(j.ok && j.database === 'ready' ? 0 : 1), () => process.exit(1))" >/dev/null 2>&1; then
+    STATE="done"; break
+  fi
+  sleep 1
+done
+WHO_IN=""
+if [ "$STATE" = "done" ]; then
+  WHO_IN="$(probe)"
+  case "$WALL:$WHO_IN" in "on:200 401 403"|"off:401 401 401") ;; *) STATE=failed ;; esac
+fi
+[ -z "$SHA" ] || axf_deploy_log "$DEPLOY_LOG" "$TARGET" "$SHA" "" "$STATE" "$FROM_SHA"
+[ -n "$WHO_IN" ] || die "$NAME did not answer /api/health with its database in ${HEALTH_WAIT}s: docker logs $NAME"
+[ "$STATE" = "done" ] || die "$NAME answered '$WHO_IN' to a signed admin / signed-out / signed-in non-admin (expected 200 401 403 with the wall on): docker logs $NAME"
+say "Up: the shell with its database; a signed hub admin gets in, nobody else does."
+code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "https://$DOMAIN/api/health" 2>/dev/null || true)"
+case "$code" in
+  200|30[1278]|401|403) say "Live at https://$DOMAIN (signed out it answers $code: $([ "$WALL" = off ] && echo "no wall in front" || echo "the hub's sign-in wall"))." ;;
+  *) say "The container is healthy; https://$DOMAIN answered '${code:-nothing}' so far (the first certificate can take a minute)." ;;
+esac

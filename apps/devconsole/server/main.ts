@@ -1,0 +1,65 @@
+/**
+ * The container's process: the AmberX shell with its database, served by `host.ts` on one port.
+ *
+ *   AMBERX_DATABASE_URL   Postgres (the `amberx` database in the data container's Postgres). Without it the shell
+ *                         still runs; anything that would save answers `not_available`.
+ *   AMBERX_WALL_SECRET, AMBERX_TRUST_WALL=1   axHub's sign-in wall (see host.ts). Without them nobody is let in.
+ *   PORT (7310), AMBERX_SHA (the commit the image was started from; shown by /api/health)
+ *
+ * All of it comes from the installer's env file (`deploy/install-devconsole.sh`), never from the image. The process
+ * writes no file: the container's file system is read-only and it has no volume.
+ */
+import { createServer } from 'node:http';
+import { createAmberxDb, type AmberxSql } from '../../../framework/core/amberx-db';
+import { createAmberxShell } from '../../../framework/core/amberx-shell';
+import { HOST_ENV, HOST_PORT, MAX_BODY_BYTES, createHost, type HostRequest } from './host';
+
+const env = (name: string): string | undefined => process.env[name];
+const log = (line: string) => console.log(`[devconsole] ${new Date().toISOString()} ${line}`);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** The pool, and the tables made, or null with no address. Tries for a minute (the database may still be starting). */
+async function openDatabase(): Promise<AmberxSql | null> {
+  const dsn = (env(HOST_ENV.database) ?? '').trim();
+  if (!dsn) { log('no database address: running without one (nothing can be saved)'); return null; }
+  const pg = await import('pg');
+  const Pool = (pg.default ?? pg).Pool;
+  const pool = new Pool({ connectionString: dsn, max: 5, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 5_000 });
+  pool.on('error', (e: Error) => log(`database connection lost: ${e.message}`));
+  const sql: AmberxSql = { query: (text, params) => pool.query(text, params as unknown[]) };
+  let last = '';
+  for (let i = 0; i < 30; i++) {
+    try { await createAmberxDb({ sql }).migrate(); log('database ready (amberx-db@1 tables in place)'); return sql; } catch (e) { last = (e as Error).message; await sleep(2000); }
+  }
+  // never the address: it carries the password
+  throw new Error(`the database did not answer in 60 s: ${last}`);
+}
+
+async function main() {
+  const sql = await openDatabase();
+  const shell = createAmberxShell({ db: sql ? createAmberxDb({ sql }) : null });
+  const host = createHost({ shell, env });
+
+  const server = createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    let tooBig = false;
+    req.on('data', (c: Buffer) => { size += c.length; if (size > MAX_BODY_BYTES) tooBig = true; else chunks.push(c); });
+    req.on('error', () => { res.destroy(); });
+    req.on('end', () => {
+      const headers: Record<string, string | undefined> = {};
+      for (const [k, v] of Object.entries(req.headers)) headers[k.toLowerCase()] = Array.isArray(v) ? v.join(',') : v;
+      const request: HostRequest = { method: req.method ?? 'GET', url: req.url ?? '/', headers, body: tooBig ? 'x'.repeat(MAX_BODY_BYTES + 1) : Buffer.concat(chunks).toString('utf8') };
+      void host.handle(request).then((r) => {
+        res.writeHead(r.status, r.headers);
+        res.end(req.method === 'HEAD' ? undefined : r.body);
+      });
+    });
+  });
+  server.keepAliveTimeout = 120_000;
+  const port = Number(env(HOST_ENV.port)) || HOST_PORT;
+  server.listen(port, '0.0.0.0', () => log(`amberx-shell@1 on :${port} (${shell.engines.ids.length} engines, database ${sql ? 'ready' : 'not available'})`));
+  for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, () => { log(`${sig}: stopping`); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 10_000).unref(); });
+}
+
+main().catch((e: Error) => { log(`could not start: ${e.message}`); process.exit(1); });
