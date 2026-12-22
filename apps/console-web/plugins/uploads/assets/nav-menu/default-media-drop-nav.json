@@ -1,0 +1,32 @@
+{
+  "$axf": "asset@1",
+  "type": "nav-menu",
+  "id": "default-media-drop-nav",
+  "name": "Media Drop navigation menu (default)",
+  "version": "1.0.0",
+  "description": "The standalone Media Drop page's navigation menu (app-menus@1): its one screen. Hidden by default: the page is the app.",
+  "author": "AmberX AXF",
+  "tags": [
+    "default",
+    "app-menus@1",
+    "app:media-drop",
+    "media-drop"
+  ],
+  "data": {
+    "builtFor": "app:media-drop",
+    "style": "list",
+    "header": "Media Drop",
+    "sections": [
+      {
+        "items": [
+          {
+            "id": "media-drop",
+            "label": "Media Drop",
+            "icon": "upload",
+            "view": "media-drop"
+          }
+        ]
+      }
+    ]
+  }
+}
