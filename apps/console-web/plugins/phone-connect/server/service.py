@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 
 from . import engine as E
 from . import store as S
+from . import axhub_auth as A
 
 
 class PhoneError(Exception):
@@ -50,7 +51,7 @@ def device_view(d: dict, at: str = "") -> dict[str, Any]:
     tok = d.get("token")
     return {**{k: v for k, v in d.items() if k != "token"},
             "token": {"prefix": tok.get("prefix"), "issuedAt": tok.get("issuedAt"), "rotatedAt": tok.get("rotatedAt")} if isinstance(tok, dict) else None,
-            "online": E.is_online(d, at), "presence": E.presence(d, at),
+            "online": E.is_online(d, at), "presence": E.presence(d, at), "signIn": A.view(d),
             "appLatest": app_release()["version"], "appOutdated": d.get("state") == "paired" and app_outdated(d)}
 
 
@@ -103,9 +104,16 @@ def pair_cancel(by: dict, at: str = "") -> dict[str, Any]:
 
 def pair_confirm(hello: dict, person: dict | None, at: str = "") -> dict[str, Any]:
     """claim (personOnly). `person` comes from the request's wall sign-in, never from the body: a body claiming to be
-    a person counts for nothing. Returns the device token exactly once."""
+    a person counts for nothing. Returns the device token exactly once; a phone that signs in through axHub
+    (`device.signIn: "axhub"` in the claim) gets none, and none is made: its axHub sign-in is its proof (axhub_auth.py)."""
     at = at or now()
     hello = {**(hello if isinstance(hello, dict) else {}), "person": person}
+    mode = S.sign_in()
+    # the phone asks inside what it says about itself (`device.signIn`), the one part of a claim the route passes on
+    by_hub = isinstance(hello.get("device"), dict) and hello["device"].get("signIn") == A.SCHEME
+    if mode == A.SCHEME and not by_hub and isinstance(person, dict) and person.get("kind") == "person":
+        # refused before the code is spent: this console makes no device keys any more
+        raise PhoneError(A.sign_in_error("This console takes the axHub sign-in only and no longer hands out device keys: update the Phone Connect app, then pair again."))
     with S.LOCK:
         code = hello.get("code") if isinstance(hello.get("code"), str) else ""
         p = S.pairing(code) if E.is_code(code) else None
@@ -114,13 +122,18 @@ def pair_confirm(hello: dict, person: dict | None, at: str = "") -> dict[str, An
         if not r["ok"]:
             S.log({"at": at, "op": "claim", "ok": False, "code": r["error"]["code"], "by": person})
             raise PhoneError(r["error"])
+        if by_hub:
+            r = {**r, "device": A.claimed(r["device"], person, at), "token": None}
+        else:  # paired with a key (again): it no longer signs in through axHub
+            r = {**r, "device": {k: v for k, v in r["device"].items() if k != "auth"}}
         S.save_pairing(r["pairing"])
         S.save_device(r["device"])
-    S.log({"at": at, "op": "claim", "ok": True, "deviceId": r["device"]["deviceId"], "by": person})
+    S.log({"at": at, "op": "claim", "ok": True, "deviceId": r["device"]["deviceId"], "by": person, "signIn": A.SCHEME if by_hub else "key"})
     clear_rejection()
     retire_stale(at)
     _alert("pair", r["device"]["deviceId"], f"{r['device']['name']} is paired with the console", "info")
-    return {"ok": True, "token": r["token"], "device": device_view(r["device"], at), "origin": origin(), "link": E.LINK, "hub": E.HUB}
+    return {"ok": True, "token": r["token"], "device": device_view(r["device"], at), "origin": origin(), "link": E.LINK, "hub": E.HUB,
+            "signIn": A.policy(mode), "sites": sites()}
 
 
 # ---- devices
@@ -417,7 +430,13 @@ REPAIR = {"reason": "pair"}  # machine-readable on every refused token: the phon
 
 def device_for(token: str, at: str = "") -> dict:
     """`device_by_token` for the phone's own routes: a refused token is recorded (status → link "disconnected", one
-    banner alert, the systems check) and answered with `detail.reason: "pair"` so the phone stops retrying with it."""
+    banner alert, the systems check) and answered with `detail.reason: "pair"` so the phone stops retrying with it.
+    A bearer that is an axHub sign-in (`axs_<deviceId>.<session>`) is checked with axHub instead (axhub_auth.py):
+    no key exists for that phone, and a sign-in axHub does not take answers `detail.reason: "signin"`."""
+    if A.is_bearer(token):
+        return device_for_signin(token, at)
+    if S.sign_in() == A.SCHEME and E.is_token(token):
+        raise PhoneError(A.sign_in_error("This console takes the axHub sign-in only; device keys are switched off. Update the Phone Connect app and sign in through axHub."))
     try:
         return device_by_token(token)
     except PhoneError as e:
@@ -426,6 +445,37 @@ def device_for(token: str, at: str = "") -> dict:
                 note_rejection(token, e.err["code"], at)
             raise PhoneError({**e.err, "detail": {**(e.err.get("detail") or {}), **REPAIR}}) from None
         raise
+
+
+_signed_in: dict[str, str] = {}  # deviceId → the axHub session its link is using right now (memory only, never stored)
+
+
+def device_for_signin(token: str, at: str = "") -> dict:
+    """The phone an axHub sign-in bearer speaks for, once axHub said yes to it (asked at most once a minute)."""
+    got = A.parse(token)
+    if not got:
+        raise PhoneError(A.sign_in_error("That is not an axHub sign-in for a phone (axs_<deviceId>.<session>)."))
+    device_id, session = got
+    d = S.device(device_id)
+    e = A.check(d, session)
+    if e:
+        _signed_in.pop(device_id, None)
+        if e["code"] == "denied":
+            S.log({"at": at or now(), "op": "signin-refused", "deviceId": device_id, "why": e["message"][:160]})
+        raise PhoneError(e)
+    _signed_in[device_id] = session
+    return d  # type: ignore[return-value]
+
+
+def still_signed_in(d: dict) -> None:
+    """A link that stays open (the socket, a long poll) is asked again as it goes: signing out on axHub ends it."""
+    if not A.signed(d):
+        return
+    session = _signed_in.get(d["deviceId"], "")
+    e = A.check(S.device(d["deviceId"]), session) if session else A.sign_in_error("Sign in to axHub again.")
+    if e and e["code"] != "unavailable":  # a hub that can't be reached for a moment ends nothing
+        _signed_in.pop(d["deviceId"], None)
+        raise PhoneError(e)
 
 
 def note_rejection(token: str, code: str, at: str = "") -> dict[str, Any]:
@@ -498,7 +548,7 @@ def device_by_token(token: str) -> dict:
 
 def hello(d: dict, body: dict, at: str = "") -> dict[str, Any]:
     at = at or now()
-    e = E.hello_errors(d)
+    e = None if A.signed(d) else E.hello_errors(d)  # a phone signed in through axHub has no key, by design
     if e:
         raise PhoneError(e)
     info = body.get("device") if isinstance(body.get("device"), dict) else {}
@@ -516,7 +566,9 @@ def hello(d: dict, body: dict, at: str = "") -> dict[str, Any]:
     retire_stale(at)
     offer_update(nd, at)
     return {"ok": True, "deviceId": nd["deviceId"], "watch": nd["watch"], "urlPolicy": nd["urlPolicy"], "features": S.settings()["features"],
-            "rotate": bool(nd.get("rotateRequested")), "hub": E.HUB, "link": E.LINK}
+            "rotate": bool(nd.get("rotateRequested")) and not A.signed(nd), "hub": E.HUB, "link": E.LINK,
+            # 2.0: how this phone signs in and what it keeps (nothing), and every site it is connected to
+            "signIn": {**A.policy(S.sign_in()), "as": A.view(nd)}, "sites": sites()}
 
 
 # The phone's long poll asks for its next call every second. Marking the phone seen (a file write) and sweeping every
@@ -530,6 +582,7 @@ def next_call(d: dict, at: str = "") -> dict[str, Any] | None:
     """The oldest queued command for this phone as an AXPP call (status → sent), or None. Touches lastSeenAt."""
     timed = bool(at)  # a caller that names the time (tests, replays) gets every step; the live poll is paced
     at = at or now()
+    still_signed_in(d)
     with S.LOCK:
         tick = time.monotonic()
         last = _paced.setdefault(d["deviceId"], {"seen": 0.0, "sweep": 0.0})
@@ -595,6 +648,8 @@ def take_reply(d: dict, msg: dict, at: str = "") -> dict[str, Any]:
 
 def rotate(d: dict, token: str, at: str = "") -> dict[str, Any]:
     at = at or now()
+    if A.signed(d):
+        fail("invalid", "this phone signs in through axHub: it has no device key to rotate")
     r = E.rotate_token(d, token, at, rnd)
     if not r["ok"]:
         raise PhoneError(r["error"])
@@ -773,7 +828,15 @@ def status(at: str = "") -> dict[str, Any]:
             "link": link_state(d, at), "lastSeenAt": (d or {}).get("lastSeenAt", ""), "approvals": _approvals_last(), "hubSignIn": hub_signin(),
             "recorder": rec or {"running": False}, "origin": origin(), "app": app_release(),
             "version": version(), "sites": sites(),  # Phone Connect 2.0: its own version, and every site it opens pages in
+            "signIn": sign_in_view(d), "storage": A.storage(),  # how phones sign in (axHub) and where the records are
             "consoleActive": S.console_active()}  # a console window is active: pop-ups go to the bell, not the phone
+
+
+def sign_in_view(d: dict | None = None) -> dict[str, Any]:
+    """How phones sign in here: the mode, what a phone is told, and how the phone in use signs in."""
+    mode = S.sign_in()
+    ps = S.paired()
+    return {**A.policy(mode), "phone": A.view(d) if d else None, "signedIn": sum(1 for p in ps if A.signed(p)), "withKey": sum(1 for p in ps if not A.signed(p))}
 
 
 def _approvals_last() -> dict[str, Any]:

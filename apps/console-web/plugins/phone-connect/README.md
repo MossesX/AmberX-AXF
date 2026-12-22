@@ -19,6 +19,24 @@ same phone app (0.4.0, no new install) and the same interface. It does not wait 
   commands, where the shell's and every app's commands are registered.
 - Nothing registered = exactly what it did before.
 
+**It signs in through axHub (Dec 22 2026, `server/axhub_auth.py`, phone-signin@1).** A phone that asks for it when it
+pairs (`device.signIn: "axhub"` in the claim) gets no device key and none is made: its record has `token: null` and
+`auth: {kind: "axhub", user, since}`. On every call of the link it shows its axHub sign-in instead,
+`Authorization: Bearer axs_<deviceId>.<axhub_session>`, and the console asks axHub who that is
+(`GET <hub>/auth/api/session`): signed in, an admin, and the account that paired the phone, or the call is refused.
+- **Nothing is kept on the phone, and nothing of the sign-in is kept here.** No key, hash or session is written;
+  axHub's answer stands for a minute in memory. Signing out on axHub ends the link within that minute, an open
+  socket or long poll included. The claim and every hello carry the policy (`signIn`: where to sign in, `keeps: []`,
+  settings come from hello) and `sites`, every site the phone is connected to (the console, the shell, its apps).
+- **A refused sign-in is not a refused key:** `denied` with `detail.reason: "signin"` and `signInUrl` (the phone shows
+  Sign in, not Re-pair); axHub unreachable = `unavailable`, retryable, nothing ends.
+- **Setting `signIn`** (`POST settings {signIn: "either" | "axhub"}`, Features → How a phone signs in): `either`
+  (default) also takes the device key of an app that has not moved yet; `axhub` refuses every device key and hands
+  out no new one. `status.signIn` says the mode and how the phone in use signs in; `status.storage` says where the
+  records are (axHub's database once the `phone` data is cut over in the data store).
+- **Still open:** the phone app (0.4.1) pairs with a device key until an app build sends the sign-in; and the
+  console's own axHub owner sign-in for the approvals watcher (below) is still kept in the console's credential store.
+
 What it does: issues pairing codes, keeps the paired phones (device records with a hashed device token), queues commands
 for them (`open_url`, `notify`, `approval`, `recorder.start|stop|status`, `voice`), takes the phone's ack and result, and
 provides capability `axf.phone@1` so other plugins reach the phone without naming this one.

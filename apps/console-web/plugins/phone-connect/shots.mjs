@@ -52,6 +52,14 @@ const COMMANDS = [
 ];
 const STATUS = { ok: true, $axf: 'phone-connect-status@1', at: at(0), paired: true, device: DEVICE, presence: 'online', online: true, devices: 2,
   pairing: { code: 'R6HUG9C9', expiresAt: at(-8), secondsLeft: 480, state: 'pending', claimUrl: '', pairPage: '' }, features: FEATURES, recorder: DEVICE.capabilityState['recorder@1'], origin: 'https://console.amberxai.com' };
+// 2.0: the phone signs in through axHub (no key), and says where the records are and which sites it is connected to
+const PHONE_SIGN_IN = { kind: 'axhub', user: 'brett', since: at(90), keeps: [] };
+Object.assign(DEVICE, { token: null, signIn: PHONE_SIGN_IN });
+Object.assign(STATUS, {
+  signIn: { mode: 'either', scheme: 'axhub', hub: 'https://axhub.amberxai.com', signInUrl: 'https://axhub.amberxai.com/auth/login', keeps: [], store: 'axhub', phone: PHONE_SIGN_IN, signedIn: 1, withKey: 0 },
+  storage: { mode: 'cutover', onAxHub: true, phoneKeeps: [], message: "Phone Connect's records are in axHub's database." },
+  sites: [{ id: 'console', title: 'Dev Console', origin: 'https://console.amberxai.com', default: true, by: '' }, { id: 'shell', title: 'AmberX', origin: 'https://amberx.amberxai.com', default: false, by: 'shell' }],
+});
 const STATE = process.env.PC_SHOTS_STATE === 'disconnected' ? 'disconnected' : 'connected';
 const TAB = process.env.PC_SHOTS_TAB || 'Phones';
 if (STATE === 'disconnected') {
@@ -85,9 +93,10 @@ try {
         const json = (body) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
         const P = '/api/plugins/phone-connect/';
         if (u.pathname === '/api/me') return json(ME);
+        if (u.pathname === '/api/plugins') return json({ items: [{ folder: 'phone-connect', enabled: true, server: 'loaded', error: null }] });
         if (u.pathname === `${P}status`) return json(STATUS);
         if (u.pathname === `${P}devices`) return json({ ok: true, devices: [DEVICE, OLD] });
-        if (u.pathname === `${P}settings`) return json({ ok: true, features: FEATURES, layout, catalog: CATALOG });
+        if (u.pathname === `${P}settings`) return json({ ok: true, features: FEATURES, layout, signIn: 'either', catalog: CATALOG, hubSignIn: { set: true, user: 'brett', source: 'settings', canSave: true } });
         if (u.pathname === `${P}commands`) return json({ ok: true, commands: COMMANDS });
         if (u.pathname === `${P}pair`) return json({ ok: true, pairing: STATUS.pairing });
         if (r.request().method() === 'GET' && u.pathname === '/api/events') return r.abort();
@@ -105,7 +114,10 @@ try {
       if (!(await page.locator('.axp-phone').count())) {
         await page.getByText('Plugins', { exact: true }).last().click({ timeout: 5000 }).catch((e) => say(`plugins: ${e.message.split('\n')[0]}`));
         await sleep(400);
-        await page.getByText('Phone Connect', { exact: true }).first().click({ timeout: 5000 }).catch((e) => say(`sub-tab: ${e.message.split('\n')[0]}`));
+        // the settings dialog's own nav: Plugins, then the plugin's entry (its label; the button also holds a description)
+        const entry = page.locator('.axf-settings__navlabel', { hasText: /^Phone Connect$/ });
+        for (let i = 0; i < 40 && !(await entry.count()); i++) await sleep(500);
+        await (await entry.count() ? entry : page.getByText('Phone Connect', { exact: true })).first().click({ timeout: 5000 }).catch((e) => say(`sub-tab: ${e.message.split('\n')[0]}`));
       }
       await page.waitForSelector('.axp-phone', { timeout: 15_000 }).catch(async (e) => { await page.screenshot({ path: join(OUT, `debug-${layout}-${device}.png`) }); say(await page.evaluate(() => document.querySelector('main, #root')?.innerText?.slice(0, 600) ?? '')); throw e; });
       await page.locator('.axp-phone [role="tab"]', { hasText: new RegExp(`^${TAB}`) }).first().click({ timeout: 3000 }).catch(() => undefined);

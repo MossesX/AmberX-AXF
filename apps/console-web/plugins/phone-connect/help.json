@@ -266,6 +266,12 @@
         "title": "Reset",
         "text": "Puts this section's settings back to their defaults, after a confirm. The other sections and your saved presets stay as they are.",
         "kind": "button"
+      },
+      {
+        "target": "how-a-phone-signs-in",
+        "title": "How a phone signs in",
+        "text": "Picks how the phone proves itself to the console. Through axHub, the phone keeps no key and no data: your axHub sign-in is its proof, and signing out on axHub ends the link. “axHub sign-in only” also stops the device keys of older app versions from working, so those phones must update and pair again.",
+        "kind": "field"
       }
     ],
     "intros": []
