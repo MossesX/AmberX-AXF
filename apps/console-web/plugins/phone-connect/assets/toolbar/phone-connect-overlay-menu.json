@@ -4,7 +4,7 @@
   "id": "phone-connect-overlay-menu",
   "name": "Overlay menu",
   "version": "1.0.0",
-  "description": "The Overlay menu toolbar (Phone Connect): open the drop-down menu on the phone and read the phone's state again. Open sends the overlay.menu.open command; it waits while the phone is offline.",
+  "description": "The Overlay menu toolbar (Phone Connect): open the drop-down menu on the phone and read the phone's state again. Open sends the overlay.menu.open command; it is off while the phone is offline, not paired, or its app has no overlay menu yet.",
   "author": "AmberX AXF",
   "tags": ["page", "phone-connect", "overlay-menu"],
   "data": {
@@ -18,7 +18,7 @@
         "id": "menu",
         "label": "Menu",
         "items": [
-          { "id": "open", "icon": "chevron-down", "label": "Open phone menu", "action": "handler:overlay.menu.open", "enabledWhen": "online", "priority": 200, "overflow": "never" },
+          { "id": "open", "icon": "chevron-down", "label": "Open phone menu", "action": "handler:overlay.menu.open", "enabledWhen": "usable", "priority": 200, "overflow": "never" },
           { "id": "refresh", "icon": "refresh", "label": "Refresh", "action": "handler:overlay.refresh", "priority": 100 }
         ]
       }
