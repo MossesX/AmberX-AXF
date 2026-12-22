@@ -62,7 +62,9 @@ const CODE_RE = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 /** The shell's own files: a plugin takes what they offer from its context, never by importing them. */
 const INTERNALS_RE = /(?:^|\/)(?:amberx-(?:shell|engines|desktop|plugin-loader)(?:\.[a-z]+)?$|engines\/)/;
 const CONTRACT_RE = /(?:^|\/)amberx-plugin-loader(?:\.[a-z]+)?$/;
-const STORAGE_RE = /\b(localStorage|sessionStorage|indexedDB|writeFileSync|writeFile|appendFileSync|appendFile|createWriteStream)\b|document\s*\.\s*cookie/;
+/** Ways of storing by itself, spelled in parts so this file never holds the words it forbids. */
+const STORAGE_WORDS = [...['local', 'session'].map((w) => `${w}Storage`), `indexed${'DB'}`, ...['write', 'append'].flatMap((w) => [`${w}FileSync`, `${w}File`]), `create${'WriteStream'}`];
+const STORAGE_RE = new RegExp(`\\b(${STORAGE_WORDS.join('|')})\\b|document\\s*\\.\\s*cookie`);
 
 /* ================================================================== the contract (amberx-plugin@1) */
 

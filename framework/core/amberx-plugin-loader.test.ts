@@ -329,7 +329,7 @@ check('a disposed loader stops listening', bare.plugins().some((p) => p.id === '
 /* ------------------------------------------------------------------ the loader itself keeps the rules */
 
 const text: string = fs.readFileSync(path.join(here, 'amberx-plugin-loader.ts'), 'utf8');
-const code = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/const STORAGE_RE = .*$/m, '');
+const code = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 check('the loader stores nothing itself', !/\b(localStorage|sessionStorage|indexedDB|writeFileSync|writeFile|appendFileSync|appendFile|createWriteStream)\b|document\s*\.\s*cookie/.test(code));
 check('the loader loads no engine by itself', !/from\s+['"]\.\/engines\//.test(text) && !/import\(\s*['"`]\.\/engines\//.test(text));
 check('the loader reaches the shell only through what it exports', (text.match(/^import .*from '\.\/[^']+';$|^} from '\.\/[^']+';$/gm) ?? []).every((l) => /amberx-(shell|engines)'/.test(l)));
