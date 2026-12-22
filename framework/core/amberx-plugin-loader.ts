@@ -12,8 +12,10 @@
  *   load       checks the contract first; a refused or failed load adds nothing. One plugin failing to load never
  *              stops the others
  *   context    hands the plugin everything it gets (`PluginContext`): the engines, its settings, its tables and its
- *              bus. Its settings and tables live in its own part of the store on axHub (`plugins/<id>`); the loader
- *              makes the commands that show, change and reset its settings, so every setting works by voice too
+ *              bus. Its settings and tables live under its own owner (`plugins/<id>`) in Postgres on axHub: the
+ *              shell's database (`shell.db`: a row per setting, a row per table row), or the view of axHub's
+ *              Postgres the host gives instead (`store`). No file is ever written. The loader makes the commands
+ *              that show, change and reset its settings, so every setting works by voice too
  *   unload     turns it off: its commands, listeners, nav entry and tile go and its bus closes; its data stays for
  *              when it comes back
  *   uninstall  removes it: all of the above, and every setting and table row it ever saved
@@ -93,7 +95,8 @@ export function createPluginLoader(o: { shell: AmberxShell; source: PluginSource
   const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
   const storeOf = (id: string): PluginStore => {
-    const s = o.store ? o.store(`plugins/${id}`) : null;
+    // the host's own view when it gives one, else the shell's database: Postgres on axHub either way
+    const s = o.store ? o.store(`plugins/${id}`) : shell.db ? shell.db.store(`plugins/${id}`) : null;
     if (!s) throw new ShellError('not_available', `plugins/${id}: the store on axHub is not available here`);
     return s;
   };

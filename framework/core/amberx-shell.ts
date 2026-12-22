@@ -15,10 +15,10 @@
  * event listeners, their desktop tile), so nothing of them is left behind. They reach each other only through
  * commands and events, never through each other's code.
  *
- * The shell stores nothing itself: no file, no browser storage. Its one saved document (the desktop arrangement) and
- * every app's and plugin's data go to the store on axHub the host gives it (`store`: one owner's view of the one
- * store, data-store@1 `ownerStore`). With no store the shell still runs; anything that would save answers
- * `not_available`.
+ * The shell stores nothing itself: no file, no browser storage. Everything it saves (the desktop arrangement) and every
+ * app's and plugin's data and settings go to Postgres on axHub: the host gives the shell its database (`db`,
+ * `amberx-db.ts`: the tables of `amberx-db-schema.sql`), or its own view of axHub's Postgres (`store`: data-store@1
+ * `ownerStore`). With neither the shell still runs; anything that would save answers `not_available`.
  *
  * Pure: no DOM, no React. A port draws the desktop from `shell.desktop()` with the framework's controls and the skin.
  * The old console does not use this file. Kotlin twin deferred (Android on hold, spec/PORTING.md).
@@ -28,6 +28,10 @@ import {
   normalizeArrangement, showTile, type DesktopArrangement, type DesktopModel,
 } from './amberx-desktop';
 import { ENGINE_HOST, type EngineHost } from './amberx-engines';
+import type { AmberxDb } from './amberx-db';
+
+// The database is its own file; the shell hands its types on, so the plugin loader reaches it through the shell.
+export type { AmberxDb, AmberxSql, DbStore } from './amberx-db';
 
 export const SHELL_FRAME = 'amberx-shell@1';
 /** The shell's own id: the owner of the desktop and its commands. No app or plugin may take it. */
@@ -117,6 +121,8 @@ export interface ShellVoiceMatch { command: string; args: Record<string, unknown
 export interface AmberxShell {
   readonly frame: typeof SHELL_FRAME;
   readonly engines: EngineHost;
+  /** the shell's database (Postgres on axHub), or null when the host gave none */
+  readonly db: AmberxDb | null;
   /** the screens the shell owns: the desktop, and only the desktop */
   screens(): string[];
   /** what is on screen: the desktop (`app: null`) or an app, which draws its own screens */
@@ -180,8 +186,11 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /* ================================================================== the shell */
 
-export function createAmberxShell(o: { store?: ShellStoreSource; engines?: EngineHost } = {}): AmberxShell {
+export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreSource; engines?: EngineHost } = {}): AmberxShell {
   const engines = o.engines ?? ENGINE_HOST;
+  const db = o.db ?? null;
+  // one way to save: the database's tables, or the view of axHub's Postgres the host gave instead
+  const source: ShellStoreSource | null = db ? (owner) => db.store(owner) : o.store ?? null;
   // the shell uses its own engines like everyone else: phrases are cleaned and addresses checked by the framework's
   const { cleanPhrase } = engines.get('console-control-voice');
   const { parseAddress } = engines.get('console-control');
@@ -193,7 +202,7 @@ export function createAmberxShell(o: { store?: ShellStoreSource; engines?: Engin
 
   const storeOf = (owner: string): ShellStore => {
     const the = () => {
-      const s = o.store ? o.store(owner) : null;
+      const s = source ? source(owner) : null;
       if (!s) throw new ShellError('not_available', `${owner}: the store on axHub is not available here`);
       return s;
     };
@@ -327,7 +336,9 @@ export function createAmberxShell(o: { store?: ShellStoreSource; engines?: Engin
     try {
       return success(command, await c.run(args ?? {}, contextOf(c.owner)));
     } catch (e) {
-      const code: ShellCode = e instanceof ShellError ? e.code : (e as { code?: unknown } | null)?.code === 'unavailable' ? 'not_available' : 'failed';
+      // the database and the store say why themselves (`invalid`, `not_available` / `unavailable`)
+      const said = (e as { code?: unknown } | null)?.code;
+      const code: ShellCode = e instanceof ShellError ? e.code : said === 'unavailable' ? 'not_available' : (SHELL_CODES as readonly unknown[]).includes(said) ? (said as ShellCode) : 'failed';
       return shellFailure(code, e instanceof Error ? e.message : String(e), command);
     }
   }
@@ -371,7 +382,7 @@ export function createAmberxShell(o: { store?: ShellStoreSource; engines?: Engin
   }
 
   return Object.freeze({
-    frame: SHELL_FRAME, engines,
+    frame: SHELL_FRAME, engines, db,
     screens: () => [DESKTOP_SCREEN],
     state: (): ReturnType<AmberxShell['state']> => ({ screen: active ? 'app' : DESKTOP_SCREEN, app: active }),
     install, uninstall,
