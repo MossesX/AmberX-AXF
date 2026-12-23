@@ -20,6 +20,8 @@
 !framework/assets/button
 !framework/assets/container
 !framework/assets/popup
+!framework/assets/toolbar
+!framework/assets/icon-pack
 
 **/node_modules
 **/*.test.ts

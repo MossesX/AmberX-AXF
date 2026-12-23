@@ -9,7 +9,8 @@
  *   GET  /api/health        open: is the host up, and does it have its database
  *   GET  /                  the page (a host given no page answers the shell as data here, as before)
  *   GET  /main.mjs · /axf.css · /look.css   the page's script, the framework's base stylesheet, the look's variables
- *   GET  /api/shell         the shell as data: the desktop, the installed apps, every command, the engine ids, the look
+ *   GET  /api/shell         the shell as data: the desktop, its windows and dock, the installed apps, every command,
+ *                           the engine ids, the look
  *   POST /api/shell/run     { command, args? }  run a registered command (console-control@1: the same one a tap runs)
  *   POST /api/shell/voice   { text }            run what was said
  *
@@ -149,6 +150,7 @@ export async function shellView(shell: AmberxShell): Promise<Record<string, unkn
     state: shell.state(),
     screens: shell.screens(),
     desktop: await shell.desktop(),
+    workspace: await shell.workspace(),
     apps: shell.apps(),
     commands: shell.commands(),
     engines: [...shell.engines.ids],

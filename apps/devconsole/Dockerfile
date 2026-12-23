@@ -39,6 +39,8 @@ COPY framework/assets/sizing ./assets/sizing
 COPY framework/assets/button ./assets/button
 COPY framework/assets/container ./assets/container
 COPY framework/assets/popup ./assets/popup
+COPY framework/assets/toolbar ./assets/toolbar
+COPY framework/assets/icon-pack ./assets/icon-pack
 
 USER node
 EXPOSE 7310

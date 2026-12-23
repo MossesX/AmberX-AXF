@@ -163,6 +163,108 @@ export function findApp<A extends DesktopApp>(apps: readonly A[], words: unknown
     ?? null;
 }
 
+/* ================================================================== windows and the dock */
+
+/**
+ * The desktop is a real one: an app opens in a window and a dock lists the pinned apps and the open ones. The windows
+ * are the framework's (`engines/windows.ts`: one `WindowManager`, an app is the one tab of its floating window) and the
+ * pins are kept as a dock@1 snapshot (`engines/dock.ts`: one group, a tab per pinned app). The shell runs both engines
+ * (this file loads none); what is here is the pure rest: the pin list, and the model a port draws.
+ */
+export const WORKSPACE_FRAME = 'amberx-workspace@1';
+/** Where the shell keeps the pins (a dock@1 snapshot), relative to its part of the store. */
+export const DOCK_DOC = 'dock.json';
+/** The one group of that snapshot, and the kind of its tabs. */
+export const DOCK_GROUP = 'pinned';
+export const APP_TAB_KIND = 'app';
+/** console-control@1 address of the dock, an app's button on it, an app's window and a button of that window. */
+export const DOCK_ADDRESS = `${DESKTOP_ADDRESS}/toolbar:dock`;
+export const dockAddress = (appId: string) => `${DOCK_ADDRESS}/button:${appId}`;
+export const windowAddress = (appId: string) => `${DESKTOP_ADDRESS}/panel:${appId}`;
+export const windowButtonAddress = (appId: string, button: 'close' | 'minimize' | 'maximize' | 'pin') => `${windowAddress(appId)}/button:${button}`;
+/** The size a window asks for when it opens (window units, as the windows engine counts them). A screen it does not fit on gets it maximized. */
+export const WINDOW_SIZE = Object.freeze({ width: 960, height: 640 });
+
+/** What the desktop needs to know of an open window (the windows engine's WindowSpec has the rest). */
+export interface OpenWindow {
+  /** the app it shows */
+  app: string;
+  /** the windows engine's id of it */
+  window: string;
+  x: number; y: number; width: number; height: number; z: number;
+  minimized: boolean;
+  maximized: boolean;
+}
+
+export interface DesktopWindow extends OpenWindow {
+  label: string;
+  icon: string;
+  /** on top and taking the keys: at most one */
+  focused: boolean;
+  pinned: boolean;
+  address: string;
+}
+
+export interface DockItem {
+  id: string;
+  label: string;
+  icon: string;
+  pinned: boolean;
+  open: boolean;
+  focused: boolean;
+  minimized: boolean;
+  /** the command a press runs (open, or bring its window back), and where the button is addressed */
+  command: string;
+  address: string;
+}
+
+export interface WorkspaceModel {
+  $axf: typeof WORKSPACE_FRAME;
+  /** open windows, bottom first (draw order) */
+  windows: DesktopWindow[];
+  /** pinned apps in pin order, then the open ones that are not pinned, in the order they were opened */
+  dock: DockItem[];
+  /** the app whose window is on top, or null (the bare desktop) */
+  focused: string | null;
+  /** the screen the windows were last fitted to, or null when no port has said */
+  viewport: { width: number; height: number } | null;
+}
+
+/** The pinned app ids of a dock@1 group's tabs (or of anything else: an empty list). */
+export function pinnedIds(tabs: unknown): string[] {
+  return ids((Array.isArray(tabs) ? tabs : []).map((t) => (t && typeof t === 'object' && (t as { kind?: unknown }).kind === APP_TAB_KIND ? (t as { id?: unknown }).id : null)));
+}
+
+/** Pin an app (at the end; already pinned = unchanged) or unpin it. Answers a new list. */
+export const pinApp = (pins: readonly string[], appId: string): string[] => (pins.includes(appId) ? [...pins] : [...pins, appId]);
+export const unpinApp = (pins: readonly string[], appId: string): string[] => pins.filter((id) => id !== appId);
+
+/** The desktop's windows and dock as a port draws them. `open` is in the order the windows were opened. */
+export function workspaceModel(apps: readonly DesktopApp[], pins: readonly string[], open: readonly OpenWindow[], focusedWindow: string | null = null, viewport: WorkspaceModel['viewport'] = null): WorkspaceModel {
+  const by = new Map(shown(apps).map((a) => [a.id, a]));
+  const live = open.filter((w) => by.has(w.app));
+  const pinned = pins.filter((id) => by.has(id));
+  const top = live.find((w) => w.window === focusedWindow && !w.minimized) ?? null;
+  const windows = [...live].sort((a, b) => a.z - b.z).map((w): DesktopWindow => {
+    const a = by.get(w.app)!;
+    return { ...w, label: a.label, icon: a.icon || DESKTOP_DEFAULT_ICON, focused: w === top, pinned: pinned.includes(w.app), address: windowAddress(w.app) };
+  });
+  const dock = [...pinned, ...live.map((w) => w.app).filter((id) => !pinned.includes(id))].map((id): DockItem => {
+    const a = by.get(id)!;
+    const w = live.find((x) => x.app === id);
+    return { id, label: a.label, icon: a.icon || DESKTOP_DEFAULT_ICON, pinned: pinned.includes(id), open: !!w, focused: !!w && w === top, minimized: !!w?.minimized, command: 'amberx.open', address: dockAddress(id) };
+  });
+  return { $axf: WORKSPACE_FRAME, windows, dock, focused: top?.app ?? null, viewport };
+}
+
+/** A screen size a port reports, checked: whole numbers above zero, or null. */
+export function screenSize(raw: unknown): { width: number; height: number } | null {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 1 && v <= 100000 ? Math.round(v) : 0);
+  const width = n(r.width); const height = n(r.height);
+  return width && height ? { width, height } : null;
+}
+
 /** A desktop command, as the shell registers it. A phrase ending in ` *` takes the rest of what was said as its argument. */
 export interface DesktopCommandSpec {
   id: string;
@@ -187,4 +289,10 @@ export const DESKTOP_COMMANDS: readonly DesktopCommandSpec[] = Object.freeze([
   { id: 'amberx.tile.first', label: 'Move a tile to the front', address: `${DESKTOP_ADDRESS}/function:tile-first`, phrases: ['move * to the front', 'put * first', 'move * first'], arg: 'app', group: 'Tiles' },
   { id: 'amberx.tile.last', label: 'Move a tile to the end', address: `${DESKTOP_ADDRESS}/function:tile-last`, phrases: ['move * to the end', 'put * last', 'move * last'], arg: 'app', group: 'Tiles' },
   { id: 'amberx.tiles.reset', label: 'Reset the desktop', address: `${DESKTOP_ADDRESS}/function:tiles-reset`, phrases: ['reset the desktop', 'reset the tiles', 'put the desktop back'], group: 'Tiles' },
+  { id: 'amberx.window.close', label: 'Close a window', address: `${DESKTOP_ADDRESS}/function:window-close`, phrases: ['close *', 'close the * window', 'quit *'], arg: 'app', group: 'Windows' },
+  { id: 'amberx.window.minimize', label: 'Minimize a window', address: `${DESKTOP_ADDRESS}/function:window-minimize`, phrases: ['minimize *', 'minimize the * window', 'put * away'], arg: 'app', group: 'Windows' },
+  { id: 'amberx.window.maximize', label: 'Maximize or restore a window', address: `${DESKTOP_ADDRESS}/function:window-maximize`, phrases: ['maximize *', 'maximize the * window', 'make * full screen'], arg: 'app', group: 'Windows' },
+  { id: 'amberx.windows.fit', label: 'Fit the windows to the screen', address: `${DESKTOP_ADDRESS}/function:windows-fit`, phrases: ['fit the windows', 'fit the windows to the screen', 'tidy the windows'], group: 'Windows' },
+  { id: 'amberx.pin', label: 'Pin an app to the dock', address: `${DESKTOP_ADDRESS}/function:pin`, phrases: ['pin *', 'pin * to the dock', 'keep * in the dock'], arg: 'app', group: 'Dock' },
+  { id: 'amberx.unpin', label: 'Unpin an app from the dock', address: `${DESKTOP_ADDRESS}/function:unpin`, phrases: ['unpin *', 'unpin * from the dock', 'take * out of the dock'], arg: 'app', group: 'Dock' },
 ]);

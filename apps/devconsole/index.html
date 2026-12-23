@@ -15,7 +15,7 @@
   <body>
     <div id="root" class="fx-frame">
       <div class="fx-shell">
-        <main class="fx-main" data-axf-target="view:amberx-desktop">
+        <main class="fx-main" id="amberx-main" data-axf-target="view:amberx-desktop">
           <div class="fx-main__inner fx-stack fx-stack--lg">
             <header class="fx-pagehead">
               <div>
@@ -28,7 +28,13 @@
           </div>
         </main>
       </div>
+      <!-- The dock: pinned and open apps. Windows may use everything above it. -->
+      <div class="fx-frame__menubar">
+        <div class="fx-toolbar" id="amberx-dock" role="toolbar" aria-label="Dock" data-axf-target="view:amberx-desktop/toolbar:dock"></div>
+      </div>
     </div>
+    <!-- Open apps, each in its window, placed by the framework's windows engine (the shell runs it). -->
+    <div id="amberx-windows"></div>
     <div class="fx-toasts" id="amberx-toasts" role="status" aria-live="polite"></div>
     <noscript><p class="fx-empty">AmberX needs JavaScript to draw the desktop.</p></noscript>
   </body>

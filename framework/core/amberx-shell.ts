@@ -8,8 +8,9 @@
  *   commands  every action is a command with an id, a console-control@1 address and spoken phrases, run the same way
  *             by a tap, by voice (`shell.voice`), REST and MCP. A command that is not there answers `not_available`
  *             and breaks nothing.
- *   desktop   its only screen of its own is the AmberX desktop (`amberx-desktop.ts`): a tile per installed app.
- *             Every other screen belongs to an app.
+ *   desktop   its only screen of its own is the AmberX desktop (`amberx-desktop.ts`): an icon per installed app, the
+ *             windows apps open in (the framework's windows engine) and a dock of pinned and open apps (pins kept as
+ *             a dock@1 snapshot, the dock engine's). Every other screen belongs to an app.
  *
  * Apps and plugins plug in with `install` and leave with `uninstall`, which removes everything they added (commands,
  * event listeners, their desktop tile), so nothing of them is left behind. They reach each other only through
@@ -30,8 +31,9 @@
  * The old console does not use this file. Kotlin twin deferred (Android on hold, spec/PORTING.md).
  */
 import {
-  DESKTOP_ADDRESS, DESKTOP_COMMANDS, DESKTOP_DOC, DESKTOP_SCREEN, desktopModel, emptyArrangement, findApp, forgetApp, hideTile, moveTile,
-  normalizeArrangement, showTile, type DesktopArrangement, type DesktopModel,
+  APP_TAB_KIND, DESKTOP_ADDRESS, DESKTOP_COMMANDS, DESKTOP_DOC, DESKTOP_SCREEN, DOCK_DOC, DOCK_GROUP, WINDOW_SIZE, desktopModel, emptyArrangement, findApp,
+  forgetApp, hideTile, moveTile, normalizeArrangement, pinApp, pinnedIds, screenSize, showTile, unpinApp, workspaceModel,
+  type DesktopArrangement, type DesktopModel, type OpenWindow, type WorkspaceModel,
 } from './amberx-desktop';
 import { ENGINE_HOST, type EngineHost } from './amberx-engines';
 import type { AmberxDb } from './amberx-db';
@@ -138,7 +140,7 @@ export interface AmberxShell {
   session(): Promise<AuthState | null>;
   /** the screens the shell owns: the desktop, and only the desktop */
   screens(): string[];
-  /** what is on screen: the desktop (`app: null`) or an app, which draws its own screens */
+  /** what is on screen: the desktop (`app: null`) or the app whose window is on top, which draws its own screens */
   state(): { screen: typeof DESKTOP_SCREEN | 'app'; app: string | null };
   install(app: ShellAppSpec): ShellResult;
   uninstall(id: string): Promise<ShellResult>;
@@ -151,6 +153,8 @@ export interface AmberxShell {
   voice(text: unknown): Promise<ShellResult>;
   on(event: string, fn: (data: unknown) => void): () => void;
   desktop(): Promise<DesktopModel>;
+  /** the open windows and the dock (pinned and open apps), as a port draws them */
+  workspace(): Promise<WorkspaceModel>;
 }
 
 /* ================================================================== helpers */
@@ -208,11 +212,22 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
   // the shell uses its own engines like everyone else: phrases are cleaned and addresses checked by the framework's
   const { cleanPhrase } = engines.get('console-control-voice');
   const { parseAddress } = engines.get('console-control');
+  // the desktop's windows are the framework's: one window manager, an app is the one tab of its floating window
+  const { WindowManager } = engines.get('windows');
+  // the pins are a dock@1 snapshot (one group, a tab per pinned app), written and checked by the dock engine
+  const { serializeDock, restoreDock } = engines.get('dock');
 
   const apps = new Map<string, ShellAppSpec>();
   const commands = new Map<string, ShellCommand & { run: ShellCommandSpec['run'] }>();
   const listeners = new Map<string, Set<{ owner: string; fn: (data: unknown) => void }>>();
-  let active: string | null = null;
+  const wm = new WindowManager(DESKTOP_SCREEN);
+  wm.chromeTop = () => wm.workArea?.y ?? 0;
+  /** app id → the id of its window, in the order they were opened */
+  const windowOf = new Map<string, string>();
+  /** windows the shell maximized itself because the screen was too small for them; a bigger screen gives them back their size */
+  const autoMaximized = new Set<string>();
+  /** the screen a port last reported (`amberx.windows.fit`) */
+  let screen: { width: number; height: number } | null = null;
 
   const storeOf = (owner: string): ShellStore => {
     const the = () => {
@@ -277,10 +292,132 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
     return app;
   };
 
+
+  /* ---------------- windows and the dock ---------------- */
+
+  const specOf = (wid: string | undefined) => (wid ? wm.state.windows.find((w) => w.id === wid) ?? null : null);
+  const openWindows = (): OpenWindow[] => [...windowOf].flatMap(([app, wid]) => {
+    const w = specOf(wid);
+    return w ? [{ app, window: wid, x: w.x, y: w.y, width: w.width, height: w.height, z: w.z, minimized: w.minimized !== null, maximized: w.maximized === true }] : [];
+  });
+  /** The app whose window is on top, or null: the bare desktop. */
+  const focusedApp = (): string | null => {
+    for (const [app, wid] of windowOf) if (wid === wm.state.focused && specOf(wid)?.minimized === null) return app;
+    return null;
+  };
+  /** The room windows have: what the port reported, else nothing known (the engine's own default screen). */
+  const area = () => wm.workArea ?? (wm.viewport ? { x: 0, y: 0, ...wm.viewport } : null);
+  const fitsIn = (size: { width: number; height: number }) => { const a = area(); return !a || (size.width <= a.width && size.height <= a.height); };
+  /** Hand the top to the highest window still showing, or to the desktop. */
+  const focusNext = () => {
+    const next = openWindows().filter((w) => !w.minimized).sort((a, b) => b.z - a.z)[0];
+    wm.focus(next ? next.window : DESKTOP_SCREEN);
+    if (!next) emit('desktop.shown');
+  };
+  const windowArg = (args: Record<string, unknown>) => {
+    const app = appArg(args);
+    const wid = windowOf.get(app.id);
+    if (!wid || !specOf(wid)) throw new ShellError('not_available', `${app.label} is not open`);
+    return { app, wid };
+  };
+  const closeWindow = (appId: string) => {
+    const wid = windowOf.get(appId);
+    if (!wid) return;
+    wm.close(wid); // the engine hands the top to its main window: the next one showing takes it back
+    windowOf.delete(appId);
+    autoMaximized.delete(wid);
+    focusNext();
+  };
+  const closeEveryWindow = () => { for (const app of [...windowOf.keys()]) closeWindow(app); };
+
+  /** Open an app in its window; one that is already open comes back to the top instead of opening twice. */
+  const openWindow = (app: ShellApp) => {
+    const have = windowOf.get(app.id);
+    if (have && specOf(have)) { wm.restore(have); return; }
+    const wid = wm.openFloating([{ id: app.id, title: app.label, kind: APP_TAB_KIND, ...(app.icon ? { icon: app.icon } : {}), closable: false }], app.label, 'floating', WINDOW_SIZE.width, WINDOW_SIZE.height);
+    windowOf.set(app.id, wid);
+    // a screen too small for the window (a phone) gets it filling the screen
+    if (!fitsIn(WINDOW_SIZE)) { wm.maximize(wid); autoMaximized.add(wid); }
+  };
+
+  /** A port says how big the screen is and which part of it windows may use; every window is put back inside it. */
+  const fitWindows = (args: Record<string, unknown>) => {
+    const size = screenSize(args);
+    if (size) {
+      const raw = (args.work && typeof args.work === 'object' ? args.work : {}) as Record<string, unknown>;
+      const inner = screenSize(raw);
+      const at = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v) : 0);
+      const work = inner ? { x: at(raw.x), y: at(raw.y), width: inner.width, height: inner.height } : { x: 0, y: 0, ...size };
+      screen = size;
+      wm.workArea = work;
+      wm.viewport = { width: work.x + work.width, height: work.y + work.height };
+    }
+    const a = area();
+    const top = wm.state.focused;
+    for (const w of openWindows().sort((x, y) => x.z - y.z)) {
+      const spec = specOf(w.window)!;
+      const own = spec.maximized ? spec.restore ?? WINDOW_SIZE : spec;
+      if (!fitsIn(own)) {
+        // too big for this screen: fill it (again, when the screen changed under a maximized window)
+        if (spec.maximized) wm.unmaximize(w.window); else autoMaximized.add(w.window);
+        wm.maximize(w.window);
+      } else if (spec.maximized && autoMaximized.has(w.window)) {
+        wm.unmaximize(w.window);
+        autoMaximized.delete(w.window);
+      } else if (spec.maximized) {
+        wm.unmaximize(w.window);
+        wm.maximize(w.window);
+      }
+      const now = specOf(w.window)!;
+      if (a && !now.maximized) {
+        const x = Math.max(a.x, Math.min(now.x, a.x + a.width - now.width));
+        const y = Math.max(a.y, Math.min(now.y, a.y + a.height - now.height));
+        if (x !== now.x || y !== now.y) wm.moveTo(w.window, x, y);
+      }
+      wm.focus(w.window); // maximizing brings a window up: going bottom to top keeps the order they had
+    }
+    wm.focus(top ?? DESKTOP_SCREEN);
+  };
+
+  const pins = async (): Promise<string[]> => {
+    try { return pinnedIds(restoreDock(await mine.value(DOCK_DOC, null), DESKTOP_SCREEN)?.groups[DOCK_GROUP]?.tabs); } catch (e) {
+      if (e instanceof ShellError && e.code === 'not_available') return [];
+      throw e;
+    }
+  };
+  const savePins = async (list: string[]) => {
+    const by = new Map(installed().map((a) => [a.id, a]));
+    const tabs = list.map((id) => ({ id, title: by.get(id)?.label ?? id, kind: APP_TAB_KIND, ...(by.get(id)?.icon ? { icon: by.get(id)!.icon } : {}), closable: false }));
+    // no pin left = an empty dock: no group, no tree
+    const group = { id: DOCK_GROUP, tabs, active: 0, windowId: DESKTOP_SCREEN };
+    await mine.set(DOCK_DOC, serializeDock(tabs.length ? { tree: { kind: 'leaf', groupId: DOCK_GROUP }, groups: { [DOCK_GROUP]: group } } : { tree: null, groups: {} }));
+  };
+  const workspace = async (): Promise<WorkspaceModel> => workspaceModel(installed(), await pins(), openWindows(), wm.state.focused, screen);
+  const repin = async (list: string[]) => { await savePins(list); return { workspace: await workspace() }; };
+
   /** What each desktop command does. Every id in DESKTOP_COMMANDS has one (checked at start). */
   const desktopRuns: Record<string, ShellCommandSpec['run']> = {
-    'amberx.desktop': () => { active = null; emit('desktop.shown'); return { screen: DESKTOP_SCREEN, address: DESKTOP_ADDRESS }; },
-    'amberx.open': (args) => { const app = appArg(args); active = app.id; emit('app.opened', { id: app.id }); return { app: app.id, label: app.label }; },
+    'amberx.desktop': () => {
+      // show the desktop: every window is put away (it stays open, and in the dock)
+      for (const w of openWindows()) if (!w.minimized) wm.minimize(w.window, 'corner-titlebar');
+      wm.focus(DESKTOP_SCREEN);
+      emit('desktop.shown');
+      return { screen: DESKTOP_SCREEN, address: DESKTOP_ADDRESS };
+    },
+    'amberx.open': (args) => { const app = appArg(args); openWindow(app); emit('app.opened', { id: app.id }); return { app: app.id, label: app.label }; },
+    'amberx.window.close': (args) => { const { app } = windowArg(args); closeWindow(app.id); return { closed: app.id }; },
+    'amberx.window.minimize': (args) => { const { app, wid } = windowArg(args); wm.minimize(wid, 'corner-titlebar'); focusNext(); return { minimized: app.id }; },
+    'amberx.window.maximize': (args) => {
+      const { app, wid } = windowArg(args);
+      if (specOf(wid)?.minimized !== null) wm.restore(wid);
+      wm.toggleMaximize(wid);
+      autoMaximized.delete(wid);
+      wm.focus(wid);
+      return { app: app.id, maximized: specOf(wid)?.maximized === true };
+    },
+    'amberx.windows.fit': (args) => { fitWindows(args); return { windows: openWindows().length, viewport: screen }; },
+    'amberx.pin': async (args) => repin(pinApp(await pins(), appArg(args).id)),
+    'amberx.unpin': async (args) => repin(unpinApp(await pins(), appArg(args).id)),
     'amberx.apps': () => ({ apps: installed().filter((a) => a.kind === 'app') }),
     'amberx.tile.hide': async (args) => rearrange(hideTile(await arrangement(), appArg(args).id)),
     'amberx.tile.show': async (args) => rearrange(showTile(await arrangement(), appArg(args).id)),
@@ -325,7 +462,7 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
     auth.on((s) => {
       if (s.signedIn) { emit('signed.in', { user: s.person!.user, name: s.person!.name, role: s.person!.role }); return; }
       // signed out of axHub is signed out of the shell and of every app: whatever was open is closed
-      active = null;
+      closeEveryWindow();
       emit('signed.out', {});
     });
   }
@@ -367,13 +504,16 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
       try { apps.get(rid)?.stop?.(); } catch { /* its own trouble; it is leaving anyway */ }
       removeOwner(rid);
       apps.delete(rid);
-      if (active === rid) { active = null; emit('desktop.shown'); }
+      closeWindow(rid);
     }
-    // its tile leaves the saved arrangement too; with no store there is nothing saved to clean
+    // its tile leaves the saved arrangement and its pin leaves the dock too; with no store there is nothing saved to clean
     try {
       const saved = await arrangement();
       const next = removed.reduce((a, rid) => forgetApp(a, rid), saved);
       if (next.order.length !== saved.order.length || next.hidden.length !== saved.hidden.length) await mine.set(DESKTOP_DOC, next);
+      const pinned = await pins();
+      const kept = pinned.filter((p) => !removed.includes(p));
+      if (kept.length !== pinned.length) await savePins(kept);
     } catch (e) {
       if (!(e instanceof ShellError && e.code === 'not_available')) return shellFailure('failed', `"${id}" was removed, but its desktop tile could not be cleared: ${e instanceof Error ? e.message : String(e)}`);
     }
@@ -438,7 +578,7 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
     frame: SHELL_FRAME, engines, db, auth,
     session: async () => (auth ? auth.check() : null),
     screens: () => [DESKTOP_SCREEN],
-    state: (): ReturnType<AmberxShell['state']> => ({ screen: active ? 'app' : DESKTOP_SCREEN, app: active }),
+    state: (): ReturnType<AmberxShell['state']> => { const app = focusedApp(); return { screen: app ? 'app' : DESKTOP_SCREEN, app }; },
     install, uninstall,
     apps: installed,
     commands: (owner?: string) => [...commands.values()].filter((c) => !owner || c.owner === owner).map(({ run: _run, ...c }) => c).sort((a, b) => a.id.localeCompare(b.id)),
@@ -446,5 +586,7 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
     on: (event: string, fn: (data: unknown) => void) => on('', event, fn),
     // signed out, the desktop has nothing on it: no app is shown to somebody axHub does not know
     desktop: async () => (auth && !(await auth.check()).signedIn ? desktopModel([], emptyArrangement()) : desktopModel(installed(), await arrangement())),
+    // and no window or dock either
+    workspace: async () => (auth && !(await auth.check()).signedIn ? workspaceModel([], [], []) : workspace()),
   });
 }

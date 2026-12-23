@@ -16,7 +16,8 @@
  * host hands in the assets and the document. Kotlin twin deferred (Android on hold, spec/PORTING.md).
  */
 import { normalizeAppearance } from './engines/appearance';
-import { buttonStyle, containerStyle, popupStyle } from './engines/components';
+import { normalizeIconPack } from './engines/brand-rules.mjs';
+import { buttonStyle, containerStyle, popupStyle, toolbarStyle } from './engines/components';
 import { LAYOUT_VIEWPORTS, layoutVars, normalizeLayout } from './engines/layout';
 import { scaleThemeVars } from './engines/scale';
 import { skinModePair } from './engines/skin-modes.mjs';
@@ -31,8 +32,13 @@ export const HUB_DEFAULT_THEME = Object.freeze({ styleTheme: 'hub', colorTheme: 
 /** Where the shell reads axHub's appearance@1 document, relative to its part of the store. */
 export const LOOK_DOC = 'appearance.json';
 /** The asset types a look is compiled from; a host loads these and no others. */
-export const LOOK_ASSET_TYPES = Object.freeze(['skin', 'color-theme', 'style-theme', 'layout', 'typography', 'density', 'sizing', 'button', 'container', 'popup'] as const);
-/** The shell's own screen is the desktop alone: it has no menu bar, navigation or toolbar, so the layout compiles without them. */
+export const LOOK_ASSET_TYPES = Object.freeze(['skin', 'color-theme', 'style-theme', 'layout', 'typography', 'density', 'sizing', 'button', 'container', 'popup', 'toolbar', 'icon-pack'] as const);
+/** How the dock (the desktop's one toolbar) is drawn when the skin picks no toolbar asset: icons with their labels, the engine's own density and surface. */
+export const DOCK_TOOLBAR_STYLE = Object.freeze({ variant: 'icons-labels' } as const);
+/**
+ * The shell's own screen is the desktop alone: it has no menu bar or navigation, and its one toolbar (the dock) sits
+ * under the layout, not in it, so the layout compiles without them. The dock's own style is compiled below.
+ */
 export const LOOK_NO_CHROME = Object.freeze(['app-menu', 'nav-menu', 'toolbar'] as const);
 export const LOOK_SCHEMES = Object.freeze(['light', 'dark'] as const);
 export type LookScheme = (typeof LOOK_SCHEMES)[number];
@@ -58,6 +64,11 @@ export interface ShellLook {
   attrs: Record<string, string>;
   /** the layout's viewport cut-offs, widest last: a port stamps `attr` on the root while the viewport is that narrow */
   viewports: Array<{ attr: string; maxWidth: number }>;
+  /**
+   * the icons the skin draws with (its icon pack, icon-pack@1): the glyph paths on their grid, for a port that draws
+   * them itself. A skin that names no pack, or one the host does not ship, has no glyphs.
+   */
+  icons: { pack: string | null; style: string; grid: number; stroke: number; linecap: string; glyphs: Record<string, { d: string; fill: boolean }> };
   /** the variables every scheme shares (style, scale, controls) and each scheme's colours */
   vars: { base: VarMap; light: VarMap; dark: VarMap };
 }
@@ -105,7 +116,7 @@ export function shellLook(assets: LookAssets, appearance: unknown = null): Shell
   const button = slot('button');
   const container = slot('container');
   const popup = slot('popup');
-  const controls = [button ? buttonStyle(button as never) : null, container ? containerStyle(container as never) : null, popup ? popupStyle(popup as never) : null];
+  const controls = [button ? buttonStyle(button as never) : null, container ? containerStyle(container as never) : null, popup ? popupStyle(popup as never) : null, toolbarStyle((slot('toolbar') ?? DOCK_TOOLBAR_STYLE) as never)];
   // the layout's size tokens (page padding, content width, viewport cut-offs); a missing layout = the engine's defaults
   const layout = (assets('layout', text(skin.data.layoutTheme))?.data ?? {}) as never;
   const cutoffs = normalizeLayout(layout) as unknown as Record<string, number>;
@@ -119,6 +130,11 @@ export function shellLook(assets: LookAssets, appearance: unknown = null): Shell
   const attrs: Record<string, string> = {};
   for (const c of controls) if (c) { Object.assign(base, c.vars); Object.assign(attrs, c.attrs); }
 
+  const packAsset = assets('icon-pack', text(skin.data.iconPack));
+  const pack = normalizeIconPack(packAsset?.data);
+  const glyphs: ShellLook['icons']['glyphs'] = {};
+  for (const [name, g] of Object.entries(pack.glyphs)) glyphs[name] = { d: g.d, fill: g.fill || pack.style === 'filled' };
+
   return {
     $axf: LOOK_FRAME,
     skin: { id: skin.id, name: skin.name ?? skin.id },
@@ -128,6 +144,7 @@ export function shellLook(assets: LookAssets, appearance: unknown = null): Shell
     styleTheme: style.id,
     attrs,
     viewports: LAYOUT_VIEWPORTS.map((v) => ({ attr: v.attr, maxWidth: cutoffs[v.field] })),
+    icons: { pack: packAsset?.id ?? null, style: pack.style, grid: pack.grid, stroke: pack.stroke, linecap: pack.linecap, glyphs },
     vars: { base, light: colorThemeVars(light.data as never), dark: colorThemeVars(dark.data as never) },
   };
 }

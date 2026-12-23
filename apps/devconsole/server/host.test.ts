@@ -24,6 +24,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ENGINE_IDS } from '../../../framework/core/amberx-engines';
 import { HUB_DEFAULT_THEME, LOOK_ASSET_TYPES, LOOK_DOC, LOOK_FRAME, STARTER_SKIN, lookCss, shellLook } from '../../../framework/core/amberx-look';
+import { DOCK_DOC, WORKSPACE_FRAME } from '../../../framework/core/amberx-desktop';
 import { SHELL_STORE_OWNER, createAmberxShell } from '../../../framework/core/amberx-shell';
 import { loadHostFiles } from './files';
 import { HOST_DOMAIN, HOST_ENV, HOST_FRAME, HOST_PORT, MAX_BODY_BYTES, PAGE_CSP, createHost, wallSign, wallVerify, type HostRequest } from './host';
@@ -155,7 +156,13 @@ async function main() {
   const js = read('apps/devconsole/main.mjs');
   const loaded = [...html.matchAll(/(?:href|src)="([^"]*)"/g)].map((m) => m[1]);
   check('the page loads the base stylesheet, then the look, then its script, and nothing else', loaded.join() === 'axf.css,look.css,main.mjs');
-  check('the page has no inline style or script', !/<style|\\sstyle=|\\son[a-z]+=|<script(?![^>]*\bsrc=)/i.test(html) && !/\.style\b|style\s*=|cssText|innerHTML|insertAdjacentHTML|document\.write/.test(js));
+  // the one thing the script writes on an element is where a window is: `place`, the rectangle and stacking order
+  // the windows engine gave it. Everything else about how the page looks is the stylesheet's.
+  const placeFn = /\nfunction place\(node, w\) \{\n([\s\S]*?)\n\}\n/.exec(js)?.[1] ?? '';
+  const jsRest = js.replace(placeFn, '');
+  check('the page has no inline style or script', !/<style|\\sstyle=|\\son[a-z]+=|<script(?![^>]*\bsrc=)/i.test(html) && !/\.style\b|style\s*=|cssText|innerHTML|insertAdjacentHTML|document\.write/.test(jsRest));
+  const placed = [...placeFn.matchAll(/'([a-z-]+)'/g)].map((m) => m[1]).sort();
+  check('a window is placed where the windows engine put it, and that is all the script sets', placeFn.length > 0 && placed.join() === 'height,left,top,width,z-index' && (placeFn.match(/\.style\./g) ?? []).length === 2 && !/setProperty\((?!side,|'z-index',)/.test(placeFn) && /w\.x.*w\.y.*w\.width.*w\.height/.test(placeFn) && /w\.z\b/.test(placeFn), placed.join());
   // every visual value is a token: no colour, size or font is written in the page or its script
   const literal = /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\(|\b\d+(?:\.\d+)?(?:px|rem|em|pt)\b|font-family|--fx-/i;
   check('the page and its script write no colour, size, font or token', !literal.test(html.replace(/<!--[\s\S]*?-->/g, '')) && !literal.test(js.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')));
@@ -173,6 +180,39 @@ async function main() {
   check('by voice: "open notes" opens the app the tile opens', opened.ok === true && opened.command === 'amberx.open' && pageShell.state().app === 'notes', JSON.stringify(opened));
   const home = JSON.parse((await post('/api/shell/voice', { text: 'go to the desktop' })).body);
   check('by voice: "go to the desktop" is the Desktop button', home.ok === true && home.command === 'amberx.desktop' && pageShell.state().app === null, JSON.stringify(home));
+
+  // the desktop for real: an icon per app, a window per open app, a dock of pinned and open apps
+  const shellNow = async () => JSON.parse((await get('/api/shell')).body);
+  let desk = await shellNow();
+  check('the windows and the dock are the shell\'s own', JSON.stringify(desk.workspace) === JSON.stringify(await pageShell.workspace()) && desk.workspace.$axf === WORKSPACE_FRAME);
+  check('the app opened by voice has a window, put away by "go to the desktop", and is in the dock', desk.workspace.windows.length === 1 && desk.workspace.windows[0].app === 'notes' && desk.workspace.windows[0].minimized === true && desk.workspace.dock.length === 1 && desk.workspace.dock[0].open === true && desk.workspace.focused === null);
+  check('every icon on the desktop is an installed app with the command and address of its button', desk.desktop.tiles.length === 1 && desk.desktop.tiles.every((t: { id: string; command: string; address: string; icon: string }) => t.command === 'amberx.open' && t.address && t.icon));
+  const tapped = JSON.parse((await post('/api/shell/run', { command: 'amberx.open', args: { app: 'notes' } })).body);
+  desk = await shellNow();
+  check('a tap on the icon runs the same command and opens the app in a window on top', tapped.ok === true && desk.workspace.focused === 'notes' && desk.workspace.windows[0].focused === true && desk.workspace.windows[0].minimized === false && desk.state.app === 'notes');
+  const fitPhone = JSON.parse((await post('/api/shell/run', { command: 'amberx.windows.fit', args: { width: 412, height: 915, work: { x: 0, y: 0, width: 412, height: 850 } } })).body);
+  desk = await shellNow();
+  check('the page reports its screen, and on a phone the window fills the room above the dock', fitPhone.ok === true && desk.workspace.viewport.width === 412 && desk.workspace.windows[0].maximized === true && desk.workspace.windows[0].width === 412 && desk.workspace.windows[0].height === 850);
+  const awayByVoice = JSON.parse((await post('/api/shell/voice', { text: 'minimize notes' })).body);
+  check('by voice: "minimize notes" is the window\'s Minimize button', awayByVoice.ok === true && awayByVoice.command === 'amberx.window.minimize' && (await shellNow()).workspace.dock[0].minimized === true);
+  const closedByVoice = JSON.parse((await post('/api/shell/voice', { text: 'close notes' })).body);
+  desk = await shellNow();
+  check('by voice: "close notes" is the window\'s Close button, and an app that is not pinned leaves the dock', closedByVoice.ok === true && closedByVoice.command === 'amberx.window.close' && desk.workspace.windows.length === 0 && desk.workspace.dock.length === 0);
+  // pins are saved on axHub: a shell with a store that keeps what it is given
+  const kept = new Map<string, unknown>();
+  const keepDb = { store: (owner: string) => ({ value: async (rel: string, fallback: unknown = null) => kept.get(`${owner}/${rel}`) ?? fallback, set: async (rel: string, data: unknown) => { kept.set(`${owner}/${rel}`, JSON.parse(JSON.stringify(data))); return null; }, delete: async (rel: string) => { kept.delete(`${owner}/${rel}`); return null; } }) };
+  const pinShell = createAmberxShell({ db: keepDb as never });
+  pinShell.install({ id: 'notes', label: 'Notes', kind: 'app' } as never);
+  const pinHost = createHost({ shell: pinShell, env: (n) => envNow[n], now: () => NOW, page: files.page, assets: files.assets });
+  const pinned = JSON.parse((await pinHost.handle({ method: 'POST', url: '/api/shell/voice', headers: { ...session(), origin: `https://${HOST_DOMAIN}` }, body: JSON.stringify({ text: 'pin notes' }) } as HostRequest)).body);
+  const pinView = JSON.parse((await pinHost.handle({ method: 'GET', url: '/api/shell', headers: session(), body: '' } as HostRequest)).body);
+  check('by voice: "pin notes" keeps the app in the dock while it is closed', pinned.ok === true && pinned.command === 'amberx.pin' && pinView.workspace.dock.length === 1 && pinView.workspace.dock[0].pinned === true && pinView.workspace.dock[0].open === false);
+  check('the pins are one row on axHub: a dock@1 snapshot in the shell\'s part of the store, and nothing else was saved', [...kept.keys()].join() === `${SHELL_STORE_OWNER}/${DOCK_DOC}` && (kept.get(`${SHELL_STORE_OWNER}/${DOCK_DOC}`) as { $axf: string }).$axf === 'dock@1');
+  // the icons are the skin's icon pack, and the page draws only glyphs that pack has
+  const drawn = [...js.matchAll(/icon\('([a-z-]+)'\)/g)].map((m) => m[1]);
+  check('the look hands over the glyphs of the skin\'s icon pack', desk.look.icons.pack === asset('skin', STARTER_SKIN).data.iconPack && Object.keys(desk.look.icons.glyphs).length >= 10 && Object.values(desk.look.icons.glyphs).every((g) => typeof (g as { d: string }).d === 'string'));
+  check('every icon the page draws by name is in that pack, and so is the default app icon', drawn.length >= 3 && [...drawn, 'grid'].every((n) => desk.look.icons.glyphs[n]), drawn.join(', '));
+  check('the dock is a toolbar with an address, and the windows have their own layer', /id="amberx-dock" role="toolbar" aria-label="Dock" data-axf-target="view:amberx-desktop\/toolbar:dock"/.test(html) && /id="amberx-windows"/.test(html) && /id="amberx-main"/.test(html));
 
   const starter = asset('skin', STARTER_SKIN);
   // axHub's default theme is the style theme and the colour theme the framework ships tagged `default`
