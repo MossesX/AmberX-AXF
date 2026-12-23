@@ -10,6 +10,8 @@ width. Two things were not proven, both named under "Not proven".**
 
 Running: container `devconsole` (healthy), image built from main at `f772020e3`, started 23:07 UTC.
 
+Run a second time at 23:42 UTC (rows 1 to 4, 9 and the browser redirect of rows 5 and 6): the same results.
+
 | # | Check | How | Result |
 | --- | --- | --- | --- |
 | 1 | DNS | `dig +short devconsole.amberxai.com` | `31.97.13.252` (the VPS) |
