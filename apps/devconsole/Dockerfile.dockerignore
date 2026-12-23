@@ -7,6 +7,7 @@
 !apps/devconsole/server
 !apps/devconsole/index.html
 !apps/devconsole/main.mjs
+!apps/devconsole/app.manifest.json
 !framework/core
 !framework/schemas
 !framework/ui/axf.css
@@ -21,6 +22,9 @@
 !framework/assets/container
 !framework/assets/popup
 !framework/assets/toolbar
+!framework/assets/app-menu
+!framework/assets/nav-menu
+!framework/assets/nav-style
 !framework/assets/icon-pack
 
 **/node_modules

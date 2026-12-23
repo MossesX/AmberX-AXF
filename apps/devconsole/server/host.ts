@@ -10,7 +10,8 @@
  *   GET  /                  the page (a host given no page answers the shell as data here, as before)
  *   GET  /main.mjs · /axf.css · /look.css   the page's script, the framework's base stylesheet, the look's variables
  *   GET  /api/shell         the shell as data: the desktop, its windows and dock, the installed apps, every command,
- *                           the engine ids, the look
+ *                           the engine ids, the look; with an app registry also the nav and app menu of every open
+ *                           app (`appViews`) and the apps that can be installed (`available`)
  *   POST /api/shell/run     { command, args? }  run a registered command (console-control@1: the same one a tap runs)
  *   POST /api/shell/voice   { text }            run what was said
  *
@@ -23,6 +24,7 @@
  * database the caller hands in. `handle` is a plain function, so the test runs it without a socket.
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { installAddress, type AppRegistry } from '../../../framework/core/amberx-apps';
 import { LOOK_DOC, lookCss, lookSummary, shellLook, type LookAssets, type ShellLook } from '../../../framework/core/amberx-look';
 import { SHELL_STORE_OWNER, type AmberxShell, type ShellResult } from '../../../framework/core/amberx-shell';
 
@@ -78,6 +80,8 @@ export interface HostPage { html: string; script: string; baseCss: string }
 
 export interface HostOptions {
   shell: AmberxShell;
+  /** the app registry (amberx-app@1): apps installed from a manifest get their nav and app menu from it */
+  apps?: AppRegistry;
   /** the page to serve at `/`; none = the host answers data only */
   page?: HostPage;
   /** the assets a look is compiled from (skins, themes, scale and control assets); none = no look */
@@ -142,7 +146,10 @@ function bodyOf(req: HostRequest): Record<string, unknown> | null {
 }
 
 /** The shell as data: what a port draws the desktop from, and everything that can be run. */
-export async function shellView(shell: AmberxShell): Promise<Record<string, unknown>> {
+export async function shellView(shell: AmberxShell, apps?: AppRegistry): Promise<Record<string, unknown>> {
+  const workspace = await shell.workspace();
+  // signed out the shell shows no app; then none is offered either
+  const signedIn = !shell.auth || (await shell.auth.check()).signedIn;
   return {
     $axf: HOST_FRAME,
     ok: true,
@@ -150,8 +157,12 @@ export async function shellView(shell: AmberxShell): Promise<Record<string, unkn
     state: shell.state(),
     screens: shell.screens(),
     desktop: await shell.desktop(),
-    workspace: await shell.workspace(),
+    workspace,
     apps: shell.apps(),
+    ...(apps ? {
+      appViews: apps.views(workspace.windows),
+      available: signedIn ? apps.available().map((m) => ({ id: m.id, name: m.name, ...(m.icon ? { icon: m.icon } : {}), ...(m.description ? { description: m.description } : {}), address: installAddress(m.id) })) : [],
+    } : {}),
     commands: shell.commands(),
     engines: [...shell.engines.ids],
   };
@@ -200,7 +211,7 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
     if (path === '/' || path === '/api/shell') {
       if (method !== 'GET' && method !== 'HEAD') return refuse(405, 'invalid', 'the shell is read with GET');
       const l = await look();
-      return answer(200, { ...(await shellView(o.shell)), ...(l ? { look: lookSummary(l) } : {}) });
+      return answer(200, { ...(await shellView(o.shell, o.apps)), ...(l ? { look: lookSummary(l) } : {}) });
     }
 
     if (path === '/api/shell/run' || path === '/api/shell/voice') {

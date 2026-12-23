@@ -144,6 +144,11 @@ export interface AmberxShell {
   state(): { screen: typeof DESKTOP_SCREEN | 'app'; app: string | null };
   install(app: ShellAppSpec): ShellResult;
   uninstall(id: string): Promise<ShellResult>;
+  /**
+   * Commands of the shell itself that live in a file of their own (the app registry, `amberx-apps.ts`): registered as
+   * `amberx.<id>`, all or none. Only the host holds the shell, so no app or plugin can reach this.
+   */
+  extend(commands: ShellCommandSpec[]): ShellResult;
   apps(): ShellApp[];
   commands(owner?: string): ShellCommand[];
   run(command: string, args?: Record<string, unknown>): Promise<ShellResult>;
@@ -495,6 +500,22 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
     return success(undefined, { app: spec.id, commands: [...commands.values()].filter((c) => c.owner === spec.id).map((c) => c.id) });
   }
 
+  function extend(specs: ShellCommandSpec[]): ShellResult {
+    const list = Array.isArray(specs) ? specs : [];
+    // checked the way an app's commands are, as if the shell were the app
+    const problems = appSpecProblems({ id: 'shell', label: SHELL_ID, commands: list });
+    for (const c of list) if (typeof c?.id === 'string' && commands.has(`${SHELL_ID}.${c.id}`)) problems.push(`command "${SHELL_ID}.${c.id}" is already there`);
+    if (problems.length) return shellFailure('invalid', problems.join('; '));
+    const added: string[] = [];
+    try {
+      for (const c of list) { register(SHELL_ID, c, `${SHELL_ID}.${c.id}`); added.push(`${SHELL_ID}.${c.id}`); }
+    } catch (e) {
+      for (const id of added) commands.delete(id);
+      return shellFailure(e instanceof ShellError ? e.code : 'invalid', e instanceof Error ? e.message : String(e));
+    }
+    return success(undefined, { commands: added });
+  }
+
   async function uninstall(id: string): Promise<ShellResult> {
     const spec = apps.get(id);
     if (!spec) return shellFailure('not_available', `"${id}" is not installed`);
@@ -579,7 +600,7 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
     session: async () => (auth ? auth.check() : null),
     screens: () => [DESKTOP_SCREEN],
     state: (): ReturnType<AmberxShell['state']> => { const app = focusedApp(); return { screen: app ? 'app' : DESKTOP_SCREEN, app }; },
-    install, uninstall,
+    install, uninstall, extend,
     apps: installed,
     commands: (owner?: string) => [...commands.values()].filter((c) => !owner || c.owner === owner).map(({ run: _run, ...c }) => c).sort((a, b) => a.id.localeCompare(b.id)),
     run, match, voice,

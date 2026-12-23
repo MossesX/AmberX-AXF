@@ -17,8 +17,9 @@
  */
 import { normalizeAppearance } from './engines/appearance';
 import { normalizeIconPack } from './engines/brand-rules.mjs';
-import { buttonStyle, containerStyle, popupStyle, toolbarStyle } from './engines/components';
+import { appMenuStyle, buttonStyle, containerStyle, navMenuStyle, popupStyle, toolbarStyle } from './engines/components';
 import { LAYOUT_VIEWPORTS, layoutVars, normalizeLayout } from './engines/layout';
+import { navStyleOutput } from './engines/navstyle';
 import { scaleThemeVars } from './engines/scale';
 import { skinModePair } from './engines/skin-modes.mjs';
 import { spacingOf } from './engines/spacing';
@@ -32,12 +33,35 @@ export const HUB_DEFAULT_THEME = Object.freeze({ styleTheme: 'hub', colorTheme: 
 /** Where the shell reads axHub's appearance@1 document, relative to its part of the store. */
 export const LOOK_DOC = 'appearance.json';
 /** The asset types a look is compiled from; a host loads these and no others. */
-export const LOOK_ASSET_TYPES = Object.freeze(['skin', 'color-theme', 'style-theme', 'layout', 'typography', 'density', 'sizing', 'button', 'container', 'popup', 'toolbar', 'icon-pack'] as const);
+export const LOOK_ASSET_TYPES = Object.freeze(['skin', 'color-theme', 'style-theme', 'layout', 'typography', 'density', 'sizing', 'button', 'container', 'popup', 'toolbar', 'app-menu', 'nav-menu', 'nav-style', 'icon-pack'] as const);
 /** How the dock (the desktop's one toolbar) is drawn when the skin picks no toolbar asset: icons with their labels, the engine's own density and surface. */
 export const DOCK_TOOLBAR_STYLE = Object.freeze({ variant: 'icons-labels' } as const);
 /**
+ * How an app's own menu bar and nav are drawn inside its window (amberx-app@1 makes them from the app's manifest)
+ * when the skin picks no asset for them: the engines' own density and surface, the nav as a list. Only the style of
+ * an app-menu or nav-menu asset is read; what a menu holds is the app's, never an asset's.
+ */
+export const APP_MENU_STYLE = Object.freeze({ menus: [] } as const);
+export const APP_NAV_STYLE = Object.freeze({ style: 'list', sections: [] } as const);
+/**
+ * What a nav colour, size or weight is where the nav style leaves it to the theme: the theme's own token, so every
+ * token the nav reads is filled whatever the style sets.
+ */
+export const NAV_THEME_VARS: Readonly<Record<string, string>> = Object.freeze({
+  '--fx-navs-background': 'var(--fx-surface)',
+  '--fx-navs-text': 'var(--fx-muted)',
+  '--fx-navs-hover': 'var(--fx-surface3)',
+  '--fx-navs-active': 'var(--fx-surface3)',
+  '--fx-navs-active-text': 'var(--fx-text)',
+  '--fx-navs-submenu': 'var(--fx-surface2)',
+  '--fx-navs-accent': 'var(--fx-accent)',
+  '--fx-navs-size': 'var(--fx-type-scale-md)',
+  '--fx-navs-weight': 'var(--fx-type-weights-medium)',
+});
+/**
  * The shell's own screen is the desktop alone: it has no menu bar or navigation, and its one toolbar (the dock) sits
- * under the layout, not in it, so the layout compiles without them. The dock's own style is compiled below.
+ * under the layout, not in it, so the layout compiles without them. The dock's own style, and the style of the menu
+ * bar and nav an app has inside its window, are compiled below.
  */
 export const LOOK_NO_CHROME = Object.freeze(['app-menu', 'nav-menu', 'toolbar'] as const);
 export const LOOK_SCHEMES = Object.freeze(['light', 'dark'] as const);
@@ -116,7 +140,12 @@ export function shellLook(assets: LookAssets, appearance: unknown = null): Shell
   const button = slot('button');
   const container = slot('container');
   const popup = slot('popup');
-  const controls = [button ? buttonStyle(button as never) : null, container ? containerStyle(container as never) : null, popup ? popupStyle(popup as never) : null, toolbarStyle((slot('toolbar') ?? DOCK_TOOLBAR_STYLE) as never)];
+  const controls = [
+    button ? buttonStyle(button as never) : null, container ? containerStyle(container as never) : null, popup ? popupStyle(popup as never) : null,
+    toolbarStyle((slot('toolbar') ?? DOCK_TOOLBAR_STYLE) as never),
+    // an app's menu bar and nav, inside its window
+    appMenuStyle((slot('app-menu') ?? APP_MENU_STYLE) as never), navMenuStyle((slot('nav-menu') ?? APP_NAV_STYLE) as never), navStyleOutput(slot('nav-style') ?? {}),
+  ];
   // the layout's size tokens (page padding, content width, viewport cut-offs); a missing layout = the engine's defaults
   const layout = (assets('layout', text(skin.data.layoutTheme))?.data ?? {}) as never;
   const cutoffs = normalizeLayout(layout) as unknown as Record<string, number>;
@@ -126,6 +155,7 @@ export function shellLook(assets: LookAssets, appearance: unknown = null): Shell
     ...scrollbarVars(style.data as never),
     ...scaleThemeVars({ typography: slot('typography'), density: slot('density'), sizing: slot('sizing') }),
     ...layoutVars(layout, LOOK_NO_CHROME),
+    ...NAV_THEME_VARS,
   };
   const attrs: Record<string, string> = {};
   for (const c of controls) if (c) { Object.assign(base, c.vars); Object.assign(attrs, c.attrs); }

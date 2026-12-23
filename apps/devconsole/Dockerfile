@@ -29,6 +29,8 @@ RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY --from=build /src/apps/devconsole/dist/host.mjs ./host.mjs
 # The page, the framework's base stylesheet and the assets amberx-look@1 compiles (server/files.ts reads them at start).
 COPY apps/devconsole/index.html apps/devconsole/main.mjs framework/ui/axf.css ./web/
+# The app manifests that ship (amberx-app@1): installed on a first start, then as the list saved in Postgres says.
+COPY apps/devconsole/app.manifest.json ./apps/devconsole.json
 COPY framework/assets/skin ./assets/skin
 COPY framework/assets/color-theme ./assets/color-theme
 COPY framework/assets/style-theme ./assets/style-theme
@@ -40,6 +42,9 @@ COPY framework/assets/button ./assets/button
 COPY framework/assets/container ./assets/container
 COPY framework/assets/popup ./assets/popup
 COPY framework/assets/toolbar ./assets/toolbar
+COPY framework/assets/app-menu ./assets/app-menu
+COPY framework/assets/nav-menu ./assets/nav-menu
+COPY framework/assets/nav-style ./assets/nav-style
 COPY framework/assets/icon-pack ./assets/icon-pack
 
 USER node

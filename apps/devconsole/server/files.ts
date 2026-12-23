@@ -6,8 +6,11 @@
  * Read only: this file opens files that ship in the image and never makes or changes one (the container's file
  * system is read-only). Nothing here is data, a setting or a credential; those are rows in Postgres on axHub.
  *
- *   image    <host.mjs's folder>/web/{index.html,main.mjs,axf.css}  and  /assets/<type>/<id>.json
- *   checkout apps/devconsole/{index.html,main.mjs}, framework/ui/axf.css, framework/assets/<type>/<id>.json
+ *   image    <host.mjs's folder>/web/{index.html,main.mjs,axf.css},  /assets/<type>/<id>.json  and  /apps/<id>.json
+ *   checkout apps/devconsole/{index.html,main.mjs,app.manifest.json}, framework/ui/axf.css, framework/assets/<type>/<id>.json
+ *
+ * `apps` are the app manifests the host ships (amberx-app@1), as they were read: the app registry checks them and
+ * installs them on a first start. Which apps are installed afterwards is a row in Postgres, never a file here.
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -15,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { LOOK_ASSET_TYPES, type LookAsset, type LookAssets } from '../../../framework/core/amberx-look';
 import type { HostPage } from './host';
 
-export interface HostFiles { page: HostPage; assets: LookAssets; assetCount: number }
+export interface HostFiles { page: HostPage; assets: LookAssets; assetCount: number; apps: unknown[] }
 
 export function loadHostFiles(): HostFiles {
   const here = dirname(fileURLToPath(import.meta.url));
@@ -35,7 +38,15 @@ export function loadHostFiles(): HostFiles {
       if (a && a.type === type && typeof a.id === 'string' && a.data && typeof a.data === 'object') byRef.set(`${type}/${a.id}`, a);
     }
   }
+  // the app manifests that ship: every file of the image's apps folder, or this app's own in a checkout
+  const appFiles = image
+    ? (existsSync(join(here, 'apps')) ? readdirSync(join(here, 'apps')).filter((n) => n.endsWith('.json')).sort().map((n) => join(here, 'apps', n)) : [])
+    : [resolve(here, '../app.manifest.json')].filter((f) => existsSync(f));
+  const apps: unknown[] = [];
+  for (const f of appFiles) { try { apps.push(JSON.parse(read(f))); } catch { /* not JSON: not a manifest, never offered */ } }
+
   return {
+    apps,
     page: { html: read(join(web, 'index.html')), script: read(join(web, 'main.mjs')), baseCss: read(css) },
     assets: (type, id) => byRef.get(`${type}/${id}`) ?? null,
     assetCount: byRef.size,

@@ -12,6 +12,8 @@
  *     does not reach the shell
  *   - the page is not served to a hub admin only, loads anything but this host's own files, sets a colour, size or
  *     font of its own, or has a button that is not one of the shell's commands (reachable by voice)
+ *   - an app is anything more than a manifest: installing the one this host ships does not give it its icon, window,
+ *     nav, app menu and voice commands, or uninstalling it (asked twice) leaves any of them behind
  *   - the look is not the starter skin made of axHub's default theme, light and dark with every token in both, or
  *     the skin axHub's appearance document names is not the one drawn
  *   - the host, its image or its installer can store data, settings or a credential outside Postgres on axHub: a way
@@ -22,6 +24,7 @@ import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { APP_FRAME, appManifestProblems, appMenuId, appNavId, createAppRegistry } from '../../../framework/core/amberx-apps';
 import { ENGINE_IDS } from '../../../framework/core/amberx-engines';
 import { HUB_DEFAULT_THEME, LOOK_ASSET_TYPES, LOOK_DOC, LOOK_FRAME, STARTER_SKIN, lookCss, shellLook } from '../../../framework/core/amberx-look';
 import { DOCK_DOC, WORKSPACE_FRAME } from '../../../framework/core/amberx-desktop';
@@ -137,6 +140,8 @@ async function main() {
   const hubDb = { store: (owner: string) => ({ value: async (rel: string, fallback: unknown = null) => { asked.push(`${owner}/${rel}`); return saved ?? fallback; }, set: async () => null, delete: async () => null }) };
   const pageShell = createAmberxShell({ db: hubDb as never });
   pageShell.install({ id: 'notes', label: 'Notes', kind: 'app', commands: [{ id: 'add', label: 'Add a note', run: () => ({}) }] } as never);
+  // the page's Install button is the app registry's command
+  createAppRegistry({ shell: pageShell, store: () => null });
   const pageHost = createHost({ shell: pageShell, env: (n) => envNow[n], now: () => NOW, page: files.page, assets: files.assets });
   const get = (url: string, headers: Record<string, string | undefined> = session()) => pageHost.handle({ method: 'GET', url, headers, body: '' } as HostRequest);
 
@@ -286,6 +291,43 @@ async function main() {
   const mainText = read('apps/devconsole/server/main.ts');
   check('the database is amberx-db@1 on the address it is given', mainText.includes('createAmberxDb') && mainText.includes('HOST_ENV.database') && !/postgres(?:ql)?:\/\//.test(mainText));
 
+  /* ------------------------------------------------------------------ an app is a manifest */
+  const shipped = JSON.parse(read('apps/devconsole/app.manifest.json'));
+  check('the host ships its own app as a manifest: a name, an icon and its plugins', files.apps.length === 1 && JSON.stringify(files.apps[0]) === JSON.stringify(shipped) && shipped.$axf === APP_FRAME && appManifestProblems(shipped).length === 0 && shipped.name === 'Dev Console' && Array.isArray(shipped.plugins));
+  check('its icon is a glyph of the skin\'s icon pack', !!asset('icon-pack', asset('skin', STARTER_SKIN).data.iconPack).data.glyphs[shipped.icon]);
+  const appShell = createAmberxShell();
+  const registry = createAppRegistry({ shell: appShell, catalog: files.apps });
+  const appHost = createHost({ shell: appShell, apps: registry, env: (n) => envNow[n], now: () => NOW, page: files.page, assets: files.assets });
+  const appView = async () => JSON.parse((await appHost.handle({ method: 'GET', url: '/api/shell', headers: session(), body: '' } as HostRequest)).body);
+  const appPost = async (url: string, body: unknown) => JSON.parse((await appHost.handle({ method: 'POST', url, headers: { ...session(), origin: `https://${HOST_DOMAIN}` }, body: JSON.stringify(body) } as HostRequest)).body);
+  let av = await appView();
+  check('before it is installed the app is on offer, with the address of its Install button', av.desktop.tiles.length === 0 && av.available.length === 1 && av.available[0].id === shipped.id && av.available[0].name === 'Dev Console' && av.available[0].address === `view:amberx-desktop/button:install-${shipped.id}` && JSON.stringify(av.appViews) === '{}');
+  const installedApp = await appPost('/api/shell/voice', { text: 'install dev console' });
+  av = await appView();
+  check('by voice: "install dev console" is the Install button, and the app gets its desktop icon', installedApp.ok === true && installedApp.command === 'amberx.app.install' && av.desktop.tiles.length === 1 && av.desktop.tiles[0].id === shipped.id && av.desktop.tiles[0].label === 'Dev Console' && av.desktop.tiles[0].icon === shipped.icon && av.available.length === 0, JSON.stringify(installedApp));
+  const namedApp = await appPost('/api/shell/voice', { text: 'dev console' });
+  av = await appView();
+  const mine = av.appViews[shipped.id];
+  check('by voice: saying its name opens it in its own window', namedApp.ok === true && namedApp.command === `${shipped.id}.open` && av.workspace.windows.length === 1 && av.workspace.windows[0].app === shipped.id && av.workspace.focused === shipped.id, JSON.stringify(namedApp));
+  check('the open app comes with its own app menu and nav', !!mine && mine.menu.id === appMenuId(shipped.id) && mine.nav.id === appNavId(shipped.id) && mine.menu.app === shipped.id && mine.nav.app === shipped.id);
+  const menuItems = mine.menu.menus.flatMap((m: { items: Array<{ command: string; address: string; args: { app?: string } }> }) => m.items);
+  const appCommands = new Map<string, { owner: string }>(av.commands.map((c: { id: string; owner: string }) => [c.id, c]));
+  check('the menu is in submenus and holds only what this app has: itself and its window', mine.menu.menus.map((m: { label: string }) => m.label).join() === 'Dev Console,Window' && menuItems.length === 5 && menuItems.every((i: { command: string; args: { app?: string } }) => appCommands.get(i.command)?.owner === shipped.id || (appCommands.get(i.command)?.owner === 'amberx' && i.args.app === shipped.id)), JSON.stringify(mine.menu.menus));
+  check('an app with no plugins has no nav entry: nothing dead is listed', mine.nav.empty === true && mine.nav.sections.length === 0);
+  check('every menu item has an address under the app\'s window', menuItems.every((i: { address: string }) => i.address.startsWith(`${av.workspace.windows[0].address}/button:menu-`)));
+  const menuSaid = await appPost('/api/shell/voice', { text: 'dev console menu' });
+  check('by voice: "dev console menu" answers the same menu', menuSaid.ok === true && JSON.stringify(menuSaid.menu) === JSON.stringify(mine.menu));
+  const askedFirst = await appPost('/api/shell/run', { command: `${shipped.id}.uninstall`, args: {} });
+  check('Uninstall asks first: a single press removes nothing', askedFirst.ok === true && askedFirst.needsConfirm === true && (await appView()).desktop.tiles.length === 1);
+  const removedApp = await appPost('/api/shell/run', { command: `${shipped.id}.uninstall`, args: { confirm: true } });
+  av = await appView();
+  check('the second press uninstalls it: the icon, the window, the menu, the nav and every command of it are gone', removedApp.ok === true && removedApp.leftovers.clean === true && av.desktop.tiles.length === 0 && av.workspace.windows.length === 0 && av.workspace.dock.length === 0 && JSON.stringify(av.appViews) === '{}' && !av.commands.some((c: { owner: string }) => c.owner === shipped.id) && av.apps.length === 0, JSON.stringify(removedApp));
+  check('and it is on offer again; nothing answers to its name', av.available.length === 1 && (await appPost('/api/shell/voice', { text: 'dev console menu' })).ok === false);
+  check('by voice: "confirm uninstall dev console" does the same after installing it again', (await appPost('/api/shell/run', { command: 'amberx.app.install', args: { app: shipped.id } })).ok === true && (await appPost('/api/shell/voice', { text: 'confirm uninstall dev console' })).ok === true && (await registry.leftovers(shipped.id)).clean);
+  check('a host with no app registry answers as before', view.data.appViews === undefined && view.data.available === undefined);
+  check('the page draws the app menu, the nav and the Install button with the framework\'s controls', ['fx-menubar__btn', 'fx-menu__item', 'fx-nav__section', 'view.appViews', 'view.available', 'item.confirm'].every((w) => js.includes(w)));
+  check('the process installs the shipped apps from the registry at start', mainText.includes('createAppRegistry({ shell, catalog: files.apps })') && mainText.includes('apps.restore()'));
+
   const docker = read('apps/devconsole/Dockerfile');
   const instructions = docker.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#'));
   check('the image declares no volume', !instructions.some((l) => /^\s*VOLUME\b/i.test(l)));
@@ -294,6 +336,7 @@ async function main() {
   const ignore = read('apps/devconsole/Dockerfile.dockerignore').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
   check('the build context is closed, then opened for the host and the framework only', ignore[0] === '*' && ignore.filter((l) => l.startsWith('!')).every((l) => /^!(apps\/devconsole\/|framework\/(core|schemas|ui\/axf\.css)$)/.test(l) || LOOK_ASSET_TYPES.some((t) => l === `!framework/assets/${t}`)) && ignore.includes('**/*.env'));
 
+  check('the image carries the app manifest', instructions.includes('COPY apps/devconsole/app.manifest.json ./apps/devconsole.json') && ignore.includes('!apps/devconsole/app.manifest.json'));
   check('the image carries the page, the base stylesheet and every asset type of the look', /COPY apps\/devconsole\/index\.html apps\/devconsole\/main\.mjs framework\/ui\/axf\.css \.\/web\/$/m.test(docker) && LOOK_ASSET_TYPES.every((t) => instructions.includes(`COPY framework/assets/${t} ./assets/${t}`) && ignore.includes(`!framework/assets/${t}`)));
 
   const inst = read('deploy/install-devconsole.sh');
