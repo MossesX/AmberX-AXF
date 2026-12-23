@@ -23,6 +23,9 @@
 !framework/assets/button
 !framework/assets/container
 !framework/assets/popup
+!framework/assets/dialog
+!framework/assets/context-menu
+!framework/assets/tab-group
 !framework/assets/toolbar
 !framework/assets/app-menu
 !framework/assets/nav-menu

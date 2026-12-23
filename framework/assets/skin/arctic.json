@@ -1,0 +1,45 @@
+{
+  "$axf": "asset@1",
+  "type": "skin",
+  "id": "arctic",
+  "name": "Arctic",
+  "version": "1.0.0",
+  "description": "Frosted glass: arctic daylight by day and aurora night after dark, see-through panels, floating shadows and fluid motion.",
+  "author": "AmberX AXF",
+  "tags": [
+    "glass",
+    "cool",
+    "modern",
+    "skin",
+    "preset"
+  ],
+  "data": {
+    "layoutTheme": "canvas-studio",
+    "colorTheme": "arctic-daylight",
+    "colorThemes": {
+      "light": "arctic-daylight",
+      "dark": "aurora-night"
+    },
+    "styleTheme": "glass-pro",
+    "behaviorTheme": "fluid",
+    "assets": {
+      "button": "glass-air",
+      "container": "frosted-glass",
+      "dialog": "glass-air",
+      "popup": "glass-air",
+      "tab-group": "glass-air",
+      "context-menu": "glass-flyout",
+      "toolbar": "minimal-glass",
+      "typography": "standard",
+      "density": "standard",
+      "sizing": "standard"
+    },
+    "preview": {
+      "caption": "Frosted glass over arctic daylight and aurora night."
+    },
+    "extras": {
+      "spacing": "compact"
+    },
+    "iconPack": "amberx-outline"
+  }
+}

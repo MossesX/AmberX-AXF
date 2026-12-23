@@ -13,6 +13,7 @@ here changes the old one.
 | App registration (install, uninstall, each app's nav and app menu) | `framework/core/amberx-apps.ts` |
 | What ships in the image and is read at start (the page, `axf.css`, the look's assets) | `server/files.ts` |
 | The look (amberx-look@1: the starter skin, light and dark) | `framework/core/amberx-look.ts`, `framework/assets/skin/amberx-starter.json` |
+| The ten preset skins and the skin preview (amberx-skin-preview@1) | `framework/assets/skin/`, `framework/core/amberx-skins.ts` |
 | Process (Postgres pool, the shell, one port) | `server/main.ts` |
 | Image | `Dockerfile` (context: the repo root), `Dockerfile.dockerignore` |
 | Installer (container, routing, wall, database) | `deploy/install-devconsole.sh` |
@@ -185,8 +186,8 @@ it: an app is installed and the screen is there, inside its window. It opens fro
   - **Override axHub** (off by default): off, the app wears the look axHub names, like everything on the shell. On, the
     app wears the preset theme picked below, in its own window only (`/look.css` carries it for
     `[data-axf-window="<app>"]`).
-  - **Theme**: the preset themes (`PRESET_SKINS`: the starter skin until the sandbox skins land; they join that list
-    and nothing else changes). Greyed out with a note while the look comes from axHub: it is one or the other.
+  - **Theme**: the ten preset themes (`PRESET_SKINS`, see Skins below), each with a light and a dark side. Greyed out
+    with a note while the look comes from axHub: it is one or the other.
   - **Restore to default**: the app follows axHub again and its pick is forgotten.
 - **This screen**: whether the level toolbar shows.
 
@@ -196,7 +197,7 @@ it: an app is installed and the screen is there, inside its window. It opens fro
 | "close notes settings" / "close settings" | `amberx.settings.close` | Back |
 | "override axhub" / "override axhub for notes" | `amberx.settings.override` | the Override axHub switch |
 | "follow axhub" / "follow axhub for notes" | `amberx.settings.follow` | the same switch, off |
-| "use the starter theme" | `amberx.settings.theme` | a theme card |
+| "use the harbor theme" | `amberx.settings.theme` | a theme card |
 | "reset appearance" | `amberx.settings.reset` | Restore to default |
 | "settings level simple" | `amberx.settings.level` | the level toolbar |
 | "hide the level toolbar" / "show the level toolbar" | `amberx.settings.levelbar` | the Level toolbar switch |
@@ -318,7 +319,7 @@ desktop's own tiles and dock (they have their own commands above), and the edite
 
 ## The look
 
-The shell ships one skin, the starter (`amberx-starter`): plain, made of axHub's default theme (the Hub style theme
+The shell starts on one skin, the starter (`amberx-starter`): plain, made of axHub's default theme (the Hub style theme
 and the Hub Night colours, the two assets every app inherits from axHub) with paper greys for the light scheme. The
 host compiles it with the framework's engines (theme, scale, layout, components) into `/look.css`; the page sets no
 colour, size or font of its own. It follows the device's light / dark setting. Icons are the glyphs of the skin's
@@ -328,6 +329,61 @@ app's menu bar and nav with its app-menu, nav-menu and nav-style (the engines' o
 axHub says which skin is in force: the host reads the appearance@1 document from the shell's part of the store
 (`appearance.json`, a row in Postgres). Its hub-wide skin wins, then its default skin; with no document, or a skin
 this image does not ship, the starter is drawn. A colour theme picked inside the skin pins that scheme.
+
+## Skins
+
+Ten preset skins ship with the framework (`framework/assets/skin/`), each a whole look with a light and a dark colour
+theme. They are the preset themes every app offers in its Appearance settings (`PRESET_SKINS`), and the ones the skin
+preview tries on. No two share a colour theme or a style theme.
+
+| Skin | Light / dark | Style | In a line |
+| --- | --- | --- | --- |
+| Harbor | Harbor / Deep Ocean | Enterprise | crisp business blue |
+| Meadow | Meadow / Forest Night | Humanist | calm reading green, serif headings, roomy lines |
+| Sandstone | Sandstone / Amber Ember | Executive | warm, soft and generous |
+| Rosewood | Rosewood Light / Crimson Dusk | Soft Studio | friendly rose, rounded controls |
+| Arctic | Arctic Daylight / Aurora Night | Glass Pro | frosted glass, floating shadows |
+| Daybreak | Fresh Light / Fresh Dark | Fresh | flat and quick, pill tabs |
+| Sage | Sage Paper / Graphite Mint | Swiss | hard edges, outlines, tight rows |
+| Coral | Coral Studio / Nebula | Soft Touch | big rounded touch targets |
+| Terminal | Linen Slate / Graphite Lime | Sharp Terminal | square, mono, dense |
+| Neon | Glacier / Neon Tide | Geometric | pill shapes, glowing edges, chip tabs |
+
+**The skin preview** (amberx-skin-preview@1, `framework/core/amberx-skins.ts`): the dock's **Skins** button, or say
+"skins". While it is open the whole page wears the skin being tried on, as it ships: the desktop, the dock and every
+window that follows axHub. The preview itself is drawn on the desktop (the windows are put away) and shows every kind
+of element on one screen, the same specimens under every skin: text, buttons, fields, a table, collapsible rows,
+menus, tabs, a dialog, a toolbar and cards. **Device / Light / Dark** shows either side of the skin from any device.
+Closing it puts back the look in force. Nothing is saved by looking.
+
+**Use <skin>** picks the skin tried on: it becomes the shell-wide skin in axHub's appearance@1 document (one row in
+Postgres, the shell's part of the store, `appearance.json`), so the shell and every app that follows axHub wear it.
+**Back to the default** takes the pick away. An app that should wear a different one picks it in its own settings
+(Override axHub, above).
+
+| Say | Command | On the page |
+| --- | --- | --- |
+| "skins" / "skin preview" | `amberx.skins.open` | the dock's Skins |
+| "close the skin preview" | `amberx.skins.close` | Close, the dock's Skins again |
+| "preview the terminal skin" | `amberx.skins.show` | a skin's card |
+| "next skin" / "previous skin" | `amberx.skins.next` / `amberx.skins.previous` | Next / Previous |
+| "preview in dark" / "preview in light" / "preview in device" | `amberx.skins.scheme` | Device / Light / Dark |
+| "use this skin" / "use the coral skin" | `amberx.skins.use` | Use <skin> |
+| "back to the default skin" | `amberx.skins.reset` | Back to the default |
+| "list the skins" | `amberx.skins.list` | (the ten, the one tried on, the one in force) |
+| "sample tab settings" | `amberx.skins.tab` | a sample tab |
+| "sample row network" | `amberx.skins.row` | a collapsible row's Expand / Collapse |
+| "open the view sample menu" / "close the sample menu" | `amberx.skins.menu` | a sample menu |
+| "open the sample dialog" / "close the sample dialog" | `amberx.skins.dialog` | Open it as a dialog / Close |
+| "press the sample button" | `amberx.skins.press` | any specimen button (it says what was pressed; nothing changes) |
+
+Which skin is tried on, which side, and which specimen is open is the running shell's, like its windows: everyone
+looking at this Dev Console sees the same preview, and a restart starts with it closed.
+
+Known gaps: an app that wears its own preset inside a window still gets the page's button, card, tab and dialog
+*variants* where two skins disagree (the stylesheet keys those off the nearest and the root attribute alike); its
+colours, type, spacing and corners are its own. The status chips' tones are the framework's and read plain in every
+skin today. The specimen fields can be typed in, and keep nothing.
 
 ## Who gets in
 
@@ -347,6 +403,7 @@ repo or the image.
 npx -y tsx apps/devconsole/server/host.test.ts        # the host: who gets in, what it answers, the page and the look, nothing stored
 npx -y tsx framework/core/amberx-apps.test.ts         # app registration: a manifest in, everything of it out again
 npx -y tsx framework/core/amberx-edit.test.ts         # edit mode: pick a piece, change it, saved as asset changes on axHub
+npx -y tsx framework/core/amberx-skins.test.ts        # the ten preset skins, and the preview that tries them on
 npx -y tsx framework/core/amberx-edit-land.test.ts    # the selection matrix: check tweaks, land just those; every landed asset in the repo is valid
 node deploy/devconsole-land.test.mjs                  # the landing tick against a stand-in origin: a branch and a pull request, never a merge
 node deploy/sandbox-gate.test.mjs                     # the sandbox gate: every build asked and parked, only the approved commit merges, only a signed answer is recorded

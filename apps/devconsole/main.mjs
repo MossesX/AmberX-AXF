@@ -6,7 +6,8 @@
  * each app's settings screen (amberx-app-settings@1: Appearance with the preset themes and Override axHub),
  * the dock (pinned and open apps), the look in force and edit mode (amberx-edit@1: each open app's menus, nav and
  * layout as they were edited and, while it is on, the pieces that can be tapped and the bar of changes; the
- * selection matrix, amberx-edit-landing@1: every logged tweak with a checkbox, to land just the checked ones). Which windows are open, where they are, which is on top
+ * selection matrix, amberx-edit-landing@1: every logged tweak with a checkbox, to land just the checked ones) and the
+ * skin preview (amberx-skin-preview@1: a preset skin tried on, with every element on one screen). Which windows are open, where they are, which is on top
  * and what is pinned is the shell's to say (the framework's windows and dock engines run there); this page only draws
  * it. Everything pressed is one of the shell's registered commands, sent to `POST /api/shell/run`, the same command
  * voice, REST and MCP run. This file adds no action of its own.
@@ -60,11 +61,17 @@ function stamp() {
   }
 }
 
+/** The attributes the look in force stamped on the root; another look takes away the ones it does not set. */
+let stamped = [];
+
 function applyLook(look) {
   if (!look || typeof look !== 'object') return;
   mode = look.mode === 'light' || look.mode === 'dark' ? look.mode : 'system';
   viewports = Array.isArray(look.viewports) ? look.viewports.filter((v) => v && /^data-fx-[a-z]+$/.test(v.attr) && Number.isFinite(v.maxWidth)) : [];
-  for (const [k, v] of Object.entries(look.attrs ?? {})) if (/^data-fx-[a-z-]+$/.test(k)) root.setAttribute(k, String(v));
+  const attrs = Object.entries(look.attrs ?? {}).filter(([k]) => /^data-fx-[a-z-]+$/.test(k));
+  for (const k of stamped) if (!attrs.some(([name]) => name === k)) root.removeAttribute(k);
+  for (const [k, v] of attrs) root.setAttribute(k, String(v));
+  stamped = attrs.map(([k]) => k);
   if (look.skin?.id) root.setAttribute('data-fx-skin', look.skin.id);
   icons = look.icons && typeof look.icons === 'object' ? look.icons : null;
   stamp();
@@ -119,8 +126,11 @@ function toast(message, tone = 'danger') {
 
 let busy = false;
 
-/** Run one of the shell's commands, then draw what the shell says now. `quiet` = the page's own housekeeping: no toast. */
-async function run(command, args = {}, quiet = false) {
+/**
+ * Run one of the shell's commands, then draw what the shell says now. `quiet` = the page's own housekeeping: no toast.
+ * `say` = what the shell said back is shown too (a specimen of the skin preview: its press is only seen and heard).
+ */
+async function run(command, args = {}, quiet = false, say = false) {
   if (busy) return;
   busy = true;
   if (!quiet) { openMenu = ''; armed = ''; }
@@ -128,6 +138,7 @@ async function run(command, args = {}, quiet = false) {
   try {
     const r = await ask('api/shell/run', { command, args });
     if (!r.ok && !quiet) toast(r.message || 'That did not work.');
+    else if (r.ok && say && typeof r.said === 'string') toast(r.said, 'success');
     await draw();
   } finally {
     busy = false;
@@ -256,6 +267,216 @@ function drawMatrix(w, matrix, commands) {
       el('p', 'fx-text fx-text--sm fx-muted', { role: 'status' }, matrix.hint),
       toolbar,
       ...(matrix.rows.length ? [list] : [])));
+}
+
+/* ------------------------------------------------------------------ the skin preview: every element on one screen */
+
+/** The preview's sample dialog while it is open over the page, as the last draw made it; null otherwise. */
+let skinOverlay = null;
+
+/** A card of the preview: a heading and what it holds. */
+const sampleCard = (kind, label, ...body) => el('section', 'fx-card', { 'aria-label': label, 'data-axf-sample': kind },
+  el('div', 'fx-card__head', {}, el('h3', 'fx-heading', {}, label)),
+  el('div', 'fx-card__body fx-stack', {}, ...body));
+
+/** A field of the preview, in the framework's field: its label, the control, then its hint or error. */
+function sampleField(f) {
+  const id = `amberx-sample-${f.id}`;
+  const common = { id, 'data-axf-target': `${shown.skins.screen.address}/setting:sample-${f.id}`, 'aria-label': f.label };
+  if (f.kind === 'check') {
+    const box = el('input', 'fx-check', { ...common, type: 'checkbox' });
+    box.checked = f.value === true;
+    return el('label', 'fx-checkrow', {}, box, words(f.label));
+  }
+  if (f.kind === 'switch') {
+    const input = el('input', 'fx-switch__input', { ...common, type: 'checkbox', role: 'switch' });
+    input.checked = f.value === true;
+    return el('label', 'fx-switchrow', {},
+      el('span', 'fx-switchrow__text', {}, el('span', 'fx-switchrow__label', {}, f.label), el('span', 'fx-switchrow__hint', {}, f.hint)),
+      el('span', 'fx-switch', {}, input, el('span', 'fx-switch__track', { 'aria-hidden': 'true' }, el('span', 'fx-switch__thumb', {}))));
+  }
+  if (f.kind === 'choice') {
+    const seg = el('div', 'fx-seg', { role: 'radiogroup', 'aria-label': f.label, 'data-axf-target': common['data-axf-target'] });
+    const opts = f.options.map((o) => el('button', `fx-seg__opt${o === f.value ? ' is-on' : ''}`, { type: 'button', role: 'radio', 'aria-checked': String(o === f.value) }, o));
+    // a choice of one: the press moves the pick, here on the page only (a specimen keeps nothing)
+    for (const b of opts) b.addEventListener('click', () => { for (const x of opts) { x.classList.toggle('is-on', x === b); x.setAttribute('aria-checked', String(x === b)); } });
+    seg.append(...opts);
+    return el('div', 'fx-field', {}, el('span', 'fx-field__label', {}, f.label), seg);
+  }
+  let control;
+  if (f.kind === 'select') {
+    control = el('select', 'fx-input fx-field__input', common, ...f.options.map((o) => { const opt = el('option', '', { value: o }, o); opt.selected = o === f.value; return opt; }));
+  } else if (f.kind === 'area') {
+    control = el('textarea', 'fx-input fx-field__input', { ...common, rows: '2' });
+    control.value = f.value;
+  } else {
+    control = el('input', 'fx-input fx-field__input', { ...common, type: 'text', value: f.value, placeholder: f.placeholder });
+    control.disabled = f.disabled === true;
+  }
+  return el('div', `fx-field${f.error ? ' is-error' : ''}`, {},
+    el('label', 'fx-field__label', { for: id }, f.label), control,
+    ...(f.error ? [el('p', 'fx-field__error', { role: 'alert' }, f.error)] : f.hint ? [el('p', 'fx-field__hint', {}, f.hint)] : []));
+}
+
+/**
+ * The skin preview (amberx-skin-preview@1): the preset skins, the one tried on (the whole page wears it), its light
+ * and dark side, and one specimen of every kind of element. Every press is one of the shell's commands; a specimen's
+ * press says what was pressed and changes nothing.
+ */
+function drawSkins(screen, commands) {
+  const s = screen.samples;
+  const group = (label, ...nodes) => el('div', 'fx-toolbar__group', { role: 'group', 'aria-label': label }, ...nodes);
+  const button = (a, className = 'fx-btn fx-btn--quiet', ...children) => actionButton(a, commands, className, {}, ...(children.length ? children : [words(a.label)]));
+  /** A specimen that is pressed: it runs the preview's press command and shows what the shell said back. */
+  const press = commands.get(screen.press.command);
+  const specimen = (kind, id, what, className, attrs, ...children) => {
+    const b = el('button', className, { type: 'button', 'data-axf-target': `${screen.address}/button:sample-${kind}-${id}`, 'data-axf-command': press?.id, ...attrs }, ...children);
+    if (press) b.addEventListener('click', (e) => { e.stopPropagation(); void run(press.id, { what }, false, true); });
+    return b;
+  };
+
+  // a link is an anchor: its press is the specimen's, and it goes nowhere
+  const sampleLink = el('a', 'fx-link', { href: '#', role: 'button', 'data-axf-target': `${screen.address}/button:sample-text-link`, 'data-axf-command': press?.id }, s.text.link);
+  sampleLink.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (press) void run(press.id, { what: 'the link' }, false, true); });
+
+  // the bar: step through the skins, the side shown, pick the one tried on, leave
+  const sides = el('div', 'fx-seg', { role: 'group', 'aria-label': 'Light or dark' });
+  for (const m of screen.schemes) sides.append(actionButton(m, commands, `fx-seg__opt${m.on ? ' is-on' : ''}`, { pressed: m.on }, m.label));
+  const bar = el('div', 'fx-toolbar', { role: 'toolbar', 'aria-label': 'Skin preview', 'data-axf-toolbar': 'skin-preview', 'data-axf-target': screen.bar.address },
+    group('Skins', button(screen.bar.previous), el('span', 'fx-text fx-text--strong', {}, `${screen.skin.name} · ${screen.skin.n} of ${screen.skin.of}`), button(screen.bar.next)),
+    group('Side', sides),
+    group('Pick', ...(screen.bar.use ? [button(screen.bar.use, 'fx-btn fx-btn--primary')] : [el('span', 'fx-chip fx-chip--success', {}, 'In force')]), ...(screen.bar.reset ? [button(screen.bar.reset)] : []), button(screen.bar.close, 'fx-btn')));
+
+  // every preset skin: a choice card each, the one tried on marked
+  const cards = el('div', 'fx-choices', { role: 'radiogroup', 'aria-label': 'Preset skins' });
+  for (const k of screen.skins) {
+    const b = actionButton(k, commands, `fx-choice${k.on ? ' is-active' : ''}`, {},
+      el('span', 'fx-choice__top', {}, el('span', 'fx-choice__title', {}, k.label), ...(k.on ? [el('span', 'fx-choice__tag', {}, 'Trying on')] : k.inForce ? [el('span', 'fx-choice__tag', {}, 'In force')] : [])),
+      el('span', 'fx-choice__text', {}, k.caption));
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(k.on));
+    cards.append(b);
+  }
+
+  const text = sampleCard('text', s.text.label,
+    el('h2', 'fx-heading fx-heading--2', {}, s.text.heading),
+    el('p', 'fx-text', {}, `${s.text.body} `, sampleLink, ' ', el('kbd', 'fx-kbd', {}, s.text.key)),
+    el('p', 'fx-text fx-text--sm fx-muted', {}, s.text.muted),
+    el('p', 'fx-text fx-text--mono', {}, s.text.mono),
+    el('div', 'fx-row fx-row--wrap', {}, ...s.text.chips.map((c) => el('span', `fx-chip${c.tone ? ` fx-chip--${c.tone}` : ''}`, {}, c.label)), el('span', 'fx-badge', {}, '12')));
+
+  const buttons = sampleCard('buttons', s.buttons.label, el('div', 'fx-row fx-row--wrap', {}, ...s.buttons.items.map((b) => {
+    const node = specimen('button', b.id, b.label, `fx-btn fx-btn--${b.tone}${b.small ? ' fx-btn--sm' : ''}`, {}, ...parts(b.icon ? icon(b.icon) : null, words(b.label)));
+    node.disabled = b.disabled === true;
+    return node;
+  })));
+
+  const fields = sampleCard('fields', s.fields.label, el('div', 'fx-grid', {}, ...s.fields.items.map((f) => sampleField(f))));
+
+  const table = el('table', 'fx-table', {}, el('thead', '', {}, el('tr', '', {}, ...s.tables.columns.map((c) => el('th', '', { scope: 'col' }, c)))));
+  const body = el('tbody', '', {});
+  for (const r of s.tables.rows) {
+    body.append(el('tr', r.selected ? 'is-selected' : '', { 'data-axf-row': r.id, 'aria-selected': r.selected ? 'true' : undefined },
+      ...r.cells.map((c, i) => el('td', '', {}, i === 2 ? el('span', `fx-chip${r.tone ? ` fx-chip--${r.tone}` : ''}`, {}, c) : c))));
+  }
+  table.append(body);
+  const tables = sampleCard('tables', s.tables.label, el('div', 'fx-tablewrap', {}, table));
+
+  // collapsible rows: the framework's collapsible card, folded and opened by the shell's command
+  const rows = sampleCard('rows', s.rows.label, ...screen.rows.map((r) => {
+    const item = s.rows.items.find((x) => x.id === r.id);
+    return el('section', 'fx-card', { 'aria-label': r.label, 'data-fx-collapsible': r.on ? 'open' : 'closed', 'data-axf-sample-row': r.id },
+      el('div', 'fx-card__head', {}, el('h3', 'fx-heading', {}, r.label),
+        actionButton(r, commands, 'fx-btn fx-btn--ghost fx-card__toggle', {}, words(r.on ? 'Collapse' : 'Expand'))),
+      ...(r.on ? [el('div', 'fx-card__body', {}, el('p', 'fx-text', {}, item.detail))] : []));
+  }));
+  for (const b of rows.querySelectorAll('.fx-card__toggle')) b.setAttribute('aria-expanded', String(b.closest('[data-fx-collapsible]').getAttribute('data-fx-collapsible') === 'open'));
+
+  // menus: a menu bar, and the open menu's items under it
+  const menubar = el('div', 'fx-menubar__menus', { role: 'menubar', 'aria-label': 'Sample menu' });
+  for (const m of screen.menus) {
+    const b = actionButton(m, commands, `fx-menubar__btn${m.on ? ' is-open' : ''}`, {}, m.label);
+    b.setAttribute('role', 'menuitem');
+    b.setAttribute('aria-haspopup', 'menu');
+    b.setAttribute('aria-expanded', String(m.on));
+    menubar.append(el('div', 'fx-menubar__item', {}, b));
+  }
+  const openMenuOf = s.menus.items.find((m) => screen.menus.some((x) => x.on && x.id === m.id));
+  const menuNodes = [el('div', 'fx-menubar', {}, menubar)];
+  if (openMenuOf) {
+    const list = el('ul', 'fx-menu', { role: 'menu', 'aria-label': openMenuOf.label });
+    for (const item of openMenuOf.items) {
+      if (item.separator) { list.append(el('li', 'fx-menu__sep', { role: 'separator' })); continue; }
+      const b = specimen('menu', `${openMenuOf.id}-${item.id}`, `${openMenuOf.label}, ${item.label}`, `fx-menu__item${item.checked ? ' is-checked' : ''}`, { role: item.checked === undefined ? 'menuitem' : 'menuitemcheckbox', 'aria-checked': item.checked === undefined ? undefined : String(item.checked) },
+        ...parts(item.checked === undefined ? null : el('span', 'fx-menu__check', { 'aria-hidden': 'true' }, ...parts(item.checked ? icon('check') : null)),
+          el('span', 'fx-menu__label', {}, item.label),
+          item.key ? el('kbd', 'fx-kbd', {}, item.key) : null,
+          item.submenu ? el('span', 'fx-menu__chevron', { 'aria-hidden': 'true' }, '›') : null));
+      b.disabled = item.disabled === true;
+      list.append(el('li', 'fx-menu__li', { role: 'none' }, b));
+    }
+    menuNodes.push(el('div', 'fx-popover', {}, list));
+  }
+  const menus = sampleCard('menus', s.menus.label, ...menuNodes);
+
+  // tabs: a row of tabs and the body of the one picked
+  const tabRow = el('div', 'fx-tabs', { role: 'tablist', 'aria-label': 'Sample tabs', 'data-axf-tab-group': 'skin-preview-sample', 'data-fx-ctx-target': 'tab-group' });
+  for (const t of screen.tabs) {
+    const item = s.tabs.items.find((x) => x.id === t.id);
+    const b = actionButton(t, commands, `fx-tab${t.on ? ' is-active' : ''}`, {}, ...parts(el('span', 'fx-tab__text', {}, t.label), item.badge ? el('span', 'fx-tab__badge', {}, String(item.badge)) : null));
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', String(t.on));
+    if (item.disabled) b.disabled = true;
+    tabRow.append(b);
+  }
+  const tabs = sampleCard('tabs', s.tabs.label, tabRow, el('p', 'fx-text', { role: 'tabpanel' }, s.tabs.items.find((x) => x.id === screen.tab)?.body ?? ''));
+
+  // a dialog, as it looks; the button opens it over the screen the way a real one does
+  const dialogBox = (address) => el('div', 'fx-dialog', { role: 'dialog', 'aria-label': s.dialogs.title, 'data-axf-target': address },
+    el('div', 'fx-dialog__head', {}, el('h2', 'fx-heading', {}, s.dialogs.title)),
+    el('div', 'fx-dialog__body fx-stack', {}, el('p', 'fx-text', {}, s.dialogs.body),
+      el('div', 'fx-row fx-row--end', {},
+        specimen('dialog', 'cancel', s.dialogs.cancel, 'fx-btn fx-btn--neutral', {}, words(s.dialogs.cancel)),
+        specimen('dialog', 'confirm', s.dialogs.confirm, 'fx-btn fx-btn--danger', {}, words(s.dialogs.confirm)))));
+  const dialogs = sampleCard('dialogs', s.dialogs.label, dialogBox(`${screen.address}/dialog:sample`), el('div', 'fx-row', {}, button(screen.dialog, 'fx-btn')));
+
+  // a toolbar: a group of buttons and a choice of one
+  const toolbar = el('div', 'fx-toolbar', { role: 'toolbar', 'aria-label': 'Sample toolbar', 'data-axf-toolbar': 'skin-preview-sample', 'data-axf-target': `${screen.address}/toolbar:sample` });
+  for (const g of s.toolbars.groups) {
+    if (g.items) toolbar.append(group(g.label, ...g.items.map((i) => specimen('toolbar', i.id, i.label, 'fx-btn fx-btn--quiet', { title: i.label }, ...parts(icon(i.icon), words(i.label))))));
+    if (g.choices) {
+      const seg = el('div', 'fx-seg', { role: 'group', 'aria-label': g.label });
+      seg.append(...g.choices.map((c) => specimen('toolbar', c.id, c.label, `fx-seg__opt${c.on ? ' is-on' : ''}`, { 'aria-pressed': String(c.on) }, c.label)));
+      toolbar.append(group(g.label, seg));
+    }
+  }
+  const toolbars = sampleCard('toolbars', s.toolbars.label, toolbar);
+
+  const cardsOf = sampleCard('cards', s.cards.label, el('div', 'fx-grid', {}, ...s.cards.items.map((c) => {
+    if (c.kind === 'note') return el('div', `fx-note${c.tone ? ` is-${c.tone}` : ''}`, { role: 'note' }, el('div', 'fx-note__body', {}, el('p', 'fx-text fx-text--strong', {}, c.title), el('p', 'fx-text', {}, c.body)));
+    if (c.kind === 'empty') return el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, el('p', 'fx-empty', {}, c.body)));
+    if (c.kind === 'toast') return el('div', 'fx-toast fx-toast--success', { role: 'status' }, el('div', 'fx-toast__text', {}, el('span', 'fx-text fx-text--strong', {}, c.title), el('span', 'fx-text', {}, c.body)));
+    return el('section', 'fx-card', { 'aria-label': c.title },
+      el('div', 'fx-card__head', {}, el('h3', 'fx-heading', {}, c.title), el('div', 'fx-card__actions', {}, specimen('card', c.id, c.action, 'fx-btn fx-btn--sm fx-btn--neutral', {}, words(c.action)))),
+      el('div', 'fx-card__body', {}, el('p', 'fx-text', {}, c.body)));
+  })));
+
+  const nodes = [
+    el('div', 'fx-stack fx-stack--sm', {},
+      el('h2', 'fx-heading fx-heading--3', {}, `${screen.title}: ${screen.skin.name}`),
+      el('p', 'fx-text', {}, screen.skin.description),
+      el('p', 'fx-text fx-text--sm fx-muted', { role: 'status' }, `${screen.hint} Light: ${screen.skin.themes.light}. Dark: ${screen.skin.themes.dark}. Style: ${screen.skin.styleTheme}.`)),
+    bar, cards, text, buttons, fields, tables, rows, menus, tabs, dialogs, toolbars, cardsOf,
+  ];
+  // the sample dialog over the screen: the framework's backdrop and dialog, closed by its own button
+  // (drawn over the whole page, beside the windows, so nothing the preview sits in can clip or misplace it)
+  skinOverlay = null;
+  if (screen.dialog.on) {
+    const box = dialogBox(`${screen.address}/dialog:sample-open`);
+    box.querySelector('.fx-dialog__head').append(button(screen.dialog, 'fx-btn fx-btn--ghost', ...parts(icon('x'), words('Close'))));
+    skinOverlay = el('div', 'fx-backdrop', { 'data-axf-sample-dialog': 'open' }, box);
+  }
+  return [el('div', 'fx-stack fx-stack--lg', { 'data-axf-target': screen.address, 'data-axf-skin-preview': screen.skin.id }, ...nodes)];
 }
 
 /* ------------------------------------------------------------------ the desktop: an icon per app */
@@ -532,6 +753,9 @@ function drawDock(view, commands) {
   // edit mode (amberx-edit@1): one press flips it; on, every piece of an open app's screen can be tapped and changed
   const toggle = view.edit?.toggle;
   if (toggle) group.append(commandButton(commands.get(toggle.command), toggle.args, toggle.on ? 'fx-btn fx-btn--primary' : 'fx-btn fx-btn--quiet', { address: toggle.address, title: toggle.hint, label: toggle.on ? 'Edit mode is on: leave it' : 'Edit mode', pressed: toggle.on }, ...parts(icon('layers'), words(toggle.label))));
+  // the skin preview (amberx-skin-preview@1): one press opens it on the desktop, another closes it
+  const skins = view.skins?.toggle;
+  if (skins) group.append(commandButton(commands.get(skins.command), skins.args, skins.on ? 'fx-btn fx-btn--primary' : 'fx-btn fx-btn--quiet', { address: skins.address, title: skins.hint, label: skins.on ? 'The skin preview is open: close it' : 'Skins', pressed: skins.on }, ...parts(icon('star'), words(skins.label))));
   const apps = el('div', 'fx-toolbar__group', { role: 'group', 'aria-label': 'Pinned and open apps' });
   for (const item of view.workspace.dock) {
     // the app on top goes away on a second press, like any dock; every other press opens it or brings it back
@@ -585,9 +809,12 @@ function paint() {
   applyLook(view.look);
   refreshLook(view.lookKey);
   const commands = new Map(view.commands.map((c) => [c.id, c]));
-  area.replaceChildren(...drawIcons(view, commands));
+  // the desktop's icons, or, while it is open, the skin preview in their place
+  const icons = drawIcons(view, commands);
+  skinOverlay = null;
+  area.replaceChildren(...(view.skins?.screen ? drawSkins(view.skins.screen, commands) : icons));
   $('amberx-dock').replaceChildren(...drawDock(view, commands));
-  $('amberx-windows').replaceChildren(...view.workspace.windows.filter((w) => !w.minimized).map((w) => drawWindow(view, commands, w)));
+  $('amberx-windows').replaceChildren(...view.workspace.windows.filter((w) => !w.minimized).map((w) => drawWindow(view, commands, w)), ...(skinOverlay ? [skinOverlay] : []));
   fit(view, commands);
 }
 

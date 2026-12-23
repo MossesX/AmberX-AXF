@@ -1,0 +1,45 @@
+{
+  "$axf": "asset@1",
+  "type": "skin",
+  "id": "terminal",
+  "name": "Terminal",
+  "version": "1.0.0",
+  "description": "Developer console: linen slate by day and graphite lime after dark, square corners, mono headings, dense rows and hard shadows.",
+  "author": "AmberX AXF",
+  "tags": [
+    "developer",
+    "mono",
+    "dense",
+    "skin",
+    "preset"
+  ],
+  "data": {
+    "layoutTheme": "classic-ide",
+    "colorTheme": "linen-slate",
+    "colorThemes": {
+      "light": "linen-slate",
+      "dark": "graphite-lime"
+    },
+    "styleTheme": "sharp-terminal",
+    "behaviorTheme": "instant",
+    "assets": {
+      "button": "terminal",
+      "container": "terminal",
+      "dialog": "terminal",
+      "popup": "terminal",
+      "tab-group": "terminal",
+      "context-menu": "developer-tools",
+      "toolbar": "developer-ops",
+      "typography": "compact",
+      "density": "dense",
+      "sizing": "compact"
+    },
+    "preview": {
+      "caption": "Square, mono and dense: linen slate and graphite lime."
+    },
+    "extras": {
+      "spacing": "tight"
+    },
+    "iconPack": "pack-053"
+  }
+}

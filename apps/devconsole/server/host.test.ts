@@ -35,7 +35,8 @@ import { EDIT_COMMANDS, EDIT_DOC, EDIT_FRAME, createAppEdit, pieceIds } from '..
 import { LAND_COMMANDS, LAND_FRAME, LAND_TABLE, LAND_TYPES, createEditLand } from '../../../framework/core/amberx-edit-land';
 import { ENGINE_IDS } from '../../../framework/core/amberx-engines';
 import { validateAsset } from '../../../framework/core/validate';
-import { HUB_DEFAULT_THEME, LOOK_ASSET_TYPES, LOOK_DOC, LOOK_FRAME, STARTER_SKIN, lookCss, shellLook } from '../../../framework/core/amberx-look';
+import { HUB_DEFAULT_THEME, LOOK_ASSET_TYPES, LOOK_DOC, LOOK_FRAME, STARTER_SKIN, lookCss, previewLook, shellLook } from '../../../framework/core/amberx-look';
+import { SKIN_COMMANDS, SKIN_PREVIEW_FRAME, createSkinPreview } from '../../../framework/core/amberx-skins';
 import { APP_SETTINGS_DOC, APP_SETTINGS_FRAME, APP_SETTING_KEYS, PRESET_SKINS, appSettingsOwner, createAppSettings } from '../../../framework/core/amberx-settings';
 import { DOCK_DOC, WORKSPACE_FRAME } from '../../../framework/core/amberx-desktop';
 import { SHELL_STORE_OWNER, createAmberxShell } from '../../../framework/core/amberx-shell';
@@ -380,7 +381,7 @@ async function main() {
   sv = await setView();
   const devScreen = sv.appSettings[shipped.id];
   check('by voice: "dev console settings" opens the app\'s own settings screen in its window', setOpened.ok === true && setOpened.command === 'amberx.settings.open' && devScreen?.$axf === APP_SETTINGS_FRAME && devScreen.open === true && sv.workspace.focused === shipped.id, JSON.stringify(setOpened));
-  check('its first section is Appearance: Override axHub, then the preset themes (the starter skin for now)', devScreen.sections[0].id === 'appearance' && devScreen.sections[0].settings.map((s: { key: string }) => s.key).join() === `${APP_SETTING_KEYS.override},${APP_SETTING_KEYS.theme}` && devScreen.sections[0].settings[1].options.map((x: { id: string }) => x.id).join() === PRESET_SKINS.join() && PRESET_SKINS.join() === STARTER_SKIN);
+  check('its first section is Appearance: Override axHub, then the ten preset themes', devScreen.sections[0].id === 'appearance' && devScreen.sections[0].settings.map((s: { key: string }) => s.key).join() === `${APP_SETTING_KEYS.override},${APP_SETTING_KEYS.theme}` && devScreen.sections[0].settings[1].options.map((x: { id: string }) => x.id).join() === PRESET_SKINS.join() && PRESET_SKINS.length === 10 && !PRESET_SKINS.includes(STARTER_SKIN));
   check('it has the level toolbar', devScreen.levelBar === true && devScreen.levels.map((l: { label: string }) => l.label).join() === 'Simple,Basic,Developer,Administrator');
   const setCommands = new Map<string, { phrases: string[]; address: string }>(sv.commands.map((c: { id: string }) => [c.id, c]));
   const setPresses = [devScreen.close, ...devScreen.levels, ...devScreen.sections.flatMap((s: { reset?: unknown; settings: Array<{ flip?: unknown; options?: unknown[] }> }) => [...(s.reset ? [s.reset] : []), ...s.settings.flatMap((i) => [...(i.flip ? [i.flip] : []), ...(i.options ?? [])])])] as Array<{ command: string; address: string }>;
@@ -390,14 +391,14 @@ async function main() {
   const tapped2 = await setPost('/api/shell/run', devScreen.sections[0].settings[0].flip);
   sv = await setView();
   check('a flip of Override axHub is saved under the app\'s own owner on axHub, and nowhere else', tapped2.ok === true && settingRows().join() === `${appSettingsOwner(shipped.id)}/${APP_SETTINGS_DOC}` && JSON.stringify(rows.get(settingRows()[0])) === JSON.stringify({ [APP_SETTING_KEYS.override]: true }), settingRows().join());
-  check('the app now wears its own theme, and the page is told the look changed', sv.appLooks[shipped.id].skin.id === STARTER_SKIN && sv.appLooks[shipped.id].source === 'app' && sv.appSettings[shipped.id].skin === STARTER_SKIN && sv.lookKey.includes(`${shipped.id}=${STARTER_SKIN}`) && !sv.appLooks.notes);
+  check('the app now wears its own theme, and the page is told the look changed', sv.appLooks[shipped.id].skin.id === PRESET_SKINS[0] && sv.appLooks[shipped.id].source === 'app' && sv.appSettings[shipped.id].skin === PRESET_SKINS[0] && sv.lookKey.includes(`${shipped.id}=${PRESET_SKINS[0]}`) && !sv.appLooks.notes);
   // axHub names another skin: everything follows it but the window of the app that overrides
   rows.set(`${SHELL_STORE_OWNER}/${LOOK_DOC}`, { $axf: 'appearance@1', defaultSkin: { id: 'clinic' } });
   const css2 = await setCss();
   const scopeAt = css2.indexOf(`[data-axf-window="${shipped.id}"]`);
   const clinicBg = asset('color-theme', asset('skin', 'clinic').data.colorThemes.light).data.tokens.bg;
-  const starterBg = asset('color-theme', asset('skin', STARTER_SKIN).data.colorThemes.light).data.tokens.bg;
-  check('axHub\'s skin is drawn everywhere, and the overriding app\'s preset in its own window only', scopeAt > 0 && css2.slice(0, scopeAt).includes(`--fx-bg: ${clinicBg};`) && css2.slice(scopeAt).includes(`--fx-bg: ${starterBg};`) && !css2.slice(scopeAt).includes(':root') && !css2.includes('[data-axf-window="notes"]') && (await setView()).look.skin.id === 'clinic');
+  const ownBg = asset('color-theme', asset('skin', PRESET_SKINS[0]).data.colorThemes.light).data.tokens.bg;
+  check('axHub\'s skin is drawn everywhere, and the overriding app\'s preset in its own window only', scopeAt > 0 && css2.slice(0, scopeAt).includes(`--fx-bg: ${clinicBg};`) && css2.slice(scopeAt).includes(`--fx-bg: ${ownBg};`) && !css2.slice(scopeAt).includes(':root') && !css2.includes('[data-axf-window="notes"]') && (await setView()).look.skin.id === 'clinic');
   const followed = await setPost('/api/shell/voice', { text: 'follow axhub' });
   check('by voice: "follow axhub" switches it off: the row is gone and the window follows axHub again', followed.ok === true && followed.command === 'amberx.settings.follow' && settingRows().length === 0 && !(await setCss()).includes('data-axf-window') && JSON.stringify((await setView()).appLooks) === '{}');
   await setPost('/api/shell/run', { command: 'amberx.settings.override', args: { app: shipped.id, on: true } });
@@ -489,6 +490,45 @@ async function main() {
   check('uninstalling the app removes its landings', landRows().length === 0 && (await editLand.leftovers(shipped.id)).clean);
   check('the process switches edit mode on for every app', mainText.includes('createAppEdit({ shell, apps, settings, landed:') && mainText.includes('createHost({ shell, apps, settings, edit,'));
   check('a host with no edit mode answers as before', view.data.edit === undefined && sv.edit === undefined);
+
+  /* ------------------------------------------------------------------ the skin preview: a preset tried on, every element on one screen */
+  const skinRows = new Map<string, unknown>();
+  const skinDb = { store: (owner: string) => ({ value: async (rel: string, fallback: unknown = null) => skinRows.get(`${owner}/${rel}`) ?? fallback, set: async (rel: string, data: unknown) => { skinRows.set(`${owner}/${rel}`, JSON.parse(JSON.stringify(data))); return null; }, delete: async (rel: string) => { skinRows.delete(`${owner}/${rel}`); return null; } }) };
+  const skinShell = createAmberxShell({ db: skinDb as never });
+  const skinSettings = createAppSettings({ shell: skinShell, assets: files.assets });
+  const skinApps = createAppRegistry({ shell: skinShell, catalog: files.apps });
+  await skinApps.restore();
+  const skinPreview = createSkinPreview({ shell: skinShell, assets: files.assets });
+  const skinHost = createHost({ shell: skinShell, apps: skinApps, settings: skinSettings, skins: skinPreview, env: (n) => envNow[n], now: () => NOW, page: files.page, assets: files.assets });
+  const skinView = async () => JSON.parse((await skinHost.handle({ method: 'GET', url: '/api/shell', headers: session(), body: '' } as HostRequest)).body);
+  const skinCss = async () => (await skinHost.handle({ method: 'GET', url: '/look.css?turn=2', headers: session(), body: '' } as HostRequest)).body;
+  const skinPost = async (url: string, body: unknown) => JSON.parse((await skinHost.handle({ method: 'POST', url, headers: { ...session(), origin: `https://${HOST_DOMAIN}` }, body: JSON.stringify(body) } as HostRequest)).body);
+  let kv = await skinView();
+  const key0 = kv.lookKey;
+  const rowsBefore = [...skinRows.keys()].sort().join();
+  check('the shell is told of the skin preview: closed, with the dock\'s Skins button and the skin in force', kv.skins?.$axf === SKIN_PREVIEW_FRAME && kv.skins.open === false && kv.skins.screen === null && kv.skins.toggle.command === `amberx.${SKIN_COMMANDS.open}` && kv.skins.inForce.id === STARTER_SKIN && kv.look.skin.id === STARTER_SKIN);
+  const skinTap = await skinPost('/api/shell/run', { command: kv.skins.toggle.command, args: kv.skins.toggle.args });
+  kv = await skinView();
+  check('a press on Skins opens the preview: the page wears the skin tried on, and is told the look changed', skinTap.ok === true && kv.skins.open === true && kv.skins.screen.skin.id === PRESET_SKINS[0] && kv.look.skin.id === PRESET_SKINS[0] && kv.look.source === 'preview' && kv.lookKey !== key0 && kv.skins.inForce.id === STARTER_SKIN);
+  check('/look.css is the skin tried on, as it ships', (await skinCss()) === lookCss(previewLook(files.assets, PRESET_SKINS[0]!, 'system')!) && (await skinCss()) !== lookCss(shellLook(files.assets, null)));
+  check('the preview holds every kind of element the step names', ['buttons', 'fields', 'tables', 'rows', 'menus', 'tabs', 'dialogs', 'toolbars', 'cards'].every((k) => Object.keys(kv.skins.screen.samples).includes(k)) && kv.skins.screen.skins.length === 10);
+  const skinSaid = await skinPost('/api/shell/voice', { text: 'preview the neon skin' });
+  const skinDark = await skinPost('/api/shell/voice', { text: 'preview in dark' });
+  kv = await skinView();
+  const neonDark = asset('color-theme', asset('skin', 'neon').data.colorThemes.dark).data.tokens.bg;
+  check('by voice: "preview the neon skin", then "preview in dark": the page wears Neon\'s dark side only', skinSaid.ok === true && skinSaid.command === `amberx.${SKIN_COMMANDS.show}` && skinDark.ok === true && kv.look.skin.id === 'neon' && kv.look.mode === 'dark' && (await skinCss()).includes(`--fx-bg: ${neonDark};`) && !(await skinCss()).includes('@media'));
+  check('nothing was saved by looking', [...skinRows.keys()].sort().join() === rowsBefore && !skinRows.has(`${SHELL_STORE_OWNER}/${LOOK_DOC}`));
+  const skinUsed = await skinPost('/api/shell/run', kv.skins.screen.bar.use);
+  check('Use saves the pick in axHub\'s appearance document, the shell\'s own row, and nowhere else', skinUsed.ok === true && [...skinRows.keys()].filter((k) => !rowsBefore.split(',').includes(k)).join() === `${SHELL_STORE_OWNER}/${LOOK_DOC}` && (skinRows.get(`${SHELL_STORE_OWNER}/${LOOK_DOC}`) as { skin: { id: string } }).skin.id === 'neon');
+  const skinShut = await skinPost('/api/shell/voice', { text: 'close the skin preview' });
+  kv = await skinView();
+  check('closing the preview puts the look in force back: now the skin that was picked, following the device', skinShut.ok === true && kv.skins.open === false && kv.look.skin.id === 'neon' && kv.look.source === 'axhub' && kv.look.mode === 'system' && (await skinCss()) === lookCss(shellLook(files.assets, skinRows.get(`${SHELL_STORE_OWNER}/${LOOK_DOC}`))));
+  const skinBack = await skinPost('/api/shell/voice', { text: 'back to the default skin' });
+  check('by voice: "back to the default skin" takes the pick away', skinBack.ok === true && (await skinView()).look.skin.id === STARTER_SKIN);
+  check('signed out nobody is shown a skin being tried on', (await skinHost.handle({ method: 'GET', url: '/api/shell', headers: { host: HOST_DOMAIN }, body: '' } as HostRequest)).status === 401);
+  check('the page draws the preview with the framework\'s controls: buttons, fields, a table, collapsible cards, a menu, tabs, a dialog, a toolbar and cards', ['drawSkins', 'view.skins?.toggle', 'data-axf-skin-preview', 'fx-btn--primary', 'fx-btn--danger', 'fx-field__input', 'fx-table', 'data-fx-collapsible', 'fx-menu__item', 'fx-tabs', 'fx-dialog__head', 'fx-backdrop', "role: 'toolbar', 'aria-label': 'Sample toolbar'", 'fx-card__actions', 'fx-note', 'fx-switch__input', 'fx-check'].every((x) => js.includes(x)));
+  check('the process gives the host the skin preview', mainText.includes('createSkinPreview({ shell, assets: files.assets })') && mainText.includes('createHost({ shell, apps, settings, edit, land, skins,'));
+  check('a host with no skin preview answers as before', sv.skins === undefined);
 
   const docker = read('apps/devconsole/Dockerfile');
   const instructions = docker.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#'));

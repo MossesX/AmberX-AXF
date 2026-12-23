@@ -123,9 +123,9 @@ const rowsOf = (app: string) => pg.settings().filter((r) => r[0] === appSettings
 
 /* ------------------------------------------------------------------ presets */
 
-check('the preset themes are the starter skin until the sandbox skins land', same(PRESET_SKINS, [STARTER_SKIN]) && skinShips(assets, STARTER_SKIN));
+check('the preset themes are the ten skins the framework ships for it, each whole (light and dark), and the starter is not one of them', PRESET_SKINS.length === 10 && new Set(PRESET_SKINS).size === 10 && !PRESET_SKINS.includes(STARTER_SKIN) && PRESET_SKINS.every((id) => skinShips(assets, id)));
 const shipped = createAppSettings({ shell: createAmberxShell(), assets });
-check('by default the screen offers exactly the presets', same(shipped.presets().map((p) => p.id), [...PRESET_SKINS]) && shipped.presets()[0]!.name === assets('skin', STARTER_SKIN)!.name && shipped.presets()[0]!.caption.length > 0);
+check('by default the screen offers exactly the presets', same(shipped.presets().map((p) => p.id), [...PRESET_SKINS]) && shipped.presets()[0]!.name === assets('skin', PRESET_SKINS[0]!)!.name && shipped.presets()[0]!.caption.length > 0);
 check('a preset the host does not ship is never offered', same(createAppSettings({ shell: createAmberxShell(), assets, presets: [STARTER_SKIN, 'not-shipped', STARTER_SKIN] }).presets().map((p) => p.id), [STARTER_SKIN]));
 check('every preset has a light and a dark side', settings.presets().every((p) => { const l = shellLook(assets, null, p.id); return l.source === 'app' && l.skin.id === p.id && l.themes.light !== l.themes.dark && Object.keys(l.vars.light).length > 10 && same(Object.keys(l.vars.light).sort(), Object.keys(l.vars.dark).sort()); }));
 

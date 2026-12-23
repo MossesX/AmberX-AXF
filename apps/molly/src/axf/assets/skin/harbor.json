@@ -1,0 +1,45 @@
+{
+  "$axf": "asset@1",
+  "type": "skin",
+  "id": "harbor",
+  "name": "Harbor",
+  "version": "1.0.0",
+  "description": "Business blue: harbour daylight by day and deep ocean after dark, crisp enterprise controls on an 8 px rhythm. The dependable one.",
+  "author": "AmberX AXF",
+  "tags": [
+    "business",
+    "blue",
+    "crisp",
+    "skin",
+    "preset"
+  ],
+  "data": {
+    "layoutTheme": "enterprise-shell",
+    "colorTheme": "harbor",
+    "colorThemes": {
+      "light": "harbor",
+      "dark": "deep-ocean"
+    },
+    "styleTheme": "enterprise",
+    "behaviorTheme": "steady",
+    "assets": {
+      "button": "enterprise-crisp",
+      "container": "enterprise-crisp",
+      "dialog": "enterprise-crisp",
+      "popup": "enterprise-crisp",
+      "tab-group": "enterprise-crisp",
+      "context-menu": "enterprise-standard",
+      "toolbar": "enterprise-command",
+      "typography": "standard",
+      "density": "standard",
+      "sizing": "standard"
+    },
+    "preview": {
+      "caption": "Crisp business blue: harbour by day, deep ocean at night."
+    },
+    "extras": {
+      "spacing": "compact"
+    },
+    "iconPack": "amberx-outline"
+  }
+}

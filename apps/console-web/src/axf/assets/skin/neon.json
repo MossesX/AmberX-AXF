@@ -1,0 +1,45 @@
+{
+  "$axf": "asset@1",
+  "type": "skin",
+  "id": "neon",
+  "name": "Neon",
+  "version": "1.0.0",
+  "description": "Loud and geometric: glacier by day and neon tide after dark, pill-shaped controls with glowing edges and chip tabs.",
+  "author": "AmberX AXF",
+  "tags": [
+    "neon",
+    "geometric",
+    "bold",
+    "skin",
+    "preset"
+  ],
+  "data": {
+    "layoutTheme": "command-center",
+    "colorTheme": "glacier",
+    "colorThemes": {
+      "light": "glacier",
+      "dark": "neon-tide"
+    },
+    "styleTheme": "geometric",
+    "behaviorTheme": "playful",
+    "assets": {
+      "button": "neon-edge",
+      "container": "neon-edge",
+      "dialog": "neon-edge",
+      "popup": "neon-edge",
+      "tab-group": "chips",
+      "context-menu": "glass-minimal",
+      "toolbar": "power-user",
+      "typography": "standard",
+      "density": "standard",
+      "sizing": "standard"
+    },
+    "preview": {
+      "caption": "Pill shapes and glowing edges: glacier and neon tide."
+    },
+    "extras": {
+      "spacing": "compact"
+    },
+    "iconPack": "amberx-outline"
+  }
+}

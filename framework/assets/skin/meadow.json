@@ -1,0 +1,45 @@
+{
+  "$axf": "asset@1",
+  "type": "skin",
+  "id": "meadow",
+  "name": "Meadow",
+  "version": "1.0.0",
+  "description": "Reading green: meadow paper by day and forest night after dark, serif headings, calm controls and room between the lines.",
+  "author": "AmberX AXF",
+  "tags": [
+    "reading",
+    "green",
+    "calm",
+    "skin",
+    "preset"
+  ],
+  "data": {
+    "layoutTheme": "document-reader",
+    "colorTheme": "meadow",
+    "colorThemes": {
+      "light": "meadow",
+      "dark": "forest-night"
+    },
+    "styleTheme": "humanist",
+    "behaviorTheme": "calm",
+    "assets": {
+      "button": "calm-reader",
+      "container": "calm-reader",
+      "dialog": "calm-reader",
+      "popup": "calm-reader",
+      "tab-group": "calm-reader",
+      "context-menu": "reader-minimal",
+      "toolbar": "reader-bar",
+      "typography": "reader",
+      "density": "roomy",
+      "sizing": "standard"
+    },
+    "preview": {
+      "caption": "Calm reading green with serif headings and roomy lines."
+    },
+    "extras": {
+      "spacing": "regular"
+    },
+    "iconPack": "amberx-outline"
+  }
+}

@@ -21,6 +21,8 @@
  *      and edit mode is switched off by voice ("edit mode off")
  *   9. the selection matrix by voice: "selection matrix" lists every logged tweak with a checkbox, "check number N"
  *      checks one and Land is offered for just it, "uncheck all", "close the matrix"; no landing is ever asked here
+ *  10. the skin preview by voice: "skins" opens it with every element on one screen and the page wears the skin
+ *      tried on, "next skin" tries the next one, "close the skin preview" puts the look in force back; nothing is picked
  *   and throughout: no sideways scroll, no page error, no failed request.
  * Once: signed out, the public address sends a browser to axHub's sign-in page, and the container runs `--sha`.
  *
@@ -288,6 +290,27 @@ async function pass(browser, base, token, vp, scheme, seen) {
     await page.reload({ waitUntil: 'networkidle' });
     const landingsAfter = ((await runCommand('amberx.edit.landings', { app: app.id })).landings ?? []).length;
     check(`[${tag}] selection matrix by voice: "close the matrix" closes it, and no landing was asked`, shut.ok && (await page.locator(`[data-axf-matrix="${app.id}"]`).count()) === 0 && landingsAfter === landingsBefore, `${JSON.stringify(shut).slice(0, 160)}; landings ${landingsBefore} -> ${landingsAfter}`);
+
+    // 10. the skin preview, by voice: "skins" opens it on the desktop with every element on one screen and the page
+    //     wears the skin tried on; "next skin" tries the next one; "close the skin preview" puts the look in force
+    //     back. Nothing is picked here: a pick would change the look of the running console.
+    const forceBefore = (await shell()).look?.skin?.id;
+    const skinsOpened = await say('skins');
+    await page.reload({ waitUntil: 'networkidle' });
+    const tryingOn = (await shell()).skins?.screen;
+    const kinds = ['buttons', 'fields', 'tables', 'rows', 'menus', 'tabs', 'dialogs', 'toolbars', 'cards'];
+    const drawn = await page.locator('[data-axf-skin-preview] [data-axf-sample]').evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-axf-sample')));
+    check(`[${tag}] skin preview by voice: "skins" opens it with every element on one screen, and the page wears the skin tried on`,
+      skinsOpened.ok && Boolean(tryingOn) && kinds.every((k) => drawn.includes(k)) && (await shell()).look?.source === 'preview' && (await page.locator('html').getAttribute('data-fx-skin')) === tryingOn.skin.id,
+      `${JSON.stringify(skinsOpened).slice(0, 160)}; drawn: ${drawn.join()}`);
+    check(`[${tag}] the preview offers the ten preset skins`, (tryingOn?.skins ?? []).length === 10 && (await page.locator('[data-axf-skin-preview] .fx-choice').count()) === 10);
+    check(`[${tag}] nothing scrolls sideways in the skin preview`, await noSideScroll());
+    const nextSkin = await say('next skin');
+    check(`[${tag}] skin preview by voice: "next skin" tries the next one on`, nextSkin.ok && (await shell()).skins?.screen?.skin?.n === (tryingOn?.skin?.n ?? 0) % 10 + 1, JSON.stringify(nextSkin).slice(0, 160));
+    const skinsShut = await say('close the skin preview');
+    await page.reload({ waitUntil: 'networkidle' });
+    check(`[${tag}] skin preview by voice: "close the skin preview" puts the look in force back, and nothing was picked`,
+      skinsShut.ok && (await shell()).skins?.open === false && (await shell()).look?.skin?.id === forceBefore && (await page.locator('[data-axf-skin-preview]').count()) === 0, JSON.stringify(skinsShut).slice(0, 160));
 
     // 7. by voice: close it, open it, the way the phone does (POST /api/shell/voice), then leave it as it was
     const closed = await say(`close ${app.label}`);

@@ -47,6 +47,9 @@ COPY framework/assets/sizing ./assets/sizing
 COPY framework/assets/button ./assets/button
 COPY framework/assets/container ./assets/container
 COPY framework/assets/popup ./assets/popup
+COPY framework/assets/dialog ./assets/dialog
+COPY framework/assets/context-menu ./assets/context-menu
+COPY framework/assets/tab-group ./assets/tab-group
 COPY framework/assets/toolbar ./assets/toolbar
 COPY framework/assets/app-menu ./assets/app-menu
 COPY framework/assets/nav-menu ./assets/nav-menu

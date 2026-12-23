@@ -1,0 +1,45 @@
+{
+  "$axf": "asset@1",
+  "type": "skin",
+  "id": "sandstone",
+  "name": "Sandstone",
+  "version": "1.0.0",
+  "description": "Warm and presentable: sandstone by day and amber embers after dark, soft executive controls with generous spacing and gentle depth.",
+  "author": "AmberX AXF",
+  "tags": [
+    "warm",
+    "executive",
+    "soft",
+    "skin",
+    "preset"
+  ],
+  "data": {
+    "layoutTheme": "portal-top",
+    "colorTheme": "sandstone",
+    "colorThemes": {
+      "light": "sandstone",
+      "dark": "amber-ember"
+    },
+    "styleTheme": "executive",
+    "behaviorTheme": "executive",
+    "assets": {
+      "button": "executive-soft",
+      "container": "executive-soft",
+      "dialog": "executive-soft",
+      "popup": "executive-soft",
+      "tab-group": "executive-soft",
+      "context-menu": "roomy-touch",
+      "toolbar": "labeled-actions",
+      "typography": "classic",
+      "density": "classic",
+      "sizing": "classic"
+    },
+    "preview": {
+      "caption": "Warm sandstone and amber embers, soft and generous."
+    },
+    "extras": {
+      "spacing": "regular"
+    },
+    "iconPack": "pack-021"
+  }
+}

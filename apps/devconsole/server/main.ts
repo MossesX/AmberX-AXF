@@ -18,6 +18,7 @@ import { createAppRegistry } from '../../../framework/core/amberx-apps';
 import { createAppEdit } from '../../../framework/core/amberx-edit';
 import { createEditLand } from '../../../framework/core/amberx-edit-land';
 import { createAppSettings } from '../../../framework/core/amberx-settings';
+import { createSkinPreview } from '../../../framework/core/amberx-skins';
 import { createAmberxShell } from '../../../framework/core/amberx-shell';
 import { createPluginLoader } from '../../../framework/core/amberx-plugin-loader';
 import { LANDED_DIR, loadHostFiles } from './files';
@@ -74,7 +75,10 @@ async function main() {
   // The selection matrix (amberx-edit-landing@1): every logged tweak with a checkbox; the checked ones are asked to
   // land as a row in Postgres. The VPS's landing tick opens the pull request; nothing is merged or written from here.
   const land = createEditLand({ shell, edit, dir: LANDED_DIR, host: () => hostInfo(env).domain });
-  const host = createHost({ shell, apps, settings, edit, land, env, page: files.page, assets: files.assets });
+  // The skin preview (amberx-skin-preview@1): the ten preset skins tried on with every element on one screen. Which
+  // one is tried on is the running shell's; a pick is one row in Postgres (axHub's appearance document).
+  const skins = createSkinPreview({ shell, assets: files.assets });
+  const host = createHost({ shell, apps, settings, edit, land, skins, env, page: files.page, assets: files.assets });
 
   const server = createServer((req, res) => {
     const chunks: Buffer[] = [];

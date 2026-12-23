@@ -16,7 +16,9 @@
  *                           own pick (`appLooks`); with edit mode (amberx-edit@1) each open app's nav, app menu
  *                           and layout as edited, and, while it is on, what can be tapped and changed (`edit`);
  *                           with the selection matrix (amberx-edit-landing@1) each open app's Changes button and,
- *                           where it is showing, every logged tweak with its checkbox (`landing`)
+ *                           where it is showing, every logged tweak with its checkbox (`landing`); with the skin
+ *                           preview (amberx-skin-preview@1) the dock's Skins button, the skin in force and, while
+ *                           it is open, the skin tried on with every element on one screen (`skins`)
  *   POST /api/shell/run     { command, args? }  run a registered command (console-control@1: the same one a tap runs)
  *   POST /api/shell/voice   { text }            run what was said
  *
@@ -32,8 +34,9 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { installAddress, type AppRegistry } from '../../../framework/core/amberx-apps';
 import type { AppEdit } from '../../../framework/core/amberx-edit';
 import type { EditLand } from '../../../framework/core/amberx-edit-land';
-import { LOOK_DOC, lookCss, lookSummary, shellLook, windowScope, type LookAssets, type ShellLook } from '../../../framework/core/amberx-look';
+import { LOOK_DOC, lookCss, lookSummary, previewLook, shellLook, windowScope, type LookAssets, type ShellLook } from '../../../framework/core/amberx-look';
 import type { AppSettings } from '../../../framework/core/amberx-settings';
+import type { SkinPreview } from '../../../framework/core/amberx-skins';
 import { SHELL_STORE_OWNER, type AmberxShell, type ShellCommandSpec, type ShellResult } from '../../../framework/core/amberx-shell';
 
 export const HOST_FRAME = 'amberx-host@1';
@@ -123,6 +126,8 @@ export interface HostOptions {
   edit?: AppEdit;
   /** the selection matrix (amberx-edit-landing@1): every logged tweak with a checkbox, and the landings asked */
   land?: EditLand;
+  /** the skin preview (amberx-skin-preview@1): the preset skins tried on, one at a time, with every element on one screen */
+  skins?: SkinPreview;
   /** the page to serve at `/`; none = the host answers data only */
   page?: HostPage;
   /** the assets a look is compiled from (skins, themes, scale and control assets); none = no look */
@@ -216,9 +221,16 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
   /**
    * The look in force: axHub's appearance@1 document from the shell's part of the store (Postgres), compiled by the
    * framework's engines; no document, no database or one that does not answer = the starter skin the shell ships.
+   * While the skin preview is open the page wears the skin being tried on instead, as it ships, on the side picked
+   * there; closing the preview puts this look back. Signed out nothing is tried on.
    */
   async function look(): Promise<ShellLook | null> {
     if (!o.assets) return null;
+    const trying = o.skins?.trying();
+    if (trying && (!o.shell.auth || (await o.shell.auth.check()).signedIn)) {
+      const tried = previewLook(o.assets, trying.skin, trying.mode);
+      if (tried) return tried;
+    }
     let appearance: unknown = null;
     try { appearance = o.shell.db ? await o.shell.db.store(SHELL_STORE_OWNER).value(LOOK_DOC, null) : null; } catch { appearance = null; }
     return shellLook(o.assets, appearance);
@@ -286,6 +298,8 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
       }
       // the selection matrix: each open app's Changes button and, where it is showing, every logged tweak with its checkbox
       if (o.land) Object.assign(view, { landing: await o.land.views((view.workspace as { windows: Array<{ app: string }> }).windows) });
+      // the skin preview: the dock's Skins button, the skin in force and, while it is open, the skin tried on
+      if (o.skins) Object.assign(view, { skins: await o.skins.view() });
       if (!o.settings) return answer(200, { ...view, ...(l ? { look: lookSummary(l) } : {}) });
       const own = await appLooks();
       return answer(200, {
@@ -293,7 +307,7 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
         appSettings: await o.settings.views((view.workspace as { windows: Array<{ app: string }> }).windows),
         // what a window needs of its app's own look besides the stylesheet: the root attributes, stamped on the window
         appLooks: Object.fromEntries(Object.entries(own).map(([app, x]) => [app, { skin: x.skin, source: x.source, mode: x.mode, attrs: x.attrs }])),
-        ...(l ? { look: lookSummary(l), lookKey: [l.skin.id, l.mode, l.themes.light, l.themes.dark, ...Object.entries(own).map(([app, x]) => `${app}=${x.skin.id}`)].join(' ') } : {}),
+        ...(l ? { look: lookSummary(l), lookKey: [l.skin.id, l.source, l.mode, l.themes.light, l.themes.dark, ...Object.entries(own).map(([app, x]) => `${app}=${x.skin.id}`)].join(' ') } : {}),
       });
     }
 
