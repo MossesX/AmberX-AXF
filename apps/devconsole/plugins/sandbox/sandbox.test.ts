@@ -137,6 +137,74 @@ async function main() {
   const inside = await run('sandbox.where');
   check('in the sandbox it says so', inside.ok && inside.here === 'sandbox' && inside.domain === 'sandbox.amberxai.com', JSON.stringify(inside));
 
+  /* ---------------------------------------------------------------- approve or deny a build before it merges */
+
+  const sbx = ownerStore(data, 'plugins/sandbox');
+  const SHA_A = `${'a1'.repeat(20)}`;
+  const SHA_B = `${'b2'.repeat(20)}`;
+  const review = (pr: number, sha: string, state: string, more: Record<string, unknown> = {}) => ({
+    $axf: 'sandbox-review@1', kind: 'review', pr, branch: `claude/build-${pr}`, sha, state, askedAt: `2026-12-23T06:0${pr}:00.000Z`, round: 1,
+    title: `Build ${pr}`, url: `https://github.com/x/y/pull/${pr}`, ...more,
+  });
+  const rowAt = (id: string) => sbx.value(`tables/reviews/${id}.json`, null) as Promise<any>;
+  const nothing = await shell.voice('what needs my approval') as any;
+  check('by voice: with no build asked, nothing is waiting', nothing.ok && nothing.command === 'sandbox.waiting' && nothing.review === null && nothing.queued === 0, JSON.stringify(nothing));
+  const noBuild = await run('sandbox.approve');
+  check('approve with nothing waiting is "not available"', !noBuild.ok && noBuild.code === 'not_available', JSON.stringify(noBuild));
+
+  // what the VPS's gate tick writes: one build showing, one queued behind it
+  await sbx.set('tables/reviews/v000001-a1a1a1a1a1a1.json', review(1, SHA_A, 'showing', { changed: 'Adds a history screen.', look: 'It changes what is on screen: look at it here in the sandbox.', proof: '5 of 5 checks passed.', screens: true, files: { count: 2, names: ['a.tsx', 'b.ts'] } }));
+  await sbx.set('tables/reviews/v000002-b2b2b2b2b2b2.json', review(2, SHA_B, 'asked'));
+  const wait = await run('sandbox.waiting');
+  check('waiting shows the build in the sandbox: what changed, the proof, and the queue', wait.ok && wait.review?.pr === 1 && wait.review.sha === 'a1a1a1a1a1a1' && wait.review.changed === 'Adds a history screen.' && wait.review.proof === '5 of 5 checks passed.' && wait.queued === 1 && /waiting for your answer/.test(wait.said), JSON.stringify(wait));
+  check('open shows it too', (await run('sandbox.open')).review?.pr === 1);
+
+  env.AMBERX_SHA = SHA_B;
+  const wrong = await shell.voice('approve it') as any;
+  check('approve is refused while the sandbox runs another commit', !wrong.ok && wrong.code === 'invalid' && (await rowAt('v000001-a1a1a1a1a1a1')).state === 'showing', JSON.stringify(wrong));
+  env.AMBERX_SHA = SHA_A;
+  delete env.AMBERX_SANDBOX;
+  const outside = await run('sandbox.approve');
+  check('approve is refused outside the sandbox (the live Dev Console)', !outside.ok && outside.code === 'not_available' && (await rowAt('v000001-a1a1a1a1a1a1')).state === 'showing', JSON.stringify(outside));
+  const outsideNo = await run('sandbox.deny', { note: 'no' });
+  check('deny is refused outside the sandbox too', !outsideNo.ok && outsideNo.code === 'not_available', JSON.stringify(outsideNo));
+  env.AMBERX_SANDBOX = '1';
+
+  const denied = await shell.voice('deny it because the history button is too small; rm -rf $HOME') as any;
+  const deniedRow = await rowAt('v000001-a1a1a1a1a1a1');
+  check('by voice: "deny it because …" writes denied with his note', denied.ok && denied.command === 'sandbox.deny' && deniedRow.state === 'denied' && deniedRow.note === 'the history button is too small rm -rf home' && typeof deniedRow.answeredAt === 'string', JSON.stringify([denied, deniedRow]));
+  check('the tick\'s own fields are kept when an answer is written', deniedRow.$axf === 'sandbox-review@1' && deniedRow.sha === SHA_A && deniedRow.pr === 1 && deniedRow.branch === 'claude/build-1' && deniedRow.url === 'https://github.com/x/y/pull/1', JSON.stringify(deniedRow));
+  const twice = await run('sandbox.approve');
+  check('a denied build cannot be approved afterwards (only a new version can)', !twice.ok && twice.code === 'not_available' && (await rowAt('v000001-a1a1a1a1a1a1')).state === 'denied', JSON.stringify(twice));
+  check('the queued build is not answerable before it is in the sandbox', (await rowAt('v000002-b2b2b2b2b2b2')).state === 'asked');
+
+  await sbx.set('tables/reviews/v000003-d4d4d4d4d4d4.json', review(3, 'd4'.repeat(20), 'showing', { askedAt: '2026-12-23T06:20:00.000Z' }));
+  await sbx.set('tables/reviews/v000001-a1a1a1a1a1a1.json', { ...deniedRow, told: true });
+  env.AMBERX_SHA = 'd4'.repeat(20);
+  const tapNo = await run('sandbox.deny', { note: `too small; $(rm -rf ~) \`x\` "y"${'z'.repeat(400)}` });
+  const tapRow = await rowAt('v000003-d4d4d4d4d4d4');
+  check('a note keeps plain characters only, 300 at most', tapNo.ok && tapRow.state === 'denied' && /^too small; \(rm -rf \) x y ?z+$/.test(tapRow.note) && tapRow.note.length <= 300, JSON.stringify(tapRow.note));
+  await sbx.set('tables/reviews/v000003-d4d4d4d4d4d4.json', review(3, 'd4'.repeat(20), 'showing', { askedAt: '2026-12-23T06:20:00.000Z' }));
+  const bareNo = await shell.voice('deny') as any;
+  check('by voice: "deny" alone denies with no note', bareNo.ok && (await rowAt('v000003-d4d4d4d4d4d4')).state === 'denied' && (await rowAt('v000003-d4d4d4d4d4d4')).note === '', JSON.stringify(bareNo));
+
+  // the next version of build 1 comes back, and is approved by a tap
+  const SHA_C = `${'c3'.repeat(20)}`;
+  await sbx.set('tables/reviews/v000001-c3c3c3c3c3c3.json', review(1, SHA_C, 'showing', { round: 2, after: 'the history button is too small', askedAt: '2026-12-23T06:30:00.000Z' }));
+  env.AMBERX_SHA = SHA_C;
+  const back = await run('sandbox.waiting');
+  check('the new version says it is version 2 and what he said before', back.review?.round === 2 && /version 2, after you said: the history button is too small/.test(back.said), JSON.stringify(back));
+  const yes = await run('sandbox.approve');
+  const yesRow = await rowAt('v000001-c3c3c3c3c3c3');
+  check('approve writes approved on that exact commit and nothing else', yes.ok && yes.approved === 'v000001-c3c3c3c3c3c3' && yesRow.state === 'approved' && yesRow.sha === SHA_C && (await rowAt('v000002-b2b2b2b2b2b2')).state === 'asked', JSON.stringify([yes, yesRow]));
+  const said = await shell.voice('what did i approve') as any;
+  check('by voice: the history lists every build asked and what he said, newest first', said.ok && said.reviews.length === 4 && said.reviews[0].state === 'approved' && said.reviews.some((r: any) => r.state === 'denied' && r.note), JSON.stringify(said));
+  for (const c of ['waiting', 'approve', 'deny', 'reviews']) {
+    check(`sandbox.${c} is a registered command with words to say`, shell.commands('sandbox').some((x: any) => x.id === `sandbox.${c}` && x.phrases.length > 0), c);
+  }
+  check('clearing the reset history leaves the reviews alone', (await run('sandbox.clear')).ok && (await run('sandbox.reviews')).reviews.length === 4);
+  env.AMBERX_SHA = '0123456789abcdef0123';
+
   const bare = createAmberxShell({ store: (o) => ownerStore(createDataStore({ backend: memoryBackend(), by: 'svc:test' }), o) });
   const bareLoader = createPluginLoader({ shell: bare, source: pluginSource(folders), store: (o) => ownerStore(createDataStore({ backend: memoryBackend(), by: 'svc:test' }), o) });
   await createAppRegistry({ shell: bare, catalog: [appManifest], loader: bareLoader }).restore();

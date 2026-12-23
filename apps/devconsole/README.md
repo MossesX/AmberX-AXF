@@ -18,6 +18,7 @@ here changes the old one.
 | Installer (container, routing, wall, database) | `deploy/install-devconsole.sh` |
 | Plugins it ships (amberx-plugin@1), loaded through the shell's plugin loader | `plugins/<folder>/`, `server/plugins.ts` |
 | The sandbox (sandbox.amberxai.com, off a test copy of the repo) | `plugins/sandbox/`, `deploy/install-sandbox.sh` |
+| The sandbox gate (nothing merges until Brett approved that commit in the sandbox) | `plugins/sandbox/`, `deploy/sandbox-gate.mjs`, `.github/workflows/merge-gate.yml`, `deploy/branch-protection.mjs` |
 | Edit mode (tap a piece of a screen and change it there; saved as asset changes) | `framework/core/amberx-edit.ts` |
 | The selection matrix (check the logged tweaks, land just those through CI) | `framework/core/amberx-edit-land.ts`, `deploy/devconsole-land.mjs`, landed assets in `assets/` |
 | Tests | `server/host.test.ts`, `framework/core/amberx-edit.test.ts`, `plugins/sandbox/sandbox.test.ts`, `framework/core/amberx-apps.test.ts`, `deploy/dryrun/devconsole.sh`, `deploy/dryrun/sandbox.sh` |
@@ -126,6 +127,51 @@ branch (the live checkout's fetched copy of it), rebuilds the sandbox with the l
 
 Install once on the VPS: `sudo bash deploy/install-sandbox.sh` (needs the A record `sandbox` → the VPS in the
 amberxai.com zone). By hand: `--reset [branch]`, `--check`.
+
+### Approve or deny before anything merges (the sandbox gate)
+
+Nothing merges into main until Brett approved that exact commit in the sandbox (sandbox-gate@1). Every build goes
+through it, screens or not, emergency or not, and no build has to ask.
+
+| Say | Command | What it does |
+| --- | --- | --- |
+| "what needs my approval" / "what is waiting" | `sandbox.waiting` | the build in the sandbox now: what changed in plain words, the proof it works (its CI checks), how many are queued |
+| "approve" / "approve it" | `sandbox.approve` | yes to that build: that exact commit merges and ships live |
+| "deny" / "deny it because <note>" | `sandbox.deny` | no, with an optional note: a different version comes back and asks again |
+| "approval history" / "what did i approve" | `sandbox.reviews` | every build asked, and what he said |
+
+1. **Every pull request is asked.** Every 5 minutes the gate's tick on the VPS (`deploy/sandbox-gate.mjs --tick`)
+   gives every open pull request into main a row for its head commit in the plugin's `reviews` table (the sandbox's
+   own database). One at a time, oldest first, it puts the build in the sandbox: the test copy is made again from the
+   build's own branch and the sandbox is rebuilt, so what runs there is the build's real code.
+2. **Parked.** The row is `showing` until Brett answers. Nothing runs while it waits: no time cap, no build slot, no
+   runner, no tokens. A build with nothing on screen says so and shows what changed and the proof it works instead.
+3. **Approve and deny count only in the sandbox**, and only while the sandbox runs the very commit of that build
+   (the host's own commit is compared), so what he approves is what he is looking at. The plugin writes his answer
+   into the row and does nothing else.
+4. **Approved:** the tick signs the answer with the gate's key and sends it to GitHub. `merge-gate.yml` checks the
+   signature and sets the commit status `Sandbox approval (Brett)` on that commit; the tick then merges that exact
+   commit (GitHub refuses if the branch moved) as soon as CI is green too, and the live installers ship main as always.
+5. **Denied:** the status says so and his note is written on the pull request. A different version is a new commit on
+   the branch; it gets its own row (round 2, with what he said) and comes back to the sandbox, until he approves.
+6. **If the code has to change to merge** (main moved on, a conflict, CI red), the new commit has no approval: it goes
+   back to the sandbox and is asked again. An approval never carries over to another commit.
+
+Why no build can skip it: main's ruleset requires that status from GitHub Actions, with no bypass
+(`deploy/branch-protection.mjs`). Only `merge-gate.yml` writes it; it starts on `repository_dispatch` only, so it
+always runs main's copy and never a build branch's; and it writes success only for an answer signed with the gate's
+key, which is on the VPS (root only, `/etc/devconsole-sandbox/gate.key`). GitHub holds only the public half (the
+repository variable `SANDBOX_GATE_PUBKEY`), which can check an answer and never make one.
+
+Switch it on, once, on the VPS: `sudo node deploy/sandbox-gate.mjs --install` (makes the key, publishes its public
+half, writes the cron line), then `node deploy/branch-protection.mjs apply --yes` (Brett only: makes the status
+required). `--check` says what is waiting. `GATE_MERGE=off` leaves the merge itself to the repo's merge queue.
+
+Known gaps: the phone is not buzzed when a build starts waiting (ask "what needs my approval"); the build that was
+denied is told on its pull request and by the commit status, and whatever builds the next version has to read it
+there; with the branch required to be up to date, a merge makes every other approved build update its branch and come
+back for a new approval; a build that edits `.github/workflows` could write a status of its own from its branch, so the
+review calls such a build out ("Careful: it changes the CI workflows") and that change is one to read before approving.
 
 ## App settings
 
@@ -303,6 +349,7 @@ npx -y tsx framework/core/amberx-apps.test.ts         # app registration: a mani
 npx -y tsx framework/core/amberx-edit.test.ts         # edit mode: pick a piece, change it, saved as asset changes on axHub
 npx -y tsx framework/core/amberx-edit-land.test.ts    # the selection matrix: check tweaks, land just those; every landed asset in the repo is valid
 node deploy/devconsole-land.test.mjs                  # the landing tick against a stand-in origin: a branch and a pull request, never a merge
+node deploy/sandbox-gate.test.mjs                     # the sandbox gate: every build asked and parked, only the approved commit merges, only a signed answer is recorded
 bash deploy/dryrun/devconsole.sh                      # the installer against fakes; changes nothing
 sudo bash deploy/install-devconsole.sh --check        # on the VPS: read-only checks
 sudo bash deploy/install-devconsole.sh                # on the VPS: build, (re)start, log the deploy

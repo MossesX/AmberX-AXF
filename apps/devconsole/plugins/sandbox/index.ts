@@ -17,6 +17,18 @@
  *   history  every reset asked, and what came of it
  *   clear    forget the finished ones
  *
+ * And it is where Brett approves or denies a build before it merges (sandbox-review@1). Every open pull request into
+ * main gets a row in its `reviews` table, written by the VPS's gate tick (`deploy/sandbox-gate.mjs`), which puts one
+ * build at a time in the sandbox from its own branch:
+ *
+ *   waiting  the build in the sandbox now: what changed in plain words, the proof it works, and how many are queued
+ *   approve  yes to the build that is showing. Only in the sandbox, and only while the sandbox runs that exact
+ *            commit. The tick then tells GitHub (a signed answer) and merges that commit
+ *   deny     no, with an optional note. The build makes a different version (a new commit), which comes back here
+ *   reviews  every build asked, and what he said
+ *
+ * The plugin only writes his answer into the row; it merges nothing and reaches nothing outside its table.
+ *
  * It stores nothing by itself (its rows and settings are on axHub) and imports nothing: the contract's types only.
  */
 import type { PluginContext, PluginModule, PluginRun } from '../../../../framework/core/amberx-plugin-contract';
@@ -29,6 +41,15 @@ const OPEN_STATES = Object.freeze(['asked', 'running']);
 
 interface ResetRow { kind: 'reset'; branch: string; state: string; askedAt: string; from: string; note?: string; sha?: string; doneAt?: string }
 interface Here { here: 'sandbox' | 'live' | 'unknown'; domain?: string; sha?: string }
+
+const REVIEWS = 'reviews';
+const NOTE_MAX = 300;
+
+interface ReviewRow {
+  kind: 'review'; pr: number; branch: string; sha: string; state: string; askedAt: string; round: number; title: string;
+  url?: string; changed?: string; look?: string; proof?: string; screens?: boolean; files?: { count: number; names: string[] };
+  after?: string; note?: string; answeredAt?: string; shownAt?: string; doneAt?: string; mergedSha?: string;
+}
 
 const fail = (code: string, message: string) => Object.assign(new Error(message), { code });
 
@@ -69,8 +90,79 @@ async function trim(ctx: PluginContext): Promise<number> {
   return drop.length;
 }
 
+/** Every review row, oldest first, as stored (the tick's fields are kept as they are when an answer is written). */
+async function reviewsOf(ctx: PluginContext): Promise<Array<{ id: string; row: ReviewRow }>> {
+  const table = ctx.table(REVIEWS);
+  const out: Array<{ id: string; row: ReviewRow }> = [];
+  for (const id of await table.rows()) {
+    const row = (await table.get(id)) as Partial<ReviewRow> | null;
+    if (!row || typeof row !== 'object' || typeof row.sha !== 'string' || typeof row.pr !== 'number') continue;
+    out.push({ id, row: { ...row, state: String(row.state ?? 'asked'), askedAt: String(row.askedAt ?? '') } as ReviewRow });
+  }
+  return out.sort((a, b) => a.row.askedAt.localeCompare(b.row.askedAt) || a.id.localeCompare(b.id));
+}
+
+/** A review as it is shown and said: no more than Brett needs to decide. */
+const shown = ({ id, row }: { id: string; row: ReviewRow }) => ({
+  id, pr: row.pr, branch: row.branch, sha: row.sha.slice(0, 12), state: row.state, round: row.round ?? 1, title: row.title ?? '',
+  ...(row.url ? { url: row.url } : {}), ...(row.after ? { after: row.after } : {}), ...(row.look ? { look: row.look } : {}),
+  ...(row.changed ? { changed: row.changed } : {}), ...(row.proof ? { proof: row.proof } : {}), ...(row.files ? { files: row.files } : {}),
+  ...(row.note ? { note: row.note } : {}), ...(row.answeredAt ? { answeredAt: row.answeredAt } : {}), ...(row.mergedSha ? { mergedSha: row.mergedSha.slice(0, 12) } : {}),
+});
+
+/** The build waiting on Brett and how many are behind it. */
+async function waitingOf(ctx: PluginContext) {
+  const all = await reviewsOf(ctx);
+  const showing = all.find((r) => r.row.state === 'showing') ?? null;
+  return { showing, queued: all.filter((r) => r.row.state === 'asked' || r.row.state === 'building').length, all };
+}
+
+/**
+ * The build an answer is for. An answer counts only in the sandbox, and only while the sandbox runs the very commit
+ * the answer is about: what he approves is what he is looking at.
+ */
+async function answerable(ctx: PluginContext): Promise<{ id: string; row: ReviewRow }> {
+  const host = await ctx.run('amberx.host');
+  if (!host.ok || host.sandbox !== true) throw fail('not_available', `a build is approved or denied in the sandbox (${SANDBOX_URL}), where it runs`);
+  const { showing } = await waitingOf(ctx);
+  if (!showing) throw fail('not_available', 'no build is waiting for an answer');
+  const sha = typeof host.sha === 'string' ? host.sha.trim() : '';
+  if (sha.length < 12 || !showing.row.sha.startsWith(sha)) {
+    throw fail('invalid', `the sandbox is not running the commit of this build (${showing.row.sha.slice(0, 12)}) right now; it is put back within five minutes`);
+  }
+  return showing;
+}
+
+const waiting: PluginRun = async (_args, ctx) => {
+  const { showing, queued } = await waitingOf(ctx);
+  const more = queued ? ` ${queued} more ${queued === 1 ? 'is' : 'are'} queued behind it.` : '';
+  if (!showing) return { review: null, queued, said: queued ? `${queued} ${queued === 1 ? 'build is' : 'builds are'} on the way into the sandbox; nothing is ready for an answer yet.` : 'No build is waiting for your answer.' };
+  const r = shown(showing);
+  const again = r.round > 1 ? ` This is version ${r.round}${r.after ? `, after you said: ${r.after}` : ''}.` : '';
+  return { review: r, queued, said: `${r.title || `Pull request ${r.pr}`} is in the sandbox, waiting for your answer.${again} ${showing.row.look ?? ''} ${showing.row.proof ?? ''}${more} Say approve, or deny with a note.`.replace(/\s+/g, ' ').trim() };
+};
+
+const approve: PluginRun = async (_args, ctx) => {
+  const { id, row } = await answerable(ctx);
+  const next: ReviewRow = { ...row, state: 'approved', answeredAt: new Date().toISOString(), note: '' };
+  await ctx.table(REVIEWS).put(id, next);
+  ctx.emit('review.approved', { id, pr: row.pr, sha: row.sha });
+  return { approved: id, review: shown({ id, row: next }), said: `Approved. Commit ${row.sha.slice(0, 12)} of ${row.title || `pull request ${row.pr}`} merges as it is and ships live; if it has to change to merge, it comes back here first.` };
+};
+
+const deny: PluginRun = async (args, ctx) => {
+  const { id, row } = await answerable(ctx);
+  const note = String(args.note ?? args.words ?? '').replace(/[^A-Za-z0-9 .,:;#()'/_-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, NOTE_MAX);
+  const next: ReviewRow = { ...row, state: 'denied', answeredAt: new Date().toISOString(), note };
+  await ctx.table(REVIEWS).put(id, next);
+  ctx.emit('review.denied', { id, pr: row.pr, sha: row.sha, note });
+  return { denied: id, review: shown({ id, row: next }), said: `Denied${note ? `: ${note}` : ''}. It does not merge; a different version comes back here and asks again.` };
+};
+
+const reviews: PluginRun = async (_args, ctx) => ({ reviews: (await reviewsOf(ctx)).reverse().map(shown) });
+
 const open: PluginRun = async (_args, ctx) => {
-  const [here, rows] = [await hereOf(ctx), await rowsOf(ctx)];
+  const [here, rows, wait] = [await hereOf(ctx), await rowsOf(ctx), await waitingOf(ctx)];
   return {
     screen: 'sandbox',
     url: SANDBOX_URL,
@@ -78,6 +170,8 @@ const open: PluginRun = async (_args, ctx) => {
     branch: String(await ctx.settings.get('branch')),
     pending: pendingOf(rows),
     last: lastDoneOf(rows),
+    review: wait.showing ? shown(wait.showing) : null,
+    queued: wait.queued,
     note: here.here === 'sandbox'
       ? 'This is the sandbox: a test copy of the repo with its own database. Nothing done here touches anything live.'
       : `The sandbox is at ${SANDBOX_URL}: a test copy of the repo with its own database. Nothing done there touches anything live.`,
@@ -126,4 +220,4 @@ const clear: PluginRun = async (_args, ctx) => {
   return { cleared: done.length };
 };
 
-export const commands: PluginModule['commands'] = { open, where, reset, cancel, history, clear };
+export const commands: PluginModule['commands'] = { open, where, reset, cancel, history, clear, waiting, approve, deny, reviews };
