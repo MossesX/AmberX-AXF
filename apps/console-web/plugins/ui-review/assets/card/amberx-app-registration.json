@@ -1,0 +1,39 @@
+{
+  "$axf": "asset@1",
+  "type": "card",
+  "id": "ui-review-amberx-app-registration",
+  "name": "AmberX app registration review",
+  "version": "1.0.0",
+  "description": "UI Review on Home: the AmberX app registration mockups (an installed app's desktop icon, its own window, nav and app menu, all made from its manifest; what goes when it is uninstalled) and where Brett's review of them stands. The app registration build waits until one is approved.",
+  "author": "AmberX AXF (amberx-app-registration)",
+  "tags": [
+    "home",
+    "plugin-home",
+    "amberx",
+    "amberx-app-registration"
+  ],
+  "data": {
+    "title": "AmberX app registration review",
+    "icon": "box",
+    "source": {
+      "kind": "command",
+      "plugin": "ui-review",
+      "command": "items"
+    },
+    "path": "items",
+    "where": {
+      "group.name": "AmberX app registration"
+    },
+    "view": "list",
+    "fields": {
+      "title": "name",
+      "subtitle": "screen",
+      "badge": "status"
+    },
+    "refresh": {
+      "kind": "live"
+    },
+    "limit": 8,
+    "size": "m"
+  }
+}
