@@ -154,7 +154,7 @@ async function main() {
   const html = read('apps/devconsole/index.html');
   const js = read('apps/devconsole/main.mjs');
   const loaded = [...html.matchAll(/(?:href|src)="([^"]*)"/g)].map((m) => m[1]);
-  check('the page loads the base stylesheet, then the look, then its script, and nothing else', loaded.join() === '/axf.css,/look.css,/main.mjs');
+  check('the page loads the base stylesheet, then the look, then its script, and nothing else', loaded.join() === 'axf.css,look.css,main.mjs');
   check('the page has no inline style or script', !/<style|\\sstyle=|\\son[a-z]+=|<script(?![^>]*\bsrc=)/i.test(html) && !/\.style\b|style\s*=|cssText|innerHTML|insertAdjacentHTML|document\.write/.test(js));
   // every visual value is a token: no colour, size or font is written in the page or its script
   const literal = /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\(|\b\d+(?:\.\d+)?(?:px|rem|em|pt)\b|font-family|--fx-/i;

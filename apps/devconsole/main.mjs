@@ -78,7 +78,7 @@ async function run(command, args = {}) {
   busy = true;
   $('amberx-view').setAttribute('aria-busy', 'true');
   try {
-    const r = await ask('/api/shell/run', { command, args });
+    const r = await ask('api/shell/run', { command, args });
     if (!r.ok) toast(r.message || 'That did not work.');
     await draw();
   } finally {
@@ -134,7 +134,7 @@ function drawApp(view, commands) {
 }
 
 async function draw() {
-  const view = await ask('/api/shell');
+  const view = await ask('api/shell');
   const area = $('amberx-view');
   if (!view.ok || !view.desktop) {
     $('amberx-sub').textContent = '';
