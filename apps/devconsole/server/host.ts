@@ -11,7 +11,9 @@
  *   GET  /main.mjs · /axf.css · /look.css   the page's script, the framework's base stylesheet, the look's variables
  *   GET  /api/shell         the shell as data: the desktop, its windows and dock, the installed apps, every command,
  *                           the engine ids, the look; with an app registry also the nav and app menu of every open
- *                           app (`appViews`) and the apps that can be installed (`available`)
+ *                           app (`appViews`) and the apps that can be installed (`available`); with app settings
+ *                           also each open app's settings screen (`appSettings`) and the look an app wears by its
+ *                           own pick (`appLooks`)
  *   POST /api/shell/run     { command, args? }  run a registered command (console-control@1: the same one a tap runs)
  *   POST /api/shell/voice   { text }            run what was said
  *
@@ -25,7 +27,8 @@
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { installAddress, type AppRegistry } from '../../../framework/core/amberx-apps';
-import { LOOK_DOC, lookCss, lookSummary, shellLook, type LookAssets, type ShellLook } from '../../../framework/core/amberx-look';
+import { LOOK_DOC, lookCss, lookSummary, shellLook, windowScope, type LookAssets, type ShellLook } from '../../../framework/core/amberx-look';
+import type { AppSettings } from '../../../framework/core/amberx-settings';
 import { SHELL_STORE_OWNER, type AmberxShell, type ShellResult } from '../../../framework/core/amberx-shell';
 
 export const HOST_FRAME = 'amberx-host@1';
@@ -82,6 +85,8 @@ export interface HostOptions {
   shell: AmberxShell;
   /** the app registry (amberx-app@1): apps installed from a manifest get their nav and app menu from it */
   apps?: AppRegistry;
+  /** every app's settings screen (amberx-app-settings@1): Appearance with the preset themes and Override axHub */
+  settings?: AppSettings;
   /** the page to serve at `/`; none = the host answers data only */
   page?: HostPage;
   /** the assets a look is compiled from (skins, themes, scale and control assets); none = no look */
@@ -183,6 +188,24 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
     return shellLook(o.assets, appearance);
   }
 
+  /**
+   * The look of every app that wears its own (Override axHub on, in its settings on axHub): the preset theme it
+   * picked, compiled the same way. An app that follows axHub is not here: it is drawn with the look above. Signed
+   * out, or with settings that do not answer, no app has a look of its own.
+   */
+  async function appLooks(): Promise<Record<string, ShellLook>> {
+    const out: Record<string, ShellLook> = {};
+    if (!o.assets || !o.settings) return out;
+    if (o.shell.auth && !(await o.shell.auth.check()).signedIn) return out;
+    let skins: Record<string, string> = {};
+    try { skins = await o.settings.skins(); } catch { skins = {}; }
+    for (const [app, skin] of Object.entries(skins)) {
+      const l = shellLook(o.assets, null, skin);
+      if (l.source === 'app') out[app] = l;
+    }
+    return out;
+  }
+
   async function handle(req: HostRequest): Promise<HostResponse> {
     const method = String(req.method || 'GET').toUpperCase();
     const path = String(req.url || '/').split('?')[0].replace(/\/+$/, '') || '/';
@@ -201,7 +224,12 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
       '/': () => file('html', o.page!.html),
       '/main.mjs': () => file('js', o.page!.script),
       '/axf.css': () => file('css', o.page!.baseCss),
-      '/look.css': async () => { const l = await look(); return l ? file('css', lookCss(l)) : refuse(404, 'not_available', 'This host has no look.'); },
+      '/look.css': async () => {
+        const l = await look();
+        if (!l) return refuse(404, 'not_available', 'This host has no look.');
+        // the look in force, then each overriding app's own, for its window only
+        return file('css', [lookCss(l), ...Object.entries(await appLooks()).map(([app, own]) => lookCss(own, { scope: windowScope(app) }))].join(''));
+      },
     } : {};
     if (Object.hasOwn(files, path)) {
       if (method !== 'GET' && method !== 'HEAD') return refuse(405, 'invalid', 'a page is read with GET');
@@ -211,7 +239,16 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
     if (path === '/' || path === '/api/shell') {
       if (method !== 'GET' && method !== 'HEAD') return refuse(405, 'invalid', 'the shell is read with GET');
       const l = await look();
-      return answer(200, { ...(await shellView(o.shell, o.apps)), ...(l ? { look: lookSummary(l) } : {}) });
+      const view = await shellView(o.shell, o.apps);
+      if (!o.settings) return answer(200, { ...view, ...(l ? { look: lookSummary(l) } : {}) });
+      const own = await appLooks();
+      return answer(200, {
+        ...view,
+        appSettings: await o.settings.views((view.workspace as { windows: Array<{ app: string }> }).windows),
+        // what a window needs of its app's own look besides the stylesheet: the root attributes, stamped on the window
+        appLooks: Object.fromEntries(Object.entries(own).map(([app, x]) => [app, { skin: x.skin, source: x.source, mode: x.mode, attrs: x.attrs }])),
+        ...(l ? { look: lookSummary(l), lookKey: [l.skin.id, l.mode, l.themes.light, l.themes.dark, ...Object.entries(own).map(([app, x]) => `${app}=${x.skin.id}`)].join(' ') } : {}),
+      });
     }
 
     if (path === '/api/shell/run' || path === '/api/shell/voice') {

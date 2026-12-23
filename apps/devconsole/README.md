@@ -96,6 +96,41 @@ app stays away until it is installed again. A plugin a manifest names that is no
 and the app installs without it. No plugin folder ships in this image yet, so the Dev Console app has an empty nav
 and a menu of itself and its window.
 
+## App settings
+
+Every app has a settings screen of its own (amberx-app-settings@1, `framework/core/amberx-settings.ts`). Nobody writes
+it: an app is installed and the screen is there, inside its window. It opens from the window's Settings button, from
+<Name> → Settings in the app's menu, or by saying "notes settings".
+
+- **Level toolbar**: Simple / Basic / Developer / Administrator (the framework's settings levels), on by default and
+  hideable. A setting shows from its level up; the rest sit in a folded "More settings" container.
+- **Appearance** is the first section:
+  - **Override axHub** (off by default): off, the app wears the look axHub names, like everything on the shell. On, the
+    app wears the preset theme picked below, in its own window only (`/look.css` carries it for
+    `[data-axf-window="<app>"]`).
+  - **Theme**: the preset themes (`PRESET_SKINS`: the starter skin until the sandbox skins land; they join that list
+    and nothing else changes). Greyed out with a note while the look comes from axHub: it is one or the other.
+  - **Restore to default**: the app follows axHub again and its pick is forgotten.
+- **This screen**: whether the level toolbar shows.
+
+| Say | Command | On the page |
+| --- | --- | --- |
+| "notes settings" / "open settings" (the app on top) | `amberx.settings.open` | the window's Settings, <Name> → Settings |
+| "close notes settings" / "close settings" | `amberx.settings.close` | Back |
+| "override axhub" / "override axhub for notes" | `amberx.settings.override` | the Override axHub switch |
+| "follow axhub" / "follow axhub for notes" | `amberx.settings.follow` | the same switch, off |
+| "use the starter theme" | `amberx.settings.theme` | a theme card |
+| "reset appearance" | `amberx.settings.reset` | Restore to default |
+| "settings level simple" | `amberx.settings.level` | the level toolbar |
+| "hide the level toolbar" / "show the level toolbar" | `amberx.settings.levelbar` | the Level toolbar switch |
+
+A command that names no app means the app on top. What is picked is saved on axHub only: one row per setting in
+`amberx_settings` under the app's own owner `apps/<app id>` (a setting on its default has no row). Uninstalling the app
+removes its rows. Which settings screen is open is the running shell's, like its windows.
+
+Not in this step: a plugin's own settings as further sections of its app's screen (they answer to
+"<plugin> settings" as before), and the level editor.
+
 ## The look
 
 The shell ships one skin, the starter (`amberx-starter`): plain, made of axHub's default theme (the Hub style theme

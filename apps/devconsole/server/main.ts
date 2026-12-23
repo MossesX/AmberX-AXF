@@ -13,6 +13,7 @@
 import { createServer } from 'node:http';
 import { createAmberxDb, type AmberxSql } from '../../../framework/core/amberx-db';
 import { createAppRegistry } from '../../../framework/core/amberx-apps';
+import { createAppSettings } from '../../../framework/core/amberx-settings';
 import { createAmberxShell } from '../../../framework/core/amberx-shell';
 import { loadHostFiles } from './files';
 import { HOST_ENV, HOST_PORT, MAX_BODY_BYTES, createHost, type HostRequest } from './host';
@@ -46,11 +47,14 @@ async function main() {
   // Apps are manifests (amberx-app@1). The ones that ship are installed on a first start; after that the list saved in
   // Postgres says which are installed, so an uninstalled app stays away. No plugin folder ships yet, so there is no
   // plugin loader here: a plugin a manifest names is reported as not available.
+  // Every app gets a settings screen (amberx-app-settings@1): Appearance with the preset themes and Override axHub,
+  // saved as rows in Postgres. Made before the apps are installed, so each app's menu has its Settings entry.
+  const settings = createAppSettings({ shell, assets: files.assets });
   const apps = createAppRegistry({ shell, catalog: files.apps });
   const restored = await apps.restore();
   if (restored.ok) log(`apps installed: ${(restored.installed as string[]).join(', ') || 'none'}${(restored.refused as unknown[]).length ? ` (${(restored.refused as unknown[]).length} refused)` : ''}`);
   else log(`apps could not be restored: ${restored.message}`);
-  const host = createHost({ shell, apps, env, page: files.page, assets: files.assets });
+  const host = createHost({ shell, apps, settings, env, page: files.page, assets: files.assets });
 
   const server = createServer((req, res) => {
     const chunks: Buffer[] = [];

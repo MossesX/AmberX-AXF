@@ -8,7 +8,8 @@
  *   its own window   the framework's windows engine opens it in one, as for every app
  *   its own nav      `default-<app>-nav`: the nav entries of its plugins, grouped into sections
  *   its own app menu `default-<app>-appmenu`: a submenu per group of its plugins' commands, one for its window and one
- *                    named after the app; it holds only what this app has
+ *                    named after the app (its settings screen, where the shell has them, and Uninstall); it holds
+ *                    only what this app has
  *   voice commands   "<name>", "open <name>", "close <name>", "<name> menu", "<name> navigation", "uninstall <name>",
  *                    next to everything its plugins answer to
  *
@@ -42,6 +43,8 @@ export const APP_MANIFEST_KEYS = Object.freeze(['$axf', 'id', 'name', 'icon', 'v
 export const APP_COMMANDS = Object.freeze({ open: 'open', close: 'close', menu: 'menu', nav: 'nav', uninstall: 'uninstall' } as const);
 /** The shell's own commands for apps (registered as `amberx.<id>`). */
 export const REGISTRY_COMMANDS = Object.freeze({ install: 'app.install', available: 'app.available' } as const);
+/** The shell's command that opens an app's settings screen (amberx-app-settings@1), where the host has them. */
+export const SETTINGS_OPEN_COMMAND = 'amberx.settings.open';
 /** Words that confirm an uninstall when they are said in front of it ("confirm uninstall notes"). */
 export const CONFIRM_WORDS = Object.freeze(['confirm', 'yes', 'really'] as const);
 
@@ -150,6 +153,8 @@ export function appMenu(app: { id: string; name: string }, pluginCommands: reado
   const item = (menu: string, c: ShellCommand): AppMenuItem => ({ id: slug(c.id), label: c.label, command: c.id, args: {}, address: at(menu, slug(c.id)) });
 
   const own: AppSubmenu = { id: 'app', label: app.name, items: pressable.filter((c) => !c.group).map((c) => item('app', c)) };
+  // its settings screen (amberx-app-settings@1), on a shell that has them
+  if (has(SETTINGS_OPEN_COMMAND)) own.items.push({ id: 'settings', label: 'Settings', command: SETTINGS_OPEN_COMMAND, args: { app: app.id }, address: at('app', 'settings') });
   const uninstall = `${app.id}.${APP_COMMANDS.uninstall}`;
   if (has(uninstall)) {
     own.items.push({

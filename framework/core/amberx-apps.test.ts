@@ -111,8 +111,8 @@ const inst = await registry.install(NOTES);
 check('installing a manifest works', inst.ok === true && inst.app === 'notes' && inst.saved === true, JSON.stringify(inst));
 const desk = await shell.desktop();
 check('it gets its desktop icon', same(desk.tiles.map((t) => [t.id, t.label, t.icon]), [['notes', 'Notes', 'layers']]));
-check('its plugins are loaded with it, and only the ones that name it', same(registry.apps()[0].loaded, ['notes-list', 'notes-tags']) && !shell.apps().some((a) => a.id === 'loner'));
-check('a plugin that is not there, or belongs elsewhere, is reported and breaks nothing', same((inst.missing as any[]).map((m) => [m.plugin, m.code]), [['ghost', 'not_available'], ['loner', 'invalid']]));
+check('its plugins are loaded with it, and only the ones that name it', same(registry.apps()[0]!.loaded, ['notes-list', 'notes-tags']) && !shell.apps().some((a) => a.id === 'loner'));
+check('a plugin that is not there, or belongs elsewhere, is reported and breaks nothing', same(((inst as any).missing as any[]).map((m) => [m.plugin, m.code]), [['ghost', 'not_available'], ['loner', 'invalid']]));
 
 const opened = await shell.voice('notes');
 const work = await shell.workspace();
@@ -138,7 +138,7 @@ check('a command that needs words said after it is left to voice', !items.some((
 check('every menu item has its own address inside the app\'s window', new Set(items.map((i) => i.address)).size === items.length && items.every((i) => i.address.startsWith(`${windowAddress('notes')}/button:menu-`)));
 check('only the item that removes something asks first', same(items.filter((i) => i.confirm).map((i) => i.command), ['notes.uninstall']));
 check('the menu follows the window: pinned and maximized', same(registry.menu('notes', { pinned: true, maximized: true })!.menus.at(-1)!.items.map((i) => [i.label, i.command]), [['Minimize', 'amberx.window.minimize'], ['Restore', 'amberx.window.maximize'], ['Unpin from the dock', 'amberx.unpin'], ['Close', 'amberx.window.close']]));
-check('a port gets the nav and menu of every open window', same(Object.keys(registry.views(work.windows)), ['notes']) && same(registry.views(work.windows).notes.menu, menu) && same(registry.views([]), {}));
+check('a port gets the nav and menu of every open window', same(Object.keys(registry.views(work.windows)), ['notes']) && same(registry.views(work.windows).notes!.menu, menu) && same(registry.views([]), {}));
 check('an app with no plugins has an empty nav and a menu of itself and its window only', appNav('todo', []).empty && same(labels(appMenu(TODO, [], shell.commands())), [['Window', ['Minimize', 'Maximize', 'Pin to the dock', 'Close']]]));
 
 /* ------------------------------------------------------------------ voice */
@@ -155,7 +155,7 @@ await shell.run('amberx.pin', { app: 'notes' });
 await shell.run('amberx.tile.hide', { app: 'notes' });
 await shell.run('amberx.tile.show', { app: 'notes' });
 
-check('"what can i install" lists what is left', same(((await shell.voice('what can i install')).available as any[]).map((a) => [a.id, a.address]), [['todo', installAddress('todo')]]));
+check('"what can i install" lists what is left', same((((await shell.voice('what can i install')) as any).available as any[]).map((a) => [a.id, a.address]), [['todo', installAddress('todo')]]));
 const second = await shell.voice('install to do');
 check('"install to do" installs the other app the host ships', second.ok === true && second.command === 'amberx.app.install' && same((await shell.desktop()).tiles.map((t) => t.id), ['notes', 'todo']) && registry.available().length === 0, JSON.stringify(second));
 check('installing it twice is refused: one instance per app', (await registry.install(TODO)).ok === false && (await shell.run('amberx.app.install', { app: 'todo' })).ok === false);
@@ -164,7 +164,7 @@ check('an app nobody ships cannot be installed by name', (await shell.voice('ins
 /* ------------------------------------------------------------------ where the list is kept, and a restart */
 
 const savedNow = (await shellDoc(APPS_DOC)) as { $axf: string; apps: AppManifest[] };
-check('the list of installed apps is one row in the shell\'s part of the store on axHub', savedNow.$axf === APP_FRAME && same(savedNow.apps.map((m) => m.id), ['notes', 'todo']) && same(appManifestProblems(savedNow.apps[0]), []) && savedNow.apps[0].name === 'Notes' && same(savedNow.apps[0].plugins, NOTES.plugins), JSON.stringify(savedNow));
+check('the list of installed apps is one row in the shell\'s part of the store on axHub', savedNow.$axf === APP_FRAME && same(savedNow.apps.map((m) => m.id), ['notes', 'todo']) && same(appManifestProblems(savedNow.apps[0]), []) && savedNow.apps[0]!.name === 'Notes' && same(savedNow.apps[0]!.plugins, NOTES.plugins), JSON.stringify(savedNow));
 check('nothing is kept under any other owner', [...asked].every((o) => o === SHELL_STORE_OWNER || o === 'plugins/notes-list' || o === 'plugins/notes-tags' || o === 'plugins/loner'), [...asked].join(', '));
 
 const restart = async () => {
@@ -198,7 +198,7 @@ check('nothing answers to it any more, and nothing breaks', same(await byVoice('
 check('it is on offer again', same(registry.available().map((m) => m.id), ['notes']));
 
 const after = await restart();
-check('an uninstalled app stays away after a restart', same(after.said.installed, ['todo']) && !after.s.apps().some((a) => a.id === 'notes') && same(after.r.available().map((m) => m.id), ['notes']));
+check('an uninstalled app stays away after a restart', same((after.said as any).installed, ['todo']) && !after.s.apps().some((a) => a.id === 'notes') && same(after.r.available().map((m) => m.id), ['notes']));
 const back = await shell.voice('install notes');
 check('it can be installed again, and starts with nothing saved', back.ok === true && same(registry.apps().map((a) => a.id), ['notes', 'todo']) && same(await keysOf('plugins/notes-list'), []) && same(((await shell.voice('my notes')) as any).notes, []), JSON.stringify(back));
 
@@ -232,7 +232,7 @@ const refused = await brokenRegistry.install(TODO);
 check('an install that cannot be saved leaves nothing behind', refused.ok === false && refused.code === 'failed' && broken.apps().length === 0 && (await brokenRegistry.leftovers('todo')).installed === false && !broken.commands().some((c) => c.owner === 'todo'));
 
 console.log(failed ? `\n${failed} failed, ${passed} passed` : `✓ amberx-app@1: ${passed} checks`);
-if (failed) process.exit(1);
+if (failed) (globalThis as any).process.exit(1);
 }
 
 void main();

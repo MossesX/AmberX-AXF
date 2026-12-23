@@ -14,6 +14,9 @@
  *     font of its own, or has a button that is not one of the shell's commands (reachable by voice)
  *   - an app is anything more than a manifest: installing the one this host ships does not give it its icon, window,
  *     nav, app menu and voice commands, or uninstalling it (asked twice) leaves any of them behind
+ *   - an app has no settings screen of its own (Appearance first: the preset themes and Override axHub), a press on it
+ *     is not a command that also runs by voice, a setting is saved anywhere but the app's rows on axHub, or an app that
+ *     overrides axHub is not drawn with its own theme in its own window only
  *   - the look is not the starter skin made of axHub's default theme, light and dark with every token in both, or
  *     the skin axHub's appearance document names is not the one drawn
  *   - the host, its image or its installer can store data, settings or a credential outside Postgres on axHub: a way
@@ -27,6 +30,7 @@ import { fileURLToPath } from 'node:url';
 import { APP_FRAME, appManifestProblems, appMenuId, appNavId, createAppRegistry } from '../../../framework/core/amberx-apps';
 import { ENGINE_IDS } from '../../../framework/core/amberx-engines';
 import { HUB_DEFAULT_THEME, LOOK_ASSET_TYPES, LOOK_DOC, LOOK_FRAME, STARTER_SKIN, lookCss, shellLook } from '../../../framework/core/amberx-look';
+import { APP_SETTINGS_DOC, APP_SETTINGS_FRAME, APP_SETTING_KEYS, PRESET_SKINS, appSettingsOwner, createAppSettings } from '../../../framework/core/amberx-settings';
 import { DOCK_DOC, WORKSPACE_FRAME } from '../../../framework/core/amberx-desktop';
 import { SHELL_STORE_OWNER, createAmberxShell } from '../../../framework/core/amberx-shell';
 import { loadHostFiles } from './files';
@@ -142,6 +146,8 @@ async function main() {
   pageShell.install({ id: 'notes', label: 'Notes', kind: 'app', commands: [{ id: 'add', label: 'Add a note', run: () => ({}) }] } as never);
   // the page's Install button is the app registry's command
   createAppRegistry({ shell: pageShell, store: () => null });
+  // and its Settings button is the app settings' command
+  createAppSettings({ shell: pageShell, assets: files.assets, store: () => null });
   const pageHost = createHost({ shell: pageShell, env: (n) => envNow[n], now: () => NOW, page: files.page, assets: files.assets });
   const get = (url: string, headers: Record<string, string | undefined> = session()) => pageHost.handle({ method: 'GET', url, headers, body: '' } as HostRequest);
 
@@ -282,7 +288,7 @@ async function main() {
   }
   // the page keeps nothing in the browser, and the one file that opens files only reads them
   const fsWords = [`node:${'fs'}`, `'${'fs'}'`];
-  for (const file of ['apps/devconsole/server/files.ts', 'apps/devconsole/main.mjs', 'apps/devconsole/index.html', 'framework/core/amberx-look.ts']) {
+  for (const file of ['apps/devconsole/server/files.ts', 'apps/devconsole/main.mjs', 'apps/devconsole/index.html', 'framework/core/amberx-look.ts', 'framework/core/amberx-settings.ts']) {
     const text = read(file);
     const hit = WRITERS.filter((w) => text.includes(w) && !(file.endsWith('files.ts') && fsWords.includes(w)));
     check(`${file} cannot write a file, set a cookie or use browser storage`, hit.length === 0, hit.join(', '));
@@ -327,6 +333,56 @@ async function main() {
   check('a host with no app registry answers as before', view.data.appViews === undefined && view.data.available === undefined);
   check('the page draws the app menu, the nav and the Install button with the framework\'s controls', ['fx-menubar__btn', 'fx-menu__item', 'fx-nav__section', 'view.appViews', 'view.available', 'item.confirm'].every((w) => js.includes(w)));
   check('the process installs the shipped apps from the registry at start', mainText.includes('createAppRegistry({ shell, catalog: files.apps })') && mainText.includes('apps.restore()'));
+
+  /* ------------------------------------------------------------------ every app has a settings screen of its own */
+  const rows = new Map<string, unknown>();
+  const rowDb = { store: (owner: string) => ({ value: async (rel: string, fallback: unknown = null) => rows.get(`${owner}/${rel}`) ?? fallback, set: async (rel: string, data: unknown) => { rows.set(`${owner}/${rel}`, JSON.parse(JSON.stringify(data))); return null; }, delete: async (rel: string) => { rows.delete(`${owner}/${rel}`); return null; } }) };
+  const setShell = createAmberxShell({ db: rowDb as never });
+  const setSettings = createAppSettings({ shell: setShell, assets: files.assets });
+  const setApps = createAppRegistry({ shell: setShell, catalog: files.apps });
+  await setApps.restore();
+  setShell.install({ id: 'notes', label: 'Notes', kind: 'app' } as never);
+  const setHost = createHost({ shell: setShell, apps: setApps, settings: setSettings, env: (n) => envNow[n], now: () => NOW, page: files.page, assets: files.assets });
+  const setView = async () => JSON.parse((await setHost.handle({ method: 'GET', url: '/api/shell', headers: session(), body: '' } as HostRequest)).body);
+  const setCss = async () => (await setHost.handle({ method: 'GET', url: '/look.css?turn=1', headers: session(), body: '' } as HostRequest)).body;
+  const setPost = async (url: string, body: unknown) => JSON.parse((await setHost.handle({ method: 'POST', url, headers: { ...session(), origin: `https://${HOST_DOMAIN}` }, body: JSON.stringify(body) } as HostRequest)).body);
+  const settingRows = () => [...rows.keys()].filter((k) => k.startsWith('apps/')).sort();
+  let sv = await setView();
+  check('with no window open no settings screen is sent, and no app has a look of its own', JSON.stringify(sv.appSettings) === '{}' && JSON.stringify(sv.appLooks) === '{}' && typeof sv.lookKey === 'string');
+  const css1 = await setCss();
+  check('/look.css is the look in force alone while every app follows axHub', css1 === lookCss(shellLook(files.assets, null)) && !css1.includes('data-axf-window'));
+  const setOpened = await setPost('/api/shell/voice', { text: 'dev console settings' });
+  sv = await setView();
+  const devScreen = sv.appSettings[shipped.id];
+  check('by voice: "dev console settings" opens the app\'s own settings screen in its window', setOpened.ok === true && setOpened.command === 'amberx.settings.open' && devScreen?.$axf === APP_SETTINGS_FRAME && devScreen.open === true && sv.workspace.focused === shipped.id, JSON.stringify(setOpened));
+  check('its first section is Appearance: Override axHub, then the preset themes (the starter skin for now)', devScreen.sections[0].id === 'appearance' && devScreen.sections[0].settings.map((s: { key: string }) => s.key).join() === `${APP_SETTING_KEYS.override},${APP_SETTING_KEYS.theme}` && devScreen.sections[0].settings[1].options.map((x: { id: string }) => x.id).join() === PRESET_SKINS.join() && PRESET_SKINS.join() === STARTER_SKIN);
+  check('it has the level toolbar', devScreen.levelBar === true && devScreen.levels.map((l: { label: string }) => l.label).join() === 'Simple,Basic,Developer,Administrator');
+  const setCommands = new Map<string, { phrases: string[]; address: string }>(sv.commands.map((c: { id: string }) => [c.id, c]));
+  const setPresses = [devScreen.close, ...devScreen.levels, ...devScreen.sections.flatMap((s: { reset?: unknown; settings: Array<{ flip?: unknown; options?: unknown[] }> }) => [...(s.reset ? [s.reset] : []), ...s.settings.flatMap((i) => [...(i.flip ? [i.flip] : []), ...(i.options ?? [])])])] as Array<{ command: string; address: string }>;
+  check('everything pressed on the settings screen is one of the shell\'s commands, with words to say', setPresses.length >= 9 && setPresses.every((a) => (setCommands.get(a.command)?.phrases.length ?? 0) > 0 && a.address.startsWith(`${devScreen.address}/`)));
+  check('the app\'s own menu has its Settings entry', sv.appViews[shipped.id].menu.menus[0].items.some((i: { id: string; command: string; args: { app: string } }) => i.id === 'settings' && i.command === 'amberx.settings.open' && i.args.app === shipped.id));
+  check('nothing was saved by looking', settingRows().length === 0);
+  const tapped2 = await setPost('/api/shell/run', devScreen.sections[0].settings[0].flip);
+  sv = await setView();
+  check('a flip of Override axHub is saved under the app\'s own owner on axHub, and nowhere else', tapped2.ok === true && settingRows().join() === `${appSettingsOwner(shipped.id)}/${APP_SETTINGS_DOC}` && JSON.stringify(rows.get(settingRows()[0])) === JSON.stringify({ [APP_SETTING_KEYS.override]: true }), settingRows().join());
+  check('the app now wears its own theme, and the page is told the look changed', sv.appLooks[shipped.id].skin.id === STARTER_SKIN && sv.appLooks[shipped.id].source === 'app' && sv.appSettings[shipped.id].skin === STARTER_SKIN && sv.lookKey.includes(`${shipped.id}=${STARTER_SKIN}`) && !sv.appLooks.notes);
+  // axHub names another skin: everything follows it but the window of the app that overrides
+  rows.set(`${SHELL_STORE_OWNER}/${LOOK_DOC}`, { $axf: 'appearance@1', defaultSkin: { id: 'clinic' } });
+  const css2 = await setCss();
+  const scopeAt = css2.indexOf(`[data-axf-window="${shipped.id}"]`);
+  const clinicBg = asset('color-theme', asset('skin', 'clinic').data.colorThemes.light).data.tokens.bg;
+  const starterBg = asset('color-theme', asset('skin', STARTER_SKIN).data.colorThemes.light).data.tokens.bg;
+  check('axHub\'s skin is drawn everywhere, and the overriding app\'s preset in its own window only', scopeAt > 0 && css2.slice(0, scopeAt).includes(`--fx-bg: ${clinicBg};`) && css2.slice(scopeAt).includes(`--fx-bg: ${starterBg};`) && !css2.slice(scopeAt).includes(':root') && !css2.includes('[data-axf-window="notes"]') && (await setView()).look.skin.id === 'clinic');
+  const followed = await setPost('/api/shell/voice', { text: 'follow axhub' });
+  check('by voice: "follow axhub" switches it off: the row is gone and the window follows axHub again', followed.ok === true && followed.command === 'amberx.settings.follow' && settingRows().length === 0 && !(await setCss()).includes('data-axf-window') && JSON.stringify((await setView()).appLooks) === '{}');
+  await setPost('/api/shell/run', { command: 'amberx.settings.override', args: { app: shipped.id, on: true } });
+  const setGone = await setPost('/api/shell/run', { command: `${shipped.id}.uninstall`, args: { confirm: true } });
+  await setSettings.idle();
+  sv = await setView();
+  check('uninstalling the app removes its settings rows and its look', setGone.ok === true && settingRows().length === 0 && (await setSettings.leftovers(shipped.id)).clean && JSON.stringify(sv.appLooks) === '{}' && !sv.appSettings[shipped.id]);
+  check('the page draws the settings screen with the framework\'s controls', ['view.appSettings', 'view.appLooks', 'fx-switch__input', 'fx-choices', 'fx-seg__opt', 'screen.levelBar', 'item.locked', "role: 'toolbar'"].every((w) => js.includes(w)) && /id="amberx-look"/.test(html));
+  check('the process gives every app its settings before the apps are installed', mainText.includes('createAppSettings({ shell, assets: files.assets })') && mainText.indexOf('createAppSettings(') < mainText.indexOf('createAppRegistry(') && mainText.includes('createHost({ shell, apps, settings,'));
+  check('a host with no app settings answers as before', view.data.appSettings === undefined && view.data.appLooks === undefined && view.data.lookKey === undefined);
 
   const docker = read('apps/devconsole/Dockerfile');
   const instructions = docker.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#'));

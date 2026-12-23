@@ -11,6 +11,10 @@
  * not ship, or one whose themes are missing, falls back to the starter, so there is always a full look. A colour theme
  * picked inside the skin pins that scheme; with no pick the look follows the device (light or dark).
  *
+ * An app may wear a look of its own (amberx-app-settings@1: its Override axHub switch and the preset theme it picked):
+ * `shellLook(assets, appearance, skinId)` is that app's look, and `lookCss(look, { scope })` writes it for the
+ * app's window only, on top of the look everything else is drawn with.
+ *
  * This file is the pure half: it picks the skin, compiles both schemes to CSS variables with the theme, scale, layout
  * and component engines, and writes them as one stylesheet a web port serves. It stores nothing and reads no file: the
  * host hands in the assets and the document. Kotlin twin deferred (Android on hold, spec/PORTING.md).
@@ -77,8 +81,8 @@ export interface ShellLook {
   $axf: typeof LOOK_FRAME;
   /** the skin in force */
   skin: { id: string; name: string };
-  /** who named it: axHub's document, or nobody (the starter the shell ships) */
-  source: 'axhub' | 'starter';
+  /** who named it: axHub's document, the app itself (its Override axHub switch), or nobody (the starter the shell ships) */
+  source: 'axhub' | 'app' | 'starter';
   /** `system` follows the device; a colour pick inside the skin pins its scheme */
   mode: LookMode;
   /** the colour theme of each scheme */
@@ -114,15 +118,21 @@ function partsOf(assets: LookAssets, skinId: string): Parts | null {
   return { skin, light, dark, style };
 }
 
+/** Whether the host ships a skin whole: the skin, both of its colour themes and its style theme. */
+export const skinShips = (assets: LookAssets, skinId: string): boolean => !!partsOf(assets, skinId);
+
 /**
  * The look in force. `appearance` is whatever the shell's store holds at `LOOK_DOC` (anything that is not an
- * appearance@1 document counts as none). Throws only when the starter itself does not ship, which is a broken build.
+ * appearance@1 document counts as none). `own` is the skin an app picked for itself with Override axHub on: it is
+ * drawn instead of what axHub names, with nothing of axHub's document applied; one the host does not ship counts as
+ * none. Throws only when the starter itself does not ship, which is a broken build.
  */
-export function shellLook(assets: LookAssets, appearance: unknown = null): ShellLook {
-  const doc = normalizeAppearance(appearance);
+export function shellLook(assets: LookAssets, appearance: unknown = null, own: string | null = null): ShellLook {
+  const mine = own ? partsOf(assets, own) : null;
+  const doc = mine ? null : normalizeAppearance(appearance);
   const pointer = doc?.skin ?? doc?.defaultSkin ?? null;
   const named = pointer ? partsOf(assets, pointer.id) : null;
-  const parts = named ?? partsOf(assets, STARTER_SKIN);
+  const parts = mine ?? named ?? partsOf(assets, STARTER_SKIN);
   if (!parts) throw new Error(`the starter skin "${STARTER_SKIN}" or one of its themes does not ship`);
   const { skin, style } = parts;
   let { light, dark } = parts;
@@ -168,12 +178,12 @@ export function shellLook(assets: LookAssets, appearance: unknown = null): Shell
   return {
     $axf: LOOK_FRAME,
     skin: { id: skin.id, name: skin.name ?? skin.id },
-    source: named ? 'axhub' : 'starter',
+    source: mine ? 'app' : named ? 'axhub' : 'starter',
     mode,
     themes: { light: light.id, dark: dark.id },
     styleTheme: style.id,
     attrs,
-    viewports: LAYOUT_VIEWPORTS.map((v) => ({ attr: v.attr, maxWidth: cutoffs[v.field] })),
+    viewports: LAYOUT_VIEWPORTS.map((v) => ({ attr: v.attr, maxWidth: cutoffs[v.field]! })),
     icons: { pack: packAsset?.id ?? null, style: pack.style, grid: pack.grid, stroke: pack.stroke, linecap: pack.linecap, glyphs },
     vars: { base, light: colorThemeVars(light.data as never), dark: colorThemeVars(dark.data as never) },
   };
@@ -185,16 +195,26 @@ const SAFE_NAME = /^--fx-[a-z0-9-]+$/;
 const block = (vars: VarMap, scheme?: LookScheme): string =>
   [...Object.entries(vars).filter(([k, v]) => SAFE_NAME.test(k) && SAFE_VALUE.test(v)).map(([k, v]) => `${k}: ${v};`), ...(scheme ? [`color-scheme: ${scheme};`] : [])].join(' ');
 
+/** Where an app's own look applies: its window, as a port marks it (`data-axf-window="<app id>"`). */
+export const windowScope = (appId: string): string => `[data-axf-window="${appId}"]`;
+const SAFE_SCOPE = /^\[data-axf-window="[a-z][a-z0-9-]*"\]$/;
+
 /**
  * The look as one stylesheet, served after the framework's base stylesheet: the shared variables and the first
  * scheme on the root, the other scheme where the device asks for it. A pinned mode writes that scheme only.
+ *
+ * With `scope` (`windowScope(app)`) the same is written for one app's window instead of the root: the look an app
+ * picked for itself, on top of the one the rest of the page is drawn with. A variable only the other skin sets (a
+ * control asset this skin does not name) still reaches the window from the root.
  */
-export function lookCss(look: ShellLook): string {
+export function lookCss(look: ShellLook, o: { scope?: string } = {}): string {
+  if (o.scope !== undefined && !SAFE_SCOPE.test(o.scope)) return '';
+  const at = o.scope ?? ':root';
   const { base, light, dark } = look.vars;
-  const out = [`/* ${LOOK_FRAME}: skin ${look.skin.id} (${look.source}), ${look.mode} */`, `:root { ${block(base)} }`];
-  if (look.mode === 'dark') out.push(`:root { ${block(dark, 'dark')} }`);
-  else out.push(`:root { ${block(light, 'light')} }`);
-  if (look.mode === 'system') out.push(`@media (prefers-color-scheme: dark) { :root { ${block(dark, 'dark')} } }`);
+  const out = [`/* ${LOOK_FRAME}: skin ${look.skin.id} (${look.source}), ${look.mode}${o.scope ? `, ${o.scope}` : ''} */`, `${at} { ${block(base)} }`];
+  if (look.mode === 'dark') out.push(`${at} { ${block(dark, 'dark')} }`);
+  else out.push(`${at} { ${block(light, 'light')} }`);
+  if (look.mode === 'system') out.push(`@media (prefers-color-scheme: dark) { ${at} { ${block(dark, 'dark')} } }`);
   return `${out.join('\n')}\n`;
 }
 
