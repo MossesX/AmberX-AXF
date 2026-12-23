@@ -1,0 +1,405 @@
+# Sandbox end to end: a tweak made in the sandbox is logged, picked in the selection matrix, landed, and shown by the
+# live app. One run, in a real browser, on the code of the commit under test.
+#
+# What it stands up, all of it its own and removed when it ends:
+#   - a throwaway git origin whose `main` is this commit (the folders the image and the landing's check read)
+#   - Postgres with the two databases the Dev Consoles use (`amberx`, `amberx_sandbox`)
+#   - the Dev Console image built from that main (apps/devconsole/Dockerfile), run twice the way the installers run
+#     it (read-only, no capabilities): once as the sandbox (sandbox.amberxai.com), once as the live one
+#
+# What it does, at phone width with touch (the live check also at desktop width):
+#   1. live, before: the piece is as shipped
+#   2. sandbox: Edit on the dock, tap a piece, Collapse (the tweak); a second tweak by voice that is never picked
+#   3. see it logged: a row per tweak in the sandbox's Postgres, and both listed in the selection matrix
+#   4. pick the one in the matrix and press Land: one landing row, asked, with only that tweak and only its file
+#   5. the landing tick (deploy/devconsole-land.mjs, its real `landTick`): a branch and a pull request; the check
+#      every landing passes runs on the branch (framework/core/amberx-edit-land.test.ts)
+#   6. it merges; the next tick writes `merged` back and the sandbox shows the tweak as Landed; the live Dev Console
+#      is rebuilt from the merged main
+#   7. live, after: the section is collapsed on screen as shipped, nothing is saved in the live database, and the
+#      tweak that was not picked is not there
+#
+# Stood in for, and named in the result: GitHub (the pull request is a branch on the throwaway origin, merged by the
+# run once its check passed; the sandbox gate has its own drill, deploy/sandbox-gate.drill.test.mts) and axHub's
+# sign-in (the run adds the signed admin session the wall adds; unsigned requests are checked to be refused).
+# It uses no secret, writes nothing to the repository and reaches no VPS.
+#
+# The same run on any machine with Docker, Node 22 and Playwright: copy the script below to a file and
+#   E2E_REPO=<checkout> AXF_PLAYWRIGHT=<playwright folder> [E2E_SHOTS=<dir>] node <file>
+name: Sandbox end to end
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/sandbox-e2e.yml
+      - apps/devconsole/**
+      - deploy/devconsole-land.mjs
+      - framework/core/amberx-*.ts
+      - framework/assets/skin/**
+      - framework/ui/axf.css
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sandbox-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  click-through:
+    name: Tweak in the sandbox, land it, live shows it
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: A browser
+        run: |
+          mkdir -p "$RUNNER_TEMP/sandbox-e2e"
+          cd "$RUNNER_TEMP/sandbox-e2e"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright@1.56.0
+          npx playwright install --with-deps chromium
+      - name: The script
+        run: |
+          cat > "$RUNNER_TEMP/sandbox-e2e/run.mjs" <<'SANDBOX_E2E'
+          import { execFileSync, spawnSync } from 'node:child_process';
+          import { createHmac, randomBytes } from 'node:crypto';
+          import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+          import http from 'node:http';
+          import { createRequire } from 'node:module';
+          import { tmpdir } from 'node:os';
+          import { join, resolve } from 'node:path';
+          import { pathToFileURL } from 'node:url';
+
+          const REPO = resolve(process.env.E2E_REPO || process.cwd());
+          const SHOTS = process.env.E2E_SHOTS ? resolve(process.env.E2E_SHOTS) : '';
+          const KEEP = process.env.E2E_KEEP === '1';
+          const RUN = randomBytes(3).toString('hex');
+          const NAME = `sbx-e2e-${RUN}`;
+          const WORK = mkdtempSync(join(tmpdir(), `${NAME}-`));
+          const APP = 'devconsole';
+          const PICKED = 'nav-section:tools';
+          /** What the two Dev Consoles are built from: the folders the image and the landing's CI check read. */
+          const SEED = ['apps/devconsole', 'framework/core', 'framework/schemas', 'framework/ui/axf.css', 'framework/assets'];
+          const LANDED_DIR = 'apps/devconsole/assets';
+          const VIEWPORTS = { phone: { width: 412, height: 915, touch: true }, desktop: { width: 1440, height: 900, touch: false } };
+
+          const results = [];
+          function check(name, ok, detail = '') {
+            results.push({ name, ok: Boolean(ok), detail });
+            console.log(`${ok ? '  ok  ' : '  FAIL'}  ${name}${!ok && detail ? `\n          ${detail}` : ''}`);
+            return Boolean(ok);
+          }
+          const step = (title) => console.log(`\n${title}`);
+          const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+          const sh = (cmd, args, opts = {}) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 256 * 1024 * 1024, ...opts });
+          const docker = (...args) => sh('docker', args).trim();
+          const quiet = (cmd, args) => spawnSync(cmd, args, { stdio: 'ignore' });
+
+          /* ------------------------------------------------------------------ Postgres, the image, the two containers */
+
+          const PG = `${NAME}-pg`;
+          const PG_PASS = randomBytes(18).toString('hex');
+          const psql = (db, sql) => sh('docker', ['exec', '-i', PG, 'psql', '-q', '-X', '-At', '-F', '\t', '--set', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', db], { input: sql });
+          const count = (db, tbl) => Number(psql(db, `SELECT count(*) FROM amberx_rows WHERE tbl = '${tbl}' AND owner = 'apps/${APP}';\n`).trim());
+
+          const git = (dir, ...args) => sh('git', ['-C', dir, '-c', 'user.name=Sandbox e2e', '-c', 'user.email=sandbox-e2e@users.noreply.github.com', '-c', 'commit.gpgsign=false', '-c', 'protocol.file.allow=always', ...args], { env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }).trim();
+
+          function build(dir, tag) {
+            sh('docker', ['build', '-q', '-f', join(dir, 'apps/devconsole/Dockerfile'), '-t', tag, dir], { env: { ...process.env, DOCKER_BUILDKIT: '1' } });
+          }
+
+          /** A Dev Console container the way the installer runs one: nothing in it can be written to; only its port is ours. */
+          async function host(name, image, o) {
+            quiet('docker', ['rm', '-f', name]);
+            docker('run', '-d', '--name', name, '--network', NAME, '-p', '127.0.0.1::7310',
+              '--read-only', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--memory', '512m', '--pids-limit', '256',
+              '-e', `AMBERX_DOMAIN=${o.domain}`, '-e', `AMBERX_SHA=${o.sha}`, '-e', 'AMBERX_TRUST_WALL=1', '-e', `AMBERX_WALL_SECRET=${o.secret}`,
+              '-e', `AMBERX_DATABASE_URL=postgres://postgres:${PG_PASS}@${PG}:5432/${o.db}`, ...(o.sandbox ? ['-e', 'AMBERX_SANDBOX=1'] : []), image);
+            const port = Number(docker('port', name, '7310/tcp').split('\n')[0].split(':').pop());
+            for (let i = 0; i < 60; i++) {
+              try {
+                const r = await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(3000) });
+                const j = await r.json();
+                if (j.ok && j.database === 'ready') return { port, health: j };
+              } catch { /* not up yet */ }
+              await sleep(1000);
+            }
+            throw new Error(`${name} did not come up with its database: ${spawnSync('docker', ['logs', '--tail', '20', name], { encoding: 'utf8' }).stderr || ''}`);
+          }
+
+          /**
+           * What axHub's wall does in front of a Dev Console, for this run only: every request gets the hub-signed admin
+           * session. It listens on loopback and answers only requests that carry this run's token.
+           */
+          function wall(port, domain, secret, token) {
+            const session = () => { const ts = Math.floor(Date.now() / 1000); return { 'x-auth-via': 'session', 'x-auth-user': 'admin', 'x-auth-role': 'admin', 'x-auth-perms': '*', 'x-auth-sig': `v1.${ts}.${createHmac('sha256', secret).update(['v1', ts, 'admin', 'admin', '*', domain].join('|')).digest('hex')}` }; };
+            const server = http.createServer((req, res) => {
+              if (req.headers['x-sandbox-e2e'] !== token) { res.writeHead(404); res.end(); return; }
+              const headers = {};
+              for (const [k, v] of Object.entries(req.headers)) if (!k.startsWith('x-auth-') && k !== 'x-sandbox-e2e') headers[k] = v;
+              if (headers.origin === `http://${req.headers.host}`) headers.origin = `https://${domain}`;
+              headers.host = domain;
+              const up = http.request({ host: '127.0.0.1', port: server.to, path: req.url, method: req.method, headers: { ...headers, ...session() } }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
+              up.on('error', () => { res.writeHead(502); res.end(); });
+              req.pipe(up);
+            });
+            server.to = port;
+            return new Promise((done) => server.listen(0, '127.0.0.1', () => done({ server, base: `http://127.0.0.1:${server.address().port}` })));
+          }
+
+          /* ------------------------------------------------------------------ a browser on one of them */
+
+          async function playwright() {
+            const require = createRequire(import.meta.url);
+            for (const name of [process.env.AXF_PLAYWRIGHT, 'playwright', 'playwright-core'].filter(Boolean)) {
+              try { const m = require(name); if (m?.chromium) return m; } catch { /* the next one */ }
+            }
+            throw new Error('no Playwright (npm i playwright, or set AXF_PLAYWRIGHT to its folder)');
+          }
+
+          async function open(browser, base, token, vpId, tag) {
+            const vp = VIEWPORTS[vpId];
+            const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, hasTouch: vp.touch, isMobile: vp.touch, extraHTTPHeaders: { 'x-sandbox-e2e': token } });
+            const page = await context.newPage();
+            const errors = [];
+            page.on('pageerror', (e) => errors.push(`page error: ${e.message}`));
+            page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
+            page.on('requestfailed', (r) => errors.push(`request failed: ${r.url()}`));
+            page.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
+            const idle = async () => { await page.waitForFunction(() => !document.getElementById('amberx-view').hasAttribute('aria-busy'), null, { timeout: 10000 }).catch(() => {}); await page.waitForTimeout(400); };
+            const s = {
+              page, errors, context,
+              press: async (locator) => { await (vp.touch ? locator.tap() : locator.click()); await idle(); },
+              shot: async (name) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, `${tag}-${vpId}-${name}.png`) }); },
+              shell: () => page.evaluate(async () => (await fetch('api/shell', { cache: 'no-store' })).json()),
+              run: (command, args) => page.evaluate(async ([c, a]) => (await fetch('api/shell/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ command: c, args: a }) })).json(), [command, args]),
+              say: (text) => page.evaluate(async (t) => (await fetch('api/shell/voice', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: t }) })).json(), text),
+              reload: async () => { await page.reload({ waitUntil: 'networkidle' }); await idle(); },
+              /** The app's window with its navigation showing, opened the way a person does: its icon, then the nav button. */
+              async app() {
+                await page.goto(`${base}/`, { waitUntil: 'networkidle' });
+                const win = page.locator(`#amberx-windows [data-axf-window="${APP}"]`);
+                if (!(await win.count())) await s.press(page.locator('#amberx-view [role="list"][aria-label="Apps"] [role="listitem"] button').first());
+                await win.waitFor({ state: 'visible', timeout: 10000 });
+                await idle();
+                if (!(await page.locator('nav[data-axf-nav]').count())) {
+                  const opener = page.locator(`[data-axf-command="${APP}.nav"], button[aria-label*="navigation" i], button[title*="navigation" i]`);
+                  if (await opener.count()) await s.press(opener.first());
+                }
+                return win;
+              },
+            };
+            return s;
+          }
+
+          /* ------------------------------------------------------------------ the run */
+
+          let browser = null;
+          const walls = [];
+          const images = [];
+          try {
+            const pw = await playwright();
+            if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+            const { landTick } = await import(pathToFileURL(join(REPO, 'deploy/devconsole-land.mjs')).href);
+
+            step('Setting up: a throwaway origin whose main is this commit, Postgres, and the sandbox and the live Dev Console built from it');
+            const head = git(REPO, 'rev-parse', 'HEAD');
+            const origin = join(WORK, 'origin.git');
+            const seed = join(WORK, 'seed');
+            mkdirSync(seed);
+            sh('tar', ['-x', '-C', seed], { input: execFileSync('git', ['-C', REPO, 'archive', 'HEAD', ...SEED], { maxBuffer: 256 * 1024 * 1024 }), encoding: 'buffer' });
+            git(WORK, 'init', '-q', '--bare', '-b', 'main', origin);
+            git(seed, 'init', '-q', '-b', 'main');
+            git(seed, 'add', '-A');
+            git(seed, 'commit', '-q', '-m', `main as of ${head}`);
+            git(seed, 'push', '-q', origin, 'main');
+            const base0 = git(seed, 'rev-parse', 'HEAD');
+
+            docker('network', 'create', NAME);
+            docker('run', '-d', '--name', PG, '--network', NAME, '-e', `POSTGRES_PASSWORD=${PG_PASS}`, 'postgres:16');
+            for (let i = 0; ; i++) {
+              // the server restarts once while it sets itself up: ready means it answers a query twice in a row
+              if (spawnSync('docker', ['exec', PG, 'psql', '-U', 'postgres', '-qc', 'select 1'], { stdio: 'ignore' }).status === 0) { await sleep(1500); if (spawnSync('docker', ['exec', PG, 'psql', '-U', 'postgres', '-qc', 'select 1'], { stdio: 'ignore' }).status === 0) break; }
+              if (i > 60) throw new Error('Postgres did not come up');
+              await sleep(1000);
+            }
+            for (const db of ['amberx', 'amberx_sandbox']) sh('docker', ['exec', PG, 'psql', '-U', 'postgres', '-qc', `CREATE DATABASE ${db}`]);
+
+            const imageA = `${NAME}:a`;
+            build(seed, imageA);
+            images.push(imageA);
+            const token = randomBytes(24).toString('hex');
+            const secrets = { sandbox: randomBytes(32).toString('hex'), live: randomBytes(32).toString('hex') };
+            const sandboxHost = await host(`${NAME}-sandbox`, imageA, { domain: 'sandbox.amberxai.com', sandbox: true, db: 'amberx_sandbox', sha: base0, secret: secrets.sandbox });
+            let liveHost = await host(`${NAME}-live`, imageA, { domain: 'devconsole.amberxai.com', sandbox: false, db: 'amberx', sha: base0, secret: secrets.live });
+            const sandboxWall = await wall(sandboxHost.port, 'sandbox.amberxai.com', secrets.sandbox, token);
+            const liveWall = await wall(liveHost.port, 'devconsole.amberxai.com', secrets.live, token);
+            walls.push(sandboxWall, liveWall);
+            check('the sandbox and the live Dev Console run this commit, each with its own database', sandboxHost.health.sandbox === true && !liveHost.health.sandbox && sandboxHost.health.sha === base0 && liveHost.health.sha === base0, `${JSON.stringify(sandboxHost.health)} ${JSON.stringify(liveHost.health)}`);
+            const unsigned = await fetch(`http://127.0.0.1:${sandboxHost.port}/api/shell`).then((r) => r.status, () => 0);
+            check('nobody gets in without the hub\'s signed session', unsigned === 401 || unsigned === 403, `unsigned, the sandbox answered ${unsigned}`);
+
+            browser = await pw.chromium.launch();
+
+            step('1. Before: the live app ships the piece as it is');
+            let live = await open(browser, liveWall.base, token, 'phone', 'live-before');
+            await live.app();
+            const liveBefore = await live.run('amberx.edit.pieces', { app: APP });
+            const pieceBefore = (liveBefore.pieces ?? []).find((p) => p.id === PICKED);
+            check(`live: "${pieceBefore?.name ?? PICKED}" is not collapsed, and nothing was landed`, pieceBefore?.collapsed === false && existsSync(join(seed, LANDED_DIR)) && !existsSync(join(seed, LANDED_DIR, 'nav-menu')), JSON.stringify(pieceBefore ?? liveBefore).slice(0, 200));
+            await live.shot('1-as-shipped');
+            await live.context.close();
+
+            step('2. In the sandbox: make a tweak (and a second one that will not be picked)');
+            const sb = await open(browser, sandboxWall.base, token, 'phone', 'sandbox');
+            const win = await sb.app();
+            await sb.press(sb.page.locator('#amberx-dock [data-axf-command="amberx.edit.on"]').first());
+            const bar = sb.page.locator(`[data-axf-edit-bar="${APP}"]`);
+            check('edit mode is on: the edit bar shows and the pieces can be tapped', (await bar.count()) === 1 && (await sb.shell()).edit?.on === true && (await win.locator('[data-axf-piece]').count()) > 0);
+            await sb.press(win.locator(`[data-axf-piece="${PICKED}"]`).first());
+            check('a tap picks the piece', (await sb.shell()).edit?.picked?.piece === PICKED, JSON.stringify((await sb.shell()).edit?.picked));
+            await sb.press(bar.locator('button[data-axf-command="amberx.edit.collapse"]').first());
+            let pieces = await sb.run('amberx.edit.pieces', { app: APP });
+            check('Collapse shows at once and is saved as an asset change', pieces.pieces?.find((p) => p.id === PICKED)?.collapsed === true && pieces.assets?.length === 1 && pieces.assets[0].$axf === 'asset@1' && pieces.assets[0].type === 'nav-menu', JSON.stringify(pieces.assets ?? pieces).slice(0, 200));
+            await sb.shot('2-tweak');
+            // the second tweak, by voice (the route Phone Connect uses): it is logged too, and stays out of the landing
+            const second = await sb.say('navigation on the right');
+            await sb.reload();
+            pieces = await sb.run('amberx.edit.pieces', { app: APP });
+            check('a second tweak by voice ("navigation on the right") is saved as its own asset change', second.ok && pieces.assets?.length === 2 && pieces.assets.some((a) => a.type === 'layout'), `${JSON.stringify(second).slice(0, 200)}; assets: ${(pieces.assets ?? []).map((a) => `${a.type}/${a.id}`).join(', ')}`);
+
+            step('3. See it logged');
+            check('each tweak is its own row in the sandbox\'s Postgres, and the live database has none', count('amberx_sandbox', 'changes') === 2 && count('amberx', 'changes') === 0, `sandbox ${count('amberx_sandbox', 'changes')}, live ${count('amberx', 'changes')}`);
+            await sb.press(bar.locator('button[data-axf-command="amberx.edit.matrix"]').first());
+            const matrixBox = sb.page.locator(`[data-axf-matrix="${APP}"]`);
+            let matrix = (await sb.shell()).landing?.apps?.[APP]?.matrix ?? null;
+            const row = matrix?.rows?.find((r) => /collaps/i.test(r.summary));
+            const other = matrix?.rows?.find((r) => r !== row);
+            check('Changes opens the selection matrix: both tweaks, each with a checkbox, none checked', (await matrixBox.locator('input.fx-check').count()) === 2 && matrix?.rows?.length === 2 && matrix.checked === 0 && Boolean(row) && row.state === 'logged' && row.landable, JSON.stringify(matrix?.rows ?? matrix).slice(0, 300));
+            await sb.shot('3-logged');
+
+            step('4. Pick it in the matrix and land it');
+            await sb.press(matrixBox.locator(`[data-axf-change="${row.id}"] input.fx-check`));
+            const land = sb.page.getByRole('button', { name: 'Land 1 change' });
+            check('checking one tweak offers Land for just that one', (await matrixBox.locator('input.fx-check:checked').count()) === 1 && (await land.count()) === 1);
+            await sb.shot('4-picked');
+            await sb.press(land.first());
+            await sb.reload();
+            matrix = (await sb.shell()).landing?.apps?.[APP]?.matrix ?? null;
+            const asked = JSON.parse(psql('amberx_sandbox', `SELECT data::text FROM amberx_rows WHERE tbl = 'landings' AND owner = 'apps/${APP}';\n`).trim() || 'null');
+            check('Land asks for the landing: one row, asked, with only the picked tweak and only its file',
+              asked?.state === 'asked' && asked.from === 'sandbox.amberxai.com' && asked.changes?.length === 1 && asked.changes[0].id === row.id && asked.files?.length === 1 && asked.files[0].path.startsWith(`${LANDED_DIR}/nav-menu/`) && matrix?.landing?.state === 'asked' && count('amberx', 'landings') === 0,
+              JSON.stringify({ state: asked?.state, from: asked?.from, changes: asked?.changes, files: asked?.files?.map((f) => f.path) }).slice(0, 300));
+            await sb.shot('4-asked');
+
+            step('5. The landing tick (deploy/devconsole-land.mjs): a branch and a pull request, on the throwaway origin');
+            const clone = join(WORK, 'land');
+            git(WORK, 'clone', '-q', origin, clone);
+            const pull = { number: 1, branch: '', merged: false, sha: '' };
+            const io = {
+              repo: clone, log: (line) => console.log(`          [tick] ${line}`), now: () => Date.now(),
+              async rows() {
+                const out = [];
+                for (const db of ['amberx', 'amberx_sandbox']) {
+                  for (const line of psql(db, `SELECT owner, id, data::text FROM amberx_rows WHERE tbl = 'landings' AND owner LIKE 'apps/%' AND data->>'state' IN ('asked', 'running', 'ci') ORDER BY id;\n`).split('\n')) {
+                    const [owner, id, ...rest] = line.split('\t');
+                    if (owner && id) out.push({ db, owner, id, data: JSON.parse(rest.join('\t')) });
+                  }
+                }
+                return out;
+              },
+              async mark(db, owner, id, patch) { psql(db, `UPDATE amberx_rows SET data = data || $land$${JSON.stringify(patch)}$land$::jsonb, updated_at = now() WHERE owner = '${owner}' AND tbl = 'landings' AND id = '${id}';\n`); },
+              git: (args) => git(clone, ...args),
+              // GitHub's part is played here: the pull request is the pushed branch, and it is merged below only after its check
+              github: {
+                async open({ head: branch }) { pull.branch = branch; return { number: pull.number, url: `https://github.com/MossesX/AmberX-AXF/pull/${pull.number}` }; },
+                async pull() { return { state: pull.merged ? 'closed' : 'open', merged: pull.merged, sha: pull.sha }; },
+                async dispatch() {},
+              },
+            };
+            const first = await landTick(io);
+            const rowOf = () => JSON.parse(psql('amberx_sandbox', `SELECT data::text FROM amberx_rows WHERE tbl = 'landings' AND owner = 'apps/${APP}';\n`).trim());
+            const changed = pull.branch ? git(origin, 'diff', '--name-only', 'main', pull.branch).split('\n').filter(Boolean) : [];
+            check('the tick puts just that file on a branch and opens the pull request; the landing is in CI', rowOf().state === 'ci' && rowOf().pr === pull.number && pull.branch === `land/${APP}-${asked.id}` && changed.length === 1 && changed[0] === asked.files[0].path, `${first.join('; ')}; changed: ${changed.join(', ') || 'nothing'}`);
+            const ci = join(WORK, 'ci');
+            git(WORK, 'clone', '-q', '--branch', pull.branch, origin, ci);
+            const landedAsset = JSON.parse(readFileSync(join(ci, changed[0]), 'utf8'));
+            // the check every landing's pull request passes before it merges: every landed asset in the branch is valid
+            const tested = spawnSync('npx', ['-y', 'tsx', 'framework/core/amberx-edit-land.test.ts'], { cwd: ci, encoding: 'utf8' });
+            check('CI on the branch passes (framework/core/amberx-edit-land.test.ts: every landed asset is valid)', tested.status === 0 && landedAsset.$axf === 'asset@1' && landedAsset.type === 'nav-menu', `${tested.stdout ?? ''}${tested.stderr ?? ''}`.trim().split('\n').slice(-6).join(' | '));
+            await sb.reload();
+            check('the sandbox says it is in CI', (await matrixBox.locator(`[data-axf-change="${row.id}"] .fx-chip`).innerText()).startsWith('In CI') && (await matrixBox.locator(`[data-axf-change="${other.id}"] .fx-chip`).innerText()) === 'Logged');
+
+            step('6. It merges, and the live app is updated from main');
+            git(ci, 'checkout', '-q', 'main');
+            git(ci, 'merge', '-q', '--no-ff', '-m', `Merge pull request #${pull.number} from ${pull.branch}`, `origin/${pull.branch}`);
+            git(ci, 'push', '-q', 'origin', 'main');
+            pull.merged = true;
+            pull.sha = git(ci, 'rev-parse', 'HEAD');
+            const secondTick = await landTick(io);
+            check('the next tick sees it merged and writes the commit on the landing', rowOf().state === 'merged' && rowOf().sha === pull.sha, secondTick.join('; '));
+            await sb.reload();
+            check('the sandbox shows the picked tweak as Landed, and the other still only Logged', (await matrixBox.locator(`[data-axf-change="${row.id}"] .fx-chip`).innerText()).startsWith('Landed') && (await matrixBox.locator(`[data-axf-change="${other.id}"] .fx-chip`).innerText()) === 'Logged' && (await matrixBox.locator(`[data-axf-change="${row.id}"] input.fx-check`).isDisabled()));
+            const status = await sb.say('did it land');
+            check('by voice: "did it land" answers merged', status.ok && status.landings?.[0]?.state === 'merged', JSON.stringify(status).slice(0, 200));
+            await sb.shot('6-landed');
+            check('the sandbox: no page error and no failed request', sb.errors.length === 0, sb.errors.slice(0, 5).join(' | '));
+            await sb.context.close();
+
+            const imageB = `${NAME}:b`;
+            build(ci, imageB);
+            images.push(imageB);
+            liveHost = await host(`${NAME}-live`, imageB, { domain: 'devconsole.amberxai.com', sandbox: false, db: 'amberx', sha: pull.sha, secret: secrets.live });
+            liveWall.server.to = liveHost.port;
+            check('the live Dev Console runs the merged commit', liveHost.health.sha === pull.sha, JSON.stringify(liveHost.health));
+
+            step('7. The live app shows it');
+            for (const vpId of ['phone', 'desktop']) {
+              live = await open(browser, liveWall.base, token, vpId, 'live-after');
+              const liveWin = await live.app();
+              const after = await live.run('amberx.edit.pieces', { app: APP });
+              const piece = (after.pieces ?? []).find((p) => p.id === PICKED);
+              const fold = liveWin.locator(`[data-axf-target$="/button:nav-section-${PICKED.split(':')[1]}"]`);
+              check(`[${vpId}] live: the section is collapsed on screen, as shipped (nothing saved in the live database)`, piece?.collapsed === true && (after.assets ?? []).length === 0 && (await fold.count()) === 1 && (await fold.getAttribute('aria-expanded')) === 'false' && count('amberx', 'changes') === 0,
+                `piece ${JSON.stringify(piece ?? null).slice(0, 160)}; saved assets ${(after.assets ?? []).length}; fold buttons ${await fold.count()}`);
+              const layout = (after.pieces ?? []).find((p) => p.id === 'layout');
+              check(`[${vpId}] live: the tweak that was not picked is not there`, layout?.changed === false && !existsSync(join(ci, LANDED_DIR, 'layout')), JSON.stringify(layout ?? null).slice(0, 200));
+              check(`[${vpId}] live: nothing scrolls sideways, no page error and no failed request`, (await live.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)) && live.errors.length === 0, live.errors.slice(0, 5).join(' | '));
+              await live.shot('7-shows-it');
+              await live.context.close();
+            }
+          } catch (e) {
+            check('the run got to its end', false, String(e?.stack ?? e).split('\n').slice(0, 4).join(' | '));
+          } finally {
+            await browser?.close().catch(() => {});
+            for (const w of walls) w.server.close();
+            if (!KEEP) {
+              for (const c of [`${NAME}-sandbox`, `${NAME}-live`, PG]) quiet('docker', ['rm', '-f', '-v', c]);
+              quiet('docker', ['network', 'rm', NAME]);
+              for (const i of images) quiet('docker', ['rmi', '-f', i]);
+              rmSync(WORK, { recursive: true, force: true });
+            }
+          }
+
+          const bad = results.filter((r) => !r.ok);
+          console.log(`\n${results.length - bad.length} of ${results.length} checks pass${bad.length ? `; failing:\n${bad.map((r) => `  - ${r.name}`).join('\n')}` : '.'}`);
+          console.log('Stood in for: GitHub (the pull request is a branch on a throwaway origin, merged here once its check passed) and axHub\'s sign-in (a signed admin session, as the wall adds).');
+          process.exit(bad.length ? 1 : 0);
+          SANDBOX_E2E
+      - name: Tweak in the sandbox, see it logged, pick it, land it, and the live app shows it
+        env:
+          E2E_REPO: ${{ github.workspace }}
+          E2E_SHOTS: ${{ runner.temp }}/sandbox-e2e/shots
+        run: node "$RUNNER_TEMP/sandbox-e2e/run.mjs"
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sandbox-e2e-shots
+          path: ${{ runner.temp }}/sandbox-e2e/shots
+          if-no-files-found: ignore
+          retention-days: 14
