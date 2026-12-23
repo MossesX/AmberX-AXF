@@ -34,5 +34,5 @@
   "links": {
     "live": "https://devconsole.amberxai.com"
   },
-  "notes": "No page yet (the desktop's mockup goes to UI Review first): the host answers JSON. Behind axHub's sign-in wall, hub admins only. The old console (apps/console-web, console.amberxai.com) is a separate container and is not used or changed by this one."
+  "notes": "Serves the AmberX desktop page on the starter skin (amberx-look@1, light and dark, compiled by the framework's engines): an icon per installed app, apps open in windows (the framework's windows engine) and a dock of pinned and open apps (pins saved as a dock@1 snapshot on axHub); an app is a manifest (app.manifest.json, amberx-app@1) that brings its icon, window, nav, app menu and voice commands, and uninstalling removes all of it; /api answers JSON. Behind axHub's sign-in wall, hub admins only. The old console (apps/console-web, console.amberxai.com) is a separate container and is not used or changed by this one."
 }

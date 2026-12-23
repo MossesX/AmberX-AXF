@@ -10,13 +10,18 @@
  *   - the shell or the desktop loads an engine by itself instead of through the one registry
  *   - the shell has a screen besides the desktop, or a desktop action that is not a command with spoken phrases
  *   - a missing command, app or store breaks something instead of answering `not_available`
- *   - uninstalling an app leaves a command, a listener, a plugin or a desktop tile of it behind
+ *   - uninstalling an app leaves a command, a listener, a plugin, a desktop tile, a window or a dock pin of it behind
+ *   - an app does not open in a window of the framework's windows engine, the dock does not show the pinned and the
+ *     open apps, or the pins are kept as anything but a dock@1 snapshot in the store
  *   - the shell keeps data anywhere but the store it is given
  *
  * Node is reached through computed imports, so this file type-checks inside an app that bakes the framework and has
  * no Node types.
  */
-import { DESKTOP_COMMANDS, DESKTOP_DOC, DESKTOP_FRAME, DESKTOP_SCREEN, arrangementProblems, desktopModel, findApp, moveTile, normalizeArrangement, tileOrder } from './amberx-desktop';
+import {
+  DESKTOP_COMMANDS, DESKTOP_DOC, DESKTOP_FRAME, DESKTOP_SCREEN, DOCK_DOC, DOCK_GROUP, WINDOW_SIZE, WORKSPACE_FRAME, arrangementProblems, desktopModel, dockAddress, findApp,
+  moveTile, normalizeArrangement, pinApp, pinnedIds, screenSize, tileOrder, unpinApp, windowAddress, workspaceModel,
+} from './amberx-desktop';
 import { ENGINE_HOST, ENGINE_IDS, ENGINE_MODULES, ENGINES_DIR, EngineNotAvailable, engineCatalog, engineIdOfFile } from './amberx-engines';
 import { SHELL_ID, SHELL_STORE_OWNER, appSpecProblems, createAmberxShell, type ShellContext, type ShellStore } from './amberx-shell';
 
@@ -222,9 +227,86 @@ check('with no store, an app\'s save is not available', ((await bare.run('notes.
 check('with no store, nothing was hidden in memory', same((await bare.desktop()).tiles.map((t) => t.id), ['notes']));
 check('with no store, uninstall still works', (await bare.uninstall('notes')).ok === true);
 
-/* ------------------------------------------------------------------ the desktop model */
+/* ------------------------------------------------------------------ windows and the dock */
 
 const three = [{ id: 'b', label: 'Bravo' }, { id: 'a', label: 'Alpha' }, { id: 'c', label: 'Charlie' }, { id: 'p', label: 'Plug', kind: 'plugin' as const }];
+
+const ws = createAmberxShell({ store });
+for (const a of [{ id: 'mail', label: 'Mail', icon: 'bell' }, { id: 'notes', label: 'Notes' }, { id: 'files', label: 'Files' }]) ws.install(a);
+const dockEngine = ENGINE_HOST.get('dock');
+let space = await ws.workspace();
+check('nothing open and nothing pinned: no window, an empty dock', space.$axf === WORKSPACE_FRAME && space.windows.length === 0 && space.dock.length === 0 && space.focused === null && space.viewport === null);
+await ws.voice('open mail');
+await ws.voice('open notes');
+space = await ws.workspace();
+check('each app opens in its own window, the last one on top', same(space.windows.map((w) => w.app), ['mail', 'notes']) && space.focused === 'notes' && space.windows[1]!.focused && !space.windows[0]!.focused && same(ws.state(), { screen: 'app', app: 'notes' }));
+check('the windows are placed by the windows engine: the size a window asks for, cascaded', space.windows.every((w) => w.width === WINDOW_SIZE.width && w.height === WINDOW_SIZE.height && !w.maximized && !w.minimized) && space.windows[1]!.x > space.windows[0]!.x && space.windows[1]!.y > space.windows[0]!.y);
+check('a window and its icon carry the app\'s label, icon and address', space.windows[0]!.label === 'Mail' && space.windows[0]!.icon === 'bell' && space.windows[0]!.address === windowAddress('mail') && space.windows[1]!.icon === 'grid');
+check('the dock lists the open apps in the order they were opened', same(space.dock.map((d) => [d.id, d.open, d.pinned, d.focused]), [['mail', true, false, false], ['notes', true, false, true]]) && space.dock[0]!.address === dockAddress('mail') && space.dock[0]!.command === 'amberx.open');
+check('window and dock addresses are console-control@1 addresses', [...space.windows.map((w) => `${w.address}/button:close`), ...space.dock.map((d) => d.address)].every((a) => { try { parseAddress(a); return true; } catch { return false; } }));
+await ws.voice('open mail');
+check('opening an app that is open brings its window to the top, never a second one', (await ws.workspace()).windows.length === 2 && ws.state().app === 'mail');
+
+check('voice: pin an app that is not open, and one that is', (await ws.voice('pin files')).ok === true && (await ws.voice('pin notes to the dock')).ok === true);
+space = await ws.workspace();
+check('pinned apps come first in the dock, open or not', same(space.dock.map((d) => [d.id, d.pinned, d.open]), [['files', true, false], ['notes', true, true], ['mail', false, true]]) && space.windows.find((w) => w.app === 'notes')!.pinned);
+const dockDoc = await ownerStore(data, SHELL_STORE_OWNER).value(DOCK_DOC);
+check('the pins are a dock@1 snapshot in the shell\'s part of the store', dockDoc.$axf === dockEngine.DOCK_CONTRACT && same(dockDoc.groups[DOCK_GROUP].tabs.map((t: any) => t.id), ['files', 'notes']) && same(pinnedIds(dockEngine.restoreDock(dockDoc, 'x')?.groups[DOCK_GROUP]?.tabs), ['files', 'notes']), JSON.stringify(dockDoc));
+check('a second shell on the same store has the same pins', await (async () => {
+  const other = createAmberxShell({ store });
+  for (const id of ['mail', 'notes', 'files']) other.install({ id, label: id });
+  const o = await other.workspace();
+  return same(o.dock.map((d) => d.id), ['files', 'notes']) && o.dock.every((d) => d.pinned && !d.open) && o.windows.length === 0;
+})());
+await ws.voice('pin files');
+check('pinning twice pins once', same((await ws.workspace()).dock.map((d) => d.id), ['files', 'notes', 'mail']));
+
+check('voice: minimize a window', (await ws.voice('minimize mail')).ok === true);
+space = await ws.workspace();
+check('a minimized window stays open in the dock, and the next window takes the top', ws.state().app === 'notes' && space.dock.find((d) => d.id === 'mail')!.minimized && space.dock.find((d) => d.id === 'mail')!.open && space.windows.find((w) => w.app === 'mail')!.minimized);
+check('voice: show the desktop puts every window away', (await ws.voice('show the desktop')).ok === true && same(ws.state(), { screen: DESKTOP_SCREEN, app: null }) && (await ws.workspace()).windows.every((w) => w.minimized) && (await ws.workspace()).windows.length === 2);
+await ws.voice('open mail');
+check('opening a minimized app brings its window back', ws.state().app === 'mail' && !(await ws.workspace()).windows.find((w) => w.app === 'mail')!.minimized);
+
+// a port says how big the screen is; a screen too small for a window gets it filling the screen
+const work = { x: 0, y: 0, width: 412, height: 850 };
+check('fit: a port reports its screen', (await ws.run('amberx.windows.fit', { width: 412, height: 915, work })).ok === true);
+space = await ws.workspace();
+const rectOf = (w: any) => ({ x: w.x, y: w.y, width: w.width, height: w.height });
+check('on a phone every window fills the room above the dock', same(space.viewport, { width: 412, height: 915 }) && space.windows.every((w) => w.maximized && same(rectOf(w), work)) && ws.state().app === 'mail');
+await ws.voice('open files');
+check('a window opened on a phone opens filling it', same(rectOf((await ws.workspace()).windows.find((w) => w.app === 'files')), work) && ws.state().app === 'files');
+const bigWork = { x: 0, y: 0, width: 1920, height: 1000 };
+await ws.run('amberx.windows.fit', { width: 1920, height: 1080, work: bigWork });
+space = await ws.workspace();
+check('on a big screen they get their own size back, inside the room, in the same order', space.windows.every((w) => !w.maximized && w.width === WINDOW_SIZE.width && w.height === WINDOW_SIZE.height && w.x >= 0 && w.y >= 0 && w.x + w.width <= bigWork.width && w.y + w.height <= bigWork.height) && ws.state().app === 'files' && same(space.windows.map((w) => w.app), ['notes', 'mail', 'files']), JSON.stringify(space.windows));
+check('a screen size that is not one changes nothing', (await ws.run('amberx.windows.fit', { width: 'wide', height: -1 })).ok === true && same((await ws.workspace()).viewport, { width: 1920, height: 1080 }) && screenSize({ width: 0, height: 5 }) === null && same(screenSize({ width: 10.4, height: 5 }), { width: 10, height: 5 }));
+check('voice: maximize a window', (await ws.voice('maximize files')).ok === true && same(rectOf((await ws.workspace()).windows.find((w) => w.app === 'files')), bigWork) && (await ws.workspace()).windows.find((w) => w.app === 'files')!.maximized);
+check('maximize again gives it its size back', (await ws.voice('maximize files')).ok === true && (await ws.workspace()).windows.find((w) => w.app === 'files')!.width === WINDOW_SIZE.width);
+check('voice: close a window', (await ws.voice('close files')).ok === true && same((await ws.workspace()).windows.map((w) => w.app), ['notes', 'mail']) && ws.state().app === 'mail');
+check('a closed app that is pinned stays in the dock, not open', same((await ws.workspace()).dock.map((d) => [d.id, d.open]), [['files', false], ['notes', true], ['mail', true]]));
+check('closing or minimizing what is not open is not available', ((await ws.voice('close files')) as any).code === 'not_available' && ((await ws.run('amberx.window.minimize', { app: 'files' })) as any).code === 'not_available' && ((await ws.run('amberx.window.maximize', { app: 'nobody' })) as any).code === 'not_available');
+check('voice: unpin', (await ws.voice('unpin files')).ok === true && same((await ws.workspace()).dock.map((d) => d.id), ['notes', 'mail']));
+
+await ws.uninstall('notes');
+space = await ws.workspace();
+check('uninstalling an app closes its window and takes its pin out of the dock', same(space.windows.map((w) => w.app), ['mail']) && same(space.dock.map((d) => d.id), ['mail']) && !JSON.stringify(await ownerStore(data, SHELL_STORE_OWNER).value(DOCK_DOC)).includes('notes'));
+await ws.uninstall('mail');
+check('with the last window gone the shell is back on the desktop', same(ws.state(), { screen: DESKTOP_SCREEN, app: null }) && (await ws.workspace()).windows.length === 0);
+
+const loose = createAmberxShell();
+loose.install({ id: 'notes', label: 'Notes' });
+check('with no store an app still opens in a window and shows in the dock', (await loose.run('amberx.open', { app: 'notes' })).ok === true && same((await loose.workspace()).dock.map((d) => [d.id, d.open, d.pinned]), [['notes', true, false]]));
+check('with no store, pinning is not available and nothing is pinned in memory', ((await loose.run('amberx.pin', { app: 'notes' })) as any).code === 'not_available' && (await loose.workspace()).dock.every((d) => !d.pinned));
+
+const win = (app: string, z: number, o: object = {}) => ({ app, window: `w-${app}`, x: 0, y: 0, width: 10, height: 10, z, minimized: false, maximized: false, ...o });
+const model = workspaceModel(three, ['c', 'gone', 'p'], [win('a', 2), win('b', 1, { minimized: true }), win('zzz', 3)], 'w-a');
+check('the model draws windows bottom first and leaves out apps that are not installed', same(model.windows.map((w) => w.app), ['b', 'a']) && model.focused === 'a' && same(model.dock.map((d) => d.id), ['c', 'a', 'b']));
+check('a minimized window is never the one on top', workspaceModel(three, [], [win('b', 1, { minimized: true })], 'w-b').focused === null);
+check('pins: add once, remove, read from a dock group\'s tabs', same(pinApp(['a'], 'a'), ['a']) && same(pinApp(['a'], 'b'), ['a', 'b']) && same(unpinApp(['a', 'b'], 'a'), ['b']) && same(pinnedIds([{ id: 'a', kind: 'app' }, { id: 'x', kind: 'file' }, 'junk', { id: 'a', kind: 'app' }]), ['a']) && same(pinnedIds('junk'), []));
+
+/* ------------------------------------------------------------------ the desktop model */
+
 check('tiles sort by label until arranged', same(tileOrder(three, normalizeArrangement(null)), ['a', 'b', 'c']));
 check('a saved order comes first, new apps after it', same(tileOrder(three, normalizeArrangement({ order: ['c', 'gone'] })), ['c', 'a', 'b']));
 check('moving clamps', same(moveTile(three, null, 'a', 99).order, ['b', 'c', 'a']) && same(moveTile(three, null, 'c', -5).order, ['c', 'a', 'b']));

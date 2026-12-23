@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <meta name="robots" content="noindex, nofollow">
+    <title>AmberX</title>
+    <!-- The framework's base stylesheet, then the look in force (amberx-look@1: the starter skin unless axHub names
+         another, and for an app that overrides axHub the preset theme it picked, in its own window). The page defines
+         no colour, size or font of its own. -->
+    <link rel="stylesheet" href="axf.css">
+    <link rel="stylesheet" href="look.css" id="amberx-look">
+    <script type="module" src="main.mjs"></script>
+  </head>
+  <body>
+    <div id="root" class="fx-frame">
+      <div class="fx-shell">
+        <main class="fx-main" id="amberx-main" data-axf-target="view:amberx-desktop">
+          <div class="fx-main__inner fx-stack fx-stack--lg">
+            <header class="fx-pagehead">
+              <div>
+                <h1 class="fx-heading fx-heading--1" id="amberx-title">AmberX</h1>
+                <p class="fx-muted" id="amberx-sub">Loading the desktop…</p>
+              </div>
+              <div class="fx-row fx-row--wrap" id="amberx-actions"></div>
+            </header>
+            <section class="fx-section" id="amberx-view" aria-live="polite" aria-labelledby="amberx-title"></section>
+          </div>
+        </main>
+      </div>
+      <!-- The dock: pinned and open apps. Windows may use everything above it. -->
+      <div class="fx-frame__menubar">
+        <div class="fx-toolbar" id="amberx-dock" role="toolbar" aria-label="Dock" data-axf-target="view:amberx-desktop/toolbar:dock"></div>
+      </div>
+    </div>
+    <!-- Open apps, each in its window, placed by the framework's windows engine (the shell runs it). -->
+    <div id="amberx-windows"></div>
+    <div class="fx-toasts" id="amberx-toasts" role="status" aria-live="polite"></div>
+    <noscript><p class="fx-empty">AmberX needs JavaScript to draw the desktop.</p></noscript>
+  </body>
+</html>

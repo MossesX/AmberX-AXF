@@ -8,21 +8,141 @@ here changes the old one.
 | Part | Where |
 | --- | --- |
 | Host (HTTP in front of the shell, amberx-host@1) | `server/host.ts` |
+| Page (the desktop in a browser) | `index.html`, `main.mjs` |
+| The app this host ships (amberx-app@1: a name, an icon, its plugins) | `app.manifest.json` |
+| App registration (install, uninstall, each app's nav and app menu) | `framework/core/amberx-apps.ts` |
+| What ships in the image and is read at start (the page, `axf.css`, the look's assets) | `server/files.ts` |
+| The look (amberx-look@1: the starter skin, light and dark) | `framework/core/amberx-look.ts`, `framework/assets/skin/amberx-starter.json` |
 | Process (Postgres pool, the shell, one port) | `server/main.ts` |
 | Image | `Dockerfile` (context: the repo root), `Dockerfile.dockerignore` |
 | Installer (container, routing, wall, database) | `deploy/install-devconsole.sh` |
-| Tests | `server/host.test.ts`, `deploy/dryrun/devconsole.sh` |
+| Tests | `server/host.test.ts`, `framework/core/amberx-apps.test.ts`, `deploy/dryrun/devconsole.sh` |
 
 ## What it answers
 
-There is no page yet: the desktop's mockup goes to UI Review before any screen is built. Until then every answer
-is JSON.
-
+- `GET /`: the page. It draws the AmberX desktop from `/api/shell` with the framework's stylesheet classes: an icon
+  per installed app, a window per open app and the dock. Every press runs one of the shell's registered commands
+  through `/api/shell/run`
+- `GET /main.mjs`, `/axf.css`, `/look.css`: the page's script, the framework's base stylesheet and the look's variables
 - `GET /api/health`: up, and whether the shell has its database
-- `GET /` and `GET /api/shell`: the desktop, the installed apps, every command (id, console-control@1 address,
-  spoken phrases) and the engine ids
+- `GET /api/shell`: the desktop, its windows and dock (`workspace`), the installed apps, every command (id,
+  console-control@1 address, spoken phrases), the engine ids and the look in force; also each open app's own nav
+  and app menu (`appViews`) and the apps that can be installed (`available`)
 - `POST /api/shell/run` `{ "command": "…", "args": {…} }`: run a command
 - `POST /api/shell/voice` `{ "text": "…" }`: run what was said
+
+## The desktop
+
+The home screen is a desktop. Tapping an app's icon, or saying "open <app>", opens it in a window; the dock along the
+bottom lists the pinned apps first, then the open ones.
+
+- **Windows** are the framework's windows engine (`framework/core/engines/windows.ts`), run by the shell: one window
+  manager, each open app the one tab of its floating window. The engine places a new window (cascade), keeps the
+  stacking order, and minimizes, maximizes and closes. The page only draws the rectangle it is given.
+- **The dock's pins** are a dock@1 snapshot (`framework/core/engines/dock.ts`: one group, a tab per pinned app), saved
+  as one row in the shell's part of the store on axHub (`dock.json`). Open windows are not saved: they are the running
+  shell's, and a restart starts with none.
+- **The screen**: the page tells the shell how big the screen is and how much of it is above the dock
+  (`amberx.windows.fit`). A window that does not fit (a phone) fills that room; on a bigger screen it gets its own
+  size back.
+
+| Say | Command | On the page |
+| --- | --- | --- |
+| "open notes" | `amberx.open` | an app's icon, its dock button |
+| "close notes" | `amberx.window.close` | the window's Close |
+| "minimize notes" | `amberx.window.minimize` | the window's Minimize, the dock button of the app on top |
+| "maximize notes" | `amberx.window.maximize` | the window's Maximize / Restore |
+| "pin notes" / "unpin notes" | `amberx.pin` / `amberx.unpin` | the window's Pin |
+| "show the desktop" | `amberx.desktop` | the dock's Desktop (puts every window away) |
+| "fit the windows" | `amberx.windows.fit` | sent by the page when the screen changes |
+
+Not here yet: dragging or resizing a window by hand (a window is cascaded, maximized or restored), and an app's own
+screen inside its window (the window says what the app answers to until the app ships a page).
+
+## Apps
+
+An app is a manifest and nothing else (`app.manifest.json`, amberx-app@1):
+
+```json
+{ "$axf": "amberx-app@1", "id": "notes", "name": "Notes", "icon": "layers", "plugins": ["notes-list", "notes-tags"] }
+```
+
+Installing it gives the app, with nothing more written:
+
+- **a desktop icon** and **its own window** (above)
+- **its own nav** (`default-<app>-nav`): the nav entries of its plugins, a section per group, drawn beside its screen
+- **its own app menu** (`default-<app>-appmenu`), drawn under the window's title: a submenu named after the app (its
+  plugins' ungrouped commands, and Uninstall), a submenu per group of its plugins' commands, and Window. It holds only
+  what this app has, and every item is a registered command
+- **voice commands** by its name, the moment it is installed
+
+Uninstalling removes all of it: the icon, the window, the pin, the nav, the menu, every command, its plugins and what
+they saved, and its line in the list of installed apps. It is asked twice: the menu item arms on the first press and
+runs on the second; by voice, "uninstall notes" says what will go and "confirm uninstall notes" does it.
+
+| Say | Command | On the page |
+| --- | --- | --- |
+| "notes" / "open notes" | `notes.open` | the app's icon, its dock button |
+| "close notes" | `notes.close` | the window's Close, Window → Close |
+| "notes menu" | `notes.menu` | the menu bar in its window |
+| "notes navigation" | `notes.nav` | the nav in its window |
+| "uninstall notes", then "confirm uninstall notes" | `notes.uninstall` | <Name> → Uninstall (press twice) |
+| "install notes" | `amberx.app.install` | the Install button on the desktop |
+| "what can i install" | `amberx.app.available` | the Install buttons |
+
+Which apps are installed is one row in the shell's part of the store on axHub (`apps.json`). The manifests that ship
+in the image (this app's own) are installed on a first start; after that the saved list decides, so an uninstalled
+app stays away until it is installed again. A plugin a manifest names that is not there is reported as not available
+and the app installs without it. No plugin folder ships in this image yet, so the Dev Console app has an empty nav
+and a menu of itself and its window.
+
+## App settings
+
+Every app has a settings screen of its own (amberx-app-settings@1, `framework/core/amberx-settings.ts`). Nobody writes
+it: an app is installed and the screen is there, inside its window. It opens from the window's Settings button, from
+<Name> → Settings in the app's menu, or by saying "notes settings".
+
+- **Level toolbar**: Simple / Basic / Developer / Administrator (the framework's settings levels), on by default and
+  hideable. A setting shows from its level up; the rest sit in a folded "More settings" container.
+- **Appearance** is the first section:
+  - **Override axHub** (off by default): off, the app wears the look axHub names, like everything on the shell. On, the
+    app wears the preset theme picked below, in its own window only (`/look.css` carries it for
+    `[data-axf-window="<app>"]`).
+  - **Theme**: the preset themes (`PRESET_SKINS`: the starter skin until the sandbox skins land; they join that list
+    and nothing else changes). Greyed out with a note while the look comes from axHub: it is one or the other.
+  - **Restore to default**: the app follows axHub again and its pick is forgotten.
+- **This screen**: whether the level toolbar shows.
+
+| Say | Command | On the page |
+| --- | --- | --- |
+| "notes settings" / "open settings" (the app on top) | `amberx.settings.open` | the window's Settings, <Name> → Settings |
+| "close notes settings" / "close settings" | `amberx.settings.close` | Back |
+| "override axhub" / "override axhub for notes" | `amberx.settings.override` | the Override axHub switch |
+| "follow axhub" / "follow axhub for notes" | `amberx.settings.follow` | the same switch, off |
+| "use the starter theme" | `amberx.settings.theme` | a theme card |
+| "reset appearance" | `amberx.settings.reset` | Restore to default |
+| "settings level simple" | `amberx.settings.level` | the level toolbar |
+| "hide the level toolbar" / "show the level toolbar" | `amberx.settings.levelbar` | the Level toolbar switch |
+
+A command that names no app means the app on top. What is picked is saved on axHub only: one row per setting in
+`amberx_settings` under the app's own owner `apps/<app id>` (a setting on its default has no row). Uninstalling the app
+removes its rows. Which settings screen is open is the running shell's, like its windows.
+
+Not in this step: a plugin's own settings as further sections of its app's screen (they answer to
+"<plugin> settings" as before), and the level editor.
+
+## The look
+
+The shell ships one skin, the starter (`amberx-starter`): plain, made of axHub's default theme (the Hub style theme
+and the Hub Night colours, the two assets every app inherits from axHub) with paper greys for the light scheme. The
+host compiles it with the framework's engines (theme, scale, layout, components) into `/look.css`; the page sets no
+colour, size or font of its own. It follows the device's light / dark setting. Icons are the glyphs of the skin's
+icon pack (icon-pack@1), handed to the page with the look; the dock is drawn with the skin's toolbar style, and an
+app's menu bar and nav with its app-menu, nav-menu and nav-style (the engines' own where the skin picks none).
+
+axHub says which skin is in force: the host reads the appearance@1 document from the shell's part of the store
+(`appearance.json`, a row in Postgres). Its hub-wide skin wins, then its default skin; with no document, or a skin
+this image does not ship, the starter is drawn. A colour theme picked inside the skin pins that scheme.
 
 ## Who gets in
 
@@ -39,7 +159,8 @@ repo or the image.
 ## Run
 
 ```bash
-npx -y tsx apps/devconsole/server/host.test.ts        # the host: who gets in, what it answers, nothing stored
+npx -y tsx apps/devconsole/server/host.test.ts        # the host: who gets in, what it answers, the page and the look, nothing stored
+npx -y tsx framework/core/amberx-apps.test.ts         # app registration: a manifest in, everything of it out again
 bash deploy/dryrun/devconsole.sh                      # the installer against fakes; changes nothing
 sudo bash deploy/install-devconsole.sh --check        # on the VPS: read-only checks
 sudo bash deploy/install-devconsole.sh                # on the VPS: build, (re)start, log the deploy

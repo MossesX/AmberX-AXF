@@ -75,7 +75,7 @@ const COMMAND_RE = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/;
 const SETTING_RE = /^[a-z][a-zA-Z0-9]*(?:\.[a-z][a-zA-Z0-9]*)*$/;
 const CODE_RE = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 /** The shell's own files: a plugin takes what they offer from its context, never by importing them. */
-const INTERNALS_RE = /(?:^|\/)(?:amberx-(?:shell|engines|desktop|plugin-loader|plugin-contract|plugin-bus)(?:\.[a-z]+)?$|engines\/)/;
+const INTERNALS_RE = /(?:^|\/)(?:amberx-(?:shell|engines|desktop|apps|plugin-loader|plugin-contract|plugin-bus)(?:\.[a-z]+)?$|engines\/)/;
 /** The contract (this file; the loader hands the same types on). A plugin may import it for its types only. */
 const CONTRACT_RE = /(?:^|\/)amberx-plugin-(?:contract|loader)(?:\.[a-z]+)?$/;
 /** Ways of storing by itself, spelled in parts so this file never holds the words it forbids. */

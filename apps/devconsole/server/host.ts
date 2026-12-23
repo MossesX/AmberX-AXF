@@ -2,11 +2,18 @@
  * amberx-host@1: the AmberX shell behind HTTP, the way its own container at devconsole.amberxai.com serves it.
  *
  * The shell (`framework/core/amberx-shell.ts`) is pure. This file is the thin part between it and the web: it reads who
- * is calling from axHub's sign-in wall, then hands the request to the shell. It draws nothing (no page is built until
- * its mockup is approved in UI Review); every answer is JSON.
+ * is calling from axHub's sign-in wall, then hands the request to the shell. The page it serves (`index.html` +
+ * `main.mjs`) draws the desktop from the shell's data with the framework's stylesheet and the look in force
+ * (amberx-look@1: the starter skin unless axHub names another); every `/api` answer is JSON.
  *
  *   GET  /api/health        open: is the host up, and does it have its database
- *   GET  /  ·  /api/shell   the shell as data: the desktop, the installed apps, every command, the engine ids
+ *   GET  /                  the page (a host given no page answers the shell as data here, as before)
+ *   GET  /main.mjs · /axf.css · /look.css   the page's script, the framework's base stylesheet, the look's variables
+ *   GET  /api/shell         the shell as data: the desktop, its windows and dock, the installed apps, every command,
+ *                           the engine ids, the look; with an app registry also the nav and app menu of every open
+ *                           app (`appViews`) and the apps that can be installed (`available`); with app settings
+ *                           also each open app's settings screen (`appSettings`) and the look an app wears by its
+ *                           own pick (`appLooks`)
  *   POST /api/shell/run     { command, args? }  run a registered command (console-control@1: the same one a tap runs)
  *   POST /api/shell/voice   { text }            run what was said
  *
@@ -19,7 +26,10 @@
  * database the caller hands in. `handle` is a plain function, so the test runs it without a socket.
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import type { AmberxShell, ShellResult } from '../../../framework/core/amberx-shell';
+import { installAddress, type AppRegistry } from '../../../framework/core/amberx-apps';
+import { LOOK_DOC, lookCss, lookSummary, shellLook, windowScope, type LookAssets, type ShellLook } from '../../../framework/core/amberx-look';
+import type { AppSettings } from '../../../framework/core/amberx-settings';
+import { SHELL_STORE_OWNER, type AmberxShell, type ShellResult } from '../../../framework/core/amberx-shell';
 
 export const HOST_FRAME = 'amberx-host@1';
 export const HOST_DOMAIN = 'devconsole.amberxai.com';
@@ -68,8 +78,19 @@ export interface HostRequest {
 export interface HostResponse { status: number; headers: Record<string, string>; body: string }
 export interface HostCaller { name: string; role: 'admin' | 'user' }
 
+/** The page, as text (read from the image when the process starts; the host itself opens no file). */
+export interface HostPage { html: string; script: string; baseCss: string }
+
 export interface HostOptions {
   shell: AmberxShell;
+  /** the app registry (amberx-app@1): apps installed from a manifest get their nav and app menu from it */
+  apps?: AppRegistry;
+  /** every app's settings screen (amberx-app-settings@1): Appearance with the preset themes and Override axHub */
+  settings?: AppSettings;
+  /** the page to serve at `/`; none = the host answers data only */
+  page?: HostPage;
+  /** the assets a look is compiled from (skins, themes, scale and control assets); none = no look */
+  assets?: LookAssets;
   /** the environment (the installer's env file); read on every request, never cached */
   env: (name: string) => string | undefined;
   /** seconds since 1970 */
@@ -84,6 +105,15 @@ const JSON_HEADERS = Object.freeze({
   'x-content-type-options': 'nosniff',
   'x-robots-tag': 'noindex, nofollow',
   'referrer-policy': 'no-referrer',
+});
+
+/** The page may load only what this host serves: no inline script or style, nothing from another site, no framing. */
+export const PAGE_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const FILE_TYPES = Object.freeze({ html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8' } as const);
+const file = (kind: keyof typeof FILE_TYPES, body: string): HostResponse => ({
+  status: 200,
+  headers: { ...JSON_HEADERS, 'content-type': FILE_TYPES[kind], 'content-security-policy': PAGE_CSP, 'x-frame-options': 'DENY' },
+  body,
 });
 
 const answer = (status: number, data: unknown): HostResponse => ({ status, headers: { ...JSON_HEADERS }, body: `${JSON.stringify(data)}\n` });
@@ -121,7 +151,10 @@ function bodyOf(req: HostRequest): Record<string, unknown> | null {
 }
 
 /** The shell as data: what a port draws the desktop from, and everything that can be run. */
-export async function shellView(shell: AmberxShell): Promise<Record<string, unknown>> {
+export async function shellView(shell: AmberxShell, apps?: AppRegistry): Promise<Record<string, unknown>> {
+  const workspace = await shell.workspace();
+  // signed out the shell shows no app; then none is offered either
+  const signedIn = !shell.auth || (await shell.auth.check()).signedIn;
   return {
     $axf: HOST_FRAME,
     ok: true,
@@ -129,7 +162,12 @@ export async function shellView(shell: AmberxShell): Promise<Record<string, unkn
     state: shell.state(),
     screens: shell.screens(),
     desktop: await shell.desktop(),
+    workspace,
     apps: shell.apps(),
+    ...(apps ? {
+      appViews: apps.views(workspace.windows),
+      available: signedIn ? apps.available().map((m) => ({ id: m.id, name: m.name, ...(m.icon ? { icon: m.icon } : {}), ...(m.description ? { description: m.description } : {}), address: installAddress(m.id) })) : [],
+    } : {}),
     commands: shell.commands(),
     engines: [...shell.engines.ids],
   };
@@ -138,6 +176,35 @@ export async function shellView(shell: AmberxShell): Promise<Record<string, unkn
 export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<HostResponse> } {
   const now = o.now ?? (() => Math.floor(Date.now() / 1000));
   const database = o.database ?? (() => (o.shell.db ? 'ready' : 'not_available'));
+
+  /**
+   * The look in force: axHub's appearance@1 document from the shell's part of the store (Postgres), compiled by the
+   * framework's engines; no document, no database or one that does not answer = the starter skin the shell ships.
+   */
+  async function look(): Promise<ShellLook | null> {
+    if (!o.assets) return null;
+    let appearance: unknown = null;
+    try { appearance = o.shell.db ? await o.shell.db.store(SHELL_STORE_OWNER).value(LOOK_DOC, null) : null; } catch { appearance = null; }
+    return shellLook(o.assets, appearance);
+  }
+
+  /**
+   * The look of every app that wears its own (Override axHub on, in its settings on axHub): the preset theme it
+   * picked, compiled the same way. An app that follows axHub is not here: it is drawn with the look above. Signed
+   * out, or with settings that do not answer, no app has a look of its own.
+   */
+  async function appLooks(): Promise<Record<string, ShellLook>> {
+    const out: Record<string, ShellLook> = {};
+    if (!o.assets || !o.settings) return out;
+    if (o.shell.auth && !(await o.shell.auth.check()).signedIn) return out;
+    let skins: Record<string, string> = {};
+    try { skins = await o.settings.skins(); } catch { skins = {}; }
+    for (const [app, skin] of Object.entries(skins)) {
+      const l = shellLook(o.assets, null, skin);
+      if (l.source === 'app') out[app] = l;
+    }
+    return out;
+  }
 
   async function handle(req: HostRequest): Promise<HostResponse> {
     const method = String(req.method || 'GET').toUpperCase();
@@ -153,9 +220,35 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
     if (!caller) return refuse(401, 'not_signed_in', 'Sign in on axHub: this host answers only a signed-in hub admin.');
     if (caller.role !== 'admin') return refuse(403, 'not_allowed', 'Only a hub admin may use the AmberX shell here.');
 
+    const files: Record<string, () => HostResponse | Promise<HostResponse>> = o.page ? {
+      '/': () => file('html', o.page!.html),
+      '/main.mjs': () => file('js', o.page!.script),
+      '/axf.css': () => file('css', o.page!.baseCss),
+      '/look.css': async () => {
+        const l = await look();
+        if (!l) return refuse(404, 'not_available', 'This host has no look.');
+        // the look in force, then each overriding app's own, for its window only
+        return file('css', [lookCss(l), ...Object.entries(await appLooks()).map(([app, own]) => lookCss(own, { scope: windowScope(app) }))].join(''));
+      },
+    } : {};
+    if (Object.hasOwn(files, path)) {
+      if (method !== 'GET' && method !== 'HEAD') return refuse(405, 'invalid', 'a page is read with GET');
+      return files[path]();
+    }
+
     if (path === '/' || path === '/api/shell') {
       if (method !== 'GET' && method !== 'HEAD') return refuse(405, 'invalid', 'the shell is read with GET');
-      return answer(200, await shellView(o.shell));
+      const l = await look();
+      const view = await shellView(o.shell, o.apps);
+      if (!o.settings) return answer(200, { ...view, ...(l ? { look: lookSummary(l) } : {}) });
+      const own = await appLooks();
+      return answer(200, {
+        ...view,
+        appSettings: await o.settings.views((view.workspace as { windows: Array<{ app: string }> }).windows),
+        // what a window needs of its app's own look besides the stylesheet: the root attributes, stamped on the window
+        appLooks: Object.fromEntries(Object.entries(own).map(([app, x]) => [app, { skin: x.skin, source: x.source, mode: x.mode, attrs: x.attrs }])),
+        ...(l ? { look: lookSummary(l), lookKey: [l.skin.id, l.mode, l.themes.light, l.themes.dark, ...Object.entries(own).map(([app, x]) => `${app}=${x.skin.id}`)].join(' ') } : {}),
+      });
     }
 
     if (path === '/api/shell/run' || path === '/api/shell/voice') {
