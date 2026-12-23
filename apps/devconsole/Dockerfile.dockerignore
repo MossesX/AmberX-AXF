@@ -9,6 +9,7 @@
 !apps/devconsole/main.mjs
 !apps/devconsole/app.manifest.json
 !apps/devconsole/plugins
+!apps/devconsole/assets
 !framework/core
 !framework/schemas
 !framework/ui/axf.css

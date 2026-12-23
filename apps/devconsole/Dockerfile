@@ -35,6 +35,8 @@ COPY apps/devconsole/index.html apps/devconsole/main.mjs framework/ui/axf.css ./
 COPY apps/devconsole/app.manifest.json ./apps/devconsole.json
 # The plugin folders as text (manifest and code): the loader checks the contract before it runs the bundled code.
 COPY apps/devconsole/plugins ./plugins
+# The edit-mode tweaks that were landed (amberx-edit-landing@1): asset@1 documents, how the apps ship.
+COPY apps/devconsole/assets ./landed
 COPY framework/assets/skin ./assets/skin
 COPY framework/assets/color-theme ./assets/color-theme
 COPY framework/assets/style-theme ./assets/style-theme

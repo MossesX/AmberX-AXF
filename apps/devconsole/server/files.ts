@@ -6,12 +6,15 @@
  * Read only: this file opens files that ship in the image and never makes or changes one (the container's file
  * system is read-only). Nothing here is data, a setting or a credential; those are rows in Postgres on axHub.
  *
- *   image    <host.mjs's folder>/web/{index.html,main.mjs,axf.css},  /assets/<type>/<id>.json,  /apps/<id>.json  and
- *            /plugins/<folder>/{plugin.json,<code>}
- *   checkout apps/devconsole/{index.html,main.mjs,app.manifest.json,plugins/}, framework/ui/axf.css, framework/assets/<type>/<id>.json
+ *   image    <host.mjs's folder>/web/{index.html,main.mjs,axf.css},  /assets/<type>/<id>.json,  /apps/<id>.json,
+ *            /plugins/<folder>/{plugin.json,<code>}  and  /landed/<type>/<id>.json
+ *   checkout apps/devconsole/{index.html,main.mjs,app.manifest.json,plugins/,assets/}, framework/ui/axf.css, framework/assets/<type>/<id>.json
  *
  * `apps` are the app manifests the host ships (amberx-app@1), as they were read: the app registry checks them and
  * installs them on a first start. Which apps are installed afterwards is a row in Postgres, never a file here.
+ *
+ * `landed` are the edit-mode tweaks that were landed (amberx-edit-landing@1): asset@1 documents in `LANDED_DIR`, put
+ * there only by a pull request that passed CI. They are how the apps ship; edit mode checks each before it counts.
  *
  * `plugins` are the plugin folders the host ships (amberx-plugin@1): each folder's parsed `plugin.json` and the text of
  * its code files, so the loader checks the contract before anything runs (`plugins.ts` loads the code itself).
@@ -20,11 +23,29 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LOOK_ASSET_TYPES, type LookAsset, type LookAssets } from '../../../framework/core/amberx-look';
+import { LAND_TYPES } from '../../../framework/core/amberx-edit-land';
 import type { HostPage } from './host';
+
+/** Where the landed tweaks of the apps this host ships are in the repo (`<type>/<id>.json`); a landing names no other folder. */
+export const LANDED_DIR = 'apps/devconsole/assets';
 
 /** One plugin folder as it ships: its parsed manifest (null when it is not JSON) and the text of its code files. */
 export interface HostPluginFiles { folder: string; manifest: unknown; files: Record<string, string> }
-export interface HostFiles { page: HostPage; assets: LookAssets; assetCount: number; apps: unknown[]; plugins: HostPluginFiles[] }
+export interface HostFiles { page: HostPage; assets: LookAssets; assetCount: number; apps: unknown[]; plugins: HostPluginFiles[]; landed: unknown[] }
+
+/** Every landed asset under `root` (`<type>/<id>.json` of the types a landing writes), as it was read. */
+export function readLanded(root: string): unknown[] {
+  const out: unknown[] = [];
+  for (const type of LAND_TYPES) {
+    const dir = join(root, type);
+    if (!existsSync(dir)) continue;
+    for (const name of readdirSync(dir).sort()) {
+      if (!name.endsWith('.json')) continue;
+      try { out.push(JSON.parse(readFileSync(join(dir, name), 'utf8'))); } catch { /* not JSON: not an asset, never applied */ }
+    }
+  }
+  return out;
+}
 
 const CODE_RE = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 const TEST_RE = /\.test\.[a-z]+$/;
@@ -81,6 +102,7 @@ export function loadHostFiles(): HostFiles {
 
   return {
     apps,
+    landed: readLanded(image ? join(here, 'landed') : resolve(here, '../assets')),
     plugins: readPluginFolders(image ? join(here, 'plugins') : resolve(here, '../plugins')),
     page: { html: read(join(web, 'index.html')), script: read(join(web, 'main.mjs')), baseCss: read(css) },
     assets: (type, id) => byRef.get(`${type}/${id}`) ?? null,

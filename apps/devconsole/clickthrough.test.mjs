@@ -19,6 +19,8 @@
  *   8. edit mode: the dock's Edit flips it on, a tap on a piece picks it and the bar shows its changes; a section is
  *      made to collapse (it shows at once and is saved as an asset change), then put back by voice ("put it back")
  *      and edit mode is switched off by voice ("edit mode off")
+ *   9. the selection matrix by voice: "selection matrix" lists every logged tweak with a checkbox, "check number N"
+ *      checks one and Land is offered for just it, "uncheck all", "close the matrix"; no landing is ever asked here
  *   and throughout: no sideways scroll, no page error, no failed request.
  * Once: signed out, the public address sends a browser to axHub's sign-in page, and the container runs `--sha`.
  *
@@ -264,6 +266,28 @@ async function pass(browser, base, token, vp, scheme, seen) {
       const savedAfter = (await runCommand('amberx.edit.pieces', { app: app.id })).assets ?? [];
       check(`[${tag}] edit mode: the app's saved edits are as they were found`, JSON.stringify(savedAfter) === JSON.stringify(savedBefore), `${savedBefore.length} before, ${savedAfter.length} after`);
     }
+
+    // 9. the selection matrix, by voice: every logged tweak with its checkbox; a box is checked and unchecked by
+    //    voice and the matrix closed again. Nothing is asked to land: a landing would open a pull request.
+    const landingsBefore = ((await runCommand('amberx.edit.landings', { app: app.id })).landings ?? []).length;
+    const matrixOpened = await say('selection matrix');
+    await page.reload({ waitUntil: 'networkidle' });
+    const matrix = (await shell()).landing?.apps?.[app.id]?.matrix ?? null;
+    const boxes = await page.locator(`[data-axf-matrix="${app.id}"] input.fx-check`).count();
+    check(`[${tag}] selection matrix by voice: "selection matrix" lists every logged tweak with a checkbox`, matrixOpened.ok && Boolean(matrix) && boxes === matrix.rows.length && (await page.locator(`[data-axf-toolbar="${app.id}-changes"]`).count()) === 1, `${JSON.stringify(matrixOpened).slice(0, 160)}; ${boxes} box(es), ${matrix?.rows?.length ?? 'no'} row(s)`);
+    const pickable = matrix?.rows?.find((r) => r.landable);
+    if (pickable) {
+      const ticked = await say(`check number ${pickable.n}`);
+      await page.reload({ waitUntil: 'networkidle' });
+      check(`[${tag}] selection matrix by voice: "check number ${pickable.n}" checks that tweak and Land is offered for just it`, ticked.ok && ticked.checked === 1 && (await page.locator(`[data-axf-matrix="${app.id}"] input.fx-check:checked`).count()) === 1 && (await page.getByRole('button', { name: 'Land 1 change' }).count()) === 1, JSON.stringify(ticked).slice(0, 160));
+      const unticked = await say('uncheck all');
+      check(`[${tag}] selection matrix by voice: "uncheck all" clears the boxes`, unticked.ok && unticked.checked === 0, JSON.stringify(unticked).slice(0, 160));
+    }
+    check(`[${tag}] nothing scrolls sideways in the selection matrix`, await noSideScroll());
+    const shut = await say('close the matrix');
+    await page.reload({ waitUntil: 'networkidle' });
+    const landingsAfter = ((await runCommand('amberx.edit.landings', { app: app.id })).landings ?? []).length;
+    check(`[${tag}] selection matrix by voice: "close the matrix" closes it, and no landing was asked`, shut.ok && (await page.locator(`[data-axf-matrix="${app.id}"]`).count()) === 0 && landingsAfter === landingsBefore, `${JSON.stringify(shut).slice(0, 160)}; landings ${landingsBefore} -> ${landingsAfter}`);
 
     // 7. by voice: close it, open it, the way the phone does (POST /api/shell/voice), then leave it as it was
     const closed = await say(`close ${app.label}`);

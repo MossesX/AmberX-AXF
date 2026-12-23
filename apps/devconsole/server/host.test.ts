@@ -32,6 +32,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { APP_FRAME, appManifestProblems, appMenuId, appNavId, createAppRegistry } from '../../../framework/core/amberx-apps';
 import { EDIT_COMMANDS, EDIT_DOC, EDIT_FRAME, createAppEdit, pieceIds } from '../../../framework/core/amberx-edit';
+import { LAND_COMMANDS, LAND_FRAME, LAND_TABLE, LAND_TYPES, createEditLand } from '../../../framework/core/amberx-edit-land';
 import { ENGINE_IDS } from '../../../framework/core/amberx-engines';
 import { validateAsset } from '../../../framework/core/validate';
 import { HUB_DEFAULT_THEME, LOOK_ASSET_TYPES, LOOK_DOC, LOOK_FRAME, STARTER_SKIN, lookCss, shellLook } from '../../../framework/core/amberx-look';
@@ -39,7 +40,7 @@ import { APP_SETTINGS_DOC, APP_SETTINGS_FRAME, APP_SETTING_KEYS, PRESET_SKINS, a
 import { DOCK_DOC, WORKSPACE_FRAME } from '../../../framework/core/amberx-desktop';
 import { SHELL_STORE_OWNER, createAmberxShell } from '../../../framework/core/amberx-shell';
 import { createPluginLoader } from '../../../framework/core/amberx-plugin-loader';
-import { loadHostFiles } from './files';
+import { LANDED_DIR, loadHostFiles, readLanded } from './files';
 import { pluginSource } from './plugins';
 import { HOST_DOMAIN, HOST_ENV, HOST_FRAME, HOST_PORT, MAX_BODY_BYTES, PAGE_CSP, SANDBOX_DOMAIN, createHost, hostCommands, hostInfo, wallSign, wallVerify, type HostRequest } from './host';
 
@@ -415,8 +416,9 @@ async function main() {
   const editSettings = createAppSettings({ shell: editShell, assets: files.assets });
   const editApps = createAppRegistry({ shell: editShell, catalog: files.apps, loader: createPluginLoader({ shell: editShell, source: pluginSource(files.plugins) }) });
   const editMode = createAppEdit({ shell: editShell, apps: editApps, settings: editSettings });
+  const editLand = createEditLand({ shell: editShell, edit: editMode, dir: LANDED_DIR, host: () => SANDBOX_DOMAIN });
   await editApps.install(files.apps[0]);
-  const editHost = createHost({ shell: editShell, apps: editApps, settings: editSettings, edit: editMode, env: (n) => envNow[n], now: () => NOW, page: files.page, assets: files.assets });
+  const editHost = createHost({ shell: editShell, apps: editApps, settings: editSettings, edit: editMode, land: editLand, env: (n) => envNow[n], now: () => NOW, page: files.page, assets: files.assets });
   const editView = async () => JSON.parse((await editHost.handle({ method: 'GET', url: '/api/shell', headers: session(), body: '' } as HostRequest)).body);
   const editPost = async (url: string, body: unknown) => JSON.parse((await editHost.handle({ method: 'POST', url, headers: { ...session(), origin: `https://${HOST_DOMAIN}` }, body: JSON.stringify(body) } as HostRequest)).body);
   const editRows = () => [...rows.keys()].filter((k) => k.endsWith(`/${EDIT_DOC}`)).sort();
@@ -453,11 +455,39 @@ async function main() {
   check('Reset every edit puts the app back as it shipped and leaves no row', resetNow.ok === true && editRows().length === 0 && ev.edit.apps[shipped.id].changed === false && ev.appViews[shipped.id].menu.menus[0].id === firstMenu
     && JSON.stringify(ev.appViews[shipped.id].nav.sections.map((x: { id: string; items: Array<{ id: string }> }) => [x.id, x.items.map((i) => i.id)])) === shippedNavNow);
   await editPost('/api/shell/run', { command: `amberx.${EDIT_COMMANDS.nav}`, args: { app: shipped.id, side: 'top' } });
+
+  /* ---- the selection matrix: every logged tweak with a checkbox; land just the checked ones ---- */
+  const landRows = () => [...rows.keys()].filter((k) => k.includes(`/tables/${LAND_TABLE}/`)).sort();
+  ev = await editView();
+  const changesButton = ev.landing.apps[shipped.id].toggle;
+  check('the shell says each open app has a Changes button, and no matrix until it is pressed', ev.landing.$axf === LAND_FRAME && changesButton.command === `amberx.${LAND_COMMANDS.matrix}` && ev.commands.some((c: { id: string }) => c.id === changesButton.command) && ev.landing.apps[shipped.id].matrix === null);
+  await editPost('/api/shell/run', { command: changesButton.command, args: changesButton.args });
+  ev = await editView();
+  let matrix = ev.landing.apps[shipped.id].matrix;
+  check('pressed, the matrix lists every logged tweak with a checkbox that is a registered command', matrix.rows.length >= 4 && matrix.rows.filter((x: { landable: boolean }) => x.landable).every((x: { toggle: { command: string; address: string } }) => ev.commands.some((c: { id: string }) => c.id === x.toggle.command) && x.toggle.address) && matrix.checked === 0 && !matrix.bar.land, String(matrix.rows.length));
+  const topRow = matrix.rows.find((x: { change: string }) => x.change === 'nav');
+  const ticked = await editPost('/api/shell/run', { command: topRow.toggle.command, args: topRow.toggle.args });
+  ev = await editView();
+  matrix = ev.landing.apps[shipped.id].matrix;
+  check('a press on a checkbox checks that tweak, and Land is offered for just it', ticked.ok === true && matrix.checked === 1 && matrix.rows.find((x: { id: string }) => x.id === topRow.id).checked === true && matrix.bar.land.label === 'Land 1 change' && landRows().length === 0);
+  const landedNow = await editPost('/api/shell/voice', { text: 'land them' });
+  ev = await editView();
+  matrix = ev.landing.apps[shipped.id].matrix;
+  const landingRow = rows.get(landRows()[0] ?? '') as { state: string; from: string; files: Array<{ path: string; now: string | null; was: string | null }>; changes: Array<{ id: string }> } | undefined;
+  check('"land them" asks for the landing by voice: one row in the app\'s part of the store, nothing merged or written here', landedNow.ok === true && landedNow.command === `amberx.${LAND_COMMANDS.land}` && landRows().length === 1 && landRows()[0].startsWith(`${appSettingsOwner(shipped.id)}/`) && landingRow?.state === 'asked' && landingRow.from === SANDBOX_DOMAIN && landingRow.changes.length === 1, JSON.stringify(landedNow).slice(0, 300));
+  check('the landing is only the checked tweak: one layout asset, a file of the landed folder, valid', !!landingRow && landingRow.files.length === 1 && landingRow.files[0].path.startsWith(`${LANDED_DIR}/layout/`) && landingRow.files[0].was === null && validateAsset(JSON.parse(landingRow.files[0].now ?? 'null')).ok && JSON.parse(landingRow.files[0].now ?? 'null').data.nav === 'top');
+  check('the tweak stands as asked and the others are still to pick', matrix.rows.find((x: { id: string }) => x.id === topRow.id).state === 'asked' && matrix.rows.some((x: { state: string; landable: boolean }) => x.state === 'logged' && x.landable) && matrix.bar.cancel.command === `amberx.${LAND_COMMANDS.cancel}`);
+  check('the page draws the matrix with the framework\'s controls: check rows, chips and a toolbar of commands', ['view.landing?.apps', 'drawMatrix', 'fx-checkrow', "'fx-check'", 'fx-chip', 'landing?.toggle', "'data-axf-toolbar': `${w.app}-changes`", 'bar.land', 'bar.checkAll'].every((w) => js.includes(w)));
+  check('the process hands the landed tweaks to edit mode and the matrix to the host', mainText.includes('createEditLand({ shell, edit, dir: LANDED_DIR,') && mainText.includes('createHost({ shell, apps, settings, edit, land,'));
+  check('the landed folder ships in the image and holds only assets a landing writes', read('apps/devconsole/Dockerfile').includes('COPY apps/devconsole/assets ./landed') && read('apps/devconsole/Dockerfile.dockerignore').includes('!apps/devconsole/assets') && LANDED_DIR === 'apps/devconsole/assets'
+    && Array.isArray(files.landed) && files.landed.length === readLanded(resolve(ROOT, LANDED_DIR)).length && (files.landed as Array<{ type: string }>).every((a) => validateAsset(a).ok && (LAND_TYPES as readonly string[]).includes(a.type)));
   const editGone = await editPost('/api/shell/run', { command: `${shipped.id}.uninstall`, args: { confirm: true } });
   await editMode.idle();
+  await editLand.idle();
   check('uninstalling the app removes its edits', editGone.ok === true && editRows().length === 0 && (await editMode.leftovers(shipped.id)).clean, `${JSON.stringify(editGone).slice(0, 300)} ${editRows().join()}`);
   check('the page draws edit mode with the framework\'s controls: the bar, the pieces and the switch', ['view.edit?.toggle', 'drawEditBar', 'fx-arrange__item', 'fx-control-focus', 'data-axf-piece', "commands.get('amberx.edit.pick')", 'edited?.layout?.nav', 'showMenubar'].every((w) => js.includes(w)));
-  check('the process switches edit mode on for every app', mainText.includes('createAppEdit({ shell, apps, settings })') && mainText.includes('createHost({ shell, apps, settings, edit,'));
+  check('uninstalling the app removes its landings', landRows().length === 0 && (await editLand.leftovers(shipped.id)).clean);
+  check('the process switches edit mode on for every app', mainText.includes('createAppEdit({ shell, apps, settings, landed:') && mainText.includes('createHost({ shell, apps, settings, edit,'));
   check('a host with no edit mode answers as before', view.data.edit === undefined && sv.edit === undefined);
 
   const docker = read('apps/devconsole/Dockerfile');

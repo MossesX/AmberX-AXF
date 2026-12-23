@@ -14,7 +14,9 @@
  *                           app (`appViews`) and the apps that can be installed (`available`); with app settings
  *                           also each open app's settings screen (`appSettings`) and the look an app wears by its
  *                           own pick (`appLooks`); with edit mode (amberx-edit@1) each open app's nav, app menu
- *                           and layout as edited, and, while it is on, what can be tapped and changed (`edit`)
+ *                           and layout as edited, and, while it is on, what can be tapped and changed (`edit`);
+ *                           with the selection matrix (amberx-edit-landing@1) each open app's Changes button and,
+ *                           where it is showing, every logged tweak with its checkbox (`landing`)
  *   POST /api/shell/run     { command, args? }  run a registered command (console-control@1: the same one a tap runs)
  *   POST /api/shell/voice   { text }            run what was said
  *
@@ -29,6 +31,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { installAddress, type AppRegistry } from '../../../framework/core/amberx-apps';
 import type { AppEdit } from '../../../framework/core/amberx-edit';
+import type { EditLand } from '../../../framework/core/amberx-edit-land';
 import { LOOK_DOC, lookCss, lookSummary, shellLook, windowScope, type LookAssets, type ShellLook } from '../../../framework/core/amberx-look';
 import type { AppSettings } from '../../../framework/core/amberx-settings';
 import { SHELL_STORE_OWNER, type AmberxShell, type ShellCommandSpec, type ShellResult } from '../../../framework/core/amberx-shell';
@@ -118,6 +121,8 @@ export interface HostOptions {
   settings?: AppSettings;
   /** edit mode (amberx-edit@1): each open app's screen as edited, and what can be tapped and changed on it */
   edit?: AppEdit;
+  /** the selection matrix (amberx-edit-landing@1): every logged tweak with a checkbox, and the landings asked */
+  land?: EditLand;
   /** the page to serve at `/`; none = the host answers data only */
   page?: HostPage;
   /** the assets a look is compiled from (skins, themes, scale and control assets); none = no look */
@@ -279,6 +284,8 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
         for (const [app, e] of Object.entries(edit.apps)) if (views[app]) views[app] = { nav: e.nav ?? views[app].nav, menu: e.menu ?? views[app].menu };
         Object.assign(view, { edit, ...(view.appViews ? { appViews: views } : {}) });
       }
+      // the selection matrix: each open app's Changes button and, where it is showing, every logged tweak with its checkbox
+      if (o.land) Object.assign(view, { landing: await o.land.views((view.workspace as { windows: Array<{ app: string }> }).windows) });
       if (!o.settings) return answer(200, { ...view, ...(l ? { look: lookSummary(l) } : {}) });
       const own = await appLooks();
       return answer(200, {

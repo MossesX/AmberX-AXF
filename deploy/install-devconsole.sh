@@ -25,6 +25,8 @@
 #      record (target devconsole)
 #   6. installs /etc/cron.d/devconsole: every 5 minutes, re-run with --if-changed (the checkout itself is kept current
 #      by the console's update script; this never pulls)
+#      and /etc/cron.d/devconsole-land: every 5 minutes, the landing tick (deploy/devconsole-land.mjs --tick), which
+#      turns a landing asked in the selection matrix into a pull request and never merges anything itself
 # The old container keeps serving until the new image has built; a failed build changes nothing.
 #
 # Environment (names only; no value is ever written to the repo, the log, the image or the container's labels):
@@ -48,7 +50,7 @@
 # only reads DNS: it reports where $DOMAIN points and never changes a record.
 #
 # Roll back:
-#   docker rm -f devconsole; rm -f /etc/cron.d/devconsole     ($STATE_DIR and the `amberx` database are kept)
+#   docker rm -f devconsole; rm -f /etc/cron.d/devconsole /etc/cron.d/devconsole-land     ($STATE_DIR and the `amberx` database are kept)
 set -euo pipefail
 
 DIR="${AXF_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
@@ -73,6 +75,7 @@ PG_DATABASE="${DEVCONSOLE_PG_DATABASE:-amberx}"
 case "$PG_ROLE$PG_DATABASE" in *[!a-z0-9_]*) echo "DEVCONSOLE_PG_ROLE / DEVCONSOLE_PG_DATABASE are lower case letters, digits and _" >&2; exit 2 ;; esac
 SANDBOX=0; [ "${AMBERX_SANDBOX:-}" != 1 ] || SANDBOX=1
 CRON="${DEVCONSOLE_CRON:-on}"
+LAND_LOG="${DEVCONSOLE_LAND_LOG:-/var/log/devconsole-land.log}"
 WALL_HUB="${AXF_WALL_HUB:-https://axhub.amberxai.com}"
 CONSOLE_WSEC="$DIR/.axf-console/wall-secret"                # the hub's wall secret as the old console keeps it: read only
 DEPLOY_LOG="${AXF_DEPLOY_LOG:-$DIR/.axf-console/deploys/log.jsonl}"
@@ -229,6 +232,12 @@ docker start "$NAME" >/dev/null || die "docker start failed: docker logs $NAME"
 if [ -d "$CRON_DIR" ] && [ "$CRON" != off ]; then
   printf '%s\n' "*/5 * * * * root bash $DIR/deploy/install-devconsole.sh --if-changed >> $LOG 2>&1" > "$CRON_DIR/$NAME"
   chmod 644 "$CRON_DIR/$NAME"
+  # The landing tick (amberx-edit-landing@1): a landing asked in the selection matrix, in this Dev Console or the
+  # sandbox, becomes a pull request (deploy/devconsole-land.mjs). It never merges: CI and the merge queue do.
+  if LAND_NODE="$(command -v node 2>/dev/null)" && [ -f "$DIR/deploy/devconsole-land.mjs" ]; then
+    printf '%s\n' "*/5 * * * * root flock -n /run/$NAME-land.lock $LAND_NODE $DIR/deploy/devconsole-land.mjs --tick >> $LAND_LOG 2>&1" > "$CRON_DIR/$NAME-land"
+    chmod 644 "$CRON_DIR/$NAME-land"
+  fi
 fi
 
 # 6. Health (with its database), who gets in, then the deploy log.

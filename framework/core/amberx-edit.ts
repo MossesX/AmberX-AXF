@@ -36,7 +36,7 @@
  *
  * Pure: no DOM, no React, no file system. Kotlin twin deferred (Android on hold, spec/PORTING.md).
  */
-import { appMenuId, appNavId, type AppMenu, type AppNav, type AppRegistry } from './amberx-apps';
+import { appMenuId, appNavId, type AppMenu, type AppNav, type AppNavSection, type AppRegistry } from './amberx-apps';
 import { DESKTOP_ADDRESS, DOCK_ADDRESS, findApp, windowAddress } from './amberx-desktop';
 import { appSettingsOwner, settingsAddress, type AppSettings } from './amberx-settings';
 import { ShellError, type AmberxShell, type ShellApp, type ShellCommandSpec, type ShellContext, type ShellStore, type ShellStoreSource } from './amberx-shell';
@@ -96,7 +96,7 @@ const command = (id: string) => `amberx.${id}`;
 /* ================================================================== types */
 
 /** What was changed on one piece of a list (a menu, a nav section, or an item of one). Only what differs is set. */
-export interface PieceEdit { id: string; label?: string; hidden?: boolean; collapsed?: boolean; items?: PieceEdit[] }
+export interface PieceEdit { id: string; label?: string; hidden?: boolean; /** set only where it differs from how the app ships it */ collapsed?: boolean; items?: PieceEdit[] }
 
 /** Everything changed on one app's screens. */
 export interface AppEdits {
@@ -107,6 +107,8 @@ export interface AppEdits {
   nav: PieceEdit[];
   /** the sections made to collapse, by key (`settings-<section id>`) */
   containers: string[];
+  /** the sections that ship collapsed and were opened again, by key; not there when there is none */
+  opened?: string[];
 }
 
 /** An asset change as it is saved: an asset@1 document of one of the framework's types. */
@@ -194,7 +196,15 @@ export interface EditViews {
 }
 
 /** What an app's screens are before any edit: what the app registry and the settings made of its manifest. */
-export interface EditBase { nav: AppNav | null; menu: AppMenu | null; sections: Array<{ id: string; label: string }> }
+export interface EditBase {
+  nav: (Omit<AppNav, 'sections'> & { sections: Array<AppNavSection & { /** it ships collapsed */ collapsed?: boolean }> }) | null;
+  menu: AppMenu | null;
+  sections: Array<{ id: string; label: string }>;
+  /** where the nav sits and whether the menu bar shows as the app ships (none = `APP_LAYOUT`) */
+  layout?: { nav: NavSide; showMenubar: boolean };
+  /** the sections that ship collapsed, by key */
+  collapsed?: string[];
+}
 
 export interface EditLeftovers {
   id: string; clean: boolean; picked: boolean;
@@ -206,6 +216,9 @@ export interface EditLeftovers {
 
 /** How a piece stood before or after a tweak: only what a tweak can change. */
 export interface EditPieceState { label?: string; hidden?: boolean; collapsed?: boolean; /** where it stands among its siblings, from 1 */ position?: number; nav?: NavSide; showMenubar?: boolean }
+
+/** The layout an app ships with: its own (tweaks that were landed), else the framework's. */
+export const shippedLayout = (base?: Pick<EditBase, 'layout'> | null): { nav: NavSide; showMenubar: boolean } => base?.layout ?? { nav: APP_LAYOUT.nav, showMenubar: APP_LAYOUT.showMenubar };
 
 /** One logged tweak: what changed, on which screen, when. */
 export interface EditChange {
@@ -236,6 +249,10 @@ export interface AppEdit {
   edits(appId: string): Promise<AppEdits>;
   /** the asset changes saved for an app */
   assets(appId: string): Promise<EditAsset[]>;
+  /** what an app's screens are before any edit here (`raw`: before the landed tweaks too), or null for no such app */
+  base(appId: string, o?: { raw?: boolean }): Promise<EditBase | null>;
+  /** the landed tweaks an app ships with: asset changes that came in with the image, never from the store */
+  landed(appId: string): EditAsset[];
   /** one app's screen as edited, or null for something that is not an installed app */
   view(appId: string): Promise<AppEditView | null>;
   /** every open app's screen as edited, as a port draws it */
@@ -252,13 +269,13 @@ export interface AppEdit {
 /* ================================================================== edits (pure) */
 
 export const emptyEdits = (): AppEdits => ({ layout: {}, menus: [], nav: [], containers: [] });
-export const editsEmpty = (e: AppEdits): boolean => e.layout.nav === undefined && e.layout.showMenubar === undefined && !e.menus.length && !e.nav.length && !e.containers.length;
+export const editsEmpty = (e: AppEdits): boolean => e.layout.nav === undefined && e.layout.showMenubar === undefined && !e.menus.length && !e.nav.length && !e.containers.length && !e.opened?.length;
 
 const cleanEdit = (e: PieceEdit): PieceEdit => ({
-  id: e.id, ...(e.label ? { label: e.label } : {}), ...(e.hidden ? { hidden: true } : {}), ...(e.collapsed ? { collapsed: true } : {}),
+  id: e.id, ...(e.label ? { label: e.label } : {}), ...(e.hidden ? { hidden: true } : {}), ...(typeof e.collapsed === 'boolean' ? { collapsed: e.collapsed } : {}),
   ...(e.items?.length ? { items: e.items.map(cleanEdit) } : {}),
 });
-const bare = (e: PieceEdit) => !e.label && !e.hidden && !e.collapsed && !e.items?.length;
+const bare = (e: PieceEdit) => !e.label && !e.hidden && e.collapsed === undefined && !e.items?.length;
 
 /** Any saved value as a list of piece edits: what is not one is dropped, an id named twice counts once. */
 function editList(raw: unknown, deep = true): PieceEdit[] {
@@ -266,7 +283,7 @@ function editList(raw: unknown, deep = true): PieceEdit[] {
   for (const r of Array.isArray(raw) ? raw : []) {
     if (!isObj(r) || typeof r.id !== 'string' || !r.id || out.some((e) => e.id === r.id)) continue;
     const label = typeof r.label === 'string' ? r.label.trim().slice(0, EDIT_LABEL_MAX) : '';
-    out.push(cleanEdit({ id: r.id, label, hidden: r.hidden === true, collapsed: r.collapsed === true, items: deep ? editList(r.items, false) : [] }));
+    out.push(cleanEdit({ id: r.id, label, hidden: r.hidden === true, collapsed: typeof r.collapsed === 'boolean' ? r.collapsed : undefined, items: deep ? editList(r.items, false) : [] }));
   }
   return out;
 }
@@ -322,39 +339,46 @@ const moved = (by: -1 | 1) => (list: PieceEdit[], id: string) => {
  * An app's edits as the asset changes that are saved: one asset@1 document per thing that was changed, of the
  * framework's own types. Nothing changed = no asset.
  */
-export function editAssets(app: { id: string; label: string }, edits: AppEdits): EditAsset[] {
+export function editAssets(app: { id: string; label: string }, edits: AppEdits, base?: Pick<EditBase, 'layout'> | null): EditAsset[] {
   const ids = editAssetIds(app.id);
   const asset = (type: EditAsset['type'], id: string, name: string, description: string, data: Record<string, unknown>): EditAsset =>
     ({ $axf: 'asset@1', type, id, name, version: '1.0.0', description, tags: ['amberx-edit', app.id], data });
   const out: EditAsset[] = [];
   if (edits.layout.nav !== undefined || edits.layout.showMenubar !== undefined) {
     out.push(asset('layout', ids.layout, `${app.label} layout`, `The layout of ${app.label} as edited on screen (edit mode).`,
-      { ...APP_LAYOUT, ...(edits.layout.nav ? { nav: edits.layout.nav } : {}), ...(edits.layout.showMenubar === false ? { showMenubar: false } : {}) }));
+      { ...APP_LAYOUT, nav: edits.layout.nav ?? shippedLayout(base).nav, showMenubar: edits.layout.showMenubar ?? shippedLayout(base).showMenubar }));
   }
   if (edits.menus.length) out.push(asset('app-menu', ids.menu, `${app.label} menu`, `The menus of ${app.label} as edited on screen (edit mode): their order, names and what is hidden.`, { menus: edits.menus.map(cleanEdit) }));
   if (edits.nav.length) out.push(asset('nav-menu', ids.nav, `${app.label} navigation`, `The navigation of ${app.label} as edited on screen (edit mode): its order, names, collapsed sections and hidden entries.`, { style: 'list', sections: edits.nav.map(cleanEdit) }));
   for (const key of edits.containers) {
     out.push(asset('container', ids.container(key), `${app.label} ${key.replace(/-/g, ' ')}`, `A section of ${app.label} made to collapse on screen (edit mode).`, { ...APP_CONTAINER, collapsible: true, collapsed: true }));
   }
+  for (const key of edits.opened ?? []) {
+    out.push(asset('container', ids.container(key), `${app.label} ${key.replace(/-/g, ' ')}`, `A section of ${app.label} that ships collapsed, opened again on screen (edit mode).`, { ...APP_CONTAINER, collapsible: true, collapsed: false }));
+  }
   return out;
 }
 
 /** Saved asset changes as an app's edits. Anything that is not one of this app's edit assets is left out. */
-export function editsOfAssets(appId: string, raw: unknown): AppEdits {
+export function editsOfAssets(appId: string, raw: unknown, base?: Pick<EditBase, 'layout' | 'collapsed'> | null): AppEdits {
   const ids = editAssetIds(appId);
+  const shipped = shippedLayout(base);
   const out = emptyEdits();
   const prefix = ids.container('');
   for (const a of Array.isArray(raw) ? raw : []) {
     if (!isObj(a) || a.$axf !== 'asset@1' || typeof a.id !== 'string' || !isObj(a.data)) continue;
     const d = a.data;
     if (a.type === 'layout' && a.id === ids.layout) {
-      if ((NAV_SIDES as readonly unknown[]).includes(d.nav) && d.nav !== APP_LAYOUT.nav) out.layout.nav = d.nav as NavSide;
-      if (d.showMenubar === false) out.layout.showMenubar = false;
+      if ((NAV_SIDES as readonly unknown[]).includes(d.nav) && d.nav !== shipped.nav) out.layout.nav = d.nav as NavSide;
+      if (typeof d.showMenubar === 'boolean' && d.showMenubar !== shipped.showMenubar) out.layout.showMenubar = d.showMenubar;
     } else if (a.type === 'app-menu' && a.id === ids.menu) out.menus = editList(d.menus);
     else if (a.type === 'nav-menu' && a.id === ids.nav) out.nav = editList(d.sections);
-    else if (a.type === 'container' && a.id.startsWith(prefix) && a.id.length > prefix.length && d.collapsed === true) {
+    else if (a.type === 'container' && a.id.startsWith(prefix) && a.id.length > prefix.length && typeof d.collapsed === 'boolean') {
       const key = a.id.slice(prefix.length);
-      if (!out.containers.includes(key)) out.containers.push(key);
+      const ships = base?.collapsed?.includes(key) === true;
+      // only what differs from how the section ships is an edit
+      if (d.collapsed && !ships && !out.containers.includes(key)) out.containers.push(key);
+      else if (!d.collapsed && ships && !out.opened?.includes(key)) out.opened = [...(out.opened ?? []), key];
     }
   }
   return out;
@@ -447,7 +471,7 @@ export function appEditView(app: { id: string; label: string }, base: EditBase, 
         const ie = e?.items?.find((x) => x.id === it.id);
         return { ...it, label: ie?.label ?? it.label, hidden: ie?.hidden === true, changed: !!ie && !bare(ie) };
       });
-      return { id: s.id, label: e?.label ?? s.label, collapsed: e?.collapsed === true, hidden: false, changed: !!e && (!!e.label || !!e.collapsed), items };
+      return { id: s.id, label: e?.label ?? s.label, collapsed: e?.collapsed ?? s.collapsed === true, hidden: false, changed: !!e && (!!e.label || e.collapsed !== undefined), items };
     });
     for (const s of all) {
       const piece = pieceIds.navSection(s.id);
@@ -475,7 +499,7 @@ export function appEditView(app: { id: string; label: string }, base: EditBase, 
   }
 
   /* ---- the layout ---- */
-  const layout = { nav: edits.layout.nav ?? APP_LAYOUT.nav, showMenubar: edits.layout.showMenubar !== false, address: layoutAddress(app.id), piece: pieceIds.layout };
+  const layout = { nav: edits.layout.nav ?? shippedLayout(base).nav, showMenubar: edits.layout.showMenubar ?? shippedLayout(base).showMenubar, address: layoutAddress(app.id), piece: pieceIds.layout };
   const layoutChanged = edits.layout.nav !== undefined || edits.layout.showMenubar !== undefined;
   const layoutActions = [
     ...(base.nav ? NAV_SIDES.map((side) => act(`nav-${side}`, `Navigation ${side}`, EDIT_COMMANDS.nav, { side }, { on: layout.nav === side, hint: `The navigation sits on the ${side} of the screen.` })) : []),
@@ -489,11 +513,13 @@ export function appEditView(app: { id: string; label: string }, base: EditBase, 
   const sections: AppEditView['sections'] = {};
   for (const s of base.sections) {
     const piece = pieceIds.section(s.id);
-    const collapsed = edits.containers.includes(sectionKey(s.id));
+    const ships = base.collapsed?.includes(sectionKey(s.id)) === true;
+    const opened = ships && edits.opened?.includes(sectionKey(s.id)) === true;
+    const collapsed = ships ? !opened : edits.containers.includes(sectionKey(s.id));
     const address = `${settingsAddress(app.id)}/button:section-${slug(s.id)}`;
     sections[s.id] = { piece, collapsed, address };
     pieces.push({
-      id: piece, kind: 'section', label: s.label, name: `${s.label} section`, address, asset: { type: 'container', id: ids.container(sectionKey(s.id)) }, hidden: false, collapsed, changed: collapsed,
+      id: piece, kind: 'section', label: s.label, name: `${s.label} section`, address, asset: { type: 'container', id: ids.container(sectionKey(s.id)) }, hidden: false, collapsed, changed: ships ? opened : collapsed,
       actions: [collapsed ? act('expand', 'Expand', EDIT_COMMANDS.expand, { piece }, { hint: 'The section opens again.' }) : act('collapse', 'Collapse', EDIT_COMMANDS.collapse, { piece }, { hint: 'The section folds up under its heading.' })],
     });
   }
@@ -520,8 +546,8 @@ const allPieces = (app: { id: string; label: string }, base: EditBase, edits: Ap
 /* ================================================================== one logged tweak (pure) */
 
 /** How a piece stands under some edits: only what a tweak can change. */
-export function pieceState(pieces: ReadonlyArray<EditPiece>, piece: EditPiece, edits: AppEdits): EditPieceState | null {
-  if (piece.kind === 'layout') return { nav: edits.layout.nav ?? APP_LAYOUT.nav, showMenubar: edits.layout.showMenubar !== false };
+export function pieceState(pieces: ReadonlyArray<EditPiece>, piece: EditPiece, edits: AppEdits, base?: Pick<EditBase, 'layout'> | null): EditPieceState | null {
+  if (piece.kind === 'layout') return { nav: edits.layout.nav ?? shippedLayout(base).nav, showMenubar: edits.layout.showMenubar ?? shippedLayout(base).showMenubar };
   const now = pieces.find((p) => p.id === piece.id);
   if (!now) return null;
   if (now.kind === 'section') return { label: now.label, collapsed: now.collapsed };
@@ -537,16 +563,16 @@ const assetsDiffer = (a: EditAsset[], b: EditAsset[]) => JSON.stringify(a) !== J
  */
 export function editChange(o: { id: string; at: string; app: { id: string; label: string }; base: EditBase; was: AppEdits; now: AppEdits; change: EditChangeKind; piece?: EditPiece | null }): EditChange | null {
   const { app, base, was, now, change } = o;
-  const before = editAssets(app, was);
-  const after = editAssets(app, now);
+  const before = editAssets(app, was, base);
+  const after = editAssets(app, now, base);
   if (!assetsDiffer(before, after)) return null;
   const text = (a?: EditAsset) => (a ? JSON.stringify(a) : '');
   const ids = [...new Set([...before, ...after].map((a) => a.id))];
   const assets = ids.filter((id) => text(before.find((a) => a.id === id)) !== text(after.find((a) => a.id === id)))
     .map((id) => { const a = after.find((x) => x.id === id); return { type: (a ?? before.find((x) => x.id === id)!).type, id, saved: !!a }; });
   const piece = o.piece ?? null;
-  const from = piece ? pieceState(allPieces(app, base, was), piece, was) : null;
-  const to = piece ? pieceState(allPieces(app, base, now), piece, now) : null;
+  const from = piece ? pieceState(allPieces(app, base, was), piece, was, base) : null;
+  const to = piece ? pieceState(allPieces(app, base, now), piece, now, base) : null;
   const name = piece?.name ?? app.label;
   const summary = ((): string => {
     switch (change) {
@@ -556,7 +582,7 @@ export function editChange(o: { id: string; at: string; app: { id: string; label
       case 'rename': return `Renamed ${name} to ${to?.label ?? ''}`.trim();
       case 'hide': return `Hid ${name}`;
       case 'show': return `Showed ${name} again`;
-      case 'nav': return `Put the navigation of ${app.label} on the ${to?.nav ?? APP_LAYOUT.nav}`;
+      case 'nav': return `Put the navigation of ${app.label} on the ${to?.nav ?? shippedLayout(base).nav}`;
       case 'menubar': return `${to?.showMenubar === false ? 'Hid' : 'Showed'} the menu bar of ${app.label}`;
       case 'reset': return `Put ${name} back as it shipped`;
       default: return `Reset every edit of ${app.label}`;
@@ -578,9 +604,99 @@ export function editChangeOf(raw: unknown): EditChange | null {
   return raw as unknown as EditChange;
 }
 
+/* ================================================================== one tweak on the edits (pure) */
+
+/** A change on one piece of a list (a menu, a nav section, or an item of one). */
+function onList(base: EditBase, e: AppEdits, p: Pick<EditPiece, 'id' | 'kind'>, fn: (list: PieceEdit[], id: string) => PieceEdit[]): AppEdits {
+  const at = parsePiece(p.id)!;
+  if (p.kind === 'menu' || p.kind === 'menu-item') return { ...e, menus: changeTree(base.menu?.menus ?? [], e.menus, at.group, at.item, fn) };
+  return { ...e, nav: changeTree(base.nav?.sections ?? [], e.nav, at.group, at.item, fn) };
+}
+/** Collapse a piece or open it again. Only what differs from how it ships is kept as an edit. */
+function collapsedTo(base: EditBase, e: AppEdits, p: Pick<EditPiece, 'id' | 'kind'>, to: boolean | null): AppEdits {
+  const group = parsePiece(p.id)!.group;
+  if (p.kind !== 'section') {
+    const ships = base.nav?.sections.find((s) => s.id === group)?.collapsed === true;
+    return onList(base, e, p, patched({ collapsed: to === null || to === ships ? undefined : to }));
+  }
+  const key = sectionKey(group);
+  const ships = base.collapsed?.includes(key) === true;
+  const containers = e.containers.filter((k) => k !== key);
+  const opened = (e.opened ?? []).filter((k) => k !== key);
+  if (to !== null && to !== ships) (to ? containers : opened).push(key);
+  const { opened: _was, ...rest } = e;
+  return { ...rest, containers, ...(opened.length ? { opened } : {}) };
+}
+/** A piece put back as the app ships it. */
+function putBack(base: EditBase, e: AppEdits, p: Pick<EditPiece, 'id' | 'kind'>): AppEdits {
+  if (p.kind === 'layout') return { ...e, layout: {} };
+  if (p.kind === 'section') return collapsedTo(base, e, p, null);
+  return onList(base, e, p, patched({ label: undefined, hidden: false, collapsed: undefined }));
+}
+/** The layout with one of its two values set; a value the app ships with is no edit. */
+function layoutTo(base: EditBase, e: AppEdits, set: { nav?: NavSide; showMenubar?: boolean }): AppEdits {
+  const shipped = shippedLayout(base);
+  const layout = { ...e.layout, ...set };
+  if (layout.nav === shipped.nav) delete layout.nav;
+  if (layout.showMenubar === shipped.showMenubar) delete layout.showMenubar;
+  return { ...e, layout };
+}
+/** What a piece is called as the app ships it. */
+function shippedLabel(base: EditBase, pieceId: string): string | undefined {
+  const at = parsePiece(pieceId);
+  if (!at) return undefined;
+  if (at.kind === 'menu' || at.kind === 'menu-item') {
+    const m = base.menu?.menus.find((x) => x.id === at.group);
+    return at.item === null ? m?.label : m?.items.find((x) => x.id === at.item)?.label;
+  }
+  const sec = base.nav?.sections.find((x) => x.id === at.group);
+  return at.item === null ? (sec ? sec.label ?? 'Main' : undefined) : sec?.items.find((x) => x.id === at.item)?.label;
+}
+
+/**
+ * One logged tweak made again on some edits: what landing a pick does (amberx-edit-land.ts). `to` is how the piece
+ * stood after the tweak (its new name, where the nav went). Throws a `ShellError` when the tweak cannot be made here
+ * (the piece is already the first one). A reset is not a tweak that can be made again: it answers the edits as given.
+ */
+export function tweaked(base: EditBase, e: AppEdits, piece: Pick<EditPiece, 'id' | 'kind'> | null, change: EditChangeKind, to?: EditPieceState | null): AppEdits {
+  if (!piece || change === 'reset' || change === 'reset-all') return e;
+  switch (change) {
+    case 'collapse': return collapsedTo(base, e, piece, true);
+    case 'expand': return collapsedTo(base, e, piece, false);
+    case 'earlier': return onList(base, e, piece, moved(-1));
+    case 'later': return onList(base, e, piece, moved(1));
+    case 'hide': return onList(base, e, piece, patched({ hidden: true }));
+    case 'show': return onList(base, e, piece, patched({ hidden: false }));
+    case 'rename': {
+      const label = typeof to?.label === 'string' ? to.label.trim().slice(0, EDIT_LABEL_MAX) : '';
+      if (!label) throw new ShellError('invalid', 'The change does not say the new name.');
+      return onList(base, e, piece, patched({ label: label === shippedLabel(base, piece.id) ? undefined : label }));
+    }
+    case 'nav': return (NAV_SIDES as readonly unknown[]).includes(to?.nav) ? layoutTo(base, e, { nav: to!.nav }) : e;
+    default: return typeof to?.showMenubar === 'boolean' ? layoutTo(base, e, { showMenubar: to.showMenubar }) : e;
+  }
+}
+
+/**
+ * What an app's screens are once its landed tweaks are in: the base every edit made here is made on. A landed tweak
+ * is how the app ships: a menu it hid is not there, a name it gave is the name, a section it collapsed ships
+ * collapsed (and can be opened again by an edit).
+ */
+export function landedBase(app: { id: string; label: string }, raw: EditBase, landed: AppEdits): EditBase {
+  if (editsEmpty(landed)) return raw;
+  const v = appEditView(app, raw, landed);
+  return {
+    nav: v.nav ? { ...v.nav, sections: v.nav.sections.map(({ piece: _p, collapsed, items, ...sec }) => ({ ...sec, ...(collapsed ? { collapsed: true } : {}), items: items.map(({ piece: _i, ...it }) => it) })) } : null,
+    menu: v.menu,
+    sections: raw.sections,
+    layout: { nav: v.layout.nav, showMenubar: v.layout.showMenubar },
+    collapsed: [...new Set([...(raw.collapsed ?? []).filter((k) => !landed.opened?.includes(k)), ...landed.containers])],
+  };
+}
+
 /* ================================================================== edit mode */
 
-export function createAppEdit(o: { shell: AmberxShell; apps?: AppRegistry | null; settings?: AppSettings | null; store?: ShellStoreSource; /** the clock a logged tweak is stamped by (the host's, unless a test hands one in) */ now?: () => Date }): AppEdit {
+export function createAppEdit(o: { shell: AmberxShell; apps?: AppRegistry | null; settings?: AppSettings | null; store?: ShellStoreSource; /** the clock a logged tweak is stamped by (the host's, unless a test hands one in) */ now?: () => Date; /** the landed tweaks an app ships with (asset@1 documents that came with the image); none = no app has any */ landed?: (appId: string) => unknown }): AppEdit {
   const { shell } = o;
   const { cleanPhrase } = shell.engines.get('console-control-voice');
 
@@ -603,20 +719,21 @@ export function createAppEdit(o: { shell: AmberxShell; apps?: AppRegistry | null
   };
   const unavailable = (e: unknown) => (e instanceof ShellError && e.code === 'not_available') || (e as { code?: unknown } | null)?.code === 'unavailable';
 
-  const edits = async (appId: string): Promise<AppEdits> => {
+  /** An app's edits as saved, read against what it ships (`base`). */
+  const editsOn = async (appId: string, base: EditBase | null): Promise<AppEdits> => {
     await clearing;
     try {
       const doc = await store(appId).value(EDIT_DOC, null);
-      return editsOfAssets(appId, isObj(doc) ? doc.assets : null);
+      return editsOfAssets(appId, isObj(doc) ? doc.assets : null, base);
     } catch (e) {
       if (unavailable(e)) return emptyEdits();
       throw e;
     }
   };
   /** Save an app's edits as asset changes; none left = no row at all. Each asset passes the framework's validator first. */
-  const write = async (app: ShellApp, next: AppEdits): Promise<EditAsset[]> => {
+  const write = async (app: ShellApp, next: AppEdits, base: EditBase): Promise<EditAsset[]> => {
     await clearing;
-    const assets = editAssets(app, next);
+    const assets = editAssets(app, next, base);
     for (const a of assets) {
       const v = validateAsset(a);
       if (!v.ok) throw new ShellError('invalid', `that change is not a valid ${a.type} asset: ${v.errors.join('; ')}`);
@@ -668,14 +785,31 @@ export function createAppEdit(o: { shell: AmberxShell; apps?: AppRegistry | null
 
   /* ---------------- what an app's screens are before any edit ---------------- */
 
-  const baseOf = async (app: ShellApp, win?: { pinned?: boolean; maximized?: boolean }): Promise<EditBase> => {
+  /** What the app's manifest makes of its screens: before the landed tweaks and before any edit. */
+  const rawBaseOf = async (app: ShellApp, win?: { pinned?: boolean; maximized?: boolean }): Promise<EditBase> => {
     let w = win;
     if (!w && o.apps) { const have = (await shell.workspace()).windows.find((x) => x.app === app.id); w = have ? { pinned: have.pinned, maximized: have.maximized } : {}; }
     const screen = o.settings ? await o.settings.screen(app.id) : null;
     return { nav: o.apps?.nav(app.id) ?? null, menu: o.apps?.menu(app.id, w) ?? null, sections: (screen?.sections ?? []).map((s) => ({ id: s.id, label: s.label })) };
   };
+  /** The landed tweaks the app ships with: only documents the framework's validator passes count. */
+  const landedOf = (appId: string): EditAsset[] => {
+    const raw = o.landed ? o.landed(appId) : null;
+    const mine = editAssetIds(appId);
+    return (Array.isArray(raw) ? raw : []).filter((a): a is EditAsset => isObj(a) && typeof a.id === 'string' && (a.id === mine.layout || a.id === mine.menu || a.id === mine.nav || a.id.startsWith(mine.container(''))) && validateAsset(a).ok);
+  };
+  /** What an edit is made on: the app as it ships, its landed tweaks in. */
+  const baseOf = async (app: ShellApp, win?: { pinned?: boolean; maximized?: boolean }): Promise<EditBase> => {
+    const raw = await rawBaseOf(app, win);
+    const landed = landedOf(app.id);
+    return landed.length ? landedBase(app, raw, editsOfAssets(app.id, landed)) : raw;
+  };
+  const edits = async (appId: string): Promise<AppEdits> => {
+    const app = apps().find((a) => a.id === appId);
+    return editsOn(appId, app ? await baseOf(app) : null);
+  };
   const stateOf = (appId: string) => ({ on, picked: picked?.app === appId ? picked.piece : null });
-  const viewOf = async (app: ShellApp, win?: { pinned?: boolean; maximized?: boolean }) => appEditView(app, await baseOf(app, win), await edits(app.id), stateOf(app.id));
+  const viewOf = async (app: ShellApp, win?: { pinned?: boolean; maximized?: boolean }) => { const base = await baseOf(app, win); return appEditView(app, base, await editsOn(app.id, base), stateOf(app.id)); };
 
   /* ---------------- commands ---------------- */
 
@@ -729,32 +863,21 @@ export function createAppEdit(o: { shell: AmberxShell; apps?: AppRegistry | null
    * screen as it is now. A tweak that changed nothing is not logged.
    */
   const change = async (app: ShellApp, ctx: ShellContext, base: EditBase, was: AppEdits, next: AppEdits, what: EditChangeKind, piece?: EditPiece) => {
-    const assets = await write(app, next);
+    const assets = await write(app, next, base);
     const logged = editChange({ ...stamp(), app, base, was, now: next, change: what, piece });
     if (logged) await store(app.id).set(editChangePath(logged.id), logged);
     if (piece) picked = { app: app.id, piece: piece.id };
     ctx.emit(EDIT_EVENT, { app: app.id, assets, ...(logged ? { change: logged } : {}) });
     return { app: app.id, ...(piece ? { piece: piece.id } : {}), assets, ...(logged ? { change: logged } : {}), edit: appEditView(app, base, next, stateOf(app.id)) };
   };
-  /** A change on one piece of a list (a menu, a nav section, or an item of one). */
-  const onList = (base: EditBase, e: AppEdits, p: EditPiece, fn: (list: PieceEdit[], id: string) => PieceEdit[]): AppEdits => {
-    const at = parsePiece(p.id)!;
-    if (p.kind === 'menu' || p.kind === 'menu-item') return { ...e, menus: changeTree(base.menu?.menus ?? [], e.menus, at.group, at.item, fn) };
-    return { ...e, nav: changeTree(base.nav?.sections ?? [], e.nav, at.group, at.item, fn) };
-  };
   /** A command that changes the piece named, said or picked. */
   const onPiece = (action: EditChangeKind, what: string, apply: (base: EditBase, e: AppEdits, p: EditPiece, args: Record<string, unknown>) => AppEdits): ShellCommandSpec['run'] => async (args, ctx) => {
     editing();
     const app = target(args.app);
     const base = await baseOf(app);
-    const e = await edits(app.id);
+    const e = await editsOn(app.id, base);
     const p = pieceOf(app, allPieces(app, base, e), args, args.words, has(action), what);
     return change(app, ctx, base, e, apply(base, e, p, args), action, p);
-  };
-  const collapse = (to: boolean) => (base: EditBase, e: AppEdits, p: EditPiece): AppEdits => {
-    if (p.kind !== 'section') return onList(base, e, p, patched({ collapsed: to }));
-    const key = sectionKey(parsePiece(p.id)!.group);
-    return { ...e, containers: to ? [...e.containers.filter((k) => k !== key), key] : e.containers.filter((k) => k !== key) };
   };
   const yes = (v: unknown, fallback: boolean): boolean => {
     if (typeof v === 'boolean') return v;
@@ -781,7 +904,7 @@ export function createAppEdit(o: { shell: AmberxShell; apps?: AppRegistry | null
         editing();
         const app = target(args.app);
         const base = await baseOf(app);
-        const e = await edits(app.id);
+        const e = await editsOn(app.id, base);
         const p = pieceOf(app, allPieces(app, base, e), { piece: args.piece }, args.words ?? args.name, (x) => !x.hidden, 'be picked while it is hidden');
         picked = { app: app.id, piece: p.id };
         return { app: app.id, piece: p.id, name: p.name, changes: p.actions.map((a) => a.label), edit: appEditView(app, base, e, stateOf(app.id)) };
@@ -792,23 +915,24 @@ export function createAppEdit(o: { shell: AmberxShell; apps?: AppRegistry | null
       phrases: ['what can i edit', 'list the pieces', 'what did i change'],
       run: async (args) => {
         const app = target(args.app);
-        const e = await edits(app.id);
+        const base = await baseOf(app);
+        const e = await editsOn(app.id, base);
         return {
           app: app.id, on,
-          pieces: allPieces(app, await baseOf(app), e).map((p) => ({ id: p.id, kind: p.kind, name: p.name, address: p.address, asset: p.asset, hidden: p.hidden, collapsed: p.collapsed, changed: p.changed, changes: p.actions.map((a) => a.label) })),
-          assets: editAssets(app, e),
+          pieces: allPieces(app, base, e).map((p) => ({ id: p.id, kind: p.kind, name: p.name, address: p.address, asset: p.asset, hidden: p.hidden, collapsed: p.collapsed, changed: p.changed, changes: p.actions.map((a) => a.label) })),
+          assets: editAssets(app, e, base),
         };
       },
     },
     {
       id: EDIT_COMMANDS.collapse, label: 'Make a piece collapse', group: 'Edit', address: at('collapse'),
       phrases: ['collapse it', 'collapse *', 'collapse the * section', 'make * collapse', 'fold *'],
-      run: onPiece('collapse', 'collapse (or it already does)', collapse(true)),
+      run: onPiece('collapse', 'collapse (or it already does)', (base, e, p) => collapsedTo(base, e, p, true)),
     },
     {
       id: EDIT_COMMANDS.expand, label: 'Open a collapsed piece again', group: 'Edit', address: at('expand'),
       phrases: ['expand it', 'expand *', 'expand the * section', 'unfold *'],
-      run: onPiece('expand', 'expand (it is not collapsed)', collapse(false)),
+      run: onPiece('expand', 'expand (it is not collapsed)', (base, e, p) => collapsedTo(base, e, p, false)),
     },
     {
       id: EDIT_COMMANDS.earlier, label: 'Move a piece up or left', group: 'Edit', address: at('earlier'),
@@ -827,7 +951,7 @@ export function createAppEdit(o: { shell: AmberxShell; apps?: AppRegistry | null
         editing();
         const app = target(args.app);
         const base = await baseOf(app);
-        const e = await edits(app.id);
+        const e = await editsOn(app.id, base);
         // typed: `label`. Said: "rename tools to utilities", or "rename it to utilities" for the piece picked
         let name: unknown = args.label;
         let which: unknown = '';
@@ -872,10 +996,8 @@ export function createAppEdit(o: { shell: AmberxShell; apps?: AppRegistry | null
         const side = cleanPhrase(args.side ?? args.words).replace(/\s+side$/, '');
         if (!(NAV_SIDES as readonly string[]).includes(side)) throw new ShellError('invalid', `The navigation goes on the ${NAV_SIDES.join(', the ')}.`);
         if (!base.nav) throw new ShellError('not_available', `${app.label} has no navigation to move`);
-        const e = await edits(app.id);
-        const { nav: _was, ...rest } = e.layout;
-        const layout = side === APP_LAYOUT.nav ? rest : { ...rest, nav: side as NavSide };
-        return change(app, ctx, base, e, { ...e, layout }, 'nav', allPieces(app, base, e).find((p) => p.kind === 'layout'));
+        const e = await editsOn(app.id, base);
+        return change(app, ctx, base, e, layoutTo(base, e, { nav: side as NavSide }), 'nav', allPieces(app, base, e).find((p) => p.kind === 'layout'));
       },
     },
     {
@@ -886,20 +1008,15 @@ export function createAppEdit(o: { shell: AmberxShell; apps?: AppRegistry | null
         const app = target(args.app);
         const base = await baseOf(app);
         if (!base.menu) throw new ShellError('not_available', `${app.label} has no menu bar`);
-        const e = await edits(app.id);
-        const show = yes(args.show ?? args.words, e.layout.showMenubar === false);
-        const { showMenubar: _was, ...rest } = e.layout;
-        return change(app, ctx, base, e, { ...e, layout: show ? rest : { ...rest, showMenubar: false } }, 'menubar', allPieces(app, base, e).find((p) => p.kind === 'layout'));
+        const e = await editsOn(app.id, base);
+        const show = yes(args.show ?? args.words, !(e.layout.showMenubar ?? shippedLayout(base).showMenubar));
+        return change(app, ctx, base, e, layoutTo(base, e, { showMenubar: show }), 'menubar', allPieces(app, base, e).find((p) => p.kind === 'layout'));
       },
     },
     {
       id: EDIT_COMMANDS.reset, label: 'Put a piece back as it shipped', group: 'Edit', address: at('reset'),
       phrases: ['put it back', 'reset it', 'reset this piece', 'put * back the way it was'],
-      run: onPiece('reset', 'be put back (it was not changed)', (base, e, p) => {
-        if (p.kind === 'layout') return { ...e, layout: {} };
-        if (p.kind === 'section') return collapse(false)(base, e, p);
-        return onList(base, e, p, patched({ label: undefined, hidden: false, collapsed: false }));
-      }),
+      run: onPiece('reset', 'be put back (it was not changed)', putBack),
     },
     {
       // removing every edit is asked twice: by a press with `confirm`, or by saying "confirm reset the edits"
@@ -910,7 +1027,8 @@ export function createAppEdit(o: { shell: AmberxShell; apps?: AppRegistry | null
         const confirmed = args.confirm === true || (EDIT_CONFIRM_WORDS as readonly string[]).includes(cleanPhrase(args.words));
         if (!confirmed) return { app: app.id, needsConfirm: true, message: `Resetting puts every menu, the navigation, the layout and the sections of ${app.label} back as they shipped. Say "confirm reset the edits" to do it.` };
         if (picked?.app === app.id) picked = null;
-        return change(app, ctx, await baseOf(app), await edits(app.id), emptyEdits(), 'reset-all');
+        const base = await baseOf(app);
+        return change(app, ctx, base, await editsOn(app.id, base), emptyEdits(), 'reset-all');
       },
     },
     {
@@ -969,7 +1087,9 @@ export function createAppEdit(o: { shell: AmberxShell; apps?: AppRegistry | null
     frame: EDIT_FRAME,
     on: () => on,
     edits,
-    assets: async (appId: string) => { const app = apps().find((a) => a.id === appId); return app ? editAssets(app, await edits(appId)) : []; },
+    assets: async (appId: string) => { const app = apps().find((a) => a.id === appId); if (!app) return []; const base = await baseOf(app); return editAssets(app, await editsOn(appId, base), base); },
+    base: async (appId: string, opts?: { raw?: boolean }) => { const app = apps().find((a) => a.id === appId); return app ? (opts?.raw ? rawBaseOf(app) : baseOf(app)) : null; },
+    landed: landedOf,
     view: async (appId: string) => { const app = apps().find((a) => a.id === appId); return app ? viewOf(app) : null; },
     views: async (windows: ReadonlyArray<{ app: string; pinned?: boolean; maximized?: boolean }>): Promise<EditViews> => {
       const out: Record<string, AppEditView> = {};

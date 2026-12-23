@@ -19,6 +19,7 @@ here changes the old one.
 | Plugins it ships (amberx-plugin@1), loaded through the shell's plugin loader | `plugins/<folder>/`, `server/plugins.ts` |
 | The sandbox (sandbox.amberxai.com, off a test copy of the repo) | `plugins/sandbox/`, `deploy/install-sandbox.sh` |
 | Edit mode (tap a piece of a screen and change it there; saved as asset changes) | `framework/core/amberx-edit.ts` |
+| The selection matrix (check the logged tweaks, land just those through CI) | `framework/core/amberx-edit-land.ts`, `deploy/devconsole-land.mjs`, landed assets in `assets/` |
 | Tests | `server/host.test.ts`, `framework/core/amberx-edit.test.ts`, `plugins/sandbox/sandbox.test.ts`, `framework/core/amberx-apps.test.ts`, `deploy/dryrun/devconsole.sh`, `deploy/dryrun/sandbox.sh` |
 
 ## What it answers
@@ -31,7 +32,8 @@ here changes the old one.
 - `GET /api/shell`: the desktop, its windows and dock (`workspace`), the installed apps, every command (id,
   console-control@1 address, spoken phrases), the engine ids and the look in force; also each open app's own nav
   and app menu (`appViews`) and the apps that can be installed (`available`); edit mode (`edit`): each open app's screen as edited and,
-  while it is on, the pieces that can be tapped and the bar of changes
+  while it is on, the pieces that can be tapped and the bar of changes; the selection matrix (`landing`): each open
+  app's Changes button and, while it shows, every logged tweak with its checkbox
 - `POST /api/shell/run` `{ "command": "…", "args": {…} }`: run a command
 - `POST /api/shell/voice` `{ "text": "…" }`: run what was said
 
@@ -217,7 +219,52 @@ Every tweak is logged as its own change (`amberx-edit-change@1`): one row per tw
 Postgres on axHub (`apps/<app id>`, `tables/changes/<id>.json`) saying what changed (the piece, the change, how it was
 and how it is), on which screen (the app's own or its settings) and when. A press that changes nothing logs nothing; a
 reset of every edit is logged too and keeps the log; uninstalling the app removes it. `amberx.edit.changes` reads it
-(`limit`, 50 unless asked, 500 at most). The page does not draw the log yet.
+(`limit`, 50 unless asked, 500 at most). The page draws the log as the selection matrix below.
+
+### The selection matrix: land just the tweaks you check
+
+**Changes** on the edit bar (or "selection matrix") lists every logged tweak of the app, latest first, each with a
+checkbox (amberx-edit-landing@1, `framework/core/amberx-edit-land.ts`). Check any combination and press **Land N
+changes**: only the checked tweaks are landed. They are made again, in the order they were made, on the app as it
+ships, so nothing of an unchecked tweak comes along (rename a section and collapse it, land only the rename, and it
+ships renamed and open).
+
+| Say | Command | On the page |
+| --- | --- | --- |
+| "selection matrix" / "changes to land" | `amberx.edit.matrix` | Changes on the edit bar |
+| "check number 2" / "check renamed tools" / "check all" | `amberx.edit.check` | a row's checkbox, Check all |
+| "uncheck number 2" / "uncheck all" | `amberx.edit.uncheck` | a row's checkbox, Uncheck all |
+| "land them" / "land the checked changes" | `amberx.edit.land` | Land N changes |
+| "did it land" / "landings" | `amberx.edit.landings` | (each row's chip: Logged, Asked to land, On a branch, In CI #n, Landed #n) |
+| "cancel the landing" | `amberx.edit.land-cancel` | Cancel the landing (until the VPS starts it) |
+| "close the matrix" | `amberx.edit.matrix-close` | Close, or Changes again |
+
+How a pick lands, and why nothing merges without CI:
+
+1. **Land** writes one row in the app's `landings` table in Postgres on axHub (`apps/<app id>`,
+   `tables/landings/<id>.json`): the picked tweaks and the files they come to. The files are asset@1 documents under
+   `apps/devconsole/assets/<type>/<id>.json` (`layout`, `app-menu`, `nav-menu`, `container`), each with what main
+   holds now and what it will hold. The console writes no file, runs no git and merges nothing.
+2. Every 5 minutes the VPS's landing tick (`deploy/devconsole-land.mjs --tick`, installed by `install-devconsole.sh`
+   as `/etc/cron.d/devconsole-land`) takes the oldest landing asked in either Dev Console (live or sandbox), checks
+   it again (only those paths, only this app's assets, written exactly as a landing writes them), makes branch
+   `land/<app>-<id>` from a fresh main in its own clone and opens a pull request. If main no longer holds what the
+   console thought, it stops: update that console and pick again.
+3. CI runs on the pull request like on any other. Its `amberx-edit-land` check validates every landed asset in the
+   repo with the framework's validator, and `devconsole-host` runs the host with them. The merge queue merges it only
+   when CI passed. The tick never merges; it writes back `ci` with the pull request, then `merged` with the commit or
+   `failed` with why.
+4. The next image carries the landed assets (`/app/landed`), and they are how the app ships: every later edit is made
+   on top of them, **Put it back** returns to them, and an edit can still change them (a section that ships collapsed
+   can be opened again; the navigation that ships on the right can be put on the left).
+
+A reset has nothing of its own to land and has no checkbox. A tweak in a landing that is on its way or merged cannot
+be picked again; one whose landing failed or was cancelled can. One landing of an app at a time. Which boxes are
+checked is the running shell's, like the piece picked; uninstalling the app removes its landings.
+
+Known gaps: after a landing merges, the console it was picked on still holds the same tweaks as its own edits (they
+read the same; **Reset every edit** clears them). A piece a landing hid ships hidden and is no longer offered in edit
+mode. The landing tick needs GitHub through the token broker on the VPS; without it a landing ends `failed` with why.
 
 Not in this step: dragging a piece (a move is one place at a time), moving an item into another menu, editing the
 desktop's own tiles and dock (they have their own commands above), and the edited menu in what "<app> menu" and
@@ -254,6 +301,8 @@ repo or the image.
 npx -y tsx apps/devconsole/server/host.test.ts        # the host: who gets in, what it answers, the page and the look, nothing stored
 npx -y tsx framework/core/amberx-apps.test.ts         # app registration: a manifest in, everything of it out again
 npx -y tsx framework/core/amberx-edit.test.ts         # edit mode: pick a piece, change it, saved as asset changes on axHub
+npx -y tsx framework/core/amberx-edit-land.test.ts    # the selection matrix: check tweaks, land just those; every landed asset in the repo is valid
+node deploy/devconsole-land.test.mjs                  # the landing tick against a stand-in origin: a branch and a pull request, never a merge
 bash deploy/dryrun/devconsole.sh                      # the installer against fakes; changes nothing
 sudo bash deploy/install-devconsole.sh --check        # on the VPS: read-only checks
 sudo bash deploy/install-devconsole.sh                # on the VPS: build, (re)start, log the deploy

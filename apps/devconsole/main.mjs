@@ -5,7 +5,8 @@
  * in, each open app's own app menu and nav (amberx-app@1: they come with its manifest), the apps that can be installed,
  * each app's settings screen (amberx-app-settings@1: Appearance with the preset themes and Override axHub),
  * the dock (pinned and open apps), the look in force and edit mode (amberx-edit@1: each open app's menus, nav and
- * layout as they were edited and, while it is on, the pieces that can be tapped and the bar of changes). Which windows are open, where they are, which is on top
+ * layout as they were edited and, while it is on, the pieces that can be tapped and the bar of changes; the
+ * selection matrix, amberx-edit-landing@1: every logged tweak with a checkbox, to land just the checked ones). Which windows are open, where they are, which is on top
  * and what is pinned is the shell's to say (the framework's windows and dock engines run there); this page only draws
  * it. Everything pressed is one of the shell's registered commands, sent to `POST /api/shell/run`, the same command
  * voice, REST and MCP run. This file adds no action of its own.
@@ -178,7 +179,7 @@ function asPiece(node, editing, pieceId, commands) {
  * The edit bar of the app in this window: what is picked, a button per change that works on it, a Show for every
  * hidden piece, Reset every edit and Done. Every button is one of the shell's commands.
  */
-function drawEditBar(w, editing, commands) {
+function drawEditBar(w, editing, commands, changes) {
   const bar = editing.bar;
   const group = (label, ...nodes) => el('div', 'fx-toolbar__group', { role: 'group', 'aria-label': label }, ...nodes);
   const button = (a, className = 'fx-btn fx-btn--quiet') => {
@@ -213,8 +214,48 @@ function drawEditBar(w, editing, commands) {
     nodes.push(group(a.label, input, b));
   }
   if (bar.hidden.length) nodes.push(group('Hidden', ...bar.hidden.map((a) => button(a))));
-  nodes.push(group('Edit mode', ...(bar.resetAll ? [button(bar.resetAll)] : []), button(bar.done, 'fx-btn fx-btn--primary')));
+  // Changes opens the selection matrix: every logged tweak with a checkbox, to land just the checked ones
+  nodes.push(group('Edit mode', ...(changes ? [button(changes)] : []), ...(bar.resetAll ? [button(bar.resetAll)] : []), button(bar.done, 'fx-btn fx-btn--primary')));
   return el('div', 'fx-toolbar', { role: 'toolbar', 'aria-label': `${w.label}: edit`, 'data-axf-toolbar': `${w.app}-edit`, 'data-axf-target': bar.address, 'data-axf-edit-bar': w.app }, ...nodes);
+}
+
+/* ------------------------------------------------------------------ the selection matrix: check the tweaks to land */
+
+/** What a logged tweak's chip says of where it stands (amberx-edit-landing@1). */
+const MATRIX_CHIPS = { logged: ['Logged', 'fx-chip'], asked: ['Asked to land', 'fx-chip fx-chip--warning'], running: ['On a branch', 'fx-chip fx-chip--warning'], ci: ['In CI', 'fx-chip fx-chip--warning'], merged: ['Landed', 'fx-chip fx-chip--success'] };
+
+/**
+ * The selection matrix of the app in this window: every logged tweak with a checkbox, and a toolbar that checks them
+ * all, unchecks them and lands just the checked ones. Every box and button is one of the shell's commands.
+ */
+function drawMatrix(w, matrix, commands) {
+  const group = (label, ...nodes) => el('div', 'fx-toolbar__group', { role: 'group', 'aria-label': label }, ...nodes);
+  const button = (a, className = 'fx-btn fx-btn--quiet') => actionButton(a, commands, className, {}, words(a.label));
+  const { bar } = matrix;
+  const toolbar = el('div', 'fx-toolbar', { role: 'toolbar', 'aria-label': `${w.label}: changes`, 'data-axf-toolbar': `${w.app}-changes`, 'data-axf-target': bar.address },
+    group('Checked', el('span', 'fx-text', {}, matrix.checked === 1 ? '1 checked' : `${matrix.checked} checked`), ...[bar.checkAll, bar.uncheckAll].filter(Boolean).map((a) => button(a))),
+    group('Land', ...(bar.land ? [button(bar.land, 'fx-btn fx-btn--primary')] : []), ...(bar.cancel ? [button(bar.cancel)] : []), button(bar.close)));
+  const list = el('div', 'fx-stack fx-stack--sm', { role: 'list', 'aria-label': matrix.title });
+  for (const r of matrix.rows) {
+    const command = r.toggle ? commands.get(r.toggle.command) : null;
+    const box = el('input', 'fx-check', { type: 'checkbox', 'aria-label': r.summary, 'data-axf-target': r.address, 'data-axf-command': command?.id });
+    box.checked = r.checked;
+    box.disabled = !command;
+    box.addEventListener('click', (e) => e.stopPropagation());
+    if (command) box.addEventListener('change', () => { void run(command.id, r.toggle.args); });
+    const [said, chip] = MATRIX_CHIPS[r.state] ?? MATRIX_CHIPS.logged;
+    list.append(el('div', 'fx-row fx-row--between fx-row--wrap', { role: 'listitem', 'data-axf-change': r.id },
+      el('label', `fx-checkrow${box.disabled ? ' is-disabled' : ''}`, { title: r.why }, box, words(`${r.n}. ${r.summary}`)),
+      el('span', 'fx-row fx-row--tight', {},
+        words(`${r.screen} · ${new Date(r.at).toLocaleString()}`, 'fx-text fx-text--sm fx-muted'),
+        el('span', chip, {}, r.landing?.pr ? `${said} #${r.landing.pr}` : said))));
+  }
+  return el('div', 'fx-tabgroup__body', { 'data-axf-target': matrix.address, 'data-axf-matrix': w.app },
+    el('div', 'fx-stack', {},
+      el('h2', 'fx-heading fx-heading--3', {}, matrix.title),
+      el('p', 'fx-text fx-text--sm fx-muted', { role: 'status' }, matrix.hint),
+      toolbar,
+      ...(matrix.rows.length ? [list] : [])));
 }
 
 /* ------------------------------------------------------------------ the desktop: an icon per app */
@@ -450,6 +491,8 @@ function drawWindow(view, commands, w) {
   // the app's screen as it was edited (amberx-edit@1: asset changes saved on axHub), and, while edit mode is on, its pieces
   const edited = editedOf(view, w.app);
   const editing = editingOf(view, w.app);
+  // the selection matrix (amberx-edit-landing@1): the Changes button of the edit bar and, while it shows, the list
+  const landing = view.landing?.apps?.[w.app] ?? null;
   // the screen itself stands for the layout: a tap on it in edit mode picks where the nav sits and whether the menu bar shows
   const screen = asPiece(el('div', 'fx-stack fx-stack--sm', { 'data-axf-target': edited?.layout?.address },
     el('p', 'fx-text', {}, 'This app has no screen here yet.'),
@@ -460,9 +503,9 @@ function drawWindow(view, commands, w) {
   const screenCell = () => el('div', 'fx-split__cell fx-grow', {}, screen);
   const node = el('section', `fx-window${w.focused ? ' is-focused' : ''}${w.maximized ? ' is-maximized' : ''}`, { role: 'dialog', 'aria-label': w.label, 'data-axf-target': w.address, 'data-axf-window': w.app, 'data-axf-nav-side': side },
     el('header', 'fx-window__title', {}, el('span', 'fx-window__name', {}, w.label), controls),
-    ...(editing?.bar ? [drawEditBar(w, editing, commands)] : []),
+    ...(editing?.bar ? [drawEditBar(w, editing, commands, landing?.toggle)] : []),
     ...(own?.menu?.menus?.length && edited?.layout?.showMenubar !== false ? drawAppMenu(w, own.menu, commands, editing) : []),
-    el('div', 'fx-window__body', {}, settings?.open ? drawSettings(w, settings, commands, edited, editing) : own?.nav && !own.nav.empty
+    el('div', 'fx-window__body', {}, landing?.matrix ? drawMatrix(w, landing.matrix, commands) : settings?.open ? drawSettings(w, settings, commands, edited, editing) : own?.nav && !own.nav.empty
       ? el('div', `fx-split ${side === 'top' ? 'fx-split--v' : 'fx-split--h'}`, {}, ...(side === 'right' ? [screenCell(), navCell()] : [navCell(), screenCell()]))
       : screen));
   // a tap anywhere on a window behind brings it to the top: the same command its dock button runs

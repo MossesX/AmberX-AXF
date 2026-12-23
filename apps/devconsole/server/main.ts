@@ -16,10 +16,11 @@ import { createServer } from 'node:http';
 import { createAmberxDb, type AmberxSql } from '../../../framework/core/amberx-db';
 import { createAppRegistry } from '../../../framework/core/amberx-apps';
 import { createAppEdit } from '../../../framework/core/amberx-edit';
+import { createEditLand } from '../../../framework/core/amberx-edit-land';
 import { createAppSettings } from '../../../framework/core/amberx-settings';
 import { createAmberxShell } from '../../../framework/core/amberx-shell';
 import { createPluginLoader } from '../../../framework/core/amberx-plugin-loader';
-import { loadHostFiles } from './files';
+import { LANDED_DIR, loadHostFiles } from './files';
 import { HOST_ENV, HOST_PORT, MAX_BODY_BYTES, createHost, hostCommands, hostInfo, type HostRequest } from './host';
 import { pluginSource } from './plugins';
 
@@ -48,7 +49,7 @@ async function main() {
   const sql = await openDatabase();
   const shell = createAmberxShell({ db: sql ? createAmberxDb({ sql }) : null });
   const files = loadHostFiles();
-  log(`page, ${files.assetCount} look assets, ${files.apps.length} app manifest(s) and ${files.plugins.length} plugin folder(s) read`);
+  log(`page, ${files.assetCount} look assets, ${files.apps.length} app manifest(s), ${files.plugins.length} plugin folder(s) and ${files.landed.length} landed tweak asset(s) read`);
   const info = hostInfo(env);
   if (info.sandbox) log(`this is the sandbox (${info.domain}): a test copy of the repo with its own database`);
   const extended = shell.extend(hostCommands(env));
@@ -68,8 +69,12 @@ async function main() {
   for (const a of apps.apps()) for (const m of a.missing) log(`${a.id}: plugin ${m.plugin} is ${m.code} (${m.message})`);
   // Edit mode (amberx-edit@1): flip it on, tap a piece of an app's screen and change it there. Each change is an
   // asset change, a row in Postgres under the app's own owner; nothing is built and nothing is written here.
-  const edit = createAppEdit({ shell, apps, settings });
-  const host = createHost({ shell, apps, settings, edit, env, page: files.page, assets: files.assets });
+  // The tweaks that were landed (asset@1 documents that came with the image) are how the apps ship.
+  const edit = createAppEdit({ shell, apps, settings, landed: () => files.landed });
+  // The selection matrix (amberx-edit-landing@1): every logged tweak with a checkbox; the checked ones are asked to
+  // land as a row in Postgres. The VPS's landing tick opens the pull request; nothing is merged or written from here.
+  const land = createEditLand({ shell, edit, dir: LANDED_DIR, host: () => hostInfo(env).domain });
+  const host = createHost({ shell, apps, settings, edit, land, env, page: files.page, assets: files.assets });
 
   const server = createServer((req, res) => {
     const chunks: Buffer[] = [];
