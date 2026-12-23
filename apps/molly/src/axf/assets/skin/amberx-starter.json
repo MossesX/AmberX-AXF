@@ -1,0 +1,44 @@
+{
+  "$axf": "asset@1",
+  "type": "skin",
+  "id": "amberx-starter",
+  "name": "AmberX Starter",
+  "version": "1.0.0",
+  "description": "The plain skin the AmberX shell starts on: axHub's default theme (the Hub style with Hub Night colours) after dark and ink-on-paper greys by day, compact type and spacing, the standard controls and nothing decorative. Every app on the shell wears it until a skin is picked on axHub.",
+  "author": "AmberX AXF",
+  "tags": [
+    "amberx",
+    "starter",
+    "plain",
+    "skin",
+    "default"
+  ],
+  "data": {
+    "layoutTheme": "axhub-console",
+    "colorTheme": "hub-night",
+    "colorThemes": {
+      "light": "mono-paper",
+      "dark": "hub-night"
+    },
+    "styleTheme": "hub",
+    "behaviorTheme": "standard",
+    "assets": {
+      "button": "rounded-solid",
+      "container": "soft-card",
+      "context-menu": "compact-classic",
+      "dialog": "centered-modal",
+      "popup": "corner-solid",
+      "tab-group": "underline",
+      "typography": "compact",
+      "density": "compact",
+      "sizing": "compact"
+    },
+    "preview": {
+      "caption": "Plain and compact: Hub Night after dark, paper greys by day."
+    },
+    "extras": {
+      "spacing": "tight"
+    },
+    "iconPack": "amberx-outline"
+  }
+}

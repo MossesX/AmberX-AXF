@@ -10,6 +10,10 @@
  *   - a command sent from another site is run
  *   - the desktop, the commands and the engines are not what the shell itself says, or a command or spoken phrase
  *     does not reach the shell
+ *   - the page is not served to a hub admin only, loads anything but this host's own files, sets a colour, size or
+ *     font of its own, or has a button that is not one of the shell's commands (reachable by voice)
+ *   - the look is not the starter skin made of axHub's default theme, light and dark with every token in both, or
+ *     the skin axHub's appearance document names is not the one drawn
  *   - the host, its image or its installer can store data, settings or a credential outside Postgres on axHub: a way
  *     to write a file or use browser storage in the host's code, a volume or a secret in the image, a writable or
  *     published container, a secret passed as a docker argument, or anything of the old console's touched
@@ -19,8 +23,10 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ENGINE_IDS } from '../../../framework/core/amberx-engines';
-import { createAmberxShell } from '../../../framework/core/amberx-shell';
-import { HOST_DOMAIN, HOST_ENV, HOST_FRAME, HOST_PORT, MAX_BODY_BYTES, createHost, wallSign, wallVerify, type HostRequest } from './host';
+import { HUB_DEFAULT_THEME, LOOK_ASSET_TYPES, LOOK_DOC, LOOK_FRAME, STARTER_SKIN, lookCss, shellLook } from '../../../framework/core/amberx-look';
+import { SHELL_STORE_OWNER, createAmberxShell } from '../../../framework/core/amberx-shell';
+import { loadHostFiles } from './files';
+import { HOST_DOMAIN, HOST_ENV, HOST_FRAME, HOST_PORT, MAX_BODY_BYTES, PAGE_CSP, createHost, wallSign, wallVerify, type HostRequest } from './host';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(here, '../../..');
@@ -121,6 +127,102 @@ async function main() {
   check('no command named is refused', (await call('POST', '/api/shell/run', session(), {})).status === 400 && (await call('POST', '/api/shell/voice', session(), { text: ' ' })).status === 400);
   check('an unknown path is not there', (await call('GET', '/api/other', session())).status === 404);
 
+  /* ------------------------------------------------------------------ the page and the look */
+  const files = loadHostFiles();
+  const asset = (type: string, id: string) => JSON.parse(read(`framework/assets/${type}/${id}.json`));
+  // a stand-in for the shell's part of the store on axHub: one document, set by the test
+  let saved: unknown = null;
+  const asked: string[] = [];
+  const hubDb = { store: (owner: string) => ({ value: async (rel: string, fallback: unknown = null) => { asked.push(`${owner}/${rel}`); return saved ?? fallback; }, set: async () => null, delete: async () => null }) };
+  const pageShell = createAmberxShell({ db: hubDb as never });
+  pageShell.install({ id: 'notes', label: 'Notes', kind: 'app', commands: [{ id: 'add', label: 'Add a note', run: () => ({}) }] } as never);
+  const pageHost = createHost({ shell: pageShell, env: (n) => envNow[n], now: () => NOW, page: files.page, assets: files.assets });
+  const get = (url: string, headers: Record<string, string | undefined> = session()) => pageHost.handle({ method: 'GET', url, headers, body: '' } as HostRequest);
+
+  const page = await get('/');
+  check('/ is the page', page.status === 200 && /^text\/html/.test(page.headers['content-type']) && page.body === read('apps/devconsole/index.html'));
+  check('the page may load only this host\'s own files and cannot be framed', page.headers['content-security-policy'] === PAGE_CSP && /default-src 'none'/.test(PAGE_CSP) && !/unsafe|https?:|\*/.test(PAGE_CSP) && /frame-ancestors 'none'/.test(PAGE_CSP));
+  const script = await get('/main.mjs');
+  check('/main.mjs is the page\'s script', script.status === 200 && /^text\/javascript/.test(script.headers['content-type']) && script.body === read('apps/devconsole/main.mjs'));
+  const base = await get('/axf.css');
+  check('/axf.css is the framework\'s base stylesheet, untouched', base.status === 200 && /^text\/css/.test(base.headers['content-type']) && base.body === read('framework/ui/axf.css'));
+  for (const path of ['/', '/main.mjs', '/axf.css', '/look.css']) {
+    check(`signed out: ${path} is refused`, (await get(path, { host: HOST_DOMAIN })).status === 401);
+    check(`a non-admin does not get ${path}`, (await get(path, session('conrad', 'user', ''))).status === 403);
+    check(`${path} is only read`, (await pageHost.handle({ method: 'POST', url: path, headers: session(), body: '{}' } as HostRequest)).status === 405);
+  }
+  const html = read('apps/devconsole/index.html');
+  const js = read('apps/devconsole/main.mjs');
+  const loaded = [...html.matchAll(/(?:href|src)="([^"]*)"/g)].map((m) => m[1]);
+  check('the page loads the base stylesheet, then the look, then its script, and nothing else', loaded.join() === '/axf.css,/look.css,/main.mjs');
+  check('the page has no inline style or script', !/<style|\\sstyle=|\\son[a-z]+=|<script(?![^>]*\bsrc=)/i.test(html) && !/\.style\b|style\s*=|cssText|innerHTML|insertAdjacentHTML|document\.write/.test(js));
+  // every visual value is a token: no colour, size or font is written in the page or its script
+  const literal = /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\(|\b\d+(?:\.\d+)?(?:px|rem|em|pt)\b|font-family|--fx-/i;
+  check('the page and its script write no colour, size, font or token', !literal.test(html.replace(/<!--[\s\S]*?-->/g, '')) && !literal.test(js.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')));
+  const classes = new Set([...html.matchAll(/class="([^"]*)"/g)].flatMap((m) => m[1].split(/\s+/)).concat([...js.matchAll(/'((?:fx-[a-z0-9_-]+ ?)+)'/g)].flatMap((m) => m[1].trim().split(/\s+/))));
+  const known = new Set([...files.page.baseCss.matchAll(/\.(fx-[a-z0-9_-]+)/g)].map((m) => m[1]));
+  const unknown = [...classes].filter((c) => !known.has(c));
+  check('everything on the page is drawn with the framework\'s own classes', classes.size >= 15 && unknown.length === 0, unknown.join(', '));
+
+  // every button of the page is one of the shell's commands, so it runs by voice the same way
+  const pressed = [...js.matchAll(/commands\.get\('([^']+)'\)/g)].map((m) => m[1]);
+  const registered = new Map(pageShell.commands().map((c) => [c.id, c]));
+  check('every button of the page runs a registered command with words to say', pressed.length >= 2 && pressed.every((id) => (registered.get(id)?.phrases.length ?? 0) > 0 && registered.get(id)!.address), pressed.join(', '));
+  const post = (url: string, body: unknown) => pageHost.handle({ method: 'POST', url, headers: { ...session(), origin: `https://${HOST_DOMAIN}` }, body: JSON.stringify(body) } as HostRequest);
+  const opened = JSON.parse((await post('/api/shell/voice', { text: 'open notes' })).body);
+  check('by voice: "open notes" opens the app the tile opens', opened.ok === true && opened.command === 'amberx.open' && pageShell.state().app === 'notes', JSON.stringify(opened));
+  const home = JSON.parse((await post('/api/shell/voice', { text: 'go to the desktop' })).body);
+  check('by voice: "go to the desktop" is the Desktop button', home.ok === true && home.command === 'amberx.desktop' && pageShell.state().app === null, JSON.stringify(home));
+
+  const starter = asset('skin', STARTER_SKIN);
+  // axHub's default theme is the style theme and the colour theme the framework ships tagged `default`
+  const tagged = (type: string) => files.assets(type, HUB_DEFAULT_THEME[type === 'style-theme' ? 'styleTheme' : 'colorTheme']) as { id: string; tags?: string[] } | null;
+  check('axHub\'s default theme is the one the framework ships as the default', !!tagged('style-theme')?.tags?.includes('default') && !!tagged('color-theme')?.tags?.includes('default'));
+  check('the starter skin is made of axHub\'s default theme', starter.data.styleTheme === HUB_DEFAULT_THEME.styleTheme && starter.data.colorTheme === HUB_DEFAULT_THEME.colorTheme && starter.data.colorThemes.dark === HUB_DEFAULT_THEME.colorTheme);
+  const lightTheme = asset('color-theme', starter.data.colorThemes.light);
+  const darkTheme = asset('color-theme', starter.data.colorThemes.dark);
+  check('the starter skin ships a light and a dark colour theme', lightTheme.data.scheme === 'light' && darkTheme.data.scheme === 'dark');
+  check('both schemes fill the same tokens, none empty', Object.keys(lightTheme.data.tokens).sort().join() === Object.keys(darkTheme.data.tokens).sort().join() && [...Object.values(lightTheme.data.tokens), ...Object.values(darkTheme.data.tokens)].every((v) => typeof v === 'string' && v.length > 0) && Object.keys(darkTheme.data.tokens).length >= 16);
+  check('every asset the starter skin names ships', [['layout', starter.data.layoutTheme], ['style-theme', starter.data.styleTheme], ...Object.entries(starter.data.assets)].every(([t, id]) => { try { return asset(t as string, id as string).id === id; } catch { return false; } }));
+  check('the host reads every asset type a look is compiled from', LOOK_ASSET_TYPES.every((t) => t === 'skin' ? !!files.assets(t, STARTER_SKIN) : true) && files.assetCount > 50 && !!files.assets('layout', starter.data.layoutTheme) && !!files.assets('popup', starter.data.assets.popup));
+
+  const view0 = JSON.parse((await get('/api/shell')).body);
+  check('with nothing saved on axHub the look is the starter skin, following the device', view0.look.$axf === LOOK_FRAME && view0.look.skin.id === STARTER_SKIN && view0.look.source === 'starter' && view0.look.mode === 'system' && view0.look.themes.light === lightTheme.id && view0.look.themes.dark === darkTheme.id && view0.look.vars === undefined);
+  check('the look is asked of the shell\'s part of the store on axHub', asked.includes(`${SHELL_STORE_OWNER}/${LOOK_DOC}`));
+  const css0 = await get('/look.css');
+  const cssText = css0.body;
+  check('/look.css is a stylesheet', css0.status === 200 && /^text\/css/.test(css0.headers['content-type']) && cssText === lookCss(shellLook(files.assets, null)));
+  const [lightPart, darkPart = ''] = cssText.split('@media (prefers-color-scheme: dark)');
+  check('light is drawn first, dark where the device asks for it', lightPart.includes(`--fx-bg: ${lightTheme.data.tokens.bg};`) && lightPart.includes('color-scheme: light;') && darkPart.includes(`--fx-bg: ${darkTheme.data.tokens.bg};`) && darkPart.includes('color-scheme: dark;'));
+  const kebab = (k: string) => `--fx-${k.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}`;
+  check('every colour token of both themes is in the stylesheet', Object.entries(lightTheme.data.tokens).every(([k, v]) => lightPart.includes(`${kebab(k)}: ${v};`)) && Object.entries(darkTheme.data.tokens).every(([k, v]) => darkPart.includes(`${kebab(k)}: ${v};`)));
+  const hubStyle = asset('style-theme', starter.data.styleTheme);
+  check('the style, scale and layout tokens come from the engines', lightPart.includes(`--fx-font: ${hubStyle.data.fontFamily};`) && lightPart.includes(`--fx-font-size: ${hubStyle.data.fontSize}px;`) && /--fx-type-scale-md: /.test(lightPart) && /--fx-dens-gap-xl: /.test(lightPart) && /--fx-layout-main-pad-x: /.test(lightPart) && /--fx-btn-radius: /.test(lightPart));
+  // every variable the base stylesheet reads is defined: by the look, or by the stylesheet's own root defaults
+  const defined = new Set([...cssText.matchAll(/(--fx-[a-z0-9-]+):/g), ...files.page.baseCss.matchAll(/(--fx-[a-z0-9-]+)\s*:/g)].map((m) => m[1]));
+  const pageRules = files.page.baseCss.split('}').filter((r) => [...classes].some((c) => new RegExp(`\\.${c}(?![a-z0-9_-])`).test(r.split('{')[0] ?? '')));
+  const readVars = new Set(pageRules.flatMap((r) => [...r.matchAll(/var\((--fx-[a-z0-9-]+)\s*[,)]/g)].map((m) => m[1])));
+  const gaps = [...readVars].filter((v) => !defined.has(v));
+  check('every token the page\'s classes read is filled', readVars.size > 20 && gaps.length === 0, gaps.join(', '));
+
+  saved = { $axf: 'appearance@1', defaultSkin: { id: 'clinic' } };
+  const viewHub = JSON.parse((await get('/api/shell')).body);
+  check('axHub\'s default skin is the one drawn', viewHub.look.skin.id === 'clinic' && viewHub.look.source === 'axhub' && viewHub.look.mode === 'system' && (await get('/look.css')).body.includes(`--fx-bg: ${asset('color-theme', asset('skin', 'clinic').data.colorThemes.light).data.tokens.bg};`));
+  saved = { $axf: 'appearance@1', defaultSkin: { id: 'clinic' }, skin: { id: 'amberx-house', colorTheme: 'carbon-amber' } };
+  const viewWide = JSON.parse((await get('/api/shell')).body);
+  const cssWide = (await get('/look.css')).body;
+  check('the hub-wide skin beats the default, and a colour picked inside it pins its scheme', viewWide.look.skin.id === 'amberx-house' && viewWide.look.mode === 'dark' && !cssWide.includes('@media') && cssWide.includes('color-scheme: dark;') && cssWide.includes(`--fx-bg: ${asset('color-theme', 'carbon-amber').data.tokens.bg};`));
+  for (const bad of [{ $axf: 'appearance@1', defaultSkin: { id: 'not-shipped' } }, { defaultSkin: { id: 'clinic' } }, 'clinic', { $axf: 'appearance@1', defaultSkin: { id: 'x; } body { display: none' } }]) {
+    saved = bad;
+    const v = JSON.parse((await get('/api/shell')).body);
+    check(`a document that names no skin this host ships draws the starter (${JSON.stringify(bad).slice(0, 40)})`, v.look.skin.id === STARTER_SKIN && v.look.source === 'starter' && (await get('/look.css')).body === cssText);
+  }
+  const hostile = shellLook((t, id) => (t === 'color-theme' && id === starter.data.colorThemes.light ? { ...lightTheme, data: { ...lightTheme.data, tokens: { ...lightTheme.data.tokens, bg: 'red; } html { display: none' } } } : files.assets(t, id)), null);
+  check('a value that could break out of the stylesheet is left out', !lookCss(hostile).includes('display: none') && lookCss(hostile).includes('--fx-surface: '));
+  const failing = createHost({ shell: createAmberxShell({ db: { store: () => ({ value: async () => { throw new Error('down'); }, set: async () => null, delete: async () => null }) } as never }), env: (n) => envNow[n], now: () => NOW, page: files.page, assets: files.assets });
+  check('a store that does not answer still draws the starter', (await failing.handle({ method: 'GET', url: '/look.css', headers: session(), body: '' } as HostRequest)).body === cssText);
+  check('a host given no page has none', (await call('GET', '/look.css', session())).status === 404 && (await call('GET', '/main.mjs', session())).status === 404 && view.data.look === undefined);
+
   /* ------------------------------------------------------------------ nothing is stored outside Postgres on axHub */
   // Spelled in parts, so this file never holds the words it forbids.
   const WRITERS = [
@@ -133,6 +235,14 @@ async function main() {
     const hit = WRITERS.filter((w) => text.includes(w));
     check(`${file} cannot write a file, set a cookie or use browser storage`, hit.length === 0, hit.join(', '));
   }
+  // the page keeps nothing in the browser, and the one file that opens files only reads them
+  const fsWords = [`node:${'fs'}`, `'${'fs'}'`];
+  for (const file of ['apps/devconsole/server/files.ts', 'apps/devconsole/main.mjs', 'apps/devconsole/index.html', 'framework/core/amberx-look.ts']) {
+    const text = read(file);
+    const hit = WRITERS.filter((w) => text.includes(w) && !(file.endsWith('files.ts') && fsWords.includes(w)));
+    check(`${file} cannot write a file, set a cookie or use browser storage`, hit.length === 0, hit.join(', '));
+  }
+  check('files.ts takes only the reading half of the file system', /import \{ existsSync, readFileSync, readdirSync \} from 'node:fs';/.test(read('apps/devconsole/server/files.ts')) && !/from 'node:(?:fs\/promises|child_process|net|http)'/.test(read('apps/devconsole/server/files.ts')));
   const mainText = read('apps/devconsole/server/main.ts');
   check('the database is amberx-db@1 on the address it is given', mainText.includes('createAmberxDb') && mainText.includes('HOST_ENV.database') && !/postgres(?:ql)?:\/\//.test(mainText));
 
@@ -142,7 +252,9 @@ async function main() {
   check('the image carries no secret, database address or env file', !instructions.some((l) => /SECRET|PASSWORD|TOKEN|DATABASE_URL|(^|[\s\/])\.env\b/i.test(l)));
   check('the image runs unprivileged on the host\'s port', instructions.some((l) => /^USER node$/.test(l.trim())) && instructions.some((l) => l.trim() === `EXPOSE ${HOST_PORT}`));
   const ignore = read('apps/devconsole/Dockerfile.dockerignore').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
-  check('the build context is closed, then opened for the host and the framework only', ignore[0] === '*' && ignore.filter((l) => l.startsWith('!')).every((l) => /^!(apps\/devconsole\/|framework\/(core|schemas)$)/.test(l)) && ignore.includes('**/*.env'));
+  check('the build context is closed, then opened for the host and the framework only', ignore[0] === '*' && ignore.filter((l) => l.startsWith('!')).every((l) => /^!(apps\/devconsole\/|framework\/(core|schemas|ui\/axf\.css)$)/.test(l) || LOOK_ASSET_TYPES.some((t) => l === `!framework/assets/${t}`)) && ignore.includes('**/*.env'));
+
+  check('the image carries the page, the base stylesheet and every asset type of the look', /COPY apps\/devconsole\/index\.html apps\/devconsole\/main\.mjs framework\/ui\/axf\.css \.\/web\/$/m.test(docker) && LOOK_ASSET_TYPES.every((t) => instructions.includes(`COPY framework/assets/${t} ./assets/${t}`) && ignore.includes(`!framework/assets/${t}`)));
 
   const inst = read('deploy/install-devconsole.sh');
   const code = inst.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');

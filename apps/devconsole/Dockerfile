@@ -5,7 +5,7 @@
 #   docker build -f apps/devconsole/Dockerfile -t devconsole:latest .
 # deploy/install-devconsole.sh does that and runs it behind Coolify's Traefik and axHub's sign-in wall.
 #
-# The image holds code only: no data, no settings, no credentials. Everything the shell saves is a row in Postgres;
+# The image holds code, the page and the assets its look is compiled from: no data, no settings, no credentials. Everything the shell saves is a row in Postgres;
 # the database address and the wall secret come from the environment at run time. It declares no volume, and the
 # installer runs it with a read-only file system, so nothing can be stored in the container.
 
@@ -27,6 +27,18 @@ WORKDIR /app
 COPY apps/devconsole/package.json apps/devconsole/package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY --from=build /src/apps/devconsole/dist/host.mjs ./host.mjs
+# The page, the framework's base stylesheet and the assets amberx-look@1 compiles (server/files.ts reads them at start).
+COPY apps/devconsole/index.html apps/devconsole/main.mjs framework/ui/axf.css ./web/
+COPY framework/assets/skin ./assets/skin
+COPY framework/assets/color-theme ./assets/color-theme
+COPY framework/assets/style-theme ./assets/style-theme
+COPY framework/assets/layout ./assets/layout
+COPY framework/assets/typography ./assets/typography
+COPY framework/assets/density ./assets/density
+COPY framework/assets/sizing ./assets/sizing
+COPY framework/assets/button ./assets/button
+COPY framework/assets/container ./assets/container
+COPY framework/assets/popup ./assets/popup
 
 USER node
 EXPOSE 7310

@@ -1,0 +1,158 @@
+/**
+ * amberx-look@1: the look the AmberX shell draws with (build "AmberX shell", Dec 2026).
+ *
+ * The shell ships one skin of its own, the starter (`framework/assets/skin/amberx-starter.json`): plain, light and
+ * dark, made of axHub's default theme (`HUB_DEFAULT_THEME`: the Hub style theme with the Hub Night colours, the two
+ * assets every app inherits from axHub) and the framework's standard controls. It defines no colour, size or font itself: every value
+ * is a token the framework's engines compile from those assets.
+ *
+ * Which skin is in force is axHub's to say. The shell reads the appearance@1 document from its store on axHub
+ * (`LOOK_DOC`): the hub-wide skin when one is set, else the hub default skin, else the starter. A skin the port does
+ * not ship, or one whose themes are missing, falls back to the starter, so there is always a full look. A colour theme
+ * picked inside the skin pins that scheme; with no pick the look follows the device (light or dark).
+ *
+ * This file is the pure half: it picks the skin, compiles both schemes to CSS variables with the theme, scale, layout
+ * and component engines, and writes them as one stylesheet a web port serves. It stores nothing and reads no file: the
+ * host hands in the assets and the document. Kotlin twin deferred (Android on hold, spec/PORTING.md).
+ */
+import { normalizeAppearance } from './engines/appearance';
+import { buttonStyle, containerStyle, popupStyle } from './engines/components';
+import { LAYOUT_VIEWPORTS, layoutVars, normalizeLayout } from './engines/layout';
+import { scaleThemeVars } from './engines/scale';
+import { skinModePair } from './engines/skin-modes.mjs';
+import { spacingOf } from './engines/spacing';
+import { colorThemeVars, scrollbarVars, styleThemeVars, type VarMap } from './engines/theme';
+
+export const LOOK_FRAME = 'amberx-look@1';
+/** The skin the shell ships and starts on. */
+export const STARTER_SKIN = 'amberx-starter';
+/** axHub's default theme: the style theme and the colours every app inherits from axHub. The starter is made of them. */
+export const HUB_DEFAULT_THEME = Object.freeze({ styleTheme: 'hub', colorTheme: 'hub-night' } as const);
+/** Where the shell reads axHub's appearance@1 document, relative to its part of the store. */
+export const LOOK_DOC = 'appearance.json';
+/** The asset types a look is compiled from; a host loads these and no others. */
+export const LOOK_ASSET_TYPES = Object.freeze(['skin', 'color-theme', 'style-theme', 'layout', 'typography', 'density', 'sizing', 'button', 'container', 'popup'] as const);
+/** The shell's own screen is the desktop alone: it has no menu bar, navigation or toolbar, so the layout compiles without them. */
+export const LOOK_NO_CHROME = Object.freeze(['app-menu', 'nav-menu', 'toolbar'] as const);
+export const LOOK_SCHEMES = Object.freeze(['light', 'dark'] as const);
+export type LookScheme = (typeof LOOK_SCHEMES)[number];
+export type LookMode = LookScheme | 'system';
+
+/** An asset@1 as a host hands it in (only what the look reads). */
+export interface LookAsset { type: string; id: string; name?: string; data: Record<string, unknown> }
+/** The host's assets: null when it does not ship that one. */
+export type LookAssets = (type: string, id: string) => LookAsset | null | undefined;
+
+export interface ShellLook {
+  $axf: typeof LOOK_FRAME;
+  /** the skin in force */
+  skin: { id: string; name: string };
+  /** who named it: axHub's document, or nobody (the starter the shell ships) */
+  source: 'axhub' | 'starter';
+  /** `system` follows the device; a colour pick inside the skin pins its scheme */
+  mode: LookMode;
+  /** the colour theme of each scheme */
+  themes: Record<LookScheme, string>;
+  styleTheme: string;
+  /** root attributes the stylesheet keys off (button fill, card variant …), without the scheme */
+  attrs: Record<string, string>;
+  /** the layout's viewport cut-offs, widest last: a port stamps `attr` on the root while the viewport is that narrow */
+  viewports: Array<{ attr: string; maxWidth: number }>;
+  /** the variables every scheme shares (style, scale, controls) and each scheme's colours */
+  vars: { base: VarMap; light: VarMap; dark: VarMap };
+}
+
+interface Parts { skin: LookAsset; light: LookAsset; dark: LookAsset; style: LookAsset }
+
+const text = (v: unknown): string => (typeof v === 'string' ? v : '');
+const schemeOf = (theme: LookAsset | null | undefined): string => text(theme?.data?.scheme);
+
+/** Everything a skin needs to draw, or null when the host lacks a piece of it. */
+function partsOf(assets: LookAssets, skinId: string): Parts | null {
+  const skin = assets('skin', skinId);
+  if (!skin) return null;
+  const pair = skinModePair(skin);
+  const light = assets('color-theme', pair.light);
+  const dark = assets('color-theme', pair.dark);
+  const style = assets('style-theme', text(skin.data.styleTheme));
+  if (!light || !dark || !style || schemeOf(light) !== 'light' || schemeOf(dark) !== 'dark') return null;
+  return { skin, light, dark, style };
+}
+
+/**
+ * The look in force. `appearance` is whatever the shell's store holds at `LOOK_DOC` (anything that is not an
+ * appearance@1 document counts as none). Throws only when the starter itself does not ship, which is a broken build.
+ */
+export function shellLook(assets: LookAssets, appearance: unknown = null): ShellLook {
+  const doc = normalizeAppearance(appearance);
+  const pointer = doc?.skin ?? doc?.defaultSkin ?? null;
+  const named = pointer ? partsOf(assets, pointer.id) : null;
+  const parts = named ?? partsOf(assets, STARTER_SKIN);
+  if (!parts) throw new Error(`the starter skin "${STARTER_SKIN}" or one of its themes does not ship`);
+  const { skin, style } = parts;
+  let { light, dark } = parts;
+
+  // a colour theme picked inside the skin takes its scheme's place and pins the look to it
+  let mode: LookMode = 'system';
+  const picked = named && pointer?.colorTheme ? assets('color-theme', pointer.colorTheme) : null;
+  if (picked && schemeOf(picked) === 'light') { light = picked; mode = 'light'; }
+  else if (picked && schemeOf(picked) === 'dark') { dark = picked; mode = 'dark'; }
+
+  const slots = { ...((skin.data.assets ?? {}) as Record<string, string>), ...(named ? pointer?.overrides ?? {} : {}) };
+  const slot = (type: string) => assets(type, text(slots[type]))?.data;
+  const extras = (skin.data.extras ?? {}) as { spacing?: unknown };
+  const spacing = spacingOf(doc?.spacing ?? extras.spacing);
+  const button = slot('button');
+  const container = slot('container');
+  const popup = slot('popup');
+  const controls = [button ? buttonStyle(button as never) : null, container ? containerStyle(container as never) : null, popup ? popupStyle(popup as never) : null];
+  // the layout's size tokens (page padding, content width, viewport cut-offs); a missing layout = the engine's defaults
+  const layout = (assets('layout', text(skin.data.layoutTheme))?.data ?? {}) as never;
+  const cutoffs = normalizeLayout(layout) as unknown as Record<string, number>;
+
+  const base: VarMap = {
+    ...styleThemeVars(style.data as never, spacing),
+    ...scrollbarVars(style.data as never),
+    ...scaleThemeVars({ typography: slot('typography'), density: slot('density'), sizing: slot('sizing') }),
+    ...layoutVars(layout, LOOK_NO_CHROME),
+  };
+  const attrs: Record<string, string> = {};
+  for (const c of controls) if (c) { Object.assign(base, c.vars); Object.assign(attrs, c.attrs); }
+
+  return {
+    $axf: LOOK_FRAME,
+    skin: { id: skin.id, name: skin.name ?? skin.id },
+    source: named ? 'axhub' : 'starter',
+    mode,
+    themes: { light: light.id, dark: dark.id },
+    styleTheme: style.id,
+    attrs,
+    viewports: LAYOUT_VIEWPORTS.map((v) => ({ attr: v.attr, maxWidth: cutoffs[v.field] })),
+    vars: { base, light: colorThemeVars(light.data as never), dark: colorThemeVars(dark.data as never) },
+  };
+}
+
+/** A value that could close a declaration or a rule never reaches the stylesheet. */
+const SAFE_VALUE = /^[^;{}<>\\]*$/;
+const SAFE_NAME = /^--fx-[a-z0-9-]+$/;
+const block = (vars: VarMap, scheme?: LookScheme): string =>
+  [...Object.entries(vars).filter(([k, v]) => SAFE_NAME.test(k) && SAFE_VALUE.test(v)).map(([k, v]) => `${k}: ${v};`), ...(scheme ? [`color-scheme: ${scheme};`] : [])].join(' ');
+
+/**
+ * The look as one stylesheet, served after the framework's base stylesheet: the shared variables and the first
+ * scheme on the root, the other scheme where the device asks for it. A pinned mode writes that scheme only.
+ */
+export function lookCss(look: ShellLook): string {
+  const { base, light, dark } = look.vars;
+  const out = [`/* ${LOOK_FRAME}: skin ${look.skin.id} (${look.source}), ${look.mode} */`, `:root { ${block(base)} }`];
+  if (look.mode === 'dark') out.push(`:root { ${block(dark, 'dark')} }`);
+  else out.push(`:root { ${block(light, 'light')} }`);
+  if (look.mode === 'system') out.push(`@media (prefers-color-scheme: dark) { :root { ${block(dark, 'dark')} } }`);
+  return `${out.join('\n')}\n`;
+}
+
+/** What a page needs to know of the look without its variables (those are the stylesheet's). */
+export function lookSummary(look: ShellLook): Omit<ShellLook, 'vars'> {
+  const { vars: _vars, ...rest } = look;
+  return rest;
+}

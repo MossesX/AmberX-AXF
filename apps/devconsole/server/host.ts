@@ -2,11 +2,14 @@
  * amberx-host@1: the AmberX shell behind HTTP, the way its own container at devconsole.amberxai.com serves it.
  *
  * The shell (`framework/core/amberx-shell.ts`) is pure. This file is the thin part between it and the web: it reads who
- * is calling from axHub's sign-in wall, then hands the request to the shell. It draws nothing (no page is built until
- * its mockup is approved in UI Review); every answer is JSON.
+ * is calling from axHub's sign-in wall, then hands the request to the shell. The page it serves (`index.html` +
+ * `main.mjs`) draws the desktop from the shell's data with the framework's stylesheet and the look in force
+ * (amberx-look@1: the starter skin unless axHub names another); every `/api` answer is JSON.
  *
  *   GET  /api/health        open: is the host up, and does it have its database
- *   GET  /  ·  /api/shell   the shell as data: the desktop, the installed apps, every command, the engine ids
+ *   GET  /                  the page (a host given no page answers the shell as data here, as before)
+ *   GET  /main.mjs · /axf.css · /look.css   the page's script, the framework's base stylesheet, the look's variables
+ *   GET  /api/shell         the shell as data: the desktop, the installed apps, every command, the engine ids, the look
  *   POST /api/shell/run     { command, args? }  run a registered command (console-control@1: the same one a tap runs)
  *   POST /api/shell/voice   { text }            run what was said
  *
@@ -19,7 +22,8 @@
  * database the caller hands in. `handle` is a plain function, so the test runs it without a socket.
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import type { AmberxShell, ShellResult } from '../../../framework/core/amberx-shell';
+import { LOOK_DOC, lookCss, lookSummary, shellLook, type LookAssets, type ShellLook } from '../../../framework/core/amberx-look';
+import { SHELL_STORE_OWNER, type AmberxShell, type ShellResult } from '../../../framework/core/amberx-shell';
 
 export const HOST_FRAME = 'amberx-host@1';
 export const HOST_DOMAIN = 'devconsole.amberxai.com';
@@ -68,8 +72,15 @@ export interface HostRequest {
 export interface HostResponse { status: number; headers: Record<string, string>; body: string }
 export interface HostCaller { name: string; role: 'admin' | 'user' }
 
+/** The page, as text (read from the image when the process starts; the host itself opens no file). */
+export interface HostPage { html: string; script: string; baseCss: string }
+
 export interface HostOptions {
   shell: AmberxShell;
+  /** the page to serve at `/`; none = the host answers data only */
+  page?: HostPage;
+  /** the assets a look is compiled from (skins, themes, scale and control assets); none = no look */
+  assets?: LookAssets;
   /** the environment (the installer's env file); read on every request, never cached */
   env: (name: string) => string | undefined;
   /** seconds since 1970 */
@@ -84,6 +95,15 @@ const JSON_HEADERS = Object.freeze({
   'x-content-type-options': 'nosniff',
   'x-robots-tag': 'noindex, nofollow',
   'referrer-policy': 'no-referrer',
+});
+
+/** The page may load only what this host serves: no inline script or style, nothing from another site, no framing. */
+export const PAGE_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const FILE_TYPES = Object.freeze({ html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8' } as const);
+const file = (kind: keyof typeof FILE_TYPES, body: string): HostResponse => ({
+  status: 200,
+  headers: { ...JSON_HEADERS, 'content-type': FILE_TYPES[kind], 'content-security-policy': PAGE_CSP, 'x-frame-options': 'DENY' },
+  body,
 });
 
 const answer = (status: number, data: unknown): HostResponse => ({ status, headers: { ...JSON_HEADERS }, body: `${JSON.stringify(data)}\n` });
@@ -139,6 +159,17 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
   const now = o.now ?? (() => Math.floor(Date.now() / 1000));
   const database = o.database ?? (() => (o.shell.db ? 'ready' : 'not_available'));
 
+  /**
+   * The look in force: axHub's appearance@1 document from the shell's part of the store (Postgres), compiled by the
+   * framework's engines; no document, no database or one that does not answer = the starter skin the shell ships.
+   */
+  async function look(): Promise<ShellLook | null> {
+    if (!o.assets) return null;
+    let appearance: unknown = null;
+    try { appearance = o.shell.db ? await o.shell.db.store(SHELL_STORE_OWNER).value(LOOK_DOC, null) : null; } catch { appearance = null; }
+    return shellLook(o.assets, appearance);
+  }
+
   async function handle(req: HostRequest): Promise<HostResponse> {
     const method = String(req.method || 'GET').toUpperCase();
     const path = String(req.url || '/').split('?')[0].replace(/\/+$/, '') || '/';
@@ -153,9 +184,21 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
     if (!caller) return refuse(401, 'not_signed_in', 'Sign in on axHub: this host answers only a signed-in hub admin.');
     if (caller.role !== 'admin') return refuse(403, 'not_allowed', 'Only a hub admin may use the AmberX shell here.');
 
+    const files: Record<string, () => HostResponse | Promise<HostResponse>> = o.page ? {
+      '/': () => file('html', o.page!.html),
+      '/main.mjs': () => file('js', o.page!.script),
+      '/axf.css': () => file('css', o.page!.baseCss),
+      '/look.css': async () => { const l = await look(); return l ? file('css', lookCss(l)) : refuse(404, 'not_available', 'This host has no look.'); },
+    } : {};
+    if (Object.hasOwn(files, path)) {
+      if (method !== 'GET' && method !== 'HEAD') return refuse(405, 'invalid', 'a page is read with GET');
+      return files[path]();
+    }
+
     if (path === '/' || path === '/api/shell') {
       if (method !== 'GET' && method !== 'HEAD') return refuse(405, 'invalid', 'the shell is read with GET');
-      return answer(200, await shellView(o.shell));
+      const l = await look();
+      return answer(200, { ...(await shellView(o.shell)), ...(l ? { look: lookSummary(l) } : {}) });
     }
 
     if (path === '/api/shell/run' || path === '/api/shell/voice') {

@@ -7,11 +7,13 @@
  *   PORT (7310), AMBERX_SHA (the commit the image was started from; shown by /api/health)
  *
  * All of it comes from the installer's env file (`deploy/install-devconsole.sh`), never from the image. The process
- * writes no file: the container's file system is read-only and it has no volume.
+ * writes no file: the container's file system is read-only and it has no volume. The page and the assets its look is
+ * compiled from ship in the image and are read once at start (`files.ts`).
  */
 import { createServer } from 'node:http';
 import { createAmberxDb, type AmberxSql } from '../../../framework/core/amberx-db';
 import { createAmberxShell } from '../../../framework/core/amberx-shell';
+import { loadHostFiles } from './files';
 import { HOST_ENV, HOST_PORT, MAX_BODY_BYTES, createHost, type HostRequest } from './host';
 
 const env = (name: string): string | undefined => process.env[name];
@@ -38,7 +40,9 @@ async function openDatabase(): Promise<AmberxSql | null> {
 async function main() {
   const sql = await openDatabase();
   const shell = createAmberxShell({ db: sql ? createAmberxDb({ sql }) : null });
-  const host = createHost({ shell, env });
+  const files = loadHostFiles();
+  log(`page and ${files.assetCount} look assets read`);
+  const host = createHost({ shell, env, page: files.page, assets: files.assets });
 
   const server = createServer((req, res) => {
     const chunks: Buffer[] = [];

@@ -1,0 +1,43 @@
+/**
+ * What the host serves and compiles the look from, read once when the process starts: the page (`index.html`,
+ * `main.mjs`), the framework's base stylesheet (`axf.css`) and the assets a look is made of (amberx-look@1's types:
+ * skins, colour and style themes, the scale and control assets).
+ *
+ * Read only: this file opens files that ship in the image and never makes or changes one (the container's file
+ * system is read-only). Nothing here is data, a setting or a credential; those are rows in Postgres on axHub.
+ *
+ *   image    <host.mjs's folder>/web/{index.html,main.mjs,axf.css}  and  /assets/<type>/<id>.json
+ *   checkout apps/devconsole/{index.html,main.mjs}, framework/ui/axf.css, framework/assets/<type>/<id>.json
+ */
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { LOOK_ASSET_TYPES, type LookAsset, type LookAssets } from '../../../framework/core/amberx-look';
+import type { HostPage } from './host';
+
+export interface HostFiles { page: HostPage; assets: LookAssets; assetCount: number }
+
+export function loadHostFiles(): HostFiles {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const image = existsSync(join(here, 'web/index.html'));
+  const web = image ? join(here, 'web') : resolve(here, '..');
+  const css = image ? join(here, 'web/axf.css') : resolve(here, '../../../framework/ui/axf.css');
+  const assetDir = image ? join(here, 'assets') : resolve(here, '../../../framework/assets');
+  const read = (file: string) => readFileSync(file, 'utf8');
+
+  const byRef = new Map<string, LookAsset>();
+  for (const type of LOOK_ASSET_TYPES) {
+    const dir = join(assetDir, type);
+    if (!existsSync(dir)) continue;
+    for (const name of readdirSync(dir)) {
+      if (!name.endsWith('.json')) continue;
+      const a = JSON.parse(read(join(dir, name))) as LookAsset;
+      if (a && a.type === type && typeof a.id === 'string' && a.data && typeof a.data === 'object') byRef.set(`${type}/${a.id}`, a);
+    }
+  }
+  return {
+    page: { html: read(join(web, 'index.html')), script: read(join(web, 'main.mjs')), baseCss: read(css) },
+    assets: (type, id) => byRef.get(`${type}/${id}`) ?? null,
+    assetCount: byRef.size,
+  };
+}
