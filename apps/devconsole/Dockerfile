@@ -17,6 +17,8 @@ RUN npm ci --no-audit --no-fund
 COPY framework/core /src/framework/core
 COPY framework/schemas /src/framework/schemas
 COPY apps/devconsole/server ./server
+# The plugin folders (amberx-plugin@1): each one's index.ts is bundled in (server/plugins.ts).
+COPY apps/devconsole/plugins ./plugins
 RUN npm run build
 
 # ---- 2. run: the bundle and the Postgres client, nothing else ----
@@ -31,6 +33,8 @@ COPY --from=build /src/apps/devconsole/dist/host.mjs ./host.mjs
 COPY apps/devconsole/index.html apps/devconsole/main.mjs framework/ui/axf.css ./web/
 # The app manifests that ship (amberx-app@1): installed on a first start, then as the list saved in Postgres says.
 COPY apps/devconsole/app.manifest.json ./apps/devconsole.json
+# The plugin folders as text (manifest and code): the loader checks the contract before it runs the bundled code.
+COPY apps/devconsole/plugins ./plugins
 COPY framework/assets/skin ./assets/skin
 COPY framework/assets/color-theme ./assets/color-theme
 COPY framework/assets/style-theme ./assets/style-theme

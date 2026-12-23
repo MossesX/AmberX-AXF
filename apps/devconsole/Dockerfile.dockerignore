@@ -8,6 +8,7 @@
 !apps/devconsole/index.html
 !apps/devconsole/main.mjs
 !apps/devconsole/app.manifest.json
+!apps/devconsole/plugins
 !framework/core
 !framework/schemas
 !framework/ui/axf.css

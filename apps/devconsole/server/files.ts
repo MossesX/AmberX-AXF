@@ -6,11 +6,15 @@
  * Read only: this file opens files that ship in the image and never makes or changes one (the container's file
  * system is read-only). Nothing here is data, a setting or a credential; those are rows in Postgres on axHub.
  *
- *   image    <host.mjs's folder>/web/{index.html,main.mjs,axf.css},  /assets/<type>/<id>.json  and  /apps/<id>.json
- *   checkout apps/devconsole/{index.html,main.mjs,app.manifest.json}, framework/ui/axf.css, framework/assets/<type>/<id>.json
+ *   image    <host.mjs's folder>/web/{index.html,main.mjs,axf.css},  /assets/<type>/<id>.json,  /apps/<id>.json  and
+ *            /plugins/<folder>/{plugin.json,<code>}
+ *   checkout apps/devconsole/{index.html,main.mjs,app.manifest.json,plugins/}, framework/ui/axf.css, framework/assets/<type>/<id>.json
  *
  * `apps` are the app manifests the host ships (amberx-app@1), as they were read: the app registry checks them and
  * installs them on a first start. Which apps are installed afterwards is a row in Postgres, never a file here.
+ *
+ * `plugins` are the plugin folders the host ships (amberx-plugin@1): each folder's parsed `plugin.json` and the text of
+ * its code files, so the loader checks the contract before anything runs (`plugins.ts` loads the code itself).
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -18,7 +22,37 @@ import { fileURLToPath } from 'node:url';
 import { LOOK_ASSET_TYPES, type LookAsset, type LookAssets } from '../../../framework/core/amberx-look';
 import type { HostPage } from './host';
 
-export interface HostFiles { page: HostPage; assets: LookAssets; assetCount: number; apps: unknown[] }
+/** One plugin folder as it ships: its parsed manifest (null when it is not JSON) and the text of its code files. */
+export interface HostPluginFiles { folder: string; manifest: unknown; files: Record<string, string> }
+export interface HostFiles { page: HostPage; assets: LookAssets; assetCount: number; apps: unknown[]; plugins: HostPluginFiles[] }
+
+const CODE_RE = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
+const TEST_RE = /\.test\.[a-z]+$/;
+
+/** The text of every code file of a plugin folder (tests left out: they never ship as the plugin's code). */
+function codeOf(dir: string, rel = '', out: Record<string, string> = {}): Record<string, string> {
+  for (const e of readdirSync(join(dir, rel), { withFileTypes: true })) {
+    if (e.name === 'node_modules' || e.name.startsWith('.')) continue;
+    const at = rel ? `${rel}/${e.name}` : e.name;
+    if (e.isDirectory()) codeOf(dir, at, out);
+    else if (CODE_RE.test(e.name) && !TEST_RE.test(e.name)) out[at] = readFileSync(join(dir, at), 'utf8');
+  }
+  return out;
+}
+
+/** Every folder of `root` that holds a `plugin.json`, sorted by name. */
+export function readPluginFolders(root: string): HostPluginFiles[] {
+  if (!existsSync(root)) return [];
+  const out: HostPluginFiles[] = [];
+  for (const e of readdirSync(root, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    const file = join(root, e.name, 'plugin.json');
+    if (!e.isDirectory() || !existsSync(file)) continue;
+    let manifest: unknown = null;
+    try { manifest = JSON.parse(readFileSync(file, 'utf8')); } catch { manifest = null; }
+    out.push({ folder: e.name, manifest, files: codeOf(join(root, e.name)) });
+  }
+  return out;
+}
 
 export function loadHostFiles(): HostFiles {
   const here = dirname(fileURLToPath(import.meta.url));
@@ -47,6 +81,7 @@ export function loadHostFiles(): HostFiles {
 
   return {
     apps,
+    plugins: readPluginFolders(image ? join(here, 'plugins') : resolve(here, '../plugins')),
     page: { html: read(join(web, 'index.html')), script: read(join(web, 'main.mjs')), baseCss: read(css) },
     assets: (type, id) => byRef.get(`${type}/${id}`) ?? null,
     assetCount: byRef.size,

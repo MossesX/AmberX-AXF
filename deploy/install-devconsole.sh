@@ -35,6 +35,11 @@
 #                          console keeps ($DIR/.axf-console/wall-secret, read only), else what was saved before.
 #   DEVCONSOLE_STATE_DIR (/etc/devconsole)  DEVCONSOLE_CRON_DIR (/etc/cron.d)  AXF_DATA_NET (axf-data)
 #   AXF_DATA_DB (axf-data-db)  AXF_DATA_PG_ADMIN (axf)  AXF_DEPLOY_LOG
+#   The sandbox (sandbox.amberxai.com) is this same script run by deploy/install-sandbox.sh from a test copy of the
+#   repo, with its own names: DOMAIN, NAME, DEVCONSOLE_TARGET, DEVCONSOLE_ROUTER, DEVCONSOLE_PG_ROLE,
+#   DEVCONSOLE_PG_DATABASE (a database of its own), DEVCONSOLE_CRON=off (its own tick runs it) and AMBERX_SANDBOX=1
+#   (written to its env file, so the shell's `amberx.host` says it is the sandbox). Run as plain
+#   install-devconsole.sh, every one of them is the live default.
 #
 # DNS (done once, Dec 22 2026; nothing to do on a re-run): A record `devconsole` → 31.97.13.252 (the VPS), TTL 300, in
 # the amberxai.com zone at Hostinger. Should the record ever have to be made again: the Hostinger connector,
@@ -52,8 +57,8 @@ DIR="${AXF_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 
 DOMAIN="${DOMAIN:-devconsole.amberxai.com}"
 NAME="${NAME:-devconsole}"
-TARGET="devconsole"                                         # deploy-log@1 target (framework/core/deploy-log.mjs)
-R="devconsole"                                              # Traefik router name
+TARGET="${DEVCONSOLE_TARGET:-devconsole}"                   # deploy-log@1 target (framework/core/deploy-log.mjs)
+R="${DEVCONSOLE_ROUTER:-devconsole}"                        # Traefik router name
 PORT=7310
 IMAGE="$NAME:latest"
 STATE_DIR="${DEVCONSOLE_STATE_DIR:-/etc/$NAME}"
@@ -63,8 +68,11 @@ CRON_DIR="${DEVCONSOLE_CRON_DIR:-/etc/cron.d}"
 DATA_NET="${AXF_DATA_NET:-axf-data}"
 DB="${AXF_DATA_DB:-axf-data-db}"
 PG_ADMIN="${AXF_DATA_PG_ADMIN:-axf}"
-PG_ROLE=amberx
-PG_DATABASE=amberx
+PG_ROLE="${DEVCONSOLE_PG_ROLE:-amberx}"
+PG_DATABASE="${DEVCONSOLE_PG_DATABASE:-amberx}"
+case "$PG_ROLE$PG_DATABASE" in *[!a-z0-9_]*) echo "DEVCONSOLE_PG_ROLE / DEVCONSOLE_PG_DATABASE are lower case letters, digits and _" >&2; exit 2 ;; esac
+SANDBOX=0; [ "${AMBERX_SANDBOX:-}" != 1 ] || SANDBOX=1
+CRON="${DEVCONSOLE_CRON:-on}"
 WALL_HUB="${AXF_WALL_HUB:-https://axhub.amberxai.com}"
 CONSOLE_WSEC="$DIR/.axf-console/wall-secret"                # the hub's wall secret as the old console keeps it: read only
 DEPLOY_LOG="${AXF_DEPLOY_LOG:-$DIR/.axf-console/deploys/log.jsonl}"
@@ -196,7 +204,8 @@ TRUST=0; [ "$WALL" = off ] || TRUST=1
     echo "# Written by deploy/install-devconsole.sh. Root only (0600): handed to the container with --env-file, never copied elsewhere."
     printf 'AMBERX_DATABASE_URL=%s\n' "$DB_URL"
     [ -z "$WALL_SECRET" ] || printf 'AMBERX_WALL_SECRET=%s\n' "$WALL_SECRET"
-    printf 'AMBERX_TRUST_WALL=%s\nAMBERX_SHA=%s\nPORT=%s\n' "$TRUST" "$SHA" "$PORT"
+    printf 'AMBERX_TRUST_WALL=%s\nAMBERX_SHA=%s\nPORT=%s\nAMBERX_DOMAIN=%s\n' "$TRUST" "$SHA" "$PORT" "$DOMAIN"
+    [ "$SANDBOX" != 1 ] || printf 'AMBERX_SANDBOX=1\n'
   } > "$ENV_FILE.tmp"
 )
 chmod 600 "$ENV_FILE.tmp"; mv -f "$ENV_FILE.tmp" "$ENV_FILE"
@@ -217,7 +226,7 @@ docker network connect "$DATA_NET" "$NAME" >/dev/null || die "Could not join $NA
 docker start "$NAME" >/dev/null || die "docker start failed: docker logs $NAME"
 
 # 5. The 5-minute check for a newer shell in the checkout.
-if [ -d "$CRON_DIR" ]; then
+if [ -d "$CRON_DIR" ] && [ "$CRON" != off ]; then
   printf '%s\n' "*/5 * * * * root bash $DIR/deploy/install-devconsole.sh --if-changed >> $LOG 2>&1" > "$CRON_DIR/$NAME"
   chmod 644 "$CRON_DIR/$NAME"
 fi

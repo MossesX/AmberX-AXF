@@ -34,7 +34,7 @@ import { APP_SETTINGS_DOC, APP_SETTINGS_FRAME, APP_SETTING_KEYS, PRESET_SKINS, a
 import { DOCK_DOC, WORKSPACE_FRAME } from '../../../framework/core/amberx-desktop';
 import { SHELL_STORE_OWNER, createAmberxShell } from '../../../framework/core/amberx-shell';
 import { loadHostFiles } from './files';
-import { HOST_DOMAIN, HOST_ENV, HOST_FRAME, HOST_PORT, MAX_BODY_BYTES, PAGE_CSP, createHost, wallSign, wallVerify, type HostRequest } from './host';
+import { HOST_DOMAIN, HOST_ENV, HOST_FRAME, HOST_PORT, MAX_BODY_BYTES, PAGE_CSP, SANDBOX_DOMAIN, createHost, hostCommands, hostInfo, wallSign, wallVerify, type HostRequest } from './host';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(here, '../../..');
@@ -83,6 +83,19 @@ async function main() {
   check('health is open and says up', health.status === 200 && health.data.ok === true && health.data.shell === 'amberx-shell@1' && health.data.sha === 'abc1234');
   check('health says there is no database when none was given', health.data.database === 'not_available');
   check('health tells nothing else', Object.keys(health.data).sort().join() === '$axf,database,ok,sha,shell');
+
+  // which Dev Console this is: the live one, or the sandbox (AMBERX_SANDBOX=1, set only by deploy/install-sandbox.sh)
+  check('the live host is not the sandbox', hostInfo(() => undefined).sandbox === false && hostInfo(() => undefined).domain === HOST_DOMAIN);
+  const sbEnv: Record<string, string> = { AMBERX_SANDBOX: '1', AMBERX_DOMAIN: SANDBOX_DOMAIN, AMBERX_SHA: 'abc1234' };
+  check('the sandbox says it is', hostInfo((n) => sbEnv[n]).sandbox === true && hostInfo((n) => sbEnv[n]).domain === SANDBOX_DOMAIN);
+  check('a host name that is not one is not believed', hostInfo((n) => (n === 'AMBERX_DOMAIN' ? 'x y/z' : undefined)).domain === HOST_DOMAIN);
+  const hc = hostCommands((n) => sbEnv[n]);
+  check('the host has one command of its own, amberx.host, with a phrase', hc.length === 1 && hc[0].id === 'host' && (hc[0].phrases ?? []).length > 0);
+  const hcRun = (await hc[0].run({}, {} as never)) as Record<string, unknown>;
+  check('amberx.host answers the host name, sandbox or not and the commit, nothing else', JSON.stringify(Object.keys(hcRun).sort()) === '["domain","sandbox","sha"]' && hcRun.sandbox === true && hcRun.sha === 'abc1234');
+  const sbHost = createHost({ shell: createAmberxShell(), env: (n) => sbEnv[n] });
+  const sbHealth = JSON.parse((await sbHost.handle({ method: 'GET', url: '/api/health', headers: {} } as HostRequest)).body);
+  check('the sandbox\'s health says it is the sandbox', sbHealth.ok === true && sbHealth.sandbox === true);
   check('answers are never cached or indexed', health.headers['cache-control'] === 'no-store' && /noindex/.test(health.headers['x-robots-tag']));
 
   for (const path of ['/', '/api/shell', '/api/shell/run', '/api/shell/voice', '/anything']) {
@@ -332,7 +345,9 @@ async function main() {
   check('by voice: "confirm uninstall dev console" does the same after installing it again', (await appPost('/api/shell/run', { command: 'amberx.app.install', args: { app: shipped.id } })).ok === true && (await appPost('/api/shell/voice', { text: 'confirm uninstall dev console' })).ok === true && (await registry.leftovers(shipped.id)).clean);
   check('a host with no app registry answers as before', view.data.appViews === undefined && view.data.available === undefined);
   check('the page draws the app menu, the nav and the Install button with the framework\'s controls', ['fx-menubar__btn', 'fx-menu__item', 'fx-nav__section', 'view.appViews', 'view.available', 'item.confirm'].every((w) => js.includes(w)));
-  check('the process installs the shipped apps from the registry at start', mainText.includes('createAppRegistry({ shell, catalog: files.apps })') && mainText.includes('apps.restore()'));
+  check('the process installs the shipped apps from the registry at start, with their plugins', mainText.includes('createAppRegistry({ shell, catalog: files.apps, loader })') && mainText.includes('apps.restore()'));
+  check('the process loads the plugin folders that ship through the shell\'s plugin loader', mainText.includes('createPluginLoader({ shell, source: pluginSource(files.plugins) })'));
+  check('the process adds the host\'s own command before any plugin asks it', mainText.includes('shell.extend(hostCommands(env))') && mainText.indexOf('shell.extend(hostCommands') < mainText.indexOf('apps.restore()'));
 
   /* ------------------------------------------------------------------ every app has a settings screen of its own */
   const rows = new Map<string, unknown>();
@@ -392,6 +407,7 @@ async function main() {
   const ignore = read('apps/devconsole/Dockerfile.dockerignore').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
   check('the build context is closed, then opened for the host and the framework only', ignore[0] === '*' && ignore.filter((l) => l.startsWith('!')).every((l) => /^!(apps\/devconsole\/|framework\/(core|schemas|ui\/axf\.css)$)/.test(l) || LOOK_ASSET_TYPES.some((t) => l === `!framework/assets/${t}`)) && ignore.includes('**/*.env'));
 
+  check('the image carries the plugin folders: bundled, and as text for the contract check', instructions.filter((l) => l.trim() === 'COPY apps/devconsole/plugins ./plugins').length === 2 && ignore.includes('!apps/devconsole/plugins') && ignore.includes('**/*.test.ts'));
   check('the image carries the app manifest', instructions.includes('COPY apps/devconsole/app.manifest.json ./apps/devconsole.json') && ignore.includes('!apps/devconsole/app.manifest.json'));
   check('the image carries the page, the base stylesheet and every asset type of the look', /COPY apps\/devconsole\/index\.html apps\/devconsole\/main\.mjs framework\/ui\/axf\.css \.\/web\/$/m.test(docker) && LOOK_ASSET_TYPES.every((t) => instructions.includes(`COPY framework/assets/${t} ./assets/${t}`) && ignore.includes(`!framework/assets/${t}`)));
 
