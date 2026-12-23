@@ -18,7 +18,8 @@ here changes the old one.
 | Installer (container, routing, wall, database) | `deploy/install-devconsole.sh` |
 | Plugins it ships (amberx-plugin@1), loaded through the shell's plugin loader | `plugins/<folder>/`, `server/plugins.ts` |
 | The sandbox (sandbox.amberxai.com, off a test copy of the repo) | `plugins/sandbox/`, `deploy/install-sandbox.sh` |
-| Tests | `server/host.test.ts`, `plugins/sandbox/sandbox.test.ts`, `framework/core/amberx-apps.test.ts`, `deploy/dryrun/devconsole.sh`, `deploy/dryrun/sandbox.sh` |
+| Edit mode (tap a piece of a screen and change it there; saved as asset changes) | `framework/core/amberx-edit.ts` |
+| Tests | `server/host.test.ts`, `framework/core/amberx-edit.test.ts`, `plugins/sandbox/sandbox.test.ts`, `framework/core/amberx-apps.test.ts`, `deploy/dryrun/devconsole.sh`, `deploy/dryrun/sandbox.sh` |
 
 ## What it answers
 
@@ -29,7 +30,8 @@ here changes the old one.
 - `GET /api/health`: up, and whether the shell has its database
 - `GET /api/shell`: the desktop, its windows and dock (`workspace`), the installed apps, every command (id,
   console-control@1 address, spoken phrases), the engine ids and the look in force; also each open app's own nav
-  and app menu (`appViews`) and the apps that can be installed (`available`)
+  and app menu (`appViews`) and the apps that can be installed (`available`); edit mode (`edit`): each open app's screen as edited and,
+  while it is on, the pieces that can be tapped and the bar of changes
 - `POST /api/shell/run` `{ "command": "…", "args": {…} }`: run a command
 - `POST /api/shell/voice` `{ "text": "…" }`: run what was said
 
@@ -158,6 +160,62 @@ removes its rows. Which settings screen is open is the running shell's, like its
 Not in this step: a plugin's own settings as further sections of its app's screen (they answer to
 "<plugin> settings" as before), and the level editor.
 
+## Edit mode
+
+Flip it on (the dock's **Edit** button, or say "edit mode"), tap any piece of an open app's screen and change it right
+there (amberx-edit@1, `framework/core/amberx-edit.ts`). The change shows at once; nothing is built or deployed.
+
+| Tap | What can be changed |
+| --- | --- |
+| a menu of the menu bar | move it left or right, rename it, hide it |
+| an item of a menu (its menu opens when it is picked) | move it up or down, rename it, hide it |
+| a section of the nav | make it collapse, move it up or down, rename it |
+| an entry of the nav | move it up or down, rename it, hide it |
+| the screen (the layout) | the navigation on the left, the right or the top; show or hide the menu bar |
+| a section of the settings screen | make it collapse |
+
+What can be tapped is outlined; the piece picked is tinted and the **edit bar** under the window's title names it and
+holds a button per change that works on it, and only those. A hidden piece cannot be tapped, so the bar lists a
+**Show** for each. **Put it back** returns one piece to how the app shipped it, **Reset every edit** (pressed twice)
+the whole app, **Done** leaves edit mode. While edit mode is on a tap on a piece picks it instead of running it; the
+window's own buttons and the dock work as always. A section made to collapse stays folded when edit mode is off: a
+press on its name (or **Show**) opens it until the page is loaded again.
+
+**Saved as asset changes.** Each change is an asset@1 document of the framework's own types, kept in the app's part
+of the store on axHub (one row in Postgres, `assets.json` under `apps/<app id>`) and nowhere else:
+
+| Asset | Holds |
+| --- | --- |
+| `layout` `default-<app>-layout` | where the nav sits, whether the menu bar shows |
+| `app-menu` `default-<app>-appmenu` | the order, names and hidden parts of the app's menus |
+| `nav-menu` `default-<app>-nav` | the order, names, collapsed sections and hidden entries of its nav |
+| `container` `default-<app>-settings-<section>` | a section that collapses |
+
+Only what was changed is in them, so an item an app gains later still shows. Every asset passes the framework's
+validator before it is saved. A piece put back has no asset, an app with no edit has no row, and uninstalling the app
+removes its row. Nothing changes while edit mode is off.
+
+| Say | Command | On the page |
+| --- | --- | --- |
+| "edit mode" / "edit mode off" | `amberx.edit.on` / `amberx.edit.off` | the dock's Edit, the bar's Done |
+| "edit the tools section" | `amberx.edit.pick` | a tap on a piece |
+| "what can i edit" | `amberx.edit.pieces` | (the pieces, and the asset changes saved) |
+| "collapse it" / "collapse the tools section" / "expand it" | `amberx.edit.collapse` / `amberx.edit.expand` | Collapse / Expand |
+| "move it up" / "move the window menu left" / "move it down" | `amberx.edit.earlier` / `amberx.edit.later` | Move up, left / Move down, right |
+| "rename it to reports" / "rename tools to utilities" | `amberx.edit.rename` | the name field and Rename |
+| "hide it" / "hide the share menu" / "show the share menu" | `amberx.edit.hide` / `amberx.edit.show` | Hide / Show |
+| "put the navigation on the right" | `amberx.edit.nav` | Navigation left / right / top |
+| "hide the menu bar" / "show the menu bar" | `amberx.edit.menubar` | Hide / Show the menu bar |
+| "put it back" | `amberx.edit.reset` | Put it back |
+| "reset the edits", then "confirm reset the edits" | `amberx.edit.reset-all` | Reset every edit (press twice) |
+
+A command that names no app means the app on top; one that names no piece means the piece picked. On a phone the nav
+is a strip above the screen whatever the layout says (the stylesheet's own rule for a narrow screen).
+
+Not in this step: dragging a piece (a move is one place at a time), moving an item into another menu, editing the
+desktop's own tiles and dock (they have their own commands above), and the edited menu in what "<app> menu" and
+"<app> navigation" answer by voice (they still say the menu as shipped; the screen shows the edited one).
+
 ## The look
 
 The shell ships one skin, the starter (`amberx-starter`): plain, made of axHub's default theme (the Hub style theme
@@ -188,6 +246,7 @@ repo or the image.
 ```bash
 npx -y tsx apps/devconsole/server/host.test.ts        # the host: who gets in, what it answers, the page and the look, nothing stored
 npx -y tsx framework/core/amberx-apps.test.ts         # app registration: a manifest in, everything of it out again
+npx -y tsx framework/core/amberx-edit.test.ts         # edit mode: pick a piece, change it, saved as asset changes on axHub
 bash deploy/dryrun/devconsole.sh                      # the installer against fakes; changes nothing
 sudo bash deploy/install-devconsole.sh --check        # on the VPS: read-only checks
 sudo bash deploy/install-devconsole.sh                # on the VPS: build, (re)start, log the deploy

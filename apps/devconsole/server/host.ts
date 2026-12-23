@@ -13,7 +13,8 @@
  *                           the engine ids, the look; with an app registry also the nav and app menu of every open
  *                           app (`appViews`) and the apps that can be installed (`available`); with app settings
  *                           also each open app's settings screen (`appSettings`) and the look an app wears by its
- *                           own pick (`appLooks`)
+ *                           own pick (`appLooks`); with edit mode (amberx-edit@1) each open app's nav, app menu
+ *                           and layout as edited, and, while it is on, what can be tapped and changed (`edit`)
  *   POST /api/shell/run     { command, args? }  run a registered command (console-control@1: the same one a tap runs)
  *   POST /api/shell/voice   { text }            run what was said
  *
@@ -27,6 +28,7 @@
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { installAddress, type AppRegistry } from '../../../framework/core/amberx-apps';
+import type { AppEdit } from '../../../framework/core/amberx-edit';
 import { LOOK_DOC, lookCss, lookSummary, shellLook, windowScope, type LookAssets, type ShellLook } from '../../../framework/core/amberx-look';
 import type { AppSettings } from '../../../framework/core/amberx-settings';
 import { SHELL_STORE_OWNER, type AmberxShell, type ShellCommandSpec, type ShellResult } from '../../../framework/core/amberx-shell';
@@ -114,6 +116,8 @@ export interface HostOptions {
   apps?: AppRegistry;
   /** every app's settings screen (amberx-app-settings@1): Appearance with the preset themes and Override axHub */
   settings?: AppSettings;
+  /** edit mode (amberx-edit@1): each open app's screen as edited, and what can be tapped and changed on it */
+  edit?: AppEdit;
   /** the page to serve at `/`; none = the host answers data only */
   page?: HostPage;
   /** the assets a look is compiled from (skins, themes, scale and control assets); none = no look */
@@ -268,6 +272,13 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
       if (method !== 'GET' && method !== 'HEAD') return refuse(405, 'invalid', 'the shell is read with GET');
       const l = await look();
       const view = await shellView(o.shell, o.apps);
+      if (o.edit) {
+        // an app's nav and app menu are drawn as they were edited: the asset changes saved on axHub, applied here
+        const edit = await o.edit.views((view.workspace as { windows: Array<{ app: string; pinned?: boolean; maximized?: boolean }> }).windows);
+        const views = { ...((view.appViews ?? {}) as Record<string, { nav: unknown; menu: unknown }>) };
+        for (const [app, e] of Object.entries(edit.apps)) if (views[app]) views[app] = { nav: e.nav ?? views[app].nav, menu: e.menu ?? views[app].menu };
+        Object.assign(view, { edit, ...(view.appViews ? { appViews: views } : {}) });
+      }
       if (!o.settings) return answer(200, { ...view, ...(l ? { look: lookSummary(l) } : {}) });
       const own = await appLooks();
       return answer(200, {

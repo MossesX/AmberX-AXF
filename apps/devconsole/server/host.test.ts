@@ -17,6 +17,9 @@
  *   - an app has no settings screen of its own (Appearance first: the preset themes and Override axHub), a press on it
  *     is not a command that also runs by voice, a setting is saved anywhere but the app's rows on axHub, or an app that
  *     overrides axHub is not drawn with its own theme in its own window only
+ *   - edit mode cannot be flipped on from the page, a piece of an open app's screen cannot be picked and changed by a
+ *     press and by voice, the change is not in the very next answer, or it is saved as anything but an asset change in
+ *     the app's row on axHub
  *   - the look is not the starter skin made of axHub's default theme, light and dark with every token in both, or
  *     the skin axHub's appearance document names is not the one drawn
  *   - the host, its image or its installer can store data, settings or a credential outside Postgres on axHub: a way
@@ -28,12 +31,16 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { APP_FRAME, appManifestProblems, appMenuId, appNavId, createAppRegistry } from '../../../framework/core/amberx-apps';
+import { EDIT_COMMANDS, EDIT_DOC, EDIT_FRAME, createAppEdit, pieceIds } from '../../../framework/core/amberx-edit';
 import { ENGINE_IDS } from '../../../framework/core/amberx-engines';
+import { validateAsset } from '../../../framework/core/validate';
 import { HUB_DEFAULT_THEME, LOOK_ASSET_TYPES, LOOK_DOC, LOOK_FRAME, STARTER_SKIN, lookCss, shellLook } from '../../../framework/core/amberx-look';
 import { APP_SETTINGS_DOC, APP_SETTINGS_FRAME, APP_SETTING_KEYS, PRESET_SKINS, appSettingsOwner, createAppSettings } from '../../../framework/core/amberx-settings';
 import { DOCK_DOC, WORKSPACE_FRAME } from '../../../framework/core/amberx-desktop';
 import { SHELL_STORE_OWNER, createAmberxShell } from '../../../framework/core/amberx-shell';
+import { createPluginLoader } from '../../../framework/core/amberx-plugin-loader';
 import { loadHostFiles } from './files';
+import { pluginSource } from './plugins';
 import { HOST_DOMAIN, HOST_ENV, HOST_FRAME, HOST_PORT, MAX_BODY_BYTES, PAGE_CSP, SANDBOX_DOMAIN, createHost, hostCommands, hostInfo, wallSign, wallVerify, type HostRequest } from './host';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -161,6 +168,8 @@ async function main() {
   createAppRegistry({ shell: pageShell, store: () => null });
   // and its Settings button is the app settings' command
   createAppSettings({ shell: pageShell, assets: files.assets, store: () => null });
+  // and a tap on a piece in edit mode is edit mode's command
+  createAppEdit({ shell: pageShell, store: () => null });
   const pageHost = createHost({ shell: pageShell, env: (n) => envNow[n], now: () => NOW, page: files.page, assets: files.assets });
   const get = (url: string, headers: Record<string, string | undefined> = session()) => pageHost.handle({ method: 'GET', url, headers, body: '' } as HostRequest);
 
@@ -398,6 +407,58 @@ async function main() {
   check('the page draws the settings screen with the framework\'s controls', ['view.appSettings', 'view.appLooks', 'fx-switch__input', 'fx-choices', 'fx-seg__opt', 'screen.levelBar', 'item.locked', "role: 'toolbar'"].every((w) => js.includes(w)) && /id="amberx-look"/.test(html));
   check('the process gives every app its settings before the apps are installed', mainText.includes('createAppSettings({ shell, assets: files.assets })') && mainText.indexOf('createAppSettings(') < mainText.indexOf('createAppRegistry(') && mainText.includes('createHost({ shell, apps, settings,'));
   check('a host with no app settings answers as before', view.data.appSettings === undefined && view.data.appLooks === undefined && view.data.lookKey === undefined);
+
+  /* ------------------------------------------------------------------ edit mode: tap a piece, change it there */
+  // the same rows, with the listing the plugin loader asks for when a plugin's saved data is cleared
+  const editDb = { store: (owner: string) => ({ ...rowDb.store(owner), list: async (q: { prefix?: string } = {}) => ({ items: [...rows.keys()].filter((k) => k.startsWith(`${owner}/${q.prefix ?? ''}`)).map((k) => ({ path: k.slice(owner.length + 1) })) }) }) };
+  const editShell = createAmberxShell({ db: editDb as never });
+  const editSettings = createAppSettings({ shell: editShell, assets: files.assets });
+  const editApps = createAppRegistry({ shell: editShell, catalog: files.apps, loader: createPluginLoader({ shell: editShell, source: pluginSource(files.plugins) }) });
+  const editMode = createAppEdit({ shell: editShell, apps: editApps, settings: editSettings });
+  await editApps.install(files.apps[0]);
+  const editHost = createHost({ shell: editShell, apps: editApps, settings: editSettings, edit: editMode, env: (n) => envNow[n], now: () => NOW, page: files.page, assets: files.assets });
+  const editView = async () => JSON.parse((await editHost.handle({ method: 'GET', url: '/api/shell', headers: session(), body: '' } as HostRequest)).body);
+  const editPost = async (url: string, body: unknown) => JSON.parse((await editHost.handle({ method: 'POST', url, headers: { ...session(), origin: `https://${HOST_DOMAIN}` }, body: JSON.stringify(body) } as HostRequest)).body);
+  const editRows = () => [...rows.keys()].filter((k) => k.endsWith(`/${EDIT_DOC}`)).sort();
+  const editAssetsNow = () => ((rows.get(`${appSettingsOwner(shipped.id)}/${EDIT_DOC}`) as { assets?: Array<{ type: string; data: Record<string, unknown> }> } | undefined)?.assets ?? []);
+  await editPost('/api/shell/run', { command: 'amberx.open', args: { app: shipped.id } });
+  let ev = await editView();
+  check('the shell says edit mode is off, with the button that flips it', ev.edit.$axf === EDIT_FRAME && ev.edit.on === false && ev.edit.toggle.command === `amberx.${EDIT_COMMANDS.on}` && ev.commands.some((c: { id: string }) => c.id === ev.edit.toggle.command) && ev.edit.apps[shipped.id].pieces.length === 0 && ev.edit.apps[shipped.id].bar === null);
+  const shippedNavNow = JSON.stringify(ev.appViews[shipped.id].nav.sections.map((x: { id: string; items: Array<{ id: string }> }) => [x.id, x.items.map((i) => i.id)]));
+  const flipped = await editPost('/api/shell/run', { command: ev.edit.toggle.command, args: ev.edit.toggle.args });
+  ev = await editView();
+  const devEdit = ev.edit.apps[shipped.id];
+  check('one press flips it on, and every piece of the open app can be tapped', flipped.ok === true && ev.edit.on === true && ev.edit.toggle.on === true && devEdit.bar.title === 'Edit mode'
+    && ['menu', 'menu-item', 'nav-section', 'nav-item', 'layout'].every((k) => devEdit.pieces.some((p: { kind: string }) => p.kind === k)), devEdit.pieces.map((p: { id: string }) => p.id).join(' '));
+  const editIds = new Set(ev.commands.map((c: { id: string }) => c.id));
+  check('every change on every piece is a registered command with an address', devEdit.pieces.every((p: { address: string; actions: Array<{ command: string; address: string }> }) => p.address && p.actions.every((a) => editIds.has(a.command) && a.address)));
+  const toolsPiece = devEdit.nav.sections.find((x: { label?: string }) => x.label === 'Tools').piece;
+  const pickedNow = await editPost('/api/shell/run', { command: `amberx.${EDIT_COMMANDS.pick}`, args: { app: shipped.id, piece: toolsPiece } });
+  ev = await editView();
+  check('a tap picks the piece, and the bar offers its changes', pickedNow.ok === true && ev.edit.picked.piece === toolsPiece && ev.edit.apps[shipped.id].bar.title === 'Editing: Tools section' && ev.edit.apps[shipped.id].bar.actions.some((a: { id: string }) => a.id === 'collapse') && editRows().length === 0);
+  const collapseAction = ev.edit.apps[shipped.id].bar.actions.find((a: { id: string }) => a.id === 'collapse');
+  const collapsedNow = await editPost('/api/shell/run', { command: collapseAction.command, args: collapseAction.args });
+  ev = await editView();
+  check('making a row collapse shows in the very next answer', collapsedNow.ok === true && ev.appViews[shipped.id].nav.sections.find((x: { label?: string }) => x.label === 'Tools').collapsed === true);
+  check('and is saved as an asset change in the app\'s row on axHub, and nowhere else', editRows().join() === `${appSettingsOwner(shipped.id)}/${EDIT_DOC}` && editAssetsNow().length === 1 && editAssetsNow()[0].type === 'nav-menu' && editAssetsNow().every((a) => validateAsset(a).ok));
+  const movedNow = await editPost('/api/shell/voice', { text: 'put the navigation on the right' });
+  ev = await editView();
+  check('the layout moves by voice', movedNow.ok === true && movedNow.command === `amberx.${EDIT_COMMANDS.nav}` && ev.edit.apps[shipped.id].layout.nav === 'right' && editAssetsNow().some((a) => a.type === 'layout' && a.data.nav === 'right') && editAssetsNow().every((a) => validateAsset(a).ok));
+  const firstMenu = ev.appViews[shipped.id].menu.menus[0].id;
+  const menuMoved = await editPost('/api/shell/run', { command: `amberx.${EDIT_COMMANDS.later}`, args: { app: shipped.id, piece: pieceIds.menu(firstMenu) } });
+  ev = await editView();
+  check('a menu moves, and the app menu the page draws is the edited one', menuMoved.ok === true && ev.appViews[shipped.id].menu.menus[1].id === firstMenu && editAssetsNow().some((a) => a.type === 'app-menu') && editAssetsNow().every((a) => validateAsset(a).ok));
+  const resetNow = await editPost('/api/shell/run', { command: `amberx.${EDIT_COMMANDS.resetAll}`, args: { app: shipped.id, confirm: true } });
+  ev = await editView();
+  check('Reset every edit puts the app back as it shipped and leaves no row', resetNow.ok === true && editRows().length === 0 && ev.edit.apps[shipped.id].changed === false && ev.appViews[shipped.id].menu.menus[0].id === firstMenu
+    && JSON.stringify(ev.appViews[shipped.id].nav.sections.map((x: { id: string; items: Array<{ id: string }> }) => [x.id, x.items.map((i) => i.id)])) === shippedNavNow);
+  await editPost('/api/shell/run', { command: `amberx.${EDIT_COMMANDS.nav}`, args: { app: shipped.id, side: 'top' } });
+  const editGone = await editPost('/api/shell/run', { command: `${shipped.id}.uninstall`, args: { confirm: true } });
+  await editMode.idle();
+  check('uninstalling the app removes its edits', editGone.ok === true && editRows().length === 0 && (await editMode.leftovers(shipped.id)).clean, `${JSON.stringify(editGone).slice(0, 300)} ${editRows().join()}`);
+  check('the page draws edit mode with the framework\'s controls: the bar, the pieces and the switch', ['view.edit?.toggle', 'drawEditBar', 'fx-arrange__item', 'fx-control-focus', 'data-axf-piece', "commands.get('amberx.edit.pick')", 'edited?.layout?.nav', 'showMenubar'].every((w) => js.includes(w)));
+  check('the process switches edit mode on for every app', mainText.includes('createAppEdit({ shell, apps, settings })') && mainText.includes('createHost({ shell, apps, settings, edit,'));
+  check('a host with no edit mode answers as before', view.data.edit === undefined && sv.edit === undefined);
 
   const docker = read('apps/devconsole/Dockerfile');
   const instructions = docker.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#'));

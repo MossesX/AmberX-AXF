@@ -15,6 +15,7 @@
 import { createServer } from 'node:http';
 import { createAmberxDb, type AmberxSql } from '../../../framework/core/amberx-db';
 import { createAppRegistry } from '../../../framework/core/amberx-apps';
+import { createAppEdit } from '../../../framework/core/amberx-edit';
 import { createAppSettings } from '../../../framework/core/amberx-settings';
 import { createAmberxShell } from '../../../framework/core/amberx-shell';
 import { createPluginLoader } from '../../../framework/core/amberx-plugin-loader';
@@ -65,7 +66,10 @@ async function main() {
   if (restored.ok) log(`apps installed: ${(restored.installed as string[]).join(', ') || 'none'}${(restored.refused as unknown[]).length ? ` (${(restored.refused as unknown[]).length} refused)` : ''}`);
   else log(`apps could not be restored: ${restored.message}`);
   for (const a of apps.apps()) for (const m of a.missing) log(`${a.id}: plugin ${m.plugin} is ${m.code} (${m.message})`);
-  const host = createHost({ shell, apps, settings, env, page: files.page, assets: files.assets });
+  // Edit mode (amberx-edit@1): flip it on, tap a piece of an app's screen and change it there. Each change is an
+  // asset change, a row in Postgres under the app's own owner; nothing is built and nothing is written here.
+  const edit = createAppEdit({ shell, apps, settings });
+  const host = createHost({ shell, apps, settings, edit, env, page: files.page, assets: files.assets });
 
   const server = createServer((req, res) => {
     const chunks: Buffer[] = [];

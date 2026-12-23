@@ -16,6 +16,9 @@
  *   5. settings open, Appearance first, with the level toolbar and Override axHub
  *   6. light and dark both render: the scheme's own background, text readable on it (WCAG AA)
  *   7. one action by voice: "open <app>" (the route Phone Connect uses), then "close <app>"
+ *   8. edit mode: the dock's Edit flips it on, a tap on a piece picks it and the bar shows its changes; a section is
+ *      made to collapse (it shows at once and is saved as an asset change), then put back by voice ("put it back")
+ *      and edit mode is switched off by voice ("edit mode off")
  *   and throughout: no sideways scroll, no page error, no failed request.
  * Once: signed out, the public address sends a browser to axHub's sign-in page, and the container runs `--sha`.
  *
@@ -26,8 +29,9 @@
  * carrying this run's random token, and ends when this script ends. Everything else is live: the deployed host, its
  * page, its look and its database. The one thing not covered is typing a password on the hub (named in the result).
  *
- * It leaves the shell as it found it: the window it opened is closed, settings are closed, nothing is pinned and no
- * setting is changed. It stores nothing itself; screenshots are written only where `--shots` says.
+ * It leaves the shell as it found it: the window it opened is closed, settings are closed, nothing is pinned, no
+ * setting is changed, edit mode is off and the one edit it made is put back (an app that already has edits saved is
+ * only picked at, never changed). It stores nothing itself; screenshots are written only where `--shots` says.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -217,8 +221,51 @@ async function pass(browser, base, token, vp, scheme, seen) {
     if (await back.count()) await press(back);
     await settings.waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
 
-    // 7. by voice: close it, open it, the way the phone does (POST /api/shell/voice), then leave it as it was
     const say = (text) => page.evaluate(async (t) => (await fetch('api/shell/voice', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: t }) })).json(), text);
+    const runCommand = (command, args) => page.evaluate(async ([c, a]) => (await fetch('api/shell/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ command: c, args: a }) })).json(), [command, args]);
+    const idle = async () => { await page.waitForFunction(() => !document.getElementById('amberx-view').hasAttribute('aria-busy'), null, { timeout: 10000 }).catch(() => {}); await page.waitForTimeout(300); };
+
+    // 8. edit mode: flip it on, tap a piece, change it there; put it back and switch it off by voice
+    const editToggle = page.locator('#amberx-dock [data-axf-command="amberx.edit.on"]');
+    if (!(await editToggle.count())) check(`[${tag}] edit mode: the dock has the Edit switch`, false, 'no button on the dock runs amberx.edit.on');
+    else {
+      const savedBefore = (await runCommand('amberx.edit.pieces', { app: app.id })).assets ?? [];
+      await press(editToggle.first());
+      await idle();
+      const bar = page.locator(`[data-axf-edit-bar="${app.id}"]`);
+      const pieces = page.locator(`[data-axf-window="${app.id}"] [data-axf-piece]`);
+      const pieceCount = await pieces.count();
+      check(`[${tag}] edit mode: Edit flips it on, the edit bar shows and the pieces of ${app.label} can be tapped`, (await bar.count()) === 1 && pieceCount > 0 && (await shell()).edit?.on === true, `${pieceCount} piece(s), ${await bar.count()} edit bar(s)`);
+      // a section that collapses when the app has one (a nav section), else whatever piece comes first
+      const section = page.locator(`[data-axf-window="${app.id}"] [data-axf-piece^="nav-section:"]`);
+      const target = (await section.count()) ? section.first() : pieces.first();
+      const pieceId = pieceCount ? await target.getAttribute('data-axf-piece') : null;
+      if (pieceId) { await press(target); await idle(); }
+      const pickedNow = (await shell()).edit?.picked;
+      const offered = await bar.locator('button[data-axf-command^="amberx.edit."]').count();
+      check(`[${tag}] edit mode: a tap picks the piece and the bar offers its changes`, Boolean(pieceId) && pickedNow?.piece === pieceId && offered > 1, `tapped ${pieceId ?? 'nothing'}; picked ${JSON.stringify(pickedNow)}; ${offered} button(s) on the bar`);
+      await shot('8-edit');
+      const collapse = bar.locator('button[data-axf-command="amberx.edit.collapse"]');
+      if (savedBefore.length === 0 && (await collapse.count())) {
+        await press(collapse.first());
+        await idle();
+        const now = await runCommand('amberx.edit.pieces', { app: app.id });
+        const made = (now.pieces ?? []).find((x) => x.id === pieceId);
+        check(`[${tag}] edit mode: Collapse shows at once and is saved as an asset change`, made?.collapsed === true && (now.assets ?? []).length === 1 && now.assets[0].$axf === 'asset@1', `piece: ${JSON.stringify(made ?? null).slice(0, 160)}; assets: ${(now.assets ?? []).map((a) => `${a.type}/${a.id}`).join(', ') || 'none'}`);
+        await shot('8-edit-collapsed');
+        const back = await say('put it back');
+        const then = await runCommand('amberx.edit.pieces', { app: app.id });
+        check(`[${tag}] edit mode by voice: "put it back" puts the piece back and no asset change is left`, back.ok && (then.assets ?? []).length === 0, `${JSON.stringify(back).slice(0, 160)}; assets left: ${(then.assets ?? []).length}`);
+      }
+      check(`[${tag}] nothing scrolls sideways in edit mode`, await noSideScroll());
+      const off = await say('edit mode off');
+      await page.reload({ waitUntil: 'networkidle' });
+      check(`[${tag}] edit mode by voice: "edit mode off" switches it off`, off.ok && (await shell()).edit?.on === false && (await page.locator('[data-axf-piece]').count()) === 0, JSON.stringify(off).slice(0, 160));
+      const savedAfter = (await runCommand('amberx.edit.pieces', { app: app.id })).assets ?? [];
+      check(`[${tag}] edit mode: the app's saved edits are as they were found`, JSON.stringify(savedAfter) === JSON.stringify(savedBefore), `${savedBefore.length} before, ${savedAfter.length} after`);
+    }
+
+    // 7. by voice: close it, open it, the way the phone does (POST /api/shell/voice), then leave it as it was
     const closed = await say(`close ${app.label}`);
     const afterClose = await shell();
     const opened = await say(`open ${app.label}`);

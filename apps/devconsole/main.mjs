@@ -4,7 +4,8 @@
  * Everything shown comes from `GET /api/shell` (amberx-host@1): an icon per installed app, the windows apps are open
  * in, each open app's own app menu and nav (amberx-app@1: they come with its manifest), the apps that can be installed,
  * each app's settings screen (amberx-app-settings@1: Appearance with the preset themes and Override axHub),
- * the dock (pinned and open apps) and the look in force. Which windows are open, where they are, which is on top
+ * the dock (pinned and open apps), the look in force and edit mode (amberx-edit@1: each open app's menus, nav and
+ * layout as they were edited and, while it is on, the pieces that can be tapped and the bar of changes). Which windows are open, where they are, which is on top
  * and what is pinned is the shell's to say (the framework's windows and dock engines run there); this page only draws
  * it. Everything pressed is one of the shell's registered commands, sent to `POST /api/shell/run`, the same command
  * voice, REST and MCP run. This file adds no action of its own.
@@ -139,11 +140,82 @@ async function run(command, args = {}, quiet = false) {
  */
 function commandButton(command, args, className, o, ...children) {
   const b = el('button', className, { type: 'button', 'data-axf-target': o.address ?? command?.address, 'data-axf-command': command?.id, title: o.title ?? command?.label, 'aria-label': o.label, 'aria-pressed': o.pressed === undefined ? undefined : String(o.pressed) }, ...children);
+  // `o.inert`: drawn as it is, but a press is not its own (edit mode: a tap on it picks it as a piece instead)
+  if (o.inert) return b;
   if (command) b.addEventListener('click', (e) => { e.stopPropagation(); void run(command.id, args); });
   else b.disabled = true;
   return b;
 }
 const words = (text, className = 'fx-text') => el('span', className, {}, text);
+
+/* ------------------------------------------------------------------ edit mode: tap a piece, change it there */
+
+/** What the shell says of an app's screen as edited (amberx-edit@1): its layout, and which sections collapse. */
+const editedOf = (view, app) => view.edit?.apps?.[app] ?? null;
+/** The same, only while edit mode is on: then its pieces can be tapped. */
+const editingOf = (view, app) => (view.edit?.on ? editedOf(view, app) : null);
+
+/**
+ * Make an element a piece that can be tapped in edit mode: a tap picks it (the shell's `amberx.edit.pick`), and the
+ * edit bar then shows the changes that work on it. The framework's arrange outline marks what can be tapped and its
+ * focus tint the piece picked; what is inside a piece is not pressed while editing.
+ */
+function asPiece(node, editing, pieceId, commands) {
+  const pick = commands.get('amberx.edit.pick');
+  if (!editing || !pieceId || !pick || !editing.pieces.some((p) => p.id === pieceId)) return node;
+  node.classList.add('fx-arrange__item');
+  node.setAttribute('data-axf-piece', pieceId);
+  node.setAttribute('data-axf-command', pick.id);
+  if (!['BUTTON', 'INPUT'].includes(node.tagName)) { node.setAttribute('role', 'button'); node.setAttribute('tabindex', '0'); }
+  if (editing.picked === pieceId) { node.classList.add('fx-control-focus'); node.setAttribute('aria-current', 'true'); }
+  const go = (e) => { e.preventDefault(); e.stopPropagation(); void run(pick.id, { app: editing.app, piece: pieceId }); };
+  node.addEventListener('click', go);
+  node.addEventListener('keydown', (e) => { if (e.target === node && (e.key === 'Enter' || e.key === ' ')) go(e); });
+  return node;
+}
+
+/**
+ * The edit bar of the app in this window: what is picked, a button per change that works on it, a Show for every
+ * hidden piece, Reset every edit and Done. Every button is one of the shell's commands.
+ */
+function drawEditBar(w, editing, commands) {
+  const bar = editing.bar;
+  const group = (label, ...nodes) => el('div', 'fx-toolbar__group', { role: 'group', 'aria-label': label }, ...nodes);
+  const button = (a, className = 'fx-btn fx-btn--quiet') => {
+    if (a.confirm) {
+      const waiting = armed === a.address;
+      const b = el('button', className, { type: 'button', 'data-axf-target': a.address, 'data-axf-command': a.command, title: a.hint ?? a.label, 'aria-pressed': String(waiting) }, words(waiting ? `${a.label}: press again` : a.label));
+      b.addEventListener('click', (e) => { e.stopPropagation(); pressItem(a); });
+      return b;
+    }
+    return commandButton(commands.get(a.command), a.args, className, { address: a.address, title: a.hint ?? a.label, pressed: a.on }, words(a.label));
+  };
+  const nodes = [group('Edit mode', el('span', 'fx-text fx-text--truncate', { title: bar.hint }, bar.title))];
+  // choices of one thing (where the navigation sits) are one segmented control; the rest are buttons
+  const choices = bar.actions.filter((a) => a.on !== undefined);
+  const presses = bar.actions.filter((a) => a.on === undefined && !a.input);
+  if (choices.length) {
+    const seg = el('div', 'fx-seg', { role: 'group', 'aria-label': 'Navigation' });
+    for (const a of choices) seg.append(commandButton(commands.get(a.command), a.args, `fx-seg__opt${a.on ? ' is-on' : ''}`, { address: a.address, title: a.hint ?? a.label, pressed: a.on }, a.label));
+    nodes.push(group('Layout', seg));
+  }
+  if (presses.length) nodes.push(group('Changes', ...presses.map((a) => button(a))));
+  for (const a of bar.actions.filter((x) => x.input)) {
+    // typed words (a new name): sent with the command when the button, or Enter, is pressed
+    const command = commands.get(a.command);
+    const input = el('input', 'fx-input fx-input--sm', { type: 'text', value: a.input.value, maxlength: '64', 'aria-label': a.input.label, 'data-axf-target': `${a.address}-text` });
+    const send = () => { if (command && input.value.trim()) void run(command.id, { ...a.args, [a.input.arg]: input.value }); };
+    input.addEventListener('click', (e) => e.stopPropagation());
+    input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') send(); });
+    const b = el('button', 'fx-btn fx-btn--quiet', { type: 'button', 'data-axf-target': a.address, 'data-axf-command': a.command, title: a.hint ?? a.label }, words(a.label));
+    b.addEventListener('click', (e) => { e.stopPropagation(); send(); });
+    if (!command) b.disabled = true;
+    nodes.push(group(a.label, input, b));
+  }
+  if (bar.hidden.length) nodes.push(group('Hidden', ...bar.hidden.map((a) => button(a))));
+  nodes.push(group('Edit mode', ...(bar.resetAll ? [button(bar.resetAll)] : []), button(bar.done, 'fx-btn fx-btn--primary')));
+  return el('div', 'fx-toolbar', { role: 'toolbar', 'aria-label': `${w.label}: edit`, 'data-axf-toolbar': `${w.app}-edit`, 'data-axf-target': bar.address, 'data-axf-edit-bar': w.app }, ...nodes);
+}
 
 /* ------------------------------------------------------------------ the desktop: an icon per app */
 
@@ -202,14 +274,18 @@ function pressItem(item) {
 }
 
 /** The app menu of the app in this window: a button per submenu, and the open submenu's items under the bar. */
-function drawAppMenu(w, menu) {
+function drawAppMenu(w, menu, commands, editing) {
   const bar = el('div', 'fx-menubar__menus', { role: 'menubar', 'aria-label': `${w.label} menu`, 'data-axf-app-menu': menu.id });
   let open = null;
+  // editing: the menu that is picked, or holds the item picked, is the one open, so its items can be tapped
+  const pickedMenu = editing?.picked?.match(/^menu(?:-item)?:([^/]+)/)?.[1];
   for (const sub of menu.menus) {
     const key = `${w.app}/${sub.id}`;
-    const isOpen = openMenu === key;
-    const b = el('button', `fx-menubar__btn${isOpen ? ' is-open' : ''}`, { type: 'button', role: 'menuitem', 'aria-haspopup': 'menu', 'aria-expanded': String(isOpen), 'data-axf-target': `${w.address}/button:menu-${sub.id}` }, sub.label);
-    b.addEventListener('click', (e) => { e.stopPropagation(); openMenu = isOpen ? '' : key; paint(); });
+    const isOpen = editing ? pickedMenu === sub.id : openMenu === key;
+    const address = `${w.address}/button:menu-${sub.id}`;
+    const b = el('button', `fx-menubar__btn${isOpen ? ' is-open' : ''}`, { type: 'button', role: 'menuitem', 'aria-haspopup': 'menu', 'aria-expanded': String(isOpen), 'data-axf-target': address }, sub.label);
+    if (editing) asPiece(b, editing, editing.menuPieces[address], commands);
+    else b.addEventListener('click', (e) => { e.stopPropagation(); openMenu = isOpen ? '' : key; paint(); });
     bar.append(el('div', 'fx-menubar__item', {}, b));
     if (isOpen) open = sub;
   }
@@ -220,7 +296,8 @@ function drawAppMenu(w, menu) {
       const waiting = armed === item.address;
       const b = el('button', 'fx-menu__item', { type: 'button', role: 'menuitem', 'data-axf-target': item.address, 'data-axf-command': item.command, 'aria-pressed': item.confirm ? String(waiting) : undefined },
         el('span', 'fx-menu__label', {}, waiting ? `${item.label}: press again` : item.label));
-      b.addEventListener('click', (e) => { e.stopPropagation(); pressItem(item); });
+      if (editing) asPiece(b, editing, editing.menuPieces[item.address], commands);
+      else b.addEventListener('click', (e) => { e.stopPropagation(); pressItem(item); });
       list.append(el('li', 'fx-menu__li', { role: 'none' }, b));
     }
     // anchored right under the bar, outside its scrolling row, so the row never clips it
@@ -230,13 +307,29 @@ function drawAppMenu(w, menu) {
 }
 
 /** The nav of the app in this window: its plugins' entries, a section per group. Every entry runs its command. */
-function drawAppNav(w, nav, commands) {
-  const node = el('nav', 'fx-nav fx-nav--list', { 'aria-label': `${w.label} navigation`, 'data-axf-nav': nav.id });
+function drawAppNav(w, nav, commands, editing, side) {
+  const node = el('nav', 'fx-nav fx-nav--list', { 'aria-label': `${w.label} navigation`, 'data-axf-nav': nav.id, 'data-orient': side === 'top' ? 'horizontal' : undefined });
   for (const section of nav.sections) {
     const box = el('div', 'fx-nav__section', {});
-    if (section.label) box.append(el('div', 'fx-nav__label', {}, section.label));
+    const key = `${w.app}/nav/${section.id}`;
+    // a section made to collapse (an asset change) is folded: a press on its name opens it until the page is loaded again
+    const folded = section.collapsed === true && (editing || !unfolded.has(key));
+    if (editing) {
+      // every section can be tapped by its name; one the app gave no name is called Main. A button, not the nav's own
+      // label: the stylesheet hides those where the nav is a strip (a phone, the nav on top)
+      box.append(asPiece(el('button', 'fx-btn fx-btn--quiet', { type: 'button', 'data-axf-target': editing.pieces.find((p) => p.id === section.piece)?.address },
+        words(section.collapsed ? `${section.label ?? 'Main'} (collapsed)` : section.label ?? 'Main', 'fx-text fx-text--truncate')), editing, section.piece, commands));
+    } else if (section.collapsed) {
+      const fold = el('button', 'fx-btn fx-btn--quiet', { type: 'button', 'aria-expanded': String(!folded), 'data-axf-target': `${w.address}/button:nav-section-${section.id}`, title: folded ? 'Expand' : 'Collapse' }, words(section.label ?? 'Main', 'fx-text fx-text--truncate'));
+      fold.addEventListener('click', (e) => { e.stopPropagation(); if (folded) unfolded.add(key); else unfolded.delete(key); paint(); });
+      box.append(fold);
+    } else if (section.label) box.append(el('div', 'fx-nav__label', {}, section.label));
     // each entry is a button of the skin's own button style, like every other button of the page
-    for (const item of section.items) box.append(commandButton(commands.get(item.command), {}, 'fx-btn fx-btn--quiet', { address: item.address, title: item.label }, ...parts(icon(item.icon), words(item.label, 'fx-text fx-text--truncate'))));
+    if (!folded) {
+      for (const item of section.items) {
+        box.append(asPiece(commandButton(commands.get(item.command), {}, 'fx-btn fx-btn--quiet', { address: item.address, title: item.label, inert: Boolean(editing) }, ...parts(icon(item.icon), words(item.label, 'fx-text fx-text--truncate'))), editing, item.piece, commands));
+      }
+    }
     node.append(box);
   }
   return node;
@@ -244,7 +337,7 @@ function drawAppNav(w, nav, commands) {
 
 /* ------------------------------------------------------------------ an app's settings screen */
 
-/** The apps whose "More settings" container is unfolded. Gone when the page is loaded again. */
+/** What is unfolded: an app's "More settings" container, a section made to collapse. Gone when the page is loaded again. */
 const unfolded = new Set();
 
 /** A button for something the settings screen says can be pressed: the shell's command, with the screen's own address. */
@@ -289,7 +382,7 @@ const drawSetting = (item, commands) => (item.kind === 'switch' ? drawSwitch(ite
  * The settings screen of the app in this window: the level toolbar, then a container per section (Appearance first)
  * with the settings of the level picked, then the rest in a container of their own, folded until it is asked for.
  */
-function drawSettings(w, screen, commands) {
+function drawSettings(w, screen, commands, edited, editing) {
   const nodes = [el('div', 'fx-row fx-row--between', {},
     el('h2', 'fx-heading fx-heading--3', {}, screen.label),
     actionButton(screen.close, commands, 'fx-btn fx-btn--ghost', { label: screen.close.hint }, words(screen.close.label)))];
@@ -308,10 +401,19 @@ function drawSettings(w, screen, commands) {
     const here = section.settings.filter((s) => s.shown);
     more.push(...section.settings.filter((s) => !s.shown));
     if (!here.length) continue;
-    nodes.push(el('section', 'fx-card', { 'aria-label': section.label, 'data-axf-settings-section': section.id },
-      el('div', 'fx-card__head', {}, el('h3', 'fx-heading', {}, section.label),
-        ...(section.reset ? [actionButton(section.reset, commands, 'fx-btn fx-btn--ghost', {}, words(section.reset.label))] : [])),
-      el('div', 'fx-card__body fx-stack', {}, ...here.map((s) => drawSetting(s, commands)))));
+    // a section made to collapse (an asset change) is folded under its heading; Show opens it until the page is loaded again
+    const made = edited?.sections?.[section.id];
+    const key = `${screen.app}/section/${section.id}`;
+    const folded = made?.collapsed === true && (editing || !unfolded.has(key));
+    const head = [el('h3', 'fx-heading', {}, section.label)];
+    if (made?.collapsed && !editing) {
+      const fold = el('button', 'fx-btn fx-btn--ghost', { type: 'button', 'aria-expanded': String(!folded), 'data-axf-target': made.address }, words(folded ? 'Show' : 'Hide'));
+      fold.addEventListener('click', (e) => { e.stopPropagation(); if (folded) unfolded.add(key); else unfolded.delete(key); paint(); });
+      head.push(fold);
+    } else if (section.reset && !folded) head.push(actionButton(section.reset, commands, 'fx-btn fx-btn--ghost', {}, words(section.reset.label)));
+    nodes.push(asPiece(el('section', 'fx-card', { 'aria-label': section.label, 'data-axf-settings-section': section.id, 'data-fx-collapsible': made?.collapsed ? (folded ? 'closed' : 'open') : undefined },
+      el('div', 'fx-card__head', {}, ...head),
+      ...(folded ? [] : [el('div', 'fx-card__body fx-stack', {}, ...here.map((s) => drawSetting(s, commands)))])), editing, made?.piece, commands));
   }
   if (more.length) {
     const isOpen = unfolded.has(screen.app);
@@ -345,15 +447,23 @@ function drawWindow(view, commands, w) {
   const mine = view.commands.filter((c) => c.owner === w.app).map((c) => c.label);
   // an app installed from a manifest has its own app menu and nav (amberx-app@1); the shell made them, the page draws them
   const own = view.appViews?.[w.app];
-  const screen = el('div', 'fx-stack fx-stack--sm', {},
+  // the app's screen as it was edited (amberx-edit@1: asset changes saved on axHub), and, while edit mode is on, its pieces
+  const edited = editedOf(view, w.app);
+  const editing = editingOf(view, w.app);
+  // the screen itself stands for the layout: a tap on it in edit mode picks where the nav sits and whether the menu bar shows
+  const screen = asPiece(el('div', 'fx-stack fx-stack--sm', { 'data-axf-target': edited?.layout?.address },
     el('p', 'fx-text', {}, 'This app has no screen here yet.'),
-    ...(mine.length ? [el('p', 'fx-text fx-text--sm fx-muted', {}, `It answers to: ${mine.join(', ')}.`)] : []));
-  const node = el('section', `fx-window${w.focused ? ' is-focused' : ''}${w.maximized ? ' is-maximized' : ''}`, { role: 'dialog', 'aria-label': w.label, 'data-axf-target': w.address, 'data-axf-window': w.app },
+    ...(mine.length ? [el('p', 'fx-text fx-text--sm fx-muted', {}, `It answers to: ${mine.join(', ')}.`)] : [])), editing, edited?.layout?.piece, commands);
+  // where the nav sits is the layout's to say; on a narrow screen the stylesheet lays a nav out as a strip, so it goes above the screen
+  const side = root.hasAttribute('data-fx-narrow') ? 'top' : edited?.layout?.nav ?? 'left';
+  const navCell = () => el('div', 'fx-split__cell', {}, drawAppNav(w, own.nav, commands, editing, side));
+  const screenCell = () => el('div', 'fx-split__cell fx-grow', {}, screen);
+  const node = el('section', `fx-window${w.focused ? ' is-focused' : ''}${w.maximized ? ' is-maximized' : ''}`, { role: 'dialog', 'aria-label': w.label, 'data-axf-target': w.address, 'data-axf-window': w.app, 'data-axf-nav-side': side },
     el('header', 'fx-window__title', {}, el('span', 'fx-window__name', {}, w.label), controls),
-    ...(own?.menu?.menus?.length ? drawAppMenu(w, own.menu) : []),
-    el('div', 'fx-window__body', {}, settings?.open ? drawSettings(w, settings, commands) : own?.nav && !own.nav.empty
-      // beside the screen; on a narrow screen the stylesheet lays a nav out as a strip, so it goes above the screen
-      ? el('div', `fx-split ${root.hasAttribute('data-fx-narrow') ? 'fx-split--v' : 'fx-split--h'}`, {}, el('div', 'fx-split__cell', {}, drawAppNav(w, own.nav, commands)), el('div', 'fx-split__cell fx-grow', {}, screen))
+    ...(editing?.bar ? [drawEditBar(w, editing, commands)] : []),
+    ...(own?.menu?.menus?.length && edited?.layout?.showMenubar !== false ? drawAppMenu(w, own.menu, commands, editing) : []),
+    el('div', 'fx-window__body', {}, settings?.open ? drawSettings(w, settings, commands, edited, editing) : own?.nav && !own.nav.empty
+      ? el('div', `fx-split ${side === 'top' ? 'fx-split--v' : 'fx-split--h'}`, {}, ...(side === 'right' ? [screenCell(), navCell()] : [navCell(), screenCell()]))
       : screen));
   // a tap anywhere on a window behind brings it to the top: the same command its dock button runs
   if (open && !w.focused) node.addEventListener('click', () => { void run(open.id, { app: w.app }); });
@@ -376,6 +486,9 @@ function drawDock(view, commands) {
   const home = commands.get('amberx.desktop');
   const group = el('div', 'fx-toolbar__group', { role: 'group', 'aria-label': 'Desktop' },
     commandButton(home, {}, 'fx-btn fx-btn--quiet', { title: 'Show the desktop', pressed: !view.workspace.focused }, ...parts(icon('home'), words('Desktop'))));
+  // edit mode (amberx-edit@1): one press flips it; on, every piece of an open app's screen can be tapped and changed
+  const toggle = view.edit?.toggle;
+  if (toggle) group.append(commandButton(commands.get(toggle.command), toggle.args, toggle.on ? 'fx-btn fx-btn--primary' : 'fx-btn fx-btn--quiet', { address: toggle.address, title: toggle.hint, label: toggle.on ? 'Edit mode is on: leave it' : 'Edit mode', pressed: toggle.on }, ...parts(icon('layers'), words(toggle.label))));
   const apps = el('div', 'fx-toolbar__group', { role: 'group', 'aria-label': 'Pinned and open apps' });
   for (const item of view.workspace.dock) {
     // the app on top goes away on a second press, like any dock; every other press opens it or brings it back
