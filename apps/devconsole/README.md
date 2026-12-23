@@ -16,7 +16,9 @@ here changes the old one.
 | Process (Postgres pool, the shell, one port) | `server/main.ts` |
 | Image | `Dockerfile` (context: the repo root), `Dockerfile.dockerignore` |
 | Installer (container, routing, wall, database) | `deploy/install-devconsole.sh` |
-| Tests | `server/host.test.ts`, `framework/core/amberx-apps.test.ts`, `deploy/dryrun/devconsole.sh` |
+| Plugins it ships (amberx-plugin@1), loaded through the shell's plugin loader | `plugins/<folder>/`, `server/plugins.ts` |
+| The sandbox (sandbox.amberxai.com, off a test copy of the repo) | `plugins/sandbox/`, `deploy/install-sandbox.sh` |
+| Tests | `server/host.test.ts`, `plugins/sandbox/sandbox.test.ts`, `framework/core/amberx-apps.test.ts`, `deploy/dryrun/devconsole.sh`, `deploy/dryrun/sandbox.sh` |
 
 ## What it answers
 
@@ -93,8 +95,33 @@ runs on the second; by voice, "uninstall notes" says what will go and "confirm u
 Which apps are installed is one row in the shell's part of the store on axHub (`apps.json`). The manifests that ship
 in the image (this app's own) are installed on a first start; after that the saved list decides, so an uninstalled
 app stays away until it is installed again. A plugin a manifest names that is not there is reported as not available
-and the app installs without it. No plugin folder ships in this image yet, so the Dev Console app has an empty nav
-and a menu of itself and its window.
+and the app installs without it. The plugin folders ship in the image (`plugins/`): the loader checks each one's
+contract before its code (bundled from its `index.ts`) runs. The Dev Console app's one plugin today is the Sandbox.
+
+## The sandbox
+
+sandbox.amberxai.com is a second Dev Console: the same image, built from a **test copy of the repo** on the VPS, with its
+own container (`devconsole-sandbox`), router, database (`amberx_sandbox`), state and cron. Nothing done in it touches
+anything live: the copy can never push (its push address is a dead one), the live checkout is only read, and the live
+container and database are never named. axHub's sign-in wall is the same (hub admins only).
+
+The **Sandbox** plugin (Tools → Sandbox in the Dev Console's nav) drives it from either Dev Console:
+
+| Say | Command | What it does |
+| --- | --- | --- |
+| "sandbox" / "open the sandbox" | `sandbox.open` | where the sandbox is, whether this is it, the reset waiting or last done |
+| "is this the sandbox" | `sandbox.where` | asks the host (`amberx.host`: host name, sandbox or not, commit) |
+| "reset the sandbox" / "reset the sandbox from <branch>" | `sandbox.reset` | asks for a fresh test copy (the branch in its settings, `main` by default) |
+| "cancel the sandbox reset" | `sandbox.cancel` | takes back a reset the VPS has not started |
+| "sandbox history" / "clear the sandbox history" | `sandbox.history` / `sandbox.clear` | the resets asked and what came of them |
+
+A reset is a row in the plugin's own table on axHub (`plugins/sandbox`, table `requests`). Every 5 minutes
+`deploy/install-sandbox.sh --tick` runs the oldest one asked in either database: it makes the copy again from that
+branch (the live checkout's fetched copy of it), rebuilds the sandbox with the live installer and writes back
+`running`, then `done` with the commit or `failed` with why. The sandbox's database is kept across resets.
+
+Install once on the VPS: `sudo bash deploy/install-sandbox.sh` (needs the A record `sandbox` → the VPS in the
+amberxai.com zone). By hand: `--reset [branch]`, `--check`.
 
 ## App settings
 
