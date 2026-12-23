@@ -25,6 +25,7 @@ import {
 } from './amberx-auth';
 import { DESKTOP_COMMANDS, DESKTOP_SCREEN } from './amberx-desktop';
 import { ENGINE_HOST } from './amberx-engines';
+import { SKIN_COMMANDS } from './amberx-skin';
 import { SHELL_CODES, SHELL_EVENTS, SHELL_ID, createAmberxShell, type ShellContext, type ShellStore } from './amberx-shell';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -133,7 +134,7 @@ check('an app installs on the shell', shell.install(notes()).ok && shell.install
 
 check('the shell has no sign-in screen: its only screen is the desktop', same(shell.screens(), [DESKTOP_SCREEN]) && !shell.screens().includes(AUTH_SCREEN));
 check('the shell hands on the sign-in it was given', shell.auth === auth && auth.frame === AUTH_FRAME);
-check('the shell has the sign-in commands besides the desktop\'s', same(shell.commands(SHELL_ID).map((c) => c.id), [...DESKTOP_COMMANDS.map((c) => c.id), ...AUTH_COMMANDS.map((c) => `${SHELL_ID}.${c.id}`)].sort()));
+check('the shell has the sign-in commands besides the desktop\'s', same(shell.commands(SHELL_ID).map((c) => c.id), [...DESKTOP_COMMANDS.map((c) => c.id), ...SKIN_COMMANDS.map((c) => c.id), ...AUTH_COMMANDS.map((c) => `${SHELL_ID}.${c.id}`)].sort()));
 const { parseAddress } = ENGINE_HOST.get('console-control');
 for (const c of AUTH_COMMANDS) {
   const reg = shell.commands(SHELL_ID).find((x) => x.id === `${SHELL_ID}.${c.id}`);
@@ -219,7 +220,7 @@ check('an answer from before a sign-out is not believed after it', left.ok && sl
 // uninstalling an app leaves nothing of the sign-in behind, and a shell with no sign-in is as before
 check('uninstalling an app leaves the sign-in commands', (await shell.uninstall('notes')).ok && AUTH_COMMANDS.every((c) => shell.commands().some((x) => x.id === `${SHELL_ID}.${c.id}`)) && shell.commands().every((c) => c.owner !== 'notes'));
 const plain = createAmberxShell({ store });
-check('a shell given no sign-in has no sign-in commands and asks nobody', plain.auth === null && (await plain.session()) === null && same(plain.commands(SHELL_ID).map((c) => c.id), DESKTOP_COMMANDS.map((c) => c.id).sort()) && ((await plain.voice('sign out')) as any).code === 'not_available');
+check('a shell given no sign-in has no sign-in commands and asks nobody', plain.auth === null && (await plain.session()) === null && same(plain.commands(SHELL_ID).map((c) => c.id), [...DESKTOP_COMMANDS, ...SKIN_COMMANDS].map((c) => c.id).sort()) && ((await plain.voice('sign out')) as any).code === 'not_available');
 const noHub = createAmberxShell({ store, auth: createAmberxAuth() });
 noHub.install(notes());
 check('a sign-in with no way to axHub lets nobody in', ((await noHub.run('notes.new')) as any).code === 'not_signed_in' && ((await noHub.run('amberx.sign-out')) as any).code === 'not_available' && ((await noHub.voice('sign in')) as any).signedIn === false);

@@ -94,6 +94,7 @@ async function main() {
   const view = await call('GET', '/api/shell', session());
   check('admin: the shell as data', view.status === 200 && view.data.$axf === HOST_FRAME && view.data.shell === shell.frame);
   check('the desktop is the shell\'s own', JSON.stringify(view.data.desktop) === JSON.stringify(await shell.desktop()) && view.data.desktop.tiles.some((t: { id: string }) => t.id === 'notes'));
+  check('the skin in force is the shell\'s: the starter skin until axHub names another', JSON.stringify(view.data.skin) === JSON.stringify(await shell.skin()) && view.data.skin.starter === true && view.data.skin.colorThemes.light && view.data.skin.colorThemes.dark);
   check('every command is listed with its address and phrases', JSON.stringify(view.data.commands) === JSON.stringify(shell.commands()) && view.data.commands.every((c: { address: string; phrases: string[] }) => c.address && c.phrases.length > 0));
   check('every engine of the framework is there', JSON.stringify(view.data.engines) === JSON.stringify([...ENGINE_IDS]) && ENGINE_IDS.length > 20);
   check('the only screen of its own is the desktop', JSON.stringify(view.data.screens) === JSON.stringify(shell.screens()) && view.data.screens.length === 1);

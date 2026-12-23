@@ -19,7 +19,7 @@ There is no page yet: the desktop's mockup goes to UI Review before any screen i
 is JSON.
 
 - `GET /api/health`: up, and whether the shell has its database
-- `GET /` and `GET /api/shell`: the desktop, the installed apps, every command (id, console-control@1 address,
+- `GET /` and `GET /api/shell`: the desktop, the skin in force (set on axHub; the starter skin until it names another), the installed apps, every command (id, console-control@1 address,
   spoken phrases) and the engine ids
 - `POST /api/shell/run` `{ "command": "…", "args": {…} }`: run a command
 - `POST /api/shell/voice` `{ "text": "…" }`: run what was said

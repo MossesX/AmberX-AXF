@@ -6,7 +6,7 @@
  * its mockup is approved in UI Review); every answer is JSON.
  *
  *   GET  /api/health        open: is the host up, and does it have its database
- *   GET  /  ·  /api/shell   the shell as data: the desktop, the installed apps, every command, the engine ids
+ *   GET  /  ·  /api/shell   the shell as data: the desktop, the skin, the installed apps, every command, the engine ids
  *   POST /api/shell/run     { command, args? }  run a registered command (console-control@1: the same one a tap runs)
  *   POST /api/shell/voice   { text }            run what was said
  *
@@ -129,6 +129,7 @@ export async function shellView(shell: AmberxShell): Promise<Record<string, unkn
     state: shell.state(),
     screens: shell.screens(),
     desktop: await shell.desktop(),
+    skin: await shell.skin(),
     apps: shell.apps(),
     commands: shell.commands(),
     engines: [...shell.engines.ids],

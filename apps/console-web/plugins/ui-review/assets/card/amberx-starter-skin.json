@@ -1,0 +1,39 @@
+{
+  "$axf": "asset@1",
+  "type": "card",
+  "id": "ui-review-amberx-starter-skin",
+  "name": "AmberX starter skin review",
+  "version": "1.0.0",
+  "description": "UI Review on Home: the AmberX starter skin mockups (light and dark mode, desktop and phone) and where Brett's review of them stands. The starter skin is the default look of the shell and every app until axHub names another.",
+  "author": "AmberX AXF (amberx-starter-skin)",
+  "tags": [
+    "home",
+    "plugin-home",
+    "amberx",
+    "amberx-starter-skin"
+  ],
+  "data": {
+    "title": "AmberX starter skin review",
+    "icon": "box",
+    "source": {
+      "kind": "command",
+      "plugin": "ui-review",
+      "command": "items"
+    },
+    "path": "items",
+    "where": {
+      "group.name": "AmberX starter skin"
+    },
+    "view": "list",
+    "fields": {
+      "title": "name",
+      "subtitle": "screen",
+      "badge": "status"
+    },
+    "refresh": {
+      "kind": "live"
+    },
+    "limit": 8,
+    "size": "m"
+  }
+}

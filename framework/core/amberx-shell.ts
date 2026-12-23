@@ -10,6 +10,9 @@
  *             and breaks nothing.
  *   desktop   its only screen of its own is the AmberX desktop (`amberx-desktop.ts`): a tile per installed app.
  *             Every other screen belongs to an app.
+ *   skin      one look for the shell and every app on it (`amberx-skin.ts`): the default skin and its light / dark
+ *             mode are set on axHub and read from there (`shell.skin()`, `ctx.skin()`); until axHub names another,
+ *             it is the starter skin the shell ships.
  *
  * Apps and plugins plug in with `install` and leave with `uninstall`, which removes everything they added (commands,
  * event listeners, their desktop tile), so nothing of them is left behind. They reach each other only through
@@ -35,6 +38,10 @@ import {
 } from './amberx-desktop';
 import { ENGINE_HOST, type EngineHost } from './amberx-engines';
 import type { AmberxDb } from './amberx-db';
+import {
+  SKIN_COMMANDS, SKIN_DOC, STARTER_SKIN_ID, findSkin, normalizeSkinDefault, skinList, skinState,
+  type SkinAsset, type SkinDefault, type SkinMode, type SkinState,
+} from './amberx-skin';
 import { AUTH_COMMANDS, AUTH_WHERE, type AmberxAuth, type AuthPerson, type AuthState } from './amberx-auth';
 
 // The database is its own file; the shell hands its types on, so the plugin loader reaches it through the shell.
@@ -48,7 +55,7 @@ export const SHELL_STORE_OWNER = 'plugins/amberx-shell';
 export const SHELL_CODES = Object.freeze(['not_available', 'invalid', 'failed', 'not_signed_in'] as const);
 export type ShellCode = (typeof SHELL_CODES)[number];
 /** What the shell tells everyone about (`shell.on`). Apps and plugins may emit their own, named `<their id>.<event>`. */
-export const SHELL_EVENTS = Object.freeze(['app.installed', 'app.uninstalled', 'app.opened', 'desktop.shown', 'desktop.changed', 'signed.in', 'signed.out'] as const);
+export const SHELL_EVENTS = Object.freeze(['app.installed', 'app.uninstalled', 'app.opened', 'desktop.shown', 'desktop.changed', 'signed.in', 'signed.out', 'skin.changed'] as const);
 
 const ID_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const COMMAND_RE = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/;
@@ -117,6 +124,8 @@ export interface ShellContext {
   readonly store: ShellStore;
   /** who is signed in, as axHub says: the shell's sign-in is every app's, so an app never asks for one of its own */
   user(): AuthPerson | null;
+  /** the look in force, as axHub has it: an app wears the shell's skin and keeps none of its own */
+  skin(prefersDark?: boolean): Promise<SkinState>;
   /** run any registered command (its own or another's) */
   run(command: string, args?: Record<string, unknown>): Promise<ShellResult>;
   /** listen to an event; the listener is removed when this app is uninstalled */
@@ -151,6 +160,10 @@ export interface AmberxShell {
   voice(text: unknown): Promise<ShellResult>;
   on(event: string, fn: (data: unknown) => void): () => void;
   desktop(): Promise<DesktopModel>;
+  /** the skins the shell has: the starter skin and the ones its host handed in */
+  skins(): SkinAsset[];
+  /** the look in force: the default skin and mode set on axHub, the starter skin until it names another */
+  skin(prefersDark?: boolean): Promise<SkinState>;
 }
 
 /* ================================================================== helpers */
@@ -199,7 +212,7 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /* ================================================================== the shell */
 
-export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreSource; engines?: EngineHost; auth?: AmberxAuth | null } = {}): AmberxShell {
+export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreSource; engines?: EngineHost; auth?: AmberxAuth | null; skins?: readonly SkinAsset[] } = {}): AmberxShell {
   const engines = o.engines ?? ENGINE_HOST;
   const db = o.db ?? null;
   const auth = o.auth ?? null;
@@ -213,6 +226,8 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
   const commands = new Map<string, ShellCommand & { run: ShellCommandSpec['run'] }>();
   const listeners = new Map<string, Set<{ owner: string; fn: (data: unknown) => void }>>();
   let active: string | null = null;
+  // the starter skin, then the host's; one that breaks the framework's skin rules stops the shell here, not on screen
+  const skins = skinList(engines, o.skins ?? []);
 
   const storeOf = (owner: string): ShellStore => {
     const the = () => {
@@ -243,6 +258,7 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
   const contextOf = (id: string): ShellContext => Object.freeze({
     id, engines, store: storeOf(id === SHELL_ID ? SHELL_STORE_OWNER : `plugins/${id}`),
     user: () => auth?.person() ?? null,
+    skin: (prefersDark?: boolean) => skin(prefersDark),
     run: (command: string, args?: Record<string, unknown>) => run(command, args),
     on: (event: string, fn: (data: unknown) => void) => on(id, event, fn),
     emit: (event: string, data?: unknown) => emit(`${id}.${event}`, data),
@@ -291,6 +307,40 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
   for (const c of DESKTOP_COMMANDS) {
     const runIt = desktopRuns[c.id];
     if (!runIt) throw new ShellError('invalid', `desktop command "${c.id}" has nothing to run`);
+    register(SHELL_ID, { id: c.id, label: c.label, phrases: c.phrases, address: c.address, group: c.group, run: runIt }, c.id);
+  }
+
+  /* The look: the default skin and mode are a saved thing on axHub; with none saved, or no store, the starter skin. */
+  const skinDefault = async (): Promise<SkinDefault> => {
+    try { return normalizeSkinDefault(engines, await mine.value(SKIN_DOC, null)); } catch (e) {
+      if (e instanceof ShellError && e.code === 'not_available') return normalizeSkinDefault(engines, null);
+      throw e;
+    }
+  };
+  const skin = async (prefersDark?: unknown): Promise<SkinState> => skinState(engines, await skinDefault(), skins, prefersDark);
+  const reskin = async (next: SkinDefault | null, prefersDark: unknown) => {
+    if (next) await mine.set(SKIN_DOC, next); else await mine.delete(SKIN_DOC);
+    const state = skinState(engines, next, skins, prefersDark);
+    emit('skin.changed', state);
+    return { look: state };
+  };
+  const setMode = (mode: SkinMode): ShellCommandSpec['run'] => async (args) => reskin({ ...(await skinDefault()), mode }, args.prefersDark);
+  const skinRuns: Record<string, ShellCommandSpec['run']> = {
+    'amberx.skin': async (args) => ({ look: await skin(args.prefersDark) }),
+    'amberx.skins': async () => {
+      const on = (await skin()).skin;
+      return { skins: skins.map((s) => ({ id: s.id, name: s.name, description: s.description ?? '', starter: s.id === STARTER_SKIN_ID, on: s.id === on })) };
+    },
+    'amberx.skin.use': async (args) => {
+      const found = findSkin(skins, args.skin ?? args.words);
+      if (!found) throw new ShellError('not_available', `no skin called "${String(args.skin ?? args.words ?? '')}" is here`);
+      return reskin({ ...(await skinDefault()), skin: found.id }, args.prefersDark);
+    },
+    'amberx.skin.reset': (args) => reskin(null, args.prefersDark),
+  };
+  for (const c of SKIN_COMMANDS) {
+    const runIt = c.mode ? setMode(c.mode) : skinRuns[c.id];
+    if (!runIt) throw new ShellError('invalid', `skin command "${c.id}" has nothing to run`);
     register(SHELL_ID, { id: c.id, label: c.label, phrases: c.phrases, address: c.address, group: c.group, run: runIt }, c.id);
   }
 
@@ -446,5 +496,7 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
     on: (event: string, fn: (data: unknown) => void) => on('', event, fn),
     // signed out, the desktop has nothing on it: no app is shown to somebody axHub does not know
     desktop: async () => (auth && !(await auth.check()).signedIn ? desktopModel([], emptyArrangement()) : desktopModel(installed(), await arrangement())),
+    skins: () => [...skins],
+    skin: (prefersDark?: boolean) => skin(prefersDark),
   });
 }

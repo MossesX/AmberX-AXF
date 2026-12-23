@@ -18,6 +18,7 @@
  */
 import { DESKTOP_COMMANDS, DESKTOP_DOC, DESKTOP_FRAME, DESKTOP_SCREEN, arrangementProblems, desktopModel, findApp, moveTile, normalizeArrangement, tileOrder } from './amberx-desktop';
 import { ENGINE_HOST, ENGINE_IDS, ENGINE_MODULES, ENGINES_DIR, EngineNotAvailable, engineCatalog, engineIdOfFile } from './amberx-engines';
+import { SKIN_COMMANDS } from './amberx-skin';
 import { SHELL_ID, SHELL_STORE_OWNER, appSpecProblems, createAmberxShell, type ShellContext, type ShellStore } from './amberx-shell';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -101,7 +102,7 @@ const shell = createAmberxShell({ store });
 check('the shell hands out the one engine host', shell.engines === ENGINE_HOST);
 check('the only screen of the shell is the desktop', same(shell.screens(), [DESKTOP_SCREEN]));
 check('it starts on the desktop', same(shell.state(), { screen: DESKTOP_SCREEN, app: null }));
-check('every desktop action is a registered command', same(shell.commands(SHELL_ID).map((c) => c.id), DESKTOP_COMMANDS.map((c) => c.id).sort()));
+check('every desktop and skin action is a registered command', same(shell.commands(SHELL_ID).map((c) => c.id), [...DESKTOP_COMMANDS, ...SKIN_COMMANDS].map((c) => c.id).sort()));
 check('every command has an address and words to say', shell.commands().every((c) => c.address && c.phrases.length > 0));
 const { parseAddress } = ENGINE_HOST.get('console-control');
 check('every command address is a console-control@1 address', shell.commands().every((c) => { try { parseAddress(c.address); return true; } catch { return false; } }));
