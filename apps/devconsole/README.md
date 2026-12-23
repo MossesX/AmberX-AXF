@@ -12,6 +12,7 @@ here changes the old one.
 | Image | `Dockerfile` (context: the repo root), `Dockerfile.dockerignore` |
 | Installer (container, routing, wall, database) | `deploy/install-devconsole.sh` |
 | Tests | `server/host.test.ts`, `deploy/dryrun/devconsole.sh` |
+| Speed and size budget (amberx-budget@1) | `framework/core/amberx-budget.ts` (the numbers), `framework/core/amberx-budget.test.ts` (measured in CI) |
 
 ## What it answers
 
@@ -40,6 +41,7 @@ repo or the image.
 
 ```bash
 npx -y tsx apps/devconsole/server/host.test.ts        # the host: who gets in, what it answers, nothing stored
+(cd apps/devconsole && npm ci) && npx -y tsx framework/core/amberx-budget.test.ts   # bundle size and load time on a phone against the budget
 bash deploy/dryrun/devconsole.sh                      # the installer against fakes; changes nothing
 sudo bash deploy/install-devconsole.sh --check        # on the VPS: read-only checks
 sudo bash deploy/install-devconsole.sh                # on the VPS: build, (re)start, log the deploy

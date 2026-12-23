@@ -785,4 +785,8 @@ node framework/cli/axf.mjs validate /tmp/sweep/t-android-compose`,
     what: "console-control@1 parity: the same command through REST, CLI, MCP and the voice intent gives the same answer and console state",
     run: "node apps/console-web/scripts/console-control-parity.mjs",
     paths: ["apps/console-web/plugins/","apps/console-web/scripts/console-control-parity.mjs","framework/cli/axf.mjs"] },
+  { id: "amberx-budget", job: "engine",
+    what: "amberx-budget@1: the AmberX shell stays slim. Bundle size (gzipped and unpacked, the container program, the first answer) and load time on a phone (mid-range, slow 4G), measured; fails when either is over its budget",
+    run: "(cd apps/devconsole && npm ci --no-audit --no-fund --silent) && npx -y tsx framework/core/amberx-budget.test.ts",
+    paths: ["apps/devconsole/","framework/core/amberx-","framework/core/engines/","framework/schemas/"] },
 ]);
