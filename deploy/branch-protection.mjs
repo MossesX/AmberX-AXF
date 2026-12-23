@@ -11,6 +11,8 @@
  *   - changes reach main through a pull request only (no direct pushes, no approvals needed);
  *   - required status checks, branch up to date before the merge: the five jobs of .github/workflows/android.yml that
  *     report on every pull request (a job the CI scope skips reports "skipped", which GitHub counts as passed);
+ *   - the commit status "Sandbox approval (Brett)": Brett approved that exact commit in the sandbox (the sandbox gate,
+ *     deploy/sandbox-gate.mjs; written only by .github/workflows/merge-gate.yml for an answer the VPS signed);
  *   - no force pushes, no deleting main;
  *   - no bypass: admins and Brett included, a merge is only of a green, up-to-date PR.
  *
@@ -35,9 +37,14 @@ export const REQUIRED_CHECKS = Object.freeze([
   'Web Dev Console (React/TS) + Python API',
   'Gradle — framework modules, kernel tests, console APK',
 ]);
+/**
+ * The sandbox gate's commit status (deploy/sandbox-gate.mjs `GATE_CONTEXT`): written by .github/workflows/merge-gate.yml
+ * on the one commit Brett approved in the sandbox. Required like the CI jobs, so no merge skips him, and with no bypass.
+ */
+export const GATE_CHECK = 'Sandbox approval (Brett)';
 
 /** The ruleset as the REST API takes it (POST /repos/{owner}/{repo}/rulesets). Pure. */
-export function ruleset({ enforcement = 'active', checks = REQUIRED_CHECKS } = {}) {
+export function ruleset({ enforcement = 'active', checks = REQUIRED_CHECKS, gate = GATE_CHECK } = {}) {
   return {
     name: RULESET_NAME,
     target: 'branch',
@@ -48,7 +55,7 @@ export function ruleset({ enforcement = 'active', checks = REQUIRED_CHECKS } = {
       { type: 'deletion' },
       { type: 'non_fast_forward' },
       { type: 'pull_request', parameters: { required_approving_review_count: 0, dismiss_stale_reviews_on_push: false, require_code_owner_review: false, require_last_push_approval: false, required_review_thread_resolution: false } },
-      { type: 'required_status_checks', parameters: { strict_required_status_checks_policy: true, do_not_enforce_on_create: false, required_status_checks: checks.map((context) => ({ context, integration_id: ACTIONS_APP_ID })) } },
+      { type: 'required_status_checks', parameters: { strict_required_status_checks_policy: true, do_not_enforce_on_create: false, required_status_checks: [...checks, ...(gate ? [gate] : [])].map((context) => ({ context, integration_id: ACTIONS_APP_ID })) } },
     ],
   };
 }
@@ -122,7 +129,7 @@ async function main() {
   if (cmd === 'apply') {
     const now = await current(slug);
     const r = now ? await gh('PUT', `/repos/${slug}/rulesets/${now.id}`, want) : await gh('POST', `/repos/${slug}/rulesets`, want);
-    return say({ ok: true, id: r.id, enforcement: r.enforcement, updated: !!now }, `ruleset "${r.name}" ${now ? 'updated' : 'created'} (${r.enforcement}) on ${slug}: ${REQUIRED_CHECKS.length} required checks, up to date before merge, PRs only, no bypass`);
+    return say({ ok: true, id: r.id, enforcement: r.enforcement, updated: !!now }, `ruleset "${r.name}" ${now ? 'updated' : 'created'} (${r.enforcement}) on ${slug}: ${REQUIRED_CHECKS.length} required checks and Brett's approval in the sandbox, up to date before merge, PRs only, no bypass`);
   }
   if (cmd === 'off') {
     if (!opt('why')) throw new Error('off needs --why "<reason>"');

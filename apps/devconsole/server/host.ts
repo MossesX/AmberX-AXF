@@ -6,14 +6,19 @@
  * `main.mjs`) draws the desktop from the shell's data with the framework's stylesheet and the look in force
  * (amberx-look@1: the starter skin unless axHub names another); every `/api` answer is JSON.
  *
- *   GET  /api/health        open: is the host up, and does it have its database
+ *   GET  /api/health        open: is the host up, does it have its database, and (`sandbox: true`) is it the sandbox
  *   GET  /                  the page (a host given no page answers the shell as data here, as before)
  *   GET  /main.mjs · /axf.css · /look.css   the page's script, the framework's base stylesheet, the look's variables
  *   GET  /api/shell         the shell as data: the desktop, its windows and dock, the installed apps, every command,
  *                           the engine ids, the look; with an app registry also the nav and app menu of every open
  *                           app (`appViews`) and the apps that can be installed (`available`); with app settings
  *                           also each open app's settings screen (`appSettings`) and the look an app wears by its
- *                           own pick (`appLooks`)
+ *                           own pick (`appLooks`); with edit mode (amberx-edit@1) each open app's nav, app menu
+ *                           and layout as edited, and, while it is on, what can be tapped and changed (`edit`);
+ *                           with the selection matrix (amberx-edit-landing@1) each open app's Changes button and,
+ *                           where it is showing, every logged tweak with its checkbox (`landing`); with the skin
+ *                           preview (amberx-skin-preview@1) the dock's Skins button, the skin in force and, while
+ *                           it is open, the skin tried on with every element on one screen (`skins`)
  *   POST /api/shell/run     { command, args? }  run a registered command (console-control@1: the same one a tap runs)
  *   POST /api/shell/voice   { text }            run what was said
  *
@@ -27,15 +32,22 @@
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { installAddress, type AppRegistry } from '../../../framework/core/amberx-apps';
-import { LOOK_DOC, lookCss, lookSummary, shellLook, windowScope, type LookAssets, type ShellLook } from '../../../framework/core/amberx-look';
+import type { AppEdit } from '../../../framework/core/amberx-edit';
+import type { EditLand } from '../../../framework/core/amberx-edit-land';
+import { LOOK_DOC, lookCss, lookSummary, previewLook, shellLook, windowScope, type LookAssets, type ShellLook } from '../../../framework/core/amberx-look';
 import type { AppSettings } from '../../../framework/core/amberx-settings';
-import { SHELL_STORE_OWNER, type AmberxShell, type ShellResult } from '../../../framework/core/amberx-shell';
+import type { SkinPreview } from '../../../framework/core/amberx-skins';
+import { SHELL_STORE_OWNER, type AmberxShell, type ShellCommandSpec, type ShellResult } from '../../../framework/core/amberx-shell';
 
 export const HOST_FRAME = 'amberx-host@1';
 export const HOST_DOMAIN = 'devconsole.amberxai.com';
 export const HOST_PORT = 7310;
 /** The env names this host reads (values come from the installer's root-only env file, never from the image). */
-export const HOST_ENV = Object.freeze({ secret: 'AMBERX_WALL_SECRET', trust: 'AMBERX_TRUST_WALL', database: 'AMBERX_DATABASE_URL', sha: 'AMBERX_SHA', port: 'PORT' } as const);
+export const HOST_ENV = Object.freeze({ secret: 'AMBERX_WALL_SECRET', trust: 'AMBERX_TRUST_WALL', database: 'AMBERX_DATABASE_URL', sha: 'AMBERX_SHA', port: 'PORT', domain: 'AMBERX_DOMAIN', sandbox: 'AMBERX_SANDBOX' } as const);
+/** The sandbox's host name: the same image, run off a test copy of the repo (`deploy/install-sandbox.sh`). */
+export const SANDBOX_DOMAIN = 'sandbox.amberxai.com';
+/** The shell command that says which Dev Console this is (registered as `amberx.host`). */
+export const HOST_COMMAND = 'host';
 export const WALL_SIG_VERSION = 'v1';
 export const WALL_MAX_AGE_S = 120;
 export const WALL_MIN_SECRET = 32;
@@ -64,6 +76,29 @@ export function wallVerify(secret: string, sig: string, user: string, role: stri
   return timingSafeEqual(want, Buffer.from(parts[2], 'hex'));
 }
 
+/* ================================================================== which Dev Console this is */
+
+export interface HostInfo { domain: string; sandbox: boolean; sha: string }
+
+/** The live one or the sandbox (`AMBERX_SANDBOX=1`, set only by the sandbox's installer), its host name and commit. */
+export function hostInfo(env: (name: string) => string | undefined): HostInfo {
+  const sandbox = (env(HOST_ENV.sandbox) ?? '').trim() === '1';
+  const domain = (env(HOST_ENV.domain) ?? '').trim().toLowerCase();
+  return { domain: /^[a-z0-9.-]{1,253}$/.test(domain) ? domain : sandbox ? SANDBOX_DOMAIN : HOST_DOMAIN, sandbox, sha: (env(HOST_ENV.sha) ?? '').trim().slice(0, 40) };
+}
+
+/**
+ * The host's own shell command (`amberx.host`): which Dev Console this is. Plugins ask it through the bus (the Sandbox
+ * plugin does), so none of them reads the environment. Read on every run, never cached.
+ */
+export function hostCommands(env: (name: string) => string | undefined): ShellCommandSpec[] {
+  return [{
+    id: HOST_COMMAND, label: 'Which Dev Console this is', group: 'Shell',
+    phrases: ['which dev console is this', 'what host is this'],
+    run: () => ({ ...hostInfo(env) }),
+  }];
+}
+
 /* ================================================================== requests */
 
 export interface HostRequest {
@@ -87,6 +122,12 @@ export interface HostOptions {
   apps?: AppRegistry;
   /** every app's settings screen (amberx-app-settings@1): Appearance with the preset themes and Override axHub */
   settings?: AppSettings;
+  /** edit mode (amberx-edit@1): each open app's screen as edited, and what can be tapped and changed on it */
+  edit?: AppEdit;
+  /** the selection matrix (amberx-edit-landing@1): every logged tweak with a checkbox, and the landings asked */
+  land?: EditLand;
+  /** the skin preview (amberx-skin-preview@1): the preset skins tried on, one at a time, with every element on one screen */
+  skins?: SkinPreview;
   /** the page to serve at `/`; none = the host answers data only */
   page?: HostPage;
   /** the assets a look is compiled from (skins, themes, scale and control assets); none = no look */
@@ -180,9 +221,16 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
   /**
    * The look in force: axHub's appearance@1 document from the shell's part of the store (Postgres), compiled by the
    * framework's engines; no document, no database or one that does not answer = the starter skin the shell ships.
+   * While the skin preview is open the page wears the skin being tried on instead, as it ships, on the side picked
+   * there; closing the preview puts this look back. Signed out nothing is tried on.
    */
   async function look(): Promise<ShellLook | null> {
     if (!o.assets) return null;
+    const trying = o.skins?.trying();
+    if (trying && (!o.shell.auth || (await o.shell.auth.check()).signedIn)) {
+      const tried = previewLook(o.assets, trying.skin, trying.mode);
+      if (tried) return tried;
+    }
     let appearance: unknown = null;
     try { appearance = o.shell.db ? await o.shell.db.store(SHELL_STORE_OWNER).value(LOOK_DOC, null) : null; } catch { appearance = null; }
     return shellLook(o.assets, appearance);
@@ -213,7 +261,8 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
     // open: says nothing but "up", so the container's health check and the installer need no session
     if (path === '/api/health') {
       if (method !== 'GET' && method !== 'HEAD') return refuse(405, 'invalid', 'health is read with GET');
-      return answer(200, { $axf: HOST_FRAME, ok: true, shell: o.shell.frame, database: database(), sha: (o.env(HOST_ENV.sha) ?? '').slice(0, 40) });
+      const info = hostInfo(o.env);
+      return answer(200, { $axf: HOST_FRAME, ok: true, shell: o.shell.frame, database: database(), sha: info.sha, ...(info.sandbox ? { sandbox: true } : {}) });
     }
 
     const caller = callerOf(req, o.env, now());
@@ -240,6 +289,17 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
       if (method !== 'GET' && method !== 'HEAD') return refuse(405, 'invalid', 'the shell is read with GET');
       const l = await look();
       const view = await shellView(o.shell, o.apps);
+      if (o.edit) {
+        // an app's nav and app menu are drawn as they were edited: the asset changes saved on axHub, applied here
+        const edit = await o.edit.views((view.workspace as { windows: Array<{ app: string; pinned?: boolean; maximized?: boolean }> }).windows);
+        const views = { ...((view.appViews ?? {}) as Record<string, { nav: unknown; menu: unknown }>) };
+        for (const [app, e] of Object.entries(edit.apps)) if (views[app]) views[app] = { nav: e.nav ?? views[app].nav, menu: e.menu ?? views[app].menu };
+        Object.assign(view, { edit, ...(view.appViews ? { appViews: views } : {}) });
+      }
+      // the selection matrix: each open app's Changes button and, where it is showing, every logged tweak with its checkbox
+      if (o.land) Object.assign(view, { landing: await o.land.views((view.workspace as { windows: Array<{ app: string }> }).windows) });
+      // the skin preview: the dock's Skins button, the skin in force and, while it is open, the skin tried on
+      if (o.skins) Object.assign(view, { skins: await o.skins.view() });
       if (!o.settings) return answer(200, { ...view, ...(l ? { look: lookSummary(l) } : {}) });
       const own = await appLooks();
       return answer(200, {
@@ -247,7 +307,7 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
         appSettings: await o.settings.views((view.workspace as { windows: Array<{ app: string }> }).windows),
         // what a window needs of its app's own look besides the stylesheet: the root attributes, stamped on the window
         appLooks: Object.fromEntries(Object.entries(own).map(([app, x]) => [app, { skin: x.skin, source: x.source, mode: x.mode, attrs: x.attrs }])),
-        ...(l ? { look: lookSummary(l), lookKey: [l.skin.id, l.mode, l.themes.light, l.themes.dark, ...Object.entries(own).map(([app, x]) => `${app}=${x.skin.id}`)].join(' ') } : {}),
+        ...(l ? { look: lookSummary(l), lookKey: [l.skin.id, l.source, l.mode, l.themes.light, l.themes.dark, ...Object.entries(own).map(([app, x]) => `${app}=${x.skin.id}`)].join(' ') } : {}),
       });
     }
 

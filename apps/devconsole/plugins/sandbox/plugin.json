@@ -1,0 +1,37 @@
+{
+  "$axf": "amberx-plugin@1",
+  "id": "sandbox",
+  "label": "Sandbox",
+  "version": "0.2.0",
+  "description": "A second Dev Console at sandbox.amberxai.com, running off a test copy of the repo with its own database, so nothing done in it touches anything live. It is also where every build is approved or denied before it merges.",
+  "icon": "package",
+  "app": "devconsole",
+  "nav": { "label": "Sandbox", "command": "open", "icon": "package", "group": "Tools" },
+  "commands": [
+    { "id": "open", "label": "Show the sandbox", "phrases": ["sandbox", "open the sandbox", "show the sandbox"], "group": "Sandbox" },
+    { "id": "where", "label": "Is this the sandbox", "phrases": ["is this the sandbox", "am i in the sandbox", "which console is this"], "group": "Sandbox" },
+    { "id": "reset", "label": "Make a fresh test copy", "phrases": ["reset the sandbox", "fresh sandbox", "reset the sandbox from *", "make a fresh sandbox from *"], "group": "Sandbox" },
+    { "id": "cancel", "label": "Cancel the sandbox reset", "phrases": ["cancel the sandbox reset", "stop the sandbox reset"], "group": "Sandbox" },
+    { "id": "waiting", "label": "What is waiting for my answer", "phrases": ["what is waiting", "what needs my approval", "what is in the sandbox", "show the build"], "group": "Approvals" },
+    { "id": "approve", "label": "Approve the build", "phrases": ["approve", "approve it", "approve the build", "approve and merge"], "group": "Approvals" },
+    { "id": "deny", "label": "Deny the build", "phrases": ["deny", "deny it", "deny the build", "deny it because *", "deny the build because *", "deny it *"], "group": "Approvals" },
+    { "id": "reviews", "label": "Builds approved and denied", "phrases": ["approval history", "what did i approve", "builds approved and denied"], "group": "Approvals" },
+    { "id": "history", "label": "Sandbox history", "phrases": ["sandbox history", "what happened in the sandbox"], "group": "History" },
+    { "id": "clear", "label": "Clear the sandbox history", "phrases": ["clear the sandbox history"], "group": "History" }
+  ],
+  "settings": [
+    { "key": "branch", "label": "Copy from branch", "type": "text", "default": "main", "level": "developer" },
+    { "key": "keep", "label": "History kept", "type": "number", "default": 20, "level": "administrator" }
+  ],
+  "tables": [
+    { "id": "requests", "label": "Sandbox resets" },
+    { "id": "reviews", "label": "Builds waiting for an answer" }
+  ],
+  "events": [
+    { "id": "reset.asked", "label": "A fresh test copy was asked for" },
+    { "id": "reset.cancelled", "label": "A sandbox reset was cancelled" },
+    { "id": "review.approved", "label": "A build was approved in the sandbox" },
+    { "id": "review.denied", "label": "A build was denied in the sandbox" }
+  ],
+  "builtWith": { "model": "claude-opus-5-5", "builtAt": "2026-12-23" }
+}

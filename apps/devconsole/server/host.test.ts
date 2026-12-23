@@ -17,6 +17,9 @@
  *   - an app has no settings screen of its own (Appearance first: the preset themes and Override axHub), a press on it
  *     is not a command that also runs by voice, a setting is saved anywhere but the app's rows on axHub, or an app that
  *     overrides axHub is not drawn with its own theme in its own window only
+ *   - edit mode cannot be flipped on from the page, a piece of an open app's screen cannot be picked and changed by a
+ *     press and by voice, the change is not in the very next answer, or it is saved as anything but an asset change in
+ *     the app's row on axHub
  *   - the look is not the starter skin made of axHub's default theme, light and dark with every token in both, or
  *     the skin axHub's appearance document names is not the one drawn
  *   - the host, its image or its installer can store data, settings or a credential outside Postgres on axHub: a way
@@ -28,13 +31,19 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { APP_FRAME, appManifestProblems, appMenuId, appNavId, createAppRegistry } from '../../../framework/core/amberx-apps';
+import { EDIT_COMMANDS, EDIT_DOC, EDIT_FRAME, createAppEdit, pieceIds } from '../../../framework/core/amberx-edit';
+import { LAND_COMMANDS, LAND_FRAME, LAND_TABLE, LAND_TYPES, createEditLand } from '../../../framework/core/amberx-edit-land';
 import { ENGINE_IDS } from '../../../framework/core/amberx-engines';
-import { HUB_DEFAULT_THEME, LOOK_ASSET_TYPES, LOOK_DOC, LOOK_FRAME, STARTER_SKIN, lookCss, shellLook } from '../../../framework/core/amberx-look';
+import { validateAsset } from '../../../framework/core/validate';
+import { HUB_DEFAULT_THEME, LOOK_ASSET_TYPES, LOOK_DOC, LOOK_FRAME, STARTER_SKIN, lookCss, previewLook, shellLook } from '../../../framework/core/amberx-look';
+import { SKIN_COMMANDS, SKIN_PREVIEW_FRAME, createSkinPreview } from '../../../framework/core/amberx-skins';
 import { APP_SETTINGS_DOC, APP_SETTINGS_FRAME, APP_SETTING_KEYS, PRESET_SKINS, appSettingsOwner, createAppSettings } from '../../../framework/core/amberx-settings';
 import { DOCK_DOC, WORKSPACE_FRAME } from '../../../framework/core/amberx-desktop';
 import { SHELL_STORE_OWNER, createAmberxShell } from '../../../framework/core/amberx-shell';
-import { loadHostFiles } from './files';
-import { HOST_DOMAIN, HOST_ENV, HOST_FRAME, HOST_PORT, MAX_BODY_BYTES, PAGE_CSP, createHost, wallSign, wallVerify, type HostRequest } from './host';
+import { createPluginLoader } from '../../../framework/core/amberx-plugin-loader';
+import { LANDED_DIR, loadHostFiles, readLanded } from './files';
+import { pluginSource } from './plugins';
+import { HOST_DOMAIN, HOST_ENV, HOST_FRAME, HOST_PORT, MAX_BODY_BYTES, PAGE_CSP, SANDBOX_DOMAIN, createHost, hostCommands, hostInfo, wallSign, wallVerify, type HostRequest } from './host';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(here, '../../..');
@@ -83,6 +92,19 @@ async function main() {
   check('health is open and says up', health.status === 200 && health.data.ok === true && health.data.shell === 'amberx-shell@1' && health.data.sha === 'abc1234');
   check('health says there is no database when none was given', health.data.database === 'not_available');
   check('health tells nothing else', Object.keys(health.data).sort().join() === '$axf,database,ok,sha,shell');
+
+  // which Dev Console this is: the live one, or the sandbox (AMBERX_SANDBOX=1, set only by deploy/install-sandbox.sh)
+  check('the live host is not the sandbox', hostInfo(() => undefined).sandbox === false && hostInfo(() => undefined).domain === HOST_DOMAIN);
+  const sbEnv: Record<string, string> = { AMBERX_SANDBOX: '1', AMBERX_DOMAIN: SANDBOX_DOMAIN, AMBERX_SHA: 'abc1234' };
+  check('the sandbox says it is', hostInfo((n) => sbEnv[n]).sandbox === true && hostInfo((n) => sbEnv[n]).domain === SANDBOX_DOMAIN);
+  check('a host name that is not one is not believed', hostInfo((n) => (n === 'AMBERX_DOMAIN' ? 'x y/z' : undefined)).domain === HOST_DOMAIN);
+  const hc = hostCommands((n) => sbEnv[n]);
+  check('the host has one command of its own, amberx.host, with a phrase', hc.length === 1 && hc[0].id === 'host' && (hc[0].phrases ?? []).length > 0);
+  const hcRun = (await hc[0].run({}, {} as never)) as Record<string, unknown>;
+  check('amberx.host answers the host name, sandbox or not and the commit, nothing else', JSON.stringify(Object.keys(hcRun).sort()) === '["domain","sandbox","sha"]' && hcRun.sandbox === true && hcRun.sha === 'abc1234');
+  const sbHost = createHost({ shell: createAmberxShell(), env: (n) => sbEnv[n] });
+  const sbHealth = JSON.parse((await sbHost.handle({ method: 'GET', url: '/api/health', headers: {} } as HostRequest)).body);
+  check('the sandbox\'s health says it is the sandbox', sbHealth.ok === true && sbHealth.sandbox === true);
   check('answers are never cached or indexed', health.headers['cache-control'] === 'no-store' && /noindex/.test(health.headers['x-robots-tag']));
 
   for (const path of ['/', '/api/shell', '/api/shell/run', '/api/shell/voice', '/anything']) {
@@ -148,6 +170,8 @@ async function main() {
   createAppRegistry({ shell: pageShell, store: () => null });
   // and its Settings button is the app settings' command
   createAppSettings({ shell: pageShell, assets: files.assets, store: () => null });
+  // and a tap on a piece in edit mode is edit mode's command
+  createAppEdit({ shell: pageShell, store: () => null });
   const pageHost = createHost({ shell: pageShell, env: (n) => envNow[n], now: () => NOW, page: files.page, assets: files.assets });
   const get = (url: string, headers: Record<string, string | undefined> = session()) => pageHost.handle({ method: 'GET', url, headers, body: '' } as HostRequest);
 
@@ -332,7 +356,9 @@ async function main() {
   check('by voice: "confirm uninstall dev console" does the same after installing it again', (await appPost('/api/shell/run', { command: 'amberx.app.install', args: { app: shipped.id } })).ok === true && (await appPost('/api/shell/voice', { text: 'confirm uninstall dev console' })).ok === true && (await registry.leftovers(shipped.id)).clean);
   check('a host with no app registry answers as before', view.data.appViews === undefined && view.data.available === undefined);
   check('the page draws the app menu, the nav and the Install button with the framework\'s controls', ['fx-menubar__btn', 'fx-menu__item', 'fx-nav__section', 'view.appViews', 'view.available', 'item.confirm'].every((w) => js.includes(w)));
-  check('the process installs the shipped apps from the registry at start', mainText.includes('createAppRegistry({ shell, catalog: files.apps })') && mainText.includes('apps.restore()'));
+  check('the process installs the shipped apps from the registry at start, with their plugins', mainText.includes('createAppRegistry({ shell, catalog: files.apps, loader })') && mainText.includes('apps.restore()'));
+  check('the process loads the plugin folders that ship through the shell\'s plugin loader', mainText.includes('createPluginLoader({ shell, source: pluginSource(files.plugins) })'));
+  check('the process adds the host\'s own command before any plugin asks it', mainText.includes('shell.extend(hostCommands(env))') && mainText.indexOf('shell.extend(hostCommands') < mainText.indexOf('apps.restore()'));
 
   /* ------------------------------------------------------------------ every app has a settings screen of its own */
   const rows = new Map<string, unknown>();
@@ -355,7 +381,7 @@ async function main() {
   sv = await setView();
   const devScreen = sv.appSettings[shipped.id];
   check('by voice: "dev console settings" opens the app\'s own settings screen in its window', setOpened.ok === true && setOpened.command === 'amberx.settings.open' && devScreen?.$axf === APP_SETTINGS_FRAME && devScreen.open === true && sv.workspace.focused === shipped.id, JSON.stringify(setOpened));
-  check('its first section is Appearance: Override axHub, then the preset themes (the starter skin for now)', devScreen.sections[0].id === 'appearance' && devScreen.sections[0].settings.map((s: { key: string }) => s.key).join() === `${APP_SETTING_KEYS.override},${APP_SETTING_KEYS.theme}` && devScreen.sections[0].settings[1].options.map((x: { id: string }) => x.id).join() === PRESET_SKINS.join() && PRESET_SKINS.join() === STARTER_SKIN);
+  check('its first section is Appearance: Override axHub, then the ten preset themes', devScreen.sections[0].id === 'appearance' && devScreen.sections[0].settings.map((s: { key: string }) => s.key).join() === `${APP_SETTING_KEYS.override},${APP_SETTING_KEYS.theme}` && devScreen.sections[0].settings[1].options.map((x: { id: string }) => x.id).join() === PRESET_SKINS.join() && PRESET_SKINS.length === 10 && !PRESET_SKINS.includes(STARTER_SKIN));
   check('it has the level toolbar', devScreen.levelBar === true && devScreen.levels.map((l: { label: string }) => l.label).join() === 'Simple,Basic,Developer,Administrator');
   const setCommands = new Map<string, { phrases: string[]; address: string }>(sv.commands.map((c: { id: string }) => [c.id, c]));
   const setPresses = [devScreen.close, ...devScreen.levels, ...devScreen.sections.flatMap((s: { reset?: unknown; settings: Array<{ flip?: unknown; options?: unknown[] }> }) => [...(s.reset ? [s.reset] : []), ...s.settings.flatMap((i) => [...(i.flip ? [i.flip] : []), ...(i.options ?? [])])])] as Array<{ command: string; address: string }>;
@@ -365,14 +391,14 @@ async function main() {
   const tapped2 = await setPost('/api/shell/run', devScreen.sections[0].settings[0].flip);
   sv = await setView();
   check('a flip of Override axHub is saved under the app\'s own owner on axHub, and nowhere else', tapped2.ok === true && settingRows().join() === `${appSettingsOwner(shipped.id)}/${APP_SETTINGS_DOC}` && JSON.stringify(rows.get(settingRows()[0])) === JSON.stringify({ [APP_SETTING_KEYS.override]: true }), settingRows().join());
-  check('the app now wears its own theme, and the page is told the look changed', sv.appLooks[shipped.id].skin.id === STARTER_SKIN && sv.appLooks[shipped.id].source === 'app' && sv.appSettings[shipped.id].skin === STARTER_SKIN && sv.lookKey.includes(`${shipped.id}=${STARTER_SKIN}`) && !sv.appLooks.notes);
+  check('the app now wears its own theme, and the page is told the look changed', sv.appLooks[shipped.id].skin.id === PRESET_SKINS[0] && sv.appLooks[shipped.id].source === 'app' && sv.appSettings[shipped.id].skin === PRESET_SKINS[0] && sv.lookKey.includes(`${shipped.id}=${PRESET_SKINS[0]}`) && !sv.appLooks.notes);
   // axHub names another skin: everything follows it but the window of the app that overrides
   rows.set(`${SHELL_STORE_OWNER}/${LOOK_DOC}`, { $axf: 'appearance@1', defaultSkin: { id: 'clinic' } });
   const css2 = await setCss();
   const scopeAt = css2.indexOf(`[data-axf-window="${shipped.id}"]`);
   const clinicBg = asset('color-theme', asset('skin', 'clinic').data.colorThemes.light).data.tokens.bg;
-  const starterBg = asset('color-theme', asset('skin', STARTER_SKIN).data.colorThemes.light).data.tokens.bg;
-  check('axHub\'s skin is drawn everywhere, and the overriding app\'s preset in its own window only', scopeAt > 0 && css2.slice(0, scopeAt).includes(`--fx-bg: ${clinicBg};`) && css2.slice(scopeAt).includes(`--fx-bg: ${starterBg};`) && !css2.slice(scopeAt).includes(':root') && !css2.includes('[data-axf-window="notes"]') && (await setView()).look.skin.id === 'clinic');
+  const ownBg = asset('color-theme', asset('skin', PRESET_SKINS[0]).data.colorThemes.light).data.tokens.bg;
+  check('axHub\'s skin is drawn everywhere, and the overriding app\'s preset in its own window only', scopeAt > 0 && css2.slice(0, scopeAt).includes(`--fx-bg: ${clinicBg};`) && css2.slice(scopeAt).includes(`--fx-bg: ${ownBg};`) && !css2.slice(scopeAt).includes(':root') && !css2.includes('[data-axf-window="notes"]') && (await setView()).look.skin.id === 'clinic');
   const followed = await setPost('/api/shell/voice', { text: 'follow axhub' });
   check('by voice: "follow axhub" switches it off: the row is gone and the window follows axHub again', followed.ok === true && followed.command === 'amberx.settings.follow' && settingRows().length === 0 && !(await setCss()).includes('data-axf-window') && JSON.stringify((await setView()).appLooks) === '{}');
   await setPost('/api/shell/run', { command: 'amberx.settings.override', args: { app: shipped.id, on: true } });
@@ -384,6 +410,126 @@ async function main() {
   check('the process gives every app its settings before the apps are installed', mainText.includes('createAppSettings({ shell, assets: files.assets })') && mainText.indexOf('createAppSettings(') < mainText.indexOf('createAppRegistry(') && mainText.includes('createHost({ shell, apps, settings,'));
   check('a host with no app settings answers as before', view.data.appSettings === undefined && view.data.appLooks === undefined && view.data.lookKey === undefined);
 
+  /* ------------------------------------------------------------------ edit mode: tap a piece, change it there */
+  // the same rows, with the listing the plugin loader asks for when a plugin's saved data is cleared
+  const editDb = { store: (owner: string) => ({ ...rowDb.store(owner), list: async (q: { prefix?: string } = {}) => ({ items: [...rows.keys()].filter((k) => k.startsWith(`${owner}/${q.prefix ?? ''}`)).map((k) => ({ path: k.slice(owner.length + 1) })) }) }) };
+  const editShell = createAmberxShell({ db: editDb as never });
+  const editSettings = createAppSettings({ shell: editShell, assets: files.assets });
+  const editApps = createAppRegistry({ shell: editShell, catalog: files.apps, loader: createPluginLoader({ shell: editShell, source: pluginSource(files.plugins) }) });
+  const editMode = createAppEdit({ shell: editShell, apps: editApps, settings: editSettings });
+  const editLand = createEditLand({ shell: editShell, edit: editMode, dir: LANDED_DIR, host: () => SANDBOX_DOMAIN });
+  await editApps.install(files.apps[0]);
+  const editHost = createHost({ shell: editShell, apps: editApps, settings: editSettings, edit: editMode, land: editLand, env: (n) => envNow[n], now: () => NOW, page: files.page, assets: files.assets });
+  const editView = async () => JSON.parse((await editHost.handle({ method: 'GET', url: '/api/shell', headers: session(), body: '' } as HostRequest)).body);
+  const editPost = async (url: string, body: unknown) => JSON.parse((await editHost.handle({ method: 'POST', url, headers: { ...session(), origin: `https://${HOST_DOMAIN}` }, body: JSON.stringify(body) } as HostRequest)).body);
+  const editRows = () => [...rows.keys()].filter((k) => k.endsWith(`/${EDIT_DOC}`)).sort();
+  const editAssetsNow = () => ((rows.get(`${appSettingsOwner(shipped.id)}/${EDIT_DOC}`) as { assets?: Array<{ type: string; data: Record<string, unknown> }> } | undefined)?.assets ?? []);
+  await editPost('/api/shell/run', { command: 'amberx.open', args: { app: shipped.id } });
+  let ev = await editView();
+  check('the shell says edit mode is off, with the button that flips it', ev.edit.$axf === EDIT_FRAME && ev.edit.on === false && ev.edit.toggle.command === `amberx.${EDIT_COMMANDS.on}` && ev.commands.some((c: { id: string }) => c.id === ev.edit.toggle.command) && ev.edit.apps[shipped.id].pieces.length === 0 && ev.edit.apps[shipped.id].bar === null);
+  const shippedNavNow = JSON.stringify(ev.appViews[shipped.id].nav.sections.map((x: { id: string; items: Array<{ id: string }> }) => [x.id, x.items.map((i) => i.id)]));
+  const flipped = await editPost('/api/shell/run', { command: ev.edit.toggle.command, args: ev.edit.toggle.args });
+  ev = await editView();
+  const devEdit = ev.edit.apps[shipped.id];
+  check('one press flips it on, and every piece of the open app can be tapped', flipped.ok === true && ev.edit.on === true && ev.edit.toggle.on === true && devEdit.bar.title === 'Edit mode'
+    && ['menu', 'menu-item', 'nav-section', 'nav-item', 'layout'].every((k) => devEdit.pieces.some((p: { kind: string }) => p.kind === k)), devEdit.pieces.map((p: { id: string }) => p.id).join(' '));
+  const editIds = new Set(ev.commands.map((c: { id: string }) => c.id));
+  check('every change on every piece is a registered command with an address', devEdit.pieces.every((p: { address: string; actions: Array<{ command: string; address: string }> }) => p.address && p.actions.every((a) => editIds.has(a.command) && a.address)));
+  const toolsPiece = devEdit.nav.sections.find((x: { label?: string }) => x.label === 'Tools').piece;
+  const pickedNow = await editPost('/api/shell/run', { command: `amberx.${EDIT_COMMANDS.pick}`, args: { app: shipped.id, piece: toolsPiece } });
+  ev = await editView();
+  check('a tap picks the piece, and the bar offers its changes', pickedNow.ok === true && ev.edit.picked.piece === toolsPiece && ev.edit.apps[shipped.id].bar.title === 'Editing: Tools section' && ev.edit.apps[shipped.id].bar.actions.some((a: { id: string }) => a.id === 'collapse') && editRows().length === 0);
+  const collapseAction = ev.edit.apps[shipped.id].bar.actions.find((a: { id: string }) => a.id === 'collapse');
+  const collapsedNow = await editPost('/api/shell/run', { command: collapseAction.command, args: collapseAction.args });
+  ev = await editView();
+  check('making a row collapse shows in the very next answer', collapsedNow.ok === true && ev.appViews[shipped.id].nav.sections.find((x: { label?: string }) => x.label === 'Tools').collapsed === true);
+  check('and is saved as an asset change in the app\'s row on axHub, and nowhere else', editRows().join() === `${appSettingsOwner(shipped.id)}/${EDIT_DOC}` && editAssetsNow().length === 1 && editAssetsNow()[0].type === 'nav-menu' && editAssetsNow().every((a) => validateAsset(a).ok));
+  const movedNow = await editPost('/api/shell/voice', { text: 'put the navigation on the right' });
+  ev = await editView();
+  check('the layout moves by voice', movedNow.ok === true && movedNow.command === `amberx.${EDIT_COMMANDS.nav}` && ev.edit.apps[shipped.id].layout.nav === 'right' && editAssetsNow().some((a) => a.type === 'layout' && a.data.nav === 'right') && editAssetsNow().every((a) => validateAsset(a).ok));
+  const firstMenu = ev.appViews[shipped.id].menu.menus[0].id;
+  const menuMoved = await editPost('/api/shell/run', { command: `amberx.${EDIT_COMMANDS.later}`, args: { app: shipped.id, piece: pieceIds.menu(firstMenu) } });
+  ev = await editView();
+  check('a menu moves, and the app menu the page draws is the edited one', menuMoved.ok === true && ev.appViews[shipped.id].menu.menus[1].id === firstMenu && editAssetsNow().some((a) => a.type === 'app-menu') && editAssetsNow().every((a) => validateAsset(a).ok));
+  const resetNow = await editPost('/api/shell/run', { command: `amberx.${EDIT_COMMANDS.resetAll}`, args: { app: shipped.id, confirm: true } });
+  ev = await editView();
+  check('Reset every edit puts the app back as it shipped and leaves no row', resetNow.ok === true && editRows().length === 0 && ev.edit.apps[shipped.id].changed === false && ev.appViews[shipped.id].menu.menus[0].id === firstMenu
+    && JSON.stringify(ev.appViews[shipped.id].nav.sections.map((x: { id: string; items: Array<{ id: string }> }) => [x.id, x.items.map((i) => i.id)])) === shippedNavNow);
+  await editPost('/api/shell/run', { command: `amberx.${EDIT_COMMANDS.nav}`, args: { app: shipped.id, side: 'top' } });
+
+  /* ---- the selection matrix: every logged tweak with a checkbox; land just the checked ones ---- */
+  const landRows = () => [...rows.keys()].filter((k) => k.includes(`/tables/${LAND_TABLE}/`)).sort();
+  ev = await editView();
+  const changesButton = ev.landing.apps[shipped.id].toggle;
+  check('the shell says each open app has a Changes button, and no matrix until it is pressed', ev.landing.$axf === LAND_FRAME && changesButton.command === `amberx.${LAND_COMMANDS.matrix}` && ev.commands.some((c: { id: string }) => c.id === changesButton.command) && ev.landing.apps[shipped.id].matrix === null);
+  await editPost('/api/shell/run', { command: changesButton.command, args: changesButton.args });
+  ev = await editView();
+  let matrix = ev.landing.apps[shipped.id].matrix;
+  check('pressed, the matrix lists every logged tweak with a checkbox that is a registered command', matrix.rows.length >= 4 && matrix.rows.filter((x: { landable: boolean }) => x.landable).every((x: { toggle: { command: string; address: string } }) => ev.commands.some((c: { id: string }) => c.id === x.toggle.command) && x.toggle.address) && matrix.checked === 0 && !matrix.bar.land, String(matrix.rows.length));
+  const topRow = matrix.rows.find((x: { change: string }) => x.change === 'nav');
+  const ticked = await editPost('/api/shell/run', { command: topRow.toggle.command, args: topRow.toggle.args });
+  ev = await editView();
+  matrix = ev.landing.apps[shipped.id].matrix;
+  check('a press on a checkbox checks that tweak, and Land is offered for just it', ticked.ok === true && matrix.checked === 1 && matrix.rows.find((x: { id: string }) => x.id === topRow.id).checked === true && matrix.bar.land.label === 'Land 1 change' && landRows().length === 0);
+  const landedNow = await editPost('/api/shell/voice', { text: 'land them' });
+  ev = await editView();
+  matrix = ev.landing.apps[shipped.id].matrix;
+  const landingRow = rows.get(landRows()[0] ?? '') as { state: string; from: string; files: Array<{ path: string; now: string | null; was: string | null }>; changes: Array<{ id: string }> } | undefined;
+  check('"land them" asks for the landing by voice: one row in the app\'s part of the store, nothing merged or written here', landedNow.ok === true && landedNow.command === `amberx.${LAND_COMMANDS.land}` && landRows().length === 1 && landRows()[0].startsWith(`${appSettingsOwner(shipped.id)}/`) && landingRow?.state === 'asked' && landingRow.from === SANDBOX_DOMAIN && landingRow.changes.length === 1, JSON.stringify(landedNow).slice(0, 300));
+  check('the landing is only the checked tweak: one layout asset, a file of the landed folder, valid', !!landingRow && landingRow.files.length === 1 && landingRow.files[0].path.startsWith(`${LANDED_DIR}/layout/`) && landingRow.files[0].was === null && validateAsset(JSON.parse(landingRow.files[0].now ?? 'null')).ok && JSON.parse(landingRow.files[0].now ?? 'null').data.nav === 'top');
+  check('the tweak stands as asked and the others are still to pick', matrix.rows.find((x: { id: string }) => x.id === topRow.id).state === 'asked' && matrix.rows.some((x: { state: string; landable: boolean }) => x.state === 'logged' && x.landable) && matrix.bar.cancel.command === `amberx.${LAND_COMMANDS.cancel}`);
+  check('the page draws the matrix with the framework\'s controls: check rows, chips and a toolbar of commands', ['view.landing?.apps', 'drawMatrix', 'fx-checkrow', "'fx-check'", 'fx-chip', 'landing?.toggle', "'data-axf-toolbar': `${w.app}-changes`", 'bar.land', 'bar.checkAll'].every((w) => js.includes(w)));
+  check('the process hands the landed tweaks to edit mode and the matrix to the host', mainText.includes('createEditLand({ shell, edit, dir: LANDED_DIR,') && mainText.includes('createHost({ shell, apps, settings, edit, land,'));
+  check('the landed folder ships in the image and holds only assets a landing writes', read('apps/devconsole/Dockerfile').includes('COPY apps/devconsole/assets ./landed') && read('apps/devconsole/Dockerfile.dockerignore').includes('!apps/devconsole/assets') && LANDED_DIR === 'apps/devconsole/assets'
+    && Array.isArray(files.landed) && files.landed.length === readLanded(resolve(ROOT, LANDED_DIR)).length && (files.landed as Array<{ type: string }>).every((a) => validateAsset(a).ok && (LAND_TYPES as readonly string[]).includes(a.type)));
+  const editGone = await editPost('/api/shell/run', { command: `${shipped.id}.uninstall`, args: { confirm: true } });
+  await editMode.idle();
+  await editLand.idle();
+  check('uninstalling the app removes its edits', editGone.ok === true && editRows().length === 0 && (await editMode.leftovers(shipped.id)).clean, `${JSON.stringify(editGone).slice(0, 300)} ${editRows().join()}`);
+  check('the page draws edit mode with the framework\'s controls: the bar, the pieces and the switch', ['view.edit?.toggle', 'drawEditBar', 'fx-arrange__item', 'fx-control-focus', 'data-axf-piece', "commands.get('amberx.edit.pick')", 'edited?.layout?.nav', 'showMenubar'].every((w) => js.includes(w)));
+  check('uninstalling the app removes its landings', landRows().length === 0 && (await editLand.leftovers(shipped.id)).clean);
+  check('the process switches edit mode on for every app', mainText.includes('createAppEdit({ shell, apps, settings, landed:') && mainText.includes('createHost({ shell, apps, settings, edit,'));
+  check('a host with no edit mode answers as before', view.data.edit === undefined && sv.edit === undefined);
+
+  /* ------------------------------------------------------------------ the skin preview: a preset tried on, every element on one screen */
+  const skinRows = new Map<string, unknown>();
+  const skinDb = { store: (owner: string) => ({ value: async (rel: string, fallback: unknown = null) => skinRows.get(`${owner}/${rel}`) ?? fallback, set: async (rel: string, data: unknown) => { skinRows.set(`${owner}/${rel}`, JSON.parse(JSON.stringify(data))); return null; }, delete: async (rel: string) => { skinRows.delete(`${owner}/${rel}`); return null; } }) };
+  const skinShell = createAmberxShell({ db: skinDb as never });
+  const skinSettings = createAppSettings({ shell: skinShell, assets: files.assets });
+  const skinApps = createAppRegistry({ shell: skinShell, catalog: files.apps });
+  await skinApps.restore();
+  const skinPreview = createSkinPreview({ shell: skinShell, assets: files.assets });
+  const skinHost = createHost({ shell: skinShell, apps: skinApps, settings: skinSettings, skins: skinPreview, env: (n) => envNow[n], now: () => NOW, page: files.page, assets: files.assets });
+  const skinView = async () => JSON.parse((await skinHost.handle({ method: 'GET', url: '/api/shell', headers: session(), body: '' } as HostRequest)).body);
+  const skinCss = async () => (await skinHost.handle({ method: 'GET', url: '/look.css?turn=2', headers: session(), body: '' } as HostRequest)).body;
+  const skinPost = async (url: string, body: unknown) => JSON.parse((await skinHost.handle({ method: 'POST', url, headers: { ...session(), origin: `https://${HOST_DOMAIN}` }, body: JSON.stringify(body) } as HostRequest)).body);
+  let kv = await skinView();
+  const key0 = kv.lookKey;
+  const rowsBefore = [...skinRows.keys()].sort().join();
+  check('the shell is told of the skin preview: closed, with the dock\'s Skins button and the skin in force', kv.skins?.$axf === SKIN_PREVIEW_FRAME && kv.skins.open === false && kv.skins.screen === null && kv.skins.toggle.command === `amberx.${SKIN_COMMANDS.open}` && kv.skins.inForce.id === STARTER_SKIN && kv.look.skin.id === STARTER_SKIN);
+  const skinTap = await skinPost('/api/shell/run', { command: kv.skins.toggle.command, args: kv.skins.toggle.args });
+  kv = await skinView();
+  check('a press on Skins opens the preview: the page wears the skin tried on, and is told the look changed', skinTap.ok === true && kv.skins.open === true && kv.skins.screen.skin.id === PRESET_SKINS[0] && kv.look.skin.id === PRESET_SKINS[0] && kv.look.source === 'preview' && kv.lookKey !== key0 && kv.skins.inForce.id === STARTER_SKIN);
+  check('/look.css is the skin tried on, as it ships', (await skinCss()) === lookCss(previewLook(files.assets, PRESET_SKINS[0]!, 'system')!) && (await skinCss()) !== lookCss(shellLook(files.assets, null)));
+  check('the preview holds every kind of element the step names', ['buttons', 'fields', 'tables', 'rows', 'menus', 'tabs', 'dialogs', 'toolbars', 'cards'].every((k) => Object.keys(kv.skins.screen.samples).includes(k)) && kv.skins.screen.skins.length === 10);
+  const skinSaid = await skinPost('/api/shell/voice', { text: 'preview the neon skin' });
+  const skinDark = await skinPost('/api/shell/voice', { text: 'preview in dark' });
+  kv = await skinView();
+  const neonDark = asset('color-theme', asset('skin', 'neon').data.colorThemes.dark).data.tokens.bg;
+  check('by voice: "preview the neon skin", then "preview in dark": the page wears Neon\'s dark side only', skinSaid.ok === true && skinSaid.command === `amberx.${SKIN_COMMANDS.show}` && skinDark.ok === true && kv.look.skin.id === 'neon' && kv.look.mode === 'dark' && (await skinCss()).includes(`--fx-bg: ${neonDark};`) && !(await skinCss()).includes('@media'));
+  check('nothing was saved by looking', [...skinRows.keys()].sort().join() === rowsBefore && !skinRows.has(`${SHELL_STORE_OWNER}/${LOOK_DOC}`));
+  const skinUsed = await skinPost('/api/shell/run', kv.skins.screen.bar.use);
+  check('Use saves the pick in axHub\'s appearance document, the shell\'s own row, and nowhere else', skinUsed.ok === true && [...skinRows.keys()].filter((k) => !rowsBefore.split(',').includes(k)).join() === `${SHELL_STORE_OWNER}/${LOOK_DOC}` && (skinRows.get(`${SHELL_STORE_OWNER}/${LOOK_DOC}`) as { skin: { id: string } }).skin.id === 'neon');
+  const skinShut = await skinPost('/api/shell/voice', { text: 'close the skin preview' });
+  kv = await skinView();
+  check('closing the preview puts the look in force back: now the skin that was picked, following the device', skinShut.ok === true && kv.skins.open === false && kv.look.skin.id === 'neon' && kv.look.source === 'axhub' && kv.look.mode === 'system' && (await skinCss()) === lookCss(shellLook(files.assets, skinRows.get(`${SHELL_STORE_OWNER}/${LOOK_DOC}`))));
+  const skinBack = await skinPost('/api/shell/voice', { text: 'back to the default skin' });
+  check('by voice: "back to the default skin" takes the pick away', skinBack.ok === true && (await skinView()).look.skin.id === STARTER_SKIN);
+  check('signed out nobody is shown a skin being tried on', (await skinHost.handle({ method: 'GET', url: '/api/shell', headers: { host: HOST_DOMAIN }, body: '' } as HostRequest)).status === 401);
+  check('the page draws the preview with the framework\'s controls: buttons, fields, a table, collapsible cards, a menu, tabs, a dialog, a toolbar and cards', ['drawSkins', 'view.skins?.toggle', 'data-axf-skin-preview', 'fx-btn--primary', 'fx-btn--danger', 'fx-field__input', 'fx-table', 'data-fx-collapsible', 'fx-menu__item', 'fx-tabs', 'fx-dialog__head', 'fx-backdrop', "role: 'toolbar', 'aria-label': 'Sample toolbar'", 'fx-card__actions', 'fx-note', 'fx-switch__input', 'fx-check'].every((x) => js.includes(x)));
+  check('the process gives the host the skin preview', mainText.includes('createSkinPreview({ shell, assets: files.assets })') && mainText.includes('createHost({ shell, apps, settings, edit, land, skins,'));
+  check('a host with no skin preview answers as before', sv.skins === undefined);
+
   const docker = read('apps/devconsole/Dockerfile');
   const instructions = docker.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#'));
   check('the image declares no volume', !instructions.some((l) => /^\s*VOLUME\b/i.test(l)));
@@ -392,6 +538,7 @@ async function main() {
   const ignore = read('apps/devconsole/Dockerfile.dockerignore').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
   check('the build context is closed, then opened for the host and the framework only', ignore[0] === '*' && ignore.filter((l) => l.startsWith('!')).every((l) => /^!(apps\/devconsole\/|framework\/(core|schemas|ui\/axf\.css)$)/.test(l) || LOOK_ASSET_TYPES.some((t) => l === `!framework/assets/${t}`)) && ignore.includes('**/*.env'));
 
+  check('the image carries the plugin folders: bundled, and as text for the contract check', instructions.filter((l) => l.trim() === 'COPY apps/devconsole/plugins ./plugins').length === 2 && ignore.includes('!apps/devconsole/plugins') && ignore.includes('**/*.test.ts'));
   check('the image carries the app manifest', instructions.includes('COPY apps/devconsole/app.manifest.json ./apps/devconsole.json') && ignore.includes('!apps/devconsole/app.manifest.json'));
   check('the image carries the page, the base stylesheet and every asset type of the look', /COPY apps\/devconsole\/index\.html apps\/devconsole\/main\.mjs framework\/ui\/axf\.css \.\/web\/$/m.test(docker) && LOOK_ASSET_TYPES.every((t) => instructions.includes(`COPY framework/assets/${t} ./assets/${t}`) && ignore.includes(`!framework/assets/${t}`)));
 

@@ -8,6 +8,8 @@
 !apps/devconsole/index.html
 !apps/devconsole/main.mjs
 !apps/devconsole/app.manifest.json
+!apps/devconsole/plugins
+!apps/devconsole/assets
 !framework/core
 !framework/schemas
 !framework/ui/axf.css
@@ -21,6 +23,9 @@
 !framework/assets/button
 !framework/assets/container
 !framework/assets/popup
+!framework/assets/dialog
+!framework/assets/context-menu
+!framework/assets/tab-group
 !framework/assets/toolbar
 !framework/assets/app-menu
 !framework/assets/nav-menu

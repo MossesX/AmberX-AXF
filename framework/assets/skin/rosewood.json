@@ -1,0 +1,45 @@
+{
+  "$axf": "asset@1",
+  "type": "skin",
+  "id": "rosewood",
+  "name": "Rosewood",
+  "version": "1.0.0",
+  "description": "Friendly rose: rosewood by day and crimson dusk after dark, rounded lounge controls and airy studio spacing.",
+  "author": "AmberX AXF",
+  "tags": [
+    "rose",
+    "friendly",
+    "rounded",
+    "skin",
+    "preset"
+  ],
+  "data": {
+    "layoutTheme": "studio-dock",
+    "colorTheme": "rosewood-light",
+    "colorThemes": {
+      "light": "rosewood-light",
+      "dark": "crimson-dusk"
+    },
+    "styleTheme": "soft-studio",
+    "behaviorTheme": "gentle",
+    "assets": {
+      "button": "lounge",
+      "container": "lounge",
+      "dialog": "lounge",
+      "popup": "lounge",
+      "tab-group": "lounge",
+      "context-menu": "compact-classic",
+      "toolbar": "standard-icons",
+      "typography": "standard",
+      "density": "standard",
+      "sizing": "standard"
+    },
+    "preview": {
+      "caption": "Friendly rosewood and crimson dusk with rounded controls."
+    },
+    "extras": {
+      "spacing": "compact"
+    },
+    "iconPack": "amberx-outline"
+  }
+}

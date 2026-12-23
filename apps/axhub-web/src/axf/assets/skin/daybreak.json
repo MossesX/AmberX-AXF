@@ -1,0 +1,45 @@
+{
+  "$axf": "asset@1",
+  "type": "skin",
+  "id": "daybreak",
+  "name": "Daybreak",
+  "version": "1.0.0",
+  "description": "Crisp and quick: fresh light by day and fresh dark after dark, flat material controls, pill tabs and fast motion.",
+  "author": "AmberX AXF",
+  "tags": [
+    "fresh",
+    "flat",
+    "quick",
+    "skin",
+    "preset"
+  ],
+  "data": {
+    "layoutTheme": "focus-top",
+    "colorTheme": "fresh-light",
+    "colorThemes": {
+      "light": "fresh-light",
+      "dark": "fresh-dark"
+    },
+    "styleTheme": "fresh",
+    "behaviorTheme": "snappy",
+    "assets": {
+      "button": "material-flow",
+      "container": "material-flow",
+      "dialog": "material-flow",
+      "popup": "material-flow",
+      "tab-group": "pills",
+      "context-menu": "compact-classic",
+      "toolbar": "standard-icons",
+      "typography": "standard",
+      "density": "standard",
+      "sizing": "standard"
+    },
+    "preview": {
+      "caption": "Crisp and quick: flat controls, pill tabs, fresh colours."
+    },
+    "extras": {
+      "spacing": "compact"
+    },
+    "iconPack": "pack-053"
+  }
+}

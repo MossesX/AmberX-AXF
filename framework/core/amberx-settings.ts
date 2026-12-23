@@ -10,9 +10,9 @@
  *                     Override axHub   off (the default) = the app wears the look axHub names, like everything else
  *                                      on the shell. On = the app wears the preset theme picked here, in its own
  *                                      window only.
- *                     Theme            the preset themes (`PRESET_SKINS`: the starter skin until the sandbox skins
- *                                      land; they join that list). Greyed out with a note while the look comes from
- *                                      axHub: it is one or the other.
+ *                     Theme            the preset themes (`PRESET_SKINS`: the ten skins the framework ships, each
+ *                                      light and dark). Greyed out with a note while the look comes from axHub: it
+ *                                      is one or the other.
  *   This screen     whether the level toolbar shows.
  *
  * Everything on the screen is a command of the shell (`amberx.settings.*`) with an address and spoken phrases, so it
@@ -25,7 +25,7 @@
  * Pure: no DOM, no React, no file system. Kotlin twin deferred (Android on hold, spec/PORTING.md).
  */
 import { DESKTOP_ADDRESS, findApp, windowAddress } from './amberx-desktop';
-import { STARTER_SKIN, skinShips, type LookAssets } from './amberx-look';
+import { skinShips, type LookAssets } from './amberx-look';
 import { ShellError, type AmberxShell, type ShellApp, type ShellCommandSpec, type ShellContext, type ShellStore, type ShellStoreSource } from './amberx-shell';
 import type { SettingsLevel } from './engines/settingsui';
 
@@ -35,10 +35,12 @@ export const appSettingsOwner = (appId: string) => `apps/${appId}`;
 /** The path that means "this owner's settings" (amberx-db@1: one row per key in `amberx_settings`). */
 export const APP_SETTINGS_DOC = 'settings.json';
 /**
- * The preset themes an app may pick, in the order they are offered: skins the host ships. The starter alone until the
- * sandbox skins land; they are added here and nowhere else.
+ * The preset themes an app may pick, in the order they are offered: the ten skins the framework ships for it
+ * (`framework/assets/skin/`), each with a light and a dark side. The skin preview (amberx-skin-preview@1) tries the
+ * same ten on. A preset is added here and nowhere else. The starter is not one of them: it is what the shell wears
+ * until axHub names a skin, and what an app wears while it follows axHub and none is named.
  */
-export const PRESET_SKINS: readonly string[] = Object.freeze([STARTER_SKIN]);
+export const PRESET_SKINS: readonly string[] = Object.freeze(['harbor', 'meadow', 'sandstone', 'rosewood', 'arctic', 'daybreak', 'sage', 'coral', 'terminal', 'neon']);
 export const APP_SETTING_KEYS = Object.freeze({ override: 'appearance.override', theme: 'appearance.theme', level: 'level', levelBar: 'levelBar' } as const);
 /** The level a settings screen opens at until one is picked. */
 export const APP_SETTINGS_LEVEL: SettingsLevel = 'basic';

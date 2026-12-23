@@ -21,7 +21,8 @@
  */
 import { normalizeAppearance } from './engines/appearance';
 import { normalizeIconPack } from './engines/brand-rules.mjs';
-import { appMenuStyle, buttonStyle, containerStyle, navMenuStyle, popupStyle, toolbarStyle } from './engines/components';
+import { componentTokenDefaults } from './engines/component-tokens.mjs';
+import { appMenuStyle, buttonStyle, containerStyle, contextMenuStyle, dialogStyle, navMenuStyle, popupStyle, tabGroupStyle, toolbarStyle } from './engines/components';
 import { LAYOUT_VIEWPORTS, layoutVars, normalizeLayout } from './engines/layout';
 import { navStyleOutput } from './engines/navstyle';
 import { scaleThemeVars } from './engines/scale';
@@ -37,7 +38,7 @@ export const HUB_DEFAULT_THEME = Object.freeze({ styleTheme: 'hub', colorTheme: 
 /** Where the shell reads axHub's appearance@1 document, relative to its part of the store. */
 export const LOOK_DOC = 'appearance.json';
 /** The asset types a look is compiled from; a host loads these and no others. */
-export const LOOK_ASSET_TYPES = Object.freeze(['skin', 'color-theme', 'style-theme', 'layout', 'typography', 'density', 'sizing', 'button', 'container', 'popup', 'toolbar', 'app-menu', 'nav-menu', 'nav-style', 'icon-pack'] as const);
+export const LOOK_ASSET_TYPES = Object.freeze(['skin', 'color-theme', 'style-theme', 'layout', 'typography', 'density', 'sizing', 'button', 'container', 'popup', 'dialog', 'context-menu', 'tab-group', 'toolbar', 'app-menu', 'nav-menu', 'nav-style', 'icon-pack'] as const);
 /** How the dock (the desktop's one toolbar) is drawn when the skin picks no toolbar asset: icons with their labels, the engine's own density and surface. */
 export const DOCK_TOOLBAR_STYLE = Object.freeze({ variant: 'icons-labels' } as const);
 /**
@@ -81,8 +82,11 @@ export interface ShellLook {
   $axf: typeof LOOK_FRAME;
   /** the skin in force */
   skin: { id: string; name: string };
-  /** who named it: axHub's document, the app itself (its Override axHub switch), or nobody (the starter the shell ships) */
-  source: 'axhub' | 'app' | 'starter';
+  /**
+   * who named it: axHub's document, the app itself (its Override axHub switch), the skin preview (amberx-skin-preview@1:
+   * the skin being tried on, until the preview is closed), or nobody (the starter the shell ships)
+   */
+  source: 'axhub' | 'app' | 'preview' | 'starter';
   /** `system` follows the device; a colour pick inside the skin pins its scheme */
   mode: LookMode;
   /** the colour theme of each scheme */
@@ -150,8 +154,13 @@ export function shellLook(assets: LookAssets, appearance: unknown = null, own: s
   const button = slot('button');
   const container = slot('container');
   const popup = slot('popup');
+  const dialog = slot('dialog');
+  const contextMenu = slot('context-menu');
   const controls = [
     button ? buttonStyle(button as never) : null, container ? containerStyle(container as never) : null, popup ? popupStyle(popup as never) : null,
+    dialog ? dialogStyle(dialog as never) : null, contextMenu ? contextMenuStyle(contextMenu as never) : null,
+    // every row of tabs: the skin's tab-group asset, the engine's own underline where it names none
+    tabGroupStyle(slot('tab-group') as never),
     toolbarStyle((slot('toolbar') ?? DOCK_TOOLBAR_STYLE) as never),
     // an app's menu bar and nav, inside its window
     appMenuStyle((slot('app-menu') ?? APP_MENU_STYLE) as never), navMenuStyle((slot('nav-menu') ?? APP_NAV_STYLE) as never), navStyleOutput(slot('nav-style') ?? {}),
@@ -195,6 +204,14 @@ const SAFE_NAME = /^--fx-[a-z0-9-]+$/;
 const block = (vars: VarMap, scheme?: LookScheme): string =>
   [...Object.entries(vars).filter(([k, v]) => SAFE_NAME.test(k) && SAFE_VALUE.test(v)).map(([k, v]) => `${k}: ${v};`), ...(scheme ? [`color-scheme: ${scheme};`] : [])].join(' ');
 
+/**
+ * What a scoped look sets besides its variables. The page's text colour and font are set on the body from the look
+ * on the root and inherited as they were worked out there, and the grid and tab tokens (component-tokens@1) default
+ * to the root's colours the same way; a window that wears another skin names them again, so they are worked out from
+ * its own colours.
+ */
+const SCOPE_INHERITED = 'color: var(--fx-text); font-family: var(--fx-font); font-size: var(--fx-font-size);';
+
 /** Where an app's own look applies: its window, as a port marks it (`data-axf-window="<app id>"`). */
 export const windowScope = (appId: string): string => `[data-axf-window="${appId}"]`;
 const SAFE_SCOPE = /^\[data-axf-window="[a-z][a-z0-9-]*"\]$/;
@@ -210,12 +227,23 @@ const SAFE_SCOPE = /^\[data-axf-window="[a-z][a-z0-9-]*"\]$/;
 export function lookCss(look: ShellLook, o: { scope?: string } = {}): string {
   if (o.scope !== undefined && !SAFE_SCOPE.test(o.scope)) return '';
   const at = o.scope ?? ':root';
-  const { base, light, dark } = look.vars;
-  const out = [`/* ${LOOK_FRAME}: skin ${look.skin.id} (${look.source}), ${look.mode}${o.scope ? `, ${o.scope}` : ''} */`, `${at} { ${block(base)} }`];
+  const { light, dark } = look.vars;
+  // in a scope the component tokens are named again under the skin's own (a style theme that sets one still wins)
+  const base = o.scope ? { ...componentTokenDefaults(), ...look.vars.base } : look.vars.base;
+  const out = [`/* ${LOOK_FRAME}: skin ${look.skin.id} (${look.source}), ${look.mode}${o.scope ? `, ${o.scope}` : ''} */`, `${at} { ${block(base)}${o.scope ? ` ${SCOPE_INHERITED}` : ''} }`];
   if (look.mode === 'dark') out.push(`${at} { ${block(dark, 'dark')} }`);
   else out.push(`${at} { ${block(light, 'light')} }`);
   if (look.mode === 'system') out.push(`@media (prefers-color-scheme: dark) { ${at} { ${block(dark, 'dark')} } }`);
   return `${out.join('\n')}\n`;
+}
+
+/**
+ * A skin tried on (amberx-skin-preview@1): the skin whole, as it ships, pinned to one scheme or following the device.
+ * Null when the host does not ship it whole. Nothing of axHub's document is applied: it is the skin itself.
+ */
+export function previewLook(assets: LookAssets, skinId: string, mode: LookMode = 'system'): ShellLook | null {
+  if (!skinShips(assets, skinId)) return null;
+  return { ...shellLook(assets, null, skinId), source: 'preview', mode: mode === 'light' || mode === 'dark' ? mode : 'system' };
 }
 
 /** What a page needs to know of the look without its variables (those are the stylesheet's). */

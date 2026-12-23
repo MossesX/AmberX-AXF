@@ -5,6 +5,8 @@
  *                         still runs; anything that would save answers `not_available`.
  *   AMBERX_WALL_SECRET, AMBERX_TRUST_WALL=1   axHub's sign-in wall (see host.ts). Without them nobody is let in.
  *   PORT (7310), AMBERX_SHA (the commit the image was started from; shown by /api/health)
+ *   AMBERX_DOMAIN, AMBERX_SANDBOX=1   the host name it serves, and whether it is the sandbox (sandbox.amberxai.com, run
+ *                         off a test copy of the repo by deploy/install-sandbox.sh); `amberx.host` says both
  *
  * All of it comes from the installer's env file (`deploy/install-devconsole.sh`), never from the image. The process
  * writes no file: the container's file system is read-only and it has no volume. The page and the assets its look is
@@ -13,10 +15,15 @@
 import { createServer } from 'node:http';
 import { createAmberxDb, type AmberxSql } from '../../../framework/core/amberx-db';
 import { createAppRegistry } from '../../../framework/core/amberx-apps';
+import { createAppEdit } from '../../../framework/core/amberx-edit';
+import { createEditLand } from '../../../framework/core/amberx-edit-land';
 import { createAppSettings } from '../../../framework/core/amberx-settings';
+import { createSkinPreview } from '../../../framework/core/amberx-skins';
 import { createAmberxShell } from '../../../framework/core/amberx-shell';
-import { loadHostFiles } from './files';
-import { HOST_ENV, HOST_PORT, MAX_BODY_BYTES, createHost, type HostRequest } from './host';
+import { createPluginLoader } from '../../../framework/core/amberx-plugin-loader';
+import { LANDED_DIR, loadHostFiles } from './files';
+import { HOST_ENV, HOST_PORT, MAX_BODY_BYTES, createHost, hostCommands, hostInfo, type HostRequest } from './host';
+import { pluginSource } from './plugins';
 
 const env = (name: string): string | undefined => process.env[name];
 const log = (line: string) => console.log(`[devconsole] ${new Date().toISOString()} ${line}`);
@@ -43,18 +50,35 @@ async function main() {
   const sql = await openDatabase();
   const shell = createAmberxShell({ db: sql ? createAmberxDb({ sql }) : null });
   const files = loadHostFiles();
-  log(`page, ${files.assetCount} look assets and ${files.apps.length} app manifest(s) read`);
+  log(`page, ${files.assetCount} look assets, ${files.apps.length} app manifest(s), ${files.plugins.length} plugin folder(s) and ${files.landed.length} landed tweak asset(s) read`);
+  const info = hostInfo(env);
+  if (info.sandbox) log(`this is the sandbox (${info.domain}): a test copy of the repo with its own database`);
+  const extended = shell.extend(hostCommands(env));
+  if (!extended.ok) log(`the host's own command could not be added: ${extended.message}`);
   // Apps are manifests (amberx-app@1). The ones that ship are installed on a first start; after that the list saved in
-  // Postgres says which are installed, so an uninstalled app stays away. No plugin folder ships yet, so there is no
-  // plugin loader here: a plugin a manifest names is reported as not available.
+  // Postgres says which are installed, so an uninstalled app stays away. Their plugins are the folders that ship
+  // (amberx-plugin@1): the loader checks each one's contract and loads it when its app is installed; one that is not
+  // there or is refused is reported as not available and the app installs without it.
+  const loader = createPluginLoader({ shell, source: pluginSource(files.plugins) });
   // Every app gets a settings screen (amberx-app-settings@1): Appearance with the preset themes and Override axHub,
   // saved as rows in Postgres. Made before the apps are installed, so each app's menu has its Settings entry.
   const settings = createAppSettings({ shell, assets: files.assets });
-  const apps = createAppRegistry({ shell, catalog: files.apps });
+  const apps = createAppRegistry({ shell, catalog: files.apps, loader });
   const restored = await apps.restore();
   if (restored.ok) log(`apps installed: ${(restored.installed as string[]).join(', ') || 'none'}${(restored.refused as unknown[]).length ? ` (${(restored.refused as unknown[]).length} refused)` : ''}`);
   else log(`apps could not be restored: ${restored.message}`);
-  const host = createHost({ shell, apps, settings, env, page: files.page, assets: files.assets });
+  for (const a of apps.apps()) for (const m of a.missing) log(`${a.id}: plugin ${m.plugin} is ${m.code} (${m.message})`);
+  // Edit mode (amberx-edit@1): flip it on, tap a piece of an app's screen and change it there. Each change is an
+  // asset change, a row in Postgres under the app's own owner; nothing is built and nothing is written here.
+  // The tweaks that were landed (asset@1 documents that came with the image) are how the apps ship.
+  const edit = createAppEdit({ shell, apps, settings, landed: () => files.landed });
+  // The selection matrix (amberx-edit-landing@1): every logged tweak with a checkbox; the checked ones are asked to
+  // land as a row in Postgres. The VPS's landing tick opens the pull request; nothing is merged or written from here.
+  const land = createEditLand({ shell, edit, dir: LANDED_DIR, host: () => hostInfo(env).domain });
+  // The skin preview (amberx-skin-preview@1): the ten preset skins tried on with every element on one screen. Which
+  // one is tried on is the running shell's; a pick is one row in Postgres (axHub's appearance document).
+  const skins = createSkinPreview({ shell, assets: files.assets });
+  const host = createHost({ shell, apps, settings, edit, land, skins, env, page: files.page, assets: files.assets });
 
   const server = createServer((req, res) => {
     const chunks: Buffer[] = [];

@@ -1,0 +1,45 @@
+{
+  "$axf": "asset@1",
+  "type": "skin",
+  "id": "sage",
+  "name": "Sage",
+  "version": "1.0.0",
+  "description": "Swiss grid: sage paper by day and graphite mint after dark, hard edges, outlines instead of shadows, bold headings and tight rows.",
+  "author": "AmberX AXF",
+  "tags": [
+    "swiss",
+    "grid",
+    "tight",
+    "skin",
+    "preset"
+  ],
+  "data": {
+    "layoutTheme": "data-grid",
+    "colorTheme": "sage-paper",
+    "colorThemes": {
+      "light": "sage-paper",
+      "dark": "graphite-mint"
+    },
+    "styleTheme": "swiss",
+    "behaviorTheme": "precise",
+    "assets": {
+      "button": "swiss-grid",
+      "container": "swiss-grid",
+      "dialog": "swiss-grid",
+      "popup": "swiss-grid",
+      "tab-group": "swiss-grid",
+      "context-menu": "compact-classic",
+      "toolbar": "text-commands",
+      "typography": "compact",
+      "density": "compact",
+      "sizing": "compact"
+    },
+    "preview": {
+      "caption": "Swiss grid in sage and graphite mint: hard edges, tight rows."
+    },
+    "extras": {
+      "spacing": "tight"
+    },
+    "iconPack": "amberx-outline"
+  }
+}

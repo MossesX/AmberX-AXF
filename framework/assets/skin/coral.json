@@ -1,0 +1,45 @@
+{
+  "$axf": "asset@1",
+  "type": "skin",
+  "id": "coral",
+  "name": "Coral",
+  "version": "1.0.0",
+  "description": "Made for fingers: coral studio by day and nebula after dark, big rounded touch targets, roomy rows and gentle motion.",
+  "author": "AmberX AXF",
+  "tags": [
+    "touch",
+    "rounded",
+    "roomy",
+    "skin",
+    "preset"
+  ],
+  "data": {
+    "layoutTheme": "kiosk",
+    "colorTheme": "coral-studio",
+    "colorThemes": {
+      "light": "coral-studio",
+      "dark": "nebula"
+    },
+    "styleTheme": "soft-touch",
+    "behaviorTheme": "touch",
+    "assets": {
+      "button": "touch-friendly",
+      "container": "touch-friendly",
+      "dialog": "touch-friendly",
+      "popup": "touch-friendly",
+      "tab-group": "touch-friendly",
+      "context-menu": "touch-large",
+      "toolbar": "touch-dock",
+      "typography": "standard",
+      "density": "roomy",
+      "sizing": "touch"
+    },
+    "preview": {
+      "caption": "Big rounded touch targets in coral and nebula."
+    },
+    "extras": {
+      "spacing": "regular"
+    },
+    "iconPack": "pack-021"
+  }
+}

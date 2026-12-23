@@ -13,10 +13,16 @@ here changes the old one.
 | App registration (install, uninstall, each app's nav and app menu) | `framework/core/amberx-apps.ts` |
 | What ships in the image and is read at start (the page, `axf.css`, the look's assets) | `server/files.ts` |
 | The look (amberx-look@1: the starter skin, light and dark) | `framework/core/amberx-look.ts`, `framework/assets/skin/amberx-starter.json` |
+| The ten preset skins and the skin preview (amberx-skin-preview@1) | `framework/assets/skin/`, `framework/core/amberx-skins.ts` |
 | Process (Postgres pool, the shell, one port) | `server/main.ts` |
 | Image | `Dockerfile` (context: the repo root), `Dockerfile.dockerignore` |
 | Installer (container, routing, wall, database) | `deploy/install-devconsole.sh` |
-| Tests | `server/host.test.ts`, `framework/core/amberx-apps.test.ts`, `deploy/dryrun/devconsole.sh` |
+| Plugins it ships (amberx-plugin@1), loaded through the shell's plugin loader | `plugins/<folder>/`, `server/plugins.ts` |
+| The sandbox (sandbox.amberxai.com, off a test copy of the repo) | `plugins/sandbox/`, `deploy/install-sandbox.sh` |
+| The sandbox gate (nothing merges until Brett approved that commit in the sandbox) | `plugins/sandbox/`, `deploy/sandbox-gate.mjs`, `.github/workflows/merge-gate.yml`, `deploy/branch-protection.mjs` |
+| Edit mode (tap a piece of a screen and change it there; saved as asset changes) | `framework/core/amberx-edit.ts` |
+| The selection matrix (check the logged tweaks, land just those through CI) | `framework/core/amberx-edit-land.ts`, `deploy/devconsole-land.mjs`, landed assets in `assets/` |
+| Tests | `server/host.test.ts`, `framework/core/amberx-edit.test.ts`, `plugins/sandbox/sandbox.test.ts`, `framework/core/amberx-apps.test.ts`, `deploy/dryrun/devconsole.sh`, `deploy/dryrun/sandbox.sh` |
 
 ## What it answers
 
@@ -27,7 +33,9 @@ here changes the old one.
 - `GET /api/health`: up, and whether the shell has its database
 - `GET /api/shell`: the desktop, its windows and dock (`workspace`), the installed apps, every command (id,
   console-control@1 address, spoken phrases), the engine ids and the look in force; also each open app's own nav
-  and app menu (`appViews`) and the apps that can be installed (`available`)
+  and app menu (`appViews`) and the apps that can be installed (`available`); edit mode (`edit`): each open app's screen as edited and,
+  while it is on, the pieces that can be tapped and the bar of changes; the selection matrix (`landing`): each open
+  app's Changes button and, while it shows, every logged tweak with its checkbox
 - `POST /api/shell/run` `{ "command": "…", "args": {…} }`: run a command
 - `POST /api/shell/voice` `{ "text": "…" }`: run what was said
 
@@ -93,8 +101,78 @@ runs on the second; by voice, "uninstall notes" says what will go and "confirm u
 Which apps are installed is one row in the shell's part of the store on axHub (`apps.json`). The manifests that ship
 in the image (this app's own) are installed on a first start; after that the saved list decides, so an uninstalled
 app stays away until it is installed again. A plugin a manifest names that is not there is reported as not available
-and the app installs without it. No plugin folder ships in this image yet, so the Dev Console app has an empty nav
-and a menu of itself and its window.
+and the app installs without it. The plugin folders ship in the image (`plugins/`): the loader checks each one's
+contract before its code (bundled from its `index.ts`) runs. The Dev Console app's one plugin today is the Sandbox.
+
+## The sandbox
+
+sandbox.amberxai.com is a second Dev Console: the same image, built from a **test copy of the repo** on the VPS, with its
+own container (`devconsole-sandbox`), router, database (`amberx_sandbox`), state and cron. Nothing done in it touches
+anything live: the copy can never push (its push address is a dead one), the live checkout is only read, and the live
+container and database are never named. axHub's sign-in wall is the same (hub admins only).
+
+The **Sandbox** plugin (Tools → Sandbox in the Dev Console's nav) drives it from either Dev Console:
+
+| Say | Command | What it does |
+| --- | --- | --- |
+| "sandbox" / "open the sandbox" | `sandbox.open` | where the sandbox is, whether this is it, the reset waiting or last done |
+| "is this the sandbox" | `sandbox.where` | asks the host (`amberx.host`: host name, sandbox or not, commit) |
+| "reset the sandbox" / "reset the sandbox from <branch>" | `sandbox.reset` | asks for a fresh test copy (the branch in its settings, `main` by default) |
+| "cancel the sandbox reset" | `sandbox.cancel` | takes back a reset the VPS has not started |
+| "sandbox history" / "clear the sandbox history" | `sandbox.history` / `sandbox.clear` | the resets asked and what came of them |
+
+A reset is a row in the plugin's own table on axHub (`plugins/sandbox`, table `requests`). Every 5 minutes
+`deploy/install-sandbox.sh --tick` runs the oldest one asked in either database: it makes the copy again from that
+branch (the live checkout's fetched copy of it), rebuilds the sandbox with the live installer and writes back
+`running`, then `done` with the commit or `failed` with why. The sandbox's database is kept across resets.
+
+Install once on the VPS: `sudo bash deploy/install-sandbox.sh` (needs the A record `sandbox` → the VPS in the
+amberxai.com zone). By hand: `--reset [branch]`, `--check`.
+
+### Approve or deny before anything merges (the sandbox gate)
+
+Nothing merges into main until Brett approved that exact commit in the sandbox (sandbox-gate@1). Every build goes
+through it, screens or not, emergency or not, and no build has to ask.
+
+| Say | Command | What it does |
+| --- | --- | --- |
+| "what needs my approval" / "what is waiting" | `sandbox.waiting` | the build in the sandbox now: what changed in plain words, the proof it works (its CI checks), how many are queued |
+| "approve" / "approve it" | `sandbox.approve` | yes to that build: that exact commit merges and ships live |
+| "deny" / "deny it because <note>" | `sandbox.deny` | no, with an optional note: a different version comes back and asks again |
+| "approval history" / "what did i approve" | `sandbox.reviews` | every build asked, and what he said |
+
+1. **Every pull request is asked.** Every 5 minutes the gate's tick on the VPS (`deploy/sandbox-gate.mjs --tick`)
+   gives every open pull request into main a row for its head commit in the plugin's `reviews` table (the sandbox's
+   own database). One at a time, oldest first, it puts the build in the sandbox: the test copy is made again from the
+   build's own branch and the sandbox is rebuilt, so what runs there is the build's real code.
+2. **Parked.** The row is `showing` until Brett answers. Nothing runs while it waits: no time cap, no build slot, no
+   runner, no tokens. A build with nothing on screen says so and shows what changed and the proof it works instead.
+3. **Approve and deny count only in the sandbox**, and only while the sandbox runs the very commit of that build
+   (the host's own commit is compared), so what he approves is what he is looking at. The plugin writes his answer
+   into the row and does nothing else.
+4. **Approved:** the tick signs the answer with the gate's key and sends it to GitHub. `merge-gate.yml` checks the
+   signature and sets the commit status `Sandbox approval (Brett)` on that commit; the tick then merges that exact
+   commit (GitHub refuses if the branch moved) as soon as CI is green too, and the live installers ship main as always.
+5. **Denied:** the status says so and his note is written on the pull request. A different version is a new commit on
+   the branch; it gets its own row (round 2, with what he said) and comes back to the sandbox, until he approves.
+6. **If the code has to change to merge** (main moved on, a conflict, CI red), the new commit has no approval: it goes
+   back to the sandbox and is asked again. An approval never carries over to another commit.
+
+Why no build can skip it: main's ruleset requires that status from GitHub Actions, with no bypass
+(`deploy/branch-protection.mjs`). Only `merge-gate.yml` writes it; it starts on `repository_dispatch` only, so it
+always runs main's copy and never a build branch's; and it writes success only for an answer signed with the gate's
+key, which is on the VPS (root only, `/etc/devconsole-sandbox/gate.key`). GitHub holds only the public half (the
+repository variable `SANDBOX_GATE_PUBKEY`), which can check an answer and never make one.
+
+Switch it on, once, on the VPS: `sudo node deploy/sandbox-gate.mjs --install` (makes the key, publishes its public
+half, writes the cron line), then `node deploy/branch-protection.mjs apply --yes` (Brett only: makes the status
+required). `--check` says what is waiting. `GATE_MERGE=off` leaves the merge itself to the repo's merge queue.
+
+Known gaps: the phone is not buzzed when a build starts waiting (ask "what needs my approval"); the build that was
+denied is told on its pull request and by the commit status, and whatever builds the next version has to read it
+there; with the branch required to be up to date, a merge makes every other approved build update its branch and come
+back for a new approval; a build that edits `.github/workflows` could write a status of its own from its branch, so the
+review calls such a build out ("Careful: it changes the CI workflows") and that change is one to read before approving.
 
 ## App settings
 
@@ -108,8 +186,8 @@ it: an app is installed and the screen is there, inside its window. It opens fro
   - **Override axHub** (off by default): off, the app wears the look axHub names, like everything on the shell. On, the
     app wears the preset theme picked below, in its own window only (`/look.css` carries it for
     `[data-axf-window="<app>"]`).
-  - **Theme**: the preset themes (`PRESET_SKINS`: the starter skin until the sandbox skins land; they join that list
-    and nothing else changes). Greyed out with a note while the look comes from axHub: it is one or the other.
+  - **Theme**: the ten preset themes (`PRESET_SKINS`, see Skins below), each with a light and a dark side. Greyed out
+    with a note while the look comes from axHub: it is one or the other.
   - **Restore to default**: the app follows axHub again and its pick is forgotten.
 - **This screen**: whether the level toolbar shows.
 
@@ -119,7 +197,7 @@ it: an app is installed and the screen is there, inside its window. It opens fro
 | "close notes settings" / "close settings" | `amberx.settings.close` | Back |
 | "override axhub" / "override axhub for notes" | `amberx.settings.override` | the Override axHub switch |
 | "follow axhub" / "follow axhub for notes" | `amberx.settings.follow` | the same switch, off |
-| "use the starter theme" | `amberx.settings.theme` | a theme card |
+| "use the harbor theme" | `amberx.settings.theme` | a theme card |
 | "reset appearance" | `amberx.settings.reset` | Restore to default |
 | "settings level simple" | `amberx.settings.level` | the level toolbar |
 | "hide the level toolbar" / "show the level toolbar" | `amberx.settings.levelbar` | the Level toolbar switch |
@@ -131,9 +209,117 @@ removes its rows. Which settings screen is open is the running shell's, like its
 Not in this step: a plugin's own settings as further sections of its app's screen (they answer to
 "<plugin> settings" as before), and the level editor.
 
+## Edit mode
+
+Flip it on (the dock's **Edit** button, or say "edit mode"), tap any piece of an open app's screen and change it right
+there (amberx-edit@1, `framework/core/amberx-edit.ts`). The change shows at once; nothing is built or deployed.
+
+| Tap | What can be changed |
+| --- | --- |
+| a menu of the menu bar | move it left or right, rename it, hide it |
+| an item of a menu (its menu opens when it is picked) | move it up or down, rename it, hide it |
+| a section of the nav | make it collapse, move it up or down, rename it |
+| an entry of the nav | move it up or down, rename it, hide it |
+| the screen (the layout) | the navigation on the left, the right or the top; show or hide the menu bar |
+| a section of the settings screen | make it collapse |
+
+What can be tapped is outlined; the piece picked is tinted and the **edit bar** under the window's title names it and
+holds a button per change that works on it, and only those. A hidden piece cannot be tapped, so the bar lists a
+**Show** for each. **Put it back** returns one piece to how the app shipped it, **Reset every edit** (pressed twice)
+the whole app, **Done** leaves edit mode. While edit mode is on a tap on a piece picks it instead of running it; the
+window's own buttons and the dock work as always. A section made to collapse stays folded when edit mode is off: a
+press on its name (or **Show**) opens it until the page is loaded again.
+
+**Saved as asset changes.** Each change is an asset@1 document of the framework's own types, kept in the app's part
+of the store on axHub (one row in Postgres, `assets.json` under `apps/<app id>`) and nowhere else:
+
+| Asset | Holds |
+| --- | --- |
+| `layout` `default-<app>-layout` | where the nav sits, whether the menu bar shows |
+| `app-menu` `default-<app>-appmenu` | the order, names and hidden parts of the app's menus |
+| `nav-menu` `default-<app>-nav` | the order, names, collapsed sections and hidden entries of its nav |
+| `container` `default-<app>-settings-<section>` | a section that collapses |
+
+Only what was changed is in them, so an item an app gains later still shows. Every asset passes the framework's
+validator before it is saved. A piece put back has no asset, an app with no edit has no row, and uninstalling the app
+removes its row. Nothing changes while edit mode is off.
+
+| Say | Command | On the page |
+| --- | --- | --- |
+| "edit mode" / "edit mode off" | `amberx.edit.on` / `amberx.edit.off` | the dock's Edit, the bar's Done |
+| "edit the tools section" | `amberx.edit.pick` | a tap on a piece |
+| "what can i edit" | `amberx.edit.pieces` | (the pieces, and the asset changes saved) |
+| "collapse it" / "collapse the tools section" / "expand it" | `amberx.edit.collapse` / `amberx.edit.expand` | Collapse / Expand |
+| "move it up" / "move the window menu left" / "move it down" | `amberx.edit.earlier` / `amberx.edit.later` | Move up, left / Move down, right |
+| "rename it to reports" / "rename tools to utilities" | `amberx.edit.rename` | the name field and Rename |
+| "hide it" / "hide the share menu" / "show the share menu" | `amberx.edit.hide` / `amberx.edit.show` | Hide / Show |
+| "put the navigation on the right" | `amberx.edit.nav` | Navigation left / right / top |
+| "hide the menu bar" / "show the menu bar" | `amberx.edit.menubar` | Hide / Show the menu bar |
+| "put it back" | `amberx.edit.reset` | Put it back |
+| "reset the edits", then "confirm reset the edits" | `amberx.edit.reset-all` | Reset every edit (press twice) |
+| "what changed" / "list the changes" | `amberx.edit.changes` | (the change log, latest first) |
+
+A command that names no app means the app on top; one that names no piece means the piece picked. On a phone the nav
+is a strip above the screen whatever the layout says (the stylesheet's own rule for a narrow screen).
+
+Every tweak is logged as its own change (`amberx-edit-change@1`): one row per tweak in the app's `changes` table in
+Postgres on axHub (`apps/<app id>`, `tables/changes/<id>.json`) saying what changed (the piece, the change, how it was
+and how it is), on which screen (the app's own or its settings) and when. A press that changes nothing logs nothing; a
+reset of every edit is logged too and keeps the log; uninstalling the app removes it. `amberx.edit.changes` reads it
+(`limit`, 50 unless asked, 500 at most). The page draws the log as the selection matrix below.
+
+### The selection matrix: land just the tweaks you check
+
+**Changes** on the edit bar (or "selection matrix") lists every logged tweak of the app, latest first, each with a
+checkbox (amberx-edit-landing@1, `framework/core/amberx-edit-land.ts`). Check any combination and press **Land N
+changes**: only the checked tweaks are landed. They are made again, in the order they were made, on the app as it
+ships, so nothing of an unchecked tweak comes along (rename a section and collapse it, land only the rename, and it
+ships renamed and open).
+
+| Say | Command | On the page |
+| --- | --- | --- |
+| "selection matrix" / "changes to land" | `amberx.edit.matrix` | Changes on the edit bar |
+| "check number 2" / "check renamed tools" / "check all" | `amberx.edit.check` | a row's checkbox, Check all |
+| "uncheck number 2" / "uncheck all" | `amberx.edit.uncheck` | a row's checkbox, Uncheck all |
+| "land them" / "land the checked changes" | `amberx.edit.land` | Land N changes |
+| "did it land" / "landings" | `amberx.edit.landings` | (each row's chip: Logged, Asked to land, On a branch, In CI #n, Landed #n) |
+| "cancel the landing" | `amberx.edit.land-cancel` | Cancel the landing (until the VPS starts it) |
+| "close the matrix" | `amberx.edit.matrix-close` | Close, or Changes again |
+
+How a pick lands, and why nothing merges without CI:
+
+1. **Land** writes one row in the app's `landings` table in Postgres on axHub (`apps/<app id>`,
+   `tables/landings/<id>.json`): the picked tweaks and the files they come to. The files are asset@1 documents under
+   `apps/devconsole/assets/<type>/<id>.json` (`layout`, `app-menu`, `nav-menu`, `container`), each with what main
+   holds now and what it will hold. The console writes no file, runs no git and merges nothing.
+2. Every 5 minutes the VPS's landing tick (`deploy/devconsole-land.mjs --tick`, installed by `install-devconsole.sh`
+   as `/etc/cron.d/devconsole-land`) takes the oldest landing asked in either Dev Console (live or sandbox), checks
+   it again (only those paths, only this app's assets, written exactly as a landing writes them), makes branch
+   `land/<app>-<id>` from a fresh main in its own clone and opens a pull request. If main no longer holds what the
+   console thought, it stops: update that console and pick again.
+3. CI runs on the pull request like on any other. Its `amberx-edit-land` check validates every landed asset in the
+   repo with the framework's validator, and `devconsole-host` runs the host with them. The merge queue merges it only
+   when CI passed. The tick never merges; it writes back `ci` with the pull request, then `merged` with the commit or
+   `failed` with why.
+4. The next image carries the landed assets (`/app/landed`), and they are how the app ships: every later edit is made
+   on top of them, **Put it back** returns to them, and an edit can still change them (a section that ships collapsed
+   can be opened again; the navigation that ships on the right can be put on the left).
+
+A reset has nothing of its own to land and has no checkbox. A tweak in a landing that is on its way or merged cannot
+be picked again; one whose landing failed or was cancelled can. One landing of an app at a time. Which boxes are
+checked is the running shell's, like the piece picked; uninstalling the app removes its landings.
+
+Known gaps: after a landing merges, the console it was picked on still holds the same tweaks as its own edits (they
+read the same; **Reset every edit** clears them). A piece a landing hid ships hidden and is no longer offered in edit
+mode. The landing tick needs GitHub through the token broker on the VPS; without it a landing ends `failed` with why.
+
+Not in this step: dragging a piece (a move is one place at a time), moving an item into another menu, editing the
+desktop's own tiles and dock (they have their own commands above), and the edited menu in what "<app> menu" and
+"<app> navigation" answer by voice (they still say the menu as shipped; the screen shows the edited one).
+
 ## The look
 
-The shell ships one skin, the starter (`amberx-starter`): plain, made of axHub's default theme (the Hub style theme
+The shell starts on one skin, the starter (`amberx-starter`): plain, made of axHub's default theme (the Hub style theme
 and the Hub Night colours, the two assets every app inherits from axHub) with paper greys for the light scheme. The
 host compiles it with the framework's engines (theme, scale, layout, components) into `/look.css`; the page sets no
 colour, size or font of its own. It follows the device's light / dark setting. Icons are the glyphs of the skin's
@@ -143,6 +329,61 @@ app's menu bar and nav with its app-menu, nav-menu and nav-style (the engines' o
 axHub says which skin is in force: the host reads the appearance@1 document from the shell's part of the store
 (`appearance.json`, a row in Postgres). Its hub-wide skin wins, then its default skin; with no document, or a skin
 this image does not ship, the starter is drawn. A colour theme picked inside the skin pins that scheme.
+
+## Skins
+
+Ten preset skins ship with the framework (`framework/assets/skin/`), each a whole look with a light and a dark colour
+theme. They are the preset themes every app offers in its Appearance settings (`PRESET_SKINS`), and the ones the skin
+preview tries on. No two share a colour theme or a style theme.
+
+| Skin | Light / dark | Style | In a line |
+| --- | --- | --- | --- |
+| Harbor | Harbor / Deep Ocean | Enterprise | crisp business blue |
+| Meadow | Meadow / Forest Night | Humanist | calm reading green, serif headings, roomy lines |
+| Sandstone | Sandstone / Amber Ember | Executive | warm, soft and generous |
+| Rosewood | Rosewood Light / Crimson Dusk | Soft Studio | friendly rose, rounded controls |
+| Arctic | Arctic Daylight / Aurora Night | Glass Pro | frosted glass, floating shadows |
+| Daybreak | Fresh Light / Fresh Dark | Fresh | flat and quick, pill tabs |
+| Sage | Sage Paper / Graphite Mint | Swiss | hard edges, outlines, tight rows |
+| Coral | Coral Studio / Nebula | Soft Touch | big rounded touch targets |
+| Terminal | Linen Slate / Graphite Lime | Sharp Terminal | square, mono, dense |
+| Neon | Glacier / Neon Tide | Geometric | pill shapes, glowing edges, chip tabs |
+
+**The skin preview** (amberx-skin-preview@1, `framework/core/amberx-skins.ts`): the dock's **Skins** button, or say
+"skins". While it is open the whole page wears the skin being tried on, as it ships: the desktop, the dock and every
+window that follows axHub. The preview itself is drawn on the desktop (the windows are put away) and shows every kind
+of element on one screen, the same specimens under every skin: text, buttons, fields, a table, collapsible rows,
+menus, tabs, a dialog, a toolbar and cards. **Device / Light / Dark** shows either side of the skin from any device.
+Closing it puts back the look in force. Nothing is saved by looking.
+
+**Use <skin>** picks the skin tried on: it becomes the shell-wide skin in axHub's appearance@1 document (one row in
+Postgres, the shell's part of the store, `appearance.json`), so the shell and every app that follows axHub wear it.
+**Back to the default** takes the pick away. An app that should wear a different one picks it in its own settings
+(Override axHub, above).
+
+| Say | Command | On the page |
+| --- | --- | --- |
+| "skins" / "skin preview" | `amberx.skins.open` | the dock's Skins |
+| "close the skin preview" | `amberx.skins.close` | Close, the dock's Skins again |
+| "preview the terminal skin" | `amberx.skins.show` | a skin's card |
+| "next skin" / "previous skin" | `amberx.skins.next` / `amberx.skins.previous` | Next / Previous |
+| "preview in dark" / "preview in light" / "preview in device" | `amberx.skins.scheme` | Device / Light / Dark |
+| "use this skin" / "use the coral skin" | `amberx.skins.use` | Use <skin> |
+| "back to the default skin" | `amberx.skins.reset` | Back to the default |
+| "list the skins" | `amberx.skins.list` | (the ten, the one tried on, the one in force) |
+| "sample tab settings" | `amberx.skins.tab` | a sample tab |
+| "sample row network" | `amberx.skins.row` | a collapsible row's Expand / Collapse |
+| "open the view sample menu" / "close the sample menu" | `amberx.skins.menu` | a sample menu |
+| "open the sample dialog" / "close the sample dialog" | `amberx.skins.dialog` | Open it as a dialog / Close |
+| "press the sample button" | `amberx.skins.press` | any specimen button (it says what was pressed; nothing changes) |
+
+Which skin is tried on, which side, and which specimen is open is the running shell's, like its windows: everyone
+looking at this Dev Console sees the same preview, and a restart starts with it closed.
+
+Known gaps: an app that wears its own preset inside a window still gets the page's button, card, tab and dialog
+*variants* where two skins disagree (the stylesheet keys those off the nearest and the root attribute alike); its
+colours, type, spacing and corners are its own. The status chips' tones are the framework's and read plain in every
+skin today. The specimen fields can be typed in, and keep nothing.
 
 ## Who gets in
 
@@ -161,6 +402,11 @@ repo or the image.
 ```bash
 npx -y tsx apps/devconsole/server/host.test.ts        # the host: who gets in, what it answers, the page and the look, nothing stored
 npx -y tsx framework/core/amberx-apps.test.ts         # app registration: a manifest in, everything of it out again
+npx -y tsx framework/core/amberx-edit.test.ts         # edit mode: pick a piece, change it, saved as asset changes on axHub
+npx -y tsx framework/core/amberx-skins.test.ts        # the ten preset skins, and the preview that tries them on
+npx -y tsx framework/core/amberx-edit-land.test.ts    # the selection matrix: check tweaks, land just those; every landed asset in the repo is valid
+node deploy/devconsole-land.test.mjs                  # the landing tick against a stand-in origin: a branch and a pull request, never a merge
+node deploy/sandbox-gate.test.mjs                     # the sandbox gate: every build asked and parked, only the approved commit merges, only a signed answer is recorded
 bash deploy/dryrun/devconsole.sh                      # the installer against fakes; changes nothing
 sudo bash deploy/install-devconsole.sh --check        # on the VPS: read-only checks
 sudo bash deploy/install-devconsole.sh                # on the VPS: build, (re)start, log the deploy

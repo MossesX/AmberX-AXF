@@ -15,7 +15,7 @@ fail() { echo "  ✗ $*" >&2; [ ! -f "$T/out.log" ] || sed 's/^/      /' "$T/out
 # A stand-in checkout: the real installer and deploy helpers, placeholders for the shell (the checks only look for files).
 mkdir -p "$T/axf/deploy" "$T/axf/framework/deploy" "$T/axf/framework/core" "$T/axf/apps/devconsole/server" "$T/axf/.axf-console" \
   "$T/stubs" "$T/state" "$T/cron" "$T/fake"
-cp "$DIR/deploy/install-devconsole.sh" "$T/axf/deploy/"
+cp "$DIR/deploy/install-devconsole.sh" "$DIR/deploy/devconsole-land.mjs" "$T/axf/deploy/"
 cp "$DIR/framework/deploy/axf-deploy.sh" "$T/axf/framework/deploy/"
 touch "$T/axf/apps/devconsole/Dockerfile" "$T/axf/apps/devconsole/server/main.ts" "$T/axf/framework/core/amberx-shell.ts"
 HUB_SECRET='hubhubhubhubhubhubhubhubhubhubhubhubhubhub'
@@ -70,7 +70,7 @@ inst() {  # inst [ENV=VALUE …] -- [installer args…]: output in $T/out.log, d
   : > "$T/calls.log"
   env -u AXF_WALL -u AXF_WALL_SECRET -u AXF_WALL_HUB -u DOMAIN -u NAME -u AXF_DEPLOY_WHO -u AXF_DATA_DB -u AXF_DATA_NET -u AXF_DATA_PG_ADMIN \
     PATH="$T/stubs:$PATH" CALLS="$T/calls.log" FAKE="$T/fake" DEVCONSOLE_DRY=1 AXF_DIR="$T/axf" \
-    DEVCONSOLE_STATE_DIR="$T/state/devconsole" DEVCONSOLE_CRON_DIR="$T/cron" DEVCONSOLE_LOG="$T/update.log" DEVCONSOLE_HEALTH_WAIT=2 \
+    DEVCONSOLE_STATE_DIR="$T/state/devconsole" DEVCONSOLE_CRON_DIR="$T/cron" DEVCONSOLE_LOG="$T/update.log" DEVCONSOLE_LAND_LOG="$T/land.log" DEVCONSOLE_HEALTH_WAIT=2 \
     AXF_DEPLOY_LOG="$T/deploys.jsonl" "${envs[@]}" \
     bash "$T/axf/deploy/install-devconsole.sh" "$@" > "$T/out.log" 2>&1
 }
@@ -94,7 +94,7 @@ ok "stops with nothing changed: no proxy, no data network, no Postgres, no wall 
 
 inst -- --check || fail "--check failed with everything in place"
 called "[build]" && fail "--check built the image"
-[ ! -e "$E" ] && [ ! -e "$T/cron/devconsole" ] && [ ! -e "$T/fake/sql" ] || fail "--check wrote files"
+[ ! -e "$E" ] && [ ! -e "$T/cron/devconsole" ] && [ ! -e "$T/cron/devconsole-land" ] && [ ! -e "$T/fake/sql" ] || fail "--check wrote files"
 ok "--check reads only"
 inst FAKE_DNS=0 -- --check || fail "--check failed because the DNS record is not there yet"
 grep -q "points to 'nothing'" "$T/out.log" || fail "no DNS record: not said"
@@ -141,6 +141,9 @@ ok "the old console: no docker command names it, its wall secret is only read, i
 grep -qxF "*/5 * * * * root bash $T/axf/deploy/install-devconsole.sh --if-changed >> $T/update.log 2>&1" "$T/cron/devconsole" || fail "cron line"
 [ "$(stat -c %a "$T/cron/devconsole")" = 644 ] || fail "cron mode"
 ok "cron: --if-changed every 5 minutes"
+grep -qxE "\*/5 \* \* \* \* root flock -n /run/devconsole-land\.lock [^ ]*node $T/axf/deploy/devconsole-land\.mjs --tick >> $T/land\.log 2>&1" "$T/cron/devconsole-land" || fail "landing tick cron line: $(cat "$T/cron/devconsole-land" 2>/dev/null)"
+[ "$(stat -c %a "$T/cron/devconsole-land")" = 644 ] || fail "landing tick cron mode"
+ok "cron: the landing tick every 5 minutes (it opens pull requests; it never merges)"
 [ "$(wc -l < "$T/deploys.jsonl")" = 1 ] || fail "deploy log: not one record"
 grep -q '"target":"devconsole","sha":"0123456789abcdef0123456789abcdef01234567".*"who":"install".*"state":"done"' "$T/deploys.jsonl" || fail "deploy-log record"
 ok "deploy-log@1: one record, target devconsole, done"

@@ -1,0 +1,47 @@
+# The merge gate (sandbox-gate@1): nothing merges into main until Brett approved that exact commit in the sandbox.
+#
+# Main's ruleset requires the commit status "Sandbox approval (Brett)" from GitHub Actions on every pull request
+# (deploy/branch-protection.mjs). This workflow is the only thing that writes it, and it writes it only for an answer
+# the VPS signed with the gate's key after Brett approved or denied the build in the sandbox, by tap or by voice
+# (deploy/sandbox-gate.mjs; apps/devconsole/plugins/sandbox).
+#
+# - It runs on `repository_dispatch` only, so it always runs from main: a build cannot change the gate in its own
+#   branch, and no push, pull request or manual run starts it.
+# - The answer names the repository, the pull request, the commit, what Brett said and when, and is signed (ed25519).
+#   The private key is on the VPS, root only. The repository variable SANDBOX_GATE_PUBKEY holds the public half, which
+#   can check an answer and never make one. No secret is used here.
+# - The status goes on that commit only. Any new commit on the branch has no status: it is blocked again until it has
+#   been back in the sandbox and approved.
+# - Until an answer comes the required status is simply missing, which blocks the merge with no time cap and with
+#   nothing running: a build that waits on Brett costs no runner and no build slot.
+name: Merge gate
+
+on:
+  repository_dispatch:
+    types: [sandbox-review]
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+
+concurrency:
+  group: merge-gate-${{ github.event.client_payload.pr }}
+  cancel-in-progress: false
+
+jobs:
+  record:
+    # not the name of the required status: that one is written on the build's commit by the step below
+    name: Record the sandbox answer
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Check the signed answer and write the status
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SANDBOX_GATE_PUBKEY: ${{ vars.SANDBOX_GATE_PUBKEY }}
+          GATE_PAYLOAD: ${{ toJSON(github.event.client_payload) }}
+        run: node deploy/sandbox-gate.mjs --record
