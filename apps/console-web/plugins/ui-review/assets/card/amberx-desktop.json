@@ -1,0 +1,39 @@
+{
+  "$axf": "asset@1",
+  "type": "card",
+  "id": "ui-review-amberx-desktop",
+  "name": "AmberX desktop review",
+  "version": "1.0.0",
+  "description": "UI Review on Home: the AmberX desktop mockups (desktop of app icons, app windows, dock) and where Brett's review of them stands. The desktop build waits until one is approved.",
+  "author": "AmberX AXF (amberx-desktop)",
+  "tags": [
+    "home",
+    "plugin-home",
+    "amberx",
+    "amberx-desktop"
+  ],
+  "data": {
+    "title": "AmberX desktop review",
+    "icon": "box",
+    "source": {
+      "kind": "command",
+      "plugin": "ui-review",
+      "command": "items"
+    },
+    "path": "items",
+    "where": {
+      "group.name": "AmberX desktop"
+    },
+    "view": "list",
+    "fields": {
+      "title": "name",
+      "subtitle": "screen",
+      "badge": "status"
+    },
+    "refresh": {
+      "kind": "live"
+    },
+    "limit": 8,
+    "size": "m"
+  }
+}
