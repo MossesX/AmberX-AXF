@@ -24,6 +24,11 @@
  * framework's asset validator before it is saved. A piece put back as it was has no asset; an app with no change has
  * no row. Uninstalling the app removes its row (`leftovers` says what stayed).
  *
+ * Every tweak is also logged as its own change (`amberx-edit-change@1`): one row per tweak in the app's `changes`
+ * table in the same part of Postgres (`apps/<app id>`, `tables/changes/<id>.json`), saying what changed (the piece,
+ * the change, how it was and how it is), on which screen, and when. A press that changes nothing logs nothing. The
+ * log is read with `amberx.edit.changes` (latest first) and goes with the app when it is uninstalled.
+ *
  * Everything is a command of the shell (`amberx.edit.*`) with an address and spoken phrases, so it works by voice,
  * REST and MCP the same way it works by a tap. A command that names no app means the app on top; one that names no
  * piece means the piece picked. Whether edit mode is on and which piece is picked is the running shell's, like its
@@ -44,8 +49,21 @@ export const EDIT_DOC = 'assets.json';
 export const EDIT_COMMANDS = Object.freeze({
   on: 'edit.on', off: 'edit.off', pick: 'edit.pick', pieces: 'edit.pieces', collapse: 'edit.collapse', expand: 'edit.expand',
   earlier: 'edit.earlier', later: 'edit.later', rename: 'edit.rename', hide: 'edit.hide', show: 'edit.show',
-  nav: 'edit.nav', menubar: 'edit.menubar', reset: 'edit.reset', resetAll: 'edit.reset-all',
+  nav: 'edit.nav', menubar: 'edit.menubar', reset: 'edit.reset', resetAll: 'edit.reset-all', changes: 'edit.changes',
 } as const);
+/** One logged tweak: its own row in the app's `changes` table on axHub. */
+export const EDIT_CHANGE_FRAME = 'amberx-edit-change@1';
+/** The table an app's tweaks are logged in, in its part of the store (`apps/<app id>`). */
+export const EDIT_CHANGES_TABLE = 'changes';
+const CHANGES_PREFIX = `tables/${EDIT_CHANGES_TABLE}/`;
+/** Where one logged tweak is kept, relative to the app's part of the store. */
+export const editChangePath = (id: string) => `${CHANGES_PREFIX}${id}.json`;
+/** How many changes `amberx.edit.changes` answers when no number is asked for, and the most it answers. */
+export const EDIT_CHANGES_LIMIT = 50;
+export const EDIT_CHANGES_MAX = 500;
+/** The tweaks that are logged (the edit commands that change something). */
+export const EDIT_CHANGE_KINDS = Object.freeze(['collapse', 'expand', 'earlier', 'later', 'rename', 'hide', 'show', 'nav', 'menubar', 'reset', 'reset-all'] as const);
+export type EditChangeKind = (typeof EDIT_CHANGE_KINDS)[number];
 /** The event told when an app's screen was edited (`amberx.app.edited`: `{ app, assets }`). */
 export const EDIT_EVENT = 'app.edited';
 /** Where an app's nav may sit (the layout asset's own `nav` values). */
@@ -178,7 +196,37 @@ export interface EditViews {
 /** What an app's screens are before any edit: what the app registry and the settings made of its manifest. */
 export interface EditBase { nav: AppNav | null; menu: AppMenu | null; sections: Array<{ id: string; label: string }> }
 
-export interface EditLeftovers { id: string; clean: boolean; picked: boolean; /** a row still saved (null = no store here to hold one) */ saved: boolean | null }
+export interface EditLeftovers {
+  id: string; clean: boolean; picked: boolean;
+  /** a row still saved (null = no store here to hold one) */
+  saved: boolean | null;
+  /** logged changes still saved (null = no store here to hold any) */
+  changes: number | null;
+}
+
+/** How a piece stood before or after a tweak: only what a tweak can change. */
+export interface EditPieceState { label?: string; hidden?: boolean; collapsed?: boolean; /** where it stands among its siblings, from 1 */ position?: number; nav?: NavSide; showMenubar?: boolean }
+
+/** One logged tweak: what changed, on which screen, when. */
+export interface EditChange {
+  $axf: typeof EDIT_CHANGE_FRAME;
+  /** the row's id: sorts in the order the tweaks were made */
+  id: string;
+  /** when, ISO 8601 (UTC) */
+  at: string;
+  app: string;
+  /** the screen the piece is on: the app's own screen, or its settings */
+  screen: { id: 'app' | 'settings'; label: string; address: string };
+  /** the piece that was changed; null for a reset of every edit */
+  piece: { id: string; kind: EditPieceKind; name: string; address: string } | null;
+  change: EditChangeKind;
+  /** in plain words: "Renamed Tools section to Utilities" */
+  summary: string;
+  from: EditPieceState | null;
+  to: EditPieceState | null;
+  /** the asset changes this tweak wrote or removed */
+  assets: Array<{ type: EditAsset['type']; id: string; saved: boolean }>;
+}
 
 export interface AppEdit {
   readonly frame: typeof EDIT_FRAME;
@@ -192,6 +240,8 @@ export interface AppEdit {
   view(appId: string): Promise<AppEditView | null>;
   /** every open app's screen as edited, as a port draws it */
   views(windows: ReadonlyArray<{ app: string; pinned?: boolean; maximized?: boolean }>): Promise<EditViews>;
+  /** an app's logged tweaks, latest first (`limit`: the latest so many; none given = all of them) */
+  changes(appId: string, limit?: number): Promise<EditChange[]>;
   leftovers(appId: string): Promise<EditLeftovers>;
   /** resolves once nothing is being removed in the background */
   idle(): Promise<void>;
@@ -467,9 +517,70 @@ export function appEditView(app: { id: string; label: string }, base: EditBase, 
 /** Every piece of an app's screen, whatever edit mode says (what commands work on). */
 const allPieces = (app: { id: string; label: string }, base: EditBase, edits: AppEdits) => appEditView(app, base, edits, { on: true, picked: null }).pieces;
 
+/* ================================================================== one logged tweak (pure) */
+
+/** How a piece stands under some edits: only what a tweak can change. */
+export function pieceState(pieces: ReadonlyArray<EditPiece>, piece: EditPiece, edits: AppEdits): EditPieceState | null {
+  if (piece.kind === 'layout') return { nav: edits.layout.nav ?? APP_LAYOUT.nav, showMenubar: edits.layout.showMenubar !== false };
+  const now = pieces.find((p) => p.id === piece.id);
+  if (!now) return null;
+  if (now.kind === 'section') return { label: now.label, collapsed: now.collapsed };
+  const at = parsePiece(now.id)!;
+  const siblings = pieces.filter((p) => p.kind === now.kind && (at.item === null || parsePiece(p.id)?.group === at.group));
+  return { label: now.label, hidden: now.hidden, collapsed: now.collapsed, position: siblings.findIndex((p) => p.id === now.id) + 1 };
+}
+
+const assetsDiffer = (a: EditAsset[], b: EditAsset[]) => JSON.stringify(a) !== JSON.stringify(b);
+
+/**
+ * The log row of one tweak, or null when the tweak changed nothing. Pure: `id` and `at` are handed in.
+ */
+export function editChange(o: { id: string; at: string; app: { id: string; label: string }; base: EditBase; was: AppEdits; now: AppEdits; change: EditChangeKind; piece?: EditPiece | null }): EditChange | null {
+  const { app, base, was, now, change } = o;
+  const before = editAssets(app, was);
+  const after = editAssets(app, now);
+  if (!assetsDiffer(before, after)) return null;
+  const text = (a?: EditAsset) => (a ? JSON.stringify(a) : '');
+  const ids = [...new Set([...before, ...after].map((a) => a.id))];
+  const assets = ids.filter((id) => text(before.find((a) => a.id === id)) !== text(after.find((a) => a.id === id)))
+    .map((id) => { const a = after.find((x) => x.id === id); return { type: (a ?? before.find((x) => x.id === id)!).type, id, saved: !!a }; });
+  const piece = o.piece ?? null;
+  const from = piece ? pieceState(allPieces(app, base, was), piece, was) : null;
+  const to = piece ? pieceState(allPieces(app, base, now), piece, now) : null;
+  const name = piece?.name ?? app.label;
+  const summary = ((): string => {
+    switch (change) {
+      case 'collapse': return `Made ${name} collapse`;
+      case 'expand': return `Opened ${name} again`;
+      case 'earlier': case 'later': return `Moved ${name} ${piece?.kind === 'menu' ? (change === 'earlier' ? 'left' : 'right') : change === 'earlier' ? 'up' : 'down'}`;
+      case 'rename': return `Renamed ${name} to ${to?.label ?? ''}`.trim();
+      case 'hide': return `Hid ${name}`;
+      case 'show': return `Showed ${name} again`;
+      case 'nav': return `Put the navigation of ${app.label} on the ${to?.nav ?? APP_LAYOUT.nav}`;
+      case 'menubar': return `${to?.showMenubar === false ? 'Hid' : 'Showed'} the menu bar of ${app.label}`;
+      case 'reset': return `Put ${name} back as it shipped`;
+      default: return `Reset every edit of ${app.label}`;
+    }
+  })();
+  const settings = piece?.kind === 'section';
+  return {
+    $axf: EDIT_CHANGE_FRAME, id: o.id, at: o.at, app: app.id,
+    screen: settings ? { id: 'settings', label: `${app.label} settings`, address: settingsAddress(app.id) } : { id: 'app', label: app.label, address: windowAddress(app.id) },
+    piece: piece ? { id: piece.id, kind: piece.kind, name: piece.name, address: piece.address } : null,
+    change, summary, from, to, assets,
+  };
+}
+
+/** A saved row read back as a logged tweak, or null when it is not one. */
+export function editChangeOf(raw: unknown): EditChange | null {
+  if (!isObj(raw) || raw.$axf !== EDIT_CHANGE_FRAME || typeof raw.id !== 'string' || typeof raw.at !== 'string' || typeof raw.app !== 'string') return null;
+  if (!isObj(raw.screen) || !(EDIT_CHANGE_KINDS as readonly unknown[]).includes(raw.change)) return null;
+  return raw as unknown as EditChange;
+}
+
 /* ================================================================== edit mode */
 
-export function createAppEdit(o: { shell: AmberxShell; apps?: AppRegistry | null; settings?: AppSettings | null; store?: ShellStoreSource }): AppEdit {
+export function createAppEdit(o: { shell: AmberxShell; apps?: AppRegistry | null; settings?: AppSettings | null; store?: ShellStoreSource; /** the clock a logged tweak is stamped by (the host's, unless a test hands one in) */ now?: () => Date }): AppEdit {
   const { shell } = o;
   const { cleanPhrase } = shell.engines.get('console-control-voice');
 
@@ -514,6 +625,45 @@ export function createAppEdit(o: { shell: AmberxShell; apps?: AppRegistry | null
     if (assets.length) await s.set(EDIT_DOC, { $axf: EDIT_FRAME, app: app.id, assets });
     else if ((await s.value(EDIT_DOC, null)) !== null) await s.delete(EDIT_DOC);
     return assets;
+  };
+
+  /* ---------------- the log: one row per tweak ---------------- */
+
+  const clock = o.now ?? (() => new Date());
+  let seq = 0;
+  /** A row id that sorts in the order tweaks are made: the time to the millisecond, then a count for the same one. */
+  const stamp = () => {
+    const when = clock();
+    seq = (seq + 1) % 10000;
+    return { at: when.toISOString(), id: `${String(when.getTime()).padStart(14, '0')}-${String(seq).padStart(4, '0')}` };
+  };
+  /** The path of every logged tweak of an app, oldest first; none where the store cannot list. */
+  const changePaths = async (appId: string): Promise<string[]> => {
+    const s = store(appId) as ShellStore & { list?: (opts?: { prefix?: string; after?: string }) => Promise<{ items: Array<{ path: string }>; next: string }> };
+    if (typeof s.list !== 'function') return [];
+    const out: string[] = [];
+    let after = '';
+    for (;;) {
+      const page = await s.list({ prefix: CHANGES_PREFIX, ...(after ? { after } : {}) });
+      for (const i of page.items) out.push(i.path);
+      if (!page.next || page.next === after) break;
+      after = page.next;
+    }
+    return out.sort();
+  };
+  const changes = async (appId: string, limit?: number): Promise<EditChange[]> => {
+    await clearing;
+    try {
+      const paths = (await changePaths(appId)).reverse();
+      const n = limit === undefined ? paths.length : Math.max(0, Math.floor(limit));
+      const s = store(appId);
+      const out: EditChange[] = [];
+      for (const p of paths.slice(0, n)) { const c = editChangeOf(await s.value(p, null)); if (c) out.push(c); }
+      return out;
+    } catch (e) {
+      if (unavailable(e)) return [];
+      throw e;
+    }
   };
 
   /* ---------------- what an app's screens are before any edit ---------------- */
@@ -574,12 +724,17 @@ export function createAppEdit(o: { shell: AmberxShell; apps?: AppRegistry | null
   };
   const has = (action: string) => (p: EditPiece) => p.actions.some((a) => a.id === action);
 
-  /** Change an app's edits, save them as asset changes, tell everyone, and answer the screen as it is now. */
-  const change = async (app: ShellApp, ctx: ShellContext, base: EditBase, next: AppEdits, piece?: EditPiece) => {
+  /**
+   * Change an app's edits, save them as asset changes, log the tweak as its own row, tell everyone, and answer the
+   * screen as it is now. A tweak that changed nothing is not logged.
+   */
+  const change = async (app: ShellApp, ctx: ShellContext, base: EditBase, was: AppEdits, next: AppEdits, what: EditChangeKind, piece?: EditPiece) => {
     const assets = await write(app, next);
+    const logged = editChange({ ...stamp(), app, base, was, now: next, change: what, piece });
+    if (logged) await store(app.id).set(editChangePath(logged.id), logged);
     if (piece) picked = { app: app.id, piece: piece.id };
-    ctx.emit(EDIT_EVENT, { app: app.id, assets });
-    return { app: app.id, ...(piece ? { piece: piece.id } : {}), assets, edit: appEditView(app, base, next, stateOf(app.id)) };
+    ctx.emit(EDIT_EVENT, { app: app.id, assets, ...(logged ? { change: logged } : {}) });
+    return { app: app.id, ...(piece ? { piece: piece.id } : {}), assets, ...(logged ? { change: logged } : {}), edit: appEditView(app, base, next, stateOf(app.id)) };
   };
   /** A change on one piece of a list (a menu, a nav section, or an item of one). */
   const onList = (base: EditBase, e: AppEdits, p: EditPiece, fn: (list: PieceEdit[], id: string) => PieceEdit[]): AppEdits => {
@@ -588,13 +743,13 @@ export function createAppEdit(o: { shell: AmberxShell; apps?: AppRegistry | null
     return { ...e, nav: changeTree(base.nav?.sections ?? [], e.nav, at.group, at.item, fn) };
   };
   /** A command that changes the piece named, said or picked. */
-  const onPiece = (action: string, what: string, apply: (base: EditBase, e: AppEdits, p: EditPiece, args: Record<string, unknown>) => AppEdits): ShellCommandSpec['run'] => async (args, ctx) => {
+  const onPiece = (action: EditChangeKind, what: string, apply: (base: EditBase, e: AppEdits, p: EditPiece, args: Record<string, unknown>) => AppEdits): ShellCommandSpec['run'] => async (args, ctx) => {
     editing();
     const app = target(args.app);
     const base = await baseOf(app);
     const e = await edits(app.id);
     const p = pieceOf(app, allPieces(app, base, e), args, args.words, has(action), what);
-    return change(app, ctx, base, apply(base, e, p, args), p);
+    return change(app, ctx, base, e, apply(base, e, p, args), action, p);
   };
   const collapse = (to: boolean) => (base: EditBase, e: AppEdits, p: EditPiece): AppEdits => {
     if (p.kind !== 'section') return onList(base, e, p, patched({ collapsed: to }));
@@ -689,7 +844,7 @@ export function createAppEdit(o: { shell: AmberxShell; apps?: AppRegistry | null
         // the name it shipped with is no change: the rename is forgotten instead of saved
         const unnamed = onList(base, e, p, patched({ label: undefined }));
         const shipped = allPieces(app, base, unnamed).find((x) => x.id === p.id)?.label;
-        return change(app, ctx, base, label === shipped ? unnamed : onList(base, e, p, patched({ label })), p);
+        return change(app, ctx, base, e, label === shipped ? unnamed : onList(base, e, p, patched({ label })), 'rename', p);
       },
     },
     {
@@ -720,7 +875,7 @@ export function createAppEdit(o: { shell: AmberxShell; apps?: AppRegistry | null
         const e = await edits(app.id);
         const { nav: _was, ...rest } = e.layout;
         const layout = side === APP_LAYOUT.nav ? rest : { ...rest, nav: side as NavSide };
-        return change(app, ctx, base, { ...e, layout }, allPieces(app, base, e).find((p) => p.kind === 'layout'));
+        return change(app, ctx, base, e, { ...e, layout }, 'nav', allPieces(app, base, e).find((p) => p.kind === 'layout'));
       },
     },
     {
@@ -734,7 +889,7 @@ export function createAppEdit(o: { shell: AmberxShell; apps?: AppRegistry | null
         const e = await edits(app.id);
         const show = yes(args.show ?? args.words, e.layout.showMenubar === false);
         const { showMenubar: _was, ...rest } = e.layout;
-        return change(app, ctx, base, { ...e, layout: show ? rest : { ...rest, showMenubar: false } }, allPieces(app, base, e).find((p) => p.kind === 'layout'));
+        return change(app, ctx, base, e, { ...e, layout: show ? rest : { ...rest, showMenubar: false } }, 'menubar', allPieces(app, base, e).find((p) => p.kind === 'layout'));
       },
     },
     {
@@ -755,7 +910,18 @@ export function createAppEdit(o: { shell: AmberxShell; apps?: AppRegistry | null
         const confirmed = args.confirm === true || (EDIT_CONFIRM_WORDS as readonly string[]).includes(cleanPhrase(args.words));
         if (!confirmed) return { app: app.id, needsConfirm: true, message: `Resetting puts every menu, the navigation, the layout and the sections of ${app.label} back as they shipped. Say "confirm reset the edits" to do it.` };
         if (picked?.app === app.id) picked = null;
-        return change(app, ctx, await baseOf(app), emptyEdits());
+        return change(app, ctx, await baseOf(app), await edits(app.id), emptyEdits(), 'reset-all');
+      },
+    },
+    {
+      id: EDIT_COMMANDS.changes, label: 'List the changes made in edit mode', group: 'Edit', address: at('changes'),
+      phrases: ['what changed', 'list the changes', 'show the change log', 'change log', 'edit history'],
+      run: async (args) => {
+        const app = target(args.app);
+        const asked = Number(args.limit);
+        const limit = Number.isFinite(asked) && asked > 0 ? Math.min(Math.floor(asked), EDIT_CHANGES_MAX) : EDIT_CHANGES_LIMIT;
+        const list = await changes(app.id, limit);
+        return { app: app.id, changes: list, message: list.length ? `Last change to ${app.label}: ${list[0]!.summary}.` : `Nothing in ${app.label} was changed in edit mode.` };
       },
     },
   ];
@@ -772,7 +938,13 @@ export function createAppEdit(o: { shell: AmberxShell; apps?: AppRegistry | null
       if (picked?.app === id) picked = null;
       if (!known.delete(id)) return;
       // its row goes; with no store there was nothing saved to clear
-      clearing = clearing.then(async () => { try { await store(id).delete(EDIT_DOC); } catch { /* no store, or it is away: leftovers says what stayed */ } });
+      clearing = clearing.then(async () => {
+        try {
+          const s = store(id);
+          await s.delete(EDIT_DOC);
+          for (const p of await changePaths(id)) await s.delete(p);
+        } catch { /* no store, or it is away: leftovers says what stayed */ }
+      });
     }),
     // signed out of axHub nobody is editing anything
     shell.on('signed.out', () => { on = false; picked = null; }),
@@ -781,10 +953,11 @@ export function createAppEdit(o: { shell: AmberxShell; apps?: AppRegistry | null
   async function leftovers(appId: string): Promise<EditLeftovers> {
     await clearing;
     let saved: boolean | null = null;
-    try { saved = (await store(appId).value(EDIT_DOC, null)) !== null; } catch (e) {
+    let logged: number | null = null;
+    try { saved = (await store(appId).value(EDIT_DOC, null)) !== null; logged = (await changePaths(appId)).length; } catch (e) {
       if (!unavailable(e)) throw e;
     }
-    return { id: appId, clean: picked?.app !== appId && !saved, picked: picked?.app === appId, saved };
+    return { id: appId, clean: picked?.app !== appId && !saved && !logged, picked: picked?.app === appId, saved, changes: logged };
   }
 
   const toggle = (): EditAction => ({
@@ -808,6 +981,7 @@ export function createAppEdit(o: { shell: AmberxShell; apps?: AppRegistry | null
       if (picked && !out[picked.app]?.picked) picked = null;
       return { $axf: EDIT_FRAME, on, toggle: toggle(), picked: picked ? { ...picked } : null, apps: out };
     },
+    changes,
     leftovers,
     idle: async () => { await clearing; },
     dispose: () => { for (const off of offs) off(); },

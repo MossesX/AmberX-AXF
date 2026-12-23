@@ -24,11 +24,11 @@ import { APP_FRAME, appMenuId, appNavId, createAppRegistry, type AppManifest } f
 import { AMBERX_DB_SCHEMA, AMBERX_SQL, DB_FRAME, createAmberxDb, type AmberxSql } from './amberx-db';
 import { windowAddress } from './amberx-desktop';
 import {
-  APP_CONTAINER, APP_LAYOUT, EDIT_COMMANDS, EDIT_DOC, EDIT_EVENT, EDIT_FRAME, EDIT_TOGGLE_ADDRESS, NAV_SIDES,
-  appEditView, createAppEdit, editAssetIds, editAssets, editBarAddress, editsEmpty, editsOfAssets, emptyEdits, parsePiece, pieceIds, sectionKey,
+  APP_CONTAINER, APP_LAYOUT, EDIT_CHANGES_TABLE, EDIT_CHANGE_FRAME, EDIT_COMMANDS, EDIT_DOC, EDIT_EVENT, EDIT_FRAME, EDIT_TOGGLE_ADDRESS, NAV_SIDES,
+  appEditView, createAppEdit, editAssetIds, editChange, editChangeOf, editChangePath, editAssets, editBarAddress, editsEmpty, editsOfAssets, emptyEdits, parsePiece, pieceIds, sectionKey,
   type AppEditView, type EditAsset, type EditPiece,
 } from './amberx-edit';
-import { appSettingsOwner, createAppSettings } from './amberx-settings';
+import { appSettingsOwner, createAppSettings, settingsAddress } from './amberx-settings';
 import { SHELL_STORE_OWNER, createAmberxShell, type AmberxShell } from './amberx-shell';
 import type { PluginLoader, PluginNavEntry } from './amberx-plugin-loader';
 import { validateAsset } from './validate';
@@ -51,6 +51,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 function postgres() {
   const settings = new Map<string, unknown>();
   const docs = new Map<string, unknown>();
+  const rows = new Map<string, unknown>();
   const sent: Array<{ name: string; owner: string }> = [];
   const names = new Map<string, string>(Object.entries(AMBERX_SQL).map(([k, v]) => [v, k]));
   const k = (...parts: unknown[]) => parts.map(String).join('\u0000');
@@ -70,6 +71,11 @@ function postgres() {
         case 'docGet': return { rows: docs.has(k(owner, a)) ? [{ data: docs.get(k(owner, a)) }] : [] };
         case 'docPut': docs.set(k(owner, a), JSON.parse(b)); return { rows: [] };
         case 'docDelete': docs.delete(k(owner, a)); return { rows: [] };
+        case 'docNames': return { rows: of(docs, owner).map((x) => ({ name: x.split('\u0000')[1] })) };
+        case 'rowGet': return { rows: rows.has(k(owner, a, b)) ? [{ data: rows.get(k(owner, a, b)) }] : [] };
+        case 'rowPut': if (rows.has(k(owner, a, b))) throw new Error(`a logged change is never written twice: ${b}`); rows.set(k(owner, a, b), JSON.parse(params[3] as string)); return { rows: [] };
+        case 'rowDelete': rows.delete(k(owner, a, b)); return { rows: [] };
+        case 'rowsOf': return { rows: of(rows, owner).map((x) => ({ tbl: x.split('\u0000')[1], id: x.split('\u0000')[2] })) };
         default: throw new Error(`edit mode has no business sending ${name}`);
       }
     },
@@ -81,6 +87,9 @@ function postgres() {
     /** the owner of every doc row that is not the shell's own */
     foreign: () => [...new Set([...docs.keys()].map((x) => x.split('\u0000')[0]!))].filter((o) => o !== SHELL_STORE_OWNER).sort(),
     doc: (owner: string, name: string) => docs.get(k(owner, name)) as any,
+    /** every logged change row: [owner, table, id], in id order */
+    rows: (owner?: string) => [...rows.keys()].sort().map((x) => x.split('\u0000')).filter((x) => owner === undefined || x[0] === owner),
+    row: (owner: string, id: string) => rows.get(k(owner, EDIT_CHANGES_TABLE, id)) as any,
     settingsRows: () => settings.size,
   };
 }
@@ -321,6 +330,70 @@ v = await viewOf('todo');
 check('confirmed, every piece is back as shipped', r.ok && !v.changed && same(menuIds(v), shippedMenus) && same(navIds(v), shippedNav) && v.layout.nav === 'left' && v.pieces.every((p) => !p.changed && !p.hidden));
 check('and no row is left: an app with no change has none', pg.docs().length === 0 && same(await edit.assets('todo'), []));
 
+/* ------------------------------------------------------------------ every tweak is its own logged change */
+
+const TODO_OWNER = appSettingsOwner('todo');
+const logRows = () => pg.rows(TODO_OWNER);
+const history = await edit.changes('todo');
+check('every tweak so far is its own row in the app\'s changes table, and nowhere else', history.length > 10 && logRows().length === history.length
+  && logRows().every((x) => x[1] === EDIT_CHANGES_TABLE) && pg.rows().every((x) => x[0] === TODO_OWNER), `${history.length} read, ${logRows().length} rows`);
+check('the log reads latest first, each row under its own id', history.every((c, i) => i === 0 || c.id < history[i - 1]!.id) && new Set(history.map((c) => c.id)).size === history.length
+  && history.every((c) => same(pg.row(TODO_OWNER, c.id), c)));
+check('every row says what changed, on which screen and when', history.every((c) => c.$axf === EDIT_CHANGE_FRAME && c.app === 'todo' && !!c.summary && !!c.change && c.assets.length > 0
+  && parses(c.screen.address) && !!c.screen.label && !Number.isNaN(Date.parse(c.at)) && Math.abs(Date.parse(c.at) - Date.now()) < 600000));
+check('the last one is the reset of every edit: no piece, every asset gone', history[0]!.change === 'reset-all' && history[0]!.piece === null && history[0]!.assets.every((a) => !a.saved) && /reset every edit of to do/i.test(history[0]!.summary));
+check('a reset that was only asked (not confirmed) logged nothing', history.filter((c) => c.change === 'reset-all').length === 1);
+
+let n = history.length;
+const stepped = async () => { const now = (await edit.changes('todo')).length; const d = now - n; n = now; return d; };
+const beforeTweak = Date.now();
+r = await run(EDIT_COMMANDS.collapse, { app: 'todo', piece: pieceIds.navSection('tools') });
+let last = (await edit.changes('todo', 1))[0]!;
+check('a collapse logs one change: the piece, the app\'s screen, how it was and how it is', (await stepped()) === 1 && last.change === 'collapse' && last.piece?.id === pieceIds.navSection('tools') && last.piece.kind === 'nav-section'
+  && last.screen.id === 'app' && last.screen.address === windowAddress('todo') && last.from?.collapsed === false && last.to?.collapsed === true
+  && same(last.assets, [{ type: 'nav-menu', id: appNavId('todo'), saved: true }]) && Date.parse(last.at) >= beforeTweak, JSON.stringify(last));
+check('the command answers the change it logged, and the event carries it', same((r as any).result?.change ?? (r as any).change, last) && same(heard[heard.length - 1]?.change, last), JSON.stringify(r).slice(0, 300));
+await run(EDIT_COMMANDS.nav, { app: 'todo', side: 'left' });
+check('a press that changes nothing logs nothing', (await stepped()) === 0);
+check('a refused change logs nothing', !(await run(EDIT_COMMANDS.collapse, { app: 'todo', piece: pieceIds.navSection('tools') })).ok && !(await run(EDIT_COMMANDS.rename, { app: 'todo', piece: pieceIds.menu('tools'), label: '' })).ok && (await stepped()) === 0);
+await run(EDIT_COMMANDS.collapse, { app: 'todo', piece: pieceIds.section('appearance') });
+last = (await edit.changes('todo', 1))[0]!;
+check('a settings section logs the settings screen', (await stepped()) === 1 && last.screen.id === 'settings' && last.screen.address === settingsAddress('todo') && last.piece?.kind === 'section' && last.assets[0]?.type === 'container' && last.assets[0].saved === true, JSON.stringify(last));
+await run(EDIT_COMMANDS.rename, { app: 'todo', piece: pieceIds.menu('tools'), label: 'Utilities' });
+last = (await edit.changes('todo', 1))[0]!;
+check('a rename logs the old name and the new one', (await stepped()) === 1 && last.change === 'rename' && last.from?.label === 'Tools' && last.to?.label === 'Utilities' && last.summary === 'Renamed Tools menu to Utilities', JSON.stringify(last));
+await run(EDIT_COMMANDS.later, { app: 'todo', piece: pieceIds.menu('app') });
+last = (await edit.changes('todo', 1))[0]!;
+check('a move logs where the piece stood and where it stands', (await stepped()) === 1 && last.change === 'later' && last.from?.position === 1 && last.to?.position === 2 && last.summary === 'Moved To Do menu right', JSON.stringify(last));
+await run(EDIT_COMMANDS.nav, { app: 'todo', side: 'right' });
+last = (await edit.changes('todo', 1))[0]!;
+check('a layout change logs the layout as it was and is', (await stepped()) === 1 && last.change === 'nav' && last.piece?.id === pieceIds.layout && last.from?.nav === 'left' && last.to?.nav === 'right' && last.assets[0]?.type === 'layout', JSON.stringify(last));
+await run(EDIT_COMMANDS.hide, { app: 'todo', piece: pieceIds.navItem('tools', (await viewOf('todo')).nav!.sections.find((s) => s.id === 'tools')!.items[0]!.id) });
+await run(EDIT_COMMANDS.reset, { app: 'todo', piece: pieceIds.navSection('tools') });
+check('a hide and a put-back are one row each', (await stepped()) === 2 && same((await edit.changes('todo', 2)).map((c) => c.change), ['reset', 'hide']));
+
+r = await run(EDIT_COMMANDS.changes, { app: 'todo', limit: 3 });
+const listed = ((r as any).result ?? r) as { changes: any[]; message: string };
+check('the log is a command of the shell with an address: by press, REST and MCP', r.ok && listed.changes.length === 3 && same(listed.changes, await edit.changes('todo', 3)) && /put tools section back/i.test(listed.message)
+  && parses(shell.commands().find((c) => c.id === `amberx.${EDIT_COMMANDS.changes}`)!.address), JSON.stringify(r).slice(0, 300));
+r = await say('what changed');
+check('"what changed" reads the log by voice', r.ok && r.command === `amberx.${EDIT_COMMANDS.changes}`, JSON.stringify(r).slice(0, 200));
+await run(EDIT_COMMANDS.off);
+check('the log reads with edit mode off, and reading it logs nothing', (await run(EDIT_COMMANDS.changes, { app: 'todo' })).ok && (await stepped()) === 0);
+check('a restarted shell reads the same log from Postgres', same(await again.edit.changes('todo'), await edit.changes('todo')));
+check('an app never edited has no log and no row', same(await edit.changes('notes'), []) && pg.rows(appSettingsOwner('notes')).length === 0 && same(await edit.changes('nobody'), []));
+await run(EDIT_COMMANDS.on);
+await run(EDIT_COMMANDS.resetAll, { app: 'todo', confirm: true });
+check('resetting every edit keeps the log and adds to it', (await stepped()) === 1 && pg.docs().length === 0 && logRows().length === n);
+
+const fixed = { id: '00000000000001-0001', at: '2026-12-23T05:00:00.000Z', app: { id: 'x', label: 'X' }, base: { nav: null, menu: null, sections: [{ id: 'general', label: 'General' }] } };
+const sectionPiece = appEditView(fixed.app, fixed.base, emptyEdits(), { on: true, picked: null }).pieces[0]!;
+const pureChange = editChange({ ...fixed, was: emptyEdits(), now: { ...emptyEdits(), containers: [sectionKey('general')] }, change: 'collapse', piece: sectionPiece });
+check('the log row is pure: the same tweak, id and time give the same row', same(pureChange, editChange({ ...fixed, was: emptyEdits(), now: { ...emptyEdits(), containers: [sectionKey('general')] }, change: 'collapse', piece: sectionPiece }))
+  && pureChange?.id === fixed.id && pureChange.at === fixed.at && pureChange.summary === 'Made General section collapse' && editChangePath(fixed.id) === `tables/${EDIT_CHANGES_TABLE}/${fixed.id}.json`);
+check('no difference is no row, and a row that is not a logged change is not read as one', editChange({ ...fixed, was: emptyEdits(), now: emptyEdits(), change: 'collapse', piece: sectionPiece }) === null
+  && same(editChangeOf(pureChange), pureChange) && editChangeOf({ ...pureChange, $axf: 'x' }) === null && editChangeOf({ ...pureChange, change: 'paint' }) === null && editChangeOf(null) === null);
+
 /* ------------------------------------------------------------------ the pure view */
 
 const pure = appEditView({ id: 'x', label: 'X' }, { nav: null, menu: null, sections: [] }, emptyEdits(), { on: true, picked: null });
@@ -331,21 +404,23 @@ check('assets of no edits are none', same(editAssets({ id: 'x', label: 'X' }, em
 
 await run(EDIT_COMMANDS.nav, { app: 'todo', side: 'top' });
 await run(EDIT_COMMANDS.pick, { app: 'todo', piece: pieceIds.layout });
-check('before the uninstall there is a row', pg.docs().length === 1 && (await edit.leftovers('todo')).clean === false);
+check('before the uninstall there is a row, and the log', pg.docs().length === 1 && (await edit.leftovers('todo')).clean === false && (await edit.leftovers('todo')).changes === pg.rows(TODO_OWNER).length && pg.rows(TODO_OWNER).length > 10);
 check('the app uninstalls', (await registry.uninstall('todo')).ok);
 await edit.idle();
 const left = await edit.leftovers('todo');
 check('uninstalling the app removes its edits', left.clean && left.saved === false && left.picked === false && pg.docs().length === 0, JSON.stringify(left));
+check('and every logged change of it', left.changes === 0 && pg.rows().length === 0 && same(await edit.changes('todo'), []));
 
 /* ------------------------------------------------------------------ nothing but Postgres, and only its own statements */
 
-check('nothing was saved anywhere but docs rows, and no app but the edited one ever had one', pg.sent.length > 20 && pg.sent.every((s) => /^(doc|settings)/.test(s.name)) && same(pg.foreign(), []) && pg.sent.filter((s) => s.name === 'docPut' && s.owner !== SHELL_STORE_OWNER).every((s) => s.owner === appSettingsOwner('todo')));
+check('nothing was saved anywhere but docs rows, and no app but the edited one ever had one', pg.sent.length > 20 && pg.sent.every((s) => /^(doc|settings|row)/.test(s.name)) && same(pg.foreign(), []) && pg.sent.filter((s) => s.name === 'docPut' && s.owner !== SHELL_STORE_OWNER).every((s) => s.owner === appSettingsOwner('todo'))
+  && pg.sent.filter((s) => s.name.startsWith('row')).every((s) => s.owner === appSettingsOwner('todo') || s.name === 'rowsOf'));
 const bareShell = createAmberxShell();
 const bareEdit = createAppEdit({ shell: bareShell });
 bareShell.install({ id: 'solo', label: 'Solo', kind: 'app' });
 await bareShell.run('amberx.open', { app: 'solo' });
 await bareShell.run(`amberx.${EDIT_COMMANDS.on}`);
-check('with no store on axHub edit mode still runs, and a change answers not_available', bareEdit.on() && (await bareEdit.view('solo'))?.changed === false && (await bareEdit.leftovers('solo')).saved === null && (await bareEdit.view('nobody')) === null);
+check('with no store on axHub edit mode still runs, and a change answers not_available', bareEdit.on() && (await bareEdit.view('solo'))?.changed === false && (await bareEdit.leftovers('solo')).saved === null && (await bareEdit.leftovers('solo')).changes === null && same(await bareEdit.changes('solo'), []) && (await bareEdit.view('nobody')) === null);
 
 edit.dispose(); again.edit.dispose(); bareEdit.dispose();
 console.log(`${failed ? 'FAILED' : 'ok'}: amberx-edit ${passed} passed, ${failed} failed`);

@@ -208,9 +208,16 @@ removes its row. Nothing changes while edit mode is off.
 | "hide the menu bar" / "show the menu bar" | `amberx.edit.menubar` | Hide / Show the menu bar |
 | "put it back" | `amberx.edit.reset` | Put it back |
 | "reset the edits", then "confirm reset the edits" | `amberx.edit.reset-all` | Reset every edit (press twice) |
+| "what changed" / "list the changes" | `amberx.edit.changes` | (the change log, latest first) |
 
 A command that names no app means the app on top; one that names no piece means the piece picked. On a phone the nav
 is a strip above the screen whatever the layout says (the stylesheet's own rule for a narrow screen).
+
+Every tweak is logged as its own change (`amberx-edit-change@1`): one row per tweak in the app's `changes` table in
+Postgres on axHub (`apps/<app id>`, `tables/changes/<id>.json`) saying what changed (the piece, the change, how it was
+and how it is), on which screen (the app's own or its settings) and when. A press that changes nothing logs nothing; a
+reset of every edit is logged too and keeps the log; uninstalling the app removes it. `amberx.edit.changes` reads it
+(`limit`, 50 unless asked, 500 at most). The page does not draw the log yet.
 
 Not in this step: dragging a piece (a move is one place at a time), moving an item into another menu, editing the
 desktop's own tiles and dock (they have their own commands above), and the edited menu in what "<app> menu" and
