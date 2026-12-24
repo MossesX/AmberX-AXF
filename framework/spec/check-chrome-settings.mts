@@ -147,6 +147,12 @@ ok(cs.chromeSettingsErrors({ id: 'chrome-x', data: { for: 'clock' } }).length ==
 /* ---- plan + every app (shared-assets apps + Expenses) ---- */
 eq(f.plan, cs.chromeSettingsPlan('molly'), 'plan fixture');
 eq(f.missing, cs.chromeSettingsMissing('molly', ['chrome-tab-group', 'chrome-tab-group-molly', 'chrome-toolbar']), 'missing fixture');
+// No forced menus (Brett, Dec 24 2026): an app is asked for a menu's settings interface only when it has that menu.
+eq(cs.chromeTypesForApp(undefined), cs.CHROME_TYPES, 'no manifest defaults: every chrome type');
+eq(cs.chromeTypesForApp({ toolbar: 'standard-icons' }), cs.CHROME_TYPES.filter((t) => !cs.CHROME_MENU_TYPES.includes(t)), 'an app with no menus needs no menu settings interfaces');
+eq(cs.chromeTypesForApp({ 'nav-menu': 'default-molly-nav' }), cs.CHROME_TYPES.filter((t) => t !== 'app-menu'), 'an app with only a nav menu needs no app menu settings interface');
+eq(cs.chromeSettingsPlan('molly', cs.chromeTypesForApp({})).map((p) => p.type), ['tab-group', 'toolbar', 'banner', 'context-menu'], 'the plan follows the chrome the app has');
+eq(cs.chromeSettingsMissing('molly', [], ['toolbar']), ['chrome-toolbar', 'chrome-toolbar-molly'], 'missing copies are counted only for the chrome the app has');
 const apps = defaultApps() as string[];
 ok(apps.length >= 4, `at least four apps carry copies (${apps.length})`);
 for (const d of apps) {

@@ -58,3 +58,10 @@ export function uncoveredTypes(spec: TypeSpecs, targets?: StyleTargets, never?: 
 export function coverageSummary(rows: readonly CoverageRow[]): CoverageSummary;
 export function partsTypes(spec: TypeSpecs, targets?: StyleTargets): string[];
 export function partsErrors(parts: unknown, spec: TypeSpecs, targets?: StyleTargets): string[];
+
+/** Which asset map (asset-map@1) a registered type's assets are in; `map` is '' when no map takes the type. */
+export interface TypeMapRow { type: string; label: string; map: string; standalone: boolean }
+/** The map of maps as the asset-map engine answers it (only what is read here). */
+export interface MapOfMapsLike { maps: readonly { id: string; assetTypes: readonly string[]; standalone?: boolean }[] }
+export function typeMaps(spec: TypeSpecs, mapOfMaps: MapOfMapsLike): TypeMapRow[];
+export function typesWithoutMap(spec: TypeSpecs, mapOfMaps: MapOfMapsLike): TypeMapRow[];

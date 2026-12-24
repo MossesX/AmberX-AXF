@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 /**
- * app-menus — every app has its own locked default navigation menu and application menu (app-menus@1,
- * core/engines/app-menus-rules.mjs; build every-app-gets-own-locked-default, Nov 18 2026).
+ * app-menus — an app that has a navigation menu or an application menu has its own locked default (app-menus@1,
+ * core/engines/app-menus-rules.mjs; build every-app-gets-own-locked-default, Nov 18 2026). No menu is forced (Brett,
+ * Dec 24 2026): an app without one is left alone, and a menu an app has holds no dead entries.
  *
  *   node framework/cli/app-menus.mjs list [--json]        each app's menus: default, choices, manifest defaults
  *   node framework/cli/app-menus.mjs backfill [--write]   write default-<app>-nav / default-<app>-appmenu (a copy of
  *                                                         the menu the app uses now), point the manifest at them,
  *                                                         and give every menu the app ships data.builtFor
- *   node framework/cli/app-menus.mjs check [--json]       CI: every app has both defaults, built for it, the manifest
- *                                                         names them, no app menu is built for another app or shared
+ *   node framework/cli/app-menus.mjs check [--json]       CI: each menu an app has is its own default, built for it
+ *                                                         and named in the manifest; none is shared, built for
+ *                                                         another app, or holds a dead entry
  *
  * Apps are found by listing apps/ (an app with axf.manifest.json whose defaults name a nav-menu or app-menu), never by
  * name. Android (android-compose) apps are left out: their twin is deferred (framework/spec/PORTING.md). Baked copies (src/axf/assets) are left alone: those shared menus are never offered (app-menus@1).
@@ -103,11 +105,35 @@ export function backfillPlan(root, app) {
   return changes;
 }
 
+const PAGE_SOURCE = /\.(tsx?|jsx?|mjs)$/;
+const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/**
+ * The app's pages, as a test `(id) => boolean` for the dead-entry check (menuDeadEntries): a page id counts when the
+ * app's own code names it (a quoted id or an object key in src/ or plugins/, baked libraries included; asset JSON
+ * never counts). Generous on purpose: it only fails an entry whose page appears nowhere in the app.
+ */
+export function appPages(root, app) {
+  let text = '';
+  const visit = (d) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const p = join(d, e.name);
+      if (e.isDirectory()) { if (!['node_modules', 'assets', 'assets-overrides', 'dist', 'build'].includes(e.name) && !e.name.startsWith('.')) visit(p); }
+      else if (PAGE_SOURCE.test(e.name)) text += `${readFileSync(p, 'utf8')}\n`;
+    }
+  };
+  for (const d of ['src', 'plugins']) if (existsSync(join(root, 'apps', app, d))) visit(join(root, 'apps', app, d));
+  const seen = new Map();
+  return (id) => {
+    if (!seen.has(id)) seen.set(id, new RegExp(`['"\`]${reEsc(id)}['"\`]|(^|[\\s{,])${reEsc(id)}\\s*:`, 'm').test(text));
+    return seen.get(id);
+  };
+}
+
 export function auditAll(root = ROOT) {
   const sharedIds = sharedMenuIds(root);
   return menuApps(root).map((app) => {
     const manifest = readJson(join(root, 'apps', app, 'axf.manifest.json'));
-    return auditAppMenus(app, { defaults: manifest.defaults, ownAssets: ownMenus(root, app).map((m) => m.asset), sharedIds });
+    return auditAppMenus(app, { defaults: manifest.defaults, ownAssets: ownMenus(root, app).map((m) => m.asset), sharedIds, views: appPages(root, app) });
   });
 }
 
@@ -145,7 +171,7 @@ function main(argv) {
     if (json) console.log(JSON.stringify({ ok: !errs.length, apps: res }, null, 2));
     else {
       for (const e of errs) console.error(`✗ ${e}`);
-      console.log(errs.length ? `app-menus: ${errs.length} problem(s) in ${res.length} apps (node framework/cli/app-menus.mjs backfill --write)` : `app-menus: ${res.length} apps, each on its own locked nav + app menu, none shared`);
+      console.log(errs.length ? `app-menus: ${errs.length} problem(s) in ${res.length} apps (node framework/cli/app-menus.mjs backfill --write)` : `app-menus: ${res.length} app(s) with a menu, each menu the app's own, none shared, no dead entries`);
     }
     return errs.length ? 1 : 0;
   }

@@ -1,11 +1,16 @@
 /**
- * app-menus@1 — every app has its own navigation menu and its own application menu, locked by default (Brett, Nov 18
+ * app-menus@1 — an app that has a navigation menu or an application menu has its own, locked by default (Brett, Nov 18
  * 2026, build every-app-gets-own-locked-default; same model as settings-iface@1, settings-iface-rules.mjs).
  *
+ * No forced menus (Brett, Dec 24 2026: "no pointless menus"): an app gets a menu only when it needs one, so an app
+ * with no nav menu, no app menu or neither is fine (it can be nothing but its settings interface,
+ * settings-iface-rules.mjs appDefaultsNeeds). Each kind is audited only when the app has it (appHasMenu); then it is
+ * the app's own, and it holds no dead entries (menuDeadEntries).
+ *
  * A menu (`nav-menu` / `app-menu` asset) says which app it is built for in `data.builtFor`: `app:<app>`, where <app>
- * is the app's folder under apps/ (console-web, axhub-web, amberx-droid, molly, walkthrough-studio, demo, …). Each app
- * ships one default of each kind, `default-<app>-nav` and `default-<app>-appmenu`, and its manifest's defaults name
- * them. The app knows who it is from that default id, so no extra manifest field is needed.
+ * is the app's folder under apps/ (console-web, axhub-web, amberx-droid, molly, walkthrough-studio, demo, …). An app
+ * ships one default of each kind it has, `default-<app>-nav` and `default-<app>-appmenu`, and its manifest's defaults
+ * name them. The app knows who it is from that default id, so no extra manifest field is needed.
  *
  * Locked by default: the app's slot is on its default until the person ticks "Use another navigation menu" /
  * "Use another application menu" and picks one in the dialog. The dialog lists ONLY the menus built for that app.
@@ -152,17 +157,87 @@ export function menuState(app, active, assets) {
 }
 
 /**
- * Audit one app (the CI guard): `{ app, errors }`. Every menu type has its default in the manifest and in the app's
- * own assets, built for the app; no menu the app ships is built for another app; the manifest never points at a
- * shared menu. `ownAssets` = the app's src/assets menus (not the baked shared set). `sharedIds` = `<type>/<id>` of the
- * framework's shared menus: an app's untagged copy of one is a shared menu (never offered), not an error.
+ * Whether an app has a menu of a kind: its manifest defaults name one, or it ships one of its own. An app without
+ * one is never asked for it (no forced menus).
  */
-export function auditAppMenus(app, { defaults, ownAssets, sharedIds = [] } = {}) {
+export function appHasMenu(kindOrType, { defaults, ownAssets } = {}) {
+  const type = menuTypeOf(kindOrType);
+  if (!type) return false;
+  const d = isObj(defaults) ? defaults : {};
+  if (typeof d[type] === 'string' && d[type] !== '') return true;
+  return (Array.isArray(ownAssets) ? ownAssets : []).some((a) => a?.type === type);
+}
+
+const text = (v) => (typeof v === 'string' ? v.trim() : '');
+const knows = (views, id) => (typeof views === 'function' ? !!views(id) : Array.isArray(views) ? views.includes(id) : true);
+
+/**
+ * The dead entries of one menu asset, in plain words ([] = none). An entry is dead when tapping it can do nothing:
+ *   nav-menu   an item with no page (`view`), no action and no sub menu; a page the app does not have
+ *   app-menu   an item (not a separator) with no action, no live list (`provider`) and no sub menu; an empty menu or
+ *              sub menu with no live list; a `nav:<page>` action to a page the app does not have
+ * `views` = the app's pages: a list of ids or `(id) => boolean`. Left out, pages are not checked (only empty entries).
+ */
+export function menuDeadEntries(asset, { views } = {}) {
+  const kind = menuKindOf(asset?.type);
+  const data = isObj(asset?.data) ? asset.data : {};
+  const out = [];
+  if (!kind) return out;
+  const name = (it, i) => text(it?.label) || text(it?.id) || `#${i + 1}`;
+  const list = (v) => (Array.isArray(v) ? v : []);
+  const page = (trail, id) => { if (!knows(views, id)) out.push(`${trail} opens page "${id}", which the app does not have`); };
+  if (kind === 'nav') {
+    const walk = (items, trail) => list(items).forEach((it, i) => {
+      if (!isObj(it)) return;
+      const at = `${trail}"${name(it, i)}"`;
+      const view = text(it.view);
+      const action = text(it.action);
+      const kids = list(it.items);
+      if (!view && !action && !kids.length) out.push(`${at} does nothing (no page, action or sub menu)`);
+      if (view) page(at, view);
+      if (action.startsWith('nav:')) page(at, action.slice(4));
+      walk(kids, `${at} › `);
+    });
+    for (const sec of list(data.sections)) walk(sec?.items, '');
+    return out;
+  }
+  const walk = (items, trail) => list(items).forEach((it, i) => {
+    if (!isObj(it) || it.separator === true) return;
+    const at = `${trail}"${name(it, i)}"`;
+    const action = text(it.action);
+    const provider = text(it.provider);
+    const sub = Array.isArray(it.items);
+    if (!action && !provider && !sub) out.push(`${at} does nothing (no action, live list or sub menu)`);
+    if (sub && !provider && !it.items.some((x) => isObj(x) && x.separator !== true)) out.push(`${at} is an empty sub menu`);
+    if (action.startsWith('nav:')) page(at, action.slice(4));
+    if (sub) walk(it.items, `${at} › `);
+  });
+  list(data.menus).forEach((m, i) => {
+    if (!isObj(m)) return;
+    const at = `"${name(m, i)}"`;
+    if (!text(m.provider) && !list(m.items).some((x) => isObj(x) && x.separator !== true)) out.push(`${at} is an empty menu`);
+    walk(m.items, `${at} › `);
+  });
+  return out;
+}
+
+/**
+ * Audit one app (the CI guard): `{ app, errors, has }`. No menu is forced: a kind the app does not have (appHasMenu)
+ * is not asked for, so an app with no menus at all passes with no errors. For each kind it has: its default is in
+ * the manifest and in the app's own assets, built for the app, and the manifest never points at a shared menu. No
+ * menu the app ships is built for another app, and none holds a dead entry (menuDeadEntries; pages are checked when
+ * `views` is given). `ownAssets` = the app's src/assets menus (not the baked shared set). `sharedIds` = `<type>/<id>`
+ * of the framework's shared menus: an app's untagged copy of one is a shared menu (never offered), not an error.
+ */
+export function auditAppMenus(app, { defaults, ownAssets, sharedIds = [], views } = {}) {
   const errors = [];
-  if (!menuOwner(app)) return { app, errors: [`"${app}" is not a valid app name`] };
+  if (!menuOwner(app)) return { app, errors: [`"${app}" is not a valid app name`], has: [] };
   const d = isObj(defaults) ? defaults : {};
   const own = Array.isArray(ownAssets) ? ownAssets : [];
+  const has = [];
   for (const [kind, type] of Object.entries(APP_MENU_KINDS)) {
+    if (!appHasMenu(type, { defaults: d, ownAssets: own })) continue;
+    has.push(kind);
     const want = menuDefaultId(app, kind);
     if (d[type] !== want) errors.push(`manifest defaults["${type}"] is ${JSON.stringify(d[type] ?? null)}, must be "${want}" (no shared menu)`);
     const file = own.find((a) => a?.type === type && a.id === want);
@@ -177,6 +252,7 @@ export function auditAppMenus(app, { defaults, ownAssets, sharedIds = [] } = {})
     else if (b !== app) errors.push(`${a.type} "${a.id}" is built for ${b}, not ${app}`);
     const p = parseMenuDefaultId(a.id);
     if (p && p.app !== app) errors.push(`${a.type} "${a.id}" is another app's default`);
+    if (b === app) for (const e of menuDeadEntries(a, { views })) errors.push(`${a.type} "${a.id}": dead entry: ${e}`);
   }
-  return { app, errors };
+  return { app, errors, has };
 }

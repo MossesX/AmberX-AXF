@@ -5,17 +5,21 @@
  *   npx -y tsx framework/core/amberx-settings.test.ts
  *
  * Fails when:
- *   - an installed app has no settings screen, or its first section is not Appearance with the preset themes and the
- *     Override axHub switch
+ *   - an installed app has no settings screen, or it is not the default settings interface: Appearance (a skin
+ *     dropdown and light or dark, nothing else), Notifications, About, Reset
+ *   - Notifications is not made from the types the app's manifest lists, a type added later does not show up by
+ *     itself, or a switch is kept anywhere but the app's own notification store
+ *   - About does not say the app's name, version and build number
+ *   - Reset changes anything before it was confirmed, or leaves a setting off its default after
  *   - the screen has no level toolbar (Simple / Basic / Developer / Administrator), or a setting does not show from
  *     its level up
  *   - something on the screen is not a registered command with an address and words to say, or cannot be done by voice
- *   - a theme can be picked while the look comes from axHub, or one app's pick changes another app
- *   - a setting is saved anywhere but Postgres on axHub: one row per setting in `amberx_settings` under `apps/<app>`,
- *     a default has no row, and the database is sent nothing but its own statements
+ *   - one app's pick changes another app
+ *   - a setting is saved anywhere but Postgres on axHub, under `apps/<app>`: a default has no row, and the database
+ *     is sent nothing but its own statements
  *   - what was saved is not what a restarted shell reads
- *   - uninstalling an app leaves a settings row, or an open settings screen, behind
- *   - an app that overrides axHub is not drawn with its own theme in its own window only
+ *   - uninstalling an app leaves a settings row, a notification store, or an open settings screen, behind
+ *   - an app with a skin of its own is not drawn with it in its own window only
  *
  * Postgres here is a stand-in that knows the statements of `AMBERX_SQL` this needs and refuses any other.
  * Node is reached through computed imports, so this file type-checks inside an app that bakes the framework.
@@ -25,10 +29,11 @@ import { AMBERX_DB_SCHEMA, AMBERX_SQL, DB_FRAME, DB_SETTINGS_PATH, createAmberxD
 import { windowAddress } from './amberx-desktop';
 import { LOOK_ASSET_TYPES, STARTER_SKIN, lookCss, shellLook, skinShips, windowScope, type LookAsset, type LookAssets } from './amberx-look';
 import {
-  APP_SETTINGS_DOC, APP_SETTINGS_EVENT, APP_SETTINGS_FRAME, APP_SETTINGS_LEVEL, APP_SETTING_KEYS, PRESET_SKINS, SETTINGS_COMMANDS,
-  appSettingsOwner, createAppSettings, settingAddress, settingsAddress, type AppSettingsScreen, type SettingsItem,
+  APP_NOTIFICATIONS_DOC, APP_SETTINGS_ASSET, APP_SETTINGS_DOC, APP_SETTINGS_EVENT, APP_SETTINGS_FRAME, APP_SETTINGS_LEVEL, APP_SETTING_KEYS, PRESET_SKINS, SETTINGS_COMMANDS,
+  appSettingsOwner, appSettingsScreen, createAppSettings, settingAddress, settingsAddress, type AppSettingsScreen, type SettingsItem,
 } from './amberx-settings';
 import { createAmberxShell } from './amberx-shell';
+import { DEFAULT_SKIN_OPTION } from './engines/default-settings.mjs';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const node = (name: string): Promise<any> => import(/* @vite-ignore */ `node:${name}`);
@@ -68,6 +73,7 @@ const assets: LookAssets = (type, id) => byRef.get(`${type}/${id}`) ?? null;
 function postgres() {
   const settings = new Map<string, unknown>();
   const docs = new Map<string, unknown>();
+  const written: string[] = [];
   const sent: Array<{ name: string; owner: string }> = [];
   const names = new Map<string, string>(Object.entries(AMBERX_SQL).map(([k, v]) => [v, k]));
   const k = (...parts: unknown[]) => parts.map(String).join('\u0000');
@@ -86,7 +92,7 @@ function postgres() {
         case 'settingsReplace': { for (const x of of(settings, owner)) settings.delete(x); for (const [key, v] of Object.entries(JSON.parse(a))) settings.set(k(owner, key), v); return { rows: [] }; }
         case 'settingsClear': for (const x of of(settings, owner)) settings.delete(x); return { rows: [] };
         case 'docGet': return { rows: docs.has(k(owner, a)) ? [{ data: docs.get(k(owner, a)) }] : [] };
-        case 'docPut': docs.set(k(owner, a), JSON.parse(b)); return { rows: [] };
+        case 'docPut': docs.set(k(owner, a), JSON.parse(b)); written.push(k(owner, a)); return { rows: [] };
         case 'docDelete': docs.delete(k(owner, a)); return { rows: [] };
         default: throw new Error(`the settings have no business sending ${name}`);
       }
@@ -97,6 +103,10 @@ function postgres() {
     /** every settings row: [owner, key, value] */
     settings: () => [...settings.keys()].sort().map((x) => [...x.split('\u0000'), settings.get(x)]),
     docOwners: () => [...new Set([...docs.keys()].map(ownerOf))].sort(),
+    /** every doc: [owner, name, data] */
+    docs: () => [...docs.keys()].sort().map((x) => [...x.split('\u0000'), docs.get(x)]),
+    /** every doc ever written: [owner, name] */
+    docNames: () => written.map((x) => x.split('\u0000')),
   };
 }
 
@@ -107,8 +117,13 @@ const db = createAmberxDb({ sql: pg.sql });
 const shell = createAmberxShell({ db });
 // two presets, so a pick can be told from the default: the starter and one more skin the framework ships
 const PRESETS = [STARTER_SKIN, 'clinic'];
-const settings = createAppSettings({ shell, assets, presets: PRESETS });
-const TODO: AppManifest = { $axf: APP_FRAME, id: 'todo', name: 'To Do', plugins: [] };
+// what an app's manifest says is asked every time: a notification type added later is there with no build
+const manifests = new Map<string, Record<string, unknown>>();
+const settings = createAppSettings({ shell, assets, presets: PRESETS, info: (id) => manifests.get(id) ?? null, build: () => '0123456789abcdef0123456789abcdef01234567' });
+const NOTES_TYPES = [{ id: 'reminder', label: 'Reminders', hint: 'A note that is due.' }, { id: 'shared', label: 'Shared with me', default: false }];
+manifests.set('notes', { name: 'Notes', version: '2.4.1', build: '318', notifications: NOTES_TYPES });
+const TODO: AppManifest = { $axf: APP_FRAME, id: 'todo', name: 'To Do', version: '1.0.0', plugins: [] };
+manifests.set('todo', TODO as unknown as Record<string, unknown>);
 const registry = createAppRegistry({ shell, catalog: [TODO] });
 check('an app installs', shell.install({ id: 'notes', label: 'Notes', kind: 'app' }).ok && (await registry.install(TODO)).ok);
 const heard: any[] = [];
@@ -136,28 +151,35 @@ const todo = await screenOf('todo');
 check('every installed app has a settings screen of its own', notes?.$axf === APP_SETTINGS_FRAME && notes.app === 'notes' && notes.label === 'Notes settings' && todo?.app === 'todo' && todo.label === 'To Do settings' && notes.address !== todo.address);
 check('something that is not an installed app has none', (await settings.screen('nobody')) === null);
 check('the screen is inside the app\'s window', notes.address === settingsAddress('notes') && notes.address.startsWith(`${windowAddress('notes')}/`) && notes.open === false);
-check('the first section is Appearance: Override axHub and the preset themes', notes.sections[0]!.id === 'appearance' && notes.sections[0]!.label === 'Appearance' && same(notes.sections[0]!.settings.map((s) => [s.key, s.kind]), [[APP_SETTING_KEYS.override, 'switch'], [APP_SETTING_KEYS.theme, 'choice']]));
-const themeItem = itemOf(notes, APP_SETTING_KEYS.theme);
-check('the themes offered are the presets, the first one picked', same(themeItem.options!.map((o) => [o.id, o.on]), [[STARTER_SKIN, true], ['clinic', false]]) && themeItem.value === STARTER_SKIN);
-check('Override axHub is off by default: the app follows axHub and wears no skin of its own', itemOf(notes, APP_SETTING_KEYS.override).value === false && notes.skin === null && same(await settings.skins(), {}));
-check('while the look comes from axHub the themes are locked, with a note saying why', typeof themeItem.locked === 'string' && /axHub/.test(themeItem.locked!) && /Override axHub/.test(themeItem.locked!));
+check('the screen is the default settings interface: Appearance, Notifications, About, Reset, and nothing else', same(notes.sections.map((x) => [x.id, x.label]), [['appearance', 'Appearance'], ['notifications', 'Notifications'], ['about', 'About'], ['reset', 'Reset']]) && same(todo.sections.map((x) => x.id), notes.sections.map((x) => x.id)));
+check('Appearance holds exactly two things: a skin dropdown and light or dark', same(notes.sections[0]!.settings.map((i) => [i.key, i.kind]), [[APP_SETTING_KEYS.skin, 'select'], [APP_SETTING_KEYS.mode, 'segmented']]));
+const skinItem = itemOf(notes, APP_SETTING_KEYS.skin);
+check('the dropdown lists Default and every skin the host ships, Default picked until a skin is', same(skinItem.options!.map((o) => [o.id, o.on]), [[DEFAULT_SKIN_OPTION, true], [STARTER_SKIN, false], ['clinic', false]]) && skinItem.value === DEFAULT_SKIN_OPTION && skinItem.locked === undefined);
+check('no skin and no side is picked by default: the app wears what axHub names and follows the device', notes.skin === null && notes.mode === null && same(await settings.skins(), {}) && same(await settings.looks(), {}) && same(itemOf(notes, APP_SETTING_KEYS.mode).options!.map((o) => [o.id, o.label, o.on]), [['light', 'Light', false], ['dark', 'Dark', false]]));
+check('there is no Override axHub switch and no theme grid any more', !JSON.stringify(notes).includes('Override axHub') && notes.sections.every((x) => x.settings.every((i) => (i.kind as string) !== 'choice')));
+check('Notifications lists the types the app\'s manifest names, each on or off at its default', same(notes.sections[1]!.settings.map((i) => [i.key, i.kind, i.label, i.value]), [['notify.reminder', 'switch', 'Reminders', true], ['notify.shared', 'switch', 'Shared with me', false]]) && itemOf(notes, 'notify.reminder').hint === 'A note that is due.' && same(settings.notificationTypes('notes').map((t) => t.id), ['reminder', 'shared']));
+check('an app with no notification types says so, in its own name', todo.sections[1]!.settings.length === 0 && todo.sections[1]!.note === 'To Do sends no notifications.' && notes.sections[1]!.note === undefined);
+check('About says the app\'s name, version and build number', same(notes.sections[2]!.settings.map((i) => [i.label, i.kind, i.value]), [['Name', 'info', 'Notes'], ['Version', 'info', '2.4.1'], ['Build', 'info', '318']]));
+check('an app with no build of its own shows the build of the host it runs in; nothing is made up', same(todo.sections[2]!.settings.map((i) => i.value), ['To Do', '1.0.0', '0123456']) && (() => { const s = appSettingsScreen({ id: 'x', label: 'X' }, { skin: '', mode: '', level: 'basic', levelBar: true, notifications: {} }, [], false, notes.levels.map((l) => ({ id: l.id as any, label: l.label, hint: l.hint ?? '' }))); const v = s.sections[2]!.settings[1]!; return v.value === '' && v.hint === 'Not set' && s.sections[0]!.settings[0]!.locked !== undefined; })());
+const resetItem = itemOf(notes, 'reset');
+check('Reset is one button that asks first', same(notes.sections[3]!.settings.map((i) => i.kind), ['action']) && resetItem.action!.command === 'amberx.settings.reset' && /Reset the settings of Notes\?/.test(resetItem.action!.confirm ?? ''));
+check('every section and setting names its part of the settings-page asset', notes.asset === APP_SETTINGS_ASSET && notes.sections.every((x) => x.part === `${APP_SETTINGS_ASSET}#${x.id}` && x.settings.every((i) => i.part.startsWith(`${APP_SETTINGS_ASSET}#${x.id}.`))) && itemOf(notes, 'notify.shared').part === `${APP_SETTINGS_ASSET}#notifications.type`);
 check('the level toolbar is there, on by default: Simple / Basic / Developer / Administrator', notes.levelBar === true && same(notes.levels.map((l) => l.label), ['Simple', 'Basic', 'Developer', 'Administrator']) && same(notes.levels.map((l) => l.id), [...SETTINGS_LEVELS]) && notes.levels.every((l) => l.label === SETTINGS_LEVEL_LABEL[l.id as keyof typeof SETTINGS_LEVEL_LABEL]));
 check('it opens at Basic with every setting showing', notes.level === APP_SETTINGS_LEVEL && notes.levels.find((l) => l.on)!.id === 'basic' && notes.sections.every((s) => s.settings.every((i) => i.shown)));
-check('the level toolbar can be hidden: it is a setting of the screen', itemOf(notes, APP_SETTING_KEYS.levelBar).kind === 'switch' && itemOf(notes, APP_SETTING_KEYS.levelBar).value === true);
 
 // every press on the screen is a registered command with an address and words to say
 const commands = new Map(shell.commands().map((c) => [c.id, c]));
-const presses = (s: AppSettingsScreen) => [s.close, ...s.levels, ...s.sections.flatMap((x) => [...(x.reset ? [x.reset] : []), ...x.settings.flatMap((i) => [...(i.flip ? [i.flip] : []), ...(i.options ?? [])])])];
+const presses = (s: AppSettingsScreen) => [s.close, ...s.levels, ...s.sections.flatMap((x) => x.settings.flatMap((i) => [...(i.flip ? [i.flip] : []), ...(i.action ? [i.action] : []), ...(i.options ?? [])]))];
 check('everything pressed on the screen is a registered command with words to say', presses(notes).length >= 10 && presses(notes).every((a) => (commands.get(a.command)?.phrases.length ?? 0) > 0 && commands.get(a.command)!.owner === 'amberx' && a.args.app === 'notes'), presses(notes).filter((a) => !commands.get(a.command)).map((a) => a.command).join(', '));
 check('every press and every setting has an address console-control@1 takes, each its own', (() => { const all = [notes.address, ...presses(notes).map((a) => a.address), ...notes.sections.flatMap((x) => x.settings.map((i) => i.address))]; return all.every(parses) && new Set(presses(notes).map((a) => a.address)).size === presses(notes).length; })());
 check('the settings commands are the shell\'s own, each with an address', Object.values(SETTINGS_COMMANDS).every((id) => commands.get(`amberx.${id}`)?.owner === 'amberx' && parses(commands.get(`amberx.${id}`)!.address)) && SETTINGS_OPEN_COMMAND === `amberx.${SETTINGS_COMMANDS.open}`);
-check('a setting\'s address is under its screen', itemOf(notes, APP_SETTING_KEYS.override).address === settingAddress('notes', APP_SETTING_KEYS.override) && settingAddress('notes', 'x').startsWith(`${settingsAddress('notes')}/setting:`));
+check('a setting\'s address is under its screen', itemOf(notes, APP_SETTING_KEYS.skin).address === settingAddress('notes', APP_SETTING_KEYS.skin) && settingAddress('notes', 'x').startsWith(`${settingsAddress('notes')}/setting:`));
 check('nothing is saved until something is picked', pg.settings().length === 0 && pg.docOwners().every((o) => !o.startsWith('apps/')));
 
 /* ------------------------------------------------------------------ by voice */
 
 const say = async (text: string) => (await shell.voice(text)) as any;
-check('with no app on top, a command that names none says so', (await say('override axhub')).code === 'invalid' && (await say('open settings')).code === 'invalid');
+check('with no app on top, a command that names none says so', (await say('dark mode')).code === 'invalid' && (await say('open settings')).code === 'invalid');
 check('an app that is not installed has no settings', (await shell.run('amberx.settings.open', { app: 'nobody' })).ok === false);
 
 const opened = await say('notes settings');
@@ -165,43 +187,83 @@ check('by voice: "notes settings" opens the app\'s window on its settings screen
 check('by voice: "open to do settings" opens the other app\'s, and each app\'s screen is its own', (await say('open to do settings')).settings?.app === 'todo' && (await screenOf('todo')).open && (await screenOf('notes')).open);
 check('opening the screen saved nothing', pg.settings().length === 0);
 
-const early = await say('use the clinic theme');
-check('a theme cannot be picked while the look comes from axHub: it is one or the other', early.ok === false && early.code === 'invalid' && /Override axHub/.test(early.message) && pg.settings().length === 0, JSON.stringify(early));
-
 await say('notes settings'); // notes on top again
-const over = await say('override axhub');
-check('by voice: "override axhub" switches it on for the app on top', over.ok === true && over.command === 'amberx.settings.override' && over.app === 'notes' && over.settings.skin === STARTER_SKIN, JSON.stringify(over));
-check('it is one row in amberx_settings under the app\'s own owner, and nothing else was saved', same(pg.settings(), [[appSettingsOwner('notes'), APP_SETTING_KEYS.override, true]]) && appSettingsOwner('notes') === 'apps/notes' && APP_SETTINGS_DOC === DB_SETTINGS_PATH);
-notes = await screenOf('notes');
-check('now the themes are unlocked and the app wears the starter in its own window', itemOf(notes, APP_SETTING_KEYS.theme).locked === undefined && notes.skin === STARTER_SKIN && same(await settings.skins(), { notes: STARTER_SKIN }));
-check('the other app still follows axHub', (await screenOf('todo')).skin === null && rowsOf('todo').length === 0);
-
-const picked = await say('use the clinic theme');
-check('by voice: "use the clinic theme" picks that preset', picked.ok === true && picked.command === 'amberx.settings.theme' && picked.settings.skin === 'clinic' && same(rowsOf('notes'), [[APP_SETTING_KEYS.override, true], [APP_SETTING_KEYS.theme, 'clinic']]), JSON.stringify(picked));
-check('a press on a theme card runs the same command', (await shell.run('amberx.settings.theme', { app: 'notes', theme: STARTER_SKIN })).ok === true && same(rowsOf('notes'), [[APP_SETTING_KEYS.override, true]]));
-check('a setting back on its default has no row', (await say('switch to the clinic theme')).ok === true && rowsOf('notes').length === 2 && (await say('pick the amberx starter theme')).ok === true && rowsOf('notes').length === 1);
-check('a theme that is no preset is refused and nothing changes', (await say('use the windows theme')).ok === false && (await shell.run('amberx.settings.theme', { app: 'notes', theme: 'windows' })).ok === false && same(rowsOf('notes'), [[APP_SETTING_KEYS.override, true]]));
-check('everyone is told when a setting changes', heard.length >= 4 && heard.every((h) => h.app === 'notes') && heard[heard.length - 1].values.override === true);
-
-await shell.run('amberx.settings.theme', { app: 'notes', theme: 'clinic' });
-const followed = await say('follow axhub');
-check('by voice: "follow axhub" switches the override off; the pick is kept for next time', followed.ok === true && followed.command === 'amberx.settings.follow' && followed.settings.skin === null && same(rowsOf('notes'), [[APP_SETTING_KEYS.theme, 'clinic']]) && same(await settings.skins(), {}));
-check('the switch itself runs Override axHub with the value it flips to', await (async () => {
-  const flip = itemOf(await screenOf('notes'), APP_SETTING_KEYS.override).flip!;
-  const r = (await shell.run(flip.command, flip.args)) as any;
-  const back = itemOf(r.settings, APP_SETTING_KEYS.override).flip!;
-  return flip.args.on === true && r.settings.skin === 'clinic' && back.args.on === false;
+const picked = await say('use the clinic skin');
+check('by voice: "use the clinic skin" picks it for the app on top, at once', picked.ok === true && picked.command === 'amberx.settings.skin' && picked.app === 'notes' && picked.settings.skin === 'clinic' && itemOf(picked.settings, APP_SETTING_KEYS.skin).value === 'clinic', JSON.stringify(picked));
+check('it is one row in amberx_settings under the app\'s own owner, and nothing else was saved', same(pg.settings(), [[appSettingsOwner('notes'), APP_SETTING_KEYS.skin, 'clinic']]) && appSettingsOwner('notes') === 'apps/notes' && APP_SETTINGS_DOC === DB_SETTINGS_PATH && pg.docOwners().every((o) => !o.startsWith('apps/')));
+check('the app wears it in its own window, and the other app still wears what axHub names', same(await settings.skins(), { notes: 'clinic' }) && same(await settings.looks(), { notes: { skin: 'clinic', mode: null } }) && (await screenOf('todo')).skin === null && rowsOf('todo').length === 0);
+check('picking an option of the dropdown runs the same command', await (async () => {
+  const opt = itemOf(await screenOf('notes'), APP_SETTING_KEYS.skin).options!.find((o) => o.id === STARTER_SKIN)!;
+  const r = (await shell.run(opt.command, opt.args)) as any;
+  return r.ok === true && r.settings.skin === STARTER_SKIN && same(rowsOf('notes'), [[APP_SETTING_KEYS.skin, STARTER_SKIN]]);
 })());
-const reset = await say('reset appearance');
-check('by voice: "reset appearance" restores the default: follows axHub, no pick, no row', reset.ok === true && reset.settings.skin === null && itemOf(reset.settings, APP_SETTING_KEYS.theme).value === STARTER_SKIN && pg.settings().length === 0, JSON.stringify(pg.settings()));
-check('naming the app works from anywhere: "override axhub for to do"', (await say('override axhub for to do')).app === 'todo' && same(rowsOf('todo'), [[APP_SETTING_KEYS.override, true]]) && rowsOf('notes').length === 0);
+check('a skin that does not ship is refused and nothing changes', (await say('use the windows skin')).ok === false && (await shell.run('amberx.settings.skin', { app: 'notes', skin: 'windows' })).ok === false && same(rowsOf('notes'), [[APP_SETTING_KEYS.skin, STARTER_SKIN]]));
+const darkened = await say('dark mode');
+check('by voice: "dark mode" picks the dark side, saved as a row; the skin stays', darkened.ok === true && darkened.command === 'amberx.settings.mode' && darkened.settings.mode === 'dark' && darkened.settings.skin === STARTER_SKIN && same(rowsOf('notes'), [[APP_SETTING_KEYS.mode, 'dark'], [APP_SETTING_KEYS.skin, STARTER_SKIN]]) && same(itemOf(darkened.settings, APP_SETTING_KEYS.mode).options!.map((o: any) => o.on), [false, true]), JSON.stringify(darkened));
+check('a press on Light runs the same command', await (async () => {
+  const opt = itemOf(await screenOf('notes'), APP_SETTING_KEYS.mode).options!.find((o) => o.id === 'light')!;
+  const r = (await shell.run(opt.command, opt.args)) as any;
+  return r.settings.mode === 'light' && same(await settings.looks(), { notes: { skin: STARTER_SKIN, mode: 'light' } });
+})());
+check('a side that is neither light nor dark is refused', (await say('purple mode')).ok === false && (await shell.run('amberx.settings.mode', { app: 'notes', mode: 'system' })).ok === false && (await screenOf('notes')).mode === 'light');
+const back = await say('use the default skin');
+check('Default takes the skin pick away: the app wears what axHub names again, in the side it picked', back.ok === true && back.settings.skin === null && same(rowsOf('notes'), [[APP_SETTING_KEYS.mode, 'light']]) && same(await settings.looks(), { notes: { skin: null, mode: 'light' } }) && same(await settings.skins(), {}));
+check('everyone is told when a setting changes', heard.length >= 5 && heard.every((h) => h.app === 'notes') && heard[heard.length - 1].values.mode === 'light');
+
+/* ------------------------------------------------------------------ notifications: the app's own store */
+
+const docsOf = (app: string) => pg.docs().filter((d) => d[0] === appSettingsOwner(app)).map((d) => d.slice(1));
+check('nothing is in the notification store until a switch moves', docsOf('notes').length === 0 && (await settings.notificationAllowed('notes', 'reminder')) === true && (await settings.notificationAllowed('notes', 'shared')) === false);
+const muted = await say('turn off reminders notifications');
+check('by voice: "turn off reminders notifications" switches that type off', muted.ok === true && muted.command === 'amberx.settings.notify' && itemOf(muted.settings, 'notify.reminder').value === false && (await settings.notificationAllowed('notes', 'reminder')) === false, JSON.stringify(muted));
+check('it is kept in the app\'s own notification store on axHub: only what differs from the default', same(docsOf('notes'), [[APP_NOTIFICATIONS_DOC, { reminder: false }]]) && same(rowsOf('notes'), [[APP_SETTING_KEYS.mode, 'light']]));
+check('the switch itself runs the command with the value it flips to', await (async () => {
+  const flip = itemOf(await screenOf('notes'), 'notify.shared').flip!;
+  const r = (await shell.run(flip.command, flip.args)) as any;
+  return flip.args.on === true && flip.label === 'Turn on Shared with me' && itemOf(r.settings, 'notify.shared').value === true && itemOf(r.settings, 'notify.shared').flip!.args.on === false && same(docsOf('notes'), [[APP_NOTIFICATIONS_DOC, { reminder: false, shared: true }]]);
+})());
+check('a type the app does not have is refused, and so is a word that is neither on nor off', (await shell.run('amberx.settings.notify', { app: 'notes', type: 'nope', on: false })).ok === false && (await say('turn sideways reminders notifications')).ok === false && (await settings.notificationAllowed('notes', 'nope')) === false);
+check('an app with no notification types answers in plain words', ((await shell.run('amberx.settings.notify', { app: 'todo', type: 'x', on: true })) as any).message === 'To Do sends no notifications.');
+// the app adds a type later: no build of the settings page, it is just there
+manifests.set('notes', { ...manifests.get('notes'), notifications: [...NOTES_TYPES, { id: 'digest', label: 'Weekly digest' }] });
+notes = await screenOf('notes');
+check('a type the app adds later shows up by itself, at its default, and what was picked stays', same(notes.sections[1]!.settings.map((i) => [i.key, i.value]), [['notify.reminder', false], ['notify.shared', true], ['notify.digest', true]]));
+check('by voice: "turn on all notifications" switches every type on', (await say('turn on all notifications')).ok === true && same(Object.values((await settings.values('notes')).notifications), [true, true, true]) && same(docsOf('notes'), [[APP_NOTIFICATIONS_DOC, { shared: true }]]));
+check('back on its defaults the notification store holds nothing', (await shell.run('amberx.settings.notify', { app: 'notes', type: 'shared', on: false })).ok === true && docsOf('notes').length === 0);
+
+/* ------------------------------------------------------------------ reset, after a question */
+
+await shell.run('amberx.settings.notify', { app: 'notes', type: 'digest', on: false });
+await shell.run('amberx.settings.skin', { app: 'notes', skin: 'clinic' });
+const asked = await say('reset settings');
+check('by voice: "reset settings" asks first and changes nothing', asked.ok === true && asked.needsConfirm === true && /Reset the settings of Notes\?/.test(asked.message) && /confirm reset settings/.test(asked.message) && rowsOf('notes').length === 2 && docsOf('notes').length === 1, JSON.stringify(asked));
+const wiped = await say('confirm reset settings');
+check('"confirm reset settings" puts every setting of the app back to its default: no row, no store', wiped.ok === true && wiped.reset === true && wiped.settings.skin === null && wiped.settings.mode === null && rowsOf('notes').length === 0 && docsOf('notes').length === 0 && same(Object.values((await settings.values('notes')).notifications), [true, false, true]), JSON.stringify([pg.settings(), pg.docs()]));
+check('a press sends it again with confirm, and with nothing to reset it says so', await (async () => {
+  await shell.run('amberx.settings.mode', { app: 'notes', mode: 'dark' });
+  const a = itemOf(await screenOf('notes'), 'reset').action!;
+  const first = (await shell.run(a.command, a.args)) as any;
+  const second = (await shell.run(a.command, { ...a.args, confirm: true })) as any;
+  const third = (await shell.run(a.command, { ...a.args, confirm: true })) as any;
+  return first.needsConfirm === true && second.reset === true && rowsOf('notes').length === 0 && third.reset === false && /already/.test(third.message);
+})());
+check('naming the app works from anywhere: "use the clinic skin" for the app on top, "reset the settings of to do" for another', (await shell.run('amberx.settings.skin', { app: 'todo', skin: 'clinic' })).ok === true && same(rowsOf('todo'), [[APP_SETTING_KEYS.skin, 'clinic']]) && (await say('reset the settings of to do')).app === 'todo' && rowsOf('notes').length === 0);
+check('what the Override axHub switch saved before still reads: an app that overrode keeps its theme, one that did not wears axHub\'s', await (async () => {
+  const old = db.store(appSettingsOwner('todo'));
+  await old.set(APP_SETTINGS_DOC, { 'appearance.override': true, 'appearance.theme': STARTER_SKIN });
+  const kept = (await settings.values('todo')).skin === STARTER_SKIN;
+  await old.set(APP_SETTINGS_DOC, { 'appearance.override': false, 'appearance.theme': STARTER_SKIN });
+  const none = (await settings.values('todo')).skin === '';
+  await shell.run('amberx.settings.skin', { app: 'todo', skin: 'clinic' });
+  return kept && none && same(rowsOf('todo'), [[APP_SETTING_KEYS.skin, 'clinic']]);
+})());
 
 /* ------------------------------------------------------------------ levels */
 
 await say('notes settings');
 const simple = await say('settings level simple');
 check('by voice: "settings level simple" picks the level, saved as a row', simple.ok === true && simple.command === 'amberx.settings.level' && simple.settings.level === 'simple' && same(rowsOf('notes'), [[APP_SETTING_KEYS.level, 'simple']]));
-check('at Simple the Appearance settings show and the Basic one is listed apart', itemOf(simple.settings, APP_SETTING_KEYS.override).shown && itemOf(simple.settings, APP_SETTING_KEYS.theme).shown && itemOf(simple.settings, APP_SETTING_KEYS.levelBar).shown === false);
+check('at Simple the skin, light or dark, the notifications and Reset show and the build number is listed apart', itemOf(simple.settings, APP_SETTING_KEYS.skin).shown && itemOf(simple.settings, APP_SETTING_KEYS.mode).shown && itemOf(simple.settings, 'notify.reminder').shown && itemOf(simple.settings, 'reset').shown && itemOf(simple.settings, 'about.build').shown === false);
 const admin = (await shell.run('amberx.settings.level', { app: 'notes', level: 'administrator' })) as any;
 check('Administrator shows them all', admin.settings.sections.every((s: any) => s.settings.every((i: any) => i.shown)));
 check('an older level name still reads; a level that is none is refused', ((await shell.run('amberx.settings.level', { app: 'notes', level: 'Pro' })) as any).settings.level === 'administrator' && (await shell.run('amberx.settings.level', { app: 'notes', level: 'wizard' })).ok === false);
@@ -228,22 +290,24 @@ check('a port gets the screen of every app that has a window', same(Object.keys(
 check('a window that was closed takes its settings screen with it', (await screenOf('todo')).open === false);
 
 const again = createAppSettings({ shell: (() => { const s = createAmberxShell({ db }); s.install({ id: 'todo', label: 'To Do', kind: 'app' }); return s; })(), assets, presets: PRESETS });
-check('a restarted shell reads what was saved on axHub', (await again.values('todo')).override === true && same(await again.skins(), { todo: STARTER_SKIN }));
+check('a restarted shell reads what was saved on axHub', (await again.values('todo')).skin === 'clinic' && same(await again.skins(), { todo: 'clinic' }));
 
 /* ------------------------------------------------------------------ uninstalling leaves nothing */
 
-await shell.run('amberx.settings.theme', { app: 'todo', theme: 'clinic' });
+manifests.set('todo', { ...TODO, notifications: [{ id: 'due', label: 'Due today' }] });
+await shell.run('amberx.settings.notify', { app: 'todo', type: 'due', on: false });
 await say('open to do settings');
-check('before: the app has rows and an open settings screen', rowsOf('todo').length === 2 && (await settings.leftovers('todo')).clean === false);
+check('before: the app has a row, a notification store and an open settings screen', rowsOf('todo').length === 1 && docsOf('todo').length === 1 && (await settings.leftovers('todo')).clean === false);
 const gone = (await registry.uninstall('todo')) as any;
 await settings.idle();
 const left = await settings.leftovers('todo');
-check('uninstalling an app removes its settings rows and its screen', gone.ok === true && gone.leftovers.clean === true && rowsOf('todo').length === 0 && left.clean && left.saved === false && left.open === false && (await settings.screen('todo')) === null, JSON.stringify([left, pg.settings()]));
-await shell.run('amberx.settings.override', { app: 'notes', on: true });
-check('an app the shell removes itself leaves none either', (await shell.uninstall('notes')).ok === true && (await settings.leftovers('notes')).clean && pg.settings().length === 0);
-check('installed again, the app starts on the defaults', (await registry.install(TODO)).ok === true && same(await settings.values('todo'), { override: false, theme: STARTER_SKIN, level: 'basic', levelBar: true }));
+check('uninstalling an app removes its settings rows, its notification store and its screen', gone.ok === true && gone.leftovers.clean === true && rowsOf('todo').length === 0 && docsOf('todo').length === 0 && left.clean && left.saved === false && left.open === false && (await settings.screen('todo')) === null, JSON.stringify([left, pg.settings()]));
+await shell.run('amberx.settings.mode', { app: 'notes', mode: 'dark' });
+await shell.run('amberx.settings.notify', { app: 'notes', type: 'shared', on: true });
+check('an app the shell removes itself leaves none either', (await shell.uninstall('notes')).ok === true && (await settings.leftovers('notes')).clean && pg.settings().length === 0 && pg.docs().every((d) => !String(d[0]).startsWith('apps/')));
+check('installed again, the app starts on the defaults', (await registry.install(TODO)).ok === true && same(await settings.values('todo'), { skin: '', mode: '', level: 'basic', levelBar: true, notifications: { due: true } }));
 check('Postgres was sent only the database\'s own statements, each under the shell\'s or an app\'s own owner', pg.sent.length > 30 && pg.sent.every((x) => x.owner === 'plugins/amberx-shell' || /^apps\/(notes|todo)$/.test(x.owner)), [...new Set(pg.sent.map((x) => x.owner))].join(', '));
-check('settings rows were only ever under apps/<app>', pg.sent.filter((x) => x.name.startsWith('settings')).every((x) => x.owner.startsWith('apps/')));
+check('settings rows and notification stores were only ever under apps/<app>', pg.sent.filter((x) => x.name.startsWith('settings')).every((x) => x.owner.startsWith('apps/')) && pg.docNames().filter((d) => d[1] === APP_NOTIFICATIONS_DOC).every((d) => String(d[0]).startsWith('apps/')));
 
 /* ------------------------------------------------------------------ no store, a store that is away */
 
@@ -251,10 +315,10 @@ const lone = createAmberxShell();
 lone.install({ id: 'notes', label: 'Notes', kind: 'app' });
 const loneSettings = createAppSettings({ shell: lone, assets });
 check('no database: the screen is there on its defaults', (await loneSettings.screen('notes'))!.sections[0]!.id === 'appearance' && (await loneSettings.leftovers('notes')).saved === null);
-check('no database: a change answers not_available and nothing is kept', (await lone.run('amberx.settings.override', { app: 'notes' })).ok === false && ((await lone.run('amberx.settings.override', { app: 'notes' })) as any).code === 'not_available' && (await loneSettings.values('notes')).override === false);
+check('no database: a change answers not_available and nothing is kept', (await lone.run('amberx.settings.mode', { app: 'notes', mode: 'dark' })).ok === false && ((await lone.run('amberx.settings.skin', { app: 'notes', skin: PRESET_SKINS[0] })) as any).code === 'not_available' && (await loneSettings.values('notes')).mode === '');
 check('the settings commands are added once: a second set on one shell is refused', (() => { try { createAppSettings({ shell: lone, assets }); return false; } catch { return true; } })());
 
-/* ------------------------------------------------------------------ the look of an app that overrides axHub */
+/* ------------------------------------------------------------------ the look of an app with a skin of its own */
 
 const hub = { $axf: 'appearance@1', defaultSkin: { id: 'clinic' } };
 const rootLook = shellLook(assets, hub);

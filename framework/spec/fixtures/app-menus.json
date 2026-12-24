@@ -207,12 +207,20 @@
     "audit": {
       "ok": {
         "app": "molly",
-        "errors": []
+        "errors": [],
+        "has": [
+          "nav",
+          "appmenu"
+        ]
       },
       "sharedDefault": {
         "app": "molly",
         "errors": [
           "manifest defaults[\"nav-menu\"] is \"sidebar-list\", must be \"default-molly-nav\" (no shared menu)"
+        ],
+        "has": [
+          "nav",
+          "appmenu"
         ]
       },
       "foreign": {
@@ -221,17 +229,97 @@
           "nav-menu \"default-axhub-web-nav\" is built for axhub-web, not molly",
           "nav-menu \"default-axhub-web-nav\" is another app's default",
           "app-menu \"standard-desktop\" has no data.builtFor (every app menu is built for one app)"
+        ],
+        "has": [
+          "nav",
+          "appmenu"
         ]
       },
       "missing": {
         "app": "molly",
+        "errors": [],
+        "has": []
+      },
+      "settingsOnly": {
+        "app": "solo",
+        "errors": [],
+        "has": []
+      },
+      "navOnly": {
+        "app": "molly",
+        "errors": [],
+        "has": [
+          "nav"
+        ]
+      },
+      "appMenuOnly": {
+        "app": "molly",
+        "errors": [],
+        "has": [
+          "appmenu"
+        ]
+      },
+      "unnamed": {
+        "app": "molly",
         "errors": [
-          "manifest defaults[\"nav-menu\"] is null, must be \"default-molly-nav\" (no shared menu)",
-          "missing nav-menu asset \"default-molly-nav\" in the app's own assets",
-          "manifest defaults[\"app-menu\"] is null, must be \"default-molly-appmenu\" (no shared menu)",
-          "missing app-menu asset \"default-molly-appmenu\" in the app's own assets"
+          "manifest defaults[\"nav-menu\"] is null, must be \"default-molly-nav\" (no shared menu)"
+        ],
+        "has": [
+          "nav"
+        ]
+      },
+      "deadNav": {
+        "app": "molly",
+        "errors": [
+          "nav-menu \"default-molly-nav\": dead entry: \"Reports\" opens page \"reports\", which the app does not have",
+          "nav-menu \"default-molly-nav\": dead entry: \"Soon\" does nothing (no page, action or sub menu)",
+          "nav-menu \"default-molly-nav\": dead entry: \"Tools\" › \"Lost\" opens page \"lost\", which the app does not have"
+        ],
+        "has": [
+          "nav"
+        ]
+      },
+      "deadAppMenu": {
+        "app": "molly",
+        "errors": [
+          "app-menu \"default-molly-appmenu\": dead entry: \"File\" › \"Reports\" opens page \"reports\", which the app does not have",
+          "app-menu \"default-molly-appmenu\": dead entry: \"File\" › \"Soon\" does nothing (no action, live list or sub menu)",
+          "app-menu \"default-molly-appmenu\": dead entry: \"File\" › \"Empty\" is an empty sub menu",
+          "app-menu \"default-molly-appmenu\": dead entry: \"Edit\" is an empty menu"
+        ],
+        "has": [
+          "appmenu"
         ]
       }
+    },
+    "has": {
+      "none": [
+        false,
+        false
+      ],
+      "named": true,
+      "shipped": true,
+      "otherKind": false,
+      "notAMenu": false
+    },
+    "dead": {
+      "liveNav": [],
+      "liveAppMenu": [],
+      "nav": [
+        "\"Reports\" opens page \"reports\", which the app does not have",
+        "\"Soon\" does nothing (no page, action or sub menu)",
+        "\"Tools\" › \"Lost\" opens page \"lost\", which the app does not have"
+      ],
+      "appMenu": [
+        "\"File\" › \"Reports\" opens page \"reports\", which the app does not have",
+        "\"File\" › \"Soon\" does nothing (no action, live list or sub menu)",
+        "\"File\" › \"Empty\" is an empty sub menu",
+        "\"Edit\" is an empty menu"
+      ],
+      "noViews": [
+        "\"Soon\" does nothing (no page, action or sub menu)"
+      ],
+      "notAMenu": []
     }
   }
 }

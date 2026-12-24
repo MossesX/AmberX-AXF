@@ -198,35 +198,46 @@ review calls such a build out ("Careful: it changes the CI workflows") and that 
 
 ## App settings
 
-Every app has a settings screen of its own (amberx-app-settings@1, `framework/core/amberx-settings.ts`). Nobody writes
-it: an app is installed and the screen is there, inside its window. It opens from the window's Settings button, from
-<Name> → Settings in the app's menu, or by saying "notes settings".
+Every app has a settings screen, and no app builds it (amberx-app-settings@1, `framework/core/amberx-settings.ts`). It
+is the default settings interface, an asset every app gets (default-settings@1,
+`framework/core/engines/default-settings.mjs`; in the asset map as `settings-page:amberx.app-settings`): an app is
+installed and the screen is there, inside its window. The app only lists what it has in its manifest; the framework
+makes the page. It opens from the window's Settings button, from <Name> → Settings in the app's menu, or by saying
+"notes settings".
 
 - **Level toolbar**: Simple / Basic / Developer / Administrator (the framework's settings levels), on by default and
   hideable. A setting shows from its level up; the rest sit in a folded "More settings" container.
-- **Appearance** is the first section:
-  - **Override axHub** (off by default): off, the app wears the look axHub names, like everything on the shell. On, the
-    app wears the preset theme picked below, in its own window only (`/look.css` carries it for
-    `[data-axf-window="<app>"]`).
-  - **Theme**: the ten preset themes (`PRESET_SKINS`, see Skins below), each with a light and a dark side. Greyed out
-    with a note while the look comes from axHub: it is one or the other.
-  - **Restore to default**: the app follows axHub again and its pick is forgotten.
-- **This screen**: whether the level toolbar shows.
+- **Appearance** holds exactly two things:
+  - **Skin**: one compact dropdown listing Default (the skin axHub names) and every skin the host ships
+    (`PRESET_SKINS`, see Skins below). A pick applies at once, in the app's own window only (`/look.css` carries it
+    for `[data-axf-window="<app>"]`).
+  - **Light or dark**: which side of the skin the app wears. Until one is picked it follows the device.
+- **Notifications**: the app's own notification store (notification-store@1,
+  `framework/core/engines/notification-store.mjs`). The app's manifest lists its notification types
+  (`"notifications": [{ "id": "due", "label": "Due today", "hint": "A task is due.", "default": true }]`) and each is
+  a switch here. A type the app adds later shows up by itself; an app with none says so.
+  `settings.notificationAllowed(app, type)` is what a sender asks before it sends.
+- **About**: the app's name, version and build number (the manifest's `version` and `build`; with no build of its own,
+  the commit this host runs, `AMBERX_SHA`).
+- **Reset**: every setting of the app back to its default, after a question (a second press, or "confirm reset
+  settings").
 
 | Say | Command | On the page |
 | --- | --- | --- |
 | "notes settings" / "open settings" (the app on top) | `amberx.settings.open` | the window's Settings, <Name> → Settings |
 | "close notes settings" / "close settings" | `amberx.settings.close` | Back |
-| "override axhub" / "override axhub for notes" | `amberx.settings.override` | the Override axHub switch |
-| "follow axhub" / "follow axhub for notes" | `amberx.settings.follow` | the same switch, off |
-| "use the harbor theme" | `amberx.settings.theme` | a theme card |
-| "reset appearance" | `amberx.settings.reset` | Restore to default |
+| "use the harbor skin" / "use the default skin" | `amberx.settings.skin` | the Skin dropdown |
+| "dark mode" / "light mode" | `amberx.settings.mode` | Light / Dark |
+| "turn off due today notifications" / "turn on all notifications" | `amberx.settings.notify` | a notification switch |
+| "reset settings", then "confirm reset settings" | `amberx.settings.reset` | Reset settings (press it twice) |
 | "settings level simple" | `amberx.settings.level` | the level toolbar |
-| "hide the level toolbar" / "show the level toolbar" | `amberx.settings.levelbar` | the Level toolbar switch |
+| "hide the level toolbar" / "show the level toolbar" | `amberx.settings.levelbar` | the level toolbar itself |
 
-A command that names no app means the app on top. What is picked is saved on axHub only: one row per setting in
-`amberx_settings` under the app's own owner `apps/<app id>` (a setting on its default has no row). Uninstalling the app
-removes its rows. Which settings screen is open is the running shell's, like its windows.
+A command that names no app means the app on top. What is picked is saved on axHub only, under the app's own owner
+`apps/<app id>`: one row per setting in `amberx_settings`, and the notification switches as the app's notification
+store (`notifications.json`, a row in `amberx_docs`); a setting on its default has no row. Uninstalling the app removes
+both. Which settings screen is open is the running shell's, like its windows. What the Override axHub switch saved
+before the dropdown still reads: an app that overrode keeps its theme as its skin.
 
 Not in this step: a plugin's own settings as further sections of its app's screen (they answer to
 "<plugin> settings" as before), and the level editor.
@@ -381,7 +392,7 @@ Closing it puts back the look in force. Nothing is saved by looking.
 **Use <skin>** picks the skin tried on: it becomes the shell-wide skin in axHub's appearance@1 document (one row in
 Postgres, the shell's part of the store, `appearance.json`), so the shell and every app that follows axHub wear it.
 **Back to the default** takes the pick away. An app that should wear a different one picks it in its own settings
-(Override axHub, above).
+(the Skin dropdown, above).
 
 | Say | Command | On the page |
 | --- | --- | --- |

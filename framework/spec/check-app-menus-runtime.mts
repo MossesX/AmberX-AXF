@@ -2,6 +2,7 @@
  * app-menus@1 in the runtime (core/runtime.ts slotAllowed / slotOk; build every-app-gets-own-locked-default): an app
  * whose manifest names default-<app>-nav / default-<app>-appmenu starts on them, never takes a shared or another app's
  * menu (saved pick, swap, next), and swaps freely between menus built for it. An app not on app-menus@1 is unchanged.
+ * No menu is forced (Brett, Dec 24 2026): an app whose manifest names no menu of its own still starts.
  *   npx -y tsx framework/spec/check-app-menus-runtime.mts
  */
 import assert from 'node:assert/strict';
@@ -44,4 +45,12 @@ ok(old.getState().active['nav-menu'] === 'default-probe-nav' && old.getState().a
 // an app not on app-menus@1 keeps any menu
 const plain = make('test:app-menus-plain', base);
 ok(plain.menuApp() === null && plain.slotOk('nav-menu', 'sidebar-list'), 'an app without its own menus keeps shared ones');
+
+// No forced menus (Brett, Dec 24 2026): an app whose manifest names no menu of its own is not on app-menus@1 and
+// still starts. (The runtime still fills every slot from the assets it is given; drawing no menu at all is the
+// layout's and the hide engine's job, not this check's.)
+const { 'nav-menu': _nav, 'app-menu': _appm, ...noMenus } = defaults;
+const bare = make('test:app-menus-none', noMenus as typeof defaults);
+ok(bare.menuApp() === null, 'an app that names no menu has no menu app');
+ok(typeof bare.getState().active['color-theme'] === 'string', 'an app that names no menu still starts');
 console.log(`✓ app-menus runtime: ${n} checks`);

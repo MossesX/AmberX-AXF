@@ -13,7 +13,8 @@
  *   2. an icon opens its app in a window, and the window fits the screen
  *   3. the dock shows the open app
  *   4. the app's nav shows: drawn in its window (a strip above the screen on a phone), or opened by its nav button
- *   5. settings open, Appearance first, with the level toolbar and Override axHub
+ *   5. settings open as the default interface: the level toolbar, Appearance (one skin dropdown, light or dark),
+ *      Notifications, About, Reset; "dark mode" by voice picks the dark side, "confirm reset settings" puts it back
  *   6. light and dark both render: the scheme's own background, text readable on it (WCAG AA)
  *   7. one action by voice: "open <app>" (the route Phone Connect uses), then "close <app>"
  *   8. edit mode: the dock's Edit flips it on, a tap on a piece picks it and the bar shows its changes; a section is
@@ -255,17 +256,36 @@ async function pass(browser, base, token, vp, scheme, seen) {
     check(`[${tag}] ${app.label}'s nav shows, with its entries`, navOpen, navDetail);
     if (navOpen) { await shot('4-nav'); await wayBack(`${app.label}'s nav`); }
 
-    // 5. settings open with Appearance first
+    // 5. settings open: the default settings interface
     await press(win.locator('button[aria-label^="Open "][aria-label$="settings" i], button[title="Settings"]').first());
     const settings = page.locator(`[data-axf-settings="${app.id}"]`);
     await settings.waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
     const sections = await settings.locator('[data-axf-settings-section]').evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-axf-settings-section'))).catch(() => []);
     const levels = await settings.locator('[role="toolbar"] .fx-seg__opt').allInnerTexts().catch(() => []);
-    const override = await settings.locator('[data-axf-settings-section="appearance"] input[role="switch"]').first().getAttribute('aria-label').catch(() => null);
-    const themes = await settings.locator('[data-axf-settings-section="appearance"] [role="radio"]').count().catch(() => 0);
-    check(`[${tag}] settings open with Appearance first, the level toolbar, Override axHub and the preset themes`,
-      sections[0] === 'appearance' && levels.join('/') === 'Simple/Basic/Developer/Administrator' && /override axhub/i.test(override ?? '') && themes > 0,
-      `sections: ${sections.join(', ') || 'none'}; levels: ${levels.join('/') || 'none'}; switch: ${override ?? 'none'}; themes: ${themes}`);
+    // the default settings interface: one compact skin dropdown and light or dark, the app's notifications, About, Reset
+    const appearance = settings.locator('[data-axf-settings-section="appearance"]');
+    const skins = await appearance.locator('select.fx-input option').count().catch(() => 0);
+    const sides = await appearance.locator('[role="radio"]').allInnerTexts().catch(() => []);
+    const cards = await appearance.locator('.fx-choice').count().catch(() => 0);
+    const about = await settings.locator('[data-axf-settings-section="about"] .fx-label').allInnerTexts().catch(() => []);
+    const resetButton = await settings.locator('[data-axf-settings-section="reset"] button[data-axf-command="amberx.settings.reset"]').count().catch(() => 0);
+    check(`[${tag}] settings are the default interface: the level toolbar, Appearance (a skin dropdown, light or dark, no theme grid), Notifications, About, Reset`,
+      sections.join() === 'appearance,notifications,about,reset' && levels.join('/') === 'Simple/Basic/Developer/Administrator' && skins > 1 && sides.join('/') === 'Light/Dark' && cards === 0 && about.join('/') === 'Name/Version/Build' && resetButton === 1,
+      `sections: ${sections.join(', ') || 'none'}; levels: ${levels.join('/') || 'none'}; skins in the dropdown: ${skins}; sides: ${sides.join('/') || 'none'}; theme cards: ${cards}; about: ${about.join('/') || 'none'}; reset buttons: ${resetButton}`);
+    // by voice (the route Phone Connect uses): the dark side is picked and shows at once, then the settings are reset
+    // after the question, so the run leaves the app as it found it
+    const voice = (text) => page.evaluate(async (t) => (await fetch('api/shell/voice', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: t }) })).json(), text);
+    // an app with picks of its own is left alone: Reset itself says whether there is anything to lose
+    const probe = await page.evaluate(async (id) => (await fetch('api/shell/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ command: 'amberx.settings.reset', args: { app: id } }) })).json(), app.id).catch(() => ({}));
+    if (probe.ok && probe.reset === false) {
+      const darkSaid = await voice('dark mode');
+      const darkOn = await appearance.locator('[role="radio"][aria-checked="true"]').innerText({ timeout: 10000 }).catch(() => '');
+      const askedFirst = await voice('reset settings');
+      const resetSaid = await voice('confirm reset settings');
+      check(`[${tag}] settings by voice: "dark mode" picks the dark side at once; "reset settings" asks first and "confirm reset settings" puts it back`,
+        darkSaid.ok && darkSaid.settings?.mode === 'dark' && darkOn === 'Dark' && askedFirst.needsConfirm === true && resetSaid.ok && resetSaid.settings?.mode === null,
+        `dark: ${JSON.stringify(darkSaid).slice(0, 120)}; shown: ${darkOn || 'none'}; asked: ${askedFirst.needsConfirm === true}; reset: ${JSON.stringify(resetSaid).slice(0, 120)}`);
+    } else console.log(`[${tag}] settings by voice left alone: ${app.label} has picks of its own, and a reset would lose them`);
     await shot('5-settings');
     await wayBack(`${app.label}'s settings`);
     check(`[${tag}] nothing scrolls sideways`, await noSideScroll());

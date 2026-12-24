@@ -1,26 +1,33 @@
 /**
- * amberx-app-settings@1: every app on the AmberX shell has a settings screen of its own.
+ * amberx-app-settings@1: every app on the AmberX shell has a settings screen, and no app builds it.
  *
- * Nobody writes it: an app is installed and its settings screen is there, opened from its window, its app menu or by
- * saying "<app> settings". The screen is data (`AppSettingsScreen`) a port draws with the framework's controls:
+ * It is the default settings interface (default-settings@1, `engines/default-settings.mjs`): an asset every app gets.
+ * An app is installed and its settings screen is there, opened from its window, its app menu or by saying
+ * "<app> settings". The app only lists what it has (its notification types, in its manifest); the framework makes
+ * the page. The screen is data (`AppSettingsScreen`) a port draws with the framework's controls, kept lean:
  *
  *   level toolbar   Simple / Basic / Developer / Administrator (the framework's settings levels, `engines/settingsui`),
  *                   on by default and hideable. A setting shows from its level up; the rest are listed apart.
- *   Appearance      the first section, always:
- *                     Override axHub   off (the default) = the app wears the look axHub names, like everything else
- *                                      on the shell. On = the app wears the preset theme picked here, in its own
- *                                      window only.
- *                     Theme            the preset themes (`PRESET_SKINS`: the ten skins the framework ships, each
- *                                      light and dark). Greyed out with a note while the look comes from axHub: it
- *                                      is one or the other.
- *   This screen     whether the level toolbar shows.
+ *   Appearance      exactly two things:
+ *                     Skin            one compact dropdown listing every skin the host ships (`PRESET_SKINS`), with
+ *                                     Default first: the skin axHub names. A pick applies at once.
+ *                     Light or dark   which side of the skin the app wears. Until one is picked it follows the device.
+ *   Notifications   the app's own notification store (notification-store@1): one switch per type its manifest lists.
+ *                   A type the app adds later is here by itself; an app with none says so.
+ *   About           the app's name, version and build number.
+ *   Reset           every setting of the app back to its default, after a question.
+ *
+ * What the screen holds, in what order and with what words, is its mapped asset (console-assets@1, the settings-page
+ * map's `amberx.app-settings`, whose layout is the default settings interface's): this file builds the data from that
+ * entry and draws nothing of its own.
  *
  * Everything on the screen is a command of the shell (`amberx.settings.*`) with an address and spoken phrases, so it
  * works by voice, REST and MCP the same way it works by a tap. A command that names no app means the app on top.
  *
- * What is picked is saved on axHub and nowhere else: one row per setting in Postgres (`amberx_settings`), under the
- * app's own owner `apps/<app id>`; only what differs from the default is kept. Uninstalling the app removes its rows
- * (`leftovers` says what is still there). Which settings screen is open is the running shell's, like its windows.
+ * What is picked is saved on axHub and nowhere else, under the app's own owner `apps/<app id>`: one row per setting
+ * in Postgres (`amberx_settings`), and the notification switches as the app's notification store
+ * (`NOTIFICATIONS_DOC`); only what differs from a default is kept. Uninstalling the app removes both (`leftovers`
+ * says what is still there). Which settings screen is open is the running shell's, like its windows.
  *
  * Pure: no DOM, no React, no file system. Kotlin twin deferred (Android on hold, spec/PORTING.md).
  */
@@ -28,27 +35,40 @@ import { DESKTOP_ADDRESS, findApp, windowAddress } from './amberx-desktop';
 import { skinShips, type LookAssets } from './amberx-look';
 import { ShellError, type AmberxShell, type ShellApp, type ShellCommandSpec, type ShellContext, type ShellStore, type ShellStoreSource } from './amberx-shell';
 import type { SettingsLevel } from './engines/settingsui';
+import { assetRef } from './engines/asset-map.mjs';
+import { APP_SETTINGS_LAYOUT, CONSOLE_ASSET_REFS, consoleAsset, type SettingsLayout } from './engines/console-assets.mjs';
+import {
+  DEFAULT_SETTINGS_MODES, DEFAULT_SETTING_KEYS, DEFAULT_SKIN_OPTION, NOTIFICATION_SETTINGS, aboutOf, defaultSettingsLayoutOf, defaultSettingsPartId,
+  fillSettingsText, notificationSettingKey,
+} from './engines/default-settings.mjs';
+import { NOTIFICATIONS_DOC, notificationRows, notificationTypesOf, notificationValues, type NotificationType } from './engines/notification-store.mjs';
 
 export const APP_SETTINGS_FRAME = 'amberx-app-settings@1';
 /** An app's settings are rows under its own owner in the store on axHub (its plugins keep theirs under `plugins/<id>`). */
 export const appSettingsOwner = (appId: string) => `apps/${appId}`;
 /** The path that means "this owner's settings" (amberx-db@1: one row per key in `amberx_settings`). */
 export const APP_SETTINGS_DOC = 'settings.json';
+/** Where an app's notification switches are kept: its own notification store, under the same owner. */
+export const APP_NOTIFICATIONS_DOC = NOTIFICATIONS_DOC;
 /**
- * The preset themes an app may pick, in the order they are offered: the ten skins the framework ships for it
+ * The skins an app may pick, in the order the dropdown lists them: the ten skins the framework ships for it
  * (`framework/assets/skin/`), each with a light and a dark side. The skin preview (amberx-skin-preview@1) tries the
- * same ten on. A preset is added here and nowhere else. The starter is not one of them: it is what the shell wears
- * until axHub names a skin, and what an app wears while it follows axHub and none is named.
+ * same ten on. A skin is added here and nowhere else. The starter is not one of them: it is what the shell wears
+ * until axHub names a skin, and what an app wears while it has no pick and none is named.
  */
 export const PRESET_SKINS: readonly string[] = Object.freeze(['harbor', 'meadow', 'sandstone', 'rosewood', 'arctic', 'daybreak', 'sage', 'coral', 'terminal', 'neon']);
-export const APP_SETTING_KEYS = Object.freeze({ override: 'appearance.override', theme: 'appearance.theme', level: 'level', levelBar: 'levelBar' } as const);
+export const APP_SETTING_KEYS = Object.freeze({ skin: DEFAULT_SETTING_KEYS.skin, mode: DEFAULT_SETTING_KEYS.mode, level: 'level', levelBar: 'levelBar' } as const);
+/** What the Override axHub switch and its theme grid saved before the dropdown (read once, never written again). */
+const LEGACY_KEYS = Object.freeze({ override: 'appearance.override', theme: 'appearance.theme' } as const);
 /** The level a settings screen opens at until one is picked. */
 export const APP_SETTINGS_LEVEL: SettingsLevel = 'basic';
 /** The shell's commands for settings (registered as `amberx.<id>`). */
 export const SETTINGS_COMMANDS = Object.freeze({
-  open: 'settings.open', close: 'settings.close', override: 'settings.override', follow: 'settings.follow', theme: 'settings.theme',
+  open: 'settings.open', close: 'settings.close', skin: 'settings.skin', mode: 'settings.mode', notify: 'settings.notify',
   reset: 'settings.reset', level: 'settings.level', levelBar: 'settings.levelbar',
 } as const);
+/** Words that confirm a reset when they are said in front of it ("confirm reset settings"). */
+export const SETTINGS_CONFIRM_WORDS = Object.freeze(['confirm', 'yes', 'really'] as const);
 /** The event told when a setting of an app changes (`amberx.app.settings.changed`: `{ app, values }`). */
 export const APP_SETTINGS_EVENT = 'app.settings.changed';
 
@@ -56,47 +76,81 @@ export const APP_SETTINGS_EVENT = 'app.settings.changed';
 export const settingsAddress = (appId: string) => `${windowAddress(appId)}/tab:screen=settings`;
 export const settingAddress = (appId: string, key: string) => `${settingsAddress(appId)}/setting:${key}`;
 export const settingsButtonAddress = (appId: string, button: string) => `${settingsAddress(appId)}/button:${button}`;
+/**
+ * The settings screen is a mapped asset (console-assets@1: map `settings-page`, id `amberx.app-settings`): its
+ * sections, their order, their labels and the words on each setting are that entry's, never this file's. Each
+ * section and setting names its part of it (`settings-page:amberx.app-settings#appearance.skin`), so a skin can
+ * restyle and rearrange it with no code edits.
+ */
+export const APP_SETTINGS_ASSET = CONSOLE_ASSET_REFS.settings;
+const SETTINGS_ASSET_ID = APP_SETTINGS_ASSET.slice(APP_SETTINGS_ASSET.indexOf(':') + 1);
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /* ================================================================== types */
 
+/** The side of its skin an app wears: light, dark, or '' = not picked (it follows the device). */
+export type AppSettingsMode = 'light' | 'dark' | '';
+
 export interface AppSettingsValues {
-  /** Override axHub: the app wears its own preset theme instead of the look axHub names */
-  override: boolean;
-  /** the preset theme (a skin id) the app wears while Override axHub is on */
-  theme: string;
+  /** the skin the app picked for itself; '' = none: it wears the skin axHub names */
+  skin: string;
+  mode: AppSettingsMode;
   level: SettingsLevel;
   levelBar: boolean;
+  /** on or off for every notification type the app lists (its notification store) */
+  notifications: Record<string, boolean>;
 }
 
-/** A preset theme as the screen offers it. */
+/** A skin as the dropdown offers it. */
 export interface PresetTheme { id: string; name: string; caption: string }
 
+/** What the framework knows about an app besides its id and label: what its manifest says. */
+export interface AppSettingsInfo { name?: string; version?: string; build?: string; notifications?: unknown }
+
 /** Something on the screen that is pressed: the registered command it runs, and where it is addressed. */
-export interface SettingsAction { id: string; label: string; hint?: string; command: string; args: Record<string, unknown>; address: string }
+export interface SettingsAction {
+  id: string; label: string; hint?: string; command: string; args: Record<string, unknown>; address: string;
+  /** set on a press that removes something: what to ask first; the press is sent again with `confirm: true` */
+  confirm?: string;
+}
 export interface SettingsOption extends SettingsAction { on: boolean }
 
 export interface SettingsItem {
   key: string;
   label: string;
   hint: string;
-  kind: 'switch' | 'choice';
+  /**
+   * how a port draws it: `select` one compact dropdown of its options, `segmented` its options side by side,
+   * `switch` on or off, `info` a label and its value (read only), `action` one button
+   */
+  kind: 'select' | 'segmented' | 'switch' | 'info' | 'action';
   /** the level it shows from */
   level: SettingsLevel;
   /** whether it shows at the level picked; one that does not is listed apart, under "More settings" */
   shown: boolean;
+  /** a switch: on or off. A select or segmented: the id of the option picked ('' = none picked). Info: what it says. */
   value: boolean | string;
   address: string;
   /** a switch: the command a flip runs (its `args.on` is the value it flips to) */
   flip?: SettingsAction;
-  /** a choice: one option per value */
+  /** a select or segmented: one option per value */
   options?: SettingsOption[];
+  /** an action: the button */
+  action?: SettingsAction;
   /** set while it cannot be changed, with the reason; a port greys it out and shows the note */
   locked?: string;
+  /** its part of the settings-page asset (`settings-page:amberx.app-settings#<section>.<setting>`) */
+  part: string;
 }
 
-export interface SettingsSection { id: string; label: string; settings: SettingsItem[]; reset?: SettingsAction }
+export interface SettingsSection {
+  id: string; label: string; settings: SettingsItem[];
+  /** what the section says when it holds nothing (an app with no notification types) */
+  note?: string;
+  /** its part of the settings-page asset */
+  part: string;
+}
 
 export interface AppSettingsScreen {
   $axf: typeof APP_SETTINGS_FRAME;
@@ -104,24 +158,28 @@ export interface AppSettingsScreen {
   /** "<app name> settings" */
   label: string;
   address: string;
+  /** the mapped asset it is drawn from (APP_SETTINGS_ASSET) */
+  asset: string;
   /** whether the screen is showing in the app's window */
   open: boolean;
   level: SettingsLevel;
   /** the level toolbar: shown or hidden, and a button per level */
   levelBar: boolean;
   levels: SettingsOption[];
-  /** Appearance first, always */
+  /** Appearance, Notifications, About, Reset (the asset's order) */
   sections: SettingsSection[];
   close: SettingsAction;
-  /** the skin the app wears by its own pick, or null: the look axHub names */
+  /** the skin the app wears by its own pick, or null: the skin axHub names */
   skin: string | null;
+  /** the side it wears by its own pick, or null: it follows the device */
+  mode: 'light' | 'dark' | null;
 }
 
 export interface AppSettingsLeftovers { id: string; clean: boolean; open: boolean; /** rows still saved (null = no store here to hold any) */ saved: boolean | null }
 
 export interface AppSettings {
   readonly frame: typeof APP_SETTINGS_FRAME;
-  /** the preset themes this host ships, in the order they are offered */
+  /** the skins this host ships, in the order the dropdown lists them */
   presets(): PresetTheme[];
   /** an app's settings as saved on axHub; what was never picked is its default */
   values(appId: string): Promise<AppSettingsValues>;
@@ -129,8 +187,14 @@ export interface AppSettings {
   screen(appId: string): Promise<AppSettingsScreen | null>;
   /** the settings screen of every app that has a window, as a port draws it inside that window */
   views(windows: ReadonlyArray<{ app: string }>): Promise<Record<string, AppSettingsScreen>>;
-  /** the skin each installed app wears by its own pick (Override axHub on); an app following axHub is not named */
+  /** the skin each installed app wears by its own pick; an app with no pick is not named */
   skins(): Promise<Record<string, string>>;
+  /** the look each installed app picked for itself: its skin, its side, or both; an app with neither is not named */
+  looks(): Promise<Record<string, { skin: string | null; mode: 'light' | 'dark' | null }>>;
+  /** the notification types an app lists, as its manifest says now */
+  notificationTypes(appId: string): NotificationType[];
+  /** may this app send a notification of this type? (off, or a type it does not list = no) */
+  notificationAllowed(appId: string, typeId: string): Promise<boolean>;
   leftovers(appId: string): Promise<AppSettingsLeftovers>;
   /** resolves once nothing is being removed in the background */
   idle(): Promise<void>;
@@ -144,50 +208,90 @@ const command = (id: string) => `amberx.${id}`;
 
 /**
  * The settings screen of one app, from its saved values. Pure: the same values always give the same screen.
- * `levels` are the framework's settings levels in rank order with their labels and hints (`engines/settingsui`).
+ * `levels` are the framework's settings levels in rank order with their labels and hints (`engines/settingsui`);
+ * `about` is what About shows (`aboutOf`); `types` are the app's notification types.
  */
 export function appSettingsScreen(
   app: { id: string; label: string }, values: AppSettingsValues, presets: readonly PresetTheme[], open: boolean,
   levels: ReadonlyArray<{ id: SettingsLevel; label: string; hint: string }>,
+  /** the settings-page asset's layout and words (default-settings@1); absent = the mapped default */
+  layout: SettingsLayout = APP_SETTINGS_LAYOUT,
+  types: readonly NotificationType[] = [],
+  about: { name: string; version: string; build: string } = { name: app.label, version: '', build: '' },
 ): AppSettingsScreen {
   const rank = (l: SettingsLevel) => levels.findIndex((x) => x.id === l);
   const top = levels.length - 1;
   // the last level shows everything, always
   const shown = (l: SettingsLevel) => rank(values.level) >= top || rank(l) <= rank(values.level);
   const button = (id: string) => settingsButtonAddress(app.id, id);
-  const item = (key: string, label: string, hint: string, kind: SettingsItem['kind'], level: SettingsLevel, value: boolean | string): SettingsItem =>
-    ({ key, label, hint, kind, level, shown: shown(level), value, address: settingAddress(app.id, key) });
+  const say = (t: string | undefined, more: Record<string, unknown> = {}) => fillSettingsText(t ?? '', { app: app.label, ...more });
+  const words = (key: string): Readonly<Record<string, string>> => layout.text[key] ?? APP_SETTINGS_LAYOUT.text[key] ?? {};
+  const item = (key: string, label: string, hint: string, kind: SettingsItem['kind'], level: SettingsLevel, value: boolean | string, part: string): SettingsItem =>
+    ({ key, label, hint, kind, level, shown: shown(level), value, address: settingAddress(app.id, key), part: assetRef('settings-page', SETTINGS_ASSET_ID, part) });
+  const info = (key: string, value: string, level: SettingsLevel, part: string): SettingsItem =>
+    item(key, say(words(key).label) || key, value ? '' : say(words(key).none), 'info', level, value, part);
 
-  const override: SettingsItem = {
-    ...item(APP_SETTING_KEYS.override, 'Override axHub', values.override
-      ? `${app.label} wears the theme picked here, in its own window. Switch it off to follow axHub again.`
-      : `${app.label} wears the look axHub names, like every app. Switch it on to pick a theme for ${app.label} alone.`, 'switch', 'simple', values.override),
-    flip: {
-      id: 'override', label: values.override ? 'Follow axHub' : 'Override axHub', command: command(SETTINGS_COMMANDS.override),
-      args: { app: app.id, on: !values.override }, address: settingAddress(app.id, APP_SETTING_KEYS.override),
+  // every fixed setting this screen can draw, by key; where each goes and what it says is the asset's
+  const build: Record<string, (part: string) => SettingsItem> = {
+    [APP_SETTING_KEYS.skin]: (part) => {
+      const w = words(APP_SETTING_KEYS.skin);
+      const pick = (id: string, label: string, hint: string, on: boolean): SettingsOption => ({
+        id, label, ...(hint ? { hint } : {}), on, command: command(SETTINGS_COMMANDS.skin), args: { app: app.id, skin: id }, address: button(`skin-${id}`),
+      });
+      return {
+        ...item(APP_SETTING_KEYS.skin, say(w.label), say(w.hint), 'select', 'simple', values.skin || DEFAULT_SKIN_OPTION, part),
+        options: [pick(DEFAULT_SKIN_OPTION, say(w.default), say(w.defaultHint), !values.skin), ...presets.map((p) => pick(p.id, p.name, p.caption, p.id === values.skin))],
+        ...(presets.length ? {} : { locked: say(w.none) }),
+      };
+    },
+    [APP_SETTING_KEYS.mode]: (part) => {
+      const w = words(APP_SETTING_KEYS.mode);
+      return {
+        ...item(APP_SETTING_KEYS.mode, say(w.label), say(w.hint), 'segmented', 'simple', values.mode, part),
+        options: DEFAULT_SETTINGS_MODES.map((m) => ({
+          id: m, label: say(w[m]), hint: say(w[`${m}Hint`]), on: values.mode === m,
+          command: command(SETTINGS_COMMANDS.mode), args: { app: app.id, mode: m }, address: button(`mode-${m}`),
+        })),
+      };
+    },
+    [DEFAULT_SETTING_KEYS.aboutName]: (part) => info(DEFAULT_SETTING_KEYS.aboutName, about.name || app.label, 'simple', part),
+    [DEFAULT_SETTING_KEYS.aboutVersion]: (part) => info(DEFAULT_SETTING_KEYS.aboutVersion, about.version, 'simple', part),
+    [DEFAULT_SETTING_KEYS.aboutBuild]: (part) => info(DEFAULT_SETTING_KEYS.aboutBuild, about.build, 'basic', part),
+    [DEFAULT_SETTING_KEYS.reset]: (part) => {
+      const w = words(DEFAULT_SETTING_KEYS.reset);
+      return {
+        ...item(DEFAULT_SETTING_KEYS.reset, say(w.label), say(w.hint), 'action', 'simple', '', part),
+        action: { id: 'reset', label: say(w.label), hint: say(w.hint), command: command(SETTINGS_COMMANDS.reset), args: { app: app.id }, address: button('reset'), confirm: say(w.confirm) },
+      };
     },
   };
-  const theme: SettingsItem = {
-    ...item(APP_SETTING_KEYS.theme, 'Theme', 'The preset themes. Each one has a light and a dark side and follows the device.', 'choice', 'simple', values.theme),
-    options: presets.map((p) => ({
-      id: p.id, label: p.name, ...(p.caption ? { hint: p.caption } : {}), on: p.id === values.theme,
-      command: command(SETTINGS_COMMANDS.theme), args: { app: app.id, theme: p.id }, address: button(`theme-${p.id}`),
-    })),
-    ...(values.override ? {} : { locked: `The look comes from axHub. Switch on Override axHub to pick a theme for ${app.label}.` }),
+  /** one switch per notification type the app lists */
+  const notify = (part: string): SettingsItem[] => {
+    const w = words('notifications');
+    return types.map((t) => {
+      const key = notificationSettingKey(t.id);
+      const on = values.notifications[t.id] ?? t.default;
+      return {
+        ...item(key, t.label, t.hint || say(on ? w.on : w.off), 'switch', 'simple', on, part),
+        flip: { id: `notify-${t.id}`, label: say(on ? w.flipOff : w.flipOn, { type: t.label }), command: command(SETTINGS_COMMANDS.notify), args: { app: app.id, type: t.id, on: !on }, address: settingAddress(app.id, key) },
+      };
+    });
   };
-  const levelBar: SettingsItem = {
-    ...item(APP_SETTING_KEYS.levelBar, 'Level toolbar', 'The Simple / Basic / Developer / Administrator toolbar at the top of this screen.', 'switch', 'basic', values.levelBar),
-    flip: {
-      id: 'levelbar', label: values.levelBar ? 'Hide the level toolbar' : 'Show the level toolbar', command: command(SETTINGS_COMMANDS.levelBar),
-      args: { app: app.id, show: !values.levelBar }, address: settingAddress(app.id, APP_SETTING_KEYS.levelBar),
-    },
-  };
+  const closeWords = words('close');
+  const sections: SettingsSection[] = layout.sections.map((s) => {
+    const settings = s.settings.flatMap((key) => (key === NOTIFICATION_SETTINGS ? notify(defaultSettingsPartId(s.id, key)) : build[key] ? [build[key]!(defaultSettingsPartId(s.id, key))] : []));
+    return {
+      id: s.id, label: s.label, part: assetRef('settings-page', SETTINGS_ASSET_ID, s.id), settings,
+      ...(!settings.length && s.settings.includes(NOTIFICATION_SETTINGS) ? { note: say(words('notifications').empty) } : {}),
+    };
+  });
 
   return {
     $axf: APP_SETTINGS_FRAME,
     app: app.id,
-    label: `${app.label} settings`,
+    label: say(layout.title),
     address: settingsAddress(app.id),
+    asset: APP_SETTINGS_ASSET,
     open,
     level: values.level,
     levelBar: values.levelBar,
@@ -195,28 +299,35 @@ export function appSettingsScreen(
       id: l.id, label: l.label, hint: l.hint, on: l.id === values.level,
       command: command(SETTINGS_COMMANDS.level), args: { app: app.id, level: l.id }, address: button(`level-${l.id}`),
     })),
-    sections: [
-      {
-        id: 'appearance', label: 'Appearance', settings: [override, theme],
-        reset: { id: 'reset-appearance', label: 'Restore to default', hint: `${app.label} follows axHub again and its theme pick is forgotten.`, command: command(SETTINGS_COMMANDS.reset), args: { app: app.id }, address: button('reset-appearance') },
-      },
-      { id: 'screen', label: 'This screen', settings: [levelBar] },
-    ],
-    close: { id: 'close', label: 'Back', hint: `Back to ${app.label}`, command: command(SETTINGS_COMMANDS.close), args: { app: app.id }, address: button('close') },
-    skin: values.override ? values.theme : null,
+    sections,
+    close: { id: 'close', label: say(closeWords.label), hint: say(closeWords.hint), command: command(SETTINGS_COMMANDS.close), args: { app: app.id }, address: button('close') },
+    skin: values.skin || null,
+    mode: values.mode || null,
   };
 }
 
 /* ================================================================== the settings of every app */
 
-export function createAppSettings(o: { shell: AmberxShell; assets?: LookAssets; presets?: readonly string[]; store?: ShellStoreSource }): AppSettings {
+export function createAppSettings(o: {
+  shell: AmberxShell; assets?: LookAssets; presets?: readonly string[]; store?: ShellStoreSource;
+  /** the settings-page asset as its map holds it (an asset-map@1 entry, or its layout); absent = the console's mapped default */
+  layout?: unknown;
+  /** what an app's manifest says (its name, version, build and notification types), asked every time: a type added later is there at once */
+  info?: (appId: string) => unknown;
+  /** the build of the host the apps run in (the commit its image was made from): what About shows for an app with no build of its own */
+  build?: string | (() => string);
+}): AppSettings {
   const { shell } = o;
+  // the screen's layout and words come from its mapped asset; one that is not sound falls back to the default
+  const layout = defaultSettingsLayoutOf(o.layout ?? consoleAsset(APP_SETTINGS_ASSET)) as SettingsLayout;
   // the shell's engines, never a copy: the levels are the framework's, phrases are cleaned the way the shell cleans them
   const { SETTINGS_LEVELS, SETTINGS_LEVEL_LABEL, SETTINGS_LEVEL_HINT, settingsLevelOf } = shell.engines.get('settingsui');
   const { cleanPhrase } = shell.engines.get('console-control-voice');
   const levels = SETTINGS_LEVELS.map((id) => ({ id, label: SETTINGS_LEVEL_LABEL[id], hint: SETTINGS_LEVEL_HINT[id] }));
+  const say = (t: string | undefined, app: ShellApp) => fillSettingsText(t ?? '', { app: app.label });
+  const resetWords = layout.text.reset ?? APP_SETTINGS_LAYOUT.text.reset;
 
-  // the presets this host ships whole; one it lacks is never offered
+  // the skins this host ships whole; one it lacks is never offered
   const presets: PresetTheme[] = [];
   for (const id of o.presets ?? PRESET_SKINS) {
     if (!o.assets || presets.some((p) => p.id === id) || !skinShips(o.assets, id)) continue;
@@ -224,7 +335,6 @@ export function createAppSettings(o: { shell: AmberxShell; assets?: LookAssets; 
     const preview = isObj(skin.data.preview) ? skin.data.preview : {};
     presets.push({ id, name: skin.name ?? id, caption: typeof preview.caption === 'string' ? preview.caption : '' });
   }
-  const defaults = (): AppSettingsValues => ({ override: false, theme: presets[0]?.id ?? '', level: APP_SETTINGS_LEVEL, levelBar: true });
 
   /** apps whose settings screen is showing */
   const open = new Set<string>();
@@ -234,6 +344,20 @@ export function createAppSettings(o: { shell: AmberxShell; assets?: LookAssets; 
 
   const apps = (): ShellApp[] => shell.apps().filter((a) => a.kind === 'app');
   for (const a of apps()) known.add(a.id);
+
+  /* ---------------- what the app's manifest says ---------------- */
+
+  const infoOf = (appId: string): Record<string, unknown> => {
+    let raw: unknown = null;
+    try { raw = o.info ? o.info(appId) : null; } catch { raw = null; }
+    return isObj(raw) ? raw : {};
+  };
+  const typesOf = (appId: string): NotificationType[] => notificationTypesOf(infoOf(appId));
+  const aboutFor = (app: ShellApp) => {
+    let host = '';
+    try { host = typeof o.build === 'function' ? o.build() : o.build ?? ''; } catch { host = ''; }
+    return aboutOf({ label: app.label, ...infoOf(app.id) }, host);
+  };
 
   /* ---------------- the rows on axHub ---------------- */
 
@@ -245,40 +369,57 @@ export function createAppSettings(o: { shell: AmberxShell; assets?: LookAssets; 
   };
   const unavailable = (e: unknown) => (e instanceof ShellError && e.code === 'not_available') || (e as { code?: unknown } | null)?.code === 'unavailable';
 
+  const defaults = (types: readonly NotificationType[]): AppSettingsValues => ({ skin: '', mode: '', level: APP_SETTINGS_LEVEL, levelBar: true, notifications: notificationValues(types, null) });
   /** Any saved value as settings: a key that is missing or not of its type is its default. */
-  const read = (doc: unknown): AppSettingsValues => {
-    const d = defaults();
-    if (!isObj(doc)) return d;
-    const theme = doc[APP_SETTING_KEYS.theme];
+  const read = (doc: unknown, notes: unknown, types: readonly NotificationType[]): AppSettingsValues => {
+    const d = defaults(types);
+    const row = isObj(doc) ? doc : {};
+    const shipped = (v: unknown): v is string => typeof v === 'string' && presets.some((p) => p.id === v);
+    // what the Override axHub switch saved before the dropdown still reads: an app that overrode keeps its theme
+    const skin = shipped(row[APP_SETTING_KEYS.skin]) ? row[APP_SETTING_KEYS.skin] as string
+      : row[APP_SETTING_KEYS.skin] === undefined && row[LEGACY_KEYS.override] === true && shipped(row[LEGACY_KEYS.theme]) ? row[LEGACY_KEYS.theme] as string : d.skin;
+    const mode = row[APP_SETTING_KEYS.mode];
     return {
-      override: doc[APP_SETTING_KEYS.override] === true,
-      theme: typeof theme === 'string' && presets.some((p) => p.id === theme) ? theme : d.theme,
-      level: settingsLevelOf(doc[APP_SETTING_KEYS.level]) ?? d.level,
-      levelBar: doc[APP_SETTING_KEYS.levelBar] !== false,
+      skin,
+      mode: mode === 'light' || mode === 'dark' ? mode : d.mode,
+      level: settingsLevelOf(row[APP_SETTING_KEYS.level]) ?? d.level,
+      levelBar: row[APP_SETTING_KEYS.levelBar] !== false,
+      notifications: notificationValues(types, notes),
     };
   };
   const values = async (appId: string): Promise<AppSettingsValues> => {
     await clearing;
-    try { return read(await store(appId).value(APP_SETTINGS_DOC, null)); } catch (e) {
-      if (unavailable(e)) return defaults();
+    const types = typesOf(appId);
+    try {
+      const s = store(appId);
+      // an app with no notification types has no notification store to read
+      return read(await s.value(APP_SETTINGS_DOC, null), types.length ? await s.value(APP_NOTIFICATIONS_DOC, null) : null, types);
+    } catch (e) {
+      if (unavailable(e)) return defaults(types);
       throw e;
     }
   };
   /** Save an app's settings: only what differs from the default is a row; all defaults = no row at all. */
-  const write = async (appId: string, next: AppSettingsValues): Promise<void> => {
+  const write = async (appId: string, next: AppSettingsValues, was: AppSettingsValues): Promise<void> => {
     await clearing;
-    const d = defaults();
+    const types = typesOf(appId);
+    const d = defaults(types);
     const rows: Record<string, unknown> = {};
-    if (next.override !== d.override) rows[APP_SETTING_KEYS.override] = next.override;
-    if (next.theme !== d.theme) rows[APP_SETTING_KEYS.theme] = next.theme;
+    if (next.skin !== d.skin) rows[APP_SETTING_KEYS.skin] = next.skin;
+    if (next.mode !== d.mode) rows[APP_SETTING_KEYS.mode] = next.mode;
     if (next.level !== d.level) rows[APP_SETTING_KEYS.level] = next.level;
     if (next.levelBar !== d.levelBar) rows[APP_SETTING_KEYS.levelBar] = next.levelBar;
     const s = store(appId);
     if (Object.keys(rows).length) await s.set(APP_SETTINGS_DOC, rows);
     else if ((await s.value(APP_SETTINGS_DOC, null)) !== null) await s.delete(APP_SETTINGS_DOC);
+    // the notification store is touched only when a switch moved
+    const notes = notificationRows(types, next.notifications);
+    if (JSON.stringify(notes) === JSON.stringify(notificationRows(types, was.notifications))) return;
+    if (Object.keys(notes).length) await s.set(APP_NOTIFICATIONS_DOC, notes);
+    else if ((await s.value(APP_NOTIFICATIONS_DOC, null)) !== null) await s.delete(APP_NOTIFICATIONS_DOC);
   };
 
-  const screenOf = (app: ShellApp, v: AppSettingsValues) => appSettingsScreen(app, v, presets, open.has(app.id), levels);
+  const screenOf = (app: ShellApp, v: AppSettingsValues) => appSettingsScreen(app, v, presets, open.has(app.id), levels, layout, typesOf(app.id), aboutFor(app));
 
   /* ---------------- commands ---------------- */
 
@@ -295,24 +436,33 @@ export function createAppSettings(o: { shell: AmberxShell; assets?: LookAssets; 
     return app;
   };
   /** Change an app's settings, save them, tell everyone, and answer the screen as it is now. */
-  const change = async (app: ShellApp, ctx: ShellContext, patch: (v: AppSettingsValues) => AppSettingsValues) => {
-    const next = patch(await values(app.id));
-    await write(app.id, next);
+  const change = async (app: ShellApp, ctx: ShellContext, patch: (v: AppSettingsValues) => AppSettingsValues, more: Record<string, unknown> = {}) => {
+    const was = await values(app.id);
+    const next = patch(was);
+    await write(app.id, next, was);
     ctx.emit(APP_SETTINGS_EVENT, { app: app.id, values: next });
-    return { app: app.id, settings: screenOf(app, next) };
+    return { app: app.id, ...more, settings: screenOf(app, next) };
   };
   const yes = (v: unknown, fallback: boolean): boolean => {
     if (typeof v === 'boolean') return v;
     const w = cleanPhrase(v);
     return ['on', 'true', 'yes', 'show', 'shown'].includes(w) ? true : ['off', 'false', 'no', 'hide', 'hidden'].includes(w) ? false : fallback;
   };
-  const presetOf = (asked: unknown): PresetTheme => {
+  /** The skin asked for: '' for Default (the skin axHub names), else one the host ships. */
+  const skinOf = (asked: unknown): string => {
     const w = cleanPhrase(asked).replace(/\s+(?:theme|skin)$/, '');
+    if (asked === DEFAULT_SKIN_OPTION || asked === '' || ['default', 'axhub', 'the default', 'axhubs'].includes(w)) return '';
     const name = (p: PresetTheme) => cleanPhrase(p.name);
     const hit = presets.find((p) => p.id === asked) ?? presets.find((p) => name(p) === w || cleanPhrase(p.id) === w)
       ?? (w ? presets.find((p) => name(p).split(' ').includes(w) || name(p).startsWith(w)) : undefined);
-    if (!hit) throw new ShellError('not_available', `no preset theme called "${String(asked ?? '')}" is here${presets.length ? `: ${presets.map((p) => p.name).join(', ')}` : ''}`);
-    return hit;
+    if (!hit) throw new ShellError('not_available', `no skin called "${String(asked ?? '')}" is here${presets.length ? `: Default, ${presets.map((p) => p.name).join(', ')}` : ''}`);
+    return hit.id;
+  };
+  const modeOf = (asked: unknown): 'light' | 'dark' => {
+    const w = cleanPhrase(asked).replace(/^(?:the|to)\s+/, '');
+    if (['dark', 'night', 'dark side'].includes(w)) return 'dark';
+    if (['light', 'day', 'light side'].includes(w)) return 'light';
+    throw new ShellError('invalid', 'It is light or dark: say "light mode" or "dark mode".');
   };
 
   const at = (fn: string) => `${DESKTOP_ADDRESS}/function:app-settings-${fn}`;
@@ -339,30 +489,59 @@ export function createAppSettings(o: { shell: AmberxShell; assets?: LookAssets; 
       },
     },
     {
-      id: SETTINGS_COMMANDS.override, label: 'Override axHub', group: 'Settings', address: at('override'),
-      phrases: ['override axhub', 'turn on override axhub', 'override axhub for *', 'pick a theme for *'],
-      run: async (args, ctx) => change(target(args.app ?? args.words), ctx, (v) => ({ ...v, override: yes(args.on, true) })),
-    },
-    {
-      id: SETTINGS_COMMANDS.follow, label: 'Follow axHub', group: 'Settings', address: at('follow'),
-      phrases: ['follow axhub', 'turn off override axhub', 'stop overriding axhub', 'follow axhub for *'],
-      run: async (args, ctx) => change(target(args.app ?? args.words), ctx, (v) => ({ ...v, override: false })),
-    },
-    {
-      id: SETTINGS_COMMANDS.theme, label: 'Pick a preset theme', group: 'Settings', address: at('theme'),
-      phrases: ['use the * theme', 'switch to the * theme', 'pick the * theme'],
+      // a pick applies at once: the app's window is drawn with it on the next look, in the side that is picked
+      id: SETTINGS_COMMANDS.skin, label: 'Pick an app\'s skin', group: 'Settings', address: at('skin'),
+      phrases: ['use the * skin', 'switch to the * skin', 'pick the * skin', 'use the * theme', 'switch to the * theme'],
       run: async (args, ctx) => {
         const app = target(args.app);
-        const preset = presetOf(args.theme ?? args.words);
-        // it is one or the other: while the look comes from axHub a theme cannot be picked
-        if (!(await values(app.id)).override) throw new ShellError('invalid', `The look of ${app.label} comes from axHub. Switch on Override axHub first ("override axhub for ${app.label}").`);
-        return change(app, ctx, (v) => ({ ...v, theme: preset.id }));
+        const skin = skinOf(args.skin ?? args.theme ?? args.words);
+        return change(app, ctx, (v) => ({ ...v, skin }));
       },
     },
     {
-      id: SETTINGS_COMMANDS.reset, label: 'Restore an app\'s appearance to default', group: 'Settings', address: at('reset'),
-      phrases: ['reset appearance', 'restore the appearance', 'reset the appearance of *', 'restore the appearance of *'],
-      run: async (args, ctx) => change(target(args.app ?? args.words), ctx, (v) => ({ ...v, override: defaults().override, theme: defaults().theme })),
+      id: SETTINGS_COMMANDS.mode, label: 'Light or dark', group: 'Settings', address: at('mode'),
+      phrases: ['* mode', 'switch to * mode', 'use * mode'],
+      run: async (args, ctx) => {
+        const mode = modeOf(args.mode ?? args.words);
+        return change(target(args.app), ctx, (v) => ({ ...v, mode }));
+      },
+    },
+    {
+      // "turn off build notifications", "turn on all notifications": the first word is on or off, the rest names the type
+      id: SETTINGS_COMMANDS.notify, label: 'Turn a notification on or off', group: 'Settings', address: at('notify'),
+      phrases: ['turn * notifications', 'turn * notification', 'switch * notifications'],
+      run: async (args, ctx) => {
+        const app = target(args.app);
+        const types = typesOf(app.id);
+        if (!types.length) throw new ShellError('not_available', say((layout.text.notifications ?? APP_SETTINGS_LAYOUT.text.notifications)?.empty, app));
+        const said = cleanPhrase(args.words).split(' ').filter(Boolean);
+        const first = said[0] ?? '';
+        const on = typeof args.on === 'boolean' ? args.on : first === 'on' ? true : first === 'off' ? false : null;
+        if (on === null) throw new ShellError('invalid', 'Say on or off: "turn off <name> notifications".');
+        const named = args.type !== undefined ? String(args.type) : said.slice(1).join(' ').replace(/^the\s+/, '');
+        const label = (t: NotificationType) => cleanPhrase(t.label);
+        const every = args.type === undefined && ['', 'all', 'every', 'all the'].includes(named);
+        const hit = every ? types : types.filter((t) => t.id === named || label(t) === cleanPhrase(named));
+        const some = hit.length ? hit : types.filter((t) => named && (label(t).startsWith(cleanPhrase(named)) || label(t).split(' ').includes(cleanPhrase(named))));
+        if (some.length !== 1 && !every) throw new ShellError(some.length ? 'invalid' : 'not_available', `${some.length ? 'More than one notification matches' : 'No notification matches'} "${named}". ${app.label} has: ${types.map((t) => t.label).join(', ')}.`);
+        return change(app, ctx, (v) => ({ ...v, notifications: { ...v.notifications, ...Object.fromEntries(some.map((t) => [t.id, on])) } }));
+      },
+    },
+    {
+      // it destroys picks, so it is asked twice: by a press with `confirm`, or by saying "confirm reset settings"
+      id: SETTINGS_COMMANDS.reset, label: 'Reset an app\'s settings', group: 'Settings', address: at('reset'),
+      phrases: ['reset settings', 'reset the settings', '* reset settings', '* reset the settings', 'reset the settings of *'],
+      run: async (args, ctx) => {
+        const said = cleanPhrase(args.words).split(' ').filter(Boolean);
+        const confirmed = args.confirm === true || (SETTINGS_CONFIRM_WORDS as readonly string[]).includes(said[0] ?? '');
+        const named = (SETTINGS_CONFIRM_WORDS as readonly string[]).includes(said[0] ?? '') ? said.slice(1).join(' ') : said.join(' ');
+        const app = target(args.app ?? named);
+        const was = await values(app.id);
+        const d = defaults(typesOf(app.id));
+        if (JSON.stringify(was) === JSON.stringify(d)) return { app: app.id, reset: false, message: say(resetWords.clean, app), settings: screenOf(app, was) };
+        if (!confirmed) return { app: app.id, needsConfirm: true, message: `${say(resetWords.confirm, app)} Say "confirm reset settings" to do it.`, settings: screenOf(app, was) };
+        return change(app, ctx, () => d, { reset: true, message: say(resetWords.done, app) });
+      },
     },
     {
       id: SETTINGS_COMMANDS.level, label: 'Pick the settings level', group: 'Settings', address: at('level'),
@@ -396,8 +575,10 @@ export function createAppSettings(o: { shell: AmberxShell; assets?: LookAssets; 
       const id = idOf(d);
       open.delete(id);
       if (!known.delete(id)) return;
-      // its rows go; with no store there was nothing saved to clear
-      clearing = clearing.then(async () => { try { await store(id).delete(APP_SETTINGS_DOC); } catch { /* no store, or it is away: leftovers says what stayed */ } });
+      // its rows and its notification store go; with no store there was nothing saved to clear
+      clearing = clearing.then(async () => {
+        try { const s = store(id); await s.delete(APP_SETTINGS_DOC); await s.delete(APP_NOTIFICATIONS_DOC); } catch { /* no store, or it is away: leftovers says what stayed */ }
+      });
     }),
     // signed out of axHub every window is closed: no settings screen stays open behind it
     shell.on('signed.out', () => open.clear()),
@@ -406,11 +587,20 @@ export function createAppSettings(o: { shell: AmberxShell; assets?: LookAssets; 
   async function leftovers(appId: string): Promise<AppSettingsLeftovers> {
     await clearing;
     let saved: boolean | null = null;
-    try { saved = (await store(appId).value(APP_SETTINGS_DOC, null)) !== null; } catch (e) {
+    try {
+      const s = store(appId);
+      saved = (await s.value(APP_SETTINGS_DOC, null)) !== null || (await s.value(APP_NOTIFICATIONS_DOC, null)) !== null;
+    } catch (e) {
       if (!unavailable(e)) throw e;
     }
     return { id: appId, clean: !open.has(appId) && !saved, open: open.has(appId), saved };
   }
+
+  const looks = async () => {
+    const out: Record<string, { skin: string | null; mode: 'light' | 'dark' | null }> = {};
+    for (const app of apps()) { const v = await values(app.id); if (v.skin || v.mode) out[app.id] = { skin: v.skin || null, mode: v.mode || null }; }
+    return out;
+  };
 
   return Object.freeze({
     frame: APP_SETTINGS_FRAME,
@@ -425,11 +615,10 @@ export function createAppSettings(o: { shell: AmberxShell; assets?: LookAssets; 
       for (const app of apps()) if (have.has(app.id)) out[app.id] = screenOf(app, await values(app.id));
       return out;
     },
-    skins: async () => {
-      const out: Record<string, string> = {};
-      for (const app of apps()) { const v = await values(app.id); if (v.override && v.theme) out[app.id] = v.theme; }
-      return out;
-    },
+    skins: async () => Object.fromEntries(Object.entries(await looks()).flatMap(([app, l]) => (l.skin ? [[app, l.skin]] : []))),
+    looks,
+    notificationTypes: typesOf,
+    notificationAllowed: async (appId: string, typeId: string) => (await values(appId)).notifications[typeId] === true,
     leftovers,
     idle: async () => { await clearing; },
     dispose: () => { for (const off of offs) off(); },

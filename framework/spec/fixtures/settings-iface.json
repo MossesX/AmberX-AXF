@@ -274,6 +274,38 @@
       "levelOf": {}
     }
   },
+  "appDefaults": {
+    "mustHave": [
+      "settings"
+    ],
+    "mayHave": [
+      "landing",
+      "loading",
+      "appMenu",
+      "nav"
+    ],
+    "hasLanding": {
+      "named": true,
+      "empty": false,
+      "none": false,
+      "null": false
+    },
+    "settingsOnly": [],
+    "noSettings": [
+      {
+        "need": "settings",
+        "message": "the app does not install lib-settings"
+      }
+    ],
+    "deadLanding": [
+      {
+        "need": "landing",
+        "message": "no landing screen"
+      }
+    ],
+    "complete": [],
+    "junk": []
+  },
   "pickList": [
     {
       "owner": "asset:toolbar",
