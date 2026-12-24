@@ -409,8 +409,16 @@ the hub's signature on the answer again itself and keeps no password, token or s
 
 ## Where things are stored
 
-In Postgres, and nowhere else: database `amberx` (its own role) in the data container's Postgres, the amberx-db@1
-tables of `framework/core/amberx-db-schema.sql`. The container has no volume and a read-only file system. The
+In Postgres, and nowhere else: database `amberx` (its own login role) in the data container's Postgres, set up by
+`framework/core/amberx-db-schema.sql` (amberx-db@1). Every app, every plugin and the shell has a schema of its own
+(`apps/notes` is `ax_apps$notes`, `plugins/notes` is `ax_plugins$notes`) with a role of its own, and Postgres itself
+holds the wall: the login can do nothing in a schema, every call runs as the schema's role for that call only, and
+one owner's SQL asked for another's data is refused. Schemas and roles are made by functions that belong to the
+installer role; the installer runs the set-up as the Postgres admin on every install. An app and its plugins share
+data only through what the owner offers (`db.offer`, `db.shared`), checked and logged. Uninstalling removes the
+schema and the role after a backup kept 14 days. The VPS's own tooling (a Postgres admin) still reads every owner's
+rows through `amberx_rows`, `amberx_settings` and `amberx_docs`, now views over the schemas. Report:
+`_claude/builds/reports/db-walls.md`. The container has no volume and a read-only file system. The
 database address and the wall secret are in a root-only env file on the VPS (`/etc/devconsole/env`), never in the
 repo or the image.
 
@@ -418,6 +426,7 @@ repo or the image.
 
 ```bash
 npx -y tsx apps/devconsole/server/host.test.ts        # the host: who gets in, what it answers, the page and the look, nothing stored
+npx -y tsx apps/devconsole/server/db-walls.test.ts    # the database walls against a real Postgres 16 (docker, or AMBERX_WALLS_PG; needs `npm ci` here)
 npx -y tsx framework/core/amberx-apps.test.ts         # app registration: a manifest in, everything of it out again
 npx -y tsx framework/core/amberx-edit.test.ts         # edit mode: pick a piece, change it, saved as asset changes on axHub
 npx -y tsx framework/core/amberx-skins.test.ts        # the ten preset skins, and the preview that tries them on

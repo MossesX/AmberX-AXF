@@ -25,6 +25,10 @@
 import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:net';
 import { randomBytes } from 'node:crypto';
+import { APP_FRAME, createAppRegistry } from '../../../framework/core/amberx-apps';
+import { createPluginLoader } from '../../../framework/core/amberx-plugin-loader';
+import { createAmberxShell } from '../../../framework/core/amberx-shell';
+import { TEST_PLUGIN_ID, TEST_PLUGIN_OWNER, TEST_PLUGIN_TABLE, testPluginSource } from '../../../framework/core/amberx-test-plugin';
 import {
   AMBERX_SQL, AmberxDbError, DB_ADMIN, DB_OWNER_MAX, DB_SCHEMA_VERSION, DB_TABLES, bootstrapSql, createAmberxDb, migrationSql, ownerSchema, wallOpen,
   type AmberxDb, type AmberxSql, type DbMigration,
@@ -403,6 +407,31 @@ async function main() {
     check('each of them can be restored from its backup', (await db.restore(APP)) === 2 && (await db.restore(P2)) === 1 && same(await db.settings(APP).all(), { columns: 3 }) && same(await db.table(APP, 'boards').get('b1'), { name: 'Work' }) && same(await db.settings(P2).get('colours'), ['red', 'green']));
     check('uninstalling what is not installed removes nothing and takes no backup', (await db.uninstall('plugins/never')) === 0 && (await db.purge('plugins/never')) === 0 && (await live.rows(`SELECT count(*)::int AS n FROM ${DB_ADMIN.schema}.backups WHERE owner = 'plugins/never'`))[0].n === 0);
     check('a restore never lands on top of new data', await (async () => { await db.uninstall(P2); await db.settings(P2).set('colours', ['new']); return (await codeOf(() => db.restore(P2))) === 'failed:55000' && same(await db.settings(P2).get('colours'), ['new']); })());
+
+    /* ---------------- the same through the shell: an app and its plugin, uninstalled the way a person does it ---------------- */
+    {
+      const shell = createAmberxShell({ db });
+      const loader = createPluginLoader({ shell, source: testPluginSource });
+      const APPID = 'wallsdemo';
+      const registry = createAppRegistry({ shell, loader, catalog: [{ $axf: APP_FRAME, id: APPID, name: 'Walls demo', plugins: [] }] });
+      const put = await shell.run('amberx.app.install', { app: APPID });
+      const loaded = await loader.load(TEST_PLUGIN_ID);
+      await db.settings(`apps/${APPID}`).set('theme', 'dark');
+      await db.table(`apps/${APPID}`, 'changes').put('c1', { piece: 'title' });
+      const noted = await shell.run(`${TEST_PLUGIN_ID}.note.add`, { text: 'kept in the plugin\'s own schema' });
+      const pluginRows = (await live.rows(`SELECT count(*)::int AS n FROM "${ownerSchema(TEST_PLUGIN_OWNER)}".amberx_rows WHERE tbl = $1`, [TEST_PLUGIN_TABLE]))[0]?.n;
+      const appRole = await roleOf(live, `apps/${APPID}`); const pluginRole = await roleOf(live, TEST_PLUGIN_OWNER);
+      check('an app and a plugin installed through the shell each save in their own schema', put.ok && loaded.ok && noted.ok && pluginRows === 1 && (await schemas(live)).includes(ownerSchema(`apps/${APPID}`)) && appRole !== '' && pluginRole !== '' && appRole !== pluginRole, JSON.stringify([put.ok, loaded.ok, noted, pluginRows]));
+      const asking = await shell.run(`${APPID}.uninstall`, {});
+      check('the confirm before an uninstall says the schemas and roles go after a backup that can be restored', asking.ok === true && asking.needsConfirm === true && /schemas and roles/.test(String(asking.message)) && /backup that can be restored for 14 days/.test(String(asking.message)) && (await schemas(live)).includes(ownerSchema(`apps/${APPID}`)), String(asking.message));
+      const pluginGone = await loader.uninstall(TEST_PLUGIN_ID);
+      check('uninstalling the plugin through the loader removes its schema and role, and not its neighbours\'', pluginGone.ok && !(await schemas(live)).includes(ownerSchema(TEST_PLUGIN_OWNER)) && !(await roleThere(pluginRole)) && (await schemas(live)).includes(ownerSchema(`apps/${APPID}`)) && (await loader.leftovers(TEST_PLUGIN_ID)).clean, JSON.stringify(pluginGone));
+      const appGone = await shell.run(`${APPID}.uninstall`, { confirm: true });
+      await loader.idle();
+      check('uninstalling the app through the shell removes its schema and role, with a backup', appGone.ok && !(await schemas(live)).includes(ownerSchema(`apps/${APPID}`)) && !(await roleThere(appRole)) && (await live.rows(`SELECT count(*)::int AS n FROM ${DB_ADMIN.schema}.backups WHERE owner IN ($1, $2) AND restored_at IS NULL`, [`apps/${APPID}`, TEST_PLUGIN_OWNER]))[0].n === 2 && (await db.restore(`apps/${APPID}`)) === 2 && same(await db.settings(`apps/${APPID}`).all(), { theme: 'dark' }), JSON.stringify(appGone));
+      await db.uninstall(`apps/${APPID}`);
+      loader.dispose();
+    }
 
     /* ---------------- the VPS's own tooling (a Postgres admin) still sees every owner's rows in one place ---------------- */
     await live.admin.query("UPDATE amberx_rows SET data = data || '{\"state\":\"done\"}'::jsonb, updated_at = now() WHERE owner = 'plugins/sandbox' AND tbl = 'requests' AND id = 'r000001' AND data->>'state' = 'asked'");
