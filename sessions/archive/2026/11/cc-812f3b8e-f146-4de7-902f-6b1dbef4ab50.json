@@ -1,0 +1,80 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-812f3b8e-f146-4de7-902f-6b1dbef4ab50",
+ "source": "claude-code",
+ "sessionId": "812f3b8e-f146-4de7-902f-6b1dbef4ab50",
+ "project": "other",
+ "title": "You are the AmberX AXF build orchestrator. Split the build below into small steps a headless Claude Code session does o…",
+ "startedAt": "2026-11-16T18:25:25.217Z",
+ "endedAt": "2026-11-16T18:26:42.368Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/opt/axf",
+  "repo": "",
+  "branch": "main"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-16T18:26:18.827Z",
+   "kind": "prompt",
+   "text": "You are the AmberX AXF build orchestrator. Split the build below into small steps a headless Claude Code session does one after another in one repo checkout. Steps are checkpoints inside ONE session, not separate launches: the session works through them in order, commits and ticks each one as it finishes it, so nothing is lost if it dies; no step gets its own prompt or relaunch. Small steps cost nothing extra, so cut fine. Rules: every step 10 minutes or less, with an estimate; 3 to 40 steps; each step is one concrete piece of work naming the files or folders it touches and ending in somethin…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 2,
+    "output": 1852,
+    "cacheRead": 0,
+    "cacheWrite": 55766,
+    "thinking": 0
+   },
+   "costUsd": 0.3159,
+   "costEstimated": false,
+   "seconds": 21,
+   "tools": {},
+   "commands": 0,
+   "files": [],
+   "changeIds": [
+    "chg-20261116-f9448d48de"
+   ],
+   "features": [],
+   "output": "{\"steps\":[{\"text\":\"Design the veto-countdown setting and read-only contract: setting key (seconds, 0-120, default 10, clamp/validate), where it is stored with the other approval settings, the readOnly flag on a call and the read-only allow-list format for vps.run (command classifier input/output, w…"
+  }
+ ],
+ "files": [],
+ "changeIds": [
+  "chg-20261116-f9448d48de"
+ ],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 2,
+  "output": 1852,
+  "cacheRead": 0,
+  "cacheWrite": 55766,
+  "thinking": 0,
+  "costUsd": 0.3159,
+  "costEstimated": false,
+  "toolCalls": 0,
+  "commands": 0,
+  "filesTouched": 0,
+  "reportedUsd": 0.4832
+ },
+ "ingestedAt": "2026-11-16T18:26:42.689Z"
+}

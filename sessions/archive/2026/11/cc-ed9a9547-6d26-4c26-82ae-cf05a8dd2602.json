@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-ed9a9547-6d26-4c26-82ae-cf05a8dd2602",
+ "source": "claude-code",
+ "sessionId": "ed9a9547-6d26-4c26-82ae-cf05a8dd2602",
+ "project": "other",
+ "title": "# Build: orchestrator-merge-first-switch-separate-merger ## Brett said (verbatim) At: 2026-11-10T21:21:49.158Z > I need…",
+ "startedAt": "2026-11-10T23:21:56.256Z",
+ "endedAt": "2026-11-10T23:23:56.512Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.319",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/orchestrator-merge-first-switch-separate-merger",
+  "repo": "",
+  "branch": "claude/orchestrator-merge-first-switch-separate-merger"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-10T23:21:56.304Z",
+   "kind": "prompt",
+   "text": "# Build: orchestrator-merge-first-switch-separate-merger ## Brett said (verbatim) At: 2026-11-10T21:21:49.158Z > I need a switch in the orchestrator to set the number of mergers and the number of builders. It needs to assign merges to an employee just like builds. Put all my processing power towards merging. ## What to build Continue build \"Orchestrator: merge-first switch + separate merger and builder counts; merges assigned to employees like builds\" (orchestrator-merge-first-switch-separate-merger) — Phase 1, model Opus. What Brett asked for (build-origin@1, his words come first; a paraphra…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 30,
+    "output": 6051,
+    "cacheRead": 341651,
+    "cacheWrite": 24685,
+    "thinking": 1865
+   },
+   "costUsd": 0.313,
+   "costEstimated": false,
+   "seconds": 120,
+   "tools": {
+    "Bash": 14
+   },
+   "commands": 14,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Phase done. All three steps are ticked and PR #480 is linked. **What you asked for, all in the orchestrator:** - **Merge first switch (on by default):** free slots go to merges before new builds. - **Mergers and Builders counts (0–12 each):** they share the same account slots. - **Merges go to acco…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 30,
+  "output": 6051,
+  "cacheRead": 341651,
+  "cacheWrite": 24685,
+  "thinking": 1865,
+  "costUsd": 0.313,
+  "costEstimated": false,
+  "toolCalls": 14,
+  "commands": 14,
+  "filesTouched": 0,
+  "reportedUsd": 0.3129
+ },
+ "ingestedAt": "2026-11-10T23:23:57.143Z"
+}

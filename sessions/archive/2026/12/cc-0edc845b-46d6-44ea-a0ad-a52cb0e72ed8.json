@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-0edc845b-46d6-44ea-a0ad-a52cb0e72ed8",
+ "source": "claude-code",
+ "sessionId": "0edc845b-46d6-44ea-a0ad-a52cb0e72ed8",
+ "project": "other",
+ "title": "# Fix CI: Pipeline 2 only: the old dispatcher can no longer launch a build (fix attempt 1) Fix build `fix-pipeline-2-on…",
+ "startedAt": "2026-12-02T08:34:16.987Z",
+ "endedAt": "2026-12-02T08:37:00.030Z",
+ "minutes": 3,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/fix-pipeline-2-only-old-dispatcher-can",
+  "repo": "",
+  "branch": "fix/pipeline-2-only-old-dispatcher-can"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-02T08:34:17.095Z",
+   "kind": "prompt",
+   "text": "# Fix CI: Pipeline 2 only: the old dispatcher can no longer launch a build (fix attempt 1) Fix build `fix-pipeline-2-only-old-dispatcher-can` for build `pipeline-2-only-old-dispatcher-can-no` (PR #1065). You run headless on Fable; nobody is watching. Brett's rule (Nov 30 2026, verbatim): \"a build runs CI once. If that CI fails, the lander does NOT push fixes onto the build own branch and rerun CI there. Instead a fix session makes the fix as its own small PR (its own branch off main, only the fix), runs CI once on that, and merges it by itself. Then the original build lands on top without ano…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 32,
+    "output": 7600,
+    "cacheRead": 432729,
+    "cacheWrite": 42077,
+    "thinking": 2521
+   },
+   "costUsd": 1.0147,
+   "costEstimated": false,
+   "seconds": 162,
+   "tools": {
+    "Bash": 15
+   },
+   "commands": 15,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Fixed and pushed: `fix/pipeline-2-only-old-dispatcher-can` at `565b81997`, one file changed (`framework/spec/check-builds-live.mjs`). - **What broke:** the build makes `act add` create every new build as a Pipeline 2.0 build. The landed-mode section of `check-builds-live.mjs` added its fixture buil…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 32,
+  "output": 7600,
+  "cacheRead": 432729,
+  "cacheWrite": 42077,
+  "thinking": 2521,
+  "costUsd": 1.0147,
+  "costEstimated": false,
+  "toolCalls": 15,
+  "commands": 15,
+  "filesTouched": 0,
+  "reportedUsd": 1.064
+ },
+ "ingestedAt": "2026-12-02T08:37:00.416Z"
+}

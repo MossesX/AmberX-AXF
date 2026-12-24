@@ -1,0 +1,89 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-05218ce0-2997-433a-8d66-44a6733c3711",
+ "source": "claude-code",
+ "sessionId": "05218ce0-2997-433a-8d66-44a6733c3711",
+ "project": "other",
+ "title": "# Build: one-build-id-made-on-the-vps ## Brett said (verbatim) > ## What to build Continue build \"One build ID made on …",
+ "startedAt": "2026-11-30T14:01:37.148Z",
+ "endedAt": "2026-11-30T15:19:03.108Z",
+ "minutes": 77,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/one-build-id-made-on-the-vps",
+  "repo": "",
+  "branch": "claude/one-build-id-made-on-the-vps"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-30T14:01:37.255Z",
+   "kind": "prompt",
+   "text": "# Build: one-build-id-made-on-the-vps ## Brett said (verbatim) > ## What to build Continue build \"One build ID made on the VPS\" (one-build-id-made-on-the-vps) — Phase 1, model Fable. Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; the switch is recorded on the build. Never launch a step on a higher model than it is pinned to: raise the step first. Steps …",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 572,
+    "output": 290639,
+    "cacheRead": 99965040,
+    "cacheWrite": 603213,
+    "thinking": 63954
+   },
+   "costUsd": 47.0705,
+   "costEstimated": false,
+   "seconds": 4645,
+   "tools": {
+    "Bash": 285,
+    "Write": 4
+   },
+   "commands": 285,
+   "files": [
+    "/root/axf-builds/one-build-id-made-on-the-vps/framework/cli/build-id.mjs",
+    "/root/axf-builds/one-build-id-made-on-the-vps/framework/cli/build-gate.mjs",
+    "/root/axf-builds/one-build-id-made-on-the-vps/framework/spec/check-build-id-makers.mjs",
+    "/root/axf-builds/one-build-id-made-on-the-vps/_claude/builds/reports/one-build-id-made-on-the-vps.md"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "All 17 steps are done, ticked and pushed, and [PR 1047](https://github.com/MossesX/AmberX-AXF/pull/1047) is open and mergeable. CI has not run yet: it only starts when the lander picks the build up. ## What's in it - **One maker:** a build ID is only made on the VPS when a plan is created in Plan S…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/one-build-id-made-on-the-vps/framework/cli/build-id.mjs",
+  "/root/axf-builds/one-build-id-made-on-the-vps/framework/cli/build-gate.mjs",
+  "/root/axf-builds/one-build-id-made-on-the-vps/framework/spec/check-build-id-makers.mjs",
+  "/root/axf-builds/one-build-id-made-on-the-vps/_claude/builds/reports/one-build-id-made-on-the-vps.md"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 572,
+  "output": 290639,
+  "cacheRead": 99965040,
+  "cacheWrite": 603213,
+  "thinking": 63954,
+  "costUsd": 47.0705,
+  "costEstimated": false,
+  "toolCalls": 289,
+  "commands": 285,
+  "filesTouched": 4,
+  "reportedUsd": 41.2746
+ },
+ "ingestedAt": "2026-11-30T15:19:03.840Z"
+}

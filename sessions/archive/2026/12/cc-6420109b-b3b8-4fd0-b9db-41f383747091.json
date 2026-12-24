@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-6420109b-b3b8-4fd0-b9db-41f383747091",
+ "source": "claude-code",
+ "sessionId": "6420109b-b3b8-4fd0-b9db-41f383747091",
+ "project": "other",
+ "title": "# Watchdog fix: unknown started axf-switchtest-one, which belongs to no open build: step s1 Build watchdog-fix-unknown-…",
+ "startedAt": "2026-12-06T20:26:41.350Z",
+ "endedAt": "2026-12-06T20:57:50.468Z",
+ "minutes": 31,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/watchdog-fix-unknown-started-axf-14--s1",
+  "repo": "",
+  "branch": "claude/watchdog-fix-unknown-started-axf-14--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-06T20:26:41.405Z",
+   "kind": "prompt",
+   "text": "# Watchdog fix: unknown started axf-switchtest-one, which belongs to no open build: step s1 Build watchdog-fix-unknown-started-axf-14 (Pipeline 2.0), step s1 of 1. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/watchdog-fix-unknown-started-axf-14--s1 (already cut from main) · branch claude/watchdog-fix-unknown-started-axf-14--s1. ## Your step Root cause from the expected-state watchdog: unknown started session:axf-switchtest-one, which belongs to no open build (a build with a build ID that is not complete), and the watchdog stopped it. Find why this launcher sta…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 36,
+    "output": 11555,
+    "cacheRead": 682608,
+    "cacheWrite": 52196,
+    "thinking": 3419
+   },
+   "costUsd": 1.4011,
+   "costEstimated": false,
+   "seconds": 1869,
+   "tools": {
+    "Grep": 1,
+    "Bash": 21
+   },
+   "commands": 21,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Guard passes (24/24). A debug re-run of mine hung; stopping it, then running the two touched tests and committing."
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 36,
+  "output": 11555,
+  "cacheRead": 682608,
+  "cacheWrite": 52196,
+  "thinking": 3419,
+  "costUsd": 1.4011,
+  "costEstimated": false,
+  "toolCalls": 22,
+  "commands": 21,
+  "filesTouched": 0,
+  "reportedUsd": 1.4341
+ },
+ "ingestedAt": "2026-12-06T20:57:50.916Z"
+}

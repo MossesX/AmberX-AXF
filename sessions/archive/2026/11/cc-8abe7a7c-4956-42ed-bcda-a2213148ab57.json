@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-8abe7a7c-4956-42ed-bcda-a2213148ab57",
+ "source": "claude-code",
+ "sessionId": "8abe7a7c-4956-42ed-bcda-a2213148ab57",
+ "project": "other",
+ "title": "# Pipeline fixes: drop the 7 MB status file, Pending to one Queued, accounts, lander: step s8 Build pipeline-fixes-drop…",
+ "startedAt": "2026-11-28T09:56:58.867Z",
+ "endedAt": "2026-11-28T09:57:36.733Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/pipeline-fixes-drop-7-mb-status-file--s8",
+  "repo": "",
+  "branch": "claude/pipeline-fixes-drop-7-mb-status-file--s8"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T09:56:58.953Z",
+   "kind": "prompt",
+   "text": "# Pipeline fixes: drop the 7 MB status file, Pending to one Queued, accounts, lander: step s8 Build pipeline-fixes-drop-7-mb-status-file (Pipeline 2.0), step s8 of 17. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/pipeline-fixes-drop-7-mb-status-file--s8 (already cut from main) · branch claude/pipeline-fixes-drop-7-mb-status-file--s8. ## Your step Make builds-reconcile.mjs and builds-live.mjs read status from the database only (no export-file status), so status is never stale; reconcile must not resurrect held, cancelled or unqueued builds (use s3 rules). Files…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 6,
+    "output": 1142,
+    "cacheRead": 35446,
+    "cacheWrite": 2690,
+    "thinking": 301
+   },
+   "costUsd": 0.0996,
+   "costEstimated": false,
+   "seconds": 37,
+   "tools": {
+    "Bash": 2
+   },
+   "commands": 2,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s8 is done and pushed: commit `93cea7ded` is on `origin/claude/pipeline-fixes-drop-7-mb-status-file--s8`. This session found it already committed, so I only re-verified it. Both files pass a syntax check and `framework/spec/check-builds-live.mjs` passes 161 of 161. - **`builds-live.mjs`**: the…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 6,
+  "output": 1142,
+  "cacheRead": 35446,
+  "cacheWrite": 2690,
+  "thinking": 301,
+  "costUsd": 0.0996,
+  "costEstimated": false,
+  "toolCalls": 2,
+  "commands": 2,
+  "filesTouched": 0,
+  "reportedUsd": 0.0959
+ },
+ "ingestedAt": "2026-11-28T09:57:37.030Z"
+}

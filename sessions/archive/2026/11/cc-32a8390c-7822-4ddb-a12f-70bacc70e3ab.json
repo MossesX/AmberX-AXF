@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-32a8390c-7822-4ddb-a12f-70bacc70e3ab",
+ "source": "claude-code",
+ "sessionId": "32a8390c-7822-4ddb-a12f-70bacc70e3ab",
+ "project": "other",
+ "title": "# Fix PR #1047 so it can land: One build ID made on the VPS Build `one-build-id-made-on-the-vps`. The lander (deploy/la…",
+ "startedAt": "2026-11-30T16:45:48.479Z",
+ "endedAt": "2026-11-30T16:47:28.908Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/lander-fix-one-build-id-made-on-the-vps",
+  "repo": "",
+  "branch": ""
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-30T16:45:48.551Z",
+   "kind": "prompt",
+   "text": "# Fix PR #1047 so it can land: One build ID made on the VPS Build `one-build-id-made-on-the-vps`. The lander (deploy/lander/run.mjs) could not land PR #1047. Fix session 1 of 2, on Fable. You run headless; nobody is watching. Branch: `claude/one-build-id-made-on-the-vps` (the PR's branch) · worktree: /root/axf-builds/lander-fix-one-build-id-made-on-the-vps. ## What failed CI is red on 2402a5d30 (Build engine sweep (Node)) ## What to do CI is red on `claude/one-build-id-made-on-the-vps`. Failing checks: Build engine sweep (Node). Find the cause in the log below, reproduce the failing check loc…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 30,
+    "output": 4219,
+    "cacheRead": 288615,
+    "cacheWrite": 20866,
+    "thinking": 501
+   },
+   "costUsd": 0.5442,
+   "costEstimated": false,
+   "seconds": 100,
+   "tools": {
+    "Bash": 15
+   },
+   "commands": 15,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Fixed and pushed: `8bf95f46a` on `claude/one-build-id-made-on-the-vps`. The lander can pick it up. - **What broke:** the intake gate posted a rejected build to the group chat with the event `error`, which is not a crew-say event, so `crew-say.mjs check` failed the engine sweep. - **The fix:** one l…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 30,
+  "output": 4219,
+  "cacheRead": 288615,
+  "cacheWrite": 20866,
+  "thinking": 501,
+  "costUsd": 0.5442,
+  "costEstimated": false,
+  "toolCalls": 15,
+  "commands": 15,
+  "filesTouched": 0,
+  "reportedUsd": 0.5606
+ },
+ "ingestedAt": "2026-11-30T16:47:29.356Z"
+}

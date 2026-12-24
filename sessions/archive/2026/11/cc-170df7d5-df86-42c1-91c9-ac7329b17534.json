@@ -1,0 +1,104 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-170df7d5-df86-42c1-91c9-ac7329b17534",
+ "source": "claude-code",
+ "sessionId": "170df7d5-df86-42c1-91c9-ac7329b17534",
+ "project": "other",
+ "title": "# Build: phone-connect-open-straight-phone-no-tap ## Brett said (verbatim) > ## What to build Continue build \"Phone Con…",
+ "startedAt": "2026-11-21T21:01:58.568Z",
+ "endedAt": "2026-11-21T22:19:12.845Z",
+ "minutes": 77,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/phone-connect-open-straight-phone-no-tap",
+  "repo": "",
+  "branch": "claude/phone-connect-open-straight-phone-no-tap"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-21T21:01:58.623Z",
+   "kind": "prompt",
+   "text": "# Build: phone-connect-open-straight-phone-no-tap ## Brett said (verbatim) > ## What to build Continue build \"Phone Connect: open straight on the phone, no tap-to-open notification\" (phone-connect-open-straight-phone-no-tap) [Phone Connect] — Phase 1, model Fable. Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; the switch is recorded on the build. Never …",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 128,
+    "output": 60418,
+    "cacheRead": 9532051,
+    "cacheWrite": 200600,
+    "thinking": 15471
+   },
+   "costUsd": 7.9127,
+   "costEstimated": false,
+   "seconds": 3067,
+   "tools": {
+    "Bash": 63,
+    "Grep": 1
+   },
+   "commands": 63,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Waiting on the second CI run for PR #886 (the first was fully green; this one covers the merge with main). I'll merge and tick s3 as soon as it finishes."
+  },
+  {
+   "i": 2,
+   "at": "2026-11-21T22:18:41.498Z",
+   "kind": "task-notification",
+   "text": "<task-notification> <task-id>b7s96hsnv</task-id> <tool-use-id>toolu_01FHYhZKYYivTNtPM3ARkL81</tool-use-id> <output-file>/tmp/claude-0/-root-axf-builds-phone-connect-open-straight-phone-no-tap/170df7d5-df86-42c1-91c9-ac7329b17534/tasks/b7s96hsnv.output</output-file> <status>completed</status> <summary>Background command \"Wait for every check of the new CI run to finish\" completed (exit code 0)</summary> </task-notification>",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 10,
+    "output": 1243,
+    "cacheRead": 835261,
+    "cacheWrite": 1501,
+    "thinking": 0
+   },
+   "costUsd": 0.2898,
+   "costEstimated": false,
+   "seconds": 31,
+   "tools": {
+    "Bash": 3
+   },
+   "commands": 3,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "PR #886 is merged and all three steps are ticked. None of it was run on a phone: this box has no Android toolchain, so the background open and the floating approval card are compiled and unit-tested by CI only. **Why the wake fell back to the notification** - The wake named a browser, which forced …"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 2,
+  "input": 138,
+  "output": 61661,
+  "cacheRead": 10367312,
+  "cacheWrite": 202101,
+  "thinking": 15471,
+  "costUsd": 8.2025,
+  "costEstimated": false,
+  "toolCalls": 67,
+  "commands": 66,
+  "filesTouched": 0,
+  "reportedUsd": 7.7746
+ },
+ "ingestedAt": "2026-11-21T22:19:13.211Z"
+}

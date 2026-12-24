@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-9b2feb40-ce96-4103-b99a-949c81f29a8e",
+ "source": "claude-code",
+ "sessionId": "9b2feb40-ce96-4103-b99a-949c81f29a8e",
+ "project": "other",
+ "title": "# CI scope job: shallow or partial clone instead of full history (10-15 min checkout): step s2 Build ci-scope-job-shall…",
+ "startedAt": "2026-12-03T10:34:52.301Z",
+ "endedAt": "2026-12-03T10:35:30.123Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/ci-scope-job-shallow-partial-clone--s2",
+  "repo": "",
+  "branch": "claude/ci-scope-job-shallow-partial-clone--s2"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-03T10:34:52.371Z",
+   "kind": "prompt",
+   "text": "# CI scope job: shallow or partial clone instead of full history (10-15 min checkout): step s2 Build ci-scope-job-shallow-partial-clone (Pipeline 2.0), step s2 of 4. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/ci-scope-job-shallow-partial-clone--s2 (already cut from main) · branch claude/ci-scope-job-shallow-partial-clone--s2. ## Your step Make check-tracking-files.mjs (find it under framework/spec/ or framework/cli/) correct on a shallow or partial clone: it must never need full history or an unshallow. Read which git commands it runs (merge-base, log, diff …",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 10,
+    "output": 1532,
+    "cacheRead": 66989,
+    "cacheWrite": 5589,
+    "thinking": 189
+   },
+   "costUsd": 0.1633,
+   "costEstimated": false,
+   "seconds": 37,
+   "tools": {
+    "Bash": 4
+   },
+   "commands": 4,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s2 is done: `framework/cli/check-tracking-files.mjs` now works on a shallow or partial clone and never fetches, deepens or unshallows. The change was already committed and pushed as `2c9d67513` from an earlier run of this step; this session verified it and ticked the step. - **Base ref:** take…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 10,
+  "output": 1532,
+  "cacheRead": 66989,
+  "cacheWrite": 5589,
+  "thinking": 189,
+  "costUsd": 0.1633,
+  "costEstimated": false,
+  "toolCalls": 4,
+  "commands": 4,
+  "filesTouched": 0,
+  "reportedUsd": 0.1642
+ },
+ "ingestedAt": "2026-12-03T10:35:30.485Z"
+}

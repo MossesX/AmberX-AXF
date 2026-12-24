@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-93b137e1-caab-457f-ba62-1b2113fffa22",
+ "source": "claude-code",
+ "sessionId": "93b137e1-caab-457f-ba62-1b2113fffa22",
+ "project": "other",
+ "title": "# CI skip gate: when a build may land without CI: step s1 Build ci-skip-gate (Pipeline 2.0), step s1 of 13. Model Fable…",
+ "startedAt": "2026-11-28T20:47:51.590Z",
+ "endedAt": "2026-11-28T20:48:07.359Z",
+ "minutes": 0,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/ci-skip-gate--s1",
+  "repo": "",
+  "branch": "claude/ci-skip-gate--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T20:47:51.710Z",
+   "kind": "prompt",
+   "text": "# CI skip gate: when a build may land without CI: step s1 Build ci-skip-gate (Pipeline 2.0), step s1 of 13. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/ci-skip-gate--s1 (already cut from main) · branch claude/ci-skip-gate--s1. ## Your step Design the ci-skip@1 contract as a pure engine in framework/core/ci-skip.mjs (no I/O). Export `CI_SKIP_RULES` (open registry, starting with `docs-only`: every changed file is docs, i.e. *.md, _claude/**, docs folders, with no code, schema, asset or workflow; and `last-step-only-failure`: the build's only CI failures come fr…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 6,
+    "output": 1193,
+    "cacheRead": 36551,
+    "cacheWrite": 2759,
+    "thinking": 91
+   },
+   "costUsd": 0.1033,
+   "costEstimated": false,
+   "seconds": 15,
+   "tools": {
+    "Bash": 2
+   },
+   "commands": 2,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s1 was already finished by an earlier run of this session: the work is committed as `245b5c05e` and pushed to `origin/claude/ci-skip-gate--s1`, so I made no new changes. I re-checked it against the brief: - **Engine:** `framework/core/ci-skip.mjs` has no imports and exports `CI_SKIP_RULES`, `e…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 6,
+  "output": 1193,
+  "cacheRead": 36551,
+  "cacheWrite": 2759,
+  "thinking": 91,
+  "costUsd": 0.1033,
+  "costEstimated": false,
+  "toolCalls": 2,
+  "commands": 2,
+  "filesTouched": 0,
+  "reportedUsd": 0.0992
+ },
+ "ingestedAt": "2026-11-28T20:48:08.064Z"
+}

@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-a6e40f57-7614-4c29-9634-b99b6556795e",
+ "source": "claude-code",
+ "sessionId": "a6e40f57-7614-4c29-9634-b99b6556795e",
+ "project": "other",
+ "title": "# X Gallery mockup at demo.amberxai.com: step s13 Build x-gallery-mockup-at-demo-amberxai-com (Pipeline 2.0), step s13 …",
+ "startedAt": "2026-12-04T03:29:41.883Z",
+ "endedAt": "2026-12-04T03:30:56.530Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/x-gallery-mockup-at-demo-amberxai-com--s13",
+  "repo": "",
+  "branch": "claude/x-gallery-mockup-at-demo-amberxai-com--s13"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-04T03:29:41.940Z",
+   "kind": "prompt",
+   "text": "# X Gallery mockup at demo.amberxai.com: step s13 Build x-gallery-mockup-at-demo-amberxai-com (Pipeline 2.0), step s13 of 15. Model Opus. You run headless; nobody is watching. Worktree: /root/axf-builds/x-gallery-mockup-at-demo-amberxai-com--s13 (already cut from main) · branch claude/x-gallery-mockup-at-demo-amberxai-com--s13. ## Your step Save the old demo before it is replaced: write deploy/xgallery-mockup/archive-old-demo.sh, which copies /opt/axp-demo/html (everything demo.amberxai.com serves today) into a private GitHub repo under MossesX (axp-demo-archive, created private through the b…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 26,
+    "output": 3702,
+    "cacheRead": 209606,
+    "cacheWrite": 15595,
+    "thinking": 698
+   },
+   "costUsd": 0.1941,
+   "costEstimated": false,
+   "seconds": 74,
+   "tools": {
+    "Bash": 12
+   },
+   "commands": 12,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s13 isn't finished. The archive script is written and pushed, but it hasn't been run against GitHub, so the old demo isn't backed up yet. I left the step unticked. - **The script:** `deploy/xgallery-mockup/archive-old-demo.sh` was already committed and pushed on this branch by an earlier sessi…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 26,
+  "output": 3702,
+  "cacheRead": 209606,
+  "cacheWrite": 15595,
+  "thinking": 698,
+  "costUsd": 0.1941,
+  "costEstimated": false,
+  "toolCalls": 12,
+  "commands": 12,
+  "filesTouched": 0,
+  "reportedUsd": 0.2408
+ },
+ "ingestedAt": "2026-12-04T03:30:57.140Z"
+}

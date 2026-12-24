@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-dcc74d63-8e55-431d-b001-452bbb9a2b04",
+ "source": "claude-code",
+ "sessionId": "dcc74d63-8e55-431d-b001-452bbb9a2b04",
+ "project": "other",
+ "title": "# Text thread viewer at johnny.amberxai.com: step s22 Build text-thread-viewer-johnny-amberxai-com (Pipeline 2.0), step…",
+ "startedAt": "2026-12-06T18:26:56.187Z",
+ "endedAt": "2026-12-06T18:31:28.940Z",
+ "minutes": 5,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/text-thread-viewer-johnny-amberxai-com--s22",
+  "repo": "",
+  "branch": "claude/text-thread-viewer-johnny-amberxai-com--s22"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-06T18:26:56.310Z",
+   "kind": "prompt",
+   "text": "# Text thread viewer at johnny.amberxai.com: step s22 Build text-thread-viewer-johnny-amberxai-com (Pipeline 2.0), step s22 of 27. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/text-thread-viewer-johnny-amberxai-com--s22 (already cut from main) · branch claude/text-thread-viewer-johnny-amberxai-com--s22. ## Your step Build the public shared page apps/text-threads/web/src/views/Shared.tsx: export route = {path: '/s/:token', title: 'Conversation', public: true} (the shell in a parallel step draws public routes with no admin chrome) and a default component. It cal…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 44,
+    "output": 18514,
+    "cacheRead": 860937,
+    "cacheWrite": 52233,
+    "thinking": 2421
+   },
+   "costUsd": 1.7942,
+   "costEstimated": false,
+   "seconds": 271,
+   "tools": {
+    "Bash": 21,
+    "Read": 2
+   },
+   "commands": 21,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s22 is done and pushed: the public shared page is on `claude/text-thread-viewer-johnny-amberxai-com--s22` (commit `e5120f403`), no PR opened. **What it does** - **Dead link:** a 404 shows \"This link is no longer available\" and nothing else. - **Passcode:** a protected link shows a passcode [hi…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 44,
+  "output": 18514,
+  "cacheRead": 860937,
+  "cacheWrite": 52233,
+  "thinking": 2421,
+  "costUsd": 1.7942,
+  "costEstimated": false,
+  "toolCalls": 23,
+  "commands": 21,
+  "filesTouched": 0,
+  "reportedUsd": 1.7488
+ },
+ "ingestedAt": "2026-12-06T18:31:29.399Z"
+}

@@ -1,0 +1,93 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-c9d9ca40-4433-439e-8d48-88a8bc3348d9",
+ "source": "claude-code",
+ "sessionId": "c9d9ca40-4433-439e-8d48-88a8bc3348d9",
+ "project": "other",
+ "title": "# Build: watchdog-switches-accounts-when-credits ## Brett said (verbatim) > ## What to build Continue build \"Watchdog s…",
+ "startedAt": "2026-11-30T19:36:41.197Z",
+ "endedAt": "2026-11-30T20:30:23.400Z",
+ "minutes": 54,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/watchdog-switches-accounts-when-credits",
+  "repo": "",
+  "branch": "claude/watchdog-switches-accounts-when-credits"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-30T19:36:41.298Z",
+   "kind": "prompt",
+   "text": "# Build: watchdog-switches-accounts-when-credits ## Brett said (verbatim) > ## What to build Continue build \"Watchdog switches accounts when credits run out\" (watchdog-switches-accounts-when-credits) — Phase 1, model Fable. Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; the switch is recorded on the build. Never launch a step on a higher model than it i…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 392,
+    "output": 130834,
+    "cacheRead": 36301098,
+    "cacheWrite": 311963,
+    "thinking": 23794
+   },
+   "costUsd": 11.4393,
+   "costEstimated": false,
+   "seconds": 3221,
+   "tools": {
+    "Bash": 190,
+    "Read": 13,
+    "Write": 4,
+    "Edit": 1
+   },
+   "commands": 190,
+   "files": [
+    "/root/axf-builds/watchdog-switches-accounts-when-credits/apps/console-web/plugins/claude-accounts/web/switches.tsx",
+    "/root/axf-builds/watchdog-switches-accounts-when-credits/deploy/test/claude-headless-switch.test.sh",
+    "/root/axf-builds/watchdog-switches-accounts-when-credits/deploy/account-switch-install.mjs",
+    "/root/axf-builds/watchdog-switches-accounts-when-credits/framework/spec/EXPECTED-STATE.md",
+    "/root/axf-builds/watchdog-switches-accounts-when-credits/_claude/builds/reports/watchdog-switches-accounts-when-credits.md"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "All 18 steps are done and ticked, and PR #1052 is updated. When a Claude account runs out of credit or hits its usage limit, the job now moves to the next account that has the same model. If no account has that model left, the job waits, sends you one phone alert, and picks up again on its own when…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/watchdog-switches-accounts-when-credits/apps/console-web/plugins/claude-accounts/web/switches.tsx",
+  "/root/axf-builds/watchdog-switches-accounts-when-credits/deploy/test/claude-headless-switch.test.sh",
+  "/root/axf-builds/watchdog-switches-accounts-when-credits/deploy/account-switch-install.mjs",
+  "/root/axf-builds/watchdog-switches-accounts-when-credits/framework/spec/EXPECTED-STATE.md",
+  "/root/axf-builds/watchdog-switches-accounts-when-credits/_claude/builds/reports/watchdog-switches-accounts-when-credits.md"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 392,
+  "output": 130834,
+  "cacheRead": 36301098,
+  "cacheWrite": 311963,
+  "thinking": 23794,
+  "costUsd": 11.4393,
+  "costEstimated": false,
+  "toolCalls": 208,
+  "commands": 190,
+  "filesTouched": 5,
+  "reportedUsd": 12.3742
+ },
+ "ingestedAt": "2026-11-30T20:30:23.960Z"
+}

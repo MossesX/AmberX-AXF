@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-c8fedaf2-42b1-4874-a9c1-b43955c59313",
+ "source": "claude-code",
+ "sessionId": "c8fedaf2-42b1-4874-a9c1-b43955c59313",
+ "project": "other",
+ "title": "# Build: full-voice-control-merge-main-and-land ## Brett said (verbatim) At: 2026-11-13T19:53:48.014Z > land full voice…",
+ "startedAt": "2026-11-13T19:59:39.809Z",
+ "endedAt": "2026-11-13T20:14:54.434Z",
+ "minutes": 15,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/full-voice-control-merge-main-and-land",
+  "repo": "",
+  "branch": "claude/full-voice-control-merge-main-and-land"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-13T19:59:39.915Z",
+   "kind": "prompt",
+   "text": "# Build: full-voice-control-merge-main-and-land ## Brett said (verbatim) At: 2026-11-13T19:53:48.014Z > land full voice and API control ## What to build Continue build \"Full voice control: merge main and land\" (full-voice-control-merge-main-and-land) — Phase 1, model Opus. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-13 19:53): \"land full voice and API control\" Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a st…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 98,
+    "output": 13236,
+    "cacheRead": 1140015,
+    "cacheWrite": 31538,
+    "thinking": 1863
+   },
+   "costUsd": 0.6507,
+   "costEstimated": false,
+   "seconds": 914,
+   "tools": {
+    "Bash": 49
+   },
+   "commands": 49,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Full voice and API control is ready to land as PR #645. Its merge state is clean and the merge queue lands it. I didn't push to main. - **Merge:** #627 clashed with main only in `status.json`. I kept both entries. - **Build fix:** `npm run build` was broken because the copy of core in `src/axf` was…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 98,
+  "output": 13236,
+  "cacheRead": 1140015,
+  "cacheWrite": 31538,
+  "thinking": 1863,
+  "costUsd": 0.6507,
+  "costEstimated": false,
+  "toolCalls": 49,
+  "commands": 49,
+  "filesTouched": 0,
+  "reportedUsd": 0.7454
+ },
+ "ingestedAt": "2026-11-13T20:14:54.856Z"
+}

@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-4244cbec-cc74-484d-8907-da1a8a6d4768",
+ "source": "claude-code",
+ "sessionId": "4244cbec-cc74-484d-8907-da1a8a6d4768",
+ "project": "other",
+ "title": "# Let Claude send builds to emergency: step s5 Build claude-emergency-access (Pipeline 2.0), step s5 of 6. Model Fable.…",
+ "startedAt": "2026-11-27T07:07:32.832Z",
+ "endedAt": "2026-11-27T07:07:59.780Z",
+ "minutes": 0,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/claude-emergency-access--s5",
+  "repo": "",
+  "branch": "claude/claude-emergency-access--s5"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-27T07:07:32.885Z",
+   "kind": "prompt",
+   "text": "# Let Claude send builds to emergency: step s5 Build claude-emergency-access (Pipeline 2.0), step s5 of 6. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/claude-emergency-access--s5 (already cut from main) · branch claude/claude-emergency-access--s5. ## Your step Rules and docs. Record the decision (Brett, Nov 24 2026: Claude may send a build to the emergency slot when he says so; console token allowed through MCP, REST, CLI and voice with a required reason and who asked, logged on the build, FYI to his phone, owner-only Claude setting `builds.claudeEmergency` d…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 10,
+    "output": 1527,
+    "cacheRead": 67310,
+    "cacheWrite": 5503,
+    "thinking": 208
+   },
+   "costUsd": 0.162,
+   "costEstimated": false,
+   "seconds": 26,
+   "tools": {
+    "Bash": 4,
+    "Grep": 1
+   },
+   "commands": 4,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s5 is done and ticked: the docs commit `f8350c05d` was already on this branch and pushed when this session started (local and remote heads match), so I made no new changes. What that commit covers: - **Decision:** `_claude/memory/decisions.md` records the Nov 24 2026 decision, replacing the Br…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 10,
+  "output": 1527,
+  "cacheRead": 67310,
+  "cacheWrite": 5503,
+  "thinking": 208,
+  "costUsd": 0.162,
+  "costEstimated": false,
+  "toolCalls": 5,
+  "commands": 4,
+  "filesTouched": 0,
+  "reportedUsd": 0.1627
+ },
+ "ingestedAt": "2026-11-27T07:08:00.176Z"
+}

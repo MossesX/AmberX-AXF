@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-e806cdcf-9046-46df-9f4e-7532f76e1dd7",
+ "source": "claude-code",
+ "sessionId": "e806cdcf-9046-46df-9f4e-7532f76e1dd7",
+ "project": "other",
+ "title": "# Fix PR #896 so it can land: Orchestrator settings: collapsible Split section with parallel-split option Build `orches…",
+ "startedAt": "2026-11-23T21:46:06.850Z",
+ "endedAt": "2026-11-23T21:47:36.884Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/lander-fix-orchestrator-settings-collapsible-split",
+  "repo": "",
+  "branch": ""
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-23T21:46:06.909Z",
+   "kind": "prompt",
+   "text": "# Fix PR #896 so it can land: Orchestrator settings: collapsible Split section with parallel-split option Build `orchestrator-settings-collapsible-split`. The lander (deploy/lander/run.mjs) could not land PR #896. Fix session 2 of 2, on Fable. You run headless; nobody is watching. Branch: `lander/orchestrator-settings-collapsible-split` (the PR's branch) · worktree: /root/axf-builds/lander-fix-orchestrator-settings-collapsible-split. ## What failed build rules fail at the gate (feature-status-tracker) ## What to do The build rules fail at the gate on `lander/orchestrator-settings-collapsible-…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 22,
+    "output": 4124,
+    "cacheRead": 178099,
+    "cacheWrite": 17054,
+    "thinking": 1113
+   },
+   "costUsd": 0.4643,
+   "costEstimated": false,
+   "seconds": 90,
+   "tools": {
+    "Bash": 10
+   },
+   "commands": 10,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Fixed and pushed: the gate now passes on PR #896 (18 pass, 0 fail, 12 skipped), and the lander has a new push to pick up. - **What broke:** nothing in the branch. The gate reads the hub's shared status file (`/projects/amberx-axf/_data/framework/catalog/status.json`), and that copy had no `cx.model…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 22,
+  "output": 4124,
+  "cacheRead": 178099,
+  "cacheWrite": 17054,
+  "thinking": 1113,
+  "costUsd": 0.4643,
+  "costEstimated": false,
+  "toolCalls": 10,
+  "commands": 10,
+  "filesTouched": 0,
+  "reportedUsd": 0.4736
+ },
+ "ingestedAt": "2026-11-23T21:47:37.190Z"
+}

@@ -1,0 +1,84 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-26ad8952-255a-44a1-a8bf-ea7931f295cb",
+ "source": "claude-code",
+ "sessionId": "26ad8952-255a-44a1-a8bf-ea7931f295cb",
+ "project": "other",
+ "title": "# Orchestrator settings: collapsible Split section with parallel-split option: step s9 Build orchestrator-settings-coll…",
+ "startedAt": "2026-11-22T01:57:03.514Z",
+ "endedAt": "2026-11-22T01:57:49.439Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/orchestrator-settings-collapsible-split--s9",
+  "repo": "",
+  "branch": "claude/orchestrator-settings-collapsible-split--s9"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-22T01:57:03.589Z",
+   "kind": "prompt",
+   "text": "# Orchestrator settings: collapsible Split section with parallel-split option: step s9 Build orchestrator-settings-collapsible-split (Pipeline 2.0), step s9 of 10. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/orchestrator-settings-collapsible-split--s9 (already cut from main) · branch claude/orchestrator-settings-collapsible-split--s9. ## Your step Auto-lander fix, attempt 1: make CI green on claude/orchestrator-settings-collapsible-split so the build lands. Merge origin/main in first, fix the failures below at their cause (never by skipping a check), run the …",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 14,
+    "output": 2095,
+    "cacheRead": 99490,
+    "cacheWrite": 11313,
+    "thinking": 614
+   },
+   "costUsd": 0.2711,
+   "costEstimated": false,
+   "seconds": 45,
+   "tools": {
+    "Bash": 6
+   },
+   "commands": 6,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:auto-land",
+    "queue:auto-land"
+   ],
+   "output": "No code fix was needed: the red check came from main, not from this build, and it is already green on the build branch's current head. - **Cause:** at the failing commit `59fab543d`, the gate plugin's `plugin.json` had no token list at all. Main has since added it, and the build branch picked that …"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:auto-land",
+  "queue:auto-land"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 14,
+  "output": 2095,
+  "cacheRead": 99490,
+  "cacheWrite": 11313,
+  "thinking": 614,
+  "costUsd": 0.2711,
+  "costEstimated": false,
+  "toolCalls": 6,
+  "commands": 6,
+  "filesTouched": 0,
+  "reportedUsd": 0.2848
+ },
+ "ingestedAt": "2026-11-22T01:57:49.752Z"
+}

@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-e32aefa7-bca8-4386-ac24-064c39db69c8",
+ "source": "claude-code",
+ "sessionId": "e32aefa7-bca8-4386-ac24-064c39db69c8",
+ "project": "other",
+ "title": "# CI skip gate: when a build may land without CI: step s6 Build ci-skip-gate (Pipeline 2.0), step s6 of 13. Model Fable…",
+ "startedAt": "2026-11-28T23:06:44.534Z",
+ "endedAt": "2026-11-28T23:07:30.042Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/ci-skip-gate--s6",
+  "repo": "",
+  "branch": "claude/ci-skip-gate--s6"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T23:06:44.623Z",
+   "kind": "prompt",
+   "text": "# CI skip gate: when a build may land without CI: step s6 Build ci-skip-gate (Pipeline 2.0), step s6 of 13. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/ci-skip-gate--s6 (already cut from main) · branch claude/ci-skip-gate--s6. ## Your step Wire the skip gate into the lander. Add deploy/lander/ci-skip.mjs (new) that gathers the inputs for a landing (changed files per step from the builds store and git, CI run results for the PR), calls `evaluateCiSkip` from framework/core/ci-skip.mjs (parallel step; signature `evaluateCiSkip({build, changedFiles, stepFiles, ci…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 6,
+    "output": 1109,
+    "cacheRead": 36547,
+    "cacheWrite": 2188,
+    "thinking": 105
+   },
+   "costUsd": 0.092,
+   "costEstimated": false,
+   "seconds": 45,
+   "tools": {
+    "Bash": 2
+   },
+   "commands": 2,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s6 was already finished by an earlier session: the work is in commit `3d5297eb7` and pushed to `origin/claude/ci-skip-gate--s6`, so I made no further changes. I re-ran the lander tests on it: 114 pass, 0 fail, 1 skipped. What the commit contains: - **`deploy/lander/ci-skip.mjs` (new):** gather…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 6,
+  "output": 1109,
+  "cacheRead": 36547,
+  "cacheWrite": 2188,
+  "thinking": 105,
+  "costUsd": 0.092,
+  "costEstimated": false,
+  "toolCalls": 2,
+  "commands": 2,
+  "filesTouched": 0,
+  "reportedUsd": 0.0867
+ },
+ "ingestedAt": "2026-11-28T23:07:30.559Z"
+}

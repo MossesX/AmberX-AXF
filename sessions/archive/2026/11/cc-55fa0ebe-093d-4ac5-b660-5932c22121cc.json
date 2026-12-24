@@ -1,0 +1,82 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-55fa0ebe-093d-4ac5-b660-5932c22121cc",
+ "source": "claude-code",
+ "sessionId": "55fa0ebe-093d-4ac5-b660-5932c22121cc",
+ "project": "other",
+ "title": "# Fix: step-finish jams the pipeline lock (false failures, reruns): step s5 Build fix-step-exit-lock-jam (Pipeline 2.0)…",
+ "startedAt": "2026-11-28T22:25:57.684Z",
+ "endedAt": "2026-11-28T22:27:04.387Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/fix-step-exit-lock-jam--s5",
+  "repo": "",
+  "branch": "claude/fix-step-exit-lock-jam--s5"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T22:25:57.745Z",
+   "kind": "prompt",
+   "text": "# Fix: step-finish jams the pipeline lock (false failures, reruns): step s5 Build fix-step-exit-lock-jam (Pipeline 2.0), step s5 of 5. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/fix-step-exit-lock-jam--s5 (already cut from main) · branch claude/fix-step-exit-lock-jam--s5. ## Your step Tests and report; create new files only. Write a node:test file step-exit-lock.test.mjs next to pipeline.mjs, against the contract of this build: `pipeline.mjs exit-record` is one small idempotent store write under /run/axf-pipeline.lock; `exit-post` runs unlocked; the step-exi…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 10,
+    "output": 2283,
+    "cacheRead": 62191,
+    "cacheWrite": 10065,
+    "thinking": 536
+   },
+   "costUsd": 0.2556,
+   "costEstimated": false,
+   "seconds": 61,
+   "tools": {
+    "Bash": 4
+   },
+   "commands": 4,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "plan:k.test"
+   ],
+   "output": "Step s5 was already committed and pushed by an earlier run of this step (`dae31b62b`, local and remote heads match), so I made no new changes and only re-checked it. - **In this worktree:** all 10 tests skip (0 pass, 0 fail), each naming the missing command, because the other steps' code is not her…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "plan:k.test"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 10,
+  "output": 2283,
+  "cacheRead": 62191,
+  "cacheWrite": 10065,
+  "thinking": 536,
+  "costUsd": 0.2556,
+  "costEstimated": false,
+  "toolCalls": 4,
+  "commands": 4,
+  "filesTouched": 0,
+  "reportedUsd": 0.2649
+ },
+ "ingestedAt": "2026-11-28T22:27:05.068Z"
+}

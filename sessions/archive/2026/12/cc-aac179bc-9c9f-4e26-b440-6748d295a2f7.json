@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-aac179bc-9c9f-4e26-b440-6748d295a2f7",
+ "source": "claude-code",
+ "sessionId": "aac179bc-9c9f-4e26-b440-6748d295a2f7",
+ "project": "other",
+ "title": "# Check-in follows Brett orders: queue when Brett ordered it, never on its own: step s2 Build check-follows-brett-order…",
+ "startedAt": "2026-12-03T07:38:09.623Z",
+ "endedAt": "2026-12-03T07:42:30.021Z",
+ "minutes": 4,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/check-follows-brett-orders-queue-when--s2",
+  "repo": "",
+  "branch": "claude/check-follows-brett-orders-queue-when--s2"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-03T07:38:09.727Z",
+   "kind": "prompt",
+   "text": "# Check-in follows Brett orders: queue when Brett ordered it, never on its own: step s2 Build check-follows-brett-orders-queue-when (Pipeline 2.0), step s2 of 5. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/check-follows-brett-orders-queue-when--s2 (already cut from main) · branch claude/check-follows-brett-orders-queue-when--s2. ## Your step - In deploy/claude-loop/loop.mjs, add order parsing for the memory file. Only lines tagged BRETT ORDER or BRETT STANDING ORDER count; untagged notes are ignored. Read the target build id and an optional condition from eac…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 36,
+    "output": 24655,
+    "cacheRead": 767895,
+    "cacheWrite": 69514,
+    "thinking": 7826
+   },
+   "costUsd": 2.2941,
+   "costEstimated": false,
+   "seconds": 260,
+   "tools": {
+    "Bash": 16,
+    "Read": 1
+   },
+   "commands": 16,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s2 is done and pushed: `deploy/claude-loop/loop.mjs` now queues a build only when the memory file holds Brett's tagged order for it, and never on its own. I ran it against fake commands only (plus a read-only `show` on the live store); no real build was sent, split or queued. The existing `loo…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 36,
+  "output": 24655,
+  "cacheRead": 767895,
+  "cacheWrite": 69514,
+  "thinking": 7826,
+  "costUsd": 2.2941,
+  "costEstimated": false,
+  "toolCalls": 17,
+  "commands": 16,
+  "filesTouched": 0,
+  "reportedUsd": 2.2523
+ },
+ "ingestedAt": "2026-12-03T07:42:30.363Z"
+}

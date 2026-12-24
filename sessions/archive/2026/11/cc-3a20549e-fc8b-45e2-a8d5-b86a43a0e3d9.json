@@ -1,0 +1,84 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-3a20549e-fc8b-45e2-a8d5-b86a43a0e3d9",
+ "source": "claude-code",
+ "sessionId": "3a20549e-fc8b-45e2-a8d5-b86a43a0e3d9",
+ "project": "amberx-axf",
+ "title": "# Fable deep audit: everything into the Dev Console (Brett, Nov 20, launched by hand on his order, outside the orchestr…",
+ "startedAt": "2026-11-21T03:00:57.433Z",
+ "endedAt": "2026-11-21T03:20:20.433Z",
+ "minutes": 19,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/fable-deep-audit",
+  "repo": "",
+  "branch": "claude/fable-deep-audit"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-21T03:00:57.489Z",
+   "kind": "prompt",
+   "text": "# Fable deep audit: everything into the Dev Console (Brett, Nov 20, launched by hand on his order, outside the orchestrator) This session runs headless on the VPS, entirely on Fable. You have no sub-agents here, so work through the areas one after another, in order. You are inside a worktree of MossesX/AmberX-AXF (main is also checked out at /opt/axf). Read live files there directly. GOAL: everything runs in the Dev Console. No other apps: no axHub web UI, no AmberX app, nothing else. The only phone app is Phone Connect. ## THIS RUN = AUDIT + REPORT ONLY Don't change code, don't open PRs, don…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 216,
+    "output": 96458,
+    "cacheRead": 20990348,
+    "cacheWrite": 310014,
+    "thinking": 30339
+   },
+   "costUsd": 13.948,
+   "costEstimated": false,
+   "seconds": 1162,
+   "tools": {
+    "Bash": 108,
+    "Read": 1,
+    "Write": 1
+   },
+   "commands": 108,
+   "files": [
+    "/root/axf-builds/_notes/fable-deep-audit.md"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "The audit is finished and the full report is at `/root/axf-builds/_notes/fable-deep-audit.md` — eight areas, each finding with file, line, cause, severity, fix and repair model. Nothing was changed: no code, no commits, no PRs, no store writes. Limits of this run: - Area 8 was read as code and meas…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/_notes/fable-deep-audit.md"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 216,
+  "output": 96458,
+  "cacheRead": 20990348,
+  "cacheWrite": 310014,
+  "thinking": 30339,
+  "costUsd": 13.948,
+  "costEstimated": false,
+  "toolCalls": 110,
+  "commands": 108,
+  "filesTouched": 1,
+  "reportedUsd": 13.0183
+ },
+ "ingestedAt": "2026-11-21T03:20:21.059Z"
+}

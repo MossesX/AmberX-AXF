@@ -1,0 +1,83 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-6a85b931-e8c4-4275-8693-d8725b2077aa",
+ "source": "claude-code",
+ "sessionId": "6a85b931-e8c4-4275-8693-d8725b2077aa",
+ "project": "other",
+ "title": "# Pipeline 2 only: the old dispatcher can no longer launch a build: step s1 Build pipeline-2-only-old-dispatcher-can-no…",
+ "startedAt": "2026-12-02T06:31:08.991Z",
+ "endedAt": "2026-12-02T06:36:39.050Z",
+ "minutes": 6,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/pipeline-2-only-old-dispatcher-can-no--s1",
+  "repo": "",
+  "branch": "claude/pipeline-2-only-old-dispatcher-can-no--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-02T06:31:09.095Z",
+   "kind": "prompt",
+   "text": "# Pipeline 2 only: the old dispatcher can no longer launch a build: step s1 Build pipeline-2-only-old-dispatcher-can-no (Pipeline 2.0), step s1 of 4. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/pipeline-2-only-old-dispatcher-can-no--s1 (already cut from main) · branch claude/pipeline-2-only-old-dispatcher-can-no--s1. ## Your step Make Pipeline 2 the only launcher, in apps/console-web/plugins/build-orchestrator/pipeline.mjs only. (a) The request / orchestrator 'act add' path stamps flow:\"pipeline-2\" on every build it files, overwriting a missing or different f…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 52,
+    "output": 27218,
+    "cacheRead": 1610409,
+    "cacheWrite": 88330,
+    "thinking": 11669
+   },
+   "costUsd": 2.8681,
+   "costEstimated": false,
+   "seconds": 329,
+   "tools": {
+    "Bash": 24,
+    "Read": 1
+   },
+   "commands": 24,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:build-orchestrator"
+   ],
+   "output": "Step s1 is done and pushed (`36dcc46ef` on `claude/pipeline-2-only-old-dispatcher-can-no--s1`), but the existing suite `pipeline.test.mjs` now fails. Its e2e cases expect the old dispatcher to launch Queue builds; the first failure is the hold-on-main case at line 652, and the run aborts there. Tha…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:build-orchestrator"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 52,
+  "output": 27218,
+  "cacheRead": 1610409,
+  "cacheWrite": 88330,
+  "thinking": 11669,
+  "costUsd": 2.8681,
+  "costEstimated": false,
+  "toolCalls": 25,
+  "commands": 24,
+  "filesTouched": 0,
+  "reportedUsd": 2.8245
+ },
+ "ingestedAt": "2026-12-02T06:36:39.598Z"
+}

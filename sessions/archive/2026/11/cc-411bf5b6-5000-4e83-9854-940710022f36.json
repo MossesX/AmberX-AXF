@@ -1,0 +1,90 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-411bf5b6-5000-4e83-9854-940710022f36",
+ "source": "claude-code",
+ "sessionId": "411bf5b6-5000-4e83-9854-940710022f36",
+ "project": "axhub",
+ "title": "# Build: molly-gap-axhub-cors ## Brett said (verbatim) At: 2026-11-10T22:09:27.000Z > Standalone apps keep working unti…",
+ "startedAt": "2026-11-15T01:25:05.437Z",
+ "endedAt": "2026-11-15T01:27:17.586Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/molly-gap-axhub-cors",
+  "repo": "",
+  "branch": "claude/molly-gap-axhub-cors"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-15T01:25:05.723Z",
+   "kind": "prompt",
+   "text": "# Build: molly-gap-axhub-cors ## Brett said (verbatim) At: 2026-11-10T22:09:27.000Z > Standalone apps keep working until Molly covers them; list gaps as pending builds. ## What to build Continue build \"Molly gap: axHub allows Molly's origin on /auth/api/* (CORS with credentials) so native screens read the hub session\" (molly-gap-axhub-cors) — Phase 1, model Opus. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-10 22:09): \"Standalone apps keep working until Molly covers them; list gaps as pending builds.\" Model switches: a down…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 38,
+    "output": 7584,
+    "cacheRead": 402184,
+    "cacheWrite": 28378,
+    "thinking": 393
+   },
+   "costUsd": 0.3745,
+   "costEstimated": false,
+   "seconds": 129,
+   "tools": {
+    "Bash": 17,
+    "Write": 1,
+    "Edit": 1
+   },
+   "commands": 17,
+   "files": [
+    "/root/axf-builds/molly-gap-axhub-cors/_claude/builds/reports/molly-gap-axhub-cors.md",
+    "/root/axf-builds/molly-gap-axhub-cors/_claude/THREADS.md"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:molly-gap-axhub-cors"
+   ],
+   "output": "All three steps of this phase are done. The axHub change isn't live until the hub is redeployed. - **The fix:** it's in the axHub repo, PR [axHub#45](https://github.com/MossesX/axHub/pull/45), which I just opened (the branch was pushed but had no PR). The hub now accepts Molly's site on `/auth/api/…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/molly-gap-axhub-cors/_claude/builds/reports/molly-gap-axhub-cors.md",
+  "/root/axf-builds/molly-gap-axhub-cors/_claude/THREADS.md"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:molly-gap-axhub-cors"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 38,
+  "output": 7584,
+  "cacheRead": 402184,
+  "cacheWrite": 28378,
+  "thinking": 393,
+  "costUsd": 0.3745,
+  "costEstimated": false,
+  "toolCalls": 19,
+  "commands": 17,
+  "filesTouched": 2,
+  "reportedUsd": 0.4593
+ },
+ "ingestedAt": "2026-11-15T01:27:18.233Z"
+}

@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-b0178fbc-f83b-455b-96b1-a2b5e2abb760",
+ "source": "claude-code",
+ "sessionId": "b0178fbc-f83b-455b-96b1-a2b5e2abb760",
+ "project": "amberx-axf",
+ "title": "You are the overnight check-in session for Brett's AmberX-AXF pipeline on this VPS (repo /opt/axf, GitHub MossesX/Amber…",
+ "startedAt": "2026-12-04T12:25:51.354Z",
+ "endedAt": "2026-12-04T12:26:03.158Z",
+ "minutes": 0,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/opt/axf",
+  "repo": "",
+  "branch": "main"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-04T12:25:51.407Z",
+   "kind": "prompt",
+   "text": "You are the overnight check-in session for Brett's AmberX-AXF pipeline on this VPS (repo /opt/axf, GitHub MossesX/AmberX-AXF). A systemd timer starts you on its interval (every 30 minutes unless the setting says otherwise). Nobody is watching: never ask questions, act. First read the memory file at the end of this brief. Do the open tasks, check the state, then UPDATE the memory file (/root/hub/data/amberx-axf/claude-loop/memory.md): rewrite the \"## Now\" section with what is true now (Eastern times), tick or add tasks, and append one dated line to \"## Log\" (keep the log to the last 40 lines).…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 2,
+    "output": 728,
+    "cacheRead": 7568,
+    "cacheWrite": 49150,
+    "thinking": 0
+   },
+   "costUsd": 0.6527,
+   "costEstimated": false,
+   "seconds": 12,
+   "tools": {
+    "Bash": 2
+   },
+   "commands": 2,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "You've hit your Fable limit · resets Dec 8, 7am (UTC). Switch to another model, or manage usage credits at https://claude.ai/settings/usage?from=cc_cli_limit_message, to continue."
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 2,
+  "output": 728,
+  "cacheRead": 7568,
+  "cacheWrite": 49150,
+  "thinking": 0,
+  "costUsd": 0.6527,
+  "costEstimated": false,
+  "toolCalls": 2,
+  "commands": 2,
+  "filesTouched": 0,
+  "reportedUsd": 0.817
+ },
+ "ingestedAt": "2026-12-04T12:26:03.694Z"
+}

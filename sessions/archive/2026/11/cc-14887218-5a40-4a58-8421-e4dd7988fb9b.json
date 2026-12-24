@@ -1,0 +1,80 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-14887218-5a40-4a58-8421-e4dd7988fb9b",
+ "source": "claude-code",
+ "sessionId": "14887218-5a40-4a58-8421-e4dd7988fb9b",
+ "project": "other",
+ "title": "You are the AmberX AXF build orchestrator. Split the build below into small steps a headless Claude Code session does o…",
+ "startedAt": "2026-11-10T17:56:47.740Z",
+ "endedAt": "2026-11-10T17:57:52.434Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.319",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/fix-the-orchestrator-s-splitter-claude-print-get",
+  "repo": "",
+  "branch": "claude/fix-the-orchestrator-s-splitter-claude-print-get"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-10T17:57:11.935Z",
+   "kind": "prompt",
+   "text": "You are the AmberX AXF build orchestrator. Split the build below into small steps a headless Claude Code session does one after another in one repo checkout. Rules: every step 30 minutes or less, with an estimate; 3 to 20 steps; each step is one concrete piece of work naming the files or folders it touches; the last step is tests, report (_claude/builds/reports/<build id>.md), THREADS row and PR. API rule: Everything comes with an API (Brett, Nov 8 2026): anything this build adds or changes that has a UI gets full API control: a deep link that opens it (console_show / console_open target), it…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 2,
+    "output": 4164,
+    "cacheRead": 1511,
+    "cacheWrite": 5485,
+    "thinking": 1329
+   },
+   "costUsd": 0.111,
+   "costEstimated": false,
+   "seconds": 40,
+   "tools": {},
+   "commands": 0,
+   "files": [],
+   "changeIds": [
+    "chg-20261110-ca1d01a7dc"
+   ],
+   "features": [],
+   "output": "```json {\"steps\":[ {\"text\":\"Design the control-registry@1 contract: one entry shape for everything controllable (id, type page/app/plugin/tool/behavior/display/setting, owner app, where it lives, deep link / console_open target, state read path, actions with parameters, parameter types, allowed val…"
+  }
+ ],
+ "files": [],
+ "changeIds": [
+  "chg-20261110-ca1d01a7dc"
+ ],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 2,
+  "output": 4164,
+  "cacheRead": 1511,
+  "cacheWrite": 5485,
+  "thinking": 1329,
+  "costUsd": 0.111,
+  "costEstimated": false,
+  "toolCalls": 0,
+  "commands": 0,
+  "filesTouched": 0,
+  "reportedUsd": 0.1275
+ },
+ "ingestedAt": "2026-11-10T17:57:52.705Z"
+}

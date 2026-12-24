@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-20cde1c7-70d8-4125-a5e5-72d5696b2555",
+ "source": "claude-code",
+ "sessionId": "20cde1c7-70d8-4125-a5e5-72d5696b2555",
+ "project": "other",
+ "title": "# Lander: merge the original right after its fix lands, smoke test, revert on break: step s6 Build lander-merge-the-ori…",
+ "startedAt": "2026-12-03T12:57:01.576Z",
+ "endedAt": "2026-12-03T13:08:22.682Z",
+ "minutes": 11,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/lander-merge-the-original-right--6tgq--s6",
+  "repo": "",
+  "branch": "claude/lander-merge-the-original-right--6tgq--s6"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-03T12:57:01.697Z",
+   "kind": "prompt",
+   "text": "# Lander: merge the original right after its fix lands, smoke test, revert on break: step s6 Build lander-merge-the-original-right--6tgq (Pipeline 2.0), step s6 of 11. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/lander-merge-the-original-right--6tgq--s6 (already cut from main) · branch claude/lander-merge-the-original-right--6tgq--s6. ## Your step Wire the new flow into the lander loop in deploy/lander/run.mjs (and deploy/lander/fix-pr.mjs where the fix PR's green merge is detected). When a build's fix PR merges green: call `decideMergeAfterFix` / `clashCheck…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 50,
+    "output": 56422,
+    "cacheRead": 3006870,
+    "cacheWrite": 181433,
+    "thinking": 25154
+   },
+   "costUsd": 5.8413,
+   "costEstimated": false,
+   "seconds": 680,
+   "tools": {
+    "Bash": 24,
+    "Read": 1
+   },
+   "commands": 24,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s6 is wired and pushed (`131adedaa` on `claude/lander-merge-the-original-right--6tgq--s6`), but two of the four sibling modules it calls did not exist yet, so those calls are written to the step briefs and untested against the real code. **What was tested:** the existing lander suite passes (2…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 50,
+  "output": 56422,
+  "cacheRead": 3006870,
+  "cacheWrite": 181433,
+  "thinking": 25154,
+  "costUsd": 5.8413,
+  "costEstimated": false,
+  "toolCalls": 25,
+  "commands": 24,
+  "filesTouched": 0,
+  "reportedUsd": 5.7616
+ },
+ "ingestedAt": "2026-12-03T13:08:23.166Z"
+}

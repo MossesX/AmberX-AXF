@@ -1,0 +1,97 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-e8f770dc-e5be-4f77-b5cc-e228fe1245ae",
+ "source": "claude-code",
+ "sessionId": "e8f770dc-e5be-4f77-b5cc-e228fe1245ae",
+ "project": "other",
+ "title": "# Your task memory (read this first) Run run-20261129-032724 already has a task memory. Carry on from it: do not start …",
+ "startedAt": "2026-11-29T19:38:22.556Z",
+ "endedAt": "2026-11-30T00:27:12.977Z",
+ "minutes": 289,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/opt/axf",
+  "repo": "",
+  "branch": "main"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-29T19:38:22.622Z",
+   "kind": "prompt",
+   "text": "# Your task memory (read this first) Run run-20261129-032724 already has a task memory. Carry on from it: do not start over. ``` Doing: stuck-queued: No build waits in the queue while slots are free Next: 1. ci-errors-issue: No open 'CI build errors' issue (PR 984 close-on-green job landing) 2. stuck-queued: No build waits in the queue while slots are free (30 shipped Queued rows archiving; probe one-active fix landing) 3. stuck-failed: No failed build is left without a retry (parked) Done (5): - state-litter: Pipeline state folder has no leftover temp files - stuck-built: Every finished buil…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 500,
+    "output": 116444,
+    "cacheRead": 39098685,
+    "cacheWrite": 281714,
+    "thinking": 29524
+   },
+   "costUsd": 11.5598,
+   "costEstimated": false,
+   "seconds": 17285,
+   "tools": {
+    "Bash": 244,
+    "Read": 12,
+    "Edit": 11,
+    "Write": 1
+   },
+   "commands": 244,
+   "files": [
+    "/root/axf-builds/autofix-api-parity-included-routers/apps/console-web/plugins/gate/fixers/api-parity.mjs",
+    "/root/axf-builds/autofix-dispatch-live-not-failed/apps/console-web/plugins/build-orchestrator/pipeline2.mjs",
+    "/root/axf-builds/autofix-dispatch-live-not-failed/apps/console-web/plugins/build-orchestrator/test/p2-parallel.test.mjs",
+    "/root/axf-builds/autofix-dispatch-live-not-failed/apps/console-web/plugins/build-orchestrator/test/p2-launch-live.test.mjs",
+    "/root/axf-builds/autofix-verify-earliest-newer-run/apps/console-web/plugins/pipeline-autofixer/fix-cycle.mjs",
+    "/root/axf-builds/autofix-verify-earliest-newer-run/apps/console-web/plugins/pipeline-autofixer/test.mjs",
+    "/root/axf-builds/autofix-stuck-queued-vps-full/apps/console-web/plugins/pipeline-autofixer/probes.mjs"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "PR 1008 is verified on main. Re-reading the task memory, closing the gate activity, and starting 1012's verify."
+  }
+ ],
+ "files": [
+  "/root/axf-builds/autofix-api-parity-included-routers/apps/console-web/plugins/gate/fixers/api-parity.mjs",
+  "/root/axf-builds/autofix-dispatch-live-not-failed/apps/console-web/plugins/build-orchestrator/pipeline2.mjs",
+  "/root/axf-builds/autofix-dispatch-live-not-failed/apps/console-web/plugins/build-orchestrator/test/p2-parallel.test.mjs",
+  "/root/axf-builds/autofix-dispatch-live-not-failed/apps/console-web/plugins/build-orchestrator/test/p2-launch-live.test.mjs",
+  "/root/axf-builds/autofix-verify-earliest-newer-run/apps/console-web/plugins/pipeline-autofixer/fix-cycle.mjs",
+  "/root/axf-builds/autofix-verify-earliest-newer-run/apps/console-web/plugins/pipeline-autofixer/test.mjs",
+  "/root/axf-builds/autofix-stuck-queued-vps-full/apps/console-web/plugins/pipeline-autofixer/probes.mjs"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 500,
+  "output": 116444,
+  "cacheRead": 39098685,
+  "cacheWrite": 281714,
+  "thinking": 29524,
+  "costUsd": 11.5598,
+  "costEstimated": false,
+  "toolCalls": 268,
+  "commands": 244,
+  "filesTouched": 7,
+  "reportedUsd": 12.4043
+ },
+ "ingestedAt": "2026-11-30T00:27:13.460Z"
+}

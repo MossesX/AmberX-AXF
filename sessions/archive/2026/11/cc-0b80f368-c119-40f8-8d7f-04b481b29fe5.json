@@ -1,0 +1,105 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-0b80f368-c119-40f8-8d7f-04b481b29fe5",
+ "source": "claude-code",
+ "sessionId": "0b80f368-c119-40f8-8d7f-04b481b29fe5",
+ "project": "other",
+ "title": "# Build: stop-ghost-builds-live-commits ## Brett said (voice, Nov 23 2026) > Kill it. Why the fuck would we leave it? #…",
+ "startedAt": "2026-11-23T16:14:39.914Z",
+ "endedAt": "2026-11-23T17:09:06.080Z",
+ "minutes": 54,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/stop-ghost-builds-live-commits",
+  "repo": "",
+  "branch": "claude/stop-ghost-builds-live-commits"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-23T16:14:39.991Z",
+   "kind": "prompt",
+   "text": "# Build: stop-ghost-builds-live-commits ## Brett said (voice, Nov 23 2026) > Kill it. Why the fuck would we leave it? ## The problem The \"Builds live\" sync keeps pushing `[skip ci]` commits to main roughly every 2.5 hours that list builds which are already shipped. Example: `urgent-all-data-to-postgres-builds-store` shipped and landed Nov 19 2026 (record is in `_claude/builds/shipped/urgent-all-data-to-postgres-builds-store.json`, shippedAt 2026-11-19T03:49:14Z), yet main has commits like `f61e7fd0c 2026-11-23 09:50 Builds live: 2 build change(s): urgent-all-data-to-postgres-builds-store, fix…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 102,
+    "output": 43449,
+    "cacheRead": 5805659,
+    "cacheWrite": 149855,
+    "thinking": 13893
+   },
+   "costUsd": 5.4984,
+   "costEstimated": false,
+   "seconds": 1540,
+   "tools": {
+    "Grep": 1,
+    "Bash": 53,
+    "Read": 1
+   },
+   "commands": 53,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "PR #891 is open and CI is running; I'm watching it and will fix anything that goes red."
+  },
+  {
+   "i": 2,
+   "at": "2026-11-23T17:08:45.071Z",
+   "kind": "task-notification",
+   "text": "<task-notification> <task-id>bvd95ou0f</task-id> <tool-use-id>toolu_01CPmsd8mJ2Jcq9gVQdbZWdj</tool-use-id> <output-file>/tmp/claude-0/-root-axf-builds-stop-ghost-builds-live-commits/0b80f368-c119-40f8-8d7f-04b481b29fe5/tasks/bvd95ou0f.output</output-file> <status>completed</status> <summary>Background command \"Watch CI on the pull request until it finishes\" completed (exit code 0)</summary> </task-notification>",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 8,
+    "output": 1590,
+    "cacheRead": 466366,
+    "cacheWrite": 1331,
+    "thinking": 68
+   },
+   "costUsd": 0.2128,
+   "costEstimated": false,
+   "seconds": 19,
+   "tools": {
+    "Bash": 2
+   },
+   "commands": 2,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "The ghost commits are fixed in PR #891 and CI is green, but it is not merged yet. I did not merge it myself: the job rules say the merge queue lands everything, which overrides the \"merge\" line in the task. **Root cause** - A leftover `axf-molly` container still runs a dispatcher tick every minute.…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 2,
+  "input": 110,
+  "output": 45039,
+  "cacheRead": 6272025,
+  "cacheWrite": 151186,
+  "thinking": 13961,
+  "costUsd": 5.7112,
+  "costEstimated": false,
+  "toolCalls": 57,
+  "commands": 55,
+  "filesTouched": 0,
+  "reportedUsd": 5.4758
+ },
+ "ingestedAt": "2026-11-23T17:09:08.268Z"
+}

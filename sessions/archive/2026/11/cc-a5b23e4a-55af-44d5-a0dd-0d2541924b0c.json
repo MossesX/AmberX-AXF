@@ -1,0 +1,96 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-a5b23e4a-55af-44d5-a0dd-0d2541924b0c",
+ "source": "claude-code",
+ "sessionId": "a5b23e4a-55af-44d5-a0dd-0d2541924b0c",
+ "project": "other",
+ "title": "# Build: auto-recover-stuck-builds ## Brett said (verbatim) At: 2026-11-13T11:45:11.111Z > Brett: if anything stops wor…",
+ "startedAt": "2026-11-13T11:48:48.234Z",
+ "endedAt": "2026-11-13T12:00:19.255Z",
+ "minutes": 12,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/auto-recover-stuck-builds",
+  "repo": "",
+  "branch": "claude/auto-recover-stuck-builds"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-1"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-13T11:48:48.599Z",
+   "kind": "prompt",
+   "text": "# Build: auto-recover-stuck-builds ## Brett said (verbatim) At: 2026-11-13T11:45:11.111Z > Brett: if anything stops working, the server/orchestrator fixes it automatically with no one asking. Detect builds marked running with no live session (killed exit 143, failed exit 1), reset and requeue them, retry failed sessions, keep every slot filled, FYI to phone per fix. ## What to build Continue build \"Auto-recover stuck builds\" (auto-recover-stuck-builds) — Phase 1, model Fable. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-13 …",
+   "model": "claude-fable-5-1",
+   "tokens": {
+    "input": 738,
+    "output": 43149,
+    "cacheRead": 2631734,
+    "cacheWrite": 146126,
+    "thinking": 12804
+   },
+   "costUsd": 4.6495,
+   "costEstimated": false,
+   "seconds": 685,
+   "tools": {
+    "Bash": 22,
+    "Read": 5,
+    "Grep": 4,
+    "Write": 2,
+    "Edit": 11
+   },
+   "commands": 22,
+   "files": [
+    "/root/axf-builds/auto-recover-stuck-builds/framework/core/build-recovery.mjs",
+    "/root/axf-builds/auto-recover-stuck-builds/framework/plan/builds-store-core.mjs",
+    "/root/axf-builds/auto-recover-stuck-builds/framework/cli/build-engine.mjs",
+    "/root/axf-builds/auto-recover-stuck-builds/framework/spec/PORTING.md",
+    "/root/axf-builds/auto-recover-stuck-builds/framework/spec/check-build-recovery.mjs",
+    "/root/axf-builds/auto-recover-stuck-builds/.github/workflows/android.yml"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "Phase 1 of auto-recover-stuck-builds is done: both Fable steps are committed, pushed and ticked. Stopping here so the dispatcher can start the Opus phase (s3 onward). **What was built** - `framework/core/build-recovery.mjs` defines build-recovery@1. Five stuck states: no live session, killed (exit …"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/auto-recover-stuck-builds/framework/core/build-recovery.mjs",
+  "/root/axf-builds/auto-recover-stuck-builds/framework/plan/builds-store-core.mjs",
+  "/root/axf-builds/auto-recover-stuck-builds/framework/cli/build-engine.mjs",
+  "/root/axf-builds/auto-recover-stuck-builds/framework/spec/PORTING.md",
+  "/root/axf-builds/auto-recover-stuck-builds/framework/spec/check-build-recovery.mjs",
+  "/root/axf-builds/auto-recover-stuck-builds/.github/workflows/android.yml"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 738,
+  "output": 43149,
+  "cacheRead": 2631734,
+  "cacheWrite": 146126,
+  "thinking": 12804,
+  "costUsd": 4.6495,
+  "costEstimated": false,
+  "toolCalls": 44,
+  "commands": 22,
+  "filesTouched": 6,
+  "reportedUsd": 5.7453
+ },
+ "ingestedAt": "2026-11-13T12:00:19.793Z"
+}

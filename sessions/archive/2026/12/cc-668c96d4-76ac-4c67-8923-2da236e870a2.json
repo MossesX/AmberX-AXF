@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-668c96d4-76ac-4c67-8923-2da236e870a2",
+ "source": "claude-code",
+ "sessionId": "668c96d4-76ac-4c67-8923-2da236e870a2",
+ "project": "other",
+ "title": "# Fix CI: Watchdog switches accounts when credits run out (fix attempt 1) Fix build `fix-watchdog-switches-accounts-whe…",
+ "startedAt": "2026-12-01T06:02:12.005Z",
+ "endedAt": "2026-12-01T06:04:23.694Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/fix-watchdog-switches-accounts-when",
+  "repo": "",
+  "branch": "fix/watchdog-switches-accounts-when"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-01T06:02:12.054Z",
+   "kind": "prompt",
+   "text": "# Fix CI: Watchdog switches accounts when credits run out (fix attempt 1) Fix build `fix-watchdog-switches-accounts-when` for build `watchdog-switches-accounts-when-credits` (PR #1052). You run headless on Opus; nobody is watching. Brett's rule (Nov 30 2026, verbatim): \"a build runs CI once. If that CI fails, the lander does NOT push fixes onto the build own branch and rerun CI there. Instead a fix session makes the fix as its own small PR (its own branch off main, only the fix), runs CI once on that, and merges it by itself. Then the original build lands on top without another full rerun of …",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 28,
+    "output": 4300,
+    "cacheRead": 256818,
+    "cacheWrite": 17529,
+    "thinking": 866
+   },
+   "costUsd": 0.2251,
+   "costEstimated": false,
+   "seconds": 131,
+   "tools": {
+    "Bash": 12,
+    "Grep": 1
+   },
+   "commands": 12,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "The fix was already pushed, and I checked that it works. I pushed nothing new. - **What broke:** on the failed build head, the lander test \"a fix session waiting for an account with its model is not charged at the fix timeout\" (test 177) failed. Since fix-pr@1 (#1051) landed on main, red CI opens i…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 28,
+  "output": 4300,
+  "cacheRead": 256818,
+  "cacheWrite": 17529,
+  "thinking": 866,
+  "costUsd": 0.2251,
+  "costEstimated": false,
+  "toolCalls": 13,
+  "commands": 12,
+  "filesTouched": 0,
+  "reportedUsd": 0.2777
+ },
+ "ingestedAt": "2026-12-01T06:04:24.044Z"
+}

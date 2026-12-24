@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-ca5a3621-5659-49da-8315-4195eec3464f",
+ "source": "claude-code",
+ "sessionId": "ca5a3621-5659-49da-8315-4195eec3464f",
+ "project": "other",
+ "title": "# CI skip gate: when a build may land without CI: step s6 Build ci-skip-gate (Pipeline 2.0), step s6 of 13. Model Fable…",
+ "startedAt": "2026-11-28T18:47:23.126Z",
+ "endedAt": "2026-11-28T18:48:57.673Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/ci-skip-gate--s6",
+  "repo": "",
+  "branch": "claude/ci-skip-gate--s6"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T18:47:23.231Z",
+   "kind": "prompt",
+   "text": "# CI skip gate: when a build may land without CI: step s6 Build ci-skip-gate (Pipeline 2.0), step s6 of 13. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/ci-skip-gate--s6 (already cut from main) · branch claude/ci-skip-gate--s6. ## Your step Wire the skip gate into the lander. Add deploy/lander/ci-skip.mjs (new) that gathers the inputs for a landing (changed files per step from the builds store and git, CI run results for the PR), calls `evaluateCiSkip` from framework/core/ci-skip.mjs (parallel step; signature `evaluateCiSkip({build, changedFiles, stepFiles, ci…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 8,
+    "output": 1167,
+    "cacheRead": 46285,
+    "cacheWrite": 7480,
+    "thinking": 152
+   },
+   "costUsd": 0.1636,
+   "costEstimated": false,
+   "seconds": 93,
+   "tools": {
+    "Bash": 3
+   },
+   "commands": 3,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s6 was already done by an earlier session: the commit is on the branch and pushed (`3d5297eb7`, local and remote match). I verified it and am ending the session without changes. - **What's there:** `deploy/lander/ci-skip.mjs` (new), the three paths wired into `deploy/lander/run.mjs`, and `depl…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 8,
+  "output": 1167,
+  "cacheRead": 46285,
+  "cacheWrite": 7480,
+  "thinking": 152,
+  "costUsd": 0.1636,
+  "costEstimated": false,
+  "toolCalls": 3,
+  "commands": 3,
+  "filesTouched": 0,
+  "reportedUsd": 0.1757
+ },
+ "ingestedAt": "2026-11-28T18:48:58.245Z"
+}

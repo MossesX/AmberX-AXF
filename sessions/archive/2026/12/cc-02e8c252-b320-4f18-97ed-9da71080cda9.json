@@ -1,0 +1,82 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-02e8c252-b320-4f18-97ed-9da71080cda9",
+ "source": "claude-code",
+ "sessionId": "02e8c252-b320-4f18-97ed-9da71080cda9",
+ "project": "other",
+ "title": "# Watchdog rule: nothing dead may hold the line (failed empty build, ghost 'building' step): step s3 Build watchdog-rul…",
+ "startedAt": "2026-12-06T02:06:34.467Z",
+ "endedAt": "2026-12-06T02:12:35.050Z",
+ "minutes": 6,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/watchdog-rule-nothing-dead-may-hold-line--s3",
+  "repo": "",
+  "branch": "claude/watchdog-rule-nothing-dead-may-hold-line--s3"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-06T02:06:34.600Z",
+   "kind": "prompt",
+   "text": "# Watchdog rule: nothing dead may hold the line (failed empty build, ghost 'building' step): step s3 Build watchdog-rule-nothing-dead-may-hold-line (Pipeline 2.0), step s3 of 14. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/watchdog-rule-nothing-dead-may-hold-line--s3 (already cut from main) · branch claude/watchdog-rule-nothing-dead-may-hold-line--s3. ## Your step Fix the dispatcher so a failed build cannot hold the active place. In apps/console-web/plugins/build-orchestrator/pipeline.mjs (tick), find why every tick logged 'active watchdog-fix-unknown-started…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 50,
+    "output": 28516,
+    "cacheRead": 1486755,
+    "cacheWrite": 95194,
+    "thinking": 14398
+   },
+   "costUsd": 2.9876,
+   "costEstimated": false,
+   "seconds": 360,
+   "tools": {
+    "Bash": 25
+   },
+   "commands": 25,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:build-orchestrator"
+   ],
+   "output": "Step s3 is done and pushed (`c6250512d`): a failed build no longer holds the active place, and the queued build behind it launches on the same tick. `pipeline.test.mjs`, the other Pipeline 2.0 tests in the plugin and the framework contract checks all pass. **I went outside the two files the step na…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:build-orchestrator"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 50,
+  "output": 28516,
+  "cacheRead": 1486755,
+  "cacheWrite": 95194,
+  "thinking": 14398,
+  "costUsd": 2.9876,
+  "costEstimated": false,
+  "toolCalls": 25,
+  "commands": 25,
+  "filesTouched": 0,
+  "reportedUsd": 2.9615
+ },
+ "ingestedAt": "2026-12-06T02:12:35.471Z"
+}

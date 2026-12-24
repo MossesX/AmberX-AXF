@@ -1,0 +1,76 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-b7814dd6-5ff5-448b-9071-46c670391794",
+ "source": "claude-code",
+ "sessionId": "b7814dd6-5ff5-448b-9071-46c670391794",
+ "project": "other",
+ "title": "say ok",
+ "startedAt": "2026-11-08T16:18:18.918Z",
+ "endedAt": "2026-11-08T16:18:20.391Z",
+ "minutes": 0,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.319",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/brief-only-headless",
+  "repo": "",
+  "branch": "claude/brief-only-headless"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-08T16:18:18.995Z",
+   "kind": "prompt",
+   "text": "say ok",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 2,
+    "output": 4,
+    "cacheRead": 7042,
+    "cacheWrite": 3733,
+    "thinking": 0
+   },
+   "costUsd": 0.0202,
+   "costEstimated": false,
+   "seconds": 1,
+   "tools": {},
+   "commands": 0,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "ok"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 2,
+  "output": 4,
+  "cacheRead": 7042,
+  "cacheWrite": 3733,
+  "thinking": 0,
+  "costUsd": 0.0202,
+  "costEstimated": false,
+  "toolCalls": 0,
+  "commands": 0,
+  "filesTouched": 0,
+  "reportedUsd": 0.0314
+ },
+ "ingestedAt": "2026-11-08T16:18:20.635Z"
+}

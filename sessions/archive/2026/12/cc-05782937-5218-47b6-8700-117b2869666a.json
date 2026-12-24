@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-05782937-5218-47b6-8700-117b2869666a",
+ "source": "claude-code",
+ "sessionId": "05782937-5218-47b6-8700-117b2869666a",
+ "project": "other",
+ "title": "# X Gallery mockup at demo.amberxai.com: step s13 Build x-gallery-mockup-at-demo-amberxai-com (Pipeline 2.0), step s13 …",
+ "startedAt": "2026-12-04T03:35:45.568Z",
+ "endedAt": "2026-12-04T03:36:30.100Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/x-gallery-mockup-at-demo-amberxai-com--s13",
+  "repo": "",
+  "branch": "claude/x-gallery-mockup-at-demo-amberxai-com--s13"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-04T03:35:45.632Z",
+   "kind": "prompt",
+   "text": "# X Gallery mockup at demo.amberxai.com: step s13 Build x-gallery-mockup-at-demo-amberxai-com (Pipeline 2.0), step s13 of 15. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/x-gallery-mockup-at-demo-amberxai-com--s13 (already cut from main) · branch claude/x-gallery-mockup-at-demo-amberxai-com--s13. ## Your step Save the old demo before it is replaced: write deploy/xgallery-mockup/archive-old-demo.sh, which copies /opt/axp-demo/html (everything demo.amberxai.com serves today) into a private GitHub repo under MossesX (axp-demo-archive, created private through the …",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 20,
+    "output": 3511,
+    "cacheRead": 174353,
+    "cacheWrite": 15335,
+    "thinking": 816
+   },
+   "costUsd": 0.4111,
+   "costEstimated": false,
+   "seconds": 44,
+   "tools": {
+    "Bash": 10
+   },
+   "commands": 10,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "The old demo is not archived yet: the script is written and pushed, but the private repo `MossesX/axp-demo-archive` could not be created, so nothing has been copied. **What blocked it** - The broker's `repo create` refuses because nobody has authorized the GitHub App as a user, and the broker repor…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 20,
+  "output": 3511,
+  "cacheRead": 174353,
+  "cacheWrite": 15335,
+  "thinking": 816,
+  "costUsd": 0.4111,
+  "costEstimated": false,
+  "toolCalls": 10,
+  "commands": 10,
+  "filesTouched": 0,
+  "reportedUsd": 0.4208
+ },
+ "ingestedAt": "2026-12-04T03:36:30.462Z"
+}

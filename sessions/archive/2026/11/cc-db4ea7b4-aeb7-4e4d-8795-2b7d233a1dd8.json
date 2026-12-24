@@ -1,0 +1,105 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-db4ea7b4-aeb7-4e4d-8795-2b7d233a1dd8",
+ "source": "claude-code",
+ "sessionId": "db4ea7b4-aeb7-4e4d-8795-2b7d233a1dd8",
+ "project": "other",
+ "title": "# Build: fix-build-whose-session-finishes-phase-e ## Brett said (verbatim) > ## What to build Continue build \"Fix: a bu…",
+ "startedAt": "2026-11-14T23:14:15.886Z",
+ "endedAt": "2026-11-14T23:28:03.423Z",
+ "minutes": 14,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/fix-build-whose-session-finishes-phase-e",
+  "repo": "",
+  "branch": "claude/fix-build-whose-session-finishes-phase-e"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-1"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-14T23:14:16.002Z",
+   "kind": "prompt",
+   "text": "# Build: fix-build-whose-session-finishes-phase-e ## Brett said (verbatim) > ## What to build Continue build \"Fix: a build whose session finishes its phase (e.g. the Fable steps) with steps left goes back to Pending instead of the Queue, so the next phase never starts and slots sit empty. Send it back to the Queue and launch the next phase automatically\" (fix-build-whose-session-finishes-phase-e) — Phase 2, model Fable. This phase upgrades Opus → Fable: no approval needed (Fable upgrades need my approval is off); it is recorded when you tick its first step. Model switches: a downgrade (e.g. F…",
+   "model": "claude-fable-5-1",
+   "tokens": {
+    "input": 1026,
+    "output": 51969,
+    "cacheRead": 3005629,
+    "cacheWrite": 127768,
+    "thinking": 16877
+   },
+   "costUsd": 4.9572,
+   "costEstimated": false,
+   "seconds": 825,
+   "tools": {
+    "Bash": 20,
+    "Read": 12,
+    "Glob": 1,
+    "Grep": 5,
+    "Edit": 20,
+    "Write": 2
+   },
+   "commands": 20,
+   "files": [
+    "/root/axf-builds/fix-build-whose-session-finishes-phase-e/framework/core/build-pipeline.mjs",
+    "/root/axf-builds/fix-build-whose-session-finishes-phase-e/apps/console-web/plugins/build-orchestrator/pipeline-core.mjs",
+    "/root/axf-builds/fix-build-whose-session-finishes-phase-e/apps/console-web/plugins/build-orchestrator/pipeline.mjs",
+    "/root/axf-builds/fix-build-whose-session-finishes-phase-e/framework/core/build-pipeline.d.mts",
+    "/root/axf-builds/fix-build-whose-session-finishes-phase-e/apps/console-web/plugins/build-orchestrator/pipeline.test.mjs",
+    "/root/axf-builds/fix-build-whose-session-finishes-phase-e/apps/console-web/plugins/build-orchestrator/web/pipeline.tsx",
+    "/root/axf-builds/fix-build-whose-session-finishes-phase-e/framework/spec/fixtures/build-pipeline-exit.json",
+    "/root/axf-builds/fix-build-whose-session-finishes-phase-e/framework/spec/check-build-pipeline.mjs",
+    "/root/axf-builds/fix-build-whose-session-finishes-phase-e/framework/spec/PORTING.md",
+    "/root/axf-builds/fix-build-whose-session-finishes-phase-e/.github/workflows/android.yml"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "Phase 2 is done. Both steps are ticked, pushed and on PR #685. **Result:** a session that ends cleanly with its phase done and steps left now goes back to the Queue at its old position and the next phase launches by itself. It no longer lands in Pending. **What changed** - `framework/core/build-pip…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/fix-build-whose-session-finishes-phase-e/framework/core/build-pipeline.mjs",
+  "/root/axf-builds/fix-build-whose-session-finishes-phase-e/apps/console-web/plugins/build-orchestrator/pipeline-core.mjs",
+  "/root/axf-builds/fix-build-whose-session-finishes-phase-e/apps/console-web/plugins/build-orchestrator/pipeline.mjs",
+  "/root/axf-builds/fix-build-whose-session-finishes-phase-e/framework/core/build-pipeline.d.mts",
+  "/root/axf-builds/fix-build-whose-session-finishes-phase-e/apps/console-web/plugins/build-orchestrator/pipeline.test.mjs",
+  "/root/axf-builds/fix-build-whose-session-finishes-phase-e/apps/console-web/plugins/build-orchestrator/web/pipeline.tsx",
+  "/root/axf-builds/fix-build-whose-session-finishes-phase-e/framework/spec/fixtures/build-pipeline-exit.json",
+  "/root/axf-builds/fix-build-whose-session-finishes-phase-e/framework/spec/check-build-pipeline.mjs",
+  "/root/axf-builds/fix-build-whose-session-finishes-phase-e/framework/spec/PORTING.md",
+  "/root/axf-builds/fix-build-whose-session-finishes-phase-e/.github/workflows/android.yml"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 1026,
+  "output": 51969,
+  "cacheRead": 3005629,
+  "cacheWrite": 127768,
+  "thinking": 16877,
+  "costUsd": 4.9572,
+  "costEstimated": false,
+  "toolCalls": 60,
+  "commands": 20,
+  "filesTouched": 10,
+  "reportedUsd": 5.9155
+ },
+ "ingestedAt": "2026-11-14T23:28:04.049Z"
+}

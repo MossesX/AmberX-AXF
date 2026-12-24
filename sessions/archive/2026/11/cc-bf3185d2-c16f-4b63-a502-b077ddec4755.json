@@ -1,0 +1,88 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-bf3185d2-c16f-4b63-a502-b077ddec4755",
+ "source": "claude-code",
+ "sessionId": "bf3185d2-c16f-4b63-a502-b077ddec4755",
+ "project": "other",
+ "title": "# Build: console-app-part-2-native-floating ## Brett said (verbatim) At: 2026-11-13T18:41:19.067Z > split the console w…",
+ "startedAt": "2026-11-17T00:26:20.940Z",
+ "endedAt": "2026-11-17T00:40:08.096Z",
+ "minutes": 14,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/console-app-part-2-native-floating",
+  "repo": "",
+  "branch": "claude/console-app-part-2-native-floating"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-1"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-17T00:26:21.023Z",
+   "kind": "prompt",
+   "text": "# Build: console-app-part-2-native-floating ## Brett said (verbatim) At: 2026-11-13T18:41:19.067Z > split the console wrapper so it runs on four slots at the same time ## What to build Continue build \"Console app part 2: native floating overlay and approvals bar\" (console-app-part-2-native-floating) — Phase 1, model Fable. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-13 18:41): \"split the console wrapper so it runs on four slots at the same time\" Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need n…",
+   "model": "claude-fable-5-1",
+   "tokens": {
+    "input": 834,
+    "output": 25911,
+    "cacheRead": 1760782,
+    "cacheWrite": 90834,
+    "thinking": 12642
+   },
+   "costUsd": 2.8797,
+   "costEstimated": false,
+   "seconds": 826,
+   "tools": {
+    "Bash": 36,
+    "Read": 1,
+    "Edit": 4
+   },
+   "commands": 36,
+   "files": [
+    "/root/axf-builds/console-app-part-2-native-floating/apps/console-web/plugins/wake-listener/web/engine.ts",
+    "/root/axf-builds/console-app-part-2-native-floating/apps/console-droid/README.md",
+    "/root/axf-builds/console-app-part-2-native-floating/apps/console-droid/OVERLAY.md"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "s1 is done, committed and ticked. This Fable phase had one step, so I'm stopping here for the dispatcher to start the Opus phase (s2 to s7). **Result** Branch `claude/console-app-part-2-native-floating` now carries the part 1 shell and the overlay@1 contract, and its console type-check is green. Th…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/console-app-part-2-native-floating/apps/console-web/plugins/wake-listener/web/engine.ts",
+  "/root/axf-builds/console-app-part-2-native-floating/apps/console-droid/README.md",
+  "/root/axf-builds/console-app-part-2-native-floating/apps/console-droid/OVERLAY.md"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 834,
+  "output": 25911,
+  "cacheRead": 1760782,
+  "cacheWrite": 90834,
+  "thinking": 12642,
+  "costUsd": 2.8797,
+  "costEstimated": false,
+  "toolCalls": 41,
+  "commands": 36,
+  "filesTouched": 3,
+  "reportedUsd": 3.5608
+ },
+ "ingestedAt": "2026-11-17T00:40:09.091Z"
+}

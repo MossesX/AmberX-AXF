@@ -1,0 +1,80 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-c76a289c-468b-4e21-a7dd-4f5db15a0293",
+ "source": "claude-code",
+ "sessionId": "c76a289c-468b-4e21-a7dd-4f5db15a0293",
+ "project": "other",
+ "title": "You are the AmberX AXF build orchestrator. Split the build below into small steps a headless Claude Code session does o…",
+ "startedAt": "2026-11-18T12:34:04.827Z",
+ "endedAt": "2026-11-18T12:35:39.132Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/opt/axf",
+  "repo": "",
+  "branch": "main"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-18T12:35:07.433Z",
+   "kind": "prompt",
+   "text": "You are the AmberX AXF build orchestrator. Split the build below into small steps a headless Claude Code session does one after another in one repo checkout. Steps are checkpoints inside ONE session, not separate launches: the session works through them in order, commits and ticks each one as it finishes it, so nothing is lost if it dies; no step gets its own prompt or relaunch. Small steps cost nothing extra, so cut fine. Rules: every step 10 minutes or less, with an estimate; 3 to 40 steps; each step is one concrete piece of work naming the files or folders it touches and ending in somethin…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 2,
+    "output": 2786,
+    "cacheRead": 0,
+    "cacheWrite": 56379,
+    "thinking": 233
+   },
+   "costUsd": 0.3376,
+   "costEstimated": false,
+   "seconds": 29,
+   "tools": {},
+   "commands": 0,
+   "files": [],
+   "changeIds": [
+    "chg-20261118-081fae4257"
+   ],
+   "features": [],
+   "output": "{\"steps\":[{\"text\":\"Design the build-id gate contract: add a `require-build-id` rule (on by default) to the gate-rules@1 default rule set, plus a build-id-rejection@1 record (source vps.build_start|launcher|hand, attempted id or none, reason, at, host, session) and a migration that switches the rule…"
+  }
+ ],
+ "files": [],
+ "changeIds": [
+  "chg-20261118-081fae4257"
+ ],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 2,
+  "output": 2786,
+  "cacheRead": 0,
+  "cacheWrite": 56379,
+  "thinking": 233,
+  "costUsd": 0.3376,
+  "costEstimated": false,
+  "toolCalls": 0,
+  "commands": 0,
+  "filesTouched": 0,
+  "reportedUsd": 0.5068
+ },
+ "ingestedAt": "2026-11-18T12:35:41.443Z"
+}

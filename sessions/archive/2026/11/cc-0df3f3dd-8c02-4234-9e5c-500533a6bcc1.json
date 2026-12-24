@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-0df3f3dd-8c02-4234-9e5c-500533a6bcc1",
+ "source": "claude-code",
+ "sessionId": "0df3f3dd-8c02-4234-9e5c-500533a6bcc1",
+ "project": "other",
+ "title": "# Approval pass covers every call, including VPS commands and stops: step s7 Build approval-pass-covers-every-call (Pip…",
+ "startedAt": "2026-11-25T05:36:04.718Z",
+ "endedAt": "2026-11-25T05:43:04.273Z",
+ "minutes": 7,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/approval-pass-covers-every-call--s7",
+  "repo": "",
+  "branch": "claude/approval-pass-covers-every-call--s7"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-25T05:36:04.781Z",
+   "kind": "prompt",
+   "text": "# Approval pass covers every call, including VPS commands and stops: step s7 Build approval-pass-covers-every-call (Pipeline 2.0), step s7 of 12. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/approval-pass-covers-every-call--s7 (already cut from main) · branch claude/approval-pass-covers-every-call--s7. ## Your step Make sure covered calls never send a push notice: the AmberX notification sender checks the pass before sending veto and approval notices, and a covered run sends nothing (or one quiet 'ran under pass' line if the pass setting says so). ## The build…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 70,
+    "output": 24212,
+    "cacheRead": 2254682,
+    "cacheWrite": 94598,
+    "thinking": 5182
+   },
+   "costUsd": 2.9576,
+   "costEstimated": false,
+   "seconds": 418,
+   "tools": {
+    "Bash": 35
+   },
+   "commands": 35,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s7 is done and pushed: a call an active pass covers now sends no veto or approval notice. Nothing is live yet — the hub half sits on its own axHub branch with no PR, and it needs landing and a hub deploy before phone notices stop. - **Hub (axHub repo):** the approval push and the veto notice s…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 70,
+  "output": 24212,
+  "cacheRead": 2254682,
+  "cacheWrite": 94598,
+  "thinking": 5182,
+  "costUsd": 2.9576,
+  "costEstimated": false,
+  "toolCalls": 35,
+  "commands": 35,
+  "filesTouched": 0,
+  "reportedUsd": 2.9335
+ },
+ "ingestedAt": "2026-11-25T05:43:05.056Z"
+}

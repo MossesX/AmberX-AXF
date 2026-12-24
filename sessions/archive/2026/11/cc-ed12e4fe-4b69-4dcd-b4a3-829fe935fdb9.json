@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-ed12e4fe-4b69-4dcd-b4a3-829fe935fdb9",
+ "source": "claude-code",
+ "sessionId": "ed12e4fe-4b69-4dcd-b4a3-829fe935fdb9",
+ "project": "other",
+ "title": "# Fix: step-finish jams the pipeline lock (false failures, reruns): step s1 Build fix-step-exit-lock-jam (Pipeline 2.0)…",
+ "startedAt": "2026-11-28T21:22:05.133Z",
+ "endedAt": "2026-11-28T21:24:17.073Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/fix-step-exit-lock-jam--s1",
+  "repo": "",
+  "branch": "claude/fix-step-exit-lock-jam--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T21:22:05.239Z",
+   "kind": "prompt",
+   "text": "# Fix: step-finish jams the pipeline lock (false failures, reruns): step s1 Build fix-step-exit-lock-jam (Pipeline 2.0), step s1 of 5. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/fix-step-exit-lock-jam--s1 (already cut from main) · branch claude/fix-step-exit-lock-jam--s1. ## Your step Split step exit in the orchestrator's pipeline.mjs (locate it; it is the script run on the VPS as `flock -w 900 /run/axf-pipeline.lock node pipeline.mjs exit`). Touch only pipeline.mjs. Contract the other steps build against: (a) `node pipeline.mjs exit-record <same args as exi…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 42,
+    "output": 8553,
+    "cacheRead": 583552,
+    "cacheWrite": 29445,
+    "thinking": 1363
+   },
+   "costUsd": 0.9421,
+   "costEstimated": false,
+   "seconds": 131,
+   "tools": {
+    "Bash": 20
+   },
+   "commands": 20,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s1 is done: the split was already committed and pushed on `claude/fix-step-exit-lock-jam--s1` (`7ac42a9a4`) by an earlier session of this step, so this run only verified it and made no new changes. A smoke test against a scratch store held up: - **10 concurrent `exit` calls:** all exited 0 and…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 42,
+  "output": 8553,
+  "cacheRead": 583552,
+  "cacheWrite": 29445,
+  "thinking": 1363,
+  "costUsd": 0.9421,
+  "costEstimated": false,
+  "toolCalls": 20,
+  "commands": 20,
+  "filesTouched": 0,
+  "reportedUsd": 0.9303
+ },
+ "ingestedAt": "2026-11-28T21:24:17.516Z"
+}

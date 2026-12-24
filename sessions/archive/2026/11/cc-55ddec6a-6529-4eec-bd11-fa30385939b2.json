@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-55ddec6a-6529-4eec-bd11-fa30385939b2",
+ "source": "claude-code",
+ "sessionId": "55ddec6a-6529-4eec-bd11-fa30385939b2",
+ "project": "other",
+ "title": "# EMERGENCY: rip out the 7 MB status file: step s1 Build emergency-rip-out-the-7-mb-status- (Pipeline 2.0), step s1 of …",
+ "startedAt": "2026-11-26T22:44:57.057Z",
+ "endedAt": "2026-11-26T22:47:31.432Z",
+ "minutes": 3,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/emergency-rip-out-the-7-mb-status---s1",
+  "repo": "",
+  "branch": "claude/emergency-rip-out-the-7-mb-status---s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-26T22:44:57.161Z",
+   "kind": "prompt",
+   "text": "# EMERGENCY: rip out the 7 MB status file: step s1 Build emergency-rip-out-the-7-mb-status- (Pipeline 2.0), step s1 of 7. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/emergency-rip-out-the-7-mb-status---s1 (already cut from main) · branch claude/emergency-rip-out-the-7-mb-status---s1. ## Your step - Remove the whole-file pipeline status JSON from the Node builds store. In framework/cli/builds-store.mjs and framework/core/data-files.mjs, find every read, write, export or regeneration of the pipeline status JSON file and delete it. Status writes (step, status, n…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 22,
+    "output": 4158,
+    "cacheRead": 344479,
+    "cacheWrite": 43408,
+    "thinking": 1087
+   },
+   "costUsd": 0.8368,
+   "costEstimated": false,
+   "seconds": 153,
+   "tools": {
+    "Bash": 11,
+    "Grep": 2
+   },
+   "commands": 11,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s1 is done and pushed. The code change itself was already on this branch from an earlier run of this step; this session re-verified it after the merge from main and pushed the merged branch. - **State of the code:** nothing in the builds store, `data-files.mjs`, the lander, `builds-live.mjs` o…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 22,
+  "output": 4158,
+  "cacheRead": 344479,
+  "cacheWrite": 43408,
+  "thinking": 1087,
+  "costUsd": 0.8368,
+  "costEstimated": false,
+  "toolCalls": 13,
+  "commands": 11,
+  "filesTouched": 0,
+  "reportedUsd": 0.9299
+ },
+ "ingestedAt": "2026-11-26T22:47:32.058Z"
+}

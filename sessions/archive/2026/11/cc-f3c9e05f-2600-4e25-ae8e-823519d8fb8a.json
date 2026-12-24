@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-f3c9e05f-2600-4e25-ae8e-823519d8fb8a",
+ "source": "claude-code",
+ "sessionId": "f3c9e05f-2600-4e25-ae8e-823519d8fb8a",
+ "project": "other",
+ "title": "# Pipeline fixes: drop the 7 MB status file, Pending to one Queued, accounts, lander: step s5 Build pipeline-fixes-drop…",
+ "startedAt": "2026-11-28T09:29:27.046Z",
+ "endedAt": "2026-11-28T09:32:32.534Z",
+ "minutes": 3,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/pipeline-fixes-drop-7-mb-status-file--s5",
+  "repo": "",
+  "branch": "claude/pipeline-fixes-drop-7-mb-status-file--s5"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T09:29:27.086Z",
+   "kind": "prompt",
+   "text": "# Pipeline fixes: drop the 7 MB status file, Pending to one Queued, accounts, lander: step s5 Build pipeline-fixes-drop-7-mb-status-file (Pipeline 2.0), step s5 of 17. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/pipeline-fixes-drop-7-mb-status-file--s5 (already cut from main) · branch claude/pipeline-fixes-drop-7-mb-status-file--s5. ## Your step Switch framework/cli/builds-store.mjs and framework/core/data-files.mjs paths for status writes to per-build row updates through data-store@1; remove every whole-file status read/write. Files: framework/cli/builds-sto…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 26,
+    "output": 4151,
+    "cacheRead": 248176,
+    "cacheWrite": 18894,
+    "thinking": 1198
+   },
+   "costUsd": 0.5061,
+   "costEstimated": false,
+   "seconds": 185,
+   "tools": {
+    "Bash": 12
+   },
+   "commands": 12,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s5 is done and pushed: the work was already committed as `e7bc51767` by an earlier session, the branch matches origin, and I added nothing. Verification this session: - **Passing:** `check-builds-store-data` (17), `check-builds-live` (140), `check-builds-store-lock` (5), `check-data-store` (68…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 26,
+  "output": 4151,
+  "cacheRead": 248176,
+  "cacheWrite": 18894,
+  "thinking": 1198,
+  "costUsd": 0.5061,
+  "costEstimated": false,
+  "toolCalls": 12,
+  "commands": 12,
+  "filesTouched": 0,
+  "reportedUsd": 0.5182
+ },
+ "ingestedAt": "2026-11-28T09:32:33.174Z"
+}

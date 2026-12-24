@@ -1,0 +1,83 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-01e49058-c20e-45a7-9145-2e322e04cc1e",
+ "source": "claude-code",
+ "sessionId": "01e49058-c20e-45a7-9145-2e322e04cc1e",
+ "project": "axhub",
+ "title": "# No more approval taps: every console tool reachable through axHub (500-tool cap), general door on veto: step s1 Build…",
+ "startedAt": "2026-12-06T14:39:43.889Z",
+ "endedAt": "2026-12-06T14:47:44.741Z",
+ "minutes": 8,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/no-more-approval-taps-every-console-tool--s1",
+  "repo": "",
+  "branch": "claude/no-more-approval-taps-every-console-tool--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-06T14:39:43.939Z",
+   "kind": "prompt",
+   "text": "# No more approval taps: every console tool reachable through axHub (500-tool cap), general door on veto: step s1 Build no-more-approval-taps-every-console-tool (Pipeline 2.0), step s1 of 8. Model Opus. You run headless; nobody is watching. Worktree: /root/axf-builds/no-more-approval-taps-every-console-tool--s1 (already cut from main) · branch claude/no-more-approval-taps-every-console-tool--s1. ## Your step axHub repo (clone MossesX/axHub with a token from framework/cli/github-token.mjs, branch build/no-more-approval-taps-paging, open a PR there, do not merge it): page a downstream service's…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 74,
+    "output": 22319,
+    "cacheRead": 1630570,
+    "cacheWrite": 67046,
+    "thinking": 4266
+   },
+   "costUsd": 1.1076,
+   "costEstimated": false,
+   "seconds": 480,
+   "tools": {
+    "Bash": 36,
+    "Write": 1
+   },
+   "commands": 36,
+   "files": [
+    "/tmp/axhub-s1/repo/packages/server/test/many-tools.test.ts"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "axHub now reads a service's whole tool list. The 500-tool cut is gone, and the PR is open (not merged): https://github.com/MossesX/axHub/pull/50 - **What broke:** axHub stopped reading a service's tool list at 500 tools (or 50 pages). The console's direct allow/veto tools were past that point, so e…"
+  }
+ ],
+ "files": [
+  "/tmp/axhub-s1/repo/packages/server/test/many-tools.test.ts"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 74,
+  "output": 22319,
+  "cacheRead": 1630570,
+  "cacheWrite": 67046,
+  "thinking": 4266,
+  "costUsd": 1.1076,
+  "costEstimated": false,
+  "toolCalls": 37,
+  "commands": 36,
+  "filesTouched": 1,
+  "reportedUsd": 1.3092
+ },
+ "ingestedAt": "2026-12-06T14:47:45.453Z"
+}

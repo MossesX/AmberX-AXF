@@ -1,0 +1,89 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-5fcb094d-9a1d-4129-a097-4981aa0574f6",
+ "source": "claude-code",
+ "sessionId": "5fcb094d-9a1d-4129-a097-4981aa0574f6",
+ "project": "other",
+ "title": "# Build: asset-browser · step s2 Build: asset-browser (\"Asset Browser plugin\") Step: s2 of 10 · model Fable Branch: cla…",
+ "startedAt": "2026-12-09T12:25:48.459Z",
+ "endedAt": "2026-12-09T12:28:20.534Z",
+ "minutes": 3,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/asset-browser--s2",
+  "repo": "",
+  "branch": "claude/asset-browser--s2"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-09T12:25:48.519Z",
+   "kind": "prompt",
+   "text": "# Build: asset-browser · step s2 Build: asset-browser (\"Asset Browser plugin\") Step: s2 of 10 · model Fable Branch: claude/asset-browser--s2 Worktree: /root/axf-builds/asset-browser--s2 PR: #1168 You run headless; nobody is watching. ## Brett said (verbatim) > ## Your step Sources: server route `GET /api/plugins/asset-browser/sources` lists asset folders it may read: framework starters (`framework/assets`), every app under `apps/*/src/assets` or `app/src/main/assets/axf` (from `framework/cli/app-bundle.mjs list`), designed assets (asset-designer dataDir when present). Never follows symlinks; …",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 26,
+    "output": 14871,
+    "cacheRead": 325234,
+    "cacheWrite": 39335,
+    "thinking": 3403
+   },
+   "costUsd": 1.3168,
+   "costEstimated": false,
+   "seconds": 152,
+   "tools": {
+    "Bash": 13,
+    "Write": 1
+   },
+   "commands": 13,
+   "files": [
+    "/root/axf-builds/asset-browser--s2/apps/console-web/plugins/asset-browser/server/sources.py"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:asset-designer",
+    "pending:asset-browser"
+   ],
+   "output": "You've hit your Fable limit · resets Dec 15, 7am (UTC). Switch to another model, or manage usage credits at https://claude.ai/settings/usage?from=cc_cli_limit_message, to continue."
+  }
+ ],
+ "files": [
+  "/root/axf-builds/asset-browser--s2/apps/console-web/plugins/asset-browser/server/sources.py"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:asset-designer",
+  "pending:asset-browser"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 26,
+  "output": 14871,
+  "cacheRead": 325234,
+  "cacheWrite": 39335,
+  "thinking": 3403,
+  "costUsd": 1.3168,
+  "costEstimated": false,
+  "toolCalls": 14,
+  "commands": 13,
+  "filesTouched": 1,
+  "reportedUsd": 1.2895
+ },
+ "ingestedAt": "2026-12-09T12:28:21.236Z"
+}

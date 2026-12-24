@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-a759c9a8-0aae-4f10-a993-8b26c9e34cd0",
+ "source": "claude-code",
+ "sessionId": "a759c9a8-0aae-4f10-a993-8b26c9e34cd0",
+ "project": "other",
+ "title": "# Pipeline fixes: drop the 7 MB status file, Pending to one Queued, accounts, lander: step s1 Build pipeline-fixes-drop…",
+ "startedAt": "2026-11-28T09:10:59.300Z",
+ "endedAt": "2026-11-28T09:14:46.112Z",
+ "minutes": 4,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/pipeline-fixes-drop-7-mb-status-file--s1",
+  "repo": "",
+  "branch": "claude/pipeline-fixes-drop-7-mb-status-file--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T09:10:59.722Z",
+   "kind": "prompt",
+   "text": "# Pipeline fixes: drop the 7 MB status file, Pending to one Queued, accounts, lander: step s1 Build pipeline-fixes-drop-7-mb-status-file (Pipeline 2.0), step s1 of 17. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/pipeline-fixes-drop-7-mb-status-file--s1 (already cut from main) · branch claude/pipeline-fixes-drop-7-mb-status-file--s1. ## Your step Find the old pipeline status JSON file and every reader and writer of it (grep for its path and name across framework/, apps/console-web/, services/axf-data/, deploy/). Write the inventory and the per-build-row summar…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 46,
+    "output": 18974,
+    "cacheRead": 1290586,
+    "cacheWrite": 86576,
+    "thinking": 3333
+   },
+   "costUsd": 2.354,
+   "costEstimated": false,
+   "seconds": 224,
+   "tools": {
+    "Bash": 26,
+    "Grep": 3
+   },
+   "commands": 26,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s1 is done and pushed: the inventory and the summary design are in `framework/spec/DATA-INVENTORY.md` under a new \"Pipeline status\" section, on branch `claude/pipeline-fixes-drop-7-mb-status-file--s1`. - **The file:** `_claude/builds/orchestrator.json`, 12.3 MB now (7.6 MB on Nov 18). Every st…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 46,
+  "output": 18974,
+  "cacheRead": 1290586,
+  "cacheWrite": 86576,
+  "thinking": 3333,
+  "costUsd": 2.354,
+  "costEstimated": false,
+  "toolCalls": 29,
+  "commands": 26,
+  "filesTouched": 0,
+  "reportedUsd": 2.4027
+ },
+ "ingestedAt": "2026-11-28T09:14:46.595Z"
+}

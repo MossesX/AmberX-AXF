@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-26cd7c15-5c61-409f-8992-3118f20b1c35",
+ "source": "claude-code",
+ "sessionId": "26cd7c15-5c61-409f-8992-3118f20b1c35",
+ "project": "other",
+ "title": "# Build: self-healing-build-folders-auto-clear-stale-git ## Brett said (verbatim) At: 2026-11-10T02:22:06.131Z > Anytim…",
+ "startedAt": "2026-11-10T03:30:38.021Z",
+ "endedAt": "2026-11-10T03:32:13.324Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.319",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/self-healing-build-folders-auto-clear-stale-git",
+  "repo": "",
+  "branch": "claude/self-healing-build-folders-auto-clear-stale-git"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-10T03:30:38.093Z",
+   "kind": "prompt",
+   "text": "# Build: self-healing-build-folders-auto-clear-stale-git ## Brett said (verbatim) At: 2026-11-10T02:22:06.131Z > Anytime that happens, you gotta remove that. You guys have to deal with the problems. I can't have it just stop working every time something goes wrong. Put in the code: if something breaks, it needs to remove locks. Put it in the code so it doesn't rely on AI. ## What to build Continue build \"Self-healing build folders: auto-clear stale git locks and stray files, plain script, no AI\" (self-healing-build-folders-auto-clear-stale-git) — Phase 1, model Opus. What Brett asked for (bui…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 38,
+    "output": 7135,
+    "cacheRead": 717160,
+    "cacheWrite": 53329,
+    "thinking": 2787
+   },
+   "costUsd": 0.5529,
+   "costEstimated": false,
+   "seconds": 94,
+   "tools": {
+    "Bash": 18
+   },
+   "commands": 18,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "I stopped without changing any files. Two sessions were started on this build, and the other one is doing the work. - **What happened:** Paulie, an earlier session on the same account, is still running in this folder and was editing the landing code (`land.mjs`) when I checked. The dispatcher start…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 38,
+  "output": 7135,
+  "cacheRead": 717160,
+  "cacheWrite": 53329,
+  "thinking": 2787,
+  "costUsd": 0.5529,
+  "costEstimated": false,
+  "toolCalls": 18,
+  "commands": 18,
+  "filesTouched": 0,
+  "reportedUsd": 0.7129
+ },
+ "ingestedAt": "2026-11-10T03:32:13.719Z"
+}

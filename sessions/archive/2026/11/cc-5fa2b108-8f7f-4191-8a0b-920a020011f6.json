@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-5fa2b108-8f7f-4191-8a0b-920a020011f6",
+ "source": "claude-code",
+ "sessionId": "5fa2b108-8f7f-4191-8a0b-920a020011f6",
+ "project": "other",
+ "title": "# Build: pipeline-fixes-drop-7-mb-status-file ## Brett said (verbatim) At: 2026-11-25T11:55:11.723Z > The status change…",
+ "startedAt": "2026-11-25T20:42:37.263Z",
+ "endedAt": "2026-11-25T22:11:29.477Z",
+ "minutes": 89,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/pipeline-fixes-drop-7-mb-status-file",
+  "repo": "",
+  "branch": "claude/pipeline-fixes-drop-7-mb-status-file"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-25T20:42:37.344Z",
+   "kind": "prompt",
+   "text": "# Build: pipeline-fixes-drop-7-mb-status-file ## Brett said (verbatim) At: 2026-11-25T11:55:11.723Z > The status change is only supposed to exist in the build store. We don't need that file. All the status states exist in the database. We haven't needed it for like two weeks. ## What to build Continue build \"Pipeline fixes: drop the 7 MB status file, Pending to one Queued, accounts, lander\" (pipeline-fixes-drop-7-mb-status-file) — Phase 1, model Fable. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-25 11:55): \"The status chan…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 528,
+    "output": 267666,
+    "cacheRead": 91019693,
+    "cacheWrite": 632634,
+    "thinking": 72637
+   },
+   "costUsd": 44.0511,
+   "costEstimated": false,
+   "seconds": 5331,
+   "tools": {
+    "Bash": 263,
+    "Read": 2
+   },
+   "commands": 263,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Phase 1 is finished: s3 to s17 are committed, pushed and ticked on PR #931. The next step (s18, docs) is pinned to Opus, so I'm stopping here for the dispatcher to start that phase. **What now works** - **Status file gone.** `_claude/builds/orchestrator.json` (12 MB) is deleted and nothing writes o…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 528,
+  "output": 267666,
+  "cacheRead": 91019693,
+  "cacheWrite": 632634,
+  "thinking": 72637,
+  "costUsd": 44.0511,
+  "costEstimated": false,
+  "toolCalls": 265,
+  "commands": 263,
+  "filesTouched": 0,
+  "reportedUsd": 39.0369
+ },
+ "ingestedAt": "2026-11-25T22:11:29.936Z"
+}

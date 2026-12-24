@@ -1,0 +1,85 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-63af67f3-7ece-464c-a7b4-ffa0ebb5415a",
+ "source": "claude-code",
+ "sessionId": "63af67f3-7ece-464c-a7b4-ffa0ebb5415a",
+ "project": "other",
+ "title": "# Let Claude send builds to emergency: step s3 Build claude-emergency-access (Pipeline 2.0), step s3 of 6. Model Fable.…",
+ "startedAt": "2026-11-27T06:25:52.674Z",
+ "endedAt": "2026-11-27T06:27:26.047Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/claude-emergency-access--s3",
+  "repo": "",
+  "branch": "claude/claude-emergency-access--s3"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-27T06:25:52.804Z",
+   "kind": "prompt",
+   "text": "# Let Claude send builds to emergency: step s3 Build claude-emergency-access (Pipeline 2.0), step s3 of 6. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/claude-emergency-access--s3 (already cut from main) · branch claude/claude-emergency-access--s3. ## Your step Owner-only switch so the rule is Brett's to change. In apps/console-web/plugins/claude-settings/ add the Claude setting `builds.claudeEmergency` (label: \"Claude can send builds to emergency\", description: when on, a Claude session may send a build to the emergency slot when Brett says so; each one is lo…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 16,
+    "output": 3148,
+    "cacheRead": 155408,
+    "cacheWrite": 19913,
+    "thinking": 240
+   },
+   "costUsd": 0.4454,
+   "costEstimated": false,
+   "seconds": 90,
+   "tools": {
+    "Grep": 1,
+    "Bash": 7
+   },
+   "commands": 7,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:claude-settings",
+    "orch:claude-settings"
+   ],
+   "output": "Step s3 is done and pushed on `claude/claude-emergency-access--s3`. - **Setting:** `builds.claudeEmergency`, \"Claude can send builds to emergency\", is in `registry.json` as a builds-group toggle, default ON, owner-only, level basic, placed right after \"Launch builds without asking\". - **Defaults an…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:claude-settings",
+  "orch:claude-settings"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 16,
+  "output": 3148,
+  "cacheRead": 155408,
+  "cacheWrite": 19913,
+  "thinking": 240,
+  "costUsd": 0.4454,
+  "costEstimated": false,
+  "toolCalls": 8,
+  "commands": 7,
+  "filesTouched": 0,
+  "reportedUsd": 0.4757
+ },
+ "ingestedAt": "2026-11-27T06:27:26.810Z"
+}

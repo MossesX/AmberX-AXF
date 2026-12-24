@@ -1,0 +1,94 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-be9797d2-bfa8-436d-badc-c53bebbaf628",
+ "source": "claude-code",
+ "sessionId": "be9797d2-bfa8-436d-badc-c53bebbaf628",
+ "project": "other",
+ "title": "# Plans must collapse to one line, and show their steps as steps: step s4 Build plans-must-collapse-to-one-line-show (P…",
+ "startedAt": "2026-12-04T01:24:22.898Z",
+ "endedAt": "2026-12-04T01:29:48.466Z",
+ "minutes": 5,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/plans-must-collapse-to-one-line-show--s4",
+  "repo": "",
+  "branch": "claude/plans-must-collapse-to-one-line-show--s4"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-04T01:24:23.049Z",
+   "kind": "prompt",
+   "text": "# Plans must collapse to one line, and show their steps as steps: step s4 Build plans-must-collapse-to-one-line-show (Pipeline 2.0), step s4 of 5. Model Opus. You run headless; nobody is watching. Worktree: /root/axf-builds/plans-must-collapse-to-one-line-show--s4 (already cut from main) · branch claude/plans-must-collapse-to-one-line-show--s4. ## Your step API and control@1 for steps and folding, in the plan-studio-2 server routes and its control@1 / command registration (apps/console-web/plugins/plan-studio-2/server/ and the plugin's control registration file; not tree.mjs, not web/ui.tsx).…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 64,
+    "output": 23678,
+    "cacheRead": 1930175,
+    "cacheWrite": 84702,
+    "thinking": 9018
+   },
+   "costUsd": 1.2832,
+   "costEstimated": false,
+   "seconds": 325,
+   "tools": {
+    "Bash": 29,
+    "Edit": 5,
+    "Write": 1
+   },
+   "commands": 29,
+   "files": [
+    "/root/axf-builds/plans-must-collapse-to-one-line-show--s4/apps/console-web/plugins/plan-studio-2/server/__init__.py",
+    "/root/axf-builds/plans-must-collapse-to-one-line-show--s4/apps/console-web/plugins/plan-studio-2/plans.mjs",
+    "/root/axf-builds/plans-must-collapse-to-one-line-show--s4/apps/console-web/plugins/plan-studio-2/test/add-step-route.test.py"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:plan-studio",
+    "plan:plan-studio"
+   ],
+   "output": "Step s4 is done and pushed on `claude/plans-must-collapse-to-one-line-show--s4`. Anything added to a plan now becomes a step row, not \"Added by Brett\". The step is ticked and the branch is linked to PR 1089. **What changed** - **Adding to a plan:** the add route (the `plan-studio-2_add` MCP tool) a…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/plans-must-collapse-to-one-line-show--s4/apps/console-web/plugins/plan-studio-2/server/__init__.py",
+  "/root/axf-builds/plans-must-collapse-to-one-line-show--s4/apps/console-web/plugins/plan-studio-2/plans.mjs",
+  "/root/axf-builds/plans-must-collapse-to-one-line-show--s4/apps/console-web/plugins/plan-studio-2/test/add-step-route.test.py"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:plan-studio",
+  "plan:plan-studio"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 64,
+  "output": 23678,
+  "cacheRead": 1930175,
+  "cacheWrite": 84702,
+  "thinking": 9018,
+  "costUsd": 1.2832,
+  "costEstimated": false,
+  "toolCalls": 35,
+  "commands": 29,
+  "filesTouched": 3,
+  "reportedUsd": 1.5375
+ },
+ "ingestedAt": "2026-12-04T01:29:49.020Z"
+}

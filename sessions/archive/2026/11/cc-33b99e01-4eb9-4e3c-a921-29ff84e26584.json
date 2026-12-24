@@ -1,0 +1,120 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-33b99e01-4eb9-4e3c-a921-29ff84e26584",
+ "source": "claude-code",
+ "sessionId": "33b99e01-4eb9-4e3c-a921-29ff84e26584",
+ "project": "other",
+ "title": "# Build: vps-sends-shipped-features-every-merge ## Brett said (verbatim) At: 2026-11-15T12:14:27.131Z > Why are there n…",
+ "startedAt": "2026-11-16T13:25:40.519Z",
+ "endedAt": "2026-11-16T14:23:03.408Z",
+ "minutes": 57,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/vps-sends-shipped-features-every-merge",
+  "repo": "",
+  "branch": "claude/vps-sends-shipped-features-every-merge"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-16T13:25:40.564Z",
+   "kind": "prompt",
+   "text": "# Build: vps-sends-shipped-features-every-merge ## Brett said (verbatim) At: 2026-11-15T12:14:27.131Z > Why are there no shipped features for the past 2 days. No, the VPS has to send shipped features as soon as a merge to main succeeds since it now controls the orchestrator ## What to build Continue build \"VPS sends Shipped features on every merge to main (+ backfill)\" (vps-sends-shipped-features-every-merge) — Phase 2, model Opus. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-15 12:14): \"Why are there no shipped features fo…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 466,
+    "output": 205552,
+    "cacheRead": 45846355,
+    "cacheWrite": 350422,
+    "thinking": 54999
+   },
+   "costUsd": 15.0338,
+   "costEstimated": false,
+   "seconds": 3442,
+   "tools": {
+    "Bash": 217,
+    "Write": 14,
+    "Edit": 4,
+    "Grep": 4,
+    "Read": 1
+   },
+   "commands": 217,
+   "files": [
+    "/root/axf-builds/vps-sends-shipped-features-every-merge/_claude/builds/reports/vps-sends-shipped-features-every-merge.md",
+    "/root/axf-builds/vps-sends-shipped-features-every-merge/framework/cli/merge-watch/walk.mjs",
+    "/root/axf-builds/vps-sends-shipped-features-every-merge/framework/cli/builds-store.mjs",
+    "/root/axf-builds/vps-sends-shipped-features-every-merge/framework/cli/shipped.mjs",
+    "/root/axf-builds/vps-sends-shipped-features-every-merge/framework/cli/merge-watch/test.mjs",
+    "/root/axf-builds/vps-sends-shipped-features-every-merge/framework/cli/merge-watch/map-commit.mjs",
+    "/root/axf-builds/vps-sends-shipped-features-every-merge/framework/cli/merge-watch/build-manifest.mjs",
+    "/root/axf-builds/vps-sends-shipped-features-every-merge/framework/cli/merge-watch/send.mjs",
+    "/root/axf-builds/vps-sends-shipped-features-every-merge/framework/cli/merge-watch/retry.mjs",
+    "/root/axf-builds/vps-sends-shipped-features-every-merge/apps/console-web/plugins/shipped-features/server/health.py",
+    "/root/axf-builds/vps-sends-shipped-features-every-merge/apps/console-web/plugins/shipped-features/notify.json",
+    "/root/axf-builds/vps-sends-shipped-features-every-merge/framework/cli/merge-watch.mjs",
+    "/root/axf-builds/vps-sends-shipped-features-every-merge/framework/cli/merge-watch/kick.mjs",
+    "/root/axf-builds/vps-sends-shipped-features-every-merge/deploy/molly/merge-watch.entry.mjs",
+    "/root/axf-builds/vps-sends-shipped-features-every-merge/apps/console-web/plugins/shipped-features/server/merge_watch.py",
+    "/root/axf-builds/vps-sends-shipped-features-every-merge/framework/cli/feature-store.mjs"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:shipped-features"
+   ],
+   "output": "Every merge to main now reaches Shipped features, and the backfill sent the 21 merges that were missing since Nov 13. Phase 2 is finished: steps s2–s17 are ticked and PR #709 is out of draft for the one-at-a-time lander. I can't watch its CI from here. **Why it stopped:** the send only asked the bu…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/vps-sends-shipped-features-every-merge/_claude/builds/reports/vps-sends-shipped-features-every-merge.md",
+  "/root/axf-builds/vps-sends-shipped-features-every-merge/framework/cli/merge-watch/walk.mjs",
+  "/root/axf-builds/vps-sends-shipped-features-every-merge/framework/cli/builds-store.mjs",
+  "/root/axf-builds/vps-sends-shipped-features-every-merge/framework/cli/shipped.mjs",
+  "/root/axf-builds/vps-sends-shipped-features-every-merge/framework/cli/merge-watch/test.mjs",
+  "/root/axf-builds/vps-sends-shipped-features-every-merge/framework/cli/merge-watch/map-commit.mjs",
+  "/root/axf-builds/vps-sends-shipped-features-every-merge/framework/cli/merge-watch/build-manifest.mjs",
+  "/root/axf-builds/vps-sends-shipped-features-every-merge/framework/cli/merge-watch/send.mjs",
+  "/root/axf-builds/vps-sends-shipped-features-every-merge/framework/cli/merge-watch/retry.mjs",
+  "/root/axf-builds/vps-sends-shipped-features-every-merge/apps/console-web/plugins/shipped-features/server/health.py",
+  "/root/axf-builds/vps-sends-shipped-features-every-merge/apps/console-web/plugins/shipped-features/notify.json",
+  "/root/axf-builds/vps-sends-shipped-features-every-merge/framework/cli/merge-watch.mjs",
+  "/root/axf-builds/vps-sends-shipped-features-every-merge/framework/cli/merge-watch/kick.mjs",
+  "/root/axf-builds/vps-sends-shipped-features-every-merge/deploy/molly/merge-watch.entry.mjs",
+  "/root/axf-builds/vps-sends-shipped-features-every-merge/apps/console-web/plugins/shipped-features/server/merge_watch.py",
+  "/root/axf-builds/vps-sends-shipped-features-every-merge/framework/cli/feature-store.mjs"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:shipped-features"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 466,
+  "output": 205552,
+  "cacheRead": 45846355,
+  "cacheWrite": 350422,
+  "thinking": 54999,
+  "costUsd": 15.0338,
+  "costEstimated": false,
+  "toolCalls": 240,
+  "commands": 217,
+  "filesTouched": 16,
+  "reportedUsd": 16.0856
+ },
+ "ingestedAt": "2026-11-16T14:23:04.027Z"
+}

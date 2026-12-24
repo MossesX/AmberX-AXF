@@ -1,0 +1,108 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-3a74e6e6-62a6-456b-b51f-ec20e4374f08",
+ "source": "claude-code",
+ "sessionId": "3a74e6e6-62a6-456b-b51f-ec20e4374f08",
+ "project": "axhub",
+ "title": "# Build: overlay-approvals-pop-and-badge-clear ## Brett said (voice, Nov 23 2026) Testing two 90 s veto approvals (axHu…",
+ "startedAt": "2026-11-23T16:21:17.630Z",
+ "endedAt": "2026-11-23T16:30:34.746Z",
+ "minutes": 9,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/overlay-approvals-pop-and-badge-clear",
+  "repo": "",
+  "branch": "claude/overlay-approvals-pop-and-badge-clear"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-23T16:21:17.681Z",
+   "kind": "prompt",
+   "text": "# Build: overlay-approvals-pop-and-badge-clear ## Brett said (voice, Nov 23 2026) Testing two 90 s veto approvals (axHub vps.run, held on veto): he only got a plain ntfy Android notification. Nothing popped on the console app's overlay. When he tapped \"console\" on the overlay toolbar, a badge \"2\" appeared. He opened the approvals page and approved both (both had already run after the veto), but the overlay badge still says 2. ## Two bugs to fix (AXF Console Android app overlay, apps/console-droid; see apps/console-droid/OVERLAY.md, DialogRules.java, OverlayContract.java; also check how Phone …",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 56,
+    "output": 47887,
+    "cacheRead": 2785900,
+    "cacheWrite": 151918,
+    "thinking": 17112
+   },
+   "costUsd": 4.9904,
+   "costEstimated": false,
+   "seconds": 555,
+   "tools": {
+    "Bash": 29,
+    "Read": 1,
+    "Write": 2
+   },
+   "commands": 29,
+   "files": [
+    "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/ApprovalFeedRules.java",
+    "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/ApprovalFeed.java"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:amberx-appearance-lock",
+    "pending:shared-settings-interface",
+    "orchestrator:fix-interface-scope-settings",
+    "orchestrator:fix-hubsync-look-source",
+    "plan:asset-conform",
+    "plan:banner-pack",
+    "orch:toolbar-tap-confirm",
+    "orchestrator:settings-placement-everywhere",
+    "build:skins-asset-types",
+    "orchestrator:console-android-app-tabs"
+   ],
+   "output": "Page side done and its rule test passes. Running the plugin test, then writing the JUnit tests."
+  }
+ ],
+ "files": [
+  "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/ApprovalFeedRules.java",
+  "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/ApprovalFeed.java"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:amberx-appearance-lock",
+  "pending:shared-settings-interface",
+  "orchestrator:fix-interface-scope-settings",
+  "orchestrator:fix-hubsync-look-source",
+  "plan:asset-conform",
+  "plan:banner-pack",
+  "orch:toolbar-tap-confirm",
+  "orchestrator:settings-placement-everywhere",
+  "build:skins-asset-types",
+  "orchestrator:console-android-app-tabs"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 56,
+  "output": 47887,
+  "cacheRead": 2785900,
+  "cacheWrite": 151918,
+  "thinking": 17112,
+  "costUsd": 4.9904,
+  "costEstimated": false,
+  "toolCalls": 32,
+  "commands": 29,
+  "filesTouched": 2,
+  "reportedUsd": 4.9038
+ },
+ "ingestedAt": "2026-11-23T16:30:50.664Z"
+}

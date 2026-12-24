@@ -1,0 +1,89 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-f95008b5-e177-4cc3-8c06-bd2126898a02",
+ "source": "claude-code",
+ "sessionId": "f95008b5-e177-4cc3-8c06-bd2126898a02",
+ "project": "other",
+ "title": "# Build: fable-rebuild-2-2-both-watchdogs-one ## Brett said (verbatim) > ## What to build Continue build \"Fable rebuild…",
+ "startedAt": "2026-11-21T19:31:39.826Z",
+ "endedAt": "2026-11-21T23:51:01.676Z",
+ "minutes": 259,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/fable-rebuild-2-2-both-watchdogs-one",
+  "repo": "",
+  "branch": "claude/fable-rebuild-2-2-both-watchdogs-one"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-21T19:31:39.881Z",
+   "kind": "prompt",
+   "text": "# Build: fable-rebuild-2-2-both-watchdogs-one ## Brett said (verbatim) > ## What to build Continue build \"Fable rebuild 2/2: both watchdogs in one build\" (fable-rebuild-2-2-both-watchdogs-one) [Fable rebuilds] — Phase 1, model Fable. Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; the switch is recorded on the build. Never launch a step on a higher model…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 356,
+    "output": 200828,
+    "cacheRead": 50394499,
+    "cacheWrite": 415197,
+    "thinking": 47370
+   },
+   "costUsd": 27.8342,
+   "costEstimated": false,
+   "seconds": 15561,
+   "tools": {
+    "Bash": 175,
+    "Write": 4
+   },
+   "commands": 175,
+   "files": [
+    "/root/axf-builds/fable-rebuild-2-2-both-watchdogs-one/apps/console-web/plugins/build-orchestrator/watchdog.mjs",
+    "/root/axf-builds/fable-rebuild-2-2-both-watchdogs-one/apps/console-web/plugins/build-orchestrator/watchdog/stale-core.mjs",
+    "/root/axf-builds/fable-rebuild-2-2-both-watchdogs-one/apps/console-web/plugins/build-orchestrator/watchdog/stale.mjs",
+    "/root/axf-builds/fable-rebuild-2-2-both-watchdogs-one/apps/console-web/plugins/build-orchestrator/web/Watchdogs.tsx"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "Both watchdogs are now one, merged and running on the VPS. Main is green with it in (`c91c473f9`). **What you have** - One `watchdog.mjs` in the Build orchestrator, one cron (`axf-build-watchdog`, every minute), three watches: - **sessions**: stuck or killed build sessions get recovered or requeued…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/fable-rebuild-2-2-both-watchdogs-one/apps/console-web/plugins/build-orchestrator/watchdog.mjs",
+  "/root/axf-builds/fable-rebuild-2-2-both-watchdogs-one/apps/console-web/plugins/build-orchestrator/watchdog/stale-core.mjs",
+  "/root/axf-builds/fable-rebuild-2-2-both-watchdogs-one/apps/console-web/plugins/build-orchestrator/watchdog/stale.mjs",
+  "/root/axf-builds/fable-rebuild-2-2-both-watchdogs-one/apps/console-web/plugins/build-orchestrator/web/Watchdogs.tsx"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 356,
+  "output": 200828,
+  "cacheRead": 50394499,
+  "cacheWrite": 415197,
+  "thinking": 47370,
+  "costUsd": 27.8342,
+  "costEstimated": false,
+  "toolCalls": 179,
+  "commands": 175,
+  "filesTouched": 4,
+  "reportedUsd": 24.758
+ },
+ "ingestedAt": "2026-11-21T23:51:02.649Z"
+}

@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-cd9a9d30-853e-4893-853c-13f6c4e528da",
+ "source": "claude-code",
+ "sessionId": "cd9a9d30-853e-4893-853c-13f6c4e528da",
+ "project": "other",
+ "title": "# Watchdog rule support builds: step s14 Build watchdog-rule-support-builds (Pipeline 2.0), step s14 of 40. Model Fable…",
+ "startedAt": "2026-12-08T22:18:37.632Z",
+ "endedAt": "2026-12-08T22:47:07.251Z",
+ "minutes": 28,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/watchdog-rule-support-builds--s14",
+  "repo": "",
+  "branch": "claude/watchdog-rule-support-builds--s14"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-08T22:18:37.738Z",
+   "kind": "prompt",
+   "text": "# Watchdog rule support builds: step s14 Build watchdog-rule-support-builds (Pipeline 2.0), step s14 of 40. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/watchdog-rule-support-builds--s14 (already cut from main) · branch claude/watchdog-rule-support-builds--s14. ## Your step Launcher (rules 32, 35): deploy/claude-headless.sh forces the heavy lock for every session (it takes the agent slot and exports the heavy-lock wrapper so no session can skip the line; a session started outside the launcher gets no slot), hands every build its own GitHub key from the GitHub …",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 56,
+    "output": 58214,
+    "cacheRead": 2589625,
+    "cacheWrite": 143908,
+    "thinking": 25995
+   },
+   "costUsd": 5.3577,
+   "costEstimated": false,
+   "seconds": 1678,
+   "tools": {
+    "Bash": 30,
+    "Read": 3
+   },
+   "commands": 30,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "New test passes; checking five failures in the agent-slots spec check to see whether my change caused them or they predate it."
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 56,
+  "output": 58214,
+  "cacheRead": 2589625,
+  "cacheWrite": 143908,
+  "thinking": 25995,
+  "costUsd": 5.3577,
+  "costEstimated": false,
+  "toolCalls": 33,
+  "commands": 30,
+  "filesTouched": 0,
+  "reportedUsd": 5.1495
+ },
+ "ingestedAt": "2026-12-08T22:47:09.212Z"
+}

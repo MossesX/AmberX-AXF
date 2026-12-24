@@ -1,0 +1,84 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-214edd44-58c5-4bc0-8099-75b5f707ccca",
+ "source": "claude-code",
+ "sessionId": "214edd44-58c5-4bc0-8099-75b5f707ccca",
+ "project": "other",
+ "title": "# Let Claude send builds to emergency: step s3 Build claude-emergency-access (Pipeline 2.0), step s3 of 6. Model Fable.…",
+ "startedAt": "2026-11-27T06:38:34.837Z",
+ "endedAt": "2026-11-27T06:39:22.309Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/claude-emergency-access--s3",
+  "repo": "",
+  "branch": "claude/claude-emergency-access--s3"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-27T06:38:34.981Z",
+   "kind": "prompt",
+   "text": "# Let Claude send builds to emergency: step s3 Build claude-emergency-access (Pipeline 2.0), step s3 of 6. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/claude-emergency-access--s3 (already cut from main) · branch claude/claude-emergency-access--s3. ## Your step Owner-only switch so the rule is Brett's to change. In apps/console-web/plugins/claude-settings/ add the Claude setting `builds.claudeEmergency` (label: \"Claude can send builds to emergency\", description: when on, a Claude session may send a build to the emergency slot when Brett says so; each one is lo…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 8,
+    "output": 1265,
+    "cacheRead": 48596,
+    "cacheWrite": 8008,
+    "thinking": 224
+   },
+   "costUsd": 0.1756,
+   "costEstimated": false,
+   "seconds": 43,
+   "tools": {
+    "Bash": 3
+   },
+   "commands": 3,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:claude-settings",
+    "orch:claude-settings"
+   ],
+   "output": "Step s3 is done: `builds.claudeEmergency` is in the Claude settings registry, committed as `5180f873f` and pushed to `claude/claude-emergency-access--s3`. An earlier run of this step had already committed and pushed it; this session added nothing and only verified it. - **Setting:** \"Claude can sen…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:claude-settings",
+  "orch:claude-settings"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 8,
+  "output": 1265,
+  "cacheRead": 48596,
+  "cacheWrite": 8008,
+  "thinking": 224,
+  "costUsd": 0.1756,
+  "costEstimated": false,
+  "toolCalls": 3,
+  "commands": 3,
+  "filesTouched": 0,
+  "reportedUsd": 0.1885
+ },
+ "ingestedAt": "2026-11-27T06:39:22.845Z"
+}

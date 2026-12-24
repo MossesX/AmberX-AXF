@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-1d4ca611-42bc-4cab-a25b-d8c075bad03f",
+ "source": "claude-code",
+ "sessionId": "1d4ca611-42bc-4cab-a25b-d8c075bad03f",
+ "project": "other",
+ "title": "# Build: fix-builds-open-their-draft-pr-their-own ## Brett said (verbatim) At: 2026-12-01T03:30:58.883Z > Fix problems …",
+ "startedAt": "2026-12-02T05:53:08.481Z",
+ "endedAt": "2026-12-02T05:54:39.445Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/fix-builds-open-their-draft-pr-their-own",
+  "repo": "",
+  "branch": "claude/fix-builds-open-their-draft-pr-their-own"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-02T05:53:08.534Z",
+   "kind": "prompt",
+   "text": "# Build: fix-builds-open-their-draft-pr-their-own ## Brett said (verbatim) At: 2026-12-01T03:30:58.883Z > Fix problems yourself; never leave something broken. Never fix CI failures by hand: hand them to a fix session or fix build. (Brett, standing overnight rules, Nov 30 2026) ## What to build Continue build \"Fix builds open their draft PR on their own fix branch\" (fix-builds-open-their-draft-pr-their-own) — Phase 3, model Fable. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-12-01 03:30): \"Fix problems yourself; never leave som…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 20,
+    "output": 5465,
+    "cacheRead": 204185,
+    "cacheWrite": 23083,
+    "thinking": 153
+   },
+   "costUsd": 0.613,
+   "costEstimated": false,
+   "seconds": 90,
+   "tools": {
+    "Bash": 9
+   },
+   "commands": 9,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Phase 3 is done: s3 is ticked, the branch is pushed, and PR #1057 is ready for the lander to merge. - **The fix:** a fix build's draft PR now opens on its own `fix/<build>-<n>` branch, the one its session pushes to, instead of `lander/<id>`. That branch never gets the empty start commit. - **Tests:…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 20,
+  "output": 5465,
+  "cacheRead": 204185,
+  "cacheWrite": 23083,
+  "thinking": 153,
+  "costUsd": 0.613,
+  "costEstimated": false,
+  "toolCalls": 9,
+  "commands": 9,
+  "filesTouched": 0,
+  "reportedUsd": 0.6289
+ },
+ "ingestedAt": "2026-12-02T05:54:39.822Z"
+}

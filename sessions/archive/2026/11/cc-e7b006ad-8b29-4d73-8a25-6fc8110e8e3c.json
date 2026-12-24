@@ -1,0 +1,88 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-e7b006ad-8b29-4d73-8a25-6fc8110e8e3c",
+ "source": "claude-code",
+ "sessionId": "e7b006ad-8b29-4d73-8a25-6fc8110e8e3c",
+ "project": "other",
+ "title": "# Start a build by hand with the dispatcher off (right-click 'Start now'): step s1 Build start-build-hand-dispatcher-of…",
+ "startedAt": "2026-11-28T15:18:56.893Z",
+ "endedAt": "2026-11-28T15:55:36.922Z",
+ "minutes": 37,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/start-build-hand-dispatcher-off-right--s1",
+  "repo": "",
+  "branch": "claude/start-build-hand-dispatcher-off-right--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T15:18:56.958Z",
+   "kind": "prompt",
+   "text": "# Start a build by hand with the dispatcher off (right-click 'Start now'): step s1 Build start-build-hand-dispatcher-off-right (Pipeline 2.0), step s1 of 1. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/start-build-hand-dispatcher-off-right--s1 (already cut from main) · branch claude/start-build-hand-dispatcher-off-right--s1. ## Your step - Start-now core: add a manual start path to the dispatcher (apps/console-web/plugins/build-orchestrator/pipeline.mjs, new `start <id...>` command) that launches the named build(s) on a free agent slot and an account that runs…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 254,
+    "output": 127564,
+    "cacheRead": 31782937,
+    "cacheWrite": 370049,
+    "thinking": 34856
+   },
+   "costUsd": 18.9523,
+   "costEstimated": false,
+   "seconds": 2199,
+   "tools": {
+    "Bash": 123,
+    "Read": 12,
+    "Write": 1
+   },
+   "commands": 123,
+   "files": [
+    "/root/axf-builds/start-build-hand-dispatcher-off-right--s1/framework/spec/check-build-start-now.mjs"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:build-orchestrator"
+   ],
+   "output": "Start now is built and pushed, but the build record was archived mid-build, so the lander won't land it until you bring it back. **The blocker** - The record for `start-build-hand-dispatcher-off-right` was set to archived at 15:23 UTC by \"claude\", six minutes into the step. Nothing of mine was runn…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/start-build-hand-dispatcher-off-right--s1/framework/spec/check-build-start-now.mjs"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:build-orchestrator"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 254,
+  "output": 127564,
+  "cacheRead": 31782937,
+  "cacheWrite": 370049,
+  "thinking": 34856,
+  "costUsd": 18.9523,
+  "costEstimated": false,
+  "toolCalls": 136,
+  "commands": 123,
+  "filesTouched": 1,
+  "reportedUsd": 17.382
+ },
+ "ingestedAt": "2026-11-28T15:55:37.354Z"
+}

@@ -1,0 +1,90 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-9dcc7ece-a2c1-4eb0-9347-026da4c88ef6",
+ "source": "claude-code",
+ "sessionId": "9dcc7ece-a2c1-4eb0-9347-026da4c88ef6",
+ "project": "other",
+ "title": "# Build: watchdog-switches-accounts-when-credits ## Brett said (verbatim) > ## What to build Continue build \"Watchdog s…",
+ "startedAt": "2026-11-30T18:36:18.229Z",
+ "endedAt": "2026-11-30T19:01:06.121Z",
+ "minutes": 25,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/watchdog-switches-accounts-when-credits",
+  "repo": "",
+  "branch": "claude/watchdog-switches-accounts-when-credits"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-30T18:36:18.280Z",
+   "kind": "prompt",
+   "text": "# Build: watchdog-switches-accounts-when-credits ## Brett said (verbatim) > ## What to build Continue build \"Watchdog switches accounts when credits run out\" (watchdog-switches-accounts-when-credits) — Phase 1, model Fable. Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; the switch is recorded on the build. Never launch a step on a higher model than it i…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 118,
+    "output": 84614,
+    "cacheRead": 8256355,
+    "cacheWrite": 216089,
+    "thinking": 18942
+   },
+   "costUsd": 8.9972,
+   "costEstimated": false,
+   "seconds": 1488,
+   "tools": {
+    "Bash": 55,
+    "Read": 4,
+    "Write": 4
+   },
+   "commands": 55,
+   "files": [
+    "/root/axf-builds/watchdog-switches-accounts-when-credits/framework/spec/ACCOUNT-SWITCH.md",
+    "/root/axf-builds/watchdog-switches-accounts-when-credits/framework/core/account-switch.mjs",
+    "/root/axf-builds/watchdog-switches-accounts-when-credits/framework/spec/check-account-switch.mjs",
+    "/root/axf-builds/watchdog-switches-accounts-when-credits/deploy/account-switch.mjs"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "You've hit your Fable limit · resets 7am (UTC). Switch to another model, or manage usage credits at https://claude.ai/settings/usage?from=cc_cli_limit_message, to continue."
+  }
+ ],
+ "files": [
+  "/root/axf-builds/watchdog-switches-accounts-when-credits/framework/spec/ACCOUNT-SWITCH.md",
+  "/root/axf-builds/watchdog-switches-accounts-when-credits/framework/core/account-switch.mjs",
+  "/root/axf-builds/watchdog-switches-accounts-when-credits/framework/spec/check-account-switch.mjs",
+  "/root/axf-builds/watchdog-switches-accounts-when-credits/deploy/account-switch.mjs"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 118,
+  "output": 84614,
+  "cacheRead": 8256355,
+  "cacheWrite": 216089,
+  "thinking": 18942,
+  "costUsd": 8.9972,
+  "costEstimated": false,
+  "toolCalls": 63,
+  "commands": 55,
+  "filesTouched": 4,
+  "reportedUsd": 8.4942
+ },
+ "ingestedAt": "2026-11-30T19:01:06.568Z"
+}

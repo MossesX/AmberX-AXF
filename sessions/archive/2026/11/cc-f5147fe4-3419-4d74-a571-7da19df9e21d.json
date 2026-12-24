@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-f5147fe4-3419-4d74-a571-7da19df9e21d",
+ "source": "claude-code",
+ "sessionId": "f5147fe4-3419-4d74-a571-7da19df9e21d",
+ "project": "other",
+ "title": "# Fix PR #989 so it can land: Autofixer merges its own fixes (no lander) and never gives up on a failed merge Build `au…",
+ "startedAt": "2026-11-29T18:40:36.862Z",
+ "endedAt": "2026-11-29T18:41:51.669Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/lander-fix-autofixer-merges-own-fixes-no-lander",
+  "repo": "",
+  "branch": ""
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-29T18:40:36.936Z",
+   "kind": "prompt",
+   "text": "# Fix PR #989 so it can land: Autofixer merges its own fixes (no lander) and never gives up on a failed merge Build `autofixer-merges-own-fixes-no-lander`. The lander (deploy/lander/run.mjs) could not land PR #989. Fix session 1 of 2, on Fable. You run headless; nobody is watching. Branch: `lander/autofixer-merges-own-fixes-no-lander` (the PR's branch) · worktree: /root/axf-builds/lander-fix-autofixer-merges-own-fixes-no-lander. ## What failed CI is red on 71e55d648 (Build engine sweep (Node)) ## What to do CI is red on `lander/autofixer-merges-own-fixes-no-lander`. Failing checks: Build engi…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 8,
+    "output": 1291,
+    "cacheRead": 54090,
+    "cacheWrite": 15370,
+    "thinking": 130
+   },
+   "costUsd": 0.2703,
+   "costEstimated": false,
+   "seconds": 21,
+   "tools": {
+    "Bash": 4
+   },
+   "commands": 4,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": ""
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 8,
+  "output": 1291,
+  "cacheRead": 54090,
+  "cacheWrite": 15370,
+  "thinking": 130,
+  "costUsd": 0.2703,
+  "costEstimated": false,
+  "toolCalls": 4,
+  "commands": 4,
+  "filesTouched": 0,
+  "reportedUsd": 0.3084
+ },
+ "ingestedAt": "2026-11-29T18:41:52.109Z"
+}

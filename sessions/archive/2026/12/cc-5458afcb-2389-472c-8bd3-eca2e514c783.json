@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-5458afcb-2389-472c-8bd3-eca2e514c783",
+ "source": "claude-code",
+ "sessionId": "5458afcb-2389-472c-8bd3-eca2e514c783",
+ "project": "other",
+ "title": "# Watchdog rule support builds: step s14 Build watchdog-rule-support-builds (Pipeline 2.0), step s14 of 40. Model Fable…",
+ "startedAt": "2026-12-08T22:49:03.753Z",
+ "endedAt": "2026-12-08T23:08:17.438Z",
+ "minutes": 19,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/watchdog-rule-support-builds--s14",
+  "repo": "",
+  "branch": "claude/watchdog-rule-support-builds--s14"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-08T22:49:03.860Z",
+   "kind": "prompt",
+   "text": "# Watchdog rule support builds: step s14 Build watchdog-rule-support-builds (Pipeline 2.0), step s14 of 40. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/watchdog-rule-support-builds--s14 (already cut from main) · branch claude/watchdog-rule-support-builds--s14. ## Your step Launcher (rules 32, 35): deploy/claude-headless.sh forces the heavy lock for every session (it takes the agent slot and exports the heavy-lock wrapper so no session can skip the line; a session started outside the launcher gets no slot), hands every build its own GitHub key from the GitHub …",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 24,
+    "output": 4215,
+    "cacheRead": 416153,
+    "cacheWrite": 41194,
+    "thinking": 537
+   },
+   "costUsd": 0.83,
+   "costEstimated": false,
+   "seconds": 1153,
+   "tools": {
+    "Bash": 11,
+    "Read": 1
+   },
+   "commands": 11,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s14 is done and pushed on `claude/watchdog-rule-support-builds--s14` (commit `94cdbcfd3`). All six launcher test files pass, including the new one at 32/32. What the launcher now does: - **Heavy lock (rule 32):** every session gets a wrapper folder first on its PATH, so npm, pnpm, yarn, npx, v…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 24,
+  "output": 4215,
+  "cacheRead": 416153,
+  "cacheWrite": 41194,
+  "thinking": 537,
+  "costUsd": 0.83,
+  "costEstimated": false,
+  "toolCalls": 12,
+  "commands": 11,
+  "filesTouched": 0,
+  "reportedUsd": 0.9111
+ },
+ "ingestedAt": "2026-12-08T23:08:17.941Z"
+}

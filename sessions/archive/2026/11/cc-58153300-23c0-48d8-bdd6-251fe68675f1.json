@@ -1,0 +1,84 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-58153300-23c0-48d8-bdd6-251fe68675f1",
+ "source": "claude-code",
+ "sessionId": "58153300-23c0-48d8-bdd6-251fe68675f1",
+ "project": "other",
+ "title": "# Build: readme-rule-every-build ## Brett said (verbatim) Source: voice · At: 2026-11-04T00:00:00Z > We gotta structure…",
+ "startedAt": "2026-11-29T23:26:11.717Z",
+ "endedAt": "2026-11-29T23:30:41.397Z",
+ "minutes": 4,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/readme-rule-every-build",
+  "repo": "",
+  "branch": "claude/readme-rule-every-build"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-29T23:26:11.840Z",
+   "kind": "prompt",
+   "text": "# Build: readme-rule-every-build ## Brett said (verbatim) Source: voice · At: 2026-11-04T00:00:00Z > We gotta structure the documentation engine later anyway, so leave that out. Just get basic documentation. In Markdown. > > (Asked whether every future build should include a basic Markdown readme:) Yeah. ## What to build Build \"Every build ships a basic Markdown readme\" (readme-rule-every-build) is complete. ## Pipeline Parallel steps: steps with a dependsOn list may run in step sessions beside you (Fill every slot). Before you start a step, run `node apps/console-web/plugins/build-orchestrat…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 76,
+    "output": 12794,
+    "cacheRead": 1927125,
+    "cacheWrite": 65062,
+    "thinking": 2775
+   },
+   "costUsd": 0.9667,
+   "costEstimated": false,
+   "seconds": 269,
+   "tools": {
+    "Bash": 38
+   },
+   "commands": 38,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:readme-rule-every-build",
+    "plan:readme-rule-every-build"
+   ],
+   "output": "PR #1009 is open on current main, clean and mergeable, and linked to the build. It hasn't merged yet. **What broke:** the first PR, #337, was closed without merging and sat for 25 days. In that time main changed: briefs now pull their rules from the build rules store, and the Build manager plugin w…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:readme-rule-every-build",
+  "plan:readme-rule-every-build"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 76,
+  "output": 12794,
+  "cacheRead": 1927125,
+  "cacheWrite": 65062,
+  "thinking": 2775,
+  "costUsd": 0.9667,
+  "costEstimated": false,
+  "toolCalls": 38,
+  "commands": 38,
+  "filesTouched": 0,
+  "reportedUsd": 1.1621
+ },
+ "ingestedAt": "2026-11-29T23:30:41.866Z"
+}

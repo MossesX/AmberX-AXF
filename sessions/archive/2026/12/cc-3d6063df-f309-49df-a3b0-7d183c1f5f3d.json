@@ -1,0 +1,82 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-3d6063df-f309-49df-a3b0-7d183c1f5f3d",
+ "source": "claude-code",
+ "sessionId": "3d6063df-f309-49df-a3b0-7d183c1f5f3d",
+ "project": "other",
+ "title": "# Build: asset-browser · step s1 Build: asset-browser (\"Asset Browser plugin\") Step: s1 of 10 · model Fable Branch: cla…",
+ "startedAt": "2026-12-09T12:23:45.284Z",
+ "endedAt": "2026-12-09T12:28:40.155Z",
+ "minutes": 5,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/asset-browser--s1",
+  "repo": "",
+  "branch": "claude/asset-browser--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-09T12:23:45.369Z",
+   "kind": "prompt",
+   "text": "# Build: asset-browser · step s1 Build: asset-browser (\"Asset Browser plugin\") Step: s1 of 10 · model Fable Branch: claude/asset-browser--s1 Worktree: /root/axf-builds/asset-browser--s1 PR: #1168 You run headless; nobody is watching. ## Brett said (verbatim) > ## Your step Plugin skeleton `apps/console-web/plugins/asset-browser` from `_template` (id `ai.amberx.axf.console.asset-browser`, lifecycle, install/uninstall, nav → Plugins → Asset browser, settings sub-tab). Lifecycle check + console build pass. ## The build Browse, preview, import, export and hot-swap assets across apps built on AXF.…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 42,
+    "output": 13508,
+    "cacheRead": 951997,
+    "cacheWrite": 60366,
+    "thinking": 1814
+   },
+   "costUsd": 1.6685,
+   "costEstimated": false,
+   "seconds": 295,
+   "tools": {
+    "Bash": 21
+   },
+   "commands": 21,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:asset-browser"
+   ],
+   "output": "You've hit your Fable limit · resets Dec 15, 7am (UTC). Switch to another model, or manage usage credits at https://claude.ai/settings/usage?from=cc_cli_limit_message, to continue."
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:asset-browser"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 42,
+  "output": 13508,
+  "cacheRead": 951997,
+  "cacheWrite": 60366,
+  "thinking": 1814,
+  "costUsd": 1.6685,
+  "costEstimated": false,
+  "toolCalls": 21,
+  "commands": 21,
+  "filesTouched": 0,
+  "reportedUsd": 1.6969
+ },
+ "ingestedAt": "2026-12-09T12:28:41.167Z"
+}

@@ -1,0 +1,111 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-bb6a53c0-6c9a-4fb9-b7e5-ef1d742bce52",
+ "source": "claude-code",
+ "sessionId": "bb6a53c0-6c9a-4fb9-b7e5-ef1d742bce52",
+ "project": "other",
+ "title": "# Build: home-cards-follow-plugin-off-home-always ## Brett said (verbatim) At: 2026-11-15T13:22:11.842Z > When I disabl…",
+ "startedAt": "2026-11-15T13:28:52.051Z",
+ "endedAt": "2026-11-15T13:42:55.164Z",
+ "minutes": 14,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/home-cards-follow-plugin-off-home-always",
+  "repo": "",
+  "branch": "claude/home-cards-follow-plugin-off-home-always"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-1"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-15T13:28:52.163Z",
+   "kind": "prompt",
+   "text": "# Build: home-cards-follow-plugin-off-home-always ## Brett said (verbatim) At: 2026-11-15T13:22:11.842Z > When I disable plugins, the home cards need to be disabled as well. They need to be removed, and other ones need to replace them. The home screen always needs to be filled with some plugins, even if I don't have some selected. Yes, I can select which ones I want, but if I don't, you need to pick some. Pick the most active. ## What to build Continue build \"Home cards follow plugin on/off; home always filled with most-active plugins\" (home-cards-follow-plugin-off-home-always) — Phase 1, mod…",
+   "model": "claude-fable-5-1",
+   "tokens": {
+    "input": 1250,
+    "output": 54382,
+    "cacheRead": 2795369,
+    "cacheWrite": 97381,
+    "thinking": 13999
+   },
+   "costUsd": 4.6477,
+   "costEstimated": false,
+   "seconds": 843,
+   "tools": {
+    "Bash": 21,
+    "Write": 10,
+    "Read": 2,
+    "Edit": 6
+   },
+   "commands": 21,
+   "files": [
+    "/root/axf-builds/home-cards-follow-plugin-off-home-always/framework/schemas/home-cards.json",
+    "/root/axf-builds/home-cards-follow-plugin-off-home-always/framework/schemas/json/home-picks.schema.json",
+    "/root/axf-builds/home-cards-follow-plugin-off-home-always/framework/schemas/json/home-cards.schema.json",
+    "/root/axf-builds/home-cards-follow-plugin-off-home-always/framework/schemas/json/plugin-activity.schema.json",
+    "/root/axf-builds/home-cards-follow-plugin-off-home-always/framework/spec/HOME-CARDS.md",
+    "/root/axf-builds/home-cards-follow-plugin-off-home-always/framework/spec/PORTING.md",
+    "/root/axf-builds/home-cards-follow-plugin-off-home-always/framework/core/engines/home-cards.mjs",
+    "/root/axf-builds/home-cards-follow-plugin-off-home-always/framework/core/engines/home-cards.d.mts",
+    "/root/axf-builds/home-cards-follow-plugin-off-home-always/framework/core/engines/plugin-activity.mjs",
+    "/root/axf-builds/home-cards-follow-plugin-off-home-always/framework/core/engines/plugin-activity.d.mts",
+    "/root/axf-builds/home-cards-follow-plugin-off-home-always/framework/spec/check-home-cards.mjs",
+    "/root/axf-builds/home-cards-follow-plugin-off-home-always/.github/workflows/android.yml"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:home-cards"
+   ],
+   "output": "Phase 1 (Fable) of the home-cards build is done: all four steps are committed on `claude/home-cards-follow-plugin-off-home-always`, pushed, and ticked. No PR yet; the brief leaves that to a later phase. **What landed, four commits** - **s1 contract.** `framework/spec/HOME-CARDS.md` defines four fra…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/home-cards-follow-plugin-off-home-always/framework/schemas/home-cards.json",
+  "/root/axf-builds/home-cards-follow-plugin-off-home-always/framework/schemas/json/home-picks.schema.json",
+  "/root/axf-builds/home-cards-follow-plugin-off-home-always/framework/schemas/json/home-cards.schema.json",
+  "/root/axf-builds/home-cards-follow-plugin-off-home-always/framework/schemas/json/plugin-activity.schema.json",
+  "/root/axf-builds/home-cards-follow-plugin-off-home-always/framework/spec/HOME-CARDS.md",
+  "/root/axf-builds/home-cards-follow-plugin-off-home-always/framework/spec/PORTING.md",
+  "/root/axf-builds/home-cards-follow-plugin-off-home-always/framework/core/engines/home-cards.mjs",
+  "/root/axf-builds/home-cards-follow-plugin-off-home-always/framework/core/engines/home-cards.d.mts",
+  "/root/axf-builds/home-cards-follow-plugin-off-home-always/framework/core/engines/plugin-activity.mjs",
+  "/root/axf-builds/home-cards-follow-plugin-off-home-always/framework/core/engines/plugin-activity.d.mts",
+  "/root/axf-builds/home-cards-follow-plugin-off-home-always/framework/spec/check-home-cards.mjs",
+  "/root/axf-builds/home-cards-follow-plugin-off-home-always/.github/workflows/android.yml"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:home-cards"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 1250,
+  "output": 54382,
+  "cacheRead": 2795369,
+  "cacheWrite": 97381,
+  "thinking": 13999,
+  "costUsd": 4.6477,
+  "costEstimated": false,
+  "toolCalls": 39,
+  "commands": 21,
+  "filesTouched": 12,
+  "reportedUsd": 5.3781
+ },
+ "ingestedAt": "2026-11-15T13:42:55.477Z"
+}

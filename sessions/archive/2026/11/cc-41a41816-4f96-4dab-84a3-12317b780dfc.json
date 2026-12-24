@@ -1,0 +1,102 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-41a41816-4f96-4dab-84a3-12317b780dfc",
+ "source": "claude-code",
+ "sessionId": "41a41816-4f96-4dab-84a3-12317b780dfc",
+ "project": "other",
+ "title": "# Build: lander-regenerates-generated-files-clash ## Brett said (verbatim) At: 2026-11-13T20:47:11.569Z > the voice con…",
+ "startedAt": "2026-11-13T20:53:18.697Z",
+ "endedAt": "2026-11-13T21:23:48.972Z",
+ "minutes": 31,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/lander-regenerates-generated-files-clash",
+  "repo": "",
+  "branch": "claude/lander-regenerates-generated-files-clash"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-1"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-13T20:53:18.785Z",
+   "kind": "prompt",
+   "text": "# Build: lander-regenerates-generated-files-clash ## Brett said (verbatim) At: 2026-11-13T20:47:11.569Z > the voice control still isn't done; land what's completed ## What to build Continue build \"Lander regenerates generated files on clash\" (lander-regenerates-generated-files-clash) — Phase 1, model Fable. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-13 20:47): \"the voice control still isn't done; land what's completed\" Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Bret…",
+   "model": "claude-fable-5-1",
+   "tokens": {
+    "input": 1580,
+    "output": 71620,
+    "cacheRead": 5308060,
+    "cacheWrite": 169594,
+    "thinking": 19814
+   },
+   "costUsd": 7.0438,
+   "costEstimated": false,
+   "seconds": 1830,
+   "tools": {
+    "Bash": 45,
+    "Read": 7,
+    "Grep": 10,
+    "Write": 4,
+    "Edit": 29
+   },
+   "commands": 45,
+   "files": [
+    "/root/axf-builds/lander-regenerates-generated-files-clash/framework/spec/generated-files.json",
+    "/root/axf-builds/lander-regenerates-generated-files-clash/apps/console-web/plugins/push-banner/land/land-core.mjs",
+    "/root/axf-builds/lander-regenerates-generated-files-clash/apps/console-web/plugins/push-banner/land/land.mjs",
+    "/root/axf-builds/lander-regenerates-generated-files-clash/apps/console-web/plugins/push-banner/land/merge-queue.mjs",
+    "/root/axf-builds/lander-regenerates-generated-files-clash/apps/console-web/plugins/push-banner/land/land.test.mjs",
+    "/root/axf-builds/lander-regenerates-generated-files-clash/framework/cli/land-resolve.py",
+    "/tmp/land-resolve-e2e.sh",
+    "/opt/axf-batch/resolve.py",
+    "/root/axf-builds/lander-regenerates-generated-files-clash/framework/spec/BUILDS.md"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "Done. Step s1 is ticked, PR #661 is open and linked, and seven of the eight re-lands are pushed. **What broke:** Nov 13 lands died on clashes in files nobody hand-edits (control inventory, baked help, catalog status, PORTING.md, fixtures, locks, baked framework copies). Each lander had its own hard…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/lander-regenerates-generated-files-clash/framework/spec/generated-files.json",
+  "/root/axf-builds/lander-regenerates-generated-files-clash/apps/console-web/plugins/push-banner/land/land-core.mjs",
+  "/root/axf-builds/lander-regenerates-generated-files-clash/apps/console-web/plugins/push-banner/land/land.mjs",
+  "/root/axf-builds/lander-regenerates-generated-files-clash/apps/console-web/plugins/push-banner/land/merge-queue.mjs",
+  "/root/axf-builds/lander-regenerates-generated-files-clash/apps/console-web/plugins/push-banner/land/land.test.mjs",
+  "/root/axf-builds/lander-regenerates-generated-files-clash/framework/cli/land-resolve.py",
+  "/tmp/land-resolve-e2e.sh",
+  "/opt/axf-batch/resolve.py",
+  "/root/axf-builds/lander-regenerates-generated-files-clash/framework/spec/BUILDS.md"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 1580,
+  "output": 71620,
+  "cacheRead": 5308060,
+  "cacheWrite": 169594,
+  "thinking": 19814,
+  "costUsd": 7.0438,
+  "costEstimated": false,
+  "toolCalls": 95,
+  "commands": 45,
+  "filesTouched": 9,
+  "reportedUsd": 8.3157
+ },
+ "ingestedAt": "2026-11-13T21:23:49.471Z"
+}

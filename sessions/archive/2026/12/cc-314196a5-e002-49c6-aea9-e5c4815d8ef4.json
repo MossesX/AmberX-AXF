@@ -1,0 +1,108 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-314196a5-e002-49c6-aea9-e5c4815d8ef4",
+ "source": "claude-code",
+ "sessionId": "314196a5-e002-49c6-aea9-e5c4815d8ef4",
+ "project": "other",
+ "title": "# X Gallery mockup at demo.amberxai.com: step s8 Build x-gallery-mockup-at-demo-amberxai-com (Pipeline 2.0), step s8 of…",
+ "startedAt": "2026-12-04T02:58:23.042Z",
+ "endedAt": "2026-12-04T03:12:40.702Z",
+ "minutes": 14,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/x-gallery-mockup-at-demo-amberxai-com--s8",
+  "repo": "",
+  "branch": "claude/x-gallery-mockup-at-demo-amberxai-com--s8"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-04T02:58:23.141Z",
+   "kind": "prompt",
+   "text": "# X Gallery mockup at demo.amberxai.com: step s8 Build x-gallery-mockup-at-demo-amberxai-com (Pipeline 2.0), step s8 of 15. Model Opus. You run headless; nobody is watching. Worktree: /root/axf-builds/x-gallery-mockup-at-demo-amberxai-com--s8 (already cut from main) · branch claude/x-gallery-mockup-at-demo-amberxai-com--s8. ## Your step Screen: the live room, in apps/xgallery-mockup/src/screens/live/ (index.tsx default export, meta = {id:'live', title:'Live', icon, nav:true, order:3}; live.css). One room, Brett's; only Brett streams. Mock stream area (animated placeholder, LIVE badge, show ti…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 126,
+    "output": 35206,
+    "cacheRead": 4038873,
+    "cacheWrite": 100761,
+    "thinking": 7436
+   },
+   "costUsd": 2.016,
+   "costEstimated": false,
+   "seconds": 856,
+   "tools": {
+    "Bash": 50,
+    "Write": 2,
+    "Edit": 3,
+    "Grep": 1,
+    "Read": 11
+   },
+   "commands": 50,
+   "files": [
+    "apps/xgallery-mockup/src/screens/live/index.tsx",
+    "apps/xgallery-mockup/src/screens/live/live.css"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:amberx-appearance-lock",
+    "pending:shared-settings-interface",
+    "orchestrator:fix-interface-scope-settings",
+    "orchestrator:fix-hubsync-look-source",
+    "plan:asset-conform",
+    "plan:banner-pack",
+    "orch:toolbar-tap-confirm",
+    "orchestrator:settings-placement-everywhere",
+    "build:skins-asset-types"
+   ],
+   "output": "The live room is built, committed and pushed on its branch (65afdc3d8), and the step is ticked done. It's waiting for Brett in UI Review (r-20261204-b9639105) with desktop, phone and name-dialog shots. No PR, as the brief says; the lander merges it. **What's on the screen** (`apps/xgallery-mockup/s…"
+  }
+ ],
+ "files": [
+  "apps/xgallery-mockup/src/screens/live/index.tsx",
+  "apps/xgallery-mockup/src/screens/live/live.css"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:amberx-appearance-lock",
+  "pending:shared-settings-interface",
+  "orchestrator:fix-interface-scope-settings",
+  "orchestrator:fix-hubsync-look-source",
+  "plan:asset-conform",
+  "plan:banner-pack",
+  "orch:toolbar-tap-confirm",
+  "orchestrator:settings-placement-everywhere",
+  "build:skins-asset-types"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 126,
+  "output": 35206,
+  "cacheRead": 4038873,
+  "cacheWrite": 100761,
+  "thinking": 7436,
+  "costUsd": 2.016,
+  "costEstimated": false,
+  "toolCalls": 67,
+  "commands": 50,
+  "filesTouched": 2,
+  "reportedUsd": 2.3185
+ },
+ "ingestedAt": "2026-12-04T03:12:41.326Z"
+}

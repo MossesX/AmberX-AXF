@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-810bb96a-85b8-4d83-9bb3-7ee0cda05d87",
+ "source": "claude-code",
+ "sessionId": "810bb96a-85b8-4d83-9bb3-7ee0cda05d87",
+ "project": "other",
+ "title": "# Lander: a build's second PR never gets CI after a fix landed (onFix is never recorded for it): step s1 Build lander-b…",
+ "startedAt": "2026-12-06T16:08:34.368Z",
+ "endedAt": "2026-12-06T16:12:26.553Z",
+ "minutes": 4,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/lander-build-s-second-pr-never-gets-ci--s1",
+  "repo": "",
+  "branch": "claude/lander-build-s-second-pr-never-gets-ci--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-06T16:08:34.432Z",
+   "kind": "prompt",
+   "text": "# Lander: a build's second PR never gets CI after a fix landed (onFix is never recorded for it): step s1 Build lander-build-s-second-pr-never-gets-ci (Pipeline 2.0), step s1 of 6. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/lander-build-s-second-pr-never-gets-ci--s1 (already cut from main) · branch claude/lander-build-s-second-pr-never-gets-ci--s1. ## Your step Lander core: fix mayRunCi (deploy/lander/lander-core.mjs, around line 681) so it decides per PR, not per build. Contract for this build (the other steps code against it, do not change it): every PR ent…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 20,
+    "output": 13866,
+    "cacheRead": 336912,
+    "cacheWrite": 45603,
+    "thinking": 4111
+   },
+   "costUsd": 1.3478,
+   "costEstimated": false,
+   "seconds": 231,
+   "tools": {
+    "Grep": 1,
+    "Bash": 9
+   },
+   "commands": 9,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s1 is done and pushed (`4cb25a7d0`): `mayRunCi` now decides per PR, `recordOnFix` exists, and a size cap of 0 or absent means one PR for the build. All 282 lander tests pass and `check-landing-line` passes (51 checks). What the other steps need to know: - **Record shape:** per-PR records live …"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 20,
+  "output": 13866,
+  "cacheRead": 336912,
+  "cacheWrite": 45603,
+  "thinking": 4111,
+  "costUsd": 1.3478,
+  "costEstimated": false,
+  "toolCalls": 10,
+  "commands": 9,
+  "filesTouched": 0,
+  "reportedUsd": 1.3518
+ },
+ "ingestedAt": "2026-12-06T16:12:27.395Z"
+}

@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-8e7c3af5-41e4-4c8e-a289-8a8f44b20712",
+ "source": "claude-code",
+ "sessionId": "8e7c3af5-41e4-4c8e-a289-8a8f44b20712",
+ "project": "other",
+ "title": "# Build: stop-push-storm-builds-live-pushes-build ## Brett said (verbatim) > ## What to build Continue build \"Stop the …",
+ "startedAt": "2026-11-18T15:55:58.148Z",
+ "endedAt": "2026-11-18T16:12:30.114Z",
+ "minutes": 17,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/stop-push-storm-builds-live-pushes-build",
+  "repo": "",
+  "branch": "claude/stop-push-storm-builds-live-pushes-build"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-18T15:55:58.947Z",
+   "kind": "prompt",
+   "text": "# Build: stop-push-storm-builds-live-pushes-build ## Brett said (verbatim) > ## What to build Continue build \"Stop the push storm: builds-live pushes at build end only, Expenses rebuilds only on its own changes\" (stop-push-storm-builds-live-pushes-build) [orchestrator] — Phase 1, model Opus. Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; the switch is r…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 68,
+    "output": 23845,
+    "cacheRead": 2089157,
+    "cacheWrite": 96139,
+    "thinking": 7157
+   },
+   "costUsd": 1.3758,
+   "costEstimated": false,
+   "seconds": 987,
+   "tools": {
+    "Bash": 34
+   },
+   "commands": 34,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Both steps are committed, pushed and ticked. That last tick was the build end, so the queued changes went to main as one commit (04f819a7). The VPS opens the PR. **s1: builds-live pushes only when a build ends** - Ticks, notes and branch/PR changes still go straight into the local store and journal…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 68,
+  "output": 23845,
+  "cacheRead": 2089157,
+  "cacheWrite": 96139,
+  "thinking": 7157,
+  "costUsd": 1.3758,
+  "costEstimated": false,
+  "toolCalls": 34,
+  "commands": 34,
+  "filesTouched": 0,
+  "reportedUsd": 1.6641
+ },
+ "ingestedAt": "2026-11-18T16:12:33.829Z"
+}

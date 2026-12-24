@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-4e616138-37b8-4fe2-9cbe-26a28529a4b2",
+ "source": "claude-code",
+ "sessionId": "4e616138-37b8-4fe2-9cbe-26a28529a4b2",
+ "project": "other",
+ "title": "# CI skip gate: when a build may land without CI: step s13 Build ci-skip-gate (Pipeline 2.0), step s13 of 13. Model Fab…",
+ "startedAt": "2026-11-28T19:55:33.282Z",
+ "endedAt": "2026-11-28T19:56:18.898Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/ci-skip-gate--s13",
+  "repo": "",
+  "branch": "claude/ci-skip-gate--s13"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T19:55:33.333Z",
+   "kind": "prompt",
+   "text": "# CI skip gate: when a build may land without CI: step s13 Build ci-skip-gate (Pipeline 2.0), step s13 of 13. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/ci-skip-gate--s13 (already cut from main) · branch claude/ci-skip-gate--s13. ## Your step Brett's rule (Nov 28 voice): CI never runs right after a build finishes. The lander's order is: build done -> wait its turn to land -> pull latest main into the branch right before merging -> run CI once -> merge. Remove any CI trigger that fires when a build or step finishes; CI runs only in the lander's pre-merge pass…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 6,
+    "output": 1189,
+    "cacheRead": 32375,
+    "cacheWrite": 8382,
+    "thinking": 271
+   },
+   "costUsd": 0.1724,
+   "costEstimated": false,
+   "seconds": 45,
+   "tools": {
+    "Bash": 2
+   },
+   "commands": 2,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s13 was already done and pushed by an earlier session on this branch; I re-checked it and changed nothing. - **Pushed:** commit `4882e4bfe` is on `origin/claude/ci-skip-gate--s13` and the local branch matches it. - **Triggers:** no workflow starts from a pull request or from another run. `andr…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 6,
+  "output": 1189,
+  "cacheRead": 32375,
+  "cacheWrite": 8382,
+  "thinking": 271,
+  "costUsd": 0.1724,
+  "costEstimated": false,
+  "toolCalls": 2,
+  "commands": 2,
+  "filesTouched": 0,
+  "reportedUsd": 0.1882
+ },
+ "ingestedAt": "2026-11-28T19:56:19.344Z"
+}

@@ -1,0 +1,76 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-efa9e681-1a1e-4d1c-9850-161cd7323dd8",
+ "source": "claude-code",
+ "sessionId": "efa9e681-1a1e-4d1c-9850-161cd7323dd8",
+ "project": "other",
+ "title": "hi ## Rules for this job ## Rules brief You run headless. CLAUDE.md and the rules files are NOT loaded: this brief plus…",
+ "startedAt": "2026-11-10T02:24:50.616Z",
+ "endedAt": "2026-11-10T02:24:55.651Z",
+ "minutes": 0,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.319",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/tmp/axf-slots-Rr7cS7/one",
+  "repo": "",
+  "branch": ""
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-10T02:24:50.802Z",
+   "kind": "prompt",
+   "text": "hi ## Rules for this job ## Rules brief You run headless. CLAUDE.md and the rules files are NOT loaded: this brief plus the task brief are all the standing rules you get, and that is on purpose (Brett, token optimization). Don't read CLAUDE.md, _claude/rules/RULES.md, _claude/shared/rules/RULES.md, THREADS.md or STATUS.md whole. If a step truly needs a rule or a command that isn't here, Grep for that one line. Read only the files your task needs. - One session, no sub-agents, no fan-outs. Don't ask questions: nobody is watching. Pick the sensible option, say so in the PR. - Builds: tick each …",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 2,
+    "output": 123,
+    "cacheRead": 6010,
+    "cacheWrite": 1902,
+    "thinking": 48
+   },
+   "costUsd": 0.0132,
+   "costEstimated": false,
+   "seconds": 4,
+   "tools": {},
+   "commands": 0,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Hi. I'm here, but I didn't get a task brief, just the standing rules. So I haven't done anything: no builds ticked, no branches, no PRs. Send the task brief (build ID and steps) and I'll start."
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 2,
+  "output": 123,
+  "cacheRead": 6010,
+  "cacheWrite": 1902,
+  "thinking": 48,
+  "costUsd": 0.0132,
+  "costEstimated": false,
+  "toolCalls": 0,
+  "commands": 0,
+  "filesTouched": 0,
+  "reportedUsd": 0.0189
+ },
+ "ingestedAt": "2026-11-10T02:24:56.825Z"
+}

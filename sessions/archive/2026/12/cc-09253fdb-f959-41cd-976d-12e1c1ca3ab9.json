@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-09253fdb-f959-41cd-976d-12e1c1ca3ab9",
+ "source": "claude-code",
+ "sessionId": "09253fdb-f959-41cd-976d-12e1c1ca3ab9",
+ "project": "other",
+ "title": "# CI scope job: shallow or partial clone instead of full history (10-15 min checkout): step s1 Build ci-scope-job-shall…",
+ "startedAt": "2026-12-03T10:23:50.153Z",
+ "endedAt": "2026-12-03T10:24:43.082Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/ci-scope-job-shallow-partial-clone--s1",
+  "repo": "",
+  "branch": "claude/ci-scope-job-shallow-partial-clone--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-03T10:23:50.215Z",
+   "kind": "prompt",
+   "text": "# CI scope job: shallow or partial clone instead of full history (10-15 min checkout): step s1 Build ci-scope-job-shallow-partial-clone (Pipeline 2.0), step s1 of 4. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/ci-scope-job-shallow-partial-clone--s1 (already cut from main) · branch claude/ci-scope-job-shallow-partial-clone--s1. ## Your step In .github/workflows/android.yml, make both slow checkouts shallow. (1) 'CI scope (what changed)' job: replace fetch-depth: 0 (about line 60) with fetch-depth: 2 plus filter: blob:none, then add an inline step that fetches …",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 10,
+    "output": 1821,
+    "cacheRead": 69008,
+    "cacheWrite": 11796,
+    "thinking": 504
+   },
+   "costUsd": 0.2559,
+   "costEstimated": false,
+   "seconds": 52,
+   "tools": {
+    "Bash": 4
+   },
+   "commands": 4,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s1 is done: both slow checkouts in `.github/workflows/android.yml` are now shallow, committed as `58026cde8`, pushed to `claude/ci-scope-job-shallow-partial-clone--s1`, and ticked on the build. The workflow has not run on GitHub yet, so the under-1-minute target is unproven. One thing is red: …"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 10,
+  "output": 1821,
+  "cacheRead": 69008,
+  "cacheWrite": 11796,
+  "thinking": 504,
+  "costUsd": 0.2559,
+  "costEstimated": false,
+  "toolCalls": 4,
+  "commands": 4,
+  "filesTouched": 0,
+  "reportedUsd": 0.2755
+ },
+ "ingestedAt": "2026-12-03T10:24:43.401Z"
+}

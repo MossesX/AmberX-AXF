@@ -1,0 +1,80 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-eac0d750-975b-45ad-884f-0139cbeba216",
+ "source": "claude-code",
+ "sessionId": "eac0d750-975b-45ad-884f-0139cbeba216",
+ "project": "other",
+ "title": "You are the AmberX AXF build orchestrator's splitting stage. Design the build steps for the plan below. The plan's step…",
+ "startedAt": "2026-11-20T04:51:59.604Z",
+ "endedAt": "2026-11-20T04:54:59.124Z",
+ "minutes": 3,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/opt/axf",
+  "repo": "",
+  "branch": "main"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-1"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-20T04:52:15.838Z",
+   "kind": "prompt",
+   "text": "You are the AmberX AXF build orchestrator's splitting stage. Design the build steps for the plan below. The plan's steps are planning notes from Plan Studio, not build steps: use them as context, merge, cut or reorder them as the work needs. Each build step is a separate headless Claude Code session in its own git worktree cut from main; up to 4 run at the same time and their branches land as one PR. So steps must not depend on each other's unmerged work and must not touch the same files. Rules: every step 30 minutes or less, estimated in whole minutes; 1 to 40 steps; each step is one concret…",
+   "model": "claude-fable-5-1",
+   "tokens": {
+    "input": 2,
+    "output": 11083,
+    "cacheRead": 55377,
+    "cacheWrite": 3733,
+    "thinking": 6198
+   },
+   "costUsd": 0.6147,
+   "costEstimated": false,
+   "seconds": 162,
+   "tools": {},
+   "commands": 0,
+   "files": [],
+   "changeIds": [
+    "chg-20261120-14bdca939f"
+   ],
+   "features": [],
+   "output": "{\"steps\":[{\"text\":\"Audit (max effort): read the whole Dev Console (apps/console-web/src, apps/console-web/server, every apps/console-web/plugins/* web + server part) for the five named problems (console_screenshot never answers, refresh stall from startup plugin calls, demo/dead code on the live co…"
+  }
+ ],
+ "files": [],
+ "changeIds": [
+  "chg-20261120-14bdca939f"
+ ],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 2,
+  "output": 11083,
+  "cacheRead": 55377,
+  "cacheWrite": 3733,
+  "thinking": 6198,
+  "costUsd": 0.6147,
+  "costEstimated": false,
+  "toolCalls": 0,
+  "commands": 0,
+  "filesTouched": 0,
+  "reportedUsd": 0.6427
+ },
+ "ingestedAt": "2026-11-20T04:54:59.540Z"
+}

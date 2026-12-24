@@ -1,0 +1,101 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-7aa69b8d-c14d-49ad-aec3-82408c93c2f1",
+ "source": "claude-code",
+ "sessionId": "7aa69b8d-c14d-49ad-aec3-82408c93c2f1",
+ "project": "other",
+ "title": "# Build: pass-approval-hook-deep-link-amberx-notification ## Brett said (verbatim) At: 2026-11-10T17:10:29.492Z > I'm g…",
+ "startedAt": "2026-11-14T22:46:51.997Z",
+ "endedAt": "2026-11-14T23:13:31.408Z",
+ "minutes": 27,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/pass-approval-hook-deep-link-amberx-notification",
+  "repo": "",
+  "branch": "claude/pass-approval-hook-deep-link-amberx-notification"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-14T22:46:52.075Z",
+   "kind": "prompt",
+   "text": "# Build: pass-approval-hook-deep-link-amberx-notification ## Brett said (verbatim) At: 2026-11-10T17:10:29.492Z > I'm gonna need a link to the pass, a hook to it. ## What to build Continue build \"Pass approval hook: deep link + AmberX notification Approve button for veto passes\" (pass-approval-hook-deep-link-amberx-notification) — Phase 2, model Opus. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-10 17:10): \"I'm gonna need a link to the pass, a hook to it.\" This phase downgrades Fable → Opus: fine, no approval needed (it is …",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 296,
+    "output": 107749,
+    "cacheRead": 25060212,
+    "cacheWrite": 268455,
+    "thinking": 24154
+   },
+   "costUsd": 8.5103,
+   "costEstimated": false,
+   "seconds": 1599,
+   "tools": {
+    "Bash": 140,
+    "Read": 9,
+    "Write": 4,
+    "Edit": 6
+   },
+   "commands": 140,
+   "files": [
+    "/root/axf-builds/pass-approval-hook-deep-link-amberx-notification/apps/console-web/plugins/token-control/lib/pass-approval.mjs",
+    "/root/axf-builds/pass-approval-hook-deep-link-amberx-notification/apps/console-web/plugins/token-control/control.mjs",
+    "/root/axf-builds/pass-approval-hook-deep-link-amberx-notification/apps/console-web/plugins/token-control/server/test_pass_approval.py",
+    "/root/axf-builds/pass-approval-hook-deep-link-amberx-notification/apps/console-web/server/mcp_server.py",
+    "/root/axf-builds/pass-approval-hook-deep-link-amberx-notification/apps/console-web/plugins/token-control/test.mjs",
+    "/root/axf-builds/pass-approval-hook-deep-link-amberx-notification/apps/console-web/plugins/token-control/web/pass-approval.tsx",
+    "/root/axf-builds/pass-approval-hook-deep-link-amberx-notification/_claude/builds/reports/pass-approval-hook-deep-link-amberx-notification.md"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:pass-approval-hook-deep-link-amberx-notification"
+   ],
+   "output": "I finished Phase 2 and opened PR #681. All 8 steps are committed, pushed and ticked. One thing is still missing before it's ready: the UI Review screenshots. **What you get now:** - **Link:** every pass request answers with a link that opens the pass. The `/approve` and `/deny` versions open it wit…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/pass-approval-hook-deep-link-amberx-notification/apps/console-web/plugins/token-control/lib/pass-approval.mjs",
+  "/root/axf-builds/pass-approval-hook-deep-link-amberx-notification/apps/console-web/plugins/token-control/control.mjs",
+  "/root/axf-builds/pass-approval-hook-deep-link-amberx-notification/apps/console-web/plugins/token-control/server/test_pass_approval.py",
+  "/root/axf-builds/pass-approval-hook-deep-link-amberx-notification/apps/console-web/server/mcp_server.py",
+  "/root/axf-builds/pass-approval-hook-deep-link-amberx-notification/apps/console-web/plugins/token-control/test.mjs",
+  "/root/axf-builds/pass-approval-hook-deep-link-amberx-notification/apps/console-web/plugins/token-control/web/pass-approval.tsx",
+  "/root/axf-builds/pass-approval-hook-deep-link-amberx-notification/_claude/builds/reports/pass-approval-hook-deep-link-amberx-notification.md"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:pass-approval-hook-deep-link-amberx-notification"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 296,
+  "output": 107749,
+  "cacheRead": 25060212,
+  "cacheWrite": 268455,
+  "thinking": 24154,
+  "costUsd": 8.5103,
+  "costEstimated": false,
+  "toolCalls": 159,
+  "commands": 140,
+  "filesTouched": 7,
+  "reportedUsd": 9.3158
+ },
+ "ingestedAt": "2026-11-14T23:13:32.179Z"
+}
