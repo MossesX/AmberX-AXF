@@ -1,0 +1,84 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-d31452c8-8442-461a-8612-2fbdbf0d844e",
+ "source": "claude-code",
+ "sessionId": "d31452c8-8442-461a-8612-2fbdbf0d844e",
+ "project": "amberx-axf",
+ "title": "# Build: console-and-axhub-retry-failed-calls-themselves-no-claude-needed ## Brett said (verbatim) > ## What to build C…",
+ "startedAt": "2026-11-12T02:43:33.630Z",
+ "endedAt": "2026-11-12T02:45:16.423Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.319",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/console-and-axhub-retry-failed-calls-themselves-no-claude-needed",
+  "repo": "",
+  "branch": "claude/console-and-axhub-retry-failed-calls-themselves-no-claude-needed"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-12T02:43:33.712Z",
+   "kind": "prompt",
+   "text": "# Build: console-and-axhub-retry-failed-calls-themselves-no-claude-needed ## Brett said (verbatim) > ## What to build Continue build \"Console and axHub retry failed calls themselves (no Claude needed)\" (console-and-axhub-retry-failed-calls-themselves-no-claude-needed) [orchestrator] — Phase 1, model Opus. Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; t…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 48,
+    "output": 7934,
+    "cacheRead": 720346,
+    "cacheWrite": 42172,
+    "thinking": 1964
+   },
+   "costUsd": 0.5139,
+   "costEstimated": false,
+   "seconds": 102,
+   "tools": {
+    "Bash": 23,
+    "Read": 1,
+    "Edit": 1
+   },
+   "commands": 23,
+   "files": [
+    "/root/axf-builds/console-and-axhub-retry-failed-calls-themselves-no-claude-needed/framework/cli/builds-store.mjs"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "Mapping how the console exposes control@1 (to post AmberX notes) before writing the retry engine."
+  }
+ ],
+ "files": [
+  "/root/axf-builds/console-and-axhub-retry-failed-calls-themselves-no-claude-needed/framework/cli/builds-store.mjs"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 48,
+  "output": 7934,
+  "cacheRead": 720346,
+  "cacheWrite": 42172,
+  "thinking": 1964,
+  "costUsd": 0.5139,
+  "costEstimated": false,
+  "toolCalls": 25,
+  "commands": 23,
+  "filesTouched": 1,
+  "reportedUsd": 0.6403
+ },
+ "ingestedAt": "2026-11-12T02:45:19.809Z"
+}

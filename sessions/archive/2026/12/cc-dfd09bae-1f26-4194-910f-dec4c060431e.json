@@ -1,0 +1,87 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-dfd09bae-1f26-4194-910f-dec4c060431e",
+ "source": "claude-code",
+ "sessionId": "dfd09bae-1f26-4194-910f-dec4c060431e",
+ "project": "other",
+ "title": "# Fix: picking a layout swaps everything (Brett, Dec 12 2026, 9:27 Eastern) Read CLAUDE.md and its _claude chain first,…",
+ "startedAt": "2026-12-12T14:28:22.621Z",
+ "endedAt": "2026-12-12T14:39:19.808Z",
+ "minutes": 11,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/layout-picker-fix",
+  "repo": "",
+  "branch": "claude/layout-picker-fix"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-12T14:28:22.739Z",
+   "kind": "prompt",
+   "text": "# Fix: picking a layout swaps everything (Brett, Dec 12 2026, 9:27 Eastern) Read CLAUDE.md and its _claude chain first, and follow every rule in Build Studio's Rules. Bug: Brett picked a layout in the console's layout picker (it landed on layout asset `focus-top`) and it swapped the colors and everything else too: the color theme went to `arctic-daylight` and other token sets changed with it. A layout pick must only change the layout slot (tokens.layout). It must never touch tokens.theme, style, typography, density, sizing, look or any other slot. 1. Find why (a 'look'/preset applying every s…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 196,
+    "output": 38576,
+    "cacheRead": 12804699,
+    "cacheWrite": 177360,
+    "thinking": 13920
+   },
+   "costUsd": 4.2199,
+   "costEstimated": false,
+   "seconds": 634,
+   "tools": {
+    "Bash": 98,
+    "Grep": 1,
+    "Write": 1,
+    "Edit": 1
+   },
+   "commands": 98,
+   "files": [
+    "/root/axf-builds/layout-picker-fix/framework/spec/check-slot-picks.mts",
+    "/root/axf-builds/layout-picker-fix/.github/workflows/android.yml"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "Build is green. Now the on-screen check: shooting the console with the restored look at phone and wide widths."
+  }
+ ],
+ "files": [
+  "/root/axf-builds/layout-picker-fix/framework/spec/check-slot-picks.mts",
+  "/root/axf-builds/layout-picker-fix/.github/workflows/android.yml"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 196,
+  "output": 38576,
+  "cacheRead": 12804699,
+  "cacheWrite": 177360,
+  "thinking": 13920,
+  "costUsd": 4.2199,
+  "costEstimated": false,
+  "toolCalls": 101,
+  "commands": 98,
+  "filesTouched": 2,
+  "reportedUsd": 4.7521
+ },
+ "ingestedAt": "2026-12-12T14:39:20.332Z"
+}

@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-a7727cdb-4d87-4b6b-9deb-6c440c43188b",
+ "source": "claude-code",
+ "sessionId": "a7727cdb-4d87-4b6b-9deb-6c440c43188b",
+ "project": "other",
+ "title": "# Text thread viewer: make it start and deployable (follow-up to B-0032, build id text-thread-viewer-johnny-amberxai-co…",
+ "startedAt": "2026-12-06T19:42:06.932Z",
+ "endedAt": "2026-12-06T19:47:18.584Z",
+ "minutes": 5,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/tt-deploy-fix",
+  "repo": "",
+  "branch": "claude/tt-deploy-fix"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-06T19:42:07.047Z",
+   "kind": "prompt",
+   "text": "# Text thread viewer: make it start and deployable (follow-up to B-0032, build id text-thread-viewer-johnny-amberxai-com) Brett ordered the text thread app live at https://johnny.amberxai.com (voice, Dec 6 2026). B-0032 merged to main as PR #1127 at 2:37 PM ET. Two things stop it from going live. Fix only these, small and local. You open a PR; Claude merges it once CI is green. Do not merge it yourself. ## 1. Startup crash apps/text-threads/server/main.py calls `Config()` (around lines 7 and 71-72), but apps/text-threads/server/config.py builds its config with the classmethod `Config.from_env…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 48,
+    "output": 12944,
+    "cacheRead": 1062939,
+    "cacheWrite": 58566,
+    "thinking": 2719
+   },
+   "costUsd": 1.6455,
+   "costEstimated": false,
+   "seconds": 311,
+   "tools": {
+    "Bash": 24
+   },
+   "commands": 24,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "PR #1131 is open and not merged, but the site still can't go live from main: the web app (`apps/text-threads/web`) isn't on main, and the Docker image needs it. 1. **What was wrong:** `main.py` called a bare `Config()`, which crashes on startup; the old test faked the config module, so it never cau…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 48,
+  "output": 12944,
+  "cacheRead": 1062939,
+  "cacheWrite": 58566,
+  "thinking": 2719,
+  "costUsd": 1.6455,
+  "costEstimated": false,
+  "toolCalls": 24,
+  "commands": 24,
+  "filesTouched": 0,
+  "reportedUsd": 1.6678
+ },
+ "ingestedAt": "2026-12-06T19:47:18.987Z"
+}

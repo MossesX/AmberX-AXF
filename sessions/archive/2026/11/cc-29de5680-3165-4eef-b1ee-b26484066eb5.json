@@ -1,0 +1,82 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-29de5680-3165-4eef-b1ee-b26484066eb5",
+ "source": "claude-code",
+ "sessionId": "29de5680-3165-4eef-b1ee-b26484066eb5",
+ "project": "other",
+ "title": "# CI skip gate: when a build may land without CI: step s7 Build ci-skip-gate (Pipeline 2.0), step s7 of 13. Model Fable…",
+ "startedAt": "2026-11-28T19:16:37.159Z",
+ "endedAt": "2026-11-28T19:18:11.451Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/ci-skip-gate--s7",
+  "repo": "",
+  "branch": "claude/ci-skip-gate--s7"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T19:16:37.238Z",
+   "kind": "prompt",
+   "text": "# CI skip gate: when a build may land without CI: step s7 Build ci-skip-gate (Pipeline 2.0), step s7 of 13. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/ci-skip-gate--s7 (already cut from main) · branch claude/ci-skip-gate--s7. ## Your step Hold the dispatcher while main is not green. In apps/console-web/plugins/build-orchestrator/pipeline.mjs `tick`: before starting the next Queue build, import the blocksBuilding check from framework/cli/main-hold.mjs (parallel step; `blocks building --build <id>` exits 0 = free, 4 = held, and exempts the fix-forward build) a…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 14,
+    "output": 2059,
+    "cacheRead": 112366,
+    "cacheWrite": 12733,
+    "thinking": 392
+   },
+   "costUsd": 0.2903,
+   "costEstimated": false,
+   "seconds": 92,
+   "tools": {
+    "Bash": 6
+   },
+   "commands": 6,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:build-orchestrator"
+   ],
+   "output": "Step s7 was already committed and pushed by an earlier run (`fdf134a3c`, the branch matches origin), so I made no new changes — I only verified it. - **What the commit does:** before starting a Queue build, the dispatcher runs `main-hold.mjs blocks building --build <id>` and starts nothing while it…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:build-orchestrator"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 14,
+  "output": 2059,
+  "cacheRead": 112366,
+  "cacheWrite": 12733,
+  "thinking": 392,
+  "costUsd": 0.2903,
+  "costEstimated": false,
+  "toolCalls": 6,
+  "commands": 6,
+  "filesTouched": 0,
+  "reportedUsd": 0.3087
+ },
+ "ingestedAt": "2026-11-28T19:18:12.776Z"
+}

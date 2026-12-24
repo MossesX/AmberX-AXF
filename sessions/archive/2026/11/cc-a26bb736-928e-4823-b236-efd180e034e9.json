@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-a26bb736-928e-4823-b236-efd180e034e9",
+ "source": "claude-code",
+ "sessionId": "a26bb736-928e-4823-b236-efd180e034e9",
+ "project": "other",
+ "title": "# One build at a time, always split to fill every slot: split-ID gate, Splitting status, expandable queue row with live…",
+ "startedAt": "2026-11-25T21:40:48.501Z",
+ "endedAt": "2026-11-25T21:42:04.325Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/one-build-time-always-split-to-fill--s4",
+  "repo": "",
+  "branch": "claude/one-build-time-always-split-to-fill--s4"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-25T21:40:48.647Z",
+   "kind": "prompt",
+   "text": "# One build at a time, always split to fill every slot: split-ID gate, Splitting status, expandable queue row with live per-part badges: step s4 Build one-build-time-always-split-to-fill (Pipeline 2.0), step s4 of 28. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/one-build-time-always-split-to-fill--s4 (already cut from main) · branch claude/one-build-time-always-split-to-fill--s4. ## Your step Write the part and run state machine in build-split.mjs. Cover the allowed transitions, rollUp(parts) giving the overall row status, all-or-nothing combine readiness, an…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 16,
+    "output": 6623,
+    "cacheRead": 178520,
+    "cacheWrite": 30248,
+    "thinking": 899
+   },
+   "costUsd": 0.7539,
+   "costEstimated": false,
+   "seconds": 75,
+   "tools": {
+    "Bash": 7
+   },
+   "commands": 7,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s4 is done and pushed on `claude/one-build-time-always-split-to-fill--s4`. The state machine and fixtures were already committed on this branch by an earlier session (`5143f28b4`), so this session checked them and made one fix. - **Check:** I replayed the fixtures against the engine: the trans…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 16,
+  "output": 6623,
+  "cacheRead": 178520,
+  "cacheWrite": 30248,
+  "thinking": 899,
+  "costUsd": 0.7539,
+  "costEstimated": false,
+  "toolCalls": 7,
+  "commands": 7,
+  "filesTouched": 0,
+  "reportedUsd": 0.7847
+ },
+ "ingestedAt": "2026-11-25T21:42:05.863Z"
+}

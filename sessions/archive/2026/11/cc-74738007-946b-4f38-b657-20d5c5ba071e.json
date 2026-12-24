@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-74738007-946b-4f38-b657-20d5c5ba071e",
+ "source": "claude-code",
+ "sessionId": "74738007-946b-4f38-b657-20d5c5ba071e",
+ "project": "other",
+ "title": "# Pipeline fixes: drop the 7 MB status file, Pending to one Queued, accounts, lander: step s7 Build pipeline-fixes-drop…",
+ "startedAt": "2026-11-28T09:13:46.251Z",
+ "endedAt": "2026-11-28T09:15:06.292Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/pipeline-fixes-drop-7-mb-status-file--s7",
+  "repo": "",
+  "branch": "claude/pipeline-fixes-drop-7-mb-status-file--s7"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T09:13:46.303Z",
+   "kind": "prompt",
+   "text": "# Pipeline fixes: drop the 7 MB status file, Pending to one Queued, accounts, lander: step s7 Build pipeline-fixes-drop-7-mb-status-file (Pipeline 2.0), step s7 of 17. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/pipeline-fixes-drop-7-mb-status-file--s7 (already cut from main) · branch claude/pipeline-fixes-drop-7-mb-status-file--s7. ## Your step Delete the old pipeline status JSON file and its entry in framework/schemas/data-store-paths.json and the project manifest data.shared list; lower the check-json-data-writes baseline (--update). Files: framework/schem…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 26,
+    "output": 5396,
+    "cacheRead": 330578,
+    "cacheWrite": 33521,
+    "thinking": 1118
+   },
+   "costUsd": 0.7719,
+   "costEstimated": false,
+   "seconds": 78,
+   "tools": {
+    "Bash": 12
+   },
+   "commands": 12,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s7 is done and pushed on `claude/pipeline-fixes-drop-7-mb-status-file--s7` (commit `6be2ed6dc`). - **Status file:** `_claude/builds/orchestrator.json` is deleted from the repo. It had grown to 12 MB. - **Data store paths:** `framework/schemas/data-store-paths.json` now maps that file and the p…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 26,
+  "output": 5396,
+  "cacheRead": 330578,
+  "cacheWrite": 33521,
+  "thinking": 1118,
+  "costUsd": 0.7719,
+  "costEstimated": false,
+  "toolCalls": 12,
+  "commands": 12,
+  "filesTouched": 0,
+  "reportedUsd": 0.8185
+ },
+ "ingestedAt": "2026-11-28T09:15:07.275Z"
+}

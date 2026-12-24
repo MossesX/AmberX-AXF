@@ -1,0 +1,83 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-c6ce2635-cd92-498e-a7a4-c6416f2684c1",
+ "source": "claude-code",
+ "sessionId": "c6ce2635-cd92-498e-a7a4-c6416f2684c1",
+ "project": "other",
+ "title": "# Build: build-notifications-same-notification-per-build ## Brett said (verbatim) At: 2026-11-10T20:57:38.838Z > It's t…",
+ "startedAt": "2026-11-12T01:47:54.288Z",
+ "endedAt": "2026-11-12T01:51:00.122Z",
+ "minutes": 3,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.319",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/build-notifications-same-notification-per-build",
+  "repo": "",
+  "branch": "claude/build-notifications-same-notification-per-build"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-12T01:47:54.355Z",
+   "kind": "prompt",
+   "text": "# Build: build-notifications-same-notification-per-build ## Brett said (verbatim) At: 2026-11-10T20:57:38.838Z > It's the same notification, but I want an alert each time at least. ## What to build Continue build \"Build notifications: same notification per build, but it alerts (sound/vibrate) on every stage\" (build-notifications-same-notification-per-build) — Phase 1, model Opus. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-10 20:57): \"It's the same notification, but I want an alert each time at least.\" Model switches: a do…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 56,
+    "output": 15869,
+    "cacheRead": 886893,
+    "cacheWrite": 58960,
+    "thinking": 9451
+   },
+   "costUsd": 0.7897,
+   "costEstimated": false,
+   "seconds": 183,
+   "tools": {
+    "Bash": 27,
+    "Grep": 1
+   },
+   "commands": 27,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:build-notifications-same-notification-per-build"
+   ],
+   "output": "Now the notify types: start goes to the phone too, and both types say it's the one notification."
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:build-notifications-same-notification-per-build"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 56,
+  "output": 15869,
+  "cacheRead": 886893,
+  "cacheWrite": 58960,
+  "thinking": 9451,
+  "costUsd": 0.7897,
+  "costEstimated": false,
+  "toolCalls": 28,
+  "commands": 27,
+  "filesTouched": 0,
+  "reportedUsd": 0.7898
+ },
+ "ingestedAt": "2026-11-12T01:51:05.422Z"
+}

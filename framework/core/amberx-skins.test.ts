@@ -20,6 +20,7 @@
  * Node is reached through computed imports, so this file type-checks inside an app that bakes the framework.
  */
 import { AMBERX_DB_SCHEMA, AMBERX_SQL, DB_FRAME, createAmberxDb, type AmberxSql } from './amberx-db';
+import { standInWalls } from './amberx-db-standin';
 import { LOOK_ASSET_TYPES, LOOK_DOC, STARTER_SKIN, lookCss, previewLook, shellLook, skinShips, type LookAsset, type LookAssets } from './amberx-look';
 import { PRESET_SKINS, createAppSettings } from './amberx-settings';
 import { SHELL_STORE_OWNER, createAmberxShell } from './amberx-shell';
@@ -69,7 +70,7 @@ function postgres() {
   const names = new Map<string, string>(Object.entries(AMBERX_SQL).map(([k, v]) => [v, k]));
   const k = (...parts: unknown[]) => parts.map(String).join('\u0000');
   const of = (m: Map<string, unknown>, owner: unknown) => [...m.keys()].filter((x) => x.split('\u0000')[0] === owner).sort();
-  const sql: AmberxSql = {
+  const inner = {
     async query(text: string, params: unknown[] = []) {
       if (AMBERX_DB_SCHEMA.includes(text)) return { rows: [] };
       const name = names.get(text);
@@ -85,6 +86,7 @@ function postgres() {
       }
     },
   };
+  const sql: AmberxSql = standInWalls(inner);
   return {
     sql,
     /** every saved document: "owner/path" */

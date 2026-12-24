@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-ba8ec6e7-e86f-4526-9e06-a99546aeb71e",
+ "source": "claude-code",
+ "sessionId": "ba8ec6e7-e86f-4526-9e06-a99546aeb71e",
+ "project": "other",
+ "title": "# Plan Studio 2.0: one store, archive table, plan statuses, lean right-click menu, step editing, orchestrator UI wired …",
+ "startedAt": "2026-12-12T03:58:53.146Z",
+ "endedAt": "2026-12-12T04:01:15.925Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/plan-studio-one-store",
+  "repo": "",
+  "branch": "claude/plan-studio-one-store"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-12T03:58:53.259Z",
+   "kind": "prompt",
+   "text": "# Plan Studio 2.0: one store, archive table, plan statuses, lean right-click menu, step editing, orchestrator UI wired to a pipeline that isn't built yet ## Brett said (verbatim) Source: voice · At: 2026-12-12T03:54-03:57Z > I want to move everything to its own archive table, a separate table for archives so they never come back. > And then I need an archive tab in Plan Studio to view that table and I need um, right click actions. I want to redo the context menu in, in Plant Studio um, I don't want any. I only want actions that are available where the mouse is clicked. I don't want anything e…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 58,
+    "output": 11622,
+    "cacheRead": 3790639,
+    "cacheWrite": 179432,
+    "thinking": 7165
+   },
+   "costUsd": 1.888,
+   "costEstimated": false,
+   "seconds": 142,
+   "tools": {
+    "Bash": 29,
+    "Read": 2
+   },
+   "commands": 29,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Context menus pull in lead/everywhere/search extras for every target, so I'll add a small framework \"exclusive\" flag. Checking submenu support next."
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 58,
+  "output": 11622,
+  "cacheRead": 3790639,
+  "cacheWrite": 179432,
+  "thinking": 7165,
+  "costUsd": 1.888,
+  "costEstimated": false,
+  "toolCalls": 31,
+  "commands": 29,
+  "filesTouched": 0,
+  "reportedUsd": 2.4263
+ },
+ "ingestedAt": "2026-12-12T04:01:19.728Z"
+}

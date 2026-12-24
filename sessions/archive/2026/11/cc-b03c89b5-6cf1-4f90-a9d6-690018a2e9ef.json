@@ -1,0 +1,84 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-b03c89b5-6cf1-4f90-a9d6-690018a2e9ef",
+ "source": "claude-code",
+ "sessionId": "b03c89b5-6cf1-4f90-a9d6-690018a2e9ef",
+ "project": "other",
+ "title": "# Build: account-health-failover ## Brett said (verbatim) Source: console · At: 2026-11-08T17:24:55.214Z > Account heal…",
+ "startedAt": "2026-11-30T00:00:49.180Z",
+ "endedAt": "2026-11-30T00:15:34.766Z",
+ "minutes": 15,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/account-health-failover",
+  "repo": "",
+  "branch": "claude/account-health-failover"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-30T00:00:49.269Z",
+   "kind": "prompt",
+   "text": "# Build: account-health-failover ## Brett said (verbatim) Source: console · At: 2026-11-08T17:24:55.214Z > Account health probe + failover + phone alerts (Brett). A. Health probe (new): On console load and on a schedule, the orchestrator probes EVERY Claude account (subscriptions + API keys): a tiny headless session with a minimal brief, NO rules, NO CLAUDE.md, no MCP. It checks: login valid, credits/usage available (5-hour + weekly used/left, reset times; API: balance or last-known spend vs cap), which models it can use (opus/fable/etc.). It saves each account's status in ONE shared store al…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 136,
+    "output": 26520,
+    "cacheRead": 4983238,
+    "cacheWrite": 106730,
+    "thinking": 5306
+   },
+   "costUsd": 2.0611,
+   "costEstimated": false,
+   "seconds": 885,
+   "tools": {
+    "Bash": 68
+   },
+   "commands": 68,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:account-health-failover",
+    "orchestrator:account-health-failover"
+   ],
+   "output": "The account health check is back on a live PR: **#1020**, which targets main directly. CI hasn't reported yet, and the lander takes it from here. **What broke:** the old PR (#394) was built on top of #392, which was built on #389. When #389 merged, its branch was deleted, and GitHub closed the two …"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:account-health-failover",
+  "orchestrator:account-health-failover"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 136,
+  "output": 26520,
+  "cacheRead": 4983238,
+  "cacheWrite": 106730,
+  "thinking": 5306,
+  "costUsd": 2.0611,
+  "costEstimated": false,
+  "toolCalls": 68,
+  "commands": 68,
+  "filesTouched": 0,
+  "reportedUsd": 2.3814
+ },
+ "ingestedAt": "2026-11-30T00:15:35.083Z"
+}

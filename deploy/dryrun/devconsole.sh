@@ -17,6 +17,7 @@ mkdir -p "$T/axf/deploy" "$T/axf/framework/deploy" "$T/axf/framework/core" "$T/a
   "$T/stubs" "$T/state" "$T/cron" "$T/fake"
 cp "$DIR/deploy/install-devconsole.sh" "$DIR/deploy/devconsole-land.mjs" "$T/axf/deploy/"
 cp "$DIR/framework/deploy/axf-deploy.sh" "$T/axf/framework/deploy/"
+cp "$DIR/framework/core/amberx-db-schema.sql" "$T/axf/framework/core/"
 touch "$T/axf/apps/devconsole/Dockerfile" "$T/axf/apps/devconsole/server/main.ts" "$T/axf/framework/core/amberx-shell.ts"
 HUB_SECRET='hubhubhubhubhubhubhubhubhubhubhubhubhubhub'
 printf '%s\n' "$HUB_SECRET" > "$T/axf/.axf-console/wall-secret"
@@ -36,6 +37,10 @@ case "$1" in
   stop|rm) rm -f "$FAKE/state" "$FAKE/labels"; exit 0 ;;
   exec)
     case "$*" in
+      # the walls of the database (amberx-db-schema.sql, with the login named) are kept apart from the SQL that makes
+      # the role and the database; the question "are the walls up" answers $FAKE_WALLS
+      *psql*login=*) echo "=== $*" >> "$FAKE/walls"; cat >> "$FAKE/walls"; exit "${FAKE_WALLS_EXIT:-0}" ;;
+      *psql*-At*) cat > /dev/null; echo "${FAKE_WALLS:-}"; exit 0 ;;
       *psql*) cat >> "$FAKE/sql"; exit 0 ;;
       *createHmac*) echo "${FAKE_PROBE:-200 401 403}"; exit 0 ;;
       *api/health*) exit "${FAKE_HEALTH:-0}" ;;
@@ -112,6 +117,11 @@ grep -q "CREATE ROLE amberx LOGIN" "$T/fake/sql" && grep -qF "ALTER ROLE amberx 
   && grep -q "CREATE DATABASE amberx OWNER amberx" "$T/fake/sql" && grep -q "REVOKE ALL ON DATABASE amberx FROM PUBLIC" "$T/fake/sql" || fail "database SQL"
 grep -qi "drop \|axfdata" "$T/fake/sql" && fail "the database SQL drops something or names the console's database"
 ok "database: its own role and database, made by SQL on stdin; nothing dropped, the console's database not named"
+grep -q -- "-U axf -d amberx -v login=amberx\$" "$T/fake/walls" && grep -q "CREATE OR REPLACE FUNCTION amberx_admin.install" "$T/fake/walls" \
+  && grep -q "REVOKE ALL ON SCHEMA public FROM PUBLIC" "$T/fake/walls" || fail "the walls of the database were not set up as the Postgres admin with the login named"
+grep -qi "axfdata" "$T/fake/walls" && fail "the walls SQL names the console's database"
+[ "$(grep -n "amberx_admin.install" "$T/calls.log" | head -n1 | cut -d: -f1)" = "" ] || fail "the walls SQL is on a command line"
+ok "database walls: amberx-db-schema.sql on stdin as the Postgres admin, in the shell's own database, login named"
 for a in "[create]" "[--env-file]" "[$E]" "[--network]" "[coolify]" "[--restart]" "[unless-stopped]" "[--read-only]" "[--cap-drop]" "[ALL]" "[no-new-privileges]" \
   "[traefik.enable=true]" "[traefik.http.routers.devconsole.rule=Host(\`devconsole.amberxai.com\`)]" \
   "[traefik.http.routers.devconsole.tls.certresolver=letsencrypt]" "[traefik.http.services.devconsole.loadbalancer.server.port=7310]" \
@@ -153,7 +163,22 @@ cp "$E" "$T/env.before"; cp "$T/fake/sql" "$T/sql.before"
 inst -- || fail "re-run exited non-zero"
 cmp -s "$E" "$T/env.before" || fail "re-run changed the env file"
 cmp -s "$T/fake/sql" "$T/sql.before" || fail "re-run sent SQL again (the password would change under the running container)"
-ok "re-run: same env file, Postgres not touched again"
+[ "$(grep -c '^=== ' "$T/fake/walls")" = 2 ] || fail "a re-run did not set up the walls again (it is safe to run again and brings a new version in)"
+ok "re-run: same env file, the role and the database not touched again, the walls checked again"
+# a set-up Postgres refuses (a move that does not match): nothing is replaced
+before="$(cat "$T/fake/state")"; : > "$T/calls.log"
+if inst FAKE_WALLS_EXIT=3 --; then fail "the installer went on after the walls could not be set up"; fi
+grep -q "Nothing in it was changed and the running container was left as it is" "$T/out.log" || fail "a refused set-up is not said"
+[ "$(cat "$T/fake/state")" = "$before" ] && ! called "[create]" && ! called "[stop]" && ! called "[rm]" || fail "a refused set-up touched the running container"
+ok "walls refused by Postgres: said, and the running container left as it is"
+# a checkout that predates the walls (an older branch in the sandbox, a roll back): the shared tables are put back
+mv "$T/axf/framework/core/amberx-db-schema.sql" "$T/schema.away"; : > "$T/fake/sql"
+inst FAKE_WALLS=2 -- || fail "an install of a checkout without the walls exited non-zero"
+grep -q "SELECT amberx_admin.unwall();" "$T/fake/sql" && grep -q "predates the database walls" "$T/out.log" || fail "an older checkout did not get the shared tables back"
+: > "$T/fake/sql"; inst -- || fail "an older checkout on a database without walls exited non-zero"
+[ ! -s "$T/fake/sql" ] || fail "an older checkout on a database without walls sent SQL"
+mv "$T/schema.away" "$T/axf/framework/core/amberx-db-schema.sql"; inst -- || fail "back on this checkout the install exited non-zero"
+ok "a checkout that predates the walls: the shared tables are put back once, and the walls return with this one"
 inst -- --check || fail "--check on the running container failed"
 grep -q "lets a signed hub admin in and nobody else" "$T/out.log" || fail "--check does not prove who gets in"
 if inst FAKE_PROBE="200 200 200" -- --check; then fail "--check passed a container that lets everybody in"; fi
@@ -186,4 +211,32 @@ called "[build]" && called "[start]" || fail "--if-changed did not update a chan
 grep -q '"who":"update"' "$T/deploys.jsonl" || fail "the cron's deploy is not logged as an update"
 cmp -s "$E" "$T/env.before" || fail "the cron run changed the env file"
 ok "--if-changed: framework/core moved → rebuilt, restarted, logged as an update, env kept"
+# The file service (amberx-files@1): a checkout that has it gets a second container, on the internal network only, with
+# the one folder of files; the shell's own container still has no volume.
+mkdir -p "$T/axf/services/amberx-files"; touch "$T/axf/services/amberx-files/Dockerfile"
+cp "$DIR/deploy/amberx-files-backup.sh" "$T/axf/deploy/"
+FD="$T/files"; FB="$T/files-backups"
+inst DEVCONSOLE_FILES_DIR="$FD" DEVCONSOLE_FILES_BACKUPS="$FB" -- || fail "install with the file service exited non-zero"
+FE="$T/state/devconsole/files-env"
+grep -qx 'AMBERX_FILES_URL=http://devconsole-files:7311' "$E" && grep -Eq '^AMBERX_FILES_SECRET=[0-9a-f]{64}$' "$E" || fail "the file service's address and secret are not in the shell's env file"
+FS="$(sed -n 's/^AMBERX_FILES_SECRET=//p' "$E")"
+[ "$(stat -c %a "$FE")" = 600 ] && grep -qxF "AMBERX_FILES_SECRET=$FS" "$FE" && grep -qx 'AMBERX_FILES_ROOT=/data' "$FE" || fail "the file service's env file (0600, the same secret)"
+grep -qF -- "$FS" "$T/calls.log" "$T/out.log" && fail "the file service's secret is in a docker argument or the output"
+awk '/^=== docker/{if (keep) print buf; buf=""; keep=0; n=0} {buf=buf $0 "\n"} /^  \[/{n++; if (n==1 && $0!="  [create]") n=-1000} /^  \[devconsole-files\]$/{if (n>0) keep=1} END{if (keep) print buf}' "$T/calls.log" > "$T/files-create.log"
+for a in "[--network]" "[axf-data]" "[--read-only]" "[--cap-drop]" "[ALL]" "[no-new-privileges]" "[-v]" "[$FD:/data]" "[--env-file]" "[$FE]" "[devconsole-files:latest]"; do
+  grep -qxF -- "  $a" "$T/files-create.log" || fail "docker create of the file service: missing $a"
+done
+grep -qx '  \[-p\]\|  \[--publish\]\|  \[-e\]\|  \[--env\]' "$T/files-create.log" && fail "the file service publishes a port or passes -e"
+grep -q 'traefik' "$T/files-create.log" && fail "the file service has a route from outside"
+awk '/^=== docker/{if (keep) print buf; buf=""; keep=0; n=0} {buf=buf $0 "\n"} /^  \[/{n++; if (n==1 && $0!="  [create]") n=-1000} /^  \[devconsole:latest\]$/{if (n>0) keep=1} END{if (keep) print buf}' "$T/calls.log" > "$T/shell-create.log"
+[ -s "$T/shell-create.log" ] || fail "the shell's container was not created"
+grep -qx '  \[-v\]\|  \[--volume\]\|  \[--mount\]\|  \[--tmpfs\]' "$T/shell-create.log" && fail "the shell's container got a volume"
+[ -d "$FD" ] && [ "$(stat -c %a "$FD")" = 700 ] && [ -d "$FB" ] || fail "the folder of files / of backups"
+ok "file service: its own container on axf-data only, no port, no route, read-only but the one folder of files; the shell still has no volume"
+grep -q "^30 3 \* \* \* root AMBERX_FILES_VOLUME=$FD AMBERX_FILES_BACKUPS=$FB AMBERX_FILES_DUMP_CMD='docker exec axf-data-db pg_dump -U axf -d amberx' bash $T/axf/deploy/amberx-files-backup.sh" "$T/cron/devconsole-files" || fail "the nightly backup of files and records is not in cron"
+ok "cron: every night the records and the files are backed up together"
+inst DEVCONSOLE_FILES_DIR="$FD" DEVCONSOLE_FILES_BACKUPS="$FB" -- || fail "re-run with the file service exited non-zero"
+[ "$(sed -n 's/^AMBERX_FILES_SECRET=//p' "$E")" = "$FS" ] || fail "a re-run made a new secret for the file service"
+ok "re-run: the file service's secret is kept"
+
 echo "✓ install-devconsole dry run: $N checks"

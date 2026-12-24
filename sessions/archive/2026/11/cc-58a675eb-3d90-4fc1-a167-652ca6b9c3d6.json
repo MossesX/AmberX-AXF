@@ -1,0 +1,83 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-58a675eb-3d90-4fc1-a167-652ca6b9c3d6",
+ "source": "claude-code",
+ "sessionId": "58a675eb-3d90-4fc1-a167-652ca6b9c3d6",
+ "project": "other",
+ "title": "# Let Claude send builds to emergency: step s2 Build claude-emergency-access (Pipeline 2.0), step s2 of 6. Model Fable.…",
+ "startedAt": "2026-11-27T06:21:23.259Z",
+ "endedAt": "2026-11-27T06:23:28.835Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/claude-emergency-access--s2",
+  "repo": "",
+  "branch": "claude/claude-emergency-access--s2"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-27T06:21:23.384Z",
+   "kind": "prompt",
+   "text": "# Let Claude send builds to emergency: step s2 Build claude-emergency-access (Pipeline 2.0), step s2 of 6. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/claude-emergency-access--s2 (already cut from main) · branch claude/claude-emergency-access--s2. ## Your step CLI side of the same contract. In apps/console-web/plugins/build-orchestrator/pipeline.mjs, make the emergency command (`pipeline.mjs emergency <id>`, or whatever the existing emergency verb is) usable by a Claude session: accept `--reason \"…\"` (required when run from a session: CLAUDECODE / AXF_SURFACE…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 24,
+    "output": 11837,
+    "cacheRead": 463020,
+    "cacheWrite": 56112,
+    "thinking": 2372
+   },
+   "costUsd": 1.4092,
+   "costEstimated": false,
+   "seconds": 124,
+   "tools": {
+    "Grep": 3,
+    "Bash": 11
+   },
+   "commands": 11,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:build-orchestrator"
+   ],
+   "output": "Step s2 is done and pushed: `pipeline.mjs emergency <id> [--reason \"…\"] [--asked-by name]` now works from a Claude session (commit `3e2049e52` on `claude/claude-emergency-access--s2`). One thing does not work until s1 merges: the build stores only `{ at, by }`. The store's normaliser on this branch…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:build-orchestrator"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 24,
+  "output": 11837,
+  "cacheRead": 463020,
+  "cacheWrite": 56112,
+  "thinking": 2372,
+  "costUsd": 1.4092,
+  "costEstimated": false,
+  "toolCalls": 14,
+  "commands": 11,
+  "filesTouched": 0,
+  "reportedUsd": 1.4641
+ },
+ "ingestedAt": "2026-11-27T06:23:29.485Z"
+}

@@ -37,10 +37,13 @@ import {
 } from './amberx-desktop';
 import { ENGINE_HOST, type EngineHost } from './amberx-engines';
 import type { AmberxDb } from './amberx-db';
+import type { AmberxFiles, OwnerFiles } from './amberx-files';
 import { AUTH_COMMANDS, AUTH_WHERE, type AmberxAuth, type AuthPerson, type AuthState } from './amberx-auth';
 
 // The database is its own file; the shell hands its types on, so the plugin loader reaches it through the shell.
 export type { AmberxDb, AmberxSql, DbStore } from './amberx-db';
+// The same for the file store: a plugin's contract names its files through the shell.
+export type { OwnerFiles } from './amberx-files';
 
 export const SHELL_FRAME = 'amberx-shell@1';
 /** The shell's own id: the owner of the desktop and its commands. No app or plugin may take it. */
@@ -117,6 +120,11 @@ export interface ShellContext {
   readonly engines: EngineHost;
   /** its own part of the store on axHub; every call answers `not_available` when there is no store */
   readonly store: ShellStore;
+  /**
+   * its own photos, videos and files (amberx-files@1): walled off like its store, the bytes on axHub's file service.
+   * Every call answers `not_available` when the host has no file store.
+   */
+  readonly files: OwnerFiles;
   /** who is signed in, as axHub says: the shell's sign-in is every app's, so an app never asks for one of its own */
   user(): AuthPerson | null;
   /** run any registered command (its own or another's) */
@@ -208,7 +216,9 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /* ================================================================== the shell */
 
-export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreSource; engines?: EngineHost; auth?: AmberxAuth | null } = {}): AmberxShell {
+const OWNER_FILES_CALLS: readonly string[] = Object.freeze(['begin', 'resume', 'send', 'finish', 'put', 'get', 'list', 'update', 'bytes', 'link', 'preview', 'delete', 'restore', 'purge', 'emptyTrash', 'grant', 'revoke', 'grants', 'shared', 'usage']);
+
+export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreSource; engines?: EngineHost; auth?: AmberxAuth | null; /** the file store, asked for when it is used (it is made after the shell) */ files?: () => AmberxFiles | null | undefined } = {}): AmberxShell {
   const engines = o.engines ?? ENGINE_HOST;
   const db = o.db ?? null;
   const auth = o.auth ?? null;
@@ -260,8 +270,25 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
     for (const l of [...(listeners.get(event) ?? [])]) { try { l.fn(data); } catch { /* a listener's own trouble */ } }
   };
 
+  /** One owner's files, looked up when they are used: the owner is fixed here, so an app or plugin cannot name another. */
+  const filesOf = (owner: string): OwnerFiles => new Proxy({} as OwnerFiles, {
+    get: (_t, key) => {
+      if (key === 'owner') return owner;
+      // what one owner's files can do, and nothing else of the store (not another owner's, not the store's own)
+      if (typeof key !== 'string' || !OWNER_FILES_CALLS.includes(key)) return undefined;
+      return (...args: unknown[]) => {
+        const all = o.files?.();
+        if (!all) return Promise.reject(new ShellError('not_available', `${owner}: the file store on axHub is not available here`));
+        const mine = all.of(owner) as unknown as Record<string, (...a: unknown[]) => unknown>;
+        if (typeof mine[key] !== 'function') throw new ShellError('invalid', `files.${key} is not something the file store does`);
+        return mine[key]!(...args);
+      };
+    },
+  });
+
   const contextOf = (id: string): ShellContext => Object.freeze({
     id, engines, store: storeOf(id === SHELL_ID ? SHELL_STORE_OWNER : `plugins/${id}`),
+    files: filesOf(id === SHELL_ID ? SHELL_STORE_OWNER : `plugins/${id}`),
     user: () => auth?.person() ?? null,
     run: (command: string, args?: Record<string, unknown>) => run(command, args),
     on: (event: string, fn: (data: unknown) => void) => on(id, event, fn),

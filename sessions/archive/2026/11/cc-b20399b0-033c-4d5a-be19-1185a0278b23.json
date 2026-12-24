@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-b20399b0-033c-4d5a-be19-1185a0278b23",
+ "source": "claude-code",
+ "sessionId": "b20399b0-033c-4d5a-be19-1185a0278b23",
+ "project": "other",
+ "title": "# Lander fallback: combine step branches and land through a fresh PR: step s7 Build lander-fallback (Pipeline 2.0), ste…",
+ "startedAt": "2026-11-29T04:13:48.559Z",
+ "endedAt": "2026-11-29T04:14:12.135Z",
+ "minutes": 0,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/lander-fallback--s7",
+  "repo": "",
+  "branch": "claude/lander-fallback--s7"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-29T04:13:48.611Z",
+   "kind": "prompt",
+   "text": "# Lander fallback: combine step branches and land through a fresh PR: step s7 Build lander-fallback (Pipeline 2.0), step s7 of 8. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/lander-fallback--s7 (already cut from main) · branch claude/lander-fallback--s7. ## Your step Show fallback landing attempts on the build in the builds plugin UI (apps/console-web/plugins/builds/, on the framework's existing components). On the build detail view add a 'Landing fallback' section that reads landerFallback from the build record: {attempts:[{n, at, reason, stage, ok, branch, …",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 8,
+    "output": 1557,
+    "cacheRead": 61263,
+    "cacheWrite": 8533,
+    "thinking": 219
+   },
+   "costUsd": 0.1999,
+   "costEstimated": false,
+   "seconds": 23,
+   "tools": {
+    "Bash": 3
+   },
+   "commands": 3,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s7 was already committed and pushed by an earlier run of this session (`fc1cb8c5b`, local and `origin/claude/lander-fallback--s7` match), so I verified it rather than redoing it. - **Section:** the build detail has a \"Landing fallback\" section listing every attempt, newest first, with all the …"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 8,
+  "output": 1557,
+  "cacheRead": 61263,
+  "cacheWrite": 8533,
+  "thinking": 219,
+  "costUsd": 0.1999,
+  "costEstimated": false,
+  "toolCalls": 3,
+  "commands": 3,
+  "filesTouched": 0,
+  "reportedUsd": 0.2111
+ },
+ "ingestedAt": "2026-11-29T04:14:12.542Z"
+}

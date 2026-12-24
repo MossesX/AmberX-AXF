@@ -1,0 +1,86 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-437dbeb9-6d10-447c-b11d-9d737a0fc92b",
+ "source": "claude-code",
+ "sessionId": "437dbeb9-6d10-447c-b11d-9d737a0fc92b",
+ "project": "other",
+ "title": "# Build: fix-builds-open-their-draft-pr-their-own ## Brett said (verbatim) At: 2026-12-01T03:30:58.883Z > Fix problems …",
+ "startedAt": "2026-12-01T11:21:04.953Z",
+ "endedAt": "2026-12-01T11:23:06.738Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/fix-builds-open-their-draft-pr-their-own",
+  "repo": "",
+  "branch": "claude/fix-builds-open-their-draft-pr-their-own"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-01T11:21:05.098Z",
+   "kind": "prompt",
+   "text": "# Build: fix-builds-open-their-draft-pr-their-own ## Brett said (verbatim) At: 2026-12-01T03:30:58.883Z > Fix problems yourself; never leave something broken. Never fix CI failures by hand: hand them to a fix session or fix build. (Brett, standing overnight rules, Nov 30 2026) ## What to build Continue build \"Fix builds open their draft PR on their own fix branch\" (fix-builds-open-their-draft-pr-their-own) — Phase 2, model Opus. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-12-01 03:30): \"Fix problems yourself; never leave some…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 34,
+    "output": 5868,
+    "cacheRead": 433945,
+    "cacheWrite": 30671,
+    "thinking": 1023
+   },
+   "costUsd": 0.358,
+   "costEstimated": false,
+   "seconds": 121,
+   "tools": {
+    "Bash": 14,
+    "Read": 2,
+    "Edit": 3
+   },
+   "commands": 14,
+   "files": [
+    "/root/axf-builds/fix-builds-open-their-draft-pr-their-own/apps/console-web/plugins/build-orchestrator/pipeline2.mjs",
+    "/root/axf-builds/fix-builds-open-their-draft-pr-their-own/apps/console-web/plugins/build-orchestrator/test/p2-sync.test.mjs"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "s2 is done. I found and fixed one more way fix builds could still break; the commit is pushed to the branch and the step is ticked. **What was wrong:** s1 moved a fix build's draft PR onto its own `fix/<build>-<n>` branch. Its notes say that branch never gets the empty `[skip ci]` start commit, but…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/fix-builds-open-their-draft-pr-their-own/apps/console-web/plugins/build-orchestrator/pipeline2.mjs",
+  "/root/axf-builds/fix-builds-open-their-draft-pr-their-own/apps/console-web/plugins/build-orchestrator/test/p2-sync.test.mjs"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 34,
+  "output": 5868,
+  "cacheRead": 433945,
+  "cacheWrite": 30671,
+  "thinking": 1023,
+  "costUsd": 0.358,
+  "costEstimated": false,
+  "toolCalls": 19,
+  "commands": 14,
+  "filesTouched": 2,
+  "reportedUsd": 0.4497
+ },
+ "ingestedAt": "2026-12-01T11:23:07.173Z"
+}

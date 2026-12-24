@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-7e9764c8-d418-4d5e-ac1c-2f4ef0895cd5",
+ "source": "claude-code",
+ "sessionId": "7e9764c8-d418-4d5e-ac1c-2f4ef0895cd5",
+ "project": "other",
+ "title": "# Archive and build detail reach rows tagged all; clear ghost B-3522: step s2 Build archive-build-detail-reach-rows-tag…",
+ "startedAt": "2026-12-08T12:01:12.538Z",
+ "endedAt": "2026-12-08T12:02:09.643Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/archive-build-detail-reach-rows-tagged--s2",
+  "repo": "",
+  "branch": "claude/archive-build-detail-reach-rows-tagged--s2"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-08T12:01:12.611Z",
+   "kind": "prompt",
+   "text": "# Archive and build detail reach rows tagged all; clear ghost B-3522: step s2 Build archive-build-detail-reach-rows-tagged (Pipeline 2.0), step s2 of 9. Model Opus. You run headless; nobody is watching. Worktree: /root/axf-builds/archive-build-detail-reach-rows-tagged--s2 (already cut from main) · branch claude/archive-build-detail-reach-rows-tagged--s2. ## Your step Python side of the one lookup and the one active query. Add apps/console-web/server/build_lookup.py (new) with find_build(id_or_number) (whole table, any profile tag, 'all' counts as every profile) and active_rows(profile=None, p…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 22,
+    "output": 3347,
+    "cacheRead": 204911,
+    "cacheWrite": 19776,
+    "thinking": 650
+   },
+   "costUsd": 0.2067,
+   "costEstimated": false,
+   "seconds": 56,
+   "tools": {
+    "Bash": 10
+   },
+   "commands": 10,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s2 is done and ticked. The code was already committed and pushed from an earlier session (commit `0efba0022`, branch matches origin), so I checked it and changed nothing. **What's in it:** - **One lookup:** the new `build_lookup.py` has `find_build` (finds a build by id or number in any profil…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 22,
+  "output": 3347,
+  "cacheRead": 204911,
+  "cacheWrite": 19776,
+  "thinking": 650,
+  "costUsd": 0.2067,
+  "costEstimated": false,
+  "toolCalls": 10,
+  "commands": 10,
+  "filesTouched": 0,
+  "reportedUsd": 0.2662
+ },
+ "ingestedAt": "2026-12-08T12:02:10.315Z"
+}

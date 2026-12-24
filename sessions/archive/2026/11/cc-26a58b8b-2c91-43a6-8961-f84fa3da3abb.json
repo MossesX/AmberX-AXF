@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-26a58b8b-2c91-43a6-8961-f84fa3da3abb",
+ "source": "claude-code",
+ "sessionId": "26a58b8b-2c91-43a6-8961-f84fa3da3abb",
+ "project": "other",
+ "title": "# Fix: step-finish jams the pipeline lock (false failures, reruns): step s3 Build fix-step-exit-lock-jam (Pipeline 2.0)…",
+ "startedAt": "2026-11-28T21:32:28.068Z",
+ "endedAt": "2026-11-28T21:35:29.575Z",
+ "minutes": 3,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/fix-step-exit-lock-jam--s3",
+  "repo": "",
+  "branch": "claude/fix-step-exit-lock-jam--s3"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T21:32:28.231Z",
+   "kind": "prompt",
+   "text": "# Fix: step-finish jams the pipeline lock (false failures, reruns): step s3 Build fix-step-exit-lock-jam (Pipeline 2.0), step s3 of 5. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/fix-step-exit-lock-jam--s3 (already cut from main) · branch claude/fix-step-exit-lock-jam--s3. ## Your step Make the main dispatcher tick get the lock fairly. Edit only the tick launcher: the cron, systemd or shell script that runs the full tick under `flock -w 120 /run/axf-pipeline.lock` (locate it by grepping for `flock -w 120`; do not edit pipeline.mjs or the step-exit launcher). …",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 18,
+    "output": 4454,
+    "cacheRead": 163138,
+    "cacheWrite": 19668,
+    "thinking": 1460
+   },
+   "costUsd": 0.5096,
+   "costEstimated": false,
+   "seconds": 181,
+   "tools": {
+    "Bash": 8
+   },
+   "commands": 8,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s3 was already committed and pushed by an earlier session (`36242d2bc`, branch in sync with origin). I added no code this run, but one of my checks went wrong: I started a real dispatcher tick outside the lock by accident. **The mistake** - This session's environment already has `AXF_PIPELINE_…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 18,
+  "output": 4454,
+  "cacheRead": 163138,
+  "cacheWrite": 19668,
+  "thinking": 1460,
+  "costUsd": 0.5096,
+  "costEstimated": false,
+  "toolCalls": 8,
+  "commands": 8,
+  "filesTouched": 0,
+  "reportedUsd": 0.5256
+ },
+ "ingestedAt": "2026-11-28T21:35:30.001Z"
+}

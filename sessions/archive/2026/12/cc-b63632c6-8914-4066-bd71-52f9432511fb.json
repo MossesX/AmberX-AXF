@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-b63632c6-8914-4066-bd71-52f9432511fb",
+ "source": "claude-code",
+ "sessionId": "b63632c6-8914-4066-bd71-52f9432511fb",
+ "project": "other",
+ "title": "# Fix CI: Overlay drop-down: mic mute, call record, background video and audio recorders (fix attempt 1) Fix build `fix…",
+ "startedAt": "2026-12-06T12:46:54.464Z",
+ "endedAt": "2026-12-06T12:52:05.404Z",
+ "minutes": 5,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/fix-overlay-drop-down-mic-mute-call",
+  "repo": "",
+  "branch": "fix/overlay-drop-down-mic-mute-call"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-06T12:46:54.511Z",
+   "kind": "prompt",
+   "text": "# Fix CI: Overlay drop-down: mic mute, call record, background video and audio recorders (fix attempt 1) Fix build `fix-overlay-drop-down-mic-mute-call` for build `overlay-drop-down-mic-mute-call-record` (PR #1120). You run headless on Fable; nobody is watching. Brett's rule (Nov 30 2026, verbatim): \"a build runs CI once. If that CI fails, the lander does NOT push fixes onto the build own branch and rerun CI there. Instead a fix session makes the fix as its own small PR (its own branch off main, only the fix), runs CI once on that, and merges it by itself. Then the original build lands on top…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 60,
+    "output": 16318,
+    "cacheRead": 1300922,
+    "cacheWrite": 65352,
+    "thinking": 4930
+   },
+   "costUsd": 1.9588,
+   "costEstimated": false,
+   "seconds": 309,
+   "tools": {
+    "Bash": 31
+   },
+   "commands": 31,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Fix is pushed to `fix/overlay-drop-down-mic-mute-call` (head `6a083b4c9`). Both red checks pass on the branch as it stands; the full CI jobs were not run locally. **What broke** - **Web Dev Console job:** the build added the Overlay menu page toolbar but not its phrases in `framework/spec/fixtures/…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 60,
+  "output": 16318,
+  "cacheRead": 1300922,
+  "cacheWrite": 65352,
+  "thinking": 4930,
+  "costUsd": 1.9588,
+  "costEstimated": false,
+  "toolCalls": 31,
+  "commands": 31,
+  "filesTouched": 0,
+  "reportedUsd": 1.959
+ },
+ "ingestedAt": "2026-12-06T12:52:05.810Z"
+}

@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-781bbd44-f9e3-4a18-9821-c6f8dbba5a50",
+ "source": "claude-code",
+ "sessionId": "781bbd44-f9e3-4a18-9821-c6f8dbba5a50",
+ "project": "other",
+ "title": "# Lander: merge the original right after its fix lands, smoke test, revert on break: step s8 Build lander-merge-the-ori…",
+ "startedAt": "2026-12-03T13:10:10.881Z",
+ "endedAt": "2026-12-03T13:16:32.895Z",
+ "minutes": 6,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/lander-merge-the-original-right--6tgq--s8",
+  "repo": "",
+  "branch": "claude/lander-merge-the-original-right--6tgq--s8"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-03T13:10:10.966Z",
+   "kind": "prompt",
+   "text": "# Lander: merge the original right after its fix lands, smoke test, revert on break: step s8 Build lander-merge-the-original-right--6tgq (Pipeline 2.0), step s8 of 11. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/lander-merge-the-original-right--6tgq--s8 (already cut from main) · branch claude/lander-merge-the-original-right--6tgq--s8. ## Your step Update gate-rules@1 for the verdict change: `fixed-by-pr` now means the original merges right after its green fix PR with no CI run on it; add the post-merge smoke as a named gate step (`post-merge-smoke`, with a se…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 58,
+    "output": 33118,
+    "cacheRead": 2604211,
+    "cacheWrite": 119534,
+    "thinking": 6466
+   },
+   "costUsd": 3.8018,
+   "costEstimated": false,
+   "seconds": 381,
+   "tools": {
+    "Bash": 29,
+    "Read": 3
+   },
+   "commands": 29,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s8 is done and pushed on `claude/lander-merge-the-original-right--6tgq--s8` (commit `14a5cef06`). `check-gate-rules` passes with 56 checks, and the gate plugin's Node and Python tests and the lander's ci-skip and fix-pr tests pass too. - **`fixed-by-pr`**: with `fixedBy.afterFix: true` the ori…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 58,
+  "output": 33118,
+  "cacheRead": 2604211,
+  "cacheWrite": 119534,
+  "thinking": 6466,
+  "costUsd": 3.8018,
+  "costEstimated": false,
+  "toolCalls": 32,
+  "commands": 29,
+  "filesTouched": 0,
+  "reportedUsd": 3.7586
+ },
+ "ingestedAt": "2026-12-03T13:16:33.426Z"
+}

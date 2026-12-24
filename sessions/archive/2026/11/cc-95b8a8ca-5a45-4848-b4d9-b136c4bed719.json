@@ -1,0 +1,86 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-95b8a8ca-5a45-4848-b4d9-b136c4bed719",
+ "source": "claude-code",
+ "sessionId": "95b8a8ca-5a45-4848-b4d9-b136c4bed719",
+ "project": "other",
+ "title": "# Build profiles manager (browse, view, create, edit, switch, duplicate, merge, move builds, archive, delete/restore, c…",
+ "startedAt": "2026-11-28T10:42:43.084Z",
+ "endedAt": "2026-11-28T10:53:05.135Z",
+ "minutes": 10,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/profile-manager--s1",
+  "repo": "",
+  "branch": "claude/profile-manager--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T10:42:43.179Z",
+   "kind": "prompt",
+   "text": "# Build profiles manager (browse, view, create, edit, switch, duplicate, merge, move builds, archive, delete/restore, cleanup): step s1 Build profile-manager (Pipeline 2.0), step s1 of 5. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/profile-manager--s1 (already cut from main) · branch claude/profile-manager--s1. ## Your step profiles.mjs: stats per profile (builds by status, pending, queue, cost spent/left, last activity), update colour/icon, duplicate, merge, move-builds, archive/unarchive, remove→restorable, restore, owner-only purge; cleanup scan + fix; tes…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 66,
+    "output": 47714,
+    "cacheRead": 2980334,
+    "cacheWrite": 125470,
+    "thinking": 10119
+   },
+   "costUsd": 4.7003,
+   "costEstimated": false,
+   "seconds": 619,
+   "tools": {
+    "Bash": 34
+   },
+   "commands": 34,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:profile-manager",
+    "plugin:activity",
+    "other:profile-manager"
+   ],
+   "output": "Step s1 is done and pushed on `claude/profile-manager--s1` (commit `71d092b02`). The new check passes 18/18 on a scratch store, but it is not wired into CI yet. What `profiles.mjs` now does: - **Stats per profile**: builds by status, pending items, queue steps, steps done and left, cost spent, cost…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:profile-manager",
+  "plugin:activity",
+  "other:profile-manager"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 66,
+  "output": 47714,
+  "cacheRead": 2980334,
+  "cacheWrite": 125470,
+  "thinking": 10119,
+  "costUsd": 4.7003,
+  "costEstimated": false,
+  "toolCalls": 34,
+  "commands": 34,
+  "filesTouched": 0,
+  "reportedUsd": 4.5127
+ },
+ "ingestedAt": "2026-11-28T10:53:05.776Z"
+}

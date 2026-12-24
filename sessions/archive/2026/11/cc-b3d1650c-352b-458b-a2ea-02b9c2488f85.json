@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-b3d1650c-352b-458b-a2ea-02b9c2488f85",
+ "source": "claude-code",
+ "sessionId": "b3d1650c-352b-458b-a2ea-02b9c2488f85",
+ "project": "other",
+ "title": "# Rebuild fresh on main: hide any asset (toolbars, tab groups, banners) + see what's hidden: step s11 Build rebuild-fre…",
+ "startedAt": "2026-11-25T06:41:44.123Z",
+ "endedAt": "2026-11-25T06:45:33.763Z",
+ "minutes": 4,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/rebuild-fresh-main-hide-any-asset--s11",
+  "repo": "",
+  "branch": "claude/rebuild-fresh-main-hide-any-asset--s11"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-25T06:41:44.187Z",
+   "kind": "prompt",
+   "text": "# Rebuild fresh on main: hide any asset (toolbars, tab groups, banners) + see what's hidden: step s11 Build rebuild-fresh-main-hide-any-asset (Pipeline 2.0), step s11 of 16. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/rebuild-fresh-main-hide-any-asset--s11 (already cut from main) · branch claude/rebuild-fresh-main-hide-any-asset--s11. ## Your step MCP + console actions: add the tools hidden_assets_list, hidden_assets_hide, hidden_assets_unhide and hidden_assets_unhide_all, plus console actions chrome.hide / chrome.unhide / chrome.unhideAll / chrome.hidden. De…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 26,
+    "output": 5202,
+    "cacheRead": 350167,
+    "cacheWrite": 29589,
+    "thinking": 716
+   },
+   "costUsd": 0.7178,
+   "costEstimated": false,
+   "seconds": 228,
+   "tools": {
+    "Bash": 12
+   },
+   "commands": 12,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s11 is done and pushed: commit `cd4cfc01e` on `claude/rebuild-fresh-main-hide-any-asset--s11`, level with origin. An earlier run of this step made the commit; this session only verified it and changed nothing. - **MCP tools:** `hidden_assets_list`, `hidden_assets_hide`, `hidden_assets_unhide` …"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 26,
+  "output": 5202,
+  "cacheRead": 350167,
+  "cacheWrite": 29589,
+  "thinking": 716,
+  "costUsd": 0.7178,
+  "costEstimated": false,
+  "toolCalls": 12,
+  "commands": 12,
+  "filesTouched": 0,
+  "reportedUsd": 0.7517
+ },
+ "ingestedAt": "2026-11-25T06:45:34.301Z"
+}

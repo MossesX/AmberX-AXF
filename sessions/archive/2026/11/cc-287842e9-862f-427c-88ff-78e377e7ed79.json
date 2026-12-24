@@ -1,0 +1,80 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-287842e9-862f-427c-88ff-78e377e7ed79",
+ "source": "claude-code",
+ "sessionId": "287842e9-862f-427c-88ff-78e377e7ed79",
+ "project": "other",
+ "title": "You are the AmberX AXF build orchestrator. Split the build below into small steps a headless Claude Code session does o…",
+ "startedAt": "2026-11-16T22:54:15.938Z",
+ "endedAt": "2026-11-16T22:55:37.930Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/opt/axf",
+  "repo": "",
+  "branch": "main"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-16T22:54:38.972Z",
+   "kind": "prompt",
+   "text": "You are the AmberX AXF build orchestrator. Split the build below into small steps a headless Claude Code session does one after another in one repo checkout. Steps are checkpoints inside ONE session, not separate launches: the session works through them in order, commits and ticks each one as it finishes it, so nothing is lost if it dies; no step gets its own prompt or relaunch. Small steps cost nothing extra, so cut fine. Rules: every step 10 minutes or less, with an estimate; 3 to 40 steps; each step is one concrete piece of work naming the files or folders it touches and ending in somethin…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 2,
+    "output": 6532,
+    "cacheRead": 7619,
+    "cacheWrite": 48385,
+    "thinking": 1427
+   },
+   "costUsd": 0.3741,
+   "costEstimated": false,
+   "seconds": 58,
+   "tools": {},
+   "commands": 0,
+   "files": [],
+   "changeIds": [
+    "chg-20261116-a058ddd0e1"
+   ],
+   "features": [],
+   "output": "{\"steps\":[{\"text\":\"Write the icon map address contract (icon-map@1). Every icon spot (icon, badge, app icon) gets a stable address in the form app/screen/spot, plus its kind and a default glyph. Add or extend the icon-map and icon-pack entries in asset-types.json, regenerate the JSON Schemas, and w…"
+  }
+ ],
+ "files": [],
+ "changeIds": [
+  "chg-20261116-a058ddd0e1"
+ ],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 2,
+  "output": 6532,
+  "cacheRead": 7619,
+  "cacheWrite": 48385,
+  "thinking": 1427,
+  "costUsd": 0.3741,
+  "costEstimated": false,
+  "toolCalls": 0,
+  "commands": 0,
+  "filesTouched": 0,
+  "reportedUsd": 0.5193
+ },
+ "ingestedAt": "2026-11-16T22:55:38.366Z"
+}

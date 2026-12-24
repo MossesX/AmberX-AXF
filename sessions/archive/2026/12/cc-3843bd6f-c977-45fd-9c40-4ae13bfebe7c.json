@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-3843bd6f-c977-45fd-9c40-4ae13bfebe7c",
+ "source": "claude-code",
+ "sessionId": "3843bd6f-c977-45fd-9c40-4ae13bfebe7c",
+ "project": "other",
+ "title": "# X Gallery mockup at demo.amberxai.com: step s1 Build x-gallery-mockup-at-demo-amberxai-com (Pipeline 2.0), step s1 of…",
+ "startedAt": "2026-12-04T03:01:59.723Z",
+ "endedAt": "2026-12-04T03:07:06.850Z",
+ "minutes": 5,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/x-gallery-mockup-at-demo-amberxai-com--s1",
+  "repo": "",
+  "branch": "claude/x-gallery-mockup-at-demo-amberxai-com--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-04T03:01:59.849Z",
+   "kind": "prompt",
+   "text": "# X Gallery mockup at demo.amberxai.com: step s1 Build x-gallery-mockup-at-demo-amberxai-com (Pipeline 2.0), step s1 of 15. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/x-gallery-mockup-at-demo-amberxai-com--s1 (already cut from main) · branch claude/x-gallery-mockup-at-demo-amberxai-com--s1. ## Your step Scaffold the mockup app in apps/xgallery-mockup with `axf init` (react-ts template, baked src/axf, project.manifest.json named xgallery-mockup, static build only: no server, no API calls). Write the shell in src/App.tsx + src/shell/: hash router that discover…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 36,
+    "output": 7261,
+    "cacheRead": 543644,
+    "cacheWrite": 35181,
+    "thinking": 678
+   },
+   "costUsd": 0.9392,
+   "costEstimated": false,
+   "seconds": 306,
+   "tools": {
+    "Bash": 16,
+    "Read": 2
+   },
+   "commands": 16,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s1 is done: the scaffold and shell in `apps/xgallery-mockup` are committed and pushed on `claude/x-gallery-mockup-at-demo-amberxai-com--s1` (commit `de8efd980`), the step is ticked and the branch is linked to the build. An earlier session had already committed and pushed the work; this session…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 36,
+  "output": 7261,
+  "cacheRead": 543644,
+  "cacheWrite": 35181,
+  "thinking": 678,
+  "costUsd": 0.9392,
+  "costEstimated": false,
+  "toolCalls": 18,
+  "commands": 16,
+  "filesTouched": 0,
+  "reportedUsd": 0.9624
+ },
+ "ingestedAt": "2026-12-04T03:07:07.810Z"
+}

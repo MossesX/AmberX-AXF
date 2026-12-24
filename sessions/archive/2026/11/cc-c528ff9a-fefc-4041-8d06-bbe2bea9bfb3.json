@@ -1,0 +1,87 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-c528ff9a-fefc-4041-8d06-bbe2bea9bfb3",
+ "source": "claude-code",
+ "sessionId": "c528ff9a-fefc-4041-8d06-bbe2bea9bfb3",
+ "project": "other",
+ "title": "# Build: full-voice-api-control-type-fields-press ## Brett said (verbatim) At: 2026-11-13T17:39:25.266Z > the most impo…",
+ "startedAt": "2026-11-13T17:41:59.006Z",
+ "endedAt": "2026-11-13T18:20:22.799Z",
+ "minutes": 38,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/full-voice-api-control-type-fields-press",
+  "repo": "",
+  "branch": "claude/full-voice-api-control-type-fields-press"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-13T17:41:59.112Z",
+   "kind": "prompt",
+   "text": "# Build: full-voice-api-control-type-fields-press ## Brett said (verbatim) At: 2026-11-13T17:39:25.266Z > the most important thing is full voice control for API so I can build, control absolutely everything, don't even have to touch the phone at all ## What to build Continue build \"Full voice and API control: type into fields, press buttons, approve hands-free\" (full-voice-api-control-type-fields-press) — Phase 1, model Opus. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-13 17:39): \"the most important thing is full voice con…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 244,
+    "output": 104306,
+    "cacheRead": 16742474,
+    "cacheWrite": 218671,
+    "thinking": 22238
+   },
+   "costUsd": 6.5289,
+   "costEstimated": false,
+   "seconds": 2303,
+   "tools": {
+    "Bash": 114,
+    "Grep": 1,
+    "Read": 8,
+    "Write": 2
+   },
+   "commands": 114,
+   "files": [
+    "/root/axf-builds/full-voice-api-control-type-fields-press/framework/react/fieldControl.ts",
+    "/root/axf-builds/full-voice-api-control-type-fields-press/_claude/builds/reports/full-voice-api-control-type-fields-press.md"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "Phase 1 is done: all 8 steps are ticked, every step is pushed and PR #627 is linked to the build. Tests pass. **What you can do hands-free now** - **Fill in any form by voice or API.** Every field and button on the screen or dialog in front can now be typed into, picked or pressed: text boxes, drop…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/full-voice-api-control-type-fields-press/framework/react/fieldControl.ts",
+  "/root/axf-builds/full-voice-api-control-type-fields-press/_claude/builds/reports/full-voice-api-control-type-fields-press.md"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 244,
+  "output": 104306,
+  "cacheRead": 16742474,
+  "cacheWrite": 218671,
+  "thinking": 22238,
+  "costUsd": 6.5289,
+  "costEstimated": false,
+  "toolCalls": 125,
+  "commands": 114,
+  "filesTouched": 2,
+  "reportedUsd": 7.185
+ },
+ "ingestedAt": "2026-11-13T18:20:23.508Z"
+}

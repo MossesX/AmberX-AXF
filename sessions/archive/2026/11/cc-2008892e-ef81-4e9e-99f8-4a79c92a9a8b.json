@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-2008892e-ef81-4e9e-99f8-4a79c92a9a8b",
+ "source": "claude-code",
+ "sessionId": "2008892e-ef81-4e9e-99f8-4a79c92a9a8b",
+ "project": "other",
+ "title": "# Pipeline fixes: drop the 7 MB status file, Pending to one Queued, accounts, lander: step s3 Build pipeline-fixes-drop…",
+ "startedAt": "2026-11-28T09:12:20.476Z",
+ "endedAt": "2026-11-28T09:18:22.044Z",
+ "minutes": 6,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/pipeline-fixes-drop-7-mb-status-file--s3",
+  "repo": "",
+  "branch": "claude/pipeline-fixes-drop-7-mb-status-file--s3"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T09:12:20.591Z",
+   "kind": "prompt",
+   "text": "# Pipeline fixes: drop the 7 MB status file, Pending to one Queued, accounts, lander: step s3 Build pipeline-fixes-drop-7-mb-status-file (Pipeline 2.0), step s3 of 17. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/pipeline-fixes-drop-7-mb-status-file--s3 (already cut from main) · branch claude/pipeline-fixes-drop-7-mb-status-file--s3. ## Your step Define the single-Queued contract in framework/core/build-pipeline.mjs (build-pipeline@1): at most one build in status queued; promote() moves the oldest Pending build up when the queued build goes live; hold, cancel …",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 24,
+    "output": 34566,
+    "cacheRead": 626868,
+    "cacheWrite": 86255,
+    "thinking": 5934
+   },
+   "costUsd": 2.9635,
+   "costEstimated": false,
+   "seconds": 357,
+   "tools": {
+    "Bash": 12,
+    "Read": 1
+   },
+   "commands": 12,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s3 is done and pushed on `claude/pipeline-fixes-drop-7-mb-status-file--s3`: the single-Queued contract is in `framework/core/build-pipeline.mjs` with a 56-case fixture at `framework/spec/fixtures/build-pipeline.json`. Existing checks still pass (build-pipeline, build-pipeline-fill, done-means-…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 24,
+  "output": 34566,
+  "cacheRead": 626868,
+  "cacheWrite": 86255,
+  "thinking": 5934,
+  "costUsd": 2.9635,
+  "costEstimated": false,
+  "toolCalls": 13,
+  "commands": 12,
+  "filesTouched": 0,
+  "reportedUsd": 2.8883
+ },
+ "ingestedAt": "2026-11-28T09:18:22.870Z"
+}

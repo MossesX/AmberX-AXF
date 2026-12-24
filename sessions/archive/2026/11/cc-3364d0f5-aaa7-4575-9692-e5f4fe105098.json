@@ -1,0 +1,88 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-3364d0f5-aaa7-4575-9692-e5f4fe105098",
+ "source": "claude-code",
+ "sessionId": "3364d0f5-aaa7-4575-9692-e5f4fe105098",
+ "project": "other",
+ "title": "# Build: remove-molly-completely-delete-the-molly-add-on-bundle-from-agent-manager-the ## Brett said (verbatim) > ## Wh…",
+ "startedAt": "2026-11-16T23:27:15.869Z",
+ "endedAt": "2026-11-16T23:37:39.464Z",
+ "minutes": 10,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/remove-molly-completely-delete-the-molly-add-on-bundle-from-agent-manager-the",
+  "repo": "",
+  "branch": "claude/remove-molly-completely-delete-the-molly-add-on-bundle-from-agent-manager-the"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-16T23:27:15.923Z",
+   "kind": "prompt",
+   "text": "# Build: remove-molly-completely-delete-the-molly-add-on-bundle-from-agent-manager-the ## Brett said (verbatim) > ## What to build Continue build \"Remove Molly completely: delete the molly add-on bundle from agent-manager, the _offer_molly auto-install on start, the molly-guide plugin and anything that pops Molly up on load\" (remove-molly-completely-delete-the-molly-add-on-bundle-from-agent-manager-the) — Phase 1, model Opus. Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step t…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 72,
+    "output": 17276,
+    "cacheRead": 1362622,
+    "cacheWrite": 52966,
+    "thinking": 2517
+   },
+   "costUsd": 0.8831,
+   "costEstimated": false,
+   "seconds": 623,
+   "tools": {
+    "Bash": 34,
+    "Write": 1,
+    "Edit": 1
+   },
+   "commands": 34,
+   "files": [
+    "/root/axf-builds/remove-molly-completely-delete-the-molly-add-on-bundle-from-agent-manager-the/framework/spec/check-no-molly.mjs"
+   ],
+   "changeIds": [],
+   "features": [
+    "plugin:agent-manager"
+   ],
+   "output": "Molly is out of the console, and there's now a CI check that fails if she comes back. All 10 steps of this phase are ticked done. **What happened:** this branch had no commits, even though s1–s8 and s10 were already ticked. A build note says the actual removal was done together with another build o…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/remove-molly-completely-delete-the-molly-add-on-bundle-from-agent-manager-the/framework/spec/check-no-molly.mjs"
+ ],
+ "changeIds": [],
+ "features": [
+  "plugin:agent-manager"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 72,
+  "output": 17276,
+  "cacheRead": 1362622,
+  "cacheWrite": 52966,
+  "thinking": 2517,
+  "costUsd": 0.8831,
+  "costEstimated": false,
+  "toolCalls": 36,
+  "commands": 34,
+  "filesTouched": 1,
+  "reportedUsd": 1.0421
+ },
+ "ingestedAt": "2026-11-16T23:37:39.828Z"
+}

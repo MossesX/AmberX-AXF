@@ -1,0 +1,94 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-5ffe1a95-5305-4fa5-9879-ae410d065e4d",
+ "source": "claude-code",
+ "sessionId": "5ffe1a95-5305-4fa5-9879-ae410d065e4d",
+ "project": "other",
+ "title": "# Build: expected-state-watchdog-vps-only-what ## Brett said (verbatim) > ## What to build Continue build \"Expected-sta…",
+ "startedAt": "2026-11-30T03:44:30.604Z",
+ "endedAt": "2026-11-30T03:55:48.414Z",
+ "minutes": 11,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/expected-state-watchdog-vps-only-what",
+  "repo": "",
+  "branch": "claude/expected-state-watchdog-vps-only-what"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-30T03:44:30.709Z",
+   "kind": "prompt",
+   "text": "# Build: expected-state-watchdog-vps-only-what ## Brett said (verbatim) > ## What to build Continue build \"Expected-state watchdog on the VPS: only what Brett approved may run\" (expected-state-watchdog-vps-only-what) [Pipeline] — Phase 1, model Fable. Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; the switch is recorded on the build. Never launch a step…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 98,
+    "output": 63051,
+    "cacheRead": 4749978,
+    "cacheWrite": 151322,
+    "thinking": 11588
+   },
+   "costUsd": 6.2324,
+   "costEstimated": false,
+   "seconds": 677,
+   "tools": {
+    "Bash": 48,
+    "Write": 6,
+    "Edit": 1
+   },
+   "commands": 48,
+   "files": [
+    "/root/axf-builds/expected-state-watchdog-vps-only-what/deploy/expected-state/expected-state-core.mjs",
+    "/root/axf-builds/expected-state-watchdog-vps-only-what/deploy/expected-state/seed.json",
+    "/root/axf-builds/expected-state-watchdog-vps-only-what/deploy/expected-state/expected-state.mjs",
+    "/root/axf-builds/expected-state-watchdog-vps-only-what/apps/console-web/plugins/build-orchestrator/server/expected_state.py",
+    "/root/axf-builds/expected-state-watchdog-vps-only-what/deploy/expected-state/expected-state.test.mjs",
+    "/root/axf-builds/expected-state-watchdog-vps-only-what/apps/console-web/plugins/build-orchestrator/server/test_expected_state.py"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "s1 is done, pushed and ticked. That was the only step in this Fable phase; s2 (Opus) is the dispatcher's to start. **What exists now** - **The file** is live on the VPS at `/projects/amberx-axf/_data/expected-state/state.json`, with `history.jsonl` beside it. - **Seeded with today's state:** only t…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/expected-state-watchdog-vps-only-what/deploy/expected-state/expected-state-core.mjs",
+  "/root/axf-builds/expected-state-watchdog-vps-only-what/deploy/expected-state/seed.json",
+  "/root/axf-builds/expected-state-watchdog-vps-only-what/deploy/expected-state/expected-state.mjs",
+  "/root/axf-builds/expected-state-watchdog-vps-only-what/apps/console-web/plugins/build-orchestrator/server/expected_state.py",
+  "/root/axf-builds/expected-state-watchdog-vps-only-what/deploy/expected-state/expected-state.test.mjs",
+  "/root/axf-builds/expected-state-watchdog-vps-only-what/apps/console-web/plugins/build-orchestrator/server/test_expected_state.py"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 98,
+  "output": 63051,
+  "cacheRead": 4749978,
+  "cacheWrite": 151322,
+  "thinking": 11588,
+  "costUsd": 6.2324,
+  "costEstimated": false,
+  "toolCalls": 55,
+  "commands": 48,
+  "filesTouched": 6,
+  "reportedUsd": 5.894
+ },
+ "ingestedAt": "2026-11-30T03:55:48.815Z"
+}

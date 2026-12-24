@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-ebccaa78-078e-419a-bec8-6f6e492033aa",
+ "source": "claude-code",
+ "sessionId": "ebccaa78-078e-419a-bec8-6f6e492033aa",
+ "project": "other",
+ "title": "# Archive and build detail reach rows tagged all; clear ghost B-3522: step s1 Build archive-build-detail-reach-rows-tag…",
+ "startedAt": "2026-12-08T12:11:53.801Z",
+ "endedAt": "2026-12-08T12:14:26.223Z",
+ "minutes": 3,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/archive-build-detail-reach-rows-tagged--s1",
+  "repo": "",
+  "branch": "claude/archive-build-detail-reach-rows-tagged--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-08T12:11:53.863Z",
+   "kind": "prompt",
+   "text": "# Archive and build detail reach rows tagged all; clear ghost B-3522: step s1 Build archive-build-detail-reach-rows-tagged (Pipeline 2.0), step s1 of 9. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/archive-build-detail-reach-rows-tagged--s1 (already cut from main) · branch claude/archive-build-detail-reach-rows-tagged--s1. ## Your step Node side of the one lookup. Add framework/core/build-lookup.mjs (new): findBuild(idOrNumber) reads the whole builds table and finds the row by build ID or B-number whatever its profile tag is, and inProfile(row, profile) treats…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 12,
+    "output": 1927,
+    "cacheRead": 95273,
+    "cacheWrite": 13275,
+    "thinking": 304
+   },
+   "costUsd": 0.2863,
+   "costEstimated": false,
+   "seconds": 151,
+   "tools": {
+    "Bash": 5
+   },
+   "commands": 5,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s1 is done: the Node-side lookup is committed and pushed on `claude/archive-build-detail-reach-rows-tagged--s1` (`e2519497a`), and the step is ticked. An earlier session had already made the commit; this session verified it and wrote no code. The build-items check passes (12 checks), and `buil…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 12,
+  "output": 1927,
+  "cacheRead": 95273,
+  "cacheWrite": 13275,
+  "thinking": 304,
+  "costUsd": 0.2863,
+  "costEstimated": false,
+  "toolCalls": 5,
+  "commands": 5,
+  "filesTouched": 0,
+  "reportedUsd": 0.3086
+ },
+ "ingestedAt": "2026-12-08T12:14:28.335Z"
+}

@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-751cde40-950c-44c6-bb41-e4ec7878373f",
+ "source": "claude-code",
+ "sessionId": "751cde40-950c-44c6-bb41-e4ec7878373f",
+ "project": "other",
+ "title": "# Build: per-build Auto-merge switch (Gizmo/Brett, Nov 11 2026, voice) ## Brett said > I need to be able to set a switc…",
+ "startedAt": "2026-11-12T04:14:10.696Z",
+ "endedAt": "2026-11-12T04:14:31.384Z",
+ "minutes": 0,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/auto-merge-switch-r3",
+  "repo": "",
+  "branch": "claude/auto-merge-switch-r3"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-12T04:14:11.189Z",
+   "kind": "prompt",
+   "text": "# Build: per-build Auto-merge switch (Gizmo/Brett, Nov 11 2026, voice) ## Brett said > I need to be able to set a switch for every build in the orchestrator if I want it to auto merge on its own as soon as it's done. To pull it in and merge on its own after the test. And I can set it from the right click. On any table. In the orchestrator. > I need in the merge banner an entry every time a build gets sent to the orchestrator, asking if I want to toggle that auto merge on or off, and I can multi-select and enable on multi-select. ## Rules - Default for every build: OFF. Off = the build waits i…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 10,
+    "output": 1372,
+    "cacheRead": 54119,
+    "cacheWrite": 8507,
+    "thinking": 366
+   },
+   "costUsd": 0.0809,
+   "costEstimated": false,
+   "seconds": 20,
+   "tools": {
+    "Bash": 5
+   },
+   "commands": 5,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": ""
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 10,
+  "output": 1372,
+  "cacheRead": 54119,
+  "cacheWrite": 8507,
+  "thinking": 366,
+  "costUsd": 0.0809,
+  "costEstimated": false,
+  "toolCalls": 5,
+  "commands": 5,
+  "filesTouched": 0,
+  "reportedUsd": 0.1064
+ },
+ "ingestedAt": "2026-11-12T04:14:32.788Z"
+}

@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-b5d13e09-6994-4b7f-8289-ea251e7154e2",
+ "source": "claude-code",
+ "sessionId": "b5d13e09-6994-4b7f-8289-ea251e7154e2",
+ "project": "other",
+ "title": "Land the console refresh fix (refreshing the console jumps back to another page). The branch claude/fix-refreshing-cons…",
+ "startedAt": "2026-11-18T01:49:10.317Z",
+ "endedAt": "2026-11-18T08:13:04.424Z",
+ "minutes": 384,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/refresh-fix-land",
+  "repo": "",
+  "branch": "claude/refresh-fix-land"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-18T01:49:10.500Z",
+   "kind": "prompt",
+   "text": "Land the console refresh fix (refreshing the console jumps back to another page). The branch claude/fix-refreshing-console-jumps-back is finished but build_land failed (git stash failed during merge). Steps, without stopping: 1) git fetch origin and merge origin/main; resolve conflicts keeping the refresh fix and main's code; take main's copy of _claude/builds tracking files. 2) Run the refresh fix's tests plus node framework/cli/check-theme.mjs and check-controls.mjs; fix failures at the cause. 3) Push to claude/fix-refreshing-console-jumps-back, open or update its PR, watch CI to green fixi…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 564,
+    "output": 118775,
+    "cacheRead": 40476304,
+    "cacheWrite": 262193,
+    "thinking": 27884
+   },
+   "costUsd": 11.7834,
+   "costEstimated": false,
+   "seconds": 23030,
+   "tools": {
+    "Bash": 288,
+    "Grep": 2
+   },
+   "commands": 288,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "PR **#825** is green but **not merged**, so there's no merge commit. Both landers are off: cron Auto-land is disabled and the server auto-lander is paused. The standing rules say I never merge a PR myself, and I didn't want to get around a pause you set. **Where it stands** - Branch `claude/fix-ref…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 564,
+  "output": 118775,
+  "cacheRead": 40476304,
+  "cacheWrite": 262193,
+  "thinking": 27884,
+  "costUsd": 11.7834,
+  "costEstimated": false,
+  "toolCalls": 290,
+  "commands": 288,
+  "filesTouched": 0,
+  "reportedUsd": 12.5706
+ },
+ "ingestedAt": "2026-11-18T08:13:07.820Z"
+}

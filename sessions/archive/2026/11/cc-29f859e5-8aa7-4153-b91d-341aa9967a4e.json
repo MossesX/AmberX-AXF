@@ -1,0 +1,80 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-29f859e5-8aa7-4153-b91d-341aa9967a4e",
+ "source": "claude-code",
+ "sessionId": "29f859e5-8aa7-4153-b91d-341aa9967a4e",
+ "project": "other",
+ "title": "# Build: pass-approval-hook-deep-link-amberx-notification ## Brett said (verbatim) At: 2026-11-10T17:10:29.492Z > I'm g…",
+ "startedAt": "2026-11-10T18:12:52.454Z",
+ "endedAt": "2026-11-10T18:29:03.400Z",
+ "minutes": 16,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.319",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/pass-approval-hook-deep-link-amberx-notification",
+  "repo": "",
+  "branch": "claude/pass-approval-hook-deep-link-amberx-notification"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-1"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-10T18:12:52.519Z",
+   "kind": "prompt",
+   "text": "# Build: pass-approval-hook-deep-link-amberx-notification ## Brett said (verbatim) At: 2026-11-10T17:10:29.492Z > I'm gonna need a link to the pass, a hook to it. ## What to build Continue build \"Pass approval hook: deep link + AmberX notification Approve button for veto passes\" (pass-approval-hook-deep-link-amberx-notification) — Phase 1, model Fable. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-10 17:10): \"I'm gonna need a link to the pass, a hook to it.\" Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgr…",
+   "model": "claude-fable-5-1",
+   "tokens": {
+    "input": 930,
+    "output": 53707,
+    "cacheRead": 3396567,
+    "cacheWrite": 184848,
+    "thinking": 32773
+   },
+   "costUsd": 5.8545,
+   "costEstimated": false,
+   "seconds": 970,
+   "tools": {
+    "Bash": 52,
+    "Grep": 10,
+    "Read": 14
+   },
+   "commands": 52,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Done. Nothing for me to write: s1 was delivered by the other session, and I used this one to repair the dispatcher damage the duplicate launch caused. **What happened** - The dispatcher launched this build twice into the same worktree, one minute apart, both as \"run 1\" (Earl at 18:11, me at 18:12).…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 930,
+  "output": 53707,
+  "cacheRead": 3396567,
+  "cacheWrite": 184848,
+  "thinking": 32773,
+  "costUsd": 5.8545,
+  "costEstimated": false,
+  "toolCalls": 76,
+  "commands": 52,
+  "filesTouched": 0,
+  "reportedUsd": 7.2408
+ },
+ "ingestedAt": "2026-11-10T18:29:04.086Z"
+}

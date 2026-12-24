@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-4cdd4333-7279-47ae-8b28-c95925efa8dd",
+ "source": "claude-code",
+ "sessionId": "4cdd4333-7279-47ae-8b28-c95925efa8dd",
+ "project": "other",
+ "title": "# Build: every-app-gets-own-locked-default ## Brett said (verbatim) > ## What to build Build \"Every app gets its own lo…",
+ "startedAt": "2026-11-22T03:36:25.402Z",
+ "endedAt": "2026-11-22T05:01:29.729Z",
+ "minutes": 85,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/every-app-gets-own-locked-default",
+  "repo": "",
+  "branch": "claude/every-app-gets-own-locked-default"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-22T03:36:25.469Z",
+   "kind": "prompt",
+   "text": "# Build: every-app-gets-own-locked-default ## Brett said (verbatim) > ## What to build Build \"Every app gets its own locked default navigation menu and application menu\" (every-app-gets-own-locked-default) is complete. ## Pipeline This session was started by the orchestrator's dispatcher on Claude account mossesx-max- for the Opus phase. Work through every step of the phase in this one session: they are checkpoints, not separate tasks. As each step finishes, commit it on your branch, push, and tick it (orchestrator.mjs act step every-app-gets-own-locked-default <stepId> done), then go straigh…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 122,
+    "output": 18810,
+    "cacheRead": 2607340,
+    "cacheWrite": 56584,
+    "thinking": 2200
+   },
+   "costUsd": 1.181,
+   "costEstimated": false,
+   "seconds": 5104,
+   "tools": {
+    "Bash": 61,
+    "Read": 1
+   },
+   "commands": 61,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "PR #845 is merged, and CI on the merge commit (`96042839`) passed every job: engine sweep, Web Dev Console + Python API, and Gradle. All 7 steps are ticked. The build shows Landing; the server moves it on from there. The PR sat open for 3 days because two checks were failing, and nothing ever queue…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 122,
+  "output": 18810,
+  "cacheRead": 2607340,
+  "cacheWrite": 56584,
+  "thinking": 2200,
+  "costUsd": 1.181,
+  "costEstimated": false,
+  "toolCalls": 62,
+  "commands": 61,
+  "filesTouched": 0,
+  "reportedUsd": 1.3508
+ },
+ "ingestedAt": "2026-11-22T05:01:30.097Z"
+}

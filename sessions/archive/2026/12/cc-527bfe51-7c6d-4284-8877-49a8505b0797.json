@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-527bfe51-7c6d-4284-8877-49a8505b0797",
+ "source": "claude-code",
+ "sessionId": "527bfe51-7c6d-4284-8877-49a8505b0797",
+ "project": "other",
+ "title": "# Fix CI: Watchdog switches accounts when credits run out (fix attempt 1) Fix build `fix-watchdog-switches-accounts-whe…",
+ "startedAt": "2026-12-01T00:58:45.988Z",
+ "endedAt": "2026-12-01T01:01:03.087Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/fix-watchdog-switches-accounts-when",
+  "repo": "",
+  "branch": "fix/watchdog-switches-accounts-when"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-01T00:58:46.059Z",
+   "kind": "prompt",
+   "text": "# Fix CI: Watchdog switches accounts when credits run out (fix attempt 1) Fix build `fix-watchdog-switches-accounts-when` for build `watchdog-switches-accounts-when-credits` (PR #1052). You run headless on Opus; nobody is watching. Brett's rule (Nov 30 2026, verbatim): \"a build runs CI once. If that CI fails, the lander does NOT push fixes onto the build own branch and rerun CI there. Instead a fix session makes the fix as its own small PR (its own branch off main, only the fix), runs CI once on that, and merges it by itself. Then the original build lands on top without another full rerun of …",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 24,
+    "output": 4106,
+    "cacheRead": 217540,
+    "cacheWrite": 17072,
+    "thinking": 815
+   },
+   "costUsd": 0.2112,
+   "costEstimated": false,
+   "seconds": 136,
+   "tools": {
+    "Bash": 11
+   },
+   "commands": 11,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "I've pushed the fix to `fix/watchdog-switches-accounts-when` as commit `b4cd98efd`. It is one line. - **What broke:** \"Build engine sweep (Node)\" failed on its plugin check. The build's `deploy/claude-headless.sh` (line 598) now calls the Pipeline Autofixer's `autofixer.mjs` to post a \"waiting for …"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 24,
+  "output": 4106,
+  "cacheRead": 217540,
+  "cacheWrite": 17072,
+  "thinking": 815,
+  "costUsd": 0.2112,
+  "costEstimated": false,
+  "toolCalls": 11,
+  "commands": 11,
+  "filesTouched": 0,
+  "reportedUsd": 0.2623
+ },
+ "ingestedAt": "2026-12-01T01:01:03.610Z"
+}

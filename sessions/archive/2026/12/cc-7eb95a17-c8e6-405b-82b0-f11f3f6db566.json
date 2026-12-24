@@ -1,0 +1,83 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-7eb95a17-c8e6-405b-82b0-f11f3f6db566",
+ "source": "claude-code",
+ "sessionId": "7eb95a17-c8e6-405b-82b0-f11f3f6db566",
+ "project": "amberx-axf",
+ "title": "You are the overnight check-in session for Brett's AmberX-AXF pipeline on this VPS (repo /opt/axf, GitHub MossesX/Amber…",
+ "startedAt": "2026-12-01T05:57:12.169Z",
+ "endedAt": "2026-12-01T05:58:11.465Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/opt/axf",
+  "repo": "",
+  "branch": "main"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-01T05:57:27.300Z",
+   "kind": "prompt",
+   "text": "You are the overnight check-in session for Brett's AmberX-AXF pipeline on this VPS (repo /opt/axf, GitHub MossesX/AmberX-AXF). A systemd timer starts you every 30 minutes. Nobody is watching: never ask questions, act. First read the memory file below. Do the open tasks, check the state, then UPDATE /root/claude-loop/memory.md: rewrite the \"## Now\" section with what is true now (Eastern times), tick or add tasks, and append one dated line to \"## Log\" (keep the log to the last 40 lines). Finish within 20 minutes. Standing rules (Brett): - Fix problems yourself; never leave something broken. Nev…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 20,
+    "output": 3382,
+    "cacheRead": 787872,
+    "cacheWrite": 74902,
+    "thinking": 500
+   },
+   "costUsd": 0.5998,
+   "costEstimated": false,
+   "seconds": 43,
+   "tools": {
+    "Bash": 8,
+    "Read": 1
+   },
+   "commands": 8,
+   "files": [],
+   "changeIds": [
+    "chg-20261201-c5d97bc019"
+   ],
+   "features": [],
+   "output": "Nothing new is broken and nothing has landed since the last check, so I didn't send a phone alert. I didn't change any code. - **Main:** 32eb956cc. CI is green and nothing is holding main. - **Watchdog build (PR 1052):** its CI went red. The lander has handed it to its own fix session (fix build B-…"
+  }
+ ],
+ "files": [],
+ "changeIds": [
+  "chg-20261201-c5d97bc019"
+ ],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 20,
+  "output": 3382,
+  "cacheRead": 787872,
+  "cacheWrite": 74902,
+  "thinking": 500,
+  "costUsd": 0.5998,
+  "costEstimated": false,
+  "toolCalls": 9,
+  "commands": 8,
+  "filesTouched": 0,
+  "reportedUsd": 0.8245
+ },
+ "ingestedAt": "2026-12-01T05:58:12.032Z"
+}

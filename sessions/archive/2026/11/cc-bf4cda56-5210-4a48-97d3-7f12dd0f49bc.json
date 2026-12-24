@@ -1,0 +1,91 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-bf4cda56-5210-4a48-97d3-7f12dd0f49bc",
+ "source": "claude-code",
+ "sessionId": "bf4cda56-5210-4a48-97d3-7f12dd0f49bc",
+ "project": "other",
+ "title": "# Build: every-plugin-gets-own-default-toolbar ## Brett said (verbatim) > ## What to build Continue build \"Every plugin…",
+ "startedAt": "2026-11-18T13:19:17.811Z",
+ "endedAt": "2026-11-18T14:32:10.827Z",
+ "minutes": 73,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/every-plugin-gets-own-default-toolbar",
+  "repo": "",
+  "branch": "claude/every-plugin-gets-own-default-toolbar"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-18T13:19:18.536Z",
+   "kind": "prompt",
+   "text": "# Build: every-plugin-gets-own-default-toolbar ## Brett said (verbatim) > ## What to build Continue build \"Every plugin gets its own default toolbar; toolbars are generic or screen-specific\" (every-plugin-gets-own-default-toolbar) — Phase 1, model Opus. Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; the switch is recorded on the build. Never launch a st…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 248,
+    "output": 79283,
+    "cacheRead": 15630167,
+    "cacheWrite": 192242,
+    "thinking": 16415
+   },
+   "costUsd": 5.6745,
+   "costEstimated": false,
+   "seconds": 4365,
+   "tools": {
+    "Bash": 120,
+    "Write": 5
+   },
+   "commands": 120,
+   "files": [
+    "/root/axf-builds/every-plugin-gets-own-default-toolbar/framework/core/engines/toolbar-owner-rules.mjs",
+    "/root/axf-builds/every-plugin-gets-own-default-toolbar/framework/cli/toolbar-owner.mjs",
+    "/root/axf-builds/every-plugin-gets-own-default-toolbar/framework/core/engines/toolbar-owner-rules.d.mts",
+    "/root/axf-builds/every-plugin-gets-own-default-toolbar/framework/spec/check-toolbar-owner.mjs",
+    "/root/axf-builds/every-plugin-gets-own-default-toolbar/_claude/builds/reports/every-plugin-gets-own-default-toolbar.md"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "All 7 steps of phase 1 are done, ticked and pushed on `claude/every-plugin-gets-own-default-toolbar`. There's no PR link yet; the VPS is opening the PR. **What changed:** - **Every plugin has its own default toolbar.** All 75 console plugins now have a locked `default-<plugin>-toolbar`. For 15 of t…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/every-plugin-gets-own-default-toolbar/framework/core/engines/toolbar-owner-rules.mjs",
+  "/root/axf-builds/every-plugin-gets-own-default-toolbar/framework/cli/toolbar-owner.mjs",
+  "/root/axf-builds/every-plugin-gets-own-default-toolbar/framework/core/engines/toolbar-owner-rules.d.mts",
+  "/root/axf-builds/every-plugin-gets-own-default-toolbar/framework/spec/check-toolbar-owner.mjs",
+  "/root/axf-builds/every-plugin-gets-own-default-toolbar/_claude/builds/reports/every-plugin-gets-own-default-toolbar.md"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 248,
+  "output": 79283,
+  "cacheRead": 15630167,
+  "cacheWrite": 192242,
+  "thinking": 16415,
+  "costUsd": 5.6745,
+  "costEstimated": false,
+  "toolCalls": 125,
+  "commands": 120,
+  "filesTouched": 5,
+  "reportedUsd": 6.2506
+ },
+ "ingestedAt": "2026-11-18T14:32:15.237Z"
+}

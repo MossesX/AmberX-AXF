@@ -1,0 +1,102 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-05c8edf7-92aa-4ef4-a889-c70d6ecd71bc",
+ "source": "claude-code",
+ "sessionId": "05c8edf7-92aa-4ef4-a889-c70d6ecd71bc",
+ "project": "other",
+ "title": "# Build: auto-lander-drag-rows-to-set-merge-order ## Brett said (verbatim) At: 2026-11-17T14:59:44.363Z > I want to reo…",
+ "startedAt": "2026-11-17T15:01:28.033Z",
+ "endedAt": "2026-11-17T15:12:38.780Z",
+ "minutes": 11,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/auto-lander-drag-rows-to-set-merge-order",
+  "repo": "",
+  "branch": "claude/auto-lander-drag-rows-to-set-merge-order"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-1"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-17T15:01:28.097Z",
+   "kind": "prompt",
+   "text": "# Build: auto-lander-drag-rows-to-set-merge-order ## Brett said (verbatim) At: 2026-11-17T14:59:44.363Z > I want to reorder the order that they're gonna be merged in. ## What to build Continue build \"Auto-lander: drag rows to set merge order, lander follows it\" (auto-lander-drag-rows-to-set-merge-order) — Phase 1, model Fable. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-17 14:59): \"I want to reorder the order that they're gonna be merged in.\" Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no a…",
+   "model": "claude-fable-5-1",
+   "tokens": {
+    "input": 866,
+    "output": 53594,
+    "cacheRead": 2987961,
+    "cacheWrite": 148077,
+    "thinking": 14098
+   },
+   "costUsd": 5.2864,
+   "costEstimated": false,
+   "seconds": 670,
+   "tools": {
+    "Bash": 23,
+    "Read": 12,
+    "Grep": 3,
+    "Write": 1,
+    "Edit": 26
+   },
+   "commands": 23,
+   "files": [
+    "/root/axf-builds/auto-lander-drag-rows-to-set-merge-order/framework/core/land-order.mjs",
+    "/root/axf-builds/auto-lander-drag-rows-to-set-merge-order/framework/core/gate-rules.mjs",
+    "/root/axf-builds/auto-lander-drag-rows-to-set-merge-order/framework/spec/GATE.md",
+    "/root/axf-builds/auto-lander-drag-rows-to-set-merge-order/framework/core/landing-line.mjs",
+    "/root/axf-builds/auto-lander-drag-rows-to-set-merge-order/framework/spec/check-landing-line.mjs",
+    "/root/axf-builds/auto-lander-drag-rows-to-set-merge-order/framework/spec/check-gate-rules.mjs"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:auto-land",
+    "queue:auto-land"
+   ],
+   "output": "Phase 1 is done: all three steps are committed on `claude/auto-lander-drag-rows-to-set-merge-order`, pushed, and ticked. The branch is in sync with origin; the VPS opens and links the PR. **What landed** - **s1, the contract.** `framework/core/land-order.mjs` defines land-order@1: items top-first w…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/auto-lander-drag-rows-to-set-merge-order/framework/core/land-order.mjs",
+  "/root/axf-builds/auto-lander-drag-rows-to-set-merge-order/framework/core/gate-rules.mjs",
+  "/root/axf-builds/auto-lander-drag-rows-to-set-merge-order/framework/spec/GATE.md",
+  "/root/axf-builds/auto-lander-drag-rows-to-set-merge-order/framework/core/landing-line.mjs",
+  "/root/axf-builds/auto-lander-drag-rows-to-set-merge-order/framework/spec/check-landing-line.mjs",
+  "/root/axf-builds/auto-lander-drag-rows-to-set-merge-order/framework/spec/check-gate-rules.mjs"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:auto-land",
+  "queue:auto-land"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 866,
+  "output": 53594,
+  "cacheRead": 2987961,
+  "cacheWrite": 148077,
+  "thinking": 14098,
+  "costUsd": 5.2864,
+  "costEstimated": false,
+  "toolCalls": 65,
+  "commands": 23,
+  "filesTouched": 6,
+  "reportedUsd": 6.3969
+ },
+ "ingestedAt": "2026-11-17T15:12:39.445Z"
+}

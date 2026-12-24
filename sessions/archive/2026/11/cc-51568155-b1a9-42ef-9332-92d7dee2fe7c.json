@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-51568155-b1a9-42ef-9332-92d7dee2fe7c",
+ "source": "claude-code",
+ "sessionId": "51568155-b1a9-42ef-9332-92d7dee2fe7c",
+ "project": "axhub",
+ "title": "# Build: axhub-raise-per-project-memory-file-cap-from-500-to-750 ## Brett said (verbatim) > ## What to build Continue b…",
+ "startedAt": "2026-11-17T00:45:05.408Z",
+ "endedAt": "2026-11-17T00:59:09.903Z",
+ "minutes": 14,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/axhub-raise-per-project-memory-file-cap-from-500-to-750",
+  "repo": "",
+  "branch": "claude/axhub-raise-per-project-memory-file-cap-from-500-to-750"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-17T00:45:05.488Z",
+   "kind": "prompt",
+   "text": "# Build: axhub-raise-per-project-memory-file-cap-from-500-to-750 ## Brett said (verbatim) > ## What to build Continue build \"axHub: raise per-project memory file cap from 500 to 750\" (axhub-raise-per-project-memory-file-cap-from-500-to-750) [axhub] — Phase 1, model Opus. Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; the switch is recorded on the build.…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 98,
+    "output": 19836,
+    "cacheRead": 1773638,
+    "cacheWrite": 52615,
+    "thinking": 3946
+   },
+   "costUsd": 1.0147,
+   "costEstimated": false,
+   "seconds": 844,
+   "tools": {
+    "Bash": 49
+   },
+   "commands": 49,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "The 750 cap is now live on axHub, but amberx-axf already holds 761 files, so the hub still refuses new files there. Edits and appends to existing files work. **s1:** The 750 change was already on axHub main from Nov 13, with its test updated. I ran the suite in node:22: 592 of 593 pass. The one fai…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 98,
+  "output": 19836,
+  "cacheRead": 1773638,
+  "cacheWrite": 52615,
+  "thinking": 3946,
+  "costUsd": 1.0147,
+  "costEstimated": false,
+  "toolCalls": 49,
+  "commands": 49,
+  "filesTouched": 0,
+  "reportedUsd": 1.1728
+ },
+ "ingestedAt": "2026-11-17T00:59:10.242Z"
+}

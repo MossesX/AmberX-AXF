@@ -1,0 +1,104 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-cc3666a5-c70c-4af9-874d-fd7bcdb6cdd2",
+ "source": "claude-code",
+ "sessionId": "cc3666a5-c70c-4af9-874d-fd7bcdb6cdd2",
+ "project": "other",
+ "title": "# Build: merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me ## Brett said (verbatim) > ## Wha…",
+ "startedAt": "2026-11-13T06:26:11.015Z",
+ "endedAt": "2026-11-13T06:38:19.854Z",
+ "minutes": 12,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me",
+  "repo": "",
+  "branch": "claude/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-1"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-13T06:26:11.088Z",
+   "kind": "prompt",
+   "text": "# Build: merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me ## Brett said (verbatim) > ## What to build Continue build \"Merges are only 'merged' once GitHub confirms: every merge path (console auto-merge, auto-land, github client plugin, server gate, scripts) shows 'Pending GitHub confirmation' right after a merge call, then reads the PR back from GitHub (state MERGED and the merge commit on main) before marking it m\" (merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me) — Phase 1, model Fable. Model switches: a downgrade (e.g. Fable → Opus) …",
+   "model": "claude-fable-5-1",
+   "tokens": {
+    "input": 674,
+    "output": 50329,
+    "cacheRead": 2299711,
+    "cacheWrite": 145287,
+    "thinking": 15862
+   },
+   "costUsd": 4.9142,
+   "costEstimated": false,
+   "seconds": 728,
+   "tools": {
+    "Bash": 17,
+    "Read": 10,
+    "Grep": 6,
+    "Write": 4,
+    "Edit": 7
+   },
+   "commands": 17,
+   "files": [
+    "/root/axf-builds/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me/framework/spec/MERGE-CONFIRM.md",
+    "/root/axf-builds/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me/framework/schemas/merge-confirm.json",
+    "/root/axf-builds/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me/framework/core/merge-confirm.mjs",
+    "/root/axf-builds/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me/framework/spec/check-merge-confirm.mjs",
+    "/root/axf-builds/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me/framework/cli/build-engine.mjs",
+    "/root/axf-builds/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me/.github/workflows/android.yml",
+    "/root/axf-builds/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me/framework/spec/PORTING.md"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:auto-land",
+    "queue:auto-land"
+   ],
+   "output": "Phase 1 (Fable) is done: both steps committed, pushed and ticked. Stopping here so the dispatcher starts the Opus phase (s3 onward) on this branch. **What landed** on `claude/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me`: - **s1, contract.** `framework/spec/MERGE-CON…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me/framework/spec/MERGE-CONFIRM.md",
+  "/root/axf-builds/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me/framework/schemas/merge-confirm.json",
+  "/root/axf-builds/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me/framework/core/merge-confirm.mjs",
+  "/root/axf-builds/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me/framework/spec/check-merge-confirm.mjs",
+  "/root/axf-builds/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me/framework/cli/build-engine.mjs",
+  "/root/axf-builds/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me/.github/workflows/android.yml",
+  "/root/axf-builds/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me/framework/spec/PORTING.md"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:auto-land",
+  "queue:auto-land"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 674,
+  "output": 50329,
+  "cacheRead": 2299711,
+  "cacheWrite": 145287,
+  "thinking": 15862,
+  "costUsd": 4.9142,
+  "costEstimated": false,
+  "toolCalls": 44,
+  "commands": 17,
+  "filesTouched": 7,
+  "reportedUsd": 6.0039
+ },
+ "ingestedAt": "2026-11-13T06:38:20.158Z"
+}

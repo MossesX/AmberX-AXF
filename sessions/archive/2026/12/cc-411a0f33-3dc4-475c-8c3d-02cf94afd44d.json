@@ -1,0 +1,82 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-411a0f33-3dc4-475c-8c3d-02cf94afd44d",
+ "source": "claude-code",
+ "sessionId": "411a0f33-3dc4-475c-8c3d-02cf94afd44d",
+ "project": "amberx-axf",
+ "title": "You are the overnight check-in session for Brett's AmberX-AXF pipeline on this VPS (repo /opt/axf, GitHub MossesX/Amber…",
+ "startedAt": "2026-12-01T12:39:27.909Z",
+ "endedAt": "2026-12-01T12:42:04.196Z",
+ "minutes": 3,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/opt/axf",
+  "repo": "",
+  "branch": "main"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-01T12:39:30.623Z",
+   "kind": "prompt",
+   "text": "You are the overnight check-in session for Brett's AmberX-AXF pipeline on this VPS (repo /opt/axf, GitHub MossesX/AmberX-AXF). A systemd timer starts you every 30 minutes. Nobody is watching: never ask questions, act. First read the memory file below. Do the open tasks, check the state, then UPDATE /root/claude-loop/memory.md: rewrite the \"## Now\" section with what is true now (Eastern times), tick or add tasks, and append one dated line to \"## Log\" (keep the log to the last 40 lines). Finish within 20 minutes. Standing rules (Brett): - Fix problems yourself; never leave something broken. Nev…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 34,
+    "output": 4748,
+    "cacheRead": 1463833,
+    "cacheWrite": 82316,
+    "thinking": 809
+   },
+   "costUsd": 0.7994,
+   "costEstimated": false,
+   "seconds": 77,
+   "tools": {
+    "Bash": 17
+   },
+   "commands": 17,
+   "files": [],
+   "changeIds": [
+    "chg-20261201-cf547a5462"
+   ],
+   "features": [],
+   "output": "Lander's alive; the fix build says \"building\" but no session is running. Checking the lander/reaper logs for why."
+  }
+ ],
+ "files": [],
+ "changeIds": [
+  "chg-20261201-cf547a5462"
+ ],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 34,
+  "output": 4748,
+  "cacheRead": 1463833,
+  "cacheWrite": 82316,
+  "thinking": 809,
+  "costUsd": 0.7994,
+  "costEstimated": false,
+  "toolCalls": 17,
+  "commands": 17,
+  "filesTouched": 0,
+  "reportedUsd": 1.0464
+ },
+ "ingestedAt": "2026-12-01T12:42:04.675Z"
+}

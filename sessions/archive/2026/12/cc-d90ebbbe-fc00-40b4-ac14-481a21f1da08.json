@@ -1,0 +1,86 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-d90ebbbe-fc00-40b4-ac14-481a21f1da08",
+ "source": "claude-code",
+ "sessionId": "d90ebbbe-fc00-40b4-ac14-481a21f1da08",
+ "project": "other",
+ "title": "# Plans must collapse to one line, and show their steps as steps: step s1 Build plans-must-collapse-to-one-line-show (P…",
+ "startedAt": "2026-12-04T01:21:11.902Z",
+ "endedAt": "2026-12-04T01:34:32.773Z",
+ "minutes": 13,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/plans-must-collapse-to-one-line-show--s1",
+  "repo": "",
+  "branch": "claude/plans-must-collapse-to-one-line-show--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-04T01:21:12.014Z",
+   "kind": "prompt",
+   "text": "# Plans must collapse to one line, and show their steps as steps: step s1 Build plans-must-collapse-to-one-line-show (Pipeline 2.0), step s1 of 5. Model Opus. You run headless; nobody is watching. Worktree: /root/axf-builds/plans-must-collapse-to-one-line-show--s1 (already cut from main) · branch claude/plans-must-collapse-to-one-line-show--s1. ## Your step Reproduce and confirm the cause; no code changes. Build apps/console-web from main and open Plan Studio 2.0 at a phone viewport (546 px tall) with a landed plan that has no planning steps of its own, run Collapse all, and measure the page …",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 82,
+    "output": 28682,
+    "cacheRead": 2063944,
+    "cacheWrite": 83160,
+    "thinking": 6106
+   },
+   "costUsd": 1.4025,
+   "costEstimated": false,
+   "seconds": 800,
+   "tools": {
+    "Bash": 36,
+    "Write": 2,
+    "Read": 5
+   },
+   "commands": 36,
+   "files": [
+    "/tmp/ps2-repro/repro.mjs",
+    "/root/axf-builds/plans-must-collapse-to-one-line-show--s1/_claude/builds/reports/plans-must-collapse-to-one-line-show/repro.md"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "I reproduced the bug and the step is pushed on `claude/plans-must-collapse-to-one-line-show--s1`. Collapse all doesn't stick for landed plans, and even folded they don't shrink to one line. No code changes. **Measured on a 390 × 546 phone view, using a copy of the live plan data (only read, nothing…"
+  }
+ ],
+ "files": [
+  "/tmp/ps2-repro/repro.mjs",
+  "/root/axf-builds/plans-must-collapse-to-one-line-show--s1/_claude/builds/reports/plans-must-collapse-to-one-line-show/repro.md"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 82,
+  "output": 28682,
+  "cacheRead": 2063944,
+  "cacheWrite": 83160,
+  "thinking": 6106,
+  "costUsd": 1.4025,
+  "costEstimated": false,
+  "toolCalls": 43,
+  "commands": 36,
+  "filesTouched": 2,
+  "reportedUsd": 1.652
+ },
+ "ingestedAt": "2026-12-04T01:34:33.307Z"
+}

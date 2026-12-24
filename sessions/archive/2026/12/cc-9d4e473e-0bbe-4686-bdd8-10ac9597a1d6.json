@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-9d4e473e-0bbe-4686-bdd8-10ac9597a1d6",
+ "source": "claude-code",
+ "sessionId": "9d4e473e-0bbe-4686-bdd8-10ac9597a1d6",
+ "project": "other",
+ "title": "# Watchdog rule: nothing dead may hold the line (failed empty build, ghost 'building' step): step s6 Build watchdog-rul…",
+ "startedAt": "2026-12-06T02:07:31.446Z",
+ "endedAt": "2026-12-06T02:12:02.215Z",
+ "minutes": 5,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/watchdog-rule-nothing-dead-may-hold-line--s6",
+  "repo": "",
+  "branch": "claude/watchdog-rule-nothing-dead-may-hold-line--s6"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-06T02:07:31.568Z",
+   "kind": "prompt",
+   "text": "# Watchdog rule: nothing dead may hold the line (failed empty build, ghost 'building' step): step s6 Build watchdog-rule-nothing-dead-may-hold-line (Pipeline 2.0), step s6 of 14. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/watchdog-rule-nothing-dead-may-hold-line--s6 (already cut from main) · branch claude/watchdog-rule-nothing-dead-may-hold-line--s6. ## Your step Find out why the build recovery watchdog's last host pass is dated Nov 30 2026 and fix it; do not add a second watchdog. Look at its systemd unit/timer or cron and installer under deploy/ (deploy/wa…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 58,
+    "output": 23603,
+    "cacheRead": 1886579,
+    "cacheWrite": 105108,
+    "thinking": 9194
+   },
+   "costUsd": 2.9661,
+   "costEstimated": false,
+   "seconds": 270,
+   "tools": {
+    "Bash": 28
+   },
+   "commands": 28,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s6 is done and pushed (`32646c34d`). The fix is not live yet: it takes effect on the first deploy after the lander merges this build. **Cause.** The recovery watchdog's cron (`axf-build-watchdog`) never stopped; it fired every minute. A pass only happens when a watch is on, and none was: - The…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 58,
+  "output": 23603,
+  "cacheRead": 1886579,
+  "cacheWrite": 105108,
+  "thinking": 9194,
+  "costUsd": 2.9661,
+  "costEstimated": false,
+  "toolCalls": 28,
+  "commands": 28,
+  "filesTouched": 0,
+  "reportedUsd": 3.0036
+ },
+ "ingestedAt": "2026-12-06T02:12:02.778Z"
+}

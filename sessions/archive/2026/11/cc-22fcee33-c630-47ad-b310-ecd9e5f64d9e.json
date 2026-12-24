@@ -1,0 +1,85 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-22fcee33-c630-47ad-b310-ecd9e5f64d9e",
+ "source": "claude-code",
+ "sessionId": "22fcee33-c630-47ad-b310-ecd9e5f64d9e",
+ "project": "other",
+ "title": "# Build: approval-rules-save-apply-default-don-t ## Brett said (verbatim) > ## What to build Continue build \"Approval r…",
+ "startedAt": "2026-11-21T22:30:47.544Z",
+ "endedAt": "2026-11-22T00:18:19.559Z",
+ "minutes": 108,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/approval-rules-save-apply-default-don-t",
+  "repo": "",
+  "branch": "claude/approval-rules-save-apply-default-don-t"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-21T22:30:47.604Z",
+   "kind": "prompt",
+   "text": "# Build: approval-rules-save-apply-default-don-t ## Brett said (verbatim) > ## What to build Continue build \"Approval rules: Save and Apply the default don't work from the Phone Connect app\" (approval-rules-save-apply-default-don-t) [Console UI] — Phase 1, model Fable. Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; the switch is recorded on the build. N…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 190,
+    "output": 70164,
+    "cacheRead": 14757765,
+    "cacheWrite": 215496,
+    "thinking": 17938
+   },
+   "costUsd": 9.8929,
+   "costEstimated": false,
+   "seconds": 6451,
+   "tools": {
+    "Bash": 95,
+    "Grep": 1,
+    "Write": 1,
+    "Read": 3
+   },
+   "commands": 95,
+   "files": [
+    "/root/axf-builds/approval-rules-save-apply-default-don-t/_claude/builds/reports/approval-rules-save-apply-default-don-t.md"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "Both buttons are fixed and merged: PR #890 is on main and CI is green on the merge commit. It was not tested on your phone — no device here — only in a browser made to behave like the app's WebView. **What broke** - Save and Apply the default asked \"Sure?\" with a browser pop-up. - Phone Connect ope…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/approval-rules-save-apply-default-don-t/_claude/builds/reports/approval-rules-save-apply-default-don-t.md"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 190,
+  "output": 70164,
+  "cacheRead": 14757765,
+  "cacheWrite": 215496,
+  "thinking": 17938,
+  "costUsd": 9.8929,
+  "costEstimated": false,
+  "toolCalls": 100,
+  "commands": 95,
+  "filesTouched": 1,
+  "reportedUsd": 9.2076
+ },
+ "ingestedAt": "2026-11-22T00:18:20.080Z"
+}

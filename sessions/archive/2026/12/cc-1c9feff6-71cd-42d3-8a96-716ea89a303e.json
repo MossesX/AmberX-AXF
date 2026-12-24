@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-1c9feff6-71cd-42d3-8a96-716ea89a303e",
+ "source": "claude-code",
+ "sessionId": "1c9feff6-71cd-42d3-8a96-716ea89a303e",
+ "project": "other",
+ "title": "# Lander: merge the original right after its fix lands, smoke test, revert on break: step s11 Build lander-merge-the-or…",
+ "startedAt": "2026-12-03T13:23:54.955Z",
+ "endedAt": "2026-12-03T13:24:41.610Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/lander-merge-the-original-right--6tgq--s11",
+  "repo": "",
+  "branch": "claude/lander-merge-the-original-right--6tgq--s11"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-03T13:23:55.089Z",
+   "kind": "prompt",
+   "text": "# Lander: merge the original right after its fix lands, smoke test, revert on break: step s11 Build lander-merge-the-original-right--6tgq (Pipeline 2.0), step s11 of 11. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/lander-merge-the-original-right--6tgq--s11 (already cut from main) · branch claude/lander-merge-the-original-right--6tgq--s11. ## Your step Tests and report. Write an end-to-end flow test as a new file deploy/lander/test-merge-after-fix-flow.mjs that drives the sibling modules by their agreed exports (decideMergeAfterFix, clashCheck, runPostMergeSmo…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 8,
+    "output": 2261,
+    "cacheRead": 57768,
+    "cacheWrite": 17565,
+    "thinking": 394
+   },
+   "costUsd": 0.3471,
+   "costEstimated": false,
+   "seconds": 46,
+   "tools": {
+    "Bash": 3
+   },
+   "commands": 3,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s11 is done and pushed: the flow test, the CI lines and the report are in commit `f7568f573` on `claude/lander-merge-the-original-right--6tgq--s11`. An earlier session of this step made that commit; this session re-ran the tests and changed nothing. Re-run just now in a scratch worktree with s…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 8,
+  "output": 2261,
+  "cacheRead": 57768,
+  "cacheWrite": 17565,
+  "thinking": 394,
+  "costUsd": 0.3471,
+  "costEstimated": false,
+  "toolCalls": 3,
+  "commands": 3,
+  "filesTouched": 0,
+  "reportedUsd": 0.3831
+ },
+ "ingestedAt": "2026-12-03T13:24:41.974Z"
+}

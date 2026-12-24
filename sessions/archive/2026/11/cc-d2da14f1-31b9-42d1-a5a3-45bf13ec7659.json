@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-d2da14f1-31b9-42d1-a5a3-45bf13ec7659",
+ "source": "claude-code",
+ "sessionId": "d2da14f1-31b9-42d1-a5a3-45bf13ec7659",
+ "project": "other",
+ "title": "# Fix PR #1035 so it can land: Expected-state watchdog on the VPS: only what Brett approved may run Build `expected-sta…",
+ "startedAt": "2026-11-30T10:34:33.969Z",
+ "endedAt": "2026-11-30T10:36:18.062Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/lander-fix-expected-state-watchdog-vps-only-what",
+  "repo": "",
+  "branch": ""
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-30T10:34:34.024Z",
+   "kind": "prompt",
+   "text": "# Fix PR #1035 so it can land: Expected-state watchdog on the VPS: only what Brett approved may run Build `expected-state-watchdog-vps-only-what`. The lander (deploy/lander/run.mjs) could not land PR #1035. Fix session 1 of 2, on Fable. You run headless; nobody is watching. Branch: `claude/expected-state-watchdog-vps-only-what` (the PR's branch) · worktree: /root/axf-builds/lander-fix-expected-state-watchdog-vps-only-what. ## What failed CI is red on a0689080d (Build engine sweep (Node)) ## What to do CI is red on `claude/expected-state-watchdog-vps-only-what`. Failing checks: Build engine sw…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 18,
+    "output": 3863,
+    "cacheRead": 195107,
+    "cacheWrite": 28028,
+    "thinking": 703
+   },
+   "costUsd": 0.5923,
+   "costEstimated": false,
+   "seconds": 103,
+   "tools": {
+    "Grep": 1,
+    "Bash": 8
+   },
+   "commands": 8,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Fixed and pushed (`cf2acf217`); the lander can pick it up from here. **What broke:** the plugin-lifecycle stale-reference check in \"Build engine sweep (Node)\". The new expected-state files name the build orchestrator plugin by path without the `axf-plugin:build-orchestrator` marker, or sit in files…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 18,
+  "output": 3863,
+  "cacheRead": 195107,
+  "cacheWrite": 28028,
+  "thinking": 703,
+  "costUsd": 0.5923,
+  "costEstimated": false,
+  "toolCalls": 9,
+  "commands": 8,
+  "filesTouched": 0,
+  "reportedUsd": 0.6421
+ },
+ "ingestedAt": "2026-11-30T10:36:18.422Z"
+}

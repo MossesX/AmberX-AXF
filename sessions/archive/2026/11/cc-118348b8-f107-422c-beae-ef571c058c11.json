@@ -1,0 +1,85 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-118348b8-f107-422c-beae-ef571c058c11",
+ "source": "claude-code",
+ "sessionId": "118348b8-f107-422c-beae-ef571c058c11",
+ "project": "other",
+ "title": "# Build: per-toolbar-settings-fix-failing-chrome ## Brett said (verbatim) At: 2026-11-13T20:08:02.821Z > land the per-t…",
+ "startedAt": "2026-11-14T23:18:22.377Z",
+ "endedAt": "2026-11-14T23:20:22.217Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/per-toolbar-settings-fix-failing-chrome",
+  "repo": "",
+  "branch": "claude/per-toolbar-settings-fix-failing-chrome"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-14T23:18:22.471Z",
+   "kind": "prompt",
+   "text": "# Build: per-toolbar-settings-fix-failing-chrome ## Brett said (verbatim) At: 2026-11-13T20:08:02.821Z > land the per-toolbar, tab group and menu settings ## What to build Continue build \"Per-toolbar settings: fix failing chrome-settings check and land\" (per-toolbar-settings-fix-failing-chrome) — Phase 2, model Opus. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-13 20:08): \"land the per-toolbar, tab group and menu settings\" This phase downgrades Fable → Opus: fine, no approval needed (it is recorded when you tick its first s…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 32,
+    "output": 6177,
+    "cacheRead": 254851,
+    "cacheWrite": 15247,
+    "thinking": 747
+   },
+   "costUsd": 0.251,
+   "costEstimated": false,
+   "seconds": 118,
+   "tools": {
+    "Bash": 13,
+    "Grep": 1,
+    "Write": 1,
+    "Edit": 1
+   },
+   "commands": 13,
+   "files": [
+    "/tmp/ptsf-main/_claude/builds/reports/per-toolbar-settings-fix-failing-chrome.md"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "Done. The per-toolbar, tab group and menu settings are on main. - **Landed:** PR #650 had already merged on Nov 13 at 20:44 UTC, and it brought #642 in with it. s2 had no code left to change, so it has no commit of its own. - **Checks on current main:** the chrome-settings check passes (304 checks)…"
+  }
+ ],
+ "files": [
+  "/tmp/ptsf-main/_claude/builds/reports/per-toolbar-settings-fix-failing-chrome.md"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 32,
+  "output": 6177,
+  "cacheRead": 254851,
+  "cacheWrite": 15247,
+  "thinking": 747,
+  "costUsd": 0.251,
+  "costEstimated": false,
+  "toolCalls": 16,
+  "commands": 13,
+  "filesTouched": 1,
+  "reportedUsd": 0.2966
+ },
+ "ingestedAt": "2026-11-14T23:20:23.556Z"
+}

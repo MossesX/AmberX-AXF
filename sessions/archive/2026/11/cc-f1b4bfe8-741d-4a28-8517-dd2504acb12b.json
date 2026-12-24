@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-f1b4bfe8-741d-4a28-8517-dd2504acb12b",
+ "source": "claude-code",
+ "sessionId": "f1b4bfe8-741d-4a28-8517-dd2504acb12b",
+ "project": "other",
+ "title": "# CI skip gate: when a build may land without CI: step s6 Build ci-skip-gate (Pipeline 2.0), step s6 of 13. Model Fable…",
+ "startedAt": "2026-11-28T22:09:19.002Z",
+ "endedAt": "2026-11-28T22:10:51.733Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/ci-skip-gate--s6",
+  "repo": "",
+  "branch": "claude/ci-skip-gate--s6"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T22:09:19.070Z",
+   "kind": "prompt",
+   "text": "# CI skip gate: when a build may land without CI: step s6 Build ci-skip-gate (Pipeline 2.0), step s6 of 13. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/ci-skip-gate--s6 (already cut from main) · branch claude/ci-skip-gate--s6. ## Your step Wire the skip gate into the lander. Add deploy/lander/ci-skip.mjs (new) that gathers the inputs for a landing (changed files per step from the builds store and git, CI run results for the PR), calls `evaluateCiSkip` from framework/core/ci-skip.mjs (parallel step; signature `evaluateCiSkip({build, changedFiles, stepFiles, ci…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 8,
+    "output": 1328,
+    "cacheRead": 46815,
+    "cacheWrite": 8013,
+    "thinking": 199
+   },
+   "costUsd": 0.1783,
+   "costEstimated": false,
+   "seconds": 89,
+   "tools": {
+    "Bash": 3
+   },
+   "commands": 3,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s6 was already finished by an earlier session on this branch; I only verified it and changed nothing. - **State:** commit `3d5297eb7` is on `claude/ci-skip-gate--s6` and matches origin, so it is pushed. - **Tests:** the lander suite ran 115 tests: 114 pass, 0 fail, 1 skipped. I did not confirm…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 8,
+  "output": 1328,
+  "cacheRead": 46815,
+  "cacheWrite": 8013,
+  "thinking": 199,
+  "costUsd": 0.1783,
+  "costEstimated": false,
+  "toolCalls": 3,
+  "commands": 3,
+  "filesTouched": 0,
+  "reportedUsd": 0.1908
+ },
+ "ingestedAt": "2026-11-28T22:10:52.063Z"
+}

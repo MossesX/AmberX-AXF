@@ -1,0 +1,111 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-e0063809-82f2-463f-b799-722d59e9840f",
+ "source": "claude-code",
+ "sessionId": "e0063809-82f2-463f-b799-722d59e9840f",
+ "project": "other",
+ "title": "# Build: demo-video-series-three-minute-browser ## Brett said (verbatim) > ## What to build Continue build \"Demo video …",
+ "startedAt": "2026-11-15T01:23:01.558Z",
+ "endedAt": "2026-11-15T01:43:43.502Z",
+ "minutes": 21,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/demo-video-series-three-minute-browser",
+  "repo": "",
+  "branch": "claude/demo-video-series-three-minute-browser"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-15T01:23:01.683Z",
+   "kind": "prompt",
+   "text": "# Build: demo-video-series-three-minute-browser ## Brett said (verbatim) > ## What to build Continue build \"Demo video series: three-minute browser walkthroughs of AmberX\" (demo-video-series-three-minute-browser) [Launch] — Phase 1, model Opus. Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; the switch is recorded on the build. Never launch a step on a h…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 228,
+    "output": 109124,
+    "cacheRead": 10845927,
+    "cacheWrite": 168419,
+    "thinking": 8895
+   },
+   "costUsd": 5.1943,
+   "costEstimated": false,
+   "seconds": 1241,
+   "tools": {
+    "Bash": 115,
+    "Write": 15
+   },
+   "commands": 115,
+   "files": [
+    "/root/axf-builds/demo-video-series-three-minute-browser/apps/amberx-droid/walkthrough/series/more/README.md",
+    "/root/axf-builds/demo-video-series-three-minute-browser/apps/amberx-droid/walkthrough/series/more/commute.mjs",
+    "/root/axf-builds/demo-video-series-three-minute-browser/apps/amberx-droid/walkthrough/series/more/index.mjs",
+    "/root/axf-builds/demo-video-series-three-minute-browser/apps/amberx-droid/walkthrough/series/check.mjs",
+    "/root/axf-builds/demo-video-series-three-minute-browser/apps/amberx-droid/walkthrough/series/more/expenses.mjs",
+    "/root/axf-builds/demo-video-series-three-minute-browser/apps/amberx-droid/walkthrough/series/more/boss-texts.mjs",
+    "/root/axf-builds/demo-video-series-three-minute-browser/apps/amberx-droid/walkthrough/series/more/private-chat.mjs",
+    "/root/axf-builds/demo-video-series-three-minute-browser/apps/amberx-droid/walkthrough/series/more/on-demand.mjs",
+    "/root/axf-builds/demo-video-series-three-minute-browser/apps/amberx-droid/walkthrough/series/more/teen-driver.mjs",
+    "/root/axf-builds/demo-video-series-three-minute-browser/apps/amberx-droid/walkthrough/series/more/built-with-itself.mjs",
+    "/root/axf-builds/demo-video-series-three-minute-browser/apps/amberx-droid/walkthrough/series/more/employees.mjs",
+    "/root/axf-builds/demo-video-series-three-minute-browser/apps/amberx-droid/walkthrough/series/more/architecture.mjs",
+    "/root/axf-builds/demo-video-series-three-minute-browser/apps/amberx-droid/walkthrough/series/more/skins-branding.mjs",
+    "/root/axf-builds/demo-video-series-three-minute-browser/apps/amberx-droid/walkthrough/series/more/orchestrator.mjs",
+    "/root/axf-builds/demo-video-series-three-minute-browser/apps/amberx-droid/walkthrough/series/more/console-phone.mjs"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "All 20 steps in this phase are done. I wrote 28 new video scripts, each committed, pushed and ticked on the build. PR #667 has the full write-up and the build is linked to it. **Where things are** - **Script files:** `apps/amberx-droid/walkthrough/series/more/`, one file per video. `more/README.md`…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/demo-video-series-three-minute-browser/apps/amberx-droid/walkthrough/series/more/README.md",
+  "/root/axf-builds/demo-video-series-three-minute-browser/apps/amberx-droid/walkthrough/series/more/commute.mjs",
+  "/root/axf-builds/demo-video-series-three-minute-browser/apps/amberx-droid/walkthrough/series/more/index.mjs",
+  "/root/axf-builds/demo-video-series-three-minute-browser/apps/amberx-droid/walkthrough/series/check.mjs",
+  "/root/axf-builds/demo-video-series-three-minute-browser/apps/amberx-droid/walkthrough/series/more/expenses.mjs",
+  "/root/axf-builds/demo-video-series-three-minute-browser/apps/amberx-droid/walkthrough/series/more/boss-texts.mjs",
+  "/root/axf-builds/demo-video-series-three-minute-browser/apps/amberx-droid/walkthrough/series/more/private-chat.mjs",
+  "/root/axf-builds/demo-video-series-three-minute-browser/apps/amberx-droid/walkthrough/series/more/on-demand.mjs",
+  "/root/axf-builds/demo-video-series-three-minute-browser/apps/amberx-droid/walkthrough/series/more/teen-driver.mjs",
+  "/root/axf-builds/demo-video-series-three-minute-browser/apps/amberx-droid/walkthrough/series/more/built-with-itself.mjs",
+  "/root/axf-builds/demo-video-series-three-minute-browser/apps/amberx-droid/walkthrough/series/more/employees.mjs",
+  "/root/axf-builds/demo-video-series-three-minute-browser/apps/amberx-droid/walkthrough/series/more/architecture.mjs",
+  "/root/axf-builds/demo-video-series-three-minute-browser/apps/amberx-droid/walkthrough/series/more/skins-branding.mjs",
+  "/root/axf-builds/demo-video-series-three-minute-browser/apps/amberx-droid/walkthrough/series/more/orchestrator.mjs",
+  "/root/axf-builds/demo-video-series-three-minute-browser/apps/amberx-droid/walkthrough/series/more/console-phone.mjs"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 228,
+  "output": 109124,
+  "cacheRead": 10845927,
+  "cacheWrite": 168419,
+  "thinking": 8895,
+  "costUsd": 5.1943,
+  "costEstimated": false,
+  "toolCalls": 130,
+  "commands": 115,
+  "filesTouched": 15,
+  "reportedUsd": 5.6999
+ },
+ "ingestedAt": "2026-11-15T01:43:43.912Z"
+}

@@ -1,0 +1,87 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-ded0a419-395e-4f8d-8e39-fcb5dadca724",
+ "source": "claude-code",
+ "sessionId": "ded0a419-395e-4f8d-8e39-fcb5dadca724",
+ "project": "other",
+ "title": "# Build: named-asset-rule · step s1 Build: named-asset-rule (\"Every UI element is a named asset\") Step: s1 of 15 · mode…",
+ "startedAt": "2026-12-09T12:11:45.260Z",
+ "endedAt": "2026-12-09T12:16:06.299Z",
+ "minutes": 4,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/named-asset-rule--s1",
+  "repo": "",
+  "branch": "claude/named-asset-rule--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-09T12:11:45.386Z",
+   "kind": "prompt",
+   "text": "# Build: named-asset-rule · step s1 Build: named-asset-rule (\"Every UI element is a named asset\") Step: s1 of 15 · model Fable Branch: claude/named-asset-rule--s1 Worktree: /root/axf-builds/named-asset-rule--s1 PR: #1166 You run headless; nobody is watching. ## Brett said (verbatim) > ## Your step Design note first: write `_claude/memory/docs/named-assets.md` — the two tiers (element assets: button, slider, toggle, input, icon, label; parent assets: toolbar, menu, nav, app-menu, dialog, container, window), the id namespace rule (`<ns>.<type>.<name>`, e.g. `axf.button.save`), instance vs skin …",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 36,
+    "output": 21568,
+    "cacheRead": 869268,
+    "cacheWrite": 74556,
+    "thinking": 5177
+   },
+   "costUsd": 2.2279,
+   "costEstimated": false,
+   "seconds": 257,
+   "tools": {
+    "Bash": 18,
+    "Write": 1
+   },
+   "commands": 18,
+   "files": [
+    "/root/axf-builds/named-asset-rule--s1/_claude/memory/docs/named-assets.md"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:named-asset-rule"
+   ],
+   "output": "s1 is done: the design note is at `_claude/memory/docs/named-assets.md`, committed, pushed and ticked, with a summary comment on PR #1166. No code was written. I stopped at s2 because it is your review step. Two decisions are waiting, with my recommendation for each at the end of the note: - **(a) …"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/named-asset-rule--s1/_claude/memory/docs/named-assets.md"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:named-asset-rule"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 36,
+  "output": 21568,
+  "cacheRead": 869268,
+  "cacheWrite": 74556,
+  "thinking": 5177,
+  "costUsd": 2.2279,
+  "costEstimated": false,
+  "toolCalls": 19,
+  "commands": 18,
+  "filesTouched": 1,
+  "reportedUsd": 2.2298
+ },
+ "ingestedAt": "2026-12-09T12:16:07.007Z"
+}

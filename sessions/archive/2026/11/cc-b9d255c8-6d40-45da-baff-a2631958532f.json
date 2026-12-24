@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-b9d255c8-6d40-45da-baff-a2631958532f",
+ "source": "claude-code",
+ "sessionId": "b9d255c8-6d40-45da-baff-a2631958532f",
+ "project": "other",
+ "title": "# Watchdog catches lander PRs stuck in CI (running-ci) and gets them landed: step s1 Build watchdog-catches-lander-prs-…",
+ "startedAt": "2026-11-25T04:59:04.362Z",
+ "endedAt": "2026-11-25T05:04:01.709Z",
+ "minutes": 5,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/watchdog-catches-lander-prs-stuck-ci--s1",
+  "repo": "",
+  "branch": "claude/watchdog-catches-lander-prs-stuck-ci--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-25T04:59:04.414Z",
+   "kind": "prompt",
+   "text": "# Watchdog catches lander PRs stuck in CI (running-ci) and gets them landed: step s1 Build watchdog-catches-lander-prs-stuck-ci (Pipeline 2.0), step s1 of 3. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/watchdog-catches-lander-prs-stuck-ci--s1 (already cut from main) · branch claude/watchdog-catches-lander-prs-stuck-ci--s1. ## Your step Today refresh-fix part 7 (PR 915) sat in running-ci with mergeable_state 'unstable' until the build was marked failed and had to be merged by hand; part 8 (PR 916) is doing the same. The 'Stuck statuses' watchdog only watches l…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 32,
+    "output": 7396,
+    "cacheRead": 571518,
+    "cacheWrite": 48550,
+    "thinking": 922
+   },
+   "costUsd": 1.12,
+   "costEstimated": false,
+   "seconds": 296,
+   "tools": {
+    "Bash": 16
+   },
+   "commands": 16,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s1 is done and pushed: commit `2f6b85d57` on `claude/watchdog-catches-lander-prs-stuck-ci--s1`, step ticked and branch linked. The watchdog and lander tests and the pipeline-2 spec check pass; the new lane's real GitHub calls (merge, re-run) have not run against a live PR, only against fakes. …"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 32,
+  "output": 7396,
+  "cacheRead": 571518,
+  "cacheWrite": 48550,
+  "thinking": 922,
+  "costUsd": 1.12,
+  "costEstimated": false,
+  "toolCalls": 16,
+  "commands": 16,
+  "filesTouched": 0,
+  "reportedUsd": 1.1872
+ },
+ "ingestedAt": "2026-11-25T05:04:04.338Z"
+}

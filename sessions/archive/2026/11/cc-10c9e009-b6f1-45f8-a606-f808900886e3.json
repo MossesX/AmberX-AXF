@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-10c9e009-b6f1-45f8-a606-f808900886e3",
+ "source": "claude-code",
+ "sessionId": "10c9e009-b6f1-45f8-a606-f808900886e3",
+ "project": "other",
+ "title": "# Orchestrator settings: collapsible Split section with parallel-split option: step s10 Build orchestrator-settings-col…",
+ "startedAt": "2026-11-22T01:57:39.504Z",
+ "endedAt": "2026-11-22T01:58:35.173Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/orchestrator-settings-collapsible-split--s10",
+  "repo": "",
+  "branch": "claude/orchestrator-settings-collapsible-split--s10"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-22T01:57:39.558Z",
+   "kind": "prompt",
+   "text": "# Orchestrator settings: collapsible Split section with parallel-split option: step s10 Build orchestrator-settings-collapsible-split (Pipeline 2.0), step s10 of 10. Model Opus. You run headless; nobody is watching. Worktree: /root/axf-builds/orchestrator-settings-collapsible-split--s10 (already cut from main) · branch claude/orchestrator-settings-collapsible-split--s10. ## Your step Land this build (watchdog, attempt 1: fix:targeted). CI is red (CI is red (Web Dev Console (React/TS) + Python API). Needs a code fix). Reproduce each failing check locally and fix the cause, not the check. Merge…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 10,
+    "output": 1652,
+    "cacheRead": 49596,
+    "cacheWrite": 6000,
+    "thinking": 340
+   },
+   "costUsd": 0.0731,
+   "costEstimated": false,
+   "seconds": 54,
+   "tools": {
+    "Bash": 5
+   },
+   "commands": 5,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "PR #636 is green, so I made no code fix and pushed nothing. - **CI:** every check passed on the current PR head (8eed885), including Web Dev Console (React/TS) + Python API. The red result in the step brief was from an older commit, so there was nothing left to reproduce. - **Main:** origin/main me…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 10,
+  "output": 1652,
+  "cacheRead": 49596,
+  "cacheWrite": 6000,
+  "thinking": 340,
+  "costUsd": 0.0731,
+  "costEstimated": false,
+  "toolCalls": 5,
+  "commands": 5,
+  "filesTouched": 0,
+  "reportedUsd": 0.091
+ },
+ "ingestedAt": "2026-11-22T01:58:35.903Z"
+}

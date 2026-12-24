@@ -1,0 +1,102 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-328829e7-3ae9-4ac3-ab01-ae4fd88dfa2f",
+ "source": "claude-code",
+ "sessionId": "328829e7-3ae9-4ac3-ab01-ae4fd88dfa2f",
+ "project": "other",
+ "title": "# Build: shipped-features-open-button-views-each ## Brett said (verbatim) At: 2026-11-15T14:55:29.131Z > I want the shi…",
+ "startedAt": "2026-11-15T14:57:36.011Z",
+ "endedAt": "2026-11-15T16:16:08.856Z",
+ "minutes": 79,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/shipped-features-open-button-views-each",
+  "repo": "",
+  "branch": "claude/shipped-features-open-button-views-each"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-15T14:57:36.073Z",
+   "kind": "prompt",
+   "text": "# Build: shipped-features-open-button-views-each ## Brett said (verbatim) At: 2026-11-15T14:55:29.131Z > I want the shipped features to have a button to open the feature, to view the feature in the live app. ## What to build Continue build \"Shipped features: Open button views each feature in the live app\" (shipped-features-open-button-views-each) — Phase 1, model Opus. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-15 14:55): \"I want the shipped features to have a button to open the feature, to view the feature in the live ap…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 394,
+    "output": 115039,
+    "cacheRead": 36373847,
+    "cacheWrite": 295379,
+    "thinking": 24034
+   },
+   "costUsd": 11.054,
+   "costEstimated": false,
+   "seconds": 4712,
+   "tools": {
+    "Bash": 184,
+    "Read": 18,
+    "Grep": 1,
+    "Write": 5,
+    "Edit": 3
+   },
+   "commands": 184,
+   "files": [
+    "/root/axf-builds/shipped-features-open-button-views-each/_claude/builds/reports/shipped-features-open-button-views-each.md",
+    "/root/axf-builds/shipped-features-open-button-views-each/apps/console-web/plugins/shipped-features/server/open_target.py",
+    "/root/axf-builds/shipped-features-open-button-views-each/apps/console-web/plugins/shipped-features/test.py",
+    "/root/axf-builds/shipped-features-open-button-views-each/apps/console-web/plugins/shipped-features/server/__init__.py",
+    "/root/axf-builds/shipped-features-open-button-views-each/apps/console-web/plugins/shipped-features/web/open.ts",
+    "/root/axf-builds/shipped-features-open-button-views-each/apps/console-web/plugins/shipped-features/cli.mjs",
+    "/root/axf-builds/shipped-features-open-button-views-each/apps/console-web/plugins/shipped-features/web/FeatureOpenButton.tsx"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:shipped-features"
+   ],
+   "output": "Phase 1 is done: all 15 steps are ticked. PR #714 is open, linked to the build and queued to land. It's held until you pick a look in UI Review. **What you get:** every feature in Shipped features has an **Open** button that takes you to its screen, tab or Settings page in the live console. You als…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/shipped-features-open-button-views-each/_claude/builds/reports/shipped-features-open-button-views-each.md",
+  "/root/axf-builds/shipped-features-open-button-views-each/apps/console-web/plugins/shipped-features/server/open_target.py",
+  "/root/axf-builds/shipped-features-open-button-views-each/apps/console-web/plugins/shipped-features/test.py",
+  "/root/axf-builds/shipped-features-open-button-views-each/apps/console-web/plugins/shipped-features/server/__init__.py",
+  "/root/axf-builds/shipped-features-open-button-views-each/apps/console-web/plugins/shipped-features/web/open.ts",
+  "/root/axf-builds/shipped-features-open-button-views-each/apps/console-web/plugins/shipped-features/cli.mjs",
+  "/root/axf-builds/shipped-features-open-button-views-each/apps/console-web/plugins/shipped-features/web/FeatureOpenButton.tsx"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:shipped-features"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 394,
+  "output": 115039,
+  "cacheRead": 36373847,
+  "cacheWrite": 295379,
+  "thinking": 24034,
+  "costUsd": 11.054,
+  "costEstimated": false,
+  "toolCalls": 211,
+  "commands": 184,
+  "filesTouched": 7,
+  "reportedUsd": 11.9402
+ },
+ "ingestedAt": "2026-11-15T16:16:09.550Z"
+}

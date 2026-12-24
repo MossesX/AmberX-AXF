@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-11d3efd9-9312-4320-a07f-333f20c6ac71",
+ "source": "claude-code",
+ "sessionId": "11d3efd9-9312-4320-a07f-333f20c6ac71",
+ "project": "other",
+ "title": "# Why the jam went unseen: watchdog is blind behind the active build; repair check-in refused; audits failing: step s2 …",
+ "startedAt": "2026-12-06T07:48:15.265Z",
+ "endedAt": "2026-12-06T08:02:19.418Z",
+ "minutes": 14,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/why-jam-went-unseen-watchdog-blind--s2",
+  "repo": "",
+  "branch": "claude/why-jam-went-unseen-watchdog-blind--s2"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-06T07:48:15.344Z",
+   "kind": "prompt",
+   "text": "# Why the jam went unseen: watchdog is blind behind the active build; repair check-in refused; audits failing: step s2 Build why-jam-went-unseen-watchdog-blind (Pipeline 2.0), step s2 of 8. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/why-jam-went-unseen-watchdog-blind--s2 (already cut from main) · branch claude/why-jam-went-unseen-watchdog-blind--s2. ## Your step - Standing sessions, one true list: add framework/schemas/standing-sessions.json (standing-sessions@1: id, session name pattern, what it is for, who owns it; entries for the overnight check-in claude…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 128,
+    "output": 48577,
+    "cacheRead": 6362410,
+    "cacheWrite": 165788,
+    "thinking": 9403
+   },
+   "costUsd": 6.0933,
+   "costEstimated": false,
+   "seconds": 842,
+   "tools": {
+    "Bash": 63
+   },
+   "commands": 63,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s2 is done and pushed on `claude/why-jam-went-unseen-watchdog-blind--s2` (two commits, step ticked). The check-in is no longer refused by the gate, and the audit's `verify` passes on the live store. Neither fix is live until the build lands. **Check-in refused (cause 2)** - **Cause:** the 20-m…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 128,
+  "output": 48577,
+  "cacheRead": 6362410,
+  "cacheWrite": 165788,
+  "thinking": 9403,
+  "costUsd": 6.0933,
+  "costEstimated": false,
+  "toolCalls": 63,
+  "commands": 63,
+  "filesTouched": 0,
+  "reportedUsd": 5.8692
+ },
+ "ingestedAt": "2026-12-06T08:02:19.933Z"
+}

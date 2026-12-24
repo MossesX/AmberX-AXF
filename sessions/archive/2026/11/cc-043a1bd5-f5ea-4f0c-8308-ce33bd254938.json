@@ -1,0 +1,82 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-043a1bd5-f5ea-4f0c-8308-ce33bd254938",
+ "source": "claude-code",
+ "sessionId": "043a1bd5-f5ea-4f0c-8308-ce33bd254938",
+ "project": "other",
+ "title": "# Build: queue-drag-and-drop-reorder-dispatcher-follows-t ## Brett said (verbatim) At: 2026-11-10T20:59:27.366Z > Can I…",
+ "startedAt": "2026-11-12T01:45:40.275Z",
+ "endedAt": "2026-11-12T01:51:04.430Z",
+ "minutes": 5,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.319",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/queue-drag-and-drop-reorder-dispatcher-follows-t",
+  "repo": "",
+  "branch": "claude/queue-drag-and-drop-reorder-dispatcher-follows-t"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-12T01:45:40.349Z",
+   "kind": "prompt",
+   "text": "# Build: queue-drag-and-drop-reorder-dispatcher-follows-t ## Brett said (verbatim) At: 2026-11-10T20:59:27.366Z > Can I drag and drop builds in the queue? Yes, make it, run it now on an API account. ## What to build Continue build \"Queue drag-and-drop reorder (dispatcher follows the order)\" (queue-drag-and-drop-reorder-dispatcher-follows-t) — Phase 1, model Opus. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-10 20:59): \"Can I drag and drop builds in the queue? Yes, make it, run it now on an API account.\" Model switches: a do…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 68,
+    "output": 23678,
+    "cacheRead": 1774069,
+    "cacheWrite": 77147,
+    "thinking": 4005
+   },
+   "costUsd": 1.2145,
+   "costEstimated": false,
+   "seconds": 271,
+   "tools": {
+    "Bash": 35
+   },
+   "commands": 35,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:queue-drag-and-drop-reorder-dispatcher-follows-t"
+   ],
+   "output": "Drag/drop UI is in. Now the right-click Move items and the console action (`build-orchestrator.move`)."
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:queue-drag-and-drop-reorder-dispatcher-follows-t"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 68,
+  "output": 23678,
+  "cacheRead": 1774069,
+  "cacheWrite": 77147,
+  "thinking": 4005,
+  "costUsd": 1.2145,
+  "costEstimated": false,
+  "toolCalls": 35,
+  "commands": 35,
+  "filesTouched": 0,
+  "reportedUsd": 1.2144
+ },
+ "ingestedAt": "2026-11-12T01:51:06.692Z"
+}

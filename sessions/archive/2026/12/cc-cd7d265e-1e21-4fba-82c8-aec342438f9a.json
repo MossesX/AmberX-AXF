@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-cd7d265e-1e21-4fba-82c8-aec342438f9a",
+ "source": "claude-code",
+ "sessionId": "cd7d265e-1e21-4fba-82c8-aec342438f9a",
+ "project": "other",
+ "title": "# Fix CI: Rules first: every build step knows and runs the repo's checks before it finishes (fix attempt 1) Fix build `…",
+ "startedAt": "2026-12-06T07:41:45.655Z",
+ "endedAt": "2026-12-06T07:43:01.408Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/fix-rules-first-every-build-step-knows",
+  "repo": "",
+  "branch": "fix/rules-first-every-build-step-knows"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-06T07:41:45.712Z",
+   "kind": "prompt",
+   "text": "# Fix CI: Rules first: every build step knows and runs the repo's checks before it finishes (fix attempt 1) Fix build `fix-rules-first-every-build-step-knows` for build `rules-first-every-build-step-knows-runs` (PR #1114). You run headless on Fable; nobody is watching. Brett's rule (Nov 30 2026, verbatim): \"a build runs CI once. If that CI fails, the lander does NOT push fixes onto the build own branch and rerun CI there. Instead a fix session makes the fix as its own small PR (its own branch off main, only the fix), runs CI once on that, and merges it by itself. Then the original build lands…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 26,
+    "output": 5088,
+    "cacheRead": 295496,
+    "cacheWrite": 28848,
+    "thinking": 632
+   },
+   "costUsd": 0.6891,
+   "costEstimated": false,
+   "seconds": 75,
+   "tools": {
+    "Bash": 13
+   },
+   "commands": 13,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Fix is pushed to `fix/rules-first-every-build-step-knows` (commit `94d057334`); nothing left to run. - **What broke:** both red checks had one cause. The build adds three controls with no help entries, so console-web help coverage fell to 99.8% against the 100% ratchet. `help-coverage.mjs --check` …"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 26,
+  "output": 5088,
+  "cacheRead": 295496,
+  "cacheWrite": 28848,
+  "thinking": 632,
+  "costUsd": 0.6891,
+  "costEstimated": false,
+  "toolCalls": 13,
+  "commands": 13,
+  "filesTouched": 0,
+  "reportedUsd": 0.7244
+ },
+ "ingestedAt": "2026-12-06T07:43:01.998Z"
+}

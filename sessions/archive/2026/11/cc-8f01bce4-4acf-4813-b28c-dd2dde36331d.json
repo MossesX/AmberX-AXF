@@ -1,0 +1,110 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-8f01bce4-4acf-4813-b28c-dd2dde36331d",
+ "source": "claude-code",
+ "sessionId": "8f01bce4-4acf-4813-b28c-dd2dde36331d",
+ "project": "other",
+ "title": "# Archive old pending builds (Brett, Nov 12) Keep it lean: no CLAUDE.md chain, no code changes, no PR. Archive each of …",
+ "startedAt": "2026-11-12T10:53:54.270Z",
+ "endedAt": "2026-11-12T10:56:36.145Z",
+ "minutes": 3,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/archive-old-pending-builds",
+  "repo": "",
+  "branch": "claude/archive-old-pending-builds"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-12T10:53:54.306Z",
+   "kind": "prompt",
+   "text": "# Archive old pending builds (Brett, Nov 12) Keep it lean: no CLAUDE.md chain, no code changes, no PR. Archive each of these build ids in the builds store (planner.builds action archive, same as control@1 `act planner.builds <id> archive`, by 'claude-voice', reason 'Old build far behind main'). Use the console's control API or orchestrator.mjs / builds-store CLI, whatever exists. Skip any id already archived or missing. IDs: claude-accounts-edit notes-tasks-calendar icon-browser-manager library-harvest follow-amber-stay-connected voice-ui-edit-library merge-conflict-alerts new-app-wizard plug…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 50,
+    "output": 6351,
+    "cacheRead": 593574,
+    "cacheWrite": 28416,
+    "thinking": 742
+   },
+   "costUsd": 0.3879,
+   "costEstimated": false,
+   "seconds": 161,
+   "tools": {
+    "Grep": 9,
+    "Read": 2,
+    "Bash": 14
+   },
+   "commands": 14,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:claude-accounts-edit",
+    "pending:notes-tasks-calendar",
+    "pending:icon-browser-manager",
+    "pending:library-harvest",
+    "pending:follow-amber-stay-connected",
+    "pending:voice-ui-edit-library",
+    "pending:merge-conflict-alerts",
+    "pending:new-app-wizard",
+    "pending:follow-amber",
+    "orchestrator:follow-amber",
+    "plan:claude-accounts-edit",
+    "orchestrator:notes-tasks-calendar",
+    "orchestrator:new-app-wizard",
+    "orchestrator:icon-browser-manager"
+   ],
+   "output": "I archived all 45 builds you listed and none failed. - **How:** each one went through control@1 (`act planner.builds <id> archive`), recorded as `by: claude-voice` with the reason \"Old build far behind main\". The changes were published live to main. - **Checked first:** every ID existed and was `pe…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:claude-accounts-edit",
+  "pending:notes-tasks-calendar",
+  "pending:icon-browser-manager",
+  "pending:library-harvest",
+  "pending:follow-amber-stay-connected",
+  "pending:voice-ui-edit-library",
+  "pending:merge-conflict-alerts",
+  "pending:new-app-wizard",
+  "pending:follow-amber",
+  "orchestrator:follow-amber",
+  "plan:claude-accounts-edit",
+  "orchestrator:notes-tasks-calendar",
+  "orchestrator:new-app-wizard",
+  "orchestrator:icon-browser-manager"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 50,
+  "output": 6351,
+  "cacheRead": 593574,
+  "cacheWrite": 28416,
+  "thinking": 742,
+  "costUsd": 0.3879,
+  "costEstimated": false,
+  "toolCalls": 25,
+  "commands": 14,
+  "filesTouched": 0,
+  "reportedUsd": 0.4733
+ },
+ "ingestedAt": "2026-11-12T10:56:36.398Z"
+}

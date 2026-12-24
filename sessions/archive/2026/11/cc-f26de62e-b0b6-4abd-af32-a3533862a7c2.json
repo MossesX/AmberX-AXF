@@ -1,0 +1,85 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-f26de62e-b0b6-4abd-af32-a3533862a7c2",
+ "source": "claude-code",
+ "sessionId": "f26de62e-b0b6-4abd-af32-a3533862a7c2",
+ "project": "other",
+ "title": "# Hand build psync-c-planstudio (part C of 4, parallel; Brett: split the pipeline repair into 4) Register as a hand bui…",
+ "startedAt": "2026-11-24T01:06:51.168Z",
+ "endedAt": "2026-11-24T01:33:01.917Z",
+ "minutes": 26,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/psync-c-planstudio",
+  "repo": "",
+  "branch": "claude/psync-c-planstudio"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-24T01:06:51.369Z",
+   "kind": "prompt",
+   "text": "# Hand build psync-c-planstudio (part C of 4, parallel; Brett: split the pipeline repair into 4) Register as a hand build (framework/cli/hand-build.mjs). Requirements live on orchestrator build `pipeline-sync-live-badges` (read its detail, steps AND every note; later notes win). Do NOT let the dispatcher start that build. Siblings in parallel: psync-a-core, psync-b-server-lander, psync-d-orch-ui. Touch ONLY your files so all four merge cleanly alone. ## Your part: Plan Studio 2.0 (its steps s5 and s6) Files: apps/console-web/plugins/plan-studio-2/** only. - s5: GET /api/plugins/plan-studio-2/…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 94,
+    "output": 61177,
+    "cacheRead": 6299765,
+    "cacheWrite": 203049,
+    "thinking": 13612
+   },
+   "costUsd": 7.1727,
+   "costEstimated": false,
+   "seconds": 1569,
+   "tools": {
+    "Bash": 47,
+    "Read": 6
+   },
+   "commands": 47,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:plan-studio",
+    "plan:plan-studio"
+   ],
+   "output": "Part C is done and pushed on `claude/psync-c-planstudio` (3 commits, no PR, not landed, CI not run, as instructed). UI Review is not submitted: this session has no console token. **What works now** - **Live build read (s5):** `GET /api/plugins/plan-studio-2/plans/<planId>/build` reads the builds st…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:plan-studio",
+  "plan:plan-studio"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 94,
+  "output": 61177,
+  "cacheRead": 6299765,
+  "cacheWrite": 203049,
+  "thinking": 13612,
+  "costUsd": 7.1727,
+  "costEstimated": false,
+  "toolCalls": 53,
+  "commands": 47,
+  "filesTouched": 0,
+  "reportedUsd": 6.9566
+ },
+ "ingestedAt": "2026-11-24T01:33:02.731Z"
+}

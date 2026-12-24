@@ -1,0 +1,100 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-6f9715fb-76de-41f4-998d-22313398c007",
+ "source": "claude-code",
+ "sessionId": "6f9715fb-76de-41f4-998d-22313398c007",
+ "project": "other",
+ "title": "# Account health probe + failover + phone alerts (Brett) ## A. Health probe (new) On console load and on a schedule, th…",
+ "startedAt": "2026-11-08T17:23:03.266Z",
+ "endedAt": "2026-11-08T17:50:50.773Z",
+ "minutes": 28,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.319",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/account-health-failover",
+  "repo": "",
+  "branch": "claude/account-health-failover"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-08T17:23:11.480Z",
+   "kind": "prompt",
+   "text": "# Account health probe + failover + phone alerts (Brett) ## A. Health probe (new) On console load and on a schedule, the orchestrator probes EVERY Claude account (subscriptions + API keys): a tiny headless session with a minimal brief, NO rules, NO CLAUDE.md, no MCP. It checks: login valid, credits/usage available (5-hour + weekly used/left, reset times; API: balance or last-known spend vs cap), which models it can use (opus/fable/etc.). It saves each account's status in ONE shared store all plugins read (status: ok / limited / no credits / login expired; credits left; models; checked at). Us…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 284,
+    "output": 123403,
+    "cacheRead": 28534753,
+    "cacheWrite": 305182,
+    "thinking": 23679
+   },
+   "costUsd": 9.7016,
+   "costEstimated": false,
+   "seconds": 1658,
+   "tools": {
+    "Bash": 132,
+    "Write": 5,
+    "Read": 5
+   },
+   "commands": 132,
+   "files": [
+    "/root/axf-builds/account-health-failover/deploy/account-status.mjs",
+    "/root/axf-builds/account-health-failover/deploy/claude-account-probe.mjs",
+    "/root/axf-builds/account-health-failover/deploy/account-health.test.mjs",
+    "/root/axf-builds/account-health-failover/apps/console-web/plugins/claude-accounts/web/checks.tsx",
+    "/root/axf-builds/account-health-failover/_claude/builds/reports/account-health-failover.md"
+   ],
+   "changeIds": [
+    "chg-20261108-f9c874e2dd"
+   ],
+   "features": [
+    "orchestrator:account-health-failover"
+   ],
+   "output": "Done, boss. The health check is built: **PR #394**, all 5 steps, and it costs basically nothing. A real run over all six accounts cost **$0.003** total. **Already covered:** a parallel build (`account-failover-notify`, PR #392) was running when I started and already did B (failover), C (phone alert…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/account-health-failover/deploy/account-status.mjs",
+  "/root/axf-builds/account-health-failover/deploy/claude-account-probe.mjs",
+  "/root/axf-builds/account-health-failover/deploy/account-health.test.mjs",
+  "/root/axf-builds/account-health-failover/apps/console-web/plugins/claude-accounts/web/checks.tsx",
+  "/root/axf-builds/account-health-failover/_claude/builds/reports/account-health-failover.md"
+ ],
+ "changeIds": [
+  "chg-20261108-f9c874e2dd"
+ ],
+ "features": [
+  "orchestrator:account-health-failover"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 284,
+  "output": 123403,
+  "cacheRead": 28534753,
+  "cacheWrite": 305182,
+  "thinking": 23679,
+  "costUsd": 9.7016,
+  "costEstimated": false,
+  "toolCalls": 142,
+  "commands": 132,
+  "filesTouched": 5,
+  "reportedUsd": 10.6176
+ },
+ "ingestedAt": "2026-11-08T17:50:51.397Z"
+}

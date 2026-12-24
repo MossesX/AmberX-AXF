@@ -1,0 +1,102 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-94de17d4-e1d2-4140-bad6-a95210b7d19e",
+ "source": "claude-code",
+ "sessionId": "94de17d4-e1d2-4140-bad6-a95210b7d19e",
+ "project": "other",
+ "title": "# Build: replace-merge-queue-one-time-landing ## Brett said (verbatim) At: 2026-11-14T22:15:48.311Z > We gotta get rid …",
+ "startedAt": "2026-11-14T22:18:38.447Z",
+ "endedAt": "2026-11-14T22:32:27.035Z",
+ "minutes": 14,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/replace-merge-queue-one-time-landing",
+  "repo": "",
+  "branch": "claude/replace-merge-queue-one-time-landing"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-1"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-14T22:18:38.521Z",
+   "kind": "prompt",
+   "text": "# Build: replace-merge-queue-one-time-landing ## Brett said (verbatim) At: 2026-11-14T22:15:48.311Z > We gotta get rid of that merge tier and start landing them one at a time ## What to build Continue build \"Replace merge queue with one-at-a-time landing\" (replace-merge-queue-one-time-landing) — Phase 1, model Fable. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-14 22:15): \"We gotta get rid of that merge tier and start landing them one at a time\" Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no…",
+   "model": "claude-fable-5-1",
+   "tokens": {
+    "input": 898,
+    "output": 59758,
+    "cacheRead": 2272835,
+    "cacheWrite": 117461,
+    "thinking": 7935
+   },
+   "costUsd": 5.0333,
+   "costEstimated": false,
+   "seconds": 828,
+   "tools": {
+    "Bash": 18,
+    "Grep": 5,
+    "Read": 13,
+    "Write": 3,
+    "Edit": 8
+   },
+   "commands": 18,
+   "files": [
+    "/root/axf-builds/replace-merge-queue-one-time-landing/framework/core/landing-line.mjs",
+    "/root/axf-builds/replace-merge-queue-one-time-landing/framework/schemas/landing-line.json",
+    "/root/axf-builds/replace-merge-queue-one-time-landing/framework/spec/PORTING.md",
+    "/root/axf-builds/replace-merge-queue-one-time-landing/framework/spec/check-landing-line.mjs",
+    "/root/axf-builds/replace-merge-queue-one-time-landing/.github/workflows/android.yml",
+    "/root/axf-builds/replace-merge-queue-one-time-landing/CLAUDE.md"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:merge-queue",
+    "queue:merge-queue"
+   ],
+   "output": "Phase 1 of the one-at-a-time landing build is done: all three steps committed, pushed, ticked, and PR #677 is open and linked to the build. The remaining uncommitted files are the orchestrator's own store and session files, which I left alone on purpose. **What landed on the branch** - `framework/c…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/replace-merge-queue-one-time-landing/framework/core/landing-line.mjs",
+  "/root/axf-builds/replace-merge-queue-one-time-landing/framework/schemas/landing-line.json",
+  "/root/axf-builds/replace-merge-queue-one-time-landing/framework/spec/PORTING.md",
+  "/root/axf-builds/replace-merge-queue-one-time-landing/framework/spec/check-landing-line.mjs",
+  "/root/axf-builds/replace-merge-queue-one-time-landing/.github/workflows/android.yml",
+  "/root/axf-builds/replace-merge-queue-one-time-landing/CLAUDE.md"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:merge-queue",
+  "queue:merge-queue"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 898,
+  "output": 59758,
+  "cacheRead": 2272835,
+  "cacheWrite": 117461,
+  "thinking": 7935,
+  "costUsd": 5.0333,
+  "costEstimated": false,
+  "toolCalls": 47,
+  "commands": 18,
+  "filesTouched": 6,
+  "reportedUsd": 5.9143
+ },
+ "ingestedAt": "2026-11-14T22:32:27.365Z"
+}

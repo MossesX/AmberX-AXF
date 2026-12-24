@@ -1,0 +1,76 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-f58b3c98-c5c4-4484-ad4b-ef3df7ee59b8",
+ "source": "claude-code",
+ "sessionId": "f58b3c98-c5c4-4484-ad4b-ef3df7ee59b8",
+ "project": "other",
+ "title": "hi ## Rules for this job ## Rules brief You run headless. CLAUDE.md and the rules files are NOT loaded: this brief plus…",
+ "startedAt": "2026-11-12T02:06:09.611Z",
+ "endedAt": "2026-11-12T02:06:13.125Z",
+ "minutes": 0,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.319",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/tmp/axf-slots-TG6NGN/one",
+  "repo": "",
+  "branch": ""
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-12T02:06:09.681Z",
+   "kind": "prompt",
+   "text": "hi ## Rules for this job ## Rules brief You run headless. CLAUDE.md and the rules files are NOT loaded: this brief plus the task brief are all the standing rules you get, and that is on purpose (Brett, token optimization). Don't read CLAUDE.md, _claude/rules/RULES.md, _claude/shared/rules/RULES.md, THREADS.md or STATUS.md whole. If a step truly needs a rule or a command that isn't here, Grep for that one line. Read only the files your task needs. - One session, no sub-agents, no fan-outs. Don't ask questions: nobody is watching. Pick the sensible option, say so in the PR. - Builds: tick each …",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 2,
+    "output": 106,
+    "cacheRead": 6010,
+    "cacheWrite": 1899,
+    "thinking": 53
+   },
+   "costUsd": 0.0128,
+   "costEstimated": false,
+   "seconds": 2,
+   "tools": {},
+   "commands": 0,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Hi, Amber here. There's no task brief, just the rules, so I haven't run anything or changed anything. Send me the build or task and I'll start on it."
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 2,
+  "output": 106,
+  "cacheRead": 6010,
+  "cacheWrite": 1899,
+  "thinking": 53,
+  "costUsd": 0.0128,
+  "costEstimated": false,
+  "toolCalls": 0,
+  "commands": 0,
+  "filesTouched": 0,
+  "reportedUsd": 0.0185
+ },
+ "ingestedAt": "2026-11-12T02:06:14.167Z"
+}

@@ -84,6 +84,8 @@ export const settingsButtonAddress = (appId: string, button: string) => `${setti
  */
 export const APP_SETTINGS_ASSET = CONSOLE_ASSET_REFS.settings;
 const SETTINGS_ASSET_ID = APP_SETTINGS_ASSET.slice(APP_SETTINGS_ASSET.indexOf(':') + 1);
+/** A section's (or a setting's) part of the settings-page asset, for sections other parts of the framework add. */
+export const settingsPart = (section: string, key = '') => assetRef('settings-page', SETTINGS_ASSET_ID, defaultSettingsPartId(section, key));
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
@@ -113,6 +115,8 @@ export interface SettingsAction {
   id: string; label: string; hint?: string; command: string; args: Record<string, unknown>; address: string;
   /** set on a press that removes something: what to ask first; the press is sent again with `confirm: true` */
   confirm?: string;
+  /** a press picks a file first; the command starts its upload (amberx-files@1) and a port sends the pieces */
+  file?: true;
 }
 export interface SettingsOption extends SettingsAction { on: boolean }
 
@@ -122,9 +126,10 @@ export interface SettingsItem {
   hint: string;
   /**
    * how a port draws it: `select` one compact dropdown of its options, `segmented` its options side by side,
-   * `switch` on or off, `info` a label and its value (read only), `action` one button
+   * `switch` on or off, `info` a label and its value (read only, with buttons beside it when it has `actions`),
+   * `action` one button, `list` rows of words, each with its buttons
    */
-  kind: 'select' | 'segmented' | 'switch' | 'info' | 'action';
+  kind: 'select' | 'segmented' | 'switch' | 'info' | 'action' | 'list';
   /** the level it shows from */
   level: SettingsLevel;
   /** whether it shows at the level picked; one that does not is listed apart, under "More settings" */
@@ -140,6 +145,10 @@ export interface SettingsItem {
   action?: SettingsAction;
   /** set while it cannot be changed, with the reason; a port greys it out and shows the note */
   locked?: string;
+  /** info and list: what can be pressed beside it */
+  actions?: SettingsAction[];
+  /** list: its rows */
+  rows?: Array<{ id: string; label: string; text: string; actions: SettingsAction[] }>;
   /** its part of the settings-page asset (`settings-page:amberx.app-settings#<section>.<setting>`) */
   part: string;
 }
@@ -308,8 +317,13 @@ export function appSettingsScreen(
 
 /* ================================================================== the settings of every app */
 
+/** Sections other parts of the framework add to every app's settings screen (the file store's Files), after Appearance. */
+export type AppSettingsSections = (app: ShellApp, shown: (level: SettingsLevel) => boolean) => Promise<SettingsSection[]>;
+
 export function createAppSettings(o: {
   shell: AmberxShell; assets?: LookAssets; presets?: readonly string[]; store?: ShellStoreSource;
+  /** sections other parts of the framework add (the file store's Files), drawn after Appearance */
+  sections?: AppSettingsSections;
   /** the settings-page asset as its map holds it (an asset-map@1 entry, or its layout); absent = the console's mapped default */
   layout?: unknown;
   /** what an app's manifest says (its name, version, build and notification types), asked every time: a type added later is there at once */
@@ -419,7 +433,16 @@ export function createAppSettings(o: {
     else if ((await s.value(APP_NOTIFICATIONS_DOC, null)) !== null) await s.delete(APP_NOTIFICATIONS_DOC);
   };
 
-  const screenOf = (app: ShellApp, v: AppSettingsValues) => appSettingsScreen(app, v, presets, open.has(app.id), levels, layout, typesOf(app.id), aboutFor(app));
+  const plain = (app: ShellApp, v: AppSettingsValues) => appSettingsScreen(app, v, presets, open.has(app.id), levels, layout, typesOf(app.id), aboutFor(app));
+  /** The screen with the sections others add (only while it shows: they ask the store and its service). */
+  const screenOf = async (app: ShellApp, v: AppSettingsValues): Promise<AppSettingsScreen> => {
+    const screen = plain(app, v);
+    if (!o.sections || !open.has(app.id)) return screen;
+    const rank = (l: SettingsLevel) => levels.findIndex((x) => x.id === l);
+    let extra: SettingsSection[] = [];
+    try { extra = await o.sections(app, (l) => rank(v.level) >= levels.length - 1 || rank(l) <= rank(v.level)); } catch { extra = []; }
+    return { ...screen, sections: [screen.sections[0]!, ...extra, ...screen.sections.slice(1)] };
+  };
 
   /* ---------------- commands ---------------- */
 
@@ -441,7 +464,7 @@ export function createAppSettings(o: {
     const next = patch(was);
     await write(app.id, next, was);
     ctx.emit(APP_SETTINGS_EVENT, { app: app.id, values: next });
-    return { app: app.id, ...more, settings: screenOf(app, next) };
+    return { app: app.id, ...more, settings: await screenOf(app, next) };
   };
   const yes = (v: unknown, fallback: boolean): boolean => {
     if (typeof v === 'boolean') return v;
@@ -476,7 +499,7 @@ export function createAppSettings(o: {
         const r = await shell.run('amberx.open', { app: app.id });
         if (!r.ok) throw new ShellError(r.code, r.message);
         open.add(app.id);
-        return { app: app.id, settings: screenOf(app, await values(app.id)) };
+        return { app: app.id, settings: await screenOf(app, await values(app.id)) };
       },
     },
     {
@@ -485,7 +508,7 @@ export function createAppSettings(o: {
       run: async (args) => {
         const app = target(args.app ?? args.words);
         open.delete(app.id);
-        return { app: app.id, settings: screenOf(app, await values(app.id)) };
+        return { app: app.id, settings: await screenOf(app, await values(app.id)) };
       },
     },
     {
@@ -538,8 +561,8 @@ export function createAppSettings(o: {
         const app = target(args.app ?? named);
         const was = await values(app.id);
         const d = defaults(typesOf(app.id));
-        if (JSON.stringify(was) === JSON.stringify(d)) return { app: app.id, reset: false, message: say(resetWords.clean, app), settings: screenOf(app, was) };
-        if (!confirmed) return { app: app.id, needsConfirm: true, message: `${say(resetWords.confirm, app)} Say "confirm reset settings" to do it.`, settings: screenOf(app, was) };
+        if (JSON.stringify(was) === JSON.stringify(d)) return { app: app.id, reset: false, message: say(resetWords.clean, app), settings: await screenOf(app, was) };
+        if (!confirmed) return { app: app.id, needsConfirm: true, message: `${say(resetWords.confirm, app)} Say "confirm reset settings" to do it.`, settings: await screenOf(app, was) };
         return change(app, ctx, () => d, { reset: true, message: say(resetWords.done, app) });
       },
     },
@@ -606,13 +629,13 @@ export function createAppSettings(o: {
     frame: APP_SETTINGS_FRAME,
     presets: () => presets.map((p) => ({ ...p })),
     values,
-    screen: async (appId: string) => { const app = apps().find((a) => a.id === appId); return app ? screenOf(app, await values(appId)) : null; },
+    screen: async (appId: string) => { const app = apps().find((a) => a.id === appId); return app ? await screenOf(app, await values(appId)) : null; },
     views: async (windows: ReadonlyArray<{ app: string }>) => {
       // a window that was closed takes its settings screen with it: the app opens on its own screen next time
       const have = new Set(windows.map((w) => w.app));
       for (const id of [...open]) if (!have.has(id)) open.delete(id);
       const out: Record<string, AppSettingsScreen> = {};
-      for (const app of apps()) if (have.has(app.id)) out[app.id] = screenOf(app, await values(app.id));
+      for (const app of apps()) if (have.has(app.id)) out[app.id] = await screenOf(app, await values(app.id));
       return out;
     },
     skins: async () => Object.fromEntries(Object.entries(await looks()).flatMap(([app, l]) => (l.skin ? [[app, l.skin]] : []))),

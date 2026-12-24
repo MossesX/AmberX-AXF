@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-19106fa8-a1c2-4ca1-a124-fa3da6c34e07",
+ "source": "claude-code",
+ "sessionId": "19106fa8-a1c2-4ca1-a124-fa3da6c34e07",
+ "project": "other",
+ "title": "# Let Claude send builds to emergency: step s5 Build claude-emergency-access (Pipeline 2.0), step s5 of 6. Model Fable.…",
+ "startedAt": "2026-11-27T06:42:40.228Z",
+ "endedAt": "2026-11-27T06:44:37.764Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/claude-emergency-access--s5",
+  "repo": "",
+  "branch": "claude/claude-emergency-access--s5"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-27T06:42:40.291Z",
+   "kind": "prompt",
+   "text": "# Let Claude send builds to emergency: step s5 Build claude-emergency-access (Pipeline 2.0), step s5 of 6. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/claude-emergency-access--s5 (already cut from main) · branch claude/claude-emergency-access--s5. ## Your step Rules and docs. Record the decision (Brett, Nov 24 2026: Claude may send a build to the emergency slot when he says so; console token allowed through MCP, REST, CLI and voice with a required reason and who asked, logged on the build, FYI to his phone, owner-only Claude setting `builds.claudeEmergency` d…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 18,
+    "output": 7473,
+    "cacheRead": 243776,
+    "cacheWrite": 38549,
+    "thinking": 329
+   },
+   "costUsd": 0.9166,
+   "costEstimated": false,
+   "seconds": 115,
+   "tools": {
+    "Grep": 3,
+    "Bash": 8
+   },
+   "commands": 8,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s5 is done: the docs are committed and pushed on `claude/claude-emergency-access--s5`, the step is ticked and the branch is linked to PR #933. - **Decision** (`_claude/memory/decisions.md`): new section \"Claude may send builds to emergency (Nov 24 2026)\", recording that it replaces the Brett-o…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 18,
+  "output": 7473,
+  "cacheRead": 243776,
+  "cacheWrite": 38549,
+  "thinking": 329,
+  "costUsd": 0.9166,
+  "costEstimated": false,
+  "toolCalls": 11,
+  "commands": 8,
+  "filesTouched": 0,
+  "reportedUsd": 0.9646
+ },
+ "ingestedAt": "2026-11-27T06:44:38.487Z"
+}
