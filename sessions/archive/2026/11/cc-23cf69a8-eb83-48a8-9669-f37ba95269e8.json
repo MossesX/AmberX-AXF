@@ -1,0 +1,90 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-23cf69a8-eb83-48a8-9669-f37ba95269e8",
+ "source": "claude-code",
+ "sessionId": "23cf69a8-eb83-48a8-9669-f37ba95269e8",
+ "project": "other",
+ "title": "# Build: combine-merge-queue-into-one-pr ## Brett said (verbatim) At: 2026-11-13T11:55:36.143Z > Brett: stop merging on…",
+ "startedAt": "2026-11-13T12:12:37.150Z",
+ "endedAt": "2026-11-13T12:35:36.143Z",
+ "minutes": 23,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/combine-merge-queue-into-one-pr",
+  "repo": "",
+  "branch": "claude/combine-merge-queue-into-one-pr"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-13T12:12:37.627Z",
+   "kind": "prompt",
+   "text": "# Build: combine-merge-queue-into-one-pr ## Brett said (verbatim) At: 2026-11-13T11:55:36.143Z > Brett: stop merging one at a time and in order. Take every PR in the merge queue that's done building (#560, #562, #563, #564, #566, #568, #570, #513, #515, #529, #539, #544, #545, plus #556 if ready), combine them all into ONE branch, pull in main, fix every conflict and failing check, open one PR and merge it now. Confirm the merge on GitHub, close the originals as merged-via-combined, redeploy. Fix whatever needs fixing; don't stop to ask. ## What to build Continue build \"Combine merge queue in…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 342,
+    "output": 92267,
+    "cacheRead": 28579950,
+    "cacheWrite": 282854,
+    "thinking": 21612
+   },
+   "costUsd": 8.9765,
+   "costEstimated": false,
+   "seconds": 1377,
+   "tools": {
+    "Bash": 171,
+    "Edit": 2,
+    "Read": 3
+   },
+   "commands": 171,
+   "files": [
+    "/root/axf-builds/combine-mq-2026-11-13/apps/console-web/plugins/project-wizard/test.mjs"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:merge-queue",
+    "queue:merge-queue"
+   ],
+   "output": "Pairs by accent: command (green, dark) + meadow; executive (navy, light) + obsidian; field (orange, light) + carbon-amber; studio-pro (blue, dark) + harbor."
+  }
+ ],
+ "files": [
+  "/root/axf-builds/combine-mq-2026-11-13/apps/console-web/plugins/project-wizard/test.mjs"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:merge-queue",
+  "queue:merge-queue"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 342,
+  "output": 92267,
+  "cacheRead": 28579950,
+  "cacheWrite": 282854,
+  "thinking": 21612,
+  "costUsd": 8.9765,
+  "costEstimated": false,
+  "toolCalls": 176,
+  "commands": 171,
+  "filesTouched": 1,
+  "reportedUsd": 9.8255
+ },
+ "ingestedAt": "2026-11-13T12:35:38.030Z"
+}

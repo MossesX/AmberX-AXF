@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-89e3ebd8-0403-41b9-be64-4d2f43501057",
+ "source": "claude-code",
+ "sessionId": "89e3ebd8-0403-41b9-be64-4d2f43501057",
+ "project": "other",
+ "title": "# Fix PR #991 so it can land: Plugin removal, part 1: the safe plugins (no decisions needed) Build `plugin-removal-part…",
+ "startedAt": "2026-11-29T19:59:09.260Z",
+ "endedAt": "2026-11-29T20:01:31.098Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/lander-fix-plugin-removal-part-1-safe-plugins-no",
+  "repo": "",
+  "branch": ""
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-29T19:59:09.330Z",
+   "kind": "prompt",
+   "text": "# Fix PR #991 so it can land: Plugin removal, part 1: the safe plugins (no decisions needed) Build `plugin-removal-part-1-safe-plugins-no`. The lander (deploy/lander/run.mjs) could not land PR #991. Fix session 2 of 2, on Fable. You run headless; nobody is watching. Branch: `lander/plugin-removal-part-1-safe-plugins-no-2` (the PR's branch) · worktree: /root/axf-builds/lander-fix-plugin-removal-part-1-safe-plugins-no. ## What failed build rules fail at the gate (api-parity-scaffold) ## What to do The build rules fail at the gate on `lander/plugin-removal-part-1-safe-plugins-no-2`: api-parity-s…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 20,
+    "output": 4194,
+    "cacheRead": 190784,
+    "cacheWrite": 20204,
+    "thinking": 609
+   },
+   "costUsd": 0.5102,
+   "costEstimated": false,
+   "seconds": 141,
+   "tools": {
+    "Bash": 9
+   },
+   "commands": 9,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Fixed and pushed. PR #991's gate now passes: 18 pass, 0 fail, 12 skipped. - **What broke:** the API parity check only read the gate plugin's `server/routes.py`. The four `ci-skip` routes live in `server/ci_skip.py`, which `routes.py` includes, so the check reported four missing handlers that actual…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 20,
+  "output": 4194,
+  "cacheRead": 190784,
+  "cacheWrite": 20204,
+  "thinking": 609,
+  "costUsd": 0.5102,
+  "costEstimated": false,
+  "toolCalls": 9,
+  "commands": 9,
+  "filesTouched": 0,
+  "reportedUsd": 0.5293
+ },
+ "ingestedAt": "2026-11-29T20:01:31.438Z"
+}

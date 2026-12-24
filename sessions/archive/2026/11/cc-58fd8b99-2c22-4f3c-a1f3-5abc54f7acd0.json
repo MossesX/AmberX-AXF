@@ -1,0 +1,82 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-58fd8b99-2c22-4f3c-a1f3-5abc54f7acd0",
+ "source": "claude-code",
+ "sessionId": "58fd8b99-2c22-4f3c-a1f3-5abc54f7acd0",
+ "project": "other",
+ "title": "# CI skip gate: when a build may land without CI: step s7 Build ci-skip-gate (Pipeline 2.0), step s7 of 13. Model Fable…",
+ "startedAt": "2026-11-28T23:07:24.968Z",
+ "endedAt": "2026-11-28T23:09:56.317Z",
+ "minutes": 3,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/ci-skip-gate--s7",
+  "repo": "",
+  "branch": "claude/ci-skip-gate--s7"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T23:07:25.031Z",
+   "kind": "prompt",
+   "text": "# CI skip gate: when a build may land without CI: step s7 Build ci-skip-gate (Pipeline 2.0), step s7 of 13. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/ci-skip-gate--s7 (already cut from main) · branch claude/ci-skip-gate--s7. ## Your step Hold the dispatcher while main is not green. In apps/console-web/plugins/build-orchestrator/pipeline.mjs `tick`: before starting the next Queue build, import the blocksBuilding check from framework/cli/main-hold.mjs (parallel step; `blocks building --build <id>` exits 0 = free, 4 = held, and exempts the fix-forward build) a…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 16,
+    "output": 2424,
+    "cacheRead": 118516,
+    "cacheWrite": 7392,
+    "thinking": 382
+   },
+   "costUsd": 0.2433,
+   "costEstimated": false,
+   "seconds": 150,
+   "tools": {
+    "Bash": 7
+   },
+   "commands": 7,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:build-orchestrator"
+   ],
+   "output": "Step s7 was already committed and pushed by an earlier run (`fdf134a3c` on `claude/ci-skip-gate--s7`); I changed nothing this session, only checked it. - **What's in it:** the dispatcher starts no Queue build while main is held after a CI skip. Each held build gets one note, the tick prints one `he…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:build-orchestrator"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 16,
+  "output": 2424,
+  "cacheRead": 118516,
+  "cacheWrite": 7392,
+  "thinking": 382,
+  "costUsd": 0.2433,
+  "costEstimated": false,
+  "toolCalls": 7,
+  "commands": 7,
+  "filesTouched": 0,
+  "reportedUsd": 0.2391
+ },
+ "ingestedAt": "2026-11-28T23:09:56.949Z"
+}

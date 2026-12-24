@@ -1,0 +1,90 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-f1fb7796-dd15-42c1-8002-d45a8968ba6b",
+ "source": "claude-code",
+ "sessionId": "f1fb7796-dd15-42c1-8002-d45a8968ba6b",
+ "project": "other",
+ "title": "# Build: dispatcher-gate-never-launch-build ## Brett said (verbatim) At: 2026-11-13T20:07:27.626Z > what's up with the …",
+ "startedAt": "2026-11-13T20:19:49.934Z",
+ "endedAt": "2026-11-13T20:30:50.202Z",
+ "minutes": 11,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/dispatcher-gate-never-launch-build",
+  "repo": "",
+  "branch": "claude/dispatcher-gate-never-launch-build"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-13T20:19:50.044Z",
+   "kind": "prompt",
+   "text": "# Build: dispatcher-gate-never-launch-build ## Brett said (verbatim) At: 2026-11-13T20:07:27.626Z > what's up with the parallel build that breaks a build up to run on multiple sessions ## What to build Continue build \"Dispatcher gate: never launch a build that already has a live session\" (dispatcher-gate-never-launch-build) — Phase 1, model Opus. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-13 20:07): \"what's up with the parallel build that breaks a build up to run on multiple sessions\" Model switches: a downgrade (e.g. Fab…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 104,
+    "output": 40215,
+    "cacheRead": 3595229,
+    "cacheWrite": 102297,
+    "thinking": 7976
+   },
+   "costUsd": 2.0356,
+   "costEstimated": false,
+   "seconds": 659,
+   "tools": {
+    "Bash": 49,
+    "Write": 3,
+    "Edit": 1
+   },
+   "commands": 49,
+   "files": [
+    "/root/axf-builds/dispatcher-gate-never-launch-build/framework/cli/build-lock.mjs",
+    "/root/axf-builds/dispatcher-gate-never-launch-build/deploy/claude-headless.sh",
+    "/root/axf-builds/dispatcher-gate-never-launch-build/framework/spec/check-build-lock.mjs",
+    "/root/axf-builds/dispatcher-gate-never-launch-build/_claude/builds/reports/dispatcher-gate-never-launch-build.md"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "I've fixed the double-launch bug and opened PR #651. The parallel split is not live: only its first step (the groundwork) is built. **Parallel split (your question)** - It's build `orchestrator-settings-collapsible-split`, PR #636. Only step 1 is done: the groundwork for splitting a build into part…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/dispatcher-gate-never-launch-build/framework/cli/build-lock.mjs",
+  "/root/axf-builds/dispatcher-gate-never-launch-build/deploy/claude-headless.sh",
+  "/root/axf-builds/dispatcher-gate-never-launch-build/framework/spec/check-build-lock.mjs",
+  "/root/axf-builds/dispatcher-gate-never-launch-build/_claude/builds/reports/dispatcher-gate-never-launch-build.md"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 104,
+  "output": 40215,
+  "cacheRead": 3595229,
+  "cacheWrite": 102297,
+  "thinking": 7976,
+  "costUsd": 2.0356,
+  "costEstimated": false,
+  "toolCalls": 53,
+  "commands": 49,
+  "filesTouched": 4,
+  "reportedUsd": 2.3421
+ },
+ "ingestedAt": "2026-11-13T20:30:51.708Z"
+}

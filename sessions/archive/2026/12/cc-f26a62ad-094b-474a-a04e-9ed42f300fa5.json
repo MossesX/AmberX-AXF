@@ -1,0 +1,85 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-f26a62ad-094b-474a-a04e-9ed42f300fa5",
+ "source": "claude-code",
+ "sessionId": "f26a62ad-094b-474a-a04e-9ed42f300fa5",
+ "project": "other",
+ "title": "# Archive and build detail reach rows tagged all; clear ghost B-3522: step s5 Build archive-build-detail-reach-rows-tag…",
+ "startedAt": "2026-12-08T11:50:22.919Z",
+ "endedAt": "2026-12-08T11:54:01.219Z",
+ "minutes": 4,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/archive-build-detail-reach-rows-tagged--s5",
+  "repo": "",
+  "branch": "claude/archive-build-detail-reach-rows-tagged--s5"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-08T11:50:23.028Z",
+   "kind": "prompt",
+   "text": "# Archive and build detail reach rows tagged all; clear ghost B-3522: step s5 Build archive-build-detail-reach-rows-tagged (Pipeline 2.0), step s5 of 9. Model Opus. You run headless; nobody is watching. Worktree: /root/axf-builds/archive-build-detail-reach-rows-tagged--s5 (already cut from main) · branch claude/archive-build-detail-reach-rows-tagged--s5. ## Your step Profile tag for Plan Studio 2.0 builds. In apps/console-web/plugins/plan-studio-2/build (where build.profile = 'all' is answered), tag a new build with the active build profile (the value profiles.mjs current resolves) instead of…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 74,
+    "output": 17855,
+    "cacheRead": 1590225,
+    "cacheWrite": 65437,
+    "thinking": 4063
+   },
+   "costUsd": 1.0025,
+   "costEstimated": false,
+   "seconds": 217,
+   "tools": {
+    "Grep": 1,
+    "Bash": 36
+   },
+   "commands": 36,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:plan-studio",
+    "plan:plan-studio"
+   ],
+   "output": "Step s5 is done: the change is committed and pushed to `claude/archive-build-detail-reach-rows-tagged--s5`, and s5 is ticked on the build. - **What it does:** Plan Studio 2.0 no longer tags new builds `all`. Each new build gets the active build store profile, which is `fresh-dec-4` live right now. …"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:plan-studio",
+  "plan:plan-studio"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 74,
+  "output": 17855,
+  "cacheRead": 1590225,
+  "cacheWrite": 65437,
+  "thinking": 4063,
+  "costUsd": 1.0025,
+  "costEstimated": false,
+  "toolCalls": 37,
+  "commands": 36,
+  "filesTouched": 0,
+  "reportedUsd": 1.1989
+ },
+ "ingestedAt": "2026-12-08T11:54:02.131Z"
+}

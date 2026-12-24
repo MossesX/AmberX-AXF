@@ -1,0 +1,91 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-c9a2ca75-730d-4841-b51f-9c48cdeb02b5",
+ "source": "claude-code",
+ "sessionId": "c9a2ca75-730d-4841-b51f-9c48cdeb02b5",
+ "project": "other",
+ "title": "# EMERGENCY CHECK: Can these plugins go? (report only, no deletes): step s5 Build plugin-removal-check (Pipeline 2.0), …",
+ "startedAt": "2026-11-28T23:18:03.585Z",
+ "endedAt": "2026-11-28T23:22:09.088Z",
+ "minutes": 4,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/plugin-removal-check--s5",
+  "repo": "",
+  "branch": "claude/plugin-removal-check--s5"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T23:18:03.681Z",
+   "kind": "prompt",
+   "text": "# EMERGENCY CHECK: Can these plugins go? (report only, no deletes): step s5 Build plugin-removal-check (Pipeline 2.0), step s5 of 11. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/plugin-removal-check--s5 (already cut from main) · branch claude/plugin-removal-check--s5. ## Your step REPORT ONLY, change no code. Audit plugins shipped-features, whats-shipped, fable-rebuilds, snapshot-manager: every import, capability service, route, MCP tool, CLI call, nav link, control@1 target, setting, notify type, data file and Postgres table that code outside the plugin's fo…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 50,
+    "output": 22729,
+    "cacheRead": 1529134,
+    "cacheWrite": 107698,
+    "thinking": 5543
+   },
+   "costUsd": 2.8656,
+   "costEstimated": false,
+   "seconds": 245,
+   "tools": {
+    "Bash": 26,
+    "Write": 1
+   },
+   "commands": 26,
+   "files": [
+    "/root/axf-builds/plugin-removal-check--s5/_claude/builds/reports/plugin-removal-check/05-shipped-snapshots.md"
+   ],
+   "changeIds": [],
+   "features": [
+    "plugin:snapshot-manager",
+    "plugin:fable-rebuilds",
+    "pending:shipped-features"
+   ],
+   "output": "Step s5 is done and pushed: the report is committed on `claude/plugin-removal-check--s5` (one file, no code changes). | Plugin | Verdict | Why | |---|---|---| | `shipped-features` | **MOVE FIRST** | The host service `shipped-features` runs plugin code on every pass, so removing the folder makes it …"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/plugin-removal-check--s5/_claude/builds/reports/plugin-removal-check/05-shipped-snapshots.md"
+ ],
+ "changeIds": [],
+ "features": [
+  "plugin:snapshot-manager",
+  "plugin:fable-rebuilds",
+  "pending:shipped-features"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 50,
+  "output": 22729,
+  "cacheRead": 1529134,
+  "cacheWrite": 107698,
+  "thinking": 5543,
+  "costUsd": 2.8656,
+  "costEstimated": false,
+  "toolCalls": 27,
+  "commands": 26,
+  "filesTouched": 1,
+  "reportedUsd": 2.9386
+ },
+ "ingestedAt": "2026-11-28T23:22:09.571Z"
+}

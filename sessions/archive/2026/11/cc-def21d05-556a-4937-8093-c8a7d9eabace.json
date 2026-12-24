@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-def21d05-556a-4937-8093-c8a7d9eabace",
+ "source": "claude-code",
+ "sessionId": "def21d05-556a-4937-8093-c8a7d9eabace",
+ "project": "other",
+ "title": "# Build: console-open-no-reload-fable (Replaces two stopped builds, console-open-no-reload and console-open-no-reload-2…",
+ "startedAt": "2026-11-23T23:01:44.917Z",
+ "endedAt": "2026-11-23T23:03:59.252Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/console-open-no-reload-fable",
+  "repo": "",
+  "branch": "claude/console-open-no-reload-fable"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-23T23:01:44.973Z",
+   "kind": "prompt",
+   "text": "# Build: console-open-no-reload-fable (Replaces two stopped builds, console-open-no-reload and console-open-no-reload-2. Ignore their folders and branches.) Plan Studio 2.0 plan: `console-opens-on-the-phone-no-re-yqvv`. Read it first. ## Brett said (voice, Nov 23 2026) \"Every time you try to load a screen, it refreshes and loads the main console first. That's why it's taking so long. Every single time you send me to any screen, it loads the home screen first. Stop doing that.\" Later the same day, on opening Plan Studio 2.0: \"Why is it going to the main screen?\" He also could not find the Apps…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 28,
+    "output": 11701,
+    "cacheRead": 641481,
+    "cacheWrite": 117171,
+    "thinking": 8246
+   },
+   "costUsd": 2.2104,
+   "costEstimated": false,
+   "seconds": 134,
+   "tools": {
+    "Bash": 13,
+    "Read": 3
+   },
+   "commands": 13,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "You've hit your Fable limit · resets 7am (UTC). Switch to another model, or manage usage credits at https://claude.ai/settings/usage?from=cc_cli_limit_message, to continue."
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 28,
+  "output": 11701,
+  "cacheRead": 641481,
+  "cacheWrite": 117171,
+  "thinking": 8246,
+  "costUsd": 2.2104,
+  "costEstimated": false,
+  "toolCalls": 16,
+  "commands": 13,
+  "filesTouched": 0,
+  "reportedUsd": 2.4713
+ },
+ "ingestedAt": "2026-11-23T23:03:59.647Z"
+}

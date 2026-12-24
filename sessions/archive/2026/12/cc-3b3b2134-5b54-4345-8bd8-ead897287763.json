@@ -1,0 +1,84 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-3b3b2134-5b54-4345-8bd8-ead897287763",
+ "source": "claude-code",
+ "sessionId": "3b3b2134-5b54-4345-8bd8-ead897287763",
+ "project": "other",
+ "title": "# Build: fix-sessions-push-to-their-pr-s-own ## Brett said (verbatim) > ## What to build Continue build \"Fix sessions p…",
+ "startedAt": "2026-12-02T05:59:26.050Z",
+ "endedAt": "2026-12-02T06:20:20.370Z",
+ "minutes": 21,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/fix-sessions-push-to-their-pr-s-own",
+  "repo": "",
+  "branch": "claude/fix-sessions-push-to-their-pr-s-own"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-02T05:59:26.120Z",
+   "kind": "prompt",
+   "text": "# Build: fix-sessions-push-to-their-pr-s-own ## Brett said (verbatim) > ## What to build Continue build \"Fix sessions push to their PR's own branch (rebuild on fresh main)\" (fix-sessions-push-to-their-pr-s-own) — Phase 1, model Fable. Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; the switch is recorded on the build. Never launch a step on a higher mode…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 134,
+    "output": 70995,
+    "cacheRead": 8273360,
+    "cacheWrite": 196105,
+    "thinking": 21234
+   },
+   "costUsd": 8.0705,
+   "costEstimated": false,
+   "seconds": 1254,
+   "tools": {
+    "Bash": 69,
+    "Grep": 1,
+    "Write": 1
+   },
+   "commands": 69,
+   "files": [
+    "/root/axf-builds/fix-sessions-push-to-their-pr-s-own/deploy/lander/test/fix-branch.test.mjs"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "All 7 steps are done and ticked; PR [#1064](https://github.com/MossesX/AmberX-AXF/pull/1064) is open and linked on the build. CI has not run on it yet; the lander takes it from here. **What was broken.** A fix session pushed its fix to `fix/<build>-<n>`, but the fix PR sat on a copy, `lander/fix-<b…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/fix-sessions-push-to-their-pr-s-own/deploy/lander/test/fix-branch.test.mjs"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 134,
+  "output": 70995,
+  "cacheRead": 8273360,
+  "cacheWrite": 196105,
+  "thinking": 21234,
+  "costUsd": 8.0705,
+  "costEstimated": false,
+  "toolCalls": 71,
+  "commands": 69,
+  "filesTouched": 1,
+  "reportedUsd": 7.6332
+ },
+ "ingestedAt": "2026-12-02T06:20:20.738Z"
+}

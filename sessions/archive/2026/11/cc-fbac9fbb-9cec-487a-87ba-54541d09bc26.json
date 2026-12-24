@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-fbac9fbb-9cec-487a-87ba-54541d09bc26",
+ "source": "claude-code",
+ "sessionId": "fbac9fbb-9cec-487a-87ba-54541d09bc26",
+ "project": "other",
+ "title": "# CI skip gate: when a build may land without CI: step s5 Build ci-skip-gate (Pipeline 2.0), step s5 of 13. Model Fable…",
+ "startedAt": "2026-11-28T22:06:27.713Z",
+ "endedAt": "2026-11-28T22:07:00.689Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/ci-skip-gate--s5",
+  "repo": "",
+  "branch": "claude/ci-skip-gate--s5"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T22:06:27.961Z",
+   "kind": "prompt",
+   "text": "# CI skip gate: when a build may land without CI: step s5 Build ci-skip-gate (Pipeline 2.0), step s5 of 13. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/ci-skip-gate--s5 (already cut from main) · branch claude/ci-skip-gate--s5. ## Your step Write the main-hold driver CLI, framework/cli/main-hold.mjs (new file, header comment describing it). It imports the pure engine `framework/core/main-hold.mjs` (built by a parallel step: exports afterSkip, onMainCi, wantsFixForward, onFixStarted, blocksBuilding, blocksLanding, needsRepull, markRepulled, isFixForward) and re…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 8,
+    "output": 1376,
+    "cacheRead": 50754,
+    "cacheWrite": 3665,
+    "thinking": 139
+   },
+   "costUsd": 0.1274,
+   "costEstimated": false,
+   "seconds": 25,
+   "tools": {
+    "Bash": 3
+   },
+   "commands": 3,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s5 is done: the main-hold driver CLI and its check are committed and pushed on `claude/ci-skip-gate--s5` (commit `6a35ae814`, in sync with origin). An earlier session had already made the commit, so this run only verified it. The engine from s2 is not on this branch, so I ran the check against…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 8,
+  "output": 1376,
+  "cacheRead": 50754,
+  "cacheWrite": 3665,
+  "thinking": 139,
+  "costUsd": 0.1274,
+  "costEstimated": false,
+  "toolCalls": 3,
+  "commands": 3,
+  "filesTouched": 0,
+  "reportedUsd": 0.1239
+ },
+ "ingestedAt": "2026-11-28T22:07:01.930Z"
+}

@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-7fb87cc0-7bee-4933-a137-b0df64824c9e",
+ "source": "claude-code",
+ "sessionId": "7fb87cc0-7bee-4933-a137-b0df64824c9e",
+ "project": "other",
+ "title": "# Build Studio plan detail: collapsible sections (Brett's voice order, Dec 12 2026) Read CLAUDE.md and its _claude chai…",
+ "startedAt": "2026-12-12T14:25:40.157Z",
+ "endedAt": "2026-12-12T14:25:50.597Z",
+ "minutes": 0,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/plan-detail-sections",
+  "repo": "",
+  "branch": "claude/plan-detail-sections"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-12T14:25:40.296Z",
+   "kind": "prompt",
+   "text": "# Build Studio plan detail: collapsible sections (Brett's voice order, Dec 12 2026) Read CLAUDE.md and its _claude chain first, and follow every rule in Build Studio's Rules ('Every action is a command'). When Brett opens a plan/build in Build Studio, the detail now shows Notes, then Priority, Model (and the other settings), then Steps, all flat. Change the order and make sections collapsible: 1. **Notes** - its own collapsible section, at the top. 2. **Details** - one collapsible section under Notes and above Steps holding priority, model, tags, scopes and every other setting field the detai…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 10,
+    "output": 938,
+    "cacheRead": 260483,
+    "cacheWrite": 59739,
+    "thinking": 112
+   },
+   "costUsd": 0.3697,
+   "costEstimated": false,
+   "seconds": 10,
+   "tools": {
+    "Bash": 5
+   },
+   "commands": 5,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": ""
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 10,
+  "output": 938,
+  "cacheRead": 260483,
+  "cacheWrite": 59739,
+  "thinking": 112,
+  "costUsd": 0.3697,
+  "costEstimated": false,
+  "toolCalls": 5,
+  "commands": 5,
+  "filesTouched": 0,
+  "reportedUsd": 0.5488
+ },
+ "ingestedAt": "2026-12-12T14:25:52.519Z"
+}

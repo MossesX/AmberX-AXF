@@ -424,7 +424,7 @@ async function main() {
   sv = await setView();
   check('uninstalling the app removes its settings rows and its look', setGone.ok === true && settingRows().length === 0 && (await setSettings.leftovers(shipped.id)).clean && JSON.stringify(sv.appLooks) === '{}' && !sv.appSettings[shipped.id]);
   check('the page draws the settings screen with the framework\'s controls', ['view.appSettings', 'view.appLooks', 'fx-switch__input', 'fx-choices', 'fx-seg__opt', 'screen.levelBar', 'item.locked', "role: 'toolbar'"].every((w) => js.includes(w)) && /id="amberx-look"/.test(html));
-  check('the process gives every app its settings before the apps are installed', mainText.includes('createAppSettings({ shell, assets: files.assets })') && mainText.indexOf('createAppSettings(') < mainText.indexOf('createAppRegistry(') && mainText.includes('createHost({ shell, apps, settings,'));
+  check('the process gives every app its settings before the apps are installed', mainText.includes('createAppSettings({ shell, assets: files.assets') && mainText.indexOf('createAppSettings(') < mainText.indexOf('createAppRegistry(') && mainText.includes('createHost({ shell, apps, settings,'));
   check('a host with no app settings answers as before', view.data.appSettings === undefined && view.data.appLooks === undefined && view.data.lookKey === undefined);
 
   /* ------------------------------------------------------------------ edit mode: tap a piece, change it there */

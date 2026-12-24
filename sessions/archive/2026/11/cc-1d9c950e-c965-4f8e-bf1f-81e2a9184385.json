@@ -1,0 +1,89 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-1d9c950e-c965-4f8e-bf1f-81e2a9184385",
+ "source": "claude-code",
+ "sessionId": "1d9c950e-c965-4f8e-bf1f-81e2a9184385",
+ "project": "other",
+ "title": "# Build: fix-refreshing-console-jumps-back ## Brett said (verbatim) At: 2026-11-17T21:36:54.206Z > when are we fixing t…",
+ "startedAt": "2026-11-17T21:44:09.710Z",
+ "endedAt": "2026-11-17T22:16:37.537Z",
+ "minutes": 32,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/fix-refreshing-console-jumps-back",
+  "repo": "",
+  "branch": "claude/fix-refreshing-console-jumps-back"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-17T21:44:09.804Z",
+   "kind": "prompt",
+   "text": "# Build: fix-refreshing-console-jumps-back ## Brett said (verbatim) At: 2026-11-17T21:36:54.206Z > when are we fixing the refresh bug ## What to build Continue build \"Fix: refreshing the console jumps back instead of staying put\" (fix-refreshing-console-jumps-back) — Phase 1, model Opus. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-17 21:36): \"when are we fixing the refresh bug\" Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it t…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 216,
+    "output": 72979,
+    "cacheRead": 11716284,
+    "cacheWrite": 169987,
+    "thinking": 17745
+   },
+   "costUsd": 4.6541,
+   "costEstimated": false,
+   "seconds": 1947,
+   "tools": {
+    "Bash": 106,
+    "Write": 4
+   },
+   "commands": 106,
+   "files": [
+    "/root/axf-builds/fix-refreshing-console-jumps-back/apps/console-web/src/place/placeState.ts",
+    "/root/axf-builds/fix-refreshing-console-jumps-back/apps/console-web/src/place/placeRestore.ts",
+    "/root/axf-builds/fix-refreshing-console-jumps-back/apps/console-web/scripts/place-state-check.mts",
+    "/root/axf-builds/fix-refreshing-console-jumps-back/apps/console-web/scripts/place-refresh.e2e.mjs"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "Fixed: refreshing the console now brings you back to the same screen, tab, selected row and scroll position, where it used to dump you on Home at the top. All 11 steps are committed, pushed and ticked. PR: https://github.com/MossesX/AmberX-AXF/pull/825. No CI checks had started when I last looked, …"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/fix-refreshing-console-jumps-back/apps/console-web/src/place/placeState.ts",
+  "/root/axf-builds/fix-refreshing-console-jumps-back/apps/console-web/src/place/placeRestore.ts",
+  "/root/axf-builds/fix-refreshing-console-jumps-back/apps/console-web/scripts/place-state-check.mts",
+  "/root/axf-builds/fix-refreshing-console-jumps-back/apps/console-web/scripts/place-refresh.e2e.mjs"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 216,
+  "output": 72979,
+  "cacheRead": 11716284,
+  "cacheWrite": 169987,
+  "thinking": 17745,
+  "costUsd": 4.6541,
+  "costEstimated": false,
+  "toolCalls": 110,
+  "commands": 106,
+  "filesTouched": 4,
+  "reportedUsd": 5.1636
+ },
+ "ingestedAt": "2026-11-17T22:16:38.106Z"
+}

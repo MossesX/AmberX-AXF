@@ -1,0 +1,86 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-72663e0b-72f8-4bad-8600-d07845871b07",
+ "source": "claude-code",
+ "sessionId": "72663e0b-72f8-4bad-8600-d07845871b07",
+ "project": "other",
+ "title": "# Archive and build detail reach rows tagged all; clear ghost B-3522: step s9 Build archive-build-detail-reach-rows-tag…",
+ "startedAt": "2026-12-08T11:59:40.463Z",
+ "endedAt": "2026-12-08T12:18:20.931Z",
+ "minutes": 19,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/archive-build-detail-reach-rows-tagged--s9",
+  "repo": "",
+  "branch": "claude/archive-build-detail-reach-rows-tagged--s9"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-08T11:59:40.543Z",
+   "kind": "prompt",
+   "text": "# Archive and build detail reach rows tagged all; clear ghost B-3522: step s9 Build archive-build-detail-reach-rows-tagged (Pipeline 2.0), step s9 of 9. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/archive-build-detail-reach-rows-tagged--s9 (already cut from main) · branch claude/archive-build-detail-reach-rows-tagged--s9. ## Your step Tests, live check and report. Add framework/spec/check-build-reach.mjs (new) and wire it into CI (.github/workflows/android.yml): on a temp store with rows tagged default, fresh-dec-4 and 'all', it fails when any row the summary…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 82,
+    "output": 50092,
+    "cacheRead": 4209153,
+    "cacheWrite": 147148,
+    "thinking": 13236
+   },
+   "costUsd": 5.397,
+   "costEstimated": false,
+   "seconds": 1120,
+   "tools": {
+    "Bash": 41,
+    "Grep": 1,
+    "Write": 2
+   },
+   "commands": 41,
+   "files": [
+    "/root/axf-builds/archive-build-detail-reach-rows-tagged--s9/framework/spec/check-build-reach.mjs",
+    "/root/axf-builds/archive-build-detail-reach-rows-tagged--s9/deploy/verify/build-reach-live.mjs"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s9 is committed and pushed (`45d00ecaa` on `claude/archive-build-detail-reach-rows-tagged--s9`). The full live check has not run: it is waiting on deploy. - **CI check:** `framework/spec/check-build-reach.mjs` passes (69 checks, about 2 minutes) against steps s1–s6 merged with this one, and fa…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/archive-build-detail-reach-rows-tagged--s9/framework/spec/check-build-reach.mjs",
+  "/root/axf-builds/archive-build-detail-reach-rows-tagged--s9/deploy/verify/build-reach-live.mjs"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 82,
+  "output": 50092,
+  "cacheRead": 4209153,
+  "cacheWrite": 147148,
+  "thinking": 13236,
+  "costUsd": 5.397,
+  "costEstimated": false,
+  "toolCalls": 44,
+  "commands": 41,
+  "filesTouched": 2,
+  "reportedUsd": 5.2005
+ },
+ "ingestedAt": "2026-12-08T12:18:21.423Z"
+}

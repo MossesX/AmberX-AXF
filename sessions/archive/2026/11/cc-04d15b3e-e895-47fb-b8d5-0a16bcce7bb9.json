@@ -1,0 +1,86 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-04d15b3e-e895-47fb-b8d5-0a16bcce7bb9",
+ "source": "claude-code",
+ "sessionId": "04d15b3e-e895-47fb-b8d5-0a16bcce7bb9",
+ "project": "other",
+ "title": "# Build: plan-studio-receives-a-valid-shipped-feature-man ## Brett said (verbatim) > Make sure it creates the plant stu…",
+ "startedAt": "2026-11-30T00:14:54.528Z",
+ "endedAt": "2026-11-30T00:17:49.062Z",
+ "minutes": 3,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/plan-studio-receives-a-valid-shipped-feature-man",
+  "repo": "",
+  "branch": "claude/plan-studio-receives-a-valid-shipped-feature-man"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-30T00:14:54.569Z",
+   "kind": "prompt",
+   "text": "# Build: plan-studio-receives-a-valid-shipped-feature-man ## Brett said (verbatim) > Make sure it creates the plant studio, make sure it gets all the, the correct information, the fields of the manifest are sent to the plant studio. So the plant studio's gotta receive a manifest too. It has to be valid. ## What to build Build \"Plan Studio receives a valid shipped-feature manifest\" (plan-studio-receives-a-valid-shipped-feature-man) is complete. ## Pipeline Parallel steps: steps with a dependsOn list may run in step sessions beside you (Fill every slot). Before you start a step, run `node apps/…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 34,
+    "output": 4589,
+    "cacheRead": 436122,
+    "cacheWrite": 26195,
+    "thinking": 646
+   },
+   "costUsd": 0.3099,
+   "costEstimated": false,
+   "seconds": 174,
+   "tools": {
+    "Bash": 16
+   },
+   "commands": 16,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:plan-studio",
+    "pending:plan-studio-receives-a-valid-shipped-feature-man",
+    "plan:plan-studio"
+   ],
+   "output": "There was nothing to rebuild. This feature merged on Nov 27 in PR #937. #404 was an older copy of the same work that got closed, which is where the \"landing for 21 days\" retry came from. **What's on main:** - Plan Studio 2.0 now receives each shipped build's manifest, with every field, checked agai…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:plan-studio",
+  "pending:plan-studio-receives-a-valid-shipped-feature-man",
+  "plan:plan-studio"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 34,
+  "output": 4589,
+  "cacheRead": 436122,
+  "cacheWrite": 26195,
+  "thinking": 646,
+  "costUsd": 0.3099,
+  "costEstimated": false,
+  "toolCalls": 16,
+  "commands": 16,
+  "filesTouched": 0,
+  "reportedUsd": 0.3887
+ },
+ "ingestedAt": "2026-11-30T00:17:49.458Z"
+}

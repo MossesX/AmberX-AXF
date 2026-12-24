@@ -1,0 +1,84 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-fba59725-91a7-4895-b6ca-7c681f802e52",
+ "source": "claude-code",
+ "sessionId": "fba59725-91a7-4895-b6ca-7c681f802e52",
+ "project": "amberx-axf",
+ "title": "# Fix CI on PR #854 (Plan Studio Send fix) until green, then merge PR #854 \"Plan Studio Send: plan steps are planning o…",
+ "startedAt": "2026-11-20T02:18:39.331Z",
+ "endedAt": "2026-11-20T03:14:36.392Z",
+ "minutes": 56,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/fix-send-pr854-ci",
+  "repo": "",
+  "branch": "claude/fix-send-pr854-ci"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-20T02:18:39.385Z",
+   "kind": "prompt",
+   "text": "# Fix CI on PR #854 (Plan Studio Send fix) until green, then merge PR #854 \"Plan Studio Send: plan steps are planning only; Fable splits\" has a red check: **Build engine sweep (Node)**. Its build report said: \"The merge-queue-view model case needs a one-word fix on main.\" ## Do 1. `gh pr checkout 854 -R MossesX/AmberX-AXF` (work on the PR's own branch), then rebase onto latest `origin/main` (PR #855 console_screenshot may have just landed) and resolve conflicts keeping both sides' intent. 2. Reproduce: run the Build engine sweep steps from `.github/workflows/android.yml` locally (start with `…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 56,
+    "output": 9652,
+    "cacheRead": 620591,
+    "cacheWrite": 29892,
+    "thinking": 1286
+   },
+   "costUsd": 0.4667,
+   "costEstimated": false,
+   "seconds": 3356,
+   "tools": {
+    "Bash": 28
+   },
+   "commands": 28,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:merge-queue",
+    "queue:merge-queue"
+   ],
+   "output": "PR #854 is merged into main as squash commit `66ad37ae2d8b214ae798b9ba3dbf8b8be426f001`. I didn't change any code: rebasing the branch onto latest main was the whole fix. **What broke:** - **Build engine sweep:** `merge-queue-view/plugin.json` had model `\"Opus\"`, and the check only accepts lowercas…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:merge-queue",
+  "queue:merge-queue"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 56,
+  "output": 9652,
+  "cacheRead": 620591,
+  "cacheWrite": 29892,
+  "thinking": 1286,
+  "costUsd": 0.4667,
+  "costEstimated": false,
+  "toolCalls": 28,
+  "commands": 28,
+  "filesTouched": 0,
+  "reportedUsd": 0.5565
+ },
+ "ingestedAt": "2026-11-20T03:14:36.790Z"
+}

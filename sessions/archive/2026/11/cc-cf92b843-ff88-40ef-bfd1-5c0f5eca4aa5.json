@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-cf92b843-ff88-40ef-bfd1-5c0f5eca4aa5",
+ "source": "claude-code",
+ "sessionId": "cf92b843-ff88-40ef-bfd1-5c0f5eca4aa5",
+ "project": "other",
+ "title": "# Lander fallback: combine step branches and land through a fresh PR: step s2 Build lander-fallback (Pipeline 2.0), ste…",
+ "startedAt": "2026-11-29T05:19:37.953Z",
+ "endedAt": "2026-11-29T05:20:06.669Z",
+ "minutes": 0,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/lander-fallback--s2",
+  "repo": "",
+  "branch": "claude/lander-fallback--s2"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-29T05:19:38.006Z",
+   "kind": "prompt",
+   "text": "# Lander fallback: combine step branches and land through a fresh PR: step s2 Build lander-fallback (Pipeline 2.0), step s2 of 8. Model Opus. You run headless; nobody is watching. Worktree: /root/axf-builds/lander-fallback--s2 (already cut from main) · branch claude/lander-fallback--s2. ## Your step Create the conflict fix-session module as a new file beside the existing lander (expected apps/console-web/server/builds/lander-fallback-conflict.js). Export async resolveConflict({buildId, worktree, branch, stepBranch, files}) that starts a headless fix session in the given worktree, using the sa…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 10,
+    "output": 1491,
+    "cacheRead": 64552,
+    "cacheWrite": 12432,
+    "thinking": 228
+   },
+   "costUsd": 0.105,
+   "costEstimated": false,
+   "seconds": 27,
+   "tools": {
+    "Bash": 4
+   },
+   "commands": 4,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s2 is finished. A previous run of this step had already written both files, committed them as `6cef67ab2` and pushed them; I checked the work and found nothing to change. - **What it does:** `apps/console-web/server/builds/lander-fallback-conflict.js` exports `resolveConflict({buildId, worktre…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 10,
+  "output": 1491,
+  "cacheRead": 64552,
+  "cacheWrite": 12432,
+  "thinking": 228,
+  "costUsd": 0.105,
+  "costEstimated": false,
+  "toolCalls": 4,
+  "commands": 4,
+  "filesTouched": 0,
+  "reportedUsd": 0.1422
+ },
+ "ingestedAt": "2026-11-29T05:20:07.372Z"
+}

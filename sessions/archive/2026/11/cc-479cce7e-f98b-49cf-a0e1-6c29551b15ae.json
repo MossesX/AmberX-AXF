@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-479cce7e-f98b-49cf-a0e1-6c29551b15ae",
+ "source": "claude-code",
+ "sessionId": "479cce7e-f98b-49cf-a0e1-6c29551b15ae",
+ "project": "other",
+ "title": "# Rebuild fresh on main: hide any asset (toolbars, tab groups, banners) + see what's hidden: step s16 Build rebuild-fre…",
+ "startedAt": "2026-11-25T06:45:35.118Z",
+ "endedAt": "2026-11-25T07:15:11.565Z",
+ "minutes": 30,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/rebuild-fresh-main-hide-any-asset--s16",
+  "repo": "",
+  "branch": "claude/rebuild-fresh-main-hide-any-asset--s16"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-25T06:45:35.199Z",
+   "kind": "prompt",
+   "text": "# Rebuild fresh on main: hide any asset (toolbars, tab groups, banners) + see what's hidden: step s16 Build rebuild-fresh-main-hide-any-asset (Pipeline 2.0), step s16 of 16. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/rebuild-fresh-main-hide-any-asset--s16 (already cut from main) · branch claude/rebuild-fresh-main-hide-any-asset--s16. ## Your step Land this build (watchdog, attempt 1: fresh-session). It stood still with its PR open (landing for 4 days: PR #824 is still open and nothing moved it). Start from `git status`, `git log origin/main..HEAD` and the ta…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 40,
+    "output": 7944,
+    "cacheRead": 556425,
+    "cacheWrite": 31782,
+    "thinking": 1764
+   },
+   "costUsd": 0.9338,
+   "costEstimated": false,
+   "seconds": 426,
+   "tools": {
+    "Bash": 19
+   },
+   "commands": 19,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "PR #824 now sits on current main and is mergeable; CI is running on the new head and I'm waiting on the result before closing the step."
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 40,
+  "output": 7944,
+  "cacheRead": 556425,
+  "cacheWrite": 31782,
+  "thinking": 1764,
+  "costUsd": 0.9338,
+  "costEstimated": false,
+  "toolCalls": 19,
+  "commands": 19,
+  "filesTouched": 0,
+  "reportedUsd": 0.9379
+ },
+ "ingestedAt": "2026-11-25T07:15:12.433Z"
+}

@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-707568ab-036e-4dc1-ab92-c0a5c0cd96be",
+ "source": "claude-code",
+ "sessionId": "707568ab-036e-4dc1-ab92-c0a5c0cd96be",
+ "project": "other",
+ "title": "# Pipeline fixes: drop the 7 MB status file, Pending to one Queued, accounts, lander: step s5 Build pipeline-fixes-drop…",
+ "startedAt": "2026-11-28T09:12:55.466Z",
+ "endedAt": "2026-11-28T09:19:38.953Z",
+ "minutes": 7,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/pipeline-fixes-drop-7-mb-status-file--s5",
+  "repo": "",
+  "branch": "claude/pipeline-fixes-drop-7-mb-status-file--s5"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T09:12:55.531Z",
+   "kind": "prompt",
+   "text": "# Pipeline fixes: drop the 7 MB status file, Pending to one Queued, accounts, lander: step s5 Build pipeline-fixes-drop-7-mb-status-file (Pipeline 2.0), step s5 of 17. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/pipeline-fixes-drop-7-mb-status-file--s5 (already cut from main) · branch claude/pipeline-fixes-drop-7-mb-status-file--s5. ## Your step Switch framework/cli/builds-store.mjs and framework/core/data-files.mjs paths for status writes to per-build row updates through data-store@1; remove every whole-file status read/write. Files: framework/cli/builds-sto…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 66,
+    "output": 21238,
+    "cacheRead": 2494318,
+    "cacheWrite": 109651,
+    "thinking": 10549
+   },
+   "costUsd": 3.0566,
+   "costEstimated": false,
+   "seconds": 402,
+   "tools": {
+    "Bash": 35
+   },
+   "commands": 35,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s5 is done and pushed (`e7bc51767` on `claude/pipeline-fixes-drop-7-mb-status-file--s5`), but one-row status writes won't engage until axf-data is redeployed with this change. - **What changed:** a status read or write in the builds store now goes to that build's row through data-store@1, and …"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 66,
+  "output": 21238,
+  "cacheRead": 2494318,
+  "cacheWrite": 109651,
+  "thinking": 10549,
+  "costUsd": 3.0566,
+  "costEstimated": false,
+  "toolCalls": 35,
+  "commands": 35,
+  "filesTouched": 0,
+  "reportedUsd": 3.1033
+ },
+ "ingestedAt": "2026-11-28T09:19:39.468Z"
+}

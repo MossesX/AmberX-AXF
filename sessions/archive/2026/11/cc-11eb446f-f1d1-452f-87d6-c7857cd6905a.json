@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-11eb446f-f1d1-452f-87d6-c7857cd6905a",
+ "source": "claude-code",
+ "sessionId": "11eb446f-f1d1-452f-87d6-c7857cd6905a",
+ "project": "other",
+ "title": "# Build: per-build Auto-merge switch (Gizmo/Brett, Nov 11 2026, voice) ## Brett said > I need to be able to set a switc…",
+ "startedAt": "2026-11-12T04:12:46.436Z",
+ "endedAt": "2026-11-12T04:13:36.514Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/auto-merge-switch-r2",
+  "repo": "",
+  "branch": "claude/auto-merge-switch-r2"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-12T04:12:46.483Z",
+   "kind": "prompt",
+   "text": "# Build: per-build Auto-merge switch (Gizmo/Brett, Nov 11 2026, voice) ## Brett said > I need to be able to set a switch for every build in the orchestrator if I want it to auto merge on its own as soon as it's done. To pull it in and merge on its own after the test. And I can set it from the right click. On any table. In the orchestrator. ## Rules - Default for every build: OFF. Off = the build waits in the merge review queue until Brett approves it, one at a time. Nothing reaches main without his yes. - ON = when the build finishes: merge origin/main into the branch, run the test gate, and …",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 20,
+    "output": 4088,
+    "cacheRead": 201803,
+    "cacheWrite": 36573,
+    "thinking": 2243
+   },
+   "costUsd": 0.3051,
+   "costEstimated": false,
+   "seconds": 50,
+   "tools": {
+    "Bash": 11
+   },
+   "commands": 11,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Mapping the orchestrator, merge review branch and the main gate before wiring the switch."
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 20,
+  "output": 4088,
+  "cacheRead": 201803,
+  "cacheWrite": 36573,
+  "thinking": 2243,
+  "costUsd": 0.3051,
+  "costEstimated": false,
+  "toolCalls": 11,
+  "commands": 11,
+  "filesTouched": 0,
+  "reportedUsd": 0.4148
+ },
+ "ingestedAt": "2026-11-12T04:13:43.623Z"
+}

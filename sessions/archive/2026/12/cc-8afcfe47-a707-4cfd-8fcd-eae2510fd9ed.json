@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-8afcfe47-a707-4cfd-8fcd-eae2510fd9ed",
+ "source": "claude-code",
+ "sessionId": "8afcfe47-a707-4cfd-8fcd-eae2510fd9ed",
+ "project": "other",
+ "title": "# Android App Wizard plugin: build Android apps by voice or mouse, no code: step s1 Build android-app-wizard-plugin-bui…",
+ "startedAt": "2026-12-03T15:51:10.948Z",
+ "endedAt": "2026-12-03T15:52:26.577Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/android-app-wizard-plugin-build--dwdc--s1",
+  "repo": "",
+  "branch": "claude/android-app-wizard-plugin-build--dwdc--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-03T15:51:11.090Z",
+   "kind": "prompt",
+   "text": "# Android App Wizard plugin: build Android apps by voice or mouse, no code: step s1 Build android-app-wizard-plugin-build--dwdc (Pipeline 2.0), step s1 of 36. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/android-app-wizard-plugin-build--dwdc--s1 (already cut from main) · branch claude/android-app-wizard-plugin-build--dwdc--s1. ## Your step Design the wizard contract android-wizard@1 (the one shape every other step follows). Write framework/spec/ANDROID-WIZARD.md and framework/schemas/android-wizard.json: wizard project document {id, name, packageName, boilerpl…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 12,
+    "output": 5126,
+    "cacheRead": 123441,
+    "cacheWrite": 25102,
+    "thinking": 3448
+   },
+   "costUsd": 0.6011,
+   "costEstimated": false,
+   "seconds": 72,
+   "tools": {
+    "Bash": 6
+   },
+   "commands": 6,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": ""
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 12,
+  "output": 5126,
+  "cacheRead": 123441,
+  "cacheWrite": 25102,
+  "thinking": 3448,
+  "costUsd": 0.6011,
+  "costEstimated": false,
+  "toolCalls": 6,
+  "commands": 6,
+  "filesTouched": 0,
+  "reportedUsd": 0.6315
+ },
+ "ingestedAt": "2026-12-03T15:54:09.824Z"
+}

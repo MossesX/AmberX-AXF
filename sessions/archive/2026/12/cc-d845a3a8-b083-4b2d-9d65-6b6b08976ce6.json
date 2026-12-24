@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-d845a3a8-b083-4b2d-9d65-6b6b08976ce6",
+ "source": "claude-code",
+ "sessionId": "d845a3a8-b083-4b2d-9d65-6b6b08976ce6",
+ "project": "other",
+ "title": "# Watchdog rule support builds: step s21 Build watchdog-rule-support-builds (Pipeline 2.0), step s21 of 40. Model Fable…",
+ "startedAt": "2026-12-08T22:49:32.377Z",
+ "endedAt": "2026-12-08T22:53:22.241Z",
+ "minutes": 4,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/watchdog-rule-support-builds--s21",
+  "repo": "",
+  "branch": "claude/watchdog-rule-support-builds--s21"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-08T22:49:32.423Z",
+   "kind": "prompt",
+   "text": "# Watchdog rule support builds: step s21 Build watchdog-rule-support-builds (Pipeline 2.0), step s21 of 40. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/watchdog-rule-support-builds--s21 (already cut from main) · branch claude/watchdog-rule-support-builds--s21. ## Your step Remove Shipped features and the feature tracker (rule 30): delete framework/cli/tracker.mjs, tracker.json, the Shipped features manifest writer and its build rule row, the `tracker.mjs --check` CI step and the tracker entries in the root manifest's data.shared; leave read-only pointers to `…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 50,
+    "output": 13172,
+    "cacheRead": 1431093,
+    "cacheWrite": 79032,
+    "thinking": 2519
+   },
+   "costUsd": 2.0048,
+   "costEstimated": false,
+   "seconds": 228,
+   "tools": {
+    "Bash": 24
+   },
+   "commands": 24,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s21 is done and pushed on `claude/watchdog-rule-support-builds--s21`: the feature tracker and Shipped features are removed, with one check still red that is also red on main. **What went** - `framework/cli/tracker.mjs`, `tracker.json` and the Gate's `shipped-features` fixer are deleted. - The …"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 50,
+  "output": 13172,
+  "cacheRead": 1431093,
+  "cacheWrite": 79032,
+  "thinking": 2519,
+  "costUsd": 2.0048,
+  "costEstimated": false,
+  "toolCalls": 24,
+  "commands": 24,
+  "filesTouched": 0,
+  "reportedUsd": 2.078
+ },
+ "ingestedAt": "2026-12-08T22:53:22.662Z"
+}

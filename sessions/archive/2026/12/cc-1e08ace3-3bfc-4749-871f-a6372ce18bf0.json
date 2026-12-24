@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-1e08ace3-3bfc-4749-871f-a6372ce18bf0",
+ "source": "claude-code",
+ "sessionId": "1e08ace3-3bfc-4749-871f-a6372ce18bf0",
+ "project": "other",
+ "title": "# Fix CI: Archive and build detail reach rows tagged all; clear ghost B-3522 (fix attempt 1) Fix build `fix-archive-bui…",
+ "startedAt": "2026-12-08T13:10:44.111Z",
+ "endedAt": "2026-12-08T13:13:54.993Z",
+ "minutes": 3,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/fix-archive-build-detail-reach-rows",
+  "repo": "",
+  "branch": "fix/archive-build-detail-reach-rows"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-08T13:10:44.191Z",
+   "kind": "prompt",
+   "text": "# Fix CI: Archive and build detail reach rows tagged all; clear ghost B-3522 (fix attempt 1) Fix build `fix-archive-build-detail-reach-rows` for build `archive-build-detail-reach-rows-tagged` (PR #1151). You run headless on Fable; nobody is watching. Brett's rule (Nov 30 2026, verbatim): \"a build runs CI once. If that CI fails, the lander does NOT push fixes onto the build own branch and rerun CI there. Instead a fix session makes the fix as its own small PR (its own branch off main, only the fix), runs CI once on that, and merges it by itself. Then the original build lands on top without ano…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 26,
+    "output": 6743,
+    "cacheRead": 335080,
+    "cacheWrite": 30023,
+    "thinking": 1773
+   },
+   "costUsd": 0.7965,
+   "costEstimated": false,
+   "seconds": 190,
+   "tools": {
+    "Bash": 12
+   },
+   "commands": 12,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Fix pushed to `fix/archive-build-detail-reach-rows` (`fe7f6113d`). The settings-sources check that was red now passes 143/143, both on this branch alone and on the build's failed head with the fix applied. **What broke:** the build's new watch, `deploy/watchdog/watches/build-reach.mjs`, declared a …"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 26,
+  "output": 6743,
+  "cacheRead": 335080,
+  "cacheWrite": 30023,
+  "thinking": 1773,
+  "costUsd": 0.7965,
+  "costEstimated": false,
+  "toolCalls": 12,
+  "commands": 12,
+  "filesTouched": 0,
+  "reportedUsd": 0.8173
+ },
+ "ingestedAt": "2026-12-08T13:13:55.396Z"
+}

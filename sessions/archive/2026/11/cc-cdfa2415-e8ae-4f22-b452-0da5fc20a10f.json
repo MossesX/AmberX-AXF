@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-cdfa2415-e8ae-4f22-b452-0da5fc20a10f",
+ "source": "claude-code",
+ "sessionId": "cdfa2415-e8ae-4f22-b452-0da5fc20a10f",
+ "project": "other",
+ "title": "# Pipeline Autofixer: VPS fixes the pipeline by itself until it works: step s14 Build pipeline-autofixer (Pipeline 2.0)…",
+ "startedAt": "2026-11-28T20:29:59.595Z",
+ "endedAt": "2026-11-28T20:30:20.182Z",
+ "minutes": 0,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/pipeline-autofixer--s14",
+  "repo": "",
+  "branch": "claude/pipeline-autofixer--s14"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T20:29:59.662Z",
+   "kind": "prompt",
+   "text": "# Pipeline Autofixer: VPS fixes the pipeline by itself until it works: step s14 Build pipeline-autofixer (Pipeline 2.0), step s14 of 16. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/pipeline-autofixer--s14 (already cut from main) · branch claude/pipeline-autofixer--s14. ## Your step Full pipeline test driver, no human: apps/console-web/plugins/pipeline-autofixer/e2e/full-pipeline-test.mjs + e2e/README.md (only this folder, not planted.mjs). Puts a real small build (a docs-only canary, id prefix autofix-canary-) through the whole pipeline and asserts each stage…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 8,
+    "output": 1123,
+    "cacheRead": 57113,
+    "cacheWrite": 5517,
+    "thinking": 213
+   },
+   "costUsd": 0.1394,
+   "costEstimated": false,
+   "seconds": 20,
+   "tools": {
+    "Bash": 3
+   },
+   "commands": 3,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s14 was already finished by an earlier run of this session: the driver and README are committed as `93ab95da5` and pushed to `origin/claude/pipeline-autofixer--s14`, with nothing left to commit. I checked it rather than redoing it: - **Syntax:** `node --check` on `e2e/full-pipeline-test.mjs` p…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 8,
+  "output": 1123,
+  "cacheRead": 57113,
+  "cacheWrite": 5517,
+  "thinking": 213,
+  "costUsd": 0.1394,
+  "costEstimated": false,
+  "toolCalls": 3,
+  "commands": 3,
+  "filesTouched": 0,
+  "reportedUsd": 0.1447
+ },
+ "ingestedAt": "2026-11-28T20:30:20.617Z"
+}

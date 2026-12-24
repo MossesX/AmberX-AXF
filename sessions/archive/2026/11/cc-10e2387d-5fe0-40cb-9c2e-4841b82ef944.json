@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-10e2387d-5fe0-40cb-9c2e-4841b82ef944",
+ "source": "claude-code",
+ "sessionId": "10e2387d-5fe0-40cb-9c2e-4841b82ef944",
+ "project": "other",
+ "title": "# CI skip gate: when a build may land without CI: step s8 Build ci-skip-gate (Pipeline 2.0), step s8 of 13. Model Fable…",
+ "startedAt": "2026-11-28T23:09:44.376Z",
+ "endedAt": "2026-11-28T23:10:18.954Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/ci-skip-gate--s8",
+  "repo": "",
+  "branch": "claude/ci-skip-gate--s8"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T23:09:44.474Z",
+   "kind": "prompt",
+   "text": "# CI skip gate: when a build may land without CI: step s8 Build ci-skip-gate (Pipeline 2.0), step s8 of 13. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/ci-skip-gate--s8 (already cut from main) · branch claude/ci-skip-gate--s8. ## Your step Re-pull main before a build continues. Add framework/cli/main-repull.mjs (new, with header comment): `check <build>` asks framework/cli/main-hold.mjs `repull-needed <build>` (parallel step; treat a missing module as not needed); `apply <build> [--worktree <dir>]` fetches origin, merges origin/main into the build's branch in…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 6,
+    "output": 1120,
+    "cacheRead": 33146,
+    "cacheWrite": 16791,
+    "thinking": 109
+   },
+   "costUsd": 0.2742,
+   "costEstimated": false,
+   "seconds": 34,
+   "tools": {
+    "Bash": 2
+   },
+   "commands": 2,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s8 was already done and pushed by an earlier session; I changed nothing this time. - **State:** the branch `claude/ci-skip-gate--s8` matches its remote at `c5420bbfa`, with both step commits on it. - **Check:** `node framework/spec/check-main-repull.mjs` passes (9 checks), and `deploy/claude-h…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 6,
+  "output": 1120,
+  "cacheRead": 33146,
+  "cacheWrite": 16791,
+  "thinking": 109,
+  "costUsd": 0.2742,
+  "costEstimated": false,
+  "toolCalls": 2,
+  "commands": 2,
+  "filesTouched": 0,
+  "reportedUsd": 0.3201
+ },
+ "ingestedAt": "2026-11-28T23:10:19.686Z"
+}

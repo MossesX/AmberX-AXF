@@ -1,0 +1,84 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-e9ef08ac-80fe-4f4b-82a0-68f8c9f89d54",
+ "source": "claude-code",
+ "sessionId": "e9ef08ac-80fe-4f4b-82a0-68f8c9f89d54",
+ "project": "other",
+ "title": "# Fix PR #1045 so it can land: autofix-canary-drill-20261130-131036 Build `autofix-canary-drill-20261130-131036`. The l…",
+ "startedAt": "2026-11-30T14:50:50.404Z",
+ "endedAt": "2026-11-30T15:24:56.374Z",
+ "minutes": 34,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/lander-fix-autofix-canary-drill-20261130-131036",
+  "repo": "",
+  "branch": ""
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-30T14:50:50.494Z",
+   "kind": "prompt",
+   "text": "# Fix PR #1045 so it can land: autofix-canary-drill-20261130-131036 Build `autofix-canary-drill-20261130-131036`. The lander (deploy/lander/run.mjs) could not land PR #1045. Fix session 2 of 2, on Fable. You run headless; nobody is watching. Branch: `claude/autofix-canary-drill-20261130-131036` (the PR's branch) · worktree: /root/axf-builds/lander-fix-autofix-canary-drill-20261130-131036. ## What failed CI is red on 7fd8f0852 (Web Dev Console (React/TS) + Python API) ## What to do CI is red on `claude/autofix-canary-drill-20261130-131036`. Failing checks: Web Dev Console (React/TS) + Python A…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 52,
+    "output": 17424,
+    "cacheRead": 917139,
+    "cacheWrite": 48854,
+    "thinking": 6803
+   },
+   "costUsd": 1.7119,
+   "costEstimated": false,
+   "seconds": 2045,
+   "tools": {
+    "Bash": 25,
+    "Grep": 1,
+    "Edit": 2
+   },
+   "commands": 25,
+   "files": [
+    "/root/axf-builds/lander-fix-autofix-canary-drill-20261130-131036/.github/workflows/android.yml"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "Pushed `d8f5a80bf` to `claude/autofix-canary-drill-20261130-131036`. The lander can pick it up. **What broke:** the \"Python API + MCP smoke\" step. Every assert passed, then Python died with SIGABRT (exit 134) while shutting down. It has nothing to do with this PR, whose diff is two doc lines. **Why…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/lander-fix-autofix-canary-drill-20261130-131036/.github/workflows/android.yml"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 52,
+  "output": 17424,
+  "cacheRead": 917139,
+  "cacheWrite": 48854,
+  "thinking": 6803,
+  "costUsd": 1.7119,
+  "costEstimated": false,
+  "toolCalls": 28,
+  "commands": 25,
+  "filesTouched": 1,
+  "reportedUsd": 1.6625
+ },
+ "ingestedAt": "2026-11-30T15:24:56.827Z"
+}

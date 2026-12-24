@@ -1,0 +1,82 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-557bd53b-65b5-4244-9b55-74e05ba7e865",
+ "source": "claude-code",
+ "sessionId": "557bd53b-65b5-4244-9b55-74e05ba7e865",
+ "project": "other",
+ "title": "# Build: molly-gap-remote-actions ## Brett said (verbatim) At: 2026-11-10T22:09:30.792Z > Standalone apps keep working …",
+ "startedAt": "2026-11-12T01:43:43.244Z",
+ "endedAt": "2026-11-12T01:46:36.493Z",
+ "minutes": 3,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.319",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/molly-gap-remote-actions",
+  "repo": "",
+  "branch": "claude/molly-gap-remote-actions"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-12T01:43:43.337Z",
+   "kind": "prompt",
+   "text": "# Build: molly-gap-remote-actions ## Brett said (verbatim) At: 2026-11-10T22:09:30.792Z > Standalone apps keep working until Molly covers them; list gaps as pending builds. ## What to build Continue build \"Molly gap: Molly's own actions (molly.*) reachable from the console API, MCP, CLI and AmberX\" (molly-gap-remote-actions) — Phase 1, model Opus. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-10 22:09): \"Standalone apps keep working until Molly covers them; list gaps as pending builds.\" Model switches: a downgrade (e.g. Fabl…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 56,
+    "output": 9279,
+    "cacheRead": 1298177,
+    "cacheWrite": 64072,
+    "thinking": 3117
+   },
+   "costUsd": 0.7659,
+   "costEstimated": false,
+   "seconds": 173,
+   "tools": {
+    "Bash": 27
+   },
+   "commands": 27,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:molly-gap-remote-actions"
+   ],
+   "output": "I stopped without building anything. Step s1 needs a change to how apps talk to each other, and the brief puts that kind of work on Fable, so I moved s1 to Fable. That change is now live on main. **Why it can't run on Opus:** - Molly has no console token, so it can't sign in to the console's comman…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:molly-gap-remote-actions"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 56,
+  "output": 9279,
+  "cacheRead": 1298177,
+  "cacheWrite": 64072,
+  "thinking": 3117,
+  "costUsd": 0.7659,
+  "costEstimated": false,
+  "toolCalls": 27,
+  "commands": 27,
+  "filesTouched": 0,
+  "reportedUsd": 0.958
+ },
+ "ingestedAt": "2026-11-12T01:46:36.862Z"
+}

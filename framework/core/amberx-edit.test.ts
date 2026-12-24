@@ -22,6 +22,7 @@
  */
 import { APP_FRAME, appMenuId, appNavId, createAppRegistry, type AppManifest } from './amberx-apps';
 import { AMBERX_DB_SCHEMA, AMBERX_SQL, DB_FRAME, createAmberxDb, type AmberxSql } from './amberx-db';
+import { standInWalls } from './amberx-db-standin';
 import { windowAddress } from './amberx-desktop';
 import {
   APP_CONTAINER, APP_LAYOUT, EDIT_CHANGES_TABLE, EDIT_CHANGE_FRAME, EDIT_COMMANDS, EDIT_DOC, EDIT_EVENT, EDIT_FRAME, EDIT_TOGGLE_ADDRESS, NAV_SIDES,
@@ -56,7 +57,7 @@ function postgres() {
   const names = new Map<string, string>(Object.entries(AMBERX_SQL).map(([k, v]) => [v, k]));
   const k = (...parts: unknown[]) => parts.map(String).join('\u0000');
   const of = (m: Map<string, unknown>, owner: unknown) => [...m.keys()].filter((x) => x.split('\u0000')[0] === owner).sort();
-  const sql: AmberxSql = {
+  const inner = {
     async query(text: string, params: unknown[] = []) {
       if (AMBERX_DB_SCHEMA.includes(text)) return { rows: [] };
       const name = names.get(text);
@@ -80,6 +81,7 @@ function postgres() {
       }
     },
   };
+  const sql: AmberxSql = standInWalls(inner);
   return {
     sql, sent,
     /** every row of saved edits: [owner, name] (the shell's own docs, its apps and pins, are not edits) */

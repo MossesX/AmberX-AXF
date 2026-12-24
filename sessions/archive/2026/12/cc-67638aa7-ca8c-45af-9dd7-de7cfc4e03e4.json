@@ -1,0 +1,97 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-67638aa7-ca8c-45af-9dd7-de7cfc4e03e4",
+ "source": "claude-code",
+ "sessionId": "67638aa7-ca8c-45af-9dd7-de7cfc4e03e4",
+ "project": "other",
+ "title": "# Android App Builder: full-screen IDE + wizard (flagship): step s2 Build android-app-wizard-plugin-build--tzxu (Pipeli…",
+ "startedAt": "2026-12-03T18:53:32.399Z",
+ "endedAt": "2026-12-03T19:03:20.545Z",
+ "minutes": 10,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/android-app-wizard-plugin-build--tzxu--s2",
+  "repo": "",
+  "branch": "claude/android-app-wizard-plugin-build--tzxu--s2"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-03T18:53:32.683Z",
+   "kind": "prompt",
+   "text": "# Android App Builder: full-screen IDE + wizard (flagship): step s2 Build android-app-wizard-plugin-build--tzxu (Pipeline 2.0), step s2 of 40. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/android-app-wizard-plugin-build--tzxu--s2 (already cut from main) · branch claude/android-app-wizard-plugin-build--tzxu--s2. ## Your step Project document schema and migrations in apps/android-builder/core/project-doc/. Define the single source of truth, version 1: {schemaVersion,id,name,packageName,boilerplate,template,theme:{fonts,colors,fontColors,colorCount,wildness,contr…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 28,
+    "output": 66140,
+    "cacheRead": 683602,
+    "cacheWrite": 80505,
+    "thinking": 10157
+   },
+   "costUsd": 4.4845,
+   "costEstimated": false,
+   "seconds": 587,
+   "tools": {
+    "Bash": 10,
+    "Write": 8
+   },
+   "commands": 10,
+   "files": [
+    "/root/axf-builds/android-app-wizard-plugin-build--tzxu--s2/apps/android-builder/core/project-doc/schema.mjs",
+    "/root/axf-builds/android-app-wizard-plugin-build--tzxu--s2/apps/android-builder/core/project-doc/parts.mjs",
+    "/root/axf-builds/android-app-wizard-plugin-build--tzxu--s2/apps/android-builder/core/project-doc/validate.mjs",
+    "/root/axf-builds/android-app-wizard-plugin-build--tzxu--s2/apps/android-builder/core/project-doc/defaults.mjs",
+    "/root/axf-builds/android-app-wizard-plugin-build--tzxu--s2/apps/android-builder/core/project-doc/reset.mjs",
+    "/root/axf-builds/android-app-wizard-plugin-build--tzxu--s2/apps/android-builder/core/project-doc/migrate.mjs",
+    "/root/axf-builds/android-app-wizard-plugin-build--tzxu--s2/apps/android-builder/core/project-doc/index.mjs",
+    "/root/axf-builds/android-app-wizard-plugin-build--tzxu--s2/apps/android-builder/core/project-doc/README.md"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s2 is done and pushed: the project document contract is in `apps/android-builder/core/project-doc/`, with 99 unit tests passing. - **Branch:** `claude/android-app-wizard-plugin-build--tzxu--s2`, linked to the build (PR 1087, the lander's); step ticked. No PR opened by me. - **Shipped:** `schem…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/android-app-wizard-plugin-build--tzxu--s2/apps/android-builder/core/project-doc/schema.mjs",
+  "/root/axf-builds/android-app-wizard-plugin-build--tzxu--s2/apps/android-builder/core/project-doc/parts.mjs",
+  "/root/axf-builds/android-app-wizard-plugin-build--tzxu--s2/apps/android-builder/core/project-doc/validate.mjs",
+  "/root/axf-builds/android-app-wizard-plugin-build--tzxu--s2/apps/android-builder/core/project-doc/defaults.mjs",
+  "/root/axf-builds/android-app-wizard-plugin-build--tzxu--s2/apps/android-builder/core/project-doc/reset.mjs",
+  "/root/axf-builds/android-app-wizard-plugin-build--tzxu--s2/apps/android-builder/core/project-doc/migrate.mjs",
+  "/root/axf-builds/android-app-wizard-plugin-build--tzxu--s2/apps/android-builder/core/project-doc/index.mjs",
+  "/root/axf-builds/android-app-wizard-plugin-build--tzxu--s2/apps/android-builder/core/project-doc/README.md"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 28,
+  "output": 66140,
+  "cacheRead": 683602,
+  "cacheWrite": 80505,
+  "thinking": 10157,
+  "costUsd": 4.4845,
+  "costEstimated": false,
+  "toolCalls": 18,
+  "commands": 10,
+  "filesTouched": 8,
+  "reportedUsd": 4.0706
+ },
+ "ingestedAt": "2026-12-03T19:03:21.140Z"
+}

@@ -1,0 +1,111 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-0e19f24d-3dac-4d2e-9089-f08765751a07",
+ "source": "claude-code",
+ "sessionId": "0e19f24d-3dac-4d2e-9089-f08765751a07",
+ "project": "other",
+ "title": "# Account failover + phone alerts + one home per login (Brett) 1. Automatic failover: when a build fails on an account …",
+ "startedAt": "2026-11-08T16:56:36.765Z",
+ "endedAt": "2026-11-08T17:27:04.677Z",
+ "minutes": 30,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.319",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/account-failover-notify",
+  "repo": "",
+  "branch": "claude/account-failover-notify"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-08T16:57:07.962Z",
+   "kind": "prompt",
+   "text": "# Account failover + phone alerts + one home per login (Brett) 1. Automatic failover: when a build fails on an account for auth (expired/unrefreshable login) or usage limit, immediately mark that account out and relaunch the same build on the next available account (workers, then the interactive account; API accounts only per routing rules). No build should die and stay dead because of one account. Today three builds died in 1 s each on account-1 (OAuth expired) and nothing retried. 2. Phone notification (AmberX) on every such problem: which account, what failed (expired login / limit / no cr…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 340,
+    "output": 130248,
+    "cacheRead": 38157041,
+    "cacheWrite": 332520,
+    "thinking": 33238
+   },
+   "costUsd": 11.9004,
+   "costEstimated": false,
+   "seconds": 1795,
+   "tools": {
+    "Bash": 161,
+    "Read": 8,
+    "Write": 6,
+    "Edit": 11,
+    "ToolSearch": 1,
+    "TaskStop": 1
+   },
+   "commands": 161,
+   "files": [
+    "/root/axf-builds/account-failover-notify/deploy/claude-home.mjs",
+    "/root/axf-builds/account-failover-notify/deploy/claude-token-save.mjs",
+    "/root/axf-builds/account-failover-notify/deploy/account-alerts.mjs",
+    "/root/axf-builds/account-failover-notify/deploy/claude-headless.sh",
+    "/root/axf-builds/account-failover-notify/deploy/account-failover.test.mjs",
+    "/root/axf-builds/account-failover-notify/apps/console-web/plugins/claude-accounts/plugin.json",
+    "/root/axf-builds/account-failover-notify/apps/console-web/plugins/claude-accounts/web/failover.tsx",
+    "/root/axf-builds/account-failover-notify/_claude/builds/reports/account-failover-notify.md",
+    "/root/axf-builds/account-failover-notify/.axf-claude/axf-account-failover-notify--gina/projects/-opt-axf/memory/account-failover-traps.md"
+   ],
+   "changeIds": [
+    "chg-20261108-0990550685"
+   ],
+   "features": [
+    "pending:account-failover-notify"
+   ],
+   "output": "Failover, phone alerts, one home per login and the console status are built: PR **#392**, all 5 steps done. It's stacked on #389 (worker routing), so #389 has to land first. Tests pass, including a new end-to-end one that kills a build on account-1 exactly like today and checks it moves. **Why acco…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/account-failover-notify/deploy/claude-home.mjs",
+  "/root/axf-builds/account-failover-notify/deploy/claude-token-save.mjs",
+  "/root/axf-builds/account-failover-notify/deploy/account-alerts.mjs",
+  "/root/axf-builds/account-failover-notify/deploy/claude-headless.sh",
+  "/root/axf-builds/account-failover-notify/deploy/account-failover.test.mjs",
+  "/root/axf-builds/account-failover-notify/apps/console-web/plugins/claude-accounts/plugin.json",
+  "/root/axf-builds/account-failover-notify/apps/console-web/plugins/claude-accounts/web/failover.tsx",
+  "/root/axf-builds/account-failover-notify/_claude/builds/reports/account-failover-notify.md",
+  "/root/axf-builds/account-failover-notify/.axf-claude/axf-account-failover-notify--gina/projects/-opt-axf/memory/account-failover-traps.md"
+ ],
+ "changeIds": [
+  "chg-20261108-0990550685"
+ ],
+ "features": [
+  "pending:account-failover-notify"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 340,
+  "output": 130248,
+  "cacheRead": 38157041,
+  "cacheWrite": 332520,
+  "thinking": 33238,
+  "costUsd": 11.9004,
+  "costEstimated": false,
+  "toolCalls": 188,
+  "commands": 161,
+  "filesTouched": 9,
+  "reportedUsd": 12.8979
+ },
+ "ingestedAt": "2026-11-08T17:27:05.307Z"
+}

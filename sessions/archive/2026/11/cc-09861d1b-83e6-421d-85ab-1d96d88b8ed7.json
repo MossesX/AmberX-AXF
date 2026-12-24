@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-09861d1b-83e6-421d-85ab-1d96d88b8ed7",
+ "source": "claude-code",
+ "sessionId": "09861d1b-83e6-421d-85ab-1d96d88b8ed7",
+ "project": "axhub",
+ "title": "# Terminal: a main tab streaming the console's connection to Claude in real time: step s4 Build terminal-main-tab-strea…",
+ "startedAt": "2026-11-25T11:34:22.192Z",
+ "endedAt": "2026-11-25T11:38:10.538Z",
+ "minutes": 4,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/terminal-main-tab-streaming-console-s--s4",
+  "repo": "",
+  "branch": "claude/terminal-main-tab-streaming-console-s--s4"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-25T11:34:22.249Z",
+   "kind": "prompt",
+   "text": "# Terminal: a main tab streaming the console's connection to Claude in real time: step s4 Build terminal-main-tab-streaming-console-s (Pipeline 2.0), step s4 of 15. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/terminal-main-tab-streaming-console-s--s4 (already cut from main) · branch claude/terminal-main-tab-streaming-console-s--s4. ## Your step Hook the console server's own Claude and axHub traffic into the bus: outgoing axHub /mcp calls (tool name, held/veto/result state, timing, errors), connect and disconnect, and auth failures, through a small wrapper at …",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 40,
+    "output": 11083,
+    "cacheRead": 646258,
+    "cacheWrite": 45148,
+    "thinking": 2350
+   },
+   "costUsd": 1.2805,
+   "costEstimated": false,
+   "seconds": 228,
+   "tools": {
+    "Bash": 19,
+    "Grep": 1
+   },
+   "commands": 19,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s4 is done and pushed on `claude/terminal-main-tab-streaming-console-s--s4`, ticked in the orchestrator. Tests pass: 151 plugin checks (including 6 new observer tests) and the 396-check `axf_server` self-test. **The lander will hit a conflict that needs a decision:** s2 and s3 each created the…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 40,
+  "output": 11083,
+  "cacheRead": 646258,
+  "cacheWrite": 45148,
+  "thinking": 2350,
+  "costUsd": 1.2805,
+  "costEstimated": false,
+  "toolCalls": 20,
+  "commands": 19,
+  "filesTouched": 0,
+  "reportedUsd": 1.2953
+ },
+ "ingestedAt": "2026-11-25T11:38:10.943Z"
+}

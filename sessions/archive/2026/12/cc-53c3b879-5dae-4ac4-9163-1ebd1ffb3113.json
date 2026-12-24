@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-53c3b879-5dae-4ac4-9163-1ebd1ffb3113",
+ "source": "claude-code",
+ "sessionId": "53c3b879-5dae-4ac4-9163-1ebd1ffb3113",
+ "project": "other",
+ "title": "# Tiny pipeline test: a nothing build that hits every gate: step s6 Build big-pipeline-test-every-gate-constraint (Pipe…",
+ "startedAt": "2026-12-02T17:35:51.919Z",
+ "endedAt": "2026-12-02T17:38:23.511Z",
+ "minutes": 3,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/big-pipeline-test-every-gate-constraint--s6",
+  "repo": "",
+  "branch": "claude/big-pipeline-test-every-gate-constraint--s6"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-02T17:35:52.001Z",
+   "kind": "prompt",
+   "text": "# Tiny pipeline test: a nothing build that hits every gate: step s6 Build big-pipeline-test-every-gate-constraint (Pipeline 2.0), step s6 of 7. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/big-pipeline-test-every-gate-constraint--s6 (already cut from main) · branch claude/big-pipeline-test-every-gate-constraint--s6. ## Your step Planted CI failure (deliberate, do NOT fix it): add exactly one small file under _claude/pipeline-test/planted-failure/ that makes CI fail on this PR. First read the CI workflow and its changed-files gate (.github/workflows/, build-rul…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 48,
+    "output": 11244,
+    "cacheRead": 911039,
+    "cacheWrite": 53501,
+    "thinking": 5016
+   },
+   "costUsd": 1.4592,
+   "costEstimated": false,
+   "seconds": 151,
+   "tools": {
+    "Bash": 24,
+    "Grep": 1
+   },
+   "commands": 24,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s6 is done: the planted failure is committed and pushed on `claude/big-pipeline-test-every-gate-constraint--s6`, and the step is ticked in the orchestrator. - **The file:** `_claude/pipeline-test/planted-failure/planted-failure.kts`, carrying the required PLANTED FAILURE comment. - **Expected …"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 48,
+  "output": 11244,
+  "cacheRead": 911039,
+  "cacheWrite": 53501,
+  "thinking": 5016,
+  "costUsd": 1.4592,
+  "costEstimated": false,
+  "toolCalls": 25,
+  "commands": 24,
+  "filesTouched": 0,
+  "reportedUsd": 1.4884
+ },
+ "ingestedAt": "2026-12-02T17:38:23.993Z"
+}

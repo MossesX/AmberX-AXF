@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-662b66c7-52c7-424e-bf33-b308a67a1f36",
+ "source": "claude-code",
+ "sessionId": "662b66c7-52c7-424e-bf33-b308a67a1f36",
+ "project": "other",
+ "title": "# Build: every-app-gets-own-locked-default ## Brett said (verbatim) > ## What to build Continue build \"Every app gets i…",
+ "startedAt": "2026-11-18T12:41:46.924Z",
+ "endedAt": "2026-11-18T12:43:23.532Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/every-app-gets-own-locked-default",
+  "repo": "",
+  "branch": "claude/every-app-gets-own-locked-default"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-18T12:41:47.338Z",
+   "kind": "prompt",
+   "text": "# Build: every-app-gets-own-locked-default ## Brett said (verbatim) > ## What to build Continue build \"Every app gets its own locked default navigation menu and application menu\" (every-app-gets-own-locked-default) — Phase 1, model Opus. Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; the switch is recorded on the build. Never launch a step on a higher m…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 24,
+    "output": 2885,
+    "cacheRead": 287551,
+    "cacheWrite": 31533,
+    "thinking": 738
+   },
+   "costUsd": 0.2729,
+   "costEstimated": false,
+   "seconds": 96,
+   "tools": {
+    "Bash": 12
+   },
+   "commands": 12,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "You've hit your weekly limit · resets Nov 21, 3am (UTC)"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 24,
+  "output": 2885,
+  "cacheRead": 287551,
+  "cacheWrite": 31533,
+  "thinking": 738,
+  "costUsd": 0.2729,
+  "costEstimated": false,
+  "toolCalls": 12,
+  "commands": 12,
+  "filesTouched": 0,
+  "reportedUsd": 0.3676
+ },
+ "ingestedAt": "2026-11-18T12:43:27.118Z"
+}

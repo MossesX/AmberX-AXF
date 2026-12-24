@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-dc142c33-136f-4f61-a63a-a83318e9adf4",
+ "source": "claude-code",
+ "sessionId": "dc142c33-136f-4f61-a63a-a83318e9adf4",
+ "project": "other",
+ "title": "# Fix CI: Archive and build detail reach rows tagged all; clear ghost B-3522 (fix attempt 6) Fix build `fix-archive-bui…",
+ "startedAt": "2026-12-08T19:16:45.541Z",
+ "endedAt": "2026-12-08T19:17:20.019Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/fix-archive-build-detail-reach-rows-6",
+  "repo": "",
+  "branch": "fix/archive-build-detail-reach-rows-6"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-08T19:16:45.612Z",
+   "kind": "prompt",
+   "text": "# Fix CI: Archive and build detail reach rows tagged all; clear ghost B-3522 (fix attempt 6) Fix build `fix-archive-build-detail-reach-rows-6` for build `archive-build-detail-reach-rows-tagged` (PR #1151). You run headless on Fable; nobody is watching. Brett's rule (Nov 30 2026, verbatim): \"a build runs CI once. If that CI fails, the lander does NOT push fixes onto the build own branch and rerun CI there. Instead a fix session makes the fix as its own small PR (its own branch off main, only the fix), runs CI once on that, and merges it by itself. Then the original build lands on top without a…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 10,
+    "output": 2228,
+    "cacheRead": 68203,
+    "cacheWrite": 9894,
+    "thinking": 521
+   },
+   "costUsd": 0.2522,
+   "costEstimated": false,
+   "seconds": 34,
+   "tools": {
+    "Bash": 4
+   },
+   "commands": 4,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Nothing pushed: there is nothing left to fix. The failure is already fixed on `main`, and PR #1151 itself is already merged (16:02 today). - **Reproduced:** on the failed head `d1ad5e497`, `node framework/spec/check-settings-sources.mjs` fails 138/144 with the same `everyMin` / `enabled` duplicate-…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 10,
+  "output": 2228,
+  "cacheRead": 68203,
+  "cacheWrite": 9894,
+  "thinking": 521,
+  "costUsd": 0.2522,
+  "costEstimated": false,
+  "toolCalls": 4,
+  "commands": 4,
+  "filesTouched": 0,
+  "reportedUsd": 0.2611
+ },
+ "ingestedAt": "2026-12-08T19:17:20.468Z"
+}

@@ -1,0 +1,80 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-16b9a058-c014-4394-b3f1-86d6734e720e",
+ "source": "claude-code",
+ "sessionId": "16b9a058-c014-4394-b3f1-86d6734e720e",
+ "project": "other",
+ "title": "# Build: drag-anything-by-api-and-voice-after-pr-556-land ## Brett said (verbatim) At: 2026-11-13T11:13:29.147Z > I wan…",
+ "startedAt": "2026-11-13T11:19:41.446Z",
+ "endedAt": "2026-11-13T11:22:15.242Z",
+ "minutes": 3,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/drag-anything-by-api-and-voice-after-pr-556-land",
+  "repo": "",
+  "branch": "claude/drag-anything-by-api-and-voice-after-pr-556-land"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-1"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-13T11:19:41.529Z",
+   "kind": "prompt",
+   "text": "# Build: drag-anything-by-api-and-voice-after-pr-556-land ## Brett said (verbatim) At: 2026-11-13T11:13:29.147Z > I want to be able to drag anything on any page, anything that's draggable. The regular API build land first. ## What to build Continue build \"Drag anything by API and voice, after PR 556 lands: banner widgets, toolbar items, tabs, panes, grid rows and columns; move, reorder, add and remove\" (drag-anything-by-api-and-voice-after-pr-556-land) — Phase 1, model Fable. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-13 …",
+   "model": "claude-fable-5-1",
+   "tokens": {
+    "input": 418,
+    "output": 6312,
+    "cacheRead": 277215,
+    "cacheWrite": 21146,
+    "thinking": 1699
+   },
+   "costUsd": 0.6534,
+   "costEstimated": false,
+   "seconds": 153,
+   "tools": {
+    "Bash": 9,
+    "Grep": 2,
+    "Read": 2
+   },
+   "commands": 9,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Stopped at s1. PR 556 has not merged, so this build goes back to Pending with no code written. **What I found** - PR 556 (console-control@1, full API and voice control) is still open on GitHub. No merge commit, no auto-merge set, CI scope check still running. Its own build is still ticking steps (s…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 418,
+  "output": 6312,
+  "cacheRead": 277215,
+  "cacheWrite": 21146,
+  "thinking": 1699,
+  "costUsd": 0.6534,
+  "costEstimated": false,
+  "toolCalls": 13,
+  "commands": 9,
+  "filesTouched": 0,
+  "reportedUsd": 0.812
+ },
+ "ingestedAt": "2026-11-13T11:22:15.561Z"
+}

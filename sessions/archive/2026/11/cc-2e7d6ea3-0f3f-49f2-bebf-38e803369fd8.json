@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-2e7d6ea3-0f3f-49f2-bebf-38e803369fd8",
+ "source": "claude-code",
+ "sessionId": "2e7d6ea3-0f3f-49f2-bebf-38e803369fd8",
+ "project": "other",
+ "title": "# Build: autofix-canary-20261130-052038 ## Brett said (verbatim) > ## What to build Continue build \"autofix-canary-2026…",
+ "startedAt": "2026-11-30T05:24:19.329Z",
+ "endedAt": "2026-11-30T05:24:51.287Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/autofix-canary-20261130-052038",
+  "repo": "",
+  "branch": "claude/autofix-canary-20261130-052038"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-30T05:24:19.430Z",
+   "kind": "prompt",
+   "text": "# Build: autofix-canary-20261130-052038 ## Brett said (verbatim) > ## What to build Continue build \"autofix-canary-20261130-052038\" (autofix-canary-20261130-052038) — Phase 1, model Fable. Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; the switch is recorded on the build. Never launch a step on a higher model than it is pinned to: raise the step first. …",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 6,
+    "output": 1076,
+    "cacheRead": 45676,
+    "cacheWrite": 13008,
+    "thinking": 39
+   },
+   "costUsd": 0.2279,
+   "costEstimated": false,
+   "seconds": 31,
+   "tools": {
+    "Bash": 3
+   },
+   "commands": 3,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Canary step s1 is done: committed, pushed and ticked. - **File:** `apps/console-web/plugins/pipeline-autofixer/e2e/CANARY.md` was missing here and on main, so I created it with the `# Pipeline canary log` heading, a blank line, and the one line `- autofix-canary-20261130-052038: pipeline canary`. -…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 6,
+  "output": 1076,
+  "cacheRead": 45676,
+  "cacheWrite": 13008,
+  "thinking": 39,
+  "costUsd": 0.2279,
+  "costEstimated": false,
+  "toolCalls": 3,
+  "commands": 3,
+  "filesTouched": 0,
+  "reportedUsd": 0.2604
+ },
+ "ingestedAt": "2026-11-30T05:24:51.667Z"
+}

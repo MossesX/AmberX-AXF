@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-58282c81-5b12-49d2-94ea-19eb69db192d",
+ "source": "claude-code",
+ "sessionId": "58282c81-5b12-49d2-94ea-19eb69db192d",
+ "project": "other",
+ "title": "# Fix CI: Archive and build detail reach rows tagged all; clear ghost B-3522 (fix attempt 3) Fix build `fix-archive-bui…",
+ "startedAt": "2026-12-08T15:14:26.748Z",
+ "endedAt": "2026-12-08T15:23:12.334Z",
+ "minutes": 9,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/fix-archive-build-detail-reach-rows-3",
+  "repo": "",
+  "branch": "fix/archive-build-detail-reach-rows-3"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-08T15:14:26.864Z",
+   "kind": "prompt",
+   "text": "# Fix CI: Archive and build detail reach rows tagged all; clear ghost B-3522 (fix attempt 3) Fix build `fix-archive-build-detail-reach-rows-3` for build `archive-build-detail-reach-rows-tagged` (PR #1151). You run headless on Fable; nobody is watching. Brett's rule (Nov 30 2026, verbatim): \"a build runs CI once. If that CI fails, the lander does NOT push fixes onto the build own branch and rerun CI there. Instead a fix session makes the fix as its own small PR (its own branch off main, only the fix), runs CI once on that, and merges it by itself. Then the original build lands on top without a…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 32,
+    "output": 8734,
+    "cacheRead": 470309,
+    "cacheWrite": 39122,
+    "thinking": 2125
+   },
+   "costUsd": 1.0436,
+   "costEstimated": false,
+   "seconds": 525,
+   "tools": {
+    "Bash": 15
+   },
+   "commands": 15,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Fix pushed to `fix/archive-build-detail-reach-rows-3` (commit `28e80dc62`); the lander can take it from here. I did not run the full engine sweep locally, only the two steps that were red and the checks of the touched files. **What broke:** the sweep was red in two places, and each earlier attempt …"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 32,
+  "output": 8734,
+  "cacheRead": 470309,
+  "cacheWrite": 39122,
+  "thinking": 2125,
+  "costUsd": 1.0436,
+  "costEstimated": false,
+  "toolCalls": 15,
+  "commands": 15,
+  "filesTouched": 0,
+  "reportedUsd": 1.0696
+ },
+ "ingestedAt": "2026-12-08T15:23:12.727Z"
+}

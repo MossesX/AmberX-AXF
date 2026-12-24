@@ -1,0 +1,89 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-b31880e3-361e-4851-8de9-baefe4b68e52",
+ "source": "claude-code",
+ "sessionId": "b31880e3-361e-4851-8de9-baefe4b68e52",
+ "project": "other",
+ "title": "# Lander fallback: combine step branches and land through a fresh PR: step s7 Build lander-fallback (Pipeline 2.0), ste…",
+ "startedAt": "2026-11-29T03:48:23.668Z",
+ "endedAt": "2026-11-29T03:53:02.495Z",
+ "minutes": 5,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/lander-fallback--s7",
+  "repo": "",
+  "branch": "claude/lander-fallback--s7"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-29T03:48:23.784Z",
+   "kind": "prompt",
+   "text": "# Lander fallback: combine step branches and land through a fresh PR: step s7 Build lander-fallback (Pipeline 2.0), step s7 of 8. Model Opus. You run headless; nobody is watching. Worktree: /root/axf-builds/lander-fallback--s7 (already cut from main) · branch claude/lander-fallback--s7. ## Your step Show fallback landing attempts on the build in the builds plugin UI (apps/console-web/plugins/builds/, on the framework's existing components). On the build detail view add a 'Landing fallback' section that reads landerFallback from the build record: {attempts:[{n, at, reason, stage, ok, branch, p…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 58,
+    "output": 16804,
+    "cacheRead": 1378719,
+    "cacheWrite": 66635,
+    "thinking": 2152
+   },
+   "costUsd": 0.9454,
+   "costEstimated": false,
+   "seconds": 277,
+   "tools": {
+    "Bash": 27,
+    "Read": 1,
+    "Write": 3,
+    "Edit": 1
+   },
+   "commands": 27,
+   "files": [
+    "/root/axf-builds/lander-fallback--s7/apps/console-web/plugins/builds-page/web/fallback-core.mjs",
+    "/root/axf-builds/lander-fallback--s7/apps/console-web/plugins/builds-page/web/fallback-core.d.mts",
+    "/root/axf-builds/lander-fallback--s7/apps/console-web/plugins/builds-page/fallback.test.mjs"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "I've added the landing fallback attempts to the build detail view and the build row, committed and pushed on `claude/lander-fallback--s7` (commit `fc1cb8c5b`). No PR, as the rules say. **Wrong paths in the brief:** `apps/console-web/plugins/builds/` and `server/routes/builds.js` don't exist. The Bu…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/lander-fallback--s7/apps/console-web/plugins/builds-page/web/fallback-core.mjs",
+  "/root/axf-builds/lander-fallback--s7/apps/console-web/plugins/builds-page/web/fallback-core.d.mts",
+  "/root/axf-builds/lander-fallback--s7/apps/console-web/plugins/builds-page/fallback.test.mjs"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 58,
+  "output": 16804,
+  "cacheRead": 1378719,
+  "cacheWrite": 66635,
+  "thinking": 2152,
+  "costUsd": 0.9454,
+  "costEstimated": false,
+  "toolCalls": 32,
+  "commands": 27,
+  "filesTouched": 3,
+  "reportedUsd": 1.1451
+ },
+ "ingestedAt": "2026-11-29T03:53:03.623Z"
+}

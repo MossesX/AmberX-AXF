@@ -1,0 +1,83 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-5d6f5a26-a321-4b86-b250-0a26afa8aa01",
+ "source": "claude-code",
+ "sessionId": "5d6f5a26-a321-4b86-b250-0a26afa8aa01",
+ "project": "other",
+ "title": "# Lander: merge the original right after its fix lands, smoke test, revert on break: step s9 Build lander-merge-the-ori…",
+ "startedAt": "2026-12-03T13:13:15.649Z",
+ "endedAt": "2026-12-03T13:40:14.048Z",
+ "minutes": 27,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/lander-merge-the-original-right--6tgq--s9",
+  "repo": "",
+  "branch": "claude/lander-merge-the-original-right--6tgq--s9"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-03T13:13:15.749Z",
+   "kind": "prompt",
+   "text": "# Lander: merge the original right after its fix lands, smoke test, revert on break: step s9 Build lander-merge-the-original-right--6tgq (Pipeline 2.0), step s9 of 11. Model Opus. You run headless; nobody is watching. Worktree: /root/axf-builds/lander-merge-the-original-right--6tgq--s9 (already cut from main) · branch claude/lander-merge-the-original-right--6tgq--s9. ## Your step Show the status 'fix-merge-failed' in the console UI: the Build orchestrator view, the Pipeline screen and the read-only merge queue view in apps/console-web/plugins/build-orchestrator (web source only, not its serve…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 124,
+    "output": 41070,
+    "cacheRead": 7249387,
+    "cacheWrite": 178974,
+    "thinking": 7972
+   },
+   "costUsd": 3.1667,
+   "costEstimated": false,
+   "seconds": 1618,
+   "tools": {
+    "Bash": 59,
+    "Read": 8
+   },
+   "commands": 59,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:build-orchestrator"
+   ],
+   "output": "Step s9 is finished and pushed. The new 'fix-merge-failed' status now shows in the Build orchestrator table, the read-only merge queue and the Pipeline screen. - **Status label:** \"Fix merge failed\" is a red framework Chip, styled with tokens only. It appears in the status filter of the builds tabl…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:build-orchestrator"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 124,
+  "output": 41070,
+  "cacheRead": 7249387,
+  "cacheWrite": 178974,
+  "thinking": 7972,
+  "costUsd": 3.1667,
+  "costEstimated": false,
+  "toolCalls": 67,
+  "commands": 59,
+  "filesTouched": 0,
+  "reportedUsd": 3.7036
+ },
+ "ingestedAt": "2026-12-03T13:40:14.510Z"
+}

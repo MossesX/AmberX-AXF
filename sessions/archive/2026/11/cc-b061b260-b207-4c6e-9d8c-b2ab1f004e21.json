@@ -1,0 +1,91 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-b061b260-b207-4c6e-9d8c-b2ab1f004e21",
+ "source": "claude-code",
+ "sessionId": "b061b260-b207-4c6e-9d8c-b2ab1f004e21",
+ "project": "other",
+ "title": "# EMERGENCY CHECK: Can these plugins go? (report only, no deletes): step s11 Build emergency-check-can-these-plugins- (…",
+ "startedAt": "2026-11-27T06:32:52.863Z",
+ "endedAt": "2026-11-27T06:38:20.169Z",
+ "minutes": 5,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/emergency-check-can-these-plugins---s11",
+  "repo": "",
+  "branch": "claude/emergency-check-can-these-plugins---s11"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-27T06:32:53.015Z",
+   "kind": "prompt",
+   "text": "# EMERGENCY CHECK: Can these plugins go? (report only, no deletes): step s11 Build emergency-check-can-these-plugins- (Pipeline 2.0), step s11 of 11. Model Opus. You run headless; nobody is watching. Worktree: /root/axf-builds/emergency-check-can-these-plugins---s11 (already cut from main) · branch claude/emergency-check-can-these-plugins---s11. ## Your step REPORT ONLY, no deletes and no code changes. Write _claude/builds/reports/plugin-removal-check.md with ONE table covering all 38 plugins (plugin, verdict SAFE / MOVE FIRST / KEEP, what depends on it, what to move): feature-matrix, session…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 48,
+    "output": 21830,
+    "cacheRead": 1163867,
+    "cacheWrite": 81509,
+    "thinking": 5021
+   },
+   "costUsd": 1.077,
+   "costEstimated": false,
+   "seconds": 322,
+   "tools": {
+    "Bash": 22,
+    "Write": 2
+   },
+   "commands": 22,
+   "files": [
+    "/root/axf-builds/emergency-check-can-these-plugins---s11/_claude/builds/reports/plugin-removal-check.md",
+    "/root/axf-builds/emergency-check-can-these-plugins---s11/_claude/builds/reports/emergency-check-can-these-plugins-.md"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:feature-matrix",
+    "orchestrator:feature-matrix"
+   ],
+   "output": "I wrote the plugin removal report, committed it and pushed it on `claude/emergency-check-can-these-plugins---s11`. Nothing was deleted or changed. The commit has only the two report files. **Result: 22 SAFE, 11 MOVE FIRST, 5 KEEP.** The checks pass: all 38 plugins appear exactly once in the table, …"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/emergency-check-can-these-plugins---s11/_claude/builds/reports/plugin-removal-check.md",
+  "/root/axf-builds/emergency-check-can-these-plugins---s11/_claude/builds/reports/emergency-check-can-these-plugins-.md"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:feature-matrix",
+  "orchestrator:feature-matrix"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 48,
+  "output": 21830,
+  "cacheRead": 1163867,
+  "cacheWrite": 81509,
+  "thinking": 5021,
+  "costUsd": 1.077,
+  "costEstimated": false,
+  "toolCalls": 24,
+  "commands": 22,
+  "filesTouched": 2,
+  "reportedUsd": 1.3216
+ },
+ "ingestedAt": "2026-11-27T06:38:20.743Z"
+}

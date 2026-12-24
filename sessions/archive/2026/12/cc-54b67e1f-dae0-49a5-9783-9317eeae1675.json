@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-54b67e1f-dae0-49a5-9783-9317eeae1675",
+ "source": "claude-code",
+ "sessionId": "54b67e1f-dae0-49a5-9783-9317eeae1675",
+ "project": "other",
+ "title": "# Fix CI: Archive and build detail reach rows tagged all; clear ghost B-3522 (fix attempt 2) Fix build `fix-archive-bui…",
+ "startedAt": "2026-12-08T14:26:50.160Z",
+ "endedAt": "2026-12-08T14:35:41.924Z",
+ "minutes": 9,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/fix-archive-build-detail-reach-rows-2",
+  "repo": "",
+  "branch": "fix/archive-build-detail-reach-rows-2"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-08T14:26:50.222Z",
+   "kind": "prompt",
+   "text": "# Fix CI: Archive and build detail reach rows tagged all; clear ghost B-3522 (fix attempt 2) Fix build `fix-archive-build-detail-reach-rows-2` for build `archive-build-detail-reach-rows-tagged` (PR #1151). You run headless on Fable; nobody is watching. Brett's rule (Nov 30 2026, verbatim): \"a build runs CI once. If that CI fails, the lander does NOT push fixes onto the build own branch and rerun CI there. Instead a fix session makes the fix as its own small PR (its own branch off main, only the fix), runs CI once on that, and merges it by itself. Then the original build lands on top without a…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 54,
+    "output": 15185,
+    "cacheRead": 830523,
+    "cacheWrite": 44770,
+    "thinking": 3818
+   },
+   "costUsd": 1.5271,
+   "costEstimated": false,
+   "seconds": 531,
+   "tools": {
+    "Bash": 26
+   },
+   "commands": 26,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Fix pushed to `fix/archive-build-detail-reach-rows-2` (commit `9772d491c`). I did not run the full sweep locally, only the two failing steps plus the tree-scanning checks my files could affect. **What broke** - **Settings check (the red one on the build):** the new build reach watch declared its de…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 54,
+  "output": 15185,
+  "cacheRead": 830523,
+  "cacheWrite": 44770,
+  "thinking": 3818,
+  "costUsd": 1.5271,
+  "costEstimated": false,
+  "toolCalls": 26,
+  "commands": 26,
+  "filesTouched": 0,
+  "reportedUsd": 1.4903
+ },
+ "ingestedAt": "2026-12-08T14:35:42.435Z"
+}

@@ -1,0 +1,111 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-481ea020-3bef-4705-b3a8-30664a3e2fbb",
+ "source": "claude-code",
+ "sessionId": "481ea020-3bef-4705-b3a8-30664a3e2fbb",
+ "project": "other",
+ "title": "# Build: auto-recover-stuck-builds ## Brett said (verbatim) At: 2026-11-13T11:45:11.111Z > Brett: if anything stops wor…",
+ "startedAt": "2026-11-13T12:11:06.982Z",
+ "endedAt": "2026-11-13T13:23:52.870Z",
+ "minutes": 73,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/auto-recover-stuck-builds",
+  "repo": "",
+  "branch": "claude/auto-recover-stuck-builds"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-13T12:11:07.211Z",
+   "kind": "prompt",
+   "text": "# Build: auto-recover-stuck-builds ## Brett said (verbatim) At: 2026-11-13T11:45:11.111Z > Brett: if anything stops working, the server/orchestrator fixes it automatically with no one asking. Detect builds marked running with no live session (killed exit 143, failed exit 1), reset and requeue them, retry failed sessions, keep every slot filled, FYI to phone per fix. ## What to build Continue build \"Auto-recover stuck builds\" (auto-recover-stuck-builds) — Phase 2, model Opus. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-13 1…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 504,
+    "output": 190200,
+    "cacheRead": 67261834,
+    "cacheWrite": 434054,
+    "thinking": 42499
+   },
+   "costUsd": 19.4294,
+   "costEstimated": false,
+   "seconds": 4365,
+   "tools": {
+    "Bash": 244,
+    "Read": 16,
+    "Edit": 11,
+    "Write": 12
+   },
+   "commands": 244,
+   "files": [
+    "/root/axf-builds/auto-recover-stuck-builds/framework/cli/agent-slots.mjs",
+    "/root/axf-builds/auto-recover-stuck-builds/deploy/claude-headless.sh",
+    "/root/axf-builds/auto-recover-stuck-builds/framework/cli/session-liveness.mjs",
+    "/root/axf-builds/auto-recover-stuck-builds/apps/console-web/plugins/build-orchestrator/recover.mjs",
+    "/root/axf-builds/auto-recover-stuck-builds/apps/console-web/plugins/build-orchestrator/web/recovery.ts",
+    "/root/axf-builds/auto-recover-stuck-builds/apps/console-web/plugins/build-orchestrator/web/RecoverySettings.tsx",
+    "/root/axf-builds/auto-recover-stuck-builds/apps/console-web/plugins/build-orchestrator/web/RecoveryLog.tsx",
+    "/root/axf-builds/auto-recover-stuck-builds/apps/console-web/plugins/build-orchestrator/test/recover.test.mjs",
+    "/root/axf-builds/auto-recover-stuck-builds/apps/console-web/plugins/build-orchestrator/server/test_recovery.py",
+    "/root/axf-builds/auto-recover-stuck-builds/apps/console-web/plugins/build-orchestrator/hooks.mjs",
+    "/root/axf-builds/auto-recover-stuck-builds/apps/console-web/plugins/build-orchestrator/README.md",
+    "/tmp/axf-recov-seed.mjs",
+    "/tmp/axf-recov-shots/mk.py",
+    "/root/axf-builds/auto-recover-stuck-builds/_claude/builds/reports/auto-recover-stuck-builds.md"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "Phase 2 is done: all 13 steps (s3–s15) are committed, pushed and ticked. PR #574 is in the merge queue, but it won't land until you approve the two UI Review items. **What it does now** - Every headless session records how it ended (exit code, signal, end time, account) and keeps a heartbeat while …"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/auto-recover-stuck-builds/framework/cli/agent-slots.mjs",
+  "/root/axf-builds/auto-recover-stuck-builds/deploy/claude-headless.sh",
+  "/root/axf-builds/auto-recover-stuck-builds/framework/cli/session-liveness.mjs",
+  "/root/axf-builds/auto-recover-stuck-builds/apps/console-web/plugins/build-orchestrator/recover.mjs",
+  "/root/axf-builds/auto-recover-stuck-builds/apps/console-web/plugins/build-orchestrator/web/recovery.ts",
+  "/root/axf-builds/auto-recover-stuck-builds/apps/console-web/plugins/build-orchestrator/web/RecoverySettings.tsx",
+  "/root/axf-builds/auto-recover-stuck-builds/apps/console-web/plugins/build-orchestrator/web/RecoveryLog.tsx",
+  "/root/axf-builds/auto-recover-stuck-builds/apps/console-web/plugins/build-orchestrator/test/recover.test.mjs",
+  "/root/axf-builds/auto-recover-stuck-builds/apps/console-web/plugins/build-orchestrator/server/test_recovery.py",
+  "/root/axf-builds/auto-recover-stuck-builds/apps/console-web/plugins/build-orchestrator/hooks.mjs",
+  "/root/axf-builds/auto-recover-stuck-builds/apps/console-web/plugins/build-orchestrator/README.md",
+  "/tmp/axf-recov-seed.mjs",
+  "/tmp/axf-recov-shots/mk.py",
+  "/root/axf-builds/auto-recover-stuck-builds/_claude/builds/reports/auto-recover-stuck-builds.md"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 504,
+  "output": 190200,
+  "cacheRead": 67261834,
+  "cacheWrite": 434054,
+  "thinking": 42499,
+  "costUsd": 19.4294,
+  "costEstimated": false,
+  "toolCalls": 283,
+  "commands": 244,
+  "filesTouched": 14,
+  "reportedUsd": 20.7308
+ },
+ "ingestedAt": "2026-11-13T13:23:53.282Z"
+}

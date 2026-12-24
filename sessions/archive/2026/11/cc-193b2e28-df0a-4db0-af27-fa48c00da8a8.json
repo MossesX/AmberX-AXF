@@ -1,0 +1,76 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-193b2e28-df0a-4db0-af27-fa48c00da8a8",
+ "source": "claude-code",
+ "sessionId": "193b2e28-df0a-4db0-af27-fa48c00da8a8",
+ "project": "other",
+ "title": "Claude Code session",
+ "startedAt": "2026-11-17T19:21:34.192Z",
+ "endedAt": "2026-11-17T19:22:19.773Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/opt/axf",
+  "repo": "",
+  "branch": "main"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-17T19:21:34.192Z",
+   "kind": "start",
+   "text": "(session start)",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 2,
+    "output": 5456,
+    "cacheRead": 7641,
+    "cacheWrite": 52642,
+    "thinking": 266
+   },
+   "costUsd": 0.3739,
+   "costEstimated": false,
+   "seconds": 45,
+   "tools": {},
+   "commands": 0,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "{\"steps\":[{\"text\":\"Survey and plan: list every context-menu, toolbar, nav-menu and app-menu asset and their mount points (framework/assets/context-menu, toolbar, nav-menu, app-menu; apps/console-web/src; apps/console-web/plugins/*/assets). Read the rebuild-every-toolbar-page-specific build and part…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 0,
+  "turns": 1,
+  "input": 2,
+  "output": 5456,
+  "cacheRead": 7641,
+  "cacheWrite": 52642,
+  "thinking": 266,
+  "costUsd": 0.3739,
+  "costEstimated": false,
+  "toolCalls": 0,
+  "commands": 0,
+  "filesTouched": 0,
+  "reportedUsd": 0.5318
+ },
+ "ingestedAt": "2026-11-17T19:22:20.161Z"
+}

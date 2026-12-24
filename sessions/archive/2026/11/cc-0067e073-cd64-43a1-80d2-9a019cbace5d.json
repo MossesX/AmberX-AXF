@@ -1,0 +1,84 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-0067e073-cd64-43a1-80d2-9a019cbace5d",
+ "source": "claude-code",
+ "sessionId": "0067e073-cd64-43a1-80d2-9a019cbace5d",
+ "project": "other",
+ "title": "# Pipeline fixes: drop the 7 MB status file, Pending to one Queued, accounts, lander: step s13 Build pipeline-fixes-dro…",
+ "startedAt": "2026-11-28T09:56:27.774Z",
+ "endedAt": "2026-11-28T10:07:00.503Z",
+ "minutes": 11,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/pipeline-fixes-drop-7-mb-status-file--s13",
+  "repo": "",
+  "branch": "claude/pipeline-fixes-drop-7-mb-status-file--s13"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T09:56:27.862Z",
+   "kind": "prompt",
+   "text": "# Pipeline fixes: drop the 7 MB status file, Pending to one Queued, accounts, lander: step s13 Build pipeline-fixes-drop-7-mb-status-file (Pipeline 2.0), step s13 of 17. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/pipeline-fixes-drop-7-mb-status-file--s13 (already cut from main) · branch claude/pipeline-fixes-drop-7-mb-status-file--s13. ## Your step Orchestrator view shows only sent builds (queued, building, built) plus landed; Pending stays in its own tab. Change the build-orchestrator plugin UI list filter using framework controls and tokens only. Files: ap…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 54,
+    "output": 21837,
+    "cacheRead": 2669826,
+    "cacheWrite": 123512,
+    "thinking": 4287
+   },
+   "costUsd": 3.3037,
+   "costEstimated": false,
+   "seconds": 632,
+   "tools": {
+    "Bash": 23,
+    "Grep": 1,
+    "Read": 10
+   },
+   "commands": 23,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:build-orchestrator"
+   ],
+   "output": "Step s13 is done, pushed and ticked. One thing did not go through: the UI Review submit never reached the console. **What changed** (all in `apps/console-web/plugins/build-orchestrator/web/`) - The Builds page now has two tabs, drawn with the framework TabGroup: **Builds** and **Pending**. - **Buil…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:build-orchestrator"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 54,
+  "output": 21837,
+  "cacheRead": 2669826,
+  "cacheWrite": 123512,
+  "thinking": 4287,
+  "costUsd": 3.3037,
+  "costEstimated": false,
+  "toolCalls": 34,
+  "commands": 23,
+  "filesTouched": 0,
+  "reportedUsd": 3.3841
+ },
+ "ingestedAt": "2026-11-28T10:07:00.976Z"
+}

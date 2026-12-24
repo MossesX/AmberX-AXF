@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-71ed0258-8df6-4022-9c0c-9faa7c385e7e",
+ "source": "claude-code",
+ "sessionId": "71ed0258-8df6-4022-9c0c-9faa7c385e7e",
+ "project": "other",
+ "title": "# CI scope job: shallow or partial clone instead of full history (10-15 min checkout): step s1 Build ci-scope-job-shall…",
+ "startedAt": "2026-12-03T10:32:50.553Z",
+ "endedAt": "2026-12-03T10:33:17.591Z",
+ "minutes": 0,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/ci-scope-job-shallow-partial-clone--s1",
+  "repo": "",
+  "branch": "claude/ci-scope-job-shallow-partial-clone--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-03T10:32:50.619Z",
+   "kind": "prompt",
+   "text": "# CI scope job: shallow or partial clone instead of full history (10-15 min checkout): step s1 Build ci-scope-job-shallow-partial-clone (Pipeline 2.0), step s1 of 4. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/ci-scope-job-shallow-partial-clone--s1 (already cut from main) · branch claude/ci-scope-job-shallow-partial-clone--s1. ## Your step In .github/workflows/android.yml, make both slow checkouts shallow. (1) 'CI scope (what changed)' job: replace fetch-depth: 0 (about line 60) with fetch-depth: 2 plus filter: blob:none, then add an inline step that fetches …",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 8,
+    "output": 1314,
+    "cacheRead": 53005,
+    "cacheWrite": 6457,
+    "thinking": 294
+   },
+   "costUsd": 0.1598,
+   "costEstimated": false,
+   "seconds": 27,
+   "tools": {
+    "Bash": 3
+   },
+   "commands": 3,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s1 is done: both slow checkouts in `.github/workflows/android.yml` are now shallow, committed as `58026cde8`, pushed, and the step is ticked. The commit was already on the branch from an earlier session; I checked it against the brief and made no further changes. Nothing has run in CI yet — th…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 8,
+  "output": 1314,
+  "cacheRead": 53005,
+  "cacheWrite": 6457,
+  "thinking": 294,
+  "costUsd": 0.1598,
+  "costEstimated": false,
+  "toolCalls": 3,
+  "commands": 3,
+  "filesTouched": 0,
+  "reportedUsd": 0.1665
+ },
+ "ingestedAt": "2026-12-03T10:33:17.923Z"
+}

@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-6ce58546-bc32-486d-b834-2e2d51918a63",
+ "source": "claude-code",
+ "sessionId": "6ce58546-bc32-486d-b834-2e2d51918a63",
+ "project": "other",
+ "title": "# Watchdog rule: nothing dead may hold the line (failed empty build, ghost 'building' step): step s5 Build watchdog-rul…",
+ "startedAt": "2026-12-06T02:07:25.880Z",
+ "endedAt": "2026-12-06T02:09:17.667Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/watchdog-rule-nothing-dead-may-hold-line--s5",
+  "repo": "",
+  "branch": "claude/watchdog-rule-nothing-dead-may-hold-line--s5"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-06T02:07:25.967Z",
+   "kind": "prompt",
+   "text": "# Watchdog rule: nothing dead may hold the line (failed empty build, ghost 'building' step): step s5 Build watchdog-rule-nothing-dead-may-hold-line (Pipeline 2.0), step s5 of 14. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/watchdog-rule-nothing-dead-may-hold-line--s5 (already cut from main) · branch claude/watchdog-rule-nothing-dead-may-hold-line--s5. ## Your step Fix the overrun check so a building step with no session counts as stale. Find the check that prints 'N building step(s), 0 overrun(s)' (grep for 'overrun(s)' under framework/cli, deploy/ and apps/c…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 26,
+    "output": 11091,
+    "cacheRead": 357489,
+    "cacheWrite": 38739,
+    "thinking": 2023
+   },
+   "costUsd": 1.1283,
+   "costEstimated": false,
+   "seconds": 111,
+   "tools": {
+    "Bash": 12
+   },
+   "commands": 12,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s5 is done and pushed: the overrun check now reports a building step with no live session as dead, whatever its estimate. The module's tests pass (10 of 10), and a dry run on this host already catches a real one: ``` overrun-check: 4 building, 0 overrun, 1 dead, 0 newly flagged vps-fixes-the-p…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 26,
+  "output": 11091,
+  "cacheRead": 357489,
+  "cacheWrite": 38739,
+  "thinking": 2023,
+  "costUsd": 1.1283,
+  "costEstimated": false,
+  "toolCalls": 12,
+  "commands": 12,
+  "filesTouched": 0,
+  "reportedUsd": 1.1352
+ },
+ "ingestedAt": "2026-12-06T02:09:18.029Z"
+}

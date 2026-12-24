@@ -1,0 +1,89 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-fbd6bae9-b8e9-4f02-abd7-2adf913a2324",
+ "source": "claude-code",
+ "sessionId": "fbd6bae9-b8e9-4f02-abd7-2adf913a2324",
+ "project": "other",
+ "title": "# Build: every-app-gets-own-locked-default ## Brett said (verbatim) > ## What to build Continue build \"Every app gets i…",
+ "startedAt": "2026-11-18T14:42:05.433Z",
+ "endedAt": "2026-11-18T15:05:46.923Z",
+ "minutes": 24,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/every-app-gets-own-locked-default",
+  "repo": "",
+  "branch": "claude/every-app-gets-own-locked-default"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-18T14:42:05.734Z",
+   "kind": "prompt",
+   "text": "# Build: every-app-gets-own-locked-default ## Brett said (verbatim) > ## What to build Continue build \"Every app gets its own locked default navigation menu and application menu\" (every-app-gets-own-locked-default) — Phase 1, model Opus. Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; the switch is recorded on the build. Never launch a step on a higher m…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 202,
+    "output": 55909,
+    "cacheRead": 9184173,
+    "cacheWrite": 133501,
+    "thinking": 9830
+   },
+   "costUsd": 3.6237,
+   "costEstimated": false,
+   "seconds": 1418,
+   "tools": {
+    "Bash": 102,
+    "Write": 4
+   },
+   "commands": 102,
+   "files": [
+    "/root/axf-builds/every-app-gets-own-locked-default/framework/core/engines/app-menus-rules.mjs",
+    "/root/axf-builds/every-app-gets-own-locked-default/framework/cli/app-menus.mjs",
+    "/root/axf-builds/every-app-gets-own-locked-default/framework/libs/settings/menus.tsx",
+    "/root/axf-builds/every-app-gets-own-locked-default/_claude/builds/reports/every-app-gets-own-locked-default.md"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "Every web app now has its own locked nav menu and app menu. All 6 steps are committed, pushed and ticked; the VPS opens the PR. It hasn't merged and CI hasn't run on it yet. **What changed** - **Own defaults:** each web app (console, axHub web, AmberX, Molly, Walkthrough Studio, demo) ships `defaul…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/every-app-gets-own-locked-default/framework/core/engines/app-menus-rules.mjs",
+  "/root/axf-builds/every-app-gets-own-locked-default/framework/cli/app-menus.mjs",
+  "/root/axf-builds/every-app-gets-own-locked-default/framework/libs/settings/menus.tsx",
+  "/root/axf-builds/every-app-gets-own-locked-default/_claude/builds/reports/every-app-gets-own-locked-default.md"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 202,
+  "output": 55909,
+  "cacheRead": 9184173,
+  "cacheWrite": 133501,
+  "thinking": 9830,
+  "costUsd": 3.6237,
+  "costEstimated": false,
+  "toolCalls": 106,
+  "commands": 102,
+  "filesTouched": 4,
+  "reportedUsd": 4.0238
+ },
+ "ingestedAt": "2026-11-18T15:05:49.023Z"
+}

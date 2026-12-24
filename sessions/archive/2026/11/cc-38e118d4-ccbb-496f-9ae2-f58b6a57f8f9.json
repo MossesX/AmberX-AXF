@@ -1,0 +1,111 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-38e118d4-ccbb-496f-9ae2-f58b6a57f8f9",
+ "source": "claude-code",
+ "sessionId": "38e118d4-ccbb-496f-9ae2-f58b6a57f8f9",
+ "project": "axhub",
+ "title": "# axHub: relay MCP image content to the caller (urgent, Brett Nov 20 2026) ## Problem When a connected service's MCP to…",
+ "startedAt": "2026-11-20T15:12:11.084Z",
+ "endedAt": "2026-11-20T15:38:44.876Z",
+ "minutes": 27,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/axhub-relay-images",
+  "repo": "",
+  "branch": "claude/axhub-relay-images"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-20T15:12:11.536Z",
+   "kind": "prompt",
+   "text": "# axHub: relay MCP image content to the caller (urgent, Brett Nov 20 2026) ## Problem When a connected service's MCP tool returns image content (e.g. the AXF Dev Console's `console_screenshot` / `console-commands/screenshot`, which returns a PNG plus JSON state), axHub drops it. The caller (Claude through axHub's remote MCP server, `call` tool) gets only text plus a note: `[image (image/png, about 133 KB) returned by the service; axHub doesn't relay binary content yet]`. Brett wants Claude to actually see his console screen. ## Do 1. Find where axHub turns a downstream service's MCP tool resu…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 126,
+    "output": 53735,
+    "cacheRead": 7159336,
+    "cacheWrite": 156148,
+    "thinking": 14005
+   },
+   "costUsd": 6.4294,
+   "costEstimated": false,
+   "seconds": 1593,
+   "tools": {
+    "Grep": 1,
+    "Bash": 63,
+    "Read": 1,
+    "Write": 2
+   },
+   "commands": 63,
+   "files": [
+    "packages/core/src/images.ts",
+    "packages/server/test/relay-images.test.ts"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:console-commands",
+    "pending:axhub-oauth",
+    "plan:veto-approve-now",
+    "plan:axhub-safe-build-tools",
+    "plan:build-tools-fable",
+    "plan:axhub-pass-all",
+    "orch:console-commands",
+    "plan:axhub-veto-pass",
+    "plan:axhub-google",
+    "build:amberx-open-any-url",
+    "plan:veto-notify-autorun"
+   ],
+   "output": "## Summary **Merged and deployed, but the real `axf-console.console_screenshot` call through the live hub was not run.** This session was launched without an axHub caller token, and I did not pull the owner token out of the console's env file or the hub container to get around that. **What changed*…"
+  }
+ ],
+ "files": [
+  "packages/core/src/images.ts",
+  "packages/server/test/relay-images.test.ts"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:console-commands",
+  "pending:axhub-oauth",
+  "plan:veto-approve-now",
+  "plan:axhub-safe-build-tools",
+  "plan:build-tools-fable",
+  "plan:axhub-pass-all",
+  "orch:console-commands",
+  "plan:axhub-veto-pass",
+  "plan:axhub-google",
+  "build:amberx-open-any-url",
+  "plan:veto-notify-autorun"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 126,
+  "output": 53735,
+  "cacheRead": 7159336,
+  "cacheWrite": 156148,
+  "thinking": 14005,
+  "costUsd": 6.4294,
+  "costEstimated": false,
+  "toolCalls": 67,
+  "commands": 63,
+  "filesTouched": 2,
+  "reportedUsd": 6.0806
+ },
+ "ingestedAt": "2026-11-20T15:38:45.391Z"
+}

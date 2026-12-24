@@ -1,0 +1,149 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-0ee01161-c54a-4f76-bd96-8ab7defed2c9",
+ "source": "claude-code",
+ "sessionId": "0ee01161-c54a-4f76-bd96-8ab7defed2c9",
+ "project": "other",
+ "title": "# Build: rip-out-plan-studio-1-keep-only-plan ## Brett said (verbatim) > ## What to build Continue build \"Rip out Plan …",
+ "startedAt": "2026-11-21T19:33:09.328Z",
+ "endedAt": "2026-11-21T21:00:23.957Z",
+ "minutes": 87,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/rip-out-plan-studio-1-keep-only-plan",
+  "repo": "",
+  "branch": "claude/rip-out-plan-studio-1-keep-only-plan"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-21T19:33:09.386Z",
+   "kind": "prompt",
+   "text": "# Build: rip-out-plan-studio-1-keep-only-plan ## Brett said (verbatim) > ## What to build Continue build \"Rip out Plan Studio 1, keep only Plan Studio 2.0\" (rip-out-plan-studio-1-keep-only-plan) [Cleanup] — Phase 1, model Fable. Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; the switch is recorded on the build. Never launch a step on a higher model than…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 214,
+    "output": 81067,
+    "cacheRead": 18768897,
+    "cacheWrite": 244856,
+    "thinking": 23361
+   },
+   "costUsd": 11.8088,
+   "costEstimated": false,
+   "seconds": 1939,
+   "tools": {
+    "Bash": 108,
+    "Grep": 1,
+    "Read": 1,
+    "Write": 2
+   },
+   "commands": 108,
+   "files": [
+    "/root/axf-builds/rip-out-plan-studio-1-keep-only-plan/apps/console-web/plugins/plan-studio-2/plans.mjs",
+    "/root/axf-builds/rip-out-plan-studio-1-keep-only-plan/_claude/builds/reports/rip-out-plan-studio-1-keep-only-plan.md"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:plan-studio",
+    "plan:plan-studio"
+   ],
+   "output": "CI attempt 2 is running; I'm waiting on it and will merge once it's green (the watcher re-invokes me when the run completes). Where things stand: - **Steps 1 and 2 are done, pushed and ticked.** Plan Studio 1.0 is archived (git tag `archive/plan-studio-1`) and removed; Plan Studio 2.0 now serves ev…"
+  },
+  {
+   "i": 2,
+   "at": "2026-11-21T20:28:48.900Z",
+   "kind": "task-notification",
+   "text": "<task-notification> <task-id>b3afuip1q</task-id> <tool-use-id>toolu_01GdfQNmhTgrgTAexEBqDJ3Q</tool-use-id> <output-file>/tmp/claude-0/-root-axf-builds-rip-out-plan-studio-1-keep-only-plan/0ee01161-c54a-4f76-bd96-8ab7defed2c9/tasks/b3afuip1q.output</output-file> <status>completed</status> <summary>Background command \"Wait until the CI run completes, then print job results\" completed (exit code 0)</summary> </task-notification>",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 12,
+    "output": 1745,
+    "cacheRead": 1270082,
+    "cacheWrite": 3235,
+    "thinking": 40
+   },
+   "costUsd": 0.4454,
+   "costEstimated": false,
+   "seconds": 87,
+   "tools": {
+    "Bash": 4
+   },
+   "commands": 4,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:plan-studio",
+    "plan:plan-studio"
+   ],
+   "output": "PR #882 is merged and all three steps are ticked. Plan Studio 1.0 is gone; Plan Studio 2.0 is the only one. CI on the merge commit is still running, so main isn't confirmed green yet — the watcher re-invokes me when it finishes. - **Archive:** the old plugin's code is at git tag `archive/plan-studi…"
+  },
+  {
+   "i": 3,
+   "at": "2026-11-21T21:00:18.927Z",
+   "kind": "task-notification",
+   "text": "<task-notification> <task-id>bbp0h4ugd</task-id> <tool-use-id>toolu_018VYGydf8sREh1ifNEXX9Zv</tool-use-id> <output-file>/tmp/claude-0/-root-axf-builds-rip-out-plan-studio-1-keep-only-plan/0ee01161-c54a-4f76-bd96-8ab7defed2c9/tasks/bbp0h4ugd.output</output-file> <status>completed</status> <summary>Background command \"Wait for CI on the merge commit\" completed (exit code 0)</summary> </task-notification>",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 6,
+    "output": 260,
+    "cacheRead": 512365,
+    "cacheWrite": 1404,
+    "thinking": 0
+   },
+   "costUsd": 0.1587,
+   "costEstimated": false,
+   "seconds": 5,
+   "tools": {
+    "Bash": 1
+   },
+   "commands": 1,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:plan-studio",
+    "plan:plan-studio"
+   ],
+   "output": "CI is green on the merge commit (`614242f8`), so main is confirmed good with Plan Studio 1.0 removed. PR #882 is merged and all three steps are ticked; the server sets landed and complete from here. This phase is finished, so I'm stopping."
+  }
+ ],
+ "files": [
+  "/root/axf-builds/rip-out-plan-studio-1-keep-only-plan/apps/console-web/plugins/plan-studio-2/plans.mjs",
+  "/root/axf-builds/rip-out-plan-studio-1-keep-only-plan/_claude/builds/reports/rip-out-plan-studio-1-keep-only-plan.md"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:plan-studio",
+  "plan:plan-studio"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 3,
+  "input": 232,
+  "output": 83072,
+  "cacheRead": 20551344,
+  "cacheWrite": 249495,
+  "thinking": 23401,
+  "costUsd": 12.4129,
+  "costEstimated": false,
+  "toolCalls": 117,
+  "commands": 113,
+  "filesTouched": 2,
+  "reportedUsd": 11.4269
+ },
+ "ingestedAt": "2026-11-21T21:00:24.288Z"
+}

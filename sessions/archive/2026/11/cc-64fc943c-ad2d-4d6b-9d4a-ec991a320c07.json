@@ -1,0 +1,93 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-64fc943c-ad2d-4d6b-9d4a-ec991a320c07",
+ "source": "claude-code",
+ "sessionId": "64fc943c-ad2d-4d6b-9d4a-ec991a320c07",
+ "project": "other",
+ "title": "# Build: lander-ci-fail-fix-goes-out-own-pr ## Brett said (verbatim) > ## What to build Continue build \"Lander CI fail …",
+ "startedAt": "2026-11-30T16:36:55.681Z",
+ "endedAt": "2026-11-30T18:04:05.845Z",
+ "minutes": 87,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/lander-ci-fail-fix-goes-out-own-pr",
+  "repo": "",
+  "branch": "claude/lander-ci-fail-fix-goes-out-own-pr"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-30T16:36:55.730Z",
+   "kind": "prompt",
+   "text": "# Build: lander-ci-fail-fix-goes-out-own-pr ## Brett said (verbatim) > ## What to build Continue build \"Lander CI fail fix goes out as its own PR\" (lander-ci-fail-fix-goes-out-own-pr) — Phase 1, model Fable. Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; the switch is recorded on the build. Never launch a step on a higher model than it is pinned to: rai…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 558,
+    "output": 374077,
+    "cacheRead": 137567564,
+    "cacheWrite": 803487,
+    "thinking": 91981
+   },
+   "costUsd": 63.1447,
+   "costEstimated": false,
+   "seconds": 5229,
+   "tools": {
+    "Bash": 270,
+    "Read": 10,
+    "Write": 4,
+    "Edit": 1
+   },
+   "commands": 270,
+   "files": [
+    "/root/axf-builds/lander-ci-fail-fix-goes-out-own-pr/framework/spec/LANDING-LINE.md",
+    "/root/axf-builds/lander-ci-fail-fix-goes-out-own-pr/framework/spec/GATE.md",
+    "/root/axf-builds/lander-ci-fail-fix-goes-out-own-pr/deploy/lander/fix-pr.mjs",
+    "/root/axf-builds/lander-ci-fail-fix-goes-out-own-pr/deploy/lander/test/fix-pr.test.mjs",
+    "/root/axf-builds/lander-ci-fail-fix-goes-out-own-pr/_claude/builds/reports/lander-ci-fail-fix-goes-out-own-pr.md"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "Red CI now gets its fix as its own PR off main, and the build lands on top. PR #1051 is open and linked, but it will not land yet: 16 of 17 steps are ticked and s14 is still open. **What's open** - **s14, the UI Review upload.** The three looks of the Fix PR chip and the 8 screenshots are made and …"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/lander-ci-fail-fix-goes-out-own-pr/framework/spec/LANDING-LINE.md",
+  "/root/axf-builds/lander-ci-fail-fix-goes-out-own-pr/framework/spec/GATE.md",
+  "/root/axf-builds/lander-ci-fail-fix-goes-out-own-pr/deploy/lander/fix-pr.mjs",
+  "/root/axf-builds/lander-ci-fail-fix-goes-out-own-pr/deploy/lander/test/fix-pr.test.mjs",
+  "/root/axf-builds/lander-ci-fail-fix-goes-out-own-pr/_claude/builds/reports/lander-ci-fail-fix-goes-out-own-pr.md"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 558,
+  "output": 374077,
+  "cacheRead": 137567564,
+  "cacheWrite": 803487,
+  "thinking": 91981,
+  "costUsd": 63.1447,
+  "costEstimated": false,
+  "toolCalls": 285,
+  "commands": 270,
+  "filesTouched": 5,
+  "reportedUsd": 55.3368
+ },
+ "ingestedAt": "2026-11-30T18:04:06.634Z"
+}

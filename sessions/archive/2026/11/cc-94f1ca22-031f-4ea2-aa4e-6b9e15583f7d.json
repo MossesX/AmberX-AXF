@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-94f1ca22-031f-4ea2-aa4e-6b9e15583f7d",
+ "source": "claude-code",
+ "sessionId": "94f1ca22-031f-4ea2-aa4e-6b9e15583f7d",
+ "project": "other",
+ "title": "# CI skip gate: when a build may land without CI: step s6 Build ci-skip-gate (Pipeline 2.0), step s6 of 13. Model Fable…",
+ "startedAt": "2026-11-28T22:44:44.644Z",
+ "endedAt": "2026-11-28T22:46:01.520Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/ci-skip-gate--s6",
+  "repo": "",
+  "branch": "claude/ci-skip-gate--s6"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T22:44:44.701Z",
+   "kind": "prompt",
+   "text": "# CI skip gate: when a build may land without CI: step s6 Build ci-skip-gate (Pipeline 2.0), step s6 of 13. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/ci-skip-gate--s6 (already cut from main) · branch claude/ci-skip-gate--s6. ## Your step Wire the skip gate into the lander. Add deploy/lander/ci-skip.mjs (new) that gathers the inputs for a landing (changed files per step from the builds store and git, CI run results for the PR), calls `evaluateCiSkip` from framework/core/ci-skip.mjs (parallel step; signature `evaluateCiSkip({build, changedFiles, stepFiles, ci…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 8,
+    "output": 1351,
+    "cacheRead": 53847,
+    "cacheWrite": 4952,
+    "thinking": 186
+   },
+   "costUsd": 0.143,
+   "costEstimated": false,
+   "seconds": 74,
+   "tools": {
+    "Bash": 3
+   },
+   "commands": 3,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s6 was already finished by an earlier run of this session: the commit `3d5297eb7` is on `claude/ci-skip-gate--s6` and pushed, so I only verified it and changed nothing. - **Tests:** the lander suite passes, 114 of 115, with 1 skipped. The skipped one is the real-engine test, which needs `frame…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 8,
+  "output": 1351,
+  "cacheRead": 53847,
+  "cacheWrite": 4952,
+  "thinking": 186,
+  "costUsd": 0.143,
+  "costEstimated": false,
+  "toolCalls": 3,
+  "commands": 3,
+  "filesTouched": 0,
+  "reportedUsd": 0.1441
+ },
+ "ingestedAt": "2026-11-28T22:46:02.619Z"
+}

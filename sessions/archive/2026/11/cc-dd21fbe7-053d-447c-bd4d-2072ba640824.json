@@ -1,0 +1,82 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-dd21fbe7-053d-447c-bd4d-2072ba640824",
+ "source": "claude-code",
+ "sessionId": "dd21fbe7-053d-447c-bd4d-2072ba640824",
+ "project": "axhub",
+ "title": "# Build: molly-gap-axhub-cors ## Brett said (verbatim) At: 2026-11-10T22:09:27.000Z > Standalone apps keep working unti…",
+ "startedAt": "2026-11-12T01:46:28.780Z",
+ "endedAt": "2026-11-12T01:51:01.658Z",
+ "minutes": 5,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.319",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/molly-gap-axhub-cors",
+  "repo": "",
+  "branch": "claude/molly-gap-axhub-cors"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-12T01:46:28.836Z",
+   "kind": "prompt",
+   "text": "# Build: molly-gap-axhub-cors ## Brett said (verbatim) At: 2026-11-10T22:09:27.000Z > Standalone apps keep working until Molly covers them; list gaps as pending builds. ## What to build Continue build \"Molly gap: axHub allows Molly's origin on /auth/api/* (CORS with credentials) so native screens read the hub session\" (molly-gap-axhub-cors) — Phase 1, model Opus. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-10 22:09): \"Standalone apps keep working until Molly covers them; list gaps as pending builds.\" Model switches: a down…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 54,
+    "output": 11212,
+    "cacheRead": 830027,
+    "cacheWrite": 45563,
+    "thinking": 2281
+   },
+   "costUsd": 0.6181,
+   "costEstimated": false,
+   "seconds": 273,
+   "tools": {
+    "Bash": 27
+   },
+   "commands": 27,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:molly-gap-axhub-cors"
+   ],
+   "output": "Passes on host; container-only git quirk, unrelated. Documenting the env var where its siblings are documented."
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:molly-gap-axhub-cors"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 54,
+  "output": 11212,
+  "cacheRead": 830027,
+  "cacheWrite": 45563,
+  "thinking": 2281,
+  "costUsd": 0.6181,
+  "costEstimated": false,
+  "toolCalls": 27,
+  "commands": 27,
+  "filesTouched": 0,
+  "reportedUsd": 0.6183
+ },
+ "ingestedAt": "2026-11-12T01:51:06.146Z"
+}

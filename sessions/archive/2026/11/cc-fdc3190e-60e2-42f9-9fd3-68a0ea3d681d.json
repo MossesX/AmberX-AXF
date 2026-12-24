@@ -1,0 +1,88 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-fdc3190e-60e2-42f9-9fd3-68a0ea3d681d",
+ "source": "claude-code",
+ "sessionId": "fdc3190e-60e2-42f9-9fd3-68a0ea3d681d",
+ "project": "other",
+ "title": "# EMERGENCY CHECK: Can these plugins go? (report only, no deletes): step s3 Build emergency-check-can-these-plugins- (P…",
+ "startedAt": "2026-11-26T23:16:25.609Z",
+ "endedAt": "2026-11-26T23:19:36.970Z",
+ "minutes": 3,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/emergency-check-can-these-plugins---s3",
+  "repo": "",
+  "branch": "claude/emergency-check-can-these-plugins---s3"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-26T23:16:25.756Z",
+   "kind": "prompt",
+   "text": "# EMERGENCY CHECK: Can these plugins go? (report only, no deletes): step s3 Build emergency-check-can-these-plugins- (Pipeline 2.0), step s3 of 11. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/emergency-check-can-these-plugins---s3 (already cut from main) · branch claude/emergency-check-can-these-plugins---s3. ## Your step REPORT ONLY, no deletes and no code changes. Audit plugins ai-assistant, feature-assist, feature-matrix and build-breaker (apps/console-web/plugins/<plugin>/). For each, read plugin.json (capabilities such as axf.llm@1 and who provides it, d…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 34,
+    "output": 12857,
+    "cacheRead": 1044413,
+    "cacheWrite": 96016,
+    "thinking": 3706
+   },
+   "costUsd": 2.1045,
+   "costEstimated": false,
+   "seconds": 191,
+   "tools": {
+    "Bash": 18
+   },
+   "commands": 18,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:feature-matrix",
+    "plugin:feature-assist",
+    "plugin:ai-assistant",
+    "orchestrator:feature-matrix"
+   ],
+   "output": "Nearly done with the evidence: one last sweep of the other apps (AmberX, hub) and the remaining consumers, then I write the report."
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:feature-matrix",
+  "plugin:feature-assist",
+  "plugin:ai-assistant",
+  "orchestrator:feature-matrix"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 34,
+  "output": 12857,
+  "cacheRead": 1044413,
+  "cacheWrite": 96016,
+  "thinking": 3706,
+  "costUsd": 2.1045,
+  "costEstimated": false,
+  "toolCalls": 18,
+  "commands": 18,
+  "filesTouched": 0,
+  "reportedUsd": 2.2597
+ },
+ "ingestedAt": "2026-11-26T23:19:42.167Z"
+}

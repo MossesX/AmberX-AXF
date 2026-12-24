@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-5ea11352-51c1-413b-8f72-b93a8523022c",
+ "source": "claude-code",
+ "sessionId": "5ea11352-51c1-413b-8f72-b93a8523022c",
+ "project": "other",
+ "title": "# Why the jam went unseen: watchdog is blind behind the active build; repair check-in refused; audits failing: step s4 …",
+ "startedAt": "2026-12-06T07:48:57.105Z",
+ "endedAt": "2026-12-06T07:56:03.517Z",
+ "minutes": 7,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/why-jam-went-unseen-watchdog-blind--s4",
+  "repo": "",
+  "branch": "claude/why-jam-went-unseen-watchdog-blind--s4"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-06T07:48:57.210Z",
+   "kind": "prompt",
+   "text": "# Why the jam went unseen: watchdog is blind behind the active build; repair check-in refused; audits failing: step s4 Build why-jam-went-unseen-watchdog-blind (Pipeline 2.0), step s4 of 8. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/why-jam-went-unseen-watchdog-blind--s4 (already cut from main) · branch claude/why-jam-went-unseen-watchdog-blind--s4. ## Your step Recovery watchdog (cron `axf-build-watchdog`): find its script and cron installer (deploy/build-watchdog/ or deploy/ install scripts) and work out from its log and code why it logged no pass between …",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 56,
+    "output": 31445,
+    "cacheRead": 2177077,
+    "cacheWrite": 113885,
+    "thinking": 8348
+   },
+   "costUsd": 3.5407,
+   "costEstimated": false,
+   "seconds": 425,
+   "tools": {
+    "Bash": 29
+   },
+   "commands": 29,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s4 is done and pushed (`18a6a704c` on `claude/why-jam-went-unseen-watchdog-blind--s4`). The recovery watchdog is kept, cut down to its rows watch, because that watch still does work layer 2 does not. **Why it went silent Nov 30 to Dec 5** - The cron fired every minute the whole time; it never …"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 56,
+  "output": 31445,
+  "cacheRead": 2177077,
+  "cacheWrite": 113885,
+  "thinking": 8348,
+  "costUsd": 3.5407,
+  "costEstimated": false,
+  "toolCalls": 29,
+  "commands": 29,
+  "filesTouched": 0,
+  "reportedUsd": 3.5158
+ },
+ "ingestedAt": "2026-12-06T07:56:04.234Z"
+}

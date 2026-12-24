@@ -1,0 +1,92 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-67c2b965-de82-4874-99eb-1e965de77502",
+ "source": "claude-code",
+ "sessionId": "67c2b965-de82-4874-99eb-1e965de77502",
+ "project": "other",
+ "title": "# Build: ai-assistant-in-molly-console-drives-by-api-open ## Brett said (verbatim) At: 2026-11-10T23:46:07.460Z > Give …",
+ "startedAt": "2026-11-11T00:16:49.040Z",
+ "endedAt": "2026-11-11T00:34:22.067Z",
+ "minutes": 18,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.319",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/ai-assistant-in-molly-console-drives-by-api-open",
+  "repo": "",
+  "branch": "claude/ai-assistant-in-molly-console-drives-by-api-open"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-1"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-11T00:16:49.539Z",
+   "kind": "prompt",
+   "text": "# Build: ai-assistant-in-molly-console-drives-by-api-open ## Brett said (verbatim) At: 2026-11-10T23:46:07.460Z > Give Molly and the AI assistant access to the API so she can drive the console, open screens and configure settings. Easy to reach, hands free. A setting in AI assistant. ## What to build Continue build \"AI assistant in Molly + console drives by API (open screens, change settings) + hands-free voice setting\" (ai-assistant-in-molly-console-drives-by-api-open) — Phase 1, model Fable. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett…",
+   "model": "claude-fable-5-1",
+   "tokens": {
+    "input": 1612,
+    "output": 41624,
+    "cacheRead": 4184794,
+    "cacheWrite": 133944,
+    "thinking": 15604
+   },
+   "costUsd": 4.818,
+   "costEstimated": false,
+   "seconds": 1052,
+   "tools": {
+    "Bash": 43,
+    "Glob": 1,
+    "Read": 25,
+    "Grep": 23,
+    "Write": 3
+   },
+   "commands": 43,
+   "files": [
+    "/tmp/axf-shots/shots.json",
+    "/tmp/axf-shots-aimolly/shots.json"
+   ],
+   "changeIds": [],
+   "features": [
+    "plugin:ai-assistant"
+   ],
+   "output": "Phase 1 is complete and the build's single step is ticked, so the dispatcher takes over from here. **What I found on arrival.** The previous session had already committed and pushed the code, opened PR #488 and linked it to the build, but it died while capturing screenshots because Playwright was m…"
+  }
+ ],
+ "files": [
+  "/tmp/axf-shots/shots.json",
+  "/tmp/axf-shots-aimolly/shots.json"
+ ],
+ "changeIds": [],
+ "features": [
+  "plugin:ai-assistant"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 1612,
+  "output": 41624,
+  "cacheRead": 4184794,
+  "cacheWrite": 133944,
+  "thinking": 15604,
+  "costUsd": 4.818,
+  "costEstimated": false,
+  "toolCalls": 95,
+  "commands": 43,
+  "filesTouched": 2,
+  "reportedUsd": 5.8224
+ },
+ "ingestedAt": "2026-11-11T00:34:22.378Z"
+}

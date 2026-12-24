@@ -1,0 +1,84 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-37580bcd-97b1-40ef-8b2a-755b083ee4cd",
+ "source": "claude-code",
+ "sessionId": "37580bcd-97b1-40ef-8b2a-755b083ee4cd",
+ "project": "other",
+ "title": "# Text thread viewer at johnny.amberxai.com: step s14 Build text-thread-viewer-johnny-amberxai-com (Pipeline 2.0), step…",
+ "startedAt": "2026-12-06T18:11:14.719Z",
+ "endedAt": "2026-12-06T18:18:27.683Z",
+ "minutes": 7,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/text-thread-viewer-johnny-amberxai-com--s14",
+  "repo": "",
+  "branch": "claude/text-thread-viewer-johnny-amberxai-com--s14"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-06T18:11:14.837Z",
+   "kind": "prompt",
+   "text": "# Text thread viewer at johnny.amberxai.com: step s14 Build text-thread-viewer-johnny-amberxai-com (Pipeline 2.0), step s14 of 27. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/text-thread-viewer-johnny-amberxai-com--s14 (already cut from main) · branch claude/text-thread-viewer-johnny-amberxai-com--s14. ## Your step Create the web app shell at apps/text-threads/web with the AXF react-ts template (node framework/cli/axf.mjs init or the template's way; baked src/axf, axf.lock.json, landing/loading screen and settings interface as every AXF app gets). Views are b…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 68,
+    "output": 17980,
+    "cacheRead": 1789354,
+    "cacheWrite": 65694,
+    "thinking": 3275
+   },
+   "costUsd": 2.1679,
+   "costEstimated": false,
+   "seconds": 432,
+   "tools": {
+    "Bash": 33,
+    "Write": 1,
+    "Read": 2
+   },
+   "commands": 33,
+   "files": [
+    "/root/axf-builds/text-thread-viewer-johnny-amberxai-com--s14/apps/text-threads/web/src/App.tsx"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s14 is done and pushed: the web app shell is at `apps/text-threads/web`, and `npm run build` and `npm run typecheck` both pass with only `Home.tsx` present. - **Routing:** `App.tsx` names no view. It picks up every `src/views/*.tsx` with `import.meta.glob`; each exports `route = {path, title, …"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/text-thread-viewer-johnny-amberxai-com--s14/apps/text-threads/web/src/App.tsx"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 68,
+  "output": 17980,
+  "cacheRead": 1789354,
+  "cacheWrite": 65694,
+  "thinking": 3275,
+  "costUsd": 2.1679,
+  "costEstimated": false,
+  "toolCalls": 36,
+  "commands": 33,
+  "filesTouched": 1,
+  "reportedUsd": 2.1287
+ },
+ "ingestedAt": "2026-12-06T18:18:28.191Z"
+}

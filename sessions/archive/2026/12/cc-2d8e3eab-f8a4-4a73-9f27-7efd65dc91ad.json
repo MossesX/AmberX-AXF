@@ -1,0 +1,89 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-2d8e3eab-f8a4-4a73-9f27-7efd65dc91ad",
+ "source": "claude-code",
+ "sessionId": "2d8e3eab-f8a4-4a73-9f27-7efd65dc91ad",
+ "project": "other",
+ "title": "# Why the jam went unseen: watchdog is blind behind the active build; repair check-in refused; audits failing: step s1 …",
+ "startedAt": "2026-12-06T07:48:26.129Z",
+ "endedAt": "2026-12-06T07:56:33.925Z",
+ "minutes": 8,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/why-jam-went-unseen-watchdog-blind--s1",
+  "repo": "",
+  "branch": "claude/why-jam-went-unseen-watchdog-blind--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-06T07:48:26.225Z",
+   "kind": "prompt",
+   "text": "# Why the jam went unseen: watchdog is blind behind the active build; repair check-in refused; audits failing: step s1 Build why-jam-went-unseen-watchdog-blind (Pipeline 2.0), step s1 of 8. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/why-jam-went-unseen-watchdog-blind--s1 (already cut from main) · branch claude/why-jam-went-unseen-watchdog-blind--s1. ## Your step Layer 2 pipeline watchdog (the every-minute pass; find it under apps/console-web/plugins/build-orchestrator/ or deploy/, the one that logs \"N issue(s), N action(s)\"): make every pass check every open…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 62,
+    "output": 44892,
+    "cacheRead": 2446568,
+    "cacheWrite": 123070,
+    "thinking": 14293
+   },
+   "costUsd": 4.3954,
+   "costEstimated": false,
+   "seconds": 487,
+   "tools": {
+    "Bash": 31,
+    "Write": 2
+   },
+   "commands": 31,
+   "files": [
+    "/root/axf-builds/why-jam-went-unseen-watchdog-blind--s1/apps/console-web/plugins/build-orchestrator/pipeline-watchdog.mjs",
+    "/root/axf-builds/why-jam-went-unseen-watchdog-blind--s1/apps/console-web/plugins/build-orchestrator/test-pipeline-watchdog.mjs"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:build-orchestrator"
+   ],
+   "output": "Step s1 is done and pushed (`3670e4894` on `claude/why-jam-went-unseen-watchdog-blind--s1`). The every-minute watchdog now reads every open build and checks the active place itself on every pass. Tests pass: 10 new, 50 in the layer 2 folder, 53 dispatcher checks. **Why it was blind:** B-0007 failed…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/why-jam-went-unseen-watchdog-blind--s1/apps/console-web/plugins/build-orchestrator/pipeline-watchdog.mjs",
+  "/root/axf-builds/why-jam-went-unseen-watchdog-blind--s1/apps/console-web/plugins/build-orchestrator/test-pipeline-watchdog.mjs"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:build-orchestrator"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 62,
+  "output": 44892,
+  "cacheRead": 2446568,
+  "cacheWrite": 123070,
+  "thinking": 14293,
+  "costUsd": 4.3954,
+  "costEstimated": false,
+  "toolCalls": 33,
+  "commands": 31,
+  "filesTouched": 2,
+  "reportedUsd": 4.2546
+ },
+ "ingestedAt": "2026-12-06T07:56:34.307Z"
+}

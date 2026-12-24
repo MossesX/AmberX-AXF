@@ -1,0 +1,98 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-960cae49-86a8-475f-98d5-785500007d50",
+ "source": "claude-code",
+ "sessionId": "960cae49-86a8-475f-98d5-785500007d50",
+ "project": "other",
+ "title": "# Build: drag-anything-by-api-and-voice-follow-up-to-full ## Brett said (verbatim) At: 2026-11-13T11:13:21.086Z > I wan…",
+ "startedAt": "2026-11-16T23:40:03.086Z",
+ "endedAt": "2026-11-17T00:04:35.184Z",
+ "minutes": 25,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/drag-anything-by-api-and-voice-follow-up-to-full",
+  "repo": "",
+  "branch": "claude/drag-anything-by-api-and-voice-follow-up-to-full"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-1"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-16T23:40:03.559Z",
+   "kind": "prompt",
+   "text": "# Build: drag-anything-by-api-and-voice-follow-up-to-full ## Brett said (verbatim) At: 2026-11-13T11:13:21.086Z > I want to be able to drag anything on any page, anything that's draggable, I want to be able to drag it. The regular API build land first. ## What to build Continue build \"Drag anything by API and voice (follow-up to full API control, start only after PR #556 lands): every draggable thing (banner widgets, toolbar items, tabs, dock panes, grid columns/rows, list items, layout slots) gets a move command with drop zones, incl. add/remove/reorder banner widgets; REST, MCP\" (drag-anyth…",
+   "model": "claude-fable-5-1",
+   "tokens": {
+    "input": 1858,
+    "output": 72225,
+    "cacheRead": 6064062,
+    "cacheWrite": 142465,
+    "thinking": 16568
+   },
+   "costUsd": 6.9269,
+   "costEstimated": false,
+   "seconds": 1471,
+   "tools": {
+    "Bash": 38,
+    "Write": 3,
+    "Edit": 17
+   },
+   "commands": 38,
+   "files": [
+    "/root/axf-builds/drag-anything-by-api-and-voice-follow-up-to-full/framework/spec/DRAG-MOVE.md",
+    "/root/axf-builds/drag-anything-by-api-and-voice-follow-up-to-full/framework/core/engines/drag-move.ts",
+    "/root/axf-builds/drag-anything-by-api-and-voice-follow-up-to-full/framework/core/index.ts",
+    "/root/axf-builds/drag-anything-by-api-and-voice-follow-up-to-full/framework/spec/gen-fixtures.mts",
+    "/root/axf-builds/drag-anything-by-api-and-voice-follow-up-to-full/framework/react/dragHost.ts",
+    "/root/axf-builds/drag-anything-by-api-and-voice-follow-up-to-full/framework/core/runtime.ts",
+    "/root/axf-builds/drag-anything-by-api-and-voice-follow-up-to-full/framework/react/components/TabGroup.tsx",
+    "/root/axf-builds/drag-anything-by-api-and-voice-follow-up-to-full/framework/react/index.ts"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "Phase 1 is done: all four steps committed, pushed and ticked on branch `claude/drag-anything-by-api-and-voice-follow-up-to-full`. The dispatcher picks up the next phase. **What landed** - **Contract** `framework/spec/DRAG-MOVE.md`. One drag-move@1 command for every draggable kind: op move / add / r…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/drag-anything-by-api-and-voice-follow-up-to-full/framework/spec/DRAG-MOVE.md",
+  "/root/axf-builds/drag-anything-by-api-and-voice-follow-up-to-full/framework/core/engines/drag-move.ts",
+  "/root/axf-builds/drag-anything-by-api-and-voice-follow-up-to-full/framework/core/index.ts",
+  "/root/axf-builds/drag-anything-by-api-and-voice-follow-up-to-full/framework/spec/gen-fixtures.mts",
+  "/root/axf-builds/drag-anything-by-api-and-voice-follow-up-to-full/framework/react/dragHost.ts",
+  "/root/axf-builds/drag-anything-by-api-and-voice-follow-up-to-full/framework/core/runtime.ts",
+  "/root/axf-builds/drag-anything-by-api-and-voice-follow-up-to-full/framework/react/components/TabGroup.tsx",
+  "/root/axf-builds/drag-anything-by-api-and-voice-follow-up-to-full/framework/react/index.ts"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 1858,
+  "output": 72225,
+  "cacheRead": 6064062,
+  "cacheWrite": 142465,
+  "thinking": 16568,
+  "costUsd": 6.9269,
+  "costEstimated": false,
+  "toolCalls": 58,
+  "commands": 38,
+  "filesTouched": 8,
+  "reportedUsd": 7.9951
+ },
+ "ingestedAt": "2026-11-17T00:04:35.683Z"
+}

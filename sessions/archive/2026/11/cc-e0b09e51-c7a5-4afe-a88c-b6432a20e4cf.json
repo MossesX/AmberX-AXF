@@ -1,0 +1,90 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-e0b09e51-c7a5-4afe-a88c-b6432a20e4cf",
+ "source": "claude-code",
+ "sessionId": "e0b09e51-c7a5-4afe-a88c-b6432a20e4cf",
+ "project": "other",
+ "title": "# Build: merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me ## Brett said (verbatim) > ## Wha…",
+ "startedAt": "2026-11-13T12:10:46.791Z",
+ "endedAt": "2026-11-13T12:28:06.136Z",
+ "minutes": 17,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me",
+  "repo": "",
+  "branch": "claude/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-13T12:10:46.882Z",
+   "kind": "prompt",
+   "text": "# Build: merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me ## Brett said (verbatim) > ## What to build Continue build \"Merges are only 'merged' once GitHub confirms: every merge path (console auto-merge, auto-land, github client plugin, server gate, scripts) shows 'Pending GitHub confirmation' right after a merge call, then reads the PR back from GitHub (state MERGED and the merge commit on main) before marking it m\" (merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me) — Phase 2, model Opus. This phase downgrades Fable → Opus: fine, no appr…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 160,
+    "output": 30998,
+    "cacheRead": 5078732,
+    "cacheWrite": 99188,
+    "thinking": 6758
+   },
+   "costUsd": 2.1324,
+   "costEstimated": false,
+   "seconds": 1039,
+   "tools": {
+    "Bash": 72,
+    "Read": 9,
+    "Edit": 1
+   },
+   "commands": 72,
+   "files": [
+    "/root/axf-builds/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me/apps/console-web/plugins/push-banner/web/push-banner.css"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:auto-land",
+    "queue:auto-land"
+   ],
+   "output": "Phase 2 is finished: s13 is done and ticked, and PR #569 is out of draft and ready for the merge queue. - **UI Review:** the three pending-chip options are waiting for you as item r-20261113-768a822a, each with a desktop and a phone shot. A (accent chip with a turning icon) is what's built and ship…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me/apps/console-web/plugins/push-banner/web/push-banner.css"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:auto-land",
+  "queue:auto-land"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 160,
+  "output": 30998,
+  "cacheRead": 5078732,
+  "cacheWrite": 99188,
+  "thinking": 6758,
+  "costUsd": 2.1324,
+  "costEstimated": false,
+  "toolCalls": 82,
+  "commands": 72,
+  "filesTouched": 1,
+  "reportedUsd": 2.4299
+ },
+ "ingestedAt": "2026-11-13T12:28:06.796Z"
+}

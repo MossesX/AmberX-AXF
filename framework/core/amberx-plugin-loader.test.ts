@@ -199,7 +199,7 @@ check('a folder that is not there is not available', ((await loader.load('nope')
 check('the loaded plugins are listed', same(loader.plugins().map((p) => [p.id, p.folder, p.app ?? null]), [['clock', 'clock', null], ['timer', 'timer', null], ['timer-laps', 'timer-laps', 'timer']]));
 check('a plugin on its own is an app on the desktop, one that belongs to an app is not', same((await shell.desktop()).tiles.map((t) => t.id), ['clock', 'timer']));
 check('it got the shell\'s engines, not a copy', timerCtx !== null && (timerCtx as PluginContext).engines === ENGINE_HOST);
-check('it got nothing but the contract', same(Object.keys(timerCtx as unknown as object).sort(), ['emit', 'engines', 'id', 'on', 'run', 'settings', 'table']) && Object.isFrozen(timerCtx));
+check('it got nothing but the contract', same(Object.keys(timerCtx as unknown as object).sort(), ['emit', 'engines', 'files', 'id', 'on', 'run', 'settings', 'table']) && Object.isFrozen(timerCtx));
 
 /* ------------------------------------------------------------------ commands, nav, voice */
 

@@ -1,0 +1,83 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-934802eb-61e7-40dc-9d68-c696e330cd6a",
+ "source": "claude-code",
+ "sessionId": "934802eb-61e7-40dc-9d68-c696e330cd6a",
+ "project": "other",
+ "title": "# Build: console-app-wake-word-voice-listener ## Brett said (verbatim) At: 2026-11-13T18:44:52.063Z > set a listener in…",
+ "startedAt": "2026-11-15T00:52:35.474Z",
+ "endedAt": "2026-11-15T01:02:37.356Z",
+ "minutes": 10,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/console-app-wake-word-voice-listener",
+  "repo": "",
+  "branch": "claude/console-app-wake-word-voice-listener"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-15T00:52:35.567Z",
+   "kind": "prompt",
+   "text": "# Build: console-app-wake-word-voice-listener ## Brett said (verbatim) At: 2026-11-13T18:44:52.063Z > set a listener in the console Android app; say a trigger and approve, it lists everything needing approval one at a time and I say approve or deny, or approve all pending; change the veto timer to two hours by voice; every custom command the console could need in wizard format with an entry, pipelines, create a new project named Gizmo Johnson ## What to build Continue build \"Console app: wake-word voice listener, voice approvals, every console command by voice\" (console-app-wake-word-voice-li…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 124,
+    "output": 33707,
+    "cacheRead": 3889986,
+    "cacheWrite": 93722,
+    "thinking": 4861
+   },
+   "costUsd": 1.9213,
+   "costEstimated": false,
+   "seconds": 601,
+   "tools": {
+    "Bash": 61,
+    "Write": 1
+   },
+   "commands": 61,
+   "files": [
+    "/root/axf-builds/console-app-wake-word-voice-listener/_claude/builds/reports/console-app-wake-word-voice-listener.md"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "Phase 2 is finished: s9 and s11 are committed, pushed and ticked, and PR #643 is updated. **The voice commands screen (s7) didn't exist.** That step was already ticked done, but the code from s1/s2 never had the screen or custom phrases. I built it in s9: - Settings → Plugins → Wake listener → **Vo…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/console-app-wake-word-voice-listener/_claude/builds/reports/console-app-wake-word-voice-listener.md"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 124,
+  "output": 33707,
+  "cacheRead": 3889986,
+  "cacheWrite": 93722,
+  "thinking": 4861,
+  "costUsd": 1.9213,
+  "costEstimated": false,
+  "toolCalls": 62,
+  "commands": 61,
+  "filesTouched": 1,
+  "reportedUsd": 2.2024
+ },
+ "ingestedAt": "2026-11-15T01:02:37.842Z"
+}

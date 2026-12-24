@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-41255ff9-7276-4245-8a42-5a2259c2255b",
+ "source": "claude-code",
+ "sessionId": "41255ff9-7276-4245-8a42-5a2259c2255b",
+ "project": "other",
+ "title": "# Approval pass covers every call, including VPS commands and stops: step s1 Build approval-pass-covers-every-call (Pip…",
+ "startedAt": "2026-11-25T05:24:52.808Z",
+ "endedAt": "2026-11-25T05:26:46.903Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/approval-pass-covers-every-call--s1",
+  "repo": "",
+  "branch": "claude/approval-pass-covers-every-call--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-25T05:24:52.875Z",
+   "kind": "prompt",
+   "text": "# Approval pass covers every call, including VPS commands and stops: step s1 Build approval-pass-covers-every-call (Pipeline 2.0), step s1 of 12. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/approval-pass-covers-every-call--s1 (already cut from main) · branch claude/approval-pass-covers-every-call--s1. ## Your step Design the pass coverage contract: extend the pass record schema with `covers` (default `all`, or an explicit tool/scope list), define how a pass decides each policy (veto, confirm, always-approve) and what it logs (`ranUnder: <pass id>`), and add a…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 16,
+    "output": 2202,
+    "cacheRead": 130945,
+    "cacheWrite": 10465,
+    "thinking": 296
+   },
+   "costUsd": 0.2739,
+   "costEstimated": false,
+   "seconds": 113,
+   "tools": {
+    "Bash": 7
+   },
+   "commands": 7,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s1 was already built and pushed by an earlier session (commit `149566caa` on `claude/approval-pass-covers-every-call--s1`, matching the remote). I verified it rather than redoing it, and ticked s1 on the build. - **Spec:** `framework/spec/AXHUB-PASS.md` defines pass@2: - **`covers`:** `all` by…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 16,
+  "output": 2202,
+  "cacheRead": 130945,
+  "cacheWrite": 10465,
+  "thinking": 296,
+  "costUsd": 0.2739,
+  "costEstimated": false,
+  "toolCalls": 7,
+  "commands": 7,
+  "filesTouched": 0,
+  "reportedUsd": 0.2818
+ },
+ "ingestedAt": "2026-11-25T05:26:47.347Z"
+}

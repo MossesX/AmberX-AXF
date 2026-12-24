@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-6c66255b-ac28-49a1-b833-06e5c42ad053",
+ "source": "claude-code",
+ "sessionId": "6c66255b-ac28-49a1-b833-06e5c42ad053",
+ "project": "other",
+ "title": "# Pipeline fixes: drop the 7 MB status file, Pending to one Queued, accounts, lander: step s4 Build pipeline-fixes-drop…",
+ "startedAt": "2026-11-28T09:29:19.707Z",
+ "endedAt": "2026-11-28T09:30:22.645Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/pipeline-fixes-drop-7-mb-status-file--s4",
+  "repo": "",
+  "branch": "claude/pipeline-fixes-drop-7-mb-status-file--s4"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T09:29:19.798Z",
+   "kind": "prompt",
+   "text": "# Pipeline fixes: drop the 7 MB status file, Pending to one Queued, accounts, lander: step s4 Build pipeline-fixes-drop-7-mb-status-file (Pipeline 2.0), step s4 of 17. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/pipeline-fixes-drop-7-mb-status-file--s4 (already cut from main) · branch claude/pipeline-fixes-drop-7-mb-status-file--s4. ## Your step Extend framework/spec/check-builds-store.mjs (or a new check-build-pipeline.mjs) to run the s3 fixture: one queued max, promotion on go-live, hold/cancel/unqueue stick across a reconcile pass. Files: framework/spec/ch…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 18,
+    "output": 3319,
+    "cacheRead": 208514,
+    "cacheWrite": 25814,
+    "thinking": 653
+   },
+   "costUsd": 0.541,
+   "costEstimated": false,
+   "seconds": 62,
+   "tools": {
+    "Bash": 8
+   },
+   "commands": 8,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s4 is done and pushed: `framework/spec/check-build-pipeline.mjs` now replays the s3 queue fixture, and all 1299 checks pass against the s3 engine and fixture. - **Does not run on this branch alone.** The check needs `fixtures/build-pipeline.json` and the engine from s3, so here it stops with a…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 18,
+  "output": 3319,
+  "cacheRead": 208514,
+  "cacheWrite": 25814,
+  "thinking": 653,
+  "costUsd": 0.541,
+  "costEstimated": false,
+  "toolCalls": 8,
+  "commands": 8,
+  "filesTouched": 0,
+  "reportedUsd": 0.5876
+ },
+ "ingestedAt": "2026-11-28T09:30:23.190Z"
+}

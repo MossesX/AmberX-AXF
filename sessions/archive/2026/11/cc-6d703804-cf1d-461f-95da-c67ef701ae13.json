@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-6d703804-cf1d-461f-95da-c67ef701ae13",
+ "source": "claude-code",
+ "sessionId": "6d703804-cf1d-461f-95da-c67ef701ae13",
+ "project": "other",
+ "title": "# Fix PR #1035 so it can land: Expected-state watchdog on the VPS: only what Brett approved may run Build `expected-sta…",
+ "startedAt": "2026-11-30T09:02:45.727Z",
+ "endedAt": "2026-11-30T09:03:49.792Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/lander-fix-expected-state-watchdog-vps-only-what",
+  "repo": "",
+  "branch": ""
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-30T09:02:45.808Z",
+   "kind": "prompt",
+   "text": "# Fix PR #1035 so it can land: Expected-state watchdog on the VPS: only what Brett approved may run Build `expected-state-watchdog-vps-only-what`. The lander (deploy/lander/run.mjs) could not land PR #1035. Fix session 2 of 2, on Fable. You run headless; nobody is watching. Branch: `claude/expected-state-watchdog-vps-only-what` (the PR's branch) · worktree: /root/axf-builds/lander-fix-expected-state-watchdog-vps-only-what. ## What failed CI is red on 09a0c6b65 (Build engine sweep (Node)) ## What to do CI is red on `claude/expected-state-watchdog-vps-only-what`. Failing checks: Build engine sw…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 28,
+    "output": 4944,
+    "cacheRead": 273082,
+    "cacheWrite": 21222,
+    "thinking": 491
+   },
+   "costUsd": 0.581,
+   "costEstimated": false,
+   "seconds": 63,
+   "tools": {
+    "Bash": 13
+   },
+   "commands": 13,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Fixed and pushed (`a0689080d`) to `claude/expected-state-watchdog-vps-only-what`; the lander can pick it up. **What broke:** the last test in `deploy/expected-state/watchdog.test.mjs` (the systemd units test) failed in CI only. It runs `install.sh --dry-run --dir /opt/axf` and expects `/opt/axf` pa…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 28,
+  "output": 4944,
+  "cacheRead": 273082,
+  "cacheWrite": 21222,
+  "thinking": 491,
+  "costUsd": 0.581,
+  "costEstimated": false,
+  "toolCalls": 13,
+  "commands": 13,
+  "filesTouched": 0,
+  "reportedUsd": 0.5922
+ },
+ "ingestedAt": "2026-11-30T09:03:50.107Z"
+}

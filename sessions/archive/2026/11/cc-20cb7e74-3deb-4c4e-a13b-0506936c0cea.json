@@ -1,0 +1,80 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-20cb7e74-3deb-4c4e-a13b-0506936c0cea",
+ "source": "claude-code",
+ "sessionId": "20cb7e74-3deb-4c4e-a13b-0506936c0cea",
+ "project": "other",
+ "title": "You are the AmberX AXF build orchestrator's splitting stage. Design the build steps for the plan below. The plan's step…",
+ "startedAt": "2026-11-20T05:31:24.337Z",
+ "endedAt": "2026-11-20T05:35:08.726Z",
+ "minutes": 4,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/fix-send-timeout-push-fable",
+  "repo": "",
+  "branch": "claude/fix-send-timeout-push-fable"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-1"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-20T05:32:16.647Z",
+   "kind": "prompt",
+   "text": "You are the AmberX AXF build orchestrator's splitting stage. Design the build steps for the plan below. The plan's steps are planning notes from Plan Studio, not build steps: use them as context, merge, cut or reorder them as the work needs. Each build step is a separate headless Claude Code session in its own git worktree cut from main; up to 3 run at the same time and their branches land as one PR. So steps must not depend on each other's unmerged work and must not touch the same files. Rules: every step 30 minutes or less, estimated in whole minutes; 1 to 40 steps; each step is one concret…",
+   "model": "claude-fable-5-1",
+   "tokens": {
+    "input": 2,
+    "output": 11100,
+    "cacheRead": 3509,
+    "cacheWrite": 6461,
+    "thinking": 7131
+   },
+   "costUsd": 0.6367,
+   "costEstimated": false,
+   "seconds": 162,
+   "tools": {},
+   "commands": 0,
+   "files": [],
+   "changeIds": [
+    "chg-20261120-4a5945ee06"
+   ],
+   "features": [],
+   "output": "{\"steps\":[{\"text\":\"Audit: read the whole Dev Console (apps/console-web/web, apps/console-web/server, apps/console-web/plugins, framework/) at max effort and write a findings report ranked by impact: screenshot command never answering, startup stalls, dead/demo code, runaway timers/loops/child proce…"
+  }
+ ],
+ "files": [],
+ "changeIds": [
+  "chg-20261120-4a5945ee06"
+ ],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 2,
+  "output": 11100,
+  "cacheRead": 3509,
+  "cacheWrite": 6461,
+  "thinking": 7131,
+  "costUsd": 0.6367,
+  "costEstimated": false,
+  "toolCalls": 0,
+  "commands": 0,
+  "filesTouched": 0,
+  "reportedUsd": 0.6851
+ },
+ "ingestedAt": "2026-11-20T05:35:13.453Z"
+}

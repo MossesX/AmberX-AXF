@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-642a1b0b-389b-405e-867d-406e73355256",
+ "source": "claude-code",
+ "sessionId": "642a1b0b-389b-405e-867d-406e73355256",
+ "project": "other",
+ "title": "# Fix PR #920 so it can land: Find and fix why CI stalls on lander one-part PRs Build `find-fix-why-ci-stalls-lander-on…",
+ "startedAt": "2026-11-25T05:36:26.437Z",
+ "endedAt": "2026-11-25T05:38:58.911Z",
+ "minutes": 3,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/lander-fix-find-fix-why-ci-stalls-lander-one-part",
+  "repo": "",
+  "branch": ""
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-25T05:36:26.510Z",
+   "kind": "prompt",
+   "text": "# Fix PR #920 so it can land: Find and fix why CI stalls on lander one-part PRs Build `find-fix-why-ci-stalls-lander-one-part`. The lander (deploy/lander/run.mjs) could not land PR #920. Fix session 1 of 2, on Fable. You run headless; nobody is watching. Branch: `lander/find-fix-why-ci-stalls-lander-one-part` (the PR's branch) · worktree: /root/axf-builds/lander-fix-find-fix-why-ci-stalls-lander-one-part. ## What failed CI is red on e8f803f69 (Build engine sweep (Node)) ## What to do CI is red on `lander/find-fix-why-ci-stalls-lander-one-part`. Failing checks: Build engine sweep (Node). Find …",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 16,
+    "output": 3121,
+    "cacheRead": 153459,
+    "cacheWrite": 20393,
+    "thinking": 582
+   },
+   "costUsd": 0.4494,
+   "costEstimated": false,
+   "seconds": 152,
+   "tools": {
+    "Bash": 7
+   },
+   "commands": 7,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Fixed and pushed (`e875f878e`); the lander can pick it up from here. - **What broke:** the plugin lifecycle check in \"Build engine sweep (Node)\" flagged three hard-coded `/api/plugins/console-commands/...` paths in `apps/console-web/scripts/place-refresh.e2e.mjs`. - **Where it came from:** that fil…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 16,
+  "output": 3121,
+  "cacheRead": 153459,
+  "cacheWrite": 20393,
+  "thinking": 582,
+  "costUsd": 0.4494,
+  "costEstimated": false,
+  "toolCalls": 7,
+  "commands": 7,
+  "filesTouched": 0,
+  "reportedUsd": 0.4819
+ },
+ "ingestedAt": "2026-11-25T05:38:59.539Z"
+}

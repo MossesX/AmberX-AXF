@@ -1,0 +1,87 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-75f45111-bf80-4eeb-b4bb-faff66a94924",
+ "source": "claude-code",
+ "sessionId": "75f45111-bf80-4eeb-b4bb-faff66a94924",
+ "project": "other",
+ "title": "# Archive and build detail reach rows tagged all; clear ghost B-3522: step s6 Build archive-build-detail-reach-rows-tag…",
+ "startedAt": "2026-12-08T11:50:42.435Z",
+ "endedAt": "2026-12-08T11:57:58.092Z",
+ "minutes": 7,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/archive-build-detail-reach-rows-tagged--s6",
+  "repo": "",
+  "branch": "claude/archive-build-detail-reach-rows-tagged--s6"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-08T11:50:42.489Z",
+   "kind": "prompt",
+   "text": "# Archive and build detail reach rows tagged all; clear ghost B-3522: step s6 Build archive-build-detail-reach-rows-tagged (Pipeline 2.0), step s6 of 9. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/archive-build-detail-reach-rows-tagged--s6 (already cut from main) · branch claude/archive-build-detail-reach-rows-tagged--s6. ## Your step Migration of existing 'all' rows. Add framework/cli/migrate-all-profile-rows.mjs (new, self-contained, reads and writes only through the builds store / data-store@1 under the store lock): list every row tagged 'all' whose status…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 68,
+    "output": 32573,
+    "cacheRead": 2642300,
+    "cacheWrite": 108846,
+    "thinking": 9660
+   },
+   "costUsd": 3.6503,
+   "costEstimated": false,
+   "seconds": 435,
+   "tools": {
+    "Bash": 33,
+    "Grep": 3,
+    "Read": 3,
+    "Write": 2
+   },
+   "commands": 33,
+   "files": [
+    "/root/axf-builds/archive-build-detail-reach-rows-tagged--s6/framework/cli/migrate-all-profile-rows.mjs",
+    "/root/axf-builds/archive-build-detail-reach-rows-tagged--s6/framework/spec/check-migrate-all-profile-rows.mjs"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "**Step s6 is pushed, but the live migration retagged nothing: `--apply` ran and its own guard held every row.** Retagging to `fresh-dec-4` today would hide rows instead of fixing them, so that needs a decision from Brett before it is applied. - **What the plan got wrong:** `all` is not a stray Plan…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/archive-build-detail-reach-rows-tagged--s6/framework/cli/migrate-all-profile-rows.mjs",
+  "/root/axf-builds/archive-build-detail-reach-rows-tagged--s6/framework/spec/check-migrate-all-profile-rows.mjs"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 68,
+  "output": 32573,
+  "cacheRead": 2642300,
+  "cacheWrite": 108846,
+  "thinking": 9660,
+  "costUsd": 3.6503,
+  "costEstimated": false,
+  "toolCalls": 41,
+  "commands": 33,
+  "filesTouched": 2,
+  "reportedUsd": 3.5735
+ },
+ "ingestedAt": "2026-12-08T11:57:58.506Z"
+}

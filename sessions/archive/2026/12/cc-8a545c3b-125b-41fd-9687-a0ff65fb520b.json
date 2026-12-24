@@ -1,0 +1,80 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-8a545c3b-125b-41fd-9687-a0ff65fb520b",
+ "source": "claude-code",
+ "sessionId": "8a545c3b-125b-41fd-9687-a0ff65fb520b",
+ "project": "other",
+ "title": "# Build: console-clear-stale-approval-dialog-flag ## Brett said (verbatim) > ## What to build Continue build \"Console: …",
+ "startedAt": "2026-12-01T11:21:47.358Z",
+ "endedAt": "2026-12-01T11:23:14.650Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/console-clear-stale-approval-dialog-flag",
+  "repo": "",
+  "branch": "claude/console-clear-stale-approval-dialog-flag"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-01T11:21:47.433Z",
+   "kind": "prompt",
+   "text": "# Build: console-clear-stale-approval-dialog-flag ## Brett said (verbatim) > ## What to build Continue build \"Console: clear stale approval dialog flag\" (console-clear-stale-approval-dialog-flag) — Phase 1, model Fable. Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; the switch is recorded on the build. Never launch a step on a higher model than it is pi…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 20,
+    "output": 6280,
+    "cacheRead": 459577,
+    "cacheWrite": 74059,
+    "thinking": 3005
+   },
+   "costUsd": 1.3548,
+   "costEstimated": false,
+   "seconds": 87,
+   "tools": {
+    "Bash": 11,
+    "Grep": 2,
+    "Read": 2
+   },
+   "commands": 11,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": ""
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 20,
+  "output": 6280,
+  "cacheRead": 459577,
+  "cacheWrite": 74059,
+  "thinking": 3005,
+  "costUsd": 1.3548,
+  "costEstimated": false,
+  "toolCalls": 15,
+  "commands": 11,
+  "filesTouched": 0,
+  "reportedUsd": 1.5282
+ },
+ "ingestedAt": "2026-12-01T11:23:31.196Z"
+}

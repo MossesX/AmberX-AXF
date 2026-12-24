@@ -1,0 +1,97 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-d1d88900-844b-48f0-a3e6-3fa5d4010e87",
+ "source": "claude-code",
+ "sessionId": "d1d88900-844b-48f0-a3e6-3fa5d4010e87",
+ "project": "other",
+ "title": "# Build: ui-api-parity-rule ## Brett said (verbatim) At: 2026-11-08T17:23:21.874Z > Standing rule: anything with a UI m…",
+ "startedAt": "2026-11-29T23:36:53.799Z",
+ "endedAt": "2026-11-30T00:02:32.437Z",
+ "minutes": 26,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/ui-api-parity-rule",
+  "repo": "",
+  "branch": "claude/ui-api-parity-rule"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-29T23:36:53.846Z",
+   "kind": "prompt",
+   "text": "# Build: ui-api-parity-rule ## Brett said (verbatim) At: 2026-11-08T17:23:21.874Z > Standing rule: anything with a UI must have API functions that can do everything the UI can (open, read state, every action, every setting). Voice control is the app's main selling point and rides on this. > > 1. Orchestrator: every brief it writes for a build that touches UI includes this requirement explicitly (brief template + brief writer). Keep it short. > 2. CI check: every registered UI asset/control/plugin view maps to API operations covering its actions and settings; fail when missing; report gaps. > …",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 284,
+    "output": 87201,
+    "cacheRead": 21825596,
+    "cacheWrite": 235381,
+    "thinking": 18493
+   },
+   "costUsd": 7.287,
+   "costEstimated": false,
+   "seconds": 1538,
+   "tools": {
+    "Bash": 139,
+    "Write": 3,
+    "Read": 4,
+    "Edit": 2
+   },
+   "commands": 139,
+   "files": [
+    "/root/axf-builds/ui-api-parity-rule/framework/cli/ui-parity.mjs",
+    "/root/axf-builds/ui-api-parity-rule/framework/spec/check-ui-parity.mjs",
+    "/root/axf-builds/ui-api-parity-rule/.github/workflows/android.yml",
+    "/root/axf-builds/ui-api-parity-rule/_claude/builds/reports/ui-api-parity-rule.md"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:ui-api-parity-rule",
+    "orchestrator:ui-api-parity-rule"
+   ],
+   "output": "I rebuilt this on current main and opened it as PR #1016, which replaces the closed #393. It's mergeable, but no CI has run on it yet: CI only runs on main and the merge queue, so the lander merges it and runs the checks there. - **Why #393 died:** it sat on another build (`full-api-control`) that …"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/ui-api-parity-rule/framework/cli/ui-parity.mjs",
+  "/root/axf-builds/ui-api-parity-rule/framework/spec/check-ui-parity.mjs",
+  "/root/axf-builds/ui-api-parity-rule/.github/workflows/android.yml",
+  "/root/axf-builds/ui-api-parity-rule/_claude/builds/reports/ui-api-parity-rule.md"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:ui-api-parity-rule",
+  "orchestrator:ui-api-parity-rule"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 284,
+  "output": 87201,
+  "cacheRead": 21825596,
+  "cacheWrite": 235381,
+  "thinking": 18493,
+  "costUsd": 7.287,
+  "costEstimated": false,
+  "toolCalls": 148,
+  "commands": 139,
+  "filesTouched": 4,
+  "reportedUsd": 7.9933
+ },
+ "ingestedAt": "2026-11-30T00:02:32.897Z"
+}

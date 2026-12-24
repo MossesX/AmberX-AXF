@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-3818cc21-7d24-462e-89f2-384703621850",
+ "source": "claude-code",
+ "sessionId": "3818cc21-7d24-462e-89f2-384703621850",
+ "project": "other",
+ "title": "# Memory restructure + Memory Manager plugin (Brett) 1. Split _claude/handoff/context/CLAUDE.md (~240 KB) and everythin…",
+ "startedAt": "2026-11-08T16:33:45.467Z",
+ "endedAt": "2026-11-08T16:33:49.501Z",
+ "minutes": 0,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.319",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/memory-manager",
+  "repo": "",
+  "branch": "claude/memory-manager"
+ },
+ "user": "Brett (root)",
+ "models": [],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-08T16:33:48.373Z",
+   "kind": "prompt",
+   "text": "# Memory restructure + Memory Manager plugin (Brett) 1. Split _claude/handoff/context/CLAUDE.md (~240 KB) and everything it chains to (@ imports, THREADS.md, STATUS.md, decisions.md, memory/docs) into a chunked store in the repo: one chunk per Status entry/section plus a short index (one line per chunk) so sessions load only what they need. 2. New CLAUDE.md stays tiny: at session start it asks the orchestrator what to load; orchestrator reports only builds started in the last 24 h that stopped unfinished. Builds data belongs to the orchestrator, not memory. (Headless builds load NO CLAUDE.md …",
+   "model": "",
+   "tokens": {
+    "input": 0,
+    "output": 0,
+    "cacheRead": 0,
+    "cacheWrite": 0,
+    "thinking": 0
+   },
+   "costUsd": 0,
+   "costEstimated": false,
+   "seconds": 1,
+   "tools": {},
+   "commands": 0,
+   "files": [],
+   "changeIds": [
+    "chg-20261108-aeb603621e"
+   ],
+   "features": [],
+   "output": "Failed to authenticate: OAuth session expired and could not be refreshed"
+  }
+ ],
+ "files": [],
+ "changeIds": [
+  "chg-20261108-aeb603621e"
+ ],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 0,
+  "output": 0,
+  "cacheRead": 0,
+  "cacheWrite": 0,
+  "thinking": 0,
+  "costUsd": 0,
+  "costEstimated": false,
+  "toolCalls": 0,
+  "commands": 0,
+  "filesTouched": 0,
+  "reportedUsd": 0
+ },
+ "ingestedAt": "2026-11-08T16:33:49.737Z"
+}

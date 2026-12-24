@@ -1,0 +1,84 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-6d04863c-44a6-445f-82ba-4d378fdb1c2e",
+ "source": "claude-code",
+ "sessionId": "6d04863c-44a6-445f-82ba-4d378fdb1c2e",
+ "project": "other",
+ "title": "# Autofixer merges its own fixes (no lander) and never gives up on a failed merge: step s2 Build autofixer-merges-own-f…",
+ "startedAt": "2026-11-29T16:34:36.220Z",
+ "endedAt": "2026-11-29T17:12:20.635Z",
+ "minutes": 38,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/autofixer-merges-own-fixes-no-lander--s2",
+  "repo": "",
+  "branch": "claude/autofixer-merges-own-fixes-no-lander--s2"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-29T16:34:36.327Z",
+   "kind": "prompt",
+   "text": "# Autofixer merges its own fixes (no lander) and never gives up on a failed merge: step s2 Build autofixer-merges-own-fixes-no-lander (Pipeline 2.0), step s2 of 2. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/autofixer-merges-own-fixes-no-lander--s2 (already cut from main) · branch claude/autofixer-merges-own-fixes-no-lander--s2. ## Your step Self-test cases (self-merge on green; failed merge → pull main + retry; revert path; guard still stops a loop) and the CI sweep locally; fix what is red; write _claude/builds/reports/autofixer-self-merge.md; commit. ## Th…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 84,
+    "output": 26474,
+    "cacheRead": 3108752,
+    "cacheWrite": 115136,
+    "thinking": 7763
+   },
+   "costUsd": 3.5409,
+   "costEstimated": false,
+   "seconds": 2263,
+   "tools": {
+    "Bash": 43,
+    "Read": 2,
+    "Write": 1
+   },
+   "commands": 43,
+   "files": [
+    "/root/axf-builds/autofixer-merges-own-fixes-no-lander--s2/_claude/builds/reports/autofixer-self-merge.md"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s2 is done and pushed on `claude/autofixer-merges-own-fixes-no-lander--s2`; the step is ticked and the branch linked. **Heads-up on how this ran:** s1 and s2 were launched at the same time, so there was nothing to test at first. I waited for s1 to commit, merged its two commits into this branc…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/autofixer-merges-own-fixes-no-lander--s2/_claude/builds/reports/autofixer-self-merge.md"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 84,
+  "output": 26474,
+  "cacheRead": 3108752,
+  "cacheWrite": 115136,
+  "thinking": 7763,
+  "costUsd": 3.5409,
+  "costEstimated": false,
+  "toolCalls": 46,
+  "commands": 43,
+  "filesTouched": 1,
+  "reportedUsd": 3.5236
+ },
+ "ingestedAt": "2026-11-29T17:12:21.091Z"
+}

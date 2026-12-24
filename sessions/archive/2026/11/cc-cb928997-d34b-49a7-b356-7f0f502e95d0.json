@@ -1,0 +1,91 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-cb928997-d34b-49a7-b356-7f0f502e95d0",
+ "source": "claude-code",
+ "sessionId": "cb928997-d34b-49a7-b356-7f0f502e95d0",
+ "project": "other",
+ "title": "# Build: terminal-header-responsive ## Brett said (verbatim) At: 2026-11-08T16:15:18.411Z > The header on Terminal wind…",
+ "startedAt": "2026-11-29T23:27:16.650Z",
+ "endedAt": "2026-11-29T23:33:57.522Z",
+ "minutes": 7,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/terminal-header-responsive",
+  "repo": "",
+  "branch": "claude/terminal-header-responsive"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-29T23:27:16.727Z",
+   "kind": "prompt",
+   "text": "# Build: terminal-header-responsive ## Brett said (verbatim) At: 2026-11-08T16:15:18.411Z > The header on Terminal windows that open when a headless session starts (shows the output pane and the context chain) gets squished on smaller screens: items overlap. > > 1. Make the header measure its available width (ResizeObserver, not just viewport) and adapt live. > 2. When space runs out, move items into a three-dots overflow menu, exactly like the top banner's overflow does. Reuse the same framework overflow control, don't build a new one. > 3. Priority order for what stays visible (title/sessio…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 98,
+    "output": 15886,
+    "cacheRead": 2369008,
+    "cacheWrite": 66594,
+    "thinking": 2488
+   },
+   "costUsd": 1.1251,
+   "costEstimated": false,
+   "seconds": 400,
+   "tools": {
+    "Bash": 45,
+    "Read": 3,
+    "Grep": 1,
+    "Edit": 1
+   },
+   "commands": 45,
+   "files": [
+    "/root/axf-builds/terminal-header-responsive/apps/console-web/plugins/console-terminal/web/TerminalHost.tsx"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:terminal-header-responsive",
+    "queue:terminal-header-responsive"
+   ],
+   "output": "The Terminal header work is back on a pull request: PR #1011 is open and mergeable. It isn't merged yet. The lander starts CI on build branches and merges on green; it hasn't run on this one. **What broke:** PR #387 was closed without being merged and its branch was deleted, so the build sat in lan…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/terminal-header-responsive/apps/console-web/plugins/console-terminal/web/TerminalHost.tsx"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:terminal-header-responsive",
+  "queue:terminal-header-responsive"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 98,
+  "output": 15886,
+  "cacheRead": 2369008,
+  "cacheWrite": 66594,
+  "thinking": 2488,
+  "costUsd": 1.1251,
+  "costEstimated": false,
+  "toolCalls": 50,
+  "commands": 45,
+  "filesTouched": 1,
+  "reportedUsd": 1.3247
+ },
+ "ingestedAt": "2026-11-29T23:33:57.850Z"
+}

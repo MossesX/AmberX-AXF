@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-30f8c375-3071-4391-aa17-a432658dcf4f",
+ "source": "claude-code",
+ "sessionId": "30f8c375-3071-4391-aa17-a432658dcf4f",
+ "project": "other",
+ "title": "# CI speed + CI failure reports (lean): step s2 Build ci-speed-ci-failure-reports-lean (Pipeline 2.0), step s2 of 6. Mo…",
+ "startedAt": "2026-11-30T00:32:26.429Z",
+ "endedAt": "2026-11-30T00:38:54.716Z",
+ "minutes": 6,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/ci-speed-ci-failure-reports-lean--s2",
+  "repo": "",
+  "branch": "claude/ci-speed-ci-failure-reports-lean--s2"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-30T00:32:26.507Z",
+   "kind": "prompt",
+   "text": "# CI speed + CI failure reports (lean): step s2 Build ci-speed-ci-failure-reports-lean (Pipeline 2.0), step s2 of 6. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/ci-speed-ci-failure-reports-lean--s2 (already cut from main) · branch claude/ci-speed-ci-failure-reports-lean--s2. ## Your step Lander records the failure report: in deploy/lander/run.mjs, when a landing PR's CI run ends red, run `node framework/cli/ci-failure.mjs report --run <id>` (contract from the engine step: JSON {runId, workflow, job, step, errorLines, likelyCause, kind, url}; tolerate the comm…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 48,
+    "output": 30878,
+    "cacheRead": 1687676,
+    "cacheWrite": 103695,
+    "thinking": 9434
+   },
+   "costUsd": 3.2627,
+   "costEstimated": false,
+   "seconds": 388,
+   "tools": {
+    "Bash": 25,
+    "Grep": 1
+   },
+   "commands": 25,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s2 is done and pushed (`443dd1a08` on `claude/ci-speed-ci-failure-reports-lean--s2`); no PR opened, merging untouched. Tests: the landing-line check passes (44 checks), the lander suite passes 182/182, and the builds-store, builds-live, ci-skip-flow and pipeline-2 checks pass. The real `ci-fai…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 48,
+  "output": 30878,
+  "cacheRead": 1687676,
+  "cacheWrite": 103695,
+  "thinking": 9434,
+  "costUsd": 3.2627,
+  "costEstimated": false,
+  "toolCalls": 26,
+  "commands": 25,
+  "filesTouched": 0,
+  "reportedUsd": 3.2322
+ },
+ "ingestedAt": "2026-11-30T00:38:55.120Z"
+}

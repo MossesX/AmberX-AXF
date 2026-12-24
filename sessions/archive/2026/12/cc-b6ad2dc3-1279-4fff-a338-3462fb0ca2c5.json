@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-b6ad2dc3-1279-4fff-a338-3462fb0ca2c5",
+ "source": "claude-code",
+ "sessionId": "b6ad2dc3-1279-4fff-a338-3462fb0ca2c5",
+ "project": "other",
+ "title": "# Fix CI: Pipeline 2 only: the old dispatcher can no longer launch a build (fix attempt 1) Fix build `fix-pipeline-2-on…",
+ "startedAt": "2026-12-02T09:22:08.648Z",
+ "endedAt": "2026-12-02T09:23:17.347Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/fix-pipeline-2-only-old-dispatcher-can",
+  "repo": "",
+  "branch": "fix/pipeline-2-only-old-dispatcher-can"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-02T09:22:08.722Z",
+   "kind": "prompt",
+   "text": "# Fix CI: Pipeline 2 only: the old dispatcher can no longer launch a build (fix attempt 1) Fix build `fix-pipeline-2-only-old-dispatcher-can` for build `pipeline-2-only-old-dispatcher-can-no` (PR #1065). You run headless on Fable; nobody is watching. Brett's rule (Nov 30 2026, verbatim): \"a build runs CI once. If that CI fails, the lander does NOT push fixes onto the build own branch and rerun CI there. Instead a fix session makes the fix as its own small PR (its own branch off main, only the fix), runs CI once on that, and merges it by itself. Then the original build lands on top without ano…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 8,
+    "output": 1673,
+    "cacheRead": 58129,
+    "cacheWrite": 2887,
+    "thinking": 233
+   },
+   "costUsd": 0.1345,
+   "costEstimated": false,
+   "seconds": 68,
+   "tools": {
+    "Bash": 3
+   },
+   "commands": 3,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Fix is pushed on `fix/pipeline-2-only-old-dispatcher-can` (`565b81997`), one file: `framework/spec/check-builds-live.mjs`. An earlier run of this attempt had already committed and pushed it; this run verified it and added nothing. - **What broke:** section 14 (landed mode) of the check made its bui…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 8,
+  "output": 1673,
+  "cacheRead": 58129,
+  "cacheWrite": 2887,
+  "thinking": 233,
+  "costUsd": 0.1345,
+  "costEstimated": false,
+  "toolCalls": 3,
+  "commands": 3,
+  "filesTouched": 0,
+  "reportedUsd": 0.1248
+ },
+ "ingestedAt": "2026-12-02T09:23:17.701Z"
+}

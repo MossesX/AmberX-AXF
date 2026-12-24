@@ -154,6 +154,7 @@ A plugin gets one thing, its context, and it is the whole of what it can reach:
 | `ctx.engines` | the shell's engines |
 | `ctx.settings` | its settings |
 | `ctx.table(id)` | one of its tables |
+| `ctx.files` | Its own photos, videos and files (amberx-files@1): `put`, `begin` / `send` / `finish` for big ones, `get`, `list`, `link` (runs out), `preview`, `delete` (to the trash), `restore`, `grant` / `shared`. Walled off like its tables; the bytes are on axHub's file service, never in the plugin. |
 | `ctx.run(command, args)` | run a registered command, its own or another's, by its full id |
 | `ctx.on(event, fn)` | listen to an event by its full name |
 | `ctx.emit(event, data)` | send one of its own events |

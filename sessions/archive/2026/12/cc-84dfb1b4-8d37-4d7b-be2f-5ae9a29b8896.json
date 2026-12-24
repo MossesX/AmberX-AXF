@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-84dfb1b4-8d37-4d7b-be2f-5ae9a29b8896",
+ "source": "claude-code",
+ "sessionId": "84dfb1b4-8d37-4d7b-be2f-5ae9a29b8896",
+ "project": "other",
+ "title": "# Fix PR #1153 so it can land: Land the overlay mic build: merge main into PR 1120 and fix the clashes Build `land-over…",
+ "startedAt": "2026-12-08T16:18:29.897Z",
+ "endedAt": "2026-12-08T16:21:41.351Z",
+ "minutes": 3,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/lander-fix-land-overlay-mic-build-merge-main-pr",
+  "repo": "",
+  "branch": "lander/land-overlay-mic-build-merge-main-pr"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-08T16:18:29.945Z",
+   "kind": "prompt",
+   "text": "# Fix PR #1153 so it can land: Land the overlay mic build: merge main into PR 1120 and fix the clashes Build `land-overlay-mic-build-merge-main-pr`. The lander (deploy/lander/run.mjs) could not land PR #1153. Fix session 1 of 2, on Fable. You run headless; nobody is watching. Branch: `lander/land-overlay-mic-build-merge-main-pr` (the PR's branch) · worktree: /root/axf-builds/lander-fix-land-overlay-mic-build-merge-main-pr. ## What failed merging main into lander/land-overlay-mic-build-merge-main-pr conflicts in code (services/axf-data/tables.py) ## What to do Merging main into `lander/land-ov…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 22,
+    "output": 2961,
+    "cacheRead": 170416,
+    "cacheWrite": 13553,
+    "thinking": 477
+   },
+   "costUsd": 0.3604,
+   "costEstimated": false,
+   "seconds": 188,
+   "tools": {
+    "Bash": 10
+   },
+   "commands": 10,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "PR #1153 already landed. Nothing was pushed, because there was nothing left to fix. - **Landed:** main is now `8ea389691`, \"Land B-0047: overlay mic build, main merged in (#1153)\". It landed while this session was verifying. - **The clash was already resolved:** the branch tip `883f6767f` was a mer…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 22,
+  "output": 2961,
+  "cacheRead": 170416,
+  "cacheWrite": 13553,
+  "thinking": 477,
+  "costUsd": 0.3604,
+  "costEstimated": false,
+  "toolCalls": 10,
+  "commands": 10,
+  "filesTouched": 0,
+  "reportedUsd": 0.3695
+ },
+ "ingestedAt": "2026-12-08T16:21:42.039Z"
+}

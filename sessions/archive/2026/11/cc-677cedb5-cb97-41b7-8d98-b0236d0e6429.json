@@ -1,0 +1,76 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-677cedb5-cb97-41b7-8d98-b0236d0e6429",
+ "source": "claude-code",
+ "sessionId": "677cedb5-cb97-41b7-8d98-b0236d0e6429",
+ "project": "other",
+ "title": "Reply with exactly: ACCOUNT3-OK",
+ "startedAt": "2026-11-12T03:14:38.330Z",
+ "endedAt": "2026-11-12T03:15:09.749Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/account-order-hulu-moses-x-api-account-shown-on-every-build",
+  "repo": "",
+  "branch": "claude/account-order-hulu-moses-x-api-account-shown-on-every-build"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-12T03:15:06.879Z",
+   "kind": "prompt",
+   "text": "Reply with exactly: ACCOUNT3-OK",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 2,
+    "output": 13,
+    "cacheRead": 11382,
+    "cacheWrite": 12120,
+    "thinking": 0
+   },
+   "costUsd": 0.0631,
+   "costEstimated": false,
+   "seconds": 2,
+   "tools": {},
+   "commands": 0,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "ACCOUNT3-OK"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 2,
+  "output": 13,
+  "cacheRead": 11382,
+  "cacheWrite": 12120,
+  "thinking": 0,
+  "costUsd": 0.0631,
+  "costEstimated": false,
+  "toolCalls": 0,
+  "commands": 0,
+  "filesTouched": 0,
+  "reportedUsd": 0.0995
+ },
+ "ingestedAt": "2026-11-12T03:15:10.200Z"
+}

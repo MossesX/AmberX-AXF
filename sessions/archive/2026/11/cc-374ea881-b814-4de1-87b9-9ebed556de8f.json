@@ -1,0 +1,82 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-374ea881-b814-4de1-87b9-9ebed556de8f",
+ "source": "claude-code",
+ "sessionId": "374ea881-b814-4de1-87b9-9ebed556de8f",
+ "project": "other",
+ "title": "# Build: molly-gap-expenses-cors ## Brett said (verbatim) At: 2026-11-10T22:09:28.380Z > Standalone apps keep working u…",
+ "startedAt": "2026-11-15T01:23:13.100Z",
+ "endedAt": "2026-11-15T01:25:35.792Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/molly-gap-expenses-cors",
+  "repo": "",
+  "branch": "claude/molly-gap-expenses-cors"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-15T01:23:13.175Z",
+   "kind": "prompt",
+   "text": "# Build: molly-gap-expenses-cors ## Brett said (verbatim) At: 2026-11-10T22:09:28.380Z > Standalone apps keep working until Molly covers them; list gaps as pending builds. ## What to build Continue build \"Molly gap: Expenses allows Molly's origin on /api/expenses/v1/* (CORS with credentials) so native screens read the ledger\" (molly-gap-expenses-cors) — Phase 1, model Opus. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-10 22:09): \"Standalone apps keep working until Molly covers them; list gaps as pending builds.\" Model switc…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 40,
+    "output": 8235,
+    "cacheRead": 497445,
+    "cacheWrite": 29931,
+    "thinking": 859
+   },
+   "costUsd": 0.4139,
+   "costEstimated": false,
+   "seconds": 142,
+   "tools": {
+    "Bash": 19
+   },
+   "commands": 19,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:molly-gap-expenses-cors"
+   ],
+   "output": "Phase 1 is finished: s3 is done and PR #701 is open. - **Molly can already reach the Expenses ledger.** The CORS fix landed on main earlier (commit 8662ac865) and is live now. When I tested from Molly's origin, the preflight came back 204 and a signed-out GET came back 401, both with the right CORS…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:molly-gap-expenses-cors"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 40,
+  "output": 8235,
+  "cacheRead": 497445,
+  "cacheWrite": 29931,
+  "thinking": 859,
+  "costUsd": 0.4139,
+  "costEstimated": false,
+  "toolCalls": 19,
+  "commands": 19,
+  "filesTouched": 0,
+  "reportedUsd": 0.5038
+ },
+ "ingestedAt": "2026-11-15T01:25:36.472Z"
+}

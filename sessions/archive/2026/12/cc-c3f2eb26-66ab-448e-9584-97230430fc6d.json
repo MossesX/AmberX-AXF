@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-c3f2eb26-66ab-448e-9584-97230430fc6d",
+ "source": "claude-code",
+ "sessionId": "c3f2eb26-66ab-448e-9584-97230430fc6d",
+ "project": "other",
+ "title": "# CI scope job: shallow or partial clone instead of full history (10-15 min checkout): step s3 Build ci-scope-job-shall…",
+ "startedAt": "2026-12-03T10:15:25.964Z",
+ "endedAt": "2026-12-03T10:18:30.678Z",
+ "minutes": 3,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/ci-scope-job-shallow-partial-clone--s3",
+  "repo": "",
+  "branch": "claude/ci-scope-job-shallow-partial-clone--s3"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-03T10:15:26.057Z",
+   "kind": "prompt",
+   "text": "# CI scope job: shallow or partial clone instead of full history (10-15 min checkout): step s3 Build ci-scope-job-shallow-partial-clone (Pipeline 2.0), step s3 of 4. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/ci-scope-job-shallow-partial-clone--s3 (already cut from main) · branch claude/ci-scope-job-shallow-partial-clone--s3. ## Your step Find the script(s) the 'CI scope (what changed)' job calls to compute the changed-file list and scope (look in framework/cli/ and framework/spec/ for ci-scope / ci-changed / changed-files style .mjs files referenced from .g…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 18,
+    "output": 17924,
+    "cacheRead": 318658,
+    "cacheWrite": 48994,
+    "thinking": 5186
+   },
+   "costUsd": 1.5885,
+   "costEstimated": false,
+   "seconds": 184,
+   "tools": {
+    "Bash": 9
+   },
+   "commands": 9,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s3 is done and pushed: `framework/cli/ci-scope.mjs` now reads the changed-file list safely on a shallow or partial clone. The scope check passes (30 checks), with the new cases run against throwaway shallow clones. - **Base and head:** taken from `--base` / `--head` or `AXF_CI_BASE` / `AXF_CI_…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 18,
+  "output": 17924,
+  "cacheRead": 318658,
+  "cacheWrite": 48994,
+  "thinking": 5186,
+  "costUsd": 1.5885,
+  "costEstimated": false,
+  "toolCalls": 9,
+  "commands": 9,
+  "filesTouched": 0,
+  "reportedUsd": 1.5647
+ },
+ "ingestedAt": "2026-12-03T10:18:31.103Z"
+}

@@ -3,7 +3,8 @@
 #
 # What it stands up, all of it its own and removed when it ends:
 #   - a throwaway git origin whose `main` is this commit (the folders the image and the landing's check read)
-#   - Postgres with the two databases the Dev Consoles use (`amberx`, `amberx_sandbox`)
+#   - Postgres with the two databases the Dev Consoles use (`amberx`, `amberx_sandbox`), each with its own login role
+#     and the walls of amberx-db@1 (framework/core/amberx-db-schema.sql): a schema and a role per app and plugin
 #   - the Dev Console image built from that main (apps/devconsole/Dockerfile), run twice the way the installers run
 #     it (read-only, no capabilities): once as the sandbox (sandbox.amberxai.com), once as the live one
 #
@@ -118,7 +119,7 @@ jobs:
             docker('run', '-d', '--name', name, '--network', NAME, '-p', '127.0.0.1::7310',
               '--read-only', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--memory', '512m', '--pids-limit', '256',
               '-e', `AMBERX_DOMAIN=${o.domain}`, '-e', `AMBERX_SHA=${o.sha}`, '-e', 'AMBERX_TRUST_WALL=1', '-e', `AMBERX_WALL_SECRET=${o.secret}`,
-              '-e', `AMBERX_DATABASE_URL=postgres://postgres:${PG_PASS}@${PG}:5432/${o.db}`, ...(o.sandbox ? ['-e', 'AMBERX_SANDBOX=1'] : []), image);
+              '-e', `AMBERX_DATABASE_URL=postgres://${o.db}:${PG_PASS}@${PG}:5432/${o.db}`, ...(o.sandbox ? ['-e', 'AMBERX_SANDBOX=1'] : []), image);
             const port = Number(docker('port', name, '7310/tcp').split('\n')[0].split(':').pop());
             for (let i = 0; i < 60; i++) {
               try {
@@ -227,7 +228,12 @@ jobs:
               if (i > 60) throw new Error('Postgres did not come up');
               await sleep(1000);
             }
-            for (const db of ['amberx', 'amberx_sandbox']) sh('docker', ['exec', PG, 'psql', '-U', 'postgres', '-qc', `CREATE DATABASE ${db}`]);
+            // each database the way the installer makes it: a login role of its own that owns nothing but the right to
+            // connect, and the walls of amberx-db@1 set up by the Postgres admin (a schema and a role per app and plugin)
+            for (const db of ['amberx', 'amberx_sandbox']) {
+              psql('postgres', `CREATE ROLE ${db} LOGIN PASSWORD '${PG_PASS}';\nCREATE DATABASE ${db} OWNER ${db};\nREVOKE ALL ON DATABASE ${db} FROM PUBLIC;\n`);
+              sh('docker', ['exec', '-i', PG, 'psql', '-q', '-X', '--set', 'ON_ERROR_STOP=1', '-v', `login=${db}`, '-U', 'postgres', '-d', db], { input: readFileSync(join(REPO, 'framework/core/amberx-db-schema.sql'), 'utf8') });
+            }
 
             const imageA = `${NAME}:a`;
             build(seed, imageA);

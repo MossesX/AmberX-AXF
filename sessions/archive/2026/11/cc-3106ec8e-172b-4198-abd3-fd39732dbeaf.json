@@ -1,0 +1,84 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-3106ec8e-172b-4198-abd3-fd39732dbeaf",
+ "source": "claude-code",
+ "sessionId": "3106ec8e-172b-4198-abd3-fd39732dbeaf",
+ "project": "other",
+ "title": "# Build: fable-rebuild-1-2-vps-host-services-move ## Brett said (verbatim) > ## What to build Continue build \"Fable reb…",
+ "startedAt": "2026-11-21T19:30:59.382Z",
+ "endedAt": "2026-11-21T23:15:08.152Z",
+ "minutes": 224,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/fable-rebuild-1-2-vps-host-services-move",
+  "repo": "",
+  "branch": "claude/fable-rebuild-1-2-vps-host-services-move"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-21T19:30:59.475Z",
+   "kind": "prompt",
+   "text": "# Build: fable-rebuild-1-2-vps-host-services-move ## Brett said (verbatim) > ## What to build Continue build \"Fable rebuild 1/2: VPS host services (move remaining server-side console parts onto the VPS)\" (fable-rebuild-1-2-vps-host-services-move) [Fable rebuilds] — Phase 1, model Fable. Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; the switch is record…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 436,
+    "output": 149569,
+    "cacheRead": 54214008,
+    "cacheWrite": 374977,
+    "thinking": 35039
+   },
+   "costUsd": 25.7232,
+   "costEstimated": false,
+   "seconds": 13447,
+   "tools": {
+    "Bash": 218,
+    "Read": 5,
+    "Write": 1
+   },
+   "commands": 218,
+   "files": [
+    "/root/axf-builds/fable-rebuild-1-2-vps-host-services-move/_claude/builds/reports/fable-rebuild-1-2-vps-host-services-move.md"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "Host services are merged and running on the VPS. All 7 host units are active with 0 restarts, `axf host list` answers 19 services, and the console reaches the host API over `/run/axf-host/api.sock`. **Nothing has cut over yet.** The 6 moved parts are installed but idle in `container` mode, so the c…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/fable-rebuild-1-2-vps-host-services-move/_claude/builds/reports/fable-rebuild-1-2-vps-host-services-move.md"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 436,
+  "output": 149569,
+  "cacheRead": 54214008,
+  "cacheWrite": 374977,
+  "thinking": 35039,
+  "costUsd": 25.7232,
+  "costEstimated": false,
+  "toolCalls": 224,
+  "commands": 218,
+  "filesTouched": 1,
+  "reportedUsd": 22.8287
+ },
+ "ingestedAt": "2026-11-21T23:15:09.093Z"
+}

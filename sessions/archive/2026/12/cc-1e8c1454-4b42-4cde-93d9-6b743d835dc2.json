@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-1e8c1454-4b42-4cde-93d9-6b743d835dc2",
+ "source": "claude-code",
+ "sessionId": "1e8c1454-4b42-4cde-93d9-6b743d835dc2",
+ "project": "amberx-axf",
+ "title": "You are the overnight check-in session for Brett's AmberX-AXF pipeline on this VPS (repo /opt/axf, GitHub MossesX/Amber…",
+ "startedAt": "2026-12-02T15:25:00.206Z",
+ "endedAt": "2026-12-02T15:40:13.565Z",
+ "minutes": 15,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/opt/axf",
+  "repo": "",
+  "branch": "main"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-02T15:25:00.306Z",
+   "kind": "prompt",
+   "text": "You are the overnight check-in session for Brett's AmberX-AXF pipeline on this VPS (repo /opt/axf, GitHub MossesX/AmberX-AXF). A systemd timer starts you on its interval (every 30 minutes unless the setting says otherwise). Nobody is watching: never ask questions, act. First read the memory file at the end of this brief. Do the open tasks, check the state, then UPDATE the memory file (/root/hub/data/amberx-axf/claude-loop/memory.md): rewrite the \"## Now\" section with what is true now (Eastern times), tick or add tasks, and append one dated line to \"## Log\" (keep the log to the last 40 lines).…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 14,
+    "output": 3957,
+    "cacheRead": 207646,
+    "cacheWrite": 29385,
+    "thinking": 567
+   },
+   "costUsd": 0.6171,
+   "costEstimated": false,
+   "seconds": 912,
+   "tools": {
+    "Bash": 7
+   },
+   "commands": 7,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "B-3248 (CI only what changed) is still not queued: the main CI run on the 1065 merge had not finished by 10:40 AM, 36 minutes in. Nothing is broken; the run's sweep and Web Dev Console jobs are simply still going. - **Main:** last finished run is green and the hold is clear. - **Landing line:** emp…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 14,
+  "output": 3957,
+  "cacheRead": 207646,
+  "cacheWrite": 29385,
+  "thinking": 567,
+  "costUsd": 0.6171,
+  "costEstimated": false,
+  "toolCalls": 7,
+  "commands": 7,
+  "filesTouched": 0,
+  "reportedUsd": 0.6701
+ },
+ "ingestedAt": "2026-12-02T15:40:14.032Z"
+}

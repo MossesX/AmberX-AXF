@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-f60f51e0-3527-4cb2-931e-00b643a19d4e",
+ "source": "claude-code",
+ "sessionId": "f60f51e0-3527-4cb2-931e-00b643a19d4e",
+ "project": "axhub",
+ "title": "# Molly is the one shell; scrap Patches (Brett) Brett wants everything in ONE app. Molly becomes the single shell that …",
+ "startedAt": "2026-11-08T16:33:57.611Z",
+ "endedAt": "2026-11-08T16:34:04.915Z",
+ "minutes": 0,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.319",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/molly-one-shell",
+  "repo": "",
+  "branch": "claude/molly-one-shell"
+ },
+ "user": "Brett (root)",
+ "models": [],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-08T16:34:01.712Z",
+   "kind": "prompt",
+   "text": "# Molly is the one shell; scrap Patches (Brett) Brett wants everything in ONE app. Molly becomes the single shell that hosts every app and plugin: Dev Console, axHub web, AmberX, and all future apps. Patches (the earlier shell idea) is scrapped. 1. Molly hosts every app and every plugin in one window: navigation across apps, tabs/panes/windows, one sign-in, one shared style (per the style-override rule: main apps share style, override off by default). 2. Retire Patches: remove it from main-app lists, rules (RULES.md style rule names Patches), CI, docs and nav; migrate anything useful it has i…",
+   "model": "",
+   "tokens": {
+    "input": 0,
+    "output": 0,
+    "cacheRead": 0,
+    "cacheWrite": 0,
+    "thinking": 0
+   },
+   "costUsd": 0,
+   "costEstimated": false,
+   "seconds": 3,
+   "tools": {},
+   "commands": 0,
+   "files": [],
+   "changeIds": [
+    "chg-20261108-1b704f0437"
+   ],
+   "features": [],
+   "output": "Failed to authenticate: OAuth session expired and could not be refreshed"
+  }
+ ],
+ "files": [],
+ "changeIds": [
+  "chg-20261108-1b704f0437"
+ ],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 0,
+  "output": 0,
+  "cacheRead": 0,
+  "cacheWrite": 0,
+  "thinking": 0,
+  "costUsd": 0,
+  "costEstimated": false,
+  "toolCalls": 0,
+  "commands": 0,
+  "filesTouched": 0,
+  "reportedUsd": 0
+ },
+ "ingestedAt": "2026-11-08T16:34:05.572Z"
+}

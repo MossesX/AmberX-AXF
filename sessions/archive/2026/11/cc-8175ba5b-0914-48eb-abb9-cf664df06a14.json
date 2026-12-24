@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-8175ba5b-0914-48eb-abb9-cf664df06a14",
+ "source": "claude-code",
+ "sessionId": "8175ba5b-0914-48eb-abb9-cf664df06a14",
+ "project": "other",
+ "title": "# Lander fallback: combine step branches and land through a fresh PR: step s7 Build lander-fallback (Pipeline 2.0), ste…",
+ "startedAt": "2026-11-29T04:01:36.951Z",
+ "endedAt": "2026-11-29T04:02:24.107Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/lander-fallback--s7",
+  "repo": "",
+  "branch": "claude/lander-fallback--s7"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-29T04:01:37.118Z",
+   "kind": "prompt",
+   "text": "# Lander fallback: combine step branches and land through a fresh PR: step s7 Build lander-fallback (Pipeline 2.0), step s7 of 8. Model Opus. You run headless; nobody is watching. Worktree: /root/axf-builds/lander-fallback--s7 (already cut from main) · branch claude/lander-fallback--s7. ## Your step Show fallback landing attempts on the build in the builds plugin UI (apps/console-web/plugins/builds/, on the framework's existing components). On the build detail view add a 'Landing fallback' section that reads landerFallback from the build record: {attempts:[{n, at, reason, stage, ok, branch, p…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 12,
+    "output": 1482,
+    "cacheRead": 74061,
+    "cacheWrite": 9516,
+    "thinking": 241
+   },
+   "costUsd": 0.0921,
+   "costEstimated": false,
+   "seconds": 44,
+   "tools": {
+    "Bash": 5
+   },
+   "commands": 5,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s7 was already finished by an earlier session: commit `fc1cb8c5b` is on `claude/lander-fallback--s7` and pushed, and the remote matches. I just checked it again. - **Detail view:** the build detail has a \"Landing fallback\" section. For each attempt it shows the time, the reason in plain words,…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 12,
+  "output": 1482,
+  "cacheRead": 74061,
+  "cacheWrite": 9516,
+  "thinking": 241,
+  "costUsd": 0.0921,
+  "costEstimated": false,
+  "toolCalls": 5,
+  "commands": 5,
+  "filesTouched": 0,
+  "reportedUsd": 0.1206
+ },
+ "ingestedAt": "2026-11-29T04:02:24.962Z"
+}

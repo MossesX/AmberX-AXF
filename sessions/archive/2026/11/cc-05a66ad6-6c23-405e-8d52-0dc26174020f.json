@@ -1,0 +1,85 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-05a66ad6-6c23-405e-8d52-0dc26174020f",
+ "source": "claude-code",
+ "sessionId": "05a66ad6-6c23-405e-8d52-0dc26174020f",
+ "project": "other",
+ "title": "# Build: remove-old-molly-app-project-keep-axf ## Brett said (verbatim) At: 2026-11-16T16:17:05.624Z > Molly's dead. Ki…",
+ "startedAt": "2026-11-16T16:21:18.639Z",
+ "endedAt": "2026-11-16T17:01:09.607Z",
+ "minutes": 40,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/remove-old-molly-app-project-keep-axf",
+  "repo": "",
+  "branch": "claude/remove-old-molly-app-project-keep-axf"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-16T16:21:18.699Z",
+   "kind": "prompt",
+   "text": "# Build: remove-old-molly-app-project-keep-axf ## Brett said (verbatim) At: 2026-11-16T16:17:05.624Z > Molly's dead. Kill it. Make sure all the references to Molly are removed from the project. We can keep the axf-molly name. ## What to build Continue build \"Remove the old Molly app from the project (keep axf-molly)\" (remove-old-molly-app-project-keep-axf) — Phase 1, model Opus. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-16 16:17): \"Molly's dead. Kill it. Make sure all the references to Molly are removed from the project.…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 380,
+    "output": 110132,
+    "cacheRead": 38450013,
+    "cacheWrite": 316823,
+    "thinking": 24748
+   },
+   "costUsd": 11.478,
+   "costEstimated": false,
+   "seconds": 2389,
+   "tools": {
+    "Bash": 193,
+    "Write": 2
+   },
+   "commands": 193,
+   "files": [
+    "/root/axf-builds/remove-old-molly-app-project-keep-axf/_claude/builds/reports/remove-old-molly-app-project-keep-axf.md",
+    "/root/axf-builds/remove-old-molly-app-project-keep-axf/apps/console-web/plugins/systems-check/server/retired.py"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "Molly's gone. All 16 steps are done and ticked, and the work is in PR #720, linked to the build. The build shows as built (16/16), so the auto-lander can pick it up. `axf-molly` is untouched. **What went:** - The Molly app (`apps/molly`, 1,007 files), its CI job, its deploy target and its place in …"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/remove-old-molly-app-project-keep-axf/_claude/builds/reports/remove-old-molly-app-project-keep-axf.md",
+  "/root/axf-builds/remove-old-molly-app-project-keep-axf/apps/console-web/plugins/systems-check/server/retired.py"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 380,
+  "output": 110132,
+  "cacheRead": 38450013,
+  "cacheWrite": 316823,
+  "thinking": 24748,
+  "costUsd": 11.478,
+  "costEstimated": false,
+  "toolCalls": 195,
+  "commands": 193,
+  "filesTouched": 2,
+  "reportedUsd": 12.4287
+ },
+ "ingestedAt": "2026-11-16T17:01:10.551Z"
+}

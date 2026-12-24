@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-e7ae7211-a697-425f-aa32-6efe99dd6b46",
+ "source": "claude-code",
+ "sessionId": "e7ae7211-a697-425f-aa32-6efe99dd6b46",
+ "project": "other",
+ "title": "# Watchdog fix: unknown started axf-switchtest-one-2485609, which belongs to no open build: step s1 Build watchdog-fix-…",
+ "startedAt": "2026-12-04T21:20:55.598Z",
+ "endedAt": "2026-12-04T21:35:47.541Z",
+ "minutes": 15,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/watchdog-fix-unknown-started-axf-11--s1",
+  "repo": "",
+  "branch": "claude/watchdog-fix-unknown-started-axf-11--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-04T21:20:55.681Z",
+   "kind": "prompt",
+   "text": "# Watchdog fix: unknown started axf-switchtest-one-2485609, which belongs to no open build: step s1 Build watchdog-fix-unknown-started-axf-11 (Pipeline 2.0), step s1 of 1. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/watchdog-fix-unknown-started-axf-11--s1 (already cut from main) · branch claude/watchdog-fix-unknown-started-axf-11--s1. ## Your step Root cause from the expected-state watchdog: unknown started session:axf-switchtest-one-2485609, which belongs to no open build (a build with a build ID that is not complete), and the watchdog stopped it. Find why t…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 20,
+    "output": 4672,
+    "cacheRead": 209492,
+    "cacheWrite": 21816,
+    "thinking": 966
+   },
+   "costUsd": 0.5589,
+   "costEstimated": false,
+   "seconds": 891,
+   "tools": {
+    "Bash": 10
+   },
+   "commands": 10,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "The fix is pushed on `claude/watchdog-fix-unknown-started-axf-11--s1` (commit `82083a3a5`), and step s1 is ticked. The watchdog block `unknown-a6rf3r` is not cleared yet: that waits until the lander merges PR 1098. **Root cause:** the \"unknown launcher\" was a test, not a build. `deploy/test/claude-…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 20,
+  "output": 4672,
+  "cacheRead": 209492,
+  "cacheWrite": 21816,
+  "thinking": 966,
+  "costUsd": 0.5589,
+  "costEstimated": false,
+  "toolCalls": 10,
+  "commands": 10,
+  "filesTouched": 0,
+  "reportedUsd": 0.578
+ },
+ "ingestedAt": "2026-12-04T21:35:47.909Z"
+}

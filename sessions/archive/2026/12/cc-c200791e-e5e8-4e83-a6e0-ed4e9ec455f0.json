@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-c200791e-e5e8-4e83-a6e0-ed4e9ec455f0",
+ "source": "claude-code",
+ "sessionId": "c200791e-e5e8-4e83-a6e0-ed4e9ec455f0",
+ "project": "other",
+ "title": "# Fix CI: Watchdog switches accounts when credits run out (fix attempt 1) Fix build `fix-watchdog-switches-accounts-whe…",
+ "startedAt": "2026-12-01T06:19:23.757Z",
+ "endedAt": "2026-12-01T06:21:52.435Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/fix-watchdog-switches-accounts-when",
+  "repo": "",
+  "branch": "fix/watchdog-switches-accounts-when"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-01T06:19:23.801Z",
+   "kind": "prompt",
+   "text": "# Fix CI: Watchdog switches accounts when credits run out (fix attempt 1) Fix build `fix-watchdog-switches-accounts-when` for build `watchdog-switches-accounts-when-credits` (PR #1052). You run headless on Opus; nobody is watching. Brett's rule (Nov 30 2026, verbatim): \"a build runs CI once. If that CI fails, the lander does NOT push fixes onto the build own branch and rerun CI there. Instead a fix session makes the fix as its own small PR (its own branch off main, only the fix), runs CI once on that, and merges it by itself. Then the original build lands on top without another full rerun of …",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 28,
+    "output": 5027,
+    "cacheRead": 239241,
+    "cacheWrite": 9291,
+    "thinking": 802
+   },
+   "costUsd": 0.195,
+   "costEstimated": false,
+   "seconds": 148,
+   "tools": {
+    "Bash": 15
+   },
+   "commands": 15,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "The fix is ready and was already on the remote, so I pushed nothing. A previous session had pushed two fix commits to `fix/watchdog-switches-accounts-when`. The remote branch is at `9b02bda27`, the same as my local branch, and nothing is uncommitted. **What broke:** one test in the \"Build engine sw…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 28,
+  "output": 5027,
+  "cacheRead": 239241,
+  "cacheWrite": 9291,
+  "thinking": 802,
+  "costUsd": 0.195,
+  "costEstimated": false,
+  "toolCalls": 15,
+  "commands": 15,
+  "filesTouched": 0,
+  "reportedUsd": 0.2228
+ },
+ "ingestedAt": "2026-12-01T06:21:52.814Z"
+}

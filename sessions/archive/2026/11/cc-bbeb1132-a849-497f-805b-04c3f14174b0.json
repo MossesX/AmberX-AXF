@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-bbeb1132-a849-497f-805b-04c3f14174b0",
+ "source": "claude-code",
+ "sessionId": "bbeb1132-a849-497f-805b-04c3f14174b0",
+ "project": "other",
+ "title": "# CI skip gate: when a build may land without CI: step s3 Build ci-skip-gate (Pipeline 2.0), step s3 of 13. Model Fable…",
+ "startedAt": "2026-11-28T21:50:47.670Z",
+ "endedAt": "2026-11-28T21:52:20.622Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/ci-skip-gate--s3",
+  "repo": "",
+  "branch": "claude/ci-skip-gate--s3"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T21:50:47.724Z",
+   "kind": "prompt",
+   "text": "# CI skip gate: when a build may land without CI: step s3 Build ci-skip-gate (Pipeline 2.0), step s3 of 13. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/ci-skip-gate--s3 (already cut from main) · branch claude/ci-skip-gate--s3. ## Your step Add the Postgres tables for this build to axf-data (no-json-data@1): in services/axf-data/tables.py add a RecordTable `ci_skips` (one row per skip decision, keyed by id) and a DocTable `main_hold` (the single main-hold@1 state document), both under a new registry namespace `ci-skip`. Register the namespace and its paths (`c…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 14,
+    "output": 2495,
+    "cacheRead": 95688,
+    "cacheWrite": 6432,
+    "thinking": 373
+   },
+   "costUsd": 0.2292,
+   "costEstimated": false,
+   "seconds": 91,
+   "tools": {
+    "Bash": 6
+   },
+   "commands": 6,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s3 is done: an earlier session had already committed and pushed it (`9e7052586` on `claude/ci-skip-gate--s3`), and this session verified it and changed nothing. - **Tables:** `services/axf-data/tables.py` has RecordTable `ci_skips` and DocTable `main_hold`, both under namespace `ci-skip` and b…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 14,
+  "output": 2495,
+  "cacheRead": 95688,
+  "cacheWrite": 6432,
+  "thinking": 373,
+  "costUsd": 0.2292,
+  "costEstimated": false,
+  "toolCalls": 6,
+  "commands": 6,
+  "filesTouched": 0,
+  "reportedUsd": 0.222
+ },
+ "ingestedAt": "2026-11-28T21:52:21.560Z"
+}

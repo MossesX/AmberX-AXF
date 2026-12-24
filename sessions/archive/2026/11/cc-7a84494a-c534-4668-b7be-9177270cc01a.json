@@ -1,0 +1,114 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-7a84494a-c534-4668-b7be-9177270cc01a",
+ "source": "claude-code",
+ "sessionId": "7a84494a-c534-4668-b7be-9177270cc01a",
+ "project": "other",
+ "title": "# Build: land-finish-auto-land-live-clear-backlog ## Brett said (verbatim) At: 2026-11-14T22:17:37.935Z > We need to ma…",
+ "startedAt": "2026-11-14T22:22:32.793Z",
+ "endedAt": "2026-11-14T22:35:44.154Z",
+ "minutes": 13,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/land-finish-auto-land-live-clear-backlog",
+  "repo": "",
+  "branch": "claude/land-finish-auto-land-live-clear-backlog"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-1"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-14T22:22:32.846Z",
+   "kind": "prompt",
+   "text": "# Build: land-finish-auto-land-live-clear-backlog ## Brett said (verbatim) At: 2026-11-14T22:17:37.935Z > We need to make sure things are landing as soon as they're built and merged as soon as they're built. I keep getting too many commits behind ## What to build Continue build \"Land on finish: auto-land live, clear backlog\" (land-finish-auto-land-live-clear-backlog) — Phase 1, model Fable. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-14 22:17): \"We need to make sure things are landing as soon as they're built and merged as…",
+   "model": "claude-fable-5-1",
+   "tokens": {
+    "input": 930,
+    "output": 49219,
+    "cacheRead": 3278383,
+    "cacheWrite": 141544,
+    "thinking": 9754
+   },
+   "costUsd": 5.059,
+   "costEstimated": false,
+   "seconds": 791,
+   "tools": {
+    "Bash": 22,
+    "Read": 15,
+    "Grep": 4,
+    "Edit": 23,
+    "Write": 3
+   },
+   "commands": 22,
+   "files": [
+    "/root/axf-builds/land-finish-auto-land-live-clear-backlog/framework/core/build-pipeline.mjs",
+    "/root/axf-builds/land-finish-auto-land-live-clear-backlog/framework/plan/builds-store-core.mjs",
+    "/root/axf-builds/land-finish-auto-land-live-clear-backlog/framework/plan/builds-merge-core.mjs",
+    "/root/axf-builds/land-finish-auto-land-live-clear-backlog/framework/cli/builds-store.mjs",
+    "/root/axf-builds/land-finish-auto-land-live-clear-backlog/framework/core/build-pipeline.d.mts",
+    "/root/axf-builds/land-finish-auto-land-live-clear-backlog/framework/spec/check-builds-store.mjs",
+    "/root/axf-builds/land-finish-auto-land-live-clear-backlog/framework/core/land-run.mjs",
+    "/root/axf-builds/land-finish-auto-land-live-clear-backlog/framework/core/land-run.d.mts",
+    "/root/axf-builds/land-finish-auto-land-live-clear-backlog/framework/spec/check-land-run.mjs",
+    "/root/axf-builds/land-finish-auto-land-live-clear-backlog/.github/workflows/android.yml",
+    "/root/axf-builds/land-finish-auto-land-live-clear-backlog/framework/spec/PORTING.md",
+    "/root/axf-builds/land-finish-auto-land-live-clear-backlog/framework/spec/BUILDS.md"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:auto-land",
+    "queue:auto-land"
+   ],
+   "output": "Phase 1 is done. Both steps are committed, pushed, ticked, and the PR is open and linked. **What landed on branch `claude/land-finish-auto-land-live-clear-backlog`, PR #678** - **s1, `land` record on builds@1.** Every build can carry a nested `land` record in `framework/core/build-pipeline.mjs`. It…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/land-finish-auto-land-live-clear-backlog/framework/core/build-pipeline.mjs",
+  "/root/axf-builds/land-finish-auto-land-live-clear-backlog/framework/plan/builds-store-core.mjs",
+  "/root/axf-builds/land-finish-auto-land-live-clear-backlog/framework/plan/builds-merge-core.mjs",
+  "/root/axf-builds/land-finish-auto-land-live-clear-backlog/framework/cli/builds-store.mjs",
+  "/root/axf-builds/land-finish-auto-land-live-clear-backlog/framework/core/build-pipeline.d.mts",
+  "/root/axf-builds/land-finish-auto-land-live-clear-backlog/framework/spec/check-builds-store.mjs",
+  "/root/axf-builds/land-finish-auto-land-live-clear-backlog/framework/core/land-run.mjs",
+  "/root/axf-builds/land-finish-auto-land-live-clear-backlog/framework/core/land-run.d.mts",
+  "/root/axf-builds/land-finish-auto-land-live-clear-backlog/framework/spec/check-land-run.mjs",
+  "/root/axf-builds/land-finish-auto-land-live-clear-backlog/.github/workflows/android.yml",
+  "/root/axf-builds/land-finish-auto-land-live-clear-backlog/framework/spec/PORTING.md",
+  "/root/axf-builds/land-finish-auto-land-live-clear-backlog/framework/spec/BUILDS.md"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:auto-land",
+  "queue:auto-land"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 930,
+  "output": 49219,
+  "cacheRead": 3278383,
+  "cacheWrite": 141544,
+  "thinking": 9754,
+  "costUsd": 5.059,
+  "costEstimated": false,
+  "toolCalls": 67,
+  "commands": 22,
+  "filesTouched": 12,
+  "reportedUsd": 6.1207
+ },
+ "ingestedAt": "2026-11-14T22:35:44.541Z"
+}

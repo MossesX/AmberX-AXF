@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-a29bfde4-776e-41ad-977d-55948e14fcb9",
+ "source": "claude-code",
+ "sessionId": "a29bfde4-776e-41ad-977d-55948e14fcb9",
+ "project": "other",
+ "title": "# Build: autofix-canary-drill-20261130-131036 ## Brett said (verbatim) > ## What to build Continue build \"autofix-canar…",
+ "startedAt": "2026-11-30T13:24:12.804Z",
+ "endedAt": "2026-11-30T13:25:28.235Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/autofix-canary-drill-20261130-131036",
+  "repo": "",
+  "branch": "claude/autofix-canary-drill-20261130-131036"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-30T13:24:12.941Z",
+   "kind": "prompt",
+   "text": "# Build: autofix-canary-drill-20261130-131036 ## Brett said (verbatim) > ## What to build Continue build \"autofix-canary-drill-20261130-131036\" (autofix-canary-drill-20261130-131036) — Phase 1, model Fable. Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; the switch is recorded on the build. Never launch a step on a higher model than it is pinned to: rais…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 12,
+    "output": 1932,
+    "cacheRead": 110910,
+    "cacheWrite": 15391,
+    "thinking": 291
+   },
+   "costUsd": 0.3169,
+   "costEstimated": false,
+   "seconds": 75,
+   "tools": {
+    "Bash": 5
+   },
+   "commands": 5,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "All three steps are ticked and the branch is pushed; no PR opened, the lander takes it from here. - **s1:** `CANARY.md` already existed, so nothing changed. - **s2:** appended `- autofix-canary-drill-20261130-131036: pipeline canary` as the last line, existing lines untouched (commit `445ea348e`). …"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 12,
+  "output": 1932,
+  "cacheRead": 110910,
+  "cacheWrite": 15391,
+  "thinking": 291,
+  "costUsd": 0.3169,
+  "costEstimated": false,
+  "toolCalls": 5,
+  "commands": 5,
+  "filesTouched": 0,
+  "reportedUsd": 0.3458
+ },
+ "ingestedAt": "2026-11-30T13:25:28.642Z"
+}

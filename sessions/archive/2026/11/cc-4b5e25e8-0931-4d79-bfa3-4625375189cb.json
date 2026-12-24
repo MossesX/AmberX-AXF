@@ -1,0 +1,80 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-4b5e25e8-0931-4d79-bfa3-4625375189cb",
+ "source": "claude-code",
+ "sessionId": "4b5e25e8-0931-4d79-bfa3-4625375189cb",
+ "project": "other",
+ "title": "# Build: show-commits-behind-main-on-every-build-table-an ## Brett said (verbatim) > We need, I need, um, I need all th…",
+ "startedAt": "2026-11-12T11:08:28.589Z",
+ "endedAt": "2026-11-12T11:14:37.810Z",
+ "minutes": 6,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/show-commits-behind-main-on-every-build-table-an",
+  "repo": "",
+  "branch": "claude/show-commits-behind-main-on-every-build-table-an"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-12T11:08:28.657Z",
+   "kind": "prompt",
+   "text": "# Build: show-commits-behind-main-on-every-build-table-an ## Brett said (verbatim) > We need, I need, um, I need all the build tables and the orchestrator to, um, list how many commits they are behind main. ## What to build Continue build \"Show commits behind main on every build table and the orchestrator\" (show-commits-behind-main-on-every-build-table-an) — Phase 1, model Opus. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said: \"We need, I need, um, I need all the build tables and the orchestrator to, um, list how many commits they are …",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 88,
+    "output": 17796,
+    "cacheRead": 1819532,
+    "cacheWrite": 56277,
+    "thinking": 2511
+   },
+   "costUsd": 1.0018,
+   "costEstimated": false,
+   "seconds": 369,
+   "tools": {
+    "Bash": 41,
+    "Grep": 2,
+    "Read": 2
+   },
+   "commands": 41,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Every build table and the orchestrator now show how many commits each build is behind main. There's no PR yet, so step 3 is still open. - **Step 2 (done, ticked):** the merge (landing) queue didn't show the count, so I added it. Each queue row now has a count chip that links to GitHub's compare vie…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 88,
+  "output": 17796,
+  "cacheRead": 1819532,
+  "cacheWrite": 56277,
+  "thinking": 2511,
+  "costUsd": 1.0018,
+  "costEstimated": false,
+  "toolCalls": 45,
+  "commands": 41,
+  "filesTouched": 0,
+  "reportedUsd": 1.1704
+ },
+ "ingestedAt": "2026-11-12T11:14:38.099Z"
+}

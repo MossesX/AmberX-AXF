@@ -1,0 +1,109 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-ba08172d-78f7-43ef-8db6-54b7a1bf5199",
+ "source": "claude-code",
+ "sessionId": "ba08172d-78f7-43ef-8db6-54b7a1bf5199",
+ "project": "other",
+ "title": "# Repair part F: models (Brett, Nov 21, launched by hand on his order) Read /root/axf-builds/_notes/fable-deep-audit.md…",
+ "startedAt": "2026-11-21T07:07:16.964Z",
+ "endedAt": "2026-11-21T08:12:33.634Z",
+ "minutes": 65,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/repair-f-models",
+  "repo": "",
+  "branch": "claude/repair-f-models"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-21T07:07:17.032Z",
+   "kind": "prompt",
+   "text": "# Repair part F: models (Brett, Nov 21, launched by hand on his order) Read /root/axf-builds/_notes/fable-deep-audit.md first: finding P1-08 and the Repair plan row **F. Models**. Fix it inside that row's files only: `framework/core/model-policy.mjs`, `framework/cli/model-gate.mjs`, `framework/schemas` (regenerate), `framework/spec/check-model-policy.mjs`. Other repair parts run at the same time; don't touch pipeline2.mjs, pipeline-core.mjs, pipeline-status.mjs, deploy/lander, deploy/watchdog, agent-slots or plan-studio-2 (the dispatcher side of P1-08 is part D; note what D must change). What…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 106,
+    "output": 45193,
+    "cacheRead": 4645791,
+    "cacheWrite": 111626,
+    "thinking": 10393
+   },
+   "costUsd": 4.8175,
+   "costEstimated": false,
+   "seconds": 3914,
+   "tools": {
+    "Grep": 1,
+    "Bash": 51,
+    "Read": 1
+   },
+   "commands": 51,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:plan-studio",
+    "plan:plan-studio"
+   ],
+   "output": "Part F is done: PR #871 is open and CI is green. Not merged. - **PR:** https://github.com/MossesX/AmberX-AXF/pull/871 - **CI:** https://github.com/MossesX/AmberX-AXF/actions/runs/44880520404 ## What broke on the way - One CI job went red on the first run: the ai-assistant Python test, check \"chat t…"
+  },
+  {
+   "i": 2,
+   "at": "2026-11-21T08:12:31.762Z",
+   "kind": "task-notification",
+   "text": "<task-notification> <task-id>bzkhp8lzz</task-id> <tool-use-id>toolu_01FLSdQqRptw4wH5E3Umdthh</tool-use-id> <output-file>/tmp/claude-0/-root-axf-builds-repair-f-models/ba08172d-78f7-43ef-8db6-54b7a1bf5199/tasks/bzkhp8lzz.output</output-file> <status>completed</status> <summary>Background command \"Wait for the re-run to finish\" completed (exit code 0)</summary> </task-notification>",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 4,
+    "output": 50,
+    "cacheRead": 119194,
+    "cacheWrite": 2230,
+    "thinking": 0
+   },
+   "costUsd": 0.0602,
+   "costEstimated": false,
+   "seconds": 1,
+   "tools": {},
+   "commands": 0,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "That was the earlier background wait on the CI re-run finishing; it changes nothing. PR #871 is still green and unmerged, and the report above stands."
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:plan-studio",
+  "plan:plan-studio"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 2,
+  "input": 110,
+  "output": 45243,
+  "cacheRead": 4764985,
+  "cacheWrite": 113856,
+  "thinking": 10393,
+  "costUsd": 4.8777,
+  "costEstimated": false,
+  "toolCalls": 53,
+  "commands": 51,
+  "filesTouched": 0,
+  "reportedUsd": 4.5853
+ },
+ "ingestedAt": "2026-11-21T08:12:33.996Z"
+}

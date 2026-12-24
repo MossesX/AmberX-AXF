@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-7d8d1d27-b82b-4d50-9826-dd77cc25e1c1",
+ "source": "claude-code",
+ "sessionId": "7d8d1d27-b82b-4d50-9826-dd77cc25e1c1",
+ "project": "other",
+ "title": "# Land the overlay mic build: merge main into PR 1120 and fix the clashes: step s5 Build land-overlay-mic-build-merge-m…",
+ "startedAt": "2026-12-08T13:18:55.551Z",
+ "endedAt": "2026-12-08T13:43:04.043Z",
+ "minutes": 24,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/land-overlay-mic-build-merge-main-pr--s5",
+  "repo": "",
+  "branch": "claude/land-overlay-mic-build-merge-main-pr--s5"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-08T13:18:55.651Z",
+   "kind": "prompt",
+   "text": "# Land the overlay mic build: merge main into PR 1120 and fix the clashes: step s5 Build land-overlay-mic-build-merge-main-pr (Pipeline 2.0), step s5 of 5. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/land-overlay-mic-build-merge-main-pr--s5 (already cut from main) · branch claude/land-overlay-mic-build-merge-main-pr--s5. ## Your step Tests and report. Fetch origin/lander/overlay-drop-down-mic-mute-call-record and re-run the two checks that were red on the final head as a last proof (console-web typecheck + build + phone-connect server tests; the Node sweep wi…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 18,
+    "output": 4181,
+    "cacheRead": 233395,
+    "cacheWrite": 43813,
+    "thinking": 744
+   },
+   "costUsd": 0.8152,
+   "costEstimated": false,
+   "seconds": 50,
+   "tools": {
+    "Bash": 9,
+    "Read": 1
+   },
+   "commands": 9,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Waiting on step s1's merge commit to reach `origin/lander/overlay-drop-down-mic-mute-call-record` (still at `ed7d20f4e`, no main in it yet). The sweep runner is ready; the checks start the moment the merged head shows."
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 18,
+  "output": 4181,
+  "cacheRead": 233395,
+  "cacheWrite": 43813,
+  "thinking": 744,
+  "costUsd": 0.8152,
+  "costEstimated": false,
+  "toolCalls": 10,
+  "commands": 9,
+  "filesTouched": 0,
+  "reportedUsd": 0.9151
+ },
+ "ingestedAt": "2026-12-08T13:43:04.612Z"
+}

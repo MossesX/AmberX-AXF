@@ -1,0 +1,82 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-8784f15c-e43b-442c-90f0-649f0f7fda40",
+ "source": "claude-code",
+ "sessionId": "8784f15c-e43b-442c-90f0-649f0f7fda40",
+ "project": "other",
+ "title": "# API job control panel + separate API queue Brett's words: \"I already put the Moses X API key on there, but we need to…",
+ "startedAt": "2026-11-09T00:02:35.272Z",
+ "endedAt": "2026-11-09T00:05:07.659Z",
+ "minutes": 3,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.319",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/api-jobs-panel-queue",
+  "repo": "",
+  "branch": "claude/api-jobs-panel-queue"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-09T00:02:35.326Z",
+   "kind": "prompt",
+   "text": "# API job control panel + separate API queue Brett's words: \"I already put the Moses X API key on there, but we need to make an API job control panel to set rules for it and we're gonna need a separate queue for the API jobs.\" ## Context - `workers-api-routing` (report _claude/builds/reports/workers-api-routing.md) added API account slots (hulu-api, mossesx-api) with $/day and $/week caps and routing rules (none exist yet). Brett says the mossesx-api key is now saved; verify via `claude-account` status (never print the key). - A parallel build `orchestrator-only-launcher` (branch claude/orche…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 64,
+    "output": 13752,
+    "cacheRead": 1973068,
+    "cacheWrite": 102666,
+    "thinking": 7296
+   },
+   "costUsd": 1.1833,
+   "costEstimated": false,
+   "seconds": 152,
+   "tools": {
+    "Bash": 34
+   },
+   "commands": 34,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "orchestrator:workers-api-routing"
+   ],
+   "output": "Now how a plugin registers a console screen (view), and the template."
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "orchestrator:workers-api-routing"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 64,
+  "output": 13752,
+  "cacheRead": 1973068,
+  "cacheWrite": 102666,
+  "thinking": 7296,
+  "costUsd": 1.1833,
+  "costEstimated": false,
+  "toolCalls": 34,
+  "commands": 34,
+  "filesTouched": 0,
+  "reportedUsd": 1.4912
+ },
+ "ingestedAt": "2026-11-09T00:05:12.214Z"
+}
