@@ -211,6 +211,7 @@ export function createPluginLoader(o: { shell: AmberxShell; source: PluginSource
         if (!t) tables.set(id, (t = tableOf(m, id)));
         return t;
       },
+      files: sctx.files,
       run: bus.run, on: bus.on, emit: bus.emit,
     });
     contexts.set(m.id, { ctx, bus });

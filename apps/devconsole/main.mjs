@@ -699,7 +699,91 @@ function drawChoice(item, commands) {
     cards);
 }
 
-const drawSetting = (item, commands) => (item.kind === 'switch' ? drawSwitch(item, commands) : drawChoice(item, commands));
+/* ---- files (amberx-files@1): an upload goes up in pieces and carries on after a lost connection ---- */
+
+/** The upload going on: its name and how far it is, shown where the button is. One at a time. */
+let uploading = null;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Send a picked file: the shell's command starts it (the record, the room check, an access for the pieces), the
+ * pieces go to the host's `/api/files/<access>`, and the shell's command finishes it. A piece that does not arrive
+ * is not sent blind again: the shell is asked how much it has, and the upload carries on from there.
+ */
+async function uploadFile(action, file) {
+  if (uploading) { toast('One upload at a time: wait for the one going on.', 'warning'); return; }
+  const begun = await ask('api/shell/run', { command: action.command, args: { ...action.args, name: file.name, size: file.size, type: file.type || undefined } });
+  if (!begun.ok) { toast(begun.away ? 'The shell did not answer, so nothing was uploaded. Try it again in a moment.' : begun.message || 'That file was not taken.'); return; }
+  let up = begun.upload;
+  uploading = { name: file.name, sent: up.received, size: file.size };
+  paint();
+  let misses = 0;
+  try {
+    while (up.received < file.size) {
+      let got = null;
+      try {
+        const res = await fetch(`${up.url.replace(/^\//, '')}?offset=${up.received}`, { method: 'PUT', body: file.slice(up.received, up.received + up.chunk), credentials: 'same-origin', cache: 'no-store' });
+        got = await res.json();
+      } catch { got = null; }
+      if (got && got.ok) { up = { ...up, received: got.received }; misses = 0; }
+      else {
+        // refused for a reason that waiting does not change (no room, not this file's access)
+        if (got && got.code && got.code !== 'failed' && got.code !== 'invalid' && got.code !== 'refused') throw new Error(got.message);
+        if (++misses > 8) throw new Error(got?.message || 'The connection keeps dropping. What arrived is kept for a day: pick the file again to carry on later.');
+        uploading.waiting = true; paint();
+        await sleep(Math.min(30000, 1000 * 2 ** misses));
+        const again = await ask('api/shell/run', { command: 'amberx.files.upload.resume', args: { owner: up.owner, id: up.id } });
+        if (again.ok) up = again.upload;
+        uploading.waiting = false;
+      }
+      uploading.sent = up.received; paint();
+    }
+    const done = await ask('api/shell/run', { command: 'amberx.files.upload.finish', args: { owner: up.owner, id: up.id } });
+    if (!done.ok) throw new Error(done.message || 'The upload could not be finished.');
+    toast(done.said || `"${file.name}" is uploaded.`, 'success');
+  } catch (e) { toast(e.message || 'The upload did not work.'); } finally { uploading = null; await draw(); }
+}
+
+/** A button of a settings row. One that removes something is pressed twice; one that takes a file opens the picker first. */
+function settingsAction(a, commands, className = 'fx-btn fx-btn--ghost') {
+  const command = commands.get(a.command);
+  const waiting = Boolean(a.confirm) && armed === a.address;
+  const b = el('button', `${className}${waiting ? ' is-active' : ''}`, { type: 'button', 'data-axf-target': a.address, 'data-axf-command': command?.id, title: a.hint ?? a.label, 'aria-pressed': a.confirm ? String(waiting) : undefined }, words(waiting ? `${a.label}?` : a.label));
+  if (!command) { b.disabled = true; return b; }
+  if (a.file) {
+    const input = el('input', '', { type: 'file', 'aria-label': a.label, tabindex: '-1', hidden: '' });
+    input.addEventListener('click', (e) => e.stopPropagation());
+    input.addEventListener('change', (e) => { e.stopPropagation(); const f = input.files?.[0]; input.value = ''; if (f) void uploadFile(a, f); });
+    b.addEventListener('click', (e) => { e.stopPropagation(); input.click(); });
+    b.disabled = Boolean(uploading);
+    return el('span', 'fx-row', {}, b, input);
+  }
+  b.addEventListener('click', (e) => { e.stopPropagation(); pressItem(a); });
+  return b;
+}
+
+/** Words, and what can be pressed beside them (the room an app's files take; an upload's progress while one is going). */
+function drawInfo(item, commands) {
+  const going = uploading && (item.actions ?? []).some((a) => a.file);
+  return el('div', 'fx-field', { 'data-axf-target': item.address },
+    el('div', 'fx-row fx-row--between', {},
+      el('span', 'fx-switchrow__text', {}, el('span', 'fx-switchrow__label', {}, `${item.label}: ${item.value}`), el('span', 'fx-switchrow__hint', {}, item.hint)),
+      el('span', 'fx-row', {}, ...(item.actions ?? []).map((a) => settingsAction(a, commands)))),
+    ...(going ? [el('div', 'fx-note', { role: 'status' }, el('p', 'fx-text', {}, `${uploading.waiting ? 'Waiting for the connection' : 'Uploading'} "${uploading.name}": ${Math.floor((uploading.sent / Math.max(1, uploading.size)) * 100)} %`))] : []));
+}
+
+/** Rows of words, each with its buttons (the biggest files, the trash). */
+function drawList(item, commands) {
+  return el('div', 'fx-field', { 'data-axf-target': item.address },
+    el('div', 'fx-row fx-row--between', {},
+      el('span', 'fx-switchrow__text', {}, el('span', 'fx-label', {}, item.label), el('span', 'fx-switchrow__hint', {}, item.hint)),
+      el('span', 'fx-row', {}, ...(item.actions ?? []).map((a) => settingsAction(a, commands)))),
+    ...(item.rows ?? []).map((r) => el('div', 'fx-row fx-row--between', { 'data-axf-row': r.id },
+      el('span', 'fx-switchrow__text', {}, el('span', 'fx-text fx-text--truncate', {}, r.label), el('span', 'fx-switchrow__hint', {}, r.text)),
+      el('span', 'fx-row', {}, ...r.actions.map((a) => settingsAction(a, commands))))));
+}
+
+const drawSetting = (item, commands) => (item.kind === 'switch' ? drawSwitch(item, commands) : item.kind === 'info' ? drawInfo(item, commands) : item.kind === 'list' ? drawList(item, commands) : drawChoice(item, commands));
 
 /**
  * The settings screen of the app in this window: the level toolbar, then a container per section (Appearance first)

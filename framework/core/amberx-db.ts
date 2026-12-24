@@ -10,6 +10,9 @@
  *     amberx_docs       one row per single saved thing that is not a table (the desktop arrangement): owner, name, data
  *     amberx_changes    who changed a setting the owner offers to others: at, by, key, old, new (append only)
  *     amberx_migrations the numbered migrations of the real tables the owner declared, when it declared any
+ *     amberx_files      one row per photo, video or file the owner keeps (amberx-files@1): name, type, size, checksum,
+ *                       who, when, folder, tags. Only the record: the bytes are on the file service's own volume
+ *     amberx_file_grants which of those files the owner lets another owner read (a grant that can be taken back)
  *   axr_<db>_<n>        one role per schema, with rights in that schema only and nothing in public
  *   amberx_admin        the installer's own schema: the list of owners, the backups, and the few functions that make,
  *                       remove and restore a schema. Making schemas and roles needs rights the console's login must
@@ -55,10 +58,10 @@
 
 export const DB_FRAME = 'amberx-db@1';
 export const DB_SCHEMA_FILE = 'amberx-db-schema.sql';
-/** 1 was three shared tables told apart by an owner column; 2 is a schema and a role per owner. */
-export const DB_SCHEMA_VERSION = 2;
+/** 1 was three shared tables told apart by an owner column; 2 is a schema and a role per owner; 3 adds the file records. */
+export const DB_SCHEMA_VERSION = 3;
 /** The tables every owner's schema holds. */
-export const DB_TABLES = Object.freeze({ settings: 'amberx_settings', rows: 'amberx_rows', docs: 'amberx_docs', changes: 'amberx_changes', migrations: 'amberx_migrations' } as const);
+export const DB_TABLES = Object.freeze({ settings: 'amberx_settings', rows: 'amberx_rows', docs: 'amberx_docs', changes: 'amberx_changes', migrations: 'amberx_migrations', files: 'amberx_files', grants: 'amberx_file_grants' } as const);
 /** The installer's own names in Postgres. */
 export const DB_ADMIN = Object.freeze({ schema: 'amberx_admin', role: 'amberx_installer', backup: 'amberx_backup', schemaPrefix: 'ax_', rolePrefix: 'axr_' } as const);
 /** How long a backup is kept: the old shared tables after the move, and what an uninstall removed. */
@@ -72,7 +75,7 @@ export const DB_TABLES_DIR = 'tables';
 export const DB_CODES = Object.freeze(['not_available', 'invalid', 'failed', 'refused'] as const);
 export type DbCode = (typeof DB_CODES)[number];
 /** What a confirm before an uninstall says about the data (the end of a sentence that names what is removed). */
-export const DB_UNINSTALL_NOTE = `their schemas and roles in the database are removed after a backup that can be restored for ${DB_BACKUP_DAYS} days.`;
+export const DB_UNINSTALL_NOTE = `their schemas and roles in the database, and their files, are removed after a backup that can be restored for ${DB_BACKUP_DAYS} days.`;
 
 /** Every statement that reads or writes an owner's data. Values are always parameters ($1…), never part of the text. */
 export const AMBERX_SQL = Object.freeze({
@@ -99,6 +102,16 @@ export const AMBERX_SQL = Object.freeze({
   changesOf: `SELECT id, at, by, key, old, new FROM ${DB_TABLES.changes} ORDER BY id DESC LIMIT 500`,
   migrationsOf: `SELECT version FROM ${DB_TABLES.migrations} ORDER BY version`,
   migrationPut: `INSERT INTO ${DB_TABLES.migrations} (version) VALUES ($1::integer)`,
+  /** a file's record, whole, as one JSON parameter (amberx-files@1); the bytes are never here */
+  filePut: `INSERT INTO ${DB_TABLES.files} (id, name, folder, mime, kind, size, sha256, who, tags, state, meta, created_at, trashed_at) SELECT r.id, r.name, coalesce(r.folder, $2), coalesce(r.mime, $2), r.kind, r.size, coalesce(r.sha256, $2), coalesce(r.who, $2), coalesce(r.tags, jsonb_build_array()), r.state, coalesce(r.meta, jsonb_build_object()), coalesce(r.created_at, now()), r.trashed_at FROM jsonb_to_record($1::jsonb) AS r(id text, name text, folder text, mime text, kind text, size bigint, sha256 text, who text, tags jsonb, state text, meta jsonb, created_at timestamptz, trashed_at timestamptz) ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, folder = EXCLUDED.folder, mime = EXCLUDED.mime, kind = EXCLUDED.kind, size = EXCLUDED.size, sha256 = EXCLUDED.sha256, tags = EXCLUDED.tags, state = EXCLUDED.state, meta = EXCLUDED.meta, trashed_at = EXCLUDED.trashed_at`,
+  fileGet: `SELECT id, name, folder, mime, kind, size, sha256, who, tags, state, meta, created_at, trashed_at FROM ${DB_TABLES.files} WHERE id = $1`,
+  filesAll: `SELECT id, name, folder, mime, kind, size, sha256, who, tags, state, meta, created_at, trashed_at FROM ${DB_TABLES.files} ORDER BY created_at DESC, id LIMIT 20000`,
+  fileDelete: `DELETE FROM ${DB_TABLES.files} WHERE id = $1`,
+  fileUsage: `SELECT state, count(*) AS files, coalesce(sum(size), 0) AS bytes FROM ${DB_TABLES.files} GROUP BY state`,
+  grantPut: `INSERT INTO ${DB_TABLES.grants} (file, grantee, who) VALUES ($1, $2, $3) ON CONFLICT (file, grantee) DO NOTHING`,
+  grantGet: `SELECT file FROM ${DB_TABLES.grants} WHERE file = $1 AND grantee = $2`,
+  grantDelete: `DELETE FROM ${DB_TABLES.grants} WHERE file = $1 AND grantee = $2`,
+  grantsOf: `SELECT file, grantee, who, at FROM ${DB_TABLES.grants} ORDER BY file, grantee`,
 } as const);
 
 /**
@@ -227,6 +240,14 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $f
   SELECT o.owner FROM amberx_admin.owners o
 $fn$;
 
+CREATE OR REPLACE FUNCTION amberx_admin.make_files(p_schema text, p_role text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+  EXECUTE format('CREATE TABLE IF NOT EXISTS %I.amberx_files (id TEXT PRIMARY KEY CHECK (id ~ ''^[a-z0-9]{20,40}$''), name TEXT NOT NULL, folder TEXT NOT NULL DEFAULT '''', mime TEXT NOT NULL, kind TEXT NOT NULL, size BIGINT NOT NULL CHECK (size >= 0), sha256 TEXT NOT NULL DEFAULT '''', who TEXT NOT NULL DEFAULT '''', tags JSONB NOT NULL DEFAULT ''[]'', state TEXT NOT NULL CHECK (state IN (''uploading'', ''ready'', ''trashed'')), meta JSONB NOT NULL DEFAULT ''{}'', created_at TIMESTAMPTZ NOT NULL DEFAULT now(), trashed_at TIMESTAMPTZ)', p_schema);
+  EXECUTE format('CREATE TABLE IF NOT EXISTS %I.amberx_file_grants (file TEXT NOT NULL REFERENCES %I.amberx_files (id) ON DELETE CASCADE, grantee TEXT NOT NULL, who TEXT NOT NULL DEFAULT '''', at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (file, grantee))', p_schema, p_schema);
+  EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I.amberx_files, %I.amberx_file_grants TO %I', p_schema, p_schema, p_role);
+END $fn$;
+
 CREATE OR REPLACE FUNCTION amberx_admin.make_do(p_schema text, p_role text) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE t record; q text; src text := ''; login text; nl text := chr(10);
@@ -269,6 +290,7 @@ BEGIN
   EXECUTE format('GRANT USAGE, CREATE ON SCHEMA %I TO %I', s, r);
   EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I.amberx_settings, %I.amberx_rows, %I.amberx_docs TO %I', s, s, s, r);
   EXECUTE format('GRANT SELECT, INSERT ON %I.amberx_changes, %I.amberx_migrations TO %I', s, s, r);
+  PERFORM amberx_admin.make_files(s, r);
   PERFORM amberx_admin.make_do(s, r);
   RETURN QUERY SELECT s, r;
 END $fn$;
@@ -300,7 +322,7 @@ BEGIN
   PERFORM pg_advisory_xact_lock(hashtext('amberx_admin.owners'));
   SELECT o.schema_name, o.role_name INTO s, r FROM amberx_admin.owners o WHERE o.owner = p_owner;
   IF NOT FOUND THEN RETURN 0; END IF;
-  FOREACH t IN ARRAY ARRAY['amberx_settings', 'amberx_rows', 'amberx_docs', 'amberx_changes'] LOOP
+  FOREACH t IN ARRAY ARRAY['amberx_settings', 'amberx_rows', 'amberx_docs', 'amberx_changes', 'amberx_files', 'amberx_file_grants'] LOOP
     EXECUTE format('SELECT coalesce(jsonb_agg(to_jsonb(x)), ''[]''::jsonb) FROM %I.%I x', s, t) INTO part;
     dump := dump || jsonb_build_object(t, part);
     total := total + jsonb_array_length(part);
@@ -310,7 +332,7 @@ BEGIN
     extra := extra || jsonb_build_object(t, part);
     total := total + jsonb_array_length(part);
   END LOOP;
-  things := least(jsonb_array_length(dump -> 'amberx_settings'), 1) + jsonb_array_length(dump -> 'amberx_rows') + jsonb_array_length(dump -> 'amberx_docs');
+  things := least(jsonb_array_length(dump -> 'amberx_settings'), 1) + jsonb_array_length(dump -> 'amberx_rows') + jsonb_array_length(dump -> 'amberx_docs') + jsonb_array_length(dump -> 'amberx_files');
   IF total > 0 THEN
     INSERT INTO amberx_admin.backups (owner, reason, things, data, keep_until) VALUES (p_owner, 'uninstall', things, dump || jsonb_build_object('tables', extra), now() + interval '14 days');
   END IF;
@@ -327,10 +349,10 @@ BEGIN
   SELECT * INTO b FROM amberx_admin.backups k WHERE k.owner = p_owner AND k.restored_at IS NULL ORDER BY k.id DESC LIMIT 1 FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'amberx-db: there is no backup of "%" to restore', p_owner USING ERRCODE = '02000'; END IF;
   SELECT i.schema_name INTO s FROM amberx_admin.install(p_owner) i;
-  FOREACH t IN ARRAY ARRAY['amberx_settings', 'amberx_rows', 'amberx_docs', 'amberx_changes'] LOOP
+  FOREACH t IN ARRAY ARRAY['amberx_settings', 'amberx_rows', 'amberx_docs', 'amberx_changes', 'amberx_files', 'amberx_file_grants'] LOOP
     EXECUTE format('SELECT count(*) FROM %I.%I', s, t) INTO n;
     IF n > 0 AND t <> 'amberx_changes' THEN RAISE EXCEPTION 'amberx-db: "%" has data again; a backup is only restored into an empty schema', p_owner USING ERRCODE = '55000'; END IF;
-    EXECUTE format('INSERT INTO %I.%I SELECT * FROM jsonb_populate_recordset(NULL::%I.%I, $1) ON CONFLICT DO NOTHING', s, t, s, t) USING b.data -> t;
+    EXECUTE format('INSERT INTO %I.%I SELECT * FROM jsonb_populate_recordset(NULL::%I.%I, $1) ON CONFLICT DO NOTHING', s, t, s, t) USING coalesce(b.data -> t, '[]'::jsonb);
   END LOOP;
   FOR t IN SELECT jsonb_object_keys(b.data -> 'tables') LOOP
     IF to_regclass(format('%I.%I', s, t)) IS NULL THEN RAISE EXCEPTION 'amberx-db: table "%" of "%" is in the backup and not in the schema; make its tables first', t, p_owner USING ERRCODE = '55000'; END IF;
@@ -429,7 +451,7 @@ DO $boot$
 DECLARE login text := current_setting('amberx.login'); f text; o record;
 BEGIN
   INSERT INTO amberx_admin.meta (key, value) VALUES ('login', to_jsonb(login)) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, at = now();
-  INSERT INTO amberx_admin.meta (key, value) VALUES ('version', to_jsonb(2)) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, at = now();
+  INSERT INTO amberx_admin.meta (key, value) VALUES ('version', to_jsonb(3)) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, at = now();
   FOR f IN SELECT p.oid::regprocedure::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'amberx_admin' LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
   END LOOP;
@@ -438,6 +460,7 @@ BEGIN
   FOR o IN SELECT schema_name, role_name FROM amberx_admin.owners LOOP
     EXECUTE format('GRANT %I TO %I WITH INHERIT FALSE, SET TRUE', o.role_name, login);
     EXECUTE format('GRANT %I TO amberx_installer WITH INHERIT TRUE, SET TRUE', o.role_name);
+    PERFORM amberx_admin.make_files(o.schema_name, o.role_name);
     PERFORM amberx_admin.make_do(o.schema_name, o.role_name);
   END LOOP;
 END $boot$;
@@ -461,7 +484,7 @@ RESET ROLE;
 COMMIT;`;
 /** The stores' statements as the installer keeps them: the same text, each table named in the owner's schema (%1$I). */
 const STATEMENT_ROWS = Object.entries(AMBERX_SQL).map(([name, text]) => {
-  const body = text.replace(/ (amberx_(?:settings|rows|docs|changes|migrations))\b/g, ' %1$$I.$1');
+  const body = text.replace(/ (amberx_(?:settings|rows|docs|changes|migrations|file_grants|files))\b/g, ' %1$$I.$1');
   if (!/^[A-Za-z]+$/.test(name) || /['%]|\$q\$/.test(text) || !body.includes('%1$I.')) throw new Error(`amberx-db: statement ${name} cannot be kept by the installer`);
   return `INSERT INTO amberx_admin.statements (name, body, answers) VALUES ('${name}', $q$${body}$q$, ${/^SELECT\b/.test(text) ? 'true' : 'false'});`;
 }).join('\n');
@@ -606,8 +629,13 @@ export interface DbIndexSpec { table: string; columns: string[]; unique?: boolea
 /** One numbered step of an owner's real tables: new tables, then new columns, then new indexes. Never edited later. */
 export interface DbMigration { version: number; tables?: DbTableSpec[]; columns?: Array<DbColumn & { table: string }>; indexes?: DbIndexSpec[] }
 
+/** The statements of the file records (amberx-files@1 is the only caller). */
+export type FileSql = 'filePut' | 'fileGet' | 'filesAll' | 'fileDelete' | 'fileUsage' | 'grantPut' | 'grantGet' | 'grantDelete' | 'grantsOf';
+
 export interface AmberxDb {
   readonly frame: typeof DB_FRAME;
+  /** the file records of an owner, in its own schema (amberx-files@1) */
+  readonly files: { read(owner: string, name: FileSql, params?: unknown[]): Promise<Array<Record<string, unknown>>>; write(owner: string, name: FileSql, params?: unknown[]): Promise<void> };
   /** check the database was set up by the installer, and drop the backups whose time is over (safe to run again) */
   migrate(): Promise<void>;
   settings(owner: string): DbSettings;
@@ -631,6 +659,13 @@ export interface AmberxDb {
   shared(asker: string, owner: string): DbShared;
   /** who changed which offered setting of this owner, newest first */
   changes(owner: string): Promise<DbChange[]>;
+  /** every owner that has a schema */
+  owners(): Promise<string[]>;
+  /**
+   * What else leaves and comes back with an owner (amberx-files@1: its files). Called after the owner's schema was
+   * backed up and removed, or restored; one that fails does not undo that (the file store's sweep finishes it).
+   */
+  after(what: 'uninstall' | 'restore', fn: (owner: string) => unknown): () => void;
 }
 
 export class AmberxDbError extends Error {
@@ -901,13 +936,27 @@ export function createAmberxDb(o: { sql: AmberxSql }): AmberxDb {
     return { schema: names.schema, applied };
   };
 
+  const hooks = { uninstall: new Set<(owner: string) => unknown>(), restore: new Set<(owner: string) => unknown>() };
+  const after = (what: 'uninstall' | 'restore', fn: (owner: string) => unknown): (() => void) => {
+    if ((what !== 'uninstall' && what !== 'restore') || typeof fn !== 'function') invalid('after("uninstall" | "restore", fn)');
+    hooks[what].add(fn);
+    return () => { hooks[what].delete(fn); };
+  };
+  const told = async (what: 'uninstall' | 'restore', owner: string): Promise<void> => {
+    for (const fn of [...hooks[what]]) { try { await fn(owner); } catch { /* the schema is already gone or back; the file store's sweep finishes what this could not */ } }
+  };
+
   const uninstall = async (ownerIn: string): Promise<number> => {
     const owner = ownerOf(ownerIn);
     ownerSchema(owner);
     known.delete(owner);
     offers.delete(owner);
     fast?.delete(owner);
-    try { return Number(first(await admin(AMBERX_WALL_SQL.uninstall, [owner]), 'things', 0)); } finally { known.delete(owner); fast?.delete(owner); }
+    let things = 0;
+    try { things = Number(first(await admin(AMBERX_WALL_SQL.uninstall, [owner]), 'things', 0)); } finally { known.delete(owner); fast?.delete(owner); }
+    // the records are in the backup now: what the owner kept outside Postgres (its files) goes with it
+    await told('uninstall', owner);
+    return things;
   };
 
   const restore = async (ownerIn: string, opts: { migrations?: DbMigration[] } = {}): Promise<number> => {
@@ -916,6 +965,7 @@ export function createAmberxDb(o: { sql: AmberxSql }): AmberxDb {
     else ownerSchema(owner);
     const things = Number(first(await admin(AMBERX_WALL_SQL.restore, [owner]), 'things', 0));
     fast?.add(owner);
+    await told('restore', owner);
     return things;
   };
 
@@ -1024,5 +1074,9 @@ export function createAmberxDb(o: { sql: AmberxSql }): AmberxDb {
   return Object.freeze({
     frame: DB_FRAME,
     migrate, settings, table, store, keys, install, uninstall, restore, purge: uninstall, run, offer, shared, changes,
+    owners: async () => (await admin(AMBERX_WALL_SQL.installed)).map((r) => String(r.owner)).sort(),
+    after,
+    /** the stores' file statements, for amberx-files@1 and nobody else: `read` answers nothing for an owner with no schema */
+    files: Object.freeze({ read: (owner: string, name: FileSql, params: unknown[] = []) => read(ownerOf(owner), name, params), write: (owner: string, name: FileSql, params: unknown[] = []) => write(ownerOf(owner), name, params) }),
   });
 }

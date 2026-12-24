@@ -45,7 +45,7 @@ export const HOST_FRAME = 'amberx-host@1';
 export const HOST_DOMAIN = 'devconsole.amberxai.com';
 export const HOST_PORT = 7310;
 /** The env names this host reads (values come from the installer's root-only env file, never from the image). */
-export const HOST_ENV = Object.freeze({ secret: 'AMBERX_WALL_SECRET', trust: 'AMBERX_TRUST_WALL', database: 'AMBERX_DATABASE_URL', sha: 'AMBERX_SHA', port: 'PORT', domain: 'AMBERX_DOMAIN', sandbox: 'AMBERX_SANDBOX' } as const);
+export const HOST_ENV = Object.freeze({ secret: 'AMBERX_WALL_SECRET', trust: 'AMBERX_TRUST_WALL', database: 'AMBERX_DATABASE_URL', sha: 'AMBERX_SHA', port: 'PORT', domain: 'AMBERX_DOMAIN', sandbox: 'AMBERX_SANDBOX', filesUrl: 'AMBERX_FILES_URL', filesSecret: 'AMBERX_FILES_SECRET' } as const);
 /** The sandbox's host name: the same image, run off a test copy of the repo (`deploy/install-sandbox.sh`). */
 export const SANDBOX_DOMAIN = 'sandbox.amberxai.com';
 /** The shell command that says which Dev Console this is (registered as `amberx.host`). */

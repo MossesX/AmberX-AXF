@@ -211,4 +211,32 @@ called "[build]" && called "[start]" || fail "--if-changed did not update a chan
 grep -q '"who":"update"' "$T/deploys.jsonl" || fail "the cron's deploy is not logged as an update"
 cmp -s "$E" "$T/env.before" || fail "the cron run changed the env file"
 ok "--if-changed: framework/core moved → rebuilt, restarted, logged as an update, env kept"
+# The file service (amberx-files@1): a checkout that has it gets a second container, on the internal network only, with
+# the one folder of files; the shell's own container still has no volume.
+mkdir -p "$T/axf/services/amberx-files"; touch "$T/axf/services/amberx-files/Dockerfile"
+cp "$DIR/deploy/amberx-files-backup.sh" "$T/axf/deploy/"
+FD="$T/files"; FB="$T/files-backups"
+inst DEVCONSOLE_FILES_DIR="$FD" DEVCONSOLE_FILES_BACKUPS="$FB" -- || fail "install with the file service exited non-zero"
+FE="$T/state/devconsole/files-env"
+grep -qx 'AMBERX_FILES_URL=http://devconsole-files:7311' "$E" && grep -Eq '^AMBERX_FILES_SECRET=[0-9a-f]{64}$' "$E" || fail "the file service's address and secret are not in the shell's env file"
+FS="$(sed -n 's/^AMBERX_FILES_SECRET=//p' "$E")"
+[ "$(stat -c %a "$FE")" = 600 ] && grep -qxF "AMBERX_FILES_SECRET=$FS" "$FE" && grep -qx 'AMBERX_FILES_ROOT=/data' "$FE" || fail "the file service's env file (0600, the same secret)"
+grep -qF -- "$FS" "$T/calls.log" "$T/out.log" && fail "the file service's secret is in a docker argument or the output"
+awk '/^=== docker/{if (keep) print buf; buf=""; keep=0; n=0} {buf=buf $0 "\n"} /^  \[/{n++; if (n==1 && $0!="  [create]") n=-1000} /^  \[devconsole-files\]$/{if (n>0) keep=1} END{if (keep) print buf}' "$T/calls.log" > "$T/files-create.log"
+for a in "[--network]" "[axf-data]" "[--read-only]" "[--cap-drop]" "[ALL]" "[no-new-privileges]" "[-v]" "[$FD:/data]" "[--env-file]" "[$FE]" "[devconsole-files:latest]"; do
+  grep -qxF -- "  $a" "$T/files-create.log" || fail "docker create of the file service: missing $a"
+done
+grep -qx '  \[-p\]\|  \[--publish\]\|  \[-e\]\|  \[--env\]' "$T/files-create.log" && fail "the file service publishes a port or passes -e"
+grep -q 'traefik' "$T/files-create.log" && fail "the file service has a route from outside"
+awk '/^=== docker/{if (keep) print buf; buf=""; keep=0; n=0} {buf=buf $0 "\n"} /^  \[/{n++; if (n==1 && $0!="  [create]") n=-1000} /^  \[devconsole:latest\]$/{if (n>0) keep=1} END{if (keep) print buf}' "$T/calls.log" > "$T/shell-create.log"
+[ -s "$T/shell-create.log" ] || fail "the shell's container was not created"
+grep -qx '  \[-v\]\|  \[--volume\]\|  \[--mount\]\|  \[--tmpfs\]' "$T/shell-create.log" && fail "the shell's container got a volume"
+[ -d "$FD" ] && [ "$(stat -c %a "$FD")" = 700 ] && [ -d "$FB" ] || fail "the folder of files / of backups"
+ok "file service: its own container on axf-data only, no port, no route, read-only but the one folder of files; the shell still has no volume"
+grep -q "^30 3 \* \* \* root AMBERX_FILES_VOLUME=$FD AMBERX_FILES_BACKUPS=$FB AMBERX_FILES_DUMP_CMD='docker exec axf-data-db pg_dump -U axf -d amberx' bash $T/axf/deploy/amberx-files-backup.sh" "$T/cron/devconsole-files" || fail "the nightly backup of files and records is not in cron"
+ok "cron: every night the records and the files are backed up together"
+inst DEVCONSOLE_FILES_DIR="$FD" DEVCONSOLE_FILES_BACKUPS="$FB" -- || fail "re-run with the file service exited non-zero"
+[ "$(sed -n 's/^AMBERX_FILES_SECRET=//p' "$E")" = "$FS" ] || fail "a re-run made a new secret for the file service"
+ok "re-run: the file service's secret is kept"
+
 echo "✓ install-devconsole dry run: $N checks"

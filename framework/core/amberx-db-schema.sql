@@ -82,6 +82,15 @@ INSERT INTO amberx_admin.statements (name, body, answers) VALUES ('sharedSet', $
 INSERT INTO amberx_admin.statements (name, body, answers) VALUES ('changesOf', $q$SELECT id, at, by, key, old, new FROM %1$I.amberx_changes ORDER BY id DESC LIMIT 500$q$, true);
 INSERT INTO amberx_admin.statements (name, body, answers) VALUES ('migrationsOf', $q$SELECT version FROM %1$I.amberx_migrations ORDER BY version$q$, true);
 INSERT INTO amberx_admin.statements (name, body, answers) VALUES ('migrationPut', $q$INSERT INTO %1$I.amberx_migrations (version) VALUES ($1::integer)$q$, false);
+INSERT INTO amberx_admin.statements (name, body, answers) VALUES ('filePut', $q$INSERT INTO %1$I.amberx_files (id, name, folder, mime, kind, size, sha256, who, tags, state, meta, created_at, trashed_at) SELECT r.id, r.name, coalesce(r.folder, $2), coalesce(r.mime, $2), r.kind, r.size, coalesce(r.sha256, $2), coalesce(r.who, $2), coalesce(r.tags, jsonb_build_array()), r.state, coalesce(r.meta, jsonb_build_object()), coalesce(r.created_at, now()), r.trashed_at FROM jsonb_to_record($1::jsonb) AS r(id text, name text, folder text, mime text, kind text, size bigint, sha256 text, who text, tags jsonb, state text, meta jsonb, created_at timestamptz, trashed_at timestamptz) ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, folder = EXCLUDED.folder, mime = EXCLUDED.mime, kind = EXCLUDED.kind, size = EXCLUDED.size, sha256 = EXCLUDED.sha256, tags = EXCLUDED.tags, state = EXCLUDED.state, meta = EXCLUDED.meta, trashed_at = EXCLUDED.trashed_at$q$, false);
+INSERT INTO amberx_admin.statements (name, body, answers) VALUES ('fileGet', $q$SELECT id, name, folder, mime, kind, size, sha256, who, tags, state, meta, created_at, trashed_at FROM %1$I.amberx_files WHERE id = $1$q$, true);
+INSERT INTO amberx_admin.statements (name, body, answers) VALUES ('filesAll', $q$SELECT id, name, folder, mime, kind, size, sha256, who, tags, state, meta, created_at, trashed_at FROM %1$I.amberx_files ORDER BY created_at DESC, id LIMIT 20000$q$, true);
+INSERT INTO amberx_admin.statements (name, body, answers) VALUES ('fileDelete', $q$DELETE FROM %1$I.amberx_files WHERE id = $1$q$, false);
+INSERT INTO amberx_admin.statements (name, body, answers) VALUES ('fileUsage', $q$SELECT state, count(*) AS files, coalesce(sum(size), 0) AS bytes FROM %1$I.amberx_files GROUP BY state$q$, true);
+INSERT INTO amberx_admin.statements (name, body, answers) VALUES ('grantPut', $q$INSERT INTO %1$I.amberx_file_grants (file, grantee, who) VALUES ($1, $2, $3) ON CONFLICT (file, grantee) DO NOTHING$q$, false);
+INSERT INTO amberx_admin.statements (name, body, answers) VALUES ('grantGet', $q$SELECT file FROM %1$I.amberx_file_grants WHERE file = $1 AND grantee = $2$q$, true);
+INSERT INTO amberx_admin.statements (name, body, answers) VALUES ('grantDelete', $q$DELETE FROM %1$I.amberx_file_grants WHERE file = $1 AND grantee = $2$q$, false);
+INSERT INTO amberx_admin.statements (name, body, answers) VALUES ('grantsOf', $q$SELECT file, grantee, who, at FROM %1$I.amberx_file_grants ORDER BY file, grantee$q$, true);
 
 CREATE OR REPLACE FUNCTION amberx_admin.schema_for(p_owner text) RETURNS text
 LANGUAGE plpgsql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $fn$
@@ -146,6 +155,14 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $f
   SELECT o.owner FROM amberx_admin.owners o
 $fn$;
 
+CREATE OR REPLACE FUNCTION amberx_admin.make_files(p_schema text, p_role text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+  EXECUTE format('CREATE TABLE IF NOT EXISTS %I.amberx_files (id TEXT PRIMARY KEY CHECK (id ~ ''^[a-z0-9]{20,40}$''), name TEXT NOT NULL, folder TEXT NOT NULL DEFAULT '''', mime TEXT NOT NULL, kind TEXT NOT NULL, size BIGINT NOT NULL CHECK (size >= 0), sha256 TEXT NOT NULL DEFAULT '''', who TEXT NOT NULL DEFAULT '''', tags JSONB NOT NULL DEFAULT ''[]'', state TEXT NOT NULL CHECK (state IN (''uploading'', ''ready'', ''trashed'')), meta JSONB NOT NULL DEFAULT ''{}'', created_at TIMESTAMPTZ NOT NULL DEFAULT now(), trashed_at TIMESTAMPTZ)', p_schema);
+  EXECUTE format('CREATE TABLE IF NOT EXISTS %I.amberx_file_grants (file TEXT NOT NULL REFERENCES %I.amberx_files (id) ON DELETE CASCADE, grantee TEXT NOT NULL, who TEXT NOT NULL DEFAULT '''', at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (file, grantee))', p_schema, p_schema);
+  EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I.amberx_files, %I.amberx_file_grants TO %I', p_schema, p_schema, p_role);
+END $fn$;
+
 CREATE OR REPLACE FUNCTION amberx_admin.make_do(p_schema text, p_role text) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE t record; q text; src text := ''; login text; nl text := chr(10);
@@ -188,6 +205,7 @@ BEGIN
   EXECUTE format('GRANT USAGE, CREATE ON SCHEMA %I TO %I', s, r);
   EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I.amberx_settings, %I.amberx_rows, %I.amberx_docs TO %I', s, s, s, r);
   EXECUTE format('GRANT SELECT, INSERT ON %I.amberx_changes, %I.amberx_migrations TO %I', s, s, r);
+  PERFORM amberx_admin.make_files(s, r);
   PERFORM amberx_admin.make_do(s, r);
   RETURN QUERY SELECT s, r;
 END $fn$;
@@ -219,7 +237,7 @@ BEGIN
   PERFORM pg_advisory_xact_lock(hashtext('amberx_admin.owners'));
   SELECT o.schema_name, o.role_name INTO s, r FROM amberx_admin.owners o WHERE o.owner = p_owner;
   IF NOT FOUND THEN RETURN 0; END IF;
-  FOREACH t IN ARRAY ARRAY['amberx_settings', 'amberx_rows', 'amberx_docs', 'amberx_changes'] LOOP
+  FOREACH t IN ARRAY ARRAY['amberx_settings', 'amberx_rows', 'amberx_docs', 'amberx_changes', 'amberx_files', 'amberx_file_grants'] LOOP
     EXECUTE format('SELECT coalesce(jsonb_agg(to_jsonb(x)), ''[]''::jsonb) FROM %I.%I x', s, t) INTO part;
     dump := dump || jsonb_build_object(t, part);
     total := total + jsonb_array_length(part);
@@ -229,7 +247,7 @@ BEGIN
     extra := extra || jsonb_build_object(t, part);
     total := total + jsonb_array_length(part);
   END LOOP;
-  things := least(jsonb_array_length(dump -> 'amberx_settings'), 1) + jsonb_array_length(dump -> 'amberx_rows') + jsonb_array_length(dump -> 'amberx_docs');
+  things := least(jsonb_array_length(dump -> 'amberx_settings'), 1) + jsonb_array_length(dump -> 'amberx_rows') + jsonb_array_length(dump -> 'amberx_docs') + jsonb_array_length(dump -> 'amberx_files');
   IF total > 0 THEN
     INSERT INTO amberx_admin.backups (owner, reason, things, data, keep_until) VALUES (p_owner, 'uninstall', things, dump || jsonb_build_object('tables', extra), now() + interval '14 days');
   END IF;
@@ -246,10 +264,10 @@ BEGIN
   SELECT * INTO b FROM amberx_admin.backups k WHERE k.owner = p_owner AND k.restored_at IS NULL ORDER BY k.id DESC LIMIT 1 FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'amberx-db: there is no backup of "%" to restore', p_owner USING ERRCODE = '02000'; END IF;
   SELECT i.schema_name INTO s FROM amberx_admin.install(p_owner) i;
-  FOREACH t IN ARRAY ARRAY['amberx_settings', 'amberx_rows', 'amberx_docs', 'amberx_changes'] LOOP
+  FOREACH t IN ARRAY ARRAY['amberx_settings', 'amberx_rows', 'amberx_docs', 'amberx_changes', 'amberx_files', 'amberx_file_grants'] LOOP
     EXECUTE format('SELECT count(*) FROM %I.%I', s, t) INTO n;
     IF n > 0 AND t <> 'amberx_changes' THEN RAISE EXCEPTION 'amberx-db: "%" has data again; a backup is only restored into an empty schema', p_owner USING ERRCODE = '55000'; END IF;
-    EXECUTE format('INSERT INTO %I.%I SELECT * FROM jsonb_populate_recordset(NULL::%I.%I, $1) ON CONFLICT DO NOTHING', s, t, s, t) USING b.data -> t;
+    EXECUTE format('INSERT INTO %I.%I SELECT * FROM jsonb_populate_recordset(NULL::%I.%I, $1) ON CONFLICT DO NOTHING', s, t, s, t) USING coalesce(b.data -> t, '[]'::jsonb);
   END LOOP;
   FOR t IN SELECT jsonb_object_keys(b.data -> 'tables') LOOP
     IF to_regclass(format('%I.%I', s, t)) IS NULL THEN RAISE EXCEPTION 'amberx-db: table "%" of "%" is in the backup and not in the schema; make its tables first', t, p_owner USING ERRCODE = '55000'; END IF;
@@ -348,7 +366,7 @@ DO $boot$
 DECLARE login text := current_setting('amberx.login'); f text; o record;
 BEGIN
   INSERT INTO amberx_admin.meta (key, value) VALUES ('login', to_jsonb(login)) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, at = now();
-  INSERT INTO amberx_admin.meta (key, value) VALUES ('version', to_jsonb(2)) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, at = now();
+  INSERT INTO amberx_admin.meta (key, value) VALUES ('version', to_jsonb(3)) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, at = now();
   FOR f IN SELECT p.oid::regprocedure::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'amberx_admin' LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
   END LOOP;
@@ -357,6 +375,7 @@ BEGIN
   FOR o IN SELECT schema_name, role_name FROM amberx_admin.owners LOOP
     EXECUTE format('GRANT %I TO %I WITH INHERIT FALSE, SET TRUE', o.role_name, login);
     EXECUTE format('GRANT %I TO amberx_installer WITH INHERIT TRUE, SET TRUE', o.role_name);
+    PERFORM amberx_admin.make_files(o.schema_name, o.role_name);
     PERFORM amberx_admin.make_do(o.schema_name, o.role_name);
   END LOOP;
 END $boot$;

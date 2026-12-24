@@ -28,6 +28,14 @@
 #      by the console's update script; this never pulls)
 #      and /etc/cron.d/devconsole-land: every 5 minutes, the landing tick (deploy/devconsole-land.mjs --tick), which
 #      turns a landing asked in the selection matrix into a pull request and never merges anything itself
+#   7. runs the file service beside it (amberx-files@1, container `$NAME-files`, services/amberx-files/Dockerfile):
+#      the bytes of every app's and plugin's photos, videos and files, on a folder of this server mounted into that
+#      container only ($FILES_DIR, /var/lib/$NAME-files). It is on the internal `axf-data` network with no published
+#      port and no route from outside, read-only except for that folder, and shares one secret with the shell's host
+#      (made here, kept in the two env files). The shell's own container still has no volume. It is restarted only
+#      when the service itself changed, so an update of the shell does not cut an upload off.
+#      and /etc/cron.d/$NAME-files: every night, deploy/amberx-files-backup.sh (the records and the files together,
+#      the newest 7 kept in $FILES_BACKUPS as hard links: a file that did not change takes no room twice).
 # The old container keeps serving until the new image has built; a failed build changes nothing.
 #
 # Environment (names only; no value is ever written to the repo, the log, the image or the container's labels):
@@ -51,7 +59,8 @@
 # only reads DNS: it reports where $DOMAIN points and never changes a record.
 #
 # Roll back:
-#   docker rm -f devconsole; rm -f /etc/cron.d/devconsole /etc/cron.d/devconsole-land     ($STATE_DIR and the `amberx` database are kept)
+#   docker rm -f devconsole devconsole-files; rm -f /etc/cron.d/devconsole /etc/cron.d/devconsole-land /etc/cron.d/devconsole-files
+#   ($STATE_DIR, the `amberx` database and the files in /var/lib/devconsole-files are kept)
 set -euo pipefail
 
 DIR="${AXF_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
@@ -74,6 +83,12 @@ PG_ADMIN="${AXF_DATA_PG_ADMIN:-axf}"
 PG_ROLE="${DEVCONSOLE_PG_ROLE:-amberx}"
 PG_DATABASE="${DEVCONSOLE_PG_DATABASE:-amberx}"
 case "$PG_ROLE$PG_DATABASE" in *[!a-z0-9_]*) echo "DEVCONSOLE_PG_ROLE / DEVCONSOLE_PG_DATABASE are lower case letters, digits and _" >&2; exit 2 ;; esac
+FILES_NAME="$NAME-files"                                     # the file service (amberx-files@1), internal network only
+FILES_IMAGE="$FILES_NAME:latest"
+FILES_PORT=7311
+FILES_DIR="${DEVCONSOLE_FILES_DIR:-/var/lib/$FILES_NAME}"           # the bytes: mounted into the file service only
+FILES_BACKUPS="${DEVCONSOLE_FILES_BACKUPS:-/var/lib/$FILES_NAME-backups}"   # same disk as $FILES_DIR (hard links)
+FILES_ENV="$STATE_DIR/files-env"
 SANDBOX=0; [ "${AMBERX_SANDBOX:-}" != 1 ] || SANDBOX=1
 CRON="${DEVCONSOLE_CRON:-on}"
 LAND_LOG="${DEVCONSOLE_LAND_LOG:-/var/log/devconsole-land.log}"
@@ -98,7 +113,16 @@ build_key() {
   b="$(git -C "$DIR" rev-parse HEAD:framework/core 2>/dev/null || true)"
   c="$(git -C "$DIR" rev-parse HEAD:framework/schemas 2>/dev/null || true)"
   [ -n "$a" ] && [ -n "$b" ] && [ -n "$c" ] || return 0
-  printf '%s-%s\n' "$(printf '%s %s %s' "$a" "$b" "$c" | sha256sum | cut -c1-24)" "$(sha256sum "${BASH_SOURCE[0]}" | cut -c1-16)"
+  printf '%s-%s\n' "$(printf '%s %s %s %s' "$a" "$b" "$c" "$(git -C "$DIR" rev-parse HEAD:services/amberx-files 2>/dev/null || true)" | sha256sum | cut -c1-24)" "$(sha256sum "${BASH_SOURCE[0]}" | cut -c1-16)"
+}
+# What the running file service was built from: its own folder and the two files of the framework it is made of.
+files_key() {
+  local a b c
+  a="$(git -C "$DIR" rev-parse HEAD:services/amberx-files 2>/dev/null || true)"
+  b="$(git -C "$DIR" rev-parse HEAD:framework/core/amberx-files-service.ts 2>/dev/null || true)"
+  c="$(git -C "$DIR" rev-parse HEAD:framework/core/amberx-files.ts 2>/dev/null || true)"
+  [ -n "$a" ] && [ -n "$b" ] && [ -n "$c" ] || return 0
+  printf '%s %s %s' "$a" "$b" "$c" | sha256sum | cut -c1-24
 }
 KEY="$(build_key)"
 SHA="$(git -C "$DIR" rev-parse HEAD 2>/dev/null || true)"
@@ -180,6 +204,18 @@ fi
 # 1. The image. The running container is not touched until this has succeeded.
 say "Building $IMAGE"
 DOCKER_BUILDKIT=1 docker build -q -f "$DIR/apps/devconsole/Dockerfile" -t "$IMAGE" "$DIR" >/dev/null || die "docker build failed; the running container was left as it is."
+# The file service's image, when this checkout has one and it is not what runs already.
+FILES=0; FILES_KEY=""
+if [ -f "$DIR/services/amberx-files/Dockerfile" ]; then
+  FILES=1; FILES_KEY="$(files_key)"
+  FILES_HAVE="$(docker inspect -f '{{index .Config.Labels "axf.files.key"}}' "$FILES_NAME" 2>/dev/null || true)"
+  FILES_UP="$(docker inspect -f '{{.State.Running}}' "$FILES_NAME" 2>/dev/null || true)"
+  FILES_FRESH=0; [ "$FILES_UP" = true ] && [ -n "$FILES_KEY" ] && [ "$FILES_HAVE" = "$FILES_KEY" ] && FILES_FRESH=1
+  if [ "$FILES_FRESH" != 1 ]; then
+    say "Building $FILES_IMAGE"
+    DOCKER_BUILDKIT=1 docker build -q -f "$DIR/services/amberx-files/Dockerfile" -t "$FILES_IMAGE" "$DIR" >/dev/null || die "docker build of the file service failed; the running containers were left as they are."
+  fi
+fi
 
 # 2. The shell's own database, made once. The password is made here, goes to Postgres on stdin (never an argument)
 #    and is kept only in the env file. A re-run keeps the saved address and changes nothing in Postgres.
@@ -202,6 +238,12 @@ fi
 mkdir -p "$STATE_DIR"; chmod 700 "$STATE_DIR"
 axf_save_choice "$WALL_FILE" "$WALL"
 TRUST=0; [ "$WALL" = off ] || TRUST=1
+# The secret the shell's host and the file service share: made once, kept in the two env files and nowhere else.
+FILES_SECRET="$(axf_env_value "$ENV_FILE" AMBERX_FILES_SECRET)"
+if [ "$FILES" = 1 ] && [ "${#FILES_SECRET}" -lt 32 ]; then
+  FILES_SECRET="$(openssl rand -hex 32 2>/dev/null || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+  case "$FILES_SECRET" in *[!0-9a-f]*|"") die "Could not make the file service's secret." ;; esac
+fi
 (
   umask 077
   {
@@ -210,9 +252,15 @@ TRUST=0; [ "$WALL" = off ] || TRUST=1
     [ -z "$WALL_SECRET" ] || printf 'AMBERX_WALL_SECRET=%s\n' "$WALL_SECRET"
     printf 'AMBERX_TRUST_WALL=%s\nAMBERX_SHA=%s\nPORT=%s\nAMBERX_DOMAIN=%s\n' "$TRUST" "$SHA" "$PORT" "$DOMAIN"
     [ "$SANDBOX" != 1 ] || printf 'AMBERX_SANDBOX=1\n'
+    [ "$FILES" != 1 ] || printf 'AMBERX_FILES_URL=http://%s:%s\nAMBERX_FILES_SECRET=%s\n' "$FILES_NAME" "$FILES_PORT" "$FILES_SECRET"
   } > "$ENV_FILE.tmp"
+  [ "$FILES" != 1 ] || {
+    echo "# Written by deploy/install-devconsole.sh. Root only (0600): handed to the file service with --env-file."
+    printf 'AMBERX_FILES_SECRET=%s\nPORT=%s\nAMBERX_FILES_ROOT=/data\n' "$FILES_SECRET" "$FILES_PORT"
+  } > "$FILES_ENV.tmp"
 )
 chmod 600 "$ENV_FILE.tmp"; mv -f "$ENV_FILE.tmp" "$ENV_FILE"
+[ "$FILES" != 1 ] || { chmod 600 "$FILES_ENV.tmp"; mv -f "$FILES_ENV.tmp" "$FILES_ENV"; }
 
 # 4. The container: created on Coolify's network with its Traefik labels (and the wall in front of every path),
 #    joined to the data network, then started. Nothing in it can be written to.
@@ -236,10 +284,31 @@ if grep -q "amberx_admin" "$WALLS_SQL" 2>/dev/null; then
   psql_own -v "login=$PG_ROLE" >/dev/null < "$WALLS_SQL" \
     || die "Could not set up the schemas of the $PG_DATABASE database ($WALLS_SQL). Nothing in it was changed and the running container was left as it is."
   say "Database walls in place: every app and plugin in its own schema with its own role ($PG_DATABASE)."
-elif [ "$(printf '%s\n' "SELECT amberx_admin.ready();" | psql_own -At 2>/dev/null || true)" = 2 ]; then
+elif [ "$(printf '%s\n' "SELECT amberx_admin.ready();" | psql_own -At 2>/dev/null || echo 0)" -ge 2 ] 2>/dev/null; then
   printf '%s\n' "SELECT amberx_admin.unwall();" | psql_own >/dev/null \
     || die "This checkout predates the database walls and the shared tables could not be put back in $PG_DATABASE. Nothing in it was changed and the running container was left as it is."
   say "This checkout predates the database walls: the shared tables were put back for it ($PG_DATABASE)."
+fi
+
+# The file service (amberx-files@1): started before the shell, on the internal network only. Its one writable place
+# is the folder of files; the shell's container gets no volume. Left running when it is already what this checkout
+# holds, so an update of the shell does not cut an upload off.
+if [ "$FILES" = 1 ] && [ "$FILES_FRESH" != 1 ]; then
+  mkdir -p "$FILES_DIR" "$FILES_BACKUPS"; chmod 700 "$FILES_DIR" "$FILES_BACKUPS"
+  [ -n "${DEVCONSOLE_DRY:-}" ] || chown 1000:1000 "$FILES_DIR"       # the service runs as the image's `node` user
+  axf_stop_container "$FILES_NAME"
+  docker create --name "$FILES_NAME" --restart unless-stopped --network "$DATA_NET" --env-file "$FILES_ENV" \
+    --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --memory 1g --pids-limit 256 \
+    -v "$FILES_DIR:/data" -l "axf.service=$FILES_NAME" -l "axf.sha=$SHA" -l "axf.files.key=$FILES_KEY" "$FILES_IMAGE" >/dev/null \
+    || die "docker create of the file service failed. The shell was left as it is."
+  docker start "$FILES_NAME" >/dev/null || die "The file service did not start: docker logs $FILES_NAME"
+  FILES_OK=0
+  for _ in $(seq 1 30); do
+    if docker exec "$FILES_NAME" node -e "fetch('http://127.0.0.1:$FILES_PORT/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))" >/dev/null 2>&1; then FILES_OK=1; break; fi
+    sleep 1
+  done
+  [ "$FILES_OK" = 1 ] || die "The file service did not answer in 30s: docker logs $FILES_NAME. The shell was left as it is."
+  say "File service up ($FILES_NAME on $DATA_NET, files in $FILES_DIR)."
 fi
 
 axf_stop_container "$NAME"
@@ -257,6 +326,12 @@ if [ -d "$CRON_DIR" ] && [ "$CRON" != off ]; then
     printf '%s\n' "*/5 * * * * root flock -n /run/$NAME-land.lock $LAND_NODE $DIR/deploy/devconsole-land.mjs --tick >> $LAND_LOG 2>&1" > "$CRON_DIR/$NAME-land"
     chmod 644 "$CRON_DIR/$NAME-land"
   fi
+fi
+# The nightly backup of the file store: the records and the files together (deploy/amberx-files-backup.sh). The
+# sandbox has it too, of its own files and its own database.
+if [ -d "$CRON_DIR" ] && [ "$FILES" = 1 ] && [ -f "$DIR/deploy/amberx-files-backup.sh" ]; then
+  printf '%s\n' "30 3 * * * root AMBERX_FILES_VOLUME=$FILES_DIR AMBERX_FILES_BACKUPS=$FILES_BACKUPS AMBERX_FILES_DUMP_CMD='docker exec $DB pg_dump -U $PG_ADMIN -d $PG_DATABASE' bash $DIR/deploy/amberx-files-backup.sh >> /var/log/$FILES_NAME-backup.log 2>&1" > "$CRON_DIR/$FILES_NAME"
+  chmod 644 "$CRON_DIR/$FILES_NAME"
 fi
 
 # 6. Health (with its database), who gets in, then the deploy log.

@@ -16,6 +16,9 @@
  *   - install, uninstall (a plugin alone; an app with its plugins), the backup and the restore do not do what they say
  *   - the move of the three shared tables loses, adds or changes a row, or a move that fails changes anything
  *   - a second database in the same Postgres (the sandbox's) does not work the same way, or reaches the first
+ *   - a file's record (amberx-files@1) is not a row in its owner's own schema, can be read across with raw SQL, is
+ *     not in the backup an uninstall makes, or does not come back with its bytes on a restore; or a schema made
+ *     before files existed does not get its file tables
  *   - anything is changed in another database of the same Postgres (the old console's)
  *
  * Where Postgres comes from (names only; no value is printed):
@@ -23,6 +26,12 @@
  *   nothing set       a throwaway `postgres:16-alpine` container is started with docker and removed afterwards
  */
 import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createAmberxFiles } from '../../../framework/core/amberx-files';
+import { areaOf, createFilesService } from '../../../framework/core/amberx-files-service';
+import { nodeVolume } from '../../../services/amberx-files/volume';
 import { createServer } from 'node:net';
 import { randomBytes } from 'node:crypto';
 import { APP_FRAME, createAppRegistry } from '../../../framework/core/amberx-apps';
@@ -469,6 +478,56 @@ async function main() {
     check('the sandbox\'s login cannot take a role of the live database', await (async () => { const r = await roleOf(live, A); return (await codeOf(() => sandbox.pool.query(`SET ROLE "${r}"`))) === 'threw:42501'; })());
     const liveKeys = await db.keys(A);
     check('uninstalling in the sandbox leaves the live database as it is', (await sdb.uninstall(A)) === 1 && !(await roleThere(sRole)) && await roleThere(await roleOf(live, A)) && same(await db.keys(A), liveKeys) && (await sdb.restore(A)) === 1);
+
+    /* ---------------- files (amberx-files@1): the record in the owner's schema, the bytes on a volume ---------------- */
+    {
+      const FA = 'apps/filesa';
+      const FB = 'plugins/filesb';
+      const dir = mkdtempSync(join(tmpdir(), 'amberx-walls-files-'));
+      try {
+        const secret = randomBytes(24).toString('hex');
+        const service = createFilesService({ volume: nodeVolume(dir), secret, floorBytes: 0 });
+        const files = createAmberxFiles({ db: sdb, service: (req) => service.handle(req), secret });
+        const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0]), randomBytes(5000)]);
+        const fa = files.of(FA);
+        const fb = files.of(FB);
+        const f = await fa.put({ name: 'photo.jpg', bytes: jpeg, folder: 'Trips', tags: ['beach'], by: 'brett' });
+        const row = (await sandbox.rows(`SELECT * FROM "${ownerSchema(FA)}".amberx_files`))[0];
+        check('a file\'s record is a row in its owner\'s own schema: name, type, size, checksum, who, when, folder, tags', row?.id === f.id && row.name === 'photo.jpg' && row.mime === 'image/jpeg' && Number(row.size) === jpeg.length && row.sha256 === f.checksum && row.who === 'brett' && row.folder === 'Trips' && same(row.tags, ['beach']) && row.state === 'ready' && row.created_at instanceof Date);
+        check('its bytes are not in Postgres: no column of the schema holds bytes', (await sandbox.rows("SELECT 1 FROM information_schema.columns WHERE table_schema LIKE 'ax\\_%' AND data_type = 'bytea'")).length === 0 && readFileSync(join(dir, 'areas', areaOf(FA), f.id, 'orig')).equals(jpeg));
+        await fb.put({ name: 'other.jpg', bytes: jpeg });
+        check('another owner asked for the file records with raw SQL is refused by Postgres', await codeOf(() => sdb.run(FB, `SELECT * FROM "${ownerSchema(FA)}".amberx_files`)) === DENIED && await codeOf(() => sdb.run(FA, `SELECT * FROM "${ownerSchema(FB)}".amberx_files`)) === DENIED
+          && await codeOf(() => sdb.run(FB, `SELECT * FROM "${ownerSchema(FA)}".amberx_file_grants`)) === DENIED && await codeOf(() => sdb.run(FB, `DELETE FROM "${ownerSchema(FA)}".amberx_files`)) === DENIED && await codeOf(() => sandbox.pool.query(`SELECT * FROM "${ownerSchema(FA)}".amberx_files`)) === 'threw:42501');
+        check('through the store another owner finds nothing', (await fb.get(f.id)) === null && (await fb.list()).length === 1 && (await fa.list()).length === 1);
+        check('an owner reads its own file records under its own role', (await sdb.run(FA, 'SELECT name FROM amberx_files'))[0]?.name === 'photo.jpg');
+        const u = await fa.usage();
+        check('use is summed by Postgres per state', u.files === 1 && u.bytes === jpeg.length && u.trashBytes === 0 && u.total === jpeg.length);
+        check('a bad record is refused by the table itself', await codeOf(() => sdb.files.write(FA, 'filePut', [JSON.stringify({ id: '../x', name: 'x', folder: '', mime: '', kind: 'other', size: 1, sha256: '', who: '', tags: [], state: 'ready', meta: {} }), ''])) === 'failed:23514'
+          && await codeOf(() => sdb.files.write(FA, 'filePut', [JSON.stringify({ id: 'a'.repeat(26), name: 'x', folder: '', mime: '', kind: 'other', size: 1, sha256: '', who: '', tags: [], state: 'made-up', meta: {} }), ''])) === 'failed:23514');
+        await fa.grant(f.id, FB, 'brett');
+        check('a grant is a row in the owner\'s schema, and opens that one file', (await sandbox.rows(`SELECT grantee, who FROM "${ownerSchema(FA)}".amberx_file_grants`))[0]?.grantee === FB && (await fb.shared(FA).get(f.id)).name === 'photo.jpg');
+        const t = await fa.put({ name: 'old.jpg', bytes: jpeg });
+        await fa.delete(t.id);
+        check('the trash is a state of the record, with its time', (await fa.usage()).trashFiles === 1 && (await sandbox.rows(`SELECT trashed_at FROM "${ownerSchema(FA)}".amberx_files WHERE id = $1`, [t.id]))[0]?.trashed_at instanceof Date);
+
+        // uninstall: the records are in the backup, the bytes set aside; a restore brings both back
+        const things = await sdb.uninstall(FA);
+        const backup = (await sandbox.rows(`SELECT data FROM ${DB_ADMIN.schema}.backups WHERE owner = $1 ORDER BY id DESC LIMIT 1`, [FA]))[0]?.data;
+        check('an uninstall backs the file records up with the rest, then the schema goes', things === 2 && backup?.amberx_files?.length === 2 && backup?.amberx_file_grants?.length === 1 && !(await schemas(sandbox)).includes(ownerSchema(FA)));
+        check('and the bytes are set aside, not deleted', !existsSync(join(dir, 'areas', areaOf(FA))) && readdirSync(join(dir, 'retired')).length === 1);
+        check('the other owner\'s files are as they were', (await fb.list()).length === 1 && await codeOf(() => fb.shared(FA).get(f.id)) !== 'ok');
+        check('a restore brings the records, the grant and the bytes back together', (await sdb.restore(FA)) === 2 && (await fa.get(f.id))?.checksum === f.checksum && (await fa.list({ trash: true }))[0]?.id === t.id && (await fb.shared(FA).get(f.id)).id === f.id
+          && readFileSync(join(dir, 'areas', areaOf(FA), f.id, 'orig')).equals(jpeg) && same(await files.admin.orphans(), { orphans: [], missing: [] }));
+
+        // a schema made before files existed gets its tables when the set-up runs again
+        await sandbox.admin.query(`DROP TABLE "${ownerSchema(PA)}".amberx_file_grants, "${ownerSchema(PA)}".amberx_files`);
+        check('without its file tables an owner cannot keep a file', await codeOf(() => sdb.files.read(PA, 'filesAll', [])) !== 'ok');
+        await sandbox.bootstrap();
+        const late = await files.of(PA).put({ name: 'late.jpg', bytes: jpeg });
+        check('the set-up run again gives every schema its file tables, and keeps what the others had', late.state === 'ready' && (await fa.list()).length === 1 && (await sdb.table(PA, 'exports').get('e1')) !== null && Number((await sandbox.rows(`SELECT ${DB_ADMIN.schema}.ready() AS v`))[0].v) === DB_SCHEMA_VERSION);
+        files.dispose();
+      } finally { rmSync(dir, { recursive: true, force: true }); }
+    }
 
     /* ---------------- the old console's database ---------------- */
     check('nothing in another database of the same Postgres was touched', (await fingerprint()) === otherBefore);

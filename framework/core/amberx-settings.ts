@@ -74,14 +74,21 @@ export interface AppSettingsValues {
 export interface PresetTheme { id: string; name: string; caption: string }
 
 /** Something on the screen that is pressed: the registered command it runs, and where it is addressed. */
-export interface SettingsAction { id: string; label: string; hint?: string; command: string; args: Record<string, unknown>; address: string }
+export interface SettingsAction {
+  id: string; label: string; hint?: string; command: string; args: Record<string, unknown>; address: string;
+  /** it removes something: the first press says this and arms it, the second runs the command with `confirm` */
+  confirm?: string;
+  /** a press picks a file first; the command starts its upload (amberx-files@1) and a port sends the pieces */
+  file?: true;
+}
 export interface SettingsOption extends SettingsAction { on: boolean }
 
 export interface SettingsItem {
   key: string;
   label: string;
   hint: string;
-  kind: 'switch' | 'choice';
+  /** `info` is words (and buttons); `list` is rows of words, each with its buttons */
+  kind: 'switch' | 'choice' | 'info' | 'list';
   /** the level it shows from */
   level: SettingsLevel;
   /** whether it shows at the level picked; one that does not is listed apart, under "More settings" */
@@ -94,6 +101,10 @@ export interface SettingsItem {
   options?: SettingsOption[];
   /** set while it cannot be changed, with the reason; a port greys it out and shows the note */
   locked?: string;
+  /** info and list: what can be pressed beside it */
+  actions?: SettingsAction[];
+  /** list: its rows */
+  rows?: Array<{ id: string; label: string; text: string; actions: SettingsAction[] }>;
 }
 
 export interface SettingsSection { id: string; label: string; settings: SettingsItem[]; reset?: SettingsAction }
@@ -209,7 +220,10 @@ export function appSettingsScreen(
 
 /* ================================================================== the settings of every app */
 
-export function createAppSettings(o: { shell: AmberxShell; assets?: LookAssets; presets?: readonly string[]; store?: ShellStoreSource }): AppSettings {
+/** Sections other parts of the framework add to every app's settings screen (the file store's Files), after Appearance. */
+export type AppSettingsSections = (app: ShellApp, shown: (level: SettingsLevel) => boolean) => Promise<SettingsSection[]>;
+
+export function createAppSettings(o: { shell: AmberxShell; assets?: LookAssets; presets?: readonly string[]; store?: ShellStoreSource; sections?: AppSettingsSections }): AppSettings {
   const { shell } = o;
   // the shell's engines, never a copy: the levels are the framework's, phrases are cleaned the way the shell cleans them
   const { SETTINGS_LEVELS, SETTINGS_LEVEL_LABEL, SETTINGS_LEVEL_HINT, settingsLevelOf } = shell.engines.get('settingsui');
@@ -278,7 +292,16 @@ export function createAppSettings(o: { shell: AmberxShell; assets?: LookAssets; 
     else if ((await s.value(APP_SETTINGS_DOC, null)) !== null) await s.delete(APP_SETTINGS_DOC);
   };
 
-  const screenOf = (app: ShellApp, v: AppSettingsValues) => appSettingsScreen(app, v, presets, open.has(app.id), levels);
+  const plain = (app: ShellApp, v: AppSettingsValues) => appSettingsScreen(app, v, presets, open.has(app.id), levels);
+  /** The screen with the sections others add (only while it shows: they ask the store and its service). */
+  const screenOf = async (app: ShellApp, v: AppSettingsValues): Promise<AppSettingsScreen> => {
+    const screen = plain(app, v);
+    if (!o.sections || !open.has(app.id)) return screen;
+    const rank = (l: SettingsLevel) => levels.findIndex((x) => x.id === l);
+    let extra: SettingsSection[] = [];
+    try { extra = await o.sections(app, (l) => rank(v.level) >= levels.length - 1 || rank(l) <= rank(v.level)); } catch { extra = []; }
+    return { ...screen, sections: [screen.sections[0]!, ...extra, ...screen.sections.slice(1)] };
+  };
 
   /* ---------------- commands ---------------- */
 
@@ -299,7 +322,7 @@ export function createAppSettings(o: { shell: AmberxShell; assets?: LookAssets; 
     const next = patch(await values(app.id));
     await write(app.id, next);
     ctx.emit(APP_SETTINGS_EVENT, { app: app.id, values: next });
-    return { app: app.id, settings: screenOf(app, next) };
+    return { app: app.id, settings: await screenOf(app, next) };
   };
   const yes = (v: unknown, fallback: boolean): boolean => {
     if (typeof v === 'boolean') return v;
@@ -326,7 +349,7 @@ export function createAppSettings(o: { shell: AmberxShell; assets?: LookAssets; 
         const r = await shell.run('amberx.open', { app: app.id });
         if (!r.ok) throw new ShellError(r.code, r.message);
         open.add(app.id);
-        return { app: app.id, settings: screenOf(app, await values(app.id)) };
+        return { app: app.id, settings: await screenOf(app, await values(app.id)) };
       },
     },
     {
@@ -335,7 +358,7 @@ export function createAppSettings(o: { shell: AmberxShell; assets?: LookAssets; 
       run: async (args) => {
         const app = target(args.app ?? args.words);
         open.delete(app.id);
-        return { app: app.id, settings: screenOf(app, await values(app.id)) };
+        return { app: app.id, settings: await screenOf(app, await values(app.id)) };
       },
     },
     {
@@ -422,7 +445,7 @@ export function createAppSettings(o: { shell: AmberxShell; assets?: LookAssets; 
       const have = new Set(windows.map((w) => w.app));
       for (const id of [...open]) if (!have.has(id)) open.delete(id);
       const out: Record<string, AppSettingsScreen> = {};
-      for (const app of apps()) if (have.has(app.id)) out[app.id] = screenOf(app, await values(app.id));
+      for (const app of apps()) if (have.has(app.id)) out[app.id] = await screenOf(app, await values(app.id));
       return out;
     },
     skins: async () => {

@@ -82,15 +82,17 @@ check('the reading catches a file write', STORES_RE.test(`fs.${'write'}FileSync(
 const schemaFile: string = fs.readFileSync(path.join(here, DB_SCHEMA_FILE), 'utf8');
 check(`${DB_SCHEMA_FILE} is the schema the code makes`, schemaFile === schemaSql(), 'regenerate it from schemaSql()');
 // every owner gets a schema of its own (made by the installer's function); these are the tables each one holds
-const tablesMade = [...schemaFile.matchAll(/CREATE TABLE %I\.(\w+) \(/g)].map((m) => m[1]);
-check('every owner\'s schema holds the five tables and no other', same([...tablesMade].sort(), Object.values(DB_TABLES).sort()), tablesMade.join(', '));
+const tablesMade = [...schemaFile.matchAll(/CREATE TABLE (?:IF NOT EXISTS )?%I\.(\w+) \(/g)].map((m) => m[1]);
+check('every owner\'s schema holds its seven tables and no other', same([...tablesMade].sort(), Object.values(DB_TABLES).sort()), tablesMade.join(', '));
 check('the set-up is one transaction and may run again', AMBERX_DB_SCHEMA.length === 1 && AMBERX_DB_SCHEMA[0]!.startsWith('BEGIN;') && AMBERX_DB_SCHEMA[0]!.trimEnd().endsWith('COMMIT;') && !/^CREATE (?!OR REPLACE |SCHEMA IF NOT EXISTS |TABLE IF NOT EXISTS |INDEX IF NOT EXISTS )/m.test(schemaFile), /^CREATE (?!OR REPLACE |SCHEMA IF NOT EXISTS |TABLE IF NOT EXISTS |INDEX IF NOT EXISTS ).*$/m.exec(schemaFile)?.[0] ?? '');
 for (const t of [DB_TABLES.settings, DB_TABLES.rows, DB_TABLES.docs]) {
   const ddl = schemaFile.split('\n').find((l) => l.includes(`CREATE TABLE %I.${t} (`)) ?? '';
   check(`${t}: every row is under its owner, and only its schema's owner`, /\bowner TEXT NOT NULL CHECK \(owner = %L\)/.test(ddl) && /PRIMARY KEY \(owner, /.test(ddl), ddl);
 }
 // the change log and the migration numbers have no owner column: the schema they sit in is the owner
-const OWNERLESS: string[] = [DB_TABLES.changes, DB_TABLES.migrations];
+// (the file records and their grants too: amberx-files@1 keeps a file's record in its owner's schema, never its bytes)
+const OWNERLESS: string[] = [DB_TABLES.changes, DB_TABLES.migrations, DB_TABLES.files, DB_TABLES.grants];
+check('a file\'s record has no column for its bytes: they are never in Postgres', !/bytea/i.test(schemaFile) && /amberx_files \(id TEXT PRIMARY KEY/.test(schemaFile));
 for (const [name, text] of Object.entries(AMBERX_SQL)) {
   check(`statement ${name}: its own tables only, by owner, values as parameters`, Object.values(DB_TABLES).some((t) => text.includes(` ${t} `)) && (/\bowner = \$1\b|VALUES \(\$1, /.test(text) || OWNERLESS.some((t) => text.includes(` ${t} `))) && !/'/.test(text) && !/\b\w+\.amberx_/.test(text), text);
 }
@@ -154,7 +156,7 @@ function postgres(o: { ready?: boolean } = {}) {
 check('every statement of the database is one the stand-in knows', await (async () => {
   const pg = postgres();
   // the change log and the real tables an owner declares are tested against a real Postgres (db-walls.test.ts)
-  for (const [name, text] of Object.entries(AMBERX_SQL)) if (!['sharedSet', 'changesOf', 'migrationsOf', 'migrationPut'].includes(name)) await pg.inner.query(text, ['plugins/x', '{}', '{}', '{}'].slice(0, (text.match(/\$\d/g) ?? []).reduce((n, p) => Math.max(n, Number(p.slice(1))), 0)));
+  for (const [name, text] of Object.entries(AMBERX_SQL)) if (!['sharedSet', 'changesOf', 'migrationsOf', 'migrationPut'].includes(name) && !/^(?:file|grant)/.test(name)) await pg.inner.query(text, ['plugins/x', '{}', '{}', '{}'].slice(0, (text.match(/\$\d/g) ?? []).reduce((n, p) => Math.max(n, Number(p.slice(1))), 0)));
   return true;
 })());
 
@@ -169,7 +171,7 @@ check('every statement of the database is one the stand-in knows', await (async 
   check('before the installer set the database up a save fails (and says so)', await codeOf(() => notSetUp.settings('plugins/a').set('x', 1)) === 'failed' && await codeOf(() => notSetUp.migrate()) === 'failed');
   await db.migrate();
   await db.migrate();
-  check('migrate checks the set-up, makes nothing itself and may run again', pg.sent.length === 0 && DB_SCHEMA_VERSION === 2);
+  check('migrate checks the set-up, makes nothing itself and may run again', pg.sent.length === 0 && DB_SCHEMA_VERSION === 3);
   check('a statement sent without an owner\'s role is refused', await codeOf(() => pg.sql.query(AMBERX_SQL.settingsAll, ['plugins/a'])) !== 'ok' && await codeOf(() => pg.sql.query(AMBERX_SQL.rowPut, ['plugins/a', 't', 'i', '{}'])) !== 'ok' && pg.sent.length === 0);
 
   const a = db.settings('plugins/a');

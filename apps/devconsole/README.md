@@ -226,6 +226,56 @@ removes its rows. Which settings screen is open is the running shell's, like its
 Not in this step: a plugin's own settings as further sections of its app's screen (they answer to
 "<plugin> settings" as before), and the level editor.
 
+## Files
+
+One place for photos, videos and files (amberx-files@1), for every app and plugin. A file is a record in Postgres,
+in its owner's own schema (name, type, size, checksum, who, when, folder, tags), and its bytes on a storage volume
+behind the file service (`services/amberx-files`, container `devconsole-files`, internal network only). This
+container still has no volume: pieces and files pass through it as streams.
+
+- **Walled off.** An app's files are `apps/<id>`'s, each plugin's are `plugins/<id>`'s. A plugin is handed its own
+  (`ctx.files`) and cannot name another owner. Every request to the service carries an access signed for one owner,
+  one file and one use; the service works out where the bytes are from that access and refuses anything else (403).
+  Sharing is a grant for one file to one owner (`grant` / `shared` / `revoke`).
+- **Big files.** An upload goes up in 4 MB pieces (`amberx.files.upload.begin` answers where; `PUT
+  /api/files/<access>?offset=N`). A piece that did not arrive is asked about (`amberx.files.upload.resume` says how
+  much is there) and the upload carries on. A file is read whole or in parts (`Range`), so a video plays without
+  being fetched whole.
+- **Types.** What a file is comes from its content. A file that says it is a photo, a video, sound or a PDF and is
+  not is refused. Only pictures, video and sound go out as what they are; everything else is a download, always
+  with `nosniff` and a sandbox, so nothing uploaded runs or shows as a page.
+- **Small versions.** A photo gets a 320 px and a 1600 px version, a video two stills; made once, kept. The original
+  is never changed.
+- **Room.** An app and its plugins share a limit (10 GB until set), the server keeps room free (20 GB until set) and
+  an upload that would break either is refused with the reason. A warning is told once when an app or the whole
+  store passes the level set (80 % until set).
+- **Trash.** A deleted file stays 30 days, then goes. Uninstalling an app takes its files with it: the records are
+  in the uninstall's backup, the bytes are set aside for the same 14 days and come back with a restore.
+- **Files nobody refers to** (bytes with no record) are listed and never removed by themselves.
+- **Backups.** Every night the records and the files are backed up together (`deploy/amberx-files-backup.sh`).
+
+The **Files** section is in every app's settings: how much the app uses of its limit, Upload, the limit, the biggest
+files, the trash, the warning level; from the Developer level the server's room, the room kept free, the warnings
+and the files nobody refers to.
+
+| Say | Command |
+| --- | --- |
+| "how much space do files use" | `amberx.files.usage` |
+| "show the files of notes" / "show the trash" | `amberx.files.list` / `amberx.files.trash` |
+| "delete the file <name>" / "restore the file <name>" | `amberx.files.delete` / `amberx.files.restore` |
+| "empty the trash", then "confirm empty the trash" | `amberx.files.trash.empty` |
+| "set the file limit to 5 gigabytes for notes" | `amberx.files.limit` |
+| "warn me about files at 90 percent" | `amberx.files.warn` |
+| "keep 30 gigabytes free" | `amberx.files.reserve` |
+| "which files does nobody refer to" | `amberx.files.orphans` |
+| "show the file warnings" | `amberx.files.warnings` |
+
+By REST and MCP the same commands, and also `amberx.files.get`, `.link` (a link that runs out: 5 minutes unless
+said, 7 days at most), `.upload.begin` / `.upload.resume` / `.upload.finish`, `.update`, `.purge`, `.share` /
+`.unshare` / `.shares`, `.orphans.remove`, `.warnings.clear`, `.sweep`.
+
+Not moved here: the old console's files, the gallery and Media Drop (a build of its own).
+
 ## Edit mode
 
 Flip it on (the dock's **Edit** button, or say "edit mode"), tap any piece of an open app's screen and change it right
@@ -421,6 +471,10 @@ rows through `amberx_rows`, `amberx_settings` and `amberx_docs`, now views over 
 `_claude/builds/reports/db-walls.md`. The container has no volume and a read-only file system. The
 database address and the wall secret are in a root-only env file on the VPS (`/etc/devconsole/env`), never in the
 repo or the image.
+
+The one thing that is not a row: the bytes of photos, videos and files (see Files). Their records are rows like
+everything else; the bytes are on the file service's own folder on the server (`/var/lib/devconsole-files`), never
+in this container. The secret the two share is in the same root-only env files.
 
 ## Run
 
