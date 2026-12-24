@@ -120,7 +120,7 @@ function world(o: { previewer?: FilePreviewer | null; family?: (owner: string) =
   const clock = { ms: Date.parse('2026-12-24T12:00:00Z') };
   vol.state.now = () => clock.ms;
   const previews: string[] = [];
-  const previewer: FilePreviewer = async ({ src, kind, out }) => {
+  const previewer: FilePreviewer = async ({ kind, out }) => {
     for (const x of out) { previews.push(`${kind}:${x.path.join('/')}`); await vol.v.append(x.path, 0, withHead([0xff, 0xd8, 0xff], 64 + x.side), 1e9); }
     return { made: out.map(() => true), width: 4000, height: 3000, ...(kind === 'video' ? { duration: 12.5 } : {}) };
   };

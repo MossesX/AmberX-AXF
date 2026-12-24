@@ -22,7 +22,7 @@
  */
 import {
   AMBERX_DB_SCHEMA, AMBERX_SQL, AmberxDbError, DB_FRAME, DB_SCHEMA_FILE, DB_SCHEMA_VERSION, DB_SETTINGS_PATH, DB_TABLES, DB_TABLES_DIR,
-  createAmberxDb, placeOf, schemaSql, type AmberxSql,
+  createAmberxDb, placeOf, schemaSql,
 } from './amberx-db';
 import { standInWalls } from './amberx-db-standin';
 import { DESKTOP_DOC } from './amberx-desktop';
