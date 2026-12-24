@@ -47,7 +47,8 @@
   border-radius: var(--fx-radius-lg);
   text-align: center;
 }
-.amberx-tile[data-fx-row]:hover .amberx-art { transform: translateY(calc(var(--fx-border-w) * -2)); box-shadow: var(--fx-shadow-lg); }
+/* the lift is for a pointer that hovers: on a touch screen a hover sticks after the tap */
+@media (hover: hover) { .amberx-tile[data-fx-row]:hover .amberx-art { transform: translateY(calc(var(--fx-border-w) * -2)); box-shadow: var(--fx-shadow-lg); } }
 .amberx-tile[data-fx-row]:active .amberx-art { transform: scale(0.94); }
 .amberx-tile__label {
   display: -webkit-box;
@@ -104,6 +105,7 @@
 /* ------------------------------------------------------------------ the dock: floats at the bottom, icons only */
 
 .amberx-dockrow {
+  flex: none;
   display: flex;
   justify-content: center;
   padding: var(--fx-dens-gap-md) var(--fx-dens-gap-lg) max(var(--fx-dens-gap-xl), var(--fx-safe-bottom));
@@ -115,9 +117,9 @@
   display: flex;
   align-items: flex-end;
   gap: var(--fx-dens-gap-lg);
+  flex-wrap: nowrap;
+  min-width: 0;
   max-width: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
   padding: var(--fx-dens-gap-lg) var(--fx-dens-gap-xl) var(--fx-dens-gap-sm);
   border-radius: calc(var(--amberx-tile) * 0.5);
   border: var(--fx-border-w) solid var(--fx-border);
@@ -127,10 +129,24 @@
   box-shadow: var(--fx-shadow-lg);
 }
 :where([data-fx-narrow]) .amberx-dock { --amberx-tile: calc(var(--fx-size-button-height) * 1.6); gap: var(--fx-dens-gap-md); }
-.amberx-dock__group { display: flex; align-items: flex-end; gap: inherit; }
-.amberx-dock__sep { align-self: stretch; width: var(--fx-border-w); margin: var(--fx-dens-gap-xs) var(--fx-dens-gap-2xs) var(--fx-dens-gap-lg); background: var(--fx-border); }
+.amberx-dock__group { display: flex; flex: none; flex-wrap: nowrap; align-items: flex-end; gap: inherit; }
+/* one row, always: when the apps do not all fit, they scroll sideways (snapping to an app) and Desktop, Edit and Skins
+   stay put. The room above the row is the scroller's own, so a lifted tile is not clipped. */
+.amberx-dock__apps {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  margin-block-start: calc(var(--fx-dens-gap-lg) * -1);
+  padding-block-start: var(--fx-dens-gap-lg);
+}
+.amberx-dock__apps::-webkit-scrollbar { display: none; }
+.amberx-dock__apps > .amberx-dock__item { scroll-snap-align: center; }
+.amberx-dock__sep { flex: none; align-self: stretch; width: var(--fx-border-w); margin: var(--fx-dens-gap-xs) var(--fx-dens-gap-2xs) var(--fx-dens-gap-lg); background: var(--fx-border); }
 .amberx-dock__item[data-fx-row] { flex-direction: column; align-items: center; gap: var(--fx-dens-gap-xs); flex: none; }
-.amberx-dock__item[data-fx-row]:hover .amberx-art { transform: translateY(calc(var(--fx-border-w) * -3)) scale(1.06); }
+@media (hover: hover) { .amberx-dock__item[data-fx-row]:hover .amberx-art { transform: translateY(calc(var(--fx-border-w) * -3)) scale(1.06); } }
 .amberx-dock__item[data-fx-row]:active .amberx-art { transform: scale(0.92); }
 .amberx-dock__item[aria-pressed='true'] .amberx-art[data-tone='system'] { color: var(--fx-accent-text); background: var(--fx-accent); box-shadow: var(--fx-shadow-sm); }
 /* which apps are open: a dot under each, wider and in the accent for the one on top */
@@ -161,6 +177,9 @@
 .amberx-light--close[data-fx-row] { background: var(--fx-danger); }
 .amberx-light--min[data-fx-row] { background: var(--fx-warning); }
 .amberx-light--max[data-fx-row] { background: var(--fx-success); }
+/* back to the desktop, on a window that fills the screen */
+.amberx-light--home[data-fx-row] { background: var(--fx-accent); }
+.amberx-lights:hover .amberx-light--home, .amberx-light--home:focus-visible { color: var(--fx-accent-text); }
 .amberx-light > .fx-icon { width: 70%; height: 70%; }
 .amberx-light--min::before, .amberx-light--max::before { content: ''; position: absolute; inset: 0; margin: auto; }
 .amberx-light--min::before { width: 55%; height: calc(var(--fx-border-w) * 1.6); background: currentColor; }
@@ -168,7 +187,6 @@
 /* the glyphs show when the pointer is over the lights, or always on a touch screen */
 .amberx-lights:hover .amberx-light, .amberx-light:focus-visible { color: var(--fx-bg); }
 @media (hover: none) { .amberx-light[data-fx-row] { color: var(--fx-bg); } }
-@media (pointer: coarse) { .amberx-light[data-fx-row] { width: calc(var(--fx-font-size) * 1.6); height: calc(var(--fx-font-size) * 1.6); } }
 
 /* an app with no screen of its own yet: its tile, its name and what it answers to, in the middle of the window */
 .amberx-blank { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--fx-dens-gap-lg); text-align: center; min-height: 100%; padding: var(--fx-dens-gap-3xl) var(--fx-dens-gap-xl); }
@@ -177,3 +195,54 @@
 /* the two lists of the grid (installed, on offer) lay their tiles straight into it */
 .amberx-icons__list { display: contents; }
 .amberx-icons__cell { display: flex; justify-content: center; width: 100%; min-width: 0; }
+
+/* ------------------------------------------------------------------ a phone, and any touch screen
+   An open app fills the screen above the dock (the shell maximizes a window the screen is too small for; the dock is
+   a row of its own under the room windows get, so it covers nothing). The window controls are icons in a box big
+   enough for a finger, the same size as a dock tile, and the first of them goes back to the desktop. The same rules
+   hold inside a tab of the Android console app: they key off the look's narrow viewport and the pointer, never the
+   browser. */
+
+/* the windows have a layer of their own beside the desktop, so the size is said on the controls themselves */
+.amberx-lights, .amberx-winbtns { --amberx-tap: calc(var(--fx-size-button-height) * 1.6); }
+
+:where([data-fx-narrow]) #amberx-windows .fx-window__title { gap: var(--fx-dens-gap-sm); padding: var(--fx-dens-gap-sm) var(--fx-dens-gap-md); cursor: default; }
+:where([data-fx-narrow]) .amberx-titlebar { padding-inline-start: var(--fx-dens-gap-md); }
+:where([data-fx-narrow]) .amberx-titlebar .amberx-art { --amberx-tile: calc(var(--fx-font-size) * 1.8); }
+/* a window that fills a phone has no smaller size to go back to */
+:where([data-fx-narrow]) .amberx-light--max { display: none; }
+
+:where([data-fx-narrow]) .amberx-lights, :where([data-fx-narrow]) .amberx-winbtns { gap: 0; }
+:where([data-fx-narrow]) .amberx-lights .amberx-light[data-fx-row] {
+  width: var(--amberx-tap);
+  height: var(--amberx-tap);
+  border-radius: var(--fx-radius-md);
+  color: var(--fx-text);
+  background: transparent;
+  box-shadow: none;
+}
+:where([data-fx-narrow]) .amberx-lights .amberx-light--close[data-fx-row] { color: var(--fx-danger); }
+:where([data-fx-narrow]) .amberx-lights .amberx-light[data-fx-row]:active { background: color-mix(in srgb, var(--fx-text) calc(var(--fx-opacity-hover) * 100%), transparent); }
+:where([data-fx-narrow]) .amberx-light > .fx-icon { width: 50%; height: 50%; }
+:where([data-fx-narrow]) .amberx-light--min::before { width: 38%; height: calc(var(--fx-border-w) * 2); }
+:where([data-fx-narrow]) .amberx-winbtns .fx-iconbtn { width: var(--amberx-tap); height: var(--amberx-tap); }
+:where([data-fx-narrow]) .amberx-winbtns .fx-icon { width: 50%; height: 50%; }
+
+@media (pointer: coarse) {
+  .amberx-lights, .amberx-winbtns { gap: 0; }
+  .amberx-lights .amberx-light[data-fx-row] {
+    width: var(--amberx-tap);
+    height: var(--amberx-tap);
+    border-radius: var(--fx-radius-md);
+    color: var(--fx-text);
+    background: transparent;
+    box-shadow: none;
+  }
+  .amberx-lights .amberx-light--close[data-fx-row] { color: var(--fx-danger); }
+  .amberx-lights .amberx-light[data-fx-row]:active { background: color-mix(in srgb, var(--fx-text) calc(var(--fx-opacity-hover) * 100%), transparent); }
+  .amberx-light > .fx-icon { width: 50%; height: 50%; }
+  .amberx-light--min::before { width: 38%; height: calc(var(--fx-border-w) * 2); }
+  .amberx-light--max::before { width: 34%; height: 34%; }
+  .amberx-winbtns .fx-iconbtn { width: var(--amberx-tap); height: var(--amberx-tap); }
+  .amberx-winbtns .fx-icon { width: 50%; height: 50%; }
+}

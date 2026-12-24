@@ -338,7 +338,13 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
   /** Open an app in its window; one that is already open comes back to the top instead of opening twice. */
   const openWindow = (app: ShellApp) => {
     const have = windowOf.get(app.id);
-    if (have && specOf(have)) { wm.restore(have); return; }
+    if (have && specOf(have)) {
+      wm.restore(have);
+      // it was opened on a bigger screen and comes back on one it does not fit on: it fills this one
+      const spec = specOf(have)!;
+      if (!spec.maximized && !fitsIn(spec)) { wm.maximize(have); autoMaximized.add(have); }
+      return;
+    }
     const wid = wm.openFloating([{ id: app.id, title: app.label, kind: APP_TAB_KIND, ...(app.icon ? { icon: app.icon } : {}), closable: false }], app.label, 'floating', WINDOW_SIZE.width, WINDOW_SIZE.height);
     windowOf.set(app.id, wid);
     // a screen too small for the window (a phone) gets it filling the screen
@@ -417,6 +423,9 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
     'amberx.window.maximize': (args) => {
       const { app, wid } = windowArg(args);
       if (specOf(wid)?.minimized !== null) wm.restore(wid);
+      // a screen too small for the window (a phone) keeps it full: it has no smaller size to go back to there
+      const full = specOf(wid);
+      if (full?.maximized && !fitsIn(full.restore ?? WINDOW_SIZE)) { wm.focus(wid); return { app: app.id, maximized: true, full: true }; }
       wm.toggleMaximize(wid);
       autoMaximized.delete(wid);
       wm.focus(wid);

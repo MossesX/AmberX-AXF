@@ -731,7 +731,14 @@ function drawWindow(view, commands, w) {
       : commandButton(commands.get('amberx.settings.open'), { app: w.app }, 'fx-iconbtn', { address: address('settings'), label: `Open ${settings.label}`, title: 'Settings', pressed: false }, ...parts(icon('settings')))]
     : [];
   // the title bar: the window lights (close, minimize, maximize), the app's tile and name, then Settings and Pin as icons
+  // a window that fills the screen covers the desktop: its title bar leads with the way back to it (the dock's Desktop
+  // button can be scrolled out of sight on a phone; this one cannot)
+  const home = commands.get('amberx.desktop');
+  const back = w.maximized && home
+    ? [rowButton(home, {}, 'amberx-light amberx-light--home', { address: address('desktop'), label: 'Back to the desktop', title: 'Desktop' }, ...parts(icon('home')))]
+    : [];
   const lights = el('div', 'amberx-lights', { role: 'group', 'aria-label': 'Window' },
+    ...back,
     rowButton(commands.get('amberx.window.close'), { app: w.app }, 'amberx-light amberx-light--close', { address: address('close'), label: `Close ${w.label}`, title: 'Close' }, ...parts(icon('x'))),
     rowButton(commands.get('amberx.window.minimize'), { app: w.app }, 'amberx-light amberx-light--min', { address: address('minimize'), label: `Minimize ${w.label}`, title: 'Minimize' }),
     rowButton(commands.get('amberx.window.maximize'), { app: w.app }, 'amberx-light amberx-light--max', { address: address('maximize'), label: w.maximized ? `Restore ${w.label}` : `Maximize ${w.label}`, title: w.maximized ? 'Restore' : 'Maximize', pressed: w.maximized }));
@@ -792,7 +799,9 @@ function drawDock(view, commands) {
   // the skin preview (amberx-skin-preview@1): one press opens it on the desktop, another closes it
   const skins = view.skins?.toggle;
   if (skins) group.append(rowButton(commands.get(skins.command), skins.args, 'amberx-dock__item', { address: skins.address, title: skins.hint ?? skins.label, label: skins.on ? 'The skin preview is open: close it' : 'Skins', pressed: skins.on }, art('star', 'system'), dot()));
-  const apps = el('div', 'amberx-dock__group', { role: 'group', 'aria-label': 'Pinned and open apps' });
+  // the apps are the part of the dock that scrolls sideways when they do not all fit: the dock never wraps, and
+  // Desktop, Edit and Skins stay where they are
+  const apps = el('div', 'amberx-dock__group amberx-dock__apps', { role: 'group', 'aria-label': 'Pinned and open apps' });
   for (const item of view.workspace.dock) {
     // the app on top goes away on a second press, like any dock; every other press opens it or brings it back
     const command = item.focused ? minimize : open;
@@ -821,7 +830,11 @@ function fit(view, commands) {
   void run(command.id, size, true);
 }
 let settle = 0;
-window.addEventListener('resize', () => { clearTimeout(settle); settle = setTimeout(() => { void draw(); }, 200); });
+const resettle = () => { clearTimeout(settle); settle = setTimeout(() => { stamp(); void draw(); }, 200); };
+window.addEventListener('resize', resettle);
+// the room above the dock can change with no resize of the page: a tab of the Android console app laid out before it
+// is shown, the keyboard, the dock growing a row of dots. Watching the room itself catches them all.
+if (typeof ResizeObserver === 'function') new ResizeObserver(resettle).observe($('amberx-main'));
 
 /** What the shell last said; `paint` draws it again without asking (a menu opening, a press being armed). */
 let shown = null;
@@ -850,7 +863,13 @@ function paint() {
   skinBack = null;
   area.replaceChildren(...(view.skins?.screen ? drawSkins(view.skins.screen, commands) : icons));
   $('amberx-dock').replaceChildren(...drawDock(view, commands));
-  $('amberx-windows').replaceChildren(...view.workspace.windows.filter((w) => !w.minimized).map((w) => drawWindow(view, commands, w)), ...(skinBack ? [skinBack] : []), ...(skinOverlay ? [skinOverlay] : []));
+  // the app on top is in sight in the dock, however many are open
+  $('amberx-dock').querySelector('.is-top')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  // a window that fills the screen is over the skin preview: its own title bar has the way back, so the preview's
+  // Back to desktop does not sit on its controls
+  const shownWindows = view.workspace.windows.filter((w) => !w.minimized);
+  const covered = shownWindows.some((w) => w.focused && w.maximized);
+  $('amberx-windows').replaceChildren(...shownWindows.map((w) => drawWindow(view, commands, w)), ...(skinBack && !covered ? [skinBack] : []), ...(skinOverlay ? [skinOverlay] : []));
   fit(view, commands);
 }
 
