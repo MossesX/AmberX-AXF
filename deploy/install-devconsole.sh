@@ -14,8 +14,9 @@
 #   1. builds devconsole:latest from apps/devconsole/Dockerfile (context: the repo root): the shell and every engine
 #      of framework/core bundled with its small Node host (apps/devconsole/server), one process on :7310
 #   2. makes the shell's own database once: role `amberx` and database `amberx` in the data container's Postgres
-#      ($DB, the one axHub's data lives in), with a password made here. The amberx-db@1 tables are made by the host
-#      when it starts. Nothing in the console's database is read or changed.
+#      ($DB, the one axHub's data lives in), with a password made here, and sets up its walls on every install
+#      (framework/core/amberx-db-schema.sql, as the Postgres admin): a schema and a role per app and plugin; the
+#      login can only call the installer's functions. Nothing in the console's database is read or changed.
 #   3. keeps the two secrets in $STATE_DIR/env (root only, 0600): the database address and axHub's wall secret
 #   4. runs the container `devconsole` on Coolify's network behind Coolify's Traefik (https://$DOMAIN, http→https
 #      redirect, Let's Encrypt) and behind axHub's sign-in wall (every path; hub admins only), joined to the internal
@@ -223,6 +224,24 @@ RUN=(
 )
 axf_router_labels RUN "$R" "$DOMAIN" "$PORT" "$NET"
 [ "$WALL" = off ] || axf_wall_labels RUN "$R" "$(axf_wall_verify_url "$WALL_HUB")"
+# The walls of the database (amberx-db@1, framework/core/amberx-db-schema.sql): a schema and a role for every app,
+# every plugin and the shell, made by functions that belong to Postgres's installer role; the shell's login can only
+# call them. Run as the Postgres admin on every install, before the running container is touched: one transaction,
+# safe to run again. The first time it also moves the three shared tables into the schemas (counts and contents
+# compared; the old tables are kept 14 days). A move that does not match changes nothing, and nothing is replaced.
+# A checkout that predates the walls (an older branch in the sandbox, a roll back) gets the shared tables back.
+WALLS_SQL="$DIR/framework/core/amberx-db-schema.sql"
+psql_own() { docker exec -i "$DB" psql -q -X --set ON_ERROR_STOP=1 -U "$PG_ADMIN" -d "$PG_DATABASE" "$@"; }
+if grep -q "amberx_admin" "$WALLS_SQL" 2>/dev/null; then
+  psql_own -v "login=$PG_ROLE" >/dev/null < "$WALLS_SQL" \
+    || die "Could not set up the schemas of the $PG_DATABASE database ($WALLS_SQL). Nothing in it was changed and the running container was left as it is."
+  say "Database walls in place: every app and plugin in its own schema with its own role ($PG_DATABASE)."
+elif [ "$(printf '%s\n' "SELECT amberx_admin.ready();" | psql_own -At 2>/dev/null || true)" = 2 ]; then
+  printf '%s\n' "SELECT amberx_admin.unwall();" | psql_own >/dev/null \
+    || die "This checkout predates the database walls and the shared tables could not be put back in $PG_DATABASE. Nothing in it was changed and the running container was left as it is."
+  say "This checkout predates the database walls: the shared tables were put back for it ($PG_DATABASE)."
+fi
+
 axf_stop_container "$NAME"
 docker create "${RUN[@]}" "$IMAGE" >/dev/null || die "docker create failed. Re-run once the cause is fixed (the old container is already stopped)."
 docker network connect "$DATA_NET" "$NAME" >/dev/null || die "Could not join $NAME to the $DATA_NET network; not started."

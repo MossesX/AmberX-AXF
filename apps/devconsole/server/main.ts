@@ -38,10 +38,11 @@ async function openDatabase(): Promise<AmberxSql | null> {
   const Pool = (pg.default ?? pg).Pool;
   const pool = new Pool({ connectionString: dsn, max: 5, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 5_000 });
   pool.on('error', (e: Error) => log(`database connection lost: ${e.message}`));
-  const sql: AmberxSql = { query: (text, params) => pool.query(text, params as unknown[]) };
+  // `connect` hands out one connection for one transaction: an owner's role is taken there and nowhere else
+  const sql: AmberxSql = { query: (text, params) => pool.query(text, params as unknown[]), connect: () => pool.connect() };
   let last = '';
   for (let i = 0; i < 30; i++) {
-    try { await createAmberxDb({ sql }).migrate(); log('database ready (amberx-db@1 tables in place)'); return sql; } catch (e) { last = (e as Error).message; await sleep(2000); }
+    try { await createAmberxDb({ sql }).migrate(); log('database ready (amberx-db@1: a schema and a role per app and plugin)'); return sql; } catch (e) { last = (e as Error).message; await sleep(2000); }
   }
   // never the address: it carries the password
   throw new Error(`the database did not answer in 60 s: ${last}`);

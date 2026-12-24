@@ -121,6 +121,9 @@ export function createPluginLoader(o: { shell: AmberxShell; source: PluginSource
       if (e instanceof ShellError && e.code === 'not_available') return null;
       throw e;
     }
+    // The shell's own database: the plugin's schema and role go, after a backup that can be restored (amberx-db@1).
+    // Only its own: its app's schema and every other plugin's stay as they are.
+    if (!o.store && typeof shell.db?.uninstall === 'function') { await shell.db.uninstall(`plugins/${id}`); return keys.length; }
     const store = storeOf(id);
     for (const k of keys) await store.delete(k);
     return keys.length;

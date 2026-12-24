@@ -28,7 +28,8 @@
  * Node is reached through computed imports, so this file type-checks inside an app that bakes the framework and has
  * no Node types.
  */
-import { AMBERX_DB_SCHEMA, AMBERX_SQL, DB_FRAME, DB_TABLES, createAmberxDb, type AmberxSql } from './amberx-db';
+import { AMBERX_SQL, AMBERX_WALL_SQL, DB_FRAME, DB_TABLES, createAmberxDb, wallOpen, type AmberxSql } from './amberx-db';
+import { standInWalls } from './amberx-db-standin';
 import { DESKTOP_DOC, DESKTOP_SCREEN } from './amberx-desktop';
 import { ENGINE_HOST, ENGINE_IDS, engineCatalog } from './amberx-engines';
 import { SHELL_FRAME, SHELL_STORE_OWNER, createAmberxShell, type ShellResult } from './amberx-shell';
@@ -46,11 +47,10 @@ const env = (name: string): string => String(proc?.env?.[name] ?? '').trim();
 type Row = Record<string, unknown>;
 interface Saved { settings: Row[]; rows: Row[]; docs: Row[] }
 /** Postgres for the walk: what the shell is handed (`sql`), and a look at the tables themselves (`saved`). */
-interface Pg { real: boolean; sql: AmberxSql; saved(owner: string): Promise<Saved>; tables(): Promise<string[]>; close(): Promise<void> }
+interface Pg { real: boolean; sql: AmberxSql; saved(owner: string): Promise<Saved>; tables(owner: string): Promise<string[]>; close(): Promise<void> }
 
 /** A stand-in that knows exactly the statements of amberx-db@1 and refuses any other. */
 function standIn(): Pg {
-  const made = new Set<string>();
   const data = { settings: new Map<string, unknown>(), rows: new Map<string, unknown>(), docs: new Map<string, unknown>() };
   const names = new Map<string, string>(Object.entries(AMBERX_SQL).map(([k, v]) => [v, k]));
   const k = (...parts: unknown[]) => parts.map(String).join('\u0000');
@@ -58,17 +58,10 @@ function standIn(): Pg {
   const of = (m: Map<string, unknown>, owner: unknown) => [...m.keys()].filter((x) => cut(x)[0] === owner).sort();
   const clear = (m: Map<string, unknown>, owner: unknown) => { for (const x of of(m, owner)) m.delete(x); };
   const json = (p: unknown) => { if (typeof p !== 'string') throw new Error('a jsonb parameter is sent as text'); return JSON.parse(p); };
-  const sql: AmberxSql = {
+  const inner = {
     async query(text: string, params: unknown[] = []) {
-      if (AMBERX_DB_SCHEMA.includes(text)) {
-        const t = text.match(/^CREATE TABLE IF NOT EXISTS (\w+)/)?.[1];
-        if (t) made.add(t);
-        return { rows: [] };
-      }
       const name = names.get(text);
       if (!name) throw new Error(`not a statement of ${DB_FRAME}: ${text}`);
-      const table = Object.values(DB_TABLES).find((t) => text.includes(` ${t} `))!;
-      if (!made.has(table)) throw new Error(`relation "${table}" does not exist`);
       if (params.some((p) => typeof p !== 'string')) throw new Error('every parameter is text');
       const { settings, rows, docs } = data;
       const [owner, a, b, c] = params;
@@ -95,6 +88,7 @@ function standIn(): Pg {
       return { rows: [] };
     },
   };
+  const sql = standInWalls(inner);
   return {
     real: false, sql,
     saved: async (owner) => ({
@@ -102,7 +96,7 @@ function standIn(): Pg {
       rows: of(data.rows, owner).map((x) => ({ tbl: cut(x)[1], id: cut(x)[2], data: data.rows.get(x) })),
       docs: of(data.docs, owner).map((x) => ({ name: cut(x)[1], data: data.docs.get(x) })),
     }),
-    tables: async () => [...made].sort(),
+    tables: async (owner) => (sql.installed().includes(owner) ? Object.values(DB_TABLES).sort() : []),
     close: async () => {},
   };
 }
@@ -111,17 +105,31 @@ function standIn(): Pg {
 async function realPostgres(dsn: string): Promise<Pg> {
   const pg = await load('pg');
   const pool = new (pg.default ?? pg).Pool({ connectionString: dsn, max: 2, connectionTimeoutMillis: 5_000 });
-  const rowsOf = async (text: string, params: unknown[]): Promise<Row[]> => (await pool.query(text, params)).rows;
+  // Asked of the tables themselves, not through the code under test: the owner's schema, under the owner's role, the
+  // way Postgres lets anybody in. An owner with no schema has nothing.
+  const inSchema = async (owner: string, asks: Array<[string, unknown[]]>): Promise<Row[][]> => {
+    const names = (await pool.query(AMBERX_WALL_SQL.lookup, [owner])).rows[0];
+    if (!names) return asks.map(() => []);
+    const c = await pool.connect();
+    try {
+      await c.query(wallOpen(String(names.schema_name), String(names.role_name)));
+      const out: Row[][] = [];
+      for (const [text, params] of asks) out.push((await c.query(text, params)).rows);
+      return out;
+    } finally { await c.query(AMBERX_WALL_SQL.rollback).catch(() => {}); c.release(); }
+  };
   return {
     real: true,
-    sql: { query: (text, params) => pool.query(text, params as unknown[]) },
-    // asked of the tables themselves, not through the code under test
-    saved: async (owner) => ({
-      settings: await rowsOf(`SELECT key, value FROM ${DB_TABLES.settings} WHERE owner = $1 ORDER BY key`, [owner]),
-      rows: await rowsOf(`SELECT tbl, id, data FROM ${DB_TABLES.rows} WHERE owner = $1 ORDER BY tbl, id`, [owner]),
-      docs: await rowsOf(`SELECT name, data FROM ${DB_TABLES.docs} WHERE owner = $1 ORDER BY name`, [owner]),
-    }),
-    tables: async () => (await rowsOf('SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema() AND table_name LIKE $1 ORDER BY table_name', ['amberx\\_%'])).map((r) => String(r.table_name)),
+    sql: { query: (text, params) => pool.query(text, params as unknown[]), connect: () => pool.connect() },
+    saved: async (owner) => {
+      const [settings = [], rows = [], docs = []] = await inSchema(owner, [
+        [`SELECT key, value FROM ${DB_TABLES.settings} WHERE owner = $1 ORDER BY key`, [owner]],
+        [`SELECT tbl, id, data FROM ${DB_TABLES.rows} WHERE owner = $1 ORDER BY tbl, id`, [owner]],
+        [`SELECT name, data FROM ${DB_TABLES.docs} WHERE owner = $1 ORDER BY name`, [owner]],
+      ]);
+      return { settings, rows, docs };
+    },
+    tables: async (owner) => ((await inSchema(owner, [['SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema() AND table_name LIKE $1 ORDER BY table_name', ['amberx\\_%']]]))[0] ?? []).map((r) => String(r.table_name)),
     close: async () => { await pool.end(); },
   };
 }
@@ -149,7 +157,9 @@ const db = createAmberxDb({ sql: pg.sql });
 
 try {
   await db.migrate();
-  check('Postgres has the amberx-db@1 tables', same(await pg.tables(), Object.values(DB_TABLES).sort()), (await pg.tables()).join(', '));
+  // every owner has a schema of its own, made when it is installed, with the amberx-db@1 tables in it
+  await db.install(TEST_PLUGIN_OWNER);
+  check('the plugin\'s own schema in Postgres has the amberx-db@1 tables', same(await pg.tables(TEST_PLUGIN_OWNER), Object.values(DB_TABLES).sort()), (await pg.tables(TEST_PLUGIN_OWNER)).join(', '));
 
   /* ---------------------------------------------------------------- 1. the shell loads with every engine */
 

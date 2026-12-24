@@ -24,6 +24,7 @@ import {
   AMBERX_DB_SCHEMA, AMBERX_SQL, AmberxDbError, DB_FRAME, DB_SCHEMA_FILE, DB_SCHEMA_VERSION, DB_SETTINGS_PATH, DB_TABLES, DB_TABLES_DIR,
   createAmberxDb, placeOf, schemaSql, type AmberxSql,
 } from './amberx-db';
+import { standInWalls } from './amberx-db-standin';
 import { DESKTOP_DOC } from './amberx-desktop';
 import { SHELL_STORE_OWNER, createAmberxShell } from './amberx-shell';
 import {
@@ -80,24 +81,29 @@ check('the reading catches a file write', STORES_RE.test(`fs.${'write'}FileSync(
 
 const schemaFile: string = fs.readFileSync(path.join(here, DB_SCHEMA_FILE), 'utf8');
 check(`${DB_SCHEMA_FILE} is the schema the code makes`, schemaFile === schemaSql(), 'regenerate it from schemaSql()');
-const tablesMade = [...schemaFile.matchAll(/^CREATE TABLE IF NOT EXISTS (\w+) \(/gm)].map((m) => m[1]);
-check('the schema makes the four tables and no other', same([...tablesMade].sort(), Object.values(DB_TABLES).sort()), tablesMade.join(', '));
-check('every schema statement may run again', AMBERX_DB_SCHEMA.every((s) => /IF NOT EXISTS|ON CONFLICT .* DO NOTHING/.test(s)));
+// every owner gets a schema of its own (made by the installer's function); these are the tables each one holds
+const tablesMade = [...schemaFile.matchAll(/CREATE TABLE %I\.(\w+) \(/g)].map((m) => m[1]);
+check('every owner\'s schema holds the five tables and no other', same([...tablesMade].sort(), Object.values(DB_TABLES).sort()), tablesMade.join(', '));
+check('the set-up is one transaction and may run again', AMBERX_DB_SCHEMA.length === 1 && AMBERX_DB_SCHEMA[0]!.startsWith('BEGIN;') && AMBERX_DB_SCHEMA[0]!.trimEnd().endsWith('COMMIT;') && !/^CREATE (?!OR REPLACE |SCHEMA IF NOT EXISTS |TABLE IF NOT EXISTS |INDEX IF NOT EXISTS )/m.test(schemaFile), /^CREATE (?!OR REPLACE |SCHEMA IF NOT EXISTS |TABLE IF NOT EXISTS |INDEX IF NOT EXISTS ).*$/m.exec(schemaFile)?.[0] ?? '');
 for (const t of [DB_TABLES.settings, DB_TABLES.rows, DB_TABLES.docs]) {
-  const ddl = AMBERX_DB_SCHEMA.find((s) => s.startsWith(`CREATE TABLE IF NOT EXISTS ${t} (`)) ?? '';
-  check(`${t}: every row is under its owner`, /\bowner TEXT NOT NULL\b/.test(ddl) && /PRIMARY KEY \(owner, /.test(ddl), ddl);
+  const ddl = schemaFile.split('\n').find((l) => l.includes(`CREATE TABLE %I.${t} (`)) ?? '';
+  check(`${t}: every row is under its owner, and only its schema's owner`, /\bowner TEXT NOT NULL CHECK \(owner = %L\)/.test(ddl) && /PRIMARY KEY \(owner, /.test(ddl), ddl);
 }
+// the change log and the migration numbers have no owner column: the schema they sit in is the owner
+const OWNERLESS: string[] = [DB_TABLES.changes, DB_TABLES.migrations];
 for (const [name, text] of Object.entries(AMBERX_SQL)) {
-  check(`statement ${name}: its own tables only, by owner, values as parameters`, Object.values(DB_TABLES).some((t) => text.includes(` ${t} `)) && /\bowner = \$1\b|VALUES \(\$1, /.test(text) && !/'/.test(text), text);
+  check(`statement ${name}: its own tables only, by owner, values as parameters`, Object.values(DB_TABLES).some((t) => text.includes(` ${t} `)) && (/\bowner = \$1\b|VALUES \(\$1, /.test(text) || OWNERLESS.some((t) => text.includes(` ${t} `))) && !/'/.test(text) && !/\b\w+\.amberx_/.test(text), text);
 }
+// six grants name the login: to connect, the installer's schema and its functions, each schema and its own function,
+// and public again when the walls are taken down (unwall)
+check('the login is given the installer\'s functions and each schema\'s own function, and nothing else', /REVOKE ALL ON SCHEMA public FROM PUBLIC/.test(schemaFile) && /GRANT EXECUTE ON FUNCTION amberx_admin\.ready\(\), amberx_admin\.lookup\(text\), amberx_admin\.install\(text\), amberx_admin\.uninstall\(text\), amberx_admin\.restore\(text\), amberx_admin\.expire\(\), amberx_admin\.statement\(text\), amberx_admin\.installed\(\), amberx_admin\.run\(text, text, boolean, text, text, text, text\) TO %I/.test(schemaFile) && (schemaFile.match(/GRANT [^;]* TO %I', [^;]*login\)/g) ?? []).length === 6, String((schemaFile.match(/GRANT [^;]* TO %I', [^;]*login\)/g) ?? []).length));
 check('the paths the loader and the shell use are the database\'s', DB_SETTINGS_PATH === PLUGIN_SETTINGS_DOC && DB_TABLES_DIR === PLUGIN_TABLES_DIR
   && same(placeOf(PLUGIN_SETTINGS_DOC), { kind: 'settings' }) && same(placeOf(`${PLUGIN_TABLES_DIR}/timers/t1.json`), { kind: 'row', tbl: 'timers', id: 't1' }) && same(placeOf(DESKTOP_DOC), { kind: 'doc', name: DESKTOP_DOC }));
 
 /* ------------------------------------------------------------------ Postgres (a stand-in that knows only these statements) */
 
 type Row = Record<string, unknown>;
-function postgres() {
-  const made = new Set<string>();
+function postgres(o: { ready?: boolean } = {}) {
   const settings = new Map<string, unknown>();
   const rows = new Map<string, unknown>();
   const docs = new Map<string, unknown>();
@@ -108,19 +114,10 @@ function postgres() {
   const of = (m: Map<string, unknown>, owner: unknown) => [...m.keys()].filter((x) => cut(x)[0] === owner).sort();
   const clear = (m: Map<string, unknown>, owner: unknown) => { for (const x of of(m, owner)) m.delete(x); };
   const json = (p: unknown) => { if (typeof p !== 'string') throw new Error('a jsonb parameter is sent as text'); return JSON.parse(p); };
-  const sql: AmberxSql = {
+  const inner = {
     async query(text: string, params: unknown[] = []) {
-      const at = AMBERX_DB_SCHEMA.indexOf(text);
-      if (at >= 0) {
-        const t = text.match(/^CREATE TABLE IF NOT EXISTS (\w+)/)?.[1];
-        if (t) made.add(t); else if (!made.has(DB_TABLES.schema)) throw new Error(`relation "${DB_TABLES.schema}" does not exist`);
-        sent.push({ name: `schema:${at}`, params });
-        return { rows: [] };
-      }
       const name = names.get(text);
       if (!name) throw new Error(`not a statement of ${DB_FRAME}: ${text}`);
-      const table = Object.values(DB_TABLES).find((t) => text.includes(` ${t} `))!;
-      if (!made.has(table)) throw new Error(`relation "${table}" does not exist`);
       if (params.some((p) => p !== null && typeof p !== 'string')) throw new Error('every parameter is text');
       sent.push({ name, params });
       const [owner, a, b, c] = params;
@@ -148,14 +145,16 @@ function postgres() {
       return { rows: out };
     },
   };
+  // the wall around it: a data statement only gets here on a connection that took its owner's role
+  const sql = standInWalls(inner, o);
   const dump = (m: Map<string, unknown>) => [...m.entries()].map(([key, v]) => [...cut(key), v]).sort((x, y) => JSON.stringify(x).localeCompare(JSON.stringify(y)));
-  return { sql, sent, settings: () => dump(settings), rows: () => dump(rows), docs: () => dump(docs), count: () => settings.size + rows.size + docs.size };
+  return { sql, inner, sent, settings: () => dump(settings), rows: () => dump(rows), docs: () => dump(docs), count: () => settings.size + rows.size + docs.size };
 }
 
 check('every statement of the database is one the stand-in knows', await (async () => {
   const pg = postgres();
-  for (const s of AMBERX_DB_SCHEMA) await pg.sql.query(s);
-  for (const text of Object.values(AMBERX_SQL)) await pg.sql.query(text, ['plugins/x', '{}', '{}', '{}'].slice(0, (text.match(/\$\d/g) ?? []).reduce((n, p) => Math.max(n, Number(p.slice(1))), 0)));
+  // the change log and the real tables an owner declares are tested against a real Postgres (db-walls.test.ts)
+  for (const [name, text] of Object.entries(AMBERX_SQL)) if (!['sharedSet', 'changesOf', 'migrationsOf', 'migrationPut'].includes(name)) await pg.inner.query(text, ['plugins/x', '{}', '{}', '{}'].slice(0, (text.match(/\$\d/g) ?? []).reduce((n, p) => Math.max(n, Number(p.slice(1))), 0)));
   return true;
 })());
 
@@ -165,10 +164,13 @@ check('every statement of the database is one the stand-in knows', await (async 
   const pg = postgres();
   const db = createAmberxDb({ sql: pg.sql });
   check('no connection handed in: not available', await codeOf(() => createAmberxDb({} as any)) === 'not_available');
-  check('before the tables are made a save fails (and says so)', await codeOf(() => db.settings('plugins/a').set('x', 1)) === 'failed');
+  check('a pool handed in without connect(): the stores work, raw statements are not available (they are a transaction on one connection)', await codeOf(() => createAmberxDb({ sql: { query: pg.sql.query } }).run('plugins/a', 'SELECT 1')) === 'not_available');
+  const notSetUp = createAmberxDb({ sql: postgres({ ready: false }).sql });
+  check('before the installer set the database up a save fails (and says so)', await codeOf(() => notSetUp.settings('plugins/a').set('x', 1)) === 'failed' && await codeOf(() => notSetUp.migrate()) === 'failed');
   await db.migrate();
   await db.migrate();
-  check('migrate makes the tables and may run again', pg.sent.filter((s) => s.name.startsWith('schema:')).length === AMBERX_DB_SCHEMA.length * 2 && DB_SCHEMA_VERSION === 1);
+  check('migrate checks the set-up, makes nothing itself and may run again', pg.sent.length === 0 && DB_SCHEMA_VERSION === 2);
+  check('a statement sent without an owner\'s role is refused', await codeOf(() => pg.sql.query(AMBERX_SQL.settingsAll, ['plugins/a'])) !== 'ok' && await codeOf(() => pg.sql.query(AMBERX_SQL.rowPut, ['plugins/a', 't', 'i', '{}'])) !== 'ok' && pg.sent.length === 0);
 
   const a = db.settings('plugins/a');
   await a.set('sound', false);
@@ -208,6 +210,7 @@ check('every statement of the database is one the stand-in knows', await (async 
   const before = pg.count();
   check('purge removes one owner\'s rows and says how many', (await db.purge('plugins/a')) === 4 && same(await db.keys('plugins/a'), []) && same(await db.keys('plugins/b'), ['settings.json', 'tables/timers/t1.json']) && pg.count() === before - 4);
   check('every statement carried its owner first, and only text', pg.sent.filter((x) => !x.name.startsWith('schema:')).every((x) => /^plugins\/[abc]$/.test(String(x.params[0]))));
+  check('each owner got a schema of its own when it first saved, and lost it with the purge', same(pg.sql.installed(), ['plugins/b']) && pg.sql.open() === 0);
 }
 
 /* ------------------------------------------------------------------ every way to write is trapped from here on */
@@ -363,7 +366,8 @@ check('Postgres was sent only the database\'s own statements, each under the she
 {
   let down = false;
   const flaky = postgres();
-  const fdb = createAmberxDb({ sql: { query: (t, p) => (down ? Promise.reject(new Error('connection refused')) : flaky.sql.query(t, p)) } });
+  const refused = () => Promise.reject(new Error('connection refused'));
+  const fdb = createAmberxDb({ sql: { query: (t, p) => (down ? refused() : flaky.sql.query(t, p)), connect: () => (down ? refused() : flaky.sql.connect()) } });
   await fdb.migrate();
   const s = createAmberxShell({ db: fdb });
   s.install({ id: 'notes', label: 'Notes', commands: [{ id: 'save', label: 'Save', run: (_a, ctx) => ctx.store.set('a.json', { n: 1 }) }, { id: 'bad', label: 'Bad', run: (_a, ctx) => ctx.store.set('../x.json', {}) }] });

@@ -17,6 +17,7 @@ mkdir -p "$T/axf/deploy" "$T/axf/framework/deploy" "$T/axf/framework/core" "$T/a
   "$T/stubs" "$T/state" "$T/cron" "$T/fake"
 cp "$DIR/deploy/install-devconsole.sh" "$DIR/deploy/devconsole-land.mjs" "$T/axf/deploy/"
 cp "$DIR/framework/deploy/axf-deploy.sh" "$T/axf/framework/deploy/"
+cp "$DIR/framework/core/amberx-db-schema.sql" "$T/axf/framework/core/"
 touch "$T/axf/apps/devconsole/Dockerfile" "$T/axf/apps/devconsole/server/main.ts" "$T/axf/framework/core/amberx-shell.ts"
 HUB_SECRET='hubhubhubhubhubhubhubhubhubhubhubhubhubhub'
 printf '%s\n' "$HUB_SECRET" > "$T/axf/.axf-console/wall-secret"
@@ -36,6 +37,10 @@ case "$1" in
   stop|rm) rm -f "$FAKE/state" "$FAKE/labels"; exit 0 ;;
   exec)
     case "$*" in
+      # the walls of the database (amberx-db-schema.sql, with the login named) are kept apart from the SQL that makes
+      # the role and the database; the question "are the walls up" answers $FAKE_WALLS
+      *psql*login=*) echo "=== $*" >> "$FAKE/walls"; cat >> "$FAKE/walls"; exit "${FAKE_WALLS_EXIT:-0}" ;;
+      *psql*-At*) cat > /dev/null; echo "${FAKE_WALLS:-}"; exit 0 ;;
       *psql*) cat >> "$FAKE/sql"; exit 0 ;;
       *createHmac*) echo "${FAKE_PROBE:-200 401 403}"; exit 0 ;;
       *api/health*) exit "${FAKE_HEALTH:-0}" ;;
@@ -112,6 +117,11 @@ grep -q "CREATE ROLE amberx LOGIN" "$T/fake/sql" && grep -qF "ALTER ROLE amberx 
   && grep -q "CREATE DATABASE amberx OWNER amberx" "$T/fake/sql" && grep -q "REVOKE ALL ON DATABASE amberx FROM PUBLIC" "$T/fake/sql" || fail "database SQL"
 grep -qi "drop \|axfdata" "$T/fake/sql" && fail "the database SQL drops something or names the console's database"
 ok "database: its own role and database, made by SQL on stdin; nothing dropped, the console's database not named"
+grep -q -- "-U axf -d amberx -v login=amberx\$" "$T/fake/walls" && grep -q "CREATE OR REPLACE FUNCTION amberx_admin.install" "$T/fake/walls" \
+  && grep -q "REVOKE ALL ON SCHEMA public FROM PUBLIC" "$T/fake/walls" || fail "the walls of the database were not set up as the Postgres admin with the login named"
+grep -qi "axfdata" "$T/fake/walls" && fail "the walls SQL names the console's database"
+[ "$(grep -n "amberx_admin.install" "$T/calls.log" | head -n1 | cut -d: -f1)" = "" ] || fail "the walls SQL is on a command line"
+ok "database walls: amberx-db-schema.sql on stdin as the Postgres admin, in the shell's own database, login named"
 for a in "[create]" "[--env-file]" "[$E]" "[--network]" "[coolify]" "[--restart]" "[unless-stopped]" "[--read-only]" "[--cap-drop]" "[ALL]" "[no-new-privileges]" \
   "[traefik.enable=true]" "[traefik.http.routers.devconsole.rule=Host(\`devconsole.amberxai.com\`)]" \
   "[traefik.http.routers.devconsole.tls.certresolver=letsencrypt]" "[traefik.http.services.devconsole.loadbalancer.server.port=7310]" \
@@ -153,7 +163,22 @@ cp "$E" "$T/env.before"; cp "$T/fake/sql" "$T/sql.before"
 inst -- || fail "re-run exited non-zero"
 cmp -s "$E" "$T/env.before" || fail "re-run changed the env file"
 cmp -s "$T/fake/sql" "$T/sql.before" || fail "re-run sent SQL again (the password would change under the running container)"
-ok "re-run: same env file, Postgres not touched again"
+[ "$(grep -c '^=== ' "$T/fake/walls")" = 2 ] || fail "a re-run did not set up the walls again (it is safe to run again and brings a new version in)"
+ok "re-run: same env file, the role and the database not touched again, the walls checked again"
+# a set-up Postgres refuses (a move that does not match): nothing is replaced
+before="$(cat "$T/fake/state")"; : > "$T/calls.log"
+if inst FAKE_WALLS_EXIT=3 --; then fail "the installer went on after the walls could not be set up"; fi
+grep -q "Nothing in it was changed and the running container was left as it is" "$T/out.log" || fail "a refused set-up is not said"
+[ "$(cat "$T/fake/state")" = "$before" ] && ! called "[create]" && ! called "[stop]" && ! called "[rm]" || fail "a refused set-up touched the running container"
+ok "walls refused by Postgres: said, and the running container left as it is"
+# a checkout that predates the walls (an older branch in the sandbox, a roll back): the shared tables are put back
+mv "$T/axf/framework/core/amberx-db-schema.sql" "$T/schema.away"; : > "$T/fake/sql"
+inst FAKE_WALLS=2 -- || fail "an install of a checkout without the walls exited non-zero"
+grep -q "SELECT amberx_admin.unwall();" "$T/fake/sql" && grep -q "predates the database walls" "$T/out.log" || fail "an older checkout did not get the shared tables back"
+: > "$T/fake/sql"; inst -- || fail "an older checkout on a database without walls exited non-zero"
+[ ! -s "$T/fake/sql" ] || fail "an older checkout on a database without walls sent SQL"
+mv "$T/schema.away" "$T/axf/framework/core/amberx-db-schema.sql"; inst -- || fail "back on this checkout the install exited non-zero"
+ok "a checkout that predates the walls: the shared tables are put back once, and the walls return with this one"
 inst -- --check || fail "--check on the running container failed"
 grep -q "lets a signed hub admin in and nobody else" "$T/out.log" || fail "--check does not prove who gets in"
 if inst FAKE_PROBE="200 200 200" -- --check; then fail "--check passed a container that lets everybody in"; fi
