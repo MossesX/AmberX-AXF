@@ -114,6 +114,25 @@ function icon(name) {
 }
 const parts = (...nodes) => nodes.filter(Boolean);
 
+/**
+ * The tone of an app's tile: one of the look's colours (`desktop.css` maps each name to its tokens), picked from the
+ * app's id so an app keeps its colour everywhere it is drawn (desktop, dock, window).
+ */
+const TONES = ['accent', 'info', 'success', 'warning', 'danger', 'sea', 'ember', 'plum'];
+function toneOf(id) {
+  let h = 0;
+  for (const ch of String(id)) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return TONES[h % TONES.length];
+}
+/** An app's coloured tile with its glyph; `tone` = a tone name, or `system` / `offer` for the glass tile. */
+const art = (glyph, tone) => el('span', 'amberx-art', { 'data-tone': tone, 'aria-hidden': 'true' }, ...parts(icon(glyph)));
+/** A button that runs a command, drawn as the framework's bare tappable row (no control chrome) and laid out by `desktop.css`. */
+function rowButton(command, args, className, o, ...children) {
+  const b = commandButton(command, args, className, o, ...children);
+  b.setAttribute('data-fx-row', '');
+  return b;
+}
+
 /* ------------------------------------------------------------------ what is said back */
 
 function toast(message, tone = 'danger') {
@@ -493,19 +512,23 @@ function drawIcons(view, commands) {
   const { tiles, hidden } = view.desktop;
   // an app the host ships that is not installed: one press (or "install <name>") puts it on the desktop
   const install = commands.get('amberx.app.install');
-  $('amberx-actions').replaceChildren(...(view.available ?? []).map((a) =>
-    commandButton(install, { app: a.id }, 'fx-btn', { address: a.address, title: a.description ?? `Install ${a.name}` }, ...parts(icon('plus'), words(`Install ${a.name}`)))));
-  $('amberx-sub').textContent = tiles.length === 1 ? '1 app on the desktop' : `${tiles.length} apps on the desktop`;
-  if (!tiles.length) {
+  const offers = view.available ?? [];
+  if (!tiles.length && !offers.length) {
     const said = hidden.length ? 'Every app is hidden from the desktop.' : 'No apps are installed yet. Apps and plugins show up here when they plug into the shell.';
-    return [el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, el('p', 'fx-empty', {}, said)))];
+    return [el('div', 'amberx-empty', {}, el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, el('p', 'fx-empty', {}, said))))];
   }
-  const grid = el('div', 'fx-row fx-row--wrap', { role: 'list', 'aria-label': 'Apps' });
+  // one even grid: the installed apps, then the ones on offer (each list lays its tiles straight into the grid)
+  const apps = el('div', 'amberx-icons__list', { role: 'list', 'aria-label': 'Apps' });
   for (const t of tiles) {
-    grid.append(el('div', '', { role: 'listitem' },
-      commandButton(open, { app: t.id }, 'fx-btn fx-btn--ghost', { address: t.address, title: `Open ${t.label}` }, ...parts(icon(t.icon), words(t.label, 'fx-text fx-text--truncate')))));
+    apps.append(el('div', 'amberx-icons__cell', { role: 'listitem' },
+      rowButton(open, { app: t.id }, 'amberx-tile', { address: t.address, title: `Open ${t.label}`, label: t.label }, art(t.icon, toneOf(t.id)), words(t.label, 'amberx-tile__label'))));
   }
-  return [grid];
+  const offered = el('div', 'amberx-icons__list', { role: 'list', 'aria-label': 'Apps to install' });
+  for (const a of offers) {
+    offered.append(el('div', 'amberx-icons__cell', { role: 'listitem' },
+      rowButton(install, { app: a.id }, 'amberx-tile is-offer', { address: a.address, title: a.description ?? `Install ${a.name}`, label: `Install ${a.name}` }, art('plus', 'offer'), words(a.name, 'amberx-tile__label'))));
+  }
+  return [el('div', 'amberx-icons', {}, ...(tiles.length ? [apps] : []), ...(offers.length ? [offered] : []))];
 }
 
 /* ------------------------------------------------------------------ windows */
@@ -704,15 +727,18 @@ function drawWindow(view, commands, w) {
   const settings = view.appSettings?.[w.app];
   const settingsButton = settings
     ? [settings.open
-      ? actionButton(settings.close, commands, 'fx-btn fx-btn--ghost', { label: `Close ${settings.label}`, title: 'Close settings', pressed: true }, ...parts(icon('settings'), words('Settings')))
-      : commandButton(commands.get('amberx.settings.open'), { app: w.app }, 'fx-btn fx-btn--ghost', { address: address('settings'), label: `Open ${settings.label}`, title: 'Settings', pressed: false }, ...parts(icon('settings'), words('Settings')))]
+      ? actionButton(settings.close, commands, 'fx-iconbtn is-active', { label: `Close ${settings.label}`, title: 'Close settings', pressed: true }, ...parts(icon('settings')))
+      : commandButton(commands.get('amberx.settings.open'), { app: w.app }, 'fx-iconbtn', { address: address('settings'), label: `Open ${settings.label}`, title: 'Settings', pressed: false }, ...parts(icon('settings')))]
     : [];
-  const controls = el('div', 'fx-row fx-row--tight', {},
+  // the title bar: the window lights (close, minimize, maximize), the app's tile and name, then Settings and Pin as icons
+  const lights = el('div', 'amberx-lights', { role: 'group', 'aria-label': 'Window' },
+    rowButton(commands.get('amberx.window.close'), { app: w.app }, 'amberx-light amberx-light--close', { address: address('close'), label: `Close ${w.label}`, title: 'Close' }, ...parts(icon('x'))),
+    rowButton(commands.get('amberx.window.minimize'), { app: w.app }, 'amberx-light amberx-light--min', { address: address('minimize'), label: `Minimize ${w.label}`, title: 'Minimize' }),
+    rowButton(commands.get('amberx.window.maximize'), { app: w.app }, 'amberx-light amberx-light--max', { address: address('maximize'), label: w.maximized ? `Restore ${w.label}` : `Maximize ${w.label}`, title: w.maximized ? 'Restore' : 'Maximize', pressed: w.maximized }));
+  const controls = el('div', 'amberx-winbtns', {},
     ...settingsButton,
-    commandButton(pin, { app: w.app }, 'fx-btn fx-btn--ghost', { address: address('pin'), label: w.pinned ? `Unpin ${w.label} from the dock` : `Pin ${w.label} to the dock`, title: w.pinned ? 'Unpin from the dock' : 'Pin to the dock', pressed: w.pinned }, ...parts(icon('star'), words(w.pinned ? 'Pinned' : 'Pin'))),
-    commandButton(commands.get('amberx.window.minimize'), { app: w.app }, 'fx-btn fx-btn--ghost', { address: address('minimize'), label: `Minimize ${w.label}`, title: 'Minimize' }, words('Minimize')),
-    commandButton(commands.get('amberx.window.maximize'), { app: w.app }, 'fx-btn fx-btn--ghost', { address: address('maximize'), label: w.maximized ? `Restore ${w.label}` : `Maximize ${w.label}`, title: w.maximized ? 'Restore' : 'Maximize', pressed: w.maximized }, words(w.maximized ? 'Restore' : 'Maximize')),
-    commandButton(commands.get('amberx.window.close'), { app: w.app }, 'fx-btn fx-btn--ghost', { address: address('close'), label: `Close ${w.label}`, title: 'Close' }, ...parts(icon('x'), words('Close'))));
+    commandButton(pin, { app: w.app }, `fx-iconbtn${w.pinned ? ' is-active' : ''}`, { address: address('pin'), label: w.pinned ? `Unpin ${w.label} from the dock` : `Pin ${w.label} to the dock`, title: w.pinned ? 'Unpin from the dock' : 'Pin to the dock', pressed: w.pinned }, ...parts(icon('star'))));
+  const tileOf = view.desktop.tiles.find((t) => t.id === w.app);
   const mine = view.commands.filter((c) => c.owner === w.app).map((c) => c.label);
   // an app installed from a manifest has its own app menu and nav (amberx-app@1); the shell made them, the page draws them
   const own = view.appViews?.[w.app];
@@ -722,15 +748,17 @@ function drawWindow(view, commands, w) {
   // the selection matrix (amberx-edit-landing@1): the Changes button of the edit bar and, while it shows, the list
   const landing = view.landing?.apps?.[w.app] ?? null;
   // the screen itself stands for the layout: a tap on it in edit mode picks where the nav sits and whether the menu bar shows
-  const screen = asPiece(el('div', 'fx-stack fx-stack--sm', { 'data-axf-target': edited?.layout?.address },
-    el('p', 'fx-text', {}, 'This app has no screen here yet.'),
-    ...(mine.length ? [el('p', 'fx-text fx-text--sm fx-muted', {}, `It answers to: ${mine.join(', ')}.`)] : [])), editing, edited?.layout?.piece, commands);
+  const screen = asPiece(el('div', 'amberx-blank', { 'data-axf-target': edited?.layout?.address },
+    art(tileOf?.icon ?? DEFAULT_ICON, toneOf(w.app)),
+    el('h2', 'fx-heading fx-heading--3', {}, w.label),
+    el('p', 'fx-text fx-muted', {}, 'This app has no screen here yet.'),
+    ...(mine.length ? [el('div', 'fx-row fx-row--wrap amberx-blank__chips', { 'aria-label': 'It answers to' }, ...mine.map((m) => el('span', 'fx-chip', {}, m)))] : [])), editing, edited?.layout?.piece, commands);
   // where the nav sits is the layout's to say; on a narrow screen the stylesheet lays a nav out as a strip, so it goes above the screen
   const side = root.hasAttribute('data-fx-narrow') ? 'top' : edited?.layout?.nav ?? 'left';
   const navCell = () => el('div', 'fx-split__cell', {}, drawAppNav(w, own.nav, commands, editing, side));
   const screenCell = () => el('div', 'fx-split__cell fx-grow', {}, screen);
   const node = el('section', `fx-window${w.focused ? ' is-focused' : ''}${w.maximized ? ' is-maximized' : ''}`, { role: 'dialog', 'aria-label': w.label, 'data-axf-target': w.address, 'data-axf-window': w.app, 'data-axf-nav-side': side },
-    el('header', 'fx-window__title', {}, el('span', 'fx-window__name', {}, w.label), controls),
+    el('header', 'fx-window__title', {}, lights, el('span', 'amberx-titlebar', {}, art(tileOf?.icon ?? DEFAULT_ICON, toneOf(w.app)), el('span', 'fx-window__name', {}, w.label)), controls),
     ...(editing?.bar ? [drawEditBar(w, editing, commands, landing?.toggle)] : []),
     ...(own?.menu?.menus?.length && edited?.layout?.showMenubar !== false ? drawAppMenu(w, own.menu, commands, editing) : []),
     el('div', 'fx-window__body', {}, landing?.matrix ? drawMatrix(w, landing.matrix, commands) : settings?.open ? drawSettings(w, settings, commands, edited, editing) : own?.nav && !own.nav.empty
@@ -755,23 +783,25 @@ function drawDock(view, commands) {
   const open = commands.get('amberx.open');
   const minimize = commands.get('amberx.window.minimize');
   const home = commands.get('amberx.desktop');
-  const group = el('div', 'fx-toolbar__group', { role: 'group', 'aria-label': 'Desktop' },
-    commandButton(home, {}, 'fx-btn fx-btn--quiet', { title: 'Show the desktop', pressed: !view.workspace.focused }, ...parts(icon('home'), words('Desktop'))));
+  const dot = () => el('span', 'amberx-dock__dot', { 'aria-hidden': 'true' });
+  const group = el('div', 'amberx-dock__group', { role: 'group', 'aria-label': 'Desktop' },
+    rowButton(home, {}, 'amberx-dock__item', { title: 'Show the desktop', label: 'Desktop', pressed: !view.workspace.focused }, art('home', 'system'), dot()));
   // edit mode (amberx-edit@1): one press flips it; on, every piece of an open app's screen can be tapped and changed
   const toggle = view.edit?.toggle;
-  if (toggle) group.append(commandButton(commands.get(toggle.command), toggle.args, toggle.on ? 'fx-btn fx-btn--primary' : 'fx-btn fx-btn--quiet', { address: toggle.address, title: toggle.hint, label: toggle.on ? 'Edit mode is on: leave it' : 'Edit mode', pressed: toggle.on }, ...parts(icon('layers'), words(toggle.label))));
+  if (toggle) group.append(rowButton(commands.get(toggle.command), toggle.args, 'amberx-dock__item', { address: toggle.address, title: toggle.hint ?? toggle.label, label: toggle.on ? 'Edit mode is on: leave it' : 'Edit mode', pressed: toggle.on }, art('grid', 'system'), dot()));
   // the skin preview (amberx-skin-preview@1): one press opens it on the desktop, another closes it
   const skins = view.skins?.toggle;
-  if (skins) group.append(commandButton(commands.get(skins.command), skins.args, skins.on ? 'fx-btn fx-btn--primary' : 'fx-btn fx-btn--quiet', { address: skins.address, title: skins.hint, label: skins.on ? 'The skin preview is open: close it' : 'Skins', pressed: skins.on }, ...parts(icon('star'), words(skins.label))));
-  const apps = el('div', 'fx-toolbar__group', { role: 'group', 'aria-label': 'Pinned and open apps' });
+  if (skins) group.append(rowButton(commands.get(skins.command), skins.args, 'amberx-dock__item', { address: skins.address, title: skins.hint ?? skins.label, label: skins.on ? 'The skin preview is open: close it' : 'Skins', pressed: skins.on }, art('star', 'system'), dot()));
+  const apps = el('div', 'amberx-dock__group', { role: 'group', 'aria-label': 'Pinned and open apps' });
   for (const item of view.workspace.dock) {
     // the app on top goes away on a second press, like any dock; every other press opens it or brings it back
     const command = item.focused ? minimize : open;
     const state = item.focused ? 'on top' : item.minimized ? 'minimized' : item.open ? 'open' : 'pinned';
-    apps.append(commandButton(command, { app: item.id }, item.focused ? 'fx-btn fx-btn--primary' : item.open ? 'fx-btn' : 'fx-btn fx-btn--quiet',
-      { address: item.address, label: `${item.label} (${state})`, title: item.focused ? `Minimize ${item.label}` : `Open ${item.label}`, pressed: item.focused }, ...parts(icon(item.icon), words(item.label, 'fx-text fx-text--truncate'))));
+    const marks = `${item.open ? ' is-open' : ''}${item.focused ? ' is-top' : ''}${item.minimized ? ' is-minimized' : ''}`;
+    apps.append(rowButton(command, { app: item.id }, `amberx-dock__item${marks}`,
+      { address: item.address, label: `${item.label} (${state})`, title: item.focused ? `Minimize ${item.label}` : `Open ${item.label}`, pressed: item.focused }, art(item.icon, toneOf(item.id)), dot()));
   }
-  return view.workspace.dock.length ? [group, apps] : [group];
+  return view.workspace.dock.length ? [group, el('span', 'amberx-dock__sep', { role: 'separator', 'aria-orientation': 'vertical' }), apps] : [group];
 }
 
 /* ------------------------------------------------------------------ the screen the windows fit on */
@@ -806,9 +836,7 @@ function paint() {
   if (!view) return;
   const area = $('amberx-view');
   if (!view.ok || !view.desktop || !view.workspace) {
-    $('amberx-sub').textContent = '';
-    $('amberx-actions').replaceChildren();
-    area.replaceChildren(el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, el('p', 'fx-empty', {}, view.message || 'The shell did not answer.'))));
+    area.replaceChildren(el('div', 'amberx-empty', {}, el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, el('p', 'fx-empty', {}, view.message || 'The shell did not answer.')))));
     $('amberx-windows').replaceChildren();
     $('amberx-dock').replaceChildren();
     return;

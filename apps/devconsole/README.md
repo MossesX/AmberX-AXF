@@ -8,7 +8,7 @@ here changes the old one.
 | Part | Where |
 | --- | --- |
 | Host (HTTP in front of the shell, amberx-host@1) | `server/host.ts` |
-| Page (the desktop in a browser) | `index.html`, `main.mjs` |
+| Page (the desktop in a browser: wallpaper, icon grid, floating dock, windows) | `index.html`, `main.mjs`, `desktop.css` (its layout, tokens of the look only) |
 | The app this host ships (amberx-app@1: a name, an icon, its plugins) | `app.manifest.json` |
 | App registration (install, uninstall, each app's nav and app menu) | `framework/core/amberx-apps.ts` |
 | What ships in the image and is read at start (the page, `axf.css`, the look's assets) | `server/files.ts` |
@@ -29,7 +29,7 @@ here changes the old one.
 - `GET /`: the page. It draws the AmberX desktop from `/api/shell` with the framework's stylesheet classes: an icon
   per installed app, a window per open app and the dock. Every press runs one of the shell's registered commands
   through `/api/shell/run`
-- `GET /main.mjs`, `/axf.css`, `/look.css`: the page's script, the framework's base stylesheet and the look's variables
+- `GET /main.mjs`, `/axf.css`, `/look.css`, `/desktop.css`: the page's script, the framework's base stylesheet, the look's variables and the desktop's own layout (tokens only)
 - `GET /api/health`: up, and whether the shell has its database
 - `GET /api/shell`: the desktop, its windows and dock (`workspace`), the installed apps, every command (id,
   console-control@1 address, spoken phrases), the engine ids and the look in force; also each open app's own nav

@@ -7,6 +7,7 @@
 !apps/devconsole/server
 !apps/devconsole/index.html
 !apps/devconsole/main.mjs
+!apps/devconsole/desktop.css
 !apps/devconsole/app.manifest.json
 !apps/devconsole/plugins
 !apps/devconsole/assets

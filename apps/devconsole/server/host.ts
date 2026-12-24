@@ -8,7 +8,8 @@
  *
  *   GET  /api/health        open: is the host up, does it have its database, and (`sandbox: true`) is it the sandbox
  *   GET  /                  the page (a host given no page answers the shell as data here, as before)
- *   GET  /main.mjs · /axf.css · /look.css   the page's script, the framework's base stylesheet, the look's variables
+ *   GET  /main.mjs · /axf.css · /look.css · /desktop.css   the page's script, the framework's base stylesheet, the look's
+ *                                          variables, the desktop's own layout (tokens only)
  *   GET  /api/shell         the shell as data: the desktop, its windows and dock, the installed apps, every command,
  *                           the engine ids, the look; with an app registry also the nav and app menu of every open
  *                           app (`appViews`) and the apps that can be installed (`available`); with app settings
@@ -114,7 +115,7 @@ export interface HostResponse { status: number; headers: Record<string, string>;
 export interface HostCaller { name: string; role: 'admin' | 'user' }
 
 /** The page, as text (read from the image when the process starts; the host itself opens no file). */
-export interface HostPage { html: string; script: string; baseCss: string }
+export interface HostPage { html: string; script: string; baseCss: string; /** the desktop's own layout (wallpaper, icon grid, dock): tokens of the look only */ desktopCss?: string }
 
 export interface HostOptions {
   shell: AmberxShell;
@@ -273,6 +274,7 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
       '/': () => file('html', o.page!.html),
       '/main.mjs': () => file('js', o.page!.script),
       '/axf.css': () => file('css', o.page!.baseCss),
+      '/desktop.css': () => file('css', o.page!.desktopCss ?? ''),
       '/look.css': async () => {
         const l = await look();
         if (!l) return refuse(404, 'not_available', 'This host has no look.');

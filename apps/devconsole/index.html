@@ -11,27 +11,22 @@
          no colour, size or font of its own. -->
     <link rel="stylesheet" href="axf.css">
     <link rel="stylesheet" href="look.css" id="amberx-look">
+    <!-- The desktop's own layout (wallpaper, icon grid, dock): tokens of the look only. -->
+    <link rel="stylesheet" href="desktop.css">
     <script type="module" src="main.mjs"></script>
   </head>
   <body>
-    <div id="root" class="fx-frame">
+    <div id="root" class="fx-frame amberx-desk">
       <div class="fx-shell">
         <main class="fx-main" id="amberx-main" data-axf-target="view:amberx-desktop">
-          <div class="fx-main__inner fx-stack fx-stack--lg">
-            <header class="fx-pagehead">
-              <div>
-                <h1 class="fx-heading fx-heading--1" id="amberx-title">AmberX</h1>
-                <p class="fx-muted" id="amberx-sub">Loading the desktop…</p>
-              </div>
-              <div class="fx-row fx-row--wrap" id="amberx-actions"></div>
-            </header>
-            <section class="fx-section" id="amberx-view" aria-live="polite" aria-labelledby="amberx-title"></section>
+          <div class="fx-main__inner">
+            <section class="amberx-screen" id="amberx-view" aria-live="polite" aria-label="AmberX desktop"></section>
           </div>
         </main>
       </div>
-      <!-- The dock: pinned and open apps. Windows may use everything above it. -->
-      <div class="fx-frame__menubar">
-        <div class="fx-toolbar" id="amberx-dock" role="toolbar" aria-label="Dock" data-axf-target="view:amberx-desktop/toolbar:dock"></div>
+      <!-- The dock: floats at the bottom with the pinned and open apps. Windows may use everything above it. -->
+      <div class="amberx-dockrow">
+        <div class="amberx-dock" id="amberx-dock" role="toolbar" aria-label="Dock" data-axf-toolbar="dock" data-axf-target="view:amberx-desktop/toolbar:dock"></div>
       </div>
     </div>
     <!-- Open apps, each in its window, placed by the framework's windows engine (the shell runs it). -->
