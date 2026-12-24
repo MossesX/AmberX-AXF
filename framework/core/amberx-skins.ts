@@ -11,6 +11,8 @@
  *   one screen          text, buttons, fields, a table, collapsible rows, menus, tabs, a dialog, a toolbar and cards
  *                       (`SKIN_SAMPLES`): the same specimens under every skin, drawn by a port with the framework's
  *                       own controls and nothing else
+ *   the way out       Back to desktop stays on screen however far the preview is scrolled; it, the dock's Desktop and
+ *                       "show the desktop" all close the preview and give the desktop its icons back
  *   Use this skin       picks it: the shell-wide skin in axHub's appearance@1 document (one row in Postgres, the
  *                       shell's part of the store). Back to the default takes the pick away again
  *
@@ -172,6 +174,8 @@ export interface SkinPreviewScreen {
   schemes: SkinOption[];
   /** the bar of the preview: step through the skins, pick the one shown, take the pick away, leave */
   bar: { address: string; previous: SkinAction; next: SkinAction; use: SkinAction | null; reset: SkinAction | null; close: SkinAction };
+  /** Back to desktop: drawn where it stays on screen while the preview is scrolled; closes it, the icons come back */
+  back: SkinAction;
   /** what the specimens show, and which of them is open */
   samples: typeof SKIN_SAMPLES;
   tab: string;
@@ -310,6 +314,7 @@ export function createSkinPreview(o: { shell: AmberxShell; assets?: LookAssets; 
         reset: force.picked ? action('reset', 'Back to the default', SKIN_COMMANDS.reset, {}, 'Take the pick away: the shell wears its default skin again.') : null,
         close: action('close', 'Close', SKIN_COMMANDS.close, {}, 'Close the preview: the page wears the look in force again.'),
       },
+      back: { id: 'desktop', label: 'Back to desktop', hint: 'Close the skin preview: the desktop and its icons come back.', command: 'amberx.desktop', args: {}, address: skinButtonAddress('desktop') },
       samples: SKIN_SAMPLES,
       tab,
       tabs: SKIN_SAMPLES.tabs.items.map((t) => ({ id: t.id, label: t.label, on: t.id === tab, command: command(SKIN_COMMANDS.tab), args: { tab: t.id }, address: skinSampleAddress('tab', t.id) })),
@@ -494,7 +499,12 @@ export function createSkinPreview(o: { shell: AmberxShell; assets?: LookAssets; 
   if (!extended.ok) throw new ShellError(extended.code, `the skin preview could not add its commands: ${extended.message}`);
 
   // signed out of axHub nothing is tried on
-  const offs = [shell.on('signed.out', () => closeAll())];
+  // the desktop asked for (the dock's Desktop, "show the desktop", Back to desktop) closes the preview: the icons
+  // come back. Opening the preview shows the desktop first, while it is still closed, so that is not undone here.
+  const offs = [
+    shell.on('signed.out', () => closeAll()),
+    shell.on('desktop.shown', (d) => { if ((d as { by?: unknown } | null)?.by === 'amberx.desktop') closeAll(); }),
+  ];
 
   return Object.freeze({
     frame: SKIN_PREVIEW_FRAME,

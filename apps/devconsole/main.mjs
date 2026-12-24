@@ -18,9 +18,28 @@
  * cookie. What it shows is read again from the shell after every command. Which menu is open, and which press is
  * waiting to be confirmed, last only until the next command. An app's settings are the shell's: saved on axHub by its
  * commands, never here.
+ *
+ * When something goes wrong it is said and logged, never a blank page: a shell that does not answer (the network of a
+ * phone coming back, the container being deployed) is asked again by itself and what is on screen stays; an error of
+ * the page itself goes to axHub (amberx-page-errors@1, `page-errors.mjs`: the command `amberx.page.error`).
  */
+import { PAGE_ERROR_COMMAND, createPageErrorLog, retryDelay } from './page-errors.mjs';
+
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
+
+/* ------------------------------------------------------------------ what goes wrong is logged on axHub */
+
+/** Every error of this page: sent to the shell as a command, straight away or once the shell answers again. */
+const pageErrors = createPageErrorLog({
+  where: () => ({ page: `${location.pathname}${location.search}`, agent: navigator.userAgent, shell: root.getAttribute('data-axf-shell') ?? '', width: window.innerWidth, height: window.innerHeight }),
+  // not through `run`: logging draws nothing and never waits behind a command
+  send: async (error) => {
+    const res = await fetch('api/shell/run', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ command: PAGE_ERROR_COMMAND, args: error }), credentials: 'same-origin', cache: 'no-store', keepalive: true });
+    return res.ok;
+  },
+});
+pageErrors.watch(window);
 
 /** A framework-classed element: `el('button', 'fx-btn', { type: 'button' }, 'Open')`. */
 function el(tag, className, attrs = {}, ...children) {
@@ -31,18 +50,29 @@ function el(tag, className, attrs = {}, ...children) {
   return node;
 }
 
+/** What `ask` answers when the shell could not be reached at all (`away`: the page asks again by itself). */
+const AWAY = Object.freeze({ ok: false, code: 'failed', away: true, message: 'The shell did not answer. Trying again.' });
+
+/**
+ * Ask the shell. Always answers, never throws: with no network, a request cut off or the host away (a deploy), the
+ * answer is `AWAY`. A phone does all three, and a tab of the Android console app has no reload button to get out of
+ * a page that stopped there.
+ */
 async function ask(path, body) {
-  const res = await fetch(path, {
-    method: body ? 'POST' : 'GET',
-    headers: body ? { 'content-type': 'application/json', accept: 'application/json' } : { accept: 'application/json' },
-    body: body ? JSON.stringify(body) : undefined,
-    credentials: 'same-origin',
-    cache: 'no-store',
-  });
+  let res;
+  try {
+    res = await fetch(path, {
+      method: body ? 'POST' : 'GET',
+      headers: body ? { 'content-type': 'application/json', accept: 'application/json' } : { accept: 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+  } catch { return AWAY; }
   let data = null;
   try { data = await res.json(); } catch { /* not JSON: the sign-in wall's own page, or the host is away */ }
   if (data && typeof data === 'object') return data;
-  return { ok: false, code: res.status === 401 || res.status === 403 ? 'not_signed_in' : 'failed', message: res.status === 401 || res.status === 403 ? 'Sign in on axHub, then load this page again.' : 'The shell did not answer.' };
+  return res.status === 401 || res.status === 403 ? { ok: false, code: 'not_signed_in', message: 'Sign in on axHub, then load this page again.' } : AWAY;
 }
 
 /* ------------------------------------------------------------------ the look */
@@ -114,6 +144,25 @@ function icon(name) {
 }
 const parts = (...nodes) => nodes.filter(Boolean);
 
+/**
+ * The tone of an app's tile: one of the look's colours (`desktop.css` maps each name to its tokens), picked from the
+ * app's id so an app keeps its colour everywhere it is drawn (desktop, dock, window).
+ */
+const TONES = ['accent', 'info', 'success', 'warning', 'danger', 'sea', 'ember', 'plum'];
+function toneOf(id) {
+  let h = 0;
+  for (const ch of String(id)) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return TONES[h % TONES.length];
+}
+/** An app's coloured tile with its glyph; `tone` = a tone name, or `system` / `offer` for the glass tile. */
+const art = (glyph, tone) => el('span', 'amberx-art', { 'data-tone': tone, 'aria-hidden': 'true' }, ...parts(icon(glyph)));
+/** A button that runs a command, drawn as the framework's bare tappable row (no control chrome) and laid out by `desktop.css`. */
+function rowButton(command, args, className, o, ...children) {
+  const b = commandButton(command, args, className, o, ...children);
+  b.setAttribute('data-fx-row', '');
+  return b;
+}
+
 /* ------------------------------------------------------------------ what is said back */
 
 function toast(message, tone = 'danger') {
@@ -137,7 +186,8 @@ async function run(command, args = {}, quiet = false, say = false) {
   $('amberx-view').setAttribute('aria-busy', 'true');
   try {
     const r = await ask('api/shell/run', { command, args });
-    if (!r.ok && !quiet) toast(r.message || 'That did not work.');
+    // a command the shell never got is not sent again by itself: it is said, and the press is the person's to repeat
+    if (!r.ok && !quiet) toast(r.away ? 'The shell did not answer, so that was not done. Try it again in a moment.' : r.message || 'That did not work.');
     else if (r.ok && say && typeof r.said === 'string') toast(r.said, 'success');
     await draw();
   } finally {
@@ -273,6 +323,8 @@ function drawMatrix(w, matrix, commands) {
 
 /** The preview's sample dialog while it is open over the page, as the last draw made it; null otherwise. */
 let skinOverlay = null;
+/** Back to desktop, drawn over the page (beside the windows) while the skin preview is open. */
+let skinBack = null;
 
 /** A card of the preview: a heading and what it holds. */
 const sampleCard = (kind, label, ...body) => el('section', 'fx-card', { 'aria-label': label, 'data-axf-sample': kind },
@@ -470,6 +522,11 @@ function drawSkins(screen, commands) {
   ];
   // the sample dialog over the screen: the framework's backdrop and dialog, closed by its own button
   // (drawn over the whole page, beside the windows, so nothing the preview sits in can clip or misplace it)
+  // Back to desktop: over the page in a corner, so it stays on screen however far the preview is scrolled
+  skinBack = screen.back
+    ? el('div', 'fx-corner fx-corner--top-right', { role: 'toolbar', 'aria-label': 'Leave the skin preview', 'data-axf-toolbar': 'skin-preview-back' },
+      button(screen.back, 'fx-btn fx-btn--primary', ...parts(icon('home'), words(screen.back.label))))
+    : null;
   skinOverlay = null;
   if (screen.dialog.on) {
     const box = dialogBox(`${screen.address}/dialog:sample-open`);
@@ -486,19 +543,23 @@ function drawIcons(view, commands) {
   const { tiles, hidden } = view.desktop;
   // an app the host ships that is not installed: one press (or "install <name>") puts it on the desktop
   const install = commands.get('amberx.app.install');
-  $('amberx-actions').replaceChildren(...(view.available ?? []).map((a) =>
-    commandButton(install, { app: a.id }, 'fx-btn', { address: a.address, title: a.description ?? `Install ${a.name}` }, ...parts(icon('plus'), words(`Install ${a.name}`)))));
-  $('amberx-sub').textContent = tiles.length === 1 ? '1 app on the desktop' : `${tiles.length} apps on the desktop`;
-  if (!tiles.length) {
+  const offers = view.available ?? [];
+  if (!tiles.length && !offers.length) {
     const said = hidden.length ? 'Every app is hidden from the desktop.' : 'No apps are installed yet. Apps and plugins show up here when they plug into the shell.';
-    return [el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, el('p', 'fx-empty', {}, said)))];
+    return [el('div', 'amberx-empty', {}, el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, el('p', 'fx-empty', {}, said))))];
   }
-  const grid = el('div', 'fx-row fx-row--wrap', { role: 'list', 'aria-label': 'Apps' });
+  // one even grid: the installed apps, then the ones on offer (each list lays its tiles straight into the grid)
+  const apps = el('div', 'amberx-icons__list', { role: 'list', 'aria-label': 'Apps' });
   for (const t of tiles) {
-    grid.append(el('div', '', { role: 'listitem' },
-      commandButton(open, { app: t.id }, 'fx-btn fx-btn--ghost', { address: t.address, title: `Open ${t.label}` }, ...parts(icon(t.icon), words(t.label, 'fx-text fx-text--truncate')))));
+    apps.append(el('div', 'amberx-icons__cell', { role: 'listitem' },
+      rowButton(open, { app: t.id }, 'amberx-tile', { address: t.address, title: `Open ${t.label}`, label: t.label }, art(t.icon, toneOf(t.id)), words(t.label, 'amberx-tile__label'))));
   }
-  return [grid];
+  const offered = el('div', 'amberx-icons__list', { role: 'list', 'aria-label': 'Apps to install' });
+  for (const a of offers) {
+    offered.append(el('div', 'amberx-icons__cell', { role: 'listitem' },
+      rowButton(install, { app: a.id }, 'amberx-tile is-offer', { address: a.address, title: a.description ?? `Install ${a.name}`, label: `Install ${a.name}` }, art('plus', 'offer'), words(a.name, 'amberx-tile__label'))));
+  }
+  return [el('div', 'amberx-icons', {}, ...(tiles.length ? [apps] : []), ...(offers.length ? [offered] : []))];
 }
 
 /* ------------------------------------------------------------------ windows */
@@ -688,7 +749,7 @@ function drawSettings(w, screen, commands, edited, editing) {
   return el('div', 'fx-tabgroup__body', { 'data-axf-target': screen.address, 'data-axf-settings': screen.app }, el('div', 'fx-stack', {}, ...nodes));
 }
 
-/** One open app in its window. The app draws its own screens; until it has a page here, the window says what it answers to. */
+/** One open app in its window. The app draws its own screens; until it has a page here, the window says what is coming and has a button back to the desktop. */
 function drawWindow(view, commands, w) {
   const open = commands.get('amberx.open');
   const address = (button) => `${w.address}/button:${button}`;
@@ -697,16 +758,25 @@ function drawWindow(view, commands, w) {
   const settings = view.appSettings?.[w.app];
   const settingsButton = settings
     ? [settings.open
-      ? actionButton(settings.close, commands, 'fx-btn fx-btn--ghost', { label: `Close ${settings.label}`, title: 'Close settings', pressed: true }, ...parts(icon('settings'), words('Settings')))
-      : commandButton(commands.get('amberx.settings.open'), { app: w.app }, 'fx-btn fx-btn--ghost', { address: address('settings'), label: `Open ${settings.label}`, title: 'Settings', pressed: false }, ...parts(icon('settings'), words('Settings')))]
+      ? actionButton(settings.close, commands, 'fx-iconbtn is-active', { label: `Close ${settings.label}`, title: 'Close settings', pressed: true }, ...parts(icon('settings')))
+      : commandButton(commands.get('amberx.settings.open'), { app: w.app }, 'fx-iconbtn', { address: address('settings'), label: `Open ${settings.label}`, title: 'Settings', pressed: false }, ...parts(icon('settings')))]
     : [];
-  const controls = el('div', 'fx-row fx-row--tight', {},
+  // the title bar: the window lights (close, minimize, maximize), the app's tile and name, then Settings and Pin as icons
+  // a window that fills the screen covers the desktop: its title bar leads with the way back to it (the dock's Desktop
+  // button can be scrolled out of sight on a phone; this one cannot)
+  const home = commands.get('amberx.desktop');
+  const back = w.maximized && home
+    ? [rowButton(home, {}, 'amberx-light amberx-light--home', { address: address('desktop'), label: 'Back to the desktop', title: 'Desktop' }, ...parts(icon('home')))]
+    : [];
+  const lights = el('div', 'amberx-lights', { role: 'group', 'aria-label': 'Window' },
+    ...back,
+    rowButton(commands.get('amberx.window.close'), { app: w.app }, 'amberx-light amberx-light--close', { address: address('close'), label: `Close ${w.label}`, title: 'Close' }, ...parts(icon('x'))),
+    rowButton(commands.get('amberx.window.minimize'), { app: w.app }, 'amberx-light amberx-light--min', { address: address('minimize'), label: `Minimize ${w.label}`, title: 'Minimize' }),
+    rowButton(commands.get('amberx.window.maximize'), { app: w.app }, 'amberx-light amberx-light--max', { address: address('maximize'), label: w.maximized ? `Restore ${w.label}` : `Maximize ${w.label}`, title: w.maximized ? 'Restore' : 'Maximize', pressed: w.maximized }));
+  const controls = el('div', 'amberx-winbtns', {},
     ...settingsButton,
-    commandButton(pin, { app: w.app }, 'fx-btn fx-btn--ghost', { address: address('pin'), label: w.pinned ? `Unpin ${w.label} from the dock` : `Pin ${w.label} to the dock`, title: w.pinned ? 'Unpin from the dock' : 'Pin to the dock', pressed: w.pinned }, ...parts(icon('star'), words(w.pinned ? 'Pinned' : 'Pin'))),
-    commandButton(commands.get('amberx.window.minimize'), { app: w.app }, 'fx-btn fx-btn--ghost', { address: address('minimize'), label: `Minimize ${w.label}`, title: 'Minimize' }, words('Minimize')),
-    commandButton(commands.get('amberx.window.maximize'), { app: w.app }, 'fx-btn fx-btn--ghost', { address: address('maximize'), label: w.maximized ? `Restore ${w.label}` : `Maximize ${w.label}`, title: w.maximized ? 'Restore' : 'Maximize', pressed: w.maximized }, words(w.maximized ? 'Restore' : 'Maximize')),
-    commandButton(commands.get('amberx.window.close'), { app: w.app }, 'fx-btn fx-btn--ghost', { address: address('close'), label: `Close ${w.label}`, title: 'Close' }, ...parts(icon('x'), words('Close'))));
-  const mine = view.commands.filter((c) => c.owner === w.app).map((c) => c.label);
+    commandButton(pin, { app: w.app }, `fx-iconbtn${w.pinned ? ' is-active' : ''}`, { address: address('pin'), label: w.pinned ? `Unpin ${w.label} from the dock` : `Pin ${w.label} to the dock`, title: w.pinned ? 'Unpin from the dock' : 'Pin to the dock', pressed: w.pinned }, ...parts(icon('star'))));
+  const tileOf = view.desktop.tiles.find((t) => t.id === w.app);
   // an app installed from a manifest has its own app menu and nav (amberx-app@1); the shell made them, the page draws them
   const own = view.appViews?.[w.app];
   // the app's screen as it was edited (amberx-edit@1: asset changes saved on axHub), and, while edit mode is on, its pieces
@@ -715,15 +785,18 @@ function drawWindow(view, commands, w) {
   // the selection matrix (amberx-edit-landing@1): the Changes button of the edit bar and, while it shows, the list
   const landing = view.landing?.apps?.[w.app] ?? null;
   // the screen itself stands for the layout: a tap on it in edit mode picks where the nav sits and whether the menu bar shows
-  const screen = asPiece(el('div', 'fx-stack fx-stack--sm', { 'data-axf-target': edited?.layout?.address },
-    el('p', 'fx-text', {}, 'This app has no screen here yet.'),
-    ...(mine.length ? [el('p', 'fx-text fx-text--sm fx-muted', {}, `It answers to: ${mine.join(', ')}.`)] : [])), editing, edited?.layout?.piece, commands);
+  const screen = asPiece(el('div', 'amberx-blank', { 'data-axf-target': edited?.layout?.address },
+    art(tileOf?.icon ?? DEFAULT_ICON, toneOf(w.app)),
+    el('h2', 'fx-heading fx-heading--3', {}, w.label),
+    // no dead end: the window says what is coming, and has the way back to the desktop right under it
+    el('p', 'fx-text fx-muted', {}, `${w.label} is still being built. Its screen will open right here as soon as it is ready.`),
+    commandButton(home, {}, 'fx-btn fx-btn--primary', { address: address('back-to-desktop'), title: 'Show the desktop', inert: Boolean(editing) }, ...parts(icon('home'), words('Back to the desktop')))), editing, edited?.layout?.piece, commands);
   // where the nav sits is the layout's to say; on a narrow screen the stylesheet lays a nav out as a strip, so it goes above the screen
   const side = root.hasAttribute('data-fx-narrow') ? 'top' : edited?.layout?.nav ?? 'left';
   const navCell = () => el('div', 'fx-split__cell', {}, drawAppNav(w, own.nav, commands, editing, side));
   const screenCell = () => el('div', 'fx-split__cell fx-grow', {}, screen);
   const node = el('section', `fx-window${w.focused ? ' is-focused' : ''}${w.maximized ? ' is-maximized' : ''}`, { role: 'dialog', 'aria-label': w.label, 'data-axf-target': w.address, 'data-axf-window': w.app, 'data-axf-nav-side': side },
-    el('header', 'fx-window__title', {}, el('span', 'fx-window__name', {}, w.label), controls),
+    el('header', 'fx-window__title', {}, lights, el('span', 'amberx-titlebar', {}, art(tileOf?.icon ?? DEFAULT_ICON, toneOf(w.app)), el('span', 'fx-window__name', {}, w.label)), controls),
     ...(editing?.bar ? [drawEditBar(w, editing, commands, landing?.toggle)] : []),
     ...(own?.menu?.menus?.length && edited?.layout?.showMenubar !== false ? drawAppMenu(w, own.menu, commands, editing) : []),
     el('div', 'fx-window__body', {}, landing?.matrix ? drawMatrix(w, landing.matrix, commands) : settings?.open ? drawSettings(w, settings, commands, edited, editing) : own?.nav && !own.nav.empty
@@ -748,23 +821,27 @@ function drawDock(view, commands) {
   const open = commands.get('amberx.open');
   const minimize = commands.get('amberx.window.minimize');
   const home = commands.get('amberx.desktop');
-  const group = el('div', 'fx-toolbar__group', { role: 'group', 'aria-label': 'Desktop' },
-    commandButton(home, {}, 'fx-btn fx-btn--quiet', { title: 'Show the desktop', pressed: !view.workspace.focused }, ...parts(icon('home'), words('Desktop'))));
+  const dot = () => el('span', 'amberx-dock__dot', { 'aria-hidden': 'true' });
+  const group = el('div', 'amberx-dock__group', { role: 'group', 'aria-label': 'Desktop' },
+    rowButton(home, {}, 'amberx-dock__item', { title: 'Show the desktop', label: 'Desktop', pressed: !view.workspace.focused }, art('home', 'system'), dot()));
   // edit mode (amberx-edit@1): one press flips it; on, every piece of an open app's screen can be tapped and changed
   const toggle = view.edit?.toggle;
-  if (toggle) group.append(commandButton(commands.get(toggle.command), toggle.args, toggle.on ? 'fx-btn fx-btn--primary' : 'fx-btn fx-btn--quiet', { address: toggle.address, title: toggle.hint, label: toggle.on ? 'Edit mode is on: leave it' : 'Edit mode', pressed: toggle.on }, ...parts(icon('layers'), words(toggle.label))));
+  if (toggle) group.append(rowButton(commands.get(toggle.command), toggle.args, 'amberx-dock__item', { address: toggle.address, title: toggle.hint ?? toggle.label, label: toggle.on ? 'Edit mode is on: leave it' : 'Edit mode', pressed: toggle.on }, art('grid', 'system'), dot()));
   // the skin preview (amberx-skin-preview@1): one press opens it on the desktop, another closes it
   const skins = view.skins?.toggle;
-  if (skins) group.append(commandButton(commands.get(skins.command), skins.args, skins.on ? 'fx-btn fx-btn--primary' : 'fx-btn fx-btn--quiet', { address: skins.address, title: skins.hint, label: skins.on ? 'The skin preview is open: close it' : 'Skins', pressed: skins.on }, ...parts(icon('star'), words(skins.label))));
-  const apps = el('div', 'fx-toolbar__group', { role: 'group', 'aria-label': 'Pinned and open apps' });
+  if (skins) group.append(rowButton(commands.get(skins.command), skins.args, 'amberx-dock__item', { address: skins.address, title: skins.hint ?? skins.label, label: skins.on ? 'The skin preview is open: close it' : 'Skins', pressed: skins.on }, art('star', 'system'), dot()));
+  // the apps are the part of the dock that scrolls sideways when they do not all fit: the dock never wraps, and
+  // Desktop, Edit and Skins stay where they are
+  const apps = el('div', 'amberx-dock__group amberx-dock__apps', { role: 'group', 'aria-label': 'Pinned and open apps' });
   for (const item of view.workspace.dock) {
     // the app on top goes away on a second press, like any dock; every other press opens it or brings it back
     const command = item.focused ? minimize : open;
     const state = item.focused ? 'on top' : item.minimized ? 'minimized' : item.open ? 'open' : 'pinned';
-    apps.append(commandButton(command, { app: item.id }, item.focused ? 'fx-btn fx-btn--primary' : item.open ? 'fx-btn' : 'fx-btn fx-btn--quiet',
-      { address: item.address, label: `${item.label} (${state})`, title: item.focused ? `Minimize ${item.label}` : `Open ${item.label}`, pressed: item.focused }, ...parts(icon(item.icon), words(item.label, 'fx-text fx-text--truncate'))));
+    const marks = `${item.open ? ' is-open' : ''}${item.focused ? ' is-top' : ''}${item.minimized ? ' is-minimized' : ''}`;
+    apps.append(rowButton(command, { app: item.id }, `amberx-dock__item${marks}`,
+      { address: item.address, label: `${item.label} (${state})`, title: item.focused ? `Minimize ${item.label}` : `Open ${item.label}`, pressed: item.focused }, art(item.icon, toneOf(item.id)), dot()));
   }
-  return view.workspace.dock.length ? [group, apps] : [group];
+  return view.workspace.dock.length ? [group, el('span', 'amberx-dock__sep', { role: 'separator', 'aria-orientation': 'vertical' }), apps] : [group];
 }
 
 /* ------------------------------------------------------------------ the screen the windows fit on */
@@ -784,24 +861,57 @@ function fit(view, commands) {
   void run(command.id, size, true);
 }
 let settle = 0;
-window.addEventListener('resize', () => { clearTimeout(settle); settle = setTimeout(() => { void draw(); }, 200); });
+const resettle = () => { clearTimeout(settle); settle = setTimeout(() => { stamp(); void draw(); }, 200); };
+window.addEventListener('resize', resettle);
+// the room above the dock can change with no resize of the page: a tab of the Android console app laid out before it
+// is shown, the keyboard, the dock growing a row of dots. Watching the room itself catches them all.
+if (typeof ResizeObserver === 'function') new ResizeObserver(resettle).observe($('amberx-main'));
 
 /** What the shell last said; `paint` draws it again without asking (a menu opening, a press being armed). */
 let shown = null;
 
+/** How many times in a row the shell did not answer, and the timer of the next try. */
+let away = 0;
+let again = 0;
+
 async function draw() {
-  shown = await ask('api/shell');
+  const view = await ask('api/shell');
+  if (view.away) {
+    // the shell is away: what is on screen stays (a desktop is never wiped for a blip), and it is asked again by itself
+    away += 1;
+    pageErrors.report('shell', 'The shell did not answer (GET api/shell).');
+    // said once, and not on top of what a command that just failed already said
+    if (!shown?.ok) { shown = view; paint(); } else if (away === 1 && !busy) toast(view.message, 'warning');
+    clearTimeout(again);
+    again = setTimeout(() => { void draw(); }, retryDelay(away));
+    return;
+  }
+  away = 0;
+  clearTimeout(again);
+  shown = view;
   paint();
+  // what could not be logged while the shell was away goes now
+  void pageErrors.flush();
+}
+// the network came back, or the tab is in front again: ask now instead of waiting for the timer
+const wake = () => { if (away && document.visibilityState !== 'hidden') void draw(); };
+window.addEventListener('online', wake);
+document.addEventListener('visibilitychange', wake);
+
+/** Draw what the shell last said. A draw that throws is logged and says so; it never leaves an empty page. */
+function paint() {
+  try { paintView(); } catch (e) {
+    pageErrors.report('draw', e);
+    if (!$('amberx-view').childElementCount) $('amberx-view').replaceChildren(el('div', 'amberx-empty', {}, el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, el('p', 'fx-empty', {}, 'The desktop could not be drawn. What went wrong is logged on axHub.')))));
+  }
 }
 
-function paint() {
+function paintView() {
   const view = shown;
   if (!view) return;
   const area = $('amberx-view');
   if (!view.ok || !view.desktop || !view.workspace) {
-    $('amberx-sub').textContent = '';
-    $('amberx-actions').replaceChildren();
-    area.replaceChildren(el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, el('p', 'fx-empty', {}, view.message || 'The shell did not answer.'))));
+    area.replaceChildren(el('div', 'amberx-empty', {}, el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, el('p', 'fx-empty', {}, view.message || 'The shell did not answer.')))));
     $('amberx-windows').replaceChildren();
     $('amberx-dock').replaceChildren();
     return;
@@ -812,9 +922,16 @@ function paint() {
   // the desktop's icons, or, while it is open, the skin preview in their place
   const icons = drawIcons(view, commands);
   skinOverlay = null;
+  skinBack = null;
   area.replaceChildren(...(view.skins?.screen ? drawSkins(view.skins.screen, commands) : icons));
   $('amberx-dock').replaceChildren(...drawDock(view, commands));
-  $('amberx-windows').replaceChildren(...view.workspace.windows.filter((w) => !w.minimized).map((w) => drawWindow(view, commands, w)), ...(skinOverlay ? [skinOverlay] : []));
+  // the app on top is in sight in the dock, however many are open
+  $('amberx-dock').querySelector('.is-top')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  // a window that fills the screen is over the skin preview: its own title bar has the way back, so the preview's
+  // Back to desktop does not sit on its controls
+  const shownWindows = view.workspace.windows.filter((w) => !w.minimized);
+  const covered = shownWindows.some((w) => w.focused && w.maximized);
+  $('amberx-windows').replaceChildren(...shownWindows.map((w) => drawWindow(view, commands, w)), ...(skinBack && !covered ? [skinBack] : []), ...(skinOverlay ? [skinOverlay] : []));
   fit(view, commands);
 }
 

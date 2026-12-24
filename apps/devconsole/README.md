@@ -8,7 +8,8 @@ here changes the old one.
 | Part | Where |
 | --- | --- |
 | Host (HTTP in front of the shell, amberx-host@1) | `server/host.ts` |
-| Page (the desktop in a browser) | `index.html`, `main.mjs` |
+| Page (the desktop in a browser: wallpaper, icon grid, floating dock, windows) | `index.html`, `main.mjs`, `desktop.css` (its layout, tokens of the look only) |
+| Page errors (amberx-page-errors@1: what goes wrong on the page is a row on axHub; a shell that does not answer is asked again) | `page-errors.mjs`, `page-errors.test.mjs` |
 | The app this host ships (amberx-app@1: a name, an icon, its plugins) | `app.manifest.json` |
 | App registration (install, uninstall, each app's nav and app menu) | `framework/core/amberx-apps.ts` |
 | What ships in the image and is read at start (the page, `axf.css`, the look's assets) | `server/files.ts` |
@@ -29,7 +30,7 @@ here changes the old one.
 - `GET /`: the page. It draws the AmberX desktop from `/api/shell` with the framework's stylesheet classes: an icon
   per installed app, a window per open app and the dock. Every press runs one of the shell's registered commands
   through `/api/shell/run`
-- `GET /main.mjs`, `/axf.css`, `/look.css`: the page's script, the framework's base stylesheet and the look's variables
+- `GET /main.mjs`, `/axf.css`, `/look.css`, `/desktop.css`: the page's script, the framework's base stylesheet, the look's variables and the desktop's own layout (tokens only)
 - `GET /api/health`: up, and whether the shell has its database
 - `GET /api/shell`: the desktop, its windows and dock (`workspace`), the installed apps, every command (id,
   console-control@1 address, spoken phrases), the engine ids and the look in force; also each open app's own nav
@@ -38,6 +39,22 @@ here changes the old one.
   app's Changes button and, while it shows, every logged tweak with its checkbox
 - `POST /api/shell/run` `{ "command": "…", "args": {…} }`: run a command
 - `POST /api/shell/voice` `{ "text": "…" }`: run what was said
+
+## When something goes wrong
+
+The page never stops on an error and never goes blank (the crash of Dec 23 2026: a tab of the Android console app
+left with an empty desktop when a request to the shell failed, and a tab has no reload button).
+
+- **The shell does not answer** (no network, a request cut off, the container being deployed): what is on screen
+  stays, the page says so once and asks again by itself (2 s, 4 s, 8 s, 16 s, then every 30 s; at once when the
+  network is back or the tab is in front again). A press made meanwhile says it was not done.
+- **Every error of the page** (an uncaught exception, an unhandled promise, a draw that threw, a shell that did not
+  answer) is sent to the shell as the command `amberx.page.error` and saved as a row in the shell's rows on axHub
+  (Postgres, table `page-errors`, the newest 200). One that cannot be sent waits and goes when the shell is back; the
+  same error is sent once per load and a load sends 20 at most. A row is the message, where in the script it was
+  thrown, the page's path (no query), the browser and screen size, and whether it ran in the Android app.
+- **Read them**: say "show the page errors", or run `amberx.page.errors` (`{ "limit": 10 }`) through
+  `/api/shell/run`.
 
 ## The desktop
 

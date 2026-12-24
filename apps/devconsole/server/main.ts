@@ -24,6 +24,7 @@ import { createPluginLoader } from '../../../framework/core/amberx-plugin-loader
 import { LANDED_DIR, loadHostFiles } from './files';
 import { HOST_ENV, HOST_PORT, MAX_BODY_BYTES, createHost, hostCommands, hostInfo, type HostRequest } from './host';
 import { pluginSource } from './plugins';
+import { pageErrorCommands } from '../page-errors.mjs';
 
 const env = (name: string): string | undefined => process.env[name];
 const log = (line: string) => console.log(`[devconsole] ${new Date().toISOString()} ${line}`);
@@ -55,6 +56,9 @@ async function main() {
   if (info.sandbox) log(`this is the sandbox (${info.domain}): a test copy of the repo with its own database`);
   const extended = shell.extend(hostCommands(env));
   if (!extended.ok) log(`the host's own command could not be added: ${extended.message}`);
+  // What goes wrong on the page is logged on axHub (amberx-page-errors@1): a row per error in the shell's own rows.
+  const logging = shell.extend(pageErrorCommands());
+  if (!logging.ok) log(`the page error log could not be added: ${logging.message}`);
   // Apps are manifests (amberx-app@1). The ones that ship are installed on a first start; after that the list saved in
   // Postgres says which are installed, so an uninstalled app stays away. Their plugins are the folders that ship
   // (amberx-plugin@1): the loader checks each one's contract and loads it when its app is installed; one that is not

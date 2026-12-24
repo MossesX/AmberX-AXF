@@ -12,7 +12,7 @@
  *   1. the desktop renders: a page, not JSON, with an icon per installed app
  *   2. an icon opens its app in a window, and the window fits the screen
  *   3. the dock shows the open app
- *   4. the slide-out nav opens
+ *   4. the app's nav shows: drawn in its window (a strip above the screen on a phone), or opened by its nav button
  *   5. settings open, Appearance first, with the level toolbar and Override axHub
  *   6. light and dark both render: the scheme's own background, text readable on it (WCAG AA)
  *   7. one action by voice: "open <app>" (the route Phone Connect uses), then "close <app>"
@@ -23,7 +23,16 @@
  *      checks one and Land is offered for just it, "uncheck all", "close the matrix"; no landing is ever asked here
  *  10. the skin preview by voice: "skins" opens it with every element on one screen and the page wears the skin
  *      tried on, "next skin" tries the next one, "close the skin preview" puts the look in force back; nothing is picked
- *   and throughout: no sideways scroll, no page error, no failed request.
+ *  11. open an app and get back: a way back on the app's own screen (else the dock's Desktop) shows the desktop and
+ *      its icons, the app stays in the dock; "open <app>" then "show the desktop" does the same by voice, and the
+ *      dock brings the app back
+ *  12. open Skins and get back: the dock's Skins opens the preview; its Back to desktop (still on screen with the
+ *      preview scrolled to its end), the dock's Desktop and "show the desktop" each close it and give the icons back;
+ *      the sample dialog over the preview closes by its own button
+ *   and throughout: no sideways scroll, no page error, no failed request, and no screen without a way back. Every
+ *   screen the run stands on (an app's window, its nav, its settings, edit mode, the selection matrix, the skin
+ *   preview) must show a button that runs `amberx.desktop`: drawn, inside the screen, and on top where a press lands.
+ *   A screen with none fails the run.
  * Once: signed out, the public address sends a browser to axHub's sign-in page, and the container runs `--sha`.
  *
  * How it gets in. The site is behind axHub's sign-in wall and a build never signs in as a person. So the browser
@@ -144,6 +153,41 @@ async function pass(browser, base, token, vp, scheme, seen) {
   const shot = async (name) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, `${vp.id}-${scheme}-${name}.png`) }); };
   const shell = () => page.evaluate(async () => (await fetch('api/shell', { cache: 'no-store' })).json());
   const noSideScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+  /**
+   * The ways back to the desktop a person can press right now: every button that runs `amberx.desktop`, drawn, inside
+   * the screen and on top at its middle (nothing over it). A button edit mode turned into a piece is not one: a press
+   * there picks the piece.
+   */
+  const waysBack = () => page.evaluate(() => [...document.querySelectorAll('button[data-axf-command="amberx.desktop"]')].flatMap((b) => {
+    if (b.disabled || b.closest('[data-axf-piece]')) return [];
+    const r = b.getBoundingClientRect();
+    const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+    if (r.width < 1 || r.height < 1 || x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) return [];
+    const hit = document.elementFromPoint(x, y);
+    if (!hit || !(hit === b || b.contains(hit))) return [];
+    return [{ address: b.getAttribute('data-axf-target'), label: b.getAttribute('aria-label') || b.textContent.trim() || b.getAttribute('title'), where: b.closest('[data-axf-window]') ? 'window' : b.closest('#amberx-dock') ? 'dock' : 'page' }];
+  }));
+  /** Fails the run when the screen it stands on has no way back to the desktop. */
+  const wayBack = async (screen) => {
+    const ways = await waysBack();
+    check(`[${tag}] ${screen}: a way back to the desktop is on screen`, ways.length > 0, 'no button that runs amberx.desktop is drawn, inside the screen and on top');
+    return ways;
+  };
+  const backButton = (way) => page.locator(`button[data-axf-command="amberx.desktop"][data-axf-target="${way.address}"]`).first();
+  /** The desktop is what shows: no app on top, no window drawn, no skin preview, and an app icon that can be pressed. */
+  const onDesktop = async () => {
+    const s = await shell();
+    const windows = await page.locator('#amberx-windows [data-axf-window]').count();
+    const previews = await page.locator('[data-axf-skin-preview]').count();
+    const icon = await page.evaluate(() => {
+      const b = document.querySelector('#amberx-view [role="list"][aria-label="Apps"] [role="listitem"] button');
+      if (!b) return false;
+      const r = b.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return Boolean(hit) && (hit === b || b.contains(hit));
+    });
+    return { ok: !s.workspace.focused && windows === 0 && previews === 0 && s.skins?.open !== true && icon, detail: `on top: ${s.workspace.focused ?? 'nothing'}; ${windows} window(s) drawn; ${previews} skin preview(s); skins open: ${s.skins?.open}; an icon can be pressed: ${icon}`, shell: s };
+  };
 
   try {
     // 1. the desktop renders, not JSON
@@ -187,26 +231,29 @@ async function pass(browser, base, token, vp, scheme, seen) {
     check(`[${tag}] the ${app.label} icon opens it in a window that fits the screen`, Boolean(box) && fits && (await win.getAttribute('role')) === 'dialog',
       box ? `window at ${Math.round(box.x)},${Math.round(box.y)} ${Math.round(box.width)}x${Math.round(box.height)} on a ${vp.width}x${vp.height} screen` : 'no window was drawn');
     await shot('2-window');
+    await wayBack(`${app.label} open`);
 
     // 3. the dock shows it
     const dockButton = page.locator(`#amberx-dock button[aria-label^="${app.label} ("]`);
     const dockLabel = await dockButton.first().getAttribute('aria-label').catch(() => null);
     check(`[${tag}] the dock shows ${app.label} as the app on top`, dockLabel === `${app.label} (on top)` && (await dockButton.first().getAttribute('aria-pressed')) === 'true', `dock button: ${dockLabel ?? 'none'}`);
 
-    // 4. the slide-out nav opens: something on the page opens the app's nav, and the nav then shows
+    // 4. the app's nav shows: an app with a nav of its own has it drawn in its window; where a button opens it
+    //    instead, the button is pressed and the nav then shows
     const navOpener = page.locator(`[data-axf-command="${app.id}.nav"], button[aria-label*="navigation" i], button[title*="navigation" i]`);
     const nav = page.locator('nav[data-axf-nav]');
-    let navDetail = 'nothing on the page opens a nav (no button runs the app\'s nav command)';
-    let navOpen = false;
-    if (await navOpener.count()) {
+    let navDetail = 'no nav is drawn in the window and nothing on the page opens one (no button runs the app\'s nav command)';
+    let navOpen = await win.locator('nav[data-axf-nav]').first().isVisible().catch(() => false);
+    if (navOpen) navOpen = (await win.locator('nav[data-axf-nav] button').count()) > 0;
+    else if (await navOpener.count()) {
       await press(navOpener.first());
       navOpen = await nav.first().waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
       navDetail = navOpen ? '' : 'the nav button was pressed and no nav showed';
     }
     const ownNav = (await shell()).appViews?.[app.id]?.nav;
     if (!navOpen) navDetail += `; the shell says ${app.label}'s own nav ${ownNav ? `has ${ownNav.sections.length} section(s)` : 'is not there'}`;
-    check(`[${tag}] the slide-out nav opens`, navOpen, navDetail);
-    if (navOpen) await shot('4-nav');
+    check(`[${tag}] ${app.label}'s nav shows, with its entries`, navOpen, navDetail);
+    if (navOpen) { await shot('4-nav'); await wayBack(`${app.label}'s nav`); }
 
     // 5. settings open with Appearance first
     await press(win.locator('button[aria-label^="Open "][aria-label$="settings" i], button[title="Settings"]').first());
@@ -220,6 +267,7 @@ async function pass(browser, base, token, vp, scheme, seen) {
       sections[0] === 'appearance' && levels.join('/') === 'Simple/Basic/Developer/Administrator' && /override axhub/i.test(override ?? '') && themes > 0,
       `sections: ${sections.join(', ') || 'none'}; levels: ${levels.join('/') || 'none'}; switch: ${override ?? 'none'}; themes: ${themes}`);
     await shot('5-settings');
+    await wayBack(`${app.label}'s settings`);
     check(`[${tag}] nothing scrolls sideways`, await noSideScroll());
     const back = settings.locator('button[data-axf-command="amberx.settings.close"]').first();
     if (await back.count()) await press(back);
@@ -228,6 +276,31 @@ async function pass(browser, base, token, vp, scheme, seen) {
     const say = (text) => page.evaluate(async (t) => (await fetch('api/shell/voice', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: t }) })).json(), text);
     const runCommand = (command, args) => page.evaluate(async ([c, a]) => (await fetch('api/shell/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ command: c, args: a }) })).json(), [command, args]);
     const idle = async () => { await page.waitForFunction(() => !document.getElementById('amberx-view').hasAttribute('aria-busy'), null, { timeout: 10000 }).catch(() => {}); await page.waitForTimeout(300); };
+
+    // 11. open an app and get back: by a button on the app's own screen where it has one (the title bar of a window
+    //     that fills the screen, the screen of an app with no page yet), else the dock's Desktop; then by voice
+    const fromApp = await waysBack();
+    const own = fromApp.find((w) => w.where === 'window') ?? fromApp[0];
+    if (own) {
+      await press(backButton(own));
+      await idle();
+      const home = await onDesktop();
+      const docked = home.shell.workspace.dock.find((d) => d.id === app.id);
+      check(`[${tag}] back from ${app.label} by its ${own.where === 'window' ? 'own' : `${own.where}'s`} button ("${own.label}"): the desktop and its icons show, and ${app.label} stays in the dock`, home.ok && docked?.open === true && docked?.minimized === true, `${home.detail}; dock: ${JSON.stringify(docked ?? null)}`);
+      await shot('11-back-from-app');
+    }
+    const reopened = await say(`open ${app.label}`);
+    await page.reload({ waitUntil: 'networkidle' });
+    const againOpen = (await shell()).workspace.focused === app.id && (await win.count()) === 1;
+    await wayBack(`${app.label} opened by voice`);
+    const homeSaid = await say('show the desktop');
+    await page.reload({ waitUntil: 'networkidle' });
+    const homeByVoice = await onDesktop();
+    check(`[${tag}] by voice: "open ${app.label}" opens it and "show the desktop" gets back to the desktop and its icons`, reopened.ok && againOpen && homeSaid.ok && homeByVoice.ok, `open: ${JSON.stringify(reopened).slice(0, 120)}; show the desktop: ${JSON.stringify(homeSaid).slice(0, 120)}; ${homeByVoice.detail}`);
+    // the dock brings it back: the rest of the run works on its window
+    await press(page.locator(`#amberx-dock button[aria-label^="${app.label} ("]`).first());
+    await idle();
+    check(`[${tag}] the dock brings ${app.label} back on top`, (await shell()).workspace.focused === app.id && (await win.count()) === 1);
 
     // 8. edit mode: flip it on, tap a piece, change it there; put it back and switch it off by voice
     const editToggle = page.locator('#amberx-dock [data-axf-command="amberx.edit.on"]');
@@ -249,6 +322,7 @@ async function pass(browser, base, token, vp, scheme, seen) {
       const offered = await bar.locator('button[data-axf-command^="amberx.edit."]').count();
       check(`[${tag}] edit mode: a tap picks the piece and the bar offers its changes`, Boolean(pieceId) && pickedNow?.piece === pieceId && offered > 1, `tapped ${pieceId ?? 'nothing'}; picked ${JSON.stringify(pickedNow)}; ${offered} button(s) on the bar`);
       await shot('8-edit');
+      await wayBack('edit mode');
       const collapse = bar.locator('button[data-axf-command="amberx.edit.collapse"]');
       if (savedBefore.length === 0 && (await collapse.count())) {
         await press(collapse.first());
@@ -286,6 +360,7 @@ async function pass(browser, base, token, vp, scheme, seen) {
       check(`[${tag}] selection matrix by voice: "uncheck all" clears the boxes`, unticked.ok && unticked.checked === 0, JSON.stringify(unticked).slice(0, 160));
     }
     check(`[${tag}] nothing scrolls sideways in the selection matrix`, await noSideScroll());
+    await wayBack('the selection matrix');
     const shut = await say('close the matrix');
     await page.reload({ waitUntil: 'networkidle' });
     const landingsAfter = ((await runCommand('amberx.edit.landings', { app: app.id })).landings ?? []).length;
@@ -305,12 +380,64 @@ async function pass(browser, base, token, vp, scheme, seen) {
       `${JSON.stringify(skinsOpened).slice(0, 160)}; drawn: ${drawn.join()}`);
     check(`[${tag}] the preview offers the ten preset skins`, (tryingOn?.skins ?? []).length === 10 && (await page.locator('[data-axf-skin-preview] .fx-choice').count()) === 10);
     check(`[${tag}] nothing scrolls sideways in the skin preview`, await noSideScroll());
+    await wayBack('the skin preview (opened by voice)');
     const nextSkin = await say('next skin');
     check(`[${tag}] skin preview by voice: "next skin" tries the next one on`, nextSkin.ok && (await shell()).skins?.screen?.skin?.n === (tryingOn?.skin?.n ?? 0) % 10 + 1, JSON.stringify(nextSkin).slice(0, 160));
     const skinsShut = await say('close the skin preview');
     await page.reload({ waitUntil: 'networkidle' });
     check(`[${tag}] skin preview by voice: "close the skin preview" puts the look in force back, and nothing was picked`,
       skinsShut.ok && (await shell()).skins?.open === false && (await shell()).look?.skin?.id === forceBefore && (await page.locator('[data-axf-skin-preview]').count()) === 0, JSON.stringify(skinsShut).slice(0, 160));
+
+    // 12. open Skins and get back: by its own Back to desktop (still there with the preview scrolled to its end), by
+    //     the dock's Desktop, and by voice. Each time the preview closes, the icons come back and nothing was picked.
+    const skinsButton = page.locator('#amberx-dock button[aria-label="Skins"]');
+    const preview = page.locator('[data-axf-skin-preview]');
+    const openSkins = async () => { await press(skinsButton.first()); await idle(); return preview.first().waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false); };
+    const backFromSkins = async (how) => {
+      const home = await onDesktop();
+      check(`[${tag}] back from Skins by ${how}: the preview closes, the desktop and its icons show, and nothing was picked`, home.ok && home.shell.look?.skin?.id === forceBefore, `${home.detail}; skin in force ${home.shell.look?.skin?.id} (was ${forceBefore})`);
+    };
+    if (!(await skinsButton.count())) check(`[${tag}] the dock has the Skins button`, false, 'no button on the dock is labelled Skins');
+    else {
+      check(`[${tag}] the dock's Skins button opens the skin preview`, await openSkins());
+      // to the end of the preview: Back to desktop does not scroll away with it
+      await page.evaluate(() => {
+        for (let n = document.querySelector('[data-axf-skin-preview]'); n; n = n.parentElement) n.scrollTop = n.scrollHeight;
+        window.scrollTo(0, document.documentElement.scrollHeight);
+      });
+      await page.waitForTimeout(300);
+      const scrolled = await wayBack('the skin preview, scrolled to its end');
+      const corner = scrolled.find((w) => w.where === 'page');
+      check(`[${tag}] the skin preview keeps its own Back to desktop on screen at its end`, Boolean(corner), `ways back on screen: ${scrolled.map((w) => `${w.label} (${w.where})`).join(', ') || 'none'}`);
+      await shot('12-skins-end');
+      // the sample dialog is over the whole preview: it closes by its own button, and the way back is there again
+      const dialog = (await shell()).skins?.screen?.dialog;
+      const opener = dialog ? page.locator(`[data-axf-skin-preview] button[data-axf-target="${dialog.address}"]`) : null;
+      if (opener && (await opener.count())) {
+        await opener.first().scrollIntoViewIfNeeded();
+        await press(opener.first());
+        await idle();
+        const closer = page.locator('[data-axf-sample-dialog="open"] .fx-dialog__head button');
+        const shown = (await closer.count()) === 1;
+        await shot('12-skins-dialog');
+        if (shown) { await press(closer.first()); await idle(); }
+        check(`[${tag}] the sample dialog over the skin preview closes by its own button`, shown && (await page.locator('[data-axf-sample-dialog="open"]').count()) === 0 && (await shell()).skins?.screen?.dialog?.on === false, `close buttons on the open dialog: ${await closer.count()}`);
+        await wayBack('the skin preview, after its sample dialog');
+      }
+      const out = (await waysBack()).find((w) => w.where === 'page');
+      if (out) { await press(backButton(out)); await idle(); }
+      await backFromSkins('its Back to desktop button');
+      await shot('12-back-from-skins');
+      check(`[${tag}] the dock's Skins button opens the skin preview again`, await openSkins());
+      await press(page.locator('#amberx-dock button[data-axf-command="amberx.desktop"]').first());
+      await idle();
+      await backFromSkins('the dock\'s Desktop button');
+      check(`[${tag}] the dock's Skins button opens the skin preview a third time`, await openSkins());
+      const said = await say('show the desktop');
+      await page.reload({ waitUntil: 'networkidle' });
+      check(`[${tag}] by voice: "show the desktop" is heard while Skins is open`, said.ok === true, JSON.stringify(said).slice(0, 160));
+      await backFromSkins('voice ("show the desktop")');
+    }
 
     // 7. by voice: close it, open it, the way the phone does (POST /api/shell/voice), then leave it as it was
     const closed = await say(`close ${app.label}`);
@@ -321,7 +448,13 @@ async function pass(browser, base, token, vp, scheme, seen) {
       closed.ok && !afterClose.workspace.windows.some((w) => w.app === app.id) && opened.ok && afterOpen.workspace.windows.some((w) => w.app === app.id && w.focused),
       `close: ${JSON.stringify(closed).slice(0, 140)}; open: ${JSON.stringify(opened).slice(0, 140)}`);
     if (!wasOpen) await say(`close ${app.label}`);
+    // showing the desktop put every window away: the ones that were up when the run began come back, in their order
+    const wereUp = before.workspace.windows.filter((w) => !w.minimized && w.app !== app.id).sort((a, b) => (a.z ?? 0) - (b.z ?? 0));
+    for (const w of wereUp) await runCommand('amberx.open', { app: w.app });
+    if (wereUp.length && wasOpen && before.workspace.focused === app.id) await runCommand('amberx.open', { app: app.id });
     const after = await shell();
+    const up = (view) => view.workspace.windows.filter((w) => !w.minimized && w.app !== app.id).map((w) => w.app).sort().join();
+    check(`[${tag}] every other window is up or put away as it was found`, up(after) === up(before), `before: ${up(before) || 'none up'}; after: ${up(after) || 'none up'}`);
     check(`[${tag}] the shell is left as it was found`, after.workspace.windows.some((w) => w.app === app.id) === wasOpen && JSON.stringify(after.workspace.dock.map((d) => [d.id, d.pinned, d.open])) === JSON.stringify(before.workspace.dock.map((d) => [d.id, d.pinned, d.open])),
       `windows: ${after.workspace.windows.map((w) => w.app).join(', ') || 'none'}; dock: ${after.workspace.dock.map((d) => d.id).join(', ') || 'empty'}`);
     check(`[${tag}] no page error and no failed request`, errors.length === 0, errors.slice(0, 5).join(' | '));
