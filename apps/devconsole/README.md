@@ -160,8 +160,12 @@ through it, screens or not, emergency or not, and no build has to ask.
 
 1. **Every pull request is asked.** Every 5 minutes the gate's tick on the VPS (`deploy/sandbox-gate.mjs --tick`)
    gives every open pull request into main a row for its head commit in the plugin's `reviews` table (the sandbox's
-   own database). One at a time, oldest first, it puts the build in the sandbox: the test copy is made again from the
-   build's own branch and the sandbox is rebuilt, so what runs there is the build's real code.
+   own database). One at a time, oldest first, it gets the build ready (main pulled into its branch if main moved on,
+   CI started on it once if it has not run, CI green; a red or conflicting build does not hold the line up) and puts
+   it in the sandbox: the test copy is made again from the build's own branch and the sandbox is rebuilt, so what
+   runs there is the build's real code. While an approved build is still on its way into main the next one waits.
+   Pull requests that were open before the gate was switched on (`GATE_OLD_UPTO`, Dec 24 2026) get no row and never
+   reach his line until he says what to do with them; `node deploy/sandbox-gate.mjs --old` lists them, grouped.
 2. **Parked.** The row is `showing` until Brett answers. Nothing runs while it waits: no time cap, no build slot, no
    runner, no tokens. A build with nothing on screen says so and shows what changed and the proof it works instead.
 3. **Approve and deny count only in the sandbox**, and only while the sandbox runs the very commit of that build
@@ -178,17 +182,18 @@ through it, screens or not, emergency or not, and no build has to ask.
 Why no build can skip it: main's ruleset requires that status from GitHub Actions, with no bypass
 (`deploy/branch-protection.mjs`). Only `merge-gate.yml` writes it; it starts on `repository_dispatch` only, so it
 always runs main's copy and never a build branch's; and it writes success only for an answer signed with the gate's
-key, which is on the VPS (root only, `/etc/devconsole-sandbox/gate.key`). GitHub holds only the public half (the
-repository variable `SANDBOX_GATE_PUBKEY`), which can check an answer and never make one.
+key, which is on the VPS (root only, `/etc/devconsole-sandbox/gate.key`). GitHub holds only the public half
+(`GATE_PUBLIC_LINE` in main's copy of `deploy/sandbox-gate.mjs`), which can check an answer and never make one.
 
-Switch it on, once, on the VPS: `sudo node deploy/sandbox-gate.mjs --install` (makes the key, publishes its public
-half, writes the cron line), then `node deploy/branch-protection.mjs apply --yes` (Brett only: makes the status
-required). `--check` says what is waiting. `GATE_MERGE=off` leaves the merge itself to the repo's merge queue.
+Switched on Dec 24 2026 on the VPS: `sudo node deploy/sandbox-gate.mjs --install` checks that the sandbox answers
+with a valid certificate (and stops if not), checks the key, writes the cron line and creates main's ruleset. The
+tick keeps trying to create the ruleset on every pass until the server's GitHub token may manage repository rules
+(Administration: Read and write), and says so in its log until then. `--check` says what is waiting, whether the
+sandbox answers and whether main is protected. `GATE_MERGE=off` leaves the merge itself to the repo's merge queue.
 
 Known gaps: the phone is not buzzed when a build starts waiting (ask "what needs my approval"); the build that was
 denied is told on its pull request and by the commit status, and whatever builds the next version has to read it
-there; with the branch required to be up to date, a merge makes every other approved build update its branch and come
-back for a new approval; a build that edits `.github/workflows` could write a status of its own from its branch, so the
+there; a build that edits `.github/workflows` could write a status of its own from its branch, so the
 review calls such a build out ("Careful: it changes the CI workflows") and that change is one to read before approving.
 
 ## App settings

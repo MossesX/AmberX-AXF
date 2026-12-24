@@ -4,9 +4,12 @@
  * Run as root from the live checkout of AmberX-AXF, by cron; the last mode runs on GitHub.
  *
  *   node deploy/sandbox-gate.mjs --tick      one pass (below)
- *   node deploy/sandbox-gate.mjs --check     say what is waiting; changes nothing
- *   node deploy/sandbox-gate.mjs --install   make the gate's key if there is none, publish its public half as the
- *                                            repository variable SANDBOX_GATE_PUBKEY, write the 5-minute cron line
+ *   node deploy/sandbox-gate.mjs --check     say what is waiting, whether the sandbox answers and whether main is
+ *                                            protected; changes nothing
+ *   node deploy/sandbox-gate.mjs --old       the old pull requests that are kept out of Brett's line, grouped
+ *   node deploy/sandbox-gate.mjs --install   switch the gate on: check that the sandbox answers with a valid
+ *                                            certificate, make the gate's key if there is none, write the 5-minute
+ *                                            cron line, and protect main (the ruleset of branch-protection.mjs)
  *   node deploy/sandbox-gate.mjs --record    on GitHub only (.github/workflows/merge-gate.yml): check a signed answer
  *                                            and write the commit status that the merge is blocked on
  *
@@ -14,10 +17,14 @@
  *   1. Every open pull request into main gets a review row for its head commit, whoever opened it and whatever it
  *      changes (screens or not, emergency or not): owner `plugins/sandbox`, table `reviews`, in the sandbox's own
  *      database (`amberx_sandbox`). Nobody has to ask; a build cannot skip it.
- *   2. One at a time, oldest first, the tick puts the build in the sandbox: the test copy is made again from the
- *      build's own branch and the sandbox is rebuilt (`deploy/install-sandbox.sh --reset <branch>`). The row becomes
- *      `showing`, with what changed in plain words (the pull request's own text and files) and the proof it works
- *      (its CI checks). The commit gets the status "Waiting for Brett in the sandbox".
+ *   2. One at a time, oldest first, the tick gets the build ready and puts it in the sandbox. Ready: main is pulled
+ *      into its branch if main moved on (a new commit, so a new row that keeps its place in the line), CI is started
+ *      on it once if it has not run, and CI is green. A build whose CI is red, or that conflicts with main, does not
+ *      hold the line up. Then the test copy is made again from the build's own branch and the sandbox is rebuilt
+ *      (`deploy/install-sandbox.sh --reset <branch>`). The row becomes `showing`, with what changed in plain words
+ *      (the pull request's own text and files) and the proof it works (its CI checks). The commit gets the status
+ *      "Waiting for Brett in the sandbox". While an approved build is still being merged the next one waits, so main
+ *      does not move under the build he is looking at.
  *   3. Brett approves or denies it in the sandbox, by tap or by voice (the Sandbox plugin's `approve` / `deny`). The
  *      plugin only writes his answer into the row. While it waits the build is parked: the row sits there, with no
  *      time cap, no build slot and nothing running.
@@ -33,13 +40,18 @@
  * Why a build cannot skip it: main's ruleset requires the status `Sandbox approval (Brett)` from GitHub Actions
  * (`deploy/branch-protection.mjs`), with no bypass. Only merge-gate.yml writes it, it always runs from main (never
  * from the build's branch), and it writes success only for an answer signed with the gate's key, which is on the VPS
- * (root only) and nowhere else. GitHub holds the public half, which can check an answer and never make one.
+ * (root only) and nowhere else. The public half, which can check an answer and never make one, is `GATE_PUBLIC_LINE`
+ * below: main's copy of this file is the one the workflow runs, so changing it is itself a build he has to approve.
+ *
+ * Old pull requests: the ones that were open before the gate was switched on (`GATE_OLD_UPTO` and lower) get no row
+ * and never reach his line, until he says what to do with them. Nothing closes them. `--old` lists them, grouped.
  *
  * Environment (names only): AXF_DIR (the live checkout; this script's), SANDBOX_HOME (/srv/devconsole-sandbox),
  *   SANDBOX_STATE_DIR (/etc/devconsole-sandbox), GATE_DBS ("amberx_sandbox"), GATE_REPO (MossesX/AmberX-AXF),
  *   GATE_MERGE (on | off: off leaves the merge to the repo's merge queue), GATE_CRON_DIR (/etc/cron.d), GATE_LOG
- *   (/var/log/sandbox-gate.log), AXF_DATA_DB (axf-data-db), AXF_DATA_PG_ADMIN (axf). On GitHub: GITHUB_TOKEN,
- *   GITHUB_REPOSITORY, SANDBOX_GATE_PUBKEY, GATE_PAYLOAD.
+ *   (/var/log/sandbox-gate.log), AXF_DATA_DB (axf-data-db), AXF_DATA_PG_ADMIN (axf), GATE_OLD_UPTO (a number: pull
+ *   requests up to it are old; 0 lets them all in), GATE_LET_IN (numbers of old pull requests he let in). On GitHub:
+ *   GITHUB_TOKEN, GITHUB_REPOSITORY, SANDBOX_GATE_PUBKEY (used only if this file names no key), GATE_PAYLOAD.
  *
  * Roll back: rm -f /etc/cron.d/sandbox-gate   (rows and the key stay; with the status still required nothing merges,
  * so also take it out of the ruleset: node deploy/branch-protection.mjs off --yes --why "…")
@@ -49,6 +61,7 @@ import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } 
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { REQUIRED_CHECKS, RULESET_NAME, ruleset } from './branch-protection.mjs';
 
 export const GATE_FRAME = 'sandbox-gate@1';
 export const REVIEW_FRAME = 'sandbox-review@1';
@@ -60,6 +73,22 @@ export const GATE_CONTEXT = 'Sandbox approval (Brett)';
 export const GATE_EVENT = 'sandbox-review';
 export const GATE_PUBKEY_VAR = 'SANDBOX_GATE_PUBKEY';
 export const SANDBOX_URL = 'https://sandbox.amberxai.com';
+/**
+ * The public half of the gate's key (the private half is /etc/devconsole-sandbox/gate.key on the VPS, root only).
+ * merge-gate.yml checks every answer against this line, from main's copy of this file.
+ */
+export const GATE_PUBLIC_LINE = 'MCowBQYDK2VwAyEAosKUqWnkrI/lQLD3nOIVEOXCsps+rauVNa5n3c3tWYw=';
+/**
+ * Pull requests up to this number were open before the gate was switched on (Dec 24 2026: 128 of them). They get no
+ * row and never reach Brett's line until he says what to do with them; nothing closes them.
+ */
+export const GATE_OLD_UPTO = 1249;
+/** While an approved build is this fresh and not merged yet, the next build is not put in the sandbox. */
+export const GATE_MERGE_WAIT_MS = 30 * 60 * 1000;
+/** How many builds at the head of the line one pass looks at to find the one that is ready. */
+export const GATE_LOOK = 10;
+/** The workflow that is CI (started on the build's branch when it has not run on its head commit). */
+export const GATE_CI_WORKFLOW = 'android.yml';
 /** A signed answer older than this is not recorded (an old approval cannot be played back after a later denial). */
 export const GATE_FRESH_MS = 60 * 60 * 1000;
 /** A row left `building` this long was cut off half way (a reboot): it is asked again. */
@@ -77,6 +106,8 @@ const BRANCH_RE = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$/;
 const DB_RE = /^[a-z][a-z0-9_]{0,62}$/;
 const ID_RE = /^v[0-9]{6}-[0-9a-f]{12}$/;
 const SLUG_RE = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
+/** The gate's own files: a build that changes one is called out before he approves it. */
+const GATE_FILES = Object.freeze(['deploy/sandbox-gate.mjs', 'deploy/branch-protection.mjs', 'deploy/install-sandbox.sh']);
 /** Files that change what is on screen. Anything else is shown in words, with the proof it works. */
 const SCREEN_RE = /\.(tsx|jsx|css|html|svg|png|jpe?g|webp|kt)$|(^|\/)assets\/|(^|\/)main\.mjs$/;
 
@@ -123,9 +154,9 @@ export function checkAnswer(payload, { publicLine, repo, now }) {
 }
 
 /** The commit status an answer becomes. Pure. */
-export function statusOf(answer) {
+export function statusOf(answer, { reach = null } = {}) {
   const words = {
-    pending: 'Waiting for Brett in the sandbox (parked, no time cap)',
+    pending: reach && reach.ok === false ? `Waiting for Brett, but the sandbox does not answer from outside: ${plain(reach.why, 70)}` : 'Waiting for Brett in the sandbox (parked, no time cap)',
     approved: 'Brett approved this exact commit in the sandbox',
     denied: `Brett denied it in the sandbox${answer.note ? `: ${answer.note}` : ''}`,
     failed: `It could not be put in the sandbox${answer.note ? `: ${answer.note}` : ''}`,
@@ -137,16 +168,76 @@ export function statusOf(answer) {
  * On GitHub: record a signed answer. `github` is `pull(n)` and `status(sha, body)`. Answers what it did; throws only
  * for an answer that is not the gate's (the run goes red and nothing is written).
  */
-export async function recordAnswer(payload, { publicLine, repo, now, github }) {
+export async function recordAnswer(payload, { publicLine, repo, now, github, reach = null }) {
   const c = checkAnswer(payload, { publicLine, repo, now });
   if (!c.ok) throw new Error(`refused: ${c.why}`);
   const a = c.answer;
   const p = await github.pull(a.pr);
   if (p.state !== 'open' || p.base !== 'main') return { recorded: false, why: `pull request #${a.pr} is not open against main` };
   if (p.sha !== a.sha) return { recorded: false, why: `pull request #${a.pr} has moved on to another commit: the answer was for ${a.sha.slice(0, 12)}` };
-  const status = statusOf(a);
+  const status = statusOf(a, { reach });
   await github.status(a.sha, status);
   return { recorded: true, pr: a.pr, sha: a.sha, status: status.state, description: status.description };
+}
+
+/* ================================================================== the sandbox from outside, CI, the old ones */
+
+/**
+ * Does the sandbox answer over https with a certificate that checks out? Any answer below 500 counts (the wall's
+ * "sign in" is an answer). `get(url)` is the request (fetch by default: it refuses a bad certificate). Never throws.
+ */
+export async function reachSandbox(get = (url) => fetch(url, { method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(20000) }), url = SANDBOX_URL) {
+  if (!/^https:\/\//.test(url)) return { ok: false, url, why: 'not an https address' };
+  try {
+    const res = await get(url);
+    const status = Number(res?.status) || 0;
+    return status > 0 && status < 500 ? { ok: true, url, status } : { ok: false, url, status, why: `it answered ${status || 'nothing'}` };
+  } catch (e) {
+    const cause = e?.cause?.code || e?.cause?.message || e?.code || e?.name || 'no answer';
+    return { ok: false, url, why: /CERT|SSL|TLS|SELF_SIGNED|ALTNAME/i.test(String(cause)) ? `the certificate does not check out (${plain(cause, 60)})` : `no answer (${plain(cause, 60)})` };
+  }
+}
+
+const GOOD = ['success', 'skipped', 'neutral'];
+/**
+ * Where CI stands on a commit: `none` (a required check has not reported and nothing is running), `running`, `red`
+ * (with the failed names) or `green` (every required check reported and nothing failed). Pure.
+ */
+export function ciOf(checks = [], required = []) {
+  const done = checks.filter((c) => c.conclusion);
+  const bad = done.filter((c) => !GOOD.includes(c.conclusion));
+  if (bad.length) return { state: 'red', failed: bad.slice(0, 5).map((c) => plain(c.name, 60)) };
+  if (done.length < checks.length) return { state: 'running' };
+  const have = new Set(done.map((c) => c.name));
+  return checks.length && required.every((name) => have.has(name)) ? { state: 'green' } : { state: 'none' };
+}
+
+/** Is this pull request one of the old ones (open before the gate was on) that he has not let in? Pure. */
+export const isOld = (number, { upTo = GATE_OLD_UPTO, letIn = [] } = {}) => Number.isInteger(number) && number <= upTo && !letIn.includes(number);
+
+/**
+ * The old pull requests, grouped for Brett: drafts apart, then by what made them (the branch's family) and the month
+ * they were opened. Pure. Each group: `{ group, draft, count, numbers, from, to }`.
+ */
+export function groupOld(pulls, opts = {}) {
+  const family = (branch) => {
+    const b = String(branch ?? '');
+    if (/^claude\/pv1-/.test(b)) return 'pipeline builds (claude/pv1-…)';
+    if (/^lander\//.test(b)) return 'lander builds (lander/…)';
+    if (/^land\//.test(b)) return 'console landings (land/…)';
+    if (/^(fable|rebuild|harvest)\//.test(b)) return 'rebuilds (fable/…, rebuild/…, harvest/…)';
+    if (/^claude\//.test(b)) return 'session builds (claude/…)';
+    return 'other branches';
+  };
+  const groups = new Map();
+  for (const p of pulls.filter((x) => x && isOld(x.number, opts)).sort((a, b) => a.number - b.number)) {
+    const day = String(p.createdAt ?? '').slice(0, 10);
+    const name = `${p.draft ? 'drafts (not ready, never in the line)' : 'ready'}: ${family(p.branch)}, opened ${day.slice(0, 7) || 'unknown'}`;
+    const g = groups.get(name) ?? { group: name, draft: p.draft === true, count: 0, numbers: [], from: day, to: day };
+    g.count += 1; g.numbers.push(p.number); if (day && (!g.from || day < g.from)) g.from = day; if (day > g.to) g.to = day;
+    groups.set(name, g);
+  }
+  return [...groups.values()].sort((a, b) => Number(a.draft) - Number(b.draft) || a.group.localeCompare(b.group));
 }
 
 /* ================================================================== the tick */
@@ -156,8 +247,8 @@ export function describeBuild({ pull, files = [], checks = [] }) {
   const names = files.map((f) => plain(f, 160)).filter(Boolean);
   const screens = names.some((f) => SCREEN_RE.test(f));
   const done = checks.filter((c) => c.conclusion);
-  const good = done.filter((c) => ['success', 'skipped', 'neutral'].includes(c.conclusion));
-  const bad = done.filter((c) => !['success', 'skipped', 'neutral'].includes(c.conclusion));
+  const good = done.filter((c) => GOOD.includes(c.conclusion));
+  const bad = done.filter((c) => !GOOD.includes(c.conclusion));
   const running = checks.length - done.length;
   const proof = !checks.length ? 'No check has run on this commit yet.'
     : `${good.length} of ${checks.length} checks passed${bad.length ? `; failed: ${bad.slice(0, 5).map((c) => plain(c.name, 60)).join(', ')}` : ''}${running ? `; ${running} still running` : ''}.`;
@@ -166,7 +257,7 @@ export function describeBuild({ pull, files = [], checks = [] }) {
     changed: plain(pull.body, 900) || 'The build wrote nothing about this change.',
     files: { count: names.length, names: names.slice(0, 25) },
     screens,
-    look: `${screens ? 'It changes what is on screen: look at it here in the sandbox.' : 'Nothing on screen changes: this is what changed and the proof it works.'}${names.some((f) => f.startsWith('.github/')) ? ' Careful: it changes the CI workflows, which is where the merge gate lives. Read that change before approving.' : ''}`,
+    look: `${screens ? 'It changes what is on screen: look at it here in the sandbox.' : 'Nothing on screen changes: this is what changed and the proof it works.'}${names.some((f) => f.startsWith('.github/')) ? ' Careful: it changes the CI workflows, which is where the merge gate lives. Read that change before approving.' : ''}${names.some((f) => GATE_FILES.includes(f)) ? ' Careful: it changes the merge gate itself (who may approve, or what main requires). Read that change before approving.' : ''}`,
     proof,
   };
 }
@@ -175,16 +266,29 @@ export function describeBuild({ pull, files = [], checks = [] }) {
  * One pass. `io` is everything outside this process: `slug`, `merge` (false = leave merging to the queue), `rows()`
  * (every review row), `put(db, id, data)`, `mark(db, id, patch, from)` (only while the row is still in state `from`),
  * `drop(db, id)`, `db` (where new rows go), `github` (`pulls()`, `pull(n)`, `files(n)`, `checks(sha)`, `dispatch
- * (payload)`, `merge(n, sha)`, `comment(n, body)`), `sandbox(branch, sha)` (put that commit in the sandbox), `sign
- * (answer)`, `log`, `now()`. Answers what it did, for the log and the test.
+ * (payload)`, `merge(n, sha)`, `comment(n, body)`, `behind(n)` (has main moved on past the branch), `update(n, sha)`
+ * (pull main into the branch), `startCi(branch)`), `sandbox(branch, sha)` (put that commit in the sandbox), `sign
+ * (answer)`, `log`, `now()`, and optionally `required` (the checks CI has to report), `oldUpTo` and `letIn` (the old
+ * pull requests kept out). Answers what it did, for the log and the test.
  */
 export async function gateTick(io) {
   const did = [];
   const stamp = () => new Date(io.now()).toISOString();
   const rows = (await io.rows()).filter((r) => ID_RE.test(r.id) && r.data && typeof r.data === 'object' && r.data.$axf === REVIEW_FRAME && Number.isInteger(r.data.pr) && SHA_RE.test(r.data.sha ?? ''));
-  const pulls = (await io.github.pulls()).filter((p) => p && Number.isInteger(p.number) && SHA_RE.test(p.sha ?? '') && branchOk(p.branch) && p.sameRepo && !p.draft);
+  const old = { upTo: io.oldUpTo ?? 0, letIn: io.letIn ?? [] };
+  // the old ones (open before the gate was on) are kept out of his line until he says what to do with them
+  const pulls = (await io.github.pulls()).filter((p) => p && Number.isInteger(p.number) && SHA_RE.test(p.sha ?? '') && branchOk(p.branch) && p.sameRepo && !p.draft && !isOld(p.number, old));
   const byPr = new Map(pulls.map((p) => [p.number, p]));
   const mark = async (r, patch) => { await io.mark(r.db, r.id, patch, r.data.state); Object.assign(r.data, patch); };
+  const say = async (r, note) => { if (note !== r.data.note) await mark(r, { note }); };
+  // a build keeps its place in the line through every new commit: the line is ordered by when it was first asked
+  const lineAt = (r) => String(r.data.since || r.data.askedAt);
+  // main moved on past the branch: pull main in. The new commit is a new row (pass 1 closes this one)
+  const pullMain = async (r) => {
+    if (!(await io.github.behind(r.data.pr))) return { behind: false };
+    const u = await io.github.update(r.data.pr, r.data.sha);
+    return { behind: true, ok: u.ok === true, why: plain(u.why, 100) };
+  };
   const send = async (r, state, note = '') => {
     const answer = { repo: io.slug, pr: r.data.pr, sha: r.data.sha, state, at: stamp(), note: plain(note, 100) };
     await io.github.dispatch({ ...answer, proof: io.sign(answer) });
@@ -197,7 +301,7 @@ export async function gateTick(io) {
       const p = byPr.get(d.pr);
       if (!p) {
         const was = await io.github.pull(d.pr);
-        if (was.state === 'open') continue; // a draft, or not listed this time: leave it parked
+        if (was.state === 'open') continue; // a draft, an old one, or not listed this time: leave it parked
         if (was.merged) { await mark(r, { state: 'merged', mergedSha: SHA_RE.test(was.mergeSha ?? '') ? was.mergeSha : '', doneAt: stamp() }); did.push(`${r.id}: merged (#${d.pr})`); }
         else if (d.state === 'denied') await mark(r, { told: true });
         else { await mark(r, { state: 'closed', note: `pull request #${d.pr} was closed without merging`, doneAt: stamp() }); did.push(`${r.id}: closed (#${d.pr} closed)`); }
@@ -217,6 +321,7 @@ export async function gateTick(io) {
     const lastNo = [...before].reverse().find((r) => r.data.state === 'denied');
     const data = {
       $axf: REVIEW_FRAME, kind: 'review', pr: p.number, branch: p.branch, sha: p.sha, state: 'asked', askedAt: stamp(), round: before.length + 1,
+      ...(before.length ? { since: before.map(lineAt).sort()[0] } : {}),
       title: plain(p.title, 160), url: `https://github.com/${io.slug}/pull/${p.number}`,
       ...(lastNo ? { after: plain(lastNo.data.note, 300) || 'denied, no note' } : {}),
     };
@@ -231,8 +336,10 @@ export async function gateTick(io) {
       const m = await io.github.merge(r.data.pr, r.data.sha);
       if (m.merged) { await mark(r, { state: 'merged', mergedSha: SHA_RE.test(m.sha ?? '') ? m.sha : '', doneAt: stamp(), note: '' }); did.push(`${r.id}: merged (#${r.data.pr})`); }
       else {
-        const note = `approved; not merged yet: ${plain(m.why, 160) || 'GitHub is still waiting on its other checks'}`;
-        if (note !== r.data.note) await mark(r, { note });
+        // main moved on after he approved: the code has to change to merge, so it goes back to the sandbox
+        const moved = await pullMain(r).catch(() => ({ behind: false }));
+        if (moved.behind && moved.ok) { await say(r, 'approved, but main moved on before it merged: main was pulled into the branch and the new commit comes back to the sandbox'); did.push(`${r.id}: main pulled in after the approval (#${r.data.pr})`); }
+        else await say(r, `approved; not merged yet: ${moved.behind ? `main moved on and cannot be pulled into the branch (${moved.why || 'a conflict'})` : plain(m.why, 160) || 'GitHub is still waiting on its other checks'}`);
       }
     } catch (e) { io.log(`${r.id}: the merge could not be tried: ${plain(e?.message)}`); }
   }
@@ -250,28 +357,43 @@ export async function gateTick(io) {
     } catch (e) { io.log(`${r.id}: the denial could not be sent: ${plain(e?.message)}`); }
   }
 
-  // 5. the sandbox is one place: when nothing is in it waiting for him, the oldest build asked goes in
-  if (!rows.some((x) => x.data.state === 'showing' || x.data.state === 'building')) {
-    const next = rows.filter((x) => x.data.state === 'asked').sort((a, b) => String(a.data.askedAt).localeCompare(String(b.data.askedAt)) || a.id.localeCompare(b.id))[0];
-    if (next) {
+  // 5. the sandbox is one place: when nothing is in it waiting for him, and no approved build is still on its way
+  //    into main, the first build in the line that is ready goes in (main pulled in, CI green)
+  const fresh = (r) => io.now() - Date.parse(r.data.at || '') < GATE_MERGE_WAIT_MS;
+  if (!rows.some((x) => x.data.state === 'showing' || x.data.state === 'building' || (x.data.state === 'merging' && fresh(x)))) {
+    const line = rows.filter((x) => x.data.state === 'asked').sort((a, b) => lineAt(a).localeCompare(lineAt(b)) || a.id.localeCompare(b.id));
+    for (const next of line.slice(0, GATE_LOOK)) {
       const d = next.data;
+      const fail = async (note) => {
+        await mark(next, { state: 'failed', note, doneAt: stamp() });
+        await send(next, 'failed', note).catch((e) => io.log(`${next.id}: the failure could not be sent: ${plain(e?.message)}`));
+        did.push(`${next.id}: failed (${note})`);
+      };
       try {
+        const checks = await io.github.checks(d.sha).catch(() => []);
+        const ci = ciOf(checks, io.required ?? []);
+        // red CI and a conflict with main do not hold the line up: the next build is looked at
+        if (ci.state === 'red') { await say(next, `CI failed on this commit (${ci.failed.join(', ')}): it is shown once CI is green`); continue; }
+        const moved = await pullMain(next);
+        if (moved.behind && !moved.ok) { await fail(plain(`main cannot be pulled into the branch (${moved.why || 'a conflict'})`, 100)); continue; }
+        if (moved.behind) { await say(next, 'main moved on: main was pulled into the branch, and the new commit is asked in its place'); did.push(`${next.id}: main pulled into the branch (#${d.pr})`); break; }
+        if (ci.state === 'none') {
+          if (!d.ciAskedAt) { await io.github.startCi(d.branch); await mark(next, { ciAskedAt: stamp(), note: 'CI was started on this commit: it is shown once CI is green' }); did.push(`${next.id}: CI started (#${d.pr})`); break; }
+          if (io.now() - Date.parse(d.ciAskedAt) > GATE_STUCK_MS) { await say(next, 'CI was started on this commit and never reported: start it again on the branch, or push a new commit'); continue; }
+          break;
+        }
+        if (ci.state === 'running') { await say(next, 'CI is running on this commit: it is shown once CI is green'); break; }
         await mark(next, { state: 'building', at: stamp() });
         const put = await io.sandbox(d.branch, d.sha);
-        if (put.moved) { await mark(next, { state: 'asked', note: 'the branch moved while it was being put in the sandbox' }); did.push(`${next.id}: not shown (the branch moved)`); }
-        else if (!put.ok) {
-          const note = plain(put.why, 100) || 'the sandbox could not be built from it';
-          await mark(next, { state: 'failed', note, doneAt: stamp() });
-          await send(next, 'failed', note).catch((e) => io.log(`${next.id}: the failure could not be sent: ${plain(e?.message)}`));
-          did.push(`${next.id}: failed (${note})`);
-        } else {
-          const [files, checks] = [await io.github.files(d.pr).catch(() => []), await io.github.checks(d.sha).catch(() => [])];
-          const pull = byPr.get(d.pr) ?? { title: d.title, body: '' };
-          await mark(next, { state: 'showing', shownAt: stamp(), note: '', ...describeBuild({ pull, files, checks }) });
-          await send(next, 'pending').catch((e) => io.log(`${next.id}: "waiting" could not be sent: ${plain(e?.message)}`));
-          did.push(`${next.id}: in the sandbox, waiting for Brett (#${d.pr})`);
-        }
-      } catch (e) { io.log(`${next.id}: could not be put in the sandbox: ${plain(e?.message)}`); }
+        if (put.moved) { await mark(next, { state: 'asked', note: 'the branch moved while it was being put in the sandbox' }); did.push(`${next.id}: not shown (the branch moved)`); break; }
+        if (!put.ok) { await fail(plain(put.why, 100) || 'the sandbox could not be built from it'); break; }
+        const files = await io.github.files(d.pr).catch(() => []);
+        const pull = byPr.get(d.pr) ?? { title: d.title, body: '' };
+        await mark(next, { state: 'showing', shownAt: stamp(), note: '', ...describeBuild({ pull, files, checks }) });
+        await send(next, 'pending').catch((e) => io.log(`${next.id}: "waiting" could not be sent: ${plain(e?.message)}`));
+        did.push(`${next.id}: in the sandbox, waiting for Brett (#${d.pr})`);
+        break;
+      } catch (e) { io.log(`${next.id}: could not be put in the sandbox: ${plain(e?.message)}`); break; }
     }
   }
 
@@ -304,6 +426,8 @@ function realIo(env) {
   const state = env.SANDBOX_STATE_DIR || '/etc/devconsole-sandbox';
   const slug = env.GATE_REPO || 'MossesX/AmberX-AXF';
   const dbs = (env.GATE_DBS || 'amberx_sandbox').split(/\s+/).filter((d) => DB_RE.test(d));
+  const oldUpTo = /^[0-9]+$/.test(env.GATE_OLD_UPTO ?? '') ? Number(env.GATE_OLD_UPTO) : GATE_OLD_UPTO;
+  const letIn = (env.GATE_LET_IN || '').split(/[\s,]+/).filter((n) => /^[0-9]+$/.test(n)).map(Number);
   const container = env.AXF_DATA_DB || 'axf-data-db';
   const admin = env.AXF_DATA_PG_ADMIN || 'axf';
   const broker = join(live, 'framework/cli/github-token.mjs');
@@ -318,6 +442,7 @@ function realIo(env) {
   const where = (id) => `owner = '${REVIEW_OWNER}' AND tbl = '${REVIEW_TABLE}' AND id = '${id}'`;
   return {
     slug, live, state, keyFile, log, api, db: dbs[0], merge: env.GATE_MERGE !== 'off', now: () => Date.now(),
+    required: REQUIRED_CHECKS, oldUpTo, letIn,
     sign(answer) { return signAnswer(readFileSync(keyFile, 'utf8'), answer); },
     async rows() {
       const out = [];
@@ -354,9 +479,16 @@ function realIo(env) {
       return at === sha ? { ok: true, sha } : { ok: false, why: 'the sandbox is not running that commit' };
     },
     github: {
+      // every page: a pull request that is not listed would be one nobody asks him about
       async pulls() {
-        const list = await api('GET', '/pulls?state=open&base=main&per_page=100');
-        return (Array.isArray(list) ? list : []).map((p) => ({ number: p.number, title: p.title ?? '', body: p.body ?? '', branch: p.head?.ref, sha: p.head?.sha, draft: p.draft === true, sameRepo: p.head?.repo?.full_name === slug }));
+        const out = [];
+        for (let page = 1; page <= 20; page++) {
+          const list = await api('GET', `/pulls?state=open&base=main&per_page=100&page=${page}`);
+          if (!Array.isArray(list)) break;
+          out.push(...list.map((p) => ({ number: p.number, title: p.title ?? '', body: p.body ?? '', branch: p.head?.ref, sha: p.head?.sha, draft: p.draft === true, sameRepo: p.head?.repo?.full_name === slug, createdAt: p.created_at ?? '' })));
+          if (list.length < 100) break;
+        }
+        return out;
       },
       async pull(n) { const p = await api('GET', `/pulls/${n}`); return { state: p.state, merged: p.merged === true, mergeSha: p.merge_commit_sha, sha: p.head?.sha, base: p.base?.ref }; },
       async files(n) { const l = await api('GET', `/pulls/${n}/files?per_page=100`); return (Array.isArray(l) ? l : []).map((f) => f.filename); },
@@ -367,28 +499,67 @@ function realIo(env) {
         return r.status === 200 && r.data?.merged ? { merged: true, sha: r.data.sha } : { merged: false, why: r.data?.message ?? `GitHub answered ${r.status}` };
       },
       async comment(n, body) { await api('POST', `/issues/${n}/comments`, { body }); },
+      // has main moved on past the build's branch (GitHub then refuses the merge: the branch has to be up to date)
+      async behind(n) { const p = await api('GET', `/pulls/${n}`); const c = await api('GET', `/compare/main...${p.head.sha}?per_page=1`); return (c.behind_by ?? 0) > 0; },
+      // GitHub pulls main into the branch, only if the branch is still at that commit
+      async update(n, sha) {
+        const r = await api('PUT', `/pulls/${n}/update-branch`, { expected_head_sha: sha }, { soft: true });
+        return r.status === 202 ? { ok: true } : { ok: false, why: r.data?.message ?? `GitHub answered ${r.status}` };
+      },
+      async startCi(branch) { if (!branchOk(branch)) throw new Error('not a branch CI runs on'); await api('POST', `/actions/workflows/${GATE_CI_WORKFLOW}/dispatches`, { ref: branch }); },
+    },
+    // main's ruleset: what GitHub has now, and (make: true) create it when there is none. A ruleset somebody switched
+    // off stays off: that is the emergency path of branch-protection.mjs, and only `apply` turns it on again
+    async protection({ make = false } = {}) {
+      const list = await api('GET', '/rulesets?includes_parents=false', null, { soft: true });
+      if (list.status !== 200 || !Array.isArray(list.data)) return { on: false, why: `GitHub answered ${list.status} when asked for main's rules` };
+      const hit = list.data.find((x) => x.name === RULESET_NAME);
+      if (hit) return hit.enforcement === 'active' ? { on: true } : { on: false, off: true, why: `the ruleset "${RULESET_NAME}" is there but switched off (${plain(hit.enforcement, 20)})` };
+      if (!make) return { on: false, why: `main has no ruleset "${RULESET_NAME}"` };
+      const r = await api('POST', '/rulesets', ruleset(), { soft: true });
+      return r.status === 201 ? { on: true, made: true } : { on: false, denied: r.status === 403 || r.status === 404, why: `GitHub answered ${r.status} to creating the ruleset${r.data?.message ? ` (${plain(r.data.message, 100)})` : ''}` };
     },
   };
 }
 
+/** What Brett has to do by hand when the server's GitHub token may not protect main. One place, plain words. */
+export const PROTECT_STEPS = Object.freeze([
+  'main is NOT protected yet: a build can still merge without his approval. The server\'s GitHub token may not change repository rules.',
+  'Brett, once, on github.com (signed in as the owner of the repository):',
+  '  1. Settings (your picture, top right) > Developer settings > Personal access tokens > Fine-grained tokens',
+  '  2. open the token the server uses for this repository > Edit',
+  '  3. Repository permissions > Administration: Read and write > Save (the token itself does not change, nothing is copied)',
+  'The gate\'s next pass (within 5 minutes) then protects main by itself. Or at once: node deploy/branch-protection.mjs apply --yes',
+]);
+
+/** The cron line: it runs only once the live checkout's gate knows about the old pull requests (this version or later). */
+export const cronLine = ({ node, live, logFile }) => `2-59/5 * * * * root grep -q GATE_OLD_UPTO ${join(live, 'deploy/sandbox-gate.mjs')} && flock -n /run/sandbox-gate.lock ${node} ${join(live, 'deploy/sandbox-gate.mjs')} --tick >> ${logFile} 2>&1\n`;
+
+async function protect(io, { make, quiet = false }) {
+  let p = { on: false, why: 'GitHub could not be asked' };
+  try { p = await io.protection({ make }); } catch (e) { p = { on: false, why: plain(e?.message) }; }
+  if (p.on && quiet && !p.made) return p;
+  if (p.on) io.log(p.made ? `main is protected now: the ruleset "${RULESET_NAME}" was created (PRs only, CI green, up to date, "${GATE_CONTEXT}", no bypass)` : 'main is protected');
+  else { io.log(`main is NOT protected: ${p.why}`); if (!p.off) for (const line of PROTECT_STEPS) io.log(line); else io.log('turn it back on: node deploy/branch-protection.mjs apply --yes'); }
+  return p;
+}
+
 async function install(env) {
   const io = realIo(env);
+  const reach = await reachSandbox();
+  if (!reach.ok) throw new Error(`the sandbox (${SANDBOX_URL}) does not answer with a valid certificate: ${reach.why}. Nothing was switched on: a build would wait where Brett cannot look at it. Fix the sandbox (bash deploy/install-sandbox.sh), then run this again.`);
+  io.log(`the sandbox answers with a valid certificate (${SANDBOX_URL}, ${reach.status})`);
   mkdirSync(io.state, { recursive: true, mode: 0o700 });
   if (!existsSync(io.keyFile)) { writeFileSync(io.keyFile, newGateKey().privatePem, { mode: 0o600 }); io.log(`made the gate's key (${io.keyFile}, root only; it never leaves the VPS)`); }
   chmodSync(io.keyFile, 0o600);
   const value = publicLineOf(readFileSync(io.keyFile, 'utf8'));
-  const have = await io.api('GET', `/actions/variables/${GATE_PUBKEY_VAR}`, null, { soft: true });
-  if (have.status === 200 && have.data?.value === value) io.log(`${GATE_PUBKEY_VAR} on GitHub is this key's public half`);
-  else {
-    const r = have.status === 200 ? await io.api('PATCH', `/actions/variables/${GATE_PUBKEY_VAR}`, { name: GATE_PUBKEY_VAR, value }, { soft: true }) : await io.api('POST', '/actions/variables', { name: GATE_PUBKEY_VAR, value }, { soft: true });
-    if (r.status >= 300) throw new Error(`the public key could not be published (GitHub answered ${r.status}): set the repository variable ${GATE_PUBKEY_VAR} (Settings, Secrets and variables, Actions, Variables) to\n${value}`);
-    io.log(`published the public half as the repository variable ${GATE_PUBKEY_VAR}`);
-  }
+  if (value === GATE_PUBLIC_LINE) io.log('the key on this server is the one main checks answers against (GATE_PUBLIC_LINE)');
+  else throw new Error(`the key on this server is not the one in deploy/sandbox-gate.mjs: GitHub would refuse every answer. Put this line in GATE_PUBLIC_LINE (a pull request, which the old key's owner has to approve), or bring the old key back to ${io.keyFile}:\n${value}`);
   const dir = env.GATE_CRON_DIR || '/etc/cron.d';
   const logFile = env.GATE_LOG || '/var/log/sandbox-gate.log';
-  writeFileSync(join(dir, 'sandbox-gate'), `2-59/5 * * * * root flock -n /run/sandbox-gate.lock ${process.execPath} ${join(io.live, 'deploy/sandbox-gate.mjs')} --tick >> ${logFile} 2>&1\n`, { mode: 0o644 });
+  writeFileSync(join(dir, 'sandbox-gate'), `# The sandbox gate (deploy/sandbox-gate.mjs): nothing merges into main without Brett's approval in the sandbox.\n${cronLine({ node: process.execPath, live: io.live, logFile })}`, { mode: 0o644 });
   io.log(`the gate's tick runs every 5 minutes (${join(dir, 'sandbox-gate')}); its log is ${logFile}`);
-  io.log('last step, Brett only: node deploy/branch-protection.mjs apply --yes   (makes the status required; until then nothing is blocked)');
+  await protect(io, { make: true });
 }
 
 async function record(env) {
@@ -396,30 +567,47 @@ async function record(env) {
   const api = githubApi(slug, () => env.GITHUB_TOKEN || '', 'amberx-merge-gate');
   let payload = null;
   try { payload = JSON.parse(env.GATE_PAYLOAD || ''); } catch { throw new Error('refused: no answer was sent'); }
+  // GitHub's runner is outside: when a build starts waiting, check that Brett can reach the sandbox it waits in
+  const reach = payload?.state === 'pending' ? await reachSandbox() : null;
   const r = await recordAnswer(payload, {
-    publicLine: env[GATE_PUBKEY_VAR] || '', repo: slug, now: Date.now(),
+    publicLine: GATE_PUBLIC_LINE || env[GATE_PUBKEY_VAR] || '', repo: slug, now: Date.now(), reach,
     github: {
       async pull(n) { const p = await api('GET', `/pulls/${n}`); return { state: p.state, sha: p.head?.sha, base: p.base?.ref }; },
       async status(sha, body) { await api('POST', `/statuses/${sha}`, body); },
     },
   });
   console.log(r.recorded ? `[merge-gate] #${r.pr} ${r.sha.slice(0, 12)}: ${r.status} (${r.description})` : `[merge-gate] nothing recorded: ${r.why}`);
+  if (reach) console.log(reach.ok ? `[merge-gate] the sandbox answers from outside with a valid certificate (${reach.status})` : `::error::The sandbox (${SANDBOX_URL}) does not answer from outside: ${reach.why}`);
+  if (reach && !reach.ok) process.exitCode = 1;
 }
 
 async function main() {
   const mode = process.argv[2] ?? '';
   if (mode === '--record') return record(process.env);
   if (mode === '--install') return install(process.env);
-  if (mode !== '--tick' && mode !== '--check') { console.error('usage: sandbox-gate.mjs --tick | --check | --install | --record'); process.exit(2); }
+  if (!['--tick', '--check', '--old'].includes(mode)) { console.error('usage: sandbox-gate.mjs --tick | --check | --old | --install | --record'); process.exit(2); }
   const io = realIo(process.env);
+  if (mode === '--old') {
+    const groups = groupOld(await io.github.pulls(), { upTo: io.oldUpTo, letIn: io.letIn });
+    const n = (draft) => groups.filter((g) => g.draft === draft).reduce((a, g) => a + g.count, 0);
+    console.log(`Old pull requests (open before the gate was on: #${io.oldUpTo} and lower), kept out of Brett's line: ${n(false) + n(true)}. ${n(false)} would line up for his approval if let in; ${n(true)} are drafts. Nothing closes them.`);
+    for (const g of groups) console.log(`\n${g.group}: ${g.count} (${g.from} to ${g.to})\n  ${g.numbers.map((x) => `#${x}`).join(' ')}`);
+    return;
+  }
+  const keyOk = existsSync(io.keyFile) && publicLineOf(readFileSync(io.keyFile, 'utf8')) === GATE_PUBLIC_LINE;
   if (mode === '--check') {
     const rows = (await io.rows()).filter((r) => OPEN_STATES.includes(r.data?.state) || (r.data?.state === 'denied' && !r.data?.told));
-    io.log(existsSync(io.keyFile) ? `the gate's key is there (${io.keyFile})` : `no key yet (${io.keyFile}): run --install`);
+    io.log(keyOk ? `the gate's key is there (${io.keyFile}) and is the one main checks answers against` : `no key, or not the one in deploy/sandbox-gate.mjs (${io.keyFile}): run --install`);
+    const reach = await reachSandbox();
+    io.log(reach.ok ? `the sandbox answers with a valid certificate (${SANDBOX_URL}, ${reach.status})` : `the sandbox does NOT answer (${SANDBOX_URL}): ${reach.why}`);
+    await protect(io, { make: false });
     if (!rows.length) io.log('no build is waiting');
     for (const r of rows) io.log(`${r.id} (${r.db}): #${r.data.pr} ${plain(r.data.branch, 100)}, ${r.data.state}${r.data.note ? `, ${plain(r.data.note)}` : ''}`);
     return;
   }
-  if (!existsSync(io.keyFile)) { io.log(`no key yet (${io.keyFile}): run --install`); process.exit(1); }
+  if (!keyOk) { io.log(`no key, or not the one in deploy/sandbox-gate.mjs (${io.keyFile}): run --install`); process.exit(1); }
+  // every pass: main stays protected (created when there is none and the token may; said loudly when it may not)
+  await protect(io, { make: true, quiet: true });
   for (const line of await gateTick(io)) io.log(line);
 }
 

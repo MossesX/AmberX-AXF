@@ -8,8 +8,11 @@
 # - It runs on `repository_dispatch` only, so it always runs from main: a build cannot change the gate in its own
 #   branch, and no push, pull request or manual run starts it.
 # - The answer names the repository, the pull request, the commit, what Brett said and when, and is signed (ed25519).
-#   The private key is on the VPS, root only. The repository variable SANDBOX_GATE_PUBKEY holds the public half, which
-#   can check an answer and never make one. No secret is used here.
+#   The private key is on the VPS, root only. The public half, which can check an answer and never make one, is in
+#   main's copy of deploy/sandbox-gate.mjs (GATE_PUBLIC_LINE); the repository variable SANDBOX_GATE_PUBKEY is read only
+#   if that file names no key. No secret is used here.
+# - When a build starts waiting, this run (which is outside the VPS) also checks that the sandbox answers over https
+#   with a valid certificate. If it does not, the status says so and the run is red: Brett could not look at it.
 # - The status goes on that commit only. Any new commit on the branch has no status: it is blocked again until it has
 #   been back in the sandbox and approved.
 # - Until an answer comes the required status is simply missing, which blocks the merge with no time cap and with
