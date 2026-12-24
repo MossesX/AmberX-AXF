@@ -718,7 +718,7 @@ function drawSettings(w, screen, commands, edited, editing) {
   return el('div', 'fx-tabgroup__body', { 'data-axf-target': screen.address, 'data-axf-settings': screen.app }, el('div', 'fx-stack', {}, ...nodes));
 }
 
-/** One open app in its window. The app draws its own screens; until it has a page here, the window says what it answers to. */
+/** One open app in its window. The app draws its own screens; until it has a page here, the window says what is coming and has a button back to the desktop. */
 function drawWindow(view, commands, w) {
   const open = commands.get('amberx.open');
   const address = (button) => `${w.address}/button:${button}`;
@@ -746,7 +746,6 @@ function drawWindow(view, commands, w) {
     ...settingsButton,
     commandButton(pin, { app: w.app }, `fx-iconbtn${w.pinned ? ' is-active' : ''}`, { address: address('pin'), label: w.pinned ? `Unpin ${w.label} from the dock` : `Pin ${w.label} to the dock`, title: w.pinned ? 'Unpin from the dock' : 'Pin to the dock', pressed: w.pinned }, ...parts(icon('star'))));
   const tileOf = view.desktop.tiles.find((t) => t.id === w.app);
-  const mine = view.commands.filter((c) => c.owner === w.app).map((c) => c.label);
   // an app installed from a manifest has its own app menu and nav (amberx-app@1); the shell made them, the page draws them
   const own = view.appViews?.[w.app];
   // the app's screen as it was edited (amberx-edit@1: asset changes saved on axHub), and, while edit mode is on, its pieces
@@ -758,8 +757,9 @@ function drawWindow(view, commands, w) {
   const screen = asPiece(el('div', 'amberx-blank', { 'data-axf-target': edited?.layout?.address },
     art(tileOf?.icon ?? DEFAULT_ICON, toneOf(w.app)),
     el('h2', 'fx-heading fx-heading--3', {}, w.label),
-    el('p', 'fx-text fx-muted', {}, 'This app has no screen here yet.'),
-    ...(mine.length ? [el('div', 'fx-row fx-row--wrap amberx-blank__chips', { 'aria-label': 'It answers to' }, ...mine.map((m) => el('span', 'fx-chip', {}, m)))] : [])), editing, edited?.layout?.piece, commands);
+    // no dead end: the window says what is coming, and has the way back to the desktop right under it
+    el('p', 'fx-text fx-muted', {}, `${w.label} is still being built. Its screen will open right here as soon as it is ready.`),
+    commandButton(home, {}, 'fx-btn fx-btn--primary', { address: address('back-to-desktop'), title: 'Show the desktop', inert: Boolean(editing) }, ...parts(icon('home'), words('Back to the desktop')))), editing, edited?.layout?.piece, commands);
   // where the nav sits is the layout's to say; on a narrow screen the stylesheet lays a nav out as a strip, so it goes above the screen
   const side = root.hasAttribute('data-fx-narrow') ? 'top' : edited?.layout?.nav ?? 'left';
   const navCell = () => el('div', 'fx-split__cell', {}, drawAppNav(w, own.nav, commands, editing, side));
