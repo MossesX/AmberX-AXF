@@ -17,6 +17,8 @@ RUN npm ci --no-audit --no-fund
 COPY framework/core /src/framework/core
 COPY framework/schemas /src/framework/schemas
 COPY apps/devconsole/server ./server
+# What the host's process imports from beside the page: the page error log's commands (amberx-page-errors@1).
+COPY apps/devconsole/page-errors.mjs ./page-errors.mjs
 # The plugin folders (amberx-plugin@1): each one's index.ts is bundled in (server/plugins.ts).
 COPY apps/devconsole/plugins ./plugins
 RUN npm run build
@@ -30,7 +32,7 @@ COPY apps/devconsole/package.json apps/devconsole/package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY --from=build /src/apps/devconsole/dist/host.mjs ./host.mjs
 # The page, the framework's base stylesheet and the assets amberx-look@1 compiles (server/files.ts reads them at start).
-COPY apps/devconsole/index.html apps/devconsole/main.mjs apps/devconsole/desktop.css framework/ui/axf.css ./web/
+COPY apps/devconsole/index.html apps/devconsole/main.mjs apps/devconsole/page-errors.mjs apps/devconsole/desktop.css framework/ui/axf.css ./web/
 # The app manifests that ship (amberx-app@1): installed on a first start, then as the list saved in Postgres says.
 COPY apps/devconsole/app.manifest.json ./apps/devconsole.json
 # The plugin folders as text (manifest and code): the loader checks the contract before it runs the bundled code.

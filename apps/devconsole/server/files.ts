@@ -6,9 +6,9 @@
  * Read only: this file opens files that ship in the image and never makes or changes one (the container's file
  * system is read-only). Nothing here is data, a setting or a credential; those are rows in Postgres on axHub.
  *
- *   image    <host.mjs's folder>/web/{index.html,main.mjs,desktop.css,axf.css},  /assets/<type>/<id>.json,  /apps/<id>.json,
+ *   image    <host.mjs's folder>/web/{index.html,main.mjs,page-errors.mjs,desktop.css,axf.css},  /assets/<type>/<id>.json,  /apps/<id>.json,
  *            /plugins/<folder>/{plugin.json,<code>}  and  /landed/<type>/<id>.json
- *   checkout apps/devconsole/{index.html,main.mjs,desktop.css,app.manifest.json,plugins/,assets/}, framework/ui/axf.css, framework/assets/<type>/<id>.json
+ *   checkout apps/devconsole/{index.html,main.mjs,page-errors.mjs,desktop.css,app.manifest.json,plugins/,assets/}, framework/ui/axf.css, framework/assets/<type>/<id>.json
  *
  * `apps` are the app manifests the host ships (amberx-app@1), as they were read: the app registry checks them and
  * installs them on a first start. Which apps are installed afterwards is a row in Postgres, never a file here.
@@ -104,7 +104,7 @@ export function loadHostFiles(): HostFiles {
     apps,
     landed: readLanded(image ? join(here, 'landed') : resolve(here, '../assets')),
     plugins: readPluginFolders(image ? join(here, 'plugins') : resolve(here, '../plugins')),
-    page: { html: read(join(web, 'index.html')), script: read(join(web, 'main.mjs')), baseCss: read(css), desktopCss: read(join(web, 'desktop.css')) },
+    page: { html: read(join(web, 'index.html')), script: read(join(web, 'main.mjs')), errorsScript: read(join(web, 'page-errors.mjs')), baseCss: read(css), desktopCss: read(join(web, 'desktop.css')) },
     assets: (type, id) => byRef.get(`${type}/${id}`) ?? null,
     assetCount: byRef.size,
   };

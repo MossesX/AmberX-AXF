@@ -18,9 +18,28 @@
  * cookie. What it shows is read again from the shell after every command. Which menu is open, and which press is
  * waiting to be confirmed, last only until the next command. An app's settings are the shell's: saved on axHub by its
  * commands, never here.
+ *
+ * When something goes wrong it is said and logged, never a blank page: a shell that does not answer (the network of a
+ * phone coming back, the container being deployed) is asked again by itself and what is on screen stays; an error of
+ * the page itself goes to axHub (amberx-page-errors@1, `page-errors.mjs`: the command `amberx.page.error`).
  */
+import { PAGE_ERROR_COMMAND, createPageErrorLog, retryDelay } from './page-errors.mjs';
+
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
+
+/* ------------------------------------------------------------------ what goes wrong is logged on axHub */
+
+/** Every error of this page: sent to the shell as a command, straight away or once the shell answers again. */
+const pageErrors = createPageErrorLog({
+  where: () => ({ page: `${location.pathname}${location.search}`, agent: navigator.userAgent, shell: root.getAttribute('data-axf-shell') ?? '', width: window.innerWidth, height: window.innerHeight }),
+  // not through `run`: logging draws nothing and never waits behind a command
+  send: async (error) => {
+    const res = await fetch('api/shell/run', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ command: PAGE_ERROR_COMMAND, args: error }), credentials: 'same-origin', cache: 'no-store', keepalive: true });
+    return res.ok;
+  },
+});
+pageErrors.watch(window);
 
 /** A framework-classed element: `el('button', 'fx-btn', { type: 'button' }, 'Open')`. */
 function el(tag, className, attrs = {}, ...children) {
@@ -31,18 +50,29 @@ function el(tag, className, attrs = {}, ...children) {
   return node;
 }
 
+/** What `ask` answers when the shell could not be reached at all (`away`: the page asks again by itself). */
+const AWAY = Object.freeze({ ok: false, code: 'failed', away: true, message: 'The shell did not answer. Trying again.' });
+
+/**
+ * Ask the shell. Always answers, never throws: with no network, a request cut off or the host away (a deploy), the
+ * answer is `AWAY`. A phone does all three, and a tab of the Android console app has no reload button to get out of
+ * a page that stopped there.
+ */
 async function ask(path, body) {
-  const res = await fetch(path, {
-    method: body ? 'POST' : 'GET',
-    headers: body ? { 'content-type': 'application/json', accept: 'application/json' } : { accept: 'application/json' },
-    body: body ? JSON.stringify(body) : undefined,
-    credentials: 'same-origin',
-    cache: 'no-store',
-  });
+  let res;
+  try {
+    res = await fetch(path, {
+      method: body ? 'POST' : 'GET',
+      headers: body ? { 'content-type': 'application/json', accept: 'application/json' } : { accept: 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+  } catch { return AWAY; }
   let data = null;
   try { data = await res.json(); } catch { /* not JSON: the sign-in wall's own page, or the host is away */ }
   if (data && typeof data === 'object') return data;
-  return { ok: false, code: res.status === 401 || res.status === 403 ? 'not_signed_in' : 'failed', message: res.status === 401 || res.status === 403 ? 'Sign in on axHub, then load this page again.' : 'The shell did not answer.' };
+  return res.status === 401 || res.status === 403 ? { ok: false, code: 'not_signed_in', message: 'Sign in on axHub, then load this page again.' } : AWAY;
 }
 
 /* ------------------------------------------------------------------ the look */
@@ -156,7 +186,8 @@ async function run(command, args = {}, quiet = false, say = false) {
   $('amberx-view').setAttribute('aria-busy', 'true');
   try {
     const r = await ask('api/shell/run', { command, args });
-    if (!r.ok && !quiet) toast(r.message || 'That did not work.');
+    // a command the shell never got is not sent again by itself: it is said, and the press is the person's to repeat
+    if (!r.ok && !quiet) toast(r.away ? 'The shell did not answer, so that was not done. Try it again in a moment.' : r.message || 'That did not work.');
     else if (r.ok && say && typeof r.said === 'string') toast(r.said, 'success');
     await draw();
   } finally {
@@ -839,12 +870,43 @@ if (typeof ResizeObserver === 'function') new ResizeObserver(resettle).observe($
 /** What the shell last said; `paint` draws it again without asking (a menu opening, a press being armed). */
 let shown = null;
 
+/** How many times in a row the shell did not answer, and the timer of the next try. */
+let away = 0;
+let again = 0;
+
 async function draw() {
-  shown = await ask('api/shell');
+  const view = await ask('api/shell');
+  if (view.away) {
+    // the shell is away: what is on screen stays (a desktop is never wiped for a blip), and it is asked again by itself
+    away += 1;
+    pageErrors.report('shell', 'The shell did not answer (GET api/shell).');
+    // said once, and not on top of what a command that just failed already said
+    if (!shown?.ok) { shown = view; paint(); } else if (away === 1 && !busy) toast(view.message, 'warning');
+    clearTimeout(again);
+    again = setTimeout(() => { void draw(); }, retryDelay(away));
+    return;
+  }
+  away = 0;
+  clearTimeout(again);
+  shown = view;
   paint();
+  // what could not be logged while the shell was away goes now
+  void pageErrors.flush();
+}
+// the network came back, or the tab is in front again: ask now instead of waiting for the timer
+const wake = () => { if (away && document.visibilityState !== 'hidden') void draw(); };
+window.addEventListener('online', wake);
+document.addEventListener('visibilitychange', wake);
+
+/** Draw what the shell last said. A draw that throws is logged and says so; it never leaves an empty page. */
+function paint() {
+  try { paintView(); } catch (e) {
+    pageErrors.report('draw', e);
+    if (!$('amberx-view').childElementCount) $('amberx-view').replaceChildren(el('div', 'amberx-empty', {}, el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, el('p', 'fx-empty', {}, 'The desktop could not be drawn. What went wrong is logged on axHub.')))));
+  }
 }
 
-function paint() {
+function paintView() {
   const view = shown;
   if (!view) return;
   const area = $('amberx-view');

@@ -20,6 +20,8 @@
  *   - edit mode cannot be flipped on from the page, a piece of an open app's screen cannot be picked and changed by a
  *     press and by voice, the change is not in the very next answer, or it is saved as anything but an asset change in
  *     the app's row on axHub
+ *   - what goes wrong on the page is not logged as a row on axHub by a command of the shell (amberx-page-errors@1),
+ *     or the page stops on a shell that does not answer (`page-errors.test.mjs`, run from here)
  *   - the look is not the starter skin made of axHub's default theme, light and dark with every token in both, or
  *     the skin axHub's appearance document names is not the one drawn
  *   - the host, its image or its installer can store data, settings or a credential outside Postgres on axHub: a way
@@ -43,6 +45,8 @@ import { SHELL_STORE_OWNER, createAmberxShell } from '../../../framework/core/am
 import { createPluginLoader } from '../../../framework/core/amberx-plugin-loader';
 import { LANDED_DIR, loadHostFiles, readLanded } from './files';
 import { pluginSource } from './plugins';
+import { PAGE_ERRORS_COMMAND, PAGE_ERRORS_TABLE, PAGE_ERROR_COMMAND, PAGE_ERROR_FRAME, pageErrorCommands } from '../page-errors.mjs';
+import { pageErrorChecks } from '../page-errors.test.mjs';
 import { HOST_DOMAIN, HOST_ENV, HOST_FRAME, HOST_PORT, MAX_BODY_BYTES, PAGE_CSP, SANDBOX_DOMAIN, createHost, hostCommands, hostInfo, wallSign, wallVerify, type HostRequest } from './host';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -184,7 +188,9 @@ async function main() {
   check('/axf.css is the framework\'s base stylesheet, untouched', base.status === 200 && /^text\/css/.test(base.headers['content-type']) && base.body === read('framework/ui/axf.css'));
   const deskFile = await get('/desktop.css');
   check('/desktop.css is the desktop\'s own layout', deskFile.status === 200 && /^text\/css/.test(deskFile.headers['content-type']) && deskFile.body === read('apps/devconsole/desktop.css'));
-  for (const path of ['/', '/main.mjs', '/axf.css', '/look.css', '/desktop.css']) {
+  const errorsFile = await get('/page-errors.mjs');
+  check('/page-errors.mjs is what the script imports to log the page\'s errors', errorsFile.status === 200 && /^text\/javascript/.test(errorsFile.headers['content-type']) && errorsFile.body === read('apps/devconsole/page-errors.mjs') && read('apps/devconsole/main.mjs').includes("from './page-errors.mjs'"));
+  for (const path of ['/', '/main.mjs', '/page-errors.mjs', '/axf.css', '/look.css', '/desktop.css']) {
     check(`signed out: ${path} is refused`, (await get(path, { host: HOST_DOMAIN })).status === 401);
     check(`a non-admin does not get ${path}`, (await get(path, session('conrad', 'user', ''))).status === 403);
     check(`${path} is only read`, (await pageHost.handle({ method: 'POST', url: path, headers: session(), body: '{}' } as HostRequest)).status === 405);
@@ -551,7 +557,33 @@ async function main() {
 
   check('the image carries the plugin folders: bundled, and as text for the contract check', instructions.filter((l) => l.trim() === 'COPY apps/devconsole/plugins ./plugins').length === 2 && ignore.includes('!apps/devconsole/plugins') && ignore.includes('**/*.test.ts'));
   check('the image carries the app manifest', instructions.includes('COPY apps/devconsole/app.manifest.json ./apps/devconsole.json') && ignore.includes('!apps/devconsole/app.manifest.json'));
-  check('the image carries the page, the desktop\'s layout, the base stylesheet and every asset type of the look', /COPY apps\/devconsole\/index\.html apps\/devconsole\/main\.mjs apps\/devconsole\/desktop\.css framework\/ui\/axf\.css \.\/web\/$/m.test(docker) && ignore.includes('!apps/devconsole/desktop.css') && LOOK_ASSET_TYPES.every((t) => instructions.includes(`COPY framework/assets/${t} ./assets/${t}`) && ignore.includes(`!framework/assets/${t}`)));
+  check('the image carries the page, the desktop\'s layout, the base stylesheet and every asset type of the look', /COPY apps\/devconsole\/index\.html apps\/devconsole\/main\.mjs apps\/devconsole\/page-errors\.mjs apps\/devconsole\/desktop\.css framework\/ui\/axf\.css \.\/web\/$/m.test(docker) && ignore.includes('!apps/devconsole/desktop.css') && LOOK_ASSET_TYPES.every((t) => instructions.includes(`COPY framework/assets/${t} ./assets/${t}`) && ignore.includes(`!framework/assets/${t}`)));
+
+  /* ------------------------------------------------------------------ what goes wrong on the page is logged on axHub */
+  const errRows = new Map<string, unknown>();
+  const errDb = { store: (owner: string) => ({ value: async (rel: string, fallback: unknown = null) => errRows.get(`${owner}/${rel}`) ?? fallback, set: async (rel: string, data: unknown) => { errRows.set(`${owner}/${rel}`, JSON.parse(JSON.stringify(data))); return null; }, delete: async (rel: string) => { errRows.delete(`${owner}/${rel}`); return null; } }) };
+  const errShell = createAmberxShell({ db: errDb as never });
+  check('the shell takes the page error log\'s commands', errShell.extend(pageErrorCommands()).ok === true && [PAGE_ERROR_COMMAND, PAGE_ERRORS_COMMAND].every((id) => errShell.commands().some((c) => c.id === id && c.phrases.length > 0)));
+  const errHost = createHost({ shell: errShell, env: (n) => envNow[n], now: () => NOW, page: files.page, assets: files.assets });
+  const errPost = async (url: string, body: unknown, headers = { ...session(), origin: `https://${HOST_DOMAIN}` }) => { const r = await errHost.handle({ method: 'POST', url, headers, body: JSON.stringify(body) } as HostRequest); return { status: r.status, data: JSON.parse(r.body) }; };
+  const loggedErr = await errPost('/api/shell/run', { command: PAGE_ERROR_COMMAND, args: { kind: 'rejection', message: 'Failed to fetch', page: '/?x=1', agent: 'AXFConsoleApp/1.0', token: 'no' } });
+  const errRow = errRows.get(`${SHELL_STORE_OWNER}/tables/${PAGE_ERRORS_TABLE}/e0.json`) as Record<string, unknown> | undefined;
+  check('a page error sent the way the page sends it is a row in the shell\'s own rows on axHub', loggedErr.status === 200 && loggedErr.data.ok === true && errRow?.$axf === PAGE_ERROR_FRAME && errRow.message === 'Failed to fetch' && errRow.kind === 'rejection' && errRow.page === '/' && errRow.token === undefined && typeof errRow.at === 'string', JSON.stringify(errRow));
+  check('and it is nowhere else: every row it made is under that table', [...errRows.keys()].every((k) => k.startsWith(`${SHELL_STORE_OWNER}/tables/${PAGE_ERRORS_TABLE}/`)), [...errRows.keys()].join(', '));
+  const saidErr = await errPost('/api/shell/voice', { text: 'show the page errors' });
+  check('by voice: "show the page errors" reads the log back', saidErr.data.ok === true && saidErr.data.count === 1 && /Failed to fetch/.test(saidErr.data.said) && saidErr.data.errors[0].message === 'Failed to fetch', JSON.stringify(saidErr.data));
+  check('an error with nothing in it is refused', (await errPost('/api/shell/run', { command: PAGE_ERROR_COMMAND, args: {} })).status === 400);
+  check('signed out, or from another site, nothing is logged', (await errPost('/api/shell/run', { command: PAGE_ERROR_COMMAND, args: { message: 'x' } }, { host: HOST_DOMAIN } as never)).status === 401 && (await errPost('/api/shell/run', { command: PAGE_ERROR_COMMAND, args: { message: 'x' } }, { ...session(), origin: 'https://elsewhere.example' })).status === 403 && errRows.size === 2);
+  const noStore = createAmberxShell();
+  noStore.extend(pageErrorCommands());
+  check('with no store the log answers not available and breaks nothing', (await noStore.run(PAGE_ERROR_COMMAND, { message: 'x' })).code === 'not_available');
+  check('the process adds the page error log to the shell', mainText.includes('shell.extend(pageErrorCommands())') && mainText.indexOf('shell.extend(pageErrorCommands') < mainText.indexOf('apps.restore()'));
+  const dockerfile = read('apps/devconsole/Dockerfile');
+  check('the image ships the page error log to the build and to the page', dockerfile.includes('COPY apps/devconsole/page-errors.mjs ./page-errors.mjs') && /COPY [^\n]*apps\/devconsole\/page-errors\.mjs[^\n]* \.\/web\/\n/.test(dockerfile) && read('apps/devconsole/Dockerfile.dockerignore').includes('!apps/devconsole/page-errors.mjs'));
+  // the page itself, run through the crash it used to end in (a shell that does not answer), and the log's own rules
+  const pageRun = await pageErrorChecks();
+  for (const f of pageRun.failures) check(`page-errors.test.mjs: ${f}`, false);
+  check('page-errors.test.mjs ran its checks', pageRun.passed + pageRun.failures.length >= 30);
 
   const inst = read('deploy/install-devconsole.sh');
   const code = inst.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
