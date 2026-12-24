@@ -406,7 +406,9 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
       // show the desktop: every window is put away (it stays open, and in the dock)
       for (const w of openWindows()) if (!w.minimized) wm.minimize(w.window, 'corner-titlebar');
       wm.focus(DESKTOP_SCREEN);
-      emit('desktop.shown');
+      // `by` says it was asked for (the dock's Desktop, "show the desktop"): whatever is drawn on the desktop in
+      // place of its icons (the skin preview) gives the icons back; the last window closing is not asked for
+      emit('desktop.shown', { by: 'amberx.desktop' });
       return { screen: DESKTOP_SCREEN, address: DESKTOP_ADDRESS };
     },
     'amberx.open': (args) => { const app = appArg(args); openWindow(app); emit('app.opened', { id: app.id }); return { app: app.id, label: app.label }; },

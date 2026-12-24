@@ -273,6 +273,8 @@ function drawMatrix(w, matrix, commands) {
 
 /** The preview's sample dialog while it is open over the page, as the last draw made it; null otherwise. */
 let skinOverlay = null;
+/** Back to desktop, drawn over the page (beside the windows) while the skin preview is open. */
+let skinBack = null;
 
 /** A card of the preview: a heading and what it holds. */
 const sampleCard = (kind, label, ...body) => el('section', 'fx-card', { 'aria-label': label, 'data-axf-sample': kind },
@@ -470,6 +472,11 @@ function drawSkins(screen, commands) {
   ];
   // the sample dialog over the screen: the framework's backdrop and dialog, closed by its own button
   // (drawn over the whole page, beside the windows, so nothing the preview sits in can clip or misplace it)
+  // Back to desktop: over the page in a corner, so it stays on screen however far the preview is scrolled
+  skinBack = screen.back
+    ? el('div', 'fx-corner fx-corner--top-right', { role: 'toolbar', 'aria-label': 'Leave the skin preview', 'data-axf-toolbar': 'skin-preview-back' },
+      button(screen.back, 'fx-btn fx-btn--primary', ...parts(icon('home'), words(screen.back.label))))
+    : null;
   skinOverlay = null;
   if (screen.dialog.on) {
     const box = dialogBox(`${screen.address}/dialog:sample-open`);
@@ -812,9 +819,10 @@ function paint() {
   // the desktop's icons, or, while it is open, the skin preview in their place
   const icons = drawIcons(view, commands);
   skinOverlay = null;
+  skinBack = null;
   area.replaceChildren(...(view.skins?.screen ? drawSkins(view.skins.screen, commands) : icons));
   $('amberx-dock').replaceChildren(...drawDock(view, commands));
-  $('amberx-windows').replaceChildren(...view.workspace.windows.filter((w) => !w.minimized).map((w) => drawWindow(view, commands, w)), ...(skinOverlay ? [skinOverlay] : []));
+  $('amberx-windows').replaceChildren(...view.workspace.windows.filter((w) => !w.minimized).map((w) => drawWindow(view, commands, w)), ...(skinBack ? [skinBack] : []), ...(skinOverlay ? [skinOverlay] : []));
   fit(view, commands);
 }
 

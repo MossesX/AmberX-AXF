@@ -262,6 +262,28 @@ const back = await say('back to the default skin');
 check('by voice: "back to the default skin" takes the pick away and keeps the rest of the document', back.ok && back.command === `amberx.${SKIN_COMMANDS.reset}` && pg.doc(SHELL_STORE_OWNER, LOOK_DOC).skin === undefined && pg.doc(SHELL_STORE_OWNER, LOOK_DOC).defaultSkin.id === 'clinic' && (await viewNow()).inForce.id === 'clinic' && (await viewNow()).inForce.picked === false && same(heard.at(-1), { skin: null }));
 check('with no pick there is nothing to take away', (await run(SKIN_COMMANDS.reset)).ok && heard.length === 3);
 
+/* ------------------------------------------------------------------ the way out: Desktop gives the icons back */
+
+const iconsBack = async () => {
+  const v = await viewNow();
+  return v.open === false && v.screen === null && preview.trying() === null && shell.state().screen === 'amberx-desktop' && (await shell.desktop()).tiles.some((t) => t.id === 'notes');
+};
+check('the preview is open before the way out is tried', (await viewNow()).open === true);
+const dockDesktop = await shell.run('amberx.desktop');
+check('open Skins, press Desktop in the dock: the preview closes and the icons are back', dockDesktop.ok && (await iconsBack()));
+await run(SKIN_COMMANDS.open);
+const sb = await screenNow();
+check('the preview has a Back to desktop button: the desktop command, at its own address on the preview', sb.back.label === 'Back to desktop' && sb.back.command === 'amberx.desktop' && commands().has(sb.back.command) && sb.back.address.startsWith(`${SKIN_PREVIEW_ADDRESS}/`) && parses(sb.back.address)
+  && ![...pressesOf(sb)].some((a) => a.address === sb.back.address));
+check('Back to desktop closes the preview and the icons are back', (await shell.run(sb.back.command, sb.back.args)).ok && (await iconsBack()));
+await run(SKIN_COMMANDS.open);
+const saidDesktop = await say('show the desktop');
+check('by voice: "show the desktop" closes the preview and the icons are back', saidDesktop.ok && saidDesktop.command === 'amberx.desktop' && (await iconsBack()));
+await run(SKIN_COMMANDS.open);
+check('an app opened over the preview and closed again leaves the preview open (only the desktop asked for closes it)',
+  (await shell.run('amberx.open', { app: 'notes' })).ok && (await shell.run('amberx.window.close', { app: 'notes' })).ok && (await viewNow()).open === true);
+check('opening the preview after the way out shows it again', (await viewNow()).screen !== null);
+
 /* ------------------------------------------------------------------ with no store, and with no presets */
 
 const bare = createAmberxShell();
