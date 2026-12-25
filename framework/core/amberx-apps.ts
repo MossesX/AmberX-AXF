@@ -35,6 +35,7 @@ import { DESKTOP_ADDRESS, findApp, windowAddress } from './amberx-desktop';
 import { DB_UNINSTALL_NOTE } from './amberx-db';
 import type { PluginLoader, PluginNavEntry } from './amberx-plugin-loader';
 import { notificationTypeProblems, notificationTypesOf, type NotificationTypeSpec } from './engines/notification-store.mjs';
+import { settingsListOf, settingsListProblems, type ListedSetting } from './settings-list';
 
 export const APP_FRAME = 'amberx-app@1';
 /** The file an app is: its manifest. */
@@ -42,7 +43,7 @@ export const APP_MANIFEST = 'app.manifest.json';
 /** Where the shell keeps the list of installed apps, relative to its part of the store. */
 export const APPS_DOC = 'apps.json';
 /** Every key a manifest may hold. Anything else is refused. */
-export const APP_MANIFEST_KEYS = Object.freeze(['$axf', 'id', 'name', 'icon', 'version', 'build', 'description', 'plugins', 'notifications'] as const);
+export const APP_MANIFEST_KEYS = Object.freeze(['$axf', 'id', 'name', 'icon', 'version', 'build', 'description', 'plugins', 'notifications', 'settings', 'noSettings'] as const);
 /** The local ids of the commands every installed app gets (registered as `<app id>.<id>`). */
 export const APP_COMMANDS = Object.freeze({ open: 'open', close: 'close', menu: 'menu', nav: 'nav', uninstall: 'uninstall' } as const);
 /** The shell's own commands for apps (registered as `amberx.<id>`). */
@@ -85,6 +86,10 @@ export interface AppManifest {
   plugins: string[];
   /** the types of notifications it has (notification-store@1): its settings screen lists each with on or off */
   notifications?: NotificationTypeSpec[];
+  /** the settings it lists (settings-list@1): the framework makes their sections of its settings page */
+  settings?: ListedSetting[];
+  /** one plain sentence saying why it lists no settings of its own (it has `settings` or this) */
+  noSettings?: string;
 }
 
 /** What is wrong with an app manifest (empty = it may be installed). Pure. */
@@ -107,6 +112,8 @@ export function appManifestProblems(raw: unknown): string[] {
     if (typeof raw.id === 'string' && raw.plugins.includes(raw.id)) out.push('an app is not its own plugin');
   }
   out.push(...notificationTypeProblems(raw.notifications));
+  // its settings list (settings-list@1); that it has one, or says why not, is CI's to hold it to (settings-check@1)
+  if (raw.settings !== undefined || raw.noSettings !== undefined) out.push(...settingsListProblems(raw, { strict: false }));
   return out;
 }
 
@@ -115,6 +122,7 @@ const clean = (m: AppManifest): AppManifest => ({
   $axf: APP_FRAME, id: m.id, name: m.name.trim(), ...(m.icon ? { icon: m.icon } : {}), ...(m.version ? { version: m.version } : {}),
   ...(m.build ? { build: m.build } : {}), ...(m.description ? { description: m.description } : {}), plugins: [...m.plugins],
   ...(m.notifications?.length ? { notifications: notificationTypesOf(m.notifications).map((t) => ({ id: t.id, label: t.label, ...(t.hint ? { hint: t.hint } : {}), ...(t.default ? {} : { default: false }) })) } : {}),
+  ...(m.settings?.length ? { settings: settingsListOf(m).settings } : {}), ...(m.noSettings ? { noSettings: m.noSettings.trim() } : {}),
 });
 
 /* ================================================================== nav and app menu */

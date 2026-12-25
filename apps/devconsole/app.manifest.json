@@ -5,5 +5,6 @@
   "icon": "layers",
   "version": "0.1.0",
   "description": "The AmberX Dev Console: the app this host ships. Its screens arrive as plugins; this manifest is all it takes to put it on the desktop.",
-  "plugins": ["sandbox"]
+  "plugins": ["sandbox"],
+  "noSettings": "Its screens arrive as plugins, and each plugin lists its own settings."
 }

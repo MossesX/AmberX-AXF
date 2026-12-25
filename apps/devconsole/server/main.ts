@@ -21,6 +21,7 @@ import { createAppRegistry } from '../../../framework/core/amberx-apps';
 import { createAppEdit } from '../../../framework/core/amberx-edit';
 import { createEditLand, landedLive, type EditLanding } from '../../../framework/core/amberx-edit-land';
 import { createAppSettings } from '../../../framework/core/amberx-settings';
+import { createSettingsPages, type SettingsOwner, type SettingsPages } from '../../../framework/core/settings-page';
 import { FILES_MIN_SECRET, createAmberxFiles, type AmberxFiles } from '../../../framework/core/amberx-files';
 import { createFilesCommands, filesFamily } from '../../../framework/core/amberx-files-commands';
 import { createFilesRelay, httpTransport, type FilesRelay } from './files-relay';
@@ -123,9 +124,29 @@ async function main() {
   // saved in Postgres. What an app has (its notification types, version and build) is read from its manifest every
   // time, so a type added later is there. Made before the apps are installed, so each app's menu has its Settings entry.
   let registry: ReturnType<typeof createAppRegistry> | null = null;
-  const settings = createAppSettings({ shell, assets: files.assets, info: (id) => registry?.apps().find((a) => a.id === id) ?? null, build: () => info.sha, ...(filesUi ? { sections: async (app, shown) => [await filesUi!.section(app, shown)] } : {}) });
+  // Every app and every plugin has a full settings page, made from the settings its manifest lists (settings-list@1,
+  // settings-page@1): its own sections, search, reset, Opens in for a plugin with a screen, and one Settings place
+  // that lists them all. The pages are made on top of the default interface, so they are handed to it late.
+  let pages: SettingsPages | null = null;
+  const defaults = createAppSettings({ shell, assets: files.assets, info: (id) => registry?.apps().find((a) => a.id === id) ?? null, build: () => info.sha,
+    sections: async (app, shown) => [...(pages ? await pages.sections(app, shown) : []), ...(filesUi ? [await filesUi.section(app, shown)] : [])],
+    listed: { changed: async (id) => (pages ? pages.listed.changed(id) : false), reset: async (id) => { await pages?.listed.reset(id); } },
+  });
   const apps = createAppRegistry({ shell, catalog: files.apps, loader });
   registry = apps;
+  const manifestOf = (folder: string) => files.plugins.find((f) => f.folder === folder)?.manifest;
+  const settings = createSettingsPages({
+    shell, settings: defaults,
+    // asked every time: an app or a plugin installed later has its page at once
+    owners: (): SettingsOwner[] => [
+      ...apps.apps().map((a): SettingsOwner => ({ id: a.id, label: a.name, ...(a.icon ? { icon: a.icon } : {}), kind: 'app', manifest: a })),
+      ...loader.plugins().map((p): SettingsOwner => {
+        const m = manifestOf(p.folder) as { icon?: string } | undefined;
+        return { id: p.id, label: p.label, ...(m?.icon ? { icon: m.icon } : {}), kind: 'plugin', ...(p.app ? { app: p.app } : {}), manifest: m ?? {} };
+      }),
+    ],
+  });
+  pages = settings;
   const restored = await apps.restore();
   if (restored.ok) log(`apps installed: ${(restored.installed as string[]).join(', ') || 'none'}${(restored.refused as unknown[]).length ? ` (${(restored.refused as unknown[]).length} refused)` : ''}`);
   else log(`apps could not be restored: ${restored.message}`);

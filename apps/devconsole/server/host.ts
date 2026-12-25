@@ -124,7 +124,10 @@ export interface HostOptions {
   /** the app registry (amberx-app@1): apps installed from a manifest get their nav and app menu from it */
   apps?: AppRegistry;
   /** every app's settings screen (amberx-app-settings@1): the default settings interface (Appearance, Notifications, About, Reset) */
-  settings?: AppSettings;
+  settings?: AppSettings & {
+    /** the Settings place (settings-page@1): its dock button and, while it shows, every app and plugin with the way to its page */
+    place?: () => Promise<unknown>;
+  };
   /** edit mode (amberx-edit@1): each open app's screen as edited, and what can be tapped and changed on it */
   edit?: AppEdit;
   /** the selection matrix (amberx-edit-landing@1): every logged tweak with a checkbox, and the landings asked */
@@ -339,6 +342,7 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
       return answer(200, {
         ...view,
         appSettings: await o.settings.views((view.workspace as { windows: Array<{ app: string }> }).windows),
+        ...(o.settings.place ? { settingsPlace: await o.settings.place() } : {}),
         // what a window needs of its app's own look besides the stylesheet: the root attributes, stamped on the window
         appLooks: Object.fromEntries(Object.entries(own).map(([app, x]) => [app, { skin: x.skin, source: x.source, mode: x.mode, attrs: x.attrs }])),
         ...(l ? { look: lookSummary(l), lookKey: [l.skin.id, l.source, l.mode, l.themes.light, l.themes.dark, ...Object.entries(own).map(([app, x]) => `${app}=${x.skin.id}:${x.mode}`)].join(' ') } : {}),
