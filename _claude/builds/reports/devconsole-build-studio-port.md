@@ -117,6 +117,14 @@ its history intact; a second process on the same rows can move nothing after a h
 two drivers; a switch, two readings, a report and a new plan asked at the same moment end in one switch and whole
 rows; the relay over HTTP only GETs the old console. Breaking the lock on purpose (three ways) fails the test.
 
+`node framework/cli/ci-scope.mjs tests --run <this step's files>` on the VPS: 145 of 171 passed, every Dev Console
+check among them (`devconsole-build-studio-driver` 48, `devconsole-build-studio` 102, `-contract` 325, `-store` 83,
+`devconsole-host`). The 26 that failed are none of this step's files and all of this host: the same 25 as the step
+above (14 old-console `test.mts` files on Node 20, 9 that call `python`, `token-control`, `plugin-lifecycle` reading
+another step's `.axf-focus.json` and two notes of the earlier step), and `init-templates`, which found a
+`/tmp/sweep` folder left on the host by an earlier run. `node framework/cli/framework-rules.mjs check`: 19 of 20,
+the same `plugin-lifecycle` note. The plugin's code is clean under `tsc --strict --noUncheckedIndexedAccess`.
+
 Not done by this step, said plainly:
 
 - **The relay has not been run against the two live consoles** (it was run against stand-ins of both, over HTTP).
