@@ -43,9 +43,9 @@ export const SETTING_KIND_LABELS = Object.freeze(Object.fromEntries(Object.entri
 /** The section a setting sits in when it names none, and the sections every page gets. */
 export const SETTINGS_SECTIONS = doc.sections;
 /** Where a plugin with a screen may open, in the order the choice lists them. */
-export const OPENS_IN = Object.freeze(doc.opensIn.choices.map((c) => Object.freeze({ ...c }))) as ReadonlyArray<{ id: OpensIn; label: string; hint: string }>;
+export const OPENS_IN = Object.freeze(doc.placement.choices.map((c) => Object.freeze({ ...c }))) as ReadonlyArray<{ id: OpensIn; label: string; hint: string }>;
 export type OpensIn = 'window' | 'tab' | 'dialog' | 'app';
-export const OPENS_IN_KEYS = Object.freeze({ opensIn: doc.opensIn.key, icon: doc.opensIn.icon });
+export const OPENS_IN_KEYS = Object.freeze({ placement: doc.placement.key, icon: doc.placement.icon });
 /** What the check reads as "it draws a settings page of its own". */
 export const OWN_PAGE_SIGNS = doc.ownPage;
 
@@ -256,7 +256,7 @@ export function settingsListProblems(manifest: unknown, o: SettingEntryOptions =
     const key = isObj(raw) && typeof raw.key === 'string' ? raw.key : '';
     if (key && keys.has(key)) out.push(`setting "${key}" is there twice`);
     keys.add(key);
-    if (key === OPENS_IN_KEYS.opensIn || key === OPENS_IN_KEYS.icon) out.push(`setting "${key}" is the framework's own (Opens in): every plugin with a screen has it already`);
+    if (key === OPENS_IN_KEYS.placement || key === OPENS_IN_KEYS.icon) out.push(`setting "${key}" is the framework's own (Opens in): every plugin with a screen has it already`);
   }
   return out;
 }

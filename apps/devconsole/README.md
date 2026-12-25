@@ -499,7 +499,7 @@ administrator). Optional: `hint`, `section` (General when it names none), `optio
 - **Live preview.** A skin, light or dark and a color apply as they are picked; a setting with `preview` says under
   it what the value typed would do, before it is saved.
 - **Opens in** (a plugin with a screen): its own window, a tab (it fills the desktop, with a tab for each screen
-  opened that way) or a dialog (in the middle, over whatever is open; Escape closes it), and **Icon on the desktop**,
+  opened that way) or a dialog (in the middle, over whatever is open, which is dimmed; a press beside it or Escape closes it), and **Icon on the desktop**,
   on or off. A plugin of an app opens inside its app and says so. On a screen its window fills (a phone) all three look
   the same. Brought over from the old console's placement@1 (`framework/core/engines/placement.ts`); a plugin on its
   own cannot be placed inside an app yet, so that choice is not offered to it.

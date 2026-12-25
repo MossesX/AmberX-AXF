@@ -161,8 +161,6 @@
 #amberx-windows { position: relative; z-index: 50; }
 #amberx-windows .fx-window { border-radius: calc(var(--fx-radius-lg) * 1.6); }
 #amberx-windows .fx-window.is-maximized { border-radius: 0; }
-/* a screen that opens as a dialog (Opens in, in its settings): in the middle of its backdrop, never bigger than the screen */
-#amberx-windows .fx-window.amberx-window--dialog { position: relative; inset: auto; max-width: 100%; max-height: 100%; }
 /* the Settings place: a row per app and plugin, its art at the size of a button, its words taking the room that is left */
 [data-axf-settings-place] .amberx-art { --amberx-tile: var(--fx-size-button-height); flex: none; box-shadow: none; }
 [data-axf-settings-place] [data-axf-row] > :first-child { min-width: 0; flex: 1 1 auto; }

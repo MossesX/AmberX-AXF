@@ -128,7 +128,7 @@ export interface SettingsPageScreen extends AppSettingsScreen {
   /** how many settings differ from their defaults, in words */
   differs?: { count: number; words: string };
   /** where the owner's window opens (a plugin with a window of its own may pick) */
-  opensIn: OpensIn;
+  placement: OpensIn;
   /** why it lists no settings of its own, when it says so */
   none?: string;
   /** what a right-click on the window offers about settings: its own page, its plugins' pages in a submenu, the Settings place */
@@ -165,7 +165,7 @@ export interface SettingsPages extends AppSettings {
   /** a listed setting's value, for the host's own code (an app's key comes back as it is: never hand it to a screen; a plugin reads its own key through `ctx.settings`) */
   value(ownerId: string, key: string): Promise<SettingValue>;
   /** where an owner's window opens */
-  opensIn(ownerId: string): Promise<OpensIn>;
+  placement(ownerId: string): Promise<OpensIn>;
   /** what an app that left still has saved here (null = no store here to hold any) */
   listedLeft(appId: string): Promise<boolean | null>;
 }
@@ -395,12 +395,12 @@ export function createSettingsPages(o: {
 
   /* ---------------- where a plugin opens ---------------- */
 
-  const opensIn = async (ow: SettingsOwner): Promise<OpensIn> => {
+  const placement = async (ow: SettingsOwner): Promise<OpensIn> => {
     const choices = opensChoices(ow);
     if (choices.length === 1) return choices[0]!;
     const known = opens.get(ow.id);
     if (known) return known;
-    const saved = (await doc(ow, PAGE_DOC))[OPENS_IN_KEYS.opensIn];
+    const saved = (await doc(ow, PAGE_DOC))[OPENS_IN_KEYS.placement];
     const pick = choices.includes(saved as OpensIn) ? (saved as OpensIn) : opensDefault(ow);
     opens.set(ow.id, pick);
     return pick;
@@ -441,24 +441,24 @@ export function createSettingsPages(o: {
     const win = pageWindow(ow);
     const sec = SETTINGS_SECTIONS.opens;
     const id = `${ow.id}-${sec.id}`;
-    const key = `${ow.id}.${OPENS_IN_KEYS.opensIn}`;
+    const key = `${ow.id}.${OPENS_IN_KEYS.placement}`;
     const choices = opensChoices(ow);
-    const now = await opensIn(ow);
+    const now = await placement(ow);
     const words = (c: OpensIn) => OPENS_IN.find((x) => x.id === c)!;
     const base = { level: 'simple' as SettingsLevel, shown: shown('simple'), owner: ow.id };
     if (choices.length === 1) {
       const host = ownerOf(ow.app ?? '')?.label ?? ow.app ?? '';
       const item: ListedItem = {
-        ...base, key, setting: OPENS_IN_KEYS.opensIn, kind: 'info', label: 'Where it opens', value: `Inside ${host}`, changed: false, default: `Inside ${host}`,
+        ...base, key, setting: OPENS_IN_KEYS.placement, kind: 'info', label: 'Where it opens', value: `Inside ${host}`, changed: false, default: `Inside ${host}`,
         hint: `${ow.label} is a screen of ${host}, reached from its menu. It has no window or desktop icon of its own.`,
-        address: settingAddress(win, key), part: settingsPart(id, OPENS_IN_KEYS.opensIn),
+        address: settingAddress(win, key), part: settingsPart(id, OPENS_IN_KEYS.placement),
       };
       return [{ id, label: sec.label, part: settingsPart(id), settings: [item as unknown as SettingsItem] }];
     }
     const changed = now !== opensDefault(ow);
     const pick: ListedItem = {
-      ...base, key, setting: OPENS_IN_KEYS.opensIn, kind: 'segmented', label: 'Where it opens', hint: words(now).hint, value: now, changed, default: words(opensDefault(ow)).label,
-      address: settingAddress(win, key), part: settingsPart(id, OPENS_IN_KEYS.opensIn),
+      ...base, key, setting: OPENS_IN_KEYS.placement, kind: 'segmented', label: 'Where it opens', hint: words(now).hint, value: now, changed, default: words(opensDefault(ow)).label,
+      address: settingAddress(win, key), part: settingsPart(id, OPENS_IN_KEYS.placement),
       options: choices.map((c) => ({ id: c, label: words(c).label, hint: words(c).hint, on: c === now, command: command(PAGE_COMMANDS.opens), args: { owner: ow.id, in: c }, address: settingsButtonAddress(win, `opens-${c}`) })),
       ...(changed ? { reset: { id: `reset-${dashed(key)}`, label: 'Reset', hint: `Open ${ow.label} in ${words(opensDefault(ow)).label.toLowerCase()} again`, command: command(PAGE_COMMANDS.opens), args: { owner: ow.id, in: opensDefault(ow) }, address: settingsButtonAddress(win, 'reset-opens') } } : {}),
     };
@@ -529,7 +529,7 @@ export function createSettingsPages(o: {
       ...host, open: true, label: `${ow.label} settings`,
       sections: [...listed, ...appearance, ...await opensSection(ow, shown), ...reset],
       close: { id: 'close', label: 'Back', hint: `Back to ${hostLabel}`, command: command(PAGE_COMMANDS.hide), args: { app: win }, address: settingsButtonAddress(win, 'close') },
-      owner: { id: ow.id, label: ow.label, kind: ow.kind, app: win }, opensIn: await opensIn(ow), menu: [],
+      owner: { id: ow.id, label: ow.label, kind: ow.kind, app: win }, placement: await placement(ow), menu: [],
       ...(list.settings.length ? {} : { none: list.none || `${ow.label} has no settings of its own.` }),
     };
   };
@@ -545,7 +545,7 @@ export function createSettingsPages(o: {
       { id: 'all', label: 'All settings', command: command(PAGE_COMMANDS.all), args: {}, address: settingsButtonAddress(win, 'menu-all') },
     ];
     const page: SettingsPageScreen = shownPlugin ? { ...await pluginPage(shownPlugin, base), menu } : {
-      ...base, menu, owner: { id: win, label: ow?.label ?? win, kind: ow?.kind ?? 'app' }, opensIn: ow ? await opensIn(ow) : 'window',
+      ...base, menu, owner: { id: win, label: ow?.label ?? win, kind: ow?.kind ?? 'app' }, placement: ow ? await placement(ow) : 'window',
       ...(ow && !listOf(ow).settings.length && listOf(ow).none ? { none: listOf(ow).none } : {}),
     };
     if (!page.open) return page;
@@ -728,10 +728,10 @@ export function createSettingsPages(o: {
             : `${ow.label} stands on its own, so there is no app to open it inside. It opens in: ${choices.map((c) => OPENS_IN.find((x) => x.id === c)!.label.toLowerCase()).join(', ')}.`);
         }
         const rows = await doc(ow, PAGE_DOC);
-        if (pick.id === opensDefault(ow)) delete rows[OPENS_IN_KEYS.opensIn]; else rows[OPENS_IN_KEYS.opensIn] = pick.id;
+        if (pick.id === opensDefault(ow)) delete rows[OPENS_IN_KEYS.placement]; else rows[OPENS_IN_KEYS.placement] = pick.id;
         await save(ow, PAGE_DOC, rows);
         opens.set(ow.id, pick.id);
-        return { owner: ow.id, opensIn: pick.id, message: `${ow.label} opens in ${pick.label.toLowerCase()}.`, settings: await pageNow(pageWindow(ow)) };
+        return { owner: ow.id, placement: pick.id, message: `${ow.label} opens in ${pick.label.toLowerCase()}.`, settings: await pageNow(pageWindow(ow)) };
       },
     },
     {
@@ -851,12 +851,12 @@ export function createSettingsPages(o: {
     owners,
     sections,
     listed: Object.freeze({
-      changed: async (appId: string) => { const ow = ownerOf(appId); return ow ? differs(ow, await held(ow)).length > 0 || (await opensIn(ow)) !== opensDefault(ow) : false; },
+      changed: async (appId: string) => { const ow = ownerOf(appId); return ow ? differs(ow, await held(ow)).length > 0 || (await placement(ow)) !== opensDefault(ow) : false; },
       reset: async (appId: string) => {
         const ow = ownerOf(appId);
         if (!ow) return;
         await resetValues(ow);
-        if (opensChoices(ow).length > 1) { const rows = await doc(ow, PAGE_DOC); delete rows[OPENS_IN_KEYS.opensIn]; await save(ow, PAGE_DOC, rows); opens.delete(ow.id); }
+        if (opensChoices(ow).length > 1) { const rows = await doc(ow, PAGE_DOC); delete rows[OPENS_IN_KEYS.placement]; await save(ow, PAGE_DOC, rows); opens.delete(ow.id); }
       },
     }),
     views,
@@ -870,7 +870,7 @@ export function createSettingsPages(o: {
       const rows = await appRows(ow);
       return spec.key in rows ? rows[spec.key]! : spec.default;
     },
-    opensIn: async (ownerId: string) => { const ow = ownerOf(ownerId); return ow ? opensIn(ow) : 'window'; },
+    placement: async (ownerId: string) => { const ow = ownerOf(ownerId); return ow ? placement(ow) : 'window'; },
     listedLeft: async (appId: string) => {
       await clearing;
       try {

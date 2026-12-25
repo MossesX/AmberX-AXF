@@ -640,6 +640,11 @@ function drawPlace(screen, commands) {
 
 /* ------------------------------------------------------------------ a right-click menu: only what works on what was clicked */
 
+/** A right-click menu opens where the press was: the one place the page sets besides a window's and a pane's. */
+function placeMenu(node, x, y) {
+  for (const [side, value] of [['left', x], ['top', y]]) node.style.setProperty(side, `${Math.max(0, Math.round(Number(value) || 0))}px`);
+}
+
 /** The menu that is open: where, what it is about, and its items (`{ id, label, command, args }`, or `{ id, label, items }` for a submenu). Gone at the next command. */
 let ctxMenu = null;
 function openCtx(e, label, base, items, commands) {
@@ -679,9 +684,8 @@ function drawCtx() {
   // axf-asset: popup:amberx.context-menu
   const menu = el('div', 'fx-popover fx-ctx', { 'data-axf-ctxmenu': '', 'data-axf-target': `${m.base}/menu` }, el('ul', 'fx-menu', { role: 'menu', 'aria-label': m.label }, ...m.items.map((it) => item(it, ''))));
   // where the press was, pulled back inside the screen once its size is known
-  const put = (x, y) => { menu.style.setProperty('left', `${Math.max(0, Math.round(x))}px`); menu.style.setProperty('top', `${Math.max(0, Math.round(y))}px`); };
-  put(m.x, m.y);
-  requestAnimationFrame(() => { const r = menu.getBoundingClientRect(); put(Math.min(m.x, window.innerWidth - r.width), Math.min(m.y, window.innerHeight - r.height)); });
+  placeMenu(menu, m.x, m.y);
+  requestAnimationFrame(() => { const r = menu.getBoundingClientRect(); placeMenu(menu, Math.min(m.x, window.innerWidth - r.width), Math.min(m.y, window.innerHeight - r.height)); });
   menu.addEventListener('click', (e) => e.stopPropagation());
   menu.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); });
   menu.addEventListener('keydown', (e) => {
@@ -2334,10 +2338,10 @@ function drawPanes(w, screen, commands) {
  * Where a window opens (Opens in, in its settings): its own window, a tab or a dialog. A window that fills the screen
  * (a phone, or one that was maximized) is drawn as it is: there is no room for anything else.
  */
-const opensInOf = (view, w) => (w.maximized ? 'window' : ['tab', 'dialog'].includes(view.appSettings?.[w.app]?.opensIn) ? view.appSettings[w.app].opensIn : 'window');
+const opensInOf = (view, w) => (w.maximized ? 'window' : ['tab', 'dialog'].includes(view.appSettings?.[w.app]?.placement) ? view.appSettings[w.app].placement : 'window');
 
 function drawWindow(view, commands, w, tabbed = []) {
-  const opensIn = opensInOf(view, w);
+  const placement = opensInOf(view, w);
   const open = commands.get('amberx.open');
   const address = (button) => `${w.address}/button:${button}`;
   const pin = w.pinned ? commands.get('amberx.unpin') : commands.get('amberx.pin');
@@ -2359,8 +2363,8 @@ function drawWindow(view, commands, w, tabbed = []) {
     ...back,
     rowButton(commands.get('amberx.window.close'), { app: w.app }, 'amberx-light amberx-light--close', { address: address('close'), label: `Close ${w.label}`, title: 'Close' }, ...parts(icon('x'))),
     // a dialog is closed, never minimized or made bigger; a tab already fills the desktop
-    ...(opensIn === 'dialog' ? [] : [rowButton(commands.get('amberx.window.minimize'), { app: w.app }, 'amberx-light amberx-light--min', { address: address('minimize'), label: `Minimize ${w.label}`, title: 'Minimize' })]),
-    ...(opensIn !== 'window' ? [] : [rowButton(commands.get('amberx.window.maximize'), { app: w.app }, 'amberx-light amberx-light--max', { address: address('maximize'), label: w.maximized ? `Restore ${w.label}` : `Maximize ${w.label}`, title: w.maximized ? 'Restore' : 'Maximize', pressed: w.maximized })]));
+    ...(placement === 'dialog' ? [] : [rowButton(commands.get('amberx.window.minimize'), { app: w.app }, 'amberx-light amberx-light--min', { address: address('minimize'), label: `Minimize ${w.label}`, title: 'Minimize' })]),
+    ...(placement !== 'window' ? [] : [rowButton(commands.get('amberx.window.maximize'), { app: w.app }, 'amberx-light amberx-light--max', { address: address('maximize'), label: w.maximized ? `Restore ${w.label}` : `Maximize ${w.label}`, title: w.maximized ? 'Restore' : 'Maximize', pressed: w.maximized })]));
   const controls = el('div', 'amberx-winbtns', {},
     ...settingsButton,
     commandButton(pin, { app: w.app }, `fx-iconbtn${w.pinned ? ' is-active' : ''}`, { address: address('pin'), label: w.pinned ? `Unpin ${w.label} from the dock` : `Pin ${w.label} to the dock`, title: w.pinned ? 'Unpin from the dock' : 'Pin to the dock', pressed: w.pinned }, ...parts(icon('star'))));
@@ -2398,14 +2402,14 @@ function drawWindow(view, commands, w, tabbed = []) {
   // right-click (or hold down) on the title bar: its settings page, its plugins' pages, every settings page
   if (settings?.menu?.length) titleBar.addEventListener('contextmenu', (e) => openCtx(e, `${w.label}: settings`, w.address, settings.menu, commands));
   // the screens opened as tabs: a tab each, the one on top marked; a press brings that one to the top
-  const tabStrip = opensIn === 'tab'
+  const tabStrip = placement === 'tab'
     ? [el('div', 'fx-tabs', { role: 'tablist', 'aria-label': 'Screens opened as tabs', 'data-axf-tab-group': 'desktop-tabs', 'data-fx-ctx-target': 'tab-group' }, ...tabbed.map((t) => {
       const tab = el('button', `fx-tab${t.app === w.app ? ' is-active' : ''}`, { type: 'button', role: 'tab', 'aria-selected': String(t.app === w.app), 'data-axf-target': `${t.address}/tab:open`, 'data-axf-command': open?.id, title: t.app === w.app ? t.label : `Show ${t.label}` }, words(t.label));
       if (open && t.app !== w.app) tab.addEventListener('click', (e) => { e.stopPropagation(); void run(open.id, { app: t.app }); });
       return tab;
     }))]
     : [];
-  const node = el('section', `fx-window${w.focused ? ' is-focused' : ''}${w.maximized || opensIn === 'tab' ? ' is-maximized' : ''}${opensIn === 'dialog' ? ' amberx-window--dialog' : ''}`, { role: 'dialog', 'aria-modal': opensIn === 'dialog' ? 'true' : undefined, 'aria-label': w.label, 'data-axf-target': w.address, 'data-axf-window': w.app, 'data-axf-nav-side': side, 'data-axf-opens-in': opensIn },
+  const node = el('section', `fx-window${w.focused ? ' is-focused' : ''}${w.maximized || placement === 'tab' ? ' is-maximized' : ''}`, { role: 'dialog', 'aria-modal': placement === 'dialog' ? 'true' : undefined, 'aria-label': w.label, 'data-axf-target': w.address, 'data-axf-window': w.app, 'data-axf-nav-side': side, 'data-axf-opens-in': placement },
     ...tabStrip,
     titleBar,
     ...(editing?.bar ? [drawEditBar(w, editing, commands, landing?.toggle)] : []),
@@ -2422,21 +2426,26 @@ function drawWindow(view, commands, w, tabbed = []) {
     for (const [k, v] of Object.entries(look.attrs ?? {})) if (/^data-fx-[a-z-]+$/.test(k)) node.setAttribute(k, String(v));
     if (look.skin?.id) node.setAttribute('data-fx-skin', look.skin.id);
   }
-  if (opensIn === 'tab') {
-    // a tab fills the room above the dock, whatever rectangle its window had
-    const room = $('amberx-main').getBoundingClientRect();
+  // the room above the dock: a tab fills it, a dialog sits in the middle of it
+  const room = placement === 'window' ? null : $('amberx-main').getBoundingClientRect();
+  if (placement === 'tab') {
     place(node, { x: room.left, y: room.top, width: room.width, height: room.height, z: w.z });
     return node;
   }
-  if (opensIn === 'dialog') {
-    // a dialog sits in the middle, over whatever is open, at its window's size (never bigger than the screen); Escape closes it
-    node.style.setProperty('width', `${Math.round(Number(w.width) || 0)}px`);
-    node.style.setProperty('height', `${Math.round(Number(w.height) || 0)}px`);
+  if (placement === 'dialog') {
+    // at its window's size, never bigger than the room; behind it a backdrop over whatever is open. A press beside
+    // it, or Escape, closes it and gives that back
+    const width = Math.min(Number(w.width) || 0, room.width);
+    const height = Math.min(Number(w.height) || 0, room.height);
+    place(node, { x: room.left + (room.width - width) / 2, y: room.top + (room.height - height) / 2, width, height, z: w.z });
     const close = commands.get('amberx.window.close');
-    const back = el('div', 'fx-backdrop amberx-dialogback', { 'data-axf-dialog-of': w.app }, node);
-    back.style.setProperty('z-index', String(Math.round(Number(w.z) || 0)));
-    if (close) back.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !ctxMenu && !rowMenu) { e.stopPropagation(); void run(close.id, { app: w.app }); } });
-    return back;
+    const back = el('div', 'fx-backdrop', { 'data-axf-dialog-of': w.app, 'aria-hidden': 'true' });
+    place(back, { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight, z: w.z });
+    if (close) {
+      back.addEventListener('click', (e) => { e.stopPropagation(); void run(close.id, { app: w.app }); });
+      node.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !ctxMenu && !rowMenu) { e.stopPropagation(); void run(close.id, { app: w.app }); } });
+    }
+    return [back, node];
   }
   place(node, w);
   return node;
@@ -2684,7 +2693,7 @@ function paintView() {
   const topTab = tabbed.reduce((top, w) => (!top || w.z > top.z ? w : top), null);
   const shownWindows = open.filter((w) => !tabbed.includes(w) || w === topTab);
   const covered = shownWindows.some((w) => w.focused && (w.maximized || w === topTab));
-  $('amberx-windows').replaceChildren(...shownWindows.map((w) => drawWindow(view, commands, w, tabbed)), ...(skinBack && !covered ? [skinBack] : []), ...(skinOverlay ? [skinOverlay] : []), ...(ctxMenu ? [drawCtx()] : []));
+  $('amberx-windows').replaceChildren(...shownWindows.flatMap((w) => drawWindow(view, commands, w, tabbed)), ...(skinBack && !covered ? [skinBack] : []), ...(skinOverlay ? [skinOverlay] : []), ...(ctxMenu ? [drawCtx()] : []));
   fit(view, commands);
   syncAddress(view);
 }

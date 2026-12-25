@@ -46,7 +46,7 @@ error, no sideways scroll.
 ![The Settings place](settings-pages/desktop-light-01-settings-place.png)
 ![Rules settings, Administrator level](settings-pages/desktop-light-08-opens-in.png)
 ![Nothing found](settings-pages/desktop-light-05-nothing-found.png)
-![Rules as a dialog, dark](settings-pages/desktop-dark-09-dialog.png)
+![Rules as a dialog](settings-pages/desktop-light-09-dialog.png)
 ![The right-click menu of a window](settings-pages/desktop-light-11-context-menu.png)
 ![Sandbox settings on a phone](settings-pages/phone-light-13-sandbox-settings.png)
 ![The Settings place on a phone](settings-pages/phone-light-01-settings-place.png)

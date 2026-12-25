@@ -38,7 +38,7 @@ ok('fails: no settings and no reason', kinds(plugin()).join() === 'no-list');
 ok('fails: an empty list and no reason', kinds(plugin({ settings: [] })).join() === 'no-list');
 ok('fails: a reason that is not a sentence', kinds(plugin({ noSettings: 'n/a' })).join() === 'no-list');
 ok('fails: a list and a reason at once', kinds(plugin({ settings: [setting()], noSettings: 'It only shows the time and has nothing to choose.' })).join() === 'no-list');
-ok('fails: a setting named after the framework\'s own Opens in', kinds(plugin({ settings: [setting({ key: 'opensIn' })] })).join() === 'no-list');
+ok('fails: a setting named after the framework\'s own Opens in', kinds(plugin({ settings: [setting({ key: 'placement' })] })).join() === 'no-list');
 ok('an app is held to the same', kinds({ $axf: 'amberx-app@1', id: 'notes', name: 'Notes', plugins: [] }).join() === 'no-list' && kinds({ $axf: 'amberx-app@1', id: 'notes', name: 'Notes', plugins: [], settings: [setting()] }).length === 0);
 
 /* ---- every setting has a plain name, a default and a level ---- */

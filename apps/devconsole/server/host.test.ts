@@ -212,7 +212,10 @@ async function main() {
   const placeFn = /\nfunction place\(node, w\) \{\n([\s\S]*?)\n\}\n/.exec(js)?.[1] ?? '';
   // a part of a panes@1 screen gets the width the panes engine gave it, the same way: one function, one property
   const paneFn = /\nfunction placePane\(node, width\) \{\n([\s\S]*?)\n\}\n/.exec(js)?.[1] ?? '';
-  const jsRest = js.replace(placeFn, '').replace(paneFn, '');
+  // a right-click menu opens where the press was, the same way: one function, the two sides of a point
+  const menuFn = /\nfunction placeMenu\(node, x, y\) \{\n([\s\S]*?)\n\}\n/.exec(js)?.[1] ?? '';
+  const jsRest = js.replace(placeFn, '').replace(paneFn, '').replace(menuFn, '');
+  check('a right-click menu is put where the press was, and that is all it sets', menuFn.length > 0 && (menuFn.match(/\.style\./g) ?? []).length === 1 && /\[\['left', x\], \['top', y\]\]/.test(menuFn), menuFn);
   check('a pane gets the width the panes engine gave it, and that is all it sets', paneFn.length > 0 && (paneFn.match(/\.style\./g) ?? []).length === 1 && /setProperty\('width', /.test(paneFn) && !/;\s*\S/.test(paneFn.trim().replace(/;$/, '')), paneFn);
   check('the page has no inline style or script', !/<style|\\sstyle=|\\son[a-z]+=|<script(?![^>]*\bsrc=)/i.test(html) && !/\.style\b|style\s*=|cssText|innerHTML|insertAdjacentHTML|document\.write/.test(jsRest));
   const placed = [...placeFn.matchAll(/'([a-z-]+)'/g)].map((m) => m[1]).sort();

@@ -72,7 +72,7 @@ check('a key never ships in a manifest, and a file is picked on the page', setti
 check('a choice needs its options, a range is a range', settingEntryProblems(entry({ type: 'choice', default: 'a' })).length === 1 && settingEntryProblems(entry({ type: 'number', default: 5, min: 9, max: 1 })).length >= 1 && settingEntryProblems(entry({ type: 'bogus' })).length === 1);
 check('the rule: it lists its settings or says why it has none', settingsListProblems({ id: 'x' }).length === 1 && same(settingsListProblems({ [NO_SETTINGS_KEY]: 'It only shows a clock and has nothing to choose.' }), []) && same(settingsListProblems({ settings: [entry({})] }), [])
   && settingsListProblems({ settings: [entry({})], [NO_SETTINGS_KEY]: 'It only shows a clock and has nothing to choose.' }).length === 1 && settingsListProblems({ [NO_SETTINGS_KEY]: 'none' }).length === 1 && settingsListProblems({ settings: [] }).length === 1);
-check('a list may not name the framework\'s own Opens in, or a key twice', settingsListProblems({ settings: [entry({ key: 'opensIn' })] }).length === 1 && settingsListProblems({ settings: [entry({}), entry({})] }).length === 1);
+check('a list may not name the framework\'s own Opens in, or a key twice', settingsListProblems({ settings: [entry({ key: 'placement' })] }).length === 1 && settingsListProblems({ settings: [entry({}), entry({})] }).length === 1);
 check('settings sit in their sections, General when they name none', same(settingSections(settingsListOf({ settings: [entry({ key: 'a' }), entry({ key: 'b', section: 'Sound' }), entry({ key: 'c' })] }).settings).map((s) => [s.id, s.label, s.settings.map((x) => x.key)]), [['general', 'General', ['a', 'c']], ['sound', 'Sound', ['b']]]));
 check('search looks at the name, the hint, the section and the value, never a key', itemMatches({ label: 'Row height', hint: 'How tall', value: 'compact' }, 'Screen', 'row tall') && itemMatches({ label: 'A', value: 'compact' }, 'Screen', 'COMPACT screen') && !itemMatches({ label: 'A', value: 'sk-abc', kind: 'secret' }, 'S', 'sk-abc') && !itemMatches({ label: 'A' }, 'S', 'zzz'));
 
@@ -170,7 +170,7 @@ let p = await pageOf('chimes');
 check('the page is open, with the level toolbar', p.open && p.levelBar && p.levels.length === 4 && p.owner.id === 'chimes' && p.owner.kind === 'plugin');
 check('its sections: Appearance, its own (General, Sound), Opens in, then the rest', same(p.sections.map((s) => s.id).slice(0, 4), ['appearance', 'chimes-general', 'chimes-sound', 'chimes-opens']) && p.sections.some((s) => s.id === 'reset'), p.sections.map((s) => s.id).join(','));
 const kinds = Object.fromEntries(items(p).filter((i) => i.owner === 'chimes').map((i) => [i.setting, i.kind]));
-check('each kind has its control', same(kinds, { sound: 'switch', side: 'segmented', minutes: 'number', title: 'text', tint: 'color', quiet: 'time', days: 'words', sample: 'file', apiKey: 'secret', tone: 'select', opensIn: 'segmented', desktopIcon: 'switch' }), JSON.stringify(kinds));
+check('each kind has its control', same(kinds, { sound: 'switch', side: 'segmented', minutes: 'number', title: 'text', tint: 'color', quiet: 'time', days: 'words', sample: 'file', apiKey: 'secret', tone: 'select', placement: 'segmented', desktopIcon: 'switch' }), JSON.stringify(kinds));
 check('a setting shows from its level up', item(p, 'chimes.sound').shown && item(p, 'chimes.minutes').shown && !item(p, 'chimes.tint').shown && !item(p, 'chimes.apiKey').shown);
 check('every listed item has an address, its part of the asset, and says it is on its default', items(p).filter((i) => i.owner === 'chimes').every((i) => i.address.includes('/setting:') && i.part.startsWith('settings-page:') && i.changed === false && !i.reset));
 check('a number carries its range and unit, and its preview', item(p, 'chimes.minutes').min === 1 && item(p, 'chimes.minutes').max === 120 && item(p, 'chimes.minutes').unit === 'minutes' && item(p, 'chimes.minutes').preview === 'A new chime rings after 5 minutes.');
@@ -240,12 +240,12 @@ check('"reset the setting title" puts it back by voice', r.ok && item(await page
 
 // Opens in, and the icon on the desktop
 p = await pageOf('chimes');
-check('a plugin on its own opens in its own window, a tab or a dialog', same(item(p, 'chimes.opensIn').options!.map((x) => x.id), ['window', 'tab', 'dialog']) && item(p, 'chimes.opensIn').value === 'window' && p.opensIn === 'window');
-r = await press(item(p, 'chimes.opensIn').options!.find((x) => x.id === 'dialog')!);
+check('a plugin on its own opens in its own window, a tab or a dialog', same(item(p, 'chimes.placement').options!.map((x) => x.id), ['window', 'tab', 'dialog']) && item(p, 'chimes.placement').value === 'window' && p.placement === 'window');
+r = await press(item(p, 'chimes.placement').options!.find((x) => x.id === 'dialog')!);
 p = await pageOf('chimes');
-check('a pick is saved and the window is told', r.ok && p.opensIn === 'dialog' && same(data.get(`plugins/chimes|${PAGE_DOC}`), { opensIn: 'dialog' }) && item(p, 'chimes.opensIn').changed && !!item(p, 'chimes.opensIn').reset && (await pages.opensIn('chimes')) === 'dialog');
+check('a pick is saved and the window is told', r.ok && p.placement === 'dialog' && same(data.get(`plugins/chimes|${PAGE_DOC}`), { placement: 'dialog' }) && item(p, 'chimes.placement').changed && !!item(p, 'chimes.placement').reset && (await pages.placement('chimes')) === 'dialog');
 r = await shell.voice('opens in a tab');
-check('"opens in a tab" picks it by voice', r.ok && (await pageOf('chimes')).opensIn === 'tab', JSON.stringify(r).slice(0, 200));
+check('"opens in a tab" picks it by voice', r.ok && (await pageOf('chimes')).placement === 'tab', JSON.stringify(r).slice(0, 200));
 r = await run('amberx.settings.opens', { owner: 'chimes', in: 'app' });
 check('inside an app is refused for a plugin on its own, in words', !r.ok && r.code === 'not_available' && /stands on its own/.test(r.message));
 r = await shell.voice('opens in its own window');
@@ -261,7 +261,7 @@ r = await run('amberx.settings.reset', { app: 'chimes' });
 check('Reset settings asks first when only listed settings differ', r.ok && (r as any).needsConfirm === true && item(await pageOf('chimes'), 'chimes.tone').value === 'gong');
 r = await run('amberx.settings.reset', { app: 'chimes', confirm: true });
 p = await pageOf('chimes');
-check('confirmed, every listed setting and Opens in are back on their defaults, with no row left', r.ok && p.differs?.count === 0 && p.opensIn === 'window' && !data.has('plugins/chimes|settings.json') && !data.has(`plugins/chimes|${PAGE_DOC}`), keys().join(' '));
+check('confirmed, every listed setting and Opens in are back on their defaults, with no row left', r.ok && p.differs?.count === 0 && p.placement === 'window' && !data.has('plugins/chimes|settings.json') && !data.has(`plugins/chimes|${PAGE_DOC}`), keys().join(' '));
 
 /* ------------------------------------------------------------------ an app: its own listed settings and its plugins */
 
@@ -281,7 +281,7 @@ r = await press(item(p, 'helper.page').action!);
 p = await pageOf('notes');
 check('a plugin of an app has its page in the app\'s window', r.ok && (r as any).app === 'notes' && p.open && p.label === 'Helper settings' && p.owner.id === 'helper' && p.owner.app === 'notes');
 check('its sections: its own, Appearance (its app\'s), Opens in, Reset', same(p.sections.map((s) => s.id), ['helper-general', 'appearance', 'helper-opens', 'helper-reset']) && /wears its look/.test(p.sections[1]!.settings[0]!.hint));
-check('it opens inside its app and says so', item(p, 'helper.opensIn').kind === 'info' && item(p, 'helper.opensIn').value === 'Inside Notes' && p.opensIn === 'app');
+check('it opens inside its app and says so', item(p, 'helper.placement').kind === 'info' && item(p, 'helper.placement').value === 'Inside Notes' && p.placement === 'app');
 check('the app\'s level toolbar is the page\'s', p.levels.length === 4 && !item(p, 'helper.depth').shown && item(p, 'helper.tips').shown);
 await press(item(p, 'helper.tips').flip!);
 r = await press(item(p, 'helper.reset').action!);

@@ -22,8 +22,8 @@
     "opens": { "id": "opens", "label": "Opens in", "on": "the page of a plugin with a screen" },
     "plugins": { "id": "plugins", "label": "Plugins", "on": "the page of an app that has plugins" }
   },
-  "opensIn": {
-    "key": "opensIn",
+  "placement": {
+    "key": "placement",
     "icon": "desktopIcon",
     "choices": [
       { "id": "window", "label": "Its own window", "hint": "A window that floats over the desktop and can be moved, made bigger and minimized." },
