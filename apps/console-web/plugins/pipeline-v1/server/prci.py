@@ -40,6 +40,9 @@ BASE = "main"
 PR_RE = re.compile(r"/pull/(\d+)\s*$")
 RED = {"failure", "cancelled", "timed_out", "startup_failure", "action_required"}
 CONFLICT_RE = re.compile(r"conflict|not mergeable", re.I)
+BODY_MAX = 60000  # GitHub refuses a PR description over 65536 characters; every body is cut safely below it
+FILES_MAX = 100  # a fix PR lists this many touched files, then says how many more
+CUT_NOTE = "\n\n… (cut: the full text is over GitHub's limit for a PR description)\n"
 
 
 class GitHubTrouble(RuntimeError):
@@ -111,10 +114,35 @@ def find_pr(branch: str, base: str, cwd: Path) -> tuple[int, str] | None:
     return None
 
 
+def cap_body(text: str, limit: int = BODY_MAX) -> str:
+    """A PR description GitHub will take: `text` as it is when it fits, else cut at a line end (when there is one in the
+    last stretch) with a line saying it was cut, never longer than `limit` characters."""
+    if len(text) <= limit:
+        return text
+    head = text[:max(0, limit - len(CUT_NOTE))]
+    nl = head.rfind("\n")
+    if nl >= len(head) - 2000:  # a nearby line end: don't stop half way through a line
+        head = head[:nl]
+    return head.rstrip() + CUT_NOTE
+
+
+def file_lines(touches: list[str], limit: int = FILES_MAX) -> list[str]:
+    """The touched files as a markdown list: the first `limit`, then one line saying how many more."""
+    lines = [f"- `{f}`" for f in touches[:limit]]
+    more = len(touches) - limit
+    if more > 0:
+        lines.append(f"- … and {more} more file{'' if more == 1 else 's'}")
+    return lines
+
+
 def create_pr(branch: str, base: str, title: str, body_file: Path, cwd: Path) -> tuple[int, str, bool]:
     """`gh pr create` once; when it fails, the open PR for the branch (one that already exists, or one GitHub made while
     the answer was lost) is kept instead. Returns (number, url, created). Raises the create's own error when there is
-    none."""
+    none. The body file is cut below GitHub's limit first (cap_body), whoever wrote it."""
+    body = body_file.read_text()
+    capped = cap_body(body)
+    if capped != body:
+        body_file.write_text(capped)
     try:
         url = _run([gh(), "pr", "create", "--head", branch, "--base", base, "--title", title, "--body-file", str(body_file)], cwd).splitlines()[-1].strip()
     except GitHubTrouble as e:
@@ -236,7 +264,7 @@ def open_fix_pr(item: dict[str, Any], n: int, worktree: Path, since: str, body_f
     body_file.write_text("\n".join([
         f"Fix attempt {n} for build `{item['id']}` (PR #{pr.get('number', '?')}), made by the pipeline-v1 adapter "
         + (f"after the PR conflicted with {BASE}: it merges {BASE} into the build and resolves the conflicts." if conflict else "after CI went red."),
-        f"Stacked on `{base}`; merging it updates the build's PR.", "", "## Files", "", *[f"- `{f}`" for f in touches], "",
+        f"Stacked on `{base}`; merging it updates the build's PR.", "", "## Files", "", *file_lines(touches), "",
         "🤖 Generated with [Claude Code](https://claude.com/claude-code)", ""]))
     number, url, created = create_pr(branch, base, title, body_file, worktree)
     try:
