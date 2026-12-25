@@ -2147,23 +2147,81 @@ html[data-fx-skin-switching='fade']::view-transition-new(root) { animation: fx-f
 /* the words of a search where they were found: marked by weight and a tint, never by colour alone */
 .fx-mark { background: color-mix(in srgb, var(--fx-warning) calc(var(--fx-opacity-tint) * 100%), transparent); color: inherit; font-weight: 700; border-radius: var(--fx-radius-sm); box-shadow: 0 calc(var(--fx-border-w) * 2) 0 var(--fx-warning); }
 .fx-panes__hit { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fx-muted); font-size: var(--fx-type-root-xs); }
-/* the list: one row per item, dense, a hairline between rows, the opened one marked */
-.fx-panes__rows { display: flex; flex-direction: column; }
-.fx-panes__row { display: grid; grid-template-columns: calc(var(--fx-space) * 4) minmax(0, 1fr) auto; align-items: center; gap: var(--fx-dens-gap-lg); min-height: var(--fx-row-h); padding: var(--fx-panes-row-pad) var(--fx-panes-pad); border-bottom: var(--fx-border-w) solid color-mix(in srgb, var(--fx-border) calc(var(--fx-opacity-muted) * 100%), transparent); }
-.fx-panes__row:hover { background: color-mix(in srgb, var(--fx-text) calc(var(--fx-opacity-hover) * 100%), transparent); }
+/* the list: one row per item on one grid template (the header too), so every column lines up across the rows; a
+   hairline between rows; the opened one marked, a ticked one tinted. `data-fit` (the screen's: how much of a row fits
+   the list's width) drops columns, and what they said goes under the name. Long names end cleanly. */
+.fx-panes__rows { --fx-panes-c-hit: calc(var(--fx-space) * 6); --fx-panes-c-num: calc(var(--fx-space) * 6);
+  --fx-panes-cols: var(--fx-panes-c-hit) var(--fx-panes-c-hit) minmax(0, 1fr) calc(var(--fx-space) * 30) calc(var(--fx-space) * 18) calc(var(--fx-space) * 22) calc(var(--fx-space) * 36) max(calc(var(--fx-space) * 12), var(--fx-panes-c-hit)) calc(var(--fx-space) * 8);
+  display: flex; flex-direction: column; }
+.fx-panes__rows[data-fit='mid'] { --fx-panes-cols: var(--fx-panes-c-hit) var(--fx-panes-c-hit) minmax(0, 1fr) calc(var(--fx-space) * 18) calc(var(--fx-space) * 32) max(calc(var(--fx-space) * 12), var(--fx-panes-c-hit)) calc(var(--fx-space) * 8); }
+.fx-panes__rows[data-fit='narrow'] { --fx-panes-cols: var(--fx-panes-c-hit) minmax(0, 1fr) calc(var(--fx-space) * 17) max(calc(var(--fx-space) * 12), var(--fx-panes-c-hit)) var(--fx-panes-c-hit); }
+.fx-panes__rows[data-fit='mid'] :is(.fx-panes__cell--applies, .fx-panes__cell--checked) { display: none; }
+.fx-panes__rows[data-fit='narrow'] :is(.fx-panes__grip, .fx-panes__cell--applies, .fx-panes__cell--checked, .fx-panes__cell--last) { display: none; }
+.fx-panes__row { position: relative; display: grid; grid-template-columns: var(--fx-panes-cols); align-items: center; column-gap: var(--fx-dens-gap-lg); min-height: var(--fx-row-h); padding: 0 var(--fx-panes-pad) 0 calc(var(--fx-panes-pad) * 0.5); border-bottom: var(--fx-border-w) solid color-mix(in srgb, var(--fx-border) calc(var(--fx-opacity-muted) * 100%), transparent); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.fx-panes__row:not(.fx-panes__row--head):hover, .fx-panes__row.is-menu { background: color-mix(in srgb, var(--fx-text) calc(var(--fx-opacity-hover) * 100%), transparent); }
+.fx-panes__row.is-ticked { background: color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-hover) * 100%), transparent); }
 .fx-panes__row.is-open { background: color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-tint) * 100%), transparent); box-shadow: inset calc(var(--fx-border-w) * 3) 0 0 var(--fx-accent); }
+/* the header: the column names, quiet, staying in sight while the list scrolls */
+.fx-panes__row--head { position: sticky; top: 0; z-index: 1; min-height: 0; background: var(--fx-surface); color: var(--fx-muted); font-size: var(--fx-type-root-xs); font-weight: 600; border-bottom-color: var(--fx-border); }
+.fx-panes__rows > .fx-panes__row--head > .fx-panes__open { min-height: 0; padding-block: var(--fx-dens-gap-md); }
+/* the number and the name: the one press that opens the rule */
+.fx-panes__open { display: grid; grid-template-columns: var(--fx-panes-c-num) minmax(0, 1fr); align-items: center; column-gap: var(--fx-dens-gap-3xl); min-width: 0; min-height: var(--fx-row-h); padding: var(--fx-panes-row-pad) 0; text-align: start; color: inherit; }
 .fx-panes__num { font-variant-numeric: tabular-nums; color: var(--fx-muted); font-size: var(--fx-type-root-xs); text-align: end; }
-.fx-panes__main { display: flex; flex-direction: column; min-width: 0; }
-.fx-panes__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-.fx-panes__meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fx-muted); font-size: var(--fx-type-root-xs); }
-.fx-panes__end { display: flex; align-items: center; gap: var(--fx-dens-gap-md); }
-.fx-panes[data-density='compact'] .fx-panes__meta { display: none; }
+.fx-panes__main { display: flex; flex-direction: column; gap: var(--fx-dens-gap-2xs); min-width: 0; }
+.fx-panes__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--fx-text); }
+.fx-panes__meta { display: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fx-muted); font-size: var(--fx-type-root-xs); }
+.fx-panes__rows:not([data-fit='wide']) .fx-panes__row:not(.fx-panes__row--head) .fx-panes__meta { display: block; }
+.fx-panes__rows[data-fit='mid'] .fx-panes__m--last { display: none; }
+.fx-panes__m + .fx-panes__m::before { content: ' · '; }
+/* on a phone a long name takes two lines before it ends */
+.fx-panes__rows[data-fit='narrow'] .fx-panes__name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; }
+/* comfortable rows: what the rule says, two lines at most, under its name */
+.fx-panes__rows.is-tall .fx-panes__open { padding-block: calc(var(--fx-panes-row-pad) * 1.6); }
+.fx-panes__says { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--fx-muted); font-size: var(--fx-type-root-xs); white-space: normal; }
+/* the other cells: one line each, ending cleanly */
+.fx-panes__cell { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fx-type-root-sm); }
+.fx-panes__cell--applies, .fx-panes__cell--checked[data-checked='no'] { color: var(--fx-muted); }
+.fx-panes__cell--last { display: flex; flex-direction: column; justify-content: center; }
+.fx-panes__result { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-panes__result::before { content: ''; display: inline-block; vertical-align: middle; margin-inline-end: var(--fx-dens-gap-lg); width: calc(var(--fx-space) * 1.8); height: calc(var(--fx-space) * 1.8); border-radius: 999px; background: var(--fx-border); }
+.fx-panes__cell--last[data-result='passed'] .fx-panes__result::before { background: var(--fx-success); }
+.fx-panes__cell--last[data-result='would-break'] .fx-panes__result::before { background: var(--fx-warning); }
+.fx-panes__cell--last[data-result='broke'] .fx-panes__result { color: var(--fx-danger); font-weight: 600; }
+.fx-panes__cell--last[data-result='broke'] .fx-panes__result::before { background: var(--fx-danger); }
+.fx-panes__cell--last[data-result='none'] .fx-panes__result { color: var(--fx-muted); }
+.fx-panes__when { color: var(--fx-muted); font-size: var(--fx-type-root-xs); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
+.fx-panes__row--head .fx-panes__cell { font-size: inherit; color: inherit; }
 /* a state is a word with a dot: the dot carries the one colour, the word stays quiet */
 .fx-panes__state { display: inline-flex; align-items: center; gap: var(--fx-dens-gap-lg); font-size: var(--fx-type-root-sm); color: var(--fx-muted); white-space: nowrap; }
 .fx-panes__state::before { content: ''; width: calc(var(--fx-space) * 1.8); height: calc(var(--fx-space) * 1.8); border-radius: 999px; background: var(--fx-border); }
 .fx-panes__state[data-state='on']::before { background: var(--fx-success); }
 .fx-panes__state[data-state='watch']::before { background: var(--fx-warning); }
 .fx-panes__state[data-state='on'] { color: var(--fx-text); }
+/* the tick, the grip, the switch and the ⋯ menu button */
+.fx-panes__tick { display: inline-flex; align-items: center; justify-content: center; align-self: stretch; cursor: pointer; }
+.fx-panes__grip { justify-self: center; cursor: grab; touch-action: none; opacity: var(--fx-opacity-muted); }
+.fx-panes__grip > .fx-icon { width: calc(var(--fx-space) * 4); height: calc(var(--fx-space) * 4); }
+.fx-panes__row:hover .fx-panes__grip, .fx-panes__grip:focus-visible { opacity: 1; }
+.fx-panes__switch { justify-self: center; cursor: pointer; }
+.fx-panes__switch.is-armed .fx-switch__track { outline: calc(var(--fx-border-w) * 2) solid var(--fx-danger); outline-offset: var(--fx-border-w); }
+.fx-panes__cell--on { text-align: center; }
+.fx-panes__more { justify-self: end; opacity: var(--fx-opacity-muted); }
+.fx-panes__row:hover .fx-panes__more, .fx-panes__more:focus-visible, .fx-panes__more.is-active { opacity: 1; }
+.fx-panes__dots { font-size: var(--fx-type-root-lg); line-height: 1; }
+/* a row being dragged: the gap it leaves, and a line where it would land */
+.fx-panes__rows.is-dragging { cursor: grabbing; }
+.fx-panes__row.is-dragging { opacity: var(--fx-opacity-muted); }
+.fx-panes__row.is-drop-before { box-shadow: inset 0 calc(var(--fx-border-w) * 3) 0 var(--fx-accent); }
+.fx-panes__row.is-drop-after { box-shadow: inset 0 calc(var(--fx-border-w) * -3) 0 var(--fx-accent); }
+/* a row's menu: where it was opened, its groups as submenus */
+.fx-panes__menu { min-width: calc(var(--fx-space) * 60); }
+.fx-panes__menu .fx-menu__chevron { margin-inline-start: auto; }
+/* ticked rows: the bar of what can be done with them together, each press with how many it changes */
+.fx-panes__bulk { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-md) var(--fx-dens-gap-3xl); flex: 0 0 auto; min-width: 0; margin: 0 var(--fx-panes-pad) var(--fx-dens-gap-xl); padding: var(--fx-dens-gap-md) var(--fx-panes-row-pad); border-radius: var(--fx-radius-md); background: color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-tint) * 100%), transparent); }
+.fx-panes__bulkcount { font-weight: 600; white-space: nowrap; }
+.fx-panes__bulkacts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-md); flex: 1 1 auto; min-width: 0; }
+.fx-panes__bulk .fx-btn .fx-panes__count { margin-inline-start: var(--fx-dens-gap-md); opacity: var(--fx-opacity-muted); }
+.fx-panes__bulk .fx-btn.is-active { outline: calc(var(--fx-border-w) * 2) solid var(--fx-danger); outline-offset: var(--fx-border-w); }
 /* the opened item: a reading column */
 .fx-panes__doc { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xl); max-width: calc(var(--fx-space) * 90); }
 .fx-panes__facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--fx-dens-gap-md) var(--fx-dens-gap-xl); margin: 0; }
@@ -2182,7 +2240,12 @@ html[data-fx-skin-switching='fade']::view-transition-new(root) { animation: fx-f
 @keyframes fx-panes-up { from { transform: translateY(calc(var(--fx-space) * 4)); opacity: 0; } to { transform: none; opacity: 1; } }
 /* a finger needs 44 px: 13 steps of the spacing scale at the default density */
 @media (pointer: coarse) {
-  :is(.fx-panes__row, .fx-panes__filter, .fx-panes__number, .fx-panes__line .fx-btn, .fx-panes__search, .fx-panes__chips > .fx-chip, .fx-panes__chips > .fx-btn, .fx-panes__save > .fx-input, .fx-panes__save > .fx-btn) { min-height: calc(var(--fx-space) * 13); }
+  .fx-panes__rows { --fx-panes-c-hit: calc(var(--fx-space) * 13); }
+  .fx-panes__grip { min-height: calc(var(--fx-space) * 13); opacity: 1; }
+  .fx-panes__more { opacity: 1; }
+  .fx-panes__switch { min-width: calc(var(--fx-space) * 13); min-height: calc(var(--fx-space) * 13); align-items: center; justify-content: center; }
+  .fx-panes__menu .fx-menu__item { min-height: calc(var(--fx-space) * 13); }
+  :is(.fx-panes__open, .fx-panes__more, .fx-panes__bulk .fx-btn, .fx-panes__filter, .fx-panes__number, .fx-panes__line .fx-btn, .fx-panes__search, .fx-panes__chips > .fx-chip, .fx-panes__chips > .fx-btn, .fx-panes__save > .fx-input, .fx-panes__save > .fx-btn) { min-height: calc(var(--fx-space) * 13); }
   :is(.fx-panes__tools, .fx-panes__filterrow) > .fx-iconbtn, .fx-panes__search .fx-search__clear { min-height: calc(var(--fx-space) * 13); min-width: calc(var(--fx-space) * 13); }
   .fx-panes__search input { min-height: calc(var(--fx-space) * 13 - var(--fx-border-w) * 2); }
 }

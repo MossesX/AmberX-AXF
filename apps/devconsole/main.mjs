@@ -182,7 +182,7 @@ let busy = false;
 async function run(command, args = {}, quiet = false, say = false) {
   if (busy) return;
   busy = true;
-  if (!quiet) { openMenu = ''; armed = ''; }
+  if (!quiet) { openMenu = ''; armed = ''; rowMenu = null; }
   $('amberx-view').setAttribute('aria-busy', 'true');
   try {
     const r = await ask('api/shell/run', { command, args });
@@ -581,6 +581,15 @@ function place(node, w) {
 let openMenu = '';
 let armed = '';
 let disarm = 0;
+/** The list row whose menu is open (its ⋯ button, a right-click or a hold-down): `{ app, id, x, y, sub }`. Gone at the next command. */
+let rowMenu = null;
+/** A row under the finger: the page is not drawn again until it is let go (a draw would pull the row away mid-drag). */
+let dragging = false;
+let paintLater = false;
+/** The control that gets the keyboard after the next draw (a menu just opened, or closed back onto its button). */
+let focusNext = '';
+/** A hold-down just opened a row menu: the tap the finger lifts into is not a press. */
+let swallowUntil = 0;
 
 /**
  * A press on a menu item. One that removes something (`item.confirm`) asks first: the first press says what it does
@@ -598,7 +607,9 @@ function pressItem(item) {
   clearTimeout(disarm);
   armed = '';
   openMenu = '';
-  void run(item.command, item.confirm ? { ...item.args, confirm: true } : item.args);
+  rowMenu = null;
+  // `item.say`: what the shell said back is shown too (a move, a copy: the list alone does not say it)
+  void run(item.command, item.confirm ? { ...item.args, confirm: true } : item.args, false, Boolean(item.say));
 }
 
 /** The app menu of the app in this window: a button per submenu, and the open submenu's items under the bar. */
@@ -1003,6 +1014,111 @@ window.addEventListener('popstate', () => {
   for (const app of addressed.keys()) if (addressKey(readAddress(app)) !== addressed.get(app)) { typing = typing?.app === app ? null : typing; openFromAddress(app); }
 });
 
+/* ---- a list's rows: drag to reorder, and a row's menu ---- */
+
+/**
+ * Drag a row by its grip: the row follows as a marked gap, the row under the finger shows where it would go (above or
+ * below it), the list scrolls near its edges, and letting go sends the new place (`onDrop(to)`). Only rows of the same
+ * group (`data-axf-drag`: the numbers count per group) take it. Nothing is drawn again until it is let go.
+ */
+function dragRow(e, grip, row, from, onDrop) {
+  if (e.button !== 0) return;
+  e.preventDefault(); e.stopPropagation();
+  const box = row.parentElement;
+  const body = box?.closest('.fx-panes__body');
+  if (!box || !body) return;
+  grip.setPointerCapture(e.pointerId);
+  dragging = true;
+  const y0 = e.clientY;
+  let target = null; let after = false; let moved = false;
+  row.classList.add('is-dragging'); box.classList.add('is-dragging');
+  const mark = () => {
+    for (const n of box.querySelectorAll('.is-drop-before, .is-drop-after')) n.classList.remove('is-drop-before', 'is-drop-after');
+    if (target) target.classList.add(after ? 'is-drop-after' : 'is-drop-before');
+  };
+  const move = (m) => {
+    if (Math.abs(m.clientY - y0) > 4) moved = true;
+    const hit = [...box.querySelectorAll('[data-axf-drag]')].find((n) => { const b = n.getBoundingClientRect(); return m.clientY >= b.top && m.clientY < b.bottom; });
+    target = hit && hit !== row && hit.getAttribute('data-axf-drag') === row.getAttribute('data-axf-drag') ? hit : null;
+    if (target) { const b = target.getBoundingClientRect(); after = m.clientY > b.top + b.height / 2; }
+    mark();
+    // near the top or bottom of the list it scrolls, a quarter of a row a move
+    const edge = row.getBoundingClientRect().height; const b = body.getBoundingClientRect();
+    if (m.clientY < b.top + edge) body.scrollTop -= edge / 4; else if (m.clientY > b.bottom - edge) body.scrollTop += edge / 4;
+  };
+  const up = (u) => {
+    grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up);
+    row.classList.remove('is-dragging'); box.classList.remove('is-dragging');
+    const place = target && u.type === 'pointerup' ? Number(target.getAttribute('data-axf-place')) : NaN;
+    target = null; mark();
+    dragging = false;
+    // dropped above or below a row: the place it takes, counted with this row already out of the list
+    const to = Number.isFinite(place) ? (from < place ? (after ? place : place - 1) : (after ? place + 1 : place)) : from;
+    if (moved && to !== from) { paintLater = false; void onDrop(to); return; }
+    if (paintLater) { paintLater = false; paint(); }
+  };
+  grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
+}
+
+/**
+ * The open row's menu: its items as the plugin gave them, a group as a submenu (beside it on a computer, folded in
+ * under its name on a phone). A press that removes or unprotects something asks first (press again). Placed where it
+ * was opened, kept inside the screen. Up and down move through it, right opens a submenu, left and Escape close.
+ */
+function drawRowMenu(r, rowAddress, cmd, press) {
+  const m = rowMenu;
+  const item = (it, inSub) => {
+    const address = `${rowAddress}/menu:${it.id}`;
+    const li = el('li', 'fx-menu__li', { role: 'none' });
+    if (it.items) {
+      const isOpen = m.sub === it.id;
+      const b = el('button', `fx-menu__item${isOpen ? ' is-active' : ''}`, { type: 'button', role: 'menuitem', 'aria-haspopup': 'menu', 'aria-expanded': String(isOpen), 'data-axf-target': address },
+        el('span', 'fx-menu__label', {}, it.label), el('span', 'fx-menu__chevron', { 'aria-hidden': 'true' }, '›'));
+      const toggle = () => { rowMenu = { ...m, sub: isOpen ? '' : it.id }; focusNext = isOpen ? address : `${rowAddress}/menu:${it.items.find((x) => !x.disabled)?.id ?? it.items[0]?.id}`; paint(); };
+      b.addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
+      b.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' && !isOpen) { e.preventDefault(); e.stopPropagation(); toggle(); } });
+      li.append(b);
+      if (isOpen) li.append(el('div', 'fx-popover fx-menu__sub', {}, el('ul', 'fx-menu', { role: 'menu', 'aria-label': it.label }, ...it.items.map((x) => item(x, it.id)))));
+      return li;
+    }
+    const command = it.command ? cmd(it.command) : null;
+    const waiting = armed === address;
+    const radio = it.checked !== undefined;
+    const b = el('button', `fx-menu__item${it.checked ? ' is-checked' : ''}`, { type: 'button', role: radio ? 'menuitemradio' : 'menuitem', 'aria-checked': radio ? String(Boolean(it.checked)) : undefined, 'data-axf-target': address, 'data-axf-command': command?.id, 'aria-pressed': it.confirm ? String(waiting) : undefined },
+      ...(radio ? [el('span', 'fx-menu__check', { 'aria-hidden': 'true' }, it.checked ? '✓' : '')] : []),
+      el('span', 'fx-menu__label', {}, waiting ? `${it.label}: press again` : it.label));
+    b.disabled = !command || Boolean(it.disabled);
+    if (command) b.addEventListener('click', (e) => { e.stopPropagation(); pressItem(press(it, address)); });
+    if (inSub) b.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); rowMenu = { ...m, sub: '' }; focusNext = `${rowAddress}/menu:${inSub}`; paint(); } });
+    li.append(b);
+    return li;
+  };
+  const menu = el('div', 'fx-popover fx-ctx fx-panes__menu', { 'data-axf-rowmenu': r.id, 'data-axf-target': `${rowAddress}/menu` },
+    el('ul', 'fx-menu', { role: 'menu', 'aria-label': `Rule ${r.number}, ${r.title}` }, ...(r.menu ?? []).map((it) => item(it, ''))));
+  menu.addEventListener('click', (e) => e.stopPropagation());
+  menu.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); });
+  menu.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); rowMenu = null; focusNext = `${rowAddress}/button:menu`; paint(); return; }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault(); e.stopPropagation();
+    const items = [...menu.querySelectorAll('.fx-menu__item:not(:disabled)')];
+    const at = items.indexOf(document.activeElement);
+    items[(at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+  });
+  // where it was opened, then pulled back inside the screen (measured once it is drawn)
+  const placeAt = (x, y) => { menu.style.setProperty('left', `${Math.round(x)}px`); menu.style.setProperty('top', `${Math.round(y)}px`); };
+  placeAt(m.x, m.y);
+  requestAnimationFrame(() => {
+    if (!menu.isConnected) return;
+    const b = menu.getBoundingClientRect();
+    // a window can be the box a fixed menu is placed in: what it is off by is taken back first
+    const dx = b.left - m.x; const dy = b.top - m.y;
+    const x = Math.max(0, Math.min(m.x, window.innerWidth - b.width)); const y = m.y + b.height > window.innerHeight ? Math.max(0, m.y - b.height) : m.y;
+    placeAt(x - dx, y - dy);
+  });
+  return menu;
+}
+
 /**
  * A screen the app answers with `<app>.screen` in the panes@1 shape: the filters, the list and the opened item side by
  * side, or one page at a time on a phone. The shell worked out which parts show and how wide; the page draws that,
@@ -1120,29 +1236,158 @@ function drawPanes(w, screen, commands) {
   const top = T ? [topLine()] : [];
   const cols = (...nodes) => el('div', 'fx-panes__cols', {}, ...nodes);
 
-  // ---- the list: one row per rule; a press opens it
+  // ---- the list: one row per rule. Every cell sits in one column across the rows (one grid template, header
+  // included), so everything lines up; how many columns fit is the screen's to say (`fit`). The number and the name
+  // open the rule; the switch is the usual press; the rest is in the row's menu (its ⋯ button, right-click,
+  // hold-down). The grip drags a row to a new place, or moves it with the arrow keys.
+  const fit = ['wide', 'mid', 'narrow'].includes(screen.fit) ? screen.fit : 'wide';
   const showFilters = L.mode === 'pages' ? tool('filters', {}, 'menu', 'Show the filters') : (!L.side.shown ? tool('layout.unfold', { part: 'filters' }, 'menu', 'Show the filters', { address: 'unfold-filters' }) : null);
   const foldList = L.mode === 'columns' && L.detail.shown ? tool('layout.fold', { part: 'list' }, null, 'Fold the list away to read the rule wide', { address: 'fold-list', text: 'Fold' }) : null;
-  const rows = el('div', 'fx-panes__rows', { role: 'list', 'aria-label': 'Rules' }, ...(list.rows ?? []).map((r) => {
-    const isOpen = rule && rule.id === r.id;
-    const b = commandButton(cmd('show'), { id: r.id }, `fx-panes__row${isOpen ? ' is-open' : ''}`, { address: at('row', r.id), label: `Rule ${r.number}, ${r.title}, ${r.stateLabel}`, pressed: Boolean(isOpen) },
-      words(String(r.number), 'fx-panes__num'),
-      el('span', 'fx-panes__main', {}, marked(r.title, marks, 'fx-panes__name fx-text'), words(`${r.applies} · ${r.checkedLabel}`, 'fx-panes__meta'),
-        // found outside its name: the words around the hit, and where they are
-        ...(r.match ? [el('span', 'fx-panes__hit', {}, `${r.match.where}: `, marked(r.match.snippet, marks, ''))] : [])),
-      el('span', 'fx-panes__end', {}, el('span', 'fx-panes__state', { 'data-state': r.state }, r.stateLabel)));
-    b.setAttribute('data-fx-row', '');
-    b.setAttribute('role', 'listitem');
+  const H = list.heights;
+  const tall = H?.value === 'comfortable';
+  const heightTool = H && cmd('rows.height')
+    ? commandButton(cmd('rows.height'), { height: tall ? 'compact' : 'comfortable' }, `fx-btn fx-btn--ghost fx-btn--sm${tall ? ' is-active' : ''}`, { address: at('button', 'row-height'), label: tall ? 'Rows: comfortable. Press for compact rows' : 'Rows: compact. Press for comfortable rows', title: tall ? 'Compact rows: one line each' : 'Comfortable rows: what each rule says under its name', pressed: tall }, words(tall ? 'Compact rows' : 'Comfortable rows'))
+    : null;
+  const when = (at) => { const d = new Date(at); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+  const press = (it, address) => ({ address, command: `${app}.${it.command}`, args: it.args, confirm: it.confirm, say: it.say });
+  const openMenuAt = (r, x, y) => { rowMenu = { app, id: r.id, x, y, sub: '' }; focusNext = `${at('row', r.id)}/menu:${r.menu?.[0]?.id ?? 'open'}`; paint(); };
+  const ticks = list.selection;
+
+  const rowTick = (r) => {
+    const address = `${at('row', r.id)}/check:tick`;
+    const command = cmd('select');
+    const box = el('input', 'fx-check', { type: 'checkbox', 'aria-label': `Tick rule ${r.number}, ${r.title}`, 'data-axf-target': address, 'data-axf-command': command?.id });
+    box.checked = Boolean(r.ticked);
+    box.disabled = !command;
+    box.addEventListener('click', (e) => e.stopPropagation());
+    if (command) box.addEventListener('change', () => { void run(command.id, { id: r.id, on: box.checked }); });
+    return el('label', 'fx-panes__tick', { title: r.ticked ? 'Untick' : 'Tick to change it with others' }, box);
+  };
+  const rowSwitch = (r) => {
+    const t = r.toggle;
+    const address = `${at('row', r.id)}/switch:on`;
+    const command = t ? cmd(t.command) : null;
+    const waiting = armed === address;
+    const input = el('input', 'fx-switch__input', { type: 'checkbox', role: 'switch', 'aria-label': t ? (waiting ? `${t.label}: press again` : t.label) : `Rule ${r.number} is ${r.stateLabel}`, 'data-axf-target': address, 'data-axf-command': command?.id });
+    input.checked = r.state === 'on';
+    input.disabled = !command;
+    input.addEventListener('click', (e) => e.stopPropagation());
+    // the switch shows the state the shell says until it answers: a press that asks first leaves it as it is
+    if (command) input.addEventListener('change', () => { input.checked = r.state === 'on'; pressItem(press(t, address)); });
+    return el('label', `fx-switch fx-panes__switch${waiting ? ' is-armed' : ''}`, { title: t ? (waiting ? 'Press again to turn it off' : t.label) : 'Nothing can be changed until the rules store is back' },
+      input, el('span', 'fx-switch__track', { 'aria-hidden': 'true' }, el('span', 'fx-switch__thumb', {})));
+  };
+  const rowGrip = (r, node) => {
+    if (!r.drag || !cmd('move')) return el('span', 'fx-panes__grip', { 'aria-hidden': 'true' });
+    const command = cmd('move');
+    const g = el('button', 'fx-iconbtn fx-panes__grip', { type: 'button', 'data-axf-target': `${at('row', r.id)}/handle:move`, 'data-axf-command': command.id, 'aria-roledescription': 'drag handle', 'aria-label': `Move rule ${r.number}, ${r.title}: drag it, or use the up and down arrow keys`, title: 'Drag to move it; the arrow keys move it one place' }, ...parts(icon('menu')));
+    g.addEventListener('click', (e) => e.stopPropagation());
+    g.addEventListener('keydown', (e) => {
+      const to = { ArrowUp: r.number - 1, ArrowDown: r.number + 1, Home: 1, End: Number.MAX_SAFE_INTEGER }[e.key];
+      if (to === undefined) return;
+      e.preventDefault(); e.stopPropagation();
+      if (to >= 1) void run(command.id, { id: r.id, to }, false, true);
+    });
+    g.addEventListener('pointerdown', (e) => dragRow(e, g, node, r.number, (to) => run(command.id, { id: r.id, to }, false, true)));
+    return g;
+  };
+  const rowMore = (r) => {
+    const address = `${at('row', r.id)}/button:menu`;
+    const isOpen = rowMenu?.app === app && rowMenu.id === r.id;
+    const b = el('button', `fx-iconbtn fx-panes__more${isOpen ? ' is-active' : ''}`, { type: 'button', 'data-axf-target': address, 'data-axf-rowmenu-for': r.id, 'aria-haspopup': 'menu', 'aria-expanded': String(isOpen), 'aria-label': `More for rule ${r.number}, ${r.title}`, title: 'More: state, move, copy, delete' }, words('⋯', 'fx-panes__dots'));
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (isOpen) { rowMenu = null; focusNext = address; paint(); return; }
+      const box = b.getBoundingClientRect();
+      openMenuAt(r, box.right, box.bottom);
+    });
     return b;
-  }));
+  };
+  const rowNode = (r) => {
+    const isOpen = rule && rule.id === r.id;
+    const menuOpen = rowMenu?.app === app && rowMenu.id === r.id;
+    const node = el('div', `fx-panes__row${isOpen ? ' is-open' : ''}${r.ticked ? ' is-ticked' : ''}${menuOpen ? ' is-menu' : ''}`, { role: 'listitem', 'data-axf-target': at('row', r.id), 'data-axf-row': r.id, 'aria-current': isOpen ? 'true' : undefined, ...(r.drag ? { 'data-axf-drag': r.drag.group, 'data-axf-place': String(r.drag.place) } : {}) });
+    // the long name ends cleanly here; all of it shows on hover, and in full when it is opened
+    const open = commandButton(cmd('show'), { id: r.id }, 'fx-panes__open', { address: `${at('row', r.id)}/button:open`, label: `Rule ${r.number}, ${r.title}, ${r.stateLabel}, ${r.checkedLabel}, last result: ${r.lastLabel}`, title: r.title, pressed: Boolean(isOpen) },
+      words(String(r.number), 'fx-panes__num'),
+      el('span', 'fx-panes__main', {}, marked(r.title, marks, 'fx-panes__name fx-text'),
+        // what a column that does not fit would have said, under the name
+        el('span', 'fx-panes__meta', {}, words(r.applies, 'fx-panes__m fx-panes__m--applies'), words(r.checkedLabel, 'fx-panes__m fx-panes__m--checked'), words(r.lastLabel, 'fx-panes__m fx-panes__m--last')),
+        ...(tall && r.says ? [marked(r.says, marks, 'fx-panes__says')] : []),
+        // found outside its name: the words around the hit, and where they are
+        ...(r.match ? [el('span', 'fx-panes__hit', {}, `${r.match.where}: `, marked(r.match.snippet, marks, ''))] : [])));
+    open.setAttribute('data-fx-row', '');
+    node.append(rowTick(r), rowGrip(r, node), open,
+      words(r.applies, 'fx-panes__cell fx-panes__cell--applies'),
+      el('span', 'fx-panes__cell fx-panes__cell--state', {}, el('span', 'fx-panes__state', { 'data-state': r.state }, r.stateLabel)),
+      el('span', 'fx-panes__cell fx-panes__cell--checked', { 'data-checked': r.checked ? 'yes' : 'no' }, r.checkedLabel),
+      el('span', 'fx-panes__cell fx-panes__cell--last', { 'data-result': r.last ?? 'none', title: r.lastBuild ? `Build ${r.lastBuild}${r.lastAt ? `, ${new Date(r.lastAt).toLocaleString()}` : ''}` : undefined },
+        words(r.lastLabel, 'fx-panes__result'), ...(r.lastAt ? [words(when(r.lastAt), 'fx-panes__when')] : [])),
+      rowSwitch(r), rowMore(r));
+    // right-click, the menu key, and a hold-down all open the same menu as the ⋯ button
+    node.addEventListener('contextmenu', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const box = (e.target.closest?.('button, label') ?? node).getBoundingClientRect();
+      const byKey = !e.clientX && !e.clientY;
+      openMenuAt(r, byKey ? box.left : e.clientX, byKey ? box.bottom : e.clientY);
+    });
+    let hold = 0; let x0 = 0; let y0 = 0;
+    node.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch' || e.target.closest?.('input, .fx-panes__grip, [data-axf-rowmenu]')) return;
+      x0 = e.clientX; y0 = e.clientY;
+      clearTimeout(hold);
+      hold = setTimeout(() => { swallowUntil = Date.now() + 800; openMenuAt(r, x0, y0); }, 500);
+    });
+    node.addEventListener('pointermove', (e) => { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 10) clearTimeout(hold); });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) node.addEventListener(ev, () => clearTimeout(hold));
+    if (menuOpen) node.append(drawRowMenu(r, at('row', r.id), cmd, press));
+    return node;
+  };
+  // the header names the columns (each cell also says what it is to a screen reader); its tick ticks every row shown
+  const head0 = () => {
+    const T0 = list.tickAll;
+    const command = T0 ? cmd(T0.command) : null;
+    const box = el('input', 'fx-check', { type: 'checkbox', 'aria-label': T0?.label ?? 'Tick all', 'data-axf-target': at('check', 'tick-all'), 'data-axf-command': command?.id });
+    box.checked = Boolean(T0?.on);
+    box.indeterminate = Boolean(T0?.some);
+    box.disabled = !command;
+    box.addEventListener('click', (e) => e.stopPropagation());
+    if (command) box.addEventListener('change', () => { void run(command.id, {}); });
+    const label = (text, cls) => el('span', `fx-panes__cell ${cls}`, { 'aria-hidden': 'true' }, text);
+    return el('div', 'fx-panes__row fx-panes__row--head', {},
+      el('label', 'fx-panes__tick', { title: T0?.label }, box), el('span', 'fx-panes__grip', { 'aria-hidden': 'true' }),
+      el('span', 'fx-panes__open', { 'aria-hidden': 'true' }, el('span', 'fx-panes__num', {}, 'No.'), el('span', 'fx-panes__main', {}, 'Name')),
+      label('Applies to', 'fx-panes__cell--applies'), label('State', 'fx-panes__cell--state'), label('Checked', 'fx-panes__cell--checked'), label('Last result', 'fx-panes__cell--last'),
+      label('On', 'fx-panes__cell--on'), el('span', 'fx-panes__more', { 'aria-hidden': 'true' }));
+  };
+  // ticked rows: what can be done with them together, each press with how many rules it would really change
+  const bulk = () => {
+    const button = (a) => {
+      const address = at('button', `ticked-${a.id}`);
+      const command = cmd(`selected.${a.id}`);
+      const waiting = armed === address;
+      const b = el('button', `fx-btn fx-btn--sm${waiting ? ' is-active' : ''}`, { type: 'button', 'data-axf-target': address, 'data-axf-command': command?.id, 'aria-pressed': a.confirm ? String(waiting) : undefined,
+        'aria-label': waiting ? `${a.label}: press again` : `${a.label}: changes ${a.touches} of the ${ticks.count} ticked`, title: a.touches ? `Changes ${a.touches} of the ${ticks.count} ticked` : 'All of them already are' },
+        words(waiting ? `${a.label}: press again` : a.label), words(String(a.touches), 'fx-panes__count'));
+      b.disabled = !command || Boolean(a.disabled);
+      b.addEventListener('click', (e) => { e.stopPropagation(); pressItem({ address, command: command.id, args: a.args ?? {}, confirm: a.confirm, say: true }); });
+      return b;
+    };
+    return el('div', 'fx-panes__bulk', { role: 'toolbar', 'aria-label': 'Ticked rules', 'data-axf-toolbar': `${app}-ticked-rules`, 'data-axf-target': at('part', 'ticked') },
+      el('span', 'fx-panes__bulkcount fx-text', { role: 'status' }, ticks.words),
+      el('span', 'fx-panes__bulkacts', {}, ...ticks.actions.map(button)),
+      commandButton(cmd('select.none'), {}, 'fx-btn fx-btn--ghost fx-btn--sm', { address: at('button', 'untick-all'), title: 'Untick every rule' }, words(ticks.none?.label ?? 'Untick all')));
+  };
+  const rows = el('div', `fx-panes__rows${tall ? ' is-tall' : ''}`, { role: 'list', 'aria-label': 'Rules', 'data-fit': fit }, head0(), ...(list.rows ?? []).map(rowNode));
   const listPart = part('list', 'Rules', 0,
-    head(`Rules${list.total === undefined ? '' : ` · ${list.shown ?? list.total} of ${list.total}`}`, 'h2', tools('List tools', showFilters, foldList, L.mode === 'columns' && L.open && !L.detail.shown ? tool('layout.unfold', { part: 'rule' }, null, 'Show the opened rule', { address: 'unfold-rule', text: 'Show rule' }) : null)),
+    head(`Rules${list.total === undefined ? '' : ` · ${list.shown ?? list.total} of ${list.total}`}`, 'h2', tools('List tools', heightTool, showFilters, foldList, L.mode === 'columns' && L.open && !L.detail.shown ? tool('layout.unfold', { part: 'rule' }, null, 'Show the opened rule', { address: 'unfold-rule', text: 'Show rule' }) : null)),
     ...(S && !searchOnSide ? [searchBox()] : []),
     // the filters in use stay in sight above the list: a chip each (a press takes that one off), and all off at once
     ...(list.chips?.length ? [el('div', 'fx-panes__chips', { role: 'group', 'aria-label': 'Filters in use', 'data-axf-target': at('part', 'chips') },
       ...list.chips.map((c) => commandButton(cmd('open'), c.args, 'fx-chip is-on', { address: at('chip', c.id), label: `${c.label}: take this filter off`, title: 'Take this filter off' }, words(c.label, 'fx-panes__chiptext'), ...parts(icon('x')))),
       ...(list.clear ? [commandButton(cmd('open'), list.clear.args, 'fx-btn fx-btn--ghost fx-btn--sm', { address: at('button', 'clear-filters'), label: 'Clear all filters', title: 'Take every filter off' }, words(list.clear.label))] : []))] : []),
     ...(list.notice ? [el('p', 'fx-panes__note fx-text fx-text--sm fx-muted', { role: 'status' }, list.notice)] : []),
+    ...(ticks ? [bulk()] : []),
     el('div', 'fx-panes__body', {}, list.rows?.length ? rows : el('p', 'fx-empty', { role: 'status' }, list.empty ?? 'Nothing to show.')));
 
   // ---- the opened rule
@@ -1377,14 +1622,14 @@ function keepPlace() {
     const key = had?.getAttribute('data-axf-target');
     const caret = had && typeof had.selectionStart === 'number' ? [had.selectionStart, had.selectionEnd] : null;
     const screen = had?.closest?.('[data-axf-screen]')?.getAttribute('data-axf-screen');
-    const scrolled = [...document.querySelectorAll('[data-axf-pane="side"] > .fx-panes__body')].map((n) => [n.closest('[data-axf-screen]')?.getAttribute('data-axf-screen'), n.scrollTop]);
+    const scrolled = [...document.querySelectorAll(':is([data-axf-pane="side"], [data-axf-pane="list"]) > .fx-panes__body')].map((n) => [n.closest('[data-axf-screen]')?.getAttribute('data-axf-screen'), n.parentElement.getAttribute('data-axf-pane'), n.scrollTop]);
     return () => {
       try {
-        for (const [app, top] of scrolled) { const n = top && document.querySelector(`[data-axf-screen="${app}"] [data-axf-pane="side"] > .fx-panes__body`); if (n) n.scrollTop = top; }
+        for (const [app, pane, top] of scrolled) { const n = top && document.querySelector(`[data-axf-screen="${app}"] [data-axf-pane="${pane}"] > .fx-panes__body`); if (n) n.scrollTop = top; }
         if (!had || had.isConnected) return;
         // a control that is gone (a chip taken off, Clear all) hands the keyboard to the next chip, else the first row
         const next = [...document.querySelectorAll('[data-axf-target]')].find((n) => n.getAttribute('data-axf-target') === key && !n.disabled)
-          ?? (screen ? document.querySelector(`[data-axf-screen="${screen}"] .fx-panes__chips button`) ?? document.querySelector(`[data-axf-screen="${screen}"] .fx-panes__rows button`) : null);
+          ?? (screen ? document.querySelector(`[data-axf-screen="${screen}"] .fx-panes__chips button`) ?? document.querySelector(`[data-axf-screen="${screen}"] .fx-panes__rows .fx-panes__open`) : null);
         if (!next) return;
         next.focus({ preventScroll: true });
         if (caret && typeof next.setSelectionRange === 'function') next.setSelectionRange(Math.min(caret[0], next.value.length), Math.min(caret[1], next.value.length));
@@ -1395,13 +1640,26 @@ function keepPlace() {
 
 /** Draw what the shell last said. A draw that throws is logged and says so; it never leaves an empty page. */
 function paint() {
+  if (dragging) { paintLater = true; return; }
   const putBack = keepPlace();
   try { paintView(); } catch (e) {
     pageErrors.report('draw', e);
     if (!$('amberx-view').childElementCount) $('amberx-view').replaceChildren(el('div', 'amberx-empty', {}, el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, el('p', 'fx-empty', {}, 'The desktop could not be drawn. What went wrong is logged on axHub.')))));
   }
   putBack();
+  if (focusNext) {
+    const want = focusNext; focusNext = '';
+    requestAnimationFrame(() => { [...document.querySelectorAll('[data-axf-target]')].find((n) => n.getAttribute('data-axf-target') === want && !n.disabled)?.focus({ preventScroll: true }); });
+  }
 }
+// an open row menu closes on a press anywhere else (its own ⋯ button toggles it), and on Escape
+document.addEventListener('pointerdown', (e) => {
+  if (!rowMenu || e.target.closest?.('[data-axf-rowmenu], [data-axf-rowmenu-for]')) return;
+  rowMenu = null; paint();
+}, true);
+document.addEventListener('keydown', (e) => { if (rowMenu && e.key === 'Escape') { focusNext = `view:${rowMenu.app}/row:${rowMenu.id}/button:menu`; rowMenu = null; paint(); } });
+// the tap a hold-down lifts into opened the menu; it is not also a press on what is under the finger
+document.addEventListener('click', (e) => { if (Date.now() < swallowUntil) { swallowUntil = 0; e.preventDefault(); e.stopPropagation(); } }, true);
 
 function paintView() {
   const view = shown;

@@ -166,11 +166,16 @@ const ENTRIES = Object.freeze([
 
   {
     // panes@1: the top line and its numbers, then the search and filters, the list (the filters in use as chips above it) and the opened rule side by side; pages and a sheet on a phone
+    // the list: one grid for the header and every row (tick, grip, number and name, what it applies to, state, checked, last result, switch, menu); a bar over ticked rows
     map: 'page', id: 'rules.screen', label: 'Rules', owner: RULES, in: R.window,
     parts: parts(['top', 'Are we good?', 'section'], ['status', 'Good, broken or not known', null, 'status'], ['line', 'How the rules stand', 'text'], ['to-broken', 'To what is broken', 'button'],
       ['number', 'A number', 'button'], ['filters', 'Filters', 'section'], ['search', 'Search the rules', 'field'], ['search-clear', 'Clear the search', 'icon-button'],
       ['filter', 'A filter and what it would leave', 'button'], ['view', 'A saved view', 'button'], ['view-delete', 'Delete a saved view', 'icon-button'], ['view-name', 'Name for a view', 'field'], ['view-save', 'Save this view', 'button'],
-      ['chips', 'Filters in use', 'section'], ['chip', 'A filter in use', 'button'], ['clear', 'Clear all filters', 'button'], ['mark', 'A word the search found', 'text'], ['hit', 'Where the search found it', 'text'], ['list', 'Rules', 'section'], ['row', 'A rule', 'button'],
+      ['chips', 'Filters in use', 'section'], ['chip', 'A filter in use', 'button'], ['clear', 'Clear all filters', 'button'], ['mark', 'A word the search found', 'text'], ['hit', 'Where the search found it', 'text'], ['list', 'Rules', 'section'], ['row', 'A rule', 'table-row'],
+      ['head', 'Column names', 'table-row'], ['tick-all', 'Tick every rule shown', 'checkbox'], ['tick', 'Tick a rule', 'checkbox'], ['grip', 'Drag to move', 'icon-button'], ['open', 'Number and name', 'button'],
+      ['applies', 'What it applies to', 'text'], ['checked', 'Checked or Words only', 'text'], ['last', 'Last result and when', 'text'], ['switch', 'On or not', 'switch'],
+      ['more', 'More for this rule', 'icon-button'], ['menu', 'A rule\'s menu', null, 'context-menu'], ['menu-item', 'A press in it', 'button'],
+      ['ticked', 'What to do with the ticked rules', 'toolbar'], ['ticked-action', 'On, Watch or Off for them all', 'button'], ['untick-all', 'Untick all', 'button'], ['row-height', 'Compact or comfortable rows', 'button'],
       ['state', 'On, Watch or Off', null, 'status'], ['rule', 'The opened rule', 'section'], ['splitter', 'Resize edge', null, 'divider'],
       ['fold', 'Fold a part away', 'button'], ['show-filters', 'Show the filters', 'icon-button'], ['back', 'Back to the rules', 'button'],
       ['close', 'Close the rule', 'icon-button'], ['sheet', 'Filters sheet', null, 'dialog'], ['empty', 'Nothing to show', null, 'empty-state'],

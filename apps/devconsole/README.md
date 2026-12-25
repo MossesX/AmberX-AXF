@@ -249,6 +249,22 @@ own, and neither changes a rule: it can **propose** one (it waits for his yes) a
 | "take off the state filter" / "clear the rule search" | `rules.filter.off` | one filter in use comes off (`key`, and `value` for one of several); the rest stay |
 | "clear the rule filters" / "show every rule" | `rules.filter.clear` | the search and every filter off |
 | "rules settings" / "set rules row height to comfortable" | `rules.settings` / `rules.settings.set` | a new rule starts (Watch, On, Off), row height, ask before unprotecting, read a spoken rule back |
+| "tick rule 3" / "untick rule 3" / "tick all the rules" / "untick all the rules" | `rules.select` / `rules.unselect` / `rules.select.all` / `rules.select.none` | ticks rows of the list as shown (`id`, `ids`, a number or a name; `on: false` unticks). A filter that hides a ticked row unticks it |
+| "turn on the ticked rules" / "watch the ticked rules" / "turn off the ticked rules" | `rules.selected.on` / `.watch` / `.off` | every ticked rule at once; only the ones not in that state yet are changed, and said. Off asks first when one of them protects something |
+| "comfortable rule rows" / "compact rule rows" | `rules.rows.height` | the two row heights: compact (one line) or comfortable (what the rule says under its name); kept as its setting |
+
+The list: a row holds its tick, its grip, the number and the name (strongest; a long one ends cleanly, shows in full
+on hover and when opened), what it applies to, its state as a word with its dot (On, Watch, Off), Checked or Words
+only, the last result with its time, the switch, and its ⋯ menu. Every cell sits in one column across the rows and
+the header names them; where the list is narrower (a rule open beside it, a phone) the screen says how much fits
+(`fit` of `rules.screen`: wide, mid, narrow) and what a dropped column said goes under the name. The switch is the
+usual press (On turns it off, asking first where it protects something; anything else turns it on). The rest is in
+the row's menu, the same on the ⋯ button, a right-click, the menu key and a hold-down: Open; State (On, Watch, Off);
+Move (up one, down one, to the top, to the bottom); Its record (who changed it, which builds passed or broke it);
+Copy; Put back on its default (a rule that was changed); Delete (asked first; undo brings it back). The grip drags a
+row to a new place among its owner's rules (`rules.move` with `to`); on the grip the up and down arrows move it one
+place, Home and End to the top and bottom. Ticked rows get a bar above the list with On, Watch and Off for all of
+them, each saying how many rules it would really change. The rule that is open stays marked in the list.
 
 On the screen the search and the filters are on the left (above the list on a phone, the filters in a sheet). The list
 follows the search as it is typed, over names, texts and whys, with the words found marked and, for a hit outside the
