@@ -273,11 +273,3 @@ export function settingSections(settings: readonly ListedSetting[]): Array<{ id:
   }
   return out;
 }
-
-/** Whether a setting matches what was typed in the search of its page (its name, hint, section, key, and what it is on). Pure. */
-export function settingMatches(spec: ListedSetting, text: string, value?: unknown): boolean {
-  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return true;
-  const hay = [spec.label, spec.hint ?? '', spec.section ?? SETTINGS_SECTIONS.default.label, spec.key, ...(spec.options ?? []), spec.type === 'secret' ? '' : settingValueWords(spec, value ?? spec.default)].join(' ').toLowerCase();
-  return words.every((w) => hay.includes(w));
-}

@@ -71,6 +71,10 @@ export const SETTINGS_COMMANDS = Object.freeze({
 export const SETTINGS_CONFIRM_WORDS = Object.freeze(['confirm', 'yes', 'really'] as const);
 /** The event told when a setting of an app changes (`amberx.app.settings.changed`: `{ app, values }`). */
 export const APP_SETTINGS_EVENT = 'app.settings.changed';
+/** The event told when an app's own settings screen is opened (`amberx.app.settings.opened`: `{ app }`). */
+export const APP_SETTINGS_OPENED = 'app.settings.opened';
+/** The command that opens the settings page of anything that is not an app (settings-page@1), where the host has it. */
+export const SETTINGS_PAGE_SHOW = 'amberx.settings.show';
 
 /** console-control@1 addresses: the settings screen inside an app's window, a setting on it, a button of it. */
 export const settingsAddress = (appId: string) => `${windowAddress(appId)}/tab:screen=settings`;
@@ -330,6 +334,11 @@ export function createAppSettings(o: {
   info?: (appId: string) => unknown;
   /** the build of the host the apps run in (the commit its image was made from): what About shows for an app with no build of its own */
   build?: string | (() => string);
+  /**
+   * the settings an app lists itself (settings-list@1, kept by `settings-page.ts`): whether any differs from its
+   * default, and all of them back to it. Reset settings covers them too.
+   */
+  listed?: { changed(appId: string): Promise<boolean>; reset(appId: string): Promise<void> };
 }): AppSettings {
   const { shell } = o;
   // the screen's layout and words come from its mapped asset; one that is not sound falls back to the default
@@ -493,12 +502,21 @@ export function createAppSettings(o: {
     {
       id: SETTINGS_COMMANDS.open, label: 'Open an app\'s settings', group: 'Settings', address: at('open'),
       phrases: ['settings', 'open settings', 'open the settings', '* settings', 'open * settings', 'settings for *', 'open the settings for *'],
-      run: async (args) => {
-        const app = target(args.app ?? args.words);
+      run: async (args, ctx) => {
+        // "<plugin> settings": a plugin's page is the settings pages' to open (settings-page@1), where the host has them
+        const named = args.app ?? args.words;
+        if (named !== undefined && named !== null && String(named).trim() && !findApp(apps(), named) && shell.commands().some((c) => c.id === SETTINGS_PAGE_SHOW)) {
+          const r = await shell.run(SETTINGS_PAGE_SHOW, { owner: named });
+          if (!r.ok) throw new ShellError(r.code, r.message);
+          const { $axf: _f, ok: _o, command: _c, ...rest } = r;
+          return rest;
+        }
+        const app = target(named);
         // the screen shows inside the app's window: the window opens, or comes back to the top
         const r = await shell.run('amberx.open', { app: app.id });
         if (!r.ok) throw new ShellError(r.code, r.message);
         open.add(app.id);
+        ctx.emit(APP_SETTINGS_OPENED, { app: app.id });
         return { app: app.id, settings: await screenOf(app, await values(app.id)) };
       },
     },
@@ -561,8 +579,10 @@ export function createAppSettings(o: {
         const app = target(args.app ?? named);
         const was = await values(app.id);
         const d = defaults(typesOf(app.id));
-        if (JSON.stringify(was) === JSON.stringify(d)) return { app: app.id, reset: false, message: say(resetWords.clean, app), settings: await screenOf(app, was) };
+        const listed = o.listed ? await o.listed.changed(app.id) : false;
+        if (JSON.stringify(was) === JSON.stringify(d) && !listed) return { app: app.id, reset: false, message: say(resetWords.clean, app), settings: await screenOf(app, was) };
         if (!confirmed) return { app: app.id, needsConfirm: true, message: `${say(resetWords.confirm, app)} Say "confirm reset settings" to do it.`, settings: await screenOf(app, was) };
+        if (listed) await o.listed!.reset(app.id);
         return change(app, ctx, () => d, { reset: true, message: say(resetWords.done, app) });
       },
     },
