@@ -3,7 +3,7 @@
   "id": "rules",
   "label": "Rules",
   "version": "1.0.0",
-  "description": "Every rule and gate a build follows, in one place: see, search, add, change, copy, reorder, switch On, Watch or Off, delete with undo, import and export; each rule's history and results; warnings when rules disagree. A screen on top of the framework's rules store; only Brett changes a rule.",
+  "description": "Every rule and gate a build follows, in one place: see, search, add (one short form, with what a build will read and what it clashes with as it is typed), change, copy, reorder, switch On, Watch or Off, delete with undo, import and export; each rule's history and results; warnings when rules disagree. A screen on top of the framework's rules store; only Brett changes a rule.",
   "icon": "check",
   "commands": [
     { "id": "open", "label": "Show the rules", "phrases": ["rules", "open the rules", "show the rules", "list the rules", "show the * rules"], "group": "Rules" },
@@ -14,9 +14,11 @@
     { "id": "previous", "label": "Previous rule", "phrases": ["previous rule", "the previous rule", "the rule before", "show the previous rule"], "group": "Rules" },
     { "id": "unchecked", "label": "Which rules have no check", "phrases": ["which rules have no check", "which rules are words only", "rules with no check"], "group": "Rules" },
     { "id": "broken", "label": "Which rules are broken", "phrases": ["which rules are broken", "what is broken", "broken rules"], "group": "Rules" },
-    { "id": "add", "label": "New rule", "phrases": ["new rule *", "add rule *", "add a rule *"], "group": "Change" },
-    { "id": "save", "label": "Save the new rule", "phrases": ["save the rule", "save the new rule", "yes save the rule"], "group": "Change" },
-    { "id": "discard", "label": "Discard the new rule", "phrases": ["discard the rule", "discard the new rule", "forget the new rule"], "group": "Change" },
+    { "id": "new", "label": "New rule: open the form", "phrases": ["new rule", "add a rule", "write a new rule", "open the new rule form", "carry on with the new rule"], "group": "New rule" },
+    { "id": "add", "label": "New rule, said in one go", "phrases": ["new rule *", "add rule *", "add a rule *"], "group": "New rule" },
+    { "id": "new.type", "label": "Fill in a part of the new rule", "phrases": ["set the new rule's *", "the new rule's *", "in the new rule set *"], "group": "New rule" },
+    { "id": "save", "label": "Save the new rule", "phrases": ["save the rule", "save the new rule", "yes save the rule"], "group": "New rule" },
+    { "id": "discard", "label": "Discard the new rule", "phrases": ["discard the rule", "discard the new rule", "forget the new rule"], "group": "New rule" },
     { "id": "change", "label": "Change a rule", "phrases": ["change rule *", "rename rule *"], "group": "Change" },
     { "id": "edit", "label": "Edit a rule where it is shown", "phrases": ["edit rule *", "edit the rule", "edit this rule", "edit the open rule"], "group": "Change" },
     { "id": "edit.type", "label": "Change a part of the rule being edited", "phrases": ["set the open rule's *", "set the rule's *", "in the open rule set *"], "group": "Change" },
@@ -44,7 +46,9 @@
     { "id": "accept", "label": "Accept the proposed rule", "phrases": ["accept the proposed rule", "accept the proposal", "accept proposal *"], "group": "Proposals" },
     { "id": "decline", "label": "Decline the proposed rule", "phrases": ["decline the proposed rule", "decline the proposal", "decline proposal *"], "group": "Proposals" },
     { "id": "export", "label": "Export the rules", "phrases": ["export the rules", "download the rules"], "group": "File" },
-    { "id": "import", "label": "Import rules", "phrases": ["import rules", "import the rules"], "group": "File" },
+    { "id": "import", "label": "Import rules: look at a file first", "phrases": ["import rules", "import the rules", "bring rules in from a file"], "group": "File" },
+    { "id": "import.apply", "label": "Bring the rules of the file in", "phrases": ["bring the rules in", "bring them in", "yes import the rules", "apply the import"], "group": "File" },
+    { "id": "import.cancel", "label": "Do not bring the file in", "phrases": ["cancel the import", "forget the import", "do not import the rules"], "group": "File" },
     { "id": "views", "label": "Saved views", "phrases": ["saved rule views", "my rule views"], "group": "Views" },
     { "id": "view.save", "label": "Save this view", "phrases": ["save this view as *", "save the rule view as *"], "group": "Views" },
     { "id": "view.delete", "label": "Delete a saved view", "phrases": ["delete the rule view *", "delete the saved view *"], "group": "Views" },
@@ -80,7 +84,7 @@
   "tables": [
     { "id": "views", "label": "Saved views" },
     { "id": "layout", "label": "How the rules screen is laid out" },
-    { "id": "drafts", "label": "Changes to a rule that are not saved yet" }
+    { "id": "drafts", "label": "Changes to a rule, and a new rule, that are not saved yet" }
   ],
   "events": [
     { "id": "rule.added", "label": "A rule was added" },

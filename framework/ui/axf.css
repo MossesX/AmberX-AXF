@@ -2318,7 +2318,8 @@ html[data-fx-skin-switching='fade']::view-transition-new(root) { animation: fx-f
 .fx-panes__editfields { display: flex; flex-direction: column; gap: var(--fx-dens-gap-3xl); min-width: 0; }
 .fx-panes__preview { display: flex; flex-direction: column; gap: var(--fx-dens-gap-md); min-width: 0; position: sticky; top: 0; }
 .fx-panes__doc.is-editing .fx-panes__pair > .fx-panes__sec, .fx-panes__doc.is-editing .fx-panes__pair > .fx-field { padding-inline-start: 0; border: 0; }
-textarea.fx-input.fx-panes__area { white-space: pre-wrap; overflow-wrap: anywhere; field-sizing: content; line-height: var(--fx-type-line-normal); padding-block: var(--fx-dens-gap-lg); }
+/* (an area grows with what is typed; empty, it still reads as a place for more than one line) */
+textarea.fx-input.fx-panes__area { white-space: pre-wrap; overflow-wrap: anywhere; field-sizing: content; min-height: calc(var(--fx-space) * 16); line-height: var(--fx-type-line-normal); padding-block: var(--fx-dens-gap-lg); }
 .fx-panes__scopes { display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-md); }
 .fx-panes__editbar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-md) var(--fx-dens-gap-xl); padding: var(--fx-dens-gap-xl) var(--fx-panes-pad); border-top: var(--fx-border-w) solid var(--fx-border); background: var(--fx-surface); }
 .fx-panes__editbar[data-leaving] { background: color-mix(in srgb, var(--fx-warning) calc(var(--fx-opacity-tint) * 100%), var(--fx-surface)); }
@@ -2348,8 +2349,8 @@ textarea.fx-input.fx-panes__area { white-space: pre-wrap; overflow-wrap: anywher
   :is(.fx-panes__open, .fx-panes__more, .fx-panes__bulk .fx-btn, .fx-panes__filter, .fx-panes__number, .fx-panes__line .fx-btn, .fx-panes__search, .fx-panes__chips > .fx-chip, .fx-panes__chips > .fx-btn, .fx-panes__save > .fx-input, .fx-panes__save > .fx-btn) { min-height: calc(var(--fx-space) * 13); }
   :is(.fx-panes__tools, .fx-panes__filterrow) > .fx-iconbtn, .fx-panes__search .fx-search__clear { min-height: calc(var(--fx-space) * 13); min-width: calc(var(--fx-space) * 13); }
   .fx-panes__search input { min-height: calc(var(--fx-space) * 13 - var(--fx-border-w) * 2); }
-  :is(.fx-panes__tools, .fx-panes__docname, .fx-panes__eventacts, .fx-panes__editacts, .fx-panes__head, .fx-panes__askacts, .fx-panes__stateline, .fx-panes__ask, .fx-panes__watching) > .fx-btn, .fx-toast__act, .fx-panes__stateopt, .fx-panes__scopes > .fx-chip, .fx-panes__cmpside > .fx-input, .fx-panes__sec > .fx-btn, .fx-panes__build { min-height: calc(var(--fx-space) * 13); }
-  .fx-panes__build { display: inline-flex; align-items: center; }
+  :is(.fx-panes__tools, .fx-panes__docname, .fx-panes__eventacts, .fx-panes__editacts, .fx-panes__head, .fx-panes__askacts, .fx-panes__stateline, .fx-panes__ask, .fx-panes__watching) > .fx-btn, .fx-toast__act, .fx-panes__stateopt, .fx-panes__scopes > .fx-chip, .fx-panes__cmpside > .fx-input, .fx-panes__sec > .fx-btn, .fx-panes__build, .fx-panes__eventacts > .fx-link { min-height: calc(var(--fx-space) * 13); }
+  :is(.fx-panes__build, .fx-panes__eventacts > .fx-link) { display: inline-flex; align-items: center; }
   .fx-panes__doc input.fx-field__input { min-height: calc(var(--fx-space) * 13); }
 }
 [data-fx-motion='reduced'] :is(.fx-panes__sheet, .fx-panes__scrim) { animation: none; }

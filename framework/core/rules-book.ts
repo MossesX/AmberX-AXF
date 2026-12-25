@@ -56,8 +56,10 @@ export interface FieldDiff { field: string; a: unknown; b: unknown; parts?: Diff
 export interface ResultEntry { n: number; rule: string; result: RuleResult; build: string; check: string; note: string; url: string; sha: string; by: string; at: string }
 export interface RuleTally { passed: number; broke: number; wouldBreak: number; last: RuleResult | null; lastAt: string; lastBuild: string }
 export interface Proposal { id: string; kind: ProposalKind; from: string; why: string; rule?: Partial<RuleInput>; target?: string; patch?: Record<string, unknown>; state: ProposalState; at: string; answeredAt?: string; answeredBy?: string; note?: string; made?: string }
-export interface ParkedPlan { id: string; title: string; text: string; state: string; toldAt: string }
-export interface RuleWarning { kind: 'same' | 'opposite' | 'plan'; a: string; aTitle: string; b: string; bTitle: string; says: string; against: string; shared: string[] }
+/** `url`: where the plan can be opened (https only), when whoever tells the plans gave one. */
+export interface ParkedPlan { id: string; title: string; text: string; state: string; toldAt: string; url?: string }
+/** `url`: for a plan that goes against a rule, the link to that plan when it has one. */
+export interface RuleWarning { kind: 'same' | 'opposite' | 'plan'; a: string; aTitle: string; b: string; bTitle: string; says: string; against: string; shared: string[]; url?: string }
 export interface RulesFilter { search?: string; state?: string | string[]; appliesTo?: string | string[]; owner?: string | string[]; kind?: string | string[]; checked?: string; result?: string; by?: string }
 /** `wordsOnly` counts rules, not gates: a gate is enforced by the code that reads it. */
 export interface RulesSummary { total: number; on: number; watch: number; off: number; checked: number; wordsOnly: number; brokenNow: number; brokenWeek: number; line: string; broken: Array<{ id: string; title: string; build: string; at: string }> }
@@ -234,7 +236,7 @@ export function ruleWarnings(rows: readonly Pick<RuleRow, 'id' | 'title' | 'text
 }
 
 /** A parked plan that goes against a rule: it sets out to do what a rule that is in force says must not be done. */
-export function planWarnings(rows: readonly Pick<RuleRow, 'id' | 'title' | 'text' | 'state'>[], plans: readonly Pick<ParkedPlan, 'id' | 'title' | 'text'>[], only?: string): RuleWarning[] {
+export function planWarnings(rows: readonly Pick<RuleRow, 'id' | 'title' | 'text' | 'state'>[], plans: readonly Pick<ParkedPlan, 'id' | 'title' | 'text' | 'url'>[], only?: string): RuleWarning[] {
   const out: RuleWarning[] = [];
   for (const r of rows) {
     if ((r.state === 'off' && r.id !== only) || (only && r.id !== only)) continue;
@@ -245,7 +247,7 @@ export function planWarnings(rows: readonly Pick<RuleRow, 'id' | 'title' | 'text
       for (const y of said(p)) { if (y.neg) continue; for (const x of no) {
         const shared = sharedOf(x.terms, y.terms);
         if (!touches(x.terms, y.terms, shared)) continue;
-        if (!hit || shared.length > hit.shared.length) hit = { kind: 'plan', a: r.id, aTitle: r.title, b: p.id, bTitle: p.title, says: x.s, against: y.s, shared };
+        if (!hit || shared.length > hit.shared.length) hit = { kind: 'plan', a: r.id, aTitle: r.title, b: p.id, bTitle: p.title, says: x.s, against: y.s, shared, ...(p.url ? { url: p.url } : {}) };
       } }
       if (hit) out.push(hit);
     }
@@ -600,7 +602,7 @@ export function createRulesBook(o: { db: RulesDb; store: RulesStore; now?: () =>
       for (const p of plans) {
         const id = low(text(p?.id, 64)).replace(/[^a-z0-9-]/g, '-');
         if (!/^[a-z0-9][a-z0-9-]*$/.test(id) || !text(p?.title)) bad('a plan has an id and a title');
-        if (!next.some((x) => x.id === id)) next.push({ id, title: text(p.title, 300), text: text(p.text, 20000), state: text(p.state, 40) || 'parked', toldAt: at });
+        if (!next.some((x) => x.id === id)) next.push({ id, title: text(p.title, 300), text: text(p.text, 20000), state: text(p.state, 40) || 'parked', toldAt: at, ...(/^https:\/\//.test(text(p.url, 500)) ? { url: text(p.url, 500) } : {}) });
       }
       try {
         const t = table('plans');

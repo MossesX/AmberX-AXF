@@ -70,6 +70,7 @@ export const CONSOLE_ASSET_REFS = Object.freeze({
   tweakState: assetRef('badge', 'amberx.tweak-state'),
   rowMenu: assetRef('popup', 'rules.row-menu'),
   rule: assetRef('page', 'rules.rule'),
+  newRule: assetRef('page', 'rules.new'),
 });
 const R = CONSOLE_ASSET_REFS;
 
@@ -181,9 +182,9 @@ const ENTRIES = Object.freeze([
       ['state', 'On, Watch or Off', null, 'status'], ['rule', 'The opened rule', 'section'], ['splitter', 'Resize edge', null, 'divider'],
       ['fold', 'Fold a part away', 'button'], ['show-filters', 'Show the filters', 'icon-button'], ['back', 'Back to the rules', 'button'],
       ['close', 'Close the rule', 'icon-button'], ['sheet', 'Filters sheet', null, 'dialog'], ['empty', 'Nothing to show', null, 'empty-state'],
-      ['notice', 'The store cannot be reached', 'note'], ['undo', 'Take the last change back', 'button'],
+      ['notice', 'The store cannot be reached', 'note'], ['undo', 'Take the last change back', 'button'], ['new-rule', 'Start a new rule', 'button'],
       ['ask', 'A change that waits for his answer', 'note'], ['ask-words', 'What it would have stopped, or what is no longer protected', 'text'], ['ask-go', 'Yes', 'button'], ['ask-keep', 'No, leave it', 'button']),
-    holds: [R.rowMenu, R.rule],
+    holds: [R.rowMenu, R.rule, R.newRule],
     meta: { selector: '[data-axf-screen="rules"]', address: 'desktop/panel:rules/view:rules' },
   },
   {
@@ -201,6 +202,20 @@ const ENTRIES = Object.freeze([
       ['field', 'A part being edited', 'field'], ['scope', 'What it applies to, picked', 'button'], ['preview', 'What a build will read, as it is typed', 'section'],
       ['edit-bar', 'Save or cancel', 'toolbar'], ['save', 'Save', 'button'], ['cancel', 'Cancel', 'button'], ['unsaved', 'Changes that are not saved', 'note'], ['notice', 'The store cannot be reached', 'note']),
     meta: { selector: '[data-axf-screen="rules"] .fx-panes__doc' },
+  },
+
+  {
+    // adding a rule (where an opened rule would be; its own page on a phone): one short form, what a build will read beside it as it is typed, what it runs into
+    // under it, Save and Discard under the part. Import and Export are in its tools; a picked file is shown here first (what it would add and change), then yes or no
+    map: 'page', id: 'rules.new', label: 'A new rule', owner: RULES, in: R.rules,
+    parts: parts(['note', 'Nothing changes until it is saved', 'text'], ['field', 'Its name, what it says, why', 'field'], ['hint', 'What a field is for', 'text'], ['preview', 'What a build will read, as it is typed', 'section'],
+      ['scope', 'What it applies to, picked', 'button'], ['state-pick', 'The state it starts in: On, Watch or Off, each with what it does', 'segmented'], ['state-option', 'One state', 'button'],
+      ['warnings', 'What it runs into, as it is typed', 'section'], ['warning', 'A rule that says the same or the opposite, or a parked plan that goes against it', 'note'], ['warning-link', 'To that rule or plan', 'link'], ['later', 'What can be added after', 'text'],
+      ['bar', 'Save or discard', 'toolbar'], ['save', 'Save rule', 'button'], ['discard', 'Discard, or close', 'button'], ['import', 'Import rules from a file', 'button'], ['export', 'Export the rules as a file', 'button'],
+      ['import-name', 'The file being looked at', 'heading'], ['import-words', 'What it would do, in a sentence', 'text'], ['import-problem', 'What is wrong with the file', 'note'], ['import-new', 'A rule it would add', 'table-row'],
+      ['import-change', 'A rule it would change: now beside the file', 'table-row'], ['gone', 'Words that would go', 'text'], ['new', 'Words that would be new', 'text'], ['show-all', 'Show all of a long list', 'button'],
+      ['import-bar', 'Bring the file in, or not', 'toolbar'], ['import-apply', 'Bring the rules in', 'button'], ['import-cancel', 'Cancel', 'button']),
+    meta: { selector: '[data-axf-screen="rules"] [data-axf-asset="page:rules.new"]' },
   },
 
   /* ---------------- the settings page (every app's) ---------------- */

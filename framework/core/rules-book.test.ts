@@ -184,6 +184,9 @@ check('no plans told: no plan warning, and the rules still do not warn among the
 await book.tellPlans('build studio', plans);
 const warns = await book.warnings();
 check('a parked plan that goes against a rule is warned about', warns.some((w) => w.kind === 'plan' && w.b === 'p-old' && w.a === old.id) && !warns.some((w) => w.b === 'p-fine'), warns);
+await book.tellPlans('build studio', [{ ...plans[0]!, url: 'https://devconsole.amberxai.com/plans/p-old' }, { ...plans[1]!, url: 'javascript:alert(1)' }]);
+check('a plan told with a link carries it into its warning; a link that is not https is dropped', (await book.warnings()).find((w) => w.kind === 'plan' && w.b === 'p-old')?.url === 'https://devconsole.amberxai.com/plans/p-old' && (await book.plans()).find((p) => p.id === 'p-fine')?.url === undefined && warns.every((w) => w.url === undefined));
+await book.tellPlans('build studio', plans);
 const typing = await book.warnings({ draft: { title: 'Every app has a navigation menu', text: 'Every app always gets a navigation menu.' } });
 check('a rule being typed is warned about before it is saved', typing.some((w) => w.kind === 'opposite' && w.b === '(draft)') && typing.every((w) => w.a === '(draft)' || w.b === '(draft)'), typing);
 await book.tellPlans('build studio', [plans[1]!]);

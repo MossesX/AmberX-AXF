@@ -225,7 +225,9 @@ own, and neither changes a rule: it can **propose** one (it waits for his yes) a
 | "show rule 13" / "what does rule 13 say" | `rules.show` | one rule: what it says, why, exactly what a build reads, its checks, versions, results, who changed what, warnings, the rule before and after |
 | "which rules have no check" | `rules.unchecked` | the rules that are words only |
 | "which rules are broken" | `rules.broken` | rules that are on and whose last build broke them |
-| "new rule <name>, it says <what it says>" | `rules.add` | a spoken rule is read back first, with any rule it repeats or contradicts; then "save the rule" (`rules.save`) or "discard the rule" (`rules.discard`). A form sends `title`, `text`, `why`, `appliesTo`, `state` and is saved as sent. A new rule starts on Watch unless said |
+| "new rule" / "add a rule" | `rules.new` | the New rule form, where an opened rule would be (its own page on a phone). A rule started before and not saved comes back |
+| "new rule <name>, it says <what it says>" | `rules.add` | a spoken rule fills the same form in and is read back first, with any rule it repeats or contradicts; then "save the rule" (`rules.save`) or "discard the rule" (`rules.discard`). REST and MCP send `title`, `text`, `why`, `appliesTo`, `state` and it is saved as sent. A new rule starts on Watch unless said |
+| "set the new rule's why to …" / "… applies to screens and plugins" / "… state to on" | `rules.new.type` | a part of the new rule (name, what it says, why, applies to, state; the page sends `title`, `text`, `why`, `scope` to flip one of what it applies to, `state`). It answers what a build will read and what the rule runs into; by voice the whole rule is read back |
 | "rename rule 13 to …" / "change rule 13 to say …" | `rules.change` | change its name or text (`title`, `text`, `why`, `appliesTo`, `state` by REST and MCP) |
 | "copy rule 2" | `rules.copy` | a copy right under it, off until it is changed and turned on |
 | "move rule 13 to 2" / "… up" / "… down" / "… first" / "… last" | `rules.move` | its place in the list |
@@ -244,7 +246,9 @@ own, and neither changes a rule: it can **propose** one (it waits for his yes) a
 | "proposed rules" | `rules.proposals` | what waits for an answer |
 | "accept the proposal" / "decline the proposal because …" | `rules.accept` / `rules.decline` | his answer; an accepted rule starts on Watch |
 | "export the rules" | `rules.export` | every rule as one file (rules-export@1) |
-| "import rules" | `rules.import` | `file`: first a look at what would be new and what would change; with `apply: true` it is brought in. An import never deletes |
+| "import rules" | `rules.import` | `file`: first a look at what would be new and what would change; nothing is brought in. With `show: true` (the page's Import) the look is put on the screen. With no file (by voice) the place to pick one is put on the screen. `apply: true` brings it in at once (REST and MCP). An import never deletes |
+| "bring the rules in" | `rules.import.apply` | yes to the file that was looked at: its rules are brought in; one Undo takes the whole import back |
+| "cancel the import" | `rules.import.cancel` | no: nothing is brought in |
 | "save this view as credentials" / "saved rule views" / "delete the rule view credentials" | `rules.view.save` / `rules.views` / `rules.view.delete` | the search and filters under a name; Broken, Words only, On watch and Off are always there |
 | "filter the rules by words only" / "… by screens" / "… by broke it" | `rules.filter.by` | puts that filter on, on top of the search and filters in use (said again, it comes off). The filters: Applies to, State, Checked (Checked / Words only), Last result, Changed by |
 | "take off the state filter" / "clear the rule search" | `rules.filter.off` | one filter in use comes off (`key`, and `value` for one of several); the rest stay |
@@ -304,6 +308,26 @@ rule, Next, Back or Close with changes that are not saved is asked first, in the
 and go on, Keep editing. A rule someone else changed meanwhile says so before it is saved over. Good example, bad
 example and how to fix it are fields of the rule in the store (`good`, `bad`, `fix`), so they have history, undo,
 export and import like the rest.
+
+Adding a rule. **New rule** (the list's tools, or "new rule") opens one short form where an opened rule would be:
+its name, what it says, why, what it applies to, and the state it starts in (the three states, each with what it
+does; Watch unless the setting says otherwise). The rest (examples, how to fix it, its checks) is added after, in the
+saved rule's Edit. What a build will read is beside the name and the words and follows every key. Under the fields,
+*Before you save* follows the typing a moment later: a rule that says the same, one that says the opposite (with the
+sentence it says), and a parked plan that goes against it, each with the press that opens that rule or the link to
+that plan (a plan has a link when whoever told the plans gave one: `url` of `amberx.rules.plans.tell`, https only).
+A warning never blocks a save. What is typed is kept on axHub (the plugin's `drafts` table) until it is saved or
+discarded, so opening a warned rule, closing the form, a reload or a restart loses nothing: the button reads *New
+rule (not saved)* and brings it back. Save (Ctrl + Enter) adds the rule last in the list, opens it in the form's
+place and comes with Undo; Discard asks first once something is typed. By voice the same form is filled in ("new
+rule …", then "set the new rule's why to …") and read back; nothing is saved before "save the rule", and a second
+spoken rule never writes over the one being written.
+
+Import and Export are in the form's tools. Export saves every rule as one file (`rules-<date>.json`). Import opens
+the file picker; the file is read in the page and shown first, in the form's place: what is wrong with it (then it
+cannot be brought in), the rules it would add, and the rules it would change, each with what is here now beside what
+the file says and the differences marked. Nothing changes until **Bring in N rules**; Cancel drops the file. One
+Undo takes a whole import back. A file that is not JSON, or over 2 MB, is refused in the page with what to pick.
 
 On the screen the search and the filters are on the left (above the list on a phone, the filters in a sheet). The list
 follows the search as it is typed, over names, texts and whys, with the words found marked and, for a hit outside the

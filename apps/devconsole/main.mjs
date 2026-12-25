@@ -937,14 +937,15 @@ let typeTimer = 0;
 /** The name being typed for a view that is about to be saved, per app (not data: gone with the page). */
 const viewNames = new Map();
 
-/* What is being typed into an item edited in place (a rule), kept across draws like the search: the fields are drawn
-   again with every answer. It is sent a moment after the last key, and always before any other command (`run`), so the
-   shell holds it (and keeps it on axHub) and nothing typed is lost to a press, a lost connection or a reload. */
+/* What is being typed into an item edited in place (a rule) or into a form (a new rule), kept across draws like the
+   search: the fields are drawn again with every answer. It is sent a moment after the last key, and always before any
+   other command (`run`), so the shell holds it (and keeps it on axHub) and nothing typed is lost to a press, a lost
+   connection or a reload. `command` is the app's command that takes it (`edit.type`, `new.type`). */
 let editTyping = null;
 let editTimer = 0;
 const EDIT_FLUSH = 'page:edit-flush';
-function typeEdit(app, id, field, value) {
-  if (!editTyping || editTyping.app !== app || editTyping.id !== id) editTyping = { app, id, values: {}, sent: {}, waiting: false, flying: false };
+function typeEdit(app, id, field, value, command = 'edit.type') {
+  if (!editTyping || editTyping.app !== app || editTyping.id !== id) editTyping = { app, id, command, values: {}, sent: {}, waiting: false, flying: false };
   editTyping.values[field] = value;
   editTyping.waiting = true;
   clearTimeout(editTimer);
@@ -962,7 +963,7 @@ async function flushEdit() {
   clearTimeout(editTimer);
   t.waiting = false; t.flying = true;
   const values = { ...t.values };
-  const r = await ask('api/shell/run', { command: `${t.app}.edit.type`, args: values });
+  const r = await ask('api/shell/run', { command: `${t.app}.${t.command}`, args: values });
   t.flying = false;
   if (r.ok) t.sent = values;
   else if (r.away) { t.waiting = true; clearTimeout(editTimer); editTimer = setTimeout(sendEdit, 2000); }
@@ -973,8 +974,44 @@ async function flushEdit() {
 window.addEventListener('pagehide', () => {
   const t = editTyping;
   if (!t?.waiting) return;
-  try { void fetch('api/shell/run', { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ command: `${t.app}.edit.type`, args: t.values }) }); } catch { /* the shell kept all but the last moment */ }
+  try { void fetch('api/shell/run', { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ command: `${t.app}.${t.command}`, args: t.values }) }); } catch { /* the shell kept all but the last moment */ }
 });
+/* ---- a file in, a file out: a picked file is read here and handed to the app's command, which shows what it would
+   change before anything is brought in; an export is the command's answer, saved by the browser as a download ---- */
+
+const FILE_MAX = 2_000_000;
+/** Open the file picker for a JSON file and run `action` with what it holds (`file`) and its name. */
+function pickFile(action) {
+  const input = el('input', '', { type: 'file', accept: '.json,application/json', 'aria-label': action.label, tabindex: '-1', hidden: '' });
+  input.addEventListener('click', (e) => e.stopPropagation());
+  input.addEventListener('change', async () => {
+    const f = input.files?.[0];
+    input.remove();
+    if (!f) return;
+    if (f.size > FILE_MAX) { toast(`"${f.name}" is too big to be a rules file (2 MB at most). Pick one that Export made.`); return; }
+    let doc = null;
+    try { doc = JSON.parse(await f.text()); } catch { toast(`"${f.name}" could not be read as a rules file. Pick one that Export made.`); return; }
+    // what is not a document at all is still looked at by the app, which says what is wrong with it
+    const file = doc && typeof doc === 'object' && !Array.isArray(doc) ? doc : {};
+    whenFree(() => { void run(action.command, { ...action.args, file, name: f.name }); });
+  });
+  document.body.append(input);
+  input.click();
+}
+/** Run an export command and hand its file to the browser as a download. */
+async function saveFile(action) {
+  const r = await ask('api/shell/run', { command: action.command, args: action.args ?? {} });
+  if (!r.ok || !r.file) { toast(r.away ? 'The shell did not answer, so nothing was exported. Try it again in a moment.' : r.message || 'That could not be exported.'); return; }
+  const name = typeof r.name === 'string' && r.name ? r.name : 'export.json';
+  const url = URL.createObjectURL(new Blob([`${JSON.stringify(r.file, null, 2)}\n`], { type: 'application/json' }));
+  const a = el('a', '', { href: url, download: name, hidden: '' });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  toast(`${r.said ?? 'Exported.'} Saved as ${name}.`, 'success');
+}
+
 /** Long lists of the opened item that were unfolded ("Show all"), until the page goes (not data). */
 const unfoldedLists = new Set();
 
@@ -1435,6 +1472,12 @@ function drawPanes(w, screen, commands) {
       // the last change can be taken back from here: it says what goes back
       list.undo && cmd(list.undo.command) ? (() => { const b = el('button', 'fx-btn fx-btn--ghost fx-btn--sm', { type: 'button', 'data-axf-target': at('button', 'undo'), 'data-axf-command': cmd(list.undo.command).id, title: list.undo.label, 'aria-label': list.undo.label }, words('Undo'));
         b.addEventListener('click', (e) => { e.stopPropagation(); void run(cmd(list.undo.command).id, list.undo.args ?? {}, false, true); }); return b; })() : null,
+      // a new rule: the form opens where an opened rule would be (one started and not saved comes back)
+      list.add && cmd(list.add.command) ? (() => {
+        const b = commandButton(cmd(list.add.command), list.add.args ?? {}, `fx-btn fx-btn--sm${list.add.waiting ? '' : ' fx-btn--primary'}`, { address: at('button', 'new-rule'), label: list.add.label, title: list.add.title ?? list.add.label }, words(list.add.label));
+        b.addEventListener('click', () => { focusNext = at('field', 'new-title'); }, true);
+        return b;
+      })() : null,
       heightTool, showFilters, foldList, L.mode === 'columns' && L.open && !L.detail.shown ? tool('layout.unfold', { part: 'rule' }, null, 'Show the opened rule', { address: 'unfold-rule', text: 'Show rule' }) : null)),
     ...(S && !searchOnSide ? [searchBox()] : []),
     // the filters in use stay in sight above the list: a chip each (a press takes that one off), and all off at once
@@ -1452,7 +1495,27 @@ function drawPanes(w, screen, commands) {
   // axf-asset: page:rules.rule
   const D = screen.rule ?? null;
   const E = D?.edit ?? null;
-  if (!E && editTyping?.app === app) editTyping = null;
+  // the new rule's form, where an opened rule would be (and, with it, a file being looked at before it is brought in)
+  const A = screen.adding ?? null;
+  const NEW_FORM = 'new';
+  if (editTyping?.app === app && !(E && editTyping.id === rule?.id) && !(A && editTyping.id === NEW_FORM)) editTyping = null;
+  /** What a field shows: what is being typed wins over what the shell last heard, until the shell's answer is about something else. */
+  const typedValue = (id, field, server) => {
+    const t = editTyping?.app === app && editTyping.id === id ? editTyping : null;
+    if (!t || !(field in t.values)) return server;
+    if (t.waiting || t.flying || t.sent[field] === server || t.values[field] === server) return t.values[field];
+    delete t.values[field];
+    return server;
+  };
+  /** One side of a part that differs: the left side shows what went, the right side what is new; what stayed is plain on both. */
+  const diffCell = (f, side) => {
+    const node = el('div', 'fx-panes__cmpcell', { 'data-side': side });
+    if (!f.parts) { node.append(f[side] ? el(side === 'a' ? 'del' : 'ins', `fx-diff fx-diff--${side === 'a' ? 'gone' : 'new'}`, {}, f[side]) : el('span', 'fx-panes__none', {}, 'Nothing')); return node; }
+    const mine = f.parts.filter((x) => x.t === 'same' || x.t === (side === 'a' ? 'gone' : 'new'));
+    if (!mine.some((x) => x.text.trim())) { node.append(el('span', 'fx-panes__none', {}, 'Nothing')); return node; }
+    for (const x of mine) node.append(x.t === 'same' ? x.text : el(x.t === 'gone' ? 'del' : 'ins', `fx-diff fx-diff--${x.t}`, {}, x.text));
+    return node;
+  };
   const whenFull = (t) => { const d = new Date(t); return !t || Number.isNaN(d.getTime()) ? '' : d.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); };
   const time = (t) => (whenFull(t) ? el('time', 'fx-panes__when', { datetime: t }, whenFull(t)) : null);
   // a press that asks first (`confirm`): the first press says what it does and arms it, the second sends it
@@ -1574,15 +1637,6 @@ function drawPanes(w, screen, commands) {
       select.addEventListener('change', (e) => { e.stopPropagation(); void run(cmd('compare').id, { ...C.pick.args, a: side === 'a' ? Number(select.value) : C.a.v, b: side === 'b' ? Number(select.value) : C.b.v }); });
       return select;
     };
-    // the left side shows what went, the right side what is new; what stayed is plain on both
-    const cell = (f, side) => {
-      const node = el('div', 'fx-panes__cmpcell', { 'data-side': side });
-      if (!f.parts) { node.append(f[side] ? el(side === 'a' ? 'del' : 'ins', `fx-diff fx-diff--${side === 'a' ? 'gone' : 'new'}`, {}, f[side]) : el('span', 'fx-panes__none', {}, 'Nothing')); return node; }
-      const mine = f.parts.filter((x) => x.t === 'same' || x.t === (side === 'a' ? 'gone' : 'new'));
-      if (!mine.some((x) => x.text.trim())) { node.append(el('span', 'fx-panes__none', {}, 'Nothing')); return node; }
-      for (const x of mine) node.append(x.t === 'same' ? x.text : el(x.t === 'gone' ? 'del' : 'ins', `fx-diff fx-diff--${x.t}`, {}, x.text));
-      return node;
-    };
     return el('section', 'fx-panes__cmp', { 'aria-label': 'Two versions side by side', 'data-axf-target': at('part', 'rule-compare') },
       el('div', 'fx-panes__cmphead', {}, el('h4', 'fx-panes__sechead', {}, 'Two versions side by side'),
         el('div', 'fx-panes__tools', { role: 'toolbar', 'aria-label': 'Comparison', 'data-axf-toolbar': `${app}-comparison` },
@@ -1592,7 +1646,7 @@ function drawPanes(w, screen, commands) {
       el('div', 'fx-panes__cmpgrid', {},
         el('div', 'fx-panes__cmpside', {}, words('Older', 'fx-panes__label'), pick('a', 'The older version')),
         el('div', 'fx-panes__cmpside', {}, words('Newer', 'fx-panes__label'), pick('b', 'The newer version')),
-        ...C.fields.flatMap((f) => [el('h5', 'fx-panes__cmplabel', {}, f.label), cell(f, 'a'), cell(f, 'b')])),
+        ...C.fields.flatMap((f) => [el('h5', 'fx-panes__cmplabel', {}, f.label), diffCell(f, 'a'), diffCell(f, 'b')])),
       ...(C.fields.length && C.same > 0 ? [el('p', 'fx-panes__none', {}, 'Everything else is the same in both.')] : []));
   };
 
@@ -1632,14 +1686,7 @@ function drawPanes(w, screen, commands) {
   // ---- editing it in place
   let saveButton = null;
   const editing = () => {
-    const typed = (field, server) => {
-      const t = editTyping?.app === app && editTyping.id === rule.id ? editTyping : null;
-      if (!t || !(field in t.values)) return server;
-      if (t.waiting || t.flying || t.sent[field] === server || t.values[field] === server) return t.values[field];
-      delete t.values[field];
-      return server;
-    };
-    const values = Object.fromEntries(['title', 'text', 'why', 'good', 'bad', 'fix'].map((k) => [k, typed(k, E.fields[k] ?? '')]));
+    const values = Object.fromEntries(['title', 'text', 'why', 'good', 'bad', 'fix'].map((k) => [k, typedValue(rule.id, k, E.fields[k] ?? '')]));
     // what a build will read follows the typing at once (the shell says the same a moment later)
     const readsOf = () => `${values.title.trim()}: ${values.text}`;
     const preview = el('p', 'fx-panes__reads', { 'aria-live': 'polite' }, readsOf());
@@ -1694,11 +1741,138 @@ function drawPanes(w, screen, commands) {
       el('span', 'fx-panes__editacts', {}, ...buttons));
   };
 
+  // ---- adding a rule: one short form (its name, what it says, why, what it applies to, the state it starts in), what
+  // a build will read beside it as it is typed, and under it what it runs into (a rule that says the same or the
+  // opposite, a parked plan that goes against it), each with its link. Save and Discard stay under the part. Import
+  // and Export are in its tools; a picked file is shown here first: what it would add and change, then yes or no.
+  // axf-asset: page:rules.new
+  const addForm = () => {
+    const values = Object.fromEntries(A.parts.map((p0) => [p0.id, typedValue(NEW_FORM, p0.id, A.fields[p0.id] ?? '')]));
+    const readsOf = () => `${values.title.trim()}: ${values.text}`;
+    const preview = el('p', 'fx-panes__reads', { 'aria-live': 'polite' }, readsOf());
+    const field = (p0) => {
+      const fid = `axf-rule-${app}-new-${p0.id}`;
+      const common = { id: fid, 'data-axf-target': at('field', `new-${p0.id}`), 'data-axf-command': cmd(A.type.command)?.id, 'aria-describedby': `${fid}-hint`, maxlength: String(p0.max), autocomplete: 'off' };
+      const input = p0.lines === 1 ? el('input', 'fx-input fx-field__input', { ...common, type: 'text', value: values[p0.id] }) : el('textarea', 'fx-input fx-field__input fx-panes__area', { ...common, rows: String(p0.lines) });
+      if (p0.lines !== 1) input.value = values[p0.id];
+      input.disabled = !cmd(A.type.command);
+      input.addEventListener('click', (e) => e.stopPropagation());
+      input.addEventListener('input', () => {
+        values[p0.id] = input.value;
+        typeEdit(app, NEW_FORM, p0.id, input.value, A.type.command);
+        if (p0.id === 'title' || p0.id === 'text') preview.textContent = readsOf();
+        if (saveButton) saveButton.disabled = !cmd(A.save.command) || !values.title.trim() || !values.text.trim();
+      });
+      input.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveButton?.click(); }
+      });
+      return el('div', 'fx-field', {}, el('label', 'fx-field__label', { for: fid }, p0.label), input, el('p', 'fx-field__hint', { id: `${fid}-hint` }, p0.hint));
+    };
+    const byId = (id) => A.parts.find((p0) => p0.id === id);
+    const upper = (t) => (t ? `${t[0].toUpperCase()}${t.slice(1)}` : '');
+    // the state it starts in: the three states as in an opened rule, each with its word, its colour and what it does
+    const starts = el('div', 'fx-panes__states', { role: 'radiogroup', 'aria-label': 'It starts', 'data-axf-target': at('part', 'new-state') },
+      ...A.states.map((o) => {
+        const command = cmd(o.command);
+        const b = el('button', `fx-panes__stateopt${o.on ? ' is-on' : ''}`, { type: 'button', role: 'radio', 'aria-checked': String(Boolean(o.on)), 'data-state': o.id, 'data-axf-target': at('button', `new-state-${o.id}`), 'data-axf-command': command?.id,
+          'aria-label': `${o.label}: ${o.does}${o.on ? '. It starts in this state' : ''}`, title: o.on ? `It starts ${o.label}` : `Start it ${o.label}: ${o.does}` },
+          el('span', 'fx-panes__state fx-panes__state--word', { 'data-state': o.id }, o.label), el('span', 'fx-panes__does', {}, `${upper(o.does)}.`));
+        if (o.on) b.setAttribute('aria-disabled', 'true');
+        else if (!command) b.disabled = true;
+        else b.addEventListener('click', (e) => { e.stopPropagation(); focusNext = at('button', `new-state-${o.id}`); void run(command.id, o.args); });
+        return b;
+      }));
+    // what it runs into, as it is typed: the words, what the other one says, and the press (or link) that opens it
+    const warning = (w0) => el('li', 'fx-panes__event', { 'data-kind': w0.kind },
+      el('span', 'fx-panes__eventmain', {}, words(w0.words, 'fx-text fx-text--strong')),
+      ...(w0.detail ? [el('span', 'fx-panes__eventnote', {}, w0.detail)] : []),
+      ...(w0.link ? [el('span', 'fx-panes__eventacts', {}, w0.link.url
+        ? (() => { const a = el('a', 'fx-link fx-text fx-text--sm', { href: w0.link.url, target: '_blank', rel: 'noopener noreferrer', 'data-axf-target': at('link', `new-warning-${w0.id}`), title: w0.link.label }, 'Open the plan'); a.addEventListener('click', (e) => e.stopPropagation()); return a; })()
+        : commandButton(cmd(w0.link.command), w0.link.args, 'fx-btn fx-btn--ghost fx-btn--sm', { address: at('button', `new-warning-${w0.id}`), label: w0.link.label, title: `${w0.link.label}. What you typed is kept` }, words(w0.link.label)))] : []));
+    return [
+      el('header', 'fx-panes__dochead', {}, el('p', 'fx-panes__docmeta', {}, A.spoken ? 'This is what was heard. Change anything, then save it. Nothing changes for a build until it is saved.' : 'Nothing changes for a build until it is saved.')),
+      el('div', 'fx-panes__editmain', {},
+        el('div', 'fx-panes__editfields', {}, field(byId('title')), field(byId('text'))),
+        el('aside', 'fx-panes__preview', { 'aria-label': 'What a build will read', 'data-axf-target': at('part', 'new-preview') },
+          el('h4', 'fx-panes__sechead', {}, 'What a build will read'), preview, el('p', 'fx-panes__none', {}, A.readsNote))),
+      field(byId('why')),
+      el('div', 'fx-field', { role: 'group', 'aria-label': 'Applies to' }, el('span', 'fx-field__label', {}, 'Applies to'),
+        el('div', 'fx-panes__scopes', {}, ...A.scopes.map((sc) => {
+          const b = commandButton(cmd(sc.command), sc.args, `fx-chip${sc.on ? ' is-on' : ''}`, { address: at('chip', `new-scope-${sc.id}`), label: `${sc.label}${sc.on ? ', on' : ''}`, title: sc.on ? `Take ${sc.label.toLowerCase()} off` : `Add ${sc.label.toLowerCase()}`, pressed: Boolean(sc.on) }, words(sc.label, 'fx-panes__chiptext'));
+          b.addEventListener('click', () => { focusNext = at('chip', `new-scope-${sc.id}`); }, true);
+          return b;
+        }))),
+      el('div', 'fx-field', {}, el('span', 'fx-field__label', {}, 'It starts'), starts),
+      sec('new-warnings', 'Before you save', ...(A.warnings.length
+        ? [el('ul', 'fx-panes__warn fx-panes__events', { 'aria-label': 'What it runs into', 'aria-live': 'polite' }, ...A.warnings.map(warning)), none(A.warningsNote)]
+        : [el('p', 'fx-panes__none', { role: 'status' }, A.warningsNote)])),
+      none(A.later),
+    ];
+  };
+  const addBar = () => {
+    const typedNow = editTyping?.app === app && editTyping.id === NEW_FORM && (editTyping.waiting || editTyping.flying);
+    const cancel = pressButton(A.cancel, at('button', 'new-discard'), 'fx-btn', { say: Boolean(A.cancel.confirm), focus: at('button', 'new-rule') });
+    saveButton = pressButton(A.save, at('button', 'new-save'), 'fx-btn fx-btn--primary', { title: 'Save the rule (Ctrl + Enter)' });
+    // a key typed since the shell last answered may already have made it worth saving
+    if (typedNow) saveButton.disabled = !cmd(A.save.command);
+    return el('div', 'fx-panes__editbar', { role: 'toolbar', 'aria-label': 'Save or discard the new rule', 'data-axf-toolbar': `${app}-new-rule`, 'data-axf-target': at('part', 'new-bar') },
+      el('span', 'fx-panes__editsay fx-text fx-text--sm', { role: 'status', 'data-problem': A.typed && A.problems.length ? '' : undefined }, A.words),
+      el('span', 'fx-panes__editacts', {}, cancel, saveButton));
+  };
+  // a file being looked at: what is wrong with it, the rules it would add, the rules it would change (now beside what
+  // the file says, the differences marked); nothing is brought in before the yes under it
+  const importLook = (I) => [
+    el('header', 'fx-panes__dochead', {}, el('h3', 'fx-heading fx-heading--2', {}, I.name), el('p', 'fx-panes__docmeta', { role: 'status' }, I.words)),
+    ...(I.problems.length ? [sec('import-problems', 'What is wrong with it', el('ul', 'fx-panes__warn', { 'aria-label': 'What is wrong with this file' }, ...I.problems.slice(0, 20).map((x) => el('li', 'fx-text fx-text--sm', {}, x))),
+      ...(I.problems.length > 20 ? [none(`And ${I.problems.length - 20} more.`)] : []), none('Pick a file that Export made, or put these right in the file and pick it again.'))] : []),
+    ...(I.add.length ? [sec('import-add', `New: ${I.add.length}`, ...folded('import-add', I.add, (x) => el('li', 'fx-panes__event', {},
+      el('span', 'fx-panes__eventmain', {}, words(x.title, 'fx-text fx-text--strong')),
+      el('span', 'fx-panes__eventmeta', {}, words(`${x.stateLabel} · ${x.applies}`, 'fx-panes__when')),
+      el('span', 'fx-panes__eventnote', {}, x.text)), 'Rules it would add'))] : []),
+    ...(I.change.length ? [sec('import-change', `Changed: ${I.change.length}`, ...folded('import-change', I.change, (c) => el('li', 'fx-panes__event', {},
+      el('span', 'fx-panes__eventmain', {}, words(c.number ? `Rule ${c.number}, ${c.title}` : c.title, 'fx-text fx-text--strong')),
+      el('span', 'fx-panes__eventmeta', {}, words(c.what, 'fx-panes__when')),
+      el('div', 'fx-panes__eventnote fx-panes__cmpgrid', {},
+        el('div', 'fx-panes__cmpside', {}, words('Now', 'fx-panes__label')), el('div', 'fx-panes__cmpside', {}, words('In the file', 'fx-panes__label')),
+        ...c.fields.flatMap((f) => [el('h5', 'fx-panes__cmplabel', {}, f.label), diffCell(f, 'a'), diffCell(f, 'b')])),
+      ...(c.link ? [el('span', 'fx-panes__eventacts', {}, commandButton(cmd(c.link.command), c.link.args, 'fx-btn fx-btn--ghost fx-btn--sm', { address: at('button', `import-open-${c.id}`), label: c.link.label, title: `${c.link.label}. The file stays picked` }, words(c.link.label)))] : [])), 'Rules it would change'))] : []),
+    ...(I.same && (I.add.length || I.change.length) ? [none(`${I.same} ${I.same === 1 ? 'rule is' : 'rules are'} the same in the file and here.`)] : []),
+  ];
+  const importBar = (I) => el('div', 'fx-panes__editbar', { role: 'toolbar', 'aria-label': 'Bring the file in, or not', 'data-axf-toolbar': `${app}-import`, 'data-axf-target': at('part', 'import-bar') },
+    el('span', 'fx-panes__editsay fx-text fx-text--sm', { 'data-problem': I.problems.length ? '' : undefined }, I.problems.length ? 'This file cannot be brought in.' : I.apply.disabled ? 'Nothing would change.' : 'Nothing has changed yet.'),
+    el('span', 'fx-panes__editacts', {},
+      pressButton(I.cancel, at('button', 'import-cancel'), 'fx-btn', { say: false }),
+      pressButton(I.apply, at('button', 'import-apply'), 'fx-btn fx-btn--primary')));
+  const fileTool = (action, id, title, press) => {
+    const command = cmd(action.command);
+    const b = el('button', 'fx-btn fx-btn--ghost fx-btn--sm', { type: 'button', 'data-axf-target': at('button', id), 'data-axf-command': command?.id, title, 'aria-label': title }, words(action.label));
+    b.disabled = !command;
+    if (command) b.addEventListener('click', (e) => { e.stopPropagation(); press({ ...action, command: command.id }); });
+    return b;
+  };
+  const addPart = () => {
+    const I = A.importing;
+    const title = I ? 'Import rules' : 'New rule';
+    const node = part('detail', title, L.mode === 'columns' ? L.detail.width : 0,
+      head(title, 'h2', tools('New rule tools',
+        fileTool(A.file.import, 'import', 'Import rules from a file: you are shown what it would change first', pickFile),
+        fileTool(A.file.export, 'export', 'Export every rule as a file', (a) => { void saveFile(a); }),
+        L.mode === 'pages' ? null : (L.list.shown ? null : tool('layout.unfold', { part: 'list' }, null, 'Bring the list back', { address: 'unfold-list', text: 'Show list' })),
+        L.mode === 'pages' ? null : tool('layout.fold', { part: 'rule' }, null, 'Fold the new rule away', { address: 'fold-rule', text: 'Fold' }),
+        L.mode === 'pages' ? null : tool('back', {}, 'x', I ? 'Close' : 'Close the new rule: what is typed is kept'))),
+      el('div', 'fx-panes__body', {}, el('article', 'fx-panes__doc is-editing', { 'data-axf-asset': 'page:rules.new', 'data-new': I ? 'import' : 'form' }, ...(I ? importLook(I) : addForm()))),
+      I ? importBar(I) : addBar());
+    node.setAttribute('data-axf-item', I ? 'import' : 'new');
+    return node;
+  };
+
   const stepButton = (st, id, text) => (cmd('show') ? (() => {
     const b = commandButton(st ? cmd('show') : null, st?.args ?? {}, 'fx-btn fx-btn--ghost fx-btn--sm', { address: at('button', `rule-${id}`), label: st?.label ?? `No ${id} rule in this list`, title: st?.label ?? `No ${id} rule in this list` }, words(text));
     return b;
   })() : null);
   const detailPart = () => {
+    if (A) return addPart();
     const node = part('detail', rule ? `Rule ${rule.number}` : 'Rule', L.mode === 'columns' ? L.detail.width : 0,
       head(rule ? `Rule ${rule.number}${D.step?.of > 1 ? ` · ${D.step.words}` : ''}` : 'Rule', 'h2', tools('Rule tools',
         rule ? stepButton(D.step?.previous, 'previous', 'Previous') : null,

@@ -13,6 +13,9 @@
  *     without the question
  *   - delete, undo, copy, move, history, compare, going back to a version, results, warnings, proposals, export,
  *     import or the saved views do not do what they say
+ *   - the New rule form lacks a part, loses what was typed (a restart included), does not warn while it is typed
+ *     about a rule that says the same or the opposite or a parked plan that goes against it (each with its link),
+ *     saves a spoken rule before it was read back, or brings a file in before what it would change was shown
  *   - the opened rule lacks a part (state and switch, what it says, why, the examples, the fix, its checks, the
  *     builds with their links, who changed what), next and previous leave the list as shown, two versions are not
  *     put side by side with what differs, or an older one cannot be restored
@@ -252,7 +255,7 @@ async function main() {
   check('an import first shows what would change, and changes nothing', look.ok && look.applied === false && look.add.length === 1 && look.change.length === 1 && /would bring in 1 new rule, 1 rule changed/.test(look.said) && !(await rows()).some((r) => r.id === 'from-a-file'), look.said);
   const brought = await run('import', { file, apply: true });
   check('with apply it is brought in; nothing is deleted', brought.ok && brought.applied && (await rows()).some((r) => r.id === 'from-a-file') && (await rows()).length === out.file.rules.length + 1);
-  check('a file that is not a rules file is refused with why', /cannot be brought in/.test((await run('import', { file: { rules: 1 } })).said) && (await say('import the rules')).code === 'invalid');
+  check('a file that is not a rules file is refused with why', /cannot be brought in/.test((await run('import', { file: { rules: 1 } })).said) && (await run('import', { file: 'rules' })).ok && (await run('back')).said !== undefined);
   await run('find', { search: 'credentials' });
   const kept = await say('save this view as credentials');
   check('"save this view as …" keeps the search and filters under a name', kept.ok && kept.view.id === 'credentials' && kept.view.filter.search === 'credentials' && (await run('views')).views.some((v: any) => v.id === 'credentials'));
@@ -378,6 +381,7 @@ async function main() {
   const tall = await say('comfortable rule rows');
   check('"comfortable rule rows" picks the taller rows, kept as its setting', tall.ok && tall.command === 'rules.rows.height' && tall.rowHeight === 'comfortable' && (await run('open')).rowHeight === 'comfortable' && (await run('open')).heights.options.find((h: any) => h.on).id === 'comfortable', tall.said ?? tall.message);
   check('and back to compact; the screen gives the two heights to pick from', (await run('rows.height', { height: 'compact' })).rowHeight === 'compact' && JSON.stringify((await run('open')).heights.options.map((h: any) => h.id)) === JSON.stringify(['compact', 'comfortable']) && (await shell.run('rules.settings.reset', {})).ok);
+  await run('back');
   check('how much of a row fits follows the list\'s width: wide on a laptop, narrow on a phone', (await run('screen', { width: 1440 })).fit === 'wide' && (await run('screen', { width: 390 })).fit === 'narrow');
 
   /* ---------------------------------------------------------------- settings; the store away */
@@ -523,6 +527,134 @@ async function main() {
   down = false;
   check('with the rules store away the rule can be read and nothing can be changed', ro.ok && ro.readOnly === true && ro.toggle === null && ro.canEdit === false && ro.state.options.every((o: any) => o.disabled) && /cannot be reached/.test(ro.notice) && !noEdit.ok && /cannot be reached/.test(noEdit.message), noEdit);
   await run('back');
+
+  /* ---------------------------------------------------------------- adding a rule: the form, the warnings, voice, import and export */
+
+  {
+  await run('filter.clear');
+  await run('back');
+  const before = (await book.all()).rules.length;
+  const formScreen = async (width = 1440): Promise<any> => run('screen', { width });
+  check('the list has the press that starts a new rule', (await run('open')).add?.command === 'new' && (await run('open')).add.label === 'New rule');
+  const n0 = await say('new rule');
+  check('"new rule" opens the form and saves nothing', n0.ok && n0.command === 'rules.new' && n0.adding === true && n0.resumed === false && (await book.all()).rules.length === before, n0);
+  const s0 = await formScreen();
+  check('the form sits where an opened rule would be: beside the list on a computer', s0.adding && s0.rule === null && s0.layout.detail.shown && s0.layout.list.shown && s0.parts.detail.label === 'New rule', s0.layout);
+  check('on a phone it is its own page with a way back', (await formScreen(390)).layout.page === 'detail' && (await formScreen(390)).adding !== null);
+  check('one short form: name, what it says, why, what it applies to, the state it starts in', s0.adding.parts.map((x: any) => x.id).join() === 'title,text,why' && s0.adding.scopes.map((x: any) => x.id).join() === 'all,ui,app,plugin,server,data' && s0.adding.states.map((x: any) => x.id).join() === 'on,watch,off', s0.adding.parts);
+  check('it starts as its setting says (Watch), applies to everything, and says the rest comes after', s0.adding.states.find((x: any) => x.on).id === 'watch' && s0.adding.scopes.find((x: any) => x.on).id === 'all' && /added after/.test(s0.adding.later) && /Watch/.test(s0.adding.readsNote));
+  check('empty, it cannot be saved, and says so without shouting', s0.adding.save.disabled === true && s0.adding.words === 'Nothing typed yet.' && s0.adding.cancel.label === 'Close' && s0.adding.cancel.confirm === undefined && !(await run('save')).ok);
+  const t1 = await run('new.type', { title: 'Every app has a navigation menu' });
+  check('what is typed is kept, and what is still missing is said', t1.ok && t1.fields.title === 'Every app has a navigation menu' && t1.problems.join() === 'A rule needs what it says.' && (await book.all()).rules.length === before, t1);
+  const t2 = await run('new.type', { text: 'Every app always gets a navigation menu.', why: 'So nobody gets lost.' });
+  const s1 = (await formScreen()).adding;
+  check('what a build will read follows what is typed', t2.reads === 'Every app has a navigation menu: Every app always gets a navigation menu.' && s1.reads === t2.reads && s1.save.disabled === false);
+  const navRule = (await book.all()).rules.find((r: any) => /^No navigation menu/.test(r.title))!;
+  const opp = s1.warnings.find((w: any) => w.kind === 'opposite');
+  check('while he types it warns about a rule that says the opposite, with what that rule says and the press that opens it', opp && opp.rule === navRule.id && opp.words === `It says the opposite of rule ${navRule.order}, ${navRule.title}.` && /^That rule says: /.test(opp.detail) && opp.link.command === 'show' && opp.link.args.id === navRule.id && t2.warnings.length === s1.warnings.length, s1.warnings);
+  check('a warning does not stop a save: it says so', s1.save.disabled === false && /It can still be saved/.test(s1.words));
+  const scoped = await run('new.type', { scope: 'ui' });
+  const scoped2 = await run('new.type', { scope: 'plugin' });
+  check('what it applies to is picked one press at a time; everything stands alone', JSON.stringify(scoped.fields.appliesTo) === '["ui"]' && JSON.stringify(scoped2.fields.appliesTo) === '["ui","plugin"]' && JSON.stringify((await run('new.type', { scope: 'all' })).fields.appliesTo) === '["all"]' && (await run('new.type', { scope: 'nonsense' })).fields.appliesTo.join() === 'all');
+  check('the state it starts in is one press', (await run('new.type', { state: 'on' })).fields.state === 'on' && /starts On/.test((await formScreen()).adding.readsNote) && (await run('new.type', { state: 'watch' })).fields.state === 'watch');
+  check('what is typed is kept on axHub, not in the page', (await draftKeys()).join() === 'tables/drafts/0new.json' && (await run('open')).add.label === 'New rule (not saved)');
+
+  // a rule that says the same; a parked plan that goes against it, with its link
+  await run('new.type', { title: navRule.title, text: navRule.text });
+  const same = (await formScreen()).adding.warnings.find((w: any) => w.kind === 'same');
+  check('it warns about a rule that says the same', same && same.rule === navRule.id && same.words.startsWith('It says the same as rule') && same.link.args.id === navRule.id, (await formScreen()).adding.warnings);
+  await book.tellPlans('build studio', [{ id: 'p-old', title: 'Fix the Rules tab in the old console', text: 'This build changes the old console code: it fixes and redeploys the old console container so the tab loads.', url: 'https://devconsole.amberxai.com/plans/p-old' }]);
+  await run('new.type', { title: 'The old console is frozen', text: 'No build changes the old console code. No build redeploys the old console container.' });
+  const planWarn = (await formScreen()).adding.warnings.find((w: any) => w.kind === 'plan');
+  check('and about a parked plan that goes against it, with the link to that plan', planWarn && planWarn.plan === 'p-old' && /goes against it/.test(planWarn.words) && /^The plan says: /.test(planWarn.detail) && planWarn.link.url === 'https://devconsole.amberxai.com/plans/p-old', (await formScreen()).adding.warnings);
+  await book.tellPlans('build studio', []);
+
+  // leaving, a restart, and coming back: nothing typed is lost
+  await run('new.type', { title: 'Lists say how many', text: 'Every list says how many items it shows.', why: '' });
+  const toRule = await run('show', { id: navRule.id });
+  check('a warning\'s link opens that rule in the form\'s place; the form is kept', toRule.ok && (await formScreen()).adding === null && (await formScreen()).rule.rule.id === navRule.id && (await run('open')).add.waiting === true);
+  await run('back');
+  await loader.unload('rules'); await loader.load('rules');
+  const again0 = await say('new rule');
+  check('after a restart "new rule" brings back what was typed', again0.ok && again0.resumed === true && again0.fields.title === 'Lists say how many' && /is back: Lists say how many/.test(again0.said) && (await formScreen()).adding.fields.text === 'Every list says how many items it shows.', again0.said);
+  const backed = await run('back');
+  check('closing the form keeps it, and says so', /The new rule is kept/.test(backed.said) && (await formScreen()).adding === null && (await draftKeys()).length === 1);
+  await run('new');
+  const kept = (await formScreen()).adding;
+  check('typed, the press that drops it asks first (press again)', kept.cancel.label === 'Discard' && /Discard the new rule\?/.test(kept.cancel.confirm));
+  const savedForm = await run('save');
+  const afterSave = await formScreen();
+  check('Save saves it as typed, last in the list, with Undo; the saved rule opens in the form\'s place and nothing is left on axHub', savedForm.ok && savedForm.rule.title === 'Lists say how many' && savedForm.rule.state === 'watch' && savedForm.undo?.command === 'undo' && (await book.all()).rules.length === before + 1
+    && afterSave.adding === null && afterSave.rule?.rule.id === savedForm.added && (await draftKeys()).length === 0 && (await run('open')).add.label === 'New rule', savedForm.said);
+  check('undo takes the new rule back', (await say('undo the rule change')).ok && (await book.all()).rules.length === before);
+  await run('back');
+
+  // by voice: the same form, filled in from what is said, read back before it is saved
+  const v1 = await say('new rule lists say how many it says every list says how many items it shows');
+  const v1s = await formScreen();
+  check('a spoken rule fills the same form in and is read back; nothing is saved yet', v1.ok && v1.needsConfirm === true && v1s.adding.fields.title === 'Lists say how many' && v1s.adding.fields.text === 'Every list says how many items it shows.' && v1s.adding.spoken === true && /^New rule: Lists say how many\. It says: /.test(v1.said) && (await book.all()).rules.length === before, v1.said);
+  const v2 = await say('set the new rule\'s why to nobody should have to count');
+  check('"set the new rule\'s why to …" fills that part in and reads the whole rule back', v2.ok && v2.command === 'rules.new.type' && v2.fields.why === 'Nobody should have to count.' && / Why: Nobody should have to count\. It applies to everything and starts on Watch\./.test(v2.said), v2.said ?? v2.message);
+  const v3 = await say('set the new rule\'s applies to screens and plugins');
+  const v4 = await say('set the new rule\'s state to on');
+  check('what it applies to and the state it starts in are said the same way', v3.ok && v3.fields.appliesTo.join() === 'ui,plugin' && v4.ok && v4.fields.state === 'on' && /applies to screens, plugins and starts on\./.test(v4.said), `${v3.said ?? v3.message} | ${v4.said ?? v4.message}`);
+  check('a part that is not one is refused with the parts there are', (await say('set the new rule\'s colour to blue')).code === 'invalid');
+  const other = await say('new rule windows keep their size it says every window keeps its size');
+  check('a second spoken rule never writes over the one being written', !other.ok && other.code === 'invalid' && /already being written \("Lists say how many"\)/.test(other.message), other.message);
+  const v5 = await say('save the rule');
+  check('"save the rule" saves what was read back', v5.ok && v5.rule.title === 'Lists say how many' && v5.rule.state === 'on' && v5.rule.applies === 'screens, plugins' && (await book.all()).rules.find((r: any) => r.id === v5.added)!.why === 'Nobody should have to count.', v5.said);
+  await say('undo the rule change');
+  await run('back');
+
+  // going to the form with changes to a rule that are not saved is asked first
+  await run('show', { id: navRule.id });
+  await say('edit the rule');
+  await run('edit.type', { why: 'Half typed.' });
+  const heldNew = await say('new rule');
+  check('the form never takes the place of a rule with changes that are not saved without asking', heldNew.needsConfirm === true && heldNew.unsaved === navRule.id && (await formScreen()).adding === null);
+  const wentNew = await run('edit.cancel', { confirm: true });
+  check('discarded, the form opens', wentNew.ok && wentNew.adding === true && (await formScreen()).adding !== null, wentNew);
+  check('"discard the rule" with nothing typed just closes it', (await say('discard the rule')).ok && (await formScreen()).adding === null && (await formScreen()).layout.detail.shown === false);
+
+  // import and export are with the form: a file is looked at first
+  const exp = await run('export');
+  check('export answers the file, its name and how many rules it holds', exp.ok && exp.count === exp.file.rules.length && /^rules-\d{4}-\d\d-\d\d\.json$/.test(exp.name));
+  const viaVoice = await say('import the rules');
+  check('"import the rules" by voice puts the place to pick a file on the screen', viaVoice.ok && viaVoice.pick === true && /Pick the rules file/.test(viaVoice.said) && (await formScreen()).adding.file.import.command === 'import' && (await formScreen()).adding.importing === null, viaVoice.said ?? viaVoice.message);
+  const file2 = JSON.parse(JSON.stringify(exp.file));
+  file2.rules[0].why = 'A new why from a file.';
+  file2.rules[1].title = `${file2.rules[1].title} (from a file)`;
+  file2.rules.push({ id: 'picked-on-the-page', owner: 'framework', title: 'Brought in from a file', text: 'This rule came in from a file.', state: 'watch' });
+  const looked = await run('import', { file: file2, name: 'rules-test.json', show: true });
+  const lookScreen = (await formScreen()).adding.importing;
+  check('a picked file is looked at first: what it would add and change, on the screen, and nothing has changed', looked.ok && looked.applied === false && lookScreen && lookScreen.name === 'rules-test.json' && lookScreen.add.length === 1 && lookScreen.add[0].title === 'Brought in from a file' && lookScreen.change.length === 2
+    && lookScreen.change[0].fields[0].label === 'Why' && lookScreen.change[0].fields[0].b === 'A new why from a file.' && lookScreen.change[0].link.command === 'show' && lookScreen.same === exp.count - 2 && /would add 1 new rule and change 2 rules/.test(lookScreen.words) && /nothing has changed yet/.test(lookScreen.words)
+    && lookScreen.apply.label === 'Bring in 3 rules' && !lookScreen.apply.disabled && (await book.all()).rules.length === before && (await formScreen()).parts.detail.label === 'Import rules', lookScreen);
+  const cancelled = await say('cancel the import');
+  check('"cancel the import" drops the file: nothing was brought in', cancelled.ok && cancelled.changed === true && (await formScreen()).adding.importing === null && (await book.all()).rules.length === before && !(await say('bring the rules in')).ok);
+  await run('import', { file: { rules: 1 }, name: 'not-rules.json', show: true });
+  const badLook = (await formScreen()).adding.importing;
+  check('a file that is not a rules file says why, and cannot be brought in', badLook.problems.length === 1 && badLook.apply.disabled === true && badLook.cancel.label === 'Close' && /cannot be brought in/.test(badLook.words) && !(await run('import.apply')).ok);
+  await run('import.cancel');
+  await run('import', { file: exp.file, name: 'same.json', show: true });
+  check('a file that changes nothing says so', /nothing would change/.test((await formScreen()).adding.importing.words) && (await formScreen()).adding.importing.apply.disabled === true);
+  await run('import', { file: file2, name: 'rules-test.json', show: true });
+  const applied = await say('bring the rules in');
+  check('"bring the rules in" brings them in, says what changed, and comes with Undo', applied.ok && applied.command === 'rules.import.apply' && applied.applied === true && applied.undo?.command === 'undo' && /Imported: 1 new rule, 2 rules changed/.test(applied.said) && (await book.all()).rules.some((r: any) => r.id === 'picked-on-the-page')
+    && (await book.all()).rules.find((r: any) => r.id === file2.rules[0].id)!.why === 'A new why from a file.' && (await formScreen()).adding.importing === null && /^Undo: the import of 3 rules$/.test((await run('open')).undo.label), applied.said ?? applied.message);
+  const unImport = await say('undo the rule change');
+  check('one undo takes the whole import back', unImport.ok && unImport.undone.rules.length === 3 && /Took back the import: 3 rules/.test(unImport.said) && (await book.all()).rules.length === before && !(await book.all()).rules.some((r: any) => r.id === 'picked-on-the-page')
+    && (await book.all()).rules.find((r: any) => r.id === file2.rules[0].id)!.why === exp.file.rules[0].why, unImport.said);
+  await say('discard the rule').catch(() => undefined);
+  await run('back');
+
+  // the store away: nothing can be added
+  down = true;
+  const roList = await run('open');
+  const noNew = await say('new rule');
+  down = false;
+  check('with the rules store away the list has no New rule press and the form says why it cannot open', roList.add === null && !noNew.ok && /cannot be reached/.test(noNew.message), noNew.message);
+  }
 
   /* ---------------------------------------------------------------- only axHub; uninstalling leaves nothing */
 

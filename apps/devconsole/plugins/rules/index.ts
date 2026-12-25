@@ -10,13 +10,18 @@
  *
  *   see        open (the list, the one line that says how things stand, the counts each filter would leave),
  *              summary, find, show (one rule with its versions, results and warnings), unchecked, broken
- *   change     add (a spoken rule is read back, then `save` or `discard`), change, copy, move, on / watch / off,
- *              remove, undo (a deleted rule comes back whole), reset (back on the shipped default)
+ *   change     change, copy, move, on / watch / off, remove, undo (a deleted rule comes back whole), reset (back on the
+ *              shipped default)
+ *   adding     new (one short form where an opened rule would be: name, what it says, why, what it applies to, the
+ *              state it starts in), new.type (what is typed; what a build will read and the warnings follow it: a rule
+ *              that says the same or the opposite, a parked plan that goes against it, each with its link), add (a
+ *              spoken rule fills the same form in and is read back), then `save` or `discard`
  *   history    history, compare (two versions side by side), revert (go back to one), results (which builds passed,
  *              broke or would have broken it)
  *   warnings   rules that say the same or the opposite, and parked plans that go against a rule
  *   proposals  propose (anyone, a build too: it waits), proposals, accept / decline (his answer)
- *   file       export, import (a look at what would change first; `apply` brings it in)
+ *   file       export, import (a look at what it would add and change first, on the screen with the form; then
+ *              import.apply or import.cancel)
  *   views      views, view.save, view.delete (its own table on axHub)
  *   filters    search as it is typed, the filters with what each would leave, a chip per filter in use (all on `open`);
  *              by voice: filter.by, filter.off (one off), filter.clear (all off)
@@ -69,12 +74,11 @@ const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n ==
 const names = (rows: readonly Rule[], max = 5): string => rows.slice(0, max).map((r) => `${r.order}, ${r.title}`).join('; ') + (rows.length > max ? `; and ${rows.length - max} more` : '');
 const appliesWords = (r: Pick<Rule, 'appliesTo'>): string => r.appliesTo.map((s) => SCOPES[s] ?? s).join(', ');
 
-/* What the running plugin remembers between two presses; none of it is data: a rule read back and not saved yet, a
-   change waiting for "yes", and the filter last shown (so "save this view" knows which). Gone on a restart. */
-let draft: { rule: Json; at: number } | null = null;
+/* What the running plugin remembers between two presses; none of it is data: a change waiting for "yes", and the
+   filter last shown (so "save this view" knows which). Gone on a restart. */
 let pending: { command: 'off' | 'remove' | 'on' | 'selected.off' | 'selected.on' | 'edit.cancel'; id: string; at: number } | null = null;
 /* The rules the last press changed together (the ticked ones): one undo takes them all back. */
-let lastBulk: { ids: string[]; state: string } | null = null;
+let lastBulk: { ids: string[]; state: string; action: 'state' | 'imported' } | null = null;
 let lastFilter: Filter = {};
 let warned: { version: string; list: Json[] } | null = null;
 
@@ -350,7 +354,7 @@ function topOf(all: Listing) {
 /** What Undo would take back, in words: a state change says where the rule goes back to. */
 function undoLabel(e: Json): string {
   const was = isObj(e.before) ? str(e.before.state) : '';
-  if (e.action === 'state' && lastBulk && lastBulk.ids.includes(String(e.rule))) return `Undo: ${count(lastBulk.ids.length, 'rule')} turned ${stateWord(lastBulk.state)}`;
+  if (lastBulk && e.action === lastBulk.action && lastBulk.ids.includes(String(e.rule))) return e.action === 'imported' ? `Undo: the import of ${count(lastBulk.ids.length, 'rule')}` : `Undo: ${count(lastBulk.ids.length, 'rule')} turned ${stateWord(lastBulk.state)}`;
   if (e.action === 'state' && was) return `Undo: put "${String(e.title)}" back ${stateWord(was)}`;
   return `Undo: ${String(e.action)} "${String(e.title)}"`;
 }
@@ -406,10 +410,12 @@ const open: PluginRun = async (args, ctx) => {
     facets: facetsOf(all, filter), chips, clear: chips.length ? { args: {}, label: 'Clear all' } : null,
     views: views.map((v, i) => ({ ...v, count: all.also?.[i] ?? null, on: shownView?.id === v.id })),
     canSave: filtered && !shownView,
+    // the press that starts a new rule (or brings back the one started and not saved)
+    add: readOnly ? null : await (async () => { const waiting = await newWaiting(ctx); return { command: 'new', args: {}, label: waiting ? 'New rule (not saved)' : 'New rule', waiting, title: waiting ? 'Carry on with the new rule you started' : 'Write a new rule, or bring rules in from a file' }; })(),
     rowHeight: height,
     warnings: warnings.map((w) => ({ ...w, words: warningWords(w) })), proposalsWaiting: waiting,
     undo: undo ? { rule: undo.rule, title: undo.title, action: undo.action, at: undo.at, command: 'undo', args: {}, label: undoLabel(undo) } : null,
-    empty: all.rules.length ? null : filtered ? `No rule matches${filter.search ? ` "${filter.search}"` : ''}${chips.length > (filter.search ? 1 : 0) ? ' with these filters' : ''}. Take a filter off, or search for something else.` : 'There are no rules yet. Say "new rule", then what it says.',
+    empty: all.rules.length ? null : filtered ? `No rule matches${filter.search ? ` "${filter.search}"` : ''}${chips.length > (filter.search ? 1 : 0) ? ' with these filters' : ''}. Take a filter off, or search for something else.` : 'There are no rules yet. Press New rule, or say "new rule", then what it says.',
     said: filtered ? (all.rules.length ? `${count(all.rules.length, 'rule')} of ${all.total}: ${names(all.rules)}.` : 'No rule matches.') : `${top.line}${waiting ? ` ${count(waiting, 'proposed rule waits', 'proposed rules wait')} for your answer.` : ''}${warnings.length ? ` ${count(warnings.length, 'warning')}: say "which rules disagree".` : ''}`,
   };
 };
@@ -684,7 +690,7 @@ async function detailOf(ctx: PluginContext, d: { source: string; rule: Rule; ver
 }
 
 /** The rule a press or a phrase is about: the one named, else the one that is open. */
-const refOf = (args: Json, words?: string): Json => (str(args.id ?? args.rule ?? args.number) || str(words ?? args.words) || !opened ? args : { ...args, id: opened });
+const refOf = (args: Json, words?: string): Json => (str(args.id ?? args.rule ?? args.number) || str(words ?? args.words) || !opened || opened === NEW ? args : { ...args, id: opened });
 
 const show: PluginRun = async (args, ctx) => {
   const { rule, all } = await ruleOf(ctx, args);
@@ -709,7 +715,7 @@ const show: PluginRun = async (args, ctx) => {
 
 /** The rule after (or before) the open one, without going back to the list. */
 const step = (dir: 1 | -1): PluginRun => async (_args, ctx) => {
-  if (!opened) throw fail('invalid', 'No rule is open. Say "show rule" and its number.');
+  if (!opened || opened === NEW) throw fail('invalid', 'No rule is open. Say "show rule" and its number.');
   const all = await door<Listing>(ctx, 'list');
   const shownRows = Object.keys(lastFilter).length ? (await door<Listing>(ctx, 'list', { ...lastFilter })).rules : null;
   const n = neighboursOf(opened, shownRows, all);
@@ -721,7 +727,7 @@ const step = (dir: 1 | -1): PluginRun => async (_args, ctx) => {
 /* ---- editing in place ---- */
 
 /** Where a press that was held back for changes not saved goes once they are saved or discarded. */
-const LEAVE: Readonly<Record<string, () => PluginRun>> = Object.freeze({ show: () => show, edit: () => edit, compare: () => compare, back: () => close });
+const LEAVE: Readonly<Record<string, () => PluginRun>> = Object.freeze({ show: () => show, edit: () => edit, compare: () => compare, back: () => close, new: () => newRule, add: () => add, import: () => importRules });
 
 const FIELD_WORDS: Readonly<Record<string, TextField>> = Object.freeze({ name: 'title', title: 'title', text: 'text', 'what it says': 'text', says: 'text', why: 'why', reason: 'why', 'good example': 'good', good: 'good', 'bad example': 'bad', bad: 'bad', fix: 'fix', 'how to fix it': 'fix' });
 
@@ -829,51 +835,7 @@ const broken: PluginRun = async (_args, ctx) => {
 
 /* ------------------------------------------------------------------ change */
 
-/** What a new rule is made of, from a form (title, text, …) or from what was said (the first sentence is its name). */
-async function draftOf(ctx: PluginContext, args: Json): Promise<Json> {
-  const words = str(args.words);
-  let title = str(args.title); let text = str(args.text);
-  if (!title && !text && words) {
-    const cut = words.search(/[.:]\s|\s(?:it says|which says|that says|saying)\s/);
-    title = cap((cut > 0 ? words.slice(0, cut) : words.split(' ').slice(0, 8).join(' ')).trim());
-    text = cap((cut > 0 ? words.slice(cut).replace(/^[.:]\s|^\s(?:it says|which says|that says|saying)\s/, '') : words).trim());
-    // what was said comes without its full stop
-    if (text && !/[.!?]$/.test(text)) text += '.';
-  }
-  if (!title || !text) throw fail('invalid', 'A rule has a name and what it says. Say "new rule", then the rule.');
-  const state = str(args.state) || String(await setting(ctx, 'newState'));
-  return { title, text, why: str(args.why), appliesTo: Array.isArray(args.appliesTo) ? args.appliesTo : str(args.appliesTo) || 'all', state, ...(str(args.owner) ? { owner: str(args.owner) } : {}), ...(str(args.kind) ? { kind: str(args.kind) } : {}) };
-}
-
-async function saveRule(ctx: PluginContext, rule: Json) {
-  const made = (await door<{ rule: Rule }>(ctx, 'add', { rule })).rule;
-  draft = null; warned = null;
-  ctx.emit('rule.added', { id: made.id, title: made.title, state: made.state });
-  return { rule: rowOf(made), added: made.id, said: `Saved as rule ${made.order}, ${made.title}. It is ${made.stateLabel === 'Watch' ? 'on Watch: it says what it would stop and stops nothing yet' : made.stateLabel.toLowerCase()}. Say "undo the rule change" to take it back.` };
-}
-
-const add: PluginRun = async (args, ctx) => {
-  const rule = await draftOf(ctx, args);
-  const warnings = (await door<{ warnings: Json[] }>(ctx, 'warnings', { draft: { title: rule.title, text: rule.text } })).warnings.map((w) => ({ ...w, words: warningWords({ ...w, aTitle: w.a === '(draft)' ? rule.title : w.aTitle, bTitle: w.b === '(draft)' ? rule.title : w.bTitle }) }));
-  // a form sends its fields and is saved; a spoken rule is read back first, with what it would clash with
-  const spoken = !str(args.title) && !!str(args.words);
-  if (args.confirm === true || (!spoken && args.preview !== true) || (spoken && (await setting(ctx, 'readBack')) === false)) return { ...(await saveRule(ctx, rule)), warnings };
-  draft = { rule, at: Date.now() };
-  const warn = warnings.length ? ` Careful: ${warnings.map((w) => w.words).join('; ')}.` : '';
-  return { draft: rule, reads: `${String(rule.title)}: ${String(rule.text)}`, warnings, needsConfirm: true, said: `New rule: ${String(rule.title)}. It says: ${String(rule.text)} It applies to ${appliesWords({ appliesTo: [String(rule.appliesTo)] })} and starts ${rule.state === 'watch' ? 'on Watch' : String(rule.state)}.${warn} Say "save the rule" to keep it, or "discard the rule".` };
-};
-
-const save: PluginRun = async (_args, ctx) => {
-  if (!draft || Date.now() - draft.at > 10 * WAIT_MS) { draft = null; throw fail('not_available', 'No new rule is waiting to be saved. Say "new rule", then the rule.'); }
-  return saveRule(ctx, draft.rule);
-};
-
-const discard: PluginRun = async () => {
-  if (!draft) throw fail('not_available', 'No new rule is waiting.');
-  const title = String(draft.rule.title);
-  draft = null;
-  return { discarded: title, said: `Discarded "${title}". Nothing was saved.` };
-};
+/* (adding a rule: further down, after On, Watch and Off, whose words it uses) */
 
 const change: PluginRun = async (args, ctx) => {
   // by voice: "change rule 13 to say <text>", "rename rule 13 to <name>"
@@ -1048,6 +1010,300 @@ const keep: PluginRun = async () => {
   return { kept: true, was: p.command, said: p.command === 'selected.off' || p.command === 'selected.on' ? 'Left as they are: nothing was changed.' : 'Left as it is: nothing was changed.' };
 };
 
+/* ------------------------------------------------------------------ adding a rule */
+
+/*
+ * One short form: its name, what it says, why, what it applies to and the state it starts in. The rest (examples, how
+ * to fix it, its checks) is added after, in the opened rule. What a build will read follows what is typed, and so do
+ * the warnings: a rule that says the same, one that says the opposite, a parked plan that goes against it, each with
+ * its link. By voice the same form is filled in from what is said and read back; nothing is saved before "save the
+ * rule". What is typed is kept on axHub (its `drafts` table) until it is saved or discarded, so a restart or a lost
+ * connection loses nothing. Import and export sit with it: a file is looked at first (what it would add and change),
+ * and nothing is brought in before `import.apply`.
+ */
+/** Where the form sits on the screen (in place of an opened rule) and its row among the drafts: never a rule's id, those start with a letter. */
+const NEW = '0new';
+type RuleState = typeof STATES[number];
+interface NewFields { title: string; text: string; why: string; appliesTo: string[]; state: RuleState }
+interface ImportLook { add: Json[]; change: Array<{ id: string; title: string; fields: Array<{ field: string; a: unknown; b: unknown; parts?: Json[] }> }>; same: string[]; problems: string[]; applied: boolean }
+const NEW_PARTS: ReadonlyArray<{ id: 'title' | 'text' | 'why'; label: string; hint: string; lines: number; max: number }> = Object.freeze([
+  { id: 'title', label: 'Name', hint: 'Short, and said the same way everywhere.', lines: 1, max: TITLE_MAX },
+  { id: 'text', label: 'What it says', hint: 'In plain words: what a build must do.', lines: 5, max: TEXT_MAX },
+  { id: 'why', label: 'Why', hint: 'What goes wrong without it. It can be left for later.', lines: 3, max: TEXT_MAX },
+]);
+/** The rule being written (not data: what is typed is on axHub too), whether it was spoken, and the file being looked at. */
+let adding: { fields: NewFields; spoken: boolean } | null = null;
+let importing: { name: string; file: Json; look: ImportLook; version: string } | null = null;
+let newWarned: { key: string; at: number; list: Json[] } | null = null;
+
+const stateOf = (v: unknown, or: RuleState = 'watch'): RuleState => ((STATES as readonly string[]).includes(low(str(v))) ? low(str(v)) as RuleState : or);
+/** Scopes as they are typed or said ("screens and plugins", "ui"): the ones that are known; "everything" stands alone. */
+function scopesOf(v: unknown): string[] {
+  const said = (Array.isArray(v) ? v.map(str) : str(v).split(/,| and /)).map((x) => clean(x)).filter(Boolean);
+  const ids = said.map((w) => Object.keys(SCOPES).find((id) => id === w || SCOPES[id] === w || SCOPES[id] === `${w}s`) ?? '').filter(Boolean);
+  const out = [...new Set(ids)];
+  return !out.length || out.includes('all') ? ['all'] : out;
+}
+const readsOf = (f: Pick<NewFields, 'title' | 'text'>): string => `${f.title.trim()}: ${f.text}`;
+/** Something is typed that would be lost. */
+const typedNew = (f: NewFields): boolean => Boolean(f.title.trim() || f.text.trim() || f.why.trim());
+function newProblems(f: NewFields): string[] {
+  const out: string[] = [];
+  if (!f.title.trim()) out.push('A rule needs a name.');
+  if (f.title.trim().length > TITLE_MAX) out.push(`The name is at most ${TITLE_MAX} characters.`);
+  if (!f.text.trim()) out.push('A rule needs what it says.');
+  if (f.text.length > TEXT_MAX) out.push(`What it says is too long (at most ${TEXT_MAX} characters).`);
+  if (f.why.length > TEXT_MAX) out.push(`Why is too long (at most ${TEXT_MAX} characters).`);
+  return out;
+}
+
+/** The form: the one being written, else what was kept on axHub from before, else an empty one that starts as its setting says. */
+async function formOf(ctx: PluginContext): Promise<NonNullable<typeof adding>> {
+  if (adding) return adding;
+  const fields: NewFields = { title: '', text: '', why: '', appliesTo: ['all'], state: stateOf(await setting(ctx, 'newState')) };
+  if ((await draftsOf(ctx)).has(NEW)) {
+    try {
+      const v = await ctx.table(DRAFTS).get(NEW);
+      const f = isObj(v) && isObj(v.fields) ? v.fields : null;
+      if (f) Object.assign(fields, { title: str(f.title), text: String(f.text ?? ''), why: String(f.why ?? ''), appliesTo: scopesOf(f.appliesTo), state: stateOf(f.state, fields.state) });
+    } catch { /* axHub is away: an empty form */ }
+  }
+  adding = { fields, spoken: false };
+  return adding;
+}
+/** Keep what is typed on axHub; a form with nothing typed keeps nothing. */
+async function keepNew(ctx: PluginContext): Promise<void> {
+  const a = adding;
+  if (!a) return;
+  const ids = await draftsOf(ctx);
+  try {
+    if (typedNew(a.fields)) { await ctx.table(DRAFTS).put(NEW, { fields: a.fields, at: new Date().toISOString() }); ids.add(NEW); }
+    else if (ids.has(NEW)) { await ctx.table(DRAFTS).delete(NEW); ids.delete(NEW); }
+  } catch { /* axHub is away: what is typed is still kept here while the plugin runs */ }
+}
+/** A new rule is being written, here or kept on axHub from before. */
+async function newWaiting(ctx: PluginContext): Promise<boolean> {
+  return adding ? typedNew(adding.fields) : (await draftsOf(ctx)).has(NEW);
+}
+
+/**
+ * What the rule being typed runs into: a rule that says the same, one that says the opposite, a parked plan that goes
+ * against it. Each in words, with what the other one says and the press (or the link) that opens it.
+ */
+async function newWarnings(ctx: PluginContext, f: NewFields, all: Listing): Promise<Json[]> {
+  if (!f.title.trim() && !f.text.trim()) return [];
+  const key = JSON.stringify([all.version, f.title, f.text]);
+  if (newWarned && newWarned.key === key && Date.now() - newWarned.at < 30_000) return newWarned.list;
+  const D = '(draft)';
+  const raw = (await door<{ warnings: Json[] }>(ctx, 'warnings', { draft: { title: f.title, text: f.text } })).warnings;
+  const list = raw.map((w, i) => {
+    if (w.kind === 'plan') {
+      const url = /^https:\/\//.test(str(w.url)) ? str(w.url) : '';
+      return { id: `plan-${i}`, kind: 'plan', title: String(w.bTitle), plan: String(w.b), words: `The parked plan "${String(w.bTitle)}" goes against it.`, detail: `The plan says: ${String(w.against)}`,
+        link: url ? { url, label: `Open the plan ${String(w.bTitle)}` } : null, raw: w };
+    }
+    const mine = w.a === D;
+    const id = String(mine ? w.b : w.a); const title = String(mine ? w.bTitle : w.aTitle);
+    const rule = all.rules.find((r) => r.id === id);
+    const name = rule ? `rule ${rule.order}, ${title}` : `"${title}"`;
+    return { id: `${String(w.kind)}-${id}`, kind: w.kind, rule: id, title, words: w.kind === 'same' ? `It says the same as ${name}.` : `It says the opposite of ${name}.`,
+      detail: w.kind === 'same' ? (rule ? `That rule says: ${rule.text}` : '') : `That rule says: ${String(mine ? w.against : w.says)}`,
+      link: { command: 'show', args: { id }, label: rule ? `Open rule ${rule.order}` : 'Open that rule' }, raw: w };
+  });
+  newWarned = { key, at: Date.now(), list };
+  return list;
+}
+
+/** The form read out, as it would be saved. */
+const readBack = (f: NewFields, warn: string): string => `New rule: ${f.title.trim()}. It says: ${f.text}${f.why.trim() ? ` Why: ${f.why.trim()}` : ''} It applies to ${appliesWords(f)} and starts ${stateWord(f.state)}.${warn} Say "save the rule" to keep it, or "discard the rule".`;
+const START_NOTE: Readonly<Record<RuleState, string>> = Object.freeze({
+  on: 'It starts On: a build is given the name and what it says as soon as it is saved.',
+  watch: 'It starts on Watch: a build is not given it yet. Watch says what it would have stopped; turn it on when that looks right.',
+  off: 'It starts Off: a build is not given it until it is turned on.',
+});
+
+/** What a file would change, as the screen shows it before anything is brought in. Looked at again when the rules changed since. */
+async function importOf(ctx: PluginContext, all: Listing): Promise<Json | null> {
+  const im = importing;
+  if (!im) return null;
+  if (im.version !== all.version) {
+    try { im.look = await door<ImportLook>(ctx, 'import', { file: im.file, apply: false }); im.version = all.version; } catch { importing = null; return null; }
+  }
+  const look = im.look;
+  const n = look.add.length + look.change.length;
+  const bad = look.problems.length > 0;
+  return {
+    name: im.name, problems: look.problems.map(cap),
+    add: look.add.map((s) => ({ id: String(s.id), title: String(s.title), text: String(s.text ?? ''), stateLabel: valueWords('state', s.state, all.states), applies: valueWords('appliesTo', s.appliesTo) })),
+    change: look.change.map((c) => {
+      const rule = all.rules.find((r) => r.id === c.id);
+      return { id: c.id, title: c.title, number: rule?.order ?? null, link: rule ? { command: 'show', args: { id: c.id }, label: `Open rule ${rule.order}` } : null, what: labelsOf(c.fields.map((x) => x.field)),
+        fields: c.fields.map((x) => ({ field: x.field, label: FIELD_LABEL[x.field] ?? x.field, a: valueWords(x.field, x.a, all.states), b: valueWords(x.field, x.b, all.states), parts: x.parts ?? null })) };
+    }),
+    same: look.same.length,
+    words: bad ? `This file cannot be brought in. Nothing has changed.` : !n ? `Everything in this file is already here (${count(look.same.length, 'rule')}): nothing would change.`
+      : `This file would add ${count(look.add.length, 'new rule')} and change ${count(look.change.length, 'rule')}; ${look.same.length} ${look.same.length === 1 ? 'is' : 'are'} the same. Nothing is deleted, and nothing has changed yet.`,
+    apply: { command: 'import.apply', args: {}, label: `Bring in ${count(n, 'rule')}`, disabled: bad || !n },
+    cancel: { command: 'import.cancel', args: {}, label: bad || !n ? 'Close' : 'Cancel' },
+  };
+}
+
+/** The form as the screen draws it. */
+async function newOf(ctx: PluginContext, all: Listing) {
+  const a = await formOf(ctx);
+  const f = a.fields;
+  const problems = newProblems(f);
+  const typed = typedNew(f);
+  const warnings = await newWarnings(ctx, f, all);
+  return {
+    fields: f, typed, spoken: a.spoken,
+    parts: NEW_PARTS,
+    scopes: Object.keys(SCOPES).map((sc) => ({ id: sc, label: cap(SCOPES[sc]!), on: f.appliesTo.includes(sc), command: 'new.type', args: { scope: sc } })),
+    states: STATES.map((s) => ({ id: s, label: all.states[s]?.label ?? cap(s), does: all.states[s]?.does ?? DOES[s] ?? '', on: f.state === s, command: 'new.type', args: { state: s } })),
+    // exactly what a build will be given, as it is typed
+    reads: readsOf(f), readsNote: START_NOTE[f.state],
+    warnings: warnings.map(({ raw: _raw, ...w }) => w),
+    warningsNote: !f.title.trim() && !f.text.trim() ? 'A rule that says the same, one that says the opposite, and parked plans that go against it show here as you type.'
+      : warnings.length ? `${count(warnings.length, 'thing')} to look at first. It can still be saved.` : 'No rule says the same or the opposite, and no parked plan goes against it.',
+    problems, words: !typed ? 'Nothing typed yet.' : problems[0] ?? (warnings.length ? `${count(warnings.length, 'warning')}. It can still be saved.` : 'Ready to save.'),
+    later: 'Examples, how to fix it and its checks can be added after it is saved: open the rule and press Edit.',
+    type: { command: 'new.type', args: {} },
+    save: { command: 'save', args: {}, label: 'Save rule', disabled: problems.length > 0 },
+    cancel: typed ? { command: 'discard', args: {}, label: 'Discard', confirm: 'Discard the new rule? What you typed is lost.' } : { command: 'discard', args: {}, label: 'Close' },
+    // a rules file: picked on the page, looked at here first; the rules as a file
+    importing: await importOf(ctx, all),
+    file: { import: { command: 'import', args: { show: true }, label: 'Import' }, export: { command: 'export', args: {}, label: 'Export' } },
+  };
+}
+
+/** What a new rule is made of, from a form (title, text, …) or from what was said (the first sentence is its name). */
+async function draftOf(ctx: PluginContext, args: Json): Promise<Json> {
+  const words = str(args.words);
+  let title = str(args.title); let text = str(args.text);
+  if (!title && !text && words) {
+    const cut = words.search(/[.:]\s|\s(?:it says|which says|that says|saying)\s/);
+    title = cap((cut > 0 ? words.slice(0, cut) : words.split(' ').slice(0, 8).join(' ')).trim());
+    text = cap((cut > 0 ? words.slice(cut).replace(/^[.:]\s|^\s(?:it says|which says|that says|saying)\s/, '') : words).trim());
+    // what was said comes without its full stop
+    if (text && !/[.!?]$/.test(text)) text += '.';
+  }
+  if (!title || !text) throw fail('invalid', 'A rule has a name and what it says. Say "new rule", then the rule.');
+  const state = str(args.state) || String(await setting(ctx, 'newState'));
+  return { title, text, why: str(args.why), appliesTo: Array.isArray(args.appliesTo) ? args.appliesTo : str(args.appliesTo) || 'all', state, ...(str(args.owner) ? { owner: str(args.owner) } : {}), ...(str(args.kind) ? { kind: str(args.kind) } : {}) };
+}
+
+/** Save a rule. One saved from the form ends the form (nothing of it is left on axHub) and, the form being on screen, opens the rule in its place. */
+async function saveRule(ctx: PluginContext, rule: Json, fromForm: boolean) {
+  const made = (await door<{ rule: Rule }>(ctx, 'add', { rule })).rule;
+  warned = null; newWarned = null;
+  if (fromForm) {
+    adding = null;
+    const ids = await draftsOf(ctx);
+    if (ids.has(NEW)) { try { await ctx.table(DRAFTS).delete(NEW); ids.delete(NEW); } catch { /* it is offered again by New rule, and can be discarded there */ } }
+    if (opened === NEW) await openOnScreen(ctx, made.id);
+  }
+  ctx.emit('rule.added', { id: made.id, title: made.title, state: made.state });
+  return { rule: rowOf(made), added: made.id, undo: UNDO, said: `Saved as rule ${made.order}, ${made.title}. It is ${made.stateLabel === 'Watch' ? 'on Watch: it says what it would stop and stops nothing yet' : made.stateLabel.toLowerCase()}. Say "undo the rule change" to take it back.` };
+}
+
+/** The form on the screen, where an opened rule would be. A rule started before and not saved comes back. */
+const newRule: PluginRun = async (_args, ctx) => {
+  const all = await door<Listing>(ctx, 'list');
+  if (all.source !== 'store') throw fail('not_available', 'The rules store cannot be reached, so no rule can be added until it is back.');
+  const held = holds('new', {});
+  if (held) return held;
+  const a = await formOf(ctx);
+  // asked for the form: a file that was being looked at is put away (nothing of it was brought in)
+  comparing = null; importing = null;
+  await openOnScreen(ctx, NEW);
+  const back = typedNew(a.fields);
+  return { adding: true, resumed: back, fields: a.fields,
+    said: back ? `The new rule you had started is back${a.fields.title.trim() ? `: ${a.fields.title.trim()}` : ''}. Say "save the rule" to keep it, or "discard the rule".` : `New rule. Type its name and what it says, or say "new rule", then the rule. It starts ${stateWord(a.fields.state)}.` };
+};
+
+const NEW_WORDS: Readonly<Record<string, 'title' | 'text' | 'why' | 'appliesTo' | 'state'>> = Object.freeze({
+  name: 'title', title: 'title', text: 'text', 'what it says': 'text', says: 'text', why: 'why', reason: 'why',
+  applies: 'appliesTo', 'applies to': 'appliesTo', 'what it applies to': 'appliesTo', scope: 'appliesTo', state: 'state', starts: 'state', 'it starts': 'state',
+});
+
+/** What is typed into the form (one field or several), one of what it applies to flipped, the state it starts in; by voice, one part at a time. */
+const newType: PluginRun = async (args, ctx) => {
+  const a = await formOf(ctx);
+  const next: NewFields = { ...a.fields, appliesTo: [...a.fields.appliesTo] };
+  // by voice: "set the new rule's why to …", "… applies to plugins", "… starts on"
+  const words = str(args.words);
+  if (words) {
+    const starts = clean(words).match(/^(?:it )?(?:starts?|state) (?:to |is |as )?(on watch|watch|on|off)$/);
+    const m = words.match(/^(.+?) (?:to|is|says) (.+)$/);
+    const field = starts ? 'state' : m ? NEW_WORDS[clean(m[1]!)] : undefined;
+    if (!field) throw fail('invalid', 'Say which part and what it is: "set the new rule\'s why to …" (name, what it says, why, applies to, state).');
+    const value = starts ? starts[1]! : m![2]!;
+    if (field === 'state') { const s = /watch/.test(clean(value)) ? 'watch' : clean(value); if (!(STATES as readonly string[]).includes(s)) throw fail('invalid', 'A rule starts on, on Watch or off.'); next.state = s as RuleState; }
+    else if (field === 'appliesTo') next.appliesTo = scopesOf(value);
+    else next[field] = field === 'title' ? cap(value) : /[.!?]$/.test(value) ? cap(value) : `${cap(value)}.`;
+    a.spoken = true;
+  }
+  for (const k of ['title', 'text', 'why'] as const) if (typeof args[k] === 'string') next[k] = k === 'title' ? (args[k] as string).replace(/[\r\n]+/g, ' ') : (args[k] as string);
+  if (Array.isArray(args.appliesTo)) next.appliesTo = scopesOf(args.appliesTo);
+  // "everything" stands alone; taking the last one off leaves everything
+  const scope = low(str(args.scope));
+  if (scope && SCOPES[scope]) next.appliesTo = scope === 'all' ? ['all'] : next.appliesTo.includes(scope) ? next.appliesTo.filter((x) => x !== scope) : [...next.appliesTo.filter((x) => x !== 'all'), scope];
+  if (!next.appliesTo.length) next.appliesTo = ['all'];
+  if (str(args.state)) next.state = stateOf(args.state, next.state);
+  a.fields = next;
+  await keepNew(ctx);
+  const problems = newProblems(next);
+  let warnings: Json[] = [];
+  try { warnings = (await newWarnings(ctx, next, await door<Listing>(ctx, 'list'))).map(({ raw: _raw, ...w }) => w); } catch { /* the store is away: what is typed is still kept */ }
+  const warn = warnings.length ? ` Careful: ${warnings.map((w) => String(w.words)).join(' ')}` : '';
+  return { adding: true, fields: next, problems, reads: readsOf(next), warnings,
+    said: words ? (problems.length ? `Set. ${problems.join(' ')}` : readBack(next, warn)) : problems[0] ?? (warnings.length ? `${count(warnings.length, 'warning')}. It can still be saved.` : 'Ready to save.') };
+};
+
+const add: PluginRun = async (args, ctx) => {
+  // nothing named: the form
+  if (!str(args.title) && !str(args.text) && !str(args.words)) return newRule(args, ctx);
+  const rule = await draftOf(ctx, args);
+  const warnings = (await door<{ warnings: Json[] }>(ctx, 'warnings', { draft: { title: rule.title, text: rule.text } })).warnings.map((w) => ({ ...w, words: warningWords({ ...w, aTitle: w.a === '(draft)' ? rule.title : w.aTitle, bTitle: w.b === '(draft)' ? rule.title : w.bTitle }) }));
+  // a form sends its fields and is saved; a spoken rule fills the form in and is read back first, with what it would clash with
+  const spoken = !str(args.title) && !!str(args.words);
+  if (args.confirm === true || (!spoken && args.preview !== true) || (spoken && (await setting(ctx, 'readBack')) === false)) return { ...(await saveRule(ctx, rule, false)), warnings };
+  const fields: NewFields = { title: String(rule.title), text: String(rule.text), why: String(rule.why ?? ''), appliesTo: scopesOf(rule.appliesTo), state: stateOf(rule.state) };
+  // a rule already being written is not written over
+  const had = await newWaiting(ctx) ? (await formOf(ctx)).fields : null;
+  if (had && typedNew(had) && (had.title.trim() !== fields.title || had.text !== fields.text)) throw fail('invalid', `A new rule is already being written${had.title.trim() ? ` ("${had.title.trim()}")` : ''}. Say "save the rule" or "discard the rule" first.`);
+  const held = holds('add', args);
+  if (held) return held;
+  adding = { fields, spoken: true };
+  await keepNew(ctx);
+  comparing = null; importing = null;
+  await openOnScreen(ctx, NEW).catch(() => undefined);
+  const warn = warnings.length ? ` Careful: ${warnings.map((w) => w.words).join('; ')}.` : '';
+  return { draft: rule, reads: readsOf(fields), warnings, needsConfirm: true, said: readBack(fields, warn) };
+};
+
+/** Save the rule in the form (typed, or spoken and read back). */
+const save: PluginRun = async (_args, ctx) => {
+  if (!(await newWaiting(ctx)) && !adding) throw fail('not_available', 'No new rule is waiting to be saved. Say "new rule", then the rule.');
+  const f = (await formOf(ctx)).fields;
+  const problems = newProblems(f);
+  if (problems.length) throw fail('invalid', problems.join(' '));
+  return saveRule(ctx, { title: f.title.trim(), text: f.text, why: f.why, appliesTo: f.appliesTo, state: f.state }, true);
+};
+
+/** Drop the rule in the form: nothing saved, nothing of it left on axHub; the form goes from the screen. */
+const discard: PluginRun = async (_args, ctx) => {
+  if (!adding && !(await newWaiting(ctx)) && opened !== NEW) throw fail('not_available', 'No new rule is waiting.');
+  const f = (await formOf(ctx)).fields;
+  const had = typedNew(f);
+  const title = f.title.trim();
+  adding = null; newWarned = null;
+  const ids = await draftsOf(ctx);
+  if (ids.has(NEW)) { try { await ctx.table(DRAFTS).delete(NEW); ids.delete(NEW); } catch { throw fail('not_available', 'axHub did not answer, so the new rule could not be discarded. Try again in a moment.'); } }
+  if (opened === NEW && !importing) { const P = panesOf(ctx); const s = await panesState(ctx); const next = P.openPaneItem(s, null); opened = next.open; sheet = next.sheet; }
+  return { discarded: title, changed: had, said: had ? `Discarded ${title ? `"${title}"` : 'the new rule'}. Nothing was saved.` : 'Closed the new rule. Nothing was typed.' };
+};
+
 /* ------------------------------------------------------------------ ticked rows */
 
 /** The rules a tick is about: one named (id, number or name), several ids, or what was said. */
@@ -1112,7 +1368,7 @@ async function setTicked(ctx: PluginContext, args: Json, state: 'on' | 'watch' |
     try { done.push((await door<{ rule: Rule }>(ctx, 'change', { id: r.id, patch: { state } })).rule); } catch (e) { failed = (e as Error).message; break; }
   }
   pending = null; warned = null;
-  lastBulk = done.length > 1 ? { ids: done.map((r) => r.id), state } : null;
+  lastBulk = done.length > 1 ? { ids: done.map((r) => r.id), state, action: 'state' } : null;
   if (done.length) ctx.emit('rule.changed', { ids: done.map((r) => r.id), fields: ['state'], state });
   const left = change.length - done.length;
   const same = picked.length - change.length;
@@ -1136,23 +1392,26 @@ const undo: PluginRun = async (_args, ctx) => {
   // rules that were changed together (the ticked ones) go back together, as long as nothing else was changed since
   const bulk = lastBulk; lastBulk = null;
   if (bulk) {
-    const back: Rule[] = [];
+    const back: Rule[] = []; const done: string[] = [];
     for (let i = 0; i < bulk.ids.length; i++) {
       const e = (await door<{ entry: Json | null }>(ctx, 'undoable')).entry;
-      if (!e || e.action !== 'state' || !bulk.ids.includes(String(e.rule)) || back.some((r) => r.id === e.rule)) break;
+      if (!e || e.action !== bulk.action || !bulk.ids.includes(String(e.rule)) || done.includes(String(e.rule))) break;
       const r = await door<{ undone: Json | null; rule: Rule | null }>(ctx, 'undo');
-      if (!r.undone || !r.rule) break;
-      back.push(r.rule);
+      if (!r.undone) break;
+      // (a rule the import added is gone again: there is no rule to hand back)
+      done.push(String(e.rule));
+      if (r.rule) back.push(r.rule);
     }
-    if (back.length) {
-      warned = null;
-      ctx.emit('rule.undone', { ids: back.map((r) => r.id), action: 'state' });
-      return { undone: { action: 'state', rules: back.map((r) => r.id) }, rules: back.map(rowOf), said: `Took back: ${count(back.length, 'rule')} turned ${stateWord(bulk.state)}. ${back.length === 1 ? 'It is' : 'They are'} as ${back.length === 1 ? 'it was' : 'they were'}.` };
+    if (done.length) {
+      warned = null; newWarned = null;
+      ctx.emit('rule.undone', { ids: done, action: bulk.action });
+      return { undone: { action: bulk.action, rules: done }, rules: back.map(rowOf),
+        said: bulk.action === 'imported' ? `Took back the import: ${count(done.length, 'rule is', 'rules are')} as before it.` : `Took back: ${count(done.length, 'rule')} turned ${stateWord(bulk.state)}. ${done.length === 1 ? 'It is' : 'They are'} as ${done.length === 1 ? 'it was' : 'they were'}.` };
     }
   }
   const r = await door<{ undone: Json | null; rule: Rule | null }>(ctx, 'undo');
   if (!r.undone) return { undone: null, said: 'There is no change to take back.' };
-  warned = null; pending = null;
+  warned = null; newWarned = null; pending = null;
   ctx.emit('rule.undone', { id: r.undone.rule, action: r.undone.action });
   const what: Record<string, string> = { added: 'It is gone again', copied: 'The copy is gone', accepted: 'It is as it was before the proposal', imported: 'It is as it was before the import', removed: 'It is back', state: `It is ${r.rule ? stateWord(r.rule.state) : 'back'} again`, moved: `It is back at ${r.rule?.order ?? 'its place'}` };
   return { undone: r.undone, rule: r.rule, said: `Took back: ${String(r.undone.action)} "${String(r.undone.title)}". ${what[String(r.undone.action)] ?? 'It is as it was'}.` };
@@ -1281,15 +1540,62 @@ const decline: PluginRun = async (args, ctx) => {
 
 const exportRules: PluginRun = async (_args, ctx) => {
   const file = (await door<{ file: Json & { rules: unknown[] } }>(ctx, 'export')).file;
-  return { file, name: `rules-${String(file.exportedAt).slice(0, 10)}.json`, said: `${count(file.rules.length, 'rule')} exported.` };
+  return { file, name: `rules-${String(file.exportedAt).slice(0, 10)}.json`, count: file.rules.length, said: `${count(file.rules.length, 'rule')} exported.` };
 };
 
+const importWords = (r: ImportLook): string => `${count(r.add.length, 'new rule')}, ${count(r.change.length, 'rule')} changed, ${r.same.length} the same`;
+/** After an import: the rules it brought in go back together with one Undo. */
+function imported(ctx: PluginContext, r: ImportLook): string[] {
+  const ids = [...r.add.map((x) => String(x.id)), ...r.change.map((c) => c.id)];
+  warned = null; newWarned = null; importing = null;
+  lastBulk = ids.length > 1 ? { ids, state: '', action: 'imported' } : null;
+  ctx.emit('rule.changed', { imported: true, added: r.add.length, changed: r.change.length });
+  return ids;
+}
+
+/**
+ * A rules file (one that Export made). It is looked at first: what it would add and change, and what is wrong with
+ * it; nothing changes. `show` puts that look on the screen, beside the list, where `import.apply` brings it in and
+ * `import.cancel` drops it. With no file (by voice) the place to pick one is put on the screen.
+ */
 const importRules: PluginRun = async (args, ctx) => {
-  if (!isObj(args.file)) throw fail('invalid', 'Pick the rules file to bring in (one that Export made).');
-  const r = await door<{ add: Json[]; change: Json[]; same: string[]; problems: string[]; applied: boolean }>(ctx, 'import', { file: args.file, apply: args.apply === true });
-  if (r.applied) { warned = null; ctx.emit('rule.changed', { imported: true, added: r.add.length, changed: r.change.length }); }
-  const what = `${count(r.add.length, 'new rule')}, ${count(r.change.length, 'rule')} changed, ${r.same.length} the same`;
-  return { ...r, said: r.problems.length ? `That file cannot be brought in: ${r.problems.slice(0, 3).join('; ')}.` : r.applied ? `Imported: ${what}. Nothing was deleted.` : `This file would bring in ${what}; nothing is deleted. Nothing has changed yet: import it with apply to go ahead.` };
+  if (!isObj(args.file)) {
+    const all = await door<Listing>(ctx, 'list');
+    if (all.source !== 'store') throw fail('not_available', 'The rules store cannot be reached, so nothing can be brought in until it is back.');
+    const held = holds('import', {});
+    if (held) return held;
+    await formOf(ctx);
+    comparing = null;
+    await openOnScreen(ctx, NEW);
+    return { pick: true, said: 'Pick the rules file with Import on the Rules screen (one that Export made). You are shown what it would change before anything is brought in.' };
+  }
+  const r = await door<ImportLook>(ctx, 'import', { file: args.file, apply: args.apply === true });
+  if (r.applied) imported(ctx, r);
+  else if (args.show === true && !holds('import', {})) {
+    const all = await door<Listing>(ctx, 'list');
+    importing = { name: str(args.name).slice(0, 120) || 'The file', file: args.file, look: r, version: all.version };
+    comparing = null;
+    await openOnScreen(ctx, NEW);
+  }
+  const what = importWords(r);
+  return { ...r, ...(r.applied && r.add.length + r.change.length ? { undo: UNDO } : {}), said: r.problems.length ? `That file cannot be brought in: ${r.problems.slice(0, 3).join('; ')}.` : r.applied ? `Imported: ${what}. Nothing was deleted.` : `This file would bring in ${what}; nothing is deleted. Nothing has changed yet: ${args.show === true ? 'say "bring the rules in" to go ahead, or "cancel the import"' : 'import it with apply to go ahead'}.` };
+};
+
+/** Yes to the file that was looked at: its rules are brought in. One Undo takes them all back. */
+const importApply: PluginRun = async (_args, ctx) => {
+  const im = importing;
+  if (!im) throw fail('not_available', 'No rules file is waiting. Pick one with Import first.');
+  const r = await door<ImportLook>(ctx, 'import', { file: im.file, apply: true });
+  if (!r.applied) { im.look = r; throw fail('invalid', `That file cannot be brought in: ${r.problems.slice(0, 3).join('; ')}.`); }
+  const ids = imported(ctx, r);
+  return { ...r, ...(ids.length ? { undo: UNDO } : {}), said: ids.length ? `Imported: ${importWords(r)}. Nothing was deleted. Say "undo the rule change" to take it back.` : 'Nothing was brought in: everything in the file was already here.' };
+};
+
+/** No to the file that was looked at: nothing is brought in. */
+const importCancel: PluginRun = async () => {
+  const had = importing !== null;
+  importing = null;
+  return { changed: had, said: had ? 'The file was not brought in. Nothing changed.' : 'No rules file was waiting.' };
 };
 
 /* ------------------------------------------------------------------ saved views */
@@ -1418,7 +1724,12 @@ const screen: PluginRun = async (args, ctx) => {
   const listing = await open({ ...lastFilter }, ctx) as Json & { rows: Array<Json & { id: string }> };
   // the opened rule went away (deleted, or filtered out of a list it is no longer in): the list is drawn without it
   let rule: Json | null = null;
-  if (state.open) {
+  // the new rule's form sits where an opened rule would; with the store away nothing can be added, so it goes
+  const everyRule = listing.readOnly ? null : await door<Listing>(ctx, 'list');
+  let form: Json | null = null;
+  if (state.open === NEW) {
+    if (everyRule) form = await newOf(ctx, everyRule); else { state = P.openPaneItem(state, null); opened = null; }
+  } else if (state.open) {
     try { rule = await show({ id: state.open, keep: false, within: listing.rows.map((r) => ({ id: r.id, number: r.number, title: r.title })) }, ctx) as Json; } catch {
       // what was typed stays on axHub and comes back when the rule is edited again
       if (editing?.id === state.open) editing = null;
@@ -1433,13 +1744,12 @@ const screen: PluginRun = async (args, ctx) => {
   return {
     $axf: P.PANES_CONTRACT, kind: 'panes', screen: 'rules', title: 'Rules', layout, fit: fitOf(listWidth),
     limits: { side: rules.side, detail: rules.detail, listMin: rules.listMin, step: rules.step },
-    parts: { side: { label: 'Filters' }, list: { label: 'Rules' }, detail: { label: rule ? String((rule.rule as Json).title) : 'Rule' } },
-    list: listing, rule,
+    parts: { side: { label: 'Filters' }, list: { label: 'Rules' }, detail: { label: form ? (form.importing ? 'Import rules' : 'New rule') : rule ? String((rule.rule as Json).title) : 'Rule' } },
+    list: listing, rule, adding: form,
     // a change that waits for his answer: beside the rule it is about when that rule is on screen, else over the list
     question: await (async () => {
-      if (listing.readOnly) return null;
-      const all = await door<Listing>(ctx, 'list');
-      const q = await questionOf(ctx, all.rules);
+      if (!everyRule) return null;
+      const q = await questionOf(ctx, everyRule.rules);
       if (!q) return null;
       const ruleShown = Boolean(rule) && (layout.mode === 'pages' ? layout.page === 'detail' : layout.detail.shown);
       const listShown = layout.mode === 'pages' ? layout.page !== 'detail' : layout.list.shown;
@@ -1449,8 +1759,8 @@ const screen: PluginRun = async (args, ctx) => {
     // this very list again
     address: listing.filter,
     said: layout.mode === 'pages'
-      ? (layout.page === 'detail' ? `Rule ${String((rule?.rule as Json | undefined)?.number ?? '')} is open. Say "back to the rules" for the list.` : `${String(listing.said)}${layout.sheet ? ' The filters are up.' : ''}`)
-      : `${String(listing.said)}${rule ? ` Rule ${String((rule.rule as Json).number)} is open beside the list.` : ''}`,
+      ? (layout.page === 'detail' ? (form ? `The new rule is open. Say "back to the rules" for the list.` : `Rule ${String((rule?.rule as Json | undefined)?.number ?? '')} is open. Say "back to the rules" for the list.`) : `${String(listing.said)}${layout.sheet ? ' The filters are up.' : ''}`)
+      : `${String(listing.said)}${form ? ' The new rule is open beside the list.' : rule ? ` Rule ${String((rule.rule as Json).number)} is open beside the list.` : ''}`,
   };
 };
 
@@ -1506,12 +1816,14 @@ const close: PluginRun = async (_args, ctx) => {
   const P = panesOf(ctx);
   const s = await panesState(ctx);
   await keepPanes(ctx, P.openPaneItem(s, null));
-  return { said: s.open ? 'Back to the rules.' : 'No rule was open.' };
+  // what was typed into a new rule is kept: New rule brings it back
+  const kept = s.open === NEW && adding !== null && typedNew(adding.fields);
+  return { said: s.open ? `Back to the rules.${kept ? ' The new rule is kept: press New rule to carry on.' : ''}` : 'No rule was open.' };
 };
 export const commands: PluginModule['commands'] = {
-  open, summary, find, show, next: step(1), previous: step(-1), unchecked, broken, add, save, discard, change, copy, move, on, watch, off, remove, confirm, keep, undo, reset,
+  open, summary, find, show, next: step(1), previous: step(-1), unchecked, broken, add, new: newRule, 'new.type': newType, save, discard, change, copy, move, on, watch, off, remove, confirm, keep, undo, reset,
   edit, 'edit.type': editType, 'edit.save': editSave, 'edit.cancel': editCancel, 'edit.stay': editStay,
-  history, compare, 'compare.close': compareClose, revert, results, warnings, propose, proposals, accept, decline, export: exportRules, import: importRules,
+  history, compare, 'compare.close': compareClose, revert, results, warnings, propose, proposals, accept, decline, export: exportRules, import: importRules, 'import.apply': importApply, 'import.cancel': importCancel,
   views, 'view.save': viewSave, 'view.delete': viewDelete,
   'filter.by': filterBy, 'filter.off': filterOff, 'filter.clear': filterClear,
   select: tick(), unselect: tick(false), 'select.all': tickAll, 'select.none': tickNone,
@@ -1521,6 +1833,6 @@ export const commands: PluginModule['commands'] = {
   'layout.wider': sizeBy(1), 'layout.narrower': sizeBy(-1), 'layout.resize': resize, 'layout.fold': fold(true), 'layout.unfold': fold(false), 'layout.reset': layoutReset,
 };
 
-/** Nothing of a rule read back, or of a change waiting for a yes, outlives the plugin. Changes typed into a rule and not
-   saved are on axHub (its `drafts` table) and come back when that rule is edited again. */
-export function stop(): void { draft = null; pending = null; lastBulk = null; lastFilter = {}; warned = null; opened = null; sheet = false; ticked = new Set(); editing = null; comparing = null; draftIds = null; }
+/** Nothing of a change waiting for a yes, or of a file being looked at, outlives the plugin. Changes typed into a rule, and
+   a new rule being written, are on axHub (its `drafts` table) and come back when that rule is edited, or New rule is pressed, again. */
+export function stop(): void { adding = null; importing = null; newWarned = null; pending = null; lastBulk = null; lastFilter = {}; warned = null; opened = null; sheet = false; ticked = new Set(); editing = null; comparing = null; draftIds = null; }
