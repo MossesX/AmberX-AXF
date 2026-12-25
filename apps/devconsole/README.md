@@ -229,10 +229,11 @@ own, and neither changes a rule: it can **propose** one (it waits for his yes) a
 | "rename rule 13 to …" / "change rule 13 to say …" | `rules.change` | change its name or text (`title`, `text`, `why`, `appliesTo`, `state` by REST and MCP) |
 | "copy rule 2" | `rules.copy` | a copy right under it, off until it is changed and turned on |
 | "move rule 13 to 2" / "… up" / "… down" / "… first" / "… last" | `rules.move` | its place in the list |
-| "turn on rule 13" / "watch rule 13" / "turn off rule 13" | `rules.on` / `rules.watch` / `rules.off` | On stops a build that breaks it; Watch says what it would have stopped and stops nothing; Off does nothing. From Watch to On it says which builds it would have stopped |
+| "turn on rule 13" / "watch rule 13" / "turn off rule 13" | `rules.on` / `rules.watch` / `rules.off` | On stops a build that breaks it; Watch says what it would have stopped and stops nothing; Off does nothing. One tap, and it can be undone. From Watch to On, a rule that would have stopped builds is not turned on yet: the screen shows which (each with its link) and asks; one that caught nothing goes on at once and says so |
 | "delete rule 5" | `rules.remove` | deletes it; "undo the rule change" brings it back whole, in its place |
-| "confirm the rule change" | `rules.confirm` | the yes to a question: switching off or deleting a rule that protects something (the old console, credentials, where data is stored, his approval) asks first and says what is no longer protected |
-| "undo the rule change" | `rules.undo` | takes the last change back, one at a time |
+| "confirm the rule change" | `rules.confirm` | the yes to a question: switching off or deleting a rule that protects something (the old console, credentials, where data is stored, his approval) asks first and says what is no longer protected; and turning on a rule on Watch that would have stopped builds |
+| "leave the rule as it is" | `rules.keep` | the no to that question: nothing is changed |
+| "undo the rule change" | `rules.undo` | takes the last change back, one at a time; rules that were changed together (the ticked ones) go back together |
 | "reset rule 2" | `rules.reset` | a rule the framework ships goes back to its shipped words |
 | "history of rule 13" / "who changed the rules" | `rules.history` | who changed what and when, latest first |
 | "compare versions of rule 13" | `rules.compare` | two versions side by side (`a`, `b`; none named = the last change), the differing words marked |
@@ -273,6 +274,17 @@ Copy; Put back on its default (a rule that was changed); Delete (asked first; un
 row to a new place among its owner's rules (`rules.move` with `to`); on the grip the up and down arrows move it one
 place, Home and End to the top and bottom. Ticked rows get a bar above the list with On, Watch and Off for all of
 them, each saying how many rules it would really change. The rule that is open stays marked in the list.
+
+On, Watch and Off. Each state has a word, a colour (its dot: green, amber, an empty ring) and a short line on what it
+does; the opened rule shows the three side by side with the one in force marked, since when and who put it there. A
+press on another puts the rule there in one tap and an Undo comes with it: in what the shell says back, beside the
+state, and in the list's tools (it says where the rule goes back to). A rule on Watch shows under its states what it
+would have stopped in the last builds that reported on it, each with a link to its build. Two changes are asked about
+first, and nothing changes until the answer (`question` of `rules.screen`: beside the rule it is about when that rule
+is on screen, else over the list; Escape is no; forgotten after two minutes): turning on a rule on Watch that would
+have stopped builds (the builds are listed again, with their links), and turning off a rule that protects something
+(it says what is no longer protected), one rule or the ticked ones together. A new rule, and one that comes from a
+proposal or an import without a state, starts on Watch (setting *A new rule starts*).
 
 The opened rule, top to bottom: its name, its state as a word with what that state does, On / Watch / Off and the
 switch; what it says; why; a good and a bad example; how to fix it; what a build reads (the name and what it says,

@@ -165,10 +165,16 @@ function rowButton(command, args, className, o, ...children) {
 
 /* ------------------------------------------------------------------ what is said back */
 
-function toast(message, tone = 'danger') {
+function toast(message, tone = 'danger', action = null) {
   const note = el('div', `fx-toast fx-toast--${tone}`, { role: tone === 'danger' ? 'alert' : 'status' }, el('div', 'fx-toast__text', {}, el('span', 'fx-text', {}, message)));
+  // one press beside what was said (Undo): it runs once and the note goes; a note with a press stays a little longer
+  if (action) {
+    const b = el('button', 'fx-btn fx-toast__act', { type: 'button', 'data-axf-target': action.address, 'data-axf-command': action.command, title: action.title ?? action.label }, words(action.label));
+    b.addEventListener('click', (e) => { e.stopPropagation(); note.remove(); action.press(); });
+    note.append(b);
+  }
   $('amberx-toasts').append(note);
-  setTimeout(() => note.remove(), 6000);
+  setTimeout(() => note.remove(), action ? 10000 : 6000);
 }
 
 /* ------------------------------------------------------------------ commands */
@@ -190,7 +196,12 @@ async function run(command, args = {}, quiet = false, say = false) {
     const r = command === EDIT_FLUSH || (typed.away && !typed.ok) ? typed : await ask('api/shell/run', { command, args });
     // a command the shell never got is not sent again by itself: it is said, and the press is the person's to repeat
     if (!r.ok && !quiet) toast(r.away ? 'The shell did not answer, so that was not done. Try it again in a moment.' : r.message || 'That did not work.');
-    else if (r.ok && say && typeof r.said === 'string') toast(r.said, 'success');
+    // a change that can be taken back says so with its Undo (`r.undo`, a command of the same app), whoever pressed;
+    // one that is asked about first (`r.asked`) says nothing here: the question is on the screen
+    else if (r.ok && typeof r.said === 'string' && !r.asked && (say || r.undo)) {
+      const undo = r.undo && typeof r.undo.command === 'string' ? `${command.split('.')[0]}.${r.undo.command}` : '';
+      toast(r.undo ? r.said.replace(/ Say "undo[^"]*" to [a-z ]+\.$/, '') : r.said, 'success', undo ? { label: r.undo.label ?? 'Undo', title: 'Take this change back', command: undo, address: `view:${command.split('.')[0]}/button:toast-undo`, press: () => { void run(undo, r.undo.args ?? {}, false, true); } } : null);
+    }
     await draw();
   } finally {
     busy = false;
@@ -590,6 +601,8 @@ let dragging = false;
 let paintLater = false;
 /** The control that gets the keyboard after the next draw (a menu just opened, or closed back onto its button). */
 let focusNext = '';
+/** The question last put on a screen (`<app>/<kind>/<ids>`): a new one takes the keyboard once, not on every draw. */
+let askedFor = '';
 /** A hold-down just opened a row menu: the tap the finger lifts into is not a press. */
 let swallowUntil = 0;
 
@@ -1309,13 +1322,13 @@ function drawPanes(w, screen, commands) {
     const address = where ?? `${at('row', r.id)}/switch:on`;
     const command = t ? cmd(t.command) : null;
     const waiting = armed === address;
-    const input = el('input', 'fx-switch__input', { type: 'checkbox', role: 'switch', 'aria-label': t ? (waiting ? `${t.label}: press again` : t.label) : `Rule ${r.number} is ${r.stateLabel}`, 'data-axf-target': address, 'data-axf-command': command?.id });
+    const input = el('input', 'fx-switch__input', { type: 'checkbox', role: 'switch', 'aria-label': t ? (waiting ? `${t.label}: press again` : `${t.label}${t.asks ? `. ${t.asks}` : ''}`) : `Rule ${r.number} is ${r.stateLabel}`, 'data-axf-target': address, 'data-axf-command': command?.id });
     input.checked = r.state === 'on';
     input.disabled = !command;
     input.addEventListener('click', (e) => e.stopPropagation());
     // the switch shows the state the shell says until it answers: a press that asks first leaves it as it is
     if (command) input.addEventListener('change', () => { input.checked = r.state === 'on'; pressItem(press(t, address)); });
-    return el('label', `fx-switch fx-panes__switch${waiting ? ' is-armed' : ''}`, { title: t ? (waiting ? 'Press again to turn it off' : t.label) : 'Nothing can be changed until the rules store is back' },
+    return el('label', `fx-switch fx-panes__switch${waiting ? ' is-armed' : ''}`, { title: t ? (waiting ? 'Press again to turn it off' : `${t.label}${t.asks ? `. ${t.asks}` : ''}`) : 'Nothing can be changed until the rules store is back' },
       input, el('span', 'fx-switch__track', { 'aria-hidden': 'true' }, el('span', 'fx-switch__thumb', {})));
   };
   const rowGrip = (r, node) => {
@@ -1405,7 +1418,7 @@ function drawPanes(w, screen, commands) {
       const command = cmd(`selected.${a.id}`);
       const waiting = armed === address;
       const b = el('button', `fx-btn fx-btn--sm${waiting ? ' is-active' : ''}`, { type: 'button', 'data-axf-target': address, 'data-axf-command': command?.id, 'aria-pressed': a.confirm ? String(waiting) : undefined,
-        'aria-label': waiting ? `${a.label}: press again` : `${a.label}: changes ${a.touches} of the ${ticks.count} ticked`, title: a.touches ? `Changes ${a.touches} of the ${ticks.count} ticked` : 'All of them already are' },
+        'aria-label': waiting ? `${a.label}: press again` : `${a.label}: changes ${a.touches} of the ${ticks.count} ticked`, title: a.touches ? `Changes ${a.touches} of the ${ticks.count} ticked${a.asks ? `. ${a.asks}` : ''}` : 'All of them already are' },
         words(waiting ? `${a.label}: press again` : a.label), words(String(a.touches), 'fx-panes__count'));
       b.disabled = !command || Boolean(a.disabled);
       b.addEventListener('click', (e) => { e.stopPropagation(); pressItem({ address, command: command.id, args: a.args ?? {}, confirm: a.confirm, say: true }); });
@@ -1418,7 +1431,11 @@ function drawPanes(w, screen, commands) {
   };
   const rows = el('div', `fx-panes__rows${tall ? ' is-tall' : ''}`, { role: 'list', 'aria-label': 'Rules', 'data-fit': fit }, head0(), ...(list.rows ?? []).map(rowNode));
   const listPart = part('list', 'Rules', 0,
-    head(`Rules${list.total === undefined ? '' : ` · ${list.shown ?? list.total} of ${list.total}`}`, 'h2', tools('List tools', heightTool, showFilters, foldList, L.mode === 'columns' && L.open && !L.detail.shown ? tool('layout.unfold', { part: 'rule' }, null, 'Show the opened rule', { address: 'unfold-rule', text: 'Show rule' }) : null)),
+    head(`Rules${list.total === undefined ? '' : ` · ${list.shown ?? list.total} of ${list.total}`}`, 'h2', tools('List tools',
+      // the last change can be taken back from here: it says what goes back
+      list.undo && cmd(list.undo.command) ? (() => { const b = el('button', 'fx-btn fx-btn--ghost fx-btn--sm', { type: 'button', 'data-axf-target': at('button', 'undo'), 'data-axf-command': cmd(list.undo.command).id, title: list.undo.label, 'aria-label': list.undo.label }, words('Undo'));
+        b.addEventListener('click', (e) => { e.stopPropagation(); void run(cmd(list.undo.command).id, list.undo.args ?? {}, false, true); }); return b; })() : null,
+      heightTool, showFilters, foldList, L.mode === 'columns' && L.open && !L.detail.shown ? tool('layout.unfold', { part: 'rule' }, null, 'Show the opened rule', { address: 'unfold-rule', text: 'Show rule' }) : null)),
     ...(S && !searchOnSide ? [searchBox()] : []),
     // the filters in use stay in sight above the list: a chip each (a press takes that one off), and all off at once
     ...(list.chips?.length ? [el('div', 'fx-panes__chips', { role: 'group', 'aria-label': 'Filters in use', 'data-axf-target': at('part', 'chips') },
@@ -1470,24 +1487,70 @@ function drawPanes(w, screen, commands) {
     return [list, b];
   };
 
-  // ---- its name, state and switch
+  // ---- a change that waits for his answer: what it is, what it would have stopped (each build with its link) or what
+  // is no longer protected, then yes and no. Escape is no. Beside the rule it is about, else over the list.
+  const Q = screen.question ?? null;
+  // a build a rule on Watch would have stopped: the build (a link where it gave one) and when; under it the check and what it said
+  const caughtRow = (x, address, named) => el('li', 'fx-panes__event', {},
+    el('span', 'fx-panes__eventmain', {}, ...parts(named && x.number ? words(`Rule ${x.number}:`, 'fx-text') : null, build(x, address) ?? words('A build that gave no name', 'fx-panes__build'))),
+    el('span', 'fx-panes__eventmeta', {}, ...parts(time(x.at))),
+    ...(x.check || x.note ? [el('span', 'fx-panes__eventnote', {}, ...parts(x.check ? el('code', 'fx-panes__check', {}, x.check) : null, x.check && x.note ? ' ' : null, x.note || null))] : []));
+  const askBlock = () => {
+    const keep = pressButton(Q.keep, at('button', 'ask-keep'), 'fx-btn', { say: false, title: `${Q.keep.label} (Escape)` });
+    const go = pressButton(Q.go, at('button', 'ask-go'), Q.tone === 'danger' ? 'fx-btn fx-btn--danger' : 'fx-btn fx-btn--primary');
+    const several = (Q.ids?.length ?? 1) > 1;
+    const node = el('section', 'fx-panes__ask', { role: 'group', 'aria-label': Q.title, 'data-tone': Q.tone, 'data-kind': Q.kind, 'data-axf-target': at('part', 'ask') },
+      el('div', 'fx-panes__asksay', { role: 'alert' },
+        el('strong', 'fx-panes__asktitle fx-text', {}, Q.title), ...(Q.id && Q.where !== 'rule' && Q.name ? [words(Q.name, 'fx-panes__askname fx-text')] : []),
+        el('p', 'fx-panes__askwords fx-text', {}, Q.words)),
+      ...(several && Q.protects?.length ? [el('ul', 'fx-panes__events', { 'aria-label': 'What is no longer protected' }, ...Q.protects.map((x) => el('li', 'fx-panes__event', {},
+        el('span', 'fx-panes__eventmain', {}, words(`Rule ${x.number}, ${x.title}`, 'fx-text')), el('span', 'fx-panes__eventnote', {}, `Protects ${x.protects}.`))))] : []),
+      ...(Q.caught?.length ? folded('ask-caught', Q.caught, (x) => caughtRow(x, at('link', `ask-build-${Q.caught.indexOf(x)}`), several), 'Builds it would have stopped, newest first') : []),
+      el('div', 'fx-panes__askacts', {}, keep, go));
+    node.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); keep.click(); } });
+    // a question that just came up takes the keyboard, on its safe answer
+    const key = `${app}/${Q.kind}/${Q.ids?.join(',')}`;
+    if (askedFor !== key) { askedFor = key; focusNext = at('button', 'ask-keep'); }
+    return node;
+  };
+  if (!Q && askedFor.startsWith(`${app}/`)) askedFor = '';
+  if (Q && Q.where !== 'rule') listPart.querySelector(':scope > .fx-panes__body')?.before(askBlock());
+
+  // ---- its name, state and switch: the state it is in as a word with its colour, since when and by whom, Undo right
+  // after a change, the switch; then the three states, each with its word, its colour and a short line on what it
+  // does (one tap puts the rule there); on Watch, what it would have stopped in the last builds, each with its link
   const stateLine = () => {
     const S0 = D.state;
-    const seg = el('div', 'fx-seg fx-seg--sm', { role: 'radiogroup', 'aria-label': 'State', 'data-axf-target': at('part', 'rule-state') },
+    const upper = (t) => (t ? `${t[0].toUpperCase()}${t.slice(1)}` : '');
+    const press = (id, args) => (e) => { e.stopPropagation(); void run(id, args, false, true); };
+    const pick = el('div', 'fx-panes__states', { role: 'radiogroup', 'aria-label': 'State', 'data-axf-target': at('part', 'rule-state') },
       ...S0.options.map((o) => {
         const address = at('button', `rule-state-${o.id}`);
         const command = cmd(o.command);
-        const waiting = armed === address;
-        const b = el('button', `fx-seg__opt${o.on ? ' is-on' : ''}${waiting ? ' is-active' : ''}`, { type: 'button', role: 'radio', 'aria-checked': String(Boolean(o.on)), 'data-axf-target': address, 'data-axf-command': command?.id, 'aria-label': waiting ? `${o.label}: press again` : `${o.label}: ${o.does}`, title: waiting ? 'Press again to go ahead' : `${o.label}: ${o.does}` }, waiting ? `${o.label}: press again` : o.label);
+        const b = el('button', `fx-panes__stateopt${o.on ? ' is-on' : ''}`, { type: 'button', role: 'radio', 'aria-checked': String(Boolean(o.on)), 'data-state': o.id, 'data-axf-target': address, 'data-axf-command': command?.id,
+          'aria-label': `${o.label}: ${o.does}${o.on ? '. It is in this state now' : ''}${o.asks ? `. ${o.asks}` : ''}`, title: o.on ? `It is ${o.label} now` : o.asks ?? `${o.label}: ${o.does}` },
+          el('span', 'fx-panes__state fx-panes__state--word', { 'data-state': o.id }, o.label), el('span', 'fx-panes__does', {}, `${upper(o.does)}.`));
         // the state it is in stays readable (not greyed): it is only not a press
-        if (!command || (o.disabled && !o.on)) b.disabled = true;
-        if (command && !o.on && !o.disabled) b.addEventListener('click', (e) => { e.stopPropagation(); pressItem({ address, command: command.id, args: o.args, confirm: o.confirm, say: true }); });
+        if (o.on) b.setAttribute('aria-disabled', 'true');
+        else if (!command || o.disabled) b.disabled = true;
+        else b.addEventListener('click', press(command.id, o.args));
         return b;
       }));
-    return el('div', 'fx-panes__stateline', {},
-      el('span', 'fx-panes__state fx-panes__state--word', { 'data-state': S0.value, role: 'status' }, S0.label),
-      words(S0.does ? `${S0.does[0].toUpperCase()}${S0.does.slice(1)}.` : '', 'fx-panes__does'),
-      el('span', 'fx-panes__statepick', {}, seg, rowSwitch({ ...rule, toggle: D.toggle }, at('switch', 'rule-on'))));
+    const since = whenFull(S0.since?.at) ? el('span', 'fx-panes__since', {}, 'since ', time(S0.since.at), S0.since.by ? `, by ${S0.since.by}` : '') : null;
+    const undo = S0.undo && cmd(S0.undo.command) ? (() => {
+      const b = el('button', 'fx-btn fx-btn--sm', { type: 'button', 'data-axf-target': at('button', 'rule-state-undo'), 'data-axf-command': cmd(S0.undo.command).id, title: S0.undo.label, 'aria-label': S0.undo.label }, words('Undo'));
+      b.addEventListener('click', press(cmd(S0.undo.command).id, S0.undo.args ?? {}));
+      return b;
+    })() : null;
+    const W = S0.watching;
+    return el('div', 'fx-panes__statepart', {},
+      el('div', 'fx-panes__stateline', {},
+        el('span', 'fx-panes__state fx-panes__state--word', { 'data-state': S0.value, role: 'status' }, S0.label), ...parts(since, undo),
+        el('span', 'fx-panes__statepick', {}, rowSwitch({ ...rule, toggle: D.toggle }, at('switch', 'rule-on')))),
+      pick,
+      ...(Q && Q.where === 'rule' ? [askBlock()] : W ? [el('div', 'fx-panes__watching', { 'data-axf-target': at('part', 'rule-watching') },
+        el('p', 'fx-panes__docmeta', { role: 'status' }, W.words),
+        ...(W.caught.length ? folded('watch-caught', W.caught, (x) => caughtRow(x, at('link', `rule-watch-build-${W.caught.indexOf(x)}`), false), 'Builds it would have stopped, newest first') : []))] : []));
   };
   const docHead = () => el('header', 'fx-panes__dochead', {},
     el('div', 'fx-panes__docname', {},

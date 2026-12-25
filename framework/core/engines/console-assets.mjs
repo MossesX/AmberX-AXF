@@ -181,7 +181,8 @@ const ENTRIES = Object.freeze([
       ['state', 'On, Watch or Off', null, 'status'], ['rule', 'The opened rule', 'section'], ['splitter', 'Resize edge', null, 'divider'],
       ['fold', 'Fold a part away', 'button'], ['show-filters', 'Show the filters', 'icon-button'], ['back', 'Back to the rules', 'button'],
       ['close', 'Close the rule', 'icon-button'], ['sheet', 'Filters sheet', null, 'dialog'], ['empty', 'Nothing to show', null, 'empty-state'],
-      ['notice', 'The store cannot be reached', 'note']),
+      ['notice', 'The store cannot be reached', 'note'], ['undo', 'Take the last change back', 'button'],
+      ['ask', 'A change that waits for his answer', 'note'], ['ask-words', 'What it would have stopped, or what is no longer protected', 'text'], ['ask-go', 'Yes', 'button'], ['ask-keep', 'No, leave it', 'button']),
     holds: [R.rowMenu, R.rule],
     meta: { selector: '[data-axf-screen="rules"]', address: 'desktop/panel:rules/view:rules' },
   },
@@ -190,7 +191,8 @@ const ENTRIES = Object.freeze([
     // how to fix it; what a build reads; its checks; the builds that passed or broke it; who changed what. Two versions side by side; edited in place with Save and Cancel under it
     map: 'page', id: 'rules.rule', label: 'The opened rule', owner: RULES, in: R.rules,
     parts: parts(['name', 'Its name', 'heading'], ['meta', 'What it applies to and who owns it', 'text'], ['edit', 'Edit it here', 'button'], ['state', 'On, Watch or Off, in a word', null, 'status'], ['does', 'What that state does', 'text'],
-      ['state-pick', 'Pick On, Watch or Off', 'segmented'], ['switch', 'On or not', 'switch'], ['previous', 'Previous rule', 'button'], ['next', 'Next rule', 'button'],
+      ['state-pick', 'On, Watch and Off, each with its word, its colour and what it does', 'segmented'], ['state-option', 'One state', 'button'], ['since', 'Since when, and who put it there', 'text'], ['state-undo', 'Take the state change back', 'button'],
+      ['watching', 'What it would have stopped while on Watch', 'section'], ['switch', 'On or not', 'switch'], ['previous', 'Previous rule', 'button'], ['next', 'Next rule', 'button'],
       ['section', 'A part: what it says, why, an example, the fix', 'section'], ['section-label', 'The name of a part', 'heading'], ['prose', 'The words of a part', 'text'], ['none', 'Nothing written yet', 'text'],
       ['reads', 'What a build reads', 'text'], ['warning', 'Rules that disagree with it', 'note'], ['check', 'A check and how it did last', 'table-row'], ['result', 'Passed, broke it or would have', null, 'status'],
       ['build', 'A build that passed or broke it', 'table-row'], ['build-link', 'To that build', 'link'], ['when', 'When', 'text'], ['show-all', 'Show all of a long list', 'button'],
@@ -218,7 +220,7 @@ const ENTRIES = Object.freeze([
   },
   {
     map: 'popup', id: 'amberx.toast', label: 'What the shell said', owner: SHELL, in: R.app,
-    parts: parts(['text', 'Message', 'text']),
+    parts: parts(['text', 'Message', 'text'], ['undo', 'Take it back', 'button']),
     meta: { selector: '#amberx-toasts .fx-toast' },
   },
   {

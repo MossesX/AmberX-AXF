@@ -157,6 +157,8 @@
 
 /* ------------------------------------------------------------------ windows: a slim title bar with icon controls */
 
+/* the windows stack among themselves: a window's own order (it grows with every focus) never lifts it over a menu or over what the shell says (the toasts) */
+#amberx-windows { position: relative; z-index: 50; }
 #amberx-windows .fx-window { border-radius: calc(var(--fx-radius-lg) * 1.6); }
 #amberx-windows .fx-window.is-maximized { border-radius: 0; }
 .amberx-titlebar { display: flex; align-items: center; gap: var(--fx-dens-gap-lg); min-width: 0; flex: 1 1 auto; padding-inline-start: var(--fx-dens-gap-xl); }

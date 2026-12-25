@@ -142,9 +142,37 @@ async function main() {
   const watched = await say('watch rule 13');
   check('"watch rule 13" puts rule 13 on Watch and says what that does', watched.ok && watched.command === 'rules.watch' && watched.rule.id === thirteen.id && watched.rule.state === 'watch' && watched.said.includes(thirteen.title) && watched.said.includes('stops nothing'), watched.said);
   check('saying it again changes nothing', (await say('watch rule 13')).changed === false);
-  await book.report('ci', [{ rule: thirteen.id, result: 'would-break', build: 'p-7/s-2' }]);
+  const quiet = await run('on', { id: thirteen.id });
+  check('a rule on Watch that caught nothing goes On in one tap, and says it caught nothing', quiet.ok && quiet.changed === true && quiet.rule.state === 'on' && !quiet.needsConfirm && /Nothing checks this rule|No build has reported on it yet|would have stopped none/.test(quiet.said), quiet.said);
+  check('a state change hands the screen its Undo', quiet.undo?.command === 'undo' && quiet.undo.label === 'Undo');
+  await say('watch rule 13');
+  await book.report('ci', [{ rule: thirteen.id, result: 'passed', build: 'p-6/s-1' }, { rule: thirteen.id, result: 'would-break', build: 'p-7/s-2', url: 'https://sandbox.amberxai.com/builds/p-7', note: 'touched apps/console-web' }]);
+  const stateOf13 = async () => (await rows()).find((r) => r.id === thirteen.id).state;
   const backOn = await say('turn on rule 13');
-  check('before Watch becomes On, it says what it would have stopped', backOn.ok && backOn.rule.state === 'on' && backOn.caught.length === 1 && backOn.said.includes('would have stopped 1 build: p-7/s-2'), backOn.said);
+  check('before Watch becomes On, it shows what it would have stopped and changes nothing yet', backOn.ok && backOn.needsConfirm === true && backOn.review === true && backOn.caught.length === 1 && backOn.caught[0].build === 'p-7/s-2'
+    && backOn.said.includes('would have stopped 1 of the last 2 builds') && backOn.said.includes('p-7/s-2') && (await stateOf13()) === 'watch', backOn.said);
+  const asking = (await run('screen', { width: 1440 })).question;
+  check('the screen asks it, with each build it would have stopped and its link, and a yes and a no', asking && asking.kind === 'on' && asking.id === thirteen.id && asking.where === 'list' && asking.caught.length === 1 && asking.caught[0].url === 'https://sandbox.amberxai.com/builds/p-7'
+    && asking.caught[0].note === 'touched apps/console-web' && asking.go.command === 'confirm' && asking.go.label === 'Turn it on' && asking.keep.command === 'keep' && asking.keep.label === 'Keep watching', asking);
+  const leftIt = await say("leave the rule as it is");
+  check('"leave the rule as it is" changes nothing and the question goes', leftIt.ok && leftIt.command === "rules.keep" && leftIt.kept === true && (await stateOf13()) === 'watch' && (await run('screen', { width: 1440 })).question === null, leftIt.said ?? leftIt.message);
+  check('a no with nothing waiting says so', (await run('keep')).kept === false);
+  await run('show', { id: thirteen.id });
+  const open13 = await run('screen', { width: 1440 });
+  const st13 = open13.rule.state;
+  check('the opened rule shows the three states, each with its word and a short line on what it does', st13.options.length === 3 && st13.options.map((o: any) => o.label).join() === 'On,Watch,Off'
+    && /stops a build/.test(st13.options[0].does) && /would have stopped and stops nothing/.test(st13.options[1].does) && /does nothing/.test(st13.options[2].does) && st13.options.filter((o: any) => o.on).length === 1 && st13.options[1].on, st13.options);
+  check('on Watch it shows what it would have stopped in the last builds, with links, before anything is pressed', st13.watching && st13.watching.builds === 2 && st13.watching.caught.length === 1 && st13.watching.caught[0].url.startsWith('https://') && /1 of the last 2 builds/.test(st13.watching.words)
+    && st13.options[0].asks && st13.since?.by === 'Brett', st13);
+  await run(st13.options[0].command, st13.options[0].args);
+  const besideQ = (await run("screen", { width: 1440 })).question;
+  check('asked about the rule that is open, the question sits beside it', besideQ && besideQ.where === "rule" && besideQ.id === thirteen.id);
+  await run('back');
+  const wentOn = await say('confirm the rule change');
+  check('"confirm the rule change" turns it on, and says how to take it back', wentOn.ok && wentOn.rule.state === 'on' && wentOn.undo?.command === 'undo' && /undo the rule change/.test(wentOn.said) && (await run('screen', { width: 1440 })).question === null, wentOn.said ?? wentOn.message);
+  const listUndo = (await run('open')).undo;
+  check('the list offers Undo for it, in words that say where the rule goes back to', listUndo && listUndo.command === 'undo' && listUndo.label === `Undo: put "${thirteen.title}" back on Watch`, listUndo);
+  check('Undo puts it back on Watch; turned on again it is on', (await run('undo')).rule.state === 'watch' && (await run('on', { id: thirteen.id, confirm: true })).rule.state === 'on');
   const oldN = await numberOf(/nothing touches the old console/);
   const asked = await say(`turn off rule ${oldN}`);
   check('turning off a rule that protects something asks first and says what is no longer protected', asked.ok && asked.needsConfirm === true && asked.said.includes('protects the old console') && (await rows()).find((r) => r.number === oldN).state === 'on', asked.said);
@@ -185,7 +213,7 @@ async function main() {
   check('"restore rule N to version 1" goes back to it', went.ok && went.rule.title === 'Dialogs close on escape' && went.version === 1, went.said ?? went.message);
   await book.report('ci', [{ rule: thirteen.id, result: 'passed', build: 'p-8/s-1' }, { rule: thirteen.id, result: 'broke', build: 'p-8/s-2', note: 'a write to a file' }]);
   const res = await say('which builds broke rule 13');
-  check('"which builds broke rule 13" says which passed, broke or would have broken it', res.ok && res.passed === 1 && res.broke === 1 && res.wouldBreak === 1 && res.said.includes('Broke it: p-8/s-2'), res.said);
+  check('"which builds broke rule 13" says which passed, broke or would have broken it', res.ok && res.passed === 2 && res.broke === 1 && res.wouldBreak === 1 && res.said.includes('Broke it: p-8/s-2'), res.said);
   const brokenNow = await say('which rules are broken');
   check('"which rules are broken" names it, and the top line says so with the rule\'s name', brokenNow.rows.length === 1 && brokenNow.rows[0].id === thirteen.id && (await run('open')).summary.line.includes(`1 is broken now: ${thirteen.title}`) && (await run('open', { view: 'broken' })).shown === 1);
   const bad = await run('open');
@@ -293,7 +321,12 @@ async function main() {
   check('the switch on a row says what a press does: On turns it off, anything else turns it on', shown.rows.every((r: any) => r.toggle && r.toggle.on === (r.state === 'on') && r.toggle.command === (r.state === 'on' ? 'off' : 'on') && r.toggle.args.id === r.id));
   const guard = shown.rows.find((r: any) => r.protects && r.state === 'on');
   const plain = shown.rows.find((r: any) => !r.protects && r.state === 'on' && r.owner === 'framework');
-  check('the switch asks first only where turning off leaves something unprotected', guard && guard.toggle.confirm && guard.toggle.confirm.includes(guard.protects) && plain && !plain.toggle.confirm);
+  check('the switch says it asks first only where turning off leaves something unprotected', guard && guard.toggle.asks && guard.toggle.asks.includes(guard.protects) && plain && !plain.toggle.asks && !guard.toggle.confirm);
+  const askOff = await run(guard.toggle.command, guard.toggle.args);
+  const offQ = (await run('screen', { width: 1440 })).question;
+  check('a press on that switch changes nothing: the screen asks, and says what is no longer protected', askOff.needsConfirm === true && offQ && offQ.kind === 'off' && offQ.tone === 'danger' && offQ.words.includes(guard.protects) && /nothing protects that any more/.test(offQ.words)
+    && offQ.go.label === 'Turn it off' && offQ.keep.label === 'Keep it on' && (await rows()).find((r) => r.id === guard.id).state === 'on', offQ);
+  check('Keep it on leaves it on', (await run(offQ.keep.command, offQ.keep.args)).kept === true && (await rows()).find((r) => r.id === guard.id).state === 'on' && (await run('screen', { width: 1440 })).question === null);
   const menuIds = (r: any) => r.menu.map((m: any) => m.id);
   const first = shown.rows.find((r: any) => r.owner === 'framework' && r.number === 1);
   const sub = (r: any, id: string) => r.menu.find((m: any) => m.id === id)?.items ?? [];
@@ -316,17 +349,24 @@ async function main() {
   const bar = withBar.selection;
   const act = (id: string) => bar.actions.find((a: any) => a.id === id);
   check('"tick rule N" by voice ticks it; the bar says how many are ticked', t1.ok && t1.command === 'rules.select' && t2.ok && bar.count === 3 && bar.words === '3 rules ticked' && withBar.rows.filter((r: any) => r.ticked).length === 3, t1.said ?? t1.message);
-  check('each press of the bar says how many rules it really changes', act('on').touches === 1 && act('watch').touches === 2 && act('off').touches === 3 && act('off').confirm && act('off').confirm.includes(guard.title.slice(0, 10)), bar.actions);
+  check('each press of the bar says how many rules it really changes', act('on').touches === 1 && act('watch').touches === 2 && act('off').touches === 3 && /asked first/.test(act('off').asks ?? '') && !act('off').confirm, bar.actions);
   check('a press on a ticked row\'s tick unticks it', (await run('select', { id: watchOne.id })).count === 2 && (await run('select', { id: watchOne.id })).count === 3);
   const watchedAll = await say('watch the ticked rules');
   check('"watch the ticked rules" puts them all on Watch and says how many changed', watchedAll.ok && watchedAll.command === 'rules.selected.watch' && watchedAll.changed === 2 && /2 rules are on Watch now \(1 already was\)/.test(watchedAll.said)
     && (await rows()).filter((r) => [guard.id, plain.id, watchOne.id].includes(r.id)).every((r) => r.state === 'watch'), watchedAll.said);
-  await run('selected.on');
+  const onAll = await run('selected.on');
+  check('turning ticked rules on shows first what the ones on Watch would have stopped', onAll.needsConfirm === true && onAll.review === true && (await run('screen', { width: 1440 })).question?.kind === 'on' && (await rows()).find((r) => r.id === guard.id).state === 'watch', onAll.said);
+  check('a yes turns them on', (await run('confirm')).changed === 3);
   const offAll = await say('turn off the ticked rules');
   check('turning ticked rules off asks first when one protects something, and changes nothing yet', offAll.ok && offAll.needsConfirm === true && /protects/.test(offAll.said) && (await rows()).find((r) => r.id === guard.id).state === 'on', offAll.said);
+  const manyQ = (await run('screen', { width: 1440 })).question;
+  check('the screen asks about them together, naming each rule that protects something', manyQ && manyQ.kind === 'off' && manyQ.title === 'Turn 3 rules off?' && manyQ.protects.length === 1 && manyQ.protects[0].id === guard.id && manyQ.go.label === 'Turn them off', manyQ);
   const yesAll = await say('confirm the rule change');
   check('"confirm the rule change" then turns them all off', yesAll.ok && yesAll.changed === 3 && (await rows()).filter((r) => [guard.id, plain.id, watchOne.id].includes(r.id)).every((r) => r.state === 'off'), yesAll.said ?? yesAll.message);
-  await run('selected.on'); await run('selected.watch', {});
+  const undoAll = (await run('open')).undo;
+  const backAll = await say('undo the rule change');
+  check('rules turned off together come back together with one undo', undoAll?.label === 'Undo: 3 rules turned off' && backAll.ok && backAll.rules.length === 3 && (await rows()).filter((r) => [guard.id, plain.id, watchOne.id].includes(r.id)).every((r) => r.state === 'on'), backAll.said ?? backAll.message);
+  await run('selected.watch', {});
   await run('select', { id: watchOne.id, on: true });
   for (const r of [guard, plain]) await run('change', { id: r.id, patch: { state: 'on' } });
   const filteredOut = await run('open', { state: 'on' });

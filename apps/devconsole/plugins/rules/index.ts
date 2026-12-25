@@ -72,7 +72,9 @@ const appliesWords = (r: Pick<Rule, 'appliesTo'>): string => r.appliesTo.map((s)
 /* What the running plugin remembers between two presses; none of it is data: a rule read back and not saved yet, a
    change waiting for "yes", and the filter last shown (so "save this view" knows which). Gone on a restart. */
 let draft: { rule: Json; at: number } | null = null;
-let pending: { command: 'off' | 'remove' | 'selected.off' | 'edit.cancel'; id: string; at: number } | null = null;
+let pending: { command: 'off' | 'remove' | 'on' | 'selected.off' | 'selected.on' | 'edit.cancel'; id: string; at: number } | null = null;
+/* The rules the last press changed together (the ticked ones): one undo takes them all back. */
+let lastBulk: { ids: string[]; state: string } | null = null;
 let lastFilter: Filter = {};
 let warned: { version: string; list: Json[] } | null = null;
 
@@ -253,14 +255,15 @@ async function asksAbout(ctx: PluginContext, rows: readonly Rule[]): Promise<Rul
 function switchOf(r: Rule, ask: boolean) {
   const isOn = r.state === 'on';
   return { on: isOn, command: isOn ? 'off' : 'on', args: { id: r.id }, label: isOn ? `Turn rule ${r.order} off` : `Turn rule ${r.order} on`,
-    ...(isOn && ask ? { confirm: `Rule ${r.order} protects ${r.protects}: turned off, nothing protects that any more.` } : {}) };
+    // a press that is asked about first (the question comes up on the screen; nothing changes until it is answered)
+    ...(isOn && ask ? { asks: `It protects ${r.protects}: you are asked first.` } : !isOn && r.state === 'watch' && (r.tally?.wouldBreak ?? 0) > 0 ? { asks: 'On Watch it would have stopped builds: you are shown which first.' } : {}) };
 }
 
 /** The rare presses of a row, in its menu (the same menu on right-click and hold-down): grouped into submenus. */
 function menuOf(r: Rule, mine: number, ask: boolean): MenuItem[] {
   const id = { id: r.id };
-  const state = (s: 'on' | 'watch' | 'off', label: string): MenuItem => ({ id: `state-${s}`, label, command: s, args: id, checked: r.state === s, disabled: r.state === s,
-    ...(s === 'off' && ask ? { confirm: `Rule ${r.order} protects ${r.protects}: turned off, nothing protects that any more.` } : {}) });
+  void ask;
+  const state = (s: 'on' | 'watch' | 'off', label: string): MenuItem => ({ id: `state-${s}`, label, command: s, args: id, checked: r.state === s, disabled: r.state === s });
   const move = (key: string, label: string, to: number): MenuItem => ({ id: `move-${key}`, label, command: 'move', args: { id: r.id, to }, say: true, disabled: to === r.order || to < 1 || to > mine });
   return [
     { id: 'open', label: 'Open', command: 'show', args: id },
@@ -281,7 +284,7 @@ async function selectionOf(ctx: PluginContext, rows: readonly Rule[], readOnly: 
   const act = (s: 'on' | 'watch' | 'off', verb: string) => {
     const touches = picked.filter((r) => r.state !== s).length;
     return { id: s, label: verb, touches, command: `selected.${s}`, args: {}, disabled: readOnly || touches === 0,
-      ...(s === 'off' && guarded.length ? { confirm: `${count(guarded.length, 'of them protects', 'of them protect')} something (${names(guarded, 3)}): turned off, nothing protects that any more.` } : {}) };
+      ...(s === 'off' && guarded.some((r) => r.state !== 'off') ? { asks: `${count(guarded.length, 'of them protects', 'of them protect')} something: you are asked first.` } : {}) };
   };
   return {
     count: picked.length, ids: picked.map((r) => r.id), all: picked.length === rows.length,
@@ -344,6 +347,14 @@ function topOf(all: Listing) {
   return { status, word: STATUS_WORD[status]!, line, numbers, broken, action };
 }
 
+/** What Undo would take back, in words: a state change says where the rule goes back to. */
+function undoLabel(e: Json): string {
+  const was = isObj(e.before) ? str(e.before.state) : '';
+  if (e.action === 'state' && lastBulk && lastBulk.ids.includes(String(e.rule))) return `Undo: ${count(lastBulk.ids.length, 'rule')} turned ${stateWord(lastBulk.state)}`;
+  if (e.action === 'state' && was) return `Undo: put "${String(e.title)}" back ${stateWord(was)}`;
+  return `Undo: ${String(e.action)} "${String(e.title)}"`;
+}
+
 const open: PluginRun = async (args, ctx) => {
   const views = await viewsOf(ctx);
   // "show the broken rules": the words name a view or a state
@@ -397,7 +408,7 @@ const open: PluginRun = async (args, ctx) => {
     canSave: filtered && !shownView,
     rowHeight: height,
     warnings: warnings.map((w) => ({ ...w, words: warningWords(w) })), proposalsWaiting: waiting,
-    undo: undo ? { rule: undo.rule, title: undo.title, action: undo.action, at: undo.at, label: `Undo: ${String(undo.action)} "${String(undo.title)}"` } : null,
+    undo: undo ? { rule: undo.rule, title: undo.title, action: undo.action, at: undo.at, command: 'undo', args: {}, label: undoLabel(undo) } : null,
     empty: all.rules.length ? null : filtered ? `No rule matches${filter.search ? ` "${filter.search}"` : ''}${chips.length > (filter.search ? 1 : 0) ? ' with these filters' : ''}. Take a filter off, or search for something else.` : 'There are no rules yet. Say "new rule", then what it says.',
     said: filtered ? (all.rules.length ? `${count(all.rules.length, 'rule')} of ${all.total}: ${names(all.rules)}.` : 'No rule matches.') : `${top.line}${waiting ? ` ${count(waiting, 'proposed rule waits', 'proposed rules wait')} for your answer.` : ''}${warnings.length ? ` ${count(warnings.length, 'warning')}: say "which rules disagree".` : ''}`,
   };
@@ -557,7 +568,18 @@ async function detailOf(ctx: PluginContext, d: { source: string; rule: Rule; ver
   const states = all.states;
   const id = { id: r.id };
   const ask = !readOnly && (await asksAbout(ctx, [r])).length > 0;
-  const offAsks = `Rule ${r.order} protects ${r.protects}: turned off, nothing protects that any more.`;
+  // since when it is in this state, and who put it there: the last version in which the state changed
+  let since: { at: string; by: string } | null = null;
+  {
+    const vs = d.versions as unknown as Version[];
+    for (let i = vs.length - 1; i >= 0; i--) {
+      if (i === 0 || vs[i - 1]!.snap.state !== vs[i]!.snap.state) { if (vs[i]!.snap.state === r.state && vs[i]!.at) since = { at: vs[i]!.at, by: vs[i]!.by }; break; }
+    }
+  }
+  const w = watchedOf(d.results);
+  // the last change, when it was this rule's state: Undo sits right beside the state
+  const last = readOnly ? null : (await door<{ entry: Json | null }>(ctx, 'undoable')).entry;
+  const undoState = last && last.action === 'state' && last.rule === r.id && !(lastBulk && lastBulk.ids.length > 1) ? { ...UNDO, label: undoLabel(last), was: isObj(last.before) ? str(last.before.state) : '' } : null;
   const now = fieldsOf(r);
   const versions = d.versions as unknown as Version[];
   const results = d.results as unknown as Result[];
@@ -590,7 +612,13 @@ async function detailOf(ctx: PluginContext, d: { source: string; rule: Rule; ver
     // 1. its name, state and switch
     state: {
       value: r.state, label: r.stateLabel, does: states[r.state]?.does ?? '',
-      options: STATES.map((s) => ({ id: s, label: states[s]?.label ?? cap(s), does: states[s]?.does ?? '', on: r.state === s, command: s, args: id, disabled: readOnly || r.state === s, ...(s === 'off' && ask ? { confirm: offAsks } : {}) })),
+      // each state: its word, what it does in a short line, and the press that puts the rule there (one tap; a press
+      // that is asked about first says so)
+      options: STATES.map((s) => ({ id: s, label: states[s]?.label ?? cap(s), does: states[s]?.does ?? '', on: r.state === s, command: s, args: id, disabled: readOnly || r.state === s,
+        ...(s === 'off' && ask && r.state !== 'off' ? { asks: `It protects ${r.protects}: you are asked first.` } : s === 'on' && r.state === 'watch' && w.caught.length ? { asks: 'You are shown what it would have stopped first.' } : {}) })),
+      since, undo: undoState,
+      // on Watch: what it would have stopped in the last builds that reported on it, each with its link
+      watching: r.state === 'watch' ? { builds: w.builds, caught: w.caught, words: readOnly ? 'What it would have stopped cannot be read until the rules store is back.' : watchedWords(w, r.checked) } : null,
     },
     toggle: readOnly ? null : switchOf(r, ask),
     // 2 to 5. what it says, why, a good and a bad example, how to fix it
@@ -889,27 +917,103 @@ const move: PluginRun = async (args, ctx) => {
   return { rule: rowOf(next), moved: true, from: rule.order, to: next.order, said: `Moved ${next.title} from ${rule.order} to ${next.order}.` };
 };
 
+/* ---- On, Watch and Off ---- */
+
+const stateWord = (s: string): string => (s === 'watch' ? 'on Watch' : s);
+const DOES: Readonly<Record<string, string>> = Object.freeze({ on: 'it stops a build that breaks it', watch: 'it says what it would have stopped and stops nothing', off: 'it does nothing' });
+interface Caught { build: string; url: string; at: string; check: string; note: string }
+interface Watched { builds: number; caught: Caught[] }
+
+/** What a rule on Watch would have stopped: of the last builds that reported on it, the ones it would have broken, newest first. */
+function watchedOf(results: ReadonlyArray<Json>): Watched {
+  const builds = new Set<string>(); const caught: Caught[] = [];
+  for (const x of results) {
+    const build = str(x.build);
+    if (x.result === 'would-break' && !caught.some((c) => c.build === build)) caught.push({ build, url: str(x.url), at: str(x.at), check: str(x.check), note: str(x.note) });
+    builds.add(build);
+  }
+  return { builds: builds.size, caught };
+}
+const watched = async (ctx: PluginContext, id: string): Promise<Watched> => watchedOf((await door<{ results: Json[] }>(ctx, 'results', { id, limit: 50 })).results);
+/** The same in a sentence, for a rule on Watch. */
+function watchedWords(w: Watched, checked: boolean): string {
+  if (w.builds === 1) return w.caught.length ? 'On Watch it would have stopped the one build that reported on it.' : 'One build reported on it while it was on Watch, and it would not have stopped it.';
+  if (w.caught.length) return `On Watch it would have stopped ${w.caught.length} of the last ${w.builds} builds that reported on it.`;
+  if (w.builds) return `On Watch it would have stopped none of the last ${w.builds} builds that reported on it.`;
+  return checked ? 'No build has reported on it yet, so there is nothing to show what it would stop.' : 'Nothing checks this rule, so Watch has nothing to report: no build is told about it.';
+}
+
+/** The press that takes the last change back, as a result hands it to the screen. */
+const UNDO = Object.freeze({ command: 'undo', args: {}, label: 'Undo' });
+
+/**
+ * A change that waits for his answer, as the screen asks it: turning a rule on Watch on (with the builds it would have
+ * stopped, each with its link), and switching off or deleting a rule that protects something (with what is no longer
+ * protected). Yes is `confirm`, no is `keep`; it is forgotten after two minutes.
+ */
+async function questionOf(ctx: PluginContext, rules: readonly Rule[]): Promise<Json | null> {
+  const p = pending;
+  if (!p || p.command === 'edit.cancel') return null;
+  if (Date.now() - p.at > WAIT_MS) { pending = null; return null; }
+  const yes = (label: string) => ({ command: 'confirm', args: {}, label });
+  const no = (label: string) => ({ command: 'keep', args: {}, label });
+  if (p.command === 'selected.off' || p.command === 'selected.on') {
+    const to = p.command === 'selected.off' ? 'off' : 'on';
+    const change = rules.filter((r) => ticked.has(r.id) && r.state !== to);
+    if (!change.length) { pending = null; return null; }
+    if (to === 'off') {
+      const guarded = change.filter((r) => r.protects);
+      return { kind: 'off', tone: 'danger', id: '', ids: change.map((r) => r.id), title: `Turn ${count(change.length, 'rule')} off?`,
+        words: `${count(guarded.length, 'of them protects', 'of them protect')} something. Turned off, nothing protects that any more.`,
+        protects: guarded.map((r) => ({ id: r.id, number: r.order, title: r.title, protects: r.protects })), caught: [], go: yes(change.length === 1 ? 'Turn it off' : 'Turn them off'), keep: no(change.length === 1 ? 'Leave it' : 'Leave them') };
+    }
+    const caught: Array<Caught & { number: number }> = [];
+    for (const r of change.filter((x) => x.state === 'watch' && (x.tally?.wouldBreak ?? 0) > 0)) for (const c of (await watched(ctx, r.id)).caught) caught.push({ ...c, number: r.order });
+    const from = new Set(caught.map((c) => c.number)).size;
+    return { kind: 'on', tone: 'warning', id: '', ids: change.map((r) => r.id), title: `Turn ${count(change.length, 'rule')} on?`,
+      words: `${count(from, 'of them is', 'of them are')} on Watch and would have stopped ${count(new Set(caught.map((c) => c.build)).size, 'build')}. Turned on, ${change.length === 1 ? 'it stops' : 'they stop'} a build like ${caught.length === 1 ? 'this one' : 'these'}.`,
+      protects: [], caught, go: yes(change.length === 1 ? 'Turn it on' : 'Turn them on'), keep: no(change.length === 1 ? 'Leave it' : 'Leave them') };
+  }
+  const r = rules.find((x) => x.id === p.id);
+  if (!r) { pending = null; return null; }
+  const base = { id: r.id, ids: [r.id], number: r.order, name: r.title };
+  if (p.command === 'on') {
+    const w = await watched(ctx, r.id);
+    return { ...base, kind: 'on', tone: 'warning', title: `Turn rule ${r.order} on?`, words: `${watchedWords(w, r.checked)} Turned on, it stops a build like ${w.caught.length === 1 ? 'this one' : 'these'}.`,
+      protects: [], caught: w.caught, builds: w.builds, go: yes('Turn it on'), keep: no('Keep watching') };
+  }
+  const protects = [{ id: r.id, number: r.order, title: r.title, protects: r.protects }];
+  if (p.command === 'remove') return { ...base, kind: 'remove', tone: 'danger', title: `Delete rule ${r.order}?`, words: `It protects ${r.protects}. Deleted, nothing protects that any more. Undo brings it back.`, protects, caught: [], go: yes('Delete it'), keep: no('Keep it') };
+  return { ...base, kind: 'off', tone: 'danger', title: `Turn rule ${r.order} off?`, words: `It protects ${r.protects}. Turned off, nothing protects that any more.`, protects, caught: [], go: yes('Turn it off'), keep: no(r.state === 'watch' ? 'Keep watching' : 'Keep it on') };
+}
+
 /** Switching off or deleting a rule that protects something is asked first, and says what is no longer protected. */
 async function asksFirst(ctx: PluginContext, args: Json, command: 'off' | 'remove', rule: Rule): Promise<Json | null> {
   if (args.confirm === true || !rule.protects || rule.state === 'off' || (await setting(ctx, 'askBeforeUnprotecting')) === false) return null;
   pending = { command, id: rule.id, at: Date.now() };
   const what = command === 'off' ? 'Turning it off' : 'Deleting it';
-  return { rule: rowOf(rule), needsConfirm: true, protects: rule.protects, said: `Rule ${rule.order}, ${rule.title}, protects ${rule.protects}. ${what} means nothing protects that any more. Say "confirm the rule change" to go ahead.` };
+  return { rule: rowOf(rule), needsConfirm: true, asked: true, protects: rule.protects, said: `Rule ${rule.order}, ${rule.title}, protects ${rule.protects}. ${what} means nothing protects that any more. Say "confirm the rule change" to go ahead.` };
 }
 
 async function setState(ctx: PluginContext, args: Json, state: 'on' | 'watch' | 'off') {
   const words = str(args.words).replace(/ on watch$/, '');
   const { rule } = await ruleOf(ctx, args, words || undefined);
-  if (rule.state === state) return { rule: rowOf(rule), changed: false, said: `Rule ${rule.order}, ${rule.title}, is already ${state === 'watch' ? 'on Watch' : state}.` };
+  if (rule.state === state) return { rule: rowOf(rule), changed: false, said: `Rule ${rule.order}, ${rule.title}, is already ${stateWord(state)}.` };
   if (state === 'off') { const ask = await asksFirst(ctx, args, 'off', rule); if (ask) return ask; }
-  // before a rule goes from Watch to On: what it would have caught in the last builds
-  const caught = state === 'on' && rule.state === 'watch' ? (await door<{ results: Json[] }>(ctx, 'results', { id: rule.id, limit: 50 })).results.filter((r) => r.result === 'would-break') : [];
+  // before a rule goes from Watch to On: what it would have caught in the last builds. With something caught the
+  // screen shows it first (each build with its link) and the press is asked again; with nothing caught it goes on at once
+  const w = state === 'on' && rule.state === 'watch' ? await watched(ctx, rule.id) : null;
+  if (w?.caught.length && args.confirm !== true) {
+    pending = { command: 'on', id: rule.id, at: Date.now() };
+    return { rule: rowOf(rule), needsConfirm: true, asked: true, review: true, caught: w.caught, builds: w.builds,
+      said: `Rule ${rule.order}, ${rule.title}, is on Watch. ${watchedWords(w, rule.checked)} They are: ${w.caught.slice(0, 5).map((c) => c.build).join(', ')}${w.caught.length > 5 ? `, and ${w.caught.length - 5} more` : ''}. Say "confirm the rule change" to turn it on, or "leave the rule as it is".` };
+  }
   const next = (await door<{ rule: Rule }>(ctx, 'change', { id: rule.id, patch: { state } })).rule;
-  pending = null; warned = null;
+  pending = null; warned = null; lastBulk = null;
   ctx.emit('rule.changed', { id: next.id, fields: ['state'], state });
-  const does = state === 'on' ? 'it stops a build that breaks it' : state === 'watch' ? 'it says what it would have stopped and stops nothing' : 'it does nothing';
-  const would = caught.length ? ` On Watch it would have stopped ${count(caught.length, 'build')}: ${caught.slice(0, 5).map((r) => String(r.build)).join(', ')}.` : '';
-  return { rule: rowOf(next), changed: true, from: rule.state, state, caught, said: `Rule ${next.order}, ${next.title}, is now ${state === 'watch' ? 'on Watch' : state}: ${does}.${would} Say "undo the rule change" to take it back.` };
+  const would = w ? ` ${watchedWords(w, rule.checked)}` : '';
+  return { rule: rowOf(next), changed: true, from: rule.state, state, caught: w?.caught ?? [], undo: UNDO,
+    said: `Rule ${next.order}, ${next.title}, is now ${stateWord(state)}: ${DOES[state]}.${would} Say "undo the rule change" to take it back.` };
 }
 const on: PluginRun = (args, ctx) => setState(ctx, args, 'on');
 const watch: PluginRun = (args, ctx) => setState(ctx, args, 'watch');
@@ -930,8 +1034,18 @@ const confirm: PluginRun = async (_args, ctx) => {
   if (!p || Date.now() - p.at > WAIT_MS) { pending = null; throw fail('not_available', 'Nothing is waiting for a yes.'); }
   pending = null;
   if (p.command === 'selected.off') return setTicked(ctx, { confirm: true }, 'off');
+  if (p.command === 'selected.on') return setTicked(ctx, { confirm: true }, 'on');
+  if (p.command === 'on') return setState(ctx, { id: p.id, confirm: true }, 'on');
   if (p.command === 'edit.cancel') return editCancel({ confirm: true }, ctx);
   return p.command === 'off' ? setState(ctx, { id: p.id, confirm: true }, 'off') : remove({ id: p.id, confirm: true }, ctx);
+};
+
+/** No to a change that was asked about first: the rule stays as it is. */
+const keep: PluginRun = async () => {
+  const p = pending;
+  if (!p || p.command === 'edit.cancel' || Date.now() - p.at > WAIT_MS) return { kept: false, said: 'Nothing was waiting for an answer.' };
+  pending = null;
+  return { kept: true, was: p.command, said: p.command === 'selected.off' || p.command === 'selected.on' ? 'Left as they are: nothing was changed.' : 'Left as it is: nothing was changed.' };
 };
 
 /* ------------------------------------------------------------------ ticked rows */
@@ -976,13 +1090,21 @@ async function setTicked(ctx: PluginContext, args: Json, state: 'on' | 'watch' |
   const picked = all.rules.filter((r) => ticked.has(r.id));
   if (!picked.length) throw fail('invalid', 'No rule is ticked. Tick the rules first: "tick rule 3".');
   const change = picked.filter((r) => r.state !== state);
-  const word = state === 'watch' ? 'on Watch' : state;
+  const word = stateWord(state);
   if (!change.length) return { changed: 0, said: `The ${count(picked.length, 'ticked rule is', 'ticked rules are')} already ${word}.` };
+  // rules on Watch that would have stopped builds are shown first, like one rule turned on
+  if (state === 'on' && args.confirm !== true) {
+    const caught = change.filter((r) => r.state === 'watch' && (r.tally?.wouldBreak ?? 0) > 0);
+    if (caught.length) {
+      pending = { command: 'selected.on', id: '', at: Date.now() };
+      return { needsConfirm: true, asked: true, review: true, rules: caught.map(rowOf), said: `${count(caught.length, 'of them is', 'of them are')} on Watch and would have stopped builds: ${caught.map((r) => `rule ${r.order} (${count(r.tally!.wouldBreak, 'time')})`).join(', ')}. Say "confirm the rule change" to turn ${change.length === 1 ? 'it' : 'them'} on, or "leave the rule as it is".` };
+    }
+  }
   if (state === 'off' && args.confirm !== true) {
     const guarded = await asksAbout(ctx, change);
     if (guarded.length) {
       pending = { command: 'selected.off', id: '', at: Date.now() };
-      return { needsConfirm: true, protects: guarded.map((r) => r.protects), said: `${count(guarded.length, 'of them protects', 'of them protect')} something: ${guarded.map((r) => `rule ${r.order} protects ${r.protects}`).join('; ')}. Turning ${change.length === 1 ? 'it' : 'them'} off means nothing protects that any more. Say "confirm the rule change" to go ahead.` };
+      return { needsConfirm: true, asked: true, protects: guarded.map((r) => r.protects), said: `${count(guarded.length, 'of them protects', 'of them protect')} something: ${guarded.map((r) => `rule ${r.order} protects ${r.protects}`).join('; ')}. Turning ${change.length === 1 ? 'it' : 'them'} off means nothing protects that any more. Say "confirm the rule change" to go ahead.` };
     }
   }
   const done: Rule[] = []; let failed = '';
@@ -990,11 +1112,12 @@ async function setTicked(ctx: PluginContext, args: Json, state: 'on' | 'watch' |
     try { done.push((await door<{ rule: Rule }>(ctx, 'change', { id: r.id, patch: { state } })).rule); } catch (e) { failed = (e as Error).message; break; }
   }
   pending = null; warned = null;
+  lastBulk = done.length > 1 ? { ids: done.map((r) => r.id), state } : null;
   if (done.length) ctx.emit('rule.changed', { ids: done.map((r) => r.id), fields: ['state'], state });
   const left = change.length - done.length;
   const same = picked.length - change.length;
-  return { changed: done.length, rules: done.map(rowOf),
-    said: `${count(done.length, 'rule is', 'rules are')} ${word} now${same ? ` (${same} already ${same === 1 ? 'was' : 'were'})` : ''}.${left ? ` ${count(left, 'rule was', 'rules were')} not changed: ${failed}` : ''} Say "undo the rule change" to take the last one back.` };
+  return { changed: done.length, rules: done.map(rowOf), ...(done.length ? { undo: UNDO } : {}),
+    said: `${count(done.length, 'rule is', 'rules are')} ${word} now${same ? ` (${same} already ${same === 1 ? 'was' : 'were'})` : ''}.${left ? ` ${count(left, 'rule was', 'rules were')} not changed: ${failed}` : ''}${done.length ? ` Say "undo the rule change" to take ${done.length === 1 ? 'it' : 'them'} back.` : ''}` };
 }
 
 /** One of the two row heights. */
@@ -1010,11 +1133,28 @@ const rowsHeight: PluginRun = async (args, ctx) => {
 };
 
 const undo: PluginRun = async (_args, ctx) => {
+  // rules that were changed together (the ticked ones) go back together, as long as nothing else was changed since
+  const bulk = lastBulk; lastBulk = null;
+  if (bulk) {
+    const back: Rule[] = [];
+    for (let i = 0; i < bulk.ids.length; i++) {
+      const e = (await door<{ entry: Json | null }>(ctx, 'undoable')).entry;
+      if (!e || e.action !== 'state' || !bulk.ids.includes(String(e.rule)) || back.some((r) => r.id === e.rule)) break;
+      const r = await door<{ undone: Json | null; rule: Rule | null }>(ctx, 'undo');
+      if (!r.undone || !r.rule) break;
+      back.push(r.rule);
+    }
+    if (back.length) {
+      warned = null;
+      ctx.emit('rule.undone', { ids: back.map((r) => r.id), action: 'state' });
+      return { undone: { action: 'state', rules: back.map((r) => r.id) }, rules: back.map(rowOf), said: `Took back: ${count(back.length, 'rule')} turned ${stateWord(bulk.state)}. ${back.length === 1 ? 'It is' : 'They are'} as ${back.length === 1 ? 'it was' : 'they were'}.` };
+    }
+  }
   const r = await door<{ undone: Json | null; rule: Rule | null }>(ctx, 'undo');
   if (!r.undone) return { undone: null, said: 'There is no change to take back.' };
-  warned = null;
+  warned = null; pending = null;
   ctx.emit('rule.undone', { id: r.undone.rule, action: r.undone.action });
-  const what: Record<string, string> = { added: 'It is gone again', copied: 'The copy is gone', accepted: 'It is as it was before the proposal', imported: 'It is as it was before the import', removed: 'It is back', state: `It is ${r.rule ? (r.rule.state === 'watch' ? 'on Watch' : r.rule.state) : 'back'} again`, moved: `It is back at ${r.rule?.order ?? 'its place'}` };
+  const what: Record<string, string> = { added: 'It is gone again', copied: 'The copy is gone', accepted: 'It is as it was before the proposal', imported: 'It is as it was before the import', removed: 'It is back', state: `It is ${r.rule ? stateWord(r.rule.state) : 'back'} again`, moved: `It is back at ${r.rule?.order ?? 'its place'}` };
   return { undone: r.undone, rule: r.rule, said: `Took back: ${String(r.undone.action)} "${String(r.undone.title)}". ${what[String(r.undone.action)] ?? 'It is as it was'}.` };
 };
 
@@ -1295,6 +1435,16 @@ const screen: PluginRun = async (args, ctx) => {
     limits: { side: rules.side, detail: rules.detail, listMin: rules.listMin, step: rules.step },
     parts: { side: { label: 'Filters' }, list: { label: 'Rules' }, detail: { label: rule ? String((rule.rule as Json).title) : 'Rule' } },
     list: listing, rule,
+    // a change that waits for his answer: beside the rule it is about when that rule is on screen, else over the list
+    question: await (async () => {
+      if (listing.readOnly) return null;
+      const all = await door<Listing>(ctx, 'list');
+      const q = await questionOf(ctx, all.rules);
+      if (!q) return null;
+      const ruleShown = Boolean(rule) && (layout.mode === 'pages' ? layout.page === 'detail' : layout.detail.shown);
+      const listShown = layout.mode === 'pages' ? layout.page !== 'detail' : layout.list.shown;
+      return { ...q, where: ruleShown && (q.id === state.open || !listShown) ? 'rule' : 'list' };
+    })(),
     // the search and the filters in use, as the page keeps them in its address: a link, or the back button, opens
     // this very list again
     address: listing.filter,
@@ -1359,7 +1509,7 @@ const close: PluginRun = async (_args, ctx) => {
   return { said: s.open ? 'Back to the rules.' : 'No rule was open.' };
 };
 export const commands: PluginModule['commands'] = {
-  open, summary, find, show, next: step(1), previous: step(-1), unchecked, broken, add, save, discard, change, copy, move, on, watch, off, remove, confirm, undo, reset,
+  open, summary, find, show, next: step(1), previous: step(-1), unchecked, broken, add, save, discard, change, copy, move, on, watch, off, remove, confirm, keep, undo, reset,
   edit, 'edit.type': editType, 'edit.save': editSave, 'edit.cancel': editCancel, 'edit.stay': editStay,
   history, compare, 'compare.close': compareClose, revert, results, warnings, propose, proposals, accept, decline, export: exportRules, import: importRules,
   views, 'view.save': viewSave, 'view.delete': viewDelete,
@@ -1373,4 +1523,4 @@ export const commands: PluginModule['commands'] = {
 
 /** Nothing of a rule read back, or of a change waiting for a yes, outlives the plugin. Changes typed into a rule and not
    saved are on axHub (its `drafts` table) and come back when that rule is edited again. */
-export function stop(): void { draft = null; pending = null; lastFilter = {}; warned = null; opened = null; sheet = false; ticked = new Set(); editing = null; comparing = null; draftIds = null; }
+export function stop(): void { draft = null; pending = null; lastBulk = null; lastFilter = {}; warned = null; opened = null; sheet = false; ticked = new Set(); editing = null; comparing = null; draftIds = null; }
