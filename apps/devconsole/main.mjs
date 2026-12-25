@@ -581,7 +581,7 @@ function place(node, w) {
 let openMenu = '';
 let armed = '';
 let disarm = 0;
-/** The list row whose menu is open (its ⋯ button, a right-click or a hold-down): `{ app, id, x, y, sub }`. Gone at the next command. */
+/** The list row whose menu is open (its ⋯ button, a right-click or a hold-down): `{ app, id, up, sub }` (`up`: no room for it below its row, so it opens upward). Gone at the next command. */
 let rowMenu = null;
 /** A row under the finger: the page is not drawn again until it is let go (a draw would pull the row away mid-drag). */
 let dragging = false;
@@ -1062,8 +1062,9 @@ function dragRow(e, grip, row, from, onDrop) {
 
 /**
  * The open row's menu: its items as the plugin gave them, a group as a submenu (beside it on a computer, folded in
- * under its name on a phone). A press that removes or unprotects something asks first (press again). Placed where it
- * was opened, kept inside the screen. Up and down move through it, right opens a submenu, left and Escape close.
+ * under its name on a phone). A press that removes or unprotects something asks first (press again). It hangs from
+ * its row's end, upward when there is no room for it below the row. Up and down move through it, right opens a
+ * submenu, left and Escape close.
  */
 function drawRowMenu(r, rowAddress, cmd, press) {
   const m = rowMenu;
@@ -1078,6 +1079,7 @@ function drawRowMenu(r, rowAddress, cmd, press) {
       b.addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
       b.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' && !isOpen) { e.preventDefault(); e.stopPropagation(); toggle(); } });
       li.append(b);
+      // axf-asset: popup:rules.row-menu
       if (isOpen) li.append(el('div', 'fx-popover fx-menu__sub', {}, el('ul', 'fx-menu', { role: 'menu', 'aria-label': it.label }, ...it.items.map((x) => item(x, it.id)))));
       return li;
     }
@@ -1093,7 +1095,8 @@ function drawRowMenu(r, rowAddress, cmd, press) {
     li.append(b);
     return li;
   };
-  const menu = el('div', 'fx-popover fx-ctx fx-panes__menu', { 'data-axf-rowmenu': r.id, 'data-axf-target': `${rowAddress}/menu` },
+  // axf-asset: popup:rules.row-menu
+  const menu = el('div', 'fx-popover fx-ctx fx-panes__menu', { 'data-axf-rowmenu': r.id, 'data-axf-target': `${rowAddress}/menu`, 'data-up': m.up ? '' : undefined },
     el('ul', 'fx-menu', { role: 'menu', 'aria-label': `Rule ${r.number}, ${r.title}` }, ...(r.menu ?? []).map((it) => item(it, ''))));
   menu.addEventListener('click', (e) => e.stopPropagation());
   menu.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); });
@@ -1104,17 +1107,6 @@ function drawRowMenu(r, rowAddress, cmd, press) {
     const items = [...menu.querySelectorAll('.fx-menu__item:not(:disabled)')];
     const at = items.indexOf(document.activeElement);
     items[(at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
-  });
-  // where it was opened, then pulled back inside the screen (measured once it is drawn)
-  const placeAt = (x, y) => { menu.style.setProperty('left', `${Math.round(x)}px`); menu.style.setProperty('top', `${Math.round(y)}px`); };
-  placeAt(m.x, m.y);
-  requestAnimationFrame(() => {
-    if (!menu.isConnected) return;
-    const b = menu.getBoundingClientRect();
-    // a window can be the box a fixed menu is placed in: what it is off by is taken back first
-    const dx = b.left - m.x; const dy = b.top - m.y;
-    const x = Math.max(0, Math.min(m.x, window.innerWidth - b.width)); const y = m.y + b.height > window.innerHeight ? Math.max(0, m.y - b.height) : m.y;
-    placeAt(x - dx, y - dy);
   });
   return menu;
 }
@@ -1250,7 +1242,13 @@ function drawPanes(w, screen, commands) {
     : null;
   const when = (at) => { const d = new Date(at); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); };
   const press = (it, address) => ({ address, command: `${app}.${it.command}`, args: it.args, confirm: it.confirm, say: it.say });
-  const openMenuAt = (r, x, y) => { rowMenu = { app, id: r.id, x, y, sub: '' }; focusNext = `${at('row', r.id)}/menu:${r.menu?.[0]?.id ?? 'open'}`; paint(); };
+  const openMenuAt = (r, node) => {
+    // it hangs below its row, or above it when the room below the row is too short for it and there is more above
+    const body = node.closest('.fx-panes__body')?.getBoundingClientRect();
+    const row = node.closest('.fx-panes__row')?.getBoundingClientRect();
+    const needs = row ? (r.menu?.length ?? 1) * Math.min(row.height, node.closest('.fx-panes__rows')?.querySelector('.fx-panes__open')?.getBoundingClientRect().height ?? row.height) : 0;
+    const below = body && row ? body.bottom - row.bottom : 0; const above = body && row ? row.top - body.top : 0;
+    rowMenu = { app, id: r.id, up: Boolean(body && row && below < needs && above > below), sub: '' }; focusNext = `${at('row', r.id)}/menu:${r.menu?.[0]?.id ?? 'open'}`; paint(); };
   const ticks = list.selection;
 
   const rowTick = (r) => {
@@ -1298,8 +1296,7 @@ function drawPanes(w, screen, commands) {
     b.addEventListener('click', (e) => {
       e.stopPropagation();
       if (isOpen) { rowMenu = null; focusNext = address; paint(); return; }
-      const box = b.getBoundingClientRect();
-      openMenuAt(r, box.right, box.bottom);
+      openMenuAt(r, b);
     });
     return b;
   };
@@ -1327,16 +1324,14 @@ function drawPanes(w, screen, commands) {
     // right-click, the menu key, and a hold-down all open the same menu as the ⋯ button
     node.addEventListener('contextmenu', (e) => {
       e.preventDefault(); e.stopPropagation();
-      const box = (e.target.closest?.('button, label') ?? node).getBoundingClientRect();
-      const byKey = !e.clientX && !e.clientY;
-      openMenuAt(r, byKey ? box.left : e.clientX, byKey ? box.bottom : e.clientY);
+      openMenuAt(r, node);
     });
     let hold = 0; let x0 = 0; let y0 = 0;
     node.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'touch' || e.target.closest?.('input, .fx-panes__grip, [data-axf-rowmenu]')) return;
       x0 = e.clientX; y0 = e.clientY;
       clearTimeout(hold);
-      hold = setTimeout(() => { swallowUntil = Date.now() + 800; openMenuAt(r, x0, y0); }, 500);
+      hold = setTimeout(() => { swallowUntil = Date.now() + 800; openMenuAt(r, node); }, 500);
     });
     node.addEventListener('pointermove', (e) => { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 10) clearTimeout(hold); });
     for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) node.addEventListener(ev, () => clearTimeout(hold));

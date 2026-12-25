@@ -3015,6 +3015,48 @@
       }
     },
     {
+      "id": "--fx-panes-c-hit",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: panes c hit.",
+      "default": "calc(var(--fx-space) * 6)",
+      "source": "framework/ui/axf.css",
+      "sources": [
+        "framework/ui/axf.css"
+      ]
+    },
+    {
+      "id": "--fx-panes-c-num",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: panes c num.",
+      "default": "calc(var(--fx-space) * 6)",
+      "source": "framework/ui/axf.css",
+      "sources": [
+        "framework/ui/axf.css"
+      ]
+    },
+    {
+      "id": "--fx-panes-cols",
+      "element": "page",
+      "area": "layout",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: panes grid columns.",
+      "default": "var(--fx-panes-c-hit) var(--fx-panes-c-hit) minmax(0, 1fr) calc(var(--fx-space) * 30) calc(var(--fx-space) * 18) calc(va",
+      "source": "framework/ui/axf.css",
+      "sources": [
+        "framework/ui/axf.css"
+      ]
+    },
+    {
       "id": "--fx-panes-pad",
       "element": "page",
       "area": "style",

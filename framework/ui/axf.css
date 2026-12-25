@@ -2173,6 +2173,7 @@ html[data-fx-skin-switching='fade']::view-transition-new(root) { animation: fx-f
 .fx-panes__rows:not([data-fit='wide']) .fx-panes__row:not(.fx-panes__row--head) .fx-panes__meta { display: block; }
 .fx-panes__rows[data-fit='mid'] .fx-panes__m--last { display: none; }
 .fx-panes__m + .fx-panes__m::before { content: ' · '; }
+.fx-panes__m--applies, .fx-panes__m--checked, .fx-panes__m--last { white-space: nowrap; }
 /* on a phone a long name takes two lines before it ends */
 .fx-panes__rows[data-fit='narrow'] .fx-panes__name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; }
 /* comfortable rows: what the rule says, two lines at most, under its name */
@@ -2181,6 +2182,7 @@ html[data-fx-skin-switching='fade']::view-transition-new(root) { animation: fx-f
 /* the other cells: one line each, ending cleanly */
 .fx-panes__cell { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fx-type-root-sm); }
 .fx-panes__cell--applies, .fx-panes__cell--checked[data-checked='no'] { color: var(--fx-muted); }
+.fx-panes__cell--state { display: flex; align-items: center; }
 .fx-panes__cell--last { display: flex; flex-direction: column; justify-content: center; }
 .fx-panes__result { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fx-panes__result::before { content: ''; display: inline-block; vertical-align: middle; margin-inline-end: var(--fx-dens-gap-lg); width: calc(var(--fx-space) * 1.8); height: calc(var(--fx-space) * 1.8); border-radius: 999px; background: var(--fx-border); }
@@ -2214,7 +2216,10 @@ html[data-fx-skin-switching='fade']::view-transition-new(root) { animation: fx-f
 .fx-panes__row.is-drop-before { box-shadow: inset 0 calc(var(--fx-border-w) * 3) 0 var(--fx-accent); }
 .fx-panes__row.is-drop-after { box-shadow: inset 0 calc(var(--fx-border-w) * -3) 0 var(--fx-accent); }
 /* a row's menu: where it was opened, its groups as submenus */
-.fx-panes__menu { min-width: calc(var(--fx-space) * 60); }
+.fx-panes__menu { position: absolute; top: 100%; right: var(--fx-panes-pad); z-index: 5; min-width: calc(var(--fx-space) * 60); }
+.fx-panes__menu[data-up] { top: auto; bottom: 100%; }
+/* the list scrolls inside its part: a submenu opens toward the list, not past its edge */
+.fx-panes__menu .fx-menu__sub { left: auto; right: 100%; }
 .fx-panes__menu .fx-menu__chevron { margin-inline-start: auto; }
 /* ticked rows: the bar of what can be done with them together, each press with how many it changes */
 .fx-panes__bulk { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-md) var(--fx-dens-gap-3xl); flex: 0 0 auto; min-width: 0; margin: 0 var(--fx-panes-pad) var(--fx-dens-gap-xl); padding: var(--fx-dens-gap-md) var(--fx-panes-row-pad); border-radius: var(--fx-radius-md); background: color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-tint) * 100%), transparent); }

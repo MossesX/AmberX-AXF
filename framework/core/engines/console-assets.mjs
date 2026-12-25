@@ -68,6 +68,7 @@ export const CONSOLE_ASSET_REFS = Object.freeze({
   glyphs: assetRef('icon', 'amberx.glyphs'),
   dockDot: assetRef('badge', 'amberx.dock-dot'),
   tweakState: assetRef('badge', 'amberx.tweak-state'),
+  rowMenu: assetRef('popup', 'rules.row-menu'),
 });
 const R = CONSOLE_ASSET_REFS;
 
@@ -174,12 +175,13 @@ const ENTRIES = Object.freeze([
       ['chips', 'Filters in use', 'section'], ['chip', 'A filter in use', 'button'], ['clear', 'Clear all filters', 'button'], ['mark', 'A word the search found', 'text'], ['hit', 'Where the search found it', 'text'], ['list', 'Rules', 'section'], ['row', 'A rule', 'table-row'],
       ['head', 'Column names', 'table-row'], ['tick-all', 'Tick every rule shown', 'checkbox'], ['tick', 'Tick a rule', 'checkbox'], ['grip', 'Drag to move', 'icon-button'], ['open', 'Number and name', 'button'],
       ['applies', 'What it applies to', 'text'], ['checked', 'Checked or Words only', 'text'], ['last', 'Last result and when', 'text'], ['switch', 'On or not', 'switch'],
-      ['more', 'More for this rule', 'icon-button'], ['menu', 'A rule\'s menu', null, 'context-menu'], ['menu-item', 'A press in it', 'button'],
+      ['more', 'More for this rule', 'icon-button'],
       ['ticked', 'What to do with the ticked rules', 'toolbar'], ['ticked-action', 'On, Watch or Off for them all', 'button'], ['untick-all', 'Untick all', 'button'], ['row-height', 'Compact or comfortable rows', 'button'],
       ['state', 'On, Watch or Off', null, 'status'], ['rule', 'The opened rule', 'section'], ['splitter', 'Resize edge', null, 'divider'],
       ['fold', 'Fold a part away', 'button'], ['show-filters', 'Show the filters', 'icon-button'], ['back', 'Back to the rules', 'button'],
       ['close', 'Close the rule', 'icon-button'], ['sheet', 'Filters sheet', null, 'dialog'], ['empty', 'Nothing to show', null, 'empty-state'],
       ['notice', 'The store cannot be reached', 'note']),
+    holds: [R.rowMenu],
     meta: { selector: '[data-axf-screen="rules"]', address: 'desktop/panel:rules/view:rules' },
   },
 
@@ -202,6 +204,12 @@ const ENTRIES = Object.freeze([
     map: 'popup', id: 'amberx.toast', label: 'What the shell said', owner: SHELL, in: R.app,
     parts: parts(['text', 'Message', 'text']),
     meta: { selector: '#amberx-toasts .fx-toast' },
+  },
+  {
+    // a rule's menu: the same on its ⋯ button, a right-click, the menu key and a hold-down; its groups are submenus
+    map: 'popup', id: 'rules.row-menu', label: 'A rule\'s menu', owner: RULES, in: R.rules,
+    parts: parts(['item', 'A press in it', 'button'], ['submenu', 'A group of presses', 'menu'], ['check', 'The state it is in', 'text']),
+    meta: { selector: '[data-axf-screen="rules"] .fx-panes__menu' },
   },
 
   /* ---------------- toolbars changed on their own ---------------- */
