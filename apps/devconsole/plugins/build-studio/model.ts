@@ -229,7 +229,7 @@ export function normItem(it: Rec): Item {
   const at = it.createdAt || now();
   const status = STATUS[it.status] ? it.status : 'planned';
   const test = it.lane === 'test';
-  const item: Item = {
+  const item: Rec = {
     ...it, kind: 'plan', title: text(it.title, TITLE_MAX) || 'Untitled plan', notes: text(it.notes), status,
     // no field yet = worked out once; a blank that was saved stays blank
     type: 'type' in it ? (TYPES.includes(it.type) ? it.type : '') : inferType(it.title),
@@ -251,7 +251,7 @@ export function normItem(it: Rec): Item {
   if (isObj(it.stop) && IN_PIPELINE.has(status) && STOP_TO.includes(it.stop.to)) {
     item.stop = { to: it.stop.to, by: text(it.stop.by, 120), at: text(it.stop.at, 40), why: text(it.stop.why, 400), from: text(it.stop.from, 40) };
   }
-  return item;
+  return item as Item;
 }
 
 /** Which lane an item is in: "test" for one sent to the test lane, else "live". */

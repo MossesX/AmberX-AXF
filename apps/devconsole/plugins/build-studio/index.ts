@@ -140,7 +140,7 @@ function full(it: M.Item): Rec {
   return {
     ...plain(it), statusLabel: label(it.status), stage: M.STATUS[it.status]?.stage ?? '', lane: M.laneOf(it),
     moves: M.allowedStudio(it.status), canEdit: M.EDITABLE.has(it.status), canStop: inPipe && !over && !CONTRACT.pipelineControl.stop.never.includes(it.status) && !it.stop,
-    canAssign: !CONTRACT.modelAssignment.closed.includes(it.status), queuedAt: queuedAt(it),
+    canAssign: !CONTRACT.modelAssignment.closed.includes(it.status), queuedAt: queuedAt(it as Rec),
     steps: (it.steps as Rec[]).map((st, i) => ({ ...plain(st), n: i + 1, runsOn: M.stepModel(it, st) })),
     groups: M.parallelGroups(it.steps),
   };
@@ -273,7 +273,7 @@ const planMove: PluginRun = async (args, ctx) => {
     const where = m[2]!.toLowerCase();
     if (where === 'up') delta = -1; else if (where === 'down') delta = 1; else index = where === 'to the top' ? 0 : 1e9;
   }
-  const out = await change(ctx, (doc) => { const it = M.movePlan(doc, target, index, delta); return { ...row(it), place: M.indexOf(doc, it.id) + 1 }; });
+  const out = await change<Rec>(ctx, (doc) => { const it = M.movePlan(doc, target, index, delta); return { ...row(it), place: M.indexOf(doc, it.id) + 1 }; });
   return { plan: out, said: `${out.title} is now number ${out.place} in the plans.` };
 };
 
@@ -408,7 +408,7 @@ const orchestrator: PluginRun = async (args, ctx) => {
   const doc = await read(ctx);
   const lane = M.laneName(args.lane);
   const q = M.queue(doc, lane);
-  const builds = defaultOrder(M.inLane(doc, lane).filter((it) => it.status !== 'planned' && it.status !== 'landed').map((it) => ({ ...row(it), queueRank: it.queueRank })), q.map((it) => it.id));
+  const builds = defaultOrder(M.inLane(doc, lane).filter((it) => it.status !== 'planned' && it.status !== 'landed').map((it): Rec & { id: string; status: string } => ({ ...row(it), id: it.id, status: it.status, queueRank: it.queueRank })), q.map((it) => it.id));
   const brake = brakeView(doc, lane);
   const going = builds.filter((b) => M.IN_PIPELINE.has(b.status));
   return {
@@ -590,7 +590,7 @@ const archiveAdd: PluginRun = async (args, ctx) => {
     reason = reason || why;
   }
   const by = who(args);
-  const out = await moved(ctx, (doc) => {
+  const out = await moved<Rec>(ctx, (doc) => {
     const it = M.find(doc, target);
     if (!M.EDITABLE.has(it.status) && it.status !== 'landed') throw refuse(`'${it.title}' is ${label(it.status).toLowerCase()}: the pipeline has it, so it can't be archived now (recall it first)`, 'conflict');
     if (step) {
@@ -611,7 +611,7 @@ const archiveAdd: PluginRun = async (args, ctx) => {
 
 const archiveRestore: PluginRun = async (args, ctx) => {
   const found = await findArchived(ctx, str(args.id ?? args.words));
-  const out = await moved(ctx, (doc) => {
+  const out = await moved<Rec>(ctx, (doc) => {
     const it = M.fromArchive(found, who(args));
     if (doc.items.some((x) => x.id === it.id)) it.id = M.newId('p');
     doc.items.unshift(it);
@@ -661,7 +661,7 @@ const appEdit: PluginRun = async (args, ctx) => {
 };
 
 const appRemove: PluginRun = async (args, ctx) => {
-  const out = await change(ctx, (doc) => { const a = A.removeApp(doc, str(args.id ?? args.app ?? args.words)); return { ...a, plans: doc.items.filter((it) => it.app === a.id).length }; });
+  const out = await change<Rec>(ctx, (doc) => { const a = A.removeApp(doc, str(args.id ?? args.app ?? args.words)); return { ...a, plans: doc.items.filter((it) => it.app === a.id).length }; });
   return { removed: out, said: `${out.name} is off the app list.${out.plans ? ` ${out.plans} plan${s(out.plans)} still name${out.plans === 1 ? 's' : ''} it.` : ''} Say "add app ${out.name}" to put it back.` };
 };
 
@@ -700,7 +700,7 @@ const pipelineRunning: PluginRun = async (args, ctx) => {
   const doc = await read(ctx);
   const lane = M.laneName(args.lane);
   const rules = rulesOf(args);
-  const builds = M.inLane(doc, lane).filter((it) => M.IN_PIPELINE.has(it.status)).map((it) => ({ ...P.forPipeline(it, rulesFor(rules, it)), groups: M.parallelGroups(it.steps) }));
+  const builds = M.inLane(doc, lane).filter((it) => M.IN_PIPELINE.has(it.status)).map((it): Rec => ({ ...P.forPipeline(it, rulesFor(rules, it)), groups: M.parallelGroups(it.steps) }));
   return { lane, builds, control: brakeView(doc, lane), kills: M.kills(doc), said: builds.length ? `In the pipeline: ${builds.map((b) => `${b.title} (${label(b.status).toLowerCase()})`).join('; ')}.` : 'Nothing is in the pipeline.' };
 };
 
