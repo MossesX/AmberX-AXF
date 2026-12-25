@@ -118,7 +118,8 @@ def _state() -> dict:
 
 def _rules_part(doc: dict) -> dict:
     return {"rules": [R.view(doc, r) for r in doc["rules"]], "ruleUndo": len(doc["ruleUndo"]),
-            "ruleUndoLabel": (doc["ruleUndo"][-1]["rule"].get("title", "") if doc["ruleUndo"] else ""), "ruleScopes": R.SCOPES}
+            "ruleUndoLabel": (doc["ruleUndo"][-1]["rule"].get("title", "") if doc["ruleUndo"] else ""), "ruleScopes": R.SCOPES,
+            "rulesSource": R.source_info(doc)}
 
 
 # ── reads ─────────────────────────────────────────────────────────────────────────────────────────────────────────────

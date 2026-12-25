@@ -96,7 +96,7 @@ def for_pipeline(item: dict[str, Any], doc: dict[str, Any]) -> dict[str, Any]:
     """A build as the pipeline takes it: a copy with `rules` (rules.rules_for: the on rules for its scopes, in order) and
     every step's `brief` (step_brief: the rules, the step, its files, Done means) and `doneMeans`. The store's item is
     never changed."""
-    rules = R.rules_for(doc, item.get("scopes") or None)
+    rules = R.rules_for_build(doc, item.get("scopes") or None)   # refused when no rule is on: never a build with no rules
     head = R.brief(rules)
     out = copy.deepcopy(item)
     out["rules"] = rules

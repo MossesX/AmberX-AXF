@@ -1,0 +1,215 @@
+/**
+ * Build Studio keeps the shell's plugin contract (amberx-plugin@1, framework/core/AMBERX-PLUGIN-CONTRACT.md): it is
+ * one folder, it talks to other plugins only through the shell, and it runs on its own.
+ *
+ *   npx -y tsx apps/devconsole/plugins/build-studio/contract.test.ts
+ *
+ * The test reads the folder as the Dev Console's host reads it and names nothing of Build Studio's insides: whatever
+ * commands, settings, tables and events its manifest lists are what is held to the contract, so the test keeps
+ * holding as the plugin grows.
+ *
+ * Fails when:
+ *   - its own folder: the folder breaks a rule of the contract (manifest, code that imports from outside the folder,
+ *     anything stored by itself, another plugin named as needed), or a file of it reaches into the old console
+ *   - through the shell only: a command of another plugin it runs is not asked through the shell, it asks the store
+ *     for a part that is not its own, or it breaks when the plugin it asks answers nothing useful
+ *   - on its own: with no other plugin around it (its app holding nothing else), it does not load, an action of its manifest is not a
+ *     registered command with an address and words to say, a phrase of it does not reach its command, or a command
+ *     breaks (answers `failed` or throws) instead of answering
+ *   - nothing left behind: after an uninstall a command, a phrase, a nav entry or one saved row of it is still there
+ */
+import { createAmberxShell } from '../../../../framework/core/amberx-shell';
+import { createPluginLoader, type PluginStore } from '../../../../framework/core/amberx-plugin-loader';
+import { createAppRegistry } from '../../../../framework/core/amberx-apps';
+import { checkPlugin, type PluginFolder, type PluginManifest, type PluginRun } from '../../../../framework/core/amberx-plugin-contract';
+import { readPluginFolders } from '../../server/files';
+import { pluginSource } from '../../server/plugins';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const proc: any = (globalThis as any).process;
+
+const ID = 'build-studio';
+/** What a command may answer with when it cannot do what was asked. `failed` is not one of them: that is a crash. */
+const ANSWERS = Object.freeze(['invalid', 'not_available', 'not_signed_in']);
+/** A command id written out where it is run: `ctx.run('<plugin>.<command>'` (any quote). */
+const RUN_RE = /\.run\(\s*['"`]([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\.([a-z][a-z0-9]*(?:[.-][a-z0-9]+)*)['"`]/g;
+/** The old console, spelled in parts so this file never holds the path it forbids. */
+const OLD_CONSOLE_RE = new RegExp(['console', 'web'].join('-') + '|axf-' + 'console\\b');
+/** Lines that read or load something: where a path into the old console would be a use of it, not a note about it. */
+const USE_RE = /\b(?:import|require|fetch|from)\b|readFile|\.open\(/;
+
+async function main() {
+  const path: any = await import('node:path');
+  const url: any = await import('node:url');
+  const fs: any = await import('node:fs');
+  const here = path.dirname(url.fileURLToPath(import.meta.url));
+  const pluginsDir = path.resolve(here, '..');
+
+  let failed = 0;
+  let passed = 0;
+  const check = (name: string, ok: unknown, detail = '') => {
+    if (ok) { passed++; return; }
+    failed++;
+    console.error(`FAIL ${name}${detail ? `\n     ${detail}` : ''}`);
+  };
+
+  const { createDataStore, memoryBackend, ownerStore } = await import(/* @vite-ignore */ `../../../../framework/core/data-store.${'mjs'}`);
+
+  /* ---------------------------------------------------------------- its own folder */
+
+  const mine = readPluginFolders(pluginsDir).find((f) => f.folder === ID);
+  check('the host finds the build-studio folder', !!mine);
+  if (!mine) { console.log(`build-studio contract: ${passed} passed, ${failed} failed`); proc.exit(1); return; }
+  const manifest = (mine.manifest ?? {}) as PluginManifest;
+  const kept = checkPlugin(mine);
+  check('the folder keeps every rule of the plugin contract', kept.ok, kept.findings.map((f) => `[${f.rule}] ${f.message}`).join('\n     '));
+  check('its id is its folder', manifest.id === ID, String(manifest.id));
+  check('its code starts in index.ts', typeof mine.files['index.ts'] === 'string', Object.keys(mine.files).join(', '));
+  check('its tests are not shipped as its code', !Object.keys(mine.files).some((f) => /\.test\.[a-z]+$/.test(f)), Object.keys(mine.files).join(', '));
+
+  // every file of the folder, code or not: nothing in it reads or loads from the old console
+  const reaches: string[] = [];
+  const walk = (rel = '') => {
+    for (const e of fs.readdirSync(path.join(here, rel), { withFileTypes: true })) {
+      if (e.name === 'node_modules' || e.name.startsWith('.')) continue;
+      const at = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) { walk(at); continue; }
+      if (e.isSymbolicLink()) { reaches.push(`${at}: a link out of the folder`); continue; }
+      if (/\.test\.[a-z]+$/.test(e.name) || !/\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs|py|sh|json)$/.test(e.name)) continue;
+      const lines = String(fs.readFileSync(path.join(here, at), 'utf8')).split('\n');
+      lines.forEach((line: string, i: number) => { if (OLD_CONSOLE_RE.test(line) && USE_RE.test(line)) reaches.push(`${at}:${i + 1}: ${line.trim().slice(0, 120)}`); });
+    }
+  };
+  walk();
+  check('no file of it reads or loads from the old console', reaches.length === 0, reaches.join('\n     '));
+
+  /* ---------------------------------------------------------------- through the shell only */
+
+  const commandIds = (manifest.commands ?? []).map((c) => c.id);
+  const foreign = new Map<string, Set<string>>();
+  const wrongOwn: string[] = [];
+  for (const [file, text] of Object.entries(mine.files)) {
+    for (const m of text.matchAll(RUN_RE)) {
+      const [, plugin = '', command = ''] = m;
+      if (plugin !== ID) { if (!foreign.has(plugin)) foreign.set(plugin, new Set()); foreign.get(plugin)!.add(command); continue; }
+      if (!commandIds.includes(command) && !command.startsWith('settings')) wrongOwn.push(`${file}: ${plugin}.${command}`);
+    }
+  }
+  check('every command of its own that it runs is one its manifest names', wrongOwn.length === 0, wrongOwn.join(', '));
+
+  /** A shell with Build Studio in it and, when asked, stand-ins for the plugins it talks to. Nothing else. */
+  const world = async (standIns: 'none' | 'empty' | 'broken') => {
+    const data = createDataStore({ backend: memoryBackend(), by: 'svc:test' });
+    const asked = new Set<string>();
+    const store = (owner: string): PluginStore => { asked.add(owner); return ownerStore(data, owner); };
+    const others: PluginFolder[] = standIns === 'none' ? [] : [...foreign.entries()].filter(([p]) => p !== 'amberx').map(([plugin, commands]) => {
+      const run: PluginRun = standIns === 'broken' ? () => { throw new Error('the stand-in broke'); } : () => ({});
+      return {
+        folder: plugin,
+        manifest: { $axf: 'amberx-plugin@1', id: plugin, label: plugin, version: '1.0.0', commands: [...commands].map((id) => ({ id, label: `${plugin} ${id}`, phrases: [`stand in ${plugin} ${id.replace(/[.-]/g, ' ')}`] })) } as PluginManifest,
+        files: { 'index.ts': 'export const commands = {};\n' },
+        load: () => ({ commands: Object.fromEntries([...commands].map((id) => [id, run])) }),
+      };
+    });
+    const shell = createAmberxShell({ store });
+    const own = await pluginSource([mine])();
+    const loader = createPluginLoader({ shell, source: () => [...own, ...others], store });
+    // a plugin of an app arrives with its app: here an app that holds Build Studio and nothing else
+    const apps = manifest.app
+      ? createAppRegistry({ shell, catalog: [{ $axf: 'amberx-app@1', id: manifest.app, name: manifest.app, icon: 'layers', version: '1.0.0', plugins: [ID] }], loader, store })
+      : null;
+    const loaded: any = apps ? await apps.restore() : await loader.load(ID);
+    for (const o of others) await loader.load(o.folder);
+    const keys = async (owner: string): Promise<string[]> => (await ownerStore(data, owner).list()).items.map((i: { path: string }) => i.path);
+    return { shell, loader, apps, loaded, asked, keys };
+  };
+
+  /** Run every command of the manifest with nothing asked of it: each one answers, none breaks. */
+  const runAll = async (w: Awaited<ReturnType<typeof world>>, label: string) => {
+    for (const id of commandIds) {
+      let r: any;
+      try { r = await w.shell.run(`${ID}.${id}`, {}); } catch (e) { r = { ok: false, code: 'threw', message: String(e) }; }
+      check(`${label}: ${ID}.${id} answers (never breaks)`, r && (r.ok === true || ANSWERS.includes(r.code)), JSON.stringify(r).slice(0, 400));
+    }
+  };
+
+  /* ---------------------------------------------------------------- on its own */
+
+  const alone = await world('none');
+  check('it loads with no other plugin around it', alone.loaded.ok && alone.loader.plugins().some((p) => p.id === ID) && alone.loader.plugins().length === 1, JSON.stringify(alone.loaded).slice(0, 600));
+  const registered = alone.shell.commands(ID);
+  for (const id of commandIds) {
+    const c = registered.find((x) => x.id === `${ID}.${id}`);
+    check(`${ID}.${id} is a registered command with an address and words to say`, !!c && !!c.address && c.phrases.length > 0, JSON.stringify(c));
+    for (const phrase of c?.phrases ?? []) {
+      const said = phrase.replace(/\*/g, 'something');
+      const m = alone.shell.match(said);
+      check(`by voice: "${said}" reaches ${ID}.${id}`, m?.command === `${ID}.${id}`, JSON.stringify(m));
+    }
+  }
+  check('it has actions', commandIds.length > 0);
+  if (manifest.nav) {
+    const nav = alone.loader.nav().filter((n) => n.plugin === ID);
+    check('its one nav entry opens a command of its own', nav.length === 1 && nav[0]!.command === `${ID}.${manifest.nav.command}`, JSON.stringify(nav));
+  }
+  for (const p of foreign.keys()) {
+    if (p === 'amberx') continue;
+    for (const c of foreign.get(p)!) {
+      const r: any = await alone.shell.run(`${p}.${c}`, {});
+      check(`alone, ${p}.${c} is "not available" (the plugin it belongs to is not there)`, !r.ok && r.code === 'not_available', JSON.stringify(r));
+    }
+  }
+  await runAll(alone, 'alone');
+  const owners = [...alone.asked].filter((o) => o !== 'plugins/amberx-shell' && o !== `plugins/${ID}` && !o.startsWith('apps/'));
+  check('it asks the store only for its own part', owners.length === 0, owners.join(', '));
+
+  /* ---------------------------------------------------------------- the plugins it talks to, there but no help */
+
+  for (const kind of ['empty', 'broken'] as const) {
+    if (![...foreign.keys()].some((p) => p !== 'amberx')) break;
+    const w = await world(kind);
+    check(`it loads beside the plugins it talks to (${kind} answers)`, w.loaded.ok && w.loader.plugins().some((p) => p.id === ID), JSON.stringify(w.loaded).slice(0, 600));
+    await runAll(w, `with ${kind} answers from the plugins it talks to`);
+    const reached = [...w.asked].filter((o) => o.startsWith('plugins/') && o !== 'plugins/amberx-shell' && o !== `plugins/${ID}` && !foreign.has(o.slice('plugins/'.length)));
+    check(`it reaches no other plugin's part of the store (${kind} answers)`, reached.length === 0, reached.join(', '));
+    w.apps?.dispose();
+    w.loader.dispose();
+  }
+
+  /* ---------------------------------------------------------------- turned off, then uninstalled: nothing left behind */
+
+  const firstPhrase = registered.flatMap((c) => c.phrases).map((p) => p.replace(/\*/g, 'something'))[0] ?? '';
+  const off = await alone.loader.unload(ID);
+  check('it turns off', off.ok, JSON.stringify(off));
+  check('turned off, no command of it is left', alone.shell.commands(ID).length === 0, alone.shell.commands(ID).map((c) => c.id).join(', '));
+  check('turned off, no phrase of it is heard', !firstPhrase || alone.shell.match(firstPhrase)?.command?.startsWith(`${ID}.`) !== true, firstPhrase);
+  check('turned off, its nav entry is gone', alone.loader.nav().every((n) => n.plugin !== ID));
+  const offRun: any = await alone.shell.run(`${ID}.${commandIds[0] ?? 'open'}`, {});
+  check('turned off, its commands answer "not available" and break nothing', !offRun.ok && offRun.code === 'not_available', JSON.stringify(offRun));
+
+  const back = await alone.loader.load(ID);
+  check('it comes back', back.ok && alone.shell.commands(ID).length === registered.length, JSON.stringify(back).slice(0, 400));
+  if ((manifest.settings ?? []).length) {
+    const s = manifest.settings![0]!;
+    const set: any = await alone.shell.run(`${ID}.settings.set`, { key: s.key, value: s.default });
+    check('its settings are the shell\'s to keep (set through the shell)', set.ok, JSON.stringify(set));
+  }
+  await runAll(alone, 'back on');
+  const gone = alone.apps ? await alone.apps.uninstall(String(manifest.app)) : await alone.loader.uninstall(ID);
+  if (alone.apps) await alone.apps.idle();
+  await alone.loader.idle();
+  check('it uninstalls', gone.ok, JSON.stringify(gone));
+  const left = await alone.loader.leftovers(ID);
+  check('nothing of it is left (commands, nav, data)', left.clean, JSON.stringify(left));
+  check('no command of it is left', alone.shell.commands(ID).length === 0);
+  check('no phrase of it is heard', !firstPhrase || alone.shell.match(firstPhrase)?.command?.startsWith(`${ID}.`) !== true, firstPhrase);
+  const rows = await alone.keys(`plugins/${ID}`);
+  check('its part of the store is empty', rows.length === 0, rows.slice(0, 20).join(', '));
+  alone.apps?.dispose();
+  alone.loader.dispose();
+
+  console.log(`build-studio contract: ${passed} passed, ${failed} failed`);
+  if (failed) proc.exit(1);
+}
+
+main().catch((e) => { console.error(e); proc.exit(1); });
