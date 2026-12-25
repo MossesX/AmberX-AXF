@@ -491,12 +491,21 @@ async function pass(browser, base, token, vp, scheme, seen) {
       const driver = await say('who drives the builds');
       check(`[${tag}] Build Studio by voice: "who drives the builds" says who drives and whether the driver here is on or off`,
         driver.ok && driver.command === 'build-studio.driver' && ['old', 'new'].includes(driver.driver?.holder) && ['On', 'Off'].includes(driver.driver?.status) && typeof driver.said === 'string', JSON.stringify(driver).slice(0, 300));
+      // from the app's nav, the way a person gets there: the app's window is brought up, its nav is opened where a
+      // button folds it away, and Build Studio's entry is pressed. The run then goes back to the desktop it stood on
       const entry = page.locator('nav[data-axf-nav] [data-axf-command="build-studio.open"]').first();
-      if (await entry.isVisible().catch(() => false)) {
-        const before13 = errors.length;
-        await press(entry);
-        check(`[${tag}] Build Studio from the app's nav: its entry is pressed and nothing breaks`, errors.length === before13, errors.slice(before13, before13 + 3).join(' | '));
-      } else console.log(`[${tag}] Build Studio's nav entry is not on screen here (the nav is folded away): pressed by voice only`);
+      const entryShows = () => entry.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
+      await runCommand('amberx.open', { app: app.id });
+      await page.reload({ waitUntil: 'networkidle' });
+      let inNav = await entryShows();
+      if (!inNav && (await navOpener.count())) { await press(navOpener.first()); inNav = await entryShows(); }
+      const before13 = errors.length;
+      if (inNav) { await entry.scrollIntoViewIfNeeded().catch(() => {}); await press(entry); await page.waitForTimeout(400); }
+      await shot('13-build-studio');
+      check(`[${tag}] Build Studio from the app's nav: its entry is in ${app.label}'s nav, it is pressed and nothing breaks`, inNav && errors.length === before13,
+        inNav ? errors.slice(before13, before13 + 3).join(' | ') : `no entry running build-studio.open showed in ${app.label}'s nav`);
+      await runCommand('amberx.desktop', {});
+      await page.reload({ waitUntil: 'networkidle' });
 
       // 14. a plan added, renamed and archived by voice, then deleted from the archive, so the run leaves nothing.
       //     Only where this Build Studio drives. While the old one drives, the same words must be refused in plain

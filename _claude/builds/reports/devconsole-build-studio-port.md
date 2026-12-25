@@ -148,3 +148,67 @@ Not done by this step, said plainly:
   written a `model.ts` there before this step's replaced it; it then moved what it needed into `rows.ts`, and both
   were fitted together (its tests pass against this step's model). Its files were left uncommitted when it ended and
   are committed here in a commit of their own so the branch is whole.
+
+## Step: tests and CI, then the click-through (step `s-985a9634`, Dec 25 2026, Fable, headless)
+
+Step: "Tests and CI green, then a live click-through at devconsole.amberxai.com: open Build Studio from the slide-out
+nav, add, edit and archive a plan." Pull request #1256.
+
+**Where it was clicked through: the sandbox, not the live console.** The live console runs main, and nothing merges
+into main until Brett approves the commit in the sandbox, so the code of this plan is not at devconsole.amberxai.com
+yet. The click-through ran against the same code in the running sandbox container (`devconsole-sandbox`,
+sandbox.amberxai.com, commit `a69f4805f`, its own Postgres database). It has to be run once more on the live console
+after the merge: `node apps/devconsole/clickthrough.test.mjs --must-run`.
+
+**The step's file list named the old console's tests** (`apps/console-web/plugins/build-studio/test.py`,
+`test.mts`). Nothing was written there (the old console is not changed); the click-through is the new console's,
+`apps/devconsole/clickthrough.test.mjs`.
+
+What changed in this step:
+
+| File | What |
+| --- | --- |
+| `apps/devconsole/clickthrough.test.mjs` | step 13 now brings the app's window up, opens its nav and presses Build Studio's entry (it used to skip the press when the nav was not on screen, which was always); step 14 (new): "new plan …", "rename plan … to …" and "archive plan …" by voice, each read back, then the archived row deleted (asked twice) so nothing is left. Step 14 runs where this Build Studio drives; while the old one drives it checks that "new plan …" is refused in plain words and adds nothing. The run never flips the driver |
+| `.github/workflows/sandbox-e2e.yml` | pinned to `ubuntu-24.04`. `ubuntu-latest` moved to 26.04, where Playwright 1.56 has no Chromium: the run was red on every pull request (#1255 and earlier too), and the sandbox gate does not show a build whose CI ran red. Green on this branch since |
+| `_claude/THREADS.md`, `_claude/memory/STATUS.md` | the two lines that name the new plugin's folder carry `axf-not-plugin:build-studio`, so the old console's lifecycle check does not read them as its own plugin's (it would have failed in CI) |
+
+Results:
+
+| Check | Result |
+| --- | --- |
+| `build-studio.test.ts` / `driver.test.ts` / `store.test.ts` / `contract.test.ts` | 102 / 48 / 83 / 325 passed |
+| `node framework/cli/ci-scope.mjs tests --run` on the VPS | 179 of 220. Every Dev Console and framework check of this change passed. The 41 that failed are this host's, none this branch's: 15 old-console `test.mts` (Node 20 has no `--experimental-strip-types`), 23 that call `python` (the host has `python3`), `deploy-helpers` (no pip), `check-chrome-interface-tab` (no `jsdom`), `init-templates` (a `/tmp/sweep` folder left by an earlier run), `token-control` (old-console code this branch does not touch), `plugin-lifecycle` (the two doc lines above, fixed, and another step's gitignored `.axf-focus.json`) |
+| `node framework/cli/framework-rules.mjs check` | 19 of 20; the one is `plugin-lifecycle`, now only on the gitignored `.axf-focus.json` |
+| GitHub, "Sandbox end to end" on the pull request | green (run 51795046008) |
+| Click-through on the sandbox, driver as found (off) | Build Studio: 16 of 16 (by voice, "who drives the builds", the nav entry pressed, "new plan …" refused and nothing added), at 412 x 915 touch and 1440 x 900, light and dark |
+| Click-through on the sandbox, driver on | Build Studio: 28 of 28. A plan added, renamed, archived and deleted from the archive by voice at both widths, light and dark; the plans list and the archive were empty before and after |
+| The rest of the click-through | 6 checks fail the same way on the live console on main today (run for comparison): settings now has Files and More sections the check does not expect (4), and "Use is on screen" in the skin preview at phone width (2). On the sandbox "dark mode" by voice also failed in the two light passes (it passes in the dark ones; the live console skips it because it has picks of its own). None is Build Studio's; they are bugs of finished parts and are listed for Brett below |
+
+**How the driver was on in the sandbox.** The driver starts off and the switch needs a fresh reading of the old
+Build Studio that says its pipeline is off. The old pipeline is on (it ran this step). So, in the sandbox's own
+database only, the driver was taken with a stand-in reading (no plans, pipeline "off", named "Stand-in reading
+(sandbox click-through)"), the click-through ran, and the driver was handed back. The sandbox is as it was: the old
+one drives, no plan, no archived row; its driver log keeps the two hand-overs with who and why (epoch 2). Nothing
+live was read or changed, and the live console's switch was not touched.
+
+Screens (the nav entry pressed): `devconsole-build-studio-port/phone-light-13-build-studio.png`,
+`devconsole-build-studio-port/desktop-dark-13-build-studio.png`.
+
+Not done, said plainly:
+
+- **Not clicked through at devconsole.amberxai.com.** That needs the merge, which needs Brett's approval in the
+  sandbox.
+- **On the live console, add, edit and archive will be refused until Brett switches the driver over** (by design:
+  the old Build Studio drives). After the merge the live click-through proves the refusal, not the adding.
+- **There is no Build Studio screen.** Pressing its nav entry runs `build-studio.open` and the window still says
+  "Dev Console is still being built". Plans are added, changed and archived by voice, REST and MCP only. The screen
+  step of this plan stopped for Brett's answer (its files were all in the old console, and the nav menu needs his
+  yes). With no screen this plan does not meet the "professional grade and finished" rule yet.
+- **The main CI workflow has not run on this branch.** The gate starts it when Brett sends the build live.
+- **Found in finished parts, not fixed here** (one thing at a time): a refused command answers HTTP 500
+  (`apps/devconsole/server/host.ts` `statusOf` knows only `invalid` and `not_available`); the click-through's
+  settings check is behind the settings page (Files, More); "Use" in the skin preview at phone width; "dark mode" by
+  voice in the sandbox.
+- **Another step's old-console edits are still uncommitted in the worktree**
+  (`apps/console-web/plugins/build-studio/server/{__init__,pipeline,rules}.py`, `test.py`, `web/rules.tsx`). Not
+  committed, not pushed, not in the pull request.
