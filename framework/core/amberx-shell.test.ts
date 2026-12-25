@@ -46,7 +46,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 /* ------------------------------------------------------------------ every engine, not a short list */
 
-const files: string[] = fs.readdirSync(path.join(here, 'engines')).filter((f: string) => /\.(ts|mjs)$/.test(f) && !f.endsWith('.d.mts'));
+const files: string[] = fs.readdirSync(path.join(here, 'engines')).filter((f: string) => /\.(ts|mjs)$/.test(f) && !f.endsWith('.d.mts') && !/\.test\.(ts|mjs)$/.test(f)); // a test beside its engine is not an engine
 const { retiredOwnerOf } = ENGINE_HOST.get('retired-assets-archive');
 const retired = files.filter((f) => retiredOwnerOf(`${ENGINES_DIR}/${f}`));
 const expected = files.filter((f) => !retired.includes(f)).map(engineIdOfFile).sort();

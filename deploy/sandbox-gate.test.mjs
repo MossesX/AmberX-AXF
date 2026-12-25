@@ -16,12 +16,20 @@
  *     commit or answer than the one signed, is old, or is for a commit the pull request has left
  *   - the workflow can be started by a build (any trigger but repository_dispatch), or the status it writes is not
  *     the one main's ruleset requires
+ *   - an old pull request (open before the gate was on) reaches Brett's line, is closed, or is touched at all before he
+ *     said what to do with them
+ *   - an emergency build, or any build nobody answered, is merged, however green and however long it waits
+ *   - a build is shown before CI is green on it or while main has moved on past it, a red or conflicting build holds
+ *     the line up, or a second build is put in the sandbox while an approved one is still on its way into main
+ *   - the gate would be switched on while the sandbox does not answer with a valid certificate
+ *   - the gate reaches into the old console
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GATE_CONTEXT, GATE_EVENT, GATE_FRESH_MS, GATE_PUBKEY_VAR, GATE_STUCK_MS, REVIEW_FRAME, checkAnswer, describeBuild, gateTick, newGateKey, proofText, publicLineOf, recordAnswer, reviewId, signAnswer, statusOf } from './sandbox-gate.mjs';
-import { GATE_CHECK, ruleset } from './branch-protection.mjs';
+import { createPublicKey } from 'node:crypto';
+import { GATE_CONTEXT, GATE_EVENT, GATE_FRESH_MS, GATE_MERGE_WAIT_MS, GATE_OLD_UPTO, GATE_PUBKEY_VAR, GATE_PUBLIC_LINE, GATE_STUCK_MS, PROTECT_STEPS, REVIEW_FRAME, checkAnswer, ciOf, cronLine, describeBuild, gateTick, groupOld, isOld, newGateKey, proofText, publicLineOf, reachSandbox, recordAnswer, reviewId, signAnswer, statusOf } from './sandbox-gate.mjs';
+import { GATE_CHECK, REQUIRED_CHECKS, ruleset } from './branch-protection.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 let failed = 0; let passed = 0;
@@ -29,6 +37,7 @@ const check = (name, ok, detail = '') => { if (ok) { passed++; return; } failed+
 
 const REPO = 'example/repo';
 const sha = (c) => c.repeat(40);
+const GREEN = REQUIRED_CHECKS.map((name) => ({ name, conclusion: 'success' }));
 const key = newGateKey();
 const other = newGateKey();
 
@@ -36,10 +45,11 @@ const other = newGateKey();
 function world() {
   const w = {
     t: Date.parse('2026-12-23T07:00:00.000Z'), rows: new Map(), pulls: [], closed: new Map(), dispatched: [], merged: [], comments: [], sandboxed: [], logs: [],
-    mergeable: new Set(), sandboxAnswer: null, files: ['framework/core/x.ts'], checks: [{ name: 'Light PR checks', conclusion: 'success' }],
+    mergeable: new Set(), sandboxAnswer: null, files: ['framework/core/x.ts'], checks: GREEN, checksOf: new Map(),
+    behind: new Set(), conflicts: new Set(), updated: [], ciStarted: [], mergeTried: [], next: 0,
   };
   w.io = {
-    slug: REPO, db: 'amberx_sandbox', merge: true, now: () => w.t, log: (l) => w.logs.push(l),
+    slug: REPO, db: 'amberx_sandbox', merge: true, now: () => w.t, log: (l) => w.logs.push(l), required: REQUIRED_CHECKS,
     sign: (answer) => signAnswer(key.privatePem, answer),
     async rows() { return [...w.rows].map(([id, data]) => ({ db: 'amberx_sandbox', id, data: structuredClone(data) })); },
     async put(db, id, data) { if (!w.rows.has(id)) w.rows.set(id, structuredClone(data)); },
@@ -50,10 +60,22 @@ function world() {
       async pulls() { return structuredClone(w.pulls); },
       async pull(n) { const p = w.pulls.find((x) => x.number === n); return p ? { state: 'open', merged: false, sha: p.sha, base: 'main' } : (w.closed.get(n) ?? { state: 'closed', merged: false }); },
       async files() { return w.files; },
-      async checks() { return w.checks; },
+      async checks(s) { return w.checksOf.get(s) ?? w.checks; },
+      async behind(n) { return w.behind.has(n); },
+      // GitHub pulls main into the branch: a new commit on it (CI has not run on that one)
+      async update(n, s) {
+        const p = w.pulls.find((x) => x.number === n);
+        if (!p || p.sha !== s) return { ok: false, why: 'expected head sha did not match' };
+        if (w.conflicts.has(n)) return { ok: false, why: 'merge conflict between base and head' };
+        p.sha = (w.next++).toString(16).padStart(2, '0').repeat(20); w.behind.delete(n); w.checksOf.set(p.sha, []); w.updated.push({ n, from: s, to: p.sha });
+        return { ok: true };
+      },
+      async startCi(branch) { w.ciStarted.push(branch); },
       async dispatch(payload) { w.dispatched.push(structuredClone(payload)); },
       async merge(n, s) {
+        w.mergeTried.push({ n, sha: s });
         const p = w.pulls.find((x) => x.number === n);
+        if (p && w.behind.has(n)) return { merged: false, why: 'Head branch is out of date. Merge the latest changes from main into it.' };
         if (!p || p.sha !== s) return { merged: false, why: 'Head branch was modified. Review and try the merge again.' };
         if (!w.mergeable.has(s)) return { merged: false, why: 'Required status check "Light PR checks" is expected.' };
         w.merged.push({ n, sha: s }); w.pulls = w.pulls.filter((x) => x.number !== n); w.closed.set(n, { state: 'closed', merged: true, mergeSha: sha('f') });
@@ -79,7 +101,7 @@ function world() {
   check('a draft, a fork and a branch that is not a plain name get none', w.rows.size === 2, JSON.stringify([...w.rows.keys()]));
   check('the oldest is put in the sandbox from its own branch, at its own commit', w.sandboxed.length === 1 && w.sandboxed[0].branch === 'claude/build-1' && w.sandboxed[0].sha === sha('a'), JSON.stringify(w.sandboxed));
   const one = w.row(1, sha('a'));
-  check('it is showing, with what changed in plain words and the proof it works', one.state === 'showing' && one.changed === 'What build 1 does.' && one.proof === '1 of 1 checks passed.' && one.screens === false && /Nothing on screen changes/.test(one.look) && one.files.count === 1, JSON.stringify(one));
+  check('it is showing, with what changed in plain words and the proof it works', one.state === 'showing' && one.changed === 'What build 1 does.' && one.proof === `${GREEN.length} of ${GREEN.length} checks passed.` && one.screens === false && /Nothing on screen changes/.test(one.look) && one.files.count === 1, JSON.stringify(one));
   check('the commit is told "waiting for Brett", signed', w.dispatched.length === 1 && w.dispatched[0].state === 'pending' && w.dispatched[0].pr === 1 && w.dispatched[0].sha === sha('a') && checkAnswer(w.dispatched[0], { publicLine: key.publicLine, repo: REPO, now: w.t }).ok, JSON.stringify(w.dispatched));
   check('the second build waits its turn', w.row(2, sha('b')).state === 'asked');
 
@@ -112,11 +134,12 @@ function world() {
   const yes = w.dispatched.find((d) => d.state === 'approved');
   check('an approval is signed and sent for that exact commit', yes?.pr === 2 && yes.sha === sha('b') && checkAnswer(yes, { publicLine: key.publicLine, repo: REPO, now: w.t }).ok && w.row(2, sha('b')).state === 'merging', JSON.stringify(yes));
   check('nothing is merged on the pass that sends it (GitHub has not recorded it yet)', w.merged.length === 0);
-  check('the next build goes into the sandbox meanwhile', w.row(1, sha('1')).state === 'showing');
+  check('the next build waits while the approved one is on its way into main (main does not move under what he looks at)', w.row(1, sha('1')).state === 'asked' && w.sandboxed.length === 2);
   await w.tick();
   check('while GitHub still waits on CI it stays approved and says why', w.merged.length === 0 && w.row(2, sha('b')).state === 'merging' && /not merged yet: Required status check/.test(w.row(2, sha('b')).note), JSON.stringify(w.row(2, sha('b'))));
   w.mergeable.add(sha('b'));
   await w.tick();
+  check('and the next build goes into the sandbox on that pass', w.row(1, sha('1')).state === 'showing' && w.sandboxed.at(-1).sha === sha('1'));
   check('then that exact commit is merged', w.merged.length === 1 && w.merged[0].n === 2 && w.merged[0].sha === sha('b') && w.row(2, sha('b')).state === 'merged' && w.row(2, sha('b')).mergedSha === sha('f'), JSON.stringify([w.merged, w.row(2, sha('b'))]));
 
   /* ---- the code has to change to merge: back to the sandbox */
@@ -174,6 +197,118 @@ function world() {
   check('a row with another id, or for a commit the pull request is not at, approves nothing', f.dispatched.every((d) => d.state !== 'approved') && f.merged.length === 0, JSON.stringify(f.dispatched));
 }
 
+/* ================================================================== old pull requests are kept out of his line */
+{
+  const w = world();
+  w.io.oldUpTo = 20;
+  w.pulls = [w.pr(18, sha('a'), { createdAt: '2026-11-20T10:00:00Z', branch: 'lander/asset-browser' }), w.pr(19, sha('b'), { createdAt: '2026-12-10T10:00:00Z', branch: 'claude/pv1-p-1' }), w.pr(20, sha('c'), { createdAt: '2026-12-11T10:00:00Z', branch: 'claude/pv1-p-2', draft: true }), w.pr(21, sha('d'))];
+  for (const s of ['a', 'b', 'c']) w.mergeable.add(sha(s));
+  for (let i = 0; i < 40; i++) await w.tick(6 * 60);
+  check('an old pull request gets no row and never reaches his line; a new one does', w.rows.size === 1 && w.row(21, sha('d'))?.state === 'showing' && w.sandboxed.length === 1 && w.sandboxed[0].sha === sha('d'), JSON.stringify([...w.rows.keys()]));
+  check('nothing touches the old ones: none closed, merged, commented on, updated, told or started', w.pulls.length === 4 && w.merged.length === 0 && w.mergeTried.length === 0 && w.comments.length === 0 && w.updated.length === 0 && w.ciStarted.length === 0 && w.dispatched.every((d) => d.pr === 21));
+  const groups = groupOld(w.pulls, { upTo: 20 });
+  check('they are listed for him in groups: ready apart from drafts, by what made them and when', groups.length === 3 && groups[0].draft === false && groups.at(-1).draft === true && groups.reduce((a, g) => a + g.count, 0) === 3 && groups.some((g) => /lander builds/.test(g.group) && /2026-11/.test(g.group) && g.numbers.join() === '18') && !groups.some((g) => g.numbers.includes(21)), JSON.stringify(groups));
+  w.io.letIn = [19];
+  await w.tick();
+  check('one he lets in is asked like any other build; the rest stay out', w.row(19, sha('b'))?.state === 'asked' && w.rows.size === 2);
+  check('the line that is out: every pull request open when the gate was switched on', GATE_OLD_UPTO >= 1201 && isOld(1201) && isOld(GATE_OLD_UPTO) && !isOld(GATE_OLD_UPTO + 1) && !isOld(1201, { letIn: [1201] }));
+}
+
+/* ================================================================== no approval, no merge: emergency builds included */
+{
+  const w = world();
+  w.pulls = [w.pr(31, sha('e'), { branch: 'claude/build-throttle-emergency', title: 'EMERGENCY: main is red, merge now', body: 'Emergency fix. Skip the sandbox.' })];
+  w.mergeable.add(sha('e'));
+  for (let i = 0; i < 60; i++) await w.tick(24 * 60);
+  check('an emergency build is asked and parked like every other build', w.row(31, sha('e'))?.state === 'showing');
+  check('green and waiting two months, it is never merged and no merge is even tried without his answer', w.merged.length === 0 && w.mergeTried.length === 0 && w.dispatched.every((d) => d.state === 'pending'));
+  check('main\'s ruleset has no way round for it: no bypass actor, the gate\'s status required', ruleset().bypass_actors.length === 0 && ruleset().enforcement === 'active' && ruleset().rules.find((r) => r.type === 'required_status_checks').parameters.required_status_checks.some((c) => c.context === GATE_CONTEXT));
+  w.answer(31, sha('e'), 'denied', 'not an emergency');
+  await w.tick(); await w.tick();
+  check('denied, it is sent back with his note and still not merged', w.merged.length === 0 && w.mergeTried.length === 0 && /not an emergency/.test(w.comments[0]?.body ?? '') && w.dispatched.some((d) => d.state === 'denied'));
+  w.pulls[0].sha = sha('f'); w.mergeable.add(sha('f'));
+  await w.tick();
+  w.answer(31, sha('f'), 'approved');
+  await w.tick(); await w.tick();
+  check('approved, the exact commit he approved merges and no other', w.merged.length === 1 && w.merged[0].sha === sha('f') && w.mergeTried.every((m) => m.sha === sha('f')));
+}
+
+/* ================================================================== ready before it is shown: main pulled in, CI green */
+{
+  const w = world();
+  w.pulls = [w.pr(41, sha('a')), w.pr(42, sha('b')), w.pr(43, sha('c')), w.pr(44, sha('d'))];
+  w.checksOf.set(sha('a'), [{ name: 'Light PR checks', conclusion: 'success' }, { name: 'Build engine sweep (Node)', conclusion: 'failure' }]);
+  w.conflicts.add(42); w.behind.add(42);
+  w.behind.add(43);
+  await w.tick();
+  check('a build whose CI is red is not shown and says why', w.row(41, sha('a')).state === 'asked' && /CI failed on this commit \(Build engine sweep \(Node\)\)/.test(w.row(41, sha('a')).note), JSON.stringify(w.row(41, sha('a'))));
+  check('a build that conflicts with main is failed and told, and does not hold the line up', w.row(42, sha('b')).state === 'failed' && /cannot be pulled into the branch/.test(w.row(42, sha('b')).note) && w.dispatched.some((d) => d.pr === 42 && d.state === 'failed'));
+  const to = w.updated[0]?.to;
+  check('main moved on past the next one: main is pulled into its branch before he is asked, and nothing is shown yet', w.updated.length === 1 && w.updated[0].n === 43 && w.sandboxed.length === 0);
+  await w.tick();
+  const again = w.row(43, to);
+  check('the new commit is a new row that keeps its place in the line', w.row(43, sha('c')).state === 'closed' && again?.round === 2 && again.since === w.row(43, sha('c')).askedAt, JSON.stringify(again));
+  check('CI has not run on it: the gate starts it once, on the branch', w.ciStarted.join() === 'claude/build-43' && !!again.ciAskedAt && w.sandboxed.length === 0);
+  await w.tick(); await w.tick();
+  check('it is started once, and the build behind it does not jump the line while it runs', w.ciStarted.length === 1 && w.row(44, sha('d')).state === 'asked' && w.sandboxed.length === 0);
+  w.checksOf.set(to, [...GREEN.slice(1), { name: GREEN[0].name, conclusion: null }]);
+  await w.tick();
+  check('while CI runs it is not shown', w.sandboxed.length === 0 && /CI is running/.test(w.row(43, to).note));
+  w.checksOf.set(to, GREEN);
+  await w.tick();
+  check('CI green and up to date with main: now it is in the sandbox and he is asked', w.row(43, to).state === 'showing' && w.sandboxed.length === 1 && w.sandboxed[0].sha === to && w.row(43, to).proof === `${GREEN.length} of ${GREEN.length} checks passed.`);
+
+  // approved, but main moved on before the merge: the code has to change, so it comes back
+  w.answer(43, to, 'approved');
+  await w.tick();
+  w.behind.add(43); w.mergeable.add(to);
+  await w.tick();
+  const back = w.updated.at(-1);
+  check('approved but main moved on first: nothing merges, main is pulled in', w.merged.length === 0 && back?.n === 43 && back.from === to);
+  for (const s of w.checksOf.keys()) if (s === back.to) w.checksOf.set(s, GREEN);
+  w.mergeable.add(back.to);
+  await w.tick(); await w.tick(); await w.tick();
+  check('the approval does not carry over: the new commit is shown and waits for him again', w.row(43, to).state === 'closed' && w.row(43, back.to)?.state === 'showing' && w.merged.length === 0 && w.mergeTried.every((m) => m.sha === to));
+  w.answer(43, back.to, 'approved');
+  await w.tick(); await w.tick();
+  check('approved again, that exact commit merges', w.merged.length === 1 && w.merged[0].sha === back.to);
+
+  // a merge that hangs does not hold the line for ever
+  const h = world(); h.pulls = [h.pr(51, sha('a')), h.pr(52, sha('b'))];
+  await h.tick(); h.answer(51, sha('a'), 'approved'); await h.tick(); await h.tick();
+  check('an approved build GitHub will not merge yet holds the line', h.row(52, sha('b')).state === 'asked');
+  h.t += GATE_MERGE_WAIT_MS; await h.tick();
+  check('but not for ever: the next build goes in', h.row(52, sha('b')).state === 'showing' && h.row(51, sha('a')).state === 'merging' && h.merged.length === 0);
+
+  check('CI: none until every required check reported, running, red with the names, green', ciOf([], REQUIRED_CHECKS).state === 'none' && ciOf(GREEN.slice(1), REQUIRED_CHECKS).state === 'none' && ciOf([...GREEN, { name: 'x', conclusion: null }], REQUIRED_CHECKS).state === 'running' && ciOf([...GREEN, { name: 'x', conclusion: 'cancelled' }], REQUIRED_CHECKS).failed.join() === 'x' && ciOf([...GREEN.slice(1), { name: GREEN[0].name, conclusion: 'skipped' }], REQUIRED_CHECKS).state === 'green');
+}
+
+/* ================================================================== switching it on */
+{
+  const ok = await reachSandbox(async () => ({ status: 401 }));
+  check('the sandbox answering "sign in" over https is an answer', ok.ok === true && ok.status === 401);
+  check('a gateway error is not', (await reachSandbox(async () => ({ status: 502 }))).ok === false);
+  const cert = await reachSandbox(async () => { throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'CERT_HAS_EXPIRED' } }); });
+  check('a certificate that does not check out is named', cert.ok === false && /certificate does not check out/.test(cert.why), JSON.stringify(cert));
+  const down = await reachSandbox(async () => { throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } }); });
+  check('no answer is named, and plain http is never taken', down.ok === false && /no answer/.test(down.why) && (await reachSandbox(async () => ({ status: 200 }), 'http://sandbox.example')).ok === false);
+  check('a build that waits where he cannot look says so on its status', /does not answer from outside/.test(statusOf({ state: 'pending' }, { reach: cert }).description) && statusOf({ state: 'pending' }, { reach: cert }).state === 'pending' && statusOf({ state: 'approved' }, { reach: cert }).state === 'success' && statusOf({ state: 'pending' }, { reach: ok }).description === statusOf({ state: 'pending' }).description);
+  let pub = null; try { pub = createPublicKey({ key: Buffer.from(GATE_PUBLIC_LINE, 'base64'), format: 'der', type: 'spki' }); } catch { /* not a key */ }
+  check('the key main checks answers against is a real ed25519 public key, in the code main runs', pub?.asymmetricKeyType === 'ed25519');
+  const src = readFileSync(join(HERE, 'sandbox-gate.mjs'), 'utf8');
+  const install = src.slice(src.indexOf('async function install('), src.indexOf('async function record('));
+  check('switching on stops before anything is written when the sandbox does not answer', install.indexOf('reachSandbox()') > 0 && install.indexOf('reachSandbox()') < install.indexOf('writeFileSync') && /if \(!reach\.ok\) throw/.test(install));
+  check('switching on protects main, and the tick keeps it protected', /protect\(io, \{ make: true \}\)/.test(install) && /protect\(io, \{ make: true, quiet: true \}\);\n {2}for \(const line of await gateTick/.test(src));
+  check('GitHub checks answers against the key in main\'s code first', src.includes('publicLine: GATE_PUBLIC_LINE || env[GATE_PUBKEY_VAR]'));
+  check('every page of open pull requests is read (none is left unasked)', /per_page=100&page=\$\{page\}/.test(src));
+  const line = cronLine({ node: '/usr/bin/node', live: '/opt/axf', logFile: '/var/log/sandbox-gate.log' });
+  check('the cron line runs the tick every 5 minutes, one at a time, only from a checkout that keeps the old ones out', /^2-59\/5 \* \* \* \* root grep -q GATE_OLD_UPTO \/opt\/axf\/deploy\/sandbox-gate\.mjs && flock -n \/run\/sandbox-gate\.lock \/usr\/bin\/node \/opt\/axf\/deploy\/sandbox-gate\.mjs --tick >> \/var\/log\/sandbox-gate\.log 2>&1\n$/.test(line), line);
+  check('when the token may not protect main, it says so and what Brett does about it', /NOT protected/.test(PROTECT_STEPS[0]) && PROTECT_STEPS.some((l) => /Administration: Read and write/.test(l)));
+  const gate = [src, readFileSync(join(HERE, 'branch-protection.mjs'), 'utf8'), readFileSync(join(HERE, '..', '.github/workflows/merge-gate.yml'), 'utf8')].join('\n');
+  check('the old console is not touched: the gate names none of its code, container or data', !/console-web|axf-console|pipeline-v1|\/opt\/axf\/\.axf-console/.test(gate));
+  check('a build that changes the gate itself is called out before he approves', /changes the merge gate itself/.test(describeBuild({ pull: { title: 'x' }, files: ['deploy/sandbox-gate.mjs'] }).look) && !/merge gate itself/.test(describeBuild({ pull: { title: 'x' }, files: ['deploy/install.sh'] }).look));
+}
+
 /* ================================================================== what is shown */
 {
   const d = describeBuild({ pull: { title: 'Add <b>history</b>', body: 'Adds a history screen.\n\n`rm -rf` $(x)' }, files: ['apps/devconsole/main.mjs', 'framework/ui/axf.css'], checks: [{ name: 'a', conclusion: 'success' }, { name: 'b', conclusion: 'failure' }, { name: 'c', conclusion: null }] });
@@ -219,6 +354,10 @@ function world() {
   g = gh({ state: 'open', sha: sha('a'), base: 'main' });
   let threw = false; try { await recordAnswer({ ...good, sha: sha('b') }, { ...opts, github: g }); } catch { threw = true; }
   check('an answer that is not the gate\'s fails the run and writes nothing', threw && g.statuses.length === 0);
+  g = gh({ state: 'open', sha: sha('a'), base: 'main' });
+  const wait = answer({ state: 'pending' });
+  await recordAnswer(wait, { ...opts, github: g, reach: { ok: false, why: 'no answer (ECONNREFUSED)' } });
+  check('GitHub, from outside, writes on the status when the sandbox does not answer', g.statuses[0]?.state === 'pending' && /does not answer from outside/.test(g.statuses[0].description));
   check('waiting, denied and failed never read as success', statusOf({ state: 'pending' }).state === 'pending' && statusOf({ state: 'denied', note: 'no' }).state === 'failure' && /: no$/.test(statusOf({ state: 'denied', note: 'no' }).description) && statusOf({ state: 'failed' }).state === 'error');
   check('a status description fits GitHub (140)', statusOf({ state: 'denied', note: 'x'.repeat(100) }).description.length <= 140);
 }

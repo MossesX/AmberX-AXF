@@ -3,7 +3,8 @@
  * settings-iface@1 (core/engines/settings-iface-rules.mjs; build settings-iface-default-all, Nov 18 2026): replays
  * spec/fixtures/settings-iface.json through the reference rules (the Kotlin twin is deferred, spec/PORTING.md) and
  * checks the repo (framework/cli/settings-iface.mjs check): every asset type and console plugin ships its default,
- * every settings asset carries a valid builtFor, asset-types.json requires it.
+ * every settings asset carries a valid builtFor, asset-types.json requires it. Also what every app must have: the
+ * settings interface only (appDefaultsMissing; a landing screen or a menu is checked only when the app has one).
  *   node framework/spec/check-settings-iface.mjs           check
  *   node framework/spec/check-settings-iface.mjs --write   regenerate the fixture's expected outputs
  */
@@ -26,6 +27,15 @@ const ASSETS = [
   { id: 'default-settings-plugin', name: 'Settings plugin (default)', data: { builtFor: 'plugin:settings' } },
   { id: 'chrome-toolbar', name: 'Toolbar dialog', data: { for: 'toolbar' } },
   { id: 'standard', name: 'Standard', data: {} },
+];
+
+/** Every gap the build engine can report on an app (appDefaultsReport / appShellReport `missing`). */
+const GAPS = [
+  { need: 'landing', message: 'no landing screen' },
+  { need: 'loading', message: 'no loading screen' },
+  { need: 'settings', message: 'the app does not install lib-settings' },
+  { need: 'appMenu', message: 'no app menu' },
+  { need: 'nav', message: 'no navigation menu' },
 ];
 
 function compute() {
@@ -69,6 +79,16 @@ function compute() {
       plain: si.layerIface({ layout: 'tabs-side', header: 'full', search: true, descriptions: true, hide: ['a'], levelOf: { a: 'basic' }, levels: true }, { layout: 'list', descriptions: false, hide: ['b', 'a'], levelOf: { b: 'developer' } }),
       empty: si.layerIface(null, null),
     },
+    appDefaults: {
+      mustHave: si.APP_MUST_HAVE,
+      mayHave: si.APP_MAY_HAVE,
+      hasLanding: Object.fromEntries([['named', { startView: 'home' }], ['empty', { startView: ' ' }], ['none', {}], ['null', null]].map(([k, m]) => [k, si.appHasLanding(m)])),
+      settingsOnly: si.appDefaultsMissing(GAPS.filter((x) => x.need !== 'settings'), {}),
+      noSettings: si.appDefaultsMissing(GAPS, {}),
+      deadLanding: si.appDefaultsMissing(GAPS.filter((x) => x.need === 'landing'), { startView: 'nowhere' }),
+      complete: si.appDefaultsMissing([], { startView: 'home' }),
+      junk: si.appDefaultsMissing(null, null),
+    },
     pickList: si.ifacePickList({ 'axf.settings.iface.plugin.sample-rules': 'sample-rules-cards', 'axf.settings.iface.asset.toolbar': 'toolbar-big', 'axf.settings.iface.asset.banner': '', 'axf.other': 'x' }),
   };
 }
@@ -93,6 +113,11 @@ for (const o of ['asset:toolbar', 'plugin:sample-notes']) {
   assert.equal(c[0]?.isDefault, true, `${o}: default first`); checks++;
 }
 assert.equal(si.ifaceDefaultId('plugin:settings', TYPES) === si.ifaceDefaultId('asset:settings', TYPES), false, 'a plugin named like an asset type never shares its default id'); checks++;
+// What every app must have (Brett, Dec 24 2026): the settings interface, and nothing else.
+assert.deepEqual(si.APP_MUST_HAVE, ['settings'], 'the settings interface is the only thing every app must have'); checks++;
+assert.deepEqual(got.appDefaults.settingsOnly, [], 'an app that is only a settings interface (no landing screen, no menus) passes'); checks++;
+assert.deepEqual(got.appDefaults.noSettings.map((x) => x.need), ['settings'], 'an app with no settings interface fails, and only for that'); checks++;
+assert.deepEqual(got.appDefaults.deadLanding.map((x) => x.need), ['landing'], 'a landing screen the app names but does not have still fails'); checks++;
 const spec = JSON.parse(readFileSync(join(root, 'schemas/asset-types.json'), 'utf8'));
 assert.ok(spec.types.settings.required.includes(si.SETTINGS_IFACE_FIELD), 'asset-types.json: settings requires builtFor'); checks++;
 

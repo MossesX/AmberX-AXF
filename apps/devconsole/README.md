@@ -160,8 +160,12 @@ through it, screens or not, emergency or not, and no build has to ask.
 
 1. **Every pull request is asked.** Every 5 minutes the gate's tick on the VPS (`deploy/sandbox-gate.mjs --tick`)
    gives every open pull request into main a row for its head commit in the plugin's `reviews` table (the sandbox's
-   own database). One at a time, oldest first, it puts the build in the sandbox: the test copy is made again from the
-   build's own branch and the sandbox is rebuilt, so what runs there is the build's real code.
+   own database). One at a time, oldest first, it gets the build ready (main pulled into its branch if main moved on,
+   CI started on it once if it has not run, CI green; a red or conflicting build does not hold the line up) and puts
+   it in the sandbox: the test copy is made again from the build's own branch and the sandbox is rebuilt, so what
+   runs there is the build's real code. While an approved build is still on its way into main the next one waits.
+   Pull requests that were open before the gate was switched on (`GATE_OLD_UPTO`, Dec 24 2026) get no row and never
+   reach his line until he says what to do with them; `node deploy/sandbox-gate.mjs --old` lists them, grouped.
 2. **Parked.** The row is `showing` until Brett answers. Nothing runs while it waits: no time cap, no build slot, no
    runner, no tokens. A build with nothing on screen says so and shows what changed and the proof it works instead.
 3. **Approve and deny count only in the sandbox**, and only while the sandbox runs the very commit of that build
@@ -178,50 +182,62 @@ through it, screens or not, emergency or not, and no build has to ask.
 Why no build can skip it: main's ruleset requires that status from GitHub Actions, with no bypass
 (`deploy/branch-protection.mjs`). Only `merge-gate.yml` writes it; it starts on `repository_dispatch` only, so it
 always runs main's copy and never a build branch's; and it writes success only for an answer signed with the gate's
-key, which is on the VPS (root only, `/etc/devconsole-sandbox/gate.key`). GitHub holds only the public half (the
-repository variable `SANDBOX_GATE_PUBKEY`), which can check an answer and never make one.
+key, which is on the VPS (root only, `/etc/devconsole-sandbox/gate.key`). GitHub holds only the public half
+(`GATE_PUBLIC_LINE` in main's copy of `deploy/sandbox-gate.mjs`), which can check an answer and never make one.
 
-Switch it on, once, on the VPS: `sudo node deploy/sandbox-gate.mjs --install` (makes the key, publishes its public
-half, writes the cron line), then `node deploy/branch-protection.mjs apply --yes` (Brett only: makes the status
-required). `--check` says what is waiting. `GATE_MERGE=off` leaves the merge itself to the repo's merge queue.
+Switched on Dec 24 2026 on the VPS: `sudo node deploy/sandbox-gate.mjs --install` checks that the sandbox answers
+with a valid certificate (and stops if not), checks the key, writes the cron line and creates main's ruleset. The
+tick keeps trying to create the ruleset on every pass until the server's GitHub token may manage repository rules
+(Administration: Read and write), and says so in its log until then. `--check` says what is waiting, whether the
+sandbox answers and whether main is protected. `GATE_MERGE=off` leaves the merge itself to the repo's merge queue.
 
 Known gaps: the phone is not buzzed when a build starts waiting (ask "what needs my approval"); the build that was
 denied is told on its pull request and by the commit status, and whatever builds the next version has to read it
-there; with the branch required to be up to date, a merge makes every other approved build update its branch and come
-back for a new approval; a build that edits `.github/workflows` could write a status of its own from its branch, so the
+there; a build that edits `.github/workflows` could write a status of its own from its branch, so the
 review calls such a build out ("Careful: it changes the CI workflows") and that change is one to read before approving.
 
 ## App settings
 
-Every app has a settings screen of its own (amberx-app-settings@1, `framework/core/amberx-settings.ts`). Nobody writes
-it: an app is installed and the screen is there, inside its window. It opens from the window's Settings button, from
-<Name> → Settings in the app's menu, or by saying "notes settings".
+Every app has a settings screen, and no app builds it (amberx-app-settings@1, `framework/core/amberx-settings.ts`). It
+is the default settings interface, an asset every app gets (default-settings@1,
+`framework/core/engines/default-settings.mjs`; in the asset map as `settings-page:amberx.app-settings`): an app is
+installed and the screen is there, inside its window. The app only lists what it has in its manifest; the framework
+makes the page. It opens from the window's Settings button, from <Name> → Settings in the app's menu, or by saying
+"notes settings".
 
 - **Level toolbar**: Simple / Basic / Developer / Administrator (the framework's settings levels), on by default and
   hideable. A setting shows from its level up; the rest sit in a folded "More settings" container.
-- **Appearance** is the first section:
-  - **Override axHub** (off by default): off, the app wears the look axHub names, like everything on the shell. On, the
-    app wears the preset theme picked below, in its own window only (`/look.css` carries it for
-    `[data-axf-window="<app>"]`).
-  - **Theme**: the ten preset themes (`PRESET_SKINS`, see Skins below), each with a light and a dark side. Greyed out
-    with a note while the look comes from axHub: it is one or the other.
-  - **Restore to default**: the app follows axHub again and its pick is forgotten.
-- **This screen**: whether the level toolbar shows.
+- **Appearance** holds exactly two things:
+  - **Skin**: one compact dropdown listing Default (the skin axHub names) and every skin the host ships
+    (`PRESET_SKINS`, see Skins below). A pick applies at once, in the app's own window only (`/look.css` carries it
+    for `[data-axf-window="<app>"]`).
+  - **Light or dark**: which side of the skin the app wears. Until one is picked it follows the device.
+- **Notifications**: the app's own notification store (notification-store@1,
+  `framework/core/engines/notification-store.mjs`). The app's manifest lists its notification types
+  (`"notifications": [{ "id": "due", "label": "Due today", "hint": "A task is due.", "default": true }]`) and each is
+  a switch here. A type the app adds later shows up by itself; an app with none says so.
+  `settings.notificationAllowed(app, type)` is what a sender asks before it sends.
+- **About**: the app's name, version and build number (the manifest's `version` and `build`; with no build of its own,
+  the commit this host runs, `AMBERX_SHA`).
+- **Reset**: every setting of the app back to its default, after a question (a second press, or "confirm reset
+  settings").
 
 | Say | Command | On the page |
 | --- | --- | --- |
 | "notes settings" / "open settings" (the app on top) | `amberx.settings.open` | the window's Settings, <Name> → Settings |
 | "close notes settings" / "close settings" | `amberx.settings.close` | Back |
-| "override axhub" / "override axhub for notes" | `amberx.settings.override` | the Override axHub switch |
-| "follow axhub" / "follow axhub for notes" | `amberx.settings.follow` | the same switch, off |
-| "use the harbor theme" | `amberx.settings.theme` | a theme card |
-| "reset appearance" | `amberx.settings.reset` | Restore to default |
+| "use the harbor skin" / "use the default skin" | `amberx.settings.skin` | the Skin dropdown |
+| "dark mode" / "light mode" | `amberx.settings.mode` | Light / Dark |
+| "turn off due today notifications" / "turn on all notifications" | `amberx.settings.notify` | a notification switch |
+| "reset settings", then "confirm reset settings" | `amberx.settings.reset` | Reset settings (press it twice) |
 | "settings level simple" | `amberx.settings.level` | the level toolbar |
-| "hide the level toolbar" / "show the level toolbar" | `amberx.settings.levelbar` | the Level toolbar switch |
+| "hide the level toolbar" / "show the level toolbar" | `amberx.settings.levelbar` | the level toolbar itself |
 
-A command that names no app means the app on top. What is picked is saved on axHub only: one row per setting in
-`amberx_settings` under the app's own owner `apps/<app id>` (a setting on its default has no row). Uninstalling the app
-removes its rows. Which settings screen is open is the running shell's, like its windows.
+A command that names no app means the app on top. What is picked is saved on axHub only, under the app's own owner
+`apps/<app id>`: one row per setting in `amberx_settings`, and the notification switches as the app's notification
+store (`notifications.json`, a row in `amberx_docs`); a setting on its default has no row. Uninstalling the app removes
+both. Which settings screen is open is the running shell's, like its windows. What the Override axHub switch saved
+before the dropdown still reads: an app that overrode keeps its theme as its skin.
 
 Not in this step: a plugin's own settings as further sections of its app's screen (they answer to
 "<plugin> settings" as before), and the level editor.
@@ -426,7 +442,7 @@ Closing it puts back the look in force. Nothing is saved by looking.
 **Use <skin>** picks the skin tried on: it becomes the shell-wide skin in axHub's appearance@1 document (one row in
 Postgres, the shell's part of the store, `appearance.json`), so the shell and every app that follows axHub wear it.
 **Back to the default** takes the pick away. An app that should wear a different one picks it in its own settings
-(Override axHub, above).
+(the Skin dropdown, above).
 
 | Say | Command | On the page |
 | --- | --- | --- |

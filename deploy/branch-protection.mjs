@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /**
- * Branch protection for main: GitHub lets only green PRs into main. Nothing here runs on its own: Brett runs it once the
- * settings are approved. `show` changes nothing.
+ * Branch protection for main: GitHub lets only green PRs into main, and only the commit Brett approved in the sandbox.
+ * The sandbox gate creates this ruleset when main has none (`deploy/sandbox-gate.mjs --install`, and every pass of its
+ * tick, as soon as the server's token may manage repository rules); a ruleset somebody switched off with `off` stays
+ * off until `apply`. `show` changes nothing.
  *
  *   node deploy/branch-protection.mjs show [--json]        the exact ruleset, and what GitHub has now (read-only)
  *   … apply --yes                                          create or update the ruleset on GitHub

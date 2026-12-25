@@ -3,7 +3,7 @@
  *
  * Everything shown comes from `GET /api/shell` (amberx-host@1): an icon per installed app, the windows apps are open
  * in, each open app's own app menu and nav (amberx-app@1: they come with its manifest), the apps that can be installed,
- * each app's settings screen (amberx-app-settings@1: Appearance with the preset themes and Override axHub),
+ * each app's settings screen (amberx-app-settings@1: the default settings interface: a skin dropdown and light or dark, the app's notifications, About and Reset),
  * the dock (pinned and open apps), the look in force and edit mode (amberx-edit@1: each open app's menus, nav and
  * layout as they were edited and, while it is on, the pieces that can be tapped and the bar of changes; the
  * selection matrix, amberx-edit-landing@1: every logged tweak with a checkbox, to land just the checked ones) and the
@@ -680,24 +680,7 @@ function drawSwitch(item, commands) {
     el('span', 'fx-switch', {}, input, el('span', 'fx-switch__track', { 'aria-hidden': 'true' }, el('span', 'fx-switch__thumb', {}))));
 }
 
-/** A choice: the framework's choice cards, one per value. One that is locked is greyed out under a note saying why. */
-function drawChoice(item, commands) {
-  const cards = el('div', 'fx-choices', { role: 'radiogroup', 'aria-label': item.label, 'data-axf-target': item.address });
-  for (const opt of item.options ?? []) {
-    const b = actionButton(opt, commands, `fx-choice${opt.on ? ' is-active' : ''}`, {},
-      el('span', 'fx-choice__top', {}, el('span', 'fx-choice__title', {}, opt.label), ...(opt.on ? [el('span', 'fx-choice__tag', {}, 'Picked')] : [])),
-      ...(opt.hint ? [el('span', 'fx-choice__text', {}, opt.hint)] : []));
-    b.setAttribute('role', 'radio');
-    b.setAttribute('aria-checked', String(opt.on));
-    if (item.locked) b.disabled = true;
-    cards.append(b);
-  }
-  return el('div', 'fx-field', {},
-    el('span', 'fx-label', {}, item.label),
-    el('span', 'fx-switchrow__hint', {}, item.hint),
-    ...(item.locked ? [el('div', 'fx-note', { role: 'note' }, el('p', 'fx-text', {}, item.locked))] : []),
-    cards);
-}
+let fieldIds = 0;
 
 /* ---- files (amberx-files@1): an upload goes up in pieces and carries on after a lost connection ---- */
 
@@ -762,16 +745,6 @@ function settingsAction(a, commands, className = 'fx-btn fx-btn--ghost') {
   return b;
 }
 
-/** Words, and what can be pressed beside them (the room an app's files take; an upload's progress while one is going). */
-function drawInfo(item, commands) {
-  const going = uploading && (item.actions ?? []).some((a) => a.file);
-  return el('div', 'fx-field', { 'data-axf-target': item.address },
-    el('div', 'fx-row fx-row--between', {},
-      el('span', 'fx-switchrow__text', {}, el('span', 'fx-switchrow__label', {}, `${item.label}: ${item.value}`), el('span', 'fx-switchrow__hint', {}, item.hint)),
-      el('span', 'fx-row', {}, ...(item.actions ?? []).map((a) => settingsAction(a, commands)))),
-    ...(going ? [el('div', 'fx-note', { role: 'status' }, el('p', 'fx-text', {}, `${uploading.waiting ? 'Waiting for the connection' : 'Uploading'} "${uploading.name}": ${Math.floor((uploading.sent / Math.max(1, uploading.size)) * 100)} %`))] : []));
-}
-
 /** Rows of words, each with its buttons (the biggest files, the trash). */
 function drawList(item, commands) {
   return el('div', 'fx-field', { 'data-axf-target': item.address },
@@ -783,10 +756,95 @@ function drawList(item, commands) {
       el('span', 'fx-row', {}, ...r.actions.map((a) => settingsAction(a, commands))))));
 }
 
-const drawSetting = (item, commands) => (item.kind === 'switch' ? drawSwitch(item, commands) : item.kind === 'info' ? drawInfo(item, commands) : item.kind === 'list' ? drawList(item, commands) : drawChoice(item, commands));
 
 /**
- * The settings screen of the app in this window: the level toolbar, then a container per section (Appearance first)
+ * A select: the framework's select field, one compact dropdown of the setting's options. Picking one runs that
+ * option's command at once. One that is locked is greyed out under a note saying why.
+ */
+function drawSelect(item, commands) {
+  const id = `axf-setting-${++fieldIds}`;
+  const picked = (item.options ?? []).find((o) => o.on);
+  const select = el('select', 'fx-input fx-field__input', { id, 'data-axf-target': item.address, 'data-axf-command': picked?.command, 'aria-describedby': `${id}-hint` });
+  for (const opt of item.options ?? []) {
+    const node = el('option', '', { value: opt.id, 'data-axf-target': opt.address, title: opt.hint }, opt.label);
+    node.selected = opt.on;
+    select.append(node);
+  }
+  select.disabled = Boolean(item.locked) || !(item.options ?? []).some((o) => commands.get(o.command));
+  select.addEventListener('click', (e) => e.stopPropagation());
+  select.addEventListener('change', (e) => {
+    e.stopPropagation();
+    const opt = (item.options ?? []).find((o) => o.id === select.value);
+    if (opt && commands.get(opt.command)) void run(opt.command, opt.args);
+  });
+  return el('div', 'fx-field', {},
+    el('label', 'fx-field__label', { for: id }, item.label),
+    select,
+    el('p', 'fx-field__hint', { id: `${id}-hint` }, item.locked ?? item.hint));
+}
+
+/**
+ * Two or three options side by side: the framework's segmented choice. With none picked (light or dark before a
+ * pick) the one the device is on is marked, so the control always says what is on screen.
+ */
+function drawSegmented(item, commands) {
+  const seg = el('div', 'fx-seg', { role: 'radiogroup', 'aria-label': item.label, 'data-axf-target': item.address });
+  const none = !(item.options ?? []).some((o) => o.on);
+  for (const opt of item.options ?? []) {
+    const on = opt.on || (none && opt.id === (dark.matches ? 'dark' : 'light'));
+    const b = actionButton(opt, commands, `fx-seg__opt${on ? ' is-on' : ''}`, {}, opt.label);
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(on));
+    if (item.locked) b.disabled = true;
+    seg.append(b);
+  }
+  return el('div', 'fx-field', {},
+    el('span', 'fx-field__label', {}, item.label),
+    // in a row of its own, so it is as wide as its options and no wider
+    el('div', 'fx-row', {}, seg),
+    el('p', 'fx-field__hint', {}, item.locked ?? item.hint));
+}
+
+/**
+ * Something that is only read (About: the name, the version, the build): its label and what it says. One with
+ * buttons beside it (the room an app's files take) says its hint under it, and an upload's progress while one is going.
+ */
+function drawInfo(item, commands) {
+  if (!item.actions?.length) {
+    return el('div', 'fx-row fx-row--between', { 'data-axf-target': item.address },
+      el('span', 'fx-label', {}, item.label),
+      el('span', item.value ? 'fx-text' : 'fx-text fx-muted', {}, item.value || item.hint));
+  }
+  const going = uploading && item.actions.some((a) => a.file);
+  return el('div', 'fx-field', { 'data-axf-target': item.address },
+    el('div', 'fx-row fx-row--between', {},
+      el('span', 'fx-switchrow__text', {}, el('span', 'fx-switchrow__label', {}, `${item.label}: ${item.value}`), el('span', 'fx-switchrow__hint', {}, item.hint)),
+      el('span', 'fx-row', {}, ...item.actions.map((a) => settingsAction(a, commands)))),
+    ...(going ? [el('div', 'fx-note', { role: 'status' }, el('p', 'fx-text', {}, `${uploading.waiting ? 'Waiting for the connection' : 'Uploading'} "${uploading.name}": ${Math.floor((uploading.sent / Math.max(1, uploading.size)) * 100)} %`))] : []));
+}
+
+/**
+ * One button (Reset). One that removes something (`confirm`) asks first: the first press says what it does and arms
+ * it, a second press on it sends the command with `confirm`.
+ */
+function drawAction(item, commands) {
+  const a = item.action;
+  const command = a ? commands.get(a.command) : null;
+  const waiting = Boolean(a?.confirm) && armed === a.address;
+  const b = el('button', a?.confirm ? 'fx-btn fx-btn--danger' : 'fx-btn', { type: 'button', 'data-axf-target': a?.address ?? item.address, 'data-axf-command': command?.id, title: a?.hint ?? item.label, 'aria-pressed': a?.confirm ? String(waiting) : undefined },
+    words(waiting ? `${item.label}: press again` : item.label));
+  if (command) b.addEventListener('click', (e) => { e.stopPropagation(); pressItem(a); });
+  else b.disabled = true;
+  return el('div', 'fx-row fx-row--between', {}, el('span', 'fx-field__hint', {}, item.hint), b);
+}
+
+const SETTING_DRAWS = { switch: drawSwitch, select: drawSelect, segmented: drawSegmented, info: drawInfo, action: drawAction, list: drawList };
+/** A setting is drawn by its kind, with the framework's control for it; a kind this port does not know is not drawn. */
+const drawSetting = (item, commands) => SETTING_DRAWS[item.kind]?.(item, commands) ?? null;
+
+/**
+ * The settings screen of the app in this window: the level toolbar, then a container per section (Appearance,
+ * Notifications, About, Reset: the asset's order)
  * with the settings of the level picked, then the rest in a container of their own, folded until it is asked for.
  */
 function drawSettings(w, screen, commands, edited, editing) {
@@ -807,7 +865,8 @@ function drawSettings(w, screen, commands, edited, editing) {
   for (const section of screen.sections) {
     const here = section.settings.filter((s) => s.shown);
     more.push(...section.settings.filter((s) => !s.shown));
-    if (!here.length) continue;
+    // a section that holds nothing says so in its own words (an app with no notifications); else it is not drawn
+    if (!here.length && !(section.note && !section.settings.length)) continue;
     // a section made to collapse (an asset change) is folded under its heading; Show opens it until the page is loaded again
     const made = edited?.sections?.[section.id];
     const key = `${screen.app}/section/${section.id}`;
@@ -817,10 +876,10 @@ function drawSettings(w, screen, commands, edited, editing) {
       const fold = el('button', 'fx-btn fx-btn--ghost', { type: 'button', 'aria-expanded': String(!folded), 'data-axf-target': made.address }, words(folded ? 'Show' : 'Hide'));
       fold.addEventListener('click', (e) => { e.stopPropagation(); if (folded) unfolded.add(key); else unfolded.delete(key); paint(); });
       head.push(fold);
-    } else if (section.reset && !folded) head.push(actionButton(section.reset, commands, 'fx-btn fx-btn--ghost', {}, words(section.reset.label)));
+    }
     nodes.push(asPiece(el('section', 'fx-card', { 'aria-label': section.label, 'data-axf-settings-section': section.id, 'data-fx-collapsible': made?.collapsed ? (folded ? 'closed' : 'open') : undefined },
       el('div', 'fx-card__head', {}, ...head),
-      ...(folded ? [] : [el('div', 'fx-card__body fx-stack', {}, ...here.map((s) => drawSetting(s, commands)))])), editing, made?.piece, commands));
+      ...(folded ? [] : [el('div', 'fx-card__body fx-stack', {}, ...(here.length ? here.map((s) => drawSetting(s, commands)).filter(Boolean) : [el('p', 'fx-text fx-muted', {}, section.note)]))])), editing, made?.piece, commands));
   }
   if (more.length) {
     const isOpen = unfolded.has(screen.app);
@@ -828,7 +887,7 @@ function drawSettings(w, screen, commands, edited, editing) {
     fold.addEventListener('click', (e) => { e.stopPropagation(); if (isOpen) unfolded.delete(screen.app); else unfolded.add(screen.app); paint(); });
     nodes.push(el('section', 'fx-card', { 'aria-label': 'More settings', 'data-fx-collapsible': isOpen ? 'open' : 'closed', 'data-axf-settings-section': 'more' },
       el('div', 'fx-card__head', {}, el('h3', 'fx-heading', {}, 'More settings'), fold),
-      ...(isOpen ? [el('div', 'fx-card__body fx-stack', {}, ...more.map((s) => drawSetting(s, commands)))] : [])));
+      ...(isOpen ? [el('div', 'fx-card__body fx-stack', {}, ...more.map((s) => drawSetting(s, commands)).filter(Boolean))] : [])));
   }
   return el('div', 'fx-tabgroup__body', { 'data-axf-target': screen.address, 'data-axf-settings': screen.app }, el('div', 'fx-stack', {}, ...nodes));
 }

@@ -22,6 +22,8 @@ import * as animationRules from './engines/animation-rules.mjs';
 import * as appMenusRules from './engines/app-menus-rules.mjs';
 import * as appearance from './engines/appearance';
 import * as appmenu from './engines/appmenu';
+import * as assetMap from './engines/asset-map.mjs';
+import * as assetMaps from './engines/asset-maps.mjs';
 import * as banner from './engines/banner';
 import * as bannerhide from './engines/bannerhide';
 import * as bannerwidgets from './engines/bannerwidgets';
@@ -34,6 +36,7 @@ import * as chromeSettingsRules from './engines/chrome-settings-rules.mjs';
 import * as chrome from './engines/chrome';
 import * as componentTokens from './engines/component-tokens.mjs';
 import * as components from './engines/components';
+import * as consoleAssets from './engines/console-assets.mjs';
 import * as consoleCommands from './engines/console-commands.mjs';
 import * as consoleControlRules from './engines/console-control-rules.mjs';
 import * as consoleControlVoice from './engines/console-control-voice.mjs';
@@ -44,6 +47,7 @@ import * as controlRegistry from './engines/control-registry.mjs';
 import * as controlRules from './engines/control-rules.mjs';
 import * as controlTokens from './engines/control-tokens.mjs';
 import * as customize from './engines/customize';
+import * as defaultSettings from './engines/default-settings.mjs';
 import * as demoRules from './engines/demo-rules.mjs';
 import * as dock from './engines/dock';
 import * as embed from './engines/embed';
@@ -59,6 +63,7 @@ import * as mcp from './engines/mcp';
 import * as menufit from './engines/menufit';
 import * as navstyleRules from './engines/navstyle-rules.mjs';
 import * as navstyle from './engines/navstyle';
+import * as notificationStore from './engines/notification-store.mjs';
 import * as placement from './engines/placement';
 import * as pluginCommands from './engines/plugin-commands.mjs';
 import * as plugins from './engines/plugins';
@@ -112,6 +117,8 @@ export const ENGINE_MODULES = Object.freeze({
   'app-menus-rules': appMenusRules,
   appearance,
   appmenu,
+  'asset-map': assetMap,
+  'asset-maps': assetMaps,
   banner,
   bannerhide,
   bannerwidgets,
@@ -124,6 +131,7 @@ export const ENGINE_MODULES = Object.freeze({
   chrome,
   'component-tokens': componentTokens,
   components,
+  'console-assets': consoleAssets,
   'console-commands': consoleCommands,
   'console-control-rules': consoleControlRules,
   'console-control-voice': consoleControlVoice,
@@ -133,6 +141,7 @@ export const ENGINE_MODULES = Object.freeze({
   'control-rules': controlRules,
   'control-tokens': controlTokens,
   customize,
+  'default-settings': defaultSettings,
   'demo-rules': demoRules,
   dock,
   embed,
@@ -148,6 +157,7 @@ export const ENGINE_MODULES = Object.freeze({
   menufit,
   'navstyle-rules': navstyleRules,
   navstyle,
+  'notification-store': notificationStore,
   placement,
   'plugin-commands': pluginCommands,
   plugins,

@@ -28,3 +28,10 @@ export function ifaceSet(owner: string, which: unknown, assets: readonly Setting
 export function parseIfaceArgs(args: readonly unknown[]): { owner: string; which: string } | null;
 export function layerIface(appData: unknown, ownData: unknown): Record<string, unknown>;
 export function ifacePickList(saved: unknown): { owner: string; interface: string }[];
+
+/** A gap the build engine found on an app (appDefaultsReport). */
+export interface AppDefaultGap { need: string; message: string }
+export const APP_MUST_HAVE: readonly string[];
+export const APP_MAY_HAVE: readonly string[];
+export function appHasLanding(manifest: unknown): boolean;
+export function appDefaultsMissing<T extends AppDefaultGap>(missing: readonly T[], manifest: unknown): T[];

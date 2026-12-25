@@ -95,10 +95,14 @@ async function main() {
   // (amberx-plugin@1): the loader checks each one's contract and loads it when its app is installed; one that is not
   // there or is refused is reported as not available and the app installs without it.
   const loader = createPluginLoader({ shell, source: pluginSource(files.plugins) });
-  // Every app gets a settings screen (amberx-app-settings@1): Appearance with the preset themes and Override axHub,
-  // saved as rows in Postgres. Made before the apps are installed, so each app's menu has its Settings entry.
-  const settings = createAppSettings({ shell, assets: files.assets, ...(filesUi ? { sections: async (app, shown) => [await filesUi!.section(app, shown)] } : {}) });
+  // Every app gets the default settings interface (amberx-app-settings@1): Appearance (a skin dropdown, light or
+  // dark), Files when the file store is here, Notifications from the app's own notification store, About and Reset,
+  // saved in Postgres. What an app has (its notification types, version and build) is read from its manifest every
+  // time, so a type added later is there. Made before the apps are installed, so each app's menu has its Settings entry.
+  let registry: ReturnType<typeof createAppRegistry> | null = null;
+  const settings = createAppSettings({ shell, assets: files.assets, info: (id) => registry?.apps().find((a) => a.id === id) ?? null, build: () => info.sha, ...(filesUi ? { sections: async (app, shown) => [await filesUi!.section(app, shown)] } : {}) });
   const apps = createAppRegistry({ shell, catalog: files.apps, loader });
+  registry = apps;
   const restored = await apps.restore();
   if (restored.ok) log(`apps installed: ${(restored.installed as string[]).join(', ') || 'none'}${(restored.refused as unknown[]).length ? ` (${(restored.refused as unknown[]).length} refused)` : ''}`);
   else log(`apps could not be restored: ${restored.message}`);

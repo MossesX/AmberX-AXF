@@ -98,6 +98,7 @@ async function main() {
     const gh = {
       prs: new Map<number, any>(), statuses: new Map<string, Map<string, string>>(), merged: [] as Array<{ n: number; sha: string; merge: string }>,
       comments: [] as Array<{ n: number; body: string }>, redRuns: [] as string[],
+      updated: [] as Array<{ n: number; from: string; to: string }>, ciStarted: [] as string[],
       open(number: number, branch: string, title: string, body: string) { gh.prs.set(number, { number, branch, title, body, state: 'open', merged: false, mergeSha: '' }); },
       statusOf(sha: string, context: string) { return gh.statuses.get(sha)?.get(context) ?? 'missing'; },
       /** CI ran green on that commit (the build's own proof). */
@@ -131,6 +132,20 @@ async function main() {
           return { merged: true, sha: merge };
         },
         async comment(n: number, body: string) { gh.comments.push({ n, body }); },
+        // has main moved on past the branch
+        async behind(n: number) { return !gitOk(ORIGIN, 'merge-base', '--is-ancestor', 'main', headOf(gh.prs.get(n).branch)); },
+        // "Update branch": GitHub merges main into the branch, only if the branch is still at that commit
+        async update(n: number, sha: string) {
+          const branch = gh.prs.get(n).branch;
+          if (headOf(branch) !== sha) return { ok: false, why: 'expected head sha did not match' };
+          git(WORK, 'fetch', '--quiet', 'origin'); git(WORK, 'checkout', '--quiet', '-B', branch, `origin/${branch}`);
+          if (!gitOk(WORK, 'merge', '--quiet', '--no-ff', '-m', 'Merge main', 'origin/main')) { gitOk(WORK, 'merge', '--abort'); return { ok: false, why: 'merge conflict between base and head' }; }
+          git(WORK, 'push', '--quiet', 'origin', branch);
+          gh.updated.push({ n, from: sha, to: headOf(branch) });
+          return { ok: true };
+        },
+        // CI is started on the branch and runs green on its head commit
+        async startCi(branch: string) { gh.ciStarted.push(branch); gh.ci(headOf(branch)); },
       },
     };
 
@@ -160,7 +175,7 @@ async function main() {
     const rowPath = (id: string) => `tables/reviews/${id}.json`;
     const logs: string[] = [];
     const io = {
-      slug: REPO, db: 'amberx_sandbox', merge: true, now: () => Date.now(), log: (l: string) => logs.push(l),
+      slug: REPO, db: 'amberx_sandbox', merge: true, now: () => Date.now(), log: (l: string) => logs.push(l), required: REQUIRED_CHECKS,
       sign: (answer: any) => signAnswer(key.privatePem, answer),
       async rows() {
         const out: any[] = [];
@@ -268,26 +283,23 @@ async function main() {
     check('live runs that commit: the screen he looked at in the sandbox, byte for byte', goLive() === mainOf.now && gitOk(LIVE, 'merge-base', '--is-ancestor', a2, 'HEAD') && fs.readFileSync(path.join(LIVE, SCREEN_FILE), 'utf8') === lookedAtScreen && lookedAtScreen === screen('history, newest first'));
     check('live does not run the other build yet', runTool(LIVE) === 'tool, as it is live');
 
-    /* ============================================================== the other build: the code has to change to merge, so it is asked again */
-    const b2row = await rowOf(B, b2);
-    check('the build with nothing on screen is in the sandbox again', b2row.state === 'showing' && sandboxSha() === b2, JSON.stringify(b2row));
-    await blocked('the new version of the build with nothing on screen before he answered', B, b2, /Sandbox approval \(Brett\)" is pending/);
-    const yesB2 = await tap('sandbox.approve');
-    check('by tap: Brett approves it', yesB2.ok && (await rowOf(B, b2)).state === 'approved', JSON.stringify(yesB2));
-    await tick(); await tick();
-    check('approved, but main moved on: GitHub does not merge a branch that is out of date, and the row says why', gh.statusOf(b2, GATE_CONTEXT) === 'success' && !gh.merged.some((m) => m.n === B) && (await rowOf(B, b2)).state === 'merging' && /out of date/.test((await rowOf(B, b2)).note), JSON.stringify(await rowOf(B, b2)));
-    git(WORK, 'fetch', '--quiet', 'origin'); git(WORK, 'checkout', '--quiet', 'claude/quiet-build'); git(WORK, 'merge', '--quiet', '--no-ff', '-m', 'Merge main', 'origin/main'); git(WORK, 'push', '--quiet', 'origin', 'claude/quiet-build');
+    /* ============================================================== the other build: main moved on, so main is pulled into it before he is asked */
     const b3 = headOf('claude/quiet-build');
-    gh.ci(b3);
-    await blocked('the updated commit: the approval of the one before does not carry over', B, b3, /Sandbox approval \(Brett\)" is expected/);
+    check('main moved on: the gate pulled main into the build\'s branch instead of asking him about code that cannot merge', gh.updated.length === 1 && gh.updated[0].n === B && gh.updated[0].from === b2 && b3 !== b2 && gitOk(ORIGIN, 'merge-base', '--is-ancestor', 'main', b3) && git(ORIGIN, 'rev-parse', `${b3}^1`) === b2, JSON.stringify(gh.updated));
+    check('the commit he would have been asked about was never put in front of him', (await rowOf(B, b2)).state === 'asked' && sandboxSha() === a2 && gh.statusOf(b2, GATE_CONTEXT) === 'missing');
+    await blocked('the updated commit before CI ran on it', B, b3, /is expected/);
+    await tick();
+    check('the updated commit is a new row that keeps its place in the line, and CI is started on it once', (await rowOf(B, b2)).state === 'closed' && (await rowOf(B, b3))?.state === 'asked' && (await rowOf(B, b3)).round === 3 && (await rowOf(B, b3)).since === (await rowOf(B, b1)).askedAt && gh.ciStarted.join() === 'claude/quiet-build', JSON.stringify(await rowOf(B, b3)));
+    await blocked('the updated commit, CI green, before he saw it', B, b3, /Sandbox approval \(Brett\)" is expected/);
     await tick();
     const b3row = await rowOf(B, b3);
-    check('the changed code goes back to the sandbox and is asked again (round 3)', (await rowOf(B, b2)).state === 'closed' && b3row?.state === 'showing' && b3row.round === 3 && sandboxSha() === b3, JSON.stringify(b3row));
+    check('CI green and up to date with main: it is in the sandbox and he is asked (round 3)', b3row?.state === 'showing' && b3row.round === 3 && sandboxSha() === b3 && gh.ciStarted.length === 1, JSON.stringify(b3row));
+    await blocked('the build with nothing on screen while it waits on Brett again', B, b3, /Sandbox approval \(Brett\)" is pending/);
     for (let i = 0; i < 3; i++) await tick();
     check('and is not merged until he approves it', !gh.merged.some((m) => m.n === B) && headOf('main') === mainOf.now);
     const lookedAtTool = runTool(SANDBOX);
-    const yesB3 = await say('approve the build');
-    check('by voice: Brett approves the updated commit', yesB3.ok && (await rowOf(B, b3)).state === 'approved', JSON.stringify(yesB3));
+    const yesB3 = await tap('sandbox.approve');
+    check('by tap: Brett approves the updated commit', yesB3.ok && (await rowOf(B, b3)).state === 'approved', JSON.stringify(yesB3));
     await tick(); await tick();
     const mergedB = gh.merged.find((m) => m.n === B);
     const mainAfterA = mainOf.now;
@@ -300,7 +312,7 @@ async function main() {
     /* ============================================================== nothing else ever merged */
     const rows = await io.rows();
     check('two merges, and each is a commit Brett approved in the sandbox', gh.merged.length === 2 && gh.merged.every((m) => rows.some((r) => r.data.sha === m.sha && r.data.state === 'merged' && r.data.answeredAt)), JSON.stringify(gh.merged));
-    check('no commit he denied or never saw carries the approval', [a1, b1].every((s) => gh.statusOf(s, GATE_CONTEXT) === 'failure') && [...gh.statuses].filter(([, m]) => m.get(GATE_CONTEXT) === 'success').map(([s]) => s).sort().join() === [a2, b2, b3].sort().join());
+    check('no commit he denied or never saw carries the approval', [a1, b1].every((s) => gh.statusOf(s, GATE_CONTEXT) === 'failure') && [...gh.statuses].filter(([, m]) => m.get(GATE_CONTEXT) === 'success').map(([s]) => s).sort().join() === [a2, b3].sort().join());
     check('main holds the two merges and nothing more', git(ORIGIN, 'rev-list', '--first-parent', '--count', `${mainBefore}..main`) === '2');
     const after = await say('what needs my approval');
     check('by voice: nothing is left waiting', after.ok && after.review === null && after.queued === 0, JSON.stringify(after));

@@ -1,4 +1,4 @@
-/** app-menus@1 — types for app-menus-rules.mjs (every app's own locked default nav + app menu). */
+/** app-menus@1 — types for app-menus-rules.mjs (an app's own locked default nav / app menu, only when it has one). */
 export type MenuKind = 'nav' | 'appmenu';
 export type MenuType = 'nav-menu' | 'app-menu';
 export interface MenuAssetLike { id: string; type?: string; name?: string; description?: string; data?: unknown }
@@ -24,4 +24,8 @@ export function menuPick(current: unknown, app: string, kindOrType: string, asse
 export function menuSet(app: string, kindOrType: string, which: string, assets: readonly MenuAssetLike[]): { id: string; error?: undefined } | { error: string; id?: undefined };
 export function parseMenuArgs(args: unknown): { kind: MenuKind; type: MenuType; which: string } | null;
 export function menuState(app: string, active: unknown, assets: readonly MenuAssetLike[]): MenuStateRow[];
-export function auditAppMenus(app: string, opts?: { defaults?: unknown; ownAssets?: readonly MenuAssetLike[]; sharedIds?: readonly string[] }): { app: string; errors: string[] };
+/** The app's pages, for the dead-entry check: a list of ids or a test. */
+export type MenuViews = readonly string[] | ((id: string) => boolean);
+export function appHasMenu(kindOrType: string, opts?: { defaults?: unknown; ownAssets?: readonly MenuAssetLike[] }): boolean;
+export function menuDeadEntries(asset: MenuAssetLike | null | undefined, opts?: { views?: MenuViews }): string[];
+export function auditAppMenus(app: string, opts?: { defaults?: unknown; ownAssets?: readonly MenuAssetLike[]; sharedIds?: readonly string[]; views?: MenuViews }): { app: string; errors: string[]; has: MenuKind[] };

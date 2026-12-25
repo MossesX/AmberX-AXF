@@ -105,6 +105,20 @@ export function controlForRaw(tagOrRole, type) {
   return kind ? BY_KIND.get(kind) : null;
 }
 
+/**
+ * Control kinds whose every use is an asset of its own, in the asset map named (asset-map@1, engines/asset-map.mjs):
+ * a dialog, a pop-up, a banner, a badge and an icon are never a named part of another asset, they are registered in
+ * their own map and held. Every other kind (a button, a field, a row, a toolbar or menu that is not changed on its
+ * own) is a part of the asset it sits in.
+ */
+export const CONTROL_ASSET_MAPS = Object.freeze({ dialog: 'dialog', popup: 'popup', banner: 'banner', badge: 'badge', icon: 'icon' });
+/** The kinds in CONTROL_ASSET_MAPS. */
+export const CONTROL_OWN_ASSETS = Object.freeze(Object.keys(CONTROL_ASSET_MAPS));
+/** The asset map a control kind's uses are registered in, or null when the kind is a part of its asset. */
+export const controlAssetMap = (kind) => CONTROL_ASSET_MAPS[kind] ?? null;
+/** May this control kind be a named part of an asset? (A known kind that is not always an asset of its own.) */
+export const isPartControl = (kind) => BY_KIND.has(kind) && !(kind in CONTROL_ASSET_MAPS);
+
 /** Parse a style source: `customize:button` → { source: 'customize', target: 'button' }; `theme` → { source: 'theme' }. */
 export function styleSourceOf(style) {
   const [source, target] = String(style ?? '').split(':');
@@ -118,9 +132,11 @@ export function styleSourceOf(style) {
  *   customizeTargets   style target names in schemas/customize.json → targets
  *   tokenFamilies      component-tokens@1 family names
  *   kotlinControls     `Axf…` composables found in framework/android (omit to skip)
+ *   mapTypes           the asset map type ids (asset-map@1 → types(), omit to skip): every kind that is always an
+ *                      asset of its own must have its map
  * Returns a list of plain-English problems (empty = all good).
  */
-export function checkControlRegistry({ exports = [], cssClasses = [], customizeTargets = [], tokenFamilies = [], kotlinControls } = {}) {
+export function checkControlRegistry({ exports = [], cssClasses = [], customizeTargets = [], tokenFamilies = [], kotlinControls, mapTypes } = {}) {
   const problems = [];
   const ex = new Set(exports), css = new Set(cssClasses), cust = new Set(customizeTargets), fam = new Set(tokenFamilies);
   const kt = kotlinControls ? new Set(kotlinControls) : null;
@@ -141,6 +157,10 @@ export function checkControlRegistry({ exports = [], cssClasses = [], customizeT
       if (seenRaw.has(r)) problems.push(`raw "${r}" is claimed by both ${seenRaw.get(r)} and ${e.kind}`);
       seenRaw.set(r, e.kind);
     }
+  }
+  for (const [kind, map] of Object.entries(CONTROL_ASSET_MAPS)) {
+    if (!BY_KIND.has(kind)) problems.push(`CONTROL_ASSET_MAPS names "${kind}", which is not an element kind`);
+    if (mapTypes && !mapTypes.includes(map)) problems.push(`${kind}: always an asset of its own, but there is no "${map}" asset map`);
   }
   return problems;
 }

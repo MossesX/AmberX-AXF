@@ -2,6 +2,8 @@
  * amberx-app@1: app registration on the AmberX shell. An app is a manifest, and nothing else.
  *
  * The manifest (`app.manifest.json`) says three things: the app's name, its icon and the plugins it is made of.
+ * It may also list the types of notifications the app has (notification-store@1) and its version and build number:
+ * the app's settings screen is made from them (amberx-app-settings@1), never by the app.
  * Installing it gives the app, with nothing more written by anybody:
  *
  *   a desktop icon   the shell's tile for it (`amberx-desktop.ts`)
@@ -32,6 +34,7 @@ import {
 import { DESKTOP_ADDRESS, findApp, windowAddress } from './amberx-desktop';
 import { DB_UNINSTALL_NOTE } from './amberx-db';
 import type { PluginLoader, PluginNavEntry } from './amberx-plugin-loader';
+import { notificationTypeProblems, notificationTypesOf, type NotificationTypeSpec } from './engines/notification-store.mjs';
 
 export const APP_FRAME = 'amberx-app@1';
 /** The file an app is: its manifest. */
@@ -39,7 +42,7 @@ export const APP_MANIFEST = 'app.manifest.json';
 /** Where the shell keeps the list of installed apps, relative to its part of the store. */
 export const APPS_DOC = 'apps.json';
 /** Every key a manifest may hold. Anything else is refused. */
-export const APP_MANIFEST_KEYS = Object.freeze(['$axf', 'id', 'name', 'icon', 'version', 'description', 'plugins'] as const);
+export const APP_MANIFEST_KEYS = Object.freeze(['$axf', 'id', 'name', 'icon', 'version', 'build', 'description', 'plugins', 'notifications'] as const);
 /** The local ids of the commands every installed app gets (registered as `<app id>.<id>`). */
 export const APP_COMMANDS = Object.freeze({ open: 'open', close: 'close', menu: 'menu', nav: 'nav', uninstall: 'uninstall' } as const);
 /** The shell's own commands for apps (registered as `amberx.<id>`). */
@@ -58,6 +61,7 @@ export const installAddress = (appId: string) => `${DESKTOP_ADDRESS}/button:inst
 
 const ID_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const VERSION_RE = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
+const BUILD_RE = /^[0-9A-Za-z][0-9A-Za-z.+_-]{0,39}$/;
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'x';
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -74,9 +78,13 @@ export interface AppManifest {
   /** an icon name of the skin's icon pack; none = the desktop's default */
   icon?: string;
   version?: string;
+  /** its build number, where the app has one of its own; none = the build of the host it runs in (About, in its settings) */
+  build?: string;
   description?: string;
   /** the plugin folders it is made of; each plugin's own manifest names this app */
   plugins: string[];
+  /** the types of notifications it has (notification-store@1): its settings screen lists each with on or off */
+  notifications?: NotificationTypeSpec[];
 }
 
 /** What is wrong with an app manifest (empty = it may be installed). Pure. */
@@ -90,6 +98,7 @@ export function appManifestProblems(raw: unknown): string[] {
   if (typeof raw.name !== 'string' || !raw.name.trim() || raw.name.length > 64) out.push('name is required (64 characters at most)');
   if (raw.icon !== undefined && (typeof raw.icon !== 'string' || !ID_RE.test(raw.icon))) out.push('icon is the name of an icon of the icon pack');
   if (raw.version !== undefined && (typeof raw.version !== 'string' || !VERSION_RE.test(raw.version))) out.push('version looks like 1.0.0');
+  if (raw.build !== undefined && (typeof raw.build !== 'string' || !BUILD_RE.test(raw.build))) out.push('build is a build number or a commit (letters, digits, dots and dashes, 40 at most)');
   if (raw.description !== undefined && (typeof raw.description !== 'string' || raw.description.length > 400)) out.push('description is text (400 characters at most)');
   if (!Array.isArray(raw.plugins)) out.push('plugins is the list of its plugin folders (an empty list when it has none)');
   else {
@@ -97,13 +106,15 @@ export function appManifestProblems(raw: unknown): string[] {
     if (new Set(raw.plugins).size !== raw.plugins.length) out.push('plugins names a plugin twice');
     if (typeof raw.id === 'string' && raw.plugins.includes(raw.id)) out.push('an app is not its own plugin');
   }
+  out.push(...notificationTypeProblems(raw.notifications));
   return out;
 }
 
 /** A checked manifest with nothing on it the contract does not name. */
 const clean = (m: AppManifest): AppManifest => ({
   $axf: APP_FRAME, id: m.id, name: m.name.trim(), ...(m.icon ? { icon: m.icon } : {}), ...(m.version ? { version: m.version } : {}),
-  ...(m.description ? { description: m.description } : {}), plugins: [...m.plugins],
+  ...(m.build ? { build: m.build } : {}), ...(m.description ? { description: m.description } : {}), plugins: [...m.plugins],
+  ...(m.notifications?.length ? { notifications: notificationTypesOf(m.notifications).map((t) => ({ id: t.id, label: t.label, ...(t.hint ? { hint: t.hint } : {}), ...(t.default ? {} : { default: false }) })) } : {}),
 });
 
 /* ================================================================== nav and app menu */
