@@ -20,6 +20,9 @@
  *   views      views, view.save, view.delete (its own table on axHub)
  *   filters    search as it is typed, the filters with what each would leave, a chip per filter in use (all on `open`);
  *              by voice: filter.by, filter.off (one off), filter.clear (all off)
+ *   rows       on each row its switch and its menu (also on right-click and hold-down); tick rows (select, unselect,
+ *              select.all, select.none) and On / Watch / Off them together (selected.on, .watch, .off); drag to
+ *              reorder is `move`; two row heights (rows.height)
  *
  * Only Brett changes a rule: the store refuses anybody else, whatever command is used. On a host without the rules
  * store every command answers that it is not available, and nothing breaks.
@@ -63,7 +66,7 @@ const appliesWords = (r: Pick<Rule, 'appliesTo'>): string => r.appliesTo.map((s)
 /* What the running plugin remembers between two presses; none of it is data: a rule read back and not saved yet, a
    change waiting for "yes", and the filter last shown (so "save this view" knows which). Gone on a restart. */
 let draft: { rule: Json; at: number } | null = null;
-let pending: { command: 'off' | 'remove'; id: string; at: number } | null = null;
+let pending: { command: 'off' | 'remove' | 'selected.off'; id: string; at: number } | null = null;
 let lastFilter: Filter = {};
 let warned: { version: string; list: Json[] } | null = null;
 
@@ -209,12 +212,78 @@ function matchOf(r: Rule, marks: readonly string[]): { where: string; snippet: s
   return { where, snippet: `${from > 0 ? '… ' : ''}${body.slice(from, to).trim()}${to < body.length ? ' …' : ''}` };
 }
 
+/** The last result of a rule in words; a rule with no check has none to wait for. */
+const RESULT_WORDS: Readonly<Record<string, string>> = Object.freeze({ passed: 'Passed', broke: 'Broke it', 'would-break': 'Would have broken it' });
+const lastWords = (r: Rule): string => (r.tally?.last ? RESULT_WORDS[r.tally.last] ?? r.tally.last : r.checked ? 'No result yet' : 'No check');
+
 /** A row as the list shows it. */
 const rowOf = (r: Rule) => ({
   id: r.id, number: r.order, title: r.title, owner: r.owner, kind: r.kind, appliesTo: r.appliesTo, applies: appliesWords(r), state: r.state, stateLabel: r.stateLabel,
-  checked: r.checked, checkedLabel: r.checked ? 'Checked' : 'Words only', last: r.tally?.last ?? null, lastAt: r.tally?.lastAt ?? '', lastBuild: r.tally?.lastBuild ?? '',
+  checked: r.checked, checkedLabel: r.checked ? 'Checked' : 'Words only', last: r.tally?.last ?? null, lastLabel: lastWords(r), lastAt: r.tally?.lastAt ?? '', lastBuild: r.tally?.lastBuild ?? '',
   changedBy: r.changedBy, changedAt: r.changedAt, protects: r.protects, differs: r.edited.length > 0,
 });
+
+/*
+ * The list and its rows. On each row: the tick, the number, the name, what it applies to, its state as a word, Checked
+ * or Words only, the last result with its time, and the switch (On, or not On); its menu holds the rest. Ticked rows
+ * get a bar of what can be done with them together, each with how many rules it would really change. Every press is
+ * one of the commands below; which rows are ticked is remembered while the plugin runs (not data: a restart unticks).
+ */
+let ticked = new Set<string>();
+const HEIGHTS: ReadonlyArray<{ id: string; label: string }> = Object.freeze([{ id: 'compact', label: 'Compact' }, { id: 'comfortable', label: 'Comfortable' }]);
+/** How much of a row fits the list's width (the panes engine's width less the filters and the opened rule), in its pixels. */
+const ROW_FIT: ReadonlyArray<{ fit: 'wide' | 'mid' | 'narrow'; from: number }> = Object.freeze([{ fit: 'wide', from: 860 }, { fit: 'mid', from: 560 }, { fit: 'narrow', from: 0 }]);
+const fitOf = (width: number): 'wide' | 'mid' | 'narrow' => ROW_FIT.find((f) => width >= f.from)!.fit;
+
+interface MenuItem { id: string; label: string; command?: string; args?: Json; confirm?: string; say?: boolean; checked?: boolean; disabled?: boolean; items?: MenuItem[] }
+
+/** Whether a press that turns rules off (or deletes them) asks first: the rules that protect something, in words. */
+async function asksAbout(ctx: PluginContext, rows: readonly Rule[]): Promise<Rule[]> {
+  if ((await setting(ctx, 'askBeforeUnprotecting')) === false) return [];
+  return rows.filter((r) => r.protects && r.state !== 'off');
+}
+
+/** The usual press on a row: its switch. On turns it off (asking first when it protects something); anything else turns it on. */
+function switchOf(r: Rule, ask: boolean) {
+  const isOn = r.state === 'on';
+  return { on: isOn, command: isOn ? 'off' : 'on', args: { id: r.id }, label: isOn ? `Turn rule ${r.order} off` : `Turn rule ${r.order} on`,
+    ...(isOn && ask ? { confirm: `Rule ${r.order} protects ${r.protects}: turned off, nothing protects that any more.` } : {}) };
+}
+
+/** The rare presses of a row, in its menu (the same menu on right-click and hold-down): grouped into submenus. */
+function menuOf(r: Rule, mine: number, ask: boolean): MenuItem[] {
+  const id = { id: r.id };
+  const state = (s: 'on' | 'watch' | 'off', label: string): MenuItem => ({ id: `state-${s}`, label, command: s, args: id, checked: r.state === s, disabled: r.state === s,
+    ...(s === 'off' && ask ? { confirm: `Rule ${r.order} protects ${r.protects}: turned off, nothing protects that any more.` } : {}) });
+  const move = (key: string, label: string, to: number): MenuItem => ({ id: `move-${key}`, label, command: 'move', args: { id: r.id, to }, say: true, disabled: to === r.order || to < 1 || to > mine });
+  return [
+    { id: 'open', label: 'Open', command: 'show', args: id },
+    { id: 'state', label: 'State', items: [state('on', 'On: stops a build that breaks it'), state('watch', 'Watch: says what it would stop'), state('off', 'Off: does nothing')] },
+    { id: 'move', label: 'Move', items: [move('up', 'Up one', r.order - 1), move('down', 'Down one', r.order + 1), move('first', 'To the top', 1), move('last', 'To the bottom', mine)] },
+    { id: 'about', label: 'Its record', items: [{ id: 'history', label: 'Who changed it', command: 'history', args: id, say: true }, { id: 'results', label: 'Which builds passed or broke it', command: 'results', args: id, say: true }] },
+    { id: 'copy', label: 'Copy', command: 'copy', args: id, say: true },
+    ...(r.edited.length ? [{ id: 'reset', label: 'Put back on its default', command: 'reset', args: id, say: true }] : []),
+    { id: 'remove', label: 'Delete', command: 'remove', args: id, say: true, confirm: r.protects ? `Delete rule ${r.order}? It protects ${r.protects}; undo brings it back.` : `Delete rule ${r.order}? Undo brings it back.` },
+  ];
+}
+
+/** What the bar over ticked rows offers, each with how many of them it would really change. */
+async function selectionOf(ctx: PluginContext, rows: readonly Rule[], readOnly: boolean) {
+  const picked = rows.filter((r) => ticked.has(r.id));
+  if (!picked.length) return null;
+  const guarded = await asksAbout(ctx, picked);
+  const act = (s: 'on' | 'watch' | 'off', verb: string) => {
+    const touches = picked.filter((r) => r.state !== s).length;
+    return { id: s, label: verb, touches, command: `selected.${s}`, args: {}, disabled: readOnly || touches === 0,
+      ...(s === 'off' && guarded.length ? { confirm: `${count(guarded.length, 'of them protects', 'of them protect')} something (${names(guarded, 3)}): turned off, nothing protects that any more.` } : {}) };
+  };
+  return {
+    count: picked.length, ids: picked.map((r) => r.id), all: picked.length === rows.length,
+    words: `${count(picked.length, 'rule')} ticked`,
+    actions: [act('on', 'Turn on'), act('watch', 'Put on Watch'), act('off', 'Turn off')],
+    none: { command: 'select.none', args: {}, label: 'Untick all' },
+  };
+}
 
 async function viewsOf(ctx: PluginContext): Promise<View[]> {
   const t = ctx.table(VIEWS);
@@ -291,20 +360,36 @@ const open: PluginRun = async (args, ctx) => {
   const top = topOf(all);
   const s = all.summary;
   const filtered = Object.keys(filter).length > 0;
+  const readOnly = all.source !== 'store';
+  // a tick lasts while its rule is in the list: a filter that hides it unticks it, so the bar never acts on rows out of sight
+  ticked = new Set(all.rules.filter((r) => ticked.has(r.id)).map((r) => r.id));
+  const guarded = new Set((await asksAbout(ctx, all.rules)).map((r) => r.id));
+  const height = String(await setting(ctx, 'rowHeight'));
   return {
     screen: 'rules', title: 'Rules', source: all.source, version: all.version,
     // the shipped defaults are in force while the store cannot be reached: the list can be read and nothing can be changed
-    ...(all.source !== 'store' ? { readOnly: true, notice: `The rules store cannot be reached, so the rules the framework ships are in force and shown here. Nothing can be changed until it is back. (${all.reason ?? 'no answer'})` } : {}),
+    ...(readOnly ? { readOnly: true, notice: `The rules store cannot be reached, so the rules the framework ships are in force and shown here. Nothing can be changed until it is back. (${all.reason ?? 'no answer'})` } : {}),
     summary: s, top, numbers: top.numbers,
     filter, view: shownView?.id ?? null, counts: all.counts, states: all.states, total: all.total, shown: all.rules.length,
-    rows: all.rules.map((r) => ({ ...rowOf(r), ...(marks.length ? { match: matchOf(r, marks) } : {}) })),
+    // each row with its usual press (the switch), its menu, and whether it is ticked; read only, the switch and the
+    // changes in the menu are not there (opening it is)
+    rows: all.rules.map((r) => ({
+      ...rowOf(r), ...(marks.length ? { match: matchOf(r, marks) } : {}), says: r.text, ticked: ticked.has(r.id),
+      toggle: readOnly ? null : switchOf(r, guarded.has(r.id)),
+      menu: readOnly ? [{ id: 'open', label: 'Open', command: 'show', args: { id: r.id } }] : menuOf(r, all.counts.owner?.[r.owner] ?? all.rules.length, guarded.has(r.id)),
+      // drag to reorder: within its owner's list only (the numbers count per owner)
+      ...(readOnly ? {} : { drag: { group: r.owner, place: r.order } }),
+    })),
+    selection: await selectionOf(ctx, all.rules, readOnly),
+    tickAll: all.rules.length ? (all.rules.every((r) => ticked.has(r.id)) ? { command: 'select.none', label: 'Untick all', on: true } : { command: 'select.all', label: `Tick all ${all.rules.length}`, on: false, some: ticked.size > 0 }) : null,
+    heights: { value: height, options: HEIGHTS.map((h) => ({ ...h, on: h.id === height, command: 'rows.height', args: { height: h.id } })) },
     // the left side: search as it is typed (over names, text and why; `marks` are the words to mark), the filters with
     // what each would leave, and the saved views; above the list, a chip per filter in use
     search: { value: filter.search ?? '', args: without(filter, 'search'), marks, label: 'Search the rules', placeholder: 'Search names, text and why' },
     facets: facetsOf(all, filter), chips, clear: chips.length ? { args: {}, label: 'Clear all' } : null,
     views: views.map((v, i) => ({ ...v, count: all.also?.[i] ?? null, on: shownView?.id === v.id })),
     canSave: filtered && !shownView,
-    rowHeight: String(await setting(ctx, 'rowHeight')),
+    rowHeight: height,
     warnings: warnings.map((w) => ({ ...w, words: warningWords(w) })), proposalsWaiting: waiting,
     undo: undo ? { rule: undo.rule, title: undo.title, action: undo.action, at: undo.at, label: `Undo: ${String(undo.action)} "${String(undo.title)}"` } : null,
     empty: all.rules.length ? null : filtered ? `No rule matches${filter.search ? ` "${filter.search}"` : ''}${chips.length > (filter.search ? 1 : 0) ? ' with these filters' : ''}. Take a filter off, or search for something else.` : 'There are no rules yet. Say "new rule", then what it says.',
@@ -485,7 +570,83 @@ const confirm: PluginRun = async (_args, ctx) => {
   const p = pending;
   if (!p || Date.now() - p.at > WAIT_MS) { pending = null; throw fail('not_available', 'Nothing is waiting for a yes.'); }
   pending = null;
+  if (p.command === 'selected.off') return setTicked(ctx, { confirm: true }, 'off');
   return p.command === 'off' ? setState(ctx, { id: p.id, confirm: true }, 'off') : remove({ id: p.id, confirm: true }, ctx);
+};
+
+/* ------------------------------------------------------------------ ticked rows */
+
+/** The rules a tick is about: one named (id, number or name), several ids, or what was said. */
+async function tickedOf(ctx: PluginContext, args: Json): Promise<Rule[]> {
+  if (Array.isArray(args.ids)) {
+    const all = await door<Listing>(ctx, 'list');
+    const ids = new Set(args.ids.map(str));
+    const hit = all.rules.filter((r) => ids.has(r.id));
+    if (!hit.length) throw fail('not_available', 'None of those rules is in the list.');
+    return hit;
+  }
+  return [(await ruleOf(ctx, args)).rule];
+}
+
+/** Tick a rule (or untick it: `on: false`; a press with neither flips it). */
+const tick = (want?: boolean): PluginRun => async (args, ctx) => {
+  const rows = await tickedOf(ctx, args);
+  const to = want ?? (typeof args.on === 'boolean' ? args.on : !rows.every((r) => ticked.has(r.id)));
+  for (const r of rows) { if (to) ticked.add(r.id); else ticked.delete(r.id); }
+  const one = rows.length === 1 ? `rule ${rows[0]!.order}, ${rows[0]!.title}` : count(rows.length, 'rule');
+  return { ticked: [...ticked], count: ticked.size, said: `${to ? 'Ticked' : 'Unticked'} ${one}. ${ticked.size ? `${count(ticked.size, 'rule is', 'rules are')} ticked.` : 'Nothing is ticked.'}` };
+};
+
+/** Tick every rule in the list as it is shown now (with its search and filters). */
+const tickAll: PluginRun = async (_args, ctx) => {
+  const all = await door<Listing>(ctx, 'list', { ...lastFilter });
+  for (const r of all.rules) ticked.add(r.id);
+  return { ticked: [...ticked], count: ticked.size, said: `Ticked all ${count(all.rules.length, 'rule')} in the list.` };
+};
+
+const tickNone: PluginRun = async () => {
+  const had = ticked.size;
+  ticked = new Set();
+  return { ticked: [], count: 0, changed: had > 0, said: had ? `Unticked ${count(had, 'rule')}.` : 'Nothing was ticked.' };
+};
+
+/** On, Watch or Off for every ticked rule at once; only the rules not in that state yet are changed, and said. */
+async function setTicked(ctx: PluginContext, args: Json, state: 'on' | 'watch' | 'off') {
+  const all = await door<Listing>(ctx, 'list', { ...lastFilter });
+  const picked = all.rules.filter((r) => ticked.has(r.id));
+  if (!picked.length) throw fail('invalid', 'No rule is ticked. Tick the rules first: "tick rule 3".');
+  const change = picked.filter((r) => r.state !== state);
+  const word = state === 'watch' ? 'on Watch' : state;
+  if (!change.length) return { changed: 0, said: `The ${count(picked.length, 'ticked rule is', 'ticked rules are')} already ${word}.` };
+  if (state === 'off' && args.confirm !== true) {
+    const guarded = await asksAbout(ctx, change);
+    if (guarded.length) {
+      pending = { command: 'selected.off', id: '', at: Date.now() };
+      return { needsConfirm: true, protects: guarded.map((r) => r.protects), said: `${count(guarded.length, 'of them protects', 'of them protect')} something: ${guarded.map((r) => `rule ${r.order} protects ${r.protects}`).join('; ')}. Turning ${change.length === 1 ? 'it' : 'them'} off means nothing protects that any more. Say "confirm the rule change" to go ahead.` };
+    }
+  }
+  const done: Rule[] = []; let failed = '';
+  for (const r of change) {
+    try { done.push((await door<{ rule: Rule }>(ctx, 'change', { id: r.id, patch: { state } })).rule); } catch (e) { failed = (e as Error).message; break; }
+  }
+  pending = null; warned = null;
+  if (done.length) ctx.emit('rule.changed', { ids: done.map((r) => r.id), fields: ['state'], state });
+  const left = change.length - done.length;
+  const same = picked.length - change.length;
+  return { changed: done.length, rules: done.map(rowOf),
+    said: `${count(done.length, 'rule is', 'rules are')} ${word} now${same ? ` (${same} already ${same === 1 ? 'was' : 'were'})` : ''}.${left ? ` ${count(left, 'rule was', 'rules were')} not changed: ${failed}` : ''} Say "undo the rule change" to take the last one back.` };
+}
+
+/** One of the two row heights. */
+const rowsHeight: PluginRun = async (args, ctx) => {
+  const said = clean(str(args.height ?? args.words));
+  const now = String(await setting(ctx, 'rowHeight'));
+  const want = /comfort|tall|big|roomy|more/.test(said) ? 'comfortable' : /compact|short|small|dense|less/.test(said) ? 'compact' : said ? '' : now === 'compact' ? 'comfortable' : 'compact';
+  if (!want) throw fail('invalid', 'Say which row height: compact or comfortable.');
+  if (want !== now) {
+    try { await ctx.settings.set('rowHeight', want); } catch { throw fail('not_available', 'axHub did not answer, so the row height could not be kept. Try again in a moment.'); }
+  }
+  return { rowHeight: want, changed: want !== now, said: want === now ? `The rows are already ${want}.` : want === 'compact' ? 'The rows are compact now: one line each.' : 'The rows are comfortable now: what each rule says shows under its name.' };
 };
 
 const undo: PluginRun = async (_args, ctx) => {
@@ -748,8 +909,10 @@ const screen: PluginRun = async (args, ctx) => {
   }
   const layout = P.panesLayout(state, Number.isFinite(width) ? width : 0);
   const rules = P.DEFAULT_PANES_RULES;
+  // how much of a row fits: the list gets what the filters and the opened rule leave
+  const listWidth = layout.mode === 'pages' ? layout.width : layout.list.shown ? layout.width - (layout.side.width ?? 0) - (layout.detail.width ?? 0) : 0;
   return {
-    $axf: P.PANES_CONTRACT, kind: 'panes', screen: 'rules', title: 'Rules', layout,
+    $axf: P.PANES_CONTRACT, kind: 'panes', screen: 'rules', title: 'Rules', layout, fit: fitOf(listWidth),
     limits: { side: rules.side, detail: rules.detail, listMin: rules.listMin, step: rules.step },
     parts: { side: { label: 'Filters' }, list: { label: 'Rules' }, detail: { label: rule ? String((rule.rule as Json).title) : 'Rule' } },
     list: listing, rule,
@@ -818,9 +981,12 @@ export const commands: PluginModule['commands'] = {
   history, compare, revert, results, warnings, propose, proposals, accept, decline, export: exportRules, import: importRules,
   views, 'view.save': viewSave, 'view.delete': viewDelete,
   'filter.by': filterBy, 'filter.off': filterOff, 'filter.clear': filterClear,
+  select: tick(), unselect: tick(false), 'select.all': tickAll, 'select.none': tickNone,
+  'selected.on': (args, ctx) => setTicked(ctx, args, 'on'), 'selected.watch': (args, ctx) => setTicked(ctx, args, 'watch'), 'selected.off': (args, ctx) => setTicked(ctx, args, 'off'),
+  'rows.height': rowsHeight,
   screen, back: close, filters, 'filters.close': filtersClose,
   'layout.wider': sizeBy(1), 'layout.narrower': sizeBy(-1), 'layout.resize': resize, 'layout.fold': fold(true), 'layout.unfold': fold(false), 'layout.reset': layoutReset,
 };
 
 /** Nothing of a rule read back, or of a change waiting for a yes, outlives the plugin. */
-export function stop(): void { draft = null; pending = null; lastFilter = {}; warned = null; opened = null; sheet = false; }
+export function stop(): void { draft = null; pending = null; lastFilter = {}; warned = null; opened = null; sheet = false; ticked = new Set(); }

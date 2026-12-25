@@ -280,6 +280,61 @@ async function main() {
   check('"clear the rule filters" shows every rule again', cleared.ok && cleared.shown === cleared.total && Object.keys(cleared.filter).length === 0 && /Every filter is off/.test(cleared.said));
   check('a filter nobody has is said plainly, with the ones there are', (await say('filter the rules by purple')).code === 'not_available' && (await run('filter.off', { key: 'colour' })).code === 'invalid' && (await say('take off the state filter')).changed === false);
 
+  /* ---------------------------------------------------------------- the list and its rows */
+
+  const shown = await run('open');
+  check('a row says its last result in words, carries what it says, and its drag place is its number', shown.rows.every((r: any) => typeof r.lastLabel === 'string' && r.lastLabel && typeof r.says === 'string' && r.drag?.place === r.number && r.drag.group === r.owner)
+    && shown.rows.filter((r: any) => !r.checked && !r.last).every((r: any) => r.lastLabel === 'No check'), shown.rows.find((r: any) => !r.lastLabel));
+  check('the switch on a row says what a press does: On turns it off, anything else turns it on', shown.rows.every((r: any) => r.toggle && r.toggle.on === (r.state === 'on') && r.toggle.command === (r.state === 'on' ? 'off' : 'on') && r.toggle.args.id === r.id));
+  const guard = shown.rows.find((r: any) => r.protects && r.state === 'on');
+  const plain = shown.rows.find((r: any) => !r.protects && r.state === 'on' && r.owner === 'framework');
+  check('the switch asks first only where turning off leaves something unprotected', guard && guard.toggle.confirm && guard.toggle.confirm.includes(guard.protects) && plain && !plain.toggle.confirm);
+  const menuIds = (r: any) => r.menu.map((m: any) => m.id);
+  const first = shown.rows.find((r: any) => r.owner === 'framework' && r.number === 1);
+  const sub = (r: any, id: string) => r.menu.find((m: any) => m.id === id)?.items ?? [];
+  check('the rare presses are in the row\'s menu, grouped into submenus: state, move, its record', JSON.stringify(menuIds(first).filter((id: string) => id !== 'reset')) === JSON.stringify(['open', 'state', 'move', 'about', 'copy', 'remove'])
+    && sub(first, 'state').length === 3 && sub(first, 'move').length === 4 && sub(first, 'about').length === 2, menuIds(first));
+  check('the menu shows what works on that row only: rule 1 cannot move up, its own state is ticked and not pressable', sub(first, 'move').find((m: any) => m.id === 'move-up').disabled === true && sub(first, 'move').find((m: any) => m.id === 'move-down').disabled === false
+    && sub(first, 'state').filter((m: any) => m.checked).length === 1 && sub(first, 'state').find((m: any) => m.checked).disabled === true);
+  check('delete in the menu asks first, and says undo brings it back', shown.rows.every((r: any) => /Undo brings it back|undo brings it back/.test(r.menu.find((m: any) => m.id === 'remove').confirm)));
+  check('"Put back on its default" is only on a rule that was changed', shown.rows.every((r: any) => menuIds(r).includes('reset') === r.differs));
+  const moved = await run(sub(first, 'move').find((m: any) => m.id === 'move-down').command, sub(first, 'move').find((m: any) => m.id === 'move-down').args);
+  check('a menu move does what it says (and so does a drag let go: the same command)', moved.ok && moved.to === 2 && (await rows()).find((r) => r.id === first.id).number === 2, moved.said ?? moved.message);
+  await run('move', { id: first.id, to: 1 });
+
+  check('nothing is ticked at first: no bar', shown.selection === null && shown.tickAll.command === 'select.all');
+  const t1 = await say(`tick rule ${guard.number}`);
+  const t2 = await say(`tick rule ${plain.number}`);
+  const watchOne = shown.rows.find((r: any) => r.state === 'watch' && r.owner === 'framework');
+  await run('select', { id: watchOne.id });
+  const withBar = await run('open');
+  const bar = withBar.selection;
+  const act = (id: string) => bar.actions.find((a: any) => a.id === id);
+  check('"tick rule N" by voice ticks it; the bar says how many are ticked', t1.ok && t1.command === 'rules.select' && t2.ok && bar.count === 3 && bar.words === '3 rules ticked' && withBar.rows.filter((r: any) => r.ticked).length === 3, t1.said ?? t1.message);
+  check('each press of the bar says how many rules it really changes', act('on').touches === 1 && act('watch').touches === 2 && act('off').touches === 3 && act('off').confirm && act('off').confirm.includes(guard.title.slice(0, 10)), bar.actions);
+  check('a press on a ticked row\'s tick unticks it', (await run('select', { id: watchOne.id })).count === 2 && (await run('select', { id: watchOne.id })).count === 3);
+  const watchedAll = await say('watch the ticked rules');
+  check('"watch the ticked rules" puts them all on Watch and says how many changed', watchedAll.ok && watchedAll.command === 'rules.selected.watch' && watchedAll.changed === 2 && /2 rules are on Watch now \(1 already was\)/.test(watchedAll.said)
+    && (await rows()).filter((r) => [guard.id, plain.id, watchOne.id].includes(r.id)).every((r) => r.state === 'watch'), watchedAll.said);
+  await run('selected.on');
+  const offAll = await say('turn off the ticked rules');
+  check('turning ticked rules off asks first when one protects something, and changes nothing yet', offAll.ok && offAll.needsConfirm === true && /protects/.test(offAll.said) && (await rows()).find((r) => r.id === guard.id).state === 'on', offAll.said);
+  const yesAll = await say('confirm the rule change');
+  check('"confirm the rule change" then turns them all off', yesAll.ok && yesAll.changed === 3 && (await rows()).filter((r) => [guard.id, plain.id, watchOne.id].includes(r.id)).every((r) => r.state === 'off'), yesAll.said ?? yesAll.message);
+  await run('selected.on'); await run('selected.watch', {});
+  await run('select', { id: watchOne.id, on: true });
+  for (const r of [guard, plain]) await run('change', { id: r.id, patch: { state: 'on' } });
+  const filteredOut = await run('open', { state: 'on' });
+  check('a filter that hides a ticked rule unticks it: the bar never acts on rows out of sight', filteredOut.selection.count === 2 && !filteredOut.rows.some((r: any) => r.id === watchOne.id));
+  const allTicked = await say('tick all the rules');
+  check('"tick all the rules" ticks every row in the list as shown; the header press then unticks all', allTicked.ok && allTicked.count === filteredOut.shown && (await run('open', { state: 'on' })).tickAll.command === 'select.none');
+  check('"untick all the rules" clears the bar', (await say('untick all the rules')).ok && (await run('open')).selection === null);
+
+  const tall = await say('comfortable rule rows');
+  check('"comfortable rule rows" picks the taller rows, kept as its setting', tall.ok && tall.command === 'rules.rows.height' && tall.rowHeight === 'comfortable' && (await run('open')).rowHeight === 'comfortable' && (await run('open')).heights.options.find((h: any) => h.on).id === 'comfortable', tall.said ?? tall.message);
+  check('and back to compact; the screen gives the two heights to pick from', (await run('rows.height', { height: 'compact' })).rowHeight === 'compact' && JSON.stringify((await run('open')).heights.options.map((h: any) => h.id)) === JSON.stringify(['compact', 'comfortable']) && (await shell.run('rules.settings.reset', {})).ok);
+  check('how much of a row fits follows the list\'s width: wide on a laptop, narrow on a phone', (await run('screen', { width: 1440 })).fit === 'wide' && (await run('screen', { width: 390 })).fit === 'narrow');
+
   /* ---------------------------------------------------------------- settings; the store away */
 
   check('a new rule starts as its setting says', (await say('set rules a new rule starts to off')).ok && (await run('add', { title: 'Starts off', text: 'A rule that starts off.' })).rule.state === 'off' && (await shell.run('rules.settings.reset', {})).ok);
@@ -288,6 +343,7 @@ async function main() {
   check('with the store away the list is still there: the shipped rules, read only, and it says so', away.ok && away.source === 'defaults' && away.readOnly === true && away.rows.length > 0 && /cannot be reached/.test(away.notice));
   check('with the store away the top line does not claim to know what is broken: Not known, no number for Broken now, the other numbers still real', away.top.status === 'unknown' && away.top.word === 'Not known' && /What is broken is not known until the rules store is back\.$/.test(away.top.line) && !/broken this week/.test(away.top.line)
     && away.top.numbers.find((n: any) => n.id === 'broken').count === null && away.top.numbers.find((n: any) => n.id === 'on').count === away.rows.filter((r: any) => r.state === 'on').length && away.top.action === null && (await say('are we good')).said === away.top.line, away.top);
+  check('with the store away a row has no switch, no drag and only Open in its menu: nothing there would work', away.rows.every((r: any) => r.toggle === null && !r.drag && r.menu.length === 1 && r.menu[0].command === 'show'));
   const cannot = await say('watch rule 3');
   check('a change says it cannot be done, and nothing breaks', !cannot.ok && cannot.code === 'not_available' && (await say('show rule 3')).ok);
   down = false;
