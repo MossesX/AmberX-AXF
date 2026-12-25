@@ -23,6 +23,7 @@ here changes the old one.
 | The sandbox gate (nothing merges until Brett approved that commit in the sandbox) | `plugins/sandbox/`, `deploy/sandbox-gate.mjs`, `.github/workflows/merge-gate.yml`, `deploy/branch-protection.mjs` |
 | Edit mode (tap a piece of a screen and change it there; saved as asset changes) | `framework/core/amberx-edit.ts` |
 | The selection matrix (check the logged tweaks, land just those through CI) | `framework/core/amberx-edit-land.ts`, `deploy/devconsole-land.mjs`, landed assets in `assets/` |
+| Rules (every rule and gate a build follows; a plugin on its own, with its own icon and window) | `plugins/rules/`, `framework/core/rules-store.ts`, `rules-book.ts`, `rules-commands.ts` |
 | Tests | `server/host.test.ts`, `framework/core/amberx-edit.test.ts`, `plugins/sandbox/sandbox.test.ts`, `framework/core/amberx-apps.test.ts`, `deploy/dryrun/devconsole.sh`, `deploy/dryrun/sandbox.sh` |
 
 ## What it answers
@@ -203,6 +204,66 @@ Known gaps: the phone is not buzzed when a build starts waiting (ask "what needs
 denied is told on its pull request and by the commit status, and whatever builds the next version has to read it
 there; a build that edits `.github/workflows` could write a status of its own from its branch, so the
 review calls such a build out ("Careful: it changes the CI workflows") and that change is one to read before approving.
+
+## Rules
+
+Every rule and every gate a build follows is a row of one store that belongs to the framework (rules-store@1,
+`framework/core/rules-store.ts`, in Postgres on axHub). **Rules** is the plugin on top of it. It names no app, so it
+stands on its own: its own icon on the desktop and its own window ("open rules"). It adds no navigation menu and no
+app menu. It keeps no rule itself: it asks the store through the shell's commands (`amberx.rules.*`,
+`framework/core/rules-commands.ts`), like any other plugin can.
+
+Only Brett changes a rule. Every request that reaches this shell came through axHub's sign-in wall as a signed-in hub
+admin, and the store refuses a change from anybody else whatever command is used. A build has two commands of its
+own, and neither changes a rule: it can **propose** one (it waits for his yes) and **report** how it did against one.
+
+| Say | Command | What it does |
+| --- | --- | --- |
+| "rules" / "show the rules" / "show the broken rules" | `rules.open` | the list: one line that says how things stand, the numbers (on, watching, off, broken now, words only), every row, what each filter would leave, the saved views. Takes `search`, `state`, `appliesTo`, `owner`, `kind`, `checked` (`checked` / `words`), `result` (`passed` / `broke` / `would-break`), `by`, `view` |
+| "are we good" | `rules.summary` | the one line: "32 rules and 21 gates, 53 on, 9 checked by CI, none broken this week." |
+| "find rules about credentials" | `rules.find` | search as words, over names, texts and whys |
+| "show rule 13" / "what does rule 13 say" | `rules.show` | one rule: what it says, why, exactly what a build reads, its checks, versions, results, who changed what, warnings, the rule before and after |
+| "which rules have no check" | `rules.unchecked` | the rules that are words only |
+| "which rules are broken" | `rules.broken` | rules that are on and whose last build broke them |
+| "new rule <name>, it says <what it says>" | `rules.add` | a spoken rule is read back first, with any rule it repeats or contradicts; then "save the rule" (`rules.save`) or "discard the rule" (`rules.discard`). A form sends `title`, `text`, `why`, `appliesTo`, `state` and is saved as sent. A new rule starts on Watch unless said |
+| "rename rule 13 to …" / "change rule 13 to say …" | `rules.change` | change its name or text (`title`, `text`, `why`, `appliesTo`, `state` by REST and MCP) |
+| "copy rule 2" | `rules.copy` | a copy right under it, off until it is changed and turned on |
+| "move rule 13 to 2" / "… up" / "… down" / "… first" / "… last" | `rules.move` | its place in the list |
+| "turn on rule 13" / "watch rule 13" / "turn off rule 13" | `rules.on` / `rules.watch` / `rules.off` | On stops a build that breaks it; Watch says what it would have stopped and stops nothing; Off does nothing. From Watch to On it says which builds it would have stopped |
+| "delete rule 5" | `rules.remove` | deletes it; "undo the rule change" brings it back whole, in its place |
+| "confirm the rule change" | `rules.confirm` | the yes to a question: switching off or deleting a rule that protects something (the old console, credentials, where data is stored, his approval) asks first and says what is no longer protected |
+| "undo the rule change" | `rules.undo` | takes the last change back, one at a time |
+| "reset rule 2" | `rules.reset` | a rule the framework ships goes back to its shipped words |
+| "history of rule 13" / "who changed the rules" | `rules.history` | who changed what and when, latest first |
+| "compare versions of rule 13" | `rules.compare` | two versions side by side (`a`, `b`; none named = the last change), the differing words marked |
+| "restore rule 13 to version 2" | `rules.revert` | the rule as it was in that version, as a new version |
+| "which builds broke rule 13" / "rule results" | `rules.results` | which builds passed, broke or would have broken it |
+| "which rules disagree" / "which plans go against the rules" | `rules.warnings` | two rules that say the same or the opposite, and parked plans that set out to do what a rule forbids |
+| "propose a rule …" | `rules.propose` | a proposal (`from`, `rule` or `target` + `patch`, `why`); it changes nothing |
+| "proposed rules" | `rules.proposals` | what waits for an answer |
+| "accept the proposal" / "decline the proposal because …" | `rules.accept` / `rules.decline` | his answer; an accepted rule starts on Watch |
+| "export the rules" | `rules.export` | every rule as one file (rules-export@1) |
+| "import rules" | `rules.import` | `file`: first a look at what would be new and what would change; with `apply: true` it is brought in. An import never deletes |
+| "save this view as credentials" / "saved rule views" / "delete the rule view credentials" | `rules.view.save` / `rules.views` / `rules.view.delete` | the search and filters under a name; Broken, Words only, On watch and Off are always there |
+| "rules settings" / "set rules row height to comfortable" | `rules.settings` / `rules.settings.set` | a new rule starts (Watch, On, Off), row height, ask before unprotecting, read a spoken rule back |
+
+A rule is named by its number in the list ("13", "thirteen"), its id, or its name. Every command works the same by
+voice (`POST /api/shell/voice`, the route Phone Connect uses), REST (`POST /api/shell/run`) and MCP.
+
+What is kept about the rules is the framework's too (rules-book@1, `framework/core/rules-book.ts`, tables `history`,
+`results`, `proposals` and `plans` beside the rules): every change with how it was and how it is, each build's result
+against a rule (`amberx.rules.report`: `{ from, rule, result, build, check?, note?, url? }`), the proposals, and the
+parked plans as they were last told (`amberx.rules.plans.tell`: `{ from, plans: [{ id, title, text }] }`). The plugin's
+own rows are its saved views and its settings; uninstalling it removes those and leaves the rules in force.
+
+If the store cannot be reached the list still shows: the rules the framework ships are in force, the screen says so,
+and nothing can be changed until it is back. On a host without the rules store every command answers that the rules
+are not available.
+
+Not here yet: the screen itself (the list, the opened rule and the forms are the Layout steps of the same plan; until
+they land the window shows the app's placeholder and everything above works by voice, REST and MCP), and nothing tells
+the store the parked plans yet: Build Studio still lives in the old console, so "which plans go against the rules"
+checks only plans that were told with `amberx.rules.plans.tell`.
 
 ## App settings
 

@@ -1,0 +1,62 @@
+{
+  "$axf": "amberx-plugin@1",
+  "id": "rules",
+  "label": "Rules",
+  "version": "1.0.0",
+  "description": "Every rule and gate a build follows, in one place: see, search, add, change, copy, reorder, switch On, Watch or Off, delete with undo, import and export; each rule's history and results; warnings when rules disagree. A screen on top of the framework's rules store; only Brett changes a rule.",
+  "icon": "check",
+  "commands": [
+    { "id": "open", "label": "Show the rules", "phrases": ["rules", "open the rules", "show the rules", "list the rules", "show the * rules"], "group": "Rules" },
+    { "id": "summary", "label": "Are we good", "phrases": ["are we good", "how are the rules", "rules summary"], "group": "Rules" },
+    { "id": "find", "label": "Search the rules", "phrases": ["find rules about *", "search the rules for *", "which rules mention *"], "group": "Rules" },
+    { "id": "show", "label": "Open a rule", "phrases": ["show rule *", "open rule *", "read rule *", "what does rule * say"], "group": "Rules" },
+    { "id": "unchecked", "label": "Which rules have no check", "phrases": ["which rules have no check", "which rules are words only", "rules with no check"], "group": "Rules" },
+    { "id": "broken", "label": "Which rules are broken", "phrases": ["which rules are broken", "what is broken", "broken rules"], "group": "Rules" },
+    { "id": "add", "label": "New rule", "phrases": ["new rule *", "add rule *", "add a rule *"], "group": "Change" },
+    { "id": "save", "label": "Save the new rule", "phrases": ["save the rule", "save the new rule", "yes save the rule"], "group": "Change" },
+    { "id": "discard", "label": "Discard the new rule", "phrases": ["discard the rule", "discard the new rule", "forget the new rule"], "group": "Change" },
+    { "id": "change", "label": "Change a rule", "phrases": ["change rule *", "rename rule *"], "group": "Change" },
+    { "id": "copy", "label": "Copy a rule", "phrases": ["copy rule *", "duplicate rule *"], "group": "Change" },
+    { "id": "move", "label": "Move a rule", "phrases": ["move rule *"], "group": "Change" },
+    { "id": "on", "label": "Turn a rule on", "phrases": ["turn on rule *", "switch on rule *", "enforce rule *"], "group": "State" },
+    { "id": "watch", "label": "Put a rule on watch", "phrases": ["watch rule *", "put rule * on watch", "only watch rule *"], "group": "State" },
+    { "id": "off", "label": "Turn a rule off", "phrases": ["turn off rule *", "switch off rule *", "disable rule *"], "group": "State" },
+    { "id": "remove", "label": "Delete a rule", "phrases": ["delete rule *", "remove rule *"], "group": "Change" },
+    { "id": "confirm", "label": "Confirm the rule change", "phrases": ["confirm the rule change", "yes turn it off", "yes delete the rule"], "group": "Change" },
+    { "id": "undo", "label": "Undo the last rule change", "phrases": ["undo the rule change", "undo the last rule change", "bring the rule back"], "group": "Change" },
+    { "id": "reset", "label": "Put a rule back on its default", "phrases": ["reset rule *", "put rule * back on its default"], "group": "Change" },
+    { "id": "history", "label": "Rule history", "phrases": ["rule history", "history of rule *", "who changed rule *", "who changed the rules"], "group": "History" },
+    { "id": "compare", "label": "Compare two versions of a rule", "phrases": ["compare versions of rule *", "what changed in rule *"], "group": "History" },
+    { "id": "revert", "label": "Go back to an older version", "phrases": ["restore rule *", "put rule * back to version *"], "group": "History" },
+    { "id": "results", "label": "Which builds passed or broke a rule", "phrases": ["which builds broke rule *", "results of rule *", "rule results"], "group": "History" },
+    { "id": "warnings", "label": "Which rules disagree", "phrases": ["which rules disagree", "rule warnings", "check the rules against each other", "which plans go against the rules"], "group": "Rules" },
+    { "id": "propose", "label": "Propose a rule", "phrases": ["propose a rule *", "propose rule *"], "group": "Proposals" },
+    { "id": "proposals", "label": "Proposed rules", "phrases": ["proposed rules", "what rules are proposed", "rule proposals"], "group": "Proposals" },
+    { "id": "accept", "label": "Accept the proposed rule", "phrases": ["accept the proposed rule", "accept the proposal", "accept proposal *"], "group": "Proposals" },
+    { "id": "decline", "label": "Decline the proposed rule", "phrases": ["decline the proposed rule", "decline the proposal", "decline proposal *"], "group": "Proposals" },
+    { "id": "export", "label": "Export the rules", "phrases": ["export the rules", "download the rules"], "group": "File" },
+    { "id": "import", "label": "Import rules", "phrases": ["import rules", "import the rules"], "group": "File" },
+    { "id": "views", "label": "Saved views", "phrases": ["saved rule views", "my rule views"], "group": "Views" },
+    { "id": "view.save", "label": "Save this view", "phrases": ["save this view as *", "save the rule view as *"], "group": "Views" },
+    { "id": "view.delete", "label": "Delete a saved view", "phrases": ["delete the rule view *", "delete the saved view *"], "group": "Views" }
+  ],
+  "settings": [
+    { "key": "newState", "label": "A new rule starts", "type": "choice", "options": ["watch", "on", "off"], "default": "watch", "level": "simple" },
+    { "key": "rowHeight", "label": "Row height", "type": "choice", "options": ["compact", "comfortable"], "default": "compact", "level": "simple" },
+    { "key": "askBeforeUnprotecting", "label": "Ask before switching off or deleting a rule that protects something", "type": "boolean", "default": true, "level": "basic" },
+    { "key": "readBack", "label": "Read a spoken rule back before it is saved", "type": "boolean", "default": true, "level": "basic" },
+    { "key": "owner", "label": "Rule numbers count the rules of", "type": "text", "default": "framework", "level": "administrator" }
+  ],
+  "tables": [
+    { "id": "views", "label": "Saved views" }
+  ],
+  "events": [
+    { "id": "rule.added", "label": "A rule was added" },
+    { "id": "rule.changed", "label": "A rule was changed" },
+    { "id": "rule.removed", "label": "A rule was deleted" },
+    { "id": "rule.undone", "label": "A rule change was taken back" },
+    { "id": "proposal.waiting", "label": "A proposed rule waits for an answer" },
+    { "id": "proposal.answered", "label": "A proposed rule was accepted or declined" }
+  ],
+  "builtWith": { "model": "claude-fable-5-2", "builtAt": "2026-12-25" }
+}

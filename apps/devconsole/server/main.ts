@@ -26,9 +26,13 @@ import { createFilesRelay, httpTransport, type FilesRelay } from './files-relay'
 import { createSkinPreview } from '../../../framework/core/amberx-skins';
 import { createAmberxShell } from '../../../framework/core/amberx-shell';
 import { createPluginLoader } from '../../../framework/core/amberx-plugin-loader';
+import { createRulesStore, rulesDefaults, type RulesDb } from '../../../framework/core/rules-store';
+import { createRulesBook } from '../../../framework/core/rules-book';
+import { rulesCommands } from '../../../framework/core/rules-commands';
+import rulesDoc from '../../../framework/schemas/framework-rules.json';
 import { LANDED_DIR, loadHostFiles } from './files';
 import { HOST_ENV, HOST_PORT, MAX_BODY_BYTES, createHost, hostCommands, hostInfo, type HostRequest } from './host';
-import { pluginSource } from './plugins';
+import { pluginSource, standaloneFolders } from './plugins';
 import { pageErrorCommands } from '../page-errors.mjs';
 
 const env = (name: string): string | undefined => process.env[name];
@@ -90,6 +94,21 @@ async function main() {
   // What goes wrong on the page is logged on axHub (amberx-page-errors@1): a row per error in the shell's own rows.
   const logging = shell.extend(pageErrorCommands());
   if (!logging.ok) log(`the page error log could not be added: ${logging.message}`);
+  // The rules store (rules-store@1) and what is kept about the rules (rules-book@1: history, results, proposals,
+  // parked plans): rows in Postgres, the framework as owner. They are opened to plugins as commands of the shell
+  // (`amberx.rules.*`); the Rules plugin is the screen on top. Every request that reaches this shell came through
+  // axHub's sign-in wall as a signed-in hub admin (host.ts lets nobody else in), so who asks here is Brett himself;
+  // a build never gets here, and what it may send (a proposal, a result) changes no rule.
+  // With no database the store is still there and answers what the framework ships (never no rules); a change says
+  // it cannot be made.
+  const noDatabase = (): never => { throw new Error('this host has no database'); };
+  const rulesDb: RulesDb = db ?? { table: noDatabase, settings: noDatabase };
+  const rules = createRulesStore({ db: rulesDb, defaults: rulesDefaults(rulesDoc) });
+  const book = createRulesBook({ db: rulesDb, store: rules });
+  const ruled = shell.extend(rulesCommands({ book, by: () => ({ name: 'Brett', person: true }) }));
+  if (!ruled.ok) log(`the rules store's commands could not be added: ${ruled.message}`);
+  // the defaults the framework ships are brought in: new ones added, his changes kept (safe on every start)
+  try { const s = await rules.seed(); if (s.added.length || s.updated.length) log(`rules: ${s.added.length} default(s) added, ${s.updated.length} updated, ${s.kept.length} of his changes kept`); } catch (e) { log(`the rules store cannot be reached (the rules the framework ships are in force): ${(e as Error).message}`); }
   // Apps are manifests (amberx-app@1). The ones that ship are installed on a first start; after that the list saved in
   // Postgres says which are installed, so an uninstalled app stays away. Their plugins are the folders that ship
   // (amberx-plugin@1): the loader checks each one's contract and loads it when its app is installed; one that is not
@@ -107,6 +126,12 @@ async function main() {
   if (restored.ok) log(`apps installed: ${(restored.installed as string[]).join(', ') || 'none'}${(restored.refused as unknown[]).length ? ` (${(restored.refused as unknown[]).length} refused)` : ''}`);
   else log(`apps could not be restored: ${restored.message}`);
   for (const a of apps.apps()) for (const m of a.missing) log(`${a.id}: plugin ${m.plugin} is ${m.code} (${m.message})`);
+  // A plugin that names no app stands on its own (amberx-plugin@1): it is loaded here and has its own icon and window.
+  for (const folder of standaloneFolders(files.plugins)) {
+    if (loader.plugins().some((p) => p.folder === folder)) continue;
+    const r = await loader.load(folder);
+    log(r.ok ? `plugin ${folder} loaded on its own (${(r.commands as unknown[]).length} commands)` : `plugin ${folder} could not be loaded: ${r.message}`);
+  }
   // Edit mode (amberx-edit@1): flip it on, tap a piece of an app's screen and change it there. Each change is an
   // asset change, a row in Postgres under the app's own owner; nothing is built and nothing is written here.
   // The tweaks that were landed (asset@1 documents that came with the image) are how the apps ship.

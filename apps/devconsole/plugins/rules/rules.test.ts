@@ -1,0 +1,256 @@
+/**
+ * The Rules plugin, end to end: the real folder loaded by the Dev Console's own host parts (the folder reader, the
+ * plugin source, the loader), on the real rules store and book around the stand-in walls of amberx-db@1.
+ *
+ *   npx -y tsx apps/devconsole/plugins/rules/rules.test.ts
+ *
+ * Fails when:
+ *   - the folder breaks the plugin contract (amberx-plugin@1), names an app, a nav or another plugin, or is not
+ *     loaded on its own with its own icon and window
+ *   - something that can be done with a rule is not a registered command with an address and spoken words
+ *   - "new rule …", "watch rule 13" or "which rules have no check" do not do what they say, by voice
+ *   - a spoken rule is saved before it was read back, or a rule that protects something goes off or is deleted
+ *     without the question
+ *   - delete, undo, copy, move, history, compare, going back to a version, results, warnings, proposals, export,
+ *     import or the saved views do not do what they say
+ *   - the store being away loses the list, or a host without the rules store breaks anything
+ *   - it keeps anything anywhere but its own tables and settings on axHub, or uninstalling it leaves a command,
+ *     a tile, a row or a setting behind (the framework's rules stay: they are not the plugin's)
+ */
+import { createAmberxDb } from '../../../../framework/core/amberx-db';
+import { standInData, standInWalls } from '../../../../framework/core/amberx-db-standin';
+import { createAmberxShell } from '../../../../framework/core/amberx-shell';
+import { createPluginLoader } from '../../../../framework/core/amberx-plugin-loader';
+import { checkPlugins } from '../../../../framework/core/amberx-plugin-contract';
+import { RULES_OWNER, createRulesStore, rulesDefaults, type RulesBy } from '../../../../framework/core/rules-store';
+import { createRulesBook } from '../../../../framework/core/rules-book';
+import { rulesCommands } from '../../../../framework/core/rules-commands';
+import { readPluginFolders } from '../../server/files';
+import { pluginSource, standaloneFolders } from '../../server/plugins';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const proc: any = (globalThis as any).process;
+
+async function main() {
+  const fs: any = await import('node:fs');
+  const path: any = await import('node:path');
+  const url: any = await import('node:url');
+  const here = path.dirname(url.fileURLToPath(import.meta.url));
+  const pluginsDir = path.resolve(here, '..');
+  const manifest = JSON.parse(fs.readFileSync(path.resolve(here, 'plugin.json'), 'utf8'));
+  const doc = JSON.parse(fs.readFileSync(path.resolve(here, '../../../../framework/schemas/framework-rules.json'), 'utf8'));
+
+  let failed = 0;
+  let passed = 0;
+  const check = (name: string, ok: unknown, detail: unknown = '') => {
+    if (ok) { passed++; return; }
+    failed++;
+    console.error(`FAIL ${name}${detail !== '' ? `\n     ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`);
+  };
+
+  /* ---------------------------------------------------------------- the folder keeps the contract */
+
+  const folders = readPluginFolders(pluginsDir);
+  const folder = folders.find((f) => f.folder === 'rules');
+  check('the host finds the rules folder', !!folder);
+  check('its test is not shipped as its code', folder && !Object.keys(folder.files).some((f) => f.endsWith('.test.ts')), Object.keys(folder?.files ?? {}).join(', '));
+  const contract = checkPlugins(folders);
+  check('every Dev Console plugin folder keeps the contract', contract.ok, contract.problems.join('\n     '));
+  check('it stands on its own: no app, and so its own icon and window', manifest.app === undefined && standaloneFolders(folders).includes('rules') && !standaloneFolders(folders).includes('sandbox'));
+  check('it adds no navigation menu (none was asked for)', manifest.nav === undefined);
+  check('its code holds no rule: it imports only the contract\'s types', Object.values(folder?.files ?? {}).every((t) => !/rules-store|rules-book|framework-rules/.test(String(t).replace(/\/\*[\s\S]*?\*\//g, ''))));
+
+  /* ---------------------------------------------------------------- a host with the rules store */
+
+  let down = false;
+  const data = standInData();
+  const sent: string[] = [];
+  const sql = standInWalls({ query: async (text: string, params?: unknown[]) => { if (down) throw new Error('connection refused'); sent.push(String(params?.[0] ?? '')); return data.query(text, params); } });
+  const db = createAmberxDb({ sql });
+  const store = createRulesStore({ db, defaults: rulesDefaults(doc), cacheMs: 0 });
+  const book = createRulesBook({ db, store });
+  await store.seed();
+  const who: RulesBy = { name: 'Brett', person: true };
+  const shell = createAmberxShell({ db });
+  check('the host adds the rules store\'s commands', shell.extend(rulesCommands({ book, by: () => who })).ok);
+  const loader = createPluginLoader({ shell, source: pluginSource(folders) });
+  const loaded = await loader.load('rules');
+  check('the loader loads it', loaded.ok, (loaded as any).message);
+  check('it is its own app in the shell, with a tile on the desktop', shell.apps().some((a) => a.id === 'rules' && a.kind === 'app' && a.label === 'Rules') && (await shell.desktop()).tiles.some((t) => t.id === 'rules'));
+  const opened: any = await shell.run('amberx.open', { app: 'rules' });
+  check('its icon opens it in a window of its own', opened.ok && (await shell.workspace()).windows.some((w) => w.app === 'rules'), opened.message);
+  check('"open rules" by voice does the same', shell.match('open rules')?.command === 'amberx.open');
+
+  const mine = shell.commands('rules');
+  const declared: string[] = manifest.commands.map((c: any) => `rules.${c.id}`);
+  check('every action is a registered command with an address and words to say', declared.every((id) => mine.some((c) => c.id === id && c.address && c.phrases.length)), declared.filter((id) => !mine.some((c) => c.id === id)));
+  const NEEDED = ['open', 'find', 'show', 'add', 'change', 'copy', 'move', 'on', 'watch', 'off', 'remove', 'undo', 'import', 'export', 'history', 'compare', 'revert', 'results', 'warnings', 'propose', 'accept', 'decline'];
+  check('everything the step lists can be done', NEEDED.every((c) => declared.includes(`rules.${c}`)), NEEDED.filter((c) => !declared.includes(`rules.${c}`)));
+  check('its settings answer to voice too, each with a level', mine.some((c) => c.id === 'rules.settings') && manifest.settings.every((s: any) => s.label && s.level && s.default !== undefined));
+
+  const say = async (text: string): Promise<any> => shell.voice(text);
+  const run = async (command: string, args: Record<string, unknown> = {}): Promise<any> => shell.run(`rules.${command}`, args);
+  const rows = async (): Promise<any[]> => (await run('open')).rows;
+  const numberOf = async (re: RegExp): Promise<number> => (await rows()).find((r) => re.test(r.title)).number;
+
+  /* ---------------------------------------------------------------- see */
+
+  const list = await run('open');
+  const fwCount = list.rows.filter((r: any) => r.owner === 'framework').length;
+  check('open answers the screen: the one line, the numbers, the rows, the filters\' counts, the views', list.ok && list.screen === 'rules' && list.source === 'store' && list.rows.length === list.total && fwCount === 26 && list.summary.line === list.said
+    && list.numbers.length === 5 && list.numbers.find((n: any) => n.id === 'on').count === list.rows.filter((r: any) => r.state === 'on').length && list.counts.checked.words > 0 && list.views.some((v: any) => v.id === 'broken') && list.rowHeight === 'compact' && list.undo === null, list.said);
+  check('a row says its number, name, what it applies to, its state in a word, checked or words only', list.rows.every((r: any) => r.number > 0 && r.title && r.applies && ['On', 'Watch', 'Off'].includes(r.stateLabel) && ['Checked', 'Words only'].includes(r.checkedLabel)));
+  check('every number of the top line opens the list behind it', (await Promise.all(list.numbers.map(async (n: any) => (await run('open', n.filter)).shown === n.count))).every(Boolean));
+  const good = await say('are we good');
+  check('"are we good" says it in one sentence', good.ok && /^\d+ rules and \d+ gates, \d+ on, \d+ checked by CI, none broken this week\.$/.test(good.said), good.said);
+  const none = await say('which rules have no check');
+  check('"which rules have no check" names them', none.ok && none.command === 'rules.unchecked' && none.rows.length === list.numbers.find((n: any) => n.id === 'words').count && none.rows.length < list.counts.checked.words && none.rows.every((r: any) => !r.checked && r.kind === 'rule') && none.said.startsWith(`${none.rows.length} rules have no check`), none.said);
+  const found = await say('find rules about credentials');
+  check('"find rules about …" searches names, texts and whys', found.ok && found.command === 'rules.find' && found.shown > 0 && found.shown < found.total && found.filter.search === 'credentials' && found.rows.some((r: any) => /credentials/i.test(r.title)));
+  check('a search that finds nothing says so, and what to do', (await run('find', { search: 'zebra crossing' })).empty.startsWith('No rule matches'));
+  const three = await say('show rule 3');
+  check('"show rule 3" opens it: what it says, why, what a build reads, its versions and neighbours', three.ok && three.rule.number === 3 && three.reads === `${three.rule.title}: ${three.rule.text}` && three.versions.length === 1 && three.previous && three.next && three.said.startsWith('Rule 3, '), three.said);
+  check('a rule is also found by its name, and a number that is not there is said', (await run('show', { rule: 'all credentials live on axhub' })).ok && (await say('show rule 99')).message.includes('no rule 99') && (await say('show rule twenty one')).rule.number === 21);
+
+  /* ---------------------------------------------------------------- "new rule …": read back, then saved */
+
+  const spoken = await say('new rule lists keep their place it says every list keeps its place when you come back to it');
+  check('"new rule …" reads the rule back and saves nothing yet', spoken.ok && spoken.command === 'rules.add' && spoken.needsConfirm === true && spoken.draft.title === 'Lists keep their place' && /^New rule: Lists keep their place\. It says: Every list keeps its place when you come back to it\. It applies/.test(spoken.said) && /starts on Watch/.test(spoken.said) && (await rows()).length === list.total, spoken.said);
+  const saved = await say('save the rule');
+  check('"save the rule" saves it: last in the list, on Watch', saved.ok && saved.rule.number === fwCount + 1 && saved.rule.state === 'watch' && (await rows()).length === list.total + 1, saved.said);
+  check('nothing is left to save after that', !(await say('save the rule')).ok);
+  const clash = await say('new rule every app has a navigation menu it says every app always gets a navigation menu');
+  check('a spoken rule that says the opposite of another is warned about before it is saved', clash.needsConfirm && clash.warnings.length === 1 && /say opposite things/.test(clash.said), clash.said);
+  check('"discard the rule" drops it', (await say('discard the rule')).ok && !(await rows()).some((r) => /navigation menu$/.test(r.title) && r.number > fwCount + 1));
+  const form = await run('add', { title: 'Dialogs close on escape', text: 'Every dialog closes when escape is pressed.', why: 'Keyboard use.', appliesTo: ['ui'], state: 'on' });
+  check('a form\'s rule is saved as sent (tap, REST and MCP)', form.ok && form.rule.state === 'on' && form.rule.applies === 'screens' && form.rule.number === fwCount + 2);
+  check('a rule with no text is refused with what to do', (await run('add', { title: 'Only a name' })).code === 'invalid');
+
+  /* ---------------------------------------------------------------- On, Watch, Off */
+
+  const thirteen = (await rows()).find((r) => r.owner === 'framework' && r.number === 13);
+  const watched = await say('watch rule 13');
+  check('"watch rule 13" puts rule 13 on Watch and says what that does', watched.ok && watched.command === 'rules.watch' && watched.rule.id === thirteen.id && watched.rule.state === 'watch' && watched.said.includes(thirteen.title) && watched.said.includes('stops nothing'), watched.said);
+  check('saying it again changes nothing', (await say('watch rule 13')).changed === false);
+  await book.report('ci', [{ rule: thirteen.id, result: 'would-break', build: 'p-7/s-2' }]);
+  const backOn = await say('turn on rule 13');
+  check('before Watch becomes On, it says what it would have stopped', backOn.ok && backOn.rule.state === 'on' && backOn.caught.length === 1 && backOn.said.includes('would have stopped 1 build: p-7/s-2'), backOn.said);
+  const oldN = await numberOf(/nothing touches the old console/);
+  const asked = await say(`turn off rule ${oldN}`);
+  check('turning off a rule that protects something asks first and says what is no longer protected', asked.ok && asked.needsConfirm === true && asked.said.includes('protects the old console') && (await rows()).find((r) => r.number === oldN).state === 'on', asked.said);
+  const yes = await say('confirm the rule change');
+  check('"confirm the rule change" does it', yes.ok && yes.rule.state === 'off' && (await rows()).find((r) => r.number === oldN).state === 'off', yes.said ?? yes.message);
+  check('a yes with nothing waiting does nothing', !(await say('confirm the rule change')).ok);
+  const undone = await say('undo the rule change');
+  check('"undo the rule change" takes it back', undone.ok && undone.command === 'rules.undo' && (await rows()).find((r) => r.number === oldN).state === 'on' && /It is on again/.test(undone.said), undone.said);
+  check('a rule that protects nothing goes off in one go', (await say('turn off rule 3')).rule.state === 'off' && (await say('turn on rule 3')).rule.state === 'on');
+
+  /* ---------------------------------------------------------------- delete with undo, copy, move, change */
+
+  const before = await rows();
+  const victim = before.find((r) => r.number === 5);
+  const deleted = await say('delete rule 5');
+  check('"delete rule 5" deletes it and the list closes up', deleted.ok && deleted.removed === victim.id && !(await rows()).some((r) => r.id === victim.id) && (await rows()).filter((r) => r.owner === 'framework').every((r, i) => r.number === i + 1));
+  const restored = await say('undo the rule change');
+  check('undo brings it back whole, in its place', restored.ok && (await rows()).find((r) => r.id === victim.id)?.number === 5 && JSON.stringify((await rows()).map((r) => r.id)) === JSON.stringify(before.map((r) => r.id)), restored.said);
+  const credN = await numberOf(/All credentials live on axHub/);
+  check('deleting a rule that protects something asks first', (await say(`delete rule ${credN}`)).needsConfirm === true && (await rows()).some((r) => r.number === credN && /credentials/i.test(r.title)));
+  const copied = await say('copy rule 2');
+  check('"copy rule 2" makes a copy right under it, off', copied.ok && copied.rule.number === 3 && copied.rule.state === 'off' && copied.rule.title.startsWith('Copy of '), copied.said);
+  await say('undo the rule change');
+  const movedUp = await say(`move rule ${fwCount + 2} to 2`);
+  check('"move rule N to 2" moves it, and up / down / first / last work too', movedUp.ok && movedUp.to === 2 && (await say('move rule 2 down')).to === 3 && (await say('move rule 3 last')).to === fwCount + 2 && (await say(`move rule ${fwCount + 2} last`)).moved === false, movedUp.said);
+  const renamed = await say(`rename rule ${fwCount + 2} to dialogs close on escape or a tap outside`);
+  check('"rename rule N to …" and "change rule N to say …" change it', renamed.ok && renamed.rule.title === 'Dialogs close on escape or a tap outside' && (await say(`change rule ${fwCount + 2} to say every dialog closes on escape or a tap outside it`)).changed[0] === 'text');
+  check('a change with nothing to change says what to say', (await run('change', { id: 'dialogs-close-on-escape' })).code === 'invalid');
+
+  /* ---------------------------------------------------------------- history, versions, results */
+
+  const hist = await say(`history of rule ${fwCount + 2}`);
+  check('"history of rule N" says who changed what and when, latest first', hist.ok && hist.history.length >= 3 && hist.history[0].by === 'Brett' && hist.history[hist.history.length - 1].action === 'added' && /changes to Dialogs close/.test(hist.said), hist.said);
+  check('"who changed the rules" lists every change', (await say('who changed the rules')).history.length > hist.history.length);
+  const cmp = await say(`compare versions of rule ${fwCount + 2}`);
+  check('"compare versions of rule N" puts the last two side by side with the words that differ', cmp.ok && cmp.fields.length === 1 && cmp.fields[0].field === 'text' && cmp.fields[0].parts.some((p: any) => p.t === 'new') && /text changed/.test(cmp.said), cmp.said);
+  const went = await say(`restore rule ${fwCount + 2} to version 1`);
+  check('"restore rule N to version 1" goes back to it', went.ok && went.rule.title === 'Dialogs close on escape' && went.version === 1, went.said ?? went.message);
+  await book.report('ci', [{ rule: thirteen.id, result: 'passed', build: 'p-8/s-1' }, { rule: thirteen.id, result: 'broke', build: 'p-8/s-2', note: 'a write to a file' }]);
+  const res = await say('which builds broke rule 13');
+  check('"which builds broke rule 13" says which passed, broke or would have broken it', res.ok && res.passed === 1 && res.broke === 1 && res.wouldBreak === 1 && res.said.includes('Broke it: p-8/s-2'), res.said);
+  const brokenNow = await say('which rules are broken');
+  check('"which rules are broken" names it, and the top line says so with the rule\'s name', brokenNow.rows.length === 1 && brokenNow.rows[0].id === thirteen.id && (await run('open')).summary.line.includes(`1 is broken now: ${thirteen.title}`) && (await run('open', { view: 'broken' })).shown === 1);
+  check('a rule put back on its default says what went back', (await run('change', { id: 'token-driven-styling', title: 'Tokens' })).ok && (await say('reset rule 2')).changed === true && (await say('reset rule 2')).changed === false);
+
+  /* ---------------------------------------------------------------- warnings, proposals */
+
+  check('"which rules disagree" says there is nothing, and that no plans were told', /No two rules say the same or the opposite/.test((await say('which rules disagree')).said) && /No parked plans have been told/.test((await say('which rules disagree')).said));
+  await book.tellPlans('build studio', [{ id: 'p-old', title: 'Fix the Rules tab in the old console', text: 'This build changes the old console code: it fixes and redeploys the old console container so the tab loads.' }]);
+  const warn = await say('which plans go against the rules');
+  check('a parked plan that goes against a rule is warned about, in words', warn.ok && warn.warnings.some((w: any) => w.kind === 'plan' && /the parked plan "Fix the Rules tab in the old console" goes against/.test(w.words)) && (await run('open')).warnings.length === warn.warnings.length, warn.said);
+  const total = (await rows()).length;
+  const prop = await run('propose', { from: 'build p-9/s-2', rule: { title: 'Grids remember their columns', text: 'Every grid keeps the column widths he set.' }, why: 'Two grids forgot them.' });
+  check('a build proposes a rule; it waits and changes nothing', prop.ok && prop.proposal.state === 'waiting' && (await rows()).length === total && (await run('open')).proposalsWaiting === 1 && /1 proposed rule waits/.test((await run('open')).said));
+  const heard = await say('proposed rules');
+  check('"proposed rules" reads the one that waits', heard.ok && heard.waiting === 1 && heard.said.includes('Grids remember their columns') && heard.said.includes('build p-9/s-2'), heard.said);
+  const acc = await say('accept the proposal');
+  check('"accept the proposal" makes it a rule, on Watch', acc.ok && acc.rule.title === 'Grids remember their columns' && acc.rule.state === 'watch' && (await rows()).length === total + 1, acc.said ?? acc.message);
+  await run('propose', { from: 'build p-9/s-3', target: thirteen.id, patch: { state: 'off' }, why: 'It is in the way.' });
+  const dec = await say('decline the proposal');
+  check('"decline the proposal" changes nothing', dec.ok && dec.proposal.state === 'declined' && (await rows()).find((r) => r.id === thirteen.id).state === 'on' && !(await say('accept the proposal')).ok);
+
+  /* ---------------------------------------------------------------- export, import, saved views */
+
+  const out = await say('export the rules');
+  check('"export the rules" answers the file, with a name', out.ok && out.file.rules.length === (await rows()).length && /^rules-\d{4}-\d\d-\d\d\.json$/.test(out.name));
+  const file = JSON.parse(JSON.stringify(out.file));
+  file.rules.push({ id: 'from-a-file', title: 'From a file', text: 'It came from a file.' });
+  file.rules.find((r: any) => r.id === thirteen.id).why = 'Changed in the file.';
+  const look = await run('import', { file });
+  check('an import first shows what would change, and changes nothing', look.ok && look.applied === false && look.add.length === 1 && look.change.length === 1 && /would bring in 1 new rule, 1 rule changed/.test(look.said) && !(await rows()).some((r) => r.id === 'from-a-file'), look.said);
+  const brought = await run('import', { file, apply: true });
+  check('with apply it is brought in; nothing is deleted', brought.ok && brought.applied && (await rows()).some((r) => r.id === 'from-a-file') && (await rows()).length === out.file.rules.length + 1);
+  check('a file that is not a rules file is refused with why', /cannot be brought in/.test((await run('import', { file: { rules: 1 } })).said) && (await say('import the rules')).code === 'invalid');
+  await run('find', { search: 'credentials' });
+  const kept = await say('save this view as credentials');
+  check('"save this view as …" keeps the search and filters under a name', kept.ok && kept.view.id === 'credentials' && kept.view.filter.search === 'credentials' && (await run('views')).views.some((v: any) => v.id === 'credentials'));
+  const viewed = await say('show the credentials rules');
+  check('"show the <view> rules" opens it; the built-in views are always there', viewed.ok && viewed.view === 'credentials' && viewed.shown === found.shown && (await say('show the words only rules')).view === 'words-only' && (await say('show the off rules')).filter.state === 'off');
+  check('a saved view is deleted by name; a built-in one cannot be', (await say('delete the rule view credentials')).ok && !(await run('views')).views.some((v: any) => v.id === 'credentials') && (await run('view.delete', { id: 'broken' })).code === 'invalid');
+  await run('view.save', { name: 'Screens', filter: { appliesTo: 'ui' } });
+
+  /* ---------------------------------------------------------------- settings; the store away */
+
+  check('a new rule starts as its setting says', (await say('set rules a new rule starts to off')).ok && (await run('add', { title: 'Starts off', text: 'A rule that starts off.' })).rule.state === 'off' && (await shell.run('rules.settings.reset', {})).ok);
+  down = true;
+  const away = await run('open');
+  check('with the store away the list is still there: the shipped rules, read only, and it says so', away.ok && away.source === 'defaults' && away.readOnly === true && away.rows.length > 0 && /cannot be reached/.test(away.notice));
+  const cannot = await say('watch rule 3');
+  check('a change says it cannot be done, and nothing breaks', !cannot.ok && cannot.code === 'not_available' && (await say('show rule 3')).ok);
+  down = false;
+
+  /* ---------------------------------------------------------------- only axHub; uninstalling leaves nothing */
+
+  const owners = [...new Set(sent.filter(Boolean))].sort();
+  check('everything is kept on axHub, under the framework\'s owner and the plugin\'s own, nowhere else', JSON.stringify(owners) === JSON.stringify([RULES_OWNER, 'plugins/amberx-shell', 'plugins/rules'].sort()) || JSON.stringify(owners) === JSON.stringify([RULES_OWNER, 'plugins/rules']), owners);
+  const pluginKeys: string[] = await db.keys('plugins/rules');
+  check('the plugin\'s own rows are its saved views and nothing else', pluginKeys.length === 1 && pluginKeys[0] === 'tables/views/screens.json', pluginKeys);
+  const rulesBefore = (await book.all()).rules.length;
+  const un = await loader.uninstall('rules');
+  const left = await loader.leftovers('rules');
+  check('uninstalling removes its commands, its tile, its window and everything it saved', un.ok && left.clean && !shell.commands('rules').length && !(await shell.desktop()).tiles.some((t) => t.id === 'rules') && !(await shell.workspace()).windows.some((w) => w.app === 'rules') && !(await db.keys('plugins/rules')).length, left);
+  check('nothing answers to its words any more', shell.match('which rules have no check') === null && !(await shell.run('rules.open', {})).ok);
+  check('the rules themselves stay in force: they are the framework\'s, not the plugin\'s', (await book.all()).rules.length === rulesBefore && (await shell.run('amberx.rules.list', {})).ok);
+
+  /* ---------------------------------------------------------------- a host without the rules store */
+
+  const bare = createAmberxShell({ db: createAmberxDb({ sql: standInWalls(standInData()) }) });
+  const bareLoader = createPluginLoader({ shell: bare, source: pluginSource(folders) });
+  check('on a host without the rules store it still loads', (await bareLoader.load('rules')).ok);
+  const answers = await Promise.all(['open', 'summary', 'unchecked', 'undo', 'warnings', 'proposals', 'export'].map((c) => bare.run(`rules.${c}`, {})));
+  check('and every command answers that the rules are not available, breaking nothing', answers.every((r: any) => !r.ok && r.code === 'not_available' && /not available on this host/.test(r.message)), answers.map((r: any) => r.message));
+  check('its saved views still work there', (await bare.run('rules.views', {})).ok);
+
+  console.log(failed ? `\n${failed} FAILED, ${passed} passed` : `rules plugin: ${passed} checks passed`);
+  if (failed) proc.exit(1);
+}
+
+void main();

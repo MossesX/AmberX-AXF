@@ -28,3 +28,8 @@ async function loadFolder(f: HostPluginFiles): Promise<PluginModule> {
 export function pluginSource(folders: readonly HostPluginFiles[]): PluginSource {
   return () => folders.map((f) => ({ folder: f.folder, manifest: f.manifest, files: { ...f.files }, load: () => loadFolder(f) }));
 }
+
+/** The folders of the plugins that stand on their own: a valid-looking manifest that names no app. Each is its own app on the desktop. */
+export function standaloneFolders(folders: readonly HostPluginFiles[]): string[] {
+  return folders.filter((f) => FOLDER_RE.test(f.folder) && !!f.manifest && typeof f.manifest === 'object' && (f.manifest as { app?: unknown }).app === undefined).map((f) => f.folder).sort();
+}
