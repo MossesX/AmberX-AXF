@@ -20,7 +20,7 @@ import {
   AmberxFilesError, FILES_DEFAULTS, FILES_LINK_BASE, FILES_TRASH_DAYS, isFileId, isFileOwner, sayBytes,
   type AmberxFiles, type FileRecord, type FileVersion, type FilesCode,
 } from './amberx-files';
-import { settingAddress, settingsButtonAddress, type SettingsAction, type SettingsItem, type SettingsSection } from './amberx-settings';
+import { settingAddress, settingsButtonAddress, settingsPart, type SettingsAction, type SettingsItem, type SettingsSection } from './amberx-settings';
 import { ShellError, type AmberxShell, type ShellApp, type ShellCode, type ShellCommandSpec } from './amberx-shell';
 import type { SettingsLevel } from './engines/settingsui';
 
@@ -317,7 +317,7 @@ export function createFilesCommands(o: { shell: AmberxShell; files: AmberxFiles;
     const key = (k: string) => `${FILES_SECTION}.${k}`;
     const button = (id: string) => settingsButtonAddress(app.id, `files-${id}`);
     const act = (id: string, label: string, cmd: string, args: Record<string, unknown>, more: Partial<SettingsAction> = {}): SettingsAction => ({ id, label, command: command(cmd), args, address: button(id), ...more });
-    const item = (k: string, label: string, hint: string, kind: SettingsItem['kind'], level: SettingsLevel, value: string): SettingsItem => ({ key: key(k), label, hint, kind, level, shown: shown(level), value, address: settingAddress(app.id, key(k)) });
+    const item = (k: string, label: string, hint: string, kind: SettingsItem['kind'], level: SettingsLevel, value: string): SettingsItem => ({ key: key(k), label, hint, kind, level, shown: shown(level), value, address: settingAddress(app.id, key(k)), part: settingsPart(FILES_SECTION, key(k)) });
     const out: SettingsItem[] = [];
     try {
       const u = await familyUse(app);
@@ -331,7 +331,7 @@ export function createFilesCommands(o: { shell: AmberxShell; files: AmberxFiles;
         actions: [act('upload', 'Upload a file', FILES_COMMANDS.begin, { owner: `apps/${app.id}` }, { hint: `Pick a photo, a video or a file to keep with ${app.label}.`, file: true })],
       });
       out.push({
-        ...item('limit', 'Limit', `How much ${app.label} and its plugins may keep together. An upload past it is refused and says why.`, 'choice', 'basic', String(u.limit)),
+        ...item('limit', 'Limit', `How much ${app.label} and its plugins may keep together. An upload past it is refused and says why.`, 'select', 'basic', String(u.limit)),
         options: [...new Set([...FILES_CHOICES.limitGb.map((g) => g * GB), u.limit])].sort((a, b) => a - b).map((bytes) => ({ ...act(`limit-${bytes}`, sayBytes(bytes), FILES_COMMANDS.limit, { app: app.id, bytes }), on: bytes === u.limit, ...(bytes === FILES_DEFAULTS.limitBytes ? { hint: 'The default' } : {}) })),
       });
       out.push({
@@ -348,13 +348,13 @@ export function createFilesCommands(o: { shell: AmberxShell; files: AmberxFiles;
       });
       const s = await files.admin.settings();
       out.push({
-        ...item('warn', 'Warn me at', 'A warning is told once when an app passes this much of its limit, or files pass this much of the room they may take on the server.', 'choice', 'basic', String(s.warnAtPercent)),
+        ...item('warn', 'Warn me at', 'A warning is told once when an app passes this much of its limit, or files pass this much of the room they may take on the server.', 'select', 'basic', String(s.warnAtPercent)),
         options: [...new Set([...FILES_CHOICES.warnAtPercent, s.warnAtPercent])].sort((a, b) => a - b).map((p) => ({ ...act(`warn-${p}`, `${p} %`, FILES_COMMANDS.warn, { percent: p }), on: p === s.warnAtPercent })),
       });
       const sp = await files.admin.space();
       out.push(item('server', 'Server', `Files of every app take ${sayBytes(sp.used)}${sp.retired ? `, and ${sayBytes(sp.retired)} is set aside from uninstalled apps` : ''}.${sp.hold ? ' A backup is being taken now.' : ''}`, 'info', 'developer', `${sayBytes(sp.free)} free of ${sayBytes(sp.total)}`));
       out.push({
-        ...item('reserve', 'Keep free on the server', 'An upload that would leave the server less room than this is refused and says why.', 'choice', 'administrator', String(s.reserveBytes)),
+        ...item('reserve', 'Keep free on the server', 'An upload that would leave the server less room than this is refused and says why.', 'select', 'administrator', String(s.reserveBytes)),
         options: [...new Set([...FILES_CHOICES.reserveGb.map((g) => g * GB), s.reserveBytes])].sort((a, b) => a - b).map((bytes) => ({ ...act(`reserve-${bytes}`, sayBytes(bytes), FILES_COMMANDS.reserve, { gb: bytes / GB }), on: bytes === s.reserveBytes })),
       });
       // (the two lists below ask the service to look through the volume: only when their level shows them)
@@ -371,9 +371,9 @@ export function createFilesCommands(o: { shell: AmberxShell; files: AmberxFiles;
       });
     } catch (e) {
       // the store or its service is away: the section says so instead of the screen failing
-      return { id: FILES_SECTION, label: 'Files', settings: [item('use', 'Space used', e instanceof Error ? e.message : 'The file store did not answer.', 'info', 'simple', 'Not available now')] };
+      return { id: FILES_SECTION, label: 'Files', part: settingsPart(FILES_SECTION), settings: [item('use', 'Space used', e instanceof Error ? e.message : 'The file store did not answer.', 'info', 'simple', 'Not available now')] };
     }
-    return { id: FILES_SECTION, label: 'Files', settings: out };
+    return { id: FILES_SECTION, label: 'Files', part: settingsPart(FILES_SECTION), settings: out };
   };
 
   return { specs, section };

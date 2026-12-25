@@ -19,6 +19,7 @@ Native code exists only where Android requires it:
 | Notifications, permissions (mic, notifications, overlay), wake, native look from the console's `--fx-*` tokens | `Notifier`, `Perms`, `Wake`, `ShellTheme` |
 | Web content updates: a newer console deploy reloads the page off screen, or shows the console's reload bar on screen (`native.update:<check\|reload\|state>`) | `ContentUpdate`, `UpdateRules` |
 | Tabs: a small strip under the page (+ to add, tap to switch, x to close); each tab is its own console WebView, so it keeps its own screen and scroll; bridge feature `tabs` | `TabRules`, `TabStrip`, `WebHost` |
+| Screenshot: one picture of what the page shows, when the console asks (`console_screenshot`); the app's real pixels, drawn from the page in the expanded overlay; bridge feature `screenshot` | `ScreenShot`, `ShotRules` |
 | axHub's `amberx` device service: `amberx.open_url` (`browser.open`, `open-url@1`) over AXPP, with the WebView's hub sign-in; `?axf-overlay=expand\|collapse` verbs, pages open in the expanded overlay (overlay off: the app) | `DeviceLink`, `DeviceRules` |
 
 ## Tabs
@@ -42,6 +43,27 @@ Every action has the same four ways in as the rest of the console (the console a
 | Close a tab | `native.tabs:close:<id>` | `tabs("close", id)` | |
 
 The page on screen gets a `tabs` event (`axf-native`, the state above) after every change.
+
+## Screenshot
+
+Brett, Dec 24 2026: the console's screenshot command answered "the phone app has no screenshot call (update the
+console app)", so Claude could not see his screen. The shell now carries the call the console's capture already asks
+for (`window.axfNativeHost.screenshot`, announced as feature `screenshot` in `info()`).
+
+| Step | What |
+| --- | --- |
+| The page asks | `screenshot('{"id":"shot-ab12","maxWidth":1600}')` → `{ok:true, pending:true, id}` at once |
+| The shell answers | an `axf-native` event `screenshot` to the page that asked: `{id, ok:true, png:<base64>, width, height}`, or `{id, ok:false, error}` with why in plain words |
+
+The picture is one frame of the page's own area, never wider than `maxWidth` (at most 1600): in the app the window's
+real pixels (`PixelCopy`, so open dialogs and menus come out as shown), in the expanded overlay the page drawn into a
+bitmap. The console crops it to one part (`selector` / `address`) or stitches the whole page from several frames; the
+command, its voice phrase and its REST / MCP / CLI ways in are the console's own (`console_screenshot`).
+
+Rules (`ShotRules`, tested in `ShotRulesTest`): only when a page asks (one call, one frame, one at a time); only
+Brett's own pages can ask (`ShellRules.bridgeAllowed`), and only the tab on screen is captured; **nothing is stored on
+the phone** (no file, no gallery entry, no preference: the picture is in memory until it is handed to the page, which
+sends it to axHub; a test fails if the capture code touches any storage).
 
 Deep links: `axf-console://open/<console-control address>` (e.g. `axf-console://open/settings.plugins`),
 `axf-console://search/<words>`, and any `https://console.amberxai.com/…` link.

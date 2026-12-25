@@ -29,6 +29,8 @@
  */
 import { SKIN_NEVER, SKIN_SECTIONS, SKIN_SECTION_FIELDS } from './skin-rules.mjs';
 import { SKIN_SCHEMES } from './skin-modes.mjs';
+import { assetRef, parseAssetRef } from './asset-map.mjs';
+import { DEFAULT_SETTINGS_KNOWN, DEFAULT_SETTINGS_LAYOUT, defaultSettingsLayoutOf } from './default-settings.mjs';
 
 export const SKIN_ASSETS_CONTRACT = 'skin-assets@1';
 /** The only asset types a look names: the skin, and the colour theme picked inside it. */
@@ -304,4 +306,180 @@ export function foldSlots(slots, ctx = {}) {
   for (const t of FOLDED_WHOLE_LOOKS) if (isId(src[t]) && !skin) { skin = src[t]; notes.push(`${t} "${src[t]}" → skin "${src[t]}"`); }
   if (isId(src.trim)) notes.push(`trim "${src.trim}" is part of a skin now; dropped`);
   return { slots: out, skin, notes };
+}
+
+/* ---------------------------------------------------------------- skin-layout@1: a skin rearranges what the maps list */
+
+/**
+ * A skin changes the layout of a screen, not only its colours, with no code edit: its `arrange` field names mapped
+ * assets by their map-of-maps ref (asset-map@1: `settings-page:amberx.app-settings`, `dialog:amberx.skin-preview-sample`)
+ * and says how each is laid out:
+ *
+ *   order      the asset's part ids in the order they are drawn; parts it leaves out follow in map order (nothing
+ *              is ever skinned away: a part is reordered, never removed)
+ *   direction  `column` (stacked) or `row` (side by side)
+ *   align      `start` | `center` | `end` | `stretch` | `between` (how the parts sit on the cross / main axis)
+ *   columns    1 to 4: a grid of that many columns (1 = none)
+ *   sections   a settings page only: its sections in order, each `{ id, label?, settings? }` (default-settings@1
+ *              checks it: every setting kept once, a left-out one put back, a broken one gives the default)
+ *   title      a settings page only: the heading (`{app}` is filled in)
+ *   schemes    `{ light?, dark? }`: the same fields for one side of the skin only, laid over the ones above
+ *
+ * A skin may only name what a map lists (`skinArrangeErrors`); a renamed id or part still answers (the map follows
+ * `was`). `skinArrangement` resolves one asset for one side; `skinSettingsArrangement` the settings page's layout.
+ * Pure, like the rest of this file: the maps engine (asset-map@1) is passed in.
+ */
+export const SKIN_LAYOUT_CONTRACT = 'skin-layout@1';
+/** The skin field that carries it. */
+export const SKIN_ARRANGE_FIELD = 'arrange';
+export const ARRANGE_DIRECTIONS = Object.freeze(['column', 'row']);
+export const ARRANGE_ALIGNS = Object.freeze(['stretch', 'start', 'center', 'end', 'between']);
+export const ARRANGE_COLUMNS_MAX = 4;
+/** What every asset is laid out as until a skin (or its own entry's `meta.arrange`) says otherwise. */
+export const ARRANGE_DEFAULT = Object.freeze({ direction: 'column', align: 'stretch', columns: 1 });
+const ARRANGE_FIELDS = ['order', 'direction', 'align', 'columns', 'sections', 'title', 'schemes'];
+const SETTINGS_ONLY = ['sections', 'title'];
+const SETTINGS_MAP = 'settings-page';
+
+/** The `arrange` field of a skin (an asset, its data, or the field itself). */
+function arrangeOf(skin) {
+  const d = isObj(skin?.data) ? skin.data : skin;
+  return isObj(d?.[SKIN_ARRANGE_FIELD]) ? d[SKIN_ARRANGE_FIELD] : {};
+}
+
+/** The skin's raw entry for an asset: the key that names it today or by an old id (the map resolves both). */
+function arrangeRaw(maps, arrange, ref) {
+  const now = maps.resolve(ref)?.ref;
+  if (!now) return null;
+  for (const [k, v] of Object.entries(arrange)) if (isObj(v) && maps.resolve(k)?.ref === now) return v;
+  return null;
+}
+
+/** One side's fields laid over the base ones (`scheme` '' = the base only). */
+function sideOf(raw, scheme) {
+  if (!isObj(raw)) return {};
+  const { schemes, ...base } = raw;
+  const side = SKIN_SCHEMES.includes(scheme) && isObj(schemes) && isObj(schemes[scheme]) ? schemes[scheme] : {};
+  return { ...base, ...side };
+}
+
+/** What is wrong with one set of arrange fields of `ref` (an entry of the maps). */
+function fieldErrors(maps, ref, raw, at, nested) {
+  const out = [];
+  const r = maps.resolve(ref);
+  for (const k of Object.keys(raw)) {
+    if (!ARRANGE_FIELDS.includes(k) || (nested && k === 'schemes')) out.push(`${at}: "${k}" is not a layout field (${ARRANGE_FIELDS.filter((f) => !nested || f !== 'schemes').join(', ')})`);
+  }
+  if (raw.order !== undefined) {
+    if (!Array.isArray(raw.order)) out.push(`${at}: order is a list of part ids`);
+    else for (const p of raw.order) if (!maps.has(assetRef(r.entry.map, r.entry.id, String(p)))) out.push(`${at}: order names "${p}", which is not a part of ${r.ref} in its map`);
+  }
+  if (raw.direction !== undefined && !ARRANGE_DIRECTIONS.includes(raw.direction)) out.push(`${at}: direction is ${ARRANGE_DIRECTIONS.join(' or ')}`);
+  if (raw.align !== undefined && !ARRANGE_ALIGNS.includes(raw.align)) out.push(`${at}: align is ${ARRANGE_ALIGNS.join(', ')}`);
+  if (raw.columns !== undefined && !(Number.isInteger(raw.columns) && raw.columns >= 1 && raw.columns <= ARRANGE_COLUMNS_MAX)) out.push(`${at}: columns is a whole number from 1 to ${ARRANGE_COLUMNS_MAX}`);
+  for (const k of SETTINGS_ONLY) if (raw[k] !== undefined && r.entry.map !== SETTINGS_MAP) out.push(`${at}: ${k} is for a settings page only`);
+  if (raw.title !== undefined && (typeof raw.title !== 'string' || !raw.title.trim())) out.push(`${at}: title is plain words`);
+  if (raw.sections !== undefined && r.entry.map === SETTINGS_MAP) {
+    if (!Array.isArray(raw.sections) || !raw.sections.length) out.push(`${at}: sections is a list of { id, label?, settings? }`);
+    else {
+      const base = defaultSettingsLayoutOf(r.entry);
+      const seen = new Set();
+      for (const s of raw.sections) {
+        const id = isObj(s) ? s.id : '';
+        if (!isId(id) || seen.has(id)) { out.push(`${at}: a section needs an id of its own (lower-case kebab)`); continue; }
+        seen.add(id);
+        if (!base.sections.some((b) => b.id === id) && !(typeof s.label === 'string' && s.label.trim())) out.push(`${at}: section "${id}" is new, so it needs a label`);
+        for (const key of Array.isArray(s.settings) ? s.settings : []) if (!DEFAULT_SETTINGS_KNOWN.includes(key)) out.push(`${at}: section "${id}" names "${key}", which is not a setting of the page`);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * What is wrong with a skin's `arrange` (empty = it changes only what the maps list, the way they allow). `maps` =
+ * an asset-map@1 engine with the screens registered (createFrameworkMaps + the app's own entries).
+ */
+export function skinArrangeErrors(maps, skin) {
+  const out = [];
+  const d = isObj(skin?.data) ? skin.data : skin;
+  if (isObj(d) && d[SKIN_ARRANGE_FIELD] !== undefined && !isObj(d[SKIN_ARRANGE_FIELD])) return [`${SKIN_ARRANGE_FIELD} is { "<map>:<id>": { order, direction, align, columns, … } }`];
+  const now = new Set();
+  for (const [ref, raw] of Object.entries(arrangeOf(skin))) {
+    const at = `${SKIN_ARRANGE_FIELD}["${ref}"]`;
+    const r = parseAssetRef(ref);
+    if (!r || r.part) { out.push(`${at}: not a ref to an asset (<map>:<id>)`); continue; }
+    if (!maps.types().some((t) => t.id === r.map)) { out.push(`${at}: there is no ${r.map} map in the map of maps`); continue; }
+    const hit = maps.resolve(ref);
+    if (!hit) { out.push(`${at}: not in the ${r.map} map`); continue; }
+    if (r.map === 'token') { out.push(`${at}: a token is set by a theme, not laid out`); continue; }
+    if (now.has(hit.ref)) { out.push(`${at}: ${hit.ref} is laid out twice`); continue; }
+    now.add(hit.ref);
+    if (!isObj(raw)) { out.push(`${at}: is { order, direction, align, columns, … }`); continue; }
+    out.push(...fieldErrors(maps, ref, raw, at, false));
+    if (raw.schemes !== undefined) {
+      if (!isObj(raw.schemes)) out.push(`${at}: schemes is { light?, dark? }`);
+      else for (const [s, side] of Object.entries(raw.schemes)) {
+        if (!SKIN_SCHEMES.includes(s)) out.push(`${at}: schemes.${s} is not a side (${SKIN_SCHEMES.join(', ')})`);
+        else if (!isObj(side)) out.push(`${at}: schemes.${s} is { order, direction, align, columns, … }`);
+        else out.push(...fieldErrors(maps, ref, side, `${at}.schemes.${s}`, true));
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * How one mapped asset is laid out under a skin, on one side (`scheme` = light | dark; '' = the base fields only):
+ * `{ $axf, ref, scheme, order, direction, align, columns, skinned }`. `order` = every part of the asset, the skin's
+ * first, then the rest in map order; unsound fields fall back to the asset's own `meta.arrange`, then the default.
+ * `skinned` = the skin changed something. Null when the ref is in no map.
+ */
+export function skinArrangement(maps, skin, ref, scheme = '') {
+  const hit = maps.resolve(ref);
+  if (!hit || hit.part) return null;
+  const own = isObj(hit.entry.meta?.arrange) ? hit.entry.meta.arrange : {};
+  const ids = hit.entry.parts.map((p) => p.id);
+  const lay = (raw) => {
+    const first = [];
+    for (const p of Array.isArray(raw.order) ? raw.order : []) {
+      const id = maps.resolve(assetRef(hit.entry.map, hit.entry.id, String(p)))?.part?.id;
+      if (id && !first.includes(id)) first.push(id);
+    }
+    const pick = (k, ok) => (ok(raw[k]) ? raw[k] : ok(own[k]) ? own[k] : ARRANGE_DEFAULT[k]);
+    return {
+      order: [...first, ...ids.filter((id) => !first.includes(id))],
+      direction: pick('direction', (v) => ARRANGE_DIRECTIONS.includes(v)),
+      align: pick('align', (v) => ARRANGE_ALIGNS.includes(v)),
+      columns: pick('columns', (v) => Number.isInteger(v) && v >= 1 && v <= ARRANGE_COLUMNS_MAX),
+    };
+  };
+  const skinned = lay(sideOf(arrangeRaw(maps, arrangeOf(skin), ref), scheme));
+  const plain = lay({});
+  return { $axf: SKIN_LAYOUT_CONTRACT, ref: hit.ref, scheme: SKIN_SCHEMES.includes(scheme) ? scheme : '', ...skinned, skinned: JSON.stringify(skinned) !== JSON.stringify(plain) };
+}
+
+/**
+ * The settings page's layout under a skin, on one side: the asset's own layout (its entry's `meta.layout`) with the
+ * skin's `sections` and `title` laid over it, checked by default-settings@1 (every setting kept once; a broken one
+ * gives the page's own layout). `ref` = the settings-page asset; `known` = the setting keys a port draws. Answers
+ * `{ layout, arrangement }`; null when the ref is not a settings page in the maps.
+ */
+export function skinSettingsArrangement(maps, skin, ref, scheme = '', known = DEFAULT_SETTINGS_KNOWN) {
+  const hit = maps.resolve(ref);
+  if (!hit || hit.part || hit.entry.map !== SETTINGS_MAP) return null;
+  const own = defaultSettingsLayoutOf(hit.entry, known);
+  const raw = sideOf(arrangeRaw(maps, arrangeOf(skin), ref), scheme);
+  let layout = own;
+  if (Array.isArray(raw.sections) && raw.sections.length) {
+    const sections = raw.sections.filter(isObj).map((s) => {
+      const had = own.sections.find((b) => b.id === s.id);
+      return { id: s.id, label: typeof s.label === 'string' && s.label.trim() ? s.label : had?.label ?? '', settings: Array.isArray(s.settings) ? s.settings : had ? [...had.settings] : [] };
+    });
+    // a setting another section claims leaves its old one; the checker puts back anything left out
+    const tried = defaultSettingsLayoutOf({ title: own.title, text: own.text, sections }, known);
+    if (tried !== DEFAULT_SETTINGS_LAYOUT || own === DEFAULT_SETTINGS_LAYOUT) layout = tried;
+  }
+  if (typeof raw.title === 'string' && raw.title.trim()) layout = { ...layout, title: raw.title.trim() };
+  return { layout, arrangement: skinArrangement(maps, skin, ref, scheme) };
 }

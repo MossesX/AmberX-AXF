@@ -122,7 +122,7 @@ export interface HostOptions {
   shell: AmberxShell;
   /** the app registry (amberx-app@1): apps installed from a manifest get their nav and app menu from it */
   apps?: AppRegistry;
-  /** every app's settings screen (amberx-app-settings@1): Appearance with the preset themes and Override axHub */
+  /** every app's settings screen (amberx-app-settings@1): the default settings interface (Appearance, Notifications, About, Reset) */
   settings?: AppSettings;
   /** edit mode (amberx-edit@1): each open app's screen as edited, and what can be tapped and changed on it */
   edit?: AppEdit;
@@ -239,19 +239,26 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
   }
 
   /**
-   * The look of every app that wears its own (Override axHub on, in its settings on axHub): the preset theme it
-   * picked, compiled the same way. An app that follows axHub is not here: it is drawn with the look above. Signed
-   * out, or with settings that do not answer, no app has a look of its own.
+   * The look of every app that wears its own (the skin or the side picked in its settings on axHub): the skin it
+   * picked, else the one axHub names, compiled the same way and pinned to the side it picked (none = it follows the
+   * device). An app with no pick is not here: it is drawn with the look above. Signed out, or with settings that do
+   * not answer, no app has a look of its own.
    */
   async function appLooks(): Promise<Record<string, ShellLook>> {
     const out: Record<string, ShellLook> = {};
     if (!o.assets || !o.settings) return out;
     if (o.shell.auth && !(await o.shell.auth.check()).signedIn) return out;
-    let skins: Record<string, string> = {};
-    try { skins = await o.settings.skins(); } catch { skins = {}; }
-    for (const [app, skin] of Object.entries(skins)) {
-      const l = shellLook(o.assets, null, skin);
-      if (l.source === 'app') out[app] = l;
+    let picks: Awaited<ReturnType<AppSettings['looks']>> = {};
+    try { picks = await o.settings.looks(); } catch { picks = {}; }
+    let hub: ShellLook | null = null;
+    for (const [app, pick] of Object.entries(picks)) {
+      let l = pick.skin ? shellLook(o.assets, null, pick.skin) : null;
+      // a skin the host no longer ships counts as no pick: the app wears what axHub names
+      if (l && l.source !== 'app') l = null;
+      if (!l && !pick.mode) continue;
+      l ??= hub ??= await look();
+      if (!l) continue;
+      out[app] = pick.mode ? { ...l, mode: pick.mode } : l;
     }
     return out;
   }
@@ -311,7 +318,7 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
         appSettings: await o.settings.views((view.workspace as { windows: Array<{ app: string }> }).windows),
         // what a window needs of its app's own look besides the stylesheet: the root attributes, stamped on the window
         appLooks: Object.fromEntries(Object.entries(own).map(([app, x]) => [app, { skin: x.skin, source: x.source, mode: x.mode, attrs: x.attrs }])),
-        ...(l ? { look: lookSummary(l), lookKey: [l.skin.id, l.source, l.mode, l.themes.light, l.themes.dark, ...Object.entries(own).map(([app, x]) => `${app}=${x.skin.id}`)].join(' ') } : {}),
+        ...(l ? { look: lookSummary(l), lookKey: [l.skin.id, l.source, l.mode, l.themes.light, l.themes.dark, ...Object.entries(own).map(([app, x]) => `${app}=${x.skin.id}:${x.mode}`)].join(' ') } : {}),
       });
     }
 

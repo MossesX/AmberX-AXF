@@ -1,0 +1,275 @@
+/**
+ * console-assets@1: every screen of the new console (apps/devconsole on the AmberX shell) as mapped assets
+ * (Build Studio rule "Every interface is an asset, in the skins' asset map", Dec 2026).
+ *
+ * Nothing on the console's screen is decided in the code that draws it: each screen is an entry here, registered into
+ * its type's map through asset-map@1 (asset-map.mjs), so a skin reads it from the map of maps and can restyle and
+ * rearrange it with no code edits. Assets are only as fine as they need to be:
+ *
+ *   app            the Dev Console itself
+ *   pages          the desktop, a window (its frame), the coming-soon screen inside a window, the skin preview, the
+ *                  selection matrix (the landing screen of edit mode: check the tweaks, land them) and the sandbox
+ *                  screens (where the sandbox stands, the build waiting for an answer, the reviews, the history)
+ *   settings page  every app's settings screen (amberx-app-settings@1), its Appearance section included: its sections,
+ *                  their order, their labels and the words on each setting come from this entry (`meta.sections`,
+ *                  `meta.text`), which `amberx-settings.ts` reads instead of drawing it in code
+ *   dialog         the skin preview's sample dialog
+ *   pop-up         what the shell says back (the toast)
+ *   toolbars       only those changed on their own (each carries its own Toolbars settings id): the dock, the edit bar,
+ *                  the settings level bar, the changes bar of the selection matrix, the skin preview's bar and its
+ *                  Back to desktop corner
+ *   icons, badges  always assets of their own, even inside another asset: the app tile art, the shell's glyphs, the
+ *                  dock's open dot and the state chip of a logged tweak
+ *
+ * Everything else inside an asset (fields, labels, rows, buttons, sections) is a named part of its entry. Each entry's
+ * `meta.selector` is the hook the drawing code already stamps (`data-axf-*`), `meta.address` the console-control@1
+ * address it answers to; ids are given here once and never change (asset-map@1 keeps renamed ids working under `was`).
+ *
+ * Pure: no IO. `registerConsoleAssets(maps)` registers them into a set of maps (createAssetMaps / createFrameworkMaps),
+ * `consoleAssetEntries()` hands them out as data. Kotlin twin deferred (Android on hold, spec/PORTING.md).
+ */
+
+import { assetRef } from './asset-map.mjs';
+import { DEFAULT_SETTINGS_KNOWN, DEFAULT_SETTINGS_LAYOUT, defaultSettingsLayoutOf, defaultSettingsPartId, defaultSettingsParts, fillSettingsText } from './default-settings.mjs';
+
+export const CONSOLE_ASSETS_CONTRACT = 'console-assets@1';
+/** The app these screens belong to (apps/devconsole/app.manifest.json). */
+export const CONSOLE_APP = 'devconsole';
+
+const SHELL = 'shell';
+const APP = `app:${CONSOLE_APP}`;
+const SANDBOX = 'plugin:sandbox';
+
+/** The refs of the console's own assets, by what they are (a drawing port names these, never a literal). */
+export const CONSOLE_ASSET_REFS = Object.freeze({
+  app: assetRef('app', CONSOLE_APP),
+  desktop: assetRef('page', 'amberx.desktop'),
+  window: assetRef('page', 'amberx.window'),
+  comingSoon: assetRef('page', 'amberx.coming-soon'),
+  skinPreview: assetRef('page', 'amberx.skin-preview'),
+  landing: assetRef('page', 'amberx.edit-landing'),
+  sandbox: assetRef('page', 'sandbox.status'),
+  sandboxReview: assetRef('page', 'sandbox.review'),
+  sandboxReviews: assetRef('page', 'sandbox.reviews'),
+  sandboxHistory: assetRef('page', 'sandbox.history'),
+  settings: assetRef('settings-page', 'amberx.app-settings'),
+  skinSample: assetRef('dialog', 'amberx.skin-preview-sample'),
+  toast: assetRef('popup', 'amberx.toast'),
+  dock: assetRef('toolbar', 'amberx.dock'),
+  editBar: assetRef('toolbar', 'amberx.edit-bar'),
+  levelBar: assetRef('toolbar', 'amberx.settings-level'),
+  changesBar: assetRef('toolbar', 'amberx.edit-changes'),
+  skinBar: assetRef('toolbar', 'amberx.skin-preview-bar'),
+  skinBack: assetRef('toolbar', 'amberx.skin-preview-back'),
+  skinSampleBar: assetRef('toolbar', 'amberx.skin-preview-sample-bar'),
+  tileArt: assetRef('icon', 'amberx.tile-art'),
+  glyphs: assetRef('icon', 'amberx.glyphs'),
+  dockDot: assetRef('badge', 'amberx.dock-dot'),
+  tweakState: assetRef('badge', 'amberx.tweak-state'),
+});
+const R = CONSOLE_ASSET_REFS;
+
+/** A part: `[id, label, control]` or `[id, label, control, element]` (element when no control draws it). */
+const parts = (...rows) => rows.map(([id, label, control, element]) => ({ id, label, ...(control ? { control } : {}), ...(element ? { element } : {}) }));
+
+/**
+ * The settings screen's layout and words (amberx-app-settings@1): the default settings interface every app gets
+ * (default-settings@1, default-settings.mjs: Appearance, Notifications, About, Reset). amberx-settings.ts builds the
+ * screen from this and nothing else, so a skin (or an asset change) can reorder, rename or regroup it.
+ */
+export const APP_SETTINGS_LAYOUT = DEFAULT_SETTINGS_LAYOUT;
+
+/** `{app}` (and any other `{name}`) filled in from `vars`; a name with no value stays as it is. */
+export const fillText = fillSettingsText;
+
+/** The part id of a settings section, or of a setting in it (the map's names for them). */
+export const settingsPartId = defaultSettingsPartId;
+
+const settingsParts = (layout) => parts(...defaultSettingsParts(layout));
+
+/** Every asset of the console, in the order a skin lists them. */
+const ENTRIES = Object.freeze([
+  /* ---------------- the app ---------------- */
+  {
+    map: 'app', id: CONSOLE_APP, label: 'Dev Console', owner: APP,
+    holds: [R.desktop, R.dock, R.window, R.settings, R.toast, R.sandbox],
+    meta: { selector: '#amberx-desktop', address: 'desktop' },
+  },
+
+  /* ---------------- pages ---------------- */
+  {
+    map: 'page', id: 'amberx.desktop', label: 'Desktop', owner: SHELL, in: R.app,
+    parts: parts(['icons', 'Apps', 'container'], ['tile', 'App tile', 'button'], ['tile-label', 'App name', 'label'],
+      ['offers', 'Apps to install', 'container'], ['offer', 'Install an app', 'button'], ['empty', 'Nothing installed', null, 'empty-state'],
+      ['away', 'The shell did not answer', null, 'empty-state']),
+    holds: [R.tileArt, R.skinPreview],
+    meta: { selector: '#amberx-view', address: 'desktop' },
+  },
+  {
+    map: 'page', id: 'amberx.window', label: 'App window', owner: SHELL, in: R.desktop,
+    parts: parts(['title-bar', 'Title bar', null, 'window'], ['lights', 'Window buttons', 'container'], ['home', 'Back to the desktop', 'icon-button'],
+      ['close', 'Close', 'icon-button'], ['minimize', 'Minimize', 'icon-button'], ['maximize', 'Maximize or restore', 'icon-button'],
+      ['name', 'App name', 'label'], ['settings', 'Settings', 'icon-button'], ['pin', 'Pin to the dock', 'icon-button'],
+      ['menubar', 'App menu bar', 'menubar'], ['nav', 'App navigation', 'nav-menu'], ['body', 'Window body', 'container']),
+    holds: [R.tileArt, R.glyphs, R.editBar, R.comingSoon, R.settings, R.landing],
+    meta: { selector: '[data-axf-window]', address: 'desktop/panel:{app}' },
+  },
+  {
+    map: 'page', id: 'amberx.coming-soon', label: 'Coming soon', owner: SHELL, in: R.window,
+    parts: parts(['heading', 'App name', 'heading'], ['text', 'What is coming', 'text'], ['back', 'Back to the desktop', 'button']),
+    holds: [R.tileArt],
+    meta: { selector: '.amberx-blank', address: 'desktop/panel:{app}' },
+  },
+  {
+    map: 'page', id: 'amberx.skin-preview', label: 'Skin preview', owner: SHELL, in: R.desktop,
+    parts: parts(['heading', 'Skin name', 'heading'], ['skins', 'Preset skins', 'choice-grid'], ['side', 'Light or dark', 'segmented'],
+      ['text', 'Sample text', 'text'], ['link', 'Sample link', 'link'], ['fields', 'Sample fields', 'section'], ['field', 'Sample field', 'field'],
+      ['rows', 'Sample rows', 'section'], ['menu', 'Sample menu', 'menubar'], ['tabs', 'Sample tabs', 'tab-group'], ['cards', 'Sample cards', 'card']),
+    holds: [R.skinBar, R.skinBack, R.skinSampleBar, R.skinSample, R.glyphs],
+    meta: { selector: '[data-axf-skin-preview]', address: 'desktop/view:skins' },
+  },
+  {
+    map: 'page', id: 'amberx.edit-landing', label: 'Changes to land', owner: SHELL, in: R.window,
+    parts: parts(['heading', 'Title', 'heading'], ['hint', 'What to do', 'text'], ['list', 'Logged changes', 'container'],
+      ['row', 'A logged change', 'container'], ['check', 'Land this one', 'checkbox'], ['when', 'Where and when', 'text']),
+    holds: [R.changesBar, R.tweakState],
+    meta: { selector: '[data-axf-matrix]', address: 'desktop/panel:{app}/view:changes' },
+  },
+  {
+    map: 'page', id: 'sandbox.status', label: 'Sandbox', owner: SANDBOX, in: R.app,
+    parts: parts(['heading', 'Sandbox', 'heading'], ['where', 'Sandbox or live', null, 'status'], ['note', 'What the sandbox is', 'note'],
+      ['branch', 'Copy from branch', 'text'], ['pending', 'Reset waiting', 'note'], ['last', 'Last reset', 'text'],
+      ['reset', 'Make a fresh test copy', 'button'], ['cancel', 'Cancel the reset', 'button'], ['open', 'Open the sandbox', 'link']),
+    holds: [R.sandboxReview, R.sandboxHistory, R.sandboxReviews],
+    meta: { selector: '[data-axf-plugin="sandbox"]', address: 'desktop/panel:devconsole/view:sandbox' },
+  },
+  {
+    map: 'page', id: 'sandbox.review', label: 'Build waiting for an answer', owner: SANDBOX, in: R.sandbox,
+    parts: parts(['heading', 'Build', 'heading'], ['changed', 'What changed', 'text'], ['proof', 'Proof it works', 'text'],
+      ['files', 'Files', 'text'], ['queued', 'Builds queued', null, 'status'], ['approve', 'Approve', 'button'], ['deny', 'Deny', 'button'],
+      ['note', 'Why it is denied', 'text-field'], ['empty', 'Nothing waiting', null, 'empty-state']),
+    meta: { selector: '[data-axf-plugin="sandbox"] [data-axf-review]', address: 'desktop/panel:devconsole/view:sandbox/section:review' },
+  },
+  {
+    map: 'page', id: 'sandbox.reviews', label: 'Builds approved and denied', owner: SANDBOX, in: R.sandbox,
+    parts: parts(['heading', 'Reviews', 'heading'], ['list', 'Reviews', 'table'], ['row', 'A review', 'table-row'], ['empty', 'None yet', null, 'empty-state']),
+    meta: { selector: '[data-axf-plugin="sandbox"] [data-axf-reviews]', address: 'desktop/panel:devconsole/view:sandbox/section:reviews' },
+  },
+  {
+    map: 'page', id: 'sandbox.history', label: 'Sandbox history', owner: SANDBOX, in: R.sandbox,
+    parts: parts(['heading', 'History', 'heading'], ['list', 'Resets', 'table'], ['row', 'A reset', 'table-row'], ['clear', 'Clear the history', 'button'],
+      ['empty', 'None yet', null, 'empty-state']),
+    meta: { selector: '[data-axf-plugin="sandbox"] [data-axf-history]', address: 'desktop/panel:devconsole/view:sandbox/section:history' },
+  },
+
+  /* ---------------- the settings page (every app's) ---------------- */
+  {
+    map: 'settings-page', id: 'amberx.app-settings', label: 'App settings', owner: SHELL, in: R.window,
+    parts: settingsParts(APP_SETTINGS_LAYOUT),
+    holds: [R.levelBar],
+    meta: { selector: '[data-axf-settings]', address: 'desktop/panel:{app}/tab:screen=settings', layout: APP_SETTINGS_LAYOUT },
+  },
+
+  /* ---------------- dialogs and pop-ups ---------------- */
+  {
+    map: 'dialog', id: 'amberx.skin-preview-sample', label: 'Sample dialog', owner: SHELL, in: R.skinPreview,
+    parts: parts(['heading', 'Title', 'heading'], ['body', 'Message', 'text'], ['close', 'Close', 'button'], ['primary', 'Primary action', 'button']),
+    holds: [R.glyphs],
+    meta: { selector: '.fx-dialog', address: 'desktop/view:skins/dialog:sample' },
+  },
+  {
+    map: 'popup', id: 'amberx.toast', label: 'What the shell said', owner: SHELL, in: R.app,
+    parts: parts(['text', 'Message', 'text']),
+    meta: { selector: '#amberx-toasts .fx-toast' },
+  },
+
+  /* ---------------- toolbars changed on their own ---------------- */
+  {
+    map: 'toolbar', id: 'amberx.dock', label: 'Dock', owner: SHELL, in: R.desktop,
+    parts: parts(['desktop', 'Desktop', 'button'], ['edit', 'Edit mode', 'button'], ['skins', 'Skins', 'button'],
+      ['separator', 'Separator', 'divider'], ['apps', 'Pinned and open apps', 'container'], ['app', 'An app', 'button']),
+    holds: [R.tileArt, R.dockDot],
+    meta: { selector: '#amberx-dock', address: 'desktop/toolbar:dock' },
+  },
+  {
+    map: 'toolbar', id: 'amberx.edit-bar', label: 'Edit bar', owner: SHELL, in: R.window,
+    parts: parts(['title', 'What is being edited', 'text'], ['layout', 'Where the navigation sits', 'segmented'], ['change', 'A change', 'button'],
+      ['name', 'New name', 'text-field'], ['hidden', 'Hidden pieces', 'button'], ['changes', 'Changes', 'button'], ['reset-all', 'Reset all', 'button'],
+      ['done', 'Done', 'button']),
+    meta: { selector: '[data-axf-edit-bar]', address: 'desktop/panel:{app}/toolbar:edit' },
+  },
+  {
+    map: 'toolbar', id: 'amberx.settings-level', label: 'Settings level', owner: SHELL, in: R.settings,
+    parts: parts(['level', 'A level', 'button']),
+    meta: { selector: '[data-axf-toolbar$="-settings-level"]', address: 'desktop/panel:{app}/tab:screen=settings/toolbar:level' },
+  },
+  {
+    map: 'toolbar', id: 'amberx.edit-changes', label: 'Changes bar', owner: SHELL, in: R.landing,
+    parts: parts(['checked', 'How many are checked', 'text'], ['check-all', 'Check all', 'button'], ['uncheck-all', 'Uncheck all', 'button'],
+      ['land', 'Land the checked ones', 'button'], ['cancel', 'Cancel', 'button'], ['close', 'Close', 'button']),
+    meta: { selector: '[data-axf-toolbar$="-changes"]' },
+  },
+  {
+    map: 'toolbar', id: 'amberx.skin-preview-bar', label: 'Skin preview bar', owner: SHELL, in: R.skinPreview,
+    parts: parts(['previous', 'Previous skin', 'button'], ['skin', 'The skin tried on', 'text'], ['next', 'Next skin', 'button'],
+      ['side', 'Light or dark', 'segmented'], ['use', 'Use this skin', 'button'], ['close', 'Close the preview', 'button']),
+    meta: { selector: '[data-axf-toolbar="skin-preview"]' },
+  },
+  {
+    map: 'toolbar', id: 'amberx.skin-preview-back', label: 'Leave the skin preview', owner: SHELL, in: R.skinPreview,
+    parts: parts(['back', 'Back to desktop', 'button']),
+    meta: { selector: '[data-axf-toolbar="skin-preview-back"]' },
+  },
+  {
+    map: 'toolbar', id: 'amberx.skin-preview-sample-bar', label: 'Sample toolbar', owner: SHELL, in: R.skinPreview,
+    parts: parts(['group', 'A group of choices', 'segmented'], ['button', 'A button', 'button']),
+    meta: { selector: '[data-axf-toolbar="skin-preview-sample"]' },
+  },
+
+  /* ---------------- icons and badges: always assets of their own ---------------- */
+  {
+    map: 'icon', id: 'amberx.tile-art', label: 'App tile', owner: SHELL, in: R.desktop,
+    meta: { selector: '.amberx-art', tones: ['accent', 'info', 'success', 'warning', 'danger', 'sea', 'ember', 'plum', 'system', 'offer'] },
+  },
+  {
+    map: 'icon', id: 'amberx.glyphs', label: 'Shell glyphs', owner: SHELL, in: R.app,
+    meta: { selector: '.fx-icon', glyphs: ['grid', 'home', 'settings', 'star', 'plus', 'x'] },
+  },
+  {
+    map: 'badge', id: 'amberx.dock-dot', label: 'Open app dot', owner: SHELL, in: R.dock,
+    meta: { selector: '.amberx-dock__dot' },
+  },
+  {
+    map: 'badge', id: 'amberx.tweak-state', label: 'Where a change stands', owner: SHELL, in: R.landing,
+    meta: { selector: '[data-axf-change] .fx-chip', states: ['logged', 'asked', 'running', 'ci', 'merged'] },
+  },
+]);
+
+const clone = (v) => JSON.parse(JSON.stringify(v));
+
+/** The console's assets as entries to register (fresh copies: changing one never changes this table). */
+export const consoleAssetEntries = () => ENTRIES.map(clone);
+
+/** The entry a ref names (`page:amberx.desktop`), or null. */
+export function consoleAsset(ref) {
+  const hit = ENTRIES.find((e) => assetRef(e.map, e.id) === ref);
+  return hit ? clone(hit) : null;
+}
+
+/**
+ * Register every console asset into `maps` (an asset-map@1 engine). Answers what register answered:
+ * `{ ok, problems }`; nothing is registered when it is not ok.
+ */
+export function registerConsoleAssets(maps) {
+  return maps.register(consoleAssetEntries());
+}
+
+/**
+ * The settings layout a settings-page asset carries (`meta.layout`), checked by the default settings interface's
+ * own rules (default-settings@1): sections with ids and labels, every known key once, a left-out key put back.
+ * Anything else falls back to APP_SETTINGS_LAYOUT, so a broken asset never leaves an app without its settings.
+ * `known` = the setting keys a port can draw.
+ */
+export function settingsLayoutOf(entry, known) {
+  return defaultSettingsLayoutOf(entry, known ?? DEFAULT_SETTINGS_KNOWN);
+}

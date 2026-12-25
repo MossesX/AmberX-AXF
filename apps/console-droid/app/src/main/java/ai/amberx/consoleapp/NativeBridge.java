@@ -27,12 +27,14 @@ final class NativeBridge {
     static volatile String currentUrl = "";
 
     private final Context app;
+    /** The page this bridge belongs to (every tab has its own): a screenshot is of this page and answers this page. */
+    private final WebView page;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
-    private NativeBridge(Context app) { this.app = app; }
+    private NativeBridge(Context app, WebView page) { this.app = app; this.page = page; }
 
     static void install(WebView web) {
-        web.addJavascriptInterface(new NativeBridge(web.getContext().getApplicationContext()), NAME);
+        web.addJavascriptInterface(new NativeBridge(web.getContext().getApplicationContext(), web), NAME);
     }
 
     /** Sends an event to the page: {@code window.addEventListener('axf-native', e => e.detail.type / e.detail.data)}. */
@@ -50,7 +52,7 @@ final class NativeBridge {
     @JavascriptInterface public String info() {
         if (!allowed()) return DENIED;
         return ok("\"shell\":\"console-droid\",\"version\":" + JSONObject.quote(BuildConfigInfo.version(app))
-            + ",\"features\":[\"overlay\",\"notifications\",\"mic\",\"permissions\",\"openUrl\",\"wake\",\"insets\",\"update\",\"device\",\"" + DialogRules.FEATURE + "\",\"" + TabRules.FEATURE + "\"]"
+            + ",\"features\":[\"overlay\",\"notifications\",\"mic\",\"permissions\",\"openUrl\",\"wake\",\"insets\",\"update\",\"device\",\"" + DialogRules.FEATURE + "\",\"" + TabRules.FEATURE + "\",\"" + ShotRules.FEATURE + "\"]"
             + ",\"device\":" + DeviceLink.stateJson());
     }
 
@@ -152,6 +154,26 @@ final class NativeBridge {
         java.util.concurrent.FutureTask<T> task = new java.util.concurrent.FutureTask<>(work);
         ui.post(task);
         try { return task.get(3, java.util.concurrent.TimeUnit.SECONDS); } catch (Exception e) { return null; }
+    }
+
+    // ---- screenshot ----
+    /**
+     * One picture of what this page shows right now ({@link ShotRules}): {@code {id, maxWidth}} in, {@code pending} out
+     * at once, then a {@code screenshot} event to this page with the PNG (base64) or why there is none. Only when a page
+     * asks, only for Brett's own pages, and nothing is written to the phone: the page that asked sends it to axHub.
+     */
+    @JavascriptInterface public String screenshot(String json) {
+        if (!allowed()) return DENIED;
+        String id = "";
+        int max = 0;
+        try {
+            JSONObject o = new JSONObject(json == null || json.trim().isEmpty() ? "{}" : json);
+            id = o.optString("id", "");
+            max = o.optInt("maxWidth", 0);
+        } catch (Exception e) { return fail("bad screenshot request: " + e.getMessage()); }
+        ShotRules.Request req = ShotRules.request(id, max);
+        ui.post(() -> ScreenShot.take(page, req));
+        return ShotRules.pending(req.id);
     }
 
     // ---- overlay ----

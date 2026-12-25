@@ -13,6 +13,9 @@
  *                       own controls and nothing else
  *   the way out       Back to desktop stays on screen however far the preview is scrolled; it, the dock's Desktop and
  *                       "show the desktop" all close the preview and give the desktop its icons back
+ *   the layout too      a skin changes how the settings page and the sample dialog are laid out, not only their colours
+ *                       (skin-layout@1: its `arrange` names their refs in the map of maps). `screen.arrange` gives both
+ *                       sides of the skin tried on, so a port lays them out from data, never from code
  *   Use this skin       picks it: the shell-wide skin in axHub's appearance@1 document (one row in Postgres, the
  *                       shell's part of the store). Back to the default takes the pick away again
  *
@@ -28,6 +31,9 @@ import { LOOK_DOC, shellLook, skinShips, type LookAssets, type LookMode } from '
 import { PRESET_SKINS } from './amberx-settings';
 import { SHELL_STORE_OWNER, ShellError, type AmberxShell, type ShellCommandSpec, type ShellContext, type ShellStore, type ShellStoreSource } from './amberx-shell';
 import { APPEARANCE_FRAME, mergeAppearance, normalizeAppearance } from './engines/appearance';
+import { CONSOLE_ASSET_REFS, type SettingsLayout } from './engines/console-assets.mjs';
+// @ts-ignore: a plain .mjs engine with no type declarations yet (its results are typed here: SkinArrangement)
+import { skinArrangeErrors, skinArrangement, skinSettingsArrangement } from './engines/skin-assets.mjs';
 
 export const SKIN_PREVIEW_FRAME = 'amberx-skin-preview@1';
 /** The shell's commands for the preview (registered as `amberx.<id>`). */
@@ -155,6 +161,37 @@ export const SKIN_SAMPLE_KINDS = Object.freeze(Object.keys(SKIN_SAMPLES) as Skin
 
 /* ================================================================== types */
 
+/** How one mapped asset is laid out under a skin (skin-layout@1). */
+export interface SkinArrangement {
+  $axf: 'skin-layout@1'; ref: string; scheme: '' | 'light' | 'dark';
+  /** every part of the asset, in the order it is drawn */
+  order: string[];
+  direction: 'column' | 'row'; align: 'stretch' | 'start' | 'center' | 'end' | 'between'; columns: number;
+  /** the skin changed it */
+  skinned: boolean;
+}
+/** The settings page and the sample dialog as a skin lays them out on one side. */
+export interface SkinScreenArrangement { settings: { layout: SettingsLayout; arrangement: SkinArrangement } | null; dialog: SkinArrangement | null; problems: string[] }
+/** The asset-map@1 engine the arrangement is read through (createFrameworkMaps + registerConsoleAssets). */
+export interface SkinMaps { resolve(ref: string): unknown; has(ref: string): boolean; types(): Array<{ id: string }> }
+
+/** The mapped assets the preview lays out from the skin: the settings page every app has, and the sample dialog. */
+export const SKIN_ARRANGED = Object.freeze({ settings: CONSOLE_ASSET_REFS.settings, dialog: CONSOLE_ASSET_REFS.skinSample });
+
+/**
+ * How a skin lays out the settings page and the sample dialog on one side (light or dark), read through the map of
+ * maps. `skin` = the skin asset (its `data.arrange`); `problems` = what in it names nothing the maps list (that part
+ * is ignored, the rest still applies).
+ */
+export function skinScreenArrangement(maps: SkinMaps, skin: { data?: Record<string, unknown> } | null | undefined, scheme: 'light' | 'dark' | ''): SkinScreenArrangement {
+  const s = skin ?? {};
+  return {
+    settings: skinSettingsArrangement(maps, s, SKIN_ARRANGED.settings, scheme) as SkinScreenArrangement['settings'],
+    dialog: skinArrangement(maps, s, SKIN_ARRANGED.dialog, scheme) as SkinArrangement | null,
+    problems: skinArrangeErrors(maps, s) as string[],
+  };
+}
+
 /** Something on the preview that is pressed: the registered command it runs, and where it is addressed. */
 export interface SkinAction { id: string; label: string; hint?: string; command: string; args: Record<string, unknown>; address: string }
 export interface SkinOption extends SkinAction { on: boolean }
@@ -188,6 +225,8 @@ export interface SkinPreviewScreen {
   dialog: SkinOption;
   /** what a specimen button runs (it says what was pressed; nothing changes) */
   press: SkinAction;
+  /** how the skin tried on lays out the settings page and the sample dialog, both sides; null = no maps handed in */
+  arrange: { light: SkinScreenArrangement; dark: SkinScreenArrangement } | null;
 }
 
 export interface SkinPreviewView {
@@ -218,7 +257,7 @@ export interface SkinPreview {
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const command = (id: string) => `amberx.${id}`;
 
-export function createSkinPreview(o: { shell: AmberxShell; assets?: LookAssets; presets?: readonly string[]; store?: ShellStoreSource; now?: () => string }): SkinPreview {
+export function createSkinPreview(o: { shell: AmberxShell; assets?: LookAssets; presets?: readonly string[]; store?: ShellStoreSource; now?: () => string; maps?: SkinMaps }): SkinPreview {
   const { shell } = o;
   const { cleanPhrase } = shell.engines.get('console-control-voice');
   const now = o.now ?? (() => new Date().toISOString());
@@ -322,6 +361,10 @@ export function createSkinPreview(o: { shell: AmberxShell; assets?: LookAssets; 
       menus: SKIN_SAMPLES.menus.items.map((m) => ({ id: m.id, label: m.label, on: m.id === menu, command: command(SKIN_COMMANDS.menu), args: { menu: m.id === menu ? '' : m.id }, address: skinSampleAddress('menu', m.id) })),
       dialog: { id: 'dialog', label: dialog ? 'Close the dialog' : 'Open it as a dialog', hint: 'The sample dialog, over the screen the way a real one opens', on: dialog, command: command(SKIN_COMMANDS.dialog), args: { open: !dialog }, address: skinButtonAddress('dialog') },
       press: action('press', 'Press a sample', SKIN_COMMANDS.press, {}),
+      arrange: o.maps && o.assets ? (() => {
+        const asset = o.assets!('skin', s.id);
+        return { light: skinScreenArrangement(o.maps!, asset, 'light'), dark: skinScreenArrangement(o.maps!, asset, 'dark') };
+      })() : null,
     };
   };
 
