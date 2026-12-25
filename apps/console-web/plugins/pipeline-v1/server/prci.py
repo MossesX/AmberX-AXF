@@ -43,6 +43,9 @@ CONFLICT_RE = re.compile(r"conflict|not mergeable", re.I)
 BODY_MAX = 60000  # GitHub refuses a PR description over 65536 characters; every body is cut safely below it
 FILES_MAX = 100  # a fix PR lists this many touched files, then says how many more
 CUT_NOTE = "\n\n… (cut: the full text is over GitHub's limit for a PR description)\n"
+SHORT_MAX = 2000  # the short description create_pr retries with when GitHub still says the body is too long
+SHORT_NOTE = "\n\n… (short description: GitHub refused the full one as too long)\n"
+TOO_LONG_RE = re.compile(r"body is too long|too long \(maximum is \d+ characters\)", re.I)
 
 
 class GitHubTrouble(RuntimeError):
@@ -135,16 +138,29 @@ def file_lines(touches: list[str], limit: int = FILES_MAX) -> list[str]:
     return lines
 
 
+def short_body(text: str, limit: int = SHORT_MAX) -> str:
+    """A short description for a PR whose full one GitHub refused as too long: the start of `text`, cut at a line end,
+    with a line saying so. Never longer than `limit` characters."""
+    head = text[:max(0, limit - len(SHORT_NOTE))]
+    nl = head.rfind("\n")
+    if nl > 0:
+        head = head[:nl]
+    return head.rstrip() + SHORT_NOTE
+
+
 def create_pr(branch: str, base: str, title: str, body_file: Path, cwd: Path) -> tuple[int, str, bool]:
     """`gh pr create` once; when it fails, the open PR for the branch (one that already exists, or one GitHub made while
     the answer was lost) is kept instead. Returns (number, url, created). Raises the create's own error when there is
-    none. The body file is cut below GitHub's limit first (cap_body), whoever wrote it."""
+    none. The body file is cut below GitHub's limit first (cap_body), whoever wrote it. When GitHub still refuses the
+    body as too long (it counts differently from us), the create is tried once more in the same call with a short
+    description (short_body) instead of failing the same way every pass; that second answer is final."""
     body = body_file.read_text()
     capped = cap_body(body)
     if capped != body:
         body_file.write_text(capped)
+    argv = [gh(), "pr", "create", "--head", branch, "--base", base, "--title", title, "--body-file", str(body_file)]
     try:
-        url = _run([gh(), "pr", "create", "--head", branch, "--base", base, "--title", title, "--body-file", str(body_file)], cwd).splitlines()[-1].strip()
+        url = _run(argv, cwd).splitlines()[-1].strip()
     except GitHubTrouble as e:
         try:
             found = find_pr(branch, base, cwd)
@@ -152,7 +168,10 @@ def create_pr(branch: str, base: str, title: str, body_file: Path, cwd: Path) ->
             found = None
         if found:
             return found[0], found[1], False
-        raise e
+        if not TOO_LONG_RE.search(str(e)):
+            raise e
+        body_file.write_text(short_body(capped))
+        url = _run(argv, cwd).splitlines()[-1].strip()  # once: a second refusal is raised as it is
     m = PR_RE.search(url)
     if not m:
         raise GitHubTrouble(f"gh pr create answered no PR url: {url[:200]}", "gh")
