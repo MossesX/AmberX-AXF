@@ -48,7 +48,7 @@ export type ProposalKind = (typeof PROPOSAL_KINDS)[number];
 export type ProposalState = (typeof PROPOSAL_STATES)[number];
 
 /** A rule as it was at one moment: what a version is made of. */
-export interface RuleSnap { id: string; owner: string; kind: string; title: string; text: string; why: string; appliesTo: string[]; state: RuleState; order: number; checks: string[]; value: unknown }
+export interface RuleSnap { id: string; owner: string; kind: string; title: string; text: string; why: string; appliesTo: string[]; state: RuleState; order: number; checks: string[]; value: unknown; good: string; bad: string; fix: string }
 export interface HistoryEntry { n: number; rule: string; title: string; action: HistoryAction; by: string; at: string; before: RuleSnap | null; after: RuleSnap | null; fields: string[]; undone?: boolean; note?: string }
 export interface RuleVersion { v: number; at: string; by: string; action: HistoryAction | 'first'; snap: RuleSnap; current: boolean }
 export interface DiffPart { t: 'same' | 'gone' | 'new'; text: string }
@@ -74,12 +74,13 @@ const text = (v: unknown, max = 400): string => (typeof v === 'string' ? v : v =
 const bad = (message: string): never => { throw new RulesError('invalid', message); };
 const refuse = (message: string): never => { throw new RulesError('refused', message); };
 
-/** A rule as a version keeps it. */
+/** A rule as a version keeps it. A version kept before a rule had its examples and its fix reads as one with none. */
 export function snapOf(r: RuleRow | RuleSnap): RuleSnap {
-  return { id: r.id, owner: r.owner, kind: r.kind, title: r.title, text: r.text, why: r.why, appliesTo: [...r.appliesTo], state: r.state, order: r.order, checks: [...r.checks], value: r.value ?? null };
+  return { id: r.id, owner: r.owner, kind: r.kind, title: r.title, text: r.text, why: r.why, appliesTo: [...r.appliesTo], state: r.state, order: r.order, checks: [...r.checks], value: r.value ?? null,
+    good: r.good ?? '', bad: r.bad ?? '', fix: r.fix ?? '' };
 }
 
-const WORD_FIELDS = new Set(['title', 'text', 'why']);
+const WORD_FIELDS = new Set(['title', 'text', 'why', 'good', 'bad', 'fix']);
 
 /** Two texts word by word: what stayed, what went, what is new. */
 export function diffWords(a: string, b: string): DiffPart[] {
@@ -101,7 +102,8 @@ export function diffWords(a: string, b: string): DiffPart[] {
 }
 
 /** The fields in which two versions differ; texts carry their differences word by word. */
-export function diffSnaps(a: RuleSnap | null, b: RuleSnap | null): FieldDiff[] {
+export function diffSnaps(a0: RuleSnap | null, b0: RuleSnap | null): FieldDiff[] {
+  const a = a0 ? snapOf(a0) : null; const b = b0 ? snapOf(b0) : null;
   const out: FieldDiff[] = [];
   for (const f of [...RULE_FIELDS, 'order'] as const) {
     const va = a ? a[f] : null; const vb = b ? b[f] : null;
@@ -300,7 +302,8 @@ export function importLook(doc: unknown, rows: readonly RuleRow[]): ImportLook {
     const state = (RULE_STATES as readonly unknown[]).includes(raw.state) ? (raw.state as RuleState) : cur?.state ?? 'watch';
     const snap: RuleSnap = { id: raw.id, owner, kind: raw.kind === 'gate' ? 'gate' : cur?.kind ?? 'rule', title: raw.title.trim(), text: raw.text, why: typeof raw.why === 'string' ? raw.why : cur?.why ?? '',
       appliesTo: scopesOf(raw.appliesTo ?? cur?.appliesTo), state, order: Number.isInteger(raw.order) && (raw.order as number) > 0 ? (raw.order as number) : cur?.order ?? 0,
-      checks: Array.isArray(raw.checks) ? raw.checks.filter((c): c is string => typeof c === 'string' && !!c) : cur?.checks ?? [], value: raw.value === undefined ? cur?.value ?? null : raw.value };
+      checks: Array.isArray(raw.checks) ? raw.checks.filter((c): c is string => typeof c === 'string' && !!c) : cur?.checks ?? [], value: raw.value === undefined ? cur?.value ?? null : raw.value,
+      good: typeof raw.good === 'string' ? raw.good : cur?.good ?? '', bad: typeof raw.bad === 'string' ? raw.bad : cur?.bad ?? '', fix: typeof raw.fix === 'string' ? raw.fix : cur?.fix ?? '' };
     if (!cur) { out.add.push(snap); return; }
     // a file moves no rule: where it stands in the list is his to say here
     const fields = diffSnaps(snapOf(cur), { ...snap, order: cur.order });
@@ -411,15 +414,16 @@ export function createRulesBook(o: { db: RulesDb; store: RulesStore; now?: () =>
   }
 
   /** make a rule be exactly a version (null = gone), through the store */
-  async function putBack(by: RulesBy, id: string, target: RuleSnap | null): Promise<void> {
+  async function putBack(by: RulesBy, id: string, target0: RuleSnap | null): Promise<void> {
     let cur = await store.get(id);
+    const target = target0 ? snapOf(target0) : null;
     if (!target) { if (cur) await drop(by, id); return; }
     // a rule that comes back takes its place again, and the rest make room: the list was closed up when it went
     const back = !cur;
     if (!cur) {
       try { await store.restore(by, id); } catch (e) {
         if (!(e instanceof RulesError) || e.code !== 'not_found') throw e;
-        await store.add(by, { id, owner: target.owner, kind: target.kind, title: target.title, text: target.text, why: target.why, appliesTo: target.appliesTo, state: target.state, checks: target.checks, value: target.value });
+        await store.add(by, { id, owner: target.owner, kind: target.kind, title: target.title, text: target.text, why: target.why, appliesTo: target.appliesTo, state: target.state, checks: target.checks, value: target.value, good: target.good, bad: target.bad, fix: target.fix });
       }
       cur = await need(id);
     }
@@ -472,7 +476,7 @@ export function createRulesBook(o: { db: RulesDb; store: RulesStore; now?: () =>
       const title = `Copy of ${src.title}`.slice(0, 200);
       const nid = ruleIdFor(`${src.id}-copy`, new Set(rows.map((r) => r.id)));
       // a copy starts off: the same words twice in force would be two rules saying one thing
-      const made = await recorded(by, 'copied', nid, () => store.add(by, { id: nid, owner: src.owner, kind: src.kind, title, text: src.text, why: src.why, appliesTo: src.appliesTo, state: 'off', checks: [], value: src.value }), `a copy of ${src.id}`);
+      const made = await recorded(by, 'copied', nid, () => store.add(by, { id: nid, owner: src.owner, kind: src.kind, title, text: src.text, why: src.why, appliesTo: src.appliesTo, state: 'off', checks: [], value: src.value, good: src.good, bad: src.bad, fix: src.fix }), `a copy of ${src.id}`);
       // right under the one it was copied from
       return (await store.move(by, made.id, src.order + 1)).find((r) => r.id === made.id) ?? made;
     },
@@ -627,7 +631,7 @@ export function createRulesBook(o: { db: RulesDb; store: RulesStore; now?: () =>
       if (!apply || look.problems.length) return { ...look, applied: false };
       brett(by, 'brings rules in');
       for (const s of look.add) {
-        await recorded(by, 'imported', s.id, () => store.add(by, { id: s.id, owner: s.owner, kind: s.kind, title: s.title, text: s.text, why: s.why, appliesTo: s.appliesTo, state: s.state, checks: s.checks, value: s.value, from: 'an imported file' }));
+        await recorded(by, 'imported', s.id, () => store.add(by, { id: s.id, owner: s.owner, kind: s.kind, title: s.title, text: s.text, why: s.why, appliesTo: s.appliesTo, state: s.state, checks: s.checks, value: s.value, good: s.good, bad: s.bad, fix: s.fix, from: 'an imported file' }));
       }
       for (const c of look.change) {
         const patch = Object.fromEntries(c.fields.filter((f) => f.field !== 'order').map((f) => [f.field, f.b]));

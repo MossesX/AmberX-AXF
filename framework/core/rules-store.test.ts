@@ -283,6 +283,26 @@ check('a reader behind the door gets the defaults', (await client.slice({ owner:
 down = false;
 check('back up: the store again, the change not made', (await store.slice({ owner: 'pipeline' })).source === 'store' && (await store.get('pipeline-fix-cap'))!.state === 'on');
 
+/* ------------------------------------------------------------------ a good and a bad example, and how to fix it */
+
+const exId = defaults.find((r) => r.owner === 'framework')!.id;
+check('every row has a good example, a bad example and a fix, empty until somebody writes one', defaults.every((r) => r.good === '' && r.bad === '' && r.fix === '' && r.shipped?.good === ''));
+const exBefore = (await store.slice({ owner: 'framework', kind: 'rule', state: 'any' })).version;
+const withEx = await store.change(BRETT, exId, { good: 'A framework Button.', bad: 'A hand-made button.', fix: 'Use the framework Button.' });
+check('they are fields like the rest: changed by Brett, marked as his, and the version moves', withEx.good === 'A framework Button.' && withEx.fix === 'Use the framework Button.' && ['good', 'bad', 'fix'].every((f) => withEx.edited.includes(f as never)) && (await store.slice({ owner: 'framework', kind: 'rule', state: 'any' })).version !== exBefore);
+check('an example is text', (await codeOf(() => store.change(BRETT, exId, { good: 7 as never }))) === 'invalid' && (await codeOf(() => store.change(READER, exId, { fix: 'x' }))) === 'refused');
+// a row saved before a rule had these: it reads as a rule with none, and can be changed like any other
+const oldId = defaults.filter((r) => r.owner === 'framework')[1]!.id;
+const oldRow = { ...(await db.table(RULES_OWNER, RULES_TABLE).get(oldId)) as Record<string, unknown> };
+delete oldRow.good; delete oldRow.bad; delete oldRow.fix;
+oldRow.shipped = Object.fromEntries(Object.entries(oldRow.shipped as Record<string, unknown>).filter(([k]) => !['good', 'bad', 'fix'].includes(k)));
+await db.table(RULES_OWNER, RULES_TABLE).put(oldId, oldRow);
+const store3 = createRulesStore({ db, defaults, now, cacheMs: 0 });
+const oldRead = await store3.get(oldId);
+check('a row saved before they existed reads with none, and is not taken for a changed one', oldRead?.good === '' && oldRead.fix === '' && oldRead.shipped?.bad === '' && !(await store3.seed()).kept.some((k) => k.id === oldId) && !(await store3.get(oldId))!.edited.some((f) => ['good', 'bad', 'fix'].includes(f)));
+check('and takes one like any other', (await store3.change(BRETT, oldId, { fix: 'Do it the framework way.' })).fix === 'Do it the framework way.');
+await store.reset(BRETT, exId); await store3.reset(BRETT, oldId);
+
 /* ------------------------------------------------------------------ nothing is kept anywhere else */
 
 for (const f of ['./rules-store.ts', './rules-api.ts']) {

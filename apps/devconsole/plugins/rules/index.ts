@@ -20,6 +20,12 @@
  *   views      views, view.save, view.delete (its own table on axHub)
  *   filters    search as it is typed, the filters with what each would leave, a chip per filter in use (all on `open`);
  *              by voice: filter.by, filter.off (one off), filter.clear (all off)
+ *   the opened rule   show (in this order: its name, state and switch; what it says; why; a good and a bad example;
+ *              how to fix it; its checks and how each did last; the builds that passed or broke it, each with its
+ *              link; who changed what and when), next / previous (through the list as it is shown), compare (two
+ *              versions side by side, the differences marked) and revert from there, edit in place (edit, edit.type,
+ *              edit.save, edit.cancel, edit.stay): what a build will read follows as it is typed, and leaving with
+ *              changes that are not saved is asked first
  *   rows       on each row its switch and its menu (also on right-click and hold-down); tick rows (select, unselect,
  *              select.all, select.none) and On / Watch / Off them together (selected.on, .watch, .off); drag to
  *              reorder is `move`; two row heights (rows.height)
@@ -34,7 +40,7 @@ import type { PluginContext, PluginModule, PluginRun } from '../../../../framewo
 type Json = Record<string, unknown>;
 interface Tally { passed: number; broke: number; wouldBreak: number; last: string | null; lastAt: string; lastBuild: string }
 interface Rule {
-  id: string; owner: string; kind: string; title: string; text: string; why: string; appliesTo: string[]; state: 'on' | 'watch' | 'off'; order: number;
+  id: string; owner: string; kind: string; title: string; text: string; why: string; good?: string; bad?: string; fix?: string; appliesTo: string[]; state: 'on' | 'watch' | 'off'; order: number;
   checks: string[]; source: string; edited: string[]; changedBy: string; changedAt: string; stateLabel: string; checked: boolean; protects: string; tally: Tally | null;
 }
 interface Listing { source: string; version: string; reason?: string; total: number; rules: Rule[]; counts: Record<string, Record<string, number>>; leaves?: Record<string, Record<string, number>>; also?: number[]; summary: Json & { line: string }; states: Record<string, { label: string; does: string }> }
@@ -66,7 +72,7 @@ const appliesWords = (r: Pick<Rule, 'appliesTo'>): string => r.appliesTo.map((s)
 /* What the running plugin remembers between two presses; none of it is data: a rule read back and not saved yet, a
    change waiting for "yes", and the filter last shown (so "save this view" knows which). Gone on a restart. */
 let draft: { rule: Json; at: number } | null = null;
-let pending: { command: 'off' | 'remove' | 'selected.off'; id: string; at: number } | null = null;
+let pending: { command: 'off' | 'remove' | 'selected.off' | 'edit.cancel'; id: string; at: number } | null = null;
 let lastFilter: Filter = {};
 let warned: { version: string; list: Json[] } | null = null;
 
@@ -409,22 +415,375 @@ const find: PluginRun = async (args, ctx) => {
   return open({ ...args, words: undefined, search }, ctx);
 };
 
+/* ------------------------------------------------------------------ the opened rule */
+
+/*
+ * The opened rule, top to bottom: its name, state and switch; what it says; why; a good and a bad example; how to fix
+ * it; its checks and how each did last; the builds that passed or broke it; who changed what and when. Two versions
+ * can be put side by side, and an older one restored. It is edited in place: the changes are kept here while they are
+ * typed (and on axHub, so a restart or a lost connection loses nothing), what a build will read follows them, and
+ * going anywhere else with changes that are not saved is asked first.
+ */
+interface Fields { title: string; text: string; why: string; good: string; bad: string; fix: string; appliesTo: string[] }
+type TextField = 'title' | 'text' | 'why' | 'good' | 'bad' | 'fix';
+interface Version { v: number; at: string; by: string; action: string; snap: Json; current: boolean }
+interface Result { n: number; result: string; build: string; check: string; note: string; url: string; at: string }
+const TEXT_FIELDS: readonly TextField[] = Object.freeze(['title', 'text', 'why', 'good', 'bad', 'fix']);
+const TITLE_MAX = 200;
+const TEXT_MAX = 20000;
+const PARTS: ReadonlyArray<{ id: TextField; label: string; hint: string; empty: string; lines: number }> = Object.freeze([
+  { id: 'text', label: 'What it says', hint: 'In plain words: what a build must do.', empty: '', lines: 5 },
+  { id: 'why', label: 'Why', hint: 'What goes wrong without it.', empty: 'No reason is written down yet.', lines: 3 },
+  { id: 'good', label: 'Good example', hint: 'Something that keeps the rule.', empty: 'No good example yet.', lines: 3 },
+  { id: 'bad', label: 'Bad example', hint: 'Something that breaks it.', empty: 'No bad example yet.', lines: 3 },
+  { id: 'fix', label: 'How to fix it', hint: 'What to do when a build breaks it.', empty: 'No fix is written down yet.', lines: 3 },
+]);
+const FIELD_LABEL: Readonly<Record<string, string>> = Object.freeze({ title: 'Name', text: 'What it says', why: 'Why', good: 'Good example', bad: 'Bad example', fix: 'How to fix it', appliesTo: 'Applies to', state: 'State', checks: 'Checks', kind: 'Kind', value: 'Value', order: 'Place in the list' });
+const DIFF_FIELDS = Object.freeze(['title', 'text', 'why', 'good', 'bad', 'fix', 'appliesTo', 'state', 'checks', 'kind', 'value', 'order']);
+const DRAFTS = 'drafts';
+
+/** The rule being edited: what it was when editing began, and what is typed now. Kept on axHub too while it differs. */
+let editing: { id: string; number: number; base: Fields; fields: Fields; leaving: { command: string; args: Json } | null } | null = null;
+/** The two versions side by side in the opened rule (not data: gone on a restart). */
+let comparing: { id: string; a: number; b: number } | null = null;
+/** The rules with changes kept on axHub that were never saved; read once. */
+let draftIds: Set<string> | null = null;
+
+const fieldsOf = (r: Rule): Fields => ({ title: r.title, text: r.text, why: r.why ?? '', good: r.good ?? '', bad: r.bad ?? '', fix: r.fix ?? '', appliesTo: [...r.appliesTo] });
+const sameList = (a: readonly string[], b: readonly string[]): boolean => [...a].sort().join(',') === [...b].sort().join(',');
+/** The fields in which what is typed differs from a rule (a name is kept without the spaces around it). */
+const changedOf = (f: Fields, from: Fields): string[] => [...TEXT_FIELDS.filter((k) => (k === 'title' ? f.title.trim() : f[k]) !== from[k]), ...(sameList(f.appliesTo, from.appliesTo) ? [] : ['appliesTo'])];
+const labelsOf = (fields: readonly string[]): string => fields.map((f) => (FIELD_LABEL[f] ?? f).toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1');
+function problemsOf(f: Fields): string[] {
+  const out: string[] = [];
+  if (!f.title.trim()) out.push('A rule needs a name.');
+  if (f.title.trim().length > TITLE_MAX) out.push(`The name is at most ${TITLE_MAX} characters.`);
+  if (!f.text.trim()) out.push('A rule needs what it says.');
+  for (const p of PARTS) if (f[p.id].length > TEXT_MAX) out.push(`${p.label} is too long (at most ${TEXT_MAX} characters).`);
+  return out;
+}
+
+async function draftsOf(ctx: PluginContext): Promise<Set<string>> {
+  if (!draftIds) { try { draftIds = new Set(await ctx.table(DRAFTS).rows()); } catch { return new Set(); } }
+  return draftIds;
+}
+/** Keep what is typed on axHub while it differs from the rule; with nothing changed there is nothing to keep. */
+async function keepDraft(ctx: PluginContext): Promise<void> {
+  const e = editing;
+  if (!e) return;
+  const ids = await draftsOf(ctx);
+  try {
+    if (changedOf(e.fields, e.base).length) { await ctx.table(DRAFTS).put(e.id, { fields: e.fields, at: new Date().toISOString() }); ids.add(e.id); }
+    else if (ids.has(e.id)) { await ctx.table(DRAFTS).delete(e.id); ids.delete(e.id); }
+  } catch { /* axHub is away: what is typed is still kept here while the plugin runs */ }
+}
+async function dropDraft(ctx: PluginContext, id: string): Promise<void> {
+  const ids = await draftsOf(ctx);
+  if (!ids.has(id)) return;
+  try { await ctx.table(DRAFTS).delete(id); ids.delete(id); } catch { /* it is offered again the next time the rule is edited */ }
+}
+async function draftOn(ctx: PluginContext, id: string): Promise<Fields | null> {
+  if (!(await draftsOf(ctx)).has(id)) return null;
+  try {
+    const v = await ctx.table(DRAFTS).get(id);
+    const f = isObj(v) && isObj(v.fields) ? v.fields : null;
+    if (!f) return null;
+    return { title: str(f.title), text: String(f.text ?? ''), why: String(f.why ?? ''), good: String(f.good ?? ''), bad: String(f.bad ?? ''), fix: String(f.fix ?? ''), appliesTo: Array.isArray(f.appliesTo) && f.appliesTo.length ? f.appliesTo.map(String) : ['all'] };
+  } catch { return null; }
+}
+
+/**
+ * Going somewhere else while a rule has changes that are not saved: nothing moves, and the question is put in the
+ * opened rule (save and go on, discard and go on, keep editing). Editing with nothing changed just ends.
+ */
+function holds(command: string, args: Json, to?: string): Json | null {
+  const e = editing;
+  if (!e || (to !== undefined && to === e.id)) return null;
+  const changed = changedOf(e.fields, e.base);
+  if (!changed.length) { editing = null; return null; }
+  e.leaving = { command, args };
+  return { needsConfirm: true, unsaved: e.id, changed, said: `Rule ${e.number} has changes that are not saved (${labelsOf(changed)}). Say "save the changes" or "discard the changes" first.` };
+}
+
+/** The rules before and after one, through the list as it is shown (its search and filters); else through its owner's list. */
+function neighboursOf(id: string, shownRows: ReadonlyArray<{ id: string; order?: number; number?: number; title: string }> | null, all: Listing) {
+  const rule = all.rules.find((r) => r.id === id);
+  const inShown = shownRows?.some((r) => r.id === id) ?? false;
+  type Near = { id: string; order?: number; number?: number; title: string };
+  const list: readonly Near[] = inShown ? shownRows! : all.rules.filter((r) => r.owner === rule?.owner);
+  const at = list.findIndex((r) => r.id === id);
+  const go = (r: Near | undefined, word: string) => (r ? { id: r.id, number: r.order ?? r.number, title: r.title, command: 'show', args: { id: r.id }, label: `${word} rule: ${r.order ?? r.number}, ${r.title}` } : null);
+  return { previous: go(list[at - 1], 'Previous'), next: go(list[at + 1], 'Next'), at: at + 1, of: list.length, words: `${at + 1} of ${list.length}${inShown && shownRows!.length !== all.total ? ' in this list' : ''}` };
+}
+
+const flat = (v: unknown): string => JSON.stringify(v ?? '');
+const diffOf = (a: Json, b: Json): string[] => DIFF_FIELDS.filter((f) => flat(a[f]) !== flat(b[f]));
+/** A value of a rule in words, for a comparison. */
+function valueWords(field: string, v: unknown, states?: Listing['states']): string {
+  if (field === 'appliesTo') return Array.isArray(v) ? cap(v.map((x) => SCOPES[String(x)] ?? String(x)).join(', ')) : '';
+  if (field === 'state') return states?.[String(v)]?.label ?? cap(String(v ?? ''));
+  if (field === 'checks') return Array.isArray(v) && v.length ? v.join(', ') : 'No check';
+  if (field === 'kind') return cap(String(v ?? ''));
+  if (field === 'value') return v === null || v === undefined ? '' : JSON.stringify(v);
+  return v === null || v === undefined ? '' : String(v);
+}
+/** One version in words: who did what. */
+function versionWords(v: Version, fields: readonly string[], states?: Listing['states']): string {
+  if (v.action === 'first') return v.by === 'framework' ? 'Shipped with the framework' : v.by ? `${v.by} wrote it` : 'As it was first written';
+  const who = v.by || 'Someone';
+  const what = fields.length ? labelsOf(fields) : '';
+  switch (v.action) {
+    case 'added': return `${who} wrote it`;
+    case 'copied': return `${who} made it as a copy`;
+    case 'state': return `${who} set it to ${valueWords('state', v.snap.state, states)}`;
+    case 'moved': return `${who} moved it to place ${String(v.snap.order)}`;
+    case 'removed': return `${who} deleted it`;
+    case 'restored': return `${who} brought it back`;
+    case 'reset': return `${who} put it back on its default${what ? ` (${what})` : ''}`;
+    case 'reverted': return `${who} went back to an older version${what ? ` (${what})` : ''}`;
+    case 'imported': return `${who} brought it in from a file${what ? ` (${what})` : ''}`;
+    case 'accepted': return `${who} accepted a proposal${what ? ` (${what})` : ''}`;
+    case 'undone': return `${who} took a change back${what ? ` (${what})` : ''}`;
+    default: return `${who} changed ${what || 'it'}`;
+  }
+}
+const versionLabel = (v: Version): string => `Version ${v.v}${v.current ? ' (now)' : ''}`;
+
+/** The opened rule as the screen draws it and as it is read out. */
+async function detailOf(ctx: PluginContext, d: { source: string; rule: Rule; versions: Json[]; results: Json[]; warnings: Json[] }, history: Json[], all: Listing, shownRows: ReadonlyArray<{ id: string; number?: number; order?: number; title: string }> | null) {
+  const r = d.rule;
+  const readOnly = d.source !== 'store';
+  const t = r.tally;
+  const states = all.states;
+  const id = { id: r.id };
+  const ask = !readOnly && (await asksAbout(ctx, [r])).length > 0;
+  const offAsks = `Rule ${r.order} protects ${r.protects}: turned off, nothing protects that any more.`;
+  const now = fieldsOf(r);
+  const versions = d.versions as unknown as Version[];
+  const results = d.results as unknown as Result[];
+  const cur = versions.find((v) => v.current) ?? versions[versions.length - 1];
+  const e = editing && editing.id === r.id ? editing : null;
+  const dirty = e ? changedOf(e.fields, now) : [];
+  const busy = dirty.length > 0;
+
+  // two versions side by side; one that is gone (the rule was deleted and written again) closes the comparison
+  let compare: Json | null = null;
+  if (comparing && comparing.id === r.id) {
+    try {
+      const c = await door<{ a: Version; b: Version; fields: Array<{ field: string; a: unknown; b: unknown; parts?: Json[] }> }>(ctx, 'compare', { id: r.id, a: comparing.a, b: comparing.b });
+      const side = (v: Version) => ({ v: v.v, label: versionLabel(v), at: v.at, by: v.by, current: v.current });
+      compare = {
+        a: side(c.a), b: side(c.b),
+        versions: versions.map((v) => ({ v: v.v, label: `${versionLabel(v)}${v.at ? `, ${when(v.at)}` : ''}` })),
+        fields: c.fields.map((f) => ({ field: f.field, label: FIELD_LABEL[f.field] ?? f.field, a: valueWords(f.field, f.a, states), b: valueWords(f.field, f.b, states), parts: f.parts ?? null })),
+        same: DIFF_FIELDS.length - c.fields.length,
+        words: c.fields.length ? `${count(c.fields.length, 'difference')} between version ${c.a.v} and version ${c.b.v}: ${labelsOf(c.fields.map((f) => f.field))}.` : `Version ${c.a.v} and version ${c.b.v} are the same.`,
+        pick: { command: 'compare', args: id },
+        close: { command: 'compare.close', args: {}, label: 'Close the comparison' },
+        restore: readOnly || busy ? [] : [c.a, c.b].filter((v) => !v.current).map((v) => ({ v: v.v, command: 'revert', args: { id: r.id, v: v.v }, label: `Restore version ${v.v}`, confirm: `Put rule ${r.order} back as it was in version ${v.v}? Undo takes it back.` })),
+      };
+    } catch { comparing = null; }
+  }
+
+  return {
+    rule: { ...rowOf(r), text: r.text, why: r.why, good: now.good, bad: now.bad, fix: now.fix, checks: r.checks, source: r.source, edited: r.edited, tally: t },
+    // 1. its name, state and switch
+    state: {
+      value: r.state, label: r.stateLabel, does: states[r.state]?.does ?? '',
+      options: STATES.map((s) => ({ id: s, label: states[s]?.label ?? cap(s), does: states[s]?.does ?? '', on: r.state === s, command: s, args: id, disabled: readOnly || r.state === s, ...(s === 'off' && ask ? { confirm: offAsks } : {}) })),
+    },
+    toggle: readOnly ? null : switchOf(r, ask),
+    // 2 to 5. what it says, why, a good and a bad example, how to fix it
+    sections: PARTS.map((p) => ({ id: p.id, label: p.label, text: now[p.id], empty: p.empty, hint: p.hint, lines: p.lines })),
+    // exactly what a build is given
+    reads: `${r.title}: ${r.text}`,
+    readsNote: r.state === 'on' ? 'A build is given the name and what it says. Why, the examples and the fix are for people.' : `It is ${r.state === 'watch' ? 'on Watch' : 'off'}, so a build is not given it until it is on.`,
+    // 6. its checks and how each did last
+    checks: r.checks.map((c) => {
+      const last = results.find((x) => x.check === c);
+      return { id: c, last: last?.result ?? null, lastLabel: last ? RESULT_WORDS[last.result] ?? last.result : readOnly ? 'Not known' : 'No result yet', at: last?.at ?? '', build: last?.build ?? '', url: last?.url ?? '' };
+    }),
+    checksNote: r.checks.length ? '' : r.kind === 'gate' ? 'A gate is enforced by the code that reads it: no separate check reports on it.' : 'Words only: nothing checks this rule, so a build can break it and nobody is told.',
+    // 7. the builds that passed it, broke it or would have, newest first, each with its link when it gave one
+    timeline: {
+      items: results.map((x) => ({ n: x.n, result: x.result, label: RESULT_WORDS[x.result] ?? x.result, build: x.build, check: x.check, note: x.note, url: x.url, at: x.at })),
+      passed: t?.passed ?? 0, broke: t?.broke ?? 0, wouldBreak: t?.wouldBreak ?? 0,
+      total: (t?.passed ?? 0) + (t?.broke ?? 0) + (t?.wouldBreak ?? 0),
+      words: t && t.last ? `${t.passed} passed, ${t.broke} broke it, ${t.wouldBreak} would have broken it.` : '',
+      empty: readOnly ? 'Its results cannot be read until the rules store is back.' : r.checked ? 'No build has reported on this rule yet.' : 'No check reports on this rule, so there are no results.',
+    },
+    // 8. who changed what and when, newest first; any two can be put side by side, and an older one restored
+    changes: [...versions].reverse().map((v) => {
+      const before = versions[versions.indexOf(v) - 1];
+      const fields = before ? diffOf(before.snap, v.snap) : [];
+      return {
+        v: v.v, label: versionLabel(v), by: v.by, at: v.at, action: v.action, fields, current: v.current, words: versionWords(v, fields, states),
+        compare: before ? { command: 'compare', args: { id: r.id, a: before.v, b: v.v }, label: `Compare version ${v.v} with the one before` } : null,
+        // (the version just before now has that comparison already: it is what changed in the one now)
+        compareNow: cur && !v.current && cur.v !== v.v && cur.v !== v.v + 1 ? { command: 'compare', args: { id: r.id, a: v.v, b: cur.v }, label: `Compare version ${v.v} with now` } : null,
+        restore: readOnly || busy || v.current ? null : { command: 'revert', args: { id: r.id, v: v.v }, label: `Restore version ${v.v}`, confirm: `Put rule ${r.order} back as it was in version ${v.v}? Undo takes it back.` },
+      };
+    }),
+    changesEmpty: readOnly ? 'Its history cannot be read until the rules store is back.' : 'Nothing has been written down about its changes yet.',
+    compare,
+    // editing in place: what is typed, what differs, what a build will read, Save and Cancel
+    canEdit: !readOnly,
+    draftWaiting: !e && !readOnly && (await draftsOf(ctx)).has(r.id),
+    edit: e ? {
+      fields: e.fields, changed: dirty, dirty: busy, problems: problemsOf(e.fields),
+      reads: `${e.fields.title.trim()}: ${e.fields.text}`, readsChanged: `${e.fields.title.trim()}: ${e.fields.text}` !== `${r.title}: ${r.text}`,
+      scopes: Object.keys(SCOPES).map((sc) => ({ id: sc, label: cap(SCOPES[sc]!), on: e.fields.appliesTo.includes(sc), command: 'edit.type', args: { scope: sc } })),
+      // somebody changed the rule while it was being edited
+      stale: changedOf(now, e.base).length ? `While you were editing, ${r.changedBy || 'someone'} changed ${labelsOf(changedOf(now, e.base))}. Saving puts your words over that.` : '',
+      words: busy ? `Not saved: ${labelsOf(dirty)}.` : 'Nothing changed yet.',
+      limits: { title: TITLE_MAX, text: TEXT_MAX },
+      type: { command: 'edit.type', args: {} },
+      save: { command: 'edit.save', args: {}, label: 'Save', disabled: !busy || problemsOf(e.fields).length > 0 },
+      cancel: { command: 'edit.cancel', args: {}, label: 'Cancel', ...(busy ? { confirm: `Discard the changes to rule ${r.order} (${labelsOf(dirty)})?` } : {}) },
+      // asked to go somewhere else with changes that are not saved
+      leaving: e.leaving && busy ? {
+        words: `Rule ${r.order} has changes that are not saved (${labelsOf(dirty)}).`,
+        save: { command: 'edit.save', args: {}, label: 'Save and go on', disabled: problemsOf(e.fields).length > 0 },
+        discard: { command: 'edit.cancel', args: { confirm: true }, label: 'Discard and go on' },
+        stay: { command: 'edit.stay', args: {}, label: 'Keep editing' },
+      } : null,
+    } : null,
+    versions: d.versions, results: d.results, history, warnings: d.warnings.map((w) => ({ ...w, words: warningWords(w) })),
+    step: neighboursOf(r.id, shownRows, all),
+    readOnly,
+    ...(readOnly ? { notice: 'The rules store cannot be reached: this is the rule as the framework ships it. Nothing can be changed, and its results and history cannot be read, until it is back.' } : {}),
+  };
+}
+
+/** The rule a press or a phrase is about: the one named, else the one that is open. */
+const refOf = (args: Json, words?: string): Json => (str(args.id ?? args.rule ?? args.number) || str(words ?? args.words) || !opened ? args : { ...args, id: opened });
+
 const show: PluginRun = async (args, ctx) => {
-  const { rule } = await ruleOf(ctx, args);
+  const { rule, all } = await ruleOf(ctx, args);
+  // going to another rule with changes that are not saved is asked first (the screen's own read never is)
+  if (args.keep !== false) { const held = holds('show', { id: rule.id }, rule.id); if (held) return held; }
   const d = await door<{ source: string; rule: Rule; versions: Json[]; results: Json[]; warnings: Json[]; previous: string | null; next: string | null }>(ctx, 'get', { id: rule.id });
   const history = d.source === 'store' ? (await door<{ history: Json[] }>(ctx, 'history', { id: rule.id, limit: 50 })).history : [];
   const t = d.rule.tally;
   // a rule shown is the rule open on the screen too (beside the list, or its own page on a phone); the screen itself
   // reads it with `keep: false`
   if (args.keep !== false) await openOnScreen(ctx, d.rule.id);
+  if (comparing && comparing.id !== d.rule.id) comparing = null;
+  // next and previous go through the list as it is shown: the screen hands its rows in, a press asks for them
+  const shownRows = Array.isArray(args.within) ? (args.within as Array<{ id: string; number: number; title: string }>) : Object.keys(lastFilter).length ? (await door<Listing>(ctx, 'list', { ...lastFilter })).rules : null;
+  const detail = await detailOf(ctx, d, history, all, shownRows);
   const did = t?.last ? ` Last build ${t.lastBuild}: ${t.last === 'passed' ? 'passed' : t.last === 'broke' ? 'broke it' : 'would have broken it'}.` : '';
   return {
-    screen: 'rule', rule: { ...rowOf(d.rule), text: d.rule.text, why: d.rule.why, checks: d.rule.checks, source: d.rule.source, edited: d.rule.edited, tally: t },
-    // exactly what a build is given
-    reads: `${d.rule.title}: ${d.rule.text}`,
-    versions: d.versions, results: d.results, history, warnings: d.warnings.map((w) => ({ ...w, words: warningWords(w) })), previous: d.previous, next: d.next, readOnly: d.source !== 'store',
-    said: `Rule ${d.rule.order}, ${d.rule.title}. ${d.rule.stateLabel}, ${d.rule.checked ? 'checked by CI' : 'words only'}, applies to ${appliesWords(d.rule)}. It says: ${d.rule.text}${d.rule.why ? ` Why: ${d.rule.why}` : ''}${did}`,
+    screen: 'rule', ...detail, previous: d.previous, next: d.next,
+    said: `Rule ${d.rule.order}, ${d.rule.title}. ${d.rule.stateLabel}, ${d.rule.checked ? 'checked by CI' : 'words only'}, applies to ${appliesWords(d.rule)}. It says: ${d.rule.text}${d.rule.why ? ` Why: ${d.rule.why}` : ''}${detail.rule.fix ? ` To fix it: ${detail.rule.fix}` : ''}${did}`,
   };
+};
+
+/** The rule after (or before) the open one, without going back to the list. */
+const step = (dir: 1 | -1): PluginRun => async (_args, ctx) => {
+  if (!opened) throw fail('invalid', 'No rule is open. Say "show rule" and its number.');
+  const all = await door<Listing>(ctx, 'list');
+  const shownRows = Object.keys(lastFilter).length ? (await door<Listing>(ctx, 'list', { ...lastFilter })).rules : null;
+  const n = neighboursOf(opened, shownRows, all);
+  const to = dir > 0 ? n.next : n.previous;
+  if (!to) return { moved: false, said: dir > 0 ? 'This is the last rule in the list.' : 'This is the first rule in the list.' };
+  return show({ id: to.id }, ctx);
+};
+
+/* ---- editing in place ---- */
+
+/** Where a press that was held back for changes not saved goes once they are saved or discarded. */
+const LEAVE: Readonly<Record<string, () => PluginRun>> = Object.freeze({ show: () => show, edit: () => edit, compare: () => compare, back: () => close });
+
+const FIELD_WORDS: Readonly<Record<string, TextField>> = Object.freeze({ name: 'title', title: 'title', text: 'text', 'what it says': 'text', says: 'text', why: 'why', reason: 'why', 'good example': 'good', good: 'good', 'bad example': 'bad', bad: 'bad', fix: 'fix', 'how to fix it': 'fix' });
+
+/** Start editing a rule where it is shown (the one named, else the open one). Changes kept from before come back. */
+const edit: PluginRun = async (args, ctx) => {
+  const { rule, all } = await ruleOf(ctx, refOf(args));
+  if (all.source !== 'store') throw fail('not_available', 'The rules store cannot be reached, so nothing can be changed until it is back.');
+  const held = holds('edit', { id: rule.id }, rule.id);
+  if (held) return held;
+  await openOnScreen(ctx, rule.id);
+  comparing = null;
+  if (editing?.id === rule.id) return { editing: rule.id, said: `Rule ${rule.order} is already being edited. Say "save the changes" or "discard the changes".` };
+  const kept = await draftOn(ctx, rule.id);
+  const base = fieldsOf(rule);
+  editing = { id: rule.id, number: rule.order, base, fields: kept ?? { ...base, appliesTo: [...base.appliesTo] }, leaving: null };
+  const back = kept && changedOf(kept, base).length > 0;
+  return { editing: rule.id, resumed: Boolean(back), said: `Editing rule ${rule.order}, ${rule.title}.${back ? ' The changes you had not saved are back.' : ''} Say "save the changes" to keep what you change, or "discard the changes".` };
+};
+
+/** What is typed into the rule being edited (one field or several), or one of what it applies to flipped. */
+const editType: PluginRun = async (args, ctx) => {
+  const e = editing;
+  if (!e) throw fail('not_available', 'No rule is being edited. Say "edit rule" and its number.');
+  const next: Fields = { ...e.fields, appliesTo: [...e.fields.appliesTo] };
+  let spoken = '';
+  // by voice: "set the open rule's why to …"
+  const said = str(args.words).match(/^(.+?) (?:to|is|says) (.+)$/);
+  if (str(args.words)) {
+    const field = said ? FIELD_WORDS[clean(said[1]!)] : undefined;
+    if (!field) throw fail('invalid', 'Say which part and what it is: "set the open rule\'s why to …" (name, what it says, why, good example, bad example, how to fix it).');
+    next[field] = cap(said![2]!); spoken = field;
+  }
+  for (const k of TEXT_FIELDS) if (typeof args[k] === 'string') next[k] = k === 'title' ? (args[k] as string).replace(/[\r\n]+/g, ' ') : (args[k] as string);
+  if (Array.isArray(args.appliesTo)) next.appliesTo = args.appliesTo.map((x) => low(str(x))).filter(Boolean);
+  // "everything" stands alone; taking the last one off leaves everything
+  const scope = low(str(args.scope));
+  if (scope) next.appliesTo = scope === 'all' ? ['all'] : next.appliesTo.includes(scope) ? next.appliesTo.filter((x) => x !== scope) : [...next.appliesTo.filter((x) => x !== 'all'), scope];
+  if (!next.appliesTo.length) next.appliesTo = ['all'];
+  e.fields = next; e.leaving = null;
+  await keepDraft(ctx);
+  const changed = changedOf(next, e.base);
+  return { editing: e.id, changed, dirty: changed.length > 0, problems: problemsOf(next), reads: `${next.title.trim()}: ${next.text}`, said: spoken ? `${FIELD_LABEL[spoken]} set. Say "save the changes" to keep it.` : changed.length ? `Not saved: ${labelsOf(changed)}.` : 'Nothing changed yet.' };
+};
+
+/** Save what was changed, as one change (one undo). Asked to go somewhere else before, that is done now. */
+const editSave: PluginRun = async (_args, ctx) => {
+  const e = editing;
+  if (!e) throw fail('not_available', 'No rule is being edited.');
+  const problems = problemsOf(e.fields);
+  if (problems.length) throw fail('invalid', problems.join(' '));
+  const cur = (await door<{ rule: Rule }>(ctx, 'get', { id: e.id })).rule;
+  const now = fieldsOf(cur);
+  const fields = changedOf(e.fields, now);
+  const patch: Json = Object.fromEntries(fields.map((f) => [f, f === 'title' ? e.fields.title.trim() : e.fields[f as keyof Fields]]));
+  let next = cur;
+  if (fields.length) {
+    next = (await door<{ rule: Rule }>(ctx, 'change', { id: e.id, patch })).rule;
+    warned = null;
+    ctx.emit('rule.changed', { id: next.id, fields });
+  }
+  const go = e.leaving;
+  editing = null;
+  await dropDraft(ctx, e.id);
+  const said = fields.length ? `Saved rule ${next.order}: ${labelsOf(fields)} changed. Say "undo the rule change" to take it back.` : `Nothing was changed in rule ${next.order}.`;
+  if (go && LEAVE[go.command]) { const r = await LEAVE[go.command]!()(go.args, ctx) as Json; return { ...r, saved: fields.length > 0, changed: fields, said: `${said} ${String(r.said ?? '')}`.trim() }; }
+  return { rule: rowOf(next), saved: fields.length > 0, changed: fields, said };
+};
+
+/** Stop editing. Changes that are not saved are asked about first; discarded, they are gone from axHub too. */
+const editCancel: PluginRun = async (args, ctx) => {
+  const e = editing;
+  if (!e) return { changed: false, said: 'No rule is being edited.' };
+  const changed = changedOf(e.fields, e.base);
+  if (changed.length && args.confirm !== true) {
+    pending = { command: 'edit.cancel', id: e.id, at: Date.now() };
+    return { needsConfirm: true, changed, said: `Rule ${e.number} has changes that are not saved (${labelsOf(changed)}). Say "yes discard the changes" to lose them, or "save the changes".` };
+  }
+  const go = e.leaving;
+  editing = null; pending = null;
+  await dropDraft(ctx, e.id);
+  const said = changed.length ? `Discarded the changes to rule ${e.number}. Nothing was saved.` : `Stopped editing rule ${e.number}. Nothing was changed.`;
+  if (go && LEAVE[go.command]) { const r = await LEAVE[go.command]!()(go.args, ctx) as Json; return { ...r, discarded: changed, said: `${said} ${String(r.said ?? '')}`.trim() }; }
+  return { discarded: changed, said };
+};
+
+/** Asked to go somewhere else with changes that are not saved: stay, and keep editing. */
+const editStay: PluginRun = async () => {
+  if (!editing) return { said: 'No rule is being edited.' };
+  editing.leaving = null;
+  return { editing: editing.id, said: `Still editing rule ${editing.number}.` };
 };
 
 const unchecked: PluginRun = async (_args, ctx) => {
@@ -571,6 +930,7 @@ const confirm: PluginRun = async (_args, ctx) => {
   if (!p || Date.now() - p.at > WAIT_MS) { pending = null; throw fail('not_available', 'Nothing is waiting for a yes.'); }
   pending = null;
   if (p.command === 'selected.off') return setTicked(ctx, { confirm: true }, 'off');
+  if (p.command === 'edit.cancel') return editCancel({ confirm: true }, ctx);
   return p.command === 'off' ? setState(ctx, { id: p.id, confirm: true }, 'off') : remove({ id: p.id, confirm: true }, ctx);
 };
 
@@ -679,13 +1039,24 @@ const history: PluginRun = async (args, ctx) => {
 };
 
 const compare: PluginRun = async (args, ctx) => {
-  const { rule } = await ruleOf(ctx, args);
+  const { rule } = await ruleOf(ctx, refOf(args));
   const versions = (await door<{ versions: Array<{ v: number }> }>(ctx, 'versions', { id: rule.id })).versions;
-  if (versions.length < 2) return { rule: rowOf(rule), versions, fields: [], said: `${rule.title} has one version: it has not been changed.` };
-  // none named = the last change: the version before against the one now
-  const b = Number(args.b) || versions[versions.length - 1]!.v; const a = Number(args.a) || b - 1;
+  if (versions.length < 2) { if (comparing?.id === rule.id) comparing = null; return { rule: rowOf(rule), versions, fields: [], said: `${rule.title} has one version: it has not been changed.` }; }
+  // none named = the last change: the version before against the one now; the older one is always on the left
+  const last = versions[versions.length - 1]!.v;
+  const one = Number(args.b) || last; const other = Number(args.a) || (one > 1 ? one - 1 : one + 1);
+  const a = Math.min(one, other); const b = Math.max(one, other);
+  if (a === b) throw fail('invalid', 'Pick two different versions to compare.');
   const d = await door<{ a: Json; b: Json; fields: Array<{ field: string }> }>(ctx, 'compare', { id: rule.id, a, b });
+  // the two are put side by side in the opened rule too (not over changes that are not saved in another rule)
+  if (args.keep !== false && !holds('compare', { id: rule.id, a, b }, rule.id)) { await openOnScreen(ctx, rule.id); comparing = { id: rule.id, a, b }; }
   return { rule: rowOf(rule), versions, a: d.a, b: d.b, fields: d.fields, said: d.fields.length ? `Between version ${a} and ${b} of ${rule.title}, ${d.fields.map((f) => f.field).join(' and ')} changed.` : `Versions ${a} and ${b} of ${rule.title} are the same.` };
+};
+
+const compareClose: PluginRun = async () => {
+  const had = comparing !== null;
+  comparing = null;
+  return { changed: had, said: had ? 'Closed the comparison.' : 'No two versions are side by side.' };
 };
 
 const revert: PluginRun = async (args, ctx) => {
@@ -694,8 +1065,11 @@ const revert: PluginRun = async (args, ctx) => {
   const { rule } = await ruleOf(ctx, args, m ? m[1] : undefined);
   const v = Number(args.v ?? args.version) || (m ? numberOf(m[2]!) : null);
   if (!v) throw fail('invalid', 'Say which version: "restore rule 13 to version 2".');
+  if (editing?.id === rule.id && changedOf(editing.fields, editing.base).length) throw fail('invalid', `Rule ${rule.order} has changes that are not saved. Save or discard them first.`);
   const next = (await door<{ rule: Rule }>(ctx, 'revert', { id: rule.id, v })).rule;
   warned = null;
+  if (comparing?.id === rule.id) comparing = null;
+  if (editing?.id === rule.id) editing = null;
   ctx.emit('rule.changed', { id: next.id, fields: ['version'] });
   return { rule: rowOf(next), version: v, said: `Rule ${next.order}, ${next.title}, is back as it was in version ${v}. Say "undo the rule change" to take it back.` };
 };
@@ -905,7 +1279,12 @@ const screen: PluginRun = async (args, ctx) => {
   // the opened rule went away (deleted, or filtered out of a list it is no longer in): the list is drawn without it
   let rule: Json | null = null;
   if (state.open) {
-    try { rule = await show({ id: state.open, keep: false }, ctx) as Json; } catch { state = P.openPaneItem(state, null); opened = null; }
+    try { rule = await show({ id: state.open, keep: false, within: listing.rows.map((r) => ({ id: r.id, number: r.number, title: r.title })) }, ctx) as Json; } catch {
+      // what was typed stays on axHub and comes back when the rule is edited again
+      if (editing?.id === state.open) editing = null;
+      if (comparing?.id === state.open) comparing = null;
+      state = P.openPaneItem(state, null); opened = null;
+    }
   }
   const layout = P.panesLayout(state, Number.isFinite(width) ? width : 0);
   const rules = P.DEFAULT_PANES_RULES;
@@ -971,14 +1350,18 @@ const filtersClose: PluginRun = async (_args, ctx) => {
   return { said: 'The filters are put away.' };
 };
 const close: PluginRun = async (_args, ctx) => {
+  const held = holds('back', {});
+  if (held) return held;
+  comparing = null;
   const P = panesOf(ctx);
   const s = await panesState(ctx);
   await keepPanes(ctx, P.openPaneItem(s, null));
   return { said: s.open ? 'Back to the rules.' : 'No rule was open.' };
 };
 export const commands: PluginModule['commands'] = {
-  open, summary, find, show, unchecked, broken, add, save, discard, change, copy, move, on, watch, off, remove, confirm, undo, reset,
-  history, compare, revert, results, warnings, propose, proposals, accept, decline, export: exportRules, import: importRules,
+  open, summary, find, show, next: step(1), previous: step(-1), unchecked, broken, add, save, discard, change, copy, move, on, watch, off, remove, confirm, undo, reset,
+  edit, 'edit.type': editType, 'edit.save': editSave, 'edit.cancel': editCancel, 'edit.stay': editStay,
+  history, compare, 'compare.close': compareClose, revert, results, warnings, propose, proposals, accept, decline, export: exportRules, import: importRules,
   views, 'view.save': viewSave, 'view.delete': viewDelete,
   'filter.by': filterBy, 'filter.off': filterOff, 'filter.clear': filterClear,
   select: tick(), unselect: tick(false), 'select.all': tickAll, 'select.none': tickNone,
@@ -988,5 +1371,6 @@ export const commands: PluginModule['commands'] = {
   'layout.wider': sizeBy(1), 'layout.narrower': sizeBy(-1), 'layout.resize': resize, 'layout.fold': fold(true), 'layout.unfold': fold(false), 'layout.reset': layoutReset,
 };
 
-/** Nothing of a rule read back, or of a change waiting for a yes, outlives the plugin. */
-export function stop(): void { draft = null; pending = null; lastFilter = {}; warned = null; opened = null; sheet = false; ticked = new Set(); }
+/** Nothing of a rule read back, or of a change waiting for a yes, outlives the plugin. Changes typed into a rule and not
+   saved are on axHub (its `drafts` table) and come back when that rule is edited again. */
+export function stop(): void { draft = null; pending = null; lastFilter = {}; warned = null; opened = null; sheet = false; ticked = new Set(); editing = null; comparing = null; draftIds = null; }

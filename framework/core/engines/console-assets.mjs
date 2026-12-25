@@ -69,6 +69,7 @@ export const CONSOLE_ASSET_REFS = Object.freeze({
   dockDot: assetRef('badge', 'amberx.dock-dot'),
   tweakState: assetRef('badge', 'amberx.tweak-state'),
   rowMenu: assetRef('popup', 'rules.row-menu'),
+  rule: assetRef('page', 'rules.rule'),
 });
 const R = CONSOLE_ASSET_REFS;
 
@@ -181,8 +182,23 @@ const ENTRIES = Object.freeze([
       ['fold', 'Fold a part away', 'button'], ['show-filters', 'Show the filters', 'icon-button'], ['back', 'Back to the rules', 'button'],
       ['close', 'Close the rule', 'icon-button'], ['sheet', 'Filters sheet', null, 'dialog'], ['empty', 'Nothing to show', null, 'empty-state'],
       ['notice', 'The store cannot be reached', 'note']),
-    holds: [R.rowMenu],
+    holds: [R.rowMenu, R.rule],
     meta: { selector: '[data-axf-screen="rules"]', address: 'desktop/panel:rules/view:rules' },
+  },
+  {
+    // the opened rule (beside the list on a computer, its own page on a phone), top to bottom: its name, state and switch; what it says; why; a good and a bad example;
+    // how to fix it; what a build reads; its checks; the builds that passed or broke it; who changed what. Two versions side by side; edited in place with Save and Cancel under it
+    map: 'page', id: 'rules.rule', label: 'The opened rule', owner: RULES, in: R.rules,
+    parts: parts(['name', 'Its name', 'heading'], ['meta', 'What it applies to and who owns it', 'text'], ['edit', 'Edit it here', 'button'], ['state', 'On, Watch or Off, in a word', null, 'status'], ['does', 'What that state does', 'text'],
+      ['state-pick', 'Pick On, Watch or Off', 'segmented'], ['switch', 'On or not', 'switch'], ['previous', 'Previous rule', 'button'], ['next', 'Next rule', 'button'],
+      ['section', 'A part: what it says, why, an example, the fix', 'section'], ['section-label', 'The name of a part', 'heading'], ['prose', 'The words of a part', 'text'], ['none', 'Nothing written yet', 'text'],
+      ['reads', 'What a build reads', 'text'], ['warning', 'Rules that disagree with it', 'note'], ['check', 'A check and how it did last', 'table-row'], ['result', 'Passed, broke it or would have', null, 'status'],
+      ['build', 'A build that passed or broke it', 'table-row'], ['build-link', 'To that build', 'link'], ['when', 'When', 'text'], ['show-all', 'Show all of a long list', 'button'],
+      ['version', 'Who changed what and when', 'table-row'], ['what-changed', 'Compare a version with the one before', 'button'], ['compare-now', 'Compare a version with now', 'button'], ['restore', 'Restore an older version', 'button'],
+      ['compare', 'Two versions side by side', 'section'], ['compare-pick', 'Pick a version', 'select'], ['compare-cell', 'One side of a part that differs', 'text'], ['gone', 'Words that went', 'text'], ['new', 'Words that are new', 'text'], ['compare-close', 'Close the comparison', 'button'],
+      ['field', 'A part being edited', 'field'], ['scope', 'What it applies to, picked', 'button'], ['preview', 'What a build will read, as it is typed', 'section'],
+      ['edit-bar', 'Save or cancel', 'toolbar'], ['save', 'Save', 'button'], ['cancel', 'Cancel', 'button'], ['unsaved', 'Changes that are not saved', 'note'], ['notice', 'The store cannot be reached', 'note']),
+    meta: { selector: '[data-axf-screen="rules"] .fx-panes__doc' },
   },
 
   /* ---------------- the settings page (every app's) ---------------- */

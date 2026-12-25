@@ -21,7 +21,7 @@ import { standInData, standInWalls } from './amberx-db-standin';
 import { createAmberxShell } from './amberx-shell';
 import { RULES_OWNER, createRulesStore, rulesDefaults, sliceRules, type RuleRow, type RulesBy, type RulesDb } from './rules-store';
 import {
-  BOOK_TABLES, EXPORT_FRAME, countRules, createRulesBook, diffWords, findRules, importLook, planWarnings, ruleIdFor, ruleProtects, ruleWarnings, summarize, tallyResults,
+  BOOK_TABLES, EXPORT_FRAME, countRules, createRulesBook, diffSnaps, diffWords, findRules, importLook, planWarnings, ruleIdFor, ruleProtects, ruleWarnings, summarize, tallyResults,
 } from './rules-book';
 import { RULES_PERSON_ONLY, rulesCommands } from './rules-commands';
 
@@ -238,6 +238,22 @@ down = false;
 check('back up, the rows are as they were', (await store.get(first.id))?.state === 'on' && (await book.history(made.id)).length > 0);
 const owners = new Set(sent.filter(Boolean));
 check('everything is kept under the framework\'s own owner in the database', owners.size === 1 && owners.has(RULES_OWNER), [...owners]);
+/* ------------------------------------------------------------------ examples and the fix have a history too */
+
+const exRule = (await book.all()).rules.find((r) => r.owner === 'framework')!;
+const exV = (await book.versions(exRule.id)).length;
+await book.change(BRETT, exRule.id, { good: 'A list made of the framework grid.', fix: 'Use the grid library.' });
+await book.change(BRETT, exRule.id, { good: 'A list made of the framework data grid.' });
+const exVersions = await book.versions(exRule.id);
+const exDiff = await book.compare(exRule.id, exVersions.length - 1, exVersions.length);
+check('a changed example is a version, compared word by word', exVersions.length === Math.max(exV, 1) + 2 && exDiff.fields.length === 1 && exDiff.fields[0]!.field === 'good' && exDiff.fields[0]!.parts!.some((p) => p.t === 'new' && /data/.test(p.text)) && exDiff.fields[0]!.parts!.some((p) => p.t === 'same'));
+check('a version kept before a rule had examples compares as one with none', diffSnaps({ ...exVersions[0]!.snap, good: undefined, bad: undefined, fix: undefined } as never, exVersions[0]!.snap).length === 0 && exVersions[0]!.snap.good === '');
+const exBack = await book.revert(BRETT, exRule.id, exVersions.length - 2);
+check('going back to an older version takes its examples and its fix back too', exBack.good === '' && exBack.fix === '');
+const exCopy = await book.copy(BRETT, exRule.id);
+check('undo brings them back; a copy is made of the rule as it is, and an export carries them', exCopy.good === exBack.good && (await book.undo(BRETT))?.entry.action === 'copied' && (await book.undo(BRETT))?.rule?.good === 'A list made of the framework data grid.' && (await book.export()).rules.find((r) => r.id === exRule.id)!.fix === 'Use the grid library.');
+await book.revert(BRETT, exRule.id, 1);
+
 const keys = await (db as any).keys(RULES_OWNER);
 check('history, results, proposals and plans are rows of their own tables', Object.values(BOOK_TABLES).every((t) => keys.some((k: string) => k.startsWith(`tables/${t}/`))), keys.filter((k: string) => !k.startsWith('tables/rules/')).slice(0, 8));
 

@@ -6,7 +6,8 @@
  * rule or gate a plugin defines are rows of one table. The Rules screen is only a screen on top of it.
  *
  *   one row = id, owner (framework, splitter, pipeline, sandbox-gate, merge-gate, or a plugin: plugins/<id>),
- *             kind (rule | gate), title, text, why, appliesTo (all, ui = screens, app, plugin, server, data, or one
+ *             kind (rule | gate), title, text, why, good and bad (an example that keeps it and one that breaks
+ *             it), fix (how to fix a build that broke it), appliesTo (all, ui = screens, app, plugin, server, data, or one
  *             named app), state (on | watch | off), order, checks, value (what a gate reads: numbers, lists),
  *             changedBy, changedAt
  *             and what keeps the defaults honest: source (default = the framework ships it, owner = its owner
@@ -45,7 +46,7 @@ export const RULE_SOURCES = Object.freeze(['default', 'owner', 'brett'] as const
 /** The owners that are not plugins; a plugin's owner is `plugins/<id>`. */
 export const RULE_OWNERS = Object.freeze(['framework', 'splitter', 'pipeline', 'sandbox-gate', 'merge-gate'] as const);
 /** What a row's default is made of, and what a change can touch. */
-export const RULE_FIELDS = Object.freeze(['kind', 'title', 'text', 'why', 'appliesTo', 'state', 'checks', 'value'] as const);
+export const RULE_FIELDS = Object.freeze(['kind', 'title', 'text', 'why', 'appliesTo', 'state', 'checks', 'value', 'good', 'bad', 'fix'] as const);
 export const RULES_SHIPPED_AT = '2026-12-17T00:00:00.000Z';
 export const RULES_CODES = Object.freeze(['invalid', 'refused', 'not_found', 'not_available'] as const);
 const ALL = 'all';
@@ -58,7 +59,7 @@ export type RulesCode = (typeof RULES_CODES)[number];
 type Json = unknown;
 
 /** The default of a row as shipped (or as its owner registered it). */
-export interface RuleShipped { kind: RuleKind; title: string; text: string; why: string; appliesTo: string[]; state: RuleState; checks: string[]; value: Json }
+export interface RuleShipped { kind: RuleKind; title: string; text: string; why: string; appliesTo: string[]; state: RuleState; checks: string[]; value: Json; good: string; bad: string; fix: string }
 
 export interface RuleRow extends RuleShipped {
   id: string;
@@ -82,7 +83,7 @@ export interface RulesSlice { frame: typeof RULES_FRAME; source: 'store' | 'defa
 /** Who asks: Brett himself (`person`), or an owner's own code (`owner`). `name` is what is written as changedBy. */
 export interface RulesBy { name: string; person?: boolean; owner?: string }
 export interface RuleDifference { id: string; owner: string; title: string; field: RuleField; yours: Json; shipped: Json }
-export interface RuleInput { id: string; owner?: string; kind?: string; title: string; text: string; why?: string; appliesTo?: string[] | string; state?: string; checks?: string[]; value?: Json; order?: number; from?: string }
+export interface RuleInput { id: string; owner?: string; kind?: string; title: string; text: string; why?: string; appliesTo?: string[] | string; state?: string; checks?: string[]; value?: Json; good?: string; bad?: string; fix?: string; order?: number; from?: string }
 /** A row of the old console's table build_studio_rules. */
 export interface OldRule { id: string; title: string; text: string; why?: string; appliesTo?: string[]; on?: boolean; checks?: string[]; source?: string; updatedBy?: string; updatedAt?: string }
 export interface BroughtOver { added: string[]; same: string[]; different: Array<{ id: string; field: string; old: Json; store: Json }>; missing: string[] }
@@ -100,7 +101,7 @@ export class RulesError extends Error {
 const ID_RE = /^[a-z][a-z0-9-]{1,63}$/;
 const SCOPE_RE = /^[a-z][a-z0-9-]{0,30}$/;
 const PLUGIN_OWNER_RE = /^plugins\/[a-z0-9][a-z0-9-]{0,62}$/;
-const RULE_KEYS = new Set(['id', 'title', 'text', 'on', 'appliesTo', 'checks', 'why']);
+const RULE_KEYS = new Set(['id', 'title', 'text', 'on', 'appliesTo', 'checks', 'why', 'good', 'bad', 'fix']);
 const TITLE_MAX = 200;
 const TEXT_MAX = 20000;
 
@@ -109,7 +110,8 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 const canon = (v: unknown): unknown => (Array.isArray(v) ? v.map(canon) : isObj(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v);
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
 const listOf = (v: unknown): string[] => (Array.isArray(v) ? v : typeof v === 'string' && v ? v.split(',') : []).map((x) => String(x).trim()).filter(Boolean);
-const snapOf = (r: RuleShipped): RuleShipped => canon({ kind: r.kind, title: r.title, text: r.text, why: r.why, appliesTo: r.appliesTo, state: r.state, checks: r.checks, value: r.value ?? null }) as RuleShipped;
+/** A default as it is kept. A row saved before a rule had its examples and its fix reads as one with none. */
+const snapOf = (r: RuleShipped): RuleShipped => canon({ kind: r.kind, title: r.title, text: r.text, why: r.why, appliesTo: r.appliesTo, state: r.state, checks: r.checks, value: r.value ?? null, good: r.good ?? '', bad: r.bad ?? '', fix: r.fix ?? '' }) as RuleShipped;
 
 /** Is this an owner a row may have: one of the framework's own, or a plugin (`plugins/<id>`). */
 export const isRuleOwner = (owner: unknown): owner is string => typeof owner === 'string' && ((RULE_OWNERS as readonly string[]).includes(owner) || PLUGIN_OWNER_RE.test(owner));
@@ -128,6 +130,7 @@ function fieldOf(f: RuleField, v: unknown): unknown {
     case 'title': return typeof v === 'string' && v.trim() && v.length <= TITLE_MAX ? v.trim() : bad(`a rule has a title (at most ${TITLE_MAX} characters)`);
     case 'text': return typeof v === 'string' && v.trim() && v.length <= TEXT_MAX ? v : bad('a rule has a text: what a build must do');
     case 'why': return typeof v === 'string' && v.length <= TEXT_MAX ? v : bad('why is text');
+    case 'good': case 'bad': case 'fix': return typeof v === 'string' && v.length <= TEXT_MAX ? v : bad(f === 'fix' ? 'how to fix it is text' : `a ${f} example is text`);
     case 'appliesTo': {
       const raw = listOf(v).map((x) => x.toLowerCase());
       if (raw.some((s) => !SCOPE_RE.test(s))) bad('applies to is a list of short lower case names (all, ui, app, plugin, server, data, or one named app)');
@@ -156,12 +159,12 @@ export function rulesDefaults(doc: unknown): RuleRow[] {
   const base = { value: null, extra: null, source: 'default' as const, edited: [], shipped: null, ownerMay: [], order: 0 };
   for (const r of (Array.isArray(d.rules) ? d.rules : []) as Array<Record<string, unknown>>) {
     const extra = Object.fromEntries(Object.entries(r).filter(([k]) => !RULE_KEYS.has(k)));
-    rows.push({ ...base, id: String(r.id), owner: 'framework', kind: 'rule', title: String(r.title), text: String(r.text), why: String(r.why ?? ''), appliesTo: [...(r.appliesTo as string[])],
+    rows.push({ ...base, id: String(r.id), owner: 'framework', kind: 'rule', title: String(r.title), text: String(r.text), why: String(r.why ?? ''), good: String(r.good ?? ''), bad: String(r.bad ?? ''), fix: String(r.fix ?? ''), appliesTo: [...(r.appliesTo as string[])],
       state: r.on === false ? 'off' : 'on', checks: [...((r.checks as string[]) ?? [])], extra: Object.keys(extra).length ? canon(extra) : null, changedBy: 'framework', changedAt: RULES_SHIPPED_AT,
       from: 'framework/schemas/framework-rules.json' });
   }
   for (const r of (Array.isArray(st.rows) ? st.rows : []) as Array<Record<string, unknown>>)
-    rows.push({ ...base, id: String(r.id), owner: String(r.owner), kind: r.kind as RuleKind, title: String(r.title), text: String(r.text), why: String(r.why ?? ''), appliesTo: [...(r.appliesTo as string[])],
+    rows.push({ ...base, id: String(r.id), owner: String(r.owner), kind: r.kind as RuleKind, title: String(r.title), text: String(r.text), why: String(r.why ?? ''), good: String(r.good ?? ''), bad: String(r.bad ?? ''), fix: String(r.fix ?? ''), appliesTo: [...(r.appliesTo as string[])],
       state: r.state as RuleState, checks: [...((r.checks as string[]) ?? [])], value: r.value === undefined ? null : canon(r.value), changedBy: String(r.by || 'framework'),
       changedAt: String(r.at || RULES_SHIPPED_AT), from: String(r.from ?? '') });
   const edits = isObj(st.edits) ? st.edits : {};
@@ -188,7 +191,8 @@ export function rulesDefaults(doc: unknown): RuleRow[] {
 /** A row with its fields in the one order every reader sees. */
 function rowOf(r: RuleRow): RuleRow {
   return { id: r.id, owner: r.owner, kind: r.kind, title: r.title, text: r.text, why: r.why, appliesTo: r.appliesTo, state: r.state, order: r.order, checks: r.checks, value: r.value ?? null,
-    extra: r.extra ?? null, source: r.source, edited: r.edited, shipped: r.shipped, ownerMay: r.ownerMay, changedBy: r.changedBy, changedAt: r.changedAt, from: r.from };
+    good: r.good ?? '', bad: r.bad ?? '', fix: r.fix ?? '',
+    extra: r.extra ?? null, source: r.source, edited: r.edited, shipped: r.shipped ? snapOf(r.shipped) : null, ownerMay: r.ownerMay, changedBy: r.changedBy, changedAt: r.changedAt, from: r.from };
 }
 
 const ownerRank = (o: string): number => { const i = (RULE_OWNERS as readonly string[]).indexOf(o); return i < 0 ? 99 : i; };
@@ -210,7 +214,7 @@ export function sliceRules(rows: readonly RuleRow[], q: RulesQuery = {}): RuleRo
 
 /** The version of a list of rows: changes when any row a reader acts on changes. */
 export function rulesVersion(rows: readonly RuleRow[]): string {
-  const text = JSON.stringify(rows.map((r) => canon([r.id, r.owner, r.kind, r.title, r.text, r.why, r.appliesTo, r.state, r.order, r.checks, r.value ?? null, r.extra ?? null])));
+  const text = JSON.stringify(rows.map((r) => canon([r.id, r.owner, r.kind, r.title, r.text, r.why, r.appliesTo, r.state, r.order, r.checks, r.value ?? null, r.extra ?? null, r.good ?? '', r.bad ?? '', r.fix ?? ''])));
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193); }
   return `${rows.length}-${(h >>> 0).toString(16).padStart(8, '0')}`;
@@ -336,7 +340,7 @@ export function createRulesStore(o: { db: RulesDb; defaults: readonly RuleRow[];
     if (!isObj(input)) bad('a rule is an object');
     if (typeof input.id !== 'string' || !ID_RE.test(input.id)) bad(`"${String(input.id)}" is not a rule id (a short lower case name with dashes)`);
     const r = { id: input.id, owner, order, extra: null, source, edited: [], shipped: null, ownerMay: [], changedBy: by, changedAt: now(), from: typeof input.from === 'string' ? input.from.slice(0, 400) : '' } as unknown as RuleRow;
-    const src: Record<RuleField, unknown> = { kind: input.kind ?? 'rule', title: input.title, text: input.text, why: input.why ?? '', appliesTo: input.appliesTo ?? [ALL], state: input.state ?? 'on', checks: input.checks ?? [], value: input.value };
+    const src: Record<RuleField, unknown> = { kind: input.kind ?? 'rule', title: input.title, text: input.text, why: input.why ?? '', appliesTo: input.appliesTo ?? [ALL], state: input.state ?? 'on', checks: input.checks ?? [], value: input.value, good: input.good ?? '', bad: input.bad ?? '', fix: input.fix ?? '' };
     for (const f of RULE_FIELDS) set(r, f, fieldOf(f, src[f]));
     if (source !== 'brett') r.shipped = snapOf(r);
     return rowOf(r);

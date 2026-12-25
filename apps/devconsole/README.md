@@ -252,6 +252,14 @@ own, and neither changes a rule: it can **propose** one (it waits for his yes) a
 | "tick rule 3" / "untick rule 3" / "tick all the rules" / "untick all the rules" | `rules.select` / `rules.unselect` / `rules.select.all` / `rules.select.none` | ticks rows of the list as shown (`id`, `ids`, a number or a name; `on: false` unticks). A filter that hides a ticked row unticks it |
 | "turn on the ticked rules" / "watch the ticked rules" / "turn off the ticked rules" | `rules.selected.on` / `.watch` / `.off` | every ticked rule at once; only the ones not in that state yet are changed, and said. Off asks first when one of them protects something |
 | "comfortable rule rows" / "compact rule rows" | `rules.rows.height` | the two row heights: compact (one line) or comfortable (what the rule says under its name); kept as its setting |
+| "next rule" / "previous rule" | `rules.next` / `rules.previous` | the rule after or before the open one, through the list as it is shown (its search and filters), without going back to the list |
+| "edit rule 13" / "edit the rule" | `rules.edit` | edit it where it is shown (the one named, else the open one). Changes that were typed and never saved come back |
+| "set the open rule's why to …" | `rules.edit.type` | a part of the rule being edited (name, what it says, why, good example, bad example, how to fix it; REST and MCP send `title`, `text`, `why`, `good`, `bad`, `fix`, `appliesTo`, or `scope` to flip one of what it applies to). Nothing is saved yet |
+| "save the changes" | `rules.edit.save` | saves what was changed as one change (one undo) |
+| "discard the changes" then "yes discard the changes" | `rules.edit.cancel` | stops editing; changes that are not saved are asked about first |
+| "keep editing" | `rules.edit.stay` | asked to go somewhere else with changes not saved: stay |
+| "compare the versions" / "what changed in rule 13" | `rules.compare` | two versions side by side in the opened rule (`a`, `b`; none named = the last change), the older one on the left |
+| "close the comparison" | `rules.compare.close` | |
 
 The list: a row holds its tick, its grip, the number and the name (strongest; a long one ends cleanly, shows in full
 on hover and when opened), what it applies to, its state as a word with its dot (On, Watch, Off), Checked or Words
@@ -265,6 +273,25 @@ Copy; Put back on its default (a rule that was changed); Delete (asked first; un
 row to a new place among its owner's rules (`rules.move` with `to`); on the grip the up and down arrows move it one
 place, Home and End to the top and bottom. Ticked rows get a bar above the list with On, Watch and Off for all of
 them, each saying how many rules it would really change. The rule that is open stays marked in the list.
+
+The opened rule, top to bottom: its name, its state as a word with what that state does, On / Watch / Off and the
+switch; what it says; why; a good and a bad example; how to fix it; what a build reads (the name and what it says,
+exactly as a brief carries them); its checks, each with how it did last, when, and the build; the builds that passed
+it, broke it or would have, newest first, each a link to its build where the build gave one (`url` of
+`amberx.rules.report`); who changed what and when, one line per version. A part nobody wrote says so. Previous and
+Next step through the list as it is shown. Any version can be compared with the one before it or with now: the two
+sit side by side under the name, what went marked on the left and what is new on the right, and either can be picked
+again from its dropdown; an older one is restored from there or from its line (asked first; undo takes it back).
+
+**Edit** turns the same parts into fields, in place. What a build will read follows the typing at once, beside the
+name and the words where there is room. Save and Cancel stay under the rule, always in sight (Ctrl + Enter saves,
+Escape cancels), and say what is not saved or what is missing. What is typed is sent to the shell a moment after the
+last key and before any other press, and kept in the plugin's `drafts` table on axHub until it is saved or discarded:
+a reload, a lost connection or a restart loses nothing, and editing the rule again brings it back. Going to another
+rule, Next, Back or Close with changes that are not saved is asked first, in the same bar: Save and go on, Discard
+and go on, Keep editing. A rule someone else changed meanwhile says so before it is saved over. Good example, bad
+example and how to fix it are fields of the rule in the store (`good`, `bad`, `fix`), so they have history, undo,
+export and import like the rest.
 
 On the screen the search and the filters are on the left (above the list on a phone, the filters in a sheet). The list
 follows the search as it is typed, over names, texts and whys, with the words found marked and, for a hit outside the
@@ -282,7 +309,7 @@ What is kept about the rules is the framework's too (rules-book@1, `framework/co
 `results`, `proposals` and `plans` beside the rules): every change with how it was and how it is, each build's result
 against a rule (`amberx.rules.report`: `{ from, rule, result, build, check?, note?, url? }`), the proposals, and the
 parked plans as they were last told (`amberx.rules.plans.tell`: `{ from, plans: [{ id, title, text }] }`). The plugin's
-own rows are its saved views and its settings; uninstalling it removes those and leaves the rules in force.
+own rows are its saved views, the shape of its screen, changes to a rule that are not saved yet, and its settings; uninstalling it removes those and leaves the rules in force.
 
 If the store cannot be reached the list still shows: the rules the framework ships are in force, the screen says so,
 and nothing can be changed until it is back. On a host without the rules store every command answers that the rules

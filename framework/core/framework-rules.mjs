@@ -189,20 +189,20 @@ export const STORE_FRAME = 'rules-store@1';
 export const STORE_KINDS = ['rule', 'gate'];
 export const STORE_STATES = ['on', 'watch', 'off'];
 /** What a row's default is made of (and what a change can touch). */
-export const STORE_FIELDS = ['kind', 'title', 'text', 'why', 'appliesTo', 'state', 'checks', 'value'];
+export const STORE_FIELDS = ['kind', 'title', 'text', 'why', 'appliesTo', 'state', 'checks', 'value', 'good', 'bad', 'fix'];
 /** A shipped rule's dates until someone changes it (the day the framework's rules became one list). */
 export const STORE_SHIPPED_AT = '2026-12-17T00:00:00.000Z';
 /** The door when nothing names another (AXF_RULES_URL; `off` = the shipped defaults, no request). */
 export const STORE_DOOR_PATH = '/framework/rules';
-const RULE_KEYS = new Set(['id', 'title', 'text', 'on', 'appliesTo', 'checks', 'why']);
+const RULE_KEYS = new Set(['id', 'title', 'text', 'on', 'appliesTo', 'checks', 'why', 'good', 'bad', 'fix']);
 
 const canon = (v) => (Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v);
-const snapOf = (r) => canon({ kind: r.kind, title: r.title, text: r.text, why: r.why, appliesTo: r.appliesTo, state: r.state, checks: r.checks, value: r.value ?? null });
+const snapOf = (r) => canon({ kind: r.kind, title: r.title, text: r.text, why: r.why, appliesTo: r.appliesTo, state: r.state, checks: r.checks, value: r.value ?? null, good: r.good ?? '', bad: r.bad ?? '', fix: r.fix ?? '' });
 
 /**
  * The shipped defaults as store rows, in order: the framework's own list first (`store.order`), then every other
  * owner's rows as the file lists them. A row: { id, owner, kind, title, text, why, appliesTo, state, order, checks,
- * value, extra, source: 'default', edited, shipped, ownerMay, changedBy, changedAt, from }. `store.edits` (fields of a
+ * value, good, bad, fix, extra, source: 'default', edited, shipped, ownerMay, changedBy, changedAt, from }. `store.edits` (fields of a
  * shipped rule Brett had changed when the old table was brought over) are applied: his value, `edited`, and the
  * default kept in `shipped` so the difference can be shown. The same rows as rules-store.ts `rulesDefaults`.
  */
@@ -212,11 +212,11 @@ export function storeDefaults(doc = loadRules()) {
   const rows = [];
   for (const r of doc.rules || []) {
     const extra = Object.fromEntries(Object.entries(r).filter(([k]) => !RULE_KEYS.has(k)));
-    rows.push(base({ id: r.id, owner: 'framework', kind: 'rule', title: r.title, text: r.text, why: r.why || '', appliesTo: [...r.appliesTo], state: r.on === false ? 'off' : 'on',
+    rows.push(base({ id: r.id, owner: 'framework', kind: 'rule', title: r.title, text: r.text, why: r.why || '', good: r.good || '', bad: r.bad || '', fix: r.fix || '', appliesTo: [...r.appliesTo], state: r.on === false ? 'off' : 'on',
       checks: [...(r.checks || [])], extra: Object.keys(extra).length ? canon(extra) : null, changedBy: 'framework', changedAt: STORE_SHIPPED_AT, from: 'framework/schemas/framework-rules.json' }));
   }
   for (const r of st.rows || [])
-    rows.push(base({ id: r.id, owner: r.owner, kind: r.kind, title: r.title, text: r.text, why: r.why || '', appliesTo: [...r.appliesTo], state: r.state, checks: [...(r.checks || [])],
+    rows.push(base({ id: r.id, owner: r.owner, kind: r.kind, title: r.title, text: r.text, why: r.why || '', good: r.good || '', bad: r.bad || '', fix: r.fix || '', appliesTo: [...r.appliesTo], state: r.state, checks: [...(r.checks || [])],
       value: r.value === undefined ? null : canon(r.value), changedBy: r.by || 'framework', changedAt: r.at || STORE_SHIPPED_AT, from: r.from || '' }));
   for (const r of rows) {
     r.shipped = snapOf(r);
@@ -234,7 +234,7 @@ export function storeDefaults(doc = loadRules()) {
     const mine = rows.filter((r) => r.owner === o);
     if (o === 'framework') mine.sort((a, b) => (at.has(a.id) ? at.get(a.id) : 1e9) - (at.has(b.id) ? at.get(b.id) : 1e9));
     mine.forEach((r, i) => out.push({ id: r.id, owner: r.owner, kind: r.kind, title: r.title, text: r.text, why: r.why, appliesTo: r.appliesTo, state: r.state, order: i + 1, checks: r.checks,
-      value: r.value, extra: r.extra, source: r.source, edited: r.edited, shipped: r.shipped, ownerMay: r.ownerMay, changedBy: r.changedBy, changedAt: r.changedAt, from: r.from }));
+      value: r.value, good: r.good, bad: r.bad, fix: r.fix, extra: r.extra, source: r.source, edited: r.edited, shipped: r.shipped, ownerMay: r.ownerMay, changedBy: r.changedBy, changedAt: r.changedAt, from: r.from }));
   }
   return out;
 }
@@ -258,7 +258,7 @@ export function sliceRules(rows, q = {}) {
 
 /** The version of a list of rows: changes when any row a reader acts on changes (the same hash as rules-store.ts). */
 export function rulesVersion(rows) {
-  const text = JSON.stringify(rows.map((r) => canon([r.id, r.owner, r.kind, r.title, r.text, r.why, r.appliesTo, r.state, r.order, r.checks, r.value ?? null, r.extra ?? null])));
+  const text = JSON.stringify(rows.map((r) => canon([r.id, r.owner, r.kind, r.title, r.text, r.why, r.appliesTo, r.state, r.order, r.checks, r.value ?? null, r.extra ?? null, r.good ?? '', r.bad ?? '', r.fix ?? ''])));
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193); }
   return `${rows.length}-${(h >>> 0).toString(16).padStart(8, '0')}`;

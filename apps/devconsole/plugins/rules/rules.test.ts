@@ -13,6 +13,11 @@
  *     without the question
  *   - delete, undo, copy, move, history, compare, going back to a version, results, warnings, proposals, export,
  *     import or the saved views do not do what they say
+ *   - the opened rule lacks a part (state and switch, what it says, why, the examples, the fix, its checks, the
+ *     builds with their links, who changed what), next and previous leave the list as shown, two versions are not
+ *     put side by side with what differs, or an older one cannot be restored
+ *   - editing in place saves before Save, loses what was typed (a restart included), or lets him leave with
+ *     changes that are not saved without asking
  *   - the store being away loses the list, or a host without the rules store breaks anything
  *   - it keeps anything anywhere but its own tables and settings on axHub, or uninstalling it leaves a command,
  *     a tile, a row or a setting behind (the framework's rules stay: they are not the plugin's)
@@ -377,6 +382,107 @@ async function main() {
   await shell.run('amberx.open', { app: 'rules' });
   const screens: any = await appScreens(shell, (await shell.workspace()).windows);
   check('the host hands the open window its screen', screens.rules?.ok && screens.rules.kind === 'panes' && screens.rules.layout.mode === 'columns', screens.rules?.message);
+
+  /* ---------------------------------------------------------------- the opened rule */
+
+  await run('filter.clear');
+  await run('back');
+  const wide = async (): Promise<any> => (await run('screen', { width: 1440 })).rule;
+  const draftKeys = async (): Promise<string[]> => (await db.keys('plugins/rules')).filter((k: string) => k.startsWith('tables/drafts/'));
+  const target: any = (await book.all()).rules.find((r: any) => r.owner === 'framework' && r.checks.length > 0 && r.order > 1)!;
+  await book.report('ci', [{ rule: target.id, result: 'passed', build: 'p-11/s-1', check: target.checks[0], url: 'https://sandbox.amberxai.com/builds/p-11' }, { rule: target.id, result: 'broke', build: 'p-11/s-2', check: target.checks[0], note: 'a raw button', url: 'https://sandbox.amberxai.com/builds/p-11-2' }]);
+  const o1: any = await run('show', { id: target.id });
+  check('the opened rule has its parts in order: name, state and switch; what it says; why; a good and a bad example; how to fix it', o1.ok && o1.rule.title === target.title && o1.state.options.map((o: any) => o.id).join() === 'on,watch,off' && o1.state.options.find((o: any) => o.on).id === target.state && !!o1.state.does && o1.toggle?.command && o1.sections.map((x: any) => x.id).join() === 'text,why,good,bad,fix' && o1.sections[0].text === target.text, o1.sections);
+  check('an example or a fix nobody wrote says so instead of showing nothing', o1.sections.filter((x: any) => x.id !== 'text').every((x: any) => x.text || x.empty) && o1.sections.find((x: any) => x.id === 'good').text === '' && /No good example/.test(o1.sections.find((x: any) => x.id === 'good').empty));
+  check('its checks, each with how it did last and when', o1.checks.length === target.checks.length && o1.checks[0].id === target.checks[0] && o1.checks[0].last === 'broke' && o1.checks[0].lastLabel === 'Broke it' && o1.checks[0].build === 'p-11/s-2' && !!o1.checks[0].at && (o1.checks.length < 2 || o1.checks[1].lastLabel === 'No result yet'), o1.checks);
+  check('the builds that passed or broke it, newest first, each with a link to its build', o1.timeline.items.length >= 2 && o1.timeline.items[0].result === 'broke' && o1.timeline.items[0].label === 'Broke it' && o1.timeline.items[0].url === 'https://sandbox.amberxai.com/builds/p-11-2' && o1.timeline.items[1].url === 'https://sandbox.amberxai.com/builds/p-11' && o1.timeline.broke >= 1 && /passed, .* broke it/.test(o1.timeline.words), o1.timeline);
+  const wordsOnly: any = (await book.all()).rules.find((r: any) => r.kind === 'rule' && !r.checks.length)!;
+  const o2: any = await run('show', { id: wordsOnly.id, keep: false });
+  check('a rule with no check says what that means, and has no results to wait for', o2.checks.length === 0 && /Words only/.test(o2.checksNote) && o2.timeline.items.length === 0 && /No check reports/.test(o2.timeline.empty));
+  check('who changed what and when: every version, newest first, in words', o1.changes.length === o1.versions.length && o1.changes[0].current && typeof o1.changes[0].words === 'string' && o1.changes[0].words.length > 0 && o1.changes[o1.changes.length - 1].v === 1);
+  check('next and previous are there without going back to the list', o1.step.previous && o1.step.next && o1.step.previous.number === target.order - 1 && o1.step.next.number === target.order + 1 && o1.step.next.command === 'show');
+  const nextOne = await say('next rule');
+  check('"next rule" opens the one after, "previous rule" the one before', nextOne.ok && nextOne.command === 'rules.next' && nextOne.rule.number === target.order + 1 && (await say('previous rule')).rule.number === target.order);
+  await run('open', { checked: 'checked' });
+  const within: any = await wide();
+  const shownIds: string[] = (await run('open', { checked: 'checked' })).rows.map((r: any) => r.id);
+  check('with a filter on, next and previous go through the list as it is shown', within.step.of === shownIds.length && (within.step.next?.id ?? null) === (shownIds[shownIds.indexOf(target.id) + 1] ?? null) && /in this list/.test(within.step.words), within.step);
+  await run('filter.clear');
+
+  // editing in place
+  const ed = await say(`edit rule ${target.order}`);
+  const e0: any = await wide();
+  check('"edit rule N" starts editing where the rule is shown, with nothing changed yet', ed.ok && ed.command === 'rules.edit' && e0.edit && !e0.edit.dirty && e0.edit.save.disabled && e0.edit.fields.text === target.text && e0.edit.reads === e0.reads);
+  await run('edit.type', { good: 'A button made from the framework Button.', fix: 'Swap the raw control for the framework one.' });
+  const e1: any = await wide();
+  check('what is typed is kept and named, Save comes on, and a build still reads the same', e1.edit.dirty && JSON.stringify(e1.edit.changed) === JSON.stringify(['good', 'fix']) && !e1.edit.save.disabled && !!e1.edit.cancel.confirm && !e1.edit.readsChanged && e1.rule.good === '', e1.edit);
+  await run('edit.type', { text: 'Every control is the framework one.' });
+  const e2: any = await wide();
+  check('what a build will read follows what is typed; the rule itself is not changed until Save', e2.edit.reads === `${target.title}: Every control is the framework one.` && e2.edit.readsChanged && e2.reads === `${target.title}: ${target.text}` && (await book.all()).rules.find((r: any) => r.id === target.id)!.text === target.text);
+  check('changes that are not saved are kept on axHub, not in the page', JSON.stringify(await draftKeys()) === JSON.stringify([`tables/drafts/${target.id}.json`]));
+  const leave = await say(`show rule ${target.order + 1}`);
+  const e3: any = await wide();
+  check('going to another rule with changes not saved is asked first, and nothing moves', leave.ok && leave.needsConfirm === true && leave.unsaved === target.id && /not saved/.test(leave.said) && e3.rule.id === target.id && e3.edit.leaving?.save && e3.edit.leaving.discard && e3.edit.leaving.stay);
+  check('so are next, back to the list and closing', (await say('next rule')).needsConfirm === true && (await say('back to the rules')).needsConfirm === true && (await wide()).rule.id === target.id);
+  check('"keep editing" stays', (await say('keep editing')).command === 'rules.edit.stay' && (await wide()).edit.leaving === null);
+  await loader.unload('rules'); await loader.load('rules');
+  const resumed = await say(`edit rule ${target.order}`);
+  const e4: any = await wide();
+  check('after a restart the changes that were not saved come back', resumed.ok && resumed.resumed === true && e4.edit.fields.text === 'Every control is the framework one.' && e4.edit.fields.good === 'A button made from the framework Button.' && e4.edit.dirty);
+  await run('edit.type', { title: '   ' });
+  const refused = await say('save the changes');
+  check('a rule with no name is not saved, and says why', !refused.ok && /needs a name/.test(refused.message) && (await wide()).edit.problems.length === 1 && (await wide()).edit.save.disabled);
+  await run('edit.type', { title: target.title });
+  const spokenPart = await say("set the open rule's why to it keeps a swap honest");
+  check('a part can be set by voice', spokenPart.ok && spokenPart.command === 'rules.edit.type' && (await wide()).edit.fields.why === 'It keeps a swap honest', spokenPart.message);
+  await run('edit.type', { scope: 'ui' });
+  check('what it applies to is picked in place: one off leaves the rest, none leaves everything', JSON.stringify((await wide()).edit.fields.appliesTo) !== JSON.stringify(target.appliesTo) && (await run('edit.type', { appliesTo: target.appliesTo })).ok && !(await wide()).edit.changed.includes('appliesTo'));
+  const versionsBefore = (await book.versions(target.id)).length;
+  const savedEdit = await say('save the changes');
+  const afterSave: any = (await book.all()).rules.find((r: any) => r.id === target.id)!;
+  const e5: any = await wide();
+  check('"save the changes" saves them as one change', savedEdit.ok && savedEdit.command === 'rules.edit.save' && savedEdit.saved === true && JSON.stringify(savedEdit.changed) === JSON.stringify(['text', 'why', 'good', 'fix']) && afterSave.text === 'Every control is the framework one.' && afterSave.good === 'A button made from the framework Button.' && afterSave.fix === 'Swap the raw control for the framework one.' && (await book.versions(target.id)).length === versionsBefore + 1, savedEdit);
+  check('saved, editing ends, the rule shows its new words and nothing is left waiting on axHub', e5.edit === null && e5.rule.good === afterSave.good && e5.sections.find((x: any) => x.id === 'fix').text === afterSave.fix && (await draftKeys()).length === 0 && /To fix it/.test((await run('show', { id: target.id })).said));
+  check('the change is in who changed what, in words', /Brett changed what it says, why, good example and how to fix it/.test(e5.changes[0].words) && e5.changes[0].current && e5.changes[0].compare && e5.changes[1].restore?.confirm, e5.changes[0]);
+
+  // two versions side by side
+  const cmpOpen = await say('compare the versions');
+  const c1: any = await wide();
+  check('"compare the versions" puts the last two side by side, the differences marked word by word', cmpOpen.ok && cmpOpen.command === 'rules.compare' && c1.compare && c1.compare.a.v === versionsBefore && c1.compare.b.v === versionsBefore + 1 && c1.compare.b.current && c1.compare.fields.map((f: any) => f.field).join() === 'text,why,good,fix' && c1.compare.fields[0].parts.some((p: any) => p.t === 'gone') && c1.compare.fields[0].parts.some((p: any) => p.t === 'new') && c1.compare.fields[0].label === 'What it says', c1.compare?.fields);
+  check('any two versions can be picked, the older one on the left', (await run('compare', { id: target.id, a: versionsBefore + 1, b: 1 })).ok && (await wide()).compare.a.v === 1 && (await wide()).compare.versions.length === versionsBefore + 1 && (await run('compare', { id: target.id, a: versionsBefore, b: versionsBefore + 1 })).ok);
+  check('the older one can be restored from there, asked first', c1.compare.restore.length === 1 && c1.compare.restore[0].v === versionsBefore && c1.compare.restore[0].command === 'revert' && /Undo takes it back/.test(c1.compare.restore[0].confirm));
+  const restoredV = await run('revert', c1.compare.restore[0].args);
+  const backNow: any = (await book.all()).rules.find((r: any) => r.id === target.id)!;
+  check('restoring puts the rule back as it was, and closes the comparison', restoredV.ok && backNow.text === target.text && backNow.good === '' && backNow.fix === '' && (await wide()).compare === null && (await wide()).changes[0].action === 'reverted');
+  await say('compare the versions');
+  check('"close the comparison" closes it', (await say('close the comparison')).command === 'rules.compare.close' && (await wide()).compare === null);
+
+  // discard, and save and go on
+  await say('edit the rule');
+  await run('edit.type', { bad: 'A hand-made button.' });
+  const dis = await say('discard the changes');
+  check('"discard the changes" asks before anything is lost', dis.ok && dis.needsConfirm === true && (await wide()).edit.dirty);
+  const yesOpen = await say('yes discard the changes');
+  check('"yes discard the changes" discards them: nothing saved, nothing left on axHub', yesOpen.ok && JSON.stringify(yesOpen.discarded) === JSON.stringify(['bad']) && (await wide()).edit === null && (await draftKeys()).length === 0 && (await book.all()).rules.find((r: any) => r.id === target.id)!.bad === '');
+  await say('edit the rule');
+  await run('edit.type', { bad: 'A hand-made button.' });
+  await say('next rule');
+  const wentOpen = await run('edit.save');
+  check('asked on the way to another rule, Save saves and goes on', wentOpen.ok && wentOpen.saved === true && wentOpen.rule.number === target.order + 1 && (await wide()).rule.number === target.order + 1 && (await wide()).edit === null && (await book.all()).rules.find((r: any) => r.id === target.id)!.bad === 'A hand-made button.');
+  await say('undo the rule change');
+  check('undo takes a saved edit back whole', (await book.all()).rules.find((r: any) => r.id === target.id)!.bad === '');
+  await say('previous rule');
+  await say('edit the rule');
+  check('editing with nothing changed never asks: going on just ends it', (await say('next rule')).rule.number === target.order + 1 && (await wide()).edit === null);
+
+  // the store away: read, never changed
+  await run('show', { id: target.id });
+  down = true;
+  const ro: any = await run('show', { id: target.id });
+  const noEdit = await say('edit the rule');
+  down = false;
+  check('with the rules store away the rule can be read and nothing can be changed', ro.ok && ro.readOnly === true && ro.toggle === null && ro.canEdit === false && ro.state.options.every((o: any) => o.disabled) && /cannot be reached/.test(ro.notice) && !noEdit.ok && /cannot be reached/.test(noEdit.message), noEdit);
+  await run('back');
 
   /* ---------------------------------------------------------------- only axHub; uninstalling leaves nothing */
 

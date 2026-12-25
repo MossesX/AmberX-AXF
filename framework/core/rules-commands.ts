@@ -32,8 +32,8 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '');
 const pick = (a: Args, keys: readonly string[]): Args => Object.fromEntries(keys.filter((k) => a[k] !== undefined).map((k) => [k, a[k]]));
 const FILTER_KEYS = Object.freeze(['search', 'state', 'appliesTo', 'owner', 'kind', 'checked', 'result', 'by'] as const);
-const RULE_KEYS = Object.freeze(['id', 'owner', 'kind', 'title', 'text', 'why', 'appliesTo', 'state', 'checks', 'value', 'order'] as const);
-const PATCH_KEYS: readonly RuleField[] = Object.freeze(['kind', 'title', 'text', 'why', 'appliesTo', 'state', 'checks', 'value']);
+const RULE_KEYS = Object.freeze(['id', 'owner', 'kind', 'title', 'text', 'why', 'appliesTo', 'state', 'checks', 'value', 'good', 'bad', 'fix', 'order'] as const);
+const PATCH_KEYS: readonly RuleField[] = Object.freeze(['kind', 'title', 'text', 'why', 'appliesTo', 'state', 'checks', 'value', 'good', 'bad', 'fix']);
 
 export function rulesCommands(o: { book: RulesBook; by: () => RulesBy }): ShellCommandSpec[] {
   const { book } = o;
