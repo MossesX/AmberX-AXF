@@ -36,6 +36,10 @@ import {
   type AllowImport, type PluginContext, type PluginFolder, type PluginManifest, type PluginModule, type PluginRun, type PluginSettings,
   type PluginSource, type PluginTable,
 } from './amberx-plugin-contract';
+import { sameSettingValue, type SettingValue } from './settings-list';
+
+/** The shell's command that opens the settings page of an app or a plugin (settings-page@1), where the host has it. */
+export const SETTINGS_PAGE_COMMAND = 'amberx.settings.show';
 
 // The contract is its own file; the loader hands it on, so a host needs one import.
 export * from './amberx-plugin-contract';
@@ -149,7 +153,7 @@ export function createPluginLoader(o: { shell: AmberxShell; source: PluginSource
       return isObj(doc) ? doc : {};
     };
     // only what the manifest names, of the right type, and different from the default is ever kept
-    const kept = (doc: Record<string, unknown>) => Object.fromEntries(specs.filter((s) => s.key in doc && !settingValueProblem(s, doc[s.key]) && doc[s.key] !== s.default).map((s) => [s.key, doc[s.key]]));
+    const kept = (doc: Record<string, unknown>) => Object.fromEntries(specs.filter((s) => s.key in doc && !settingValueProblem(s, doc[s.key]) && !sameSettingValue(doc[s.key], s.default)).map((s) => [s.key, doc[s.key]]));
     const write = async (doc: Record<string, unknown>) => {
       const next = kept(doc);
       if (Object.keys(next).length) await storeOf(m.id).set(PLUGIN_SETTINGS_DOC, next);
@@ -157,11 +161,11 @@ export function createPluginLoader(o: { shell: AmberxShell; source: PluginSource
     };
     const all = async () => {
       const doc = kept(await saved());
-      return Object.fromEntries(specs.map((s) => [s.key, (s.key in doc ? doc[s.key] : s.default) as boolean | number | string]));
+      return Object.fromEntries(specs.map((s) => [s.key, (s.key in doc ? doc[s.key] : s.default) as SettingValue]));
     };
     return Object.freeze({
       all,
-      get: async (key: string) => { spec(key); return (await all())[key] as boolean | number | string; },
+      get: async (key: string) => { spec(key); return (await all())[key] as SettingValue; },
       set: async (key: string, value: unknown) => {
         const s = spec(key);
         const v = coerceSettingValue(s, value);
@@ -169,7 +173,7 @@ export function createPluginLoader(o: { shell: AmberxShell; source: PluginSource
         if (problem) throw new ShellError('invalid', problem);
         await write({ ...(await saved()), [key]: v });
         emit(SETTINGS_EVENT, { key, value: v });
-        return v as boolean | number | string;
+        return v as SettingValue;
       },
       reset: async (key?: string) => {
         if (key !== undefined) spec(key);
@@ -221,6 +225,7 @@ export function createPluginLoader(o: { shell: AmberxShell; source: PluginSource
   /** The commands the loader makes for a plugin's settings: show, change (by key or by saying it), reset. */
   const settingsCommands = (m: PluginManifest, ctxOf: (sctx: ShellContext) => PluginContext): ShellCommandSpec[] => {
     const specs = m.settings ?? [];
+    // a plugin that lists none has nothing to show, change or reset by key; its page (Appearance, Opens in) is the shell's
     if (!specs.length) return [];
     const name = m.label.trim();
     const find = (words: unknown) => {
@@ -230,9 +235,16 @@ export function createPluginLoader(o: { shell: AmberxShell; source: PluginSource
     return [
       {
         id: SETTINGS_COMMANDS.show, label: `${name} settings`, group: 'Settings', phrases: [`${name} settings`, `show ${name} settings`, `open ${name} settings`],
-        run: async (_a, sctx) => {
+        run: async (args, sctx) => {
           const values = await ctxOf(sctx).settings.all();
-          return { plugin: m.id, levels: [...SETTING_LEVELS], settings: specs.map((s) => ({ ...s, level: s.level ?? 'basic', value: values[s.key] })) };
+          // its settings page (settings-page@1) opens where the shell makes one; a shell without it answers the list alone
+          // (`quiet`: the page itself asking for the values)
+          const page = args.quiet === true ? shellFailure('not_available', 'not asked') : await sctx.run(SETTINGS_PAGE_COMMAND, { owner: m.id });
+          // a key kept on axHub is never sent to a screen: only whether one is set
+          return {
+            plugin: m.id, levels: [...SETTING_LEVELS], ...(page.ok ? { page: true, app: page.app } : {}),
+            settings: specs.map((s) => ({ ...s, level: s.level ?? 'basic', value: s.type === 'secret' ? '' : values[s.key], ...(s.type === 'secret' ? { set: values[s.key] !== '' } : {}) })),
+          };
         },
       },
       {
@@ -246,7 +258,8 @@ export function createPluginLoader(o: { shell: AmberxShell; source: PluginSource
           }
           const s = find(key);
           if (!s) throw new ShellError('not_available', `"${m.id}" has no setting "${String(key ?? args.words ?? '')}"`);
-          return { plugin: m.id, key: s.key, value: await ctxOf(sctx).settings.set(s.key, value) };
+          const now = await ctxOf(sctx).settings.set(s.key, value);
+          return { plugin: m.id, key: s.key, value: s.type === 'secret' ? '' : now, ...(s.type === 'secret' ? { set: now !== '' } : {}) };
         },
       },
       {
@@ -255,7 +268,8 @@ export function createPluginLoader(o: { shell: AmberxShell; source: PluginSource
           const s = args.key === undefined ? undefined : find(args.key);
           if (args.key !== undefined && !s) throw new ShellError('not_available', `"${m.id}" has no setting "${String(args.key)}"`);
           await ctxOf(sctx).settings.reset(s?.key);
-          return { plugin: m.id, settings: await ctxOf(sctx).settings.all() };
+          const now = await ctxOf(sctx).settings.all();
+          return { plugin: m.id, settings: Object.fromEntries(specs.map((x) => [x.key, x.type === 'secret' ? '' : now[x.key]])) };
         },
       },
     ];

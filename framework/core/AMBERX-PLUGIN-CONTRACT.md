@@ -59,6 +59,7 @@ does not name.
 | `nav` | no | its navigation entry (rule `nav`) |
 | `commands` | no | its actions (rule `commands`) |
 | `settings` | no | its settings (rule `settings`) |
+| `noSettings` | no | one plain sentence saying why it has no settings of its own; a plugin has `settings` or this |
 | `tables` | no | its data tables (rule `tables`) |
 | `events` | no | the events it emits (rule `events`) |
 | `builtWith` | no | the model that built it and when |
@@ -94,16 +95,35 @@ Optional `start(ctx)` and `stop()` run when the plugin is loaded and when it lea
 
 ### `settings`: settings
 
-Every setting of a plugin is in its manifest: `key`, `label`, `type` (`boolean`, `number`, `text` or `choice` with
-`options`), `default` (of that type) and optionally `level` (`simple`, `basic`, `developer` or `administrator`;
-`basic` when not given), which is the level of the settings toolbar it shows from.
+Every setting of a plugin is in its manifest (settings-list@1, `settings-list.ts`, the same list an app uses): `key`,
+`label` (its plain name), `type`, `default` (of that type) and `level` (`simple`, `basic`, `developer` or
+`administrator`: the level of the settings toolbar it shows from; a loader takes one without a level as `basic`, CI
+does not). Optional: `hint`, `section`, `options` (choice), `min` / `max` / `step` / `unit` (number), `max` (list),
+`accept` (file), `preview`.
 
-A plugin ships no settings screen and stores no setting. The shell keeps them on axHub and makes three commands for
-every plugin that has settings, so each one works by voice too:
+| `type` | What it holds | On its page |
+| --- | --- | --- |
+| `boolean` | on or off | a switch |
+| `choice` | one of its `options` | a dropdown (two or three options: side by side) |
+| `number` | a number inside `min` and `max` | a number field |
+| `text` | text | a text field |
+| `color` | `#rrggbb` | a color picker with its swatch |
+| `time` | `HH:MM`, 24 hours | a time field |
+| `list` | words | one field per word, Add and Remove |
+| `file` | the id of a file of the plugin's own on axHub (amberx-files@1) | Choose a file, Remove |
+| `secret` | a key, kept on axHub | Set or Not set, Replace, Remove; the key is never sent back to a screen |
+
+A plugin that has no settings of its own says why in `noSettings`. CI fails a plugin with neither
+(`node framework/core/settings-check.mjs`).
+
+A plugin ships no settings screen and stores no setting. The framework makes its settings page from the list
+(settings-page@1, `settings-page.ts`): the level toolbar, its sections, search, reset, Appearance and, for a plugin
+with a screen, Opens in. The shell keeps the values on axHub and makes three commands for every plugin that has
+settings, so each one works by voice too:
 
 | Command | What it does |
 | --- | --- |
-| `<plugin id>.settings` | shows every setting with its value and level |
+| `<plugin id>.settings` | opens its settings page and answers every setting with its value and level |
 | `<plugin id>.settings.set` | changes one (`key` and `value`, or said: "set timer default minutes to 12") |
 | `<plugin id>.settings.reset` | puts one, or all of them, back to the default |
 
