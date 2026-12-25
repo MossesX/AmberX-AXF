@@ -245,7 +245,19 @@ own, and neither changes a rule: it can **propose** one (it waits for his yes) a
 | "export the rules" | `rules.export` | every rule as one file (rules-export@1) |
 | "import rules" | `rules.import` | `file`: first a look at what would be new and what would change; with `apply: true` it is brought in. An import never deletes |
 | "save this view as credentials" / "saved rule views" / "delete the rule view credentials" | `rules.view.save` / `rules.views` / `rules.view.delete` | the search and filters under a name; Broken, Words only, On watch and Off are always there |
+| "filter the rules by words only" / "… by screens" / "… by broke it" | `rules.filter.by` | puts that filter on, on top of the search and filters in use (said again, it comes off). The filters: Applies to, State, Checked (Checked / Words only), Last result, Changed by |
+| "take off the state filter" / "clear the rule search" | `rules.filter.off` | one filter in use comes off (`key`, and `value` for one of several); the rest stay |
+| "clear the rule filters" / "show every rule" | `rules.filter.clear` | the search and every filter off |
 | "rules settings" / "set rules row height to comfortable" | `rules.settings` / `rules.settings.set` | a new rule starts (Watch, On, Off), row height, ask before unprotecting, read a spoken rule back |
+
+On the screen the search and the filters are on the left (above the list on a phone, the filters in a sheet). The list
+follows the search as it is typed, over names, texts and whys, with the words found marked and, for a hit outside the
+name, the words around it. Beside each filter value is how many rules a press on it would leave, counted with the
+search and the other filters still on (`leaves` of `amberx.rules.list`); a value that would leave none cannot be
+pressed. The filters in use stay above the list as chips: a press takes that one off, Clear all takes them all off.
+The search and filters are in the page's address (`?rules.search=axhub&rules.state=on`), so a link opens the same list
+and the back button brings the last one back. A list that is no saved view yet can be saved under a name; his own
+views can be deleted (asked first), and each view shows how many rules it leaves.
 
 A rule is named by its number in the list ("13", "thirteen"), its id, or its name. Every command works the same by
 voice (`POST /api/shell/voice`, the route Phone Connect uses), REST (`POST /api/shell/run`) and MCP.

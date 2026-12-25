@@ -904,6 +904,105 @@ function placePane(node, width) {
   node.style.setProperty('width', `${Math.round(Number(width) || 0)}px`);
 }
 
+/* What is being typed into a screen's search, kept across draws: the field is drawn again with every answer, and what
+   the person typed since the last one must not be lost. `sent` is what the shell was last asked for. */
+let typing = null;
+let typeTimer = 0;
+/** The name being typed for a view that is about to be saved, per app (not data: gone with the page). */
+const viewNames = new Map();
+
+/** Run something as soon as no other command is on its way (a command sent meanwhile would be dropped). */
+function whenFree(fn) {
+  if (busy) { setTimeout(() => whenFree(fn), 50); return; }
+  fn();
+}
+
+/** Search as it is typed: the list is asked for a moment after the last key, never once per key held down. */
+function typeSearch(app, value, args) {
+  typing = { app, value, args, sent: typing?.app === app ? typing.sent : undefined, waiting: true };
+  clearTimeout(typeTimer);
+  typeTimer = setTimeout(sendSearch, 160);
+}
+function sendSearch() {
+  clearTimeout(typeTimer);
+  const t = typing;
+  if (!t?.waiting) return;
+  whenFree(() => {
+    if (typing !== t) return;
+    t.waiting = false;
+    t.sent = t.value;
+    searched.add(t.app);
+    t.flying = true;
+    void run(`${t.app}.open`, { ...t.args, ...(t.value.trim() ? { search: t.value } : {}) }, true).finally(() => { t.flying = false; });
+  });
+}
+
+/** Text with the words of a search marked in it (whatever the case); with no words, the text as it is. */
+function marked(text, marks, className) {
+  const node = el('span', className);
+  const found = (marks ?? []).filter(Boolean).sort((a, b) => b.length - a.length).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  if (!found.length) { node.append(text); return node; }
+  const re = new RegExp(`(${found.join('|')})`, 'ig');
+  String(text).split(re).forEach((piece, i) => { if (piece) node.append(i % 2 ? el('mark', 'fx-mark', {}, piece) : piece); });
+  return node;
+}
+
+/* ---- the address: the search and filters of a screen are in the page's address (`?rules.state=on&rules.search=…`),
+   so a link opens the same list, and the back button brings the last one back */
+
+/** What the address was last seen to say per app, the apps whose list is being set from the address, and the apps whose last change was typed. */
+const addressed = new Map();
+const landing = new Map();
+const searched = new Set();
+const addressKey = (filter) => JSON.stringify(Object.entries(filter ?? {}).filter(([, v]) => v !== '' && v != null).map(([k, v]) => [k, String(v)]).sort());
+function readAddress(app) {
+  const out = {};
+  for (const [k, v] of new URLSearchParams(location.search)) if (k.startsWith(`${app}.`) && v) out[k.slice(app.length + 1)] = v;
+  return out;
+}
+function writeAddress(app, filter, push) {
+  const q = new URLSearchParams(location.search);
+  for (const k of [...q.keys()]) if (k.startsWith(`${app}.`)) q.delete(k);
+  for (const [k, v] of Object.entries(filter ?? {})) if (v !== '' && v != null) q.set(`${app}.${k}`, String(v));
+  const query = q.toString();
+  history[push ? 'pushState' : 'replaceState'](null, '', `${location.pathname}${query ? `?${query}` : ''}${location.hash}`);
+}
+/** Set an app's list from the address (a link opened, or the back button). */
+function openFromAddress(app) {
+  const filter = readAddress(app);
+  // until the list asked for is the one drawn, the address is left alone (a draw that was already on its way, the
+  // window being fitted at load, still shows the old list)
+  landing.set(app, 'waiting');
+  addressed.set(app, addressKey(filter));
+  whenFree(() => { void run(`${app}.open`, filter, true).finally(() => { landing.set(app, 'here'); if (shown?.ok) syncAddress(shown); }); });
+}
+/** After a draw: the address follows the list; the first time a screen is seen, a link's list wins. */
+function syncAddress(view) {
+  for (const [app, screen] of Object.entries(view.appScreens ?? {})) {
+    if (!screen?.ok || !screen.address || typeof screen.address !== 'object') continue;
+    const now = addressKey(screen.address);
+    if (!addressed.has(app)) {
+      const linked = addressKey(readAddress(app));
+      if (linked !== now && linked !== '[]') { openFromAddress(app); continue; }
+      writeAddress(app, screen.address, false);
+      addressed.set(app, now);
+      continue;
+    }
+    if (landing.get(app) === 'waiting') continue;
+    const from = landing.delete(app);
+    const byTyping = searched.delete(app);
+    if (now === addressed.get(app)) { if (byTyping) typedLast.add(app); continue; }
+    // a list set from the address, and every key after the first of a search, replace the entry: back never walks letters
+    writeAddress(app, screen.address, !from && !(byTyping && typedLast.has(app)));
+    if (byTyping) typedLast.add(app); else typedLast.delete(app);
+    addressed.set(app, now);
+  }
+}
+const typedLast = new Set();
+window.addEventListener('popstate', () => {
+  for (const app of addressed.keys()) if (addressKey(readAddress(app)) !== addressed.get(app)) { typing = typing?.app === app ? null : typing; openFromAddress(app); }
+});
+
 /**
  * A screen the app answers with `<app>.screen` in the panes@1 shape: the filters, the list and the opened item side by
  * side, or one page at a time on a phone. The shell worked out which parts show and how wide; the page draws that,
@@ -930,24 +1029,74 @@ function drawPanes(w, screen, commands) {
   const list = screen.list ?? {};
   const rule = screen.rule?.rule ?? null;
 
-  // ---- the filters: saved views and the numbers, each a press of `<app>.open`
-  const filterRow = (label, count, args, on, address) => {
-    const b = commandButton(cmd('open'), args, `fx-panes__filter${on ? ' is-on' : ''}`, { address: at('button', address), label: `${label}${count === undefined ? '' : `, ${count}`}`, pressed: on },
-      words(label, 'fx-text fx-text--sm'), ...(count === undefined ? [] : [words(String(count), 'fx-panes__count')]));
+  // ---- the filters: the search, then each filter's values with what a press would leave, then the saved views; each
+  // a press of `<app>.open` with the whole filter the press gives
+  const filterRow = (label, count, args, on, address, o = {}) => {
+    const b = commandButton(cmd('open'), args, `fx-panes__filter${on ? ' is-on' : ''}`, { address: at('button', address), label: `${o.say ?? label}${count === undefined || count === null ? '' : `, ${count}`}${on ? ', on' : ''}`, title: o.title, pressed: on },
+      words(label, 'fx-text fx-text--sm'), ...(count === undefined || count === null ? [] : [words(String(count), 'fx-panes__count')]));
     b.setAttribute('data-fx-row', '');
+    if (o.disabled) b.disabled = true;
     return b;
   };
   const filtered = Object.keys(list.filter ?? {}).length > 0;
   const same = (a, b) => JSON.stringify(Object.entries(a ?? {}).sort()) === JSON.stringify(Object.entries(b ?? {}).sort());
-  const filterBody = el('div', 'fx-panes__body', {},
+  const S = list.search;
+  const marks = S?.marks ?? [];
+  // the search: the list follows as it is typed; Enter asks at once, Escape clears it
+  const searchBox = () => {
+    // what is being typed wins over what the shell last heard, until the shell's answer is about something else
+    const mine = typing?.app === app && (typing.waiting || typing.flying || typing.sent?.trim() === S.value);
+    if (typing?.app === app && !mine) typing = null;
+    // a filter pressed while a search waits to be sent stays on: the search goes out with the filters as they are now
+    if (mine) typing.args = S.args;
+    const input = el('input', '', { type: 'text', role: 'searchbox', value: mine ? typing.value : S.value, placeholder: S.placeholder, 'aria-label': S.label, 'data-axf-target': at('field', 'search'), 'data-axf-command': cmd('open')?.id, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'search' });
+    input.addEventListener('click', (e) => e.stopPropagation());
+    input.addEventListener('input', () => typeSearch(app, input.value, S.args));
+    input.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') { e.preventDefault(); sendSearch(); }
+      if (e.key === 'Escape' && input.value) { e.preventDefault(); input.value = ''; typeSearch(app, '', S.args); sendSearch(); }
+    });
+    if (!cmd('open')) input.disabled = true;
+    const clear = input.value ? el('button', 'fx-search__clear', { type: 'button', 'aria-label': 'Clear the search', title: 'Clear the search', 'data-axf-target': at('button', 'search-clear'), 'data-axf-command': cmd('open')?.id }, ...parts(icon('x'))) : null;
+    clear?.addEventListener('click', (e) => { e.stopPropagation(); typing = null; void run(`${app}.open`, S.args); });
+    return el('div', 'fx-search fx-panes__search', { role: 'search', 'data-axf-target': at('part', 'search') }, ...parts(icon('search'), input, clear));
+  };
+  // a saved view of his own can be deleted: the first press asks, the second does it
+  const viewRow = (v) => {
+    const row = filterRow(v.name, v.count, v.on ? {} : { view: v.id }, Boolean(v.on), `view-${v.id}`, { title: v.on ? 'Show every rule' : `Show the view ${v.name}` });
+    if (v.builtIn || !cmd('view.delete')) return row;
+    const item = { address: at('button', `view-delete-${v.id}`), command: `${app}.view.delete`, args: { id: v.id }, confirm: `Delete the saved view "${v.name}"?` };
+    const waiting = armed === item.address;
+    const del = el('button', `fx-iconbtn${waiting ? ' is-active' : ''}`, { type: 'button', 'data-axf-target': item.address, 'data-axf-command': item.command, 'aria-label': waiting ? `Delete the view ${v.name}: press again` : `Delete the view ${v.name}`, title: waiting ? 'Press again to delete' : 'Delete this view', 'aria-pressed': String(waiting) }, ...parts(icon('x')));
+    del.addEventListener('click', (e) => { e.stopPropagation(); pressItem(item); });
+    return el('div', 'fx-panes__filterrow', {}, row, del);
+  };
+  // a list that is no saved view yet can be kept as one: a name, then Save (or Enter)
+  const saveView = () => {
+    const input = el('input', 'fx-input fx-input--sm', { type: 'text', value: viewNames.get(app) ?? '', maxlength: '60', placeholder: 'Name this view', 'aria-label': 'Name for this view', 'data-axf-target': at('field', 'view-name'), autocomplete: 'off' });
+    const b = el('button', 'fx-btn fx-btn--sm', { type: 'button', 'data-axf-target': at('button', 'view-save'), 'data-axf-command': cmd('view.save')?.id, title: 'Save this search and these filters as a view' }, words('Save view'));
+    const send = () => { const name = input.value.trim(); if (!name) return; viewNames.delete(app); void run(`${app}.view.save`, { name }, false, true); };
+    b.disabled = !cmd('view.save') || !input.value.trim();
+    input.addEventListener('click', (e) => e.stopPropagation());
+    input.addEventListener('input', () => { viewNames.set(app, input.value); b.disabled = !cmd('view.save') || !input.value.trim(); });
+    input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') send(); });
+    b.addEventListener('click', (e) => { e.stopPropagation(); send(); });
+    return el('div', 'fx-panes__save', {}, input, b);
+  };
+  const filterBody = (withSearch) => el('div', 'fx-panes__body', {},
+    ...(withSearch && S ? [searchBox()] : []),
     el('div', 'fx-panes__group', { role: 'group', 'aria-label': 'All' }, filterRow('All rules', list.total, {}, !filtered, 'filter-all')),
-    el('div', 'fx-panes__group', { role: 'group', 'aria-label': 'State' }, el('span', 'fx-panes__label', {}, 'State'),
-      ...(list.numbers ?? []).map((n) => filterRow(n.label, n.count ?? undefined, n.filter, same(n.filter, list.filter), `filter-${n.id}`))),
+    ...(list.facets ?? []).map((f) => el('div', 'fx-panes__group', { role: 'group', 'aria-label': f.label, 'data-axf-filter': f.id }, el('span', 'fx-panes__label', {}, f.label),
+      ...f.options.map((o) => filterRow(o.label, o.count, o.args, o.on, `filter-${f.id}-${String(o.id).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+        { say: `${f.label}: ${o.label}`, disabled: Boolean(o.none), title: o.on ? 'Take this filter off' : o.none ? 'No rule would be left' : `Would leave ${o.count}` })))),
     el('div', 'fx-panes__group', { role: 'group', 'aria-label': 'Saved views' }, el('span', 'fx-panes__label', {}, 'Saved views'),
-      ...(list.views ?? []).map((v) => filterRow(v.name, undefined, { view: v.id }, list.view === v.id, `view-${v.id}`))));
+      ...(list.views ?? []).map(viewRow), ...(list.canSave ? [saveView()] : [])));
+  // the search sits with the filters while they are on the left; with them folded, or on a phone, it is above the list
+  const searchOnSide = L.mode === 'columns' && L.side.shown;
   const filters = (inSheet) => part('side', 'Filters', inSheet ? 0 : L.side.width,
     head('Filters', 'h2', tools('Filters tools', inSheet ? tool('filters.close', {}, 'x', 'Put the filters away') : tool('layout.fold', { part: 'filters' }, null, 'Fold the filters away', { address: 'fold-filters', text: 'Fold' }))),
-    filterBody);
+    filterBody(!inSheet && searchOnSide));
 
   // ---- the top line: one sentence that answers "are we good?", the word for it, then the numbers; each number is a
   // press of `<app>.open` with the filter that lists what it counts (a second press goes back to every rule), and a
@@ -978,7 +1127,9 @@ function drawPanes(w, screen, commands) {
     const isOpen = rule && rule.id === r.id;
     const b = commandButton(cmd('show'), { id: r.id }, `fx-panes__row${isOpen ? ' is-open' : ''}`, { address: at('row', r.id), label: `Rule ${r.number}, ${r.title}, ${r.stateLabel}`, pressed: Boolean(isOpen) },
       words(String(r.number), 'fx-panes__num'),
-      el('span', 'fx-panes__main', {}, words(r.title, 'fx-panes__name fx-text'), words(`${r.applies} · ${r.checkedLabel}`, 'fx-panes__meta')),
+      el('span', 'fx-panes__main', {}, marked(r.title, marks, 'fx-panes__name fx-text'), words(`${r.applies} · ${r.checkedLabel}`, 'fx-panes__meta'),
+        // found outside its name: the words around the hit, and where they are
+        ...(r.match ? [el('span', 'fx-panes__hit', {}, `${r.match.where}: `, marked(r.match.snippet, marks, ''))] : [])),
       el('span', 'fx-panes__end', {}, el('span', 'fx-panes__state', { 'data-state': r.state }, r.stateLabel)));
     b.setAttribute('data-fx-row', '');
     b.setAttribute('role', 'listitem');
@@ -986,8 +1137,13 @@ function drawPanes(w, screen, commands) {
   }));
   const listPart = part('list', 'Rules', 0,
     head(`Rules${list.total === undefined ? '' : ` · ${list.shown ?? list.total} of ${list.total}`}`, 'h2', tools('List tools', showFilters, foldList, L.mode === 'columns' && L.open && !L.detail.shown ? tool('layout.unfold', { part: 'rule' }, null, 'Show the opened rule', { address: 'unfold-rule', text: 'Show rule' }) : null)),
+    ...(S && !searchOnSide ? [searchBox()] : []),
+    // the filters in use stay in sight above the list: a chip each (a press takes that one off), and all off at once
+    ...(list.chips?.length ? [el('div', 'fx-panes__chips', { role: 'group', 'aria-label': 'Filters in use', 'data-axf-target': at('part', 'chips') },
+      ...list.chips.map((c) => commandButton(cmd('open'), c.args, 'fx-chip is-on', { address: at('chip', c.id), label: `${c.label}: take this filter off`, title: 'Take this filter off' }, words(c.label, 'fx-panes__chiptext'), ...parts(icon('x')))),
+      ...(list.clear ? [commandButton(cmd('open'), list.clear.args, 'fx-btn fx-btn--ghost fx-btn--sm', { address: at('button', 'clear-filters'), label: 'Clear all filters', title: 'Take every filter off' }, words(list.clear.label))] : []))] : []),
     ...(list.notice ? [el('p', 'fx-panes__note fx-text fx-text--sm fx-muted', { role: 'status' }, list.notice)] : []),
-    el('div', 'fx-panes__body', {}, list.rows?.length ? rows : el('p', 'fx-empty', {}, list.empty ?? 'Nothing to show.')));
+    el('div', 'fx-panes__body', {}, list.rows?.length ? rows : el('p', 'fx-empty', { role: 'status' }, list.empty ?? 'Nothing to show.')));
 
   // ---- the opened rule
   const detailPart = () => part('detail', rule ? `Rule ${rule.number}` : 'Rule', L.mode === 'columns' ? L.detail.width : 0,
@@ -996,9 +1152,9 @@ function drawPanes(w, screen, commands) {
       L.mode === 'pages' ? null : tool('layout.fold', { part: 'rule' }, null, 'Fold the opened rule away', { address: 'fold-rule', text: 'Fold' }),
       L.mode === 'pages' ? null : tool('back', {}, 'x', 'Close the rule'))),
     el('div', 'fx-panes__body', {}, rule ? el('article', 'fx-panes__doc', {},
-      el('h3', 'fx-heading fx-heading--3', {}, rule.title),
-      el('p', 'fx-text', {}, rule.text),
-      ...(rule.why ? [el('p', 'fx-text fx-muted', {}, `Why: ${rule.why}`)] : []),
+      el('h3', 'fx-heading fx-heading--3', {}, marked(rule.title, marks, '')),
+      el('p', 'fx-text', {}, marked(rule.text, marks, '')),
+      ...(rule.why ? [el('p', 'fx-text fx-muted', {}, 'Why: ', marked(rule.why, marks, ''))] : []),
       el('dl', 'fx-panes__facts', {},
         el('dt', '', {}, 'State'), el('dd', 'fx-text', {}, rule.stateLabel),
         el('dt', '', {}, 'Applies to'), el('dd', 'fx-text', {}, rule.applies),
@@ -1210,12 +1366,41 @@ const wake = () => { if (away && document.visibilityState !== 'hidden') void dra
 window.addEventListener('online', wake);
 document.addEventListener('visibilitychange', wake);
 
+/**
+ * Everything is drawn again with every answer. What must outlive a draw is noted before it and put back after: the
+ * control that had the keyboard keeps it (with its caret), and the filters stay scrolled where they were. Never the
+ * reason a draw fails: whatever goes wrong here is skipped.
+ */
+function keepPlace() {
+  try {
+    const had = document.activeElement?.getAttribute?.('data-axf-target') ? document.activeElement : null;
+    const key = had?.getAttribute('data-axf-target');
+    const caret = had && typeof had.selectionStart === 'number' ? [had.selectionStart, had.selectionEnd] : null;
+    const screen = had?.closest?.('[data-axf-screen]')?.getAttribute('data-axf-screen');
+    const scrolled = [...document.querySelectorAll('[data-axf-pane="side"] > .fx-panes__body')].map((n) => [n.closest('[data-axf-screen]')?.getAttribute('data-axf-screen'), n.scrollTop]);
+    return () => {
+      try {
+        for (const [app, top] of scrolled) { const n = top && document.querySelector(`[data-axf-screen="${app}"] [data-axf-pane="side"] > .fx-panes__body`); if (n) n.scrollTop = top; }
+        if (!had || had.isConnected) return;
+        // a control that is gone (a chip taken off, Clear all) hands the keyboard to the next chip, else the first row
+        const next = [...document.querySelectorAll('[data-axf-target]')].find((n) => n.getAttribute('data-axf-target') === key && !n.disabled)
+          ?? (screen ? document.querySelector(`[data-axf-screen="${screen}"] .fx-panes__chips button`) ?? document.querySelector(`[data-axf-screen="${screen}"] .fx-panes__rows button`) : null);
+        if (!next) return;
+        next.focus({ preventScroll: true });
+        if (caret && typeof next.setSelectionRange === 'function') next.setSelectionRange(Math.min(caret[0], next.value.length), Math.min(caret[1], next.value.length));
+      } catch { /* the draw stands as it is */ }
+    };
+  } catch { return () => {}; }
+}
+
 /** Draw what the shell last said. A draw that throws is logged and says so; it never leaves an empty page. */
 function paint() {
+  const putBack = keepPlace();
   try { paintView(); } catch (e) {
     pageErrors.report('draw', e);
     if (!$('amberx-view').childElementCount) $('amberx-view').replaceChildren(el('div', 'amberx-empty', {}, el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, el('p', 'fx-empty', {}, 'The desktop could not be drawn. What went wrong is logged on axHub.')))));
   }
+  putBack();
 }
 
 function paintView() {
@@ -1245,6 +1430,7 @@ function paintView() {
   const covered = shownWindows.some((w) => w.focused && w.maximized);
   $('amberx-windows').replaceChildren(...shownWindows.map((w) => drawWindow(view, commands, w)), ...(skinBack && !covered ? [skinBack] : []), ...(skinOverlay ? [skinOverlay] : []));
   fit(view, commands);
+  syncAddress(view);
 }
 
 stamp();

@@ -53,11 +53,20 @@ export function rulesCommands(o: { book: RulesBook; by: () => RulesBy }): ShellC
       const all = await book.all();
       const filter = pick(a, FILTER_KEYS) as RulesFilter;
       const rules = findRules(all.rules, filter, all.tallies);
+      const counts = countRules(all.rules, all.tallies);
+      // what a press on each value of each filter would leave: counted with the search and every other filter in use
+      // still on, and that filter itself off (so the count beside a value is the list the press gives)
+      const leaves = Object.fromEntries(Object.keys(counts).map((k) => {
+        const rest = Object.fromEntries(Object.entries(filter).filter(([key]) => key !== k)) as RulesFilter;
+        return [k, (countRules(findRules(all.rules, rest, all.tallies), all.tallies) as Record<string, Record<string, number>>)[k]!];
+      }));
+      // `also`: other filters (saved views) whose count is wanted with the same read
+      const also = (Array.isArray(a.also) ? a.also : []).slice(0, 100).map((f) => (f && typeof f === 'object' ? findRules(all.rules, pick(f as Args, FILTER_KEYS) as RulesFilter, all.tallies).length : 0));
       return {
         source: all.source, version: all.version, ...(all.reason ? { reason: all.reason } : {}), total: all.rules.length,
         rules: rules.map((r) => ({ ...withWords(r), tally: all.tallies.get(r.id) ?? null })),
-        // what each filter would leave, counted over every rule, and how things stand over every rule
-        counts: countRules(all.rules, all.tallies), summary: summarize(all.rules, all.tallies, all.results),
+        // how many rules have each value, counted over every rule, and how things stand over every rule
+        counts, leaves, also, summary: summarize(all.rules, all.tallies, all.results),
         states: STATE_WORDS,
       };
     }),

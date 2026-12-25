@@ -165,10 +165,12 @@ const ENTRIES = Object.freeze([
   },
 
   {
-    // panes@1: the top line and its numbers, then the filters, the list and the opened rule side by side; pages and a sheet on a phone
+    // panes@1: the top line and its numbers, then the search and filters, the list (the filters in use as chips above it) and the opened rule side by side; pages and a sheet on a phone
     map: 'page', id: 'rules.screen', label: 'Rules', owner: RULES, in: R.window,
     parts: parts(['top', 'Are we good?', 'section'], ['status', 'Good, broken or not known', null, 'status'], ['line', 'How the rules stand', 'text'], ['to-broken', 'To what is broken', 'button'],
-      ['number', 'A number', 'button'], ['filters', 'Filters', 'section'], ['filter', 'A filter', 'button'], ['list', 'Rules', 'section'], ['row', 'A rule', 'button'],
+      ['number', 'A number', 'button'], ['filters', 'Filters', 'section'], ['search', 'Search the rules', 'field'], ['search-clear', 'Clear the search', 'icon-button'],
+      ['filter', 'A filter and what it would leave', 'button'], ['view', 'A saved view', 'button'], ['view-delete', 'Delete a saved view', 'icon-button'], ['view-name', 'Name for a view', 'field'], ['view-save', 'Save this view', 'button'],
+      ['chips', 'Filters in use', 'section'], ['chip', 'A filter in use', 'button'], ['clear', 'Clear all filters', 'button'], ['mark', 'A word the search found', 'text'], ['hit', 'Where the search found it', 'text'], ['list', 'Rules', 'section'], ['row', 'A rule', 'button'],
       ['state', 'On, Watch or Off', null, 'status'], ['rule', 'The opened rule', 'section'], ['splitter', 'Resize edge', null, 'divider'],
       ['fold', 'Fold a part away', 'button'], ['show-filters', 'Show the filters', 'icon-button'], ['back', 'Back to the rules', 'button'],
       ['close', 'Close the rule', 'icon-button'], ['sheet', 'Filters sheet', null, 'dialog'], ['empty', 'Nothing to show', null, 'empty-state'],

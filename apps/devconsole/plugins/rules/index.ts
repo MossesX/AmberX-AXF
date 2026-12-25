@@ -18,6 +18,8 @@
  *   proposals  propose (anyone, a build too: it waits), proposals, accept / decline (his answer)
  *   file       export, import (a look at what would change first; `apply` brings it in)
  *   views      views, view.save, view.delete (its own table on axHub)
+ *   filters    search as it is typed, the filters with what each would leave, a chip per filter in use (all on `open`);
+ *              by voice: filter.by, filter.off (one off), filter.clear (all off)
  *
  * Only Brett changes a rule: the store refuses anybody else, whatever command is used. On a host without the rules
  * store every command answers that it is not available, and nothing breaks.
@@ -32,7 +34,7 @@ interface Rule {
   id: string; owner: string; kind: string; title: string; text: string; why: string; appliesTo: string[]; state: 'on' | 'watch' | 'off'; order: number;
   checks: string[]; source: string; edited: string[]; changedBy: string; changedAt: string; stateLabel: string; checked: boolean; protects: string; tally: Tally | null;
 }
-interface Listing { source: string; version: string; reason?: string; total: number; rules: Rule[]; counts: Record<string, Record<string, number>>; summary: Json & { line: string }; states: Record<string, { label: string; does: string }> }
+interface Listing { source: string; version: string; reason?: string; total: number; rules: Rule[]; counts: Record<string, Record<string, number>>; leaves?: Record<string, Record<string, number>>; also?: number[]; summary: Json & { line: string }; states: Record<string, { label: string; does: string }> }
 interface Filter { search?: string; state?: string; appliesTo?: string; owner?: string; kind?: string; checked?: string; result?: string; by?: string }
 interface View { id: string; name: string; filter: Filter; builtIn?: boolean }
 
@@ -116,11 +118,96 @@ async function ruleOf(ctx: PluginContext, args: Json, wordsOverride?: string): P
   throw fail('invalid', `${some.length} rules match "${ref}": ${names(some)}. Say its number.`);
 }
 
+const low = (s: string): string => s.toLowerCase();
+const listOf = (v: string | undefined): string[] => (v ? v.split(',').map((x) => x.trim()).filter(Boolean) : []);
+/** A filter as it is kept: only the keys that are set; every value but the search and a name in lower case, "words-only" as "words". */
 const filterOf = (args: Json): Filter => {
   const f: Filter = {};
-  for (const k of FILTER_KEYS) { const v = Array.isArray(args[k]) ? (args[k] as unknown[]).map(str).filter(Boolean).join(',') : str(args[k]); if (v) f[k] = v; }
+  for (const k of FILTER_KEYS) {
+    let v = Array.isArray(args[k]) ? (args[k] as unknown[]).map(str).filter(Boolean).join(',') : str(args[k]);
+    if (k !== 'search' && k !== 'by' && k !== 'owner') v = low(v);
+    if (k === 'checked' && v === 'words-only') v = 'words';
+    if (v) f[k] = v;
+  }
   return f;
 };
+/** Two filters that leave the same list. */
+const sameFilter = (a: Filter, b: Filter): boolean => {
+  const flat = (f: Filter) => JSON.stringify(FILTER_KEYS.filter((k) => f[k]).map((k) => [k, k === 'search' ? clean(f[k]!) : listOf(low(f[k]!)).sort().join(',')]));
+  return flat(a) === flat(b);
+};
+/** A filter with one of its parts taken off: the whole key, or one value of it. */
+function without(f: Filter, key: FilterKey, value?: string): Filter {
+  const next: Filter = { ...f };
+  const rest = value === undefined ? [] : listOf(f[key]).filter((v) => low(v) !== low(value));
+  if (rest.length) next[key] = rest.join(','); else delete next[key];
+  return next;
+}
+
+/*
+ * The filters on the left. Each is a group of values; beside each value, how many rules a press on it would leave
+ * (counted by the store with the search and the other filters still on). A press on a value that is on takes it off.
+ */
+type FilterKey = typeof FILTER_KEYS[number];
+const FACETS: ReadonlyArray<{ key: FilterKey; label: string; order: readonly string[] }> = Object.freeze([
+  { key: 'appliesTo', label: 'Applies to', order: ['all', 'ui', 'app', 'plugin', 'server', 'data'] },
+  { key: 'state', label: 'State', order: ['on', 'watch', 'off'] },
+  { key: 'checked', label: 'Checked', order: ['checked', 'words'] },
+  { key: 'result', label: 'Last result', order: ['broke', 'would-break', 'passed', 'none'] },
+  { key: 'by', label: 'Changed by', order: [] },
+]);
+const KEY_LABEL: Readonly<Record<FilterKey, string>> = Object.freeze({ search: 'Search', appliesTo: 'Applies to', state: 'State', checked: 'Checked', result: 'Last result', by: 'Changed by', owner: 'Owner', kind: 'Kind' });
+const VALUE_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> = Object.freeze({
+  checked: { checked: 'Checked', words: 'Words only' },
+  result: { broke: 'Broke it', 'would-break': 'Would have broken it', passed: 'Passed', none: 'No result yet' },
+  kind: { rule: 'Rules', gate: 'Gates' },
+});
+const valueLabel = (key: FilterKey, v: string, states?: Listing['states']): string => (key === 'state' ? states?.[v]?.label ?? cap(v) : key === 'appliesTo' ? cap(SCOPES[v] ?? v) : VALUE_WORDS[key]?.[v] ?? v);
+
+function facetsOf(all: Listing, filter: Filter) {
+  const leaves = all.leaves ?? all.counts;
+  return FACETS.map((f) => {
+    const have = Object.keys(all.counts[f.key] ?? {});
+    const on = listOf(filter[f.key]).map(low);
+    // a value the filter names that no rule has is still listed, so it can be taken off
+    const values = [...new Set([...have, ...listOf(filter[f.key]).filter((v) => !have.some((h) => low(h) === low(v)))])];
+    const place = (v: string) => { const i = f.order.indexOf(v); return i < 0 ? f.order.length : i; };
+    values.sort((a, b) => place(a) - place(b) || (all.counts[f.key]?.[b] ?? 0) - (all.counts[f.key]?.[a] ?? 0) || a.localeCompare(b));
+    return {
+      id: f.key, label: f.label,
+      options: values.map((v) => {
+        const isOn = on.includes(low(v));
+        const count = leaves[f.key]?.[v] ?? 0;
+        return { id: v, label: valueLabel(f.key, v, all.states), count, on: isOn, args: isOn ? without(filter, f.key, v) : { ...filter, [f.key]: v }, ...(count === 0 && !isOn ? { none: true } : {}) };
+      }),
+    };
+  });
+}
+
+/** The filters in use, one chip each, with the filter a press on it leaves (that one taken off). */
+function chipsOf(filter: Filter, states?: Listing['states']) {
+  const chips: Array<{ id: string; key: FilterKey; value: string; label: string; args: Filter }> = [];
+  for (const key of FILTER_KEYS) {
+    if (!filter[key]) continue;
+    if (key === 'search') { chips.push({ id: 'search', key, value: filter.search!, label: `Search: ${filter.search}`, args: without(filter, key) }); continue; }
+    for (const v of listOf(filter[key])) chips.push({ id: `${key}-${clean(v).replace(/ /g, '-')}`, key, value: v, label: key === 'checked' ? valueLabel(key, v) : `${KEY_LABEL[key]}: ${valueLabel(key, v, states)}`, args: without(filter, key, v) });
+  }
+  return chips;
+}
+
+/** The words of a search, as the store reads them. */
+const marksOf = (search: string | undefined): string[] => [...new Set(low(search ?? '').split(/\s+/).filter(Boolean))];
+/** Where a search hit a rule outside its name: the words around the first hit in what it says, or in why. */
+function matchOf(r: Rule, marks: readonly string[]): { where: string; snippet: string } | null {
+  // the part that holds the most of the words (what it says before why), cut around the longest word found there
+  const fields = ([['Says', r.text ?? ''], ['Why', r.why ?? '']] as const).map(([where, body]) => ({ where, body, found: marks.filter((w) => low(body).includes(w)) }));
+  const best = fields.sort((a, b) => b.found.length - a.found.length)[0]!;
+  if (!best.found.length) return null;
+  const { where, body } = best;
+  const at = low(body).indexOf([...best.found].sort((a, b) => b.length - a.length)[0]!);
+  const from = Math.max(0, body.lastIndexOf(' ', Math.max(0, at - 40)) + 1); const to = Math.min(body.length, at + 80);
+  return { where, snippet: `${from > 0 ? '… ' : ''}${body.slice(from, to).trim()}${to < body.length ? ' …' : ''}` };
+}
 
 /** A row as the list shows it. */
 const rowOf = (r: Rule) => ({
@@ -189,8 +276,12 @@ const open: PluginRun = async (args, ctx) => {
   const view = str(args.view) ? viewNamed(views, str(args.view)) : said ? viewNamed(views, said) : undefined;
   if (str(args.view) && !view) throw fail('not_available', `No saved view is called "${str(args.view)}".`);
   const filter: Filter = { ...(view?.filter ?? {}), ...((STATES as readonly string[]).includes(said) ? { state: said } : {}), ...(said && !view && !(STATES as readonly string[]).includes(said) ? { search: said } : {}), ...filterOf(args) };
-  const all = await door<Listing>(ctx, 'list', { ...filter });
+  const all = await door<Listing>(ctx, 'list', { ...filter, also: views.map((v) => v.filter) });
   lastFilter = filter;
+  // a filter that is one of the views, however it was put together, is that view
+  const shownView = view ?? views.find((v) => sameFilter(v.filter, filter));
+  const marks = marksOf(filter.search);
+  const chips = chipsOf(filter, all.states);
   let warnings: Json[] = []; let undo: Json | null = null; let waiting = 0;
   if (all.source === 'store') {
     warnings = await warningsOf(ctx, all.version);
@@ -205,11 +296,18 @@ const open: PluginRun = async (args, ctx) => {
     // the shipped defaults are in force while the store cannot be reached: the list can be read and nothing can be changed
     ...(all.source !== 'store' ? { readOnly: true, notice: `The rules store cannot be reached, so the rules the framework ships are in force and shown here. Nothing can be changed until it is back. (${all.reason ?? 'no answer'})` } : {}),
     summary: s, top, numbers: top.numbers,
-    filter, view: view?.id ?? null, counts: all.counts, states: all.states, total: all.total, shown: all.rules.length, rows: all.rules.map(rowOf), views,
+    filter, view: shownView?.id ?? null, counts: all.counts, states: all.states, total: all.total, shown: all.rules.length,
+    rows: all.rules.map((r) => ({ ...rowOf(r), ...(marks.length ? { match: matchOf(r, marks) } : {}) })),
+    // the left side: search as it is typed (over names, text and why; `marks` are the words to mark), the filters with
+    // what each would leave, and the saved views; above the list, a chip per filter in use
+    search: { value: filter.search ?? '', args: without(filter, 'search'), marks, label: 'Search the rules', placeholder: 'Search names, text and why' },
+    facets: facetsOf(all, filter), chips, clear: chips.length ? { args: {}, label: 'Clear all' } : null,
+    views: views.map((v, i) => ({ ...v, count: all.also?.[i] ?? null, on: shownView?.id === v.id })),
+    canSave: filtered && !shownView,
     rowHeight: String(await setting(ctx, 'rowHeight')),
     warnings: warnings.map((w) => ({ ...w, words: warningWords(w) })), proposalsWaiting: waiting,
     undo: undo ? { rule: undo.rule, title: undo.title, action: undo.action, at: undo.at, label: `Undo: ${String(undo.action)} "${String(undo.title)}"` } : null,
-    empty: all.rules.length ? null : filtered ? 'No rule matches. Take a filter off, or search for something else.' : 'There are no rules yet. Say "new rule", then what it says.',
+    empty: all.rules.length ? null : filtered ? `No rule matches${filter.search ? ` "${filter.search}"` : ''}${chips.length > (filter.search ? 1 : 0) ? ' with these filters' : ''}. Take a filter off, or search for something else.` : 'There are no rules yet. Say "new rule", then what it says.',
     said: filtered ? (all.rules.length ? `${count(all.rules.length, 'rule')} of ${all.total}: ${names(all.rules)}.` : 'No rule matches.') : `${top.line}${waiting ? ` ${count(waiting, 'proposed rule waits', 'proposed rules wait')} for your answer.` : ''}${warnings.length ? ` ${count(warnings.length, 'warning')}: say "which rules disagree".` : ''}`,
   };
 };
@@ -546,6 +644,44 @@ const viewDelete: PluginRun = async (args, ctx) => {
   return { deleted: v.id, said: `Deleted the view "${v.name}".` };
 };
 
+/* ------------------------------------------------------------------ filters by voice */
+
+const KEY_WORDS: Readonly<Record<string, FilterKey>> = Object.freeze({
+  search: 'search', state: 'state', 'applies to': 'appliesTo', applies: 'appliesTo', appliesto: 'appliesTo', checked: 'checked', 'words only': 'checked',
+  'last result': 'result', result: 'result', 'changed by': 'by', by: 'by', who: 'by', 'who changed it': 'by', owner: 'owner', kind: 'kind',
+});
+
+/** "filter the rules by words only": the value named goes on (or, already on, comes off), on top of what is in use. */
+const filterBy: PluginRun = async (args, ctx) => {
+  const key = str(args.key) ? KEY_WORDS[clean(str(args.key))] : undefined;
+  const said = clean(str(args.value ?? args.words)).replace(/^(?:the )?rules? (?:that are |that were |for |with )?/, '');
+  if (!said) throw fail('invalid', 'Say what to filter by: "filter the rules by words only", "by screens", "by broke it".');
+  const now = await open({ ...lastFilter }, ctx) as Json & { facets: ReturnType<typeof facetsOf> };
+  const hits = now.facets.filter((f) => !key || f.id === key).flatMap((f) => f.options.filter((o) => clean(o.label) === said || clean(o.id) === said).map((o) => ({ f, o })));
+  if (!hits.length) throw fail('not_available', `No filter is called "${str(args.value ?? args.words)}". The filters are: ${now.facets.map((f) => `${f.label} (${f.options.map((o) => o.label).join(', ')})`).join('; ')}.`);
+  const { f, o } = hits[0]!;
+  const r = await open({ ...o.args }, ctx) as Json;
+  return { ...r, said: `${f.label}: ${o.label} is ${o.on ? 'off' : 'on'}. ${String(r.said)}` };
+};
+
+/** "take off the state filter", "clear the rule search": one filter in use comes off; the rest stay. */
+const filterOff: PluginRun = async (args, ctx) => {
+  // "clear the rule search" names nothing: it is the search
+  const said = clean(str(args.key ?? args.words)).replace(/^the /, '').replace(/ filter$/, '') || 'search';
+  const key = KEY_WORDS[said];
+  if (!key) throw fail('invalid', 'Say which filter to take off: the search, state, applies to, checked, last result or changed by.');
+  if (!lastFilter[key]) return { changed: false, said: key === 'search' ? 'There is no search to clear.' : `No ${KEY_LABEL[key].toLowerCase()} filter is on.` };
+  const r = await open({ ...without(lastFilter, key, str(args.value) || undefined) }, ctx) as Json;
+  return { ...r, changed: true, said: `${key === 'search' ? 'Cleared the search' : `Took the ${KEY_LABEL[key].toLowerCase()} filter off`}. ${String(r.said)}` };
+};
+
+/** Every filter and the search off: every rule again. */
+const filterClear: PluginRun = async (_args, ctx) => {
+  const had = Object.keys(lastFilter).length;
+  const r = await open({}, ctx) as Json;
+  return { ...r, changed: had > 0, said: `${had ? 'Every filter is off.' : 'No filter was on.'} ${String(r.said)}` };
+};
+
 /* ------------------------------------------------------------------ the screen (panes@1) */
 
 /*
@@ -617,6 +753,9 @@ const screen: PluginRun = async (args, ctx) => {
     limits: { side: rules.side, detail: rules.detail, listMin: rules.listMin, step: rules.step },
     parts: { side: { label: 'Filters' }, list: { label: 'Rules' }, detail: { label: rule ? String((rule.rule as Json).title) : 'Rule' } },
     list: listing, rule,
+    // the search and the filters in use, as the page keeps them in its address: a link, or the back button, opens
+    // this very list again
+    address: listing.filter,
     said: layout.mode === 'pages'
       ? (layout.page === 'detail' ? `Rule ${String((rule?.rule as Json | undefined)?.number ?? '')} is open. Say "back to the rules" for the list.` : `${String(listing.said)}${layout.sheet ? ' The filters are up.' : ''}`)
       : `${String(listing.said)}${rule ? ` Rule ${String((rule.rule as Json).number)} is open beside the list.` : ''}`,
@@ -678,6 +817,7 @@ export const commands: PluginModule['commands'] = {
   open, summary, find, show, unchecked, broken, add, save, discard, change, copy, move, on, watch, off, remove, confirm, undo, reset,
   history, compare, revert, results, warnings, propose, proposals, accept, decline, export: exportRules, import: importRules,
   views, 'view.save': viewSave, 'view.delete': viewDelete,
+  'filter.by': filterBy, 'filter.off': filterOff, 'filter.clear': filterClear,
   screen, back: close, filters, 'filters.close': filtersClose,
   'layout.wider': sizeBy(1), 'layout.narrower': sizeBy(-1), 'layout.resize': resize, 'layout.fold': fold(true), 'layout.unfold': fold(false), 'layout.reset': layoutReset,
 };

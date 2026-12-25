@@ -228,6 +228,58 @@ async function main() {
   check('a saved view is deleted by name; a built-in one cannot be', (await say('delete the rule view credentials')).ok && !(await run('views')).views.some((v: any) => v.id === 'credentials') && (await run('view.delete', { id: 'broken' })).code === 'invalid');
   await run('view.save', { name: 'Screens', filter: { appliesTo: 'ui' } });
 
+  /* ---------------------------------------------------------------- filters and search on the left */
+
+  const every = await run('open');
+  const facet = (l: any, id: string) => l.facets.find((f: any) => f.id === id);
+  const option = (l: any, id: string, v: string) => facet(l, id).options.find((o: any) => o.id === v);
+  check('the filters are: what it applies to, state, checked or words only, last result, who changed it', JSON.stringify(every.facets.map((f: any) => f.id)) === JSON.stringify(['appliesTo', 'state', 'checked', 'result', 'by'])
+    && every.facets.every((f: any) => f.label && f.options.length && f.options.every((o: any) => o.label && typeof o.count === 'number')), every.facets.map((f: any) => `${f.id}:${f.options.length}`));
+  let exact = true; const wrong: string[] = [];
+  for (const base of [{}, { search: 'axhub' }, { state: 'on', search: 'the' }, { checked: 'words' }]) {
+    const l = await run('open', base);
+    for (const f of l.facets) for (const o of f.options.filter((x: any) => !x.on)) {
+      const after = await run('open', o.args);
+      if (after.shown !== o.count) { exact = false; wrong.push(`${JSON.stringify(base)} + ${f.id}=${o.id}: says ${o.count}, leaves ${after.shown}`); }
+    }
+  }
+  check('each filter shows how many it would leave, with the search and the other filters still on', exact, wrong.slice(0, 5).join('\n     '));
+  const words = await run('open', option(every, 'checked', 'words').args);
+  const both = await run('open', option(words, 'state', 'on').args);
+  check('a press puts a filter on, on top of what is in use; a press on it again takes it off', both.filter.checked === 'words' && both.filter.state === 'on' && option(both, 'state', 'on').on
+    && both.rows.every((r: any) => r.state === 'on' && !r.checked) && JSON.stringify(option(both, 'state', 'on').args) === JSON.stringify({ checked: 'words' }), both.filter);
+  check('a value that would leave nothing says so', every.facets.every((f: any) => f.options.every((o: any) => (o.count === 0 && !o.on) === (o.none === true))));
+  const hit = await run('open', { ...both.filter, search: 'axhub' });
+  check('filters in use stay in sight as chips, one each, the search too', JSON.stringify(hit.chips.map((c: any) => c.label)) === JSON.stringify(['Search: axhub', 'State: On', 'Words only']) && hit.clear?.label === 'Clear all', hit.chips);
+  const less = await run('open', hit.chips.find((c: any) => c.key === 'state').args);
+  check('a chip takes its own filter off and leaves the rest', less.filter.state === undefined && less.filter.search === 'axhub' && less.filter.checked === 'words' && less.chips.length === 2);
+  const allOff = await run('open', hit.clear.args);
+  check('Clear all takes them all off at once', allOff.chips.length === 0 && allOff.clear === null && allOff.shown === allOff.total);
+  const typed = await run('open', { ...every.search.args, search: 'Stored On AXHUB' });
+  check('search looks in names, text and why, whatever the case, and says which words to mark', typed.shown > 0 && JSON.stringify(typed.search.marks) === JSON.stringify(['stored', 'on', 'axhub']) && typed.search.value === 'Stored On AXHUB'
+    && typed.rows.every((r: any) => typed.search.marks.every((w: string) => `${r.title} ${r.id}`.toLowerCase().includes(w) || r.match)), typed.shown);
+  const inWhy = await run('open', { search: 'Changed in the file' });
+  check('a hit outside the name shows the words around it and where it was (what it says, or why)', inWhy.shown === 1 && inWhy.rows[0].match.where === 'Why' && /Changed in the file/.test(inWhy.rows[0].match.snippet), inWhy.rows[0]?.match);
+  const nothing = await run('open', { search: 'zzzz-not-there', state: 'on' });
+  check('a search that finds nothing says so and what to do next', nothing.ok && nothing.shown === 0 && /No rule matches "zzzz-not-there" with these filters\. Take a filter off/.test(nothing.empty), nothing.empty);
+  const brokenView = await run('open', { state: 'on', result: 'broke' });
+  check('a filter that is a saved view is that view, however it was put together; views show how many they leave', brokenView.view === 'broken' && brokenView.canSave === false && brokenView.views.find((v: any) => v.id === 'broken').on
+    && brokenView.views.find((v: any) => v.id === 'broken').count === brokenView.shown && every.views.find((v: any) => v.id === 'words-only').count === (await run('open', { view: 'words-only' })).shown && every.views.find((v: any) => v.id === 'screens').count > 0, brokenView.view);
+  check('a list that is no saved view can be saved as one', hit.canSave === true && every.canSave === false);
+  await run('open', { search: 'axhub', state: 'on' });
+  const addressed = await run('screen', { width: 1440 });
+  check('the screen carries the search and filters for the address', JSON.stringify(addressed.address) === JSON.stringify({ search: 'axhub', state: 'on' }));
+  const linked = await run('open', { ...addressed.address });
+  check('a link (the same search and filters sent again) brings the same list back', linked.shown === addressed.list.shown && JSON.stringify(linked.rows.map((r: any) => r.id)) === JSON.stringify(addressed.list.rows.map((r: any) => r.id)));
+  const byVoice = await say('filter the rules by words only');
+  check('"filter the rules by words only" by voice puts that filter on, on top of the others', byVoice.ok && byVoice.command === 'rules.filter.by' && byVoice.filter.checked === 'words' && byVoice.filter.state === 'on' && /Checked: Words only is on/.test(byVoice.said), byVoice.said ?? byVoice.message);
+  const offVoice = await say('take off the state filter');
+  check('"take off the state filter" takes that one off', offVoice.ok && offVoice.filter.state === undefined && offVoice.filter.checked === 'words' && offVoice.filter.search === 'axhub', offVoice.said ?? offVoice.message);
+  check('"clear the rule search" clears the search only', (await say('clear the rule search')).filter.search === undefined && (await run('screen', { width: 1440 })).address.checked === 'words');
+  const cleared = await say('clear the rule filters');
+  check('"clear the rule filters" shows every rule again', cleared.ok && cleared.shown === cleared.total && Object.keys(cleared.filter).length === 0 && /Every filter is off/.test(cleared.said));
+  check('a filter nobody has is said plainly, with the ones there are', (await say('filter the rules by purple')).code === 'not_available' && (await run('filter.off', { key: 'colour' })).code === 'invalid' && (await say('take off the state filter')).changed === false);
+
   /* ---------------------------------------------------------------- settings; the store away */
 
   check('a new rule starts as its setting says', (await say('set rules a new rule starts to off')).ok && (await run('add', { title: 'Starts off', text: 'A rule that starts off.' })).rule.state === 'off' && (await shell.run('rules.settings.reset', {})).ok);
