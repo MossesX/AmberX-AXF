@@ -33,6 +33,10 @@
  *      the sample dialog over the preview closes by its own button
  *  13. Build Studio, where the host ships it: "build studio", "show the orchestrator" and "pipeline status" by voice,
  *      and its entry in the app's nav pressed. Reading only: nothing is planned, queued or changed
+ *  14. Build Studio's plans by voice, where this Build Studio drives the builds: "new plan …" adds one, "rename plan
+ *      … to …" changes it, "archive plan …" moves it to the archive; it is then deleted from the archive (asked
+ *      twice), so nothing is left. While the old Build Studio drives, "new plan …" must be refused in plain words
+ *      and add nothing; the run never flips the driver
  *   and throughout: no sideways scroll, no page error, no failed request, and no screen without a way back. Every
  *   screen the run stands on (an app's window, its nav, its settings, edit mode, the selection matrix, the skin
  *   preview) must show a button that runs `amberx.desktop`: drawn, inside the screen, and on top where a press lands.
@@ -493,6 +497,46 @@ async function pass(browser, base, token, vp, scheme, seen) {
         await press(entry);
         check(`[${tag}] Build Studio from the app's nav: its entry is pressed and nothing breaks`, errors.length === before13, errors.slice(before13, before13 + 3).join(' | '));
       } else console.log(`[${tag}] Build Studio's nav entry is not on screen here (the nav is folded away): pressed by voice only`);
+
+      // 14. a plan added, renamed and archived by voice, then deleted from the archive, so the run leaves nothing.
+      //     Only where this Build Studio drives. While the old one drives, the same words must be refused in plain
+      //     words and leave nothing here (the switch is Brett's: a run never flips it).
+      const mark = `clickthrough ${vp.id} ${scheme} ${randomBytes(3).toString('hex')}`;
+      const titles = async () => ((await runCommand('build-studio.plans', {})).plans ?? []).map((p) => String(p.title).toLowerCase());
+      if (driver.driver?.holder === 'new') {
+        const added = await say(`new plan ${mark}`);
+        const listed = (await titles()).includes(mark);
+        check(`[${tag}] Build Studio by voice: "new plan …" adds a plan and the plans list shows it`,
+          added.ok && added.command === 'build-studio.plan.add' && typeof added.plan?.id === 'string' && listed, JSON.stringify(added).slice(0, 240));
+        const renamed = await say(`rename plan ${mark} to ${mark} edited`);
+        const shown = added.plan?.id ? await runCommand('build-studio.plan', { id: added.plan.id }) : {};
+        check(`[${tag}] Build Studio by voice: "rename plan … to …" changes it, and the plan reads back with its new name`,
+          renamed.ok && renamed.command === 'build-studio.plan.edit' && renamed.plan?.id === added.plan?.id && String(shown.plan?.title ?? '').toLowerCase() === `${mark} edited`,
+          `renamed: ${JSON.stringify(renamed).slice(0, 160)}; read back: ${JSON.stringify(shown).slice(0, 160)}`);
+        const archived = await say(`archive plan ${mark} edited`);
+        const gone = !(await titles()).some((t) => t.startsWith(mark));
+        const inArchive = archived.archived?.id ? await runCommand('build-studio.archive.show', { id: archived.archived.id }) : {};
+        check(`[${tag}] Build Studio by voice: "archive plan …" takes it out of the plans and puts it in the archive`,
+          archived.ok && archived.command === 'build-studio.archive.add' && gone && inArchive.ok === true && String(inArchive.row?.title ?? '').toLowerCase() === `${mark} edited`,
+          `archived: ${JSON.stringify(archived).slice(0, 160)}; still a plan: ${!gone}; in the archive: ${JSON.stringify(inArchive).slice(0, 120)}`);
+        // leave nothing: the archived row is deleted for good (it asks first; the second ask deletes), or, if the
+        // archive step failed, the plan itself is archived and deleted by its id
+        const rowId = archived.archived?.id ?? (added.plan?.id ? (await runCommand('build-studio.archive.add', { id: renamed.plan?.id ?? added.plan.id })).archived?.id : '');
+        const asked = rowId ? await runCommand('build-studio.archive.delete', { id: rowId }) : {};
+        const deleted = rowId ? await runCommand('build-studio.archive.delete', { id: rowId }) : {};
+        const before14 = errors.length;
+        const after = rowId ? await runCommand('build-studio.archive.show', { id: rowId }) : {};
+        errors.length = before14;                                       // "not there" is the answer wanted here
+        check(`[${tag}] Build Studio: deleting from the archive asks first, the second ask deletes, and the run leaves no plan and no archived row`,
+          asked.confirm === true && asked.deleted === null && deleted.ok === true && after.ok === false && !(await titles()).some((t) => t.startsWith(mark)),
+          `asked: ${JSON.stringify(asked).slice(0, 140)}; deleted: ${JSON.stringify(deleted).slice(0, 140)}; after: ${JSON.stringify(after).slice(0, 100)}`);
+      } else {
+        const before14 = errors.length;
+        const refusedAdd = await say(`new plan ${mark}`);
+        errors.length = before14;                                       // the refusal is the answer wanted here
+        check(`[${tag}] Build Studio while the old one drives: "new plan …" is refused in plain words and nothing is added here`,
+          refusedAdd.ok === false && /old Build Studio is driving/.test(JSON.stringify(refusedAdd)) && !(await titles()).includes(mark), JSON.stringify(refusedAdd).slice(0, 300));
+      }
     } else console.log(`[${tag}] this host ships no Build Studio: its step is left out`);
 
     // 7. by voice: close it, open it, the way the phone does (POST /api/shell/voice), then leave it as it was
