@@ -39,6 +39,7 @@ export const CONSOLE_APP = 'devconsole';
 const SHELL = 'shell';
 const APP = `app:${CONSOLE_APP}`;
 const SANDBOX = 'plugin:sandbox';
+const RULES = 'plugin:rules';
 
 /** The refs of the console's own assets, by what they are (a drawing port names these, never a literal). */
 export const CONSOLE_ASSET_REFS = Object.freeze({
@@ -52,6 +53,7 @@ export const CONSOLE_ASSET_REFS = Object.freeze({
   sandboxReview: assetRef('page', 'sandbox.review'),
   sandboxReviews: assetRef('page', 'sandbox.reviews'),
   sandboxHistory: assetRef('page', 'sandbox.history'),
+  rules: assetRef('page', 'rules.screen'),
   settings: assetRef('settings-page', 'amberx.app-settings'),
   skinSample: assetRef('dialog', 'amberx.skin-preview-sample'),
   toast: assetRef('popup', 'amberx.toast'),
@@ -111,7 +113,7 @@ const ENTRIES = Object.freeze([
       ['close', 'Close', 'icon-button'], ['minimize', 'Minimize', 'icon-button'], ['maximize', 'Maximize or restore', 'icon-button'],
       ['name', 'App name', 'label'], ['settings', 'Settings', 'icon-button'], ['pin', 'Pin to the dock', 'icon-button'],
       ['menubar', 'App menu bar', 'menubar'], ['nav', 'App navigation', 'nav-menu'], ['body', 'Window body', 'container']),
-    holds: [R.tileArt, R.glyphs, R.editBar, R.comingSoon, R.settings, R.landing],
+    holds: [R.tileArt, R.glyphs, R.editBar, R.comingSoon, R.settings, R.landing, R.rules],
     meta: { selector: '[data-axf-window]', address: 'desktop/panel:{app}' },
   },
   {
@@ -160,6 +162,17 @@ const ENTRIES = Object.freeze([
     parts: parts(['heading', 'History', 'heading'], ['list', 'Resets', 'table'], ['row', 'A reset', 'table-row'], ['clear', 'Clear the history', 'button'],
       ['empty', 'None yet', null, 'empty-state']),
     meta: { selector: '[data-axf-plugin="sandbox"] [data-axf-history]', address: 'desktop/panel:devconsole/view:sandbox/section:history' },
+  },
+
+  {
+    // panes@1: the filters, the list and the opened rule side by side; pages and a sheet on a phone
+    map: 'page', id: 'rules.screen', label: 'Rules', owner: RULES, in: R.window,
+    parts: parts(['filters', 'Filters', 'section'], ['filter', 'A filter', 'button'], ['list', 'Rules', 'section'], ['row', 'A rule', 'button'],
+      ['state', 'On, Watch or Off', null, 'status'], ['rule', 'The opened rule', 'section'], ['splitter', 'Resize edge', null, 'divider'],
+      ['fold', 'Fold a part away', 'button'], ['show-filters', 'Show the filters', 'icon-button'], ['back', 'Back to the rules', 'button'],
+      ['close', 'Close the rule', 'icon-button'], ['sheet', 'Filters sheet', null, 'dialog'], ['empty', 'Nothing to show', null, 'empty-state'],
+      ['notice', 'The store cannot be reached', 'note']),
+    meta: { selector: '[data-axf-screen="rules"]', address: 'desktop/panel:rules/view:rules' },
   },
 
   /* ---------------- the settings page (every app's) ---------------- */
